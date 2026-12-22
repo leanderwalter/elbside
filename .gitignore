@@ -1,0 +1,7 @@
+node_modules/
+dist/
+tools/geo/cache/
+tools/geo/.venv/
+.shots/
+.DS_Store
+.vite.log

@@ -1,0 +1,22 @@
+{
+  "name": "elbside",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Elbside: eine offene Spielwelt in der Lutherstadt Wittenberg, gebaut aus offenen Geodaten.",
+  "scripts": {
+    "dev": "vite --port 5180 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --port 5181",
+    "shot": "node tools/shot.mjs",
+    "check": "node tools/check.mjs"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1",
+    "vite": "^8.4.5"
+  }
+}

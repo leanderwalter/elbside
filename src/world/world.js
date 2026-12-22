@@ -1,0 +1,138 @@
+// Weltwissen ohne Grafik: Höhen, Boden, Wasser, Kollision, Straßennetz, Orte. Alle anderen Systeme fragen hier.
+import { X0, X1, Z0, Z1, TILE, NTX, NTZ, tileOf } from '../core/geo.js';
+const W = 2561, H = 1921, STEP = 4, CELL = 16, GW = 5120, GH = 3840;
+export const SURFACES = ['grass', 'field', 'forest', 'garden', 'gravel', 'sand', 'paving', 'asphalt', 'water', 'pitch', 'park', 'cobble', 'ballast', 'meadow'];
+const url = (p) => new URL('data/' + p, document.baseURI).href;
+async function get(p, kind) { try { const r = await fetch(url(p)); if (!r.ok || /html/.test(r.headers.get('content-type') ?? '')) throw new Error(r.status); return await r[kind](); } catch (e) { console.warn('[welt] fehlt:', p, e.message); return null; } }
+const key = (i, j) => i * 73856093 ^ j * 19349663;
+
+export default {
+  id: 'world',
+  async init(ctx) {
+    this.ctx = ctx; this.colliders = new Map(); this.tiles = new Map(); this.stamp = 0;
+    const [ter, roads, water, poi, rail, meta, ground] = await Promise.all([get('terrain.bin', 'arrayBuffer'), get('roads.json', 'json'), get('water.json', 'json'), get('poi.json', 'json'), get('rail.json', 'json'), get('meta.json', 'json'), this._classes()]);
+    this.h = ter && ter.byteLength >= W * H * 2 ? new Int16Array(ter, 0, W * H) : new Int16Array(W * H).fill(900);
+    this.classes = ground; this.meta = meta ?? {}; this.rail = rail ?? { lines: [], platforms: [], main: [] }; this.poi = poi?.poi ?? [];
+    this._water(water ?? { bodies: [] }); this._roads(roads ?? { names: [], nodes: [], edges: [] });
+    for (const p of this.rail.platforms ?? []) this.addCollider({ type: 'poly', pts: p.p, y0: p.y - 1, y1: p.y + (p.h ?? .55), walkable: true, kind: 'platform' });
+    await this.loadAround(0, 0, 900);
+  },
+  update() { const p = this.ctx.player?.pos; if (p && this.ctx.time.frame % 30 === 0) this.loadAround(p.x, p.z, 800); },
+
+  // --- Gelände ---
+  /** Geländehöhe (y in m) */
+  height(x, z) {
+    let u = (x - X0) / STEP, v = (z - Z0) / STEP; u = u < 0 ? 0 : u > W - 1.001 ? W - 1.001 : u; v = v < 0 ? 0 : v > H - 1.001 ? H - 1.001 : v;
+    const i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * W + i, h = this.h;
+    // gleiche Dreiecksteilung wie das Geländenetz: Diagonale von (i+1,j) nach (i,j+1)
+    return (a + b < 1 ? h[k] + (h[k + 1] - h[k]) * a + (h[k + W] - h[k]) * b : h[k + W + 1] + (h[k + W] - h[k + W + 1]) * (1 - a) + (h[k + 1] - h[k + W + 1]) * (1 - b)) / 100;
+  },
+  normal(x, z, out) { const e = 2, a = this.height(x - e, z), b = this.height(x + e, z), c = this.height(x, z - e), d = this.height(x, z + e); return (out ?? new this.ctx.THREE.Vector3()).set(a - b, 2 * e, c - d).normalize(); },
+  /** Begehbare Oberfläche an (x,z), höchstens yHint + step hoch: Gelände, Brücken, begehbare Körper. -> {y, kind, collider} */
+  ground(x, z, yHint = 1e9, step = .55) {
+    let y = this.height(x, z), kind = 'terrain', col = null;
+    for (const c of this._at(x, z)) if (c.walkable) { const t = c.top ? c.top(x, z) : c.y1; if (t != null && t > y && t <= yHint + step && inside(c, x, z)) { y = t; kind = c.kind ?? 'solid'; col = c; } }
+    return { y, kind, collider: col };
+  },
+  classAt(x, z) { if (!this.classes) return 0; const i = (x - X0) / 2 | 0, j = (z - Z0) / 2 | 0; return i < 0 || j < 0 || i >= GW || j >= GH ? 0 : this.classes[j * GW + i]; },
+  /** Belag: Name aus SURFACES, Straßen gehen vor */
+  surface(x, z) { const r = this.roads.nearest(x, z, 12); if (r && r.dist < r.edge.w / 2 + .2) return ['asphalt', 'cobble', 'paving', 'gravel'][r.edge.s ?? 0]; return SURFACES[this.classAt(x, z)] ?? 'grass'; },
+  /** Wasserspiegel (y) an der Stelle oder null */
+  waterLevel(x, z) { for (const b of this.wgrid.get(key(Math.floor(x / 64), Math.floor(z / 64))) ?? []) if (x >= b.bb[0] && x <= b.bb[2] && z >= b.bb[1] && z <= b.bb[3] && pip(b.o, x, z) && !b.h?.some((h) => pip(h, x, z))) return b.y; return null; },
+  waterDepth(x, z) { const l = this.waterLevel(x, z); return l == null ? 0 : Math.max(0, l - this.height(x, z)); },
+
+  // --- Kollision ---
+  /** {type:'poly', pts:[x,z,...]} | {type:'box', x,z,w,d,rot} | {type:'circle', x,z,r}; dazu y0,y1, walkable?, top?(x,z), kind?, data?. Gibt den Körper zurück (für removeCollider). */
+  addCollider(c) {
+    if (c.type === 'box') { const s = Math.sin(c.rot ?? 0), k = Math.cos(c.rot ?? 0), a = c.w / 2, b = c.d / 2; c.pts = [[-a, -b], [a, -b], [a, b], [-a, b]].flatMap(([u, v]) => [c.x + u * k + v * s, c.z - u * s + v * k]); }
+    let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+    if (c.type === 'circle') { x0 = c.x - c.r; x1 = c.x + c.r; z0 = c.z - c.r; z1 = c.z + c.r; } else for (let i = 0; i < c.pts.length; i += 2) { x0 = Math.min(x0, c.pts[i]); x1 = Math.max(x1, c.pts[i]); z0 = Math.min(z0, c.pts[i + 1]); z1 = Math.max(z1, c.pts[i + 1]); }
+    c.bb = [x0, z0, x1, z1]; c.y0 ??= -100; c.y1 ??= 1000; c.cells = [];
+    for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) { const k = key(i, j); if (!this.colliders.has(k)) this.colliders.set(k, []); this.colliders.get(k).push(c); c.cells.push(k); }
+    return c;
+  },
+  removeCollider(c) { for (const k of c?.cells ?? []) { const l = this.colliders.get(k), i = l?.indexOf(c) ?? -1; if (i >= 0) l.splice(i, 1); } if (c) c.cells = []; },
+  _at(x, z) { return this.colliders.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? []; },
+  /** Körper in der Nähe (ohne Doppelte) */
+  near(x, z, r) { const s = new Set(); for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) for (const c of this.colliders.get(key(i, j)) ?? []) if (c.bb[0] <= x + r && c.bb[2] >= x - r && c.bb[1] <= z + r && c.bb[3] >= z - r) s.add(c); return s; },
+  /** Schiebt einen stehenden Zylinder (Fuß y, Höhe h, Radius r) aus Wänden. -> {x, z, hit, nx, nz, collider} */
+  collideCircle(x, z, r, y, h = 1.8, step = .5) {
+    let hit = false, nx = 0, nz = 0, col = null;
+    for (let it = 0; it < 3; it++) { let any = false;
+      for (const c of this.near(x, z, r)) {
+        if (c.ghost || y + h <= c.y0) continue; const top = c.top ? c.top(x, z) ?? c.y1 : c.y1; if (y + step >= top) continue;
+        let px = 0, pz = 0, d;
+        if (c.type === 'circle') { const dx = x - c.x, dz = z - c.z; d = Math.hypot(dx, dz) || .001; const o = r + c.r - d; if (o <= 0) continue; px = dx / d; pz = dz / d; x += px * o; z += pz * o; }
+        else { const q = edge(c.pts, x, z), ins = pip(c.pts, x, z); if (!ins && q.d >= r) continue; let dx = x - q.x, dz = z - q.z; d = Math.hypot(dx, dz); if (d < 1e-4) { dx = q.nx; dz = q.nz; d = 1; } px = dx / d; pz = dz / d; if (ins) { px = -px; pz = -pz; } x = q.x + px * (r + .001); z = q.z + pz * (r + .001); }
+        any = hit = true; nx = px; nz = pz; col = c;
+      } if (!any) break; }
+    return { x, z, hit, nx, nz, collider: col };
+  },
+  /** Strahl gegen Gelände und Körper. o, d: Vector3 (d normiert). -> {dist, x,y,z, kind, collider} | null */
+  raycast(o, d, max = 200, opt = {}) {
+    let best = max, res = null; const L = Math.hypot(d.x, d.z);
+    if (!opt.noTerrain) for (let s = 0, p = 0; s <= max; p = s, s += Math.max(.5, Math.min(8, (o.y + d.y * s - this.height(o.x + d.x * s, o.z + d.z * s)) * .5))) if (o.y + d.y * s < this.height(o.x + d.x * s, o.z + d.z * s)) { let a = p, b = s; for (let i = 0; i < 10; i++) { const m = (a + b) / 2; if (o.y + d.y * m < this.height(o.x + d.x * m, o.z + d.z * m)) b = m; else a = m; } best = b; res = { dist: b, kind: 'terrain' }; break; }
+    const seen = new Set(), test = (c) => { if (seen.has(c) || c.ghost || opt.skip === c) return; seen.add(c);
+      const chk = (s) => { if (s > 0 && s < best) { const y = o.y + d.y * s; if (y >= c.y0 && y <= c.y1) { best = s; res = { dist: s, kind: c.kind ?? 'solid', collider: c }; } } };
+      if (c.type === 'circle') { const fx = o.x - c.x, fz = o.z - c.z, A = L * L, B = 2 * (fx * d.x + fz * d.z), D = B * B - 4 * A * (fx * fx + fz * fz - c.r * c.r); if (D >= 0 && A > 0) chk((-B - Math.sqrt(D)) / 2 / A); }
+      else { const p = c.pts; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) { const ex = p[i] - p[j], ez = p[i + 1] - p[j + 1], q = d.x * ez - d.z * ex; if (Math.abs(q) < 1e-9) continue; const s = ((p[j] - o.x) * ez - (p[j + 1] - o.z) * ex) / q, u = ((p[j] - o.x) * d.z - (p[j + 1] - o.z) * d.x) / q; if (u >= 0 && u <= 1) chk(s); }
+        if (d.y < -1e-6 && o.y > c.y1) { const s = (c.y1 - o.y) / d.y; if (s < best && pip(p, o.x + d.x * s, o.z + d.z * s)) { best = s; res = { dist: s, kind: c.kind ?? 'solid', collider: c, top: true }; } } } };
+    for (let s = 0; s <= best + CELL; s += CELL * .5) { const x = o.x + d.x * s, z = o.z + d.z * s; for (const c of this._at(x, z)) test(c); if (L < .01) break; }
+    return res && Object.assign(res, { x: o.x + d.x * best, y: o.y + d.y * best, z: o.z + d.z * best });
+  },
+
+  // --- Gebäude ---
+  /** Gebäude einer Kachel in Weltmetern: {i, pts, holes, g, h, r, t, a, k, wall, roof, l, n, s, f, x}. Einmal geladen, von allen geteilt. */
+  tileBuildings(tx, tz) {
+    if (tx < 0 || tz < 0 || tx >= NTX || tz >= NTZ) return Promise.resolve([]); const id = tz * NTX + tx;
+    if (!this.tiles.has(id)) this.tiles.set(id, get(`buildings/${tx}_${tz}.json`, 'json').then((d) => { const ox = X0 + tx * TILE, oz = Z0 + tz * TILE, ring = (p) => p.map((v, i) => v / 10 + (i % 2 ? oz : ox));
+      const list = (d?.b ?? []).map((b) => ({ i: b.i, pts: ring(b.p), holes: b.q?.map(ring), g: b.g / 10, h: b.h / 10, r: b.r / 10, t: b.t, a: b.a, k: b.k, wall: b.w, roof: b.d, l: b.l, n: b.n, s: b.s, o: b.o, x: b.x, f: b.f?.map((q) => [q[0], ...q.slice(1).map((v, i) => i % 3 === 0 ? v / 10 + ox : i % 3 === 2 ? v / 10 + oz : v / 10)]) }));
+      for (const b of list) if (!b.x) b.collider = this.addCollider({ type: 'poly', pts: b.pts, y0: b.g - 3, y1: b.t === 0 ? b.h : (b.h + b.r) / 2, walkable: true, kind: 'building', data: b });
+      this.ctx.bus.emit('tile:buildings', { tx, tz, list }); return list; }));
+    return this.tiles.get(id);
+  },
+  loadAround(x, z, r) { const [a, b] = tileOf(x - r, z - r), [c, d] = tileOf(x + r, z + r), l = []; for (let i = a; i <= c; i++) for (let j = b; j <= d; j++) l.push(this.tileBuildings(i, j)); return Promise.all(l); },
+  /** Gebäude, in dem oder an dem (x,z) liegt */
+  buildingAt(x, z) { for (const c of this._at(x, z)) if (c.kind === 'building' && pip(c.pts, x, z)) return c.data; return null; },
+  pois(kind) { return kind ? this.poi.filter((p) => p.k === kind) : this.poi; },
+  nearestPoi(x, z, kind, max = 1e9) { let b = null, m = max * max; for (const p of this.poi) if (!kind || p.k === kind) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < m) { m = d; b = p; } } return b; },
+
+  async _classes() { try { const r = await fetch(url('ground.png')); if (!r.ok || /html/.test(r.headers.get('content-type'))) return null; const b = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' }), out = new Uint8Array(GW * GH), n = 480, c = new OffscreenCanvas(GW, n), g = c.getContext('2d', { willReadFrequently: true }); for (let y = 0; y < GH; y += n) { g.drawImage(b, 0, -y); const d = g.getImageData(0, 0, GW, n).data; for (let i = 0, k = y * GW; i < d.length; i += 4) out[k++] = d[i]; } b.close(); return out; } catch (e) { console.warn('[welt] ground.png', e); return null; } },
+  _water(w) { this.water = w; this.wgrid = new Map(); for (const b of w.bodies) { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < b.o.length; i += 2) { x0 = Math.min(x0, b.o[i]); x1 = Math.max(x1, b.o[i]); z0 = Math.min(z0, b.o[i + 1]); z1 = Math.max(z1, b.o[i + 1]); } b.bb = [x0, z0, x1, z1]; for (let i = Math.floor(x0 / 64); i <= Math.floor(x1 / 64); i++) for (let j = Math.floor(z0 / 64); j <= Math.floor(z1 / 64); j++) { const k = key(i, j); if (!this.wgrid.has(k)) this.wgrid.set(k, []); this.wgrid.get(k).push(b); } } },
+  _roads(r) { this.roads = new Roads(r); for (const e of this.roads.edges) if (e.br && e.y) this.addCollider({ type: 'poly', pts: ribbon(e.p, e.w / 2 + 1.2), y0: Math.min(...e.y) - 1.2, y1: Math.max(...e.y), top: (x, z) => { const q = along(e, x, z); return q.d < e.w / 2 + 1.2 ? q.y : null; }, walkable: true, kind: 'bridge', data: e }); },
+};
+
+/** Straßennetz. Kante: {a, b, p:[x,z,...], w, c, n, ln, ow, v, s, br, y, tu, sw, len, i} */
+class Roads {
+  constructor({ names, nodes, edges }) {
+    this.names = names; this.nodes = nodes; this.edges = edges; this.grid = new Map(); this.adj = Array.from({ length: nodes.length / 2 }, () => []);
+    edges.forEach((e, i) => { e.i = i; e.len = 0; for (let k = 2; k < e.p.length; k += 2) { const x = e.p[k - 2], z = e.p[k - 1], X = e.p[k], Z = e.p[k + 1]; e.len += Math.hypot(X - x, Z - z); for (let a = Math.floor(Math.min(x, X) / 32); a <= Math.floor(Math.max(x, X) / 32); a++) for (let b = Math.floor(Math.min(z, Z) / 32); b <= Math.floor(Math.max(z, Z) / 32); b++) { const q = key(a, b); if (!this.grid.has(q)) this.grid.set(q, new Set()); this.grid.get(q).add(e); } } this.adj[e.a]?.push({ e, to: e.b, dir: 1 }); this.adj[e.b]?.push({ e, to: e.a, dir: -1 }); });
+  }
+  node(i) { return { x: this.nodes[i * 2], z: this.nodes[i * 2 + 1] }; }
+  /** nächste Kante: {edge, dist, x, z, s (m ab Anfang), heading (rad, Fahrtrichtung a->b)}; filter(edge) optional */
+  nearest(x, z, max = 80, filter) {
+    let best = null, m = max; const n = Math.ceil(max / 32), cx = Math.floor(x / 32), cz = Math.floor(z / 32), seen = new Set();
+    for (let r = 0; r <= n && !(best && m < (r - 1) * 32); r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; for (const e of this.grid.get(key(cx + i, cz + j)) ?? []) { if (seen.has(e) || filter && !filter(e)) continue; seen.add(e); const q = along(e, x, z); if (q.d < m) { m = q.d; best = { edge: e, dist: q.d, x: q.x, z: q.z, s: q.s, y: q.y, heading: q.heading }; } } }
+    return best;
+  }
+  name(e) { return e?.n >= 0 ? this.names[e.n] : ''; }
+  streetName(x, z) { return this.name(this.nearest(x, z, 60, (e) => e.n >= 0)?.edge); }
+  /** Punkt auf Kante bei s Metern: {x, z, y?, heading}; heading = Winkel um y, 0 = nach Norden (-z), positiv = nach links (Westen), wie Object3D.rotation.y eines nach -z schauenden Modells */
+  at(e, s) { let k = 2, l; for (; k < e.p.length; k += 2) { l = Math.hypot(e.p[k] - e.p[k - 2], e.p[k + 1] - e.p[k - 1]); if (s <= l || k === e.p.length - 2) break; s -= l; } const t = l ? Math.max(0, Math.min(1, s / l)) : 0, dx = e.p[k] - e.p[k - 2], dz = e.p[k + 1] - e.p[k - 1]; return { x: e.p[k - 2] + dx * t, z: e.p[k - 1] + dz * t, y: e.y ? e.y[k / 2 - 1] + (e.y[k / 2] - e.y[k / 2 - 1]) * t : undefined, heading: Math.atan2(-dx, -dz) }; }
+  /** Weg über das Netz: [{x,z}, ...] oder null. mode 'car' (Klasse <= 6, Einbahn beachtet) oder 'foot' */
+  route(ax, az, bx, bz, mode = 'car') { const p = this.path(ax, az, bx, bz, mode); if (!p) return null; const out = [{ x: ax, z: az }]; for (const { e, dir } of p) for (let k = 0; k < e.p.length; k += 2) { const j = dir > 0 ? k : e.p.length - 2 - k; out.push({ x: e.p[j], z: e.p[j + 1] }); } out.push({ x: bx, z: bz }); return out; }
+  path(ax, az, bx, bz, mode = 'car') {
+    const ok = mode === 'car' ? (e) => e.c <= 6 : (e) => e.c > 0 || e.sw, A = this.nearest(ax, az, 400, ok), B = this.nearest(bx, bz, 400, ok); if (!A || !B) return null;
+    const goal = B.s < B.edge.len / 2 ? B.edge.a : B.edge.b, start = A.s < A.edge.len / 2 ? A.edge.a : A.edge.b, G = this.node(goal), g = new Map([[start, 0]]), from = new Map(), heap = [[0, start]], done = new Set();
+    const push = (v) => { heap.push(v); let i = heap.length - 1; while (i) { const p = i - 1 >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } }, pop = () => { const r = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[i][0] <= heap[c][0]) break; [heap[c], heap[i]] = [heap[i], heap[c]]; i = c; } } return r; };
+    while (heap.length) { const [, u] = pop(); if (u === goal) { const r = []; for (let k = u; from.has(k);) { const f = from.get(k); r.push(f); k = f.dir > 0 ? f.e.a : f.e.b; } return r.reverse(); } if (done.has(u)) continue; done.add(u); for (const l of this.adj[u]) { if (!ok(l.e) || mode === 'car' && l.e.ow && l.dir < 0 || done.has(l.to)) continue; const c = g.get(u) + l.e.len / (mode === 'car' ? (l.e.v || 30) / 50 : 1); if (c < (g.get(l.to) ?? Infinity)) { g.set(l.to, c); from.set(l.to, l); const n = this.node(l.to); push([c + Math.hypot(n.x - G.x, n.z - G.z) * .5, l.to]); } } }
+    return null;
+  }
+}
+export function pip(p, x, z) { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > z) !== (p[j + 1] > z) && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; }
+function inside(c, x, z) { return c.type === 'circle' ? (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r : pip(c.pts, x, z); }
+function edge(p, x, z) { let b = { d: 1e9 }; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) { const ex = p[i] - p[j], ez = p[i + 1] - p[j + 1], l = ex * ex + ez * ez || 1, t = Math.max(0, Math.min(1, ((x - p[j]) * ex + (z - p[j + 1]) * ez) / l)), X = p[j] + ex * t, Z = p[j + 1] + ez * t, d = Math.hypot(x - X, z - Z); if (d < b.d) { const L = Math.sqrt(l); b = { d, x: X, z: Z, nx: ez / L, nz: -ex / L }; } } return b; }
+export function along(e, x, z) { const p = e.p; let b = { d: 1e9 }, s = 0; for (let k = 2; k < p.length; k += 2) { const ex = p[k] - p[k - 2], ez = p[k + 1] - p[k - 1], l = Math.hypot(ex, ez) || 1e-6, t = Math.max(0, Math.min(1, ((x - p[k - 2]) * ex + (z - p[k - 1]) * ez) / l / l)), X = p[k - 2] + ex * t, Z = p[k - 1] + ez * t, d = Math.hypot(x - X, z - Z); if (d < b.d) b = { d, x: X, z: Z, s: s + l * t, heading: Math.atan2(-ex, -ez), y: e.y ? e.y[k / 2 - 1] + (e.y[k / 2] - e.y[k / 2 - 1]) * t : undefined }; s += l; } return b; }
+/** Band um eine Linie als Polygon [x,z,...] */
+export function ribbon(p, r) { const L = [], R = []; for (let k = 0; k < p.length; k += 2) { const a = Math.max(0, k - 2), b = Math.min(p.length - 2, k + 2), dx = p[b] - p[a], dz = p[b + 1] - p[a + 1], l = Math.hypot(dx, dz) || 1; L.push(p[k] - dz / l * r, p[k + 1] + dx / l * r); R.unshift(p[k] + dz / l * r, p[k + 1] - dx / l * r); } return [...L, ...R]; }
+export { X0, X1, Z0, Z1, TILE };
