@@ -398,6 +398,78 @@ def flaechen(d, test):
             out += list(shapely.get_parts(shapely.polygonize([shapely.union_all(l)]))) if l else []
     return [p if p.is_valid else p.buffer(0) for p in out if p.area > 1]
 
+ALKIS = "https://www.geodatenportal.sachsen-anhalt.de/wss/service/ST_LVermGeo_ALKIS_WFS_OpenData/guest"
+def nutzung():
+    """Tatsächliche Nutzung aus ALKIS (dl-de/by-2-0): [[nutzart, bez, name, [[x, z], ...], [Löcher]], ...] in Weltkoordinaten."""
+    f = NC / "nutzung.json"
+    if f.exists(): return json.loads(f.read_text())
+    from lxml import etree
+    lok = lambda e: etree.QName(e).localname if isinstance(e.tag, str) else ""
+    def kachel(k):
+        e0, n0 = E0 + 1000 * (k % (2 * NE)), N1 - 1000 * (k // (2 * NE) + 1)
+        for v in range(5):
+            try:
+                r = requests.get(ALKIS, params=dict(SERVICE="WFS", VERSION="2.0.0", REQUEST="GetFeature", TYPENAMES="ave:Nutzung", SRSNAME="urn:ogc:def:crs:EPSG::25832",
+                    BBOX=f"{e0},{n0},{e0 + 1000},{n0 + 1000},urn:ogc:def:crs:EPSG::25832"), headers={"User-Agent": "geo-tools/1.0"}, timeout=90); r.raise_for_status(); x = etree.fromstring(r.content); break
+            except Exception as ex: print("ALKIS", e0, n0, str(ex)[:80], flush=True); time.sleep(3 + 3 * v)
+        else: raise SystemExit("ALKIS nicht erreichbar")
+        out = {}
+        for m in (q for q in x.iter() if lok(q) == "Nutzung"):
+            t = {lok(q): q.text for q in m.iter() if lok(q) in ("oid", "nutzart", "bez", "name")}
+            for i, p in enumerate(q for q in m.iter() if lok(q) == "Polygon"):
+                ringe = []
+                for q in p.iter():
+                    if lok(q) == "posList": c = np.array(q.text.split(), float).reshape(-1, 2); X, Z = utm32_to_local(c[:, 0], c[:, 1]); ringe.append(np.round(np.stack([X, Z], 1), 2).tolist())
+                if ringe: out[t.get("oid"), i] = [t.get("nutzart", ""), t.get("bez") or "", t.get("name") or "", ringe[0], ringe[1:]]
+        return out
+    alle = {}
+    with ThreadPoolExecutor(3) as p:
+        for o in p.map(kachel, range(4 * NE * NN)): alle.update(o)
+    f.write_text(json.dumps(list(alle.values()), ensure_ascii=False)); return list(alle.values())
+
+def strassenraum(E, weit=22.0):
+    """Setzt e['li'], e['re'] = Abstand der Straßenachse zum Rand des Straßenflurstücks (Median) aus ALKIS; fehlt, wo die Achse nicht darin liegt."""
+    F = [Polygon(a[3], a[4]) for a in nutzung() if a[0] in ("Straßenverkehr", "Platz", "Weg") and len(a[3]) > 3]; T = STRtree([shapely.make_valid(p) for p in F]); G = T.geometries
+    A, B, K = [], [], []
+    for i, e in enumerate(E):
+        if e["c"] > 7 or e["br"] or e["tu"]: continue
+        L = bogen(e["P"])[-1]; q, r, _ = stuetz(e["P"], 7.0, min(9.0, L * .4)); A.append(q - r * weit); B.append(q + r * weit); K += [i] * len(q)
+    A, B, K = np.vstack(A), np.vstack(B), np.array(K); S = shapely.linestrings(np.stack([A, B], 1)); i, j = T.query(S, predicate="intersects"); iv = defaultdict(list)
+    for k, g in zip(i, shapely.intersection(S[i], G[j])):
+        for t in shapely.get_parts(g):
+            c = shapely.get_coordinates(t)
+            if len(c) > 1: u = np.hypot(*(c[[0, -1]] - A[k]).T) - weit; iv[k].append((u.min(), u.max()))
+    M = defaultdict(list)
+    for k in range(len(K)):
+        lo = hi = 0; l = sorted(iv.get(k, [])); da = any(a <= .3 and b >= -.3 for a, b in l)
+        for _ in range(2):
+            for a, b in l:
+                if a <= hi + .3 and b > hi: hi = b
+            for a, b in reversed(l):
+                if b >= lo - .3 and a < lo: lo = a
+        M[K[k]].append((-lo, hi) if da else (np.nan, np.nan))
+    for i, v in M.items():
+        v = np.array(v); g = np.isfinite(v[:, 0])
+        if g.mean() > .5: E[i]["li"], E[i]["re"] = np.median(v[g], axis=0)
+
+def fahrbahn(e, orts):
+    """Fahrbahnbreite aus dem Straßenraum: Gehwege und Seitenstreifen abziehen, auf übliche Maße begrenzen."""
+    if "li" not in e or e["wf"]: return
+    g = e["li"] + e["re"]; c = e["c"]; sym = 2 * min(e["li"], e["re"])
+    if c == 5: e["w"] = round(float(np.clip(min(g - .6, sym + 2), 3.0, 10)), 1); return
+    if c in (6, 7):
+        if g > 1.5: e["w"] = round(float(np.clip(g - .3, 2.4, e["w"])), 1)
+        return
+    lo, hi = {0: (6.5, 9.0), 1: (6.0, 8.5), 2: (5.5, 8.0), 3: (3.5, 8.0), 4: (3.0, 7.0)}[c]
+    if e["ow"]: lo, hi = 3.5, hi - (1.5 if c <= 2 else 1)
+    if e["ln"] >= 3: lo = max(lo, e["ln"] * 3.0); hi = max(hi, e["ln"] * 3.4)
+    if e["ln"] == 2 and e["ow"]: lo, hi = 6.0, 8.0
+    weg = 2 * float(np.clip(.2 * g, 1.2, 2.5)) if orts and c <= 3 else .8 if c == 4 else 2 * float(np.clip(.15 * g, .5, 3))
+    std = max({0: 7.5, 1: 7.0, 2: 6.5, 3: 6.3 if orts else 5.0, 4: 5.5}[c], lo) if not e["ow"] else max(lo, hi - 1)
+    if not orts and c <= 3 and e["ln"] < 3: hi = std                  # außerorts besteht der Rest aus Bankett und Graben
+    hi -= min(1, max(0, g - weg - hi) / 4) * max(0, hi - std)          # sehr breites Flurstück: Grünstreifen, Regelbreite annehmen
+    e["w"] = round(float(np.clip(min(g - weg, sym + 1.5), min(lo, max(3, g - .5)), hi)), 1)
+
 def stuetz(P, ab=4.0, rand=3.0):
     """Punkte alle ab Meter mit Normalen (nach rechts, z zeigt nach Süden)."""
     s = bogen(P); L = s[-1]; n = max(1, int(L // ab)); t = np.linspace(min(rand, L / 2), max(L - rand, L / 2), n)
@@ -409,16 +481,17 @@ def umfeld(E, d):
     H = flaechen(d, lambda t: t.get("building", "no") not in ("no", "roof") and t.get("location") != "underground"); TH = STRtree(H)
     O = flaechen(d, lambda t: t.get("landuse") in ("residential", "commercial", "retail", "industrial", "institutional", "education")); TO = STRtree(O)
     wege = [e for e in E if e["c"] in (8, 9) and not e["tu"]]; TW = STRtree([LineString(e["P"]) for e in wege]); WG = TW.geometries
-    st = defaultdict(int)
+    st = defaultdict(int); strassenraum(E)
     for e in E:
         q, r, u = stuetz(e["P"]); pq = shapely.points(q)
         orts = len(np.unique(TO.query(pq, predicate="within")[0])) / len(q) > .4; e["ort"] = int(orts)
         if e["tu"] or e["br"] and e["c"] > 3: e["sw"] = 0 if e["sw"] is None or e["tu"] else e["sw"]; continue
+        fahrbahn(e, orts)
         if e["c"] <= 7:                                                # Breite an die Häuserflucht anpassen
             f = np.full(len(q), 99.); iq, _ = TH.query_nearest(pq, max_distance=12, all_matches=False), None
             f[iq[0]] = shapely.distance(pq[iq[0]], TH.geometries[iq[1]])
             eng = np.percentile(f, 10); mitte = np.median(f)
-            if e["c"] == 5 and not e["wf"]: e["w"] = round(float(np.clip(1.5 * mitte, 3.5, 8)), 1)
+            if e["c"] == 5 and not e["wf"] and "li" not in e: e["w"] = round(float(np.clip(1.5 * mitte, 3.5, 8)), 1)
             if e["w"] > 2 * eng - .4 and eng > .6: e["w"] = round(float(max(2.4, 2 * eng - .4)), 1); st["schmaler"] += 1
         if e["sw"] is None:
             e["sw"] = 0
@@ -430,8 +503,10 @@ def umfeld(E, d):
                         P = wege[y]["P"]; m = P[-1] - P[0]; g = WG[y]; s = g.project(pq[x]); g0, g1 = g.interpolate(max(0, s - 2)), g.interpolate(min(g.length, s + 2))
                         v = np.array([g1.x - g0.x, g1.y - g0.y]); l = math.hypot(*v)
                         if l > .5 and abs(v @ u[x]) / l > .9: par.add(int(x))
-                    if frei > .85 and len(par) / len(q) < .5: e["sw"] += bit
+                    platz = "li" not in e or e["re" if bit == 1 else "li"] - e["w"] / 2 > .8   # im Straßenflurstück ist Raum für einen Gehweg
+                    if frei > .85 and platz and len(par) / len(q) < .5: e["sw"] += bit
             elif e["br"] and e["c"] <= 2: e["sw"] = 3
+    for c in range(8): b = [(e["w"], bogen(e["P"])[-1], "li" in e) for e in E if e["c"] == c and not e["br"]]; print("  Breite c%d Median %.1f, 10/90 %%: %s, ALKIS %.0f %%" % (c, np.median([q[0] for q in b]), np.percentile([q[0] for q in b], [10, 90]).round(1), 100 * np.mean([q[2] for q in b])))
     print("Umfeld:", len(H), "Gebäude,", dict(st))
     return TH
 
@@ -520,6 +595,7 @@ def bruecken(E, X):
                 q = lambda t, c=c, n=n: ba(2 * t / L - 1, n) @ c
         y = lin(s) + q(s); g = gelaende(*P.T); o = 0
         if L <= 40: y = np.maximum(y, lin(s) - .3)
+        y = np.maximum(y, g)
         for j, v in kette:
             m = len(E[j]["P"]); yy = y[o:o + m]; o += m; E[j]["y"] = yy if v else yy[::-1]
             for kk, p in ((E[j]["a"], 0), (E[j]["b"], -1)): Y.setdefault(kk, float(E[j]["y"][p]))

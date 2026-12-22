@@ -6,7 +6,7 @@ r = Blickrichtung wie im Client: 0 = Norden (-z), positiv nach links, also atan2
 Läden, Lokale usw. in einem Gebäude stehen 0,15 m vor der straßenseitigen Fassade und schauen zur Straße.
 Zusatzfelder (optional): t = OSM-Unterart (z. B. "supermarket", "restaurant"), s = [Länge, Breite] in m bei Plätzen (r = Längsachse).
 """
-import json, math
+import json, math, re
 import numpy as np, shapely
 from shapely.geometry import LineString, Point, Polygon
 from scipy.spatial import cKDTree
@@ -15,6 +15,8 @@ from trees import osm, flaechen, lokal, wegbreite, sperrgeometrie, lod2_grundris
 
 LAMPE_ABST, LAMPE_MAX = 28, 9000
 IM_HAUS = {"shop", "food", "pub", "hotel", "museum", "pharmacy", "bakery", "atm"}
+MUSEEN = {"Lutherhaus", "Melanchthonhaus", "Augusteum", "Wittenberg360"}        # in OSM nur als Sehenswürdigkeit eingetragen
+EGAL_NAME = {"fuel": 60, "church": 40, "hotel": 15, "museum": 15}                 # innerhalb dieser Entfernung dasselbe, auch bei anderem Namen
 KLASSE = {"trunk": 0, "primary": 0, "secondary": 1, "tertiary": 2, "unclassified": 3, "residential": 3, "living_street": 4,
           "pedestrian": 5, "service": 6, "track": 7, "cycleway": 8, "footway": 9, "path": 9, "steps": 10}
 
@@ -32,8 +34,9 @@ def art(t):
         if t.get("atm") == "yes": L.append(("atm", a))
     if a == "atm": L.append(("atm", a))
     if to in ("hotel", "hostel", "guest_house", "motel", "apartment"): L.append(("hotel", to))
-    if to in ("museum", "gallery") or a == "planetarium": L.append(("museum", to or a))
-    if a == "place_of_worship" or t.get("building") in ("church", "chapel", "cathedral"): L.append(("church", t.get("religion", "") or "church"))
+    sehen = to == "attraction"; na = t.get("name", "")
+    if to in ("museum", "gallery") or a == "planetarium" or (sehen and na in MUSEEN): L.append(("museum", to or a))
+    if a == "place_of_worship" or (t.get("building") in ("church", "chapel", "cathedral") and "Schloss " not in na): L.append(("church", t.get("religion", "") or "church"))
     if a in ("school", "kindergarten", "university", "college", "music_school", "driving_school"): L.append(("school", a))
     if t.get("highway") == "bus_stop" or (t.get("public_transport") == "platform" and t.get("bus") == "yes"): L.append(("bus_stop", "bus"))
     if a == "bench": L.append(("bench", ""))
@@ -46,7 +49,8 @@ def art(t):
     if a == "fuel": L.append(("fuel", t.get("brand", "")))
     if a in ("waste_basket", "waste_disposal"): L.append(("bin", ""))
     if a == "fountain": L.append(("fountain", ""))
-    if hi in ("monument", "memorial", "wayside_cross", "wayside_shrine", "boundary_stone", "milestone") or to == "artwork": L.append(("monument", hi or t.get("artwork_type", "artwork")))
+    if hi in ("monument", "memorial", "wayside_cross", "wayside_shrine", "boundary_stone", "milestone") or to == "artwork" or (sehen and na and na not in MUSEEN):
+        L.append(("monument", hi if hi not in ("", "yes") else to))
     if to == "information": L.append(("info", t.get("information", "")))
     if t.get("man_made") == "pier": L.append(("pier", ""))
     if le == "slipway": L.append(("slipway", ""))
@@ -196,12 +200,13 @@ def main():
     roh = [(t, Point(*utm32_to_local(e, n)), None) for _, t, e, n in o["n"] if art(t)]
     roh += [(t, g.representative_point(), g) for t, g in ((t, lokal(g)) for t, g in flaechen(o, lambda t: bool(art(t))))]
     linien = [(t, lokal(LineString(p))) for _, t, p in o["w"] if t.get("man_made") == "pier" or t.get("leisure") == "slipway"]
-    roh += [(t, l.interpolate(.5, True), l) for t, l in linien if not (l.is_ring and t.get("man_made") == "pier")]
+    roh += [(t, l.interpolate(.5, normalized=True), l) for t, l in linien if not (l.is_ring and t.get("man_made") == "pier")]
     for t, p, g in roh:
         for k, unter in art(t):
             x, z = p.x, p.y
             if not (X0 < x < X1 and Z0 < z < Z1): continue
             q = {"k": k, "n": t.get("name") or t.get("brand") or (t.get("operator", "") if k in ("atm", "shop", "fuel") else "") or "", "x": x, "z": z}
+            if k == "bus_stop": q["n"] = re.sub(r"^(Lutherstadt )?Wittenberg( \(Lutherstadt\)| Lutherstadt)?[, ]+(?=\S)", "", q["n"])
             if unter: q["t"] = unter
             q["_f"] = g is not None; q["_str"] = t.get("addr:street", ""); q["_r"] = himmelsrichtung(t.get("direction"))
             if g is not None and k.split("_")[0] in ("pitch", "table", "playground", "parking") and g.area > 1: q["r"], q["s"] = achse(g)
@@ -211,8 +216,12 @@ def main():
     P.sort(key=lambda q: q["_f"]); fertig, je = [], {}
     for q in P:
         r = {"bus_stop": 12, "bench": 1, "bin": 1, "hydrant": 2, "lamp": 3, "parking": 5}.get(q["k"], 60)
-        nah = [a for a in je.get(q["k"], []) if a["n"] == q["n"] and math.hypot(a["x"] - q["x"], a["z"] - q["z"]) < (r if q["n"] or r < 60 else 4)]
-        if nah: [nah[0].setdefault(f, q[f]) for f in ("s",) if f in q]; continue
+        ab = lambda a: math.hypot(a["x"] - q["x"], a["z"] - q["z"])
+        nah = [a for a in je.get(q["k"], []) if (a["n"] == q["n"] and ab(a) < (r if q["n"] or r < 60 else 4)) or ab(a) < EGAL_NAME.get(q["k"], 0)]
+        if nah:
+            nah[0]["n"] = nah[0]["n"] or q["n"]
+            if "s" in q: nah[0].setdefault("s", q["s"])
+            continue
         je.setdefault(q["k"], []).append(q); fertig.append(q)
     P = fertig
     for q in P:

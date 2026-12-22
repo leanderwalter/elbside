@@ -153,15 +153,20 @@ def bahnhoefe(d):
 def bahnsteige(d, E, B):
     """Bahnsteigflächen, Kante 1,68 m neben der Gleismitte. y = Schienenoberkante am Bahnsteig, Oberkante also y + h."""
     G = [LineString(e["Q"][:, [0, 2]]) for e in E]; T = STRtree(G); frei = shapely.union_all([g.buffer(1.68, cap_style="flat") for g in G]); out = []
+    roh = []
     for w in d["ways"]:
         if w["t"].get("railway") != "platform": continue
-        P = np.array(w["xy"]); p = Polygon(P) if len(P) > 3 and (P[0] == P[-1]).all() else LineString(P).buffer(2.0, cap_style="flat", join_style="mitre")
+        P = np.array(w["xy"]); roh.append((Polygon(P) if len(P) > 3 and (P[0] == P[-1]).all() else LineString(P).buffer(2.0, cap_style="flat", join_style="mitre"), w["t"]))
+    for r in d["rels"]:
+        if r["t"].get("railway") == "platform":
+            l = shapely.polygonize([shapely.union_all([LineString(q) for q in r["aussen"] if len(q) > 1])]); roh += [(p, r["t"]) for p in shapely.get_parts(l)]
+    for p, t in roh:
         for q in shapely.get_parts(p.buffer(0).difference(frei)):
             if q.area < 40: continue
-            q = q.simplify(.08); i = int(T.nearest(q)); e = E[i]; c = shapely.get_coordinates(q)
-            j = np.hypot(e["Q"][:, 0] - q.centroid.x, e["Q"][:, 2] - q.centroid.y).argmin(); c = shapely.get_coordinates(q.exterior.normalize() if False else q.exterior)[:-1]
+            q = q.simplify(.08); i = int(T.nearest(q)); e = E[i]
+            j = np.hypot(e["Q"][:, 0] - q.centroid.x, e["Q"][:, 2] - q.centroid.y).argmin(); c = shapely.get_coordinates(q.exterior)[:-1]
             bf = min(B, key=lambda b: math.hypot(*(b[1] - [q.centroid.x, q.centroid.y])))[0] if B else ""
-            out.append(dict(p=np.round(c, 2).ravel().tolist(), h=.55, y=round(float(e["Q"][j, 1]), 2), n=bf, ref=w["t"].get("ref") or w["t"].get("local_ref", "")))
+            out.append(dict(p=np.round(c, 2).ravel().tolist(), h=.55, y=round(float(e["Q"][j, 1]), 2), n=bf, ref=t.get("ref") or t.get("local_ref", "")))
     return out
 
 def main(d=None):

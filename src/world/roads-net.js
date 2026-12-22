@@ -1,0 +1,131 @@
+// Straßennetz als Fläche, ohne three.js: geglättete Bänder, Kreuzungsecken, Bordsteine. Läuft im Worker (Netzbau) und im Hauptfaden (ctx.roads.height).
+// Blick "nach außen" = vom Knoten weg. rechts von (dx,dz) ist (-dz,dx), weil z nach Süden zeigt.
+export const HUB = .04, BORD = .12, AUSSEN = .055, TIEF = .03, RAMPE = 1.1;
+const D = Math.PI / 180;
+export const gehbreite = (c) => c <= 2 ? 2 : 1.7;
+
+/** Ecken einer Linie ausrunden; gibt [x,z,y|0,...] zurück. Lange Geraden bleiben gerade. */
+function runden(p, y) {
+  const n = p.length / 2, out = [p[0], p[1], y ? y[0] : 0];
+  for (let i = 1; i < n - 1; i++) {
+    const x = p[i * 2], z = p[i * 2 + 1], ax = p[i * 2 - 2] - x, az = p[i * 2 - 1] - z, bx = p[i * 2 + 2] - x, bz = p[i * 2 + 3] - z, la = Math.hypot(ax, az), lb = Math.hypot(bx, bz), yy = y ? y[i] : 0;
+    if (la < .01 || lb < .01) continue;
+    const w = Math.PI - Math.acos(Math.max(-1, Math.min(1, (ax * bx + az * bz) / la / lb)));
+    if (w < 1.5 * D) { out.push(x, z, yy); continue; }
+    const t = Math.min(5, la * .46, lb * .46), k = Math.min(7, Math.ceil(w / (5 * D)) + 1), ya = y ? y[i - 1] : 0, yb = y ? y[i + 1] : 0;
+    const Ax = x + ax / la * t, Az = z + az / la * t, Bx = x + bx / lb * t, Bz = z + bz / lb * t, Ya = yy + (ya - yy) * t / la, Yb = yy + (yb - yy) * t / lb;
+    for (let j = 0; j <= k; j++) { const q = j / k, a = (1 - q) * (1 - q), b = 2 * q * (1 - q), c = q * q; out.push(a * Ax + b * x + c * Bx, a * Az + b * z + c * Bz, a * Ya + b * yy + c * Yb); }
+  }
+  out.push(p[p.length - 2], p[p.length - 1], y ? y[n - 1] : 0); return out;
+}
+
+export class Netz {
+  /** roads = Inhalt von roads.json (names, nodes, edges) */
+  constructor(roads) {
+    this.edges = roads.edges; this.nodes = roads.nodes; this.names = roads.names; this.fr = []; this.kn = []; this.ar = [];
+    this.adj = Array.from({ length: roads.nodes.length / 2 }, () => []);
+    this.edges.forEach((e, i) => { if (unterirdisch(e)) return; this.adj[e.a].push([i, 1]); this.adj[e.b].push([i, 0]); });
+  }
+  /** Äste eines Knotens, nach Winkel sortiert (im Bild rechtsherum). Feld part = geradeste Fortsetzung. */
+  arms(n) {
+    if (this.ar[n]) return this.ar[n];
+    const l = this.adj[n].map(([i, vor]) => {
+      const e = this.edges[i], p = e.p, m = p.length, g = (k) => vor ? [p[k * 2], p[k * 2 + 1]] : [p[m - 2 - k * 2], p[m - 1 - k * 2]], [x, z] = g(0);
+      let k = 1, d = 0; while (k < m / 2 && (d = Math.hypot(g(k)[0] - x, g(k)[1] - z)) < .05) k++; k = Math.min(k, m / 2 - 1);
+      const [x1, z1] = g(k); d = Math.hypot(x1 - x, z1 - z) || 1; let j = k; while (j < m / 2 - 1 && Math.hypot(g(j)[0] - x, g(j)[1] - z) < 4) j++; const [x2, z2] = g(j), r = !!(e.sw & 1), li = !!(e.sw & 2), w = gehbreite(e.c);
+      return { i, e, vor, n, dx: (x1 - x) / d, dz: (z1 - z) / d, phi: Math.atan2(z2 - z, x2 - x), hw: e.w / 2, c: e.c, fahr: e.c <= 7, wr: (vor ? r : li) ? w : 0, wl: (vor ? li : r) ? w : 0, part: null };
+    }).sort((a, b) => a.phi - b.phi);
+    const c = []; for (let a = 0; a < l.length; a++) for (let b = a + 1; b < l.length; b++) { const A = l[a], B = l[b]; if (A.fahr !== B.fahr || A.i === B.i) continue; const w = Math.PI - Math.acos(Math.max(-1, Math.min(1, A.dx * B.dx + A.dz * B.dz))); if (w < 48 * D) c.push([w + .13 * Math.abs(A.c - B.c) + (A.e.n !== B.e.n ? .25 : 0), A, B]); }
+    for (const [, A, B] of c.sort((a, b) => a[0] - b[0])) if (!A.part && !B.part) { A.part = B; B.part = A; }
+    const haupt = l.filter((a) => a.c <= 5); // Zufahrten kreuzen den Gehweg, statt ihn zu unterbrechen
+    for (const a of l) a.zufahrt = a.fahr && a.c >= 6 && a.hw <= 2.9 && haupt.length >= 2;
+    return this.ar[n] = l;
+  }
+  /** Band einer Kante: Stützpunkte mit Rechtsnormale (auf Gehrung), s, y. */
+  frame(i) {
+    if (this.fr[i]) return this.fr[i];
+    const e = this.edges[i], q = runden(e.p, e.y), n = q.length / 3, x = new Float64Array(n), z = new Float64Array(n), y = e.y ? new Float64Array(n) : null, s = new Float64Array(n), nx = new Float64Array(n), nz = new Float64Array(n);
+    let m = 0; for (let k = 0; k < n; k++) { const X = q[k * 3], Z = q[k * 3 + 1]; if (m && Math.hypot(X - x[m - 1], Z - z[m - 1]) < .03) { if (k === n - 1) { x[m - 1] = X; z[m - 1] = Z; } continue; } x[m] = X; z[m] = Z; if (y) y[m] = q[k * 3 + 2]; m++; }
+    for (let k = 1; k < m; k++) s[k] = s[k - 1] + Math.hypot(x[k] - x[k - 1], z[k] - z[k - 1]);
+    for (let k = 0; k < m; k++) {
+      let ax, az, bx, bz; if (k) { const l = s[k] - s[k - 1] || 1; ax = (x[k] - x[k - 1]) / l; az = (z[k] - z[k - 1]) / l; } if (k < m - 1) { const l = s[k + 1] - s[k] || 1; bx = (x[k + 1] - x[k]) / l; bz = (z[k + 1] - z[k]) / l; }
+      if (!k) { const p = this.arms(e.a).find((a) => a.i === i && a.vor)?.part; ax = p ? -p.dx : bx; az = p ? -p.dz : bz; } if (k === m - 1) { const p = this.arms(e.b).find((a) => a.i === i && !a.vor)?.part; bx = p ? p.dx : ax; bz = p ? p.dz : az; }
+      let tx = ax + bx, tz = az + bz; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; const g = Math.min(1.5, 1 / Math.max(.5, tx * (k ? ax : bx) + tz * (k ? az : bz))); nx[k] = -tz * g; nz[k] = tx * g;
+    }
+    return this.fr[i] = { i, e, n: m, x, z, y, s, nx, nz, len: s[m - 1] };
+  }
+  /** Punkt auf dem Band: s Meter ab Anfang, u Meter rechts der Mitte. out: [x,z,y] */
+  punkt(f, s, u, out = [0, 0, 0]) {
+    let a = 0, b = f.n - 1; if (s <= 0) b = 1; else if (s >= f.len) a = b - 1; else while (b - a > 1) { const m = a + b >> 1; if (f.s[m] <= s) a = m; else b = m; }
+    const t = Math.max(0, Math.min(1, (s - f.s[a]) / (f.s[b] - f.s[a] || 1))), r = 1 - t; out[0] = f.x[a] * r + f.x[b] * t + (f.nx[a] * r + f.nx[b] * t) * u; out[1] = f.z[a] * r + f.z[b] * t + (f.nz[a] * r + f.nz[b] * t) * u; out[2] = f.y ? f.y[a] * r + f.y[b] * t : 0; return out;
+  }
+  /** Lage zu einem Band: d Abstand zur Mitte, u seitlich (rechts +), s */
+  lage(f, x, z) {
+    let b = 1e18, u = 0, s = 0, k = 0; for (let i = 1; i < f.n; i++) { const ex = f.x[i] - f.x[i - 1], ez = f.z[i] - f.z[i - 1], l2 = ex * ex + ez * ez || 1e-9, px = x - f.x[i - 1], pz = z - f.z[i - 1], t = Math.max(0, Math.min(1, (px * ex + pz * ez) / l2)), dx = px - ex * t, dz = pz - ez * t, d = dx * dx + dz * dz; if (d < b) { b = d; k = i; s = f.s[i - 1] + Math.sqrt(l2) * t; u = -ez * px + ex * pz; } }
+    b = Math.sqrt(b); return { d: b, u: u < 0 ? -b : b, s, k };
+  }
+  aussen(a, t, lat, out) { const f = this.frame(a.i); return this.punkt(f, a.vor ? t : f.len - t, a.vor ? lat : -lat, out); }
+  /** Ab welcher Entfernung vom Knoten liegt A's Rand (seitlich lat) außerhalb von B (halbe Breite hb)? */
+  _frei(A, lat, B, hb) {
+    const f = this.frame(B.i), max = Math.min(this.frame(A.i).len, 45), p = [0, 0, 0], drin = (t) => { this.aussen(A, t, lat, p); return this.lage(f, p[0], p[1]).d < hb - .02; };
+    if (!drin(0)) return 0; let t = 0; while (t < max && drin(t)) t += .7; if (t >= max) return max; let a = t - .7, b = t; for (let i = 0; i < 5; i++) { const m = (a + b) / 2; if (drin(m)) a = m; else b = m; } return b;
+  }
+  /** Ecke zwischen A (rechte Seite) und dem nächsten Ast B (linke Seite). I = Bordsteinlinie, O = Außenkante des Gehwegs. */
+  ecke(A, B, geh) {
+    const wa = geh ? A.wr : 0, wb = geh ? B.wl : 0, la = this.frame(A.i).len, lb = this.frame(B.i).len; let ta = this._frei(A, A.hw, B, B.hw), tb = this._frei(B, -B.hw, A, A.hw);
+    const P = [0, 0, 0], Q = [0, 0, 0], p0 = [0, 0, 0], p1 = [0, 0, 0]; let th = (B.phi - A.phi) / D; while (th <= 0) th += 360; const I = [], O = [], min = Math.min(A.c, B.c), max = Math.max(A.c, B.c);
+    let r = max <= 2 ? 7 : max <= 3 ? (min <= 2 ? 6 : 4.5) : max <= 5 ? 3.5 : 2.5; if (A.hw < 2.4 && B.hw < 2.4) r = Math.min(r, 2.5);
+    if (th < 178 && (ta > 0 || tb > 0 || th < 150)) {
+      const zu = ta >= Math.min(la, 45) || tb >= Math.min(lb, 45); let tr = Math.min(r * Math.tan((180 - th) / 2 * D), r * 1.6); if (A.part === B) tr = Math.max(tr, 1.5, 3 * Math.abs(A.hw - B.hw));
+      let to = 0, tp = 0; if (wa || wb) { to = this._frei(A, A.hw + wa, B, B.hw + wb); tp = this._frei(B, -B.hw - wb, A, A.hw + wa); }
+      const ga = this.arms(A.n).length > 1 ? .48 : 1, ea = Math.min(Math.max(ta + tr, to), Math.max(ta, la * ga)), eb = Math.min(Math.max(tb + tr, tp), Math.max(tb, lb * ga)), n = A.part === B && th > 165 ? 2 : th > 120 ? 4 : 7;
+      this.aussen(A, ta, A.hw, P); this.aussen(B, tb, -B.hw, Q); const kx = (P[0] + Q[0]) / 2, kz = (P[1] + Q[1]) / 2; this.aussen(A, to, A.hw + wa, P); this.aussen(B, tp, -B.hw - wb, Q); const ox = (P[0] + Q[0]) / 2, oz = (P[1] + Q[1]) / 2, bez = (L, a, x, z, b) => { for (let k = 0; k <= n; k++) { const q = k / n, u = (1 - q) * (1 - q), v = 2 * q * (1 - q), w = q * q; L.push(u * a[0] + v * x + w * b[0], u * a[1] + v * z + w * b[1]); } };
+      bez(I, this.aussen(A, ea, A.hw, p0), kx, kz, this.aussen(B, eb, -B.hw, p1)); if (wa || wb) bez(O, this.aussen(A, ea, A.hw + wa, p0), ox, oz, this.aussen(B, eb, -B.hw - wb, p1));
+      return { A, B, ea, eb, ta, tb, I, O, wa, wb, th, zu, aussen: false };
+    }
+    // Außenseite einer Biegung: Bogen um den Knoten
+    const x = this.nodes[A.n * 2], z = this.nodes[A.n * 2 + 1]; this.aussen(A, 0, A.hw, P); this.aussen(B, 0, -B.hw, Q); const a0 = Math.atan2(P[1] - z, P[0] - x); let da = Math.atan2(Q[1] - z, Q[0] - x) - a0; while (da < -.05) da += 2 * Math.PI; if (da > 5.8) da = 0; const n = Math.max(1, Math.ceil(da / (14 * D))), ra = Math.hypot(P[0] - x, P[1] - z), rb = Math.hypot(Q[0] - x, Q[1] - z);
+    for (let k = 0; k <= n; k++) { const q = k / n, w = a0 + da * q, r0 = ra + (rb - ra) * q, r1 = r0 + wa * ra / A.hw + (wb * rb / B.hw - wa * ra / A.hw) * q; I.push(x + Math.cos(w) * r0, z + Math.sin(w) * r0); if (wa || wb) O.push(x + Math.cos(w) * r1, z + Math.sin(w) * r1); }
+    return { A, B, ea: 0, eb: 0, ta: 0, tb: 0, I, O, wa, wb, th, aussen: true };
+  }
+  /** Alles zu einem Knoten: Fahrbahnecken, Gehwegecken, Beschnitt der Äste, abgesenkte Borde. */
+  node(n) {
+    if (this.kn[n]) return this.kn[n];
+    const alle = this.arms(n), f = alle.filter((a) => a.fahr), g = f.filter((a) => !a.zufahrt), fuss = alle.filter((a) => !a.fahr), x = this.nodes[n * 2], z = this.nodes[n * 2 + 1], r = { n, x, z, arms: alle, f, fuss, ecken: [], geh: [], y: null };
+    if (alle.length && alle.every((a) => a.e.br && a.e.y)) { const a = alle[0]; r.y = a.vor ? a.e.y[0] : a.e.y[a.e.y.length - 1]; }
+    const ring = (l, geh) => l.length < 2 ? [] : l.map((A, k) => this.ecke(A, l[(k + 1) % l.length], geh)); for (const a of alle) a.trimR = a.trimL = a.trim = a.kante = 0;
+    r.ecken = ring(f, false); r.geh = f.some((a) => a.wr || a.wl) ? ring(g, true) : [];
+    const echt = f.filter((a) => a.c <= 5).length >= 3 || f.length >= 3 && !f.some((a) => a.part); r.echt = echt;
+    for (const e of r.ecken) { e.A.kante = Math.max(e.A.kante, e.ta); e.B.kante = Math.max(e.B.kante, e.tb); if (e.A.zufahrt || e.B.zufahrt) { if (e.A.zufahrt) e.A.trim = Math.max(e.A.trim, e.ea); if (e.B.zufahrt) e.B.trim = Math.max(e.B.trim, e.eb); continue; } e.A.trim = Math.max(e.A.trim, e.ea); e.B.trim = Math.max(e.B.trim, e.eb); }
+    for (const e of r.geh) { e.A.trimR = e.ea; e.B.trimL = e.eb; let w = 0; // Absenkung, wo Zufahrt oder Fußweg quert
+      for (const q of [...f.filter((a) => a.zufahrt), ...fuss]) { let d = q.phi - e.A.phi, t = e.B.phi - e.A.phi; while (d <= 0) d += 2 * Math.PI; while (t <= 0) t += 2 * Math.PI; if (d < t) w = Math.max(w, q.hw + .5); }
+      e.tief = w; if (w && e.ea < w) e.A.tiefR = w; if (w && e.eb < w) e.B.tiefL = w; }
+    // Vorfahrt: durchgehende wichtigere Straße behält ihre Markierung
+    const lo = Math.min(...f.map((a) => a.c), 99); for (const a of f) a.vorrang = !!a.part && a.c === lo && a.part.c === lo && f.every((b) => b === a || b === a.part || b.c > lo);
+    return this.kn[n] = r;
+  }
+  /** Beschnitt einer Kante: Gehweganfang/-ende je Seite, Absenkungen, Markierungsgrenzen. Seiten: r = rechts von a->b */
+  enden(i) {
+    const e = this.edges[i], a = this.node(e.a).arms.find((q) => q.i === i && q.vor), b = this.node(e.b).arms.find((q) => q.i === i && !q.vor);
+    return { a, b, r0: a?.trimR ?? 0, l0: a?.trimL ?? 0, r1: b?.trimL ?? 0, l1: b?.trimR ?? 0, tr0: a?.tiefR ?? 0, tl0: a?.tiefL ?? 0, tr1: b?.tiefL ?? 0, tl1: b?.tiefR ?? 0 };
+  }
+  /** Höhe der Bordsteinoberkante über dem Gelände bei s auf einer Seite */
+  bord(en, len, s, rechts) { const a = rechts ? en.tr0 : en.tl0, b = rechts ? en.tr1 : en.tl1; let k = 1; if (a) k = Math.min(k, Math.max(0, (s - a) / RAMPE)); if (b) k = Math.min(k, Math.max(0, (len - s - b) / RAMPE)); return HUB + TIEF + (BORD - TIEF) * k; }
+
+  /** Sichtbare Fahrbahn-/Gehweghöhe über dem Gelände: 0 .. 0.17 (kein Weg: 0). kanten = Kandidaten nahe (x,z) */
+  hoehe(x, z, kanten) {
+    let geh = 0, rand = 0; const nah = new Set();
+    for (const i of kanten) { const e = this.edges[i]; if (unterirdisch(e)) continue; const f = this.frame(i), q = this.lage(f, x, z), hw = e.w / 2; if (q.d > hw + 2.4 && q.s > 0 && q.s < f.len) { if (Math.min(q.s, f.len - q.s) > 16) continue; } if (q.d < 22) { if (q.s < 16) nah.add(e.a); if (q.s > f.len - 16) nah.add(e.b); }
+      if (q.d <= hw && e.c <= 5) return HUB; if (q.d <= hw) { rand = Math.max(rand, HUB); continue; }
+      const re = q.u > 0, w = e.sw & (re ? 1 : 2) ? gehbreite(e.c) : 0; if (w && q.d < hw + w && q.s > 0 && q.s < f.len) { const en = this.enden(i); if (q.s >= (re ? en.r0 : en.l0) && q.s <= f.len - (re ? en.r1 : en.l1)) { const t = (q.d - hw) / w; geh = Math.max(geh, this.bord(en, f.len, q.s, re) * (1 - t) + (AUSSEN) * t); } } }
+    for (const n of nah) { const k = this.node(n); if (Math.hypot(k.x - x, k.z - z) > 24) continue;
+      for (const e of k.ecken) if (!e.A.zufahrt && !e.B.zufahrt && imFaecher(k.x, k.z, e.I, x, z)) return HUB;
+      for (const e of k.geh) if (e.O.length && imBand(e.I, e.O, x, z)) geh = Math.max(geh, HUB + (e.tief ? TIEF : BORD) * .8); }
+    return geh || rand;
+  }
+}
+/** Tunnel mit eigener Sohle liegen unter dem Gelände und werden nicht gezeichnet */
+export const unterirdisch = (e) => !!(e.tu && e.y);
+function imDreieck(ax, az, bx, bz, cx, cz, x, z) { const a = (bx - ax) * (z - az) - (bz - az) * (x - ax), b = (cx - bx) * (z - bz) - (cz - bz) * (x - bx), c = (ax - cx) * (z - cz) - (az - cz) * (x - cx); return a >= 0 && b >= 0 && c >= 0 || a <= 0 && b <= 0 && c <= 0; }
+function imFaecher(x0, z0, I, x, z) { for (let k = 2; k < I.length; k += 2) if (imDreieck(x0, z0, I[k - 2], I[k - 1], I[k], I[k + 1], x, z)) return true; return false; }
+function imBand(I, O, x, z) { for (let k = 2; k < I.length; k += 2) if (imDreieck(I[k - 2], I[k - 1], I[k], I[k + 1], O[k], O[k + 1], x, z) || imDreieck(I[k - 2], I[k - 1], O[k], O[k + 1], O[k - 2], O[k - 1], x, z)) return true; return false; }

@@ -547,8 +547,10 @@ def build():
     silber = (gr < .062) & (h > 5)                          # graugrüne Kronen: Silberweide in der Aue, Kiefer/Fichte sonst
     a = np.where((schlank < .16) | (zufall < .28), HOCH, RUND)
     a = np.where(~siedl & n["wald"] & (h > 16) & (zufall < .6), HOCH, a)
-    nord = z < -900
-    a = np.where(n["nadel"] | (n["wald"] & ~n["laub"] & ~aue & nord & (gr < .085)) | (~aue & silber & (hell < 95) & (zufall < .75)), NADEL, a)
+    gross = h >= 3.5; gm = np.full(len(K), .2)              # Farbe des Bestands: Mittel der 10 nächsten Bäume
+    gm[gross] = gr[gross][cKDTree(K[gross, :2]).query(K[gross, :2], k=10)[1]].mean(1)
+    kiefer = n["wald"] & ~n["laub"] & ~aue & (.6 * gm + .4 * gr + .012 * (zufall - .5) < .152)
+    a = np.where(n["nadel"] | kiefer | (~aue & ~n["wald"] & silber & (hell < 95) & (schlank < .24) & (zufall < .7)), NADEL, a)
     a = np.where(aue & (silber | (d_was < 30) & (h < 15) & (zufall < .55)), WEIDE, a)
     a = np.where(aue & (h > 23) & ~silber & (zufall < .6) | (h > 17) & (schlank < .115) & (a != NADEL), PAPPEL, a)
     a = np.where((h < 6.5) & (h >= 2.6) & (n["obst"] | n["garten"] & (zufall < .8) | n["wohnen"] & (d_str > 14) & (zufall < .45)), OBST, a)

@@ -1,0 +1,27 @@
+// Rieselndes Laub und auffliegende Vögel. Bewegung steckt ganz im Shader, die CPU setzt nur Startwerte.
+import * as THREE from 'three';
+import { U } from './vegetation-material.js';
+
+const LEAVES = 160, BIRDS = 14;
+function pool(n, geo, body, color) {
+  const g = new THREE.InstancedBufferGeometry(); g.index = geo.index; for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); const mk = (s) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * s), s); a.setUsage(THREE.DynamicDrawUsage); return a; }; const A = mk(4), B = mk(4), C = mk(4); for (let i = 0; i < n; i++) A.setW(i, -999); g.setAttribute('fA', A); g.setAttribute('fB', B); g.setAttribute('fC', C);
+  const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, color }); m.onBeforeCompile = (s) => { s.uniforms.uTime = U.uTime; s.uniforms.uWind = U.uWind; s.vertexShader = 'attribute vec4 fA; attribute vec4 fB; attribute vec4 fC; uniform float uTime; uniform vec4 uWind; varying vec3 vFx;\n' + s.vertexShader.replace('#include <beginnormal_vertex>', `float t = uTime - fA.w; vec3 q = position, objectNormal = vec3(0., 1., 0.), pos; ${body} vFx = fC.rgb;`).replace('#include <begin_vertex>', 'vec3 transformed = pos + q;'); s.fragmentShader = 'varying vec3 vFx;\n' + s.fragmentShader.replace('#include <map_fragment>', 'diffuseColor.rgb *= vFx;'); }; m.customProgramCacheKey = () => 'vegfx' + n;
+  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.visible = false; mesh.matrixAutoUpdate = false; return { mesh, g, A, B, C, n, at: 0, until: -1 };
+}
+export class TreeFx {
+  constructor(ctx, root) {
+    this.ctx = ctx; const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -.5, .28, .03, 0, 0, 0, .5, -.28, .03, 0], 3)); lg.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); lg.setIndex([0, 1, 2, 0, 2, 3]);
+    // fA: Start + Zeitpunkt, fB: Boden-y, Größe, Zufall, Lebenszeit, fC: Farbe, Drift
+    this.l = pool(LEAVES, lg, /* glsl */`float fall = max(0., t) * (.75 + fB.z * .7), y = max(fB.x + .03, fA.y - fall), air = step(fB.x + .04, y); float ta = min(t, (fA.y - fB.x) / (.75 + fB.z * .7)), ph = fB.z * 40.;
+      pos = vec3(fA.x + sin(ta * 2.1 + ph) * .5 + uWind.x * uWind.z * ta * .5 * fC.w, y, fA.z + cos(ta * 1.7 + ph) * .5 + uWind.y * uWind.z * ta * .5 * fC.w); float s = fB.y * step(0., t) * (1. - smoothstep(fB.w - .8, fB.w, t)), a = ta * 3.1 + ph, b = air * sin(ta * 4. + ph) * 1.1;
+      q *= s; q = vec3(q.x * cos(b), q.y + q.x * sin(b), q.z); q.xz = vec2(q.x * cos(a) - q.z * sin(a), q.x * sin(a) + q.z * cos(a)); objectNormal = normalize(vec3(sin(b), cos(b), .2));`, '#ffffff');
+    // Vogel: Rumpf und zwei Flügel, Blick nach -z
+    const p = [0, .02, -.2, .045, 0, 0, 0, 0, .2, -.045, 0, 0, .03, 0, -.07, .34, 0, .02, .03, 0, .08, -.03, 0, -.07, -.34, 0, .02, -.03, 0, .08], bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); bg.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(p.length).fill(.57), 3)); bg.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 7, 9, 8]);
+    this.b = pool(BIRDS, bg, /* glsl */`float s = step(0., t) * (1. - step(fB.w, t)) * fB.y, sp = 1. - exp(-t * 2.2), fl = sin(t * (19. + fB.z * 6.) + fB.z * 30.) * mix(1., .55, sp); q.y += abs(q.x) > .1 ? fl * .24 : 0.; q *= s * (1. - smoothstep(fB.w - 1.5, fB.w, t));
+      float a = fC.w + sin(t * .7 + fB.z * 9.) * .5, d = (t - .35 * sp) * (5.5 + fB.z * 2.5), h = 2.2 * sp + t * 1.7 - t * t * .06; q.xz = vec2(q.x * cos(a) + q.z * sin(a), -q.x * sin(a) + q.z * cos(a)); pos = vec3(fA.x - sin(fC.w) * d - cos(fC.w) * sin(t * .7) * 2.5, fA.y + h + sin(t * 3. + fB.z * 20.) * .3, fA.z - cos(fC.w) * d + sin(fC.w) * sin(t * .7) * 2.5);`, '#ffffff'); this.b.mesh.castShadow = false; root.add(this.l.mesh, this.b.mesh);
+  }
+  _put(p, a, b, c, life) { const i = p.at++ % p.n; p.A.setXYZW(i, ...a); p.B.setXYZW(i, ...b); p.C.setXYZW(i, ...c); p.A.needsUpdate = p.B.needsUpdate = p.C.needsUpdate = true; p.until = Math.max(p.until, a[3] + life); p.mesh.visible = true; }
+  leaves(t, k, col, needle) { const now = U.uTime.value, n = Math.min(70, Math.round((14 + t.h * 1.6) * Math.min(1.4, k))), R = t.crown * .85; for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, r = R * Math.sqrt(Math.random()), y = t.y + t.h * (.35 + Math.random() * .5), l = 1 + Math.random() * .5, life = Math.min(14, (y - t.y) / .75 + 3), g = this.ctx.world.height(t.x + Math.cos(a) * r, t.z + Math.sin(a) * r); this._put(this.l, [t.x + Math.cos(a) * r, y, t.z + Math.sin(a) * r, now + Math.random() * 1.6], [g, needle ? .09 : .13 + Math.random() * .1, Math.random(), life], [col[0] ** 2.2 * l * 2.2, col[1] ** 2.2 * l * 2.1, col[2] ** 2.2 * l * 1.6, .6 + Math.random()], life); } }
+  birds(t) { const now = U.uTime.value, n = 4 + Math.floor(Math.random() * 5), e = this.ctx.camera.position, away = Math.atan2(-(t.x - e.x), -(t.z - e.z)); for (let i = 0; i < n; i++) { const c = .035 + Math.random() * .03; this._put(this.b, [t.x + (Math.random() - .5) * t.crown, t.y + t.h * (.55 + Math.random() * .35), t.z + (Math.random() - .5) * t.crown, now + Math.random() * .5], [0, 1 + Math.random() * .35, Math.random(), 9], [c * 1.1, c, c * .95, away + (Math.random() - .5) * 2.2], 10); } }
+  update() { const now = U.uTime.value; for (const p of [this.l, this.b]) if (p.mesh.visible && now > p.until + 1) p.mesh.visible = false; }
+}

@@ -10,7 +10,7 @@ import io, sys, time
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np, requests
 from PIL import Image
-from scipy.ndimage import gaussian_filter, map_coordinates, uniform_filter
+from scipy.ndimage import binary_erosion, gaussian_filter, map_coordinates, uniform_filter
 from geo import *
 
 Image.MAX_IMAGE_PIXELS = None
@@ -152,44 +152,54 @@ def _raster(geoms, x0, z0, res, w, h):
     return rasterize(geoms, (h, w), transform=Affine(res, 0, x0, 0, res, z0), dtype="uint8").astype(bool)
 
 
-def bodenfarbe(f, gut, res):
-    """Farbe des Bodens aus der Umgebung, ueber mehrere Weiten gemittelt (nur aus den Pixeln 'gut')."""
-    aus, offen = np.zeros_like(f), np.ones(gut.shape, bool)
+def bodenfarbe(f, gut, ziel, res):
+    """Ersatzfarbe fuer die Pixel 'ziel' aus benachbartem Boden 'gut': gewichtete Mittel ueber wachsende Weiten (grobe Stufen verkleinert)."""
+    h, w = gut.shape
+    gf = np.dstack([f * gut[..., None], gut]).astype(np.float32)
+    aus, offen, k = np.zeros((h, w, 3), np.float32), ziel.copy(), 1
     for sigma in (2.5, 6, 16, 50):
-        n = gaussian_filter(gut.astype(np.float32), sigma / res, truncate=2.5)
-        m = offen & (n > .04)
-        for c in range(3):
-            aus[..., c][m] = (gaussian_filter(f[..., c] * gut, sigma / res, truncate=2.5)[m] / n[m])
-        offen &= ~m
-        if not offen.any(): break
+        while sigma / (res * k) > 4 and min(gf.shape[:2]) > 64:          # halbieren, bis der Filter klein ist
+            gf = gf[:gf.shape[0] // 2 * 2, :gf.shape[1] // 2 * 2]
+            gf = (gf[::2, ::2] + gf[1::2, ::2] + gf[::2, 1::2] + gf[1::2, 1::2]) / 4
+            k *= 2
+        q = np.dstack([gaussian_filter(gf[..., c], sigma / (res * k), truncate=2.5) for c in range(4)])
+        iz, ix = np.nonzero(offen)
+        if len(iz) == 0: break
+        p = np.stack([map_coordinates(q[..., c], [(iz + .5) / k - .5, (ix + .5) / k - .5], order=1, mode="nearest") for c in range(4)], -1)
+        ok = p[:, 3] > .05
+        aus[iz[ok], ix[ok]] = p[ok, :3] / p[ok, 3:]
+        offen[iz[ok], ix[ok]] = False
+    aus[offen] = np.median(f[gut][::97], 0) if gut.any() else 128
     return aus
 
 
 def saeubern(rgb, x0, z0, res):
-    """Dachraender neben den Gebaeuden und Marktstaende durch Bodenfarbe ersetzen (Dachmitte bleibt fuer die Fernsicht)."""
+    """Dachraender neben den Gebaeuden, Bruecken und Marktstaende durch Bodenfarbe ersetzen (Dachmitte bleibt fuer die Fernsicht)."""
     if not (CACHE / "osm.json").exists():
         print("ohne osm.json: keine Saeuberung"); return rgb
-    from ground import osm_formen, ist_flaeche
+    from ground import osm_formen, ist_flaeche, bruecken_flaechen
     h, w = rgb.shape[:2]
     rahmen = (x0 - 20, z0 - 20, x0 + w * res + 20, z0 + h * res + 20)
     drin = lambda g: g.bounds[0] < rahmen[2] and g.bounds[2] > rahmen[0] and g.bounds[1] < rahmen[3] and g.bounds[3] > rahmen[1]
-    formen = [(t, g) for t, g in osm_formen() if ist_flaeche(g) and drin(g)]
-    haus = [g for t, g in formen if "building" in t]
-    aussen = _raster([g.buffer(max(1.6, res)) for g in haus], x0, z0, res, w, h)
-    kern = _raster([g.buffer(-max(1.2, .8 * res)) for g in haus], x0, z0, res, w, h)
+    formen = [(t, g) for t, g in osm_formen() if drin(g)]
+    ras = lambda gs: _raster(gs, x0, z0, res, w, h)
+    haus = [g for t, g in formen if "building" in t and ist_flaeche(g)]
+    aussen = ras([g.buffer(max(1.3, .8 * res)) for g in haus])
+    kern = binary_erosion(ras(haus), iterations=max(1, round(1 / res)))       # als Raster: Brandmauern zwischen Haeusern bleiben Dach
+    bruecke = ras(bruecken_flaechen(formen, 6)) & ~aussen                      # samt Schlagschatten
+    bruecke_weit = ras(bruecken_flaechen(formen, 14))
+    markt = ras([g for t, g in formen if t.get("name") in ("Marktplatz", "Markt") and "building" not in t and ist_flaeche(g) and g.area < 12000]) & ~aussen
     f = rgb.astype(np.float32)
-    L = f @ np.float32([.3, .59, .11])
+    hell = f @ np.float32([.3, .59, .11]) > 76
     rng = np.random.default_rng(7)
-    korn = gaussian_filter(rng.standard_normal((h, w)).astype(np.float32), .7) * 9
-    saum = aussen & ~kern
-    ersatz = bodenfarbe(f, ~aussen & (L > 60), res) + korn[..., None]
-    f[saum] = ersatz[saum]
-    # Marktplatz: Wochenmarkt weg, Pflasterfarbe des Kirchplatzes
-    markt = _raster([g for t, g in formen if t.get("name") in ("Marktplatz", "Markt") and "building" not in t and g.area < 12000], x0, z0, res, w, h) & ~aussen
-    if markt.any():
-        platz = gaussian_filter(rng.standard_normal((h, w)).astype(np.float32), 5 / res) * (5 / res) * 7
-        f[markt] = (np.float32([166, 160, 148]) + (platz + korn)[..., None])[markt]
-    print("Saum", saum.sum(), "px, Markt", markt.sum(), "px", flush=True)
+    korn = gaussian_filter(rng.standard_normal((h, w), np.float32), .7) * 9
+    ziel = (aussen & ~kern) | bruecke
+    ersatz = bodenfarbe(f, ~aussen & ~bruecke_weit & hell, ziel, res)
+    f[ziel] = ersatz[ziel] + korn[ziel][:, None]
+    if markt.any():                                   # Wochenmarkt weg, Pflasterfarbe wie der Kirchplatz
+        platz = gaussian_filter(rng.standard_normal((h, w), np.float32), 5 / res) * (5 / res) * 7
+        f[markt] = np.float32([166, 160, 148]) + (platz + korn)[markt][:, None]
+    print("Saum+Bruecken", ziel.sum(), "px, Markt", markt.sum(), "px", flush=True)
     return np.clip(f, 0, 255).astype(np.uint8)
 
 

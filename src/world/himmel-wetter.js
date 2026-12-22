@@ -1,0 +1,70 @@
+// Niederschlag um die Kamera: Regenstriche, Schneeflocken, Aufschlagringe, Blitz. Zusammen höchstens vier Zeichenaufrufe.
+import * as THREE from 'three';
+import { U } from '../gfx/welt.js';
+
+const TROPFEN_V = /* glsl */`
+attribute vec4 zufall; uniform vec3 uKam, uWeg; uniform vec4 uP; // uP: Schnee 0/1, Stärke, Freiraum um die Kamera (Dach), Bildhöhe
+uniform vec3 uWind; varying vec2 vQ; varying float vA;
+void main() {
+	bool schnee = uP.x > .5; vec3 kasten = schnee ? vec3( 26., 16., 26. ) : vec3( 30., 20., 30. ); float tempo = .85 + .3 * zufall.w;
+	vec3 p = zufall.xyz * kasten + uWeg * tempo; if ( schnee ) p.xz += vec2( sin( uP.w * .9 + zufall.w * 40. ), cos( uP.w * .7 + zufall.w * 70. ) ) * .35;
+	p = mod( p - uKam, kasten ) - kasten * .5; float L = length( p ); vec3 w = p + uKam;
+	vec3 zu = normalize( - p ), lang = schnee ? ( vec4( 0., 1., 0., 0. ) * viewMatrix ).xyz : normalize( uWind ), quer = normalize( cross( lang, zu ) );
+	vec2 g = schnee ? vec2( .018 + .016 * zufall.w ) : vec2( .0055 + L * .00055, .30 + .22 * zufall.w );
+	w += quer * position.x * g.x + lang * position.y * g.y; vQ = position.xy; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1. );
+	vA = smoothstep( .5, 1.6, L ) * smoothstep( kasten.x * .5, kasten.x * .3, L ) * smoothstep( uP.z - .5, uP.z + 1.5, L + .6 ) * step( zufall.w * .98, uP.y );
+	if ( vA < .01 ) gl_Position = vec4( 2., 2., 2., 1. );
+}`, TROPFEN_F = /* glsl */`
+uniform vec3 uFarbe; uniform vec4 uP; varying vec2 vQ; varying float vA;
+void main() { float a = uP.x > .5 ? smoothstep( 1., .25, length( vQ ) ) * .92 : ( 1. - abs( vQ.x ) ) * ( 1. - vQ.y * vQ.y ) * .34; gl_FragColor = vec4( uFarbe, a * vA );
+	#include <tonemapping_fragment>
+	#include <colorspace_fragment>
+}`;
+const RING_V = /* glsl */`
+attribute vec4 ort; uniform float uZeit; varying vec2 vQ; varying float vT;
+void main() { float t = ( uZeit - ort.w ) / .34; vT = t; vQ = position.xy; bool steht = position.z > .5; vec3 w = ort.xyz; if ( t < 0. || t > 1. ) { gl_Position = vec4( 2., 2., 2., 1. ); return; }
+	if ( steht ) { vec3 r = normalize( vec3( viewMatrix[ 0 ][ 0 ], 0., viewMatrix[ 2 ][ 0 ] ) ); w += r * position.x * .06 + vec3( 0., ( position.y * .5 + .5 ) * .13, 0. ); vT = - t - .001; } else w += vec3( position.x, .15, position.y ) * vec3( .16, .1, .16 );
+	gl_Position = projectionMatrix * viewMatrix * vec4( w, 1. ); }`, RING_F = /* glsl */`
+uniform vec3 uFarbe; varying vec2 vQ; varying float vT;
+void main() { float a; if ( vT < 0. ) { float t = - vT; vec2 p = vec2( vQ.x, vQ.y * .5 + .5 ); float h = 4. * t * ( 1. - t ); a = 0.; for ( int i = 0; i < 3; i ++ ) { float s = float( i ) - 1.; vec2 c = vec2( s * t * .85, h * ( .8 - .25 * abs( s ) ) ); a += smoothstep( .16, .04, length( ( p - c ) * vec2( .6, 1. ) ) ); } a *= .5 * ( 1. - t ); }
+	else { float l = length( vQ ), q = ( l - vT * .85 ) * 9.; a = exp( - q * q ) * ( 1. - vT ) * .42; } if ( a < .01 ) discard; gl_FragColor = vec4( uFarbe, a );
+	#include <tonemapping_fragment>
+	#include <colorspace_fragment>
+}`;
+const N_RING = 180, v = new THREE.Vector3();
+
+export class Niederschlag {
+  constructor(ctx, quality) {
+    this.ctx = ctx; const n = this.n = [900, 1700, 2600][quality], z = new Float32Array(n * 4); for (let i = 0; i < z.length; i++) z[i] = Math.random();
+    const quad = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(quad, 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('zufall', new THREE.InstancedBufferAttribute(z, 4)); g.instanceCount = 0;
+    const o = { transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false };
+    this.uP = new THREE.Vector4(); this.farbe = new THREE.Color(); this.weg = new THREE.Vector3(); this.wind = new THREE.Vector3(0, -1, 0);
+    this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...o, name: 'regen', vertexShader: TROPFEN_V, fragmentShader: TROPFEN_F, uniforms: { uKam: { value: ctx.camera.position }, uWeg: { value: this.weg }, uP: { value: this.uP }, uWind: { value: this.wind }, uFarbe: { value: this.farbe } } }));
+    const h = new THREE.InstancedBufferGeometry(); h.setAttribute('position', new THREE.Float32BufferAttribute([...quad, ...quad.map((x, i) => i % 3 === 2 ? 1 : x)], 3)); h.setIndex([0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7]); this.ort = new THREE.InstancedBufferAttribute(new Float32Array(N_RING * 4).fill(-9), 4).setUsage(THREE.DynamicDrawUsage); h.setAttribute('ort', this.ort); h.instanceCount = 0;
+    this.ringe = new THREE.Mesh(h, new THREE.ShaderMaterial({ ...o, name: 'aufschlag', vertexShader: RING_V, fragmentShader: RING_F, uniforms: { uZeit: U.time, uFarbe: { value: this.farbe } } }));
+    // Blitz: Zickzackband
+    this.bg = new THREE.BufferGeometry(); this.bp = new THREE.BufferAttribute(new Float32Array(64 * 6 * 3), 3).setUsage(THREE.DynamicDrawUsage); this.bg.setAttribute('position', this.bp);
+    this.blitz = new THREE.Mesh(this.bg, new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 5.5, 8), side: THREE.DoubleSide, fog: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); this.blitzT = 0;
+    for (const m of [this.m, this.ringe, this.blitz]) { m.frustumCulled = false; m.renderOrder = 6000; m.raycast = () => {}; m.matrixAutoUpdate = false; ctx.scene.add(m); } this.dach = 0; this.k = 0; this.warm = 3;
+  }
+  /** ein Blitz bei (x,z), Wolkenhöhe h */
+  zuck(x, y, z, h, kam) {
+    const p = this.bp.array; let i = 0, ax = x, az = z, n = 0; const seite = v.set(z - kam.z, 0, kam.x - x).normalize(), D = Math.hypot(x - kam.x, z - kam.z), band = (x0, y0, z0, x1, y1, z1, b) => { if (n >= 64) return; n++; const sx = seite.x * b, sz = seite.z * b; p.set([x0 - sx, y0, z0 - sz, x0 + sx, y0, z0 + sz, x1 + sx, y1, z1 + sz, x0 - sx, y0, z0 - sz, x1 + sx, y1, z1 + sz, x1 - sx, y1, z1 - sz], i); i += 18; };
+    const zweig = (x0, y0, z0, y1, st, b, tief) => { for (let s = 0; s < st; s++) { const yy = y0 + (y1 - y0) / (st - s) , w = (y0 - yy) * .55, nx = x0 + (Math.random() - .5) * w * 2, nz = z0 + (Math.random() - .5) * w * 2; band(x0, y0, z0, nx, yy, nz, b); if (tief && Math.random() < .3) zweig(nx, yy, nz, yy - (yy - y) * .45, 5, b * .45, 0); x0 = nx; y0 = yy; z0 = nz; } };
+    zweig(ax, h, az, y, 20, .0011 * D, 1); p.fill(0, i); this.bp.needsUpdate = true; this.blitzT = .22;
+  }
+  /** regen, schnee 0..1; licht = Farbe des Umgebungslichts */
+  update(real, dt, regen, schnee, wx, wz, licht) {
+    const { ctx } = this, s = schnee > regen, st = Math.max(regen, schnee), kam = ctx.camera.position, an = st > .01 || this.warm > 0; if (this.warm > 0) this.warm--;
+    this.m.visible = this.ringe.visible = an; this.blitz.visible = this.blitzT > 0 || this.warm > 0; if (this.blitzT > 0) { this.blitzT -= real; this.blitz.material.opacity = Math.random() < .3 ? .25 : 1; } if (!an) return;
+    if (++this.k % 15 === 0) { const g = ctx.world?.ground?.(kam.x, kam.z, 1e9); this.unterDach = !!g && g.y > kam.y + .8; } this.dach += ((this.unterDach ? 9 : 0) - this.dach) * Math.min(1, real * 4);
+    this.wind.set(wx * (s ? .8 : .55), s ? -1.3 : -10.5, wz * (s ? .8 : .55)); this.weg.addScaledVector(this.wind, dt); for (const a of ['x', 'y', 'z']) if (Math.abs(this.weg[a]) > 6240) this.weg[a] %= 6240; // Vielfaches aller Kastenmaße
+    this.uP.set(s ? 1 : 0, st, this.dach, U.time.value % 1000); this.farbe.copy(licht).multiplyScalar(s ? 1.15 : .95); this.m.geometry.instanceCount = st > .01 ? this.n : 0;
+    this.ringe.geometry.instanceCount = regen > .02 ? N_RING : 0; if (regen > .02 && dt) this._ringe(regen, kam, dt);
+  }
+  _ringe(regen, kam, dt) {
+    this.soll = Math.min(9, (this.soll ?? 0) + regen * 420 * dt); const w = this.ctx.world, a = this.ort.array; let neu = false, d = v.set(0, 0, -1).applyQuaternion(this.ctx.camera.quaternion); const dx = d.x * 5, dz = d.z * 5;
+    while (this.soll >= 1) { this.soll--; const r = 1 + 13 * Math.sqrt(Math.random()), f = Math.random() * 6.283, x = kam.x + dx + Math.cos(f) * r, z = kam.z + dz + Math.sin(f) * r, g = w.ground(x, z, 1e9), l = w.waterLevel?.(x, z), y = l != null && l > g.y ? l : g.y; if (Math.abs(y - kam.y) > 14) continue; this.j = ((this.j ?? 0) + 1) % N_RING; a.set([x, y + .015, z, U.time.value + Math.random() * .1], this.j * 4); neu = true; }
+    if (neu) this.ort.needsUpdate = true;
+  }
+}

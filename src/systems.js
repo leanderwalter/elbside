@@ -14,6 +14,7 @@ export const SYSTEMS = [
   { id: 'interact', core: true, load: () => import('./core/interact.js') },
   { id: 'vehicles', load: () => import('./vehicles/vehicles.js') },
   { id: 'player', core: true, load: () => import('./player/player.js') },
+  { id: 'schwalbe', load: () => import('./story/schwalbe.js') },
   { id: 'traffic', load: () => import('./life/traffic.js') },
   { id: 'trains', load: () => import('./life/trains.js') },
   { id: 'peds', load: () => import('./life/peds.js') },

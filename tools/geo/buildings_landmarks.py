@@ -30,9 +30,9 @@ MARKEN = [
     dict(id="arsenal", name="Das Arsenal", x=0, lod2=["31YJV", "31YJW"], osm="Arsenal", info="Einkaufszentrum zwischen Arsenalplatz und Jüdenstraße, Glasdach ueber der Mittelachse, dunkelrotes Metalldach."),
     dict(id="parkhaus_arsenal", name="Parkhaus Arsenal", x=0, lod2=["31YJU"], info="Mauerstraße 17, mit Bruecke zum Arsenal."),
     dict(id="zeughaus", name="Zeughaus (Städtische Sammlungen)", x=0, lod2=["31YF1"], osm="Zeughaus", info="Juristenstraße 16 a am Arsenalplatz."),
-    dict(id="stadthaus", name="Stadthaus am Arsenalplatz", x=0, lod2=["6719D"], osm="Stadthaus"),
+    dict(id="stadthaus", name="Stadthaus am Arsenalplatz", x=0, lod2=["6719D"], osm="Stadthaus", info="Mauerstraße 18, Vierfluegelhof am Arsenalplatz."),
     dict(id="klosterkirche", name="Ehemalige Klosterkirche (Historische Stadtinformation)", x=0, lod2=["31YBU", "31YBV"], osm="Kloster"),
-    dict(id="exerzierhalle", name="Exerzierhalle", x=0, lod2=[], osm="Exerzierhalle"),
+    dict(id="exerzierhalle", name="Exerzierhalle", x=0, lod2=["31YEH"], osm="Exerzierhalle", info="Lutherstraße 57, noerdlich des Arsenalplatzes."),
     dict(id="stadthalle", name="Stadthalle", x=0, lod2=["2YhB9", "2YhC5"], osm="Stadthalle", info="An der Stadthalle 1."),
     dict(id="clack_theater", name="Clack Theater", x=0, lod2=["31YAK"], osm="Clack", info="Markt 1."),
     dict(id="phoenix_theater", name="Phönix Theaterwelt", x=0, lod2=["71G3Q"], osm="Phönix", info="Thomas-Müntzer-Straße 13 / Wichernstraße 11 a."),
@@ -51,7 +51,7 @@ MARKEN = [
     dict(id="piesteritz_vereinshaus", name="Werkssiedlung Piesteritz: Lange Zeile, ehem. Vereinshaus", x=0, lod2=["31R2v"]),
     dict(id="piesteritz_kirche", name="Werkssiedlung Piesteritz: Kirche an der Langen Zeile", x=0, lod2=["31QZd"], osm="Gnadenkirche"),
     dict(id="piesteritz_schule", name="Lucas-Cranach-Gymnasium (Piesteritz)", x=0, lod2=["31R8D"], osm="Lucas-Cranach-Gymnasium", info="Pestalozzistraße 1, Zeltdachturm in der Achse der Strasse An der Stiege."),
-    dict(id="christuskirche", name="Christuskirche Kleinwittenberg", x=0, lod2=["2XJnK"], osm="Christuskirche"),
+    dict(id="christuskirche", name="Christuskirche Kleinwittenberg", x=0, w="9e5f4a", lod2=["2XJnK"], osm="Christuskirche"),
     dict(id="neues_rathaus", name="Neues Rathaus (Lutherstraße 56)", x=0, lod2=["31YGw"], osm="Rathaus"),
     dict(id="skw_schornstein", name="SKW Piesteritz: hoher Schornstein", x=0, lod2=["05E2e"], info="Hoehe laut Kataster 120 m."),
     dict(id="skw_schornstein_2", name="SKW Piesteritz: Schornstein 69 m", x=0, lod2=["05E2m"]),
@@ -61,15 +61,21 @@ MARKEN = [
     dict(id="skw_tuerme", name="SKW Piesteritz: hohe Anlagentuerme", x=0, lod2=["2WB2H", "2WzTi", "2WzTN"]),
     dict(id="skw_tanks", name="SKW Piesteritz: Grosstanks", x=0, lod2=["0c3H1", "0c3H2", "0c3H3", "0c3H4", "0c3H0", "0gMns", "0cb7z", "0c3GU", "0c3GP", "0c3GQ", "0c3GZ"], info="Runde Behaelter, je Teil ein Kreisgrundriss."),
     dict(id="agrochemie_halle", name="Agro-Chemie-Park Piesteritz: Grosshalle Dessauer Straße 126 B", x=0, lod2=["6YlLl"]),
-    dict(id="wasserturm", name="Wasserturm", x=0, lod2=[], osm="Wasserturm"),
+    dict(id="wasserturm_hbf", name="Wasserturm am Hauptbahnhof", x=0, lod2=["2Yoxu"], osm="Wasserturm"),
+    dict(id="wasserturm_bw", name="Wasserturm Bahnbetriebswerk", x=0, lod2=["2XnSj"], osm="Wasserturm", info="OSM nennt 34 m Hoehe."),
+    dict(id="wasserturm_dessauer", name="Wasserturm Dessauer Straße 10/11 (ehem. Sägewerk)", x=0, lod2=[], punkt=[-1563.6, 189.6], masse=[5.2, 6.0, 16.0], info="Baudenkmal; Lage und Hoehe (Oberkante y=26,3) aus DOM1, nicht im LoD2."),
+    dict(id="bunkerberg", name="Bunkerberg", x=0, lod2=[], punkt=[767, 296], info="Aussichtshuegel in den Wallanlagen (kein Gebaeude), Aussichtspunkt nach OSM."),
 ]
 
 
 def dom1(xm0, zm0, xm1, zm1, key):
-    """hoechster Punkt des Oberflaechenmodells DOM1 (NHN) im Rechteck, mit Lage; Rohdatei wird gemerkt"""
-    f = CACHE / f"gebaeude/dom1/{key}.tif"
+    """Oberflaechenmodell DOM1 (NHN) fuer ein Rechteck in Weltmetern: Raster, E links, N oben, Schrittweite"""
     P = np.array([local_to_utm32(x, z) for x, z in ((xm0, zm0), (xm1, zm0), (xm1, zm1), (xm0, zm1))])
-    e0, n0 = np.floor(P.min(0)); e1, n1 = np.ceil(P.max(0))
+    return dom1_utm(*np.floor(P.min(0)), *np.ceil(P.max(0)), key)
+
+
+def dom1_utm(e0, n0, e1, n1, key):
+    f = CACHE / f"gebaeude/dom1/{key}.tif"
     if not f.exists():
         f.parent.mkdir(parents=True, exist_ok=True)
         q = ("https://geodatenportal.sachsen-anhalt.de/ows_WCS_ST_DOM1?SERVICE=WCS&VERSION=2.0.1&REQUEST=GetCoverage&COVERAGEID=Coverage1"
@@ -112,6 +118,12 @@ def main():
         E = {"id": m["id"], "name": m["name"], "x": m["x"]}
         if m.get("info"): E["info"] = m["info"]
         teile = [(d, p) for d in ds for p in d["parts"]]
+        if m.get("punkt"):
+            x, z = m["punkt"]; E["mitte"] = [x, z]; T = np.fromfile(OUT / "terrain.bin", "<i2").reshape(1921, 2561)
+            i, j = int(round((z - Z0) / 4)), int(round((x - X0) / 4)); w = T[i - 12:i + 13, j - 12:j + 13]
+            E["gelaendeY"] = r2(T[i, j] / 100); E["gelaendeUmgebungMinY"] = r2(w.min() / 100); E["gelaendeUmgebungMaxY"] = r2(w.max() / 100)
+            if m.get("masse"): b, l, h = m["masse"]; E.update(grundriss=[[x - b / 2, z + l / 2, x + b / 2, z + l / 2, x + b / 2, z - l / 2, x - b / 2, z - l / 2]], hoehe=h)
+            aus.append(E); continue
         if teile:
             U = unary_union([p["poly"].buffer(0.02, join_style=2) for _, p in teile]).buffer(-0.02, join_style=2).simplify(0.05)
         else:

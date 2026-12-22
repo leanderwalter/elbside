@@ -3,6 +3,7 @@
 Aufruf (aus tools/geo):
   python terrain.py --laden      nur DGM1-Kacheln holen (1 m, cache/gelaende/dgm1/{E_km}_{N_km}.tif, EPSG:25832, Int16 cm NHN)
   python terrain.py              alles: laden (falls noetig), Raster rechnen, water.json einbetten, terrain.bin + meta.json schreiben
+  python terrain.py --pruefen    fertige Dateien kontrollieren
 """
 import argparse, json, sys, time
 from concurrent.futures import ThreadPoolExecutor
@@ -149,41 +150,62 @@ def daemme(h, knoten):
     return aus
 
 
-def betten(h, delta):
-    """Gewaesserbetten eintiefen, danach die Ufer knapp ueber den Spiegel heben. Gibt die Nassmaske zurueck."""
-    from scipy.ndimage import distance_transform_edt
+def betten(h):
+    """Gewaesserbetten eintiefen, danach die Ufer knapp ueber den Spiegel heben. Gibt Nassmaske und Elbspiegel zurueck."""
+    from scipy.ndimage import distance_transform_edt, grey_closing
+    from rasterio.features import rasterize
+    from rasterio.transform import Affine
     from shapely import from_wkt
-    from water import raster
+    from shapely.geometry import LineString, Point
+    from water import auszug, raster, weg_breite
     B = json.loads((HIER / "betten.json").read_text())
     nass = np.zeros(h.shape, bool); ufer = []
-    for q in B["betten"]:
-        y = q["y"]
-        if q["achse"]:                       # Bach: alle Knoten, die naeher als 2,9 m an der Achse liegen (durchgehende Rinne)
-            g = from_wkt(q["achse"]).buffer(max(2.9, from_wkt(q["g"]).area / max(1, from_wkt(q["achse"]).length) / 2 - 0.9))
-            r = 1
-        else:
-            g = from_wkt(q["g"]); a, b, c, d = g.bounds; r = 1 if (c - a) * (d - b) < 4e6 else 2
+    # --- Flaechen: Tiefe waechst mit dem Abstand vom Ufer
+    for q in (q for q in B["betten"] if "g" in q):
+        y = q["y"]; g = from_wkt(q["g"]); a, b, c, d = g.bounds; r = 1 if (c - a) * (d - b) < 4e6 else 2
         m, i0, j0, _ = raster(g, r, 16)
         f = SCHRITT // r
         oi, oj = -i0 % f, -j0 % f            # erstes Pixel, das auf einem Gelaendeknoten liegt
         S = (slice(oj, None, f), slice(oi, None, f))
-        di, da = distance_transform_edt(m)[S] * r, distance_transform_edt(~m)[S] * r
+        di, da = distance_transform_edt(np.pad(m, 1, mode="edge"))[1:-1, 1:-1][S] * r, distance_transform_edt(~m)[S] * r
         J, I = (j0 + oj) // f, (i0 + oi) // f
         F = (slice(J, J + di.shape[0]), slice(I, I + di.shape[1]))
-        H, N = h[F], nass[F]
         drin = di > 0
-        if not drin.any():
-            c = g.representative_point(); drin[int(np.clip(round((c.y - Z0) / 4) - J, 0, drin.shape[0] - 1)), int(np.clip(round((c.x - X0) / 4) - I, 0, drin.shape[1] - 1))] = True
-        bett = y - np.minimum(q["t"], (0.3 if not q["achse"] else q["t"]) + di * q["st"])
-        H[drin] = np.where(N[drin], np.minimum(H[drin], bett[drin]), bett[drin]) if q["achse"] else bett[drin]
-        N |= drin
+        if not drin.any():                   # kleiner Teich zwischen den Knoten: naechsten Knoten nehmen
+            c = g.representative_point()
+            drin[int(np.clip(round((c.y - Z0) / 4) - J, 0, drin.shape[0] - 1)), int(np.clip(round((c.x - X0) / 4) - I, 0, drin.shape[1] - 1))] = True
+        h[F][drin] = (y - np.minimum(q["t"], 0.3 + di * q["st"]))[drin]
+        nass[F] |= drin
         ufer.append((F, (~drin) & (da <= 7), y + 0.12 + 0.04 * np.minimum(da, 7)))
     n = 0
     for F, m, w in ufer:
         m = m & ~nass[F] & (h[F] < w)
         h[F][m] = w[m].astype(np.float32); n += int(m.sum())
-    print("Bettknoten:", int(nass.sum()), "angehobene Uferknoten:", n)
-    return nass, B["elbeY"]
+    # --- Baeche: Querprofil aus dem Abstand zur Achse, damit die Rinne auch schraeg zum Raster gleich breit bleibt
+    dm = np.full(h.shape, 99, np.float32); ys = np.zeros_like(dm); hw = np.zeros_like(dm)
+    for q in (q for q in B["betten"] if "achse" in q):
+        A = np.array(q["achse"]); x0, z0 = A.min(0) - 8; x1, z1 = A.max(0) + 8
+        i0, i1 = max(0, int((x0 - X0) // 4)), min(NX, int((x1 - X0) // 4) + 2)
+        j0, j1 = max(0, int((z0 - Z0) // 4)), min(NZ, int((z1 - Z0) // 4) + 2)
+        gx, gz = np.meshgrid(X0 + 4.0 * np.arange(i0, i1), Z0 + 4.0 * np.arange(j0, j1))
+        a, v = A[:-1], np.diff(A, axis=0); l = np.maximum((v ** 2).sum(1), 1e-6)
+        t = np.clip(((gx[..., None] - a[:, 0]) * v[:, 0] + (gz[..., None] - a[:, 1]) * v[:, 1]) / l, 0, 1)
+        d = np.hypot(gx[..., None] - a[:, 0] - t * v[:, 0], gz[..., None] - a[:, 1] - t * v[:, 1]).min(-1)
+        F = (slice(j0, j1), slice(i0, i1)); w = d < dm[F]
+        dm[F][w] = d[w]; ys[F][w] = q["y"]; hw[F][w] = q["hw"]
+    # Wege ohne Bruecke bleiben stehen (Durchlass), ausser der Bach laeuft genau dort
+    tr = Affine(4, 0, X0 - 2, 0, 4, Z0 - 2)
+    weg = [LineString(w["p"]).buffer(max(weg_breite(w) / 2 + 0.8, 2.0)) for w in auszug()["wege"]
+           if not w["br"] and not w["tu"] and len(w["p"]) > 1 and w["r"] not in ("abandoned", "razed", "proposed")]
+    weg = rasterize(weg, out_shape=h.shape, transform=tr, dtype="uint8") > 0
+    durch = rasterize([Point(x, z).buffer(r + 0.8) for x, z, r in B["durchlass"]], out_shape=h.shape, transform=tr, dtype="uint8") > 0
+    frei = ~nass & ~durch & ~(weg & (dm > hw * 0.8))
+    zu = grey_closing(h, size=(3, 3))
+    rinne = frei & (dm < hw); rand = frei & (dm >= hw) & (dm < 7)
+    h[rinne] = (ys - np.clip(0.15 + (hw - dm) * 0.25, 0.15, 0.6))[rinne]
+    h[rand] = np.maximum(np.minimum(np.maximum(zu, h), ys + 0.1 + (dm - hw) * 0.7), ys + 0.1)[rand]
+    print("Bettknoten Flaechen:", int(nass.sum()), "Baeche:", int(rinne.sum()), "angehobene Uferknoten:", n)
+    return nass | rinne, B["elbeY"]
 
 
 def main():
@@ -191,16 +213,21 @@ def main():
     L = lokal()
     if not (HIER / "betten.json").exists():
         subprocess.check_call([sys.executable, "water.py"])
-    # 4-m-Knoten = Mittel der 4 x 4 umliegenden 1-m-Werte
-    h = np.empty((NZ, NX), np.float32)
+    # 4-m-Knoten = Gaussmittel (Sigma 1,6 m) der 1-m-Werte: glatt genug gegen Saegezaehne an schraegen Graeben, scharf genug fuer Deiche
+    from scipy.ndimage import gaussian_filter1d
+    h = np.empty((NZ, NX), np.float32); S = 1.6; R = 6
     for j in range(0, NZ, 128):
-        n = min(128, NZ - j); a = M - 2 + 4 * j
-        h[j:j + n] = np.asarray(L[a:a + 4 * n, M - 2:M - 2 + 4 * NX], np.float32).reshape(n, 4, NX, 4).mean((1, 3)) / 100 - Y0
+        n = min(128, NZ - j); a = M + 4 * j - R
+        b = np.asarray(L[a:a + 4 * n + 2 * R], np.float32)
+        b = gaussian_filter1d(b, S, axis=0, truncate=3.2)
+        b = (b[R - 1::4][:n] + b[R::4][:n]) / 2          # Knoten liegt zwischen zwei Pixelmitten
+        b = gaussian_filter1d(b, S, axis=1, truncate=3.2)
+        h[j:j + n] = (b[:, M - 1:M - 1 + 4 * NX:4] + b[:, M:M + 4 * NX:4]) / 200 - Y0
     from scipy.ndimage import map_coordinates
     knoten = lambda g, x, z: map_coordinates(g, [(z - Z0) / 4, (x - X0) / 4], order=1, mode="nearest")
     print("Daemme unter Bruecken entfernt:", daemme(h, knoten))
     h += np.load(HIER / "elbe_delta.npy")
-    nass, elbe_y = betten(h, None)
+    nass, elbe_y = betten(h)
     assert np.isfinite(h).all() and h.shape == (NZ, NX)
     v = np.round(h * 100).astype("<i2")
     OUT.mkdir(parents=True, exist_ok=True)
@@ -222,6 +249,29 @@ def main():
     print("terrain.bin", (OUT / "terrain.bin").stat().st_size, "Hoehen", meta["heightRange"], "elbeY", elbe_y)
 
 
+def pruefen():
+    """Kontrolle der fertigen Dateien: Groesse, Spitzen, Lage von Spiegeln und Ufern."""
+    from scipy.ndimage import map_coordinates, median_filter
+    from shapely.geometry import LineString
+    h = np.fromfile(OUT / "terrain.bin", "<i2").reshape(NZ, NX) / 100
+    hol = lambda x, z: map_coordinates(h, [(np.asarray(z) - Z0) / 4, (np.asarray(x) - X0) / 4], order=1, mode="nearest")
+    for n, x, z in (("Schlosskirche", -407, -11), ("Marktplatz", 0, 0), ("Elbmitte", 0, 1010), ("Piesteritz", -3900, -300), ("NO-Ecke", 5000, -4000)):
+        print(f"  {n:14} y {hol([x], [z])[0]:7.2f}  = {hol([x], [z])[0] + Y0:.2f} m NHN")
+    d = np.abs(h - median_filter(h, 5)); print("  Abweichung vom 5x5-Median: >2 m", int((d > 2).sum()), " >4 m", int((d > 4).sum()), " max", round(float(d.max()), 2))
+    W = json.loads((OUT / "water.json").read_text()); z = {}
+    for b in W["bodies"]:
+        o = np.array(b["o"]).reshape(-1, 2); o = np.vstack([o, o[:1]]); l = LineString(o)
+        p = np.array([l.interpolate(v).coords[0] for v in np.arange(0, l.length, 4)])
+        innen = np.all(np.abs(p - [(X0 + X1) / 2, (Z0 + Z1) / 2]) < [(X1 - X0) / 2 - 1, (Z1 - Z0) / 2 - 1], axis=1)
+        luft = b["y"] - hol(p[:, 0], p[:, 1])
+        e = z.setdefault(b["k"], [0, 0, 0, 0, []]); e[0] += 1; e[1] += int(innen.sum()); e[2] += int((luft[innen] > 0.1).sum()); e[3] += int((luft[innen] > 0.5).sum())
+        if b["k"] != "stream" and (luft[innen] > 0.5).sum() > 2:
+            q = p[innen][luft[innen] > 0.5]; e[4].append((b["n"], b["y"], len(q), round(float(luft[innen].max()), 1), *q[0].round().tolist()))
+    for k, e in z.items():
+        print(f"  {k}: {e[0]} Koerper, Randpunkte {e[1]}, schwebend >0,1 m {e[2]}, >0,5 m {e[3]}", *e[4][:12], sep="\n      ")
+
+
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(); ap.add_argument("--laden", action="store_true")
-    laden() if ap.parse_args().laden else main()
+    ap = argparse.ArgumentParser(); ap.add_argument("--laden", action="store_true"); ap.add_argument("--pruefen", action="store_true")
+    a = ap.parse_args()
+    laden() if a.laden else pruefen() if a.pruefen else main()

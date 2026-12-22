@@ -147,6 +147,8 @@ def flaechenklasse(t):
     if t.get("man_made") in ("wastewater_plant", "water_works", "works") or t.get("power") in ("substation", "plant"): return GEWERBE
     if t.get("tourism") in ("camp_site", "caravan_site"): return WIESE
     if t.get("tourism") == "zoo": return PARK
+    if le == "water_park": return SIEDLUNG
+    if am == "bicycle_parking": return PFLASTER
     return None
 
 
@@ -189,6 +191,24 @@ BREITE = {"primary": 10, "secondary": 8, "tertiary": 7.5, "residential": 7, "unc
           "service": 4.5, "track": 3.5, "footway": 2.5, "path": 2, "cycleway": 2.5}
 
 
+def breite(t):
+    """Fahrbahnbreite in m aus Tags oder Klasse."""
+    try: return max(3., float(t["lanes"]) * 3.6 + (2 if t.get("oneway") == "yes" else 0))
+    except (KeyError, ValueError): return BREITE.get(t["highway"].removesuffix("_link"), 3)
+
+
+def bruecken_flaechen(formen, rand):
+    """Grundriss der Strassen- und Bahnbruecken samt Rand (m)."""
+    aus = []
+    for t, f in formen:
+        if t.get("man_made") == "bridge" and ist_flaeche(f):
+            if f.area > 150: aus.append(f.buffer(rand))
+        elif f.geom_type != "LineString" or t.get("bridge", "no") == "no" or f.length < 15: continue      # keine Trittplatten ueber Rinnen
+        elif t.get("highway"): aus.append(f.buffer(breite(t) / 2 + rand))
+        elif t.get("railway") == "rail": aus.append(f.buffer(3 + rand))
+    return aus
+
+
 def main():
     formen = osm_formen()
     print(len(formen), "OSM-Formen", flush=True)
@@ -205,8 +225,11 @@ def main():
     haus = maske([f for t, f in formen if "building" in t and ist_flaeche(f)], True)
     haus = ndi.binary_dilation(haus)
     strassen = [(t, f) for t, f in formen if "highway" in t and f.geom_type == "LineString"]
-    strasse = maske([f.buffer(BREITE.get(t["highway"], 3) / 2 + 1) for t, f in strassen
-                     if t["highway"] in BREITE and t["highway"] not in ("path", "footway", "track")])
+    fahr = [(t, f) for t, f in strassen if t["highway"].removesuffix("_link") in BREITE and t["highway"] not in ("path", "footway", "track")]
+    strasse = maske([f.buffer(breite(t) / 2 + 1) for t, f in fahr])
+    # Bruecken und Trassen: dort zaehlt das Luftbild nicht, die Klasse kommt aus der Umgebung
+    bruecke = maske(bruecken_flaechen(formen, 3))
+    trasse = bruecke | maske([f.buffer(breite(t) / 2 + 5) for t, f in fahr] + [f.buffer(8) for t, f in formen if t.get("railway") == "rail"])
 
     # Aue: tief liegendes, mit der Elbe verbundenes Gelaende
     fluss = [f for t, f in formen if ist_flaeche(f) and (t.get("natural") == "water" and t.get("water") in ("river", "oxbow") or t.get("waterway") == "riverbank"
@@ -217,16 +240,23 @@ def main():
     if tb.exists():
         h = np.fromfile(tb, "<i2").reshape(1921, 2561) / 100
         hoehe = ndi.zoom(h[:-1, :-1].astype(np.float32), 2, order=1, grid_mode=True, mode="nearest")
-        # Spiegel faellt von Ost nach West; trockene Randhoehe je Spalte ueber dem Ufer der Elbe
-        rand = ndi.binary_dilation(elbe, iterations=12) & ~ndi.binary_dilation(elbe, iterations=6)
-        spalten = np.array([np.median(hoehe[rand[:, j], j]) if rand[:, j].any() else np.nan for j in range(W)])
-        ok = np.isfinite(spalten)
-        spalten = ndi.gaussian_filter1d(np.interp(np.arange(W), np.flatnonzero(ok), spalten[ok]), 150)
-        tief = (hoehe < spalten[None] + 2.0) | elbe
-        lb, _ = ndi.label(ndi.binary_opening(tief, iterations=2) | elbe)
+        # Uferlinie und Vorlandhoehe je Spalte (der Spiegel faellt von Ost nach West)
+        def laengs(m, q):
+            w = np.array([np.percentile(hoehe[m[:, j], j], q) if m[:, j].any() else np.nan for j in range(W)])
+            ok = np.isfinite(w)
+            return ndi.gaussian_filter1d(np.interp(np.arange(W), np.flatnonzero(ok), w[ok]), 150)[None].astype(np.float32)
+        weit = ndi.binary_dilation(elbe, iterations=12)
+        spalten = laengs(weit & ~ndi.binary_dilation(elbe, iterations=6), 50)
+        ufer = laengs(ndi.binary_dilation(elbe, iterations=2) & ~elbe, 30)
+        # Aue = vom Fluss aus erreichbar, ohne Deiche und Bahndaemme zu ueberschreiten
+        damm = maske([f.buffer(4) for t, f in formen if t.get("man_made") in ("dyke", "embankment")], True)
+        tief = ((hoehe < spalten + 2.5) & ~damm) | elbe
+        lb, _ = ndi.label(ndi.binary_opening(tief, iterations=3) | elbe)
         nr = np.unique(lb[elbe]); aue = np.isin(lb, nr[nr > 0])
         aue = ndi.binary_closing(aue, iterations=5)
-        print("Aue: %.1f %%, Uferhoehe y %.1f bis %.1f" % (aue.mean() * 100, spalten.min(), spalten.max()), flush=True)
+        loch = ndi.binary_fill_holes(aue) & ~aue
+        aue |= loch & ~grosse(loch, 20000)
+        print("Aue: %.1f %%, Vorland y %.1f bis %.1f, Ufer y %.1f bis %.1f" % (aue.mean() * 100, spalten.min(), spalten.max(), ufer.min(), ufer.max()), flush=True)
 
     # Verfeinerung aus dem Luftbild
     schatten = (L < 33) & (v < 9)
@@ -240,6 +270,9 @@ def main():
     baumdichte = ndi.uniform_filter(baum.astype(np.float32), 9)
 
     altstadt = maske([ALTSTADT])
+    bebaut = unbekannt & (ndi.uniform_filter(haus.astype(np.float32), 31) > .09)
+    g[ndi.binary_opening(ndi.binary_closing(bebaut, iterations=4) & unbekannt, iterations=2)] = SIEDLUNG
+    unbekannt &= g != SIEDLUNG
     s = g == SIEDLUNG
     hof = grosse(ndi.binary_opening(s & grau), 15)
     gross = grosse(ndi.binary_opening(s & grau & ~altstadt, iterations=3), 250)
@@ -251,32 +284,36 @@ def main():
     g[grosse(ndi.binary_opening(w & grau & (Lm < 71) & (b < 6)), 40)] = ASPHALT
     # Flaechen ohne OSM-Angabe: versiegelt, Gehoelz oder Wiese
     u = unbekannt
-    g[grosse(ndi.binary_opening(u & grau), 40)] = GEWERBE
+    bm, _ = mittel_ohne(b, gueltig, 3)
+    genutzt = ndi.distance_transform_edt(~(haus | strasse)) < 25
+    g[grosse(ndi.binary_opening(u & grau & (bm < 6.5) & genutzt & ~trasse), 60)] = GEWERBE
     g[altstadt & unbekannt & (g == GEWERBE)] = PFLASTER
     gehoelz = grosse(ndi.binary_closing(baumdichte > .55, iterations=2), 60)
     g[(u | (g == WIESE)) & gehoelz] = WALD
     g[(g == WALD) & (baumdichte < .08) & ndi.binary_opening(wuchs & (L > 42), iterations=3)] = WIESE   # Lichtungen
     if hoehe is not None:
         g[aue & (g == WALD)] = AUE
-        nass = aue & (hoehe < spalten[None] - .3)
+        nass = aue & (hoehe < spalten - 1.1)
         g[(g == WIESE) & grosse(ndi.binary_opening(nass, iterations=2), 60)] = AUE
 
     # Plaetze und Pflasterstrassen
     alt = ALTSTADT.buffer(5)
-    kopf, platte = [], []
+    kopf, platte, fahrbahn = [], [], []
     for t, f in strassen:
         hw = t["highway"]
         if hw not in BREITE or t.get("tunnel") == "yes": continue
         bel, innen = t.get("surface", ""), f.intersects(alt)
         br = BREITE[hw]
+        fahrbahn.append(f.buffer(br / 2 + .5))
         if innen and hw in ("pedestrian", "living_street", "residential", "unclassified", "tertiary"):
             if bel in KOPF or (bel not in PLATTEN and bel != "asphalt"): kopf.append(f.buffer(br / 2 + 3))
             elif bel in PLATTEN: platte.append(f.buffer(br / 2 + 3))
         elif bel in KOPF: kopf.append(f.buffer(br / 2 + .5))
         elif bel in PLATTEN and hw == "pedestrian": platte.append(f.buffer(br / 2 + 1))
     kern = maske([f for t, f in formen if "building" in t and ist_flaeche(f)])
-    g[maske(platte) & ~kern] = PFLASTER
-    g[maske(kopf) & ~kern] = KOPFSTEIN
+    bis_haus = ~kern & (maske(fahrbahn) | (vm < 2.2))                      # neben der Fahrbahn nur, wo es nicht gruen ist
+    g[maske(platte) & bis_haus] = PFLASTER
+    g[maske(kopf) & bis_haus] = KOPFSTEIN
     PLAETZE = ("Marktplatz", "Markt", "Kirchplatz", "Schlossplatz", "Schloßplatz", "Arsenalplatz", "Holzmarkt", "Schlosshof")
     for t, f in formen:
         if ist_flaeche(f) and "building" not in t and f.area < 20000 and (t.get("name") in PLAETZE or t.get("place") == "square" or t.get("highway") == "pedestrian"):
@@ -300,16 +337,22 @@ def main():
     wasser_fl = [f for t, f in formen if ist_flaeche(f) and (t.get("natural") == "water" or t.get("waterway") == "riverbank" or t.get("landuse") in ("basin", "reservoir"))
                  and t.get("water") not in ("pool",) and t.get("intermittent") != "yes"]
     bach = [f.buffer({"river": 5, "canal": 2, "stream": 1.3}[t["waterway"]]) for t, f in formen if t.get("waterway") in ("river", "canal", "stream")
-            and f.geom_type == "LineString" and t.get("tunnel") in (None, "no")]
+            and f.geom_type == "LineString" and t.get("tunnel") in (None, "no") and not f.intersects(alt)]     # Altstadtbaeche: feine Rinnen, zeichnet das Wasser
     wasser = maske(wasser_fl) | maske(bach, False)
-    if elbe.any():
-        nah = ndi.distance_transform_edt(~elbe) < 22
-        g[grosse(nah & ~wasser & ~kern & ~strasse & (L > 50) & (v < 3.0), 6)] = SAND
     g[wasser] = WASSER
+    if hoehe is not None:
+        nah = ndi.distance_transform_edt(~elbe) < 15
+        hell = (L > 47) & (v < 3.2) & ~bruecke & ~kern & ~strasse
+        g[grosse(nah & hell & (hoehe < ufer + .9), 8)] = SAND
 
-    # Unter Haeusern die Klasse der Umgebung (kein Einfluss aufs Bild, vermeidet Raender)
-    ix = ndi.distance_transform_edt(ndi.binary_dilation(kern), return_distances=False, return_indices=True)
-    g = g[ix[0], ix[1]]
+    # Unter Haeusern und Bruecken die Klasse der Umgebung (Haeuser verdecken sie, vermeidet falsche Raender)
+    def aus_umgebung(ziel, sperre):
+        ix = ndi.distance_transform_edt(ziel | sperre, return_distances=False, return_indices=True)
+        g[ziel] = g[ix[0], ix[1]][ziel]
+    fest = (g == WASSER) | (g == SCHOTTER)
+    aus_umgebung(bruecke & ~wasser, fest | haus | strasse)
+    aus_umgebung(ndi.binary_dilation(kern) & ~fest, fest)
+    aus_umgebung(kern & fest, fest)
 
     t = OUT / "ground.png.tmp"
     Image.fromarray(g, "L").save(t, "PNG", optimize=True); t.rename(OUT / "ground.png")

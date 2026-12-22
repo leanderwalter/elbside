@@ -1,0 +1,167 @@
+// Kapitel 1: Ankunft. Bahnhof, Koffer kaputt, Fahrkarte weg, Käthe, drei Bestellungen, die Simson, Brötchen, Feierabend.
+import { eck } from '../story-orte.js';
+const HBF = { x: 1166, z: -118 };
+/** Flugbahn der Kofferdinge: vom Koffer zum Liegeplatz */
+function fliegen(s, dinge, von) {
+  let n = 0; for (const d of dinge) { d.h0 = d.mesh.position.clone(); d.mesh.position.set(von.x, von.y + .5, von.z); s.wurzel.add(d.mesh); d.hoch = 1.6 + Math.random() * 1.6; }
+  return s.pending((ok) => s.tick((dt) => { n = Math.min(1, n + dt * 1.15); for (const d of dinge) { const y1 = s.y(d.x, d.z) + .12; d.mesh.position.set(von.x + (d.x - von.x) * n, von.y + .5 + (y1 - von.y - .5) * n + Math.sin(n * Math.PI) * d.hoch, von.z + (d.z - von.z) * n); d.mesh.rotation.set(n * 9 * (1 - n * .0), n * 7, 0); } if (n >= 1) { for (const d of dinge) d.mesh.rotation.set(0, Math.random() * 6, 0); s.sound('thud', { pos: von }); ok(); } }), (ok) => { n = 1; ok(); });
+}
+
+export default {
+  id: 'k1', title: { de: 'Ankunft' }, unter: { de: 'Ein Koffer, ein Sommer, ein Vogel' },
+  teaser: { de: 'Jona braucht Hilfe beim Drucken. Hinter der Wand im Cranach-Hof wartet etwas, das älter ist als seine Ausreden.' },
+  start: { x: HBF.x, z: HBF.z, heading: .9, hour: 10, weather: 'clear' },
+
+  async run(s) {
+    const { ctx } = s;
+
+    // ------------------------------------------------------------------ Bahnhof
+    await s.step('bahnhof', async () => {
+      const koffer = s.prop('koffer'); koffer.scale.setScalar(.92); s.player.person?.hold?.(koffer, 'right'); s.merke(() => s.player.person?.hold?.(null, 'right')); s.sound('trainhorn', { vol: .5 }); s.swan({ x: HBF.x - 22, z: HBF.z - 26, heading: 2.4 });
+      await s.cut([
+        { pos: s.p(1118, 26, -166), look: s.p(1192, 4, -118), bis: { pos: s.p(1136, 13, -146), look: s.p(1186, 4, -118) }, ms: 4600, name: '', text: 'Lutherstadt Wittenberg. 45.000 Einwohner, 95 Thesen, sechs Gleise.' },
+        { pos: s.p(HBF.x - 5, 1.5, HBF.z - 4), look: s.p(HBF.x, 1.35, HBF.z), bis: { pos: s.p(HBF.x - 3.4, 1.6, HBF.z - 2.8), look: s.p(HBF.x, 1.4, HBF.z) }, ms: 3400, name: 'du', text: 'Den ganzen Sommer bei Großtante Käthe. Was soll da schon passieren.' }]);
+      s.sound('chime', { vol: .5 }); s.objective('Dein Telefon klingelt.'); await s.wait(.7);
+      await s.talk('navi', ['Na? Biste da?', 'du: Gerade ausgestiegen. Auf die Minute pünktlich.', 'Dann isses der falsche Bahnhof.', 'du: Steht aber Wittenberg dran.', 'Nu gut. Komm zum Markt. Und pass auf den Koffer auf. Den hab ich ’86 bis nach Ungarn geschleppt.'], { options: [
+        { text: 'Der hält. Der ist wie neu.', antwort: ['Der war schon ’86 nicht neu.'] },
+        { text: 'Er macht so ein Geräusch.', antwort: ['Der macht kein Geräusch. Der redet. Hör halt nicht hin.'] }] });
+      await s.goto({ x: HBF.x - 8, z: HBF.z - 6, r: 2.2, label: 'Losgehen', text: 'Geh los. Vorsichtig. Der Koffer hört mit.', erinnerung: 'Laufen: WASD. Umsehen: Maus. Der Koffer rollt nicht von allein. Noch nicht.' });
+      // Koffer platzt
+      s.sound('crash', { vol: .7 }); ctx.cam.shake?.(.35); s.player.person?.hold?.(null, 'right'); const p = s.pos.clone(), h = s.player.heading, L = [['rolle', 'Kofferrolle', 'Die Rolle. Rollt jetzt besser als vorher.'], ['socke', 'Linke Socke', 'Linke Socke. Die rechte ist seit 2019 verreist.'], ['buch', 'Reiseführer', '„Wittenberg in 90 Minuten“. Ich bleibe drei Monate. Ich lese dann langsam.'], ['buerste', 'Zahnbürste', 'Zahnbürste. Wir reden nicht darüber, wo sie lag.'], ['loeffel', 'Kochlöffel', 'Kochlöffel für Käthe. Blumen wären auch gegangen.'], ['ente', 'Badeente', 'Badeente. Der einzige Vogel hier mit Benehmen.']];
+      const dinge = L.map(([art, label, text], i) => { const a = h + .6 + i / L.length * 5.6, d = 4 + i % 3 * 1.7, q = s.frei(p.x - Math.sin(a) * d, p.z - Math.cos(a) * d, .35), mesh = s.prop(art); mesh.scale.setScalar(1.5); return { x: q.x, z: q.z, label, text, mesh, genau: true, r: 1.7 }; }), k2 = s.spawn(s.prop('koffer', { kaputt: true }), { x: p.x - Math.sin(h + 1.57) * .8, z: p.z - Math.cos(h + 1.57) * .8 }); k2.rotation.z = 1.45; k2.position.y += .15; k2.name = 'koffer-kaputt'; k2.traverse((o) => { o.userData.keep = true; });
+      s.player.ragdoll?.(.9); await fliegen(s, dinge, { x: k2.position.x, y: k2.position.y, z: k2.position.z }); await s.say('du', 'Ungarn hat er überlebt. Mich nicht.');
+      await s.collect(dinge, 'Sammle deine Sachen ein. Würde: optional.', { zaehler: 'Sachen' }); await s.wait(1.2);
+      s.data.koffer = { x: p.x, z: p.z };
+    });
+
+    // ------------------------------------------------------------------ Martin nimmt die Fahrkarte
+    await s.step('fahrkarte', async () => {
+      const f = s.frei(HBF.x - 14, HBF.z - 14, .5), karte = s.spawn(s.prop('fahrkarte'), { x: f.x, z: f.z, hoch: .06 }); karte.rotation.x = -1.4; karte.scale.setScalar(1.6); const m = s.swan({ x: f.x - 9, z: f.z - 5, heading: -1.5, paper: false });
+      await s.goto({ x: f.x, z: f.z, r: 3.6, label: 'Deine Fahrkarte', text: 'Da liegt noch deine Fahrkarte.' });
+      s.player.lock('story'); m.laufe([{ x: f.x - .75, z: f.z - .1 }], { speed: 3.4 }); m.dreh(karte.position); const gx = f.x - .75;
+      await s.cut([
+        { pos: [f.x + 2.6, s.y(f.x, f.z) + .7, f.z + 1.6], look: [gx, s.y(f.x, f.z) + .75, f.z], ms: 3000, name: 'du', text: 'Oh. Ein Schwan. Wie schön.' },
+        { pos: [f.x + 1.5, s.y(f.x, f.z) + .55, f.z + .7], look: [gx, s.y(f.x, f.z) + .85, f.z], ms: 1300, tun: () => m.zeig('fressen', 1.2) },
+        { pos: [f.x + 1.5, s.y(f.x, f.z) + .55, f.z + .7], look: [gx, s.y(f.x, f.z) + .85, f.z], ms: 2600, name: 'du', text: 'Nein. Nein, nein. Die brauche ich noch.', tun: () => { karte.visible = false; m.papier(true); m.zeig('stolz', 2.4); s.sound('pickup'); } },
+        { pos: [f.x + 4.6, s.y(f.x, f.z) + 1.5, f.z + 3], look: [gx - 1, s.y(f.x, f.z) + .7, f.z - .5], ms: 1500, tun: () => m.rufe() }]);
+      const r = await s.chase({ wer: 'martin', path: [[gx, f.z], [HBF.x - 20, HBF.z - 20], [HBF.x - 25, HBF.z - 10], [HBF.x - 17, HBF.z - 2], [HBF.x - 8, HBF.z - 10], [HBF.x - 2, HBF.z - 22], [HBF.x - 12, HBF.z - 24], [HBF.x - 22, HBF.z - 12], [HBF.x - 12, HBF.z + 4]].map(([x, z]) => s.frei(x, z, .4)), speed: 4.7, dauer: 11, fang: 1.9, sofort: 3, verloren: 70, text: 'Hol dir die Fahrkarte zurück. Umschalt: rennen.', label: 'Martin', laut: true, takt: 6, zeilen: ['Das ist ein Super-Sparpreis! Der ist nicht übertragbar!', 'Stehen bleiben! Im Namen der… Tierliebe!'] });
+      const a = m.pos.clone(), g = s.y(a.x, a.z); s.cam = null; m.fliege([{ x: a.x + 3, y: g + 2.2, z: a.z - 5 }, { x: a.x + 14, y: g + 9, z: a.z - 14 }, { x: 1200, y: g + 17, z: -132 }, { x: 1290, y: g + 30, z: -260 }], { weg: true, speed: 9 });
+      await s.cut([{ pos: [a.x - 5, g + 1.2, a.z + 5], look: [a.x + 1, g + 1.4, a.z - 2], bis: { pos: [a.x - 5, g + 1.6, a.z + 5], look: [a.x + 24, g + 13, a.z - 26] }, ms: 3800, name: 'du', text: r.gefangen ? 'Fast. Ich habe eine Feder. Er hat die Fahrkarte.' : 'Er kann ja auch fliegen. Das ist unfair, aber sauber gelöst.' }]);
+    });
+
+    // ------------------------------------------------------------------ Bolle
+    await s.step('bolle', async () => {
+      const b = s.npc('bolle', { x: HBF.x - 26, z: HBF.z - 4 }), br = s.prop('broetchen'); b.hold(br, 'right'); b.say('Moment mal!', 3); await s.move('bolle', [{ x: s.pos.x - 1.8, z: s.pos.z - .6 }], { speed: 1.9 });
+      const n = await s.talk('bolle', ['So. Guten Tag. Bolle. Die Fahrkarte, bitte.', 'du: Hier draußen?', { text: 'Wer am Bahnhof rennt, hat keine. Das ist kein Vorurteil, das sind 34 Dienstjahre.', anim: 'point' }], { frage: 'Also?', options: ['Die hat ein Schwan.', 'Die ist im Koffer. Also, war.', 'Ich bin gar nicht Bahn gefahren.'] });
+      if (n === 0) await s.talk('bolle', ['Ein Schwan. Weiß? Langer Hals? Guckt, als hätte er Abitur?', 'du: Genau der.', 'Das ist Martin. Der hat mir im März den Dienstplan gefressen. Vier Tage frei. Ich sag nichts gegen den.']);
+      else if (n === 1) await s.talk('bolle', ['Und der Koffer?', 'du: Ist jetzt eher eine Idee.', 'Hm. Und die Feder am Ärmel?', 'du: Ein Schwan.', 'Ach so. Martin. Sag das doch gleich.']);
+      else await s.talk('bolle', ['Mit Koffer. Am Bahnhof. Und Feder am Ärmel.', 'du: … Es war ein Schwan.', 'Martin. Der wieder. Da ist sogar die Wahrheit die bessere Ausrede.']);
+      await s.talk('bolle', ['Eigentlich müsste ich das jetzt aufnehmen. Auf Papier.', { text: 'Auf Papier. Bei dem Vogel.', ms: 2600 }, 'Nee. Wo soll’s denn hingehen?', 'du: Zu Käthe Bornemann. Am Markt.', { text: 'Du bist der Besuch! Mensch, dann aber zackig. Wer zu spät kommt, spült.', anim: 'cheer' }, 'Da drüben steht ein Roller. Nimm den. Und ich hab hier nie gestanden. Ich hab nämlich Pause.']); s.weg; b.hold(br, 'right');
+    });
+
+    // ------------------------------------------------------------------ Fahrt zum Markt, Schnipsel einsammeln
+    await s.step('fahrt', async () => {
+      const r = s.npc('bolle'); if (!r) return; const v = await s.vehicle('escooter', { x: HBF.x - 14, z: HBF.z + 6, heading: 2.6, label: 'Roller', warten: false, key: 'roller' }); if (v) s.marker('roller', { x: v.pos.x, z: v.pos.z, label: 'Roller' }); const E = eck(s), ziel = { x: 336, z: 111 };
+      s.unterwegs([{ x: 1110, z: -30, r: 26, tun: () => s.marker('roller', null) }, { x: 1056, z: 76, r: 34, text: 'Fährste schon? Immer Richtung Altstadt. Wenn die Zähne klappern, biste auf dem Kopfsteinpflaster. Dann isses richtig.' }, { x: 924, z: 252, r: 30, wer: 'du', text: 'Da liegt ein Stück von meiner Fahrkarte. Er frisst sie gar nicht. Er dekoriert.' }, { x: 790, z: 262, r: 30, text: 'Links kommt das Lutherhaus. Er hat gepredigt, sie hat das Bier gebraut und die Rechnungen bezahlt. Rat mal, wer müder war.' }, { x: 520, z: 172, r: 26, text: 'Der runde Giebel links, das ist Melanchthon. Hat alles gewusst und nie gebrüllt. Deshalb kennt ihn keiner.' }]);
+      // Schnipsel auf dem Weg: Punkte auf der Straße, die gute Linie zum Markt
+      const W = s.route(HBF, ziel), schn = ['Luther', 'stadt W', 'itten', 'berg, 2.', 'Klasse,', 'kein Rück', 'tausch'], G = []; let sum = 0, nx = 260; for (let i = 1; i < W.length && G.length < schn.length; i++) { const l = Math.hypot(W[i].x - W[i - 1].x, W[i].z - W[i - 1].z); while (sum + l > nx && G.length < schn.length) { const k = (nx - sum) / l, m = s.prop('blatt'); m.scale.setScalar(1.7); G.push({ x: W[i - 1].x + (W[i].x - W[i - 1].x) * k, z: W[i - 1].z + (W[i].z - W[i - 1].z) * k, mesh: m, r: 3.4, hoch: .8 }); nx += 125; } sum += l; }
+      let da = false, n = 0; const sam = s.collect(G, null, { still: true, marken: false, zaehler: 'Fahrkarte', bis: () => da, bei: (it, k) => { n = k; s.toast(`„${schn[k - 1]}“`); }, stand: (k) => schn.slice(0, k).join('') || '…' });
+      await s.goto({ ...ziel, x: ziel.x + 22, z: ziel.z + 6, r: 9, label: 'Altstadt', text: 'Fahr mit dem Roller Richtung Markt. Zu Fuß geht auch, ist ja deine Sohle.' }); da = true; await sam; s.data.schnipsel = n;
+    });
+
+    // ------------------------------------------------------------------ Reisegruppe steht im Weg
+    await s.step('gruppe', async () => {
+      const A = s.strasse(330, 109, true), h = A.heading, qx = Math.cos(h), qz = -Math.sin(h), vx = -Math.sin(h), vz = -Math.cos(h), sinn = (s.pos.x - A.x) * vx + (s.pos.z - A.z) * vz > 0 ? 1 : -1, ids = []; const farbe = ['tourist', 'tourist', 'oma', 'opa', 'tourist', 'regen'], L = [];
+      for (let i = 0; i < 6; i++) { const q = (i - 2.5) * 1.35, r = i % 2 * .9 * -sinn; ids.push('t' + i); L.push(s.npc('t' + i, { name: 'Reisegruppe', outfit: farbe[i], seed: 200 + i * 7, female: i % 2 === 0, x: A.x + qx * q + vx * r, z: A.z + qz * q + vz * r, heading: h + (sinn > 0 ? Math.PI : 0), wach: false, genau: true })); }
+      const F = s.npc('fuehrerin', { name: 'Gästeführerin', outfit: 'katharina', female: true, seed: 71, x: A.x - vx * 2.4 * sinn, z: A.z - vz * 2.4 * sinn, heading: h + (sinn > 0 ? 0 : Math.PI), genau: true, wach: false, anim: 'point' }); s.swan({ x: A.x - vx * 5.5 * sinn + qx * 2.6, z: A.z - vz * 5.5 * sinn + qz * 2.6, heading: h, paper: true });
+      await s.goto({ x: A.x + vx * 7 * sinn, z: A.z + vz * 7 * sinn, r: 5, label: 'Stau', text: 'Weiter zum Markt. Da vorn steht jemand. Viele Jemande.' }); if (s.player.vehicle) { const w = s.player.vehicle; w.vel?.multiplyScalar?.(.2); }
+      await s.say('fuehrerin', 'Und hier, meine Damen und Herren: ein Gullydeckel. 1987. Original.'); await s.say('t2', 'Ooooh.');
+      let n = 0; const taste = () => s.player.vehicle ? 'horn' : 'talk', worte = [['t0', 'Haben Sie das gehört? Ein echtes Stadtgeräusch!'], ['t3', 'Nicht bewegen! Er ist scheu!'], ['fuehrerin', 'Und das, meine Damen und Herren, ist ein junger Mensch in Eile. Bitte zur Seite, der ist nicht original.']]; s.objective('Mach dich bemerkbar.'); let frei = false;
+      const knipsen = () => { for (const f of L) f.dreh(s.pos).play('cheer', { once: true }); s.sound('click', { vol: .8 }); };
+      const prompt = () => ctx.ui.prompt('story', n < 3 ? `[${ctx.t(ctx.input.label(taste()))}] ${s.player.vehicle ? 'Klingeln' : '„Entschuldigung?“'}` : null, { key: taste(), label: 'Bemerkbar machen' });
+      await s.until(() => { if (n >= 3) return true; const d = s.weit(A); if (d > 30) { ctx.ui.prompt('story', null); return false; } prompt(); if (!frei && (ctx.input.pressed('horn') || ctx.input.pressed('talk')) && d < 16) { frei = true; n++; if (!s.player.vehicle) s.player.person?.say?.('Entschuldigung?', 1.6); else s.sound('bell', { vol: .5 }); knipsen(); const [w, t] = worte[n - 1]; s.say(w, t).then(() => { frei = false; }, () => {}); } return false; }, { hilf: () => { n = 3; } }); ctx.ui.prompt('story', null);
+      const seite = (i) => i < 3 ? -1 : 1; L.forEach((f, i) => { const q = seite(i) * (3.1 + i % 3 * .7), p = s.frei(A.x + qx * q + vx * (i % 3 - 1) * 1.3, A.z + qz * q + vz * (i % 3 - 1) * 1.3, .35); s.move('t' + i, [p], { speed: 1.7, direkt: true, heading: h + (seite(i) > 0 ? 1.57 : -1.57) }).catch(() => {}); }); s.move('fuehrerin', [s.frei(A.x + qx * -4 - vx * 2 * sinn, A.z + qz * -4 - vz * 2 * sinn, .35)], { speed: 1.7, direkt: true }).catch(() => {}); s.martin?.rufe();
+      await s.say('t4', 'Schauen Sie, ein Schwan! Mit Prospekt!'); await s.wait(1);
+    });
+
+    // ------------------------------------------------------------------ Käthe
+    await s.step('kaethe', async () => {
+      const E = eck(s), k = s.npc('kaethe', { ...E.p(2.6, -1.9), anim: 'wave' }), z = E.p(-1.8, -6); s.spawn(s.prop('tafel', { text: ['HEUTE', 'Bratwurst', 'Milchreis', 'Milchreis mit', 'Bratwurst', '(kein Witz)'] }), { ...E.p(-2.5, -1.6), heading: E.heading + .4 });
+      s.unterwegs([{ x: 200, z: 72, r: 24, text: 'Ich seh dich schon! Nee. Das ist ’ne Taube.' }, { x: 80, z: 42, r: 22, text: 'Jetzt aber. Winkewinke. Roller nicht vors Rathaus stellen, da gucken sie.' }]); s.swan({ ...E.p(-13, -12), heading: 1, paper: true });
+      await s.approach('kaethe', 'Such Käthe am Markt. Folge dem Bratwurstgeruch.', { ruf: 'Hierher! Du mit dem Roller!', marke: 'Käthe', r: 3.4 }); if (s.player.vehicle) { s.player.exit?.(true); }
+      const n = await s.talk('kaethe', [{ text: 'Da isses ja, das Kind. Lass dich angucken. Dünn.', anim: 'clap' }, 'du: Ich hab gerade gegen einen Schwan verloren.', 'Gegen Martin verliert jeder. Das Ordnungsamt hat’s mal mit einem Formular versucht.', 'du: Und?', 'Das Formular war lecker.', { text: 'Und wo ist mein Koffer?', anim: 'point' }], { options: [
+        { text: 'Der kommt nach. In Teilen.', antwort: ['Der hat Ungarn überlebt, den Balaton und deinen Onkel Manfred. Und dann kommst du.'] },
+        { text: 'Welcher Koffer?', antwort: ['Aha. So eine Sorte bist du. Gut. Ich mag Leute, die schnell denken. Abgewaschen wird trotzdem.'] },
+        { text: 'Ich hab dir einen Kochlöffel mitgebracht.', antwort: ['Einen Kochlöffel. Andere bringen Blumen.', { text: 'Der ist gut. Der liegt gut in der Hand. Der bleibt.', ms: 2800 }] }] }); s.data.koffer = n;
+      if ((s.data.schnipsel ?? 0) >= 5) { await s.talk('kaethe', ['Was hast’n da für Schnipsel?', 'du: Meine Fahrkarte. Fast vollständig.', 'Dann fährt dich die Bahn auch fast vollständig zurück. Hier, für die Mühe.']); s.reward({ money: 10, titel: 'Puzzeln lohnt sich', text: 'Fahrkarte fast vollständig' }); }
+      await s.talk('kaethe', ['Also. Dein Zimmer ist oben, das Klo auf halber Treppe, und die Arbeit steht hier.', 'du: Jetzt gleich?', { text: 'Nee. Vorhin.', ms: 1900 }]); void z;
+    });
+
+    // ------------------------------------------------------------------ Drei Bestellungen
+    await s.step('kellnern', async () => {
+      const E = eck(s), T = [E.p(-3.6, -5.2), E.p(.4, -7.2), E.p(4.6, -5.4)], theke = { ...E.p(0, -1.9), r: 2 }; s.npc('kaethe', { ...E.p(2.6, -1.9) }); s.martin?.setVisible(true); T.forEach((t) => { const f = s.frei(t.x, t.z, .6, 6); t.x = f.x; t.z = f.z; s.spawn(s.prop('tisch'), t); s.collider({ type: 'circle', x: t.x, z: t.z, r: .38, y0: s.y(t.x, t.z) - .5, y1: s.y(t.x, t.z) + 1.08, kind: 'tisch' }); });
+      const gast = (id, i, o) => s.npc(id, { ...o, ...s.frei(T[i].x + .1, T[i].z - .95, .35, 3), anim: 'lean', heading: undefined });
+      const bringe = async (id, i, text) => { const f = s.figuren.get(id), t = s.prop('teller'); t.scale.setScalar(1.25); s.player.person?.hold?.(t, 'right'); s.sound('sizzle', { vol: .6 }); await s.goto({ x: T[i].x, z: T[i].z, r: 2.1, label: f.name, text, ring: false }); s.player.person?.hold?.(null, 'right'); t.removeFromParent(); s.spawn(t, { x: T[i].x, z: T[i].z, hoch: 1.07 }); s.sound('wood', { vol: .4 }); };
+      /** Bestellung, bis sie stimmt: Theke -> Auswahl. richtig = Nummer */
+      const theken = async (frage, l, richtig, falsch) => { for (;;) { await s.use({ ...theke, label: 'Bestellung zusammenstellen', marke: 'Theke', text: 'An der Theke zusammenstellen.' }); s.player.lock('story'); const n = await s.frage(frage, l, 'kaethe'); s.player.unlock('story'); if (n === richtig || s.auto) return; await s.talk('kaethe', falsch[n] ?? ['Nee.']); } };
+      await s.talk('kaethe', ['Drei Tische, drei Leute. Hingehen, zuhören, holen, bringen.', 'Und immer genau das, was die meinen. Nicht das, was die sagen.']);
+      // 1: wie immer
+      gast('kalle', 0, { name: 'Kalle', outfit: 'arbeiter', seed: 88 }); gast('touri', 1, { name: 'Frau aus Kiel', outfit: 'tourist', female: true, seed: 95 }); await s.approach('kalle', 'Nimm die erste Bestellung auf.', { label: 'Bestellung aufnehmen' });
+      await s.talk('kalle', ['Einmal wie immer.', 'du: Ich bin heute den ersten Tag hier.', 'Dann einmal wie immer, aber mit Geduld.']); await s.say('kaethe', 'Kalle! Wurst im Brötchen, Senf drunter! Nie drüber! Drüber gab’s 2014 Streit!');
+      await theken('Einmal wie immer, für Kalle.', ['Wurst im Brötchen, Senf drüber', 'Wurst im Brötchen, Senf drunter', 'Milchreis, zum Reden'], 1, [['Drüber? Willste, dass 2014 wieder losgeht?'], null, ['Kalle redet nicht. Kalle baggert.']]);
+      await bringe('kalle', 0, 'Bring Kalle seine Wurst.'); await s.talk('kalle', [{ text: 'Senf drunter.', ms: 1800 }, { text: 'Du bleibst.', ms: 1800, anim: 'clap' }]);
+      // 2: Milchreis mit Bratwurst
+      await s.approach('touri', 'Nächster Tisch.', { label: 'Bestellung aufnehmen' }); await s.talk('touri', ['Entschuldigung, auf der Tafel steht „Milchreis mit Bratwurst“. Zusammen?', 'Das ist doch ein Druckfehler. In der Lutherstadt! Wie peinlich.', 'Ich nehme das, was gemeint ist.']);
+      await theken('Sie nimmt, „was gemeint ist“.', ['Milchreis', 'Bratwurst', 'Milchreis mit Bratwurst'], 2, [['Halb richtig. Und wo ist die Wurst?'], ['Halb richtig. Und worauf liegt die?'], null]);
+      await bringe('touri', 1, 'Bring ihr den Druckfehler.'); await s.talk('touri', ['Das kann man doch nicht … Oh.', { text: 'Oh. Oh nein. Das ist ja gut.', anim: 'cheer' }, 'Das darf in Kiel niemand erfahren.']);
+      // 3: Tetzlaff
+      const te = gast('tetzlaff', 2, {}); te.say('Bedienung? Gibt es hier eine App?', 4); await s.approach('tetzlaff', 'Der Herr im Anzug winkt. Mit einem Telefon.', { label: 'Bestellung aufnehmen' });
+      const n = await s.talk('tetzlaff', ['Tetzlaff. Doktor Tetzlaff. Einen doppelten Espresso. Ich zahle per App.', 'du: Hier zahlt man mit Geld.', { text: 'Wie rustikal. Wissen Sie, dass dieser Imbiss im eingeschränkten Halteverbot steht? Seit 1991?', anim: 'point' }, 'Ablass 2.0. Meine App. Sie parken falsch, Sie zahlen 4,80, Ihnen ist vergeben. Vollautomatisch.'], { options: [
+        { text: 'Hatten wir das nicht schon mal? Mit Kasten?', antwort: ['Der Kasten hatte Potenzial. Es fehlte die Benutzerführung.'] },
+        { text: 'Und wer vergibt da?', antwort: ['Ein Server in Bitterfeld.'] },
+        { text: 'Ich hole mal den Kaffee.', antwort: ['Espresso.', 'du: Ich hole mal den Kaffee.'] }] }); s.data.tetz = n;
+      await theken('Ein doppelter Espresso, bitte.', ['Kaffee, klein', 'Kaffee, zweimal klein', 'Leitungswasser mit Haltung'], 1, [['Doppelt hat er gesagt. Doppelt ist zweimal.'], null, ['Schöne Idee. Aber der zahlt ja.']]);
+      await bringe('tetzlaff', 2, 'Bring ihm zweimal klein.'); s.martin?.setze({ ...s.frei(T[2].x + 2.2, T[2].z - 1.6, .4), paper: false }); await s.talk('tetzlaff', ['Das sind zwei Kaffee.', 'du: Doppelt.', 'Hm. Logisch. Hier, meine Karte. Falls Sie mal sündigen.', { text: 'Wo ist denn … Eben lag sie noch hier.', tun: () => { s.martin?.papier(true).zeig('stolz', 4); s.sound('quack', { rate: .6, vol: .5 }); }, ms: 3400 }]);
+      s.move('tetzlaff', [E.p(16, -16)], { speed: 1.7 }).then(() => s.weg('tetzlaff'), () => {}); await s.say('kaethe', 'Der Schwan hat Geschmack. Karten von dem frisst er alle.'); s.reward({ money: 12, titel: 'Trinkgeld', text: 'Drei Tische, keine Schlägerei' });
+    });
+
+    // ------------------------------------------------------------------ Simson
+    await s.step('simson', async () => {
+      const E = eck(s), k = s.npc('kaethe', { ...E.p(5.2, -3.6) }), platz = s.frei(E.p(6.8, -5.4).x, E.p(6.8, -5.4).z, 1.2, 8); s.swan({ ...E.p(-7, -13), heading: 2, paper: true });
+      const v = await s.vehicle('moped', { ...platz, heading: E.heading + Math.PI / 2, label: 'Käthes Simson', warten: false, key: 'simson', behalten: true });
+      await s.approach('kaethe', 'Käthe steht neben etwas mit zwei Rädern.', { ruf: 'Kannste Moped?', label: 'Simson ansehen' });
+      const n = await s.talk('kaethe', ['Das ist die Simson. Baujahr 83. Dreimal Ostsee und zurück.', 'du: Dreimal hin und dreimal zurück?', 'Zweimal zurück. Einmal hab ich den Zug genommen. War’s Moped beleidigt.', 'Du fährst nachher die Brötchen aus. Kannste das?'], { options: [
+        { text: 'Klar kann ich das.', antwort: ['Das hat dein Onkel Manfred auch gesagt. Der Zaun steht heute noch schief.'] },
+        { text: 'Ich hab da mal ein Video gesehen.', antwort: ['Ein Video. Na dann. Ich hab mal ein Video von einer Geburt gesehen.'] }] });
+      void n; await s.talk('kaethe', ['Erst antreten. Kräftig, aber mit Gefühl. Die merkt, wenn du Angst hast.'], { halten: false }); s.objective('Tritt die Simson an. Triff das grüne Feld.');
+      await s.kick({ mal: 3, titel: 'Antreten', wer: 'kaethe', spruch: (g, gut, fehl) => gut ? ['', 'Sie hustet. Das ist ein gutes Zeichen.', 'Jetzt überlegt sie.', ''][g] : ['Das war die Fußraste.', 'Nich streicheln. Treten.', 'Red ihr gut zu. Aber leise, ich hör das.', 'Manfred hat neun gebraucht. Kein Druck.'][Math.min(3, fehl - 1)] });
+      s.sound('engine', { vol: .7 }); await s.say('kaethe', 'Läuft! Hörste? Musik.');
+      await s.vehicle('moped', { key: 'simson', label: 'Simson', text: 'Steig auf (F). Helm ist gedacht.' });
+      await s.say('kaethe', 'Einmal die Schlossstraße hoch und Coswiger zurück. Durch meine Kegel. Ohne Kegel mitzubringen.'); s.swan({ ...s.strasse(-250, -29, true), heading: 0, paper: true, mode: 'gehen' }); s.martin.setze({ x: s.martin.x, z: s.martin.z + 4.2, heading: 0 });
+      s.unterwegs([{ x: -190, z: 1, r: 18, wer: 'du', text: 'Die Schlossstraße. Am Ende steht eine Kirche mit einer sehr bekannten Tür.' }, { x: -331, z: -14, r: 20, wer: 'navi', text: 'Rechts rum! Nicht in die Kirche! Da war Manfred auch schon drin!' }, { x: -245, z: -30, r: 16, wer: 'du', text: 'Hallo, Martin. Ich sehe, du liest.' }]);
+      const zeit = await s.gates([[-62, 14], [-112, 8], [-160, 3], [-215, 0], [-275, 0], [-330, -8], [-300, -26], [-245, -30], [-180, -36], [-112, -44], [-58, -48], [-51, -18]], { strasse: true, breite: 5.4, zeit: 14, text: 'Fahr durch die Tore, einmal um den Block.', verloren: 'Zu gemütlich. Käthe hat inzwischen eine Suppe gekocht.' }); s.data.runde = Math.round(zeit);
+      await s.goto({ ...E.p(3, -7), r: 6, label: 'Käthe', text: 'Zurück zu Käthe. Bremsen nicht vergessen.' }); await s.say('kaethe', zeit < 62 ? `${Math.round(zeit)} Sekunden. Manfred hat zwei Tage gebraucht. Mit Bergung.` : `${Math.round(zeit)} Sekunden. Gründlich. Ich sag mal gründlich.`); void v; void k;
+    });
+
+    // ------------------------------------------------------------------ Brötchen
+    await s.step('broetchen', async () => {
+      const E = eck(s); s.npc('kaethe', { ...E.p(2.6, -1.9) }); if (s.player.vehicle) s.player.exit?.(true); await s.approach('kaethe', 'Käthe winkt mit einer Zange.', { ruf: 'Mittagsansturm!' });
+      await s.talk('kaethe', ['Jetzt kommt der Reisebus. Vierzig Leute, alle Hunger, keiner Kleingeld.', 'du: Was soll ich machen?', { text: 'Brötchen. Bis es aufhört.', ms: 2200 }, 'Und lass den Schwan nicht an die Wurst.']);
+      await s.game('broetchen', { medal: 1, wer: 'kaethe', verloren: 'Der Bus ist noch da. Die Leute auch. Und jetzt sind sie hungrig und enttäuscht.', geschafft: 'Nu guck an. Alle satt, keiner verletzt. Das hatten wir auch schon anders.' });
+    });
+
+    // ------------------------------------------------------------------ Feierabend
+    await s.step('feierabend', async () => {
+      await s.fade(true); const E = eck(s), k = s.npc('kaethe', { ...E.p(-1.4, -4.4), heading: E.heading + 2.6 }), st = [E.p(-1.4, -4.4), E.p(.4, -4.9)].map((p) => s.frei(p.x, p.z, .5, 4)); s.weg('kalle'); s.weg('touri'); s.weg('tetzlaff'); s.npc('bolle', { ...E.p(3.4, -4.2), anim: 'lean' }).hold(s.prop('broetchen'), 'right');
+      k.stelle({ ...st[0], heading: E.heading + 1.9, anim: 'idle' }); await s.teleport(st[1].x, st[1].z, E.heading - 1.3, { hart: true }); const m = s.swan({ x: st[1].x - 9, z: st[1].z - 7, heading: E.heading + 3, paper: true }); await s.fade(false);
+      const y = s.y(E.x, E.z); s.hour(20.6, { ms: 6500 }).catch(() => {}); await s.cut([{ pos: [E.p(-13, -17).x, y + 7, E.p(-13, -17).z], look: [E.x, y + 1.6, E.z], bis: { pos: [E.p(-6, -13).x, y + 3, E.p(-6, -13).z], look: [E.x, y + 1.3, E.z] }, ms: 6600, name: '', text: 'Vierzig Brötchen, ein Moped und ein halber Sonnenbrand später.' }]);
+      const n = await s.talk('kaethe', ['So. Jetzt sitzen. Beziehungsweise stehen, die Stühle hat Bolle.', { wer: 'bolle', text: 'Beweismittel.' }, 'Haste gut gemacht heute. Sag ich nur einmal.'], { options: [
+        { text: 'Danke, Käthe.', antwort: ['Nu werd nicht weich. Morgen wird’s schlimmer.'] },
+        { text: 'Kannst du das noch mal sagen?', antwort: [{ text: 'Nee.', ms: 1500 }] },
+        { text: 'Was ist das eigentlich für ein Fest, von dem alle reden?', antwort: ['Stadtfest. Drei Tage, ganz Wittenberg verkleidet sich, und am Ende weint einer an der Bratwurst.', { wer: 'bolle', text: 'Das war einmal. Und es war Rauch.' }] }] }); void n;
+      await s.talk('kaethe', ['Morgen gehste rüber in den Cranach-Hof. Der Jona muss die Plakate fürs Fest drucken und kommt nicht nach.', 'du: Ich kann nicht drucken.', 'Du konntest heute früh auch noch kein Moped.', { text: 'Hier. Die Schlüssel. Die Simson bleibt bei dir.', anim: 'point' }]);
+      s.reward({ vehicle: 'moped', money: 20, text: 'Käthes Simson gehört jetzt zu dir', titel: 'Die Simson' }); await s.wait(1.2); const a = m.pos.clone(), g = s.y(a.x, a.z);
+      await s.cut([{ pos: [a.x + 2.4, g + .8, a.z + 1.9], look: [a.x, g + .85, a.z], ms: 3400, name: 'du', text: 'Der hat immer noch meine Fahrkarte.', tun: () => m.zeig('stolz', 5) }, { pos: [a.x + 3.4, g + 1.1, a.z + 2.8], look: [a.x, g + .9, a.z], bis: { pos: [a.x + 6, g + 1.6, a.z + 5], look: [a.x - 8, g + 9, a.z - 14] }, ms: 3600, name: 'bolle', text: 'Der sammelt. Frag nicht, was er damit baut.', tun: () => m.fliege([{ x: a.x - 3, y: g + 2, z: a.z - 4 }, { x: a.x - 14, y: g + 12, z: a.z - 22 }, { x: a.x - 50, y: g + 26, z: a.z - 90 }], { weg: true }) }]);
+    });
+  },
+};

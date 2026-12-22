@@ -5,7 +5,7 @@ export const ACTIONS = {
   use: { k: ['KeyF'], p: 3 }, talk: { k: ['KeyE'], p: 2 }, enter: { k: ['Enter'], p: 0 }, cancel: { k: ['Escape'], p: 1 },
   job: { k: ['KeyT'], p: 12 }, map: { k: ['KeyM'], p: 8 }, camera: { k: ['KeyC'], p: 11 }, horn: { k: ['KeyH'], p: 10 }, lights: { k: ['KeyL'], p: 13 }, radio: { k: ['KeyR'], p: 14 },
   handbrake: { k: ['Space'], p: 0 }, up: { k: ['Space', 'KeyR'], p: 5 }, downw: { k: ['ShiftLeft', 'KeyC'], p: 4 }, yawL: { k: ['KeyQ'], p: 4 }, yawR: { k: ['KeyE'], p: 5 },
-  fire: { m: 0, k: ['KeyX'], p: 7 }, aim: { m: 2, p: 6 }, phone: { k: ['Tab'], p: 9 }, photo: { k: ['KeyP'] }, pause: { k: ['Escape'], p: 9 },
+  schwalbe: { k: ['KeyB'], p: 15 }, fire: { m: 0, k: ['KeyX'], p: 7 }, aim: { m: 2, p: 6 }, phone: { k: ['Tab'], p: 9 }, photo: { k: ['KeyP'] }, pause: { k: ['Escape'], p: 9 },
 };
 const LABEL = { Space: { de: 'Leertaste', en: 'Space' }, ShiftLeft: 'Shift', ShiftRight: 'Shift', AltLeft: 'Alt', Enter: 'Enter', Escape: 'Esc', Tab: 'Tab', CapsLock: 'Caps', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' };
 const PAD = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L3', 'R3', '↑', '↓', '←', '→'];

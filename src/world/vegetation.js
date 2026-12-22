@@ -1,1 +1,128 @@
-export default { stub: true };
+// Pflanzen: echte Baumstandorte in drei Stufen (Blattgeometrie nah, vereinfacht mittel, gebackene Fernbilder bis zum Horizont), dazu Wiesenblumen, Schilf und Hecken.
+//   nearestTree(x, z, r) -> {i, x, y, z, h, r, kind, name, dist} | null     shake(x, z, stärke = 1) Blätter fallen, Vögel fliegen auf
+//   plant([{x, z, h, kind, name?, y?}]) -> entfernen()                      clear(x, z, r) -> wiederherstellen()   (für Wahrzeichen, Minispiele, Baustellen)
+import * as THREE from 'three';
+import { X0, Z0 } from '../core/geo.js';
+import { buildTextures, rng } from './vegetation-textures.js';
+import { MODELS, buildModel } from './vegetation-models.js';
+import { U, plantMaterial, depthMaterial } from './vegetation-material.js';
+import { bakeAtlas, FarForest } from './vegetation-impostor.js';
+import { GroundPlants } from './vegetation-ground.js';
+import { TreeFx } from './vegetation-fx.js';
+
+const CELL = 64, NX = 160, NZ = 120, EXTRA = 1024, SPECIES = ['Laubbaum', 'Laubbaum', 'Nadelbaum', 'Pappel', 'Weide', 'Busch', 'Obstbaum'];
+const LOD = [[42, 48, 160, 174], [68, 76, 250, 266], [96, 106, 345, 365]], BUDGET = [[110, 480], [210, 1050], [420, 2200]];
+const NEAR_SHADOW = 155; // bis zu dieser halben Kantenlänge der Schattenkarte werfen die Blattmodelle Schatten, darüber die Fernbilder
+const cellOf = (x, z) => Math.min(NZ - 1, Math.max(0, Math.floor((z - Z0) / CELL))) * NX + Math.min(NX - 1, Math.max(0, Math.floor((x - X0) / CELL)));
+const hash = (x, z, k = 0) => { let h = Math.imul(Math.round(x * 10) + k * 7919, 374761393) ^ Math.imul(Math.round(z * 10), 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+const url = (p) => new URL('data/' + p, document.baseURI).href;
+
+/** wachsender Instanzpuffer eines Modells */
+class Pool {
+  constructor(geo, mat, cap) { this.src = geo; this.mat = mat; const g = this.g = new THREE.InstancedBufferGeometry(); g.index = geo.index; for (const k of ['position', 'normal', 'uv', 'aOff', 'aDat']) g.setAttribute(k, geo.attributes[k]); this.grow(cap); this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.matrixAutoUpdate = false; this.mesh.visible = false; this.n = this.all = 0; }
+  grow(cap) { const old = this.a; this.cap = cap; this.a = new Float32Array(cap * 9); if (old) this.a.set(old); this.ib = new THREE.InstancedInterleavedBuffer(this.a, 9, 1); this.ib.setUsage(THREE.DynamicDrawUsage); this.g.dispose(); this.g.setAttribute('iPos', new THREE.InterleavedBufferAttribute(this.ib, 4, 0)); this.g.setAttribute('iPar', new THREE.InterleavedBufferAttribute(this.ib, 4, 4)); this.g.setAttribute('iFade', new THREE.InterleavedBufferAttribute(this.ib, 1, 8)); this.g._maxInstanceCount = undefined; }
+  push(T, i, fade) { if (this.all >= this.cap) this.grow(this.cap * 2); const a = this.a; let o = this.all++ * 9; a[o++] = T.x[i]; a[o++] = T.y[i]; a[o++] = T.z[i]; a[o++] = T.rot[i]; a[o++] = T.sx[i]; a[o++] = T.sy[i]; a[o++] = T.tint[i]; a[o++] = T.rnd[i]; a[o] = fade; }
+  flush() { this.ib.clearUpdateRanges(); if (this.all) { this.ib.addUpdateRange(0, this.all * 9); this.ib.needsUpdate = true; } this.g.instanceCount = this.n; this.mesh.visible = this.all > 0; }
+}
+
+export default {
+  id: 'vegetation', count: 0,
+  async init(ctx) {
+    this.ctx = ctx; const t0 = performance.now(), breathe = () => new Promise((r) => setTimeout(r)), [bin, meta] = await Promise.all([fetch(url('trees.bin')).then((r) => r.ok && !/html/.test(r.headers.get('content-type') ?? '') ? r.arrayBuffer() : null).catch(() => null), Promise.resolve()]);
+    if (!bin) console.warn('[pflanzen] trees.bin fehlt'); const aniso = Math.min([1, 2, 4][ctx.quality], ctx.renderer.capabilities.getMaxAnisotropy());
+    const tex = this.tex = await buildTextures(breathe, aniso); U.uLeaf.value = tex;
+    const models = this.models = []; for (const [i, m] of MODELS.entries()) { const b = buildModel(m, 1000 + i * 77), d = b.near.attributes.aDat, c = new Map(); for (let k = 0; k < d.count; k++) { const l = d.getX(k); if (l > 3) c.set(l, (c.get(l) ?? 0) + 1); } b.leafLayer = [...c].sort((p, q) => q[1] - p[1])[0][0]; models.push(b); if (i % 4 === 3) await breathe(); }
+    this.atlas = await bakeAtlas(ctx.renderer, models, tex.avg, [64, 96, 128][ctx.quality], breathe);
+    this.trees(bin ? new Int16Array(bin) : new Int16Array(0)); await breathe();
+    this.root = new THREE.Group(); this.root.name = 'pflanzen'; ctx.scene.add(this.root); const near = plantMaterial('near'), mid = plantMaterial('mid'), depth = depthMaterial('near'); this.near = []; this.mid = [];
+    for (const m of models) {
+      const a = new Pool(m.near, near, 64), b = new Pool(m.mid, mid, 128); a.g.setDrawRange(...m.range); a.mesh.castShadow = a.mesh.receiveShadow = b.mesh.receiveShadow = true; a.mesh.customDepthMaterial = depth; a.mesh.name = 'baum:' + m.id; b.mesh.name = 'baum2:' + m.id;
+      // Schatten: einfachere Dreiecke, dafür auch Bäume hinter der Kamera
+      a.mesh.onBeforeShadow = (r, o, c, sc) => { a.g.setDrawRange(...m.shadowRange); a.g.instanceCount = sc.right > NEAR_SHADOW ? 0 : a.all; }; a.mesh.onAfterShadow = () => { a.g.setDrawRange(...m.range); a.g.instanceCount = a.n; };
+      this.root.add(a.mesh, b.mesh); this.near.push(a); this.mid.push(b);
+    }
+    this.far = new FarForest(this.root, this.T, models, NEAR_SHADOW); await breathe();
+    this.k = 1; this.lod = [...LOD[ctx.quality]]; this.cols = new Map(); this.frustum = new THREE.Frustum(); this.m4 = new THREE.Matrix4(); this.sph = new THREE.Sphere(); this.eye = new THREE.Vector3(1e9, 0, 0); this.dir = new THREE.Vector3(); this.d2 = new THREE.Vector3(); this.wide = new THREE.PerspectiveCamera(); this.last = { x: 1e9, z: 1e9 }; this.shakes = [0, 0, 0]; this.fled = new Map();
+    this.ground = new GroundPlants(ctx, this.root, this); this.fx = new TreeFx(ctx, this.root);
+    ctx.bus.on('settings', ({ k }) => { if (k === 'quality') { this.k = 1; this.dirty = true; } }); ctx.bus.on('vehicle:crash', (e) => { const p = e?.v?.pos; if (p && this.nearestTree(p.x, p.z, 4)) this.shake(p.x, p.z, Math.min(1.5, .5 + (e.force ?? 5) * .05)); });
+    this.dirty = true; this.initMs = Math.round(performance.now() - t0);
+  },
+
+  /** Rohdaten -> Felder je Baum, nach 64-m-Zellen sortiert */
+  trees(raw) {
+    const n = raw.length >> 2, cap = n + EXTRA, w = this.ctx.world, T = this.T = { n, cap, x: new Float32Array(cap), y: new Float32Array(cap), z: new Float32Array(cap), h: new Float32Array(cap), v: new Uint8Array(cap), kind: new Uint8Array(cap), rot: new Float32Array(cap), sx: new Float32Array(cap), sy: new Float32Array(cap), tint: new Float32Array(cap), rnd: new Float32Array(cap), f: new Float32Array(cap), seen: new Uint32Array(cap) };
+    const start = this.start = new Uint32Array(NX * NZ + 1), c = new Uint16Array(n); for (let i = 0; i < n; i++) { c[i] = cellOf(raw[i * 4] / 5, raw[i * 4 + 1] / 5); start[c[i] + 1]++; } for (let i = 0; i < NX * NZ; i++) start[i + 1] += start[i];
+    const at = start.slice(); for (let i = 0; i < n; i++) this.set(at[c[i]]++, raw[i * 4] / 5, raw[i * 4 + 1] / 5, raw[i * 4 + 2] / 10, raw[i * 4 + 3], w); this.extra = new Map(); this.free = Array.from({ length: EXTRA }, (_, i) => cap - 1 - i); this.count = n;
+  },
+  set(i, x, z, h, kind, w, name, y) {
+    const T = this.T, r = hash(x, z), cls = w.classAt?.(x, z) ?? 0, forest = cls === 2 || cls === 13; T.x[i] = x; T.z[i] = z; T.y[i] = (y ?? w.height(x, z)) - .06; T.h[i] = h = Math.max(1, h); T.kind[i] = kind; T.rnd[i] = hash(x, z, 1); T.rot[i] = r * Math.PI * 2;
+    // Modell: passende Art, deren natürliche Höhe nahe liegt, mit etwas Zufall
+    let best = 0, bs = -1e9; MODELS.forEach((m, k) => { if (name ? m.id !== name : m.art !== kind) return; const s = -Math.abs(Math.log(h / m.h)) * 2.6 + hash(x, z, 5 + k) * 1.25 + Math.log(forest ? m.wald : m.w) * .8; if (s > bs) { bs = s; best = k; } });
+    const s = h / this.models[best].H, wd = (forest ? .84 : 1.02) + (hash(x, z, 2) - .5) * .26; T.v[i] = best; T.sy[i] = s; T.sx[i] = Math.min(s * wd * (s > 1.4 ? .9 : 1), 2.4);
+    // Farbe: großflächig wechselnd plus eigener Ton
+    T.tint[i] = Math.max(-1, Math.min(1, Math.sin(x * .011 + Math.sin(z * .007) * 2) * Math.cos(z * .013 + 1) * .3 + (hash(x, z, 3) - .5) * .95));
+  },
+
+  frame(real, ctx) {
+    const cam = ctx.camera, sky = ctx.sky, q = ctx.quality; U.uTime.value = ctx.time.now % 7200; const wx = sky?.wind?.x ?? .8, wz = sky?.wind?.z ?? .35, wl = Math.hypot(wx, wz) || 1, str = Math.min(2.6, sky?.wind ? .35 + wl * .16 : .7), W = U.uWind.value; W.x += (wx / wl - W.x) * .02; W.y += (wz / wl - W.y) * .02; W.z += (str - W.z) * .02;
+    cam.getWorldDirection(this.d2); const e = cam.position, moved = this.eye.distanceToSquared(e), turned = this.d2.dot(this.dir); U.uEye.value.copy(e);
+    if (this.dirty || moved > 4 || turned < .9988) { this.eye.copy(e); this.dir.copy(this.d2); this.lists(cam, q, real); }
+    if (ctx.time.frame % 20 === 0) this.far.update(e);
+    if (ctx.time.frame % 10 === 0) this.colliders(); this.ground.update(e, q); this.fx.update(real);
+  },
+
+  /** Bereich der nahen Schattenkarte im Lichtraum; gibt die größte Entfernung zurück, in der noch ein Baum Schatten hineinwirft */
+  shadowArea(cam) {
+    const l = this.ctx.sky?.sun, c = l?.shadow?.camera, A = this.sa ??= { x: 0, y: 0, z: 0, e: 0, a: new THREE.Vector3(), b: new THREE.Vector3(), L: new THREE.Vector3() }; A.e = c ? c.right : 0; if (!A.e || A.e > NEAR_SHADOW) { A.e = 0; return 0; }
+    A.x = l.target.position.x; A.y = l.target.position.y; A.z = l.target.position.z; A.L.subVectors(l.position, l.target.position).normalize(); A.a.set(0, 1, 0).cross(A.L).normalize(); A.b.crossVectors(A.L, A.a); return Math.hypot(A.x - cam.position.x, A.z - cam.position.z) + A.e * 1.5 / Math.max(.45, A.L.y) + 20;
+  },
+  casts(i) { const A = this.sa; if (!A.e) return false; const T = this.T, h = T.h[i] * .5, dx = T.x[i] - A.x, dy = T.y[i] + h - A.y, dz = T.z[i] - A.z; return Math.abs(dx * A.a.x + dz * A.a.z) < A.e + h + 7 && Math.abs(dx * A.b.x + dy * A.b.y + dz * A.b.z) < A.e + h + 7; },
+
+  /** nahe und mittlere Instanzlisten neu füllen */
+  lists(cam, q, real) {
+    const T = this.T, L = LOD[q], B = BUDGET[q], k = this.k, lod = U.uLod.value.set(L[0] * k, L[1] * k, L[2] * k, L[3] * k), sr = this.shadowArea(cam);
+    const e = cam.position, rM = lod.w + 8, f = this.frustum, s = this.sph, w = this.wide; w.copy(cam, false); w.fov = Math.min(150, cam.fov + 14); w.aspect = cam.aspect * 1.12; w.near = .1; w.far = rM + 60; w.updateProjectionMatrix(); this.m4.multiplyMatrices(w.projectionMatrix, cam.matrixWorldInverse.copy(cam.matrixWorld).invert()); f.setFromProjectionMatrix(this.m4);
+    for (const p of this.near) p.n = p.all = 0; for (const p of this.mid) p.n = p.all = 0; const back = this.back ??= []; back.length = 0; let nN = 0, nM = 0, busy = false; const st = this.stamp = (this.stamp ?? 0) + 1, dF = Math.min(.25, real / .45);
+    const one = (i, vis) => { const h = T.h[i]; if (h <= 0) return; const dx = T.x[i] - e.x, dy = T.y[i] - e.y, dz = T.z[i] - e.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d > rM && (vis = false, d > sr)) return; if (vis) { s.center.set(T.x[i], T.y[i] + h * .5, T.z[i]); s.radius = h * .62 + 2; vis = f.intersectsSphere(s); }
+      if (!vis) { if (this.casts(i)) back.push(i); return; }
+      // Stufenwechsel läuft über die Zeit (0,45 s), so steht nie ein Baum halb durchsichtig da; neu ins Bild kommende springen sofort
+      let g = T.f[i]; const on = d < (g > .5 ? lod.y : lod.x) ? 1 : 0; if (T.seen[i] !== st - 1 || this.jump) g = on; else if (g !== on) { g = on ? Math.min(1, g + dF) : Math.max(0, g - dF); busy = true; } T.f[i] = g; T.seen[i] = st;
+      if (g > 0) { this.near[T.v[i]].push(T, i, g); nN++; } else if (this.casts(i)) back.push(i); if (g < 1) { this.mid[T.v[i]].push(T, i, 1 - g); nM++; } };
+    const rR = Math.max(rM, sr), cx0 = Math.floor((e.x - rR - X0) / CELL), cx1 = Math.floor((e.x + rR - X0) / CELL), cz0 = Math.floor((e.z - rR - Z0) / CELL), cz1 = Math.floor((e.z + rR - Z0) / CELL);
+    for (let j = Math.max(0, cz0); j <= Math.min(NZ - 1, cz1); j++) for (let i = Math.max(0, cx0); i <= Math.min(NX - 1, cx1); i++) {
+      const c = j * NX + i, a = this.start[c], b = this.start[c + 1], ex = this.extra.get(c); if (a === b && !ex) continue; const mx = X0 + (i + .5) * CELL, mz = Z0 + (j + .5) * CELL, dx = Math.max(0, Math.abs(mx - e.x) - CELL / 2), dz = Math.max(0, Math.abs(mz - e.z) - CELL / 2), d = Math.hypot(dx, dz); if (d > rR) continue;
+      s.center.set(mx, (a < b ? T.y[a] : e.y) + 10, mz); s.radius = 62; const vis = f.intersectsSphere(s); if (!vis && d > sr) continue; for (let t = a; t < b; t++) one(t, vis); if (ex) for (const t of ex) one(t, vis);
+    }
+    for (const p of this.near) p.n = p.all; for (const i of back) this.near[T.v[i]].push(T, i, 1); for (const p of this.near) p.flush(); for (const p of this.mid) { p.n = p.all; p.flush(); }
+    // im dichten Wald rücken die Stufen sanft heran
+    const want = Math.max(.55, Math.min(1, Math.min(Math.sqrt(B[0] / Math.max(1, nN)), Math.sqrt(B[1] / Math.max(1, nM))) * k)), step = Math.max(-.012, Math.min(.006, want - k)); this.dirty = Math.abs(step) > .002 && Math.abs(want - k) > .03; if (this.dirty) this.k = k + step; this.dirty ||= busy; this.jump = false; this.stats = { near: nN, mid: nM, k: +k.toFixed(2) };
+  },
+
+  /** Bäume in der Nähe: fn(i, d²) */
+  each(x, z, r, fn) { const T = this.T; for (let j = Math.floor((z - r - Z0) / CELL); j <= Math.floor((z + r - Z0) / CELL); j++) for (let i = Math.floor((x - r - X0) / CELL); i <= Math.floor((x + r - X0) / CELL); i++) { if (i < 0 || j < 0 || i >= NX || j >= NZ) continue; const c = j * NX + i, t = (k) => { if (T.h[k] <= 0) return; const d = (T.x[k] - x) ** 2 + (T.z[k] - z) ** 2; if (d <= r * r) fn(k, d); }; for (let k = this.start[c]; k < this.start[c + 1]; k++) t(k); this.extra.get(c)?.forEach(t); } },
+  info(i, dist = 0) { const T = this.T, m = this.models[T.v[i]]; return { i, x: T.x[i], y: T.y[i], z: T.z[i], h: T.h[i], r: m.col * T.sx[i], crown: m.R * T.sx[i], kind: T.kind[i], name: m.id, art: SPECIES[T.kind[i]], dist }; },
+  nearestTree(x, z, r = 10) { let b = -1, m = 1e18; this.each(x, z, r, (i, d) => { if (d < m) { m = d; b = i; } }); return b < 0 ? null : this.info(b, Math.sqrt(m)); },
+
+  /** Stämme nur nah am Spieler als Kollision */
+  colliders() {
+    const c = this.ctx, p = c.player?.vehicle?.pos ?? c.player?.pos; if (!p || Math.abs(p.x - this.last.x) + Math.abs(p.z - this.last.z) < 5 && !this.colDirty) return; this.last.x = p.x; this.last.z = p.z; this.colDirty = false; const T = this.T, keep = new Set();
+    this.each(p.x, p.z, 60, (i) => { const m = this.models[T.v[i]]; if (!m.col) return; keep.add(i); if (!this.cols.has(i)) this.cols.set(i, c.world.addCollider({ type: 'circle', x: T.x[i], z: T.z[i], r: Math.max(.12, Math.min(.65, m.col * T.sx[i])), y0: T.y[i] - 1, y1: T.y[i] + T.h[i] * .85, kind: 'tree', data: { tree: i } })); });
+    for (const [i, k] of this.cols) if (!keep.has(i)) { c.world.removeCollider(k); this.cols.delete(i); }
+  },
+
+  /** Baum an (x,z) rütteln: Krone wackelt, Blätter rieseln, beim ersten Mal fliegen Vögel auf */
+  shake(x, z, strength = 1) {
+    const t = this.nearestTree(x, z, 6); if (!t) return null; const now = U.uTime.value, s = U.uShake.value; let o = 0; for (let i = 1; i < 3; i++) if (s[i].z < s[o].z) o = i; for (let i = 0; i < 3; i++) if (Math.hypot(s[i].x - t.x, s[i].y - t.z) < .3 && now - s[i].z < 3) o = i; s[o].set(t.x, t.z, now, Math.min(1.6, strength));
+    this.fx.leaves(t, strength, this.tex.avg[this.models[this.T.v[t.i]].leafLayer], t.kind === 2); const real = performance.now(); if (t.h > 5 && strength > .4 && real - (this.fled.get(t.i) ?? -1e9) > 45e3) { this.fled.set(t.i, real); this.fx.birds(t); this.ctx.audio?.play?.('birds', { pos: { x: t.x, y: t.y + t.h * .7, z: t.z }, vol: .7 }); }
+    this.ctx.audio?.play?.('whoosh', { pos: { x: t.x, y: t.y + 3, z: t.z }, vol: .35, rate: .7 }); this.ctx.bus.emit('tree:shake', t); return t;
+  },
+
+  /** Zusätzliche Bäume. name = Modell (linde, ahorn, eiche, birke, esche, buche, fichte, kiefer, kiefer2, saeulenpappel, schwarzpappel, trauerweide, kopfweide, holunder, hasel, apfel, kirsche) */
+  plant(list) {
+    const ids = []; for (const t of list) { if (!this.free.length) break; const i = this.free.pop(), m = t.name && MODELS.find((k) => k.id === t.name); this.set(i, t.x, t.z, t.h ?? m?.h ?? 10, t.kind ?? m?.art ?? 0, this.ctx.world, m ? t.name : undefined, t.y); const c = cellOf(t.x, t.z); if (!this.extra.has(c)) this.extra.set(c, []); this.extra.get(c).push(i); ids.push(i); } this.dynFar(); this.dirty = this.colDirty = true;
+    return () => { for (const i of ids) { const l = this.extra.get(cellOf(this.T.x[i], this.T.z[i])); l?.splice(l.indexOf(i), 1); this.T.h[i] = 0; this.free.push(i); } ids.length = 0; this.dynFar(); this.dirty = this.colDirty = true; };
+  },
+  dynFar() { const F = this.far, l = [...this.extra.values()].flat(), o = this.dyn; if (o) { this.root.remove(o.mesh); o.g.dispose(); F.fields.splice(F.fields.indexOf(o), 1); this.dyn = null; } if (l.length) { this.dyn = F.field(l); this.dyn.dyn = true; } F.fields.forEach((f, i) => { f.id = i; }); if (this.dyn) for (const i of l) F.fieldOf[i] = this.dyn.id; },
+  /** Bäume im Kreis verschwinden lassen */
+  clear(x, z, r) { const T = this.T, off = []; this.each(x, z, r, (i) => off.push([i, T.h[i]])); for (const [i] of off) { T.h[i] = 0; this.far.refresh(i); } this.ground.mask(x, z, r); this.dirty = this.colDirty = true; return () => { for (const [i, h] of off) { T.h[i] = h; this.far.refresh(i); } this.ground.unmask(x, z, r); this.dirty = this.colDirty = true; }; },
+};

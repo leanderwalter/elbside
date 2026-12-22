@@ -1,0 +1,33 @@
+// Fantasiesprache: brabbelt im Rhythmus eines deutschen Textes. plan() ist schnell und läuft überall gleich (liefert die Dauer), renderVoice() rechnet den Klang im Worker.
+import { Kit, rng, hash, clamp, lerp, level } from './dsp.js';
+import { VOKAL } from './fx.js';
+/** feste Stimmen: f Grundton Hz, s Formantlage, v Tempo, h Hauch, z Zittern, n Näseln, m Melodie */
+const FEST = { 1: { f: 150, s: 1.04, v: 1.06 }, 11: { f: 208, s: 1.09, v: .9, h: .16, z: .03, m: 1.25 }, 22: { f: 136, s: 1.03, v: 1.24, m: 1.3 }, 33: { f: 196, s: 1.15, v: 1.08 }, 44: { f: 113, s: .97, v: .97, n: .5, m: .8 }, 55: { f: 174, s: 1.1, v: .96, h: .1 }, 66: { f: 84, s: .9, v: .8, m: .85 }, 901: { f: 98, s: .93, v: 1.12, m: 1.5 }, 902: { f: 168, s: 1.1, v: .84, h: .22, m: .8 }, 903: { f: 124, s: 1, v: 1.16, m: 1.6, n: .3 }, 904: { f: 230, s: 1.24, v: 1.3, m: 1.7 } };
+const NAME = { du: 1, kaethe: 11, käthe: 11, jona: 22, philine: 33, tetzlaff: 44, rike: 55, bolle: 66 };
+/** seed: Zahl, Name oder {seed, female, age, outfit, pitch} */
+export function stimme(seed, o = {}) {
+  if (seed && typeof seed === 'object') { o = { ...seed, ...o }; seed = o.seed ?? 5; } const k = typeof seed === 'string' ? NAME[seed.toLowerCase().split(' ')[0]] ?? hash(seed) % 9973 : seed | 0, r = rng(k + 17), b = FEST[k];
+  const kind = o.age === 'kind' || o.age < 14 || o.outfit === 'kind', alt = o.age === 'alt' || o.age > 66 || o.outfit === 'oma' || o.outfit === 'opa', w = o.female ?? (o.outfit === 'oma' || o.outfit === 'katharina' || o.outfit === 'magd' || o.outfit === 'braut' ? true : r() < .5 && !['moench', 'luther', 'melanchthon', 'cranach', 'opa', 'stadtknecht'].includes(o.outfit));
+  const v = b ? { h: .07, z: 0, n: 0, m: 1, ...b } : { f: kind ? 285 + r() * 60 : w ? 178 + r() * 58 : 96 + r() * 48, s: kind ? 1.32 + r() * .08 : w ? 1.1 + r() * .1 : .93 + r() * .11, v: .9 + r() * .28, h: .05 + r() * .1, z: 0, n: r() < .25 ? .4 : 0, m: .85 + r() * .5 };
+  if (alt && !b) { v.z = .03; v.v *= .88; v.h += .06; } if (o.pitch) v.f *= o.pitch; v.k = k; return v;
+}
+const VOK = 'aeiouäöüy', art = (c) => /sch$|ch$|j$/.test(c) ? 'C' : /[szßcx]$/.test(c) ? 'S' : /[fv]$/.test(c) ? 'F' : /[ptkq]h?$/.test(c) ? 'T' : /[bdg]$/.test(c) ? 'D' : /[mn]$/.test(c) ? 'N' : /[lrw]$/.test(c) ? 'L' : /h$/.test(c) ? 'H' : '';
+const DIPH = { ei: 'ai', ai: 'ai', ey: 'ai', au: 'au', eu: 'oi', äu: 'oi', ie: 'i', ee: 'e', aa: 'a', oo: 'o', y: 'ü' };
+/** Silbenplan eines Textes: {dur, syl: [{t, d, a, b (Vokale), on, co, f, g}]} */
+export function plan(text, v, max = 5.5) {
+  const r = rng(hash(text) + v.k), syl = []; let t = .02; const words = String(text).toLowerCase().replace(/[„“"'’()*]/g, '').match(/[a-zäöüß0-9]+|[.,!?…:;–-]+/g) ?? [], T = .148 / v.v, n = words.filter((w) => /[a-zäöüß0-9]/.test(w)).length; let i = 0;
+  for (const w0 of words) { if (/^[.,!?…:;–-]/.test(w0)) { const L = syl.at(-1); if (L) { if (w0.includes('?')) L.up = .42; else if (w0.includes('!')) { L.up = .12; L.g *= 1.15; } else if (/[.…]/.test(w0)) L.up = -.16; } t += /[.!?…]/.test(w0) ? T * 1.7 : T * .8; continue; }
+    const w = /\d/.test(w0) ? 'zwanzig'.slice(0, 3 + w0.length) : w0, S = w.match(/[^aeiouäöüy]*[aeiouäöüy]+(?:[^aeiouäöüy]+(?![aeiouäöüy]))?/g) ?? ['e']; if (t > max) break;
+    S.forEach((s, j) => { const m = /^([^aeiouäöüy]*)([aeiouäöüy]+)(.*)$/.exec(s) ?? ['', '', 'e', ''], q = DIPH[m[2].slice(0, 2)] ?? m[2][0], weak = S.length > 1 && j === S.length - 1 && m[2] === 'e'; let on = art(m[1]); if (on && r() < .22) on = 'DNLH'[r() * 4 | 0]; const d = T * (weak ? .78 : j ? 1 : 1.14) * (q.length > 1 ? 1.16 : 1) * (.9 + r() * .22) * (/[mnlrs]/.test(m[3]) ? 1.1 : 1);
+      syl.push({ t, d, a: weak ? 'x' : q[0], b: weak ? 'x' : q.at(-1), on, co: art(m[3]), f: 1 + ((j ? -.04 : .1) + (r() - .5) * .22) * v.m - .12 * i / Math.max(4, n), g: weak ? .72 : j ? .86 : 1, up: 0 }); t += d + (on === 'T' ? .012 : 0); }); t += T * .16; i++; }
+  if (!syl.length) syl.push({ t, d: T * 1.4, a: 'x', b: 'x', on: 'H', co: 'N', f: 1, g: .7, up: 0 }), t += T * 1.4; return { dur: t + .06, syl };
+}
+export function renderVoice(text, v, max) {
+  const { dur, syl } = plan(text, v, max), sr = 24000, k = new Kit(sr, hash(text) + v.k + 3), F = VOKAL.x.map((q) => q * v.s), cur = F.slice(); let i = 0, p = v.f, tr = 0; const vk = (c) => VOKAL[c] ?? VOKAL.x, at = (t) => { while (i < syl.length - 1 && t >= syl[i + 1].t) i++; return syl[i]; }, ONS = { T: .03, D: .022, N: .045, L: .04, S: .055, C: .055, F: .05, H: .035, '': .012 };
+  const x = k.voice(dur, { f0: (t) => { const s = at(t), q = clamp((t - s.t) / s.d); p += (v.f * s.f * (1 + s.up * q * q + .05 * Math.sin(q * 3.1) * v.m) - p) * .09; tr = Math.sin(t * 34) * v.z + Math.sin(t * 5.5) * .008; return p * (1 + tr); },
+    F: (t) => { const s = at(t), dt = t - s.t, q = clamp((dt - ONS[s.on]) / (s.d - ONS[s.on]) * 1.3 - .15), A = vk(s.a), B = vk(s.b), nas = s.on === 'N' && dt < ONS.N || s.co === 'N' && dt > s.d * .78; for (let j = 0; j < 3; j++) { let z = lerp(A[j], B[j], q) * v.s; if (nas) z = [260, 1250, 2300][j] * v.s; else if (s.on === 'L' && dt < ONS.L) z = [340, 1150, 2500][j] * v.s; if (j === 0 && s.on === 'D' && dt < ONS.D) z *= .5; cur[j] += (z - cur[j]) * .11; } return cur; },
+    amp: (t) => { const s = at(t), dt = t - s.t, o = ONS[s.on]; if (dt < 0 || dt > s.d + .01) return 0; const voiced = s.on === 'N' ? .5 : s.on === 'L' ? .55 : s.on === 'D' ? .25 : s.on === 'H' ? .3 : 0, up = dt < o ? voiced * Math.min(1, dt * 90) : voiced + (1 - voiced) * clamp((dt - o) * 75), dn = clamp((s.d - dt) * (s.co === 'N' ? 26 : 38)); return Math.min(up, dn) * s.g * (1 + v.z * 4 * Math.sin(t * 36)); },
+    breath: (t) => { const s = at(t); return v.h + (s.on === 'H' && t - s.t < ONS.H + .01 ? .7 : 0); }, jitter: .012 + v.z * .5, bw: [80, 105, 170, 260], g: v.n ? [.8, .85, .5, .2] : [1, .62, .34, .15], tilt: .3 });
+  level(x, sr, -17); for (const s of syl) { const g = .16 * s.g; if (s.on === 'S') k.add(x, k.env(k.bp(k.noise(.07), 6200, 1), (t) => Math.sin(clamp(t / .07) * Math.PI)), s.t - .012, g * 1.1); if (s.on === 'C') k.add(x, k.env(k.bp(k.noise(.07), 2900 * v.s, 1.2), (t) => Math.sin(clamp(t / .07) * Math.PI)), s.t - .012, g * 1.2); if (s.on === 'F') k.add(x, k.env(k.bp(k.noise(.06), 4300, .6), (t) => Math.sin(clamp(t / .06) * Math.PI)), s.t - .01, g * .6); if (s.on === 'T') k.add(x, k.hit(.03, 'bp', k.pick([1700, 3600, 2500]), 1, .0006, .018), s.t + .008, g * 1.9); if (s.co === 'S') k.add(x, k.env(k.bp(k.noise(.06), 6000, 1), (t) => Math.sin(clamp(t / .06) * Math.PI)), s.t + s.d - .04, g * .8); }
+  k.hp(x, 110); k.fade(x, .004, .02); return { data: level(x, sr, -17, .9), sr };
+}

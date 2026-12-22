@@ -1,0 +1,26 @@
+// Eigene Klänge zum Minispiel „Thesen“ (WebAudio): Nagel, krummer Nagel, Daumen, Raunen, Papier, Reißen, Drehtür.
+const R = Math.random;
+function rausch(ac) { const b = rausch.b?.sampleRate === ac.sampleRate ? rausch.b : ac.createBuffer(1, ac.sampleRate, ac.sampleRate); if (b !== rausch.b) { const d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = R() * 2 - 1; rausch.b = b; } const s = ac.createBufferSource(); s.buffer = b; s.loop = true; return s; }
+const huelle = (ac, out, t, a, d, v) => { const g = ac.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); g.connect(out); return g; };
+const osz = (ac, art, f, t, ende, ziel, f2) => { const o = ac.createOscillator(); o.type = art; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, ende); o.connect(ziel); o.start(t); o.stop(ende + .02); return o; };
+const filt = (ac, art, f, q, ziel) => { const k = ac.createBiquadFilter(); k.type = art; k.frequency.value = f; k.Q.value = q; k.connect(ziel); return k; };
+function knall(ac, out, t, f, q, d, v) { const s = rausch(ac); s.connect(filt(ac, 'bandpass', f, q, huelle(ac, out, t, .001, d, v))); s.start(t, R() * .8); s.stop(t + d + .05); }
+/** Vokal aus Säge und Formanten: [f1, f2] gleitet nach [g1, g2] */
+function stimme(ac, out, t, d, f0, f1, A, B, v) { const h = huelle(ac, out, t, .04, d, v), fs = A.map((f, i) => { const k = filt(ac, 'bandpass', f, 6, h); k.frequency.setValueAtTime(f, t); k.frequency.linearRampToValueAtTime(B[i], t + d * .8); return k; }), o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f1, t + d); for (const k of fs) o.connect(k); o.start(t); o.stop(t + d + .1); }
+export function toene(audio) {
+  const reg = (n, f) => audio.register?.('thesen:' + n, (ac, out, o = {}) => { f(ac, out, ac.currentTime + .001, o.rate ?? 1); return { stop() {} }; });
+  reg('schlag', (ac, o, t, r) => { osz(ac, 'sine', 210 * r, t, t + .13, huelle(ac, o, t, .001, .13, .8), 85 * r); knall(ac, o, t, 1500 * r, 2, .05, .8); osz(ac, 'triangle', 2100 * r, t, t + .09, huelle(ac, o, t, .001, .08, .16), 1900 * r); });
+  reg('volltreffer', (ac, o, t, r) => { osz(ac, 'sine', 150, t, t + .26, huelle(ac, o, t, .001, .25, 1), 55); knall(ac, o, t, 900, 1, .09, 1); knall(ac, o, t, 3200, 3, .04, .7); for (const [f, v] of [[1318, .22], [1976, .16], [2637, .1]]) osz(ac, 'sine', f * r, t + .02, t + .6, huelle(ac, o, t + .02, .003, .55, v)); });
+  reg('krumm', (ac, o, t) => { knall(ac, o, t, 2600, 6, .08, .7); const g = huelle(ac, o, t, .002, .5, .35), k = osz(ac, 'square', 520, t, t + .5, filt(ac, 'lowpass', 1800, 4, g), 180), l = ac.createOscillator(), m = ac.createGain(); l.frequency.value = 17; m.gain.value = 90; l.connect(m); m.connect(k.frequency); l.start(t); l.stop(t + .52); });
+  reg('aua', (ac, o, t) => { osz(ac, 'sine', 120, t, t + .12, huelle(ac, o, t, .001, .12, .7), 60); stimme(ac, o, t + .1, .5, 330, 190, [800, 1250], [330, 780], 1.5); stimme(ac, o, t + .62, .3, 250, 170, [780, 1200], [760, 1180], .9); });
+  reg('raunen', (ac, o, t) => { for (let i = 0; i < 6; i++) { const f = 130 * 2 ** (R() * 1.2); stimme(ac, o, t + R() * .12, .8 + R() * .3, f * 1.25, f * .8, [360, 760], [300, 640], .28); } });
+  reg('jubel', (ac, o, t) => { for (let i = 0; i < 7; i++) { const f = 190 * 2 ** (R() * 1.1); stimme(ac, o, t + R() * .15, .6 + R() * .4, f, f * 1.35, [620, 1150], [780, 1300], .22); } knall(ac, o, t, 1400, .6, .7, .12); });
+  reg('papier', (ac, o, t) => { for (let i = 0; i < 5; i++) knall(ac, o, t + i * .028 + R() * .01, 3200 + R() * 2600, 1.2, .035, .22); });
+  reg('reissen', (ac, o, t) => { for (let i = 0; i < 16; i++) knall(ac, o, t + i * .017, 1600 + i * 150 + R() * 900, 1.6, .03, .34); });
+  reg('klar', (ac, o, t, r) => { osz(ac, 'sine', 1760 * r, t, t + .09, huelle(ac, o, t, .002, .09, .2)); });
+  reg('zieh', (ac, o, t) => { const g = huelle(ac, o, t, .02, .22, .3); osz(ac, 'sawtooth', 420, t, t + .22, filt(ac, 'bandpass', 1500, 5, g), 980); knall(ac, o, t + .2, 1200, 3, .06, .6); });
+  reg('klatsch', (ac, o, t) => { knall(ac, o, t, 700, .9, .1, 1); knall(ac, o, t + .012, 2200, 1, .06, .5); });
+  reg('drehtuer', (ac, o, t) => { const s = rausch(ac), k = filt(ac, 'bandpass', 240, 1.4, huelle(ac, o, t, .35, .8, .8)); k.frequency.linearRampToValueAtTime(900, t + .5); k.frequency.linearRampToValueAtTime(200, t + 1.1); s.connect(k); s.start(t); s.stop(t + 1.3); const g = huelle(ac, o, t + .05, .2, .7, .09), q = osz(ac, 'sawtooth', 190, t + .05, t + .95, filt(ac, 'bandpass', 1100, 9, g), 330); q.detune.setValueAtTime(0, t); q.detune.linearRampToValueAtTime(300, t + .9); osz(ac, 'sine', 95, t + 1.08, t + 1.35, huelle(ac, o, t + 1.08, .002, .25, 1), 48); });
+  reg('kusch', (ac, o, t) => stimme(ac, o, t, .32, 260, 150, [420, 900], [340, 2300], 1.1));
+  reg('troete', (ac, o, t) => { for (const d of [0, .22]) { const g = huelle(ac, o, t + d, .02, .2, .35); osz(ac, 'sawtooth', 310, t + d, t + d + .2, filt(ac, 'bandpass', 900, 3, g), 250); osz(ac, 'square', 465, t + d, t + d + .2, filt(ac, 'bandpass', 1400, 4, g), 380); } });
+}

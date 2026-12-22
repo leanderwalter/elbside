@@ -2,6 +2,8 @@
 
 Offene Spielwelt im heutigen Wittenberg, im Browser. Vorbild in der Idee ist ruhrside.com (Mülheim). **Kein Code, kein Text, kein Bild und kein Modell von dort**, alles ist eigene Arbeit. Alles, was der Spieler liest oder hört, ist **deutsch** (du, locker, kurz, trocken-witzig, echte Umlaute). Texte als `{ de: '…' }`, `en` ist freiwillig.
 
+**Wichtigstes Merkmal: mit der Schwalbe durch die ganze Stadt fahren.** Siehe `docs/SCHWALBE.md`. Im Zweifel hat das Vorrang vor allem anderen.
+
 Ziel: Man startet, steht nach Sekunden in einer schönen, lebendigen, erkennbaren Stadt, und alle zwei Minuten passiert etwas, das Spaß macht. Ruhiges, warmes, leicht stilisiertes Bild (matte Farben, weiches Licht), kein Comic, kein Fotorealismus.
 
 ## Technik
@@ -50,7 +52,7 @@ Der Aufrufer ruft `update(dt)` auf (Minispiele: `g.person()` räumt auf, `update
 Vehicle: `{ id, type, kind: 'car'|'truck'|'bus'|'bike'|'moto'|'boat'|'plane'|'heli'|'other', object3d, pos: Vector3, heading, pitch, roll, vel: Vector3, speed (m/s, Vorzeichen), driver: null|'player'|'npc', controls {throttle, steer, brake, handbrake, up, pitch, roll, yaw, horn, boost}, dims {l,w,h}, seat: Vector3, health, wheelsOnGround, update(dt), dispose() }`. `steer`: +1 = rechts.
 Mitspielerfahrzeuge steuern: `v.driver = 'npc'` und `v.controls` setzen. Typen:
 - `vehicles/cars.js` (über `register`): `kleinwagen, limousine, kombi, trabant, wartburg, transporter, sportwagen, pickup, taxi, polizei, feuerwehr, krankenwagen, muellwagen, lkw, bus, traktor, kehrmaschine, golfcart, seifenkiste`
-- `vehicles/bikes.js`: `fahrrad, lastenrad, moped (Simson-Art), motorrad, escooter`
+- `vehicles/bikes.js`: `fahrrad, lastenrad, moped (= schwalbe, siehe `docs/SCHWALBE.md`), schwalbe, motorrad, escooter`
 - `vehicles/boats.js`: `ruderboot, motorboot, kanu, tretboot, fahrgastschiff, floss, jetski`
 - `vehicles/aircraft.js`: `sportflugzeug, doppeldecker, hubschrauber, ballon, gleiter`; dazu Fallschirm als Spielermodus `chute`
 - `vehicles/rideables.js`: `pferd`, `draisine` (auf Gleisen)

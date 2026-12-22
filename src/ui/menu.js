@@ -1,1 +1,490 @@
-export default { stub: true };
+// Startmenü, Pause, Ladebild und die ersten Hinweise. Alles in einem Bild: ein gedruckter Anschlag über der laufenden Stadt.
+// ctx.menu: open (bool), screen, show(id, opt), pause(), resume(), start(), begin(fn), playGame(id), daily(), hints
+// Das Ladebild baut sich beim Laden dieses Moduls. Damit man es sieht, muss main.js die Datei früh einbinden: import './ui/menu.js';
+import './menu.css';
+import { t } from '../core/i18n.js';
+import { ACTIONS } from '../core/input.js';
+
+const Q = new URLSearchParams(location.search), TEST = Q.has('test');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms)), clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const hash = (s) => { let a = 2166136261; for (const c of s) a = Math.imul(a ^ c.charCodeAt(0), 16777619); return a >>> 0; };
+const rng = (a) => () => { a = a + 0x6D2B79F5 | 0; let q = Math.imul(a ^ a >>> 15, 1 | a); q = q + Math.imul(q ^ q >>> 7, 61 | q) ^ q; return ((q ^ q >>> 14) >>> 0) / 4294967296; };
+
+// ---------------------------------------------------------------- Schrift
+// Eigene Plakatschrift (Holzlettern, schmal und fett), gezeichnet auf 100 Einheiten Höhe. Breite, Teile (je Teil ein Pfad, gerade/ungerade gefüllt).
+const G = {
+  A: [58, 'M19 0H39L58 100H38.5L36.2 82H21.8L19.5 100H0ZM24 66H34L29 28Z'], B: [54, 'M0 0H29Q52 0 52 22V30Q52 43 42 48Q54 53 54 68V76Q54 100 29 100H0ZM19 15H27Q33 15 33 22V34Q33 41 27 41H19ZM19 55H27Q35 55 35 63V77Q35 85 27 85H19Z'],
+  C: [54, 'M54 41L35 35V23Q35 15 27 15Q19 15 19 24V76Q19 85 27 85Q35 85 35 77V65L54 59V74Q54 100 27 100Q0 100 0 74V26Q0 0 27 0Q54 0 54 26Z'], D: [54, 'M0 0H29Q54 0 54 25V75Q54 100 29 100H0ZM19 15H27Q35 15 35 23V77Q35 85 27 85H19Z'],
+  E: [46, 'M0 0H46L43 16H19V41H40V56H19V84H43L46 100H0Z'], F: [45, 'M0 0H45L42 16H19V43H39V58H19V100H0Z'], G: [54, 'M54 40L35 34V23Q35 15 27 15Q19 15 19 24V76Q19 85 27 85Q35 85 35 77V61H28V47H54V100H43L41 92Q35 100 24 100Q0 100 0 74V26Q0 0 27 0Q54 0 54 26Z'],
+  H: [54, 'M0 0H19V42H35V0H54V100H35V58H19V100H0Z'], I: [19, 'M0 0H19V100H0Z'], J: [40, 'M21 0H40V75Q40 100 17 100L0 99V83H12Q21 84 21 76Z'], K: [56, 'M0 0H19V38L34 0H54L36 45L56 100H36L24 63L19 74V100H0Z'],
+  L: [44, 'M0 0H19V84H41L44 100H0Z'], M: [76, 'M0 0H26L38 56L50 0H76V100H58V38L45 100H31L18 38V100H0Z'], N: [55, 'M0 0H20L37 52V0H55V100H37L18 46V100H0Z'], O: [54, 'M27 0Q54 0 54 26V74Q54 100 27 100Q0 100 0 74V26Q0 0 27 0ZM27 15Q19 15 19 24V76Q19 85 27 85Q35 85 35 76V24Q35 15 27 15Z'],
+  P: [54, 'M0 0H29Q54 0 54 24V37Q54 61 29 61H19V100H0ZM19 15H27Q35 15 35 23V38Q35 46 27 46H19Z'], Q: [54, 'M27 0Q54 0 54 26V74Q54 100 27 100Q0 100 0 74V26Q0 0 27 0ZM27 15Q19 15 19 24V76Q19 85 27 85Q35 85 35 76V24Q35 15 27 15Z', 'M29 78H45L59 110H42Z'],
+  R: [54, 'M0 0H29Q54 0 54 23V34Q54 47 44 52Q53 56 53 68V100H34V68Q34 59 26 59H19V100H0ZM19 15H27Q35 15 35 22V37Q35 44 27 44H19Z'], S: [54, 'M53 36L34 31V23Q34 14 27 14Q19 14 19 23V26Q19 34 29 41L42 50Q54 59 54 73V76Q54 100 27 100Q0 100 0 75V63L19 68V77Q19 86 27 86Q35 86 35 77V74Q35 66 26 59L12 49Q0 40 0 27V25Q0 0 27 0Q53 0 53 25Z'],
+  T: [52, 'M0 0H52L50 17H35.5V100H16.5V17H2Z'], U: [54, 'M0 0H19V77Q19 85 27 85Q35 85 35 77V0H54V75Q54 100 27 100Q0 100 0 75Z'], V: [56, 'M0 0H19.5L28 68L36.5 0H56L39 100H17Z'], W: [82, 'M0 0H19L26 62L33 0H49L56 62L63 0H82L68 100H47L41 48L35 100H14Z'],
+  X: [56, 'M1 0H21L28 30L35 0H55L39 49L56 100H36L28 68L20 100H0L17 49Z'], Y: [56, 'M0 0H20L28 38L36 0H56L37.5 62V100H18.5V62Z'], Z: [50, 'M2 0H50V16L21 84H47L50 100H0V84L29 16H4Z'],
+  0: [54, 'M27 0Q54 0 54 26V74Q54 100 27 100Q0 100 0 74V26Q0 0 27 0ZM27 15Q19 15 19 24V76Q19 85 27 85Q35 85 35 76V24Q35 15 27 15Z'], 1: [32, 'M12 0H31V100H12V23H0V11Q10 10 12 0Z'], 2: [52, 'M0 38V25Q0 0 26 0Q52 0 52 25V30Q52 42 44 53L22 84H49L52 100H0V84L29 44Q33 38 33 31V23Q33 15 26 15Q19 15 19 23V34Z'],
+  3: [53, 'M0 34V24Q0 0 26 0Q52 0 52 23V31Q52 43 42 48Q53 53 53 67V76Q53 100 26 100Q0 100 0 76V65L19 68V77Q19 85 26 85Q34 85 34 77V65Q34 56 25 56H17V42H25Q33 42 33 34V23Q33 15 26 15Q19 15 19 23V31Z'], 4: [54, 'M24 0H45V62H54V78H45V100H27V78H0V63ZM27 62V28L16 62Z'],
+  5: [53, 'M2 0H49L46 16H19V38Q24 34 31 34Q53 34 53 58V76Q53 100 26 100Q0 100 0 76V65L19 68V77Q19 85 26 85Q34 85 34 77V56Q34 48 27 48Q21 48 19 54H2Z'], 6: [54, 'M53 34L35 31V23Q35 15 27 15Q19 15 19 24V42Q24 38 31 38Q54 38 54 61V76Q54 100 27 100Q0 100 0 75V26Q0 0 27 0Q53 0 53 25ZM19 60V77Q19 85 27 85Q35 85 35 77V60Q35 52 27 52Q19 52 19 60Z'],
+  7: [50, 'M0 0H50V16L28 100H8L30 17H3Z'], 8: [54, 'M27 0Q52 0 52 23V31Q52 43 43 48Q54 53 54 67V77Q54 100 27 100Q0 100 0 77V67Q0 53 11 48Q2 43 2 31V23Q2 0 27 0ZM27 15Q20 15 20 22V34Q20 41 27 41Q34 41 34 34V22Q34 15 27 15ZM27 55Q19 55 19 63V77Q19 85 27 85Q35 85 35 77V63Q35 55 27 55Z'],
+  9: [54, 'M1 66L19 69V77Q19 85 27 85Q35 85 35 76V58Q30 62 23 62Q0 62 0 39V24Q0 0 27 0Q54 0 54 25V74Q54 100 27 100Q1 100 1 75ZM35 40V23Q35 15 27 15Q19 15 19 23V40Q19 48 27 48Q35 48 35 40Z'],
+  '.': [20, 'M0 90L10 79L20 90L10 101Z'], ',': [20, 'M0 90L10 79L20 90L8 115L3 113L8 98Z'], ':': [20, 'M0 90L10 79L20 90L10 101ZM0 40L10 29L20 40L10 51Z'], '-': [26, 'M0 44H26V59H0Z'], '–': [40, 'M0 44H40V59H0Z'], '!': [20, 'M0 0H20L15 68H5ZM0 90L10 79L20 90L10 101Z'], '’': [14, 'M0 2H14L8 28H1Z'], '&': [54, 'M27 0Q54 0 54 26V74Q54 100 27 100Q0 100 0 74V26Q0 0 27 0Z'], ' ': [22],
+};
+const PUNKTE = 'M7 -14L16.5 -25L26 -14L16.5 -3ZM29 -14L38.5 -25L48 -14L38.5 -3Z', KERN = { LT: -11, LV: -10, LY: -11, AT: -7, TA: -7, AV: -8, VA: -8, FA: -7, PA: -8, AU: -1, TÄ: -6, RT: -2, LU: -2, KA: 0, 'T.': -8, 'L’': -10, AY: -8, YA: -8, WA: -5, AW: -5 };
+/** Text in Plakatlettern als SVG. o: {cls, r: Farbe der verrutschten zweiten Platte ('' = keine), gap, h: Text für Vorleser} */
+export function typ(s, o = {}) {
+  let x = 0, a = '', p = ''; const gap = o.gap ?? 7;
+  for (const c0 of String(s).toUpperCase()) { const u = { Ä: 'A', Ö: 'O', Ü: 'U' }[c0], c = u ?? c0, g = G[c] ?? G['-']; x += KERN[p + c] ?? 0; for (const d of g.slice(1)) a += `<path transform="translate(${x.toFixed(1)})" d="${d}"/>`; if (u) a += `<path transform="translate(${(x + (g[0] - 55) / 2).toFixed(1)})" d="${PUNKTE}"/>`; x += g[0] + (c === ' ' ? 0 : gap); p = c; }
+  const w = Math.max(1, x - gap).toFixed(1);
+  return `<svg class="em-typ ${o.cls ?? ''}" viewBox="0 0 ${w} 100" style="--w:${(w / 100).toFixed(3)}" role="img" aria-label="${esc(o.h ?? s)}">${o.r === '' ? '' : `<g class="em-r">${a}</g>`}<g class="em-k">${a}</g></svg>`;
+}
+
+// ---------------------------------------------------------------- Bilder (Holzschnitt, alles gezeichnet)
+const wellen = (y, n, amp, len, x0, x1, off = 0) => { let d = ''; for (let i = 0; i < n; i++) { const Y = y + i * 7, o = (i * 37 + off) % len; d += `M${x0} ${Y}`; for (let x = x0 - o; x < x1; x += len) d += `Q${x + len / 4} ${Y - amp} ${x + len / 2} ${Y}T${x + len} ${Y}`; } return d; };
+function haus(x, y, w, h, g, r) { let f = ''; const n = Math.max(1, Math.floor(w / 9)), m = Math.floor((h - 5) / 10); for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) f += `M${x + (i + .5) * w / n - 1.7} ${y - h + 5 + j * 10}h3.4v5h-3.4z`; return `<path d="M${x} ${y}V${y - h}L${x + w / 2} ${y - h - g}L${x + w} ${y - h}V${y}Z"/><path class="p" d="${f}"/>${r > .5 ? `<path class="l" d="M${x + 2} ${y - h - 1}L${x + w / 2} ${y - h - g + 3}M${x + 5} ${y - h - .5}L${x + w / 2} ${y - h - g + 7}"/>` : ''}`; }
+/** Die Stadt von der Elbe aus: Schlosskirche, Altstadt, Stadtkirche, Brücke, Schwan mit Zettel */
+function stadtbild() {
+  const r = rng(96); let hs = '', st = ''; for (let x = 128; x < 470;) { const w = 15 + r() * 15, h = 15 + r() * 16; if (!(x > 330 && x < 384)) hs += haus(x, 128, w, h, 8 + r() * 9, r()); x += w - 1; }
+  for (let i = 0; i < 26; i++) { const y = 8 + i * 4.1, a = r() * 150, l = 60 + r() * 240; st += `M${a.toFixed(0)} ${y}H${(a + l).toFixed(0)}M${(a + l + 24 + r() * 40).toFixed(0)} ${y}H${Math.min(640, a + l + 90 + r() * 260).toFixed(0)}`; }
+  let str = ''; for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), q = i % 2 ? 62 : 74; str += `M${506 + c * 42} ${54 + s * 42}L${506 + c * q} ${54 + s * q}`; }
+  const turm = (x) => `<path d="M${x} 128V58H${x + 22}V128ZM${x - 1.5} 58H${x + 23.5}V54H${x - 1.5}ZM${x + 3} 54V40H${x + 19}V54ZM${x + 1.5} 40H${x + 20.5}Q${x + 19} 33 ${x + 14} 31L${x + 12.5} 24H${x + 9.5}L${x + 8} 31Q${x + 3} 33 ${x + 1.5} 40ZM${x + 10.4} 25V12h1.2V25Z"/><path class="p" d="M${x + 8.5} 78v-6q2.5-5 5 0v6zM${x + 8.5} 100v-7q2.5-5 5 0v7zM${x + 6.5} 51v-7h3v7zM${x + 12.5} 51v-7h3v7z"/><path class="l" d="M${x + 2.5} 62V126M${x + 5} 62V126"/>`;
+  return `<svg class="em-stadt" viewBox="0 0 640 170" aria-hidden="true" preserveAspectRatio="xMidYMax slice"><g class="rot"><circle cx="506" cy="54" r="34"/><path d="${str}" fill="none" stroke-width="4"/></g><path class="hi" d="${st}"/>
+<g class="k"><path d="M0 128H640V132H0Z"/>${hs}
+<path d="M42 128V60Q42 56 40 56V50H88V56Q86 56 86 60V128ZM43 50V44H85V50ZM45 44Q46 27 57 23L62 4L63.4 -8H64.6L66 4L71 23Q82 27 83 44ZM40 50V40L42 35L44 40V50ZM84 50V40L86 35L88 40V50Z"/><path class="p" d="M50 80v-12q3-6 6 0v12zM61 80v-12q3-6 6 0v12zM72 80v-12q3-6 6 0v12zM42 88h44v2h-44zM42 59h44v1.6h-44zM61 112v-14q3-6 6 0v14z"/><path class="l" d="M45 92V127M48 92V127M51 92V127M52 41Q54 30 60 27M56 41Q58 33 62 30M46 47H82"/>
+<path d="M86 128V88L92 70H150L158 88V128Z"/><path class="p" d="M94 122v-22q3.5-7 7 0v22zM108 122v-22q3.5-7 7 0v22zM122 122v-22q3.5-7 7 0v22zM136 122v-22q3.5-7 7 0v22z"/><path class="l" d="M92 86L96 73M100 86L103 73M108 86L110 73M116 86L117 73M124 86V73M132 86L131 73M140 86L138 73M148 86L145 73"/><path d="M118 70L121 52L124 70Z"/>
+${turm(330)}${turm(362)}<path d="M352 50H362V44H352Z"/><path d="M384 128V88L394 66H440L452 88V128Z"/><path class="p" d="M392 122v-20q3.5-7 7 0v20zM406 122v-20q3.5-7 7 0v20zM420 122v-20q3.5-7 7 0v20zM434 122v-20q3.5-7 7 0v20z"/><path class="l" d="M392 85L398 70M401 85L406 70M410 85L413 70M419 85L421 70M428 85L428 70M437 85L436 70"/>
+<path d="M470 118H640V123H470ZM494 123H502V146H494ZM562 123H570V146H562Z"/><path d="M470 118L498 100L532 118M532 118L566 100L600 118L634 100" fill="none" stroke="#14110f" stroke-width="3"/><path d="M484 118V109M498 118V100M512 118V108M549 118V109M566 118V100M583 118V109M617 118V109" stroke="#14110f" stroke-width="1.8"/></g>
+<g class="gr"><path d="M0 132H640V170H0Z"/></g><path class="l2" d="${wellen(137, 5, 3.2, 34, 0, 640)}"/>
+<g class="sw" transform="translate(212 124)"><path d="M2 26Q6 40 34 39Q62 38 66 20Q56 26 48 22Q34 14 24 24Q18 28 15 22Q12 14 17 8Q21 2 15 -2Q8 -5 5 1L-4 5L5 6Q10 6 8 12Q3 18 2 26Z"/><path class="zz" d="M-22 -2L-6 1L-8 15L-25 11Z"/><path class="zl" d="M-20 2L-9 4M-20.500 5L-10 7M-21 8L-13 9.600"/></g></svg>`;
+}
+const ICON = { // Sparten der Arcade, 48 x 48
+  stadt: 'M8 44V20L4 20V16H8V12H12V16H16V12H20V16H24V20H20V44H16V34Q14 30 12 34V44ZM22 44V28L32 16L42 28V44H36V35H29V44ZM28 27h3v4h-3zM34 27h3v4h-3z',
+  elbe: 'M4 28H44L38 38H10ZM23 25V6L36 24H25.500V25ZM21 25V11L11 24ZM4 43Q8 39 12 43T20 43T28 43T36 43T44 43V46Q40 43 36 46T28 46T20 46T12 46T4 46Z',
+  strasse: 'M5 33V25L10 23L15 14H31L38 23L44 25V33H40Q39 27 34 27T28 33H20Q19 27 14 27T8 33ZM17 17L14 23H22V17ZM25 17V23H34L29 17ZM14 29.500A4.500 4.500 0 1 1 13.900 29.500ZM34 29.500A4.500 4.500 0 1 1 33.900 29.500Z',
+  luft: 'M24 4Q39 4 39 18Q39 26 29 34H19Q9 26 9 18Q9 4 24 4ZM17 9Q13 13 14 20L19 31H21Q17 18 20 7ZM28 7Q31 18 27 31H29L34 20Q35 13 31 9ZM20 36H28V44H20Z',
+  sport: 'M24 5A19 19 0 1 1 23.900 5ZM24 14L16 20L19 29H29L32 20ZM23 8L18 9.500L23 12.500ZM8.500 25L13 21L10 16Q8 20 8.500 25ZM39.500 25L35 21L38 16Q40 20 39.500 25ZM15 38L17 32L12 31Q12.500 35.500 15 38ZM33 38L31 32L36 31Q35.500 35.500 33 38Z',
+  geschick: 'M6 12L24 4L42 12V34L24 44L6 34ZM9 15V32L22.500 39.500V21ZM39 15L25.500 21V39.500L39 32ZM16 24A2.300 2.300 0 1 1 15.900 24ZM30 26A2.300 2.300 0 1 1 29.900 26ZM35 31A2.300 2.300 0 1 1 34.900 31ZM24 9L15 13L24 17L33 13Z',
+};
+const icon = (id, cls = '') => `<svg class="em-ico ${cls}" viewBox="0 0 48 48" aria-hidden="true"><path fill-rule="evenodd" d="${ICON[id] ?? ICON.geschick}"/></svg>`;
+/** kleine Holzschnitte zu den Kapiteln, 120 x 64, unten bündig. w = ausgespart */
+const KBILD = [
+  '<path d="M20 60V26H40V18Q40 14 44 14H70Q74 14 74 18V26H94V60ZM45 19V26H69V19ZM0 60H120V63H0Z"/><path class="w" d="M30 26v34M84 26v34M50 40l9 5-7 6 10 9"/><path d="M98 60L112 52L116 58L104 63Z"/>',
+  '<path d="M0 4H120V63H0ZM42 15L80 11L84 52L46 56Z" fill-rule="evenodd"/><path class="w" d="M0 18H40M0 34H42M0 49H44M84 18H120M84 34H120M85 49H120M20 4v14M12 18v16M28 34v15M100 4v14M108 18v16M96 34v15"/><path class="s" d="M50 23L74 20.500M51 30L68 28.500"/>',
+  '<g transform="translate(4 40) rotate(-14)"><ellipse cx="12" cy="6" rx="12" ry="6.500"/><ellipse cx="30" cy="5" rx="5.500" ry="5"/></g><g transform="translate(36 14) rotate(-8)"><ellipse cx="12" cy="6" rx="12" ry="6.500"/><ellipse cx="30" cy="5" rx="5.500" ry="5"/></g><g transform="translate(72 36) rotate(-12)"><ellipse cx="12" cy="6" rx="12" ry="6.500"/><ellipse cx="30" cy="5" rx="5.500" ry="5"/></g><path d="M104 16Q112 28 104 32Q96 28 104 16Z"/>',
+  '<path d="M8 40H112L98 56H24ZM40 40V27H72L80 40ZM88 40V12H90V40ZM90 13L106 19L90 25Z"/><path class="w" d="M46 32h8M59 32h9"/><path d="M0 60Q7.500 54 15 60T30 60T45 60T60 60T75 60T90 60T105 60T120 60V64H0Z"/>',
+  '<path d="M42 2H78Q82 2 82 6V60Q82 64 78 64H42Q38 64 38 60V6Q38 2 42 2ZM43 9V54H77V9Z" fill-rule="evenodd"/><path d="M50 44V18H63Q71 18 71 26Q71 34 63 34H56V44ZM56 23V29H62Q65 29 65 26Q65 23 62 23Z" fill-rule="evenodd"/><path d="M92 20l16-8v5l-14 7zM92 34h18v5H92zM12 12l16 8v4l-16-7zM10 34h18v5H10z"/>',
+  '<path d="M44 63V24H42V18H78V24H76V63ZM46 18Q46 8 56 6L60 0L64 6Q74 8 74 18Z"/><path class="w" d="M52 50v-10q3-5 6 0v10M62 50v-10q3-5 6 0v10M44 29h32"/><path d="M86 22Q94 14 100 20Q106 12 116 14Q108 18 104 24Q98 30 90 27ZM118 13l-1 9-9-1 1-8zM0 60H120V63H0Z"/>',
+  '<path d="M20 26Q14 26 14 20Q14 12 24 13Q28 2 42 5Q52-2 62 6Q76 4 78 16Q86 17 85 23Q84 27 78 27H20Z"/><path d="M50 28H62L54 40H62L44 58L49 44H42Z"/><path d="M80 64Q78 54 90 54H104Q114 54 112 64ZM88 52Q86 43 96 43H104Q112 43 111 52ZM8 64Q6 54 18 54H30Q40 54 38 64Z"/><path class="w" d="M84 60h24M92 48h14M12 60h22"/>',
+  '<circle cx="48" cy="40" r="18" fill="none" stroke-width="6" class="s"/><circle cx="72" cy="40" r="18" fill="none" stroke-width="6" class="s"/><path d="M42 20L48 10L54 20L48 26ZM8 6l4 6-6 2zM24 2l5 4-6 3zM104 8l6 3-5 5zM92 0l6 3-5 4zM112 30l5 5-7 1zM4 34l6-1-1 6zM60 4l4 5-7 1z"/>',
+];
+/** Wachssiegel statt Medaille: 0 leer, 1 Bronze, 2 Silber, 3 Gold */
+function siegel(m, cls = '') { let d = ''; for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 2, r = 20.500 + Math.sin(a * 9) * 1.500 + Math.sin(a * 4 + 1) * 1.100; d += (i ? 'L' : 'M') + (24 + Math.cos(a) * r).toFixed(1) + ' ' + (24 + Math.sin(a) * r).toFixed(1); } return `<svg class="em-sieg s${m} ${cls}" viewBox="0 0 48 48" role="img" aria-label="${['kein Siegel', 'Bronze', 'Silber', 'Gold'][m]}"><path class="a" d="${d}Z"/><circle class="b" cx="24" cy="24" r="14"/><path class="c" d="M24 13L27 20.500L35 21L29 26L31 34L24 29.500L17 34L19 26L13 21L21 20.500Z"/></svg>`; }
+const NAGEL = '<svg class="em-nagel" viewBox="0 0 40 40" aria-hidden="true"><ellipse cx="24" cy="27" rx="11" ry="8" fill="#0006"/><path d="M10 12L19 8L29 11L32 20L26 28L15 28L8 21Z" fill="#2b2622"/><path d="M10 12L19 8L29 11L21 16Z" fill="#6a6058"/><path d="M21 16L29 11L32 20L26 28Z" fill="#1a1613"/><path d="M10 12L21 16L15 28L8 21Z" fill="#453d36"/></svg>';
+const ZIER = '<svg class="em-zier" viewBox="0 0 200 12" aria-hidden="true" preserveAspectRatio="none"><path d="M0 5H200V7H0Z"/></svg><i class="em-raute"></i>';
+/** Risskante als clip-path */
+const riss = (seed, tief = 2.4, n = 34) => { const r = rng(seed), p = ['0 0', '100% 0']; for (let i = 0; i <= n; i++) p.push(`${(100 - i / n * 100).toFixed(1)}% ${(100 - r() * tief - (i % 3 ? 0 : tief * .3)).toFixed(2)}%`); return `polygon(${p.join(',')})`; };
+let done = false;
+/** Papierfasern und abgenutzte Druckfarbe, einmal gerechnet, als CSS-Variablen */
+function stoffe() {
+  if (done) return; done = true; const r = rng(1517), mk = (n) => { const c = document.createElement('canvas'); c.width = c.height = n; return [c, c.getContext('2d')]; };
+  const [w, g] = mk(384); g.fillStyle = '#fff'; g.fillRect(0, 0, 384, 384); g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 1500; i++) { g.globalAlpha = .25 + r() * .75; g.beginPath(); g.arc(r() * 384, r() * 384, .25 + r() ** 5 * 2.1, 0, 7); g.fill(); } g.lineWidth = .5; for (let i = 0; i < 46; i++) { g.globalAlpha = .3 + r() * .4; const x = r() * 384, y = r() * 384; g.beginPath(); g.moveTo(x, y); g.lineTo(x + r() * 30 - 15, y + r() * 8 - 4); g.stroke(); }
+  const [p, h] = mk(256); h.fillStyle = '#f3ead6'; h.fillRect(0, 0, 256, 256); for (let i = 0; i < 2600; i++) { h.fillStyle = r() > .5 ? '#fff8e6' : '#cdbb93'; h.globalAlpha = .05 + r() * .16; const x = r() * 256, y = r() * 256; h.fillRect(x, y, 1 + r() * 5, .6 + r()); h.fillRect(x - 256, y, 1 + r() * 5, 1); } h.globalAlpha = .3; h.strokeStyle = '#b79f6d'; h.lineWidth = .6; for (let i = 0; i < 34; i++) { const x = r() * 250, y = r() * 250; h.beginPath(); h.moveTo(x, y); h.quadraticCurveTo(x + r() * 12, y + r() * 12 - 6, x + r() * 16, y + r() * 14 - 7); h.stroke(); }
+  const s = document.documentElement.style; s.setProperty('--em-worn', `url(${w.toDataURL()})`); s.setProperty('--em-paper', `url(${p.toDataURL()})`);
+}
+
+// ---------------------------------------------------------------- Texte
+// Fakten: gekürzt aus docs/recherche/fakten.json, dort stehen die Quellen.
+const FAKTEN = [
+  'Die hölzerne Thesentür ist 1760 verbrannt. Die aus Bronze hängt seit 1858. Ob Luther überhaupt gehämmert hat, ist umstritten.', 'Der Turm der Schlosskirche ist 88 Meter hoch. Oben läuft ein Lied als Mosaik herum: „Ein feste Burg ist unser Gott“.',
+  'Im Sommer 2010 standen auf dem Markt 800 Luther aus Kunststoff. In Rot, Grün, Blau und Schwarz.', 'Das Wittenberger Röhrwasser bringt seit dem 16. Jahrhundert Quellwasser in die Altstadt. Rund 20 Brunnen hängen noch dran.', '1524 brauten hier 172 Hausbesitzer ihr eigenes Bier. Es hieß „Guguck“.',
+  'Für Februar 1524 war eine Sintflut angesagt. Der Bürgermeister stieg mit einem Viertel Bier auf den Dachboden. Es blieb trocken.', 'Lucas Cranach verdiente als Hofmaler 100 Gulden im Jahr. Ein Student kam mit zehn aus.', 'Auf den Türmen der Stadtkirche standen 1547 Kanonen. Danach wohnten dort oben Leute, bis 1945.',
+  'Der Physiker Wilhelm Weber kam 1804 in der Schlossstraße zur Welt. Seine Einheit heißt Wb. Die Autos hier fahren mit WB.', 'Hamlet hat in Wittenberg studiert. Sagt jedenfalls Shakespeare.', 'In der Lutherstube hat sich Zar Peter der Große an der Wand verewigt. Damals ging das noch.',
+  'Katharina von Bora führte Haus, Hof, Vieh und Brauerei. Luther nannte sie seine „Herrin“.', 'In der Christnacht 1904 sägte jemand die Luthereiche an. Der Baum lebt, der Täter wurde nie gefunden.', 'Ab 1888 fuhr eine Pferdebahn zum Bahnhof. Der Wagen sprang schon vor der ersten Fahrt aus dem Gleis.',
+  'Aus einem DDR-Plattenbau wurde die Hundertwasserschule. In den Fenstern wohnen „Baummieter“. Hundertwasser selbst hat den Umbau nie gesehen.', 'Die Werkssiedlung Piesteritz gilt als größte autofreie Wohnsiedlung Deutschlands. 363 Häuser.', 'Der Othello-Keks kommt aus Wittenberg.',
+  'Im Stadtwappen schwimmt ein Lachs.', 'Im August 2002 stand der Elbpegel bei 7,06 Metern.', 'Das Klo unter Luthers Wohnhaus haben Archäologen ausgegraben. Es ist aus Stein.', '500 Bäume aus aller Welt bilden aus der Luft eine Lutherrose. Ein Flug lohnt sich.',
+];
+const TIPPS = [
+  'Der Schwan heißt Martin. Leg nichts aus Papier hin, was du noch brauchst.', 'Pferde haben keine Hupe. Reite trotzdem höflich.', 'Wer in die Elbe fällt, wird nass. Mehr passiert nicht.', 'Fahrzeuge kann man mit F ausleihen. Zurückgeben ist eine Frage des Charakters.', 'Fallschirm vergessen? Dann bitte nicht vom Turm springen.',
+  'Käthe merkt, wenn du ohne Frühstück losgehst.', 'Polizeihauptmeister Bolle drückt ein Auge zu, solange er isst.', 'Kopfsteinpflaster und E-Scooter: Freunde werden die nicht.', 'Die Fähre kommt nicht. Nimm ein Boot.', 'Enten haben auf dem Wasser immer Vorfahrt.', 'Wer rennt, kommt schneller an. Hat uns ein Historiker bestätigt.',
+];
+const KAPITEL = [
+  ['k1', 'Ankunft', 'Koffer kaputt, Großtante wartet. Die Schwalbe auch.'], ['k2', 'Der Fund', 'Hinter einer Wand im Cranach-Hof liegt ein Blatt, das es nicht geben dürfte.'], ['k3', 'Spur der Tinte', 'Das Blatt ist weg. Der Dieb hat Farbe an den Schuhen.'], ['k4', 'Auf der Elbe', 'Rike kennt den Fluss. Tetzlaff kennt nur seinen Koffer.'],
+  ['k5', 'Ablass 2.0', 'Eine App vergibt Parksünden. Dagegen hilft nur ein Rennen.'], ['k6', 'Von oben', 'Vom Turm sieht man alles. Auch einen Schwan mit Papier im Schnabel.'], ['k7', 'Das Nest', 'Gewitter, Hochwasser, Sandsäcke. Und ein Tauschgeschäft.'], ['k8', 'Luthers Hochzeit', 'Die ganze Stadt feiert. Fehlt nur noch ein Satz.'],
+];
+const SPARTE = { stadt: 'Altstadt', elbe: 'Elbe', strasse: 'Straße', luft: 'Luft', sport: 'Sport', geschick: 'Geschick' };
+
+// ---------------------------------------------------------------- Kameraflüge und Startplätze
+// Höhen absolut (Welt-y). at: Mitte für das Nachladen. Der Blick wird nach links gedreht, damit das Motiv rechts neben dem Anschlag steht.
+const FLUG = [
+  { n: 'Schlosskirche', s: '88 Meter Turm, eine berühmte Tür', h: 19.3, sek: 19, at: [-380, 0], pts: [[-250, 34, -150], [-300, 40, -140], [-360, 48, -145], [-420, 58, -140]], look: [[-384, 40, 6], [-390, 44, 4], [-396, 48, 4]] },
+  { n: 'Markt', s: 'Rathaus, zwei Denkmäler, Käthes Eck', h: 19, sek: 17, at: [20, 0], pts: [[52, 13, 52], [34, 17, 58], [10, 26, 66], [-24, 40, 78]], look: [[30, 20, -30], [30, 22, -30], [36, 24, -26]] },
+  { n: 'Elbe', s: 'Links die Stadt, rechts die Brücke, dazwischen Enten', h: 19.6, sek: 18, at: [420, 900], pts: [[120, 6, 960], [210, 7, 955], [310, 10, 950], [400, 15, 940]], look: [[560, 14, 890], [570, 14, 885], [580, 15, 860]] },
+  { n: 'Hundertwasserschule', s: 'Die Bäume zahlen Miete', h: 18.6, sek: 16, at: [950, -1117], pts: [[1040, 24, -1040], [1020, 30, -1020], [975, 36, -1010], [925, 42, -1015]], look: [[950, 20, -1117], [950, 21, -1117], [948, 22, -1117]] },
+  { n: 'Collegienstraße', s: 'Einmal quer durch die Weltgeschichte', h: 19.2, sek: 17, at: [560, 180], pts: [[700, 22, 262], [660, 24, 246], [610, 27, 222], [550, 32, 200]], look: [[480, 18, 178], [430, 16, 160], [370, 14, 136]] },
+  { n: 'Stickstoffwerk', s: 'Nachtschicht in Piesteritz', h: 22.3, sek: 18, at: [-4150, -960], pts: [[-3820, 62, -700], [-3850, 66, -760], [-3890, 72, -830], [-3920, 80, -900]], look: [[-4240, 48, -980], [-4250, 50, -980], [-4270, 52, -960]] },
+];
+// Zehn Startplätze. v: Fahrzeug, vx/vz/vh: Stellplatz, falls abweichend; y: Höhe (Turm).
+const ORTE = [
+  { id: 'markt', n: 'Marktplatz', s: 'Zu Fuß, mitten rein', w: 'Kopfstein, Luther, Melanchthon und ein Imbiss. Von hier ist alles nah.', x: 22, z: 22, h: .5 },
+  { id: 'hbf', n: 'Hauptbahnhof', s: 'E-Scooter', w: 'Der grüne Bahnhof hat 24 Sitzplätze. Der Scooter hat keinen.', x: 1213, z: -150, h: 1.3, v: 'escooter' },
+  { id: 'turm', n: 'Turm der Schlosskirche', s: 'Zu Fuß, mit Aussicht', w: 'Oben auf der Plattform. Runter geht es auf zwei Arten, eine davon braucht einen Fallschirm.', x: -407, z: 9, h: -1.5, y: 60 },
+  { id: 'anleger', n: 'Anleger', s: 'Motorboot', w: 'Die Elbe hat hier Strömung und wenig Eile. Das Boot sieht das anders.', x: 380, z: 780, h: -1.4, v: 'motorboot', wasser: true },
+  { id: 'bruecke', n: 'Elbbrücke', s: 'Schwalbe', w: 'Einmal rüber und zurück, Rückenwind gibt es nur in eine Richtung.', x: 590, z: 660, h: 2.95, v: 'schwalbe', v2: 'moped' },
+  { id: 'flugwiese', n: 'Flugwiese', s: 'Doppeldecker', w: 'Gras, Windsack, Propeller. Die Kühe sind informiert.', x: 900, z: 1500, h: 1.2, v: 'doppeldecker' },
+  { id: 'koppel', n: 'Pferdekoppel', s: 'Pferd', w: 'Vier Beine, kein Navi. Findet trotzdem immer zum Futter.', x: 1500, z: 900, h: 1, v: 'pferd' },
+  { id: 'schule', n: 'Hundertwasserschule', s: 'Fahrrad', w: 'Goldene Kuppeln, schiefe Fenster, Bäume mit Mietvertrag.', x: 1010, z: -1060, h: .8, v: 'fahrrad' },
+  { id: 'siedlung', n: 'Werkssiedlung Piesteritz', s: 'Trabant', w: 'Autofrei seit Generationen. Der Trabant steht deshalb draußen vor dem Tor.', x: -3452, z: -140, h: 0, v: 'trabant' },
+  { id: 'teich', n: 'Schwanenteich', s: 'Tretboot', w: 'Hier wohnt Martin. Er war zuerst da.', x: 150, z: -330, h: 0, v: 'tretboot', wasser: true },
+];
+
+// ---------------------------------------------------------------- Einstellungen
+const pct = (v) => Math.round(v * 100) + ' %';
+const REGLER = {
+  bild: [
+    { k: 'quality', n: 'Grafik', art: 'wahl', opt: [['auto', 'Auto'], ['low', 'Niedrig'], ['medium', 'Mittel'], ['high', 'Hoch']], h: 'Wirkt sofort, ganz sauber nach einem Neustart.' },
+    { k: 'renderScale', n: 'Schärfe', art: 'zahl', a: .5, b: 1.5, st: .1, d: 1, f: pct, h: 'Ruckelt es, dann hier runter.' },
+    { k: 'fov', n: 'Sichtfeld', art: 'zahl', a: 45, b: 95, st: 5, d: 60, f: (v) => v + '°' },
+    { k: 'minimap', n: 'Minikarte', art: 'schalter', d: true }, { k: 'subtitles', n: 'Untertitel', art: 'schalter', d: true, h: 'Hier wird viel genuschelt. Besser an.' },
+    { k: 'vollbild', n: 'Vollbild', art: 'schalter', eigen: true },
+  ],
+  ton: [
+    { k: 'volume', n: 'Gesamt', art: 'zahl', a: 0, b: 1, st: .05, d: .8, f: pct, kanal: 'master' }, { k: 'music', n: 'Musik', art: 'zahl', a: 0, b: 1, st: .05, d: .5, f: pct, kanal: 'music' },
+    { k: 'sfx', n: 'Geräusche', art: 'zahl', a: 0, b: 1, st: .05, d: 1, f: pct, kanal: 'sfx' }, { k: 'ambient', n: 'Umgebung', art: 'zahl', a: 0, b: 1, st: .05, d: 1, f: pct, kanal: 'ambient', h: 'Vögel, Wind, Elbe, Touristen.' },
+  ],
+  maus: [
+    { k: 'sens', n: 'Tempo beim Umsehen', art: 'zahl', a: .2, b: 3, st: .1, d: 1, f: (v) => v.toFixed(1) + '×' }, { k: 'invertY', n: 'Oben ist unten', art: 'schalter', d: false, h: 'Kehrt hoch und runter um. Für Pilotinnen und Piloten.' },
+  ],
+};
+const TASTEN = [ // was man umlegen darf
+  ['fwd', 'Vor, Gas'], ['back', 'Zurück, Bremse'], ['left', 'Links'], ['right', 'Rechts'], ['jump', 'Springen'], ['sprint', 'Rennen'], ['use', 'Benutzen, einsteigen'], ['talk', 'Reden'], ['fire', 'Werfen, zuschlagen'], ['handbrake', 'Handbremse'], ['horn', 'Hupe'], ['lights', 'Licht'], ['radio', 'Radio'], ['camera', 'Kamera'], ['up', 'Steigen'], ['downw', 'Sinken'], ['yawL', 'Nase links'], ['yawR', 'Nase rechts'], ['map', 'Karte'], ['phone', 'Handy'], ['photo', 'Foto'],
+];
+const TNAME = { Space: 'Leertaste', ShiftLeft: 'Shift', ShiftRight: 'Shift rechts', ControlLeft: 'Strg', ControlRight: 'Strg rechts', AltLeft: 'Alt', AltRight: 'AltGr', MetaLeft: 'Cmd', CapsLock: 'Feststell', Enter: 'Enter', Escape: 'Esc', Tab: 'Tab', Backspace: 'Zurück', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Comma: ',', Period: '.', Minus: '-', IntlBackslash: '<' };
+let layout = null; navigator.keyboard?.getLayoutMap?.().then((m) => { layout = m; }).catch(() => {});
+const taste = (c) => c == null ? '–' : TNAME[c] ?? layout?.get(c)?.toUpperCase() ?? c.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ');
+const PADN = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L3', 'R3', '↑', '↓', '←', '→'];
+/** Steuerung je Lage: [Aktionen, Text, Farbe a (rot) | b (Messing) | c (grün), Zusatz am Gamepad] */
+const LAGE = {
+  fuss: { n: 'Zu Fuß', z: [[['fwd', 'left', 'back', 'right'], 'Laufen', 'a', 'LS'], [['sprint'], 'Rennen', 'b'], [['jump'], 'Springen', 'b'], [['use'], 'Benutzen, einsteigen, mitspielen', 'c'], [['talk'], 'Reden', 'c'], [['phone'], 'Handy', 'd'], [['map'], 'Karte', 'd'], [['camera'], 'Kamera wechseln', 'd']], maus: ['Werfen, zuschlagen', 'Zielen', 'Umsehen'] },
+  auto: { n: 'Auto, Zweirad', z: [[['fwd'], 'Gas', 'a', 'RT'], [['back'], 'Bremsen, dann rückwärts', 'a', 'LT'], [['left', 'right'], 'Lenken', 'a', 'LS'], [['handbrake'], 'Handbremse', 'b'], [['horn'], 'Hupe', 'c'], [['use'], 'Aussteigen', 'c'], [['lights'], 'Licht', 'd'], [['radio'], 'Radio', 'd'], [['camera'], 'Kamera wechseln', 'd']], maus: ['', '', 'Umsehen'] },
+  boot: { n: 'Boot', z: [[['fwd'], 'Volle Kraft', 'a', 'RT'], [['back'], 'Zurück, bremsen gibt es nicht', 'a', 'LT'], [['left', 'right'], 'Ruder', 'a', 'LS'], [['sprint'], 'Kräftiger rudern', 'b'], [['horn'], 'Schiffshorn', 'c'], [['use'], 'Von Bord, möglichst am Ufer', 'c'], [['camera'], 'Kamera wechseln', 'd']], maus: ['', '', 'Umsehen'] },
+  flug: { n: 'Flugzeug', z: [[['up'], 'Mehr Schub, steigen', 'b'], [['downw'], 'Weniger Schub, sinken', 'b'], [['fwd'], 'Nase runter', 'a', 'LS'], [['back'], 'Nase hoch', 'a', 'LS'], [['left', 'right'], 'Rollen', 'a', 'LS'], [['yawL', 'yawR'], 'Seitenruder', 'c'], [['use'], 'Aussteigen. Schirm nicht vergessen', 'c'], [['camera'], 'Kamera wechseln', 'd']], maus: ['', '', 'Umsehen'] },
+};
+const HINWEIS = [ // [id, Text mit {Aktion}, Text für Touch]
+  ['lauf', '{fwd}{left}{back}{right}', 'Lauf los. Die Stadt wartet nicht, sie ist aber geduldig.', 'Links wischen, dann läufst du.'], ['blick', 'Maus', 'Umsehen. Ein Klick fängt den Mauszeiger ein, Esc lässt ihn frei.', 'Rechts wischen, dann siehst du dich um.'],
+  ['renn', '{sprint}{jump}', 'Rennen und hüpfen. Beides zusammen geht auch.', 'Die Knöpfe rechts: rennen und hüpfen.'], ['nutz', '{use}', 'Alles, was Räder, Flügel oder einen Bug hat, kannst du damit ausleihen.', 'Steht was herum, erscheint ein Knopf zum Einsteigen.'],
+  ['karte', '{map}', 'Karte. Darauf steht, wo es was zu spielen gibt.', 'Oben rechts ist die Karte.'], ['handy', '{phone}', 'Dein Handy. Aufgaben, Fotos, Fragen von Käthe.', 'Oben rechts ist auch dein Handy.'],
+];
+const LINKS = { osm: 'https://www.openstreetmap.org/copyright', odbl: 'https://opendatacommons.org/licenses/odbl/1-0/', lverm: 'https://www.lvermgeo.sachsen-anhalt.de/', dl: 'https://www.govdata.de/dl-de/by-2-0', three: 'https://threejs.org/', rapier: 'https://rapier.rs/' };
+const link = (k, s) => `<a href="${LINKS[k]}" target="_blank" rel="noopener" data-f>${s}</a>`;
+
+// ---------------------------------------------------------------- Ladebild
+/** Baut #boot um: Logo wird eingefärbt, während geladen wird. Das <b> bleibt drin, main.js schreibt dort den Stand hinein. */
+function ladebild() {
+  const root = document.getElementById('boot'); if (!root || window.E || root.dataset.em) return; root.dataset.em = 1; stoffe();
+  const mix = [], r = rng(Date.now() | 0), F = FAKTEN.map((s) => ['Wusstest du?', s]).sort(() => r() - .5), T = TIPPS.map((s) => ['Tipp', s]).sort(() => r() - .5); while (F.length) { mix.push(F.pop(), F.pop()); if (T.length) mix.push(T.pop()); }
+  const L = mix.filter(Boolean); root.className = 'em-boot'; root.innerHTML = `<div class="em-bo"><div class="em-bl"><div class="em-leer">${typ('Elbside', { r: '' })}</div><div class="em-voll"><div>${typ('Elbside')}</div></div><i class="em-walze"></i></div><div class="em-bu">Lutherstadt Wittenberg</div><div class="em-bs"></div><div class="em-bf"><em></em><p></p></div></div><b hidden>Elbside lädt …</b>`;
+  const b = root.querySelector('b'), bl = root.querySelector('.em-bl'), bs = root.querySelector('.em-bs'), em = root.querySelector('em'), p = root.querySelector('p'); let i = 0, ziel = .02;
+  const zeig = () => { const [a, s] = L[i++ % L.length]; em.textContent = a; p.textContent = s; p.parentNode.classList.remove('neu'); void p.offsetWidth; p.parentNode.classList.add('neu'); }; zeig(); const iv = setInterval(zeig, 5200);
+  const stand = () => { const v = clamp(ziel, 0, 1), n = Math.max(1, Math.round(v * 95)); bl.style.setProperty('--v', `${(v * 100).toFixed(1)}%`); bs.textContent = v >= 1 ? 'These 95 von 95. Fertig gedruckt.' : `These ${n} von 95 wird gesetzt`; };
+  stand(); new MutationObserver(() => { const m = /(\d+)\s*%/.exec(b.textContent); if (m) { ziel = Math.max(ziel, +m[1] / 100); stand(); } }).observe(b, { childList: true, characterData: true, subtree: true });
+  root.addEventListener('transitionend', (e) => { if (e.target === root) clearInterval(iv); }); setTimeout(() => clearInterval(iv), 180e3);
+}
+ladebild();
+
+// ---------------------------------------------------------------- System
+const kappe = (c, cls = '') => `<kbd class="em-k-${cls || 'n'}">${esc(taste(c))}</kbd>`;
+const knopf = (a, s, o = {}) => `<button class="em-kn ${o.cls ?? ''}" data-f data-a="${a}" ${o.first ? 'data-first' : ''} ${o.aus ? 'disabled' : ''}>${s}</button>`;
+const these = (nr, a, s, u = '', o = {}) => `<li><button class="em-th ${o.cls ?? ''}" data-f data-a="${a}" ${o.first ? 'data-first' : ''}><span class="nr">${nr}.</span>${typ(s, { h: s })}<small>${esc(u)}</small></button></li>`;
+const WT = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+
+const menu = {
+  id: 'menu', open: false, screen: null, stack: [], busy: false, modus: null, neu: false,
+  init(ctx) {
+    this.ctx = ctx; stoffe(); const { input, settings } = ctx;
+    this.root = document.createElement('div'); this.root.id = 'elb-menu'; this.root.hidden = true; this.root.innerHTML = '<div class="em-blende"></div><div class="em-ton"></div><div class="em-ort"><b></b><i></i></div><div class="em-buehne"></div><div class="em-modal" hidden></div><div class="em-deckel"></div>';
+    this.ecke = document.createElement('div'); this.ecke.className = 'em-hin'; document.body.append(this.root, this.ecke); const q = (s) => this.root.querySelector(s); this.blende = q('.em-blende'); this.deckel = q('.em-deckel'); this.buehne = q('.em-buehne'); this.mod = q('.em-modal'); this.ort = q('.em-ort');
+    this.anfang = { x: ctx.player?.pos?.x ?? 0, z: ctx.player?.pos?.z ?? 0, h: ctx.player?.heading ?? 0 };
+    this._tasten(); if (input.bind.phone?.p === input.bind.pause?.p) input.bind.phone.p = 15; // Handy und Pause lagen beide auf „Menu"
+    if (ctx.minigames) ctx.minigames.asking = true; // Esc im Minispiel macht diese Pause, nicht die Rückfrage des Läufers
+    const los = input.unlock.bind(input); this.frei = -1e9; input.unlock = () => { this.frei = performance.now(); los(); };
+    document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) { this.fest = true; return; } this.fest = performance.now(); if (performance.now() - this.frei < 400) return; setTimeout(() => { if (!document.pointerLockElement && this._darfPause()) this.pause(); }, 80); });
+    addEventListener('keydown', (e) => this._key(e), true); addEventListener('resize', () => this._mass()); this._mass();
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { this.merke(); if (!TEST && this._darfPause()) this.pause(); } }); addEventListener('pagehide', () => this.merke());
+    this.root.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) this.tu(b.dataset.a, b, e); }); this.root.addEventListener('focusin', (e) => this._fokus(e.target));
+    this.root.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || !e.movementX && !e.movementY) return; const f = e.target.closest?.('[data-f]'); if (f && f !== document.activeElement && !f.disabled && document.activeElement?.type !== 'search' && !this.fang) f.focus({ preventScroll: true }); });
+    this.root.addEventListener('pointerdown', (e) => { ctx.audio?.resume?.(); const s = e.target.closest('.em-leiste'); if (s) this._ziehen(e, s); });
+    this.root.addEventListener('input', (e) => { if (e.target.type === 'search') { this.filter.such = e.target.value; this._gitter(); } });
+    ctx.bus.on('minigame:end', (r) => this._tagCheck(r)); ctx.bus.on('player:enter', () => this._hinweisDa('nutz')); ctx.bus.on('minigame:start', () => this._hinweisDa('nutz')); ctx.bus.on('play', () => { this.gespielt = true; });
+    this._pfade(); if (!Q.has('auto')) this.start(true);
+  },
+
+  // --- Ablauf ---
+  /** Startmenü mit Kameraflügen */
+  start(erst = false) { const { ctx } = this; if (!this.fliegt) { this.himmel = { hour: ctx.sky?.hour ?? 14, weather: ctx.sky?.weather ?? 'clear' }; } ctx.playing = false; ctx.paused = false; this.stack = []; this.show('start'); this._flug(erst); },
+  /** zeigt ein Blatt: start, pause, geschichte, arcade, stadt, einstellungen, steuerung, mitwirkende */
+  show(id, opt = {}) {
+    const B = BLATT[id]; if (!B) return; const { ctx } = this; if (!opt.zurueck && this.open && this.screen && this.screen !== id) this.stack.push([this.screen, this._stelle()]);
+    if (!this.open) { this.open = true; this.root.hidden = false; document.documentElement.classList.add('em-auf'); ctx.input.enabled = false; ctx.input.unlock(); ctx.player?.lock?.('menu'); ctx.bus.emit('menu:open', { id }); }
+    this.screen = id; this.root.dataset.s = id; this.mod.hidden = true; this.mod.innerHTML = ''; this.fang = null; this.buehne.innerHTML = B.html(this, opt); this.el = this.buehne.firstElementChild; B.da?.(this, opt); this._fuss(); ctx.audio?.resume?.();
+    const f = opt.stelle && this.el.querySelector(`[data-a="${CSS.escape(opt.stelle)}"]`) || this.el.querySelector('[data-first]') || this.el.querySelector('[data-f]'); this.leise = true; f?.focus({ preventScroll: !opt.stelle }); this.leise = false; if (opt.stelle) f?.scrollIntoView({ block: 'center' });
+  },
+  _stelle() { const a = document.activeElement; return this.root.contains(a) ? a.dataset.a : null; },
+  zurueck() { if (!this.mod.hidden) return this._frageZu(false); const s = this.stack.pop(); this._ton('hover'); if (s) return this.show(s[0], { zurueck: true, stelle: s[1] }); if (this.screen === 'pause') this.resume(); else if (this.screen !== 'start') this.show(this.fliegt ? 'start' : 'pause', { zurueck: true }); },
+  /** Menü weg, Eingaben wieder frei */
+  _zu() { const { ctx } = this; if (this.fliegt) { this.fliegt = false; this.lauf++; ctx.cam?.override?.(null); ctx.camera.fov = ctx.settings.fov ?? 60; ctx.camera.updateProjectionMatrix(); ctx.player?.setVisible?.(true); if (this.himmel) { ctx.sky?.setHour?.(this.himmel.hour); ctx.sky?.setWeather?.(this.himmel.weather); } ctx.audio?.music?.(null); } this.open = false; this.screen = null; this.stack = []; this.root.dataset.s = ''; this.buehne.innerHTML = ''; this.el = null; document.documentElement.classList.remove('em-auf'); ctx.input.enabled = true; ctx.player?.unlock?.('menu'); document.activeElement?.blur?.(); ctx.canvas.focus({ preventScroll: true }); ctx.bus.emit('menu:close'); },
+  /** Vorhang zu, Menü weg, fn ausführen (hinstellen, laden), Vorhang auf, spielen */
+  async begin(fn, o = {}) {
+    if (this.busy) return; this.busy = true; this._ton('press'); const d = this.deckel; d.classList.add('an'); await wait(260); this._zu(); this.ctx.play(); let r;
+    try { r = fn?.(); if (!o.offen) await r; } catch (e) { console.error('[menu]', e); } this.busy = false; await wait(o.offen ? 420 : 60); d.classList.remove('an'); setTimeout(() => { if (!this.open) this.root.hidden = true; }, 700); return r;
+  },
+  /** Spieler hinstellen und Umgebung laden, wartet höchstens 1,5 s */
+  async stelle(x, z, h = 0, y) { const { player, world, cam } = this.ctx; if (player.vehicle) player.exit?.(true); player.teleport(x, z, h, y); if (cam && 'yaw' in cam) { cam.yaw = h; cam.pitch = .2; } await Promise.race([world.loadAround?.(x, z, 500), wait(1500)]); if (y != null) player.teleport(x, z, h, y); },
+  pause() { if (!this._darfPause()) return; this.warFest = this.fest === true || performance.now() - this.fest < 600; this.merke(); this.ctx.pause(true); this._ton('door'); this.show('pause'); },
+  resume() { if (!this.open || this.fliegt) return; this._zu(); this.root.hidden = true; this.ctx.pause(false); this.ctx.input.update(); if (this.warFest && !this.ctx.touch?.on) this.ctx.input.lock(); },
+  _darfPause() { const { ctx } = this, m = ctx.minigames?.active; return !this.open && !this.busy && ctx.playing && !ctx.paused && !ctx.ui?.isOpen?.() && !ctx.map?.isOpen && !(m && !m.running) && !document.querySelector('.mg-card'); },
+  /** merkt sich, wo man steht (für „Weiterspielen") */
+  merke() { const { player: p, save, sky, minigames } = this.ctx; if (!this.gespielt || this.fliegt || minigames?.active || this.modus === 'arcade' || !p?.pos || !['foot', 'vehicle'].includes(p.mode)) return; const q = p.vehicle?.pos ?? p.pos; if (this.ctx.world.waterLevel?.(q.x, q.z) != null) return; save.set('stand', { x: +q.x.toFixed(1), z: +q.z.toFixed(1), y: +q.y.toFixed(1), h: +(p.heading ?? 0).toFixed(2), hour: sky?.hour, art: this.modus ?? 'frei' }); },
+  /** Minispiel starten; aus der Arcade kommt man danach dorthin zurück */
+  async playGame(id, von = null) { const M = this.ctx.minigames; this.von = von; if (von) this.modus = 'arcade'; this.eigen = true; let r = await this.begin(() => M.start(id), { offen: true }); while (this.neu) { this.neu = false; r = await M.start(id); } this.eigen = false; if (this.von && !this.open) this._zurArcade(id); return r; },
+  _zurArcade(id) { this.start(); this.show('arcade', { spiel: id }); },
+  async weiter() {
+    const { ctx } = this, st = ctx.save.get('stand'), S = this.geschichte();
+    if (st?.art !== 'frei' && S.jetzt && S.kann) return this.kapitel(S.jetzt.id);
+    this.modus = 'frei'; return this.begin(async () => { if (st) { if (st.hour != null) ctx.sky?.setHour?.(st.hour); await this.stelle(st.x, st.z, st.h, st.y > ctx.world.height(st.x, st.z) + 1.5 ? st.y : undefined); } else await this.stelle(ORTE[0].x, ORTE[0].z, ORTE[0].h); });
+  },
+  kapitel(id) { const S = this.ctx.story ?? {}, c = this.geschichte().list.find((k) => k.id === id); if (!S.start || S.byId && !S.byId(id)) return this._zettel('Dieses Kapitel ist noch in der Druckerei.'); this.modus = 'story'; return this.begin(() => { S.start(id, { neu: !!c?.fertig }); }, { offen: true }); },
+  ortStart(i) { const o = ORTE[i], { ctx } = this; this.modus = 'frei'; const z = ZEITEN[this.zeit ?? 1], w = WETTER[this.wetter ?? 0]; return this.begin(async () => { ctx.sky?.setHour?.(z[1]); ctx.sky?.setWeather?.(w[1]); await this.stelle(o.x, o.z, o.h, o.y); if (o.v) { const v = ctx.vehicles?.spawn?.(o.v, o.x, o.z, o.h); if (v) { ctx.player.enter(v); await wait(120); } else if (o.wasser && o.ux != null) await this.stelle(o.ux, o.uz, o.h); } }); },
+  async zumStart() { const M = this.ctx.minigames, S = this.ctx.story; this.von = null; this.neu = false; this.deckel.classList.add('an'); await wait(260); if (M?.active) { this.ctx.pause(false); M.active.quit(); for (let i = 0; i < 60 && M.active; i++) await wait(50); await wait(120); } if (S?.active) await S.stop?.(); if (this.ctx.player?.vehicle) this.ctx.player.exit?.(true); this.start(); await wait(200); this.deckel.classList.remove('an'); },
+  async nochmal() { const M = this.ctx.minigames, g = M?.active; if (!g) return; const { id } = g.spec, { opt } = g; if (this.eigen) this.neu = true; this.resume(); g.quit(); if (this.eigen) return; for (let i = 0; i < 80 && M.active; i++) await wait(50); await wait(280); M.start(id, opt); },
+
+  // --- Flüge ---
+  _flug(erst) { const { ctx } = this; this.fliegt = true; this.lauf = (this.lauf ?? 0) + 1; ctx.audio?.music?.('menu'); this._szene(erst ? 0 : 1 + (Math.random() * (FLUG.length - 1) | 0), erst); },
+  async _szene(i, erst) {
+    const { ctx } = this, n = ++this.lauf, f = FLUG[i % FLUG.length], { THREE } = ctx; this.szene = i % FLUG.length; if (!erst) { this.blende.classList.add('an'); await wait(720); if (n !== this.lauf) return; } else this.blende.classList.add('an');
+    ctx.player?.setVisible?.(false); ctx.player?.teleport?.(f.at[0], f.at[1], 0); ctx.sky?.setHour?.(f.h); ctx.sky?.setWeather?.('clear');
+    const V = (l) => new THREE.CatmullRomCurve3(l.map((p) => new THREE.Vector3(...p)), false, 'centripetal'), P = V(f.pts), L = V(f.look), a = new THREE.Vector3(), b = new THREE.Vector3(); let u = 0;
+    const eng = this.reduziert ??= matchMedia('(prefers-reduced-motion: reduce)').matches;
+    ctx.cam?.override?.((cam) => { u += Math.max(0, ctx.time.real || 0) / f.sek * (eng ? .15 : 1); const k = Math.min(1, u); P.getPoint(k, a); L.getPoint(k, b); const T = ctx.time.now; cam.position.set(a.x, Math.max(a.y + Math.sin(T * .5) * .12, ctx.world.height(a.x, a.z) + 1.6), a.z); cam.lookAt(b); cam.rotateY(this.seite ?? 0); if (cam.fov !== 42) { cam.fov = 42; cam.updateProjectionMatrix(); } }, { blend: 0 });
+    this.ende = f.sek * (eng ? 3 : 1) - .8; this.uhr = 0; await Promise.race([ctx.world.loadAround?.(f.at[0], f.at[1], 700), wait(1600)]); await wait(erst ? 60 : 500); if (n !== this.lauf) return;
+    this.ort.querySelector('b').textContent = f.n; this.ort.querySelector('i').textContent = f.s; this.blende.classList.remove('an');
+  },
+  /** Kamerapunkte über Dächer heben, falls die Welt dort höher ist als gedacht */
+  _pfade() { for (const f of FLUG) for (const p of f.pts) p[1] = Math.max(p[1], this.ctx.world.height(p[0], p[2]) + 4); },
+
+  // --- jedes Bild ---
+  frame(real) {
+    const { ctx } = this, g = ctx.input.gamepad;
+    if (this.open) { if (this.fliegt && !this.busy) { this.uhr = (this.uhr ?? 0) + real; if (this.uhr > this.ende) { this.uhr = -1e9; this._szene(this.szene + 1); } } if (g) this._pad(g, real); else this.padAlt = null; }
+    else { if (ctx.playing && ctx.input.pressed('pause') && this._darfPause()) { ctx.input.eat('pause'); this.pause(); } this.sich = (this.sich ?? 0) + real; if (this.sich > 15) { this.sich = 0; if (ctx.playing && !ctx.paused) this.merke(); } this._hinweise(real); }
+  },
+  _pad(g, real) {
+    const b = g.buttons.map((x) => x.pressed), o = this.padAlt ?? b, neu = (i) => b[i] && !o[i], ax = g.axes[0] ?? 0, ay = g.axes[1] ?? 0; this.padAlt = b; let x = b[15] || ax > .55 ? 1 : b[14] || ax < -.55 ? -1 : 0, y = b[13] || ay > .55 ? 1 : b[12] || ay < -.55 ? -1 : 0; if (y) x = 0;
+    if (x || y) { const k = `${x}${y}`; this.padT = this.padR === k ? this.padT - real : 0; if (this.padT <= 0) { this.nav(x, y); this.padT = this.padR === k ? .11 : .38; } this.padR = k; } else this.padR = null;
+    if (neu(0)) document.activeElement?.click?.(); if (neu(1)) this.zurueck(); if (neu(9) && this.screen === 'pause') this.resume(); if (neu(4)) this._reiter(-1); if (neu(5)) this._reiter(1); if (neu(3) && this.screen === 'arcade') this.wuerfel();
+    if (this.root.dataset.pad !== '1') { this.root.dataset.pad = '1'; this._fuss(); }
+  },
+
+  // --- Tastatur ---
+  _key(e) {
+    const { ctx } = this, esc = e.code === 'Escape'; if (this.fang) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) this._gefangen(e.code); return; }
+    if (!this.open) { if (e.repeat || !ctx.input.bind.pause.k.includes(e.code) || !this._darfPause()) return; e.preventDefault(); e.stopImmediatePropagation(); return this.pause(); }
+    if (e.metaKey || e.ctrlKey || e.altKey && e.code !== 'AltLeft' || /^F\d+$/.test(e.code)) return; e.stopImmediatePropagation(); if (this.busy) return e.preventDefault(); ctx.audio?.resume?.(); if (this.root.dataset.pad) { this.root.dataset.pad = ''; this._fuss(); }
+    const feld = e.target?.type === 'search', a = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] }[e.code];
+    if (feld && !esc && !['ArrowUp', 'ArrowDown', 'Enter', 'Tab'].includes(e.code)) return; if (a) { e.preventDefault(); return this.nav(...a); }
+    if (esc) { e.preventDefault(); if (!e.repeat) { if (feld && e.target.value) { e.target.value = ''; this.filter.such = ''; this._gitter(); } else this.zurueck(); } return; } if (e.code === 'Tab') { e.preventDefault(); return this._reihe(e.shiftKey ? -1 : 1); }
+    if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); if (e.repeat) return; if (feld) return this.nav(0, 1); const f = document.activeElement; if (this.root.contains(f)) f.click(); else this.nav(0, 1); return; }
+    if (e.code === 'PageDown' || e.code === 'PageUp') return this._reiter(e.code === 'PageDown' ? 1 : -1); if (this.screen === 'arcade') { if (e.key === '/') { e.preventDefault(); this.el.querySelector('input')?.focus(); } if (e.code === 'KeyR' && !e.repeat) this.wuerfel(); }
+  },
+  _alle() { const s = this.mod.hidden ? this.el : this.mod; return s ? [...s.querySelectorAll('[data-f]')].filter((e) => !e.disabled && e.offsetParent !== null) : []; },
+  _reihe(d) { const l = this._alle(), i = l.indexOf(document.activeElement), n = l[(i + d + l.length) % l.length]; n?.focus({ preventScroll: true }); n?.scrollIntoView({ block: 'nearest' }); },
+  _reiter(d) { const l = [...(this.el?.querySelectorAll('.em-reiter [data-a]') ?? [])], i = l.findIndex((e) => e.classList.contains('an')); if (l.length) l[(i + d + l.length) % l.length].click(); },
+  /** in eine Richtung zum nächsten Element; Regler nehmen links/rechts selbst */
+  nav(dx, dy) {
+    const l = this._alle(), c = document.activeElement; if (!l.includes(c)) { (l.find((e) => e.hasAttribute('data-first')) ?? l[0])?.focus(); return; } if (dx && c.dataset.adj) return this.stell(c.dataset.adj, dx);
+    const A = c.getBoundingClientRect(), ax = (A.left + A.right) / 2, ay = (A.top + A.bottom) / 2; let best = null, m = 1e9, um = null, mu = 1e9;
+    for (const e of l) { if (e === c) continue; const B = e.getBoundingClientRect(), bx = (B.left + B.right) / 2, by = (B.top + B.bottom) / 2, v = dx ? (bx - ax) * dx : (by - ay) * dy, luecke = dx ? (dx > 0 ? B.left - A.right : A.left - B.right) : dy > 0 ? B.top - A.bottom : A.top - B.bottom, quer = dx ? Math.max(0, B.top - A.bottom + 2, A.top - B.bottom + 2) : Math.max(0, B.left - A.right + 2, A.left - B.right + 2), mitte = dx ? Math.abs(by - ay) : Math.abs(bx - ax);
+      if (v > 3 && luecke > -Math.min(dx ? A.width : A.height, dx ? B.width : B.height) * .5) { const s = Math.max(0, luecke) + quer * 3 + mitte * .25; if (s < m) { m = s; best = e; } } else if (dy && v < 0) { const s = v + quer * 6 + mitte; if (s < mu) { mu = s; um = e; } } }
+    const n = best ?? (dy && querOk(c, um) ? um : null); if (n) { n.focus({ preventScroll: true }); n.scrollIntoView({ block: 'nearest' }); }
+  },
+  _fokus(e) { if (!e?.matches?.('[data-f]') || e === this.zul) return; this.zul = e; if (!this.leise) this._ton('hover', .35); if (e.dataset.spiel) this._karteikarte(e.dataset.spiel); if (e.dataset.ort) this._ortZeigen(+e.dataset.ort); },
+  _ton(n, vol = .7) { this.ctx.audio?.play?.(n, { vol }); },
+  /** Größe: alles ist für 1280 x 720 gezeichnet und wird als Ganzes vergrößert */
+  _mass() { const w = innerWidth, h = innerHeight, z = clamp(Math.min(w / 1280, h / 720), Math.min(.82, Math.max(.62, w / 520)), 4), W = w / z, H = h / z, c = document.documentElement; c.style.setProperty('--em-z', z.toFixed(3)); for (const e of [this.root, this.ecke]) if (e) { e.classList.toggle('em-schmal', W < 900); e.classList.toggle('em-hoch', W < 620); e.classList.toggle('em-flach', H < 600); } this.seite = W > 900 ? Math.min(.3, .2 * w / h / 1.78) : 0; },
+
+  // --- Aktionen aus data-a ---
+  tu(a, el, ev) {
+    const [n, x, y] = a.split(':'); if (this.busy) return; if (!['ort', 'spiel', 'stell'].includes(n)) this._ton('click', .6); const tipp = ev?.pointerType === 'touch';
+    ({ zurueck: () => this.zurueck(), auf: () => this.show(x), weiter: () => this.weiter(), los: () => this.kapitel('k1'), kap: () => this.kapitel(x), ort: () => tipp && !el.classList.contains('an') ? this._ortZeigen(+x) : this.ortStart(+x), ortlos: () => this.ortStart(this.ortNr ?? 0), spiel: () => tipp && this.gewaehlt !== x ? this._karteikarte(x) : this.playGame(x, 'arcade'), spiellos: () => this.playGame(x || this.gewaehlt, 'arcade'), karteZu: () => this.el.classList.remove('karte'),
+      filt: () => { this.filter.cat = x; this.el.querySelectorAll('.em-filt').forEach((b) => b.classList.toggle('an', b.dataset.a === a)); this._gitter(); }, wuerfel: () => this.wuerfel(), resume: () => this.resume(), karte: () => { this.resume(); this.ctx.input.unlock(); this.ctx.map?.open?.(); }, nochmal: () => this.nochmal(), abbruch: async () => { this.resume(); this.ctx.minigames?.active?.quit(); }, start: () => this.zumStart(), skip: () => { this.resume(); this.ctx.story.skip(); },
+      reiter: () => { this.blatt = { ...this.blatt, [this.screen]: x }; const s = this.stack; this.stack = []; this.show(this.screen, { zurueck: true, stelle: a }); this.stack = s; }, geraet: () => { this.geraet = x; this.show(this.screen, { zurueck: true, stelle: a }); }, stell: () => this.stell(x, y === '' || y == null ? 0 : null, y), taste: () => { this.fang = x; el.classList.add('hoert'); el.querySelector('.em-tk').innerHTML = '<kbd class="em-k-a">Taste drücken …</kbd>'; }, tastenneu: () => { this.ctx.settings.set('keys', {}); this._tasten(); this.show('einstellungen', { zurueck: true, stelle: a }); this._zettel('Alle Tasten wieder wie frisch gedruckt.'); },
+      hinweise: () => { this.ctx.save.set('hinweise', []); this.hw = null; this._zettel('Die Hinweise kommen beim nächsten Spielen wieder.'); }, loeschen: () => this.frage('Wirklich alles vergessen?', 'Kapitel, Siegel, Geld und Rekorde sind dann weg. Deine Einstellungen bleiben.', 'Alles löschen', 'Lieber nicht').then((j) => { if (!j) return; this.gespielt = false; this.ctx.save.reset(); location.reload(); }), ja: () => this._frageZu(true), nein: () => this._frageZu(false) })[n]?.();
+  },
+  frage(titel, text, ja, nein) { const v = document.activeElement; this.mod.hidden = false; this.mod.innerHTML = `<div class="em-zettel" role="alertdialog" aria-label="${esc(titel)}"><h3>${esc(titel)}</h3><p>${esc(text)}</p><div class="em-reihe">${knopf('nein', esc(nein), { first: true })}${knopf('ja', esc(ja), { cls: 'rot' })}</div></div>`; this.mod.querySelector('[data-first]').focus(); return new Promise((r) => { this.antwort = (j) => { this.mod.hidden = true; this.mod.innerHTML = ''; v?.focus?.({ preventScroll: true }); r(j); }; }); },
+  _frageZu(j) { this.antwort?.(j); this.antwort = null; },
+  _zettel(s) { let e = this.root.querySelector('.em-meld'); if (!e) { e = document.createElement('div'); e.className = 'em-meld'; e.setAttribute('role', 'status'); this.root.append(e); } e.textContent = s; e.classList.add('an'); clearTimeout(this.mt); this.mt = setTimeout(() => e.classList.remove('an'), 3200); },
+  _fuss() { const f = this.el?.querySelector('.em-fuss'); if (!f) return; const p = this.root.dataset.pad === '1', k = (a, b) => `<kbd>${p ? b : a}</kbd>`; f.innerHTML = this.ctx.touch?.on ? '' : `<span>${k('↑↓←→', '✛')} wählen</span><span>${k('Enter', 'A')} los</span>${this.screen === 'start' ? '' : `<span>${k('Esc', 'B')} zurück</span>`}${this.screen === 'arcade' ? `<span>${k('R', 'Y')} würfeln</span>${p ? '' : `<span><kbd>/</kbd> suchen</span>`}` : ''}${this.el.querySelector('.em-reiter') ? `<span>${k('Bild ↑↓', 'LB RB')} Reiter</span>` : ''}`; },
+
+  // --- Einstellungen ---
+  wert(d) { return d.k === 'vollbild' ? !!document.fullscreenElement : this.ctx.settings[d.k] ?? d.d; },
+  /** Regler k um dir Schritte, oder direkt auf wert */
+  stell(k, dir, wert) {
+    if (k === 'zeit' || k === 'wetter') { const l = k === 'zeit' ? ZEITEN : WETTER, a = this[k] ?? (k === 'zeit' ? 1 : 0); this[k] = wert != null ? +wert : (a + (dir || 1) + l.length) % l.length; const z = this.el.querySelector(`[data-adj="${k}"]`); z.querySelectorAll('.em-wahl button').forEach((b, i) => b.classList.toggle('an', i === this[k])); return this._ton('hover', .5); }
+    const d = Object.values(REGLER).flat().find((r) => r.k === k); if (!d) return; const a = this.wert(d); let v = a;
+    if (d.art === 'zahl') v = clamp(Math.round((wert != null ? wert : a + (dir || 0) * d.st) / d.st) * d.st, d.a, d.b); else if (d.art === 'schalter') v = !a; else v = wert ?? d.opt[(d.opt.findIndex((o) => o[0] === a) + (dir || 1) + d.opt.length) % d.opt.length][0]; if (typeof v === 'number') v = +v.toFixed(3); if (v === a) return;
+    if (k === 'vollbild') { (v ? document.documentElement.requestFullscreen?.() : document.exitFullscreen?.())?.catch?.(() => {}); setTimeout(() => this._zeile(d), 300); return; }
+    this.ctx.settings.set(k, v); if (d.kanal) this.ctx.audio?.setVolume?.(d.kanal, v); if (k === 'fov' && !this.fliegt) { this.ctx.camera.fov = v; this.ctx.camera.updateProjectionMatrix(); } this._zeile(d); this._ton(d.kanal ? 'chime' : 'hover', .5);
+  },
+  _zeile(d) { const z = this.el?.querySelector(`[data-adj="${d.k}"]`); if (z) z.querySelector('.em-st').innerHTML = stellHtml(d, this.wert(d)); },
+  _ziehen(e, s) { const z = s.closest('[data-adj]'), d = Object.values(REGLER).flat().find((r) => r.k === z.dataset.adj), los = (ev) => { const l = z.querySelector('.em-leiste').getBoundingClientRect(); this.stell(d.k, null, d.a + clamp((ev.clientX - l.left) / l.width, 0, 1) * (d.b - d.a)); }, aus = () => { removeEventListener('pointermove', los); removeEventListener('pointerup', aus); removeEventListener('pointercancel', aus); }; e.preventDefault(); z.focus({ preventScroll: true }); los(e); addEventListener('pointermove', los); addEventListener('pointerup', aus); addEventListener('pointercancel', aus); },
+  /** gespeicherte Belegung in input.bind eintragen */
+  _tasten() { const b = this.ctx.input.bind, s = this.ctx.settings.keys ?? {}; for (const a of Object.keys(ACTIONS)) { const std = ACTIONS[a].k; if (!std || !b[a]) continue; b[a].k = s[a] ? [s[a], ...std.slice(1).filter((c) => c !== s[a])] : [...std]; } },
+  _gefangen(code) {
+    const a = this.fang, { settings, input } = this.ctx; this.fang = null; let m = null;
+    if (code !== 'Escape' && !/^(F\d+|Meta.*)$/.test(code)) { const s = { ...settings.keys }, alt = input.bind[a].k?.[0], gr = (x) => ['jump', 'sprint', 'talk', 'fire'].includes(x) ? 1 : ['handbrake', 'horn', 'lights', 'radio'].includes(x) ? 2 : ['up', 'downw', 'yawL', 'yawR'].includes(x) ? 3 : 0;
+      const o = TASTEN.find(([x]) => x !== a && input.bind[x].k?.[0] === code && (gr(x) === gr(a) || !gr(x) || !gr(a))); s[a] = code; if (o && alt) { s[o[0]] = alt; m = `Getauscht mit „${o[1]}“.`; } settings.set('keys', s); this._tasten(); this._ton('press'); }
+    this.show('einstellungen', { zurueck: true, stelle: 'taste:' + a }); if (m) this._zettel(m);
+  },
+
+  // --- Geschichte, Tagesaufgabe, Zahlen ---
+  /** Stand der acht Kapitel, egal wie weit das story-System ist: {list:[{id,n,s,fertig,offen}], jetzt, kann, anteil} */
+  geschichte() {
+    const { story: S = {}, save } = this.ctx, src = S.chapters ?? S.kapitel ?? S.list, st = save.get('story', {}) ?? {}, fertig = new Set(Object.keys(st.fertig ?? {}));
+    const list = KAPITEL.map(([id, n, s], i) => { const c = Array.isArray(src) ? src.find((k) => k.id === id) ?? null : src?.[id] ?? null; return { id, nr: i + 1, n: t(c?.title) || n, s, fertig: c?.done ?? fertig.has(id) }; }); list.forEach((c, i) => { c.offen = c.fertig || i === 0 || list[i - 1].fertig || Q.has('alles'); });
+    const jetzt = list.find((c) => c.id === st.lauf?.id) ?? list.find((c) => !c.fertig) ?? null; return { list, jetzt, begonnen: fertig.size > 0 || !!st.lauf, mitten: !!st.lauf, kann: !!S.start && !!(src?.length ?? true), anteil: list.filter((c) => c.fertig).length };
+  },
+  medaille(s) { const M = this.ctx.minigames, b = M?.best?.(s.id); return b == null ? 0 : M.medal(s, b); },
+  /** Aufgabe des Tages, für alle gleich (aus dem Datum gerechnet): {spiel, ziel, text, fertig, serie, tag} */
+  daily(d = new Date()) {
+    const M = this.ctx.minigames, l = (M?.list ?? []).filter((s) => s.score?.medals?.length === 3 && s.name && !s.hidden); if (!l.length) return null; const p2 = (n) => String(n).padStart(2, '0'), tag = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`, r = rng(hash('elbside' + tag)), s = l[r() * l.length | 0], [, a, b] = s.score.medals, w = Math.abs(b - a), hoch = s.score.better !== 'low';
+    const st = w >= 400 ? 50 : w >= 80 ? 10 : w >= 16 ? 5 : w >= 3 || s.score.unit !== 's' ? 1 : .5; let z = Math.round((a + (b - a) * (.2 + r() * .5)) / st) * st; z = clamp(z, Math.min(a, b), Math.max(a, b)); const g = this.ctx.save.get('tages', {});
+    return { spiel: s, ziel: z, tag, wt: WT[d.getDay()], datum: `${p2(d.getDate())}.${p2(d.getMonth() + 1)}.`, text: hoch ? `Schaff mindestens ${M.fmt(s, z)}` : `Bleib unter ${M.fmt(s, z)}`, fertig: g.tag === tag, serie: g.serie ?? 0, ok: (v) => v != null && (hoch ? v >= z : v <= z) };
+  },
+  _tagCheck({ id, score, failed }) { const t0 = this.daily(); if (!t0 || t0.fertig || t0.spiel.id !== id || failed || !t0.ok(score)) return; const g = this.ctx.save.get('tages', {}), y = new Date(); y.setDate(y.getDate() - 1); const serie = g.tag && this.daily(y)?.tag === g.tag ? (g.serie ?? 0) + 1 : 1; this.ctx.save.set('tages', { tag: t0.tag, serie }); this.ctx.save.addMoney?.(15, 'tagesaufgabe'); this.ctx.ui?.toast?.(`Tagesaufgabe geschafft. 15 Euro${serie > 1 ? `, ${serie} Tage in Folge` : ''}.`); },
+
+  // --- Arcade ---
+  filter: { cat: 'alle', such: '' },
+  _liste() { const f = this.filter, q = f.such.trim().toLowerCase(); return (this.ctx.minigames?.list ?? []).filter((s) => s.name && !s.hidden && (f.cat === 'alle' || f.cat === s.cat || f.cat === 'offen' && !this.medaille(s)) && (!q || `${t(s.name)} ${t(s.desc)} ${SPARTE[s.cat] ?? ''}`.toLowerCase().includes(q))); },
+  _gitter() {
+    const box = this.el?.querySelector('.em-kasten'); if (!box) return; const l = this._liste(), M = this.ctx.minigames; let h = '';
+    for (const c of [...Object.keys(SPARTE), null]) { const g = l.filter((s) => c ? s.cat === c : !SPARTE[s.cat]).sort((a, b) => t(a.name).localeCompare(t(b.name), 'de')); if (!g.length) continue; h += `<h3>${c ? icon(c) : ''}${SPARTE[c] ?? 'Sonstiges'}</h3><div class="em-fach">${g.map((s) => { const m = this.medaille(s), b = M.best(s.id), n = t(s.name); return `<button class="em-let m${m} ${b == null ? 'neu' : ''}" data-f data-a="spiel:${s.id}" data-spiel="${s.id}"><span class="em-block">${typ(n.replace(/^(Der|Die|Das|Ein|Eine) /, '')[0] ?? '?', { h: '' })}${icon(s.cat)}</span><b lang="de">${esc(n)}</b><small>${b == null ? 'noch ungedruckt' : M.fmt(s, b)}</small>${siegel(m)}</button>`; }).join('')}</div>`; }
+    box.innerHTML = h || `<p class="em-nix">Dazu steht nichts im Setzkasten.${this.filter.cat === 'offen' ? ' Du hast überall ein Siegel. Respekt.' : ' Versuch es mit „Schwan“.'}</p>`; if (l.length && !l.some((s) => s.id === this.gewaehlt)) this._karteikarte(box.querySelector('[data-spiel]').dataset.spiel, true); else if (this.gewaehlt) this._karteikarte(this.gewaehlt, true);
+  },
+  _karteikarte(id, still) {
+    const s = this.ctx.minigames?.byId?.[id], box = this.el?.querySelector('.em-karte'); if (!s || !box) return; const M = this.ctx.minigames; this.gewaehlt = id; this.el.querySelectorAll('.em-let').forEach((e) => e.classList.toggle('an', e.dataset.spiel === id)); if (!still) this.el.classList.add('karte'); if (box.dataset.id === id) return; box.dataset.id = id;
+    const b = M.best(id), m = this.medaille(s), wo = s.place && this.ctx.world.roads?.streetName?.(s.place.x, s.place.z), dl = this.daily();
+    box.innerHTML = `<button class="em-x" data-a="karteZu" aria-label="Zuklappen">×</button><div class="em-kk">${icon(s.cat)}<span>${SPARTE[s.cat] ?? ''}${wo ? ` · ${esc(wo)}` : ''}</span></div><h3 lang="de">${esc(t(s.name))}</h3><p>${esc(t(s.desc))}</p>${s.how?.length ? `<ul class="em-how">${s.how.slice(0, 5).map((h) => `<li><kbd>${esc(typeof h.keys === 'object' ? t(h.keys) : h.keys)}</kbd><span>${esc(t(h))}</span></li>`).join('')}</ul>` : ''}${s.score?.medals ? `<div class="em-ziele">${s.score.medals.map((v, i) => `<span class="${m > i ? 'da' : ''}">${siegel(i + 1)}<b>${M.fmt(s, v)}</b></span>`).join('')}</div>` : ''}<p class="em-rek">${b == null ? 'Noch nie gespielt.' : `Dein Rekord: <b>${M.fmt(s, b)}</b>`}${dl?.spiel === s ? `<br>Heute gefragt: <b>${esc(dl.text)}</b>` : ''}</p>${knopf('spiellos:' + id, 'Spielen', { cls: 'rot gross' })}`;
+  },
+  /** hüpft über die Lettern und bleibt auf einem Spiel stehen, am liebsten auf einem ohne Siegel */
+  async wuerfel() { if (this.wuerfelt) return; const a = [...this.el.querySelectorAll('.em-let')]; if (!a.length) return; this.wuerfelt = true; const M = this.ctx.minigames, frisch = a.filter((e) => !this.medaille(M.byId[e.dataset.spiel])), l = frisch.length ? frisch : a, z = l[Math.random() * l.length | 0]; for (let i = 0; i < 9 && this.screen === 'arcade'; i++) { a.forEach((e) => e.classList.remove('huepf')); const e = i === 8 ? z : a[Math.random() * a.length | 0]; e.classList.add('huepf'); e.scrollIntoView({ block: 'nearest' }); this._ton('dice', .4); await wait(55 + i * 16); } this.wuerfelt = false; if (this.screen !== 'arcade') return; a.forEach((e) => e.classList.remove('huepf')); z.focus({ preventScroll: true }); z.scrollIntoView({ block: 'nearest' }); this._karteikarte(z.dataset.spiel); if (this.root.classList.contains('em-schmal')) return; this.el.querySelector('.em-karte .em-kn')?.focus({ preventScroll: true }); },
+
+  // --- Freie Stadt ---
+  _ortZeigen(i) { this.ortNr = i; const o = ORTE[i], e = this.el; if (!e?.querySelector('.em-plan')) return; e.querySelectorAll('[data-ort],[data-pin]').forEach((b) => b.classList.toggle('an', +(b.dataset.ort ?? b.dataset.pin) === i)); e.querySelector('.em-ziel').innerHTML = `<h3>${esc(o.n)}</h3><p>${esc(o.w)}</p>`; },
+
+  // --- Hinweise beim ersten Spielen ---
+  _hinweisDa(id) { if (this.hwAkt?.id === id) this.hwAkt.ok = true; else if (this.hw && !this.hw.includes(id)) this._hwMerke(id); },
+  _hwMerke(id) { this.hw.push(id); this.ctx.save.set('hinweise', this.hw); },
+  _hinweise(dt) {
+    const { ctx } = this, { input, player } = ctx; this.hw ??= [...ctx.save.get('hinweise', [])]; if (Q.has('auto') && !Q.has('hinweise') || !ctx.playing || this.hw.length >= HINWEIS.length && !this.hwAkt) return; const E = this.ecke, A = this.hwAkt;
+    const ruhig = !ctx.paused && !ctx.minigames?.active && !ctx.ui?.isOpen?.() && !ctx.map?.isOpen && !player?.locked; E.classList.toggle('weg', !ruhig); E.classList.toggle('finger', !!ctx.touch?.on); if (!ruhig) return; const touch = !!ctx.touch?.on;
+    if (!A) { this.hwT = (this.hwT ?? 1.5) - dt; if (this.hwT > 0) return; const i = HINWEIS.findIndex(([id]) => !this.hw.includes(id)); if (i < 0) return; const [id, k, s, st] = HINWEIS[i]; this.hwAkt = { id, z: 0, t: 0, x: player.pos.x, y: player.pos.z }; E.innerHTML = `<div class="em-hz"><span class="em-hk">${touch ? '' : k.includes('{') ? [...k.matchAll(/\{(\w+)\}/g)].map((m) => `<kbd>${esc(t(input.label(m[1])))}</kbd>`).join('') : `<kbd>${k}</kbd>`}</span><p>${esc(touch ? st : s)}</p><i>${i + 1} / ${HINWEIS.length}</i><em>Kannste.</em></div>`; void E.offsetWidth; E.classList.add('an'); this._ton('card', .4); return; }
+    A.t += dt; const p = player.pos; if (A.id === 'lauf') A.ok ||= Math.hypot(p.x - A.x, p.z - A.y) > 5; else if (A.id === 'blick') { A.z += Math.abs(input.look?.x ?? 0) + Math.abs(input.look?.y ?? 0); A.ok ||= A.z > 500; } else if (A.id === 'renn') { if (input.down('sprint') && (input.axis('x') || input.axis('y'))) A.z += dt; A.ok ||= A.z > 1 || input.pressed('jump'); } else if (A.id === 'karte') A.ok ||= input.pressed('map') || !!ctx.map?.isOpen; else if (A.id === 'handy') A.ok ||= input.pressed('phone');
+    if (A.ok && !A.fertig) { A.fertig = true; A.t = 0; E.classList.add('ok'); this._ton('press', .5); if (!this.hw.includes(A.id)) this._hwMerke(A.id); } if (A.fertig ? A.t > 1.3 : A.t > 26) { if (!A.fertig) this._hwMerke(A.id); E.classList.remove('an'); this.hwAkt = null; this.hwT = 3.5; setTimeout(() => E.classList.remove('ok'), 400); }
+  },
+};
+const querOk = (a, b) => { if (!b) return false; const A = a.getBoundingClientRect(), B = b.getBoundingClientRect(); return Math.min(A.right, B.right) - Math.max(A.left, B.left) > 4; };
+const ZEITEN = [['Morgen', 7.5], ['Mittag', 13], ['Abend', 19.4], ['Nacht', 23]], WETTER = [['Klar', 'clear'], ['Wolken', 'cloudy'], ['Regen', 'rain'], ['Nebel', 'fog']];
+
+// ---------------------------------------------------------------- Blätter
+function stellHtml(d, v) {
+  if (d.art === 'zahl') return `<div class="em-leiste" role="slider" aria-valuemin="${d.a}" aria-valuemax="${d.b}" aria-valuenow="${v}" aria-label="${esc(d.n)}"><i style="width:${((v - d.a) / (d.b - d.a) * 100).toFixed(1)}%"></i></div><output>${d.f ? d.f(v) : v}</output>`;
+  if (d.art === 'schalter') return `<span class="em-schalt ${v ? 'an' : ''}" role="switch" aria-checked="${!!v}" aria-label="${esc(d.n)}"><i></i></span><output>${v ? 'An' : 'Aus'}</output>`;
+  return `<div class="em-wahl" role="radiogroup" aria-label="${esc(d.n)}">${d.opt.map(([k, n]) => `<button tabindex="-1" role="radio" aria-checked="${k === v}" class="${k === v ? 'an' : ''}" data-a="stell:${d.k}:${k}">${n}</button>`).join('')}</div>`;
+}
+const zeile = (m, d) => `<div class="em-zeile" data-f tabindex="0" data-adj="${d.k}" data-a="stell:${d.k}"><span class="em-zn">${d.n}${d.h ? `<small>${d.h}</small>` : ''}</span><span class="em-st">${stellHtml(d, m.wert(d))}</span></div>`;
+const wahl = (k, n, l, a) => `<div class="em-zeile" data-f tabindex="0" data-adj="${k}" data-a="stell:${k}"><span class="em-zn">${n}</span><span class="em-st"><div class="em-wahl">${l.map(([s], i) => `<button tabindex="-1" class="${i === a ? 'an' : ''}" data-a="stell:${k}:${i}">${s}</button>`).join('')}</div></span></div>`;
+const reiter = (l, an) => `<nav class="em-reiter">${l.map(([k, n]) => `<button data-f data-a="reiter:${k}" class="${k === an ? 'an' : ''}" ${k === an ? 'data-first' : ''}>${n}</button>`).join('')}</nav>`;
+const bogen = (cls, titel, inhalt, rechts = '') => `<section class="em-bogen ${cls}" aria-label="${titel}"><header><button class="em-zur" data-f data-a="zurueck" aria-label="Zurück"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3L5 12L14 21L17 18L12 13.500H21V10.500H12L17 6Z"/></svg></button><h2>${typ(titel)}</h2><div class="em-kr">${rechts}</div></header><div class="em-inhalt">${inhalt}</div><footer class="em-fuss"></footer></section>`;
+
+// Tastaturbild: [Code, Breite]
+const REIHEN = [[['Escape', 1], null], [['Tab', 1.5], ...'QWERTYUIOP'.split('').map((c) => ['Key' + c, 1])], [['CapsLock', 1.8], ...'ASDFGHJKL'.split('').map((c) => ['Key' + c, 1])], [['ShiftLeft', 1.3], ['IntlBackslash', 1], ...'ZXCVBNM'.split('').map((c) => ['Key' + c, 1]), ['Enter', 1.6]], [['ControlLeft', 1.4], ['AltLeft', 1.3], ['Space', 5.9]]];
+function tastatur(farbe) { let s = '', y = 0; for (const r of REIHEN) { let x = 0; for (const k of r) { if (!k) continue; const [c, w] = k, f = farbe.get(c), W = w * 40 - 4; s += `<g class="t ${f ?? ''}"><rect x="${x}" y="${y + 2.500}" width="${W}" height="36" rx="4" class="u"/><rect x="${x}" y="${y}" width="${W}" height="35" rx="4" class="o"/><text x="${x + W / 2}" y="${y + 23}">${c === 'KeyY' && !layout ? 'Z' : c === 'KeyZ' && !layout ? 'Y' : esc(taste(c))}</text></g>`; x += w * 40; } y += r[1] ? 40 : 46; }
+  for (const [c, x, Y] of [['ArrowUp', 392, 166], ['ArrowLeft', 352, 206], ['ArrowDown', 392, 206], ['ArrowRight', 432, 206]]) { const f = farbe.get(c); s += `<g class="t ${f ?? ''}"><rect x="${x}" y="${Y + 2.500}" width="36" height="36" rx="4" class="u"/><rect x="${x}" y="${Y}" width="36" height="35" rx="4" class="o"/><text x="${x + 18}" y="${Y + 23}">${taste(c)}</text></g>`; }
+  return `<svg class="em-tasta" viewBox="-4 -4 478 252" aria-hidden="true">${s}</svg>`; }
+const maus = (l) => `<div class="em-maus"><svg viewBox="0 0 80 120" aria-hidden="true"><rect x="8" y="4" width="64" height="110" rx="32" class="o"/><path class="${l[0] ? 'a' : 'o'}" d="M38 6V50H9V36Q9 8 38 6Z"/><path class="${l[1] ? 'b' : 'o'}" d="M42 6V50H71V36Q71 8 42 6Z"/><rect x="35" y="18" width="10" height="22" rx="5" class="k"/></svg><ul>${l[0] ? `<li class="a"><b>Links</b> ${l[0]}</li>` : ''}${l[1] ? `<li class="b"><b>Rechts</b> ${l[1]}</li>` : ''}<li><b>Bewegen</b> ${l[2]}</li></ul></div>`;
+const PADXY = { 0: [330, 118], 1: [354, 96], 2: [306, 96], 3: [330, 74], 4: [118, 26], 5: [322, 26], 6: [118, 6], 7: [322, 6], 8: [194, 84], 9: [246, 84], 10: [110, 96], 11: [268, 144], 12: [172, 126], 13: [172, 162], 14: [154, 144], 15: [190, 144] };
+function gamepad(farbe, ls) { let s = '<path class="korp" d="M84 48Q100 34 142 38L160 46H280L298 38Q340 34 356 48Q388 76 404 158Q412 212 384 214Q360 214 326 172Q314 160 296 172Q282 186 262 180Q244 176 236 172H204Q196 176 178 180Q158 186 144 172Q126 160 114 172Q80 214 56 214Q28 212 36 158Q52 76 84 48Z"/><circle class="o" cx="110" cy="96" r="24"/><circle class="k" cx="110" cy="96" r="16"/><circle class="o" cx="268" cy="144" r="24"/><circle class="k" cx="268" cy="144" r="16"/><path class="o" d="M163 116H181V135H200V153H181V172H163V153H144V135H163Z"/>'; if (ls) s += '<circle class="a" cx="110" cy="96" r="16"/><path class="w" d="M110 84L115 90H105ZM110 108L115 102H105ZM98 96L104 91V101ZM122 96L116 91V101Z"/>'; s += '<circle class="d" cx="268" cy="144" r="16"/>';
+  for (const [i, [x, y]] of Object.entries(PADXY)) { const f = farbe.get(+i) ?? ''; if (i >= 12 || i == 10 || i == 11) { if (f) s += `<circle class="${f}" cx="${x}" cy="${y}" r="8"/>`; continue; } s += i >= 4 && i <= 7 ? `<rect class="kn ${f}" x="${x - 34}" y="${y - 8}" width="68" height="${i > 5 ? 16 : 15}" rx="7"/><text x="${x}" y="${y + 4.500}" class="${f}">${PADN[i]}</text>` : `<circle class="kn ${f}" cx="${x}" cy="${y}" r="${i > 7 ? 8 : 13}"/>${i > 7 ? '' : `<text x="${x}" y="${y + 4.500}" class="${f}">${PADN[i]}</text>`}`; }
+  return `<svg class="em-pad" viewBox="24 -8 392 228" aria-hidden="true">${s}</svg>`; }
+
+/** Stadtplan als Holzschnitt: Wasser, Straßen, Gleise aus den Kartendaten */
+const PLAN = { x0: -3950, x1: 2050, z0: -2150, z1: 2050 };
+function plan(c, w) {
+  const W = c.width, H = c.height, g = c.getContext('2d'), k = W / (PLAN.x1 - PLAN.x0), X = (x) => (x - PLAN.x0) * k, Y = (z) => (z - PLAN.z0) * k, zug = (p, s = 2, a = 0, b = 1) => { g.moveTo(X(p[0 + a]), Y(p[0 + a + b])); for (let i = s; i < p.length; i += s) g.lineTo(X(p[i]), Y(p[i + b])); };
+  g.fillStyle = '#f3ead6'; g.fillRect(0, 0, W, H); g.lineCap = g.lineJoin = 'round'; const wasser = new Path2D(); for (const b of w.water?.bodies ?? []) if (b.k !== 'stream') for (const o of [b.o, ...(b.h ?? [])]) { wasser.moveTo(X(o[0]), Y(o[1])); for (let i = 2; i < o.length; i += 2) wasser.lineTo(X(o[i]), Y(o[i + 1])); wasser.closePath(); }
+  g.fillStyle = '#2f5f59'; g.fill(wasser, 'evenodd'); g.save(); g.clip(wasser, 'evenodd'); g.strokeStyle = '#f3ead6'; g.lineWidth = W / 1100; g.globalAlpha = .5; g.beginPath(); for (let y = 0; y < H; y += W / 170) for (let x = 0; x < W + 20; x += 20) { const Yy = y + Math.sin(x * .03 + y) * 2; x ? g.lineTo(x, Yy) : g.moveTo(x, Yy); } g.stroke(); g.restore(); g.strokeStyle = '#14110f'; g.lineWidth = W / 700; g.stroke(wasser);
+  for (const [f, b, a] of [[(e) => e.c === 6 || e.c === 3 || e.c === 4 || e.c === 5, .5, .55], [(e) => e.c === 1 || e.c === 2, 1.3, .9], [(e) => e.c === 0, 2.6, 1]]) { g.beginPath(); for (const e of w.roads?.edges ?? []) if (f(e)) zug(e.p); g.globalAlpha = a; g.strokeStyle = '#14110f'; g.lineWidth = b * W / 900; g.stroke(); }
+  g.globalAlpha = 1; g.beginPath(); for (const l of w.rail?.main?.length ? w.rail.main : (w.rail?.lines ?? []).map((q) => q.p)) zug(l, 3, 0, 2); g.strokeStyle = '#b5392b'; g.lineWidth = W / 340; g.stroke(); g.strokeStyle = '#f3ead6'; g.lineWidth = W / 620; g.setLineDash([W / 150, W / 150]); g.stroke(); g.setLineDash([]);
+}
+
+const BLATT = {
+  start: {
+    html(m) {
+      const S = m.geschichte(), st = m.ctx.save.get('stand'), alt = st || S.begonnen, l = m.ctx.minigames?.list ?? [], sg = l.filter((s) => m.medaille(s)).length, d = m.daily(), fertig = S.anteil >= 8, zul = alt && st?.art !== 'frei' && S.jetzt ? S.jetzt : null; let n = 0;
+      return `<div class="em-start"><div class="em-blatt em-a" style="clip-path:${riss(7)}"><div class="em-kz"><i></i>Anschlag<i></i></div><h1>${typ('Elbside', { cls: 'logo' })}</h1><div class="em-sub">Lutherstadt Wittenberg</div>${stadtbild()}<ol class="em-liste">
+${alt ? these(++n, 'weiter', 'Weiterspielen', zul ? zul.n : m.ctx.world.roads?.streetName?.(st?.x, st?.z) || 'Freie Stadt', { first: true }) : these(++n, 'los', 'Losspielen', 'Kapitel 1', { first: true })}${these(++n, 'auf:geschichte', 'Geschichte', S.anteil ? `${S.anteil} von 8` : 'Die 96. These')}${these(++n, 'auf:arcade', 'Arcade', l.length ? sg ? `${sg} von ${l.length} Siegeln` : `${l.length} Spiele` : '')}${these(++n, 'auf:stadt', 'Freie Stadt', `${ORTE.length} Startplätze`)}${these(++n, 'auf:einstellungen', 'Einstellungen')}${these(++n, 'auf:steuerung', 'Steuerung')}${these(++n, 'auf:mitwirkende', 'Mitwirkende')}</ol><div class="em-96" ${fertig ? 'data-voll' : ''}><b>96.</b> Man soll ${fertig ? 'auch mal feiern.' : ''}</div></div>${NAGEL}</div>
+${d ? `<button class="em-tag" data-f data-a="spiellos:${d.spiel.id}"><em>${d.fertig ? 'Erledigt' : 'Tagesaufgabe'}, ${d.wt} ${d.datum}</em><b lang="de">${esc(t(d.spiel.name))}</b><span>${d.fertig ? `Morgen hängt hier was Neues.${d.serie > 1 ? ` ${d.serie} Tage in Folge.` : ''}` : esc(d.text) + '. Gibt 15 Euro.'}</span></button>` : ''}${m.ctx.touch?.on ? '<p class="em-handy">Geht am Handy, am besten quer. Am Computer sieht man mehr Stadt.</p>' : ''}<footer class="em-fuss"></footer>`;
+    },
+    da(m) { const w = document.createElement('div'); w.className = 'em-huelle'; w.append(...m.buehne.childNodes); m.buehne.append(w); m.el = w; },
+  },
+  pause: {
+    html(m) {
+      const g = m.ctx.minigames?.active, r = [...FAKTEN, ...TIPPS], p = r[Math.random() * r.length | 0], geld = m.ctx.save.money, S = m.geschichte(); let n = 0;
+      return `<div class="em-start em-pause"><div class="em-blatt em-a" style="clip-path:${riss(11)}"><div class="em-kz"><i></i>${g ? esc(t(g.spec.name)) : m.ctx.story?.active ? esc(t(m.ctx.story.current?.title) || 'Kurz durchatmen') : 'Kurz durchatmen'}<i></i></div><h1>${typ('Pause', { cls: 'logo' })}</h1><ol class="em-liste">${these(++n, 'resume', 'Weiter', '', { first: true })}${g ? (g.opt?.story ? '' : these(++n, 'nochmal', 'Noch mal von vorn')) + these(++n, 'abbruch', 'Spiel aufgeben') : these(++n, 'karte', 'Karte') + (m.ctx.story?.active && m.ctx.story.skip ? these(++n, 'skip', 'Weiterblättern', 'Stelle überspringen') : '')}${these(++n, 'auf:einstellungen', 'Einstellungen')}${these(++n, 'auf:steuerung', 'Steuerung')}${these(++n, 'start', 'Zum Anfang')}</ol><p class="em-spruch">${esc(p)}</p><div class="em-kasse"><span>${Number(geld).toLocaleString('de-DE', { maximumFractionDigits: 2 })} €</span><span>${S.anteil} von 8 Kapiteln</span></div></div>${NAGEL}</div><footer class="em-fuss"></footer>`;
+    },
+    da(m) { BLATT.start.da(m); },
+  },
+  geschichte: {
+    html(m) {
+      const S = m.geschichte(); return bogen('em-gesch', 'Geschichte', `<p class="em-vor">Die 96. These. Ein Sommer in Wittenberg, ein Blatt, das keiner kennt, und ein Schwan, der alles klaut, was aus Papier ist.</p><div class="em-kaps">${S.list.map((c) => `<button class="em-kap ${c.fertig ? 'fertig' : ''} ${c === S.jetzt ? 'jetzt' : ''}" data-f data-a="kap:${c.id}" ${c.offen ? '' : 'aria-disabled="true" disabled'} ${c === S.jetzt || !S.jetzt && c.nr === 1 ? 'data-first' : ''} style="clip-path:${riss(20 + c.nr, 2.6, 18)}"><span class="z">${typ(c.nr, { h: 'Kapitel ' + c.nr })}</span><svg class="em-kb" viewBox="0 0 120 64" aria-hidden="true">${KBILD[c.nr - 1]}</svg><b>${esc(c.n)}</b><p>${c.offen ? esc(c.s) : 'Noch nicht gedruckt.'}</p>${c.fertig ? '<i class="em-stempel">Gelesen</i>' : c === S.jetzt && c.offen ? `<i class="em-hier">${S.begonnen ? 'Hier geht’s weiter' : 'Hier geht’s los'}</i>` : ''}</button>`).join('')}</div>`, `<span class="em-stand">${S.anteil} von 8 Kapiteln</span>`);
+    },
+  },
+  arcade: {
+    html(m) {
+      const l = (m.ctx.minigames?.list ?? []).filter((s) => s.name && !s.hidden), n = [0, 0, 0, 0], d = m.daily(), f = m.filter; for (const s of l) n[m.medaille(s)]++; const z = (c) => c === 'alle' ? l.length : c === 'offen' ? n[0] : l.filter((s) => s.cat === c).length;
+      return bogen('em-arcade', 'Arcade', `<aside><label class="em-such"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M10 2A8 8 0 0 1 16.500 15L22 20.500L20.500 22L15 16.500A8 8 0 1 1 10 2ZM10 4.500A5.500 5.500 0 1 0 10.100 4.500Z"/></svg><input type="search" data-f placeholder="Suchen" aria-label="Spiel suchen" autocomplete="off" spellcheck="false" value="${esc(f.such)}"></label><div class="em-filter">${[['alle', 'Alle'], ...Object.entries(SPARTE), ['offen', 'Ohne Siegel']].map(([k, s]) => `<button class="em-filt ${f.cat === k ? 'an' : ''}" data-f data-a="filt:${k}">${SPARTE[k] ? icon(k) : '<i></i>'}<span>${s}</span><small>${z(k)}</small></button>`).join('')}</div>${knopf('wuerfel', 'Würfeln', { cls: 'grau' })}${d ? `<button class="em-tag klein" data-f data-a="spiel:${d.spiel.id}" data-spiel="${d.spiel.id}"><em>${d.fertig ? 'Erledigt' : 'Tagesaufgabe'}</em><b lang="de">${esc(t(d.spiel.name))}</b><span>${d.fertig ? 'Morgen wieder.' : esc(d.text)}</span></button>` : ''}</aside><div class="em-kasten"></div><article class="em-karte"></article>`, `<span class="em-stand">${[3, 2, 1].map((i) => `${siegel(i)}${n[i]}`).join('')}</span>`);
+    },
+    da(m, o) { if (o.spiel) m.gewaehlt = o.spiel; m._gitter(); m.el.classList.remove('karte'); const e = m.el.querySelector(`.em-let[data-spiel="${m.gewaehlt}"]`) ?? m.el.querySelector('.em-let'); if (e) { m.el.querySelectorAll('[data-first]').forEach((x) => x.removeAttribute('data-first')); e.setAttribute('data-first', ''); if (o.spiel || o.stelle) setTimeout(() => e.scrollIntoView({ block: 'center' }), 0); } },
+  },
+  stadt: {
+    html(m) {
+      const p = (o) => `left:${((o.x - PLAN.x0) / (PLAN.x1 - PLAN.x0) * 100).toFixed(2)}%;top:${((o.z - PLAN.z0) / (PLAN.z1 - PLAN.z0) * 100).toFixed(2)}%`;
+      return bogen('em-stadtw', 'Freie Stadt', `<div class="em-plan"><div class="em-planr"><canvas width="1240" height="868"></canvas>${ORTE.map((o, i) => `<button class="em-pin" tabindex="-1" data-pin="${i}" data-a="ort:${i}" style="${p(o)}" aria-label="${esc(o.n)}"><span>${i + 1}</span></button>`).join('')}</div><div class="em-ziel"></div></div><div class="em-orte"><ol>${ORTE.map((o, i) => `<li><button data-f data-a="ort:${i}" data-ort="${i}" ${i === (m.ortNr ?? 0) ? 'data-first' : ''}><b>${i + 1}</b><span>${esc(o.n)}</span><small>${esc(o.s)}</small></button></li>`).join('')}</ol>${wahl('zeit', 'Tageszeit', ZEITEN, m.zeit ?? 1)}${wahl('wetter', 'Wetter', WETTER, m.wetter ?? 0)}${knopf('ortlos', 'Hinstellen', { cls: 'rot gross' })}</div>`, '<span class="em-stand">Kein Auftrag, keine Eile</span>');
+    },
+    da(m) { const c = m.el.querySelector('canvas'); if (m.planBild) c.getContext('2d').drawImage(m.planBild, 0, 0); else { plan(c, m.ctx.world); m.planBild = c.cloneNode(); m.planBild.getContext('2d').drawImage(c, 0, 0); } m._ortZeigen(m.ortNr ?? 0); m.el.addEventListener('pointerover', (e) => { const b = e.target.closest('[data-pin]'); if (b) m._ortZeigen(+b.dataset.pin); }); },
+  },
+  einstellungen: {
+    html(m) {
+      const r = m.blatt?.einstellungen ?? 'bild', b = m.ctx.input.bind; let h;
+      if (r === 'tasten') h = `<p class="em-vor">Zeile wählen, Enter, dann die neue Taste drücken. Ist sie schon vergeben, wird getauscht.</p><div class="em-tasten">${TASTEN.map(([a, n]) => `<button data-f data-a="taste:${a}"><span>${n}</span><span class="em-tk">${kappe(b[a]?.k?.[0])}</span></button>`).join('')}</div>${knopf('tastenneu', 'Alles wie vorher', { cls: 'grau' })}`;
+      else if (r === 'stand') { const l = m.ctx.minigames?.list ?? [], S = m.geschichte(); h = `<dl class="em-bilanz"><div><dt>Kapitel</dt><dd>${S.anteil} von 8</dd></div><div><dt>Siegel</dt><dd>${l.filter((s) => m.medaille(s)).length} von ${l.length}</dd></div><div><dt>Geld</dt><dd>${Number(m.ctx.save.money).toLocaleString('de-DE')} €</dd></div><div><dt>Tagesaufgaben in Folge</dt><dd>${m.ctx.save.get('tages', {}).serie ?? 0}</dd></div></dl><p class="em-vor">Dein Stand liegt nur in diesem Browser. Kein Konto, keine Wolke, kein Newsletter.</p><div class="em-reihe">${knopf('hinweise', 'Hinweise noch mal zeigen', { cls: 'grau' })}${knopf('loeschen', 'Spielstand löschen', { cls: 'rot' })}</div>`; }
+      else h = REGLER[r].map((d) => zeile(m, d)).join('');
+      return bogen('em-einst', 'Einstellungen', reiter([['bild', 'Bild'], ['ton', 'Ton'], ['maus', 'Maus'], ['tasten', 'Tasten'], ['stand', 'Spielstand']], r) + `<div class="em-feld">${h}</div>`);
+    },
+  },
+  steuerung: {
+    html(m) {
+      const r = m.blatt?.steuerung ?? 'fuss', L = LAGE[r], b = m.ctx.input.bind, ger = m.geraet ?? (m.ctx.touch?.on ? 'touch' : m.ctx.input.lastDevice === 'gamepad' ? 'pad' : 'tast'), F = new Map(), pad = ger === 'pad'; let ls = false;
+      const leg = L.z.map(([as, s, f, extra]) => { let k; if (pad) { if (extra) { if (extra === 'LS') ls = true; else for (const [i, n] of PADN.entries()) if (n === extra) F.set(i, f); k = `<kbd class="em-k-${f}">${extra === 'LS' ? 'Stick links' : extra}</kbd>`; } else k = as.map((a) => { const p = b[a]?.p; if (p == null) return ''; F.set(p, f); return `<kbd class="em-k-${f}">${PADN[p]}</kbd>`; }).join(''); if (!k) return ''; } else k = as.map((a) => { const c = b[a]?.k ?? []; for (const x of c.slice(0, a === 'sprint' ? 1 : 2)) if (!F.has(x)) F.set(x, f); return kappe(c[0], f); }).join(''); return `<li><span>${k}</span>${s}</li>`; }).join('');
+      if (!pad && !F.has('Escape')) F.set('Escape', 'd'); if (pad) F.set(9, 'd');
+      const h = ger === 'touch' ? `<ul class="em-leg lang"><li><span><kbd>Links wischen</kbd></span>Laufen, lenken, rudern</li><li><span><kbd>Rechts wischen</kbd></span>Umsehen</li><li><span><kbd>Runde Knöpfe</kbd></span>Was gerade geht: springen, einsteigen, reden, hupen</li><li><span><kbd>Oben rechts</kbd></span>Karte, Handy, Pause</li></ul><p class="em-vor">Mit Tastatur oder Gamepad geht alles etwas leichter.</p>` : `<div class="em-gb">${pad ? gamepad(F, ls) : tastatur(F) + maus(L.maus)}</div><ul class="em-leg">${leg}<li><span>${pad ? '<kbd class="em-k-d">Menu</kbd>' : kappe('Escape', 'd')}</span>Pause</li>${pad ? '<li><span><kbd class="em-k-d">Stick rechts</kbd></span>Umsehen</li>' : ''}</ul>`;
+      return bogen('em-steu', 'Steuerung', reiter(Object.entries(LAGE).map(([k, v]) => [k, v.n]), r) + `<div class="em-feld">${h}</div>`, `<div class="em-wahl">${[['tast', 'Tastatur'], ['pad', 'Gamepad'], ...(m.ctx.touch?.on ? [['touch', 'Finger']] : [])].map(([k, n]) => `<button data-f data-a="geraet:${k}" class="${k === ger ? 'an' : ''}">${n}</button>`).join('')}</div>`);
+    },
+  },
+  mitwirkende: {
+    html() {
+      return bogen('em-mit', 'Mitwirkende', `<div class="em-blatt em-imp"><section><h3>Karte und Gelände</h3><p>${link('osm', 'Karte © OpenStreetMap-Mitwirkende')} (${link('odbl', 'ODbL')})</p><p>${link('lverm', '© GeoBasis-DE / LVermGeo ST')}, ${link('dl', 'dl-de/by-2-0')}. Gelände, Gebäude und Luftbild, für das Spiel bearbeitet und vereinfacht.</p><h3>Technik</h3><p>${link('three', 'three.js')}, MIT-Lizenz</p><p>${link('rapier', 'Rapier')}, Apache-2.0-Lizenz</p><h3>Fakten</h3><p>Die historischen Angaben sind mit Quellen belegt. Die Witze nicht.</p></section><section><h3>Was das hier ist</h3><p>Ein unabhängiges Fanprojekt, angeregt von Ruhrside. Kein Code, kein Bild und kein Text stammt von dort. Mit der Stadt Wittenberg, den Kirchen und den Museen ist nichts abgesprochen.</p><p>Alle Personen sind erfunden, auch Käthe, Jona, Philine, Rike, Bolle und Dr. Tetzlaff. Ähnlichkeiten mit lebenden Menschen sind Zufall. Ähnlichkeiten mit lebenden Schwänen nicht ganz.</p><p>Die Stadt ist nach echten Daten gebaut, aber nicht jede Tür sitzt richtig. Wer es genau wissen will, fährt hin. Lohnt sich.</p><h3>Druckvermerk</h3><p>Gesetzt aus selbst gezeichneten Lettern, gedruckt in Schwarz, Rot und Messing. Kein Baum wurde verletzt, auch kein Baummieter.</p></section></div>`);
+    },
+  },
+};
+export default menu;
+export { FAKTEN, TIPPS, siegel, stadtbild };

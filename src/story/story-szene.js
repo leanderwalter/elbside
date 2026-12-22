@@ -1,0 +1,309 @@
+// Der Helfer „s", mit dem Kapitel geschrieben werden. Beschreibung aller Aufrufe: Kopf von story.js.
+import { figur } from './story-figuren.js';
+import { t } from '../core/i18n.js';
+import { Karten } from './story-karten.js';
+import { Schwan } from './story-schwan.js';
+import { requisit } from './story-requisiten.js';
+import { jagd, beschatten, tore, starter } from './story-jagd.js';
+
+/** Beendet laufende Schritte von außen. art: 'ende' (Kapitel aus), 'neu' (Schritt noch mal), 'weiter' (Schritt überspringen) */
+export class Stopp extends Error { constructor(art, text) { super('story:' + art); this.art = art; this.text = text; } }
+const still = () => {}, hyp = Math.hypot, klemm = (v, a, b) => v < a ? a : v > b ? b : v, winkel = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const P = (p) => Array.isArray(p) ? { x: p[0], z: p[p.length - 1], y: p.length > 2 ? p[1] : undefined } : p;
+const GOLD = '#d9a441', ERINNERUNG = ['Lauf ruhig weiter spazieren. Die Geschichte wartet. Sie hat nur noch nichts gegessen.', 'Kleine Erinnerung: Da war noch was.', 'Schöne Gegend hier. Das Ziel liegt trotzdem woanders.', 'Niemand drängelt. Ich räuspere mich nur.'];
+
+/** Eine Figur in der Szene. Hüllt people.make() ein: play, say, lookAt, hold wie dort; dazu gehen, folgen, mitfahren. */
+export class Figur {
+  constructor(s, id, o) {
+    const d = this.def = { ...figur(id), ...o, name: o.name ?? figur(id).name }; this.s = s; this.id = id; this.name = t(d.name); this.heading = 0; this.anim = o.anim ?? 'idle'; this.weg = null; this.folgt = null; this.sitz = null; this.aus = false;
+    this.person = s.ctx.people.make({ seed: d.seed, outfit: d.outfit, color: d.color, height: d.height, hat: d.hat, female: d.female, age: d.age }); this.object3d = this.person.object3d; this.object3d.name = 'figur:' + id; s.wurzel.add(this.object3d); this.krumen = [];
+  }
+  get pos() { return this.object3d.position; } get x() { return this.pos.x; } get z() { return this.pos.z; } get y() { return this.pos.y; }
+  play(a, o) { if (!o?.once) this.anim = a; this.person.play(a, o); return this; }
+  say(text, sek = 3) { this.person.say?.(t(text), sek); return this; }
+  lookAt(v) { this.blick = v; this.person.lookAt?.(v); return this; }
+  hold(o, hand) { this.person.hold?.(o, hand); return this; }
+  setSpeed(v) { this.person.setSpeed?.(v); return this; }
+  setVisible(v) { this.aus = !v; this.object3d.visible = v; this.#koerper(v); return this; }
+  update(dt) { /* macht die Szene */ }
+  dreh(zu) { const p = P(zu.pos ?? zu); this.ziel = Math.atan2(-(p.x - this.x), -(p.z - this.z)); return this; }
+  stelle(o) {
+    const s = this.s; this.weg?.ok?.(); this.weg = null; this.sitz = null; let { x, z } = o;
+    if (x == null) return this; if (!o.genau) ({ x, z } = s.frei(x, z, .45)); const y = o.y ?? s.y(x, z); this.object3d.position.set(x, y, z);
+    const p = s.pos; this.heading = o.heading ?? Math.atan2(-(p.x - x), -(p.z - z)); this.ziel = null; this.fest = o.heading; this.object3d.rotation.y = this.heading; this.anim = o.anim ?? this.anim ?? 'idle'; this.person.setSpeed?.(0); this.person.play(this.anim); if (o.hold) this.hold(o.hold); if (o.sichtbar != null) this.setVisible(o.sichtbar); else this.#koerper(!this.aus); return this;
+  }
+  #koerper(an) { const w = this.s.ctx.world; if (this.col) { w.removeCollider(this.col); this.col = null; } if (an && !this.weg && !this.folgt && !this.sitz) this.col = w.addCollider({ type: 'circle', x: this.x, z: this.z, r: .3, y0: this.y - .2, y1: this.y + 1.8, kind: 'person' }); }
+  /** läuft die Punkte ab; ok() am Ende */
+  gehe(pts, speed, ok, o = {}) { this.weg?.ok?.(); this.sitz = null; this.folgt = null; this.weg = { pts: pts.map(P), i: 0, v: speed, ok, o }; this.#koerper(false); this.lookAt(null); this.person.setSpeed?.(speed); }
+  halt() { const w = this.weg; this.weg = null; this.person.setSpeed?.(0); this.person.play(this.anim); this.#koerper(!this.aus); w?.ok?.(); }
+  folge(an, dist = 2.4) { this.weg = null; this.sitz = null; this.folgt = an ? { dist } : null; this.krumen.length = 0; this.#koerper(!an && !this.aus); if (!an) { this.person.setSpeed?.(0); this.person.play(this.anim); } return this; }
+  /** fährt bei v mit; versatz im Fahrzeug, Voreinstellung hinter dem Fahrersitz */
+  mitfahren(v, versatz) { this.weg = null; this.folgt = null; this.sitz = v && { v, o: versatz }; this.#koerper(false); this.person.setSpeed?.(0); if (v) this.person.play('sit'); else { this.person.play(this.anim); } return this; }
+  tick(dt) {
+    const o = this.object3d, s = this.s; if (this.sitz) return this.#sitzen(dt);
+    if (this.folgt) this.#folgen(dt);
+    const w = this.weg; if (w) { const z = w.pts[w.i], dx = z.x - o.position.x, dz = z.z - o.position.z, d = hyp(dx, dz), v = w.warten ? 0 : w.v; if (w.warten !== w.war) { w.war = w.warten; this.person.setSpeed?.(v); if (!v) this.person.play('idle'); }
+      if (v) { this.ziel = d > .05 ? Math.atan2(-dx, -dz) : this.ziel; const l = Math.min(d, v * dt); if (d > .001) { o.position.x += dx / d * l; o.position.z += dz / d * l; } if (d < Math.max(.25, v * dt * 1.2) && ++w.i >= w.pts.length) { if (w.o.heading != null) this.ziel = w.o.heading; if (w.o.anim) this.anim = w.o.anim; this.halt(); } }
+      o.position.y += (s.ctx.world.ground(o.position.x, o.position.z, o.position.y + .2, .7).y - o.position.y) * Math.min(1, dt * 12); }
+    else if (!this.fest && !this.folgt && this.def.wach !== false && !this.ruhig) { const p = s.pos, d = hyp(p.x - this.x, p.z - this.z); if (d < 6 && this.ziel == null && Math.abs(winkel(Math.atan2(-(p.x - this.x), -(p.z - this.z)) - this.heading)) > 1) this.dreh(p); }
+    if (this.ziel != null) { const a = winkel(this.ziel - this.heading); this.heading += a * Math.min(1, dt * 7); if (Math.abs(a) < .03 && !w) this.ziel = null; } o.rotation.y = this.heading;
+    const k = s.ctx.camera.position, fern = (k.x - o.position.x) ** 2 + (k.z - o.position.z) ** 2 > 260 ** 2; o.visible = !this.aus && !fern; if (o.visible) this.person.update?.(dt);
+  }
+  #folgen(dt) {
+    const p = this.s.pos, o = this.object3d.position, K = this.krumen, l = K[K.length - 1], fz = this.s.ctx.player.mode === 'vehicle'; if (!l || hyp(p.x - l.x, p.z - l.z) > .9) K.push({ x: p.x, z: p.z }); const d = hyp(p.x - o.x, p.z - o.z);
+    if (d > 45 && !fz) { const h = this.s.ctx.cam?.yaw ?? this.s.ctx.player.heading, f = this.s.frei(p.x + Math.sin(h) * 7, p.z + Math.cos(h) * 7, .45); o.set(f.x, this.s.y(f.x, f.z), f.z); K.length = 0; return; }
+    let v = 0; while (K.length && hyp(K[0].x - o.x, K[0].z - o.z) < .6) K.shift(); if (K.length && d > this.folgt.dist) { const z = K[0], dx = z.x - o.x, dz = z.z - o.z, n = hyp(dx, dz) || 1; v = klemm((d - this.folgt.dist) * 1.6 + 1, 1.2, 8); o.x += dx / n * Math.min(n, v * dt); o.z += dz / n * Math.min(n, v * dt); this.ziel = Math.atan2(-dx, -dz); }
+    o.y += (this.s.ctx.world.ground(o.x, o.z, o.y + .2, .7).y - o.y) * Math.min(1, dt * 12); const st = v < .1 ? 0 : v < 3 ? 1.6 : 5; if (st !== this.stufe) { this.stufe = st; this.person.setSpeed?.(st ? v : 0); }
+  }
+  #sitzen(dt) { const { v, o } = this.sitz, b = this.object3d; if (!v.object3d) return; (this.hv ??= new this.s.T.Vector3()).set(o?.x ?? v.seat?.x ?? 0, o?.y ?? (v.seat?.y ?? .8), o?.z ?? (v.seat?.z ?? 0) + .42); v.object3d.updateMatrixWorld(); b.position.copy(this.hv.applyMatrix4(v.object3d.matrixWorld)); v.object3d.getWorldQuaternion(b.quaternion); b.visible = !this.aus; this.person.update?.(dt); }
+  bild() { return { x: +this.x.toFixed(2), z: +this.z.toFixed(2), y: +this.y.toFixed(2), heading: +this.heading.toFixed(3), anim: this.anim, genau: true, sichtbar: !this.aus, folgt: !!this.folgt, def: { name: this.def.name, outfit: this.def.outfit, seed: this.def.seed, female: this.def.female, color: this.def.color, hat: this.def.hat, age: this.def.age, height: this.def.height, wach: this.def.wach } }; }
+  dispose() { this.weg = null; if (this.col) this.s.ctx.world.removeCollider(this.col); this.col = null; this.person.dispose?.(); this.object3d.removeFromParent(); }
+}
+
+export class Szene {
+  constructor(sys, kapitel, lauf) {
+    const { ctx } = sys; Object.assign(this, { sys, ctx, kapitel, lauf, T: ctx.THREE, data: lauf.data ??= {}, stopp: null, tot: false, schritt: null, zeit: lauf.zeit ?? 0 });
+    this.figuren = new Map(); this.fahrzeuge = new Map(); this.offen = new Set(); this.ticks = new Set(); this.auf = []; this.koerper = new Set(); this.belohnung = lauf.belohnung ??= []; this.balken = 0; this.v1 = new this.T.Vector3(); this.v2 = new this.T.Vector3();
+    this.wurzel = new this.T.Group(); this.wurzel.name = 'story'; ctx.scene.add(this.wurzel); this.karten = new Karten(ctx, this);
+  }
+  // --- Grundlagen ---------------------------------------------------------------------------------------------
+  get pos() { return this.ctx.player.vehicle?.pos ?? this.ctx.player.pos; } get player() { return this.ctx.player; } get auto() { return this.sys.auto; }
+  weit(p) { p = P(p.pos ?? p); return hyp(this.pos.x - p.x, this.pos.z - p.z); }
+  check() { if (this.stopp) throw this.stopp; }
+  /** Bodenhöhe ohne Dächer */
+  y(x, z) { const w = this.ctx.world; return w.ground(x, z, w.height(x, z) + 2.5, .3).y; }
+  /** Punkt h Meter über dem Boden als [x,y,z] für cut() */
+  p(x, h, z) { return [x, this.y(x, z) + h, z]; }
+  rnd(a = 0, b = 1) { return a + Math.random() * (b - a); }
+  wahl(l) { return l[Math.random() * l.length | 0]; }
+  /** nächster freier Fleck (kein Haus, keine Mauer, kein Wasser) */
+  frei(x, z, r = .45, max = 14) {
+    const w = this.ctx.world, ok = (a, b) => { if (w.buildingAt(a, b) || (w.waterDepth(a, b) > .3)) return false; return !w.collideCircle(a, b, r, this.y(a, b)).hit; }; if (ok(x, z)) return { x, z };
+    for (let d = .8; d < max; d += .8) for (let i = 0, n = Math.ceil(d * 5); i < n; i++) { const a = i / n * 6.283, X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d; if (ok(X, Z)) return { x: X, z: Z }; } return { x, z };
+  }
+  /** Versprechen, das bei Abbruch, Neustart und Überspringen sauber platzt. setup(ok) beginnt und gibt das Aufräumen zurück. hilf = Abkürzung (Überspringen, Selbsttest). */
+  pending(setup, hilf) {
+    if (this.stopp) { const p = Promise.reject(this.stopp); p.catch(still); return p; }
+    const p = new Promise((res, rej) => { let zu = false, auf; const e = { alter: 0, hilf: null }, ende = (f) => { if (zu) return; zu = true; this.offen.delete(e); for (const a of [auf].flat()) try { a?.(); } catch (x) { console.error('[story]', x); } f(); };
+      e.ok = (v) => ende(() => res(v)); e.nein = (err) => ende(() => rej(err)); e.hilf = hilf && (() => hilf(e.ok)); this.offen.add(e); auf = setup(e.ok, e); if (zu) for (const a of [auf].flat()) a?.(); });
+    p.catch(still); return p;
+  }
+  brich(stopp) { this.stopp = stopp; for (const e of [...this.offen]) e.nein(stopp); }
+  /** merkt sich etwas zum Aufräumen; gibt vorzeitiges Aufräumen zurück */
+  merke(f) { this.auf.push(f); return () => { const i = this.auf.indexOf(f); if (i >= 0) { this.auf.splice(i, 1); f(); } }; }
+  raeume(marke = 0) { while (this.auf.length > marke) try { this.auf.pop()(); } catch (e) { console.error('[story] aufräumen', e); } }
+  /** läuft jedes Bild mit, bis zum Kapitelende oder bis zum Aufruf der Rückgabe */
+  tick(f) { this.ticks.add(f); return this.merke(() => this.ticks.delete(f)); }
+  update(dt) {
+    this.zeit += dt; for (const f of [...this.ticks]) try { f(dt); } catch (e) { console.error('[story] tick', e); this.ticks.delete(f); }
+    for (const f of this.figuren.values()) f.tick(dt); this.martin?.update(dt);
+    if (this.auto) for (const e of [...this.offen]) { e.alter += dt; if (e.hilf && e.alter > .35) { e.alter = -2; e.hilf(); } }
+  }
+  // --- Schritte ------------------------------------------------------------------------------------------------
+  async step(id, fn, o = {}) {
+    this.check(); if (this.lauf.schritte.includes(id)) return; const { ctx } = this; this.schritt = id; this.sys.log?.('Schritt ' + id); ctx.bus.emit('story:step', { id, chapter: this.kapitel.id });
+    const bild = this.bild(); let neu = 0, kaputt = 0, hin = null; this.lauf.bild = bild; this.sys.speichere();
+    for (;;) {
+      const marke = this.auf.length;
+      try { hin = await fn(this, { versuch: neu }); this.check(); break; } catch (e) {
+        if (e instanceof Stopp && e.art === 'ende') throw e; this.stopp = null; this.#schrittEnde();
+        if (e instanceof Stopp && e.art === 'weiter') { this.raeume(marke); break; }
+        if (!(e instanceof Stopp)) { console.error(`[story] ${this.kapitel.id}/${id}`, e); if (++kaputt > 1) { this.raeume(marke); ctx.ui.toast('Hier fehlt eine Seite im Buch. Die Geschichte geht auf der nächsten weiter.'); break; } }
+        neu++; if (e.text) ctx.ui.banner('Noch mal', t(e.text), { ms: 2600 }); ctx.audio.play('fail', { vol: .6 }); await schlaf(e.text && !this.auto ? 1500 : 100); await this.#blende(true, 350); this.raeume(marke); await this.stelle(bild); await this.#blende(false, 350); if (this.stopp) throw this.stopp;
+        if (neu >= 3 && !this.auto && await this.#frage('Dritter Anlauf. Käthe würde sagen: Dreimal ist Bremer Recht. Überspringen wäre auch erlaubt.', ['Noch einmal', 'Diesen Schritt überspringen'])) break;
+      }
+    }
+    this.#schrittEnde(); this.lauf.schritte.push(id); this.lauf.zeit = this.zeit; this.lauf.bild = this.bild(); this.sys.speichere(); return hin;
+  }
+  #schrittEnde() { const { ui, map, cam, player } = this.ctx; ui.objective(null); map.clearRoute?.(); ui.hud('story', null); ui.prompt('story', null); ui.prompt('story:skip', null); cam.override(null); player.unlock?.('story'); this.karten.balken(false); this.karten.leer(); this.ctx.input.enabled = true; }
+  /** Momentaufnahme: wer steht wo. Damit klappt „Fortsetzen" mitten im Kapitel. */
+  bild() { const { player, sky } = this.ctx, p = this.pos, r = (v) => +v.toFixed(2); return { player: { x: r(p.x), z: r(p.z), y: r(p.y), heading: r(player.heading ?? 0) }, hour: r(sky.hour ?? 12), weather: sky.weather, npcs: Object.fromEntries([...this.figuren].map(([k, f]) => [k, f.bild()])), autos: [...this.fahrzeuge].filter(([, f]) => f.v?.pos).map(([k, f]) => ({ k, type: f.type, x: r(f.v.pos.x), z: r(f.v.pos.z), heading: r(f.v.heading ?? 0), color: f.o.color, drin: player.vehicle === f.v })) }; }
+  async stelle(b) {
+    if (!b) return; const { player, sky, world } = this.ctx; if (player.mode === 'vehicle') player.exit?.(true); sky.setHour?.(b.hour); if (b.weather) sky.setWeather?.(b.weather); await world.loadAround?.(b.player.x, b.player.z, 700); player.teleport(b.player.x, b.player.z, b.player.heading, b.player.y);
+    for (const [k, n] of Object.entries(b.npcs ?? {})) { const f = this.npc(k, { ...n.def, ...n }); if (n.folgt) f.folge(true); }
+    for (const a of b.autos ?? []) { const v = this.#wagen(a.type, { x: a.x, z: a.z, heading: a.heading, color: a.color }, a.k); if (v && a.drin) player.enter?.(v); }
+  }
+  // --- Figuren -------------------------------------------------------------------------------------------------
+  npc(id, o = {}) { this.check(); let f = this.figuren.get(id); if (!f) { f = new Figur(this, id, o); this.figuren.set(id, f); this.merke(() => { f.dispose(); this.figuren.delete(id); }); if (o.x == null) { const h = this.player.heading ?? 0; o = { ...o, x: this.pos.x - Math.sin(h) * 2.6, z: this.pos.z - Math.cos(h) * 2.6 }; } } f.stelle(o); return f; }
+  weg(id) { const f = this.figuren.get(id); if (f) f.setVisible(false); return f; }
+  /** geht zu Punkten. Ein einzelnes, weites Ziel wird über das Wegenetz geführt. */
+  move(id, pts, o = {}) {
+    const f = this.figuren.get(id) ?? this.npc(id); pts = [pts].flat().map(P); f.setVisible(true); if (pts.length === 1 && !o.direkt && hyp(pts[0].x - f.x, pts[0].z - f.z) > 14) pts = this.route(f, pts[0]);
+    return this.pending((ok) => { f.gehe(pts, o.speed ?? 1.5, ok, o); return () => { if (f.weg?.ok === ok) { f.weg.ok = null; f.halt(); } }; }, (ok) => { const e = pts[pts.length - 1]; f.object3d.position.set(e.x, this.y(e.x, e.z), e.z); if (f.weg) f.weg.i = f.weg.pts.length - 1; ok(); });
+  }
+  route(a, b, mode = 'foot') { a = P(a.pos ?? a); b = P(b.pos ?? b); let r = null; try { r = this.ctx.world.roads.route(a.x, a.z, b.x, b.z, mode); } catch (e) { console.warn('[story] route', e); } return r?.length > 1 ? r : [{ x: a.x, z: a.z }, { x: b.x, z: b.z }]; }
+  follow(id, an = true, dist) { const f = this.figuren.get(id) ?? this.npc(id); f.folge(an, dist); return f; }
+  /** Figur geht voraus und wartet auf dich. zeilen: unterwegs gesprochen, gleichmäßig über den Weg verteilt */
+  lead(id, ziel, o = {}) {
+    const f = this.figuren.get(id) ?? this.npc(id); let pts = [ziel].flat().map(P); if (pts.length === 1) pts = this.route(f, pts[0]); const E = pts[pts.length - 1], L = [...(o.zeilen ?? [])], g = laenge(pts), jede = g / (L.length + 1); let strecke = 0, naechste = jede * .5, lx = f.x, lz = f.z, ruf = 0, da = false; this.objective(o.text ?? `Bleib bei ${f.name}.`);
+    return this.pending((ok) => { f.gehe(pts, o.speed ?? 2.2, () => { da = true; });
+      const a = this.tick((dt) => { const d = this.weit(f); strecke += hyp(f.x - lx, f.z - lz); lx = f.x; lz = f.z; ruf -= dt; if (f.weg) f.weg.warten = d > (o.abstand ?? 13); if (d > 20 && ruf <= 0) { ruf = 14; f.say(this.wahl(o.rufe ?? ['Kommst du?', 'Hier lang!', 'Ich warte. Auffällig.']), 2.5); } if (f.weg?.warten) f.dreh(this.pos); if (L.length && strecke > naechste && d < 16) { naechste += jede; const z = L.shift(); this.#zeile(z, id, false).catch(still); } if (da && d < 9) ok(); });
+      return [a, this.#marke('ziel', () => f, f.name), this.wacht(() => f, o), () => { if (f.weg) { f.weg.ok = null; f.halt(); } }]; }, async (ok) => { await this.#sprung(E); f.object3d.position.set(E.x, this.y(E.x, E.z), E.z); da = true; ok(); });
+  }
+  // --- Sprechen ------------------------------------------------------------------------------------------------
+  /** Untertitel ohne Kameraschnitt; der Spieler darf weiterlaufen */
+  say(id, text, o = {}) { return this.#zeile(typeof text === 'string' || text?.de ? { wer: id, text, ...o } : text, id, false); }
+  #lies(z, id) { if (typeof z === 'string') { const m = /^([a-z]+): /.exec(z); return m && (this.figuren.has(m[1]) || figur(m[1]).voll) ? { wer: m[1], text: z.slice(m[0].length) } : { wer: id, text: z }; } if (Array.isArray(z)) return { wer: z[0], text: z[1], ...z[2] }; if (z.de) return { wer: id, text: z }; return { ...z, wer: z.wer ?? z.who ?? id }; }
+  /** eine Zeile: Stimme, Geste, Untertitel; weiter nach Zeit oder Taste */
+  #zeile(z, id, fest) {
+    const l = this.#lies(z, id), text = t(l.text), f = this.figuren.get(l.wer), def = f?.def ?? figur(l.wer), ich = l.wer === 'du', wer = ich ? this.player.person : f?.person, ms = this.auto ? 60 : l.ms ?? klemm(1100 + text.length * 56, 1700, 8000); let alt = f?.anim;
+    return this.pending((ok) => {
+      let zeit = 0; this.karten.zeile(l.wer, def, text, ms, fest); const n = Math.round(text.length / 3.4); if (!this.auto && def.name && !l.stumm) this.ctx.audio.play('blabla', { pos: def.telefon || ich ? undefined : f?.pos, silben: n, ton: def.ton, tempo: def.tempo, seed: def.seed, telefon: def.telefon, frage: text.endsWith('?'), vol: .5 });
+      if (l.anim) wer?.play?.(l.anim, { once: l.einmal !== false }); else if (fest && !f?.weg && !f?.sitz) wer?.play?.('talk'); if (l.tun) l.tun(this);
+      const a = this.tick((dt) => { zeit += dt * 1000; const i = this.ctx.input; if (zeit > ms || zeit > 260 && !this.ctx.ui.isOpen?.() && (i.pressed('enter') || i.pressed('fire') || fest && (i.pressed('jump') || i.pressed('talk') || i.pressed('use')))) { i.eat('jump'); i.eat('talk'); i.eat('use'); i.eat('enter'); i.eat('fire'); ok(); } });
+      return [a, () => { this.karten.leer(l.wer); if (fest && !f?.weg && !f?.sitz) wer?.play?.(ich ? 'idle' : alt ?? 'idle'); }];
+    });
+  }
+  /** Gespräch mit Blickkontakt. zeilen: 'Text' (Figur spricht), 'du: Text', ['bolle','Text'], {wer,text,anim,tun}. options: ['…'] oder [{text, antwort}] -> Nummer der Wahl */
+  async talk(id, zeilen, o = {}) {
+    this.check(); const f = this.figuren.get(id) ?? (figur(id).telefon ? null : this.npc(id)), { player } = this.ctx; player.lock?.('story'); player.vel?.set?.(0, 0, 0); if (player.vehicle?.controls) Object.assign(player.vehicle.controls, { throttle: 0, brake: 1, steer: 0 }); const hatte = f?.fest;
+    try {
+      if (f) { if (f.weg) f.halt(); f.dreh(this.pos); if (player.mode === 'foot') { this.#dreheSpieler(f); } this.karten.balken(true, .5); this.#gespraech(id); }
+      for (const z of Array.isArray(zeilen) ? zeilen : [zeilen]) { const l = this.#lies(z, id); if (f) this.#blick?.(l.wer, id); await this.#zeile(l, id, true); }
+      if (!o.options?.length) return -1; const op = o.options.map((x) => typeof x === 'string' ? { text: x } : x.de ? { text: x } : x), n = await this.#frage(o.frage ?? null, op.map((x) => x.text), id); const a = op[n]?.antwort; if (a) for (const z of Array.isArray(a) ? a : [a]) { const l = this.#lies(z, id); this.#blick?.(l.wer, id); await this.#zeile(l, id, true); } return n;
+    } finally { if (!o.halten && !this.tot) { this.#blick = null; this.ctx.cam.override(null); this.karten.balken(false); player.unlock?.('story'); f?.lookAt(null); player.person?.lookAt?.(null); if (f && hatte != null) f.ziel = hatte; } }
+  }
+  /** Auswahl ohne Figur im Bild: s.frage('Text', ['A','B']) -> Nummer */
+  frage(text, options, id) { return this.#frage(text, options, id); }
+  #frage(text, options, id) { return this.pending((ok) => { let zu = false; const f = this.figuren.get(id), d = f?.def ?? figur(id); this.ctx.input.unlock?.(); Promise.resolve(this.ctx.ui.dialog({ name: d.name || '', text: text ?? this.karten.letzte ?? '', options, portrait: this.karten.portrait(id, d) })).then((n) => { if (!zu) ok(n < 0 ? 0 : n ?? 0); }); return () => { zu = true; }; }, (ok) => ok(0)); }
+  #dreheSpieler(f) { const { player } = this.ctx, h = Math.atan2(-(f.x - player.pos.x), -(f.z - player.pos.z)); let n = 0; const d = hyp(f.x - player.pos.x, f.z - player.pos.z); if (d < 1.1) { const q = this.frei(f.x + (player.pos.x - f.x) / (d || 1) * 1.5, f.z + (player.pos.z - f.z) / (d || 1) * 1.5, .35, 3); player.teleport(q.x, q.z, h, player.pos.y); } const off = this.tick((dt) => { player.heading += winkel(h - player.heading) * Math.min(1, dt * 9); if (player.object3d) player.object3d.rotation.y = player.heading; if ((n += dt) > .7) off(); }); player.person?.setSpeed?.(0); }
+  #blick = null;
+  /** Kamera über die Schulter; schneidet beim Sprecherwechsel, weicht Wänden aus */
+  #gespraech(id) {
+    const { cam, world, camera } = this.ctx, C = new this.T.Vector3(), L = new this.T.Vector3(), z = new this.T.Vector3(), zl = new this.T.Vector3(), o = new this.T.Vector3(), r = new this.T.Vector3(); let frisch = true, wer = null, t0 = 0, seite = 1;
+    const kopf = (w) => { const f = w === 'du' ? null : this.figuren.get(w) ?? this.figuren.get(id), p = f ? f.pos : this.pos; return { x: p.x, z: p.z, y: p.y + (f ? (f.def.height ?? 1.75) * .9 : 1.56) + (f?.sitz || !f && this.player.vehicle ? .35 : 0) }; };
+    const setze = (w) => { const A = kopf(w), B = w === 'du' ? kopf(this.partner ?? id) : kopf('du'), dx = A.x - B.x, dz = A.z - B.z, d = hyp(dx, dz) || 1, ux = dx / d, uz = dz / d; let best = null;
+      for (const sd of [seite, -seite]) for (const [b, q, h] of [[1.15, .62, .16], [.2, .95, .1], [-.5, 1.5, .15]]) { const x = B.x - ux * b - uz * q * sd, y = Math.max(B.y, A.y - .3) + h, zz = B.z - uz * b + ux * q * sd; o.set(A.x, A.y, A.z); r.set(x - A.x, y - A.y, zz - A.z); const l = r.length(), t = world.raycast(o, r.divideScalar(l), l + .3), g = t ? t.dist : 99; if (!best || g > best.g + .4) best = { x, y, z: zz, g, l }; if (g > l) break; } // freie Schulter suchen
+      if (best.g < best.l) { const k = Math.max(.35, (best.g - .3) / best.l); best.x = A.x + (best.x - A.x) * k; best.y = A.y + (best.y - A.y) * k; best.z = A.z + (best.z - A.z) * k; }
+      z.set(best.x, Math.max(best.y, world.height(best.x, best.z) + .5), best.z); zl.set(A.x + ux * .1 - uz * .18 * seite, A.y - .1, A.z + uz * .1 + ux * .18 * seite); };
+    this.partner = id; this.#blick = (w) => { if (w !== 'du' && this.figuren.has(w)) this.partner = w; const s = w === 'du' || this.figuren.has(w) ? w : wer ?? id; if (s === wer) return; const erst = wer == null; wer = s; setze(s); t0 = 0; if (!erst || C.distanceTo(z) > 12) { if (!erst) { C.copy(z); L.copy(zl); } }
+      const A = kopf(s), B = s === 'du' ? kopf(this.partner) : kopf('du'); const f = this.figuren.get(this.partner); f?.lookAt(this.v1.set(this.pos.x, this.pos.y + 1.55, this.pos.z).clone()); this.player.person?.lookAt?.(new this.T.Vector3(A.x === B.x ? A.x : (s === 'du' ? B : A).x, (s === 'du' ? B : A).y, (s === 'du' ? B : A).z)); if (f && s !== 'du' && !f.fest) f.dreh(this.pos); };
+    cam.override((c, dt) => { if (frisch) { C.copy(c.position); c.getWorldDirection(L); L.multiplyScalar(4).add(C); if (C.distanceTo(z) > 14 || this.auto) { C.copy(z); L.copy(zl); } frisch = false; } t0 += dt; const k = 1 - Math.exp(-dt * 6); C.lerp(z, k); L.lerp(zl, k); c.position.copy(C); c.position.x += Math.sin(t0 * .35) * .05; c.position.y += Math.sin(t0 * .27) * .02; c.lookAt(L); if (Math.abs(c.fov - 44) > .2) { c.fov += (44 - c.fov) * k; c.updateProjectionMatrix(); } });
+    this.camFov ??= this.merke(() => { camera.fov = this.ctx.settings.fov; camera.updateProjectionMatrix(); this.camFov = null; });
+  }
+  // --- Aufgaben ------------------------------------------------------------------------------------------------
+  objective(text) { this.check(); this.ziel = text; this.ctx.ui.objective(text ?? null); }
+  toast(text, o) { this.ctx.ui.toast(text, o); } banner(a, b, o) { this.ctx.ui.banner(a, b, o); }
+  hud(label, value) { this.hudz ??= new Map(); if (label == null) this.hudz.clear(); else if (value == null) this.hudz.delete(label); else this.hudz.set(label, { label, value }); this.ctx.ui.hud('story', this.hudz.size ? [...this.hudz.values()] : null); }
+  sound(n, o) { return this.ctx.audio.play(n, o); } loop(n, o) { const h = this.ctx.audio.play(n, { ...o, loop: true }); return { ...h, stop: this.merke(() => h?.stop?.()), setPos: h?.setPos?.bind(h) ?? still, setVolume: h?.setVolume?.bind(h) ?? still }; }
+  marker(id, m) { const k = 'story:' + id; this.ctx.ui.marker(k, m && { color: GOLD, y: this.y(m.x, m.z), ...m }); if (m) this.merke(() => this.ctx.ui.marker(k, null)); }
+  /** Marke, die einem Punkt oder einer Figur folgt, dazu Route bei weiten Zielen */
+  #marke(id, wo, label, o = {}) {
+    const { ui, map } = this.ctx, k = 'story:' + id; let n = 0, rx = 1e9, rz = 0, weg = false; const setz = () => { const p = P(wo().pos ?? wo()); ui.marker(k, { x: p.x, y: p.y ?? this.y(p.x, p.z), z: p.z, label, color: o.color ?? GOLD, icon: o.icon ?? 'story' }); if (o.route !== false) { const d = this.weit(p); if (d > 70 && hyp(p.x - rx, p.z - rz) > 25) { map.setRoute?.(p.x, p.z, { label }); rx = p.x; rz = p.z; weg = true; } else if (d < 25 && weg) { map.clearRoute?.(); weg = false; rx = 1e9; } } }; setz();
+    const a = this.tick((dt) => { if ((n += dt) > .2) { n = 0; setz(); } }); return () => { a(); ui.marker(k, null); if (weg) map.clearRoute?.(); };
+  }
+  /** goldener Ring am Boden */
+  #ring(x, z, r, y) { const T = this.T, g = new T.RingGeometry(r * .86, r, 48).rotateX(-Math.PI / 2), m = new T.Mesh(g, new T.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: .7, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 })); const s = Math.max(3, r); const h = [[s, 0], [-s, 0], [0, s], [0, -s], [0, 0]].map(([a, b]) => this.y(x + a * .7, z + b * .7)); m.position.set(x, (y ?? Math.min(Math.max(...h), h[4] + .5)) + .06, z); this.wurzel.add(m); let n = 0; const a = this.tick((dt) => { n += dt; const k = 1 + .05 * Math.sin(n * 3); m.scale.set(k, 1, k); m.material.opacity = .45 + .25 * Math.sin(n * 3); }); return () => { a(); m.removeFromParent(); g.dispose(); m.material.dispose(); }; }
+  /** Wacht über Abschweifungen: erst freundlich erinnern, dann Abkürzung anbieten. Nie eine Sackgasse. */
+  wacht(ziel, o = {}) {
+    let best = 1e9, seit = 0, mal = 0; const { ui, input } = this.ctx, spr = [o.erinnerung ?? ERINNERUNG].flat(), taste = () => ui.prompt('story:skip', '[N] Abkürzung nehmen', { key: 'skip', label: 'Abkürzung nehmen' });
+    const a = this.tick((dt) => { if (this.ctx.minigames?.active || ui.isOpen?.() || this.player.locked) { return; } const z = ziel(); if (!z) return; const d = this.weit(z); if (d < best - 3) { best = d; seit = 0; } seit += dt; if (seit > [45, 60, 90, 120][Math.min(3, mal)]) { seit = 0; best = d; mal++; ui.toast(spr[(mal - 1) % spr.length], { icon: 'story' }); this.ctx.audio.play('chime', { vol: .3 }); if (mal >= 2) taste(); } if (mal >= 2 && input.keysTyped?.includes('KeyN')) { mal = 0; ui.prompt('story:skip', null); const e = [...this.offen].reverse().find((x) => x.hilf); e?.hilf(); } });
+    return () => { a(); ui.prompt('story:skip', null); };
+  }
+  async #sprung(p, d = 0) { if (this.player.locked && !this.auto) return; if (!this.auto) await this.#blende(true, 250); const h = this.player.heading ?? 0; await this.ctx.world.loadAround?.(p.x, p.z, 400); const v = this.player.vehicle, q = this.frei(p.x + Math.sin(h) * d, p.z + Math.cos(h) * d, .4); if (v?.pos) stelleWagen(v, q.x, q.z, v.heading, (this.ctx.world.waterLevel(q.x, q.z) ?? this.y(q.x, q.z)) + .3); else this.player.teleport(q.x, q.z, h); if (!this.auto) await this.#blende(false, 250); }
+  /** versetzt den Spieler mit Blende */
+  async teleport(x, z, h = 0, o = {}) { this.check(); if (!o.hart) await this.fade(true); if (this.player.mode === 'vehicle') this.player.exit?.(true); await this.ctx.world.loadAround?.(x, z, 600); this.player.teleport(x, z, h, o.y); if (this.ctx.cam) this.ctx.cam.yaw = h; if (!o.hart) await this.fade(false); this.check(); }
+  /** wartet, bis man die Figur anspricht (E), zu Fuß oder langsam im Fahrzeug */
+  approach(id, text, o = {}) {
+    const f = this.figuren.get(id) ?? this.npc(id), { interact, input, ui } = this.ctx; this.objective(text ?? `Sprich mit ${f.name}.`); if (o.ruf) f.say(o.ruf, 4); let pr = false;
+    return this.pending((ok) => { const off = interact.add({ object3d: f.object3d, x: f.x, z: f.z, r: o.r ?? 2.8, key: 'talk', prio: 3, label: { de: o.label ?? `Mit ${f.name} reden` }, action: () => ok() });
+      const a = this.tick(() => { const v = this.player.vehicle, nah = v && this.weit(f) < 7 && Math.abs(v.speed ?? 0) < 3; if (nah !== pr) { pr = nah; ui.prompt('story', nah ? `[${t(input.label('talk'))}] Mit ${f.name} reden` : null, { key: 'talk', label: `Mit ${f.name} reden` }); } if (nah && input.pressed('talk')) { input.eat('talk'); ok(); } });
+      return [off, a, this.#marke('ziel', () => f, o.marke ?? f.name), this.wacht(() => f, o), () => ui.prompt('story', null)]; }, async (ok) => { await this.#sprung(f, 1.6); ok(); });
+  }
+  /** Ziel erreichen. {x,z,r,label,text,vehicle: true|Typ|Fahrzeug, y?} */
+  goto(o) {
+    o = Array.isArray(o) ? P(o) : o; const r = o.r ?? (o.vehicle ? 7 : 4); let lange = 0; this.objective(o.text ?? (o.label ? `Geh zu: ${t(o.label)}` : 'Geh zur Markierung.')); const passt = () => { const v = this.player.vehicle; return !o.vehicle || v && (o.vehicle === true || o.vehicle === v || o.vehicle === v.type); };
+    return this.pending((ok) => { let hin = 0; const a = this.tick((dt) => { const d = this.weit(o); if (d < r && passt()) return ok(); if (d < r && !passt() && (hin -= dt) <= 0) { hin = 9; this.ctx.ui.toast('Bitte mit Fahrzeug. Zu Fuß zählt hier nicht, das ist wie beim Autokino.'); } if (!o.fest && d < r + 16 && passt()) { if ((lange += dt) > 40) ok(); } }); return [a, o.ring === false ? null : this.#ring(o.x, o.z, r, o.y), this.#marke('ziel', () => o, o.label ?? 'Ziel'), this.wacht(() => o, o)]; }, async (ok) => { await this.#sprung(o); ok(); });
+  }
+  /** etwas an einer Stelle benutzen (F). mal: wie oft, jedes Mal ruft bei(n) */
+  use(o) {
+    const { interact } = this.ctx; let n = 0; const y = o.y ?? this.y(o.x, o.z); this.objective(o.text ?? t(o.label)); const setz = (ok) => { n++; o.bei?.(n); if (n >= (o.mal ?? 1)) ok(); };
+    return this.pending((ok) => [interact.add({ x: o.x, z: o.z, y, r: o.r ?? 2.4, prio: 4, key: o.key ?? 'use', label: () => t(o.label) + (o.mal > 1 ? ` (${n}/${o.mal})` : ''), action: () => setz(ok) }), o.marke === false ? null : this.#marke('ziel', () => ({ x: o.x, y: y, z: o.z }), t(o.marke ?? o.label)), this.wacht(() => o, o)], async (ok) => { await this.#sprung(o, .8); while (n < (o.mal ?? 1)) setz(ok); });
+  }
+  /** Dinge einsammeln. items: [{x,z,y?,label,mesh?,text?,wer?}], o: {reihenfolge, passt(item, n), falsch(item, n), bei(item, n), marken:false, still (kein neues Ziel), bis: () => bool (vorzeitig fertig), zaehler, stand(n) -> Anzeige} */
+  collect(items, text, o = {}) {
+    const T = this.T, L = items.map((i, k) => ({ ...P(i), ...i, k })), n = L.length, da = []; if (!o.still) this.objective(text ?? 'Sammle alles ein.'); const auf = [];
+    return this.pending((ok) => {
+      for (const it of L) { const f = it.genau || it.y != null ? it : this.frei(it.x, it.z, .3); it.x = f.x; it.z = f.z; const y = it.y ?? this.y(it.x, it.z); it.o = it.mesh ?? requisit(T, 'blatt'); it.eigen = !!it.o.parent; if (!it.eigen) { it.o.position.set(it.x, y + (it.hoch ?? .55), it.z); this.wurzel.add(it.o); } it.basis = it.o.position.y; it.y = y; it.schein = this.#ring(it.x, it.z, .5, y); if (n <= 8 && o.marken !== false) this.#markeEin('s' + it.k, it, it.label); auf.push(() => this.ctx.ui.marker('story:s' + it.k, null)); }
+      const zaehl = () => this.hud(t(o.zaehler ?? 'Gefunden'), o.stand?.(da.length) ?? `${da.length}/${n}`); zaehl(); let zt = 0, sperre = 0;
+      const nimm = (it) => { if (o.reihenfolge && it.k !== da.length || o.passt && !o.passt(it, da.length)) { if (sperre <= 0) { sperre = 2.2; o.falsch?.(it, da.length); this.ctx.audio.play('fail', { vol: .4 }); } return; } it.weg = true; da.push(it); it.schein(); this.ctx.ui.marker('story:s' + it.k, null); this.ctx.audio.play('pickup', { pos: it.o.position }); zaehl(); const o3 = it.o; let k = 0; const w = this.tick((dt) => { k += dt * 3.2; o3.position.y += dt * 2.2; o3.scale.setScalar(Math.max(.01, 1 - k)); o3.rotation.y += dt * 12; if (k >= 1) { o3.removeFromParent(); w(); } }); if (it.text) this.#zeile({ wer: it.wer ?? 'du', text: it.text }, 'du', false).catch(still); else if (it.label) this.ctx.ui.toast(it.label); o.bei?.(it, da.length); if (da.length === n) setTimeout(ok, 350); };
+      this.griff = nimm; const a = this.tick((dt) => { zt += dt; sperre -= dt; const p = this.pos, fz = !!this.player.vehicle; for (const it of L) if (!it.weg) { if (!it.eigen) { it.o.position.y = it.basis + Math.sin(zt * 2.4 + it.k) * .08; it.o.rotation.y = zt * 1.4 + it.k; } if (hyp(p.x - it.x, p.z - it.z) < (it.r ?? (fz ? 3.2 : 1.5)) && Math.abs(p.y - it.y) < 3.5) nimm(it); } if (o.bis?.()) ok(); });
+      return [a, o.still ? null : this.wacht(() => L.filter((i) => !i.weg).sort((x, z) => this.weit(x) - this.weit(z))[0], o), () => { for (const it of L) if (!it.weg) { it.schein(); it.o.removeFromParent(); } for (const f of auf) f(); this.hud(t(o.zaehler ?? 'Gefunden'), null); }];
+    }, o.still ? null : async () => { for (let k = 0; k < n * n && da.length < n; k++) { const it = L[k % n]; if (!it.weg) this.griff(it); } }).then(() => da);
+  }
+  #markeEin(id, p, label) { this.ctx.ui.marker('story:' + id, { x: p.x, y: p.y ?? this.y(p.x, p.z), z: p.z, label, color: GOLD, icon: 'collect' }); }
+  /** Fahrzeug hinstellen und auf das Einsteigen warten (warten:false: nur hinstellen). Gibt das Fahrzeug zurück (null, wenn es keine gibt). */
+  async vehicle(type, o = {}) {
+    this.check(); const v = this.#wagen(type, o, o.key ?? type); if (!v) { this.sys.log?.('kein Fahrzeug ' + type); return null; } if (o.warten === false || this.player.vehicle === v) return v; const name = t(o.label ?? 'Fahrzeug'); this.objective(o.text ?? `Steig ein: ${name}`);
+    await this.pending((ok) => [this.tick(() => { if (this.player.vehicle === v) ok(); }), this.#marke('ziel', () => v, name), this.wacht(() => v, o)], async (ok) => { if (!this.player.vehicle) { await this.#sprung(v, 1.5); this.player.enter?.(v); } ok(); }); return v;
+  }
+  #wagen(type, o, key) {
+    const { vehicles, world } = this.ctx; let e = this.fahrzeuge.get(key); if (e && e.v && vehicles.list?.includes && !vehicles.list.includes(e.v)) { this.fahrzeuge.delete(key); e = null; }
+    if (e) { if (o.x != null && this.player.vehicle !== e.v) stelleWagen(e.v, o.x, o.z, o.heading, o.y ?? this.y(o.x, o.z) + .3); return e.v; }
+    let v = null; const p = o.x != null ? o : { x: this.pos.x + 3, z: this.pos.z }, w = world.waterLevel(p.x, p.z), q = w != null || o.genau ? p : this.frei(p.x, p.z, 1.2, 10); try { v = vehicles.spawn(type, q.x, q.z, o.heading ?? 0, { temp: true, color: o.color, y: o.y, driver: o.driver }); } catch (x) { console.error('[story] Fahrzeug', type, x); }
+    if (!v) return null; this.fahrzeuge.set(key, { v, type, o }); this.merke(() => { this.fahrzeuge.delete(key); if (o.behalten) return; if (this.player.vehicle === v) { if (this.tot && !o.abgeben) return; this.player.exit?.(true); } vehicles.remove?.(v); }); return v;
+  }
+  /** Minispiel in der Geschichte. {medal: 0..3, text, wer, danach: {verloren, geschafft}} */
+  async game(id, o = {}) {
+    this.check(); const { minigames: M } = this.ctx, spec = M.byId?.[id], soll = o.medal ?? 0; if (!spec) { this.sys.log?.('Minispiel fehlt: ' + id); await this.say('du', 'Das machen wir ein andermal. Der Aufbau ist noch nicht da.'); return { score: null, medal: soll, fehlt: true }; }
+    let v = 0; for (;;) {
+      if (this.player.mode === 'vehicle') this.player.exit?.(true); this.objective(null); if (!this.auto && !this.ctx.query.has('test')) { const ja = await this.pending((ok) => { this.ctx.input.unlock?.(); return this.karten.spiel(spec, soll, v, ok, M); }); if (!ja && v) return { score: null, medal: 0, skipped: true }; }
+      await this.until(() => !M.active, { timeout: 30 }); const her = this.#raeumBuehne(); try { const lauf = M.start(id, { story: true, stay: o.stay }); if (this.auto) this.#spieleSelbst(M, spec); let res = await this.pending((ok) => { let zu = false; Promise.resolve(lauf).then((r) => { if (!zu) ok(r); }); return () => { zu = true; if (M.active?.spec?.id === id) M.quit?.(); }; });
+      this.check(); her(); res ??= { failed: true, medal: 0 }; const m = res.failed ? 0 : res.medal ?? 1; if (!res.failed && m >= soll) { if (o.geschafft) await this.say(o.wer ?? 'du', o.geschafft); return res; }
+      v++; const n = await this.#frage(res.quit ? 'Kurz durchatmen?' : t(o.verloren ?? (res.failed ? 'Das war nichts. Kommt vor. Martin hat es auch gesehen.' : 'Schon gut. Aber noch nicht gut genug.')), ['Noch mal', v > 1 || res.quit ? 'Überspringen, ich habe ein Leben' : 'Lieber überspringen'], o.wer); if (n === 1) return { ...res, medal: 0, skipped: true }; } finally { her(); }
+    }
+  }
+  /** Während eines Minispiels verschwinden Kulisse, Figuren und ihre Körper; Rückgabe stellt alles wieder hin */
+  #raeumBuehne() { const { world, vehicles } = this.ctx, F = [...this.figuren.values()].filter((f) => !f.aus), K = [...this.koerper], m = this.martin && !this.martin.aus; for (const f of F) f.setVisible(false); for (const k of K) world.removeCollider(k); this.wurzel.visible = false; const A = [...this.fahrzeuge].filter(([, e]) => e.v?.object3d).map(([, e]) => [e.v, e.v.pos.clone(), e.v.heading]); for (const [v] of A) v.object3d.visible = false; let da = false; return () => { if (da) return; da = true; this.wurzel.visible = true; for (const f of F) if (this.figuren.has(f.id)) f.setVisible(true); for (const k of K) if (this.koerper.has(k)) world.addCollider(k); for (const [v] of A) if (vehicles.list?.includes?.(v) ?? true) v.object3d.visible = true; if (m) this.martin?.setVisible(true); }; }
+  async #spieleSelbst(M, spec) { for (let i = 0; i < 400; i++) { await schlaf(50); const g = M.active; if (g?.running) { await schlaf(300); const m = spec.score?.medals; g.finish(m ? m[m.length - 1] : 1); return; } } }
+  /** wartet auf fn() und beendet dann das andere Warten p (Ziel, Sammeln …). hilf: Abkürzung */
+  async bisOder(fn, p, hilf) { const l = [...this.offen].filter((e) => !e.neben), mein = l[l.length - 1]; if (mein) mein.neben = true; try { await this.pending((ok, e) => { e.neben = true; return this.tick(() => { if (fn()) ok(); }); }, async (ok) => { await hilf?.(); ok(); }); } finally { if (mein && this.offen.has(mein)) mein.ok(false); } return p; }
+  /** Zurufe unterwegs, je einmal: [{x,z,r?,wer,text,tun?}] -> beenden() */
+  unterwegs(l) { const L = l.map((p) => ({ r: 22, ...p })); let frei = 0; return this.tick((dt) => { if ((frei -= dt) > 0 || this.player.locked) return; for (const p of L) if (!p.da && this.weit(p) < p.r) { p.da = true; p.tun?.(this); if (p.text) { frei = 1.6 + t(p.text).length * .05; this.say(p.wer ?? 'navi', p.text).catch(still); } break; } }); }
+  /** nächster Punkt auf einer Straße: {x,z,heading} */
+  strasse(x, z, fuss) { const r = this.ctx.world.roads.nearest(x, z, 60, fuss ? undefined : (e) => e.c <= 6); return r ? { x: r.x, z: r.z, heading: r.heading } : { x, z, heading: 0 }; }
+  /** Wand suchen: Strahl von (x,z) in Richtung (dx,dz) -> {x,z,nx,nz,heading (Blick zur Wand)} */
+  wand(x, z, dx, dz, max = 30, h = 1.3) { const l = hyp(dx, dz) || 1, r = this.ctx.world.raycast(new this.T.Vector3(x, this.y(x, z) + h, z), new this.T.Vector3(dx / l, 0, dz / l), max, { noTerrain: true }); let nx = -dx / l, nz = -dz / l; const d = r?.dist ?? max * .5, X = x + dx / l * d, Z = z + dz / l * d; if (r?.collider?.pts) { const p = r.collider.pts; let b = 1e9; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) { const ex = p[i] - p[j], ez = p[i + 1] - p[j + 1], q = hyp(ex, ez) || 1, u = klemm(((X - p[j]) * ex + (Z - p[j + 1]) * ez) / q / q, 0, 1), e = hyp(X - p[j] - ex * u, Z - p[j + 1] - ez * u); if (e < b) { b = e; nx = -ez / q; nz = ex / q; } } if (nx * dx + nz * dz > 0) { nx = -nx; nz = -nz; } } return { x: X, z: Z, nx, nz, heading: Math.atan2(nx, nz), treffer: !!r }; }
+  /** Schaustück groß über dem Bild: el = Element oder (canvasKontext, w, h) => zeichnen; zeilen wie talk. */
+  async zeige(el, zeilen, o = {}) { this.check(); this.player.lock?.('story'); const zu = this.karten.schau(el, o); try { for (const z of [zeilen].flat()) await this.#zeile(z, o.wer ?? 'du', true); } finally { zu(); if (!this.tot) this.player.unlock?.('story'); } }
+  /** wartet auf eine Bedingung -> true, nach timeout s -> false */
+  until(fn, o = {}) { let n = 0; if (o.text) this.objective(o.text); return this.pending((ok) => this.tick((dt) => { n += dt; let r = false; try { r = fn(); } catch (e) { console.error('[story] until', e); r = true; } if (r) ok(true); else if (o.timeout && n > o.timeout || this.auto && n > 6) ok(false); }), o.hilf && (async (ok) => { await o.hilf(); ok(true); })); }
+  wait(sek) { let n = this.auto ? Math.min(sek, .05) : sek; return this.pending((ok) => this.tick((dt) => { if ((n -= dt) <= 0) ok(); })); }
+  /** Frist mit Anzeige; ruft bei 0 auf (Voreinstellung: Schritt neu). Rückgabe hält sie an. */
+  frist(sek, text, bei) { let n = sek; const off = this.tick((dt) => { if (this.player.locked) return; n -= dt; this.hud('Zeit', n > 0 ? Math.ceil(n) + ' s' : '0 s'); if (n <= 0) { aus(); (bei ?? (() => this.fail(text)))(); } }), aus = () => { off(); this.hud('Zeit', null); }; return aus; }
+  chase(o) { return jagd(this, o); } shadow(o) { return beschatten(this, o); } gates(l, o) { return tore(this, l, o); } kick(o) { return starter(this, o); }
+  /** Schritt neu starten. Bricht alles Wartende im Schritt ab; in der eigenen Funktion mit `return s.fail(...)` benutzen. */
+  fail(text) { const e = new Stopp('neu', text); this.brich(e); const p = Promise.reject(e); p.catch(still); return p; }
+  // --- Bild und Umgebung ---------------------------------------------------------------------------------------
+  /** Kamerafahrt mit Balken. [{pos, look, ms, name?, text?, fov?, hart?, bis?: {pos, look}, tun?}]; Taste = nächste Einstellung, Esc = ganze Szene überspringen */
+  async cut(l) {
+    this.check(); const { cam, player, input } = this.ctx, T = this.T, A = new T.Vector3(), B = new T.Vector3(), a = new T.Vector3(), b = new T.Vector3(), C = new T.Vector3(), L = new T.Vector3(); let k = 0, dauer = 1, fov = 50, aus = false; player.lock?.('story'); this.karten.balken(true, 1, true);
+    const glatt = (x) => x * x * (3 - 2 * x); cam.override((c, dt) => { k = Math.min(1, k + dt / dauer); const e = glatt(k); C.lerpVectors(A, B, e); L.lerpVectors(a, b, e); c.position.copy(C); const u = this.ctx.world.height(C.x, C.z) + .25; if (c.position.y < u) c.position.y = u; c.lookAt(L); if (c.fov !== fov) { c.fov = fov; c.updateProjectionMatrix(); } }); this.camFov ??= this.merke(() => { this.ctx.camera.fov = this.ctx.settings.fov; this.ctx.camera.updateProjectionMatrix(); this.camFov = null; });
+    const raus = this.tick(() => { if (input.pressed('pause') || input.pressed('cancel')) { input.eat('pause'); input.eat('cancel'); aus = true; } }); let erst = true;
+    try { for (const s of l) { if (aus) { s.tun?.(this); continue; } const v = (x) => Array.isArray(x) ? x : [x.x, x.y ?? this.y(x.x, x.z) + 1.5, x.z], pos = v(s.pos), look = v(s.look.pos ?? s.look); if (erst || s.hart !== false) { A.set(...pos); a.set(...look); B.set(...v(s.bis?.pos ?? pos)); b.set(...v(s.bis?.look ?? look)); if (!s.bis) { B.lerp(b, .06); } } else { A.copy(C); a.copy(L); B.set(...pos); b.set(...look); } erst = false; k = 0; dauer = Math.max(.1, (s.ms ?? 3000) / 1000); fov = s.fov ?? 48; s.tun?.(this); const text = s.text && t(s.text), ms = this.auto ? 60 : s.ms ?? klemm(1100 + (text?.length ?? 0) * 56, 2200, 8000);
+      if (text) await this.pending((ok) => { let zu = false; this.#zeile({ wer: s.name ?? s.wer ?? '', text, ms, anim: s.anim }, '', true).then(ok, still); const q = this.tick(() => { if (aus && !zu) { zu = true; ok(); } }); return q; }); else { let n = 0; await this.pending((ok) => this.tick((dt) => { n += dt * 1000; if (n > ms || aus || n > 300 && (input.pressed('jump') || input.pressed('enter') || input.pressed('fire'))) ok(); })); } } }
+    finally { raus(); if (!this.tot) { this.karten.leer(); this.karten.balken(false); cam.override(null); player.unlock?.('story'); } }
+  }
+  #blende(an, ms = 400) { return Promise.race([Promise.resolve(this.ctx.ui.fade(an, this.auto ? 1 : ms)), schlaf(ms + 600)]); }
+  async fade(an, ms) { this.check(); this.dunkel = an; await this.#blende(an, ms); this.check(); }
+  /** Uhrzeit; mit ms als Zeitraffer */
+  async hour(h, o = {}) { this.check(); const { sky } = this.ctx; if (!o.ms || this.auto) { sky.setHour?.(h); return; } const a = sky.hour, d = ((h - a) % 24 + 24) % 24; let n = 0; await this.pending((ok) => this.tick((dt) => { n = Math.min(1, n + dt * 1000 / o.ms); sky.setHour?.((a + d * n * n * (3 - 2 * n)) % 24); if (n >= 1) ok(); })); }
+  weather(w) { this.check(); this.ctx.sky.setWeather?.(w); }
+  /** fügt ein Objekt in die Szene ein: spawn(mesh, {x,z,y?,heading?,hoch?}) */
+  spawn(o3, o) { this.check(); if (o) { o3.position.set(o.x, (o.y ?? this.y(o.x, o.z)) + (o.hoch ?? 0), o.z); if (o.heading != null) o3.rotation.y = o.heading; } if (!o3.parent) this.wurzel.add(o3); this.merke(() => { o3.removeFromParent(); o3.traverse?.((c) => { if (c.geometry && !c.geometry.userData?.shared) c.geometry.dispose(); }); }); return o3; }
+  collider(c) { const k = this.ctx.world.addCollider(c); this.koerper.add(k); return this.merke(() => { this.koerper.delete(k); this.ctx.world.removeCollider(k); }); }
+  /** Requisite: 'koffer','blatt','these','tuete','kaffee','plakat','letter','laterne','hammer','kegel','imbiss','tisch','stuhl','schirm','kiste','leiter' … */
+  prop(art, o) { return requisit(this.T, art, o); }
+  /** Martin. Zweiter Aufruf versetzt ihn. {x,z,y?,heading,path:[{x,z,y?}],speed,mode:'gehen'|'schwimmen'|'fliegen',paper:true,loop} -> {fertig: Promise, fliege(), rufe(), papier(b), setVisible(b)} */
+  swan(o = {}) { this.check(); if (!this.martin) { const m = this.martin = new Schwan(this); this.merke(() => { m.dispose(); this.martin = null; }); } return this.martin.setze(o); }
+  reward(o) {
+    this.check(); const { save, ui, bus, audio, shop } = this.ctx; if (o.money) save.addMoney(o.money, 'story'); if (o.vehicle) { const g = save.get('fahrzeuge', []); if (!g.includes(o.vehicle)) save.set('fahrzeuge', [...g, o.vehicle]); try { shop?.unlock?.(o.vehicle); } catch (e) { console.error('[story] shop', e); } }
+    const z = [o.text && t(o.text), o.money && `+ ${o.money} €`].filter(Boolean); if (!this.belohnung.includes(z[0])) this.belohnung.push(...z); bus.emit('story:reward', { ...o, chapter: this.kapitel.id }); ui.banner(o.titel ?? 'Bekommen', z.join(' · '), { ms: 3200 }); audio.play(o.vehicle ? 'fanfare' : 'coin');
+  }
+  /** Ende: alles weg, Kamera, Balken, Sperren zurück */
+  dispose() { this.tot = true; this.brich(new Stopp('ende')); this.#blick = null; this.raeume(); this.ticks.clear(); this.stopp = null; try { this.#schrittEnde(); } finally { this.stopp = new Stopp('ende'); } if (this.dunkel) this.ctx.ui.fade(false, 300); this.karten.dispose(); this.wurzel.removeFromParent(); }
+}
+/** Fahrzeug versetzen, egal wie es gebaut ist */
+export function stelleWagen(v, x, z, h, y) { if (v.place) v.place(x, z, h ?? v.heading, y); else if (v.teleport) v.teleport(x, z, h ?? v.heading, y); else { v.pos.set(x, y, z); if (h != null) v.heading = h; v.vel?.set?.(0, 0, 0); } }
+export const schlaf = (ms) => new Promise((r) => setTimeout(r, ms));
+export const laenge = (p) => { let l = 0; for (let i = 1; i < p.length; i++) l += hyp(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z); return l; };

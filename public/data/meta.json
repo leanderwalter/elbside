@@ -1,0 +1,40 @@
+{
+ "attribution": [
+  "Geobasisdaten © GeoBasis-DE / LVermGeo ST, dl-de/by-2-0 (DGM1, DOM1, LoD2, DOP), Daten verändert",
+  "© OpenStreetMap-Mitwirkende, ODbL 1.0"
+ ],
+ "generated": "2026-12-23",
+ "bounds": {
+  "x0": -5120,
+  "x1": 5120,
+  "z0": -4096,
+  "z1": 3584,
+  "tile": 512
+ },
+ "origin": {
+  "lat": 51.8664,
+  "lon": 12.6436,
+  "y0": 64.0
+ },
+ "terrain": {
+  "nx": 2561,
+  "nz": 1921,
+  "step": 4,
+  "unit": 0.01
+ },
+ "elbeY": 0.94,
+ "heightRange": [
+  -3.06,
+  67.11
+ ],
+ "counts": {
+  "water": {
+   "river": 1,
+   "lake": 22,
+   "pond": 101,
+   "stream": 1747
+  },
+  "waterBodies": 1871,
+  "riverPoints": 485
+ }
+}

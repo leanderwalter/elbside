@@ -1,7 +1,313 @@
-// Platzhalter-Gelände (wird ersetzt): grobes Netz mit Luftbild.
-import { X0, Z0, TILE, NTX, NTZ } from '../core/geo.js';
-export default { id: 'terrain', async init({ THREE, scene, world }) {
-  const tex = await new THREE.TextureLoader().loadAsync('data/ortho.webp').catch(() => null); if (tex) { tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.flipY = false; }
-  const m = new THREE.MeshStandardMaterial({ map: tex, color: tex ? '#fff' : '#7f9b5a', roughness: 1 }), N = 32;
-  for (let i = 0; i < NTX; i++) for (let j = 0; j < NTZ; j++) { const g = new THREE.PlaneGeometry(TILE, TILE, N, N).rotateX(-Math.PI / 2), p = g.attributes.position, u = g.attributes.uv, ox = X0 + (i + .5) * TILE, oz = Z0 + (j + .5) * TILE; for (let k = 0; k < p.count; k++) { const x = p.getX(k) + ox, z = p.getZ(k) + oz; p.setXYZ(k, x, world.height(x, z), z); u.setXY(k, (x - X0) / TILE / NTX, (z - Z0) / TILE / NTZ); } g.computeVertexNormals(); const q = new THREE.Mesh(g, m); q.receiveShadow = true; scene.add(q); }
-} };
+// Gelände: 300 Kacheln (512 m) in einem einzigen BatchedMesh, Stufen 4/8/16/32/64 m mit gleitendem Übergang und Schürzen,
+// dazu ein gespiegelter Rand bis zum Horizont. Ein Material: Luftbild als Grundfarbe, nah prozeduraler Belag je Bodenklasse.
+// Nässe, Schnee, Nebel und Schattenkaskade kommen zentral aus gfx/welt.js. Für andere: ctx.terrain.{ u (Uniforms), boden (Normale xz, Höhe über Wasser, Mulden), detail (Textur-Feld), lv (Wasserspiegel je Knoten) }.
+import { X0, X1, Z0, Z1, TILE, NTX, NTZ } from '../core/geo.js';
+import { U } from '../gfx/welt.js';
+
+const W = 2561, H = 1921, STEP = 4, N0 = 128, STUFEN = 5;
+const RAUSCH = 8, SCHICHTEN = 9; // Schicht 8 des Textur-Feldes = vier Rauschfelder
+// Reichweite je Stufe in m (nächster Punkt der Kachel), Belag-Sichtweite, Halme
+const GUETE = [
+  { r: [200, 600, 1500, 3600], nah: [25, 150], aniso: 2, halme: 0, ring: 0 },
+  { r: [320, 900, 2200, 4600], nah: [45, 260], aniso: 4, halme: 170, ring: 9 },
+  { r: [420, 1200, 2800, 5200], nah: [70, 380], aniso: 8, halme: 230, ring: 11 },
+];
+// Bodenklassen: Schicht, Kachelgröße (m), Farbe A, Farbe B, Fotoanteil nah, Rauheit, Normale, gegen Wiederholung drehen, Kontrast, Farbwechsel, Halmhöhe (m)
+const KL = [
+  [0, 2.6, '#74874a', '#a0965a', .42, 1, .75, 1, .8, 1, .3],       // 0 Wiese
+  [1, 4.4, '#93795a', '#a99468', .62, 1, 1, 0, .9, .8, 0],          // 1 Acker
+  [2, 2.8, '#6b5a3e', '#5b6238', .3, 1, .8, 1, .9, 1, .2],          // 2 Wald
+  [0, 2.2, '#748a4b', '#988f5c', .36, 1, .65, 1, .75, .9, .13],     // 3 Garten
+  [3, 1.7, '#a79c89', '#8d8577', .3, .95, .8, 1, .75, .8, 0],       // 4 Schotter
+  [4, 3.1, '#d2c096', '#bda980', .35, 1, .7, 1, .8, .7, 0],         // 5 Sand
+  [5, 4.0, '#b1a593', '#a0958a', .1, .88, .7, 0, .85, .55, 0],      // 6 Pflaster
+  [6, 3.4, '#77777a', '#68696c', .12, .92, .6, 1, .7, .7, 0],       // 7 Asphalt
+  [4, 3.1, '#6e6549', '#565338', .1, .9, .7, 1, .8, .7, 0],         // 8 Gewässergrund
+  [0, 2.0, '#68944a', '#7a9e55', .25, 1, .5, 1, .6, .5, .06],       // 9 Sportrasen
+  [0, 2.4, '#6f8847', '#918d56', .36, 1, .7, 1, .8, .9, .13],       // 10 Park
+  [7, 2.4, '#988e80', '#837a70', .08, .82, .9, 0, .95, .6, 0],      // 11 Kopfstein
+  [3, 2.9, '#8c8174', '#74695e', .2, .95, .9, 1, .85, .6, 0],       // 12 Gleisschotter
+  [0, 2.9, '#66823f', '#8c9153', .42, 1, .8, 1, .85, 1, .45],       // 13 Auwiese
+];
+
+const url = (p) => new URL('data/' + p, document.baseURI).href;
+
+/* ------------------------------------------------------------------ Belag-Texturen (einmal auf der Grafikkarte erzeugt) */
+const RAUSCHEN = /* glsl */`
+uvec3 pcg(uvec3 v){ v = v*1664525u + 1013904223u; v.x += v.y*v.z; v.y += v.z*v.x; v.z += v.x*v.y; v ^= v>>16u; v.x += v.y*v.z; v.y += v.z*v.x; v.z += v.x*v.y; return v; }
+vec3 H3(vec2 c, vec2 per, float s){ vec2 i = mod(mod(c, per) + per, per); return vec3(pcg(uvec3(uint(i.x + .5), uint(i.y + .5), uint(s*17.) + 3u)))/4294967295.; }
+float vn(vec2 p, vec2 per, float s){ vec2 c = floor(p), f = p - c; f = f*f*f*(f*(f*6. - 15.) + 10.); return mix(mix(H3(c, per, s).x, H3(c + vec2(1, 0), per, s).x, f.x), mix(H3(c + vec2(0, 1), per, s).x, H3(c + vec2(1, 1), per, s).x, f.x), f.y); }
+float fbm(vec2 uv, float per, int n, float s){ float a = .5, r = 0., g = 0.; for (int i = 0; i < n; i++) { r += a*vn(uv*per, vec2(per), s + float(i)); g += a; a *= .5; per *= 2.; } return r/g; }
+// Zellen: x = Abstand zum Kern, y = Abstand zum Rand, zw = Zufall der Zelle
+vec4 zelle(vec2 p, vec2 per, float jit, float s){ vec2 c = floor(p), f = p - c; float a = 9., b = 9.; vec2 id = vec2(0.); for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(i, j); vec3 h = H3(c + g, per, s); vec2 d = g + .5 + (h.xy - .5)*jit - f; float l = dot(d, d); if (l < a) { b = a; a = l; id = H3(c + g, per, s + 7.).xy; } else if (l < b) b = l; } a = sqrt(a); b = sqrt(b); return vec4(a, b - a, id); }`;
+
+const BELAG_FS = /* glsl */`
+precision highp float; precision highp int; uniform int uL; varying vec2 vUv;
+${RAUSCHEN}
+// Striche (Halme, Nadeln, Blätter): x Höhe, y Helligkeit, z Zufall
+vec3 striche(vec2 uv, float per, float len, float br, float bieg, float s, vec3 alt, float stufe){
+  vec2 p = uv*per, c = floor(p);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = c + vec2(i, j); vec3 h = H3(g, vec2(per), s), k = H3(g, vec2(per), s + 3.); float w = h.z*6.2832; vec2 q = p - g - h.xy; q = vec2(cos(w)*q.x + sin(w)*q.y, -sin(w)*q.x + cos(w)*q.y);
+    float l = len*(.55 + .6*k.x), t = q.x/l; if (t < 0. || t > 1.) continue; float d = abs(q.y - (k.y - .5)*bieg*t*t), b = br*sin(3.1416*(.12 + .86*t)); if (d > b) continue;
+    float hh = stufe + t*.45 + k.z*.4; if (hh > alt.x) alt = vec3(hh, (.42 + .4*t)*(.72 + .5*k.z)*(1. - .28*d/b), k.y); }
+  return alt; }
+// Ergebnis: x Höhe (m), y Helligkeit (Mittel um .5), z Maske
+vec3 belag(vec2 uv){
+  if (uL == 0) { // kurzes Gras
+    vec3 a = vec3(0., .2 + .16*fbm(uv, 40., 2, 1.), .4); a = striche(uv, 24., .95, .085, .5, 11., a, .0); a = striche(uv, 31., .98, .08, .5, 21., a, .22); a = striche(uv, 38., .98, .085, .4, 31., a, .42); a = striche(uv, 27., .9, .06, .6, 41., a, .5);
+    return vec3(a.x*.022, a.y*1.02, mix(a.z, fbm(uv, 5., 3, 5.), .6)); }
+  if (uL == 1) { // Acker: Furchen längs v
+    float w = (vn(uv*vec2(4., 6.), vec2(4., 6.), 2.) - .5)*.022, u = (uv.x + w)*9., f = abs(fract(u) - .5)*2., d = smoothstep(.08, .92, f); vec4 z = zelle(uv*vec2(62.), vec2(62.), .95, 4.), y = zelle(uv*vec2(23.), vec2(23.), .95, 9.);
+    float kl = max(0., 1. - z.x*1.25)*(.4 + z.z), gr = max(0., 1. - y.x*1.5)*step(.62, y.z); vec3 st = striche(uv, 34., .95, .045, .3, 61., vec3(0.), .2);
+    float hh = d*.05 + kl*.014 + gr*.028; float pf = smoothstep(.5, .9, d + (fbm(uv, 30., 2, 8.) - .5)*.7);
+    return vec3(hh, .3 + .24*d + .16*kl + .1*gr + (st.x > 0. ? .13*st.y : 0.), pf*.75 + .25*step(.01, st.x)); }
+  if (uL == 2) { // Waldboden: Laub, Nadeln, Zweige, Moos
+    vec3 a = vec3(0., .26 + .2*fbm(uv, 30., 3, 1.), .35); a = striche(uv, 15., .62, .2, .3, 71., a, .0); a = striche(uv, 19., .55, .19, .3, 81., a, .2); a = striche(uv, 23., .5, .17, .3, 91., a, .35); vec3 n = striche(uv, 46., 1., .035, .2, 101., vec3(0.), .1), t = striche(uv, 6., .95, .022, .3, 111., vec3(0.), .1);
+    if (n.x > .55) a = vec3(a.x + .05, .62*n.y + .16, .3); if (t.x > 0.) a = vec3(1.05, .3, .1); float m = smoothstep(.56, .7, fbm(uv, 6., 4, 3.));
+    return vec3(mix(a.x*.03, .02 + .012*fbm(uv, 60., 2, 6.), m), mix(a.y, .42 + .22*fbm(uv, 80., 2, 6.), m), mix(a.z*.5, 1., m)); }
+  if (uL == 3) { // Schotter
+    vec4 a = zelle(uv*42., vec2(42.), .9, 1.), b = zelle(uv*71. + .3, vec2(71.), .9, 5.); float ha = sqrt(max(0., 1. - a.x*a.x*2.6))*smoothstep(.0, .16, a.y), hb = sqrt(max(0., 1. - b.x*b.x*2.8))*smoothstep(.0, .2, b.y)*.55; bool g = ha*(.55 + .6*a.z) > hb; float hh = max(ha*(.55 + .6*a.z), hb);
+    return vec3(hh*.022, (.16 + .44*smoothstep(0., .5, hh))*(.68 + .62*(g ? a.w : b.w)), g ? a.z : b.z); }
+  if (uL == 4) { // Sand
+    float w = fbm(uv, 4., 3, 2.), r = .5 + .5*sin(6.2832*(uv.x*3. + uv.y*13. + w*2.6)), k = vn(uv*190., vec2(190.), 3.); return vec3(r*.012 + fbm(uv, 36., 3, 5.)*.014 + k*.0012, .4 + .09*r + .16*(k - .5) + .16*(fbm(uv, 24., 3, 9.) - .5) + (step(.93, H3(floor(uv*96.), vec2(96.), 4.).x))*.1, w); }
+  if (uL == 5) { // Platten im Verband
+    vec2 q = uv*vec2(7., 10.); float zei = floor(q.y); q.x += mod(zei, 2.)*.5 + (H3(vec2(0., zei), vec2(10.), 2.).x - .5)*.16; vec2 c = floor(q), f = q - c, m = vec2(4./7., .4); vec3 r = H3(vec2(mod(c.x, 7.), zei), vec2(7., 10.), 5.); vec2 d = min(f, 1. - f)*m; float e = min(d.x, d.y), fu = smoothstep(.004, .011, e + (vn(uv*90., vec2(90.), 1.) - .5)*.004), fl = fbm(uv, 26., 4, 7.);
+    return vec3(fu*(.012 + .003*r.x) + smoothstep(.0, .035, e)*.003 + fl*.003, mix(.24, .43 + .17*(r.x - .5) + .2*(fl - .5) + .07*(vn(uv*240., vec2(240.), 8.) - .5), fu), r.y); }
+  if (uL == 6) { // Asphalt
+    vec4 a = zelle(uv*150., vec2(150.), .95, 1.); float k = smoothstep(.62, .2, a.x)*(.5 + .5*a.z), g = fbm(uv, 7., 4, 3.), ri = abs(fbm(uv + .013*vec2(vn(uv*30., vec2(30.), 9.), vn(uv*30., vec2(30.), 10.)), 3., 3, 6.) - .5), rs = (1. - smoothstep(.0012, .0045, ri))*smoothstep(.5, .6, fbm(uv, 4., 2, 13.));
+    return vec3(k*.0035 - rs*.006, (.4 + .17*(a.w - .5)*k + .1*k + .16*(g - .5))*(1. - .4*rs), g); }
+  if (uL == 7) { // Kopfsteine in Reihen
+    vec2 q = uv*vec2(16., 20.); float zei = floor(q.y); q.x += mod(zei, 2.)*.5 + (H3(vec2(1., zei), vec2(20.), 2.).x - .5)*.5; q.x += (vn(vec2(q.x, zei), vec2(16., 20.), 12.) - .5)*.35; q.y += (vn(vec2(q.x*.5, zei*3.), vec2(8., 60.), 14.) - .5)*.16; vec2 c = vec2(floor(q.x), zei), f = vec2(fract(q.x), q.y - zei) - .5; vec3 r = H3(vec2(mod(c.x, 16.), c.y), vec2(16., 20.), 5.);
+    f /= 1. - .14*vec2(r.x, r.y); vec2 d = abs(f)*2.; float e = pow(pow(d.x, 3.6) + pow(d.y, 3.6), 1./3.6), k = 1. - smoothstep(.76, .96, e), kup = sqrt(max(0., 1. - e*e*.82)), fl = fbm(uv, 48., 3, 7.);
+    return vec3(k*(.012 + .02*kup) + fl*.004*k + .004*vn(uv*110., vec2(110.), 3.)*(1. - k), mix(.17 + .1*fl, (.36 + .16*kup)*(.74 + .5*r.z) + .16*(fl - .5), k), mix(.5, r.y, k)); }
+  return vec3(0.); }
+void main(){
+  if (uL == ${RAUSCH}) { gl_FragColor = clamp((vec4(fbm(vUv, 5., 6, 1.), fbm(vUv, 7., 6, 11.), fbm(vUv, 9., 5, 21.), fbm(vUv, 4., 6, 31.)) - .5)*1.9 + .5, 0., 1.); return; }
+  float m[8] = float[8](${KL_KACHEL()}); float e = 1./512.; vec3 a = belag(vUv), b = belag(vUv + vec2(e, 0.)), c = belag(vUv + vec2(0., e)); vec2 g = vec2(a.x - b.x, a.x - c.x)/(e*m[uL]);
+  g = g/sqrt(1. + dot(g, g)); gl_FragColor = vec4(clamp(a.y, 0., 1.), g*.5 + .5, clamp(a.z, 0., 1.)); }`;
+function KL_KACHEL() { return [2.4, 4.4, 2.8, 1.7, 3.1, 4, 3.4, 2.4].map((v) => v.toFixed(2)).join(','); }
+
+/** Alle Beläge in ein Textur-Feld zeichnen */
+function belaege(THREE, renderer, aniso) {
+  const rt = new THREE.WebGLArrayRenderTarget(512, 512, SCHICHTEN, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: aniso });
+  const m = new THREE.ShaderMaterial({ uniforms: { uL: { value: 0 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: BELAG_FS, depthTest: false, depthWrite: false });
+  const s = new THREE.Scene(), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m), c = new THREE.Camera(); q.frustumCulled = false; s.add(q);
+  const alt = renderer.getRenderTarget(), ac = renderer.autoClear; renderer.autoClear = false;
+  for (let i = 0; i < SCHICHTEN; i++) { m.uniforms.uL.value = i; m.uniformsNeedUpdate = true; renderer.setRenderTarget(rt, i); renderer.render(s, c); }
+  renderer.setRenderTarget(alt); renderer.autoClear = ac; m.dispose(); q.geometry.dispose(); return rt.texture;
+}
+
+/* ------------------------------------------------------------------ gemeinsamer Bodenfarb-Teil (auch für die Halme) */
+export const BODEN_GLSL = /* glsl */`
+uniform sampler2D uOrtho, uMitte, uBoden, uKlasse; uniform highp sampler2DArray uDetail; uniform vec4 uK[14], uM[14]; uniform vec3 uA[14], uB[14]; uniform vec3 uFoto; uniform vec2 uNah;
+#define WELT0 vec2(-5120., -4096.)
+#define WELT1 vec2(5120., 3584.)
+vec3 tonung(vec3 c){ float y = dot(c, vec3(.2126, .7152, .0722)); c = max(vec3(0.), mix(vec3(y), c, uFoto.x)); return c*(uFoto.z*pow(max(y, .02)/.28, uFoto.y)); }
+int klasseBei(ivec2 i){ ivec2 g = textureSize(uKlasse, 0); if (g.x < 2) return 0; i = abs(i); i = g - 1 - abs(g - 1 - i); return int(texelFetch(uKlasse, clamp(i, ivec2(0), g - 1), 0).r*255. + .5); }`;
+
+const TERRAIN_FS = /* glsl */`
+varying vec3 vW;
+${BODEN_GLSL}
+vec3 fotoAn(vec2 P, vec2 gx, vec2 gy, float weich, float D){
+  float f = max(1., weich/max(max(length(gx), length(gy)), 1e-4)); gx *= f; gy *= f; const vec2 G = vec2(10240., 7680.), M = vec2(2048., 1536.);
+  vec3 c = textureGrad(uOrtho, (P - WELT0)/G, gx/G, gy/G).rgb; vec2 e = M*.5 - abs(P); float w = smoothstep(0., 50., min(e.x, e.y))*(1. - smoothstep(900., 1700., D));
+  if (w > 0.) c = mix(c, textureGrad(uMitte, P/M + .5, gx/M, gy/M).rgb, w); return tonung(c); }
+const mat2 DREH = mat2(.7986, .6018, -.6018, .7986);
+void lage(int k, vec2 P, vec2 gx, vec2 gy, vec3 foto, vec4 r0, vec4 r1, out vec3 c, out vec2 n, out float h){
+  vec4 K = uK[k], M = uM[k]; float s = K.y; vec2 q = P*s; vec4 t;
+  if (k == 1) { q = DREH*P; q.x += (r1.y - .5)*9.; q *= s; t = textureGrad(uDetail, vec3(q, K.x), DREH*gx*s, DREH*gy*s); t.yz = (transpose(DREH)*(t.yz*2. - 1.))*.5 + .5; }
+  else t = textureGrad(uDetail, vec3(q, K.x), gx*s, gy*s);
+  vec2 tn = t.yz*2. - 1.;
+  if (M.y > .5) { vec2 q2 = DREH*q*1.17 + .37; vec4 u = textureGrad(uDetail, vec3(q2, K.x), DREH*gx*s*1.17, DREH*gy*s*1.17); float w = smoothstep(.4, .6, r0.w + (u.x - t.x)*.3); t = mix(t, u, w); tn = mix(tn, transpose(DREH)*(u.yz*2. - 1.), w); }
+  float grob = textureGrad(uDetail, vec3(P*s*.143 + .21, K.x), gx*s*.143, gy*s*.143).x;
+  float v = clamp(.5 + M.w*((r1.x - .5)*1.1 + (r0.z - .5)*.8) + (t.w - .5)*.8, 0., 1.);
+  c = mix(uA[k], uB[k], v); float fa = K.z;
+  if (k == 1) { float gr = smoothstep(-.01, .05, foto.g - max(foto.r, foto.b)*.97); c = mix(c, foto*vec3(1.05, 1.02, .98), mix(fa, .92, gr*t.w)); c = mix(c, c*vec3(.8, .72, .62), gr*(1. - t.w)*.6); }
+  else c = mix(c, foto, fa);
+  if (k == 9) c *= 1. + .07*sign(sin(P.x*.5236 + P.y*.11)); // Mähstreifen
+  c *= mix(1., .42 + 1.16*t.x, M.z)*(.84 + .32*grob)*(.9 + .2*r1.z); n = tn*M.x; h = t.x*.6 + t.w*.4; }
+`;
+
+const TERRAIN_MAP = /* glsl */`
+vec2 P = vW.xz; float D = length(vViewPosition); vec2 gx = dFdx(P), gy = dFdy(P); vec2 inn = step(WELT0, P)*step(P, WELT1); float drin = inn.x*inn.y;
+vec4 bd = texture2D(uBoden, ((P - WELT0)*.25 + .5)/vec2(2561., 1921.)); vec2 nn = bd.xy*2. - 1.; nn *= abs(nn); nn *= mix(vec2(-1.), vec2(1.), inn);
+float ueber = bd.z*6. - 3., mulde = (bd.w - .5)*2., Ny = sqrt(max(.05, 1. - dot(nn, nn)));
+vec4 r0 = textureGrad(uDetail, vec3(P*.019, ${RAUSCH}.), gx*.019, gy*.019), r1 = textureGrad(uDetail, vec3(P*.0041 + .3, ${RAUSCH}.), gx*.0041, gy*.0041);
+float nah = 1. - smoothstep(uNah.x, uNah.y, D + (r0.x - .5)*40.); vec3 foto = fotoAn(P, gx, gy, nah*11., D), col = foto; float rau = 1., hart = 0.; vec2 dn = vec2(0.);
+if (nah > .003) {
+  vec4 rf = textureGrad(uDetail, vec3(P*.13, ${RAUSCH}.), gx*.13, gy*.13); vec2 cp = (P - WELT0)*.5 - .5 + (r0.xy - .5)*1.5 + (rf.xy - .5)*1.3; ivec2 ci = ivec2(floor(cp)); vec2 cf = cp - vec2(ci);
+  ivec4 k = ivec4(klasseBei(ci), klasseBei(ci + ivec2(1, 0)), klasseBei(ci + ivec2(0, 1)), klasseBei(ci + ivec2(1, 1))); vec4 w = vec4((1. - cf.x)*(1. - cf.y), cf.x*(1. - cf.y), (1. - cf.x)*cf.y, cf.x*cf.y);
+  if (drin > .5 && ueber + (rf.x - .5)*.3 + (r0.y - .5)*.3 < -.02) k = ivec4(8); // unter Wasser: Schlick statt Wiese
+  int a = k.x, b = k.x; float wa = 1., wb = 0.;
+  if (k.y != a || k.z != a || k.w != a) { vec4 s = vec4(dot(w, vec4(equal(k, ivec4(k.x)))), dot(w, vec4(equal(k, ivec4(k.y)))), dot(w, vec4(equal(k, ivec4(k.z)))), dot(w, vec4(equal(k, ivec4(k.w))))); wa = s.x; if (s.y > wa) { wa = s.y; a = k.y; } if (s.z > wa) { wa = s.z; a = k.z; } if (s.w > wa) { wa = s.w; a = k.w; }
+    if (k.x != a && s.x > wb) { wb = s.x; b = k.x; } if (k.y != a && s.y > wb) { wb = s.y; b = k.y; } if (k.z != a && s.z > wb) { wb = s.z; b = k.z; } if (k.w != a && s.w > wb) { wb = s.w; b = k.w; } }
+  vec3 ca; vec2 na; float ha; lage(a, P, gx, gy, foto, r0, r1, ca, na, ha); rau = uK[a].w; hart = step(.5, float(uK[a].x > 4.5));
+  if (wb > .06) { vec3 cb; vec2 nb; float hb; lage(b, P, gx, gy, foto, r0, r1, cb, nb, hb); float t = smoothstep(-.13, .13, (wb - wa) + (hb - ha)*.55 + .02); t *= smoothstep(.06, .2, wb); ca = mix(ca, cb, t); na = mix(na, nb, t); rau = mix(rau, uK[b].w, t); hart = mix(hart, step(.5, float(uK[b].x > 4.5)), t); }
+  col = mix(foto, ca, nah); dn = na*nah; rau = mix(1., rau, nah); hart *= nah;
+}
+float hang = smoothstep(.035, .2, 1. - Ny)*(1. - hart); col *= mix(vec3(1.), vec3(1.04, .93, .78), hang*.7); col *= 1. - clamp(mulde, -.4, 1.)*.22;
+if (drin > .5) { float rd = ueber + (r0.y - .5)*.35; float ufer = 1. - smoothstep(.02, .5, rd); col = mix(col, mix(col, vec3(.13, .112, .072), .45), ufer); col *= mix(1., .62, ufer); rau = mix(rau, .55, ufer*(1. - smoothstep(-.1, .0, -ueber))*.8); dn *= 1. - .5*ufer; col *= mix(1., .55, smoothstep(0., -1.6, ueber)); }
+else if (ueber < .3) { col = foto*.8; rau = .25; }
+diffuseColor.rgb = col; vec3 Ng = vec3(nn.x, Ny, nn.y), Nw = normalize(vec3(nn.x + dn.x, Ny, nn.y + dn.y));
+`;
+
+/* ------------------------------------------------------------------ System */
+export default {
+  id: 'terrain',
+
+  async init(ctx) {
+    this.ctx = ctx; const { THREE, renderer, world } = ctx, g = this.guete = GUETE[ctx.quality], maxT = renderer.capabilities.maxTextureSize;
+    const bild = async (p, w, h) => { try { const r = await fetch(url(p)); if (!r.ok || /html/.test(r.headers.get('content-type') ?? '')) throw new Error(r.status); const o = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }; if (w > maxT) Object.assign(o, { resizeWidth: w / 2, resizeHeight: h / 2 }); return await createImageBitmap(await r.blob(), o); } catch (e) { console.warn('[gelände] fehlt:', p, e.message); return null; } };
+    const [ortho, mitte] = await Promise.all([bild('ortho.webp', 5120, 3840), bild('ortho_center.webp', 4096, 3072)]);
+    const alsTextur = (b, wrap) => { const t = b ? new THREE.Texture(b) : new THREE.DataTexture(new Uint8Array([140, 150, 110, 255]), 1, 1); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.wrapS = t.wrapT = wrap; t.generateMipmaps = !!b; t.minFilter = b ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = g.aniso; if (b) t.onUpdate = () => { b.close(); t.onUpdate = null; }; t.needsUpdate = true; return t; };
+    const kl = world.classes, kt = new THREE.DataTexture(kl ?? new Uint8Array(1), kl ? 5120 : 1, kl ? 3840 : 1, THREE.RedFormat); kt.unpackAlignment = 1; kt.needsUpdate = true;
+    this._pegel(); this.boden = this._bodenTextur(THREE); this._pyramide();
+    this.detail = belaege(THREE, renderer, g.aniso);
+    const farbe = (s) => new THREE.Color(s), v4 = (...a) => new THREE.Vector4(...a);
+    this.u = {
+      uOrtho: { value: alsTextur(ortho, THREE.MirroredRepeatWrapping) }, uMitte: { value: mitte || !ortho ? alsTextur(mitte, THREE.ClampToEdgeWrapping) : null }, uBoden: { value: this.boden }, uKlasse: { value: kt }, uDetail: { value: this.detail },
+      uK: { value: KL.map((k) => v4(k[0], 1 / k[1], k[4], k[5])) }, uM: { value: KL.map((k) => v4(k[6], k[7], k[8], k[9])) }, uA: { value: KL.map((k) => farbe(k[2])) }, uB: { value: KL.map((k) => farbe(k[3])) },
+      uFoto: { value: new THREE.Vector3(1.32, .42, .72) }, uNah: { value: new THREE.Vector2(...g.nah) }, uR: { value: [...g.r, 1e9] },
+    };
+    this.u.uMitte.value ??= alsTextur(null, THREE.ClampToEdgeWrapping);
+    this._netz(THREE); if (g.halme) this._halme(THREE);
+    ctx.bus.on('tile:buildings', () => { this.halmAlt = true; }); ctx.bus.on('settings', ({ k }) => { if (k === 'quality') this._stelle(); });
+    // Startbereich sofort fein
+    const c = ctx.camera.position; for (let i = 0; i < 40 && this._stufen(c, 1e3); i++);
+  },
+
+  /** Güte im laufenden Spiel: Reichweiten; Halme an/aus */
+  _stelle() { const g = this.guete = GUETE[this.ctx.quality]; g.r.forEach((v, i) => { this.u.uR.value[i] = v; }); this.u.uNah.value.set(...g.nah); if (this.halme) this.halme.visible = !!g.halme; else if (g.halme) this._halme(this.ctx.THREE); this.alt = null; },
+
+  /* ---- Wasserspiegel auf dem Geländegitter: this.lv (cm, 32767 = keiner), this.gross = Knoten großer Gewässer */
+  _pegel() {
+    const lv = this.lv = new Int16Array(W * H).fill(32767), gross = []; let rand = [];
+    for (const b of this.ctx.world.water?.bodies ?? []) {
+      const y = Math.round(b.y * 100), ringe = [b.o, ...(b.h ?? [])]; let z0 = 1e9, z1 = -1e9, A = 0; for (let i = 0, j = b.o.length - 2; i < b.o.length; j = i, i += 2) { z0 = Math.min(z0, b.o[i + 1]); z1 = Math.max(z1, b.o[i + 1]); A += b.o[j] * b.o[i + 1] - b.o[i] * b.o[j + 1]; }
+      const big = b.k !== 'stream' && Math.abs(A) / 2 > 1500;
+      for (let j = Math.max(0, Math.ceil((z0 - Z0) / STEP)); j <= Math.min(H - 1, Math.floor((z1 - Z0) / STEP)); j++) { const z = Z0 + j * STEP, xs = []; for (const p of ringe) for (let a = 0, c = p.length - 2; a < p.length; c = a, a += 2) if ((p[a + 1] > z) !== (p[c + 1] > z)) xs.push(p[a] + (p[c] - p[a]) * (z - p[a + 1]) / (p[c + 1] - p[a + 1])); xs.sort((p, q) => p - q);
+        for (let s = 0; s + 1 < xs.length; s += 2) for (let i = Math.max(0, Math.ceil((xs[s] - X0) / STEP)), e = Math.min(W - 1, Math.floor((xs[s + 1] - X0) / STEP)); i <= e; i++) { const k = j * W + i; lv[k] = y; rand.push(k); if (big) gross.push(k); } }
+      for (const p of ringe) for (let a = 0, c = p.length - 2; a < p.length; c = a, a += 2) { const dx = p[a] - p[c], dz = p[a + 1] - p[c + 1], n = Math.ceil(Math.hypot(dx, dz) / 3); for (let s = 0; s < n; s++) { const i = Math.round((p[c] + dx * s / n - X0) / STEP), j = Math.round((p[c + 1] + dz * s / n - Z0) / STEP); if (i < 0 || j < 0 || i >= W || j >= H) continue; const k = j * W + i; if (lv[k] === 32767) { lv[k] = y; rand.push(k); } } }
+    }
+    for (let it = 0; it < 4; it++) { const neu = []; for (const k of rand) { const i = k % W; for (const [d, ok] of [[-1, i > 0], [1, i < W - 1], [-W, k >= W], [W, k < W * (H - 1)]]) if (ok && lv[k + d] === 32767) { lv[k + d] = lv[k]; neu.push(k + d); } } rand = neu; }
+    this.gross = gross;
+  },
+  /* ---- RGBA8 auf dem 4-m-Gitter: Normale x/z (Wurzel-kodiert), Höhe über Wasser (±3 m), Mulde */
+  _bodenTextur(THREE) {
+    const h = this.ctx.world.h, lv = this.lv, d = new Uint8Array(W * H * 4), enc = (v) => 127.5 + (v < 0 ? -127.5 : 127.5) * Math.sqrt(Math.abs(v));
+    for (let j = 0, k = 0; j < H; j++) { const o = j > 0 ? W : 0, u = j < H - 1 ? W : 0, o3 = Math.min(j, 3) * W, u3 = Math.min(H - 1 - j, 3) * W; for (let i = 0; i < W; i++, k++) {
+      const l = i > 0 ? 1 : 0, r = i < W - 1 ? 1 : 0, a = (h[k - l] - h[k + r]) / ((l + r) * 400), b = (h[k - o] - h[k + u]) / ((o + u) / W * 400), n = 1 / Math.sqrt(1 + a * a + b * b), y = h[k], m = (h[k - Math.min(i, 3)] + h[k + Math.min(W - 1 - i, 3)] + h[k - o3] + h[k + u3]) / 4 - y, q = lv[k] === 32767 ? 300 : y - lv[k];
+      const t = k * 4; d[t] = enc(a * n); d[t + 1] = enc(b * n); d[t + 2] = q <= -300 ? 0 : q >= 300 ? 255 : (q + 300) * .425 + .5; const c = 127.5 + m * .55; d[t + 3] = c < 0 ? 0 : c > 255 ? 255 : c; } }
+    const t = new THREE.DataTexture(d, W, H); t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 2; t.needsUpdate = true; return t;
+  },
+  /* ---- gröbere Höhengitter; unter großen Gewässern bleibt auch die grobe Fläche sicher unter dem Spiegel */
+  _pyramide() {
+    const h = this.ctx.world.h; this.hk = [{ a: h, w: W, h: H }];
+    for (let k = 1; k < STUFEN; k++) { const s = 1 << k, w = (W - 1) / s + 1, hh = (H - 1) / s + 1, a = new Int16Array(w * hh); for (let j = 0; j < hh; j++) for (let i = 0; i < w; i++) a[j * w + i] = h[j * s * W + i * s]; this.hk.push({ a, w, h: hh });
+      if (k > 1) for (const n of this.gross) { const i = n % W, j = (n / W) | 0, y = this.lv[n] - 60, i1 = Math.min(w - 1, Math.ceil((i + 1) / s)), j1 = Math.min(hh - 1, Math.ceil((j + 1) / s)); for (let J = Math.max(0, Math.floor((j - 1) / s)); J <= j1; J++) for (let I = Math.max(0, Math.floor((i - 1) / s)); I <= i1; I++) if (a[J * w + I] > y) a[J * w + I] = y; } }
+  },
+
+  /* ---- Netz: Stufen 2-4 liegen immer bereit, 0 und 1 in Plätzen, die mit der Kamera wandern */
+  _netz(THREE) {
+    const vz = (k) => { const n = N0 >> k; return (n + 1) * (n + 1) + 4 * (n + 1); }, iz = (k) => { const n = N0 >> k; return n * n * 6 + 4 * n * 6; }, nT = NTX * NTZ, plaetze = [12, 36];
+    const rand = this._rand(THREE), nv = plaetze[0] * vz(0) + plaetze[1] * vz(1) + nT * (vz(2) + vz(3) + vz(4)) + rand.reduce((s, r) => s + r.attributes.position.count, 0), ni = plaetze[0] * iz(0) + plaetze[1] * iz(1) + nT * (iz(2) + iz(3) + iz(4)) + rand.reduce((s, r) => s + r.index.count, 0);
+    const mat = this.material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
+    mat.onBeforeCompile = (s) => { Object.assign(s.uniforms, this.u);
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aM; uniform float uR[5]; varying vec3 vW;')
+        .replace('#include <begin_vertex>', `vec3 transformed = position; { float d = distance(cameraPosition, position), r = uR[int(aM.y + .5)]; transformed.y += aM.x*smoothstep(r*.7, r*.97, d) - max(0., d - 350.)*.0005; } vW = transformed;`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + TERRAIN_FS).replace('#include <map_fragment>', TERRAIN_MAP).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rau;')
+        .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize((viewMatrix*vec4(Nw, 0.)).xyz), nonPerturbedNormal = normalize((viewMatrix*vec4(Ng, 0.)).xyz);'); };
+    const m = this.mesh = new THREE.BatchedMesh(nT + rand.length, nv, ni, mat); m.name = 'gelaende'; m.receiveShadow = true; m.castShadow = false; m.frustumCulled = false; m.raycast = () => {}; m.matrixAutoUpdate = false;
+    // Vorlage je Stufe: Dreiecke gleich, nur die Punkte wechseln
+    const vorl = []; for (let k = 0; k < STUFEN; k++) { const n = N0 >> k, z = n + 1, idx = [], e = z * z; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * z + i; idx.push(a, a + z, a + 1, a + 1, a + z, a + z + 1); }
+      for (let i = 0; i < n; i++) { const kant = (a, b, A, B, f) => (f ? idx.push(a, b, A, b, B, A) : idx.push(a, A, b, b, A, B)); kant(i, i + 1, e + i, e + i + 1, true); kant(n * z + i, n * z + i + 1, e + z + i, e + z + i + 1, false); kant(i * z, (i + 1) * z, e + 2 * z + i, e + 2 * z + i + 1, false); kant(i * z + n, (i + 1) * z + n, e + 3 * z + i, e + 3 * z + i + 1, true); }
+      const g = new THREE.BufferGeometry(), c = vz(k); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(c * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(c * 4), 4, true)); g.setAttribute('aM', new THREE.BufferAttribute(new Float32Array(c * 2), 2)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1)); g.boundingSphere = new THREE.Sphere(); g.boundingBox = new THREE.Box3(); vorl.push(g); }
+    this.platz = [[], []]; this.kachel = [];
+    for (let k = 0; k < 2; k++) for (let s = 0; s < plaetze[k]; s++) { const id = m.addGeometry(vorl[k]); this.platz[k].push({ id, t: -1, v: m.getGeometryRangeAt(id).vertexStart }); }
+    const M4 = new THREE.Matrix4();
+    for (let t = 0; t < nT; t++) { const tx = t % NTX, tz = (t / NTX) | 0, geo = [-1, -1]; for (let k = 2; k < STUFEN; k++) { geo[k] = m.addGeometry(vorl[k]); this._fuelle(k, tx, tz, geo[k], m.getGeometryRangeAt(geo[k]).vertexStart); } const inst = m.addInstance(geo[4]); m.setMatrixAt(inst, M4); this.kachel.push({ geo, inst, ist: 4, x: X0 + tx * TILE, z: Z0 + tz * TILE, y0: this._mm[0], y1: this._mm[1], tx, tz, d: 0 }); }
+    for (const r of rand) m.setMatrixAt(m.addInstance(m.addGeometry(r)), M4);
+    for (const a of Object.values(m.geometry.attributes)) { a.clearUpdateRanges(); a.setUsage(THREE.DynamicDrawUsage); } m.geometry.index.clearUpdateRanges(); m.updateMatrixWorld(true); this.ctx.scene.add(m);
+  },
+  _mm: [0, 0],
+  /** Punkte einer Kachel in ihren Platz schreiben (Stufe 0: ~1 ms) */
+  _fuelle(k, tx, tz, id, start) {
+    const m = this.mesh, P = m.geometry.attributes.position, NO = m.geometry.attributes.normal, AM = m.geometry.attributes.aM, p = P.array, no = NO.array, am = AM.array, h = this.ctx.world.h, n = N0 >> k, s = 1 << k, { a, w } = this.hk[k], g = this.hk[k + 1], i0 = tx * n, j0 = tz * n, z = n + 1; let v = start, lo = 1e9, hi = -1e9;
+    const ox = X0 + tx * TILE, oz = Z0 + tz * TILE, dm = s * STEP;
+    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++, v++) {
+      const I = i0 + i, J = j0 + j, y = a[J * w + I]; let c = y; if (g) { const q = (J >> 1) * g.w + (I >> 1); c = I & 1 ? (J & 1 ? (g.a[q + 1] + g.a[q + g.w]) / 2 : (g.a[q] + g.a[q + 1]) / 2) : J & 1 ? (g.a[q] + g.a[q + g.w]) / 2 : g.a[q]; }
+      p[v * 3] = ox + i * dm; p[v * 3 + 1] = y / 100; p[v * 3 + 2] = oz + j * dm; am[v * 2] = (c - y) / 100; am[v * 2 + 1] = k; if (y < lo) lo = y; if (y > hi) hi = y;
+      const q = J * s * W + I * s, l = I > 0 ? 1 : 0, r = I * s < W - 1 ? 1 : 0, o = J > 0 ? W : 0, u = J * s < H - 1 ? W : 0, nx = (h[q - l] - h[q + r]) / ((l + r) * 400), nz = (h[q - o] - h[q + u]) / ((o + u) / W * 400), L = 127 / Math.sqrt(1 + nx * nx + nz * nz); no[v * 4] = nx * L; no[v * 4 + 1] = L; no[v * 4 + 2] = nz * L;
+    }
+    const tief = 1.5 + s * .9; for (let e = 0; e < 4; e++) for (let i = 0; i <= n; i++, v++) { const q = start + (e === 0 ? i : e === 1 ? n * z + i : e === 2 ? i * z : i * z + n); p[v * 3] = p[q * 3]; p[v * 3 + 1] = p[q * 3 + 1] - tief; p[v * 3 + 2] = p[q * 3 + 2]; am[v * 2] = am[q * 2]; am[v * 2 + 1] = k; no[v * 4 + 1] = 127; }
+    const c = v - start; P.addUpdateRange(start * 3, c * 3); NO.addUpdateRange(start * 4, c * 4); AM.addUpdateRange(start * 2, c * 2); P.needsUpdate = NO.needsUpdate = AM.needsUpdate = true;
+    lo = lo / 100 - tief; hi /= 100; this._mm[0] = lo; this._mm[1] = hi; const inf = m._geometryInfo[id], { Sphere, Box3 } = this.ctx.THREE; inf.boundingSphere ??= new Sphere(); inf.boundingBox ??= new Box3(); inf.boundingSphere.center.set(ox + 256, (lo + hi) / 2, oz + 256); inf.boundingSphere.radius = Math.hypot(256, 256, (hi - lo) / 2 + 3); inf.boundingBox.min.set(ox, lo - 3, oz); inf.boundingBox.max.set(ox + TILE, hi + 1, oz + TILE);
+  },
+  /** Welt jenseits des Kartenrands: gespiegelte Höhen, 64 m am Rand, nach außen gröber */
+  _rand(THREE) {
+    const g = this.hk[4], aus = [0, 64, 128, 256, 448, 704, 1088, 1664, 2560, 3840, 5760, 7600], S = STEP * 16, nx = (X1 - X0) / S, nz = (Z1 - Z0) / S, lv = this.lv;
+    const hoehe = (x, z) => { let i = Math.round((x - X0) / S), j = Math.round((z - Z0) / S); i = Math.abs(i); j = Math.abs(j); i = nx - Math.abs(nx - i); j = nz - Math.abs(nz - j); i = Math.max(0, Math.min(nx, i)); j = Math.max(0, Math.min(nz, j)); const l = lv[j * 16 * W + i * 16], y = g.a[j * g.w + i], drau = x < X0 || x > X1 || z < Z0 || z > Z1; return (drau && l !== 32767 ? Math.max(y, l) : y) / 100; };
+    const innen = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n), li = aus.map((d) => X0 - d).reverse(), re = aus.map((d) => X1 + d), ob = aus.map((d) => Z0 - d).reverse(), un = aus.map((d) => Z1 + d);
+    const teile = [[li, ob], [re, ob], [li, un], [re, un]]; for (let t = 0; t < 4; t++) { const x = innen(X0 + t * 2560, X0 + (t + 1) * 2560, 40); teile.push([x, ob], [x, un]); } for (let t = 0; t < 3; t++) { const z = innen(Z0 + t * 2560, Z0 + (t + 1) * 2560, 40); teile.push([li, z], [re, z]); }
+    return teile.map(([xs, zs]) => { const w = xs.length, n = w * zs.length, p = new Float32Array(n * 3), no = new Int8Array(n * 4), am = new Float32Array(n * 2), idx = []; let v = 0; for (const z of zs) for (const x of xs) { p[v * 3] = x; p[v * 3 + 1] = hoehe(x, z); p[v * 3 + 2] = z; no[v * 4 + 1] = 127; am[v * 2 + 1] = 4; v++; }
+      for (let j = 0; j + 1 < zs.length; j++) for (let i = 0; i + 1 < w; i++) { const a = j * w + i; idx.push(a, a + w, a + 1, a + 1, a + w, a + w + 1); }
+      const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(p, 3)); q.setAttribute('normal', new THREE.BufferAttribute(no, 4, true)); q.setAttribute('aM', new THREE.BufferAttribute(am, 2)); q.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1)); q.computeBoundingSphere(); q.computeBoundingBox(); return q; });
+  },
+
+  /** Stufen wählen und höchstens `ms` lang fehlende Kacheln bauen. true = es fehlt noch etwas */
+  _stufen(c, ms) {
+    const r = this.guete.r, m = this.mesh, fehlt = [];
+    for (let t = 0; t < this.kachel.length; t++) { const q = this.kachel[t], dx = Math.max(q.x - c.x, 0, c.x - q.x - TILE), dz = Math.max(q.z - c.z, 0, c.z - q.z - TILE), dy = Math.max(q.y0 - c.y, 0, c.y - q.y1); q.d = Math.sqrt(dx * dx + dz * dz + dy * dy); let k = 0; while (k < 4 && q.d >= r[k]) k++; q.soll = k; if (k < 2 && q.geo[k] < 0) fehlt.push(t); }
+    if (fehlt.length) { fehlt.sort((a, b) => this.kachel[a].soll - this.kachel[b].soll || this.kachel[a].d - this.kachel[b].d); const t0 = performance.now(); let n = 0;
+      for (const t of fehlt) { if (n && performance.now() - t0 > ms) break; const q = this.kachel[t], k = q.soll; let best = null, bd = -1; for (const p of this.platz[k]) { if (p.t < 0) { best = p; break; } const o = this.kachel[p.t]; if (o.soll !== k && o.ist !== k && o.d > bd) { bd = o.d; best = p; } } if (!best) { n++; continue; } if (best.t >= 0) this.kachel[best.t].geo[k] = -1; best.t = t; q.geo[k] = best.id; this._fuelle(k, q.tx, q.tz, best.id, best.v); q.frisch = true; n++; } }
+    for (const q of this.kachel) { let k = q.soll; if (q.geo[k] < 0) k = q.geo[q.ist] >= 0 && q.ist < 2 ? q.ist : k === 0 && q.geo[1] >= 0 ? 1 : 2; if (k !== q.ist || q.frisch) { q.ist = k; q.frisch = false; m.setGeometryIdAt(q.inst, q.geo[k]); } }
+    return fehlt.length > 0 && this.kachel.some((q) => q.soll < 2 && q.geo[q.soll] < 0);
+  },
+
+  /* ---- Halme: Zellen von 8 m wandern mit der Kamera, ein Zeichenaufruf */
+  _halme(THREE) {
+    const { halme: M, ring: R } = this.guete, n = R * R * M, B = 4, pos = [], nor = [], idx = []; let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let b = 0; b < B; b++) { const w = rnd() * 6.283, r = .04 + rnd() * .17, a = rnd() * 6.283, x = Math.cos(a) * r, z = Math.sin(a) * r, br = .011 + rnd() * .007, k = .35 + rnd() * .5, hh = .6 + rnd() * .5, cx = Math.cos(w), cz = Math.sin(w), v = pos.length / 3; for (const [t, q] of [[0, 1], [0, -1], [.55, .8], [.55, -.8], [1, 0]]) { const u = k * t * t * .5; pos.push(x + cx * u - cz * br * q, t * hh, z + cz * u + cx * br * q); nor.push(-cz * .0 + cx * .25 * t, t, cz * .25 * t); } idx.push(v, v + 1, v + 2, v + 2, v + 1, v + 3, v + 2, v + 3, v + 4); }
+    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); this.halmD = new THREE.InstancedBufferAttribute(new Float32Array(n * 4).fill(-9999), 4); this.halmD.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aI', this.halmD); g.instanceCount = n;
+    const u = this.hu = { uZeit: { value: 0 }, uWind: { value: new THREE.Vector2(1, .4) }, uSpieler: { value: new THREE.Vector3() }, uHH: { value: KL.map((k) => k[10]) }, uWeit: { value: R * 4 - 3 } };
+    const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+    mat.onBeforeCompile = (q) => { Object.assign(q.uniforms, this.u, u); const kopf = 'varying vec3 vF;\n';
+      q.vertexShader = q.vertexShader.replace('#include <common>', `#include <common>\n${kopf}attribute vec4 aI; uniform float uZeit, uHH[14], uWeit; uniform vec2 uWind; uniform vec3 uSpieler;\n${BODEN_GLSL}`)
+        .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0., 1., 0.);')
+        .replace('#include <begin_vertex>', /* glsl */`int kl = int(floor(aI.w)); float zu = fract(aI.w), D = distance(cameraPosition.xz, aI.xz), an = 1. - smoothstep(uWeit*.55, uWeit, D + zu*uWeit*.35); float t = normal.y, hh = uHH[clamp(kl, 0, 13)]*(.6 + .9*fract(zu*37.3))*an; if (aI.y < -500. || kl > 13) hh = 0.;
+          float w = zu*6.2832*13., cw = cos(w), sw = sin(w); vec3 p = position; float sp = min(1., hh*7.); p.xz = mat2(cw, sw, -sw, cw)*p.xz*(sp*vec2(.7 + .5*zu)); p.xz *= mix(1., min(1., hh*3.2), t); p.y *= hh; vec3 transformed = p + aI.xyz;
+          float bo = sin(dot(aI.xz, uWind)*.35 - uZeit*2.1)*.5 + .5, zi = sin(uZeit*5.3 + zu*40. + aI.x)*.25; transformed.xz += uWind*(bo + zi)*t*t*hh*.42; vec2 v = aI.xz - uSpieler.xz; float dr = max(0., 1. - length(v)/.75)*step(abs(uSpieler.y - aI.y), 1.); transformed.xz += normalize(v + 1e-3)*dr*t*hh*.9; transformed.y -= dr*t*hh*.7;
+          if (hh < .004) transformed = vec3(0., -9999., 0.);
+          { const vec2 G = vec2(10240., 7680.); vec3 f = tonung(textureLod(uOrtho, (aI.xz - WELT0)/G, 2.6).rgb); vec4 a = textureLod(uDetail, vec3(aI.xz*.019, ${RAUSCH}.), 0.), b = textureLod(uDetail, vec3(aI.xz*.0041 + .3, ${RAUSCH}.), 0.); int k = clamp(kl, 0, 13); float vv = clamp(.5 + uM[k].w*((b.x - .5)*1.1 + (a.z - .5)*.8) + (fract(zu*91.7) - .5)*.7, 0., 1.); vF = mix(mix(uA[k], uB[k], vv), f, uK[k].z)*(.9 + .2*b.z)*mix(.55, 1.32 + .3*fract(zu*53.1), t); }`);
+      q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\n' + kopf).replace('#include <map_fragment>', 'diffuseColor.rgb = vF;').replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;'); };
+    const m = this.halme = new THREE.Mesh(g, mat); m.name = 'halme'; m.frustumCulled = false; m.receiveShadow = true; m.raycast = () => {}; this.ctx.scene.add(m);
+    this.halmZ = new Array(R * R).fill(null); this.halmM = M; this.halmR = R; this.halmAlt = false;
+  },
+  /** Eine 8-m-Zelle neu bepflanzen: nur Grasklassen, nicht auf Straßen, Gebäuden, Wasser */
+  _pflanze(slot, cx, cz) {
+    const w = this.ctx.world, M = this.halmM, d = this.halmD.array, S = 8, x0 = cx * S, z0 = cz * S, kanten = []; let s = ((cx * 73856093 ^ cz * 19349663) & 0x7fffffff) % 2147483646 + 1; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    w.roads?.nearest(x0 + 4, z0 + 4, 14, (e) => { if (!e.br && !e.tu) kanten.push(e); return false; });
+    const seg = []; for (const e of kanten) { const r = e.w / 2 + (e.sw ? 2.1 : .25), p = e.p; for (let k = 2; k < p.length; k += 2) if (Math.max(p[k], p[k - 2]) > x0 - r && Math.min(p[k], p[k - 2]) < x0 + S + r && Math.max(p[k + 1], p[k - 1]) > z0 - r && Math.min(p[k + 1], p[k - 1]) < z0 + S + r) seg.push(p[k - 2], p[k - 1], p[k] - p[k - 2], p[k + 1] - p[k - 1], r * r); }
+    for (let i = 0, q = slot * M * 4; i < M; i++, q += 4) {
+      const x = x0 + rnd() * S, z = z0 + rnd() * S, z1 = rnd(), k = w.classAt(x, z); d[q + 1] = -9999; if (!KL[k]?.[10] || k === 2 && z1 > .4) continue;
+      let frei = true; for (let e = 0; e < seg.length && frei; e += 5) { const a = seg[e + 2], b = seg[e + 3], t = Math.max(0, Math.min(1, ((x - seg[e]) * a + (z - seg[e + 1]) * b) / (a * a + b * b || 1))), dx = x - seg[e] - a * t, dz = z - seg[e + 1] - b * t; frei = dx * dx + dz * dz > seg[e + 4]; } if (!frei) continue;
+      const g = w.ground(x, z); if (g.collider && !['bridge'].includes(g.kind)) continue; const y = w.height(x, z), l = this.lv[Math.round((z - Z0) / STEP) * W + Math.round((x - X0) / STEP)]; if (l !== 32767 && y < l / 100 + .12) continue;
+      d[q] = x; d[q + 1] = y - .01; d[q + 2] = z; d[q + 3] = k + Math.min(.999, rnd());
+    }
+    this.halmD.addUpdateRange(slot * M * 4, M * 4); this.halmD.needsUpdate = true;
+  },
+  _wiese(c, ctx) {
+    const m = this.halme; if (!m || !this.guete.halme) return; const R = this.halmR, hoch = c.y - ctx.world.height(c.x, c.z); m.visible = hoch < 45; if (!m.visible) return;
+    if (this.halmAlt) { this.halmAlt = false; this.halmZ.fill(null); this.halmLeise = true; }
+    const ci = Math.floor(c.x / 8 - R / 2 + .5), cj = Math.floor(c.z / 8 - R / 2 + .5), offen = [];
+    for (let j = 0; j < R; j++) for (let i = 0; i < R; i++) { const x = ci + i, z = cj + j, s = ((z % R) + R) % R * R + ((x % R) + R) % R, k = x + ':' + z; if (this.halmZ[s] !== k) offen.push([(x * 8 + 4 - c.x) ** 2 + (z * 8 + 4 - c.z) ** 2, s, x, z, k]); }
+    if (offen.length) { offen.sort((a, b) => a[0] - b[0]); const t0 = performance.now(); for (const [, s, x, z, k] of offen) { this._pflanze(s, x, z); this.halmZ[s] = k; if (performance.now() - t0 > 1.5) break; } }
+    const u = this.hu, w = ctx.sky?.wind ?? { x: U.wind.value.x, z: U.wind.value.y }, p = ctx.player?.pos; u.uZeit.value = ctx.time.now; const wx = w.x ?? .8, wz = w.z ?? .4, l = Math.hypot(wx, wz) || 1, st = Math.min(1.5, .55 + l * .12); u.uWind.value.set(wx / l * st, wz / l * st); if (p) u.uSpieler.value.copy(p);
+  },
+
+  late(dt, ctx) {
+    const c = ctx.camera.position; if (!Number.isFinite(c.x)) return;
+    if (this.offen || !this.alt || this.alt.distanceToSquared(c) > 36) { (this.alt ??= new ctx.THREE.Vector3()).copy(c); this.offen = this._stufen(c, 3); }
+    this._wiese(c, ctx);
+  },
+};

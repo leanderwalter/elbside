@@ -1,2 +1,133 @@
-// Platzhalter-Kamera (wird ersetzt).
-export default { id: 'cam', yaw: 0, pitch: .25, mode: 'third', fn: null, init(ctx) { this.ctx = ctx; ctx.canvas.addEventListener('click', () => ctx.playing && !ctx.minigames?.active && ctx.input.lock()); }, override(f) { this.fn = f; }, shake() {}, setFov() {}, late(dt, { input, camera, player, world, settings }) { if (this.fn) return this.fn(camera, dt); this.yaw -= input.look.x * .0025 * settings.sens; this.pitch = Math.max(-.6, Math.min(1.3, this.pitch + input.look.y * .0025 * settings.sens)); const p = player.vehicle?.pos ?? player.pos, d = player.vehicle ? 9 : 4.5, c = Math.cos(this.pitch) * d; camera.position.set(p.x + Math.sin(this.yaw) * c, p.y + 1.6 + Math.sin(this.pitch) * d, p.z + Math.cos(this.yaw) * c); camera.position.y = Math.max(camera.position.y, world.height(camera.position.x, camera.position.z) + .4); camera.lookAt(p.x, p.y + 1.5, p.z); } };
+// Kamera: Verfolger mit Kollision, Weit-, Ich-Ansicht, Fahrzeuge, Schütteln, Fremdführung mit weichem Übergang, Fotomodus (P).
+// yaw = Blickrichtung wie heading (0 = Norden, positiv = Westen), pitch > 0 = Kamera steht höher und blickt hinab.
+//   override(fn(camera, dt) | null, {blend: s})  fremde Führung; fn sieht immer ihre eigene letzte Lage. Weit entfernte Bilder werden hart geschnitten.
+//   Fahrzeuge dürfen mitgeben: camRange (Abstand), camY (Drehpunkt über pos), camPitch, eye {x,y,z} (Ich-Ansicht)
+//   shake(0..1), setFov(grad|null), snap() (ohne Übergang hinter die Figur), lookTo(yaw, pitch), zoom (Mausrad), follow (bool: folgt Fahrzeugen von selbst), photo (Fotomodus an)
+const TAU = Math.PI * 2, wrap = (a) => a - TAU * Math.round(a / TAU), clamp = (v, a, b) => v < a ? a : v > b ? b : v, K = (k, dt) => 1 - Math.exp(-k * dt), ease = (t) => t * t * (3 - 2 * t);
+const MODES = ['third', 'far', 'first'];
+const EYE = { drive: .74, bike: 1.6, moped: 1.55, scooter: 1.68, idle: 1.63, row: 1.05, paddle: 1.05, sit: 1.2, ride: 2.05 }; // Augenhöhe über v.seat je Haltung; v.eye {x,y,z} geht vor
+const OFF = [[0, 0], [.26, 0], [-.26, 0], [0, .24], [0, -.2]]; // Fühler um die Kamera
+
+export default {
+  id: 'cam', yaw: 0, pitch: .2, mode: 'third', zoom: 1, follow: true, photo: null, fn: null,
+  init(ctx) {
+    const { THREE, bus, canvas, input, query } = ctx, V = THREE.Vector3; this.ctx = ctx; this.f = new V(); this.t = new V(); this.o = new V(); this.d = new V(); this.p = new V(); this.r = new V(); this.off = new V(); this.la = new V(); this.e = new THREE.Euler(0, 0, 0, 'YXZ'); this.q = new THREE.Quaternion(); this.q2 = new THREE.Quaternion(); this.raw = { p: new V(), q: new THREE.Quaternion(), fov: 60 }; this.from = { p: new V(), q: new THREE.Quaternion(), fov: 60 }; this.blend = 0; this.blendT = 1;
+    Object.assign(this, { dist: 4, len: 4, trauma: 0, fov: ctx.settings.fov, fovSet: null, quiet: 9, turn: 0, kick: 0, eyeY: 0, bob: 0, tick: 0, holdC: 0, lvl: null, sh: .34, need: true, roll: 0 });
+    canvas.addEventListener('click', () => { if (ctx.playing && !ctx.paused && !ctx.ui.isOpen?.() && !this.photo && !this.busy()) input.lock(); });
+    bus.on('play', () => { if (!query.has('test') && !this.busy()) input.lock(); }); bus.on('player:teleport', () => this.snap());
+    for (const n of ['player:enter', 'player:exit']) bus.on(n, () => { if (!this.fn) { this.off.copy(this.f).sub(this.target()); this.f.copy(this.t); if (this.off.lengthSq() > 900) this.off.set(0, 0, 0); this.quiet = Math.max(this.quiet, .6); this.vh = ctx.player.heading; } });
+    bus.on('settings', ({ k }) => { if (k === 'fov' && !this.fn) this.need = true; });
+  },
+  /** ein Minispiel braucht den Mauszeiger oder führt die Kamera selbst */
+  busy() { const { minigames, player } = this.ctx; return !!(minigames?.active && (this.fn || player.locked)); },
+  override(fn, o = {}) {
+    const c = this.ctx.camera, had = this.fn; if (!fn && !had) return; const s = this.from; s.p.copy(c.position); s.q.copy(c.quaternion); s.fov = c.fov;
+    if (fn && !had) { this.raw.p.copy(c.position); this.raw.q.copy(c.quaternion); this.raw.fov = this.fovSet ?? this.ctx.settings.fov; } this.fn = fn || null; const b = o.blend ?? (fn ? had ? 0 : .5 : .6); this.blend = b > 0 ? 1 : 0; this.blendT = Math.max(.01, b); this.cutTest = true; if (!fn) { this.snap(true); }
+  },
+  shake(s = .3) { this.trauma = Math.min(1, Math.max(this.trauma, s * .35) + s * .75); },
+  setFov(f) { this.fovSet = f ?? null; },
+  lookTo(yaw, pitch) { if (yaw != null) this.yaw = wrap(yaw); if (pitch != null) this.pitch = pitch; this.quiet = 0; },
+  /** sofort hinter die Figur; keep = Blickrichtung behalten */
+  snap(keep) { const p = this.ctx.player; if (!p) return; if (!keep) { this.yaw = p.heading; this.pitch = .2; } this.off.set(0, 0, 0); this.f.copy(this.target()); this.la.set(0, 0, 0); this.len = this.dist = this.wish(); this.vh = p.heading; this.turn = 0; this.hard = true; },
+
+  // --- Ziel und Abstand ---
+  /** Punkt, um den sich die Kamera dreht */
+  target() {
+    const { player: p } = this.ctx, v = p.vehicle, t = this.t; if (v) return t.set(v.pos.x, v.pos.y + (v.camY ?? v.dims.h * .72 + .45), v.pos.z);
+    const h = p.mode === 'swim' ? 1.62 : p.mode === 'chute' ? 2.6 : p.mode === 'fall' ? 1 : p.tumble ? .8 : p.seat ? 1.15 : 1.52; return t.set(p.pos.x, p.pos.y + h, p.pos.z);
+  },
+  wish() {
+    const p = this.ctx.player, v = p.vehicle, far = this.mode === 'far', sp = Math.min(60, v ? Math.abs(v.speed ?? 0) : Math.hypot(p.vel?.x ?? 0, p.vel?.z ?? 0)); if (!v) return ({ chute: 9.5, fall: 5.2, swim: 4.6 }[p.mode] ?? (p.tumble ? 4.6 : 3.7 + (p.sprinting ? .5 : 0))) * (far ? 1.9 : 1);
+    const l = v.dims.l, d = v.camRange ?? { bike: 4.4, moto: 4.6, boat: l * (l > 14 ? .85 : .95) + 5, plane: l * .9 + 6.5, heli: l * .8 + 7 }[v.kind] ?? (/ballon/.test(v.type) ? 24 : l * .95 + 2.4); return (d + sp * (v.kind === 'plane' ? .05 : .035)) * (far ? 1.75 : 1);
+  },
+  basePitch(v) { return v.camPitch ?? { plane: .16, heli: .24, boat: v.dims.l > 14 ? .34 : .24, bike: .2, moto: .19, bus: .24, truck: .24 }[v.kind] ?? .2; },
+
+  frame(real) {
+    const { input, ui, player, minigames, playing, paused, settings } = this.ctx; if (this.photo) return this.photoFrame(real); if (input.locked && (ui.isOpen?.() || paused)) input.unlock(); if (!playing || paused || ui.isOpen?.()) return;
+    if (input.pressed('photo') && !minigames?.active && !this.fn) return this.photoOn();
+    // C wechselt die Ansicht (kurz tippen; im Hubschrauber ist Halten „sinken“)
+    if (input.down('camera')) this.holdC += real; else { if (this.holdC > 0 && this.holdC < .3 && !this.fn) { this.mode = MODES[(MODES.indexOf(this.mode) + 1) % 3]; this.quiet = 9; if (this.mode === 'first') { this.yaw = player.heading; this.pitch = 0; } else this.pitch = Math.max(this.pitch, .16); this.hard = this.mode === 'first' || this.was === 'first'; this.was = this.mode; this.ctx.audio.play('click', { vol: .3 }); this.ctx.bus.emit('cam:mode', this.mode); } this.holdC = 0; }
+    if (!this.fn && input.wheel) this.zoom = clamp(this.zoom * (1 + Math.sign(input.wheel) * .1), .55, 2.4);
+    if (this.fn || player.locked && minigames?.active) return; let lx = input.look.x, ly = input.look.y; const g = input.gamepad; if (g) { const q = (v) => Math.abs(v ?? 0) < .14 ? 0 : v, s = real * 60 - 1; lx += q(g.axes[2]) * 16 * s; ly += q(g.axes[3]) * 12 * s; }
+    if (lx || ly) { const s = .0024 * settings.sens * (this.fov / 60) * (this.aim ? .6 : 1); this.yaw = wrap(this.yaw - lx * s); this.pitch = clamp(this.pitch + ly * s * (settings.invertY ? -1 : 1), this.mode === 'first' ? -1.35 : -.75, 1.35); if (Math.abs(lx) + Math.abs(ly) > 1.5) this.quiet = 0; } this.quiet += real;
+  },
+
+  late(dt) {
+    const ctx = this.ctx, { camera: c } = ctx; if (this.photo) return; const real = dt ? Math.min(.05, ctx.time.real) : 0; this.trauma = Math.max(0, this.trauma - real * 1.5);
+    if (this.fn) { const r = this.raw; c.position.copy(r.p); c.quaternion.copy(r.q); if (c.fov !== r.fov) { c.fov = r.fov; c.updateProjectionMatrix(); } const n = c.near; if (n !== .15) { c.near = .15; c.updateProjectionMatrix(); } try { this.fn(c, dt); } catch (e) { console.error('[kamera]', e); this.override(null); return; } r.p.copy(c.position); r.q.copy(c.quaternion); r.fov = c.fov; ctx.player.camHidden = false; this.mix(c, real); this.quake(c, .6); return; }
+    this.play(c, real, dt); this.mix(c, real);
+  },
+  /** weicher Übergang von der letzten Lage */
+  mix(c, dt) { if (this.blend <= 0) return; const s = this.from; if (this.cutTest) { this.cutTest = false; if (s.p.distanceTo(c.position) > 70) { this.blend = 0; return; } } this.blend = Math.max(0, this.blend - dt / this.blendT); const k = ease(this.blend); if (k <= 0) return; c.position.lerp(s.p, k); c.quaternion.slerp(s.q, k); const f = c.fov + (s.fov - c.fov) * k; if (Math.abs(f - c.fov) > .01) { c.fov = f; c.updateProjectionMatrix(); this.need = true; } },
+  quake(c, k = 1) { const s = this.trauma * this.trauma * k; if (s < .0005) return; const t = this.ctx.time.now * 27 + 3, n = (a) => Math.sin(t * a) * .6 + Math.sin(t * a * 1.73 + a * 5) * .4; c.rotateX(n(1.1) * s * .045); c.rotateY(n(1.37) * s * .045); c.rotateZ(n(.93) * s * .07); c.position.x += n(1.21) * s * .16; c.position.y += n(1.53) * s * .16; c.position.z += n(1.03) * s * .16; },
+
+  // --- Spielkamera ---
+  play(c, dt, sim) {
+    const { player: p, input, settings, world } = this.ctx, v = p.vehicle, vel = v?.vel ?? p.vel, sp = Math.hypot(vel.x, vel.z), first = this.mode === 'first' && !p.tumble && p.mode !== 'chute' && p.mode !== 'fall', T = this.target(), f = this.f; this.tick++;
+    const pad = p.platform && p.pv ? p.pv : null, foot = !v && p.mode === 'foot'; this.aim = foot && !first && input.down('aim') && input.locked;
+    // Nachführen: Geschwindigkeit vorwegnehmen, Rest dämpfen (kein Ruckeln bei Tempo)
+    if (this.hard) f.copy(T); else { f.x += (vel.x + (pad?.x ?? 0)) * sim; f.z += (vel.z + (pad?.z ?? 0)) * sim; if (v || !p.grounded) f.y += vel.y * sim; const kx = K(v ? 13 : 22, dt), ky = K(v ? v.kind === 'boat' ? 3.5 : 9 : p.grounded ? 9 : 15, dt); f.x += (T.x - f.x) * kx; f.z += (T.z - f.z) * kx; f.y += (T.y - f.y) * ky; if (f.distanceToSquared(T) > 36 + sp * sp * .05) f.copy(T); } this.off.multiplyScalar(Math.exp(-6 * dt));
+    this.auto(p, v, sp, dt, first);
+    // Blickfeld: Tempo zieht es auf
+    const kick = first ? 0 : v ? clamp((sp - 7) * .42, 0, 15) + (v.controls?.boost ? 4 : 0) : p.mode === 'fall' ? clamp(-vel.y * .24, 0, 14) : p.sprinting && sp > 5 ? 5 : p.mode === 'chute' ? 4 : 0, F = (this.fovSet ?? settings.fov + kick) - (this.aim ? 14 : 0); this.fov += (F - this.fov) * K(this.fovSet ? 6 : 4, dt); if (Math.abs(this.fov - c.fov) > .02 || this.need) { c.fov = this.fov; this.need = false; c.updateProjectionMatrix(); }
+    if (first) return this.first(c, p, v, dt, sp);
+    const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), cp = Math.cos(this.pitch), spi = Math.sin(this.pitch); let want = this.wish() * this.zoom * (this.aim ? .62 : 1); if (spi < 0) want *= 1 + spi * .45; this.dist += (want - this.dist) * K(3.2, dt);
+    // Vorausschau in Fahrtrichtung
+    const la = this.la, m = v ? Math.min(3, sp * .055) : p.mode === 'fall' ? 0 : Math.min(.45, sp * .06), u = K(2.2, dt); la.x += ((sp > .5 ? vel.x / sp * m : 0) - la.x) * u; la.z += ((sp > .5 ? vel.z / sp * m : 0) - la.z) * u;
+    // Drehpunkt mit Schulterversatz, nicht in die Wand
+    const sh = foot && !p.seat ? this.aim ? .55 : .32 : 0; this.sh += (sh - this.sh) * K(6, dt); const o = this.o.set(f.x + la.x + this.off.x, f.y + this.off.y, f.z + la.z + this.off.z), base = this.r.set(p.pos.x, f.y, p.pos.z);
+    if (foot) { const s = this.sh, d = this.d.set(cy, 0, -sy), h = s > .02 ? this.cast(base, d, s + .3) : null; const q = h != null ? Math.max(0, h - .3) : s; o.x += cy * q; o.z -= sy * q; }
+    const d = this.d.set(sy * cp, spi, cy * cp); let L = this.dist + .001, soft = L; for (let i = 0; i < OFF.length; i++) { const [a, b] = OFF[i], q = this.p.set(o.x + cy * a, o.y + b, o.z - sy * a), h = this.cast(q, d, L + .3); if (h != null) { const k = Math.max(.12, h - .3); if (i === 0) L = Math.min(L, k); soft = Math.min(soft, k); } }
+    const solid = this.solid(o, d, L); if (solid < L) { L = solid; soft = Math.min(soft, L); }
+    if (this.hard) this.len = soft; else if (soft < this.len) this.len += (soft - this.len) * K(22, dt); else this.len += (soft - this.len) * K(3.4, dt); if (this.len > L) this.len = L; this.hard = false;
+    c.position.copy(o).addScaledVector(d, this.len); this.floor(c, world);
+    // Neigung in Kurven und in der Luft
+    const roll = v ? v.kind === 'plane' ? (v.roll ?? 0) * .35 : v.kind === 'heli' ? (v.roll ?? 0) * .25 : v.kind === 'moto' || v.kind === 'bike' ? (v.roll ?? 0) * .16 : 0 : p.mode === 'chute' ? (p.chute?.bank ?? 0) * .3 : 0; this.roll += (clamp(roll, -.5, .5) - this.roll) * K(4, dt); c.quaternion.setFromEuler(this.e.set(-this.pitch, this.yaw, this.roll, 'YXZ')); this.near(c, this.len < 1.2 ? .08 : this.len < 9 ? .2 : .4);
+    p.camHidden = !v && this.len < (p.mode === 'swim' ? .5 : .78); this.quake(c);
+  },
+  /** hinter Fahrzeuge schwenken, zu Fuß sanft in Kurven mitgehen */
+  auto(p, v, sp, dt, first) {
+    const { input } = this.ctx; if (first && v) { const h = v.heading; this.yaw = wrap(this.yaw + wrap(h - (this.vh ?? h))); this.vh = h; if (this.quiet > 1 && sp > 2) { this.yaw += wrap(h - this.yaw) * K(2.5, dt); this.pitch += (.04 - this.pitch) * K(1.5, dt); } return; } this.vh = p.heading; if (!this.follow || first) return;
+    if (v || p.mode === 'chute') {
+      const air = v && (v.kind === 'plane' || v.kind === 'heli'), wait = input.locked ? 1.3 : .5; if (this.quiet < wait || sp < 1.2 && !air) return; const V = v?.vel ?? p.vel, h = v?.heading ?? p.heading, back = v && (v.speed ?? 0) < -1.5, dir = sp > 4 && !back && !air ? Math.atan2(-V.x, -V.z) : h, w = wrap(dir - h), goal = h + clamp(w, -.5, .5) * .5, k = Math.min(1, (sp + 1) / 9) * Math.min(1, (this.quiet - wait) * 1.6) * (back ? .7 : 3.1);
+      this.yaw = wrap(this.yaw + wrap(goal - this.yaw) * K(air ? k * 1.15 : k, dt)); const bp = v ? this.basePitch(v) - (v.kind === 'plane' ? clamp(v.pitch ?? 0, -.7, .7) * .75 : v.kind === 'heli' ? 0 : clamp(v.pitch ?? 0, -.35, .35) * .6) : .42; this.pitch += (bp - this.pitch) * K(k * .6, dt);
+    } else if (p.mode === 'fall') { if (this.quiet > 1.2) this.pitch += (.75 - this.pitch) * K(1, dt); }
+    else if (this.quiet > 1.4 && !p.locked) { const x = input.axis('x'), y = input.axis('y'); if (sp > 1 && x) this.yaw = wrap(this.yaw - x * (y < -.3 ? .5 : 1.15) * Math.min(1, sp / 4) * dt * Math.min(1, this.quiet - 1.4)); if (sp > 1) this.pitch += ((p.slide ? .4 : .2) - this.pitch) * K(.5, dt); }
+  },
+  first(c, p, v, dt, sp) {
+    if (v) { const m = v.object3d, e = v.eye ?? null; this.o.set(e?.x ?? v.seat?.x ?? 0, e?.y ?? (v.seat?.y ?? .9) + (EYE[p.animName] ?? .72), e?.z ?? (v.seat?.z ?? 0) - .1).applyMatrix4(m.matrixWorld); c.position.copy(this.o); this.q2.setFromAxisAngle(this.d.set(0, 1, 0), -v.heading).premultiply(m.quaternion); this.q.setFromEuler(this.e.set(-this.pitch, this.yaw, 0, 'YXZ')); c.quaternion.copy(this.q2).multiply(this.q); this.near(c, .08); p.camHidden = true; }
+    else { const h = (p.mode === 'swim' ? 1.6 : p.seat ? 1.12 : 1.63) + (p.yOff ?? 0) + (p.squash ?? 0) * .5; this.bob += sp * dt * 1.9; const b = p.grounded ? Math.min(1, sp / 5) : 0; c.position.set(p.pos.x - Math.sin(this.yaw) * .06, p.pos.y + h + Math.sin(this.bob * 2) * .022 * b, p.pos.z - Math.cos(this.yaw) * .06); c.quaternion.setFromEuler(this.e.set(-this.pitch, this.yaw, Math.sin(this.bob) * .005 * b, 'YXZ')); this.near(c, .06); p.camHidden = true; }
+    this.len = this.dist = Math.max(.8, this.len * .5); this.quake(c, .7);
+  },
+  near(c, n) { if (c.near !== n) { c.near = n; c.updateProjectionMatrix(); } },
+  /** nie unter Gelände oder Wasserspiegel */
+  floor(c, world) { const p = c.position, h = world.height(p.x, p.z) + .3; if (p.y < h) p.y = h; if (this.tick % 4 === 0 || this.lx == null || Math.abs(this.lx - p.x) + Math.abs(this.lz - p.z) > 3) { this.lx = p.x; this.lz = p.z; this.lvl = world.waterLevel(p.x, p.z); } if (this.lvl != null && p.y < this.lvl + .28) p.y = this.lvl + .28; },
+  /** Strahl gegen Welt; dünne Pfosten und Fahrzeuge zählen nicht. -> Abstand oder null */
+  cast(o, d, max) { const { world, player } = this.ctx; let skip, r; for (let i = 0; i < 4; i++) { r = world.raycast(o, d, max, { skip }); const c = r?.collider; if (!c) return r ? r.dist : null; if (!thin(c) && c.kind !== 'vehicle' && c.data !== player.vehicle) return r.dist; if (skip) return null; skip = c; } return null; },
+  /** steckt der Strahl in einem Körper (Dach, Brückendeck von unten)? -> freie Länge */
+  solid(o, d, L) {
+    const { world } = this.ctx, n = Math.min(10, Math.ceil(L / .8)); for (let i = 1; i <= n; i++) { const s = L * i / n; if (this.inside(world, o, d, s)) { let a = L * (i - 1) / n, b = s; for (let k = 0; k < 4; k++) { const m = (a + b) / 2; if (this.inside(world, o, d, m)) b = m; else a = m; } return Math.max(.12, a - .25); } } return L;
+  },
+  inside(world, o, d, s) { const x = o.x + d.x * s, y = o.y + d.y * s, z = o.z + d.z * s, g = world.ground(x, z, y + 12, 0), c = g.collider; return !!c && c.kind !== 'vehicle' && y < g.y + .15 && y > c.y0; },
+
+  // --- Fotomodus ---
+  photoOn() {
+    const { ctx } = this, c = ctx.camera; this.e.setFromQuaternion(c.quaternion, 'YXZ'); this.photo = { yaw: this.e.y, pitch: this.e.x, roll: 0, fov: c.fov, scale: ctx.time.scale, c: c.position.clone(), v: this.p.clone().set(0, 0, 0), wait: false }; ctx.time.scale = 0; ctx.uiRoot.style.visibility = 'hidden'; ctx.player.camHidden = false; ctx.player.object3d.visible = ctx.player.visible; ctx.bus.emit('photo:on');
+    const h = this.hint = document.createElement('div'); h.style.cssText = 'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:12;padding:9px 16px;border-radius:10px;background:rgba(18,24,26,.72);color:#f4efe4;font:500 13px/1.5 "Helvetica Neue",Arial,sans-serif;letter-spacing:.01em;pointer-events:none;white-space:nowrap'; h.textContent = ctx.t({ de: 'Fotomodus · WASD fliegen · Leertaste/Shift hoch und runter · Q/E kippen · Mausrad zoomen · Enter knipsen · P fertig' }); document.body.append(h); ctx.input.lock();
+  },
+  photoOff() { const { ctx } = this, s = this.photo; if (!s) return; ctx.time.scale = s.scale || 1; this.photo = null; this.hint?.remove(); ctx.uiRoot.style.visibility = ''; this.need = true; const f = this.from; f.p.copy(ctx.camera.position); f.q.copy(ctx.camera.quaternion); f.fov = ctx.camera.fov; this.blend = 1; this.blendT = .5; this.cutTest = true; ctx.bus.emit('photo:off'); },
+  photoFrame(dt) {
+    const { ctx } = this, { input, camera: c, world, settings } = ctx, s = this.photo; if (input.pressed('photo') || input.pressed('pause') || input.pressed('cancel')) { input.eat('pause'); input.eat('cancel'); input.eat('photo'); return this.photoOff(); }
+    const k = .0024 * settings.sens * s.fov / 60; s.yaw -= input.look.x * k; s.pitch = clamp(s.pitch - input.look.y * k * (settings.invertY ? -1 : 1), -1.5, 1.5); if (input.wheel) s.fov = clamp(s.fov * (1 + Math.sign(input.wheel) * .07), 12, 95); s.roll += ((input.down('yawL') ? 1 : 0) - (input.down('yawR') ? 1 : 0)) * dt * .6; if (!input.down('yawL') && !input.down('yawR') && Math.abs(s.roll) < .03) s.roll *= .8;
+    c.quaternion.setFromEuler(this.e.set(s.pitch, s.yaw, s.roll, 'YXZ')); const d = this.d.set(input.axis('x'), 0, -input.axis('y')).applyQuaternion(c.quaternion); d.y += (input.down('jump') ? 1 : 0) - (input.down('sprint') ? 1 : 0); s.v.lerp(d.multiplyScalar(7), K(7, dt)); c.position.addScaledVector(s.v, dt); const o = this.o.copy(c.position).sub(ctx.player.pos), R = 140; if (o.length() > R) c.position.copy(ctx.player.pos).add(o.setLength(R)); this.tick++; this.floor(c, world); c.near = .08; if (c.fov !== s.fov || this.need) { c.fov = s.fov; this.need = false; } c.updateProjectionMatrix();
+    if (input.pressed('enter') || input.locked && input.pressed('fire')) this.snapPhoto();
+  },
+  /** Bild sofort zeichnen und als PNG sichern */
+  snapPhoto() {
+    const { ctx } = this, { renderer, canvas, scene, camera, audio } = ctx; camera.updateMatrixWorld(); if (ctx.render) ctx.render(0); else renderer.render(scene, camera); const n = `elbside-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.png`;
+    canvas.toBlob((b) => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); this.lastPhoto = { name: n, size: b.size }; }, 'image/png'); audio.play('click', { vol: .8, rate: .6 });
+    const f = document.createElement('div'); f.style.cssText = 'position:fixed;inset:0;z-index:11;background:#fff;opacity:.75;transition:opacity .35s;pointer-events:none'; document.body.append(f); requestAnimationFrame(() => { f.style.opacity = 0; }); setTimeout(() => f.remove(), 420); const h = this.hint; if (h) { h.textContent = ctx.t({ de: 'Im Kasten. Liegt bei deinen Downloads.' }); } ctx.bus.emit('photo', { x: ctx.player.pos.x, z: ctx.player.pos.z, yaw: this.photo?.yaw });
+  },
+};
+/** dünne Körper (Baumstamm, Laterne, Poller, Zaunpfahl) verdecken nichts Wichtiges */
+function thin(c) { if (c.type === 'circle') return c.r < .6; const b = c.bb; return b[2] - b[0] < .7 && b[3] - b[1] < .7 || c.thin || c.y1 - c.y0 < .9; }

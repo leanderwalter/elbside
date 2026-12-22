@@ -6,7 +6,7 @@ Ton: warm, trocken, schnell. Kurze Sätze, echte Alltagssprache, leichte mitteld
 
 | id | Name | Wer | Aussehen (people.make) |
 |---|---|---|---|
-| kaethe | Käthe Bornemann, 78 | Großtante, Imbiss „Käthes Eck" am Markt, fährt Simson, braute früher Bier | outfit oma, seed 11 |
+| kaethe | Käthe Bornemann, 78 | Großtante, Imbiss „Käthes Eck" am Markt, fährt Schwalbe, braute früher Bier | outfit oma, seed 11 |
 | jona | Jona Krüger, 24 | Druckerlehrling im Cranach-Hof, redet schnell | outfit alltag, seed 22 |
 | philine | Philine Schwarzer, 36 | Historikerin an der Leucorea, weiß alles, schläft nie | outfit anzug, female, seed 33 |
 | tetzlaff | Dr. Gernot Tetzlaff, 52 | „Ablass 2.0": App, die Parksünden gegen Geld vergibt; Sportwagen; eitel, nicht böse | outfit anzug, seed 44 |
@@ -17,7 +17,7 @@ Ton: warm, trocken, schnell. Kurze Sätze, echte Alltagssprache, leichte mitteld
 
 ## Handlung in 8 Kapiteln (je 6 bis 12 Minuten, jedes zeigt eine neue Spielmöglichkeit)
 
-1. **Ankunft**: Hauptbahnhof, Koffer kaputt, E-Scooter/zu Fuß zum Markt. Käthe. Simson fahren. Minispiel `broetchen`. Belohnung: die Simson.
+1. **Ankunft**: Hauptbahnhof, Koffer kaputt, E-Scooter/zu Fuß zum Markt. Käthe. Schwalbe fahren lernen (Fahrzeugtyp `schwalbe`). Minispiel `broetchen`. Belohnung: Käthes Schwalbe gehört dir.
 2. **Der Fund**: Im Cranach-Hof hinter einer Wand liegt ein Blatt: eine 96. These. Minispiel `druckerei` (Plakate fürs Fest). Philine prüft das Blatt, man darf nur den Anfang lesen: „96. Man soll …". Nachts ist es weg.
 3. **Spur der Tinte**: Fußspuren aus Druckertinte durch die Altstadt, Zeugen befragen, `reisegruppe` als Tarnung, alles deutet auf Tetzlaff.
 4. **Auf der Elbe**: Tetzlaff flieht scheinbar mit dem Boot. Rike hilft. Verfolgung, `bootsrennen`. Im Koffer sind nur Parkscheine.

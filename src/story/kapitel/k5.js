@@ -1,0 +1,127 @@
+// Kapitel 5: Ablass 2.0. Tetzlaff will das Fest kaufen, Käthe wettet dagegen. Er verliert und hilft, widerwillig und ziemlich gut.
+import { werk, merk, ORTE } from '../kapitel-werkzeug.js';
+
+const STAND = { x: -8, z: 8, h: 0 };          // Tetzlaffs Aktionsstand auf dem Markt
+const BOLLE = { x: -318, z: -12 };            // Bank am Schlossplatz
+const GARAGE = { x: -22, z: 128, h: 1.62 };   // Parkplatz an der Wallstraße
+const JONA = { x: -59, z: 66 };               // Elbstraße, Rückseite Cranach-Hof
+const PHILINE = { x: 436, z: 262 };           // Wallstraße hinter der Leucorea
+
+export default {
+  id: 'k5', title: { de: 'Ablass 2.0' }, unter: { de: '612 PS gegen 26 und eine Seele' },
+  teaser: { de: 'Knapp 300 Stufen, ein Fernrohr und eine sehr schlechte Idee mit Fallschirm.' },
+  start: { x: ORTE.eck.x - 6, z: ORTE.eck.z + 2, heading: 1.4, hour: 11, weather: 'clear' },
+
+  async run(s) {
+    const w = werk(s), { ctx } = s, E = ORTE.eck;
+    const stand = () => { const g = s.spawn(new w.THREE.Group(), { x: STAND.x, z: STAND.z, heading: 0 }), a = s.prop('tafel', { text: ['ABLASS 2.0', 'Falsch geparkt?', 'Einmal zahlen,', 'gut schlafen.', 'Jetzt mit Jahresabo'] }), b = s.prop('tisch'), c = s.prop('schirm'); a.position.set(-1.5, 0, -.4); a.scale.setScalar(1.5); b.position.set(1.2, 0, 0); c.position.set(1.2, 0, .2); g.add(a, b, c); return g; };
+    const leute = (n = 16) => w.menge({ x: STAND.x, z: STAND.z, r0: 4.5, r: 9, n, von: -2.7, bis: -.4, blick: STAND, outfits: ['alltag', 'tourist', 'oma', 'alltag', 'student', 'opa', 'arbeiter', 'kind'] });
+
+    await s.step('angebot', async () => {
+      stand(); const M = leute(); w.npc('kaethe', { x: E.x - 26, z: E.z - 1.5, heading: 1.2 }); w.npc('philine', { x: E.x - 27.5, z: E.z - 3, heading: 1.1 }); const T = w.npc('tetzlaff', { x: STAND.x, z: STAND.z - 1.6, heading: 0, genau: true }); s.swan({ x: STAND.x + 17, z: STAND.z + 11, heading: .6, paper: true });
+      await s.cut([
+        { pos: s.p(STAND.x + 9, 5.5, STAND.z - 14), look: s.p(STAND.x, 1.2, STAND.z), bis: { pos: s.p(STAND.x + 4, 2.6, STAND.z - 8), look: s.p(STAND.x, 1.5, STAND.z - 1) }, ms: 4200, name: 'tetzlaff', text: 'Liebe Wittenbergerinnen und Wittenberger! Fehler passieren. Mir zum Beispiel: gestern. Einmalig.', anim: 'talk' },
+        { pos: s.p(STAND.x - 2.4, 1.9, STAND.z - 4.6), look: s.p(STAND.x, 1.6, STAND.z - 1.6), ms: 4000, name: 'tetzlaff', text: 'Mit Ablass 2.0 parken Sie falsch, zahlen einmal und schlafen gut. Seelenheil im Jahresabo.', anim: 'point' },
+        { pos: s.p(STAND.x + 2, 1.8, STAND.z - 11.5), look: s.p(STAND.x - 1, 1.4, STAND.z - 6), ms: 2600, name: 'Frau mit Einkaufsbeutel', text: 'Gibt’s das auch für Schwiegersöhne?' },
+        { pos: s.p(STAND.x - 1.6, 1.75, STAND.z - 3.6), look: s.p(STAND.x, 1.6, STAND.z - 1.6), ms: 4600, name: 'tetzlaff', text: 'Und weil die 96. These leider fehlt, rette ich das Stadtfest. Ich kaufe es. „Luthers Hochzeit, präsentiert von Ablass 2.0.“', anim: 'cheer' }]);
+      M.anim('talk'); await s.approach('kaethe', 'Käthe hat dazu eine Meinung. Hör sie dir an.');
+      await s.talk('kaethe', ['Er kauft das Fest. Und die Braut?', 'philine: Wird gescannt, steht im Kleingedruckten. Ich hab’s gelesen. Es war sehr klein.', 'philine: Der Vertrag ist echt. Taucht das Blatt bis heute Abend nicht auf, gehört ihm der Samstag.', 'Achtundsiebzig Jahre bin ich jetzt. Ich hab Hochwasser gesehen und Karottendiät. Aber das nicht.'], { options: [
+        { text: 'Dann reden wir mit ihm.', antwort: 'Reden kann er selber. Den muss man bei der Ehre packen. Falls er die dabei hat.' },
+        { text: 'Was macht er am liebsten?', antwort: 'Gewinnen. Hat er mir erzählt. Beim Senfholen. Ungefragt.' }] });
+      T.lookAt(null); s.data.stand = true;
+    });
+
+    await s.step('wette', async () => {
+      await w.hin(STAND.x - 2, STAND.z - 7, Math.PI); await s.approach('tetzlaff', 'Fordere Tetzlaff heraus.');
+      const i = await s.talk('tetzlaff', ['Ah, die Verfolgung von gestern. Kein böses Blut. Ich habe Ihnen eine Rechnung geschickt.'], { options: [
+        { text: 'Wir wetten um das Fest.', antwort: 'Ich wette nicht. Ich gewinne. Das ist juristisch etwas anderes.' },
+        { text: 'Was kostet es, dass Sie gehen?', antwort: 'Mehr, als in Ihrer Kaffeekasse ist. Ich habe hineingesehen. Da war ein Knopf drin.' }] });
+      await s.talk('tetzlaff', [['kaethe', 'Ein Rennen. Einmal um die Wallanlagen. Du mit deiner Flunder, wir mit meiner Gerda.'], 'Wer ist Gerda?', ['kaethe', 'Mein Trabant. Baujahr achtundachtzig.'], 'Mein Wagen hat 612 PS.', ['kaethe', 'Gerda hat sechsundzwanzig. Und eine Seele.'], ...(i ? ['Ein Knopf gegen ein Fest. Sie gefallen mir.'] : []), 'Einverstanden. Verliere ich, hilft Ihnen meine gesamte Technik beim Suchen. Gewinne ich, trägt die Braut mein Logo.']);
+      await w.rede([['philine', 'Rennen in der Altstadt sind verboten. Sehr sogar.'], ['kaethe', 'Dann heißt es eben anders. Geh zu Bolle. Der kennt für alles ein anderes Wort.']]);
+    });
+
+    await s.step('genehmigung', async () => {
+      const b = w.npc('bolle', { x: BOLLE.x, z: BOLLE.z, heading: -1.5 }); b.hold(s.prop('teller'), 'right'); s.swan({ x: BOLLE.x - 16, z: BOLLE.z - 8, heading: -1.2, paper: true });
+      await s.approach('bolle', 'Hol dir bei Bolle am Schlossplatz eine Genehmigung.', { ruf: 'Mahlzeit!' });
+      const n = await w.knobeln('bolle', ['Moment. Letzter Bissen. Der ist heilig. Also weltlich heilig.', 'So. Was willst du auf meinen Straßen?'], [
+        { text: 'Ein Rennen fahren.', antwort: ['Nein. Nächste Frage.', 'Sag noch mal, was du willst. Und diesmal so, dass ich es abheften kann.'] },
+        { text: 'Einen kulturhistorischen Umzug mit Motor.', antwort: ['Umzüge brauchen eine Kapelle, zwei Toiletten und mich zu Pferd. Ich fall da immer runter.', 'Was hast du noch?'] },
+        { text: 'Einen Verkehrsversuch mit zwei Teilnehmern und Zeitnahme.', richtig: true, antwort: ['… Verkehrsversuch.', 'Das ist ja Stadtentwicklung. Da gibt’s sogar Fördermittel.'] }], 'Also? Was genau wird das?');
+      if (!n) await s.say('bolle', 'Gleich beim ersten Mal. Hast du Verwaltung gelernt, oder ist das angeboren?');
+      await s.talk('bolle', ['Ein Verkehrsversuch braucht drei Dinge: ein zugelassenes Fahrzeug, gut lesbare Startnummern und eine wissenschaftliche Zeitnahme.', 'Fahrzeug steht bei Käthe hinten an der Wallstraße. Nummern druckt Jona. Wissenschaft macht Philine.', 'Und ich hab nichts gesehen. Das unterschreib ich dir auch.']);
+    });
+
+    await s.step('gerda', async () => {
+      w.npc('kaethe', { x: GARAGE.x + 3, z: GARAGE.z - 2.4, heading: 1 }); const v = await s.vehicle('trabant', { x: GARAGE.x, z: GARAGE.z, heading: GARAGE.h, label: 'Gerda', text: 'Hol Gerda ab. Käthe wartet an der Wallstraße.', color: '#9fc3c0' });
+      await w.rede([['kaethe', 'Das ist Gerda. Erst Benzinhahn auf, dann Choke, dann gut zureden.'], ['kaethe', 'Nicht schimpfen. Sie merkt sich das.']]);
+      await s.kick({ mal: 3, titel: 'Zündschlüssel mit Gefühl', wer: 'kaethe', spruch: (n, gut, f) => gut ? ['Sie hustet. Das ist ein Ja.', 'Hörst du? Zweitakt. Klingt wie Omas Nähmaschine, nur zuversichtlicher.', 'Da ist sie. Guten Morgen, meine Alte.'][n - 1] : ['Nicht so. Du ziehst ja wie am Kaugummiautomaten.', 'Mit Gefühl. Du hast doch eins.', 'Gerda schämt sich gerade für dich.'][Math.min(2, f - 1)] });
+      w.ton('engine', { pos: v?.pos }); w.papier(GARAGE.x, 2, GARAGE.z + 2, 4, 1);
+      await s.say('kaethe', 'Und jetzt zu Jona. Der steht hinten am Cranach-Hof und redet mit einer Druckmaschine.');
+    });
+
+    await s.step('nummern', async () => {
+      const j = w.npc('jona', { x: JONA.x, z: JONA.z, heading: -1.5 }); j.hold(s.prop('blatt'), 'left'); await s.approach('jona', 'Hol bei Jona die Startnummern ab.', { ruf: 'Hier! Ich hab ein Problem! Ich hab zwei Probleme!' });
+      await s.talk('jona', ['Also die Nummern sind fertig, aber ich hab deine falsch herum eingespannt, und jetzt steht sie auf dem Kopf, und das Papier ist alle, und …', 'du: Zeig mal.', 'Da. Ganz falsch.'], { options: [
+        { text: 'Das ist eine 96.', antwort: ['Ja, aber falsch herum!', 'du: Falsch herum ist auch 96.', '…', 'Das ist das Unheimlichste, was mir in der Ausbildung passiert ist.'] },
+        { text: 'Dreh sie um.', antwort: ['Hab ich schon. Dann steht da wieder 96. Egal, wie oft. Ich hab’s elfmal probiert.', 'du: Jona.', 'Zwölfmal.'] }] });
+      await s.talk('jona', ['Und Tetzlaff hat Nummer 1 bestellt. In Gold. Ich hatte nur noch Senfgelb.', 'Ich klebe euch die an die Türen. Nicht über sechzig fahren, sonst kommt der Kleister ins Grübeln.']);
+      w.ton('press'); s.toast('Startnummer 96 klebt. Beidseitig richtig herum.'); s.data.nummer = true;
+    });
+
+    await s.step('zeitnahme', async () => {
+      w.npc('philine', { x: PHILINE.x, z: PHILINE.z, heading: 1.5 }).hold(s.prop('buch'), 'left');
+      const aus = w.rufe(PHILINE, [[330, 'kaethe', 'Käthe hier. Hörst du das Klappern? Wenn’s aufhört, halt an. Dann fehlt was.'], [130, 'kaethe', 'Der Tacho geht bis hundertzwanzig. Das ist kein Versprechen, das ist ein Zifferblatt.']]);
+      await s.goto({ x: PHILINE.x, z: PHILINE.z, r: 13, vehicle: true, label: 'Leucorea', text: 'Fahr mit Gerda zu Philine an die Leucorea.' }); aus(); await s.approach('philine', 'Frag Philine nach der Zeitnahme.');
+      await s.talk('philine', ['Ich habe eine Sanduhr von 1560. Original. Sie geht ungefähr.', 'du: Wie ungefähr?', 'Auf eine Reformation genau.'], { options: [
+        { text: 'Reicht dein Telefon nicht?', antwort: 'Mein Telefon hat 4 Prozent. Seit März. Ich lebe gefährlich.' },
+        { text: 'Hauptsache, wir gewinnen.', antwort: 'Historisch betrachtet gewinnen die Kleinen selten. Aber wenn, dann schreibt man fünfhundert Jahre darüber.' }] });
+      await s.talk('philine', ['Übrigens: Wenn Tetzlaff gewinnt, sagt Käthe nichts. Das ist das Schlimme. Sonst sagt sie immer was.', 'Ihr liegt an diesem Fest mehr, als sie zugibt. Frag mich nicht, warum. Ich bin nur Historikerin.']);
+    });
+
+    await s.step('rennen', async () => {
+      w.musik('race'); await w.rede([['bolle', 'Achtung, Achtung. Hiermit beginnt der Verkehrsversuch. Die Teilnehmer versuchen bitte, dass es Verkehr bleibt.'], ['tetzlaff', 'Ich gebe Ihnen zehn Sekunden Vorsprung. Aus steuerlichen Gründen.'], ['kaethe', 'Und wenn du in der Kurve Angst kriegst: Gerda hat auch welche. Die geht trotzdem rum.']]);
+      await s.game('strassenrennen', { medal: 1, wer: 'kaethe', verloren: 'Der Weg war gut, die Zeit war Mist. Gerda sagt, sie kann noch.', geschafft: 'Startnummer 96 gewinnt. Von beiden Seiten gelesen.' }); w.musik(null);
+    });
+
+    await s.step('verlierer', async () => {
+      await s.fade(true); ctx.player.exit?.(true); await s.teleport(E.x - 7, E.z + 3, -1.4, { hart: true }); await s.hour(17.2); w.npc('kaethe', { x: E.x, z: E.z, heading: E.heading }); const b = w.npc('bolle', { x: E.x - 12.5, z: E.z + 8.5, heading: .2 }); w.npc('philine', { x: E.x - 2, z: E.z - 2, heading: 1.2 });
+      const wagen = await s.vehicle('sportwagen', { x: E.x - 15, z: E.z + 10, heading: 1.4, warten: false, key: 'flunder', color: '#b5392b' }), T = w.npc('tetzlaff', { x: E.x - 11, z: E.z + 6.6, heading: 2.6 }); s.swan({ x: E.x - 22, z: E.z + 2, heading: -1, paper: true }); await s.fade(false);
+      await s.cut([{ pos: s.p(E.x - 8, 1.7, E.z + 12.5), look: s.p(E.x - 12, 1.2, E.z + 7.6), ms: 3600, name: 'bolle', text: 'Halteverbot, Feuerwehrzufahrt, und die Reifen stehen auf einem Denkmal. Macht fünfundfünfzig Euro.' }, { pos: s.p(E.x - 8.6, 1.7, E.z + 5), look: s.p(E.x - 11, 1.6, E.z + 6.6), ms: 3400, name: 'tetzlaff', text: 'Ich habe noch nie falsch geparkt. Ich habe auch noch nie verloren. Was macht man da?' }]);
+      await s.move('tetzlaff', { x: E.x - 2.6, z: E.z + 2.2 }, { speed: 1.5, direkt: true }); await s.approach('tetzlaff', 'Sieh nach Tetzlaff. Er sieht aus wie ein nasses Prospekt.');
+      await s.talk('tetzlaff', [['kaethe', 'Hinsetzen. Bratwurst. Geht vorbei.'], 'Ich esse kein … ', ['kaethe', 'Bratwurst.'], 'Danke.', '…', 'Die ist ja gut.', ['kaethe', 'Siehste. Verlieren macht Hunger. Gewinnen macht nur Fotos.']], { options: [
+        { text: 'Eine Wette ist eine Wette.', antwort: 'Ich weiß. Ich halte Verträge ein. Das ist mein peinlichstes Geheimnis nach den Parkscheinen.' },
+        { text: 'Du darfst auch einfach mitmachen.', antwort: 'Mitmachen. Ohne Beteiligung? … Interessantes Modell.' }] });
+      await s.talk('tetzlaff', ['Also gut. Meine App hat vierzig Parkraumkameras in der Altstadt. Sie filmen nur Nummernschilder.', 'Und in der Nacht, in der das Blatt verschwand, waren sie an.', ['philine', 'Und das sagst du JETZT?'], 'Es hat mich niemand gefragt. Man hat mich nur verfolgt.']);
+    });
+
+    await s.step('kamera', async () => {
+      const el = w.html('<div style="position:absolute;inset:0;background:radial-gradient(ellipse at center,#0f2f2e00 40%,#06100fd0 100%),repeating-linear-gradient(0deg,#00000038 0 2px,#0000 2px 4px)"></div><div style="position:absolute;inset:4vmin;border:2px solid #cfe8c055"></div><div data-k style="position:absolute;left:6.5vmin;top:6vmin;color:#dff2cf;font:700 clamp(14px,2.6vmin,40px)/1.4 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;white-space:pre"></div><div style="position:absolute;right:6.5vmin;top:6vmin;color:#ff5a45;font:700 clamp(14px,2.6vmin,40px)/1.4 ui-monospace,Menlo,Consolas,monospace">● REC</div>'), kopf = el.querySelector('[data-k]'); let sek = 0, was = ''; const uhr = w.takt((dt) => { sek += dt; const q = Math.floor(sek) + 11522; kopf.textContent = `${was}\n0${Math.floor(q / 3600)}:${String(Math.floor(q / 60) % 60).padStart(2, '0')}:${String(q % 60).padStart(2, '0')}`; });
+      const alt = ctx.sky.hour; await s.fade(true); const steht = ['kaethe', 'philine', 'bolle', 'tetzlaff']; for (const f of steht) s.weg(f); ctx.player.setVisible?.(false); await s.hour(3.2); s.weather('clear'); await s.fade(false);
+      try {
+        was = 'ABLASS 2.0 · KAMERA 07 · MARKT'; let m = s.swan({ x: -26, z: 10, paper: true, path: [{ x: -26, z: 10 }, { x: -44, z: 5 }], speed: 1.5 });
+        await s.cut([{ pos: s.p(-33, 7.5, 24), look: s.p(-35, .4, 7), ms: 3600, fov: 58, name: 'tetzlaff', text: 'Da. 3 Uhr 12. Etwas Weißes.' }, { pos: s.p(-33, 7.5, 24), look: s.p(-38, .4, 6), hart: false, ms: 3000, fov: 40, name: 'bolle', text: 'Das ist Nebel.' }, { pos: s.p(-33, 7.5, 24), look: s.p(-41, .4, 6), hart: false, ms: 3000, fov: 34, name: 'philine', text: 'Nebel trägt kein Papier. Das ist ein Kind. In einem Bettlaken.' }]);
+        was = 'ABLASS 2.0 · KAMERA 19 · SCHLOSSSTRASSE'; m = s.swan({ x: -170, z: 5.5, paper: true, path: [{ x: -170, z: 5.5 }, { x: -196, z: 3.6 }], speed: 1.6 });
+        await s.cut([{ pos: s.p(-196, 5.8, 10.5), look: s.p(-178, .5, 5), ms: 3200, fov: 50, name: 'bolle', text: 'Es watschelt. Das Kind hat Hüfte.' }, { pos: s.p(-196, 5.8, 10.5), look: s.p(-184, .5, 4.6), hart: false, ms: 3600, fov: 34, name: 'philine', text: 'Und da sind die Tintenabdrücke. Es ist mitten durch Jonas Farbwanne gelaufen.' }]);
+        was = 'ABLASS 2.0 · KAMERA 31 · SCHLOSSPLATZ'; m = s.swan({ x: -330, z: -14, paper: true, heading: 1.3, path: [{ x: -330, z: -14 }, { x: -338, z: -16 }], speed: 1.6 }); const flug = s.wait(3.4).then(() => m.fliege([{ x: -350, y: 12, z: -22 }, { x: -392, y: 34, z: -30 }, { x: -430, y: 60, z: -6 }], { speed: 10, weg: true })).catch(() => {});
+        await s.cut([{ pos: s.p(-318, 5.6, -8), look: s.p(-336, 1.5, -15), ms: 3400, fov: 56, name: 'tetzlaff', text: 'Jetzt geht es zur Kirche. Und dann …' }, { pos: s.p(-318, 5.6, -8), look: [-372, 22, -26], hart: false, ms: 3400, fov: 56, name: 'bolle', text: '… nach oben.' }, { pos: s.p(-318, 5.6, -8), look: [-404, 40, -16], hart: false, ms: 3200, fov: 60, name: 'philine', text: 'Niemand geht nach oben weg.' }]); void flug;
+      } finally { uhr(); el.weg(); ctx.player.setVisible?.(true); }
+      await s.fade(true); await s.hour(Math.max(alt, 18.6)); for (const f of steht) s.figuren.get(f)?.setVisible(true); s.swan({ x: E.x - 14, z: E.z + 4, heading: -1.3, paper: true }); await s.fade(false); if (w.weit(E.x, E.z) > 25) await s.teleport(E.x - 5, E.z + 3, -1.4);
+      const f = await s.talk('philine', ['Fassen wir zusammen. Weiß. Klein. Watschelt. Kann fliegen. Interessiert sich für Papier.', 'Was ist das?'], { options: [
+        { text: 'Ein Schwan.', antwort: ['bolle: Hahaha. Ein Schwan. Mit was denn, mit den Händen?', 'philine: Das wäre ja albern.', ['kaethe', 'Ich sag nichts. Aber ich hab’s gehört.']] },
+        { text: 'Eine Drohne.', antwort: ['tetzlaff: Endlich. Technik. Weiß, klein, fliegt, instabiler Gang. Das ist eine Drohne vom Vorjahr.'] },
+        { text: 'Ein Gespenst.', antwort: ['bolle: Gespenst ist nicht meine Abteilung. Das macht der Landkreis.'] }] });
+      merk(ctx, 'schwan', f === 0); await s.talk('philine', ['Was immer es ist: Es kommt von oben. Also suchen wir von oben. Morgen früh, Turm der Schlosskirche.', 'Zieh flache Schuhe an. Und iss wenig.']);
+    });
+
+    await s.step('feierabend', async () => {
+      await s.hour(19.95, { ms: 2600 }); for (const [id, x, z] of [['philine', -30, 20], ['bolle', -46, -6], ['tetzlaff', 20, 34]]) { if (s.figuren.has(id)) s.move(id, { x, z }, { speed: 1.4, direkt: true }).then(() => s.weg(id), () => {}); }
+      const k = w.npc('kaethe', { x: E.x, z: E.z, heading: E.heading }); for (let i = 0; i < 3; i++) { w.ton('churchbell', { vol: .7 }); await s.wait(1.5); }
+      await s.say('kaethe', 'Acht. Feierabend.'); await s.approach('kaethe', 'Hilf Käthe beim Zumachen.');
+      await s.talk('kaethe', ['Lass. Die Stühle kenn ich. Die lassen sich nur von mir zusammenklappen.'], { options: [
+        { text: 'Rike sagt, du gehst auch beim Fest um acht.', antwort: ['Rike redet viel für jemanden, der allein auf einem Schiff wohnt.', '…', 'Ja. Um acht. Seit fünfzig Jahren.'] },
+        { text: 'Bleib doch noch auf ein Bier.', antwort: ['Ich hab das Bier gebraut, als du noch ein Gerücht warst.', '…', 'Heute nicht.'] }] });
+      await s.talk('kaethe', ['Weißt du, früher hat hier einer immer gesagt: Morgen, Käthe. Morgen feiern wir richtig.', 'du: Und?', 'Und dann war morgen Montag.', 'Geh schlafen. Knapp dreihundert Stufen warten. Die gehen nicht weg.']);
+      k.play('wave', { once: true }); s.move('kaethe', { x: E.x + 6, z: E.z + 26 }, { speed: 1.1 }).catch(() => {}); await s.wait(2.2); s.reward({ money: 60, vehicle: 'trabant', text: 'Käthe leiht dir Gerda. Dauerhaft. Sagt aber „leiht“' });
+    });
+  },
+};
