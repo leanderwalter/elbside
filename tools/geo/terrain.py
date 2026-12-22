@@ -105,7 +105,123 @@ def lokal():
     return np.load(LOKAL, mmap_mode="r")
 
 
+def daemme(h, knoten):
+    """Unter Bruecken: hat das DGM dort noch einen Damm, wird laengs des unterfuehrten Weges von Ausfahrt zu Ausfahrt interpoliert."""
+    from shapely import STRtree
+    from shapely.geometry import LineString
+    from water import auszug, weg_breite
+    wege = [w for w in auszug()["wege"] if len(w["p"]) > 1 and not w["fl"]]
+    br = [(LineString(w["p"]), weg_breite(w), w) for w in wege if w["br"]]
+    unten = [(LineString(w["p"]), weg_breite(w), w) for w in wege if not w["br"] and not w["tu"] and w["h"] not in ("steps",) and w["r"] not in ("abandoned", "razed")]
+    baum = STRtree([u[0] for u in unten])
+    lage = lambda w, sonst: int(w["la"]) if str(w["la"]).lstrip("-").isdigit() else sonst
+    aus = 0
+    for b, bb, bw in br:
+        deck = b.buffer(bb / 2 + 1.0, cap_style=2)
+        for k in baum.query(b, predicate="crosses"):
+            u, ub, uw = unten[k]
+            if lage(uw, 0) >= lage(bw, 1):
+                continue
+            s = deck.buffer(1.0).intersection(u)
+            for t in getattr(s, "geoms", [s]):
+                if t.geom_type != "LineString" or t.length < 2 or t.length > 60:
+                    continue
+                a, e = sorted((u.project(t.interpolate(0)), u.project(t.interpolate(t.length))))
+                a, e = max(0, a - 4), min(u.length, e + 4)
+                q = np.array([u.interpolate(v).coords[0] for v in np.linspace(a, e, 9)])
+                v = knoten(h, q[:, 0], q[:, 1])
+                soll = np.linspace(v[0], v[-1], 9)
+                if (v - soll).max() < 0.8:
+                    continue
+                # Knoten im Korridor des unteren Weges auf die Verbindung absenken
+                st = LineString(q); kor = st.buffer(ub / 2 + 1.5, cap_style=2); x0, z0, x1, z1 = kor.bounds
+                n = 0
+                for j in range(max(0, int((z0 - Z0) / 4)), min(NZ, int((z1 - Z0) / 4) + 2)):
+                    for i in range(max(0, int((x0 - X0) / 4)), min(NX, int((x1 - X0) / 4) + 2)):
+                        from shapely.geometry import Point
+                        p = Point(X0 + 4 * i, Z0 + 4 * j)
+                        if kor.covers(p):
+                            z = v[0] + (v[-1] - v[0]) * st.project(p) / st.length
+                            if h[j, i] > z:
+                                h[j, i] = z; n += 1
+                aus += 1
+                print(f"  Damm unter Bruecke {bw['id']} ({bw['h'] or bw['r']}) ueber {uw['id']} ({uw['h'] or uw['r']}): {(v - soll).max():.1f} m, {n} Knoten, bei ({q[4][0]:.0f},{q[4][1]:.0f})")
+    return aus
+
+
+def betten(h, delta):
+    """Gewaesserbetten eintiefen, danach die Ufer knapp ueber den Spiegel heben. Gibt die Nassmaske zurueck."""
+    from scipy.ndimage import distance_transform_edt
+    from shapely import from_wkt
+    from water import raster
+    B = json.loads((HIER / "betten.json").read_text())
+    nass = np.zeros(h.shape, bool); ufer = []
+    for q in B["betten"]:
+        y = q["y"]
+        if q["achse"]:                       # Bach: alle Knoten, die naeher als 2,9 m an der Achse liegen (durchgehende Rinne)
+            g = from_wkt(q["achse"]).buffer(max(2.9, from_wkt(q["g"]).area / max(1, from_wkt(q["achse"]).length) / 2 - 0.9))
+            r = 1
+        else:
+            g = from_wkt(q["g"]); a, b, c, d = g.bounds; r = 1 if (c - a) * (d - b) < 4e6 else 2
+        m, i0, j0, _ = raster(g, r, 16)
+        f = SCHRITT // r
+        oi, oj = -i0 % f, -j0 % f            # erstes Pixel, das auf einem Gelaendeknoten liegt
+        S = (slice(oj, None, f), slice(oi, None, f))
+        di, da = distance_transform_edt(m)[S] * r, distance_transform_edt(~m)[S] * r
+        J, I = (j0 + oj) // f, (i0 + oi) // f
+        F = (slice(J, J + di.shape[0]), slice(I, I + di.shape[1]))
+        H, N = h[F], nass[F]
+        drin = di > 0
+        if not drin.any():
+            c = g.representative_point(); drin[int(np.clip(round((c.y - Z0) / 4) - J, 0, drin.shape[0] - 1)), int(np.clip(round((c.x - X0) / 4) - I, 0, drin.shape[1] - 1))] = True
+        bett = y - np.minimum(q["t"], (0.3 if not q["achse"] else q["t"]) + di * q["st"])
+        H[drin] = np.where(N[drin], np.minimum(H[drin], bett[drin]), bett[drin]) if q["achse"] else bett[drin]
+        N |= drin
+        ufer.append((F, (~drin) & (da <= 7), y + 0.12 + 0.04 * np.minimum(da, 7)))
+    n = 0
+    for F, m, w in ufer:
+        m = m & ~nass[F] & (h[F] < w)
+        h[F][m] = w[m].astype(np.float32); n += int(m.sum())
+    print("Bettknoten:", int(nass.sum()), "angehobene Uferknoten:", n)
+    return nass, B["elbeY"]
+
+
+def main():
+    import datetime, os, subprocess
+    L = lokal()
+    if not (HIER / "betten.json").exists():
+        subprocess.check_call([sys.executable, "water.py"])
+    # 4-m-Knoten = Mittel der 4 x 4 umliegenden 1-m-Werte
+    h = np.empty((NZ, NX), np.float32)
+    for j in range(0, NZ, 128):
+        n = min(128, NZ - j); a = M - 2 + 4 * j
+        h[j:j + n] = np.asarray(L[a:a + 4 * n, M - 2:M - 2 + 4 * NX], np.float32).reshape(n, 4, NX, 4).mean((1, 3)) / 100 - Y0
+    from scipy.ndimage import map_coordinates
+    knoten = lambda g, x, z: map_coordinates(g, [(z - Z0) / 4, (x - X0) / 4], order=1, mode="nearest")
+    print("Daemme unter Bruecken entfernt:", daemme(h, knoten))
+    h += np.load(HIER / "elbe_delta.npy")
+    nass, elbe_y = betten(h, None)
+    assert np.isfinite(h).all() and h.shape == (NZ, NX)
+    v = np.round(h * 100).astype("<i2")
+    OUT.mkdir(parents=True, exist_ok=True)
+    tmp = OUT / "terrain.bin.part"; v.tofile(tmp); os.replace(tmp, OUT / "terrain.bin")
+    np.packbits(nass).tofile(HIER / "nass.bits")
+    w = json.loads((OUT / "water.json").read_text())
+    z = {}
+    for b in w["bodies"]:
+        z[b["k"]] = z.get(b["k"], 0) + 1
+    meta = dict(
+        attribution=["Geobasisdaten © GeoBasis-DE / LVermGeo ST, dl-de/by-2-0 (DGM1, DOM1, LoD2, DOP), Daten verändert",
+                     "© OpenStreetMap-Mitwirkende, ODbL 1.0"],
+        generated=datetime.date.today().isoformat(),
+        bounds=dict(x0=X0, x1=X1, z0=Z0, z1=Z1, tile=TILE), origin=dict(lat=LAT0, lon=LON0, y0=Y0),
+        terrain=dict(nx=NX, nz=NZ, step=SCHRITT, unit=0.01),
+        elbeY=elbe_y, heightRange=[round(float(v.min()) / 100, 2), round(float(v.max()) / 100, 2)],
+        counts=dict(water=z, waterBodies=len(w["bodies"]), riverPoints=len(w["river"]["width"])))
+    (OUT / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))
+    print("terrain.bin", (OUT / "terrain.bin").stat().st_size, "Hoehen", meta["heightRange"], "elbeY", elbe_y)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("--laden", action="store_true")
-    a = ap.parse_args()
-    laden()
+    laden() if ap.parse_args().laden else main()

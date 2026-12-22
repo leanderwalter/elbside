@@ -1,10 +1,10 @@
-// Bild aus dem laufenden Spiel. Braucht den Entwicklungsserver (npm run dev, Port 5180). Höchstens zwei Browser gleichzeitig (Sperrdateien).
+// Bild aus dem laufenden Spiel. Braucht den Entwicklungsserver (npm run dev, Port 5180). Höchstens drei Browser gleichzeitig (Sperrdateien).
 //   node tools/shot.mjs --at 0,20,0 --cam "x,y,z,tx,ty,tz" --hour 14 --weather rain --game angeln --games angeln --only terrain,buildings --skip peds --keys "w:1500,Space:100" --eval "E.player.pos.x" --wait 2500 --shots 3 --every 1000 --size 1280x720 --out .shots/name.png --page index.html
 import { chromium } from 'playwright-core';
 import { openSync, closeSync, unlinkSync, statSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-const o = {}; for (let i = 2; i < process.argv.length; i++) if (process.argv[i].startsWith('--')) { const k = process.argv[i].slice(2); o[k] = process.argv[i + 1]?.startsWith('--') || process.argv[i + 1] == null ? '1' : process.argv[++i]; }
-const SLOTS = +(process.env.SHOT_SLOTS ?? 2), sleep = (ms) => new Promise((r) => setTimeout(r, ms)); mkdirSync('.shots', { recursive: true });
+const o = {}; for (let i = 2; i < process.argv.length; i++) if (process.argv[i].startsWith('--')) { if (process.argv[i].includes('=')) { const [a, ...b] = process.argv[i].slice(2).split('='); o[a] = b.join('='); continue; } const k = process.argv[i].slice(2); o[k] = process.argv[i + 1]?.startsWith('--') || process.argv[i + 1] == null ? '1' : process.argv[++i]; }
+const SLOTS = +(process.env.SHOT_SLOTS ?? 3), sleep = (ms) => new Promise((r) => setTimeout(r, ms)); mkdirSync('.shots', { recursive: true });
 let lock; const t0 = Date.now(); for (; !lock;) { for (let i = 0; i < SLOTS && !lock; i++) { const f = `.shots/lock${i}`; try { closeSync(openSync(f, 'wx')); writeFileSync(f, String(process.pid)); lock = f; } catch { try { if (Date.now() - statSync(f).mtimeMs > 100e3) unlinkSync(f); } catch { /* weg */ } } } if (!lock) { if (Date.now() - t0 > 540e3) { console.log('Warteschlange zu lang'); process.exit(2); } await sleep(400 + Math.random() * 500); } }
 const free = () => { try { unlinkSync(lock); } catch { /* weg */ } }; process.on('exit', free); for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(1)); setTimeout(() => { console.log('Zeit abgelaufen (90 s)'); process.exit(3); }, 90e3).unref();
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });

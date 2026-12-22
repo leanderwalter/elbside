@@ -39,7 +39,7 @@ F_GAR = "c9c4b8 bdb7aa a89f90 d4cfc4 9f8c78 b8a78f 8d7a66".split()
 F_KIR = "cbbfae b98a70 a66a52 d6cbb8".split()
 F_OEF = "e2d8c4 d9cbb0 cfc8bc dfd6c8 c7b8a0 b5705a d8c8a8".split()
 F_LAD = "e4e2dc d8d5cc cfd2d3 dcd0bc c8ccce".split()
-ZIEGEL, GRAU, KIES, BLECH = (168, 84, 62), (98, 96, 98), (150, 146, 140), (172, 176, 180)
+ZIEGEL, GRAU, KIES, BLECH = (166, 88, 62), (98, 96, 98), (150, 146, 140), (172, 176, 180)
 
 
 def zufall(s, n):
@@ -137,7 +137,7 @@ def dachfarbe(c, t, k, saat):
     b *= 0.95; r *= 1.02
     l = 0.3 * r + 0.59 * g + 0.11 * b
     if r > 1.14 * b and r - g > 8:                       # Ziegel
-        proto = ZIEGEL; mix, saett = 0.35, 1.18
+        proto = ZIEGEL; mix, saett = 0.45, 1.0; b *= 0.86; g *= 0.97
     elif t in (1, 2, 5) and l < 125: proto = GRAU; mix, saett = 0.25, 0.85
     elif l > 165: proto = BLECH; mix, saett = 0.25, 0.8
     else: proto = KIES if t == 0 else GRAU; mix, saett = 0.2, 0.85
@@ -309,7 +309,6 @@ def main():
             brauch = p["mx"] >= 0.3 or not genau
             if brauch:
                 tp = G.TYP.get(p["roof"], p["t"]) if p["roof"] != "9999" else p["t"]
-                ys = np.concatenate([[y.min()] * max(1, int(abs(G.normal(y)[2]))) for y in [np.array(q[:, 2]) if False else q for q in p["roofs"]]]) if False else None
                 h = float(np.median([q[:, 2].min() for q in p["roofs"]])) if p["roofs"] else h
                 h = min(max(h, p["ymin"]), p["ymax"]); f1 = p["ymax"]
                 if tp == 0: h = f1 = p["r"]

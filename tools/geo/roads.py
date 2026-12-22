@@ -1,6 +1,7 @@
 """Straßennetz: OSM-Highways -> public/data/roads.json (Format: docs/DATEN.md).
 Enthält auch die Höhenabfrage (DGM1 in 2 m, DOM1 in 1 m), die rail.py mitbenutzt.
 Aufruf: python roads.py            Netz bauen
+        python roads.py pruefe     fertige Dateien prüfen
         python roads.py dgm        nur DGM-Kacheln laden (rund 1 Minute, danach aus dem Cache)"""
 import json, math, sys, time
 from collections import defaultdict
@@ -573,4 +574,39 @@ def main(d=None):
         if len(b) == 3: print("  ", b)
     print("fertig in %.0f s" % (time.time() - t))
 
-if __name__ == "__main__": main()
+def pruefen():
+    """Fertige Dateien prüfen: Verweise, Zusammenhang, Knicke an Brückenenden, Durchfahrtshöhen."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    R = json.loads((OUT / "roads.json").read_text()); N = np.array(R["nodes"]).reshape(-1, 2); E = R["edges"]
+    for i, e in enumerate(E):
+        e["P"] = np.array(e["p"], float).reshape(-1, 2); assert (e["P"][0] == N[e["a"]]).all() and (e["P"][-1] == N[e["b"]]).all() and len(e["P"]) > 1, i
+        assert "y" not in e or len(e["y"]) == len(e["P"]), i
+        assert not e.get("br") or "y" in e, i
+    L = np.array([laengen(e["P"]).sum() for e in E]); c = np.array([e["c"] for e in E])
+    for name, m in (("alle", c < 11), ("befahrbar (c<=6)", c <= 6)):
+        I = np.flatnonzero(m); n, l = connected_components(coo_matrix((np.ones(len(I)), ([E[i]["a"] for i in I], [E[i]["b"] for i in I])), (len(N), len(N))), False)
+        g = np.zeros(n); np.add.at(g, l[[E[i]["a"] for i in I]], L[I]); print(name, "%.1f km," % (g.sum() / 1000), (g > 0).sum(), "Teilnetze, größtes %.1f %%" % (100 * g.max() / g.sum()))
+    print("km je Klasse", {int(k): round(float(L[c == k].sum()) / 1000, 1) for k in np.unique(c)}, "kürzeste Kante %.2f" % L.min(), "Kanten < 1 m", int((L < 1).sum()))
+    w = np.concatenate([drehwinkel(e["P"]) for e in E if e["c"] <= 3 and len(e["P"]) > 2]); print("Knicke c<=3: 99%% unter %.0f Grad, über 30 Grad: %d" % (np.degrees(np.percentile(w, 99)), (w > math.radians(30)).sum()))
+    d = cKDTree(N).query_pairs(.5); print("Knotenpaare unter 0,5 m:", len(d)); grad = np.bincount([e[k] for e in E for k in "ab"])
+    kb = defaultdict(list)
+    for e in E:
+        for k, p in (("a", 0), ("b", -1)): kb[e[k]].append(e["y"][p] if e.get("br") else None)
+    st = [(round(abs(next(v for v in l if v is not None) - float(gelaende(*N[k])[0])), 2), N[k].tolist()) for k, l in kb.items() if None in l and any(v is not None for v in l)]
+    print("Stufe Brückenende/Gelände max", sorted(st, reverse=True)[:3]); print("Sprung zwischen Brückenkanten max %.2f" % max(max(v) - min(v) for l in kb.values() for v in [[x for x in l if x is not None]] if len(v) > 1))
+    # lichte Höhen: Brücken über Straßen und Gleisen
+    linien = [("Straße %s c%d" % (R["names"][e["n"]] if e["n"] >= 0 else "", e["c"]), e["P"], e.get("y")) for e in E if e["c"] <= 8 and (not e.get("tu") or "y" in e)]
+    if (OUT / "rail.json").exists():
+        for l in json.loads((OUT / "rail.json").read_text())["lines"]: q = np.array(l["p"]).reshape(-1, 3); linien.append(("Gleis " + l["n"], q[:, [0, 2]], q[:, 1].tolist()))
+    G = [LineString(p) for _, p, _ in linien]; T = STRtree(G); h = lambda i, q: np.interp(G[i].project(q), bogen(linien[i][1]), linien[i][2]) if linien[i][2] else float(gelaende(q.x, q.y)[0]); eng = []
+    A, B = T.query(G, predicate="crosses")
+    for i, j in zip(A, B):
+        if i < j:
+            for q in shapely.get_parts(G[i].intersection(G[j])):
+                if q.geom_type == "Point":
+                    a, b = h(i, q), h(j, q)
+                    if .6 < abs(a - b) < 4.6: eng.append((round(abs(a - b), 1), linien[i][0], linien[j][0], round(q.x), round(q.y)))
+    print("Kreuzungen mit lichter Höhe unter 4,6 m:"); [print("  ", e) for e in sorted(eng)]
+
+if __name__ == "__main__": pruefen() if sys.argv[1:] == ["pruefe"] else main()

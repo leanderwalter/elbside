@@ -1,0 +1,12 @@
+# Auftrag für Minispiel-Bauer
+
+1. Lies ganz: `docs/ARCHITEKTUR.md` (vor allem Abschnitt Minispiele und `g`), `src/minigames/runner.js`, `src/core/input.js`, `src/world/world.js`, `src/core/ball.js`, `src/gfx/materials.js`. Kurz: `docs/GESCHICHTE.md`.
+2. Dir gehören nur `src/minigames/games/<deine-id>.js` und bei Bedarf `src/minigames/lib/<deine-id>-*.js` (Unterordner `lib`, damit der Lader sie nicht als Spiel lädt).
+3. Entwirf zuerst auf fünf Zeilen: Worum geht es, was ist die eine lustige Entscheidung pro Sekunde, wie steigt die Spannung, was ist der Fehler des Spielers, was ist der Witz, woran merkt man Gold. Erst dann bauen.
+4. Ort: echter freier Platz. Koordinaten aus `docs/recherche/orte.json` (falls noch nicht da: selbst aus `public/data/*.json` suchen). Prüfen mit `E.world.collideCircle`, `ground`, `waterLevel`. Nicht auf der Fahrbahn, nicht in Gebäuden, mindestens 12 m Abstand zu anderen Minispiel-Orten (`grep "place:" src/minigames/games/*.js`).
+5. Figuren (`g.person`), Fahrzeuge (`g.vehicle`) und Töne werden gleichzeitig von anderen gebaut. Bis sie da sind, laufen Notfall-Fassungen. Am Ende noch einmal mit den echten Systemen prüfen. Kommt ein Fahrzeugtyp nie, baue einen einfachen eigenen Körper als Rückfall ein, damit das Spiel nie ausfällt.
+6. Prüfen: `node tools/shot.mjs --game <id> --games <id> --only vehicles,people,terrain,buildings,water,roads,landmarks --hour … --keys … --shots 3 --out .shots/<id>.png`. Bilder ansehen: Ist sofort klar, was los ist? Sind Figur, Ziel und Gefahr gut zu sehen, stimmt die Kamera, liest man das HUD? Dann per `--eval` gewinnen und verlieren (Spielzustand über `E.minigames.active.s`), Medaillen an echten Ergebnissen eichen: Schreibe einen kleinen Bot in `--eval`/`--eval0`, der ordentlich spielt, und setze Bronze ≈ 45 %, Silber ≈ 75 %, Gold ≈ 95 % davon. Mit `--cards` einmal Startkarte und Ergebniskarte prüfen.
+7. Gefühl: Jede Eingabe hat sofort Bild und Ton. Treffer mit Partikeln, kurzem Zeitlupen- oder Wackelmoment, hochspringender Zahl. Fehler sind lustig, nie strafend. Letzte zehn Sekunden spürbar dramatischer. Musik `ctx.audio.music('race'|'tense'|'festival'|…)` beim Start, am Ende `music(null)`.
+8. Sauber: 43 Spiele teilen sich den Speicher. In `load` bauen, nichts global lassen, `stop` räumt Eigenes auf. Zwei Starts hintereinander müssen gehen.
+9. Der Rechner ist stark belastet: immer nur ein Befehl zur Zeit, kein Bauen, keine Server, Bilder gezielt.
+10. Abschlussbericht, kurz: Spielidee in zwei Sätzen, Ort, Tasten, Medaillen und wie geeicht, was geprüft wurde, was offen ist.
