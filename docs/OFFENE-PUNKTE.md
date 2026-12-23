@@ -3,19 +3,15 @@
 Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen Punkt erledigt, trägt ihn mit einem Satz unter „Erledigt" ein. Wer neue Fehler in fremden Dateien findet, ergänzt sie hier.
 
 ## Fahrbahn und Gelände (wichtig, weil die Schwalbe überall durchkommen muss)
-- **Freigabe der Leitung für die Schwalbe-Netzprüfung (23.12., 14:20):** Blockierende Körper in `src/landmarks/stickstoffwerk.js` (ZAUN, `zaun`: Heuweg, Waldstraße, drei Werkszufahrten; zuerst), `osten.js`, `hafen.js`, `cranachhof.js`, `stadt-details.js` und `src/world/furniture-place.js` dürfen mit kleinen, genauen Ersetzungen versetzt oder entfernt werden. Bild und Kollision gemeinsam ändern, Zufahrten mit offenem Tor, Bachgeländer nur an echten Übergängen öffnen. Stelle direkt vorher neu lesen, andere arbeiten in denselben Dateien.
 - `src/world/roads-dekor.js` (`schranken`): Am Übergang Zahnaer Straße steht ein Schrankenmast bei (3580,1 / −521,8) nur 1,0 m neben der Mitte von Gleis 2, jeder Zug fährt durch Mast und Baum. Dort kreuzen zwei Kanten (637, 642) je ein eigenes Gleis und bekommen eigene Mastpaare. Nötig: Bäume weglassen, deren Mast näher als 2,2 m an einem Gleis steht. Messung: `SCHMAL=2 node .shots/kern-bahn/baeume.mjs`.
-- `src/player/player.js` (`_traffic`, Züge): Wer in der Unterführung am Hauptbahnhof bei (922, 361) oder (918, 359) unter dem Gleis geht (Boden 1,7 bis 1,9 m unter der Schiene), wird vom Zug darüber umgeworfen. Untergrenze `p.y < q.y - 2` auf `p.y < q.y - 1.5` anheben. Sauber wäre ein tieferer Boden (lichte Höhe fehlt in den Daten).
 - `src/landmarks/piesteritz.js` zeichnet die Häuser 3716, 7317 und 7318 ohne Durchgang. Drei Fußwege (Klasse 9) enden dort an der Wand.
 - Grashalme wachsen durch flache Brückendecks (Dresdner Ring bei (925, 383)) und auf der Fahrbahn in Unterführungen (Pratau): `src/world/terrain.js`, `_pflanze`, lässt Kanten mit `br` und `tu` aus. Nötig: `tu` nur auslassen, wenn die Kante `y` hat, und nach `w.ground` zusätzlich `if (g.kind === 'bridge' && g.y - w.height(x, z) < .7) continue;`.
 - `src/world/roads*.js`: feine helle Linie quer über die Fahrbahn an Stoßstellen, z. B. vor dem Bahnübergang Zahnaer Straße (3572, −511) und an den Deckenden der B2 (−1132, 3178). Vermutlich ein Spalt zwischen zwei Straßenstücken, nur Optik. Bilder: `.shots/naht/r8-0.png`, `.shots/naht/r2-1.png`.
 - Wendel-Mündung bei (2007, 344): Der Bach hat in `water.json` nur einen Wasserspiegel (y 2,01), die Elbe liegt 1,07 m tiefer. Die offene Kante ist jetzt durch eine Uferschwelle im Gelände verdeckt. Sauber wäre ein abgestufter Wasserspiegel in `water.json`.
-- Fußgängerbrücken bei (735, 290): Höhensprünge von 1 bis 1,7 m in den Daten, Fußgänger können hängen bleiben.
 - 2 Ampelmasten und 4 Fußgängerampeln stehen noch auf Straße oder Weg, ein Oberleitungsmast am Kartenrand steht in einem Haus.
 - `IM_HAUS` in `roads-osm.js` muss neu erzeugt werden, wenn sich die Hausdaten ändern (Fahrbahn-Gruppe hat sie geändert).
 - Nie getestet: echte Fahrt und echter Gang über Brücken und Schranken, liegender Schnee auf Straßen.
 - Der Stadthafen-Arm (x −1300 bis −1850, z 270 bis 345) fehlt in `water.json` als Wasser.
-- Pratau, Straße der DSF von (-504, 2648) bis (-606, 2699): Die Fahrbahn hängt quer um 20 bis 35 % (Höhe in `terrain.bin` fällt auf 6 m um 1,3 bis 1,6 m). Fahrzeuge stehen dort schief, parken tut da jetzt niemand mehr. Nötig: Gelände unter der Straße glätten.
 - Zum Flugplatz führt keine Straße in `roads.json`. Die Geschichte markiert den Weg nur mit Fahnen und Fackeln.
 
 ## Bild und Wetter
@@ -30,6 +26,7 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - Woraus die Grafikzeit am Markt besteht (Verhältnisse in einem Lauf, `.shots/naht-last/wechsel.mjs`): rund 70 % hängen an der Zahl der Bildpunkte, 54 % an der Beleuchtung (davon Schattenkarten lesen 23 %, Spiegelkarte 7 %), Kantenglättung 4 statt 2 Punkte 17 %. Größter offener Hebel: matte Flächen (Gelände, Beläge, Hauswände) mit einem billigeren Lichtmodell als `MeshStandardMaterial`; das Gelände wird unter den Straßen voll mitgerechnet, weil die Beläge durchscheinend darüber gemalt werden.
 - Rechenzeit des Hauptfadens in Fahrt (ganzes Spiel, 80 km/h, 640×360, Fadenzeit): 16 bis 17 ms je Bild, davon 10 ms allein `E.render` (Szene durchgehen, Schatten, Zeichenaufrufe). Nachladen zusammen nur 1 ms. Für 60 Bilder/s muss also das Zeichnen billiger werden, nicht das Nachladen. Messskript: `.shots/fluessig-nachladen/ritt-browser.mjs`.
 - Ruckler in Fahrt, die übrig sind: `peds.update` baut einzelne Figuren 5 bis 21 ms, `animals.update` bis 10 ms, Schilder und Werbetafeln (`shop.aufsteller`, `mastBild`) beim ersten Mal 4 bis 14 ms, das Lesen einer großen Häuserkachel (JSON) 3 bis 5 ms. Alles andere teilt sich das Zeitkonto `src/core/takt.js`.
+- `closePath()` in einem großen gemeinsamen Pfad kostet in Chrome jedes Mal die ganze Pfadlänge (1000 Häuser: 200 ms). In `ui.js` ersetzt durch `lineTo` zum Anfang; `map-maler.js` (Worker, Zeilen 178, 179, 216) macht es noch so und braucht 145 bis 170 ms je Kachel.
 - Innenräume von Wahrzeichen zeichnen die Stadt dahinter mit (Schlosskirche innen rund 200 Aufrufe): Wahrzeichen verdecken in `gfx/sicht.js` nichts, weil man durch offene Türen sieht. Mauern könnten sich dort einzeln anmelden.
 - Startzeit: seit `vorab`, Workern und `gfx/programme.js` nur auf überlastetem Rechner gemessen. Ruhig nachmessen: `node .shots/fluessig-start/mess.mjs <name> --profil --schritte=ruhe,fahren,regen,nacht,spiel`, danach `zeitband.mjs` auf die Profildatei. Vergleich ohne Vorübersetzen: `?ohneprogramme`. Größte Posten im Hauptfaden danach: Bäume verteilen (`vegetation.trees`, `FarForest`), Zugmodelle, Fahrräder, Autos vorbauen, Wahrzeichen am Markt.
 
@@ -43,7 +40,6 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - Einbahndreieck Lutherstraße/Collegienstraße bei (810, 265), nur 3 m breit: Autos rollen dort mit einem Rad über den Grünstreifen.
 
 ## Wahrzeichen und Spiele
-- Fußgängerbrücke am Bunkerberg: 18 Kanten in `roads.json` (Klasse 9, `br:1`, x 712–790, z 262–339) haben falsche Höhen bis y 23,3. `lib-osten-bunker.js` räumt sie zur Laufzeit weg, sauber wäre es in `tools/geo/roads.py`.
 - Hauptbahnhof: Bahnsteige 2/3 und 4 sowie Gleis 2 und 4 liegen etwa 0,8 m zu hoch (`rail.json`).
 - Hafenkran-Spiel nutzt eine eigene Kulisse bei (-2352, 381) statt des echten Krans (`landmarks.byId.hafen.result.crane`).
 - Medaillen: neuer Maßstab in `docs/PRUEFUNG.md`. Bei vielen Spielen verfehlt der Anfänger-Bot Bronze (Druckerei, Angeln, Steinhüpfen, Tischtennis, Brötchen, Rudern).
@@ -55,11 +51,9 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 ## Bildrate (feste Anteile je Bild statt mit `dt`, bei 144 Hz 2,4-mal so schnell wie bei 60)
 - Spürbar: `minigames/games/steine.js:104` (`e.v *= .8` in der Wurfgeste), `minigames/games/minigolf.js:139` (Kamera `* .11`), `minigames/runner.js:83` (feste Kamera mit `snap: false`, `.08`), `minigames/games/ausfahrt.js:90` (`c.steer *= .9`). Muster: `1 - Math.exp(-k * dt)`.
 - Nur Optik oder Klang: `vehicles/vehicles.js:149` (Scheinwerfer `.3`/`.7`), `world/vegetation.js:83` (Wind `.02`), `minigames/games/ballon.js:213`, `minigames/games/paketbote.js:295`, `minigames/lib/glocken-klang.js:57`, `audio/ambience.js:31`.
-- `story/shop.js`, `verkaufen`: `this.garage.splice(this.garage.indexOf(e), 1)` ohne Prüfung auf −1. Wird derselbe Wagen zweimal verkauft (Doppelklick), verschwindet der letzte der Liste und das Geld kommt doppelt.
 - Laternen-Spiel lässt je Runde 3 bis 4 Geometrien und eine Textur liegen (101 → 105 → 108), Thesen 1 bis 2 (gemessen: dreimal hintereinander gestartet).
 - `world.raycast` nimmt Seiten von Körpern mit `top(x, z)` bis `y1` als Wand, auch wenn die Oberfläche dort viel tiefer liegt (Pflaster in `lib-lutherhaus.js:220`: `y1` 30 bei Boden 7). Kamera und Aufsteigen umgehen das jetzt (`player/sicht.js`), alle anderen Rufer sehen dort Geisterwände. Sauber: in `chk` statt `c.y1` die Höhe `c.top` an der Trefferstelle nehmen.
 - `lib-hundert-stadt.js:49`: Die Galerien im Beyerhof sind mit Decke 11,9 in `ctx.innen` eingetragen, die sichtbare Decke liegt bei 10,3 bis 11,2. Die Kamera schaut dort bei steilem Blick durch die Decke.
-- `ui/menu.js`: Ein Regler „Kamerawackeln" fehlt. Die Kamera liest schon `settings.shake` (0 bis 1; ohne Angabe 1, bei „Bewegung reduzieren" im Betriebssystem 0,3).
 
 ## Noch nie geprüft
 - Kein Klang wurde gehört. Zuerst anhören: Menü, Tag, Nacht, `radio_elbe`.
@@ -71,6 +65,8 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - Gespräche nachts bei Gewitter (Kapitel 7, Schritt „pfiff“) sind sehr dunkel, Gesichter kaum zu sehen. Bild: `.shots/naht-geschichte/bilder/k7-pfiff-1.png`.
 
 ## Erledigt
+- Züge über einer Unterführung werfen niemanden mehr um (`player.js`), derselbe Wagen lässt sich nicht zweimal verkaufen (`shop.js`), Regler „Kamerawackeln" im Menü.
+- Schwalbe-Netz (`tools/schwalbe-netz.mjs`, `tools/geo/wege_frei.py`): 684 km Wege mit allen Körpern geprüft. Straßen, Feld- und Radwege (Klassen 0 bis 8) sind nirgends mehr gesperrt. Schiefe Fahrbahnen eingeebnet (194 Stellen, auch Straße der DSF in Pratau), Radweg unter der Dessauer Straße bei (-811, 87) wieder offen, Hafenweg führt über die Rampe auf den Kai, vier Torfahrten geöffnet, Stege am Bunkerberg mit richtigen Höhen und zwei getrennten Ebenen.
 - Falscher Bahnübergang bei (918, 299): `uebergaenge` prüft die Höhe jetzt am Schnittpunkt, es bleiben genau die 6 echten Übergänge. Autos halten dort mit echten Zügen vor Baum und Gleis (gemessen nach der Reparatur in `traffic-net.js`: 0 Treffer durch Güterzüge am Brauereiweg, vorher stand das Auto auf dem Gleis).
 - Züge: halten vor Leuten und Fahrzeugen auf dem Gleis, wenn der Bremsweg reicht; bremsen und hupen nicht mehr für Fußgänger in Unterführungen; Schranken bleiben offen, solange der Zug davor am Bahnsteig steht; wer vom Güterzug fällt, wird nicht mehr am Kartenrand nach Pratau versetzt (`trains-fahrt.js`, `trains-zug.js`, `trains.js`).
 - Wahrzeichen mit eigener Kulisse im Minispiel (`minigolf_platz`, Freibad) verschwinden samt Kollision beim Start und stehen nach regulärem Ende und nach Abbruch wieder da, bevor man laufen darf. 40 Spiele abgebrochen, vier regulär beendet: nichts blieb weg.

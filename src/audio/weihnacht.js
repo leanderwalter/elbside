@@ -65,7 +65,7 @@ export class Weihnacht {
   /** je Bild; arbeitet viermal je Sekunde */
   tick(real) {
     this.t += real; if (this.t < .25) return; const d = this.t; this.t = 0; if (!this.an) return; const { A } = this, { ctx } = A, P = ctx.player?.pos ?? A.L, v = ctx.player?.vehicle, sp = Math.abs(v?.speed ?? 0); this.fern = Math.hypot(P.x - MITTE.x, P.z - MITTE.z);
-    if (this.moped(v)) { this.fahrt = sp > 5 ? Math.min(12, this.fahrt + d * 3) : Math.max(0, this.fahrt - d * (sp < 1 ? 1 : .3)); this.tempo = (this.tempo ?? .4) + (cl(.2 + sp / 15) - (this.tempo ?? .4)) * .3; } else this.fahrt = Math.max(0, this.fahrt - d * 5);
+    if (this.moped(v)) { this.fahrt = sp > 5 ? Math.min(12, this.fahrt + d * 3) : Math.max(0, this.fahrt - d * (sp < 1 ? 1 : .3)); this.tempo = (this.tempo ?? .4) + (cl(.15 + sp / 20) - (this.tempo ?? .4)) * .3; } else this.fahrt = Math.max(0, this.fahrt - d * 5);
     if (A.musik) A.musik.heat = A.musik.id === 'advent_schwalbe' ? this.tempo ?? .5 : A.hitze;
     const spielbar = ctx.playing && !A.mg && !ctx.story?.active, auf = this.markt; this.stelle(ctx.playing && auf && this.fern < 700);
     // leiser, wenn jemand spricht, wenn die Begleitmusik läuft oder die Musik ganz aus ist

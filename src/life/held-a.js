@@ -187,7 +187,7 @@ function straehnen(n, L) {
 }
 
 function brille(n, L) {
-  const art = L.glasses, sonne = art === 'sun', rahmen = stoff(L.glassC ?? '#121113', .82), m = n.marke(), CX = 3.32, CY = -.22, CZ = 10.05, N = n.grob ? 9 : 25, rund = art === 'round' ? 2 : 2.9;
+  const art = L.glasses, sonne = art === 'sun', rahmen = stoff(L.glassC ?? '#121113', .82), m = n.marke(), CX = 3.32, CY = -.22, CZ = 10.05, N = n.grob ? 17 : 25, rund = art === 'round' ? 2 : 2.9;
   const um = (a, r) => { const c = cos(a), s = sin(a), q = 1 / Math.pow(abs(c) ** rund + abs(s) ** rund, 1 / rund), x = c * q * 2.72 * r, y = s * q * (s > 0 ? 1.75 : 2.1) * r + .12 * c, d = x - .42 * ss(0, 2, -y) * sat(c * 3); return [CX + d, CY + y]; }, ort = (x, y, z) => kp(x, y, CZ + z - max(0, x - .8) ** 2 * .052 + y * .1);
   n.gitter(6, N, (i, j) => { const a = j / (N - 1) * TAU, [r, z] = [[.95, .02], [.96, .16], [1.05, .2], [1.075, 0], [1.05, -.18], [.95, -.16]][i], [x, y] = um(a, r); return { p: ort(x, y, z), s: rahmen, w: [B.head, 1] }; }, { zu: true, aus: kp(CX, CY, CZ - 1) });
   if (sonne) n.gitter(4, N, (i, j) => { const a = j / (N - 1) * TAU, r = i / 3 * .96, [x, y] = um(a, r), h = ss(-1.9, 1.7, y); return { p: ort(x, y, .1 + .22 * (1 - (i / 3) ** 2)), s: GLAS, k: [mix(.95, .4, h), mix(.8, .47, h), mix(.62, .62, h)], w: [B.head, 1] }; }, { zu: true, aus: kp(CX, CY, 0) });
@@ -210,6 +210,8 @@ const hoch = (v, e) => v < 0 ? -Math.pow(-v, e) : Math.pow(v, e), punktAuf = (r,
 const LEIB = ringe([[.79, .15, .072, .092, 0, 2.2], [.83, .158, .088, .112, 0, 2.2], [.88, .158, .094, .117, 0, 2.2], [.94, .15, .095, .106, 0, 2.2], [1, .142, .095, .093, 0, 2.2], [1.06, .139, .096, .087, 0, 2.2], [1.13, .147, .102, .093, 0, 2.3], [1.2, .158, .112, .103, 0, 2.35], [1.25, .165, .12, .109, 0, 2.4], [1.3, .17, .117, .112, 0, 2.4], [1.345, .172, .1, .11, .002, 2.3], [1.38, .155, .08, .1, .008, 2.2], [1.405, .118, .068, .088, .018, 2.1], [1.43, .078, .062, .068, .03, 2], [1.455, .064, .062, .062, .035, 2]]);
 const leib = (y, a, off = 0) => { const p = punktAuf(LEIB(y), a, off), q = abs(a > PI ? a - TAU : a), m = .011 * gl(y, 1.285, .045) * gl(q, .55, .36) - .006 * gl(q, 0, .13) * gl(y, 1.27, .06) + .006 * gl(q, 1.9, .4) * gl(y, 1.2, .06) + .007 * gl(q, 2.55, .3) * gl(y, 1.31, .05) - .01 * gl(q, PI, .2) * gl(y, 1.12, .18) + .013 * gl(q, 2.5, .42) * gl(y, .86, .05) - .008 * gl(q, PI, .12) * gl(y, .85, .05), l = hypot(p[0], p[2]) || 1; return [p[0] * (1 + m / l), y, p[2] * (1 + m / l)]; };
 const JACKE = ringe([[.944, .163, .116, .124, 0, 2.2], [.985, .162, .117, .118, 0, 2.2], [.995, .17, .126, .124, 0, 2.2], [1.015, .173, .13, .124, 0, 2.2], [1.06, .167, .129, .118, 0, 2.2], [1.13, .168, .133, .122, 0, 2.25], [1.2, .173, .139, .129, 0, 2.3], [1.25, .177, .14, .133, 0, 2.35], [1.3, .182, .133, .133, 0, 2.35], [1.345, .186, .115, .128, .002, 2.3], [1.38, .172, .095, .119, .008, 2.2], [1.405, .137, .082, .108, .016, 2.1], [1.43, .096, .073, .088, .028, 2], [1.455, .076, .068, .074, .034, 2]]);
+/** Zeilen der Jacke: die ersten drei als Anteil zwischen Halsausschnitt und Schulter, dann Höhen */
+const JH = [0, .34, .67, 1.375, 1.345, 1.31, 1.275, 1.24, 1.205, 1.17, 1.135, 1.1, 1.065, 1.035, 1.012, .996, .985, .965, .944];
 /** Falten der Jacke in m, a 0 vorn … 2π */
 const jfalten = (y, a) => { const q = a > PI ? a - TAU : a, d = abs(q), r = PI - d, sg = Math.sign(q) || 1; return .0042 * sin(a * 21 + 3 * noise(a * 3, 1)) * ss(1.085, 1.0, y) * ss(.988, 1.0, y) + .0065 * sin((y - r * .055) * 78 + 2.2 * noise(a * 1.7, y * 7)) * ss(1.3, 1.17, y) * ss(1.0, 1.05, y) * (.35 + .65 * ss(1.5, .5, r)) * (.6 + .8 * noise(a * 1.3 + 5, y * 5)) + .006 * sin((y * 60 + d * 7.5) + sg * .9) * gl(d, 1.35, .5) * gl(y, 1.22, .085) + .006 * (noise(a * 2.1 + 3, y * 11) - .5) - .005 * gl(r, 0, .22) * gl(y, 1.2, .1); };
 const offen = (y) => kurve([.944, 1.06, 1.2, 1.3, 1.38, 1.43], [.098, .094, .086, .074, .06, .046], y), rand = (y) => { const r = JACKE(y); return Math.asin(min(1, Math.pow(offen(y) / r[0], r[4] / 2))); }, oben = (a) => 1.4445 - .013 * cos(a);
@@ -221,7 +223,7 @@ function rumpf(n, L) {
   const hemd = stoff(t.shirt ?? '#efece4', .05, { rel: 9, tuch: 1 }), Z = 16, S = 41, sf = (y, a) => { const q = a; return .0045 * sin(y * 70 + abs(q) * 5 + 2 * noise(q * 2, y * 9)) * ss(1.24, 1.12, y) * ss(1.5, .5, abs(q)) * (.5 + noise(q * 1.4 + 2, y * 6)) + .0035 * sin(q * 13 + 2 * noise(q, y * 4)) * ss(1.05, .93, y) + .003 * sin(y * 40 - abs(q) * 9) * gl(abs(q), .9, .4) * gl(y, 1.2, .1); };
   n.gitter(Z, S, (i, j) => { const a = (j / (S - 1) * 2 - 1) * PI, q = abs(a), y0 = mix(1.398, 1.438, ss(.2, 2.2, q)), v = i / (Z - 1), y = i === Z - 1 ? .908 : i === 0 ? y0 : mix(y0, .902, Math.pow(v, 1.05)), tief = ss(rand(max(.95, y)) + .06, rand(max(.95, y)) + .3, q) * ss(.94, .97, y), o = i === Z - 1 ? .002 : .007 + (i < 2 ? .002 : 0) - tief * .014, p = leib(y, a, o + sf(y, a) * (1 - tief)), h = ss(1.26, 1.1, y) * ss(rand(1.1) + .3, .3, q); p[2] = min(p[2], mix(p[2], -.118, h * .7)); if (y < .95) { p[0] *= 1 + .045 * ss(.95, .91, y); p[2] *= 1 + .065 * ss(.95, .91, y); } return { p, t: tx('shirt', .5 - a / 2.7, v), s: hemd, k: (i === Z - 1 ? .45 : 1) * (.62 + .38 * ss(1.15, .45, q)) * (q > 1.3 && y > .95 ? .5 : 1), w: WJ(p[0], y) }; }, { zu: true, weg: (i, j) => i > 1 && i < Z - 5 && (abs(j - (S - 1) / 2 + .5) > 9), aus: [0, 1.15, 0], halt: [1, Z - 5] });
   // Jacke außen
-  const top = stoff(t.c, .32, { rel: 6, tuch: .35 }), J = fein ? 45 : 41, H = [0, .34, .67, 1.375, 1.345, 1.31, 1.275, 1.24, 1.205, 1.17, 1.135, 1.1, 1.065, 1.035, 1.012, .996, .985, .965, .944], yo = (i, a) => i < 3 ? mix(oben(a), 1.395, H[i]) : H[i], bund = stoff(t.collar3 ?? '#17191d', .05, { rel: 6, tuch: 1 });
+  const top = stoff(t.c, .32, { rel: 6, tuch: .35 }), J = fein ? 45 : 41, H = JH, yo = (i, a) => i < 3 ? mix(oben(a), 1.395, H[i]) : H[i], bund = stoff(t.collar3 ?? '#17191d', .05, { rel: 6, tuch: 1 });
   n.gitter(H.length, J, (i, j) => { const u = j / (J - 1), r = rand(i < 3 ? yo(i, 0) : H[i]), a = mix(r, TAU - r, u), y = yo(i, a), p = jacke(y, a, i > 15 ? .003 : 0); return { p, t: tx('jacke', u, (1.4575 - y) / .514), s: i > 15 ? bund : top, k: i === 16 ? .6 : .9 + .1 * ss(1, 1.2, y), w: WJ(p[0], y) }; }, { aus: [0, 1.15, 0], halt: [15, 16] });
   // Futter an der offenen Kante, unten umgeschlagen; Reißverschluss
   const futter = stoff(t.lining ?? '#5e2f22', .25, { rel: 2, tuch: .4 }), zipp = stoff('#c9c6bd', .7, { met: .9 }), mitte = [0, 1.15, 0];
@@ -278,7 +280,7 @@ function schmuck(n, L, sh) {
   n.gitter(4, 17, (i, j) => { const a = j / 16 * TAU, [h, o] = [[-.0095, .0005], [-.008, .0035], [.008, .0035], [.0095, .0005]][i]; return { p: [-sh - (.0278 + o) * cos(a), y + h, Z - (.0337 + o) * sin(a)], s: leder, k: 1, w: W(y) }; }, { zu: true, aus: [-sh, y, Z] });
   const G = [[.0165, 0], [.0185, .002], [.0185, .008], [.0165, .0105], [.0145, .0105]], sch = (r, d, a) => [-sh - .0285 - d, y + sin(a) * r, Z + cos(a) * r]; n.gitter(5, 17, (i, j) => { const a = j / 16 * TAU; return { p: sch(G[i][0], G[i][1], a), s: stahl, k: i === 3 ? 1.2 : .85, w: W(y) }; }, { zu: true, aus: [-sh, y, Z] }); n.gitter(2, 17, (i, j) => { const a = j / 16 * TAU, r = i * .0147; return { p: sch(r, .0102, a), t: tx('uhr', .5 + cos(a) * .48 * i, .5 - sin(a) * .48 * i), s: blatt, w: W(y) }; }, { zu: true, aus: [-sh, y, Z] });
   for (const [h, c, r] of [[.9, '#5b3a22', .0022], [.8925, '#1d1a18', .0026]]) n.gitter(17, 5, (i, j) => { const a = i / 16 * TAU, q = j / 4 * TAU, R = r * cos(q); return { p: [sh + (.0278 + R + .001) * cos(a), h + r * sin(q) + .002 * sin(a), Z - (.0335 + R + .001) * sin(a)], s: stoff(c, .3), k: .8 + .3 * (i % 2), w: [B.laR, 1 - sat((.888 - h) / .034), B.haR, sat((.888 - h) / .034)] }; }, { zu: true, aus: [sh, h, Z] });
-  { const [z, len, r] = FINGER[2]; void len; n.gitter(4, 9, (i, j) => { const a = j / 8 * TAU, [h, o] = [[-.003, .0006], [-.0022, .0018], [.0022, .0018], [.003, .0006]][i]; return { p: [-sh - .0012 - (r * .96 + o) * cos(a), .768 + h, Z + z - (r + o) * sin(a)], s: stahl, w: [B.fiL, 1] }; }, { zu: true, aus: [-sh, .768, Z + z] }); }
+  { const [z, , r] = FINGER[2]; n.gitter(4, 9, (i, j) => { const a = j / 8 * TAU, [h, o] = [[-.003, .0006], [-.0022, .0018], [.0022, .0018], [.003, .0006]][i]; return { p: [-sh - .0012 - (r * .96 + o) * cos(a), .768 + h, Z + z - (r + o) * sin(a)], s: stahl, w: [B.fiL, 1] }; }, { zu: true, aus: [-sh, .768, Z + z] }); }
   const gold = stoff('#d9b45a', .8, { met: 1 }), K = 45; n.gitter(K, 4, (i, j) => { const u = i / (K - 1) * 2 - 1, a = u * 2.5, tief = .5 + .5 * cos(a), h = 1.446 - .05 * tief * tief, p = leib(h, a, .0085 + .003 * tief), q = j / 3 * TAU, r = .0011 + .0006 * (i % 2); return { p: [p[0], p[1] + r * sin(q) * 1.2, p[2] - r * cos(q) * Math.sign(cos(a) || 1)], s: gold, k: i % 2 ? 1.15 : .6, w: [B.chest, .75, B.neck, .25] }; }, { zu: true });
 }
 
@@ -296,11 +298,14 @@ function beiwerk(n, L, D) {
   if (L.hat) { const g = new Geo(lod); hat({ ...basis, b: g }); nimm(g, (x, y, z) => [x * .84, y + .004, z * .93 + .016]); }
   if (L.items?.length) { const g = new Geo(lod), o = { ...basis, b: g, F: (rows, off, c, op) => g.strip(S, rows, off, c, { w: WT, ...op }), dot: () => {} }; for (const i of L.items) ITEM[i.k]?.(o, i); nimm(g, (x, y, z) => [x, y, z]); }
 }
-/** Stickerei auf dem Rücken: liegt 1 mm über der Jacke, Umriss aus der Deckkraft der Textur */
-function druck(n, L) { if (L.items?.some((i) => ['rucksack', 'ranzen', 'flasche', 'umhang'].includes(i.k))) return; const g = stoff(L.top.druck ?? '#d8c9a4', .25, { rel: 2, tuch: .6 }); n.gitter(13, 13, (i, j) => { const y = mix(1.345, 1.075, i / 12), a = PI + mix(-.95, .95, j / 12), p = jacke(y, a, .0016); return { p, t: tx('druck', 1 - j / 12, i / 12), s: g, w: WJ(p[0], y) }; }, { aus: [0, 1.2, 0] }); }
+/** Stickerei auf dem Rücken: dieselben Gitterpunkte wie die Jacke, 1,5 mm darüber, Umriss aus der Deckkraft der Textur */
+function druck(n, L) {
+  if (L.items?.some((i) => ['rucksack', 'ranzen', 'flasche', 'umhang'].includes(i.k))) return; const g = stoff(L.top.druck ?? '#d8c9a4', .25, { rel: 2, tuch: .6 }), J = n.grob ? 41 : 45, j0 = (J - 1) / 2 - 10;
+  n.gitter(9, 21, (i, j) => { const y = JH[i + 4], r = rand(y), a = mix(r, TAU - r, (j + j0) / (J - 1)), p = jacke(y, a, .0015); return { p, t: tx('druck', .5 - (a - PI) / 1.9, (1.345 - y) / .27), s: g, w: WJ(p[0], y) }; }, { aus: [0, 1.2, 0] });
+}
 // --- Textur malen ---
 /** Felder: f(u, v, i, j) setzt F.r F.g F.b (Farbfaktor) und F.h (Höhe 0..1) */
-const F = { r: 1, g: 1, b: 1, h: .5 }, faktor = (x) => Math.cbrt(max(0, x)) * 127.5;
+const F = { r: 1, g: 1, b: 1, h: .5 }, faktor = (x) => Math.cbrt(min(7.9, max(0, x))) * 127.5;
 const grat = (x) => 1 - abs(((x % 1) + 1) % 1 * 2 - 1), linie = (d, w) => 1 - ss(w * .5, w, abs(d)), strich = (t, je = .5) => ((t % 1) + 1) % 1 < je ? 1 : 0;
 const fein = (x, y) => noise(x, y) * .5 + noise(x * 2.1 + 5, y * 2.1) * .3 + noise(x * 4.3, y * 4.3 + 9) * .2;
 /** Zeichnung (Leinwand) als Maske 0..1 */
@@ -337,7 +342,7 @@ function malen() {
     if (z > 5 && y < -6.1 && y > -8.7 && x < 3) { const o = lippeO(x), un = lippeU(x), l = ss(o + .06, o - .12, y) * ss(un - .06, un + .14, y) * ss(2.8, 2.45, x), sl = linie(y - spalt(x), .13) * ss(3, 2.6, x), falte = noise(x * 11, y * 1.4); mal(1 - l * .1, 1 - l * (.25 + .1 * falte), 1 - l * (.24 + .1 * falte)); mal(1 - sl * .72, 1 - sl * .82, 1 - sl * .82); F.h += l * .16 * (falte - .5); }
   });
   // Jacke
-  const [, , JW, JH] = FELD.jacke; void JW; void JH; feld1('jacke', (u, v, i, j) => {
+  feld1('jacke', (u, v, i, j) => {
     const y = 1.4575 - v * .514, r0 = rand(min(1.43, y)), a = mix(r0, TAU - r0, u), q = a > PI ? a - TAU : a, d = abs(q), e = min(u, 1 - u) * .92, web = noise(i * .5, j * .5) + .3 * noise(i * .21, j * .21); let h = .5;
     if (y < .987) { const rp = .5 + .5 * sin(i * 1.5); h = .3 + .4 * rp; mal(.85 + .3 * rp); F.h = h + .08 * (web - .5); return; }
     const w1 = fein(q * 5 + 2 * noise(q * 2, y * 8), y * 24 + d * 3), w2 = grat(w1 * 2.6 + y * 3), knick = ss(.72, .98, w2) * (.35 + .65 * ss(1.33, 1.12, y)), raff = grat(q * 6.2 + 1.5 * noise(q * 3, y * 9)) * ss(1.075, 1, y); h += .3 * (w1 - .5) * ss(1.39, 1.25, y) + .1 * knick * ss(1.4, 1.3, y) + .16 * (raff - .5) * ss(1.075, 1, y);
@@ -409,4 +414,4 @@ vec3 relief( vec3 P, vec3 N, float h, float mm, float vorn ) { vec2 dx = dFdx( v
 }
 export const personTeile = teile;
 export function buildPerson(...a) { const it = teile(...a); let r; while (!(r = it.next()).done); return r.value; }
-export { malen, kopfgitter, feld, Netz, U, YE, ZE, tx, NS, WB, kopfdaten, FELD, TX };
+export { malen, Netz }; // für Prüfungen außerhalb des Spiels

@@ -9,6 +9,8 @@ export function bild(g, w, h, mal, o = {}) {
 }
 /** Material, das am Ende weggeräumt wird */
 export function stoff(g, o) { const m = new g.THREE.MeshStandardMaterial({ roughness: .9, ...o }); g.off.push(() => m.dispose()); return m; }
+/** im Winter bleibt auf diesem Stoff kein Schnee liegen (siehe gfx/welt.js): für alles, was fliegt, flattert oder gefunden werden muss */
+export const trocken = (m) => { m.defines = { ...m.defines, BEWEGT: '' }; return m; };
 export function flach(g, o) { const m = new g.THREE.MeshBasicMaterial(o); g.off.push(() => m.dispose()); return m; }
 /** kariertes Tischtuch */
 export const karo = (a = '#c8362c', b = '#f6efe0', n = 8) => (c, w, h) => { c.fillStyle = b; c.fillRect(0, 0, w, h); const s = w / n; c.fillStyle = a; c.globalAlpha = .5; for (let i = 0; i < n; i += 2) { c.fillRect(i * s, 0, s, h); c.fillRect(0, i * s, w, s); } c.globalAlpha = .1; c.fillStyle = '#6b1a14'; for (let i = 0; i < w; i += 3) c.fillRect(i, 0, 1, h); c.globalAlpha = 1; };
@@ -57,7 +59,7 @@ export function anzug(g, tex) {
   const { THREE } = g, NX = 12, NZ = 12, q = new THREE.PlaneGeometry(1, 1, NX, NZ).rotateX(-Math.PI / 2), p = q.attributes.position, base = [];
   const breit = (w) => w < .14 ? .28 + w / .14 * .74 : w < .62 ? 1.02 - ((w - .14) / .48) ** 1.25 * .74 : .28 + ((w - .62) / .38) ** 1.1 * .2; // Kopf..Füße
   for (let i = 0; i < p.count; i++) { const u = p.getX(i) * 2, w = p.getZ(i) + .5, b = breit(w), x = u * b, z = -.62 + w * 1.52; base.push(x, .17 - Math.abs(u) ** 2 * .16 - Math.max(0, w - .7) * .12, z, Math.abs(u), w); p.setXYZ(i, x, base[i * 5 + 1], z); }
-  q.computeVertexNormals(); const m = new THREE.Mesh(q, stoff(g, { map: tex, side: THREE.DoubleSide })); m.castShadow = true; m.frustumCulled = false;
+  q.computeVertexNormals(); const m = new THREE.Mesh(q, trocken(stoff(g, { map: tex, side: THREE.DoubleSide }))); m.castShadow = true; m.frustumCulled = false;
   m.userData.flattern = (zeit, s, phi = 0) => { for (let i = 0; i < p.count; i++) { const k = i * 5, u = base[k + 3], w = base[k + 4]; p.setY(i, base[k + 1] + (Math.sin(zeit * 31 + base[k] * 5 + w * 9) * .035 + Math.sin(zeit * 17 - w * 14) * .03) * s * (u * .8 + w * .35) + s * u * .05 + phi * base[k] * .06); } p.needsUpdate = true; if (g.ctx.time.frame % 3 === 0) q.computeVertexNormals(); };
   return m;
 }
@@ -97,7 +99,7 @@ function feiner(THREE, q) { q = q.index ? q.toNonIndexed() : q; const p = q.attr
 /** Zielscheibe aus Ringen am Boden, folgt dem Gelände. r = Außenradius */
 export function zielscheibe(g, r, farben) {
   const { THREE } = g, tex = bild(g, 512, 512, (c) => { const n = farben.length; for (let i = 0; i < n; i++) { c.fillStyle = farben[i]; c.beginPath(); c.arc(256, 256, 254 * (1 - i / n), 0, TAU); c.fill(); } c.globalAlpha = .12; c.strokeStyle = '#000'; c.lineWidth = 3; for (let i = 0; i < 12; i++) { c.beginPath(); c.moveTo(256, 256); c.lineTo(256 + Math.cos(i / 12 * TAU) * 254, 256 + Math.sin(i / 12 * TAU) * 254); c.stroke(); } c.globalAlpha = 1; });
-  const m = new THREE.Mesh(new THREE.CircleGeometry(r, 48).rotateX(-Math.PI / 2), stoff(g, { map: tex, transparent: true, roughness: .95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, alphaTest: .4 })); m.receiveShadow = true; g.add(m); return m;
+  const m = new THREE.Mesh(new THREE.CircleGeometry(r, 48).rotateX(-Math.PI / 2), trocken(stoff(g, { map: tex, transparent: true, roughness: .95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, alphaTest: .4 }))); m.receiveShadow = true; g.add(m); return m;
 }
 
 /** Anzeigen über dem Bild: Höhenmesser (Rundinstrument), Kombo, hochspringende Zahlen, große Rufe, Bettlaken vor den Augen */

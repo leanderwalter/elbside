@@ -7,7 +7,7 @@ const CSS = `
 .skat *{box-sizing:border-box}.skat svg{display:inline-block;vertical-align:-.22em}
 .skat .dr{font-family:var(--schrift-plakat,"Arial Narrow",Impact,sans-serif);font-weight:800;font-stretch:condensed;text-transform:uppercase;letter-spacing:.02em}
 .skat .bl{background:var(--korn,none),linear-gradient(170deg,#f8f0de,#f3ead6 45%,#e8dcc0);box-shadow:0 0 0 .13em #1d1713,0 .3em .9em rgb(8 16 16/.5)}
-.sk-oben{position:absolute;left:50%;top:.55em;transform:translateX(-50%);width:min(39em,70vw);transition:opacity .4s}
+.sk-oben{position:absolute;left:50%;top:1.15em;transform:translateX(-50%);width:min(39em,70vw);transition:opacity .4s}
 .sk-leiste{display:grid;grid-template-columns:auto auto 1fr auto auto;align-items:center;gap:.6em;padding:.2em .8em .16em;border-radius:.12em}
 .sk-leiste .n{font-size:1.02em;line-height:1;display:flex;align-items:center;gap:.5em}.sk-leiste .n:last-child{flex-direction:row-reverse}.sk-leiste .z{font-size:1.6em;line-height:1;min-width:1.7em;font-variant-numeric:tabular-nums}.sk-leiste .z.du{color:#1f5a3a;text-align:right}.sk-leiste .z.er{color:#a5261b}
 .sk-leiste .pop{animation:sk-pop .34s cubic-bezier(.2,.9,.3,1.3)}@keyframes sk-pop{35%{transform:scale(1.42)}}
@@ -33,6 +33,7 @@ const CSS = `
 @media (max-aspect-ratio:16/10){.sk-zettel{right:auto;top:auto;left:1em;bottom:1em}}
 @media (max-width:820px){.sk-tipp{width:14em;font-size:.86em}.sk-zettel{font-size:.78em}.sk-lupe{width:6em}}
 `;
+const KRUG = '<svg width="13" height="15" viewBox="0 0 13 15"><path d="M9 5h2.2q1.3 0 1.3 1.4v3.2q0 1.4-1.3 1.4H9" fill="none" stroke="#f3ead6" stroke-width="1.4"/><path d="M1 4h8.4v10H1z" fill="#e09a12"/><path d="M.4 5.2Q-.2 2.4 2.4 2.4 3.4.4 5.4 1.2 8-.2 8.6 2.4q2 .4 1.2 2.8z" fill="#fffaf0"/></svg>';
 export class Anzeige {
   constructor(g, blatt) {
     this.g = g; this.blatt = blatt; const d = this.d = g.html(`<style>${CSS}</style><div class="skat">
@@ -46,7 +47,7 @@ export class Anzeige {
   zeig(an = true) { for (const n of ['oben', 'prost', 'frage', 'zettel']) this.e[n].classList.toggle('sk-aus', !an); }
   augen(p, neu = true) { for (const i of [0, 1]) if (p[i] !== this.stand[i]) { const e = i ? this.e.er : this.e.du; e.textContent = p[i]; if (neu) { e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); } } this.stand = [...p]; const w = (v) => `calc(${Math.min(120, v) / 1.2}% - .11em)`; this.e.a.style.width = w(p[0]); this.e.b.style.width = w(p[1]); this.e.bal.classList.toggle('heiss', Math.max(...p) > 47 && Math.max(...p) < 61); }
   siege(s) { this.e.siege.forEach((e, p) => [...e.children].forEach((k, i) => k.classList.toggle('an', i < s[p]))); }
-  unter(runde, t, kontra, wer) { this.e.unter.innerHTML = `<span class="dr">Runde ${runde}</span>` + (t != null ? `<span class="dr hell">${svg(t, 17)} ${t === 4 ? 'Grand' : FARBEN[t]} ist Trumpf</span>` : '') + (kontra > 1 ? '<span class="dr kontra">Kontra ×2</span>' : ''); }
+  unter(runde, t, kontra, punkte = 0, pegel = 0) { this.e.unter.innerHTML = `<span class="dr">Runde ${runde}</span>` + (t != null ? `<span class="dr hell">${svg(t, 17)} ${t === 4 ? 'Grand' : FARBEN[t]} ist Trumpf</span>` : '') + (kontra > 1 ? '<span class="dr kontra">Kontra ×2</span>' : '') + (punkte ? `<span class="dr">${punkte} Punkte</span>` : '') + (pegel ? `<span class="dr pegel">Pegel ${KRUG.repeat(pegel)}</span>` : ''); }
   /** Zeile unten; tasten: [[Taste, Text, wert, rot?]] werden Knöpfe */
   frage(text, tasten, cb) { const f = this.e.frage; f.classList.remove('wackel'); f.innerHTML = (text ? `<div class="t dr">${text}</div>` : '') + (tasten ?? []).map(([k, s, v, rot]) => `<button tabindex="-1" data-v="${v}" class="${rot ? 'rot' : ''}"><kbd>${k}</kbd>${s}</button>`).join(''); f.onclick = cb ? (e) => { const b = e.target.closest('[data-v]'); if (b) cb(b.dataset.v); } : null; }
   wackel(text) { this.frage(text); void this.e.frage.offsetWidth; this.e.frage.classList.add('wackel'); }

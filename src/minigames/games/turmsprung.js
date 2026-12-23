@@ -1,11 +1,11 @@
 // Turmsprung: mit dem Flügelanzug aus Käthes Tischtüchern vom Turm der Schlosskirche durch die Schlossstraße auf den Markt. Drei Sprünge, der letzte zählt doppelt.
 // Idee: je Sekunde eine Wahl: tief durch die Wäsche (Punkte, Gefahr) oder hoch über den Bratwurst-Aufwind zu den Goldkränzen. Spannung: Kette, engere Leinen, Schirm so spät wie möglich.
 // Fehler: Hauswand, Bettlaken, zu später Schirm. Witz: Kochwäsche, Bratwurst-Thermik, Jury. Gold: Kette halten, tief ziehen, Mitte treffen.
-import { Teilchen, Streifen, Anzeige, anzug, schirm, bild, karo, stoff } from '../lib/turmsprung-teile.js';
+import { Teilchen, Streifen, Anzeige, anzug, schirm, bild, karo, stoff, trocken } from '../lib/turmsprung-teile.js';
 import { anzugSchritt, schirmSchritt, gasse, cl, zu, mix } from '../lib/turmsprung-physik.js';
 import { baue, TURM } from '../lib/turmsprung-kulisse.js';
 const TAU = Math.PI * 2, wrap = (a) => a - TAU * Math.round(a / TAU), wahl = (l) => l[Math.random() * l.length | 0];
-const MEDAILLEN = [15000, 26000, 33000], START = 3; // START: Meter auf dem Balken, ab denen der Anlauf beginnt. Davor steht die Turmwand, dort passt keine Kamera hin.
+const MEDAILLEN = [15000, 26000, 33000], START = 3.6; // START: Meter auf dem Balken, ab denen der Anlauf beginnt. Davor steht die Turmwand, dort passt keine Kamera hin.
 const H = 'hemd', O = 'hose', S = 'socke', U = 'schluepfer', K = 'kleid';
 
 const turmKraenze = (gr = 1) => [{ x: -384.5, z: -8.7, h: 45.5, nei: -.8, gr }, { x: -367, z: -7, h: 32.5, nei: -.55, gr }, { x: -347, z: -5, h: 20.5, nei: -.5, gr }];
@@ -43,11 +43,11 @@ export default {
     s.fig = g.person({ seed: 1, ...(ctx.player.look ?? {}), hat: undefined }); s.ko.add(s.fig.object3d); s.lage = 0; s.lz = 0;
     s.schatten = new g.THREE.Mesh(new g.THREE.RingGeometry(.55, .8, 28).rotateX(-Math.PI / 2), new g.THREE.MeshBasicMaterial({ color: '#fff3c4', transparent: true, opacity: 0, depthWrite: false })); g.off.push(() => s.schatten.material.dispose()); g.add(s.schatten);
     s.schwanz = []; s.farbM = {}; // Wäsche, die am Fuß mitflattert
-    for (let i = 0; i < 14; i++) { const m = new g.THREE.Mesh(s.K.formen.socke, stoff(g, { side: g.THREE.DoubleSide, roughness: .95 })); m.visible = false; m.castShadow = true; g.add(m); s.schwanz.push({ m, x: 0, y: 0, z: 0 }); }
+    for (let i = 0; i < 14; i++) { const m = new g.THREE.Mesh(s.K.formen.socke, trocken(stoff(g, { side: g.THREE.DoubleSide, roughness: .95 }))); m.visible = false; m.castShadow = true; g.add(m); s.schwanz.push({ m, x: 0, y: 0, z: 0 }); }
     for (const f of Object.values(s.K.formen)) f.userData.shared = false;
     // Leute: Käthe am letzten Grill, Koch am ersten, drei von der Jury
     const [g1, , g3] = s.K.grills, steh = (p, x, z, zu) => { p.object3d.position.set(x, g.world.ground(x, z, 30).y, z); p.object3d.rotation.y = Math.atan2(-(zu.x - x), -(zu.z - z)); };
-    s.martin = null; if (!g.opt.story && ctx.animals?.make) { const tier = ctx.animals.make('schwan', { scale: 1.45, name: 'Martin' }); g.add(tier.object3d); tier.object3d.visible = false; g.off.push(() => { tier.dispose?.(); s.gold?.dispose(); }); const gold = new g.THREE.Mesh(s.K.formen.socke, s.gold = new g.THREE.MeshStandardMaterial({ color: '#ffc21f', emissive: '#ff9a00', emissiveIntensity: .45, roughness: .4, side: g.THREE.DoubleSide })); gold.scale.setScalar(.9); s.martin = { tier, o: tier.object3d, gold, z: 'aus', t: 0, x: 0, y: 0, v: 20, h: 0, puste: 0 }; }
+    s.martin = null; if (!g.opt.story && ctx.animals?.make) { const tier = ctx.animals.make('schwan', { scale: 2, name: 'Martin' }); g.add(tier.object3d); tier.object3d.visible = false; g.off.push(() => { tier.dispose?.(); s.gold?.dispose(); }); const gold = new g.THREE.Mesh(s.K.formen.socke, s.gold = new g.THREE.MeshStandardMaterial({ color: '#ffc21f', emissive: '#ff9a00', emissiveIntensity: .45, roughness: .4, side: g.THREE.DoubleSide })); gold.scale.setScalar(.9); s.martin = { tier, o: tier.object3d, gold, z: 'aus', t: 0, x: 0, y: 0, v: 20, h: 0, puste: 0 }; }
     s.leute = []; const neu = (o, a) => { const p = g.person(o); p.play?.(a); s.leute.push(p); return p; };
     s.kaethe = neu({ outfit: 'oma', seed: 11, female: true, age: 78 }, 'idle'); steh(s.kaethe, g3.sx + g3.m.nx * -.2 - .4, g3.sz - 1.5, { x: g3.x - 20, z: g3.z - 4 }); s.koch = neu({ outfit: 'koch', seed: 71 }, 'idle'); steh(s.koch, g1.sx - .4, g1.sz - 1.5, { x: g1.x - 20, z: g1.z + 4 });
     s.jury = [neu({ outfit: 'opa', seed: 5, age: 70 }, 'sit'), neu({ outfit: 'braut', seed: 9, female: true }, 'sit'), neu({ outfit: 'kind', seed: 14, age: 9 }, 'sit')];
@@ -70,15 +70,15 @@ const phase = (g, p) => { g.s.phase = p; g.s.pt = 0; };
 const lupe = (g, sek, k) => { g.s.lupe = sek; g.s.lupeK = k; };
 const wackel = (g, k) => { g.s.beben = Math.min(1, (g.s.beben ?? 0) + k); g.ctx.cam.shake?.(k); };
 /** Martin hat die goldene Socke und fliegt vor dir her. Alle paar Sekunden geht ihm die Puste aus: Wer dann stürzt und zielt, holt ihn ein. */
-const martinY = (z) => 10.2 + 2.6 * Math.sin(z * .7 + 1), martinU = (z) => 3 * Math.sin(z * .9) + 1.1 * Math.sin(z * 2.3);
+const martinY = (z) => 9.8 + 2.2 * Math.sin(z * .7 + 1), martinU = (z) => 2.3 * Math.sin(z * .9) + .8 * Math.sin(z * 2.1);
 function martin(g, dt) {
   const s = g.s, f = s.f, M = s.martin; if (!M || M.z === 'aus') return; const o = M.o;
-  if (M.z === 'wartet') { if (f.x < -326) return; Object.assign(M, { z: 'fliegt', t: 0, x: f.x + 46, puste: 3.4 }); o.visible = true; g.marker('martin', { object3d: o, y: 1.6, label: { de: 'Goldene Socke' }, color: '#d9a21b', icon: '⭐', max: 200 }); g.sound('honk', { vol: 1 }); s.A.gross({ de: 'Martin hat die goldene Socke!' }, { de: 'Wenn er japst: Nase runter und hinterher!' }, 2.6, '#ffd24a'); }
+  if (M.z === 'wartet') { if (f.x < -326) return; Object.assign(M, { z: 'fliegt', t: 0, x: f.x + 30, puste: 2.6 }); o.visible = true; g.marker('martin', { object3d: o, y: 1.6, label: { de: 'Goldene Socke' }, color: '#d9a21b', icon: '⭐', max: 200 }); g.sound('honk', { vol: 1 }); s.A.gross({ de: 'Martin hat die goldene Socke!' }, { de: 'Wenn er japst: Nase runter und hinterher!' }, 2.6, '#ffd24a'); }
   M.t += dt; if (M.z === 'fliegt') {
-    M.puste -= dt; if (M.puste < -2.1) M.puste = 3.2 + Math.random() * 1.2; const japst = M.puste < 0; if (japst && !M.japste) { g.sound('honk', { vol: .55, rate: .7 }); s.A.zahl('Martin japst!', s.v1.copy(o.position), '#ffe9b0', .9); } M.japste = japst;
-    const luecke = M.x - f.x, v = Math.max(9, Math.min(japst ? 17 : 27, 20 + (21 - luecke) * .7)); M.v += (v - M.v) * zu(2.2, dt); M.x += M.v * dt;
-    const m = gasse(M.x), u = martinU(M.t), px = o.position.x, pz = o.position.z; M.y = g.world.height(m.x, m.z) + martinY(M.t); o.position.set(m.x + m.nx * u, M.y, m.z + m.nz * u); if (M.t > dt * 1.5) { const h = Math.atan2(-(o.position.x - px), -(o.position.z - pz)); M.h += wrap(h - M.h) * zu(5, dt); } else M.h = m.h; o.rotation.y = M.h;
-    if (Math.hypot(f.x - o.position.x, f.y - o.position.y - .3, f.z - o.position.z) < 2.5) { socke(g); return; }
+    M.puste -= dt; if (M.puste < -2.6) M.puste = 2.4 + Math.random(); const japst = M.puste < 0; if (japst && !M.japste) { g.sound('honk', { vol: .55, rate: .7 }); s.v1.copy(o.position).y += 3.4; s.A.zahl('Martin japst!', s.v1, '#ffd24a', 1.1); } M.japste = japst;
+    const luecke = M.x - f.x, v = Math.max(9, Math.min(japst ? 14.5 : 27, 21 + (17 - luecke) * .8)); M.v += (v - M.v) * zu(2.2, dt); M.x += M.v * dt;
+    const m = gasse(M.x), u = martinU(M.t), px = o.position.x, pz = o.position.z; M.y = g.world.height(m.x, m.z) + martinY(M.t); o.position.set(m.x + m.nx * u, M.y, m.z + m.nz * u); if (M.t > dt * 1.5) { const h = Math.atan2(-(o.position.x - px), -(o.position.z - pz)); M.h += wrap(h - M.h) * zu(5, dt); } else M.h = m.h; o.rotation.y = M.h; if ((M.glT = (M.glT ?? 0) - dt) < 0) { M.glT = .045; s.T.eins(o.position.x + (Math.random() - .5) * .8, o.position.y + .2 + Math.random() * .5, o.position.z + (Math.random() - .5) * .8, 0, -.4, 0, { farbe: Math.random() < .5 ? '#ffd24a' : '#fff0b0', gr: japst ? .34 : .24, g: 1.2, dauer: 1.1 }); }
+    if (Math.hypot(f.x - o.position.x, f.y - o.position.y - .3, f.z - o.position.z) < 3) { socke(g); return; }
     if (M.x > -92 || luecke < -9) { M.z = 'weg'; M.t = 0; g.marker('martin', null); g.sound('honk', { vol: .9, rate: 1.15 }); s.A.zahl('Martin behält die Socke. Er trägt sie jetzt.', { sx: .5, sy: .3 }, '#ffcf7a', .85); }
   } else { M.x += 13 * dt; o.position.x += 13 * dt; o.position.y += (5 + M.t * 4) * dt; if (M.t > 4.5) { M.z = 'aus'; o.visible = false; } }
 }
@@ -178,8 +178,8 @@ function leine(g, L) {
 function laken(g, k, L) { const s = g.s, f = s.f; s.blind = 1.1; f.v *= .72; s.A.laken(); kettenriss(g); wackel(g, .35); g.sound('sail'); g.sound('thud', { vol: .5 }); s.A.zahl(wahl(LAKEN), { sx: .5, sy: .4 }, '#7b6a55', 1); }
 function anhaengen(g, k) { const s = g.s, i = s.nSchwanz % s.schwanz.length, t = s.schwanz[i]; if (s.nSchwanz >= s.schwanz.length) return void s.nSchwanz++; s.nSchwanz++; t.m.geometry = s.K.formen[k.art]; t.m.material.color.set(k.farbe); t.m.visible = true; const v = i ? s.schwanz[i - 1] : s.f; t.x = v.x; t.y = v.y; t.z = v.z; }
 function verlieren(g, n) { const s = g.s; for (let i = 0; i < n && s.nSchwanz > 0; i++) { s.nSchwanz = Math.min(s.nSchwanz, s.schwanz.length) - 1; const t = s.schwanz[s.nSchwanz]; t.m.visible = false; s.T.stoss(t.x, t.y, t.z, 6, { farben: ['#' + t.m.material.color.getHexString()], v: 3, gr: .25 }); } }
-/** So weit trägt der Schirm aus der Höhe h (Gleitzahl 2,4), dazu der Rand des Ziels */
-const gleitweite = (s, h) => 2.4 * Math.max(0, h - 1) + s.ziel.r * .7;
+/** So weit trägt der Schirm aus der Höhe h (gemessen: 24 m aus 9 m Höhe), dazu der Rand des Ziels */
+const gleitweite = (s, h) => 2.6 * h + 1 + s.ziel.r * .6;
 function oeffnen(g, h, markt, reicht = true) {
   const s = g.s, f = s.f; phase(g, 'schirm'); s.fallV = Math.max(4, -f.vy); s.c = { x: f.x, y: f.y + .3, z: f.z, v: Math.min(15, f.v * .75), psi: f.psi, phi: 0, br: 0, sink: 4, auf: .02 }; s.hoppV = 0; s.aufH = h; s.hS = f.y - g.world.height(f.x, f.z) - 1; s.schirm.visible = true; s.schirm.userData.auf = .02; s.fig.play?.('chute'); g.sound('whoosh', { rate: .7 }); g.sound('pop', { vol: .9, rate: .6 }); g.sound('sail'); wackel(g, .4); lupe(g, .3, .4); s.T.stoss(f.x, f.y + 2, f.z, 18, { farben: ['#c8362c', '#fbf6ea'], v: 6, vy: 3 });
   if (s.nah >= 12) punkte(g, s.nah, s.v1.set(f.x, f.y, f.z), s.nahArt); s.nah = s.nahT = 0;
@@ -228,7 +228,7 @@ function zeigen(g, dt) {
 }
 
 /** Blick über die Schulter beim Anlauf: so weit hinten wie möglich, aber immer vor Turmwand und Geländer (Halbmesser 8,3 m) */
-function schulter(s) { const f = s.f, B = s.K.balken, sn = Math.sin(f.psi), cs = Math.cos(f.psi), d = Math.min(3.9, START + s.lauf + B.r0 - 8.65), n = 1 - (d - 1.7) / 2.2, q = 1.5 - n * .35, x = f.x + sn * d + cs * q, z = f.z + cs * d - sn * q; return { x, z, y: f.y + 1.45 + n * .15 + s.hopp * -.3, bx: f.x - sn * 22, by: f.y - 4.6 - n * 1.6, bz: f.z - cs * 22 }; }
+function schulter(s) { const f = s.f, B = s.K.balken, sn = Math.sin(f.psi), cs = Math.cos(f.psi), d = Math.min(3.9, START + s.lauf + B.r0 - 8.65), n = Math.max(0, 1 - (d - 2.35) / 1.55), q = 1.5 - n * .75, x = f.x + sn * d + cs * q, z = f.z + cs * d - sn * q; return { x, z, y: f.y + 1.45 + n * .15 + s.hopp * -.3, bx: f.x - sn * 22, by: f.y - 4.6 - n * 1.6, bz: f.z - cs * 22 }; }
 /** Kamera je Phase, weich verbunden */
 function kamera(g, cam, dt) {
   const s = g.s, f = s.f; if (!f) return; dt = Math.min(.05, dt || .016); const a = s.v1, b = s.v2, ph = s.phase, sn = Math.sin(f.psi), cs = Math.cos(f.psi); let k = 7, fov = 62, roll = 0;

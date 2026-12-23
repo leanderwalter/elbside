@@ -162,8 +162,8 @@ export default {
       for (;;) { const i = s.auto ? rest.findIndex((x) => x.r) : await s.frage(n ? 'Martin wartet. Was hast du noch?' : 'Martin sieht dich an. Dann das Blatt. Dann deine Taschen. Er will tauschen.', rest.map((x) => x.t), 'martin'), c = rest[i] ?? rest[0]; if (c.r) break; n++; rest = rest.filter((x) => x !== c); m.zeig('stolz', 1.5); await s.say('du', c.a); }
       { const p = s.frei(N.x + 2.3, N.z + 1.55, .3, 2); ctx.player.teleport(p.x, p.z, Math.atan2(p.x - m.x, p.z - m.z)); m.dreh(p); } // beide im Profil, niemand verdeckt den Schnabel
       m.zeig('fressen', 2.4); await s.cut([
-        { pos: [N.x + 3.4, y + 1.6, N.z - 1.9], look: [N.x + 1, y + .9, N.z + .4], bis: { pos: [N.x + 3, y + 1.4, N.z - 1.5], look: [N.x + 1.2, y + .9, N.z + .5] }, ms: 3200, fov: 40, name: 'du', text: 'Er prüft. Er blättert. Er bleibt beim Lokalteil hängen.' },
-        { pos: [N.x + 3, y + 1.35, N.z - .7], look: [N.x + 1.4, y + .9, N.z + .6], ms: 3400, fov: 34, name: 'du', text: '… Danke, Martin.', tun: () => { m.papier(true); m.dreh(ctx.player.pos); m.zeig('stolz', 3); w.ton('chime', { rate: .8 }); } }]);
+        { pos: [N.x + 3.7, y + 1.35, N.z - 1.9], look: [N.x + 1.7, y + .1, N.z + .8], bis: { pos: [N.x + 3.3, y + 1.2, N.z - 1.5], look: [N.x + 1.8, y + .1, N.z + .9] }, ms: 3200, fov: 40, name: 'du', text: 'Er prüft. Er blättert. Er bleibt beim Lokalteil hängen.' },
+        { pos: [N.x + 3.3, y + 1.1, N.z - 1.3], look: [N.x + 1.8, y + .5, N.z + .9], ms: 3400, fov: 34, name: 'du', text: '… Danke, Martin.', tun: () => { m.papier(true); m.dreh(ctx.player.pos); m.zeig('stolz', 3); w.ton('chime', { rate: .8 }); } }]);
       m.papier(false); s.data.blatt = true; s.toast('Du hast das Blatt. Es ist trocken. Es riecht nach Schwan.'); ctx.player.person?.hold?.(s.prop('blatt'), 'right'); s.merke(() => ctx.player.person?.hold?.(null, 'right'));
     });
 

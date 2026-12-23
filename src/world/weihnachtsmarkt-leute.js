@@ -52,7 +52,8 @@ export class Leute {
   _kaethe(licht) { const { story: S, minigames: M } = this.ctx, da = licht > .5 && !S?.active && !M?.active && !((S?.progress?.percent ?? 0) >= 100); if (this.kaethe && this.kaethe.object3d.visible !== da) this.kaethe.object3d.visible = da; return da; }
   /** Leute in den Kreisen (oder alle) verschwinden */
   weiche(trifft) { if (!this.A) return; for (const p of [...this.g, ...this.fest]) p.weg = trifft(p.x, p.z, .35, p); this.stand(this.offen, this.licht); }
-  singt(an) { if (this.B) this.fest.forEach((p, i) => { if (p.chor && p.da !== false) this.B.set(i, { anim: 'photo' }); }); this.leiterin?.play(an ? 'balance' : 'idle'); }
+  /** Chorleiterin dirigiert, solange gesungen wird */
+  singt(an) { this.leiterin?.play(an ? 'balance' : 'idle'); }
   /** real: nur wenn die Kamera nah ist. karussell: { w, hub(t), fahrt } */
   update(dt, spieler, tempo, dunkel, licht, karussell) {
     if (!this.A) return; this.licht = licht > .5; this.warm.value = dunkel * licht * .52; this.A.update(dt); this.B.update(dt); this.santa?.update(dt); this.leiterin?.update(dt); if (this._kaethe(licht)) this.kaethe?.update(dt);

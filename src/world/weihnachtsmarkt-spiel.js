@@ -30,7 +30,7 @@ const TRINK = ['Zimt, Orange, warme Finger. Die Brille beschlägt. Du hast gar k
 
 export class Spiel {
   constructor(m) {
-    this.m = m; const { ctx } = this.m; this.ctx = ctx; this.weg = []; this.stand = { punsch: 0, gegessen: 0, ringe: 0, gesungen: 0, santa: 0, geschenke: [], ...ctx.save.get('weihnacht.markt', {}) }; this.pakete = new THREE.Group(); m.wurzel.add(this.pakete); this.packen(); this.beschaeftigt = false; this.pause = 9; this.lied = null; const add = (o) => this.weg.push(ctx.interact.add({ key: 'use', r: 1.7, ...o, enabled: () => !this.beschaeftigt && m.an && m.sichtbar && (o.enabled?.() ?? true) })), offen = (h) => () => m.offen && !m.fehlt('huette' + h.nr);
+    this.m = m; const { ctx } = this.m; this.ctx = ctx; this.weg = []; this.stand = { punsch: 0, gegessen: 0, ringe: 0, gesungen: 0, santa: 0, geschenke: [], ...ctx.save.get('weihnacht.markt', {}) }; this.pakete = new THREE.Group(); m.wurzel.add(this.pakete); this.packen(); this.beschaeftigt = false; this.lied = null; const add = (o) => this.weg.push(ctx.interact.add({ key: 'use', r: 1.7, ...o, enabled: () => !this.beschaeftigt && m.an && m.sichtbar && (o.enabled?.() ?? true) })), offen = (h) => () => m.offen && !m.fehlt('huette' + h.nr);
     for (const h of HUETTEN) { const p = lokal(h, 0, -2), e = ESSEN[h.ware], g = GESCHENK[h.ware]; if (h.ware === 'gluehwein' || h.ware === 'kakao') add({ ...p, label: { de: h.ware === 'kakao' ? 'Heiße Schokolade · 3 €' : 'Etwas Warmes trinken' }, enabled: offen(h), action: () => this.trinken(h.ware === 'kakao' ? 'kakao' : null, 'Glühweinstand') }); else if (e) add({ ...p, label: { de: `${e.label} · ${euro(e.preis).replace(',00', '')}` }, enabled: offen(h), action: () => this.essen(e) }); else if (g) add({ ...p, label: { de: 'Geschenk aussuchen' }, enabled: offen(h), action: () => this.schenken(h, g) }); else if (h.ware === 'fund') add({ ...p, label: { de: 'Nach dem Handschuh fragen' }, enabled: offen(h), action: () => this.fund() }); else if (h.ware === 'santa') add({ ...p, label: { de: 'Mit dem Weihnachtsmann reden' }, key: 'talk', enabled: offen(h), action: () => this.wunsch() }); }
     add({ x: KARUSSELL.x, z: KARUSSELL.z, r: KARUSSELL.r + 2.2, label: { de: 'Karussell fahren · 2 €' }, enabled: () => m.offen && !m.fehlt('karussell'), action: () => this.fahren() });
     const s = lokal(BUEHNE, 0, -4.6); add({ ...s, r: 3.4, label: { de: 'Mitsingen: „Vom Himmel hoch“' }, enabled: () => m.offen && !m.fehlt('buehne'), action: () => this.singen() });
@@ -84,9 +84,9 @@ export class Spiel {
   bis(f, max = 5) { return new Promise((r) => { let t = 0; this.wart = (dt) => { t += dt; if (f() || t > max) { this.wart = null; r(); } }; }); }
 
   // --- Chor ---
-  /** Der Chor singt von selbst alle halbe Minute. ab = Sekunde im Lied */
-  anstimmen(vol = .9) { const { audio } = this.ctx, y = ground(this.ctx, BUEHNE.x, BUEHNE.z) + 2; this.lied?.ton?.stop?.(.3); this.lied = { t: 0, ton: audio?.play?.('markt-chor', { pos: { x: BUEHNE.x, y, z: BUEHNE.z }, vol }) }; this.m.leute?.singt(true); return this.lied; }
-  verstummen() { if (!this.lied) return; this.lied.ton?.stop?.(.4); this.lied = null; this.pause = 26; this.m.leute?.singt(false); }
+  /** Chor für das Mitsingen. Das Platzkonzert (audio/weihnacht.js) hat so lange Pause */
+  anstimmen(vol = .9) { const { audio } = this.ctx, a = audio?.advent, y = ground(this.ctx, BUEHNE.x, BUEHNE.z) + 2; if (a?.stellen) { for (const q of a.stellen) q.M?.play?.(null, { fade: .4 }); a.jetzt = null; a.pause = LIEDLAENGE + 9; } this.lied = { t: 0, ton: audio?.play?.('markt-chor', { pos: { x: BUEHNE.x, y, z: BUEHNE.z }, vol }) }; return this.lied; }
+  verstummen() { if (!this.lied) return; this.lied.ton?.stop?.(.4); this.lied = null; const a = this.ctx.audio?.advent; if (a?.stellen) a.pause = Math.min(a.pause, 8); }
   async singen() {
     const { ctx, m } = this, { player, ui, input, cam, uiRoot, bus, audio } = ctx; this.beschaeftigt = true; player.lock('singen'); const ziel = { x: BUEHNE.x, y: ground(ctx, BUEHNE.x, BUEHNE.z) + 1.9, z: BUEHNE.z }, h = Math.atan2(-(ziel.x - player.pos.x), -(ziel.z - player.pos.z)); player.heading = h; player.person?.play?.('talk'); const L = this.anstimmen(1);
     const V = new THREE.Vector3(player.pos.x + sin(h) * 2.6 + cos(h) * .95, player.pos.y + 1.95, player.pos.z + cos(h) * 2.6 - sin(h) * .95), Z = new THREE.Vector3(ziel.x, ziel.y - .1, ziel.z); let k = 0; cam.override((c, dt) => { k = Math.min(1, k + (dt || .016) / LIEDLAENGE); c.position.copy(V).lerp(Z, k * .22); c.lookAt(Z.x, Z.y + .2 * k, Z.z); }, { blend: 1 });
@@ -98,6 +98,9 @@ export class Spiel {
     ui.banner({ de: treffer === 8 ? 'Acht von acht' : `${treffer} von acht Einsätzen` }, { de: treffer === 8 ? 'Die Chorleiterin sagt nichts. Sie hat aber gelächelt, das haben alle gesehen.' : treffer >= 6 ? 'Der Tenor rückt ein Stück, damit du nächstes Mal Platz hast.' : treffer >= 3 ? 'Laut, warm und meistens dabei. Genau so war das Lied gemeint.' : 'Gesungen hat jeder. Wann, war deine Entscheidung.' }, { ms: 4600 });
   }
 
-  update(dt, nah) { this.wart?.(dt); this.takt?.(dt); this.reitet?.(); const { m } = this; if (this.lied) { this.lied.t += dt; if (this.lied.t > LIEDLAENGE + .2 || !m.offen && !this.beschaeftigt) this.verstummen(); else if (nah < 34 && this.ctx.audio?.duck) this.ctx.audio.duck(.6, .3); } else if (m.offen && nah < 70 && !this.beschaeftigt && !m.fehlt('buehne') && (this.pause -= dt) < 0) this.anstimmen(.8); }
+  update(dt, nah) {
+    this.wart?.(dt); this.takt?.(dt); this.reitet?.(); if (this.lied) { this.lied.t += dt; if (this.lied.t > LIEDLAENGE + .2) this.verstummen(); else if (nah < 40) this.ctx.audio?.duck?.(.6, .3); }
+    const singt = !!this.lied || this.ctx.audio?.advent?.jetzt?.art === 'chor'; if (singt !== this.singt) { this.singt = singt; this.m.leute?.singt(singt); }
+  }
   dispose() { this.verstummen(); this.takt = this.reitet = this.wart = null; for (const w of this.weg) w(); this.pakete.traverse((o) => o.geometry?.dispose()); this.pakete.removeFromParent(); const { ui, player, cam } = this.ctx; if (this.beschaeftigt) { cam.override(null); for (const g of ['karussell', 'singen', 'weihnachtsmarkt']) player.unlock(g); } ui.prompt?.('karussell', null); ui.hud?.('karussell', null); ui.marker?.('weihnachtsmarkt:baum', null); this.ctx.uiRoot.querySelector('.wm-lied')?.remove(); }
 }

@@ -80,7 +80,7 @@ export default {
   },
   zeiger(v, e) { this.ctx.ui.marker?.('garage', { x: v.pos.x, y: v.pos.y + (v.dims?.h ?? 1.5) + .8, z: v.pos.z, label: { de: e.name }, icon: v.kind === 'boat' ? 'boot' : 'auto', color: '#d9a441', edge: true }); this.zeigt = v; },
   tunen(e) { const n = e.tuning + 1; if (n > 3 || this.luft(e) || !this.bezahle(TUNING[n].preis, 'tuning')) return false; e.tuning = n; this.merke(); const v = this.steht.get(e.id); if (v) v.stufe = n; this.ctx.audio?.play?.('ratchet', { vol: .6 }); return true; },
-  verkaufen(e) { if (e.gabe) return 0; const w = WAGEN.find((q) => q.typ === e.type), geld = round((w?.preis ?? 40) * .5); const v = this.steht.get(e.id); if (v) { if (this.ctx.player.vehicle === v) this.ctx.player.exit?.(true); this.ctx.vehicles.remove(v); this.steht.delete(e.id); } this.garage.splice(this.garage.indexOf(e), 1); this.merke(); this.ctx.save.addMoney(geld, 'verkauf'); return geld; },
+  verkaufen(e) { if (e.gabe || !this.garage.includes(e)) return 0; /* Doppelklick */ const w = WAGEN.find((q) => q.typ === e.type), geld = round((w?.preis ?? 40) * .5); const v = this.steht.get(e.id); if (v) { if (this.ctx.player.vehicle === v) this.ctx.player.exit?.(true); this.ctx.vehicles.remove(v); this.steht.delete(e.id); } this.garage.splice(this.garage.indexOf(e), 1); this.merke(); this.ctx.save.addMoney(geld, 'verkauf'); return geld; },
 
   // --- Ladentheke ---
   heim() { return this.zuhause.auf(); },

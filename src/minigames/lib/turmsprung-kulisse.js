@@ -1,5 +1,5 @@
 // Kulisse für „Turmsprung“: Sprungbalken am Turm, Wäscheleinen, Kränze, Grillstände mit Thermik, Marktstände, Jury, Notfall-Turm.
-import { bild, stoff, flach, karo, zusammen, kasten, waesche, zielscheibe, WAESCHE } from './turmsprung-teile.js';
+import { bild, stoff, flach, karo, zusammen, kasten, waesche, zielscheibe, trocken, WAESCHE } from './turmsprung-teile.js';
 import { gasse, cl } from './turmsprung-physik.js';
 const TAU = Math.PI * 2;
 export const TURM = { x: -407.8, z: -10.8, r: 7.15 };
@@ -28,13 +28,14 @@ export function baue(g) {
     for (const x of [-.95, .95]) { t.push([kasten(THREE, .2, .3, L + 1.5, x, -.23, -L / 2 + .6), dk]); for (const [a, b] of [[4.4, 9], [8.8, 15]]) { const dy = b, l = Math.hypot(a, dy); t.push([kasten(THREE, .17, l, .17, x, -.3 - dy / 2, -a / 2, 0, -Math.atan2(a, dy)), dk]); } }
     for (const x of [-1.2, 1.2]) for (let i = 0; i <= 5; i++) { const z = -i * (L - 2.6) / 5; t.push([kasten(THREE, .09, 1.05, .09, x, .5, z), dk]); }
     for (const x of [-1.2, 1.2]) { t.push([kasten(THREE, .06, .1, L - 2.5, x, 1.02, -(L - 2.6) / 2), hz]); for (let i = 0; i < 17; i++) { const w = new THREE.BufferGeometry(), z = -.35 - i * (L - 3) / 17; w.setAttribute('position', new THREE.Float32BufferAttribute([x, .98, z - .2, x, .98, z + .2, x * 1.02, .6, z], 3)); w.setAttribute('normal', new THREE.Float32BufferAttribute([1, 0, 0, 1, 0, 0, 1, 0, 0], 3)); t.push([w, FARBEN[i % 8]]); } }
-    const m = mesh(zusammen(THREE, t), buntD); m.rotation.y = Pl.h; m.position.set(TURM.x + Pl.fx * Pl.r0, Pl.y, TURM.z + Pl.fz * Pl.r0);
+    const m = mesh(zusammen(THREE, t), trocken(stoff(g, { vertexColors: true, roughness: .9, side: THREE.DoubleSide }))); m.rotation.y = Pl.h; // gefegt: der rote Streifen am Ende muss auch im Winter leuchten
+    m.position.set(TURM.x + Pl.fx * Pl.r0, Pl.y, TURM.z + Pl.fz * Pl.r0);
     const sch = new THREE.Mesh(new THREE.PlaneGeometry(1.5, .62), stoff(g, { map: bild(g, 384, 160, (c, w, h) => { c.fillStyle = '#f3e6c8'; c.fillRect(0, 0, w, h); c.strokeStyle = '#6d4a28'; c.lineWidth = 10; c.strokeRect(5, 5, w - 10, h - 10); c.fillStyle = '#5a2b10'; c.textAlign = 'center'; c.font = '800 44px system-ui'; c.fillText('Springen auf', w / 2, 68); c.fillText('eigene Wäsche', w / 2, 120); }) })); sch.position.set(-1.25, 1.35, -2.2); sch.rotation.y = -.0; m.add(sch); sch.position.set(-1.9, 1.15, -.55); }
 
   // --- Wäscheleinen: je Leine Ränder an echten Fassaden, sonst Masten ---
   const O = new V(), D = new V(), W0 = K.formen = waesche(THREE); K.leinen = []; K.kraenze = [];
   const wand = (x, h, s) => { const m = gasse(x), y = world.height(x, m.z) + h; O.set(m.x, y, m.z); D.set(m.nx * s, 0, m.nz * s); const r = world.raycast(O, D, 15, { noTerrain: true }); return r && r.dist > 3 && r.dist < 12.5 ? { d: r.dist, mast: false } : { d: 6.8, mast: true }; };
-  const tuch = stoff(g, { side: THREE.DoubleSide, roughness: .95 }), lakenM = stoff(g, { side: THREE.DoubleSide, roughness: .95, emissive: '#ffffff', emissiveIntensity: .09 }), I = K.inst = {}, MAX = 40;
+  const tuch = trocken(stoff(g, { side: THREE.DoubleSide, roughness: .95 })), lakenM = trocken(stoff(g, { side: THREE.DoubleSide, roughness: .95, emissive: '#ffffff', emissiveIntensity: .09 })), I = K.inst = {}, MAX = 40;
   for (const a of WAESCHE) { const m = new THREE.InstancedMesh(W0[a], a === 'laken' ? lakenM : tuch, MAX); m.castShadow = true; m.frustumCulled = false; m.count = 0; m.setColorAt(0, C.set('#fff')); g.add(m); I[a] = m; }
   const seilG = new THREE.BufferGeometry(); seilG.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * 2 * 14 * 46), 3)); const seilM = new THREE.LineBasicMaterial({ color: '#4d463a' }); g.off.push(() => seilM.dispose()); const seil = new THREE.LineSegments(seilG, seilM); seil.frustumCulled = false; g.add(seil);
   const mast = new THREE.InstancedMesh(new THREE.CylinderGeometry(.07, .1, 1, 7).translate(0, .5, 0), stoff(g, { color: '#7a5733' }), 90); mast.castShadow = true; mast.frustumCulled = false; g.add(mast);

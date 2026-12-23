@@ -31,10 +31,10 @@ export const OPA = {
   null: ['Sau weg, alles uff Anfang.', 'Keiner kriegt was. Wie beim Lotto.'],
   ballDu: ['Eine noch, denn haste mich. Mir wird janz warm.', 'Seit 1987! Mach keinen Quatsch.'],
   ballOpa: ['Einer noch, denn jibt’s Suppe.', 'Ich zieh schon mal den Mantel an.'],
-  gut_geschaetzt: ['Jutes Auge.', 'Richtig jeguckt!'], falsch_geschaetzt: ['Brille, Kindchen.', 'Verguckt!'],
   kuchen: ['Um fünfe jibt’s Kuchen. Zählt jetz alles doppelt, sonst is der Streusel weg.', 'Die Glocke. Kaffeezeit! Doppelte Punkte, ich hab Hunger.', 'Meine Hilde wartet mit dem Pflaumenkuchen. Also doppelt, und zack, zack.'],
   geschichte: ['Luther hatte 95 Thesen. Du hast drei Kugeln. Reicht ooch.', 'Früher ham mir mit Kugellagern jespielt. Aus’m Werk. Frag nich.', 'Die Franzosen sagen „Pétanque“. Mir sagen „Komm runter vom Beet“.', 'Meine Knie melden Regen. Für Donnerstag.', 'Mein Arzt sagt: viel Bewegung. Also beweg ich die Kugel.', 'Der Schwan vom Teich hat mir mal die Zeitung jeklaut. Den Sportteil!'],
-  warten: ['Kein Stress. Die Kugel hat Zeit, ich nich.', 'Ich bin 81. Nur mal so.', 'Wirfst du heite noch oder is das Kunst?'],
+  hund: ['Melanchthon! Aus! Pfui! Das is die Sau, nich der Ball!', 'He! Der Hund is bestochen!', 'Das steht nich in den Regeln. Dass man’s nich darf, ooch nich. Mist.'],
+  warten: ['Kein Stress. Die Kugel hat Zeit, ich nich.', 'Ich bin 81. Nur mal so.', 'Wirfst du heute noch, oder is das Kunst?'],
 };
 export const SCHLUSS = {
   sieg: ['Opa Herbert: ungeschlagen seit 1987. Geschlagen seit eben.', 'Gewonnen! Opa gibt dir die Hand und sagt: „Sonntag. Selbe Zeit.“'],

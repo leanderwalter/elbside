@@ -177,6 +177,7 @@ const REGLER = {
   ],
   maus: [
     { k: 'sens', n: 'Tempo beim Umsehen', art: 'zahl', a: .2, b: 3, st: .1, d: 1, f: (v) => v.toFixed(1).replace('.', ',') + '×' }, { k: 'invertY', n: 'Oben ist unten', art: 'schalter', d: false, h: 'Kehrt hoch und runter um. Für Pilotinnen und Piloten.' },
+    { k: 'shake', n: 'Kamerawackeln', art: 'zahl', a: 0, b: 1, st: .1, d: 1, f: pct, h: 'Bei Kopfsteinpflaster und Rempeleien. Wem schlecht wird: auf null.' },
   ],
 };
 const TASTEN = [ // was man umlegen darf

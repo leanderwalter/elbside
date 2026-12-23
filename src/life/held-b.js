@@ -62,7 +62,7 @@ const hautton = (L) => mix3(farbe(L.skin), [.62, .4, .27], .3);
 const HK = (q) => [kx(q[0]), ky(q[1]), kz(q[2])], kN = normale(kopfM), KOPF = () => [B.head, 1];
 
 export function* kopfNetz(b, L) {
-  const l = b.lod, S0 = [...KS.slice(1).reverse().map((v) => -v), ...KS], I = KZ.map((_, i) => i).filter((i) => !l || i >= LU - 1 && i <= LO + 1 || i >= MU && i <= MU + 3 && l < 2 || i % (l > 1 ? 4 : 2) === 0 || i === KZ.length - 1), J0 = S0.map((_, j) => j).filter((j) => !l || (j + 1) % (l > 1 ? 4 : 2) === 0 || j === 0 || j === S0.length - 1 || l < 2 && (abs(S0[j]) === E0 || abs(S0[j]) === E1)), S = J0.map((j) => S0[j]), ns = S.length, nz = I.length, haut = hautton(L), haar = farbe(L.hair.c), rot = [.62, .2, .16], O = 4;
+  const l = b.lod, S0 = [...KS.slice(1).reverse().map((v) => -v), ...KS], I = KZ.map((_, i) => i).filter((i) => !l || i >= LU - 1 && i <= LO + 1 || i >= MU && i <= MU + 3 && l < 2 || i % (l > 1 ? 4 : 2) === 0 || i === KZ.length - 1), J0 = S0.map((_, j) => j).filter((j) => !l || (j + 1) % (l > 1 ? 4 : 2) === 0 || j === 0 || j === S0.length - 1 || l < 2 && (abs(S0[j]) === E0 || abs(S0[j]) === E1)), S = J0.map((j) => S0[j]), ns = S.length, nz = I.length, haut = hautton(L), haar = mal3(farbe(L.hair.c), 1.7), rot = [.62, .2, .16], O = 4;
   const ort = (ii, j) => {
     const i = I[ii]; let q = strahlen(kopf, O, i, j, S, KZ); const a = abs(S[j]), e = (a - (E0 + E1) / 2) / ((E1 - E0) / 2);
     if ((i === LU || i === LO) && abs(e) < 1.5) { const y = mix(lid(max(-1, min(1, e)), i === LO ? 1 : -1), KZ[i][0], ss(1, 1.5, abs(e))), w = S[j] * D2R, r = treffer(kopf, 0, y, O, sin(w), 0, cos(w), 150); q = [r * sin(w), y, O + r * cos(w)]; }
@@ -78,7 +78,7 @@ export function* kopfNetz(b, L) {
     const g = (cx, cy, cf, w) => { const e = ((X - cx) ** 2 + (Y - cy) ** 2 + (F - cf) ** 2) / (w * w); return e < 8 ? exp(-e) : 0; };
     let r = .2 * g(44, -28, 76, 19) + .24 * g(0, -40, 114, 15) + .12 * g(12, -44, 104, 9) + .1 * g(0, -98, 98, 14); c = mix3(c, [c[0] * 1.04, c[1] * .62, c[2] * .52], r * 1.6); c = mal3(c, 1 + .05 * g(0, 40, 97, 40)); c = mix3(c, [c[0] * .66, c[1] * .54, c[2] * .56], .5 * g(24, -9, 82, 9) + .35 * g(20, 3, 82, 8)); // Augenringe
     const lip = F > 80 && X < 25 ? ss(1.5, -.8, min(kap(X, Y, F, 3, -67, 102, 24, -71, 89, 2.8, .4), kap(X, Y, F, 0, -76, 101, 21, -72.8, 90.5, 4.4, .8))) : 0; c = mix3(c, mix3(haut, rot, .5), lip * .9); if (i >= MU && i <= MU + 3 && X < 24 && F > 60) c = mal3(c, .4);
-    const bart = F > 0 ? ss(6, -10, Y - (X < 34 ? -50 : mix(-50, -14, (X - 34) / 30))) * ss(-160, -130, Y) * (1 - lip) : 0; c = [c[0] * (1 - .2 * bart), c[1] * (1 - .17 * bart), c[2] * (1 - .1 * bart)]; const h = ss(-3, 6, imHaar(p[0] * 1e3, Y, F)) * (Y > -70 ? 1 : 0); c = mix3(c, mal3(haar, .9), h * ss(-30, 24, Y) * .92); const l = licht(kopfM, p, n); return [c[0] * mix(.6, 1.04, l), c[1] * mix(.5, 1.05, l), c[2] * mix(.47, 1.05, l), 1 - .3 * lip];
+    const bart = F > 0 ? ss(6, -10, Y - (X < 34 ? -50 : mix(-50, -14, (X - 34) / 30))) * ss(-160, -130, Y) * (1 - lip) : 0; c = [c[0] * (1 - .2 * bart), c[1] * (1 - .17 * bart), c[2] * (1 - .1 * bart)]; const h = ss(-3, 6, imHaar(p[0] * 1e3, Y, F)) * (Y > -70 ? 1 : 0); c = mix3(c, mal3(haar, .55), h * ss(-30, 24, Y) * .92); const l = licht(kopfM, p, n); return [c[0] * mix(.6, 1.04, l), c[1] * mix(.5, 1.05, l), c[2] * mix(.47, 1.05, l), 1 - .3 * lip];
   };
   b.gitter({ nz, ns, ort, feld: kN, rund: true, raum: 'kopf', farbe: col, gew, stoff: [1, 0], mal: 'kopf', s: J0.map((j) => j / (S0.length - 1)), t: I.map((i) => i / (KZ.length - 1)), weg: (i, j, Q) => { const k = i * ns + j; return [k, k + 1, k + ns, k + ns + 1].every((e) => { const q = Q[e], Y = (q[1] - YE) * 1e3; return Y > 46 && imHaar(q[0] * 1e3, Y, (ZE - q[2]) * 1e3) > 9; }) || l < 2 && I[i] === LU && abs(S[j] + S[j + 1]) / 2 > E0 && abs(S[j] + S[j + 1]) / 2 < E1; } });
   yield; if (l < 2) augen(b, L, S, (i, j) => ort(I.indexOf(i), j), haut); yield; ohren(b, haut); brauen(b, haar); yield; if (!L.hat || ['hoerer', 'band', 'krone', 'schleier'].includes(L.hat.k)) yield* haare(b, L, haar); if (L.glasses) brille(b, L);
@@ -89,7 +89,7 @@ function augen(b, L, S, ort, haut) {
   for (const s of [1, -1]) {
     // Augapfel mit Iris (eigener Knochen)
     const kugel = (r, w, a) => HK([s * (ex + r * sin(w) * cos(a)), ey + r * sin(w) * sin(a), ef + r * cos(w)]), n = b.lod ? 8 : 12;
-    b.gitter({ nz: 5, ns: n + 1, rund: true, ort: (i, j) => kugel(er, .02 + i * .36, j / n * TAU), farbe: (p, i) => i > 2 ? [.55, .42, .38, .12] : [.72, .69, .66, .1], gew: kw, um: s > 0 });
+    b.gitter({ nz: 5, ns: n + 1, rund: true, ort: (i, j) => kugel(er, .02 + i * .33, j / n * TAU), farbe: (p, i) => { const y = (p[1] - YE) * 1e3, k = mix(1, .62, ss(1, 5, y)) * mix(1, .6, ss(9, 13.5, abs(abs(p[0]) * 1e3 - ex))); return [.6 * k, .565 * k, .535 * k, .14]; }, gew: kw, um: s > 0 });
     const R = [0, .17, .19, .4, .47], iris = farbe(L.eye ?? '#5a6b4a'); b.gitter({ nz: 5, ns: n + 1, rund: true, um: s > 0, ort: (i, j) => kugel(er + .35 - i * .05, R[i] + 1e-3, j / n * TAU), farbe: (p, i, j) => i < 2 ? [.006, .006, .006, .02] : i === 4 ? [.02, .02, .02, .05] : [...mal3(iris, i === 2 ? .75 : .42), .03], gew: () => [B.iris, 1] });
     // Lidkanten, Wimpern, Lid zum Schließen
     const J = []; for (let j = 0; j < S.length; j++) if (S[j] * s >= E0 - .01 && S[j] * s <= E1 + .01) J.push(j);
@@ -113,7 +113,7 @@ const aufKopf = (X, Y, f = kopf) => { let F = 130; for (let i = 0; i < 24; i++) 
 const kNm = (p) => { const n = kN(HK(p)); return [n[0], n[1], -n[2]]; };
 function brauen(b, c) {
   if (b.lod > 1) return; if (b.lod) return; const n = 26;
-  for (const s of [1, -1]) for (let i = 0; i < n; i++) { const t = (i + .5) / n, z = hash(i, 7) - .5, x = mix(9, 47, t), y = 15.8 + 4.6 * sin(min(1, t * 1.32) * PI * .5) - 5 * ss(.7, 1, t) + (hash(i, 9) - .5) * 6 * (1 - .6 * t), p = aufKopf(s * x, y), q = kNm(p), dx = mix(.55, 1, ss(0, .3, t)), dy = mix(.4, -.3, ss(0, .5, t)) + z * .22, l = 7.6, o = .15; const e = aufKopf(s * (x + dx * l), y + dy * l); const P = (a, h) => [a[0] + q[0] * h, a[1] + q[1] * h, a[2] + q[2] * h]; straehne(b, P(p, o - .3), P([(p[0] + e[0]) / 2, (p[1] + e[1]) / 2, (p[2] + e[2]) / 2], o + .55), P(e, o), q, .8, .35, mal3(c, 1 + hash(i, 3) * .7), 2, [s > 0 ? B.brR : B.brL, 1], hash(i) * .7); }
+  for (const s of [1, -1]) for (let i = 0; i < n; i++) { const t = (i + .5) / n, z = hash(i, 7) - .5, x = mix(9, 47, t), y = 15.8 + 4.6 * sin(min(1, t * 1.32) * PI * .5) - 5 * ss(.7, 1, t) + (hash(i, 9) - .5) * 6 * (1 - .6 * t), p = aufKopf(s * x, y), q = kNm(p), dx = mix(.55, 1, ss(0, .3, t)), dy = mix(.4, -.3, ss(0, .5, t)) + z * .22, l = 7.6, o = .15; const e = aufKopf(s * (x + dx * l), y + dy * l); const P = (a, h) => [a[0] + q[0] * h, a[1] + q[1] * h, a[2] + q[2] * h]; straehne(b, P(p, o - .3), P([(p[0] + e[0]) / 2, (p[1] + e[1]) / 2, (p[2] + e[2]) / 2], o + .55), P(e, o), q, .8, .35, mal3(c, .6 + hash(i, 3) * .4), 2, [s > 0 ? B.brR : B.brL, 1], hash(i) * .7); }
 }
 
 /** Haardicke in mm: oben Schopf nach hinten, Seiten kurz */
@@ -121,7 +121,7 @@ const dicke = (X, Y, F) => { const h = imHaar(X, Y, F), o = ss(40, 82, Y), v = s
 const haarF = (X, Y, F) => (kopf(X, Y, F) - dicke(X, Y, F)) * .8;
 function* haare(b, L, c) {
   const Z = [[24, 0], [33, 0], [41, 0], [49, 0], [56, 0], [62, 0], [68, .06], [76, .16], ...[.3, .5, .75, 1.1, 1.8, 3.6, 12].map((t) => [62 + 100 * t, t])], W0 = b.lod ? 24 : 15, S = Array.from({ length: 360 / W0 + 1 }, (_, i) => -180 + i * W0), f = (x, y, z) => haarF(x * 1e3, (y - YE) * 1e3, (ZE - z) * 1e3) * 1e-3;
-  b.gitter({ nz: Z.length, ns: S.length, rund: true, ort: (i, j) => HK(strahlen(haarF, 4, i, j, S, Z)), feld: normale(f, 2e-3), raum: 'haar', mal: 'haar', s: S.map((_, i) => i / (S.length - 1)), farbe: () => [...mal3(c, .36), 1], gew: KOPF, stoff: [0, 0, 1] });
+  b.gitter({ nz: Z.length, ns: S.length, rund: true, ort: (i, j) => HK(strahlen(haarF, 4, i, j, S, Z)), feld: normale(f, 2e-3), raum: 'haar', mal: 'haar', s: S.map((_, i) => i / (S.length - 1)), farbe: () => [...mal3(c, .42), .9], gew: KOPF, stoff: [0, 0, 1] });
   yield; if (b.lod) return;
   // Strähnen: Reihen von der Stirn nach hinten, dazu der Übergang an den Seiten
   const hn = normale(f, 1.5e-3), HN = (p) => { const n = hn(HK(p)); return [n[0], n[1], -n[2]]; }, auf = (p) => { for (let i = 0; i < 3; i++) { const d = haarF(...p) / .8, n = HN(p); p = p.map((q, e) => q - n[e] * d); } return p; };
@@ -160,7 +160,7 @@ const rumpf = (f, Y, O, nf, hals) => (i, w) => { const a = abs(w), sx = sin(w), 
 const kehle = (f, p) => { for (let k = 0; k < 4; k++) { const d = f(p[0], p[1], p[2]); if (d > -1e-4 || d < -.028) break; const n = normale(f, 2e-3)(p); p = [p[0] - n[0] * d, p[1] - n[1] * d, p[2] - n[2] * d]; } return p; };
 
 function* oberteil(b, L) {
-  const l = b.lod, T = farbe(L.top.shirt ?? '#ece8df'), J = farbe(L.top.c === '#24272d' ? '#463d35' : L.top.c), F = farbe('#a2512a'), dunkel = mal3(J, .62);
+  const l = b.lod, T = farbe(L.top.shirt ?? '#ece8df'), J = farbe(L.top.c === '#24272d' ? '#574a3d' : L.top.c), F = farbe('#a2512a'), dunkel = mal3(J, .62);
   // Shirt
   { const Y = l ? [.836, .87, .93, 1.02, 1.12, 1.25] : [.836, .85, .87, .9, .95, 1, 1.05, 1.1, 1.15, 1.2, 1.25], nf = l ? 3 : 6, ns = l > 1 ? 9 : l ? 17 : 41, P = rumpf(shirt, Y, 1.27, nf, HALS_S), W = (j) => { const u = j / (ns - 1) * 2 - 1; return PI * (u * .55 + u * u * u * .45); };
     b.gitter({ nz: Y.length + nf, ns, rund: true, t: [...Y.map((y) => .78 * (y - Y[0]) / (1.25 - Y[0])), ...Array.from({ length: nf }, (_, i) => .78 + .22 * (i + 1) / nf)], raum: 'shirt', mal: 'shirt', ort: (i, j) => P(i, W(j)), feld: normale(shirt, 1.5e-3), gew: (p) => p[1] < .96 ? WH(p) : WRA(p), farbe: (p) => { const x = abs(p[0]), k = p[1] < .89 ? mix(.72, 1, ss(.89, .85, p[1])) : p[2] > 0 ? .3 : mix(.34, 1, ss(-.004, .03, lies(T_AUF, p[1], 0) - x)); return [...mal3(T, k), .97]; }, weg: (i, j) => (Y[i + 1] ?? 9) > .92 && (i < Y.length - 1 + nf * .6) && min(abs(W(j)), abs(W(j + 1))) > .78 });
@@ -182,7 +182,7 @@ function* oberteil(b, L) {
 }
 
 function* hosen(b, L) {
-  const l = b.lod, H = farbe(L.legs.c === '#2b3850' ? '#46525f' : L.legs.c), nh = normale(hose, 1.5e-3), ton = (p, n) => { const a = licht(hose, p, n, [.02, .05, .1]), y = p[1], v = p[2] < 0 ? 1 : .5, w = gl(abs(p[0]) - .1, .045) * v * (ss(.42, .55, y) * ss(.84, .7, y) + .5 * gl(y - .47, .05)); return [...mal3(mix3(H, [.28, .33, .4], w * .55), mix(.42, 1, a)), .95]; };
+  const l = b.lod, H = farbe(L.legs.c === '#2b3850' ? '#535f6c' : L.legs.c), nh = normale(hose, 1.5e-3), ton = (p, n) => { const a = licht(hose, p, n, [.02, .05, .1]), y = p[1], v = p[2] < 0 ? 1 : .5, w = gl(abs(p[0]) - .1, .045) * v * (ss(.42, .55, y) * ss(.84, .7, y) + .5 * gl(y - .47, .05)); return [...mal3(mix3(H, [.28, .33, .4], w * .55), mix(.42, 1, a)), .95]; };
   { const Y = l ? [.795, .84, .925] : [.795, .81, .83, .85, .875, .9, .925], ns = l > 1 ? 9 : l ? 17 : 37; b.gitter({ nz: Y.length, ns, rund: true, t: Y.map((y) => (y - .795) / .13), raum: 'becken', mal: 'hose', ort: (i, j) => { const w = (j / (ns - 1) * 2 - 1) * PI, r = treffer(hose, 0, Y[i], 0, sin(w), 0, -cos(w), .3); return [sin(w) * r, Y[i], -cos(w) * r]; }, feld: nh, farbe: (p, i, j, n) => ton(p, n), gew: (p) => WH(p) }); }
   const Z = l > 1 ? [.04, .22, .4, .6, .803] : l ? [.04, .1, .18, .27, .345, .4, .455, .54, .64, .72, .803] : [.04, .065, .09, .12, .15, .185, .22, .255, .29, .32, .345, .368, .39, .412, .435, .46, .49, .525, .56, .595, .63, .66, .685, .708, .73, .75, .77, .79, .803], ns = l > 1 ? 7 : l ? 11 : 20, nl = Z.length;
   for (const s of [1, -1]) { yield; b.gitter({ nz: nl + 2, ns, rund: true, t: [...Z.map((e) => .97 * (e - .04) / .763), .985, 1], raum: 'bein', mal: s > 0 ? 'hose' : null, spiegel: s < 0, um: s > 0, ort: (i, j) => { const w = (j / (ns - 1) * 2 - 1) * PI, e = Z[min(i, nl - 1)], q = sin(w), c = -cos(w), ax = HX + SB * e, ay = HY - CB * e, az = lies(BZ, e, 0); const g = q < -.02 ? min(.16, (ax - .0006) / (-CB * q)) : .16, fb = (x, y, z) => hose(x * s, y, z); let r = g < .16 && fb(ax + CB * q * g, ay + SB * q * g, az + c * g) < 0 ? g : treffer(fb, ax, ay, az, CB * q, SB * q, c, g); if (i >= nl) r = i === nl ? r - .004 : .035; return [s * (ax + CB * q * r), ay + SB * q * r + (i > nl ? .02 : 0), az + c * r]; }, feld: nh, farbe: (p, i, j, n) => i > nl ? [.01, .012, .018, 1] : ton(p, n), gew: (p) => WH(p) }); }
@@ -253,7 +253,7 @@ export function stoff(material) {
   M = material(function heldB(s) {
     s.uniforms.hNaht = { value: new THREE.Color('#b98d5a') }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 stoff; varying vec3 vStoff;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vStoff = stoff.xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vStoff; uniform vec3 hNaht;')
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= 1. - .6 * vStoff.z; material.specularF90 *= 1. - .85 * vStoff.z;')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= 1. - .3 * vStoff.z; material.specularF90 *= 1. - .7 * vStoff.z;')
       .replace('#include <color_fragment>', 'vec4 hT = texture2D( normalMap, vNormalMapUv ); float hD = hT.b * 2.; diffuseColor.rgb = mix( vColor.rgb * hD * hD, hNaht, smoothstep( .83, .95, hT.b ) );')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp( hT.a * 2. * vColor.a, .04, 1. );').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vStoff.y;')
       .replace('#include <normal_fragment_maps>', 'vec3 hN = vec3( hT.xy * 2. - 1., 0. ); hN.z = sqrt( max( .05, 1. - dot( hN.xy, hN.xy ) ) ); normal = normalize( tbn * hN );')

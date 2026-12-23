@@ -24,6 +24,10 @@ export const WORTE = {
   prost: ['Prost! Auf die Gesundheit. Meine.', 'Prost! Auf das K im Tisch.', 'Zum Wohl. Wer trinkt, der sündigt nicht.'],
   danach: ['Ahh. Hab ich was verpasst?', 'So. War was?', 'Herrlich. Warum guckst du so unschuldig?', 'Schaum im Bart? Ist Deko.'],
   erwischt: ['Finger weg! Dann guck ich auch mal.', 'Erwischt! Auge um Auge, Karte um Karte.'],
+  nachschub: ['{n} Augen? Darauf noch ein Prost.', 'Nicht schlecht. Ich schenk nach.', 'Auf den Schreck trink ich noch einen.'],
+  schwan: ['Guck mal, ein Schwan!', 'Da hinten! Ein Schwan! Mit Hut!', 'Dreh dich mal um. Schwan. Riesig.', 'Ist das da drüben dein Fahrrad?'],
+  ertappt: ['Das war der Wind. Der hat Finger.', 'Ich wollte sie nur geraderücken. Da, schau bei mir.', 'Gut aufgepasst. Eine darfst du bei mir sehen.'],
+  schwan_ok: ['Schöner Schwan. Noch schönere Karte.', 'Weg isser. Deine Karte kenn ich jetzt.', 'Kein Schwan? Meine Augen. Aber die da hab ich gesehen.'],
   eng: ['Jetzt wird es eng. Für dich.', 'Ich hör dein Herz bis hierher.', 'Letzte Karten. Jetzt gilt es.'],
   du61: ['Einundsechzig. Na gut, die Runde kannst du haben.', 'Du hast 61. Ich hab Rücken.'],
   er61: ['Einundsechzig. Danke fürs Mitspielen.', '61! Den Rest spielen wir für die Kunst.'],
@@ -40,5 +44,5 @@ export const TIPPS = {
   rang: ['Was ist was wert?', 'Reihenfolge: Ass, 10, König, Dame, 9, 8, 7. Punkte heißen Augen: Ass 11, Zehn 10, König 4, Dame 3, Bube 2. Wer 61 hat, gewinnt.'],
   bedienen: ['Bedienen', 'Herbert spielt {F}, also musst du {F} legen, wenn eine offen liegt. Was leuchtet, darf. Sonst: Trumpf drauf oder etwas Billiges abwerfen.'],
   drehen: ['Darunter liegt noch eine', 'Unter jeder Karte steckt eine verdeckte. Nach dem Stich dreht sie sich um. Vorher kennt sie keiner, auch Herbert nicht.'],
-  prost: ['Prost!', 'Einmal pro Runde: Stoß an. Solange Herbert trinkt, halte eine Karte gedrückt und spick darunter. Macht er ein Auge auf: loslassen!'],
+  prost: ['Prost!', 'Stoß an! Solange Herbert trinkt, halte eine Karte gedrückt und spick darunter. Macht er ein Auge auf: loslassen! Mit jedem Bier spielt er schlechter.'],
 };
