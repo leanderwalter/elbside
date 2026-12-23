@@ -58,6 +58,10 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - `src/core/input.js`: Der Blick mit dem Gamepad kommt je Bild statt je Zeit an (bei 144 Bildern/s mehr als doppelt so schnell). `laternen` gleicht das selbst aus und muss beim Beheben mit angepasst werden.
 - Dunkel: Im Stromausfall-Spiel `laternen` leuchten in der Weihnachts-Edition Lichterketten und einzelne Fenster weiter.
 
+- WebGL-Warnungen „Program object expected" (12-mal, beim ersten Zeichnen der Thesentür) und `glGetProgramiv` (Steinhüpfen): vermutlich fragt `src/gfx/programme.js` (`_da`, `_oeffnen`) Programme ab, die es nicht mehr gibt. Nicht bewiesen.
+- Handy: Die Fingerknöpfe aus `src/ui/touch-spiele.js` verdecken in der Druckerei die dritte Presse zum Teil.
+- Reisegruppe: In der Weihnachts-Edition ist der Markt enger, der gute Bot kam nur auf 91 statt 136 Punkte. Medaillen sind im Sommer geeicht.
+
 ## Noch nie geprüft
 - Kein Klang wurde gehört. Zuerst anhören: Menü, Tag, Nacht, `radio_elbe`.
 - Gamepad am echten Gerät, Touch am echten Telefon, Safari, Firefox.
