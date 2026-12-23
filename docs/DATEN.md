@@ -12,7 +12,7 @@ Alles unter `public/data/`. Erzeugt von Python-Skripten in `tools/geo/`. Rohdate
 
 ## terrain.bin (Gelände, aus DGM1)
 
-Little-endian Int16, Zeilen von Norden nach Süden (z aufsteigend), in der Zeile x aufsteigend. Raster 4 m: 2561 × 1921 Werte. Wert = y in **Zentimetern**. In Gewässern ist das Bett eingetieft (Elbe bis 4 m unter Wasserspiegel, weiche Ufer; Teiche 1,5 m). Unter Brücken steht das echte Gelände (kein Damm unter Brückendecks).
+Little-endian Int16, Zeilen von Norden nach Süden (z aufsteigend), in der Zeile x aufsteigend. Raster 4 m: 2561 × 1921 Werte. Wert = y in **Zentimetern**. In Gewässern ist das Bett eingetieft (Elbe bis 4 m unter Wasserspiegel, weiche Ufer; Teiche 1,5 m). Unter Brücken steht das echte Gelände (kein Damm unter Brückendecks). An Brückenenden, Bahnübergängen und in Unterführungen ist es von fahrbahn_frei.py an die Fahrbahn angeglichen.
 
 ## ortho.webp (Luftbild, aus DOP)
 
@@ -39,8 +39,18 @@ B = {
   l: Geschosse, n: Name (optional), s: Adresse "Straße Nr" (optional), o: OSM-Id (optional)
   f: [[typ, x,y,z, x,y,z, ...], ...]  echte LoD2-Flächen, typ 0 = Wand, 1 = Dach (optional; nur wenn verlässlich)
   x: 1 = von einem handgebauten Wahrzeichen ersetzt (nicht zeichnen, Kollision macht das Wahrzeichen)
+  u: Durchfahrt unter dem Haus (optional, setzt fahrbahn_frei.py):
+     { y: Deckenhöhe (absolut, dm),
+       r: [Ring, ...]              Öffnungen im Grundriss,
+       c: [Ring, ...]              Körper neben den Öffnungen, größter zuerst (nur diese stehen auf dem Boden),
+       w: [[x0,z0,x1,z1], ...]     Innenwände, Normale (-dz, dx) zeigt in die Öffnung,
+       p: [[x0,z0,x1,z1], ...]     Tore: Stücke der Außenwand, die bis zur Decke offen sind,
+       f: 1 = Dach auf Stützen ohne Innenwände }
 }
 ```
+Häuser mit `u` bekommen in `world.js` je Ring in `c` eine Kollision und je Ring in `r` eine, die erst an der Decke beginnt. Die erste ist `b.collider`, die übrigen stehen in `b.collider.mit` und verschwinden mit ihr (`removeCollider`).
+
+**Reihenfolge der Geoskripte:** roads.py, terrain.py, rail.py und gleise_frei.py, buildings.py, danach immer **fahrbahn_frei.py** (macht jede Fahrbahn der Klassen 0 bis 6 befahrbar: Durchfahrten, Brückenenden, Bahnübergänge, Unterführungen; ändert roads.json, terrain.bin und buildings/). Prüfen mit `fahrbahn_pruefen.py`, Soll sind 0 Funde.
 
 ## roads.json
 
@@ -51,7 +61,7 @@ B = {
              n: Namensindex|-1; ln: Spuren gesamt; ow: 0|1 (Richtung a->b); v: km/h; s: Belag 0 Asphalt 1 Kopfstein 2 Pflaster 3 Schotter/Erde;
              br: 1 = Brücke, dann y: [Deckhöhe je Punkt]; tu: 1 = Tunnel; sw: Gehweg 0 keiner,1 rechts,2 links,3 beide; } ] }
 ```
-Klassen c: 0 Bundesstraße/primary, 1 secondary, 2 tertiary, 3 Wohnstraße/unclassified, 4 verkehrsberuhigt, 5 Fußgängerzone, 6 service, 7 Feldweg/track, 8 Radweg, 9 Fußweg, 10 Treppe. Kanten sind an jeder Kreuzung geteilt.
+Klassen c: 0 Bundesstraße/primary, 1 secondary, 2 tertiary, 3 Wohnstraße/unclassified, 4 verkehrsberuhigt, 5 Fußgängerzone, 6 service, 7 Feldweg/track, 8 Radweg, 9 Fußweg, 10 Treppe. Kanten sind an jeder Kreuzung geteilt. `tu: 1` ohne `y` heißt Durchfahrt oder Unterführung auf Geländehöhe. Brückendecks reichen landseitig so weit, bis sie bündig auf dem Gelände liegen.
 
 ## rail.json
 

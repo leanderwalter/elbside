@@ -18,10 +18,17 @@ Beides ist `tools/ausliefern.mjs`. Es meldet fehlende Dateien, feste Pfade, die 
 
 ## Was beim Start geladen wird
 
-@@TABELLE@@
+Gemessen am 23.12.2026 an der gebauten Fassung, bis zum ersten Bild im Spiel (MB = Millionen Byte, „Leitung“ mit gzip für Texte):
+
+| | Anfragen | roh | Leitung |
+|---|---|---|---|
+| vorher (`vite build` allein) | 208 | 34,8 MB | 26,0 MB |
+| jetzt (`npm run build`) | 184 | 18,1 MB | 9,7 MB |
+
+Davon sind rund 2,9 MB Programm (gut 150 Dateien) und 6,7 MB Daten: Gelände 2,9, Luftbilder 1,3, Bodenklassen 0,7, Häuser am Markt 0,5, Bäume 0,5, Straßen 0,4, Rest 0,4.
 
 - **Ladeplan**: `ausliefern.mjs` schreibt in `dist/index.html`, welche Programmteile und Daten der Start braucht, mit Größen. Der Lader (Skript oben in `index.html`) holt alles gleichzeitig, daraus entsteht der Fortschritt. Im Entwicklungsserver gibt es keinen Plan, dort läuft der Balken nach dem Aufbau der Systeme.
-- **Gepackte Daten**: `terrain.pak` und `trees.pak` ersetzen beim Start `terrain.bin` (9,8 → 2,9 MB) und `trees.bin` (1,1 → 0,5 MB), verlustfrei und vom Lader ausgepackt. Das hilft auch auf Servern, die `.bin` nicht komprimieren (GitHub Pages tut es nicht). Die Originale liegen als Ersatz daneben.
+- **Gepackte Daten**: `terrain.pak` und `trees.pak` ersetzen beim Start `terrain.bin` (9,8 → 2,9 MB) und `trees.bin` (1,1 → 0,5 MB), verlustfrei und vom Lader ausgepackt. Das hilft auch auf Servern, die `.bin` nicht komprimieren (GitHub Pages komprimiert nach bisherigem Wissen nur Texte, nicht nachgemessen). Die Originale liegen als Ersatz daneben.
 - **Luftbilder**: Der Start nimmt `ortho_start.webp` und `ortho_center_start.webp` (halb so fein, 1,3 statt 9,8 MB). Einige Sekunden nach dem ersten Bild tauscht `main.js` die vollen ein. Ändert sich das Luftbild, rechnet `ausliefern.mjs` die Startbilder neu (Pillow nötig, merkt sich die Größe in `public/data/start.json`).
 - **Erst bei Bedarf**: Rapier (1,7 MB, nur für einzelne Spiele), weitere Häuserkacheln, Kartenzeichner.
 - **Wenn etwas klemmt**: Datendateien und Worker bekommen automatisch einen zweiten Versuch. Fehlt ein Programmteil, lädt die Seite einmal neu. Danach kommt eine Meldung auf Deutsch, auch wenn WebGL 2 fehlt, der Browser zu alt ist oder die Datei von der Festplatte geöffnet wurde.
@@ -78,4 +85,4 @@ Unter *Actions* den letzten guten Lauf öffnen und *Re-run all jobs* wählen, od
 
 ## Andere Anbieter
 
-Jeder Dienst für statische Seiten geht: Baubefehl `npm run build`, Ausgabeordner `dist`. Der Server sollte `.js`, `.css` und `.json` komprimiert ausliefern (gzip oder Brotli), sonst lädt der Start etwa 10 MB mehr. Besondere Kopfzeilen braucht das Spiel nicht. Setzt der Server eine Content-Security-Policy, braucht sie mindestens `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:` und `worker-src 'self' blob:`.
+Jeder Dienst für statische Seiten geht: Baubefehl `npm run build`, Ausgabeordner `dist`. Der Server sollte `.js`, `.css` und `.json` komprimiert ausliefern (gzip oder Brotli), sonst lädt der Start rund 8 MB mehr. Besondere Kopfzeilen braucht das Spiel nicht. Setzt der Server eine Content-Security-Policy, braucht sie mindestens `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:` und `worker-src 'self' blob:`.

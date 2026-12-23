@@ -10,9 +10,9 @@ import { lanze, Strahl, Dunst, regenbogen, pfuetze, taube } from '../lib/kaerche
 
 const { sin, cos, PI, hypot, min, max, atan2, tan, exp } = Math, V = THREE.Vector3;
 const ORT = { x: 11, z: -9.5 }, PHI = -1.3, W0 = PHI + PI / 4, // Spieler im Westen, Blick auf die Türme der Stadtkirche; W0 dreht die Kulisse mit
-  RHO = 3.85, AUGE = 1.62, ZEIT = 100, FOV = 60, FAECHER = 11 * PI / 180, WIRBEL = 4.2 * PI / 180, PLOPPS = 300;
+  RHO = 3.85, AUGE = 1.62, ZEIT = 100, FOV = 60, FAECHER = 11 * PI / 180, WIRBEL = 5.5 * PI / 180, PLOPPS = 300;
 // rate: Moos, Dreck, Festes (Kaugummi, Kritzelei) je Sekunde; durst: Tank je Sekunde
-const DUESE = [{ name: 'Breit', wozu: 'Dreck, große Flächen', rate: [.8, 6, .04], durst: 3.2, ton: .85 }, { name: 'Nadel', wozu: 'Kaugummi, Kritzelei', rate: [14, 18, 15], durst: 2, ton: 1.5 }, { name: 'Wirbel', wozu: 'Moos, säuft aber', rate: [32, 15, 3], durst: 6.4, ton: 1.12 }];
+const DUESE = [{ name: 'Breit', wozu: 'Dreck, große Flächen', rate: [.8, 6, .04], durst: 3.2, ton: .85 }, { name: 'Nadel', wozu: 'Kaugummi', rate: [14, 18, 15], durst: 2, ton: 1.5 }, { name: 'Wirbel', wozu: 'Moos, Kritzelei', rate: [42, 14, 11], durst: 8.2, ton: 1.12 }];
 const GAESTE = [
   { id: 'tetzlaff', name: 'Dr. Tetzlaff', o: { outfit: 'anzug', seed: 44 }, punkte: 40, wort: 'Reingewaschen!', vor: 'Obacht, Dr. Tetzlaff kommt. Wär ja schade um den Anzug.', nass: ['Reinwaschen ist MEIN Geschäft!', 'Das wird teuer. Für mich.', 'Der Anzug war Seide!'] },
   { id: 'kaethe', name: 'Käthe', o: { outfit: 'oma', female: true, seed: 11 }, punkte: -20, wort: 'Käthe!', vor: 'Käthe kommt vom Frisör. Lanze runter, sonst gibt’s keine Stulle!', nass: ['Bürschchen! Frisch gelegt!', 'Ick kenn deine Mutter!'] },
@@ -21,9 +21,9 @@ const GAESTE = [
   { id: 'bolle', name: 'Bolle', o: { outfit: 'polizei', seed: 66 }, punkte: 10, wort: 'Beamtenbad', vor: 'Bolle auf Streife. Mit Wurst. Also langsam.', nass: ['Meine Bratwurst! Jetzt is se Suppe.', 'Ich notier das. Sobald der Block trocken ist.'] },
   { id: 'moench', name: 'Bruder Anselm', o: { outfit: 'moench', seed: 9 }, punkte: 15, wort: 'Doppelt hält besser', vor: 'Ein Mönch. Kutte könnte auch mal.', nass: ['Danke, ich bin schon getauft.', 'Kalt wie im Kloster!'] },
 ];
-const KALLE = { nass: ['Icke bin sauber, Mensch!', 'Den Brunnen! Nicht den Kalle!', 'Das war meine Mittagsdusche.'], fund: ['Kiek an, da steht ja wat.', 'Das hing seit hundert Jahren unter Moos.', 'Hätt ick das gewusst, hätt ick’s drunter gelassen.'], teil: ['So. Da kannste von essen.', 'Blank wie Bolles Teller.', 'Fast zu schade für die Tauben.', 'Jetzt noch der Rest vom Rest.'], lauf: 'Spritzen bremst, det is der Rückstoß. Loslassen, dann loofste flott.', tank: 'Tank leer! Absetzen, kurz durchatmen.', rat: ['So ne große Fläche? Nimm die breite, Taste 1.', 'Dit klebt. Da hilft nur die Nadel, Taste 2.', 'Moos? Da muss der Wirbel ran, Taste 3.'], brille: 'Rechte Maustaste: Schmutzbrille. Zeigt, wo’s noch klebt.' };
+const KALLE = { nass: ['Icke bin sauber, Mensch!', 'Den Brunnen! Nicht den Kalle!', 'Das war meine Mittagsdusche.'], fund: ['Kiek an, da steht ja wat.', 'Das hing seit hundert Jahren unter Moos.', 'Hätt ick das gewusst, hätt ick’s drunter gelassen.'], teil: ['So. Da kannste von essen.', 'Blank wie Bolles Teller.', 'Fast zu schade für die Tauben.', 'Jetzt noch der Rest vom Rest.'], lauf: 'Spritzen bremst, det is der Rückstoß. Loslassen, dann loofste flott.', tank: 'Tank leer! Absetzen, kurz durchatmen.', rat: ['So ne große Fläche? Nimm die breite, Taste 1.', 'Kaugummi. Da hilft nur die Nadel, Taste 2.', 'Moos und Kritzelei? Da muss der Wirbel ran, Taste 3.'], brille: 'Rechte Maustaste: Schmutzbrille. Zeigt, wo’s noch klebt.' };
 const A = new V(), B = new V(), C = new V(), D = new V(), F = new V(), R = new V(), U = new V(), Q = new THREE.Quaternion(), MI = new THREE.Matrix4(), EU = new THREE.Euler(0, 0, 0, 'YXZ'), BOX = new THREE.Box2(), POS = new THREE.Vector2(), GR = new THREE.Vector2(), HOCH = new V(0, 1, 0);
-const zufall = (l) => l[Math.random() * l.length | 0], WUERFEL = Float32Array.from({ length: 1024 }, () => Math.random()), PENTA = [0, 2, 4, 7, 9]; let wi = 0, sM = 0, sD = 0, sF = 0, sN = 0; // s*: was gerade unter dem Strahl liegt
+const zufall = (l) => l[Math.random() * l.length | 0], WUERFEL = Float32Array.from({ length: 1024 }, () => Math.random()), PENTA = [0, 2, 4, 7, 9]; let wi = 0, sM = 0, sD = 0, sF = 0, sK = 0, sN = 0; // s*: was gerade unter dem Strahl liegt
 const TON = {
   'kr-plopp': (k) => k.ton(392, 400, .3, .13).ton(784, 780, .1, .09).ton(1568, 1500, .03, .04),
   'kr-fertig': (k) => k.ton(784, 783, .3, .5).ton(988, 987, .26, .5, { t: .08 }).ton(1175, 1174, .26, .7, { t: .16 }).ton(1568, 1567, .2, .9, { t: .25 }),
@@ -146,7 +146,7 @@ class Putzkolonne {
   /** nimmt um p herum (Radius r) Schmutz weg, q = Raten für Moos, Dreck, Festes. Ebene Flächen zeilenweise im Texelraum, runde über Kacheln. */
   putzen(p, d, r, q, dt) {
     const { M, ort, nrm, inseln, rest } = this.S, r2 = r * r, R1 = r * 1.2, R2 = R1 * R1, a0 = q[0] * dt * 255, a1 = q[1] * dt * 255, a2 = q[2] * dt * 255, code = this.code; let weg = 0, moos = 0;
-    const texel = (m, D2, t) => { M[m + 3] = code; if (D2 > r2) return; const a = M[m], b = M[m + 1], c = M[m + 2]; sM += a; sD += b; sF += c; sN++; if (!(a | b | c)) return; const f = 1 - D2 * D2 / (r2 * r2), z = WUERFEL[wi = wi + 1 & 1023], dick = a > 90 ? .35 : 1; let n = 0, w; if (a) { w = min(a, a0 * f + z | 0); M[m] = a - w; n = w; moos += w; } if (b) { w = min(b, a1 * f * dick + z | 0); M[m + 1] = b - w; n += w; } if (c) { w = min(c, a2 * f * dick + z | 0); M[m + 2] = c - w; n += w; } if (n) { weg += n; rest[t] -= n; } };
+    const texel = (m, D2, t) => { M[m + 3] = code; if (D2 > r2) return; const a = M[m], b = M[m + 1], c = M[m + 2]; sM += a; sD += b; sF += c; if (c > 50) sK++; sN++; if (!(a | b | c)) return; const f = 1 - D2 * D2 / (r2 * r2), z = WUERFEL[wi = wi + 1 & 1023], dick = a > 90 ? .35 : 1; let n = 0, w; if (a) { w = min(a, a0 * f + z | 0); M[m] = a - w; n = w; moos += w; } if (b) { w = min(b, a1 * f * dick + z | 0); M[m + 1] = b - w; n += w; } if (c) { w = min(c, a2 * f * dick + z | 0); M[m + 2] = c - w; n += w; } if (n) { weg += n; rest[t] -= n; } };
     for (const i of inseln) {
       const k = i.kugel, X = k.center.x - p.x, Y = k.center.y - p.y, Z = k.center.z - p.z, s = R1 + k.radius; if (X * X + Y * Y + Z * Z > s * s) continue; const e = i.eben;
       if (e) {
@@ -163,10 +163,10 @@ class Putzkolonne {
 
   spritzen(dt) {
     this.moosWeg = 0; const du = DUESE[this.duese], alt = this.alt; this.kreis += dt * 41; this.comboT -= dt; if (this.comboT < 0) this.combo = 0; this.ploppT -= dt; if (!this.feuer) { this.treffer.length = 0; this.strahlAn = max(0, (this.strahlAn ?? 0) - dt * 9); this.laut.setVolume(this.strahlAn * .3); this.leise(dt); return; }
-    this.strahlAn = min(1, (this.strahlAn ?? 0) + dt * 9); const kraft = this.endspurt ? 1.5 : 1, dist = this.dist ?? 2, weite = hypot(this.yaw - alt.yaw, this.pitch - alt.pitch) * dist + Math.abs(this.phi - alt.phi) * dist, n = klemm(Math.ceil(weite / (this.duese ? .08 : .13)), 1, 3), da = dt / n; let weg = 0; const T = this.treffer = []; sM = sD = sF = sN = 0;
+    this.strahlAn = min(1, (this.strahlAn ?? 0) + dt * 9); const kraft = this.endspurt ? 1.5 : 1, dist = this.dist ?? 2, weite = hypot(this.yaw - alt.yaw, this.pitch - alt.pitch) * dist + Math.abs(this.phi - alt.phi) * dist, n = klemm(Math.ceil(weite / (this.duese ? .08 : .13)), 1, 3), da = dt / n; let weg = 0; const T = this.treffer = []; sM = sD = sF = sK = sN = 0;
     for (let s = 1; s <= n; s++) { const u = s / n; this.blick(misch(alt.phi, this.phi, u), misch(alt.rho, this.rho, u), misch(alt.yaw, this.yaw, u), misch(alt.pitch, this.pitch, u), C, F); R.crossVectors(F, HOCH).normalize(); U.crossVectors(R, F); const m = this.duese === 0 ? 9 : this.duese === 1 ? 1 : 5;
       for (let i = 0; i < m; i++) { D.copy(F); if (this.duese === 0) { const a = tan((i / 8 - .5) * 2 * FAECHER); D.addScaledVector(R, a * cos(this.faecher)).addScaledVector(U, a * sin(this.faecher)).normalize(); } else if (this.duese === 2) { const a = this.kreis + i * 1.2566 + u * .6, w = tan(WIRBEL); D.addScaledVector(R, cos(a) * w).addScaledVector(U, sin(a) * w).normalize(); }
-        const h = this.treffe(C, D), p = new V().copy(C).addScaledVector(D, h.t); if (h.art === 'luft') p.y -= 1.4; h.p = p; if (s === n) T.push(h); if (i === m >> 1) this.dist = h.t; const nah = klemm((2.5 / max(.8, h.t)) ** .7, .55, 1.7), r = this.duese === 0 ? .06 + h.t * .025 : this.duese === 1 ? .064 : .07;
+        const h = this.treffe(C, D), p = new V().copy(C).addScaledVector(D, h.t); if (h.art === 'luft') p.y -= 1.4; h.p = p; if (s === n) T.push(h); if (i === m >> 1) this.dist = h.t; const nah = klemm((2.5 / max(.8, h.t)) ** .7, .55, 1.7), r = this.duese === 0 ? .06 + h.t * .025 : this.duese === 1 ? .068 : .085;
         if (h.art === 'stein' || h.art === 'wasser' && this.duese !== 1) weg += this.putzen(p, D, r, du.rate.map((q) => q * nah * kraft / (this.duese === 0 ? 1.25 : this.duese === 2 ? 1.8 : 1)), da);
         if (h.art === 'mensch') this.gastNass(h.wer, da, p); else if (h.art === 'kalle') this.kalleNass(da, p); else if (h.art === 'taube') this.taubeNass(p); for (const q of this.kleckse) if (q.t > 0 && q.p.distanceToSquared(p) < (r + .09) ** 2 && (q.t -= da * (this.duese === 1 ? 3 : 1)) <= 0) { q.m.visible = false; this.punkte(10); this.zahlen.zeig(this.welt(q.p), '+10', { px: 28, unter: 'Taubengruß entfernt' }); this.g.sound('kr-plopp', { rate: 1.5 }); } } }
     this.offen -= weg; this.arbeitet = misch(this.arbeitet ?? 0, min(1, weg / dt / this.alles * 45), min(1, dt * 12)); this.laut.setVolume(this.strahlAn * (.3 + this.arbeitet * .12)); this.laut.setRate(du.ton * (1.28 - this.arbeitet * .34) * (this.endspurt ? 1.15 : 1));
@@ -176,7 +176,7 @@ class Putzkolonne {
   }
   /** Falsche Düse? Dann winkt der richtige Kasten, und Kalle sagt einmal, warum. */
   rat(dt) {
-    const n = max(1, sN), will = sN < 60 ? -1 : sF / n > 34 ? 1 : sM / n > 60 ? 2 : sD / n > 90 ? 0 : -1, ist = this.duese, falsch = will >= 0 && will !== ist && !(ist === 1 && will === 2 && sM / n < 110); if (falsch && will === this.ratW) this.ratT += dt; else { this.ratT = max(0, (this.ratT ?? 0) - dt * 3); if (this.ratT === 0) this.ratW = will; }
+    const n = max(1, sN), will = sN < 60 ? -1 : sF / n > 30 ? (sK / n > .38 ? 2 : 1) : sM / n > 60 ? 2 : sD / n > 90 ? 0 : -1, ist = this.duese, falsch = will >= 0 && will !== ist && !(ist === 2 && will === 1 && sF / n < 60); if (falsch && will === this.ratW) this.ratT += dt; else { this.ratT = max(0, (this.ratT ?? 0) - dt * 3); if (this.ratT === 0) this.ratW = will; }
     const an = this.ratT > .45 ? this.ratW : -1; if (an !== this.ratAn) { this.ratAn = an; this.dk.forEach((e, i) => { e.style.boxShadow = i === an ? '0 0 0 .18em #f2c230, 0 0 1.4em #f2c230c0' : ''; }); }
     if (this.ratT > 1.1 && !(this.gesagt ??= {})[an]) { this.gesagt[an] = 1; this.funk(KALLE.rat[an], 3.6, true); }
   }
@@ -260,7 +260,7 @@ function tri(o, d, a, b, c) { e1.subVectors(b, a); e2.subVectors(c, a); pv.cross
 export default {
   id: 'kaercher', cat: 'stadt', name: { de: '95 bar' }, desc: { de: 'Der Schwanenbrunnen lag dreißig Jahre im Bauhof und sieht auch so aus. Morgen ist Einweihung. Moos runter, Kaugummi weg, und unter dem Dreck steht manchmal was.' },
   touch: [['yawR', 'Düse'], ['use', 'Schmutz-brille'], ['jump', 'Wasser']],
-  how: [{ keys: 'Maus + links', de: 'Zielen und spritzen (oder Pfeiltasten + Leertaste)' }, { keys: 'A / D, W / S', de: 'Um den Brunnen laufen, näher ran oder weiter weg' }, { keys: '1 2 3 / Mausrad', de: 'Düse: breit für Dreck, Nadel für Kaugummi, Wirbel für Moos' }, { keys: 'Rechte Maustaste', de: 'Schmutzbrille: zeigt die letzten Ecken' }],
+  how: [{ keys: 'Maus + links', de: 'Zielen und spritzen (oder Pfeiltasten + Leertaste)' }, { keys: 'A / D, W / S', de: 'Um den Brunnen laufen, näher ran oder weiter weg' }, { keys: '1 2 3 / Mausrad', de: 'Düse: breit für Dreck, Nadel für Kaugummi, Wirbel für Moos und Kritzelei' }, { keys: 'Rechte Maustaste', de: 'Schmutzbrille: zeigt die letzten Ecken' }],
   place: { x: ORT.x + sin(PHI) * RHO, z: ORT.z + cos(PHI) * RHO, heading: PHI }, radius: 3, score: { unit: { de: 'Punkte' }, better: 'high', medals: [350, 590, 750] }, hour: 15.5, weather: 'clear',
   async load(g) { g.s.fov = g.ctx.camera.fov; g.s.f = new Putzkolonne(g); g.camera((c) => g.s.f.kamera(c)); },
   start(g) { g.s.f.start(); }, update(g, dt) { g.s.f.update(dt); },

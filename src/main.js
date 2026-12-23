@@ -122,6 +122,7 @@ function umgekehrteTiefe(renderer) {
   V.project = function (c) { project.call(this, c); if (c.reversedDepth && c.isPerspectiveCamera) this.z = 1 - 2 * this.z; return this; };
   V.unproject = function (c) { if (c.reversedDepth && c.isPerspectiveCamera) this.z = (1 - this.z) / 2; return unproject.call(this, c); };
   for (const n of ['renderbufferStorage', 'renderbufferStorageMultisample']) { const alt = gl[n].bind(gl); gl[n] = (...a) => { const i = n === 'renderbufferStorage' ? 1 : 2; if (a[i] === gl.DEPTH_COMPONENT24) a[i] = gl.DEPTH_COMPONENT32F; alt(...a); }; }
+  const quelle = gl.shaderSource.bind(gl); gl.shaderSource = (s, t) => quelle(s, t.replace(/gl_Position\.z\s*-=/g, 'gl_Position.z +=')); // „ein Stück nach vorn" heißt hier größer statt kleiner (Lichtkegel der Züge)
 }
 /** kurz Luft holen, damit das Ladebild sich bewegt; im Hintergrund-Tab ohne die Bremse von setTimeout */
 function atem() { return globalThis.scheduler?.yield ? scheduler.yield() : new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); }); }

@@ -12,6 +12,8 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - 2 Ampelmasten und 4 Fußgängerampeln stehen noch auf Straße oder Weg, ein Oberleitungsmast am Kartenrand steht in einem Haus.
 - `IM_HAUS` in `roads-osm.js` muss neu erzeugt werden, wenn sich die Hausdaten ändern (Fahrbahn-Gruppe hat sie geändert).
 - Nie getestet: echte Fahrt und echter Gang über Brücken und Schranken, liegender Schnee auf Straßen.
+- Der Stadthafen-Arm (x −1300 bis −1850, z 270 bis 345) fehlt in `water.json` als Wasser.
+- Zum Flugplatz führt keine Straße in `roads.json`. Die Geschichte markiert den Weg nur mit Fahnen und Fackeln.
 - Treppenstufe am Auslauf des Wendel-Sees (2256, 339): rund 1,1 m über der Elbe.
 
 ## Bild und Wetter
