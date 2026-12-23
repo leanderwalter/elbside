@@ -93,7 +93,7 @@ if ( welt[ 7 ].x > .02 ) {
 #endif
 `;
 
-const C1 = new THREE.Color(), V4 = () => new THREE.Vector4();
+const C1 = new THREE.Color(), V4 = () => new THREE.Vector4(0, 0, 0, 0); // w = 1 (Vorgabe) zeichnete ein Rautenmuster auf beleuchtetes Glas
 /** Standardmaterial mit Muster. clone() behält das Muster. */
 export class WeltMaterial extends THREE.MeshStandardMaterial {
   constructor(p) { super(); this.wA = V4(); this.wB = V4(); this.wC = V4(); this.wJ = V4(); this.wLit = 0; if (p) this.setValues(p); }

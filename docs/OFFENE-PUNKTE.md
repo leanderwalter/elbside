@@ -36,6 +36,12 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - Fußgänger laufen durch Geländer und Stühle.
 
 ## Wahrzeichen und Spiele
+- Fußgängerbrücke am Bunkerberg: 18 Kanten in `roads.json` (Klasse 9, `br:1`, x 712–790, z 262–339) haben falsche Höhen bis y 23,3. `lib-osten-bunker.js` räumt sie zur Laufzeit weg, sauber wäre es in `tools/geo/roads.py`.
+- Hauptbahnhof: Bahnsteige 2/3 und 4 sowie Gleis 2 und 4 liegen etwa 0,8 m zu hoch (`rail.json`).
+- Nie ausgelöst: Elefantenrutsche, 3-m-Brett, 400-m-Lauf, Hüpfmatte, Übungsturm der Feuerwehr, Unterführung und Kasse am Bahnhof, „Wieder runter" am Rathaus und an der Stadtkirche.
+- Versteckt sich `minigolf_platz` während des Minigolfs? Ungeprüft.
+- Im Innenraum der Schlosskirche sind es rund 73.600 Dreiecke und 19 Zeichenaufrufe (Ziel 60.000 und 15).
+- Nicht gebaut: Stadthalle (579, −884) und Phönix-Theater (540, −675) stehen als einfache Häuser da.
 - Druckerei: In zwei Läufen mit allen Wahrzeichen war `cranachhof` auch nach 90 s nicht angemeldet.
 - Hafenkran-Spiel nutzt eine eigene Kulisse bei (-2352, 381) statt des echten Krans (`landmarks.byId.hafen.result.crane`).
 - Tischtennis: Außerhalb des Spiels fehlt die feste Platte bei (404,9 / -89,9), sie gehört in `furniture.js`.
@@ -48,6 +54,7 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - Kein Mensch hat gespielt. Alle Medaillen beruhen auf Bots.
 
 ## Erledigt
+- Beleuchtetes Glas (`mat('darkglass', {lit})`) zeigte Rauten: Vorgabewert der Muster in `materials.js` auf 0 gesetzt.
 - Gleise lagen im Westen bis 0,7 m unter dem Gelände, zwei Erdbuckel über den Schienen: `tools/geo/gleise_frei.py`.
 - Zacken an Röcken in Menschenmengen (`people-crowd.js`, Knochengewichte unter 0,01 fielen weg).
 - Wiederholte Meldung im HUD warf einen Fehler (`ui.js`, `toast`).
