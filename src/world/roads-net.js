@@ -145,6 +145,14 @@ export class Netz {
     return geh || rand;
   }
 }
+/** Kurze Stege, die praktisch auf Straßenhöhe liegen (Bachquerungen in der Altstadt), werden zu gewöhnlichen Wegen: kein Überbau, kein Geländer quer über die Straße. Liegt ein Ende 20 cm über dem Gelände, bleibt der Steg (dort setzt vehicles/physics.js eine Auffahrt an). */
+export function ebneStege(roads, g) {
+  return { ...roads, edges: roads.edges.map((e) => {
+    if (!e.br || !e.y) return e; const p = e.p, n = e.y.length; let len = 0; for (let k = 2; k < p.length; k += 2) len += Math.hypot(p[k] - p[k - 2], p[k + 1] - p[k - 1]); if (len > (e.c < 7 ? 3 : 10)) return e;
+    for (let k = 0; k < n; k++) { const d = e.y[k] - g.y(p[k * 2], p[k * 2 + 1]); if (Math.abs(d) > .7 || (k === 0 || k === n - 1) && d >= .2) return e; if (k) { const x = (p[k * 2] + p[k * 2 - 2]) / 2, z = (p[k * 2 + 1] + p[k * 2 - 1]) / 2; if (Math.abs((e.y[k] + e.y[k - 1]) / 2 - g.y(x, z)) > .7) return e; } }
+    const o = { ...e }; delete o.br; delete o.y; return o;
+  }) };
+}
 /** Tunnel mit eigener Sohle liegen unter dem Gelände und werden nicht gezeichnet */
 export const unterirdisch = (e) => !!(e.tu && e.y);
 function imDreieck(ax, az, bx, bz, cx, cz, x, z) { const a = (bx - ax) * (z - az) - (bz - az) * (x - ax), b = (cx - bx) * (z - bz) - (cz - bz) * (x - bx), c = (ax - cx) * (z - cz) - (az - cz) * (x - cx); return a >= 0 && b >= 0 && c >= 0 || a <= 0 && b <= 0 && c <= 0; }

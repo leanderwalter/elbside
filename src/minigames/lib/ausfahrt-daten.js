@@ -72,7 +72,7 @@ export const STRECKEN = [
       [[90, 2480], 'Hier gab es mal ein Mundartheft, das hieß: Pratau geht über Rindfleisch. Mehr muss man nicht wissen.'],
       [[20, 2600], 'Vorn Sankt Gertrauden, ocker mit rotem Dach. Da ist Schluss. Und dann dreh dich mal um.'],
     ],
-    foto: { bei: [506, 1170], ziel: [528, 26, 1050] }, ziel: 'Anderes Ufer, gleiche Frisur. In Pratau grüßt schon der Zweite.',
+    foto: { bei: [506, 1170], ziel: [528, 38, 1050] }, ziel: 'Anderes Ufer, gleiche Frisur. In Pratau grüßt schon der Zweite.',
   },
   {
     id: 'piesteritz', name: 'Piesteritz und Werk', kurz: 'Vom Fähranleger durch die Gartenstadt der Chemiearbeiter bis vor die silberne Kuppel. Frühschicht.', farbe: '#d0913a', stunde: 6.7, wetter: 'clear', meide: [[-3341.3, -258.7, 1.8]],
@@ -161,7 +161,7 @@ export const STRECKEN = [
     konvoi: [
       { name: 'Ecki', farbe: ['#1f6b4f', '#e6e0cc'], bei: [560, 183], platz: 13, seite: .5, gruss: 'Ecki hier! Ich fahr vor, ich kenn den Weg. Meistens.' },
       { name: 'Moni', farbe: ['#d9a22e', '#efe6cf'], bei: [1060, 10], platz: -11, seite: -.5, gruss: 'Moni. Ich häng mich hinten dran. Mein Tacho lügt, aber freundlich.' },
-      { name: 'Pit und Paul', farbe: ['#7fa9bf', '#ece7d8'], bei: [1255, -600], platz: -20, seite: .6, gruss: 'Wir sind zwei! Der andere kommt gleich.' },
+      { name: 'Pit und Paul', farbe: ['#7fa9bf', '#ece7d8'], bei: [1245, -649], platz: -20, seite: .6, gruss: 'Wir sind zwei! Der andere kommt gleich.' },
       { name: 'Paul', farbe: ['#6e2230', '#e3dac6'], bei: [1235, -800], platz: 24, seite: -.4, gruss: null },
       { name: 'Gundula', farbe: ['#8f9086', '#dcd8cb'], bei: [640, -1012], platz: -30, seite: 0, gruss: 'Gundula, zweiundsiebzig. Wartet nicht auf mich. Ich warte auf euch.' },
     ],

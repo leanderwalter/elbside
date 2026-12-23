@@ -69,7 +69,7 @@ export default {
     // Fuß am Boden
     if (Math.abs(v) < .28 && (m.bodenH || m.bodenV)) { s.stand += dt; if (s.stand > .9 && !s.fussDa) { s.fussDa = true; this.strafe(g, 1, 'Fuß am Boden'); this.rede(g, 'fuss', 5); g.sound('step', { vol: .5 }); } } else { if (Math.abs(v) > .7) { s.stand = 0; s.fussDa = false; } }
     // Hinterrad
-    const nur = m.bodenH && !m.bodenV, steil = m.a - m.hang; if (nur && steil > .1 && v > 1.2 && neu) { s.wh += dt; s.whA = 0; } else if (s.wh > 0) { s.whA = (s.whA ?? 0) + dt; if (s.whA > .14 || m.bodenV) { if (s.wh >= .75) { const b = Math.floor(s.wh / .5) * .25; this.bonus(g, b, `Hinterrad ${zahl(s.wh)} s`); if (s.wh > 1.4) this.rede(g, 'wheel', 6); } s.wh = 0; } }
+    const nur = m.bodenH && !m.bodenV, steil = m.a - m.hang; if (nur && steil > .1 && v > 1.2 && neu) { s.wh += dt; s.whA = 0; } else if (s.wh > 0) { s.whA = (s.whA ?? 0) + dt; if (s.whA > .5 || m.bodenV) { if (s.wh >= .75 && m.bodenV && steil < .6) { const b = Math.floor(s.wh / .5) * .25; this.bonus(g, b, `Hinterrad ${zahl(s.wh)} s`); if (s.wh > 1.4) this.rede(g, 'wheel', 6); } s.wh = 0; } }
     // Drehung in der Luft
     if (m.luft > .02) { if (s.luftA0 == null) s.luftA0 = m.a; s.luftX = neu; } if (m.luft > .55 && !s.flugAn) { s.flugAn = true; g.sound('whoosh', { vol: .35 }); U.jubel(m.x, 14, 1.6); }
     // Fahnen

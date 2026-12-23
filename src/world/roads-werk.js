@@ -1,16 +1,16 @@
 // Netzwerkstatt: hält alle Bauer und liefert fertige Puffer. Läuft im Worker (roads-worker.js); ohne Worker direkt im Hauptfaden.
-import { Bauer, Flaeche, Bau, Tafel, X0, Z0, TILE, NTX, NTZ } from './roads-bau.js';
+import { Bauer, Gelaende, Flaeche, Bau, Tafel, X0, Z0, TILE, NTX, NTZ } from './roads-bau.js';
 import { Gleise, uebergaenge, hub } from './roads-schiene.js';
 import { Bruecken } from './roads-bruecke.js';
 import { ampeln } from './roads-ampel.js';
 import { Schilder, atlas, fahrbahnbilder, imHaus } from './roads-schild.js';
 import { Dekor, Lampen } from './roads-dekor.js';
 import { bauen as beläge } from './roads-tex.js';
-import { unterirdisch } from './roads-net.js';
+import { unterirdisch, ebneStege } from './roads-net.js';
 
 export class Werk {
   constructor({ roads, rail, hoehen, klassen }) {
-    const b = this.b = new Bauer(roads, hoehen, klassen), g = this.g = new Gleise(rail ?? { lines: [] }); this.ueb = uebergaenge(b.net, g); b.hub = (i, s, y) => hub(b.net, i, s, y);
+    roads = ebneStege(roads, new Gelaende(hoehen)); const b = this.b = new Bauer(roads, hoehen, klassen), g = this.g = new Gleise(rail ?? { lines: [] }); this.ueb = uebergaenge(b.net, g); b.hub = (i, s, y) => hub(b.net, i, s, y);
     this.am = ampeln(b.net); b.ampelKnoten = this.am.knoten; this.br = new Bruecken(b, g); this.at = atlas(b.net.names); this.sch = new Schilder(b, this.at, this.am, g); this.de = new Dekor(b, this.am, this.sch, this.at); this.de.gl = g; g.sperre = (x, z) => this.sch.belag(x, z) || imHaus(x, z); this.de.schranken(this.ueb);
   }
   texturen() { return beläge(); }

@@ -28,7 +28,7 @@ function tunnelStoff() {
       vec3 tief( vec3 p, vec3 d ) {
         float L = tM.x, B = tM.y, D = ${TIEFE.toFixed(2)}, N = 26., t = L / N, r = D / N, H = D - 2.45, best = 1e3, k; vec3 c = vec3( .5 ), q; float ao = 1.;
         // Seitenwände
-        k = ( d.z > 0. ? B - p.z : - p.z ) / d.z; if ( k > 0. && k < best ) { best = k; q = p + d * k; c = mix( vec3( .82, .83, .8 ), vec3( .5, .5, .48 ), .55 * tG( q.xy, vec2( .3, .3 ) ) ); float lauf = abs( q.y + ( q.x / L ) * D - .9 ); c = mix( vec3( .32, .34, .35 ), c, smoothstep( .025, .04, lauf ) ); }
+        k = ( d.z > 0. ? B - p.z : - p.z ) / d.z; if ( k > 0. && k < best ) { best = k; q = p + d * k; c = mix( vec3( .56, .575, .55 ), vec3( .3, .3, .29 ), .6 * tG( q.xy, vec2( .3, .3 ) ) ); float lauf = abs( q.y + ( q.x / L ) * D - .9 ); c = mix( vec3( .32, .34, .35 ), c, smoothstep( .025, .04, lauf ) ); }
         // Stirnwand oben
         k = - p.x / d.x; if ( d.x < 0. && k > 0. && k < best ) { best = k; c = vec3( .62, .61, .58 ); }
         // Wand über dem Tunnel, dann der Tunnel
@@ -51,7 +51,7 @@ export function stoffe() {
   S = {
     ziegel: mat('brick', { color: '#403f45', joint: '#86807a', strength: 1.1 }), lack: mat('paint', { ...v, roughness: .5, metalness: .12 }), beton: mat('concrete', { ...v, local: true }), boden: mat('paving', { ...v, local: true }), klein: mat('cobble', { ...v, local: true }),
     holz: mat('wood', { ...v, local: true, turn: true, scale: .42, joint: '#3a2a1c' }), balken: mat('darkwood', { ...v }), blech: mat('metal', { ...v, local: true, metalness: .35, roughness: .55 }), kies: mat('gravel', { ...v, local: true }), putz: mat('plaster', { ...v }),
-    glas: mat('glass', { color: '#9ab9bd', opacity: .3, side: THREE.DoubleSide }), dunkel: mat('darkglass', { color: '#31434d', lit: .55 }), gruen: mat('leaf', { ...v }), wiese: mat('grass', { ...v }), fliesen: mat('paving', { ...v, local: true, dry: true, scale: .5, roughness: .45, strength: .4 }),
+    glas: mat('glass', { color: '#9ab9bd', opacity: .3, side: THREE.DoubleSide }), dunkel: mat('darkglass', { color: '#31434d', lit: .55, strength: .1 }), gruen: mat('leaf', { ...v }), wiese: mat('grass', { ...v }), fliesen: mat('paving', { ...v, local: true, dry: true, scale: .5, roughness: .45, strength: .4 }),
     innen: innenStoff(), tunnel: tunnelStoff(), schild: null, lampe: new THREE.MeshStandardMaterial({ color: '#f3efe2', emissive: '#ffdda8', emissiveIntensity: .1, roughness: .4 }),
   }; S.lampe.name = 'lampe'; S.holz = S.holz.clone(); S.holz.emissive.set('#c07a35'); S.holz.emissiveIntensity = 0; S.unten = S.blech.clone(); S.unten.emissive.set('#8d8672'); S.unten.emissiveIntensity = 0; S.schild = tafel(); S.schild.name = 'schild'; S.feld = felder; return S;
 }

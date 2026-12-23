@@ -89,6 +89,6 @@ export default {
     // Warnschilder an den Dachenden
     for (const [s, v, y] of [[114.9, 23.2, y1], [3.4, 41.6, y2], [132.7, 41.6, y2], [36.8, 58.2, y4], [103, 58.2, y4]]) b.in(s, 0, v, (s < 60 ? -1 : 1) * Math.PI / 2, () => b.use('schild').bild(f.warn, 0, y + 3.25, .08, .62, .58));
     const g = b.fertig(M, { schild: { flood: .7, maxDist: 420 }, lampe: { flood: 1, noShadow: true, maxDist: 500 }, balken: { maxDist: 260, far: false }, glas: { far: false }, boden: { maxDist: 200, far: false } }); g.name = 'hbf_bahnsteige'; g.add(lochMesh(loch, M), lichtflecken([[48, 17.4, 115.5, 24.6, y1 + .03, 1.6], [2.5, 34.3, 133.5, 42.4, y2 + .03, 1.6], [36, 52.3, 104, 57.8, y4 + .03, 1.6], [49, 85.6, 79, 92.6, y5 + .03, 1.6]])); uhren.fertig(g);
-    return { object3d: g, colliders: K, update: (dt, c, d) => { nachtLicht(c.sky.night); if (d < 200) uhren.stell(c.sky.hour); }, spots: { gleis2: { x: R.w(50, 36)[0], z: R.w(50, 36)[1], y: y2, heading: RY }, gleis4: { x: R.w(47.4, 52.2)[0], z: R.w(47.4, 52.2)[1], y: y4, heading: RY }, gleis5: { x: R.w(54, 91.6)[0], z: R.w(54, 91.6)[1], y: y5, heading: RY + Math.PI } } };
+    return { object3d: g, colliders: K, update: (dt, c, d) => { nachtLicht(c.sky.night); if (d < 200) uhren.stell(c.sky.hour); }, spots: { gleis2: { x: R.w(50, 36)[0], z: R.w(50, 36)[1], y: y2, heading: RY }, gleis4: { x: R.w(48, 53.8)[0], z: R.w(48, 53.8)[1], y: y4, heading: RY }, gleis5: { x: R.w(54, 91.6)[0], z: R.w(54, 91.6)[1], y: y5, heading: RY + Math.PI } } };
   },
 };

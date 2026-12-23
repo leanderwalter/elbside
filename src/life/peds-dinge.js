@@ -34,7 +34,7 @@ const BAU = {
   handy() { return [t(box(.08, .155, .012), '#17191c'), t(box(.068, .13, .002), '#8fc7e8', [0, 0, .0075])]; },
   blitz() { return [t(new THREE.OctahedronGeometry(.16, 0), W, [0, 0, 0], [0, 0, 0], [1, 1, .3]), t(new THREE.OctahedronGeometry(.3, 0), W, [0, 0, 0], [0, 0, 0], [.18, 1, .18]), t(new THREE.OctahedronGeometry(.3, 0), W, [0, 0, 0], [0, 0, 0], [1, .18, .18])]; },
   stern() { return [t(new THREE.OctahedronGeometry(.055, 0), '#ffd84a', [0, 0, 0], [0, 0, 0], [1, 1.2, .5]), t(new THREE.OctahedronGeometry(.055, 0), '#ffd84a', [0, 0, 0], [0, 0, Math.PI / 4], [1, 1.2, .5])]; },
-  staub() { return [t(new THREE.IcosahedronGeometry(.13, 0), '#cfc6b4')]; },
+  staub() { return [t(kugel(.13, 8, 6), '#d9d2c4')]; },
   note() { return [t(kugel(.05, 7, 5), W, [0, 0, 0], [0, 0, .5], [1.3, .9, .6]), t(box(.016, .24, .016), W, [.055, .12, 0]), t(box(.1, .035, .016), W, [.1, .22, 0], [0, 0, -.45])]; },
   herz() { return [t(kugel(.06, 7, 6), W, [-.04, .03, 0], [0, 0, 0], [1, 1, .6]), t(kugel(.06, 7, 6), W, [.04, .03, 0], [0, 0, 0], [1, 1, .6]), t(kegel(.09, .13, 8), W, [0, -.045, 0], [Math.PI, 0, 0], [1, 1, .55])]; },
   rufzeichen() { return [t(rohr(.035, .26, 7, .06), W, [0, .22, 0]), t(kugel(.05, 7, 6), W, [0, .02, 0])]; },
@@ -75,23 +75,22 @@ const OHNE_SCHATTEN = new Set(['laterne', 'staub', 'note', 'stern', 'herz', 'bli
 export class Dinge {
   constructor(ctx) {
     this.root = new THREE.Group(); this.root.name = 'peds:dinge'; ctx.scene.add(this.root); this.netze = new Map(); this.neu = new THREE.Color(); this.m = new THREE.Matrix4(); this.l = new THREE.Matrix4(); this.fertig = 0;
-    this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 }); this.hell = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+    this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 }); this.hell = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); this.dunst = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: .3, depthWrite: false });
     // Hundeleinen: Linien, dynamisch
     this.leinen = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#7c2f28' })); this.lp = new Float32Array(14 * 8 * 6); this.leinen.geometry.setAttribute('position', new THREE.BufferAttribute(this.lp, 3).setUsage(THREE.DynamicDrawUsage)); this.leinen.frustumCulled = false; this.ln = 0; this.root.add(this.leinen);
     this.#schattenfleck();
   }
   /** weicher dunkler Fleck unter Füßen, Rädern und Pfoten: erdet die Figuren auch im Schatten der Häuser */
   #schattenfleck() {
-    const P = [0, 0, 0], C = [0, 0, 0, .5], I = [], N = 16; for (const [r, a] of [[.45, .34], [.75, .12], [1, 0]]) for (let i = 0; i < N; i++) { const w = i / N * Math.PI * 2; P.push(Math.cos(w) * r, 0, Math.sin(w) * r); C.push(0, 0, 0, a); }
-    for (let i = 0; i < N; i++) { const j = (i + 1) % N; I.push(0, 1 + j, 1 + i); for (const k of [0, N]) I.push(1 + k + i, 1 + k + j, 1 + k + N + i, 1 + k + j, 1 + k + N + j, 1 + k + N + i); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 4)); g.setIndex(I); g.computeVertexNormals();
-    const n = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 }), 90); n.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(270).fill(1), 3); n.instanceMatrix.setUsage(THREE.DynamicDrawUsage); n.frustumCulled = false; n.renderOrder = 1; n.count = 0; n.visible = false; n.max = 90; n.name = 'peds:fleck'; this.netze.set('fleck', n); this.root.add(n);
+    const N = 48, D = new Uint8Array(N * N * 4); for (let i = 0; i < N * N; i++) { const r = Math.min(1, Math.hypot(i % N + .5 - N / 2, (i / N | 0) + .5 - N / 2) / (N / 2 - 1)); D[i * 4 + 3] = 150 * (1 - r) ** 1.4 * (1 + .6 * r); }
+    const bild = new THREE.DataTexture(D, N, N); bild.minFilter = THREE.LinearMipmapLinearFilter; bild.magFilter = THREE.LinearFilter; bild.generateMipmaps = true; bild.needsUpdate = true;
+    const n = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: bild, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 }), 90); n.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(270).fill(1), 3); n.instanceMatrix.setUsage(THREE.DynamicDrawUsage); n.frustumCulled = false; n.renderOrder = 1; n.count = 0; n.visible = false; n.max = 90; n.name = 'peds:fleck'; this.netze.set('fleck', n); this.root.add(n);
   }
   /** Fleck bei (x,y,z): halbe Breite b, halbe Länge l entlang Blick h, n = Bodennormale */
   fleck(x, y, z, h, b, l, n) { Q.setFromUnitVectors(this.oben ??= new THREE.Vector3(0, 1, 0), n ?? this.oben); this.qf ??= new THREE.Quaternion(); E.set(0, h, 0); Q.multiply(this.qf.setFromEuler(E)); this.m.compose(V.set(x, y + .025, z), Q, S.set(b, 1, l)); this.#setz('fleck', null); }
   netz(art) {
     let n = this.netze.get(art); if (n) return n; const g = mergeGeometries(BAU[art]()), max = MAX[art] ?? 12; g.computeBoundingSphere();
-    n = new THREE.InstancedMesh(g, LEUCHTET.has(art) ? this.hell : this.mat, max); n.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3).fill(1), 3); n.instanceMatrix.setUsage(THREE.DynamicDrawUsage); n.instanceColor.setUsage(THREE.DynamicDrawUsage); n.frustumCulled = false; n.castShadow = !OHNE_SCHATTEN.has(art); n.receiveShadow = !LEUCHTET.has(art); n.count = 0; n.visible = false; n.max = max; this.netze.set(art, n); this.root.add(n); return n;
+    n = new THREE.InstancedMesh(g, art === 'staub' ? this.dunst : LEUCHTET.has(art) ? this.hell : this.mat, max); n.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3).fill(1), 3); n.instanceMatrix.setUsage(THREE.DynamicDrawUsage); n.instanceColor.setUsage(THREE.DynamicDrawUsage); n.frustumCulled = false; n.castShadow = !OHNE_SCHATTEN.has(art); n.receiveShadow = !LEUCHTET.has(art); n.count = 0; n.visible = false; n.max = max; this.netze.set(art, n); this.root.add(n); return n;
   }
   /** Geometrie schon beim Laden bauen, damit später nichts ruckelt */
   vorbereiten() { for (const a of Object.keys(BAU)) this.netz(a); }

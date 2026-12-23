@@ -58,7 +58,7 @@ export default {
     // sonntags ist weniger los
     const { traffic, peds } = ctx, dicht = traffic?.density ?? 1, leute = peds?.faktor ?? 1; traffic?.setDensity?.(dicht * .4); peds?.setDensity?.(leute * (D.fuss ? .45 : .8)); g.off.push(() => { traffic?.setDensity?.(dicht); peds?.setDensity?.(leute); });
     g.off.push(parkverbot(ctx, S));
-    g.on('schwalbe:stil', (e) => { if (e.v !== v || A.fertig || !g.running) return; A.stil += e.punkte; if (e.punkte >= 8) A.anz.melde(ART[e.art] ?? 'Stil', '+' + round(e.punkte), { art: 'stil', ms: 1500 }); });
+    g.on('schwalbe:stil', (e) => { if (e.v !== v || A.fertig || !g.running || e.art === 'knapp' && A.konvoi?.nah(v.pos)) return; A.stil += e.punkte; if (e.punkte >= 8) A.anz.melde(ART[e.art] ?? 'Stil', '+' + round(e.punkte), { art: 'stil', ms: 1500 }); });
     g.on('schwalbe:sturz', (e) => { if (e.v === v && !A.fertig && g.running) A.funk.sag(KAETHE, aus(UNTERWEGS.sturz), { vorn: true, bis: A.s + 120 }); });
     if (ctx.query.has('bot')) A.bot = new Bot(v, S); try { await ctx.renderer.compileAsync?.(g.root, ctx.camera, ctx.scene); } catch { /* dann eben beim ersten Bild */ }
     if (!test) this.anfahrt(g, v);
@@ -91,7 +91,7 @@ export default {
     // Foto, Geist, Kolonne
     if (A.foto && s > A.foto - 60 && !A.platz) A.platz = fotoplatz(ctx, S, A.foto, D.foto.ziel); if (A.platz && !A.bild && s >= A.platz.s && !A.ab && u > .5) { A.bild = knipse(ctx, v, A.platz, D.foto.ziel, A.geist) ?? 'leer'; if (A.bild !== 'leer') { g.sound('shutter', { vol: .6 }); anz.foto(A.bild); } }
     let sG = null, delta = null; if (A.geist) { A.geist.folge(dt, A.t, S, p); sG = A.geist.s; const i = klemm(s / 2, 0, S.n - 1.001), a = i | 0, b = A.geistZeit[a], c = A.geistZeit[a + 1]; if (s > 14) delta = A.t - (b + (c - b) * (i - a)); if (!A.gGesagt && A.t > 25 && abs(sG - s) < 14 && !funk.an) { A.gGesagt = true; funk.sag(KAETHE, UNTERWEGS.geist[0], { bis: s + 60 }); } }
-    A.konvoi?.update(dt, s, A.ab ? 0 : u, A.ab, (k) => anz.melde(`${k.name} ${k.name.includes(' und ') ? 'fahren' : 'fährt'} mit`));
+    A.konvoi?.update(dt, s, A.ab ? 0 : u, A.ab, (k) => anz.melde(`${k.name} ${k.name.includes(' und ') ? 'fahren' : 'fährt'} mit`), A.wo.seit);
     // Anzeige: Wegweiser zeigt dahin, wo es gleich hingeht
     const z = S.an(A.ab ? s + 6 : s + 16 + u * 1.15), o = A.o; o.t = A.t; o.delta = delta; o.s = s; o.sGeist = sG; o.name = A.name; o.milch = A.schmuck.gesammelt; o.stil = A.stil; o.kurs = atan2(p.x - z.x, p.z - z.z) - v.heading; o.ab = A.ab ? d : null; anz.zeige(dt, o);
   },
@@ -136,10 +136,10 @@ function fotoplatz(ctx, S, s0, Z) {
 function knipse(ctx, v, F, Z, geist) {
   try {
     const { world, camera: c } = ctx, p = v.pos, zy = world.height(Z[0], Z[2]) + Z[1], a = atan2(p.x - Z[0], p.z - Z[2]) + F.w, x = p.x + sin(a) * F.r, z = p.z + cos(a) * F.r, y = max(p.y + 1.45, world.height(x, z) + 1.1), alt = { p: c.position.clone(), q: c.quaternion.clone(), f: c.fov }, dR = hypot(p.x - x, p.z - z), dZ = hypot(Z[0] - x, Z[2] - z), unten = atan2(p.y - .15 - y, dR), oben = atan2(zy - y, dZ), gR = atan2(x - p.x, z - p.z), gZ = atan2(x - Z[0], z - Z[2]); let dg = gR - gZ; dg -= Math.PI * 2 * round(dg / Math.PI / 2);
-    const q = 900 / 640, fov = klemm(max((oben - unten) * 1.16 + .1, 2 * Math.atan(Math.tan(min(.7, (abs(dg) + .4) / 2)) / q)), .62, 1.2), halb = Math.atan(Math.tan(fov / 2) * q), gier = gR - Math.sign(dg) * klemm(halb - .29, 0, abs(dg) * .62), nick = (oben + unten) / 2 + .02; c.position.set(x, y, z); c.rotation.set(nick, gier, 0, 'YXZ'); c.fov = fov * 57.296; c.updateProjectionMatrix(); c.updateMatrixWorld(true); if (geist?.v) geist.v.object3d.visible = false;
+    const q = 900 / 640, fov = klemm(max((oben - unten) / .74, 2 * Math.atan(Math.tan(min(.7, (abs(dg) + .4) / 2)) / q)), .64, 1.26), halb = Math.atan(Math.tan(fov / 2) * q), gier = gR - Math.sign(dg) * klemm(halb - .29, 0, abs(dg) * .62), nick = unten + fov * .29; c.position.set(x, y, z); c.rotation.set(nick, gier, 0, 'YXZ'); c.fov = fov * 57.296; c.updateProjectionMatrix(); c.updateMatrixWorld(true); if (geist?.v) geist.v.object3d.visible = false;
     // Wer gerade durchs Bild läuft, tritt kurz beiseite
     const weg = [], imBild = (o, q, r) => { if (!o?.visible) return; const k = klemm(((q.x - x) * (p.x - x) + (q.z - z) * (p.z - z)) / (dR * dR), 0, 1); if (hypot(q.x - x - (p.x - x) * k, q.z - z - (p.z - z) * k) < r) { o.visible = false; weg.push(o); } }; for (const m of ctx.peds?.list ?? []) imBild(m.o3, m.pos, 1.9); for (const w of ctx.vehicles?.list ?? []) if (w !== v) imBild(w.object3d, w.pos, w.type === 'schwalbe' ? 1.5 : 3);
-    const dunst = ctx.vehicles?.fx?.go; if (dunst?.visible && (ctx.sky?.night ?? 0) < .15) { dunst.visible = false; weg.push(dunst); } // Auspuffwölkchen sähen von so nah wie Seifenblasen aus
+    const dunst = ctx.vehicles?.fx?.po; if (dunst?.visible) { dunst.visible = false; weg.push(dunst); } // Auspuffwölkchen sähen von so nah wie Seifenblasen aus
     ctx.render ? ctx.render(0) : ctx.renderer.render(ctx.scene, c); const k = ctx.renderer.domElement, B = document.createElement('canvas'); B.width = 900; B.height = 640; const m = max(900 / k.width, 640 / k.height); B.getContext('2d').drawImage(k, (900 - k.width * m) / 2, (640 - k.height * m) / 2, k.width * m, k.height * m); for (const o of weg) o.visible = true;
     c.position.copy(alt.p); c.quaternion.copy(alt.q); c.rotation.order = 'XYZ'; c.quaternion.copy(alt.q); c.fov = alt.f; c.updateProjectionMatrix(); c.updateMatrixWorld(true); return B.toDataURL('image/jpeg', .84);
   } catch (e) { console.warn('[ausfahrt] Foto', e); return null; }

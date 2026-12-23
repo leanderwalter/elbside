@@ -46,7 +46,7 @@ export function kulisse(ctx, x, z, o) {
   let weg = false; const nah = (id) => { const p = ctx.minigames?.byId?.[id]?.place; return !!p && Math.hypot(p.x - x, p.z - z) < o.r; };
   const setz = (v) => { if (v === weg) return; weg = v; for (const g of o.gruppen ?? []) g.visible = !v; for (const c of o.koerper ?? []) if (v) ctx.world.removeCollider(c); else ctx.world.addCollider(c); (v ? o.aus : o.an)?.(); };
   ctx.bus?.on?.('minigame:start', (e) => { if (nah(e?.id)) setz(true); }); const a = ctx.minigames?.active; if (a && nah(a.spec?.id)) setz(true);
-  return () => { if (weg && !ctx.minigames?.active) setz(false); return weg; };
+  return () => { if (weg && !ctx.minigames?.active) setz(false); if (weg) for (const g of o.gruppen ?? []) g.visible = false; return weg; }; // der Lader zeigt ein mitten im Spiel fertig gebautes Wahrzeichen sonst wieder an
 }
 /** Figur einen Weg entlangführen (Rutsche, Leiter): start({ pts [[x,y,z]…] Welt, v0, a, vmax, anim, ende(richtung, v) }); update je Bild */
 export function fahrt(ctx) {

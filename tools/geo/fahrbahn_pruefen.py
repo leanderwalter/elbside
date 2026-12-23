@@ -1,0 +1,155 @@
+"""Schnelle Datenprüfung: Kommt man mit Moped und Auto über jede befahrbare Straße (Klassen 0 bis 6)?
+Prüft terrain.bin, roads.json, rail.json, buildings/* und water.json gegeneinander, ohne Spiel und ohne Physik.
+Aufruf: tools/geo/.venv/bin/python tools/geo/fahrbahn_pruefen.py [--ordner PFAD] [--json DATEI] [--zeilen 15] [--art haus,stufe] [--um x,z,r]
+
+Abgetastet wird alle 2 m, auf der Achse und 1,2 m links und rechts davon. Arten:
+  haus       Hauswand, Mauer oder zu niedriges Dach in der Fahrbahn (Durchfahrten, Feld u, sind offen). Maß: Länge in m
+  stufe      Höhensprung über 0,3 m: im Verlauf (auf 0,5 m) oder am Knoten zwischen Brücke und Gelände. Maß: m
+  steil      über 25 % auf 2 m. Maß: größte Steigung in %
+  buckel     Knick im Längsverlauf: über 0,3 m neben der Sehne von 8 m. Maß: m
+  quer       mehr als 25 % Querneigung auf 2,4 m. Maß: %
+  deck       Gelände ragt über das Brückendeck. Maß: m
+  durchfahrt lichte Höhe unter einer Brücke unter 3 m, auch wenn Gelände hineinragt. Maß: fehlende m
+  wasser     Wasserspiegel über der Fahrbahn. Maß: m
+  gleis      Bahnübergang: Schiene mehr als 0,15 m über oder unter der Fahrbahn. Maß: m"""
+import argparse, glob, json, math, os
+import numpy as np, shapely
+from shapely.geometry import LineString, Polygon
+from shapely.strtree import STRtree
+
+X0, Z0, TILE, NX, NZ = -5120, -4096, 512, 2561, 1921
+HALB, AB, FEIN = 1.2, 2.0, .5
+GRENZE = dict(stufe=.3, steil=25, buckel=.3, quer=25, deck=.1, durchfahrt=0, wasser=.02, gleis=.15)
+EINHEIT = dict(haus="m", stufe="m", steil="%", buckel="m", quer="%", deck="m", durchfahrt="m", wasser="m", gleis="m")
+STANDARD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "public", "data")
+
+
+class Gelaende:
+    """Höhe wie world.height: Dreiecksteilung des 4-m-Rasters, Diagonale von (i+1, j) nach (i, j+1)."""
+    def __init__(self, datei): self.h = np.fromfile(datei, "<i2").reshape(NZ, NX).astype(float) / 100
+    def __call__(self, x, z):
+        u = np.clip((np.asarray(x, float) - X0) / 4, 0, NX - 1.001); v = np.clip((np.asarray(z, float) - Z0) / 4, 0, NZ - 1.001); i, j = u.astype(int), v.astype(int); a, b, h = u - i, v - j, self.h
+        p, q, r, s = h[j, i], h[j, i + 1], h[j + 1, i], h[j + 1, i + 1]
+        return np.where(a + b < 1, p + (q - p) * a + (r - p) * b, s + (r - s) * (1 - a) + (q - s) * (1 - b))
+
+
+class Kante:
+    """Kante des Netzes mit Bogenlänge, Punkten und Rechtsnormalen."""
+    def __init__(self, i, e):
+        self.i, self.e, self.c, self.br = i, e, e["c"], bool(e.get("br")); self.P = np.array(e["p"], float).reshape(-1, 2); self.y = np.array(e["y"], float) if e.get("y") else None
+        self.s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(self.P, axis=0).T))]); self.L = self.s[-1]
+    def lage(self, t):
+        s = self.s; k = np.clip(np.searchsorted(s, t, side="right") - 1, 0, len(s) - 2); d = self.P[k + 1] - self.P[k]; l = np.maximum(np.hypot(*d.T), 1e-9)[:, None]
+        return self.P[k] + d / l * (t - s[k])[:, None], np.stack([-d[:, 1], d[:, 0]], 1) / l
+    def tritte(self, ab): return np.linspace(0, self.L, max(2, int(math.ceil(self.L / ab)) + 1))
+    def hoehe(self, G, t, q): return np.interp(t, self.s, self.y) if self.br and self.y is not None else G(*q.T)
+
+
+def ring(p, ox=0, oz=0, f=1.0): a = np.array(p, float).reshape(-1, 2) * f; return a + [ox, oz]
+
+
+def haeuser(ordner):
+    """Alles, was als Wand in der Fahrbahn stehen kann: [(Polygon, y unten, y oben, Beschreibung, [offene Durchfahrten])]"""
+    out = []
+    for f in glob.glob(f"{ordner}/buildings/*_*.json"):
+        tx, tz = map(int, os.path.basename(f)[:-5].split("_")); ox, oz = X0 + tx * TILE, Z0 + tz * TILE
+        for b in json.load(open(f))["b"]:
+            if b.get("x"): continue                                    # ersetzt durch ein Wahrzeichen, das seine Körper selbst baut
+            offen = [(LineString([(u[0] / 10 + ox, u[1] / 10 + oz), (u[2] / 10 + ox, u[3] / 10 + oz)]).buffer(u[4] / 20, cap_style="square"), u[5] / 10) for u in b.get("u", [])]
+            out.append((shapely.make_valid(Polygon(ring(b["p"], ox, oz, .1))), b["g"] / 10 - 3, (b["h"] if b["t"] == 0 else (b["h"] + b["r"]) / 2) / 10, f"Haus {b['i']} {b.get('s') or b.get('n') or ''} k{b['k']}", offen))
+    ix = json.load(open(f"{ordner}/buildings/index.json"))
+    for q in ix.get("mauern", []):
+        if q["h"] > .3 and len(q["p"]) > 5: out.append((shapely.make_valid(Polygon(ring(q["p"]))), None, q["h"], "Mauer", []))
+    for q in ix.get("daecher", []): out.append((shapely.make_valid(Polygon(ring(q["p"]))), q["h"] - .32, q["h"], "Dach " + q.get("n", ""), []))
+    return out
+
+
+def pruefen(ordner=STANDARD, klassen=6):
+    """Liefert Funde [{art, mass, x, z, i (Kante), name, c, text}] und die geprüften Kilometer."""
+    G = Gelaende(f"{ordner}/terrain.bin"); R = json.load(open(f"{ordner}/roads.json")); RL = json.load(open(f"{ordner}/rail.json")); W = json.load(open(f"{ordner}/water.json"))
+    alle = [Kante(i, e) for i, e in enumerate(R["edges"])]; K = [k for k in alle if k.c <= klassen and not (k.e.get("tu") and k.y is not None)]; F = []
+    name = lambda k: R["names"][k.e["n"]] if k.e["n"] >= 0 else ""
+    def fund(art, mass, p, k, text=""): F.append(dict(art=art, mass=round(float(mass), 2), x=round(float(p[0]), 1), z=round(float(p[1]), 1), i=k.i, name=name(k), c=k.c, text=text))
+    def gruppen(m):
+        """zusammenhängende Stücke einer Maske"""
+        d = np.flatnonzero(np.diff(np.concatenate([[0], m.astype(int), [0]]))); return zip(d[::2], d[1::2])
+
+    # --- Längs- und Querprofil
+    X, ofs = [], []
+    for k in K:
+        t = k.tritte(AB); q, n = k.lage(t); y = k.hoehe(G, t, q); ab = t[1] - t[0]; X.append((k, t, q, n, y))
+        st = np.abs(np.diff(y)) / ab * 100
+        if ab > .7:
+            for a, b in gruppen(st > GRENZE["steil"]): j = a + int(st[a:b].argmax()); fund("steil", st[j], (q[j] + q[j + 1]) / 2, k, f"{(b - a) * ab:.0f} m lang")
+        tf = k.tritte(FEIN); qf, _ = k.lage(tf); yf = k.hoehe(G, tf, qf); dy = np.abs(np.diff(yf))
+        for a, b in gruppen(dy > GRENZE["stufe"]): j = a + int(dy[a:b].argmax()); fund("stufe", dy[a:b].max(), qf[j], k, "im Verlauf")
+        n4 = int(round(4 / (tf[1] - tf[0])))
+        if len(yf) > 2 * n4:
+            bu = np.abs(yf[n4:-n4] - (yf[:-2 * n4] + yf[2 * n4:]) / 2)
+            for a, b in gruppen(bu > GRENZE["buckel"]): j = a + int(bu[a:b].argmax()); fund("buckel", bu[j], qf[j + n4], k)
+        if not k.br:
+            qn = np.abs(G(*(q + n * HALB).T) - G(*(q - n * HALB).T)) / (2 * HALB) * 100
+            for a, b in gruppen(qn > GRENZE["quer"]): j = a + int(qn[a:b].argmax()); fund("quer", qn[j], q[j], k, f"{(b - a) * ab:.0f} m lang")
+        else:
+            u = np.max([G(*(qf + _ * w).T) for w in (-HALB, 0, HALB)], axis=0) - yf
+            for a, b in gruppen(u > GRENZE["deck"]): j = a + int(u[a:b].argmax()); fund("deck", u[j], qf[j], k, f"{(b - a) * FEIN:.1f} m lang")
+
+    # --- Knoten zwischen Brücke und Gelände (alles, was dort anschließt)
+    an = {}
+    for k in K:
+        for kn, j in ((k.e["a"], 0), (k.e["b"], -1)): an.setdefault(kn, []).append((k, float(k.y[j]) if k.br else float(G(*k.P[j])), k.P[j]))
+    for l in an.values():
+        if any(k.br for k, _, _ in l):
+            v = [y for _, y, _ in l]
+            if max(v) - min(v) > GRENZE["stufe"]: fund("stufe", max(v) - min(v), l[0][2], next(k for k, _, _ in l if k.br), "Brückenende/Gelände" if any(not k.br for k, _, _ in l) else "zwischen zwei Decks")
+
+    # --- Häuser, Mauern, Dächer
+    H = haeuser(ordner)
+    P = np.concatenate([q + n * w for _, t, q, n, y in X for w in (-HALB, 0, HALB)]); Y = np.concatenate([np.tile(y, 3) for *_, y in X]); I = np.concatenate([np.full(3 * len(x[1]), a) for a, x in enumerate(X)]); S = np.concatenate([np.tile(x[1], 3) for x in X])
+    pt = shapely.points(P); T = STRtree(pt); b, a = T.query([h[0] for h in H], predicate="contains"); treffer = {}   # Punkte im Baum: so wird je Fläche nur einmal vorbereitet
+    for p, h in zip(a, b):
+        _, u, o, text, offen = H[h]; g = float(G(*P[p])) if u is None else 0; u, o = (g - 1, g + o) if u is None else (u, o)
+        if Y[p] + 2.4 <= u or Y[p] + .5 >= o or any(q.covers(pt[p]) and dach - Y[p] > 2.4 for q, dach in offen): continue
+        treffer.setdefault((I[p], h), []).append(p)
+    for (x, h), l in treffer.items(): s = S[l]; k, t, q, *_ = X[x]; fund("haus", s.max() - s.min() + AB, k.lage(np.array([np.median(s)]))[0][0], k, f"{H[h][3]}{' (Achse)' if any(np.hypot(*(P[p] - k.lage(S[[p]])[0][0])) < .1 for p in l) else ' (Rand)'}")
+
+    # --- Wasser über der Fahrbahn
+    B = [b for b in W["bodies"] if len(b["o"]) > 5]; b, a = T.query([shapely.make_valid(Polygon(ring(b["o"]), [ring(h) for h in b.get("h") or [] if len(h) > 5])) for b in B], predicate="contains"); tief = np.array([B[j]["y"] for j in b]) - Y[a] if len(a) else np.zeros(0); nass = {}
+    for p, j, v in zip(a, b, tief):
+        if v > GRENZE["wasser"] and (I[p] not in nass or v > nass[I[p]][0]): nass[I[p]] = (v, p, j)
+    for x, (v, p, j) in nass.items(): fund("wasser", v, P[p], X[x][0], f"{B[j]['k']} {B[j].get('n') or ''}")
+
+    # --- Bahnübergänge und lichte Höhen unter Brücken
+    GL = [(np.array(l["p"], float).reshape(-1, 3), l) for l in RL["lines"] if len(l["p"]) > 5]; LG = [LineString(p[:, [0, 2]]) for p, _ in GL]; LK = [LineString(k.P) for k in K]
+    def schnitte(A, B):
+        i, j = STRtree(B).query(A, predicate="intersects")
+        for x, y in zip(i, j):
+            for q in shapely.get_parts(A[x].intersection(B[y])):
+                if q.geom_type == "Point": yield x, y, np.array([q.x, q.y])
+    ue = 0
+    for x, g, p in schnitte(LK, LG):
+        k = K[x]; Q, l = GL[g]; sg = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(Q[:, [0, 2]], axis=0).T))]); yg = float(np.interp(LG[g].project(shapely.Point(p)), sg, Q[:, 1])); yk = float(np.interp(LK[x].project(shapely.Point(p)), k.s, k.y)) if k.br else float(G(*p))
+        if l["br"] and not k.br: licht = yg - .55 - 1.1 - yk; licht < 3 and fund("durchfahrt", 3 - licht, p, k, "unter Bahnbrücke")
+        elif k.br: licht = yk - .8 - yg; 0 < yk - yg and licht < 4.5 and fund("durchfahrt", 4.5 - licht, p, k, "Straßenbrücke über Gleis")
+        else: ue += 1; abs(yg - yk) > GRENZE["gleis"] and fund("gleis", yg - yk, p, k, f"{l['k']}, Schiene {'über' if yg > yk else 'unter'} der Fahrbahn")
+    BR = [k for k in alle if k.br and k.y is not None]; LB = [LineString(k.P) for k in BR]
+    for x, j, p in schnitte(LK, LB):
+        k, o = K[x], BR[j]
+        if k is o or min(np.hypot(*(p - q)) for q in (o.P[0], o.P[-1])) < 1 and {k.e["a"], k.e["b"]} & {o.e["a"], o.e["b"]}: continue
+        yo = float(np.interp(LB[j].project(shapely.Point(p)), o.s, o.y)); yk = float(np.interp(LK[x].project(shapely.Point(p)), k.s, k.y)) if k.br else float(G(*p))
+        if yo > yk - .5 and yo - .6 - yk < 3 and not (k.br and yo < yk): fund("durchfahrt", 3 - (yo - .6 - yk), p, k, f"unter Brücke {R['names'][o.e['n']] if o.e['n'] >= 0 else ''} c{o.c}")
+    return F, dict(kanten=len(K), km=round(sum(k.L for k in K) / 1000, 1), uebergaenge=ue)
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(); ap.add_argument("--ordner", default=STANDARD); ap.add_argument("--json"); ap.add_argument("--zeilen", type=int, default=15); ap.add_argument("--art"); ap.add_argument("--um"); a = ap.parse_args()
+    F, info = pruefen(a.ordner)
+    if a.um: x, z, r = map(float, a.um.split(",")); F = [f for f in F if math.hypot(f["x"] - x, f["z"] - z) < r]
+    print(f"Geprüft: {info['kanten']} Kanten der Klassen 0 bis 6, {info['km']} km, {info['uebergaenge']} Gleisquerungen auf gleicher Höhe\n\nArt          Stellen   größter Wert")
+    arten = [x for x in EINHEIT if not a.art or x in a.art.split(",")]
+    for art in arten: l = [f for f in F if f["art"] == art]; print(f"{art:12} {len(l):6}   {max((abs(f['mass']) for f in l), default=0):.2f} {EINHEIT[art]}")
+    for art in arten:
+        l = sorted((f for f in F if f["art"] == art), key=lambda f: (f["c"] > 3, -abs(f["mass"])) if art == "haus" else -abs(f["mass"]))
+        if l: print(f"\n== {art} ({len(l)})")
+        for f in l[:a.zeilen]: print(f"  {f['mass']:7.2f} {EINHEIT[art]:2} ({f['x']:8.1f}, {f['z']:8.1f})  Kante {f['i']:5} c{f['c']} {f['name'][:28]:28} {f['text']}")
+    if a.json: json.dump(F, open(a.json, "w"), ensure_ascii=False)

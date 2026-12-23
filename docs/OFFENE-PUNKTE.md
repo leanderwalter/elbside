@@ -37,8 +37,8 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 ## Wahrzeichen und Spiele
 - Druckerei: In zwei Läufen mit allen Wahrzeichen war `cranachhof` auch nach 90 s nicht angemeldet.
 - Hafenkran-Spiel nutzt eine eigene Kulisse bei (-2352, 381) statt des echten Krans (`landmarks.byId.hafen.result.crane`).
-- Minigolfplatz: ungeprüft, ob das Wahrzeichen verschwindet, während das Spiel läuft.
-- Ein Teil der Medaillen verfehlt „Bronze für jeden": Druckerei (Anfänger 837, Bronze 1500), Brötchen (68 zu 75), Thesen knapp.
+- Tischtennis: Außerhalb des Spiels fehlt die feste Platte bei (404,9 / -89,9), sie gehört in `furniture.js`.
+- Medaillen: neuer Maßstab in `docs/PRUEFUNG.md`. Bei vielen Spielen verfehlt der Anfänger-Bot Bronze (Druckerei, Angeln, Steinhüpfen, Tischtennis, Brötchen, Rudern).
 - `home/index.html` nennt feste Zahlen (40.922 Gebäude, 684 km, „gut 30 MB").
 
 ## Noch nie geprüft
@@ -56,3 +56,4 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - Negativer Zeitschritt im ersten Bild (`main.js`).
 - 404 in jedem Lauf: Es fehlte ein Seitensymbol in `index.html`.
 - `rideables.js` fehlte im laufenden Testserver, dadurch gab es keine Pferde und Draisinen.
+- Wegmarken wie „Dein Auto" blieben in Minispielen sichtbar (`ui.js`); Wahrzeichen tauchten wieder auf, wenn sie mitten im Spiel fertig wurden (`lib-hundert.js`).

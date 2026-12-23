@@ -3,7 +3,7 @@ import { HEIM } from './shop-orte.js';
 import { TUNING } from './shop-waren.js';
 import { kammer } from './shop-bilder.js';
 const { hypot } = Math, esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), wahl = (l) => l[Math.random() * l.length | 0], schlaf = (ms) => new Promise((r) => setTimeout(r, ms));
-const ICON = { fahrrad: 'fahrrad', lastenrad: 'fahrrad', escooter: 'moped', motorrad: 'moped', transporter: 'lkw', traktor: 'lkw', kanu: 'boot', ruderboot: 'boot', tretboot: 'boot', jetski: 'boot', motorboot: 'boot' };
+const ICON = { fahrrad: 'fahrrad', lastenrad: 'fahrrad', escooter: 'moped', motorrad: 'moped', moped: 'moped', schwalbe: 'moped', transporter: 'lkw', traktor: 'lkw', kanu: 'boot', ruderboot: 'boot', tretboot: 'boot', jetski: 'boot', motorboot: 'boot' };
 const TRAUM = { morgen: ['Du träumst von einem Brötchen. Es ist noch warm, als du aufwachst. Leider nur im Traum.', 'Unten klappert Käthe mit der Pfanne. Das ist hier der Wecker.', 'Geschlafen wie ein Pflasterstein. Nur weicher.'], abend: ['Mittagsschlaf, leicht überzogen.', 'Du wachst auf und es ist Abend. Die Stadt hat so getan, als hätte sie nichts gemerkt.'], nacht: ['Du wachst auf und es ist Mitternacht. Der Nachtwächter hustet.', 'Mitternacht. Auf dem Markt steht nur noch Luther. Und der steht da immer.'] };
 export class Heim {
   constructor(ctx, laden) { this.ctx = ctx; this.laden = laden; }

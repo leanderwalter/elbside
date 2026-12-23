@@ -28,7 +28,7 @@ export default {
     await s.step('muenze', async () => {
       w.npc('philine', { x: VOR.x + 2.2, z: VOR.z - 2.6, heading: -1.4 }).hold(s.prop('buch'), 'left'); w.npc('bolle', { x: VOR.x + 5, z: VOR.z - .6, heading: 1.2 }).hold(s.prop('broetchen'), 'right'); const te = w.npc('tetzlaff', { x: VOR.x + .4, z: VOR.z - .2, heading: 1.1 }); s.swan({ x: -372, z: -44, heading: 1.8, paper: true });
       await s.cut([
-        { pos: s.p(-338, 2.2, -38), look: [-404, 46, -12], bis: { pos: s.p(-352, 2.2, -33), look: [-406, 70, -11] }, ms: 4600, fov: 58, name: '', text: 'Halb neun. Der Turm steht noch. Er sieht heute länger aus.' },
+        { pos: s.p(-338, 2.4, -28.5), look: [-404, 46, -12], bis: { pos: s.p(-350.5, 2.6, -27), look: [-406, 70, -11] }, ms: 4600, fov: 58, name: '', text: 'Halb neun. Der Turm steht noch. Er sieht heute länger aus.' },
         { pos: s.p(VOR.x + 7.5, 1.7, VOR.z - 5), look: s.p(VOR.x + 1, 1.5, VOR.z - .5), ms: 3000, name: 'tetzlaff', text: 'Ich habe die App. Ich halte die App dran. Es reagiert nicht auf die App.', anim: 'phone' }]);
       await s.approach('philine', 'Philine wartet an der Turmtür.', { ruf: 'Hier drüben!' });
       await s.talk('philine', ['Guten Morgen. 88 Meter, knapp 300 Stufen, kein Fahrstuhl.', 'du: Warum kein Fahrstuhl?', 'Weil 1892 noch niemand gefragt hat. Und ein Drehkreuz, das nur Wertmünzen nimmt.', 'tetzlaff: Ich biete ihm gerade eine Partnerschaft an.', ['bolle', 'Ich hab noch eine Einkaufswagenmünze.']], { options: [

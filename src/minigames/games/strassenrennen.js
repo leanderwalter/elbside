@@ -276,11 +276,27 @@ function moebel(g, S) {
   const zu = []; for (let i = 0; i < S.n; i += M ? 24 : 8) { const b = U.clear(S.x[i], S.z[i], M ? .1 : 10.5); if (typeof b === 'function') zu.push(b); }
   off.push(() => { for (const k of klotz) W.removeCollider(k); for (const k of K) { const i = M.indexOf(k); if (i >= 0) M.splice(i, 1); } for (const f of zu) f(); });
 }
-/** Verkehrsschilder und Ampelmasten in der Bahn: stehen in den Straßenkacheln, die erst beim Fahren nachladen. Ihre Ecken werden versenkt und am Ende zurückgeholt. */
+/** Verkehrsschilder und Ampelmasten in der Bahn: stecken als Ecken in den Straßenkacheln, die erst beim Fahren nachladen. Sie werden versenkt und am Ende zurückgeholt.
+ *  Ampelmasten sind Körper der Welt, Schilder nicht: deren Pfosten werden an den Ecken selbst erkannt (über dem Boden, in der Bahn, unter 4,2 m). */
 function schilderweg(g) {
-  const s = g.s, R = g.ctx.roads; if (!R?.kacheln || !s.auf) return; s.kachel ??= new Map();
-  const senke = (m, P, W) => { const a = m?.geometry?.attributes?.position, o = m?.position; if (!a || !P.length) return; const A = a.array; let alt = null; for (let i = 0; i < A.length; i += 3) for (const p of P) { const dx = A[i] + o.x - p.x, dz = A[i + 2] + o.z - p.z; if (dx * dx + dz * dz > 1.2) continue; if (A[i + 1] + o.y > p.b + .28) { (alt ??= []).push(i + 1, A[i + 1]); A[i + 1] = p.b - 1 - o.y; } break; } if (alt) { a.needsUpdate = true; W.push([m, alt]); } };
-  for (const [T, k] of R.kacheln) { if (s.kachel.get(T)?.k === k) continue; const W = []; s.kachel.set(T, { k, W }); const P = (k.koerper ?? []).filter((c) => c.type === 'circle' && s.auf(c.x, c.z, .7)).map((c) => ({ x: c.x, z: c.z, b: g.world.height(c.x, c.z) })); if (!P.length) continue; s.schilder = (s.schilder ?? 0) + P.length; for (const m of k.teile ?? []) if (m.name === 'strassenbau' || m.name === 'schilder') senke(m, P, W); if (R.lampen) senke(R.lampen, P, W); }
+  const s = g.s, R = g.ctx.roads, S = s.S; if (!R?.kacheln || !s.auf) return; s.kachel ??= new Map(); const neu = [...R.kacheln].filter(([T, k]) => s.kachel.get(T)?.k !== k); if (!neu.length) return;
+  if (!s.grob) { s.grob = new Set(); for (let i = 0; i < S.n; i++) for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) s.grob.add((Math.floor(S.x[i] / 12) + a) * 1e4 + Math.floor(S.z[i] / 12) + b); }
+  // Bodenhöhe, wenn der Punkt in der Bahn liegt, sonst null. Je Viertelmeter nur einmal gerechnet
+  const merk = new Map(), nah = (x, z) => s.grob.has(Math.floor(x / 12) * 1e4 + Math.floor(z / 12)), boden = (x, z) => { if (!nah(x, z)) return null; const k = Math.round(x * 4) * 1e6 + Math.round(z * 4); let v = merk.get(k); if (v === undefined) merk.set(k, v = s.auf(x, z, .9) ? g.world.height(x, z) : null); return v; };
+  for (const [T, k] of neu) {
+    const W = [], bau = (k.teile ?? []).filter((m) => m.name === 'strassenbau'), tafeln = (k.teile ?? []).filter((m) => m.name === 'schilder'); s.kachel.set(T, { k, W });
+    // weg(x, y, z) liefert die neue Höhe oder null; n = Ecken je Einheit, die nur zusammen verschwinden dürfen
+    const senke = (m, weg, n = 1, L = W) => { const a = m?.geometry?.attributes?.position, o = m?.position; if (!a) return; const A = a.array, alt = []; for (let i = 0; i < A.length; i += 3 * n) { let y = null; for (let q = i; q < i + 3 * n && y == null; q += 3) y = weg(A[q] + o.x, A[q + 1] + o.y, A[q + 2] + o.z); if (y != null) for (let q = i + 1; q < i + 3 * n; q += 3) { alt.push(q, A[q]); A[q] = y - o.y; } } if (alt.length) { a.needsUpdate = true; L.push([m, alt]); } };
+    // Große Ampeln mit Ausleger stehen meist genau an der Bande: die bleiben samt Arm stehen. Kleine Masten und alles mitten in der Bahn verschwindet
+    const mast = [], fest = []; for (const c of k.koerper ?? []) if (c.type === 'circle') { const q = S.lage(c.x, c.z), innen = s.auf(c.x, c.z, .7); (innen && (c.r < .1 || Math.abs(q.d) < 4.8) ? mast : fest).push({ x: c.x, z: c.z, r: c.r, b: g.world.height(c.x, c.z) }); }
+    const amFesten = (x, z) => { for (const p of fest) if ((x - p.x) ** 2 + (z - p.z) ** 2 < .6) return true; return false; };
+    const amMast = (x, y, z) => { for (const p of mast) { const d = (x - p.x) ** 2 + (z - p.z) ** 2, h = y - p.b; if (d < 1.2 && h > .28 || p.r > .1 && d < 121 && h > 4.2 && h < 6.8 && boden(x, z) != null) return p.b - 1; } return null; };
+    if (mast.length) { for (const m of [...bau, ...tafeln]) senke(m, amMast); senke(R.lampen, amMast, 1, s.lampenweg ??= []); } // die Lampen gehören keiner Kachel
+    const P = []; for (const m of bau) { const A = m.geometry?.attributes?.position?.array, o = m.position; if (A) for (let i = 0; i < A.length; i += 3) { const x = A[i] + o.x, z = A[i + 2] + o.z, b = boden(x, z); if (b == null || amFesten(x, z)) continue; const h = A[i + 1] + o.y - b; if (h > .28 && h < 4.2 && !P.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < .1)) P.push({ x, z, b }); } }
+    const amPfosten = (x, y, z) => { if (P.length && nah(x, z) && !amFesten(x, z)) for (const p of P) { const d = (x - p.x) ** 2 + (z - p.z) ** 2, h = y - p.b; if (d < .2 && h > .28 && h < 4.5 || d < 3 && h > 2.5 && h < 4.5) return p.b - 1; } return null; };
+    for (const m of bau) senke(m, amPfosten); if (P.length) senke(R.lampen, amPfosten, 1, s.lampenweg ??= []); for (const m of tafeln) senke(m, (x, y, z) => { const b = boden(x, z); return b != null && y > b + .28 && y < b + 4.5 && !amFesten(x, z) ? b - 1 : amPfosten(x, y, z); }, 4);
+    s.schilder = (s.schilder ?? 0) + mast.length + P.length;
+  }
 }
-function schilderZurueck(g) { const s = g.s; for (const { W } of s.kachel?.values() ?? []) for (const [m, alt] of W) { const a = m.geometry?.attributes?.position; if (!a?.array) continue; for (let i = 0; i < alt.length; i += 2) a.array[alt[i]] = alt[i + 1]; a.needsUpdate = true; } s.kachel = null; }
+function schilderZurueck(g) { const s = g.s; for (const W of [...[...s.kachel?.values() ?? []].map((q) => q.W), s.lampenweg ?? []]) for (const [m, alt] of W) { const a = m.geometry?.attributes?.position; if (!a?.array) continue; for (let i = 0; i < alt.length; i += 2) a.array[alt[i]] = alt[i + 1]; a.needsUpdate = true; } s.kachel = s.lampenweg = null; }
 void PLATZ;

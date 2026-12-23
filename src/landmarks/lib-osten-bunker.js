@@ -5,6 +5,17 @@ import { lichtflecken, sitzbank, eimer, raeume } from './lib-osten-stoff.js';
 import { stoffeOst, nachtOst, steg, infotafel, streifen } from './lib-osten-ost.js';
 
 const Y = 14.56, YS = 11.55, YU = 9.12, X = 762, Z = 296;
+/**
+ * Blendet die allgemeinen Fußbrücken aus roads.json aus, die hier falsche Höhen haben (Baumkronen im Höhenmodell) und doppelt zu den Stegen unten stünden.
+ * Wirkt auf die fertigen Straßenmeshes (Dreiecke auf Fläche null); tut nichts, sobald die Kanten in roads.json kein br mehr tragen.
+ */
+export function brueckenWeg(ctx, merk) {
+  const { world, roads } = ctx, l = roads?.gruppe?.children; if (!l) return 0; const kanten = merk.kanten ??= (world.roads?.edges ?? []).filter((e) => e.br && e.c === 9 && e.p.every((v, i) => (i % 2 ? v > 262 && v < 339 : v > 712 && v < 790))); if (!kanten.length) return 0; let weg = 0;
+  const nah = (x, z) => { for (const e of kanten) for (let k = 2; k < e.p.length; k += 2) { const ax = e.p[k - 2], az = e.p[k - 1], dx = e.p[k] - ax, dz = e.p[k + 1] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); if ((x - ax - dx * t) ** 2 + (z - az - dz * t) ** 2 < 6.8) return true; } return false; };
+  for (const m of l) { if (!m.isMesh || m.isInstancedMesh || merk.da.has(m) || !['strassenbau', 'gehweg', 'strasse', 'strassen-fern'].includes(m.name)) continue; merk.da.add(m); const g = m.geometry, p = g.attributes.position, ix = g.index; if (!ix) continue; if (!g.boundingSphere) g.computeBoundingSphere(); const s = g.boundingSphere, o = m.position; if (Math.hypot(s.center.x + o.x - 751, s.center.z + o.z - 300) > s.radius + 55) continue;
+    const a = ix.array, bau = m.name === 'strassenbau'; let n = 0, ho = 0; const gut = (i) => { const x = p.getX(i) + o.x, z = p.getZ(i) + o.z; if (!(x > 708 && x < 794 && z > 258 && z < 343 && nah(x, z))) return false; ho += p.getY(i) + o.y - world.height(x, z); return true; }; for (let i = 0; i < a.length; i += 3) { ho = 0; if (gut(a[i]) && gut(a[i + 1]) && gut(a[i + 2]) && (bau || ho > 1)) { a[i + 1] = a[i + 2] = a[i]; n++; } } if (n) { ix.needsUpdate = true; weg += n; } }
+  return weg;
+}
 const spots = {
   gipfel: { x: 767, z: 294.4, heading: 1.39, y: Y }, ost: { x: 786.9, z: 283.8, heading: -2.4, y: Y }, west: { x: 729, z: 318.8, heading: 1.11, y: Y }, elbe: { x: 744.6, z: 309.4, heading: 2.72, y: Y },
   sued: { x: 734.05, z: 305.8, heading: 1.2, y: YS }, kreuzdach: { x: 738.1, z: 266.2, heading: .55, y: YS }, unten: { x: 728, z: 313.4, heading: .9, y: YU }, sitzstufen: { x: 757, z: 308.6, heading: Math.PI, y: 12.4 },
@@ -42,6 +53,7 @@ export default {
     const g = w.fertig(M, { balken: { maxDist: 220, far: false }, lampe: { maxDist: 500, flood: .5, noShadow: true, far: false }, schild2: { maxDist: 220, far: false }, stein: { maxDist: 250, far: false }, beton: { maxDist: 350 } });
     const T = lichtflecken([[735.4 - X, 264 - Z, 741 - X, 272 - Z, YS + .03, 2]]); T.userData.maxDist = 250; g.add(T);
     raeume(ctx, 738, 268, 5);
-    return { object3d: g, colliders: K, maxDist: 2500, spots, update(dt, c) { nachtOst(c.sky.night); } };
+    const merk = { da: new WeakSet() }; let uhr = 0;
+    return { object3d: g, colliders: K, maxDist: 2500, spots, update(dt, c, d) { nachtOst(c.sky.night); if (d < 900 && (uhr -= dt) < 0) { uhr = .6; brueckenWeg(c, merk); } } };
   },
 };

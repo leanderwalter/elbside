@@ -1,10 +1,11 @@
 // Kapitel 5: Ablass 2.0. Tetzlaff will das Fest kaufen, Käthe wettet dagegen. Er verliert und hilft, widerwillig und ziemlich gut.
 import { werk, merk, ORTE } from '../kapitel-werkzeug.js';
+import { spur } from '../story-spur.js';
 
 const STAND = { x: 12, z: -4.5, h: 0 };       // Tetzlaffs Aktionsstand vor dem Rathaus, zwischen Lutherdenkmal und Marktständen
 const BOLLE = { x: -318, z: -12 };            // Bank am Schlossplatz
 const GARAGE = { x: -22, z: 128, h: 1.62 };   // Parkplatz an der Wallstraße
-const JONA = { x: -62.6, z: 60.6 };             // Elbstraße, Rückseite Cranach-Hof
+const JONA = { x: -64.3, z: 60.6 };             // Elbstraße, Rückseite Cranach-Hof
 const PHILINE = { x: 436, z: 262 };           // Wallstraße hinter der Leucorea
 
 export default {
@@ -100,10 +101,10 @@ export default {
       try {
         was = 'ABLASS 2.0 · KAMERA 07 · MARKT'; let m = s.swan({ x: -26, z: 10, paper: true, path: [{ x: -26, z: 10 }, { x: -44, z: 5 }], speed: 1.5 });
         await s.cut([{ pos: s.p(-33, 7.5, 24), look: s.p(-35, .4, 7), ms: 3600, fov: 58, name: 'tetzlaff', text: 'Da. 3 Uhr 12. Etwas Weißes.' }, { pos: s.p(-33, 7.5, 24), look: s.p(-38, .4, 6), hart: false, ms: 3000, fov: 40, name: 'bolle', text: 'Das ist Nebel.' }, { pos: s.p(-33, 7.5, 24), look: s.p(-41, .4, 6), hart: false, ms: 3000, fov: 34, name: 'philine', text: 'Nebel trägt kein Papier. Das ist ein Kind. In einem Bettlaken.' }]);
-        was = 'ABLASS 2.0 · KAMERA 19 · SCHLOSSSTRASSE'; m = s.swan({ x: -170, z: 5.5, paper: true, path: [{ x: -170, z: 5.5 }, { x: -196, z: 3.6 }], speed: 1.6 });
-        await s.cut([{ pos: s.p(-196, 5.8, 10.5), look: s.p(-178, .5, 5), ms: 3200, fov: 50, name: 'bolle', text: 'Es watschelt. Das Kind hat Hüfte.' }, { pos: s.p(-196, 5.8, 10.5), look: s.p(-184, .5, 4.6), hart: false, ms: 3600, fov: 34, name: 'philine', text: 'Und da sind die Tintenabdrücke. Es ist mitten durch Jonas Farbwanne gelaufen.' }]);
-        was = 'ABLASS 2.0 · KAMERA 31 · SCHLOSSPLATZ'; m = s.swan({ x: -330, z: -14, paper: true, heading: 1.3, path: [{ x: -330, z: -14 }, { x: -338, z: -16 }], speed: 1.6 }); const flug = s.wait(3.4).then(() => m.fliege([{ x: -350, y: 12, z: -22 }, { x: -392, y: 34, z: -30 }, { x: -430, y: 60, z: -6 }], { speed: 10, weg: true })).catch(() => {});
-        await s.cut([{ pos: s.p(-318, 5.6, -8), look: s.p(-336, 1.5, -15), ms: 3400, fov: 56, name: 'tetzlaff', text: 'Jetzt geht es zur Kirche. Und dann …' }, { pos: s.p(-318, 5.6, -8), look: [-372, 22, -26], hart: false, ms: 3400, fov: 56, name: 'bolle', text: '… nach oben.' }, { pos: s.p(-318, 5.6, -8), look: [-404, 40, -16], hart: false, ms: 3200, fov: 60, name: 'philine', text: 'Niemand geht nach oben weg.' }]); void flug;
+        was = 'ABLASS 2.0 · KAMERA 19 · SCHLOSSSTRASSE'; m = s.swan({ x: -178, z: 1.6, paper: true, path: [{ x: -178, z: 1.6 }, { x: -196, z: .4 }], speed: 1.5 }); const tinte = spur(s, [{ x: -160, z: 2.6 }, { x: -179, z: 1.6 }], { breite: .42 });
+        await s.cut([{ pos: s.p(-198, 5.8, 6), look: s.p(-179, .5, 1.8), ms: 3200, fov: 46, name: 'bolle', text: 'Es watschelt. Das Kind hat Hüfte.' }, { pos: s.p(-198, 5.8, 6), look: s.p(-184, .3, 1.4), hart: false, ms: 3600, fov: 34, name: 'philine', text: 'Und da sind die Tintenabdrücke. Es ist mitten durch Jonas Farbwanne gelaufen.' }]);
+        tinte.weg(); was = 'ABLASS 2.0 · KAMERA 31 · SCHLOSSPLATZ'; m = s.swan({ x: -351, z: -17.6, paper: true, heading: 1.3, path: [{ x: -351, z: -17.6 }, { x: -359, z: -19.8 }], speed: 1.6 }); const flug = s.wait(3.4).then(() => m.fliege([{ x: -366, y: 13, z: -22 }, { x: -394, y: 38, z: -29 }, { x: -430, y: 62, z: -8 }], { speed: 10, weg: true })).catch(() => {});
+        await s.cut([{ pos: s.p(-340.5, 5.6, -14), look: s.p(-355, 1, -18.6), ms: 3400, fov: 52, name: 'tetzlaff', text: 'Jetzt geht es zur Kirche. Und dann …' }, { pos: s.p(-340.5, 5.6, -14), look: [-372, 22, -26], hart: false, ms: 3400, fov: 56, name: 'bolle', text: '… nach oben.' }, { pos: s.p(-340.5, 5.6, -14), look: [-404, 44, -20], hart: false, ms: 3200, fov: 60, name: 'philine', text: 'Niemand geht nach oben weg.' }]); void flug;
       } finally { uhr(); el.weg(); ctx.player.setVisible?.(true); }
       await s.fade(true); await w.uhr(Math.max(alt, 18.6)); for (const f of steht) s.figuren.get(f)?.setVisible(true); s.swan({ ...E.o(-14, 4, -1.3), paper: true }); await s.fade(false); if (w.weit(E.x, E.z) > 25) await s.teleport(...E.l(-5, 3, -1.4));
       const f = await s.talk('philine', ['Fassen wir zusammen. Weiß. Klein. Watschelt. Kann fliegen. Interessiert sich für Papier.', 'Was ist das?'], { options: [

@@ -61,7 +61,7 @@ export default {
     let hit = false, nx = 0, nz = 0, col = null;
     for (let it = 0; it < 3; it++) { let any = false;
       for (const c of this.near(x, z, r)) {
-        if (c.ghost || y + h <= c.y0) continue; const top = c.top ? c.top(x, z) ?? c.y1 : c.y1; if (y + step >= top) continue;
+        if (c.ghost || y + h <= c.y0) continue; const top = c.top ? c.top(x, z) ?? c.y1 : c.y1; if (y + step >= top || c.top && c.kind === 'bridge' && y + h <= top - 1.2) continue; // unter schrägen Brücken zählt die Deckhöhe an dieser Stelle
         let px = 0, pz = 0, d;
         if (c.type === 'circle') { const dx = x - c.x, dz = z - c.z; d = Math.hypot(dx, dz) || .001; const o = r + c.r - d; if (o <= 0) continue; px = dx / d; pz = dz / d; x += px * o; z += pz * o; }
         else { const q = edge(c.pts, x, z), ins = pip(c.pts, x, z); if (!ins && q.d >= r) continue; let dx = x - q.x, dz = z - q.z; d = Math.hypot(dx, dz); if (d < 1e-4) { dx = q.nx; dz = q.nz; d = 1; } px = dx / d; pz = dz / d; if (ins) { px = -px; pz = -pz; } x = q.x + px * (r + .001); z = q.z + pz * (r + .001); }

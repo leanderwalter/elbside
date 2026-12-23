@@ -185,6 +185,8 @@ export class Szene {
     this.camFov ??= this.merke(() => { camera.fov = this.ctx.settings.fov; camera.updateProjectionMatrix(); this.camFov = null; });
   }
   // --- Aufgaben ------------------------------------------------------------------------------------------------
+  /** Punkt vor dem Gesicht der Spielfigur (für alles, was dort landet), folgt der wirklichen Kopfhaltung */
+  gesicht(vor = .17) { const q = this.player.person, v = this.v4 ??= new this.T.Vector3(), p = this.pos; if (!q?.bones || !q.in) return v.set(p.x, p.y + 1.55, p.z); q.in.updateWorldMatrix(true, false); return v.set(0, 1.6, -vor).applyMatrix4((this.m4 ??= new this.T.Matrix4()).fromArray(q.bones, 64)).applyMatrix4(q.in.matrixWorld); }
   objective(text) { this.check(); this.ziel = text; this.ctx.ui.objective(text ?? null); }
   toast(text, o) { this.ctx.ui.toast(text, o); } banner(a, b, o) { this.ctx.ui.banner(a, b, o); }
   hud(label, value) { this.hudz ??= new Map(); if (label == null) this.hudz.clear(); else if (value == null) this.hudz.delete(label); else this.hudz.set(label, { label, value }); this.ctx.ui.hud('story', this.hudz.size ? [...this.hudz.values()] : null); }
