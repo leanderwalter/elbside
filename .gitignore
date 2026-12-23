@@ -5,3 +5,4 @@ tools/geo/.venv/
 .shots/
 .DS_Store
 .vite.log
+__pycache__/

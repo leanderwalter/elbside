@@ -8,26 +8,26 @@ const W = 2561, H = 1921, STEP = 4, N0 = 128, STUFEN = 5;
 const RAUSCH = 8, SCHICHTEN = 9; // Schicht 8 des Textur-Feldes = vier Rauschfelder
 // Reichweite je Stufe in m (nächster Punkt der Kachel), Belag-Sichtweite, Halme
 const GUETE = [
-  { r: [200, 600, 1500, 3600], nah: [25, 150], aniso: 2, halme: 0, ring: 0 },
-  { r: [320, 900, 2200, 4600], nah: [45, 260], aniso: 4, halme: 84, ring: 11 },
-  { r: [420, 1200, 2800, 5200], nah: [70, 380], aniso: 8, halme: 110, ring: 13 },
+  { r: [160, 420, 1100, 2600], nah: [25, 150], aniso: 2, halme: 0, ring: 0 },
+  { r: [230, 600, 1500, 3400], nah: [45, 260], aniso: 4, halme: 84, ring: 11 },
+  { r: [330, 900, 2200, 4600], nah: [70, 380], aniso: 8, halme: 110, ring: 13 },
 ];
 // Bodenklassen: Schicht, Kachelgröße (m), Farbe A, Farbe B, Fotoanteil nah, Rauheit, Normale, gegen Wiederholung drehen, Kontrast, Farbwechsel, Halmhöhe (m)
 const KL = [
-  [0, 2.6, '#74874a', '#a0965a', .42, 1, .6, 1, .7, 1, .22],       // 0 Wiese
+  [0, 2.6, '#66813f', '#8f8b50', .42, 1, .6, 1, .7, 1, .22],       // 0 Wiese
   [1, 3.1, '#8d7354', '#a48e62', .62, 1, 1, 0, .9, .8, 0],          // 1 Acker
   [2, 2.8, '#6b5a3e', '#5b6238', .3, 1, .8, 1, .9, 1, .22],          // 2 Wald
-  [0, 2.2, '#748a4b', '#988f5c', .36, 1, .55, 1, .65, .9, .12],     // 3 Garten
-  [3, 1.7, '#a79c89', '#8d8577', .3, .95, .8, 1, .75, .8, 0],       // 4 Schotter
+  [0, 2.2, '#617e3e', '#7f8548', .3, 1, .55, 1, .65, .9, .12],     // 3 Garten
+  [3, 1.7, '#8f8a80', '#78746b', .24, .95, .8, 1, .75, .8, 0],       // 4 Schotter
   [4, 3.1, '#d2c096', '#bda980', .35, 1, .7, 1, .8, .7, 0],         // 5 Sand
-  [5, 4.0, '#b1a593', '#a0958a', .1, .88, .7, 0, .85, .55, 0],      // 6 Pflaster
+  [5, 4.0, '#a49b8d', '#938b80', .1, .88, .7, 0, .85, .55, 0],      // 6 Pflaster
   [6, 3.4, '#77777a', '#68696c', .12, .92, .6, 1, .7, .7, 0],       // 7 Asphalt
   [4, 3.1, '#6e6549', '#565338', .1, .9, .7, 1, .8, .7, 0],         // 8 Gewässergrund
   [0, 2.0, '#68944a', '#7a9e55', .25, 1, .5, 1, .6, .5, .06],       // 9 Sportrasen
-  [0, 2.4, '#6f8847', '#918d56', .36, 1, .7, 1, .8, .9, .13],       // 10 Park
+  [0, 2.4, '#5f7e3c', '#7e8447', .3, 1, .7, 1, .8, .9, .13],       // 10 Park
   [7, 2.4, '#90887c', '#7b746b', .08, .82, .9, 0, .95, .6, 0],      // 11 Kopfstein
   [3, 2.9, '#8c8174', '#74695e', .2, .95, .9, 1, .85, .6, 0],       // 12 Gleisschotter
-  [0, 2.9, '#66823f', '#8c9153', .42, 1, .62, 1, .75, 1, .27],       // 13 Auwiese
+  [0, 2.9, '#5c7c39', '#7f8748', .42, 1, .62, 1, .75, 1, .27],       // 13 Auwiese
 ];
 
 const url = (p) => new URL('data/' + p, document.baseURI).href;
@@ -119,11 +119,11 @@ void lage(int k, vec2 P, vec2 gx, vec2 gy, vec3 foto, vec4 r0, vec4 r1, float fe
   else t = textureGrad(uDetail, vec3(q, K.x), gx*s, gy*s);
   vec2 tn = t.yz*2. - 1.;
   if (M.y > .5 && fern < .98) { vec2 q2 = DREH*q*1.17 + .37; vec4 u = textureGrad(uDetail, vec3(q2, K.x), DREH*gx*s*1.17, DREH*gy*s*1.17); float w = smoothstep(.4, .6, r0.w + (u.x - t.x)*.3); t = mix(t, u, w); tn = mix(tn, transpose(DREH)*(u.yz*2. - 1.), w); }
-  float grob = textureGrad(uDetail, vec3(P*s*.143 + .21, K.x), gx*s*.143, gy*s*.143).x;
+  float grob = textureLod(uDetail, vec3(P*s*.143 + .21, K.x), log2(max(max(length(gx), length(gy)), 1e-4)*s*73.2)).x;
   float v = clamp(.5 + M.w*((r1.x - .5)*1.1 + (r0.z - .5)*.8) + (t.w - .5)*.8, 0., 1.);
   c = mix(uA[k], uB[k], v); float fa = K.z;
   if (k == 1) { float gr = smoothstep(-.01, .05, foto.g - max(foto.r, foto.b)*.97); c = mix(c, foto*vec3(1.05, 1.02, .98), mix(fa, .92, gr*t.w)); c = mix(c, c*vec3(.8, .72, .62), gr*(1. - t.w)*.6); }
-  else c = mix(c, foto, fa);
+  else c = mix(c, K.x < .5 ? foto*vec3(.9, 1.03, .84) : foto, fa);
   if (k == 9) c *= 1. + .07*sign(sin(P.x*.5236 + P.y*.11)); // Mähstreifen
   c *= mix(1., .42 + 1.16*t.x, M.z)*mix(.84 + .32*grob, .7 + .6*grob, fern)*(.9 + .2*r1.z); n = tn*M.x; h = t.x*.6 + t.w*.4; }
 `;
@@ -132,20 +132,22 @@ const TERRAIN_MAP = /* glsl */`
 vec2 P = vW.xz; float D = length(vViewPosition); vec2 gx = dFdx(P), gy = dFdy(P); vec2 inn = step(WELT0, P)*step(P, WELT1); float drin = inn.x*inn.y;
 vec4 bd = texture2D(uBoden, ((P - WELT0)*.25 + .5)/vec2(2561., 1921.)); vec2 nn = bd.xy*2. - 1.; nn *= abs(nn); nn *= mix(vec2(-1.), vec2(1.), inn);
 float ueber = bd.z*6. - 3., mulde = (bd.w - .5)*2., Ny = sqrt(max(.05, 1. - dot(nn, nn)));
-vec4 r0 = textureGrad(uDetail, vec3(P*.019, ${RAUSCH}.), gx*.019, gy*.019), r1 = textureGrad(uDetail, vec3(P*.0041 + .3, ${RAUSCH}.), gx*.0041, gy*.0041);
-float nah = 1. - smoothstep(uNah.x, uNah.y, D + (r0.x - .5)*40.); vec3 foto = fotoAn(P, gx, gy, 9.*(1. - smoothstep(14., 75., D)), D), col = foto; float rau = 1., hart = 0.; vec2 dn = vec2(0.);
+float lg = log2(max(max(length(gx), length(gy)), 1e-4)*512.); // Rauschen mit einfacher Filterung: spart gegenüber anisotrop den Großteil
+vec4 r0 = textureLod(uDetail, vec3(P*.019, ${RAUSCH}.), lg - 5.72), r1 = textureLod(uDetail, vec3(P*.0041 + .3, ${RAUSCH}.), lg - 7.93);
+float nah = 1. - smoothstep(uNah.x, uNah.y, D + (r0.x - .5)*40.); bool grund = drin > .5 && ueber < -2.2; // tief unter Wasser sieht man nichts: billig färben
+if (grund) nah = 0.; vec3 foto = grund ? vec3(.06, .055, .035) : fotoAn(P, gx, gy, 9.*(1. - smoothstep(14., 75., D)), D), col = foto; float rau = 1., hart = 0.; vec2 dn = vec2(0.);
 if (nah > .003) {
-  vec4 rf = textureGrad(uDetail, vec3(P*.13, ${RAUSCH}.), gx*.13, gy*.13); vec2 cp = (P - WELT0)*.5 - .5 + (r0.xy - .5)*1.5 + (rf.xy - .5)*1.3; ivec2 ci = ivec2(floor(cp)); vec2 cf = cp - vec2(ci);
-  ivec4 k = ivec4(klasseBei(ci), klasseBei(ci + ivec2(1, 0)), klasseBei(ci + ivec2(0, 1)), klasseBei(ci + ivec2(1, 1))); vec4 w = vec4((1. - cf.x)*(1. - cf.y), cf.x*(1. - cf.y), (1. - cf.x)*cf.y, cf.x*cf.y);
-  if (drin > .5 && ueber + (rf.x - .5)*.3 + (r0.y - .5)*.3 < -.02) k = ivec4(8); // unter Wasser: Schlick statt Wiese
-  int a = k.x, b = k.x; float wa = 1., wb = 0.;
-  if (k.y != a || k.z != a || k.w != a) { vec4 s = vec4(dot(w, vec4(equal(k, ivec4(k.x)))), dot(w, vec4(equal(k, ivec4(k.y)))), dot(w, vec4(equal(k, ivec4(k.z)))), dot(w, vec4(equal(k, ivec4(k.w))))); wa = s.x; if (s.y > wa) { wa = s.y; a = k.y; } if (s.z > wa) { wa = s.z; a = k.z; } if (s.w > wa) { wa = s.w; a = k.w; }
-    if (k.x != a && s.x > wb) { wb = s.x; b = k.x; } if (k.y != a && s.y > wb) { wb = s.y; b = k.y; } if (k.z != a && s.z > wb) { wb = s.z; b = k.z; } if (k.w != a && s.w > wb) { wb = s.w; b = k.w; } }
+  vec4 rf = textureLod(uDetail, vec3(P*.13, ${RAUSCH}.), lg - 2.94); vec2 cp = (P - WELT0)*.5 + (r0.xy - .5)*1.3 + (rf.xy - .5)*1.1; ivec2 ci = ivec2(floor(cp)); vec2 cf = cp - vec2(ci) - .5;
+  // weiche Klassengrenze: 3 x 3 Nachbarn mit quadratischer Gewichtung, dann die zwei stärksten Klassen
+  vec3 wx = vec3(.5*(.5 - cf.x)*(.5 - cf.x), .75 - cf.x*cf.x, .5*(.5 + cf.x)*(.5 + cf.x)), wy = vec3(.5*(.5 - cf.y)*(.5 - cf.y), .75 - cf.y*cf.y, .5*(.5 + cf.y)*(.5 + cf.y)); int kn[9]; float gw[9]; int a = klasseBei(ci), b = a; float wa = 0., wb = 0.;
+  for (int j = 0; j < 9; j++) { ivec2 o = ivec2(j % 3, j / 3); kn[j] = klasseBei(ci + o - 1); gw[j] = wx[o.x]*wy[o.y]; if (kn[j] == a) wa += gw[j]; }
+  if (wa < .985) { for (int j = 0; j < 9; j++) if (kn[j] != a) { float s = 0.; for (int m = j; m < 9; m++) if (kn[m] == kn[j]) s += gw[m]; if (s > wb) { wb = s; b = kn[j]; } } }
+  if (drin > .5 && ueber + (rf.x - .5)*.3 + (r0.y - .5)*.3 < -.02) { a = b = 8; wa = 1.; wb = 0.; } // unter Wasser: Schlick statt Wiese
   float fern = smoothstep(20., 90., D); vec3 ca; vec2 na; float ha; lage(a, P, gx, gy, foto, r0, r1, fern, ca, na, ha); rau = uK[a].w; hart = step(.5, float(uK[a].x > 4.5));
-  if (wb > .06) { vec3 cb; vec2 nb; float hb; lage(b, P, gx, gy, foto, r0, r1, fern, cb, nb, hb); float br = .13 + .5*smoothstep(25., 140., D), t = smoothstep(-br, br, (wb - wa) + (hb - ha)*.55 + .02); t *= smoothstep(.06, .2, wb); ca = mix(ca, cb, t); na = mix(na, nb, t); rau = mix(rau, uK[b].w, t); hart = mix(hart, step(.5, float(uK[b].x > 4.5)), t); }
+  if (wb > .04) { vec3 cb; vec2 nb; float hb; lage(b, P, gx, gy, foto, r0, r1, fern, cb, nb, hb); float br = .13 + .5*smoothstep(25., 140., D), t = smoothstep(-br, br, (wb - wa) + (hb - ha)*.4); t *= smoothstep(.04, .16, wb); ca = mix(ca, cb, t); na = mix(na, nb, t); rau = mix(rau, uK[b].w, t); hart = mix(hart, step(.5, float(uK[b].x > 4.5)), t); }
   col = mix(foto, ca, nah); dn = na*nah; rau = mix(1., rau, nah); hart *= nah;
 }
-float mw = 1. - smoothstep(350., 1100., D); if (mw > 0. && D > 8.) { float r2 = textureGrad(uDetail, vec3(P.yx*.071 + .4, 8.), gx.yx*.071, gy.yx*.071).x; col *= 1. + ((r0.y - .5)*.32 + (r0.w - .5)*.16 + (r2 - .5)*.3)*smoothstep(8., 50., D)*mw*(1. - hart*.7); }
+float mw = 1. - smoothstep(350., 1100., D); if (mw > 0. && D > 8.) { float r2 = textureLod(uDetail, vec3(P.yx*.071 + .4, 8.), lg - 3.82).x; col *= 1. + ((r0.y - .5)*.32 + (r0.w - .5)*.16 + (r2 - .5)*.3)*smoothstep(8., 50., D)*mw*(1. - hart*.7); }
 float hang = smoothstep(.035, .2, 1. - Ny)*(1. - hart); col *= mix(vec3(1.), vec3(1.04, .93, .78), hang*.7); col *= 1. - clamp(mulde, -.4, 1.)*.22;
 if (drin > .5) { float rd = ueber + (r0.y - .5)*.35; float ufer = 1. - smoothstep(.02, .5, rd); col = mix(col, mix(col, vec3(.13, .112, .072), .45), ufer); col *= mix(1., .62, ufer); rau = mix(rau, .55, ufer*(1. - smoothstep(-.1, .0, -ueber))*.8); dn *= 1. - .5*ufer; col *= mix(1., .55, smoothstep(0., -1.6, ueber)); }
 else if (ueber < .3) { col = foto*.8; rau = .25; }
@@ -168,7 +170,7 @@ export default {
     this.u = {
       uOrtho: { value: alsTextur(ortho, THREE.MirroredRepeatWrapping) }, uMitte: { value: mitte || !ortho ? alsTextur(mitte, THREE.ClampToEdgeWrapping) : null }, uBoden: { value: this.boden }, uKlasse: { value: kt }, uDetail: { value: this.detail },
       uK: { value: KL.map((k) => v4(k[0], 1 / k[1], k[4], k[5])) }, uM: { value: KL.map((k) => v4(k[6], k[7], k[8], k[9])) }, uA: { value: KL.map((k) => farbe(k[2])) }, uB: { value: KL.map((k) => farbe(k[3])) },
-      uFoto: { value: new THREE.Vector3(1.32, .42, .72) }, uNah: { value: new THREE.Vector2(...g.nah) }, uR: { value: [...g.r, 1e9] },
+      uFoto: { value: new THREE.Vector3(1.32, .42, .69) }, uNah: { value: new THREE.Vector2(...g.nah) }, uR: { value: [...g.r, 1e9] },
     };
     this.u.uMitte.value ??= alsTextur(null, THREE.ClampToEdgeWrapping);
     this._netz(THREE); if (g.halme) this._halme(THREE);
@@ -199,7 +201,7 @@ export default {
     for (let j = 0, k = 0; j < H; j++) { const o = j > 0 ? W : 0, u = j < H - 1 ? W : 0, o3 = Math.min(j, 3) * W, u3 = Math.min(H - 1 - j, 3) * W; for (let i = 0; i < W; i++, k++) {
       const l = i > 0 ? 1 : 0, r = i < W - 1 ? 1 : 0, a = (h[k - l] - h[k + r]) / ((l + r) * 400), b = (h[k - o] - h[k + u]) / ((o + u) / W * 400), n = 1 / Math.sqrt(1 + a * a + b * b), y = h[k], m = (h[k - Math.min(i, 3)] + h[k + Math.min(W - 1 - i, 3)] + h[k - o3] + h[k + u3]) / 4 - y, q = lv[k] === 32767 ? 300 : y - lv[k];
       const t = k * 4; d[t] = enc(a * n); d[t + 1] = enc(b * n); d[t + 2] = q <= -300 ? 0 : q >= 300 ? 255 : (q + 300) * .425 + .5; const c = 127.5 + m * .55; d[t + 3] = c < 0 ? 0 : c > 255 ? 255 : c; } }
-    const t = new THREE.DataTexture(d, W, H); t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 2; t.needsUpdate = true; return t;
+    const t = new THREE.DataTexture(d, W, H); t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
   },
   /* ---- gröbere Höhengitter; unter großen Gewässern bleibt auch die grobe Fläche sicher unter dem Spiegel */
   _pyramide() {
@@ -279,7 +281,7 @@ export default {
           float w = zu*6.2832*13., cw = cos(w), sw = sin(w); vec3 p = position; float sp = min(1., hh*7.); p.xz = mat2(cw, sw, -sw, cw)*p.xz*(sp*vec2(.7 + .5*zu)); p.xz *= mix(1., min(1., hh*3.2), t); p.y *= hh; vec3 transformed = p + aI.xyz;
           float bo = sin(dot(aI.xz, uWind)*.35 - uZeit*2.1)*.5 + .5, zi = sin(uZeit*5.3 + zu*40. + aI.x)*.25; transformed.xz += uWind*(bo + zi)*t*t*hh*.42; vec2 v = aI.xz - uSpieler.xz; float dr = max(0., 1. - length(v)/.75)*step(abs(uSpieler.y - aI.y), 1.); transformed.xz += normalize(v + 1e-3)*dr*t*hh*.9; transformed.y -= dr*t*hh*.7;
           if (hh < .004) transformed = vec3(0., -9999., 0.);
-          vF = vec3(0.); if (hh > .004) { const vec2 G = vec2(10240., 7680.); vec3 f = tonung(textureLod(uOrtho, (aI.xz - WELT0)/G, 2.6).rgb); vec4 a = textureLod(uDetail, vec3(aI.xz*.019, ${RAUSCH}.), 0.), b = textureLod(uDetail, vec3(aI.xz*.0041 + .3, ${RAUSCH}.), 0.); int k = clamp(kl, 0, 13); float vv = clamp(.5 + uM[k].w*((b.x - .5)*1.1 + (a.z - .5)*.8) + (fract(zu*91.7) - .5)*.7, 0., 1.); vF = mix(k == 2 ? mix(uA[13], uB[2], vv) : mix(uA[k], uB[k], vv), f, uK[k].z)*(.9 + .2*b.z)*mix(.62, 1.16 + .3*fract(zu*53.1), t); }`);
+          vF = vec3(0.); if (hh > .004) { const vec2 G = vec2(10240., 7680.); vec3 f = tonung(textureLod(uOrtho, (aI.xz - WELT0)/G, 2.6).rgb); vec4 a = textureLod(uDetail, vec3(aI.xz*.019, ${RAUSCH}.), 0.), b = textureLod(uDetail, vec3(aI.xz*.0041 + .3, ${RAUSCH}.), 0.); int k = clamp(kl, 0, 13); float vv = clamp(.5 + uM[k].w*((b.x - .5)*1.1 + (a.z - .5)*.8) + (fract(zu*91.7) - .5)*.7, 0., 1.); vF = mix(k == 2 ? mix(uA[13], uB[2], vv) : mix(uA[k], uB[k], vv), f*vec3(.9, 1.03, .84), uK[k].z)*(.9 + .2*b.z)*mix(.62, 1.16 + .3*fract(zu*53.1), t); }`);
       q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\n' + kopf).replace('#include <map_fragment>', 'diffuseColor.rgb = vF;').replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;'); };
     const m = this.halme = new THREE.Mesh(g, mat); m.name = 'halme'; m.frustumCulled = false; m.receiveShadow = true; m.raycast = () => {}; this.ctx.scene.add(m);
     this.halmZ = new Array(R * R).fill(null); this.halmM = M; this.halmR = R; this.halmAlt = false;

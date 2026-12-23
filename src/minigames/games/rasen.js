@@ -24,6 +24,7 @@ export default {
   async load(g) {
     const s = g.s, { ctx } = g, w = ctx.world, G = s.G = new THREE.Group(); G.position.set(ORT.x, 0, ORT.z); G.rotation.y = ORT.rot; g.add(G); s.eigen = [];
     s.y = (u, v) => { const p = welt(u, v); return w.height(p.x, p.z) + .06; }; s.V = (u, y, v) => { const p = welt(u, v); return { x: p.x, y, z: p.z }; };
+    for (const u of [-28, -14, 0, 14, 28]) for (const v of [-15, 0, 15]) { const p = welt(u, v), f = ctx.vegetation?.clear?.(p.x, p.z, 10.5); if (f) g.off.push(f); } // Wildwuchs vom Platz
     const letzte = ctx.save.get('rasen.motiv', -1), nr = ctx.query.has('motiv') ? +ctx.query.get('motiv') : (letzte + 1) % MOTIVE.length; ctx.save.set('rasen.motiv', nr); s.motiv = MOTIVE[nr];
     s.feld = new Feld({ rot: ORT.rot, hoehe: s.y, motiv: s.motiv, quality: ctx.quality, zufall: () => g.rnd() }); G.add(s.feld.group);
     const eig = (o) => { s.eigen.push(o); G.add(o); return o; };
@@ -44,10 +45,10 @@ export default {
     s.schiri = P({ seed: 90, outfit: 'sport', color: '#1a1a1c', hat: false }, -4, FH / 2 + 3.4, 0, 'arms'); s.amt = P({ seed: 41, outfit: 'anzug', female: true, glasses: true, color: '#3f7d58' }, -9, -FH / 2 - 3.4, PI, 'hips');
     s.spieler = [P({ seed: 7, outfit: 'sport', color: '#2f8f4e' }, 6, FH / 2 + 3.6, .3, 'balance'), P({ seed: 19, outfit: 'sport', color: '#2f8f4e' }, 8.6, FH / 2 + 3.2, -.2, 'dance')]; s.gaeste = [s.schiri, s.amt, ...s.spieler];
     // Teilchen, Zahlen, Anzeige
-    s.gras = new Partikel(620, new THREE.TetrahedronGeometry(1), new THREE.MeshLambertMaterial(), (x, z) => s.bodenY ?? -99); s.wasser = new Partikel(520, new THREE.SphereGeometry(1, 6, 4), new THREE.MeshStandardMaterial({ color: '#dff2fa', roughness: .1, transparent: true, opacity: .75 })); G.add(s.gras.m, s.wasser.m); s.rufe = new Rufe(g); s.bodenY = s.y(0, 0);
+    s.gras = new Partikel(620, new THREE.TetrahedronGeometry(1).scale(.42, 1.35, .3), new THREE.MeshLambertMaterial(), (x, z) => s.bodenY ?? -99); s.wasser = new Partikel(520, new THREE.SphereGeometry(1, 6, 4), new THREE.MeshStandardMaterial({ color: '#dff2fa', roughness: .1, transparent: true, opacity: .75 })); G.add(s.gras.m, s.wasser.m); s.rufe = new Rufe(g); s.bodenY = s.y(0, 0);
     this.anzeige(g); Object.assign(s, { u: START.u, v: START.v, h: START.h, vu: 0, vv: 0, w: 0, lk: 0, hy: 0, vy: 0, heb: 0, tank: 1, mult: 1, kt: 0, km: 0, frisch: 0, p: 0, drift: 0, boost: 0, nassT: 0, stoss: 0, laerm: 0, wachT: 0, phase: 'start', rollA: 0, maulT: 7, welle: 0, funde: 0, tore_: 0, aus: 0, kante: 0, blumT: 0, nick: 0, hist: [] });
     s.motor = ctx.audio.engine?.('tractor'); s.motor?.setVolume?.(.55); ctx.audio.register?.('rasen_schnitt', schnittTon); s.schnitt = g.loop('rasen_schnitt', { vol: 0 });
-    this.stelle(s); this.kamera(g, true); s.feld.update(0, ctx.camera);
+    this.stelle(s); this.kamera(g, true);
   },
 
   start(g) {
@@ -79,7 +80,7 @@ export default {
   update(g, dt) {
     const s = g.s; if (s.phase === 'spiel') { this.fahren(g, dt); this.maulwuerfe(g, dt); this.sprenger(g, dt); this.platzwart(g, dt); this.ballspiel(g, dt); this.tanken(g, dt); this.ansagen(g, dt); if (s.feld.gemaeht > s.feld.soll * .985) { const r = g.left; s.fruh = Math.round(r); g.left = null; g.hud('time', null); this.schluss(g); } }
     else if (s.phase === 'ende') this.ende(g, dt);
-    for (const p of s.gaeste) p.update(dt); s.wart.update(dt); s.fahrer.update(dt); s.gras.update(dt); s.wasser.update(dt); s.rufe.update(dt); this.kamera(g); s.feld.update(dt, g.ctx.camera, .8); if ((s.kT -= dt) < 0) { s.kT = .12; this.karte(g); s.feld.trocknen(5); } if (s.phase === 'spiel') this.hud(g);
+    for (const p of s.gaeste) p.update(dt); s.wart.update(dt); s.fahrer.update(dt); s.gras.update(dt); s.wasser.update(dt); s.rufe.update(dt); this.kamera(g); if ((s.kT -= dt) < 0) { s.kT = .12; this.karte(g); s.feld.trocknen(5); } if (s.phase === 'spiel') this.hud(g);
   },
 
   fahren(g, dt) {
@@ -191,6 +192,7 @@ export default {
       if (s.phase !== 'ende') { const v = hypot(s.vu, s.vv); S.h += wrap(s.h - S.h) * (1 - Math.exp(-(s.drift > 0 ? 3.2 : 5.2) * dt)); S.u = damp(S.u, s.u, 16, dt); S.v = damp(S.v, s.v, 16, dt); S.r = damp(S.r ?? 6.4, 6.3 + v * .09 + (s.boost > 0 ? .7 : 0), 4, dt); const y = s.bodenY, a = S.u + sin(S.h) * S.r, b = S.v + cos(S.h) * S.r, q = s.V(a, y + 4.1 + s.hy * .4, b), k = s.V(S.u - sin(S.h) * 4.6, y + .5 + s.hy * .5, S.v - cos(S.h) * 4.6); p.set(q.x, q.y, q.z); l.set(k.x, k.y, k.z); c.position.copy(p); c.up.set(0, 1, 0); c.lookAt(l); S.f = damp(S.f, 58 + v * .7 + (s.boost > 0 ? 6 : 0), 5, dt); S.p0 = null; }
       else { const t = s.et, k = ss(0, 2.4, t), y = s.bodenY; if (!S.p0) { S.p0 = c.position.clone(); S.q0 = c.quaternion.clone(); S.f0 = c.fov; S.q1 = new THREE.Quaternion(); S.m = new THREE.Matrix4(); } const dr = t * .35, e = s.V(sin(dr * .3) * 3 - 3.5, y + 44 + dr, 14), z = s.V(-3.5, y, 1.5); p.set(e.x, e.y, e.z); l.set(z.x, z.y, z.z); up.set(0, 1, 0); S.m.lookAt(p, l, up); S.q1.setFromRotationMatrix(S.m); c.position.lerpVectors(S.p0, p, k); c.position.y += sin(k * PI) * 4; c.quaternion.slerpQuaternions(S.q0, S.q1, ss(0, .85, k)); S.f = mix(S.f0, 52, k); }
       if (abs(c.fov - S.f) > .05) { c.fov = S.f; c.updateProjectionMatrix(); }
+      c.updateMatrixWorld(); s.feld?.update(dt, c, .8); // nach der Kamera: Halme genau für diesen Blick
     });
   },
   schluss(g) {

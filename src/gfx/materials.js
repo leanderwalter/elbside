@@ -22,8 +22,8 @@ const BASE = { asphalt: ['#5b5d5f', .95], cobble: ['#8b857b', .88], paving: ['#a
 const E = ['rauh', 'putz', 'ziegel', 'quader', 'bruchstein', 'biber', 'schiefer', 'kopfstein', 'platten', 'asphalt', 'beton', 'bretter', 'maser', 'blech', 'gewebe', 'kies', 'halme', 'wellen', 'borke'];
 const M = {
   asphalt: ['asphalt', 2, 2, .5, 1, '#3c3d3f', .5, .5, .3, .3, 0], cobble: ['kopfstein', 1.7, 1.7, 1.3, 1, '#5d564b', .85, .5, .3, .35, 0], paving: ['platten', 2.4, 2.4, .7, 1, '#6b655a', .7, .5, .28, .25, 0],
-  plaster: ['putz', 2.6, 2.6, .45, 1, '#8d8473', .0, .8, .34, .1, 0], brick: ['ziegel', 2, 2, .9, 1, '#b5a893', .85, .8, .3, .1, 0], sandstone: ['quader', 2.4, 2.4, .7, 1, '#9a8763', .7, .8, .36, .1, 0],
-  concrete: ['beton', 3, 3, .4, 1, '#77756f', .4, .7, .36, .15, 0], rooftile: ['biber', 1.44, 1.12, 1.25, 1, '#4a2a20', .5, .985, .42, .15, 0], slate: ['schiefer', 1.6, 1.4, .8, 1, '#23272b', .5, .985, .34, .35, 0],
+  plaster: ['putz', 2.6, 2.6, .45, 1, '#8d8473', .0, .8, .26, .1, 0], brick: ['ziegel', 2, 2, .9, 1, '#b5a893', .85, .8, .3, .1, 0], sandstone: ['quader', 2.4, 2.4, .7, 1, '#9a8763', .7, .8, .3, .1, 0],
+  concrete: ['beton', 3, 3, .4, 1, '#77756f', .4, .7, .3, .15, 0], rooftile: ['biber', 1.44, 1.12, 1.25, 1, '#4a2a20', .5, .985, .42, .15, 0], slate: ['schiefer', 1.6, 1.4, .8, 1, '#23272b', .5, .985, .34, .35, 0],
   copper: ['blech', 2.2, 3, .3, 1, '#4d4636', .55, .985, .42, .2, 0], wood: ['bretter', 1.6, 2.4, .8, 1, '#2b1e13', .6, .8, .26, .12, 1], darkwood: ['maser', 1.1, 2.2, .8, 1, '#20160e', .4, .8, .24, .12, 1],
   metal: ['blech', 1.6, 2.4, .2, .6, '#6b6d6e', .2, .8, .14, .3, 1], rust: ['rauh', 1.4, 1.4, .7, 1, '#46291b', .8, .8, .5, .25, 1], bronze: ['blech', 1, 1.4, .3, .8, '#4a5a48', .5, .8, .2, .3, 1],
   grass: ['halme', 1.6, 1.6, .8, 1, '#3f5a28', .5, .4, .45, 0, 0], dirt: ['kies', 2.6, 2.6, .5, .7, '#5f4c38', .4, .4, .45, .1, 0], sand: ['rauh', 1.8, 1.8, .5, .6, '#c0ab78', .3, .4, .22, 0, 0], gravel: ['kies', 1.3, 1.3, 1.2, 1, '#6a6455', .7, .4, .24, .1, 0],
@@ -65,14 +65,14 @@ vec4 wTex = vec4( .5, .5, .5, 1. ); vec2 wDx, wDy;
 if ( wAn > .5 ) {
 	vec3 n = normalize( vWN ), px = dFdx( vWP ), py = dFdy( vWP ); vec2 uv;
 	if ( abs( n.y ) > wB.z ) { uv = vWP.xz; wDx = px.xz; wDy = py.xz; }
-	else { // Wand oder Dach: u waagerecht (Richtung auf 11,25° gerundet, damit runde Türme ruhig bleiben), v in Fallrichtung
-		float a = floor( atan( n.x, n.z ) * 5.09296 + .5 ) / 5.09296; vec2 t = vec2( cos( a ), - sin( a ) ); float s = 1. / max( length( n.xz ), .2 );
+	else { // Wand oder Dach: u waagerecht (Richtung auf 45° gerundet: höchstens 8 % gestaucht, runde Türme bekommen nur acht Nähte), v in Fallrichtung
+		float a = floor( atan( n.x, n.z ) * 1.27324 + .5 ) / 1.27324; vec2 t = vec2( cos( a ), - sin( a ) ); float s = 1. / max( length( n.xz ), .2 );
 		uv = vec2( dot( vWP.xz, t ), vWP.y * s ); wDx = vec2( dot( px.xz, t ), px.y * s ); wDy = vec2( dot( py.xz, t ), py.y * s );
 	}
 	if ( wC.y > .5 ) { uv = uv.yx; wDx = wDx.yx; wDy = wDy.yx; }
 	vec2 k = wA.yz; wTex = textureGrad( wDetail, vec3( uv * k + wC.z * welt[ 5 ].w, wA.x ), wDx * k, wDy * k );
 	if ( wC.z > 0. ) wTex = ( wTex + textureGrad( wDetail, vec3( uv.yx * k * .7 - wC.z * .8 * welt[ 5 ].w, wA.x ), wDx.yx * k, wDy.yx * k ) ) * .5;
-	const mat3x2 F = mat3x2( .083, 0., .061, - .047, 0., .083 ); vec4 g = textureGrad( wDetail, vec3( F * vWP + .37, 0. ), F * px, F * py ); // grobe Flecken: stetig über alle Kanten
+	const mat3x2 F = mat3x2( .083, 0., .011, .008, 0., .083 ); vec4 g = textureGrad( wDetail, vec3( F * vWP + .37, 0. ), F * px, F * py ); // grobe Flecken: stetig über alle Kanten, an Wänden zu Laufspuren gestreckt
 	vec3 c = mix( diffuseColor.rgb, wJ.rgb * mix( vec3( 1. ), diffuseColor.rgb / max( max( diffuse.r, max( diffuse.g, diffuse.b ) ), .02 ), .35 ), ( 1. - wTex.a ) * wJ.a );
 	c *= mix( 1., wTex.r * 2., wB.y ); float f = ( g.r - .5 ) * 2. * wB.w; c *= 1. + f; c *= 1. + ( g.a - .5 ) * wB.w * vec3( .32, .02, - .3 );
 	diffuseColor.rgb = c;

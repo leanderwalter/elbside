@@ -1,0 +1,76 @@
+// Plätze suchen für die Schwalbe: wo sie neben dir halten kann, wo Leute am Straßenrand stehen. Nur Rechnen mit ctx.world, kein Bild (läuft auch in Node).
+//
+// stellplatz(ctx, {x, y, z, blick, belegt?}) -> {x, y, z, h, art: 'neben' | 'unten' | 'strasse', d} | null   ebene, freie, trockene Stelle, nicht auf Schienen
+// anlauf(ctx, platz, p) -> {x, y, z, m} | null        freie Gerade, auf der sie heranrollen kann
+// randplatz(ctx, x, z, {max, seite}) -> {x, y, z, h, sx, sz, weg} | null   Platz am Straßenrand; h schaut zur Straße, (sx, sz) = Haltepunkt auf der Straße
+// gleisNah(world, x, z) -> Abstand zum nächsten Gleis in Metern (höchstens 32)
+const { sin, cos, abs, max, min, hypot, atan2, PI } = Math, TAU = PI * 2;
+const dreh = (a) => atan2(sin(a), cos(a));
+
+// ---------------------------------------------------------------- Gleise
+const GLEIS = new WeakMap(), zk = (i, j) => i * 73856093 ^ j * 19349663;
+function gleise(w) {
+  let g = GLEIS.get(w); if (g) return g; g = new Map(); GLEIS.set(w, g);
+  for (const l of w.rail?.lines ?? []) { const p = l.p; for (let k = 3; k + 2 < p.length; k += 3) { const s = [p[k - 3], p[k - 1], p[k], p[k + 2]]; for (let i = Math.floor(min(s[0], s[2]) / 32); i <= Math.floor(max(s[0], s[2]) / 32); i++) for (let j = Math.floor(min(s[1], s[3]) / 32); j <= Math.floor(max(s[1], s[3]) / 32); j++) { const q = zk(i, j); if (!g.has(q)) g.set(q, []); g.get(q).push(s); } } }
+  return g;
+}
+export function gleisNah(w, x, z) {
+  const g = gleise(w), a = Math.floor(x / 32), b = Math.floor(z / 32); let m = 32;
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const s of g.get(zk(a + i, b + j)) ?? []) { const ex = s[2] - s[0], ez = s[3] - s[1], t = max(0, min(1, ((x - s[0]) * ex + (z - s[1]) * ez) / (ex * ex + ez * ez || 1))), d = hypot(x - s[0] - ex * t, z - s[1] - ez * t); if (d < m) m = d; }
+  return m;
+}
+
+// ---------------------------------------------------------------- Prüfen
+/** Passt sie hier hin? -> {y} oder null. yv = Höhe, von der aus gesucht wird, stufe = erlaubter Schritt nach oben */
+export function passt(ctx, x, z, h, yv, stufe = .6) {
+  const w = ctx.world, y = w.ground(x, z, yv, stufe).y, fx = -sin(h), fz = -cos(h);
+  let lo = y, hi = y; for (const [a, b] of [[.62, 0], [-.62, 0], [0, .45], [0, -.45], [.95, .3], [-.95, -.3]]) { const q = w.ground(x + fx * a - fz * b, z + fz * a + fx * b, y, .45).y; lo = min(lo, q); hi = max(hi, q); }
+  if (hi - lo > .3) return null; if (nass(w, x, z, y) || nass(w, x + fx * 1.2, z + fz * 1.2, y) || nass(w, x - fx * 1.2, z - fz * 1.2, y)) return null;
+  for (const a of [0, .6, -.6]) if (w.collideCircle(x + fx * a, z + fz * a, .5, y, 1.3, .32).hit) return null;
+  if (gleisNah(w, x, z) < 2.6) return null; return { y };
+}
+const nass = (w, x, z, y) => { const l = w.waterLevel(x, z); return l != null && y < l + .12; };
+/** Weg frei von a nach b (Fußgängerbreite r)? */
+export function frei(ctx, ax, ay, az, bx, bz, r = .3) {
+  const w = ctx.world, L = hypot(bx - ax, bz - az), n = max(1, Math.ceil(L / .7)); let y = ay;
+  for (let i = 1; i <= n; i++) { const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n, g = w.ground(x, z, y, .6).y; if (y - g > 1.2) return false; y = g; if (nass(w, x, z, y) || w.collideCircle(x, z, r, y, 1.4, .5).hit) return false; } return true;
+}
+
+// ---------------------------------------------------------------- Neben dem Spieler
+const RINGE = [2.8, 3.4, 4.2, 5.4, 7, 9, 12, 16, 21, 28, 38, 50];
+export function stellplatz(ctx, { x, y, z, blick = 0, belegt = null }) {
+  const w = ctx.world, boden = w.ground(x, z, y + .3, .6).y, oben = y - w.height(x, z) > 6 && !(abs(y - boden) < .8 && w.ground(x, z, y + .3, .6).kind === 'bridge'); // auf dem Turm, am Schirm: unten suchen
+  const y0 = oben ? w.height(x, z) : boden; let best = null, bis = 1e9;
+  for (const r of RINGE) {
+    if (r > bis) break;
+    for (let i = 0; i < 16; i++) {
+      const a = i / 16 * TAU + r, X = x + cos(a) * r, Z = z + sin(a) * r, vor = cos(abs(dreh(atan2(-(X - x), -(Z - z)) - blick)) - .95), grob = r * .5 - vor * 1.3 - 1.4; if (best && grob >= best.s) continue; // kann nicht mehr gewinnen
+      if (w.buildingAt(X, Z)) continue; const yv = oben ? w.height(X, Z) + .5 : y0 + min(3, r * .16), yb = w.ground(X, Z, yv, oben ? .8 : .6).y; if (!oben && abs(yb - y0) > max(.7, r * .2) || nass(w, X, Z, yb) || w.collideCircle(X, Z, .5, yb, 1.3, .32).hit || belegt?.(X, Z)) continue;
+      const e = w.roads?.nearest(X, Z, 9, (q) => q.c !== 10 && !(q.br && !q.y)), auf = !!e && e.dist < e.edge.w / 2 + .6, breit = auf && e.edge.c <= 3 ? max(0, e.edge.w / 2 - e.dist - 1.4) : 0; // nicht mitten auf die Hauptstraße
+      const s = grob + 1.4 - (auf ? 1.4 : 0) + breit * .8 + (auf && e.edge.c <= 1 ? 2 : 0); if (best && s >= best.s) continue;
+      let h = auf ? e.heading : blick; if (abs(dreh(h - blick)) > PI / 2) h += PI; // am Weg ausrichten, Blick wie der Spieler
+      const p = passt(ctx, X, Z, h, yv, oben ? .8 : .6); if (!p || r < 13 && !oben && !frei(ctx, x, y0, z, X, Z)) continue;
+      best = { x: X, y: p.y, z: Z, h: dreh(h), s, d: r, art: oben ? 'unten' : 'neben', auf }; bis = min(bis, r * 1.5 + 1);
+    }
+  }
+  if (best) return best;
+  for (const R of [120, 300, 700]) { const e = w.roads?.nearest(x, z, R, (q) => q.c >= 3 && q.c <= 9 && !q.br); if (!e) continue; for (let d = 0; d <= 60; d += 4) for (const s of [1, -1]) { const q = w.roads.at(e.edge, max(0, min(e.edge.len, e.s + d * s))), o = max(0, e.edge.w / 2 - .7), X = q.x + cos(q.heading) * o, Z = q.z - sin(q.heading) * o, p = passt(ctx, X, Z, q.heading, w.height(X, Z) + .4, .6); if (p && !belegt?.(X, Z)) return { x: X, y: p.y, z: Z, h: q.heading, d: hypot(X - x, Z - z), art: 'strasse' }; } }
+  return null;
+}
+/** freie Gerade hinter dem Platz: Startpunkt zum Heranrollen, höchstens max Meter entfernt; p = Spieler, dem sie nicht über die Füße fährt */
+export function anlauf(ctx, q, p, lang = 8) {
+  const w = ctx.world, fx = -sin(q.h), fz = -cos(q.h); let y = q.y, m = 0;
+  for (let s = .8; s <= lang; s += .8) { const x = q.x - fx * s, z = q.z - fz * s, g = w.ground(x, z, y, .3).y; if (abs(g - y) > .09 || w.collideCircle(x, z, .5, g, 1.3, .25).hit || nass(w, x, z, g) || hypot(x - p.x, z - p.z) < 1.3 || gleisNah(w, x, z) < 2.2) break; y = g; m = s; }
+  return m >= 3.2 ? { x: q.x - fx * m, y, z: q.z - fz * m, m } : null;
+}
+
+// ---------------------------------------------------------------- Am Straßenrand
+const STEH = (e) => e.c >= 1 && e.c <= 9 && !e.br;
+export function randplatz(ctx, x, z, { max: R = 45, filter = STEH, seite = 0 } = {}) {
+  const w = ctx.world, e = w.roads.nearest(x, z, R, filter); if (!e) return null;
+  for (let d = 0; d <= 28; d += 3.5) for (const v of d ? [1, -1] : [1]) {
+    const s = e.s + d * v; if (s < 0 || s > e.edge.len) continue; const q = w.roads.at(e.edge, s), rx = cos(q.heading), rz = -sin(q.heading), sg = seite || (((x - q.x) * rx + (z - q.z) * rz) >= 0 ? 1 : -1);
+    for (const g of [sg, -sg]) for (const o of e.edge.w > 4.5 ? [.55, 1, -.6] : [.7, 1.2, .1]) { const a = e.edge.w / 2 + o, X = q.x + rx * a * g, Z = q.z + rz * a * g, y = w.ground(X, Z, w.height(X, Z) + .3, .5).y; if (w.buildingAt(X, Z) || w.collideCircle(X, Z, .34, y, 1.7, .3).hit || nass(w, X, Z, y) || gleisNah(w, X, Z) < 2.8) continue;
+      const i = max(.6, e.edge.w / 2 - 1.1); return { x: X, y, z: Z, h: atan2(rx * g, rz * g), sx: q.x + rx * i * g, sz: q.z + rz * i * g, weg: e.edge, heading: q.heading, seite: g }; }
+  } return null;
+}

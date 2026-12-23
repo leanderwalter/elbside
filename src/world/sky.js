@@ -30,8 +30,8 @@ const NAMEN = ['zen', 'mitte', 'rand', 'gegen', 'sonne', 'wolke', 'himmel', 'bod
 
 // Wetterlagen: Bedeckung, Dichte, Schleier, Dicke der Wolken (m), Dunst (log), Sonne, Himmelslicht, Grau, Dunkelheit der Wolken, Regen, Schnee, Wind, Bodennebel, Wolkenschatten
 const WETTER = {
-  clear: { cov: .36, dens: 1, cir: .55, dick: 1000, dunst: 1, sonne: 1, amb: 1, grau: 0, dunkel: 0, regen: 0, schnee: 0, wind: 2.6, boden: 0, ws: .55 },
-  cloudy: { cov: .66, dens: 1.1, cir: .7, dick: 1500, dunst: 1.25, sonne: .72, amb: 1.04, grau: .3, dunkel: .12, regen: 0, schnee: 0, wind: 4.6, boden: 0, ws: .72 },
+  clear: { cov: .37, dens: 1, cir: .42, dick: 1000, dunst: 1, sonne: 1, amb: 1, grau: 0, dunkel: 0, regen: 0, schnee: 0, wind: 2.6, boden: 0, ws: .55 },
+  cloudy: { cov: .66, dens: 1.1, cir: .5, dick: 1500, dunst: 1.25, sonne: .72, amb: 1.04, grau: .3, dunkel: .12, regen: 0, schnee: 0, wind: 4.6, boden: 0, ws: .72 },
   rain: { cov: 1.02, dens: .9, cir: 0, dick: 1700, dunst: 3.4, sonne: .16, amb: 1.0, grau: .86, dunkel: .36, regen: .75, schnee: 0, wind: 6, boden: .12, ws: 0 },
   storm: { cov: 1.12, dens: 1.5, cir: 0, dick: 2600, dunst: 4.2, sonne: .07, amb: .62, grau: .93, dunkel: .68, regen: 1, schnee: 0, wind: 13, boden: 0, ws: 0 },
   fog: { cov: .8, dens: .6, cir: 0, dick: 900, dunst: 42, sonne: .28, amb: 1.0, grau: .72, dunkel: .08, regen: 0, schnee: 0, wind: .8, boden: 1, ws: 0 },

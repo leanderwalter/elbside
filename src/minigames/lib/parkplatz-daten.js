@@ -12,7 +12,7 @@ export const LEVEL = [
   { name: 'Schlussverkauf', min: 16, stunde: 17, text: 'Alles muss raus. Nur du kommst nicht raus.', brett: 'LMEEEJLMBBBJAAF..DIIF..DH.F.CCH.GGKK' },
   { name: 'Speditionstreffen', min: 18, stunde: 18.2, text: 'Fünf Große, die sich alle nur kurz hingestellt haben.', brett: '.HHHMJEEKKMJAAL.MDC.LB.DCGFB.DCGFBII' },
   { name: 'Wasserrohrbruch', min: 22, stunde: 19.4, text: 'Unten ist es nass. Oben ist es voll.', brett: 'BJJGGGB.IIICAAH..C..HKFFEEEK...#DD..' },
-  { name: 'Luthers Hochzeit, Samstag', min: 30, stunde: 20.6, text: 'Die ganze Welt ist zu Gast. Und sie ist mit dem Auto da.', brett: 'FFFDDGKKHHHGAAMI....MICCE.JJL.EBBBL.' },
+  { name: 'Luthers Hochzeit', min: 30, stunde: 20.6, text: 'Samstag, 20 Uhr. Die ganze Welt ist zu Gast. Mit dem Auto.', brett: 'FFFDDGKKHHHGAAMI....MICCE.JJL.EBBBL.' },
 ];
 /** Prüft jedes Brett mit dem Löser: [{ name, soll, ist, ok }] */
 export const pruefe = () => LEVEL.map((l) => { const w = loese(lies(l.brett)); return { name: l.name, soll: l.min, ist: w?.length ?? null, ok: w?.length === l.min && l.brett.length === 36 }; });

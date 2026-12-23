@@ -12,8 +12,10 @@ const OFF = [[0, 0], [.26, 0], [-.26, 0], [0, .24], [0, -.2]]; // Fühler um die
 export default {
   id: 'cam', yaw: 0, pitch: .2, mode: 'third', zoom: 1, follow: true, photo: null, fn: null,
   init(ctx) {
+    // ctx.photo: wahr, solange P dem Fotomodus gehört. Sonst (Minispiel, Filmszene) knipst das Telefon der Oberfläche.
+    Object.defineProperty(ctx, 'photo', { configurable: true, enumerable: false, get: () => !!this.photo || !ctx.minigames?.active && !this.fn });
     const { THREE, bus, canvas, input, query } = ctx, V = THREE.Vector3; this.ctx = ctx; this.f = new V(); this.t = new V(); this.o = new V(); this.d = new V(); this.p = new V(); this.r = new V(); this.off = new V(); this.la = new V(); this.e = new THREE.Euler(0, 0, 0, 'YXZ'); this.q = new THREE.Quaternion(); this.q2 = new THREE.Quaternion(); this.raw = { p: new V(), q: new THREE.Quaternion(), fov: 60 }; this.from = { p: new V(), q: new THREE.Quaternion(), fov: 60 }; this.blend = 0; this.blendT = 1;
-    Object.assign(this, { dist: 4, len: 4, trauma: 0, fov: ctx.settings.fov, fovSet: null, quiet: 9, turn: 0, kick: 0, eyeY: 0, bob: 0, tick: 0, holdC: 0, lvl: null, wh: [1e9, 1e9, 1e9, 1e9, 1e9], sh: .34, need: true, roll: 0 });
+    Object.assign(this, { dist: 4, len: 4, trauma: 0, fov: ctx.settings.fov, fovSet: null, quiet: 9, turn: 0, kick: 0, eyeY: 0, bob: 0, tick: 0, holdC: 0, lvl: null, gh: [], wh: [1e9, 1e9, 1e9, 1e9, 1e9], sh: .34, need: true, roll: 0 });
     canvas.addEventListener('click', () => { if (ctx.playing && !ctx.paused && !ctx.ui.isOpen?.() && !this.photo && !this.busy()) input.lock(); });
     bus.on('play', () => { if (!query.has('test') && !this.busy()) input.lock(); }); bus.on('player:teleport', () => this.snap());
     for (const n of ['player:enter', 'player:exit']) bus.on(n, () => { if (!this.fn) { this.off.copy(this.f).sub(this.target()); this.f.copy(this.t); if (this.off.lengthSq() > 900) this.off.set(0, 0, 0); this.quiet = Math.max(this.quiet, .6); this.vh = ctx.player.heading; } });
@@ -23,7 +25,7 @@ export default {
   busy() { const { minigames, player } = this.ctx; return !!(minigames?.active && (this.fn || player.locked)); },
   override(fn, o = {}) {
     const c = this.ctx.camera, had = this.fn; if (!fn && !had) return; const s = this.from; s.p.copy(c.position); s.q.copy(c.quaternion); s.fov = c.fov;
-    if (fn && !had) { this.raw.p.copy(c.position); this.raw.q.copy(c.quaternion); this.raw.fov = this.fovSet ?? this.ctx.settings.fov; } this.fn = fn || null; const b = o.blend ?? (fn ? had ? 0 : .5 : .6); this.blend = b > 0 ? 1 : 0; this.blendT = Math.max(.01, b); this.cutTest = true; if (!fn) { this.snap(true); }
+    if (fn && !had) { this.raw.p.copy(c.position); this.raw.q.copy(c.quaternion); this.raw.fov = this.fovSet ?? this.ctx.settings.fov; } this.fn = fn || null; const b = o.blend ?? (fn ? had ? 0 : .5 : .6); this.blend = b > 0 ? 1 : 0; this.blendT = Math.max(.01, b); this.cutTest = true; if (!fn) { c.up.set(0, 1, 0); this.snap(true); }
   },
   shake(s = .3) { this.trauma = Math.min(1, Math.max(this.trauma, s * .35) + s * .75); },
   setFov(f) { this.fovSet = f ?? null; },
@@ -104,7 +106,7 @@ export default {
   /** nie unter Gelände oder Wasserspiegel */
   floor(c, world) { const p = c.position, h = world.height(p.x, p.z) + .3; if (p.y < h) p.y = h; if (this.tick % 4 === 0 || this.lx == null || Math.abs(this.lx - p.x) + Math.abs(this.lz - p.z) > 3) { this.lx = p.x; this.lz = p.z; this.lvl = waterAt(world, p.x, p.z); } if (this.lvl != null && p.y < this.lvl + .28) p.y = this.lvl + .28; },
   /** Strahl gegen Welt; dünne Pfosten und Fahrzeuge zählen nicht. -> Abstand oder null */
-  cast(o, d, max) { const { world, player } = this.ctx; let skip, r; for (let i = 0; i < 4; i++) { r = world.raycast(o, d, max, { skip }); const c = r?.collider; if (!c) return r ? r.dist : null; if (!thin(c) && c.kind !== 'vehicle' && c.data !== player.vehicle) return r.dist; if (skip) return null; skip = c; } return null; },
+  cast(o, d, max) { const { world, player } = this.ctx, G = this.gh; let r = null, res = null; for (let i = 0; i < 6; i++) { r = world.raycast(o, d, max); const c = r?.collider; if (!r) break; if (!c || !thin(c) && c.kind !== 'vehicle' && (!player.vehicle || c.data !== player.vehicle && c.vehicle !== player.vehicle)) { res = r.dist; break; } c.ghost = true; G.push(c); } while (G.length) G.pop().ghost = false; return res; },
   /** steckt der Strahl in einem Körper (Dach, Brückendeck von unten)? -> freie Länge */
   solid(o, d, L) {
     const { world } = this.ctx, n = Math.min(10, Math.ceil(L / .8)); for (let i = 1; i <= n; i++) { const s = L * i / n; if (this.inside(world, o, d, s)) { let a = L * (i - 1) / n, b = s; for (let k = 0; k < 4; k++) { const m = (a + b) / 2; if (this.inside(world, o, d, m)) b = m; else a = m; } return Math.max(.03, a - .25); } } return L;
@@ -126,9 +128,9 @@ export default {
   /** Bild sofort zeichnen und als PNG sichern */
   snapPhoto() {
     const { ctx } = this, { renderer, canvas, scene, camera, audio } = ctx; camera.updateMatrixWorld(); if (ctx.render) ctx.render(0); else renderer.render(scene, camera); const n = `elbside-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.png`;
-    canvas.toBlob((b) => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); this.lastPhoto = { name: n, size: b.size }; }, 'image/png'); audio.play('click', { vol: .8, rate: .6 });
-    const f = document.createElement('div'); f.style.cssText = 'position:fixed;inset:0;z-index:11;background:#fff;opacity:.75;transition:opacity .35s;pointer-events:none'; document.body.append(f); requestAnimationFrame(() => { f.style.opacity = 0; }); setTimeout(() => f.remove(), 420); const h = this.hint; if (h) { h.textContent = ctx.t({ de: 'Im Kasten. Liegt bei deinen Downloads.' }); } ctx.bus.emit('photo', { x: ctx.player.pos.x, z: ctx.player.pos.z, yaw: this.photo?.yaw });
+    canvas.toBlob((b) => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); this.lastPhoto = { name: n, size: b.size }; }, 'image/png'); try { ctx.ui?.foto?.(); } catch (e) { console.warn('[cam] Telefonfoto', e); } audio.play('click', { vol: .8, rate: .6 });
+    const f = document.createElement('div'); f.style.cssText = 'position:fixed;inset:0;z-index:11;background:#fff;opacity:.75;transition:opacity .35s;pointer-events:none'; document.body.append(f); requestAnimationFrame(() => { f.style.opacity = 0; }); setTimeout(() => f.remove(), 420); const h = this.hint; if (h) { h.textContent = ctx.t({ de: 'Im Kasten. Liegt bei deinen Downloads und im Telefon.' }); } ctx.bus.emit('photo', { x: ctx.player.pos.x, z: ctx.player.pos.z, yaw: this.photo?.yaw });
   },
 };
 /** dünne Körper (Baumstamm, Laterne, Poller, Zaunpfahl) verdecken nichts Wichtiges */
-function thin(c) { if (c.type === 'circle') return c.r < .6; const b = c.bb; return b[2] - b[0] < .7 && b[3] - b[1] < .7 || c.thin || c.y1 - c.y0 < .9; }
+function thin(c) { if (c.type === 'circle') return c.r < .75; const b = c.bb; return b[2] - b[0] < .7 && b[3] - b[1] < .7 || c.thin || c.y1 - c.y0 < .9; }

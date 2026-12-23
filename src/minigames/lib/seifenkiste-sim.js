@@ -2,8 +2,8 @@
 import { START, ZIEL, HEU, GRABEN, SEIFE, DINGE, HUEHNER, SPRUNG } from './seifenkiste-strecke.js';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, DT = 1 / 120, GS = 30, G = 11.5;
 export const GEGNER = [
-  { id: 'fass', name: 'Kuckucksbräu', tempo: .985, mut: .5, schub: .8 }, { id: 'wanne', name: 'Wanne 7', tempo: .955, mut: .3, schub: .95 }, { id: 'turm', name: 'St. Marien mobil', tempo: 1.02, mut: .75, schub: .7 },
-  { id: 'schwan', name: 'Martins Rache', tempo: 1.0, mut: .9, schub: .85 }, { id: 'presse', name: 'Druckerei Krüger', tempo: .93, mut: .2, schub: .75 },
+  { id: 'fass', name: 'Kuckucksbräu', tempo: .97, mut: .5, schub: .8 }, { id: 'wanne', name: 'Wanne 7', tempo: .925, mut: .3, schub: .95 }, { id: 'turm', name: 'St. Marien mobil', tempo: .995, mut: .75, schub: .7 },
+  { id: 'schwan', name: 'Martins Rache', tempo: .985, mut: .9, schub: .85 }, { id: 'presse', name: 'Druckerei Krüger', tempo: .925, mut: .2, schub: .75 },
 ];
 /** Takt der Schritte beim Anschieben: Pendel -1..1, Tritt bei ±1 */
 export const takt = (n) => Math.max(.205, .43 - n * .022);
@@ -40,7 +40,7 @@ export class Rennen {
     c.seife = false; if (!c.luft) for (const z of SEIFE) if (s > z[0] && s < z[1] && Math.abs(c.d - T.seifeD(z, s)) < 1.05) c.seife = true;
     // Windschatten
     let sog = 0; for (const o of this.k) if (o !== c && o.s > s + 1.8 && o.s < s + 13 && Math.abs(o.d - c.d) < 1.35) sog = Math.max(sog, 1 - (o.s - s - 1.8) / 14); c.sog += clamp(sog - c.sog, -h * 3, h * 1.6);
-    let a = GS * T.gefaelle(s) * (c.luft ? .6 : 1); const rand = B - .75 - Math.abs(c.d); a -= .15 + (c.seife ? -1.7 : 0) + (!c.luft && rand < .5 ? 1.5 : 0) + (c.brems ? 7.5 * c.brems * (c.seife ? .4 : 1) : 0); a -= c.v * c.v * .00134 / (c.tempo * c.tempo) * (1 - .24 * c.duck) * (1 - .38 * c.sog); if (ziel) a -= c.s > HEU - 26 ? 5 : 1.2; if (!ziel && !c.brems) a = Math.max(a, (15 - c.v) * .3); // Schwung kommt nach Pannen schnell zurück
+    let a = GS * T.gefaelle(s) * (c.luft ? .6 : 1); const rand = B - .75 - Math.abs(c.d); a -= .15 + (c.seife ? -1.7 : 0) + (!c.luft && rand < .5 ? 1.5 : 0) + (c.brems ? 7.5 * c.brems * (c.seife ? .4 : 1) : 0); a -= c.v * c.v * .00134 / (c.tempo * c.tempo) * (1 - .24 * c.duck) * (1 - .38 * c.sog); if (ziel) a = c.s > HEU - 26 ? (c.v > 13 ? -5 : (12 - c.v) * 2) : (17 - c.v) * .5; else if (!c.brems) a = Math.max(a, (15 - c.v) * .3); // Schwung kommt nach Pannen schnell zurück
     // Lenken: Haftung begrenzt, Neigung hilft
     const griff = (c.seife ? 7.2 : 12.4) * (c.wackel > .4 ? .75 : 1), l = c.lenk * (1 - .38 * c.duck) * (c.brems ? 1.2 : 1), will = l * Math.min(.1, 17 / Math.max(30, c.v * c.v)) * c.v * c.v, hang = -9 * bank * 0 + G * bank; let aq = c.luft ? will * .16 : will; const max = griff + hang * Math.sign(aq || 1), rutsch = c.luft ? 0 : Math.max(0, Math.abs(aq) - Math.max(3, max)); if (rutsch) { aq = Math.sign(aq) * Math.max(3, max); a -= rutsch * .42; } c.rutsch = rutsch + (c.brems && c.v > 6 ? 2 : 0);
     const hilf = c.luft ? 0 : (c.ich ? .5 : .5) * K * c.v; c.psi += (aq / Math.max(4, c.v) + hilf) * h - K * c.v * Math.cos(c.psi) * h; if (Math.abs(c.lenk) < .15 && !c.luft) c.psi *= Math.exp(-1.3 * h); if (c.luft) c.psi += K * c.v * h * .7; c.psi = clamp(c.psi, -.75, .75); c.v = Math.max(0, c.v + a * h);

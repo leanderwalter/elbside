@@ -1,7 +1,7 @@
 // Die fünf Aufträge von „helikopter": Orte, Lastwerte, Wind, Texte. Reine Daten.
 // von/nach: Weltkoordinaten (h = Blickrichtung). L Seil, H Öse über Unterkante, r/body Körper für Mauern, m Gewicht 0..1 (träger Hubschrauber), sail Windfläche, zone/gut/perf Abstände in m.
 // weich: Aufsetztempo ohne Schaden, stoss: Schaden je m/s darüber. podest: Name der Fläche, auf der die Last stehen muss. wind: [m/s, Böe, Richtung in rad (0 = nach Osten, π/2 = nach Süden)].
-export const START = { x: -94, z: 440, heading: -1.3 }, PAD = { x: -78, z: 448, h: -1.305 }, ZEIT = 420;
+export const START = { x: -94, z: 440, heading: -1.3 }, PAD = { x: -78, z: 448, h: -1.58 }, ZEIT = 420;
 export const AUFTRAG = [
   { id: 'laube', name: 'Gartenlaube', ziel: 'Kleingarten, Parzelle 96', ab: 'Laube', wert: 'Zustand', von: { x: -53, z: 441, h: 1.84 }, nach: { x: 213.5, z: 380.5, h: -2.8 }, L: 9, H: 6, r: 2.3, body: 3.4, m: .68, sail: .0014, zone: 5, gut: 2.4, perf: .7, weich: 2.6, stoss: 8, par: 26, stunde: 17.4, wind: [1, .4, .3], bau: '#6f9a7c', klang: 'wood',
     an: 'Hummel, hier Käthe. Die Laube kommt auf Parzelle 96. Bauhöhe ist genehmigt, Schunkeln nicht.', gutText: 'Steht. Und die Tür zeigt sogar nach vorn.', soso: 'Steht. Wind und Wetter gibt’s jetzt auch innen.', schlecht: 'Nu ja. Offene Bauweise, sagt man heute.' },

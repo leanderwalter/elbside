@@ -27,7 +27,7 @@ export class Figur {
   #neu(a) { this.stop(); return new Promise((r) => { this.auftrag = { ...a, r }; }); }
   goto(x, y, z, o = {}) { if (z == null) { z = y; y = null; } return this.#neu({ k: 'geh', x, y, z, v: o.speed, nah: o.r ?? .35 }); }
   flyTo(p, o = {}) { const l = (Array.isArray(p) ? p : [p]).map((q) => Array.isArray(q) ? { x: q[0], y: q.length > 2 ? q[1] : null, z: q.at(-1) } : q); if (this.t.lage !== 'luft') { this.#holen(); abheben(this.w, null, .8); } return this.#neu({ k: 'flug', l, i: 0, v: o.speed, land: o.land ?? true, loop: o.loop }); }
-  attack(ziel = 'player', o = {}) { return this.#neu({ k: 'angriff', ziel, zwick: o.zwick ?? o.pinch ?? true, v: o.speed, t: o.timeout ?? 14 }); }
+  attack(ziel = 'player', o = {}) { const P = this.U.ctx.player; if (ziel === P || ziel === P.object3d || ziel === P.pos) ziel = 'player'; return this.#neu({ k: 'angriff', ziel, zwick: o.zwick ?? o.pinch ?? true, v: o.speed, t: o.timeout ?? 14 }); }
   #holen() { const p = this.object3d.position, t = this.t; t.x = p.x; t.y = p.y; t.zz = p.z; t.heading = this.object3d.rotation.y; }
   #setzen() { const p = this.object3d.position, t = this.t; p.set(t.x, t.y, t.zz); this.object3d.rotation.y = t.heading; this.lz.copy(p); this.lh = t.heading; }
   /** Wasser an der Stelle: Spiegel oder null (vier Mal je Sekunde gefragt) */
@@ -51,7 +51,7 @@ export class Figur {
   dispose() { this.stop(); this.sys.figuren.delete(this); this.halter.clear(); this.h.weg(); this.object3d.removeFromParent(); }
 }
 let pTex;
-function papier() { if (!pTex) { const c = document.createElement('canvas'); c.width = 160; c.height = 112; const g = c.getContext('2d'); g.fillStyle = '#efe3c6'; g.fillRect(0, 0, 160, 112); g.fillStyle = '#2b221a'; g.font = 'bold 17px Georgia,serif'; g.fillText('96. Man soll …', 12, 24); for (let i = 0; i < 6; i++) g.fillRect(12, 36 + i * 11, i === 5 ? 62 : 134 - i * 17 % 26, 3); g.fillStyle = '#a8352a'; g.beginPath(); g.arc(134, 94, 9, 0, 7); g.fill(); pTex = new THREE.CanvasTexture(c); pTex.colorSpace = THREE.SRGBColorSpace; } const g = new THREE.PlaneGeometry(.34, .24, 6, 3), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, sin(p.getX(i) * 14) * .018 + (p.getY(i) + .1) ** 2 * .3); g.translate(0, -.1, 0); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: pTex, side: THREE.DoubleSide, roughness: .95 })); m.castShadow = true; return m; }
+function papier() { if (!pTex) { const c = document.createElement('canvas'); c.width = 160; c.height = 112; const g = c.getContext('2d'); g.fillStyle = '#efe3c6'; g.fillRect(0, 0, 160, 112); g.fillStyle = '#2b221a'; g.font = 'bold 17px Georgia,serif'; g.fillText('96. Man soll …', 12, 24); for (let i = 0; i < 6; i++) g.fillRect(12, 36 + i * 11, i === 5 ? 62 : 134 - i * 17 % 26, 3); g.fillStyle = '#a8352a'; g.beginPath(); g.arc(134, 94, 9, 0, 7); g.fill(); pTex = new THREE.CanvasTexture(c); pTex.colorSpace = THREE.SRGBColorSpace; } const g = new THREE.PlaneGeometry(.34, .24, 6, 3), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, sin(p.getX(i) * 14) * .018 + (p.getY(i) + .1) ** 2 * .3); g.translate(0, -.1, 0); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: pTex, roughness: .95 })); m.castShadow = true; m.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#e9dcbd', side: THREE.BackSide, roughness: .95 }))); return m; }
 
 /** Martin. Wohnt am Schwanenteich, hat fast immer ein Blatt im Schnabel, mag niemanden. Befehle der Geschichte (goto, flyTo, attack, place) legen sein eigenes Hirn still, frei() gibt es zurück. */
 export class Martin extends Figur {
@@ -66,7 +66,7 @@ export class Martin extends Figur {
   attack(...a) { this.#mein(); return super.attack(...a); }
   play(...a) { this.#mein(); return super.play(...a); }
   /** hinstellen: y weglassen = Boden oder Wasser */
-  place(x, y, z, heading = 0) { if (z == null) { z = y; y = null; } this.#mein(); this.stop(); const t = this.t, W = this.U.wasser(x, z) ? this.U.world.waterLevel(x, z) : null, tief = t.art.mass.tief * t.s; t.lage = y == null && W != null ? 'wasser' : 'boden'; this.object3d.position.set(x, y ?? (W != null ? W - tief : this.U.boden(x, z, 1e3)), z); this.object3d.rotation.y = heading; this.lz.copy(this.object3d.position); this.lh = heading; t.pitch = 0; this.tv = 0; t.spiel(this.traegt ? 'tragen' : 'idle'); return this; }
+  place(x, y, z, heading = 0) { if (z == null) { z = y; y = null; } this.#mein(); this.stop(); const t = this.t, W = this.U.wasser(x, z) ? this.U.world.waterLevel(x, z) : null, tief = t.art.mass.tief * t.s; t.lage = y == null && W != null ? 'wasser' : 'boden'; this.object3d.position.set(x, y ?? (W != null ? W - tief : this.U.boden(x, z, 1e3)), z); this.object3d.rotation.y = heading; const o = this.object3d.position; t.x = o.x; t.y = this.w.yz = o.y; t.zz = o.z; t.heading = heading; t.v = t.steig = 0; this.w.vx = this.w.vy = this.w.vz = 0; this.wt = -1; this.lz.copy(this.object3d.position); this.lh = heading; t.pitch = 0; this.tv = 0; t.spiel(this.traegt ? 'tragen' : 'idle'); return this; }
   /** gibt Martin sein eigenes Leben zurück */
   frei() { this.zuhause(); return this; }
   verstecken(v = true) { this.aus = v; return this; }

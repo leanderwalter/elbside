@@ -35,13 +35,13 @@ export default {
 
     await s.step('zum_anleger', async () => {
       await w.hin(...E.l(-4, 3, 1.5));
-      await s.vehicle('moped', { ...E.o(-8, 6, 1.5), label: 'Käthes Simson' });
-      const aus = w.rufe(KAI, [
+      const m = await s.vehicle('moped', { ...w.abseits(E.o(-8, 6, 1.5)), label: 'Käthes Simson' });
+      const ab = w.abschlepp(m, [['rike', 'Da treibt eine Simson an mir vorbei. Ich hab sie dir wieder hingestellt.'], ['kaethe', 'Die Simson kann nicht schwimmen. Ich hab’s auch mal probiert.']]), aus = w.rufe(KAI, [
         [1900, 'rike', 'Er pumpt gerade seinen Fender auf. Mit dem Mund. Du hast noch Zeit.'],
         [1300, 'rike', 'Fender ist drauf. Jetzt sucht er am Boot die Handbremse.'],
         [750, 'rike', 'Er fragt mich, ob das hier der Weg nach Hamburg ist. Ich hab gesagt: grundsätzlich ja.'],
         [260, 'rike', 'Er hat den Zündschlüssel gefunden. Jetzt hast du keine Zeit mehr.']]);
-      await s.goto({ x: KAI.x + 6, z: KAI.z - 5, r: 13, label: 'Schiffsanleger', text: 'Fahr zum Schiffsanleger in Kleinwittenberg.' }); aus();
+      await s.goto({ x: KAI.x + 6, z: KAI.z - 5, r: 13, label: 'Schiffsanleger', text: 'Fahr zum Schiffsanleger in Kleinwittenberg.' }); aus(); ab();
     });
 
     await s.step('ablegen', async () => {

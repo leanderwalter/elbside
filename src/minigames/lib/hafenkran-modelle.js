@@ -59,7 +59,7 @@ export function container(st, farbe, zeilen, seed = 7) {
   t.setz(wellblech(Lx, y0, y1, farbe, seed), null, new THREE.Matrix4().makeTranslation(0, 0, CD / 2 - .03));
   t.setz(wellblech(Lx, y0, y1, farbe, seed + 5), null, new THREE.Matrix4().makeRotationY(Math.PI).setPosition(0, 0, -CD / 2 + .03));
   t.setz(wellblech(CD - .3, y0, y1, farbe, seed + 9), null, new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(-CL / 2 + .03, 0, 0));
-  t.setz(wellblech(CD - .24, -CL / 2 + .2, CL / 2 - .2, dunkler(farbe, 1.04), seed + 11, .5, .05), null, new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(0, CH / 2 - .02, 0)); // Dach
+  t.setz(wellblech(CD - .24, -CL / 2 + .2, CL / 2 - .2, dunkler(farbe, 1.04), seed + 11, .5, .05), null, new THREE.Matrix4().makeRotationX(-Math.PI / 2).multiply(new THREE.Matrix4().makeRotationZ(Math.PI / 2)).setPosition(0, CH / 2 - .02, 0)); // Dach
   t.box(CL - .1, .12, CD - .1, d, 0, -CH / 2 + .1, 0); // Boden
   for (const x of [-1, 1]) for (const z of [-1, 1]) t.box(.16, CH - .1, .16, d, x * (CL / 2 - .08), 0, z * (CD / 2 - .08));
   for (const z of [-1, 1]) t.box(CL - .3, .12, .1, d, 0, CH / 2 - .06, z * (CD / 2 - .05)).box(CL - .3, .16, .12, d, 0, -CH / 2 + .08, z * (CD / 2 - .06));
@@ -163,19 +163,20 @@ export function kran(st, H, reich) {
   dreh.add(u.mesh(st.lack));
   const schild = new THREE.Mesh(mergeGeometries([new THREE.PlaneGeometry(3, 1).rotateY(-Math.PI / 2).translate(-1.53, 7.5, -2.3), new THREE.PlaneGeometry(3, 1).rotateY(Math.PI / 2).translate(1.56, 7.95, -2.3), new THREE.PlaneGeometry(2.2, .73).rotateY(Math.PI).translate(0, y - 1.2, -7.48)]), st.bild(768, 256, (c, w, h) => { c.fillStyle = '#e8dfc8'; c.fillRect(0, 0, w, h); c.fillStyle = '#1f5558'; c.textAlign = 'center'; c.textBaseline = 'middle'; text(c, 'KRAN 2', w / 2, h * .4, w - 60, 190, 900); text(c, 'HAFEN KLEINWITTENBERG', w / 2, h * .84, w - 90, 56, 700); })); dreh.add(schild);
   // Kabine: außen Kasten mit viel Glas, innen Hebel. Mitte x = -1.9
-  const kx = -1.95, k = new Teile(), y0 = H - 3.35, y1 = H - .75, za = 1, zb = 3.7, b = 1.42; for (const x of [-b, b]) { k.box(.11, y1 - y0, .11, hell, kx + x, (y0 + y1) / 2, zb).box(.11, y1 - y0, .11, hell, kx + x, (y0 + y1) / 2, za).box(.09, .1, zb - za, hell, kx + x, y0 + .05, (za + zb) / 2).box(.09, .8, 1.3, hell, kx + x, y0 + .45, za + .65).box(.09, .1, zb - za, hell, kx + x, y1 - .05, (za + zb) / 2); }
-  k.box(2 * b + .3, .14, zb - za + .4, F, kx, y1 + .05, (za + zb) / 2).box(2 * b, y1 - y0, .1, hell, kx, (y0 + y1) / 2, za).box(2 * b, .09, 1.2, eis, kx, y0, za + .6).box(2 * b, .07, .09, hell, kx, y0 + .02, zb).box(.09, .07, 1.6, hell, kx, y0, zb - .8).stab(kx, y1, 1.2, -.7, y, 1.2, .16, F).stab(kx, y1, 3, -.7, y - .2, 3, .16, F);
+  const PX = .66, kx = -1.95, k = new Teile(), y0 = H - 3.35, y1 = H - .75, za = 1, zb = 3.7, b = 1.42; for (const x of [-b, b]) { k.box(.11, y1 - y0, .11, hell, kx + x, (y0 + y1) / 2, zb).box(.11, y1 - y0, .11, hell, kx + x, (y0 + y1) / 2, za).box(.09, .1, zb - za, hell, kx + x, y0 + .05, (za + zb) / 2).box(.09, .8, 1.3, hell, kx + x, y0 + .45, za + .65).box(.09, .1, zb - za, hell, kx + x, y1 - .05, (za + zb) / 2); }
+  k.box(2 * b + .3, .14, zb - za + .4, F, kx, y1 + .05, (za + zb) / 2).box(2 * b, y1 - y0, .1, hell, kx, (y0 + y1) / 2, za).box(2 * b, .09, 1.2, eis, kx, y0, za + .6).stab(kx, y1, 1.2, -.7, y, 1.2, .16, F).stab(kx, y1, 3, -.7, y - .2, 3, .16, F);
   k.box(.62, .5, .6, '#3a3d40', kx, y0 + .42, za + .55).box(.62, .8, .14, '#3a3d40', kx, y0 + 1, za + .3); // Sitz
-  for (const s of [-1, 1]) k.box(.42, .16, .85, '#474c4f', kx + s * .82, y0 + 1.05, za + 1.25).box(.34, .95, .3, '#3a3f42', kx + s * .82, y0 + .5, za + 1.15).box(.09, .03, .09, '#c33', kx + s * .92, y0 + 1.14, za + 1.45).box(.09, .03, .09, '#3a3', kx + s * .74, y0 + 1.14, za + 1.45);
-  const kabine = new THREE.Group(); kabine.add(k.mesh(st.lack)); const hebel = [-1, 1].map((s) => { const h = new THREE.Group(); h.position.set(kx + s * .82, y0 + 1.12, za + 1.22); h.add(new Teile().rohr(.022, .028, .26, '#1d1f20', 0, .13, 0, 0, 0, 0, 8).kugel(.06, '#15171a', 0, .28, 0, 1, 1.25, 1, 12).kugel(.022, '#d33', 0, .36, 0, 1, .6, 1, 8).rohr(.09, .1, .05, '#2a2d2f', 0, .01, 0, 0, 0, 0, 14).mesh(st.lack)); kabine.add(h); return h; });
+  for (const s of [-1, 1]) k.box(.34, .1, .7, '#474c4f', kx + s * PX, y0 + .86, za + 2.2).box(.2, .8, .2, '#3a3f42', kx + s * PX, y0 + .42, za + 1.95).box(.07, .03, .07, '#c33', kx + s * (PX + .1), y0 + .92, za + 2.48).box(.07, .03, .07, '#3a3', kx + s * (PX - .1), y0 + .92, za + 2.48);
+  for (const x of [-.8, .8]) k.box(.06, y1 - y0, .07, hell, kx + x, (y0 + y1) / 2, zb); k.box(2 * b, .07, .07, hell, kx, y1 - .12, zb).box(.3, .025, .2, '#5b4632', kx + .72, y0 + 1.3, zb - .1).stab(kx + .8, y0 + 1.12, zb - .02, kx + .66, y0 + 1.29, zb - .12, .02, '#3a3d40'); // Sprossen, Bord
+  const kabine = new THREE.Group(); kabine.add(k.mesh(st.lack)); const hebel = [-1, 1].map((s) => { const h = new THREE.Group(); h.position.set(kx + s * PX, y0 + .9, za + 2.22); h.add(new Teile().rohr(.022, .028, .26, '#1d1f20', 0, .13, 0, 0, 0, 0, 8).kugel(.06, '#15171a', 0, .28, 0, 1, 1.25, 1, 12).kugel(.022, '#d33', 0, .36, 0, 1, .6, 1, 8).rohr(.09, .1, .05, '#2a2d2f', 0, .01, 0, 0, 0, 0, 14).mesh(st.lack)); kabine.add(h); return h; });
   const glas = new THREE.Mesh(mergeGeometries([new THREE.PlaneGeometry(2 * b, y1 - y0).translate(kx, (y0 + y1) / 2, zb), new THREE.PlaneGeometry(zb - za, y1 - y0 - .8).rotateY(-Math.PI / 2).translate(kx - b, (y0 + y1) / 2 + .4, (za + zb) / 2), new THREE.PlaneGeometry(zb - za, y1 - y0 - .8).rotateY(Math.PI / 2).translate(kx + b, (y0 + y1) / 2 + .4, (za + zb) / 2)]), st.scheibe); glas.renderOrder = 5; kabine.add(glas); dreh.add(kabine);
   // Wackel-Luther auf dem linken Pult (vom Fahrer aus)
-  const wl = luther(st.lack, { robe: '#23252b', haut: '#dca57e', haar: '#5a4030', buch: '#efe7d2' }); wl.g.scale.setScalar(.115); wl.kopf.scale.setScalar(1.75); wl.g.position.set(kx + .9, y0 + 1.13, za + 1.58); wl.g.rotation.y = .5; kabine.add(wl.g);
+  const wl = luther(st.lack, { robe: '#23252b', haut: '#dca57e', haar: '#5a4030', buch: '#efe7d2' }); wl.g.scale.setScalar(.072); wl.kopf.scale.setScalar(1.75); wl.g.position.set(kx + .7, y0 + 1.312, zb - .1); wl.g.rotation.y = -.5; kabine.add(wl.g);
   const katze = new Teile().box(1.5, .3, 1.7, rot, 0, .32, 0).box(1.1, .22, 1.2, eis, 0, .1, 0); for (const x of [-.55, .55]) for (const z of [-.6, .6]) katze.rohr(.14, .14, .1, '#80868a', x, .5, z, 0, 0, Math.PI / 2, 12).rohr(.17, .17, .1, '#80868a', x * .9, -.02, z * .8, Math.PI / 2, 0, 0, 12);
   const km = katze.mesh(st.lack); km.position.y = H; dreh.add(km);
   // Windsack an der Auslegerspitze
   const ws = new THREE.Group(); ws.position.set(0, y + 2.1, reich + .6); const mast = new Teile().rohr(.035, .045, 1.9, hell, 0, y + 1.2, reich + .6, 0, 0, 0, 6).mesh(st.lack); dreh.add(mast); const glied = []; let el = ws; for (let i = 0; i < 5; i++) { const s = new THREE.Group(); if (i) s.position.x = .5; const q = new Teile().rohr(.27 - i * .035, .24 - i * .035, .5, i % 2 ? '#f0ebe0' : rot, .25, 0, 0, 0, 0, Math.PI / 2, 12).mesh(st.matt); s.add(q); el.add(s); glied.push(s); el = s; } dreh.add(ws);
-  return { fest, dreh, kabine, glas, hebel, wackel: wl, katze: km, windsack: ws, glieder: glied, auge: new THREE.Vector3(kx, y0 + 2.02, za + 1.2), sitz: new THREE.Vector3(kx, y0 + .2, za + .75) };
+  return { fest, dreh, kabine, glas, hebel, wackel: wl, katze: km, windsack: ws, glieder: glied, auge: new THREE.Vector3(kx, y0 + 1.72, za + 1.85), sitz: new THREE.Vector3(kx, y0 + .2, za + .75) };
 }
 function gelaender(t, r, y, farbe) { for (const [ax, az, bx, bz] of [[-r, -r, r, -r], [r, r, -r, r], [-r, r, -r, -r], [r, -r, r, r]]) { t.stab(ax, y + 1, az, bx, y + 1, bz, .05, farbe).stab(ax, y + .5, az, bx, y + .5, bz, .03, farbe); for (let i = 0; i < 4; i++) t.box(.05, 1, .05, farbe, ax + (bx - ax) * i / 4, y + .5, az + (bz - az) * i / 4); } }
 
@@ -214,9 +215,10 @@ export function kai(st, r, feld, wasser) {
 /** Frachtschiff, Mitte der Ladefläche im Ursprung, y = 0 auf Wasserhöhe; Bug nach -x, Steuerhaus bei +x. deck = Höhe des Laderaumbodens */
 export function schiff(st, deck) {
   const g = new THREE.Group(), t = new Teile(), sh = new THREE.Shape(), B = 5.2; sh.moveTo(-24.5, 0); sh.bezierCurveTo(-24, -3.2, -21.5, -B, -18, -B); sh.lineTo(21, -B); sh.quadraticCurveTo(23, -B, 23, -B + 1.6); sh.lineTo(23, B - 1.6); sh.quadraticCurveTo(23, B, 21, B); sh.lineTo(-18, B); sh.bezierCurveTo(-21.5, B, -24, 3.2, -24.5, 0);
-  const ring = (y, h, f, k = 1) => t.add(new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 10 }).rotateX(-Math.PI / 2).scale(k, 1, k), f, 0, y, 0);
-  ring(-1.5, 1.62, '#7c2f25', .985); ring(.12, .16, '#efe7d4', .99); ring(.28, 1.02, '#27424e'); ring(1.3, .12, '#c7b07a', 1.006); // Rumpf
-  t.box(31, .1, 8.6, '#6b5a47', -2.6, deck + .02, 0); for (let i = 0; i < 15; i++) t.box(.12, .05, 8.4, '#574838', -17 + i * 2.05, deck + .08, 0);
+  const auf = sh.clone(), loch = new THREE.Path(); loch.moveTo(-18.2, -4.35); loch.lineTo(-18.2, 4.35); loch.lineTo(13, 4.35); loch.lineTo(13, -4.35); loch.closePath(); auf.holes.push(loch); // Laderaum
+  const ring = (y, h, f, k = 1) => t.add(new THREE.ExtrudeGeometry(y > .2 ? auf : sh, { depth: h, bevelEnabled: false, curveSegments: 10 }).rotateX(-Math.PI / 2).scale(k, 1, k), f, 0, y, 0);
+  ring(-1.5, 1.62, '#7c2f25', .985); ring(.12, .16, '#efe7d4', .99); ring(.28, 1.02, '#27424e'); ring(1.3, .12, '#8f8a7c', 1.006); // Rumpf
+  t.box(31.2, .1, 8.7, '#6a5644', -2.6, deck, 0); for (let i = 0; i < 26; i++) t.box(1.14, .05, 8.6, ['#7a6650', '#705c47', '#806b53'][i % 3], -17.55 + i * 1.196, deck + .07, 0);
   for (const z of [-1, 1]) t.box(31.4, .75, .16, '#b8563a', -2.6, 1.75, z * 4.35); for (const x of [-18.3, 13.1]) t.box(.16, .75, 8.8, '#b8563a', x, 1.75, 0);
   // Steuerhaus und Aufbauten
   const s = '#efe9da'; t.box(5.4, 2.3, 6.6, s, 17.6, 2.55, 0).box(5.9, .14, 7.2, '#b8563a', 17.6, 3.76, 0).box(3.1, 1.95, 4.2, s, 17.2, 4.75, 0).box(3.7, .14, 4.9, '#b8563a', 17.2, 5.8, 0).box(3.16, .85, 3.7, '#22323a', 17.2, 4.95, 0).box(2.6, .85, 4.26, '#22323a', 17.2, 4.95, 0); for (const z of [-2.1, -.7, .7, 2.1]) t.box(.1, .6, .8, '#22323a', 14.88, 2.8, z); for (const x of [16, 17.6, 19.2]) for (const z of [-3.32, 3.32]) t.box(.8, .6, .06, '#22323a', x, 2.8, z);
@@ -248,7 +250,7 @@ export function flachrahmen(w, d, s = .14) { return mergeGeometries([new THREE.B
 export class Teilchen {
   constructor(n = 260) {
     this.n = n; this.i = 0; this.p = Array.from({ length: n }, () => ({ t: 0, T: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 0, d: 0, s: .1, w: 0, a: 0, art: 0 }));
-    this.mat = new THREE.MeshStandardMaterial({ roughness: .8, side: THREE.DoubleSide }); this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, .25), this.mat, n); this.mesh.frustumCulled = false; this.mesh.castShadow = false; this.o = new THREE.Object3D(); this.c = new THREE.Color();
+    this.mat = new THREE.MeshStandardMaterial({ roughness: .8, side: THREE.DoubleSide }); this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, .8, .14), this.mat, n); this.mesh.frustumCulled = false; this.mesh.castShadow = false; this.o = new THREE.Object3D(); this.c = new THREE.Color();
     for (let i = 0; i < n; i++) { this.o.scale.setScalar(0); this.o.updateMatrix(); this.mesh.setMatrixAt(i, this.o.matrix); this.mesh.setColorAt(i, this.c.set('#fff')); }
   }
   /** o: {x,y,z, n, v (Tempo), auf (nach oben), g, d (Bremse), s (Größe), T (Dauer), farben, streu, vx, vz, wachs} */

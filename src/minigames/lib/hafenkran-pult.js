@@ -1,28 +1,25 @@
 // Anzeigen und Töne für das Minispiel "hafenkran": Kranmonitor (Ladeplan + Blick von oben), Zurufe im Bild, Zustandsbalken, Tastenleiste, eigene Klänge.
 const CSS = `
-.hk{font-family:var(--font,system-ui,"Segoe UI",sans-serif);color:#f6efdc}
-.hk-mon{position:absolute;right:22px;bottom:22px;width:236px;padding:9px 9px 7px;border-radius:14px;background:linear-gradient(#3a3f41,#25292b);box-shadow:0 8px 26px #0007,inset 0 1px 0 #ffffff2e}
-.hk-mon canvas{display:block;width:218px;height:292px;border-radius:8px;background:#0d1a17}
-.hk-mon small{display:flex;justify-content:space-between;font-size:10px;letter-spacing:.09em;opacity:.65;margin-top:5px}
-.hk-zust{position:absolute;right:22px;bottom:362px;width:236px;box-sizing:border-box;padding:9px 12px;border-radius:12px;background:#1d2224d9;font-size:14px;font-weight:650;transition:opacity .25s,transform .25s;opacity:0;transform:translateY(8px)}
-.hk-zust.an{opacity:1;transform:none}.hk-zust i{display:block;height:7px;border-radius:4px;background:#ffffff26;margin-top:7px;overflow:hidden}.hk-zust b{display:block;height:100%;border-radius:4px;background:#8fd18a;transition:width .12s}
-.hk-tast{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;gap:14px;padding:8px 14px;border-radius:12px;background:#1d2224b8;font-size:13px;white-space:nowrap;transition:opacity .5s}
-.hk-tast kbd{font:700 12px/1 inherit;font-family:inherit;padding:3px 7px;border-radius:5px;background:#f6efdc;color:#23282a;margin-right:5px}.hk-tast .an{color:#ffd86b}.hk-tast .an kbd{background:#ffd86b;animation:hkp .5s infinite alternate}
-.hk-ruf{position:absolute;left:0;top:0;text-align:center;font-weight:850;text-shadow:0 2px 10px #000a,0 0 2px #000;will-change:transform;white-space:nowrap;font-size:30px;line-height:1.05}
-.hk-ruf span{display:block;animation:hkr 1.7s cubic-bezier(.2,1.4,.4,1) both}.hk-ruf em{display:block;font-style:normal;font-size:.62em;font-weight:700;opacity:.95}
-.hk-boe{position:absolute;left:50%;top:21%;transform:translateX(-50%);font-size:24px;font-weight:850;letter-spacing:.04em;text-shadow:0 2px 10px #000a;opacity:0;transition:opacity .2s}.hk-boe.an{opacity:1}
-.hk-rand{position:absolute;inset:0;box-shadow:inset 0 0 130px #d4402a;opacity:0;transition:opacity .15s}
-@keyframes hkr{0%{transform:scale(.3) translateY(16px);opacity:0}16%{transform:scale(1.18);opacity:1}28%{transform:scale(1)}72%{opacity:1}100%{transform:translateY(-46px);opacity:0}}
-@keyframes hkp{to{filter:brightness(1.25);transform:scale(1.08)}}
-@media (max-width:900px){.hk-mon{transform:scale(.72);transform-origin:100% 100%;right:10px;bottom:10px}.hk-zust{transform:scale(.72);transform-origin:100% 100%;right:10px;bottom:254px}.hk-tast{display:none}}`;
+.hk{font:500 var(--ui,14px)/1.35 var(--schrift-text,system-ui,"Segoe UI",sans-serif);color:var(--papier,#f6efdc)}
+.hk-mon{position:absolute;right:1.2em;bottom:1.1em;width:16.4em;box-sizing:border-box;padding:.6em .6em .45em;border-radius:.5em;background:var(--korn,none),linear-gradient(180deg,rgb(24 62 58/.96),rgb(12 38 37/.96));box-shadow:0 .4em 1.4em rgb(5 15 15/.45),inset 0 0 0 .08em rgb(243 234 214/.24)}
+.hk-mon canvas{display:block;width:100%;aspect-ratio:436/584;border-radius:.3em;background:#0b1715}
+.hk-mon small{display:flex;justify-content:space-between;font-size:.8em;font-weight:650;letter-spacing:.05em;opacity:.8;margin-top:.45em}
+.hk-zust{position:absolute;right:1.2em;bottom:26.6em;width:16.4em;box-sizing:border-box;padding:.55em .85em .65em;border-radius:.5em;background:var(--korn,none),linear-gradient(180deg,rgb(24 62 58/.96),rgb(12 38 37/.96));box-shadow:inset 0 0 0 .08em rgb(243 234 214/.24);font-weight:700;transition:opacity .25s,transform .25s;opacity:0;transform:translateY(.6em)}
+.hk-zust.an{opacity:1;transform:none}.hk-zust i{display:block;height:.5em;border-radius:.3em;background:#ffffff26;margin-top:.45em;overflow:hidden}.hk-zust b{display:block;height:100%;border-radius:.3em;background:#8fd18a;transition:width .12s}
+.hk-ruf{position:absolute;left:0;top:0;text-align:center;font-family:var(--schrift-plakat,inherit);font-weight:800;text-shadow:0 .06em .3em #000b,0 0 .08em #000;will-change:transform;white-space:nowrap;font-size:2.1em;line-height:1.08}
+.hk-ruf span{display:block;animation:hkr 1.7s cubic-bezier(.2,1.4,.4,1) both}.hk-ruf em{display:block;font-style:normal;font-size:.6em;font-weight:700;opacity:.95}
+.hk-boe{position:absolute;left:50%;top:27%;transform:translateX(-50%);font:800 1.7em var(--schrift-plakat,inherit);letter-spacing:.05em;text-shadow:0 .06em .3em #000b;opacity:0;transition:opacity .2s}.hk-boe.an{opacity:1}
+.hk-rand{position:absolute;inset:0;box-shadow:inset 0 0 9em #b5392b;opacity:0;transition:opacity .15s}
+@keyframes hkr{0%{transform:scale(.3) translateY(.5em);opacity:0}16%{transform:scale(1.18);opacity:1}28%{transform:scale(1)}72%{opacity:1}100%{transform:translateY(-1.5em);opacity:0}}
+@media (max-width:900px){.hk-mon,.hk-zust{width:12em}.hk-zust{bottom:20em}}`;
 
 export class Pult {
   constructor(g) {
-    this.g = g; const d = this.el = g.html(`<style>${CSS}</style><div class="hk"><div class="hk-rand"></div><div class="hk-boe"></div><div class="hk-tast"></div><div class="hk-zust"><span></span><i><b></b></i></div><div class="hk-mon"><canvas width="436" height="584"></canvas><small><span>KRAN 2</span><span>VON OBEN</span></small></div></div>`);
-    const q = (s) => d.querySelector(s); this.rand = q('.hk-rand'); this.boe = q('.hk-boe'); this.tast = q('.hk-tast'); this.zust = q('.hk-zust'); this.zt = q('.hk-zust span'); this.zb = q('.hk-zust b'); this.box = q('.hk'); this.mon = q('.hk-mon'); this.c = q('canvas').getContext('2d'); this.rufe = []; this.spur = []; this.v = new g.THREE.Vector3(); this.takt = 0; d.style.display = 'none';
+    this.g = g; const d = this.el = g.html(`<style>${CSS}</style><div class="hk"><div class="hk-rand"></div><div class="hk-boe"></div><div class="hk-zust"><span></span><i><b></b></i></div><div class="hk-mon"><canvas width="436" height="584"></canvas><small><span>KRAN 2 VON OBEN</span><span class="hk-fuss"></span></small></div></div>`);
+    const q = (s) => d.querySelector(s); this.rand = q('.hk-rand'); this.boe = q('.hk-boe'); this.fu = q('.hk-fuss'); this.zust = q('.hk-zust'); this.zt = q('.hk-zust span'); this.zb = q('.hk-zust b'); this.box = q('.hk'); this.mon = q('.hk-mon'); this.c = q('canvas').getContext('2d'); this.rufe = []; this.spur = []; this.v = new g.THREE.Vector3(); this.takt = 0; d.style.display = 'none';
   }
   zeigen(v) { this.el.style.display = v ? '' : 'none'; }
-  tasten(html) { if (this.tast.dataset.h !== html) { this.tast.dataset.h = html; this.tast.innerHTML = html; } }
+  fuss(text) { if (this.ft !== text) this.fu.textContent = this.ft = text; }
   zustand(text, wert, farbe) { this.zust.classList.toggle('an', !!text); if (!text) return; if (this.zt.textContent !== text) this.zt.textContent = text; this.zb.style.width = Math.round(Math.max(0, Math.min(1, wert)) * 100) + '%'; this.zb.style.background = farbe; }
   wind(text) { this.boe.classList.toggle('an', !!text); if (text) this.boe.textContent = text; }
   /** Zuruf an einer Stelle im Hafen (Weltpunkt) */

@@ -18,15 +18,16 @@ async function sitzen(p, o) { try { const { ANIM } = await import('../../life/pe
 
 export class Herbert {
   constructor(g, root, tisch) {
-    this.g = g; this.root = root; this.t = tisch; this.p = g.person({ seed: 1944, outfit: 'opa', age: 74, height: 1.755, hat: { k: 'schieber', c: '#5b6750' }, beard: 'schnauz', glasses: true, fat: .75, hair: 'kranz', hairColor: '#e8e3d8', lod: false }); const f = this.p.object3d; root.add(f); f.position.set(0, 0, HZ); f.rotation.y = PI;
-    this.o = { sitz: .47, r: hand(.27, .80, -.33), l: hand(-.27, .80, -.33), lach: 0, froh: .4 }; this.ziel = { r: hand(.27, .80, -.33), l: hand(-.27, .80, -.33) }; this.folge = { r: null, l: null }; this.beuge = this.dreh = 0; this.trinkt = null; this.laune = null; this.blick = new THREE.Vector3(0, 1.45, 1); this.W = new THREE.Vector3(); this.Q = new THREE.Quaternion(); this.Q2 = new THREE.Quaternion(); this.X = new THREE.Vector3(1, 0, 0); this.Y = new THREE.Vector3(0, 1, 0); this.bart = 0; this.denkt = false; this.faust = 0; this.pegel = 0;
+    this.g = g; this.root = root; this.t = tisch; this.p = g.person({ seed: 1944, outfit: 'opa', age: 79, height: 1.755, hat: { k: 'schieber', c: '#5b6750' }, beard: 'schnauz', glasses: true, fat: .75, hair: 'kranz', hairColor: '#e8e3d8', lod: false }); const f = this.p.object3d; root.add(f); f.position.set(0, 0, HZ); f.rotation.y = PI;
+    this.o = { sitz: .47, r: hand(.25, .81, -.19), l: hand(-.25, .81, -.19), lach: 0, froh: .4 }; this.ziel = { r: hand(.25, .81, -.19), l: hand(-.25, .81, -.19) }; this.folge = { r: null, l: null }; this.beuge = this.dreh = 0; this.trinkt = null; this.laune = null; this.blick = new THREE.Vector3(0, 1.45, 1); this.W = new THREE.Vector3(); this.Q = new THREE.Quaternion(); this.Q2 = new THREE.Quaternion(); this.X = new THREE.Vector3(1, 0, 0); this.Y = new THREE.Vector3(0, 1, 0); this.bart = 0; this.denkt = false; this.faust = 0; this.pegel = 0;
     // Schaumbart in der Bindehaltung des Kopfes, folgt dem Kopfknochen
     const S = new Satz(), W = werkzeug({}, 3); for (let i = 0; i < 17; i++) { const k = i / 16 * 2 - 1; S.add(new THREE.SphereGeometry(W.r(.008, .0135), 8, 6), '#ffffff', [k * .041, 1.612 - .058 - k * k * .012 + W.r(-.004, .004), -.142 + k * k * .022]); } S.add(new THREE.SphereGeometry(.011, 8, 6), '#fff', [0, 1.588, -.158]); this.schaum = S.netz(tisch.schaumM, false); this.schaum.matrixAutoUpdate = false; this.schaumH = new THREE.Group(); (this.p.in ?? f).add(this.schaum); this.schaum.visible = false;
   }
   bereit() { return sitzen(this.p, this.o); }
   /** Tischkoordinate -> Figurenraum */
   #f(z, x, y, zz) { z.x = -x; z.y = y; z.z = -(zz - HZ); }
-  schau(x, y, z) { this.blick.set(x, y, z); }
+  /** Blick auf den Tisch, aber nicht so tief, dass die Mütze das Gesicht verdeckt */
+  schau(x, y, z) { this.blick.set(x * .8, y + .4, z + .48); }
   schauDich() { this.blick.set(0, 1.62, 1.1); }
   /** greift nach einer Karte und führt sie, bis los() */
   greif(m) { const s = m.userData.x > 0 ? 'l' : 'r'; if (this.trinkt && s === 'r') return; this.folge[s] = m; this.schau(m.userData.x, TH, m.userData.z); }
@@ -40,7 +41,7 @@ export class Herbert {
   update(dt, uhr) {
     const { o, ziel: Z } = this, k = this.t.kruege[1], T = this.trinkt; let nacken = 0, lid = 0, bg = 0, dr = 0;
     // Ruhelage, Nachdenken
-    for (const s of ['r', 'l']) { const q = s === 'r' ? 1 : -1, z = Z[s]; Object.assign(z, { x: q * (.25 + sin(uhr * .4 + q) * .012), y: .808, z: -.33 + sin(uhr * .33 + q * 2) * .015, tw: 1.05, wx: 0, wy: 0, wz: -.12, griff: .22, zeig: 0 }); const m = this.folge[s]; if (m) { const u = m.userData; this.#f(z, u.x, u.y + .05, u.z - .085); z.griff = .12; z.wz = -.2; bg = max(bg, min(1, (z.z + .42) / -.24)); dr = -z.x * .55; } }
+    for (const s of ['r', 'l']) { const q = s === 'r' ? 1 : -1, z = Z[s]; Object.assign(z, { x: q * (.25 + sin(uhr * .4 + q) * .012), y: .812, z: -.19 + sin(uhr * .33 + q * 2) * .015, tw: 1.05, wx: 0, wy: 0, wz: -.12, griff: .22, zeig: 0 }); const m = this.folge[s]; if (m) { const u = m.userData; this.#f(z, u.x, u.y + .05, u.z - .085); z.griff = .12; z.wz = -.2; bg = max(bg, min(1, (z.z + .42) / -.24)); dr = -z.x * .55; } }
     if (this.denkt && !T) { Object.assign(Z.l, { x: -.05, y: 1.055 + sin(uhr * 2.2) * .006, z: -.2, tw: .3, wx: .3, wz: 0, griff: .7, zeig: .7 }); Z.r.y += max(0, sin(uhr * 7)) * .012; Z.r.zeig = 1; }
     if (this.faust > 0) { const a = this.faust; this.faust -= dt; if (a > .3 && this.faust <= .3) this.beiHieb?.(); Object.assign(Z.l, this.faust > .3 ? { x: -.24, y: 1.2, z: -.3, tw: .2, griff: 1, wz: 0 } : { x: -.24, y: .825, z: -.36, tw: .2, griff: 1, wz: 0 }); }
     // Krug
@@ -98,11 +99,13 @@ export class Garten {
     const S = new Satz(), k = (r) => new THREE.SphereGeometry(r, 12, 9); S.add(k(.03), '#8c6a48', [0, .036, .004], [.5, 0, 0], [.92, .95, 1.25]).add(k(.027), '#d8ccb8', [0, .031, -.008], [.4, 0, 0], [.86, .86, 1.1]).add(k(.0205), '#7a5638', [0, .069, -.026]).add(k(.018), '#8f8b86', [0, .0755, -.025], [0, 0, 0], [.95, .8, 1]).add(k(.0135), '#2c211b', [0, .058, -.037], [0, 0, 0], [.9, .7, .8]).add(new THREE.ConeGeometry(.0055, .015, 7), '#3a3028', [0, .066, -.051], [-PI / 2, 0, 0]).add(kasten(.018, .004, .046), '#5e4430', [0, .044, .056], [-.25, 0, 0]);
     for (const s of [-1, 1]) S.add(k(.024), '#6b4a30', [s * .024, .041, .012], [.35, s * .12, 0], [.32, .72, 1.35]).add(k(.0032), '#0c0a08', [s * .0165, .072, -.037]).add(k(.008), '#e6dccb', [s * .0165, .064, -.03], [0, 0, 0], [.6, .7, .9]).add(kasten(.003, .018, .003), '#a0714a', [s * .01, .008, 0]).add(kasten(.004, .002, .016), '#a0714a', [s * .01, .001, -.005]); const m = S.netz(this.bunt); m.scale.setScalar(1.25); this.root.add(m); this.vogel = { m, st: 'weg', t: 4, x: 0, z: 0, y: 3, h: 0, hop: 0 }; m.visible = false;
   }
+  /** Die Nachbartische reißen die Arme hoch */
+  jubel() { for (const q of this.gaeste) { q.ju = 3.2 + this.r() * .5; q.c.lach = 2; } }
   /** Lärm: Spatz fliegt auf */
   schreck() { const v = this.vogel; if (v.st === 'da' || v.st === 'komm') { v.st = 'flucht'; v.t = 0; v.dx = .6 + this.r() * .8; v.dz = -1.2 - this.r(); this.g.sound('birds', { vol: .3, rate: 1.4 }); } }
   update(dt, uhr, abend) {
     this.uhr = uhr; this.lampM.emissiveIntensity = .5 + abend * 2.6; this.scheinM.opacity = abend * .8;
-    for (const q of this.gaeste) { q.t -= dt; const c = q.c; if (q.t < 0) { q.t = 2.5 + this.r() * 6; const w = this.r(); if (w < .3) q.trink = 1.7; else if (w < .6) { q.p.speak?.(1.5 + this.r() * 2); } else if (w < .75) c.lach = 1.6; q.dr = this.r(-.5, .5); } q.trink = max(0, q.trink - dt); const u = q.trink > .3 && q.trink < 1.5 ? 1 : 0; c.r.x = sanft(c.r.x, u ? .06 : .2, 7, dt); c.r.y = sanft(c.r.y, u ? 1.08 : .82, 7, dt); c.r.z = sanft(c.r.z, u ? -.2 : -.33, 7, dt); c.r.tw = .3; c.r.griff = .8; c.nacken = sanft(c.nacken ?? 0, u * .25, 6, dt); c.lach = max(0, c.lach - dt); c.dreh = sanft(c.dreh ?? 0, q.dr ?? 0, 2, dt); q.p.update(dt); }
+    for (const q of this.gaeste) { q.t -= dt; const c = q.c; if (q.t < 0) { q.t = 2.5 + this.r() * 6; const w = this.r(); if (w < .3) q.trink = 1.7; else if (w < .6) { q.p.speak?.(1.5 + this.r() * 2); } else if (w < .75) c.lach = 1.6; q.dr = this.r(-.5, .5); } q.trink = max(0, q.trink - dt); q.ju = max(0, (q.ju ?? 0) - dt); const j = q.ju > 0 && q.ju < 3.2, u = !j && q.trink > .3 && q.trink < 1.5 ? 1 : 0, jy = j ? 1.42 + sin(uhr * 11 + q.t) * .07 : .82; c.r.x = sanft(c.r.x, u ? .06 : .2, 7, dt); c.r.y = sanft(c.r.y, u ? 1.08 : jy, 7, dt); c.l.y = sanft(c.l.y, jy, 7, dt); c.offen = sanft(c.offen ?? 0, j ? .7 : 0, 8, dt); c.r.z = sanft(c.r.z, u ? -.2 : -.33, 7, dt); c.r.tw = .3; c.r.griff = .8; c.nacken = sanft(c.nacken ?? 0, u * .25, 6, dt); c.lach = max(0, c.lach - dt); c.dreh = sanft(c.dreh ?? 0, q.dr ?? 0, 2, dt); q.p.update(dt); }
     const k = this.kellnerin; if (k) { k.t -= dt; if (k.t < 0) { k.x += k.dir * 1.15 * dt; if (Math.abs(k.x) > 5.4) { k.dir *= -1; k.t = 4 + this.r() * 5; k.x = -k.dir * 5.39; } } const z = -5.6 + .5 * Math.sin(k.x), o = k.p.object3d; o.position.set(k.x, this.boden(k.x, z), z); o.rotation.y = -k.dir * PI / 2; o.visible = this.tablett.visible = k.t < 0; k.p.setSpeed(1.15); k.p.update(dt); this.tablett.position.set(k.x + k.dir * .36, o.position.y + 1.1, z); }
     const v = this.vogel; v.t += dt; if (v.st === 'weg') { if (v.t > 7) { v.st = 'komm'; v.t = 0; v.X = .7 + this.r() * .06; v.Z = -.3 - this.r() * .1; v.m.visible = true; } }
     else if (v.st === 'komm') { const q = min(1, v.t / .9), e = 1 - (1 - q) ** 2; v.x = v.X + (1 - e) * 1.6; v.y = TH + (1 - e) * 1.5; v.z = v.Z - (1 - e) * 1.5; v.h = -2.2; if (q >= 1) { v.st = 'da'; v.t = 0; v.hop = .6; } }

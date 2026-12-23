@@ -4,7 +4,7 @@
 // Ereignisse: story:start {id}, story:step {id, chapter}, story:end {id, done}, story:reward, story:cinema (bool, Balken an/aus)
 //
 // KAPITEL  export default { id:'k1', title:{de}, unter?:{de}, teaser:{de} (Vorschau aufs nächste), start:{x,z,heading,hour,weather}, async run(s) { await s.step('bahnhof', async (s, {versuch}) => {…}); } }
-//   Jeder fertige Schritt wird gespeichert: wer wo steht, Fahrzeuge, Uhrzeit, Wetter, Spieler. Beim Fortsetzen ist alles wieder da. Variablen über Schritte hinweg in s.data (wird mitgespeichert).
+//   Jeder fertige Schritt wird gespeichert: wer wo steht, Fahrzeuge, Uhrzeit, Wetter, Spieler. Beim Fortsetzen ist alles wieder da. Variablen über Schritte hinweg in s.data (wird mitgespeichert). Lange Schritte: s.sichern() legt mittendrin einen Zwischenstand an.
 //   Immer „await". Bricht der Spieler ab, platzen alle Wartenden; try/finally genügt für eigenes Aufräumen, sonst s.merke(fn).
 //
 // FIGUREN  s.npc(id, {x,z,heading?,anim?,name?,outfit?,seed?,female?,genau?}) -> Figur (play, say, lookAt, hold, dreh(ziel), folge(an), mitfahren(v), setVisible, pos); steht sie im Haus, rückt sie auf den nächsten freien Fleck (genau:true verhindert das)

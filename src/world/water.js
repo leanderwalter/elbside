@@ -43,8 +43,8 @@ vec3 Nw = normalize(vec3(-hangW.x, 1., -hangW.y));
 vec3 flach = art == 0 ? vec3(.215, .18, .098) : art == 3 ? vec3(.15, .135, .08) : vec3(.115, .12, .068), grund = art == 0 ? vec3(.062, .064, .034) : art == 3 ? vec3(.05, .054, .032) : vec3(.022, .032, .022);
 float triib = art == 0 ? 2.3 : art == 3 ? 2.6 : 1.5, sicht = tief*(1. + .8*(1. - zK.y)); vec3 wf = mix(flach, grund, 1. - exp(-tief*1.05)); wf *= 1. + .16*r0.z + .1*wi.x; float al = 1. - exp(-sicht*triib); if (tief < .3) { float ukn = D < 90. ? textureLod(uDetail, vec3(P*.19, 8.), 0.).x*.6 + textureLod(uDetail, vec3(P*.61, 8.), 0.).y*.4 : 0.; al *= smoothstep(.0, .09, tief - .16*smoothstep(.35, .8, ukn)*smoothstep(90., 30., D)); }
 // Schaum: Uferkante, Buhnenköpfe, Kielwasser
-if ((tief < .95 || schaum > .01) && D < 420.) { vec4 fa = textureLod(uDetail, vec3(o0*.35, 8.), 0.), fb = textureLod(uDetail, vec3(o1*.35, 8.), 0.); float fn = mix(fa.x, fb.y, w1), v = length(F); float kante = smoothstep(.17, .05, tief)*smoothstep(.015, .05, tief)*(.35 + .65*smoothstep(.45, .7, fn)); float bu = smoothstep(.9, .25, tief)*smoothstep(.35, .9, v)*smoothstep(.58, .74, fn); float ks = schaum*smoothstep(.62 - .5*min(1., schaum), .78, fn + .12*schaum);
-  float sf = clamp(kante*(art == 0 ? .42 : .16) + bu*.35*smoothstep(0., .08, tief) + ks*1.15, 0., 1.)*(1. - smoothstep(180., 420., D)); wf = mix(wf, vec3(.62, .61, .54), sf); al = max(al, sf*.85); schaum = sf; } else schaum = 0.;
+if ((tief < .95 || schaum > .01) && D < 420.) { float lf = max(0., log2(D*.3)); vec4 fa = textureLod(uDetail, vec3(o0*.35, 8.), lf), fb = textureLod(uDetail, vec3(o1*.35, 8.), lf); float fn = mix(fa.x, fb.y, w1), v = length(F); float kante = smoothstep(.17, .05, tief)*smoothstep(.015, .05, tief)*(.35 + .65*smoothstep(.45, .7, fn)); float bu = smoothstep(.9, .25, tief)*smoothstep(.35, .9, v)*smoothstep(.58, .74, fn); float sm = min(1., schaum), ks = smoothstep(.0, .12, schaum)*smoothstep(.78 - .55*sm, 1.02 - .4*sm, fn + .14*sm);
+  float sf = clamp(kante*(art == 0 ? .42 : .16) + bu*.35*smoothstep(0., .08, tief) + ks*.9, 0., 1.)*(1. - smoothstep(180., 420., D)); wf = mix(wf, vec3(.6, .64, .63), sf); al = max(al, sf*.85); schaum = sf; } else schaum = 0.;
 float rauW = mix(.075, .27, smoothstep(12., 420., D)) + uRegen*.08 + schaum*.6; diffuseColor = vec4(wf, al);
 `;
 // Himmel spiegelt sich über die Himmelskarte; flache Blicke treffen erst das andere Ufer: Strecke bis dorthin aus dem Abstandsfeld, Farbe aus dem Luftbild
@@ -59,12 +59,14 @@ const WASSER_SPIEGEL = /* glsl */`
     #endif
     radiance = mix(hor, uHimmel, smoothstep(0., .7, Rw.y));
   #endif
+  // Deckel gegen grelle Einzelflecken in der Himmelskarte; die Sonne selbst glitzert über das gerichtete Licht
+  if (welt[0].w > .5) { float mx = 1.35*max(dot(welt[1].rgb, vec3(.333)), dot(welt[2].rgb, vec3(.333))), rl = dot(radiance, vec3(.333)); radiance *= min(1., mx/max(rl, 1e-4)); }
   #ifdef UFERSPIEGEL
     vec2 rd = normalize(Rw.xz + 1e-4); vec3 Rf = reflect(-zK, normalize(vec3(Nw.x*.55, 1., Nw.z*.55))); float st = 0., ne = max(Rf.y, .012)/max(length(Rf.xz), .05); vec2 q = P; float d = fl.w*160.; if (art > 0) d = max(d, 7.);
     if (ne*d < 30.) { for (int i = 0; i < 4; i++) { float s = max(d, 5.); st += s; q += rd*s; d = texture2D(uFluss, (q - WELT0)/G).w*160.; }
-    st += d; vec2 bz = q + rd*12.; float n = textureLod(uDetail, vec3(bz*.034, 8.), 0.).y, baum = texture2D(uFluss, (bz - WELT0)/G).z*22.*(.35 + 1.2*n) + .8;
+    st += d; vec2 bz = q + rd*12.; float n = textureLod(uDetail, vec3(bz*.034, 8.), 2.).y, baum = texture2D(uFluss, (bz - WELT0)/G).z*22.*(.35 + 1.2*n) + .8;
     float um = 1. - smoothstep(.5, 1.25, ne*st/baum); um *= 1. - smoothstep(500., 1000., st);
-    if (um > .003) { vec3 uf = textureLod(uOrtho, (q + rd*14. - WELT0)/G, 3.).rgb; uf = tonung(uf)*vec3(.5, .56, .42); radiance = mix(radiance, uf*(irradiance*RECIPROCAL_PI + directionalLights0()*.16), um*.8); } }
+    if (um > .003) { vec3 uf = textureLod(uOrtho, (q + rd*14. - WELT0)/G, 3.).rgb; uf = tonung(uf)*vec3(.36, .47, .29); radiance = mix(radiance, uf*(irradiance*RECIPROCAL_PI + directionalLights0()*.16), um*.8); } }
   #endif
 }
 `;
@@ -73,13 +75,13 @@ const WASSER_SPIEGEL = /* glsl */`
 const STOER_VS = /* glsl */`
 attribute vec4 aA, aB, aC; uniform vec4 uB; uniform float uZeit; varying vec2 q; varying vec4 vA; varying vec2 vD; varying float vR;
 void main(){ float alt = uZeit - aA.z, t = alt/max(aA.w, .01); if (alt < 0. || t >= 1.) { gl_Position = vec4(2., 2., 2., 1.); return; }
-  float r = aB.y + aB.z*alt; vec2 m = aA.xy + aC.zw*alt; vec2 o = position.xy*r; if (aB.x > 1.5) o = aC.xy*position.x*r + vec2(-aC.y, aC.x)*position.y*max(.55, r*.55); q = position.xy; vR = r; vD = aC.xy; vA = vec4(aB.x, t, aB.w, fract(aA.z*7.13 + aA.x)); gl_Position = vec4((m + o - uB.xy)/uB.z*2., 0., 1.); }`;
+  float r = aB.y + aB.z*alt; vec2 m = aA.xy + aC.zw*alt; vec2 o = position.xy*r; if (aB.x > 1.5) o = aC.xy*position.x*r + vec2(-aC.y, aC.x)*position.y*max(.7, r*.62); q = position.xy; vR = r; vD = aC.xy; vA = vec4(aB.x, t, aB.w, fract(aA.z*7.13 + aA.x)); gl_Position = vec4((m + o - uB.xy)/uB.z*2., 0., 1.); }`;
 const STOER_FS = /* glsl */`
 varying vec2 q; varying vec4 vA; varying vec2 vD; varying float vR;
 void main(){ float l = length(q), t = vA.y, s = vA.z, aus = (1. - t)*(1. - t); vec4 c = vec4(0.);
   if (vA.x < .5) { if (l > 1.) discard; float x = (l - .78)*vR, w = .16 + .1*vR, e = exp(-x*x/(w*w)*1.2); c.xy = q/max(l, .01)*sin(x/w*3.4)*e*aus*s; c.z = 0.; }
   else if (vA.x < 1.5) { if (l > 1.) discard; float e = smoothstep(1., .15, l); c.z = e*aus*s*smoothstep(0., .05, t); vec2 g = q*9. + vA.w*40.; c.xy = vec2(sin(g.x + 2.*sin(g.y)), cos(g.y + 2.*sin(g.x)))*.12*e*aus*s; }
-  else { vec2 n = vec2(-vD.y, vD.x); float b = max(.55, vR*.55), y = q.y, e = exp(-y*y*5.)*smoothstep(1., .35, abs(q.x)); c.xy = n*sin(y*5.2)*e*aus*s*.55; c.z = max(0., .55 - abs(y + .1)*1.6)*e*s*.6*smoothstep(.35, .0, t); }
+  else { vec2 n = vec2(-vD.y, vD.x); float y = q.y, e = exp(-y*y*5.)*smoothstep(1., .35, abs(q.x)); c.xy = n*sin(y*5.2)*e*(1. - t)*smoothstep(0., .06, t)*s*.6; c.z = max(0., .55 - abs(y + .1)*1.6)*e*s*.6*smoothstep(.35, .0, t); }
   gl_FragColor = c; }`;
 
 const TROPF_VS = /* glsl */`
@@ -100,7 +102,7 @@ export default {
     const baeume = await fetch(new URL('data/trees.bin', document.baseURI)).then((r) => (r.ok && !/html/.test(r.headers.get('content-type') ?? '') ? r.arrayBuffer() : null)).then((b) => b && new Int16Array(b, 0, b.byteLength >> 1)).catch(() => null);
     this._fluss(THREE, world, baeume); const geo = this._netz(THREE, world); if (!geo) return;
     // Wellentextur einmal zeichnen
-    const rt = new THREE.WebGLRenderTarget(512, 512, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: ctx.quality ? 4 : 1 }), wm = new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: WELLEN_FS, depthTest: false, depthWrite: false });
+    const rt = new THREE.WebGLRenderTarget(512, 512, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: [1, 2, 4][ctx.quality] }), wm = new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: WELLEN_FS, depthTest: false, depthWrite: false });
     const s1 = new THREE.Scene(), kam = this.kam = new THREE.Camera(), q1 = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), wm); q1.frustumCulled = false; s1.add(q1); const alt = renderer.getRenderTarget(); renderer.setRenderTarget(rt); renderer.render(s1, kam); renderer.setRenderTarget(alt); wm.dispose();
     const u = this.u = { uWellen: { value: rt.texture }, uFluss: { value: this.flT }, uStoer: { value: null }, uStoerB: { value: new THREE.Vector4(0, 0, 160, 0) }, uZeit: { value: 0 }, uRegen: U.rain, uWind: { value: new THREE.Vector2(1, .3) }, uHimmel: U.skyColor };
     this._stoerung(THREE); u.uStoer.value = this.st.rt.texture; this._tropfen(THREE);
@@ -172,7 +174,7 @@ export default {
     const v = Math.abs(speed); if (!this.st || v < .35) return; const t = this.ctx.time.now, sp = this.st.spur; let e = null; for (const q of sp) if ((q.x - x) ** 2 + (q.z - z) ** 2 < 36 && t - q.t < 1.5) { e = q; break; }
     if (!e) { e = sp.length > 24 ? sp.shift() : {}; e.x = x; e.z = z; sp.push(e); } const d = Math.hypot(x - e.x, z - e.z); e.t = t; if (d < .55 + v * .07) return; e.x = x; e.z = z;
     const k = Math.min(1, v / 7), r = speed < 0 ? Math.PI : 0, h = heading + r, fx = -Math.sin(h), fz = -Math.cos(h), b = .35 + k * .5, zu = (Math.random() - .5) * .3;
-    this._marke(1, x + zu, z - zu, 2.2 + k * 6, .4 + b, .16 + k * .3, .25 + k * .85); if (v > 1.2) for (const s of [-1, 1]) { const c = Math.cos(.34), n = Math.sin(.34) * s, dx = fx * c - fz * n, dz = fz * c + fx * n, q = v * .33 * s; this._marke(2, x + fx * .6 - fz * b * s, z + fz * .6 + fx * b * s, 2.5 + k * 4.5, .8 + d * .8 + k * .3, .22, .16 + k * .42, dx, dz, -fz * q, fx * q); }
+    this._marke(1, x + zu, z - zu, 2.5 + k * 7, .4 + b, .14 + k * .26, .16 + k * .42); if (v > 1.2) for (const s of [-1, 1]) { const c = Math.cos(.34), n = Math.sin(.34) * s, dx = fx * c - fz * n, dz = fz * c + fx * n, q = v * .33 * s; this._marke(2, x + fx * .6 - fz * b * s, z + fz * .6 + fx * b * s, 3 + k * 5, .9 + d * .8 + k * .4, .2, .3 + k * .75, dx, dz, -fz * q, fx * q); }
   },
   /** Wasser spritzt: größe 1 = Mensch springt hinein, 3 = Auto */
   splash(x, y, z, size = 1) {
@@ -188,6 +190,6 @@ export default {
     if (an) { const r = ctx.renderer, e = c.matrixWorld.elements, h = Math.max(0, c.position.y - (ctx.world.height(c.position.x, c.position.z))), gr = h > 60 ? 420 : 160, tx = gr / 512, k = gr * .33, fl = Math.hypot(e[8], e[10]) || 1; u.uStoerB.value.set(Math.round((c.position.x - e[8] / fl * k) / tx) * tx, Math.round((c.position.z - e[10] / fl * k) / tx) * tx, gr, 1);
       if (S.neu) { S.A.needsUpdate = S.B.needsUpdate = S.C.needsUpdate = true; S.neu = false; }
       const rt = r.getRenderTarget(), ac = r.autoClear, al = r.getClearAlpha(), sm = r.shadowMap.autoUpdate; r.getClearColor(this._cc ??= new ctx.THREE.Color()); r.autoClear = true; r.shadowMap.autoUpdate = false; r.setClearColor(0, 0); r.setRenderTarget(S.rt); r.render(S.s, this.kam); r.setRenderTarget(rt); r.setClearColor(this._cc, al); r.autoClear = ac; r.shadowMap.autoUpdate = sm; }
-    this.tropf.visible = t < this._tbis; if (this.tropf.visible) { const m = this.tropf.material.uniforms; m.uSkala.value = ctx.renderer.domElement.height / (2 * Math.tan(c.fov * Math.PI / 360)); const n = U.night.value; m.uLicht.value.copy(U.horizonColor.value).lerp(U.skyColor.value, .3).multiplyScalar(1.1 - .3 * n); }
+    this.tropf.visible = t < this._tbis; if (this.tropf.visible) { const m = this.tropf.material.uniforms; m.uSkala.value = ctx.renderer.domElement.height / (2 * Math.tan(c.fov * Math.PI / 360)); const n = U.night.value; m.uLicht.value.copy(U.horizonColor.value).lerp(U.skyColor.value, .06); const g = m.uLicht.value, q = (g.r + g.g + g.b) / 3; g.setRGB(q + (g.r - q) * .4, q + (g.g - q) * .4, q + (g.b - q) * .4).multiplyScalar(1.15 - .3 * n); }
   },
 };

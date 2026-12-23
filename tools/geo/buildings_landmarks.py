@@ -63,7 +63,7 @@ MARKEN = [
     dict(id="agrochemie_halle", name="Agro-Chemie-Park Piesteritz: Großhalle Dessauer Straße 126 B", x=0, lod2=["6YlLl"]),
     dict(id="wasserturm_hbf", name="Wasserturm am Hauptbahnhof", x=0, lod2=["2Yoxu"], osm="Wasserturm"),
     dict(id="wasserturm_bw", name="Wasserturm Bahnbetriebswerk", x=0, lod2=["2XnSj"], osm="Wasserturm", info="OSM nennt 34 m Höhe."),
-    dict(id="wasserturm_dessauer", name="Wasserturm Dessauer Straße 10/11 (ehem. Sägewerk)", x=0, lod2=[], punkt=[-1563.6, 189.6], masse=[5.2, 6.0, 16.0], info="Baudenkmal; Lage und Höhe (Oberkante y=26,3) aus DOM1, nicht im LoD2."),
+    dict(id="wasserturm_dessauer", name="Wasserturm Dessauer Straße 10/11 (ehem. Sägewerk)", x=0, lod2=[], punkt=[-1563.6, 189.6], masse=[5.2, 6.0, 18.6], info="Baudenkmal; Lage und Höhe (Oberkante y=26,3) aus DOM1, nicht im LoD2."),
     dict(id="bunkerberg", name="Bunkerberg", x=0, lod2=[], punkt=[767, 296], info="Aussichtshügel in den Wallanlagen (kein Gebäude), Aussichtspunkt nach OSM."),
 ]
 
@@ -122,7 +122,7 @@ def main():
             x, z = m["punkt"]; E["mitte"] = [x, z]; T = np.fromfile(OUT / "terrain.bin", "<i2").reshape(1921, 2561)
             i, j = int(round((z - Z0) / 4)), int(round((x - X0) / 4)); w = T[i - 12:i + 13, j - 12:j + 13]
             E["gelaendeY"] = r2(T[i, j] / 100); E["gelaendeUmgebungMinY"] = r2(w.min() / 100); E["gelaendeUmgebungMaxY"] = r2(w.max() / 100)
-            if m.get("masse"): b, l, h = m["masse"]; E.update(grundriss=[[x - b / 2, z + l / 2, x + b / 2, z + l / 2, x + b / 2, z - l / 2, x - b / 2, z - l / 2]], hoehe=h)
+            if m.get("masse"): b, l, h = m["masse"]; E.update(grundriss=[[r2(v) for v in (x - b / 2, z + l / 2, x + b / 2, z + l / 2, x + b / 2, z - l / 2, x - b / 2, z - l / 2)]], hoehe=h)
             aus.append(E); continue
         if teile:
             U = unary_union([p["poly"].buffer(0.02, join_style=2) for _, p in teile]).buffer(-0.02, join_style=2).simplify(0.05)

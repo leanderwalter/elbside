@@ -37,8 +37,8 @@ export function stoffe(muell) {
   const m = (o) => { const x = new THREE.MeshStandardMaterial(o); muell.push(x); return x; };
   return {
     matt: m({ vertexColors: true, roughness: .86 }), glanz: m({ vertexColors: true, roughness: .32 }), metall: m({ vertexColors: true, roughness: .34, metalness: .8 }), doppel: m({ vertexColors: true, roughness: .8, side: THREE.DoubleSide }),
-    glas: m({ color: '#dff1f2', roughness: .05, metalness: 0, transparent: true, opacity: .3, side: THREE.DoubleSide, depthWrite: false }),
-    limo: m({ color: '#f59d00', roughness: .2, emissive: '#c46a00', emissiveIntensity: .38 }), bier: m({ color: '#8a3c0c', roughness: .2, emissive: '#6a2600', emissiveIntensity: .35 }), schaum: m({ color: '#fff6e2', roughness: .95 }), boden: m({ color: '#8fb0b4', roughness: .1, transparent: true, opacity: .55 }), strich: m({ color: '#c8342b', roughness: .5, emissive: '#c8342b', emissiveIntensity: .45 }),
+    glas: m({ color: '#dff1f2', roughness: .05, metalness: 0, transparent: true, opacity: .17, side: THREE.DoubleSide, depthWrite: false }),
+    limo: m({ color: '#f59d00', roughness: .2, emissive: '#c46a00', emissiveIntensity: .38 }), bier: m({ color: '#7a3500', roughness: .25, emissive: '#5a2200', emissiveIntensity: .12 }), schaum: m({ color: '#fff6e2', roughness: .95 }), boden: m({ color: '#8fb0b4', roughness: .1, transparent: true, opacity: .55 }), strich: m({ color: '#c8342b', roughness: .5, emissive: '#c8342b', emissiveIntensity: .45 }),
   };
 }
 
@@ -87,7 +87,7 @@ export function baueStand(M, muell) {
   tafel(.3, .225, kreide([['KÄTHES REGELN', 48, '#ffd76a'], ['1. Reihenfolge ist Reihenfolge', 34], ['2. Zapfen bis zum Strich', 34], ['3. Der Schwan zahlt nie', 34]]), -1.385, TRESEN + .125, -.33, .3, -.2);
   tafel(.62, .78, kreide([['HEUTE', 60, '#ffd76a'], ['Bratwurst', 50], ['MORGEN', 60, '#ffd76a'], ['Bratwurst', 50], ['Anschreiben nur', 38, '#f3b8a0'], ['an der Kirchentür', 38, '#f3b8a0']], 512, 644), 1.72, .62, -1.2, Math.PI + .25, .12);
   { const [x, z] = ORT.napf; tafel(.12, .032, bild(240, 64, (c, w, h) => { c.fillStyle = '#f5ead0'; c.fillRect(0, 0, w, h); c.fillStyle = '#23463a'; c.font = `800 46px ${SCHRIFT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('MARTIN', w / 2, h / 2 + 3); }, muell), x, TRESEN + .026, z + .097, 0, -.12); }
-  for (const [id, t, f] of [['limo', 'BRAUSE', '#d99a1c'], ['bier', 'KUCKUCK', '#7b3a14']]) { const [x, z] = ORT[id]; tafel(.18, .064, bild(340, 120, (c, w, h) => { c.fillStyle = f; c.fillRect(0, 0, w, h); c.strokeStyle = '#fff3d6'; c.lineWidth = 7; c.strokeRect(6, 6, w - 12, h - 12); c.fillStyle = '#fff3d6'; c.font = `800 58px ${SCHRIFT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, w / 2, h / 2 + 4); }, muell), x, TRESEN + .335, z - .158, 0, -.3); }
+  for (const [id, t, f] of [['limo', 'BRAUSE', '#d99a1c'], ['bier', 'KUCKUCK', '#7b3a14']]) { const [x, z] = ORT[id]; tafel(.18, .064, bild(340, 120, (c, w, h) => { c.fillStyle = f; c.fillRect(0, 0, w, h); c.strokeStyle = '#fff3d6'; c.lineWidth = 7; c.strokeRect(6, 6, w - 12, h - 12); c.fillStyle = '#fff3d6'; c.font = `800 58px ${SCHRIFT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, w / 2, h / 2 + 4); }, muell), x - .035, TRESEN + .335, z - .158, 0, -.3); }
   // Trinkgeldglas
   { const [x, z] = ORT.glas, j = new THREE.Mesh(new THREE.CylinderGeometry(.052, .048, .15, 24, 1, true), M.glas); j.position.set(x, TRESEN + .075, z); j.renderOrder = 3; o.add(j); }
   // Kohlen mit Glut

@@ -20,8 +20,8 @@ vec3 dreh(vec3 v, vec3 k, float a) { float c = cos(a), s = sin(a); return v * c 
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (vM.y > .5) totalEmissiveRadiance += diffuseColor.rgb * (vM.y < 1.5 ? uL.x : vM.y < 2.5 ? uL.y : vM.y < 3.5 ? uL.z : uL.w);');
 }
 /** eigenes Material je Flieger (Ruderstellung, Licht), gleiches Programm */
-export function lack() {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .06, side: THREE.DoubleSide });
+export function lack(schatten = THREE.BackSide) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .06, side: THREE.DoubleSide, shadowSide: schatten });
   m.userData.u = { uC: { value: [0, 0, 0, 0, 0, 0] }, uL: { value: new THREE.Vector4(0, .5, 0, 0) } }; m.onBeforeCompile = shader; m.customProgramCacheKey = () => 'flieger1'; return m;
 }
 let teile;
@@ -67,10 +67,21 @@ const cr = (a, b, c, d, t) => { const u = t * t, w = u * t; return .5 * (2 * b +
 export function loft(sec, { n = 22, m = 22, farbe, grow = 0, cap = true, glatt = true, von = -1e9, bis = 1e9 }) {
   const P = [], R = []; const N = sec.length - 1;
   for (let i = 0; i <= m; i++) { const u = i / m * N, k = Math.min(N - 1, u | 0), t = u - k, s = [0, 1, 2, 3, 4, 5].map((q) => { const a = sec[Math.max(0, k - 1)][q] ?? 2.5, b = sec[k][q] ?? 2.5, c = sec[k + 1][q] ?? 2.5, d = sec[Math.min(N, k + 2)][q] ?? 2.5; return glatt && q ? cr(a, b, c, d, t) : b + (c - b) * t; }); R.push(s); for (let j = 0; j < n; j++) { const w = j / n * 2 * PI, c = Math.cos(w), q = Math.sin(w), e = 2 / s[5]; P.push((s[2] + grow) * Math.sign(c) * Math.abs(c) ** e, s[1] + ((q > 0 ? s[3] : s[4]) + grow) * Math.sign(q) * Math.abs(q) ** e, s[0]); } }
-  const I = [], K = [], at = (i, j) => i * n + (j + n) % n; const put = (a, b, c, i, j) => { const f = farbe ? farbe((P[a * 3] + P[b * 3] + P[c * 3]) / 3, (P[a * 3 + 1] + P[b * 3 + 1] + P[c * 3 + 1]) / 3, (P[a * 3 + 2] + P[b * 3 + 2] + P[c * 3 + 2]) / 3, ((j + .5) / n) * 360, i) : '#fff'; if (f) { I.push(a, b, c); K.push(f); } };
-  for (let i = 0; i < m; i++) { const z = (R[i][0] + R[i + 1][0]) / 2; if (z < von || z > bis) continue; for (let j = 0; j < n; j++) { put(at(i, j), at(i + 1, j), at(i + 1, j + 1), i, j); put(at(i, j), at(i + 1, j + 1), at(i, j + 1), i, j); } }
-  if (cap) for (const i of [0, m]) { const c = P.length / 3; P.push(0, R[i][1] + (R[i][3] - R[i][4]) / 2, R[i][0]); for (let j = 0; j < n; j++) i ? put(c, at(i, j + 1), at(i, j), i, j) : put(c, at(i, j), at(i, j + 1), i, j); }
-  return netz(P, I, K);
+  const T = [], at = (i, j) => i * n + (j + n) % n, W = 360 / n, f = farbe ? (x, y, z, w, i) => farbe(x, y, z, w, i) : () => '#fff';
+  for (let i = 0; i < m; i++) { const z = (R[i][0] + R[i + 1][0]) / 2; if (z < von || z > bis) continue; for (let j = 0; j < n; j++) { const a = j * W, b = a + W; T.push([at(i, j), at(i + 1, j), at(i + 1, j + 1), a, a, b, i], [at(i, j), at(i + 1, j + 1), at(i, j + 1), a, b, b, i]); } }
+  if (cap) for (const i of [0, m]) { const c = P.length / 3; P.push(0, R[i][1] + (R[i][3] - R[i][4]) / 2, R[i][0]); for (let j = 0; j < n; j++) { const a = j * W, b = a + W; T.push(i ? [c, at(i, j + 1), at(i, j), a, b, a, i] : [c, at(i, j), at(i, j + 1), a, a, b, i]); } }
+  return schneiden(P, T, f);
+}
+/** Dreiecke an Farbkanten zerschneiden: scharfe Streifen und Fensterränder statt Sägezähne. T = [a, b, c, wa, wb, wc, i], f(x, y, z, w, i) -> Farbe | null (Loch) */
+function schneiden(P, T, f) {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(T.flatMap((t) => [t[0], t[1], t[2]])); g.computeVertexNormals(); const N = g.attributes.normal.array, op = [], on = [], oc = [], mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t); let seg = 0;
+  const pt = (a, w) => [P[a * 3], P[a * 3 + 1], P[a * 3 + 2], N[a * 3], N[a * 3 + 1], N[a * 3 + 2], w], F = (p) => f(p[0], p[1], p[2], p[6], seg), raus = (a, b, c, q) => { if (!q) return; C.set(q); for (const v of [a, b, c]) { const l = Math.hypot(v[3], v[4], v[5]) || 1; op.push(v[0], v[1], v[2]); on.push(v[3] / l, v[4] / l, v[5] / l); oc.push(C.r, C.g, C.b); } };
+  const cut = (p, q, fp) => { let a = 0, b = 1; for (let i = 0; i < 11; i++) { const m = (a + b) / 2; if (F(mix(p, q, m)) === fp) a = m; else b = m; } return mix(p, q, (a + b) / 2); };
+  const vier = (a, b, c, d) => { const x = mix(a, b, .5), y = mix(b, c, .5), z = mix(c, a, .5); teil(a, x, z, d + 1); teil(x, b, y, d + 1); teil(z, y, c, d + 1); teil(x, y, z, d + 1); };
+  const teil = (a, b, c, d) => { const m = [0, 1, 2, 3, 4, 5, 6].map((k) => (a[k] + b[k] + c[k]) / 3), fa = F(mix(a, m, .01)), fb = F(mix(b, m, .01)), fc = F(mix(c, m, .01)); if (fa === fb && fb === fc) { if (d < 4 && [m, ...[.25, .5, .75].flatMap((u) => [mix(mix(a, b, u), m, .02), mix(mix(b, c, u), m, .02), mix(mix(c, a, u), m, .02)])].some((p) => F(p) !== fa)) return vier(a, b, c, d); return raus(a, b, c, fa); }
+    if (fa !== fb && fb !== fc && fa !== fc) return d < 4 ? vier(a, b, c, d) : raus(a, b, c, F(m)); if (fa === fc) [a, b, c] = [b, c, a]; else if (fa === fb) [a, b, c] = [c, a, b]; const A = F(mix(a, m, .01)), B = F(mix(b, m, .01)), p = cut(a, b, A), q = cut(a, c, A); if (d < 3 && F(mix(mix(p, q, .5), mix(b, c, .5), .3)) !== B) return vier(a, b, c, d); raus(a, p, q, A); raus(p, b, c, B); raus(p, c, q, B); };
+  for (const t of T) { seg = t[6]; teil(pt(t[0], t[3]), pt(t[1], t[4]), pt(t[2], t[5]), 0); }
+  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(op, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(on, 3)); o.setAttribute('color', new THREE.Float32BufferAttribute(oc, 3)); return o;
 }
 function netz(P, I, K) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); const q = g.toNonIndexed(), c = new Float32Array(I.length * 3);
@@ -79,23 +90,24 @@ function netz(P, I, K) {
 /** Tragflügel-Schnitt von Tiefe a bis b (0 Nase, 1 Hinterkante): [[z, y], ...] in Anteilen der Tiefe */
 function profil(a, b, d, w, k) { const o = [], u = [], f = (x) => 5 * d * (.2969 * Math.sqrt(x) - .126 * x - .3516 * x * x + .2843 * x ** 3 - .1036 * x ** 4), y = (x) => w * 4 * x * (1 - x); for (let i = 0; i <= k; i++) { const t = i / k, x = a + (b - a) * (a === 0 ? t * t : t); o.push([x, y(x) + f(x)]); u.push([x, y(x) - f(x)]); } return [...o, ...u.reverse()]; }
 /** Fläche zwischen zwei Schnitten: s = [{x, y, z, t (Tiefe), d? (Dicke), w? (Wölbung)}, ...] entlang x (oder hoch: up). a..b Tiefenanteil */
-export function flaeche(s, { a = 0, b = 1, k = 6, d = .13, w = .025, farbe = () => '#fff', up = false } = {}) {
-  const P = [], I = [], K = [], n = (k + 1) * 2; for (const q of s) for (const [x, y] of profil(a, b, q.d ?? d, q.w ?? w, k)) up ? P.push(q.x + y * q.t, q.y, q.z + x * q.t) : P.push(q.x, q.y + y * q.t, q.z + x * q.t);
-  const put = (i, j, l, m) => { I.push(i, j, l); K.push(farbe(m, (P[i * 3] + P[j * 3] + P[l * 3]) / 3, (P[i * 3 + 2] + P[j * 3 + 2] + P[l * 3 + 2]) / 3, (P[i * 3 + 1] + P[j * 3 + 1] + P[l * 3 + 1]) / 3)); };
+export function flaeche(s, { a = 0, b = 1, k = 6, d = .13, w = .025, farbe = () => '#fff', up = false, naht } = {}) {
+  if (naht) { const o = [], ax = (q) => Math.abs(up ? q.y : q.x); for (let i = 0; i < s.length; i++) { o.push(s[i]); if (i + 1 === s.length) break; const u = ax(s[i]), v = ax(s[i + 1]); for (const x of naht.filter((x) => x > Math.min(u, v) + .004 && x < Math.max(u, v) - .004).sort((g, h) => (v > u ? g - h : h - g))) { const t = (x - u) / (v - u), m = (k, e) => (s[i][k] ?? e) + ((s[i + 1][k] ?? e) - (s[i][k] ?? e)) * t; o.push({ x: m('x'), y: m('y'), z: m('z'), t: m('t'), d: m('d', d), w: m('w', w) }); } } s = o; }
+  const P = [], T = [], n = (k + 1) * 2; for (const q of s) for (const [x, y] of profil(a, b, q.d ?? d, q.w ?? w, k)) up ? P.push(q.x + y * q.t, q.y, q.z + x * q.t) : P.push(q.x, q.y + y * q.t, q.z + x * q.t);
+  const put = (i, j, l, m) => T.push([i, j, l, 0, 0, 0, m]);
   for (let i = 0; i < s.length - 1; i++) for (let j = 0; j < n; j++) { const p = i * n + j, q = i * n + (j + 1) % n; put(p, q, p + n, i); put(q, q + n, p + n, i); }
   for (const i of [0, s.length - 1]) for (let j = 0; j < k; j++) { const p = i * n + j, q = p + 1, r = i * n + n - 1 - j, t = r - 1; put(p, q, r, i); put(q, t, r, i); }
-  const g = netz(P, I, K); return g;
+  return schneiden(P, T, (x, y, z, w, m) => farbe(m, x, z, y));
 }
 const mische = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t, t: a.t + (b.t - a.t) * t });
 /** Flügelhälfte mit Querruder. w = Wurzel, e = Spitze (Schnitte), q = [von, bis] Anteil der Spannweite, s Seite */
-function fluegel(K, w, e, { q = [.52, .94], tiefe = .74, farbe, seite, d = .13, wd = .025 }) {
-  const far = K.lod, f = farbe, o = { d, w: wd, k: far ? 3 : 6, farbe: f }; if (far) { K.add(flaeche([w, e], o)); return; }
+function fluegel(K, w, e, { q = [.52, .94], tiefe = .74, farbe, seite, d = .13, wd = .025, naht }) {
+  const far = K.lod, f = farbe, o = { d, w: wd, k: far ? 3 : 6, farbe: f, naht }; if (far) { K.add(flaeche([w, e], o)); return; }
   const A = mische(w, e, q[0]), B = mische(w, e, q[1]), T = { ...e, x: e.x + (e.x - B.x) * .12, y: e.y + .015, z: e.z + e.t * .16, t: e.t * .62 };
   K.add(flaeche([w, A], o)); K.add(flaeche([A, B], { ...o, b: tiefe - .012 })); K.add(flaeche([B, e, T], o)); const p = mische(A, B, .5), a = V(B.x - A.x, B.y - A.y, B.z + B.t * tiefe - A.z - A.t * tiefe).normalize(); if (a.x < 0) a.negate();
   K.add(flaeche([A, B].map((s, i) => ({ ...s, x: s.x + (B.x - A.x) * (i ? -.006 : .006) })), { ...o, a: tiefe, k: 2 }), null, { c: seite < 0 ? RUDER.querL : RUDER.querR, p: [p.x, p.y + .02, p.z + p.t * tiefe], a: [a.x, a.y, a.z] });
 }
 /** Leitwerksfläche mit Ruder */
-function leitwerk(K, w, e, o) { const { ruder, tiefe = .58, up = false, farbe, d = .09 } = o, q = { d, w: 0, k: K.lod ? 2 : 4, up, farbe }; if (K.lod) { K.add(flaeche([w, e], q)); return; } K.add(flaeche([w, e], { ...q, b: tiefe - .015 })); const a = V(e.x - w.x, e.y - w.y, e.z + e.t * tiefe - w.z - w.t * tiefe).normalize(); if (!up && a.x < 0) a.negate(); K.add(flaeche([w, e], { ...q, a: tiefe, k: 2 }), null, { c: ruder, p: [w.x, w.y, w.z + w.t * tiefe], a: [a.x, a.y, a.z] }); }
+function leitwerk(K, w, e, o) { const { ruder, tiefe = .58, up = false, farbe, d = .09, naht } = o, q = { d, w: 0, k: K.lod ? 2 : 4, up, farbe, naht }; if (K.lod) { K.add(flaeche([w, e], q)); return; } K.add(flaeche([w, e], { ...q, b: tiefe - .015 })); const a = V(e.x - w.x, e.y - w.y, e.z + e.t * tiefe - w.z - w.t * tiefe).normalize(); if (!up && a.x < 0) a.negate(); K.add(flaeche([w, e], { ...q, a: tiefe, k: 2 }), null, { c: ruder, p: [w.x, w.y, w.z + w.t * tiefe], a: [a.x, a.y, a.z] }); }
 
 /** Luftschraube in der x-y-Ebene, Nabe im Ursprung */
 function schraube(n, r, { farbe = '#23272a', spitze = '#e8d9a8', haube = '#c9cdd0', tiefe = .15, nase = .3 } = {}) {
@@ -116,21 +128,21 @@ const WEISS = '#eeeae0', ROT = '#b23a2e', BLAU = '#2f5872', CREME = '#efe2c4', D
 const SPORT = [[-3.42, 1.2, .4, .34, .36, 2.6], [-3.05, 1.2, .52, .42, .47, 2.9], [-2.1, 1.22, .57, .46, .58, 3.1], [-1.42, 1.24, .6, .52, .64, 3.2], [-.7, 1.26, .62, .9, .68, 3.4], [.6, 1.27, .61, .9, .66, 3.4], [1.55, 1.32, .44, .6, .52, 2.9], [2.7, 1.42, .24, .34, .32, 2.5], [4.05, 1.52, .06, .16, .14, 2.2]];
 function sport(lod) {
   const K = new Kit(lod), n = lod ? 12 : 28, m = lod ? 12 : 34, win = (x, y, z, w) => { const s = w > 180 ? 0 : 1; if (!s) return false; const h = w > 90 ? 180 - w : w; if (z < -.78 && z > -1.42) return h > 12; if (z >= -.7 && z < .62) return h > 11 && h < 52 && !(Math.abs(z + .02) < .055); return z >= .68 && z < 1.4 && h > 20; };
-  const band = (x, y, z) => { const t = y - (1.18 + (z + 3) * .035); return z < -3.3 ? GRAU : Math.abs(t) < .07 ? ROT : t < -.07 && t > -.13 ? BLAU : t < -.45 ? '#d9d5ca' : WEISS; };
+  const band = (x, y, z) => { const t = y - (1.18 + (z + 3) * .035); return z < -3.3 ? GRAU : Math.abs(t) < .07 ? ROT : t < -.07 && t > -.15 ? BLAU : t < -.45 ? '#d9d5ca' : WEISS; };
   K.add(loft(SPORT, { n, m, farbe: (x, y, z, w) => win(x, y, z, w) ? null : band(x, y, z) }), null, { r: .32 }); K.glass(loft(SPORT, { n, m, grow: .004, cap: false, farbe: (x, y, z, w) => win(x, y, z, w) ? '#fff' : null }));
   for (const s of [-1, 1]) {
-    const wf = (i, x, z) => Math.abs(x) > 4.35 ? ROT : Math.abs(x) > 4.2 ? BLAU : WEISS; fluegel(K, { x: s * .3, y: 2.1, z: -.86, t: 1.62 }, { x: s * 5.1, y: 2.24, z: -.68, t: 1.18 }, { farbe: wf, seite: s });
+    const wf = (i, x, z) => Math.abs(x) > 4.35 ? ROT : Math.abs(x) > 4.2 ? BLAU : WEISS; fluegel(K, { x: s * .3, y: 2.1, z: -.86, t: 1.62 }, { x: s * 5.1, y: 2.24, z: -.68, t: 1.18 }, { farbe: wf, seite: s, naht: [4.2, 4.35] });
     K.rod([s * .56, .82, -.18], [s * 2.55, 2.12, -.2], .042, WEISS, { flat: 2.2 });
-    leitwerk(K, { x: s * .06, y: 1.56, z: 3.02, t: 1.02 }, { x: s * 1.72, y: 1.58, z: 3.24, t: .72 }, { ruder: RUDER.hoehe, farbe: (i, x) => Math.abs(x) > 1.45 ? ROT : WEISS });
+    leitwerk(K, { x: s * .06, y: 1.56, z: 3.02, t: 1.02 }, { x: s * 1.72, y: 1.58, z: 3.24, t: .72 }, { ruder: RUDER.hoehe, farbe: (i, x) => Math.abs(x) > 1.45 ? ROT : WEISS, naht: [1.45] });
     K.rod([s * .4, .78, .22], [s * 1.12, .24, .36], .05, WEISS, { flat: 2.4 }); K.wheel(s * 1.18, .2, .36, .2, .13); if (!lod) K.ball(.12, .15, .36, s * 1.18, .3, .36, WEISS, { r: .3 });
-    K.box(.05, .05, .1, s * 5.32, 2.26, -.4, s < 0 ? '#ff3524' : '#2fe06a', { l: LICHT.pos }); K.box(.04, .04, .06, s * 5.3, 2.26, -.24, '#ffffff', { l: LICHT.blitz });
+    K.box(.06, .05, .12, s * 5.15, 2.262, -.36, s < 0 ? '#ff3524' : '#2fe06a', { l: LICHT.pos }); K.box(.05, .04, .06, s * 5.15, 2.262, -.22, '#ffffff', { l: LICHT.blitz });
     K.text(0, 1.9, [s * .372, 1.36, 1.98], [0, s * PI / 2, 0]); K.text(4, 1.25, [s * .578, 1.44, -2.2], [0, s * PI / 2, 0]);
   }
   K.add(flaeche([{ x: -.3, y: 2.1, z: -.86, t: 1.62 }, { x: .3, y: 2.1, z: -.86, t: 1.62 }], { farbe: () => WEISS, k: lod ? 3 : 6 }));
-  leitwerk(K, { x: 0, y: 1.52, z: 2.85, t: 1.25 }, { x: 0, y: 2.86, z: 3.55, t: .72 }, { ruder: RUDER.seite, up: true, farbe: (i, x, z, y) => y > 2.35 ? ROT : y > 2.22 ? BLAU : WEISS });
+  leitwerk(K, { x: 0, y: 1.52, z: 2.85, t: 1.25 }, { x: 0, y: 2.86, z: 3.55, t: .72 }, { ruder: RUDER.seite, up: true, farbe: (i, x, z, y) => y > 2.35 ? ROT : y > 2.22 ? BLAU : WEISS, naht: [2.22, 2.35] });
   if (!lod) { K.add(flaeche([{ x: 0, y: 1.7, z: 1.7, t: 1.4 }, { x: 0, y: 1.98, z: 2.75, t: .45 }], { up: true, w: 0, d: .05, k: 2, farbe: () => WEISS })); K.box(.7, .08, .5, 0, .84, -.25, '#4a4038', { r: .9 }); K.box(.7, .62, .1, 0, 1.12, .12, '#4a4038', { r: .9, rot: [-.15, 0, 0] }); K.box(1.02, .26, .14, 0, 1.36, -1.3, DUNKEL, { r: .7 }); K.box(.9, .03, 1.7, 0, .72, -.4, '#3a3f43', { r: .9 }); }
   K.rod([0, .82, -2.62], [0, .26, -2.78], .045, GRAU, { r: .3 }); K.wheel(0, .18, -2.8, .18, .12, { c: RUDER.bug, p: [0, .2, -2.7], a: [0, 1, 0] }); if (!lod) K.ball(.11, .14, .32, 0, .29, -2.76, WEISS, { r: .3, c: RUDER.bug, p: [0, .2, -2.7], a: [0, 1, 0] });
-  K.ball(.09, .09, .05, -.24, 1.02, -3.39, '#fff6da', { l: LICHT.land }); K.ball(.09, .09, .05, .24, 1.02, -3.39, '#fff6da', { l: LICHT.land }); K.ball(.06, .07, .06, 0, 2.92, 3.86, '#ff2a1c', { l: LICHT.blitz }); if (!lod) K.rod([.3, .62, -3], [.34, .5, -2.95], .035, DUNKEL);
+  K.ball(.09, .09, .05, -.24, 1.02, -3.39, '#fff6da', { l: LICHT.land }); K.ball(.09, .09, .05, .24, 1.02, -3.39, '#fff6da', { l: LICHT.land }); K.ball(.06, .07, .06, 0, 2.92, 3.86, '#ff2a1c', { l: LICHT.blitz }); if (!lod) K.rod([.24, .9, -2.95], [.28, .64, -2.72], .038, DUNKEL);
   return { K, prop: { r: .95, n: 2, at: [0, 1.2, -3.44], o: { farbe: '#2a2e31' } } };
 }
 
@@ -143,40 +155,40 @@ function doppel(lod) {
   if (!lod) for (let i = 0; i < 7; i++) { const a = i / 7 * 2 * PI + .2; K.rod([Math.cos(a) * .2, 1.42 + Math.sin(a) * .2, -2.3], [Math.cos(a) * .58, 1.42 + Math.sin(a) * .58, -2.3], .085, '#7d8488', { n: 8, r: .5 }); K.rod([Math.cos(a) * .3, 1.42 + Math.sin(a) * .3, -2.4], [Math.cos(a + .06) * .56, 1.42 + Math.sin(a + .06) * .56, -2.4], .018, '#b0a27a'); }
   const strahl = (i, x, z) => { const a = Math.abs(x), k = Math.floor(a * 1.55 + 0 * z); return a < 1.1 ? FELD : k % 2 ? CREME : FELD; };
   for (const s of [-1, 1]) {
-    const o1 = { x: s * .34, y: 2.42, z: -1.22, t: 1.14 }, e1 = { x: s * 3.95, y: 2.5, z: -1.14, t: 1.0 }, o2 = { x: s * .3, y: .98, z: -.62, t: 1.06 }, e2 = { x: s * 3.7, y: 1.14, z: -.54, t: .94 }; fluegel(K, o1, e1, { farbe: strahl, seite: s, q: [.45, .93], d: .1 }); fluegel(K, o2, e2, { farbe: strahl, seite: s, q: [.45, .93], d: .1 });
+    const o1 = { x: s * .34, y: 2.42, z: -1.22, t: 1.14 }, e1 = { x: s * 3.95, y: 2.5, z: -1.14, t: 1.0 }, o2 = { x: s * .3, y: .98, z: -.62, t: 1.06 }, e2 = { x: s * 3.7, y: 1.14, z: -.54, t: .94 }; fluegel(K, o1, e1, { farbe: strahl, seite: s, q: [.45, .93], d: .1, naht: [1.1, 1.2903, 1.9355, 2.5806, 3.2258, 3.871] }); fluegel(K, o2, e2, { farbe: strahl, seite: s, q: [.45, .93], d: .1, naht: [1.1, 1.2903, 1.9355, 2.5806, 3.2258, 3.871] });
     for (const [a, b] of [[-.98, -.42], [-.42, .16]]) K.rod([s * 2.9, 1.14, a === -.98 ? -.42 : .14], [s * 2.9, 2.44, a === -.98 ? -.98 : -.38], .028, CREME, { flat: 2 }); if (!lod) K.rod([s * 2.9, 1.14, .14], [s * 2.9, 2.42, -.98], .02, CREME);
     K.rod([s * .4, 1.84, -.72], [s * .56, 2.44, -.98], .024, CREME, { flat: 2 }); K.rod([s * .4, 1.86, -.2], [s * .56, 2.44, -.4], .024, CREME, { flat: 2 });
     if (!lod) { K.rod([s * .46, 1.1, -.5], [s * 2.88, 2.42, -.98], .006, '#c9cdd0', { n: 4 }); K.rod([s * .46, 1.1, .1], [s * 2.88, 2.42, -.4], .006, '#c9cdd0', { n: 4 }); K.rod([s * .56, 2.42, -.98], [s * 2.88, 1.16, -.44], .006, '#c9cdd0', { n: 4 }); K.rod([s * .1, 2.35, 2.9], [s * 1.2, 1.68, 2.9], .005, '#c9cdd0', { n: 4 }); }
     K.rod([s * .34, 1.0, -1.35], [s * .92, .32, -1.12], .034, FELD, { flat: 1.8 }); K.rod([s * .34, .98, -.55], [s * .92, .32, -1.05], .028, FELD, { flat: 1.8 }); K.wheel(s * .98, .32, -1.1, .32, .14, { felge: CREME });
-    leitwerk(K, { x: s * .05, y: 1.66, z: 2.35, t: 1.0 }, { x: s * 1.38, y: 1.68, z: 2.6, t: .66 }, { ruder: RUDER.hoehe, farbe: (i, x) => Math.abs(x) > .9 ? FELD : CREME });
-    K.box(.05, .05, .1, s * 4.12, 2.52, -.9, s < 0 ? '#ff3524' : '#2fe06a', { l: LICHT.pos }); K.text(1, 1.35, [s * .335, 1.32, 1.62], [0, s * PI / 2, 0]); K.text(5, 1.15, [s * .51, 1.63, -.62], [0, s * PI / 2, 0]);
+    leitwerk(K, { x: s * .05, y: 1.66, z: 2.35, t: 1.0 }, { x: s * 1.38, y: 1.68, z: 2.6, t: .66 }, { ruder: RUDER.hoehe, farbe: (i, x) => Math.abs(x) > .9 ? FELD : CREME, naht: [.9] });
+    K.box(.06, .05, .12, s * 3.99, 2.52, -.88, s < 0 ? '#ff3524' : '#2fe06a', { l: LICHT.pos }); K.text(1, 1.35, [s * .335, 1.32, 1.62], [0, s * PI / 2, 0]); K.text(5, 1.15, [s * .51, 1.63, -.62], [0, s * PI / 2, 0]);
   }
   K.add(flaeche([{ x: -.34, y: 2.42, z: -1.22, t: 1.14 }, { x: .34, y: 2.42, z: -1.22, t: 1.14 }], { farbe: () => FELD, d: .1, k: lod ? 3 : 6 })); K.rod([-.92, .32, -1.09], [.92, .32, -1.09], .03, '#555c60');
-  leitwerk(K, { x: 0, y: 1.66, z: 2.35, t: 1.15 }, { x: 0, y: 2.62, z: 2.88, t: .62 }, { ruder: RUDER.seite, up: true, tiefe: .5, farbe: (i, x, z, y) => y > 2.25 ? CREME : FELD });
+  leitwerk(K, { x: 0, y: 1.66, z: 2.35, t: 1.15 }, { x: 0, y: 2.62, z: 2.88, t: .62 }, { ruder: RUDER.seite, up: true, tiefe: .5, farbe: (i, x, z, y) => y > 2.25 ? CREME : FELD, naht: [2.25] });
   if (!lod) { K.add(new THREE.TorusGeometry(.34, .035, 6, 20).rotateX(PI / 2).scale(.92, 1, 1.16).translate(0, 1.93, .58), '#4a3024', { r: .9 }); K.box(.56, .5, .08, 0, 1.55, .92, '#5a3b2a', { r: .9, rot: [-.15, 0, 0] }); K.box(.5, .06, .7, 0, 1.18, .6, '#3b2a20', { r: .9 }); K.box(.56, .3, .08, 0, 1.74, .16, '#6b4a30', { r: .6 }); }
   K.glass(new THREE.CylinderGeometry(.3, .36, .24, 10, 1, true, PI - 1.15, 2.3).translate(0, 2.04, .48));
-  K.rod([0, 1.44, 3.0], [0, .74, 3.18], .025, '#6b7378'); K.wheel(0, .62, 3.22, .1, .07, { c: RUDER.bug, p: [0, .7, 3.12], a: [0, 1, 0] }); K.rod([-.16, .92, -1.7], [-.2, .84, -1.1], .04, '#6a5a4a', { r: .4 }); K.rod([.16, .92, -1.7], [.2, .84, -1.1], .04, '#6a5a4a', { r: .4 }); K.ball(.05, .06, .05, 0, 2.68, 3.2, '#ff2a1c', { l: LICHT.blitz }); K.ball(.08, .08, .05, -2.0, 1.03, -.62, '#fff6da', { l: LICHT.land });
+  K.rod([0, 1.48, 2.9], [0, 1.02, 3.2], .03, '#6b7378'); K.wheel(0, .985, 3.22, .11, .07, { c: RUDER.bug, p: [0, 1.05, 3.12], a: [0, 1, 0] }); K.rod([-.16, .92, -1.7], [-.2, .84, -1.1], .04, '#6a5a4a', { r: .4 }); K.rod([.16, .92, -1.7], [.2, .84, -1.1], .04, '#6a5a4a', { r: .4 }); K.ball(.05, .06, .05, 0, 2.68, 3.2, '#ff2a1c', { l: LICHT.blitz }); K.ball(.075, .075, .06, -2.0, 1.065, -.575, '#fff6da', { l: LICHT.land });
   return { K, prop: { r: 1.12, n: 2, at: [0, 1.42, -2.64], o: { farbe: '#8a5a34', spitze: '#d9b25a', haube: '#b98f3c', nase: .22, tiefe: .19 } } };
 }
 
-const SEGEL = [[-2.95, .78, .03, .03, .03, 2], [-2.6, .8, .2, .2, .2, 2.1], [-1.9, .84, .31, .36, .36, 2.2], [-1.0, .87, .335, .48, .42, 2.3], [-.2, .88, .33, .45, .42, 2.3], [.7, .9, .25, .31, .33, 2.2], [1.8, .94, .13, .15, .16, 2], [3.9, 1.0, .08, .1, .09, 2]];
+const SEGEL = [[-2.95, .6, .03, .03, .03, 2], [-2.6, .62, .2, .2, .2, 2.1], [-1.9, .67, .31, .36, .36, 2.2], [-1.0, .7, .335, .48, .42, 2.3], [-.2, .71, .33, .45, .42, 2.3], [.7, .72, .25, .31, .31, 2.2], [1.8, .72, .13, .15, .15, 2], [3.9, .72, .08, .1, .09, 2]];
 function segel(lod) {
-  const K = new Kit(lod), n = lod ? 10 : 24, m = lod ? 14 : 36, kab = (x, y, z, w) => z > -2.3 && z < -.32 && w < 180 && y > .93 + (z + 2.3) * .025, W = '#f3f1ea';
+  const K = new Kit(lod), n = lod ? 10 : 24, m = lod ? 14 : 36, kab = (x, y, z, w) => z > -2.3 && z < -.32 && w < 180 && y > .76 + (z + 2.3) * .025, W = '#f3f1ea';
   K.add(loft(SEGEL, { n, m, farbe: (x, y, z, w) => kab(x, y, z, w) ? null : z < -2.55 ? ROT : W }), null, { r: .22 }); K.glass(loft(SEGEL, { n, m, grow: .004, cap: false, farbe: (x, y, z, w) => kab(x, y, z, w) ? '#fff' : null }));
   for (const s of [-1, 1]) {
-    const w = { x: s * .24, y: 1.16, z: -.66, t: .92 }, k = { x: s * 4.6, y: 1.28, z: -.56, t: .74 }, e = { x: s * 7.35, y: 1.5, z: -.34, t: .4 }, f = (i, x) => Math.abs(x) > 6.95 ? ROT : W;
-    if (lod) K.add(flaeche([w, k, e], { farbe: f, k: 3 })); else { K.add(flaeche([w, k], { farbe: f, k: 7 })); fluegel(K, k, e, { farbe: f, seite: s, q: [.04, .86], tiefe: .78 }); K.add(flaeche([{ x: s * 7.6, y: 1.52, z: -.24, t: .26 }, { x: s * 7.72, y: 1.86, z: .02, t: .14 }], { farbe: () => ROT, k: 3 })); }
-    leitwerk(K, { x: s * .03, y: 2.16, z: 3.55, t: .54 }, { x: s * 1.3, y: 2.2, z: 3.68, t: .32 }, { ruder: RUDER.hoehe, tiefe: .68, farbe: (i, x) => Math.abs(x) > 1.1 ? ROT : W }); K.text(2, 1.3, [s * .165, .96, 1.62], [0, s * PI / 2, 0]); K.text(6, 1.0, [s * .3, .74, -1.7], [0, s * PI / 2, 0]);
+    const w = { x: s * .24, y: .99, z: -.66, t: .92 }, k = { x: s * 4.6, y: 1.11, z: -.56, t: .74 }, e = { x: s * 7.35, y: 1.33, z: -.34, t: .4 }, f = (i, x) => Math.abs(x) > 6.95 ? ROT : W;
+    if (lod) K.add(flaeche([w, k, e], { farbe: f, k: 3 })); else { K.add(flaeche([w, k], { farbe: f, k: 7 })); fluegel(K, k, e, { farbe: f, seite: s, q: [.04, .86], tiefe: .78 }); K.add(flaeche([{ x: s * 7.6, y: 1.35, z: -.24, t: .26 }, { x: s * 7.72, y: 1.69, z: .02, t: .14 }], { farbe: () => ROT, k: 3 })); }
+    leitwerk(K, { x: s * .03, y: 1.9, z: 3.55, t: .54 }, { x: s * 1.3, y: 1.94, z: 3.68, t: .32 }, { ruder: RUDER.hoehe, tiefe: .68, farbe: (i, x) => Math.abs(x) > 1.1 ? ROT : W }); K.text(2, 1.3, [s * .165, .75, 1.62], [0, s * PI / 2, 0]); K.text(6, 1.0, [s * .3, .57, -1.7], [0, s * PI / 2, 0]);
   }
-  leitwerk(K, { x: 0, y: .98, z: 3.12, t: 1.0 }, { x: 0, y: 2.18, z: 3.5, t: .66 }, { ruder: RUDER.seite, up: true, tiefe: .62, farbe: (i, x, z, y) => y > 1.86 ? ROT : W });
-  if (!lod) { K.box(.44, .5, .08, 0, .84, -.62, '#6b2f28', { r: .9, rot: [-.5, 0, 0] }); K.box(.44, .06, .8, 0, .58, -1.1, '#6b2f28', { r: .9 }); K.box(.3, .2, .05, 0, .96, -1.86, DUNKEL, { rot: [.4, 0, 0] }); K.box(.6, .03, .06, 0, 1.31, -.36, W); }
-  K.wheel(0, .2, -.32, .2, .12); K.wheel(0, .09, 3.3, .09, .06, { c: RUDER.bug, p: [0, .1, 3.3], a: [0, 1, 0] }); K.rod([0, .2, -.32], [0, .5, -.32], .05, GRAU); K.rod([0, .1, 3.3], [0, .92, 3.4], .035, W, { flat: 2 }); K.ball(.03, .03, .05, 0, 2.26, 3.86, '#ff2a1c', { l: LICHT.blitz }); return { K };
+  leitwerk(K, { x: 0, y: .7, z: 3.12, t: 1.0 }, { x: 0, y: 1.92, z: 3.5, t: .66 }, { ruder: RUDER.seite, up: true, tiefe: .62, farbe: (i, x, z, y) => y > 1.6 ? ROT : W });
+  if (!lod) { K.box(.44, .5, .08, 0, .67, -.62, '#6b2f28', { r: .9, rot: [-.5, 0, 0] }); K.box(.44, .06, .8, 0, .41, -1.1, '#6b2f28', { r: .9 }); K.box(.3, .2, .05, 0, .79, -1.86, DUNKEL, { rot: [.4, 0, 0] }); K.box(.6, .03, .06, 0, 1.14, -.36, W); }
+  K.wheel(0, .2, -.32, .2, .12); K.wheel(0, .385, 3.3, .09, .06, { c: RUDER.bug, p: [0, .4, 3.3], a: [0, 1, 0] }); K.box(.2, .16, .5, 0, .33, -.32, W, { r: .3 }); K.rod([0, .4, 3.32], [0, .7, 3.4], .045, W, { flat: 2.4 }); K.ball(.03, .03, .05, 0, 2.0, 3.86, '#ff2a1c', { l: LICHT.blitz }); return { K };
 }
 
 const HELI = [[-2.5, 1.18, .12, .12, .12, 2.1], [-2.3, 1.2, .5, .48, .42, 2.3], [-1.7, 1.28, .8, .84, .66, 2.5], [-.8, 1.36, .9, .96, .8, 2.8], [.3, 1.4, .86, .92, .8, 2.8], [1.1, 1.52, .62, .66, .62, 2.6], [1.7, 1.66, .3, .34, .36, 2.3], [2.6, 1.8, .17, .19, .2, 2.1], [5.6, 1.98, .1, .11, .11, 2]];
 function heli(lod) {
-  const K = new Kit(lod), n = lod ? 12 : 28, m = lod ? 14 : 38, OR = '#d5782a', A = '#26343c', win = (x, y, z, w) => z < -.2 && z > -2.42 && y > .96 + Math.max(0, z + 1.4) * .16 && !(Math.abs(z + .86) < .05) && !(w > 86 && w < 94 && z < -.9) || z > -.1 && z < .72 && w < 180 && (w < 50 || w > 130) && y > 1.38;
-  K.add(loft(HELI, { n, m, farbe: (x, y, z, w) => win(x, y, z, w) ? null : z > 5.1 ? OR : z > 2.5 && z < 2.9 ? OR : z > 1.6 ? '#f2ecdd' : y < .86 ? A : y < 1.0 + (z + 2) * .06 ? '#f2ecdd' : OR }), null, { r: .28 }); K.glass(loft(HELI, { n, m, grow: .004, cap: false, farbe: (x, y, z, w) => win(x, y, z, w) ? '#fff' : null }));
+  const K = new Kit(lod), n = lod ? 12 : 28, m = lod ? 14 : 38, OR = '#d5782a', A = '#26343c', win = (x, y, z, w) => z < -.2 && z > -2.485 && y > .96 + Math.max(0, z + 1.4) * .16 && !(Math.abs(z + .86) < .05) && !(w > 86 && w < 94 && z < -.9) || z > -.1 && z < .72 && w < 180 && (w < 50 || w > 130) && y > 1.38;
+  K.add(loft(HELI, { n, m, farbe: (x, y, z, w) => win(x, y, z, w) ? null : z < -2.48 ? A : z > 5.1 ? OR : z > 2.5 && z < 2.9 ? OR : z > 1.6 ? '#f2ecdd' : y < .86 ? A : y < 1.0 + (z + 2) * .06 ? '#f2ecdd' : OR }), null, { r: .28 }); K.glass(loft(HELI, { n, m, grow: .004, cap: false, farbe: (x, y, z, w) => win(x, y, z, w) ? '#fff' : null }));
   K.box(.8, .42, 1.5, 0, 2.42, .42, OR, { b: .12 }); K.box(.5, .3, .6, 0, 2.5, 1.2, A, { b: .08 }); K.rod([0, 2.5, .2], [0, 3.16, .2], .07, '#70787d', { n: 10, r: .3 }); if (!lod) { K.rod([-.16, 2.5, .2], [-.12, 3.0, .2], .02, GRAU); K.rod([.16, 2.5, .2], [.12, 3.0, .2], .02, GRAU); K.rod([.26, 2.5, 1.45], [.3, 2.56, 1.75], .07, '#5a4f44'); K.rod([-.26, 2.5, 1.45], [-.3, 2.56, 1.75], .07, '#5a4f44'); }
   for (const s of [-1, 1]) {
     K.rod([s * 1.05, .06, -1.75], [s * 1.05, .06, 1.5], .055, '#4b5358', { n: 8, r: .5 }); K.rod([s * 1.05, .06, -1.75], [s * 1.05, .24, -2.08], .05, '#4b5358', { n: 8, r: .5 }); for (const z of [-1.05, .75]) K.rod([s * .5, .74, z], [s * 1.05, .08, z], .045, '#4b5358', { flat: 1.6, r: .5 });
@@ -227,7 +239,8 @@ export function modell(type) {
   if (g.glas) { M.glas = mk(g.glas, S.glas, false); M.glas.renderOrder = 3; } if (g.text) M.text = mk(g.text, S.schrift, false);
   if (g.prop) { M.prop = mk(g.prop, m); M.prop.position.set(...g.at); M.disc = mk(g.disc, S.scheibe, false); M.disc.position.set(...g.at); M.disc.visible = false; M.disc.renderOrder = 4; } if (g.heck) { M.heck = mk(g.heck, m); M.heck.position.set(...g.heckAt); }
   if (g.huelle) {
-    const hm = M.hm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75, side: THREE.DoubleSide, emissive: '#ff9a3c', emissiveIntensity: 0 }); hm.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= .25 + diffuseColor.rgb;'); }; hm.customProgramCacheKey = () => 'ballon1';
+    const hm = M.hm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75, side: THREE.DoubleSide, emissive: '#ffb469', emissiveIntensity: 0 }); g.huelle.computeBoundingBox(); const hb = g.huelle.boundingBox, gl = (q) => q.toFixed(2); // Glut: von unten nach oben schwächer, in der Farbe des Stoffs
+    hm.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vGlut;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvGlut = clamp((position.y - ${gl(hb.min.y)}) / ${gl(hb.max.y - hb.min.y)}, 0., 1.);`); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGlut;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= (.03 + diffuseColor.rgb * 1.1) * mix(1.35, .3, smoothstep(0., .95, vGlut));'); }; hm.customProgramCacheKey = () => 'ballon2';
     M.huelle = new THREE.Group(); root.add(M.huelle); M.h0 = new THREE.Mesh(g.huelle, hm); M.h1 = new THREE.Mesh(g.huelleFern, hm); for (const h of [M.h0, M.h1]) { h.castShadow = true; M.huelle.add(h); } M.h1.visible = false; M.flamme = mk(g.flamme, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }), false); M.flamme.visible = false;
   }
   /** Drehzahl 0..1 und Vorschub */

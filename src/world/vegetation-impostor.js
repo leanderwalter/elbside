@@ -8,13 +8,14 @@ const EL = [0, .35, .8, 1.35], FIELD = 1024;
 /** Backt alle Modelle. Spalten: Ansicht * 4 + Höhenwinkel, Zeilen: Modelle */
 export async function bakeAtlas(renderer, models, avg, px, yieldFn) {
   const cols = 16, rows = models.length, rt = new THREE.WebGLRenderTarget(cols * px, rows * px, { count: 2, depthBuffer: true, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
-  const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 200), mat = bakeMaterial(), mesh = new THREE.Mesh(models[0].near, mat); mesh.frustumCulled = false; scene.add(mesh); scene.matrixWorldAutoUpdate = true;
+  const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 200), mat = bakeMaterial(), mesh = new THREE.Mesh(models[0].mid, mat); mesh.frustumCulled = false; scene.add(mesh); scene.matrixWorldAutoUpdate = true;
   // Hintergrund: mittlere Blattfarbe mit Deckung 0, damit verkleinerte Ränder nicht ausbleichen
   const bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms: { c: { value: new THREE.Vector3() } }, vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'layout(location=0) out vec4 a; layout(location=1) out vec4 b; uniform vec3 c; void main(){ a = vec4(c, 0.); b = vec4(.5, .62, .97, 1.); }' })); bg.frustumCulled = false; bg.renderOrder = -1; scene.add(bg);
   const old = renderer.getRenderTarget(), ac = renderer.autoClear, sa = renderer.shadowMap.autoUpdate; let t0 = performance.now(); renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; rt.scissorTest = true;
   const tone = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping;
   for (let r = 0; r < rows; r++) {
-    const m = models[r]; mesh.geometry = m.near; m.near.setDrawRange(...m.range); const a = avg[m.leafLayer]; bg.material.uniforms.c.value.set(...a.map((v) => v * .8));
+    const m = models[r]; mesh.geometry = m.mid; // Übergang mittel -> fern: gleiche Ballen, gleicher Umriss
+    const a = avg[m.leafLayer]; bg.material.uniforms.c.value.set(...a.map((v) => v * .8));
     for (let k = 0; k < 16; k++) {
       const az = (k >> 2) * Math.PI / 2 + .3, el = EL[k & 3], hw = m.R * 1.04, hh = (m.H * .5 * Math.cos(el) + m.R * Math.sin(el)) * 1.04, d = 80;
       cam.left = -hw; cam.right = hw; cam.top = hh; cam.bottom = -hh; cam.updateProjectionMatrix(); cam.position.set(Math.sin(az) * Math.cos(el) * d, m.H / 2 + Math.sin(el) * d, Math.cos(az) * Math.cos(el) * d); cam.up.set(0, 1, 0); cam.lookAt(0, m.H / 2, 0); cam.updateMatrixWorld();

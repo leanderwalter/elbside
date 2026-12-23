@@ -10,12 +10,12 @@ export function zielRing(r, hoehe, farbe = '#ff5a3c') {
   const n = 72, m = 10, R = r[2] * 1.02, pos = [], q = [], idx = []; for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, d = R * j / m, x = Math.cos(a) * d, z = Math.sin(a) * d; pos.push(x, hoehe ? hoehe(x, z) : 0, z); q.push(x, z); }
   for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + n + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('q', new THREE.Float32BufferAttribute(q, 2)); g.setIndex(idx);
-  const u = { r: { value: new THREE.Vector3(...r) }, t: { value: 0 }, an: { value: 1 }, blitz: { value: 0 }, farbe: { value: new THREE.Color(farbe) } };
+  const u = { r: { value: new THREE.Vector3(...r) }, t: { value: 0 }, an: { value: 1 }, blitz: { value: 0 }, voll: { value: 1 }, farbe: { value: new THREE.Color(farbe) } };
   const mt = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12, side: THREE.DoubleSide,
     vertexShader: 'attribute vec2 q; varying vec2 w; void main(){ w = q; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `uniform vec3 r, farbe; uniform float t, an, blitz; varying vec2 w; float ring(float d, float b){ float f = max(fwidth(d), .02) * 1.2; return smoothstep(b + f, b, abs(d)); }
+    fragmentShader: `uniform vec3 r, farbe; uniform float t, an, blitz, voll; varying vec2 w; float ring(float d, float b){ float f = max(fwidth(d), .02) * 1.2; return smoothstep(b + f, b, abs(d)); }
 void main(){ float d = length(w), f = max(fwidth(d), .02); float innen = smoothstep(r.x + f, r.x - f, d), mitte = smoothstep(r.y + f, r.y - f, d), aussen = smoothstep(r.z + f, r.z - f, d);
-vec3 weiss = vec3(1., .93, .8); vec3 c = mix(farbe, weiss, mitte); c = mix(c, farbe, innen); float a = aussen * .3 + mitte * .3 + innen * .28; float w1 = r.z * .022 + .16; a += .75 * ring(d - r.x, w1 * .8) + .75 * ring(d - r.y, w1) + .85 * ring(d - r.z, w1 * 1.2); c = mix(c, weiss, ring(d - r.x, w1 * .8) + ring(d - r.z, w1 * 1.2));
+vec3 weiss = vec3(1., .93, .8); vec3 c = mix(farbe, weiss, mitte); c = mix(c, farbe, innen); float a = (aussen * .3 + mitte * .3 + innen * .28) * voll; float w1 = r.z * .022 + .16; a += .75 * ring(d - r.x, w1 * .8) + .75 * ring(d - r.y, w1) + .85 * ring(d - r.z, w1 * 1.2); c = mix(c, weiss, ring(d - r.x, w1 * .8) + ring(d - r.z, w1 * 1.2));
 float p = fract(t * .45); a += .5 * ring(d - r.z * (1. - p), w1 * 1.6) * p * (1. - p) * 3.; c *= 1.05 + blitz * 2.; gl_FragColor = vec4(c, clamp(a, 0., .95) * mix(.22, 1., an));
 #include <tonemapping_fragment>
 #include <colorspace_fragment>

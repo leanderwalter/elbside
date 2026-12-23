@@ -107,6 +107,10 @@ p kbd { display: inline-block; font-size: .92em; padding: .26em .45em .2em; min-
   .titel { font-size: min(52vw, var(--H) * .225); top: calc(var(--H) * .078); } .titel span { display: block; width: fit-content; } .titel span + span { margin-top: .075em; }
   .fluss i { -webkit-mask: linear-gradient(#000 8%, #0004 34%); mask: linear-gradient(#000 8%, #0004 34%); } .halt { bottom: 8px; }
 }
+@media (max-height: 520px) and (min-aspect-ratio: 5/4) { /* Handy quer: alles auf einen Blick */
+  .auftakt { --H: max(100svh, 330px); --ufer: calc(var(--H) * .62); } .leiste { padding-block: 8px; font-size: .85rem; } .titel { top: calc(var(--H) * .115); font-size: min(27vw, var(--H) * .44); } .martin { width: 74px; }
+  .ansage { top: calc(var(--ufer) + 34px); width: auto; font-size: min(1rem, 2.02vw); } .ansage .knopf { font-size: 1.3rem; margin-top: .45em; } .klein { display: none; } .halt { bottom: 10px; } .zettelwurf { bottom: 44px; }
+}
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
   .martin { animation: quer 80s linear -37s infinite; } .martin:hover, .martin:focus-visible { animation-play-state: paused; } .martin svg { animation: wiegen 3.4s ease-in-out infinite alternate; }
@@ -122,5 +126,5 @@ p kbd { display: inline-block; font-size: .92em; padding: .26em .45em .2em; min-
 @keyframes aufgang { from { translate: 0 28%; } }
 @keyframes tuckern { 50% { transform: translateY(-1.1px); } }
 @keyframes puff { from { transform: translate(14px, 4px) scale(.5); } to { transform: translate(-22px, -12px) scale(1.25); opacity: 0; } }
-@keyframes schlag { 0% { transform: none; } 25% { transform: scaleY(.45) skewX(-8deg); } 50% { transform: scaleY(-.62) skewX(-6deg); } 75% { transform: scaleY(-.1) skewX(6deg); } }
+@keyframes schlag { 0% { transform: none; } 25% { transform: scaleY(.45) skewX(-8deg); } 50% { transform: scaleY(-.62) skewX(-6deg); } 75% { transform: scaleY(-.34) skewX(4deg); } }
 @media (forced-colors: active) { .titel span { color: CanvasText; } .titel span::before { content: none; } .knopf { border: 2px solid; } }

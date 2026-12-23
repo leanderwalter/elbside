@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { TILE, tileOf } from '../core/geo.js';
 import { art, ARTEN } from './animals-arten.js';
-import { Herde } from './animals-rig.js';
+import { Herde, Flecken } from './animals-rig.js';
 import { Effekte, stimmen } from './animals-fx.js';
 import { Umwelt, drohe, auf, wahl, zuf } from './animals-verhalten.js';
 import { ORTE, TYP, ZELLE, baue, lebensraum, daecher } from './animals-orte.js';
@@ -29,7 +29,7 @@ const HIRT = ['Moin. Vierzehn Stück. Wenn du dreizehn zählst, zähl noch mal.'
 export default {
   id: 'animals',
   init(ctx) {
-    this.ctx = ctx; this.fx = new Effekte(ctx.scene); stimmen(ctx.audio); const U = this.U = new Umwelt(ctx, this.fx); U.daecher = daecher; for (const a of ARTEN) art(a); this.herden = {}; this.herde = (id) => this.herden[id] ??= new Herde(id, PLATZ[id] ?? 16, ctx.scene); this.gruppen = new Map(); this.zellen = new Map(); this.figuren = new Set(); this.klein = new Kleine(U, this.herde); this.V = new THREE.Vector3(); this.K = new THREE.Sphere(); this.F = new THREE.Frustum(); this.M = new THREE.Matrix4(); this.takt = 0; this.eile = 2; this.laerm = []; this.pool = []; this.lp = new THREE.Vector3(1e9, 0, 0); this.da = new Set(); this.weg = false; this.nah = null; this.zaehl = 0;
+    this.ctx = ctx; this.fx = new Effekte(ctx.scene); stimmen(ctx.audio); const U = this.U = new Umwelt(ctx, this.fx); U.daecher = daecher; for (const a of ARTEN) art(a); this.herden = {}; this.herde = (id) => this.herden[id] ??= new Herde(id, PLATZ[id] ?? 16, ctx.scene); this.flecken = new Flecken(110, ctx.scene); this.gruppen = new Map(); this.zellen = new Map(); this.figuren = new Set(); this.klein = new Kleine(U, this.herde); this.V = new THREE.Vector3(); this.K = new THREE.Sphere(); this.F = new THREE.Frustum(); this.M = new THREE.Matrix4(); this.takt = 0; this.eile = 2; this.laerm = []; this.pool = []; this.lp = new THREE.Vector3(1e9, 0, 0); this.da = new Set(); this.weg = false; this.nah = null; this.zaehl = 0;
     this.martin = new Martin(this); ctx.scene.add(this.martin.object3d); this.figuren.add(this.martin);
     ctx.bus.on('player:teleport', () => { this.eile = 2; this.lp.x = 1e9; }); for (const e of ['horn', 'vehicle:horn', 'traffic:horn']) ctx.bus.on(e, (d) => { const p = d?.pos ?? d?.v?.pos ?? d; if (p?.x != null) this.scare(p.x, p.z, 24, p.y); }); ctx.bus.on('vehicle:crash', ({ v, force = 1 } = {}) => v?.pos && this.scare(v.pos.x, v.pos.z, 16 + Math.min(20, force * 3), v.pos.y));
     this.ab = [ctx.interact.add({ get x() { return U.ziel?.x ?? 1e7; }, get z() { return U.ziel?.z ?? 1e7; }, get y() { return U.ziel?.y; }, r: 9, key: 'talk', prio: -.25, label: () => ({ de: U.ziel?.text ?? '' }), enabled: () => !!U.ziel, action: () => this._benutze() })];
@@ -41,24 +41,23 @@ export default {
   feed(x, z) { let n = 0; for (const g of this.gruppen.values()) if (g && (g.art === 'schwarm' || g.art === 'wasser') && g.l.some((w) => Math.hypot(w.t.x - x, w.t.zz - z) < 15)) { g.futter = { x, z, t: 11 }; n++; for (const w of g.l) if (w.zust === 'ruhe') { w.u = Math.random() * .8; w.geht = false; } } return n; },
   nearest(x, z, r = 10, kind) { let b = null, m = r; for (const g of this.gruppen.values()) if (g) for (const w of g.l) { if (w.aus || kind && w.t.id !== kind) continue; const d = Math.hypot(w.t.x - x, w.t.zz - z); if (d < m) { m = d; b = w; } } return b && { id: b.t.id, x: b.t.x, y: b.t.y, z: b.t.zz, name: b.name, w: b }; },
   heart(p, n = 3) { this.fx.herz(p, n); }, splash(x, y, z, s = 1) { this.fx.platsch(x, y, z, s); }, feathers(x, y, z, f = '#f4f1ea', n = 6) { this.fx.federn(x, y, z, f, n); },
-  hide(v = true) { this.weg = v; if (v) for (const h of Object.values(this.herden)) { h.start(); h.ende(); } }, cranes() { this.klein.kraniche(); }, fishJump(x, z, y) { this.klein.sprung(x, z, y ?? this.ctx.world.waterLevel(x, z) ?? 0); },
+  hide(v = true) { this.weg = v; if (v) for (const h of Object.values(this.herden)) { h.start(); h.ende(); } if (v) { this.flecken.start(); this.flecken.ende(0); } }, cranes() { this.klein.kraniche(); }, fishJump(x, z, y) { this.klein.sprung(x, z, y ?? this.ctx.world.waterLevel(x, z) ?? 0); },
   get count() { return this.zaehl; },
 
   // ---------------------------------------------------------------- Ablauf
   update(dt) {
     const { ctx, U, fx } = this, T = ctx.time; this._umwelt(dt); if ((this.takt -= dt) < 0) { this.takt = this.eile > 0 ? .06 : .3; this._strom(); }
-    if (this.eile > 0) this.eile -= dt; for (const f of this.figuren) f.update(dt); for (const h of Object.values(this.herden)) h.start(); this.klein.update(dt); let n = 0;
+    if (this.eile > 0) this.eile -= dt; for (const f of this.figuren) f.update(dt); for (const h of Object.values(this.herden)) h.start(); this.flecken.start(); this.klein.update(dt); let n = 0;
     if (!this.weg) { const cam = ctx.camera; this.F.setFromProjectionMatrix(this.M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const c = cam.position, K = this.K;
-      for (const g of this.gruppen.values()) { if (!g) continue; g.update(dt); for (const w of g.l) { const t = w.t, d = Math.hypot(t.x - c.x, t.y - c.y, t.zz - c.z), weit = 60 + w.r * 260; K.center.set(t.x, t.y + .5, t.zz); K.radius = 3 + w.r; const sicht = d < 14 || d < weit && this.F.intersectsSphere(K); w.sicht = sicht; w.akk += dt; const teil = sicht ? d < 55 ? 1 : 2 : d < 40 ? 2 : 4; if ((T.frame + w.i) % teil === 0) { g.denke(w, w.akk); if (sicht) t.schritt(w.akk); w.akk = 0; } if (sicht && !w.aus) { this.herde(t.id).dazu(t); n++; } } }
+      for (const g of this.gruppen.values()) { if (!g) continue; g.update(dt); for (const w of g.l) { const t = w.t, d = Math.hypot(t.x - c.x, t.y - c.y, t.zz - c.z), weit = 60 + w.r * 260; K.center.set(t.x, t.y + .5, t.zz); K.radius = 3 + w.r; const sicht = d < 14 || d < weit && this.F.intersectsSphere(K); w.sicht = sicht; w.akk += dt; const teil = sicht ? d < 55 ? 1 : 2 : d < 40 ? 2 : 4; if ((T.frame + w.i) % teil === 0) { g.denke(w, w.akk); if (sicht) t.schritt(w.akk); w.akk = 0; } if (sicht && !w.aus) { this.herde(t.id).dazu(t); n++; if (d < 45 && w.r < .5 && t.lage === 'boden') this.flecken.dazu(t); } } }
       this._menschen(dt); }
-    this.zaehl = n; for (const h of Object.values(this.herden)) h.ende(); fx.update(dt, U.nacht); if (T.frame % 6 === 0) this._suche();
+    this.zaehl = n; for (const h of Object.values(this.herden)) h.ende(); this.flecken.ende(U.nacht); fx.update(dt, U.nacht); if (T.frame % 6 === 0) this._suche();
   },
   _umwelt(dt) {
     const { ctx, U } = this, { player: P, sky } = ctx, s = U.s, p = P.vehicle?.pos ?? P.pos, d = this.lp.x > 1e8 ? 0 : p.distanceTo(this.lp) / dt; this.lp.copy(p); s.v += ((d > 90 ? 0 : d) - s.v) * (1 - Math.exp(-14 * dt)); s.x = p.x; s.y = p.y; s.z = p.z; s.fuss = !P.vehicle && P.mode !== 'free'; s.frei = !P.locked && !ctx.minigames?.active; s.sicht = P.object3d?.visible !== false; U.stunde = sky.hour ?? 12; U.nacht = sky.night ?? 0; U.wetter = sky.weather ?? 'clear'; U.nachtruhe = U.nacht > .6;
     const l = U.gefahren; l.length = 0; if (s.fuss && s.sicht) { const g = this.spieler ??= { art: 0 }; g.x = s.x; g.y = s.y; g.z = s.z; g.v = s.v; l.push(g); }
     let k = 0; const auto = (x, y, z, v) => { if (k >= 40 || Math.abs(x - s.x) > 150 || Math.abs(z - s.z) > 150) return; const g = this.pool[k] ??= { art: 1 }; k++; g.x = x; g.y = y; g.z = z; g.v = v; l.push(g); };
-    for (const v of ctx.vehicles?.list ?? []) { const q = Math.abs(v.speed ?? 0); if (q > 1 && v.pos) auto(v.pos.x, v.pos.y, v.pos.z, q); if (v.controls?.horn && !(v._tierhupe > ctx.time.now)) { v._tierhupe = ctx.time.now + .5; this.scare(v.pos.x, v.pos.z, 26, v.pos.y); } }
-    const T = ctx.traffic, V = T?.list ?? T?.cars ?? T?.sim?.cars; if (V && V !== ctx.vehicles?.list) for (const c of V) { const q = c.pos ?? c.F ?? c, v = Math.abs(c.speed ?? c.v ?? 0); if (v > 1 && q.x != null) auto(q.x, q.y ?? s.y, q.z, v); }
+    for (const v of ctx.vehicles?.list ?? []) { /* auch der Verkehr steht in dieser Liste */ const q = Math.abs(v.speed ?? 0); if (q > 1 && v.pos) auto(v.pos.x, v.pos.y, v.pos.z, q); if (v.controls?.horn && !(v._tierhupe > ctx.time.now)) { v._tierhupe = ctx.time.now + .5; this.scare(v.pos.x, v.pos.z, 26, v.pos.y); } }
     if (P.vehicle && ctx.input.pressed('horn')) this.scare(s.x, s.z, 28, s.y); U.laerm = this.laerm.length > 0; for (let i = this.laerm.length - 1; i >= 0; i--) { const g = this.laerm[i]; g.art = 2; g.v = 9; if ((g.t -= dt) < 0) this.laerm.splice(i, 1); else l.push(g); }
   },
   /** Kachel geladen? Vorher keine Tiere, sonst stehen sie im Haus. */

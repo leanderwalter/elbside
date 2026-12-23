@@ -68,7 +68,7 @@ export class Rufe {
   neu(x, y, z, text, o = {}) { const d = document.createElement('div'); d.className = this.kl; d.textContent = text; d.style.color = o.farbe ?? '#fff'; d.style.fontSize = `${o.px ?? 30}px`; this.box.append(d); this.l.push({ d, x, y, z, t: 0, l: o.leben ?? 1.25, h: o.hoch ?? .7, dreh: (Math.random() - .5) * 7 }); if (this.l.length > 14) this.l.shift().d.remove(); }
   update(dt) {
     const c = this.g.ctx.camera, w = innerWidth, h = innerHeight;
-    for (const r of this.l) { r.t += dt; const u = r.t / r.l; if (u >= 1) { r.d.remove(); r.aus = true; continue; } V.set(r.x, r.y + r.h * (1 - (1 - u) ** 3), r.z).project(c); const s = u < .12 ? misch(.4, 1.3, u / .12) : u < .22 ? misch(1.3, 1, (u - .12) / .1) : 1; r.d.style.opacity = V.z > 1 ? 0 : Math.min(1, (1 - u) * 3.2); r.d.style.transform = `translate(${klemm((V.x * .5 + .5) * w, 70, w - 70).toFixed(1)}px,${klemm((-V.y * .5 + .5) * h, 60, h - 60).toFixed(1)}px) translate(-50%,-50%) rotate(${r.dreh.toFixed(1)}deg) scale(${s.toFixed(3)})`; }
+    for (const r of this.l) { r.t += dt; const u = r.t / r.l; if (u >= 1) { r.d.remove(); r.aus = true; continue; } V.set(r.x, r.y + r.h * (1 - (1 - u) ** 3), r.z).project(c); const s = u < .12 ? misch(.4, 1.3, u / .12) : u < .22 ? misch(1.3, 1, (u - .12) / .1) : 1; r.d.style.opacity = V.z > 1 ? 0 : Math.min(1, (1 - u) * 3.2); r.d.style.transform = `translate(${klemm((V.x * .5 + .5) * w, 70, w - 70).toFixed(1)}px,${klemm((-V.y * .5 + .5) * h, h * .27, h - 60).toFixed(1)}px) translate(-50%,-50%) rotate(${r.dreh.toFixed(1)}deg) scale(${s.toFixed(3)})`; }
     if (this.l.some((r) => r.aus)) this.l = this.l.filter((r) => !r.aus);
   }
 }

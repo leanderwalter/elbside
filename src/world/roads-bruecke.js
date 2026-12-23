@@ -2,7 +2,7 @@
 // Maße Straße (B 2): 452 m, 24,5 m breit, Felder 34,2 / 45,6 / 57 / 79,8 / 148,2 / 87,4 m von Norden, ein Mittelbogen, 34 m Stich, Hänger alle 11,4 m.
 // Maße Bahn: Strebenfachwerk 88,2 / 156,8 / 88,2 m, 10,1 m hoch, Ebenen 10,86 m auseinander, ein Mittelbogen 27 m über dem Fachwerk, schräge Hänger. (Wikipedia: Elbebrücke Wittenberg, Straße und Eisenbahn)
 import { Bau } from './roads-bau.js';
-const BETON = '#b4b0a6', KAPPE = '#c3bfb4', PFEILER = '#aaa69b', STAHL = '#7c98a3', BAHN = '#75837f', GEL = '#5f6e74';
+const BETON = '#b9b3a8', KAPPE = '#aba698', PFEILER = '#aea89d', STAHL = '#a9b2b8', BAHN = '#9aa3a6', GEL = '#5f6e74', KARMIN = '#b8323f'; // Elbbrücken: Farben nach docs/recherche/aussenviertel.md 5.2
 
 export class Bruecken {
   constructor(bau, gl) {
@@ -62,14 +62,14 @@ export class Bruecken {
   _frei(a, s0) { const belegt = (s) => { const p = a.p(s, 0); if (this.gl.nah(p[0], p[1], 3.6)?.f.br === 0) return true; const net = this.b.net; for (const i of this.b.kach[this.b.id(p[0], p[1])]?.e ?? []) { const e = net.edges[i]; if (e.br || e.c > 7) continue; const q = net.lage(net.frame(i), p[0], p[1]); if (q.d < e.w / 2 + 1.5) return true; } return false; }; for (const d of [0, 2, -2, 4, -4, 6, -6, 8, -8]) if (s0 + d > 3 && s0 + d < a.len - 3 && !belegt(s0 + d)) return s0 + d; return null; }
   /** Pfeilerscheibe mit runden Enden; oben um dw/dt breiter */
   _wand(S, x, z, rx, rz, w, t, y0, y1, dw, dt) { const n = 5, ring = (W, T) => { const r = T / 2, h = Math.max(0, W / 2 - r), o = []; for (const g of [1, -1]) for (let k = 0; k <= n; k++) { const a = -Math.PI / 2 + Math.PI * k / n; o.push([g * (h + Math.cos(a) * r), g * Math.sin(a) * r, g * Math.cos(a), g * Math.sin(a)]); } return o; }, A = ring(w, t), B = ring(w + dw, t + dt), lx = -rz, lz = rx, v = (q, y) => S.v(x + rx * q[0] + lx * q[1], y, z + rz * q[0] + lz * q[1], rx * q[2] + lx * q[3], 0, rz * q[2] + lz * q[3]); for (let k = 0; k < A.length; k++) { const j = (k + 1) % A.length, a = v(A[k], y0), b = v(A[j], y0), c = v(B[j], y1), d = v(B[k], y1); S.t(a, c, b); S.t(a, d, c); } const m = S.v(x, y1, z, 0, 1, 0), r = B.map((q) => S.v(x + rx * q[0] + lx * q[1], y1, z + rz * q[0] + lz * q[1], 0, 1, 0)); for (let k = 0; k < r.length; k++) S.t(m, r[(k + 1) % r.length], r[k]); }
-  gelaender(S, a, u, h, holz) { const L = a.len, st = holz ? 2.2 : 2, n = Math.max(1, Math.round(L / st)), P = (s, y) => { const q = a.p(s, u); return [q[0], q[2] + h + y, q[1]]; }, H = 1.08; S.farbe(holz ? '#8a6a4a' : GEL, holz ? 0 : .35); const d = holz ? .11 : .055; for (let k = 0; k <= n; k++) { const s = L * k / n; S.balken(P(s, -.1), P(s, H), d, d); } const m = Math.max(1, Math.ceil(L / 6)); for (let k = 0; k < m; k++) { const s = L * k / m, t = L * (k + 1) / m; S.balken(P(s, H), P(t, H), holz ? .13 : .09, holz ? .08 : .06, 'eu'); for (const y of holz ? [.5] : [.18, .48, .78]) S.balken(P(s, y), P(t, y), .035, holz ? .1 : .035, 'eu'); } }
+  gelaender(S, a, u, h, holz) { const L = a.len, st = holz ? 2.2 : 2, n = Math.max(1, Math.round(L / st)), P = (s, y) => { const q = a.p(s, u); return [q[0], q[2] + h + y, q[1]]; }, H = 1.08; S.farbe(holz ? '#8a6a4a' : a.elbe ? KARMIN : GEL, holz ? 0 : .3); const d = holz ? .11 : .055; for (let k = 0; k <= n; k++) { const s = L * k / n; S.balken(P(s, -.1), P(s, H), d, d); } const m = Math.max(1, Math.ceil(L / 6)); for (let k = 0; k < m; k++) { const s = L * k / m, t = L * (k + 1) / m; S.balken(P(s, H), P(t, H), holz ? .13 : .09, holz ? .08 : .06, 'eu'); for (const y of holz ? [.5] : [.18, .48, .78]) S.balken(P(s, y), P(t, y), .035, holz ? .1 : .035, 'eu'); } }
   planke(S, a, u, h, G) { const L = a.len, P = (s, y, v = u) => { const q = a.p(s, v); return [q[0], q[2] + h + y, q[1]]; }; S.farbe('#b7bcbd', .62); const m = Math.max(1, Math.ceil(L / 6)); for (let k = 0; k < m; k++) S.balken(P(L * k / m, .6), P(L * (k + 1) / m, .6), .07, .3); S.farbe('#8f9698', .5); for (let s = 2; s < L; s += 4) S.balken(P(s, -.1, u + G * .1), P(s, .72, u + G * .1), .1, .06); }
 
   /** B 2: ein Bogen in der Mittelachse über dem 148,2-m-Feld */
   bogenStrasse(S) {
     const a = this.elbeS.find((q) => q.p(0, 0)[1] < q.p(q.len, 0)[1]) ?? this.elbeS[0]; if (!a) return; const m = this._mitte(a), F = this.felder(a), nord = a.p(0, 0)[1] < a.p(a.len, 0)[1], s0 = nord ? F[3] : F[0], s1 = nord ? F[4] : F[1], L = s1 - s0, N = 36, y = (t) => -1.2 + 35.2 * 4 * t * (1 - t), P = (t, h = 0, u = 0) => { const q = a.p(s0 + L * t, m + u); return [q[0], q[2] + y(t) + h, q[1]]; };
     S.farbe(STAHL, .3); this._bogen(S, N, P, (t) => 2.3 - .5 * Math.sin(Math.PI * t), (t) => 2.1 - .8 * Math.sin(Math.PI * t)); // zweizelliger Kasten
-    const n = 13; for (let k = 1; k < n; k++) { const t = k / n, c = P(t, -.6), q = a.p(s0 + L * t, m), f = [q[0], q[2] + .1, q[1]]; if (c[1] - f[1] < 1.5) continue; S.balken(f, c, .34, .12, 'e'); S.balken(f, c, .1, .34, 'e'); S.kasten(q[0], q[2] - .05, q[1], .9, .5, .9); }
+    const n = 13; for (let k = 1; k < n; k++) { const t = k / n, c = P(t, -.6), q = a.p(s0 + L * t, m), f = [q[0], q[2] + .1, q[1]]; if (c[1] - f[1] < 1.5) continue; S.farbe(KARMIN, .3).balken(f, c, .34, .12, 'e'); S.balken(f, c, .1, .34, 'e'); S.farbe(STAHL, .3).kasten(q[0], q[2] - .05, q[1], .9, .5, .9); }
     // Mittelstreifen: Kappe mit Betonschutz an den Bogenfüßen
     S.farbe(KAPPE); for (const t of [.004, .996]) { const q = a.p(s0 + L * t, m), r = a.p(s0 + L * t + 1, m); S.kasten(q[0], q[2] - .1, q[1], 3.2, 1.3, 5.2, Math.atan2(r[0] - q[0], r[1] - q[1])); }
   }
@@ -85,7 +85,7 @@ export class Bruecken {
     // Fahrbahnblech zwischen den Ebenen
     for (let k = 0; k < n; k++) { S.viereck(P(T(k), W, -.05), P(T(k + 1), W, -.05), P(T(k + 1), -W, -.05), P(T(k), -W, -.05)); S.viereck(P(T(k), -W, -.3), P(T(k + 1), -W, -.3), P(T(k + 1), W, -.3), P(T(k), W, -.3)); }
     // Bogen: Füße spreizen auf die Obergurte
-    const b0 = 88.2, B = 156.8, y = (t) => H + .3 + 27 * 4 * t * (1 - t), Q = (t, h = 0, u = 0) => P(b0 + B * t, u, y(t) + h), N = 36, t0 = .085; S.farbe('#7f8e8a', .3); this._bogen(S, N, (t) => Q(t0 + (1 - 2 * t0) * t), () => 2, () => 1.1); for (const [e, f] of [[0, t0], [1, 1 - t0]]) for (const u of [-W, W]) this._bogen(S, 5, (t) => { const q = e + (f - e) * t; return Q(q, 0, u * (1 - t) ** 1.4 + Math.sign(u) * .5 * t); }, () => 1, () => 1);
-    for (let k = 1; k < 16; k++) { const t = k / 16; for (const u of [-W, W]) { const c = Q(t, -.4, Math.sign(u) * .5), f = P(b0 + B * t, u, H + .3); if (c[1] - f[1] > 3) S.balken(f, c, .26, .08, 'e'); } }
+    const b0 = 88.2, B = 156.8, y = (t) => H + .3 + 27 * 4 * t * (1 - t), Q = (t, h = 0, u = 0) => P(b0 + B * t, u, y(t) + h), N = 36, t0 = .085; this._bogen(S, N, (t) => Q(t0 + (1 - 2 * t0) * t), () => 2, () => 1.1); for (const [e, f] of [[0, t0], [1, 1 - t0]]) for (const u of [-W, W]) this._bogen(S, 5, (t) => { const q = e + (f - e) * t; return Q(q, 0, u * (1 - t) ** 1.4 + Math.sign(u) * .5 * t); }, () => 1, () => 1);
+    S.farbe(KARMIN, .3); for (let k = 1; k < 16; k++) { const t = k / 16; for (const u of [-W, W]) { const c = Q(t, -.4, Math.sign(u) * .5), f = P(b0 + B * t, u, H + .3); if (c[1] - f[1] > 3) S.balken(f, c, .26, .08, 'e'); } }
   }
 }

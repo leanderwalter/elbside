@@ -4,7 +4,7 @@ import { werk, merk, ORTE } from '../kapitel-werkzeug.js';
 const STAND = { x: 12, z: -4.5, h: 0 };       // Tetzlaffs Aktionsstand vor dem Rathaus, zwischen Lutherdenkmal und Marktständen
 const BOLLE = { x: -318, z: -12 };            // Bank am Schlossplatz
 const GARAGE = { x: -22, z: 128, h: 1.62 };   // Parkplatz an der Wallstraße
-const JONA = { x: -59, z: 66 };               // Elbstraße, Rückseite Cranach-Hof
+const JONA = { x: -62.6, z: 60.6 };             // Elbstraße, Rückseite Cranach-Hof
 const PHILINE = { x: 436, z: 262 };           // Wallstraße hinter der Leucorea
 
 export default {
@@ -70,8 +70,8 @@ export default {
 
     await s.step('zeitnahme', async () => {
       w.npc('philine', { x: PHILINE.x, z: PHILINE.z, heading: 1.5 }).hold(s.prop('buch'), 'left');
-      const aus = w.rufe(PHILINE, [[330, 'kaethe', 'Käthe hier. Hörst du das Klappern? Wenn’s aufhört, halt an. Dann fehlt was.'], [130, 'kaethe', 'Der Tacho geht bis hundertzwanzig. Das ist kein Versprechen, das ist ein Zifferblatt.']]);
-      await s.goto({ x: PHILINE.x, z: PHILINE.z, r: 13, vehicle: true, label: 'Leucorea', text: 'Fahr mit Gerda zu Philine an die Leucorea.' }); aus(); await s.approach('philine', 'Frag Philine nach der Zeitnahme.');
+      const ab = w.abschlepp(s.fahrzeuge.get('trabant')?.v, [['kaethe', 'Gerda ist aus Pappe. Pappe und Wasser, das hast du doch in der Schule gehabt.'], ['kaethe', 'Ich hab sie abgetrocknet. Mit dem guten Handtuch.']]), aus = w.rufe(PHILINE, [[330, 'kaethe', 'Käthe hier. Hörst du das Klappern? Wenn’s aufhört, halt an. Dann fehlt was.'], [130, 'kaethe', 'Der Tacho geht bis hundertzwanzig. Das ist kein Versprechen, das ist ein Zifferblatt.']]);
+      await s.goto({ x: PHILINE.x, z: PHILINE.z, r: 13, vehicle: true, label: 'Leucorea', text: 'Fahr mit Gerda zu Philine an die Leucorea.' }); aus(); ab(); await s.approach('philine', 'Frag Philine nach der Zeitnahme.');
       await s.talk('philine', ['Ich habe eine Sanduhr von 1560. Original. Sie geht ungefähr.', 'du: Wie ungefähr?', 'Auf eine Reformation genau.'], { options: [
         { text: 'Reicht dein Telefon nicht?', antwort: 'Mein Telefon hat 4 Prozent. Seit März. Ich lebe gefährlich.' },
         { text: 'Hauptsache, wir gewinnen.', antwort: 'Historisch betrachtet gewinnen die Kleinen selten. Aber wenn, dann schreibt man fünfhundert Jahre darüber.' }] });

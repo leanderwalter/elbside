@@ -25,15 +25,15 @@ export default {
     const M = new THREE.Matrix4().set(CO, 0, -SI, TX, 0, 1, 0, 0, SI, 0, CO, TZ, 0, 0, 0, 1), b = new Bau(M), B = kirchenBilder(), root = new THREE.Group(); root.name = 'schlosskirche';
     turm(b, B); langhaus(b, B); westgiebel(b, B); dachreiter(b, B); portal(b, B); anbau(b, B);
 
-    const uF = { value: 0 }, uG = { value: 0 }, F = { u: uF, y0: 8, y1: 78, top: .62 };
+    const uF = { value: 0 }, uG = { value: 0 }, F = { u: uF, color: '#ff944c', y0: 8, y1: 78, top: .62 };
     const std = (o) => new THREE.MeshStandardMaterial(o), dt = dachMuster(); dt.repeat.set(1 / 2.4, 1 / 2.4);
     const bild = flut(std({ map: B.tex, roughness: .85, vertexColors: true }), F), glas = std({ map: B.tex, emissiveMap: B.tex, emissive: '#ffb469', emissiveIntensity: 0, roughness: .35, metalness: .1, vertexColors: true });
     const tuer = flut(std({ map: thesenTuer(), roughness: .5, metalness: .45 }), { ...F, k: .8 });
     const add = (k, m, o) => { const q = b.mesh(k, m, o); if (q) root.add(q); return q; };
-    add('putz', flut(['plaster', { color: '#ffffff', vertexColors: true }], F), { flood: .5, uv: false }); add('stein', flut(['sandstone', { color: '#ffffff', vertexColors: true, joint: '#6f6350' }], F), { flood: .5, uv: false });
+    add('putz', flut(['plaster', { color: '#ffffff', vertexColors: true }], { ...F, fleck: .5 }), { flood: .5, uv: false }); add('stein', flut(['sandstone', { color: '#ffffff', vertexColors: true, joint: '#6f6350' }], F), { flood: .5, uv: false });
     add('zier', flut(['sandstone', { color: '#ffffff', vertexColors: true, strength: .2, joint: '#51473a', scale: 1.4 }], F), { flood: .5, uv: false });
-    add('kupfer', flut(['copper', { color: '#ffffff', vertexColors: true }], { ...F, k: .7 }), { flood: .35, uv: false }); add('dach', flut(std({ map: dt, roughness: .6 }), { ...F, k: .35 }), { flood: .15 });
-    add('bild', bild, { flood: .5 }); add('glas', glas); add('tuer', tuer, { cast: false }); add('eisen', mat('black', { vertexColors: true, color: '#ffffff', roughness: .6 }), { uv: false });
+    add('kupfer', flut(['copper', { color: '#ffffff', vertexColors: true }], { ...F, color: '#ffa336', k: .95 }), { flood: .35, uv: false }); add('dach', flut(std({ map: dt, roughness: .55, vertexColors: true }), { ...F, k: .35 }), { flood: .15 });
+    add('bild', bild, { flood: .5 }); add('glas', glas); add('tuer', tuer); add('eisen', mat('black', { vertexColors: true, color: '#ffffff', roughness: .6 }), { uv: false });
 
     const innen = innenraum(Object.assign(b, { welt, lokal }), B, ctx); root.add(innen.group);
     const colliders = [...koerper(ctx, b), ...innen.colliders]; const steigen = turmsteigen(ctx, { welt, blick, TUERM, GALERIE, M });
@@ -48,20 +48,21 @@ export default {
     I(36.4, 13.2, { r: 1.7, y: BODEN, label: { de: 'Grabplatte ansehen' }, action: () => ctx.ui.subtitle({ de: 'Martin Luther' }, { de: 'Hier liegt der Leib von D. Martin Luther, gestorben am 18. Februar 1546 in seiner Vaterstadt Eisleben, 63 Jahre, 2 Monate und 10 Tage alt.' }, 7000) });
     I(36.4, 6.6, { r: 1.7, y: BODEN, label: { de: 'Grabplatte ansehen' }, action: () => ctx.ui.subtitle({ de: 'Philipp Melanchthon' }, { de: 'Er liegt genau gegenüber von Luther. Gestorben am 19. April 1560 in Wittenberg, 63 Jahre alt.' }, 6000) });
 
-    const cam = ctx.camera; let uhrZeit = -1; const zeiger = [];
-    for (let i = 0; i < 4; i++) for (const [l, w] of [[.62, .1], [.95, .07]]) { const q = new THREE.Mesh(new THREE.BoxGeometry(w, l, .04).translate(0, l * .42, 0), zeigerMat()); const a = i * Math.PI / 2, o = new THREE.Group(); const [x, z] = welt(43.1 + Math.cos(a) * 1.63, 9.96 + Math.sin(a) * 1.63); o.position.set(x, 41.75, z); o.rotation.y = -a - W + Math.PI / 2; o.add(q); q.userData.maxDist = 260; q.userData.far = false; root.add(o); zeiger.push([q, l < .7]); }
+    const cam = ctx.camera; let uhrZeit = -1; // acht Zeiger in einem Netz
+    const zeiger = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, .04).translate(0, .42, 0), new THREE.MeshStandardMaterial({ color: '#e8cf86', metalness: .6, roughness: .4 }), 8), ZA = [], zm = new THREE.Matrix4(), zr = new THREE.Matrix4();
+    for (let i = 0; i < 4; i++) for (const [l, w] of [[.62, .1], [.95, .07]]) { const a = i * Math.PI / 2, [x, z] = welt(43.1 + Math.cos(a) * 1.63, 9.96 + Math.sin(a) * 1.63); ZA.push([new THREE.Matrix4().makeRotationY(-a - W + Math.PI / 2).setPosition(x, 41.75, z), new THREE.Matrix4().makeScale(w, l, 1)]); }
+    zeiger.userData.maxDist = 260; zeiger.userData.far = false; zeiger.userData.noShadow = true; zeiger.frustumCulled = false; root.add(zeiger);
     return {
       object3d: root, colliders, lodDist: 1000, maxDist: 14000,
       update(dt, c, d) {
-        const s = ctx.sky, nacht = s?.night ?? 0; uF.value = nacht * .95; glas.emissiveIntensity = nacht * 1.1; uG.value = nacht;
-        const h = s?.hour ?? 14; if (Math.abs(h - uhrZeit) > .008) { uhrZeit = h; for (const [q, k] of zeiger) q.rotation.z = -(k ? h % 12 / 12 : h % 1) * TAU; }
+        const s = ctx.sky, nacht = s?.night ?? 0; uF.value = nacht * .88; glas.emissiveIntensity = nacht * 3.6; uG.value = nacht;
+        const h = s?.hour ?? 14; if (Math.abs(h - uhrZeit) > .008) { uhrZeit = h; for (let i = 0; i < 8; i++) zeiger.setMatrixAt(i, zm.copy(ZA[i][0]).multiply(zr.makeRotationZ(-(i % 2 ? h % 1 : h % 12 / 12) * TAU)).multiply(ZA[i][1])); zeiger.instanceMatrix.needsUpdate = true; }
         const [u, v] = lokal(cam.position.x, cam.position.z), y = cam.position.y, drin = u > -1 && u < 61 && v > E0 - .4 && v < 19 && y < 27; innen.group.visible = drin || y < 16 && Math.hypot(u - 9.8, v - 1) < 22 && v < 1.6; if (innen.group.visible) innen.update(dt, nacht, s, u, v);
         steigen.update(dt);
       },
     };
   },
 };
-let zm; const zeigerMat = () => zm ??= new THREE.MeshStandardMaterial({ color: '#e8cf86', metalness: .6, roughness: .4 });
 
 // ------------------------------------------------------------------------------------------------ Turm
 function turm(b, B) {
@@ -82,13 +83,13 @@ function turm(b, B) {
   // rundes Treppentürmchen an der Ostseite über dem Kirchendach
   { const a = 14 * RAD, o = { x: 7.55 * Math.cos(a), z: 7.55 * Math.sin(a) }; b.to('stein', SCHAFT).lathe([[.95, 27], [.95, 36.6]], 14, o); b.to('zier', DUNKEL).lathe([[.95, 36.4], [1.12, 36.65], [1.12, 36.9], [1.05, 36.95], [.06, 40.4]], 14, o).lathe([[.95, 32.2], [1.05, 32.35], [.95, 32.6]], 14, o); b.finial(o.x, 40.2, o.z, .7); for (const y of [30.4, 34.2]) for (const w of [-.5, .9]) b.at(o.x, 0, o.z, 0, () => b.ring(.96, a + w, () => b.to('eisen', '#17181a').quad([-.13, y, .01], [.13, y, .01], [.13, y + .8, .01], [-.13, y + .8, .01]))); }
   // Turmtür
-  b.ring(7.3, TUERM, () => { const A = bogen(0, 1.45, 6.6, 8.75, .8), o = bogen(0, 1.95, 6.4, 8.75, 1.15); b.to('stein', MITTEL).poly(o, .1, [A]).loft(o, o, .1, -.06, { out: true }).loft(A, A, .1, -.42); b.to('eisen', '#4b3422').poly(A, -.42); for (let i = -3; i <= 3; i++) b.col('#3a281a').box(i * .2 - .015, 6.6, -.42, i * .2 + .015, 9.3, -.4, 'uoh'); b.col('#1b1b1c').box(-.7, 7.2, -.42, .5, 7.28, -.38, 'uh').box(-.7, 8.4, -.42, .5, 8.48, -.38, 'uh').box(.45, 7.75, -.42, .6, 7.95, -.34, 'h'); b.to('stein', MITTEL).box(-1.1, 6.2, 0, 1.1, 7.02, .75, 'uh'); });
+  b.ring(7.3, TUERM, () => { const A = bogen(0, 1.45, 6.6, 8.75, .8), o = bogen(0, 1.95, 6.4, 8.75, 1.15); b.to('putz', PUTZ).poly([[-1, 6.5], [1, 6.5], [1, 9.95], [-1, 9.95]], .02, [A]); b.to('stein', MITTEL).poly(o, .1, [A]).loft(o, o, .1, -.06, { out: true }).loft(A, A, .1, -.42); b.to('eisen', '#4b3422').poly(A, -.42); for (let i = -3; i <= 3; i++) b.col('#3a281a').box(i * .2 - .015, 6.6, -.42, i * .2 + .015, 9.3, -.4, 'uoh'); b.col('#1b1b1c').box(-.7, 7.2, -.42, .5, 7.28, -.38, 'uh').box(-.7, 8.4, -.42, .5, 8.48, -.38, 'uh').box(.45, 7.75, -.42, .6, 7.95, -.34, 'h'); b.to('stein', MITTEL).box(-1.1, 6.2, 0, 1.1, 7.02, .75, 'uh'); });
   // Schriftband: Lesen von links nach rechts = Winkel nimmt ab; „FESTE“ steht zum Marktplatz hin (Osten)
   const a0 = B.festeMitte * TAU, n = 96; b.to('bild', '#ffffff'); for (let i = 0; i < n; i++) { const s0 = i / n, s1 = (i + 1) / n, a = a0 - s0 * TAU, c = a0 - s1 * TAU, R = 7.2, Q = i < n / 2 ? B.band1 : B.band2, f = (s) => Q[0] + (Q[2] - Q[0]) * (s * 2 - (i < n / 2 ? 0 : 1)); b.quad([R * Math.cos(a), 53, R * Math.sin(a)], [R * Math.cos(c), 53, R * Math.sin(c)], [R * Math.cos(c), 54.55, R * Math.sin(c)], [R * Math.cos(a), 54.55, R * Math.sin(a)], [f(s0), Q[1], f(s1), Q[3]], [[Math.cos(a), 0, Math.sin(a)], [Math.cos(c), 0, Math.sin(c)], [Math.cos(c), 0, Math.sin(c)], [Math.cos(a), 0, Math.sin(a)]]); }
   b.to('zier', DUNKEL).lathe([[R0, 52.3], [7.42, 52.6], [7.42, 52.85], [7.2, 53]], 64).lathe([[7.2, 54.55], [7.36, 54.62], [7.36, 54.85], [7.55, 54.95], [7.62, 55.2], [7.86, 55.3], [7.95, 55.55], [8.2, 55.65], [8.28, 55.9], [8.24, 55.98]], 64);
   // Brüstung mit Fries, Schräge bis zu den Fenstern
   for (let i = 0; i < 48; i++) { const a = i / 48 * TAU, c = (i + 1) / 48 * TAU, k = i % 6, F = B.fries, u = (q) => F[0] + (F[2] - F[0]) * q / 6; b.to('bild', '#ffffff').quad([8.2 * Math.cos(c), 55.95, 8.2 * Math.sin(c)], [8.2 * Math.cos(a), 55.95, 8.2 * Math.sin(a)], [8.2 * Math.cos(a), 57.05, 8.2 * Math.sin(a)], [8.2 * Math.cos(c), 57.05, 8.2 * Math.sin(c)], [u(k), F[1], u(k + 1), F[3]]); }
-  b.to('zier', MITTEL).lathe([[8.2, 57.02], [8.34, 57.08], [8.34, 57.3], [8.05, 57.42], [8.0, 57.5], [7.0, 58.32]], 48);
+  b.to('zier', DUNKEL).lathe([[8.2, 57.02], [8.34, 57.08], [8.34, 57.3], [8.05, 57.42], [8.0, 57.5]], 48); b.to('stein', SCHAFT).lathe([[8.0, 57.5], [7.0, 58.32]], 48);
   krone(b, B); haube(b, B);
 }
 const AP = 7.05, IN = 6.1, RI = AP / Math.cos(TAU / 16), SW = 2 * AP * Math.tan(TAU / 16), FW = 3.6, FS = 61.2, FH = 2.15, SOHLE = 58.4;
@@ -116,7 +117,7 @@ function krone(b, B) {
   const E = Array.from({ length: 8 }, (_, i) => [IN / Math.cos(TAU / 16) * Math.cos((i + .5) * TAU / 8), IN / Math.cos(TAU / 16) * Math.sin((i + .5) * TAU / 8)]);
   b.to('stein', '#8f8370').prism(E, 57.5, GALERIE, { side: false }); b.to('eisen', '#5b4128').prism(E, 64.5, 64.6, { side: false, top: false, bottom: true }); for (let i = 0; i < 4; i++) b.at(0, 0, 0, i * Math.PI / 4, () => b.box(-6, 64.15, -.16, 6, 64.5, .16, 'o'));
   b.to('stein', '#b09e80').lathe([[1.55, GALERIE], [1.55, 60.4], [1.7, 60.5], [1.7, 60.75], [0, 61.5]], 16); b.ring(1.55, 0, () => { const A = bogen(0, .95, GALERIE, 59.6, .5); b.to('eisen', '#6b4a2a').poly(A, .05); b.to('zier', MITTEL).bar(A.slice(1), .16, 0, .12); });
-  b.to('kupfer', '#8a7a4c').dome([[1.05, 61.75], [.98, 61.9], [.78, 62.3], [.62, 62.9], [.55, 63.2], [.3, 63.4], [0, 63.42]], 18).dome([[1.05, 61.75], [.7, 62.3], [.5, 63], [0, 63.2]], 18, { flip: true });
+  b.to('kupfer', '#6d5c34').dome([[1.05, 61.75], [.98, 61.9], [.78, 62.3], [.62, 62.9], [.55, 63.2], [.3, 63.4], [0, 63.42]], 18).dome([[1.05, 61.75], [.7, 62.3], [.5, 63], [0, 63.2]], 18, { flip: true });
 }
 function haube(b, B) {
   const P = [[6.35, 64.2], [6.3, 65], [6.1, 66.2], [5.75, 67.5], [5.2, 68.9], [4.5, 70.2], [3.65, 71.4], [2.75, 72.4], [2.05, 73.1], [1.62, 73.6]];
@@ -160,13 +161,16 @@ function langhaus(b, B) {
   b.wall([31.2, E1], CHOR[0], (l) => { const X = (u) => u - 31.2; b.to('putz', PUTZN).poly([[0, UNTEN], [l, UNTEN], [l, 26.4], [0, 26.4]], 0, FENSTER.S.map(([u, o]) => loch(X(u), o))); FENSTER.S.forEach(([u, o]) => fenster(b, B, X(u), o)); }); b.wall([1.1, E1], [31.2, E1], (l) => b.to('putz', PUTZN).quad([0, UNTEN, 0], [l, UNTEN, 0], [l, 26.4, 0], [0, 26.4, 0]));
   for (let i = 0; i < 3; i++) b.wall(CHOR[i], CHOR[i + 1], (l) => { b.to('putz', PUTZN).poly([[0, UNTEN], [l, UNTEN], [l, 26.4], [0, 26.4]], 0, [loch(l / 2, FC)]); fenster(b, B, l / 2, FC); });
   // Sockel mit Schräge an Chor und Süden, Traufgesims, Rinne
-  const S = [[31.2, E1], ...CHOR, [51, E0]]; b.to('stein', '#b9ae9b').gesims(S, [[.32, UNTEN], [.32, 8.95], [.4, 9], [.4, 9.12], [0, 9.42]]); const T = [[31.2, E1], ...CHOR, [6.6, E0]]; b.to('zier', '#b7a68a').gesims(T, [[0, 25.95], [.1, 26.05], [.16, 26.3], [.3, 26.5], [.34, 26.75], [.52, 26.95], [.52, 27.12], [0, 27.2]]); b.to('eisen', '#3a3531').gesims(T, [[.5, 27.05], [.7, 27.08], [.74, 27.28], [.5, 27.3]]);
+  const S = [[31.2, E1], ...CHOR, [51, E0]]; b.to('stein', '#b9ae9b').gesims(S, [[.32, UNTEN], [.32, 8.95], [.4, 9], [.4, 9.12], [0, 9.42]]); const T = [[1.1, E1], ...CHOR, [6.6, E0]]; b.to('zier', '#b7a68a').gesims(T, [[0, 25.95], [.1, 26.05], [.16, 26.3], [.3, 26.5], [.34, 26.75], [.52, 26.95], [.52, 27.12], [0, 27.2]]); b.to('eisen', '#3a3531').gesims(T, [[.5, 27.05], [.7, 27.08], [.74, 27.28], [.5, 27.3]]);
   for (const [u, v, n] of [[54.6, .95, 0], [20.4 + 9.2, E0 - .1, 0], [47.9, E0 - .1, 0]]) b.box(u - .07, UNTEN, v - .07, u + .07, 27, v + .07); for (const u of [49, 36.4]) b.box(u - .07, 8, E1 + .02, u + .07, 27, E1 + .16);
   // Strebepfeiler Nord: Eckquader dunkel, dazwischen Putz
   for (const u of [47.45, 38.25, 29.1, 20]) b.wall([u + 1, E0], [u - 1, E0], () => strebe(b, 1, true)); const EC = (p, d) => { const a = Math.hypot(...d); return [p, [d[0] / a, d[1] / a]]; };
   for (const [p, d, q] of [[...EC(CHOR[3], [.38, -.925]), true], [...EC(CHOR[2], [.93, -.37]), false], [...EC(CHOR[1], [.93, .37]), false], [...EC(CHOR[0], [.38, .925]), false]]) { const t = [d[1], -d[0]], o = [p[0] - d[0] * .55, p[1] - d[1] * .55]; b.wall([o[0] - t[0], o[1] - t[1]], [o[0] + t[0], o[1] + t[1]], () => strebe(b, 1, q, .55)); }
   b.wall([46.3, E1], [48.3, E1], () => strebe(b, 1, false)); b.wall([36.9, E1], [38.9, E1], () => strebe(b, 1, false, 0, 14.4)); // Süd
   b.to('putz', PUTZN).box(34.8, 8, E1, 36.9, 18.75, 20.36, 'uh'); b.to('zier', MITTEL).quad([34.7, 18.7, 20.5], [36.95, 18.7, 20.5], [36.95, 20.5, E1], [34.7, 20.5, E1]).tri([34.7, 18.7, 20.5], [34.7, 20.5, E1], [34.7, 18.7, E1]); b.to('glas', '#667').quad([35.6, 15.6, 20.38], [36.1, 15.6, 20.38], [36.1, 16.7, 20.38], [35.6, 16.7, 20.38], B.glas);
+  // verwitterte Grabplatten rings um den Chor
+  const platte = (x, w, h, c) => { b.to('stein', c).box(x - w / 2, 7, .3, x + w / 2, 7.75 + h, .5, 'uh'); b.to('zier', DUNKEL2).bar([[x - w / 2 + .1, 7.9], [x + w / 2 - .1, 7.9], [x + w / 2 - .1, 7.62 + h], [x - w / 2 + .1, 7.62 + h]], .07, .5, .54, { closed: true }); b.bar([[x, 8.1], [x, 7.4 + h]], .12, .5, .53).bar([[x - w * .22, 7.05 + h], [x + w * .22, 7.05 + h]], .12, .5, .53); };
+  for (let i = 0; i < 3; i++) b.wall(CHOR[i], CHOR[i + 1], (l) => { for (const [d, h, c] of [[-1.5, 2, '#7d715f'], [-.4, 1.75, '#6c6253'], [.75, 2.05, '#8a7d69'], [1.7, 1.6, '#6f6555']]) if (Math.abs(d) < l / 2 - 1.3) platte(l / 2 + d, .95, h, c); }); b.wall([48.6, E1], [54, E1], () => { platte(1.5, 1, 2, '#7a6e5c'); platte(2.8, .95, 1.8, '#887b67'); }); b.wall([53, E0], [48.8, E0], () => { platte(1.2, 1, 1.9, '#6f6555'); platte(2.5, 1, 2.05, '#7d715f'); });
   dach(b);
 }
 /** Strebepfeiler im Wandrahmen, x 0..2; q = dunkle Eckquader mit Putz; e = Ansatz hinter der Ecke; y0 = Fuß */
@@ -184,7 +188,7 @@ const O = .62, ye = TRAUFE - .1, RA = [1.9, FIRST, MITTE], RE = [50.9, FIRST, MI
 const dachY = (v) => FIRST - Math.abs(v - MITTE) * (FIRST - ye) / ((E1 - E0) / 2 + O);
 function dach(b) {
   const Sx = 54.56, A = [1.9, ye, E1 + O], Bq = [Sx, ye, E1 + O], Cq = [60.12, ye, 13.87], Dq = [60.12, ye, 6.06], Eq = [Sx, ye, E0 - O], Fq = [1.9, ye, E0 - O];
-  b.to('dach', '#ffffff').quad(A, Bq, RE, RA).tri(Bq, Cq, RE).tri(Cq, Dq, RE).tri(Dq, Eq, RE).quad(Eq, Fq, RA, RE);
+  b.to('dach', '#c9bcbc').quad(A, Bq, RE, RA).tri(Bq, Cq, RE).tri(Cq, Dq, RE).tri(Dq, Eq, RE).quad(Eq, Fq, RA, RE);
   // First und Grate, Knauf
   b.to('eisen', '#3d211c').box(1.9, FIRST - .1, MITTE - .14, 50.9, FIRST + .12, MITTE + .14); for (const p of [Bq, Cq, Dq, Eq]) { const d = [p[0] - RE[0], p[1] - RE[1], p[2] - RE[2]], l = Math.hypot(d[0], d[2]), t = [-d[2] / l * .13, 0, d[0] / l * .13], u = .1; b.quad([p[0] + t[0], p[1] + u, p[2] + t[2]], [p[0] - t[0], p[1] + u, p[2] - t[2]], [RE[0] - t[0], RE[1] + u, RE[2] - t[2]], [RE[0] + t[0], RE[1] + u, RE[2] + t[2]]); b.quad([p[0] - t[0], p[1] + u, p[2] - t[2]], [p[0] + t[0], p[1] + u, p[2] + t[2]], [RE[0] + t[0], RE[1] + u, RE[2] + t[2]], [RE[0] - t[0], RE[1] + u, RE[2] - t[2]]); }
   b.to('kupfer', KUPFER).lathe([[.3, FIRST], [.12, FIRST + .5], [.12, FIRST + .9], [.34, FIRST + 1.15], [.3, FIRST + 1.4], [.42, FIRST + 1.6], [0, FIRST + 1.7]], 10, { x: 50.9, z: MITTE });

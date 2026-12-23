@@ -11,7 +11,7 @@ const PUNKTE = [[.02, -.3, .13, 'motor'], [.3, -.26, .1, 'motor'], [-.74, .02, .
 export class Moped {
   constructor(kurs) { this.k = kurs; this.gas = 0; this.neig = 0; this.hupf = false; this.ereignis = []; this.setze(0); }
   setze(x) {
-    const y = this.k.hoehe(x) + RAD + .43; Object.assign(this, { x, y, a: 0, vx: 0, vy: 0, w: 0, lean: 0, gasIst: 0, hock: 0, sturz: null, luft: 0, seitBoden: 0, bodenH: false, bodenV: false, schlupf: 0, belag: 'gras', rad: [{ x: x + HI[0], y: y + HI[1], vx: 0, vy: 0, w: 0, dreh: 0, last: 0, c: 0 }, { x: x + VO[0], y: y + VO[1], vx: 0, vy: 0, w: 0, dreh: 0, last: 0, c: 0 }], t: 0 });
+    const y = this.k.hoehe(x) + RAD + .43; Object.assign(this, { x, y, a: 0, vx: 0, vy: 0, w: 0, lean: 0, hang: 0, gasIst: 0, hock: 0, sturz: null, luft: 0, seitBoden: 0, bodenH: false, bodenV: false, schlupf: 0, belag: 'gras', rad: [{ x: x + HI[0], y: y + HI[1], vx: 0, vy: 0, w: 0, dreh: 0, last: 0, c: 0 }, { x: x + VO[0], y: y + VO[1], vx: 0, vy: 0, w: 0, dreh: 0, last: 0, c: 0 }], t: 0 });
     this.rad[0].y = this.k.hoehe(this.rad[0].x) + RAD; this.rad[1].y = this.k.hoehe(this.rad[1].x) + RAD; const st = Math.atan2(this.rad[1].y - this.rad[0].y, this.rad[1].x - this.rad[0].x); this.a = st; const c = Math.cos(st), s = Math.sin(st); this.x = this.rad[0].x - (HI[0] * c - HI[1] * s); this.y = this.rad[0].y - (HI[0] * s + HI[1] * c); this.acc = 0; return this;
   }
   get tempo() { return this.vx * Math.cos(this.a) + this.vy * Math.sin(this.a); }
@@ -27,7 +27,8 @@ export class Moped {
     // Motor, Bremse, Gewicht des Fahrers
     const vor = this.tempo, rs = r.w * RAD, amBoden = this.seitBoden < .06; let T = 0;
     if (this.gasIst > .02) T = this.gasIst * 262 * klemm(1.12 - rs / 13.5, 0, 1); else if (this.gasIst < -.02) { if (rs > .5 || vor > .6) for (const [q, m] of [[r, 190], [v, 230]]) { const b = klemm(q.w * IR / h, -m * -this.gasIst, m * -this.gasIst); q.w -= b / IR * h; tq -= b; } else T = this.gasIst * 95 * klemm(1 + rs / 1.7, 0, 1); }
-    r.w += T / IR * h; tq += T * (amBoden ? 1 : .35); tq += -this.lean * (amBoden ? 330 : 215); if (!amBoden) this.w *= Math.exp(-1.5 * h); else this.w *= Math.exp(-.8 * h);
+    // Fahrhilfe: je steiler das Vorderrad über dem Boden steht, desto mehr nimmt der Fahrer von selbst Gas weg und dämpft
+    const steig = this.a - this.hang, rad1 = this.bodenH && !this.bodenV; if (T > 0 && amBoden) T *= klemm(1 - (steig - .62) / .5, .12, 1); r.w += T / IR * h; tq += T * (amBoden ? .5 : .3); const L = -this.lean; tq += L * (amBoden ? (rad1 && L < 0 ? 420 : 300 * (L > 0 ? klemm(1.25 - steig * 1.1, .15, 1) : 1)) : 215); this.w *= Math.exp(-(amBoden ? (rad1 ? 3 : 1) : 1.6) * h);
     // Hüpfer: halten = in die Knie, loslassen = hoch
     if (!tot && this.hupf) this.hock = Math.min(1, this.hock + h * 4.2); else if (this.hock > 0) { if (amBoden && !tot && this.hock > .25) { const q = this.hock; this.vy += (1.1 + 1.75 * q) * c; this.vx -= (1.1 + 1.75 * q) * s * .6; this.w += -this.lean * 1.5 * q; for (const z of [r, v]) { z.vy += 1.9 * q; } this.ereignis.push(['hupf', q]); } this.hock = 0; }
     this.vx += fx / M * h; this.vy += fy / M * h; this.w += tq / I * h; const luft = Math.exp(-.012 * Math.abs(this.vx) * h); this.vx *= luft; for (const q of [r, v]) { q.vx += q.fx / MR * h; q.vy += q.fy / MR * h; }
@@ -37,14 +38,15 @@ export class Moped {
     this.bodenH = hi || (this.bodenH && (this.tH = (this.tH ?? 0) + h) < .05); if (hi) this.tH = 0; this.bodenV = vo || (this.bodenV && (this.tV = (this.tV ?? 0) + h) < .05); if (vo) this.tV = 0;
     if (hi || vo) { if (this.luft > .28) this.ereignis.push(['landung', this.luft, Math.hypot(this.vx, this.vy), this.a]); this.luft = 0; this.seitBoden = 0; } else { this.luft += h; this.seitBoden += h; }
     // Rahmen und Fahrer gegen den Untergrund
-    for (const p of PUNKTE) { const leib = p[3] === 'kopf' || p[3] === 'bauch', u = p[0] + (leib ? this.lean * (p[3] === 'kopf' ? .3 : .2) : 0), w = p[1] - (leib ? this.hock * .22 + Math.abs(this.lean) * .08 : 0), rx = u * c - w * s, ry = u * s + w * c, n = k.kontakte(this.x + rx, this.y + ry, p[2]); for (let i = 0; i < n; i++) { const q = k.treffer[i], jn = this.rahmenStoss(rx - q.nx * p[2], ry - q.ny * p[2], q, leib ? .5 : .28); if (leib && !tot && !this.sturz) { this.sturz = p[3]; this.ereignis.push(['sturz', p[3]]); } else if (jn > 90) this.ereignis.push(['schlag', jn, p[3]]); } }
+    for (const p of PUNKTE) { const leib = p[3] === 'kopf' || p[3] === 'bauch', u = p[0] + (leib ? this.lean * (p[3] === 'kopf' ? .3 : .2) : 0), w = p[1] - (leib ? this.hock * .22 + Math.abs(this.lean) * .08 : 0), rx = u * c - w * s, ry = u * s + w * c, n = k.kontakte(this.x + rx, this.y + ry, p[2]); for (let i = 0; i < n; i++) { const q = k.treffer[i], jn = this.rahmenStoss(rx - q.nx * p[2], ry - q.ny * p[2], q, leib ? .5 : .12); if (leib && !tot && !this.sturz) { this.sturz = p[3]; this.ereignis.push(['sturz', p[3]]); } else if (jn > 90) this.ereignis.push(['schlag', jn, p[3]]); } }
     this.x += this.vx * h; this.y += this.vy * h; this.a += this.w * h; const m = k.nass(this.x, this.y - .5); if (m && !this.sturz) { this.sturz = 'nass'; this.ereignis.push(['sturz', 'nass']); }
     if (this.y < -30) this.sturz ??= 'weg';
   }
   radStoss(q, p, h, hinten) {
+    if (p.ny < .97 && !p.koerper) { const y = p.ny + .34, l = Math.hypot(p.nx, y); p.nx /= l; p.ny = y / l; } // weicher Ballonreifen: Kanten fühlen sich runder an, als sie sind
     const rvx = q.vx - p.vx, rvy = q.vy - p.vy, vn = rvx * p.nx + rvy * p.ny, ms = p.inv ?? 0; q.x += p.nx * p.t; q.y += p.ny * p.t; if (vn >= 0) return; const jn = -vn * (vn < -1.2 ? 1.06 : 1) / (1 / MR + ms); q.vx += p.nx * jn / MR; q.vy += p.ny * jn / MR; gegen(p, -p.nx * jn, -p.ny * jn);
     const tx = p.ny, ty = -p.nx, vt = (q.vx - p.vx) * tx + (q.vy - p.vy) * ty - q.w * RAD, mt = 1 / (1 / MR + RAD * RAD / IR + ms), [mu, roll] = BELAG[p.belag] ?? BELAG.gras, jt = klemm(-vt * mt, -mu * jn, mu * jn); q.vx += tx * jt / MR; q.vy += ty * jt / MR; q.w -= jt * RAD / IR; gegen(p, -tx * jt, -ty * jt);
-    const jr = Math.min(Math.abs(q.w) * IR, roll * jn * RAD * 1.4); q.w -= Math.sign(q.w) * jr / IR; if (roll > .1) { const f = Math.exp(-2.4 * roll * h * 10); q.vx *= f; } q.last += jn; if (hinten) { this.belag = p.belag; this.schlupf = Math.max(this.schlupf, klemm(Math.abs(vt) / 6, 0, 1)); } if (jn > 14) this.ereignis.push(['stoss', jn, hinten ? 0 : 1, p.belag]);
+    const jr = Math.min(Math.abs(q.w) * IR, roll * jn * RAD * 1.4); q.w -= Math.sign(q.w) * jr / IR; if (roll > .1) { const f = Math.exp(-2.4 * roll * h * 10); q.vx *= f; } q.last += jn; if (hinten) { this.hang += (klemm(Math.atan2(-p.nx, p.ny), -.8, .8) - this.hang) * Math.min(1, h * 7); this.belag = p.belag; this.schlupf = Math.max(this.schlupf, klemm(Math.abs(vt) / 6, 0, 1)); } if (jn > 14) this.ereignis.push(['stoss', jn, hinten ? 0 : 1, p.belag]);
   }
   rahmenStoss(rx, ry, p, mu) {
     const vx = this.vx - this.w * ry - p.vx, vy = this.vy + this.w * rx - p.vy, vn = vx * p.nx + vy * p.ny, kn = rx * p.ny - ry * p.nx; this.x += p.nx * p.t * .4; this.y += p.ny * p.t * .4; if (vn >= 0) return 0; const jn = -vn * 1.12 / (1 / M + kn * kn / I + (p.inv ?? 0)); this.stossAn(rx, ry, p.nx * jn, p.ny * jn); gegen(p, -p.nx * jn, -p.ny * jn);
@@ -58,7 +60,7 @@ export class Moped {
 /** Untergrund. Linienzug als [x, y, belag] (belag gilt bis zum nächsten Punkt), x nie fallend. */
 export class Kurs {
   constructor({ punkte, kreise = [], wippen = [], bruecken = [], wasser = [], ...rest }) {
-    Object.assign(this, rest); this.p = punkte; this.kreise = kreise; this.wippen = wippen.map((w) => ({ a: -w.max, w: 0, I: 95, d: .05, ...w })); this.bruecken = bruecken.map((b) => ({ ...b, Y: new Float64Array(b.n + 1), V: new Float64Array(b.n + 1), F: new Float64Array(b.n + 1) })); this.wasser = wasser; this.treffer = Array.from({ length: 12 }, () => ({})); this.n = 0; this.x0 = punkte[0][0]; this.x1 = punkte.at(-1)[0];
+    Object.assign(this, rest); this.p = punkte; this.kreise = kreise; this.wippen = wippen.map((w) => ({ a: -w.max, w: 0, I: 95, d: .03, ...w })); this.bruecken = bruecken.map((b) => ({ ...b, Y: new Float64Array(b.n + 1), V: new Float64Array(b.n + 1), F: new Float64Array(b.n + 1) })); this.wasser = wasser; this.treffer = Array.from({ length: 12 }, () => ({})); this.n = 0; this.x0 = punkte[0][0]; this.x1 = punkte.at(-1)[0];
     this.fach = new Map(); punkte.forEach((q, i) => { if (!i) return; for (let f = Math.floor(punkte[i - 1][0]) - 1; f <= Math.floor(q[0]) + 1; f++) this.lege(f, { i }); }); kreise.forEach((q) => { for (let f = Math.floor(q.x - q.r) - 1; f <= Math.floor(q.x + q.r) + 1; f++) this.lege(f, q); });
     for (const b of this.bruecken) for (let i = 0; i <= b.n; i++) b.Y[i] = this.ruhe(b, i);
   }

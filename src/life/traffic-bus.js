@@ -6,14 +6,14 @@ const { aus } = T, PREIS = 2.1, TEMPO = 7.6, HALT = 9;
 const LINIEN = [
   { nr: '1', name: 'Piesteritz', farbe: '#b5392b', wagen: 3, via: [[1233, -227], [372, -189], [-36, -297], [-597, 1], [-2308, 14], [-2908, -110], [-3213, -475], [-3119, -1033], [-2764, -1167], [-807, -353], [101, -278], [364, -152]] },
   { nr: '2', name: 'Trajuhner Bach', farbe: '#2f6f9e', wagen: 2, via: [[1248, -249], [1158, -1066], [1539, -1447], [1711, -1808], [1671, -1744], [1108, -1079], [655, -906], [360, -188], [403, -43]] },
-  { nr: '3', name: 'Elbbrücke und Pratau', farbe: '#3f7a4f', wagen: 2, via: [[1263, -270], [671, 72], [-134, 2584], [-77, 3096], [-89, 3105], [-135, 2572], [665, 58], [382, -215]] },
+  { nr: '3', name: 'Elbbrücke und Pratau', farbe: '#3f7a4f', wagen: 2, via: [[1263, -270], [671, 72], [-134, 2584], [-1171, 2254], [-1228, 2246], [-135, 2572], [665, 58], [382, -215]] },
 ];
 const kurz = (n) => (n || '').replace(/^Lutherstadt Wittenberg,?\s*/, '').replace(/^Wittenberg,?\s*/, '').replace(/\s*\(\d\)$/, '').replace(/ Bussteig \d+/, '').replace(/^Marktplatz.*/, 'Marktplatz');
 
 export class Busse {
   constructor(v) {
     this.v = v; this.ctx = v.ctx; this.linien = []; this.halte = []; this.busse = []; this.wartende = new Map(); this.tafel = null; const N = v.net, pois = this.ctx.world.pois('bus_stop');
-    for (const L of LINIEN) { const e = L.via.map(([x, z]) => N.nearest(x, z, 60)).filter(Boolean); if (e.length < 3) continue; const list = []; let ok = true; for (let i = 0; i < e.length; i++) { const r = N.route(e[i].d, e[(i + 1) % e.length].d, { big: 1 }); if (!r) { ok = false; break; } list.push(...r.slice(0, -1)); } if (!ok || !list.length) { console.warn('[bus] Linie', L.nr, 'ohne Weg'); continue; }
+    for (const L of LINIEN) { const e = L.via.map(([x, z]) => N.nearest(x, z, 60)).filter(Boolean); if (e.length < 3) continue; let list = null; for (let n = 0; n < 5 && !list && e.length > 2; n++) { list = []; for (let i = 0; i < e.length; i++) { const j = (i + 1) % e.length, r = N.route(e[i].d, e[j].d, { big: 1 }); if (!r) { e.splice(N.route(e[i].d, e[(i + 2) % e.length].d, { big: 1 }) ? j : i, 1); list = null; break; } list.push(...r.slice(0, -1)); } } if (!list?.length) { console.warn('[bus] Linie', L.nr, 'ohne Weg'); continue; }
       const cum = [0]; for (const d of list) cum.push(cum[cum.length - 1] + N.edge(d).len); const l = { ...L, list, cum, len: cum[cum.length - 1], halte: [] };
       const auf = new Map(); list.forEach((d, i) => { if (!auf.has(d)) auf.set(d, []); auf.get(d).push(i); }); const H = []; for (const p of pois) { const q = N.nearest(p.x, p.z, 26); if (!q || !p.n) continue; for (const i of auf.get(q.d) ?? []) H.push({ i, s: q.s, S: cum[i] + q.s, name: kurz(p.n), x: p.x, z: p.z, d: q.d, r: p.r }); } H.sort((a, b) => a.S - b.S);
       for (const h of H) { const o = l.halte[l.halte.length - 1]; if (o && (h.S - o.S < 170 || h.name === o.name && h.S - o.S < 400)) continue; l.halte.push(h); } if (l.halte.length > 1 && l.len - l.halte[l.halte.length - 1].S + l.halte[0].S < 170) l.halte.pop(); l.halte.forEach((h, k) => { h.k = k; h.line = l; }); if (l.halte.length < 3) continue; this.linien.push(l);

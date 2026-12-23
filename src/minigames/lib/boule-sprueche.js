@@ -22,7 +22,7 @@ export const OPA = {
   opaVerfehlt: ['Daneben is ooch ’ne Richtung.', 'Warnschuss. Jesetzlich vorjeschrieben.'],
   opaZielt: ['Deine liegt mir im Weg.', 'So. Jetz wird uffjeräumt.', 'Halt mal den Dackel fest.'],
   messen: ['Halt! Nich atmen. Da muss das Maßband ran.', 'Finger weg! Das is jetz amtlich.', 'Ruhe im Karton. Ich messe.'],
-  messDu: ['Zefix … nee, falsches Bundesland. Deine.', 'Deine. Das Maßband is ooch nich mehr, was es war.', 'Hm. Na jut. Deine.'],
+  messDu: ['Ja mei … nee, falsches Bundesland. Deine.', 'Deine. Das Maßband is ooch nich mehr, was es war.', 'Hm. Na jut. Deine.'],
   messOpa: ['Meine! Haarscharf. Haare hab ich ja keine mehr.', 'Meine. Das Band lügt nich.', 'Knapp, aber meine. Wie immer.'],
   punktDu: ['Punkt für dich. Ich schreib’s mit Bleistift.', 'Jut jespielt. Tut weh, das zu sagen.', 'Freu dich leise, hier brüten Amseln.'],
   punktOpa: ['Punkt für die Rentenkasse.', 'So. Das läuft wie die Elbe. Langsam, aber es läuft.', 'Alter schlägt Schönheit.'],
@@ -32,6 +32,7 @@ export const OPA = {
   ballDu: ['Eine noch, denn haste mich. Mir wird janz warm.', 'Seit 1987! Mach keinen Quatsch.'],
   ballOpa: ['Einer noch, denn jibt’s Suppe.', 'Ich zieh schon mal den Mantel an.'],
   gut_geschaetzt: ['Jutes Auge.', 'Richtig jeguckt!'], falsch_geschaetzt: ['Brille, Kindchen.', 'Verguckt!'],
+  kuchen: ['Um fünfe jibt et Kuchen. Zählt jetz allet doppelt, sonst is der Streusel weg.', 'Die Glocke. Kaffeezeit! Doppelte Punkte, ick hab Hunger.', 'Meine Hilde wartet mit dem Pflaumenkuchen. Also doppelt, und zack, zack.'],
   geschichte: ['Luther hatte 95 Thesen. Du hast drei Kugeln. Reicht ooch.', 'Früher ham mir mit Kugellagern jespielt. Aus’m Werk. Frag nich.', 'Die Franzosen sagen „Pétanque“. Mir sagen „Komm runter vom Beet“.', 'Meine Knie melden Regen. Für Donnerstag.', 'Mein Arzt sagt: viel Bewegung. Also beweg ich die Kugel.', 'Der Schwan vom Teich hat mir mal die Zeitung jeklaut. Den Sportteil!'],
   warten: ['Kein Stress. Die Kugel hat Zeit, ich nich.', 'Ich bin 81. Nur mal so.', 'Wirfst du heite noch oder is das Kunst?'],
 };

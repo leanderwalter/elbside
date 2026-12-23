@@ -89,19 +89,20 @@ export class Edges {
   constructor() { this.g = new Map(); }
   add(list) { for (const b of list) { if (b.edges) continue; edgesOf(b); for (const e of b.edges) this._cells(e, 0, (h) => { let l = this.g.get(h); if (!l) this.g.set(h, l = []); l.push(e); }); } }
   _cells(e, m, f) { for (let i = Math.floor((Math.min(e.x0, e.x1) - m) / 12); i <= Math.floor((Math.max(e.x0, e.x1) + m) / 12); i++) for (let j = Math.floor((Math.min(e.z0, e.z1) - m) / 12); j <= Math.floor((Math.max(e.z0, e.z1) + m) / 12); j++) f(i * 65536 + j); }
-  /** Anteil der Kante, der von Nachbarn verdeckt ist: cov (Nachbar mind. 2,2 m hoch), full (Nachbar mind. so hoch), top (niedrigster First der Nachbarn) */
+  /** Anteil der Kante, der von Nachbarn verdeckt ist: cov (Nachbar mind. 2,2 m hoch), nlo (niedrigste Traufe der Nachbarn), twin (gleicher Giebel gegenüber: beide Wände unsichtbar) */
   cover(e) {
-    const iv = [], b = e.b, seen = new Set(); this._cells(e, .4, (h) => { for (const q of this.g.get(h) ?? []) { if (q.b === b || seen.has(q) || q.b.x) continue; seen.add(q); if (q.dx * e.dx + q.dz * e.dz > -.96) continue;
+    const iv = [], b = e.b, seen = new Set(); this._cells(e, .4, (h) => { for (const q of this.g.get(h) ?? []) { if (q.b === b || seen.has(q) || q.b.x || q.b.hid) continue; seen.add(q); if (q.dx * e.dx + q.dz * e.dz > -.96) continue;
       const a0 = (q.x0 - e.x0) * e.nx + (q.z0 - e.z0) * e.nz, a1 = (q.x1 - e.x0) * e.nx + (q.z1 - e.z0) * e.nz; if (Math.abs(a0) > .4 || Math.abs(a1) > .4) continue;
-      const u0 = Math.max(0, (q.x1 - e.x0) * e.dx + (q.z1 - e.z0) * e.dz), u1 = Math.min(e.L, (q.x0 - e.x0) * e.dx + (q.z0 - e.z0) * e.dz); if (u1 - u0 > .2) iv.push([u0, u1, q.b]); } });
-    let cov = 0, full = 0, top = 1e9, roof = 0; const same = (n) => n.r >= b.r - .3 && (b.r - b.h < .4 || n.h >= b.r - .3 || n.t === b.t && Math.abs(((n.a - b.a) % 180 + 270) % 180 - 90) < 12);
-    for (const [u0, u1, n] of iv) { const w = u1 - u0; if (n.h - b.g > 2.2) { cov += w; top = Math.min(top, n.r); } if (n.h >= b.h - .3 && same(n)) full += w; if (n.r > b.h - .6) roof += w; }
-    e.cov = cov / e.L; e.full = full / e.L; e.croof = roof / e.L; e.top = top;
+      const u0 = Math.max(0, (q.x1 - e.x0) * e.dx + (q.z1 - e.z0) * e.dz), u1 = Math.min(e.L, (q.x0 - e.x0) * e.dx + (q.z0 - e.z0) * e.dz); if (u1 - u0 > .2) iv.push([u0, u1, q.b, q]); } });
+    let cov = 0, nlo = 1e9, roof = 0, twin = iv.length === 1 && b.t === 1; const ra = b.a * Math.PI / 180, gable = Math.abs(e.dx * Math.cos(ra) - e.dz * Math.sin(ra)) < .3;
+    const same = (n, q, u0, u1) => gable && n.t === 1 && Math.abs(n.h - b.h) < .12 && Math.abs(n.r - b.r) < .12 && Math.abs(q.L - e.L) < .3 && u0 < .2 && u1 > e.L - .2 && Math.abs(((n.a - b.a) % 180 + 270) % 180 - 90) < 8;
+    for (const [u0, u1, n, q] of iv) { const w = u1 - u0; if (n.h - b.g > 2.2) { cov += w; nlo = Math.min(nlo, n.h); } if (twin && !same(n, q, u0, u1)) twin = false; if (n.r > b.h - .6) roof += w; }
+    e.cov = cov / e.L; e.croof = roof / e.L; e.nlo = nlo; e.twin = twin;
   }
 }
 function edgesOf(b) {
   const p = b.pts, n = p.length / 2, E = b.edges = []; let A = 0, X = 0, Z = 0, x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
-  for (let i = 0; i < n; i++) { const j = (i + 1) % n, x = p[2 * i], z = p[2 * i + 1], x2 = p[2 * j], z2 = p[2 * j + 1], L = Math.hypot(x2 - x, z2 - z) || .01, dx = (x2 - x) / L, dz = (z2 - z) / L; A -= x * z2 - x2 * z; X += x; Z += z; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); E.push({ b, i, x0: x, z0: z, x1: x2, z1: z2, dx, dz, nx: -dz, nz: dx, L, cov: 0, full: 0, croof: 0 }); }
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n, x = p[2 * i], z = p[2 * i + 1], x2 = p[2 * j], z2 = p[2 * j + 1], L = Math.hypot(x2 - x, z2 - z) || .01, dx = (x2 - x) / L, dz = (z2 - z) / L; A -= x * z2 - x2 * z; X += x; Z += z; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); E.push({ b, i, x0: x, z0: z, x1: x2, z1: z2, dx, dz, nx: -dz, nz: dx, L, cov: 0, croof: 0, nlo: 1e9, twin: false }); }
   b.area = Math.abs(A) / 2; b.cx = X / n; b.cz = Z / n; b.bb = [x0, z0, x1, z1];
 }
 
@@ -126,7 +127,7 @@ function faces(b) {
 }
 function newell(q) { let a = 0, b = 0, c = 0; for (let i = 0, j = q.length - 1; i < q.length; j = i++) { const u = q[j], v = q[i]; a += (u[1] - v[1]) * (u[2] + v[2]); b += (u[2] - v[2]) * (u[0] + v[0]); c += (u[0] - v[0]) * (u[1] + v[1]); } return [a, b, c]; }
 
-const RED = [[126, 70, 54], [114, 64, 51], [134, 80, 62], [106, 60, 50], [138, 88, 68], [120, 76, 62]], DARK = [[74, 74, 78], [88, 84, 82], [66, 70, 76], [98, 92, 88]], TRIM = [[236, 233, 226], [226, 220, 208], [240, 238, 234], [120, 86, 60], [92, 70, 54]];
+const RED = [[120, 70, 56], [108, 64, 53], [128, 80, 64], [100, 60, 51], [132, 90, 72], [112, 76, 64]], DARK = [[74, 74, 78], [88, 84, 82], [66, 70, 76], [98, 92, 88]], TRIM = [[236, 233, 226], [226, 220, 208], [240, 238, 234], [120, 86, 60], [92, 70, 54]];
 const BALK = [[196, 120, 84], [214, 178, 104], [126, 150, 168], [150, 168, 132], [206, 202, 192], [178, 92, 82]];
 const SHOPKIND = new Set(['shop', 'food', 'pub', 'pharmacy', 'bakery', 'hotel', 'museum', 'atm']);
 
@@ -187,7 +188,7 @@ function house(b, o, B, D, signs, doors, seenNr) {
   let door = null;
   for (const q of W) {
     const e = q.e; let nx, nz, dx, dz, ox, oz, L, He, base = F, sid = id, st, nc, fg = flags0, dp = -1, rise = 0;
-    if (e) { if (e.full > .97 && !b.f || e.full > .97 && b.f && q.every((p) => p[1] <= (e.top ?? 0) + .1)) continue; ({ nx, nz, dx, dz, L } = e); ox = e.x0; oz = e.z0; He = Math.max(.5, (e.lo < 1e8 ? e.lo : b.h) - F); rise = e.hi - e.lo > 1.2 && Math.abs(e.ua - L / 2) < L * .16 && e.cov < .5 ? e.hi - e.lo : 0;
+    if (e) { if (e.cov > .97 && (e.twin || q.every((p) => p[1] <= e.nlo + .1))) continue; ({ nx, nz, dx, dz, L } = e); ox = e.x0; oz = e.z0; He = Math.max(.5, (e.lo < 1e8 ? e.lo : b.h) - F); rise = e.hi - e.lo > 1.2 && Math.abs(e.ua - L / 2) < L * .16 && e.cov < .5 ? e.hi - e.lo : 0;
       if (!e.sty) { e.sty = style(L, He, e); if (e === front && !e.sty[1] && L > 1.6 && b.s && He > 2.1) e.sty[1] = 1; e.fg = 0;
         if (e === front && (id === STYLE.GARAGE || id === STYLE.HALLE || id === STYLE.INDUSTRIE && !b.s) && He > 2) { const g = id === STYLE.GARAGE ? L > 2.3 && Hg < 5 && A > 11 && fin !== FL.WOOD ? Math.max(1, Math.floor((L + .2) / 2.95)) : 0 : clamp(Math.floor(L / 14), 1, 6); if (g) { e.sty[1] = g; e.fg |= FL.GATE; } }
         if (e.shop && He > 2.6) e.fg |= FL.SHOP; if (e.street) e.fg |= FL.STREET;
@@ -198,6 +199,13 @@ function house(b, o, B, D, signs, doors, seenNr) {
     B.mat(sid, st, nc, fg, L, He, dp, rise).col(wc, hs).norm(nx, 0, nz);
     const X = [], Y = [], i0 = B.n; for (const p of q) { let y = p[1]; if (y < b.g + .3 && base === F) y = yb(p[0], p[2]); else if (par && e && y > b.h - .05) y += par; const u = (p[0] - ox) * dx + (p[2] - oz) * dz; X.push(u); Y.push(y); B.v(p[0], y, p[2], u, y - base); }
     const T = ears(X, Y); for (let i = 0; i < T.length; i += 3) B.t(i0 + T[i], i0 + T[i + 1], i0 + T[i + 2]);
+  }
+  // Lücken schließen: Dachkante am Grundriss ohne Wand darunter (Wände zwischen Gebäudeteilen fehlen in den Daten)
+  if (b.f) for (const q of roofs) for (let i = 0; i < q.length; i++) {
+    const p = q[i], r = q[(i + 1) % q.length], e = onEdge(E, p, r); if (!e || e.twin && e.cov > .97) continue; const U = (k) => (k[0] - e.x0) * e.dx + (k[2] - e.z0) * e.dz, u = (U(p) + U(r)) / 2, y = (p[1] + r[1]) / 2; let t = -1e9;
+    for (const w of W) if (w.e === e) for (let k = 0; k < w.length; k++) { const m = w[k], n = w[(k + 1) % w.length], a = U(m), c = U(n); if (Math.min(a, c) <= u && Math.max(a, c) >= u && Math.abs(c - a) > .05) t = Math.max(t, m[1] + (n[1] - m[1]) * (u - a) / (c - a)); }
+    const lo = Math.max(t, e.cov > .9 ? e.nlo - .4 : -1e9); if (lo > y - .25) continue; const g = (k) => lo > -1e8 ? Math.min(lo, k[1]) : yb(k[0], k[2]);
+    B.mat(id, 1, 0, fin, e.L, Math.max(.5, y - F), -1, 0).col(wc, hs).norm(e.nx, 0, e.nz); const i0 = B.n; for (const [k, h] of [[p, g(p)], [r, g(r)], [r, r[1]], [p, p[1]]]) B.v(k[0], h, k[2], U(k), h - F); B.t(i0, i0 + 1, i0 + 2); B.t(i0, i0 + 2, i0 + 3); o.fill = (o.fill || 0) + 1;
   }
   // --- Dach
   const steep = b.r - b.h > .5; let rid, rc = b.roof; const rr = rc[0] > rc[1] * 1.13;
@@ -214,12 +222,18 @@ function house(b, o, B, D, signs, doors, seenNr) {
     if (e.shop && ['shop', 'food', 'bakery'].includes(q.q.k) && rnd(q.pi, 5) < .42 && He > 3) awning(D, e, u, Math.min(mw, 3.6), F, rnd(q.pi, 6)); }); }
 }
 
+/** Grundrisskante, auf der die Dachkante p->r liegt */
+function onEdge(E, p, r) {
+  const dx = r[0] - p[0], dz = r[2] - p[2], L = Math.hypot(dx, dz), x = (p[0] + r[0]) / 2, z = (p[2] + r[2]) / 2; if (L < .15) return null;
+  for (const k of E) { if (k.dx * dx + k.dz * dz < .9 * L) continue; const u = (x - k.x0) * k.dx + (z - k.z0) * k.dz; if (Math.abs((x - k.x0) * k.nx + (z - k.z0) * k.nz) < .35 && u > -.2 && u < k.L + .2) return k; }
+  return null;
+}
 /** Dachfläche mit Überstand, Stirnbrett/Rinne und Unterseite; sammelt Angaben für Gauben usw. in F3 */
 function roofFace(q, b, B, near, c, F3) {
   const N = newell(q), l = Math.hypot(...N) || 1, nx = N[0] / l, ny = N[1] / l, nz = N[2] / l, n = q.length, flat = ny > .992, hl = Math.hypot(nx, nz), P0 = q[0], plane = (x, z) => P0[1] - (nx * (x - P0[0]) + nz * (z - P0[2])) / ny;
   const e = [], th = flat ? .2 : .15, gx = nx / (hl || 1), gz = nz / (hl || 1);
-  for (let i = 0; i < n; i++) { const p = q[i], r = q[(i + 1) % n], dx = r[0] - p[0], dz = r[2] - p[2], L = Math.hypot(dx, dz), x = -dz / (L || 1), z = dx / (L || 1), m = [(p[0] + r[0]) / 2, (p[2] + r[2]) / 2]; let o = 0, eave = false, high = false, on = null;
-    if (L > .15) for (const k of b.edges) { if (k.dx * dx + k.dz * dz < .9 * L) continue; const d = Math.abs((m[0] - k.x0) * k.nx + (m[1] - k.z0) * k.nz), u = (m[0] - k.x0) * k.dx + (m[1] - k.z0) * k.dz; if (d < .35 && u > -.2 && u < k.L + .2) { on = k; break; } }
+  for (let i = 0; i < n; i++) { const p = q[i], r = q[(i + 1) % n], dx = r[0] - p[0], dz = r[2] - p[2], L = Math.hypot(dx, dz), x = -dz / (L || 1), z = dx / (L || 1); let o = 0, eave = false, high = false, on = null;
+    on = onEdge(b.edges, p, r);
     if (on) { const s = gx * x + gz * z; eave = !flat && s > .7; high = !flat && s < -.7; o = on.croof > .25 ? 0 : flat ? (c.par ? .05 : .1) : eave ? c.ov[0] : c.ov[1]; if (on.cov > .3 && o) o = .06; }
     e.push({ x, z, o, L, eave, high, on }); }
   // Eckpunkte versetzen (Gehrung)
@@ -261,7 +275,7 @@ function details(b, o, D, c) {
   let rg = null; for (const f of F3) for (let i = 0; i < f.q.length; i++) { const p = f.q[i], q = f.q[(i + 1) % f.q.length], L = Math.hypot(p[0] - q[0], p[2] - q[2]); if (Math.abs(p[1] - q[1]) < .3 && L > 1.5 && p[1] > b.r - .5 && (!rg || L > rg.L + .1)) rg = { p, q, L, y: (p[1] + q[1]) / 2, f }; }
   const tiled = c.rid <= STYLE.SCHIEFER, home = b.k <= 3 || b.k === 5;
   if (rg && tiled) { // Firstziegel
-    const dx = (rg.q[0] - rg.p[0]) / rg.L, dz = (rg.q[2] - rg.p[2]) / rg.L, w = .15, y = rg.y; D.mat(STYLE.GLATT).col(mul(c.rc, .92), hs); for (const s of [-1, 1]) { const X = (p, k, h) => [p[0] - dz * w * k * s, y + h, p[2] + dx * w * k * s], a = s > 0 ? rg.p : rg.q, d = s > 0 ? rg.q : rg.p; D.quad(X(d, 1, -.05), X(a, 1, -.05), X(a, 0, .09), X(d, 0, .09)); }
+    const dx = (rg.q[0] - rg.p[0]) / rg.L, dz = (rg.q[2] - rg.p[2]) / rg.L, w = .15, y = rg.y; D.mat(STYLE.GLATT).col(mul(c.rc, .92), hs); for (const s of [-1, 1]) { const X = (p, k, h) => [p[0] - dz * w * k * s, y + h, p[2] + dx * w * k * s], a = s > 0 ? rg.p : rg.q, d = s > 0 ? rg.q : rg.p; D.quad(X(a, 1, -.05), X(d, 1, -.05), X(d, 0, .09), X(a, 0, .09)); }
     if (home && A > 45) { const m = b.k === 1 || b.k === 3 && A > 130 ? 2 : 1; for (let i = 0; i < m; i++) { if (R(50 + i) > .86) continue; const t = m > 1 ? [.2, .78][i] : .22 + R(52) * .56, off = (R(53 + i) - .5) * 1.6, x = rg.p[0] + dx * rg.L * t - dz * off, z = rg.p[2] + dz * rg.L * t + dx * off, sx = .28 + R(55) * .14 + (b.k === 3 ? .12 : 0), sz = .25, top = b.r + .75 + R(56) * .5;
       const br = rs(57) < .7; D.mat(STYLE.GLATT, 1, 0, br ? FL.BRICK : 0).col(br ? [146, 78, 58] : [190, 184, 172], hs); D.box(x, z, dx, dz, sx, sz, b.r - 1.3, top, false, false); D.mat(STYLE.GLATT).col([120, 116, 110]); D.box(x, z, dx, dz, sx + .06, sz + .06, top, top + .09, true); D.col([58, 52, 48]); D.box(x, z, dx, dz, .1, .1, top + .09, top + .34);
       if (i === 0 && R(58) < .3) { const ax = x + dx * (sx + .5), az = z + dz * (sx + .5); D.mat(STYLE.METALL).col([170, 172, 174]); D.box(ax, az, dx, dz, .025, .025, b.r - .3, b.r + 2); for (let k = 0; k < 4; k++) D.box(ax, az, dz, -dx, .5 - k * .07, .012, b.r + 1.9 - k * .16, b.r + 1.925 - k * .16); } } }
@@ -273,17 +287,17 @@ function details(b, o, D, c) {
     const free = (s, w) => used.every((u) => Math.abs(u[0] - s) > (u[1] + w) / 2 + .25), take = (s, w) => used.push([s, w]), seed = f.uM * 7 | 0, q = (n) => rnd(b.i * 5 + seed, n), south = k.z > .35;
     if (home && b.k !== 2 && q(1) < (b.k === 3 ? .6 : b.k === 1 ? .55 : .3) && f.m > .6) { const n = Math.max(1, Math.min(5, Math.floor(L / (3.2 + q(2) * 1.6)))), w = 1.35 + q(3) * .4, hF = 1.3, d0 = .75, gab = q(4) < (b.k === 3 ? .55 : .35), kk = .18, wide = !gab && n > 1 && q(5) < .25; if (wide) dormer(D, at, inn, free, take, L / 2, Math.min(L * .6, n * 2.1), hF, d0, kk, false, f, c); else for (let i = 0; i < n; i++) dormer(D, at, inn, free, take, L * (i + .5) / n, w, hF, d0, kk, gab, f, c); }
     if (south && q(6) < (b.k === 4 || b.k === 9 ? .22 : b.k === 0 || b.k === 7 ? .16 : .04) && b.k !== 3) { // Solar: Reihen zu 1,05 x 1,75 m
-      const dm = f.vm / cs, nr = clamp(Math.floor((f.vm - .9) / 1.78), 1, 3), nn = clamp(Math.floor((L - 1.6) / 1.06), 2, 14), w = nn * 1.06, h = nr * 1.78, d1 = Math.max(.3, (dm - h / cs) * .5), s = L / 2; if (free(s, w) && [[-1, 0], [1, 0], [1, 1], [-1, 1]].every(([a, t]) => inn(s + a * w / 2, d1 + t * h / cs))) { take(s, w); rect(D, at, f, s, d1, w, h, cs, .1, STYLE.SOLAR, nn, nr, [34, 44, 74], hs); } }
+      const dm = f.vm / cs, nr = clamp(Math.floor((f.vm - .9) / 1.78), 1, 3), nn = clamp(Math.floor((L - 1.6) / 1.06), 2, 14), w = nn * 1.06, h = nr * 1.78, d1 = Math.max(.3, (dm - h / cs) * .5), s = L / 2; if (free(s, w) && [[-1, 0], [1, 0], [1, 1], [-1, 1]].every(([a, t]) => inn(s + a * w / 2, d1 + t * h / cs))) { take(s, w); rect(D, at, f, s, d1, w, h, cs, .1, STYLE.SOLAR, nn, nr, [27, 32, 46], hs); } }
     if (home && b.k !== 2 && q(7) < .5) { const n = 1 + Math.floor(q(8) * Math.min(3, L / 3.5)); for (let i = 0; i < n; i++) { const s = L * (i + .5 + (q(9 + i) - .5) * .4) / n, d = Math.max(.9, f.vm / cs * (.38 + .2 * q(12))), w = .8, h = 1.2; if (free(s, w) && inn(s - w, d - .2) && inn(s + w, d - .2) && inn(s - w, d + h) && inn(s + w, d + h)) { take(s, w); rect(D, at, f, s, d, w, h, cs, .07, STYLE.DACHFENSTER, 1, 1, [90, 92, 94], hs); } } }
   }
   // Fallrohre
-  if (b.h - b.g > 2.6 && b.k !== 6) for (const e of E) { if (e.L < 3 || e.cov > .4 || e.hi - e.lo > .3 && b.t || rnd(b.i, 60 + e.i) < .35) continue; const u = .16, x = e.x0 + e.dx * u, z = e.z0 + e.dz * u, r = .055, y0 = b.g - .2, y1 = b.h - .05, a = [x - e.dx * r + e.nx * .01, z - e.dz * r + e.nz * .01], m = [x + e.nx * .12, z + e.nz * .12], d = [x + e.dx * r + e.nx * .01, z + e.dz * r + e.nz * .01]; D.mat(STYLE.METALL).col([146, 148, 148], hs); D.quad([a[0], y0, a[1]], [m[0], y0, m[1]], [m[0], y1, m[1]], [a[0], y1, a[1]]); D.quad([m[0], y0, m[1]], [d[0], y0, d[1]], [d[0], y1, d[1]], [m[0], y1, m[1]]); }
+  if (b.h - b.g > 3.3 && b.k !== 6 && b.k !== 7) for (const e of E) { if (e.L < 3 || e.cov > .4 || e.hi - e.lo > .3 && b.t || rnd(b.i, 60 + e.i) < .35) continue; const u = .16, x = e.x0 + e.dx * u, z = e.z0 + e.dz * u, r = .055, y0 = b.g - .2, y1 = b.h - .05, a = [x - e.dx * r + e.nx * .01, z - e.dz * r + e.nz * .01], m = [x + e.nx * .12, z + e.nz * .12], d = [x + e.dx * r + e.nx * .01, z + e.dz * r + e.nz * .01]; D.mat(STYLE.METALL).col([146, 148, 148], hs); D.quad([a[0], y0, a[1]], [m[0], y0, m[1]], [m[0], y1, m[1]], [a[0], y1, a[1]]); D.quad([m[0], y0, m[1]], [d[0], y0, d[1]], [d[0], y1, d[1]], [m[0], y1, m[1]]); }
   // Eingang
   if (door) { const e = door, X = (u, k) => [e.x0 + e.dx * u + e.nx * k, e.z0 + e.dz * u + e.nz * k], w = b.k === 0 ? .8 : 1, m = X(e.dp, .8), gy = o.H(m[0], m[1]), rise = F - gy; if (rise > .1 && !e.shop) { const n = clamp(Math.ceil(rise / .17), 1, 7); D.mat(STYLE.GLATT).col([158, 154, 146], hs); for (let i = 0; i < n; i++) { const q = X(e.dp, .45 + i * .14); D.box(q[0], q[1], e.dx, e.dz, w + .1, .45 + i * .14, gy - .3, F - .015 - i * rise / n); } }
     if (b.k !== 3 && !e.shop && rs(61) < .55 && b.h - F > 3) { const q = X(e.dp, .5); D.mat(STYLE.GLATT).col(rs(62) < .5 ? [214, 210, 202] : [96, 98, 100], hs); D.box(q[0], q[1], e.dx, e.dz, w + .25, .5, F + 2.42, F + 2.5, true); }
     const nr = /(\d{1,3})\s*([a-zA-Z]?)\s*$/.exec(b.s ?? ''); if (nr && !c.seenNr.has(b.s)) { c.seenNr.add(b.s); const u = e.dp + (e.dp + 1.3 < e.L ? .98 : -.98), p = X(u - .15, .035), q = X(u + .15, .035), y = F + 1.75; D.mat(STYLE.HAUSNR, +nr[1] % 250, Math.floor(+nr[1] / 250), nr[2] ? nr[2].toLowerCase().charCodeAt(0) - 96 : 0, .3, .22).col(rs(63) < .6 ? [32, 58, 120] : [240, 240, 236], hs); D.quad([p[0], y, p[1]], [q[0], y, q[1]], [q[0], y + .22, q[1]], [p[0], y + .22, p[1]]); } }
   // Aufbauten auf großen Flachdächern
-  if (b.t === 0 && A > 140 && b.k !== 7) { const s = b.a * Math.PI / 180, dx = Math.cos(s), dz = -Math.sin(s), n = Math.min(9, Math.floor(A / (id === STYLE.PLATTE ? 110 : 260)) + 1), bb = b.bb; for (let i = 0, t = 0; i < n && t < n * 4; t++) { const x = bb[0] + (bb[2] - bb[0]) * rnd(b.i, 70 + t * 2), z = bb[1] + (bb[3] - bb[1]) * rnd(b.i, 71 + t * 2), tall = id === STYLE.PLATTE, a = tall ? 1.7 : .5 + rnd(b.i, 90 + t) * .9, d = tall ? 1.35 : .5 + rnd(b.i, 91 + t) * .5; if (![[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([p, q]) => pip(b.pts, x + (dx * a - 0) * p * 1.5 - dz * d * q * 1.5, z + dz * a * p * 1.5 + dx * d * q * 1.5))) continue; i++; D.mat(STYLE.GLATT).col(tall ? [186, 182, 172] : [172, 176, 178], hs); D.box(x, z, dx, dz, a, d, b.h - .1, b.h + (tall ? 2.1 : .7 + rnd(b.i, 92 + t) * .8)); } }
+  if (b.t === 0 && A > 140 && b.k !== 7) { const s = b.a * Math.PI / 180, dx = Math.cos(s), dz = -Math.sin(s), n = Math.min(7, Math.floor(A / (id === STYLE.PLATTE ? 240 : 300)) + 1), bb = b.bb; for (let i = 0, t = 0; i < n && t < n * 4; t++) { const x = bb[0] + (bb[2] - bb[0]) * rnd(b.i, 70 + t * 2), z = bb[1] + (bb[3] - bb[1]) * rnd(b.i, 71 + t * 2), tall = id === STYLE.PLATTE, a = tall ? 1.7 : .5 + rnd(b.i, 90 + t) * .9, d = tall ? 1.35 : .5 + rnd(b.i, 91 + t) * .5; if (![[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([p, q]) => pip(b.pts, x + (dx * a - 0) * p * 1.5 - dz * d * q * 1.5, z + dz * a * p * 1.5 + dx * d * q * 1.5))) continue; i++; D.mat(STYLE.GLATT).col(tall ? [186, 182, 172] : [172, 176, 178], hs); D.box(x, z, dx, dz, a, d, b.h - .1, b.h + (tall ? 2.1 : .7 + rnd(b.i, 92 + t) * .8)); } }
 }
 function rect(D, at, f, s, d, w, h, cs, up, id, a, bb, col, hs) { const N = f.n, P = (x, t) => { const p = at(x, t); return [p[0] + N[0] * up, p[1] + N[1] * up, p[2] + N[2] * up]; }, d2 = d + h / cs, p = [P(s - w / 2, d), P(s + w / 2, d), P(s + w / 2, d2), P(s - w / 2, d2)], g = [at(s - w / 2, d), at(s + w / 2, d), at(s + w / 2, d2), at(s - w / 2, d2)]; D.mat(id, bb, a, 0, w, h).col(col, hs); D.quad(...p); D.mat(STYLE.GLATT).col([70, 72, 76]); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; D.quad(g[i], g[j], p[j], p[i]); } }
 function dormer(D, at, inn, free, take, s, w, hF, d0, k, gab, f, c) {
@@ -295,4 +309,13 @@ function dormer(D, at, inn, free, take, s, w, hF, d0, k, gab, f, c) {
   if (gab) for (const q of [-1, 1]) { const m = rg / h, a = P(q * (h + x), d0 + v, yt - m * x), b = P(0, d0 + v, yt + rg), e = P(0, d0 + dm, yt + rg), g = P(q * (h + x), d0 + de - m * x / f.m, yt - m * x); if (q < 0) D.quad(g, a, b, e); else D.quad(a, g, e, b); }
   else { const a = P(-h - x, d0 + v, yt + k * v), b = P(h + x, d0 + v, yt + k * v); D.quad(a, b, P(h + x, d0 + dm, yt + k * dm), P(-h - x, d0 + dm, yt + k * dm)); D.mat(STYLE.GLATT).col(c.tr); D.quad([a[0], a[1] - .12, a[2]], [b[0], b[1] - .12, b[2]], b, a); }
 }
-function awning(D, e, u, w, F, r) { const X = (s, k, y) => [e.x0 + e.dx * (u + s * w / 2) + e.nx * k, F + y, e.z0 + e.dz * (u + s * w / 2) + e.nz * k], col = [[168, 52, 44], [44, 92, 78], [196, 148, 60], [58, 82, 120], [120, 52, 62]][Math.floor(r * 5)], d = 1.15, a = X(-1, .05, 2.86), b = X(1, .05, 2.86), p = X(-1, d, 2.42), q = X(1, d, 2.42), p2 = X(-1, d, 2.22), q2 = X(1, d, 2.22); D.mat(STYLE.MARKISE, 1, 0, 0, w, 1).col(col, r * 255 | 0); D.quad(p, q, b, a); D.quad(p2, q2, q, p); D.quad(b, q, p, a); D.quad(q2, p2, p, q); }
+function awning(D, e, u, w, F, r) { const X = (s, k, y) => [e.x0 + e.dx * (u + s * w / 2) + e.nx * k, F + y, e.z0 + e.dz * (u + s * w / 2) + e.nz * k], col = [[150, 60, 50], [54, 88, 76], [180, 142, 72], [66, 82, 100], [112, 54, 60]][Math.floor(r * 5)], d = 1.15, a = X(-1, .05, 2.86), b = X(1, .05, 2.86), p = X(-1, d, 2.42), q = X(1, d, 2.42), p2 = X(-1, d, 2.22), q2 = X(1, d, 2.22); D.mat(STYLE.MARKISE, 1, 0, 0, w, 1).col(col, r * 255 | 0); D.quad(p, q, b, a); D.quad(p2, q2, q, p); D.quad(b, q, p, a); D.quad(q2, p2, p, q); }
+
+/** freistehende Mauern {p, h über Gelände} und offene Dächer {p, h Oberkante, g} aus index.json */
+export function extras(o, walls, canopies) {
+  const B = o.base, ccw = (p) => { let a = 0; const q = []; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) a += p[j] * p[i + 1] - p[i] * p[j + 1]; for (let i = 0; i < p.length; i += 2) q.push([p[i], p[i + 1]]); return a > 0 ? q.reverse() : q; };
+  const cap = (P, y, up) => { B.norm(0, up ? 1 : -1, 0); const i0 = B.n, T = ears(P.map((p) => p[0]), P.map((p) => -p[1])); P.forEach((p, i) => B.v(p[0], typeof y === 'number' ? y : y[i], p[1], p[0] - o.ox, p[1] - o.oz)); for (let i = 0; i < T.length; i += 3) if (up) B.t(i0 + T[i], i0 + T[i + 1], i0 + T[i + 2]); else B.t(i0 + T[i], i0 + T[i + 2], i0 + T[i + 1]); };
+  for (const w of walls) { const P = ccw(w.p), Y = P.map((p) => o.H(p[0], p[1])), s = rnd(Math.round(P[0][0] * 7), 1) * 255 | 0, c = s < 90 ? [168, 122, 100] : [172, 166, 154]; B.mat(STYLE.GLATT, 1, 0, s < 90 ? FL.BRICK : 0).col(c, s); P.forEach((p, i) => { const j = (i + 1) % P.length, q = P[j]; B.quad([p[0], Y[i] - .5, p[1]], [q[0], Y[j] - .5, q[1]], [q[0], Y[j] + w.h, q[1]], [p[0], Y[i] + w.h, p[1]]); }); B.mat(STYLE.GLATT).col([150, 146, 138], s); cap(P, Y.map((y) => y + w.h), true); }
+  for (const d of canopies) { const P = ccw(d.p), y = d.h, n = P.length, th = .32; B.mat(STYLE.GLATT).col([214, 214, 208], 60); P.forEach((p, i) => { const q = P[(i + 1) % n]; B.quad([p[0], y - th, p[1]], [q[0], y - th, q[1]], [q[0], y, q[1]], [p[0], y, p[1]]); }); if (o.near) cap(P, y - th, false); B.mat(STYLE.BLECH, 1, 0, 0, 10, 4).col([158, 160, 160]); cap(P, y, true);
+    if (!o.near) continue; let cx = 0, cz = 0; for (const p of P) { cx += p[0] / n; cz += p[1] / n; } B.mat(STYLE.METALL).col([168, 170, 172], 60); P.forEach((p, i) => { const q = P[(i + 1) % n], L = Math.hypot(q[0] - p[0], q[1] - p[1]), m = n > 12 ? 0 : Math.max(1, Math.round(L / 7)); for (let k = 0; k < m; k++) { const t = k / m, x = p[0] + (q[0] - p[0]) * t, z = p[1] + (q[1] - p[1]) * t, l = Math.hypot(cx - x, cz - z) || 1, r = Math.min(.8, l * .3), X = x + (cx - x) / l * r, Z = z + (cz - z) / l * r; if (L < 1.2 && k === 0 && i % 2) continue; B.box(X, Z, 1, 0, .09, .09, o.H(X, Z) - .3, y - th, false, false); } }); }
+}

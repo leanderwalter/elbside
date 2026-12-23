@@ -2,10 +2,10 @@
 // Örtliche Koordinaten: u = rechts (Ost), v = hinaus aufs Wasser (Nord), Höhe über dem Wasserspiegel. In der Gruppe gilt x = u, z = -v.
 import * as THREE from 'three';
 import { mat } from '../../gfx/materials.js';
-import { Teile, bild } from './angeln-modelle.js';
+import { Teile, bild, fischMaterial } from './angeln-modelle.js';
 import { TAU, klemm, glatt, misch, hash, folge, zufall } from './angeln-hilfen.js';
 
-const ENDE = '#include <tonemapping_fragment>\n#include <colorspace_fragment>', LOG = ['#include <common>\n#include <logdepthbuf_pars_vertex>', '#include <logdepthbuf_vertex>', '#include <logdepthbuf_pars_fragment>', '#include <logdepthbuf_fragment>'];
+const ENDE = '#include <tonemapping_fragment>\n#include <colorspace_fragment>', LOG = ['#include <common>\n#include <logdepthbuf_pars_vertex>\n', '#include <logdepthbuf_vertex>', '#include <logdepthbuf_pars_fragment>\n', '#include <logdepthbuf_fragment>'];
 const flaeche = (vs, fs, uniforms, o = {}) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms, vertexShader: LOG[0] + vs.replace('//L', LOG[1]), fragmentShader: '#include <common>\n' + LOG[2] + fs.replace('//L', LOG[3]).replace('//E', ENDE), ...o });
 const RAUSCH = 'float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);} float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}';
 const M4 = new THREE.Matrix4(), V = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3(), Q = new THREE.Quaternion(), E3 = new THREE.Euler(), S1 = new THREE.Vector3(), HOCH = new THREE.Vector3(0, 1, 0);
@@ -29,12 +29,12 @@ export class Szene {
     // Schatten der Fische unter Wasser
     const m = 26, sg = liegend(); this.sA = new THREE.InstancedBufferAttribute(new Float32Array(m * 4), 4).setUsage(THREE.DynamicDrawUsage); sg.setAttribute('iA', this.sA);
     this.sM = new THREE.InstancedMesh(sg, flaeche('attribute vec4 iA;varying vec2 q;varying vec4 a;void main(){q=vec2((uv.x-.5)*.7,1.-uv.y);a=iA;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);\n//L\n}',
-      'uniform vec3 uL;varying vec2 q;varying vec4 a;void main(){\n//L\nfloat t=(q.y-.06)/.88,amp=.05+.05*a.w;if(t<-.05||t>1.05)discard;float c=amp*sin(a.x-t*4.6)*(.15+t*t*1.1);float s=clamp(t/.84,0.,1.);float w=a.z<.5?.105*pow(max(0.,sin(3.1416*pow(s,.62))),.8):a.z<1.5?.11*(1.-smoothstep(.12,.95,s))*smoothstep(-.02,.06,s)+.02*smoothstep(.0,.3,s)*(1.-s):.022;float f=smoothstep(.82,1.,t);if(a.z<.5)w=max(w*(1.-f),f*(.02+.085*f)*step(t,1.));float k=smoothstep(-.012,.02,w-abs(q.x-c));float br=a.z<1.5?smoothstep(.02,.0,abs(t-.27-abs(q.x-c)*.8))*smoothstep(.2,.1,abs(q.x-c)):0.;k=max(k,br*.7)*smoothstep(-.02,.03,t)*smoothstep(1.03,.97,t);if(k<.01)discard;gl_FragColor=vec4(vec3(.012,.02,.016)*uL,k*a.y);\n//E\n}', { uL: this.licht }), m);
+      'uniform vec3 uL;varying vec2 q;varying vec4 a;void main(){\n//L\nfloat t=(q.y-.06)/.88,amp=.05+.05*fract(a.w);if(t<-.05||t>1.05)discard;float c=amp*sin(a.x-t*4.6)*(.15+t*t*1.1);float s=clamp(t/.84,0.,1.);float w=a.z<.5?.105*pow(max(0.,sin(3.1416*pow(s,.62))),.8):a.z<1.5?.11*(1.-smoothstep(.12,.95,s))*smoothstep(-.02,.06,s)+.02*smoothstep(.0,.3,s)*(1.-s):.022;float f=smoothstep(.82,1.,t);if(a.z<.5)w=max(w*(1.-f),f*(.02+.085*f)*step(t,1.));float k=smoothstep(-.012,.02,w-abs(q.x-c));float br=a.z<1.5?smoothstep(.02,.0,abs(t-.27-abs(q.x-c)*.8))*smoothstep(.2,.1,abs(q.x-c)):0.;k=max(k,br*.7)*smoothstep(-.02,.03,t)*smoothstep(1.03,.97,t);float hof=smoothstep(-.085,.0,w-abs(q.x-c))*(1.-k)*smoothstep(-.02,.12,t)*smoothstep(1.03,.88,t)*.34,A=(k+hof)*a.y;if(A<.01)discard;float bl=floor(a.w)*.1*smoothstep(1.,.35,abs(q.x-c)/max(w,.012));gl_FragColor=vec4(mix(vec3(.3,.35,.27),mix(vec3(.01,.017,.013),vec3(.86,.88,.76),bl),k/(k+hof+.001))*uL,A);\n//E\n}', { uL: this.licht }), m);
     this.sM.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.sM.frustumCulled = false; this.sM.renderOrder = 2; this.sM.count = 0; G.add(this.sM);
     // Strömungskante: wandernde Schaumstreifen
     const k = new THREE.Mesh(liegend(), flaeche('varying vec2 q;void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);\n//L\n}', `uniform float uZ;uniform vec3 uL;varying vec2 q;${RAUSCH}void main(){\n//L\nvec2 p=vec2(q.x*58.+uZ*.42,q.y*5.);p.y+=.9*n(vec2(p.x*.18,3.))-.45;float b=smoothstep(.0,.35,q.y)*smoothstep(1.,.65,q.y)*smoothstep(0.,.12,q.x)*smoothstep(1.,.88,q.x);float f=smoothstep(.56,.86,n(vec2(p.x*.9,p.y*4.2))*.62+n(p*vec2(2.6,9.))*.38);float l=smoothstep(.72,.9,n(vec2(p.x*7.,p.y*22.)));float a=(f*.62+l*f*.5)*b;if(a<.01)discard;gl_FragColor=vec4(vec3(.86,.87,.82)*uL,a);\n//E\n}`, { uZ: this.zeit, uL: this.licht })); k.scale.set(54, 1, 4.4); k.renderOrder = 3; this.kante = k; G.add(k);
     // Kolk: dunkles, langsam drehendes Loch
-    const o = new THREE.Mesh(liegend(), flaeche('varying vec2 q;void main(){q=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);\n//L\n}', `uniform float uZ;uniform vec3 uL;varying vec2 q;${RAUSCH}void main(){\n//L\nfloat r=length(q),w=atan(q.y,q.x);if(r>1.)discard;float s=sin(w*2.+r*9.-uZ*.55+n(q*3.)*2.),d=smoothstep(1.,.25,r);float f=smoothstep(.8,1.,s)*smoothstep(.15,.4,r)*smoothstep(1.,.7,r)*smoothstep(.35,.7,n(vec2(w*5.,r*7.-uZ*.12)));gl_FragColor=vec4(mix(vec3(.012,.022,.02),vec3(.72,.75,.7),f)*uL,d*.55+f*.5);\n//E\n}`, { uZ: this.zeit, uL: this.licht })); o.renderOrder = 1; this.kolk = o; G.add(o);
+    const o = new THREE.Mesh(liegend(), flaeche('varying vec2 q;void main(){q=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);\n//L\n}', `uniform float uZ;uniform vec3 uL;varying vec2 q;${RAUSCH}void main(){\n//L\nfloat r=length(q),w=atan(q.y,q.x);if(r>1.)discard;float s=sin(w*2.+r*9.-uZ*.55+n(q*3.)*2.),d=smoothstep(1.,.25,r);float f=smoothstep(.9,1.,s)*smoothstep(.15,.4,r)*smoothstep(1.,.7,r)*smoothstep(.4,.75,n(vec2(q*9.)+uZ*.1));gl_FragColor=vec4(mix(vec3(.012,.022,.02),vec3(.72,.75,.7),f)*uL,d*.55+f*.3);\n//E\n}`, { uZ: this.zeit, uL: this.licht })); o.renderOrder = 1; this.kolk = o; G.add(o);
   }
   /** Ring auf dem Wasser: staerke 0..1, groesse in m Endradius */
   ring(u, v, groesse = 1.4, staerke = .8, dauer = 1.5) { this.ringe.push({ u, v, groesse, staerke, dauer, t: 0 }); if (this.ringe.length > 64) this.ringe.shift(); if (staerke > .3) this.ctx.water?.ripple?.(this.A.x + u, this.A.z - v, staerke * groesse * .35); }
@@ -130,6 +130,8 @@ export class Szene {
   }
   aufscheuchen() { if (this.reiherZ.flug <= 0) { this.reiherZ.flug = .01; this.g.sound('flap', { pos: this.welt(this.reiherOrt.u, this.reiherOrt.v, 1), vol: .6 }); } }
 
+  /** eigene Materialien und Bilder freigeben; benannte gehören allen (mat) */
+  weg(dazu = []) { for (const w of [this.gr, ...dazu]) w.traverse((o) => { for (const m of [o.material].flat()) if (m && !m.name && m !== fischMaterial()) { m.map?.dispose(); m.dispose(); } }); }
   /** je Bild */
   update(dt) {
     this.t += dt; const t = this.t, C = this.ctx; this.zeit.value = t; const tag = klemm(1 - (C.sky?.night ?? 0), .12, 1); this.licht.value.setScalar(misch(.35, 1, tag) * .9); this.nebelFarbe.value.set('#ece3d3').multiplyScalar(misch(.3, .95, tag));

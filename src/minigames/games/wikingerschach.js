@@ -4,7 +4,7 @@
 import { makeKit, underhand, clamp, lerp, damp, ease, bag } from '../lib/wikingerschach-kit.js';
 import { makeStage, DIM } from '../lib/wikingerschach-buehne.js';
 import { SAY, RUFE, ENDE } from '../lib/wikingerschach-sprueche.js';
-const C = { x: -368, z: 163 }, HW = 2.2, HL = 3.6, NK = 5, NS = 5, G = 9.81, SWING = 1.15, LATE = 6, { kh, kw, qh, sl } = DIM;
+const C = { x: -368, z: 163 }, HW = 2.2, HL = 3.6, NK = 5, NS = 5, G = 9.81, SWING = 1.15, LATE = 4, { kh, kw, qh, sl } = DIM;
 const CSS = `.kb-st{left:50%;bottom:72px;transform:translateX(-50%);display:flex;gap:7px;opacity:0;transition:opacity .2s}.kb-st i{display:block;width:26px;height:7px;border-radius:4px;background:#e0b26a;box-shadow:inset 6px 0 0 #2f6fa8,0 2px 4px #0007;transition:.2s}.kb-st i.weg{background:#0005;box-shadow:none}.kb-st i.klotz{width:12px;height:20px;border-radius:3px;box-shadow:inset 0 5px 0 #c8402f,0 2px 4px #0007}.kb-st i.klotz.weg{box-shadow:none}`;
 const upY = (q) => 1 - 2 * (q.x * q.x + q.z * q.z);
 
@@ -55,7 +55,9 @@ export default {
   up(k) { return upY(k.q1); },
   standing(g, side) { return g.s.kubbs.filter((k) => k.side === side && k.up); },
   /** Was darf jetzt umfallen? Erst Klötze auf der Wiese, dann die Grundlinie, dann der Kurfürst */
-  targets(g, side) { const l = this.standing(g, side), f = l.filter((k) => !k.base), t = f.length ? f : l.length ? l : [g.s.king]; return g.s.late && t[0] !== g.s.king ? [...t, g.s.king] : t; },
+  targets(g, side) { const l = this.standing(g, side), f = l.filter((k) => !k.base), t = f.length ? f : l.length ? l : [g.s.king]; return t[0] !== g.s.king && this.frei(g, side) ? [...t, g.s.king] : t; },
+  /** Darf der Kurfürst fallen? Ab der Dämmerung reicht es, wenn vorn nichts mehr steht, zwei Runden später immer */
+  frei(g, side) { const l = this.standing(g, side); return !l.length || !!g.s.late && (g.s.round >= LATE + 2 || l.every((k) => k.base)); },
   hudAll(g) { const s = g.s; g.hud('r', { de: 'Runde' }, s.round); g.hud('d', { de: 'Klötze drüben' }, this.standing(g, 'N').length); g.hud('m', { de: 'Klötze bei dir' }, this.standing(g, 'S').length); g.hud('points', { de: 'Punkte' }, s.pts); g.points = s.pts; },
   pts(g, n, pos, txt, big) { const s = g.s; s.pts = Math.max(0, s.pts + n); s.K.pop(txt ?? '+' + n, pos, { size: big ? 46 : 32, color: big ? '#fff0a8' : '#ffe08a' }); this.hudAll(g); },
   quip(g, k, chance = 1) { const s = g.s; if (chance < 1 && Math.random() > chance) return; const [n, x] = s.say[k](), w = s.ai.find((p) => p.name === n); s.K.say(w, x); if (!w.stick.visible) w.fig.play?.('talk', { once: true }); w.fig.lookAt?.(g.ctx.camera.position); },
@@ -98,24 +100,24 @@ export default {
       for (const k of alive) { const u = this.up(k); if (u < .62 && !k.got) { const free = !k.base || !alive.some((q) => !q.base && !q.got && q.up); if (free) { k.got = true; k.up = false; res.n++; s.stats.hits += mine; this.scored(g, k, res, mine); } else if (!res.bad.includes(k)) res.bad.push(k); } else if (u < .995 && u > .8) res.wob = true; }
       // vordere liegen inzwischen: hintere zählen doch
       if (res.bad.length && !alive.some((q) => !q.base && q.up)) for (const k of res.bad.splice(0)) { k.got = true; k.up = false; res.n++; s.stats.hits += mine; this.scored(g, k, res, mine); }
-      const ku = this.up(s.king); if (ku < .9985 && first && ku > .6) { res.near = true; } if (ku < .985 && !kt && ku > .5) { kt = 1; K.slow(.3, .9); K.shake(.25); g.sound('creak', { vol: .6 }); K.view(K.cam.P, s.king.p1, { fov: 34, k: 7 }); } if (ku < .55 && !res.king) { res.king = true; s.king.up = false; res.ok = !this.standing(g, side).length || !!s.late; K.slow(.22, 1.3); K.shake(.7); g.sound(res.ok ? 'cheer' : 'fail', { vol: .9 }); g.sound('thud', { vol: .9, rate: .6 }); }
+      const ku = this.up(s.king); if (ku < .9985 && first && ku > .6) { res.near = true; } if (ku < .985 && !kt && ku > .5) { kt = 1; K.slow(.3, .9); K.shake(.25); g.sound('creak', { vol: .6 }); K.view(K.cam.P, s.king.p1, { fov: 34, k: 7 }); } if (ku < .55 && !res.king) { res.king = true; s.king.up = false; res.ok = this.frei(g, side); K.slow(.22, 1.3); K.shake(.7); g.sound(res.ok ? 'cheer' : 'fail', { vol: .9 }); g.sound('thud', { vol: .9, rate: .6 }); }
       const v = o.b.linvel(), w = o.b.angvel(), sp = Math.hypot(v.x, v.y, v.z), far = Math.hypot(o.p1.x - C.x, o.p1.z - C.z) > 11, move = [...alive, s.king].some((k) => { if (k.tw || k.b.isSleeping()) return false; const a = k.b.angvel(), b = k.b.linvel(); return Math.hypot(a.x, a.y, a.z) > .25 || Math.hypot(b.x, b.y, b.z) > .12; });
       calm = (far || sp < .45 && Math.hypot(w.x, w.y, w.z) < 2.2) && !move ? calm + dt : 0; if (t > .5 && calm > (res.king ? .8 : .12)) break; if (t > 2.6 && !move && !res.king) break;
     }
     s.fly = null; if (o.type === 's') this.dead(g, o); return res;
   },
   /** ein Klotz ist gefallen */
-  scored(g, k, res, mine) { const s = g.s, K = s.K, p = k.p1.clone(); p.y += .35; K.dust(k.p1, { n: 7, color: '#b7a878', v: .9 }); if (mine) { const m = res.n, n = m === 1 ? 10 : m === 2 ? 15 : 25; this.pts(g, n, p, m === 1 ? '+10' : m === 2 ? 'Doppelt! +15' : `${m} auf einmal! +25`, m > 1); g.sound(m > 1 ? 'chime' : 'pickup', { vol: .7, rate: 1 + m * .12 }); if (m === 1) K.slow(.35, .3); else { K.slow(.25, .5); K.shake(.4); } } else { K.pop('−1', p, { color: '#ffb3a1', size: 28 }); this.hudAll(g); K.slow(.45, .22); } if (!this.standing(g, k.side).length) { K.slow(.25, .7); } },
+  scored(g, k, res, mine) { const s = g.s, K = s.K, p = k.p1.clone(); p.y += .35; K.dust(k.p1, { n: 7, color: '#b7a878', v: .9 }); if (mine) { const m = res.n, n = (k.base ? 10 : 5) + (m === 1 ? 0 : m === 2 ? 5 : 15); this.pts(g, n, p, m === 1 ? '+' + n : m === 2 ? 'Doppelt! +' + n : `${m} auf einmal! +${n}`, m > 1); g.sound(m > 1 ? 'chime' : 'pickup', { vol: .7, rate: 1 + m * .12 }); if (m === 1) K.slow(.35, .3); else { K.slow(.25, .5); K.shake(.4); } } else { K.pop('−1', p, { color: '#ffb3a1', size: 28 }); this.hudAll(g); K.slow(.45, .22); } if (!this.standing(g, k.side).length) { K.slow(.25, .7); } },
   *wait(sec, f) { let t = 0; while (t < sec) { const dt = yield; t += dt; f?.(t, dt); if (this.skipKey && t > .25) break; } },
   pressed(g) { const i = g.input; return i.pressed('jump') || i.pressed('fire') || i.pressed('use'); },
 
   // ---------- Ablauf ----------
   *match(g) {
     const s = g.s, K = s.K; this._g = s.y(C.x, C.z); if (g.ctx.save.get('best', {})[this.id] == null || g.opt.intro) yield* this.intro(g); else { K.big('Du fängst an', 'Leuchtende Klötze zählen', 1.7); g.sound('whistle', { vol: .4 }); yield* this.wait(.5); }
-    for (; ; s.round++) { this.hudAll(g); if (s.round === LATE) { s.late = true; K.big('Dämmerung!', 'Ab jetzt ist der Kurfürst frei für alle', 2.4, '#ffcf8a'); this.quip(g, 'daemmerung'); g.ctx.audio.music('tense'); g.sound('bell', { vol: .6 }); yield* this.wait(1.4); } this.dusk(g); yield* this.yourTurn(g); if (s.over) break; yield* this.theirTurn(g); if (s.over) break; }
+    for (; ; s.round++) { this.hudAll(g); if (s.round === LATE) { s.late = true; K.big('Dämmerung!', 'Die hintere Reihe ist egal: vorn abräumen, dann der Kurfürst', 2.4, '#ffcf8a'); this.quip(g, 'daemmerung'); g.ctx.audio.music('tense'); g.sound('bell', { vol: .6 }); yield* this.wait(1.4); } this.dusk(g); yield* this.yourTurn(g); if (s.over) break; yield* this.theirTurn(g); if (s.over) break; }
     yield* this.ending(g);
   },
-  dusk(g) { const s = g.s, h = 18.2 + Math.min(1, (s.round - 1) / 6) * 2.2; if (Math.abs((s.h ?? 0) - h) > .05) { s.h = h; g.ctx.sky.setHour?.(h); } },
+  dusk(g) { const s = g.s, h = 18.2 + Math.min(1, (s.round - 1) / 5) * 2.2; if (Math.abs((s.h ?? 0) - h) > .05) { s.h = h; g.ctx.sky.setHour?.(h); } },
   *intro(g) {
     const s = g.s, K = s.K; K.bars(true); let skip = false; const shot = function* (self, p0, p1, look, fov, sec, big, sub, show) { K.view(p0, look, { fov, cut: true }); s.show = show; K.big(big, sub, sec); g.sound('pop', { vol: .5 }); let t = 0; while (t < sec && !skip) { const dt = yield; t += dt; const k = t / sec; K.view(self.mixv(p0, p1, k), look, { fov, k: 30 }); if (t > .3 && self.pressed(g)) skip = true; } };
     const V = (x, y, z) => ({ x: C.x + x, y: this._g + y, z: C.z + z });
@@ -180,19 +182,19 @@ export default {
 
   // ----- Jule und Malte -----
   *theirTurn(g) {
-    const s = g.s, K = s.K; this.clearSticks(g); this.parkPlayer(g, true); s.show = null; s.ruft = 1; const V = (x, y, z) => ({ x: C.x + x, y: this._g + y, z: C.z + z }); K.view(V(-.5, 1.5, HL + 3.5), V(.15, .62, -1), { fov: 42, k: 3.2 }); K.big('Jule und Malte', '', 1.1); yield* this.wait(.45);
+    const s = g.s, K = s.K; this.clearSticks(g); this.parkPlayer(g, true); s.show = null; s.ruft = 1; const V = (x, y, z) => ({ x: C.x + x, y: this._g + y, z: C.z + z }); K.view(V(-.5, 1.5, HL + 3.5), V(.15, .62, -1), { fov: 42, k: 3.2 }); K.hush(); K.big('Jule und Malte', '', .8); yield* this.wait(.45);
     const back = s.kubbs.filter((k) => k.side === 'N' && !k.up); let line = HL;
-    if (back.length) { this.quip(g, 'zurueck', .8); for (const [i, k] of back.entries()) { const w = s.ai[i % 2]; w.fig.play?.('throw', { once: true }); const from = new g.THREE.Vector3(C.x + w.x, this._g + .9, C.z - HL - .5), tx = g.rnd(-1.5, 1.5) * (g.rnd() < .5 ? .5 : 1), tz = g.rnd(1.05, 2.7), dx = C.x + tx - from.x, dz = C.z + tz - from.z; this.launch(g, { type: 'k', k, from, psi: Math.atan2(dx, -dz), loft: g.rnd(.6, .85), dist: Math.hypot(dx, dz), spin: 2.5 }); yield* this.wait(.24); } yield* this.settle(g, back, 'S'); }
+    if (back.length) { yield* this.wait(.3); this.quip(g, 'zurueck', .8); for (const [i, k] of back.entries()) { const w = s.ai[i % 2]; w.fig.play?.('throw', { once: true }); const from = new g.THREE.Vector3(C.x + w.x, this._g + .9, C.z - HL - .5), tx = g.rnd(-1.5, 1.5) * (g.rnd() < .5 ? .5 : 1), tz = g.rnd(1.05, 2.7), dx = C.x + tx - from.x, dz = C.z + tz - from.z; this.launch(g, { type: 'k', k, from, psi: Math.atan2(dx, -dz), loft: g.rnd(.6, .85), dist: Math.hypot(dx, dz), spin: 2.5 }); yield* this.wait(.24); } yield* this.settle(g, back, 'S'); }
     const left = this.standing(g, 'N').filter((k) => !k.base); if (left.length) { line = clamp(Math.min(...left.map((k) => -k.z)), .8, HL); this.quip(g, 'vor'); yield* this.wait(.5); }
     for (let i = 0; i < NS; i++) { const t = this.targets(g, 'S'), fin = t[0] === s.king; if (fin) { if (!s.fin2) { s.fin2 = true; this.quip(g, 'wirFinale'); K.big('Sie zielen auf den Kurfürsten!', s.ruft ? 'Dein Zwischenruf wäre jetzt gut' : '', 1.8, '#ffb3a1'); g.ctx.audio.music('tense'); yield* this.wait(1); } line = HL; } s.show = t;
-      const res = yield* this.theirThrow(g, s.ai[(i + s.round) % 2], t, line, fin); if (res.king) { s.over = res.ok ? 'verloren' : 'geschenkt'; return; } for (const k of res.bad) this.stand(g, k, k.home, HL - .04, .5);
+      const res = yield* this.theirThrow(g, s.ai[(i + s.round) % 2], t, line, fin || s.late && t.includes(s.king) && g.rnd() < .7); if (res.king) { s.over = res.ok ? 'verloren' : 'geschenkt'; return; } for (const k of res.bad) this.stand(g, k, k.home, HL - .04, .5);
       if (!res.dis) this.quip(g, res.n ? 'wirTreffer' : 'wirDaneben', .5); yield* this.wait(res.bad.length ? .5 : .15); }
     s.show = null; K.hint(''); yield* this.wait(.3);
   },
   *theirThrow(g, w, targets, line, fin) {
     const s = g.s, K = s.K, I = g.input, rn = () => g.rnd(-1, 1) + g.rnd(-1, 1) + g.rnd(-1, 1), V = (x, y, z) => ({ x: C.x + x, y: this._g + y, z: C.z + z });
     // Ziel mit den meisten Nachbarn; Standort so, dass der Kurfürst nicht im Weg steht
-    let best = targets[0], bs = -9; for (const k of targets) { if (k === s.king && !fin && this.standing(g, 'S').length > 1) continue; const q = targets.filter((o) => o !== k && Math.hypot(o.x - k.x, o.z - k.z) < .45).length + g.rnd(0, 1.4); if (q > bs) { bs = q; best = k; } }
+    let best = targets[0], bs = -9; for (const k of targets) { if (k === s.king && !fin) continue; const q = (fin && k === s.king ? 9 : 0) + targets.filter((o) => o !== k && Math.hypot(o.x - k.x, o.z - k.z) < .45).length + g.rnd(0, 1.4); if (q > bs) { bs = q; best = k; } }
     const tx = best.p1.x - C.x, tz = best.p1.z - C.z; let x = clamp(tx * .6 + g.rnd(-.5, .5), -HW + .2, HW - .2); if (best !== s.king) for (const c of [x, x + .5, x - .5, x + 1, x - 1, x + 1.5, x - 1.5, x + 2, x - 2]) { if (Math.abs(c) > HW) continue; const kx = c + (tx - c) * line / (line + tz); if (Math.abs(kx - (s.king.p1.x - C.x)) > .42 || s.late) { x = c; break; } }
     const o2 = s.ai.find((q) => q !== w); w.goal = null; w.stick.visible = true; w.stick.position.set(0, 0, -.15); w.stick.rotation.set(Math.PI / 2, 0, 0); w.fig.hold?.(w.stick, 'right'); let t = 0; while (t < 2.2) { const dt = yield; t += dt; const a = this.walk(g, w, x, -line - .3, dt); if (o2) o2.goal = [o2.name === 'Jule' ? -HW - .55 : HW + .55, -HL - 1.2]; if (a && t > .15) break; } w.head = Math.PI; w.fig.setSpeed?.(0); this.seat(g, w);
     // Ausholen: ein bis drei Schwünge, der letzte mit Schmackes. Genau dann hilft ein Zwischenruf.
@@ -212,7 +214,7 @@ export default {
   *ending(g) {
     const s = g.s, K = s.K, win = s.over === 'sieg' || s.over === 'geschenkt', kp = s.king.p1; s.show = null; K.hint(''); K.gauge.show(false); this.sticks(g, 0, 0); K.hush(); g.ctx.audio.music(null);
     const a = s.round * 1.3; K.view({ x: kp.x + 1.1, y: kp.y + .75, z: kp.z + 1.5 }, kp, { fov: 40, k: 3 });
-    if (win) { const b = s.over === 'sieg' ? 100 : 60, tempo = Math.max(0, LATE - s.round) * 15, rest = (s.left ?? 0) * 5; K.big(s.over === 'sieg' ? 'Kurfürst gefällt!' : 'Eigentor!', s.over === 'sieg' ? 'Er trägt es mit Würde' : 'Der Kurfürst liegt, und du warst es nicht', 2.8, '#ffe08a'); K.confetti({ x: kp.x, y: kp.y + .4, z: kp.z }, 60); g.sound('applause', { vol: .8 }); for (const p of s.ai) p.fig.play?.(p.name === 'Jule' ? 'clap' : 'shrug'); yield* this.wait(1.1); this.pts(g, b, kp, `Sieg +${b}`, true); g.sound('coin'); yield* this.wait(.5); if (tempo) { this.pts(g, tempo, kp, `Runde ${s.round}: +${tempo}`); g.sound('coin', { rate: 1.1 }); yield* this.wait(.45); } if (rest && s.over === 'sieg') { this.pts(g, rest, kp, `Stöcke übrig: +${rest}`); g.sound('coin', { rate: 1.2 }); yield* this.wait(.45); } }
+    if (win) { const b = s.over === 'sieg' ? 100 : 60, tempo = Math.max(0, 6 - s.round) * 20, rest = (s.left ?? 0) * 5; K.big(s.over === 'sieg' ? 'Kurfürst gefällt!' : 'Eigentor!', s.over === 'sieg' ? 'Er trägt es mit Würde' : 'Der Kurfürst liegt, und du warst es nicht', 2.8, '#ffe08a'); K.confetti({ x: kp.x, y: kp.y + .4, z: kp.z }, 60); g.sound('applause', { vol: .8 }); for (const p of s.ai) p.fig.play?.(p.name === 'Jule' ? 'clap' : 'shrug'); yield* this.wait(1.1); this.pts(g, b, kp, `Sieg +${b}`, true); g.sound('coin'); yield* this.wait(.5); if (tempo) { this.pts(g, tempo, kp, `Runde ${s.round}: +${tempo}`); g.sound('coin', { rate: 1.1 }); yield* this.wait(.45); } if (rest && s.over === 'sieg') { this.pts(g, rest, kp, `Stöcke übrig: +${rest}`); g.sound('coin', { rate: 1.2 }); yield* this.wait(.45); } }
     else { K.big(s.over === 'koenig' ? 'Zu früh!' : 'Kurfürst gefallen', s.over === 'koenig' ? 'Majestätsbeleidigung. Spiel vorbei.' : 'Diesmal waren sie schneller', 2.8, '#ffb3a1'); g.sound(s.over === 'koenig' ? 'glass' : 'crowd', { vol: .6 }); for (const p of s.ai) p.fig.play?.('laugh'); K.say(s.ai[s.over === 'koenig' ? 1 : 0], s.over === 'koenig' ? 'Er schaut dich an. Im Liegen.' : 'Revanche? Ich hab heute nur noch Vorlesung.', 2.6); yield* this.wait(1.2); }
     let t = 0; while (t < 1.9) { const dt = yield; t += dt; K.view({ x: kp.x + Math.cos(a + t * .4) * 1.7, y: kp.y + .8, z: kp.z + Math.abs(Math.sin(a + t * .4)) * 1.4 + .5 }, kp, { fov: 38, k: 2.5 }); }
     const l = ENDE[s.over]; g.finish(s.pts, { text: { de: l[Math.random() * l.length | 0] }, won: win });

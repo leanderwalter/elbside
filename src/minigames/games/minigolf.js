@@ -1,5 +1,5 @@
 // Minigolf „Klein-Wittenberg“ auf der Schlosswiese, neun Bahnen, das Original steht im Hintergrund.
-// Worum: mit möglichst wenigen Schlägen durch Wittenberg in Miniatur. Entscheidung: der riskante Asslinie (Tür, Kahn, Presse, Glocke: genau jetzt) oder dem sicheren Umweg trauen.
+// Worum: mit möglichst wenigen Schlägen durch Wittenberg in Miniatur. Entscheidung: der riskanten Asslinie (Tür, Kahn, Presse, Glocke: genau jetzt) oder dem sicheren Umweg trauen.
 // Spannung: jede Bahn hat ein bewegtes Teil und eine Uhr im Kopf, der Abstand zur Medaille steht oben. Fehler: zu fest, zu früh, zu gierig. Witz: Horst, der Platzwart, kommentiert alles. Gold: Asse, nicht nur Pars.
 // Physik lib/minigolf-physik.js, Bahnen lib/minigolf-bahnen(2).js, Kulisse lib/minigolf-platz.js, Ball/Schläger/Anzeige lib/minigolf-fx.js.
 import * as THREE from 'three';

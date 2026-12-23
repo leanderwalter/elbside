@@ -33,6 +33,8 @@ const REQ = (T) => {
     hammer: () => bau(T, [[z(.018, .018, .34, 0, .17, 0, 8), '#8a5a2e'], [k(.16, .07, .07, 0, .34, 0), '#54585c']]),
     lupe: () => bau(T, [[z(.014, .014, .16, 0, .08, 0, 8), '#8a5a2e'], [new T.TorusGeometry(.08, .012, 8, 22).translate(0, .24, 0), '#d9a441'], [z(.075, .075, .004, 0, .24, 0, 20, 1.57), '#cfe3e0']]),
     laterne: () => bau(T, [[k(.18, .03, .18, 0, .015, 0), '#2a2624'], [k(.13, .22, .13, 0, .14, 0), '#ffd98a'], ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => [k(.015, .24, .015, .075 * a, .14, .075 * b), '#2a2624']), [z(.02, .14, .09, 0, .3, 0, 4), '#2a2624'], [new T.TorusGeometry(.05, .008, 6, 14).translate(0, .39, 0), '#2a2624']]),
+    feder: () => bau(T, [[k(.055, .004, .26, 0, .012, 0, .12, 0, .1), '#fdfaf2'], [k(.03, .004, .08, 0, .02, -.16, .2), '#fdfaf2'], [k(.006, .006, .4, 0, .014, .03, .12), '#cfc6b2']]),
+    napf: () => bau(T, [[z(.13, .17, .09, 0, .045, 0, 18), '#b5392b'], [z(.115, .115, .01, 0, .088, 0, 18), '#14110f']]),
     leiter: () => bau(T, [[k(.05, 3, .04, -.22, 1.5, 0), '#a9773f'], [k(.05, 3, .04, .22, 1.5, 0), '#a9773f'], ...Array.from({ length: 9 }, (_, i) => [k(.44, .035, .035, 0, .3 + i * .31, 0), '#b88549'])]),
     ziegel: () => bau(T, [[k(.27, .1, .14, 0, .05, 0), ['#9b4a34', '#a8543b', '#8c4230'][Math.random() * 3 | 0]]]),
     /** Käthes Eck: kleiner runder Imbisswagen mit Klappe nach -z */
@@ -62,4 +64,4 @@ export function malThese(c, w, h) {
 }
 let R;
 export function requisit(T, art, o = {}) { R ??= REQ(T); const f = R[art]; if (!f) { console.warn('[story] Requisite fehlt:', art); return R.blatt(o); } const m = f(o); m.name = 'req:' + art; m.traverse((x) => { if (x.isMesh) x.castShadow = true; }); return m; }
-export const REQUISITEN = ['blatt', 'koffer', 'rolle', 'socke', 'buch', 'loeffel', 'buerste', 'ente', 'tuete', 'broetchen', 'kaffee', 'teller', 'kiste', 'kegel', 'tisch', 'stuhl', 'schirm', 'hammer', 'lupe', 'laterne', 'leiter', 'ziegel', 'imbiss', 'tafel', 'letter', 'plakat', 'these', 'fahrkarte'];
+export const REQUISITEN = ['blatt', 'koffer', 'rolle', 'socke', 'buch', 'loeffel', 'buerste', 'ente', 'tuete', 'broetchen', 'kaffee', 'teller', 'kiste', 'kegel', 'tisch', 'stuhl', 'schirm', 'hammer', 'lupe', 'laterne', 'leiter', 'feder', 'napf', 'ziegel', 'imbiss', 'tafel', 'letter', 'plakat', 'these', 'fahrkarte'];

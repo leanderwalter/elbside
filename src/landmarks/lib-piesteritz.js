@@ -101,7 +101,7 @@ export class Bau {
   }
   tri(a, b, c) { this.quad(a, b, c, c); this.g.i.length -= 3; }
   /** Feld des Fensterblatts auf ein Viereck legen (a unten links, dann gegen den Uhrzeigersinn). hell 0..1 = leuchtet nachts */
-  bild(n, a, b, c, d, farbe = '#ffffff', hell = 0) { if (this.lod) { this.m('stahl', n[0] === 'f' || n === 'gaube' || n === 'hoch' ? '#8e989c' : farbe); return this.quad(a, b, c, d); } const alt = this.g, f = this.f, e = this.eigen, [u0, v0, u1, v1] = feld(n); this.m('fenster', farbe, hell); this.quad(a, b, c, d, [u0, v0, u1, v0, u1, v1, u0, v1]); this.g = alt; this.f = f; this.eigen = e; }
+  bild(n, a, b, c, d, farbe = '#ffffff', hell = 0) { if (this.lod) { const w = n[0] === 'f' || n === 'gaube' || n === 'hoch' || n === 'klein'; this.m('stahl', w ? hell ? '#a59a86' : '#8e989c' : farbe, w ? hell * .4 : 0); this.quad(a, b, c, d); this.eigen = 0; return; } const alt = this.g, f = this.f, e = this.eigen, [u0, v0, u1, v1] = feld(n); this.m('fenster', farbe, hell); this.quad(a, b, c, d, [u0, v0, u1, v0, u1, v1, u0, v1]); this.g = alt; this.f = f; this.eigen = e; }
   /** beliebiges ebenes Vieleck (konvex), gegen den Uhrzeigersinn */
   poly(P) { for (let i = 1; i + 1 < P.length; i++) this.tri(P[0], P[i], P[i + 1]); }
   /** Kasten: Mitte (x,z), Unterkante y, Maße w (längs), h, d (quer), Drehung wie rotation.y; o: {boden, oben:false, nur:'...'} */
@@ -216,9 +216,9 @@ export function lichterMesh(L, ox, oz, name = 'lichter') {
       attribute vec4 iA, iB; uniform float uNacht, uZeit; uniform vec2 uPx; varying vec2 vQ; varying vec3 vF; varying vec3 vR;
       void main() {
         vQ = position.xy; vec4 w = modelMatrix * vec4( iA.xyz, 1. ), mv = viewMatrix * w; float d = max( - mv.z, .1 ), f = projectionMatrix[ 1 ][ 1 ] * uPx.y * .5;
-        float h = fract( iA.x * 12.9898 + iA.z * 78.233 + iA.y * 3.1 ), px = iA.w * f / d, m = max( px, 2.1 );
+        float h = fract( iA.x * 12.9898 + iA.z * 78.233 + iA.y * 3.1 ), px = iA.w * f / d, m = max( px, 2.7 );
         float an = smoothstep( .12 + .3 * h, .3 + .3 * h, uNacht ); if ( iB.w > 0. ) an = max( an, .25 ) * smoothstep( .35, .5, abs( fract( uZeit / iB.w + h * .2 ) - .5 ) * 1.6 ); else an *= .86 + .14 * sin( uZeit * ( 2. + 5. * h ) + h * 40. ) * step( .7, h );
-        float k = clamp( px / 2.1, .0, 1. ); vF = iB.rgb * an * ( iB.w > 0. ? 2.6 : 1.7 ) * mix( .34, 1., k ); vR = w.xyz - cameraPosition;
+        float k = clamp( px / 2.7, .0, 1. ); vF = iB.rgb * an * ( iB.w > 0. ? 2.6 : 1.7 ) * mix( .62, 1., k ); vR = w.xyz - cameraPosition;
         mv.z += min( .9, d * .2 ); vec4 p = projectionMatrix * mv; p.xy += position.xy * m / uPx * 2. * p.w; if ( an < .004 ) p = vec4( 2., 2., 2., 1. ); gl_Position = p;
       }`,
     fragmentShader: GLSL_WELT + /* glsl */`
@@ -252,7 +252,7 @@ export function dampfMesh(P, ox, oz, name = 'dampf') {
     fragmentShader: GLSL_WELT + /* glsl */`
       uniform float uNacht, uZeit; uniform vec3 uSonne; varying vec2 vQ; varying float vA, vT, vP; varying vec3 vR;
       void main() { float r = length( vQ ), n = weltRausch( vQ * 2.1 + vP * 3. ) * .65 + weltRausch( vQ * 4.7 - vP + vT * 2. ) * .35, a = smoothstep( 1., .15, r + ( n - .5 ) * .75 ) * vA; if ( a < .004 ) discard;
-        vec3 tag = vec3( .9, .92, .95 ) * ( .72 + .32 * n - .14 * vQ.y * 0. ), nacht = mix( vec3( .17, .115, .062 ), vec3( .03, .034, .045 ), smoothstep( 0., .6, vT ) ) * ( .7 + .6 * n ); vec3 c = mix( tag, nacht, smoothstep( .1, .85, uNacht ) );
+        vec3 tag = vec3( .9, .92, .95 ) * ( .72 + .32 * n - .14 * vQ.y * 0. ), nacht = mix( vec3( .42, .27, .14 ), vec3( .05, .05, .06 ), smoothstep( 0., .75, vT ) ) * ( .7 + .6 * n ); vec3 c = mix( tag, nacht, smoothstep( .1, .85, uNacht ) );
         gl_FragColor = vec4( weltNebel( c, vR, cameraPosition ), a );
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -277,16 +277,16 @@ export function schilder(L, ox, oz, { breite = 1024, leucht = .8, tag = 0, name 
 }
 
 /** Wandfläche mit Öffnungen, Leibungen, Scheiben und Sprossen. a, b [x,z]: von außen gesehen links nach rechts. y1 Zahl oder f(u) (dann knick: [u, ...] angeben).
- *  O: [{ u Mitte, w, y, h, bogen: Stich in m, f: 'glas'|'offen'|'zu'|'tuer', farbe, rahmen, teil: [nx, ny], tiefe }], o: { stoff, farbe, tiefe, leibung, knick, rahmen } */
+ *  O: [{ u Mitte, w, y, h, bogen: Stich in m, f: 'glas'|'sprossen' (ohne Scheibe)|'offen'|'zu', farbe, rahmen, teil: [nx, ny], tiefe }], o: { stoff, farbe, tiefe, leibung, knick, rahmen } */
 export function fassade(B, a, b, y0, y1, O = [], o = {}) {
   const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l, nx = -uz, nz = ux, P = (u, y, d = 0) => [a[0] + ux * u + nx * d, y, a[1] + uz * u + nz * d], oben = typeof y1 === 'function' ? y1 : () => y1, st = o.stoff ?? 'putz', N = B.lod ? 4 : 8;
   const cut = new Set([0, l, ...(o.knick ?? [])]), Q = O.map((q) => ({ ...q, u0: q.u - q.w / 2, u1: q.u + q.w / 2 })), top = (q, u) => q.bogen ? q.y + q.h - q.bogen + q.bogen * Math.sqrt(Math.max(0, 1 - ((u - q.u) / (q.w / 2)) ** 2)) : q.y + q.h; for (const q of Q) { q.s = q.bogen ? [...Array(N + 1).keys()].map((i) => q.u - q.w / 2 * Math.cos(Math.PI * i / N)) : [q.u0, q.u1]; for (const v of q.s) cut.add(v); }
   const C = [...cut].filter((v) => v > -1e-6 && v < l + 1e-6).sort((m, n) => m - n); B.m(st, o.farbe); for (let i = 0; i + 1 < C.length; i++) { const c0 = C[i], c1 = C[i + 1], m = (c0 + c1) / 2; if (c1 - c0 < 1e-4) continue; let a0 = y0, a1 = y0; for (const q of Q.filter((k) => m > k.u0 && m < k.u1).sort((k, n) => k.y - n.y)) { if (q.y > a0 + 1e-3) B.quad(P(c0, a0), P(c1, a1), P(c1, q.y), P(c0, q.y)); a0 = top(q, c0); a1 = top(q, c1); } if (oben(c0) > a0 + 1e-3 || oben(c1) > a1 + 1e-3) B.quad(P(c0, a0), P(c1, a1), P(c1, oben(c1)), P(c0, oben(c0))); }
   for (const q of Q) {
-    const t = -(q.tiefe ?? o.tiefe ?? .2), y = q.y, s = q.s; B.m(st === 'ziegel' ? 'ziegel' : 'putz', q.leibung ?? o.leibung ?? o.farbe); const yk = q.y + q.h - (q.bogen ?? 0);
+    const t = -(q.tiefe ?? o.tiefe ?? .2), y = q.y, s = q.s; B.m(st, q.leibung ?? o.leibung ?? o.farbe); const yk = q.y + q.h - (q.bogen ?? 0);
     B.quad(P(q.u0, y), P(q.u0, y, t), P(q.u0, yk, t), P(q.u0, yk)); B.quad(P(q.u1, y, t), P(q.u1, y), P(q.u1, yk), P(q.u1, yk, t)); B.quad(P(q.u0, y), P(q.u1, y), P(q.u1, y, t), P(q.u0, y, t)); for (let i = 0; i + 1 < s.length; i++) B.quad(P(s[i], top(q, s[i]), t), P(s[i + 1], top(q, s[i + 1]), t), P(s[i + 1], top(q, s[i + 1])), P(s[i], top(q, s[i])));
-    const f = q.f ?? 'glas'; if (f === 'offen') continue; if (f === 'glas') B.m('glas', B.lod ? '#5d6a72' : undefined); else B.m('holz', q.farbe ?? '#6b4a30'); for (let i = 0; i + 1 < s.length; i++) B.quad(P(s[i], y, t), P(s[i + 1], y, t), P(s[i + 1], top(q, s[i + 1]), t), P(s[i], top(q, s[i]), t)); if (B.lod) continue;
-    const r = q.rahmen ?? o.rahmen; if (r && f === 'glas') { B.m('stahl', r); const k = q.dick ?? .07, d = t + .05, [mx, my] = q.teil ?? [2, 3], bar = (u0, v0, u1, v1) => B.quad(P(u0, v0, d), P(u1, v0, d), P(u1, v1, d), P(u0, v1, d)); bar(q.u0, y, q.u1, y + k); if (!q.bogen) bar(q.u0, yk - k, q.u1, yk); bar(q.u0, y, q.u0 + k, yk); bar(q.u1 - k, y, q.u1, yk); for (let i = 1; i < mx; i++) { const u = q.u0 + q.w * i / mx, w = i * 2 === mx ? k * .75 : k * .35; bar(u - w, y, u + w, top(q, u)); } for (let i = 1; i < my; i++) { const v = y + (yk - y) * i / my; bar(q.u0, v - k * .35, q.u1, v + k * .35); } if (q.bogen) { bar(q.u0, yk - k * .5, q.u1, yk + k * .5); for (let i = 0; i + 1 < s.length; i++) B.quad(P(s[i], Math.max(yk, top(q, s[i]) - k * 1.4), d), P(s[i + 1], Math.max(yk, top(q, s[i + 1]) - k * 1.4), d), P(s[i + 1], top(q, s[i + 1]), d), P(s[i], top(q, s[i]), d)); } }
+    const f = q.f ?? 'glas', leer = f === 'sprossen'; if (f === 'offen') continue; if (f === 'glas' || leer) B.m('glas', B.lod ? '#5d6a72' : undefined); else B.m('holz', q.farbe ?? '#6b4a30'); if (!leer || B.lod) for (let i = 0; i + 1 < s.length; i++) B.quad(P(s[i], y, t), P(s[i + 1], y, t), P(s[i + 1], top(q, s[i + 1]), t), P(s[i], top(q, s[i]), t)); if (B.lod) continue;
+    const r = q.rahmen ?? o.rahmen; if (r && (f === 'glas' || leer)) { B.m('stahl', r); const k = q.dick ?? .07, d = t + .05, [mx, my] = q.teil ?? [2, 3], bar = (u0, v0, u1, v1) => { B.quad(P(u0, v0, d), P(u1, v0, d), P(u1, v1, d), P(u0, v1, d)); if (leer) B.quad(P(u1, v0, d), P(u0, v0, d), P(u0, v1, d), P(u1, v1, d)); }; bar(q.u0, y, q.u1, y + k); if (!q.bogen) bar(q.u0, yk - k, q.u1, yk); bar(q.u0, y, q.u0 + k, yk); bar(q.u1 - k, y, q.u1, yk); for (let i = 1; i < mx; i++) { const u = q.u0 + q.w * i / mx, w = i * 2 === mx ? k * .75 : k * .35; bar(u - w, y, u + w, top(q, u)); } for (let i = 1; i < my; i++) { const v = y + (yk - y) * i / my; bar(q.u0, v - k * .35, q.u1, v + k * .35); } if (q.bogen) { bar(q.u0, yk - k * .5, q.u1, yk + k * .5); for (let i = 0; i + 1 < s.length; i++) B.quad(P(s[i], Math.max(yk, top(q, s[i]) - k * 1.4), d), P(s[i + 1], Math.max(yk, top(q, s[i + 1]) - k * 1.4), d), P(s[i + 1], top(q, s[i + 1]), d), P(s[i], top(q, s[i]), d)); } }
     if (q.bank) { B.m(st === 'ziegel' ? 'beton' : 'ziegel', q.bank); B.beam(P(q.u0 - .08, y - .04, .05), P(q.u1 + .08, y - .04, .05), .16, .08); }
     if (q.kranz) { B.m(q.kranzStoff ?? 'ziegel', q.kranz); const w = q.kranzBreite ?? .25, e = .05, A = (u, k) => { const c = (u - q.u) / (q.w / 2), z = q.bogen ? (q.bogen + w * k) * Math.sqrt(Math.max(0, 1 - c * c)) : 0; return P(q.u + c * (q.w / 2 + w * k), q.bogen ? yk + z : yk + w * k, e); }; if (q.bogen) for (let i = 0; i + 1 < s.length; i++) { B.quad(A(s[i], 0), A(s[i + 1], 0), A(s[i + 1], 1), A(s[i], 1)); const m = A(s[i], 1), n = A(s[i + 1], 1), h = (v) => [v[0] - nx * e, v[1], v[2] - nz * e]; B.quad(m, n, h(n), h(m)); } }
   }

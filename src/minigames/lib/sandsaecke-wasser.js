@@ -26,18 +26,18 @@ float hoehe( float u, float d ) {
 export class Wasser {
   constructor(gruppe, world, spalten, ctx) {
     this.ctx = ctx; this.karte = rauschKarte(); this.n = spalten; this.gruppe = gruppe; this.world = world;
-    this.u = { uT: { value: 0 }, uPegel: { value: C - .6 }, uWucht: { value: 0 }, uFront: { value: 70 }, uSchau: { value: 0 }, uSaum: { value: 1 }, uUnruhe: { value: 1 }, uZiel: { value: new THREE.Vector4(C, 0, 0, 5) }, uZiel2: { value: new THREE.Vector4(0, 0, 5, 0) }, uRausch: { value: this.karte }, uHimmel: { value: new THREE.Color('#8c98a2') }, uFl: { value: new Float32Array(spalten + 4) }, uTop: { value: new Float32Array(spalten + 4).fill(C) } };
+    this.u = { uT: { value: 0 }, uPegel: { value: C - .6 }, uWucht: { value: 0 }, uFront: { value: 70 }, uSchau: { value: 0 }, uSaum: { value: 1 }, uUnruhe: { value: 1 }, uZiel: { value: new THREE.Vector4(C, 0, 0, 5) }, uZiel2: { value: new THREE.Vector4(0, 0, 5, 0) }, uRausch: { value: this.karte }, uHimmel: { value: new THREE.Color('#8c98a2') }, uBin: { value: 0 }, uFl: { value: new Float32Array(spalten + 4) }, uTop: { value: new Float32Array(spalten + 4).fill(C) } };
     this.elbe(); this.binnen(); this.schwall();
   }
   stoff(art) {
     const m = new THREE.MeshStandardMaterial({ color: '#fff', roughness: art === 'schwall' ? .35 : .16, transparent: art !== 'elbe', depthWrite: art === 'elbe', side: art === 'schwall' ? THREE.DoubleSide : THREE.FrontSide }); m.defines = { ...m.defines, TROCKEN: '' }; m.envMapIntensity = .8;
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, this.u);
-      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vL; varying vec3 vK;\n${art === 'elbe' ? 'attribute float aD;' + WELLE : art === 'schwall' ? `attribute vec3 aS; uniform float uFl[ ${this.n + 4} ], uTop[ ${this.n + 4} ];` : 'uniform float uT;'}`);
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vL; varying vec3 vK;\n${art === 'elbe' ? 'attribute float aD;' + WELLE : art === 'schwall' ? `attribute vec3 aS; uniform float uFl[ ${this.n + 4} ], uTop[ ${this.n + 4} ];` : 'uniform float uT; attribute float aB;'}`);
       if (art === 'elbe') s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'float eh = hoehe( position.x, aD ), ex = hoehe( position.x + .4, aD ), ez = hoehe( position.x, aD + .4 ); vec3 objectNormal = normalize( vec3( ( eh - ex ) / .4, 1., ( ez - eh ) / .4 ) );').replace('#include <begin_vertex>', 'vec3 transformed = vec3( position.x, eh, position.z ); vL = vec3( position.x, aD, eh ); vK = vec3( form( aD, position.x ), aD - uFront - uSaum * ( sin( position.x * .31 + uT * .4 ) * 1.1 + sin( position.x * .83 - uT * .7 ) * .45 + sin( position.x * .12 + 2. ) * 1.6 ), 0. );');
       else if (art === 'schwall') s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'int si = int( aS.x + .5 ); vec3 transformed = position; transformed.y = mix( position.y, uTop[ si ] + .08, aS.z ); vL = vec3( position.x, aS.y, uv.x ); vK = vec3( uFl[ si ], aS.z, uv.y );');
-      else s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position; transformed.y += .012 * sin( position.x * 1.3 + uT * 1.4 ) + .012 * sin( position.z * 1.7 - uT * 1.1 ); vL = position; vK = vec3( uv, 0. );');
-      const kopf = 'varying vec3 vL; varying vec3 vK; uniform sampler2D uRausch; uniform vec3 uHimmel; uniform float uT; float schaumK = 0.; vec2 hang = vec2( 0. );\n';
+      else s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position; transformed.y += .012 * sin( position.x * 1.3 + uT * 1.4 ) + .012 * sin( position.z * 1.7 - uT * 1.1 ); vL = position; vK = vec3( uv, aB );');
+      const kopf = 'varying vec3 vL; varying vec3 vK; uniform sampler2D uRausch; uniform vec3 uHimmel; uniform float uT, uBin; float schaumK = 0.; vec2 hang = vec2( 0. );\n';
       const farbe = art === 'elbe' ? `
         vec2 p = vec2( vL.x, vL.y ); vec4 a = texture2D( uRausch, p * .052 + vec2( uT * .013, -uT * .021 ) ), b = texture2D( uRausch, p.yx * .17 + vec2( -uT * .034, uT * .027 ) ), c = texture2D( uRausch, p * .55 + vec2( uT * .11, uT * .16 ) );
         hang = ( a.rg - .5 ) * .5 + ( b.rg - .5 ) * .42 + ( c.rg - .5 ) * .3 * ( 1. - smoothstep( 20., 70., vL.y ) );
@@ -46,15 +46,15 @@ export class Wasser {
         schaumK = clamp( smoothstep( .95 - max( kamm, rand ) * 1.05 - lang, 1.12 - max( kamm, rand ) * .8, zelle + ( a.b - .5 ) * .35 ), 0., 1. );
         vec3 fa = mix( vec3( .115, .1, .058 ), vec3( .23, .2, .118 ), clamp( vK.x * .75 + ( a.b - .5 ) * .7, 0., 1. ) ); fa = mix( fa, vec3( .72, .7, .62 ), schaumK * .82 ); diffuseColor = vec4( fa, 1. );`
         : art === 'binnen' ? `
-        vec4 a = texture2D( uRausch, vL.xz * .07 + vec2( uT * .012, uT * .008 ) ), b = texture2D( uRausch, vL.zx * .31 - vec2( uT * .03, uT * .021 ) ); hang = ( a.rg - .5 ) * .22 + ( b.rg - .5 ) * .26; schaumK = smoothstep( .8, 1., b.a * .7 + a.b * .4 ) * .35;
-        float r = length( ( vK.xy - .5 ) * 2. ); diffuseColor = vec4( mix( vec3( .17, .135, .075 ), vec3( .6, .56, .46 ), schaumK ), .84 * ( 1. - smoothstep( .72, 1., r ) ) );`
+        vec4 a = texture2D( uRausch, vL.xz * .07 + vec2( uT * .012, uT * .008 ) ), b = texture2D( uRausch, vL.zx * .31 - vec2( uT * .03, uT * .021 ) ); hang = ( a.rg - .5 ) * .3 + ( b.rg - .5 ) * .34; float tief = uBin - vK.z + ( a.b - .5 ) * .03; schaumK = max( smoothstep( .62, .74, a.b ) * smoothstep( .55, .9, b.a ) * .3, smoothstep( .09, .02, tief ) * smoothstep( .25, .8, b.a + a.b * .4 ) * .7 );
+        float r = length( ( vK.xy - .5 ) * 2. ); diffuseColor = vec4( mix( vec3( .03, .036, .034 ), vec3( .36, .39, .4 ), schaumK ), smoothstep( .0, .035, tief ) * mix( .72, .93, smoothstep( .03, .3, tief ) ) * ( 1. - smoothstep( .72, 1., r ) ) );`
         : `
         float s = vL.y, f = vK.x; vec4 a = texture2D( uRausch, vec2( vL.x * .62, s * .075 - uT * .5 ) ), b = texture2D( uRausch, vec2( vL.x * 1.7 + .3, s * .15 - uT * .85 ) ); hang = ( a.rg - .5 ) * .5 + ( b.rg - .5 ) * .5;
         float q = a.b * .65 + b.b * .5, kante = smoothstep( 0., .28, vL.z ) * smoothstep( 1., .72, vL.z ); schaumK = smoothstep( .58, .86, q + vK.y * .3 ); float al = smoothstep( .92 - f * .62, 1.2 - f * .5, q + .22 * kante ) * smoothstep( 0., .22, f ) * kante * ( 1. - vK.z );
-        if ( al < .01 ) discard; diffuseColor = vec4( mix( vec3( .15, .125, .072 ), vec3( .7, .67, .58 ), schaumK * .8 ), min( .88, al * 1.1 ) );`;
+        if ( al < .01 ) discard; diffuseColor = vec4( mix( vec3( .045, .055, .058 ), vec3( .40, .47, .52 ), schaumK * .9 ), min( .9, al * 1.1 ) );`;
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + kopf).replace('#include <map_fragment>', farbe).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix( roughnessFactor, .8, schaumK );')
         .replace('#include <normal_fragment_maps>', 'normal = normalize( normal + ( viewMatrix * vec4( hang.x, 0., hang.y, 0. ) ).xyz * ( 1. - schaumK * .5 ) );')
-        .replace('#include <opaque_fragment>', `float fr = pow( 1. - clamp( dot( normal, normalize( vViewPosition ) ), 0., 1. ), 4. ); outgoingLight = mix( outgoingLight, uHimmel, ( .03 + .42 * fr ) * ( 1. - schaumK ) * ${art === 'schwall' ? '.4' : '1.'} );\n#include <opaque_fragment>`);
+        .replace('#include <opaque_fragment>', `float fr = pow( 1. - clamp( dot( normal, normalize( vViewPosition ) ), 0., 1. ), 4. ); outgoingLight = mix( outgoingLight, uHimmel, ( ${art === 'binnen' ? '.13 + 1.1 * abs( hang.x + hang.y )' : '.03'} + .42 * fr ) * ( 1. - schaumK ) * ${art === 'schwall' ? '.4' : art === 'binnen' ? '1.5' : '1.'} );\n#include <opaque_fragment>`);
     };
     m.customProgramCacheKey = () => 'sandsaecke-' + art; return m;
   }
@@ -64,7 +64,7 @@ export class Wasser {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(p.length).map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setAttribute('aD', new THREE.Float32BufferAttribute(a, 1)); g.setIndex(idx);
     const m = this.mElbe = new THREE.Mesh(g, this.stoff('elbe')); m.frustumCulled = false; m.receiveShadow = true; this.gruppe.add(m);
   }
-  binnen() { const g = new THREE.PlaneGeometry(130, 110, 40, 34).rotateX(-Math.PI / 2); g.translate(0, 0, 58); const m = this.mBinnen = new THREE.Mesh(g, this.stoff('binnen')); m.renderOrder = 2; m.receiveShadow = true; m.frustumCulled = false; this.gruppe.add(m); }
+  binnen() { const g = new THREE.PlaneGeometry(130, 110, 26, 110).rotateX(-Math.PI / 2); g.translate(0, 0, 58); const q = g.attributes.position; g.setAttribute('aB', new THREE.Float32BufferAttribute(Float32Array.from({ length: q.count }, (_, i) => boden(this.world, q.getX(i), q.getZ(i))), 1)); const m = this.mBinnen = new THREE.Mesh(g, this.stoff('binnen')); m.renderOrder = 2; m.receiveShadow = true; m.frustumCulled = false; this.gruppe.add(m); }
   /** Bahnen über Mauer und Böschung (eine je Spalte) und vier frei setzbare für Lecks */
   schwall() {
     const B = 2 * HALB / this.n, w = this.world, p = [], s = [], uv = [], idx = [], weg = [-.5, -.2, .1, .3, .42, .55, 1.2, 2, 3, 3.8, KRONE + .1, 4.6, 5.1, 5.8, 6.6, 7.6, 8.8, 10, 11.2, 12.4, 13.4, FUSS + .3, 15.6, 17];
@@ -84,7 +84,7 @@ export class Wasser {
     const r = .07 * Math.sin(u * .37 + t * 1.1 + d * .08) + .055 * Math.sin(d * .52 + t * 1.7 + u * .13) + .035 * Math.sin(u * 1.13 - d * .71 + t * 2.5);
     return P + (Math.max(z, P) - P) * w + q.uSchau.value * w * stufe(1, 11, d) + r * q.uUnruhe.value * stufe(-1, 2.5, d) - 1.25 * stufe(52, 100, au);
   }
-  update(dt, pegel, binnenY) { this.u.uT.value += dt; this.u.uPegel.value = pegel; this.mBinnen.position.y = binnenY; const k = this.ctx.sky, h = k?.uniforms?.horizonColor?.value ?? this.ctx.scene.fog?.color; if (h) this.u.uHimmel.value.copy(h); }
+  update(dt, pegel, binnenY) { this.u.uT.value += dt; this.u.uPegel.value = pegel; this.mBinnen.position.y = this.u.uBin.value = binnenY; const k = this.ctx.sky, h = k?.uniforms?.horizonColor?.value ?? this.ctx.scene.fog?.color; if (h) this.u.uHimmel.value.copy(h); }
   weg() { this.karte.dispose(); for (const m of [this.mElbe, this.mBinnen, this.mSchwall]) m.material.dispose(); }
 }
 

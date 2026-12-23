@@ -44,8 +44,12 @@ export class GroundPlants {
     const h = hedgePiece(); this.hedge = new Cells(48, R[1], h.geo, plantMaterial('small', { fade: R }), (x, z, s) => this._hedge(x, z, s), root, 'hecken');
     const hm = this.hedge, all = h.geo.index.count; hm.mesh.castShadow = q > 0; hm.mesh.customDepthMaterial = depthMaterial('small', { fade: R }); hm.mesh.onBeforeShadow = () => hm.g.setDrawRange(0, h.box); hm.mesh.onAfterShadow = () => hm.g.setDrawRange(0, all);
     this.list = [this.meadow, this.hedge, this.reed]; this.boxes = new Map(); this.pp = { x: 1e9, z: 1e9 };
+    this._ortho();
     ctx.bus.on('tile:buildings', ({ tx, tz }) => { const x = -5120 + (tx + .5) * 512, z = -4096 + (tz + .5) * 512; for (const c of this.list) c.drop(x, z, 300); });
   }
+  /** Luftbild in 8-m-Auflösung: auf trockenen Wiesen sind auch die Büschel strohig */
+  async _ortho() { try { const r = await fetch(new URL('data/ortho.webp', document.baseURI)), b = await createImageBitmap(await r.blob(), { resizeWidth: 1280, resizeHeight: 960, resizeQuality: 'medium' }), c = new OffscreenCanvas(1280, 960), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0); b.close(); const d = g.getImageData(0, 0, 1280, 960).data, o = new Int8Array(1280 * 960); for (let i = 0; i < o.length; i++) o[i] = Math.max(-100, Math.min(100, (d[i * 4] / Math.max(1, d[i * 4 + 1]) - .97) * 520)); this.dry = o; for (const l of this.list) l.map.clear(), l.cx = null; } catch (e) { console.warn('[pflanzen] Luftbild', e.message); } }
+  dryAt(x, z) { return this.dry ? this.dry[Math.min(959, Math.max(0, (z + 4096) / 8 | 0)) * 1280 + Math.min(1279, Math.max(0, (x + 5120) / 8 | 0))] / 100 : 0; }
   update(eye) {
     const w = this.ctx.world, f = this.ctx.time.frame; if (f % 15 === 0 || this.last < 0) this.y0 = w.height(eye.x, eye.z); const turned = this.stamp !== this.veg.stamp; this.stamp = this.veg.stamp; const first = this.last < 0; this.last = f;
     let until = performance.now() + (first ? 6 : 1.4); for (const c of this.list) { c.update(eye, this.y0, until, this.veg.frustum, turned); until = Math.max(until, performance.now() + .25); }
@@ -71,8 +75,8 @@ export class GroundPlants {
       else if (c === 3) { if (patch > .66 && e < .3) { L = kind < .5 ? LAYER.daisy : LAYER.poppy; hgt = .42; wd = .62; } }
       else if (c === 1) { const edge = cls(x + 5, z) !== 1 || cls(x - 5, z) !== 1 || cls(x, z + 5) !== 1 || cls(x, z - 5) !== 1 || !this.free(road, x, z, 3.5); if (edge && patch > .4 && e < .62) { L = r() < .75 ? LAYER.poppy : LAYER.grass; hgt = .6; } }
       else if (c === 2) { if (patch > .5 && e < (patch - .5) * 2.4) { L = LAYER.fern; hgt = .62; wd = .95; } else if (e > .93) { L = LAYER.grass; hgt = .45; wd = .6; } }
-      if (!L || !this.free(road, x, z, .7) || w.buildingAt(x, z) || this.masks.length && this.masked(x, z)) continue;
-      const k = .75 + r() * .55; out.push(x, w.height(x, z) - .04, z, r() * TAU, wd * k, hgt * k, L + (r() - .5) * .8, r());
+      if (!L || !this.free(road, x, z, .7) || w.buildingAt(x, z) || w.waterDepth(x, z) > .02 || this.masks.length && this.masked(x, z)) continue;
+      const k = .75 + r() * .55; out.push(x, w.height(x, z) - .04, z, r() * TAU, wd * k, hgt * k, L + Math.max(-.48, Math.min(.48, (r() - .5) * .3 + this.dryAt(x, z) * .4)), r());
     }
     return { a: new Float32Array(out), y: w.height(x0 + s / 2, z0 + s / 2) };
   }

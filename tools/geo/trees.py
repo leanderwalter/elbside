@@ -598,8 +598,12 @@ def build():
         X[jj], Zz[jj] = nx, nz; halt = np.ones(len(X), bool); halt[jj[~frei]] = False
         print(f"  verschoben {int(frei.sum())}, entfallen {int((~frei).sum())}", flush=True)
         X, Zz, H, A = X[halt], Zz[halt], H[halt], A[halt]
-    # --- Ausgabe, nach Kacheln sortiert
-    T = np.clip(((Zz - Z0) // TILE).astype(int), 0, NTZ - 1) * NTX + np.clip(((X - X0) // TILE).astype(int), 0, NTX - 1)
+    # --- Ausgabe, nach Kacheln sortiert (Kachel aus den gerundeten Werten, damit sie zu den Daten passt)
+    X = np.rint(np.clip(X, X0 + .6, X1 - .6) * 5) / 5; Zz = np.rint(np.clip(Zz, Z0 + .6, Z1 - .6) * 5) / 5
+    paar = cKDTree(np.column_stack([X, Zz])).query_pairs(1.2, output_type="ndarray")     # durch Verschieben zusammengerückt: der höhere bleibt
+    halt = np.ones(len(X), bool); halt[np.where(H[paar[:, 0]] < H[paar[:, 1]], paar[:, 0], paar[:, 1])] = False
+    X, Zz, H, A = X[halt], Zz[halt], H[halt], A[halt]
+    T = ((Zz - Z0) // TILE).astype(int) * NTX + ((X - X0) // TILE).astype(int)
     od = np.lexsort((X, Zz // 32, T)); X, Zz, H, A, T = X[od], Zz[od], H[od], A[od], T[od]
     D = np.column_stack([np.rint(X * 5), np.rint(Zz * 5), np.rint(np.clip(H, 1, 40) * 10), A]).astype("<i2")
     OUT.mkdir(parents=True, exist_ok=True)

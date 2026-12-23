@@ -31,7 +31,7 @@ const FARBE = /* glsl */`
       if (hw > 2. && (st & 3) == 0) col *= 1. - .22 * alter * strich(u + (M.b - .5) * .08, .035, aa.x);
       if (hw > 0.) { col = mix(col, vec3(.13, .115, .09), .38 * smoothstep(.75, .0, rand) * M.a); if ((u > 0. ? mk & 1 : mk & 2) != 0 && rand < .3) { vec4 k = texture(uFarbe, vec3(vU * KACHEL[4], 4.)); float a = clamp((.27 - rand) / max(aa.x, .004) + .5, 0., 1.); col = mix(col, k.rgb * .82, a); n *= 1. - a; rau = mix(rau, .85, a); } else if ((u > 0. ? mk & 64 : mk & 128) != 0) { float a = strich(rand - .07, .13, aa.x); col = mix(col, vec3(.33, .325, .31) * (.8 + .4 * M.a), a); } }
     } else if (lay == 8 && st == 1) { // Gleis aus der Ferne: Schwellen und Schienen im Belag
-      float sw = takt(s + .13, .6, .26, aa.y) * clamp((1.3 - abs(u)) / max(aa.x, .01) + .5, 0., 1.); col = mix(col, vec3(.29, .28, .265) * (.8 + .4 * M.b), sw * .92); float d = abs(u) - .7525; col = mix(col, vec3(.085, .055, .04), strich(d, .15, aa.x)); col = mix(col, vec3(.42, .41, .40), strich(d, .06, aa.x)); col *= mix(.72, 1., smoothstep(.0, .5, abs(abs(u) - .5) + M.a * .4));
+      float sw = takt(s - .17, .6, .26, aa.y) * clamp((1.3 - abs(u)) / max(aa.x, .01) + .5, 0., 1.); col = mix(col, vec3(.29, .28, .265) * (.8 + .4 * M.b), sw * .92); float d = abs(u) - .7525; col = mix(col, vec3(.085, .055, .04), strich(d, .15, aa.x)); col = mix(col, vec3(.42, .41, .40), strich(d, .06, aa.x)); col *= mix(.72, 1., smoothstep(.0, .5, abs(abs(u) - .5) + M.a * .4));
     }
     if ((mk & 32) != 0) col = mix(col, vec3(dot(col, vec3(.4, .4, .2))) * vec3(1.28, .66, .52), .85);
     if ((mk & 16) != 0) col *= 1. - .6 * takt(s, .34, .05, aa.y);

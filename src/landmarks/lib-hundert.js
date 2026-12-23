@@ -3,6 +3,8 @@
 //   const b = new Bau(ctx, { x, z, rot }); b.def('putz', mat('plaster', { color: '#ffffff', vertexColors: true })); b.box('putz', 0, 0, 0, 4, 3, 2, '#eee'); const group = b.fertig('name');
 import * as THREE from 'three';
 import { mat } from '../gfx/materials.js';
+import { tileOf } from '../core/geo.js';
+import { pip } from '../world/world.js';
 
 export function zufall(seed) { let a = seed >>> 0 || 1; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const cc = new Map(), tc = new THREE.Color();
@@ -30,14 +32,38 @@ export const M = {
   gold: () => mat('gold', { roughness: .24 }),
   scheibe: () => mat('darkglass', { lit: .34 }),
   laub: () => laubMaterial(),
+  glasur: () => mat('white', { color: '#ffffff', vertexColors: true, pattern: 'brick', strength: .5, roughness: .22, joint: '#8d8c86', local: false }),
+  pflaster: () => mat('cobble', { color: '#ffffff', vertexColors: true }),
+  kupfer: () => mat('metal', { color: '#ffffff', vertexColors: true, roughness: .24, metalness: .8 }),
+  lampe: () => { const m = mat('glow', { color: '#ffe2ae' }).clone(); m.name = 'lampen'; m.userData.nacht = [.12, 2.4]; return m; },
 };
+
+/** Die einfachen Häuser an diesen Stellen [[x,z],…] ausblenden, weil hier ein Modell steht; koerper: auch ihre Kollision */
+export function ersetze(ctx, orte, koerper) { for (const [x, z] of orte) ctx.world.tileBuildings?.(...tileOf(x, z))?.then?.((l) => { for (const b of l) if (!b.x && pip(b.pts, x, z)) { ctx.buildings?.setHidden?.(b.i, true); if (koerper) ctx.world.removeCollider(b.collider); } }).catch(() => {}); }
+/** Teile, die während eines Minispiels in der Nähe verschwinden, weil es dort seine eigene Kulisse aufbaut. o: { gruppen, koerper, r, an(), aus() }; Rückgabe: je Bild aufrufen */
+export function kulisse(ctx, x, z, o) {
+  let weg = false; const nah = (id) => { const p = ctx.minigames?.byId?.[id]?.place; return !!p && Math.hypot(p.x - x, p.z - z) < o.r; };
+  const setz = (v) => { if (v === weg) return; weg = v; for (const g of o.gruppen ?? []) g.visible = !v; for (const c of o.koerper ?? []) if (v) ctx.world.removeCollider(c); else ctx.world.addCollider(c); (v ? o.aus : o.an)?.(); };
+  ctx.bus?.on?.('minigame:start', (e) => { if (nah(e?.id)) setz(true); }); const a = ctx.minigames?.active; if (a && nah(a.spec?.id)) setz(true);
+  return () => { if (weg && !ctx.minigames?.active) setz(false); return weg; };
+}
+/** Figur einen Weg entlangführen (Rutsche, Leiter): start({ pts [[x,y,z]…] Welt, v0, a, vmax, anim, ende(richtung, v) }); update je Bild */
+export function fahrt(ctx) {
+  let f = null; return { get an() { return !!f; },
+    start(o) { const p = ctx.player; if (!p || f || p.mode !== 'foot') return; const L = [0]; for (let i = 1; i < o.pts.length; i++) L.push(L[i - 1] + Math.hypot(...[0, 1, 2].map((k) => o.pts[i][k] - o.pts[i - 1][k]))); f = { ...o, L, s: 0, v: o.v0 ?? .5 }; p.mode = 'free'; p.vel?.set?.(0, 0, 0); p.anim?.(o.anim ?? 'sit'); },
+    update(dt) { if (!f) return; const p = ctx.player, E = f.L.at(-1); if (p.mode !== 'free') { f = null; return; } f.v = Math.min(f.vmax ?? 9, f.v + (f.a ?? 0) * dt); f.s = Math.min(E, f.s + f.v * dt); let i = 1; while (i < f.L.length - 1 && f.L[i] < f.s) i++; const A = f.pts[i - 1], B = f.pts[i], t = (f.s - f.L[i - 1]) / Math.max(1e-4, f.L[i] - f.L[i - 1]), d = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], l = Math.hypot(d[0], d[2]);
+      p.pos.set(A[0] + d[0] * t, A[1] + d[1] * t, A[2] + d[2] * t); const h = f.h ?? (l > .05 ? Math.atan2(-d[0], -d[2]) : p.heading); p.heading += Math.atan2(Math.sin(h - p.heading), Math.cos(h - p.heading)) * Math.min(1, dt * 9); p.object3d?.position.copy(p.pos); if (p.object3d) p.object3d.rotation.set(f.kipp ? Math.atan2(d[1], l) * f.kipp : 0, p.heading, 0);
+      if (f.s >= E) { const q = f, n = Math.hypot(...d) || 1; f = null; p.mode = 'foot'; q.ende?.([d[0] / n, d[1] / n, d[2] / n], q.v); } } };
+}
+/** Schrift mittig in ein Feld einpassen */
+export function schrift(g, t, x, y, w, h, c = '#fff', f = '700 {}px "Helvetica Neue", Arial, sans-serif') { let s = h; g.font = f.replace('{}', s); const m = g.measureText(t).width; if (m > w) { s *= w / m; g.font = f.replace('{}', s); } g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = c; g.fillText(t, x, y + s * .04); }
 
 let laubMat = null;
 /** Laub: gemalte Blattballen auf Karten */
 function laubMaterial() {
   if (laubMat) return laubMat; const n = 256, c = new OffscreenCanvas(n, n), g = c.getContext('2d', { willReadFrequently: true }), r = zufall(77);
-  for (let i = 0; i < 240; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * n * .42, x = n / 2 + Math.cos(a) * d, y = n / 2 + Math.sin(a) * d, l = i / 240, s = 9 + r() * 9; g.save(); g.translate(x, y); g.rotate(r() * 6.283); g.fillStyle = `hsl(${78 + r() * 34} ${38 + r() * 14}% ${34 + l * 26 + r() * 8}%)`; g.beginPath(); g.moveTo(0, -s); g.quadraticCurveTo(s * .62, -s * .1, 0, s); g.quadraticCurveTo(-s * .62, -s * .1, 0, -s); g.fill(); g.strokeStyle = 'rgba(30,50,15,.25)'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, -s); g.lineTo(0, s); g.stroke(); g.restore(); }
-  const d = g.getImageData(0, 0, n, n), p = d.data; for (let i = 0; i < p.length; i += 4) if (p[i + 3] < 128) { p[i] = 108; p[i + 1] = 134; p[i + 2] = 66; }
+  for (let i = 0; i < 240; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * n * .42, x = n / 2 + Math.cos(a) * d, y = n / 2 + Math.sin(a) * d, l = i / 240, s = 9 + r() * 9; g.save(); g.translate(x, y); g.rotate(r() * 6.283); g.fillStyle = `hsl(${78 + r() * 34} ${38 + r() * 14}% ${25 + l * 21 + r() * 7}%)`; g.beginPath(); g.moveTo(0, -s); g.quadraticCurveTo(s * .62, -s * .1, 0, s); g.quadraticCurveTo(-s * .62, -s * .1, 0, -s); g.fill(); g.strokeStyle = 'rgba(30,50,15,.25)'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, -s); g.lineTo(0, s); g.stroke(); g.restore(); }
+  const d = g.getImageData(0, 0, n, n), p = d.data; for (let i = 0; i < p.length; i += 4) if (p[i + 3] < 128) { p[i] = 84; p[i + 1] = 106; p[i + 2] = 50; }
   const t = new THREE.DataTexture(new Uint8Array(p.buffer.slice(0)), n, n, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true;
   return laubMat = new THREE.MeshStandardMaterial({ map: t, alphaTest: .4, vertexColors: true, roughness: .9, side: THREE.DoubleSide, name: 'laubkarten' });
 }
@@ -138,7 +164,7 @@ export class Bau {
   fenster(f, P, N, col) {
     const p = f.p, n = p.length, d = f.tief ?? .24, rc = f.rahmen ?? '#2b2624', leib = f.leibung ?? '#f1efe9', k = f.kl ?? 'putz';
     for (let i = 0; i < n; i++) { const a = p[i], b = p[(i + 1) % n]; this.quad(k, P(a[0], a[1], 0), P(b[0], b[1], 0), P(b[0], b[1], -d), P(a[0], a[1], -d), leib); }
-    if (f.loggia) { this.poly('putz', p, null, (s, y) => P(s, y, -d), N, f.loggia); }
+    if (f.loggia) { this.poly(f.lk ?? 'putz', p, null, (s, y) => P(s, y, -d), N, f.loggia); }
     else if (!f.leer) {
       if (f.voll) this.poly(f.vk ?? 'holz', p, null, (s, y) => P(s, y, -d + .02), N, f.voll); else this.poly('scheibe', p, null, (s, y) => P(s, y, -d + .02), N);
       const q = versatz(p, -(f.rb ?? .075)); for (let i = 0; i < n; i++) { const j = (i + 1) % n; this.quad('metall', P(...p[i], -d + .07), P(...p[j], -d + .07), P(...q[j], -d + .07), P(...q[i], -d + .07), rc); }
@@ -150,6 +176,10 @@ export class Bau {
     }
     if (f.band) { const R = [f.band].flat(), B = [f.bw ?? .28].flat(); let i0 = p, o = .0; R.forEach((c, j) => { const w = B[j] ?? B[0], g = j === R.length - 1 ? (f.wackel ?? .05) : 0, i1 = versatz(p, (o += w)).map(([x, y]) => [x + (this.r() - .5) * g * 2, y + (this.r() - .5) * g * 2]), t = .035 + j * .004; for (let i = 0; i < n; i++) { const q = (i + 1) % n; this.quad('mosaik', P(...i0[q], t), P(...i0[i], t), P(...i1[i], t), P(...i1[q], t), ton(c, .92 + this.r() * .14)); if (f.kante && j === R.length - 1) this.quad('mosaik', P(...i1[i], 0), P(...i1[q], 0), P(...i1[q], t), P(...i1[i], t), c); } i0 = i1; }); }
   }
+  /** Mauern eines regelmäßigen Vielecks: f(i, Winkel) -> Angaben für wand() */
+  vieleck(cx, cz, R, n, a0, f) { const h = Math.PI / n; for (let i = 0; i < n; i++) { const t = a0 + h + i * 2 * h, P = (a) => [cx + Math.cos(a) * R, cz + Math.sin(a) * R], o = f(i, t); if (o) this.wand({ a: P(t + h), b: P(t - h), ...o }); } }
+  /** vier Mauern um ein Rechteck x0..x1, z0..z1: f(seite 0 Süd, 1 Ost, 2 Nord, 3 West, Länge) -> Angaben für wand() */
+  viereck(x0, z0, x1, z1, f) { const S = [[[x0, z1], [x1, z1]], [[x1, z1], [x1, z0]], [[x1, z0], [x0, z0]], [[x0, z0], [x0, z1]]]; return S.map(([a, b], i) => { const o = f(i, Math.hypot(b[0] - a[0], b[1] - a[1])); return o ? this.wand({ a, b, ...o }) : null; }); }
   /** einzelne Scherben in anderer Farbe auf eine Scherbenwand streuen */
   streu(W, y0, y1, n, farben, meide = [], s0 = 0, s1 = W.L) { for (let i = 0; i < n; i++) { const w = .16 + this.r() * .4, h = .22 + this.r() * .5, s = s0 + this.r() * (s1 - s0 - w), y = y0 + this.r() * (y1 - y0 - h), t = .014 + this.r() * .02; if (meide.some((p) => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const [x, z] of p) { a = Math.min(a, x); b = Math.max(b, x); c = Math.min(c, z); d = Math.max(d, z); } return s < b + .1 && s + w > a - .1 && y < d + .1 && y + h > c - .1; })) continue; this.quad('scherben', W.P(s, y, t), W.P(s + w, y, t), W.P(s + w, y + h, t), W.P(s, y + h, t), farben[this.r() * farben.length | 0]); } }
 
@@ -171,6 +201,20 @@ export class Bau {
     if (o.gelaender) for (const s of o.gelaender === 1 ? [1] : o.gelaender === -1 ? [-1] : [-1, 1]) { const px = -dz * s * w / 2, pz = dx * s * w / 2; for (const t of [0, .33, .66, 1]) this.stab('metall', [x0 + (x1 - x0) * t + px, y0 + (y1 - y0) * t, z0 + (z1 - z0) * t + pz], [x0 + (x1 - x0) * t + px, y0 + (y1 - y0) * t + 1, z0 + (z1 - z0) * t + pz], .022, o.gc ?? '#3a3836', 4); this.stab('metall', [x0 + px, y0 + 1, z0 + pz], [x1 + px, y1 + 1, z1 + pz], .028, o.gc ?? '#3a3836', 5); }
   }
 
+  /** Leiste an einer Wand W (aus wand()) von s0 bis s1: Unterkante y, Höhe h, Ausladung d */
+  sims(W, s0, s1, y, h, d, k, col, o = {}) { const c = W.P((s0 + s1) / 2, y, d / 2 + (o.vor ?? 0)); this.box(k, c[0], y, c[2], s1 - s0, h, d, col, { rot: Math.atan2(-W.r[1], W.r[0]), unten: true, ...o }); }
+  /** Schild auf einer Wand W: Mitte s, y */
+  anWand(W, s, y, w, h, draw, o = {}) { const c = W.P(s, y, o.ab ?? .03); return this.schild(c[0], c[1], c[2], Math.atan2(W.n[0], W.n[1]), w, h, draw, o); }
+  /** Belag, der dem Gelände folgt: zwischen zwei Linien links/rechts [[x,z],…] gleicher Punktzahl, q Querteilung, off über Gelände (Zahl oder (x,z) -> y) */
+  belag(k, A, B, q, off, col) { const y = typeof off === 'function' ? off : (x, z) => this.h(x, z) + off, P = (i, j) => { const t = j / q, x = A[i][0] + (B[i][0] - A[i][0]) * t, z = A[i][1] + (B[i][1] - A[i][1]) * t; return [x, y(x, z), z]; }; for (let i = 1; i < A.length; i++) for (let j = 0; j < q; j++) { const a = P(i - 1, j), b = P(i - 1, j + 1), c = P(i, j + 1), d = P(i, j), up = (b[2] - a[2]) * (d[0] - a[0]) - (b[0] - a[0]) * (d[2] - a[2]) > 0, C = typeof col === 'function' ? col(i, j) : col; if (up) this.quad(k, a, b, c, d, C); else this.quad(k, d, c, b, a, C); } }
+  /** Lichterkette zwischen A und B mit n Birnen */
+  kette(A, B, n, durch = .6, r = .07) { let p = A; for (let i = 1; i <= n; i++) { const t = i / n, q = [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t - Math.sin(t * Math.PI) * durch, A[2] + (B[2] - A[2]) * t]; this.stab('metall', p, q, .012, '#23211f', 3); if (i < n) this.kugel('lampe', q[0], q[1] - r, q[2], r, '#ffffff', 5); p = q; } }
+  /** Biertisch mit zwei Bänken, Richtung rot */
+  garnitur(x, z, rot, y = this.h(x, z), l = 2.2, c = '#c58a45') { const p = (u, v) => [x + u * Math.cos(rot) + v * Math.sin(rot), z - u * Math.sin(rot) + v * Math.cos(rot)]; for (const [v, w, h] of [[0, .6, .76], [-.62, .27, .45], [.62, .27, .45]]) { const [a, b] = p(0, v); this.box('holz', a, y + h - .04, b, l, .04, w, c, { rot, unten: true }); for (const u of [-.78, .78]) { const [e, f] = p(u, v); this.box('metall', e, y - .05, f, .05, h + .02, w * .7, '#3d5a44', { rot, offen: true }); } } this.kasten(x, z, l, .6, y - .3, y + .76, { rot, walkable: true }); for (const v of [-.62, .62]) { const [a, b] = p(0, v); this.kasten(a, b, l, .27, y - .3, y + .45, { rot, walkable: true }); } }
+  /** Sonnenschirm */
+  schirm(x, z, y, r, c1, c2 = c1, h = 2.5, k = 'putz') { this.stab('metall', [x, y - .1, z], [x, y + h + .1, z], .03, '#d8d6cf', 6); this.dreh(k, x, z, [[r, y + h - .5], [.02, y + h + .05]], 8, (j, i) => i % 2 ? c1 : c2, { hart: true, flach: true }); this.dreh(k, x, z, [[.02, y + h + .03], [r, y + h - .52]], 8, (j, i) => ton(i % 2 ? c1 : c2, .7), { hart: true, flach: true }); this.dreh(k, x, z, [[r, y + h - .7], [r, y + h - .5]], 8, (j, i) => i % 2 ? c1 : c2, { hart: true, flach: true }); this.kreis(x, z, .08, y - .2, y + h); }
+  /** Laterne mit Pfahl */
+  laterne(x, z, y = this.h(x, z), h = 3.6, col = '#22282a') { this.stab('metall', [x, y - .3, z], [x, y + h, z], .06, col, 6, .04); this.dreh('metall', x, z, [[.13, y - .1], [.13, y + .5], [.07, y + .7]], 7, col); this.dreh('lampe', x, z, [[.11, y + h], [.17, y + h + .42]], 6, '#fff', { hart: true }); this.dreh('metall', x, z, [[.22, y + h + .42], [.05, y + h + .6], [.03, y + h + .72], [0, y + h + .74]], 6, col, { hart: true }); this.kreis(x, z, .1, y - .3, y + h); }
   // --- Laub ---
   /** Blattballen: n Karten auf einem Ellipsoid */
   ballen(x, y, z, rx, ry, n, s, col = '#ffffff') { const b = this.t('laub'), r = this.r; for (let i = 0; i < n; i++) { const u = r() * 2 - 1, a = r() * 6.283, q = Math.sqrt(1 - u * u), d = .55 + r() * .45, nx = q * Math.cos(a), ny = u, nz = q * Math.sin(a), px = x + nx * rx * d, py = y + ny * ry * d, pz = z + nz * rx * d, w = s * (.75 + r() * .5), t = r() * 6.283, h = Math.abs(ny) > .8 ? [1, 0, 0] : [0, 1, 0]; let U = [ny * h[2] - nz * h[1], nz * h[0] - nx * h[2], nx * h[1] - ny * h[0]]; const l = Math.hypot(...U); U = U.map((v) => v / l); const V = [ny * U[2] - nz * U[1], nz * U[0] - nx * U[2], nx * U[1] - ny * U[0]], ct = Math.cos(t) * w, st = Math.sin(t) * w, A = [U[0] * ct + V[0] * st, U[1] * ct + V[1] * st, U[2] * ct + V[2] * st], B = [V[0] * ct - U[0] * st, V[1] * ct - U[1] * st, V[2] * ct - U[2] * st], c = ton(col, .62 + .38 * (.5 + .5 * ny) * (.7 + .6 * d) + r() * .12), N = [nx * .8, ny * .8 + .35, nz * .8], v = (e, f, g, h2) => this._v(b, [px + A[0] * e + B[0] * f, py + A[1] * e + B[1] * f, pz + A[2] * e + B[2] * f], N, c, g, h2), i0 = v(-1, -1, 0, 0); v(1, -1, 1, 0); v(1, 1, 1, 1); v(-1, 1, 0, 1); b.i.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3); } }
@@ -188,15 +232,26 @@ export class Bau {
   poly3(pts, y0, y1, o = {}) { const f = pts.flat(), q = []; for (let i = 0; i < f.length; i += 2) q.push(...this.w(f[i], f[i + 1])); return this.k({ type: 'poly', pts: q, y0, y1, ...o }); }
   mauer(x0, z0, x1, z1, d, y0, y1, o = {}) { const L = Math.hypot(x1 - x0, z1 - z0), dx = (x1 - x0) / L * d / 2, dz = (z1 - z0) / L * d / 2; return this.poly3([x0 + dz, z0 - dx, x1 + dz, z1 - dx, x1 - dz, z1 + dx, x0 - dz, z0 + dx], y0, y1, o); }
 
+  // --- Schilder: alle Zeichnungen eines Baus auf einer Textur ---
+  atlas(w = 1024, h = 1024) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#888'; g.fillRect(0, 0, w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 6; this.at = { g, w, h, x: 2, y: 2, z: 0 }; const mk = (n, a, e) => { const m = new THREE.MeshStandardMaterial({ map: t, roughness: .7, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: a, name: n }); m.userData.nacht = [a, e]; return m; }; this.def('tafel', mk('tafeln', 0, .22), { noShadow: true }); this.def('leucht', mk('leuchttafeln', .05, 1.1), { noShadow: true, flood: .8 }); return this; }
+  /** Fläche auf der Textur belegen: draw(g, w, h) -> [u0, v0, u1, v1] */
+  feld(w, h, draw) { const A = this.at; w = Math.round(w); h = Math.round(h); if (A.x + w + 2 > A.w) { A.x = 2; A.y += A.z + 3; A.z = 0; } if (A.y + h + 2 > A.h) { console.warn('[stadt-details] Schildertextur voll'); A.x = A.y = 2; } A.g.save(); A.g.beginPath(); A.g.rect(A.x, A.y, w, h); A.g.clip(); A.g.translate(A.x, A.y); draw(A.g, w, h); A.g.restore(); const u = [(A.x + 1) / A.w, 1 - (A.y + h - 1) / A.h, (A.x + w - 1) / A.w, 1 - (A.y + 1) / A.h]; A.x += w + 3; A.z = Math.max(A.z, h); return u; }
+  /** Schild: Mitte (x,y,z), Blick ry (0 = +z), Maße in m; o.px Bildpunkte je m, o.licht leuchtet nachts, o.uv = schon gezeichnetes Feld, o.dick Kasten dahinter, o.kasten Farbe */
+  schild(x, y, z, ry, w, h, draw, o = {}) { const uv = o.uv ?? this.feld(w * (o.px ?? 90), h * (o.px ?? 90), draw), c = Math.cos(ry), s = Math.sin(ry), P = (a, b, d = 0) => [x + c * a + s * d, y + b, z - s * a + c * d], a = w / 2, b = h / 2; this.quad(o.licht ? 'leucht' : 'tafel', P(-a, -b), P(a, -b), P(a, b), P(-a, b), '#ffffff', uv); if (o.dick) this.box(o.k ?? 'metall', x - s * (o.dick / 2 + .004), y - b - .03, z - c * (o.dick / 2 + .004), w + .06, h + .06, o.dick, o.kasten ?? '#3a3f42', { rot: ry, unten: true }); return uv; }
+  /** Nachtlicht für alle Stoffe mit userData.nacht = [tags, dazu] */
+  nacht() { const l = this.lichter ??= [], ctx = this.ctx; let alt = -1; return () => { const n = ctx.sky?.night ?? 0; if (Math.abs(n - alt) < .02) return; alt = n; for (const m of l) m.emissiveIntensity = m.userData.nacht[0] + n * m.userData.nacht[1]; }; }
+
   /** Interaktion an örtlicher Stelle */
   tu(x, z, y, label, action, o = {}) { const [X, Z] = this.w(x, z); return this.ctx.interact?.add?.({ x: X, z: Z, y, r: 2.2, label: typeof label === 'string' ? { de: label } : label, key: 'use', action, ...o }); }
   /** Spieler versetzen: örtlich */
   setze(x, z, h, y) { const [X, Z] = this.w(x, z), { player, ui } = this.ctx; const go = () => player?.teleport?.(X, Z, this.a(h), y); const f = ui?.fade?.(true, 260); if (f?.then) f.then(() => { go(); ui.fade(false, 320); }); else go(); }
 
+  /** anderen Bau (anderes örtliches System) in diesen aufnehmen, spart Zeichenaufrufe */
+  nimm(o) { const d = o.rot - this.rot, C = Math.cos(d), S = Math.sin(d); for (const [k, q] of o.T) { if (!q.i.length) continue; if (!this.T.has(k)) this.def(k, q.m, q.data); const t = this.t(k), n0 = t.p.length / 3; for (let i = 0; i < q.p.length; i += 3) { const [x, z] = this.l(...o.w(q.p[i], q.p[i + 2])); t.p.push(x, q.p[i + 1], z); t.n.push(q.n[i] * C + q.n[i + 2] * S, q.n[i + 1], -q.n[i] * S + q.n[i + 2] * C); } for (const v of q.c) t.c.push(v); for (const v of q.u) t.u.push(v); for (const v of q.i) t.i.push(v + n0); } o.T.clear(); return this; }
   dreiecke() { let n = 0; for (const b of this.T.values()) n += b.i.length / 3; return n; }
   fertig(name) {
-    const g = new THREE.Group(); g.name = name; g.position.set(this.x, 0, this.z); g.rotation.y = this.rot;
-    for (const [k, b] of this.T) { if (!b.i.length) continue; const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); q.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3)); if (b.m.map || b.uv || b.data?.uv) q.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2)); q.setIndex(b.p.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(b.i, 1) : new THREE.Uint16BufferAttribute(b.i, 1)); q.computeBoundingSphere(); const m = new THREE.Mesh(q, b.m); m.name = name + ':' + k; Object.assign(m.userData, b.data); if (k === 'laub') m.castShadow = m.receiveShadow = true; g.add(m); }
+    const g = new THREE.Group(); g.name = name; g.position.set(this.x, 0, this.z); g.rotation.y = this.rot; this.lichter ??= [];
+    for (const [k, b] of this.T) { if (!b.i.length) continue; const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); q.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3)); if (b.m.map || b.uv || b.data?.uv) q.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2)); q.setIndex(b.p.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(b.i, 1) : new THREE.Uint16BufferAttribute(b.i, 1)); q.computeBoundingSphere(); const m = new THREE.Mesh(q, b.m); m.name = name + ':' + k; Object.assign(m.userData, b.data); if (b.m.userData?.nacht && !this.lichter.includes(b.m)) this.lichter.push(b.m); if (k === 'lampe') m.userData.noShadow = true; if (k === 'laub') m.castShadow = m.receiveShadow = true; g.add(m); }
     for (const o of this.extra) g.add(o); this.T.clear(); return g;
   }
 }

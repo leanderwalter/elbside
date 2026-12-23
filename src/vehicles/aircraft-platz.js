@@ -18,7 +18,7 @@ const PAD = ort(-140, -44), WIESE = ort(165, 96), SACK = ort(-128, 27), HALLE = 
 /** vor dem ersten Bild: Bahn und Vorfeld als kurz gemähten Rasen eintragen, damit Gelände, Halme und Karte sie kennen */
 export function maehen(world) {
   const k = world.classes; if (!k) return; const put = (a0, a1, s0, s1, c) => { for (let a = a0; a <= a1; a += 1) for (let s = s0; s <= s1; s += 1) { const p = ort(a, s), i = (p.x - X0) / 2 | 0, j = (p.z - Z0) / 2 | 0, q = j * 5120 + i; if (k[q] !== 8) k[q] = c; } };
-  put(-258, 258, -14, 14, 9); put(-250, 250, 21, 34, 9); put(-226, -148, 13, 60, 9); put(-160, -120, -58, -12, 9); { const m = WIESE; for (let x = -20; x <= 20; x++) for (let z = -20; z <= 20; z++) if (x * x + z * z < 400) { const q = ((m.z + z - Z0) / 2 | 0) * 5120 + ((m.x + x - X0) / 2 | 0); if (k[q] !== 8) k[q] = 9; } }
+  put(-258, 258, -14, 14, 9); put(-250, 250, 21, 34, 9); put(-226, -148, 13, 60, 9); put(-212, -180, 58, 80, 9); put(-160, -120, -58, -12, 9); { const m = WIESE; for (let x = -20; x <= 20; x++) for (let z = -20; z <= 20; z++) if (x * x + z * z < 400) { const q = ((m.z + z - Z0) / 2 | 0) * 5120 + ((m.x + x - X0) / 2 | 0); if (k[q] !== 8) k[q] = 9; } }
 }
 
 // ---------------------------------------------------------------- Luft
@@ -104,7 +104,7 @@ export class Platz {
     const py = Math.max(...[[0, 0], [7, 0], [-7, 0], [0, 7], [0, -7]].map(([x, z]) => world.height(PAD.x + x, PAD.z + z))) + .1; this.pad = { ...PAD, y: py, r: 7.5 }; K.add(new THREE.CylinderGeometry(7.5, 7.7, .9, 40).translate(PAD.x, py - .45, PAD.z), '#9c9a92', { r: .95 }); for (let i = 0; i < 12; i++) { const a = i / 12 * 2 * PI; K.add(new THREE.CylinderGeometry(.09, .12, .1, 8).translate(PAD.x + Math.cos(a) * 7.2, py + .05, PAD.z + Math.sin(a) * 7.2), '#ffe2a0', { l: 1 }); } this.col.push(world.addCollider({ type: 'circle', x: PAD.x, z: PAD.z, r: 7.5, y0: py - .9, y1: py, walkable: true, kind: 'paving' }));
     // Bahnlampen
     for (let a = -250; a <= 250; a += 31.25) for (const s of [-1, 1]) { const p = ort(a, s * 13.6); K.add(new THREE.CylinderGeometry(.05, .07, .22, 6).translate(p.x, Y(p) + .11, p.z), a < -249 || a > 249 ? '#7dff9a' : '#ffe2a0', { l: 1 }); }
-    const M = this.mat = lack(); const m = new THREE.Mesh(K.body(), M); m.castShadow = m.receiveShadow = true; g.add(m); this.u = M.userData.u; this.u.uL.value.set(.4, 0, 0, .4);
+    const M = this.mat = lack(THREE.DoubleSide); const m = new THREE.Mesh(K.body(), M); m.castShadow = m.receiveShadow = true; g.add(m); this.u = M.userData.u; this.u.uL.value.set(.4, 0, 0, .4);
     // --- Auflagen: Bahn mit Mähstreifen ---
     g.add(auflage(ctx, -256, 256, -13, 13, (c, w, H) => {
       const n = 9; for (let i = 0; i < n; i++) { c.fillStyle = i % 2 ? 'rgba(196,214,142,.34)' : 'rgba(48,84,40,.26)'; c.fillRect(i * w / n, 0, w / n + 1, H); } const r = c.createLinearGradient(0, 0, w, 0); c.globalCompositeOperation = 'destination-out'; r.addColorStop(0, 'rgba(0,0,0,.8)'); r.addColorStop(.03, 'rgba(0,0,0,0)'); r.addColorStop(.97, 'rgba(0,0,0,0)'); r.addColorStop(1, 'rgba(0,0,0,.8)'); c.fillStyle = r; c.fillRect(0, 0, w, H); c.globalCompositeOperation = 'source-over';

@@ -24,7 +24,13 @@ export class Netz {
   constructor(roads) {
     this.edges = roads.edges; this.nodes = roads.nodes; this.names = roads.names; this.fr = []; this.kn = []; this.ar = [];
     this.adj = Array.from({ length: roads.nodes.length / 2 }, () => []);
-    this.edges.forEach((e, i) => { if (unterirdisch(e)) return; this.adj[e.a].push([i, 1]); this.adj[e.b].push([i, 0]); });
+    this.edges.forEach((e, i) => { if (unterirdisch(e)) return; this.adj[e.a].push([i, 1]); this.adj[e.b].push([i, 0]); }); this.ringe = this._ringe();
+  }
+  /** Kanten in Kreisverkehren: kurze, runde Einbahnschleifen gegen den Uhrzeigersinn */
+  _ringe() {
+    const R = new Map(), E = this.edges, aus = (n) => this.adj[n].filter(([i, vor]) => vor && E[i].ow && E[i].c <= 5).map((q) => q[0]);
+    E.forEach((e, i) => { if (!e.ow || e.c > 5 || R.has(i)) return; let weg = [i], n = e.b, ok = false; while (weg.length < 14) { const l = aus(n); if (!l.length) break; let k = l[0]; if (l.length > 1) { const p = E[weg[weg.length - 1]].p, m = p.length, dx = p[m - 2] - p[m - 4], dz = p[m - 1] - p[m - 3]; k = l.reduce((b, q) => { const o = E[q].p, w = Math.atan2(dx * (o[3] - o[1]) - dz * (o[2] - o[0]), dx * (o[2] - o[0]) + dz * (o[3] - o[1])); return !b || w < b[1] ? [q, w] : b; }, null)[0]; } if (k === i) { ok = true; break; } if (weg.includes(k)) break; weg.push(k); n = E[k].b; if (n === e.a) { ok = true; break; } }
+      if (!ok) return; let A = 0, U = 0, x = 0, z = 0, m = 0; for (const k of weg) { const p = E[k].p; for (let q = 2; q < p.length; q += 2) { A += p[q - 2] * p[q + 1] - p[q] * p[q - 1]; U += Math.hypot(p[q] - p[q - 2], p[q + 1] - p[q - 1]); x += p[q]; z += p[q + 1]; m++; } } A /= -2; if (U < 28 || U > 230 || 4 * Math.PI * A < .8 * U * U) return; const o = { x: x / m, z: z / m, r: U / 2 / Math.PI }; for (const k of weg) R.set(k, o); }); return R;
   }
   /** Äste eines Knotens, nach Winkel sortiert (im Bild rechtsherum). Feld part = geradeste Fortsetzung. */
   arms(n) {
@@ -52,10 +58,15 @@ export class Netz {
       if (!k) { const p = this.arms(e.a).find((a) => a.i === i && a.vor)?.part; ax = p ? -p.dx : bx; az = p ? -p.dz : bz; } if (k === m - 1) { const p = this.arms(e.b).find((a) => a.i === i && !a.vor)?.part; bx = p ? p.dx : ax; bz = p ? p.dz : az; }
       let tx = ax + bx, tz = az + bz; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; const g = Math.min(1.5, 1 / Math.max(.5, tx * (k ? ax : bx) + tz * (k ? az : bz))); nx[k] = -tz * g; nz[k] = tx * g;
     }
-    return this.fr[i] = { i, e, n: m, x, z, y, s, nx, nz, len: s[m - 1] };
+    // Breitenwechsel ohne Kreuzung: das breitere Band läuft auf die Breite des schmaleren zu
+    const h = e.w / 2, len = s[m - 1], enge = (n, vor) => { const F = this.arms(n).filter((a) => a.fahr), a = F.find((q) => q.i === i && q.vor === vor); return a && a.part && F.length === 2 && a.part.hw < h - .08 ? [a.part.hw, Math.min(len * .45, 3 + 8 * (h - a.part.hw))] : null; };
+    return this.fr[i] = { i, e, n: m, x, z, y, s, nx, nz, len, h, enge0: e.c <= 7 ? enge(e.a, 1) : null, enge1: e.c <= 7 ? enge(e.b, 0) : null };
   }
+  /** halbe Fahrbahnbreite bei s */
+  halb(f, s) { let h = f.h; const a = f.enge0, b = f.enge1; if (a && s < a[1]) h = a[0] + (h - a[0]) * Math.max(0, s) / a[1]; if (b && f.len - s < b[1]) h = Math.min(h, b[0] + (f.h - b[0]) * Math.max(0, f.len - s) / b[1]); return h; }
   /** Punkt auf dem Band: s Meter ab Anfang, u Meter rechts der Mitte. out: [x,z,y] */
   punkt(f, s, u, out = [0, 0, 0]) {
+    if (f.enge0 || f.enge1) { const h = this.halb(f, s); if (h !== f.h) u = Math.abs(u) <= f.h ? u * h / f.h : u - Math.sign(u) * (f.h - h); }
     let a = 0, b = f.n - 1; if (s <= 0) b = 1; else if (s >= f.len) a = b - 1; else while (b - a > 1) { const m = a + b >> 1; if (f.s[m] <= s) a = m; else b = m; }
     const t = Math.max(0, Math.min(1, (s - f.s[a]) / (f.s[b] - f.s[a] || 1))), r = 1 - t; out[0] = f.x[a] * r + f.x[b] * t + (f.nx[a] * r + f.nx[b] * t) * u; out[1] = f.z[a] * r + f.z[b] * t + (f.nz[a] * r + f.nz[b] * t) * u; out[2] = f.y ? f.y[a] * r + f.y[b] * t : 0; return out;
   }
@@ -70,13 +81,14 @@ export class Netz {
     const f = this.frame(B.i), max = Math.min(this.frame(A.i).len, 45), p = [0, 0, 0], drin = (t) => { this.aussen(A, t, lat, p); return this.lage(f, p[0], p[1]).d < hb - .02; };
     if (!drin(0)) return 0; let t = 0; while (t < max && drin(t)) t += .7; if (t >= max) return max; let a = t - .7, b = t; for (let i = 0; i < 5; i++) { const m = (a + b) / 2; if (drin(m)) a = m; else b = m; } return b;
   }
+  _halbEnde(a) { const f = this.frame(a.i); return this.halb(f, a.vor ? 0 : f.len); }
   /** Ecke zwischen A (rechte Seite) und dem nächsten Ast B (linke Seite). I = Bordsteinlinie, O = Außenkante des Gehwegs. */
   ecke(A, B, geh) {
-    const wa = geh ? A.wr : 0, wb = geh ? B.wl : 0, la = this.frame(A.i).len, lb = this.frame(B.i).len; let ta = this._frei(A, A.hw, B, B.hw), tb = this._frei(B, -B.hw, A, A.hw);
+    const wa = geh ? A.wr : 0, wb = geh ? B.wl : 0, la = this.frame(A.i).len, lb = this.frame(B.i).len; const ha = this._halbEnde(A), hb = this._halbEnde(B); let ta = this._frei(A, A.hw, B, hb), tb = this._frei(B, -B.hw, A, ha);
     const P = [0, 0, 0], Q = [0, 0, 0], p0 = [0, 0, 0], p1 = [0, 0, 0]; let th = (B.phi - A.phi) / D; while (th <= 0) th += 360; const I = [], O = [], min = Math.min(A.c, B.c), max = Math.max(A.c, B.c);
     let r = max <= 2 ? 7 : max <= 3 ? (min <= 2 ? 6 : 4.5) : max <= 5 ? 3.5 : 2.5; if (A.hw < 2.4 && B.hw < 2.4) r = Math.min(r, 2.5);
     if (th < 178 && (ta > 0 || tb > 0 || th < 150)) {
-      const zu = ta >= Math.min(la, 45) || tb >= Math.min(lb, 45); let tr = Math.min(r * Math.tan((180 - th) / 2 * D), r * 1.6); if (A.part === B) tr = Math.max(tr, 1.5, 3 * Math.abs(A.hw - B.hw));
+      const zu = ta >= Math.min(la, 45) || tb >= Math.min(lb, 45); let tr = Math.min(r * Math.tan((180 - th) / 2 * D), r * 1.6); if (A.part === B) tr = Math.max(tr, 1.5, 3 * Math.abs(ha - hb));
       let to = 0, tp = 0; if (wa || wb) { to = this._frei(A, A.hw + wa, B, B.hw + wb); tp = this._frei(B, -B.hw - wb, A, A.hw + wa); }
       const ga = this.arms(A.n).length > 1 ? .48 : 1, ea = Math.min(Math.max(ta + tr, to), Math.max(ta, la * ga)), eb = Math.min(Math.max(tb + tr, tp), Math.max(tb, lb * ga)), n = A.part === B && th > 165 ? 2 : th > 120 ? 4 : 7;
       this.aussen(A, ta, A.hw, P); this.aussen(B, tb, -B.hw, Q); const kx = (P[0] + Q[0]) / 2, kz = (P[1] + Q[1]) / 2; this.aussen(A, to, A.hw + wa, P); this.aussen(B, tp, -B.hw - wb, Q); const ox = (P[0] + Q[0]) / 2, oz = (P[1] + Q[1]) / 2, bez = (L, a, x, z, b) => { for (let k = 0; k <= n; k++) { const q = k / n, u = (1 - q) * (1 - q), v = 2 * q * (1 - q), w = q * q; L.push(u * a[0] + v * x + w * b[0], u * a[1] + v * z + w * b[1]); } };
@@ -85,7 +97,7 @@ export class Netz {
     }
     // Außenseite einer Biegung: Bogen um den Knoten
     const x = this.nodes[A.n * 2], z = this.nodes[A.n * 2 + 1]; this.aussen(A, 0, A.hw, P); this.aussen(B, 0, -B.hw, Q); const a0 = Math.atan2(P[1] - z, P[0] - x); let da = Math.atan2(Q[1] - z, Q[0] - x) - a0; while (da < -.05) da += 2 * Math.PI; if (da > 5.8) da = 0; const n = Math.max(1, Math.ceil(da / (14 * D))), ra = Math.hypot(P[0] - x, P[1] - z), rb = Math.hypot(Q[0] - x, Q[1] - z);
-    for (let k = 0; k <= n; k++) { const q = k / n, w = a0 + da * q, r0 = ra + (rb - ra) * q, r1 = r0 + wa * ra / A.hw + (wb * rb / B.hw - wa * ra / A.hw) * q; I.push(x + Math.cos(w) * r0, z + Math.sin(w) * r0); if (wa || wb) O.push(x + Math.cos(w) * r1, z + Math.sin(w) * r1); }
+    for (let k = 0; k <= n; k++) { const q = k / n, w = a0 + da * q, r0 = ra + (rb - ra) * q, r1 = r0 + wa * ra / ha + (wb * rb / hb - wa * ra / ha) * q; I.push(x + Math.cos(w) * r0, z + Math.sin(w) * r0); if (wa || wb) O.push(x + Math.cos(w) * r1, z + Math.sin(w) * r1); }
     return { A, B, ea: 0, eb: 0, ta: 0, tb: 0, I, O, wa, wb, th, aussen: true };
   }
   /** Alles zu einem Knoten: Fahrbahnecken, Gehwegecken, Beschnitt der Äste, abgesenkte Borde. */
@@ -101,6 +113,7 @@ export class Netz {
       for (const q of [...f.filter((a) => a.zufahrt), ...fuss]) { let d = q.phi - e.A.phi, t = e.B.phi - e.A.phi; while (d <= 0) d += 2 * Math.PI; while (t <= 0) t += 2 * Math.PI; if (d < t) w = Math.max(w, q.hw + .5); }
       e.tief = w; if (w && e.ea < w) e.A.tiefR = w; if (w && e.eb < w) e.B.tiefL = w; }
     // Vorfahrt: durchgehende wichtigere Straße behält ihre Markierung
+    const rk = f.filter((a) => this.ringe.has(a.i)); r.kreis = rk.length === 2 && f.length > 2; for (const a of f) a.kreis = r.kreis && rk.includes(a);
     const lo = Math.min(...f.map((a) => a.c), 99); for (const a of f) a.vorrang = !!a.part && a.c === lo && a.part.c === lo && f.every((b) => b === a || b === a.part || b.c > lo);
     return this.kn[n] = r;
   }
@@ -115,7 +128,7 @@ export class Netz {
   /** Sichtbare Fahrbahn-/Gehweghöhe über dem Gelände: 0 .. 0.17 (kein Weg: 0). kanten = Kandidaten nahe (x,z) */
   hoehe(x, z, kanten) {
     let geh = 0, rand = 0; const nah = new Set();
-    for (const i of kanten) { const e = this.edges[i]; if (unterirdisch(e)) continue; const f = this.frame(i), q = this.lage(f, x, z), hw = e.w / 2; if (q.d > hw + 2.4 && q.s > 0 && q.s < f.len) { if (Math.min(q.s, f.len - q.s) > 16) continue; } if (q.d < 22) { if (q.s < 16) nah.add(e.a); if (q.s > f.len - 16) nah.add(e.b); }
+    for (const i of kanten) { const e = this.edges[i]; if (unterirdisch(e)) continue; const f = this.frame(i), q = this.lage(f, x, z), hw = this.halb(f, q.s); if (q.d > hw + 2.4 && q.s > 0 && q.s < f.len) { if (Math.min(q.s, f.len - q.s) > 16) continue; } if (q.d < 22) { if (q.s < 16) nah.add(e.a); if (q.s > f.len - 16) nah.add(e.b); }
       if (q.d <= hw) { const h = HUB + (this.huebe?.[i] ? this.hub(i, q.s, this.grund(x, z)) : 0); if (e.c <= 5) return h; rand = Math.max(rand, h); continue; }
       const re = q.u > 0, w = e.sw & (re ? 1 : 2) ? gehbreite(e.c) : 0; if (w && q.d < hw + w && q.s > 0 && q.s < f.len) { const en = this.enden(i); if (q.s >= (re ? en.r0 : en.l0) && q.s <= f.len - (re ? en.r1 : en.l1)) { const t = (q.d - hw) / w; geh = Math.max(geh, this.bord(en, f.len, q.s, re) * (1 - t) + (AUSSEN) * t); } } }
     for (const n of nah) { const k = this.node(n); if (Math.hypot(k.x - x, k.z - z) > 24) continue;

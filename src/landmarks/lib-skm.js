@@ -9,7 +9,8 @@ const M4 = new Matrix4(), PI = Math.PI, WEISS = [1, 1, 1], FARBEN = new Map(), F
 const farbe = (h) => { let f = FARBEN.get(h); if (!f) { F1.set(h); FARBEN.set(h, f = [F1.r, F1.g, F1.b]); } return f; };
 
 export class Bau {
-  constructor() { this.t = new Map(); this.m = new Matrix4(); }
+  /** grund: Name -> Farbe, wenn ohne '#...' aufgerufen */
+  constructor(grund = {}) { this.t = new Map(); this.m = new Matrix4(); this.grund = grund; }
   /** Rahmen verschieben und drehen (ry wie object3d.rotation.y) */
   bei(x, y, z, ry, fn, s = 1) { const alt = this.m.clone(); this.m.multiply(M4.makeTranslation(x, y, z)).multiply(new Matrix4().makeRotationY(ry)); if (s !== 1) this.m.multiply(new Matrix4().makeScale(s, s, s)); fn(this); this.m.copy(alt); return this; }
   /** Rahmen mit beliebiger Matrix */
@@ -17,7 +18,7 @@ export class Bau {
   /** Wandrahmen: x läuft von (ax,az) nach (bx,bz), z zeigt nach außen (Grundriss gegen den Uhrzeigersinn). fn(b, länge) */
   wandbei(ax, az, bx, bz, y, fn) { return this.bei(ax, y, az, Math.atan2(az - bz, bx - ax), () => fn(this, Math.hypot(bx - ax, bz - az))); }
   /** Name mit Farbe je Ecke: 'putz#e0cfa6' landet im Netz 'putz' (Material braucht vertexColors) */
-  _s(name) { const k = name.indexOf('#'), n = k < 0 ? name : name.slice(0, k); let s = this.t.get(n); if (!s) this.t.set(n, s = { p: [], n: [], u: [], c: [], i: [] }); s.f = k < 0 ? WEISS : farbe(name.slice(k)); return s; }
+  _s(name) { const k = name.indexOf('#'), n = k < 0 ? name : name.slice(0, k); let s = this.t.get(n); if (!s) this.t.set(n, s = { p: [], n: [], u: [], c: [], i: [] }); s.f = k < 0 ? this.grund[n] ? farbe(this.grund[n]) : WEISS : farbe(name.slice(k)); return s; }
 
   /** Drei- oder Viereck, Ecken gegen den Uhrzeigersinn von außen gesehen */
   dreieck(name, a, b, c, uv) { return this.viereck(name, a, b, c, null, uv); }
@@ -79,16 +80,16 @@ export class Bau {
     A.fromArray(a); B.fromArray(b); C.subVectors(B, A); const L = C.length(); if (L < 1e-5) return this; const M = new Matrix4().compose(A.clone(), new THREE.Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), C.clone().normalize()), new Vector3(1, 1, 1));
     return this.mit(M, () => { this.haut(name, (u, v) => { const r = r0 + (r1 - r0) * v, w = u * 2 * PI; return [r * Math.cos(w), v * L, -r * Math.sin(w)]; }, seg, 1, true); if (deckel) this.boden(name, Array.from({ length: seg }, (_, i) => [r1 * Math.cos(i / seg * 2 * PI), -r1 * Math.sin(i / seg * 2 * PI)]), L); });
   }
-  kugel(name, x, y, z, r, o = {}) { const sx = o.sx ?? 1, sy = o.sy ?? 1, sz = o.sz ?? 1, n = o.seg ?? 10, m = o.ringe ?? Math.max(4, n * .6 | 0); return this.haut(name, (u, v) => { const a = u * 2 * PI, b = (v - .5) * PI, c = Math.cos(b); return [x + r * sx * c * Math.cos(a), y + r * sy * Math.sin(b), z - r * sz * c * Math.sin(a)]; }, n, m, true); }
+  kugel(name, x, y, z, r, o = {}) { const sx = o.sx ?? 1, sy = o.sy ?? 1, sz = o.sz ?? 1, n = o.seg ?? 10, m = o.ringe ?? Math.max(r < .15 ? 3 : 4, n * .5 | 0); return this.haut(name, (u, v) => { const a = u * 2 * PI, b = (v - .5) * PI, c = Math.cos(b); return [x + r * sx * c * Math.cos(a), y + r * sy * Math.sin(b), z - r * sz * c * Math.sin(a)]; }, n, m, true); }
   /** Schlauch durch Punkte mit Radien: pts [[x,y,z,r], ...] */
   schlauch(name, pts, seg = 8, fein = 3) {
     const n = pts.length - 1, V = (i) => pts[Math.max(0, Math.min(n, i))], P = (t) => { const i = Math.min(n - 1, Math.floor(t * n)), f = t * n - i, a = V(i - 1), b = V(i), c = V(i + 1), d = V(i + 2); return [0, 1, 2, 3].map((k) => .5 * (2 * b[k] + (c[k] - a[k]) * f + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * f * f + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * f ** 3)); };
     return this.haut(name, (u, v) => { const p = P(v), q = P(Math.min(1, v + .02)), r = P(Math.max(0, v - .02)); const T = new Vector3(q[0] - r[0], q[1] - r[1], q[2] - r[2]).normalize(), S = Math.abs(T.y) > .9 ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0), X = new Vector3().crossVectors(S, T).normalize(), Y = new Vector3().crossVectors(T, X), a = -u * 2 * PI; return [0, 1, 2].map((k) => p[k] + p[3] * (Math.cos(a) * X.getComponent(k) - Math.sin(a) * Y.getComponent(k))); }, seg, n * fein, true);
   }
   /** Leiste entlang einer Linie in der XY-Ebene: Breite b, von z0 bis z1 (Vorderseite z1) */
-  leiste(name, pts, b, z0, z1, zu = false) {
+  leiste(name, pts, b, z0, z1, zu = false, flach = false) {
     const n = pts.length, L = versatzXY(pts, b / 2, zu), R = versatzXY(pts, -b / 2, zu);
-    for (let i = 0; i < (zu ? n : n - 1); i++) { const j = (i + 1) % n, a = L[i], c = L[j], d = R[i], e = R[j]; this.viereck(name, [a[0], a[1], z1], [c[0], c[1], z1], [e[0], e[1], z1], [d[0], d[1], z1]); this.viereck(name, [a[0], a[1], z0], [c[0], c[1], z0], [c[0], c[1], z1], [a[0], a[1], z1]); this.viereck(name, [e[0], e[1], z0], [d[0], d[1], z0], [d[0], d[1], z1], [e[0], e[1], z1]); }
+    for (let i = 0; i < (zu ? n : n - 1); i++) { const j = (i + 1) % n, a = L[i], c = L[j], d = R[i], e = R[j]; this.viereck(name, [a[0], a[1], z1], [c[0], c[1], z1], [e[0], e[1], z1], [d[0], d[1], z1]); if (flach) continue; this.viereck(name, [a[0], a[1], z0], [c[0], c[1], z0], [c[0], c[1], z1], [a[0], a[1], z1]); this.viereck(name, [e[0], e[1], z0], [d[0], d[1], z0], [d[0], d[1], z1], [e[0], e[1], z1]); }
     return this;
   }
   /** Rippe entlang einer Raumlinie [[x,y,z], ...]: Breite b, Höhe h nach unten */
@@ -105,7 +106,7 @@ export class Bau {
     this.bei(o.x, o.y, z, 0, () => {
       if (o.laib) for (let i = 0; i < n; i++) { const j = (i + 1) % n; this.viereck(o.laib, [...F[i], 0], [...F[j], 0], [...G[j], -t], [...G[i], -t]); }
       if (o.glas) { if (Array.isArray(o.glas)) this.scheibe(o.glas[0], G, -t, o.glas[1]); else this.flaeche(o.glas, G, [], -t); }
-      if (o.rand) { const [m, b, v] = o.rand, R = versatzXY(F, b, true, true); for (let i = 0; i < n; i++) { const j = (i + 1) % n; this.viereck(m, [...F[i], v], [...R[i], v], [...R[j], v], [...F[j], v]); this.viereck(m, [...R[i], 0], [...R[j], 0], [...R[j], v], [...R[i], v]); this.viereck(m, [...F[j], 0], [...F[i], 0], [...F[i], v], [...F[j], v]); } }
+      if (o.rand) { const [m, b, v] = o.rand, R = versatzXY(F, b, true, true); for (let i = 0; i < n; i++) { const j = (i + 1) % n; this.viereck(m, [...F[i], v], [...R[i], v], [...R[j], v], [...F[j], v]); if (v < .045) continue; this.viereck(m, [...R[i], 0], [...R[j], 0], [...R[j], v], [...R[i], v]); this.viereck(m, [...F[j], 0], [...F[i], 0], [...F[i], v], [...F[j], v]); } }
       if (o.mass) this.bei(0, 0, -t, 0, () => o.mass(this, G));
     }); return this;
   }
@@ -114,20 +115,20 @@ export class Bau {
   /** Bild (Rechteck in der XY-Ebene, Mitte x, unten y) mit UV-Ausschnitt */
   bild(name, x, y, z, w, h, uv = [0, 0, 1, 1]) { return this.viereck(name, [x - w / 2, y, z], [x + w / 2, y, z], [x + w / 2, y + h, z], [x - w / 2, y + h, z], [[uv[0], uv[1]], [uv[2], uv[1]], [uv[2], uv[3]], [uv[0], uv[3]]]); }
   /** Gotisches Maßwerk in eine Spitzbogenform (Breite w, Höhe h, Bogenfaktor k) */
-  masswerk(name, w, h, k, bahnen, d = .12, b = .1) {
-    const ah = bogenhoehe(w, k), hs = h - ah, lw = w / bahnen, bg = (cx, y, bw, kk, n = 5) => bogen(bw, kk, n).map(([p, q]) => [cx + p, y + q]);
-    this.leiste(name, spitz(w - b, h - b * .6, k, 6).map(([x, y]) => [x, y + b * .3]), b * 1.1, 0, d, true); for (let i = 1; i < bahnen; i++) this.kasten(name, -w / 2 + i * lw - b * .36, 0, 0, -w / 2 + i * lw + b * .36, hs - lw * .1 + (bahnen === 4 && i === 2 ? lw * .7 : lw * .4), d * .9, 'uon');
-    for (let i = 0; i < bahnen; i++) this.leiste(name, bg(-w / 2 + (i + .5) * lw, hs - lw * .35, lw, .85), b * .7, 0, d * .85);
-    if (bahnen === 4) for (const s of [-1, 1]) { this.leiste(name, bg(s * w / 4, hs - lw * .1, w / 2, .95), b * .85, 0, d); this.leiste(name, pass(s * w / 4, hs + lw * .82, lw * .42, 3, s), b * .5, 0, d * .8, true); }
-    const r = bahnen === 1 ? w * .2 : bahnen === 2 ? w * .2 : bahnen === 3 ? w * .19 : w * .17, cy = hs + ah * (bahnen === 4 ? .6 : bahnen === 3 ? .5 : .43); if (bahnen > 1) { this.leiste(name, kreis(r, 12).map(([x, y]) => [x, y + cy]), b * .7, 0, d, true); this.leiste(name, pass(0, cy, r * .86, bahnen === 2 ? 3 : 4, 0), b * .45, 0, d * .8, true); }
-    if (bahnen === 3) for (const s of [-1, 1]) this.leiste(name, kreis(w * .105, 9).map(([x, y]) => [x + s * w * .27, y + hs + ah * .2]), b * .55, 0, d * .85, true);
+  masswerk(name, w, h, k, bahnen, d = .12, b = .1, fein = 1) {
+    const ah = bogenhoehe(w, k), hs = h - ah, lw = w / bahnen, bg = (cx, y, bw, kk, n = fein ? 4 : 3) => bogen(bw, kk, n).map(([p, q]) => [cx + p, y + q]);
+    this.leiste(name, spitz(w - b, h - b * .6, k, fein ? 5 : 3).map(([x, y]) => [x, y + b * .3]), b * 1.1, 0, d, true, !fein); for (let i = 1; i < bahnen; i++) this.kasten(name, -w / 2 + i * lw - b * .36, 0, 0, -w / 2 + i * lw + b * .36, hs - lw * .1 + (bahnen === 4 && i === 2 ? lw * .7 : lw * .4), d * .9, 'uon');
+    for (let i = 0; i < bahnen; i++) this.leiste(name, bg(-w / 2 + (i + .5) * lw, hs - lw * .35, lw, .85), b * .7, 0, d * .85, false, true);
+    if (bahnen === 4) for (const s of [-1, 1]) { this.leiste(name, bg(s * w / 4, hs - lw * .1, w / 2, .95), b * .85, 0, d, false, !fein); this.leiste(name, pass(s * w / 4, hs + lw * .82, lw * .42, 3, s, 5), b * .55, 0, d * .8, true, true); }
+    const r = bahnen === 1 ? w * .2 : bahnen === 2 ? w * .2 : bahnen === 3 ? w * .19 : w * .17, cy = hs + ah * (bahnen === 4 ? .6 : bahnen === 3 ? .5 : .43); if (bahnen > 1) { this.leiste(name, kreis(r, fein ? 12 : 8).map(([x, y]) => [x, y + cy]), b * .7, 0, d, true, !fein); this.leiste(name, pass(0, cy, r * .86, bahnen === 2 ? 3 : 4, 0, fein ? 5 : 4), b * .5, 0, d * .8, true, true); }
+    if (bahnen === 3) for (const s of [-1, 1]) this.leiste(name, kreis(w * .105, 8).map(([x, y]) => [x + s * w * .27, y + hs + ah * .2]), b * .55, 0, d * .85, true, !fein);
     return this;
   }
 
   /** Netze erzeugen. M: Name -> Material | { m, maxDist, flood, schatten:false, fern:false, nurEmpfang } */
   gruppe(M, name = '') {
     const g = new THREE.Group(); g.name = name; for (const [k, s] of this.t) {
-      if (!s.i.length) continue; const e = M[k] ?? mat('white'), o = e.isMaterial ? { m: e } : e, q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(s.p, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(s.n, 3)); if (o.m.map || o.m.emissiveMap || o.m.alphaMap || o.uv) q.setAttribute('uv', new THREE.Float32BufferAttribute(s.u, 2)); if (o.m.vertexColors) q.setAttribute('color', new THREE.Float32BufferAttribute(s.c, 3)); q.setIndex(s.i.length > 65535 * 3 || s.p.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(s.i, 1) : new THREE.Uint16BufferAttribute(s.i, 1)); q.computeBoundingSphere();
+      if (!s.i.length) continue; const e = M[k] ?? mat('white'), o = e.isMaterial ? { m: e } : e, q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(s.p, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(s.n, 3)); if (o.m.map || o.m.emissiveMap || o.m.alphaTest || o.uv) q.setAttribute('uv', new THREE.Float32BufferAttribute(s.u, 2)); if (o.m.vertexColors) q.setAttribute('color', new THREE.Float32BufferAttribute(s.c, 3)); q.setIndex(s.i.length > 65535 * 3 || s.p.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(s.i, 1) : new THREE.Uint16BufferAttribute(s.i, 1)); q.computeBoundingSphere();
       const m = new THREE.Mesh(q, o.m); m.name = name + ':' + k; m.matrixAutoUpdate = false; if (o.maxDist) m.userData.maxDist = o.maxDist; if (o.flood) m.userData.flood = o.flood; if (o.fern === false) m.userData.far = false; if (o.schatten === false) { m.castShadow = false; m.receiveShadow = true; m.userData.noShadow = true; } else { m.castShadow = true; m.receiveShadow = true; } if (o.ordnung) m.renderOrder = o.ordnung; g.add(m);
     } this.t.clear(); return g;
   }
@@ -154,6 +155,11 @@ export function rundbogen(w, h, n = 10) { const r = w / 2; return [[-r, 0], [r, 
 export function vorhang(w, h, n = 3) { const a = [w / 2, h - .24 * w], b = [.26 * w, h - .13 * w], c = [0, h], q = (p, r, t) => { const s = .055 * w * Math.sin(t * PI); return [p[0] + (r[0] - p[0]) * t, p[1] + (r[1] - p[1]) * t - s]; }, r = []; for (let i = 0; i <= n; i++) r.push(q(a, b, i / n)); for (let i = 1; i <= n; i++) r.push(q(b, c, i / n)); return [[-w / 2, 0], [w / 2, 0], ...r, ...r.slice(0, -1).reverse().map(([x, y]) => [-x, y])]; }
 /** Drei- oder Vierpass als geschlossene Linie */
 export function pass(x, y, r, n = 3, dreh = 0, seg = 7) { return Array.from({ length: n * seg }, (_, i) => { const a = i / (n * seg) * 2 * PI, q = r * (.52 + .48 * Math.abs(Math.cos(n * a / 2)) ** .55); return [x + q * Math.sin(a + dreh * .3), y + q * Math.cos(a + dreh * .3)]; }); }
+
+/** kleine Steinfigur (h m hoch, Blick nach +z), sparsam für Portale */
+export function figur(b, m, x, y, z, h, o = {}) {
+  const s = h / 1.8; b.bei(x, y, z, 0, () => { b.haut(m, (u, v) => { const a = u * 2 * PI, r = [.3, .27, .23, .26, .24, .09][Math.round(v * 5)] ?? .2, f = 1 + (v < .7 ? .1 * Math.sin(a * 4) : 0); return [r * f * Math.cos(a), v * 1.5, -r * .72 * f * Math.sin(a)]; }, 10, 5, true); b.kugel(m, 0, 1.64, .01, .13, { sy: 1.25, seg: 7, ringe: 4 }); if (o.bart) b.kugel(m, 0, 1.5, .08, .08, { sy: 1.4, seg: 5, ringe: 3 }); for (const q of [-1, 1]) b.schlauch(m, [[q * .22, 1.32, 0, .08], [q * .28, 1.05, .08, .07], [q * .06, 1.06, .24, .06]], 5, 1); b.klotz(m, 0, .98, .26, .22, .26, .06, ''); }, s);
+}
 
 // --- Figuren (vereinfacht, etwa 1,8 m hoch, Blick nach -z) ---
 /** Standbild. o: { stoff, haut?, haar?, bart, art: 'luther'|'melanchthon'|'heilig'|'justitia'|'frau', gold } */

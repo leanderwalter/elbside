@@ -8,15 +8,16 @@ export function kopf(L, out) { const l = TYPEN[L.t]?.licht ?? { y: 5.6, z: 0 }, 
 
 export class Lichter {
   constructor(ctx, gruppe) {
-    this.ctx = ctx; this.g = gruppe; this.v = new THREE.Vector3(); this.u = { uNacht: { value: 0 }, uPx: { value: 500 }, uNebel: { value: 0 }, uAuge: { value: new THREE.Vector3() }, uZeit: { value: 0 } };
+    this.ctx = ctx; this.g = gruppe; this.v = new THREE.Vector3(); this.u = { uNacht: { value: 0 }, uPx: { value: 500 }, uNebel: { value: 0 }, uAuge: { value: new THREE.Vector3() }, uZeit: { value: 0 }, uEcht: { value: Array.from({ length: 4 }, () => new THREE.Vector3(0, 0, 0)) } };
     // Lichtkreise: Netz 5×5 je Laterne, Höhe vom Boden abgetastet
     const N = this.N = 340, Q = this.Q = 5, V = Q * Q, geo = new THREE.BufferGeometry(), ix = []; this.pos = new THREE.BufferAttribute(new Float32Array(N * V * 3), 3); this.dat = new THREE.BufferAttribute(new Float32Array(N * V * 4), 4); this.pos.setUsage(THREE.DynamicDrawUsage); this.dat.setUsage(THREE.DynamicDrawUsage);
     for (let n = 0; n < N; n++) for (let i = 0; i < Q - 1; i++) for (let j = 0; j < Q - 1; j++) { const a = n * V + j * Q + i; ix.push(a, a + Q, a + 1, a + 1, a + Q, a + Q + 1); } geo.setIndex(ix); geo.setAttribute('position', this.pos); geo.setAttribute('aDat', this.dat); this.frei = Array.from({ length: N }, (_, i) => N - 1 - i);
     const m = new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation, toneMapped: false,
       vertexShader: `attribute vec4 aDat; uniform vec3 uAuge; varying vec4 vD; varying float vF; varying vec2 vW; void main() { vD = aDat; vW = position.xz; vF = 1. - smoothstep(190., 250., distance(position, uAuge)); gl_Position = vF <= 0. ? vec4(2., 2., 2., 1.) : projectionMatrix * viewMatrix * vec4(position, 1.); }`,
-      fragmentShader: `uniform float uNacht, uNebel; varying vec4 vD; varying float vF; varying vec2 vW; float h(vec2 p) { return fract(sin(dot(p, vec2(12.98, 78.23))) * 43758.5); }
-        void main() { float r = length(vD.xy), k = 1. - smoothstep(0., 1., r); k = k * k * .75 + k * .12; vec2 z = vW * 5.; vec2 f = abs(fract(z + vec2(floor(z.y) * .5, 0.)) - .5); float korn = mix(.86 + .24 * h(floor(z + vec2(floor(z.y) * .5, 0.))), 1., smoothstep(12., 40., (1. - vF) * 60. + 12.)); korn *= 1. - .22 * smoothstep(.36, .5, max(f.x, f.y));
-          vec3 c = vD.w < .5 ? vec3(1., .66, .33) : vD.w < 1.5 ? vec3(1., .84, .62) : vec3(1., .72, .42); gl_FragColor = vec4(c * k * korn * vD.z * uNacht * vF * .34 * (1. - uNebel * .4), 1.); }` });
+      fragmentShader: `uniform float uNacht, uNebel; uniform vec3 uEcht[4]; varying vec4 vD; varying float vF; varying vec2 vW; float h(vec2 p) { return fract(sin(dot(p, vec2(12.98, 78.23))) * 43758.5); } float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + 1.), f.x), f.y); }
+        void main() { float r = length(vD.xy), k = 1. - smoothstep(0., 1., r); k = k * k * .75 + k * .12; float korn = .93 + .14 * n(vW * 1.7);
+          for (int i = 0; i < 4; i++) k *= 1. - .62 * uEcht[i].z * (1. - smoothstep(5., 11., distance(vW, uEcht[i].xy))); // hier leuchtet schon ein echtes Licht
+          vec3 c = vD.w < .5 ? vec3(1., .66, .33) : vD.w < 1.5 ? vec3(1., .84, .62) : vec3(1., .72, .42); gl_FragColor = vec4(c * k * korn * vD.z * uNacht * vF * .32 * (1. - uNebel * .4), 1.); }` });
     this.kreise = new THREE.Mesh(geo, m); this.kreise.frustumCulled = false; this.kreise.renderOrder = 3; this.kreise.visible = false; this.kreise.name = 'lichtkreise'; gruppe.add(this.kreise);
     // echte Lichter: feste Zahl, damit sich kein Material neu übersetzen muss
     const n = [0, 3, 4][ctx.quality] ?? 3; this.echt = Array.from({ length: n }, () => { const l = new THREE.PointLight('#ffb866', 0, 17, 1.7); l.position.set(0, -200, 0); l.userData = { an: null, k: 0 }; gruppe.add(l); return l; });
@@ -45,19 +46,23 @@ export class Lichter {
     if (!this.echt.length) return; if (an && (this.t = (this.t ?? 0) - real) < 0) { // nächste Laternen suchen
       this.t = .25; const p = spieler, D = []; for (const L of nah) { if (L.t === 'girlande') continue; const d = (L.x - p.x) ** 2 + (L.z - p.z) ** 2; if (d < 900) D.push([d, L]); } D.sort((a, b) => a[0] - b[0]); const soll = D.slice(0, this.echt.length).map((q) => q[1]), rest = new Set(soll); for (const l of this.echt) if (l.userData.an) { rest.has(l.userData.an) ? rest.delete(l.userData.an) : l.userData.geht = true; } this.warte = [...rest];
     }
-    for (const l of this.echt) { const d = l.userData; if (!an) { d.an = null; l.intensity = 0; d.k = 0; continue; } if (d.geht || !d.an) { d.k = Math.max(0, d.k - real * 3); if (d.k === 0) { d.geht = false; d.an = this.warte?.shift() ?? null; if (d.an) { kopf(d.an, l.position); l.position.y -= .25; l.color.copy(FARBE[TYPEN[d.an.t].licht.art]); l.distance = d.an.t === 'mast' ? 22 : 17; } } } else d.k = Math.min(1, d.k + real * 3); l.intensity = d.k * u.uNacht.value * (d.an?.t === 'mast' ? 46 : 24); }
+    for (const l of this.echt) { const d = l.userData; if (!an) { d.an = null; l.intensity = 0; d.k = 0; continue; } if (d.geht || !d.an) { d.k = Math.max(0, d.k - real * 3); if (d.k === 0) { d.geht = false; d.an = this.warte?.shift() ?? null; if (d.an) { kopf(d.an, l.position); l.position.y -= .25; l.color.copy(FARBE[TYPEN[d.an.t].licht.art]); l.distance = d.an.t === 'mast' ? 22 : 17; } } } else d.k = Math.min(1, d.k + real * 3); l.intensity = d.k * u.uNacht.value * (d.an?.t === 'mast' ? 46 : 24); u.uEcht.value[this.echt.indexOf(l)].set(l.position.x, l.position.z, d.an ? d.k : 0); }
   }
 }
 
-/** fließendes Wasser der Bäche: ein gemeinsames Material, u = längs in Metern (Fließrichtung), v = quer 0..1 */
-export function bachwasser(uZeit) {
-  const m = new THREE.MeshStandardMaterial({ color: '#46503f', roughness: .2, metalness: .05 }); m.customProgramCacheKey = () => 'bachwasser';
-  m.onBeforeCompile = (s) => { s.uniforms.uZeit = uZeit; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aFl; varying vec2 vFl;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFl = aFl;');
+/** Bachrinne: ein Band in Straßenhöhe, das im Fragment in die Tiefe schaut (Steinwände .5 m, darunter fließendes Wasser). aFl = (Meter längs, Meter quer zur Mitte), aRi = Fließrichtung (x,z) */
+export function bachwasser(uZeit, breite) {
+  const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .2, metalness: 0 }); m.customProgramCacheKey = () => 'bachwasser2';
+  m.onBeforeCompile = (s) => { s.uniforms.uZeit = uZeit; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aFl, aRi; varying vec2 vFl, vRi; varying vec3 vWo;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFl = aFl; vRi = aRi; vWo = (modelMatrix * vec4(position, 1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec2 vFl; uniform float uZeit; float bh(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); } float bn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(bh(i), bh(i + vec2(1., 0.)), f.x), mix(bh(i + vec2(0., 1.)), bh(i + 1.), f.x), f.y); }
-      float bw(vec2 p) { return bn(vec2(p.x * 2.2 - uZeit * 1.5, p.y * 3.4)) * .6 + bn(vec2(p.x * 6. - uZeit * 2.6, p.y * 7. + uZeit * .3)) * .4; }`)
-      .replace('#include <map_fragment>', `#include <map_fragment>
-      { float r = abs(vFl.y - .5) * 2., st = bn(vec2(vFl.x * 5., vFl.y * 5.)), w = bw(vFl); diffuseColor.rgb = mix(diffuseColor.rgb * (.55 + .8 * st), diffuseColor.rgb * .35, smoothstep(.55, 1., r)); diffuseColor.rgb += vec3(.36, .4, .37) * smoothstep(.74, .86, w) * .4; }`)
-      .replace('#include <normal_fragment_maps>', `{ float e = .06, a = bw(vFl), b = bw(vFl + vec2(e, 0.)), c = bw(vFl + vec2(0., e)); normal = normalize(normal + (viewMatrix * vec4((a - b) * .7, 0., (a - c) * .7, 0.)).xyz); }`); };
+      varying vec2 vFl, vRi; varying vec3 vWo; uniform float uZeit; const float HB = ${(breite / 2).toFixed(3)}, TIEF = .5; float bh(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); } float bn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(bh(i), bh(i + vec2(1., 0.)), f.x), mix(bh(i + vec2(0., 1.)), bh(i + 1.), f.x), f.y); }
+      float bw(vec2 p) { return bn(vec2(p.x * 1.6 - uZeit * 1.1, p.y * 3.)) * .6 + bn(vec2(p.x * 4.4 - uZeit * 2.1, p.y * 6. + uZeit * .2)) * .4; }`)
+      .replace('#include <map_fragment>', `
+      vec2 bT = normalize(vRi), bQ = vec2(-bT.y, bT.x); vec3 bR = normalize(vWo - cameraPosition), bN = vec3(0., 1., 0.); float bA = dot(bR.xz, bT), bC = dot(bR.xz, bQ), bD = max(-bR.y, .015), bt = TIEF / bD, bv = vFl.y + bC * bt, bRau = .16; vec2 bp;
+      if (abs(bv) < HB) { bp = vec2(vFl.x + bA * bt, bv); float st = bn(bp * 5.), kies = bn(bp * 13.), rand = smoothstep(HB, HB - .22, abs(bv)), w = bw(bp); diffuseColor.rgb = mix(vec3(.028, .034, .024), vec3(.115, .115, .075), st * .7 + kies * .3) * mix(.4, 1., rand); diffuseColor.rgb += vec3(.2, .23, .2) * smoothstep(.72, .86, w) * .5 * rand;
+        float e = .05, b1 = bw(bp + vec2(e, 0.)), b2 = bw(bp + vec2(0., e)); vec2 g = (vec2(w - b1, w - b2)) * .9; bN = normalize(vec3(bT.x * g.x + bQ.x * g.y, 1., bT.y * g.x + bQ.y * g.y)); }
+      else { float se = sign(bC), tt = (se * HB - vFl.y) / bC, y = tt * bD; bp = vec2(vFl.x + bA * tt, y); vec2 q = vec2(bp.x * 1.7 + floor(y / .17) * .5, y / .17), f = abs(fract(q) - .5); float fuge = smoothstep(.5, .4, f.y) * smoothstep(.5, .47, f.x); vec3 stein = mix(vec3(.3, .27, .2), vec3(.4, .36, .28), bh(floor(q))) * (.75 + .4 * bn(bp * 9.)) * mix(.45, 1., fuge); stein = mix(stein, vec3(.075, .1, .04), smoothstep(.22, .5, y + (bn(bp * 6.) - .5) * .2) * .8); diffuseColor.rgb = stein * mix(1., .4, y / TIEF); bN = normalize(vec3(-bQ.x * se, .55, -bQ.y * se)); bRau = .9; }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = bRau;')
+      .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(bN, 0.)).xyz);'); };
   return m;
 }

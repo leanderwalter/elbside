@@ -68,10 +68,11 @@ export const TIEFEN = ['Flach', 'Mitte', 'Grund'];
 export const SELTEN = ['', 'häufig', 'gern gesehen', 'begehrt', 'selten', 'sehr selten', 'Legende'];
 const SPRUECHE = {
   start: ['Morgen. Setz dich. Red nicht. Wirf.', 'Halb sieben und schon wach. Respekt. Oder Schlafstörung.', 'Die Elbe dampft. Heißt: Sie hat Appetit.', 'Nu, da bist du ja. Der Fisch war schon da.'],
+  winter: ['Winter und kein Eis. Ich stell keine Fragen. Wirf.', 'Um die Jahreszeit beißt nur, wer nicht schlafen kann. Quappen und Rentner.'],
   lesen: ['Ringe heißt flach. Schatten heißt Mitte. Blasen heißt Grund. Der Rest ist Geduld.'],
   zupfer: ['Noch nicht … der zupft nur … warte …', 'Ruhig. Erst wenn die Pose wirklich weg ist.'],
   warten: ['Angeln ist Rumsitzen mit Ausrede.', 'Die Fische sehen dich. Die lachen.', '1978 hat hier einer einen Zander gefangen, so lang. Der eine war ich.', 'Meine Frau sagt, ich red zu viel. Den Fischen ist das egal.', 'Schön ruhig hier. Bis du kamst. War ein Spaß. War keiner.', 'Der Zug auf der Brücke hat Verspätung. Der Fisch auch.', 'Früher war mehr Fisch. Früher war aber auch mehr früher.', 'Zieh die Pose mal ein Stück. Würmer, die liegen, sind verdächtig.'],
-  leer: ['Da ist nix. Da war auch 1978 nix.', 'Freies Wasser. Sehr frei. Wirf dahin, wo was wackelt.'],
+  leer: ['Heute beißt nischt. Gestern ooch nich. Morgen sieht’s jut aus.', 'Da ist nix. Da war auch 1978 nix.', 'Freies Wasser. Sehr frei. Wirf dahin, wo was wackelt.'],
   kopf: ['Genau auf den Kopf. Der hat jetzt Migräne und du keinen Fisch.', 'Neben den Fisch, nicht auf den Fisch.'],
   frueh: ['Zu früh. Der hat nur höflich gefragt.', 'Das war ein Zupfer, kein Vertrag.', 'Geduld. Die Elbe läuft morgen auch noch.', 'Warte, bis die Pose weg ist. Weg heißt weg.'],
   spaet: ['Zu spät. Der frühstückt jetzt woanders.', 'Wurm weg, Fisch weg. Alle satt außer dir.', 'Da hätteste ziehen müssen. Hättste, hättste, Angelkette.'],
@@ -83,7 +84,7 @@ const SPRUECHE = {
   hindernis: ['Der will nach Hause! Halt gegen!', 'Nicht in den Kram lassen, da kommt der nie wieder raus!'],
   klein: ['Den nimmt nicht mal die Katze.', 'Für die Suppe zu klein, fürs Herz genau richtig.', 'Der ist noch in der Ausbildung.'],
   gut: ['Nu, das ist ein Fisch.', 'Sauber. Hätt ich genauso gemacht. Nur schneller.', 'Schönes Tier. Der Fisch auch.', 'Weitermachen. Nicht grinsen, das merken die.'],
-  gross: ['Mensch, Kinder! Das ist kein Fisch, das ist ein Mitbewohner.', 'Den erzählst du noch deinen Enkeln. Mit zehn Zentimetern extra.', 'Mach mal ein Foto. Mir glaubt ja keiner mehr.'],
+  gross: ['Mensch, Kinder! Das ist kein Fisch, das ist ein Mitbewohner.', 'Den erzählst du noch deinen Enkeln. Mit zehn Zentimetern extra.', 'Mach mal ein Foto. Mir glaubt ja keiner mehr.', 'Meiner war so jroß. Nee, warte. So.'],
   muell: ['Auch ein Fang. Die Elbe sagt danke.', 'Kein Fisch, aber wehrt sich weniger.', 'Leg’s zu den anderen. Wir machen ein Museum auf.'],
   neu: ['Kommt ins Fangbuch. Ordentlich schreiben.'],
   koeder: ['Toter Köderfisch an den Haken. Jetzt kommen die mit Zähnen.', 'Klein gegen groß tauschen. So fing die Hanse auch an.'],
@@ -105,6 +106,6 @@ export function sprecher() {
 export const jahreszeit = (monat) => monat <= 2 || monat === 12 ? 0 : monat <= 5 ? 1 : monat <= 8 ? 2 : 3;
 export const gewicht = (f, cm) => f.k * cm ** 3 / 1e5;
 /** Punkte: Seltenheit plus Gewicht */
-export const punkte = (f, kg) => Math.round(([0, 10, 20, 45, 90, 180, 500][f.sel] + 10 * kg ** .8) / (f.sel === 6 ? 10 : 1)) * (f.sel === 6 ? 10 : 1);
+export const punkte = (f, kg) => f.sel === 6 ? 650 + Math.round((kg - 90) / 5) * 10 : Math.round([0, 20, 32, 60, 110, 200][f.sel] + 10 * kg ** .8);
 export const kgText = (kg) => kg < 1 ? `${Math.max(10, Math.round(kg * 100) * 10)} g` : `${kg.toFixed(1).replace('.', ',')} kg`;
 export const byId = Object.fromEntries([...FISCHE, ...MUELL].map((f) => [f.id, f]));

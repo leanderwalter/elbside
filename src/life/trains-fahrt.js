@@ -7,14 +7,14 @@ const LOOK = ['alltag', 'alltag', 'alltag', 'tourist', 'anzug', 'student', 'oma'
 
 export class Fahrt {
   constructor(sys) {
-    this.sys = sys; this.ctx = sys.ctx; /** {zug, car, art: 'innen'|'dach', sitz} oder null */ this.an = null; this.koerper = new Map(); this.leute = []; this.bereit = new Map(); this.wahl = null; this.not = null; this.takt = 0; this.schub = 0; this.blick = 'innen';
+    this.sys = sys; this.ctx = sys.ctx; /** {zug, car, art: 'innen'|'dach', sitz} oder null */ this.an = null; this.koerper = new Map(); this.leute = []; this.geschubst = []; this.bereit = new Map(); this.wahl = null; this.not = null; this.takt = 0; this.schub = 0; this.blick = 'innen';
     const it = this.it = { x: 0, z: 0, r: 3, prio: .55, label: () => this.wahl?.label ?? '', enabled: () => !!this.wahl, action: () => this.wahl?.tu() }, nb = this.nb = { x: 0, z: 0, r: 3, prio: .5, key: 'talk', label: () => this.not?.label ?? '', enabled: () => !!this.not, action: () => this.not?.tu() }; this.ctx.interact?.add(it); this.ctx.interact?.add(nb);
   }
 
   // --- Ein- und Aussteigen ---
   steigEin(car, art = 'innen', lokal = null) {
     const p = this.ctx.player; if (!car || !p?.pos || art === 'innen' && !car.innen) return false; if (p.vehicle) p.exit?.(true, true); if (this.an) this.steigAus(true, true); const L = lokal ?? V.set(0, art === 'dach' ? car.roofY : car.m.bodenY, art === 'dach' ? car.m.daecher ? (car.m.daecher[0][0] + car.m.daecher[0][1]) / 2 : 0 : car.m.tueren[0].z).clone(), zug = car.zug;
-    this.koerperWeg(car); this.an = { zug, car, art, sitz: null, h: car.heading, L: L.clone(), frisch: true, seit: this.sys.zeit }; car.ly = art === 'innen' ? car.flaeche(L.x, L.y, L.z).y : 0; if (!lokal) { p.pos.copy(car.toWorld(U.copy(L))); p.vel?.set(0, 0, 0); } p.platform = art === 'dach' ? car.aufDach : car.innen; p.pObj = null; p.grounded = true; p.deckY = p.pos.y;
+    this.koerperWeg(car); this.an = { zug, car, art, sitz: null, h: car.heading, L: L.clone(), frisch: true, seit: this.sys.zeit }; car.ly = art === 'innen' ? car.flaeche(L.x, L.y, L.z).y : 0; p.pos.copy(car.toWorld(U.copy(L))); if (!lokal) p.vel?.set(0, 0, 0); p.platform = art === 'dach' ? car.aufDach : car.innen; p.pObj = null; p.grounded = true; p.deckY = p.pos.y;
     if (art === 'innen') { this.blick = 'innen'; this.kamera(true); this.ctx.ui.toast?.({ de: `${zug.nr} nach ${zug.ziel.name}. [C] Ansicht` }); this.naechst = this.sys.zeit + 4; } this.ctx.bus.emit('train:board', { train: zug, car, art }); return true;
   }
   steigAus(zwang = false, still = false) {
@@ -41,8 +41,9 @@ export class Fahrt {
     const p = this.ctx.player, a = this.an; if (!p?.pos) return;
     if (a) {
       if (p.platform !== a.car.aufDach && p.platform !== a.car.innen && !a.sitz) { this.an = null; if (a.art === 'innen') this.kamera(false); this.ctx.bus.emit('train:leave', { train: a.zug, car: a.car }); return; }
-      if (a.sitz) return; const L = a.L.copy(p.pos); a.car.toLocal(L);
-      if (a.art === 'innen') { const c = a.car, f = c.flaeche(L.x, c.ly, L.z); if (f.tuer && Math.abs(L.x) > 1.5) { this.steigAus(); return; } c.ly = f.y; L.set(f.x, f.y, f.z); p.grounded = true; if (p.vel) p.vel.y = 0; p.pos.copy(c.toWorld(V.copy(L))); }
+      if (a.sitz || a.frisch) return; const L = a.L.copy(p.pos); // frisch: Platz im Wagen steht fest, nach() setzt die Figur dorthin
+      a.car.toLocal(L);
+      if (a.art === 'innen') { const c = a.car, f = c.flaeche(L.x, c.ly, L.z); if (f.tuer && Math.abs(L.x) > 1.5) { this.steigAus(); return; } if (!f.tuer) c.vorbei(L, f, (this.ctx.time.dt ?? .016) * 1.9); c.ly = f.y; L.set(f.x, f.y, f.z); p.grounded = true; if (p.vel) p.vel.y = 0; p.pos.copy(c.toWorld(V.copy(L))); }
       else if (Math.abs(L.z) > a.car.length / 2) { const c = a.car, n = a.zug.cars[c.index + (L.z > 0 ? 1 : -1) * (c.dreh ? -1 : 1)]; if (n) { this.koerperWeg(n); a.car = n; p.platform = n.aufDach; p.pObj = null; a.frisch = true; a.h = n.heading; a.L.copy(p.pos); n.toLocal(a.L); } }
       return;
     }
@@ -58,13 +59,13 @@ export class Fahrt {
       a.frisch = false; if (cam) cam.yaw = wrap((cam.yaw ?? 0) + wrap(c.heading - a.h)); a.h = c.heading; if (a.art === 'dach') this.bruecke(p, a); else this.reise(a);
       if (a.zug.weg.len - a.zug.s + c.ab < 230 && !(a.zug.temp && this.ctx.minigames?.active)) this.endstation(a);
     }
-    this.koerperNeu(p); if ((this.takt -= dt) < 0) { this.takt = .12; this.waehle(p); this.warten(); } this.fahrzeuge(); if (!a) this.wind(p, dt); this.gefahr(p); this.gehen(dt);
+    this.koerperNeu(p); if ((this.takt -= dt) < 0) { this.takt = .12; this.waehle(p); this.warten(); } this.fahrzeuge(dt); if (!a) this.wind(p, dt); this.gefahr(p); this.gehen(dt);
   }
   /** Durchsagen und Schaffner während der Fahrt */
-  reise(a) { const z = a.zug, t = this.sys.zeit; if (this.naechst && t > this.naechst && z.state !== 'halt') { this.naechst = 0; this.naechsterHalt(z); } if (z.v > 15 && t - a.seit > 28 && !a.kontrolle) { a.kontrolle = true; this.ctx.ui.subtitle?.({ de: 'Zugbegleiterin' }, pick(TEXTE.schaffner), 3600); this.ctx.audio.play('door', { vol: .3 }); } }
+  reise(a) { const z = a.zug, t = this.sys.zeit; if (this.naechst && t > this.naechst && z.state !== 'halt') { this.naechst = 0; this.naechsterHalt(z); } if (z.v > 15 && t - a.seit > 28 && !a.kontrolle) { a.kontrolle = true; this.sys.untertitel({ de: 'Zugbegleiterin' }, pick(TEXTE.schaffner), 3600); this.ctx.audio.play('door', { vol: .3 }); } }
   naechsterHalt(z) { this.naechst = 0; const h = z.next; if (this.an?.zug !== z || this.an.art !== 'innen') return; this.sys.redet = 0; this.sys.ansage(h ? TEXTE.halte[h.kurz] ?? TEXTE.halt[0] : TEXTE.letzte, null, { h: h?.name ?? '', r: h?.side < 0 ? 'links' : 'rechts' }); }
   bruecke(p, a) { // im Sprung unter einer Brücke durch: keine gute Idee
-    if (a.zug.v < 6) return; const y = p.pos.y; if (p.grounded) { if (!a.gemeckert && this.sys.zeit - a.seit > 6) { a.gemeckert = true; this.ctx.ui.subtitle?.({ de: 'Lokführer' }, pick(TEXTE.dach), 3200); this.sys.hupe(a.zug, .9); } return; } for (const c of this.ctx.world.near(p.pos.x, p.pos.z, .4)) if (c.kind === 'bridge') { const o = (c.top?.(p.pos.x, p.pos.z) ?? c.y1) - 1.2; if (o > y + .4 && o < y + 1.75) { const v = a.car.velocity; this.steigAus(true, true); p.launch?.(v.x * .3, 2, v.z * .3); p.ragdoll?.(2); this.ctx.cam.shake?.(.8); this.ctx.audio.play('thud', { pos: p.pos, vol: 1 }); this.ctx.ui.toast?.({ de: 'Brücke. Immer diese Brücken.' }); return; } }
+    if (a.zug.v < 6) return; const y = p.pos.y; if (p.grounded) { if (!a.gemeckert && this.sys.zeit - a.seit > 6) { a.gemeckert = true; this.sys.untertitel({ de: 'Lokführer' }, pick(TEXTE.dach), 3200); this.sys.hupe(a.zug, .9); } return; } for (const c of this.ctx.world.near(p.pos.x, p.pos.z, .4)) if (c.kind === 'bridge') { const o = (c.top?.(p.pos.x, p.pos.z) ?? c.y1) - 1.2; if (o > y + .4 && o < y + 1.75) { const v = a.car.velocity; this.steigAus(true, true); p.launch?.(v.x * .3, 2, v.z * .3); p.ragdoll?.(2); this.ctx.cam.shake?.(.8); this.ctx.audio.play('thud', { pos: p.pos, vol: 1 }); this.ctx.ui.toast?.({ de: 'Brücke. Immer diese Brücken.' }); return; } }
   }
   async endstation(a) { // Kartenrand: zurück zum letzten Halt
     if (this.endet) return; this.endet = true; const { ui, player: p } = this.ctx, T = a.zug.T, S = T.stops.at(-1) ?? this.sys.tracks[0].stops[0]; await ui.fade?.(true, 350); const x = S?.platform.x ?? p.pos.x, z = S?.platform.z ?? p.pos.z, y = S?.platform.y; if (this.an) this.steigAus(true, true); p.teleport?.(x, z, 0, y); await ui.fade?.(false, 400); ui.toast?.({ de: `Eingeschlafen, umgedreht, zurückgebracht: ${S?.name ?? 'Wittenberg'}.` }); this.endet = false; }
@@ -75,7 +76,7 @@ export class Fahrt {
     if (a) {
       set(this.it, p.pos.x, 0, p.pos.z); set(this.nb, p.pos.x, 0, p.pos.z); if (a.sitz) return; const c = a.car, L = a.L, z = a.zug;
       if (a.art === 'dach') { if (z.v < 4) this.wahl = { label: { de: 'Runterklettern' }, tu: () => { this.steigAus(true, true); const s = L.x < 0 ? -1 : 1; V.set(s * (c.width / 2 + .7), 0, L.z); c.toWorld(V); const g = this.ctx.world.ground(V.x, V.z, c.object3d.position.y + 1, .6); p.teleport?.(V.x, V.z, p.heading, g.y); } }; return; }
-      const T = c.m.tueren.find((t) => Math.abs(t.z - L.z) < 1.15 && Math.abs(L.y - c.m.bodenY) < .4); if (T) { const s = c.tuerOffen(1) > .5 ? 1 : c.tuerOffen(-1) > .5 ? -1 : 0; if (s) { this.wahl = { label: { de: 'Aussteigen' }, tu: () => { V.set(s * 2.5, 0, T.z); c.toWorld(V); const g = this.ctx.world.ground(V.x, V.z, c.object3d.position.y + 1.2, .6); this.steigAus(true, true); p.teleport?.(V.x, V.z, wrap(c.heading - s * Math.PI / 2), g.y); } }; return; } if (z.v > 3 && !z.fest) this.not = { label: { de: 'Notbremse ziehen (30 €)' }, tu: () => { z.notbremse = true; z.offen = 'beide'; this.not = null; this.ctx.save?.addMoney?.(-30, 'notbremse'); this.ctx.audio.play('zug-bremse', { vol: .8, dauer: 5 }); this.ctx.cam.shake?.(.6); setTimeout(() => this.ctx.ui.subtitle?.({ de: 'Zugbegleiterin' }, pick(TEXTE.notbremse), 3600), 2500); this.ctx.bus.emit('train:brake', { train: z }); } }; }
+      const T = c.m.tueren.find((t) => Math.abs(t.z - L.z) < 1.15 && Math.abs(L.y - c.m.bodenY) < .4); if (T) { const s = c.tuerOffen(1) > .5 ? 1 : c.tuerOffen(-1) > .5 ? -1 : 0; if (s) { this.wahl = { label: { de: 'Aussteigen' }, tu: () => { V.set(s * 2.5, 0, T.z); c.toWorld(V); const g = this.ctx.world.ground(V.x, V.z, c.object3d.position.y + 1.2, .6); this.steigAus(true, true); p.teleport?.(V.x, V.z, wrap(c.heading - s * Math.PI / 2), g.y); } }; return; } if (z.v > 3 && !z.fest) this.not = { label: { de: 'Notbremse ziehen (30 €)' }, tu: () => { z.notbremse = true; z.offen = 'beide'; this.not = null; this.ctx.save?.addMoney?.(-30, 'notbremse'); this.ctx.audio.play('zug-bremse', { vol: .8, dauer: 5 }); this.ctx.cam.shake?.(.6); setTimeout(() => this.sys.untertitel({ de: 'Zugbegleiterin' }, pick(TEXTE.notbremse), 3600), 2500); this.ctx.bus.emit('train:brake', { train: z }); } }; }
       let b = null, m = .95; for (const s of c.m.plaetze) { if (Math.abs(s[1] - L.y) > .4) continue; const d = Math.hypot(s[0] - L.x, s[2] - L.z); if (d < m) { m = d; b = s; } } if (b) this.wahl = { label: { de: 'Hinsetzen' }, tu: () => this.setzen(b) }; return;
     }
     if (p.mode !== 'foot' || p.locked) return; const n = this.sys.nearest(p.pos.x, p.pos.z, 20); if (!n) return; const z = n.train; if (z.v > 3) return;
@@ -102,11 +103,12 @@ export class Fahrt {
   }
 
   // --- Zusammenstöße ---
-  fahrzeuge() {
+  fahrzeuge(dt) {
+    for (let i = this.geschubst.length - 1; i >= 0; i--) { const g = this.geschubst[i], v = g.v.vel; if ((g.t -= dt) < 0 || !v) { this.geschubst.splice(i, 1); continue; } const k = Math.exp(-dt * .75); v.x *= k; v.z *= k; } // nach dem Schubs: schlittert aus statt bis Dessau
     const { vehicles, bus, player: p, cam, audio } = this.ctx; for (const v of vehicles?.list ?? []) { if (!v.pos || !v.dims || v.zugT > this.sys.zeit) continue;
       for (const z of this.sys.list) { if ((z.nahD ?? 1e9) > 450) continue; for (const c of z.cars) { const o = c.object3d.position; if (Math.abs(o.x - v.pos.x) > 20 || Math.abs(o.z - v.pos.z) > 20) continue; V.copy(v.pos); c.toLocal(V); const dh = v.heading - c.heading, a = Math.abs(Math.cos(dh)), b = Math.abs(Math.sin(dh)), rx = a * v.dims.w / 2 + b * v.dims.l / 2, rz = b * v.dims.w / 2 + a * v.dims.l / 2, ox = c.width / 2 + rx - Math.abs(V.x), oz = c.length / 2 + rz - Math.abs(V.z); if (ox <= .05 || oz <= 0 || V.y > c.roofY - .4 || V.y + v.dims.h < .3) continue;
           const zz = z.v, f = c.dreh ? -1 : 1, vorn = c.index === 0 && V.z * f < -c.length / 2 + 2.5, hx = c.velocity.x, hz = c.velocity.z; if (zz < 1.5) continue; const s = V.x < 0 ? -1 : 1, nx = Math.cos(c.heading) * s, nz = -Math.sin(c.heading) * s, l = zz || 1, ex = hx / l, ez = hz / l; v.zugT = this.sys.zeit + (vorn ? .35 : .12); if (v.kinematic) { v.kinematic = false; v.knocked = 6; bus.emit('vehicle:knocked', { v }); } v.wake?.();
-          const seit = 2.5 + Math.min(9, zz * .2), vor = vorn ? zz * 1.12 + 2 : zz * .45; v.vel.set(ex * vor + nx * seit * (vorn ? 1 : 1.3), vorn ? 3 + Math.min(7, zz * .14) : 1.6, ez * vor + nz * seit * (vorn ? 1 : 1.3)); if (vorn) { v.pos.x += ex * Math.min(1.2, oz); v.pos.z += ez * Math.min(1.2, oz); v.pos.y += .25; } else { v.pos.x += nx * (ox + .1); v.pos.z += nz * (ox + .1); } v.w?.set((Math.random() - .5) * 5, s * (2 + zz * .06) * (Math.random() < .5 ? 1 : -1), (Math.random() - .5) * 6);
+          const seit = 2.5 + Math.min(13, zz * .25), vor = vorn ? Math.min(zz * 1.12 + 2, 20 + zz * .3) : Math.min(16, zz * .45); if (!this.geschubst.some((g) => g.v === v)) this.geschubst.push({ v, t: 4 }); v.vel.set(ex * vor + nx * seit * (vorn ? 1 : 1.3), vorn ? 3 + Math.min(7, zz * .14) : 1.6, ez * vor + nz * seit * (vorn ? 1 : 1.3)); if (vorn) { v.pos.x += ex * Math.min(1.2, oz); v.pos.z += ez * Math.min(1.2, oz); v.pos.y += .25; } else { v.pos.x += nx * (ox + .1); v.pos.z += nz * (ox + .1); } v.w?.set((Math.random() - .5) * 5, s * (2 + zz * .06) * (Math.random() < .5 ? 1 : -1), (Math.random() - .5) * 6);
           const kraft = Math.min(16, 3 + zz * .4); if (v._crash) v._crash(kraft, v.pos.x, v.pos.y + .7, v.pos.z, null, null); else { audio.play('crash', { pos: v.pos, vol: 1 }); bus.emit('vehicle:crash', { v, force: kraft }); } bus.emit('train:hit', { train: z, car: c, v }); this.sys.hupe(z); if (v === p?.vehicle) { cam.shake?.(1); if (vorn) this.ctx.ui.toast?.(pick(TEXTE.getroffen)); } break; } if (v.zugT > this.sys.zeit) break; } }
   }
   /** Ereignis player:hit von der Spielfigur: war es ein Zug, dann mit Schwung */

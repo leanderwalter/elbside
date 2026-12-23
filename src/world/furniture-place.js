@@ -10,8 +10,8 @@ export const altstadt = (x, z) => x > -440 && x < 700 && z > -250 && z < 250 + M
 const RAD = [[200, 72, 52], [58, 112, 138], [60, 66, 70], [98, 136, 92], [214, 170, 74], [226, 224, 214]], TONNE = [[62, 66, 68], [62, 66, 68], [52, 96, 148], [226, 186, 52], [112, 80, 52]], SCHIRM = [[176, 74, 58], [92, 124, 86], [196, 152, 72], [74, 104, 128], [150, 84, 100]], STUHL = [[176, 128, 84], [120, 140, 118], [196, 92, 70], [104, 128, 146], [214, 206, 186]], BLUMEN = [[255, 255, 255], [255, 236, 226], [244, 240, 255]];
 const LITFASS = [[29, 28], [-66, -58], [156, 44], [338, 122], [-342, -14], [86, -84], [-140, -196], [1172, -88], [612, 178], [-3448, -262], [-2310, 6], [672, 92], [560, -850], [58, -486], [920, -1060]];
 const BUECHER = [[145, 33], [-120, -58], [-3400, -240], [900, -1040]], BAUSTELLEN = [[438, 372, 1], [190, -150, 1], [-560, -330, 0], [820, -640, 1], [-3180, -300, 1]];
-const BAECHE = new Map([['Schlossstraße', 4.3], ['Collegienstraße', 4.3], ['Markt', 4.3]]);
-export const BACH_B = .62;
+/** lichte Breite der Bachrinnen (m) */
+export const BACH_B = 1.0;
 
 export class Planer {
   constructor(ctx) {
@@ -21,24 +21,22 @@ export class Planer {
     for (const [x, z] of LITFASS) put(this.orte, x, z, { k: '_litfass', x, z }); for (const [x, z] of BUECHER) put(this.orte, x, z, { k: '_buecher', x, z }); for (const [x, z, gross] of BAUSTELLEN) put(this.orte, x, z, { k: '_bau', x, z, gross });
     for (const e of w.roads.edges) {
       if (e.br || e.tu) continue; const p = e.p; let last = 0; for (let k = 2; k < p.length; k += 2) { const dx = p[k] - p[k - 2], dz = p[k + 1] - p[k - 1], n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 20)); for (let q = 0; q <= n; q++) { const c = zk(Math.floor((p[k - 2] + dx * q / n) / ZELLE), Math.floor((p[k - 1] + dz * q / n) / ZELLE)); if (c === last) continue; last = c; const l = this.kanten.get(c); if (!l) this.kanten.set(c, [e]); else if (!l.includes(e)) l.push(e); } }
-      const b = e.c === 5 && Math.abs(p[p.length - 2] - p[0]) > Math.abs(p[p.length - 1] - p[1]) * 1.6 && BAECHE.get(w.roads.name(e)); if (b) this._bach(e, b, put);
     }
-    this.put = put; this.geteilt = new Set();
+    this.put = put; this.geteilt = new Set(); for (const r of w.water?.rinnen ?? []) this._bach(r, put);
   }
   /** Grundstücke einer Straße, erst wenn man in die Nähe kommt */
   _teile(e) {
     if (this.geteilt.has(e)) return; this.geteilt.add(e); const w = this.w; if (e.c < 1 || e.c > 4 || e.len < 16) return;
     for (const side of [-1, 1]) { const sw = e.sw === 3 || e.sw === (side > 0 ? 1 : 2), off = e.w / 2 + (sw ? 2.45 : 1.15) + .5; let s = 7 + H2(e.i, side) * 4; for (let k = 0; s < e.len - 9; k++) { const L = 9 + H2(e.i * 31 + k, side + 5) * 9, on = H2(e.i * 17 + k, side + 9) < .46, gap = 2.6 + H2(e.i + k, 77) * 2, m = w.roads.at(e, Math.min(e.len, s + L / 2)); this.put(this.plots, m.x + Math.cos(m.heading) * off * side, m.z - Math.sin(m.heading) * off * side, { e, side, off, s, L: Math.min(L - gap, e.len - 8 - s), gap, k, hecke: on }); s += L; } }
   }
-  /** Bach: Rinnenstücke von 2 m an der Nordseite, Quergassen und Hauseingänge bekommen Platten */
-  _bach(e, off, put) {
-    const w = this.w, m = w.roads.at(e, e.len / 2), nord = Math.sin(m.heading) > 0 ? 1 : -1; // rechts der Fahrtrichtung = (cos h, -sin h); Norden = -z
-    const n = Math.max(1, Math.round(e.len / 2)), P = []; for (let i = 0; i <= n; i++) { const q = w.roads.at(e, e.len * i / n), a = w.roads.at(e, Math.max(0, e.len * i / n - 3)), b = w.roads.at(e, Math.min(e.len, e.len * i / n + 3)), dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1; P.push([q.x - dz / l * off * nord, q.z + dx / l * off * nord]); }
-    this.baeche.push({ e, P, ost: P[n][0] > P[0][0] }); this.bachOrte ??= new Map(); for (let i = 0; i < n; i++) put(this.bachOrte, (P[i][0] + P[i + 1][0]) / 2, (P[i][1] + P[i + 1][1]) / 2, { a: P[i], b: P[i + 1], e, i });
+  /** Rischebach und Trajuhnscher Bach (water.json: rinnen): Stücke von 2 m, alle 14 m eine Granitplatte als Steg */
+  _bach(r, put) {
+    const p = r.p, P = []; let rest = 0; for (let k = 0; k + 5 < p.length; k += 3) { const dx = p[k + 3] - p[k], dz = p[k + 5] - p[k + 2], l = Math.hypot(dx, dz); let s = rest; for (; s < l; s += 2) P.push([p[k] + dx * s / l, p[k + 2] + dz * s / l]); rest = s - l; } P.push([p[p.length - 3], p[p.length - 1]]); if (P[0][0] < P[P.length - 1][0]) P.reverse(); // fließt nach Westen
+    this.bachOrte ??= new Map(); for (let i = 0; i < P.length - 1; i++) put(this.bachOrte, (P[i][0] + P[i + 1][0]) / 2, (P[i][1] + P[i + 1][1]) / 2, { a: P[i], b: P[i + 1], v: P[i - 1], n: P[i + 2], i, ende: i === 0 || i === P.length - 2, s: i * 2 });
   }
   /** Straßenkante, die hier quert (nicht e, keine Fortsetzung von e) */
-  quert(x, z, e, r, h) { let t = 0; this.w.roads.nearest(x, z, 9, (q) => { if (q === e || q.n === e.n && q.n >= 0 || t === 2) return false; const f = q.c <= 6, d = abst(q.p, x, z); if (d > (f ? q.w / 2 + r : .9)) return false; if (h != null) { const p = q.p, m = p.length, a = Math.atan2(p[0] - p[m - 2], p[1] - p[m - 1]); if (Math.abs(Math.sin(a - h)) < .5) return false; } t = Math.max(t, f ? 2 : 1); return false; }); return t; }
-  boden(x, z) { const h = this.w.height(x, z), r = this.ctx.roads?.height?.(x, z); return r != null && isFinite(r) && Math.abs(r - h) < 1.5 ? Math.max(h, r) : this.w.ground(x, z, h + .2, .4).y; }
+  quert(x, z, e, r, h) { let t = 0; this.w.roads.nearest(x, z, 9, (q) => { if (t === 2 || e && (q === e || q.n === e.n && q.n >= 0)) return false; const f = q.c <= 6, d = abst(q.p, x, z); if (d > (f ? q.w / 2 + r : .9)) return false; if (h != null) { const p = q.p, m = p.length, a = Math.atan2(p[0] - p[m - 2], p[1] - p[m - 1]); if (Math.abs(Math.sin(a - h)) < .5) return false; } t = Math.max(t, f ? 2 : 1); return false; }); return t; }
+  boden(x, z) { const h = this.w.height(x, z), r = this.ctx.roads?.height?.(x, z); return r > 0 && r < .5 ? h + r : this.w.ground(x, z, h + .2, .4).y; }
   baufeld(list) { for (const b of list) if (b.x) { const r = [1e9, 1e9, -1e9, -1e9]; for (let i = 0; i < b.pts.length; i += 2) { r[0] = Math.min(r[0], b.pts[i]); r[1] = Math.min(r[1], b.pts[i + 1]); r[2] = Math.max(r[2], b.pts[i]); r[3] = Math.max(r[3], b.pts[i + 1]); } for (let i = Math.floor((r[0] - 4) / ZELLE); i <= Math.floor((r[2] + 4) / ZELLE); i++) for (let j = Math.floor((r[1] - 4) / ZELLE); j <= Math.floor((r[3] + 4) / ZELLE); j++) { const k = zk(i, j); this.xp.has(k) ? this.xp.get(k).push(b.pts) : this.xp.set(k, [b.pts]); } } }
   _xnah(x, z, r) { for (const p of this.xp.get(zk(Math.floor(x / ZELLE), Math.floor(z / ZELLE))) ?? []) { if (pip(p, x, z)) return true; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) { const ex = p[i] - p[j], ez = p[i + 1] - p[j + 1], l = ex * ex + ez * ez || 1, t = Math.max(0, Math.min(1, ((x - p[j]) * ex + (z - p[j + 1]) * ez) / l)); if (Math.hypot(x - p[j] - ex * t, z - p[j + 1] - ez * t) < r) return true; } } return false; }
   /** Ist hier Platz für etwas mit Radius r? o.gasse: freie Mitte in Fußgängerzonen (m), o.weg: darf auf Wegen stehen, o.dicht: Nachbarmöbel egal */
@@ -79,9 +77,10 @@ export class Planer {
   /** Art, Drehung und Größe einer Laterne aus poi.json (auch für die Lichtpunkte der ganzen Stadt) */
   lampe(p) { const e = this.w.roads.nearest(p.x, p.z, 26, (q) => !q.tu)?.edge, rot = p.r ?? 0; if (altstadt(p.x, p.z) && (!e || e.c >= 3 || e.s)) return { t: 'laterne', rot, s: 1 }; if (!e || e.c >= 7) return { t: 'pilz', rot, s: 1 }; if (e.c <= 2) return { t: 'mast', rot, s: 1.3 }; if (H2(e.n + 7, 3) < .3 && e.c >= 3) return { t: 'pilz', rot, s: 1.12 }; return { t: 'mast', rot, s: .92 + (e.i % 3) * .05 }; }
 
-  _bachstueck({ a, b, e, i }, Z, setz) {
-    const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < .2) return; const x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2, rot = Math.atan2(-(b[1] - a[1]), b[0] - a[0]), ya = this.boden(...a), yb = this.boden(...b), q = this.quert(x, z, e, .7, rot + PI / 2), quer = q === 2, platte = q === 1 || !q && i % 8 === 3;
-    setz(quer ? 'bachdeckel' : 'bachrinne', x, z, rot, { y: (ya + yb) / 2, nei: (yb - ya) / L, sx: L / 2, r: .5 }); if (platte) setz('bachplatte', x, z, rot, { y: (ya + yb) / 2, nei: (yb - ya) / L }); this.merke(a[0], a[1], .6, Z); if (!quer) Z.wasser.push([a[0], ya, a[1], b[0], yb, b[1]]);
+  _bachstueck({ a, b, v, n, i, ende, s }, Z, setz) {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < .2) return; const x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2, rot = Math.atan2(-(b[1] - a[1]), b[0] - a[0]), ya = this.boden(...a), yb = this.boden(...b), q = this.quert(x, z, null, .5, rot + PI / 2), platte = q || i % 7 === 3, o = { y: (ya + yb) / 2, nei: (yb - ya) / L, sx: L / 2 };
+    setz('bachrinne', x, z, rot, o); this.merke(x, z, 1.05, Z); Z.wasser.push({ a: [a[0], ya, a[1]], b: [b[0], yb, b[1]], s, va: v ?? a, nb: n ?? b });
+    if (platte) { setz('bachplatte', x, z, rot, o); if (H2(i * 7, 91) < .16) setz('ente', x + .3, z - .1, i, { y: o.y + .16 }); return; } setz('gelaender', x, z, rot, { ...o, art: ende ? 0 : H2(i, 17) < .3 ? 1 : 0 }); const k = Z.koerper.at(-1), A = [a[0], ya, a[1]], E = [b[0], yb, b[1]]; if (k?.bach === i - 1) { k.b = E; k.bach = i; k.y1 = Math.max(k.y1, yb + .95); } else Z.koerper.push({ a: A, b: E, y0: ya - .5, y1: Math.max(ya, yb) + .95, d: 1.46, bach: i });
   }
   _bench(p, Z) { const alt = altstadt(p.x, p.z), y = this.boden(p.x, p.z); if (this._xnah(p.x, p.z, .5) || !this.frei(p.x, p.z, .55, { weg: 1, gasse: 1.4, haus: 0, rand: -.2 })) return; this.setz(alt ? 'bankAlt' : 'bank', p.x, p.z, p.r ?? 0, { r: .9 }); Z.sitze.push({ x: p.x, y, z: p.z, r: p.r ?? 0 }); if (this.H(p.x, p.z) < .55) { const c = Math.cos(p.r ?? 0), s = Math.sin(p.r ?? 0); this.wenn(alt ? 'eimer' : 'eimerPfahl', p.x + c * 1.5, p.z - s * 1.5, p.r ?? 0, .3, { weg: 1, gasse: 1.4 }); } }
   _bin(p) { this.wenn(altstadt(p.x, p.z) ? 'eimer' : 'eimerPfahl', p.x, p.z, p.r ?? 0, .28, { weg: 1, gasse: 1.4 }); }

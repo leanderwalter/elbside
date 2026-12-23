@@ -35,8 +35,13 @@ export class Wagen {
   }
   /** nächster begehbarer Punkt innen zu (x,y,z) in Wagenmaßen; tuer: ±1 wenn in der offenen Tür */
   flaeche(x, y, z) {
-    const o = this.pf; let b = 1e9; o.tuer = 0; const t = (r, k) => { const X = clamp(x, r[0], r[1]), Z = clamp(z, r[2], r[3]), Y = hoehe(r, Z), h = Math.abs(Y - y); if (h > .75) return; const d = (X - x) ** 2 + (Z - z) ** 2 + h * h * .05; if (d < b - 1e-9) { b = d; o.x = X; o.y = Y; o.z = Z; o.tuer = k; } }; o.x = x; o.y = y; o.z = z;
+    const o = this.pf; let b = 1e9; o.tuer = 0; const t = (r, k) => { const X = clamp(x, r[0], r[1]), Z = clamp(z, r[2], r[3]), Y = hoehe(r, Z), h = Math.abs(Y - y); if (h > .75) return; const d = (X - x) ** 2 + (Z - z) ** 2 + h * h * .05; if (d < b - 1e-9) { b = d; o.x = X; o.y = Y; o.z = Z; o.tuer = k; } }; o.x = x; o.y = y; o.z = z; if (!this.flur) return o;
     for (const r of this.flur) t(r, 0); for (const T of this.m.tueren) for (const s of [-1, 1]) if (this.tuerOffen(s) > .55) t([s < 0 ? -2.3 : .9, s < 0 ? -.9 : 2.3, T.z - .5, T.z + .5, this.m.bodenY], s); return o;
+  }
+  /** an Sitzreihe oder Türrahmen hängen geblieben: seitlich zum nächsten Durchgang schieben. L gewünschter, f erreichter Ort, weg in m */
+  vorbei(L, f, weg) {
+    const d = L.z - f.z; if (Math.abs(d) < .003) return; const Z = f.z + Math.sign(d) * .3; let b = .78, X = 0; for (const r of this.flur) { if (Z < r[2] || Z > r[3] || Math.abs(hoehe(r, Z) - f.y) > .5) continue; const x = clamp(f.x, r[0], r[1]), e = Math.abs(x - f.x); if (e > .001 && e < b) { b = e; X = x; } }
+    if (b < .78) f.x += clamp(X - f.x, -weg, weg);
   }
   /** Öffnung der Türen auf Wagenseite s (±1 = rechts/links im Wagenmaß) 0..1 */
   tuerOffen(s) { return this.extra[s > 0 ? 1 : 0]; }

@@ -31,6 +31,9 @@ export const BLATT = { w: .66, h: .8, nagel: .31 }; // nagel: Nagelpunkt über d
 export const PLAETZE = []; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) PLAETZE.push({ u: (c - 1.5) * .87, v: .53 + r * .88, reihe: r });
 const bogen = (t) => { const a = 1 - t; return [a * a * TUER.hw + 2 * a * t * TUER.hw, a * a * TUER.eck + 2 * a * t * 3.95 + t * t * TUER.first]; };
 
+/** Punkt des Bogens und der um .36 nach außen versetzte: [x, y, X, Y] */
+const rand = (t) => { const p = bogen(t), q = bogen(Math.min(1, t + .01)), o = bogen(Math.max(0, t - .01)), dx = q[0] - o[0], dy = q[1] - o[1], l = Math.hypot(dx, dy); return [p[0] + .03, p[1], t > .99 ? 0 : Math.max(0, p[0] + dy / l * .36), t > .99 ? p[1] + .5 : p[1] - dx / l * .36]; };
+
 function schild(zeilen, w, h, grund = '#2f2a22', farbe = '#f3ead6') {
   const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w); const g = c.getContext('2d'); g.fillStyle = grund; g.fillRect(0, 0, c.width, c.height); g.strokeStyle = farbe; g.lineWidth = 5; g.strokeRect(14, 14, c.width - 28, c.height - 28); g.fillStyle = farbe; g.textAlign = 'center'; g.textBaseline = 'middle';
   let y = 0; const sum = zeilen.reduce((s, z) => s + z[1] * 1.25, 0); y = (c.height - sum) / 2; for (const [t, px, f] of zeilen) { g.font = `${f ?? '700'} ${px}px "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif`; g.fillText(t, c.width / 2, y + px * .62, c.width - 50); y += px * 1.25; }
@@ -55,9 +58,9 @@ export function baueBuehne() {
   d.add('metal', new THREE.CylinderGeometry(.09, .12, .1, 12), '#3a3c40', [0, -.02, 0]); d.fertig(tuer, { wood: { local: true, strength: 1.2 } });
   // Steinrahmen (steht fest, die Tür dreht sich darin)
   for (const s of [1, -1]) { for (let i = 0; i < 6; i++) b.add('sandstone', kiste(rnd(.33, .36), .488, .56), ton('#d2bb95', .07), [s * 2.02, .25 + i * .492, 0]); b.add('sandstone', kiste(.46, .12, .66), '#c4ab82', [s * 2.02, .06, 0]); b.add('sandstone', kiste(.46, .11, .66), '#c4ab82', [s * 2.02, 2.98, 0]);
-    for (let i = 0; i < 7; i++) { const a = bogen(i / 7 + .01), e = bogen((i + 1) / 7 - .01), dx = e[0] - a[0], dy = e[1] - a[1], l = Math.hypot(dx, dy), nx = dy / l, ny = -dx / l; b.add('sandstone', kiste(.34, l * 1.02, .56), ton('#d2bb95', .07), [s * ((a[0] + e[0]) / 2 + nx * .21), (a[1] + e[1]) / 2 + ny * .21 * (ny > 0 ? 1 : -1) * Math.sign(ny || 1), 0], [0, 0, -s * Math.atan2(dx, dy)]); }
+    for (let i = 0; i < 7; i++) { const a = rand(i / 7), e = rand((i + 1) / 7), k = new THREE.Shape([[a[0] - .02, a[1]], [a[2], a[3]], [e[2], e[3]], [e[0] - .02, e[1]]].map(([x, y]) => new THREE.Vector2(s * x, y))); b.add('sandstone', new THREE.ExtrudeGeometry(k, { depth: .56 + (i % 2) * .03, bevelEnabled: false }).translate(0, 0, -.28 - (i % 2) * .015), ton('#d2bb95', .09)); }
     b.add('sandstone', new THREE.ConeGeometry(.13, .62, 4), '#c9b189', [s * 2.02, 3.36, 0], [0, Math.PI / 4, 0]); b.add('sandstone', new THREE.SphereGeometry(.07, 8, 6), '#c9b189', [s * 2.02, 3.7, 0]); }
-  b.add('sandstone', kiste(.36, .42, .6), '#c4ab82', [0, 4.6, 0], [0, 0, 0]); b.add('sandstone', new THREE.ConeGeometry(.16, .5, 4), '#c9b189', [0, 5.02, 0], [0, Math.PI / 4, 0]);
+  b.add('sandstone', kiste(.3, .5, .64), '#c4ab82', [0, 4.6, 0]); b.add('sandstone', new THREE.ConeGeometry(.16, .5, 4), '#c9b189', [0, 5.08, 0], [0, Math.PI / 4, 0]);
   // Podest
   for (let i = 0; i < 9; i++) b.add('wood', kiste(4.96, .05, .3), ton('#a98558', .1), [0, -.026, -.95 + i * .312], [0, 0, 0]);
   b.add('darkwood', kiste(4.9, .75, .05), '#5b4029', [0, -.42, 1.66]); for (const s of [1, -1]) b.add('darkwood', kiste(.05, .75, 2.75), '#5b4029', [s * 2.45, -.42, .28]); for (const s of [1, -1]) b.add('wood', kiste(.5, .17, .5), '#a98558', [s * 2.72, -.27, .55]);
@@ -65,10 +68,10 @@ export function baueBuehne() {
   b.add('metal', new THREE.CylinderGeometry(.15, .115, .26, 16, 1, false), '#8f979c', [-1.86, .13, .62]); for (let i = 0; i < 16; i++) b.add('metal', new THREE.CylinderGeometry(.006, .006, .14, 5), '#c9ced2', [-1.86 + rnd(-.09, .09), .28 + rnd(0, .05), .62 + rnd(-.09, .09)], [rnd(-1, 1), 0, rnd(-1, 1)]);
   for (let i = 0; i < 7; i++) b.add('white', kiste(.42, .022, .32), ton('#eee3c8', .05), [1.86 + rnd(-.015, .015), .012 + i * .023, .62], [0, rnd(-.14, .14), 0]);
   // Masten, Leinen, Schilder
-  for (const s of [1, -1]) { b.add('darkwood', new THREE.CylinderGeometry(.045, .055, 4.4, 9), '#6a4a30', [s * 4.05, 1.6, -.55]); b.add('gold', new THREE.SphereGeometry(.08, 10, 8), '#d9ae4a', [s * 4.05, 3.85, -.55]); b.add('darkwood', kiste(1.5, .05, .05), '#6a4a30', [s * 3.35, 2.98, -.55]); for (const e of [.42, -.42]) b.add('metal', new THREE.CylinderGeometry(.008, .008, .16, 5), '#33353a', [s * 3.08 + e, 2.88, -.55]); }
+  for (const s of [1, -1]) { b.add('darkwood', new THREE.CylinderGeometry(.045, .055, 4.4, 9), '#6a4a30', [s * 4.05, 1.6, -.55]); b.add('gold', new THREE.SphereGeometry(.08, 10, 8), '#d9ae4a', [s * 4.05, 3.85, -.55]); b.add('darkwood', kiste(1.5, .05, .05), '#6a4a30', [s * 3.35, 2.98, -.55]); for (const e of [.42, -.42]) b.add('metal', new THREE.CylinderGeometry(.008, .008, .16, 5), '#33353a', [s * 3.32 + e, 2.88, -.55]); }
   const teile = b.fertig(st, { sandstone: { local: true } }); teile.wood.castShadow = false;
   const tafel = [schild([['ÜBUNGSTÜR', 74], ['Die echte ist aus Bronze.', 40, '500'], ['(Ja, wir haben’s probiert.)', 34, 'italic 500']], 1.16, .56), schild([['NAGELAUSGABE', 62], ['Meinung: frei', 44, '500'], ['Nagel: 5 Cent', 44, '500']], 1.16, .56, '#5e2119')];
-  const schilder = [1, -1].map((s, i) => { const m = new THREE.Mesh(kiste(1.16, .56, .035), [0, 0, 0, 0, 1, 0].map((k) => k ? new THREE.MeshStandardMaterial({ map: tafel[i], roughness: .8 }) : mat('darkwood'))); m.geometry.translate(0, -.28, 0); m.position.set(s * 3.08, 2.81, -.55); m.castShadow = true; st.add(m); muell.push(tafel[i], m.material[4]); return m; });
+  const schilder = [1, -1].map((s, i) => { const m = new THREE.Mesh(kiste(1.06, .53, .035), [0, 0, 0, 0, 1, 0].map((k) => k ? new THREE.MeshStandardMaterial({ map: tafel[i], roughness: .8 }) : mat('darkwood'))); m.geometry.translate(0, -.265, 0); m.position.set(s * 3.32, 2.81, -.55); m.castShadow = true; st.add(m); muell.push(tafel[i], m.material[4]); return m; });
   // Wimpelkette (zeigt den Wind) und Fahnen am Rahmen
   const wim = new THREE.BufferGeometry(); wim.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-.09, 0, 0, .09, 0, 0, 0, -.24, 0]), 3)); wim.setAttribute('normal', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]), 3));
   const wm = new THREE.MeshStandardMaterial({ color: '#fff', roughness: .9, side: THREE.DoubleSide }), wimpel = new THREE.InstancedMesh(wim, wm, 20), farben = ['#b5392b', '#f3ead6', '#2f6f73', '#d9a441']; muell.push(wm, wimpel);
@@ -84,7 +87,11 @@ export function baueBuehne() {
 }
 
 // --- Papier ---
-const zeilen = (g, text, breite) => { const r = []; let z = ''; for (const w of text.split(' ')) { const n = z ? z + ' ' + w : w; if (g.measureText(n).width > breite && z) { r.push(z); z = w; } else z = n; } r.push(z); return r; };
+/** Umbruch; zu lange Wörter trennen am weichen Trennstrich oder Bindestrich */
+const zeilen = (g, text, breite) => { const r = [], w = text.split(' '), ohne = (t) => t.replaceAll('\u00ad', ''), passt = (t) => g.measureText(ohne(t)).width <= breite; let z = '';
+  for (let i = 0; i < w.length; i++) { const n = z ? z + ' ' + w[i] : w[i]; if (passt(n)) { z = n; continue; } if (!passt(w[i])) { const t = w[i].split(/\u00ad|(?<=-)/); let k = t.length - 1; for (; k > 0; k--) { const a = t.slice(0, k).join(''), b = (z ? z + ' ' : '') + a + (a.endsWith('-') ? '' : '-'); if (passt(b)) { r.push(ohne(b)); w[i--] = t.slice(k).join('\u00ad'); z = ''; break; } } if (k > 0) continue; }
+    if (z) { r.push(ohne(z)); z = ''; if (!passt(w[i])) { i--; continue; } } z = w[i]; if (!passt(z)) { r.push(ohne(z)); z = ''; } }
+  if (z) r.push(ohne(z)); return r; };
 const BUCH = '"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif', FETT = '"Avenir Next Condensed","HelveticaNeue-CondensedBlack","Roboto Condensed","Arial Narrow",Impact,sans-serif';
 function satz(g, text, font, px, breite, hoehe, x, y, farbe) { let l; for (; px > 14; px -= 2) { g.font = font.replace('#', px); l = zeilen(g, text, breite); if (l.length * px * 1.16 <= hoehe && l.every((s) => g.measureText(s).width <= breite)) break; } g.fillStyle = farbe; g.textAlign = 'center'; g.textBaseline = 'middle'; l.forEach((s, i) => g.fillText(s, x, y + (i - (l.length - 1) / 2) * px * 1.16)); }
 /** o: {nr, text, gold, plakat:[gross, klein, grund, schrift], gross} */
@@ -94,8 +101,8 @@ export function blattBild(o) {
   else { const v = g.createLinearGradient(0, 0, W, H); if (o.gold) { v.addColorStop(0, '#fff2b8'); v.addColorStop(.5, '#f0c95a'); v.addColorStop(1, '#ffe9a0'); } else { v.addColorStop(0, '#f7eed6'); v.addColorStop(1, '#eadcb8'); } g.fillStyle = v; g.fillRect(0, 0, W, H);
     g.globalAlpha = .07; g.fillStyle = '#5b3a12'; for (let i = 0; i < 60; i++) g.fillRect(rnd(W), rnd(H), rnd(3, 26) * k, 1); g.globalAlpha = 1;
     g.strokeStyle = o.gold ? '#8a5a10' : '#2a211a'; g.lineWidth = 4 * k; g.strokeRect(14 * k, 14 * k, W - 28 * k, H - 28 * k); g.lineWidth = 1.5 * k; g.strokeRect(21 * k, 21 * k, W - 42 * k, H - 42 * k);
-    g.fillStyle = '#8f2f22'; g.font = `700 ${62 * k}px ${BUCH}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(o.nr + '.', W / 2, 78 * k); g.fillStyle = '#2a211a'; for (const s of [1, -1]) { g.fillRect(W / 2 + s * 86 * k - 28 * k, 78 * k, 56 * k, 2.5 * k); g.beginPath(); g.arc(W / 2 + s * 86 * k, 79 * k, 5 * k, 0, 7); g.fill(); }
-    satz(g, o.text, `700 #px ${BUCH}`, o.gross ? 74 : 40, W - 60 * k, H - 160 * k, W / 2, H * .6, '#1d1713');
+    g.fillStyle = '#8f2f22'; g.font = `700 ${62 * k}px ${BUCH}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(o.nr + '.', W / 2, 98 * k); g.fillStyle = '#2a211a'; for (const s of [1, -1]) { g.fillRect(W / 2 + s * 86 * k - 28 * k, 98 * k, 56 * k, 2.5 * k); g.beginPath(); g.arc(W / 2 + s * 86 * k, 99 * k, 5 * k, 0, 7); g.fill(); }
+    satz(g, o.text, `700 #px ${BUCH}`, o.gross ? 74 : 40, W - 60 * k, H - 180 * k, W / 2, H * .625, '#1d1713');
     if (o.gold) { g.fillStyle = '#a4271c'; g.beginPath(); for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12, r = (i % 2 ? 23 : 28) * k; g.lineTo(W - 46 * k + Math.cos(a) * r, H - 46 * k + Math.sin(a) * r); } g.fill(); g.fillStyle = '#e8a08f'; g.font = `700 ${26 * k}px ${BUCH}`; g.fillText('×3', W - 46 * k, H - 45 * k); } }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
@@ -121,9 +128,9 @@ export class Blatt {
   weg() { this.mesh.removeFromParent(); this.geo.dispose(); this.tex.dispose(); this.m.dispose(); }
 }
 
-export function nagelBau() { const b = new Bau(); b.add('metal', new THREE.CylinderGeometry(.012, .007, .2, 7).rotateX(Math.PI / 2), '#b9bec3', [0, 0, 0]).add('metal', new THREE.CylinderGeometry(.034, .03, .014, 12).rotateX(Math.PI / 2), '#d3d8dc', [0, 0, .1]); return b; }
+export function nagelBau() { const b = new Bau(); b.add('metal', new THREE.CylinderGeometry(.012, .007, .2, 7).rotateX(Math.PI / 2), '#8b9197', [0, 0, 0]).add('metal', new THREE.SphereGeometry(.036, 14, 8), '#4d525a', [0, 0, .098], [0, 0, 0], [1, 1, .42]); return b; }
 /** Nagel: Spitze bei z = 0, Kopf bei 0,2 */
-export function nagel(krumm = false) { const g = new THREE.Group(); if (!krumm) { const b = nagelBau(); b.fertig(g); g.children[0].geometry.translate(0, 0, .1); } else { const b = new Bau(); glied(b, 'metal', '#b9bec3', [[0, 0, 0], [0, 0, .05], [.035, -.01, .085], [.085, -.035, .095]], [.009, .011, .012, .012], 7); b.add('metal', new THREE.CylinderGeometry(.034, .03, .014, 12), '#d3d8dc', [.098, -.042, .097], [0, 0, -1.15]); b.fertig(g); } for (const m of g.children) m.receiveShadow = false; return g; }
+export function nagel(krumm = false) { const g = new THREE.Group(); if (!krumm) { const b = nagelBau(); b.fertig(g); g.children[0].geometry.translate(0, 0, .1); } else { const b = new Bau(); glied(b, 'metal', '#b9bec3', [[0, 0, 0], [0, 0, .05], [.035, -.01, .085], [.085, -.035, .095]], [.009, .011, .012, .012], 7); b.add('metal', new THREE.CylinderGeometry(.036, .032, .016, 12), '#4d525a', [.098, -.042, .097], [0, 0, -1.15]); b.fertig(g); } for (const m of g.children) m.receiveShadow = false; return g; }
 
 // --- Hände ---
 const HAUT = '#e3ae88', HAUT2 = '#d99c78', KUPPE = '#f3cdb2';
@@ -133,7 +140,7 @@ function handflaeche(b) { b.add('skin', new THREE.SphereGeometry(.1, 16, 12), HA
 /** linke Hand: Ursprung = Nagelpunkt zwischen Daumen und Zeigefinger; .griff / .offen, .daumen (schwillt an) */
 export function linkeHand() {
   const root = new THREE.Group(), in_ = new THREE.Group(), m = hautMat(), mk = (f) => { const g = new THREE.Group(), b = new Bau(); f(b); b.fertig(g, { skin: m }); in_.add(g); return g; }, off = [-.152, -.262, 0];
-  const griff = mk((b) => { handflaeche(b); finger(b, [[-.063, .19, 0], [-.075, .255, .02], [-.078, .305, -.01]], [.021, .019, .016]); finger(b, [[-.021, .2, 0], [-.024, .285, .025], [-.02, .345, -.008]], [.024, .021, .018]); finger(b, [[.021, .2, .002], [.036, .29, .035], [.05, .355, .002]], [.025, .022, .019]); finger(b, [[.062, .19, .006], [.108, .272, .055], [.146, .292, .045]], [.025, .022, .019]); });
+  const griff = mk((b) => { handflaeche(b); finger(b, [[-.063, .185, .004], [-.07, .236, .03], [-.052, .238, -.012]], [.023, .022, .019]); finger(b, [[-.021, .2, .006], [-.022, .262, .036], [-.004, .262, -.01]], [.026, .025, .021]); finger(b, [[.021, .2, .006], [.03, .268, .042], [.052, .262, -.004]], [.026, .025, .021]); finger(b, [[.06, .19, .008], [.096, .262, .062], [.14, .288, .05]], [.026, .023, .019]); });
   const offen = mk((b) => { handflaeche(b); finger(b, [[-.063, .19, 0], [-.105, .25, .01], [-.135, .3, -.02]], [.021, .019, .016]); finger(b, [[-.021, .2, 0], [-.04, .295, .016], [-.05, .362, -.018]], [.024, .021, .018]); finger(b, [[.021, .2, .002], [.026, .3, .018], [.032, .375, -.016]], [.025, .022, .019]); finger(b, [[.062, .19, .004], [.094, .278, .018], [.12, .345, -.012]], [.025, .022, .019]); });
   const dm = m.clone(), daumen = new THREE.Group(), db = new Bau(); finger(db, [[0, 0, 0], [.062, .085, .035], [.072, .165, .035]], [.032, .027, .023]); db.fertig(daumen, { skin: dm }); daumen.position.set(.07, .07, 0); in_.add(daumen);
   const pb = new Bau(), pflaster = new THREE.Group(); pb.add('fabric', new THREE.CylinderGeometry(.031, .031, .05, 12), '#f0d9b4', [.067, .13, .035], [.0, 0, -.12]); pb.add('fabric', kiste(.026, .03, .008), '#fff6e4', [.067, .13, .066]); pb.fertig(pflaster); pflaster.visible = false; daumen.add(pflaster);

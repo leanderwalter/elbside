@@ -14,7 +14,7 @@ const V = new THREE.Vector3(), V2 = new THREE.Vector3(), Q = new THREE.Quaternio
 export default {
   id: 'helikopter', cat: 'luft', name: { de: 'Die Dicke Hummel' }, desc: { de: 'Laube, Kuh, Luther, Bühnendach, Torte: Alles hängt an dir und einem Seil. Wer hetzt, der schunkelt.' },
   how: [{ keys: 'WASD', de: 'Fliegen (im Schweben: seitwärts mit A, D)' }, { keys: 'Leertaste / Shift', de: 'Steigen / Sinken' }, { keys: 'Q / E', de: 'Drehen' }, { keys: 'F', de: 'Last loslassen (Anhaken geht von selbst)' }],
-  place: { ...START }, radius: 3, score: { unit: { de: 'Punkte' }, better: 'high', medals: [1050, 1750, 2250] }, hour: AUFTRAG[0].stunde, weather: 'clear',
+  place: { ...START }, radius: 3, score: { unit: { de: 'Punkte' }, better: 'high', medals: [1200, 2000, 2550] }, hour: AUFTRAG[0].stunde, weather: 'clear',
 
   async load(g) {
     const s = g.s, { ctx, world } = g, W = s.W = werkstoffe(); W.linie = W.merke(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); W.wasser = W.merke(new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: .1, metalness: .15, depthWrite: false }));
@@ -25,7 +25,8 @@ export default {
     s.h = hubschrauber(W); g.add(s.h.o); s.hk = haken(W); g.add(s.hk); s.seil = new Seil(W.matt); g.add(s.seil.m);
     const bau = { laube, kuh, luther, dach: buehnendach, torte }; s.last = AUFTRAG.map((a) => { const m = bau[a.id](W), o = new THREE.Group(); m.o.position.y = -a.H; o.add(m.o); g.add(o); const gy = world.ground(a.von.x, a.von.z).y, l = { ...a, m: a.m, x: a.von.x, y: gy + a.H, z: a.von.z, vx: 0, vy: 0, vz: 0, yaw: a.von.h, yr: 0, ux: 0, uy: 1, uz: 0, ruht: true, heil: 100, mo: m, o, geschirr: null, unter: gy }; o.traverse((x) => { if (x.name === 'geschirr') l.geschirr = x; }); return l; });
     const k5 = s.last[4]; k5.kerzen = k5.mo.kerzen; s.flammen = new Flammen(k5.mo.o, k5.kerzen, W);
-    const boden = (x, z) => world.height(x, z); s.krume = new Teilchen(new THREE.DodecahedronGeometry(1, 0), W.merke(new THREE.MeshStandardMaterial({ roughness: .85 })), 240, boden); s.funke = new Teilchen(new THREE.OctahedronGeometry(1, 0), W.merke(new THREE.MeshBasicMaterial({ toneMapped: false })), 420, null); s.dunst = new Teilchen(new THREE.IcosahedronGeometry(1, 1), W.merke(new THREE.MeshStandardMaterial({ roughness: 1, transparent: true, opacity: .2, depthWrite: false })), 90, null); for (const p of [s.krume, s.funke, s.dunst]) g.add(p.m);
+    const boden = (x, z) => world.height(x, z); s.krume = new Teilchen(new THREE.DodecahedronGeometry(1, 0), W.merke(new THREE.MeshStandardMaterial({ roughness: .85 })), 240, boden); s.funke = new Teilchen(new THREE.OctahedronGeometry(1, 0), W.merke(new THREE.MeshBasicMaterial({ toneMapped: false })), 420, null); const weich = W.merke(new THREE.MeshStandardMaterial({ roughness: 1, transparent: true, opacity: .34, depthWrite: false })); weich.onBeforeCompile = (q) => { q.fragmentShader = q.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n diffuseColor.a *= pow(abs(dot(normal, normalize(vViewPosition))), 2.4);'); }; // Staub mit weichem Rand
+    s.dunst = new Teilchen(new THREE.IcosahedronGeometry(1, 2), weich, 90, null); for (const p of [s.krume, s.funke, s.dunst]) g.add(p.m);
     s.marken = new Marken(g, W); s.marken.aus(); s.wind = new Windstriche(W); g.add(s.wind.m); s.az = new Anzeige(g); s.az.hk.style.opacity = 0;
     const y = world.ground(PAD.x, PAD.z).y + 2.1; s.k = new Kran(world, PAD.x, y, PAD.z, PAD.h, (n, d) => this.vorfall(g, n, d)); s.k.haken.y = y - 1.9; s.k.L = 1.2; s.k.Lz = 1.2;
     try { ctx.player.setVisible?.(false); if ('mode' in ctx.player) ctx.player.mode = 'free'; } catch (e) { console.warn('[helikopter]', e); }
@@ -66,7 +67,7 @@ export default {
     const s = g.s, { ctx, world } = g, k = s.k; s.t += dt; s.lt += dt; s.boeT += dt; if (s.finale != null) return this.finale(g, dt);
     s.rest -= dt; this.zeit(g); if (s.rest <= 0) return this.ende(g, false); if (s.rest < 45 && !s.eng) { s.eng = true; ctx.audio.music('tense'); this.funk(g, 'Noch eine Dreiviertelminute, dann fängt das Fest an!'); } if (s.rest < 12) ctx.ui.vignette?.('mg-heli', { color: 'rgb(150 30 20 / .7)', strength: .35 + .25 * Math.sin(s.t * 8) });
     const l = s.last[s.i], a = l, e = this.eingabe(g), w = a.wind, t = s.boeT, bo = Math.max(0, Math.sin(t * .53 + s.i) * .7 + Math.sin(t * .91 + 2) * .5) * w[1], ri = w[2] + Math.sin(t * .17) * .35, v0 = w[0] * (.9 + .1 * Math.sin(t * .4)); k.wind.x = Math.cos(ri) * (v0 + bo); k.wind.z = Math.sin(ri) * (v0 + bo); k.wind.bx = Math.cos(ri) * bo; k.wind.bz = Math.sin(ri) * bo; if (bo > w[1] * .85 && w[1] > 1 && t - (s.boeTon ?? -9) > 5) { s.boeTon = t; g.sound('whoosh', { vol: .25, rate: .6 }); }
-    k.step(dt, e); k.pendel(s.pe ??= {}); const w0 = s.pe.w; ctx.player.pos.set(k.x, k.y, k.z); ctx.player.heading = k.h;
+    k.hilf = s.phase === 'tragen' && s.nah > .7 ? l.nach : null; k.step(dt, e); k.pendel(s.pe ??= {}); const w0 = s.pe.w; ctx.player.pos.set(k.x, k.y, k.z); ctx.player.heading = k.h;
     if (s.phase === 'holen') this.holen(g, l, dt); else if (s.phase === 'tragen') this.tragen(g, l, dt, e, w0); else if (s.phase === 'fallen') this.fallen(g, l, dt);
     // Uhr der Stadt läuft mit den Lieferungen: am Ende brennen die Kerzen in der Dämmerung
     if ('speed' in ctx.sky && s.alt?.speed != null) { const n = AUFTRAG[s.i + 1]?.stunde ?? a.stunde, f = s.phase === 'holen' ? 0 : cl(1 - (s.dmin ?? 1) / (s.d0 ?? 1), 0, 1), z = s.i === 4 ? a.stunde : mix(a.stunde, n, f * .9), d = z - ctx.sky.hour; ctx.sky.speed = d > 0 && d < 12 ? cl(d * 30, 0, 34) : 0; }
@@ -83,8 +84,8 @@ export default {
   },
   /** Lage zur Zielmarke: -1 außerhalb, 0 Zone, 1 gut, 2 perfekt */
   guete(l) { const d = l.zd = Math.hypot(l.x - l.nach.x, l.z - l.nach.z); l.zw = l.winkel ? Math.abs(wrap(2 * (l.yaw - l.nach.h))) * 28.65 : 0; const w = l.winkel; if (d > l.zone || w && l.zw > w[0]) return -1; if (d <= l.perf * 1.15 && (!w || l.zw <= w[1] * 1.2)) return 2; return d <= l.gut && (!w || l.zw <= 13) ? 1 : 0; },
-  tragen(g, l, dt, e, w0) {
-    const s = g.s, k = s.k, { ctx } = g, r = s.r; r.t += dt; const d = Math.hypot(l.x - l.nach.x, l.z - l.nach.z), q = s.gu = this.guete(l), unten = l.y - l.H - l.unter; if (l.winkel) l.off += cl((Math.abs(l.off) > PI / 2 ? PI * Math.sign(l.off) : 0) - l.off, -dt * .4, dt * .4);
+  tragen(g, l, dt, e, wp) {
+    const w0 = l.boden || g.s.lt < 1.2 ? 0 : wp, s = g.s, k = s.k, { ctx } = g, r = s.r; r.t += dt; const d = Math.hypot(l.x - l.nach.x, l.z - l.nach.z), q = s.gu = this.guete(l), unten = l.y - l.H - l.unter; if (l.winkel) l.off += cl((Math.abs(l.off) > PI / 2 ? PI * Math.sign(l.off) : 0) - l.off, -dt * .4, dt * .4);
     if (d < s.dmin) { const m = s.dmin - d; if (d > 14) { r.weg += m; if (w0 < .35) r.ruhig += m; } s.dmin = d; } // Ruhe: Anteil der Strecke unter 20 Grad
     if (w0 > .45) this.tipp(g, 'pendel'); if (d < 34) this.tipp(g, 'zone');
     // Eigenheiten der Lasten
@@ -94,6 +95,7 @@ export default {
     // Loslassen oder von selbst absetzen
     const fest = l.boden && k.Lz > 0 && Math.hypot(l.vx, l.vz) < .7 && s.lt > 2.5, richtig = !l.podest || l.auf === l.podest; ctx.ui.prompt('mg-heli', q >= 0 && unten < 6 ? { de: 'Loslassen' } : null, { key: 'use' });
     if (fest && richtig && q >= 1) { s.pruef += dt; if (s.pruef > .4) return this.los(g, l); } else s.pruef = 0;
+    if (fest && richtig && q === 0) { if ((s.steht = (s.steht ?? 0) + dt) > 3.5) { s.steht = 0; return this.los(g, l); } } else s.steht = 0; // wer nur dasteht, will wohl loslassen
     if (fest && richtig && q === 0 && !s.genauer) { s.genauer = true; s.az.pop('Geht noch genauer', l.x, l.y - 1, l.z, GELB); }
     if (e.los && s.lt > .6) { if (l.winkel && l.auf === l.podest && l.boden && q < 0) { s.az.pop(l.zw > l.winkel[0] ? `Noch ${Math.round(l.zw)}° schief` : 'Passt noch nicht', l.x, l.y - 1, l.z, ROT); g.sound('fail', { vol: .35 }); } else this.los(g, l); }
   },

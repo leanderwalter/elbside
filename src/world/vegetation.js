@@ -11,7 +11,7 @@ import { GroundPlants } from './vegetation-ground.js';
 import { TreeFx } from './vegetation-fx.js';
 
 const CELL = 64, NX = 160, NZ = 120, EXTRA = 1024, SPECIES = ['Laubbaum', 'Laubbaum', 'Nadelbaum', 'Pappel', 'Weide', 'Busch', 'Obstbaum'];
-const LOD = [[42, 48, 160, 174], [74, 82, 300, 318], [100, 110, 370, 390]], BUDGET = [[110, 480], [210, 1050], [420, 2200]];
+const LOD = [[42, 48, 160, 174], [80, 88, 320, 338], [100, 110, 370, 390]], BUDGET = [[90, 420], [190, 1000], [400, 2200]];
 const NEAR_SHADOW = 155; // bis zu dieser halben Kantenlänge der Schattenkarte werfen die Blattmodelle Schatten, darüber die Fernbilder
 const cellOf = (x, z) => Math.min(NZ - 1, Math.max(0, Math.floor((z - Z0) / CELL))) * NX + Math.min(NX - 1, Math.max(0, Math.floor((x - X0) / CELL)));
 const hash = (x, z, k = 0) => { let h = Math.imul(Math.round(x * 10) + k * 7919, 374761393) ^ Math.imul(Math.round(z * 10), 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
@@ -48,8 +48,21 @@ export default {
     this.dirty = true; this.initMs = Math.round(performance.now() - t0);
   },
 
+  /** Verkehrswege als grobe Karte (4 m), damit Füllbäume keinen Weg zustellen */
+  ways() {
+    const w = this.ctx.world, NX4 = 2560, NZ4 = 1920, m = new Uint8Array(NX4 * NZ4), line = (p, s, r) => { for (let k = s; k < p.length; k += s) { const x = p[k - s], z = p[k - 1], X = p[k], Z = p[k + s - 1], L = Math.hypot(X - x, Z - z), n = Math.ceil(L / 3); for (let i = 0; i <= n; i++) { const a = x + (X - x) * i / n, b = z + (Z - z) * i / n; for (let q = Math.floor((b - r - Z0) / 4); q <= Math.floor((b + r - Z0) / 4); q++) for (let o = Math.floor((a - r - X0) / 4); o <= Math.floor((a + r - X0) / 4); o++) if (o >= 0 && q >= 0 && o < NX4 && q < NZ4) m[q * NX4 + o] = 1; } } };
+    for (const e of w.roads?.edges ?? []) line(e.p, 2, e.w / 2 + 1); for (const l of w.rail?.lines ?? []) line(l.p, 3, 5); return (x, z) => m[Math.floor((z - Z0) / 4) * NX4 + Math.floor((x - X0) / 4)] === 1;
+  },
+  /** Die Daten sind im Wald ausgedünnt (etwa ein Baum je 210 m²). Hier bekommt jeder Waldbaum, wo Platz ist, einen Nachbarn gleicher Art. */
+  fill(raw) {
+    const w = this.ctx.world, n = raw.length >> 2; if (!n || !w.classes || !this.ctx.quality) return raw; const way = this.ways(), S = 5, NG = Math.ceil(10240 / S), grid = new Map(), key = (x, z) => Math.floor((z - Z0) / S) * NG + Math.floor((x - X0) / S), put = (x, z) => { const k = key(x, z), l = grid.get(k); if (l) l.push(x, z); else grid.set(k, [x, z]); }, isF = (i) => raw[i * 4 + 3] !== 5 && w.classAt(raw[i * 4] / 5, raw[i * 4 + 1] / 5) === 2, F = []; for (let i = 0; i < n; i++) if (isF(i)) { F.push(i); put(raw[i * 4] / 5, raw[i * 4 + 1] / 5); }
+    const tight = (x, z) => { const k = key(x, z); for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const l = grid.get(k + j * NG + i); if (l) for (let q = 0; q < l.length; q += 2) if ((l[q] - x) ** 2 + (l[q + 1] - z) ** 2 < 19) return true; } return false; }, out = [];
+    for (const i of F) { const X = raw[i * 4] / 5, Z = raw[i * 4 + 1] / 5, a = hash(X, Z, 11) * 6.283; for (let t = 0; t < 3; t++) { const d = 5 + hash(X, Z, 12 + t) * 2, x = X + Math.cos(a + t * 2.1) * d, z = Z + Math.sin(a + t * 2.1) * d; if (Math.abs(x) > 5100 || z < -4080 || z > 3570 || w.classAt(x, z) !== 2 || way(x, z) || tight(x, z)) continue; put(x, z); out.push(Math.round(x * 5), Math.round(z * 5), Math.round(raw[i * 4 + 2] * (.7 + hash(X, Z, 20) * .32)), raw[i * 4 + 3]); break; } }
+    const r = new Int16Array(raw.length + out.length); r.set(raw); r.set(out, raw.length); this.filled = out.length / 4; return r;
+  },
   /** Rohdaten -> Felder je Baum, nach 64-m-Zellen sortiert */
   trees(raw) {
+    raw = this.fill(raw);
     const n = raw.length >> 2, cap = n + EXTRA, w = this.ctx.world, T = this.T = { n, cap, x: new Float32Array(cap), y: new Float32Array(cap), z: new Float32Array(cap), h: new Float32Array(cap), v: new Uint8Array(cap), kind: new Uint8Array(cap), rot: new Float32Array(cap), sx: new Float32Array(cap), sy: new Float32Array(cap), tint: new Float32Array(cap), rnd: new Float32Array(cap), f: new Float32Array(cap), seen: new Uint32Array(cap) };
     const start = this.start = new Uint32Array(NX * NZ + 1), c = new Uint16Array(n); for (let i = 0; i < n; i++) { c[i] = cellOf(raw[i * 4] / 5, raw[i * 4 + 1] / 5); start[c[i] + 1]++; } for (let i = 0; i < NX * NZ; i++) start[i + 1] += start[i];
     const at = start.slice(); for (let i = 0; i < n; i++) this.set(at[c[i]]++, raw[i * 4] / 5, raw[i * 4 + 1] / 5, raw[i * 4 + 2] / 10, raw[i * 4 + 3], w); this.extra = new Map(); this.free = Array.from({ length: EXTRA }, (_, i) => cap - 1 - i); this.count = n;
@@ -80,7 +93,7 @@ export default {
 
   /** nahe und mittlere Instanzlisten neu füllen */
   lists(cam, q, real) {
-    const T = this.T, L = LOD[q], B = BUDGET[q], k = this.k, lod = U.uLod.value.set(L[0] * k, L[1] * k, L[2] * k, L[3] * k), sr = this.shadowArea(cam);
+    const T = this.T, L = LOD[q], B = BUDGET[q], k = this.fixK ?? this.k, lod = U.uLod.value.set(L[0] * k, L[1] * k, L[2] * k, L[3] * k), sr = this.shadowArea(cam);
     const e = cam.position, rM = lod.w + 8, f = this.frustum, s = this.sph, w = this.wide; w.copy(cam, false); w.fov = Math.min(150, cam.fov + 14); w.aspect = cam.aspect * 1.12; w.near = .1; w.far = rM + 60; w.updateProjectionMatrix(); this.m4.multiplyMatrices(w.projectionMatrix, cam.matrixWorldInverse.copy(cam.matrixWorld).invert()); f.setFromProjectionMatrix(this.m4);
     for (const p of this.near) p.n = p.all = 0; for (const p of this.mid) p.n = p.all = 0; const back = this.back ??= []; back.length = 0; let nN = 0, nM = 0, busy = false; const st = this.stamp = (this.stamp ?? 0) + 1, dF = Math.min(.25, real / .45);
     const one = (i, vis) => { const h = T.h[i]; if (h <= 0) return; const dx = T.x[i] - e.x, dy = T.y[i] - e.y, dz = T.z[i] - e.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d > rM && (vis = false, d > sr)) return; if (vis) { s.center.set(T.x[i], T.y[i] + h * .5, T.z[i]); s.radius = h * .62 + 2; vis = f.intersectsSphere(s); }

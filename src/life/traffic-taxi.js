@@ -2,7 +2,7 @@
 import * as T from './traffic-texte.js';
 const { aus } = T;
 export const ZIELE = [
-  { id: 'markt', name: 'Marktplatz', x: 164, z: 31 }, { id: 'schloss', name: 'Schlosskirche', x: -440, z: -38 }, { id: 'luther', name: 'Lutherhaus', x: 640, z: 180 }, { id: 'hbf', name: 'Hauptbahnhof', x: 1196, z: -92 },
+  { id: 'markt', name: 'Marktplatz', x: -29, z: 131 }, { id: 'schloss', name: 'Schlosskirche', x: -574, z: -11 }, { id: 'luther', name: 'Lutherhaus', x: 635, z: 194 }, { id: 'hbf', name: 'Hauptbahnhof', x: 1173, z: -178 },
   { id: 'piesteritz', name: 'Werkssiedlung Piesteritz', x: -3330, z: -330 }, { id: 'hafen', name: 'Hafen Kleinwittenberg', x: -2050, z: 200 }, { id: 'trajuhn', name: 'Trajuhner Bach', x: 1700, z: -1790 }, { id: 'pratau', name: 'Pratau, hinter der Elbbrücke', x: -135, z: 2575 },
 ];
 export class Taxis {
@@ -31,7 +31,7 @@ export class Taxis {
   fahren(dt) {
     const F = this.fahrt, { c } = F, { input, ui } = this.ctx; F.t += dt; if (F.t > .8 && input.pressed('use') && !ui.isOpen?.() && F.phase !== 'sprung') { input.eat('use'); F.raus = true; c.stop = true; } if (F.raus && c.u < .4 && c.mode === 'rail' || F.raus && F.t > 30) { this.ende(F.phase === 'ziel' ? F.n : Math.min(F.n, 4)); return; }
     if (F.phase === 'los' && F.t > 1.8 && !F.wort) { F.wort = true; ui.subtitle?.('Taxifahrer', aus(T.TAXI_FAHRT), 3600); } if (F.phase === 'los' && F.t > 5.5 && !F.raus) { F.phase = 'sprung'; this.sprung(F); }
-    if (F.phase === 'ziel') { F.zt = (F.zt ?? 0) + dt; if (c.hold && c.u < .15 && c.seg === c.hold.L && Math.abs(c.s - c.hold.s) < 2 || F.zt > 22) this.ende(F.n); }
+    if (F.phase === 'ziel') { F.zt = (F.zt ?? 0) + dt; const j = c.path.indexOf(c.hold?.L); if (F.zt > .5 && (j < c.i || j === c.i && c.s > c.hold.s + 2.5)) F.vorbei = c.stop = true; if (F.vorbei && c.u < .15 || c.hold && c.u < .15 && c.seg === c.hold.L && Math.abs(c.s - c.hold.s) < 2 || F.zt > 22) this.ende(F.n); }
   }
   async sprung(F) {
     const { ui, world, sky } = this.ctx, N = this.v.net, { c, z } = F; await ui.fade?.(true, 500); if (this.fahrt !== F || c.off) { ui.fade?.(false, 300); return; } const q = N.nearest(z.x, z.z, 260), L = N.lane(q.d, 0), s = Math.max(2, Math.min(L.len - 2, N.project(L, z.x, z.z).s)); let d = q.d, S = s - 48; // Anlauf auf dem Weg davor

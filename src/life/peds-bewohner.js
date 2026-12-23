@@ -9,18 +9,18 @@ const A = new THREE.Vector3(), B = new THREE.Vector3(), UM = 135, ALLE = 20;
 const PLATZ = {
   egon: { outfit: 'bauer', female: false, age: 68, hat: 'stroh', seed: 4401, ort: (w, b) => b.amWeg(314, 340, 2.2, 60), spiel: [['hips', 9], ['arms', 7], ['scan', 5], ['angry', 3]], zeit: [6, 21], zeichne: (D, p) => { D.an(p.m, 'gieskanne', .62, 0, -.1, 0, .6, 0, '#5b8f6a'); } },
   lindner: { outfit: 'anzug', female: true, age: 52, color: '#5b6f8f', seed: 4402, dinge: { koffer: 1 }, ort: (w) => { const q = { x: 1232, z: -152 }, y = w.ground(q.x, q.z, 12, 3).y; return { ...q, h: PI * .4, y }; }, spiel: [['arms', 8], ['phone', 6, { call: false }], ['sad', 4], ['scan', 6], ['no', 2]], zeit: [5, 23.5] },
-  manne: { outfit: 'regen', female: false, age: 58, hat: 'cap', color: '#4d5f3a', seed: 4403, ort: (w, b) => b.amWasser(410, 690), spiel: [['fish', 30]], zeit: [4.5, 22], zeichne: (D, p, b) => { D.an(p.m, 'klappstuhl', .15, 0, .75); D.an(p.m, 'eimer', -.55, 0, .1, 0, .4, 0, '#d9c24a'); b.angeln(D, p); } },
+  manne: { outfit: 'regen', female: false, age: 58, hat: 'cap', color: '#4d5f3a', seed: 4403, ort: (w, b) => b.amWasser(405, 925), spiel: [['fish', 30]], zeit: [4.5, 22], zeichne: (D, p, b) => { D.an(p.m, 'klappstuhl', .15, 0, .75); D.an(p.m, 'eimer', -.55, 0, .1, 0, .4, 0, '#d9c24a'); b.angeln(D, p); } },
   fehling: { outfit: 'anzug', female: false, age: 61, hat: 'zylinder', color: '#5a2f3d', seed: 4404, dinge: { buch: 1 }, ort: () => ({ x: -391.5, z: -9.5, h: PI * .72 }), spiel: [['talk', 7], ['point', 4], ['read', 7], ['nod', 2]], zeit: [8, 20] },
-  emil: { outfit: 'kind', female: false, age: 9, height: 1.32, color: '#d9583b', seed: 4405, ort: (w, b) => b.amWeg(-139, 182, 1.2, 50), spiel: [['sad', 6], ['scan', 6], ['think', 4], ['shrug', 2]], zeit: [7, 20.5] },
-  hanne: { outfit: 'oma', female: true, age: 71, color: '#6f8f7a', seed: 4406, ort: () => ({ x: 191, z: -246.6, h: 0 }), spiel: [['scan', 8], ['point', 4], ['think', 5], ['scan', 6]], zeit: [6.5, 20.5] },
-  ulf: { outfit: 'stadtknecht', female: false, age: 57, hat: 'gugel', seed: 4407, ort: () => ({ x: 22, z: 12, h: PI * .55 }), spiel: [['hips', 8], ['scan', 7], ['idle', 6]], zeit: [20.5, 5], zeichne: (D, p) => { p.handLinks.getWorldPosition(A); D.frei('laterne', A.x, A.y - .02, A.z, 0, p.h, Math.sin(p.peds.zeit * 1.7) * .08); } },
+  emil: { outfit: 'kind', female: false, age: 9, height: 1.32, color: '#d9583b', seed: 4405, ort: (w, b) => b.amWeg(-152, 189, 1.3, 50), spiel: [['sad', 6], ['scan', 6], ['think', 4], ['shrug', 2]], zeit: [7, 20.5] },
+  hanne: { outfit: 'oma', female: true, age: 71, color: '#6f8f7a', seed: 4406, ort: (w, b) => b.frei(199.5, -246.2, .15), spiel: [['scan', 8], ['point', 4], ['think', 5], ['scan', 6]], zeit: [6.5, 20.5] },
+  ulf: { outfit: 'stadtknecht', female: false, age: 57, hat: 'gugel', seed: 4407, ort: (w, b) => b.frei(-13, 11, PI * .1), spiel: [['hips', 8], ['scan', 7], ['idle', 6]], zeit: [20.5, 5], zeichne: (D, p) => { p.handLinks.getWorldPosition(A); D.frei('laterne', A.x, A.y - .02, A.z, 0, p.h, Math.sin(p.peds.zeit * 1.7) * .08); } },
   kalle: { outfit: 'warnweste', female: false, age: 49, hat: 'cap', seed: 4408, ort: (w, b) => b.amWeg(-150, 6.5, 2.4, 30), spiel: [['sweep', 16], ['hips', 5], ['sweep', 14], ['think', 5]], zeit: [5.5, 18], zeichne: (D, p, b) => b.fegen(D, p) },
   mandy: { outfit: 'baecker', female: true, age: 27, seed: 4409, ort: (w, b) => b.frei(27.4, 41.6, PI * .95), spiel: [['drink', 6], ['phone', 8, { call: false }], ['arms', 7], ['drink', 5]], zeit: [6, 18.5] },
   horst: { outfit: 'opa', female: false, age: 77, hat: 'schaffner', seed: 4410, ort: (w, b) => b.amWeg(-186, 276, 1.6, 40), spiel: [['scan', 8], ['hips', 7], ['salute', 3], ['think', 6]], zeit: [6, 21] },
   thijs: { outfit: 'sport', female: false, age: 34, hat: 'fahrrad', color: '#ff8a1f', height: 1.96, seed: 4411, ort: (w, b) => b.amWeg(300, 650, 1.8, 120, 8), spiel: [['hips', 7], ['drink', 5], ['scan', 6], ['photo', 5]], zeit: [6, 21.5], zeichne: (D, p) => { D.an(p.m, 'rad', .85, 0, .15, 0, .35, -.09, '#ff7a1a'); D.an(p.m, 'koffer', 1.02, .42, .78, 0, .35, 0, '#2f6f8f', .6); } },
   lale: { outfit: 'student', female: true, age: 29, hat: 'barett', color: '#b8433a', seed: 4412, ort: (w, b) => b.frei(31, -20.5, -PI * .47), spiel: [['think', 6], ['malen', 9], ['think', 4], ['malen', 11], ['hips', 4]], zeit: [8, 19.5], trocken: true, zeichne: (D, p) => { D.an(p.m, 'staffelei', 0, 0, -.72, 0, PI, 0); if (p.anim === 'malen') { p.hand.getWorldPosition(A); D.stab('pedal', A.x, A.y, A.z, Math.sin(p.h), .3, Math.cos(p.h), '#b08a55', .6); } } },
   wenzel: { outfit: 'winter', female: false, age: 63, hat: 'muetze', seed: 4413, ort: (w, b) => b.aufBank(-395, 143), spiel: [['sit', 60, { seat: .45, pose: 2 }]], zeit: [7, 23] },
-  gitti: { outfit: 'magd', female: true, age: 55, hat: 'kopftuch', color: '#3f7d4d', seed: 4414, ort: (w, b) => b.frei(15, 2.5, PI * .5, 1.2), spiel: [['hips', 7], ['wave', 3], ['arms', 7], ['cheer', 2]], zeit: [8, 18], zeichne: (D, p) => D.an(p.m, 'stand', 0, 0, -.95), koerper: (p) => ({ type: 'box', x: p.pos.x - Math.sin(p.h) * .95, z: p.pos.z - Math.cos(p.h) * .95, w: 2.7, d: 1.05, rot: p.h, y0: p.pos.y - .3, y1: p.pos.y + .95, kind: 'stand' }) },
+  gitti: { outfit: 'magd', female: true, age: 55, hat: 'kopftuch', color: '#3f7d4d', seed: 4414, ort: (w, b) => b.frei(-37, 9.5, -.12, 1.3), spiel: [['hips', 7], ['wave', 3], ['arms', 7], ['cheer', 2]], zeit: [8, 18], zeichne: (D, p) => D.an(p.m, 'stand', 0, 0, -.95), koerper: (p) => ({ type: 'box', x: p.pos.x - Math.sin(p.h) * .95, z: p.pos.z - Math.cos(p.h) * .95, w: 2.7, d: 1.05, rot: p.h, y0: p.pos.y - .3, y1: p.pos.y + .95, kind: 'stand' }) },
 };
 import('./people-anim.js').then(({ ANIM, idle }) => { ANIM.malen ??= { up: 1, loop: 4, f(R, t, c) { idle(R, t, c); const a = Math.sin(t * 5.2) * .05, b = Math.sin(t * 1.57) * .09; R.arm(1, .1 + b, 1.22 + a * .8 + Math.sin(t * .8) * .06, -.42, .9, -.8, .3, .3); R.hand(1, .8); R.arm(-1, .16, 1, -.2, .8, -.8, .3, .4); R.hand(-1, .6); R.add(1, 0, b * .5); } }; }).catch(() => {});
 
@@ -47,9 +47,9 @@ export class Bewohner {
   update(dt, s) {
     const { p: P } = this, { ctx } = P;
     for (const b of this.liste) {
-      const L = b.lage ??= b.platz.ort(ctx.world, this), d = Math.hypot(L.x - s.x, L.z - s.z), weg = this.daheim(b);
+      const L = b.lage ??= b.platz.ort(ctx.world, this), d = Math.hypot(L.x - s.x, L.z - s.z), zu = P.sperren.size > 0 && P.gesperrt(L.x, L.z), weg = zu || this.daheim(b);
       if (!b.ped) { if (!weg && d < UM && !P.gebautJetzt && !P.gesperrt(L.x, L.z) && (d > 22 || P.zeit < P.frischBis + 1 || P.sicht(L.x, (L.y ?? ctx.world.height(L.x, L.z)) + 1, L.z))) this.kommt(b); continue; }
-      if (d > UM + 45 || weg && !b.ped.offen && (d > 60 || P.sicht(b.ped.pos.x, b.ped.pos.y + 1, b.ped.pos.z))) { this.geht(b); continue; }
+      if (d > UM + 45 || zu && !b.ped.offen || weg && !b.ped.offen && (d > 60 || P.sicht(b.ped.pos.x, b.ped.pos.y + 1, b.ped.pos.z))) { this.geht(b); continue; }
       this.lebt(b, dt, s, d);
     }
     this.ballt(dt, s);

@@ -31,7 +31,7 @@ export default {
     this.look = { seed: 1, outfit: 'alltag', ...ctx.save.get('player.look', {}) }; this._body();
     this.teleport(-40, 20, 0);
   },
-  _body() { const o = this.object3d; this.person?.dispose?.(); o?.removeFromParent(); this.person = this.ctx.people.make(this.look); this.object3d = this.person.object3d; this.object3d.rotation.order = 'YXZ'; this.object3d.name = 'spieler'; this.ctx.scene.add(this.object3d); this.animName = ''; this.moveV = null; this.off = false; },
+  _body() { const o = this.object3d; this.person?.dispose?.(); o?.removeFromParent(); this.person = this.ctx.people.make(this.look); this.object3d = this.person.object3d; this.object3d.rotation.order = 'YXZ'; this.object3d.name = 'spieler'; this.ctx.scene.add(this.object3d); this.animName = ''; this.loop = null; this.moveV = null; this.off = false; },
   /** Aussehen ändern (Kleidung, Hut, …), wird gespeichert */
   restyle(o, keep = true) { Object.assign(this.look, o); if (keep) this.ctx.save.set('player.look', this.look); const a = this.animName; this._body(); if (a) this.anim(a); this._place(0); return this.person; },
 
@@ -58,14 +58,16 @@ export default {
   addProp(o) { return this.props.add(o); },
   say(s, sec = 2) { this.person.say?.(this.ctx.t(s), sec); },
   prompt(id, text, key = 'use') { const k = text ? this.ctx.t(text) + key : null; if (this.prompts[id] === k) return; this.prompts[id] = k; const { ui, input, t } = this.ctx; ui.prompt?.('player:' + id, text ? { de: `[${t(input.label(key))}] ${t(text)}` } : null, { key, label: text }); },
-  anim(n, o) { if (this.animName === n && !o?.once) return; this.animName = o?.once ? '' : n; this.moveV = null; if (n !== 'x') this.person.play?.(n, o); },
-  _speed(v) { if (this.animName) { this.animName = ''; this.person.play?.('idle'); this.moveV = null; } if (v < .12) v = 0; if (this.moveV == null || Math.abs(this.moveV - v) > .03 || !v && this.moveV) { this.moveV = v; this.person.setSpeed?.(v); } },
+  anim(n, o) { if (o?.once) { this.moveV = null; this.person.play?.(n, o); return; } if (this.animName === n) return; this.animName = n; this.moveV = null; if (n !== 'x') { this.loop = n; this.person.play?.(n, o); } },
+  /** einmalige Bewegung aus der Luft heraus: erst die Sprungschleife beenden, sonst kehrt die Figur dorthin zurück */
+  _once(n, o) { if (this.animName || this.loop) this.person.play?.('idle', { fade: .08 }); this.animName = ''; this.loop = null; this.moveV = null; this.person.play?.(n, { once: true, ...o }); },
+  _speed(v) { if (this.animName || this.loop) { this.animName = ''; this.loop = null; this.person.play?.('idle'); this.moveV = null; } if (v < .12) v = 0; if (this.moveV == null || Math.abs(this.moveV - v) > .03 || !v && this.moveV) { this.moveV = v; this.person.setSpeed?.(v); } },
   _clear() { this.tumble = this.climb = this.entering = null; if (this.seat) this.seat = null; this.platform = null; this.pObj = null; this.chute?.reset(); this.stumble = 0; this.jumpBuf = 0; this.coyote = 0; this.ballistic = false; this.animName = ''; this.moveV = null; this.prompt('chute', null); this.prompt('use', null); },
 
   // --- Ablauf ---
   update(dt, ctx) {
     if (!(dt > 0)) return; const { input } = ctx; if (!Number.isFinite(this.vel.x + this.vel.y + this.vel.z)) this.vel.set(0, 0, 0); // das allererste Bild kann rückwärts laufen (dt < 0)
-    this.free = !this.locked && ctx.playing && !ctx.ui.isOpen?.() && !ctx.cam?.photo; this.hitCd -= dt; this.stumble -= dt; this.since += dt; this.chilled -= dt; this.fx.update(dt); this.props.update(dt);
+    this.free = !this.locked && ctx.playing && !ctx.ui.isOpen?.() && !ctx.cam?.photo; this.hitCd -= dt; this.stumble -= dt; this.since += dt; this.chilled -= dt; this.fx.update(dt); this.props.update(dt); if (this.shot && (this.shot.t -= dt) < 0) { const b = this.shot.b; this.shot = null; if (!this.vehicle) this._shoot(b); }
     if (this.mode === 'free') return;
     if (this.vehicle) return this._riding(dt);
     if (this.locked && !this.tumble && !this.climb) { if (this.last.distanceToSquared(this.pos) > 4e-4 || this.lastO.distanceToSquared(this.object3d.position) > 1e-6) { this.held = true; if (this.last.distanceToSquared(this.pos) <= 4e-4) this.off = true; } if (this.held) { this.vel.set(0, 0, 0); return; } }
@@ -164,8 +166,8 @@ export default {
     v.y = 0; if (speed > 2.2 || fall > .4 || ch) bus.emit('player:land', { x: p.x, y: p.y, z: p.z, speed, chute: ch, hSpeed: hs, height: fall });
     this.squashV = -Math.min(5.5, speed * .55); audio.play('land', { pos: p, vol: clamp(speed * .05, .12, .9) }); if (speed > 4) this._dust(Math.min(22, 4 + speed | 0), .8 + speed * .12); this.jumpY = p.y;
     if (this.tumble) { if (speed > 3.5) { v.y = speed * .28; this.grounded = false; this.tumble.w *= .6; audio.play('thud', { pos: p, vol: Math.min(.8, speed * .06) }); cam.shake?.(Math.min(.5, speed * .03)); } return; }
-    const bad = ch ? speed * 2.6 + Math.max(0, hs - 11) * .8 : speed; if (bad < 11.5) { this.animName = this.animName || 'x'; if (speed > 5.6 && hs < 1.4) { this.person.play?.('land', { once: true, hard: clamp(speed / 9, .6, 1.3) }); this.animName = ''; this.moveV = null; } return; }
-    audio.play('thud', { pos: p, vol: Math.min(1, bad * .05) }); cam.shake?.(clamp(bad * .025, .2, .85)); this.say(pick(AUA), 2.2); if (bad < 16.5) { this.stumble = .7; v.x *= .4; v.z *= .4; this.person.play?.('stumble', { once: true }); this.animName = ''; this.moveV = null; return; }
+    const bad = ch ? speed * 2.6 + Math.max(0, hs - 11) * .8 : speed; if (bad < 11.5) { this.animName = this.animName || 'x'; if (speed > 5.6 && hs < 1.4) { this._once('land', { hard: clamp(speed / 9, .6, 1.3) }); } return; }
+    audio.play('thud', { pos: p, vol: Math.min(1, bad * .05) }); cam.shake?.(clamp(bad * .025, .2, .85)); this.say(pick(AUA), 2.2); if (bad < 16.5) { this.stumble = .7; v.x *= .4; v.z *= .4; this._once('stumble'); return; }
     v.x *= .55; v.z *= .55; this.ragdoll(clamp(bad * .06, 1, 2.6)); if (!ch && fall > 40 && !minigames?.active) this.ctx.ui.toast({ de: 'Tipp: Der Fallschirm geht mit der Leertaste auf. Vorher.' });
   },
 
@@ -176,8 +178,8 @@ export default {
     for (const h of [.4, .95, 1.5, 2.05]) { if (h > max) break; const r = world.raycast(o.set(p.x, p.y + h, p.z), d, lim, { noTerrain: true }); if (r && r.dist < D) { D = r.dist; col = r.collider; } }
     for (const v of this.cars ?? []) if (v.dims.h < max && v.dims.h > .5 && v.pos.y + v.dims.h > p.y + .4) for (let s = .2; s <= lim; s += .2) if (this._over(v, p.x + fx * s, p.z + fz * s, 0)) { if (s < D) { const x = p.x + fx * (s + .35), z = p.z + fz * (s + .35), y = v.pos.y + v.dims.h; return Math.abs(v.speed) > 4 ? null : { x, y, z, h: y - p.y, top: y, D: s }; } break; }
     if (D > lim) return null; let L = null; for (const s of [.2, .42]) { const x = p.x + fx * (D + s), z = p.z + fz * (D + s), g = world.ground(x, z, p.y + max, 0); if (g.y > p.y + .42 && g.y <= p.y + max && !world.collideCircle(x, z, .2, g.y + .04, 1.5, .35).hit) { L = { x, y: g.y, z, h: g.y - p.y, top: g.y, D }; break; } }
-    const top = L ? L.y : col ? col.top?.(p.x + fx * (D + .1), p.z + fz * (D + .1)) ?? col.y1 : 1e9, th = top - p.y; if (th > 1.35 || th < .3 || L && Math.hypot(this.vel.x, this.vel.z) < 5) return L;
-    for (let s = D + .35; s < D + 2; s += .15) { const x = p.x + fx * s, z = p.z + fz * s; if (world.collideCircle(x, z, R, p.y, H, .5).hit) continue; const g = world.ground(x, z, p.y + .8, 0); if (g.y > top - .35 || L && s > D + 1.1) break; if (p.y - g.y > 3) break; return { x, y: Math.max(g.y, p.y - 1.2), z, h: th, top, D, over: true }; } return L;
+    const top = L ? L.y : col ? col.top?.(p.x + fx * (D + .1), p.z + fz * (D + .1)) ?? col.y1 : 1e9, th = top - p.y; if (th > Math.min(max, 2.2) || th < .3 || L && (th > 1.35 || Math.hypot(this.vel.x, this.vel.z) < 5)) return L;
+    for (let s = D + .35; s < D + 2; s += .15) { const x = p.x + fx * s, z = p.z + fz * s; if (world.collideCircle(x, z, R, p.y, H, .5).hit) continue; const g = world.ground(x, z, p.y + .8, 0); if (g.y > top - .35 || L && s > D + 1.1) break; if (p.y - g.y > 3) break; if (th > 1.35) return s > D + 1.3 ? null : { x, y: top + .02, z, h: th, top, D, drop: true }; return { x, y: Math.max(g.y, p.y - 1.2), z, h: th, top, D, over: true }; } return L;
   },
   _climbUp(L) { const p = this.pos, v = Math.hypot(this.vel.x, this.vel.z), len = Math.hypot(L.x - p.x, L.z - p.z); this.climb = { ...L, t: 0, dur: L.over ? clamp(len / Math.max(5, v), .24, .42) : .2 + Math.max(.3, L.h) * .24, x0: p.x, y0: p.y, z0: p.z, v }; this.heading = Math.atan2(-(L.x - p.x), -(L.z - p.z)); this.jumpBuf = 0; this.grounded = false; this.mode = 'foot'; this.vel.set(0, 0, 0); this.lean = 0; if (L.over || L.h < .8) this.anim('jump'); else this.anim('climb'); this.ctx.audio.play(L.over ? 'whoosh' : 'step-stone', { pos: p, vol: .35, rate: 1.2 }); this.ctx.bus.emit('player:climb', { h: L.h, over: !!L.over }); },
   _climbing(dt) {
@@ -263,13 +265,20 @@ export default {
   _place(dt) {
     const o = this.object3d, p = this.pos, T = this.tumble; this.yOff *= Math.exp(-13 * dt); this.squashV += (-this.squash * 210 - this.squashV * 17) * dt; this.squash = clamp(this.squash + this.squashV * dt, -.22, .16); const sq = this.squash;
     if (T) { const a = T.lie ? (T.a0 ?? 0) * (1 - ease(Math.min(1, T.lie))) : T.a, up = T.up ? 1 : 0, lie = Math.abs(Math.sin(a)), h = .22 + (.9 - .22) * (1 - lie * (this.grounded ? 1 : .4)); this.e1.set(a, this.heading, T.side * .35 * (1 - up) * lie); this.q1.setFromEuler(this.e1); this.v1.set(0, .9, 0).applyQuaternion(this.q1); o.quaternion.copy(this.q1); o.position.set(p.x - this.v1.x, p.y + h - this.v1.y, p.z - this.v1.z); o.scale.setScalar(1); return; }
-    let x = p.x, y = p.y + this.yOff, z = p.z, rx = this.pitch, rz = this.lean; if (this.mode === 'fall' || this.mode === 'chute') { const C = this.chute, f = this.mode === 'fall'; rx = -C.tilt * (f ? 1 : .5); rz = C.bank * (f ? 1 : 1.1); }
+    this.butt = damp(this.butt ?? 0, this.slide && this.animName === 'sit' ? .34 : 0, 14, dt); let x = p.x, y = p.y + this.yOff - this.butt, z = p.z, rx = this.pitch, rz = this.lean; if (this.mode === 'fall' || this.mode === 'chute') { const C = this.chute, f = this.mode === 'fall'; rx = -C.tilt * (f ? 1 : .5); rz = C.bank * (f ? 1 : 1.1); }
     const E = this.exitFrom; if (E) { E.t -= dt / .32; if (E.t <= 0) this.exitFrom = null; else { const k = ease(E.t); x += E.x * k; y += E.y * k + Math.sin(Math.PI * k) * .15; z += E.z * k; } }
     if ((rx || rz) && (this.mode === 'fall' || this.mode === 'chute')) { this.e1.set(rx, this.heading, rz); this.v1.set(0, .95, 0).applyEuler(this.e1); x -= this.v1.x; y += .95 - this.v1.y; z -= this.v1.z; } o.rotation.set(rx, this.heading, rz, 'YXZ'); o.position.set(x, y, z); o.scale.set(1 - sq * .5, 1 + sq, 1 - sq * .5);
   },
 
   // --- Treten ---
-  kick() { const { audio, cam, bus } = this.ctx, p = this.pos, a = Math.sin(this.heading), c = Math.cos(this.heading), b = this.props.target(p.x, p.y, p.z, -a, -c, 1.6); if (this.kickT > this.ctx.time.now) return null; this.kickT = this.ctx.time.now + .42; this.anim('kick', { once: true }); if (!b) { audio.play('whoosh', { pos: p, vol: .25, rate: 1.3 }); return null; } const yaw = cam?.yaw ?? this.heading, m = b.prop?.mass ?? 1, k = (8.5 + Math.hypot(this.vel.x, this.vel.z) * 1.1) / m, aim = Math.abs(wrap(yaw - this.heading)) < 1.2 ? yaw : this.heading; b.vx = -Math.sin(aim) * k; b.vz = -Math.cos(aim) * k; b.vy = (3.4 - clamp((cam?.pitch ?? .2) - .2, -.5, .5) * 5) / m; b.rest = false; if (b.prop) b.prop.sleep = 0; audio.play('ball', { pos: p, vol: .8, rate: .85 }); cam.shake?.(.08); bus.emit('player:kick', { ball: b }); return b; },
+  kick() {
+    const { audio } = this.ctx, p = this.pos, a = Math.sin(this.heading), c = Math.cos(this.heading); if (this.kickT > this.ctx.time.now) return null; this.kickT = this.ctx.time.now + .42; const b = this.props.target(p.x, p.y, p.z, -a, -c, 1.6);
+    this.anim('kick', { once: true, speed: 2.1 }); if (!b) audio.play('whoosh', { pos: p, vol: .25, rate: 1.3 }); this.shot = { b, t: .13 }; return b;
+  },
+  _shoot(b) {
+    const { audio, cam, bus, furniture } = this.ctx, p = this.pos, V = Math.hypot(this.vel.x, this.vel.z); if (!b) { const x = p.x - Math.sin(this.heading) * .7, z = p.z - Math.cos(this.heading) * .7; if (furniture?.knock?.(x, z, .55, -Math.sin(this.heading) * 4, -Math.cos(this.heading) * 4)) { audio.play('clank', { pos: p, vol: .5 }); cam.shake?.(.1); } return; }
+    if (Math.hypot(b.x - p.x, b.z - p.z) > 2.4) return; const yaw = cam?.yaw ?? this.heading, m = b.prop?.mass ?? 1, k = (8.5 + V * 1.1) / m, aim = Math.abs(wrap(yaw - this.heading)) < 1.2 ? yaw : this.heading; b.vx = -Math.sin(aim) * k; b.vz = -Math.cos(aim) * k; b.vy = (3.4 - clamp((cam?.pitch ?? .2) - .2, -.5, .5) * 5) / m; b.rest = false; if (b.prop) b.prop.sleep = 0; audio.play('ball', { pos: p, vol: .8, rate: .85 }); cam.shake?.(.08); bus.emit('player:kick', { ball: b });
+  },
 
   // --- Weltrand und Rettung ---
   _bounds(p, v) {

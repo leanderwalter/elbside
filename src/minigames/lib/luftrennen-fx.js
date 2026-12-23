@@ -44,6 +44,6 @@ export function schattenfleck() {
 
 /** Leitpfeile auf der Ideallinie vor dem Spieler */
 export function leitpfeile(n = 18) {
-  const s = new THREE.Shape(); s.moveTo(0, 1.5); s.lineTo(2.2, -.7); s.lineTo(2.2, -1.7); s.lineTo(0, .45); s.lineTo(-2.2, -1.7); s.lineTo(-2.2, -.7); s.closePath(); const g = new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2), m = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .62, depthWrite: false, side: THREE.DoubleSide }), o = new THREE.InstancedMesh(g, m, n); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.frustumCulled = false; o.renderOrder = 4; for (let i = 0; i < n; i++) o.setColorAt(i, new THREE.Color('#fff'));
+  const s = new THREE.Shape(); s.moveTo(0, 1.5); s.lineTo(2.2, -.7); s.lineTo(2.2, -1.7); s.lineTo(0, .45); s.lineTo(-2.2, -1.7); s.lineTo(-2.2, -.7); s.closePath(); const g = new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2 + .85), m = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .8, depthWrite: false, side: THREE.DoubleSide }), o = new THREE.InstancedMesh(g, m, n); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.frustumCulled = false; o.renderOrder = 4; for (let i = 0; i < n; i++) o.setColorAt(i, new THREE.Color('#fff'));
   return { o, n, weg() { g.dispose(); m.dispose(); o.dispose(); } };
 }

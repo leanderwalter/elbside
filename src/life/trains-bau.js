@@ -16,8 +16,8 @@ export function tafel() {
   for (let i = 0; i < 10; i++) { g.fillStyle = '#000a'; g.fillRect(592, 3 + i * 6, 120, 3.4); g.fillStyle = '#fff3'; g.fillRect(592, 6.4 + i * 6, 120, 1); }
   g.fillStyle = '#e8b82a'; g.beginPath(); g.moveTo(758, 5); g.lineTo(785, 56); g.lineTo(731, 56); g.fill(); g.fillStyle = '#111'; g.beginPath(); g.moveTo(762, 18); g.lineTo(751, 38); g.lineTo(757, 38); g.lineTo(753, 52); g.lineTo(767, 32); g.lineTo(760, 32); g.fill(); // Blitz
   g.fillStyle = '#e07b22'; g.fillRect(798, 12, 56, 40); g.strokeStyle = '#111'; g.lineWidth = 3; g.strokeRect(799.5, 13.5, 53, 37); g.beginPath(); g.moveTo(798, 32); g.lineTo(854, 32); g.stroke();
-  g.fillStyle = '#0b0c0d'; g.fillRect(0, 64, 512, 384); g.fillStyle = '#ffb02e'; ZIELE.forEach((z, i) => { let s = 25; do g.font = `700 ${s}px "Helvetica Neue",Arial,sans-serif`; while (g.measureText(z).width > 490 && --s); g.fillText(z, 12, 64 + i * 32 + 17); });
-  g.fillStyle = '#0b0c0d99'; for (let x = 0; x < 512; x += 3) g.fillRect(x, 64, 1, 384); for (let y = 64; y < 448; y += 3) g.fillRect(0, y, 512, 1);
+  g.fillStyle = '#0b0c0d'; g.fillRect(0, 64, 512, 384); g.fillStyle = '#ffb02e'; g.save(); g.scale(2.6, 1); g.textAlign = 'center'; ZIELE.forEach((z, i) => { let s = 24; do g.font = `600 ${s}px "Helvetica Neue",Arial,sans-serif`; while (g.measureText(z).width > 188 && --s); g.fillText(z, 98.5, 64 + i * 32 + 17); }); g.restore(); // die Anzeigen sind 6 : 1, das Feld 17 : 1: Schrift vorab strecken
+  g.fillStyle = '#0b0c0d99'; for (let x = 0; x < 512; x += 7) g.fillRect(x, 64, 2, 384); for (let y = 64; y < 448; y += 3) g.fillRect(0, y, 512, 1);
   const T = (f, s, px, col, { stil = '700', x = 0, sp = 0, mitte = true } = {}) => { const [a, b, u, v] = f.map((q) => q * AT); g.font = `${stil} ${px}px "Helvetica Neue",Arial,sans-serif`; g.letterSpacing = sp + 'px'; g.fillStyle = col; g.textAlign = mitte ? 'center' : 'left'; g.fillText(s, mitte ? (a + u) / 2 + sp / 2 : a + x, (b + v) / 2 + 2, u - a - 6); g.textAlign = 'left'; g.letterSpacing = '0px'; };
   T(F.elbflitz, 'ELBFLITZ', 74, '#b3261e', { stil: 'italic 800', sp: 6 }); T(F.regio, 'Regio Elbe', 46, '#f5efe2', { stil: '600' }); T(F.flaeming, 'Flämingbahn', 50, '#f4cf3a', { stil: 'italic 700', sp: 2 }); T(F.fracht, 'NORDELBE CARGO', 52, '#f1f0ea', { stil: '800', sp: 2 });
   T(F.harnstoff, 'HARNSTOFF · lose', 44, '#2c5a44', { sp: 1 }); T(F.kessel, 'FLÜSSIGDÜNGER', 40, '#33393d', { sp: 1 }); T(F.nr1, '37 80 9596 151-7', 24, '#f2f0e8', { stil: '500' }); T(F.nr2, '50 80 3115 172-2', 24, '#f2f0e8', { stil: '500' }); T(F.nr3, '33 80 7841 096-1', 24, '#2b2f32', { stil: '500' });
@@ -43,7 +43,7 @@ if (aMat.z > 5.5 && aMat.z < 6.5) vMapUv.y += floor(iX.w + .5) * .03125;
 if (ch > 7.5) { float q = fract(sin((iX.z + 1.) * 12.9898 * (ch - 6.)) * 43758.5); vColor.rgb = uPal[int(q * 7.99)]; }
 else if (ch > 6.5) vEm = mix(vec3(.1, .9, .3), vec3(1., .25, .05), step(.5, iL.w)) * 1.6 * step(.001, max(iX.x, iX.y) + iL.w);
 else if (ch > 5.5) vEm = vec3(0.);
-else if (ch > 4.5) vEm = vec3(1., .8, .52) * aMat.w * iL.z * (.12 + uNight);
+else if (ch > 4.5) vEm = vec3(1., .82, .56) * aMat.w * iL.z * (.2 + uNight) * (ch > 5.15 ? vec3(1.) : ch > 5.05 ? vColor.rgb * (.62 + .38 * normal.y) : vColor.rgb); // 5 beleuchtete Fläche, 5.1 dazu Licht von oben, 5.2 leuchtet selbst
 else if (ch > 3.5) vEm = vec3(1., .05, .02) * 3. * step(.5, -iL.y);
 else if (ch > 2.5) vEm = vec3(1., .95, .85) * 5. * step(.5, iL.y);
 else if (ch > 1.5) vEm = vec3(1., .05, .02) * 3. * step(.5, -iL.x);
@@ -116,19 +116,19 @@ export function profil(P) {
 /** Rundung von (x0,y0) zur Dachmitte (0,y1) mit n Stücken, Exponent e (2 = Ellipse, größer = kantiger) */
 export const bogen = (x0, y0, y1, n, stil, e = 2.3) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n * Math.PI / 2, s = { ...stil, rund: true }; return [i === n ? 0 : x0 * Math.cos(t) ** (2 / e), y0 + (y1 - y0) * Math.sin(t) ** (2 / e), s]; });
 
-/** Wagenkasten zwischen z0 und z1. win: {name: [[za,zb],...]}, tueren: [{z,w}], innen: Farbe der Innenwand oder null, ab: Innenwand ab dieser Höhe */
-export function kasten(H, G, { prof, z0, z1, win = {}, tueren = [], innen = null, ab = 0, fein = true, tuerFarbe = '#c9ccca' }) {
+/** Wagenkasten zwischen z0 und z1. win: {name: [[za,zb],...]}, tueren: [{z,w}], innen: Farbe der Innenwand oder null, ab: Innenwand ab dieser Höhe, frei: [[za,zb]] Ausschnitte in den Schürzenteilen (Stil .frei) */
+export function kasten(H, G, { prof, z0, z1, win = {}, tueren = [], frei = [], innen = null, ab = 0, fein = true, tuerFarbe = '#c9ccca' }) {
   for (const s of prof) for (const si of [1, -1]) {
-    const L = []; if (s.tuer && fein) for (const t of tueren) L.push([t.z - t.w / 2, t.z + t.w / 2, 't']); if (s.win) for (const w of win[s.win] ?? []) L.push([...w, 'f']); const loch = L.filter((l) => l[1] > z0 && l[0] < z1).sort((a, b) => a[0] - b[0]);
-    const voll = (a, b) => { if (b - a < .005) return; H.stil(s).wand(s, si, a, b); if (innen && fein && s.b[1] > ab) { H.set(innen, .8, 0, 5, .5); H.wand(s, si, a, b, .07, true); } }; let z = z0;
-    for (const [a, b, k] of loch) { voll(z, a); z = b; if (k === 't') continue; if (fein) fenster(H, G, s, si, a, b, !!innen); else { H.set('#1b2226', .15, .2, 5, .8); H.wand(s, si, a, b); } } voll(z, z1);
+    const L = []; if (s.tuer && fein) for (const t of tueren) L.push([t.z - t.w / 2, t.z + t.w / 2, 't']); if (s.win) for (const w of win[s.win] ?? []) L.push([...w, 'f']); if (s.frei && fein) for (const w of frei) L.push([...w, 't']); const loch = L.filter((l) => l[1] > z0 && l[0] < z1).sort((a, b) => a[0] - b[0]);
+    const voll = (a, b) => { if (b - a < .005) return; H.stil(s).wand(s, si, a, b); if (innen && fein && s.b[1] > ab) { H.set(innen, .8, 0, 5, .9); H.wand(s, si, a, b, .07, true); } }; let z = z0;
+    for (const [a, b, k] of loch) { voll(z, a); z = b; if (k === 't') continue; if (fein) fenster(H, G, s, si, a, b, !!innen); else { H.set('#1b2226', .15, .2, 5.2, .8); H.wand(s, si, a, b); } } voll(z, z1);
   }
   if (fein) { for (const t of tueren) if (t.z > z0 && t.z < z1) tuer(H, G, prof, t, tuerFarbe); } else for (const t of tueren) if (t.z > z0 && t.z < z1) { H.set(tuerFarbe, .45); for (const s of prof) if (s.tuer) for (const si of [1, -1]) H.wand(s, si, t.z - t.w / 2, t.z + t.w / 2, -.012); }
 }
 function fenster(H, G, s, si, a, b, tief) {
   const O = (y, z, o) => [si * (s.a[0] + (s.b[0] - s.a[0]) * y - o), s.a[1] + (s.b[1] - s.a[1]) * y, z], q = (...p) => si > 0 ? H.quad(...p) : H.quad(...p.reverse()), t = tief ? .07 : .04; H.set('#17191b', .6);
   q(O(0, b, 0), O(0, a, 0), O(0, a, t), O(0, b, t)); q(O(1, a, 0), O(1, b, 0), O(1, b, t), O(1, a, t)); q(O(0, a, 0), O(1, a, 0), O(1, a, t), O(0, a, t)); q(O(1, b, 0), O(0, b, 0), O(0, b, t), O(1, b, t));
-  if (!tief) { H.set('#141a1e', .08, .3, 5, .7); H.wand(s, si, a, b, .035); return; } G.set('#1d2b2e', .05, .1, 5, .1); G.wand(s, si, a, b, .03);
+  if (!tief) { H.set('#141a1e', .08, .3, 5.2, .7); H.wand(s, si, a, b, .035); return; } G.set('#1d2b2e', .05, .1, 5.2, .1); G.wand(s, si, a, b, .03);
 }
 function tuer(H, G, prof, t, farbe) {
   const S = prof.filter((s) => s.tuer), y1 = S.at(-1).b[1], h = t.w / 2;
@@ -160,10 +160,10 @@ export function kopf(H, { prof, z0, tiefe, p = 3, n = 12, scheibe, stil, fein = 
 // --- Einrichtung ---
 const KLEID = ['#3f5f86', '#7a3b3b', '#4c6b4a', '#8a7a55', '#4a4550', '#a35d3a', '#2f3b47', '#8c8f94', '#64436b', '#b9a27a'], HAAR = ['#3a2a1e', '#1f1a18', '#8a6a3f', '#b9b4aa', '#5b3a24'], HAUT = ['#e2b08c', '#c98f68', '#8d5b3e', '#edc3a2'];
 /** Sitzbank: Blick nach z*dir */
-export function sitz(H, x, y, z, w, dir, col = '#3d5568', kopfteil = '#59707f') { H.set(col, .9); H.box(x - w / 2, y + .36, z - .24, x + w / 2, y + .47, z + .24, 0, 'y'); const b = z - dir * .27; H.box(x - w / 2, y + .4, b - .05, x + w / 2, y + 1.08, b + .05, 0, 'y'); H.set(kopfteil, .9); H.box(x - w / 2 + .02, y + 1.0, b - .065, x + w / 2 - .02, y + 1.16, b + .065, 0, 'y'); H.set('#5c6265', .6, .4); H.box(x - .05, y, z - .1, x + .05, y + .36, z + .1, 0, 'yY'); }
+export function sitz(H, x, y, z, w, dir, col = '#3d5568', kopfteil = '#59707f') { H.set(col, .9, 0, 5.1, 1.1); H.box(x - w / 2, y + .36, z - .24, x + w / 2, y + .47, z + .24, 0, 'y'); const b = z - dir * .27; H.box(x - w / 2, y + .4, b - .05, x + w / 2, y + 1.08, b + .05, 0, 'y'); H.set(kopfteil, .9, 0, 5.1, 1.1); H.box(x - w / 2 + .02, y + 1.0, b - .065, x + w / 2 - .02, y + 1.16, b + .065, 0, 'y'); H.set('#5c6265', .6, .4); H.box(x - .05, y, z - .1, x + .05, y + .36, z + .1, 0, 'yY'); }
 export function fahrgast(H, x, y, z, dir, n) { // sitzende Figur, grob
-  const k = KLEID[n * 7 % KLEID.length], s = (n * 37 % 10) / 100; H.set(k, .9); H.box(x - .2, y + .46, z - dir * .1 - .12, x + .2, y + .98 + s, z - dir * .1 + .12, .05); H.set(KLEID[(n * 3 + 4) % KLEID.length], .9); H.box(x - .19, y + .46, Math.min(z, z + dir * .36), x + .19, y + .6, Math.max(z, z + dir * .36), .03); H.box(x - .18, y + .06, z + dir * .34 - .07, x + .18, y + .5, z + dir * .34 + .07); H.set(k, .9); for (const q of [-1, 1]) H.box(x + q * .24 - .05, y + .55, z - dir * .02 - .16, x + q * .24 + .05, y + .92 + s, z - dir * .02 + .12);
-  H.set(HAUT[n * 5 % 4], .7); H.box(x - .09, y + 1.0 + s, z - dir * .08 - .1, x + .09, y + 1.24 + s, z - dir * .08 + .1, .035); H.set(HAAR[n % 5], .9); H.box(x - .1, y + 1.17 + s, z - dir * .1 - .115, x + .1, y + 1.28 + s, z - dir * .1 + .1, .035); }
+  const k = KLEID[n * 7 % KLEID.length], s = (n * 37 % 10) / 100; H.set(k, .9, 0, 5.1, 1.1); H.box(x - .2, y + .46, z - dir * .1 - .12, x + .2, y + .98 + s, z - dir * .1 + .12, .05); H.set(KLEID[(n * 3 + 4) % KLEID.length], .9, 0, 5.1, 1.1); H.box(x - .19, y + .46, Math.min(z, z + dir * .36), x + .19, y + .6, Math.max(z, z + dir * .36), .03); H.box(x - .18, y + .06, z + dir * .34 - .07, x + .18, y + .5, z + dir * .34 + .07); H.set(k, .9, 0, 5.1, 1.1); for (const q of [-1, 1]) H.box(x + q * .24 - .05, y + .55, z - dir * .02 - .16, x + q * .24 + .05, y + .92 + s, z - dir * .02 + .12);
+  H.set(HAUT[n * 5 % 4], .7, 0, 5.1, 1.1); H.box(x - .09, y + 1.0 + s, z - dir * .08 - .1, x + .09, y + 1.24 + s, z - dir * .08 + .1, .035); H.set(HAAR[n % 5], .9, 0, 5.1, 1.1); H.box(x - .1, y + 1.17 + s, z - dir * .1 - .115, x + .1, y + 1.28 + s, z - dir * .1 + .1, .035); }
 
 /** Instanzen einer Geometrie. leer(), dazu(matrix, licht[4], extra[4]), fertig() */
 export class Satz {

@@ -25,9 +25,9 @@ export function schirmSchritt(s, ein, dt, wind = { x: 0, z: 0 }) {
   const auf = s.auf ?? 1; // Öffnung 0..1
   s.phi += (ein.x * .95 - s.phi) * zu(3.2, dt); s.psi -= s.phi * 1.28 * auf * dt;
   s.br += (Math.max(0, -ein.y) - s.br) * zu(6, dt); s.zieh = s.br > .6 ? (s.zieh ?? 0) + dt : Math.max(0, (s.zieh ?? 0) - dt * 2);
-  const fr = Math.max(0, ein.y), sack = cl((s.zieh - 1.7) / .8, 0, 1), vt = 8.2 + 3.8 * fr - 5.4 * s.br;
+  const fr = Math.max(0, ein.y), sack = cl((s.zieh - 1.7) / .8, 0, 1), kv = s.kv ?? 1, ks = s.ks ?? 1, vt = (8.2 + 3.8 * fr - 5.4 * s.br) * kv;
   s.v += (vt - s.v) * zu(1.9, dt);
-  const sink = 3.4 + 3 * fr - .9 * s.br + 3.4 * s.phi * s.phi - .85 * Math.max(0, s.v - vt) * s.br * (1 - sack) + 3.2 * sack;
+  const sink = (3.4 + 3 * fr - .9 * s.br + 3.4 * s.phi * s.phi) * ks - .85 * Math.max(0, s.v - vt) * s.br * (1 - sack) + 3.2 * sack;
   s.sink = (s.sink ?? sink) + (sink - (s.sink ?? sink)) * zu(5, dt);
   s.vx = -Math.sin(s.psi) * s.v * auf + wind.x; s.vz = -Math.cos(s.psi) * s.v * auf + wind.z; s.vy = -s.sink;
   s.x += s.vx * dt; s.z += s.vz * dt; s.y += s.vy * dt; return s;
@@ -37,3 +37,10 @@ export function schirmSchritt(s, ein, dt, wind = { x: 0, z: 0 }) {
 const L = [-342, -4.5, -330.8, -3.1, -307.8, -.8, -291.5, .3, -276.5, 1, -269.1, .9, -265.3, .6, -246.4, -1, -236.9, -1.4, -227.4, -1.5, -205.4, -.3, -184.9, 1, -167.2, 2.3, -148.5, 4.1, -130.4, 5.8, -112.1, 7.9, -79.5, 12.6, -60.9, 15.3, -48, 17.5];
 /** Punkt der Straßenmitte bei Weltkoordinate x: {x, z, h (Richtung nach Osten), nx, nz (nach rechts = Süden)} */
 export function gasse(x) { let i = 2; while (i < L.length - 2 && x > L[i]) i += 2; const dx = L[i] - L[i - 2], dz = L[i + 1] - L[i - 1], l = Math.hypot(dx, dz), t = (x - L[i - 2]) / dx; return { x, z: L[i - 1] + dz * t, h: Math.atan2(-dx, -dz), nx: -dz / l, nz: dx / l }; }
+
+/** Freier Fall in Bauchlage. f {x,y,z,vx,vy,vz}; ein {x: rechts, y: vor, sturz}; psi = Blickrichtung der Kamera */
+export function fallSchritt(f, ein, dt, psi) {
+  const s = Math.sin(psi), c = Math.cos(psi), l = Math.max(1, Math.hypot(ein.x, ein.y)), x = ein.x / l, y = ein.y / l, v = ein.sturz ? 14 : 19, tx = (x * c - y * s) * v, tz = (-x * s - y * c) * v, k = zu(ein.sturz ? 1.9 : 2.7, dt);
+  f.vx += (tx - f.vx) * k; f.vz += (tz - f.vz) * k; f.vy += ((ein.sturz ? -76 : -50) - f.vy) * zu(f.vy > -30 ? .55 : 1.7, dt); f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt;
+  f.nick = (f.nick ?? 0) + ((ein.sturz ? -1.05 : -y * .38) - (f.nick ?? 0)) * zu(6, dt); f.roll = (f.roll ?? 0) + (x * .5 - (f.roll ?? 0)) * zu(6, dt); return f;
+}

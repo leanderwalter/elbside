@@ -114,7 +114,7 @@ export class Streaks extends Pool {
       fragmentShader: spark ? `varying vec2 vUv; varying vec3 vC; void main() { float x = abs(vUv.x * 2. - 1.), y = abs(vUv.y * 2. - 1.), a = (1. - x * x) * (1. - y * y); gl_FragColor = vec4(mix(vec3(1.6, .28, .02), vec3(3.4, 1.7, .5), a * (1. - vC.x)) , 1.); ${END} gl_FragColor.a = a * vC.z; }`
         : `uniform sampler2D uNoise; uniform vec3 uSunC, uAmb; varying vec2 vUv; varying vec3 vC;
         void main() { float x = abs(vUv.x * 2. - 1.), y = vUv.y, age = vC.x; float n = texture2D(uNoise, vec2(vUv.x * .22 + vC.y * 3.7, y * .5 + vC.y * 8.3)).g; float a = (1. - x * x) * smoothstep(0., .22, y) * smoothstep(1., .72, y); a *= smoothstep(age * .75, age * .75 + .42, n + .22 * (1. - x)); if (a * vC.z < .004) discard;
-          vec3 L = uAmb * .9 + uSunC * .55, col = mix(vec3(.50, .66, .76), vec3(1.0, 1.05, 1.08), pow(1. - x, 2.) * .75 + n * .25) * L; gl_FragColor = vec4(col, 1.); ${END} gl_FragColor.a = a * vC.z; }`,
+          vec3 L = max(uAmb * 1.25 + uSunC * .7, vec3(.55, .6, .68)), col = mix(vec3(.42, .66, .82), vec3(1.25, 1.32, 1.36), pow(1. - x, 1.6) * .8 + n * .2) * L; gl_FragColor = vec4(col, 1.); ${END} gl_FragColor.a = a * vC.z; }`,
     }), spark ? 12 : 14); this.spark = spark;
   }
   add(x, y, z, vx, vy, vz, life, size, mass = 0, kind = 0) { const k = this.slot(); if (k < 0) return -1; const d = this.d; d[k] = x; d[k + 1] = y; d[k + 2] = z; d[k + 3] = vx; d[k + 4] = vy; d[k + 5] = vz; d[k + 6] = 0; d[k + 7] = life; d[k + 8] = size; d[k + 9] = mass; d[k + 10] = kind; d[k + 11] = Math.random(); return k; }
@@ -127,7 +127,7 @@ export class Streaks extends Pool {
       d[k] += d[k + 3] * dt; d[k + 1] += d[k + 4] * dt; d[k + 2] += d[k + 5] * dt; if (hit && hit(d, k, ox, oy, oz)) this.kill(i);
     }
     const [A, B, C] = this.a.map((b) => b.array);
-    for (let i = 0; i < this.n; i++) { const k = i * S, t = d[k + 6], kind = d[k + 10]; const g = spark ? 1 : kind === 0 || kind === 3 ? 1 + t * 4.4 : kind === 1 ? 1 + t * 4.5 : kind === 4 ? 1 + t * 5 : 1; A[i * 4] = d[k]; A[i * 4 + 1] = d[k + 1]; A[i * 4 + 2] = d[k + 2]; A[i * 4 + 3] = d[k + 8] * g; B[i * 4] = d[k + 3]; B[i * 4 + 1] = d[k + 4]; B[i * 4 + 2] = d[k + 5]; B[i * 4 + 3] = spark ? 1 - t : kind === 4 ? .22 * (1 - t) : (kind === 1 ? .42 : .8) * (1 - t * t * .7); C[i * 2] = t; C[i * 2 + 1] = d[k + 11]; }
+    for (let i = 0; i < this.n; i++) { const k = i * S, t = d[k + 6], kind = d[k + 10]; const g = spark ? 1 : kind === 0 || kind === 3 ? 1 + t * 3.6 : kind === 1 ? 1 + t * 4.5 : kind === 4 ? 1 + t * 5 : 1; A[i * 4] = d[k]; A[i * 4 + 1] = d[k + 1]; A[i * 4 + 2] = d[k + 2]; A[i * 4 + 3] = d[k + 8] * g; B[i * 4] = d[k + 3]; B[i * 4 + 1] = d[k + 4]; B[i * 4 + 2] = d[k + 5]; B[i * 4 + 3] = spark ? 1 - t : kind === 4 ? .3 * (1 - t) : (kind === 1 ? .5 : .9) * (1 - t * t * .7); C[i * 2] = t; C[i * 2 + 1] = d[k + 11]; }
     this.flush();
   }
 }

@@ -14,10 +14,15 @@ export default {
   async init(ctx) {
     this.ctx = ctx; const { THREE } = ctx; this.group = new THREE.Group(); this.group.name = 'buildings'; ctx.scene.add(this.group); this.mats = materials();
     this.blocks = []; for (let j = 0; j < NBZ; j++) for (let i = 0; i < NBX; i++) this.blocks.push({ i, j, x: X0 + i * BL, z: Z0 + j * BL, far: null, near: [], want: false, wf: false, d: 0 });
-    this.tiles = new Map(); this.inbox = []; this.jobs = []; this.busy = new Map(); this.hidden = new Set(); this.doors = new Map(); this.c = new THREE.Vector3(); this.wet = this.snow = 0;
+    this.tiles = new Map(); this.inbox = []; this.jobs = []; this.busy = new Map(); this.hidden = new Set(); this.doors = new Map(); this.need = new Map(); this.c = new THREE.Vector3(); this.wet = this.snow = 0;
     this.worker = new Worker(new URL('./worker-buildings.js', import.meta.url), { type: 'module' });
     this.worker.onmessage = ({ data: m }) => this._msg(m); this.worker.onerror = (e) => console.error('[häuser] Worker', e.message ?? e);
-    this.worker.postMessage({ t: 'init', base: new URL('data/', document.baseURI).href, poi: ctx.world.poi ?? [] });
+    const base = new URL('data/', document.baseURI).href, ix = await fetch(base + 'buildings/index.json').then((r) => r.ok ? r.json() : null).catch(() => null), w = ctx.world;
+    // freistehende Mauern und offene Dächer (Tankstellen, Unterstände); die am Hauptbahnhof baut das Wahrzeichen
+    const walls = (ix?.mauern ?? []).filter((q) => q.p && q.h > .3), canopies = (ix?.daecher ?? []).filter((q) => q.p && !(q.p[0] > 1130 && q.p[0] < 1330 && q.p[1] > -260 && q.p[1] < -60));
+    for (const q of walls) { let a = 1e9, b = -1e9; for (let i = 0; i < q.p.length; i += 2) { const y = w.height(q.p[i], q.p[i + 1]); a = Math.min(a, y); b = Math.max(b, y); } w.addCollider({ type: 'poly', pts: q.p, y0: a - 1, y1: b + q.h, kind: 'wall' }); }
+    for (const q of canopies) w.addCollider({ type: 'poly', pts: q.p, y0: q.h - .32, y1: q.h, walkable: true, kind: 'roof' });
+    this.worker.postMessage({ t: 'init', base, poi: w.poi ?? [], walls, canopies });
     ctx.bus.on('player:teleport', () => { this.next = 0; });
     const q = ctx.query, x = +(q?.get('x') ?? 0), z = +(q?.get('z') ?? 0), t = performance.now(); this._plan(x, z);
     while (performance.now() - t < 3500 && !this.blocks.some((b) => b.near.length && b.near.every((n) => n))) { await new Promise((r) => setTimeout(r, 15)); this._take(4); this._ask(); if (this.blocks.filter((b) => b.want && b.d < 10).every((b) => this._ready(b))) break; }
@@ -48,14 +53,14 @@ export default {
   _ask() { while (this.busy.size < 2 && this.jobs.length) { const j = this.jobs.shift(); if (this.busy.has(j.k)) continue; const H = this._H(j.tx, j.tz, j.t === 'far' ? 2 : 1); this.busy.set(j.k, 1); this.worker.postMessage({ t: j.t, tx: j.tx, tz: j.tz, det: j.det, H }, [H.d.buffer]); } this.stats.queue = this.jobs.length + this.busy.size; },
   _msg(m) {
     if (m.t === 'near' || m.t === 'far') this.inbox.push(m); else if (m.t === 'err') console.warn('[häuser] Haus', m.i, m.m); else if (m.t === 'fail') { console.warn('[häuser]', m.m); this.busy.delete(m.kind === 'near' ? this._key('n', m.tx, m.tz) : this._key('f', m.tx / 2, m.tz / 2)); }
-    else if (m.t === 'dirty') { for (const [tx, tz] of m.tiles) { const t = this.tiles.get(this._key('n', tx, tz)), f = this.blocks[(tz >> 1) * NBX + (tx >> 1)].far; if (t) t.dirty = true; if (f) f.dirty = true; } this.next = 0; }
+    else if (m.t === 'dirty') { for (const [tx, tz] of m.tiles) { const k = this._key('n', tx, tz), t = this.tiles.get(k), b = this.blocks[(tz >> 1) * NBX + (tx >> 1)]; this.need.set(k, m.hv).set(this._key('f', b.i, b.j), m.hv); if (t) t.dirty = true; if (b.far) b.far.dirty = true; } this.next = 0; }
   },
   /** fertige Kacheln übernehmen, höchstens n je Bild */
   _take(n) {
     while (n-- > 0 && this.inbox.length) { const m = this.inbox.shift(), s = this.stats, near = m.t === 'near'; s.jobs++; s.ms += (m.ms - s.ms) / s.jobs;
-      if (near) { const k = this._key('n', m.tx, m.tz); this.busy.delete(k); this._drop(k); const t = { tx: m.tx, tz: m.tz, base: m.base && this._mesh(m.base, this.mats.near), det: (m.det ?? []).filter(Boolean).map((g) => this._mesh(g, this.mats.detail)), sign: null, full: m.full, count: m.count, doors: m.doors }; for (let i = 0; i < m.doors.length; i += 5) this.doors.set(m.doors[i], { x: m.doors[i + 1], y: m.doors[i + 2], z: m.doors[i + 3], heading: m.doors[i + 4] }); this.tiles.set(k, t);
+      if (near) { const k = this._key('n', m.tx, m.tz); this.busy.delete(k); this._drop(k); const t = { tx: m.tx, tz: m.tz, base: m.base && this._mesh(m.base, this.mats.near), det: (m.det ?? []).filter(Boolean).map((g) => this._mesh(g, this.mats.detail)), sign: null, full: m.full, dirty: m.hv < (this.need.get(k) ?? 0), count: m.count, doors: m.doors }; for (let i = 0; i < m.doors.length; i += 5) this.doors.set(m.doors[i], { x: m.doors[i + 1], y: m.doors[i + 2], z: m.doors[i + 3], heading: m.doors[i + 4] }); this.tiles.set(k, t);
         if (m.signs.length) (this.sq ??= []).push([t, signJob(m.signs, this.ctx.world.poi, (o) => { if (t.gone) { this._free(o); return; } t.sign = o; o.visible = false; this.group.add(o); })]); }
-      else { const b = this.blocks[m.tz / 2 * NBX + m.tx / 2]; this.busy.delete(this._key('f', b.i, b.j)); if (b.far?.mesh) this._free(b.far.mesh); b.far = { mesh: m.base && this._mesh(m.base, this.mats.far), count: m.count }; } }
+      else { const b = this.blocks[m.tz / 2 * NBX + m.tx / 2]; this.busy.delete(this._key('f', b.i, b.j)); if (b.far?.mesh) this._free(b.far.mesh); b.far = { mesh: m.base && this._mesh(m.base, this.mats.far), count: m.count, dirty: m.hv < (this.need.get(this._key('f', b.i, b.j)) ?? 0) }; } }
   },
   _mesh(g, mat) { const m = mesh(g, mat); m.receiveShadow = true; m.castShadow = mat !== this.mats.far; m.visible = false; this.group.add(m); this.stats.tris += m.tris; this.stats.verts += m.verts; return m; },
   _free(m) { m.removeFromParent(); m.geometry.dispose(); if (m.material.map) { m.material.map.dispose(); m.material.dispose(); } if (m.tris) { this.stats.tris -= m.tris; this.stats.verts -= m.verts; } },
@@ -81,7 +86,7 @@ export default {
   /** Licht und Wetter in den Shader */
   _light(dt) {
     const { sky, scene } = this.ctx, h = sky.hour ?? 14, n = sky.night ?? 0, step = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }; U.uNight.value = n;
-    const eve = h > 12 ? 1 - step(21.3, 24.2, h) : step(5, 6.6, h) * .75 + (1 - step(0, 1.5, h)) * .04; U.uLit.value = .05 + .5 * eve; U.uShop.value = h > 12 ? 1 - step(21.8, 22.6, h) * .85 : .15 + .85 * step(6, 7.5, h);
+    const eve = h > 12 ? 1 - step(21.3, 24.2, h) : step(5, 6.6, h) * .75 + (1 - step(0, 1.5, h)) * .04; U.uLit.value = .05 + .42 * eve; U.uShop.value = h > 12 ? 1 - step(21.8, 22.6, h) * .85 : .15 + .85 * step(6, 7.5, h);
     const f = scene.fog?.color, su = sky.uniforms; if (su?.skyColor) { U.uHor.value.copy(su.horizonColor.value); U.uZen.value.copy(su.skyColor.value); } else if (f) { U.uHor.value.copy(f); const l = Math.max(f.r, f.g, f.b, .02); U.uZen.value.setRGB(f.r * .48, f.g * .62, Math.min(f.b * .92, l)); } U.uAmb.value = 1;
     const w = sky.weather, k = Math.min(1, dt * .4); this.wet += ((w === 'rain' || w === 'storm' ? 1 : 0) - this.wet) * k; this.snow += ((w === 'snow' ? 1 : 0) - this.snow) * k * .5; U.uWet.value = this.wet; U.uSnow.value = this.snow; // nur ohne gfx/welt.js wirksam
     for (const t of this.tiles.values()) if (t.sign) t.sign.material.emissiveIntensity = n * .55 * U.uShop.value;

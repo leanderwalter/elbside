@@ -86,7 +86,7 @@ export default {
     });
 
     await s.step('flugplatz', async () => {
-      await s.fade(true); ctx.player.exit?.(true); await s.teleport(...E.l(-8, 5, 1.3), { hart: true }); await s.hour(16.3); s.weather('cloudy'); s.weg('philine'); s.weg('bolle'); const t = w.npc('tetzlaff', { ...E.o(-12, 6.4, -1.2) }), auto = await s.vehicle('sportwagen', { ...E.o(-15, 10, 1.4), warten: false, key: 'flunder', color: '#b5392b' });
+      await s.fade(true); ctx.player.exit?.(true); await s.teleport(...E.l(-8, 5, 1.3), { hart: true }); await s.hour(16.3); s.weather('cloudy'); s.weg('philine'); s.weg('bolle'); const t = w.npc('tetzlaff', { ...E.o(-12, 6.4, -1.2) }), auto = await s.vehicle('sportwagen', { ...w.abseits(E.o(-15, 10, 1.4)), warten: false, key: 'flunder', color: '#b5392b' });
       s.swan({ x: -480, z: 1700, y: 46, mode: 'fliegen', paper: true }).fliege(kreis(-480, 1690, 46, 60), { speed: 12, loop: true }); await s.fade(false);
       await s.approach('tetzlaff', 'Tetzlaff steht neben seinem Wagen und hält dir die Tür auf. Freiwillig.');
       const i = await s.talk('tetzlaff', ['Sie sind gerade an meinem Büro vorbeigeflogen. In einem Tischtuch.', 'Der Schwan kreist über dem Flugplatz. Meine Kamera 38 hat ihn. Und Frau Bornemann, die ein Flugzeug mit dem Fuß tritt.', 'Mein Wagen steht bereit. Kostenlos. Ich höre mich das zum ersten Mal sagen.'], { options: [
@@ -94,8 +94,8 @@ export default {
         { text: 'Fahr du.', antwort: 'Anschnallen. Ich halte mich an jedes Tempolimit. Ich weiß, wer sie gemeldet bekommt.' }] });
       if (i || !auto || s.auto) { await s.fade(true); return; } t.lookAt(null);
       await s.vehicle('sportwagen', { label: 'Tetzlaffs Wagen', text: 'Steig in Tetzlaffs Wagen.', key: 'flunder' }); t.mitfahren(auto, w.sitz(auto));
-      const aus = w.rufe(HUETTE, [[2100, 'tetzlaff', 'Links blinken. Ich bitte Sie. Das sind Einnahmen.'], [1500, 'tetzlaff', 'Da vorn ist die Elbbrücke. Bitte in der Mitte bleiben. Also in unserer Mitte.'], [1000, 'tetzlaff', 'Ist das normal, dass das Wasser so nah an der Wiese steht?'], [560, 'tetzlaff', 'Das ist keine Straße. Das ist Gras. Mein Wagen kennt kein Gras.'], [220, 'tetzlaff', 'Er kennt es jetzt.']]);
-      await s.goto({ x: HUETTE.x, z: HUETTE.z, r: 34, vehicle: true, label: 'Flugplatz Elbwiese', text: 'Fahr zum Flugplatz auf der anderen Elbseite.' }); aus(); w.stille(); await s.fade(true);
+      const ab = w.abschlepp(auto, [['tetzlaff', 'Der Wagen hat gemeldet, dass er ein Fluss ist. Ich habe ihn abholen lassen. Bitte auf der Brücke bleiben.'], ['tetzlaff', 'Meine Versicherung kennt mich jetzt mit Vornamen.']]), aus = w.rufe(HUETTE, [[2100, 'tetzlaff', 'Links blinken. Ich bitte Sie. Das sind Einnahmen.'], [1500, 'tetzlaff', 'Da vorn ist die Elbbrücke. Bitte in der Mitte bleiben. Also in unserer Mitte.'], [1000, 'tetzlaff', 'Ist das normal, dass das Wasser so nah an der Wiese steht?'], [560, 'tetzlaff', 'Das ist keine Straße. Das ist Gras. Mein Wagen kennt kein Gras.'], [220, 'tetzlaff', 'Er kennt es jetzt.']]);
+      await s.goto({ x: HUETTE.x, z: HUETTE.z, r: 34, vehicle: true, label: 'Flugplatz Elbwiese', text: 'Fahr zum Flugplatz auf der anderen Elbseite.' }); aus(); ab(); w.stille(); await s.fade(true);
     });
 
     await s.step('doppeldecker', async () => {

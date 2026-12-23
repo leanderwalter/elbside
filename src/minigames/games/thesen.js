@@ -6,7 +6,7 @@ import { toene } from '../lib/thesen-ton.js';
 import { Anzeige } from '../lib/thesen-anzeige.js';
 
 const ORT = { x: -387.2, z: -12.8 }, A = 1.343, SA = Math.sin(A), CA = Math.cos(A); // Tür schaut nach Osten, die Morgensonne scheint drauf, dahinter steht der Turm
-const DAUER = 90, FOV = 42, VM = 1.62, TAN = Math.tan(FOV * Math.PI / 360), EB = .2, MEDAILLEN = [4000, 9000, 15000];
+const DAUER = 90, FOV = 42, VM = 1.62, TAN = Math.tan(FOV * Math.PI / 360), EB = .2, MEDAILLEN = [5000, 18000, 30000];
 const { min, max, abs, sin, cos, hypot, random, PI } = Math, klemm = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, zuf = (a, b) => a + random() * (b - a), wahl = (l) => l[random() * l.length | 0], weich = (t) => t * t * (3 - 2 * t), misch = (a, b, t) => a + (b - a) * t;
 const mische = (l) => { for (let i = l.length - 1; i > 0; i--) { const j = random() * (i + 1) | 0; [l[i], l[j]] = [l[j], l[i]]; } return l; };
 /** Bühne (u, v, n) -> Welt */
@@ -23,7 +23,7 @@ export default {
     const s = g.s, { ctx, THREE } = g; toene(ctx.audio); s.story = !!g.opt.story; s.V = new THREE.Vector3(); s.V2 = new THREE.Vector3(); s.blick = new THREE.Vector3();
     let y = -1e9; for (const [u, n] of [[-2.5, -1], [2.5, -1], [-2.5, 1.6], [2.5, 1.6], [0, 0]]) y = max(y, g.world.height(ORT.x + u * CA + n * SA, ORT.z - u * SA + n * CA)); s.y0 = y + .36;
     const b = s.b = baueBuehne(); b.st.position.set(ORT.x, s.y0, ORT.z); b.st.rotation.y = A; g.add(b.st); g.collider({ type: 'box', x: ORT.x + .3 * SA, z: ORT.z + .3 * CA, w: 4.9, d: 2.8, rot: A, y0: y - 1, y1: s.y0 });
-    Object.assign(s, { t: 0, plaetze: PLAETZE.map((p) => ({ ...p, ding: null })), luft: [], hand: null, kombo: 0, komboT: 0, laune: .72, cu: 0, cv: 1.4, hu: 0, hv: 1.4, ruck: 0, wind: 0, boe: null, boeT: 5, richt: 1, tempo: 1, stun: 0, klebt: null, dreh: null, stufe: 1, genagelt: 0, meister: 0, daumen: 0, krumme: 0, meisterTuer: true, tut: 0, spawnT: .1, ts: 1, tsT: 0, phase: 'vor', anf: 0, halt: true, blau: 0, hammer: { sw: .5, zu: .5 }, hn: .1, gesehen: new Set(), goldT: 13, rivT: 15, schwT: 34, tipps: {}, letzterRuf: 0 });
+    Object.assign(s, { t: 0, plaetze: PLAETZE.map((p) => ({ ...p, ding: null })), luft: [], hand: null, kombo: 0, komboT: 0, laune: .72, cu: 0, cv: 1.4, hu: 0, hv: 1.4, ruck: 0, wind: 0, boe: null, boeT: 5, richt: 1, tempo: 1, stun: 0, klebt: null, dreh: null, stufe: 1, genagelt: 0, meister: 0, daumen: 0, krumme: 0, meisterTuer: true, tut: 0, spawnT: .1, ts: 1, tsT: 0, phase: 'vor', anf: 0, halt: true, blau: 0, hammer: { sw: .5, zu: .5 }, hn: .1, gesehen: new Set(), goldT: 13, rivT: 15, schwT: 34, letzterRuf: 0 });
     // Vorrat an Thesen: ungelesene zuerst (Thesenbuch), Nummern ohne Lücken
     const gel = new Set(ctx.save.get('thesen:gelesen', [])), neu = mische(THESEN.map((_, i) => i).filter((i) => !gel.has(i))), alt = mische([...gel].filter((i) => THESEN[i])); s.gelesen = gel; s.vorrat = [...neu, ...alt]; s.nr = s.story ? 84 : 1; s.rueck = [];
     // Hände, Hammer, Ziele
@@ -32,17 +32,17 @@ export default {
     s.rm = new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: .8, depthWrite: false, toneMapped: false }); s.rahmen = new THREE.Mesh(new THREE.ShapeGeometry(rg), s.rm); s.rahmen.visible = false; s.rm2 = new THREE.MeshBasicMaterial({ color: '#f6ead0', transparent: true, opacity: .3, depthWrite: false }); s.frei = new THREE.InstancedMesh(s.rahmen.geometry.clone(), s.rm2, 12); s.frei.frustumCulled = false; b.st.add(s.rahmen, s.frei);
     s.naegel = []; s.kn = nagel(true); s.kn.visible = false; b.st.add(s.kn);
     // Menge: links und rechts neben der Tür, folgt mit dem Blick den Blättern
-    s.leute = [['stadtknecht', -2.72, .5, 71, false], ['oma', -3.3, -.1, 11, true], ['kind', 2.68, .62, 73, false], ['tourist', 2.95, -.1, 74, false], ['student', 3.6, .25, 75, true]].map(([outfit, u, n, seed, female], i) => { const p = g.person({ outfit, seed, female, age: outfit === 'kind' ? 9 : outfit === 'oma' ? 78 : undefined }), v = welt(s, u, 0, n, s.V); v.y = g.y(v.x, v.z); p.object3d.position.copy(v); const L = { p, u, n, i, basis: 'idle', t: zuf(0, 3), gier: A + Math.atan2(u, n - 1.9) }; p.object3d.rotation.y = L.gier; p.play?.('idle'); p.setSpeed?.(0); return L; });
+    s.leute = [['stadtknecht', -3.12, -.2, 71, false], ['oma', -2.68, .62, 11, true], ['kind', 2.62, .72, 73, false], ['tourist', 2.86, -.12, 74, false], ['student', 3.42, -.55, 75, true]].map(([outfit, u, n, seed, female], i) => { const p = g.person({ outfit, seed, female, age: outfit === 'kind' ? 9 : outfit === 'oma' ? 78 : undefined }), v = welt(s, u, 0, n, s.V); v.y = g.y(v.x, v.z); p.object3d.position.copy(v); const L = { p, u, n, i, basis: 'idle', t: zuf(0, 3), gier: A + Math.atan2(u, n - 1.9) }; p.object3d.rotation.y = L.gier; p.play?.('idle'); p.setSpeed?.(0); return L; });
     const r = g.person({ outfit: 'anzug', seed: 44, color: '#6b2f7a' }); s.riv = { p: r, st: 'aus' }; r.object3d.visible = false;
     const sw = schwan(); sw.root.visible = false; sw.root.scale.setScalar(1.15); b.st.add(sw.root); s.schwan = { ...sw, st: 'aus', ph: 0 };
     s.anz = new Anzeige(g); s.oldFov = ctx.camera.fov; s.cursor = ctx.canvas.style.cursor; ctx.player.setVisible?.(false);
-    const zeig = (ev) => { if (ev.pointerType !== 'touch') return; s.zeiger = [ev.clientX, ev.clientY]; }; g.listen(ctx.canvas, 'pointerdown', (ev) => { zeig(ev); if (ev.pointerType === 'touch') s.finger = true; }); g.listen(ctx.canvas, 'pointermove', zeig); for (const k of ['pointerup', 'pointercancel']) g.listen(window, k, (ev) => { if (ev.pointerType === 'touch') s.finger = false; });
+    const zeig = (ev) => { if (ev.pointerType !== 'touch') return; s.zeiger = [ev.clientX, ev.clientY]; }; g.listen(ctx.canvas, 'pointerdown', (ev) => { zeig(ev); if (ev.pointerType === 'touch') s.finger = true; }); g.listen(ctx.canvas, 'pointermove', zeig); for (const k of ['touchstart', 'touchend']) g.listen(ctx.canvas, k, (ev) => ev.preventDefault(), { passive: false }); for (const k of ['pointerup', 'pointercancel']) g.listen(window, k, (ev) => { if (ev.pointerType === 'touch') s.finger = false; });
     s.mx = g.input.mouse.x; s.my = g.input.mouse.y; haende(g, 0); b.update(.01, 0); for (const L of s.leute) L.p.update(.01); g.camera((c, dt) => kamera(g, c, dt));
   },
 
   start(g) {
-    const s = g.s; s.phase = 'spiel'; s.anz.an(true); g.ctx.canvas.style.cursor = 'none'; g.ctx.audio.music('festival'); s.menge = g.loop('crowd', { vol: .22 }); g.score(0); g.hud('kombo', { de: 'Kombo' }, '×1');
-    if (s.story) { g.hud('points', null, null); g.hud('thesen', { de: 'These' }, '84'); } else g.timer(DAUER, () => ende(g, 'zeit'));
+    const s = g.s; s.phase = 'spiel'; s.anz.an(true); g.ctx.canvas.style.cursor = 'none'; g.ctx.audio.music('festival'); s.menge = g.loop('crowd', { vol: .22 }); if (!s.story) { g.score(0); g.hud('kombo', { de: 'Kombo' }, '×1'); }
+    if (s.story) g.hud('thesen', { de: 'These' }, '83'); else g.timer(DAUER, () => ende(g, 'zeit'));
     neuesBlatt(g, { u: -.9 }); neuesBlatt(g, { u: 1.1 }); ruf(g, 'start', .9);
   },
 
@@ -57,7 +57,7 @@ export default {
 
   stop(g) {
     const s = g.s; if (!s.b) return; g.ctx.audio.music(null); g.ctx.canvas.style.cursor = s.cursor ?? ''; g.ctx.player.setVisible?.(true); g.ctx.camera.fov = s.oldFov; g.ctx.camera.updateProjectionMatrix(); s.anz?.weg(); s.teil?.weg();
-    for (const p of s.plaetze) p.ding?.blatt?.weg(); for (const b of [...s.luft, s.hand, s.klebt?.b, ...(s.alt ?? []), ...(s.hinten ?? []).map((h) => h.ding), s.schwan?.beute, s.riv?.blatt && { blatt: s.riv.blatt }]) b?.blatt?.weg();
+    for (const p of s.plaetze) p.ding?.blatt?.weg(); for (const b of [...s.luft, s.hand, s.klebt?.b, ...(s.hinten ?? []).map((h) => h.ding), s.schwan?.beute, s.riv?.blatt && { blatt: s.riv.blatt }]) b?.blatt?.weg();
     for (const m of [...s.b.muell, ...s.li.mats, ...s.re.mats, s.al.m, s.ar.m, s.schwan.m, s.rm, s.rm2, s.frei]) m?.dispose?.();
   },
 };
@@ -78,7 +78,7 @@ function kamera(g, c, dt) {
   const k = weich(klemm(s.anf / 2.5)), z = g.ctx.time.real ? performance.now() / 1000 : 0; s.kx = misch(s.kx ?? 0, s.cu * .07, .1); s.ky = misch(s.ky ?? 0, (s.cv - VM) * .06, .1); s.ruck *= Math.exp(-(dt || .016) * 9);
   let u = misch(sin(z * .13) * 1.6 - 2.6, s.kx, k), v = misch(.75, VM + .12 + s.ky, k), n = misch(15, s.D, k), lu = misch(-.5, s.kx * .4, k), lv = misch(8.4, VM + s.ky * .4, k), ln = misch(-6, 0, k);
   if (s.et != null) { const e = weich(klemm(s.et / 2.6)); u = misch(u, 1.7, e); v = misch(v, 1.25, e); n = misch(n, s.D + 3.4, e); lv = misch(lv, 2.35, e); }
-  if (s.finT != null) { const e = weich(klemm(s.finT / 1.6)); n = misch(n, s.D * .8, e); }
+  if (s.finT != null) { const e = weich(klemm(s.finT / .5)) - weich(klemm((s.finT - .9) / 1.3)) * 1.75; n *= 1 - .16 * e; v -= .16 * min(0, e); }
   const r = s.ruck * .09, a = z * 47; u += sin(a) * r; v += sin(a * 1.31 + 1) * r; if (c.fov !== FOV) { c.fov = FOV; c.updateProjectionMatrix(); }
   welt(s, u, v, n, c.position); c.lookAt(welt(s, lu, lv, ln, s.V)); c.rotateZ(sin(a * .9) * r * .25); c.updateMatrixWorld();
 }
@@ -100,19 +100,20 @@ function fokus(g) {
   if (r.st !== 'aus' && r.st !== 'flieht' && r.st !== 'fliegt' && abs(su(g, r.u, r.n) - u) < .34 && v < sv(g, 1.75, r.n) + .06) return { k: 'kusch' };
   if (w.st === 'kommt' || w.st === 'klaut') { if (hypot(su(g, w.u, w.n) - u, sv(g, w.v, w.n) - v) < .62) return { k: 'schwan' }; }
   let best = null, bd = s.hand ? .95 : .46;
-  for (const p of s.plaetze) { const d = p.ding; if (s.hand ? d && !d.plakat : !d || d.plakat || d.fest) continue; if (d?.plakat) { if (abs(u - p.u) < .36 && abs(v - p.v) < .43) { const q = hypot(u - p.u, v - p.v - BLATT.nagel); if (q < bd) { bd = q; best = { k: 'plakat', p }; } } continue; } const ny = p.ny ?? BLATT.nagel, q = hypot(u - p.u, v - p.v - ny); if (q < bd) { bd = q; best = s.hand ? { k: 'platz', p } : { k: d.krumm ? 'krumm' : 'nagel', p }; } }
+  for (const p of s.plaetze) { const d = p.ding; if (s.hand ? d?.fest : !d || d.plakat || d.fest) continue; if (s.hand && d && !d.plakat) { const q = hypot(u - p.u, v - p.v - (p.ny ?? BLATT.nagel)); if (q < .3 && q < bd) { bd = q; best = { k: d.krumm ? 'krumm' : 'nagel', p }; } continue; } if (d?.plakat) { if (abs(u - p.u) < .36 && abs(v - p.v) < .43) { const q = hypot(u - p.u, v - p.v - BLATT.nagel); if (q < bd) { bd = q; best = { k: 'plakat', p }; } } continue; } const ny = p.ny ?? BLATT.nagel, q = hypot(u - p.u, v - p.v - ny); if (q < bd) { bd = q; best = s.hand ? { k: 'platz', p } : { k: d.krumm ? 'krumm' : 'nagel', p }; } }
   if (!s.hand && !best) for (const p of s.plaetze) if (p.ding?.plakat && abs(u - p.u) < .37 && abs(v - p.v) < .45) best = { k: 'plakat', p };
   return best;
 }
 
 function druck(g) {
   const s = g.s, f = s.fokus = fokus(g); if (s.stun > 0 || s.klebt || s.dreh || s.schlag || s.ch) return;
-  if (!f) { s.klopf = .16; g.sound('wood', { vol: .5 }); klang(g, 'schlag', { vol: .35, rate: .8 }); s.teil.staub(s.cu, s.cv, .12, 3); if (random() < .35) ruf(g, 'klopf'); return; }
+  if (!f) { if (s.finger) return; s.klopf = .16; g.sound('wood', { vol: .5 }); klang(g, 'schlag', { vol: .35, rate: .8 }); s.teil.staub(s.cu, s.cv, .12, 3); if (random() < .35) ruf(g, 'klopf'); return; }
   if (f.k === 'kusch') return kusch(g); if (f.k === 'schwan') return schwanWeg(g);
   if (f.k === 'plakat') return reisse(g, f.p);
   if (f.k === 'platz') { const b = s.hand, p = f.p; s.hand = null; p.ding = b; b.p = p; b.tiefe = 0; b.schlaege = 0; b.fest = false; b.t0 = s.t; b.schief = zuf(-.05, .05); s.b.tuer.add(b.blatt.mesh); b.von = [s.hu, s.hv - b.blatt.ny]; b.an = 0; klang(g, 'papier', { vol: .7 }); nagelAn(s, b); }
+  if (s.hand && f.k !== 'platz') { const b = s.hand; s.hand = null; zurueck(g, b, -s.richt * .5); } // zum Nachnageln braucht es beide Hände
   if (f.k === 'krumm') { const b = f.p.ding; b.krumm = false; b.tiefe = 0; s.kn.visible = false; b.kn?.removeFromParent(); b.kn = null; nagelAn(s, b); klang(g, 'zieh'); s.teil.neu(f.p.u, f.p.v + .31, .2, zuf(-1, 1), 2.4, 1.5, { c: '#b9bec3', s: .05, h: 3, l: .8, g: 7 }); zahl(g, f.p.u, f.p.v + .4, 'Neuer Nagel', '#e9dfc8', .75); }
-  const b = f.p.ding, auf = s.story ? .15 : klemm(g.time / DAUER), gross = b.gross; s.ch = { b, p: f.p, t: f.k === 'krumm' ? -.18 : 0, T: gross ? 1.35 : misch(1.06, .7, auf) * (1 - .03 * mal(s)) * (s.genagelt < 2 && !s.krumme ? 1.18 : 1), c: gross ? .74 : zuf(.62, .81), w: gross ? .12 : misch(.088, .052, auf) }; s.fokus = { k: 'nagel', p: f.p };
+  const b = f.p.ding, auf = s.story ? .15 : klemm(g.time / DAUER), gross = b.gross; s.ch = { b, p: f.p, zieh: f.k === 'krumm', t: f.k === 'krumm' ? -.18 : 0, T: gross ? 1.35 : misch(1.06, .7, auf) * (1 - .03 * mal(s)) * (s.genagelt < 2 && !s.krumme ? 1.18 : 1), c: gross ? .74 : zuf(.62, .81), w: gross ? .12 : misch(.088, .052, auf) }; s.fokus = { k: 'nagel', p: f.p };
 }
 function nagelAn(s, b) { b.nagel ??= nagel(); b.nagel.visible = true; s.b.tuer.add(b.nagel); const ny = b.p.ny ?? BLATT.nagel; b.nagel.position.set(b.p.u, b.p.v + ny, TUER.dick / 2 + .01 - b.tiefe * .15); b.nagel.rotation.set(0, 0, 0); }
 
@@ -120,13 +121,13 @@ function nagelAn(s, b) { b.nagel ??= nagel(); b.nagel.visible = true; s.b.tuer.a
 const feld = (s, c) => { const k = c.c + sin(s.t * 6.5) * abs(s.wind) * .07; return [klemm(k - c.w, .3, .9), klemm(k + c.w, .35, .96)]; };
 function ausholen(g, dt) {
   const s = g.s, c = s.ch; if (s.stun > 0) { s.stun -= dt; if (s.stun <= 0) s.stun = 0; } if (s.klopf > 0) s.klopf -= dt;
-  if (c) { c.t += dt; const p = c.p_ = c.t / c.T, [a, b] = feld(s, c); if (p >= a && !c.pling) { c.pling = true; klang(g, 'klar', { vol: .55 }); } if (p > 1 && !c.warn) { c.warn = true; g.sound('squeak', { vol: .4 }); } if (s.druecktLos && c.t > .02 || p > 1.17) { s.ch = null; s.schlag = { ...c, kraft: p, za: a, ze: b, t: 0 }; g.sound('whoosh', { vol: .3, rate: 1.4 }); } }
+  if (c) { c.t += dt; const p = c.p_ = c.t / c.T, [a, b] = feld(s, c); if (p >= a && !c.pling) { c.pling = true; klang(g, 'klar', { vol: .55 }); } if (p > 1 && !c.warn) { c.warn = true; g.sound('squeak', { vol: .4 }); } if (c.zieh && s.druecktLos && c.t < .06) s.ch = null; else if (s.druecktLos && c.t > .02 || p > 1.17) { s.ch = null; s.schlag = { ...c, kraft: p, za: a, ze: b, t: 0 }; g.sound('whoosh', { vol: .3, rate: 1.4 }); } }
   const h = s.schlag; if (h) { h.t += dt; if (h.t >= .05 && !h.war) { h.war = true; treffer(g, h); } if (h.t > .17) s.schlag = null; }
 }
 function treffer(g, h) {
   const s = g.s, b = h.b, p = h.p, u = p.u, v = p.v + (p.ny ?? BLATT.nagel), k = h.kraft, ny = p.ny ?? BLATT.nagel; if (p.ding !== b) return; b.schlaege++;
   if (k > 1) { // Daumen
-    s.daumen++; s.blau = 1; s.stun = 1.05; s.li.pflaster.visible = true; s.ruck = 1; zeitlupe(s, .25, .22); klang(g, 'aua'); klang(g, 'schlag', { vol: .6, rate: .6 }); setTimeout(() => g.running && klang(g, 'raunen', { vol: .8 }), 180); zahl(g, u - .1, v + .1, 'AUA!', '#ff6a55', 1.7, ['auf den Daumen', 'schon wieder der Daumen', 'der Daumen kündigt'][min(2, s.daumen - 1)]); s.teil.funken(u - .06, v - .02, .2, 16, .8); launeAuf(s, -.11); s.kombo = 0; reagiere(g, 'aua'); ruf(g, 'aua', .8); g.ctx.cam.shake?.(.4);
+    s.daumen++; s.blau = 1; s.stun = 1.05; s.li.pflaster.visible = true; s.ruck = 1; zeitlupe(s, .25, .22); klang(g, 'aua'); klang(g, 'schlag', { vol: .6, rate: .6 }); setTimeout(() => g.running && klang(g, 'raunen', { vol: .8 }), 180); zahl(g, u - .1, v + .1, 'AUA!', '#ff6a55', 1.7, ['auf den Daumen', 'schon wieder der Daumen', 'der Daumen kündigt'][min(2, s.daumen - 1)]); s.teil.funken(u - .06, v - .02, .2, 16, .8); launeAuf(s, -.08); s.kombo = 0; reagiere(g, 'aua'); ruf(g, 'aua', .8); g.ctx.cam.shake?.(.4);
     if (b.tiefe <= 0) zurueck(g, b, b.gross ? 0 : s.richt * .8); return;
   }
   if (k > h.ze + .055) { s.krumme++; b.krumm = true; b.tiefe = .12; b.nagel.visible = false; b.kn = nagel(true); b.kn.position.set(u, v, TUER.dick / 2 + .01); b.kn.rotation.z = zuf(-.6, .5); s.b.tuer.add(b.kn); s.ruck = .6; klang(g, 'krumm'); s.teil.funken(u, v, .15, 8, .7); zahl(g, u, v, 'KRUMM!', '#ffb052', 1.15, 'noch mal ran'); launeAuf(s, -.05); s.kombo = s.kombo / 2 | 0; reagiere(g, 'krumm'); ruf(g, 'krumm', .7); return; }
@@ -139,16 +140,16 @@ function treffer(g, h) {
 function fest(g, b, p, q) {
   const s = g.s, u = p.u, v = p.v + (p.ny ?? BLATT.nagel), alt = mal(s); b.fest = true; b.tiefe = 1; b.q = q; s.genagelt++; if (q === 3) { s.meister++; s.kombo++; } else { s.meisterTuer = false; s.kombo = max(0, s.kombo + [-2, -1, .5][q]); } s.komboT = 6.5; launeAuf(s, [.05, .075, .09, .115][q] * (b.gold ? 1.5 : 1));
   if (b.i != null) s.gelesen.add(b.i); klang(g, q >= 2 ? 'volltreffer' : 'schlag', { vol: q === 3 ? 1 : .8, rate: 1 + min(.5, s.kombo * .035) }); s.ruck = [.3, .35, .5, .75][q]; if (q === 3) { zeitlupe(s, .12, .085); s.teil.funken(u, v, .14, 22, 1.1); } else s.teil.funken(u, v, .12, 8, .7);
-  if (b.gross) return finale(g, b);
-  const schluss = !s.story && g.left != null && g.left < 10, n = Math.round([60, 100, 120, 150][q] * mal(s) * (b.gold ? 3 : 1) * (schluss ? 2 : 1) / 10) * 10; g.score(n); if (s.story) { g.hud('points', null, null); g.hud('thesen', { de: 'These' }, String(b.nr)); }
-  zahl(g, u, v - .1, '+' + n, b.gold ? '#ffd24a' : q === 3 ? '#c9ff7d' : '#fff', q === 3 ? 1.35 : 1.05, ['geklopft ist auch genagelt', 'sitzt', 'ein Hieb!', 'MEISTERSCHLAG'][q]); if (b.gold) { s.teil.konfetti(u, v, .2, 26, .7); g.sound('coin', { vol: .7 }); }
+  if (b.gross) { g.hud('thesen', { de: 'These' }, '96'); return finale(g, b); }
+  const schluss = !s.story && g.left != null && g.left < 10, n = Math.round([60, 100, 120, 150][q] * mal(s) * (b.gold ? 3 : 1) * (schluss ? 2 : 1) / 10) * 10; if (!s.story) g.score(n); else { g.hud('thesen', { de: 'These' }, String(83 + s.genagelt)); }
+  zahl(g, u, v - .1, s.story ? ['Hängt.', 'Sitzt.', 'Ein Hieb!', 'Meisterschlag!'][q] : '+' + n, b.gold ? '#ffd24a' : q === 3 ? '#c9ff7d' : '#fff', q === 3 ? 1.35 : 1.05, s.story ? '' : ['geklopft ist auch genagelt', 'sitzt', 'ein Hieb!', 'MEISTERSCHLAG'][q]); if (b.gold) { s.teil.konfetti(u, v, .2, 26, .7); g.sound('coin', { vol: .7 }); }
   s.anz.lies(b.nr, b.text, b.gold); vorlesen(g, b.text); g.ctx.audio.heat?.(min(1, .25 + s.kombo / 14)); reagiere(g, q === 3 ? 'meister' : 'gut'); if (b.ruf && random() < .8) ruf(g, b.ruf, .75, true); else if (random() < .45) ruf(g, q === 3 ? 'meister' : 'gut', .4);
   if (q === 3 && mal(s) > alt) { s.anz.gross('×' + mal(s), s.kombo >= 12 ? 'Die Menge klatscht im Takt' : s.kombo >= 8 ? 'Das hört man bis zum Markt' : 'Im Takt!', 850, '#ffd87a'); klang(g, 'jubel', { vol: .5 }); g.sound('applause', { vol: .4 }); }
   if (s.plaetze.every((o) => o.ding?.fest)) umdrehen(g);
 }
 /** der Stadtknecht liest vor (Brabbelstimme, falls das Tonsystem eine hat) */
-function vorlesen(g, text) { const L = g.s.leute[0]; if (g.ctx.audio.voice) { g.s.stimme?.stop?.(.05); g.s.stimme = g.ctx.audio.voice({ seed: 71, outfit: 'stadtknecht' }, text, { vol: .8, max: 2.4 }); } L.p.speak?.(2); }
-const launeAuf = (s, d) => { s.laune = klemm(s.laune + d, s.story ? .3 : 0, 1); };
+function vorlesen(g, text) { const L = g.s.leute[0]; if (g.ctx.audio.voice) { g.s.stimme?.stop?.(.05); g.s.stimme = g.ctx.audio.voice({ seed: 71, outfit: 'stadtknecht' }, text.replaceAll('\u00ad', ''), { vol: .8, max: 2.4 }); } L.p.speak?.(2); }
+const launeAuf = (s, d) => { s.laune = klemm(s.laune + d, s.story ? .3 : s.t < 35 ? min(s.laune, .14) : 0, 1); };
 
 // --- Papier ---
 function neuesBlatt(g, o = {}) {
@@ -162,18 +163,18 @@ function verlieren(g, b) { const s = g.s; b.blatt.weg(); if (b.nagel) { b.nagel.
 function papier(g, dt) {
   const s = g.s, W = s.wind;
   for (let k = s.luft.length - 1; k >= 0; k--) { const b = s.luft[k], m = b.blatt.mesh, v = s.tempo * (b.gold ? 1.5 : b.gross ? .5 : 1); b.alter += dt; b.ph += dt * v; if (b.sperr > 0) b.sperr -= dt;
-    let zu, zv, f = 2.4; if (b.gross && b.alter < 3.2) { zu = sin(b.alter * 1.7) * .5; zv = misch(4.6, 1.9, weich(klemm(b.alter / 3.2))); b.v = max(b.v, zv - .2); } else if (b.alter < b.leben && s.phase !== 'ende') { zu = sin(b.ph * .83 + b.a) * 1.55; zv = 1.62 + sin(b.ph * 1.21 + b.b) * .92; } else { zu = s.richt * 7; zv = 4.5; f = 1.6; }
+    let zu, zv, f = 2.4; if (b.gross && (b.herab = (b.herab ?? 0) + dt) < 3.2) { zu = sin(b.herab * 1.7) * .5; zv = misch(4.6, 1.9, weich(klemm(b.herab / 3.2))); b.v = max(b.v, zv - .2); } else if (b.alter < b.leben && s.phase !== 'ende') { zu = sin(b.ph * .83 + b.a) * 1.55; zv = 1.62 + sin(b.ph * 1.21 + b.b) * .92; } else { zu = s.richt * 7; zv = 4.5; f = 1.6; }
     if (b.gold && !s.hand && b.alter < b.leben) { const dx = su(g, b.u, b.n) - s.cu, dy = sv(g, b.v, b.n) - s.cv, q = hypot(dx, dy); if (q < .8 && q > .01) { zu += dx / q * 1.1; zv += dy / q * .7; } }
     b.vu += ((zu - b.u) * f - b.vu * 1.5 + W * 5 * (.6 + .4 * sin(b.ph * 3))) * dt * v; b.vv += ((zv - b.v) * f - b.vv * 1.6 + sin(b.ph * 4.4 + b.a) * 2.2) * dt * v; b.u += b.vu * dt; b.v += b.vv * dt; if (b.v < .35) { b.v = .35; b.vv = abs(b.vv) * .7; } b.n += ((b.gross ? .5 : .42) + sin(b.ph * 1.6) * .12 - b.n) * min(1, dt * 3);
     b.rz += (klemm(-b.vu * .22, -.75, .75) + sin(b.ph * 2.1) * .16 - b.rz) * min(1, dt * 5); b.rx = klemm(b.vv * .16, -.6, .6) + sin(b.ph * 2.7) * .16; b.ry = klemm(b.vu * .14, -.6, .6) + sin(b.ph * 1.9 + 1) * .2; m.position.set(b.u, b.v, b.n); m.rotation.set(b.rx, b.ry, b.rz); b.blatt.biegen('flug', b.ph, W);
     if (abs(b.u) > 5.4 || b.v > 4.9 && b.alter > b.leben) { s.luft.splice(k, 1); verlieren(g, b); continue; }
-    const faengt = !s.hand && !s.ch && !s.schlag && !s.klebt && s.stun <= 0 && !(b.sperr > 0) && (s.phase === 'spiel' || s.phase === 'finale') && !(b.gross && b.alter < 1.6);
+    const faengt = !s.hand && !s.ch && !s.schlag && !s.klebt && s.stun <= 0 && !(b.sperr > 0) && (s.phase === 'spiel' || s.phase === 'finale') && !(b.gross && b.herab < 1.6);
     if (faengt && hypot(su(g, b.u, b.n) - s.hu, sv(g, b.v, b.n) - s.hv) < (b.gross ? .6 : .36)) { s.luft.splice(k, 1); klang(g, 'papier'); if (b.junk) { s.klebt = { b, t: .95 }; zahl(g, s.hu, s.hv, 'Werbung!', '#ff9ec2', 1, 'klebt an der Hand'); s.gesehen.add('junk'); reagiere(g, 'krumm', .3); } else { s.hand = b; b.fang = 0; s.tut = max(s.tut, 1); s.teil.staub(b.u, b.v, b.n, 3); } } }
-  const h = s.hand; if (h) { h.fang = min(1, h.fang + dt * 9); const m = h.blatt.mesh, e = weich(h.fang), sw = klemm((s.hu - (s.huAlt ?? s.hu)) / max(dt, .001) * .06, -.5, .5); s.schwing = misch(s.schwing ?? 0, -sw - W * .25, min(1, dt * 10)); const ny = h.blatt.ny; m.rotation.set(misch(h.rx, 0, e), misch(h.ry, 0, e), misch(h.rz, s.schwing, e)); const x = s.hu + sin(m.rotation.z) * ny, y = s.hv - cos(m.rotation.z) * ny; h.u = misch(h.u, x, e); h.v = misch(h.v, y, e); h.n = misch(h.n, .2, e); m.position.set(h.u, h.v, h.n); h.blatt.biegen('hand', s.t, W); } s.huAlt = s.hu;
+  const h = s.hand; if (h) { h.fang = min(1, h.fang + dt * 9); const m = h.blatt.mesh, e = weich(h.fang), sw = klemm((s.hu - (s.huAlt ?? s.hu)) / max(dt, .001) * .06, -.5, .5); s.schwing = misch(s.schwing ?? 0, -sw - W * .25, min(1, dt * 10)); const ny = h.blatt.ny; m.rotation.set(misch(h.rx, 0, e), misch(h.ry, 0, e), misch(h.rz, s.schwing, e)); const x = s.hu + sin(m.rotation.z) * ny, y = s.hv - cos(m.rotation.z) * ny; h.u = misch(h.u, x, e); h.v = misch(h.v, y, e); h.n = misch(h.n, .26, e); m.position.set(h.u, h.v, h.n); h.blatt.biegen('hand', s.t, W); } s.huAlt = s.hu;
   if (s.klebt) { const q = s.klebt, m = q.b.blatt.mesh; q.t -= dt; m.position.set(s.hu + .05 + sin(s.t * 42) * .05, s.hv - .12, .3); m.rotation.set(.1, sin(s.t * 42) * .25, sin(s.t * 38) * .3); q.b.blatt.biegen('flug', s.t * 3, 1); if (q.t <= 0) { s.klebt = null; Object.assign(q.b, { u: s.hu, v: s.hv, n: .4, vu: s.richt * 5, vv: 3, leben: 0, alter: 1, sperr: 9 }); s.luft.push(q.b); g.sound('whoosh', { vol: .5 }); } }
   for (const p of s.plaetze) { const b = p.ding; if (!b?.blatt) continue; const m = b.blatt.mesh, ny = p.ny ?? BLATT.nagel;
-    if (b.plakat) { b.blatt.biegen(b.risse ? 'lose' : 'fest', s.t, W); continue; } b.an = min(1, (b.an ?? 1) + dt * 14); const e = weich(b.an), los = !b.fest, z = los ? (b.schief ?? 0) + sin(s.t * 2.3 + p.u) * .03 * (1 + abs(W) * 4) + W * .16 : (b.schief ?? 0) * .7; m.rotation.set(0, 0, z); const x = p.u + sin(z) * ny, y = p.v + ny - cos(z) * ny; m.position.set(b.von ? misch(b.von[0], x, e) : x, b.von ? misch(b.von[1], y, e) : y, TUER.dick / 2 + .035); b.blatt.biegen(los ? 'lose' : 'fest', s.t, W, 1 - b.tiefe);
-    if (los && s.boe && !s.boe.durch && s.ch?.b !== b && s.schlag?.b !== b && s.boe.t > s.boe.d * .35) { b.zerr = (b.zerr ?? 0) + dt * max(0, abs(W) - (b.krumm ? .1 : b.tiefe * .7)) * 3.4; if (b.zerr > 1) { b.zerr = 0; const q = p; zurueck(g, b, Math.sign(W)); klang(g, 'reissen', { vol: .8 }); zahl(g, q.u, q.v, 'Weggeweht!', '#ffb8a0', .95); s.teil.fetzen(q.u, q.v + .3, .15, '#e9dcba', 5); launeAuf(s, -.04); s.kombo = max(0, s.kombo - 1); ruf(g, 'weg', .8); reagiere(g, 'aua', .5); s.gesehen.add('weg'); } } }
+    if (b.plakat) { b.blatt.biegen(b.risse ? 'lose' : 'fest', s.t, W); continue; } b.an = min(1, (b.an ?? 1) + dt * 14); const e = weich(b.an), los = !b.fest, z = los ? (b.schief ?? 0) + sin(s.t * 2.3 + p.u) * .03 * (1 + abs(W) * 4) + W * .16 : (b.schief ?? 0) * .7; m.rotation.set(0, 0, z); const x = p.u + sin(z) * ny, y = p.v + ny - cos(z) * ny; m.position.set(b.von ? misch(b.von[0], x, e) : x, b.von ? misch(b.von[1], y, e) : y, TUER.dick / 2 + (b.gross ? .08 : .035)); b.blatt.biegen(los ? 'lose' : 'fest', s.t, W, 1 - b.tiefe);
+    if (los && s.boe && s.ch?.b !== b && s.schlag?.b !== b && s.boe.t > s.boe.d * .35) { b.zerr = (b.zerr ?? 0) + dt * max(0, abs(W) - (b.krumm ? .1 : b.tiefe * .7)) * 3.4; if (b.zerr > 1) { b.zerr = 0; const q = p; zurueck(g, b, Math.sign(W)); klang(g, 'reissen', { vol: .8 }); zahl(g, q.u, q.v, 'Weggeweht!', '#ffb8a0', .95); s.teil.fetzen(q.u, q.v + .3, .15, '#e9dcba', 5); launeAuf(s, -.04); s.kombo = max(0, s.kombo - 1); ruf(g, 'weg', .8); reagiere(g, 'aua', .5); s.gesehen.add('weg'); } } }
 }
 function nachschub(g, dt, auf) {
   const s = g.s, gut = s.luft.filter((b) => !b.junk && b.alter < b.leben).length, soll = s.story ? 2 : 1 + (s.genagelt > 1) + (auf > .4) + (auf > .8); s.spawnT -= dt; s.goldT -= dt;
@@ -189,7 +190,7 @@ function wetter(g, dt, auf, schluss) {
   else { s.wind = misch(s.wind, s.sturm ? s.richt * .22 : 0, dt * 3); s.boeT -= dt; if (s.boeT <= 0) { if (random() < .5) s.richt *= -1; s.boe = { t: -.85, d: zuf(1.5, 2.3), st: misch(.5, 1, auf) * zuf(.9, 1.05), dir: s.richt }; s.anz.boe(s.richt, s.sturm ? 'STURM!' : 'BÖE!'); g.sound('wind', { vol: .55 + auf * .3 }); if (random() < .5) ruf(g, 'wind', .4); reagiere(g, 'wind', .35); } }
 }
 function stimmung(g, dt, auf, schluss) {
-  const s = g.s; if (s.genagelt || g.time > 14) launeAuf(s, -dt * (s.story ? .008 : misch(.02, .062, auf)) * (schluss ? .5 : 1)); s.anz.laune(s.laune); if (s.kombo) { s.komboT -= dt; if (s.komboT <= 0) { s.kombo = max(0, s.kombo - 3); s.komboT = 3; } }
+  const s = g.s; if (s.genagelt || g.time > 14) launeAuf(s, -dt * (s.story ? .008 : misch(.018, .05, auf)) * (schluss ? .5 : 1)); s.anz.laune(s.laune); if (s.kombo) { s.komboT -= dt; if (s.komboT <= 0) { s.kombo = max(0, s.kombo - 3); s.komboT = 3; } }
   s.menge?.setVolume?.(.12 + s.laune * .25); if (s.laune < .3 && s.t - s.letzterRuf > 3) ruf(g, 'lau');
   if (s.laune <= 0) ende(g, 'laune');
   if (s.story && g.time > 150 && !s.dreh) { ruf(g, 'voll'); umdrehen(g); } // die Menge hilft nach, niemand bleibt hier hängen
@@ -197,7 +198,7 @@ function stimmung(g, dt, auf, schluss) {
 
 // --- Drehtür ---
 function umdrehen(g) {
-  const s = g.s; s.dreh = { t: 0 }; s.meisterTuer &&= s.plaetze.every((p) => p.ding?.fest); const m = s.meisterTuer, n = 400 + 200 * s.stufe + (m ? 1000 : 0); if (!s.story) { g.score(n); setTimeout(() => g.running && zahl(g, 0, 1.2, '+' + n, '#ffd24a', 1.8), 650); } s.stufe++; launeAuf(s, .3); klang(g, 'drehtuer'); klang(g, 'jubel', { vol: .8 }); s.anz.gross(m ? 'MEISTERTÜR!' : 'TÜR VOLL!', s.story ? 'Eine Seite ist noch frei …' : 'Umdrehen, hinten ist noch Platz', 1500, '#ffe9b0'); reagiere(g, 'voll'); ruf(g, 'voll', .9); s.meisterTuer = true; s.teil.konfetti(-1.6, 2.6, .3, 24); s.teil.konfetti(1.6, 2.6, .3, 24);
+  const s = g.s; s.dreh = { t: 0 }; s.ch = null; s.meisterTuer &&= s.plaetze.every((p) => p.ding?.fest); const m = s.meisterTuer, n = 400 + 200 * s.stufe + (m ? 1000 : 0); if (!s.story) { g.score(n); setTimeout(() => g.running && zahl(g, 0, 1.2, '+' + n, '#ffd24a', 1.8), 650); } s.stufe++; launeAuf(s, .3); klang(g, 'drehtuer'); klang(g, 'jubel', { vol: .8 }); s.anz.gross(m ? 'MEISTERTÜR!' : 'TÜR VOLL!', s.story ? 'Eine Seite ist noch frei …' : 'Umdrehen, hinten ist noch Platz', 1500, '#ffe9b0'); reagiere(g, 'voll'); ruf(g, 'voll', .9); s.meisterTuer = true; s.teil.konfetti(-1.6, 2.6, .3, 24); s.teil.konfetti(1.6, 2.6, .3, 24);
   s.hinten = []; const zahlP = s.story ? 0 : min(3, s.stufe - 1); for (const p of mische([...s.plaetze.filter((q) => q.reihe < 2)]).slice(0, zahlP)) { const d = plakatDing(); d.blatt.mesh.position.set(-p.u, p.v, -(TUER.dick / 2 + .03)); d.blatt.mesh.rotation.y = PI; s.b.tuer.add(d.blatt.mesh); s.hinten.push({ p, ding: d }); }
   const r = s.riv; if (r.st !== 'aus' && r.st !== 'flieht' && abs(r.u) < 2.1) schleudern(g);
 }
@@ -205,7 +206,7 @@ function plakatDing() { const t = wahl(PLAKATE), blatt = new Blatt({ plakat: t }
 function drehtuer(g, dt) {
   const s = g.s, d = s.dreh; if (!d) return; d.t += dt; const k = klemm(d.t / 1.12), c = 1.4, x = k - 1, e = 1 + (c + 1) * x * x * x + c * x * x; s.b.tuer.rotation.y = PI * e;
   if (k >= 1) { s.dreh = null; s.b.tuer.rotation.y = 0; s.ruck = .5; for (const p of s.plaetze) { const b = p.ding; if (b) { b.blatt.weg(); b.nagel?.removeFromParent(); b.kn?.removeFromParent(); p.ding = null; } } for (const { p, ding } of s.hinten ?? []) { ding.blatt.mesh.position.set(p.u, p.v, TUER.dick / 2 + .03); ding.blatt.mesh.rotation.y = 0; p.ding = ding; } s.hinten = [];
-    if (s.story) { s.phase = 'finale'; s.boe = null; for (const b of s.luft) b.leben = 0; if (s.hand) { const b = s.hand; s.hand = null; Object.assign(b, { u: s.hu, v: s.hv, vu: 4, vv: 2, leben: 0, alter: 1, sperr: 9 }); s.luft.push(b); } s.plaetze = [{ u: 0, v: 1.42, reihe: 1, ny: BLATT.h * 1.85 / 2 - .09 * 1.85, ding: null, gross: true }]; g.ctx.audio.music(null); g.sound('chime', { vol: .7 }); s.anz.gross('Nummer 96', 'Es wird still auf dem Platz', 2600); s.anz.laune(1); neuesBlatt(g, { gross: true, u: 0, v: 4.6 }); s.tipps = {}; } }
+    if (s.story) { s.phase = 'finale'; s.boe = null; for (const b of s.luft) b.leben = 0; if (s.hand) { const b = s.hand; s.hand = null; Object.assign(b, { u: s.hu, v: s.hv, vu: 4, vv: 2, leben: 0, alter: 1, sperr: 9 }); s.luft.push(b); } s.plaetze = [{ u: 0, v: 1.42, reihe: 1, ny: BLATT.h * 1.85 / 2 - .09 * 1.85, ding: null, gross: true }]; g.ctx.audio.music(null); g.sound('chime', { vol: .7 }); s.anz.gross('Nummer 96', 'Es wird still auf dem Platz', 2600); s.anz.laune(1); neuesBlatt(g, { gross: true, u: 0, v: 4.6 }); if (s.riv.st === 'kommt' || s.riv.st === 'klebt') { s.riv.blatt?.weg(); s.riv.blatt = null; s.riv.st = 'geht'; s.riv.t = 0; } if (s.schwan.st !== 'aus') s.schwan.st = 'weg'; } }
 }
 
 // --- Störer: Plakatkleber und Schwan ---
@@ -239,7 +240,7 @@ function schwanWeg(g) { const s = g.s, w = s.schwan, n = 200 * mal(s); s.teil.fe
 
 // --- Hände ---
 function haende(g, dt) {
-  const s = g.s, c = s.ch, h = s.schlag, l = s.li, r = s.re, H = s.hammer; let zu = s.cu, zv = s.cv; const f = c ?? h; if (f) { zu = f.p.u; zv = f.p.v + (f.p.ny ?? BLATT.nagel); } if (s.phase === 'ende') { zu = .4; zv = -1.4; } const k = 1 - Math.exp(-dt * (f ? 38 : s.phase === 'ende' ? 5 : 30)); s.hu += (zu - s.hu) * k; s.hv += (zv - s.hv) * k;
+  const s = g.s, c = s.ch, h = s.schlag, l = s.li, r = s.re, H = s.hammer; let zu = s.cu, zv = s.cv; const f = c ?? h; if (f) { zu = f.p.u; zv = f.p.v + (f.p.ny ?? BLATT.nagel); } if (s.phase === 'ende' || s.finT > .7) { zu = .4; zv = -1.6; } const k = 1 - Math.exp(-dt * (f ? 38 : s.phase === 'ende' || s.finT != null ? 5 : 30)); s.hu += (zu - s.hu) * k; s.hv += (zv - s.hv) * k;
   // Hammer: Schwung 0 = Kopf am Nagel, positiv = ausgeholt (zur Kamera)
   const tief = f ? f.b.tiefe : 0, kopf = TUER.dick / 2 + .22 - tief * .15; if (c) { const p = klemm(c.p_ ?? 0, 0, 1.2); H.sw = .3 + p * 1.05 + (p > .95 ? sin(s.t * 70) * .05 : 0); } else if (h) H.sw = h.t < .05 ? misch(.3 + h.kraft * 1.05, h.kraft > 1.0 ? .05 : 0, (h.t / .05) ** 2) : misch(0, .4, klemm((h.t - .08) / .09)); else if (s.klopf > 0) H.sw = .55 * abs(cos(s.klopf / .16 * PI)); else H.sw += ((s.hand ? .62 : .5) + sin(s.t * 2.2) * .04 - H.sw) * min(1, dt * 12);
   const th = .62, L = r.len, zit = s.stun > 0 ? sin(s.t * 60) * .018 * s.stun : 0, off = c || h || s.klopf > 0 ? 0 : 1; s.offH = misch(s.offH ?? 1, off, min(1, dt * 22)); const o = s.offH, bx = s.hu + .3 * o, by = s.hv - .1 * o - (s.stun > 0 ? .3 * min(1, s.stun * 2) : 0), bn = f ? kopf : .3; s.hn = misch(s.hn, bn, min(1, dt * 26)); r.root.rotation.set(H.sw, 0, th, 'ZXY'); r.root.position.set(bx + sin(th) * L, by - cos(th) * L, s.hn + r.face + (H.sw > .3 ? (H.sw - .3) * .1 : 0));
@@ -278,7 +279,7 @@ function ruf(g, was, chance = 1, direkt = false) { const s = g.s; if (random() >
 function ende(g, art) {
   const s = g.s; if (s.phase === 'ende') return; s.phase = 'ende'; s.et = 0; s.art = art; g.left = null; s.ch = s.schlag = null; s.fokus = null; s.anz.rand.style.opacity = 0; s.anz.tipp(); s.menge?.stop?.(); if (s.hand) { zurueck(g, s.hand, s.richt); s.hand = null; } for (const L of s.leute) { L.warte = 0; L.was = null; }
   g.ctx.save.set('thesen:gelesen', [...s.gelesen]);
-  if (art === 'laune') { klang(g, 'raunen'); s.anz.gross('Alle weg.', 'Die Menge hat es sich anders überlegt', 2600, '#ffd0b8'); s.leute.forEach((L, i) => { setTimeout(() => { if (!s.b || g.s.phase !== 'ende') return; L.geht = zuf(1.1, 1.6); L.zielG = A - Math.sign(L.u) * PI / 2 - Math.sign(L.u) * -.45; L.p.lookAt?.(null); L.p.play?.('walk'); L.p.setSpeed?.(1.3); if (i === 1) L.p.say?.('Komm, wir gehen Eis essen.', 2.2); }, i * 230); }); }
+  if (art === 'laune') { klang(g, 'raunen'); s.anz.gross('Alle weg.', 'Die Menge hat es sich anders überlegt', 2600, '#ffd0b8'); s.leute.forEach((L, i) => { setTimeout(() => { if (!g.running) return; L.geht = zuf(1.1, 1.6); L.zielG = A - Math.sign(L.u) * PI / 2 - Math.sign(L.u) * -.45; L.p.lookAt?.(null); L.p.play?.('walk'); L.p.setSpeed?.(1.3); if (i === 1) L.p.say?.('Komm, wir gehen Eis essen.', 2.2); }, i * 230); }); }
   else { g.sound('churchbell', { vol: .9 }); g.sound('applause', { vol: .7 }); klang(g, 'jubel'); s.anz.gross(s.genagelt === 1 ? '1 These!' : s.genagelt + ' Thesen!', s.genagelt > 24 ? 'Die Tür ist jetzt schwerer als vorher' : s.genagelt > 10 ? 'Und keine einzige über Kirchensteuer' : 'Der Rest kommt per Post', 2700); s.leute.forEach((L) => { L.p.play?.(wahl(['cheer', 'clap', 'dance'])); L.p.face?.('froh', 5); L.t = 9; }); ruf(g, 'ende', 1); for (const u of [-1.7, 1.7]) s.teil.konfetti(u, 2.4, .5, 50, 1.2); }
 }
 function ausklang(g, dt) {
@@ -288,6 +289,6 @@ function ausklang(g, dt) {
 /** Story: die 96. hängt, der ganze Platz liest mit */
 function finale(g, b) {
   const s = g.s; s.phase = 'gelesen'; s.finT = 0; s.kombo = 12; zeitlupe(s, .15, .3); s.ruck = 1; g.sound('churchbell', { vol: 1 }); s.anz.lies(96, LETZTE, true, 5200, true); vorlesen(g, '96. ' + LETZTE); const dran = (ms, f) => setTimeout(() => g.running && f(), ms);
-  dran(1700, () => { s.anz.gross('Man soll auch mal feiern!', '', 2600, '#ffe9b0'); klang(g, 'jubel'); g.sound('cheer', { vol: 1 }); g.sound('applause', { vol: .9 }); g.ctx.audio.music('festival'); for (const L of s.leute) { L.p.say?.(RUF.chor[0], 2.6); L.p.play?.(wahl(['cheer', 'dance', 'clap'])); L.t = 12; } for (const u of [-1.7, 0, 1.7]) s.teil.konfetti(u, 2.4, .5, 45, 1.3); });
+  dran(1700, () => { s.anz.gross('Man soll auch mal feiern!', '', 2600, '#ffe9b0'); klang(g, 'jubel'); g.sound('cheer', { vol: 1 }); g.sound('applause', { vol: .9 }); g.ctx.audio.music('festival'); for (const L of s.leute) { L.p.say?.(L.i === 0 || L.i === 3 ? RUF.chor[0] : 'Feiern!', 2.8); L.p.play?.(wahl(['cheer', 'dance', 'clap'])); L.t = 12; } for (const u of [-1.7, 0, 1.7]) s.teil.konfetti(u, 2.4, .5, 45, 1.3); });
   g.tick((dt) => { if (s.finT != null) s.finT += dt; }); dran(4300, () => { s.genagelt = max(1, s.genagelt); s.art = 'story'; s.phase = 'ende'; s.et = 0; g.ctx.save.set('thesen:gelesen', [...s.gelesen]); });
 }

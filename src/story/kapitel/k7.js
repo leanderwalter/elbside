@@ -24,8 +24,8 @@ export default {
         { text: 'Bleib du lieber hier.', antwort: ['Kind. Ich hab schon Säcke gelegt, da warst du noch nicht mal eine schlechte Idee.'] },
         { text: 'Weißt du, wie man Säcke legt?', antwort: ['Versetzt. Wie Ziegel. Und nie den Rücken fragen, der sagt immer nein.'] }] });
       const v = await s.vehicle('trabant', { x: HUETTE.x - 20, z: HUETTE.z - 2, heading: -1.9, label: 'Gerda', text: 'Steig in Gerda ein.', color: '#9fc3c0', key: 'gerda' }); if (v) s.figuren.get('kaethe').mitfahren(v, w.sitz(v));
-      const aus = w.rufe(D, [[640, 'kaethe', 'Der Scheibenwischer geht nur links. Guck halt links.'], [480, 'tetzlaff', 'Ich fahre hinter Ihnen. Mein Wagen erkennt keine Straße. Er zeigt „Meer“ an.'], [300, 'kaethe', 'Hörst du den Regen? Früher hab ich das gemocht. Bis zu einem bestimmten Abend.'], [130, 'bolle', 'Ich seh euch! Fahrt auf das Blaulicht zu, das wackelt. Das wackelt, weil ich winke.']]);
-      await s.goto({ ...am(-16, -9), r: 24, vehicle: v ? true : undefined, label: 'Deich Pratau', text: 'Fahr mit Käthe zum Deich bei Pratau.' }); aus(); w.stille();
+      const ab = w.abschlepp(v, [['kaethe', 'Noch nicht ins Wasser! Das kommt schon von alleine!'], ['kaethe', 'Gerda ist wieder trocken. Ich nicht.']]), aus = w.rufe(D, [[640, 'kaethe', 'Der Scheibenwischer geht nur links. Guck halt links.'], [480, 'tetzlaff', 'Ich fahre hinter Ihnen. Mein Wagen erkennt keine Straße. Er zeigt „Meer“ an.'], [300, 'kaethe', 'Hörst du den Regen? Früher hab ich das gemocht. Bis zu einem bestimmten Abend.'], [130, 'bolle', 'Ich seh euch! Fahrt auf das Blaulicht zu, das wackelt. Das wackelt, weil ich winke.']]);
+      await s.goto({ ...am(-16, -9), r: 24, vehicle: v ? true : undefined, label: 'Deich Pratau', text: 'Fahr mit Käthe zum Deich bei Pratau.' }); aus(); ab(); w.stille();
     });
 
     await s.step('kette', async () => {
@@ -93,13 +93,13 @@ export default {
           ['kaethe', 'So hat das damals auch geklungen. Wenn der Regen Luft holt.'], ['du', 'Damals mit Rolf?'], ['kaethe', '… Bist ja doch nicht auf den Kopf gefallen.', { ms: 3200 }],
           ['kaethe', 'Rolf war Drucker. Drüben im Cranach-Hof. Hände wie der Jona, nur mit Ahnung.'], ['kaethe', 'Und er wollte mich heiraten. Und ich hatte keine Zeit. Ich hatte immer zu tun.'],
           ['kaethe', 'Eines Abends steht er vor mir, grinst und sagt nur: Sechsundneunzig.'], ['du', 'Und weiter?'], ['kaethe', 'Hab ich auch gefragt. Den Rest sag ich dir beim Fest, Käthe. Morgen. Damit du mal kommst.', { ms: 5400 }],
-          ['kaethe', 'Er hat das Blatt hinter eine Wand gelegt, damit es keiner wegräumt. Hinter welche, wollte er mir auch morgen sagen.'],
+          ['kaethe', 'Er hat das Blatt im Hof in eine Nische gesteckt, damit es keiner wegräumt. In welche, wollte er mir auch morgen sagen.'],
           ['kaethe', 'Und um acht ging die Sirene. Hochwasser. So wie heute.'], ['kaethe', 'Er hat die halbe Nacht Säcke geschleppt. Kommt heim, nass bis auf die Haut, und lacht: Morgen, Käthe. Morgen feiern wir.', { ms: 6400 }],
           ['kaethe', 'Und dann ist er eingeschlafen.', { ms: 3000 }], ['kaethe', '…', { ms: 2200, stumm: true }], ['kaethe', 'Das Herz. Dreißig Jahre alt, und dann das Herz.', { ms: 4200 }]]);
         await s.wait(1.2);
         await w.rede([
           ['du', 'Deshalb gehst du um acht.'], ['kaethe', 'Wenn ich um acht gehe, kann um acht nichts passieren. Ist doch logisch.', { ms: 4600 }],
-          ['du', 'Und du hast nie gesucht?'], ['kaethe', 'Fünfzig Jahre bin ich an den Wänden vorbeigelaufen. Ich hab nie geklopft.'], ['kaethe', 'Vielleicht steht ja was Wichtiges drauf. Oder gar nichts. Ich weiß nicht, was schlimmer wär.', { ms: 5600 }],
+          ['du', 'Und du hast nie gesucht?'], ['kaethe', 'Fünfzig Jahre bin ich an dem Hof vorbeigelaufen. Ich hab gegrüßt. Reingeguckt hab ich nie.'], ['kaethe', 'Vielleicht steht ja was Wichtiges drauf. Oder gar nichts. Ich weiß nicht, was schlimmer wär.', { ms: 5600 }],
           ['du', 'Dann finden wir’s jetzt raus.'], ['kaethe', 'Hm.', { ms: 1500 }]]);
         w.ton('quack', { pos: { x: N.x, y: 5, z: N.z }, rate: .55, vol: .9 }); await s.wait(.7); await w.rede([['kaethe', 'Hörst du? Da schimpft einer. Er ist zu Hause.'], ['kaethe', 'So. Gas. Mir ist der Hintern eingeschlafen, und es wird rührselig.']]);
       } finally { treib(); fluss.stop?.(); if (!s.tot) { ctx.cam.override(null); ctx.camera.fov = ctx.settings.fov; ctx.camera.updateProjectionMatrix(); } pl.unlock('rolf'); }

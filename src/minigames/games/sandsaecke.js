@@ -2,7 +2,7 @@
 // Idee je Sekunde: Wohin mit dem nächsten Sack (niedrigste Stelle vor der nächsten Welle oder Leck), und wie viele auf einmal (schwer = langsam und wackelig). Fehler: Gier und Türmchen. Gold: alle Zwerge trocken.
 import * as THREE from 'three';
 import { t as txt } from '../../core/i18n.js';
-import { C, HALB, KRONE, FUSS, DREH, ORT, wx, wz, kante, boden, stufe, stoffe, sackForm, SACK, SACKFARBEN, Saecke, deichNetz, nachbarWall, laster, zelt, zwerg, schaf, schwan, pumpe, schlauch, mast, strahler, kleinkram, box, eins } from '../lib/sandsaecke-bau.js';
+import { C, HALB, KRONE, FUSS, DREH, ORT, wx, wz, boden, stufe, stoffe, sackForm, SACK, SACKFARBEN, Saecke, deichNetz, nachbarWall, laster, zelt, zwerg, schaf, schwan, pumpe, schlauch, mast, strahler, kleinkram, box, eins } from '../lib/sandsaecke-bau.js';
 import { Wasser, Spritzer } from '../lib/sandsaecke-wasser.js';
 
 const N = 24, MAXL = 5, B = 2 * HALB / N, LAGE = SACK.h, MAXH = 5, TOL = .28, SCHEITEL = 95, ENDE = 108.5, VOLL = 85;
@@ -27,7 +27,7 @@ class Figur {
 export default {
   id: 'sandsaecke', cat: 'elbe', name: { de: 'Sandsäcke am Deich' },
   desc: { de: 'Gewitter über Pratau, und die Elbe will zum Deichfest. Mauer hochziehen, Lecks stopfen, durchhalten bis zum Scheitel. Hinter dir: ein Bierzelt, fünf Schafe, sieben Zwerge.' },
-  how: [{ keys: 'WASD', de: 'Laufen. Am Laster Säcke fangen, höchstens fünf' }, { keys: 'Leertaste', de: 'Sack legen, versetzt zur Fuge = fest. Leck stopfen, Pumpe treten' }, { keys: 'Leertaste halten', de: 'Bei der Welle gegenstemmen' }, { keys: 'E', de: 'Menschenkette zu dir rufen' }, { keys: 'Maus / X', de: 'Sack werfen: schnell, aber schlampig' }],
+  how: [{ keys: 'WASD', de: 'Laufen. Am Laster Säcke fangen' }, { keys: 'Leertaste', de: 'Sack legen (grün = fest), Leck stopfen' }, { keys: 'Halten', de: 'Leertaste: gegen die Welle stemmen' }, { keys: 'E', de: 'Menschenkette zu dir rufen' }, { keys: 'Maus / X', de: 'Sack werfen: schnell, aber schlampig' }],
   place: { x: Math.round(wx(-2, 13) * 10) / 10, z: Math.round(wz(-2, 13) * 10) / 10, heading: DREH }, radius: 3,
   score: { unit: { de: 'Punkte' }, better: 'high', medals: [1100, 1950, 2550] }, hour: 20.1, weather: 'storm',
 
@@ -92,7 +92,7 @@ export default {
 
   // ---------------------------------------------------------------- Hilfen
   pkt(g, n, u, y, v, text, farbe) { const s = g.s; s.punkte += n; g.points = s.punkte; g.hud('points', { de: 'Punkte' }, s.punkte); if (u != null) this.zahl(s, text ?? '+' + n, u, y, v, farbe); },
-  zahl(s, text, u, y, v, farbe = '#fff3c9', gross = 1) { const z = s.zahlen.reduce((a, b) => b.t > a.t ? b : a); z.t = 0; z.u = u; z.y = y; z.v = v; z.g = gross; z.d.textContent = text; z.d.style.color = farbe; },
+  zahl(s, text, u, y, v, farbe = '#fff3c9', gross = 1) { for (let k = 0; k < 4; k++) { const o = s.zahlen.find((q) => q.t < .9 && Math.abs(q.u - u) < 3.4 && Math.abs(q.v - v) < 4 && Math.abs(q.y + q.t * .7 - y) < .55); if (!o) break; y = o.y + o.t * .7 + .62; } const z = s.zahlen.reduce((a, b) => b.t > a.t ? b : a); z.t = 0; z.u = u; z.y = y; z.v = v; z.g = gross; z.d.textContent = text; z.d.style.color = farbe; },
   ton(g, n, u, v, o = {}) { return g.sound(n, { ...o, pos: { x: wx(u, v), y: C, z: wz(u, v) } }); },
   /** Höhe der kommenden Welle über der Krone in Lagen */
   bedarf(s, i, w = s.welle) { const q = WELLEN[Math.min(w, WELLEN.length - 1)], x = (-HALB + (i + .5) * B - s.buckel[Math.min(w, WELLEN.length - 1)]) / q[3]; return q[1] + q[2] * Math.exp(-x * x); },
@@ -126,7 +126,7 @@ export default {
     for (const p of s.pumpen) { const d = hyp(h.u - p.u, h.v - p.v) || .01; if (d < 1.05) { h.u += (h.u - p.u) / d * (1.05 - d); h.v += (h.v - p.v) / d * (1.05 - d); } }
     const v = hyp(s.vel.u, s.vel.v); h.tempo = v < .3 ? 0 : v; if (v > .5 && s.sturz <= 0) h.hz = Math.atan2(-s.vel.u, -s.vel.v); if (v > 3 && (s.tritt = (s.tritt ?? 0) + v * dt) > 2.1) { s.tritt = 0; s.spritz.stoss(4, h.u, h.hoehe + .06, h.v, 1.1, .1, s.innen > 6 && h.v > 13 ? '#a99f86' : '#5d4b34', { dauer: .45, al: .7 }); this.ton(g, 'step', h.u, h.v, { vol: .3 }); }
     // Stapel schwankt mit; zu viel Schwung mit vollen Armen endet im Schlamm
-    const w = s.schwung; w.a += (-au * 2.1 - w.x * 70 - w.a * 5) * dt * (1) - au * .1; w.b += (-av * 2.1 - w.z * 70 - w.b * 5) * dt - av * .1; w.x = klemm(w.x + w.a * dt * 2.4, -.28, .28); w.z = klemm(w.z + w.b * dt * 2.4, -.28, .28);
+    const w = s.schwung; w.a += (-au * 2.1 - w.x * 70 - w.a * 5) * dt - au * .1; w.b += (-av * 2.1 - w.z * 70 - w.b * 5) * dt - av * .1; w.x = klemm(w.x + w.a * dt * 2.4, -.28, .28); w.z = klemm(w.z + w.b * dt * 2.4, -.28, .28);
     if (n > 1) s.wob += (lauf && v > 3 ? .2 * (n - 1) : -.55) * dt + (hyp(au, av) > .55 && lauf ? .035 * (n - 1) : 0); else s.wob = 0; s.wob = Math.max(0, s.wob); if (s.wob > 1 && s.sturz <= 0) this.stuerzen(g, 'Hoppla!', 2.5);
     if (s.sturz <= 0) { h.spiel(stemmt ? 'push' : n ? 'carry' : rutscht ? 'balance' : 'idle'); if (rutscht && Math.random() < dt * 40) s.spritz.neu(h.u + r2(-.2, .2), h.hoehe + .05, h.v - .2, r2(-1, 1), r2(.8, 2), r2(-1, .5), .11, .5, '#5d4b34', .8); if (rutscht && !s.rutschTon) this.ton(g, 'slip', h.u, h.v, { vol: .35 }); s.rutschTon = rutscht; }
     s.last.forEach((i, j) => { const q = (j + 1) * (j + 1) * .42, wa = s.wob > .45 ? Math.sin(s.t * 17) * (s.wob - .45) * .05 * j : 0; s.saecke.setz(i, h.u - Math.sin(h.h) * .46 + w.x * q * .5 + wa, h.hoehe + (stemmt ? .5 : 1.0) + .16 + j * .272, h.v - Math.cos(h.h) * .46 + w.z * q * .5, w.z * q * .6, h.h, -w.x * q * .6 - wa); });
@@ -214,7 +214,7 @@ export default {
     if (w) {
       const r = w[0] - s.t, vor = s.welle > 5 ? 3.1 : 5.6, fin = s.welle >= 5;
       if (r < vor + .05 && !s.rollt) { s.rollt = true; s.schau = [.5, .7, .8, .95, 1.05, 1.7, 1.8, 2.1][s.welle]; u.uZiel.value.set(C + w[1] * LAGE, w[2] * LAGE, s.buckel[s.welle], w[3]); u.uZiel2.value.set(0, 0, 5, 0);
-        if (s.welle < 5) { g.ctx.ui.banner?.({ de: `Welle ${s.welle + 1}` }, { de: s.welle ? 'Rot heißt: hier fehlt was' : 'An die Mauer und gegenstemmen!' }, { ms: 1700 }); g.sound('horn', { vol: .35, rate: .7 }); } if (fin || s.welle % 2) this.blitzen(g, s.buckel[s.welle] + r2(-20, 20)); g.ctx.audio.play('wind', { vol: .7 }); }
+        if (s.welle < 5) { g.ctx.ui.banner?.({ de: `Welle ${s.welle + 1}` }, { de: s.welle ? 'Rot heißt: hier fehlt was' : 'An die Mauer und gegenstemmen!' }, { ms: s.welle ? 1000 : 1700 }); g.sound('horn', { vol: .35, rate: .7 }); } if (fin || s.welle % 2) this.blitzen(g, s.buckel[s.welle] + r2(-20, 20)); g.ctx.audio.play('wind', { vol: .7 }); }
       if (s.rollt && !s.traf) { const p = 1 - r / vor; u.uFront.value = Math.max(0, r / vor * (vor * 11)); u.uWucht.value = stufe(0, .25, p); u.uSchau.value = s.schau; u.uSaum.value = stufe(0, 14, u.uFront.value); s.wackel = Math.max(s.wackel, p * p * (fin ? .22 : .12)); if (r <= 0) this.aufprall(g, w, fin); }
       else if (s.traf) { s.nach -= dt; const f = klemm(s.nach / 1.7, 0, 1); u.uWucht.value = f; u.uFront.value = 0; if (s.nach < 0) { s.traf = s.rollt = false; u.uWucht.value = 0; this.welleVorbei(g, fin); s.welle++; } }
       if (s.traf) for (let c = 0; c < N; c++) { const e = Math.max((this.bedarf(s, c) * u.uWucht.value) - s.H[c] - s.stemm[c] - (s.hilf?.[c] ?? 0) - .15, 0); if (e > 0) s.unter[c] = Math.min(1.6, e + .25); }
@@ -288,7 +288,7 @@ export default {
   hinweise(g) {
     const s = g.s, h = s.held, n = s.last.length, e = g.input, L = s.lecks.find((q) => q.st === 'offen'), p = s.pumpen.find((q) => !q.an && hyp(q.u - h.u, q.v - h.v) < 2.2), da = s.wasser.u.uWucht.value > .3 && s.wasser.u.uFront.value < 26 && !s.traf; let ziel = null;
     if (p) this.hin(s, e.label('jump'), 'Pumpe treten'); else if (da && h.v < 4) this.hin(s, e.label('jump'), 'halten: gegenstemmen!'); else if (n && L && hyp(L.u - h.u, L.v - h.v) < 2.5) this.hin(s, e.label('jump'), 'Leck stopfen'); else if (n && h.v < 2.6 && s.stat.gelegt < 8) this.hin(s, e.label('jump'), 'Sack legen, wenn er grün ist'); else if (!n && s.stat.gefangen < 3 && s.t < 14) this.hin(s, '', 'Lauf in die gelben Kreise und fang die Säcke'); else if (n >= 3 && s.stat.gelegt < 4) this.hin(s, '', 'Hoch zur Krone, wo es rot leuchtet'); else if (s.t > 19 && !s.erst.ruf && s.t < 45) this.hin(s, e.label('talk'), 'Kette an deine Stelle rufen'); else if (n && L && s.stat.gestopft < 1) this.hin(s, e.label('fire'), 'Sack aufs Leck werfen'); else this.hin(s);
-    if (!n) ziel = L && s.liegt.length && 0 ? null : hyp(h.u - ZONE.u, h.v - ZONE.v) > 5 ? [ZONE.u, s.boden(ZONE.u, ZONE.v) + 2.6, ZONE.v] : null; else if (L) ziel = [L.u, L.y + 1.9, L.v]; else { let b = -1, m = .15; for (let i = 0; i < N; i++) { const x = this.bedarf(s, i) - s.H[i] - Math.abs(-HALB + (i + .5) * B - h.u) * .04; if (x > m) { m = x; b = i; } } if (b >= 0) ziel = [-HALB + (b + .5) * B, C + this.bedarf(s, b) * LAGE + 1.2, 0]; }
+    if (!n) ziel = hyp(h.u - ZONE.u, h.v - ZONE.v) > 5 ? [ZONE.u, s.boden(ZONE.u, ZONE.v) + 2.6, ZONE.v] : null; else if (L) ziel = [L.u, L.y + 1.9, L.v]; else { let b = -1, m = .15; for (let i = 0; i < N; i++) { const x = this.bedarf(s, i) - s.H[i] - Math.abs(-HALB + (i + .5) * B - h.u) * .04; if (x > m) { m = x; b = i; } } if (b >= 0) ziel = [-HALB + (b + .5) * B, C + this.bedarf(s, b) * LAGE + 1.2, 0]; }
     s.zielP = ziel; const gb = h.v < 2.7 && n && s.sturz <= 0 && !s.stemmt ? this.platz(s, h.u) : null; s.geist.visible = !!gb; if (gb) { const k = s.H[gb.i], gut = Math.abs(gb.d) < TOL; s.geist.position.set(spalteU(gb.i, k), lageY(k), 0); s.geist.material.color.set(gut ? '#6bff95' : '#ffb35c'); s.geist.material.opacity = gut ? .72 : .34; s.geist.scale.setScalar(gut ? 1.04 : .98); }
   },
 
@@ -309,7 +309,7 @@ export default {
     for (const f of s.alle) f.bild(dt); const w = s.wasser; w.update(dt, C + s.pegel, s.nullY + s.innen / 100 - (s.innen <= 0 ? .4 : 0)); s.saecke.mesh.instanceMatrix.needsUpdate = true;
     const S = s.schwan, su = ((s.uhr * .55 + 26) % 56) - 28, wy = w.hoehe(su, 6.5); S.position.set(su, wy - .03, -6.5); S.rotation.z = Math.sin(s.uhr * 1.3) * .07; for (const o of s.treib) { o.u += dt * (.9 + o.d * .02); if (o.u > 34) o.u = -34; o.o.position.set(o.u, w.hoehe(o.u, o.d) - .02, -o.d); o.o.rotation.set(Math.sin(s.uhr * 1.1 + o.d) * .08, o.dreh + s.uhr * .05, Math.sin(s.uhr * .9 + o.d) * .1); }
     if (Math.random() < dt * 22) { const u = r2(-HALB, HALB); s.spritz.neu(u, w.hoehe(u, .2) + .05, -.25, r2(-.4, .4), r2(.6, 1.9), r2(-.2, .5), r2(.06, .16), .5, '#d9d6c8', .6); }
-    const hemi = g.ctx.sky.hemi; if (hemi) LICHT.copy(hemi.color).multiplyScalar(.42 * hemi.intensity); else LICHT.setScalar(.8); LICHT.r += .2; LICHT.g += .18; LICHT.b += .14; s.spritz.update(dt, LICHT, g.ctx.renderer.domElement.height / 2 / Math.tan(cam.fov * Math.PI / 360) * (g.ctx.renderer.getPixelRatio() > 1 ? 1 : 1));
+    const hemi = g.ctx.sky.hemi; if (hemi) LICHT.copy(hemi.color).multiplyScalar(.42 * hemi.intensity); else LICHT.setScalar(.8); LICHT.r += .17; LICHT.g += .18; LICHT.b += .19; s.spritz.update(dt, LICHT, g.ctx.renderer.domElement.height / 2 / Math.tan(cam.fov * Math.PI / 360));
     s.fuss.position.set(h.u, h.hoehe + .06, h.v); s.fuss.visible = g.running && !s.aus; s.pfeil.visible = g.running && !!s.zielP && !s.aus; if (s.pfeil.visible) { const p = s.zielP; s.pfeil.position.set(p[0], p[1] + Math.abs(Math.sin(s.uhr * 4)) * .35, p[2]); s.pfeil.rotation.y = s.uhr * 2.4; }
     this.fehlstellen(s); s.blitzHell = Math.max(0, (s.blitzHell ?? 0) - real * 3); s.blitz.style.opacity = s.blitzHell * .4; const W = innerWidth, Hh = innerHeight; for (const n of s.zahlen) { if (n.t > 1.5) { if (n.d.style.opacity !== '0') n.d.style.opacity = 0; continue; } n.t += real; v3.set(n.u, n.y + n.t * .7, n.v).applyMatrix4(s.gruppe.matrixWorld).project(cam); const g2 = n.g * (n.t < .14 ? .6 + n.t * 4.3 : 1.2 - Math.min(.2, (n.t - .14) * 1.2)); n.d.style.transform = `translate(${klemm((v3.x * .5 + .5) * W, 110, W - 110)}px,${klemm((.5 - v3.y * .5) * Hh, 60, Hh - 205)}px) translate(-50%,-50%) scale(${g2})`; n.d.style.opacity = n.t > 1.05 ? Math.max(0, 1 - (n.t - 1.05) * 2.3) : 1; }
     if ((s.maltIn = (s.maltIn ?? 0) - real) < 0) { s.maltIn = .07; this.profil(g); }

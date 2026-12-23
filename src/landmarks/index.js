@@ -79,11 +79,19 @@ export default {
 };
 
 // --- Fern-Fassung: Eckpunkte auf ein Raster ziehen, entartete und doppelte Dreiecke fallen weg, Farbe je Ecke aus Material und Textur ---
-const means = new WeakMap();
-function meanColor(tex) {
-  if (means.has(tex)) return means.get(tex); let c = new THREE.Color(1, 1, 1); const img = tex.image;
-  try { if (img && (img.width || img.videoWidth)) { const k = new OffscreenCanvas(4, 4), g = k.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, 4, 4); const d = g.getImageData(0, 0, 4, 4).data; let r = 0, G = 0, b = 0, n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 20) { r += d[i]; G += d[i + 1]; b += d[i + 2]; n++; } if (n) c.setRGB(r / n / 255, G / n / 255, b / n / 255, tex.colorSpace === THREE.SRGBColorSpace ? THREE.SRGBColorSpace : THREE.LinearSRGBColorSpace); } } catch { /* Datentextur */ }
-  means.set(tex, c); return c;
+const maps = new WeakMap();
+/** 64 x 64 verkleinerte Fassung einer Textur (linear), null wenn nicht lesbar */
+function klein(tex) {
+  if (maps.has(tex)) return maps.get(tex); let r = null; const img = tex.image, N = 64;
+  try { if (img && (img.width || img.videoWidth)) { const k = new OffscreenCanvas(N, N), g = k.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, N, N); const d = g.getImageData(0, 0, N, N).data, c = new THREE.Color(); r = new Float32Array(N * N * 3); for (let i = 0; i < N * N; i++) { c.setRGB(d[i * 4] / 255, d[i * 4 + 1] / 255, d[i * 4 + 2] / 255, tex.colorSpace || THREE.NoColorSpace); r[i * 3] = c.r; r[i * 3 + 1] = c.g; r[i * 3 + 2] = c.b; } } } catch { /* fremde oder komprimierte Textur */ }
+  maps.set(tex, r); return r;
+}
+const fl = (q) => Math.min(63, Math.floor((q - Math.floor(q)) * 64));
+/** Farbe der Textur in der Mitte des Dreiecks (gekachelte Karten: Mittel aus drei Stellen) */
+function texFarbe(out, tex, UV, a, b, c) {
+  const k = klein(tex); if (!k) return; if (!UV) { let r = 0, g = 0, e = 0; for (let i = 0; i < k.length; i += 3) { r += k[i]; g += k[i + 1]; e += k[i + 2]; } const n = k.length / 3; out.r *= r / n; out.g *= g / n; out.b *= e / n; return; }
+  let r = 0, g = 0, e = 0; const A = [a, b, c]; for (let i = 0; i < 4; i++) { const w = i < 3 ? [.17, .17, .17].fill(.66, i, i + 1) : [1 / 3, 1 / 3, 1 / 3]; let u = 0, t = 0; for (let j = 0; j < 3; j++) { u += UV.getX(A[j]) * w[j]; t += UV.getY(A[j]) * w[j]; } u = u * tex.repeat.x + tex.offset.x; t = t * tex.repeat.y + tex.offset.y; const o = ((tex.flipY ? 63 - fl(t) : fl(t)) * 64 + fl(u)) * 3; r += k[o]; g += k[o + 1]; e += k[o + 2]; }
+  out.r *= r / 4; out.g *= g / 4; out.b *= e / 4;
 }
 export function simplify(root, night, cell = 0) {
   root.updateMatrixWorld(true); if (!cell) { box.setFromObject(root).getSize(v); cell = Math.min(1.3, Math.max(.35, Math.max(v.x, v.y, v.z) / 90)); }
@@ -95,12 +103,12 @@ export function simplify(root, night, cell = 0) {
     const groups = Array.isArray(m.material) && g.groups.length ? g.groups : [{ start: 0, count: n, materialIndex: 0 }];
     for (let k = 0, N = m.isInstancedMesh ? m.count : 1; k < N; k++) {
       M.copy(m.matrixWorld); if (m.isInstancedMesh) { const L = new THREE.Matrix4(); m.getMatrixAt(k, L); M.multiply(L); }
-      for (const G of groups) { const mt = mats[G.materialIndex] ?? mats[0]; if (!mt || mt.transparent && mt.opacity < .3) continue; c.copy(mt.color ?? vc.set(1, 1, 1)); if (mt.map) c.multiply(meanColor(mt.map)); const dbl = mt.side === THREE.DoubleSide, lit = Math.max(fl, 0);
+      for (const G of groups) { const mt = mats[G.materialIndex] ?? mats[0]; if (!mt || mt.transparent && mt.opacity < .3) continue; c.copy(mt.color ?? vc.set(1, 1, 1)); const dbl = mt.side === THREE.DoubleSide, lit = Math.max(fl, 0);
         for (let i = G.start; i < Math.min(n, G.start + G.count); i += 3) {
           for (let j = 0; j < 3; j++) { const a = I ? I.getX(i + j) : i + j; q[j].fromBufferAttribute(P, a).applyMatrix4(M); const X = Math.round(q[j].x / cell), Y = Math.round(q[j].y / cell), Z = Math.round(q[j].z / cell), s = K[j] = X + ',' + Y + ',' + Z; let e = sums.get(s); if (!e) sums.set(s, e = [0, 0, 0, 0, sums.size]); e[0] += q[j].x; e[1] += q[j].y; e[2] += q[j].z; e[3]++; }
           if (K[0] === K[1] || K[1] === K[2] || K[0] === K[2]) continue;
           const id = K.map((s) => sums.get(s)[4]).sort((a, b) => a - b).join('_'), flip = seen.has(id); if (flip && !dbl) { if (seen.has(id + 'x')) continue; seen.add(id + 'x'); } else if (flip) continue; seen.add(id);
-          const a = I ? I.getX(i) : i; vc.copy(c); if (C && mt.vertexColors) { vc.r *= C.getX(a); vc.g *= C.getY(a); vc.b *= C.getZ(a); }
+          const a = I ? I.getX(i) : i; vc.copy(c); if (mt.map) texFarbe(vc, mt.map, g.attributes.uv, a, I ? I.getX(i + 1) : i + 1, I ? I.getX(i + 2) : i + 2); if (C && mt.vertexColors) { vc.r *= C.getX(a); vc.g *= C.getY(a); vc.b *= C.getZ(a); }
           for (let j = 0; j < 3; j++) { pos.push(K[j]); col.push(vc.r, vc.g, vc.b); glow.push(lit); }
         } }
     }

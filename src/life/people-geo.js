@@ -13,7 +13,7 @@ export const surf = (R, h, a, off = 0) => { const r = interp(R, h), s = sin(a), 
 
 export class Geo {
   constructor(lod = 0, slots = false) { this.lod = lod; this.slots = slots; this.p = []; this.n = []; this.c = []; this.i = []; this.si = []; this.sw = []; this.sl = []; this.tris = 0; this.fine = lod === 0; }
-  s(n) { return max(4, Math.round(n * [1, .56, .45][this.lod])); }
+  s(n) { return max(4, Math.round(n * (this.lod ? [0, .56, .45][this.lod] : n < 8 || this.rund ? 1 : n < 18 ? .8 : .86))); }
   /** rows × seg Punkte aus fn(i, j) -> [x,y,z]; col Farbe oder (i, j) -> Farbe; hard: Zeilen mit harter Kante */
   grid(rows, seg, fn, { col, w, wrap = true, cap0, cap1, hard, tint, out } = {}) {
     const m = wrap ? seg : seg + 1, P = [], F = [], cf = typeof col === 'function' ? col : () => col, grp = []; let g = 0;

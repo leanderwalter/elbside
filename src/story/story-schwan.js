@@ -23,14 +23,17 @@ export class Schwan {
     if (o.x != null) { const w = this.s.ctx.world.waterLevel(o.x, o.z), nass = w != null && o.y == null; this.pos.set(o.x, o.y ?? this.boden(o.x, o.z), o.z); this.mode = o.mode ?? (nass ? 'schwimmen' : 'gehen'); this.oben = o.y != null; this.pfadEnde(); } if (o.heading != null) this.heading = o.heading; if (o.mode) this.mode = o.mode; if (o.paper != null) this.papier(o.paper); this.setVisible(o.sichtbar ?? true); if (o.scale) this.object3d.scale.setScalar(o.scale); this.object3d.rotation.y = this.heading; if (o.path) this.laufe(o.path, o); if (o.haltung) this.haltung = o.haltung; return this;
   }
   papier(an = true) { this.blatt.visible = !!an; return this; }
+  /** trägt ein Ding im Schnabel (null: lässt es los und gibt es zurück) */
+  trage(o) { const alt = this.last; this.last = o ?? null; alt?.removeFromParent(); if (o) { this.blatt.visible = false; o.position.set(0, -.1, -.27); o.rotation.set(0, 0, 0); this.kopf.add(o); } return o ? this : alt; }
   setVisible(v) { this.aus = !v; this.object3d.visible = v; return this; }
   /** Pfad ablaufen, schwimmen oder fliegen; .fertig ist ein Versprechen */
   laufe(pfad, o = {}) { this.pfadEnde(); const p = pfad.map((q) => Array.isArray(q) ? { x: q[0], y: q.length > 2 ? q[1] : undefined, z: q[q.length - 1] } : q); if (o.mode) this.mode = o.mode; this.fertig = new Promise((r) => { this.pfad = { p, i: 0, v: o.speed ?? { gehen: 1.1, schwimmen: 1, fliegen: 12 }[this.mode] ?? 1.1, loop: o.loop, r }; }); return this; }
   /** hebt ab und fliegt über die Punkte ({x,y,z}); am Ende verschwindet er, wenn weg:true */
   fliege(pfad, o = {}) { this.rufe(); return this.laufe(pfad, { ...o, mode: 'fliegen', speed: o.speed ?? 11, loop: o.loop }) && this.fertig.then(() => { if (o.weg) this.setVisible(false); else if (!o.loop) this.mode = o.danach ?? 'gehen'; }); }
   pfadEnde() { const p = this.pfad; this.pfad = null; p?.r(); }
-  rufe(vol = .8) { this.s.ctx.audio.play('quack', { pos: this.pos, rate: .55, vol }); this.kurz = { h: 'zisch', n: .9 }; return this; }
-  zeig(h, sek = 1.5) { this.kurz = { h, n: sek }; return this; }
+  rufe(vol = .8) { this.#ton(vol); this.kurz = { h: 'zisch', n: .9 }; return this; }
+  #ton(vol, zisch) { const a = this.s.ctx.audio, da = (n) => a.has?.(n); if (zisch) a.play(da('hiss') ? 'hiss' : 'quack', { pos: this.pos, vol }); else a.play(da('swan') ? 'swan' : 'quack', { pos: this.pos, vol, rate: da('swan') ? 1 : .55 }); }
+  zeig(h, sek = 1.5) { this.kurz = { h, n: sek }; if (h === 'zisch') this.#ton(.7, true); return this; }
   dreh(p) { p = p.pos ?? p; this.zu = Math.atan2(-(p.x - this.x), -(p.z - this.z)); return this; }
   update(dt) {
     if (this.aus) return; this.t += dt; const o = this.object3d, P = this.pfad; let v = 0, steig = 0;

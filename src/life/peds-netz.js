@@ -8,7 +8,7 @@ const key = (i, j) => i * 73856093 ^ j * 19349663;
 /** Feste Orte (Weltmeter), aus OSM und den Grundrissen der Wahrzeichen */
 export const ORTE = {
   markt: { x: 0, z: 4, r: 58, name: 'Markt', zu: 'zum Markt' }, schlosskirche: { x: -385, z: -10, r: 62, name: 'Schlosskirche', zu: 'zur Schlosskirche' }, thesentuer: { x: -375, z: -8, r: 5, name: 'Thesentür' }, lutherhaus: { x: 612, z: 236, r: 62, name: 'Lutherhaus', zu: 'zum Lutherhaus' },
-  schwanenteich: { x: 191, z: -250, r: 95, name: 'Schwanenteich', zu: 'zum Schwanenteich' }, bahnhof: { x: 1210, z: -140, r: 150, name: 'Hauptbahnhof', zu: 'zum Hauptbahnhof' }, elbe: { x: 410, z: 690, r: 0, name: 'Elbufer' }, stadtkirche: { x: 60, z: -24, r: 40, name: 'Stadtkirche', zu: 'zur Stadtkirche' },
+  schwanenteich: { x: 191, z: -250, r: 95, name: 'Schwanenteich', zu: 'zum Schwanenteich' }, bahnhof: { x: 1210, z: -140, r: 150, name: 'Hauptbahnhof', zu: 'zum Hauptbahnhof' }, elbe: { x: 405, z: 925, r: 0, name: 'Elbufer' }, stadtkirche: { x: 60, z: -24, r: 40, name: 'Stadtkirche', zu: 'zur Stadtkirche' },
   cranachhof: { x: -79, z: 30, r: 26, name: 'Cranach-Hof', zu: 'zum Cranach-Hof' }, piesteritz: { x: -3380, z: -270, r: 330, name: 'Werkssiedlung Piesteritz' }, hafen: { x: -2050, z: 330, r: 240, name: 'Kleinwittenberg' }, kleingarten: { x: 314, z: 340, r: 80, name: 'Kleingärten', zu: 'zu den Kleingärten' }, hundertwasserschule: { x: 950, z: -1090, r: 80, name: 'Hundertwasserschule', zu: 'zur Hundertwasserschule' }, luthereiche: { x: 829, z: 258, r: 30, name: 'Luthereiche', zu: 'zur Luthereiche' },
 };
 /** Freie Plätze zum Schlendern: Mitte, Halbachsen, Drehung, erwünschte Leute bei vollem Betrieb */
@@ -56,7 +56,7 @@ export class Gehnetz {
   punkt(e, s, off, out) { const p = this.r.at(e, clamp(s, 0, e.len)), c = Math.cos(p.heading), n = Math.sin(p.heading); out.x = p.x + c * off; out.z = p.z - n * off; out.y = p.y; out.h = p.heading; return out; }
   /** Kanten im Umkreis (mit Gewicht > 0) */
   kanten(x, z, r) {
-    const S = new Set(); for (let i = Math.floor((x - r) / 32); i <= Math.floor((x + r) / 32); i++) for (let j = Math.floor((z - r) / 32); j <= Math.floor((z + r) / 32); j++) for (const e of this.r.grid.get(key(i, j)) ?? []) if (this.dichte(e) > 0) S.add(e); return [...S];
+    const S = new Set(); for (let i = Math.floor((x - r) / 32); i <= Math.floor((x + r) / 32); i++) for (let j = Math.floor((z - r) / 32); j <= Math.floor((z + r) / 32); j++) for (const e of this.r.grid.get(key(i, j)) ?? []) if (this.dichte(e) > 0) { const p = e.p, n = p.length, m = r + e.len / 2 + 2; if (Math.hypot((p[0] + p[n - 2]) / 2 - x, (p[1] + p[n - 1]) / 2 - z) < m + 30) S.add(e); } return [...S]; // Rasterschlüssel können sich doppeln, daher die Prüfung
   }
   /** Weiter am Knoten: { e, dir } oder null. Gern geradeaus, gern dahin, wo Leben ist, selten zurück */
   weiter(e, dir, rnd, art = 1) {

@@ -51,11 +51,16 @@ export class Strecke {
   }
   /** Richtzeit bis zur Länge s */
   zeit(s) { const u = klemm(s / DS, 0, this.n - 1.001), i = u | 0; return this.t[i] + (this.t[i + 1] - this.t[i]) * (u - i); }
+  /** Länge, an der die Strecke dem Ort am nächsten kommt; mal = beim wievielten Vorbeikommen (ohne: das nächste von allen) */
+  anker(o, mal = 0) {
+    if (typeof o === 'number') return o < 0 ? this.L + o : o; const { x, z, n } = this, L = []; let best = 1e9, bi = 0; for (let i = 0; i < n; i++) { const d = hyp(x[i] - o[0], z[i] - o[1]); if (d < best) { best = d; bi = i; } } if (!mal) return bi * DS;
+    for (let i = 0; i < n; i++) { const d = hyp(x[i] - o[0], z[i] - o[1]); if (d > best + 28) continue; const a = L[L.length - 1]; if (a && i - a.i1 < 60) { a.i1 = i; if (d < a.d) { a.d = d; a.i = i; } } else L.push({ i, i1: i, d }); } return L[Math.min(mal, L.length) - 1].i * DS;
+  }
   strasse(s) { let r = ''; for (const q of this.strassen) if (q.s <= s) r = q.name; return r; }
 }
 
-/** Boden der Fahrbahn: unter Brücken das Gelände, auf Brücken das Deck */
-export function boden(world, x, z, deck) { const h = world.height(x, z); if (deck != null) return deck; const g = world.ground?.(x, z, h, .7).y ?? h, r = world.ctx?.roads?.height?.(x, z, h); return r != null && Number.isFinite(r) && r > g && r < g + 1.2 ? r : g; }
+/** Boden der Fahrbahn: unter Brücken das Gelände, auf Brücken das Deck, dazu der Straßenaufbau (ctx.roads.height, Zentimeter über dem Gelände) */
+export function boden(world, x, z, deck) { if (deck != null) return deck; const h = world.height(x, z), g = world.ground?.(x, z, h, .7).y ?? h, r = world.ctx?.roads?.height?.(x, z); return Number.isFinite(r) && r > 0 && r < 1.2 ? Math.max(g, h + r) : g; }
 
 export function plane(world, def) {
   const roads = world.roads, klassen = def.preis ?? {}, ok = (e) => e.c !== 10 && !(e.tu && e.c >= 8) && (e.c !== 9 || !!def.fuss && e.len > 0) && !(def.ohne?.includes(e.i)), preis = (e) => (klassen[e.c] ?? PREIS[e.c]) * (e.s === 3 && e.c > 7 ? 1.05 : 1);
@@ -78,7 +83,7 @@ export function plane(world, def) {
   const gx = Float64Array.from(X), gz = Float64Array.from(Z); weich(gx, 14); weich(gz, 14);
   for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = gx[b] - gx[a], dz = gz[b] - gz[a], q = hyp(dx, dz) || 1; X[i] = mittelX[i] - dz / q * O[i]; Z[i] = mittelZ[i] + dx / q * O[i]; }
   // Linie glätten; sie darf die Fahrbahn nicht verlassen (Abstand zur Mitte)
-  const zx = Float64Array.from(X), zz = Float64Array.from(Z); for (let it = 0; it < 90; it++) for (let i = 1; i < n - 1; i++) { let x = X[i] + ((X[i - 1] + X[i + 1]) / 2 - X[i]) * .55 + (zx[i] - X[i]) * .012, z = Z[i] + ((Z[i - 1] + Z[i + 1]) / 2 - Z[i]) * .55 + (zz[i] - Z[i]) * .012; const [ax, az] = naechst(mittelX, mittelZ, i, x, z, n), dx = x - ax, dz = z - az, d = hyp(dx, dz), m = Math.max(.9, B[i] + .15); if (d > m) { x = ax + dx / d * m; z = az + dz / d * m; } X[i] = x; Z[i] = z; }
+  const zx = Float64Array.from(X), zz = Float64Array.from(Z); for (let it = 0; it < 90; it++) for (let i = 1; i < n - 1; i++) { let x = X[i] + ((X[i - 1] + X[i + 1]) / 2 - X[i]) * .55 + (zx[i] - X[i]) * .012, z = Z[i] + ((Z[i - 1] + Z[i + 1]) / 2 - Z[i]) * .55 + (zz[i] - Z[i]) * .012; const [ax, az] = naechst(mittelX, mittelZ, i, x, z, n), dx = x - ax, dz = z - az, d = hyp(dx, dz), m = Math.max(.9, B[i] + .15); if (d > m) { x = ax + dx / d * m; z = az + dz / d * m; } for (const q of def.meide ?? []) { const ex = x - q[0], ez = z - q[1], e = hyp(ex, ez); if (e < 1.7) { x = q[0] + ex / (e || 1) * 1.7; z = q[1] + ez / (e || 1) * 1.7; } } X[i] = x; Z[i] = z; }
   // neu abtasten (gleicher Abstand)
   const x2 = [X[0]], z2 = [Z[0]], e2 = [E[0]], b2 = [B[0]]; let offen = DS; for (let i = 1; i < n; i++) { let ax = X[i - 1], az = Z[i - 1], q = hyp(X[i] - ax, Z[i] - az); while (q >= offen) { const t = offen / q; ax += (X[i] - ax) * t; az += (Z[i] - az) * t; x2.push(ax); z2.push(az); e2.push(E[i]); b2.push(B[i]); q = hyp(X[i] - ax, Z[i] - az); offen = DS; } offen -= q; }
   n = x2.length; const f = () => new Float32Array(n), S = { id: def.id, def, n, L: (n - 1) * DS, x: Float32Array.from(x2), z: Float32Array.from(z2), y: f(), h: f(), k: f(), b: Float32Array.from(b2), v: f(), t: f(), kante: e2, luecke, wege: stuecke };

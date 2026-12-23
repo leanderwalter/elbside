@@ -86,7 +86,7 @@ export class Verhalten {
     for (const v of autos) {
       const dx = p.pos.x - v.x, dz = p.pos.z - v.z; if (dx * dx + dz * dz > v.r2 || Math.abs(p.pos.y - v.y) > 2.4) continue; const f = dx * v.fx + dz * v.fz, q = dx * v.fz * -1 + dz * v.fx, b = v.w / 2 + p.r, l = v.l / 2 + p.r, s = Math.abs(q), sg = q >= 0 ? 1 : -1, qx = -v.fz * sg, qz = v.fx * sg; // q = seitlich, (qx,qz) = weg von der Fahrspur
       if (Math.abs(f) < l && s < b) { if (v.v > 3.2) { this.umfallen(p, v, qx, qz); return true; } const o = b - s + .02; p.pos.x += qx * o; p.pos.z += qz * o; p.vx += qx; p.vz += qz; if (p.sagt <= 0 && v.spieler) p.sage(aus(AUSWEICHEN)); weich = true; continue; }
-      if (f < 0 || v.v < 1.2) continue; const t = (f - l) / v.v; if (s < b + .55 && t < .75) { this.springen(p, qx, qz, b + 1.15 - s, v); return true; } if (s < b + .8 && t < 2.6) { p.ax = (p.ax ?? 0) + qx * 1.5; p.az = (p.az ?? 0) + qz * 1.5; weich = true; if (p.zustand === 'steh' && !p.sitz && p.beschaeftigung !== 'plausch' && t < 1.8) { p.t = p.dauer; } if (v.spieler && t < 1.6) p.blick(v.kopf); }
+      if (f < 0 || v.v < 1.2 || p.traeumt && v.v > 4) continue; const t = (f - l) / v.v; if (s < b + (v.spieler ? .55 : .12) && t < .72) { this.springen(p, qx, qz, b + 1.15 - s, v); return true; } if (s < b + (v.spieler ? .8 : .35) && t < (v.v > 6.5 ? 1.15 : 2.6)) { p.ax = (p.ax ?? 0) + qx * 1.5; p.az = (p.az ?? 0) + qz * 1.5; weich = true; if (p.zustand === 'steh' && !p.sitz && p.beschaeftigung !== 'plausch' && t < 1.8) { p.t = p.dauer; } if (v.spieler && t < 1.6) p.blick(v.kopf); }
     } return weich;
   }
   springen(p, qx, qz, weit, v) { // Wand im Weg: zur anderen Seite
@@ -108,7 +108,10 @@ export class Verhalten {
 
   // --- fremdgesteuert (Bewohner, Ereignisse, Gruppen) ---
   /** auftrag: { x, z, v, nah?, dann? } */
-  fremd(p, dt) { const a = p.auftrag; if (!a) { p.halten(dt); if (!p.fremd && !p.gruppe && (p.leer = (p.leer ?? 0) + dt) > 4) { p.leer = 0; this.zurueck(p); } return; } p.leer = 0; const d = p.steuern(a.x, a.z, a.v ?? p.tempo, dt); if (d < (a.nah ?? .5)) { p.auftrag = null; a.dann?.(p); } }
+  fremd(p, dt) { const a = p.auftrag; if (!a) { p.halten(dt); if (!p.fremd && !p.gruppe && (p.leer = (p.leer ?? 0) + dt) > 4) { p.leer = 0; this.zurueck(p); } return; } p.leer = 0; let { x, z } = a;
+    if (p.seit > 0) { p.seit -= dt; const dx = x - p.pos.x, dz = z - p.pos.z, l = Math.hypot(dx, dz) || 1; x = p.pos.x + (dx * .35 - dz * p.links) / l * 3; z = p.pos.z + (dz * .35 + dx * p.links) / l * 3; } // hängt fest: ein Stück seitlich, dann weiter
+    if ((p.hak = (p.hak ?? 0) + dt) > .7) { p.hak = 0; const m = Math.hypot(p.pos.x - (p.hx ?? 1e9), p.pos.z - (p.hz0 ?? 1e9)); p.hx = p.pos.x; p.hz0 = p.pos.z; if (m < .16 && !(p.seit > 0)) { p.links = p.links === 1 ? -1 : 1; p.seit = .9 + this.p.rnd() * .7; } }
+    const d = p.steuern(x, z, a.v ?? p.tempo, dt); if (d < (a.nah ?? .5) && !(p.seit > 0)) { p.auftrag = null; a.dann?.(p); } }
 
   lauf(p, dt, sicht) { switch (p.zustand) { case 'geh': return this.geh(p, dt, sicht); case 'warte': return this.warte(p, dt); case 'quer': return this.quer(p, dt); case 'hin': return this.hingehen(p, dt); case 'steh': return this.steh(p, dt); case 'reden': return this.reden(p, dt); case 'sprung': return this.sprung(p, dt); case 'flug': return this.flug(p, dt); case 'liegt': return this.liegt(p, dt); case 'schimpf': return this.schimpf(p, dt); case 'fremd': return this.fremd(p, dt); } }
 }

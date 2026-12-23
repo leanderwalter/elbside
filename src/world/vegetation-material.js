@@ -72,7 +72,7 @@ vVeg = vec4(1., 1., aDat.w, step(${(LAYER.linden - .5).toFixed(1)}, vLay));
   vVeg.x = iFade; vVeg.y = 1. - smoothstep(uLod.z, uLod.w, vDist + (iPar.w - .5) * 10.);
 #endif
 #ifdef SMALL
-  vTint = vec2((iPar.z - vLy) * 1.6, fract(iPar.w * 7.13));
+  vTint = vec2((iPar.z - vLy) * 2.6, fract(iPar.w * 7.13));
 #else
   vTint = vec2(iPar.z, fract(iPar.w * 7.13));
 #endif
@@ -88,6 +88,9 @@ void RE_Direct_Lambert( const in IncidentLight directLight, const in vec3 geomet
   float nl = dot( geometryNormal, directLight.direction ), wrap = mix( saturate( nl ), saturate( ( nl + .45 ) / 1.45 ), vegLeaf );
   float back = saturate( dot( - geometryViewDir, directLight.direction ) ); back *= back; back *= back;
   vec3 c = material.diffuseColor, thru = c * vec3( 1.25, 1.25, .55 ) * ( back * 1.1 + .22 * saturate( .5 - nl ) ) * vegLeaf;
+  #ifdef VEG_IMP
+    c *= mix( 1., .3 + .7 * smoothstep( -.2, .4, nl ), vegLeaf ); // Selbstschatten der Krone, nah macht das die Schattenkarte
+  #endif
   reflectedLight.directDiffuse += directLight.color * RECIPROCAL_PI * ( c * wrap + thru );
 }
 void RE_IndirectDiffuse_Lambert( const in vec3 irradiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight ) { reflectedLight.indirectDiffuse += irradiance * BRDF_Lambert( material.diffuseColor ) * mix( vec3( 1. ), vec3( 1.5, 1.5, 1.15 ), vegLeaf ); } // Laub streut viel Licht weiter
@@ -158,7 +161,7 @@ const IMP_POS = /* glsl */`
 `;
 /** Fernbild-Material. iPos: xyz + Höhe, iPar: Radius, Bildzeile * 4 + Ansicht, Tönung, Rang 0..1 */
 export function impostorMaterial() {
-  const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, alphaTest: .4, alphaToCoverage: true }); m.defines = { ...m.defines };
+  const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, alphaTest: .4, alphaToCoverage: true }); m.defines = { ...m.defines, VEG_IMP: '' };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U); let v = IMP_PARS + 'varying vec3 vAxR; varying vec3 vAxU;\n' + s.vertexShader, f = s.fragmentShader; v = rep(v, '#include <beginnormal_vertex>', IMP_POS + 'vec3 objectNormal = vTo; vAxR = mat3(viewMatrix) * vR; vAxU = mat3(viewMatrix) * vU;'); v = rep(v, '#include <begin_vertex>', '');
     f = 'uniform sampler2D uImpC; uniform sampler2D uImpN; uniform vec4 uImpG; varying vec4 vUvs; varying vec4 vVeg; varying vec2 vTint; varying vec3 vAxR; varying vec3 vAxU; vec4 vegNm;\n' + DITHER + TINT + LOD_ALPHA + f;

@@ -35,12 +35,12 @@ function frame(n, s, roll, t = s) { const h = Math.abs(n[1]) > .95 ? [1, 0, 0] :
 
 const ICO = (() => { const t = (1 + Math.sqrt(5)) / 2, v = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map(norm); return { v, f: [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1] }; })();
 /** dunkler, blickdichter Kern in einem Ballen: man schaut nicht durch die Krone, Lücken wirken wie Schatten */
-function kern(b, B, k, ao) { const o = b.count, a = B[0] * 3 + B[2] * 5, c = Math.cos(a), s = Math.sin(a); for (const [X, y, Z] of ICO.v) { const x = X * c + Z * s, z = Z * c - X * s, p = [B[0] + x * B[3] * k, B[1] + y * B[4] * k, B[2] + z * B[3] * k]; b.v(p, norm([x, y + .3, z]), Math.atan2(x, z) / TAU * Math.max(2, Math.round(B[3] * 2.4)), p[1] / 2.2, [0, 0, 0], [LAYER.hedge, 0, .3, ao(p) * .62]); } for (const i of ICO.f) b.i.push(o + i); }
+function kern(b, B, k, ao) { const o = b.count, a = B[0] * 3 + B[2] * 5, c = Math.cos(a), s = Math.sin(a); for (const [X, y, Z] of ICO.v) { const x = X * c + Z * s, z = Z * c - X * s, p = [B[0] + x * B[3] * k, B[1] + y * B[4] * k, B[2] + z * B[3] * k]; b.v(p, norm([x, y + .3, z]), Math.atan2(x, z) / TAU * Math.max(2, Math.round(B[3] * 3)), p[1] / 1.9, [0, 0, 0], [LAYER.hedge, 0, .3, ao(p) * .88]); } for (const i of ICO.f) b.i.push(o + i); }
 /** Laub auf Ballen verteilen. blobs: [x,y,z,rx,ry]; C: Kronenmitte [x,y,z,rx,ry] */
-function foliage(b, r, blobs, C, { layer, size, per, bb, wind = 1, tilt = .9, inner = .3, low = .7, bright = 1, floor = .6, core = .5 }) {
+function foliage(b, r, blobs, C, { layer, size, per, bb, wind = 1, tilt = .9, inner = .3, low = .78, bright = 1, floor = .6, core = .47, detail = true }) {
   const ao = (p) => { const q = Math.hypot((p[0] - C[0]) / C[3], (p[1] - C[1]) / C[4], (p[2] - C[2]) / C[3]); return bright * mix(floor, 1, ss(.25, 1.02, q)) * mix(low, 1.04, ss(-1.05, .55, (p[1] - C[1]) / C[4])); };
   for (const B of blobs) {
-    if (core && (per > 4 || B === blobs[0])) kern(b, B, core, ao);
+    if (core && (detail || B === blobs[0])) kern(b, B, core, ao);
     const n = Math.max(3, Math.round(per * (B[3] * B[3] + 2 * B[3] * B[4]) / 3 / (size * size)));
     for (let i = 0; i < n; i++) {
       const y = 1 - 2 * (i + .5) / n, R = Math.sqrt(1 - y * y), a = i * GA + B[0] * 7 + B[2] * 3, d = [Math.cos(a) * R, y, Math.sin(a) * R], k = r() < inner ? .5 + r() * .25 : .8 + r() * .3, c = [B[0] + d[0] * B[3] * k, B[1] + d[1] * B[4] * k, B[2] + d[2] * B[3] * k];
@@ -68,11 +68,11 @@ function crown(r, { H, y0, R, n, rb, top = .92, squash = .82, taper = .75, core 
 
 /** Alle Modelle. h = natürliche Höhe, art = Index aus trees.bin, w = Häufigkeit, wald = Häufigkeit im Wald */
 const decid = (o) => (b, r, lod) => {
-  const { H, y0, R, n, rb, leaf, size, bark = LAYER.bark, r0, perN = 9.5, perM = 3.8, squash, taper, core, bend, bs = {}, bright, low, tr = .74, vs, inner } = o, k = crown(r, { H, y0, R, n, rb, squash, taper, core });
+  const { H, y0, R, n, rb, leaf, size, bark = LAYER.bark, r0, perN = 9.5, perM = 8.5, squash, taper, core, bend, bs = {}, bright, low, tr = .74, vs, inner } = o, k = crown(r, { H, y0, R, n, rb, squash, taper, core });
   const at = trunk(b, r, { h: H * tr, r0, r1: r0 * .28, bend: bend ?? .025, sides: lod ? 4 : 8, seg: lod ? 2 : 6, layer: bark, vs, us: lod ? 1 : 2 });
   if (!lod) k.blobs.slice(1).forEach((q, i) => { if (i % (n > 12 ? 2 : 1)) return; const y = mix(y0 * .72, H * tr * .92, cl((q[1] - y0) / (H - y0)) * .8), f = at(y); branch(b, f, [q[0] * .86, q[1] - q[4] * .1, q[2] * .86], Math.max(.05, f[3] * .5), { layer: bark === LAYER.birch ? LAYER.wood : bark, ...bs }); });
   else for (let i = 1; i < 4; i++) { const q = k.blobs[1 + (i * 3) % n], f = at(mix(y0 * .8, H * .5, i / 4)); branch(b, f, [q[0] * .8, q[1], q[2] * .8], f[3] * .45, { sides: 3, seg: 1, layer: bark }); }
-  foliage(b, r, k.blobs, k.C, lod ? { layer: leaf, size: size * 1.75, per: perM, bb: 1, wind: .6, inner: .12, bright, low } : { layer: leaf, size: size * 1.28, per: perN * 1.35, bb: .72, tilt: .7, bright, low, inner });
+  foliage(b, r, k.blobs, k.C, lod ? { layer: leaf, size: size * 1.65, per: perM * 1.15, bb: 1, wind: .6, inner: .05, bright, low, detail: false } : { layer: leaf, size: size * 1.3, per: perN * 1.75, bb: .72, tilt: .7, bright, low, inner });
 };
 function spruce(o) { return (b, r, lod) => {
   const { H, y0, R } = o; b.tube([[0, -.3, 0, .3], [0, .4, 0, .2], [0, H * .9, 0, .04]], lod ? 4 : 6, LAYER.bark, { ao0: .6, ao: .5 });
@@ -89,24 +89,24 @@ function pine(o) { return (b, r, lod) => {
   for (let i = 0; i < n; i++) { const t = (i + .5) / n, y = mix(y0 + .5, H - .6, t), a = i * GA + r() * .8, f = at(Math.min(y, H * .9)), d = R * (1 - Math.pow(t, 2.2) * .8) * (.5 + r() * .36), s = R * (.42 + r() * .18) * (1 - t * .2), q = [f[0] + Math.cos(a) * d, y + d * .12, f[2] + Math.sin(a) * d, s, s * .58]; blobs.push(q); if (!lod) branch(b, at(Math.max(y0 * .9, y - d * .3)), [q[0], q[1] - .1, q[2]], .075 + .05 * (1 - t), { layer: LAYER.pine, sag: .06, seg: 2, sides: 4 }); }
   blobs.push([...at(H * .92).slice(0, 3), R * .34, R * .3]);
   if (!lod) for (let i = 0; i < 6; i++) { const y = mix(H * .3, y0, r()), a = r() * TAU, f = at(y), l = .5 + r() * 1.1; branch(b, f, [f[0] + Math.cos(a) * l, y + .12 - r() * .3, f[2] + Math.sin(a) * l], .035, { layer: LAYER.wood, seg: 1, sides: 3 }); }
-  foliage(b, r, blobs, C, { layer: LAYER.needle, size: lod ? 2.6 : 1.8, per: lod ? 4.2 : 13, bb: lod ? 1 : .72, wind: .6, tilt: .7, inner: .15, low: .7, floor: .6, core: .6 });
+  foliage(b, r, blobs, C, { layer: LAYER.needle, detail: !lod, size: lod ? 2.3 : 1.7, per: lod ? 5 : 15, bb: lod ? 1 : .72, wind: .6, tilt: .7, inner: .15, low: .7, floor: .6, core: .6 });
 }; }
 function weeping(o) { return (b, r, lod) => {
-  const { H, R } = o, y0 = H * .5, at = trunk(b, r, { h: H * .5, r0: .52, r1: .3, bend: .05, sides: lod ? 4 : 8, seg: lod ? 2 : 4, us: 3 }), k = crown(r, { H, y0, R: R * .86, n: 11, rb: R * .36, squash: .72 });
+  const { H, R } = o, y0 = H * .5, at = trunk(b, r, { h: H * .5, r0: .52, r1: .3, bend: .05, sides: lod ? 4 : 8, seg: lod ? 2 : 4, us: 3 }), k = crown(r, { H, y0: H * .44, R: R * .96, n: 13, rb: R * .37, squash: .72 });
   if (!lod) k.blobs.slice(1).forEach((q, i) => { if (i % 2 === 0) branch(b, at(H * (.36 + .1 * r())), [q[0] * .9, q[1], q[2] * .9], .2, { sag: -.12, seg: 3, sides: 5 }); });
-  foliage(b, r, k.blobs, k.C, { layer: LAYER.small, size: lod ? 2.9 : 2.1, per: lod ? 3.4 : 9, bb: lod ? 1 : .72, bright: 1.03, low: .7, inner: .15 });
+  foliage(b, r, k.blobs, k.C, { layer: LAYER.small, detail: !lod, size: lod ? 2.7 : 1.9, per: lod ? 4.4 : 12, bb: lod ? 1 : .72, bright: 1.03, low: .7, inner: .15 });
   // hängende Vorhänge ringsum in zwei Ringen
-  const m = lod ? 17 : 64; for (let i = 0; i < m; i++) { const a = i * GA * 1.5 + r() * .3, q = i % 3 === 0 ? .6 : .92, rr = R * q * (.9 + r() * .16), top = mix(H * .88, H * .66, q) * (.9 + r() * .16), l = Math.min(top - .35, H * (.34 + r() * .34)), w = R * (lod ? .72 : .36), t = a + (r() - .5) * 1.1, c = [Math.cos(a) * rr, top - l / 2, Math.sin(a) * rr];
+  const m = lod ? 17 : 64; for (let i = 0; i < m; i++) { const a = i * GA * 1.5 + r() * .3, q = i % 3 === 0 ? .52 : .84, rr = R * q * (.88 + r() * .2), top = mix(H * .95, H * .76, q) * (.92 + r() * .1), l = Math.min(top - .35, H * (.42 + r() * .32)), w = R * (lod ? .72 : .36), t = a + (r() - .5) * 1.1, c = [Math.cos(a) * rr, top - l / 2, Math.sin(a) * rr];
     b.card(c, [-Math.sin(t) * w / 2, 0, Math.cos(t) * w / 2], [Math.cos(a) * -.12 * l * .5, l / 2, Math.sin(a) * -.12 * l * .5], LAYER.willow, { bb: 0, wind: 1.6, ao: (p) => mix(.6, 1, ss(.3, .95, Math.hypot(p[0], p[2]) / R)) * mix(.78, 1.05, ss(0, H * .8, p[1])), nrm: (p) => norm([p[0], R * .45, p[2]]), flip: r() < .5 }); }
 }; }
 function pollard(o) { return (b, r, lod) => { // Kopfweide: dicker kurzer Stamm, knorriger Kopf, Rutenschopf
   const { H, h0, R } = o; b.tube([[0, -.35, 0, .72], [.03, .25, 0, .5], [.08, h0 * .55, .03, .43], [.04, h0 * .86, 0, .55], [.02, h0, 0, .66], [0, h0 + .32, 0, .34]], lod ? 5 : 9, LAYER.bark, { ao0: .65, ao: .75, vs: 1.8, us: 3, cap: true });
-  const m = lod ? 14 : 44, q = H - h0, C = [0, h0 + q * .36, 0, R, q * .66]; for (let i = 0; i < m; i++) { const t = (i + .5) / m, el = Math.asin(mix(1, -.3, t)), a = i * GA + r() * .3, l = q * (.72 + r() * .3) * mix(1, .82, t), d = norm([Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el)]), w = l * (lod ? .9 : .55), s = norm(cross(d, [Math.sin(a * 3 + i), .3, Math.cos(a * 3 + i)])), c = [d[0] * (l * .5 + .25), h0 + .15 + d[1] * l * .5, d[2] * (l * .5 + .25)];
-    if (!lod && i % 5 === 0) branch(b, [d[0] * .3, h0, d[2] * .3], [d[0] * l * .6, h0 + d[1] * l * .6, d[2] * l * .6], .06, { layer: LAYER.wood, seg: 1, sides: 3 });
-    b.card(c, s.map((v) => v * w / 2), d.map((v) => -v * l / 2), LAYER.willow, { bb: 0, wind: 1.2, ao: (p) => mix(.55, 1.05, ss(.15, .95, Math.hypot(p[0] / R, (p[1] - h0) / q, p[2] / R))), nrm: (p) => norm([p[0] / R, (p[1] - h0) / q + .3, p[2] / R]) }); }
-  foliage(b, r, [[0, h0 + q * .36, 0, R * .74, q * .5]], C, { layer: LAYER.small, size: lod ? 2.3 : 1.5, per: lod ? 4 : 9, bb: lod ? 1 : .72, low: .72 });
+  const m = lod ? 7 : 22, q = H - h0, C = [0, h0 + q * .42, 0, R, q * .62], k = crown(r, { H, y0: h0 - .3, R: R * .94, n: 8, rb: R * .44, squash: .8, core: .66 }); for (let i = 0; i < m; i++) { const t = (i + .5) / m, el = Math.asin(mix(1, .1, t)), a = i * GA + r() * .3, l = q * (.9 + r() * .3) * mix(1, .84, t), d = norm([Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el)]), w = l * (lod ? .7 : .42), s = norm(cross(d, [Math.sin(a * 3 + i), .3, Math.cos(a * 3 + i)])), c = [d[0] * (l * .5 + .25), h0 + .15 + d[1] * l * .5, d[2] * (l * .5 + .25)];
+    if (!lod && i % 3 === 0) branch(b, [d[0] * .3, h0, d[2] * .3], [d[0] * l * .6, h0 + d[1] * l * .6, d[2] * l * .6], .06, { layer: LAYER.wood, seg: 1, sides: 3 });
+    b.card(c, s.map((v) => v * w / 2), d.map((v) => -v * l / 2), LAYER.willow, { bb: 0, wind: 1.2, ao: (p) => mix(.6, 1.05, ss(.15, .95, Math.hypot(p[0] / R, (p[1] - h0) / q, p[2] / R))), nrm: (p) => norm([p[0] / R, (p[1] - h0) / q + .3, p[2] / R]) }); }
+  foliage(b, r, k.blobs, C, { layer: LAYER.small, detail: !lod, size: lod ? 2 : 1.35, per: lod ? 4.6 : 11, bb: lod ? 1 : .72, bright: 1.06, core: .42 });
 }; }
-function bush(o) { return (b, r, lod) => { const { H, R, leaf, n, size } = o, k = crown(r, { H, y0: -.15, R, n, rb: R * .42, squash: .85, core: .7 }); if (!lod) for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + r(), q = R * .5; branch(b, [Math.cos(a) * .12, -.1, Math.sin(a) * .12], [Math.cos(a) * q, H * .6, Math.sin(a) * q], .045, { layer: LAYER.wood, seg: 1, sides: 3 }); } foliage(b, r, k.blobs, k.C, { layer: leaf, size: lod ? size * 1.7 : size * 1.2, per: lod ? 3.6 : 11, bb: lod ? 1 : .72, low: .6, inner: .15 }); }; }
+function bush(o) { return (b, r, lod) => { const { H, R, leaf, n, size } = o, k = crown(r, { H, y0: -.15, R, n, rb: R * .42, squash: .85, core: .7 }); if (!lod) for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + r(), q = R * .5; branch(b, [Math.cos(a) * .12, -.1, Math.sin(a) * .12], [Math.cos(a) * q, H * .6, Math.sin(a) * q], .045, { layer: LAYER.wood, seg: 1, sides: 3 }); } foliage(b, r, k.blobs, k.C, { layer: leaf, detail: !lod, size: lod ? size * 1.5 : size * 1.1, per: lod ? 4.4 : 13, bb: lod ? 1 : .72, low: .6, inner: .15 }); }; }
 
 export const MODELS = [
   { id: 'linde', art: 0, h: 9, w: 1, wald: .5, col: .24, make: decid({ H: 9, y0: 2.3, R: 3.3, n: 11, rb: 1.5, leaf: LAYER.linden, size: 1.35, r0: .24 }) },
@@ -122,7 +122,7 @@ export const MODELS = [
   { id: 'schwarzpappel', art: 3, h: 26, w: 1, wald: 1, col: .55, make: decid({ H: 26, y0: 5.4, R: 7, n: 17, rb: 2.8, leaf: LAYER.small, size: 2.4, r0: .58, squash: .9, taper: .85, bend: .04 }) },
   { id: 'trauerweide', art: 4, h: 11, w: 1, wald: .5, col: .48, make: weeping({ H: 11, R: 5.2 }) },
   { id: 'kopfweide', art: 4, h: 6.5, w: 1.2, wald: 1.2, col: .5, make: pollard({ H: 6.5, h0: 2.5, R: 3.1 }) },
-  { id: 'silberweide', art: 4, h: 18, w: 1, wald: 1.2, col: .5, make: decid({ H: 18, y0: 3.4, R: 6.4, n: 17, rb: 2.5, leaf: LAYER.willow, size: 2.7, r0: .52, squash: .85, taper: .9, bend: .05, bright: 1.12, perN: 8 }) },
+  { id: 'silberweide', art: 4, h: 18, w: 1, wald: 1.2, col: .5, make: decid({ H: 18, y0: 3.4, R: 6.4, n: 17, rb: 2.5, leaf: LAYER.small, size: 2.3, r0: .52, squash: .85, taper: .9, bend: .05, bright: 1.12 }) },
   { id: 'holunder', art: 5, h: 3.2, w: 1, wald: 1, col: 0, make: bush({ H: 3.2, R: 1.75, leaf: LAYER.elder, n: 8, size: 1.05 }) },
   { id: 'hasel', art: 5, h: 2.2, w: 1.3, wald: 1, col: 0, make: bush({ H: 2.2, R: 1.4, leaf: LAYER.linden, n: 7, size: .95 }) },
   { id: 'apfel', art: 6, h: 4.8, w: 1.2, wald: 1, col: .15, make: decid({ H: 4.8, y0: 1.35, R: 2.3, n: 9, rb: .98, leaf: LAYER.fruit, size: 1.05, r0: .15, bend: .05 }) },

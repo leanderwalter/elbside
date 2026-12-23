@@ -104,7 +104,7 @@ export class StuntSim {
   /** Punkte: {weite, stil, mal, summe, zeilen} */
   wertung(alt = []) {
     const F = this.flips ?? 0, R = this.rollen ?? 0, z = [], d = Math.round(this.weite * 10); let s = 0; const add = (t, n) => { n = Math.round(n / 10) * 10; if (n > 0) { z.push([t, n]); s += n; } };
-    const N = ['', 'Einfacher', 'Doppelter', 'Dreifacher', 'Vierfacher', 'Fünffacher']; if (F) add(`${N[Math.min(5, F)]} ${this.dreh > 0 ? 'Rückwärtssalto' : 'Vorwärtssalto'}`, [0, 300, 750, 1350, 2100, 3000][Math.min(5, F)] * (this.dreh > 0 ? 1 : 1.1)); if (R) add(`${N[Math.min(5, R)]} Schraube`.replace('acher', 'ache'), [0, 220, 520, 950, 1500, 2100][Math.min(5, R)]); if (F && R) add('Kombination', (F + R) * 90);
+    const N = ['', 'Einfacher', 'Doppelter', 'Dreifacher', 'Vierfacher', 'Fünffacher']; if (F) add(`${N[Math.min(5, F)]} ${this.dreh > 0 ? 'Rückwärtssalto' : 'Vorwärtssalto'}`, [0, 400, 1000, 1800, 2800, 4000][Math.min(5, F)] * (this.dreh > 0 ? 1 : 1.1)); if (R) add(`${N[Math.min(5, R)]} Schraube`.replace('acher', 'ache'), [0, 300, 700, 1250, 2000, 2800][Math.min(5, R)]); if (F && R) add('Kombination', (F + R) * 120);
     if (this.tuerZeit > .3) add('Flügeltüren', this.tuerZeit * 170); if (this.pop > .88) add('Perfekter Absprung', 150); if (Math.abs(this.weite - 95) < .75 && !this.aufBus) add('Punktlandung auf der 95', 950);
     this.kennung = F || R ? `${this.dreh > 0 ? 'r' : 'v'}${F}|${R}` : ''; this.kopie = !!this.kennung && alt.includes(this.kennung); if (this.kopie) { s = Math.round(s * .6 / 10) * 10; z.push(['Kennt die Jury schon', '× 0,6']); }
     const mal = GUETE[this.guete ?? 4].mal; return { weite: d, stil: s, mal, summe: Math.round((d + s) * mal / 10) * 10, zeilen: z };

@@ -6,17 +6,23 @@ import { W, U, GLSL_WELT, pass, blit } from '../gfx/welt.js';
 
 export const H = { // Uniforms der Kuppel (geteilt mit der Spiegelkarte)
   welt: { value: W }, hZen: { value: new THREE.Color() }, hMitte: { value: new THREE.Color() }, hWolkeL: { value: new THREE.Color() }, hWolkeA: { value: new THREE.Color() }, hSonne: { value: new THREE.Color() }, hBoden: { value: new THREE.Color() },
-  hSonnenR: { value: new THREE.Vector3(0, 1, 0) }, hMondR: { value: new THREE.Vector3(0, 1, 0) }, hA: { value: new THREE.Vector4() }, hW0: { value: null }, hW1: { value: null }, hS: { value: new THREE.Vector4() }, hMix: { value: 0 }, hStadt: { value: 0 }, hDreh: { value: 0 },
+  hSonnenR: { value: new THREE.Vector3(0, 1, 0) }, hMondR: { value: new THREE.Vector3(0, 1, 0) }, hA: { value: new THREE.Vector4() }, hW0: { value: null }, hW1: { value: null }, hS: { value: new THREE.Vector4() }, hMix: { value: 0 }, hStadt: { value: 0 }, hN: { value: null }, hOff: { value: new THREE.Vector2() }, hDreh: { value: 0 },
 };
 const HIMMEL = GLSL_WELT + /* glsl */`
-uniform vec3 hZen, hMitte, hWolkeL, hWolkeA, hSonne, hBoden, hSonnenR, hMondR; uniform vec4 hA; uniform sampler2D hW0, hW1; uniform vec4 hS; uniform float hMix, hDreh, hStadt;
+uniform vec3 hZen, hMitte, hWolkeL, hWolkeA, hSonne, hBoden, hSonnenR, hMondR; uniform vec4 hA; uniform sampler2D hW0, hW1; uniform highp sampler3D hN; uniform vec2 hOff; uniform vec4 hS; uniform float hMix, hDreh, hStadt;
 vec2 wUv( vec3 d ) { float e = asin( clamp( d.y, 0., 1. ) ) * .63662; return d.xz / max( length( d.xz ), 1e-5 ) * ( 1. - pow( e, .65 ) ) * .49 + .5; }
 vec4 wolken( vec3 d ) { vec2 p = d.xz / max( d.y, .002 ) * 1500.; return mix( textureLod( hW0, wUv( normalize( vec3( p.x + hS.x, 1500., p.y + hS.y ) ) ), 0. ), textureLod( hW1, wUv( normalize( vec3( p.x + hS.z, 1500., p.y + hS.w ) ) ), 0. ), hMix ); }
 vec3 blau( vec3 d, vec3 rand ) { float y = max( d.y, 0. ); return mix( mix( hZen, hMitte, exp( - y * 2.6 ) ), rand, exp( - y * 7. ) ); }
 /** Himmel mit Wolken, ohne Sonnenscheibe und Sterne */
 vec3 himmel( vec3 d, vec3 grund, vec3 rand ) {
 	if ( d.y < .002 ) return grund;
-	vec4 w = wolken( d ); float c = max( dot( d, welt[ 0 ].xyz ), 0. ), c2 = c * c, c8 = c2 * c2 * c2 * c2;
+	vec4 w = wolken( d );
+	#ifndef GROB
+	vec2 k = d.xz / max( d.y, .05 ) * 1500. + hOff; // feine Struktur an den Rändern, die Karte ist dafür zu grob
+	float fein = ( texture( hN, vec3( k.x / 1500., .4, k.y / 1500. ) ).g * .6 + texture( hN, vec3( k.x / 520., .7, k.y / 520. ) ).g * .4 - .52 ) * smoothstep( .08, .3, d.y ) * 4. * w.b * ( 1. - w.b );
+	w.rgb *= clamp( 1. + fein * 1.5, 0., 1.35 ); w.b = min( w.b, 1. );
+	#endif
+	float c = max( dot( d, welt[ 0 ].xyz ), 0. ), c2 = c * c, c8 = c2 * c2 * c2 * c2;
 	vec3 l = hWolkeL * w.r * ( .82 + .5 * c2 * c2 + 1.6 * c8 * c8 * c8 * ( 1. - w.b * .8 ) ) + hWolkeA * w.g * ( 1. + hA.w );
 	return mix( grund, grund * ( 1. - w.b ) + l, w.a );
 }
@@ -53,7 +59,7 @@ float weg( float y, float h ) { const float R = 6371000.; return ( 2. * R * h + 
 void main() {
 	vec2 p = ( vUv - .5 ) / .49; float r = length( p ), e = pow( max( 1. - r, .0008 ), 1. / .65 ) * 1.5708; vec3 d = vec3( p / max( r, 1e-4 ) * cos( e ), sin( e ) ).xzy;
 	const float h0 = 1050.; float h1 = h0 + wW.w, t0 = weg( d.y, h0 ), t1 = weg( d.y, h1 ), len = min( t1 - t0, 9000. ), ds = len / float( SCHRITTE );
-	float j = fract( 52.9829189 * fract( dot( gl_FragCoord.xy + wN * 5.588, vec2( .06711056, .00583715 ) ) ) ), T = 1., S = 0., A = 0., tm = 0., tw = 0.;
+	vec3 jh = fract( vec3( gl_FragCoord.xyx + wN * 7.31 ) * vec3( .1031, .1030, .0973 ) ); jh += dot( jh, jh.yzx + 33.33 ); float j = .2 + .6 * fract( ( jh.x + jh.y ) * jh.z ), T = 1., S = 0., A = 0., tm = 0., tw = 0.;
 	for ( int i = 0; i < SCHRITTE; i ++ ) {
 		float t = t0 + ( float( i ) + j ) * ds; vec3 q = d * t; float hh = ( q.y + t * t * ( 1. - d.y * d.y ) / 12742000. ), h = clamp( ( hh - h0 ) / wW.w, 0., 1. ); q.y = hh;
 		float n = dichte( q, h, true );
@@ -98,7 +104,7 @@ void main() {
 }`;
 
 // --- Spiegelkarte: sechs Seiten, fünf Rauheitsstufen, je Bild ein Stück ---
-const SPIEGEL = HIMMEL + /* glsl */`
+const SPIEGEL = '#define GROB\n' + HIMMEL + /* glsl */`
 varying vec2 vUv; uniform int seite; uniform float rau;
 vec3 sicht( vec3 d ) {
 	vec3 r = weltRand( d ), c = d.y > 0. ? himmel( d, blau( d, r ), r ) : r; float a = atan( d.x, d.z ), s = mix( .03, .2, hStadt ) + mix( .05, .16, hStadt ) * weltRausch( vec2( a * 5., 3. ) ) + .04 * step( .6, weltRausch( vec2( a * 23., 8. ) ) );
@@ -108,7 +114,7 @@ void main() {
 	vec2 p = vUv * 2. - 1.; vec3 n = seite == 0 ? vec3( 1., - p.y, - p.x ) : seite == 1 ? vec3( - 1., - p.y, p.x ) : seite == 2 ? vec3( p.x, 1., p.y ) : seite == 3 ? vec3( p.x, - 1., - p.y ) : seite == 4 ? vec3( p.x, - p.y, 1. ) : vec3( - p.x, - p.y, - 1. ); n = normalize( n );
 	if ( rau < .01 ) { gl_FragColor = vec4( sicht( n ), 1. ); return; }
 	float a2 = pow( rau, 4. ), gw = 0.; vec3 u = abs( n.y ) < .99 ? vec3( 0, 1, 0 ) : vec3( 1, 0, 0 ), t = normalize( cross( u, n ) ), b = cross( n, t ), s = vec3( 0. );
-	for ( int i = 0; i < 28; i ++ ) { float x = ( float( i ) + .5 ) / 28., ph = float( i ) * 2.39996, ct2 = ( 1. - x ) / ( 1. + ( a2 - 1. ) * x ), ct = sqrt( ct2 ), sn = sqrt( 1. - ct2 ); vec3 h = ( t * cos( ph ) + b * sin( ph ) ) * sn + n * ct, l = 2. * dot( n, h ) * h - n; float w = dot( n, l ); if ( w > 0. ) { s += sicht( l ) * w; gw += w; } }
+	for ( int i = 0; i < 64; i ++ ) { float x = ( float( i ) + .5 ) / 64., ph = float( i ) * 2.39996, ct2 = ( 1. - x ) / ( 1. + ( a2 - 1. ) * x ), ct = sqrt( ct2 ), sn = sqrt( 1. - ct2 ); vec3 h = ( t * cos( ph ) + b * sin( ph ) ) * sn + n * ct, l = 2. * dot( n, h ) * h - n; float w = dot( n, l ); if ( w > 0. ) { s += sicht( l ) * w; gw += w; } }
 	gl_FragColor = vec4( s / gw, 1. );
 }`;
 
@@ -117,7 +123,7 @@ export class Wolken {
     this.r = renderer; this.scene = scene; const n = this.n = [1024, 1280, 1536][quality], K = this.K = 8;
     const alt = renderer.getRenderTarget(), v = this.vol = new THREE.WebGL3DRenderTarget(64, 64, 64, { depthBuffer: false, generateMipmaps: false }); Object.assign(v.texture, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, wrapR: THREE.RepeatWrapping, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     const m = pass(RAUSCH3, { z: { value: 0 } }); for (let i = 0; i < 64; i++) { m.uniforms.z.value = (i + .5) / 64; blit(renderer, m, v, i); } m.dispose();
-    const karte = () => { const t = new THREE.WebGLRenderTarget(n, n, { depthBuffer: false }); t.off = new THREE.Vector2(); return t; }; this.a = karte(); this.b = karte(); this.c = karte();
+    H.hN.value = v.texture; const karte = () => { const t = new THREE.WebGLRenderTarget(n, n, { depthBuffer: false }); t.off = new THREE.Vector2(); return t; }; this.a = karte(); this.b = karte(); this.c = karte();
     this.m = pass(KARTE, { n3: { value: v.texture }, wW: { value: new THREE.Vector4(.4, 1, .4, 1200) }, wO: { value: new THREE.Vector4() }, wL: { value: new THREE.Vector3(0, 1, 0) }, wT: { value: 0 }, wN: { value: 0 } });
     // Reihenfolge der Kacheln: nur solche, die die Scheibe berühren
     this.kacheln = []; const s = n / K; for (let j = 0; j < K; j++) for (let i = 0; i < K; i++) { const x = Math.max(0, Math.max(i - K / 2, K / 2 - i - 1)), y = Math.max(0, Math.max(j - K / 2, K / 2 - j - 1)); if (Math.hypot(x, y) < K / 2) this.kacheln.push([i * s, j * s, s]); }
@@ -135,7 +141,7 @@ export class Wolken {
   _tausch() { const c = this.a; this.a = this.b; this.b = this.c; this.c = c; this.i = 0; }
   /** alles sofort neu (nach Zeitsprung) */
   sofort() { const alt = this.r.getRenderTarget(); this._start(); this.c.scissorTest = false; blit(this.r, this.m, this.c); this._tausch(); this.a.off.copy(this.b.off); this.gleich = true; this._start(); this._uniforms(); this.spiegelSofort(); this.r.setRenderTarget(alt); }
-  _uniforms() { const u = H, a = this.gleich ? this.b : this.a; u.hW0.value = a.texture; u.hW1.value = this.b.texture; u.hS.value.set(this.off.x - a.off.x, this.off.y - a.off.y, this.off.x - this.b.off.x, this.off.y - this.b.off.y); u.hMix.value = Math.min(1, this.i / this.kacheln.length); }
+  _uniforms() { const u = H, a = this.gleich ? this.b : this.a; u.hW0.value = a.texture; u.hW1.value = this.b.texture; u.hS.value.set(this.off.x - a.off.x, this.off.y - a.off.y, this.off.x - this.b.off.x, this.off.y - this.b.off.y); u.hOff.value.copy(this.off); u.hMix.value = Math.min(1, this.i / this.kacheln.length); }
   spiegelSofort() { this.ei = 0; while (!this._spiegel()); }
   _spiegel() { const l = this.ei / 6 | 0, t = this.e1, w = 128 >> l; this.em.uniforms.seite.value = this.ei % 6; this.em.uniforms.rau.value = 1 - Math.sqrt(1 - l / 4); t.viewport.set(0, 0, w, w); t.scissor.set(0, 0, w, w); blit(this.r, this.em, t, this.ei % 6, l); if (++this.ei < 30) return false; this.ei = 0; this.e1 = this.e0; this.e0 = t; this.scene.environment = t.texture; return true; }
   update(dt, windX, windZ) {

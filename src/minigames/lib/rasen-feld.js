@@ -113,7 +113,7 @@ export class Feld {
   }
 
   _bluten(R) {
-    const pl = []; for (let i = 0; i < 9000 && pl.length < (this.q ? 2600 : 1300); i++) { const u = (R() - .5) * FW, v = (R() - .5) * FH; if (this.abstand(u, v) < -.12) pl.push(u, v); }
+    const pl = []; for (let i = 0; i < 14000 && pl.length < (this.q ? 3600 : 1500); i++) { const u = (R() - .5) * FW, v = (R() - .5) * FH; if (this.abstand(u, v) < -.12) pl.push(u, v); }
     const n = pl.length / 2, p = [], c = [], id = [], BL = 6; for (let k = 0; k < BL; k++) { const a = k / BL * 6.283, b = .34; const o = p.length / 3; p.push(Math.cos(a) * .22, .0, Math.sin(a) * .22, Math.cos(a - b) * .8, .16, Math.sin(a - b) * .8, Math.cos(a) * 1.05, .1, Math.sin(a) * 1.05, Math.cos(a + b) * .8, .16, Math.sin(a + b) * .8); c.push(1, 1, 1, 1); id.push(o, o + 2, o + 1, o, o + 3, o + 2); }
     { const o = p.length / 3; p.push(0, .24, 0); c.push(0); for (let k = 0; k < 6; k++) { p.push(Math.cos(k * 1.047) * .3, .08, Math.sin(k * 1.047) * .3); c.push(0); } for (let k = 0; k < 6; k++) id.push(o, o + 1 + (k + 1) % 6, o + 1 + k); }
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(p.length), 3, true)); g.setAttribute('aB', new THREE.Float32BufferAttribute(c, 1)); g.setIndex(id); const o = new Float32Array(n * 4), f = new Float32Array(n * 3), F = this.motiv.blume.map((x) => new THREE.Color(x));

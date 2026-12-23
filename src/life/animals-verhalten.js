@@ -2,7 +2,8 @@
 import { Tier } from './animals-rig.js';
 const { sin, cos, PI, abs, min, max, hypot, atan2, exp, floor, random } = Math, TAU = PI * 2, klemm = (v, a, b) => v < a ? a : v > b ? b : v, zuf = (a, b) => a + random() * (b - a), wahl = (l) => l[floor(random() * l.length)], wk = (a) => atan2(sin(a), cos(a));
 /** Fluchtabstand: [Spieler ruhig, Spieler rennt, Fahrzeug fest, Fahrzeug je m/s, Anteil am Lärmradius] */
-const SCHEU = { taube: [1.0, 4.8, 2.6, .38, .8], spatz: [1.8, 5, 3, .4, .9], ente: [1.3, 4.5, 3, .3, .7], entin: [1.3, 4.5, 3, .3, .7], schwan: [0, 0, 2.5, .25, .3], storch: [7, 13, 12, .5, .9], schaf: [1.2, 6, 4, .5, 1], katze: [0, 2.6, 3, .4, .7], hund: [0, 0, 1.6, .3, 0], huhn: [1.1, 4, 3, .4, .9], kuh: [0, 0, 2.4, .35, 0], pferd: [0, 0, 2.6, .35, .5], reh: [15, 34, 30, 1, 2], biber: [7, 13, 14, .4, 1], frosch: [1.5, 3.4, 4, .3, .4] };
+const SCHEU = { taube: [1.0, 4.8, 2.6, .38, .8], spatz: [1.8, 5, 3, .4, .9], ente: [1.3, 4.5, 3, .3, .7], entin: [1.3, 4.5, 3, .3, .7], schwan: [0, 0, 2.5, .25, .3], storch: [7, 13, 12, .5, .9], schaf: [1.0, 7, 4, .5, 1], katze: [0, 2.6, 3, .4, .7], hund: [0, 0, 1.6, .3, 0], huhn: [.8, 5, 3, .4, .9], kuh: [0, 0, 2.4, .35, 0], pferd: [0, 0, 2.6, .35, .5], reh: [15, 34, 30, 1, 2], biber: [7, 13, 14, .4, 1], frosch: [1.5, 3.4, 4, .3, .4] };
+const ZUTRAULICH = { schaf: 1, katze: 1, huhn: 1 }; // normales Laufen (4,1 m/s) ist in Ordnung, nur Sprinten erschreckt: sonst könnte man sie nie streicheln
 let nr = 0;
 
 /** Umwelt: gemeinsamer Zustand für alle Hirne (füllt animals.js) */
@@ -18,7 +19,7 @@ export class Umwelt {
 }
 export function angst(U, w) {
   const t = w.t, s = SCHEU[t.id]; if (!s) return null; let b = null, m = 0; const f = w.zahm > 0 ? .35 : 1;
-  for (const g of U.gefahren) { const dx = t.x - g.x, dz = t.zz - g.z, d = hypot(dx, dz), R = g.art === 0 ? (s[0] + (s[1] - s[0]) * klemm((g.v - 2.2) / 3.4, 0, 1)) * f : g.art === 1 ? s[2] + g.v * s[3] : g.r * s[4]; if (d < R && abs(g.y - t.y) < (g.art === 2 ? 40 : 5)) { const q = 1.001 - d / R; if (q > m) { m = q; b = g; } } }
+  for (const g of U.gefahren) { const dx = t.x - g.x, dz = t.zz - g.z, d = hypot(dx, dz), R = g.art === 0 ? (s[0] + (s[1] - s[0]) * (ZUTRAULICH[t.id] ? klemm((g.v - 4.5) / 3, 0, 1) : klemm((g.v - 2.2) / 3.4, 0, 1))) * f : g.art === 1 ? s[2] + g.v * s[3] : g.r * s[4]; if (d < R && abs(g.y - t.y) < (g.art === 2 ? 40 : 5)) { const q = 1.001 - d / R; if (q > m) { m = q; b = g; } } }
   return b;
 }
 

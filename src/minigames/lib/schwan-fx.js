@@ -50,7 +50,7 @@ export class Schlauch {
   }
 }
 
-const CSS = `position:absolute;left:0;top:0;font:800 22px/1 var(--font,"Helvetica Neue",Arial,sans-serif);color:#fff;text-shadow:0 2px 0 #0007,0 0 10px #0008;white-space:nowrap;will-change:transform,opacity;opacity:0`;
+const CSS = `position:absolute;left:0;top:0;font:800 22px/1 var(--schrift-plakat,"Helvetica Neue",Arial,sans-serif);color:#fff;text-shadow:0 2px 0 #0007,0 0 10px #0008;white-space:nowrap;will-change:transform,opacity;opacity:0`;
 export class Fx {
   constructor(g, o = {}) {
     this.g = g; this.ctx = g.ctx; this.shakeV = 0; this.slowEnd = 0; this.t = 0;
@@ -67,7 +67,7 @@ export class Fx {
   off(f) { this.g.off.push(f); }
   /** Zahl oder Wort springt an der Weltstelle hoch */
   pop(text, x, y, z, { color = '#fff', size = 24, life = 1.1 } = {}) { const p = this.pops[this.pi++ % this.pops.length]; p.d.textContent = text; p.d.style.color = color; p.d.style.fontSize = size + 'px'; Object.assign(p, { t: 0, x, y, z, life }); }
-  _add(pool, o) { if (pool.l.length >= pool.n) pool.l.shift(); pool.l.push(o); return o; }
+  _add(pool, o) { if (pool.l.length >= pool.n) pool.l.shift(); if (o.c) { K.set(o.c); o.cr = K.r; o.cg = K.g; o.cb = K.b; } pool.l.push(o); return o; }
   /** Tropfen: n Stück um (x,y,z), Kraft v (m/s), nach oben up */
   splash(x, y, z, n = 14, v = 3, { up = 4, size = .09, color = '#dff2f2', spread = .4, vx = 0, vz = 0 } = {}) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, r = Math.random(); this._add(this.drops, { x: x + Math.cos(a) * r * spread, y, z: z + Math.sin(a) * r * spread, vx: vx + Math.cos(a) * v * (.3 + r), vy: up * (.4 + Math.random() * .8), vz: vz + Math.sin(a) * v * (.3 + r), s: size * .62 * (.35 + Math.random() ** 2 * 1.3), t: 0, life: 1.6, floor: y - .1, c: color }); } }
   /** Blättchen: Federn (leicht), Späne, Blätter */
@@ -83,7 +83,7 @@ export class Fx {
     for (const pool of [this.drops, this.flakes]) { const l = pool.l, m = pool.m; let k = 0;
       for (let i = 0; i < l.length; i++) { const o = l[i]; o.t += dt; if (o.t > o.life || o.floor != null && o.y < o.floor && o.vy < 0) continue; l[k++] = o;
         if (o.drag) { const d = Math.exp(-o.drag * dt); o.vx *= d; o.vz *= d; o.vy = o.vy * d - o.grav * dt; } else o.vy -= 9.8 * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt; }
-      l.length = k; for (let i = 0; i < k; i++) { const o = l[i], f = Math.min(1, (o.life - o.t) * 3); if (o.drag) { Q.setFromEuler(E.set(o.rx + o.t * o.w, o.ry, Math.sin(o.t * o.w) * .8)); S.setScalar(o.s * f); } else { Q.identity(); S.set(o.s * f, o.s * f * (1 + Math.min(1.4, Math.abs(o.vy) * .18)), o.s * f); } m.setMatrixAt(i, M.compose(P.set(o.x, o.y, o.z), Q, S)); m.setColorAt(i, K.set(o.c)); }
+      l.length = k; for (let i = 0; i < k; i++) { const o = l[i], f = Math.min(1, (o.life - o.t) * 3); if (o.drag) { Q.setFromEuler(E.set(o.rx + o.t * o.w, o.ry, Math.sin(o.t * o.w) * .8)); S.setScalar(o.s * f); } else { Q.identity(); S.set(o.s * f, o.s * f * (1 + Math.min(1.4, Math.abs(o.vy) * .18)), o.s * f); } m.setMatrixAt(i, M.compose(P.set(o.x, o.y, o.z), Q, S)); m.setColorAt(i, K.setRGB(o.cr, o.cg, o.cb)); }
       m.count = k; m.visible = k > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     for (const pool of [this.rings, this.foam]) { const l = pool.l, m = pool.m; let k = 0; for (const o of l) { o.t += dt; if (o.t < o.life) l[k++] = o; } l.length = k;
       for (let i = 0; i < k; i++) { const o = l[i], f = o.t / o.life, a = o.a * (1 - f) * (1 - f), r = lerp(o.r0, o.r1, 1 - (1 - f) * (1 - f)); Q.setFromEuler(E.set(0, o.rot ?? 0, 0)); m.setMatrixAt(i, M.compose(P.set(o.x, o.y + .03 + i * .0004, o.z), Q, S.set(r * 2, 1, r * 2))); m.setColorAt(i, K.setRGB(a, a, a)); }
@@ -97,7 +97,7 @@ export class Fx {
   }
   /** Pfeil am Bildrand auf eine Weltstelle (null blendet aus) */
   arrow(cam, id, pos, { color = '#ff5a3c', label = '' } = {}) {
-    this.arr ??= new Map(); let a = this.arr.get(id); if (!a) { a = document.createElement('div'); a.style.cssText = 'position:absolute;left:0;top:0;display:none;will-change:transform;text-align:center'; a.innerHTML = '<svg width="46" height="46" viewBox="-23 -23 46 46" style="display:block;filter:drop-shadow(0 2px 3px #0008)"><path d="M16 0L-9 -13L-3 0L-9 13Z" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg><b style="position:absolute;left:50%;top:48px;transform:translateX(-50%);font:700 13px var(--font,Arial,sans-serif);color:#fff;text-shadow:0 1px 3px #000"></b>'; this.el.append(a); this.arr.set(id, a); }
+    this.arr ??= new Map(); let a = this.arr.get(id); if (!a) { a = document.createElement('div'); a.style.cssText = 'position:absolute;left:0;top:0;display:none;will-change:transform;text-align:center'; a.innerHTML = '<svg width="46" height="46" viewBox="-23 -23 46 46" style="display:block;filter:drop-shadow(0 2px 3px #0008)"><path d="M16 0L-9 -13L-3 0L-9 13Z" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg><b style="position:absolute;left:50%;top:48px;transform:translateX(-50%);font:800 14px var(--schrift-plakat,Arial,sans-serif);color:#fff;text-shadow:0 1px 3px #000"></b>'; this.el.append(a); this.arr.set(id, a); }
     if (!pos) { a.style.display = 'none'; return; }
     P.copy(pos).project(cam); const behind = P.z > 1, w = this.ctx.canvas.clientWidth || innerWidth, h = this.ctx.canvas.clientHeight || innerHeight; if (!behind && Math.abs(P.x) < .94 && Math.abs(P.y) < .94) { a.style.display = 'none'; return; }
     let x = behind ? -P.x : P.x, y = behind ? -1 : P.y; const m = Math.max(Math.abs(x) / .86, Math.abs(y) / .72, 1e-3); x /= m; y /= m; a.style.display = 'block'; a.firstChild.style.transform = `rotate(${Math.atan2(-y * h, x * w)}rad)`; a.querySelector('path').setAttribute('fill', color); const b = a.lastChild; if (b.textContent !== label) b.textContent = label;

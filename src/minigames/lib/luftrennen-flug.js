@@ -46,7 +46,7 @@ export class Flieger {
     const zb = lerp(ix * 1.08, this.seite * Math.PI / 2, m ? 1 : 0); this.b = naeher(this.b, zb, m ? 9.5 : 6.2, dt);
     const sv = (150 / Math.max(90, this.v)) ** .55, nurm = Math.sin(klemm(this.b, -1.2, 1.2)) / Math.sin(1.08) * 1.0 * sv, steil = Math.max(0, ix * this.seite) * this.seite * 1.75 * sv + Math.min(0, ix * this.seite) * this.seite * .22;
     this.omega = lerp(nurm, steil, K); this.h -= this.omega * dt;
-    const pz = iy * 1.15 * (1 - .55 * K); this.pr = naeher(this.pr, pz, 9, dt); this.p += this.pr * dt; if (Math.abs(st.y) < .1) this.p = naeher(this.p, this.agl < 4 && this.p < .02 ? .03 : 0, 1.9, dt); this.p = klemm(this.p, -.72, .72);
+    const p0 = this.p, pz = (iy > 0 ? .42 : .34) * iy * (1 - .4 * K); this.p = naeher(this.p, pz, Math.abs(st.y) > .1 ? 3.4 : 3, dt); this.pr = (this.p - p0) / dt; // Eingabe = Steigwinkel, losgelassen fliegt er waagerecht
     this.sink = m ? this.sink + (5 + this.sink * .6) * dt : naeher(this.sink, 0, 6, dt); this.g = naeher(this.g, 1 + Math.abs(this.omega) * 3.2 + this.pr * 2, 6, dt);
     // sanfter Zug zum nächsten Tor, damit man nicht an Zentimetern scheitert
     const t = u.tor; if (t) { const dx = t.x - this.x, dz = t.z - this.z, l = Math.hypot(dx, dz); if (l < 330 && l > 14) { const e = dreh(Math.atan2(-dx, -dz) - this.h), eh = Math.atan2(t.y - this.y, l) - this.p, zug = stufe(330, 90, l), g1 = Math.atan2(t.b * .95, l), g2 = Math.atan2(t.hoch * .8, l); if (Math.abs(e) < g1 * 1.5 + .03) this.h += klemm(e * 3, -.24, .24) * zug * dt * (t.art === 'r' ? 1.5 : .8); if (Math.abs(eh) < g2 * 1.5) this.y += klemm(eh * l * .8, -7, 7) * zug * dt * (t.art === 'r' ? 1.4 : .5); } }
@@ -61,7 +61,7 @@ export class Flieger {
     this.vx = -Math.sin(this.h) * c * this.v + W.x * k; this.vz = -Math.cos(this.h) * c * this.v + W.z * k; this.vy = Math.sin(this.p) * this.v - this.sink;
     if (this.boden) { this.x += this.vx * dt; this.z += this.vz * dt; this.y = grund(this.w, this.x, this.z) + 1.55; return null; }
     if (this.ab > 0) { this.ab -= dt; this.vy += 11 * Math.min(1, this.ab * 2); }
-    if (this.agl < 5 && this.vy < 0) this.vy *= lerp(.28, 1, klemm((this.agl - 2) / 3, 0, 1)); // Luftpolster
+    { const vor = this.y - Math.max(gr, grund(this.w, this.x + this.vx * .22, this.z + this.vz * .22), grund(this.w, this.x + this.vx * .4, this.z + this.vz * .4)) - 1.7 - 1.7 * Math.abs(Math.sin(this.b)); if (vor < 32) this.vy = Math.max(this.vy, vor < 0 ? -vor * 5 : -.4 - vor * 1.5); } // Luftpolster: folgt dem Gelände, sinkt nie ungebremst
     if (this.y > 150) { this.vy = Math.min(this.vy, (165 - this.y) * 1.2); this.hoch = true; } else this.hoch = false;
     this.x += this.vx * dt; this.y += this.vy * dt; this.z += this.vz * dt; const g2 = grund(this.w, this.x, this.z), un = 1.35 + 2.1 * Math.abs(Math.sin(this.b));
     if (this.y - un < g2) { const nass = this.w.waterLevel(this.x, this.z) != null, steig = (g2 - gr) / Math.max(.05, Math.hypot(this.vx, this.vz) * dt), hart = this.p < -.24 || this.vy < -46 || Math.abs(this.b) > 1.25 && !nass && this.vy < -14 || steig > .7 && !nass; this.y = g2 + un; this.agl = un; this.p = Math.max(this.p, .05); this.sink = 0; if (hart && this.schutz <= 0) this.sturz = 1.5; this.v *= hart ? 1 : 1 - 1.3 * dt; return { art: nass ? 'wasser' : 'boden', hart }; }
@@ -100,11 +100,11 @@ export function lotse(f, B, u, k = 1, z = { n: 0, x: 0 }) {
   const st = { x: 0, y: 0, messer: 0, lach: false, brems: false }; if (f.sturz > 0) return st; if (f.boden) return st;
   const n = naechste(B, f.x, f.z, f.s, 80, 20); f.s = n.s; z.n -= u.dt; if (z.n <= 0) { z.n = .5; z.x = (Math.random() - .5) * (1 - k) * .5; z.y = (Math.random() - .5) * (1 - k) * .3; }
   beiS(B, Math.min(B.L - 1, f.s + f.v * .62), T); const t = u.tor; let X = T.x, Y = T.y, Z = T.z; if (t && t.s - f.s > 10 && t.s - f.s < f.v * .8) { X = t.x; Y = t.y; Z = t.z; }
-  const l = Math.hypot(X - f.x, Z - f.z), e = dreh(Math.atan2(f.x - X, f.z - Z) - f.h) + z.x, eh = Math.atan2(Y - f.y, l) - f.p + (z.y ?? 0); st.x = klemm(-e * 3.4, -1, 1); st.y = klemm(eh * 5, -1, 1); beiS(B, Math.min(B.L - 1, f.s + f.v * .45), T); const eng = Math.abs(T.k) > .0062;
+  const l = Math.hypot(X - f.x, Z - f.z), e = dreh(Math.atan2(f.x - X, f.z - Z) - f.h) + z.x + f.omega * (z.vor ?? 0), eh = Math.atan2(Y - f.y, l) - f.p * (z.vor ? .55 : .2) + (z.y ?? 0); st.x = klemm(-e * 3.4, -1, 1); st.y = klemm(eh * 5, -1, 1); beiS(B, Math.min(B.L - 1, f.s + f.v * .45), T); const eng = Math.abs(T.k) > .0062;
   if (t?.art === 'r' && t.s - f.s < f.v * .42 && t.s - f.s > -8) { st.messer = z.sd ||= st.x < -.1 ? -1 : 1; st.x = klemm(st.x, -.6, .6); } else if (eng && Math.abs(e) > .3 && k > .5) { st.messer = -Math.sign(e); st.x = -Math.sign(e); }
   if (!st.messer) z.sd = 0; st.lach = !eng && Math.abs(e) < .25 && f.gas > (f.lach ? .02 : 1.05 - .75 * k); if (f.agl < 4 && f.vy < 4) st.y = Math.max(st.y, .3); return st;
 }
 /** Mensch am Steuer (Prüfung): Tasten nur an/aus, verspätet, ungenau. k: Können 0..1 */
 export function mensch(f, B, u, k, z) {
-  z.q ??= []; const st = lotse(f, B, u, .35 + .5 * k, z), t = u.t, sw = .3 + .15 * (1 - k); st.x = Math.abs(st.x) > sw ? Math.sign(st.x) : 0; st.y = Math.abs(st.y) > sw ? Math.sign(st.y) : 0; if (st.messer && k < .5 && ((u.tor?.i ?? 0) * 7 % 10) / 10 > .3 + k) st.messer = 0; if (k < .7 && f.gas < .5 && !f.lach) st.lach = false; z.q.push([t + .24 - .1 * k, st]); while (z.q.length > 1 && z.q[1][0] <= t) z.q.shift(); return z.q[0][0] <= t ? z.q[0][1] : { x: 0, y: 0, messer: 0, lach: false, brems: false };
+  z.q ??= []; z.vor = .1 + .22 * k; const st = lotse(f, B, u, .35 + .5 * k, z), t = u.t, sw = .3 + .15 * (1 - k); st.x = Math.abs(st.x) > sw ? Math.sign(st.x) : 0; st.y = Math.abs(st.y) > sw ? Math.sign(st.y) : 0; if (st.messer && k < .5 && ((u.tor?.i ?? 0) * 7 % 10) / 10 > .3 + k) st.messer = 0; if (k < .7 && f.gas < .5 && !f.lach) st.lach = false; z.q.push([t + .24 - .1 * k, st]); while (z.q.length > 1 && z.q[1][0] <= t) z.q.shift(); return z.q[0][0] <= t ? z.q[0][1] : { x: 0, y: 0, messer: 0, lach: false, brems: false };
 }

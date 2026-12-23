@@ -1,6 +1,6 @@
 // Minispiel "Hafenkran": Container vom schaukelnden Leichter nach Ladeplan auf den Kai stapeln. Drehen, Katze, Hub; die Last pendelt an vier Seilen (Rapier-Körper + eigene Seilkräfte).
 //
-// Worum geht es: fünf Kisten nach Plan stapeln, dann in 35 Sekunden den Gips-Luther obendrauf.
+// Worum geht es: fünf Kisten nach Plan stapeln, dann in 31 Sekunden den Gips-Luther obendrauf.
 // Entscheidung pro Sekunde: warten, bis es ausschwingt, oder das Pendeln mit Gegensteuern fangen (Zeit gegen Genauigkeit gegen Zerbrechliches).
 // Spannung: Böen und Wellen werden stärker, die Fracht empfindlicher, der Stapel höher, zuletzt läuft die Uhr.
 // Fehler: zu viel Schwung. Kiste landet im Fluss, der Flügel spielt Jazz, der Schwan ist beleidigt, Luther verliert die Nase.
@@ -10,10 +10,10 @@
 import { CL, CH, CD, LH, stoffe, container, fluegel, lutherFracht, schwan, spreader, kran, kai, schiff, motorboot, rahmen, flachrahmen, Teilchen, Teile } from '../lib/hafenkran-modelle.js';
 import { Pult, toene } from '../lib/hafenkran-pult.js';
 
-const ORT = { x: -2352, z: 381, dreh: .18 }, KAI = { x0: -26, x1: 27, z0: -6, z1: 8 }, FELD = { x0: 12, x1: 20.6, z0: -4.8, z1: 6.4 }, MITTE = { x: 16, z: .8 };
+const ORT = { x: -2266, z: 373, dreh: .16 }, KAI = { x0: -26, x1: 27, z0: -6, z1: 8 }, FELD = { x0: 12, x1: 20.6, z0: -4.8, z1: 6.4 }, MITTE = { x: 16, z: .8 };
 const G = 16, H = 15, R0 = 8, R1 = 23.5, PHI0 = -1.15, PHI1 = 2.25, LMIN = 1.35, SP = .5, K = 1100, D = 34, DECK = .55, LEICHTER = { x: 7.4, z: 14.9 };
 const STEIF = 2.4, ZETA = .14, STEIF0 = 5.5, ZETA0 = .3; // Pendel: Zusatzrückstellung (1/s²), Dämpfungsgrad; …0 = leerer Rahmen, der zappelt weniger
-const TEILUNG = CD + .5, TOL = 1, SCHICHT = 105, FINALE = 36;
+const TEILUNG = CD + .5, TOL = 1, SCHICHT = 95, FINALE = 31;
 const PLAENE = [
   { name: 'Pyramide', s: [[0, 0], [-1, 0], [1, 0], [-.5, 1], [.5, 1], [0, 2]] },
   { name: 'Treppe', s: [[1, 0], [0, 0], [-1, 0], [1, 1], [0, 1], [1, 2]] },
@@ -40,10 +40,10 @@ export default {
   id: 'hafenkran', cat: 'elbe', name: { de: 'Hafenkran' },
   desc: { de: 'Kran 1 liegt in der Elbe. Du fährst Kran 2. Stapel die Ladung nach Plan auf den Kai, ohne den Flügel zu verstimmen, den Schwan zu beleidigen oder Luther die Nase abzubrechen.' },
   how: [{ keys: 'A / D', de: 'Kran drehen' }, { keys: 'W / S', de: 'Laufkatze raus und rein' }, { keys: 'Leertaste / Shift', de: 'Haken hoch und runter, greift von selbst' }, { keys: 'F / Klick', de: 'Loslassen, am besten über der gelben Marke' }, { keys: 'C', de: 'Kabine oder Seitenblick' }],
-  place: { x: ORT.x, z: ORT.z - 1.5, heading: Math.PI + ORT.dreh }, radius: 4,
+  place: { x: -2268, z: 363, heading: Math.PI + ORT.dreh }, radius: 4,
   score: { unit: { de: 'Punkte' }, better: 'high', medals: [900, 1500, 1900] },
   hour: 16, weather: 'clear', load, start, update,
-  stop(g) { const s = g.s; g.ctx.time.scale = 1; g.ctx.audio.music?.(null); g.ctx.ui.objective?.(null); g.ctx.player.setVisible?.(true); const c = g.ctx.camera; if (s.fov) { c.fov = s.fov; c.near = s.near; c.updateProjectionMatrix(); } s.teil?.weg(); s.guide?.weg(); s.st?.weg(); },
+  stop(g) { const s = g.s; g.ctx.time.scale = 1; g.ctx.audio.music?.(null); g.ctx.ui.objective?.(null); g.ctx.player.setVisible?.(true); const c = g.ctx.camera; if (s.fov) { c.fov = s.fov; c.near = s.near; c.updateProjectionMatrix(); } if (s.linie) s.linie.paused = false; if (s.tempo != null) g.ctx.sky.speed = s.tempo; g.ctx.ui.prompt?.('hafenkran', null); s.teil?.weg(); s.st?.weg(); },
 };
 
 // ================================================================ Aufbau
@@ -53,6 +53,8 @@ async function load(g) {
   L.position.set(ORT.x, y, ORT.z); L.rotation.y = ORT.dreh; g.add(L); s.wasser = (world.waterLevel(...welt(LEICHTER.x, LEICHTER.z)) ?? .6) - y;
   const P = await g.rapier({ g: G }), R = s.R = P.R, w = s.w = P.w; s.schritt = w.step.bind(w); w.step = () => {}; // eigener Takt mit feinen Schritten
   Object.assign(s, { T: Math.random() * 50, sicht: 'kabine', phase: 'vor', teile: [], raus: [], reihe: [], dran: null, plan: PLAENE[g.opt?.plan ?? lauf++ % PLAENE.length], serie: 0, punkte: 0, wind: { x: 0, z: 0, boe: null, naechste: 9 }, welle: 0, sTot: 0, fertig: 0, funkT: 0, stats: [] });
+  // Die MS Katharina bleibt solange nebenan am Steg liegen, der Tag vergeht schneller: Schichtende im Abendlicht
+  const C = ctx.boats?.cruise; if (C && !C.aboard && !C.paused) try { const i = C.stops.findIndex((q) => q.x < -1500); if (i >= 0) { C.goto(i); C.paused = true; s.linie = C; } } catch (e) { console.warn('[hafenkran] Schiff', e.message); } if (ctx.sky.speed != null) { s.tempo = ctx.sky.speed; ctx.sky.speed = 0; }
   s.fov = ctx.camera.fov; s.near = ctx.camera.near; ctx.player.setVisible?.(false);
 
   // Kulisse
@@ -67,7 +69,7 @@ async function load(g) {
   const b = s.leib = w.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(LEICHTER.x, s.wasser, LEICHTER.z)), kol = (x, y, z, a, q, c) => w.createCollider(R.ColliderDesc.cuboid(a, q, c).setTranslation(x, y, z).setFriction(.9), b);
   kol(-2.6, DECK - .6, 0, 15.6, .6, 4.4); for (const z of [-4.75, 4.75]) kol(-.7, .5, z, 23, 1, .45); kol(-21.4, .7, 0, 2.6, .8, 4.6); kol(18, 2, 0, 4.9, 2.4, 4.9); kol(17.2, 4.8, 0, 1.9, 1.1, 2.4);
   const k = s.k = { phi: .42, r: 14, L: 6, sv: 0, tv: 0, hv: 0, ax: 0, az: 0, vax: 0, vaz: 0, last: null, auto: 0, ein: { dreh: 0, katze: 0, hub: 0 }, schlaff: false, winkel: 0, versatz: new THREE.Vector3(), wx: 0, wz: 0, wvx: 0, wvz: 0 };
-  k.ax = Math.sin(k.phi) * k.r; k.az = Math.cos(k.phi) * k.r; k.leer = w.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(k.ax, H - k.L - SP / 2, k.az).setAngularDamping(1.4).setCanSleep(false)); w.createCollider(R.ColliderDesc.cuboid(CL / 2 - .1, SP / 2, CD / 2 - .1).setDensity(.1).setFriction(.5), k.leer);
+  k.ax = Math.sin(k.phi) * k.r; k.az = Math.cos(k.phi) * k.r; k.leer = w.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(k.ax, H - k.L - SP / 2, k.az).setAngularDamping(1.4).setCanSleep(false)); w.createCollider(R.ColliderDesc.cuboid(CL / 2 - .1, SP / 2, CD / 2 - .1).setDensity(.1).setFriction(.2), k.leer);
 
   // Ladeplan
   s.plaetze = s.plan.s.map(([z, l], i, a) => ({ i, k: z, l, x: MITTE.x, z: MITTE.z + z * TEILUNG, y: l * CH, spitze: i === a.length - 1, last: null, stuetzen: a.flatMap(([q, m], j) => m === l - 1 && Math.abs(q - z) < .9 ? [j] : []) }));
@@ -107,7 +109,7 @@ function ladung(g, art, liege, seed) {
 }
 
 function start(g) {
-  const s = g.s; s.phase = 'schicht'; s.pult.zeigen(true); g.score(0); g.hud('ladung', { de: 'Ladung' }, '0/6'); g.hud('serie', { de: 'Serie' }, '×1'); g.timer(SCHICHT, () => { s.zeitum = true; g.sound('horn', { vol: .5 }); if (s.k.last || s.raus.length) g.toast({ de: 'Feierabend! Die Kiste noch, dann kommt der Luther.' }); naechstes(g); });
+  const s = g.s; s.phase = 'schicht'; s.pult.zeigen(true); if (s.tempo != null) g.ctx.sky.speed = 2.8; g.score(0); g.hud('ladung', { de: 'Ladung' }, '0/6'); g.hud('serie', { de: 'Serie' }, '×1'); g.timer(SCHICHT, () => { s.zeitum = true; g.sound('horn', { vol: .5 }); if (s.k.last || s.raus.length) g.toast({ de: 'Feierabend! Die Kiste noch, dann kommt der Luther.' }); naechstes(g); });
   g.ctx.audio.music?.('race'); s.winde = g.loop('hk-winde', { vol: 0 }); s.winde?.setVolume?.(0); g.ctx.ui.objective?.({ de: `Ladeplan „${s.plan.name}“: gelb umrandete Kiste holen, auf gelben Umriss stellen` }); funk(g, 'Kran 2, hörst du mich? Kran 1 antwortet seit Dienstag nicht mehr. Der liegt in der Elbe.', 5200);
 }
 function funk(g, text, ms = 3600, wer = 'Horst (Einweiser)') { g.ctx.ui.subtitle?.(wer, { de: text }, ms); g.s.funkT = g.time; }
@@ -120,9 +122,10 @@ function update(g, dt) {
 
 function steuern(g, dt) {
   const s = g.s, i = g.input, k = s.k, e = k.ein, x = i.axis('x'), y = i.axis('y'), aus = s.phase === 'ende', seite = s.sicht === 'seite', gp = i.gamepad, ry = gp ? gp.axes[3] ?? 0 : 0;
-  if (i.pressed('camera')) { i.eat('camera'); s.sicht = seite ? 'kabine' : 'seite'; g.sound('click'); }
+  if (i.pressed('camera')) { i.eat('camera'); s.sicht = seite ? 'kabine' : 'seite'; if (!s.gesagt && !seite) { s.gesagt = true; g.toast({ de: 'Seitenblick: A D fährt die Katze, W S dreht den Kran.' }); } g.sound('click'); }
   s.rad = klemm((s.rad ?? 0) * Math.exp(-dt * 6) + (i.wheel ?? 0) * .5, -1, 1); let hub = (i.down('up') || i.down('yawR') ? 1 : 0) - (i.down('downw') && !i.down('camera') || i.down('yawL') ? 1 : 0) - (Math.abs(ry) > .2 ? ry : 0) - (Math.abs(s.rad) > .12 ? s.rad : 0);
-  e.dreh = aus ? 0 : seite ? y : -x; e.katze = aus ? 0 : seite ? x : y; e.hub = aus ? .35 * (k.last ? 0 : 1) : klemm(hub, -1, 1); if (k.auto > 0) { k.auto -= dt; if (e.hub === 0) e.hub = .8; else if (e.hub < 0) k.auto = 0; }
+  e.dreh = aus ? 0 : seite ? y : -x; e.katze = aus ? 0 : seite ? x : y; e.hub = aus ? .35 * (k.last ? 0 : 1) : klemm(hub, -1, 1); if (!k.last && k.schlaff && Math.hypot(k.ux - k.ax, k.uz - k.az) > 1.3) { k.auto = Math.max(k.auto, .3); e.hub = 0; } // Rahmen liegt noch auf, Kran ist schon weg: anheben
+  if (k.auto > 0) { k.auto -= dt; if (e.hub === 0) e.hub = .8; else if (e.hub < 0) k.auto = 0; }
   if (!aus && (i.pressed('use') || i.pressed('fire') || i.pressed('enter'))) { if (k.last) loslassen(g); else { g.sound('click'); if (s.dran && g.time - (s.leerT ?? -9) > 4) { s.leerT = g.time; g.toast({ de: 'Da hängt noch nichts. Auf der gelb umrandeten Kiste absetzen, er greift von selbst.' }); } } }
 }
 
@@ -135,7 +138,7 @@ function wetter(g, dt) {
   if (s.bootT != null) { s.bootT += dt; const x = 62 - s.bootT * 15, b = s.boot; b.visible = x > -95; b.position.set(x, s.wasser + .15 + Math.sin(s.bootT * 9) * .09, 31); b.rotation.z = -.09 + Math.sin(s.bootT * 7) * .03; if (b.visible && Math.random() < dt * 40) s.teil.los({ x: x + 3, y: s.wasser + .1, z: 31, n: 2, v: 1.6, auf: 2.6, vx: 5, s: .2, T: .7, farben: ['#eef5f4', '#cfe0df'] }); if (!b.visible) s.bootT = null; }
   s.welle = zu(s.welle, s.bootT != null && s.bootT > 2.6 && s.bootT < 9 ? 1 : 0, dt * .45);
 }
-function laub(s, b) { const k = s.k, a = Math.hypot(b.x, b.z) || 1; s.teil.los({ x: k.ax - b.x / a * 11, y: 3 + Math.random() * 9, z: k.az - b.z / a * 11 + (Math.random() - .5) * 12, n: 1, v: .6, auf: .6, vx: b.x / a * 13, vz: b.z / a * 13, g: .6, d: .05, s: .2, T: 1.7, w: 12, farben: ['#8d9a45', '#b98b3c', '#d3c27c', '#6e7f3a'] }); }
+function laub(s, b) { const k = s.k, a = Math.hypot(b.x, b.z) || 1; s.teil.los({ x: k.ax - b.x / a * 11, y: 3 + Math.random() * 9, z: k.az - b.z / a * 11 + (Math.random() - .5) * 12, n: 1, v: .6, auf: .6, vx: b.x / a * 13, vz: b.z / a * 13, g: .6, d: .05, s: .15, T: 1.7, w: 12, farben: ['#8d9a45', '#b98b3c', '#d3c27c', '#6e7f3a'] }); }
 
 /** Lage des Leichters zur Zeit t */
 function seegang(s, t, o) { const n = klemm(s.fertig ?? 0, 0, 5), a = .07 + n * .022 + s.welle * .24, r = .008 + n * .003 + s.welle * .03; o.y = s.wasser + a * (Math.sin(t * 1.15) * .65 + Math.sin(t * .71 + 1) * .5); o.x = LEICHTER.x + Math.sin(t * .31) * (.12 + n * .05); o.z = LEICHTER.z + Math.sin(t * .47 + 2) * (.08 + n * .035 + s.welle * .12); o.rx = r * Math.sin(t * .93 + .4); o.rz = r * .28 * Math.sin(t * .64); return o; }
@@ -160,8 +163,10 @@ function physik(g, h) {
   k.zug = zug; k.schlaff = dm < l0 - .03; k.Lmax = Math.sqrt(Math.max(1, dm * dm - dx * dx)) + .1; if (k.schlaff && k.hv > 0 && k.L > k.Lmax) { k.L = Math.max(k.Lmax, k.L - 6 * h); k.hv = 0; }
   // Wind; dazu Rückstellung und Dämpfung über die reine Physik hinaus: das Pendeln bleibt spürbar, aber fangbar (Schwingdauer ~3 s statt 6 s)
   const st = last ? STEIF : STEIF0, om = Math.sqrt(G / Math.max(2, k.L) + st), c = 2 * (last ? ZETA : ZETA0) * om, wf = last ? 1 : .35; I.x = m * h * (s.wind.x * wf - c * (v.x - k.vax) - st * (t.x - ax)); I.y = 0; I.z = m * h * (s.wind.z * wf - c * (v.z - k.vaz) - st * (t.z - az)); if (!k.schlaff) b.applyImpulse(I, true);
+  // Aufrichten: der leere Rahmen kippt nicht um, wenn er an einer Kante aufsitzt; die Last dreht sich nur gerade
+  { const j = q.w < 0 ? -2 : 2, kq = last ? 5 : 90, cq = last ? 1.6 : 15; const w1 = b.angvel(); I.x = w1.x; I.y = w1.y + (-kq * j * q.y - cq * w1.y) * h; I.z = w1.z; if (!last) { I.x += (-kq * j * q.x - cq * w1.x) * h; I.z += (-kq * j * q.z - cq * w1.z) * h; } b.setAngvel(I, true); }
   // Führungsklauen: ziehen den leeren Rahmen kurz vor dem Greifen zur Kiste
-  if (!last && k.zieh) { I.x = m * h * klemm(k.zieh.x * 9, -5, 5); I.z = m * h * klemm(k.zieh.z * 9, -5, 5); b.applyImpulse(I, true); }
+  if (!last && k.zieh) { I.x = m * h * klemm(k.zieh.x * 14, -8, 8); I.z = m * h * klemm(k.zieh.z * 14, -8, 8); b.applyImpulse(I, true); }
   if (last && t.y - last.h / 2 < s.wasser && t.z > KAI.z1) nass(g, last, b, h, t, v, m);
   for (const p of s.raus) if (p.zust === 'nass') { const T = p.body.translation(), Vv = p.body.linvel(), M = p.body.mass(), u = klemm((s.wasser + .35 - (T.y - p.h / 2)) / p.h, 0, 1), auf = p.t < 2.2 ? 1.55 : 1.55 - (p.t - 2.2) * .5; I.x = M * h * (-1.7 - Vv.x) * 1.2 * u; I.y = M * h * (G * auf * u - Vv.y * 2.6 * u); I.z = M * h * (.3 - Vv.z) * 1.2 * u; p.body.applyImpulse(I, true); const O = p.body.angvel(); I.x = -O.x * M * h * 6 * u; I.y = -O.y * M * h * 4 * u; I.z = -O.z * M * h * 6 * u; p.body.applyTorqueImpulse(I, true); }
   // Stöße messen: Geschwindigkeitssprung über den Rechenschritt
@@ -182,10 +187,11 @@ const erlaubt = (s, p, t) => offen(s, p) && (t.art === 'luther' || !p.spitze);
 function logik(g, dt) {
   const s = g.s, k = s.k, last = k.last, b = last?.body ?? k.leer, t = b.translation(); k.ux = t.x; k.uz = t.z; k.winkel = Math.atan2(Math.hypot(t.x - k.ax, t.z - k.az), k.L + 1);
   const unten = last ? t.y - last.h / 2 : t.y - SP / 2, hx = last ? last.hx : CL / 2 - .1, hz = last ? last.hz : CD / 2 - .1; k.unten = unten; k.grund = flaeche(s, t.x, t.z, hx, hz, last); k.luft = unten - k.grund;
+  if (s.zeitum && last && s.phase === 'schicht' && (s.ueber = (s.ueber ?? 0) + dt) > 10) { funk(g, 'Feierabend ist Feierabend. Ich mach den Haken auf.', 2600); return loslassen(g); }
   // Ziel und Abstand
   s.ziel = null; k.zieh = null; let d = 99;
   if (last) { let best = 1e9; for (const p of s.plaetze) if (erlaubt(s, p, last)) { const q = Math.hypot(t.x - p.x, t.z - p.z); if (q < best) { best = q; s.ziel = p; } } d = best; }
-  else if (s.dran?.zust === 'schiff' && k.auto <= 0) { const c = s.v.copy(s.dran.o.position).applyMatrix4(s.schiff.g.matrix), ox = c.x - t.x, oz = c.z - t.z, oben = c.y + s.dran.h / 2, sp = unten - oben; d = Math.hypot(ox, oz); s.dranP = { x: c.x, z: c.z, y: oben }; if (sp < 1.7 && sp > -.4 && Math.abs(ox) < 1.5 && Math.abs(oz) < 1.3) { k.zieh = { x: ox, z: oz }; if (sp < .16 && Math.abs(ox) < .75 && Math.abs(oz) < .6) greifen(g, s.dran); } }
+  else if (s.dran?.zust === 'schiff' && k.auto <= 0) { const c = s.v.copy(s.dran.o.position).applyMatrix4(s.schiff.g.matrix), ox = c.x - t.x, oz = c.z - t.z, oben = c.y + s.dran.h / 2, sp = unten - oben; d = Math.hypot(ox, oz); s.dranP = { x: c.x, z: c.z, y: oben }; if (sp < 1.7 && sp > -.4 && Math.abs(ox) < 1.5 && Math.abs(oz) < 1.3) { k.zieh = { x: ox, z: oz }; if (sp < .16 && Math.abs(ox) < .85 && Math.abs(oz) < .7) greifen(g, s.dran); } }
   k.d = d;
   // Einparkhilfe
   if (last && s.ziel && d < 3 && s.phase !== 'ende') { s.piep = (s.piep ?? 0) - dt; if (s.piep <= 0) { const f = klemm(d / 3, 0, 1); s.piep = d < .2 ? .085 : .12 + f * .45; g.sound('hk-piep', { vol: .25, rate: d < .2 ? 1.6 : 1.25 - f * .4 }); } }
@@ -324,11 +330,12 @@ function hilfen(g) {
 }
 
 function anzeigen(g) {
-  const s = g.s, k = s.k, last = k.last, P = s.pult, seite = s.sicht === 'seite', c = Math.cos(k.phi), n = Math.sin(k.phi), ende = s.phase === 'ende'; P.takt++; P.mon.style.display = ende ? 'none' : ''; P.tast.style.display = ende ? 'none' : ''; if (ende) return;
+  const s = g.s, k = s.k, last = k.last, P = s.pult, seite = s.sicht === 'seite', c = Math.cos(k.phi), n = Math.sin(k.phi), ende = s.phase === 'ende'; P.takt++; P.mon.style.display = ende ? 'none' : ''; if (ende) { if (s.tipp) { s.tipp = null; g.ctx.ui.prompt?.('hafenkran', null); } return; }
   const vor = (x, z) => { const f = x * n + z * c - k.r, r = -x * c + z * n; return seite ? [f, -r] : [r, f]; };
   const ziele = last ? s.plaetze.filter((p) => erlaubt(s, p, last)).map((p) => ({ x: p.x, z: p.z, w: last.hx * 2, d: last.hz * 2, hell: p === s.ziel })) : s.dran?.zust === 'schiff' && s.dranP ? [{ x: s.dranP.x, z: s.dranP.z, w: s.dran.hx * 2, d: s.dran.hz * 2, hell: true }] : [];
   if (P.takt % 2 === 0) P.monitor({ name: s.plan.name, plan: s.plaetze.map((p) => ({ z: p.k * .98, l: p.l, voll: !!p.last, frei: last ? erlaubt(s, p, last) : false, luther: p.spitze, farbe: p.last?.W.farbe })), vor, last: last ? { x: k.ux, z: k.uz, w: last.hx * 2, d: last.hz * 2 } : null, haken: { x: k.ux, z: k.uz }, lot: { x: k.ax, z: k.az }, ziele, hoehe: k.unten, grund: k.grund, hmin: s.wasser, hmax: 12, zielH: last ? s.ziel?.y : s.dranP && s.dran ? s.dranP.y : null, farbe: s.farbe ?? '#fff', wind: s.wind });
-  const an = last && (k.luft < .5 && k.d < 1 || k.schlaff), t = (kb, x, h) => `<span class="${h ? 'an' : ''}"><kbd>${kb}</kbd>${x}</span>`; P.tasten((seite ? t('W S', 'Drehen') + t('A D', 'Katze') : t('A D', 'Drehen') + t('W S', 'Katze')) + t('Leer / Shift', 'Hoch / Runter') + t('F', 'Loslassen', an) + t('C', seite ? 'Kabine' : 'Seitenblick'));
+  const an = last && k.d < 1 && (k.luft < .35 || k.schlaff), tipp = an ? ['Loslassen', 'use'] : !last && s.fertig < 1 && g.time < 14 && k.d > 1.2 ? [`Kran über die gelbe Kiste: ${seite ? 'W S drehen, A D Katze' : 'A D drehen, W S Katze'}`] : !last && s.fertig < 1 && g.time < 40 && k.d <= 1.2 ? ['Haken runter, er greift von selbst', 'downw'] : last && s.fertig < 1 && k.luft < 2.4 && k.d > 4 ? ['Anheben', 'up'] : last && s.fertig < 1 && k.d < .5 ? ['Absetzen', 'downw'] : null, tn = tipp?.[0] ?? null;
+  if (tn !== s.tipp) { s.tipp = tn; g.ctx.ui.prompt?.('hafenkran', tn && { de: tn }, tipp?.[1] ? { key: tipp[1] } : {}); } P.fuss(seite ? 'C  Kabine' : 'C  Seitenblick');
   if (last?.art === 'fluegel') P.zustand(last.heil === 1 ? 'Konzertflügel: gestimmt' : last.heil > .5 ? 'Konzertflügel: verstimmt' : last.heil > 0 ? 'Konzertflügel: Jazz' : 'Konzertflügel: Brennholz', last.heil, last.heil > .6 ? '#8fd18a' : '#ff9a5c'); else if (last?.martin && !last.flog) P.zustand(last.zorn < .3 ? 'Martin: gnädig' : last.zorn < .6 ? 'Martin: verstimmt' : 'Martin: gleich weg!', 1 - last.zorn, last.zorn < .5 ? '#8fd18a' : '#ff7a4c'); else if (last?.art === 'luther') P.zustand(last.heil === 1 ? 'Gips-Luther: Nase dran' : 'Gips-Luther: ohne Nase', last.heil, last.heil === 1 ? '#8fd18a' : '#ff9a5c'); else P.zustand(null);
 }
 

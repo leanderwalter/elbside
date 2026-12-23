@@ -50,7 +50,7 @@ export default {
   id: 'tischtennis', cat: 'sport', name: { de: 'Große Pause' }, desc: { de: 'Tischtennis an der Betonplatte: erst das Duell bis 7, dann Rundlauf mit der halben Schule. Die Pause ist kurz, der Ranzenweg ist lang.' },
   how: [{ keys: 'Leertaste', de: 'Topspin. Schlag, wenn der Ring den Ball berührt' }, { keys: 'E', de: 'Slice: langsam, flach, gemein' }, { keys: 'F', de: 'Schmettern, aber nur bei hohen Bällen (goldener Ring)' }, { keys: 'A / D', de: 'Zielen. Im Rundlauf: D halten und um die Platte rennen' }, { keys: 'Leertaste', de: 'Im Rundlauf unterwegs: über Ranzen springen' }],
   place: { x: +welt(0, 3.4)[0].toFixed(1), z: +welt(0, 3.4)[1].toFixed(1), heading: ORT.h }, radius: 3, hour: 10, weather: 'clear', countdown: true,
-  score: { unit: { de: 'Punkte' }, better: 'high', medals: [700, 1700, 2500] },
+  score: { unit: { de: 'Punkte' }, better: 'high', medals: [1050, 1750, 2200] },
 
   async load(g) {
     const { THREE, ctx } = g, S = g.s = {}; let y0 = -1e9; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const [x, z] = welt(i * 4.2, j * 5.1); y0 = max(y0, g.world.height(x, z)); }
@@ -63,7 +63,7 @@ export default {
     this.beschriften(g); for (const f of S.fig) f.update(0, k, null); g.camera((c, dt) => this.kamera(g, c, dt)); k.ev.length = 0; S.gegner0 = true;
   },
   start(g) { const S = g.s; S.html.style.visibility = ''; g.ctx.audio.music('race'); g.ctx.audio.heat?.(.35); g.sound('bell', { vol: .5, pos: S.T.position }); S.start = true; const k = S.k; this.sag(g, k.opp[0], pick(SPRUCH.da.ole)); this.anzeige(g); },
-  stop(g) { const S = g.s; g.ctx.audio.music(null); g.ctx.player.setVisible?.(true); g.ctx.cam.setFov?.(null); for (const x of S.B?.weg ?? []) x.dispose?.(); },
+  stop(g) { const S = g.s; g.ctx.audio.music(null); g.ctx.player.setVisible?.(true); g.ctx.cam.setFov?.(null); for (const f of S.fig ?? []) f.bat?.traverse((o) => o.geometry?.dispose()); for (const x of S.B?.weg ?? []) x.dispose?.(); },
 
   beschriften(g) { const S = g.s, pad = g.input.lastDevice === 'gamepad', L = pad ? { top: 'A', slice: 'X', smash: 'Y' } : { top: 'Leertaste', slice: 'E', smash: 'F' }; if (S.pad === pad) return; S.pad = pad; for (const [a, e] of Object.entries(S.tasten)) e.firstElementChild.textContent = L[a]; },
   sag(g, f, s, sec) { if (s) g.s.nach.get(f)?.p.say?.(s, sec ?? 2.4); },
@@ -87,7 +87,7 @@ export default {
     switch (e.t) {
       case 'wurf': ton('whoosh', e.f.x, 1, e.f.z, { vol: .15, rate: 1.6 }); break;
       case 'schlag': { const sm = e.art === 'smash', c = FARBE[e.art]; F.leer(); ton(sm ? 'tt_schmetter' : 'tt_kelle', e.x, e.y, e.z, { vol: sm ? 1 : .85, rate: sm ? 1 : tp * (e.art === 'slice' ? .86 : 1) }); if (e.art === 'slice') ton('whoosh', e.x, e.y, e.z, { vol: .22, rate: 1.5 }); F.funken(e.x, e.y, e.z, sm ? 22 : 5, [c, '#ffffff'], { v: sm ? 3.4 : 1.4, up: .4, t: sm ? .5 : .3, s: sm ? .026 : .014 }); if (sm) { g.ctx.cam.shake?.(du(e.f) ? .28 : .2); if (du(e.f)) { S.stop = .05; this.blitz(S, '#ffd23e', .5); } } if (!du(e.f) && e.fehl === 'hoch' && k.ball.to === k.me) S.chance = .9; break; }
-      case 'güte': { const p = [e.x, e.y + .22, e.z]; S.hinweis = max(0, S.hinweis - (e.q > 1 ? 1 : 0)); if (e.q === 3) { this.wort(g, 'PERFEKT!', p, '#ffe27a', 32); g.sound('tt_perfekt', { vol: .55, rate: 1 + min(12, k.rally) * .03 }); F.funken(e.x, e.y, e.z, 12, ['#fff4c0', '#ffe27a'], { v: 2.2, t: .4, s: .016 }); } else if (e.q === 2) this.wort(g, e.gestreckt ? 'gestreckt' : 'Gut', p, '#cfeec0', 22); else this.wort(g, e.d < 0 ? 'zu früh' : 'zu spät', p, e.d < 0 ? '#9fd3ff' : '#ffb08a', 24); if (e.art === 'smash' && !e.hoch) this.wort(g, 'zu flach!', [p[0], p[1] + .16, p[2]], '#ff9a8a', 26); break; }
+      case 'güte': { const p = [e.x, e.y + .22, e.z]; S.hinweis = max(0, S.hinweis - (e.q > 1 ? 1 : 0)); if (e.q === 3) { this.wort(g, e.serie > 1 ? `PERFEKT ×${e.serie}` : 'PERFEKT!', p, '#ffe27a', 30 + min(6, e.serie) * 3); g.sound('tt_perfekt', { vol: .55, rate: 1 + min(12, k.rally) * .03 }); F.funken(e.x, e.y, e.z, 12, ['#fff4c0', '#ffe27a'], { v: 2.2, t: .4, s: .016 }); } else if (e.q === 2) this.wort(g, e.gestreckt ? 'gestreckt' : 'Gut', p, '#cfeec0', 22); else this.wort(g, e.d < 0 ? 'zu früh' : 'zu spät', p, e.d < 0 ? '#9fd3ff' : '#ffb08a', 24); if (e.art === 'smash' && !e.hoch) this.wort(g, 'zu flach!', [p[0], p[1] + .16, p[2]], '#ff9a8a', 26); break; }
       case 'tisch': case 'kante': if (e.v < .35) break; ton('tt_platte', e.x, TY, e.z, { vol: min(1, .35 + e.v * .16), rate: tp }); F.welle(e.x, TY + .006, e.z, e.t === 'kante' ? '#ffd23e' : FARBE[k.ball.stroke] ?? '#fff', .1 + min(.18, e.v * .04)); F.funken(e.x, TY + .02, e.z, 3, ['#d8e4da'], { v: .7, up: .7, t: .35, s: .01, b: TY + .01 }); if (e.t === 'kante' && !e.tot) this.wort(g, 'Kantenball!', [e.x, 1.1, e.z], '#ffd23e', 26); break;
       case 'boden': if (e.v > .5) ton('tt_boden', e.x, 0, e.z, { vol: min(.8, e.v * .18) }); break;
       case 'netz': ton('tt_netz', e.x, TY + .1, 0, { vol: .8 }); F.funken(e.x, TY + .12, 0, 8, ['#e8eef0', '#aeb8bc'], { v: 1.3, t: .35, s: .013 }); break;
@@ -95,7 +95,7 @@ export default {
       case 'luft': { const m = k.me; ton('whoosh', m.x, 1.1, m.z, { vol: .35, rate: 1.25 }); if (!e.still) this.wort(g, e.früh ? 'viel zu früh' : e.weit ? 'zu weit weg!' : 'daneben', [m.x, 1.75, m.z], '#ffb08a', 24); break; }
       case 'daneben': this.wort(g, 'kommt nicht ran!', [e.f.x, 1.8, e.f.z], '#fff', 22); break;
       case 'droht': S.droht = { f: e.f, t: .8 }; if (k.ball.by === k.me && k.phase !== 'rundlauf') this.wort(g, 'Achtung!', [e.f.x, 2.0, e.f.z], '#ff8a6a', 30); break;
-      case 'plus': this.wort(g, `+${e.n}`, [e.x, 1.9, e.z], '#ffe27a', 34, 1.2); if (e.text) this.wort(g, e.text, [e.x, 1.72, e.z], '#fff', 22, 1.2); break;
+      case 'plus': this.wort(g, `+${e.n}`, [e.x, k.phase === 'ende' ? 1.05 : 1.9, e.z], '#ffe27a', k.phase === 'ende' ? 46 : 34, 1.2); if (e.text) this.wort(g, e.text, [e.x, 1.72, e.z], '#fff', 22, 1.2); break;
       case 'gegner': if (S.start) { const o = e.f; g.ctx.ui.banner({ de: o.name }, { de: o.pr.info }, { ms: 1500 }); this.sag(g, o, pick(SPRUCH.da[o.id])); g.sound('whistle', { vol: .3 }); g.ctx.audio.heat?.(.35 + e.i * .18); } break;
       case 'punkt': this.punkt(g, e); break;
       case 'leben': this.wort(g, e.n > 0 ? 'Leben weg!' : 'Raus!', [k.me.x, 2, k.me.z], '#ff9a8a', 36, 1.4); this.blitz(S, '#d2452f', .8); g.sound('fail', { vol: .45 }); g.ctx.cam.shake?.(.35); this.stimmung(g, 'idle'); break;
@@ -106,7 +106,7 @@ export default {
       case 'phase': if (e.name === 'rundlauf') { g.ctx.ui.banner({ de: 'Rundlauf!' }, { de: e.win ? `${e.score[0]}:${e.score[1]} gewonnen. Jetzt alle: schlagen, rechts herum, wieder schlagen` : `${e.score[0]}:${e.score[1]}. Egal! Jetzt alle: schlagen, rechts herum, wieder schlagen` }, { big: true, ms: 3000 }); g.sound('whistle', { vol: .6 }); g.sound(e.win ? 'cheer' : 'crowd', { vol: .5 }); this.sag(g, k.opp[2], 'Rundlauf! Drei Leben, kein Geheule.', 3); g.ctx.audio.heat?.(.5); this.stimmung(g, 'clap', 1.6); }
         else { g.ctx.ui.banner({ de: 'Finale' }, { de: `Du gegen ${e.f.name}. Zwei Treffer, dann gehört dir der Schulhof` }, { big: true, ms: 2300 }); g.ctx.audio.music('tense'); g.ctx.audio.heat?.(1); g.sound('crowd', { vol: .5 }); this.stimmung(g, 'clap', 2); } break;
       case 'sieg': S.slow = .7; g.sound('cheer', { vol: 1 }); g.sound('bell', { vol: .6 }); this.stimmung(g, 'cheer', 9); this.sag(g, k.opp[2], SPRUCH.sieg[2], 3); this.konfetti(g); break;
-      case 'ende': if (e.win) { g.ctx.ui.banner({ de: 'König der Platte' }, { de: 'Die Klingel klingelt. Keiner geht rein.' }, { big: true, ms: 1500 }); this.konfetti(g); } else { g.ctx.ui.banner({ de: `Platz ${k.rang}` }, { de: 'Raus ist raus. Die Milch ist noch kalt.' }, { ms: 1500 }); } break;
+      case 'ende': S.tasten.top.parentElement.style.display = 'none'; if (e.win) { g.ctx.ui.banner({ de: 'König der Platte' }, { de: 'Die Klingel klingelt. Keiner geht rein.' }, { ms: 1700 }); this.konfetti(g); } else { g.ctx.ui.banner({ de: `Platz ${k.rang}` }, { de: 'Raus ist raus. Die Milch ist noch kalt.' }, { ms: 1500 }); } break;
     }
     this.anzeige(g);
   },
@@ -134,7 +134,7 @@ export default {
   anzeige(g) {
     const S = g.s, k = S.k, set = (n, l, v) => { if (S.hud[n] !== v) { S.hud[n] = v; g.hud(n, { de: l }, v); } }; if (!S.start) return;
     if (k.phase === 'duell') { set('stand', `Du : ${k.foe.name}`, `${k.score[0]} : ${k.score[1]}`); if (S.name !== k.foe.name) { S.name = k.foe.name; S.hud.stand = null; set('stand', `Du : ${k.foe.name}`, `${k.score[0]} : ${k.score[1]}`); } set('rally', 'Ballwechsel', k.rally); } else { set('stand', 'Leben', '♥'.repeat(max(0, k.leben)) + '♡'.repeat(max(0, 3 - k.leben))); if (S.hud.rally !== null) { S.hud.rally = null; g.hud('rally', '', null); } if (k.phase === 'finale') set('drin', k.fin.name, '♥'.repeat(max(0, k.fin.lb))); else set('drin', 'Noch drin', max(1, k.ends[1].length + k.ends[-1].length)); }
-    set('p', 'Punkte', k.points); const z = k.phase === 'duell' ? { oben: 'Große Pause', gross: `${k.score[0]} : ${k.score[1]}`, unten: `Du gegen ${k.foe.name}`, klein: 'bis 7 · wer verliert, wischt' } : k.phase === 'rundlauf' ? { oben: 'Rundlauf', gross: `${6 - k.stat.raus} + du`, unten: 'noch drin', klein: 'Schubsen gilt als Unterricht', farbe: '#ffe27a' } : { oben: 'FINALE', gross: k.fin ? `${k.leben} : ${max(0, k.fin.lb)}` : '1', unten: k.fin ? `Du gegen ${k.fin.name}` : '', klein: k.win ? 'Sieger!' : 'Leben', farbe: '#ffb3a8' }; const q = JSON.stringify(z); if (S.taf !== q) { S.taf = q; S.B.schreibe(z); }
+    set('p', 'Punkte', k.points); const z = k.phase === 'duell' ? { oben: 'Große Pause', gross: `${k.score[0]} : ${k.score[1]}`, unten: `Du gegen ${k.foe.name}`, klein: 'bis 7 · wer verliert, wischt' } : k.phase === 'rundlauf' ? { oben: 'Rundlauf', gross: `${6 - k.stat.raus} + du`, unten: 'noch drin', klein: 'Schubsen gilt als Unterricht', farbe: '#ffe27a' } : k.phase === 'ende' ? { oben: 'Große Pause', gross: `${k.rang}.`, unten: 'Platz im Rundlauf', klein: k.win ? 'Der Schulhof gehört dir' : 'wischt morgen die Tafel', farbe: k.win ? '#ffe27a' : '#f3ead6' } : { oben: 'FINALE', gross: k.fin ? `${k.leben} : ${max(0, k.fin.lb)}` : '1', unten: k.fin ? `Du gegen ${k.fin.name}` : '', klein: 'Leben', farbe: '#ffb3a8' }; const q = JSON.stringify(z); if (S.taf !== q) { S.taf = q; S.B.schreibe(z); }
   },
 
   // --- Marken, Ringe, Ranzen ---
@@ -151,8 +151,12 @@ export default {
   // --- Kamera: hinter dir, im Rundlauf dreht sie mit um die Platte ---
   kamera(g, c, dt) {
     const S = g.s, k = S.k, m = k.me; if (!g.running && !S.start) { S.vor += dt; for (const f of S.fig) f.update(dt, k, null); }
-    const rund = k.phase === 'rundlauf', w = Math.atan2(m.x * 1.25, m.z), ziel = rund ? w : m.side > 0 ? 0 : PI, df = Math.atan2(sin(ziel - S.az), cos(ziel - S.az)); S.az += df * (1 - Math.exp(-dt * (rund ? 5.5 : 3.2))); const a = S.az, b = k.ball;
-    const vor = !S.start, fin = k.phase === 'finale' || k.phase === 'ende', R = vor ? 5.6 : rund ? 5.0 : 4.7, H = vor ? 2.7 : rund ? 3.05 : 2.72, seit = rund ? 0 : (m.x * m.side * .45 + .42), az = vor ? a + .5 * cos(S.vor * .22) : a, px = sin(az) * R + cos(az) * seit, pz = cos(az) * R - sin(az) * seit;
+    const rund = k.phase === 'rundlauf', w = Math.atan2(m.x * 1.25, m.z), ziel = rund ? w + (S.quer = mix(S.quer ?? 0, m.hier ? .42 : .12, 1 - Math.exp(-dt * 2.5))) : m.side > 0 ? 0 : PI, df = Math.atan2(sin(ziel - S.az), cos(ziel - S.az)); S.az += df * (1 - Math.exp(-dt * (rund ? 5.5 : 3.2))); const a = S.az, b = k.ball;
+    if (k.phase === 'ende' || k.sieger) { // einmal um dich herum, damit man das Gesicht sieht
+      const u = S.eh = min(1, (S.eh ?? 0) + dt / 1.15), e = u * u * (3 - 2 * u), q = Math.atan2(m.x, m.z) + e * (PI - .42), r = mix(3, 2.9, e), f = 1 - Math.exp(-dt * (3 + 5 * e)); S.v2.set(m.x + sin(q) * r, mix(2.6, 1.55, e), m.z + cos(q) * r); S.kp.lerp(S.v2, f); S.v2.set(m.x, mix(.9, 1.6, e), m.z); S.kl.lerp(S.v2, f);
+      c.position.copy(S.T.localToWorld(S.v.copy(S.kp))); c.lookAt(S.T.localToWorld(S.v2.copy(S.kl))); S.fov = mix(S.fov ?? 46, 44, 1 - Math.exp(-dt * 4)); c.fov = S.fov; c.updateProjectionMatrix(); return;
+    }
+    const vor = !S.start, fin = k.phase === 'finale', R = vor ? 5.6 : rund ? 5.0 : 4.7, H = vor ? 2.7 : rund ? 3.05 : 2.85, seit = rund ? 0 : (m.x * m.side * .45 + .6), az = vor ? a + .5 * cos(S.vor * .22) : a, px = sin(az) * R + cos(az) * seit, pz = cos(az) * R - sin(az) * seit;
     const nah = b.on && k.sub === 'spiel' ? 1 : 0, lx = rund ? m.x * .18 : m.x * .16 + b.x * .1 * nah + .1 * m.side, lz = rund ? m.z * .12 : -cos(a) * (.55), f = 1 - Math.exp(-dt * (rund ? 9 : 6)); S.kp.x = mix(S.kp.x, px, f); S.kp.y = mix(S.kp.y, H - (fin ? .2 : 0), f * .7); S.kp.z = mix(S.kp.z, pz, f); S.kl.x = mix(S.kl.x, lx, f); S.kl.y = mix(S.kl.y, rund ? .62 : .72, f); S.kl.z = mix(S.kl.z, lz, f);
     c.position.copy(S.T.localToWorld(S.v.copy(S.kp))); c.lookAt(S.T.localToWorld(S.v2.copy(S.kl))); const fov = (rund ? 52 : 46) - (S.slow > 0 ? 4 : 0) + min(3, k.rally * .2) * (rund ? 0 : -1); S.fov = mix(S.fov ?? fov, fov, 1 - Math.exp(-dt * 6)); if (abs(c.fov - S.fov) > .02) { c.fov = S.fov; c.updateProjectionMatrix(); }
   },

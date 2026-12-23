@@ -270,7 +270,8 @@ export class WheelVehicle extends Vehicle {
     const muA = P.mu * (GRIP[this.surface] ?? .8) * this.wx, lim = Math.min(P.steer, Math.atan(this.wb * muA * G * 1.02 / Math.max(4, vf * vf)) + P.peak * .8), sl = clamp(Math.abs(beta) / .35, 0, 1), want = this.steerIn * lerp(lim, P.steer, sl * .7) + (vf > 3 ? clamp(beta, -.7, .7) * P.counter * (1 - Math.abs(this.hb) * .5) : 0); this.steerAngle += clamp(want, -P.steer, P.steer) - this.steerAngle;
     // --- Antrieb ---
     let thr = clamp(c.throttle, -1, 1), a = 0; const boost = c.boost ? P.boost ?? 1 : 1; if (dead) thr = 0; if (this.shiftT > 0) this.shiftT -= h;
-    if (thr > 0) a = Math.min(P.acc, P.pow / Math.max(1.5, vf)) * thr * (vf < -1 ? 1.4 : 1) * (this.shiftT > 0 ? .15 : 1); else if (thr < 0) { const vr = P.vrev / 3.6; a = -Math.min(P.acc * .75, P.pow / Math.max(1.5, av)) * -thr * clamp((vr + vf) / 1.2, 0, 1); } a *= eng * boost; if (this.def.engine === false && thr && !dead) a = Math.sign(thr) * 1.3 * clamp(2.4 - vf * Math.sign(thr), 0, 1); // anschieben
+    const berg = Math.max(0, -B.y) * G * clamp(1.4 - av / 8, 0, 1); // kleiner Gang: am Berg mehr Zugkraft
+    if (thr > 0) a = Math.min(P.acc + berg, P.pow / Math.max(1.5, vf)) * thr * (vf < -1 ? 1.4 : 1) * (this.shiftT > 0 ? Math.min(1, .15 + berg * .6) : 1); else if (thr < 0) { const vr = P.vrev / 3.6; a = -Math.min(P.acc * .75, P.pow / Math.max(1.5, av)) * -thr * clamp((vr + vf) / 1.2, 0, 1); } a *= eng * boost; if (this.def.engine === false && thr && !dead) a = Math.sign(thr) * 1.3 * clamp(2.4 - vf * Math.sign(thr), 0, 1); // anschieben
     this.load = thr; const hb = c.handbrake ? 1 : 0; this.hb += (hb - this.hb) * Math.min(1, h * (hb ? 22 : 1.9)); let brk = clamp(c.brake, 0, 1); const hold = !this.driver || !thr && av < .5 && !this.def.freeroll;
     // --- Reifen ---
     let slide = 0, spinS = 0; const vx0 = this.vel.x, vy0 = this.vel.y, vz0 = this.vel.z;
@@ -327,12 +328,12 @@ export class WheelVehicle extends Vehicle {
   }
 }
 
-/** Unsichtbare Auffahrten: Brückendecks liegen an den Enden teils bis 2 m über dem Gelände. Sanfte Rampe auf den anschließenden Wegen, damit jeder hinaufkommt (gilt für alle, weil als begehbarer Körper der Welt). */
+/** Unsichtbare Auffahrten: Brückendecks liegen an den Enden teils bis 2 m über dem Gelände. Gerade Rampe vom Deck zum Gelände auf den anschließenden Wegen, damit jeder hinaufkommt (gilt für alle, weil als begehbarer Körper der Welt). */
 export function bridgeRamps(world) {
   let n = 0; for (const e of world.roads.edges) if (e.br && e.y && e.c <= 9) for (const end of [0, 1]) {
     const node = end ? e.b : e.a, k = end ? e.y.length - 1 : 0, x = e.p[k * 2], z = e.p[k * 2 + 1], step = e.y[k] - world.height(x, z); if (step < .2 || step > 4) continue;
-    for (const { e: q, dir } of world.roads.adj[node] ?? []) { if (q.br || q.tu || q === e) continue; const L = Math.min(q.len, clamp(step * 8, 4, 24)), p = []; let s = 0; const P = dir > 0 ? q.p : q.p.reduce((a, v, i) => (i % 2 ? a.unshift(q.p[i - 1], v) : 0, a), []);
+    for (const { e: q, dir } of world.roads.adj[node] ?? []) { if (q.br || q.tu || q === e) continue; const L = Math.min(q.len, clamp(step * 9, 8, 30)), p = []; let s = 0; const P = dir > 0 ? q.p : q.p.reduce((a, v, i) => (i % 2 ? a.unshift(q.p[i - 1], v) : 0, a), []);
       for (let i = 0; i < P.length; i += 2) { if (i) { const l = Math.hypot(P[i] - P[i - 2], P[i + 1] - P[i - 1]); if (s + l >= L) { const t = (L - s) / l; p.push(P[i - 2] + (P[i] - P[i - 2]) * t, P[i - 1] + (P[i + 1] - P[i - 1]) * t); break; } s += l; } p.push(P[i], P[i + 1]); } if (p.length < 4) continue;
-      const hw = Math.max(e.w, q.w) / 2 + .9, line = { p }, top = (X, Z) => { const o = along(line, X, Z); if (o.d > hw + .05) return null; const t = clamp(1 - o.s / L, 0, 1); return world.height(X, Z) + step * t; }; world.addCollider({ type: 'poly', pts: ribbon(p, hw), y0: e.y[k] - step - 1, y1: e.y[k], top, walkable: true, kind: 'bridge', data: { ramp: true, e } }); n++; } }
+      const hw = Math.max(e.w, q.w) / 2 + .9, line = { p }, yd = e.y[k], ye = world.height(p.at(-2), p.at(-1)) + .02, top = (X, Z) => { const o = along(line, X, Z); if (o.d > hw + .05) return null; return yd + (ye - yd) * Math.min(1, o.s / L); }; world.addCollider({ type: 'poly', pts: ribbon(p, hw), y0: Math.min(yd, ye) - 1.2, y1: Math.max(yd, ye), top, walkable: true, kind: 'bridge', data: { ramp: true, e } }); n++; } }
   return n;
 }

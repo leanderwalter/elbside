@@ -6,7 +6,7 @@ import { Bau, flut } from './lib-schloss.js';
 
 const TAU = Math.PI * 2, STUFEN = 289, JE = 16, HOCH = 2.82, UNTEN = 7, RA = 1.75, RI = .24; // Stufen je Umdrehung, Ganghöhe
 const SPRUECHE = [
-  [['Drehkreuz, Münze, los.', 'Knapp 300 Stufen, sagt der Reiseführer.', 'Der Reiseführer steht unten.'], ['Stufe 140. Die Wade meldet sich.', 'Umkehren ginge. Der Hintermann aber auch.'], ['Fast oben. Das hast du vor 80 Stufen auch gedacht.']],
+  [['Drehkreuz, Münze, los.', 'Knapp 300 Stufen, sagt der Reiseführer.', 'Der Reiseführer steht unten.'], ['Stufe 140. Die Wade meldet sich.', 'Umkehren ginge. Wären aber auch 140.'], ['Fast oben. Das hast du vor 80 Stufen auch gedacht.']],
   [['Du schon wieder.', 'Die Stufen sind nicht weniger geworden.'], ['Halbzeit. Kein Geländer für den Stolz.'], ['Gleich kommt Luft.']],
   [['Eintritt drei Euro, Muskelkater gratis.'], ['Hier oben gibt es keinen Aufzug. Unten auch nicht.'], ['Licht! Und Wind.']],
 ];
@@ -25,7 +25,7 @@ export function turmsteigen(ctx, { welt, blick, TUERM, GALERIE, M }) {
   const zeig = (t) => { if (!el) { el = document.createElement('div'); el.style.cssText = 'position:fixed;left:50%;top:9%;transform:translateX(-50%);z-index:20;font:600 22px/1.2 system-ui,sans-serif;color:#f4ecdb;text-shadow:0 1px 6px #000a;letter-spacing:.02em;font-variant-numeric:tabular-nums;pointer-events:none'; document.body.append(el); } el.textContent = t; el.style.display = t ? 'block' : 'none'; };
   function kamera(cam) {
     const f = fahrt; if (!f) return; const [s0, um] = TEILE[f.i], t = Math.min(1, f.t / f.dauer), e = t, st = s0 + e * um * JE, w = st / JE * TAU, y = UNTEN + st / STUFEN * (GALERIE - UNTEN);
-    const g = Math.floor(st / JE), lok = (st / JE - g) * HOCH; group.position.y = y - lok - .02; const r = 1.12, a = w + dreh, h = y + 1.62 + Math.sin(st * TAU / 2) * .018; cam.position.set(CX + Math.cos(a) * r, h, CZ + Math.sin(a) * r); const b = a + .95; cam.lookAt(CX + Math.cos(b) * r * 1.08, h + .34, CZ + Math.sin(b) * r * 1.08);
+    const g = Math.floor(st / JE), lok = (st / JE - g) * HOCH; group.position.y = y - lok - .02; const r = 1.12, a = w + dreh, h = y + 1.62 + Math.sin(st * TAU / 2) * .018; cam.position.set(CX + Math.cos(a) * r, h, CZ + Math.sin(a) * r); const b = a + .92; cam.lookAt(CX + Math.cos(b) * .98, h - .2, CZ + Math.sin(b) * .98); // schräg auf die Stufen voraus
   }
   const fertig = () => { const f = fahrt; if (!f) return; fahrt = null; group.visible = false; zeig(''); ctx.cam.override(null); ctx.player.setVisible(true); ctx.player.unlock('turm'); oben(); };
   function oben() { const a = 0, [x, z] = welt(Math.cos(a) * 4.6, Math.sin(a) * 4.6); ctx.player.teleport(x, z, blick(1, 0), GALERIE + .02); ctx.audio?.play?.('bell', { pos: { x, y: 63, z }, vol: .12 }); if (mal === 1) ctx.ui.toast({ de: 'Türmerstube. Die ganze Altstadt liegt vor dir, die Elbe rechts dahinter. Runter geht es an der Tür in der Mitte.' }); ctx.bus.emit('schlosskirche:oben', { mal }); }

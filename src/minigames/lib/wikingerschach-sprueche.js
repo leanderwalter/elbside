@@ -19,7 +19,7 @@ export const SAY = {
   finale: [['Jule', 'Alle weg. Nur noch er. Ganz ruhig …'], ['Malte', 'Jetzt der Kurfürst. Ich kann nicht hinsehen. Doch.']],
   wirFinale: [['Jule', 'So. Majestät, jetzt sind Sie dran.'], ['Malte', 'Ein Kurfürst. Acht Meter. Null Reibungsverluste.']],
   hui: [['Jule', 'Ey! Das ist mein Schienbein!'], ['Malte', 'Ich bin kein Klotz! Höchstens nachts.'], ['Jule', 'Hoppla. Zählt nicht als Kurfürst!']],
-  daemmerung: [['Malte', 'Es wird dunkel. Hausregel: Kurfürst ist ab jetzt frei für alle!']],
+  daemmerung: [['Malte', 'Es wird dunkel. Hausregel: Wer vorn abräumt, darf an den Kurfürsten!']],
 };
 export const RUFE = ['RHABARBER!', 'DIE MENSA MACHT ZU!', 'KLAUSUR IST HEUTE!', 'FREIBIER!', 'DEIN RAD ROLLT WEG!', 'DER DEKAN GUCKT!', 'BAFÖG IST DA!', 'WESPE!', 'SCHUH IST OFFEN!'];
 export const ENDE = {

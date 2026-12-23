@@ -42,7 +42,7 @@ export class Platz {
     if (this.menge) { const C = this.menge; if (this.zeit > (this.launeT ?? 0)) { this.launeT = this.zeit + .8; C.excite(this.jubel > 0 ? .95 : s * .8); }
       this.gaeste.forEach((b, i) => { const ziel = s > b.ab - (b.da ? .08 : 0) ? 1 : 0; if (b.da === ziel) { if (!ziel) return; const an = this.jubel > 0 ? (i % 4 ? 'cheer' : 'clap') : b.tanzt && s > Math.max(.5, b.ab + .1) ? 'dance' : 'publikum'; if (an !== b.anim) C.set(i, { anim: b.anim = an }); return; }
         const tempo = ziel ? 3.4 : 1.35, dx = blick.x - b.x, dz = blick.z - b.z, L = Math.hypot(dx, dz) || 1; b.da = ziel ? Math.min(1, b.da + dt * tempo / b.weg) : Math.max(0, b.da - dt * tempo / b.weg); if (!b.da) { C.hide(i); b.anim = ''; return; } const f = (1 - b.da) * b.weg / L, h = Math.atan2(-dx, -dz); b.anim = ziel ? 'run' : 'walk'; C.set(i, { x: b.x - dx * f, z: b.z - dz * f, heading: b.da === 1 || ziel ? h : h + Math.PI, anim: b.anim, scale: Math.min(1, .2 + b.da * 5) }); });
-      C.update(dt); }
+    }
     this.lampM.color.setScalar(.55 + nacht * .9 + .18 * nacht * huepf + .1 * s);
     let neu = false; this.kd.forEach((k, i) => { if (!k) return; neu = true; k.t += dt; if (k.t > k.d) { this.kd[i] = null; this.konf.setMatrixAt(i, M.makeScale(0, 0, 0)); return; } const br = Math.exp(-dt * 1.6); k.vx *= br; k.vz *= br; k.vy = Math.max(-1.3, k.vy - 5 * dt); k.x += (k.vx + Math.sin(k.t * k.w) * .5) * dt; k.y += k.vy * dt; k.z += k.vz * dt; this.konf.setMatrixAt(i, M.compose(P.set(k.x, k.y, k.z), Q.setFromEuler(E.set(k.t * k.w, k.a, k.t * k.w * .7)), S.setScalar(Math.min(1, (k.d - k.t) * 3)))); }); if (neu) this.konf.instanceMatrix.needsUpdate = true;
   }

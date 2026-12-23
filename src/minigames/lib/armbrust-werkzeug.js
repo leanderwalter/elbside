@@ -86,7 +86,7 @@ export class Zahlen {
 export class Spur {
   constructor(parent, n = 26, farbe = '#fff6da') {
     this.n = n; this.pkt = []; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('a', new THREE.BufferAttribute(new Float32Array(n * 2), 1).setUsage(THREE.DynamicDrawUsage)); const ix = []; for (let i = 0; i < n - 1; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); g.setIndex(ix);
-    this.material = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { f: { value: new THREE.Color(farbe) }, k: { value: 1 } }, vertexShader: 'attribute float a; varying float v; void main(){ v=a; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform vec3 f; uniform float k; varying float v; void main(){ gl_FragColor=vec4(f,v*k); #include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
+    this.material = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { f: { value: new THREE.Color(farbe) }, k: { value: 1 } }, vertexShader: 'attribute float a; varying float v; void main(){ v=a; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform vec3 f; uniform float k; varying float v; void main(){ gl_FragColor=vec4(f,v*k);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
     this.mesh = new THREE.Mesh(g, this.material); this.mesh.frustumCulled = false; this.mesh.visible = false; parent.add(this.mesh); this.alt = 0;
   }
   start() { this.pkt = []; this.alt = 0; this.aktiv = true; this.mesh.visible = true; }

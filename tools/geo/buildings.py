@@ -46,7 +46,7 @@ ZIEGEL, GRAU, KIES, BLECH = (166, 88, 62), (98, 96, 98), (150, 146, 140), (172, 
 
 
 # Bauwerke, die weder im LoD2 noch als Flaeche in OSM stehen: x, z, Breite, Laenge, Hoehe, Tags (Lage und Hoehe aus DOM1)
-EXTRA = [(-1563.6, 189.6, 5.2, 6.0, 16.0, {"building": "water_tower", "name": "Wasserturm"})]
+EXTRA = [(-1563.6, 189.6, 5.2, 6.0, 18.6, {"building": "water_tower", "name": "Wasserturm"})]
 
 
 def zufall(s, n):

@@ -8,7 +8,7 @@
 // Figur: object3d (Füße im Ursprung, Blick -z), update(dt), dispose()
 //   play(name, { once, speed, fade, onEnd, onMark, … }) -> Dauer in s. onMark(): Moment des Loslassens/Treffers bei throw, kick, hammer, cast, dig, press.
 //        Weitere Angaben je Bewegung in people-anim.js (sit {seat, pose}, bike {seat, barY, barZ, crankY…}, hammer {y, wall}, wave/point {hand}, carry {w, h}).
-//        Oberkörper-Bewegungen (wave, talk, carry, clap …) laufen auch beim Gehen. play('idle') kehrt zu Stehen/Gehen/Laufen zurück.
+//        Oberkörper-Bewegungen (wave, talk, carry, clap …) laufen auch beim Gehen und im Sitzen (erst play('sit'), dann play('wave')). play('idle') kehrt zu Stehen/Gehen/Laufen zurück.
 //   setSpeed(m/s)  negativ = rückwärts; Schritte passen genau zum Tempo. Treibt auch swim, ride, push, pull, sneak.
 //   ctl { steer -1..1, phase (rad: bike, row, paddle, climb, ride), pull 0..1, reel, flare, aimYaw, aimPitch }  Steuerwerte für laufende Bewegungen
 //   lookAt(vec|Object3D|Figur|null), hold(obj|null, 'right'|'left'|'both'), hand('right') -> Object3D
@@ -29,7 +29,7 @@ const rig = new Rig(), pI = new Pose(), pG = new Pose(), pL = new Pose(), pO = n
 // Bewegungen, die setSpeed() nicht abbricht
 const DRIVEN = new Set(['swim', 'bike', 'moped', 'scooter', 'drive', 'row', 'paddle', 'ride', 'climb', 'push', 'pull', 'sneak', 'jump', 'fall', 'dive', 'skydive', 'chute', 'glide', 'dead', 'stumble', 'land', 'kick', 'bow']);
 const FACE = { froh: [1, .2, .5, 0, 0], happy: [1, .2, .5, 0, 0], traurig: [-1, 0, .4, -1, .3], sad: [-1, 0, .4, -1, .3], wuetend: [-.8, .1, -.7, 1, .1], angry: [-.8, .1, -.7, 1, .1], staunen: [0, .7, 1.3, -.2, 0], surprised: [0, .7, 1.3, -.2, 0], muede: [-.2, 0, -.3, -.3, .6], sleepy: [-.2, 0, -.3, -.3, .6], neutral: [.1, 0, 0, 0, 0], skeptisch: [-.4, 0, .2, .6, .35] };
-const cache = new Map(); let S = null, warned = new Set();
+const sit = (x) => x && (x.d.seat != null || x.name === 'kneel'), cache = new Map(); let S = null, warned = new Set();
 function geometry(key, look, body) { let e = cache.get(key); if (!e) { e = { g: [], n: 0, look, body }; cache.set(key, e); if (cache.size > 220) for (const [k, q] of cache) if (!q.n && k !== key) { for (const g of q.g) g?.dispose(); cache.delete(k); if (cache.size < 180) break; } } return e; }
 
 /** gemeinsames Material; Eckpunktfarbe ist wurzelkodiert, Alpha = matt */
@@ -49,21 +49,22 @@ class Person {
     this.bones = new Float32Array(NB * 16); const tex = new THREE.DataTexture(this.bones, TW, 1, THREE.RGBAFormat, THREE.FloatType); tex.needsUpdate = true; this.skeleton = { boneTexture: tex, boneMatrices: this.bones, bones: [], frame: -1, update() {}, computeBoneTexture() { return this; }, calculateInverses() {}, pose() {}, dispose() {} };
     this.lod = 0; const mesh = this.mesh = new THREE.SkinnedMesh(this.geo(0), S.mat); mesh.bindMode = THREE.DetachedBindMode; mesh.skeleton = this.skeleton; mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .95, 0), 1.45); mesh.boundingBox = new THREE.Box3(new THREE.Vector3(-1, -.3, -1), new THREE.Vector3(1, 2.2, 1)); mesh.raycast = () => {}; mesh.castShadow = mesh.receiveShadow = true; this.in.add(mesh);
     this.hands = { right: new THREE.Group(), left: new THREE.Group(), both: new THREE.Group() }; this.in.add(this.hands.right, this.hands.left, this.hands.both); this.held = { right: null, left: null, both: null };
-    this.v = 0; this.auto = null; this.ph = this.sd; this.t = this.r() * 20; this.now = this.t; this.cur = null; this.back = null; this.pose = new Pose(); this.from = new Pose(); this.fade = 1; this.fadeDur = .2; this.fadeLow = true; this.ctl = {}; this.since = 9; this.look = m.look; this.target = null; this.yaw = this.pitch = this.gx = this.gy = this.lw = 0; this.nextBlink = 1 + this.r() * 4; this.blink = 0; this.nextGlance = 1; this.gl = { y: 0, p: 0, gx: 0, gy: 0 }; this.talkT = 0; this.mood = null; this.dyn = { x: 0, z: 0, vx: 0, vz: 0, cx: 0, cz: 0 }; this.lastH = null; this.bank = 0; this.lastV = 0; this.acc = 0; this.skip = 0; this.since2 = 0; this.fern = false; this.fresh = true; this.eval(0);
+    this.v = this.vAlt = 0; this.auto = null; this.ph = this.sd; this.t = this.r() * 20; this.now = this.t; this.cur = null; this.back = this.base = null; this.pose = new Pose(); this.from = new Pose(); this.fade = 1; this.fadeDur = .2; this.fadeLow = true; this.ctl = {}; this.since = 9; this.look = m.look; this.target = null; this.yaw = this.pitch = this.gx = this.gy = this.lw = 0; this.nextBlink = 1 + this.r() * 4; this.blink = 0; this.nextGlance = 1; this.gl = { y: 0, p: 0, gx: 0, gy: 0 }; this.talkT = 0; this.mood = null; this.dyn = { x: 0, z: 0, vx: 0, vz: 0, cx: 0, cz: 0 }; this.lastH = null; this.bank = 0; this.lastV = 0; this.acc = 0; this.skip = 0; this.since2 = 0; this.fern = false; this.fresh = true; this.eval(0);
   }
   geo(l) { return this.ent.g[l] ??= buildPerson(this.ent.look, this.ent.body, l); }
   /** Bewegung starten, siehe Kopf der Datei */
   play(name, o = {}) {
-    name = ALIAS[name] ?? name; let d = ANIM[name]; if (!d) { if (!warned.has(name)) { warned.add(name); console.warn('[figur] unbekannte Bewegung:', name); } d = ANIM.idle; name = 'idle'; }
+    name = ALIAS[name ?? 'idle'] ?? name ?? 'idle'; let d = ANIM[name]; if (!d) { if (!warned.has(name)) { warned.add(name); console.warn('[figur] unbekannte Bewegung:', name); } d = ANIM.idle; name = 'idle'; }
     const c = this.cur, once = !!o.once || !!d.hold, dur = (d.dur ?? d.loop) / (o.speed ?? 1);
-    if (d.loco) { this.auto = name === 'idle' ? (abs(this.v) > .05 && this.since < 2 ? null : 0) : this.auto === null && abs(this.v) > .05 ? null : d.v * (o.speed ?? 1); if (c) { this.start(null, o.fade ?? .22); } this.back = null; return 0; }
+    if (d.loco) { this.auto = name === 'idle' ? (abs(this.v) > .05 && this.since < 2 ? null : 0) : this.auto === null && abs(this.v) > .05 ? null : d.v * (o.speed ?? 1); if (c) { this.start(null, o.fade ?? .22); } this.back = this.base = null; return 0; }
     if (c && c.name === name && (!o.once || d.hold)) { c.o = o; c.rate = o.speed ?? 1; return dur; }
-    if (o.once && c && !c.once) this.back = { name: c.name, o: c.o }; else if (!o.once) this.back = null;
-    this.start({ name, d, o, t: o.once || d.hold ? 0 : this.sd * 3, k: once ? 0 : null, once, dur: d.dur ?? d.loop, rate: o.speed ?? 1, marked: false }, o.fade ?? (o.once ? .1 : .22)); return dur;
+    const oben = d.up && !d.legs; if (o.once && c && (!c.once || sit(c))) this.back = c; else if (!o.once) this.back = null;
+    this.base = oben ? sit(c) ? c : this.base : null; // wer sitzt, winkt, redet und jubelt im Sitzen
+    this.start({ name, d, o, t: o.once || d.hold ? 0 : this.sd * 3, k: once ? 0 : null, once, dur: d.dur ?? d.loop, rate: o.speed ?? 1, marked: false }, o.fade ?? (o.once && (d.dur ?? d.loop) < 1.3 ? .1 : .22)); return dur;
   }
-  start(c, fade) { const old = this.cur, low = (x) => x && (!x.d.up || x.d.legs); this.from.copy(this.pose); this.fade = 0; this.fadeDur = max(.001, fade); this.fadeLow = low(old) || low(c) || abs(this.auto ?? this.v) < .3; this.cur = c; }
+  start(c, fade) { const old = this.cur, low = (x) => x && (!x.d.up || x.d.legs); this.from.copy(this.pose); this.fade = 0; this.fadeDur = max(.001, fade); this.fadeLow = low(old) || low(c) || !!this.base || abs(this.auto ?? this.v) < .3; this.cur = c; }
   get anim() { return this.cur?.name ?? (abs(this.auto ?? this.v) < .1 ? 'idle' : abs(this.auto ?? this.v) > 2.5 ? 'run' : 'walk'); }
-  setSpeed(v) { const gap = this.since > 1, c = this.cur; this.since = 0; this.auto = null; this.v = v || 0; if (c && !c.d.up && !(c.once && !c.d.hold)) if (gap || abs(v) > .3 && !DRIVEN.has(c.name)) this.play('idle'); }
+  setSpeed(v) { const gap = this.since > 1, c = this.base ?? this.cur; this.since = 0; this.auto = null; this.v = v || 0; if (c && !c.d.up && !(c.once && !c.d.hold)) if (gap || abs(v) > .3 && !DRIVEN.has(c.name)) this.play('idle'); }
   lookAt(p) { this.target = p ?? null; }
   hand(side = 'right') { return this.hands[side]; }
   hold(obj, side = 'right') { const h = this.hands[side]; if (!h) return; if (this.held[side]) this.held[side].removeFromParent(); this.held[side] = obj ?? null; h.userData.hang = !!obj?.userData?.hang; if (obj) h.add(obj); this.dirty = true; }
@@ -74,17 +75,19 @@ class Person {
   update(dt) {
     if (this.gone) return; const o = this.object3d, cam = S.ctx.camera, e = o.matrixWorld.elements; if (this.fresh) { o.updateWorldMatrix(true, false); }
     this.since++; const v = (this.auto ?? this.v) / this.legs; this.now += dt; const c = this.cur;
-    if (c) { c.t += dt * c.rate; if (c.once) { const k0 = c.k; c.k = min(1, c.k + dt * c.rate / c.dur); if (c.d.mark && k0 < c.d.mark && c.k >= c.d.mark) c.o.onMark?.(this); if (c.k >= 1 && !c.ended) { c.ended = true; if (!c.d.hold) { const b = this.back; this.back = null; if (b) { this.start(null, .2); const q = this.from; this.play(b.name, b.o); this.from = q; this.fade = 0; } else this.start(null, .22); } c.o.onEnd?.(this); } } else if (c.d.mark && c.o.onMark) { const p = c.d.loop, a = (c.t - dt * c.rate) / p % 1, b = c.t / p % 1; if (a < c.d.mark && b >= c.d.mark) c.o.onMark(this); } }
+    if (c) { c.t += dt * c.rate; if (c.once) { const k0 = c.k; c.k = min(1, c.k + dt * c.rate / c.dur); if (c.d.mark && k0 < c.d.mark && c.k >= c.d.mark) c.o.onMark?.(this); if (c.k >= 1 && !c.ended) { c.ended = true; if (!c.d.hold) { const b = this.back; this.back = null; if (b && sit(b)) this.base = null; this.start(b ?? this.base ?? null, .22); if (this.cur === this.base) this.base = null; } c.o.onEnd?.(this); } } else if (c.d.mark && c.o.onMark) { const p = c.d.loop, a = (c.t - dt * c.rate) / p % 1, b = c.t / p % 1; if (a < c.d.mark && b >= c.d.mark) c.o.onMark(this); } }
+    if (this.base) this.base.t += dt * this.base.rate;
+    if (abs(v - this.vAlt) > .45) { if (!this.fresh && this.fade >= 1) { this.from.copy(this.pose); this.fade = 0; this.fadeDur = .2; this.fadeLow = true; } else this.fadeLow = true; } this.vAlt = v; // plötzlicher Tempowechsel: weich überblenden
     if (abs(v) > .02) { this.ph += gaitOf(v, this.style).f * dt; this.ph -= Math.floor(this.ph); } if (this.fade < 1) this.fade = min(1, this.fade + dt / this.fadeDur);
     if (this.talkT > 0) this.talkT -= dt; const vh = S.vh; if (this.bubble && !this.bubble.update(dt || .0001, cam, vh, this.scale * (this.worldScale ?? 1))) { this.bubble.free(); this.bubble = null; }
     if (!o.visible) return; if (this.since2-- <= 0) { this.since2 = 30; let r = o; while (r.parent) r = r.parent; this.fern = r !== S.ctx.scene; } const dx = e[12] - cam.position.x, dy = e[13] + 1 - cam.position.y, dz = e[14] - cam.position.z, z = Math.tan(cam.fov * PI / 360) * 1.732, d = Math.sqrt(dx * dx + dy * dy + dz * dz) * z;
-    const nah = this.opt.lod === false || this.fern; if (nah) { if (this.lod) { this.lod = 0; this.mesh.geometry = this.geo(0); } } else { const L = this.lod, lim = [14, 21, 32][S.ctx.quality] ?? 21, n = d > lim * (L ? .92 : 1.08) ? 1 : 0; if (n !== L) { this.lod = n; this.mesh.geometry = this.geo(n); } this.mesh.castShadow = d < 75; }
+    const nah = this.opt.lod === false || this.fern; if (nah) { if (this.lod) { this.lod = 0; this.mesh.geometry = this.geo(0); } } else { const L = this.lod, lim = [11, 17, 30][S.ctx.quality] ?? 17, n = d > lim * (L ? .92 : 1.08) ? 1 : 0; if (n !== L) { this.lod = n; this.mesh.geometry = this.geo(n); } this.mesh.castShadow = d < 75; }
     this.acc += dt; if (!this.fresh && !nah) { const f = S.fwd, back = dx * f.x + dy * f.y + dz * f.z; if (back < -3 && d > 9 && this.skip++ < 20 || d > 45 && ++this.skip % (d > 100 ? 4 : 2)) return; } this.skip = 0; const q = this.acc; this.acc = 0; this.fresh = false; this.eval(min(.1, q));
   }
   eval(dt) {
     const { body, style: st, pose, cur } = this, v = (this.auto ?? this.v) / this.legs, w = ss(.04, .5, abs(v)); cx.v = v; cx.ph = this.ph; cx.seed = this.sd; cx.st = st; cx.ctl = this.ctl; cx.ly = this.yaw; cx.k = null; cx.o = cur?.o ?? cx;
-    const upOnly = cur?.d.up && !cur.d.legs; let T = null; if (!cur || upOnly && w > 0) { cx.o = cur?.o ?? {}; if (w < 1) { rig.begin(pI, body); idle(rig, this.now, cx); T = pI; } if (w > 0) { rig.begin(pG, body); gait(rig, cx); T = pG; } if (w > 0 && w < 1) T = pL.mix(pI, pG, w); }
-    if (cur) { cx.k = cur.k; cx.o = cur.o; rig.begin(pO, body); cur.d.f(rig, cur.t, cx); T = T ? pT.mix(T, pO, 1, 1 - w) : pO; }
+    const upOnly = cur?.d.up && !cur.d.legs, bs = this.base; let T = null; if (bs) { cx.k = bs.k; cx.o = bs.o; rig.begin(pL, body); bs.d.f(rig, bs.t, cx); T = pL; } else if (!cur || upOnly && w > 0) { cx.o = cur?.o ?? {}; if (w < 1) { rig.begin(pI, body); idle(rig, this.now, cx); T = pI; } if (w > 0) { rig.begin(pG, body); gait(rig, cx); T = pG; } if (w > 0 && w < 1) T = pL.mix(pI, pG, w); }
+    if (cur) { cx.k = cur.k; cx.o = cur.o; rig.begin(pO, body); cur.d.f(rig, cur.t, cx); T = T ? pT.mix(T, pO, 1, bs ? 0 : 1 - w) : pO; }
     // Gegenstand in der Hand: Arm anwinkeln, wenn nichts anderes läuft
     if (!cur) { for (const s of [1, -1]) { const side = s > 0 ? 'right' : 'left', h = this.held[side]; if (h) { if (T !== pT) { pT.copy(T); T = pT; } const k = s > 0 ? B.uaR : B.uaL; rig.begin(pO, body); if (h.userData.hang) { rig.rot(k, sin(this.ph * 6.283 + (s > 0 ? 0 : PI)) * .12 * w, 0, s * (.14 + st.arms)); rig.rot(k + 1, .06); } else { rig.rot(k, .12 + sin(this.ph * 6.283 + (s > 0 ? PI : 0)) * -.12 * w, s * .15, s * (.12 + st.arms)); rig.rot(k + 1, 1.25, s * .2); } for (let i = k * 4; i < k * 4 + 12; i++) T.q[i] = pO.q[i]; T.f[s > 0 ? 5 : 6] = .92; } } } else for (const s of [5, 6]) if (this.held[s === 5 ? 'right' : 'left'] && T.f[s] < .6) T.f[s] = .75;
     if (this.fade < 1) { const f = ss(0, 1, this.fade); pose.mix(this.from, T, f, this.fadeLow ? f : 1); } else pose.copy(T);
@@ -115,6 +118,6 @@ export default {
   /** Menge aus n Figuren in wenigen Zeichenaufrufen: { object3d, count, set(i, {x,y,z,heading,anim,seed,scale}), excite(0..1), dispose() } */
   crowd(n, o) { const c = new Crowd(this, n, o); this.crowds.add(c); return c; },
   update(dt) { for (const c of this.crowds) c.update(dt); },
-  frame() { this.ctx.camera.getWorldDirection(this.fwd); this.vh = this.ctx.canvas.clientHeight || innerHeight; },
+  frame() { this.ctx.camera.getWorldDirection(this.fwd); this.vh = this.ctx.canvas.clientHeight || innerHeight; Bubble.hell = this.ctx.render && this.ctx.quality > 0 ? 2.3 / (this.ctx.renderer.toneMappingExposure || 1) : 1; },
 };
 export { Person };

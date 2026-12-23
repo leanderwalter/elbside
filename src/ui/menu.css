@@ -81,6 +81,7 @@
 #elb-menu .em-fuss kbd{font-size:12px;padding:1px 6px 2px;border-bottom-width:2px;text-shadow:none}
 
 /* Bogen: gemeinsames Blatt aller Unterseiten */
+#elb-menu .em-ruhig>*{animation:none}
 .em-bogen{position:absolute;left:50%;top:50%;width:min(1192px,calc(100% - 32px));height:min(664px,calc(100% - 24px));transform:translate(-50%,-50%);display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:var(--em-gruen);color:var(--em-pap);box-shadow:0 18px 50px #0009;animation:em-rein .22s cubic-bezier(.2,.8,.3,1)}
 @keyframes em-rein{from{opacity:0;transform:translate(-50%,calc(-50% + 14px))}}
 .em-bogen::before{content:"";position:absolute;inset:8px;border:3px solid var(--em-pap);outline:1px solid var(--em-pap);outline-offset:-7px;opacity:.32;pointer-events:none}
@@ -143,6 +144,7 @@
 .em-let.neu .em-block{background:linear-gradient(#8d9a96,#69787a)}
 .em-let.neu .em-block .em-typ{transform:scaleX(-1);opacity:.8}.em-let.neu .em-r{opacity:0}
 .em-block .em-ico{position:absolute;left:6px;bottom:7px;width:18px;height:18px;opacity:.72}
+.em-let .em-k{-webkit-mask:none;mask:none}/* 39 Masken auf einmal sind Verschwendung */
 .em-let b{font:800 15.5px/1.08 var(--em-fc);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;hyphens:auto}
 .em-let small{margin-top:auto;font:600 13px/1 var(--em-fc);opacity:.78;white-space:nowrap}
 .em-let .em-sieg{position:absolute;right:5px;top:3px;width:34px;height:34px}.em-let .em-sieg.s0{display:none}
@@ -202,8 +204,8 @@
 .em-zeile:focus .em-wahl button.an{background:var(--em-rot)!important;color:#fff}.em-kr .em-wahl button:focus{background:var(--em-rot)!important;color:#fff}
 .em-orte .em-wahl button{padding:6px 9px 7px!important;font-size:15px!important}
 .em-schalt{position:relative;width:58px;height:30px;border:2px solid currentColor}.em-schalt i{position:absolute;left:3px;top:3px;width:22px;height:20px;background:currentColor;opacity:.5;transition:transform .12s}.em-schalt.an{background:var(--em-mess);border-color:var(--em-schw)}.em-schalt.an i{transform:translateX(26px);opacity:1;background:var(--em-schw)}
-.em-tasten{display:grid;grid-template-columns:repeat(3,1fr);gap:3px 14px;margin:14px 0 16px}
-.em-tasten button{display:flex!important;align-items:center;justify-content:space-between;height:44px;padding:0 12px!important;font:700 17px/1 var(--em-fc)!important;border-bottom:1px solid #f3ead633!important}
+.em-tasten{display:grid;grid-template-columns:repeat(3,1fr);gap:2px 14px;margin:10px 0 14px}
+.em-tasten button{display:flex!important;align-items:center;justify-content:space-between;height:39px;padding:0 12px!important;font:700 16.5px/1 var(--em-fc)!important;border-bottom:1px solid #f3ead633!important}
 .em-tasten button:focus,.em-tasten .hoert{background:var(--em-pap)!important;color:var(--em-schw)}
 .em-bilanz{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px!important}.em-bilanz div{background:var(--em-pap) var(--em-paper);color:var(--em-schw);padding:16px 18px;display:flex;flex-direction:column;justify-content:space-between;gap:12px}.em-bilanz dt{font:400 16px/1.2 var(--em-fs)}.em-bilanz dd{font:800 30px/1 var(--em-fc)}
 .em-einst .em-reihe{margin-top:18px}
@@ -232,6 +234,7 @@
 .em-hz p{margin:0;font:500 15px/1.32 var(--em-f)}.em-hz i{font:italic 400 13px/1 var(--em-fs);opacity:.75;white-space:nowrap}.em-hk{display:flex;gap:3px;flex:none;max-width:92px;flex-wrap:wrap;justify-content:center}
 .em-hz em{position:absolute;right:14px;top:50%;font:800 20px/1 var(--em-fc);color:var(--em-rot);border:3px solid var(--em-rot);background:var(--em-pap);padding:4px 10px 5px;transform:translateY(-50%) rotate(-8deg) scale(1.8);opacity:0}
 .em-hin.an .em-hz{transform:rotate(-.5deg);opacity:1}.em-hin.ok em{opacity:1;transform:translateY(-50%) rotate(-8deg);transition:transform .16s cubic-bezier(.5,0,.9,.5),opacity .06s}
+.em-hk.kreuz:not(:empty){display:grid!important;grid-template-columns:repeat(3,auto);gap:3px;flex:none}.em-hk.kreuz kbd:first-child{grid-column:2}.em-hk.kreuz kbd:nth-child(2){grid-column:1}
 .em-hin.weg .em-hz{opacity:0}
 .em-hin.finger .em-hz{left:50%;bottom:auto;top:64px;transform:translate(-50%,-30px)}.em-hin.finger.an .em-hz{transform:translate(-50%,0)}
 
@@ -258,7 +261,7 @@
 .em-flach .em-kaps{grid-auto-rows:minmax(150px,1fr);overflow:auto}
 .em-schmal .em-arcade .em-inhalt{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
 .em-schmal .em-arcade aside{display:grid;grid-template-columns:minmax(120px,190px) minmax(0,1fr);align-items:center}.em-schmal .em-arcade aside>.em-kn,.em-schmal .em-arcade aside>.em-tag{display:none!important}.em-schmal .em-filter{display:flex;overflow:auto;scrollbar-width:none}.em-schmal .em-filt{width:auto;flex:none;height:40px}.em-schmal .em-filt i{display:none}
-.em-schmal .em-karte{position:absolute;right:16px;top:16px;bottom:16px;width:min(340px,calc(100% - 32px));z-index:3;transform:translateX(110%);visibility:hidden;transition:transform .2s,visibility .2s;box-shadow:0 0 0 2000px #0f2f2e99}.em-schmal .karte .em-karte{transform:none;visibility:visible}.em-schmal .em-bogen{overflow:hidden}
+.em-schmal .em-karte{position:absolute;right:16px;top:16px;bottom:16px;width:min(340px,calc(100% - 32px));z-index:3;transform:translateX(110%);visibility:hidden;transition:transform .2s,visibility .2s;box-shadow:0 0 0 2000px #0f2f2e99}.em-schmal .em-mitk .em-karte{transform:none;visibility:visible}.em-schmal .em-bogen{overflow:hidden}
 .em-schmal .em-x{display:block!important;position:absolute;right:6px;top:4px;width:44px;height:44px;font:400 30px/1 var(--em-f)!important;text-align:center!important}
 .em-schmal .em-stadtw .em-inhalt{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.em-schmal .em-orte li small{display:none}
 .em-schmal .em-kaps{grid-template-columns:repeat(2,1fr);grid-auto-rows:minmax(140px,1fr);overflow:auto}

@@ -1,7 +1,7 @@
 // Prüfstand (nur Entwicklung, wird vom Spiel nicht geladen). Rechnet Stücke und Mischungen mit OfflineAudioContext und misst sie:
 //   node tools/shot.mjs --only audio --eval "import('/src/audio/probe.js').then(m => m.musik(['menu'], 40))"
 import { Bank } from './bank.js';
-import { buildGraph, lauf } from './graph.js';
+import { buildGraph, lauf, musikPegel } from './graph.js';
 import { Musik, Stück } from './music.js';
 import { TRACKS } from './tracks.js';
 import { Song } from './compose.js';
@@ -18,7 +18,7 @@ async function ir(g, ...n) { for (const [k, a] of [['street', 'strasse'], ['plat
 /** Stück offline: genau dieselben Klassen wie im Spiel */
 export async function stück(id, sek = 40, { roh = false, vol = .5 } = {}) {
   const def = TRACKS[id], S = new Song(def, 1), n = Math.ceil(sek / S.dur) + 4, keys = new Map(); for (let i = 0; i < n; i++) for (const e of S.next() ?? []) { const z = DRUMS[e.ins] ? 0 : zone(e.ins, e.m); keys.set(`n:${e.ins}:${z}`, [e.ins, z]); } await Promise.all([...keys].map(([k, a]) => bank.load(k, 'note', a)));
-  const ac = new OfflineAudioContext(2, sek * 44100, 44100), g = buildGraph(ac); g.master.gain.value = roh ? 1 : lauf(.8) * .84; g.ch.music.gain.value = lauf(vol) * 2.2; await ir(g, 'plate'); if (roh) { g.ch.music.disconnect(); g.ch.music.gain.value = 1; g.ch.music.connect(ac.destination); }
+  const ac = new OfflineAudioContext(2, sek * 44100, 44100), g = buildGraph(ac); g.master.gain.value = roh ? 1 : lauf(.8) * .84; g.ch.music.gain.value = musikPegel(vol); await ir(g, 'plate'); if (roh) { g.ch.music.disconnect(); g.ch.music.gain.value = 1; g.ch.music.connect(ac.destination); }
   const M = new Musik(ac, g, bank), st = new Stück(M, def, 1, g.music); st.start(.02, .01); await new Promise((r) => setTimeout(r, 60)); st.tick(0, sek); return ac.startRendering();
 }
 /** Belastung: alles gleichzeitig durch die Summe. Ergebnis darf nie über 1 kommen */

@@ -53,10 +53,19 @@ export function stoffe() {
     holz: mat('wood', { ...v, local: true, turn: true, scale: .42, joint: '#3a2a1c' }), balken: mat('darkwood', { ...v }), blech: mat('metal', { ...v, local: true, metalness: .35, roughness: .55 }), kies: mat('gravel', { ...v, local: true }), putz: mat('plaster', { ...v }),
     glas: mat('glass', { color: '#9ab9bd', opacity: .3, side: THREE.DoubleSide }), dunkel: mat('darkglass', { color: '#31434d', lit: .55 }), gruen: mat('leaf', { ...v }), wiese: mat('grass', { ...v }), fliesen: mat('paving', { ...v, local: true, dry: true, scale: .5, roughness: .45, strength: .4 }),
     innen: innenStoff(), tunnel: tunnelStoff(), schild: null, lampe: new THREE.MeshStandardMaterial({ color: '#f3efe2', emissive: '#ffdda8', emissiveIntensity: .1, roughness: .4 }),
-  }; S.lampe.name = 'lampe'; S.schild = tafel(); S.schild.name = 'schild'; S.feld = felder; return S;
+  }; S.lampe.name = 'lampe'; S.holz = S.holz.clone(); S.holz.emissive.set('#c07a35'); S.holz.emissiveIntensity = 0; S.unten = S.blech.clone(); S.unten.emissive.set('#8d8672'); S.unten.emissiveIntensity = 0; S.schild = tafel(); S.schild.name = 'schild'; S.feld = felder; return S;
 }
 /** Nachtwert auf alle geteilten Leuchtstoffe geben (mehrfacher Aufruf schadet nicht) */
-export function nachtLicht(n) { if (!S || S.n === n) return; S.n = n; LICHT.value = lerp(.12, .62, n); S.lampe.emissiveIntensity = lerp(.06, 3.4, n * n); S.schild.emissiveIntensity = lerp(.16, 1.05, n); }
+export function nachtLicht(n) { if (!S || S.n === n) return; S.n = n; LICHT.value = lerp(.12, .62, n); S.lampe.emissiveIntensity = lerp(.06, 3.4, n * n); S.holz.emissiveIntensity = .42 * n; S.unten.emissiveIntensity = .3 * n; TEPPICH.opacity = .5 * n; TEPPICH.visible = n > .04; S.schild.emissiveIntensity = lerp(.16, 1.05, n); }
+
+/** Lichtflecken am Boden (nur nachts): Felder [x0, z0, x1, z1, y, Rand] im Rahmen der Gruppe, weich auslaufend */
+const TEPPICH = new THREE.MeshBasicMaterial({ color: '#ffd59a', vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); TEPPICH.name = 'licht'; TEPPICH.visible = false;
+export function lichtflecken(felder) {
+  const p = [], c = [], I = []; for (const [x0, z0, x1, z1, y, r = 2] of felder) { const X = [x0, x0 + r * .5, x0 + r, x1 - r, x1 - r * .5, x1], Z = [z0, z0 + r * .5, z0 + r, z1 - r, z1 - r * .5, z1], H = [0, .32, .75, .75, .32, 0], n = p.length / 3, Y = typeof y === 'function' ? y : () => y; for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) { p.push(X[i], Y(X[i], Z[j]), Z[j]); const k = H[i] * H[j]; c.push(k, k, k); if (i && j) { const a = n + (j - 1) * 6 + i - 1; I.push(a, a + 6, a + 1, a + 1, a + 6, a + 7); } } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(I); g.computeVertexNormals(); const m = new THREE.Mesh(g, TEPPICH); m.name = 'licht'; m.userData.noShadow = true; m.userData.far = false; m.userData.maxDist = 380; m.renderOrder = 2; return m;
+}
+/** Bäume: echte aus der Vegetation, sonst (Test ohne Vegetation) Ersatz über fn. liste: [{x, z, h, kind, y?}] in der Welt */
+export function pflanze(ctx, liste, ersatz) { const v = ctx.vegetation; if (v?.plant && v.T) { try { v.plant(liste); return true; } catch (e) { console.warn('[osten] Bäume', e); } } ersatz?.(); return false; }
 
 let felder = {};
 const BLAU = '#14246b', WEISS = '#f6f6f2', ROT = '#c8202c';
@@ -115,7 +124,7 @@ export class Uhren {
 /** Sitzreihe aus Latten, n Plätze, Blick nach +z */
 export function sitzbank(b, x, y, z, ry, n = 5, farbe = '#a2492f') {
   b.in(x, y, z, ry, () => { const w = .56, L = n * w; b.use('balken', farbe); for (let i = 0; i < n; i++) { const a = -L / 2 + i * w + .02, e = a + w - .05; for (let k = 0; k < 4; k++) b.box(a, .43, -.02 + k * .115, e, .46, .075 + k * .115, 'xX'); for (let k = 0; k < 4; k++) b.box(a, .52 + k * .1, -.1 - k * .016, e, .6 + k * .1, -.075 - k * .016, 'xX'); }
-    b.use('lack', '#5d6468').box(-L / 2, .34, .1, L / 2, .42, .22).box(-L / 2, .34, -.13, L / 2, .42, -.06); for (const u of n > 2 ? [-L / 2 + .3, 0, L / 2 - .3] : [-L / 2 + .2, L / 2 - .2]) b.box(u - .05, 0, .1, u + .05, .34, .2).box(u - .16, 0, -.05, u + .16, .03, .34); for (let i = 0; i <= n; i++) b.box(-L / 2 + i * w - .015, .4, -.16, -L / 2 + i * w + .015, .92, .1, 'y'); }); return b;
+    b.use('lack', '#5d6468').box(-L / 2, .34, .1, L / 2, .42, .22).box(-L / 2, .34, -.13, L / 2, .42, -.06); for (const u of n > 2 ? [-L / 2 + .3, 0, L / 2 - .3] : [-L / 2 + .2, L / 2 - .2]) b.box(u - .05, 0, .1, u + .05, .34, .2).box(u - .16, 0, -.05, u + .16, .03, .34); for (let i = 0; i <= n; i++) b.box(-L / 2 + i * w - .012, .4, -.1, -L / 2 + i * w + .012, .64, .34, 'y'); }); return b;
 }
 export function eimer(b, x, y, z, c = '#555c61') { b.use('lack', c); b.dreh(x, z, [[.21, y], [.23, y + .82], [.19, y + .9], [.0, y + .92]], 10); return b; }
 /** Schild mit zwei Seiten in einem Rahmen; Mitte x, Unterkante y, Ebene z */
@@ -134,5 +143,9 @@ export function raeder(orte, seed = 7) {
   const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(F, 3));
   const m = new THREE.InstancedMesh(G, mat('paint', { color: '#ffffff', vertexColors: true, roughness: .4, metalness: .2 }), orte.length), r = zufall(seed), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), C = new THREE.Color(), one = new THREE.Vector3(1, 1, 1), V = new THREE.Vector3(), f = ['#2f3b46', '#8a2f2b', '#3b5d7c', '#c7c9c4', '#4a6b4d', '#1f2022', '#b98a2e', '#6d4f7a', '#d3d0c2', '#27606b'];
   orte.forEach(([x, y, z, w], i) => { E.set(0, w + (r() - .5) * .1, (r() - .5) * .16); Q.setFromEuler(E); const s = .94 + r() * .12; M.compose(V.set(x, y, z), Q, one.setScalar(s)); m.setMatrixAt(i, M); m.setColorAt(i, C.set(f[Math.floor(r() * f.length)])); }); m.name = 'raeder'; m.userData.maxDist = 170; m.userData.far = false; return m;
+}
+/** Gebäude aus den Stadtdaten ausblenden (samt Körper), deren Mitte in einem der Kreise [x, z, r] liegt */
+export async function ersetze(ctx, kreise) {
+  const { world, buildings } = ctx; for (const [x, z, r] of kreise) { const l = await world.tileBuildings?.(Math.floor((x + 5120) / 512), Math.floor((z + 4096) / 512)); for (const b of l ?? []) { if (b.x || !b.pts) continue; let a = 0, c = 0; const n = b.pts.length / 2; for (let i = 0; i < n; i++) { a += b.pts[i * 2] / n; c += b.pts[i * 2 + 1] / n; } if (Math.hypot(a - x, c - z) > r) continue; buildings?.setHidden?.(b.i); if (b.collider) { world.removeCollider(b.collider); b.collider = null; } } }
 }
 export { mat, clamp, THREE };

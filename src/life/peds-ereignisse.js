@@ -60,18 +60,18 @@ class Melonen extends Szene {
 
 /** 2 – Ein Hund ist ausgebüxt. Wer rennt, spielt mit ihm; wer langsam kommt, kriegt ihn */
 class Hund extends Szene {
-  static id = 'hund'; static titel = 'Bruno ist weg'; static text = 'Langsam auf den Hund zugehen. Wer rennt, spielt nur mit.'; static dauer = 60; static icon = 'herz';
+  static id = 'hund'; static titel = 'Bruno ist weg'; static text = 'Bleib in seiner Nähe stehen, dann kommt er zu dir. Wer rennt, spielt nur mit.'; static dauer = 60; static icon = 'herz';
   start(s) {
     const o = this.E.stelle(s, 9, 20, { frei: .8 }), h = this.E.stelle(s, 16, 34, { frei: .6 }); if (!o || !h || weit(o, h) < 12) return false; this.frau = this.mensch({ outfit: 'alltag', female: true, age: 44, color: '#4a8f98', seed: 733, x: o.x, z: o.z, h: hin(o, h) }); this.frau.spiel('wave'); this.frau.sage('Bruno! Bruuuno! Nicht rennen, sonst denkt er, ihr spielt!', 4.6);
-    this.d = { x: h.x, y: h.y, z: h.z, h: h.h, v: 0, f: 0 }; this.o = { ...HUNDE[4], s: 1.1 }; this.phase = 'frei'; this.kurs = h.h; this.takt = 0; this.mued = 0; this.pos = new THREE.Vector3(h.x, h.y, h.z); this.taste(this.pos, 1.9, 'Bruno an die Leine nehmen', () => this.fangen(), () => this.phase === 'frei' && this.d.v < 2.6); this.ton('bark', h, .8); return true;
+    this.d = { x: h.x, y: h.y, z: h.z, h: h.h, v: 0, f: 0 }; this.o = { ...HUNDE[4], s: 1.1 }; this.phase = 'frei'; this.kurs = h.h; this.takt = 0; this.mued = 0; this.pos = new THREE.Vector3(h.x, h.y, h.z); this.taste(this.pos, 1.9, 'Bruno an die Leine nehmen', () => this.fangen(), () => this.phase === 'frei' && !(this.scheu > 0)); this.ton('bark', h, .8); return true;
   }
   fangen() { this.phase = 'leine'; this.greif(); this.ton('bark', this.d, .7, 1.2); this.p.wirbel('herz', this.d, 5, ['#ff5a6a', '#ff8fa0'], { h: .7, g: -.05 }); }
   update(dt) {
     if (this.aus) return; const d = this.d, s = this.spieler, a = weit(d, s), D = this.p.dinge, z = this.p.zeit; let sitz = false;
     if (this.phase === 'frei') {
-      this.takt -= dt; if (this.scheu > 0) this.scheu -= dt; if (a < 7 && this.tempo > 3.1 && !(this.scheu > 0)) { this.scheu = 1.3; this.mued++; this.takt = 0; if (this.p.rnd() < .6) this.ton('bark', d, .7, 1.1); }
+      this.takt -= dt; if (this.scheu > 0) this.scheu -= dt; if (!(this.scheu > 0) && (a < 9 && this.tempo > 4.8 || a < 4 && this.tempo > 2.6)) { this.scheu = 1.3; this.mued++; this.takt = 0; if (this.p.rnd() < .6) this.ton('bark', d, .7, 1.1); }
       if (this.takt <= 0) { this.takt = this.scheu > 0 ? .3 : 1.1 + this.p.rnd() * 1.6; const f = this.frau.pos; this.kurs = this.scheu > 0 ? this.flucht(d, s) : weit(d, f) > 30 ? hin(d, f) : this.flucht(d, { x: d.x + Math.sin(d.h) + (this.p.rnd() - .5) * 3, z: d.z + Math.cos(d.h) + (this.p.rnd() - .5) * 3 }); }
-      const neu = a < 6.5 && !(this.scheu > 0) && this.tempo < 3.1; this.lauf(d, neu ? hin(d, s) : this.kurs + Math.sin(z * 2.3) * .35, neu ? 0 : this.scheu > 0 ? 6 - Math.min(2.4, this.mued * .5) : 2.3, dt); sitz = neu && d.v < .2; if (sitz && !this.sass) { this.sass = 1; this.ton('squeak', d, .3, 1.6); }
+      const neu = a < 11 && !(this.scheu > 0) && this.tempo < 2.6; this.lauf(d, neu ? hin(d, s) : this.kurs + Math.sin(z * 2.3) * .35, neu ? (a > 1.5 ? 1.7 : 0) : this.scheu > 0 ? 6 - Math.min(2.4, this.mued * .5) : 2.3, dt); sitz = neu && d.v < .3; if (sitz && !this.sass) { this.sass = 1; this.ton('squeak', d, .3, 1.6); }
       this.marke('h', { x: d.x, y: d.y + 1, z: d.z }, 'Bruno', 'herz'); this.marke('f');
     } else {
       const P = this.ctx.player, zx = s.x + Math.sin(P.heading) * 1.1 + Math.cos(P.heading) * .5, zz = s.z + Math.cos(P.heading) * 1.1 - Math.sin(P.heading) * .5, l = Math.hypot(zx - d.x, zz - d.z); this.lauf(d, l > .25 ? hin(d, { x: zx, z: zz }) : P.heading, l > .35 ? Math.min(8.5, l * 3.2) : 0, dt, 10); if (l > 9) { d.x = zx; d.z = zz; } sitz = d.v < .1; D.leine(s.x + Math.cos(P.heading) * .25, s.y + .95, s.z - Math.sin(P.heading) * .25, d.x - Math.sin(d.h) * .25, d.y + .52, d.z - Math.cos(d.h) * .25, .14);
@@ -212,7 +212,7 @@ export class Ereignisse {
   stelle(s, min, max, o = {}) {
     const { netz, rnd, ctx } = this.p, w = ctx.world, yaw = ctx.cam?.yaw ?? ctx.player.heading; let K = netz.kanten(s.x, s.z, max + 6).filter((e) => (!o.klassen || o.klassen.includes(e.c)) && (!o.lang || e.len >= o.lang) && (!o.strasse || netz.auto(e) && !e.br && !e.tu)); if (o.platz) { const b = K.filter((e) => e.c === 5 || e.c === 4 || e.w > 5 && e.c > 3); if (b.length) K = b; } if (!K.length) return null; if (o.klassen) K.sort((a, b) => o.klassen.indexOf(a.c) - o.klassen.indexOf(b.c)); const G = K.reduce((a, e) => a + Math.min(e.len, 60), 0);
     for (let i = 0; i < 70; i++) { let e = K[0]; let r = rnd() * G; for (const q of K) if ((r -= Math.min(q.len, 60)) <= 0) { e = q; break; } const S = 1 + rnd() * Math.max(0, e.len - 2), off = o.strasse ? 0 : o.rand && !netz.spuren(e).fest ? (rnd() < .5 ? 1 : -1) * netz.spuren(e).max : netz.versatz(e, 1, rnd); netz.punkt(e, S, off, T); const { x, z, h } = T, d = Math.hypot(x - s.x, z - s.z); if (d < min || d > max || this.p.gesperrt(x, z) || Math.hypot(x - 112, z + 6) < 28) continue; if (i < 40 && Math.cos(hin(s, T) - yaw) < .35) continue;
-      const g = w.ground(x, z, (T.y ?? s.y) + .6, .6); if (g.kind === 'building' || Math.abs(g.y - s.y) > 4 || w.waterDepth(x, z) > .02 || w.collideCircle(x, z, o.frei ?? .5, g.y + .05, 1.6, .45).hit) continue; return { e, s: S, off, x, z, h, y: g.y }; } return null;
+      const g = w.ground(x, z, (T.y ?? s.y) + .6, .6); if (g.kind === 'building' || Math.abs(g.y - s.y) > 4 || w.waterDepth(x, z) > .02 || w.collideCircle(x, z, o.frei ?? .5, g.y + .05, 1.6, .45).hit) continue; if (i < 45) { const l = Math.hypot(x - s.x, z - s.z), r = w.raycast({ x: s.x, y: s.y + 1.3, z: s.z }, { x: (x - s.x) / l, y: (g.y - s.y) / l, z: (z - s.z) / l }, l - .8); if (r) continue; } return { e, s: S, off, x, z, h, y: g.y }; } return null;
   }
   darf(A) { const c = this.p.ctx, h = c.sky?.hour ?? 14; if (A.trocken && (this.p.nass || h < 8 || h > 21.5)) return false; if ((A === Panne || A === Weg || A === Melonen || A === Dieb) && (h < 6.5 || h > 22)) return false; return !A.geht || A.geht(this); }
   /** Ereignis starten (id oder zufällig) */

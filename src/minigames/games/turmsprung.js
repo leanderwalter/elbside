@@ -30,7 +30,7 @@ export default {
   desc: { de: 'Mit Käthes Tischtüchern vom Turm der Schlosskirche: durch die Wäscheleinen der Schlossstraße, über den Bratwurst-Aufwind und mit dem Schirm auf den Markt. Drei Sprünge, der letzte zählt doppelt.' },
   how: [{ keys: 'W', de: 'Anlauf, im Flug: Sturz und Tempo' }, { keys: 'S', de: 'Hochziehen, am Schirm: bremsen' }, { keys: 'A D', de: 'Lenken' }, { keys: 'Leertaste', de: 'Abspringen, dann Schirm auf. Je später, desto mehr Punkte' }],
   place: { x: -396.5, z: -17.2, heading: 1.2 }, radius: 3, hour: 17.4, weather: 'clear', countdown: false,
-  score: { unit: { de: 'Punkte' }, better: 'high', medals: [9000, 17000, 26000] },
+  score: { unit: { de: 'Punkte' }, better: 'high', medals: [15000, 24500, 31500] },
 
   async load(g) {
     const { ctx } = g, s = g.s; await g.world.loadAround(-200, 5, 460);
@@ -179,7 +179,7 @@ function weiter(g) {
   const s = g.s, { ctx } = g; phase(g, 'warte'); if (s.nr >= 2 || s.nurEiner) { const p = g.points * (s.nurEiner ? 4 : 1), b = s.beste < 1e8 ? (s.beste < 1 ? Math.round(s.beste * 100) + ' cm' : s.beste.toFixed(1).replace('.', ',') + ' m') : null; g.finish(p, { text: { de: `Wäsche: ${s.waescheAlle} Teile · längste Kette x${s.besteF}${b ? ` · beste Landung: ${b}` : ''}. ${p >= this_medals[2] ? 'Käthe hängt dein Foto neben die Preistafel.' : p >= this_medals[0] ? 'Käthe sagt: Bügeln musst du selber.' : 'Käthe sagt: Erst mal eine Bratwurst.'}` } }); return; }
   Promise.resolve(ctx.ui.fade(true, 220)).then(() => { if (!g.running) return ctx.ui.fade(false, 100); aufstellen(g, s.nr + 1); ansage(g); return ctx.ui.fade(false, 300); });
 }
-const this_medals = [9000, 17000, 26000];
+const this_medals = [15000, 24500, 31500];
 
 /** Taubenschwarm quert die Straße, sobald man kommt */
 function taubenflug(g, dt) { const s = g.s, f = s.f; for (const t of s.tauben) { if (t.t < 0 && f.x > t.x - 34 && f.x < t.x) { t.t = 0; g.sound('quack', { vol: .3, rate: 1.8 }); g.sound('whoosh', { vol: .4, rate: 1.6 }); } if (t.t >= 0) { t.t += dt; t.uj = t.u - Math.sign(t.u) * t.t * 6.5; const m = gasse(t.x), X = m.x + m.nx * t.uj, Z = m.z + m.nz * t.uj, Y = g.world.height(m.x, m.z) + 6 + t.t * 1.2; t.X = X; t.Y = Y; t.Z = Z; if (!t.hit && Math.hypot(f.x - X, f.z - Z) < 2 && Math.abs(f.y - Y) < 1.7) { t.hit = true; s.blind = .4; f.v *= .85; wackel(g, .3); g.sound('laugh', { vol: .3 }); s.kette = Math.max(0, s.kette - 3); s.A.zahl('Taube hat Vorflug!', s.v1.set(f.x, f.y + 1, f.z), '#ffb0a0'); s.T.stoss(f.x, f.y, f.z, 40, { farben: ['#e8ecf0', '#a9afb8', '#ffffff'], v: 5, vx: f.vx * .4, vz: f.vz * .4, g: 1, luft: 2.5, gr: .16, dauer: 1.8 }); } } } }

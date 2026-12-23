@@ -1,6 +1,7 @@
 // Kulisse fürs Steinhüpfen: Steine, Podest, Kabeltrommel, Lastkahn mit Heckwellen, Tonne, Rettungsring, Entfernungstafeln, SUP.
 import * as THREE from 'three';
-import { mesh, teile, tafel, boje } from './rudern-fx.js';
+import { mesh, tafel, boje } from './rudern-fx.js';
+import { KAHN, welle } from './steine-welt.js';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const zufall = (s) => () => (s = s * 16807 % 2147483647) / 2147483647;
 /** knubbeliger Körper: Einheitskugel, gestaucht und verbeult */
@@ -23,7 +24,6 @@ export function trommel() { const h = '#b08a5a', l = [[new THREE.CylinderGeometr
 export function stuhl() { const s = '#4d5a60', l = [[new THREE.BoxGeometry(.5, .035, .44).translate(0, .43, 0), '#2f8f8a'], [new THREE.BoxGeometry(.5, .42, .03).rotateX(.18).translate(0, .75, .27), '#2f8f8a']]; for (const x of [-.24, .24]) l.push([new THREE.CylinderGeometry(.014, .014, .74, 6).rotateX(.6).translate(x, .3, 0), s], [new THREE.CylinderGeometry(.014, .014, .74, 6).rotateX(-.6).translate(x, .3, 0), s], [new THREE.CylinderGeometry(.014, .014, .62, 6).rotateX(.18).translate(x, .7, .26), s]); return mesh(l); }
 
 /** Lastkahn: Bug -z, 58 x 8,6 m, Decksplatte bei DECK über Wasser */
-export const KAHN = { l: 58, b: 8.6, deck: .62, haus: [17, 25.5, 2.9, 4.2] }; // haus: z0, z1, halbe Breite, Höhe
 export function kahn(name) {
   const { l: L, b: B, deck: D } = KAHN, H = L / 2, w = B / 2, s = new THREE.Shape(); s.moveTo(-w, H); s.lineTo(w, H); s.lineTo(w, -H + 7); s.quadraticCurveTo(w * .95, -H + 1.2, 0, -H); s.quadraticCurveTo(-w * .95, -H + 1.2, -w, -H + 7); s.closePath();
   const platte = (d, y, k) => { const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 10 }); g.rotateX(Math.PI / 2); g.scale(k, 1, k); g.translate(0, y, 0); return g; }; // Form (x,y) -> (x,z)
@@ -33,15 +33,12 @@ export function kahn(name) {
   const G = new THREE.Group(); G.add(mesh(l)); for (const x of [-1, 1]) { const t = tafel(name, 6.5, .75, { grund: '#27394a', farbe: '#f3ead6', gross: .78 }); t.rotation.y = x * Math.PI / 2; t.position.set(x * (w + .012), .1, -13); G.add(t); }
   G.add(wellen()); return G;
 }
-/** Wellen des Kahns, im Bezug zum Kahn: {h, sx, sz} örtlich. lx quer, lz längs (Bug -z) */
-const FRONT = [[0, .25], [3.3, .21], [6.4, .15]];
-export function welle(lx, lz, o) { const q = Math.abs(lx), b = lz + KAHN.l / 2; o.h = o.sx = o.sz = 0; if (b < 0 || b > 120 || q < KAHN.b / 2) return o; const sg = Math.sign(lx); for (const [d, A] of FRONT) { const D = 3.4 + b * .52 - d, u = (q - D) / .95; if (u * u > 9 || D < 4.3) continue; const h = A * Math.exp(-u * u) * Math.exp(-(D - 4.3) / 42) * clamp((D - 4.3) / 2.5, 0, 1), s = -2 * u / .95 * h; o.h += h; o.sx += s * sg; o.sz += -s * .52; } return o; }
+const FRONT = [0, 3.3, 6.4];
 function wellen() {
-  const pos = [], idx = [], al = [], NB = 60, NQ = 9, G = new THREE.Group(), fp = [], fi = [], fa = []; for (const sg of [-1, 1]) for (const [d] of FRONT) { const b0 = pos.length / 3; for (let i = 0; i <= NB; i++) { const b = (4.3 - 3.4 + d) / .52 + i * 1.6, D = 3.4 + b * .52 - d, lz = b - KAHN.l / 2, f = Math.exp(-(D - 4.3) / 42) * clamp((D - 4.3) / 2.5, 0, 1) * clamp((NB - i) / 12, 0, 1); for (let k = 0; k < NQ; k++) { const u = (k / (NQ - 1) * 2 - 1) * 1.9, q = D + u * .95; const o = welle(sg * q, lz, {}); pos.push(sg * q, o.h, lz); al.push(clamp(1.25 - Math.abs(u) / 1.9 * 1.25, 0, 1) * Math.min(1, f * 1.5)); } const kb = fp.length / 3; const o = welle(sg * (D + .12), lz, {}); fp.push(sg * (D - .1), o.h + .02, lz, sg * (D + .24), o.h + .015, lz); fa.push(f * .55 * (.4 + .6 * Math.abs(Math.sin(i * 1.7 + d))), 0); if (i < NB) fi.push(kb, kb + 1, kb + 2, kb + 1, kb + 3, kb + 2); } for (let i = 0; i < NB; i++) for (let k = 0; k < NQ - 1; k++) { const a = b0 + i * NQ + k; idx.push(a, a + 1, a + NQ, a + 1, a + NQ + 1, a + NQ); } }
+  const pos = [], idx = [], al = [], NB = 60, NQ = 9, G = new THREE.Group(), fp = [], fi = [], fa = []; for (const sg of [-1, 1]) for (const d of FRONT) { const b0 = pos.length / 3; for (let i = 0; i <= NB; i++) { const b = (4.3 - 3.4 + d) / .52 + i * 1.6, D = 3.4 + b * .52 - d, lz = b - KAHN.l / 2, f = Math.exp(-(D - 4.3) / 42) * clamp((D - 4.3) / 2.5, 0, 1) * clamp((NB - i) / 12, 0, 1); for (let k = 0; k < NQ; k++) { const u = (k / (NQ - 1) * 2 - 1) * 1.9, q = D + u * .95; const o = welle(sg * q, lz, {}); pos.push(sg * q, o.h, lz); al.push(clamp(1.25 - Math.abs(u) / 1.9 * 1.25, 0, 1) * Math.min(1, f * 1.5)); } const kb = fp.length / 3; const o = welle(sg * (D + .12), lz, {}); fp.push(sg * (D - .1), o.h + .02, lz, sg * (D + .24), o.h + .015, lz); fa.push(f * .55 * (.4 + .6 * Math.abs(Math.sin(i * 1.7 + d))), 0); if (i < NB) fi.push(kb, kb + 1, kb + 2, kb + 1, kb + 3, kb + 2); } for (let i = 0; i < NB; i++) for (let k = 0; k < NQ - 1; k++) { const a = b0 + i * NQ + k; idx.push(a, a + 1, a + NQ, a + 1, a + NQ + 1, a + NQ); } }
   const bau = (p, a, ix, m) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(a.flatMap((v) => [1, 1, 1, v]), 4)); g.setIndex(ix); g.computeVertexNormals(); const n = g.attributes.normal; for (let i = 0; i < n.count; i++) if (n.getY(i) < 0) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); const q = new THREE.Mesh(g, m); q.userData.eigen = true; q.frustumCulled = false; G.add(q); return q; };
   const w = bau(pos, al, idx, new THREE.MeshStandardMaterial({ color: '#6c776c', roughness: .16, transparent: true, vertexColors: true, depthWrite: false, side: THREE.DoubleSide, opacity: .82, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 })), f = bau(fp, fa, fi, new THREE.MeshBasicMaterial({ color: '#eef3f0', transparent: true, vertexColors: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -12 })); w.renderOrder = 1; f.renderOrder = 2; w.receiveShadow = true; return G;
 }
 export function rettungsring() { const l = [[new THREE.TorusGeometry(.75, .16, 12, 32).rotateX(Math.PI / 2), '#f0642e']]; for (let i = 0; i < 4; i++) l.push([new THREE.TorusGeometry(.75, .172, 12, 5, .42).rotateX(Math.PI / 2).rotateY(i * Math.PI / 2), '#f7f3e8']); return mesh(l); }
 export function weitentafel(m) { const G = new THREE.Group(), b = boje('#e8b43a', false); b.scale.setScalar(.55); const t = tafel(m + ' m', 1.5, .72, { grund: '#f3ead6', farbe: '#b5392b', rand: '#b5392b', doppelt: true }); t.position.y = 1.35; G.add(b, t); return G; }
 export function sup() { return mesh([[new THREE.CapsuleGeometry(.38, 2.5, 6, 14).rotateX(Math.PI / 2).scale(1, .2, 1).translate(0, .06, 0), '#e86a92'], [new THREE.BoxGeometry(.5, .012, 1.2).translate(0, .142, .1), '#f7dbe4']]); }
-export { teile };

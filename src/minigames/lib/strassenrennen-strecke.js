@@ -8,6 +8,8 @@ export const START = [-296, 214];
 // Notlösung, falls das Straßennetz den Kurs nicht mehr hergibt
 const NOT = [-560, -55, -574, 0, -556, 80, -520, 125, -450, 160, -300, 212, -180, 258, -88, 298, 28, 304, 92, 352, 140, 374, 220, 402, 420, 464, 480, 458, 640, 396, 780, 344, 804, 315, 812, 278, 800, 262, 700, 215, 620, 190, 636, 145, 652, 112, 560, 52, 480, -4, 462, -24, 380, -58, 335, -78, 325, -100, 250, -165, 160, -240, 90, -292, 75, -304, 0, -306, -85, -300, -110, -345, -168, -450, -200, -438, -262, -408, -285, -370, -310, -300, -335, -262, -400, -232, -500, -205, -535, -172, -552, -100];
 
+/** Dinge, die fürs Rennen weggeräumt werden oder nur zufällig da sind: engen die Bahn nicht ein */
+export const BEWEGLICH = new Set(['tree', 'pole', 'furniture', 'vehicle', 'hedge', 'fence', 'bach', 'train', 'barrier', 'stand', 'hut']);
 /** Weg über das Netz ohne Rücksicht auf Einbahnstraßen (die Strecke ist gesperrt) */
 function linie(R) {
   const ok = (e) => e.c <= 6, node = ([x, z]) => { let b = -1, m = 1e9; R.adj.forEach((l, i) => { if (!l.some((q) => ok(q.e))) return; const n = R.node(i), d = Math.hypot(n.x - x, n.z - z); if (d < m) { m = d; b = i; } }); return m < 90 ? b : -1; };
@@ -46,10 +48,11 @@ export class Strecke {
     const { n, world: W } = this, L = new Float64Array(n).fill(max), R = new Float64Array(n).fill(max), o = { x: 0, y: 0, z: 0 }, d = { x: 0, y: 0, z: 0 };
     for (let i = 0; i < n; i++) {
       const x = this.x[i], z = this.z[i], y = W.height(x, z), rx = -this.tz[i], rz = this.tx[i], rd = W.roads.nearest(x, z, 14, (e) => e.c <= 6); this.bahn[i] = rd ? Math.max(5.5, rd.edge.w) / 2 : 2.75;
-      for (const s of [1, -1]) for (const v of [-.35, 0, .35]) { let ax = rx * s + this.tx[i] * v, az = rz * s + this.tz[i] * v; const l = Math.hypot(ax, az); d.x = ax / l; d.z = az / l; o.x = x; o.z = z; o.y = y + .7; const h = W.raycast(o, d, 12, { noTerrain: true }); if (h && h.collider?.kind !== 'bridge') { const w = h.dist / l - .7; if (s > 0) R[i] = Math.min(R[i], w); else L[i] = Math.min(L[i], w); } }
+      if (i % 2 === 0) for (const s of [1, -1]) for (const v of [-.4, 0, .4]) { let ax = rx * s + this.tx[i] * v, az = rz * s + this.tz[i] * v; const l = Math.hypot(ax, az); d.x = ax / l; d.z = az / l; o.x = x; o.z = z; o.y = y + .7; let t = 0, h = null; for (let q = 0; q < 5 && t < max + 3; q++) { h = W.raycast(o, d, max + 3.5 - t, { noTerrain: true }); if (!h || !BEWEGLICH.has(h.kind)) break; t += h.dist + .06; o.x = x + d.x * t; o.z = z + d.z * t; h = null; } if (h && h.kind !== 'bridge') { const w = (h.dist + t) / l - .7; if (s > 0) R[i] = Math.min(R[i], w); else L[i] = Math.min(L[i], w); } }
       const lvl = W.waterLevel?.(x + rx * max, z + rz * max), lv2 = W.waterLevel?.(x - rx * max, z - rz * max); if (lvl != null) R[i] = Math.min(R[i], min); if (lv2 != null) L[i] = Math.min(L[i], min);
       if (hindernis) for (const q of hindernis(x, z, max + 1.5) ?? []) { const ex = q.x - x, ez = q.z - z, a = ex * this.tx[i] + ez * this.tz[i], e = ex * rx + ez * rz; if (Math.abs(a) > 2.2) continue; if (e > 1.2) R[i] = Math.min(R[i], e - q.r - .5); else if (e < -1.2) L[i] = Math.min(L[i], -e - q.r - .5); }
     }
+    for (let i = 1; i < n; i += 2) { const a = i - 1, b = (i + 1) % n; L[i] = Math.min(L[i], L[a], L[b]); R[i] = Math.min(R[i], R[a], R[b]); }
     // Engstellen weich einleiten: gleitendes Minimum, dann glätten
     for (const [A, out] of [[L, this.l], [R, this.r]]) { const M = new Float64Array(n), w = 6; for (let i = 0; i < n; i++) { let m = 1e9; for (let j = -w; j <= w; j++) m = Math.min(m, A[(i + j + n) % n] + Math.max(0, Math.abs(j) - 2) * .22); M[i] = Math.max(min, m); } const S = weich(M, 3); for (let i = 0; i < n; i++) out[i] = Math.min(S[i], Math.max(min, A[i] + .2)); }
     // enge Innenkurven: Rand darf nicht hinter den Krümmungsmittelpunkt laufen

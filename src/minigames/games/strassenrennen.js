@@ -3,7 +3,7 @@
 // Teile: lib/strassenrennen-strecke.js (Kurs, Ideallinie), -rechnung.js (Fahrgefühl, Gegner), -kulisse.js (Aufbauten, Publikum), -anzeige.js (Bild).
 // Ergebnis: finish(zeit, { platz, tetzlaff: besiegt?, text }). In der Geschichte (opt.story) zählt nur eins: vor Tetzlaff ankommen, sonst fail.
 import * as THREE from 'three';
-import { Strecke, wrap } from '../lib/strassenrennen-strecke.js';
+import { Strecke, wrap, BEWEGLICH } from '../lib/strassenrennen-strecke.js';
 import { Rennen, WAGEN, FAHRER, PLATZ } from '../lib/strassenrennen-rechnung.js';
 import { Kulisse, TORE, schwan, farbig, kasten, rohr, fase, mergeGeometries } from '../lib/strassenrennen-kulisse.js';
 import { Anzeige, zeit } from '../lib/strassenrennen-anzeige.js';
@@ -22,7 +22,7 @@ export default {
   id: 'strassenrennen', cat: 'strasse', name: { de: 'Großer Preis vom Wall' },
   desc: { de: 'Zwei Runden um die Altstadt gegen Tetzlaff, eine Lieferfahrerin und einen Rentner, der um vier zum Kaffee muss. Die Straße ist gesperrt, das Tempolimit auch.' },
   how: [{ keys: 'W / S', de: 'Gas und Bremse' }, { keys: 'A / D', de: 'Lenken' }, { keys: 'Leertaste', de: 'In der Kurve halten: Drift. Loslassen: Schub' }, { keys: 'Shift', de: 'Schubleiste zünden. Füllt sich durch Windschatten, Drift und knappes Vorbeifahren' }, { keys: 'F', de: 'Zurück auf die Straße' }, { keys: 'C / Q / H', de: 'Kamera, Rückblick, Hupe' }],
-  place: { x: -301.6, z: 201.5, heading: -2.8 }, radius: 3.2,
+  place: { x: -292.8, z: 204, heading: 2.8 }, radius: 3.2,
   score: { unit: 's', better: 'low', medals: [174, 157, 147], fmt: zeit },
   hour: 17.6, weather: 'clear', countdown: false,
 
@@ -34,8 +34,8 @@ export default {
     const merk = ctx.save.get('strassenrennen', {}); s.merk = merk; s.i = clamp(merk.wagen ?? 0, 0, WAGEN.length - 1); s.wette = 0; s.geistAn = !!merk.geist;
     s.phase = 'laden'; s.t = 0; s.cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), yaw: 0, fov: 60, art: merk.kamera ?? 0, stoss: 0 }; s.bilder = []; s.farbe = new THREE.Color();
     // Feld: Gegner stehen schon da, dein Wagen kommt mit der Wahl
-    s.R = new Rennen(S, { wagen: WAGEN[s.i], runden: RUNDEN, zufall: () => g.rnd() });
-    s.R.g.forEach((c, i) => { s.bilder[i] = new Wagenbild(g, c.f.typ, c.f.farbe, c, 3 + i * 5); if (c.f.id === 'kevin' && s.bilder[i].v) s.bilder[i].v.blink = 1; }); eigener(g);
+    s.R = new Rennen(S, { wagen: WAGEN[s.i], runden: RUNDEN, zufall: () => g.rnd(), leicht: g.opt.story ? Math.min(.06, (merk.pleiten ?? 0) * .02) : 0 }); // in der Geschichte wird Tetzlaff nach jeder Pleite etwas milder
+    s.R._rang(); s.R.g.forEach((c, i) => { s.bilder[i] = new Wagenbild(g, c.f.typ, c.f.farbe, c, 3 + i * 5); if (c.f.id === 'kevin' && s.bilder[i].v) s.bilder[i].v.blink = 1; }); eigener(g);
     // Leute mit Aufgabe: Käthe schwenkt die Zielflagge, Bolle steht am Kreisel und isst
     const setz = (o, w, seite, ab, anim) => { const p = s.K.rand(w, seite, ab), f = g.person(o); f.object3d.position.set(p.x, g.y(p.x, p.z), p.z); f.object3d.rotation.y = p.h + (seite > 0 ? Math.PI / 2 : -Math.PI / 2) + (o.dreh ?? 0); f.play?.(anim); return { f, s: w }; };
     s.leute = [setz({ seed: 11, outfit: 'oma', female: true, age: 78, dreh: .5 }, 3.4, -1, .95, 'wave'), setz({ seed: 66, outfit: 'polizei', dreh: .3 }, 1256, 1, 1.5, 'wave')]; s.leute[0].f.hold?.(flagge(), 'right');
@@ -56,7 +56,7 @@ export default {
     else if (s.phase === 'vor') { const n = Math.floor(s.t / 1.55); if (n !== s.vn) { s.vn = n; if (n < 5) { const f = FAHRER[4 - n]; A.vor(f); g.sound('whoosh', { vol: .35 }); if (f.id === 'herbert') g.sound('horn_trabant', { vol: .3 }); } } if (n >= 5 || s.t > .3 && (I.pressed('enter') || I.pressed('jump') || I.pressed('use'))) { A.vor(null); phase(g, 'ampel'); } feldstellen(g, dt); }
     else if (s.phase === 'ampel') ampel(g, dt);
     else if (s.phase === 'rennen' || s.phase === 'ziel') rennen(g, dt);
-    const p = R.p; s.K.update(dt, p.x, s.py ?? 6, p.z);
+    if ((s.schildT = (s.schildT ?? 0) - dt) < 0) { s.schildT = .4; schilderweg(g); } const p = R.p; s.K.update(dt, p.x, s.py ?? 6, p.z);
   },
 
   stop(g) { const s = g.s; if (s.verdeckt) for (const f of s.verdeckt.reverse()) try { f(); } catch (e) { console.error(e); } s.verdeckt = null; ruhe(g, false); },
@@ -84,7 +84,7 @@ function ampel(g, dt) {
   A.start(true, s.rpm, s.rpm > .93 ? 'Zu viel! Gleich qualmt es.' : s.rpm > .66 && s.rpm < .84 ? 'Genau so. Halten!' : 'Gas antippen und die Drehzahl im grünen Feld halten');
   const n = Math.min(5, Math.floor(Math.max(0, s.t - .35) / .55)); if (n > s.lampen) { s.lampen = n; s.K.ampel(n); g.sound('count', { rate: .9 + n * .02 }); s.cam.stoss = .12; }
   if (s.heiss > .3 && Math.random() < dt * 30) for (const q of s.bilder[5].reifen(R.p)) fx(g)?.smoke?.(q.x, q.y + .1, q.z, -Math.sin(R.p.h) * -3, -Math.cos(R.p.h) * -3, .9);
-  if (s.motor) { s.motor.setRpm?.(s.rpm); s.motor.setLoad?.(gas); } for (const c of R.g) c.gas = c.wach ? .3 + .3 * Math.sin(s.t * 6 + c.i) : 0; s.bilder.forEach((b, i) => { b.drehzahl = i === 5 ? s.rpm : .25 + .25 * Math.abs(Math.sin(s.t * (2 + i * .3) + i)); }); feldstellen(g, dt);
+  if (s.motor) { s.motor.setRpm?.(s.rpm); s.motor.setLoad?.(gas); } for (const c of R.g) c.gas = c.wach ? .3 + .3 * Math.sin(s.t * 6 + c.i) : 0; s.bilder.forEach((b, i) => { b.drehzahl = i === 5 ? s.rpm : .25 + .25 * Math.abs(Math.sin(s.t * (2 + i * .3) + i)); }); feldstellen(g, dt); anzeigen(g, dt);
   if (s.t > s.gruen) { const r = s.rpm, art = r > .66 && r < .84 ? 'traum' : r > .93 ? 'verheizt' : r > .5 ? 'gut' : 'normal'; s.K.ampel(5, true); g.sound('go'); g.sound('cheer', { vol: .8 }); A.start(false); A.ruf('LOS!', 'g', 900); if (art === 'traum') { A.ruf('Traumstart!', 'gruen'); g.sound('sparkle'); g.sound('whoosh', { vol: .8 }); s.cam.stoss = .5; } else if (art === 'verheizt') A.ruf('Reifen verheizt!', 'rot'); R.start(art); s.rec = []; s.recT = 0; s.zt = 0; s.zeiten = []; s.torN = 0; phase(g, 'rennen'); setTimeout(() => g.running && s.K.ampel(0), 2600); s.funkT = 5; }
 }
 
@@ -95,10 +95,11 @@ function rennen(g, dt) {
   const vor = R.rang ? new Map(R.g.map((c) => [c, c.platz < p.platz])) : null; martin(g, dt); R.schritt(dt, e); for (const q of R.ev) ereignis(g, q); R.ev.length = 0; if (R.p.fertig == null && vor) for (const c of R.g) { const v = c.platz < p.platz; if (v !== vor.get(c)) ueberholt(g, c, v); }
   // Bilder der Wagen, Höhe, Räder, Funken, Rauch
   for (const b of s.bilder) b.setz(dt, s.hoehe); s.py = s.bilder[5].y; ctx.player.pos.set(p.x, s.py, p.z); K.hutstoss(R.alle, dt, (q, c) => { if (c.ich || Math.hypot(c.x - p.x, c.z - p.z) < 40) g.sound('pop', { pos: { x: q.x, y: q.y, z: q.z }, vol: .7, rate: .7 }); if (c.ich) { s.huete = (s.huete ?? 0) + 1; if (s.huete === 5) A.ruf('Fünf Hüte. Sauber geräumt.', 'k'); } });
-  effekte(g, dt, F); toene(g, dt); schildernamen(g); A.update(ctx.time.real ?? dt, R, { taste: typeof I.label('sprint') === 'string' ? I.label('sprint') : 'Shift', geist: s.geist && s.geistAn ? s.geist : null });
+  effekte(g, dt, F); toene(g, dt); schildernamen(g); anzeigen(g, dt);
   if (s.phase === 'rennen') { s.zt += dt; if (s.rec.length < 6000 && (s.recT -= dt) <= 0) { s.recT += .1; s.rec.push(Math.round(p.x * 10), Math.round(p.z * 10), Math.round(p.h * 100)); } if (s.geist) s.geist.setz(R.t, s.hoehe, s.geistAn, p); torpruefung(g); hinweis(g, e); if (R.t > 420) g.fail({ de: 'Die Feuerwehr baut schon die Absperrung ab. Morgen wieder.' }); }
   else { s.zielT += dt; if (s.geist) s.geist.setz(0, s.hoehe, false, p); if ((s.zielN = (s.zielN ?? 0) - dt) < 0) { s.zielN = .4; tafel(g); } if (s.zielT > (s.kurz ? 2.2 : 8) || s.zielT > 1.6 && (I.pressed('enter') || I.pressed('jump') || I.pressed('use'))) abschluss(g); }
 }
+function anzeigen(g, dt) { const s = g.s, l = g.input.label('sprint'); s.A.update(g.ctx.time.real ?? dt, s.R, { taste: typeof l === 'string' ? l : 'Shift', geist: s.geist && s.geistAn ? s.geist : null }); }
 function hupe(g) { const s = g.s, p = s.R.p; g.sound(WAGEN[s.i].id === 'zweitakter' ? 'horn_trabant' : 'horn', { vol: .9 }); if (s.bilder[5].v) s.bilder[5].v.controls.horn = false; for (const c of s.R.g) { const a = c.prog - p.prog; if (a > 2 && a < 22 && c.f.id === 'kevin') { c.laune = .84; c.launeT = 1.2; funk(g, c, 'schreck'); } else if (a > 2 && a < 18 && c.f.id === 'herbert' && !s.taub) { s.taub = true; sag(g, c, 'Was? Ich hab das Hörgerät aus.'); } } }
 
 /** Zwischenzeiten an den Luftbögen und an der Ziellinie */
@@ -141,7 +142,7 @@ function ankunft(g) {
 function tafel(g) { const s = g.s, R = s.R, L = R.alle.map((c) => ({ name: c.ich ? 'Du' : c.name, ich: c.ich, t: R.schaetz(c), ca: c.fertig == null })).sort((a, b) => a.t - b.t || (a.ich ? -1 : 1)); if (s.zielT > .9) s.A.zielkarte({ titel: PLATZTEXT[s.platz - 1][0], text: PLATZTEXT[s.platz - 1][1], liste: L }); }
 function abschluss(g) {
   const s = g.s, p = s.R.p, ok = s.geschlagen; let text = PLATZTEXT[s.platz - 1].join('. ').replace('!.', '!'); if (s.wette && !g.opt.story) { g.ctx.save.addMoney(ok ? s.wette : -s.wette, 'wette'); text += ok ? ` Wette gewonnen: +${s.wette} €.` : ` Wette verloren: −${s.wette} €. Tetzlaff zählt laut mit.`; g.sound(ok ? 'cash' : 'fail'); }
-  if (s.dreher > 1) text += ` ${s.dreher} Dreher verursacht. Die Werkstatt dankt.`; const info = { platz: s.platz, tetzlaff: ok, wagen: WAGEN[s.i].id, text: { de: text } }; if (g.opt.story && !ok) g.fail({ de: 'Tetzlaff war vor dir im Ziel. Er bittet höflich um Revanche. Also: du bittest.' }); else g.finish(+p.fertig.toFixed(2), info);
+  if (s.dreher > 1) text += ` ${s.dreher} Dreher verursacht. Die Werkstatt dankt.`; const info = { platz: s.platz, tetzlaff: ok, wagen: WAGEN[s.i].id, text: { de: text } }; if (g.opt.story) { s.merk = { ...s.merk, pleiten: ok ? 0 : (s.merk.pleiten ?? 0) + 1 }; g.ctx.save.set('strassenrennen', s.merk); } if (g.opt.story && !ok) g.fail({ de: 'Tetzlaff war vor dir im Ziel. Er bittet höflich um Revanche. Also: du bittest.' }); else g.finish(+p.fertig.toFixed(2), info);
 }
 
 // --- Martin, der Schwan ---
@@ -238,17 +239,26 @@ function schildernamen(g) { const s = g.s, p = s.R.p, C = g.ctx.camera.position;
 function flagge() { const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'); for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) { x.fillStyle = (i + j) % 2 ? '#15161a' : '#f7f4ea'; x.fillRect(i * 16, j * 16, 16, 16); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const o = new THREE.Group(), s = new THREE.Mesh(new THREE.CylinderGeometry(.013, .013, 1, 6).translate(0, .35, 0), new THREE.MeshStandardMaterial({ color: '#8a6a3c' })), f = new THREE.Mesh(new THREE.PlaneGeometry(.62, .46).translate(.32, .6, 0), new THREE.MeshStandardMaterial({ map: t, side: THREE.DoubleSide, roughness: .9 })); o.add(s, f); return o; }
 
 // --- Welt vorbereiten: Verkehr weg, geparkte Autos weg, Bäume und Laternen aus der Bahn ---
-function strassenhoehe(ctx) { const W = ctx.world; return (x, z) => { const g = W.height(x, z), r = ctx.roads; if (typeof r?.height !== 'function') return g + .02; const h = r.height(x, z, g); return h == null || !Number.isFinite(h) ? g : Math.abs(h) < 1.2 && g > 1.5 ? g + Math.max(0, h) : h > g - .5 && h < g + 1.2 ? h : g; }; }
-function hindernisse(ctx) { return (x, z, r) => { const L = []; for (const c of ctx.world.near(x, z, r)) { if (c.ghost || c.walkable || c.kind === 'vehicle' || c.kind === 'tree' || c.y1 < ctx.world.height(x, z) + .4) continue; if (c.type === 'circle') L.push({ x: c.x, z: c.z, r: c.r }); else if (c.bb && c.bb[2] - c.bb[0] < 3 && c.bb[3] - c.bb[1] < 3) L.push({ x: (c.bb[0] + c.bb[2]) / 2, z: (c.bb[1] + c.bb[3]) / 2, r: Math.max(c.bb[2] - c.bb[0], c.bb[3] - c.bb[1]) / 2 }); } return L; }; }
+function strassenhoehe(ctx) { const W = ctx.world; return (x, z) => { const g = W.height(x, z), r = ctx.roads; if (typeof r?.height !== 'function') return g + .02; const h = r.height(x, z, g); return Number.isFinite(h) ? g + clamp(h, 0, 1.2) : g; }; }
+function hindernisse(ctx) { return (x, z, r) => { const L = []; for (const c of ctx.world.near(x, z, r)) { if (c.ghost || c.walkable || BEWEGLICH.has(c.kind) || c.y1 < ctx.world.height(x, z) + .4) continue; if (c.type === 'circle') L.push({ x: c.x, z: c.z, r: c.r }); else if (c.bb && c.bb[2] - c.bb[0] < 3 && c.bb[3] - c.bb[1] < 3) L.push({ x: (c.bb[0] + c.bb[2]) / 2, z: (c.bb[1] + c.bb[3]) / 2, r: Math.max(c.bb[2] - c.bb[0], c.bb[3] - c.bb[1]) / 2 }); } return L; }; }
 function ruhe(g, an) {
-  const { traffic, peds, vehicles, ui } = g.ctx, s = g.s; if (an) { s.dichte = { t: traffic?.density, p: peds?.density, park: vehicles?.parking?.on }; traffic?.setDensity?.(0); peds?.setDensity?.(0); if (vehicles?.parking) vehicles.parking.on = false; s.weg = []; for (const q of ['.els-karte', '.els-tacho', '.els-ort']) for (const e of g.ctx.uiRoot.querySelectorAll(q)) { s.weg.push([e, e.style.visibility]); e.style.visibility = 'hidden'; } }
+  const { traffic, peds, vehicles, ui } = g.ctx, s = g.s; if (an) { s.dichte = { t: traffic?.density, p: peds?.density, park: vehicles?.parking?.on }; traffic?.setDensity?.(0); peds?.setDensity?.(0); if (vehicles?.parking) vehicles.parking.on = false; s.weg = []; for (const q of ['.els-karte', '.els-tacho', '.els-ort', '.els-marken', '.els-ziel', '.els-prompts']) for (const e of g.ctx.uiRoot.querySelectorAll(q)) { s.weg.push([e, e.style.visibility]); e.style.visibility = 'hidden'; } }
   else { traffic?.setDensity?.(s.dichte?.t ?? 1); peds?.setDensity?.(s.dichte?.p ?? 1); if (vehicles?.parking) vehicles.parking.on = s.dichte?.park ?? true; for (const [e, v] of s.weg ?? []) e.style.visibility = v; s.weg = []; } void ui;
 }
 function raeumen(g, S) {
   const { ctx } = g, s = g.s, V = ctx.vegetation, U = ctx.furniture, off = s.verdeckt = [];
-  const auf = (x, z) => { const q = S.lage(x, z); return q.dist < 14 && q.d > -S.l[q.i] - 1.7 && q.d < S.r[q.i] + 1.7; };
-  if (typeof V?.clear === 'function') for (let i = 0; i < S.n; i += 3) { const r = (S.l[i] + S.r[i]) / 2 + 1.1, d = (S.r[i] - S.l[i]) / 2; const b = V.clear(S.x[i] - S.tz[i] * d, S.z[i] + S.tx[i] * d, r); if (typeof b === 'function') off.push(b); }
-  if (typeof U?.clear === 'function') for (let i = 0; i < S.n; i += 3) { const b = U.clear(S.x[i], S.z[i], Math.max(S.l[i], S.r[i]) + .8); if (typeof b === 'function') off.push(b); }
+  const auf = s.auf = (x, z, u = 1.7) => { const q = S.lage(x, z); return q.dist < 14 && q.d > -S.l[q.i] - u && q.d < S.r[q.i] + u; };
+  // Bäume einzeln herausnehmen: große Flächen würden das Gras ringsum mitsperren
+  if (typeof V?.clear === 'function' && V.each && V.T) { const B = new Set(); for (let i = 0; i < S.n; i += 3) V.each(S.x[i], S.z[i], 8.5, (k) => { if (auf(V.T.x[k], V.T.z[k])) B.add(k); }); for (const k of B) { const b = V.clear(V.T.x[k], V.T.z[k], .25); if (typeof b === 'function') off.push(b); } s.baeume = B.size; }
+  if (typeof U?.clear === 'function') for (let i = 0; i < S.n; i += 4) { const b = U.clear(S.x[i], S.z[i], Math.max(S.l[i], S.r[i]) + 1.5); if (typeof b === 'function') off.push(b); }
+  off.push(() => schilderZurueck(g)); schilderweg(g);
   for (const v of [...(ctx.vehicles?.list ?? [])]) { if (!v.pos || v === ctx.player?.vehicle || !auf(v.pos.x, v.pos.z)) continue; if (v.parked && v.slot) { const P = ctx.vehicles.parking, k = v.slot.key; v.slot.v = null; ctx.vehicles.remove(v); P?.slots?.delete(k); } else if (v.object3d?.visible) { v.object3d.visible = false; off.push(() => { v.object3d.visible = true; }); } }
 }
+/** Verkehrsschilder und Ampelmasten in der Bahn: stehen in den Straßenkacheln, die erst beim Fahren nachladen. Ihre Ecken werden versenkt und am Ende zurückgeholt. */
+function schilderweg(g) {
+  const s = g.s, R = g.ctx.roads; if (!R?.kacheln || !s.auf) return; s.kachel ??= new Map();
+  const senke = (m, P, W) => { const a = m?.geometry?.attributes?.position, o = m?.position; if (!a || !P.length) return; const A = a.array; let alt = null; for (let i = 0; i < A.length; i += 3) for (const p of P) { const dx = A[i] + o.x - p.x, dz = A[i + 2] + o.z - p.z; if (dx * dx + dz * dz > 1.2) continue; if (A[i + 1] + o.y > p.b + .28) { (alt ??= []).push(i + 1, A[i + 1]); A[i + 1] = p.b - 1 - o.y; } break; } if (alt) { a.needsUpdate = true; W.push([m, alt]); } };
+  for (const [T, k] of R.kacheln) { if (s.kachel.get(T)?.k === k) continue; const W = []; s.kachel.set(T, { k, W }); const P = (k.koerper ?? []).filter((c) => c.type === 'circle' && s.auf(c.x, c.z, .7)).map((c) => ({ x: c.x, z: c.z, b: g.world.height(c.x, c.z) })); if (!P.length) continue; s.schilder = (s.schilder ?? 0) + P.length; for (const m of k.teile ?? []) if (m.name === 'strassenbau' || m.name === 'schilder') senke(m, P, W); if (R.lampen) senke(R.lampen, P, W); }
+}
+function schilderZurueck(g) { const s = g.s; for (const { W } of s.kachel?.values() ?? []) for (const [m, alt] of W) { const a = m.geometry?.attributes?.position; if (!a?.array) continue; for (let i = 0; i < alt.length; i += 2) a.array[alt[i]] = alt[i + 1]; a.needsUpdate = true; } s.kachel = null; }
 void PLATZ;

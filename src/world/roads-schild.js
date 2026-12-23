@@ -79,8 +79,9 @@ export class Schilder {
     const net = this.b.net, uv = this.at.uv;
     for (const n of this.b.kach[T].n) {
       const kn = net.node(n), auto = kn.f.filter((a) => a.c <= 5 && !a.zufahrt); if (!auto.length) continue; const ampel = this.am.knoten.has(n), lo = Math.min(...auto.map((a) => a.c)), vor = auto.filter((a) => a.vorrang), stadt = auto.every((a) => a.e.v <= 60);
-      if (auto.length > 2 && vor.length) for (const a of auto) { if (a.e.ow && a.vor) continue; if (!a.vorrang) { if (a.c <= 4 && lo <= 2 || this.stopp.has(n) && a.c <= 4) this.zeichen(S, Ta, a, Math.max(1.5, a.trim - .5), true, ampel && !this.stopp.has(n) ? ['z205'] : this.stopp.has(n) ? ['z206'] : ['z205']); } else if (a.c <= 2 && zufall(n, a.i) < (a.c <= 1 ? .5 : .28)) this.zeichen(S, Ta, a, a.trim + 9, true, [a.c <= 1 ? 'z306' : 'z301']); }
-      for (const a of auto) { const rest = auto.filter((b) => b !== a); if (!rest.length) continue; const ein = !(a.e.ow && !a.vor), t = Math.max(3, a.trim + 2.5);
+      if (kn.kreis) { for (const a of auto) if (!a.kreis && !(a.e.ow && a.vor) && a.c <= 4) this.zeichen(S, Ta, a, Math.max(1.5, a.trim - .5), true, ['z205', 'z215']); }
+      else if (auto.length > 2 && vor.length) for (const a of auto) { if (a.e.ow && a.vor) continue; if (!a.vorrang) { if (a.c <= 4 && lo <= 2 || this.stopp.has(n) && a.c <= 4) this.zeichen(S, Ta, a, Math.max(1.5, a.trim - .5), true, ampel && !this.stopp.has(n) ? ['z205'] : this.stopp.has(n) ? ['z206'] : ['z205']); } else if (a.c <= 2 && zufall(n, a.i) < (a.c <= 1 ? .5 : .28)) this.zeichen(S, Ta, a, a.trim + 9, true, [a.c <= 1 ? 'z306' : 'z301']); }
+      for (const a of auto) { const rest = auto.filter((b) => b !== a); if (!rest.length || a.kreis) continue; const ein = !(a.e.ow && !a.vor), t = Math.max(3, a.trim + 2.5);
         if (a.e.ow && !a.vor && rest.some((b) => !b.e.ow || b.c > 1) && a.c >= 2 && auto.length > 2) this.zeichen(S, Ta, a, t, false, ['z267']);
         if (!ein) continue; const V = Math.max(...rest.map((b) => b.e.v)), breit = Math.min(...rest.map((b) => b.c));
         if (a.c === 4 && breit !== 4 && breit <= 3) this.zeichen(S, Ta, a, t, false, ['z325']); else if (a.c === 5 && breit <= 4) this.zeichen(S, Ta, a, t, false, ['z242']); else if (a.c === 3 && a.e.v === 30 && V >= 50 && breit <= 2) this.zeichen(S, Ta, a, t, false, ['zzone']);
