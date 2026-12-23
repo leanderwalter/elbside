@@ -3,16 +3,17 @@
 import * as THREE from 'three';
 import { plane } from '../lib/ausfahrt-strecke.js';
 import { STRECKE, ORT, SPRUCH, WER } from '../lib/wichteltour-daten.js';
-import { Regeln, flug } from '../lib/wichteltour-regeln.js';
+import { Regeln } from '../lib/wichteltour-regeln.js';
 import { stelle, HOCH, SCHLOT_DACH } from '../lib/wichteltour-aufbau.js';
 import { Bau, MATT, tuer, balkon, huette, bogen, sternGeo, schneemannGeo, paketGeos, PAPIER, schlitten, SCHLITTEN, stapel, fleckBild } from '../lib/wichteltour-bau.js';
 import { Hud } from '../lib/wichteltour-hud.js';
+import { BAUM } from '../../world/weihnachtsmarkt-plan.js';
 import { Wichtel, STUFEN } from '../lib/wichteltour-bot.js';
 
-const { PI, sin, cos, abs, min, max, hypot, atan2, exp, round, floor, random, sign } = Math, klemm = (v, a, b) => v < a ? a : v > b ? b : v, wickel = (a) => a - PI * 2 * round(a / PI / 2), zu = (r, dt) => 1 - exp(-r * dt), zuf = (a, b) => a + random() * (b - a), aus = (l) => l[random() * l.length | 0];
+const { PI, sin, cos, abs, min, max, hypot, atan2, exp, round, floor, random } = Math, klemm = (v, a, b) => v < a ? a : v > b ? b : v, wickel = (a) => a - PI * 2 * round(a / PI / 2), zu = (r, dt) => 1 - exp(-r * dt), zuf = (a, b) => a + random() * (b - a), aus = (l) => l[random() * l.length | 0];
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), V = new THREE.Vector3(), W = new THREE.Vector3(), G = new THREE.Vector3(), C = new THREE.Color(), O = { x: 0, y: 0, z: 0 }, NULL = new THREE.Matrix4().makeScale(0, 0, 0), HEBE = { tuer: 1.05, balkon: .15, schlot: .5, bolle: .15 }, RING = { tuer: 1.25, balkon: 1.1, schlot: 1, bolle: 1 };
-const MAXP = 96, STAPEL = 30, FLOCKEN = 170, STERNE = 90, PFEILE = 13, SICHT = 48, ERSTE = 7, TAUSEND = new Intl.NumberFormat('de-DE');
-const GOLD = new THREE.Color('#ffd061'), GRUEN = new THREE.Color('#6dff86'), WEISS = new THREE.Color('#ffffff'), BLAU = new THREE.Color('#9fd0ff'), BLASS = new THREE.Color('#cdb27a'), EIS = new THREE.Color('#e6f4ff');
+const MAXP = 96, STAPEL = 36, FLOCKEN = 170, STERNE = 90, PFEILE = 13, SICHT = 48, ERSTE = 7, TAUSEND = new Intl.NumberFormat('de-DE');
+const GOLD = new THREE.Color('#ffd061'), GRUEN = new THREE.Color('#6dff86'), WEISS = new THREE.Color('#ffffff'), PULVER = new THREE.Color('#c9d8ea'), BLAU = new THREE.Color('#9fd0ff'), BLASS = new THREE.Color('#cdb27a'), EIS = new THREE.Color('#e6f4ff');
 const ton = (g, n, vol = 1, rate = 1, pos) => g.sound(n, { vol, rate, ...(pos ? { pos } : {}) });
 /** nur im Winter zu sehen; beim Laden (vor booted) immer, damit der Startplatz angemeldet wird */
 const offen = () => { const e = globalThis.E; return !e?.booted || !!e.edition?.winter || e.minigames?.active?.spec?.id === 'wichteltour'; };
@@ -21,9 +22,8 @@ export default {
   id: 'wichteltour', cat: 'strasse', name: { de: 'Wichteltour' },
   desc: { de: 'Käthes Schlitten ist voll, um sechs läuten die Glocken. Fahr durch die Altstadt und wirf die Päckchen im Vorbeifahren: vor Türen, auf Balkone, in Schornsteine und Bolle durchs Autofenster. Martin fährt auch mit. Ungefragt.' },
   how: [{ keys: 'WASD', de: 'Fahren' }, { keys: 'Maus links / X', de: 'Werfen, wenn der Stern im Ring sitzt' }, { keys: 'Shift', de: 'Klein machen, schneller sein' }, { keys: 'Leertaste', de: 'Heck herumwerfen' }],
-  touch: [['gas', 'Gas'], ['rueck', 'Bremse'], ['fire', 'Wurf'], ['sprint', 'Klein machen'], ['jump', 'Heck rum']],
   get place() { return offen() ? ORT : null; }, get hidden() { return !offen(); }, enabled: (ctx) => !!ctx.edition?.winter, radius: 3, hour: 17.3, weather: 'snow',
-  score: { unit: { de: 'Punkte' }, better: 'high', medals: [7500, 28000, 55000], fmt: (v) => TAUSEND.format(v) + ' Punkte' },
+  score: { unit: { de: 'Punkte' }, better: 'high', medals: [6000, 32000, 62000], fmt: (v) => TAUSEND.format(v) + ' Punkte' },
 
   async load(g) {
     const s = g.s, { ctx, world } = g, S = s.S = plane(world, STRECKE); if (!S) throw new Error('Strecke fehlt'); const A = stelle(world, S); if (ctx.edition?.winter) ctx.sky?.setHour?.(16.62); /* blaue Stunde: um sechs ist es dunkel */ s.mats = []; s.tex = []; s.ziele = A.ziele; s.maenner = A.maenner;
@@ -47,19 +47,19 @@ export default {
     const inst = (geo, mat, n, order = 3) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.renderOrder = order; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < n; i++) { m.setMatrixAt(i, NULL); m.setColorAt(i, WEISS); } g.off.push(() => m.dispose()); return g.add(m); }, klar = (o) => licht({ transparent: true, depthWrite: false, toneMapped: false, ...o });
     s.ringe = inst(new THREE.RingGeometry(.86, 1, 40), klar({ depthTest: false, side: THREE.DoubleSide, opacity: .95 }), A.ziele.length, 8);
     { const b = new Bau(); b.add(sternGeo(.56, .02), '#ffffff'); b.add(new THREE.RingGeometry(.66, .71, 40), '#ffffff'); s.stern = new THREE.Mesh(b.geo(), klar({ depthTest: false, side: THREE.DoubleSide, opacity: .95 })); s.stern.renderOrder = 9; s.stern.frustumCulled = false; s.stern.visible = false; g.add(s.stern); }
-    { const f = new THREE.Shape([[-.62, .28], [0, -.34], [.62, .28], [.62, .66], [0, .06], [-.62, .66]].map((p) => new THREE.Vector2(...p))), q = new THREE.ShapeGeometry(f); q.rotateX(PI / 2); q.scale(1, 1, 1); s.pfeile = inst(q, klar({ side: THREE.DoubleSide, opacity: .8, polygonOffset: true, polygonOffsetFactor: -4 }), PFEILE, 2); }
+    { const f = new THREE.Shape([[-.62, .28], [0, -.34], [.62, .28], [.62, .66], [0, .06], [-.62, .66]].map((p) => new THREE.Vector2(...p))), q = new THREE.ShapeGeometry(f); q.rotateX(PI / 2); q.scale(1.05, 1, 2.1); s.pfeile = inst(q, klar({ side: THREE.DoubleSide, opacity: .8, polygonOffset: true, polygonOffsetFactor: -4 }), PFEILE, 2); }
     const fb = fleckBild(); s.tex.push(fb); s.schein = inst(new THREE.PlaneGeometry(1, 1), klar({ map: fb, blending: THREE.AdditiveBlending }), A.ziele.length, 5);
-    s.flocken = inst(new THREE.CircleGeometry(1, 9), klar({ opacity: .82 }), FLOCKEN, 6); s.sterne = inst(sternGeo(1, .02), klar({ opacity: 1 }), STERNE, 7); s.fl = Array.from({ length: FLOCKEN }, () => ({ t: 0 })); s.sl = Array.from({ length: STERNE }, () => ({ t: 0 })); s.fi = s.si = 0;
+    s.flocken = inst(new THREE.PlaneGeometry(2.6, 2.6), klar({ map: fb, opacity: .75, toneMapped: true }), FLOCKEN, 6); s.sterne = inst(sternGeo(1, .02), klar({ opacity: 1 }), STERNE, 7); s.fl = Array.from({ length: FLOCKEN }, () => ({ t: 0 })); s.sl = Array.from({ length: STERNE }, () => ({ t: 0 })); s.fi = s.si = 0;
 
     // --- Päckchen ---
     const [pa, sch] = paketGeos(), pm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55 }), sm = new THREE.MeshStandardMaterial({ color: '#efc65e', roughness: .4, emissive: '#6b4710' }); s.mats.push(pm, sm); s.papier = inst(pa, pm, MAXP, 0); s.schleife = inst(sch, sm, MAXP, 0); s.papier.castShadow = true;
     s.pk = stapel(STAPEL, () => g.rnd()).map((p, i) => ({ ...p, art: 'stapel', f: i % PAPIER.length })); s.oben = s.pk.length; s.frei = s.pk.length;
     // --- Schneemänner: ein Netz, umgefahren drei rollende Kugeln je Stück ---
-    s.pins = A.maenner.flatMap((m) => m.pins); s.mann = inst(schneemannGeo(), MATT(), s.pins.length, 0); s.mann.castShadow = true; s.kugeln = inst(new THREE.IcosahedronGeometry(1, 2), licht0(s, '#eef3f8'), s.pins.length * 3, 0); s.kg = [];
+    s.pins = A.maenner.flatMap((m) => m.pins); s.mann = inst(schneemannGeo(), MATT(), s.pins.length, 0); s.mann.castShadow = true; s.kugeln = inst(new THREE.IcosahedronGeometry(1, 2), matt(s, '#eef3f8'), s.pins.length * 3, 0); s.kg = [];
     { const b = new Bau(); for (const q of [-1, 1]) b.stab([q * .13, .5, 0], [q * .15, .1, 0], .07, '#3a4660').box(.14, .12, .3, q * .15, .06, -.05, '#5b3a26'); s.beine = b.netz(MATT()); s.beine.visible = false; g.add(s.beine); }
 
     // --- Schwalbe, Schlitten, Leute ---
-    const q = { ...S.an(3) }, v = s.v = g.vehicle('schwalbe', q.x, q.z, q.h, { y: q.y + .02, color: ctx.schwalbe?.farbe?.id ?? 'olivgruen' }) ?? g.vehicle('moped', q.x, q.z, q.h, { y: q.y + .02 }); if (!v) throw new Error('keine Schwalbe'); v.exitable = false; { const alt = v._kamera; v._kamera = function (dt, av) { alt?.call(this, dt, av); const k = klemm(av / 20, 0, 1); this.camRange = 7.3 + k * .9; this.camY = 1.85; this.camPitch = .2 - k * .03; }; v.camRange = 7.3; v.camY = 1.85; v.camPitch = .2; } // über den Schlitten hinweg
+    const ab = ctx.query.has('test') ? +(ctx.query.get('ab') ?? 3) : 3, q = { ...S.an(ab) }, v = s.v = g.vehicle('schwalbe', q.x, q.z, q.h, { y: q.y + .02, color: ctx.schwalbe?.farbe?.id ?? 'olivgruen' }) ?? g.vehicle('moped', q.x, q.z, q.h, { y: q.y + .02 }); if (!v) throw new Error('keine Schwalbe'); v.exitable = false; { const alt = v._kamera; v._kamera = function (dt, av) { alt?.call(this, dt, av); const k = klemm(av / 20, 0, 1); this.camRange = 7.3 + k * .9; this.camY = 1.85; this.camPitch = .2 - k * .03; }; v.camRange = 7.3; v.camY = 1.85; v.camPitch = .2; } // über den Schlitten hinweg
     const P = ctx.player; v.schonAn = true; P.pos.set(v.pos.x, v.pos.y, v.pos.z); P.object3d.position.copy(P.pos); P.enter(v); v.starten?.(true); setTimeout(() => { v.schonAn = false; }, 1500);
     { const d = schlitten(), o = s.schlitten = { g: new THREE.Group(), x: 0, z: 0, y: q.y, h: q.h, nick: 0, roll: 0, vy: 0 }; o.g.rotation.order = 'YXZ'; const m = new THREE.Mesh(d.matt, MATT()); m.castShadow = m.receiveShadow = true; o.g.add(m, new THREE.Mesh(d.licht, lm)); g.add(o.g); o.x = q.x + sin(q.h) * 2.4; o.z = q.z + cos(q.h) * 2.4; }
     { const b = new Bau(); b.box(.5, .36, .4, 0, 0, 0, '#f2cf63').box(.51, .37, .07, 0, 0, 0, '#b5342a').box(.08, .37, .41, 0, 0, 0, '#b5342a'); for (const k of [-1, 1]) b.ring(.1, .03, k * .1, .24, 0, '#b5342a', 0, 0, 9); s.gold = b.netz(); g.add(s.gold); s.goldBei = 'schlitten'; }
@@ -68,11 +68,11 @@ export default {
     s.bolle = A.ziele.filter((z) => z.art === 'bolle'); if (s.bolle.length) { const a = s.bolle[0].auto, c = s.wagen = g.vehicle('polizei', a.x, a.z, a.h, {}); if (c) { c.enterable = false; c.blueOn = true; const p = s.polizist = g.person({ outfit: 'polizei', seed: 66, age: 58, height: 1.78 }); c.object3d.add(p.object3d); const o = c.seat ?? c.def?.seat ?? [-.36, .3, -.1], ar = Array.isArray(o) ? o : [o.x, o.y, o.z]; p.object3d.position.set(ar[0], ar[1] - .3, ar[2]); p.play('drive', { seat: .3 }); s.bolleN = 0; } else for (const z of s.bolle) z.aus = true; }
     if (ctx.animals?.make) { const f = s.martin = ctx.animals.make('schwan', { scale: 1.2, name: 'Martin' }); g.add(f.object3d); f.object3d.visible = false; g.off.push(() => f.dispose()); ctx.animals.martin?.verstecken?.(true); g.off.push(() => ctx.animals.martin?.verstecken?.(false)); }
 
-    s.r = new Regeln({ L: S.L, an: (m, seit) => S.an(m, seit), ziele: A.ziele, maenner: A.maenner, martin: s.martin ? A.martin : 1e9 }, (art, d) => ereignis(g, art, d)); Object.assign(s, { s: 3, seit: 0, wurfT: 9, wurfS: 1, takt: 0, rauch: 0, nach: 0, tick: 13, geworfen: 0, strikes: 0, redeT: 0, abT: 0, zeit: 0 }); s.hud = new Hud(g, { ziele: A.ziele, L: S.L });
+    s.r = new Regeln({ L: S.L, an: (m, seit) => S.an(m, seit), ziele: A.ziele, maenner: A.maenner, martin: s.martin ? A.martin : 1e9 }, (art, d) => ereignis(g, art, d)); Object.assign(s, { s: ab, seit: 0, wurfT: 9, wurfS: 1, takt: 0, rauch: 0, nach: 0, tick: 13, geworfen: 0, strikes: 0, redeT: 0, abT: 0, zeit: 0 }); s.hud = new Hud(g, { ziele: A.ziele, L: S.L });
     g.on('schwalbe:stil', (e) => { if (e.v !== v || !g.running || e.punkte < 6) return; const n = s.r.stil(min(60, e.punkte)); if (n && e.art === 'knapp') s.hud.pop({ x: v.pos.x, y: v.pos.y + 1.9, z: v.pos.z }, `Knapp! +${n}`, 'klein'); });
     g.on('schwalbe:sturz', (e) => { if (e.v !== v || !g.running) return; s.r.sturz(); s.hud.ruf('Hoppla', aus(SPRUCH.sturz), 1800); });
     const k = ctx.query.get('wichtel'); if (STUFEN[k]) { v.auto = true; s.bot = new Wichtel(v, S, s.r, STUFEN[k]); }
-    anfahrt(g); zeige(g, 0); s.hud.zeige(0, s.r, 3); g.off.push(() => { s.tex.forEach((t) => t.dispose()); s.mats.forEach((m) => m.dispose()); });
+    anfahrt(g); zeige(g, 0); s.hud.zeige(0, s.r, ab); g.off.push(() => { s.tex.forEach((t) => t.dispose()); s.mats.forEach((m) => m.dispose()); });
   },
 
   start(g) {
@@ -91,19 +91,27 @@ export default {
 
   stop(g) { const s = g.s, { ctx } = g; ctx.audio.music?.(null); if (s.v) { s.v.auto = false; if (ctx.player.vehicle === s.v) ctx.player.exit(true, true); } ctx.cam.setFov?.(null); },
 };
-function licht0(s, farbe) { const m = new THREE.MeshStandardMaterial({ color: farbe, roughness: .9 }); s.mats.push(m); return m; }
+function matt(s, farbe) { const m = new THREE.MeshStandardMaterial({ color: farbe, roughness: .9 }); s.mats.push(m); return m; }
+/** Kamerapunkt p so weit an den Fahrer heranholen, dass keine Hauswand dazwischensteht */
+function vorWand(g, p) { const v = g.s.v.pos; V.set(v.x, v.y + 1.4, v.z); W.copy(p).sub(V); const l = W.length() || 1, h = g.world.raycast(V, W.divideScalar(l), l + .4, { skip: g.s.v.collider }); if (h && h.dist < l + .4) p.copy(V).addScaledVector(W, max(1.2, h.dist - .45)); return p; }
 
 /** Kamera beim Anzählen: tief von vorn um Schlitten und Schwalbe herum */
-function anfahrt(g) { let t = 0; const { v } = g.s; g.camera((c, dt) => { t += dt; const u = klemm(t / 3, 0, 1), k = u * u * (3 - 2 * u), a = v.heading + PI * (.8 - .8 * k), d = 4.2 + 2.2 * k; c.position.set(v.pos.x + sin(a) * d + sin(v.heading) * 1.1, v.pos.y + .9 + 1.7 * k, v.pos.z + cos(a) * d + cos(v.heading) * 1.1); c.lookAt(v.pos.x + sin(v.heading) * (1.1 - k), v.pos.y + .85 + .3 * k, v.pos.z + cos(v.heading) * (1.1 - k)); if (c.fov !== 52) { c.fov = 52; c.updateProjectionMatrix(); } }); }
-/** Schlusskamera: einmal um den Fahrer, im Hintergrund der Markt */
-function schluss(g) { let t = 0; const { v } = g.s, a0 = v.heading + PI * .1; g.camera((c, dt) => { t += dt; const a = a0 + t * .34, d = 6.6 - min(1.4, t * .3), y = v.pos.y + 1.6 + t * .16, x = v.pos.x + sin(a) * d, z = v.pos.z + cos(a) * d; if (t < .1) c.position.set(x, y, z); c.position.lerp(V.set(x, y, z), zu(4, dt)); c.lookAt(v.pos.x, v.pos.y + 1.25, v.pos.z); }); }
+function anfahrt(g) { let t = 0; const { v } = g.s; g.camera((c, dt) => { t += dt; const u = klemm(t / 3, 0, 1), k = u * u * (3 - 2 * u), a = v.heading + PI * (.8 - .8 * k), d = 4.2 + 2.2 * k; c.position.set(v.pos.x + sin(a) * d + sin(v.heading) * 1.1, v.pos.y + .9 + 1.7 * k, v.pos.z + cos(a) * d + cos(v.heading) * 1.1); vorWand(g, c.position); c.lookAt(v.pos.x + sin(v.heading) * (1.1 - k), v.pos.y + .85 + .3 * k, v.pos.z + cos(v.heading) * (1.1 - k)); if (c.fov !== 52) { c.fov = 52; c.updateProjectionMatrix(); } }); }
+/** Schlusskamera: am Ziel steht der große Baum hinter dem Fahrer, unterwegs geht es einmal um ihn herum */
+function schluss(g) {
+  let t = 0; const { v } = g.s, dx = v.pos.x - BAUM.x, dz = v.pos.z - BAUM.z, l = hypot(dx, dz) || 1, amBaum = l < 60, a0 = v.heading + PI * .1;
+  g.camera((c, dt) => {
+    t += dt; if (amBaum) { const a = atan2(v.pos.x - BAUM.x, v.pos.z - BAUM.z) + .5 - min(.34, t * .06), d = 5.4 + min(1, t * .2); G.set(v.pos.x + sin(a) * d, v.pos.y + 1.75 + min(.5, t * .1), v.pos.z + cos(a) * d); } else { const a = a0 + t * .34, d = 6.6 - min(1.4, t * .3); G.set(v.pos.x + sin(a) * d, v.pos.y + 1.6 + t * .16, v.pos.z + cos(a) * d); }
+    vorWand(g, G); if (t < .1) c.position.copy(G); c.position.lerp(G, zu(4, dt)); if (amBaum) c.lookAt(v.pos.x + (BAUM.x - v.pos.x) * .3, v.pos.y + 2.5, v.pos.z + (BAUM.z - v.pos.z) * .3); else c.lookAt(v.pos.x, v.pos.y + 1.25, v.pos.z);
+  });
+}
 
 /** Schlitten an der Deichsel: folgt dem Heck, schwenkt nach, wippt auf dem Pflaster */
 function zieh(s, dt, ctx) {
   const o = s.schlitten, v = s.v, h = v.heading, hx = v.pos.x + sin(h) * .82, hz = v.pos.z + cos(h) * .82, L = SCHLITTEN.deichsel; let dx = o.x - hx, dz = o.z - hz; const l = hypot(dx, dz) || 1; if (l > 9) { dx = sin(h) * L; dz = cos(h) * L; o.x = hx + dx; o.z = hz + dz; } else { o.x = hx + dx / l * L; o.z = hz + dz / l * L; }
   const h0 = o.h; o.h = atan2(o.x - hx, o.z - hz); const w = ctx.world, fx = -sin(o.h), fz = -cos(o.h), y1 = w.ground(o.x + fx * .8, o.z + fz * .8, v.pos.y + .4, .5).y, y2 = w.ground(o.x - fx * .8, o.z - fz * .8, v.pos.y + .4, .5).y, u = abs(v.speed), ziel = (y1 + y2) / 2 + max(0, sin(s.zeit * 31)) * .016 * min(1, u / 6); o.y += (ziel - o.y) * zu(18, dt || 1); o.nick += (atan2(y1 - y2, 1.6) - o.nick) * zu(10, dt); if (dt) o.roll += (klemm(wickel(o.h - h0) / dt * u * .016, -.2, .2) - o.roll) * zu(7, dt);
   o.g.position.set(o.x, o.y, o.z); o.g.rotation.set(o.nick, o.h, o.roll + sin(s.zeit * 17) * .006 * min(1, u / 8)); o.g.updateMatrixWorld(true);
-  if (dt && u > 5) for (const k of [-1, 1]) if (random() < dt * u * .9) flocke(s, o.x - fx * .9 + fz * k * .42, o.y + .06, o.z - fz * .9 - fx * k * .42, zuf(-.5, .5) - fx * u * .1, zuf(.5, 1.6), zuf(-.5, .5) - fz * u * .1, zuf(.04, .09), zuf(.3, .6), WEISS, 5);
+  if (dt && u > 5) for (const k of [-1, 1]) if (random() < dt * u * .9) flocke(s, o.x - fx * .9 + fz * k * .42, o.y + .06, o.z - fz * .9 - fx * k * .42, zuf(-.5, .5) - fx * u * .1, zuf(.5, 1.6), zuf(-.5, .5) - fz * u * .1, zuf(.05, .12), zuf(.3, .6), PULVER, 5);
 }
 /** Wurfarm: über die Fahrhaltung gelegt, bis die Hand wieder am Lenker ist */
 function fahrer(g) {
@@ -146,7 +154,7 @@ function ende(g, d) {
   if (ziel) { hud.ruf(d.bonus ? `Vor sechs! +${TAUSEND.format(d.bonus)}` : 'Punkt sechs!', 'Käthe: „Pünktlich. Jetzt Punsch. Keine Widerrede.“', 4600); s.kaethe.play('cheer'); ton(g, 'applause', .5); for (let i = 0; i < 40; i++) stern(s, v.pos.x + zuf(-5, 5), v.pos.y + zuf(3, 7), v.pos.z + zuf(-5, 5), zuf(-.4, .4), zuf(-1, 0), zuf(-.4, .4), zuf(.05, .13), zuf(2, 4.5), i % 3 ? GOLD : WEISS, .5); }
   else hud.ruf('Sechs Uhr!', 'Die Glocken läuten. Der Rest kommt morgen, sagen alle Zusteller.', 4600);
   // die erste Zeile von Luthers Weihnachtslied, mit Glöckchen
-  const N = [12, 11, 9, 11, 7, 9, 11, 12, 12]; N.forEach((n, i) => setTimeout(() => g.ctx.minigames.active === g && ton(g, 'bell', .34, 2 ** ((n - 5) / 12)), 900 + i * 480 + (i === 8 ? 480 : 0)));
+  [12, 11, 9, 11, 7, 9, 11, 12].forEach((n, i) => setTimeout(() => g.ctx.minigames.active === g && ton(g, 'bell', .34, 2 ** ((n - 5) / 12)), 900 + i * 500));
 }
 
 // ---------------------------------------------------------------- Martin
@@ -184,7 +192,7 @@ function leute(g, dt) {
 // ---------------------------------------------------------------- Teilchen
 function flocke(s, x, y, z, vx, vy, vz, r, dauer, farbe, g = 3) { const f = s.fl[s.fi++ % FLOCKEN]; Object.assign(f, { x, y, z, vx, vy, vz, r, t: dauer, d: dauer, g, neu: true }); f.c = farbe; }
 function stern(s, x, y, z, vx, vy, vz, r, dauer, farbe, g = 3) { const f = s.sl[s.si++ % STERNE]; Object.assign(f, { x, y, z, vx, vy, vz, r, t: dauer, d: dauer, g, w: random() * 6 }); f.c = farbe; }
-function puff(s, x, y, z, n) { for (let i = 0; i < n; i++) flocke(s, x + zuf(-.2, .2), y + zuf(0, .3), z + zuf(-.2, .2), zuf(-2, 2), zuf(1, 3.4), zuf(-2, 2), zuf(.06, .2), zuf(.35, .75), WEISS, 6); }
+function puff(s, x, y, z, n) { for (let i = 0; i < n; i++) flocke(s, x + zuf(-.2, .2), y + zuf(0, .3), z + zuf(-.2, .2), zuf(-2, 2), zuf(1, 3.4), zuf(-2, 2), zuf(.1, .3), zuf(.35, .75), PULVER, 6); }
 function funkel(s, x, y, z, n, nx, nz) { for (let i = 0; i < n; i++) stern(s, x, y, z, zuf(-2.2, 2.2) + nx * 1.4, zuf(1, 4.4), zuf(-2.2, 2.2) + nz * 1.4, zuf(.06, .15), zuf(.5, 1.1), i % 3 ? GOLD : WEISS, 5); }
 function umfahren(s, m, v) { const i = s.pins.indexOf(m), u = max(4, v.speed), fx = -sin(v.heading), fz = -cos(v.heading), q = klemm((m.x - v.pos.x) * -fz + (m.z - v.pos.z) * fx, -1, 1); [[.4, .36], [.3, .92], [.21, 1.33]].forEach(([r, h], k) => { s.kg[i * 3 + k] = { x: m.x, y: m.y + h, z: m.z, r: r * m.gr, vx: fx * u * zuf(.5, .95) - fz * (q * 3 + zuf(-1.4, 1.4)), vy: zuf(1.4, 3.2) + k * 1.1, vz: fz * u * zuf(.5, .95) + fx * (q * 3 + zuf(-1.4, 1.4)), y0: m.y, t: 2.6 }; }); }
 function teilchen(g, dt) {
@@ -219,4 +227,3 @@ function zeige(g, dt) {
 }
 /** Hilfe unten: anfangs erklären, beim Stern im Ring „Jetzt!“ */
 function hinweis(g) { const s = g.s, { r, hud } = s, st = r.stern, taste = g.input.label('fire'), t = typeof taste === 'string' ? taste : taste.de; if (r.ende) return hud.hinweis('', ''); if (r.zahl.treffer >= ERSTE || !st.ziel || st.e > 30) return hud.hinweis('', r.zahl.treffer >= 1 || r.t > 3 ? '' : 'Folge den Pfeilen im Schnee'); if (st.gut) return hud.hinweis(t, 'Jetzt werfen!', true); return hud.hinweis(t, r.zahl.treffer < 2 ? 'Wirf, wenn der Stern im Ring sitzt' : 'Stern in den Ring'); }
-void sign; void flug;

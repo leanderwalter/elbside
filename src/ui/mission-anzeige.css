@@ -1,6 +1,7 @@
 /* Anzeige der Missionen (mission-anzeige.js). Klassen „ma-“; Farben, Schriften, papier, platte, druck, knopf kommen aus ui.css. Alles in em ab --ui. */
 .ma-an .els-lage { display: none; } /* die Missionsuhr ersetzt Wetter, Uhr und Geldbeutel */
 .ma-an .els-banner.ort { visibility: hidden; } /* Ortsnamen fielen mitten in Titel und Rede */
+.ma-an .sws-wind { display: none; } /* Fahrtwind-Punkte lagen unter der Sprechzeile, hier zählt Bolles Puls */
 .ma-redet .els-ut { opacity: 0; } /* Passanten treten zurück, solange die Mission spricht */
 .ma { position: absolute; inset: 0; pointer-events: none; }
 .ma.pause, .ma.weg { visibility: hidden; }

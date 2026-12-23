@@ -1,0 +1,102 @@
+// Schneebälle in der freien Stadt (Winter-Edition): werfen mit der Taste „fire", zu Fuß und von der Schwalbe. Dazu die Schneeballecke an der Stadtkirche: Jona, Philine und Rike hinter ihren Schneemauern werfen zurück.
+//   new Schnee(ctx): update(dt), weg(), wirf(von, ziel, wer), stand {treffer, ab, laeuft}   Ereignisse: weihnacht:schneeball {wen}, weihnacht:schlacht {du, sie}
+import * as THREE from 'three';
+const { sin, cos, hypot, atan2, max, min, abs, random, PI, exp } = Math, G = 11, BAELLE = 28, KLECKSE = 40, FLUSEN = 90, zuf = (a, b) => a + random() * (b - a), aus = (l) => l[random() * l.length | 0], klemm = (v, a, b) => v < a ? a : v > b ? b : v;
+const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), W = new THREE.Vector3(), O = new THREE.Vector3(), D = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1), NULL = new THREE.Matrix4().makeScale(0, 0, 0);
+/** Ecke auf dem Rasen nördlich der Stadtkirche: Mitte, drei Mauern, Startlinie */
+export const ECKE = { x: 89, z: -56, r: 17 }, DAUER = 60;
+const LEUTE = [
+  { id: 'jona', name: 'Jona', f: { outfit: 'alltag', seed: 22, age: 24 }, x: 83.5, z: -61, takt: 1.5, streu: .9 },
+  { id: 'philine', name: 'Philine', f: { outfit: 'anzug', female: true, seed: 33, age: 36 }, x: 89, z: -62.5, takt: 2.1, streu: .55 },
+  { id: 'rike', name: 'Rike', f: { outfit: 'kapitaen', female: true, seed: 55, age: 41 }, x: 94.5, z: -61, takt: 1.8, streu: .7 },
+];
+const SAGT = {
+  jona: { an: 'Na los! Oder ist dir kalt?', treffer: ['Ey! Das war der Kragen!', 'Drei Schichten Schal und trotzdem nass.', 'Glückstreffer. Mit T wie Treffer.', 'Ich hab geblinzelt!'], wirft: ['Achtung, Eilpost!', 'Der ist von Käthe!', 'Hab ich extra gerollt!'] },
+  philine: { an: 'Quellenlage: Du hast angefangen.', treffer: ['Fußnote eins: aua.', 'Das wird ein Nachspiel haben. Ein kaltes.', 'Historisch gesehen war das unfair.', 'Kann man zitieren.'], wirft: ['Flugbahn siehe Seite vier.', 'Quod erat demonstrandum.', 'Bitte nicht bewegen. Danke.'] },
+  rike: { an: 'Klar zum Gefecht? Ich hab Ballast.', treffer: ['Wassereinbruch!', 'Treffer mittschiffs!', 'Auf der Elbe wärst du jetzt über Bord.', 'Das zahl ich dir in Kugeln heim.'], wirft: ['Backbord, Kopf runter!', 'Breitseite!', 'Der sitzt, das hör ich.'] },
+};
+const PASSANT = ['He! Der war kalt.', 'Danke, ich hatte noch keinen.', 'Na warte, ich hab Enkel.', 'Kinder! Ach. Du bist ja groß.', 'Der ging in den Glühwein.', 'Frohe Weihnachten auch.'], BOLLE = 'Beamte bewerfen, das ist … gut gezielt.';
+
+export class Schnee {
+  constructor(ctx) {
+    this.ctx = ctx; this.g = new THREE.Group(); this.g.name = 'schneebaelle'; ctx.scene.add(this.g); const m = this.stoff = new THREE.MeshStandardMaterial({ color: '#f4f8fc', roughness: .95 }), k = this.stoff2 = new THREE.MeshBasicMaterial({ color: '#f4f8fc', transparent: true, opacity: .9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
+    const inst = (geo, mat, n) => { const q = new THREE.InstancedMesh(geo, mat, n); q.frustumCulled = false; q.visible = false; for (let i = 0; i < n; i++) q.setMatrixAt(i, NULL); this.g.add(q); return q; }; this.mB = inst(new THREE.IcosahedronGeometry(1, 2), m, BAELLE); const kg = new THREE.CircleGeometry(1, 11), p = kg.attributes.position; for (let i = 1; i < p.count - 1; i++) { const f = .72 + .28 * sin(i * 2.7) ** 2; p.setXY(i, p.getX(i) * f, p.getY(i) * f); } p.setXY(p.count - 1, p.getX(1), p.getY(1)); this.mK = inst(kg, k, KLECKSE); this.mF = inst(new THREE.TetrahedronGeometry(1), m, FLUSEN);
+    this.b = Array.from({ length: BAELLE }, () => ({ t: 0 })); this.k = Array.from({ length: KLECKSE }, () => ({ t: 0 })); this.f = Array.from({ length: FLUSEN }, () => ({ t: 0 })); this.bi = this.ki = this.fi = 0; this.warte = 0; this.leute = []; this.takt = 0; this.stand = { treffer: 0, ab: 0, laeuft: 0 }; this.an = false;
+  }
+  weg() { this._leuteWeg(); this.ctx.ui?.hud?.('schneeball', null); this.ctx.ui?.vignette?.('schnee', null); for (const m of [this.mB, this.mK, this.mF]) { m.geometry.dispose(); m.dispose(); } this.stoff.dispose(); this.stoff2.dispose(); this.g.removeFromParent(); }
+
+  // --- Werfen ---
+  /** Ball von A nach B (Punkte), v = Tempo; wer = 'du' oder Eintrag aus LEUTE */
+  wirf(a, b, wer, v = 17) { const q = this.b[this.bi++ % BAELLE], dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, d = hypot(dx, dz) || .1, T = max(.12, d / v); Object.assign(q, { x: a.x, y: a.y, z: a.z, vx: dx / T, vz: dz / T, vy: dy / T + G * T / 2, t: 3, r: .065, wer }); this.an = true; return q; }
+  /** Wurf des Spielers in Blickrichtung der Kamera */
+  _du() {
+    const { ctx } = this, P = ctx.player, c = ctx.camera, v = P.vehicle, p = v?.pos ?? P.pos; c.getWorldDirection(D); O.set(p.x, p.y + (v ? 1.45 : 1.5), p.z); let best = null, m = .13; // ein wenig Zielhilfe: wer nahe der Bildmitte steht, wird getroffen
+    const pruef = (x, y, z, w) => { V.set(x - c.position.x, y - c.position.y, z - c.position.z); const d = V.length(); if (d > 34 || hypot(x - p.x, z - p.z) < 1.2) return; const a = V.angleTo(D); if (a < m) { m = a; best = { x, y, z, w }; } };
+    for (const l of this.leute) pruef(l.x, l.y + (l.duckt ? .75 : 1.25), l.z); for (const q of ctx.peds?.near?.(p.x, p.z, 30) ?? []) if (q.pos) pruef(q.pos.x, q.pos.y + 1.2, q.pos.z); const a = ctx.animals?.martin; if (a?.object3d.visible) pruef(a.object3d.position.x, a.object3d.position.y + .5, a.object3d.position.z);
+    const yaw = atan2(-D.x, -D.z); if (!v) { P.heading = best ? atan2(-(best.x - p.x), -(best.z - p.z)) : yaw; P.anim ? P.anim('throw', { once: true, speed: 1.6 }) : P.person?.play?.('throw', { once: true, speed: 1.6 }); } O.x += cos(yaw) * .28; O.z -= sin(yaw) * .28;
+    if (best) best = { x: best.x, y: best.y, z: best.z }; else { const h = ctx.world.raycast(O, D, 40), l = h?.dist ?? 24; best = { x: O.x + D.x * l, y: O.y + D.y * l, z: O.z + D.z * l }; }
+    const von = { x: O.x, y: O.y, z: O.z }, los = () => { if (!this.g.parent) return; const q = this.wirf(von, best, 'du'); if (v) { q.vx += v.vel.x * .4; q.vz += v.vel.z * .4; } ctx.audio?.play?.('whoosh', { vol: .45, rate: 1.35 }); }; if (v) los(); else setTimeout(los, 150); // erst ausholen
+    this.warte = .42;
+  }
+  _darf() { const { ctx } = this, P = ctx.player, I = ctx.input; if (!ctx.playing || P.locked || ctx.minigames?.active || ctx.story?.active || ctx.ui?.isOpen?.() || ctx.cam?.photo || ctx.cam?.fn || ctx.jobs?.active) return false; if (I.mouse?.buttons & 1 && !I.locked && I.lastDevice !== 'gamepad' && !I.finger) return false; if (P.vehicle) return P.vehicle.kind === 'moto' || P.vehicle.kind === 'bike'; return P.mode === 'foot'; }
+
+  update(dt) {
+    const { ctx } = this; if ((this.warte -= dt) <= 0 && ctx.input.pressed('fire') && this._darf()) this._du(); this._ecke(dt); if (!this.an) return; let da = false;
+    for (let i = 0; i < BAELLE; i++) { const b = this.b[i]; if (!(b.t > 0)) continue; da = true; b.t -= dt; const x = b.x, y = b.y, z = b.z; b.vy -= G * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (this._trifft(b, x, y, z)) b.t = 0; this.mB.setMatrixAt(i, b.t > 0 ? M.makeScale(b.r, b.r, b.r).setPosition(b.x, b.y, b.z) : NULL); }
+    for (let i = 0; i < KLECKSE; i++) { const k = this.k[i]; if (!(k.t > 0)) continue; da = true; k.t -= dt; const s = k.r * min(1, k.t / 1.5); this.mK.setMatrixAt(i, k.t > 0 ? M.compose(V.set(k.x, k.y, k.z), Q.set(k.q[0], k.q[1], k.q[2], k.q[3]), W.set(s, s, 1)) : NULL); }
+    for (let i = 0; i < FLUSEN; i++) { const f = this.f[i]; if (!(f.t > 0)) continue; da = true; f.t -= dt; f.vy -= 7 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; const s = f.r * min(1, f.t * 3); this.mF.setMatrixAt(i, f.t > 0 ? M.makeScale(s, s, s).setPosition(f.x, f.y, f.z) : NULL); }
+    for (const m of [this.mB, this.mK, this.mF]) { m.visible = da; m.instanceMatrix.needsUpdate = true; } this.an = da;
+  }
+  _platz(x, y, z, nx, ny, nz, klecks = true) {
+    const { ctx } = this; ctx.audio?.play?.('schneeball', { pos: { x, y, z }, vol: .8, rate: zuf(.9, 1.15) }); for (let i = 0; i < 9; i++) Object.assign(this.f[this.fi++ % FLUSEN], { x, y, z, vx: nx * 1.6 + zuf(-1.6, 1.6), vy: ny * 1.6 + zuf(.2, 2.4), vz: nz * 1.6 + zuf(-1.6, 1.6), r: zuf(.02, .05), t: zuf(.3, .65) });
+    if (klecks) { const k = this.k[this.ki++ % KLECKSE]; V.set(nx, ny, nz); if (V.lengthSq() < .1) V.set(0, 1, 0); Q.setFromUnitVectors(Z, V.normalize()); Object.assign(k, { x: x + V.x * .03, y: y + V.y * .03, z: z + V.z * .03, q: Q.toArray(), r: zuf(.13, .2), t: 16 }); }
+  }
+  _trifft(b, x0, y0, z0) {
+    const { ctx } = this, w = ctx.world, nah = (x, y, z, r, h) => { const u = klemm(((x - x0) * (b.x - x0) + (z - z0) * (b.z - z0)) / ((b.x - x0) ** 2 + (b.z - z0) ** 2 || 1), 0, 1), X = x0 + (b.x - x0) * u, Y = y0 + (b.y - y0) * u, Zz = z0 + (b.z - z0) * u; return hypot(X - x, Zz - z) < r && Y > y && Y < y + h; };
+    if (b.wer === 'du') {
+      for (const l of this.leute) if (nah(l.x, l.y, l.z, .42, l.duckt ? 1.1 : 1.8)) { this._platz(b.x, b.y, b.z, 0, 0, 0, false); this._hat(l); return true; }
+      for (const q of ctx.peds?.near?.(b.x, b.z, 2) ?? []) if (q.pos && nah(q.pos.x, q.pos.y, q.pos.z, .4, 1.8)) { this._platz(b.x, b.y, b.z, 0, 0, 0, false); q.figur?.play?.('hit', { once: true }); q.figur?.say?.(/polizei|bolle/.test(q.typ + q.art) ? BOLLE : aus(PASSANT), 2.4); ctx.bus.emit('weihnacht:schneeball', { wen: 'passant' }); return true; }
+      const a = ctx.animals?.martin; if (a?.object3d.visible && nah(a.object3d.position.x, a.object3d.position.y - .1, a.object3d.position.z, .5, 1.2)) { this._platz(b.x, b.y, b.z, 0, 0, 0, false); a.ruf?.(); if (ctx.time.now > (this.zorn ?? 0)) { this.zorn = ctx.time.now + 25; ctx.ui.toast({ de: 'Martin merkt sich das. Martin merkt sich alles.' }, { icon: 'schwan' }); a.attack?.('player', { timeout: 9 }); } ctx.bus.emit('weihnacht:schneeball', { wen: 'martin' }); return true; }
+    } else { const P = ctx.player, p = P.vehicle?.pos ?? P.pos; if (nah(p.x, p.y, p.z, .4, 1.75)) { this._platz(b.x, b.y, b.z, 0, 0, 0, false); this._ab(b.wer); return true; } }
+    const L = hypot(b.x - x0, b.y - y0, b.z - z0); if (L < 1e-4) return false; O.set(x0, y0, z0); D.set((b.x - x0) / L, (b.y - y0) / L, (b.z - z0) / L); const h = w.raycast(O, D, L + .05); if (!h) return b.t <= 0 || b.y < w.height(b.x, b.z) - 1; let nx = 0, ny = 1, nz = 0; if (h.kind !== 'terrain' && !h.top) { const c = w.collideCircle(h.x - D.x * .05, h.z - D.z * .05, .15, h.y - .2, .4, 0); if (c.hit) { nx = c.nx; ny = 0; nz = c.nz; } else { nx = -D.x; ny = 0; nz = -D.z; } } this._platz(h.x, h.y, h.z, nx, ny, nz, h.kind !== 'vehicle'); return true;
+  }
+
+  // --- Schneeballecke ---
+  _leuteWeg() { for (const m of this.deko ?? []) { m.geometry.dispose(); if (m.material !== this.stoff) { m.material.map?.dispose(); m.material.dispose(); } m.dispose(); m.removeFromParent(); } this.deko = this.schein = this.lampen = null; for (const l of this.leute) { l.p.dispose(); l.p.object3d.removeFromParent(); } this.leute = []; if (this.mauer) { this.mauer.geometry.dispose(); this.mauer.removeFromParent(); this.mauer = null; } for (const c of this.koerper ?? []) this.ctx.world.removeCollider(c); this.koerper = null; if (this.ab) { this.ab(); this.ab = null; } this.raum?.(); this.raum = null; }
+  _bau() {
+    const { ctx } = this, w = ctx.world, teile = []; this.koerper = []; const I = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1, 2, 2, 2), this.stoff, LEUTE.length * 13); { const a = I.geometry.attributes.position; for (let i = 0; i < a.count; i++) { V.fromBufferAttribute(a, i); const l = V.length(), k = .5 / max(abs(V.x), abs(V.y), abs(V.z)); V.multiplyScalar(k * (1 - .13 * (l - .5))); a.setXYZ(i, V.x, V.y, V.z); } I.geometry.computeVertexNormals(); } let n = 0;
+    for (const o of LEUTE) { const h = atan2(-(ECKE.x - o.x), -(ECKE.z + 8 - o.z)), y = w.height(o.x, o.z), fx = -sin(h), fz = -cos(h), rx = cos(h), rz = -sin(h); for (let r = 0; r < 3; r++) for (let k = 0; k < 5 - (r === 2 ? 2 : r); k++) { const u = (k - (4 - (r === 2 ? 2 : r)) / 2) * .52, bx = o.x + fx * .85 + rx * u, bz = o.z + fz * .85 + rz * u; I.setMatrixAt(n++, M.compose(V.set(bx, w.height(bx, bz) + .16 + r * .31, bz), Q.setFromAxisAngle(W.set(0, 1, 0), h + sin(k * 3 + r) * .08), D.set(.5, .33, .4))); } this.koerper.push(w.addCollider({ type: 'box', x: o.x + fx * .85, z: o.z + fz * .85, w: 2.6, d: .5, rot: h, y0: y - .5, y1: y + .95, kind: 'schneemauer' })); teile.push({ ...o, y, h }); }
+    I.count = n; I.castShadow = I.receiveShadow = true; this.mauer = I; I.computeBoundingSphere(); this.g.add(I); this.raum = ctx.peds?.sperre?.({ x: ECKE.x, z: ECKE.z, r: 12 });
+    this._laternen(w);
+    this.leute = teile.map((o) => { const p = ctx.people.make({ ...o.f, fern: true }); if (!p.object3d.parent) this.g.add(p.object3d); p.object3d.position.set(o.x, o.y, o.z); p.object3d.rotation.y = o.h; p.play('idle'); return { ...o, p, duckt: false, t: zuf(1, 3), w: zuf(1, 2.5), arm: 0 }; });
+    this.ab = ctx.interact.add({ x: ECKE.x, z: ECKE.z + 6, r: 5, key: 'talk', label: { de: 'Schneeballschlacht' }, enabled: () => !this.stand.laeuft && !ctx.story?.active, action: () => this.start() });
+  }
+  /** zwei Schneelaternen: Pyramide aus Schneebällen, innen eine Kerze. Der Lichtschein ist gemalt */
+  _laternen(w) {
+    const P = [[86.2, -56.6], [91.9, -56.6]], K = [], F = []; for (const [x, z] of P) { const y = w.height(x, z); [[8, .34, .11], [7, .27, .3], [5, .18, .47], [3, .09, .62]].forEach(([n, R, h], r) => { for (let i = 0; i < n; i++) { const a = (i + r * .5) / n * PI * 2; K.push([x + cos(a) * R, y + h, z + sin(a) * R, .115 - r * .008]); } }); K.push([x, y + .76, z, .1]); F.push([x, y, z]); }
+    const I = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), this.stoff, K.length); K.forEach(([x, y, z, r], i) => I.setMatrixAt(i, M.makeScale(r, r, r).setPosition(x, y, z))); I.castShadow = true; I.computeBoundingSphere(); const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), v = g.createRadialGradient(32, 32, 0, 32, 32, 32); for (let i = 0; i <= 8; i++) v.addColorStop(i / 8, `rgba(255,255,255,${((1 - i / 8) ** 2).toFixed(3)})`); g.fillStyle = v; g.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.MeshBasicMaterial({ map: t, color: '#ff9a3c', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4 }), B = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), m, 4), kerze = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#ffd38a', toneMapped: false }), 2); kerze.computeBoundingSphere();
+    F.forEach(([x, y, z], i) => { B.setMatrixAt(i, M.compose(V.set(x, y + .05, z), Q.setFromAxisAngle(W.set(1, 0, 0), -PI / 2), D.set(7.5, 7.5, 1))); B.setMatrixAt(i + 2, M.compose(V.set(x, y + .42, z + .3), Q.identity(), D.set(1.7, 1.7, 1))); kerze.setMatrixAt(i, M.makeScale(.15, .24, .15).setPosition(x, y + .36, z)); }); B.computeBoundingSphere(); kerze.computeBoundingSphere(); this.deko = [I, B, kerze]; this.schein = B; this.lampen = F.map(([x, y, z]) => ({ t: 'laterne', nr: -1, x, z: z - .6, y: y - 1.2, rot: 0, s: 1, k: -1 })); this.g.add(...this.deko);
+  }
+  /** Die wenigen echten Lichter der Stadtlaternen wandern mit dem Spieler; hier dürfen sie sich an die Schneelaternen stellen (wie auf dem Weihnachtsmarkt) */
+  frame() { const { ctx } = this, n = ctx.sky?.night ?? 0, F = ctx.furniture; if (this.schein) this.schein.material.opacity = klemm(n * 1.3, 0, 1); if (this.lampen && n > .05 && F?.nahLampen && F.nahLampen !== this.lampenIn) { this.lampenIn = F.nahLampen; F.nahLampen.push(...this.lampen); } }
+  start() { const S = this.stand; if (S.laeuft > 0) return; Object.assign(S, { laeuft: DAUER, treffer: 0, ab: 0 }); const { ctx } = this; ctx.ui.banner({ de: 'Schneeballschlacht' }, { de: `Eine Minute. Werfen: ${label(ctx)}. Wer trifft, hat recht.` }, { ms: 2600 }); ctx.audio?.play?.('go', { vol: .6 }); for (const l of this.leute) { l.w = zuf(1.2, 2.6); } this._rede(this.leute[0], 'an'); }
+  _rede(l, art) { const jetzt = this.ctx.time.now; if (!l || jetzt < (this.stille ?? 0) || jetzt < (l.still ?? 0)) return; this.stille = jetzt + 1.6; l.still = jetzt + 6; const s = SAGT[l.id][art]; l.p.say(Array.isArray(s) ? aus(s) : s, 2.4); }
+  _hat(l) { const S = this.stand; l.p.play('hit', { once: true }); l.duckt = false; l.t = 1.1; l.w = max(l.w, 1.1); this._rede(l, 'treffer'); if (S.laeuft > 0) { S.treffer++; this.ctx.audio?.play?.('pop', { vol: .5, rate: 1 + S.treffer * .03 }); } else { l.w = .6; l.rache = 2; } this.ctx.bus.emit('weihnacht:schneeball', { wen: l.id }); }
+  _ab(l) { const S = this.stand; if (S.laeuft > 0) S.ab++; this.nass = 1; this.ctx.cam?.shake?.(.22); this.ctx.audio?.play?.('thud', { vol: .45, rate: 1.3 }); if (l?.p && random() < .6) l.p.play('cheer', { once: true }); this.ctx.player.vehicle?.driver; }
+  _ecke(dt) {
+    const { ctx } = this, S = this.stand, P = ctx.player, p = P.vehicle?.pos ?? P.pos, d = hypot(p.x - ECKE.x, p.z - ECKE.z), zu = !!ctx.minigames?.active || !!ctx.story?.active; if (this.nass > 0) { this.nass = max(0, this.nass - dt * .9); ctx.ui.vignette?.('schnee', this.nass > 0 ? { color: 'rgb(236 244 252 / .95)', strength: this.nass } : null); }
+    if ((this.takt -= dt) < 0) { this.takt = .5; if (!this.leute.length && d < 80 && !zu) this._bau(); else if (this.leute.length && (d > 100 || zu)) { if (S.laeuft) { S.laeuft = 0; ctx.ui.hud?.('schneeball', null); } this._leuteWeg(); } if (this.leute.length && d < 22 && !S.laeuft && !this.gegruesst) { this.gegruesst = true; this._rede(this.leute[random() * 3 | 0], 'an'); } if (d > 45) this.gegruesst = false; }
+    if (!this.leute.length) return; if (S.laeuft > 0) { S.laeuft -= dt; if (d > 34) { S.laeuft = 0; ctx.ui.hud?.('schneeball', null); ctx.ui.toast({ de: 'Rike: „Fahnenflucht! Das zählt für uns.“' }); } else if (S.laeuft <= 0) this._ende(); else ctx.ui.hud?.('schneeball', [{ label: { de: 'Du' }, value: S.treffer }, { label: { de: 'Die drei' }, value: S.ab }, { label: { de: 'Zeit' }, value: Math.ceil(S.laeuft) }]); }
+    const vp = P.vehicle?.vel ?? P.vel; for (const l of this.leute) {
+      const o = l.p.object3d, dd = hypot(p.x - l.x, p.z - l.z); if (dd > 70) continue; l.p.lookAt?.(dd < 30 ? P.object3d : null); o.rotation.y += Math.atan2(sin(atan2(-(p.x - l.x), -(p.z - l.z)) - o.rotation.y), cos(atan2(-(p.x - l.x), -(p.z - l.z)) - o.rotation.y)) * (dd < 26 ? 1 - exp(-6 * dt) : 0); const kampf = S.laeuft > 0 || l.rache > 0;
+      if (kampf && dd < 28) { // ducken, auftauchen, werfen
+        l.t -= dt; l.w -= dt; if (l.arm > 0 && (l.arm -= dt) <= 0) { const T = dd / 15, s = l.streu * (S.laeuft > 0 ? 1.15 - .3 * (1 - S.laeuft / DAUER) : .8); O.set(l.x + cos(o.rotation.y) * .3, l.y + 1.6, l.z - sin(o.rotation.y) * .3); this.wirf(O, W.set(p.x + vp.x * T * .75 + zuf(-s, s), p.y + 1.1 + zuf(-.35, .35), p.z + vp.z * T * .75 + zuf(-s, s)), l, 15); ctx.audio?.play?.('whoosh', { pos: O, vol: .5, rate: 1.2 }); if (random() < .3) this._rede(l, 'wirft'); l.rache = max(0, (l.rache ?? 0) - 1); l.t = zuf(.5, 1); }
+        if (l.w <= 0 && !l.duckt) { l.w = l.takt * zuf(.8, 1.4); l.p.play('throw', { once: true, speed: 1.5 }); l.arm = .26; } else if (l.t <= 0 && l.arm <= 0) { l.duckt = !l.duckt; l.t = l.duckt ? zuf(.7, 1.5) : zuf(1.2, 2.2); l.p.play(l.duckt ? 'kneel' : 'idle'); if (!l.duckt) l.w = min(l.w, .35); }
+      } else if (l.duckt) { l.duckt = false; l.p.play('idle'); } l.p.update(dt);
+    }
+  }
+  _ende() { const { ctx } = this, S = this.stand, best = ctx.save.get('weihnacht.schnee', 0), sieg = S.treffer > S.ab, gleich = S.treffer === S.ab; S.laeuft = 0; ctx.ui.hud?.('schneeball', null); ctx.audio?.play?.(sieg ? 'fanfare' : 'success', { vol: .6 }); ctx.ui.banner({ de: `${S.treffer} zu ${S.ab}` }, { de: gleich ? 'Unentschieden. Jona sagt, er hat gewonnen.' : sieg ? 'Gewonnen. Die Verlierer zahlen den Punsch.' : 'Verloren. Kalt, nass und trotzdem gute Laune.' }, { ms: 3400 }); if (S.treffer > best) ctx.save.set('weihnacht.schnee', S.treffer); if (sieg) ctx.save.addMoney(4, 'schneeball'); for (const l of this.leute) { l.duckt = false; l.p.play(sieg ? 'clap' : 'cheer', { once: true }); } ctx.bus.emit('weihnacht:schlacht', { du: S.treffer, sie: S.ab }); }
+}
+const label = (ctx) => { const l = ctx.input.label('fire'); return typeof l === 'string' ? l : l.de; };
+void PI;

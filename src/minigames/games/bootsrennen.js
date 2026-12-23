@@ -15,9 +15,9 @@ const FAHRER = [
   { id: 'kaethe', name: 'Käthe', kurz: 'K', farbe: '#7fc39a', figur: { outfit: 'oma', seed: 11, female: true, age: 78 }, v: 26.6, a: 12.4, dreh: 1.1, masse: 1, start: [-15, -5.5], ziel: [3, 5, 3], spur: 1.2, bank: .85, sprung: .1, turbo: .25,
     vor: ['Nu aber hurtig, Kindchen!', 'Achtundsiebzig, und die Kurve saß.', 'Die Bratwurst zieht. Wörtlich.'], hinten: ['Na endlich. Ich dachte schon, du parkst.', 'Mensch, Kinder! Aber gegessen haste?'], rums: ['Vorsicht, Senf an Bord!', 'Nu, das war mein gutes Geschirr.', 'Drängeln gibt’s nur an meiner Theke!', 'Kindchen, ich hab heißes Fett hier!', 'Einmal rempeln, einmal abwaschen.'] },
   { id: 'bolle', name: 'Bolle', kurz: 'B', farbe: '#6fa8ec', figur: { outfit: 'polizei', seed: 66, age: 58 }, v: 26.8, a: 11.6, dreh: .9, masse: 1.7, start: [-6, 4], ziel: [8, -8, -12], spur: 2.2, bank: .15, sprung: 0, turbo: .2, welle: 1.5,
-    vor: ['Dienstfahrt! Und hinten wird nicht gedrängelt.', 'Rechts vor links gilt hier nicht. Hab nachgesehen.'], hinten: ['Erlaubt wären hier fünfzehn. Sag ich nur so.', 'Fahr zu, ich muss eh was essen.'], rums: ['Parkrempler. Schreib ich auf.', 'Mein Mettbrötchen!', 'Tätlicher Angriff auf ein Schlauchboot. Moment, wie schreibt man das?', 'Abstand! Halber Tacho, ganze Elbe.', 'Jetzt ist der Kaffee in der Bilge.'] },
+    vor: ['Dienstfahrt! Und hinten wird nicht gedrängelt.', 'Rechts vor links gilt hier nicht. Hab nachgesehen.'], hinten: ['Erlaubt wären hier fünfzehn. Sag ich nur so.', 'Fahr zu, ich muss eh was essen.'], rums: ['Parkrempler. Schreib ich auf.', 'Mein Mettbrötchen!', 'Angriff auf ein Dienstfahrzeug. Moment, wie schreibt man das?', 'Abstand! Halber Tacho, ganze Elbe.', 'Jetzt ist der Kaffee in der Bilge.'] },
   { id: 'jona', name: 'Jona', kurz: 'J', farbe: '#f59a3c', figur: { outfit: 'alltag', seed: 22, age: 24 }, v: 27.4, a: 14.5, dreh: 1.05, masse: .8, start: [-24, -1], ziel: [-7, 4, -3], spur: 0, bank: .6, sprung: .5, turbo: .5, wild: 1,
-    vor: ['Hatdasdingeinebremseegalichfahr!', 'Motor ist von der Druckerpresse. Läuft!'], hinten: ['Mein Boot zieht nach links. Das Ruder auch.', 'Moment, ich hab ein Blatt verloren!'], rums: ['Tschulligung! Luft ist noch drin!', 'Gummi verzeiht. Ich auch.', 'War das deins oder meins, was da schwimmt?', 'Fünfundneunzig Beulen, bald hab ich sie voll!', 'Bremsen? Die liegt noch in der Werkstatt.'] },
+    vor: ['Hatdasdingeinebremseegalichfahr!', 'Motor ist von der Druckerpresse. Läuft!'], hinten: ['Mein Boot zieht nach links. Das Ruder auch.', 'Moment, ich hab ein Blatt verloren!'], rums: ['Tschulligung! Luft ist noch drin!', 'Gummi verzeiht. Ich auch.', 'War das deins oder meins, was da schwimmt?', 'Fünfundneunzig Flicken. Du kriegst den nächsten!', 'Bremse? Die liegt noch in der Werkstatt.'] },
 ];
 /** lichte Weite eines Tors: in Runde eins 5 m mehr, zur letzten Runde rücken die Tonnen zusammen */
 const breite = (s, t) => t.w + (t.ziel ? 0 : 5 * s.weit);
@@ -33,7 +33,7 @@ export default {
     { keys: 'Untiefe', de: 'Trägt nur mit Vollgas und geradeaus. Sonst: Schaufel' }, { keys: 'R', de: 'Zurück ins Fahrwasser' },
   ],
   touch: [['gas', 'Gas'], ['rueck', 'Bremse'], ['jump', 'Turbo'], ['radio', 'Fahr-wasser'], ['horn', 'Hupe']],
-  place: { x: 256, z: 1108, heading: 0 }, radius: 3.5, score: { unit: 's', better: 'low', medals: [150, 90, 81], fmt },
+  place: { x: 256, z: 1108, heading: 0 }, radius: 3.5, score: { unit: 's', better: 'low', medals: [150, 92, 81], fmt },
   hour: 16.6, weather: 'clear', countdown: false,
 
   async load(g) {
@@ -239,7 +239,7 @@ export default {
       if (s.finale && a.vorn > 0 && v < 0 && !a.gut && a.fertig == null) { a.gut = true; s.gut++; this.pop(g, `${a.f.name} überholt  −1 s`, '#9ff0b8'); g.sound('coin', { vol: .9, rate: 1 + s.gut * .1 }); s.jubel = 1.5; } a.vorn = v; }
     const p = s.tr.bei(b.fort, s.q ??= {}), falsch = Math.cos(b.h - p.h) < -.35 && b.v > 3; s.falsch = falsch ? (s.falsch ?? 0) + dt : 0; const steht = Math.abs(b.v) < 1.6 && s.zeit > 4 && (b.gas > .3 || b.grund > 0); s.steht = steht ? (s.steht ?? 0) + dt : 0; const weit = b.abst > 42;
     const wach = Math.abs(I.axis('throttle')) > .2 || Math.abs(I.axis('x')) > .2 || I.down('jump'); s.ruht = wach ? 0 : (s.ruht ?? 0) + dt; const los = !wach && s.ruht > 4 && Math.abs(b.v) < 4; if (s.ruht > 60) { s.ui.alles.style.opacity = 0; return g.fail({ de: 'Dein Boot hat sich keinen Meter gerührt. Käthe hält es jetzt für eine Boje.' }); }
-    let w = ''; if (los) w = 'W halten: Gas geben'; else if (s.falsch > .9) w = b.vx < 0 ? 'Da geht es nach Hamburg. Umdrehen!' : 'Da geht es nach Dresden. Umdrehen!'; else if (s.steht > 1.4 || weit) w = `${I.label('radio')}: zurück ins Fahrwasser`; if (w !== s.hw) { s.hw = w; s.ui.warn.textContent = w; s.ui.warn.style.opacity = w ? 1 : 0; }
+    let w = ''; if (los) w = 'W halten: Los geht’s'; else if (s.falsch > .9) w = b.vx < 0 ? 'Da geht es nach Hamburg. Umdrehen!' : 'Da geht es nach Dresden. Umdrehen!'; else if (s.steht > 1.4 || weit) w = `${I.label('radio')}: zurück ins Fahrwasser`; if (w !== s.hw) { s.hw = w; s.ui.warn.textContent = w; s.ui.warn.style.opacity = w ? 1 : 0; }
     if (I.pressed('radio') || s.steht > 3.6 || weit && b.abst > 60) this.zurueck(g); if (I.pressed('camera')) { s.cam.nah = (s.cam.nah + 1) % 3; ctx.save.set('bootsrennen.cam', s.cam.nah); }
     s.hupe = (s.hupe ?? 0) - dt; if (I.pressed('horn')) { s.hupe = 1.6; g.sound('horn', { vol: .7, rate: 1.15 }); const bo = s.boote[3]; if (Math.hypot(bo.x - b.x, bo.z - b.z) < 45) { bo.sirene = 2.4; g.sound('siren', { pos: { x: bo.x, y: bo.y, z: bo.z }, vol: .6 }); } }
     // Tetzlaff kauft sich ein Tor

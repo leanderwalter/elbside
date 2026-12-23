@@ -106,7 +106,7 @@ export function anzeige(s, { rollen = {} } = {}) {
   /** Finger: Rede oben unter dem Auftrag (unten sitzen Stick, Tacho und Knöpfe), damit Straße und Fahrzeug frei bleiben */
   function platz() { if (film() || !ui.root.classList.contains('beruehrt')) { R.style.top = ''; return; } const o = [links, G].map((x) => x.getBoundingClientRect()).filter((q) => q.height), em = parseFloat(getComputedStyle(R).fontSize); R.style.top = Math.round(Math.max(em, ...o.map((q) => q.bottom)) + em * .95) + 'px'; }
   function beginne(z, rang, k) {
-    const text = t(z.text), d = rolle(z.wer), art = z.art ?? (z.wer === 'uhr' ? 'uhr' : z.wer === 'durchsage' ? 'durchsage' : d.telefon ? 'telefon' : 'da'), fern = art !== 'da' && art !== 'uhr', ms = s.auto ? 60 : z.ms ?? klemm(1000 + text.length * 50, 1300, 6500);
+    const text = t(z.text), d = rolle(z.wer), art = z.art ?? (z.wer === 'uhr' ? 'uhr' : z.wer === 'durchsage' ? 'durchsage' : d.telefon ? 'telefon' : 'da'), fern = art !== 'da' && art !== 'uhr', ms = s.auto ? 60 : z.ms ?? (k.film ? klemm(900 + text.length * 45, 1300, 5800) : klemm(1000 + text.length * 50, 1300, 6500)); if (s.sys.faehrt) s.sys.log?.(`  » ${z.wer}${art === 'da' ? '' : ' (' + art + ')'}: ${text}`);
     L = { z, k, ms, t: 0, n: 0, film: k.film, worte: [], ton: null, art }; leer = 0; s.karten.letzte = text; html.classList.add('ma-redet');
     R.dataset.art = art; R.classList.toggle('nurkopf', ctx.settings.subtitles === false && rang > 1); R.classList.toggle('kino', film());
     const bild = z.wer + '|' + art; if (R.bild !== bild) { R.bild = bild; e.kopf.innerHTML = kopf(z.wer, d); e.name.textContent = t(d.name); const w = WEG[art]; e.weg.innerHTML = w ? w[1] + `<span>${w[0]}</span>` : ''; e.weg.hidden = !w; if (R.classList.contains('an') && !wenigBewegung()) R.animate([{ transform: 'translate(-50%, .35em)' }, { transform: 'translate(-50%, 0)' }], { duration: 160, easing: 'ease-out' }); }
@@ -115,7 +115,7 @@ export function anzeige(s, { rollen = {} } = {}) {
     if (!s.auto) L.ton = ton('blabla', .5, { pos: ortVon(z), silben: Math.round(text.length / 3.4), ton: d.ton, tempo: d.tempo, seed: d.seed, telefon: fern, frage: text.endsWith('?') });
     try { z.tun?.(s); } catch (x) { console.error('[mission] tun', x); }
   }
-  function beende(kurz) { try { if (kurz) L.ton?.stop?.(); } catch { /* egal */ } L = null; luft = s.auto ? 0 : kurz ? .06 : .25; leer = .32; }
+  function beende(kurz) { try { if (kurz) L.ton?.stop?.(); } catch { /* egal */ } luft = s.auto ? 0 : kurz ? .06 : L.film ? .16 : .25; L = null; leer = .32; }
   /** nächstes Glied der laufenden Kette oder der ranghöchste Wartende */
   function naechste() {
     if (K) {
@@ -140,8 +140,8 @@ export function anzeige(s, { rollen = {} } = {}) {
 
   // --- jedes Bild: Pulsuhr, Fristen, Rede ---
   let p = null, phase = 0; const wunsch = { x: 0 };
-  s.tick(() => {
-    const n = performance.now(), real = klemm((n - letzt) / 1000, 0, .1); letzt = n; jetzt += real; for (const u of [...uhren]) if (jetzt >= u.t) { uhren.delete(u); u.f(); }
+  s.tick((dt) => {
+    const n = performance.now(), real = s.sys.faehrt ? dt : klemm((n - letzt) / 1000, 0, .1); /* Probefahrt im Zeitraffer: gesprochen wird im Takt der Fahrt */ letzt = n; jetzt += real; for (const u of [...uhren]) if (jetzt >= u.t) { uhren.delete(u); u.f(); }
     const fremd = !!ui.aufgabe; if (fremd !== links.fremd) { links.fremd = fremd; links.classList.toggle('fremd', fremd); } const weg = ui._weg?.size > (ui._weg?.has('story') ? 1 : 0); if (weg !== lage.weg) { lage.weg = weg; lage.classList.toggle('weg', !!weg); }
     if (p && !P.hidden) { phase = (phase + real * p.puls / 60) % 1; const x = -(phase * 20).toFixed(2); if (x !== wunsch.x) { wunsch.x = x; e.pe.style.transform = `translateX(${x}%)`; } const k = phase < .12 ? 1.28 : phase < .24 ? 1.1 : 1; if (k !== wunsch.k) { wunsch.k = k; e.ph.style.transform = `scale(${k})`; } }
     reden(real);

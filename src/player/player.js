@@ -23,7 +23,7 @@ const COLD = [{ de: 'Kalt! Kalt! Kalt!' }, { de: 'Elbwasser. Schmeckt nach Hambu
 const FREE = new Set(['bike']); // Räder: dünn, stehen nicht im Weg
 
 /** Die Spielfigur: ein Mann Ende zwanzig. Kleidung wechselt über restyle, Gesicht und Statur bleiben. */
-const DU = { seed: 1, female: false, age: 29, height: 1.86, fat: -.12, hs: .98, skin: '#d9a178', hair: 'fade', hairColor: '#2a1c14', beard: 'stoppel', outfit: 'held' };
+const DU = { seed: 1, figur: 'held', female: false, age: 29, height: 1.86, fat: -.12, hs: .98, skin: '#d9a178', hair: 'fade', hairColor: '#2a1c14', beard: 'stoppel', outfit: 'held' };
 export default {
   id: 'player', heading: 0, mode: 'foot', locked: false, vehicle: null, platform: null, visible: true, camHidden: false, grounded: true, chuteAllowed: true, canExit: null, fireHandler: null,
   sprinting: false, tumble: null, climb: null, seat: null, entering: null,

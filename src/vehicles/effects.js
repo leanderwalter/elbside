@@ -48,7 +48,7 @@ export class Effects {
   skid(key, x, y, z, a, w = .2, loose = false) {
     let t = this.trails.get(key); if (a <= .02) { if (t) t.on = false; return; } if (!t) this.trails.set(key, t = { on: false }); y += .025;
     if (!t.on || Math.hypot(x - t.x, z - t.z) > 3) { Object.assign(t, { on: true, x, y, z, a: 0, lx: null }); return; } const dx = x - t.x, dz = z - t.z, l = Math.hypot(dx, dz); if (l < .22) return; const nx = -dz / l * w / 2, nz = dx / l * w / 2, al = Math.min(.62, a * (loose ? .4 : .62)), i = this.si; this.si = (i + 1) % SK; const P = this.sp, C = this.sc, k = i * 4;
-    if (t.lx == null) { t.lx = t.x + nx; t.ly = t.y; t.lz = t.z + nz; t.rx = t.x - nx; t.rz = t.z - nz; } P.setXYZ(k, t.lx, t.ly, t.lz); P.setXYZ(k + 1, t.rx, t.ly, t.rz); P.setXYZ(k + 2, x + nx, y, z + nz); P.setXYZ(k + 3, x - nx, y, z - nz); const r = loose ? .09 : .012, g = loose ? .06 : .012, b = loose ? .03 : .014; for (let j = 0; j < 4; j++) C.setXYZW(k + j, r, g, b, j < 2 ? t.a : al);
+    if (t.lx == null) { t.lx = t.x + nx; t.ly = t.y; t.lz = t.z + nz; t.rx = t.x - nx; t.rz = t.z - nz; } P.setXYZ(k, t.lx, t.ly, t.lz); P.setXYZ(k + 1, t.rx, t.ly, t.rz); P.setXYZ(k + 2, x + nx, y, z + nz); P.setXYZ(k + 3, x - nx, y, z - nz); const r = loose === 2 ? .05 : loose ? .09 : .012, g = loose === 2 ? .054 : loose ? .06 : .012, b = loose === 2 ? .062 : loose ? .03 : .014; /* 2 = Spur im Schnee */ for (let j = 0; j < 4; j++) C.setXYZW(k + j, r, g, b, j < 2 ? t.a : al);
     P.addUpdateRange(k * 3, 12); C.addUpdateRange(k * 4, 16); P.needsUpdate = C.needsUpdate = true; Object.assign(t, { x, y, z, a: al, lx: x + nx, ly: y, lz: z + nz, rx: x - nx, rz: z - nz }); this.so.visible = true;
   }
   drop(key) { this.trails.delete(key); }

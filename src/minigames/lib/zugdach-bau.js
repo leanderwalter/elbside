@@ -75,6 +75,8 @@ export class Funken {
 /** Zahlen und Rufe, die über einer Stelle der Welt hochspringen (HTML) */
 export class Rufe {
   constructor(g) { this.g = g; this.el = g.html(`<style>.zr{position:absolute;font:800 calc(var(--ui,16px)*1.5)/1 var(--schrift-plakat,sans-serif);letter-spacing:.01em;color:#fff;text-shadow:0 2px 0 #0008,0 0 12px #0006;white-space:nowrap;transform:translate(-50%,-50%);animation:zr .95s cubic-bezier(.2,.9,.3,1) forwards}.zr.gross{font-size:calc(var(--ui,16px)*2.5);animation-duration:1.25s}@keyframes zr{0%{opacity:0;margin-top:14px;scale:.5}18%{opacity:1;scale:1.18}30%{scale:1}75%{opacity:1}100%{opacity:0;margin-top:-64px}}</style>`); this.v = new THREE.Vector3(); }
+  /** alles weg, damit das Schlussbild frei ist */
+  leer() { for (const e of this.el.querySelectorAll('.zr')) e.remove(); }
   ruf(text, pos, { farbe = '#fff', gross = false, dx = 0 } = {}) { const v = this.v.set(pos.x, pos.y, pos.z).project(this.g.ctx.camera), s = document.createElement('div'); s.className = 'zr' + (gross ? ' gross' : ''); s.textContent = text; s.style.color = farbe; s.style.left = klemm((v.x * .5 + .5) * 100 + dx, 12, 88) + '%'; s.style.top = klemm((.5 - v.y * .5) * 100, 14, 80) + '%'; if (v.z > 1) return; this.el.append(s); setTimeout(() => s.remove(), 1300); }
 }
 

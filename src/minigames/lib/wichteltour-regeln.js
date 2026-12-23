@@ -19,7 +19,7 @@ export class Regeln {
     Object.assign(this, { L, an, ziele, maenner, dauer, sag: melde, t: 0, punkte: 0, kette: 0, ketteT: 0, mal: 1, beste: 0, bereit: 0, seite: 1, pakete: [], ende: null, martinS: martin });
     this.stern = { x: 0, y: 0, z: 0, e: 99, gut: false, voll: false, ziel: null, T: .5 }; this.zahl = { treffer: 0, voll: 0, daneben: 0, maenner: 0, strike: 0, stil: 0, verpasst: 0 };
     this.martin = { zust: 'wartet', x: 0, y: 0, z: 0, h: 0, s: 0, v: 0, t: 0, seit: 0 };
-    for (const z of ziele) Object.assign(z, { fertig: false, unterwegs: false, vorbei: false }); for (const g of maenner) { g.um = 0; for (const m of g.pins) { m.um = false; m.weg = 0; } }
+    for (const z of ziele) Object.assign(z, { fertig: false, unterwegs: false, vorbei: false }); for (const g of maenner) { g.um = 0; for (const m of g.pins) { m.um = false; m.weg = 0; m.stoss = null; m.springt = false; } }
   }
   get rest() { return max(0, this.dauer - this.t); }
   /** Kette weiter: n Glieder, sek Sekunden Nachschub */
@@ -43,7 +43,7 @@ export class Regeln {
     if (R.s >= this.L - 9 && this.t > 5) this._schluss('ziel'); else if (this.t >= this.dauer) this._schluss('zeit');
   }
   _wirf(R, S, fx, fz, rx, rz, v) {
-    this.bereit = .26; const z = S.ziel, art = !z || S.e > 14 ? 'leer' : S.voll ? 'voll' : S.gut ? 'gut' : S.e > 0 ? 'frueh' : 'spaet', trifft = art === 'voll' || art === 'gut', hx = R.x + rx * this.seite * .45, hz = R.z + rz * this.seite * .45;
+    const z = S.ziel, art = !z || S.e > 14 ? 'leer' : S.voll ? 'voll' : S.gut ? 'gut' : S.e > 0 ? 'frueh' : 'spaet', trifft = art === 'voll' || art === 'gut', hx = R.x + rx * this.seite * .45, hz = R.z + rz * this.seite * .45; this.bereit = trifft ? .26 : .7; // wer danebenwirft, muss sich erst wieder umdrehen: Dauerdrücken lohnt nicht
     // Treffer landen am Ziel (ein Hauch Streuung bleibt), sonst dort, wo der Stern war, unten im Schnee
     const k = trifft ? .3 : 1, p = { ziel: z, art, t: 0, T: S.T, v, x0: hx, y0: R.y + HAND, z0: hz, x1: trifft ? z.x + (S.x - z.x) * k : S.x, y1: trifft ? z.y : z && art !== 'leer' ? (z.boden ?? R.y) + .12 : R.y + .12, z1: trifft ? z.z + (S.z - z.z) * k : S.z, seite: this.seite, da: false };
     p.vy = (p.y1 - p.y0) / p.T + G * p.T / 2; this.pakete.push(p); if (trifft) z.unterwegs = true; this.sag('wurf', p);
@@ -62,7 +62,9 @@ export class Regeln {
       for (const m of g.pins) {
         if (m.um) continue; const dx = m.x - R.x, dz = m.z - R.z, a = dx * fx + dz * fz;
         if (m.echt) { if (!m.springt && a < 3 + v * .55 && a > 0) { m.springt = true; this.sag('echt', { mann: m }); } if (m.springt && m.weg < 1) { m.weg = min(1, m.weg + dt / .38); } }
-        const wx = m.echt ? m.x + m.nx * m.weg * 2 : m.x, wz = m.echt ? m.z + m.nz * m.weg * 2 : m.z, d = hypot(wx - R.x - fx * klemm(a, -.6, .8), wz - R.z - fz * klemm(a, -.6, .8)); if (m.echt || d > .72 || v < 1.5) continue;
+        const wx = m.echt ? m.x + m.nx * m.weg * 2 : m.x, wz = m.echt ? m.z + m.nz * m.weg * 2 : m.z, d = hypot(wx - R.x - fx * klemm(a, -.6, .8), wz - R.z - fz * klemm(a, -.6, .8)); if (m.echt) continue; let kraft = 0; if (d < .72 && v > 1.5) kraft = v; else if (m.stoss && (m.stoss.t -= dt) <= 0) kraft = m.stoss.k; if (!kraft) continue;
+        // wie beim Kegeln: Wer fällt, reißt die Nachbarn mit. Mit Schwung geht die Kette durch bis hinten
+        if (kraft > 8.4) for (const n of g.pins) if (!n.um && n !== m && !n.echt && !n.stoss && hypot(n.x - m.x, n.z - m.z) < 1.35) n.stoss = { t: .09, k: kraft * .9 };
         m.um = true; g.um++; this.zahl.maenner++; this._weiter(0, 1.2); const n = this._plus(25), alle = g.um === g.pins.length - (g.echte ?? 0); this.sag('mann', { mann: m, punkte: n, v, gruppe: g });
         if (alle) { this.zahl.strike++; this._weiter(2); this.sag('strike', { gruppe: g, punkte: this._plus(300), mann: m }); }
       }
@@ -75,7 +77,7 @@ export class Regeln {
   _martin(dt, R) {
     const M = this.martin; M.t += dt; if (M.zust === 'wartet') { if (R.s > this.martinS && this.rest > 14) { M.zust = 'stoesst'; M.t = 0; this.sag('martin', { was: 'stoesst' }); } return; }
     if (M.zust === 'stoesst') { if (M.t > 1.15) { M.zust = 'flieht'; M.t = 0; M.s = R.s + 5; M.v = max(13, R.v + 7); this.sag('martin', { was: 'klaut' }); } return; }
-    if (M.zust !== 'flieht') return; const vor = M.s - R.s, soll = vor < 8 ? 12.2 : vor > 34 ? 8 : 10.4; M.v += (soll - M.v) * min(1, dt * (M.t < 1.6 ? .8 : 1.6)); M.s = min(this.L - 4, M.s + M.v * dt); M.seit = sin(M.t * 1.1) * 1.3; const q = this.an(M.s, M.seit); M.x = q.x; M.y = q.y + 2.1 + sin(M.t * 2.3) * .3; M.z = q.z; M.h = q.h;
+    if (M.zust !== 'flieht') return; const vor = M.s - R.s, soll = vor < 8 ? 13.6 : vor > 36 ? 8.5 : 11.8; M.v += (soll - M.v) * min(1, dt * (M.t < 1.6 ? .8 : 1.6)); M.s = min(this.L - 4, M.s + M.v * dt); M.seit = sin(M.t * 1.1) * 1.3; const q = this.an(M.s, M.seit); M.x = q.x; M.y = q.y + 2.1 + sin(M.t * 2.3) * .3; M.z = q.z; M.h = q.h;
     if (M.t > 1.4 && hypot(M.x - R.x, M.z - R.z) < 3.1) { M.zust = 'weg'; this._weiter(3); this.sag('martin', { was: 'gefangen', punkte: this._plus(500) }); this.zahl.martin = 1; } else if (M.t > 19 || M.s >= this.L - 5) { M.zust = 'weg'; this.sag('martin', { was: 'entwischt' }); }
   }
   _schluss(wie) { const rest = wie === 'ziel' ? this.rest : 0, bonus = round(rest * 150); this.punkte += bonus; this.ende = { wie, rest, bonus }; for (const z of this.ziele) z.vorbei ||= !z.unterwegs; this.sag('ende', this.ende); }

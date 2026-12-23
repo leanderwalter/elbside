@@ -81,7 +81,7 @@ export function brunnen(k, rnd) {
   const daten = (d, w, h, o = {}) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat); t.minFilter = o.mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = !!o.mip; if (o.mip) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return k.merk(t); };
   const tMaske = daten(M, BREITE, HOEHE), quelle = new THREE.DataTexture(M, BREITE, HOEHE, THREE.RGBAFormat), tVor = daten(M.slice(), BREITE, HOEHE), tRausch = daten(rauschB, R, R, { mip: true });
   const uni = { tMaske: { value: tMaske }, tVor: { value: tVor }, tSchmier: { value: schmier }, tRausch: { value: tRausch }, uZeit: { value: 0 }, uBrille: { value: 0 }, uWisch: { value: -1 }, uBild: { value: 1280 }, uPuls: { value: 0 }, uTeil: { value: -1 }, uGlanz: { value: 0 } };
-  const stoff = k.merk(new THREE.MeshStandardMaterial({ map: stein, roughness: .86, side: THREE.DoubleSide })); stoff.customProgramCacheKey = () => 'kaercher-stein';
+  const stoff = k.merk(new THREE.MeshStandardMaterial({ map: stein, roughness: .86, side: THREE.DoubleSide })); stoff.customProgramCacheKey = () => 'kaercher-stein'; stoff.defines = { ...stoff.defines, BEWEGT: '' }; // im Winter kein Schnee auf dem Brunnen (gfx/welt.js), sonst sieht man auf Rand und Stufe nicht, wo Moos sitzt
   stoff.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uni); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       uniform sampler2D tMaske, tVor, tSchmier, tRausch; uniform float uZeit, uBrille, uWisch, uBild, uPuls, uGlanz; float kNass = 0., kHoch = 0., kRest = 0., kLinie = 0.;`)

@@ -140,7 +140,7 @@ export class Maler {
   #baeumeMalen(g, t, Q, px) {
     const { krone, fichte, busch } = this.st, x0 = Q[0], z0 = Q[1], x1 = Q[2], z1 = Q[3]; g.globalAlpha = .94;
     for (let tz = Math.max(0, Math.floor((z0 - Z0) / TILE)); tz <= Math.min(NTZ - 1, Math.floor((z1 - Z0) / TILE)); tz++) for (let tx = Math.max(0, Math.floor((x0 - X0) / TILE)); tx <= Math.min(NTX - 1, Math.floor((x1 - X0) / TILE)); tx++) {
-      const a = t.t[tz * NTX + tx] ?? 0, b = t.t[tz * NTX + tx + 1] ?? a; for (let n = a; n < b; n++) { const x = t.a[n * 4] / 5, z = t.a[n * 4 + 1] / 5; if (x < x0 || x > x1 || z < z0 || z > z1) continue; const h = t.a[n * 4 + 2] / 10, k = t.a[n * 4 + 3], r = Math.max(3.2 * px, k === 5 ? 1.1 : k === 2 || k === 3 ? 1 + h * .1 : 1.4 + h * .19), s = k === 5 ? busch : k === 2 ? fichte : krone; g.drawImage(s[0], x - r * 1.2, z - r * 1.2, r * 2.4, r * 2.4); }
+      const a = t.t[tz * NTX + tx] ?? 0, b = t.t[tz * NTX + tx + 1] ?? a; for (let n = a; n < b; n++) { const x = t.a[n * 4] / 5, z = t.a[n * 4 + 1] / 5; if (x < x0 || x > x1 || z < z0 || z > z1) continue; const h = t.a[n * 4 + 2] / 10, k = t.a[n * 4 + 3] & 7, r = Math.max(3.2 * px, k === 5 ? 1.1 : k === 2 || k === 3 ? 1 + h * .1 : 1.4 + h * .19), s = k === 5 ? busch : k === 2 ? fichte : krone; g.drawImage(s[0], x - r * 1.2, z - r * 1.2, r * 2.4, r * 2.4); }
     }
     g.globalAlpha = 1;
   }

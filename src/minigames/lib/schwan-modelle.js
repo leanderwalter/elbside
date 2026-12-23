@@ -1,10 +1,10 @@
 // Modelle für "schwan": Martin, Tretboote, Brötchen, Zettel, Brezel, Schilf, Steg mit Käthes Außenstelle, Nest, Fontäne. Alles blickt nach -z, Wasserlinie y = 0.
 import * as THREE from 'three';
-import { Bau, Schlauch, klumpen, canvasTex, clamp, damp, lerp } from './schwan-fx.js';
+import { Bau, Schlauch, klumpen, canvasTex, clamp, damp, lerp, ohneSchnee } from './schwan-fx.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), box = (w, h, d) => new THREE.BoxGeometry(w, h, d), cyl = (a, b, h, s = 12) => new THREE.CylinderGeometry(a, b, h, s);
 const hell = (c, k) => c.multiplyScalar(k);
 
-export function material() { return { lack: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: 0 }), matt: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92 }), feder: new THREE.MeshStandardMaterial({ color: '#f4f2ea', roughness: .85, side: THREE.DoubleSide }) }; }
+export function material() { return { lack: ohneSchnee(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: 0 })), brot: ohneSchnee(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 })), matt: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92 }), feder: new THREE.MeshStandardMaterial({ color: '#f4f2ea', roughness: .85, side: THREE.DoubleSide }) }; }
 
 /** Martin. set({hals:{kopf,p1,p2}}) über Posen; update(dt) federt alles nach */
 const POSE = {
@@ -32,7 +32,7 @@ export class Schwan {
       .add(klumpen((v) => v.set(v.x * (.042 + .012 * Math.max(0, -v.z)), v.y * .024 - Math.max(0, -v.z) * .014, v.z * .13), 12, 8), '#e2702a', { p: [0, .005, -.255] }).add(new THREE.SphereGeometry(.02, 8, 6), '#191718', { p: [.068, .035, -.10] }).add(new THREE.SphereGeometry(.02, 8, 6), '#191718', { p: [-.068, .035, -.10] })
       .add(box(.012, .012, .09), '#1c1b1b', { p: [.074, .062, -.105], r: [.5, .1, 0] }).add(box(.012, .012, .09), '#1c1b1b', { p: [-.074, .062, -.105], r: [.5, -.1, 0] }).mesh(m.lack));
     this.unten = new Bau().add(klumpen((v) => v.set(v.x * .038, v.y * .014, v.z * .11 - .11), 10, 6), '#c95f22').mesh(m.lack); this.unten.position.set(0, -.018, -.15); k.add(this.unten);
-    this.zettel = new THREE.Mesh(blatt(.5, .66), new THREE.MeshStandardMaterial({ map: papierTex, roughness: .9, side: THREE.DoubleSide })); this.zettel.position.set(0, -.05, -.36); this.zettel.rotation.set(1.2, 0, .1); this.zettel.castShadow = true; this.zettel.visible = false; k.add(this.zettel); if (brot) { this.brot = new THREE.Mesh(brot, m.matt); this.brot.position.set(0, -.04, -.36); this.brot.rotation.y = 1.57; this.brot.scale.setScalar(.62); this.brot.castShadow = true; this.brot.visible = false; k.add(this.brot); }
+    this.zettel = new THREE.Mesh(blatt(.5, .66), new THREE.MeshStandardMaterial({ map: papierTex, roughness: .9, side: THREE.DoubleSide })); this.zettel.position.set(0, -.05, -.36); this.zettel.rotation.set(1.2, 0, .1); this.zettel.castShadow = true; this.zettel.visible = false; k.add(this.zettel); if (brot) { this.brot = new THREE.Mesh(brot, m.brot); this.brot.position.set(0, -.04, -.36); this.brot.rotation.y = 1.57; this.brot.scale.setScalar(.62); this.brot.castShadow = true; this.brot.visible = false; k.add(this.brot); }
     this.sterne = new THREE.Group(); const st = new THREE.OctahedronGeometry(.06), sm = this.sternMat = new THREE.MeshBasicMaterial({ color: '#ffd24a', toneMapped: false }); for (let i = 0; i < 5; i++) { const q = new THREE.Mesh(st, sm); q.position.set(Math.cos(i * 1.257) * .3, 0, Math.sin(i * 1.257) * .3); this.sterne.add(q); } this.sterne.visible = false; b.add(this.sterne);
     this.p = { k: V(), a: V(), b: V(), neig: 0 }; const r = POSE.ruhig; this.p.k.set(...r.k); this.p.a.set(...r.a); this.p.b.set(...r.b); this.pose = 'ruhig'; this.auf = 0; this.aufZiel = 0; this.schlag = 0; this.schnabel = 0; this.schnabelZiel = 0; this.t = 0; this.nass = 0; o.scale.setScalar(1.55);
   }

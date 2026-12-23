@@ -47,6 +47,7 @@ export const SPIELE = {
   torwand: { k: [], stick: false, bild: 'zeig', pad: { Maus: null, '← ↑ ↓ →': 'Stick, LB, RB' }, finger: { Maus: 'Finger', '← ↑ ↓ →': null, Leertaste: null } },
   turmspringen: { k: [['jump', 'Anlauf, Absprung']], stick: 'voll' },
   turmsprung: { k: [['jump', 'Absprung, Schirm']], stick: 'voll' },
+  wichteltour: { k: [['gas', 'Gas'], ['rueck', 'Bremse'], ['fire', 'Wurf'], ['sprint', 'Klein machen'], ['jump', 'Heck rum']], stick: 'lenk', gas: 1, pad: { WASD: 'Stick, RT, LT', 'Maus links / X': 'X' }, finger: { WASD: 'Stick, Gas, Bremse', 'Maus links / X': 'Wurf' } },
   wikingerschach: { k: [['jump', 'Wurf'], ['sprint', 'Über-schlag']], stick: 'voll', bild: 'zeig', pad: { 'Maus / ← →': 'Stick rechts' }, finger: { 'Maus / ← →': 'Finger ziehen' } },
   zielspringen: { k: [['jump', 'Raus, Schirm'], ['sprint', 'Sturz']], stick: 'voll' },
   zugdach: { k: [['jump', 'Springen'], ['fwd', 'Rennen'], ['back', 'Ducken']], stick: 'lenk' },

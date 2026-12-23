@@ -20,7 +20,7 @@ export function makeBody(o = {}) {
 export class Netz {
   constructor(lod = 0) { this.lod = lod; this.p = []; this.n = []; this.c = []; this.u = []; this.m = []; this.i = []; this.j = []; this.g = []; this.bilder = []; this.zahl = {}; }
   /** Gitter nz × ns: ort(i, j) → [x, y, z] (A-Haltung, m). normal(p) aus einem Feld oder aus dem Netz. s, t: Texturlage je Spalte und Zeile 0..1. farbe(p, i, j) → [r, g, b, matt], gew(p, i, j) → [Knochen, Gewicht, …], weg(i, j): Feld auslassen */
-  gitter({ nz, ns, ort, feld, s, t, raum, farbe: f, matt = 1, stoff = [0, 0], gew, weg, roh = false, rund = false, um = false, mal, spiegel = false }) {
+  gitter({ nz, ns, ort, feld, s, t, raum, farbe: f, matt = 1, stoff = [0, 0], gew, weg, roh = false, rund = false, um = false, mal, spiegel = false, uv }) {
     const i0 = this.i.length / 3, P = [], N = [], k0 = this.p.length / 3, w = ns, R = RAUM[raum] ?? [TX - 8, TX - 8, 4, 4], S = (j) => s ? s[j] : j / (ns - 1), T = (i) => t ? t[i] : i / (nz - 1);
     for (let i = 0; i < nz; i++) for (let j = 0; j < w; j++) P.push(rund && j === w - 1 ? P[i * w] : ort(i, j));
     if (feld) for (const q of P) N.push(feld(q)); else {
@@ -29,7 +29,7 @@ export class Netz {
       if (rund) for (let i = 0; i < nz; i++) { const a = N[i * w], b = N[i * w + w - 1]; for (let k = 0; k < 3; k++) a[k] = b[k] = a[k] + b[k]; }
       for (const q of N) { const l = hypot(q[0], q[1], q[2]) || 1; q[0] /= l; q[1] /= l; q[2] /= l; }
     }
-    for (let i = 0; i < nz; i++) for (let j = 0; j < w; j++) { const k = i * w + j, p = P[k], n = N[k], c = f(p, i, j, n), W = gew(p, i, j); this.punkt(p, n, c, c[3] ?? matt, typeof stoff === 'function' ? stoff(i) : stoff, W, (R[0] + 2 + (spiegel ? 1 - S(j) : S(j)) * (R[2] - 4)) / TX, (R[1] + 2 + T(i) * (R[3] - 4)) / TX, roh); }
+    for (let i = 0; i < nz; i++) for (let j = 0; j < w; j++) { const k = i * w + j, p = P[k], n = N[k], c = f(p, i, j, n), W = gew(p, i, j); this.punkt(p, n, c, c[3] ?? matt, typeof stoff === 'function' ? stoff(i) : stoff, W, (R[0] + 2 + (uv ? uv(p)[0] : spiegel ? 1 - S(j) : S(j)) * (R[2] - 4)) / TX, (R[1] + 2 + (uv ? uv(p)[1] : T(i)) * (R[3] - 4)) / TX, roh); }
     const fl = (a, b, c) => { const p = P[a - k0], q = P[b - k0], r = P[c - k0], ux = q[0] - p[0], uy = q[1] - p[1], uz = q[2] - p[2], vx = r[0] - p[0], vy = r[1] - p[1], vz = r[2] - p[2]; if (abs(uy * vz - uz * vy) + abs(uz * vx - ux * vz) + abs(ux * vy - uy * vx) > 2e-9) this.i.push(a, b, c); };
     for (let i = 0; i < nz - 1; i++) for (let j = 0; j < ns - 1; j++) { if (weg?.(i, j, P)) continue; const a = k0 + i * w + j, b = a + 1, c = a + w, d = c + 1; if (um) { fl(a, b, c); fl(b, d, c); } else { fl(a, c, b); fl(b, c, d); } }
     this.zahl[raum ?? '-'] = (this.zahl[raum ?? '-'] ?? 0) + this.i.length / 3 - i0; if (mal && this.lod === 0) this.bilder.push({ P: Float32Array.from(P.flat()), nz, ns, R, s: Array.from({ length: ns }, (_, j) => S(j)), t: Array.from({ length: nz }, (_, i) => T(i)), mal }); return this;
@@ -62,7 +62,7 @@ const hautton = (L) => mix3(farbe(L.skin), [.62, .4, .27], .3);
 const HK = (q) => [kx(q[0]), ky(q[1]), kz(q[2])], kN = normale(kopfM), KOPF = () => [B.head, 1];
 
 export function* kopfNetz(b, L) {
-  const l = b.lod, S0 = [...KS.slice(1).reverse().map((v) => -v), ...KS], I = KZ.map((_, i) => i).filter((i) => !l || i >= LU - 1 && i <= LO + 1 || i >= MU && i <= MU + 3 && l < 2 || i % (l > 1 ? 4 : 2) === 0 || i === KZ.length - 1), J0 = S0.map((_, j) => j).filter((j) => !l || (j + 1) % (l > 1 ? 4 : 2) === 0 || j === 0 || j === S0.length - 1 || l < 2 && (abs(S0[j]) === E0 || abs(S0[j]) === E1)), S = J0.map((j) => S0[j]), ns = S.length, nz = I.length, haut = hautton(L), haar = mal3(farbe(L.hair.c), 1.7), rot = [.62, .2, .16], O = 4;
+  const l = b.lod, S0 = [...KS.slice(1).reverse().map((v) => -v), ...KS], I = KZ.map((_, i) => i).filter((i) => !l || i >= LU - 1 && i <= LO + 1 || i >= MU && i <= MU + 3 && l < 2 || i % (l > 1 ? 4 : 2) === 0 || i === KZ.length - 1), J0 = S0.map((_, j) => j).filter((j) => !l || (j + 1) % (l > 1 ? 4 : 2) === 0 || j === 0 || j === S0.length - 1 || l < 2 && (abs(S0[j]) === E0 || abs(S0[j]) === E1)), S = J0.map((j) => S0[j]), ns = S.length, nz = I.length, haut = hautton(L), haar = mal3(farbe(L.hair.c), 1.7), rot = [.66, .17, .15], O = 4;
   const ort = (ii, j) => {
     const i = I[ii]; let q = strahlen(kopf, O, i, j, S, KZ); const a = abs(S[j]), e = (a - (E0 + E1) / 2) / ((E1 - E0) / 2);
     if ((i === LU || i === LO) && abs(e) < 1.5) { const y = mix(lid(max(-1, min(1, e)), i === LO ? 1 : -1), KZ[i][0], ss(1, 1.5, abs(e))), w = S[j] * D2R, r = treffer(kopf, 0, y, O, sin(w), 0, cos(w), 150); q = [r * sin(w), y, O + r * cos(w)]; }
@@ -77,19 +77,20 @@ export function* kopfNetz(b, L) {
     const i = I[ii], X = abs(p[0] * 1e3), Y = (p[1] - YE) * 1e3, F = (ZE - p[2]) * 1e3; let c = haut; if ((i === MU + 1 || i === MU + 2) && X < 24 && F > 60) return [.05, .012, .01, 1];
     const g = (cx, cy, cf, w) => { const e = ((X - cx) ** 2 + (Y - cy) ** 2 + (F - cf) ** 2) / (w * w); return e < 8 ? exp(-e) : 0; };
     let r = .2 * g(44, -28, 76, 19) + .24 * g(0, -40, 114, 15) + .12 * g(12, -44, 104, 9) + .1 * g(0, -98, 98, 14); c = mix3(c, [c[0] * 1.04, c[1] * .62, c[2] * .52], r * 1.6); c = mal3(c, 1 + .05 * g(0, 40, 97, 40)); c = mix3(c, [c[0] * .66, c[1] * .54, c[2] * .56], .5 * g(24, -9, 82, 9) + .35 * g(20, 3, 82, 8)); // Augenringe
-    const lip = F > 80 && X < 25 ? ss(1.5, -.8, min(kap(X, Y, F, 3, -67, 102, 24, -71, 89, 2.8, .4), kap(X, Y, F, 0, -76, 101, 21, -72.8, 90.5, 4.4, .8))) : 0; c = mix3(c, mix3(haut, rot, .5), lip * .9); if (i >= MU && i <= MU + 3 && X < 24 && F > 60) c = mal3(c, .4);
+    const lip = F > 80 && X < 25 ? ss(1.5, -.8, min(kap(X, Y, F, 3, -67, 102, 24, -71, 89, 2.8, .4), kap(X, Y, F, 0, -76, 101, 21, -72.8, 90.5, 4.4, .8))) : 0; c = mix3(c, mix3(haut, rot, .58), lip * .9); if (i >= MU && i <= MU + 3 && X < 24 && F > 60) c = mal3(c, .6);
     const bart = F > 0 ? ss(6, -10, Y - (X < 34 ? -50 : mix(-50, -14, (X - 34) / 30))) * ss(-160, -130, Y) * (1 - lip) : 0; c = [c[0] * (1 - .2 * bart), c[1] * (1 - .17 * bart), c[2] * (1 - .1 * bart)]; const h = ss(-3, 6, imHaar(p[0] * 1e3, Y, F)) * (Y > -70 ? 1 : 0); c = mix3(c, mal3(haar, .55), h * ss(-30, 24, Y) * .92); const l = licht(kopfM, p, n); return [c[0] * mix(.6, 1.04, l), c[1] * mix(.5, 1.05, l), c[2] * mix(.47, 1.05, l), 1 - .3 * lip];
   };
-  b.gitter({ nz, ns, ort, feld: kN, rund: true, raum: 'kopf', farbe: col, gew, stoff: [1, 0], mal: 'kopf', s: J0.map((j) => j / (S0.length - 1)), t: I.map((i) => i / (KZ.length - 1)), weg: (i, j, Q) => { const k = i * ns + j; return [k, k + 1, k + ns, k + ns + 1].every((e) => { const q = Q[e], Y = (q[1] - YE) * 1e3; return Y > 46 && imHaar(q[0] * 1e3, Y, (ZE - q[2]) * 1e3) > 9; }) || l < 2 && I[i] === LU && abs(S[j] + S[j + 1]) / 2 > E0 && abs(S[j] + S[j + 1]) / 2 < E1; } });
+  b.gitter({ nz, ns, ort, feld: kN, rund: true, raum: 'kopf', farbe: col, gew, stoff: [1, 0], mal: 'kopf', s: J0.map((j) => j / (S0.length - 1)), t: I.map((i) => i / (KZ.length - 1)), weg: (i, j, Q) => { const k = i * ns + j; return [k, k + 1, k + ns, k + ns + 1].every((e) => { const q = Q[e], Y = (q[1] - YE) * 1e3; return Y < -195 && abs(S[j] + S[j + 1]) > 116 || Y > 46 && imHaar(q[0] * 1e3, Y, (ZE - q[2]) * 1e3) > 9; }) || l < 2 && I[i] === LU && abs(S[j] + S[j + 1]) / 2 > E0 && abs(S[j] + S[j + 1]) / 2 < E1; } });
   yield; if (l < 2) augen(b, L, S, (i, j) => ort(I.indexOf(i), j), haut); yield; ohren(b, haut); brauen(b, haar); yield; if (!L.hat || ['hoerer', 'band', 'krone', 'schleier'].includes(L.hat.k)) yield* haare(b, L, haar); if (L.glasses) brille(b, L);
 }
 
 function augen(b, L, S, ort, haut) {
-  const [ex, ey, ef, er] = AUGE, K = [B.head, 1], kw = () => K;
+  const [ex, ey, ef, er] = AUGE, K = [B.head, 1], kw = () => K; if (!b.lod) b.gitter({ nz: 2, ns: 9, ort: (i, j) => { const x = (j / 4 - 1) * 16; return HK([x, i ? -63 : -72, 94.5 - (x / 16) ** 2 * 7]); }, farbe: (p, i) => mal3([.62, .58, .5], i ? .5 : 1), matt: .4, gew: kw }); // Zähne
   for (const s of [1, -1]) {
     // Augapfel mit Iris (eigener Knochen)
     const kugel = (r, w, a) => HK([s * (ex + r * sin(w) * cos(a)), ey + r * sin(w) * sin(a), ef + r * cos(w)]), n = b.lod ? 8 : 12;
-    b.gitter({ nz: 5, ns: n + 1, rund: true, ort: (i, j) => kugel(er, .02 + i * .33, j / n * TAU), farbe: (p, i) => { const y = (p[1] - YE) * 1e3, k = mix(1, .62, ss(1, 5, y)) * mix(1, .6, ss(9, 13.5, abs(abs(p[0]) * 1e3 - ex))); return [.6 * k, .565 * k, .535 * k, .14]; }, gew: kw, um: s > 0 });
+    b.gitter({ nz: 5, ns: n + 1, rund: true, ort: (i, j) => kugel(er, .02 + i * .33, j / n * TAU), farbe: (p, i) => { const y = (p[1] - YE) * 1e3, k = mix(1, .62, ss(1, 5, y)) * mix(1, .3, ss(9.5, 13.5, abs(abs(p[0]) * 1e3 - ex))); return [.6 * k, .565 * k, .535 * k, .14]; }, gew: kw, um: s > 0 });
+    b.gitter({ nz: 2, ns: 2, um: s < 0, ort: (i, j) => HK([s * (ex + (j ? 17 : -17)), i ? 5 : -5, j ? 57 : 73]), farbe: () => [.2, .085, .07, .5], gew: kw }); // Augenwinkel
     const R = [0, .17, .19, .4, .47], iris = farbe(L.eye ?? '#5a6b4a'); b.gitter({ nz: 5, ns: n + 1, rund: true, um: s > 0, ort: (i, j) => kugel(er + .35 - i * .05, R[i] + 1e-3, j / n * TAU), farbe: (p, i, j) => i < 2 ? [.006, .006, .006, .02] : i === 4 ? [.02, .02, .02, .05] : [...mal3(iris, i === 2 ? .75 : .42), .03], gew: () => [B.iris, 1] });
     // Lidkanten, Wimpern, Lid zum Schließen
     const J = []; for (let j = 0; j < S.length; j++) if (S[j] * s >= E0 - .01 && S[j] * s <= E1 + .01) J.push(j);
@@ -99,7 +100,7 @@ function augen(b, L, S, ort, haut) {
 }
 
 function ohren(b, haut) {
-  if (b.lod > 1) return; const R = [[0, -8], [.24, -8], [.42, -4.5], [.56, .4], [.7, -1.6], [.86, 1.6], [.96, 1.4], [1, -1], [.96, -4.5], [.6, -8]], n = b.lod ? 8 : 14, K = [B.head, 1];
+  if (b.lod > 1) return; const R = [[0, -8], [.24, -8], [.42, -4.5], [.56, .4], [.7, -1.6], [.86, 1.6], [.96, 1.4], [1, -1], [.96, -4.5], [.6, -8]], n = b.lod ? 8 : 17, K = [B.head, 1];
   for (const s of [1, -1]) b.gitter({ nz: R.length, ns: n + 1, rund: true, um: s > 0, ort: (i, j) => { const w = j / n * TAU, [r, h] = R[i], sn = sin(w), c = cos(w), A = c * 15.8 * (1 + .16 * sn) * (sn < -.4 ? 1 + (sn + .4) * .35 : 1) * r, Bh = sn * 29 * r, F = -9 - A - Bh * .16, Y = -1 + Bh, k = sat((A + 17) / 34); return HK([s * (68.5 - (Y < -10 ? (-10 - Y) * .2 : 0) + k * 13 + h * mix(.35, 1, ss(.1, .45, k)) + (k < .12 ? -3 : 0)), Y, F]); },
     farbe: (p, i) => { const k = [.38, .42, .6, 1, .82, 1.04, 1.04, .95, .7, .5][i]; return [haut[0] * k, haut[1] * k * .8, haut[2] * k * .76, .95]; }, gew: () => K, stoff: [1, 0] });
 }
@@ -121,7 +122,7 @@ const dicke = (X, Y, F) => { const h = imHaar(X, Y, F), o = ss(40, 82, Y), v = s
 const haarF = (X, Y, F) => (kopf(X, Y, F) - dicke(X, Y, F)) * .8;
 function* haare(b, L, c) {
   const Z = [[24, 0], [33, 0], [41, 0], [49, 0], [56, 0], [62, 0], [68, .06], [76, .16], ...[.3, .5, .75, 1.1, 1.8, 3.6, 12].map((t) => [62 + 100 * t, t])], W0 = b.lod ? 24 : 15, S = Array.from({ length: 360 / W0 + 1 }, (_, i) => -180 + i * W0), f = (x, y, z) => haarF(x * 1e3, (y - YE) * 1e3, (ZE - z) * 1e3) * 1e-3;
-  b.gitter({ nz: Z.length, ns: S.length, rund: true, ort: (i, j) => HK(strahlen(haarF, 4, i, j, S, Z)), feld: normale(f, 2e-3), raum: 'haar', mal: 'haar', s: S.map((_, i) => i / (S.length - 1)), farbe: () => [...mal3(c, .42), .9], gew: KOPF, stoff: [0, 0, 1] });
+  b.gitter({ nz: Z.length, ns: S.length, rund: true, ort: (i, j) => HK(strahlen(haarF, 4, i, j, S, Z)), feld: normale(f, 2e-3), raum: 'haar', mal: 'haar', uv: (p) => { const Y = (p[1] - YE) * 1e3 - 12; return [sat(Math.atan2(p[0] * 1e3, max(-20, Y)) / 4.2 + .5), sat(((ZE - p[2]) * 1e3 + 105) / 225)]; }, s: S.map((_, i) => i / (S.length - 1)), farbe: () => [...mal3(c, .42), .9], gew: KOPF, stoff: [0, 0, 1] });
   yield; if (b.lod) return;
   // Strähnen: Reihen von der Stirn nach hinten, dazu der Übergang an den Seiten
   const hn = normale(f, 1.5e-3), HN = (p) => { const n = hn(HK(p)); return [n[0], n[1], -n[2]]; }, auf = (p) => { for (let i = 0; i < 3; i++) { const d = haarF(...p) / .8, n = HN(p); p = p.map((q, e) => q - n[e] * d); } return p; };
@@ -146,31 +147,31 @@ function brille(b, L) {
 const WR = (y) => y < .93 ? [B.hips, 1] : y < 1.07 ? [B.hips, 1 - ss(.92, 1.08, y), B.spine, ss(.92, 1.08, y)] : y < 1.24 ? [B.spine, 1 - ss(1.07, 1.23, y), B.chest, ss(1.07, 1.23, y)] : [B.chest, 1];
 /** Rumpf mit Übergang zum Arm; a = Armanteil 0..1 */
 const mitArm = (W, a, k) => { if (a < .004) return W; const o = []; for (let i = 0; i < W.length; i += 2) o.push(W[i], W[i + 1] * (1 - a)); o.push(k, a); return o; };
-const WRA = (p) => { const x = abs(p[0]), s = armS(x, p[1]), l = armL(x, p[1]); return mitArm(WR(p[1]), ss(-.065, .07, s) * ss(-.125, -.045, l) * ss(.1, .15, x), p[0] > 0 ? B.uaR : B.uaL); };
-const WAE = (p) => { const x = abs(p[0]), s = armS(x, p[1]), k = p[0] > 0 ? B.uaR : B.uaL, e = ss(.205, .305, s); return s < .12 ? mitArm([B.chest, 1], ss(-.065, .07, s), k) : [k, 1 - e, k + 1, e]; };
-const WH = (p, f = 1) => { const y = p[1], a = ss(.96, .81, y) * (f || 1), q = ss(-.035, .035, p[0]), e = ss(.545, .415, y); if (y < .74) { const k = p[0] > 0 ? B.thR : B.thL; return [k, 1 - e, k + 1, e]; } const W = WR(y), o = []; for (let i = 0; i < W.length; i += 2) o.push(W[i], W[i + 1] * (1 - a)); o.push(B.thR, a * q, B.thL, a * (1 - q)); return o; };
+const WRA = (p) => { const x = abs(p[0]), s = armS(x, p[1]), l = armL(x, p[1]); return mitArm(WR(p[1]), ss(-.055, .06, s) * ss(-.108, -.05, l) * ss(.1, .15, x), p[0] > 0 ? B.uaR : B.uaL); };
+const WAE = (p) => { const x = abs(p[0]), s = armS(x, p[1]), k = p[0] > 0 ? B.uaR : B.uaL, e = ss(.205, .305, s); const l = armL(x, p[1]); return s < .2 ? mitArm([B.chest, 1], mix(ss(-.055, .06, s) * ss(-.108, -.05, l), 1, ss(.1, .2, s)), k) : [k, 1 - e, k + 1, e]; };
+const WH = (p, f = 1, br = .035) => { const y = p[1], a = ss(.96, .81, y) * (f || 1), q = ss(-br, br, p[0]), e = ss(.545, .415, y); if (y < .74) { const k = p[0] > 0 ? B.thR : B.thL; return [k, 1 - e, k + 1, e]; } const W = WR(y), o = []; for (let i = 0; i < W.length; i += 2) o.push(W[i], W[i + 1] * (1 - a)); o.push(B.thR, a * q, B.thL, a * (1 - q)); return o; };
 
-const WJ = (p) => p[1] < .96 ? WH(p, .55) : WRA(p);
+const WJ = (p) => p[1] < .96 ? WH(p, .55, .07) : WRA(p);
 
 // --- Kleidung ---
 const HALS_J = (w) => 1.449 + .034 * sin(min(1, w / 1.8) * PI / 2) - .012 * gl(w, .5), HALS_S = (w) => 1.424 + .036 * ss(.1, 1.7, w);
 /** Ringe um den Rumpf: gerade Zeilen, dann ein Fächer aus O bis zur Halslinie. w = Winkel 0 vorn … ±π hinten */
 const rumpf = (f, Y, O, nf, hals) => (i, w) => { const a = abs(w), sx = sin(w), cz = -cos(w); if (i < Y.length) return [0, Y[i], 0].map((o, k) => o + [sx, 0, cz][k] * treffer(f, 0, Y[i], 0, sx, 0, cz, .34)); let te = 2; const yn = hals(a), u = (i - Y.length + 1) / nf; for (let k = 0; k < 5; k++) { const q = treffer(f, 0, O, 0, sx, te, cz, .36 / sqrt(1 + te * te)); te += ((yn - O) / max(.03, q) - te) * .8; } const t = te * Math.pow(u, 1.55), r = treffer(f, 0, O, 0, sx, t, cz, .4 / sqrt(1 + t * t)); return [sx * r, O + r * t, cz * r]; };
 /** Punkt auf die gemeinsame Fläche ziehen (Kehle an Achsel und Schritt) */
-const kehle = (f, p) => { for (let k = 0; k < 4; k++) { const d = f(p[0], p[1], p[2]); if (d > -1e-4 || d < -.028) break; const n = normale(f, 2e-3)(p); p = [p[0] - n[0] * d, p[1] - n[1] * d, p[2] - n[2] * d]; } return p; };
+const kehle = (f, p, g) => { const p0 = p, t = ss(-.022, -.002, g(...p)); if (t <= 0) return p; for (let k = 0; k < 4; k++) { const d = f(p[0], p[1], p[2]); if (d > -1e-4 || d < -.028) break; const n = normale(f, 2e-3)(p); p = [p[0] - n[0] * d, p[1] - n[1] * d, p[2] - n[2] * d]; } return p.map((v, k) => mix(p0[k], v, t)); };
 
 function* oberteil(b, L) {
   const l = b.lod, T = farbe(L.top.shirt ?? '#ece8df'), J = farbe(L.top.c === '#24272d' ? '#574a3d' : L.top.c), F = farbe('#a2512a'), dunkel = mal3(J, .62);
   // Shirt
   { const Y = l ? [.836, .87, .93, 1.02, 1.12, 1.25] : [.836, .85, .87, .9, .95, 1, 1.05, 1.1, 1.15, 1.2, 1.25], nf = l ? 3 : 6, ns = l > 1 ? 9 : l ? 17 : 41, P = rumpf(shirt, Y, 1.27, nf, HALS_S), W = (j) => { const u = j / (ns - 1) * 2 - 1; return PI * (u * .55 + u * u * u * .45); };
-    b.gitter({ nz: Y.length + nf, ns, rund: true, t: [...Y.map((y) => .78 * (y - Y[0]) / (1.25 - Y[0])), ...Array.from({ length: nf }, (_, i) => .78 + .22 * (i + 1) / nf)], raum: 'shirt', mal: 'shirt', ort: (i, j) => P(i, W(j)), feld: normale(shirt, 1.5e-3), gew: (p) => p[1] < .96 ? WH(p) : WRA(p), farbe: (p) => { const x = abs(p[0]), k = p[1] < .89 ? mix(.72, 1, ss(.89, .85, p[1])) : p[2] > 0 ? .3 : mix(.34, 1, ss(-.004, .03, lies(T_AUF, p[1], 0) - x)); return [...mal3(T, k), .97]; }, weg: (i, j) => (Y[i + 1] ?? 9) > .92 && (i < Y.length - 1 + nf * .6) && min(abs(W(j)), abs(W(j + 1))) > .78 });
+    b.gitter({ nz: Y.length + nf, ns, rund: true, t: [...Y.map((y) => .78 * (y - Y[0]) / (1.25 - Y[0])), ...Array.from({ length: nf }, (_, i) => .78 + .22 * (i + 1) / nf)], raum: 'shirt', mal: 'shirt', ort: (i, j) => P(i, W(j)), feld: normale(shirt, 1.5e-3), gew: (p) => p[1] < .96 ? WH(p, 1, .05) : WRA(p), farbe: (p) => { const x = abs(p[0]), k = p[1] < .89 ? mix(.72, 1, ss(.89, .85, p[1])) : p[2] > 0 ? .3 : mix(.34, 1, ss(-.004, .03, lies(T_AUF, p[1], 0) - x)); return [...mal3(T, k), .97]; }, weg: (i, j) => (Y[i + 1] ?? 9) > .92 && (i < Y.length - 1 + nf * .6) && min(abs(W(j)), abs(W(j + 1))) > .6 });
     yield; // Halsbündchen
     b.gitter({ nz: 5, ns: l ? 13 : 29, rund: true, raum: 'rippe', mal: 'rippe', ort: (i, j) => { const w = (j / (l ? 12 : 28) * 2 - 1) * PI, q = P(Y.length + nf - 1, w), c = [[-.006, .001], [-.001, .0035], [.006, .0025], [.0135, -.003], [.013, -.007]][i], e = hypot(q[0], q[2]), k = (e + [.0015, .0036, .0005, -.0065, -.011][i]) / e; return [q[0] * k, q[1] + [-.006, .001, .008, .013, .008][i], q[2] * k]; }, farbe: () => [...mal3(T, .94), .97], gew: () => [B.chest, .85, B.neck, .15] }); }
   yield; // Jacke: vorn offen, innen mit Futter umgeschlagen
   { const Y = l ? [.874, .918, .955, 1.02, 1.12, 1.2, 1.285] : [.874, .896, .918, .93, .944, .962, .982, 1.005, 1.035, 1.067, 1.1, 1.14, 1.18, 1.215, 1.25, 1.285], O = 1.315, nf = l ? 4 : 8, ns = l > 1 ? 11 : l ? 21 : 47, P = rumpf(jackeT, Y, O, nf, HALS_J), W0 = [], N0 = Y.length + nf;
     for (let i = 0; i < N0; i++) { let w = .45; for (let k = 0; k < 5; k++) { const p = P(i, w), r = hypot(p[0], p[2]); w = Math.asin(min(.99, lies(T_AUF, p[1], 0) / r)); } W0.push(w); }
     const wi = (i, j) => { const u = j / (ns - 1); return mix(W0[i], TAU - W0[i], u); }, um = (w) => w > PI ? w - TAU : w, nj = normale(jacke, 1.5e-3), au = (i) => i < 3 ? .75 : 1;
-    b.gitter({ nz: N0, ns, t: [...Y.map((y) => .7 * (y - Y[0]) / (1.285 - Y[0])), ...Array.from({ length: nf }, (_, i) => .7 + .3 * (i + 1) / nf)], raum: 'jacke', mal: 'jacke', ort: (i, j) => kehle(jacke, P(i, um(wi(i, j)))), feld: nj, farbe: (p, i, j, n) => { const a = licht(jacke, p, n, [.02, .05, .1]), k = mix(.45, 1, a) * au(i); return [...mal3(J, k), .8]; }, gew: WJ, weg: (i, j, Q) => { const k = i * ns + j; for (const e of [k, k + 1, k + ns, k + ns + 1]) if (Q[e][1] < 1.1 || aermel(...Q[e]) > -.05) return false; return true; } });
+    b.gitter({ nz: N0, ns, t: [...Y.map((y) => .7 * (y - Y[0]) / (1.285 - Y[0])), ...Array.from({ length: nf }, (_, i) => .7 + .3 * (i + 1) / nf)], raum: 'jacke', mal: 'jacke', ort: (i, j) => kehle(jacke, P(i, um(wi(i, j))), aermel), feld: nj, farbe: (p, i, j, n) => { const a = licht(jacke, p, n, [.02, .05, .1]), k = mix(.45, 1, a) * au(i); return [...mal3(J, k), .8]; }, gew: WJ });
     yield; // Kante: Reißverschlussband, dann Futter nach innen
     for (const s of [1, -1]) b.gitter({ nz: N0, ns: 5, um: s < 0, raum: 'zipp', mal: s > 0 ? 'zipp' : null, ort: (i, j) => { const w = W0[i] * s, p = P(i, w), r = hypot(p[0], p[2]), e = [p[0] / r, p[2] / r], t = [-e[1], e[0]], q = [[0, 0], [-.0045, .0018], [-.005, -.004], [.004, -.011], [.036, -.016]][j]; return [p[0] + e[0] * q[1] + t[0] * q[0] * s, p[1], p[2] + e[1] * q[1] + t[1] * q[0] * s]; }, s: [0, .3, .5, .7, 1], farbe: (p, i, j) => j < 3 ? [...mal3(J, .55), .6] : [...mal3(F, .8), .85], gew: WJ });
     yield; // Kragen: steht, fällt nach außen um
@@ -178,7 +179,7 @@ function* oberteil(b, L) {
     b.gitter({ nz: K.length, ns: nk, raum: 'kragen', um: true, mal: 'kragen', ort: (i, j) => { const u = j / (nk - 1), w = max(-3.135, min(3.135, um(mix(W0[N0 - 1] - .16, TAU - W0[N0 - 1] + .16, u)))), v = ss(1.05, .3, abs(w)), [h, t, o] = K[i], tt = t < .9 ? 1 - (1 - t) * (.62 + 1.15 * v) : t, p = PO(tt, w), n = nn(p), q = 1 - .28 * v, R0 = hypot(p[0], p[2] - .012), k = 1 - .021 * (h / .031) * (1 - .45 * v) / R0; const g = [(p[0] + n[0] * o) * k, p[1] + n[1] * o + h * q, .012 + (p[2] + n[2] * o - .012) * k], e = max(0, .008 + o * .6 - kopfM(...g)), m = hypot(g[0], g[2] - .012); return [g[0] * (1 + e / m), g[1], .012 + (g[2] - .012) * (1 + e / m)]; }, farbe: (p, i) => i < (l ? 1 : 3) ? [...mal3(F, .45 + .2 * i), .85] : [...mal3(J, i > (l ? 3 : 9) ? .6 : 1.04), .8], gew: (p) => { const W = WRA(p); return W; } }); }
   yield; // Ärmel, hochgeschoben, mit Bündchen
   { const Z = l ? [-.035, .05, .14, .21, .26, .304, .336] : [-.035, -.005, .025, .05, .075, .1, .125, .15, .172, .193, .212, .23, .247, .263, .279, .294, .304, .322, .336], ns = l > 1 ? 6 : l ? 10 : 23, f = jacke, nj = normale(jacke, 1.5e-3), nl = Z.length;
-    for (const s of [1, -1]) { yield; b.gitter({ nz: nl + 2, ns, rund: true, t: [...Z.map((e) => .97 * (e + .035) / .371), .985, 1], raum: 'aermel', mal: s > 0 ? 'aermel' : null, spiegel: s < 0, um: s < 0, ort: (i, j) => { const w = j / (ns - 1) * TAU, e = Z[min(i, nl - 1)], c = cos(w), q = sin(w), ax = SH + SA * e, ay = SY - CA * e; let r = treffer((x, y, z) => aermel(x * s, y, z), ax, ay, AZ, CA * -c, SA * -c, q, .14); if (i >= nl) r = i === nl ? r - .003 : .036; const p = [s * (ax - CA * c * r), ay - SA * c * r - (i > nl ? -.01 : 0), AZ + q * r]; return e < .18 ? kehle(f, p) : p; }, feld: (p) => nj(p), farbe: (p, i, j, n) => { const a = licht(f, p, n, [.02, .05]); return [...mal3(J, i > nl ? .2 : mix(.45, 1, a) * (i > nl - 4 ? .75 : 1)), .8]; }, gew: WAE, weg: (i, j) => Z[i] < .18 && [[i, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]].every(([a, k]) => { const w = k / (ns - 1) * TAU, e = Z[a], c = cos(w), x = SH + SA * e - CA * c * .06, y = SY - CA * e - SA * c * .06, z = AZ + sin(w) * .06; return jackeT(x * s, y, z) < -.045; }) }); } }
+    for (const s of [1, -1]) { yield; b.gitter({ nz: nl + 2, ns, rund: true, t: [...Z.map((e) => .97 * (e + .035) / .371), .985, 1], raum: 'aermel', mal: s > 0 ? 'aermel' : null, spiegel: s < 0, um: s < 0, ort: (i, j) => { const w = j / (ns - 1) * TAU, e = Z[min(i, nl - 1)], c = cos(w), q = sin(w), ax = SH + SA * e, ay = SY - CA * e; let r = treffer((x, y, z) => aermel(x * s, y, z), ax, ay, AZ, CA * -c, SA * -c, q, .14); if (i >= nl) r = i === nl ? r - .003 : .036; const p = [s * (ax - CA * c * r), ay - SA * c * r - (i > nl ? -.01 : 0), AZ + q * r]; return e < .18 ? kehle(f, p, jackeT) : p; }, feld: (p) => nj(p), farbe: (p, i, j, n) => { const a = licht(f, p, n, [.02, .05]); return [...mal3(J, i > nl ? .2 : mix(.45, 1, a) * (i > nl - 4 ? .75 : 1)), .8]; }, gew: WAE }); } }
 }
 
 function* hosen(b, L) {
@@ -213,13 +214,13 @@ function* arme(b, L) {
 // --- Turnschuhe (in der Bindehaltung) --- z entlang des Fußes
 const schuhF = (x, y, z) => { let d = kap(x, y, z, 0, .042, .036, 0, .04, -.06, .038, .039); d = smin(d, ell(x, y, z, -.002, .03, -.13, .0445, .034, .068), .02); d = smin(d, kap(x, y, z, 0, .082, .004, 0, .042, -.105, .034, .029), .02); return smin(d, kap(x, y, z, 0, .055, .012, 0, .078, .01, .037, .034), .015); };
 function* schuhe(b, L) {
-  const l = b.lod, W = farbe(L.feet.c), G = farbe('#a9a7a0'), R = farbe('#8a5a3c'), S = farbe('#e8e4da'), ns = l > 1 ? 7 : l ? 13 : 25, nf = normale(schuhF, 1.2e-3), A = -.128, E = .034;
+  const l = b.lod, W = farbe(L.feet.c), G = farbe('#a9a7a0'), S = farbe('#e8e4da'), ns = l > 1 ? 7 : l ? 13 : 25, nf = normale(schuhF, 1.2e-3), A = -.128, E = .034;
   // Ursprung wandert auf der Mittellinie, Winkel w: 0 Spitze, π Ferse
   const bahn = (j) => { const w = j / (ns - 1) * TAU, c = cos(w), k = .5 - .5 * Math.sign(c) * Math.pow(abs(c), .7); return [w, mix(A, E, k)]; };
   for (const s of [1, -1]) {
     const X = (x) => s * (HX + .004) + x * s, kn = s > 0 ? B.ftR : B.ftL, zh = s > 0 ? B.toR : B.toL, gew = (p) => { const u = ss(-.075, -.125, p[2]); return [kn, 1 - u, zh, u]; }, strahl = (j, y, t) => { const [w, z] = bahn(j), sx = sin(w), cz = -cos(w), r = treffer(schuhF, 0, y, z, sx, t, cz, .13 / sqrt(1 + t * t)); return [sx * r, y + t * r, z + cz * r]; };
     const Z = l ? [[.024, 0], [.045, 0], [.05, .7], [.05, 3]] : [[.02, 0], [.03, 0], [.04, 0], [.05, 0], [.05, .3], [.05, .65], [.05, 1.15], [.05, 2], [.05, 4.5]];
-    b.gitter({ nz: Z.length, ns, rund: true, roh: true, um: s < 0, raum: 'schuh', spiegel: s < 0, mal: s > 0 ? 'schuh' : null, ort: (i, j) => { const p = strahl(j, ...Z[i]); return [X(p[0]), p[1], p[2]]; }, feld: (p) => { const n = nf([(p[0] - s * (HX + .004)) * s, p[1], p[2]]); return [n[0] * s, n[1], n[2]]; }, farbe: (p) => { const z = p[2], y = p[1], u = z < -.135 && y < .052 + (z + .2) * .1 ? G : z > .052 && y > .045 ? R : W; return [...mal3(u, mix(.62, 1, ss(.018, .036, y))), .8]; }, gew });
+    b.gitter({ nz: Z.length, ns, rund: true, roh: true, um: s < 0, raum: 'schuh', spiegel: s < 0, mal: s > 0 ? 'schuh' : null, ort: (i, j) => { const p = strahl(j, ...Z[i]); return [X(p[0]), p[1], p[2]]; }, feld: (p) => { const n = nf([(p[0] - s * (HX + .004)) * s, p[1], p[2]]); return [n[0] * s, n[1], n[2]]; }, farbe: (p) => { const z = p[2], y = p[1], u = z < -.135 && y < .052 + (z + .2) * .1 ? G : W; return [...mal3(u, mix(.62, 1, ss(.018, .036, y))), .8]; }, gew });
     yield; // Sohle
     const Q = l ? [[.02, 0, -.004], [.012, 0, .0], [0, .004, .005], [0, .026, .004], [.004, .029, -.004]] : [[.6, 0, 0], [.004, 0, .001], [0, .003, .0045], [0, .012, .006], [0, .021, .0055], [0, .027, .004], [0, .0285, -.004]];
     b.gitter({ nz: Q.length, ns, rund: true, roh: true, um: s < 0, raum: 'sohle', mal: s > 0 ? 'sohle' : null, ort: (i, j) => { const p = strahl(j, .022, 0), [, z] = bahn(j), [f, y, o] = Q[i], x = p[0], dz = p[2] - z, r = hypot(x, dz) || 1, k = f > .5 ? .02 : (r + o) / r, spitze = y < .02 ? .008 * ss(-.15, -.2, p[2]) * (1 - y / .02) : 0; return [X(x * k), y + spitze, z + dz * k]; }, farbe: (p, i) => i < (l ? 1 : 2) ? [.05, .045, .04, .9] : [...S, .75], gew });
@@ -256,7 +257,7 @@ export function stoff(material) {
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= 1. - .3 * vStoff.z; material.specularF90 *= 1. - .7 * vStoff.z;')
       .replace('#include <color_fragment>', 'vec4 hT = texture2D( normalMap, vNormalMapUv ); float hD = hT.b * 2.; diffuseColor.rgb = mix( vColor.rgb * hD * hD, hNaht, smoothstep( .83, .95, hT.b ) );')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp( hT.a * 2. * vColor.a, .04, 1. );').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vStoff.y;')
-      .replace('#include <normal_fragment_maps>', 'vec3 hN = vec3( hT.xy * 2. - 1., 0. ); hN.z = sqrt( max( .05, 1. - dot( hN.xy, hN.xy ) ) ); normal = normalize( tbn * hN );')
+      .replace('#include <normal_fragment_maps>', 'vec3 hN = vec3( hT.xy * 2. - 1., 0. ); hN.z = sqrt( max( .05, 1. - dot( hN.xy, hN.xy ) ) ); normal = normalize( tbn * hN ); { vec3 hV = normalize( vViewPosition ); float hd = dot( normal, hV ); if ( hd < 0. ) normal -= 2. * hd * hV; } /* bei hoch erhobenem Arm kippen die Normalen in der Achsel */')
       .replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment.replace('vec3 irradiance = dotNL * directLight.color;', 'vec3 irradiance = mix( vec3( dotNL ), saturate( ( dot( geometryNormal, directLight.direction ) + vec3( .03, - .05, - .08 ) ) / vec3( 1.03, .95, .92 ) ), vStoff.x ) * directLight.color;'));
   });
   if (!T) { T = new THREE.DataTexture(new Uint8Array([128, 128, 128, 128]), 1, 1); T.needsUpdate = true; } M.normalMap = T; return M;

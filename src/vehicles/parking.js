@@ -15,7 +15,7 @@ export class Parking {
   constructor(ctx, fleet) { this.ctx = ctx; this.fleet = fleet; this.slots = new Map(); this.edges = new Map(); this.lots = new Map(); this.t = this.vor = this.rx = this.rz = 0; this.queue = []; this.on = !ctx.query.has('nopark'); this.density = 1; }
   /** Darf hier auf Dauer ein Auto stehen? Nicht auf fremden Fahrbahnen, Rad- und Fußwegen, nicht vor Haustüren (1,2 m), nicht 15 m vor und hinter einer Haltestelle. eigen: Kanten, an denen es parkt */
   taugt(x, z, h, eigen) {
-    const w = this.ctx.world, C = Math.cos(h), S = Math.sin(h); if (tuerNah(x, z, 1.2, h, 1.8, 4.5)) return false; for (const p of halteNah(w, x, z, 17)) { const dx = p.x - x, dz = p.z - z; if (Math.abs(C * dx - S * dz) < 7 && Math.abs(S * dx + C * dz) < 15) return false; }
+    const w = this.ctx.world, C = Math.cos(h), S = Math.sin(h); if (tuerNah(x, z, 1.2, h, 1.8, 4.5)) return false; for (const p of halteNah(w, x, z, 17)) { const dx = p.x - x, dz = p.z - z; if (Math.abs(C * dx - S * dz) < 10.5 && Math.abs(S * dx + C * dz) < 15) return false; }
     return !ragt(w, x, z, h, 1.8, 4.5, eigen ? (e) => eigen.has(e) ? 0 : FREMD(e) : FREMD);
   }
   /** Stellplätze einer Straßenkante, einmal berechnet: [{x,z,heading,key,r}] */

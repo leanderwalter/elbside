@@ -236,7 +236,7 @@ function korb(b) {
 // ---- Weihnachtsschmuck. Lichtkanal 5,00 bis 5,99: Lämpchen, die Nachkommastellen sind ihre Phase
 /** bunte Lichterkette um das Beinschild und unter der Sitzbank entlang bis ans Heck */
 function lichterkette(b) {
-  const f = !b.lod, F = ['#ffcb70', '#ff4a30', '#ffcb70', '#5fd07a', '#ffcb70', '#58aaff'], birne = (p, i) => b.mat(F[i % 6], .25, 0, 5 + (i * .37) % .98).kugel(f ? .0125 : .022, ...p, 1, 1.25, 1, 6), draht = (P) => { if (f) b.mat('#1f3a28', .8), zug(b, P, .0028, 1, 3); }; b.bone(0);
+  const f = !b.lod, F = ['#ffb040', '#ff2a14', '#ffb040', '#25c04a', '#ffb040', '#2a7cff'], birne = (p, i) => b.mat(F[i % 6], .25, 0, 5 + (i * .37) % .98).kugel(f ? .0125 : .022, ...p, 1, 1.25, 1, 6), draht = (P) => { if (f) b.mat('#1f3a28', .8), zug(b, P, .0028, 1, 3); }; b.bone(0);
   const S = f ? [.24, .33, .42, .51, .6, .69, .775, .845, .893] : [.3, .6, .86]; b.beide((s) => { const P = S.map((y) => { const [x, , z] = schildPunkt(y, 0); return [x + .004, y, z - .015]; }); draht([...P, [.06, .917, -.19]]); P.forEach((p, i) => birne(p, i * 2 + (s > 0 ? 0 : 3))); });
   const K = flanke(HAUBE), Z = f ? [.27, .35, .43, .51, .59, .67, .745, .81] : [.35, .6, .8]; b.beide((s) => { const P = Z.map((z, i) => { const y = (z > .7 ? .66 - (z - .7) * .5 : .7) - (i % 2) * .018, [x, n] = K(y, z); return [x + n.x * .012, y, z + n.z * .012]; }); draht(P); P.forEach((p, i) => birne(p, i * 2 + (s > 0 ? 1 : 4))); });
 }

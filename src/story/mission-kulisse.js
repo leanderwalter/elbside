@@ -8,7 +8,7 @@
 //   K.martin('klaut' | 'fliegt' | 'fenster' | 'laesstfallen' | 'weg')   -> Promise, fertig wenn der Auftritt vorbei ist (nicht nötig zu warten). Martin steht als s.martin bereit.
 //   K.punkt(name)  { x, y, z, h }   'kaethe', 'du', 'bolle', 'fahrzeug' gelten je nach Akt: am Anfang vor der Thesentür, in 'schule' und 'mauer' vor der Schule. Dazu 'jona', 'grill', 'kalle', 'hausmeister', 'bank1'..'bank5', 'baum', 'zettel'.
 //   K.jubel(0..1), K.weg()
-// Ereignisse: mission:karte { nr, jahr }, mission:rampe { was: 'sprung' | 'vorbei', weite }, mission:tuer { auf, wo: 'sued' | 'nord' }
+// Ereignisse: mission:blitz { kmh, zuSchnell } (Blitzer im Akt 'verdacht', einmal je Aufstellen), mission:karte { nr, jahr }, mission:rampe { was: 'sprung' | 'vorbei', weite }, mission:tuer { auf, wo: 'sued' | 'nord' }
 //
 // Bauweise: Alle Bilder und Farben liegen in einer einzigen Zeichenfläche, deshalb reicht ein Stoff für fast alles (ein Zeichenaufruf je Gruppe). Gebaut wird einmal vorab in Häppchen, die Akte schalten nur sichtbar und hängen Körper ein.
 // Was im Weg stehen könnte (Baken, Kübel, Aufsteller, Sockenständer), hat onHit und kippt um. Fest sind nur Rampe, Bank und Schilderpfosten, alle neben oder auf der geprüften Linie.
@@ -25,6 +25,7 @@ const TINTE = '#14110f', PAPIER = '#f3ead6', SIEGEL = '#b5392b', MESSING = '#d9a
 const RAMPE = { x: 790.4, z: -1006, h: -1.543, lang: 6, breit: 3.4, hoch: 1.3, s: 2498 }, hoch = (l) => RAMPE.hoch * (klemm(l, 0, 6) / 6) ** 1.3;
 const SAND = { ab: .3, lang: 7.4, halb: 1.72 }, ROHR = [1.5, 2.8, 4.1, 5.4, 6.7]; // hinter der Rampe, m ab Kante: Sandbett mit halb versenkten Rohren quer
 const ZIEL = { x: 957, z: -1059 }, BANK = { x: 972, z: -1066 }, FENSTER = { x: 962.86, y: 21.86, z: -1086.72, h: -.55 }, FALL = { x: 963, z: -1079.6 };
+const BLITZER = 1204; // s auf der Lutherstraße
 const TUER = [{ wo: 'sued', a: [29.06, -72.95], b: [34.68, -73.45], decke: 13.2 }, { wo: 'nord', a: [31.95, -231.98], b: [31.3, -237.56], decke: 13.2 }]; // Innenseite der Hausöffnungen
 // Wände der Ladenpassage aus dem Hausmodell: [z, x] von Süd nach Nord
 const WEST = [[-73, 29.1], [-80.2, 28.8], [-95.5, 28.5], [-137, 27.4], [-148.4, 27.2], [-163.6, 26.3], [-190.6, 24.6], [-207.1, 23.8], [-218.2, 23.1], [-228.7, 22.5]], OST = [[-73, 34.68], [-81, 34.4], [-95.7, 34.1], [-137, 32.6], [-148.3, 31.6], [-163.6, 30.9], [-163.9, 31.9], [-191.8, 30.1], [-207.3, 29.4], [-218.7, 28.7], [-229.4, 28.1]];
@@ -91,6 +92,7 @@ function maleAlles(B) {
     g.textAlign = 'left'; passt(g, 'Hundertwasser-', 44, 326, 632, 128); passt(g, 'schule', 44, 474, 236, 118); passt(g, '300 m', 312, 474, 216, 96, '700'); pfeil(w - 104, 436, 1);
   });
   B.feld('ausweis', 344, 218, (g, w, h) => { const v = g.createLinearGradient(0, 0, w, h); v.addColorStop(0, '#cfe0d6'); v.addColorStop(1, '#e9d9b8'); g.fillStyle = v; g.fillRect(0, 0, w, h); for (let i = 0; i < 12; i++) { g.strokeStyle = '#1f5a5822'; g.lineWidth = 2; g.beginPath(); g.arc(260, 220, 30 + i * 18, 0, 7); g.stroke(); } g.fillStyle = GRUEN; g.textAlign = 'left'; g.font = `900 34px ${F}`; g.fillText('AUSWEIS', 18, 42); eck(g, 18, 58, 104, 132, '#f3ead6'); kreis(g, 70, 116, 27, '#e6b48f', 32); kreis(g, 70, 88, 31, '#c9c6c0', 20); kreis(g, 70, 66, 14, '#c9c6c0'); eck(g, 28, 158, 84, 32, '#7a4a5a'); linie(g, 3, TINTE, 58, 114, 64, 114); linie(g, 3, TINTE, 76, 114, 82, 114); linie(g, 3, '#8a3a2c', 58, 132, 70, 138, 83, 131); g.fillStyle = TINTE; g.font = `700 25px ${F}`; g.fillText('Käthe Bornemann', 138, 86); g.font = `500 20px ${F}`; ['Wittenberg, Markt', 'Größe: reicht', 'Augen: ja', 'gültig bis: noch'].forEach((q, i) => g.fillText(q, 138, 116 + i * 25)); });
+  B.feld('dreissig', 150, 230, (g, w, h) => { eck(g, 0, 0, w, h, '#f2efe4'); kreis(g, w / 2, 72, 66, '#c22f22'); kreis(g, w / 2, 72, 49, '#f7f4ea'); g.fillStyle = TINTE; passt(g, '30', w / 2, 98, 80, 74); eck(g, 6, 148, w - 12, 76, PAPIER); g.fillStyle = SIEGEL; g.font = `400 34px ${H}`; g.fillText('Bitte', w / 2, 182); g.fillText('lächeln!', w / 2, 214); });
   B.feld('bake', 72, 280, (g, w, h) => { eck(g, 0, 0, w, h, '#f4f1e8'); g.fillStyle = '#c22f22'; for (let y = -70; y < h + 70; y += 80) { g.beginPath(); g.moveTo(0, y + 56); g.lineTo(w, y); g.lineTo(w, y + 40); g.lineTo(0, y + 96); g.fill(); } });
   for (const k of KARTEN) B.feld('karte' + k.jahr, 320, 224, maleKarte(k.jahr));
   for (const [a] of FENSTERBILD) B.feld('f:' + a, 400, 300, maleFenster(a));
@@ -152,7 +154,7 @@ class Kulisse {
   _teil(name, o) { const g = o.g = new THREE.Group(); g.name = 'mission:' + name; g.visible = false; this.g.add(g); o.kipp ??= []; o.cols ??= []; o.leute ??= []; o.name = name; o.steht = false; this.teile.set(name, o); return o; }
   async _baue() {
     const T0 = performance.now(), pause = async () => { await warte(); if (this.tot) throw new Error('abgebrochen'); }; for (const k of this.karten) k.y = this.y(k.x, k.z) + (k.luft || 1.12);
-    await pause(); this._freiraum(); for (const n of ['_karten', '_start', '_altstadt', '_passage', '_versteck', '_staffel', '_baustelle', '_schule', '_mauer']) { await pause(); this[n](); }
+    await pause(); this._freiraum(); for (const n of ['_karten', '_start', '_altstadt', '_passage', '_versteck', '_verdacht', '_staffel', '_baustelle', '_schule', '_mauer']) { await pause(); this[n](); }
     for (let i = 0; i < LEUTE.length; i++) { await pause(); const [outfit, seed, f, age, height] = LEUTE[i], p = this.ctx.people.make({ outfit, seed, female: !!f, age, height, fern: true, ...(i > 7 ? { bag: 'ranzen' } : {}) }); p.object3d.visible = false; this.g.add(p.object3d); this.leute.push({ p, o: p.object3d, teil: null, x: 0, z: 0, h: 0, weich: -1, still: 'idle', jetzt: '', i }); }
     this._martin(); this.B.fertig(); this.dauer = performance.now() - T0;
     // Alle Stoffe einmal winzig ins Bild, damit später nichts beim ersten Anblick stockt
@@ -164,7 +166,7 @@ class Kulisse {
     L.push({ x: 14, z: -64, r: 3.4 }, { x: 41, z: -69, r: 4.2 }, { ...ZIEL, r: 4 }, { ...BANK, r: 3 }, { x: 23.9, z: 5, r: 1.5 }); const auf = this.ctx.furniture?.frei?.(L); if (auf) this.raeumen.push(auf);
   }
   _karten() {
-    const T = this._teil('karten', { x: 0, z: 0, r: 1e9 }); this.kn = this.karten.map((k) => { const S = this.satz(); S.bild('karte' + k.jahr, .74, .52, 0, 0, .008, 0, 0, true).k(.75, .53, .008, '#e9dcb8', 0, 0, .004); S.k(.045, .13, .05, '#b98f5c', -.16, .27, .006, 0, 0, .1).k(.045, .13, .05, '#b98f5c', .16, .27, .006, 0, 0, -.08); const m = S.netz(this.hell), r = new THREE.Mesh(new THREE.RingGeometry(.4, .56, 28).rotateX(-PI / 2), this.gold), g = new THREE.Group(); g.add(m, r); m.scale.setScalar(k.luft ? 1.5 : 1.3); r.visible = !k.luft; g.position.set(k.x, k.y, k.z); r.position.y = .03 - (k.luft || 1.12); g.rotation.y = k.h; g.visible = false; T.g.add(g); return { k, g, m, r, t: k.nr * 1.7, weg: -1 }; });
+    const T = this._teil('karten', { x: 0, z: 0, r: 1e9 }); this.kn = this.karten.map((k) => { const S = this.satz(); S.bild('karte' + k.jahr, .74, .52, 0, 0, .007).bild('karte' + k.jahr, .74, .52, 0, 0, -.007, PI).k(.75, .53, .008, '#e9dcb8', 0, 0, 0); S.k(.045, .13, .05, '#b98f5c', -.16, .27, .006, 0, 0, .1).k(.045, .13, .05, '#b98f5c', .16, .27, .006, 0, 0, -.08); const m = S.netz(this.hell), r = new THREE.Mesh(new THREE.RingGeometry(.4, .56, 28).rotateX(-PI / 2), this.gold), g = new THREE.Group(); g.add(m, r); m.scale.setScalar(k.luft ? 1.5 : 1.3); r.visible = !k.luft; g.position.set(k.x, k.y, k.z); r.position.y = .03 - (k.luft || 1.12); g.rotation.y = k.h; g.visible = false; T.g.add(g); return { k, g, m, r, t: k.nr * 1.7, weg: -1 }; });
   }
   _bake() { return this._bakeG ??= (() => { const S = this.satz(); S.k(.42, .09, .5, '#2a2624', 0, .045, 0).k(.05, .3, .05, '#8d9294', 0, .2, 0); S.k(.25, 1, .02, '#e4e0d6', 0, .78, 0).bild('bake', .25, .98, 0, .78, .012, 0, 0).bild('bake', .25, .98, 0, .78, -.012, PI).k(.13, .11, .09, '#d98a2b', 0, 1.33, 0); const m = S.netz(this.stoff); this.weggeo = (this.weggeo ?? []).concat(m.geometry); return m.geometry; })(); }
   bake(x, z, h) { return new Kippding(this, this._bake(), x, z, h, .24, 1.35, { ton: 'metal' }); }
@@ -209,6 +211,18 @@ class Kulisse {
     for (let i = 0; i < 130; i++) { const c = this.linie.an(792 + r() * 40, (r() < .5 ? -1 : 1) * (1.2 + r() ** .7 * 4.2)); S.form(new THREE.CircleGeometry(.07 + r() * .08, 5).scale(1, .62, 1), f[i % 5], c.x, this.y(c.x, c.z) + .015 + r() * .02, c.z, -PI / 2 + (r() - .5) * .5, r() * 6); } T.g.add(S.netz(this.stoff, false)); this.enten = [];
     for (const [x, z, h, k] of [[147.4, -254.6, -2, '#2f6b48'], [146.4, -255.7, -1.4, '#8a6a45']]) { const n = this.satz(), p = this.platz(x, z, .3, 4), leib = k === '#2f6b48' ? '#a39d92' : '#94744c'; n.kugel(.13, leib, 0, .2, 0, .9, .8, 1.5, 10).kugel(.1, '#6b4a34', 0, .22, -.13, .95, .9, 1, 8).z(.03, .045, .14, k, 0, .32, -.16, -.2).kugel(.062, k, 0, .4, -.19, 1, .95, 1.1, 8).k(.05, .018, .08, '#d9a33a', 0, .385, -.275).k(.09, .04, .12, '#e8e2d2', 0, .25, .2, .35).k(.02, .12, .02, '#d9702b', .05, .06, 0).k(.02, .12, .02, '#d9702b', -.05, .06, 0); const m = n.netz(this.stoff); m.position.set(p.x, this.y(p.x, p.z), p.z); m.rotation.y = h; T.g.add(m); this.enten.push({ m, y: m.position.y, t: random() * 6, h }); }
     let ruf = 3; T.an = () => { ruf = 3; }; T.tick = (dt) => { const p = this.pos, v = this.s.player.vehicle, nah = hypot(p.x - 152, p.z + 246) < 26; for (const e of this.enten) { e.t += dt; const a = atan2(-(p.x - e.m.position.x), -(p.z - e.m.position.z)); if (nah) e.h += atan2(sin(a - e.h), cos(a - e.h)) * min(1, dt * 2); e.m.rotation.y = e.h; e.m.rotation.x = max(0, sin(e.t * 1.3) - .7) * 1.6; e.m.position.y = e.y; } if (nah && (!v || abs(v.speed) < .6) && (ruf -= dt) < 0) { ruf = 5 + random() * 5; this.ctx.audio.play('duck', { pos: this.enten[0].m.position, vol: .35 }); } };
+  }
+  /** Blitzer mit handgeschriebener Bitte: Wer zu schnell ist, wird fotografiert. Genau das will Käthe hier */
+  _verdacht() {
+    const q = this.linie.an(BLITZER, 4.5), o = this.platz(q.x, q.z, .5, 2), h = q.h, y = this.y(o.x, o.z), T = this._teil('verdacht', { x: o.x, z: o.z, r: 12 }), S = this.satz(), l = this.linie.an(BLITZER - 5, 4.6), sch = this.platz(l.x, l.z, .3, 2), sy = this.y(sch.x, sch.z);
+    S.bei(o.x, y, o.z, h).k(.56, .1, .5, '#4d5254', 0, .05, 0).k(.46, 1.5, .4, '#8b9094', 0, .85, 0).k(.5, .06, .44, '#5d6266', 0, 1.63, 0); for (const v of [.85, 1.25]) S.k(.34, .26, .03, '#14181a', 0, v, .205).kugel(.085, '#5f86a8', 0, v, .215, 1, 1, .5); S.k(.34, .1, .03, '#c22f22', 0, 1.5, .205);
+    S.bei(sch.x, sy, sch.z, h).z(.035, .035, 2.7, '#8d9294', 0, 1.35, -.04, 0, 0, 0, 8).bild('dreissig', .62, .95, 0, 2.2, 0, 0, 0, true); T.g.add(S.netz(this.stoff));
+    const b = this.blitz = new THREE.Mesh(new THREE.SphereGeometry(.5, 14, 10), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); b.position.set(o.x + sin(h) * .4, y + 1.25, o.z + cos(h) * .4); b.visible = false; T.g.add(b); this.blitzOrt = { x: o.x, z: o.z };
+    T.cols = [() => ({ type: 'circle', x: o.x, z: o.z, r: .32, y0: y - 1, y1: y + 1.7, kind: 'kulisse' })]; let t = 9; T.an = () => { t = 9; b.visible = false; this.geblitzt = false; };
+    T.tick = (dt) => {
+      if (t < .4) { t += dt; const k = max(0, 1 - t / .35); b.visible = k > 0; b.scale.setScalar(1 + (1 - k) * 7); b.material.opacity = k; this.ctx.ui.vignette?.('mission-blitz', k > 0 ? { color: '#ffffff', strength: k * .8 } : null); }
+      const v = this.s.player.vehicle, m = this.fahrt?.s ?? 0; if (this.geblitzt || !v || m < BLITZER - 9 || m > BLITZER + 6) return; const kmh = abs(v.speed ?? 0) * 3.6; if (kmh < 38 && m < BLITZER - 1) return; this.geblitzt = true; const zuSchnell = kmh >= 38; if (zuSchnell) { t = 0; this.ctx.audio.play('shutter', { pos: b.position, vol: 1 }); } this.ctx.bus.emit('mission:blitz', { kmh: Math.round(kmh), zuSchnell });
+    };
   }
   _staffel() { // Winkende am Fahrbahnrand: rechts auf dem Grün zwischen Bordstein und Bäumen, links jenseits der Gegenspur
     const leute = [[5, 1950, 3.6], [8, 1957.5, 3.5], [6, 1968, 3.6], [0, 1976, -6.4], [9, 1986, 3.6], [7, 1990, 3.7], [1, 2004, -6.4], [10, 2012, 3.6], [2, 2025, 3.6], [4, 2046, 3.6], [11, 2066, 3.5], [3, 2084, 3.6]].map(([i, q, seit], n) => { const c = this.linie.an(q, seit); return [i, c.x, c.z, c.h + (seit > 0 ? 1.9 : -1.9), ['wave', 'clap', 'cheer', 'wave'][n % 4], true]; }); this._teil('staffel', { x: 676, z: -650, r: 90, leute });
@@ -275,7 +289,7 @@ class Kulisse {
   // ---------------------------------------------------------------- Akte
   akt(name) {
     if (this.tot) return; const vor = this.jetzt; this.jetzt = name; if (!this.fertig) return;
-    const T = { start: ['start'], altstadt: ['altstadt'], passage: ['passage'], versteck: ['versteck'], verdacht: [], staffel: ['staffel', 'schilder'], lindenfeld: ['schilder', 'baustelle'], schule: ['schule'], mauer: ['schule', 'mauer'], aus: [] }[name]; if (!T) { console.warn('[mission] Akt unbekannt:', name); return; }
+    const T = { start: ['start'], altstadt: ['altstadt'], passage: ['passage'], versteck: ['versteck'], verdacht: ['verdacht'], staffel: ['staffel', 'schilder'], lindenfeld: ['schilder', 'baustelle'], schule: ['schule'], mauer: ['schule', 'mauer'], aus: [] }[name]; if (!T) { console.warn('[mission] Akt unbekannt:', name); return; }
     this.soll = new Set(name === 'aus' ? [] : ['karten', ...T]); if (name === 'altstadt' || name === 'passage') this.soll.add('altstadt').add('passage'); if (name === 'lindenfeld') this.vorbei = false; if (name !== vor || name === 'altstadt') this.jubelT = 0;
     for (const t of this.teile.values()) if (!this.soll.has(t.name) && t.steht && (name === 'aus' || !this._sichtbar(t))) this._ab(t);
     for (const n of this.soll) { const t = this.teile.get(n); if (t.steht) for (const k of t.kipp) if (k.t >= 0 && !this._nah(k, 30)) { this.fallen.delete(k); k.an(); } this._auf(t); } // Wiederholung: Umgefallenes steht wieder, sobald man nicht daneben ist
@@ -368,6 +382,6 @@ class Kulisse {
   // ---------------------------------------------------------------- Ende
   weg() {
     if (this.tot) return; this.tot = true; for (const t of this.teile.values()) if (t.steht) this._ab(t); for (const f of this.raeumen) try { f(); } catch (e) { console.error('[mission] räumen', e); } this.raeumen = []; for (const q of this.leute) q.p.dispose(); this.leute = []; this.ablauf = []; this.begleit = this.faellt = null; if (this.eigen) { this.M?.dispose(); if (this.s.martin === this.M) this.s.martin = null; } this.M = null;
-    for (const m of this.dinge.values()) { m.removeFromParent(); m.traverse((x) => x.geometry?.dispose()); } this.g.traverse((x) => { if (x.isMesh) x.geometry?.dispose(); }); for (const g of this.weggeo ?? []) g.dispose(); this.g.removeFromParent(); for (const m of [this.stoff, this.leucht, this.hell, this.glas, this.gold, this.gold2]) m?.dispose(); this.B.t.dispose(); this.B.c.width = this.B.c.height = 0; this.jetzt = 'aus';
+    for (const m of this.dinge.values()) { m.removeFromParent(); m.traverse((x) => x.geometry?.dispose()); } this.g.traverse((x) => { if (x.isMesh) x.geometry?.dispose(); }); for (const g of this.weggeo ?? []) g.dispose(); this.g.removeFromParent(); this.ctx.ui.vignette?.('mission-blitz', null); this.blitz?.material.dispose(); for (const m of [this.stoff, this.leucht, this.hell, this.glas, this.gold, this.gold2]) m?.dispose(); this.B.t.dispose(); this.B.c.width = this.B.c.height = 0; this.jetzt = 'aus';
   }
 }

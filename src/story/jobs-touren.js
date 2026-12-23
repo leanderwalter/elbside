@@ -16,7 +16,7 @@ function ziel(s, von, bis, aus_ = []) {
 }
 
 export const taxi = {
-  id: 'taxi', titel: 'Taxi', icon: 'auto', wo: { x: 1412.5, z: -113.3, h: -1.32 }, typen: ['taxi'], geld: '4 € plus Strecke plus Laune',
+  id: 'taxi', titel: 'Taxi', icon: 'auto', wo: { x: 1412.5, z: -113.3, h: -1.32 }, typen: ['taxi'], geld: '5 € plus Strecke plus Laune',
   anzeige: 'Taxi sucht Hintern für Fahrersitz. Du redest nicht viel, das übernehmen die Fahrgäste.', regel: 'Hol Leute am Straßenrand ab und bring sie rechtzeitig ans Ziel. Sanft fahren gibt mehr Trinkgeld.',
   async lauf(s) {
     await s.dienstwagen(this.typen, { wo: this.wo, text: 'Hol dir das Taxi.' }); let letztes = [];

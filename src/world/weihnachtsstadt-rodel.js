@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { Werk, WARM, ROT, GOLD } from './weihnachtsstadt-bau.js';
 const { sin, cos, abs, min, max, hypot, exp, random } = Math, G = 9.81, klemm = (v, a, b) => v < a ? a : v > b ? b : v, misch = (a, b, t) => a + (b - a) * t;
 export const START = { x: 770.4, z: 305.2 }, ZIEL = { x: 771.8, z: 334.6 }, UNTEN = 335.4;
+const SP = [-1, -.72, -.46, -.36, -.12, .12, .36, .46, .72, 1]; // Querschnitt der Bahn mit zwei Kufenrillen
 const BAHN = [[770.4, 304.4], [770.6, 309], [771, 315], [771.4, 322], [771.7, 329], [771.8, 335]], mitte = (z) => { for (let i = 1; i < BAHN.length; i++) if (z <= BAHN[i][1]) { const [a, b] = BAHN[i - 1], [c, d] = BAHN[i]; return misch(a, c, klemm((z - b) / (d - b), 0, 1)); } return BAHN.at(-1)[0]; };
 const RUFE = ['Bahn frei!', 'Kartoffelschmarrn!', 'Ich kann nicht lenken!', 'Noch mal!', 'Schneller als der Bus!', 'Mama, guck!'], KINDER = [{ seed: 401, age: 8, height: 1.27, farbe: '#b3262b' }, { seed: 417, age: 6, height: 1.14, farbe: '#2c5f86' }];
 
@@ -16,17 +17,24 @@ export class Rodel {
   }
   bau(w) {
     const { H } = this, Y = (x, z) => this.y(x, z); // glattgefahrene Bahn: kippt die Normale, damit die Schneedecke sie nicht überdeckt
-    w.farbe([.50, .60, .74], .34); const N = [0, .3, .95], n = 34; let vor = null; for (let i = 0; i <= n; i++) { const z = misch(304.2, 336, i / n), x = mitte(z), b = 1.15 + .2 * sin(i * 1.7), z4 = [-1, -.36, .36, 1].map((q) => { const X = x + q * b; return [X, Y(X, z) + (abs(q) < 1 ? .035 : .015), z]; }); if (vor) for (let k = 0; k < 3; k++) w.quad(vor[k], z4[k], z4[k + 1], vor[k + 1], N); vor = z4; }
+    for (const [x, z, r] of [[770.4, 304.5, 3.4], [770.8, 310, 3.3], [771.2, 316, 3.3], [771.5, 322, 3.4], [771.8, 328, 3.6], [771.8, 334, 4.6]]) H.weg(this.ctx.vegetation?.clear?.(x, z, r)); // Bäume und Büsche in der Bahn: für den Winter beiseite
+    const N = [0, .3, .95], n = 76; let vor = null; for (let i = 0; i <= n; i++) { const z = misch(304.2, 336, i / n), x = mitte(z), b = 1.3 + .16 * sin(z * .55) + .05 * sin(z * 1.9), z4 = SP.map((q) => { const X = x + q * b; return [X, Y(X, z) + (abs(q) < 1 ? .06 : -.02), z]; }); if (vor) for (let k = 0; k < SP.length - 1; k++) { const hell = [.97, .9, .74, .9, .93, .9, .74, .9, .97][k] * (.97 + .05 * sin(i * 2.7 + k)); w.farbe([.68 * hell, .75 * hell, .87 * hell], .42).quad(vor[k], z4[k], z4[k + 1], vor[k + 1], N); } vor = z4; }
     // Strohballen in zwei Lagen, mit Schleife, weil Dezember ist
-    for (let i = 0; i < 7; i++) for (const lage of [0, 1]) { if (lage && (i < 1 || i > 5)) continue; const a = (i - 3) * .19, x = 771.8 + (i - 3) * 1.17 + lage * .5, z = 336.9 - abs(i - 3) * .24, y = Y(x, z) + lage * .5; w.an(x, y, z, -a, () => { w.farbe(['#c39a48', '#b88c3c', '#cda655'][i % 3], .98).kasten(0, -.02, 0, 1.12, .5, .56); w.farbe('#7a5a2c', .9).kasten(-.28, -.025, 0, .03, .515, .575).kasten(.28, -.025, 0, .03, .515, .575); if (!lage && i % 3 === 0) w.an(0, .3, -.3, Math.PI, () => w.schleife(0, 0, 0, .3)); }); } H.koerper({ type: 'box', x: 771.8, z: 336.9, w: 8.4, d: .7, rot: 0, y0: Y(771.8, 337) - .5, y1: Y(771.8, 337) + .95, kind: 'fence' });
+    for (let i = 0; i < 7; i++) for (const lage of [0, 1]) { if (lage && (i < 1 || i > 5)) continue; const a = (i - 3) * .19, x = 771.8 + (i - 3) * 1.17 + lage * .5, z = 336.9 - abs(i - 3) * .24, y = Y(x, z) + lage * .5; w.an(x, y, z, -a, () => { this._ballen(w); if (!lage && i % 3 === 0) w.an(0, .3, -.33, Math.PI, () => w.schleife(0, 0, 0, .3)); }); } H.koerper({ type: 'box', x: 771.8, z: 336.9, w: 8.4, d: .7, rot: 0, y0: Y(771.8, 337) - .5, y1: Y(771.8, 337) + .95, kind: 'fence' });
     // Pfosten mit Lichterkette links und rechts
     for (const s of [1, -1]) { const P = [305, 313, 321, 329, 336].map((z) => { const x = mitte(z) + s * (3.3 + (z > 330 ? 1.4 : 0)), y = Y(x, z); w.farbe('#6a4a30', .9).rohr([[x, y - .3, z], [x, y + 2.3, z]], .05, 5); w.fleck(x - s * 1.2, z, 3.4, .55); H.koerper({ type: 'circle', x, z, r: .08, y0: y - .5, y1: y + 2.3, kind: 'post' }); return [x, y + 2.25, z]; }); for (let i = 1; i < P.length; i++) w.girlande(P[i - 1], P[i], .35, { gruen: 0, d: .5, farben: [WARM, ROT, GOLD, '#8fe08a', '#7fc8ff'], birne: .034, schein: .5 }); }
-    this.schild();
+    this.schild(); w.farbe('#6a4a30', .9); for (const s of [.72, -.72]) { const x = 774.4 + cos(3.93) * s - sin(3.93) * .05, z = 303.4 - sin(3.93) * s - cos(3.93) * .05, y = Y(x, z); w.rohr([[x, y - .3, z], [x, y + 1.78, z]], .045, 5); }
     this.weg = [H.tun({ x: START.x, z: START.z - .6, r: 2.7, label: { de: 'Schlitten fahren' }, enabled: () => !this.f, action: () => this.los() }), H.tun({ x: ZIEL.x, z: ZIEL.z - .4, r: 4.5, label: { de: 'Schlitten wieder hochziehen' }, enabled: () => !this.f, action: () => this.hoch() })];
+  }
+  /** Strohballen: Lagen in wechselnden Tönen, zwei Schnüre, abstehende Halme */
+  _ballen(w) {
+    const r = w.r, F = ['#bda263', '#b59959', '#c4aa6c', '#b09252', '#c0a566']; for (let j = 0; j < 4; j++) for (let k = 0; k < 4; k++) w.farbe(F[r() * 5 | 0], 1).hell(.93 + r() * .1).kasten(-.42 + k * .28, -.02 + j * .125, (r() - .5) * .012, .283, .127, .55 + r() * .02);
+    for (let i = 0; i < 70; i++) { const s = r() < .5 ? 1 : -1, oben = r() < .35, x = (r() - .5) * 1.1, y = oben ? .48 : r() * .46, z = oben ? (r() - .5) * .5 : s * .28, a = (r() - .5) * .22, b = (oben ? .05 : (r() - .5) * .12), c = oben ? (r() - .5) * .2 : s * (.02 + r() * .06); w.farbe(F[r() * 5 | 0], 1).hell(1.15); const A = [x, y, z], B = [x + .012, y + .008, z], D = [x + a, y + b, z + c]; w.tri(A, B, D).tri(B, A, D); }
+    w.farbe('#5d4522', .95).kasten(-.28, -.025, 0, .018, .52, .6).kasten(.28, -.025, 0, .018, .52, .6);
   }
   schild() {
     const c = document.createElement('canvas'); c.width = 512; c.height = 200; const g = c.getContext('2d'); g.fillStyle = '#8a6238'; g.fillRect(0, 0, 512, 200); g.strokeStyle = '#6d4a28'; g.lineWidth = 3; for (let i = 0; i < 14; i++) { g.beginPath(); g.moveTo(0, i * 15 + 4); g.bezierCurveTo(150, i * 15 - 5, 330, i * 15 + 12, 512, i * 15); g.stroke(); } g.strokeStyle = '#f3ead6'; g.lineWidth = 6; g.strokeRect(12, 12, 488, 176); g.fillStyle = '#f6eedc'; g.textAlign = 'center'; g.font = '800 62px "Helvetica Neue", Arial, sans-serif'; g.fillText('RODELHANG', 256, 88); g.font = '600 31px "Helvetica Neue", Arial, sans-serif'; g.fillText('Bremsen: Stroh. Lenken: Ansichtssache.', 256, 146, 470);
-    const t = this.tex = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = this.tafel = new THREE.Mesh(new THREE.BoxGeometry(1.7, .66, .05), new THREE.MeshStandardMaterial({ map: t, roughness: .85 })); const x = 774.4, z = 303.4; m.position.set(x, this.y(x, z) + 1.35, z); m.rotation.y = .5 + Math.PI; m.castShadow = true; this.g.add(m);
+    const t = this.tex = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = this.tafel = new THREE.Mesh(new THREE.BoxGeometry(1.7, .66, .05), new THREE.MeshStandardMaterial({ map: t, roughness: .85 })); const x = 774.4, z = 303.4; m.position.set(x, this.y(x, z) + 1.35, z); m.rotation.y = 3.93; m.castShadow = true; this.g.add(m);
   }
 
   // ---------------------------------------------------------------- Rodelkinder (nur in der Nähe da)
@@ -45,7 +53,7 @@ export class Rodel {
     else { const ziel = mitte(f.z) + (f.d > 0 ? 2.35 : -2.35); f.z -= (w ? 1.15 : .8) * dt; f.x += (ziel - f.x) * min(1, dt * .8); o.position.set(f.x, this.y(f.x, f.z), f.z); o.rotation.set(0, 0, 0); if (w) w.setSpeed(1.15); else f.tier.setSpeed?.(.8); this._lege(f.s, f.x, f.z + 1.25, 0); if (f.z < START.z - .4) { f.art = 'warten'; f.t = 2 + random() * 5; w?.setSpeed(0); f.tier?.setSpeed?.(0); } }
     w?.update(dt); f.tier?.update?.(dt);
   }
-  _stiebe(x, z, v, n) { const fx = this.ctx.vehicles?.fx, y = this.y(x, z); for (let i = 0; i < n; i++) fx?.puff?.({ x: x + (random() - .5) * .6, y: y + .08, z: z - .3, vx: (random() - .5) * (1 + v * .25), vy: .5 + random() * (.6 + v * .16), vz: v * (.15 + random() * .35), color: '#f1f5fc', s0: .08, s1: .4 + random() * .4, life: .5 + random() * .5, a: .6, g: 3, drag: 1.6 }); }
+  _stiebe(x, z, v, n) { const fx = this.ctx.vehicles?.fx, y = this.y(x, z); for (let i = 0; i < n * 2; i++) { const korn = random() < .75; fx?.puff?.({ x: x + (random() - .5) * .6, y: y + .06, z: z - .3, vx: (random() - .5) * (1.2 + v * .3), vy: .6 + random() * (.8 + v * .2), vz: v * (.15 + random() * .4), color: '#eef3fb', s0: korn ? .03 + random() * .03 : .07, s1: korn ? .035 : .25 + random() * .25, life: .4 + random() * .45, a: korn ? .95 : .26, g: korn ? 7 : 3, drag: korn ? .7 : 1.8 }); } }
 
   // ---------------------------------------------------------------- der Spieler rodelt
   los() {

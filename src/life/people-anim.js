@@ -13,6 +13,13 @@ export function idle(R, t, c, legs = true) {
   R.hips(w * .024, -.007 - abs(w) * .006 - st.crouch, .004, 0, w * .05, -w * .035); R.rot(B.spine, -st.stoop * .5, 0, w * .03); R.rot(B.chest, -st.stoop * .5, -w * .04, w * .018); R.rot(B.neck, st.stoop * .45); R.rot(B.head, st.stoop * .5 + sin(t * .5 + s) * .015, nz(t * .4, s) * .05, -w * .02);
   if (legs) { R.foot(1, .098 + st.wide, 0, .008, 0, .2, .12); R.foot(-1, .098 + st.wide, 0, -.012, 0, .24, .12); }
   const a = .085 + st.arms; R.rot(B.uaR, -.02 + br * .01 + w * .02, .1, a); R.rot(B.laR, .2 + br * .015, .25); R.rot(B.uaL, -.02 + br * .01 - w * .02, -.1, -a); R.rot(B.laL, .2 + br * .015, -.25); R.face(.45, 0, 0, 0, 0);
+  if (st.laessig) laessig(R, t, s, st, br, legs);
+}
+/** Die Spielfigur steht nicht stramm: Gewicht auf einem Bein, Schultern gegen die Hüfte gekippt, Brust offen; alle paar Sekunden das andere Bein */
+function laessig(R, t, s, st, br, legs) {
+  const w = ss(-.35, .35, sin(t * .21 + s)) * 2 - 1, a = st.arms; R.hips(w * .034, -.012 - st.crouch, .006, .035, w * -.09, w * -.055); R.rot(B.spine, -.02, w * .05, w * .05); R.rot(B.chest, .045 + br * .006, w * .09, w * .03); R.rot(B.neck, -.05, -w * .04, -w * .012); R.rot(B.head, .0 + sin(t * .5 + s) * .015, nz(t * .4, s) * .06 - w * .03, w * -.035);
+  if (legs) { R.foot(1, .092 + (w < 0 ? -w * .035 : 0), 0, w < 0 ? w * .07 : .015, 0, .2 - min(0, w) * .22, .1); R.foot(-1, .092 + (w > 0 ? w * .035 : 0), 0, w > 0 ? -w * .07 : .015, 0, .2 + max(0, w) * .22, .1); }
+  R.rot(B.uaR, -.05 + br * .01 + w * .03, .2, .1 + a - w * .03); R.rot(B.laR, .3 + br * .015 + w * .04, .4); R.rot(B.uaL, -.05 + br * .01 - w * .03, -.2, -.1 - a - w * .03); R.rot(B.laL, .3 + br * .015 - w * .04, -.4); R.hand(1, .3); R.hand(-1, .3); R.face(.3, 0, 0, .12, .06);
 }
 /** Ein Schritt: schreibt Beine, Hüfte, Gegenschwung. Der Fuß steht in der Standphase fest: er wandert genau mit -v. */
 export function gait(R, c) {

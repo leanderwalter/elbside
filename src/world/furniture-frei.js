@@ -56,13 +56,13 @@ export function stammNah(V, x, z, h, b, l, r = .1, busch = .4) {
   const t = V?.T; if (!t || !V.each) return false; const C = Math.cos(h), S = Math.sin(h); let nah = false;
   V.each(x, z, Math.hypot(b, l) / 2 + r + .65, (i) => { if (nah) return; const dx = t.x[i] - x, dz = t.z[i] - z, m = V.models[t.v[i]].col; if (m || busch) nah = Math.hypot(Math.max(0, Math.abs(C * dx - S * dz) - b / 2), Math.max(0, Math.abs(S * dx + C * dz) - l / 2)) < r + (m ? Math.max(.12, Math.min(.65, m * t.sx[i])) : busch); }); return nah;
 }
-/** Garagen hinter einer Grundstückskante: [[von, bis], …] in Metern entlang der Straße e. Dort bleibt die Kante 3,2 m offen. side/off wie in _plots, s und L = Anfang und Länge des Stücks */
+/** Garagen hinter einer Grundstückskante: [[von, bis], …] in Metern entlang der Straße e. Dort bleibt die Kante so breit offen, wie die Garage ist, mindestens 3,2 m. side/off wie in _plots, s und L = Anfang und Länge des Stücks */
 export function einfahrten(w, { e, side, off, s, L }) {
   const m = w.roads.at(e, s + L / 2), nx = Math.cos(m.heading) * side, nz = -Math.sin(m.heading) * side, out = [];
   for (const c of w.near(m.x + nx * (off + 7), m.z + nz * (off + 7), L / 2 + 10)) {
     if (c.kind !== 'building' || c.data.k !== 7) continue; const p = c.data.pts, n = p.length; let A = 0, gx = 0, gz = 0, d = 1e9; for (let i = 0, j = n - 2; i < n; j = i, i += 2) { A += p[j] * p[i + 1] - p[i] * p[j + 1]; gx += p[i] * 2 / n; gz += p[i + 1] * 2 / n; d = Math.min(d, (p[i] - m.x) * nx + (p[i + 1] - m.z) * nz); } A = Math.abs(A) / 2; if (A < 12 || A > 90 || d < off - .5 || d > e.w / 2 + 16.5) continue;
     const q = along(e, gx, gz), S = q.s, a = w.roads.at(e, S), X = a.x + Math.cos(a.heading) * side * off, Z = a.z - Math.sin(a.heading) * side * off, D = Math.hypot(gx - X, gz - Z) || 1; if (S < s - 2 || S > s + L + 2) continue;
-    const v = w.raycast({ x: X, y: w.height(X, Z) + 1.3, z: Z }, { x: (gx - X) / D, y: 0, z: (gz - Z) / D }, D, { noTerrain: 1 }); if (v?.collider?.kind === 'building' && v.collider.data !== c.data) continue; out.push([S - 1.6, S + 1.6]); // ein anderes Haus davor: von hier kommt keiner in die Garage
+    const v = w.raycast({ x: X, y: w.height(X, Z) + 1.3, z: Z }, { x: (gx - X) / D, y: 0, z: (gz - Z) / D }, D, { noTerrain: 1 }); if (v?.collider?.kind === 'building' && v.collider.data !== c.data) continue; let u0 = -1.6, u1 = 1.6; for (let i = 0; i < n; i += 2) { const u = -(p[i] - gx) * Math.sin(a.heading) - (p[i + 1] - gz) * Math.cos(a.heading); u0 = Math.min(u0, u + .2); u1 = Math.max(u1, u - .2); } out.push([S + u0, S + u1]); // ein anderes Haus davor: von hier kommt keiner in die Garage
   } return out;
 }
 let halte = null;

@@ -59,9 +59,12 @@ export function bau(g, T) {
   const ranzen = (col, col2) => { const r = teile(); r.box(.36, .4, .2, col, 0, .2, 0).box(.37, .22, .04, col2, 0, .29, .115).box(.3, .13, .07, col, 0, .09, .13).box(.05, .05, .02, '#ffd94a', 0, .2, .14).box(.12, .03, .03, '#2b2b2b', 0, .42, -.03).box(.05, .3, .03, '#2b2b2b', -.1, .2, -.115).box(.05, .3, .03, '#2b2b2b', .1, .2, -.115).box(.04, .02, .012, '#eaf6ff', -.13, .12, .17).box(.04, .02, .012, '#eaf6ff', .13, .12, .17); const m = r.fertig(matt); m.visible = false; T.add(m); return m; };
   const taschen = [['#c8483b', '#7d2620'], ['#3f7fc4', '#23456e'], ['#e0a230', '#8d5d12'], ['#6a4fa3', '#3b2b60'], ['#3f9a68', '#1f573a']].map((c) => ranzen(...c)); const berg = teile(); [['#c86f9b', -3.6, 2.6, .5], ['#4a8fb8', -3.95, 2.9, -.3], ['#7a8a3a', -3.5, 3.05, 1.2]].forEach(([c, a, z, r]) => berg.box(.36, .4, .2, c, a, .19, z, -.25, r).box(.37, .2, .05, '#33383c', a + Math.sin(r) * .1, .28, z + Math.cos(r) * .1, -.25, r)); T.add(berg.fertig(matt));
 
+  // --- Winter: der Hof ist geräumt, der Schnee liegt in Haufen am Rand ---
+  const haufen = () => { const t = teile(); for (let i = 0; i < 26; i++) { const lang = i % 2, s = i % 4 < 2 ? -1 : 1, u = (rnd() - .5) * .96, a = lang ? s * (BW / 2 + .5 + rnd() * .3) : u * BW, c = lang ? u * BL : s * (BL / 2 + .5 + rnd() * .3); if (!lang && s > 0 && Math.abs(a) < 1.4) continue; const g0 = new THREE.IcosahedronGeometry(.3 + rnd() * .28, 2); g0.scale(1.25 + rnd() * .5, .42 + rnd() * .3, 1 + rnd() * .3); t.add(g0, i % 3 ? '#f4f8fb' : '#e6eef4', a, -.02, c, 0, rnd() * 3); } t.box(.05, 1.25, .05, '#9a6f43', -BW / 2 - .55, .55, -1.9, .12, 0, .1).box(.42, .3, .03, '#c8483b', -BW / 2 - .48, .08, -1.97, .12, 0, .1); return t.fertig(matt); };
+
   // --- Schläger ---
   const kelle = (rot = '#c22f2a') => { const G = new THREE.Group(), q = teile(), dir = new THREE.Vector3(0, .552, -.834), qq = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir), blatt = (x, col, d) => { const s = new THREE.CylinderGeometry(.079, .079, d, 22); s.applyMatrix4(new THREE.Matrix4().makeRotationZ(Math.PI / 2)); s.applyMatrix4(new THREE.Matrix4().makeTranslation(x, .155, 0)); s.applyQuaternion(qq); q.add(s, col); }; blatt(-.0055, rot, .004); blatt(0, '#c79a5f', .0072); blatt(.0055, '#1c1c1f', .004); const st2 = new THREE.BoxGeometry(.022, .125, .03); st2.translate(0, .02, 0); st2.applyQuaternion(qq); q.add(st2, '#b98a50'); const m = q.fertig(mat('white', { color: '#ffffff', vertexColors: true, roughness: .7 })); G.add(m); return G; };
-  return { weg, schreibe, taschen, kelle, tafel, BW, BL };
+  return { weg, schreibe, taschen, kelle, tafel, haufen, BW, BL };
 }
 
 /** Ball, Spur, Schatten, Marken, Ringe, Teilchen */

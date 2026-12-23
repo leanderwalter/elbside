@@ -1,5 +1,6 @@
 // Kapitel 7: Das Nest. Gewitter, Deich, Nachtfahrt zur Schwaneninsel. Käthe erzählt, warum sie um acht immer geht.
 import { werk, nest, stamm, netz, balken, Pfad, ORTE } from '../kapitel-werkzeug.js';
+import { papier } from '../story-schwan.js';
 import { moped, meine, pfeifen, vorZiel, weiter, fahrt } from '../story-fahrten.js';
 
 const HUETTE = { x: -472, z: 1797 };                 // Flugleitung am Flugplatz Elbwiese
@@ -160,7 +161,7 @@ export default {
       let hoch = 0; const heb = w.takt((dt) => { g.position.y += (y + hoch - g.position.y) * Math.min(1, dt * 3); }); await s.use({ x: N.x, z: N.z, y, r: 3.8, mal: 3, label: 'Nest anheben und Schilf drunter', text: 'Heb das Nest an. Mit Gefühl, da wohnt jemand.', bei: (n) => { hoch = n * .2; w.ton('wood'); m.zeig(n < 3 ? 'zisch' : 'stolz', 1.2); w.funk('du', ['Hoch. Noch hält es.', 'Die Küken finden das super.', 'So. Erster Stock.'][n - 1]); } }); heb(); g.position.y = y + .6;
       const wahl = [{ t: 'Einen Fünfzig-Euro-Schein', a: 'Er nimmt ihn. Er deckt ein Küken damit zu. Das zählt nicht als Tausch.' }, { t: 'Einen von Tetzlaffs Parkscheinen', a: 'Er guckt aufs Datum. Er weiß, dass der abgelaufen ist.' }, { t: 'Käthes Zeitung, mit Wurstbrot', r: true }]; let rest = [...wahl], n = 0;
       for (;;) { const i = s.auto ? rest.findIndex((x) => x.r) : await s.frage(n ? 'Martin wartet. Was hast du noch?' : 'Martin sieht dich an. Dann das Blatt. Dann deine Taschen. Er will tauschen.', rest.map((x) => x.t), 'martin'), c = rest[i] ?? rest[0]; if (c.r) break; n++; rest = rest.filter((x) => x !== c); m.zeig('stolz', 1.5); await s.say('du', c.a); }
-      { const p = s.frei(N.x + 2.3, N.z + 1.55, .3, 2); ctx.player.teleport(p.x, p.z, Math.atan2(p.x - m.x, p.z - m.z)); m.dreh(p); } // beide im Profil, niemand verdeckt den Schnabel
+      { const p = s.frei(N.x + 2.3, N.z + 1.55, .3, 2); ctx.player.teleport(p.x, p.z, Math.atan2(p.x - m.x, p.z - m.z)); m.dreh(p); const l = Math.hypot(p.x - m.x, p.z - m.z) || 1; const zeitung = new THREE.Group(); for (const [dx, dw] of [[-.2, .12], [.2, -.1]]) { const b = papier(THREE, .42, .56); b.rotation.set(-Math.PI / 2, dw, 0); b.position.x = dx; zeitung.add(b); } s.spawn(zeitung, { x: m.x + (p.x - m.x) / l * .86, z: m.z + (p.z - m.z) / l * .86, heading: .5, hoch: .03 }); } // beide im Profil, niemand verdeckt den Schnabel
       m.zeig('fressen', 2.4); await s.cut([
         { pos: [N.x + 3.7, y + 1.35, N.z - 1.9], look: [N.x + 1.7, y + .1, N.z + .8], bis: { pos: [N.x + 3.3, y + 1.2, N.z - 1.5], look: [N.x + 1.8, y + .1, N.z + .9] }, ms: 3200, fov: 40, name: 'du', text: 'Er prüft. Er blättert. Er bleibt beim Lokalteil hängen.' },
         { pos: [N.x + 3.3, y + 1.1, N.z - 1.3], look: [N.x + 1.8, y + .5, N.z + .9], ms: 3400, fov: 34, name: 'du', text: '… Danke, Martin.', tun: () => { m.papier(true); m.dreh(ctx.player.pos); m.zeig('stolz', 3); w.ton('chime', { rate: .8 }); } }]);

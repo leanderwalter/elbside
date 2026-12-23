@@ -51,7 +51,7 @@ export function draisine(gast, T, mat) {
     b.rohr(.065, .065, .26, .5, DECK, .72, '#c23b2c', { seg: 12 }); b.rohr(.05, .05, .07, .5, DECK + .26, .72, '#e9e4d4', { seg: 12 }); b.box(.4, .28, .3, -.5, DECK, .74, ['#2f74a8', '#3d8cc4']); b.box(.42, .05, .32, -.5, DECK + .28, .74, '#f2efe6');
     const zx = -.52, zz = -1.42; b.rohr(.09, .07, .16, zx, DECK, zz, '#2f5da0', { seg: 10 }); b.kugel(.075, zx, DECK + .22, zz, '#eebd98', { seg: 10 }); b.rohr(.09, .005, .2, zx, DECK + .24, zz, '#c8302a', { seg: 10 }); b.kugel(.07, zx, DECK + .17, zz - .035, '#f7f4ea', { sy: 1.1, sz: .7, seg: 8 }); b.stab([zx + .1, DECK, zz - .06], [zx + .1, DECK + .32, zz - .06], .012, HOLZ);
     b.stab([.62, DECK, -.02], [.62, DECK + 2.05, -.02], .02, '#e9e4d4'); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, c = (i + 1) / 8 * Math.PI * 2, R = 1.02, y0 = DECK + 1.86, y1 = DECK + 2.1, p = [.62, y1, -.02], q = [.62 + Math.cos(a) * R, y0, -.02 + Math.sin(a) * R], w = [.62 + Math.cos(c) * R, y0, -.02 + Math.sin(c) * R], g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([...p, ...w, ...q, ...p, ...q, ...w], 3)); g.computeVertexNormals(); b.geo(g, i % 2 ? '#f3ead0' : '#c8472f'); }
-    r.kamin = null;
+    r.kamin.set(.5, DECK + .36, .72); // Thermoskanne, dampft im Endspurt
   }
   o.add(b.netz(T.matt)); const n1 = schild(gast ? 12 : 13, .92, .3, mat), n2 = n1.clone(); n1.position.set(0, DECK - .14, L / 2 + .012); n2.rotation.y = Math.PI; n2.position.set(0, DECK - .14, -L / 2 - .012); o.add(n1); if (gast) o.add(n2);
   // Räder

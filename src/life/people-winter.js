@@ -25,6 +25,6 @@ export function winterlich(L, D, fit, r, { female, kid, old, main }) {
   if (kid) L.hat = h < .12 ? { k: 'zipfel' } : h < .5 ? { k: 'ohrenmuetze', c: w1, c2: w2, pom: w2 } : { ...muetze, pom: muetze.pom ?? '#ece6d8' };
   else if (old && female) L.hat = h < .4 ? { k: 'kopftuch', c: w1 } : h < .8 ? { k: 'barett', c: w1 } : muetze;
   else if (old) L.hat = h < .4 ? { k: 'schieber', c: P(MANTEL) } : h < .6 ? { k: 'hut', c: P(MANTEL) } : h < .75 ? { k: 'ohrenmuetze', c: '#5a4636', c2: '#8a765c' } : muetze;
-  else L.hat = h < .09 ? { k: 'zipfel' } : h < .13 ? { k: 'geweih' } : h < .24 ? { k: 'muff', c: '#3a3d45', c2: w1 } : h < .32 ? { k: 'ohrenmuetze', c: w1, c2: w2 } : h < .8 ? muetze : null;
+  else L.hat = h < .09 ? { k: 'zipfel' } : h < .13 ? { k: 'geweih' } : h < .24 ? { k: 'muff', c: '#3a3d45', c2: w1 } : h < .3 ? { k: 'ohrenmuetze', c: w1, c2: w2 === '#ece6d8' ? '#7b2f3c' : w2, pom: w2 } : h < .8 ? muetze : null;
   if (ch(kid || old ? .92 : .8)) schal(w2, { c2: ch(.4) ? w1 : undefined, kurz: ch(.25) }); L.gloves = ch(.85) ? (ch(.5) ? w1 : P(['#2a2b30', '#5a4636', '#4a4038'])) : undefined; if (kid) { weg('ranzen'); if (ch(.7)) L.gloves = w2; }
 }

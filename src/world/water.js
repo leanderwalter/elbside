@@ -50,7 +50,7 @@ if ((tief < .95 || schaum > .01) && D < 420.) { float lf = max(0., log2(D*.3)); 
 float rauW = mix(.075, .27, smoothstep(12., 420., D)) + uRegen*.08 + schaum*.6;
 // Eis: wächst vom Ufer herein (Wassertiefe), in der Strömung kaum. Zellenmuster = Schollen, dazwischen Risse; oben drauf dünner Schnee
 if (uEis > .5) { float lk = max(0., log2(D*.25)); vec4 e0 = textureLod(uDetail, vec3(P*.021, 8.), 0.), e1 = textureLod(uDetail, vec3(P*.11 + .3, 8.), max(0., lk - 1.)), e2 = textureLod(uDetail, vec3(P*.47, 8.), lk);
-  float weit = art == 0 ? .34*(1. - smoothstep(.12, .5, length(F))) : art == 3 ? .1 : 1.25, kn = weit*(.45 + 1.1*e0.z) + (e1.x - .5)*.32*min(1., weit*2.) + (e2.y - .5)*.1, kb = max(fwidth(tief)*1.5, .035); eis = smoothstep(kn + kb, kn - kb, tief)*smoothstep(-.01, .03, kn);
+  float weit = art == 0 ? .8*(1. - smoothstep(.14, .5, length(F))) : art == 3 ? .1 : 1.25, kn = weit*(.45 + 1.1*e0.z) + (e1.x - .5)*.32*min(1., weit*2.) + (e2.y - .5)*.1, kb = max(fwidth(tief)*1.5, .035); eis = smoothstep(kn + kb, kn - kb, tief)*smoothstep(-.01, .03, kn);
   if (eis > .01) { vec2 cp = P*.62 + (e1.xy - .5)*1.6, ci = floor(cp), cf = cp - ci; float d1 = 9., d2 = 9.; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(i, j), h = h2(ci + g); float d = length(g + h - cf); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
     float riss = (1. - smoothstep(.008, .05 + D*.0016, d2 - d1))*(1. - smoothstep(35., 110., D)), dick = smoothstep(0., .5, kn - tief), blase = smoothstep(.74, .8, e2.z)*(1. - smoothstep(10., 40., D)); eisSchnee = smoothstep(.44, .66, e1.y*.62 + e0.w*.5 + dick*.16 - .06)*.92;
     vec3 ef = mix(vec3(.2, .27, .31), vec3(.46, .55, .62), .3 + dick*.5 + (e2.x - .5)*.35); ef = mix(ef, vec3(.72, .8, .86), max(riss*.65, blase*.35)); ef = mix(ef, vec3(.78, .83, .9), eisSchnee); float saum = smoothstep(kn - .16, kn - .01, tief); ef = mix(ef, vec3(.68, .76, .82), saum*.4*(1. - eisSchnee));
@@ -176,7 +176,7 @@ export default {
   /** kleiner Höhenversatz der Oberfläche in m (Boote schaukeln lassen) */
   wave(x, z, t = this.ctx?.time.now ?? 0) { const a = this._amp ?? .035; return a * (.5 * Math.sin(x * .35 + z * .21 - t * 1.1) + .3 * Math.sin(-x * .23 + z * .52 - t * 1.5) + .2 * Math.sin(x * .9 + z * .7 - t * 2.3)); },
   /** Trägt es? Nein. Aber es liegt da: 0 = offenes Wasser, 1 = Eis (Näherung für Tiere und Boote) */
-  eis(x, z) { if (!edition.winter) return 0; const t = this.ctx.world.waterDepth(x, z); if (!t) return 0; const f = this.flow(x, z), weit = f.x || f.z ? .3 : .9; return Math.max(0, Math.min(1, (weit - t) / (weit * .4))); },
+  eis(x, z) { if (!edition.winter) return 0; const t = this.ctx.world.waterDepth(x, z); if (!t) return 0; const f = this.flow(x, z), weit = Math.hypot(f.x, f.z) > .02 ? .55 : .9; return Math.max(0, Math.min(1, (weit - t) / (weit * .4))); },
   /** Strömung in m/s, 0 abseits der Elbe */
   flow(x, z, out = { x: 0, z: 0 }) { const i = Math.floor((x - X0) / FS), j = Math.floor((z - Z0) / FS); out.x = out.z = 0; if (this.fl && i >= 0 && j >= 0 && i < FW && j < FH) { const o = (j * FW + i) * 4; out.x = (this.fl[o] - 127.5) / 127 * 1.1; out.z = (this.fl[o + 1] - 127.5) / 127 * 1.1; } return out; },
   /** Ringwelle, stärke 0..1+ */

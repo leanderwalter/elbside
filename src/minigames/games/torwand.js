@@ -9,15 +9,15 @@ const welt = (x, z) => [ORT.x + CH * x + SH * z, ORT.z - SH * x + CH * z];
 const GUT = [.64, .92], UHR = 9;
 /** zug: wie stark ein fast getroffenes Loch den Ball ansaugt (kleiner = stärker) */
 const RUNDEN = [
-  { id: 'unten', n: 3, titel: 'Drei unten', satz: 'Unten rechts. Ins Fass.', loch: 'unten', zittern: .03, zug: .3 },
-  { id: 'oben', n: 3, titel: 'Drei oben', satz: 'Oben links. In die Turmuhr.', loch: 'oben', zittern: .042, zug: .34 },
-  { id: 'wind', n: 2, titel: 'Elbwind', satz: 'Freie Lochwahl, oben zählt mehr. Halt gegen den Wind.', wind: [2.6, 4.8], zittern: .052, zug: .42 },
-  { id: 'horst', n: 3, titel: 'Horst mäht', satz: 'Er hat vergessen, die Torwand abzuhängen.', wand: { a: 1.05, w: .95 }, zittern: .055, zug: .45 },
-  { id: 'pappe', n: 3, titel: 'Der Pappkeeper', satz: 'Karton-Karl hält alles. Schieß außen herum.', keeper: { a: 1, w: 1.15 }, wind: [0, 1.6], zittern: .062, zug: .48 },
-  { id: 'gold', n: 1, titel: 'Der Goldene Schuss', satz: 'Alles auf einmal. Zählt dreifach.', wand: { a: .85, w: .9 }, keeper: { a: .95, w: 1.3 }, wind: [1.5, 3], mal: 3, zittern: .068, zug: .52 },
+  { id: 'unten', n: 3, titel: 'Drei unten', satz: 'Unten rechts. Ins Fass.', loch: 'unten', zittern: .035, zug: .3 },
+  { id: 'oben', n: 3, titel: 'Drei oben', satz: 'Oben links. In die Turmuhr.', loch: 'oben', zittern: .048, zug: .34 },
+  { id: 'wind', n: 2, titel: 'Elbwind', satz: 'Freie Lochwahl, oben zählt mehr. Halt gegen den Wind.', wind: [2.6, 4.8], zittern: .068, zug: .42 },
+  { id: 'horst', n: 3, titel: 'Horst mäht', satz: 'Er hat vergessen, die Torwand abzuhängen.', wand: { a: 1.05, w: .95 }, zittern: .073, zug: .45 },
+  { id: 'pappe', n: 3, titel: 'Der Pappkeeper', satz: 'Karton-Karl hält alles. Schieß außen herum.', keeper: { a: 1, w: 1.15 }, wind: [0, 1.6], zittern: .081, zug: .48 },
+  { id: 'gold', n: 1, titel: 'Der Goldene Schuss', satz: 'Alles auf einmal. Zählt dreifach.', wand: { a: .85, w: .9 }, keeper: { a: .95, w: 1.3 }, wind: [1.5, 3], mal: 3, zittern: .09, zug: .52 },
 ];
 /** Zugabe nach dem Goldenen Schuss: k-ter Ball, jeder schwerer und wertvoller, bis einer danebengeht */
-const ZUGABEN = 9, zugabe = (k) => ({ id: 'zugabe', n: 1, titel: 'Zugabe!', satz: 'Bis einer danebengeht. Jeder Ball zählt mehr.', wert: 200 + k * 100, uhr: Math.max(4.5, 8 - k * .6), wand: { a: Math.min(1.15, .7 + k * .08), w: Math.min(1.7, .85 + k * .1) }, keeper: k > 1 ? { a: Math.min(1.1, .8 + k * .05), w: 1.1 + k * .07 } : null, wind: k > 3 ? [1, Math.min(4, 1 + k * .4)] : null, zittern: .06 + k * .006, zug: .52 });
+const ZUGABEN = 9, zugabe = (k) => ({ id: 'zugabe', n: 1, titel: 'Zugabe!', satz: 'Bis einer danebengeht. Jeder Ball zählt mehr.', wert: 250 + k * 50, uhr: Math.max(4.5, 8 - k * .6), wand: { a: Math.min(1.2, .75 + k * .08), w: Math.min(1.9, .85 + k * .14) }, keeper: k > 1 ? { a: Math.min(1.1, .8 + k * .05), w: 1.1 + k * .1 } : null, wind: k > 2 ? [1, Math.min(4.5, 1.2 + k * .5)] : null, zittern: .08 + k * .011, zug: .52 });
 const WORTE = {
   start: ['Willkommen im Arthur-Lambert-Stadion! Der Rasen ist kurz, die Schlange am Grill lang.', 'Sommerfest beim SV Elbside! Wer trifft, bekommt Ruhm. Wurst kostet extra.'],
   treffer: ['Drin! Reingenagelt wie eine These.', 'Tor! Also Loch. Loch!', 'Der sitzt wie Käthes Dutt.', 'Sauber. Da applaudiert sogar die Bratwurst.', 'Treffer! In der Kreisliga würden sie dich jetzt schon duzen.', 'Rein damit! Der Kassenwart weint vor Glück.'],
@@ -36,13 +36,14 @@ const WORTE = {
   goldRein: 'GOLD! GOLD! Der Schwan tanzt, Horst weint, ich kündige!', goldRaus: 'Vorbei der Goldene. Trinken wir trotzdem einen.', zugabe: 'Hört ihr das? Die wollen eine Zugabe! Ich auch, der Grill ist noch heiß.', zugabeEnde: 'Und Schluss! Alles aufstehen, Schuhe ausziehen, klatschen.', heim: 'Keiner schießt? Dann mähe ich hier jetzt fertig. Gruß von Horst.',
   fest: ['Der war für Kemberg. Weniger ist mehr.', 'Drüber! Horst, haben wir noch Bälle?', 'Zu viel Wurst gefrühstückt. Ruhiger, dann passt es.'],
 };
+const WINTER = { start: ['Willkommen im Arthur-Lambert-Stadion! Der Rasen ist weiß, der Glühwein ist heiß.', 'Winterfest beim SV Elbside! Wer trifft, bekommt Ruhm. Wurst kostet extra.'], horst: 'Horst! Es liegt Schnee! Was mähst du da? Und die Wand hängt noch dran!' };
 const SITZ = .37, TEMPO = (p) => TW.V * (.71 + .37 * p);
 
 export default {
-  id: 'torwand', cat: 'sport', name: { de: 'Torwandschießen' }, desc: { de: 'Drei unten, drei oben, wie im Fernsehen. Danach kommen Wind, ein mähender Platzwart und ein Torwart aus Pappe.' },
-  how: [{ keys: 'Maus', de: 'Am Ball drücken, zum Loch wischen, loslassen. Krumm gewischt fliegt krumm.' }, { keys: '← ↑ ↓ →', de: 'Zielen, mit Q und E Effet geben' }, { keys: 'Leertaste', de: 'Halten = Anlauf, im grünen Bereich loslassen' }],
+  id: 'torwand', cat: 'sport', name: { de: 'Torwandschießen' }, desc: { de: 'Drei unten, drei oben, wie im Fernsehen. Danach kommen Wind, ein mähender Platzwart und ein Torwart aus Pappe. Wer den Goldenen Schuss versenkt, bekommt eine Zugabe.' },
+  how: [{ keys: 'Maus', de: 'Am Ball drücken, aufs Loch ziehen, loslassen. Krumm gezogen fliegt krumm.' }, { keys: '← ↑ ↓ →', de: 'Zielen, mit Q und E Effet geben' }, { keys: 'Leertaste', de: 'Halten = Anlauf, im grünen Bereich loslassen' }],
   place: { x: +welt(.9, 3.4)[0].toFixed(2), z: +welt(.9, 3.4)[1].toFixed(2), heading: ORT.h }, radius: 3.2,
-  score: { unit: { de: 'Punkte' }, better: 'high', medals: [1500, 2500, 3100] }, hour: 15.6, weather: 'clear',
+  score: { unit: { de: 'Punkte' }, better: 'high', medals: [500, 2000, 5500] }, hour: 15.6, weather: 'clear',
 
   async load(g) {
     const { THREE } = g, s = g.s, weg = s.weg = []; s.merk = {}; const frei = g.ctx.furniture?.clear?.(...welt(0, -3), 11); if (frei) g.off.push(frei); let y0 = -1e9; for (let x = -2; x <= 2; x += 1) for (let z = -9.5; z <= 1.6; z += 1) y0 = Math.max(y0, g.y(...welt(x, z))); s.y0 = y0 += .025;
@@ -50,7 +51,7 @@ export default {
     feld.add(platz(weg, hoehe).root); const W = s.W = wand(weg); W.root.position.z = -TW.D; feld.add(W.root); const K = s.K = pappkeeper(weg); K.root.position.set(3.2, 0, TW.kz); K.kipp.rotation.x = -Math.PI / 2; K.root.visible = false; feld.add(K.root);
     const M = s.M = maeher(weg); s.mx = 7.6; M.root.position.set(s.mx, hoehe(5, -7), -7.05); feld.add(M.root); const S = s.S = schwan(weg); S.root.position.set(-3, hoehe(-3, -5), -5.2); S.root.rotation.y = -2; feld.add(S.root); const sack = s.sack = windsack(weg); sack.root.position.set(3.1, hoehe(3.1, -5.4), -5.6); feld.add(sack.root); s.wind = s.windZ = 0; sack.setze(0, 0);
     // Bälle: einer im Spiel, der Rest liegt im Netz
-    const haut = fussballhaut(), bm = new THREE.MeshStandardMaterial({ map: haut, roughness: .5 }), gold = new THREE.MeshStandardMaterial({ map: fussballhaut(['#e8bb4c', '#9a6a1c', '#6d4a14'], 256), roughness: .28, metalness: .75, emissive: '#5a3a08', emissiveIntensity: .5 }); weg.push(haut, bm, gold.map, gold); s.bm = bm; s.gold = gold; s.ball = new THREE.Mesh(new THREE.SphereGeometry(TW.r, 36, 24), bm); s.ball.castShadow = true; feld.add(s.ball);
+    const haut = fussballhaut(), bm = new THREE.MeshStandardMaterial({ map: haut, roughness: .5 }), gold = new THREE.MeshStandardMaterial({ map: fussballhaut(['#e8bb4c', '#9a6a1c', '#6d4a14'], 256), roughness: .28, metalness: .75, emissive: '#5a3a08', emissiveIntensity: .5 }); for (const m of [bm, gold]) m.defines = { ...m.defines, TROCKEN: '' }; weg.push(haut, bm, gold.map, gold); s.bm = bm; s.gold = gold; s.ball = new THREE.Mesh(new THREE.SphereGeometry(TW.r, 36, 24), bm); s.ball.castShadow = true; feld.add(s.ball);
     const liegt = new THREE.InstancedMesh(new THREE.SphereGeometry(TW.r, 20, 14), bm, 9), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(); weg.push(liegt); [[2.5, .1], [2.72, .16], [2.6, -.1], [2.84, -.04], [2.5, .34], [2.75, .4], [2.95, .2], [2.65, .13, 1], [2.78, .3, 1]].forEach(([x, z, o], i) => liegt.setMatrixAt(i, m4.compose(new THREE.Vector3(x, hoehe(x, z) + TW.r + (o ? .17 : 0), z), q.setFromEuler(new THREE.Euler(i * 2.1, i * 1.3, i)), new THREE.Vector3(1, 1, 1)))); liegt.castShadow = true; liegt.frustumCulled = false; feld.add(liegt);
     // Fadenkreuz, Flugvorschau
     const km = new THREE.MeshBasicMaterial({ color: '#fff7d8', transparent: true, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }); weg.push(km); s.kreuz = new THREE.Group(); for (const [a, b] of [[.1, .118], [.012, .026]]) s.kreuz.add(new THREE.Mesh(new THREE.RingGeometry(a === .012 ? 0 : a, b, 40), km)); for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(new THREE.PlaneGeometry(.075, .014), km); p.position.set(Math.cos(i * Math.PI / 2) * .155, Math.sin(i * Math.PI / 2) * .155, 0); p.rotation.z = i * Math.PI / 2; s.kreuz.add(p); } s.kreuz.renderOrder = 9; s.kreuz.children.forEach((c) => { c.renderOrder = 9; }); s.kreuz.visible = false; feld.add(s.kreuz); s.kmat = km;
@@ -81,14 +82,15 @@ export default {
     s.kam = { p: new THREE.Vector3(1.6, 2.4, 9), l: new THREE.Vector3(0, .5, -7) }; s.v1 = new THREE.Vector3(); s.v2 = new THREE.Vector3(); s.strahl = new THREE.Raycaster(); s.dreh = new THREE.Quaternion(); s.achse = new THREE.Vector3(); this.zeiger(g); g.camera((c, dt) => this.kamera(g, c, dt)); this.ballHin(g, true); this.figuren(g, 0);
   },
 
-  start(g) { g.ctx.audio.music('festival'); g.s.menge = g.loop('crowd', { vol: .22 }); g.score(0); this.sag(g, ziehe(WORTE.start, g.s.merk), 3200); this.runde(g, 0); },
-  stop(g) { const s = g.s; g.ctx.audio.music(null); g.ctx.player.setVisible(true); s.motor?.stop?.(); for (const w of s.weg ?? []) try { w.dispose(); } catch { /* egal */ } },
+  start(g) { g.ctx.audio.music('festival'); g.s.menge = g.loop('crowd', { vol: .22 }); g.score(0); g.s.winter = !!g.ctx.edition?.winter; this.sag(g, ziehe(g.s.winter ? WINTER.start : WORTE.start, g.s.merk), 3200); this.runde(g, 0); },
+  stop(g) { const s = g.s; g.ctx.audio.music(null); g.ctx.ui.subtitle?.(null, ''); g.ctx.player.setVisible(true); s.motor?.stop?.(); for (const w of s.weg ?? []) try { w.dispose(); } catch { /* egal */ } },
 
   // --- Ablauf ---
+  satz: (g, R) => g.s.winter && R.id === 'horst' ? 'Bei Schnee. Und die Torwand hängt hinten dran.' : R.satz,
   sag(g, text, ms = 2600, v) { const s = g.s; if (v) for (const k in v) text = text.replace(`{${k}}`, v[k]); s.satz = text; g.ctx.ui.subtitle?.({ de: 'Manni am Mikro' }, { de: text }, ms); s.manni.play('talk'); s.redet = ms / 1000; },
   runde(g, r) {
-    const s = g.s, zu = r >= RUNDEN.length, R = zu ? zugabe(s.zu + 1) : RUNDEN[r]; s.r = r; s.i = 0; s.R = R; s.phase = 'umbau'; s.t = 0; s.umbauT = zu && s.zu ? .7 : r ? 1.75 : 1.1; if (!zu || !s.zu) g.ctx.ui.banner({ de: R.titel }, { de: R.satz }, { ms: 1700 }); s.el.tafel.forEach((e, i) => e.classList.toggle('an', i === r));
-    if (r && !(zu && s.zu)) g.sound('whistle', { vol: .5 }); if (zu) { s.el.zu.hidden = false; s.el.zuN.textContent = s.zu; if (!s.zu) { this.sag(g, WORTE.zugabe, 3200); g.ctx.audio.music('festival'); g.sound('cheer', { vol: .9 }); s.leute.juble(1); s.rufe.neu(...this.w3(s, -5, 2.6, -4), 'ZU-GA-BE!', { px: 40, leben: 2.2, hoch: .5, farbe: '#ffd65a' }); s.rufe.neu(...this.w3(s, 5.2, 2.5, -3.4), 'ZU-GA-BE!', { px: 34, leben: 2.6, hoch: .6, farbe: '#ffe9ae' }); } } if (R.id === 'horst') { this.sag(g, WORTE.horst); s.horstDa = true; s.motor = g.ctx.audio.engine('traktor'); s.motor?.setVolume?.(.3); s.piep = 1.4; } if (R.id === 'pappe') this.sag(g, WORTE.karl); if (R.id === 'wind') this.sag(g, WORTE.wind); if (R.id === 'gold') { this.sag(g, WORTE.gold, 3200); g.ctx.audio.music('tense'); s.menge?.setVolume?.(.4); }
+    const s = g.s, zu = r >= RUNDEN.length, R = zu ? zugabe(s.zu + 1) : RUNDEN[r]; s.r = r; s.i = 0; s.R = R; s.phase = 'umbau'; s.t = 0; s.umbauT = zu && s.zu ? .7 : r ? 1.75 : 1.3; if (!zu || !s.zu) g.ctx.ui.banner({ de: R.titel }, { de: this.satz(g, R) }, { ms: 1400 }); s.banT = zu && s.zu ? 0 : 1.75; s.el.tafel.forEach((e, i) => e.classList.toggle('an', i === r));
+    if (r && !(zu && s.zu)) g.sound('whistle', { vol: .5 }); if (zu) { s.el.zu.hidden = false; s.el.zuN.textContent = s.zu; if (!s.zu) { this.sag(g, WORTE.zugabe, 3200); g.ctx.audio.music('festival'); g.sound('cheer', { vol: .9 }); s.leute.juble(1); s.rufe.neu(...this.w3(s, -5, 2.6, -4), 'ZU-GA-BE!', { px: 40, leben: 2.2, hoch: .5, farbe: '#ffd65a' }); s.rufe.neu(...this.w3(s, 5.2, 2.5, -3.4), 'ZU-GA-BE!', { px: 34, leben: 2.6, hoch: .6, farbe: '#ffe9ae' }); } } if (R.id === 'horst') { this.sag(g, s.winter ? WINTER.horst : WORTE.horst); s.horstDa = true; s.motor = g.ctx.audio.engine('traktor'); s.motor?.setVolume?.(.3); s.piep = 1.4; } if (R.id === 'pappe') this.sag(g, WORTE.karl); if (R.id === 'wind') this.sag(g, WORTE.wind); if (R.id === 'gold') { this.sag(g, WORTE.gold, 3200); g.ctx.audio.music('tense'); s.menge?.setVolume?.(.4); }
     if (R.keeper && !s.K.root.visible) { s.K.root.visible = true; g.sound('boing', { vol: .6 }); g.sound('card', { vol: .6 }); } if (R.id === 'gold') g.sound('drumroll', { vol: .5 }); this.ballHin(g, !r); this.wetter(g); if (!R.loch && r < 5 && R.id !== 'gold') for (const [L, n] of [['unten', '100'], ['oben', '150']]) s.schild = [...(s.schild ?? []), [L, n]];
   },
   wetter(g) { const s = g.s, w = s.R.wind; let v = 0; if (w) { v = misch(w[0], w[1], g.rnd()) * (g.rnd() < .5 ? -1 : 1); if (Math.sign(v) === Math.sign(s.windZ) && g.rnd() < .6) v = -v; } s.windZ = v; const e = s.el; e.wind.hidden = Math.abs(v) <= .4; const l = 9 + Math.abs(v) * 5; e.pfeil.setAttribute('d', `M${-l} -3H${l - 9}V-9L${l} 0L${l - 9} 9V3H${-l}Z`); e.pfeil.setAttribute('transform', v < 0 ? 'scale(-1 1)' : ''); e.wtext.textContent = `Wind ${Math.abs(v).toFixed(0)}`; if (Math.abs(v) > .4) g.sound('wind', { vol: .25 + Math.abs(v) * .06 }); },
@@ -96,7 +98,9 @@ export default {
   bereit(g) { const s = g.s; s.phase = 'bereit'; s.t = 0; s.erg = null; s.uhr0 = s.R.uhr ?? [UHR, UHR, 6, 4.5, 3.5][s.pfiffe]; s.uhr = s.uhr0; this.punkte(g);
     if (s.druck) { s.modus = 'wisch'; s.wisch = s.druck; s.druck = null; s.phase = 'wisch'; } // Finger war schon unten, bevor der Ball lag
     for (const [L, n] of s.schild ?? []) s.rufe.neu(...this.w3(s, s.wx + TW[L].x, TW[L].y + (L === 'oben' ? .1 : .3), -TW.D + .2), n, { px: 26, leben: 1.6, hoch: .25, farbe: L === 'oben' ? '#ffd65a' : '#fff3cf' }); s.schild = null; },
-  punkte(g) { const s = g.s; let k = 0; s.el.tafel.forEach((e, r) => [...e.querySelectorAll('i')].forEach((p, i) => { const x = s.ergebnisse[k++]; p.className = x == null ? (r === s.r && i === s.i && s.phase !== 'ende' ? 'jetzt' : '') : x ? 'ja' : 'nein'; })); g.hud('serie', { de: 'Serie' }, s.serie ? `${s.serie}${this.faktor(s.serie + 1) > 1 ? ' · ×' + this.faktor(s.serie + 1) : ''}` : null); },
+  punkte(g) { const s = g.s; let k = 0; this.bis(g); s.el.tafel.forEach((e, r) => [...e.querySelectorAll('i')].forEach((p, i) => { const x = s.ergebnisse[k++]; p.className = x == null ? (r === s.r && i === s.i && s.phase !== 'ende' ? 'jetzt' : '') : x ? 'ja' : 'nein'; })); g.hud('serie', { de: 'Serie' }, s.serie ? `${s.serie}${s.r < RUNDEN.length && this.faktor(s.serie + 1) > 1 ? ' · ×' + this.faktor(s.serie + 1) : ''}` : null); },
+  /** oben im Bild: wie viel noch bis zur nächsten Medaille fehlt */
+  bis(g) { const M = this.score.medals, i = M.findIndex((m) => g.points < m), s = g.s; if (i !== s.bisI) { if (s.bisI != null) { g.sound('levelup', { vol: .6 }); s.rufe.neu(...this.w3(s, 0, 2.75, -TW.D), `${['Bronze', 'Silber', 'Gold'][s.bisI]}!`, { px: 42, farbe: ['#e0a070', '#dfe8ee', '#ffd65a'][s.bisI], leben: 1.9, hoch: .4 }); } s.bisI = i; } g.hud('bis', { de: i < 0 ? 'Gold' : `Bis ${['Bronze', 'Silber', 'Gold'][i]}` }, i < 0 ? 'sicher' : M[i] - g.points); },
   faktor: (n) => n >= 7 ? 3 : n >= 4 ? 2 : 1,
 
   // --- Eingabe ---
@@ -123,7 +127,7 @@ export default {
   abschuss(g, z, p, c) { const s = g.s; s.phase = 'schuss'; s.t = 0; s.schuss = { x: klemm(z.x, -4, 4), y: klemm(z.y, -.4, 4.2), p, c }; s.el.balken.style.width = `${Math.min(1.25, p) / 1.25 * 100}%`; s.el.kraft.style.opacity = 1; s.ich.play('kick', { once: true, speed: 2.5, fade: .05 }); s.lauf0 = s.lauf; },
   feuer(g) {
     const s = g.s, q = s.schuss, R = s.R, tempo = TEMPO(q.p); let x = q.x, y = q.y; const roh = loese(x, Math.max(.2, y), tempo, q.c, 0), an = ziel(roh.v, q.c, s.wind) ?? { x, y, t: .6 }; x += an.x - q.x; const T = an.t, neben = q.p < GUT[0] ? -(GUT[0] - q.p) * 2.6 : q.p > GUT[1] ? (q.p - GUT[1]) * 5.2 : 0; y += neben; // zu lasch = zu tief, zu viel = zu hoch
-    const wx = this.wandX(s, T); let best = null; for (const L of R.loch ? [R.loch] : ['unten', 'oben']) { const dx = x - wx - TW[L].x, dy = y - TW[L].y, d = Math.hypot(dx, dy); if (d < .66 && (!best || d < best.d)) best = { L, d, dx, dy }; } if (best) { const hilfe = misch(s.modus === 'wisch' ? R.zug : .8, 1, weich(0, .68, best.d)); x = wx + TW[best.L].x + best.dx * hilfe; y = TW[best.L].y + best.dy * hilfe; } // leichte Zielhilfe
+    const wx = this.wandX(s, T); let best = null; for (const L of R.loch ? [R.loch] : ['unten', 'oben']) { const dx = x - wx - TW[L].x, dy = y - TW[L].y, d = Math.hypot(dx, dy); if (d < .66 && (!best || d < best.d)) best = { L, d, dx, dy }; } if (best) { const hilfe = misch(s.modus === 'wisch' ? R.zug : Math.min(1, R.zug + .38), 1, weich(0, .68, best.d)); x = wx + TW[best.L].x + best.dx * hilfe; y = TW[best.L].y + best.dy * hilfe; } // leichte Zielhilfe
     const v = loese(x, y, tempo, q.c, s.wind).v; s.f = new Flug(v, q.c, s.wind); s.phase = 'flug'; s.t = 0; s.erg = null; s.kontakt = 0; s.wphi0 = s.wphi; s.kphi0 = s.kphi; s.umfeld = { wand: (t) => ({ x: s.wa * Math.sin(s.wphi0 + s.wW * t), v: s.wa * s.wW * Math.cos(s.wphi0 + s.wW * t) }), keeper: (t) => s.kDa ? { x: s.ka * Math.sin(s.kphi0 + s.kW * t), v: s.ka * s.kW * Math.cos(s.kphi0 + s.kW * t) } : null };
     g.sound('ball', { vol: .9, rate: .85 + q.p * .25 }); g.sound('hit', { vol: .35 + q.p * .3, rate: 1.1 }); if (Math.abs(q.c) > .3 || q.p > GUT[1]) g.sound('whoosh', { vol: .5 }); s.wackel = Math.max(s.wackel, .12 + q.p * .12); s.konf.wurf(0, .05, .05, { n: 14, farben: ['#5f8f45', '#3f6b2f', '#83ab58'], tempo: 1.6, hoch: 2.1, groesse: .035, leben: .8, g: 7, dir: [0, -1.4] });
   },
@@ -147,23 +151,26 @@ export default {
   w3(s, x, y, z) { const v = s.v1.set(x, y, z); s.feld.localToWorld(v); return [v.x, v.y, v.z]; },
 
   update(g, dt) {
-    const s = g.s, I = g.input, zl = s.zeitlupe, d = dt * zl; s.t += dt; s.stand += dt;
+    const s = g.s, I = g.input, zl = s.zeitlupe, d = dt * zl; s.t += dt; s.stand += dt; s.banT -= dt;
     // Bewegung von Wand, Mäher, Pappkeeper: Takt läuft in Spielzeit, Ausschlag ändert sich nur beim Umbau
     const R = s.R ?? RUNDEN[0]; if (s.phase === 'umbau') { s.wA = R.wand?.a ?? 0; s.kA = R.keeper?.a ?? 0; if (R.wand) s.wW = R.wand.w; if (R.keeper) s.kW = R.keeper.w; const k = Math.min(1, s.t / s.umbauT); s.wa = misch(s.waAlt ?? 0, s.wA, weich(.35, 1, k)); s.ka = misch(s.kaAlt ?? 0, s.kA, weich(.35, 1, k)); if (k >= 1) { s.waAlt = s.wa = s.wA; s.kaAlt = s.ka = s.kA; s.kDa = !!R.keeper; } }
     s.wW ??= .95; s.kW ??= 1.1; if (s.f && s.umfeld && s.phase !== 'umbau') { s.wphi = s.wphi0 + s.wW * s.f.t; s.kphi = s.kphi0 + s.kW * s.f.t; } else { s.wphi += s.wW * d; s.kphi += s.kW * d; }
     const wx = this.wandX(s, 0), fahrt = (wx - s.wx) / Math.max(1e-4, dt); s.wx = wx; s.kx = this.keepX(s, 0); s.wind += (s.windZ - s.wind) * Math.min(1, dt * 4); if (['bereit', 'wisch', 'anlauf', 'schuss'].includes(s.phase) && Math.abs(s.wind - s.windZ) < .15) s.wind = s.windZ;
     if (I.pressed('jump')) s.vor = true; if (!I.down('jump')) s.vor = false; // zu früh gedrückt zählt, sobald der Ball liegt
     if (s.phase === 'umbau' && s.t > s.umbauT) this.bereit(g);
+    if (['bereit', 'anlauf', 'wisch', 'schuss'].includes(s.phase)) this.rollen(s, dt);
     if (s.phase === 'bereit' || s.phase === 'anlauf' || s.phase === 'wisch') this.zielen(g, dt);
-    if (s.phase === 'schuss') { s.lauf = misch(s.lauf0, 1, Math.min(1, s.t / .11)); if (s.t >= .135) this.feuer(g); } // Fuß trifft den Ball
+    if (s.phase === 'schuss') { s.lauf = misch(s.lauf0, 1, Math.min(1, s.t / .11)); if (s.t >= .135 && s.rollt >= 1) this.feuer(g); } // Fuß trifft den Ball
     if (s.f) this.flieg(g, d);
     if (s.phase === 'ergebnis' && s.t > s.warte) this.weiter(g);
     // Zeitlupe kurz vor dem Rand
     let zz = 1; if (s.phase === 'flug' && s.f) { const p = s.f.p, n = p.z + TW.D; if (n < 1.15 && n > -.3 && s.f.v.z < 0) { let m = 9; for (const L of ['unten', 'oben']) m = Math.min(m, Math.abs(Math.hypot(p.x - s.wx - TW[L].x, p.y - TW[L].y) - TW.R + .06)); if (m < .22 || R.id === 'gold' || R.id === 'zugabe') zz = R.id === 'gold' ? .22 : .34; } } s.zeitlupe += (zz - s.zeitlupe) * Math.min(1, dt * (zz < 1 ? 22 : 7));
     this.figuren(g, dt, fahrt); this.deko(g, dt);
   },
+  /** der nächste Ball rollt vom Netz herüber */
+  rollen(s, dt) { if (s.rollt < 1) { s.rollt = Math.min(1, s.rollt + dt * 2.6); const k = 1 - (1 - s.rollt) ** 2, x = 2.6 * (1 - k); s.ball.position.set(x, TW.r + Math.abs(Math.sin(k * 7)) * .12 * (1 - k), .25 * (1 - k)); s.ball.rotateOnWorldAxis(s.achse.set(0, 0, 1), dt * 14 * (1 - k)); } },
   zielen(g, dt) {
-    const s = g.s, I = g.input, R = s.R; if (s.rollt < 1) { s.rollt = Math.min(1, s.rollt + dt * 2.6); const k = 1 - (1 - s.rollt) ** 2, x = 2.6 * (1 - k); s.ball.position.set(x, TW.r + Math.abs(Math.sin(k * 7)) * .12 * (1 - k), .25 * (1 - k)); s.ball.rotateOnWorldAxis(s.achse.set(0, 0, 1), dt * 14 * (1 - k)); }
+    const s = g.s, I = g.input, R = s.R;
     const ax = I.axis('x'), ay = I.axis('y'), q = (I.down('yawR') ? 1 : 0) - (I.down('yawL') ? 1 : 0); if ((ax || ay || q || I.down('jump')) && s.phase !== 'wisch') s.modus = 'tasten';
     if (s.modus === 'tasten') {
       const tr = s.phase === 'anlauf' ? .55 : 1, k = Math.min(1, dt * 11); s.zv.x += (ax * 1.75 * tr - s.zv.x) * k; s.zv.y += (ay * 1.55 * tr - s.zv.y) * k; s.ziel.x = klemm(s.ziel.x + s.zv.x * dt, -2.6, 2.6); s.ziel.y = klemm(s.ziel.y + s.zv.y * dt, .1, 2.6); s.c = klemm(s.c + q * dt * 1.7, -1, 1); const z = R.zittern * (s.phase === 'anlauf' ? 1.5 : 1), t = s.stand; s.zx = s.ziel.x + (Math.sin(t * 2.3) + Math.sin(t * 3.7 + 1)) * z; s.zy = s.ziel.y + (Math.sin(t * 2.9 + 2) + Math.sin(t * 4.3)) * z;
@@ -172,7 +179,7 @@ export default {
     } else if (s.phase === 'wisch') s.lauf = Math.min(.8, s.lauf + dt * 3.2);
     if (s.phase === 'bereit') s.lauf = Math.max(0, s.lauf - dt * 3);
     const alt = s.uhr; s.uhr -= dt; if (s.uhr < 3 && Math.ceil(s.uhr) !== Math.ceil(alt)) g.sound('count', { vol: .4 }); if (s.uhr <= 0 && (s.phase === 'bereit' || s.phase === 'wisch' && s.uhr < -2)) { s.wisch = null; g.sound('whistle', { vol: .8 }); this.ergebnis(g, 'pfiff'); }
-    if (!s.tippT || s.tippT <= 0) { const n = s.r === 0 || s.r === 1 && s.i === 0; s.el.tipp.textContent = s.modus === 'tasten' ? 'Pfeile zielen · Q/E Effet · Leertaste halten, im Grünen loslassen' : 'Am Ball drücken, aufs Loch ziehen, loslassen'; s.el.tipp.style.opacity = n ? 1 : 0; if (R.id === 'pappe' && s.i === 0) { s.el.tipp.textContent = s.modus === 'tasten' ? 'Mit Q/E außen um Karl herum, oder auf die Lücke warten' : 'Im Bogen wischen: außen um Karl herum'; s.el.tipp.style.opacity = 1; } if (R.id === 'wind') { s.el.tipp.textContent = `Der Wind schiebt nach ${s.windZ > 0 ? 'rechts' : 'links'}. Ziel ein Stück ${s.windZ > 0 ? 'links' : 'rechts'} daneben.`; s.el.tipp.style.opacity = 1; } if (R.id === 'horst') { s.el.tipp.textContent = 'Ziel dahin, wo das Loch gleich ist'; s.el.tipp.style.opacity = s.i ? 0 : 1; } }
+    if (s.banT > 0) s.el.tipp.style.opacity = 0; else if (!s.tippT || s.tippT <= 0) { const n = s.r === 0 || s.r === 1 && s.i === 0; s.el.tipp.textContent = s.modus === 'tasten' ? 'Pfeile zielen · Q/E Effet · Leertaste halten, im Grünen loslassen' : 'Am Ball drücken, aufs Loch ziehen, loslassen'; s.el.tipp.style.opacity = n ? 1 : 0; if (R.id === 'pappe' && s.i === 0) { s.el.tipp.textContent = s.modus === 'tasten' ? 'Mit Q/E außen um Karl herum, oder auf die Lücke warten' : 'Im Bogen wischen: außen um Karl herum'; s.el.tipp.style.opacity = 1; } if (R.id === 'wind') { s.el.tipp.textContent = `Der Wind schiebt nach ${s.windZ > 0 ? 'rechts' : 'links'}. Ziel ein Stück ${s.windZ > 0 ? 'links' : 'rechts'} daneben.`; s.el.tipp.style.opacity = 1; } if (R.id === 'horst') { s.el.tipp.textContent = 'Ziel dahin, wo das Loch gleich ist'; s.el.tipp.style.opacity = s.i ? 0 : 1; } }
   },
   flieg(g, d) {
     const s = g.s, f = s.f, p = f.p, vor = f.ev.length; if (!d) return; f.schritt(d, s.umfeld); s.ball.position.set(p.x, p.y, p.z); const v = f.v, sp = Math.hypot(v.x, v.y, v.z); if (sp > .05) { s.achse.set(v.z, 0, -v.x).normalize(); s.ball.rotateOnWorldAxis(s.achse, sp / TW.r * d * .35); s.ball.rotateOnWorldAxis(s.achse.set(0, 1, 0), f.spin * d); }
@@ -215,13 +222,14 @@ export default {
   },
   /** Vormachen: eine Hand zieht vom Ball zum Loch, bis der erste Schuss gelungen ist */
   hand(g, dt) {
-    const s = g.s, e = s.el, an = s.modus === 'wisch' && s.phase === 'bereit' && s.rollt >= 1 && s.r < 2 && !s.treffer && s.geuebt < 4 && s.t > .5; s.handA = klemm((s.handA ?? 0) + (an ? dt * 4 : -dt * 7), 0, 1); e.hand.style.opacity = s.handA; if (!s.handA) return;
+    const s = g.s, e = s.el, an = s.modus === 'wisch' && s.phase === 'bereit' && s.rollt >= 1 && s.r < 2 && !s.treffer && s.geuebt < 4 && s.t > .3; s.handA = klemm((s.handA ?? 0) + (an ? dt * 4 : -dt * 7), 0, 1); e.hand.style.opacity = s.handA; if (!s.handA) return;
     const P = (x, y, z) => { const v = s.v1.set(x, y, z); s.feld.localToWorld(v).project(g.ctx.camera); return [(v.x * .5 + .5) * innerWidth, (.5 - v.y * .5) * innerHeight]; }, [a, b] = P(0, TW.r, 0), L = TW[s.R.loch ?? 'unten'], [c, d] = P(s.wx + L.x, L.y, -TW.D), u = (s.stand % 1.9) / 1.9, k = weich(.12, .62, u); e.hand.setAttribute('opacity', u > .8 ? (1 - u) * 5 : Math.min(1, u * 12)); e.handL.setAttribute('d', `M${a} ${b}L${misch(a, c, k)} ${misch(b, d, k)}`); e.handP.setAttribute('cx', misch(a, c, k)); e.handP.setAttribute('cy', misch(b, d, k)); e.handP.setAttribute('r', u < .12 ? 26 - u * 75 : 17);
   },
   kamera(g, c, dt) {
     const s = g.s, k = s.kam, P = s.phase, f = s.f?.p; let px = .95, py = 2, pz = 6.7, lx = -.05, ly = .2, lz = -TW.D, fov = 33, w = 3.2; s.stoss = Math.max(0, (s.stoss ?? 0) - dt * 1.4);
-    if (P === 'umbau' && s.r > 0 && !(s.R.id === 'zugabe' && s.zu)) { const u = s.t / s.umbauT; if (u < .62) { px = s.R.id === 'pappe' ? 1.9 : 3.3; py = 1.5; pz = s.R.id === 'pappe' ? .6 : 1.6; lx = s.R.id === 'pappe' ? 0 : 1.1; ly = .55; fov = 40; w = 5; } else w = 6; } else if (P === 'flug' && f) { const u = klemm(-f.z / TW.D, 0, 1); px = misch(.95, .55, u); pz = misch(6.3, 2.9, u); py = misch(2, 1.7, u); lx = misch(0, f.x * .45, u); ly = misch(.2, .55 + f.y * .15, u); fov = misch(33, 30, u); w = 5; } else if (P === 'ergebnis') { pz = s.t < s.warte - .45 ? 3.1 : 6; px = .6; py = 1.7; ly = s.t < s.warte - .45 ? .65 : .2; lx = klemm(s.wx * .5, -.6, .6); fov = 30; w = 4; if (s.t > s.warte - .45) { fov = 33; w = 6; } }
-    if (['bereit', 'wisch', 'anlauf', 'schuss'].includes(P) || P === 'umbau' && w === 6) { fov = s.r === 5 ? 27.5 : 28.5; ly = .3; } // nah dran: großes Ziel, trotzdem Ball und Loch im Bild const q = 1 - Math.exp(-w * dt), T = s.v1.set(px, py, pz); if (P !== 'wisch') { k.p.lerp(T, q); k.l.lerp(s.v2.set(lx, ly, lz), q); s.fov = misch(s.fov, fov, q); } // beim Wischen steht das Bild still, sonst verfehlt man
+    if (P === 'umbau' && s.r > 0 && !(s.R.id === 'zugabe' && s.zu)) { const u = s.t / s.umbauT; if (u < .62) { px = s.R.id === 'pappe' ? 1.9 : 2.4; py = 1.5; pz = s.R.id === 'pappe' ? .6 : 0; lx = s.R.id === 'pappe' ? 0 : 1.1; /* vor dem Ballkind, sonst füllt seine Mütze das Bild */ ly = .55; fov = 40; w = 5; } else w = 6; } else if (P === 'flug' && f) { const u = klemm(-f.z / TW.D, 0, 1); px = misch(.95, .55, u); pz = misch(6.3, 2.9, u); py = misch(2, 1.7, u); lx = misch(0, f.x * .45, u); ly = misch(.2, .55 + f.y * .15, u); fov = misch(33, 30, u); w = 5; } else if (P === 'ergebnis') { pz = s.t < s.warte - .45 ? 3.1 : 6; px = .6; py = 1.7; ly = s.t < s.warte - .45 ? .65 : .2; lx = klemm(s.wx * .5, -.6, .6); fov = 30; w = 4; if (s.t > s.warte - .45) { fov = 33; w = 6; } }
+    // nah dran: großes Ziel, trotzdem Ball und Loch im Bild
+    if (['bereit', 'wisch', 'anlauf', 'schuss'].includes(P) || P === 'umbau' && (w === 6 || !s.r || s.zu) || P === 'ergebnis' && s.t > s.warte - .45 && s.erg) { fov = s.r === 5 ? 29.3 : 30.2; ly = .2; lx = -.05; } const q = 1 - Math.exp(-w * dt), T = s.v1.set(px, py, pz); if (P !== 'wisch') { k.p.lerp(T, q); k.l.lerp(s.v2.set(lx, ly, lz), q); s.fov = misch(s.fov, fov, q); } // beim Wischen steht das Bild still, sonst verfehlt man
     s.wackel *= Math.exp(-6 * dt); const a = P === 'wisch' ? 0 : s.wackel * .12, t = s.stand; c.position.copy(k.p).add(s.v1.set(Math.sin(t * 61) * a, Math.sin(t * 53 + 1) * a, 0)); s.feld.localToWorld(c.position); c.lookAt(s.feld.localToWorld(s.v2.copy(k.l))); const F = s.fov * (1 - s.stoss * .05) * (c.aspect < 1.2 ? 1.2 / c.aspect * .9 : 1); if (Math.abs(c.fov - F) > .01) { c.fov = F; c.updateProjectionMatrix(); }
   },
 };

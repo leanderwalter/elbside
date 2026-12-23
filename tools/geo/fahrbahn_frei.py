@@ -209,7 +209,7 @@ def gelaende(R, G, RL, roh, orte, info=print, soll=()):
     return np.abs(G.h - alt)
 
 
-def achsen(R, funde, waende, info=print, soll=1.5):
+def achsen(R, funde, waende, info=print, soll=1.5, kuerzen=True):
     """4. Achsen, die zu dicht an Häusern liegen (OSM-Lage gegen Grundriss, meist unter 1 m), weichen aus; Stichwege, die in ein Haus zeigen, enden davor.
     funde: Einträge der Art haus aus der Prüfung, waende: Polygone ohne die echten Durchfahrten"""
     import shapely
@@ -220,7 +220,7 @@ def achsen(R, funde, waende, info=print, soll=1.5):
         """Abstand zur nächsten Wand (negativ = im Haus)"""
         p = Point(q); l = [waende[i] for i in T.query(p.buffer(soll + .5))]; return min((-w.exterior.distance(p) if w.covers(p) else w.distance(p) for w in l), default=9)
     kurz, n = set(), 0
-    for i in sorted({q["i"] for q in funde}):                          # Stichwege kürzen
+    for i in sorted({q["i"] for q in funde}) if kuerzen else ():        # Stichwege kürzen
         e = E[i]
         for ende, kn in ((1, e["b"]), (0, e["a"])):
             if len(an[kn]) != 1: continue
@@ -229,7 +229,7 @@ def achsen(R, funde, waende, info=print, soll=1.5):
             j = next((j for j, v in enumerate(a) if v > soll - .05), None)
             if j is None or d[j] > 3.5 and min(a) > 0: continue
             t = d[j] + .1; s = k.L - t if ende else t; q = k.lage(np.array([s]))[0][0]; P = [*k.P[k.s < s - .2], q] if ende else [q, *k.P[k.s > s + .2]]; e["p"] = f(P); N[2 * kn:2 * kn + 2] = f([q]); n += 1; info(f"  Stichweg {i} bei ({q[0]:.0f},{q[1]:.0f}) um {t:.1f} m gekürzt")
-    rest = [q for q in funde if min((frei(p) for p in FP.Kante(q["i"], E[q["i"]]).lage(FP.Kante(q["i"], E[q["i"]]).tritte(1.0))[0] if math.hypot(p[0] - q["x"], p[1] - q["z"]) < q["mass"] / 2 + 4), default=9) < 1.4]
+    rest = [q for q in funde if min((frei(p) for p in FP.Kante(q["i"], E[q["i"]]).lage(FP.Kante(q["i"], E[q["i"]]).tritte(1.0))[0] if math.hypot(p[0] - q["x"], p[1] - q["z"]) < q["mass"] / 2 + 4), default=9) < soll - .1]
     bb = np.array([[min(e["p"][::2]), min(e["p"][1::2]), max(e["p"][::2]), max(e["p"][1::2])] for e in E]); weit = 0
     for q in rest:
         r = q["mass"] / 2 + 16; c = np.array([q["x"], q["z"]]); nah = [int(i) for i in np.flatnonzero((bb[:, 0] < c[0] + r) & (bb[:, 2] > c[0] - r) & (bb[:, 1] < c[1] + r) & (bb[:, 3] > c[1] - r)) if LineString(np.reshape(E[i]["p"], (-1, 2))).distance(Point(c)) < r]

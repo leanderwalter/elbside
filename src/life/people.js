@@ -22,13 +22,14 @@ import { ANIM, ALIAS, idle, gait, gaitOf } from './people-anim.js';
 import { buildPerson, personTeile } from './people-build.js';
 import * as heldA from './held-a.js';
 import * as heldB from './held-b.js';
+import * as heldC from './held.js';
 import { makeLook, rng, OUTFITS } from './people-look.js';
 import { Bubble } from './people-bubble.js';
 import { Crowd } from './people-crowd.js';
 import { t as tr } from '../core/i18n.js';
 
 /** Entwürfe der Spielfigur (Kleidung held), Vergleich mit ?held=a; ohne Angabe die Fassung aus dem Baukasten */
-const HELD = { a: heldA, b: heldB }[new URLSearchParams(location.search).get('held')], BAU = { makeBody, buildPerson, personTeile };
+const HELD = { a: heldA, b: heldB, c: heldC }[new URLSearchParams(location.search).get('held')], BAU = { makeBody, buildPerson, personTeile };
 const { sin, cos, abs, max, min, PI } = Math, sat = (v) => v < 0 ? 0 : v > 1 ? 1 : v, ss = (a, b, v) => { v = sat((v - a) / (b - a)); return v * v * (3 - 2 * v); }, TW = NB * 4;
 const rig = new Rig(), pI = new Pose(), pG = new Pose(), pL = new Pose(), pO = new Pose(), pT = new Pose(), _v = new THREE.Vector3(), _m = new THREE.Matrix4(), E = { yaw: 0, pitch: 0, gx: 0, gy: 0, dynX: 0, dynZ: 0, capeX: 0, capeZ: 0, breath: 0, mouth: 0, blink: 0, bank: 0, leanX: 0 }, cx = { v: 0, ph: 0, k: null, seed: 0, st: null, o: {}, ctl: {} };
 // Bewegungen, die setSpeed() nicht abbricht
@@ -48,7 +49,7 @@ export function material(patch) {
 
 class Person {
   constructor(o = {}) {
-    const m = makeLook(o), H = m.outfit === 'held' && HELD || BAU, body = H.makeBody(m.body), key = JSON.stringify([m.look, m.body]); Object.assign(this, { look: m.look, style: m.style, height: m.height, seed: m.seed, outfit: m.outfit, female: m.female, age: m.age, body, opt: o }); this.r = rng(m.seed + 77); this.sd = this.r();
+    const m = makeLook(o), H = m.look.held && HELD || BAU, body = H.makeBody(m.body), key = JSON.stringify([m.look, m.body]); Object.assign(this, { look: m.look, style: m.style, height: m.height, seed: m.seed, outfit: m.outfit, female: m.female, age: m.age, body, opt: o }); this.r = rng(m.seed + 77); this.sd = this.r();
     this.ent = geometry(key, m.look, body); this.ent.n++; this.ent.H = H; this.scale = m.height / 1.755; this.legs = this.scale; // Kinder haben denselben Bauplan, nur kleiner
     this.object3d = new THREE.Group(); this.object3d.name = 'figur:' + m.outfit; this.object3d.userData.person = this; this.in = new THREE.Group(); this.in.scale.setScalar(this.scale); this.object3d.add(this.in);
     this.bones = new Float32Array(NB * 16); const tex = new THREE.DataTexture(this.bones, TW, 1, THREE.RGBAFormat, THREE.FloatType); tex.needsUpdate = true; this.skeleton = { boneTexture: tex, boneMatrices: this.bones, bones: [], frame: -1, update() {}, computeBoneTexture() { return this; }, calculateInverses() {}, pose() {}, dispose() {} };

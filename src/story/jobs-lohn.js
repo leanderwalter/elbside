@@ -3,15 +3,15 @@
 export const KOMBO = 2;
 // Jobs: fest = Euro je Auftrag, km = Euro je Kilometer. Mal Kombo, Trinkgeld obendrauf.
 export const LOHN = {
-  taxi: { fest: 3.5, km: 7, laune: 3 },
+  taxi: { fest: 5, km: 7, laune: 3 },
   bus: { fest: 3, ein: .8, an: .3, plan: 2.5, runde: 15 },
   fluss: { fest: 4, km: 9 },
   rettung: { fest: 5, km: 3.7, sanft: 9 },
-  paket: { rad: 3.5, radKm: 14, wagen: 3.5, wagenKm: 6, schwalbe: 2, schwalbeKm: 5, heil: 1.2, tour: 4, je: 1 },
+  paket: { rad: 3.5, radKm: 14, wagen: 3.5, wagenKm: 6, schwalbe: 4.5, schwalbeKm: 7, heil: 1.2, tour: 4, je: 1 },
   essen: { fest: 4.5, km: 7.5, heiss: 3, lau: 1 },
   abschlepp: { fest: 12, km: 9, heil: 7 },
   kehr: { fest: 5, m: .055, blank: 3 },
-  tour: { fest: 4, km: 6, richtig: 3, serie: 5 },
+  tour: { fest: 2.5, km: 6, richtig: 2, serie: 3 },
 };
 /** Fundstücke: Euro je Stück, stufe = Zugabe bei so vielen Thesen, ganz = Zugabe für alle einer Art, weite = Euro je Meter neuer Bestweite */
 export const FUND = { these: 4, tafel: 5, zwerg: 8, blick: 8, weite: .5, stufe: { 10: 15, 25: 40, 50: 80, 75: 120, 95: 300 }, ganz: { tafel: 120, zwerg: 100, schanze: 120, blick: 50 } };

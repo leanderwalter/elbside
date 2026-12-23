@@ -15,21 +15,21 @@ const HALTE = [
   { id: 'linden', schritt: 'rechts', s: 2215, bis: LINIE.L, name: 'Lindenfeld', uhr: 710 }];
 const ZIEL = { x: 957, z: -1059, r: 9 }, NEST = { x: 152, z: -246, r: 8 }, KREISEL = { x: 653.5, z: -1003.5 };
 const START = { x: -383, z: -21, h: 1.35 }, FREMD = { x: -386, z: -24, h: 1.35 }; // Schwalbe, anderes Fahrzeug
-const WORT = { hinterrad: 'Hinterrad', drift: 'Drift', hupe: 'Gehupt', knapp: 'Knapp vorbei', rot: 'Rot gefahren', tempo: 'Zu schnell', sprung: 'Gesprungen', wiese: 'Quer übers Grün' };
+const WORT = { hinterrad: 'Hinterrad', drift: 'Drift', hupe: 'Gehupt', blitz: 'Geblitzt', knapp: 'Knapp vorbei', rot: 'Rot gefahren', tempo: 'Zu schnell', sprung: 'Gesprungen', wiese: 'Quer übers Grün' };
 
 // ------------------------------------------------------------------ Text (docs/MISSION.md, Abschnitt 4)
 /** Zeile vom Rang r, dahinter die Antworten der Kette */
 const Z = (rang, wer, text, o) => ({ rang, wer, text, ...o }), K1 = (z, ...kette) => ({ ...z, kette }), MEGA = { art: 'megafon' }, FUNK = { art: 'funk' };
 const AUFTAKT = [
-  ['tuer', 'kaethe', 'Klopf, klopf. Hallo? Ich bin die Prüfung!'], ['tuer', 'du', 'Käthe, die Tür ist aus Bronze. Die hört nichts.'],
-  ['einladung', 'kaethe', 'Da steht: Abiturprüfung, mündlich. Thema Reformation. Wo soll das denn sonst sein?'], ['einladung', 'du', 'Da steht: Hundertwasserschule. Das ist der Plattenbau mit den Bäumen in den Fenstern.'], ['einladung', 'kaethe', 'Plattenbau! Für Luther!'],
-  ['gespraech', 'du', 'Warum machst du mit achtundsiebzig Abitur?'], ['gespraech', 'kaethe', 'Weil ich mit achtzehn keine Zeit hatte.'], ['gespraech', 'du', 'Und wann geht’s los? Da ist dein Daumen drauf.'], ['gespraech', 'kaethe', 'Zehn nach neun. Jetzt ist es vier nach. Nu guck nicht, tritt!'],
+  ['tuer', 'kaethe', 'Klopf, klopf. Hallo? Ich bin die Prüfung!'], ['tuer', 'du', 'Käthe. Die Tür ist aus Bronze.'],
+  ['einladung', 'kaethe', 'Abitur, mündlich. Thema: Reformation. Wo soll das denn sonst sein?'], ['einladung', 'du', 'Hundertwasserschule, steht da. Der Plattenbau mit den Bäumen in den Fenstern.'], ['einladung', 'kaethe', 'Plattenbau! Für Luther!'],
+  ['gespraech', 'du', 'Warum machst du mit achtundsiebzig Abitur?'], ['gespraech', 'kaethe', 'Weil ich mit achtzehn keine Zeit hatte.'], ['gespraech', 'du', 'Und wann? Da ist dein Daumen drauf.'], ['gespraech', 'kaethe', 'Zehn nach neun. Jetzt ist es vier nach. Nu guck nicht, tritt!'],
   ['bolle', 'bolle', 'Frau Bornemann! Moment! Sie haben da was …'], ['bolle', 'uhr', 'Ihr Puls ist 118. Bitte setzen Sie sich hin.'], ['start', 'kaethe', 'Nicht umdrehen. Wenn der erst redet, ist Mittag.']];
 const WENDE1 = [['still', 'kaethe', 'Dreh um.'], ['still', 'du', 'Was?'], ['kaethe', 'kaethe', 'Ich hab immer erzählt, 1966 ist Vatis Schwalbe nicht angesprungen. Am Prüfungstag.'], ['kaethe', 'du', 'Und?'],
   ['kaethe', 'kaethe', 'Die ist angesprungen. Erster Tritt. Ich bin bloß in die andere Richtung gefahren.'], ['kaethe', 'du', 'Wohin denn?'], ['kaethe', 'kaethe', 'Ostsee. Zwei Tage. Das Meer war da. Das Abitur nicht.']];
 const WAHL1 = [['Zur Ostsee sind es dreihundert Kilometer. Zur Schule sind es zwei.', 'Rechnen kannst du. Dann muss ich das nicht auch noch.'], ['Gut, wir drehen um. Aber Jona sagst du es selbst. Der grillt seit sechs.', '… Fahr zur Schule.'], ['Hast du Angst?', 'Ich hatte sechzig Jahre Vorsprung. Jetzt holt sie auf.']];
-const WENDE2 = [['zettel', 'kaethe', 'Ist ja gut. Ich hab meinen Spickzettel. Da steht alles drauf, was ich wissen muss.'], ['martin', 'kaethe', 'MARTIN!', { klaut: true }], ['martin', 'du', 'Jetzt weiß der Schwan mehr als du.'],
-  ['telefon', 'jona', 'Alles gut hier, die Wurst ist nur außen schwarz. Am Kühlschrank klebt: Ausweis nicht vergessen! Hast du den?', { art: 'telefon' }],
+const WENDE2 = [['zettel', 'kaethe', 'Ich hab ja meinen Spickzettel. Da steht alles drauf, was ich wissen muss.'], ['martin', 'kaethe', 'MARTIN!', { klaut: true }], ['martin', 'du', 'Jetzt weiß der Schwan mehr als du.'],
+  ['telefon', 'jona', 'Die Wurst ist nur außen schwarz. Aber am Kühlschrank klebt: Ausweis nicht vergessen! Hast du den?', { art: 'telefon' }],
   ['tasche', 'kaethe', 'Klar hab ich den. Brille. Bonbons. Zange. Bratwurst …'], ['tasche', 'du', 'Du hast eine Bratwurst in der Handtasche?'], ['tasche', 'kaethe', 'Für Bolle. Man weiß ja nie.'], ['tasche', 'kaethe', 'Der ist weg. Ohne Ausweis keine Prüfung.'],
   ['groschen', 'du', 'Moment. „… weis! … weis!“ AUSWEIS! Er hat deinen Ausweis!'], ['groschen', 'kaethe', 'Dann muss der uns fangen! Fahr verdächtig!']];
 const ANKUNFT = [['tuer', 'kaethe', 'Ich bin die Prüfung! Zehn nach! Hier, mein Ausweis!'], ['tuer', 'hausmeister', 'Die Prüfung? Um zehn nach zehn. Sie sind die Erste.'], ['alle', 'du', 'Zehn nach ZEHN?'], ['alle', 'bolle', 'Zehn … nach … zehn?'],
@@ -51,9 +51,9 @@ const T = {
   dreissig: Z(1, 'kaethe', 'Dreißig Jahre steht der immer da, wo man ihn nicht braucht.'),
   hupt: K1(Z(1, 'kranz', 'Chef, hier hupt eine Schwalbe. Vorsätzlich.', FUNK), Z(1, 'bolle', 'Kollegin Kranz, ich habe eine Gabel in der Hand. Das ist eine Dienstpause.', FUNK), Z(1, 'kaethe', 'Mach was Verbotenes!')),
   rot: K1(Z(2, 'du', 'Ich bin gerade bei Rot gefahren!'), Z(2, 'kaethe', 'Das macht hier jeder! Mach was Besonderes!')), hinterrad: Z(3, 'kaethe', 'So bin ich zur Ostsee. Die ersten hundert Meter.'), drift: Z(3, 'kaethe', 'Schön quer! Das liest sich gut im Protokoll!'),
-  tempo: Z(3, 'kaethe', 'Nu ruf doch einer die Polizei!'), knapp: Z(3, 'kaethe', 'Den hätt ich am Ohr ziehen können!'), hupe3: Z(3, 'kaethe', 'Hör auf zu hupen. Das ist hier ein Gruß.'),
+  tempo: Z(3, 'kaethe', 'Nu ruf doch einer die Polizei!'), knapp: Z(3, 'kaethe', 'Den hätt ich am Ohr ziehen können!'), blitzer: Z(2, 'kaethe', 'Da vorn, ein Blitzer! Gib Gas! Und lächeln!'), blitz: Z(2, 'kaethe', 'Das wird mein Passbild! Fehlt nur noch der Ausweis.'), brav: Z(2, 'kaethe', 'Zu langsam! Nicht mal der Blitzer will uns haben!'), hupe3: Z(3, 'kaethe', 'Hör auf zu hupen. Das ist hier ein Gruß.'),
   gabel: Z(1, 'bolle', 'Wie, verdächtig? … Wie sehr verdächtig? … Ich leg jetzt die Gabel weg.', FUNK), da: Z(1, 'kaethe', 'Da ist er! Dass ich mich mal so über Blaulicht freue!'),
-  ausweis: K1(Z(1, 'bolle', 'Ihr AUSWEIS! Das Megafon hat einen Wackelkontakt!'), Z(1, 'du', 'Soll ich anhalten?'), Z(1, 'kaethe', 'Bloß nicht! Der braucht zum Aussteigen zwei Minuten!'), Z(1, 'kaethe', 'Arm raus, Bolle! Du warst doch mal Staffelläufer!'), Z(1, 'bolle', 'Das war 1979! Da war ich elf! Und ich hab den Stab fallen lassen!')),
+  ausweis: K1(Z(1, 'bolle', 'Ihr AUSWEIS! Das Megafon hat einen Wackelkontakt!'), Z(1, 'du', 'Soll ich anhalten?'), Z(1, 'kaethe', 'Bloß nicht! Der braucht zum Aussteigen zwei Minuten!'), Z(1, 'kaethe', 'Arm raus, Bolle! Du warst doch mal Staffelläufer!'), Z(1, 'bolle', 'Das war 1979! Und ich hab den Stab fallen lassen!')),
   mett: K1(Z(1, 'kaethe', 'Das ist ein Mettbrötchen!'), Z(1, 'bolle', 'Falsche Hand!')), langsam: Z(3, 'bolle', 'Nicht so schnell! Der Wagen ist älter als die Kollegin!'),
   gepackt: Z(1, 'kaethe', 'Hab ihn! Und das ist für dich. Vorsicht, warm.'), geworfen: K1(Z(1, 'bolle', 'Ich werf jetzt! Nicht gucken!'), Z(1, 'kaethe', 'Hab ihn! Mit der Handtasche! Und da hast du deine Wurst!')),
   puls181: K1(Z(1, 'uhr', 'Ihr Puls ist 181. Der Rettungsdienst wurde verständigt.'), Z(1, 'bolle', 'Warum fährt der Krankenwagen denn hinter MIR her?'), Z(2, 'kranz', 'Chef, Sie fahren neben den Flüchtigen her! Das steht so nicht in der Vorschrift! Ich verfolge jetzt alle!', FUNK), Z(2, 'bolle', 'Vierunddreißig Dienstjahre, und jetzt werd ich verfolgt. Mensch, ist das anstrengend!')),
@@ -78,7 +78,8 @@ export default {
 
     // --- Sprechen: Rang 2 und 3 gibt es je Anlauf nur einmal ---
     const merk = (z) => ({ ...z, tun: (x) => { gehoert.add(z.text); z.tun?.(x); } }), neu = (z) => (z.rang ?? 2) === 1 || !gehoert.has(z.text);
-    const sag = (z) => { if (!neu(z)) return Promise.resolve(false); const q = merk(z); if (z.kette) q.kette = z.kette.filter(neu).map(merk); return M.sag(q); };
+    const S7 = this.schritte, nr = () => S7.indexOf(s.schritt); // was im Fahren liegen blieb, gilt noch im nächsten Abschnitt, aber nie im Film und nie in der Schule
+    const sag = (z) => { if (!neu(z)) return Promise.resolve(false); const i = nr(), passt = (q) => ({ ...merk(q), gilt: () => { const k = nr(); return !C.film && (k === i || k === i + 1 && k < 6) && (!q.gilt || q.gilt()); } }), q = passt(z); if (z.kette) q.kette = z.kette.filter(neu).map(passt); return M.sag(q); };
     /** Zeile bei s; wer daran vorbeigesprungen ist, hört sie nicht mehr */
     const bei = (m, z, o) => fahrt.bei(m, () => { if (fahrt.s - m < 45) sag(o ? { ...z, ...o } : z).catch(still); });
     const ruhig = (sek = 14) => s.until(() => !M.redet, { timeout: sek }), warte = (ms) => s.wait(ms / 1000), auftrag = (x, neben) => M.auftrag(x, neben ? { neben } : undefined);
@@ -94,14 +95,14 @@ export default {
     });
     for (const [ev, fn] of [
       ['mission:karte', ({ nr }) => { D.karten.add(nr); M.karten(K.karten); ton('pickup', { vol: .7 }); if (nr === 5) D.fuenf = true; if (KARTE[nr]) sag(KARTE[nr]).catch(still); }],
-      ['mission:stueck', ({ art, punkte }) => { M.stueck(WORT[art] ?? art, punkte); if (s.schritt === 'verdaechtig' && T[art] && art !== 'hupe') sag(T[art]).catch(still); }],
+      ['mission:stueck', ({ art, punkte }) => { M.stueck(WORT[art] ?? art, punkte); if (s.schritt === 'verdaechtig' && T[art] && art !== 'hupe' && art !== 'blitz') sag(T[art]).catch(still); }],
       ['mission:stufe', ({ stufe, vorher }) => { if (stufe > vorher && s.schritt === 'flucht' && stufe >= 3) ctx.cam.shake?.(.08); }]]) s.merke(bus.on(ev, fn));
-    uhr.bei(570, () => sag(Z(2, 'kaethe', 'Eine halbe Minute!')).catch(still)); uhr.bei(600, () => { ton('schoolbell', { vol: .22 }); sag(Z(2, 'kaethe', 'Zehn nach. Fahr einfach weiter. Mir sind schon ganz andere Türen wieder aufgegangen.')).catch(still); }); uhr.bei(735, () => sag(T.spaet).catch(still));
+    uhr.bei(570, () => sag(Z(2, 'kaethe', 'Eine halbe Minute!')).catch(still)); uhr.bei(600, () => { ton('schoolbell', { vol: .22 }); sag(Z(2, 'kaethe', 'Zehn nach. Fahr einfach weiter. Mir sind schon ganz andere Türen wieder aufgegangen.')).catch(still); }); uhr.bei(735, () => { if (fahrt.s < 2300) sag(T.spaet).catch(still); });
 
     /** 9:13 Uhr: Käthe verlässt der Mut. Einziges Scheitern der Mission */
     const scheitern = async () => {
-      uhr.an(false); auftrag(null); await sag(T.mut); runde.mal++; const w = await M.nochmal({ grund: 'Käthe hat der Mut verlassen.', halt: halt.name, mal: runde.mal, ohneUhr: runde.mal >= 2 });
-      if (w === 'stadt') return W.ende(); if (w === 'vorn') return W.vonVorn('start'); if (w === 'ohneUhr') uhr.frei = runde.frei = true; scheitert = false; s.fail().catch(still);
+      uhr.an(false); faehrt = false; auftrag(null); await sag(T.mut); runde.mal++; const w = await M.nochmal({ grund: 'Käthe hat der Mut verlassen.', halt: halt.name, mal: runde.mal, ohneUhr: runde.mal >= 2 });
+      if (w === 'stadt') return W.ende(); if (w === 'vorn') return W.vonVorn('start'); if (w === 'ohneUhr') uhr.frei = runde.frei = true; s.fail().catch(still);
     };
     /** Beginn eines Fahrabschnitts: Fortschritt, Uhr, Sitzordnung. Wiederholung, Einstieg am Halt und nach dem Wendepunkt: man rollt schon */
     const los = async (id, versuch, rollen = false) => {
@@ -126,7 +127,7 @@ export default {
     // ================================================================ 2 Flucht durch die Altstadt
     await s.step('flucht', async (_, { versuch }) => {
       if (!versuch && !W.halt && (!player.vehicle || abs(player.vehicle.speed ?? 0) < 1)) { const q = LINIE.an(0), v = wagen.hol({ ...q }); wagen.auf(v, false); if (ctx.cam) { ctx.cam.yaw = q.h; ctx.cam.snap?.(true); } v.starten?.(); } // sonst rollt sie nach dem Film schon
-      await los('start', versuch); K.akt('altstadt'); audio.music('race'); F.starte('abhaengen', { puls: 95, min: 95, max: 139, zuVon: 456, zuBis: 700 }); auftrag('Bring Käthe zur Hundertwasserschule.'); tasten(s);
+      await los('start', versuch); K.akt('altstadt'); audio.music('race'); F.starte('abhaengen', { puls: 95, min: 95, max: 139, zuVon: 456, zuBis: 700 }); auftrag('Bring Käthe zur Hundertwasserschule.'); tasten(s, [['fwd', 'Gas'], ['sprint', 'Ducken, schneller']]);
       fahrt.bei(6, () => F.zufuss(true)); fahrt.bei(60, () => F.zufuss(false)); fahrt.bei(150, () => { auftrag('Häng Bolle ab.'); C.blick('zurueck', { sek: 1.7 }).catch(still); }); fahrt.bei(296, () => F.grenzen(110, 159)); fahrt.bei(480, () => K.akt('passage')); fahrt.bei(505, () => F.grenzen(62, 159)); fahrt.bei(524, () => C.blick('passage', { sek: 1.6 }).catch(still));
       fahrt.bei(190, () => { stell('jona', 'jona', { anim: 'stir' }); F.stelle('kranz', { x: 41, z: -69, h: 0, licht: true }); stell('kranz', { x: 37.2, z: -70.6, h: PI / 2 }, { anim: 'point' }); }); fahrt.bei(640, () => { s.weg('jona'); s.weg('kranz'); });
       bei(45, T.sitze); bei(80, T.weiss); bei(255, T.lernkarte); bei(370, T.lineal); bei(430, T.juedenstr); if (auto()) bei(505, T.spiegel); fahrt.bei(536, () => ton('ding', { vol: .6 })); bei(540, T.socken);
@@ -148,10 +149,10 @@ export default {
 
     // ================================================================ 4 Fahr verdächtig
     await s.step('verdaechtig', async (_, { versuch }) => {
-      await los('wende', versuch, true); K.akt('verdacht'); audio.music('festival'); F.starte('anlocken', { puls: 71, ziel: 150, sek: 35 }); auftrag('Fahr verdächtig.', 'Hupen, driften, Hinterrad, rote Ampel.'); let hupen = 0, funk = false, gabel = false, da = false, ruft = false;
-      const gehupt = () => { if (!funk) { funk = true; sag(T.hupt).catch(still); } }; s.merke(bus.on('vehicle:horn', ({ v }) => { if (v !== fahrt.v || s.schritt !== 'verdaechtig' || da) return; if (++hupen === 3) sag(T.hupe3).catch(still); gehupt(); })); bei(850, T.dreissig); fahrt.bei(930, () => { if (fahrt.s < 1200) gehupt(); });
-      const kommt = () => { if (da) return; da = true; if (F.puls < 150) F.setze(150); F.starte('kolonne', {}); F.folge('bolle', { s: max(835, fahrt.s - 65), abstand: 11 }); audio.music('race'); hitze = .9; ton('cheer', { vol: .25 }); auftrag('Lass Bolle herankommen.'); sag(T.da).catch(still); s.wait(1.2).then(() => C.blick('zurueck', { sek: 1.8 })).catch(still); }; fahrt.bei(1560, kommt); fahrt.bei(1850, () => F.folge('kranz', { s: 1795, abstand: 26 }));
-      const rufe = () => { if (ruft) return; ruft = true; sag(T.ausweis).catch(still); }; fahrt.bei(1610, rufe); let t = 0; s.tick((dt) => { if (!da) { if (!gabel && F.puls >= 120) { gabel = true; sag(T.gabel).catch(still); } if (F.puls >= 150) kommt(); } else if (!ruft && (t += dt) > 3 && F.abstand < 12) rufe(); });
+      await los('wende', versuch, true); K.akt('verdacht'); audio.music('festival'); F.starte('anlocken', { puls: 71, ziel: 150, sek: 35 }); auftrag('Fahr verdächtig.', auto() ? 'Hupen, querstellen, rote Ampel, Blitzer.' : 'Hupen, driften, Hinterrad, rote Ampel, Blitzer.'); tasten(s, [['horn', 'Hupe'], ...auto() ? [] : [['yawL', 'Hinterrad']], ['handbrake', 'Querstellen']], 9); let hupen = 0, funk = false, gabel = false, da = false, ruft = false;
+      const gehupt = () => { if (!funk) { funk = true; sag(T.hupt).catch(still); } }; s.merke(bus.on('vehicle:horn', ({ v }) => { if (v !== fahrt.v || s.schritt !== 'verdaechtig' || da) return; if (++hupen === 3) sag(T.hupe3).catch(still); gehupt(); })); bei(850, T.dreissig); fahrt.bei(1075, () => marke('blitzer', K.blitzOrt, 'Blitzer')); bei(1140, T.blitzer, { gilt: () => fahrt.s < 1185 }); s.merke(bus.on('mission:blitz', ({ zuSchnell }) => { marke('blitzer', null); if (!da) sag(zuSchnell ? T.blitz : T.brav).catch(still); })); fahrt.bei(930, () => { if (fahrt.s < 1200) gehupt(); });
+      const kommt = () => { if (da) return; da = true; if (F.puls < 150) F.setze(150); F.starte('kolonne', {}); F.folge('bolle', { s: max(835, fahrt.s - 65), abstand: 11 }); audio.music('race'); hitze = .9; ton('cheer', { vol: .25 }); auftrag('Lass Bolle herankommen.'); sag(T.da).catch(still); s.wait(1.2).then(() => C.blick('zurueck', { sek: 1.8 })).catch(still); }; fahrt.bei(1500, kommt); fahrt.bei(1850, () => F.folge('kranz', { s: 1795, abstand: 26 }));
+      const rufe = () => { if (ruft) return; ruft = true; sag(T.ausweis).catch(still); }; fahrt.bei(1550, rufe); let t = 0; s.tick((dt) => { if (!da) { if (!gabel && F.puls >= 120) { gabel = true; sag(T.gabel).catch(still); } if (F.puls >= 150) kommt(); } else if (!ruft && (t += dt) > 3 && F.abstand < 12) rufe(); });
       await fahrt.bis(1799);
     });
 
@@ -161,8 +162,8 @@ export default {
       fahrt.bei(1990, () => F.folge('rettung', { s: max(1840, fahrt.s - 80), abstand: 34 })); fahrt.bei(1850, () => F.folge('kranz', { s: 1795, abstand: 26 })); fahrt.bei(2110, () => F.fort('kranz')); const flott = s.tick(() => { if (abs(fahrt.v?.speed ?? 0) > 18.1 && fahrt.s > 1840) { flott(); sag(T.langsam).catch(still); } });
       const griffe = async () => {
         const k = kaethe(), mett = K.ding('mettbroetchen'), aus = K.ding('ausweis'), wurst = K.ding('bratwurst'); await ruhig(8); await s.until(() => fahrt.s >= 1826, { hilf: still }); C.blick('seite', { sek: 1.7 }).catch(still);
-        if (await F.griff({ ding: mett, zurueck: null, bis: 1930 }) === 'gepackt') D.griffe++; ton('pop', { vol: .8 }); k.hold(mett, 'right'); await sag(T.mett); s.wait(1.5).then(() => { k.hold(null, 'right'); mett.removeFromParent(); }).catch(still); auftrag('Noch einmal. Diesmal den Ausweis.', '30 bis 60 km/h, Spur halten.');
-        const g = await F.griff({ ding: aus, zurueck: wurst, bis: 2060 }); if (g === 'gepackt') D.griffe++; ton('success', { vol: .8 }); k.hold(aus, 'right'); D.ausweis = true; F.starte('kolonne', {}); auftrag('Weiter geradeaus.'); await sag(g === 'gepackt' ? T.gepackt : T.geworfen); F.setze(181); ton('notify', { vol: .4 }); sag(T.puls181).catch(still); s.wait(2.5).then(() => { if (fahrt.s < 2180) return C.blick('polonaise', { sek: 2 }); }).catch(still); s.wait(3).then(() => { k.hold(null, 'right'); aus.removeFromParent(); }).catch(still);
+        if (await F.griff({ ding: mett, zurueck: null, bis: 1950 }) === 'gepackt') D.griffe++; ton('pop', { vol: .8 }); k.hold(mett, 'right'); await sag(T.mett); s.wait(1.5).then(() => { k.hold(null, 'right'); mett.removeFromParent(); }).catch(still); auftrag('Noch einmal. Diesmal den Ausweis.', '30 bis 60 km/h, Spur halten.');
+        const g = await F.griff({ ding: aus, zurueck: wurst, bis: 2095 }); if (g === 'gepackt') D.griffe++; ton('success', { vol: .8 }); k.hold(aus, 'right'); D.ausweis = true; F.starte('kolonne', {}); auftrag('Weiter geradeaus.'); await sag(g === 'gepackt' ? T.gepackt : T.geworfen); F.setze(181); ton('notify', { vol: .4 }); sag(T.puls181).catch(still); s.wait(2.5).then(() => { if (fahrt.s < 2180) return C.blick('polonaise', { sek: 2 }); }).catch(still); s.wait(3).then(() => { k.hold(null, 'right'); aus.removeFromParent(); }).catch(still);
       };
       const g = griffe(); g.catch(still); await fahrt.bis(2215); // wer trödelt, bekommt den Ausweis spätestens hier: Der nächste Abschnitt wechselt die Fahrweise, dann wirft Bolle
     });
@@ -170,9 +171,9 @@ export default {
     // ================================================================ 6 Rechts, Kind
     await s.step('rechts', async (_, { versuch }) => {
       const frisch = versuch || W.halt; await los('linden', versuch); K.akt('lindenfeld'); audio.music('aus'); hitze = 0; M.schweig(true); if (frisch) { F.setze(170); F.starte('kolonne', {}); F.folge('bolle', { s: 2195, abstand: 12 }); F.folge('rettung', { s: 2170, abstand: 34 }); } D.links = !!D.links; D.rampe = false; const p0 = KREISEL; let offen = false, gesagt = false, weit = false, wen = false;
-      auftrag('Rechts oder links?'); marke('ziel', null); F.fort('kranz'); fahrt.bei(2222, () => F.sperre({ x: 684, z: -1002, h: 0 })); // der Weg wird erst gezeigt, wenn sie sich entschieden hat
-      const reden = async () => { M.schweig(false); await sag(T.links); await warte(1200); await sag(T.rechts); audio.music('race'); hitze = 1; auftrag('Zur Schule!'); W.weg.bis = LINIE.L; marke('ziel', ZIEL, 'Hundertwasserschule'); }; fahrt.bei(2225, () => reden().catch(still)); // steht das Schild im Bild, sagt sie es selbst
-      const oeffne = () => { if (offen) return; offen = true; F.oeffne().catch(still); }; fahrt.bei(2335, () => { if (fahrt.s < 2420) sag(T.sperre).then(() => { oeffne(); return sag(T.kontrolle); }).catch(still); else oeffne(); });
+      auftrag('Rechts oder links?'); marke('ziel', null); F.fort('kranz'); fahrt.bei(2222, () => F.sperre({ x: 684, z: -1002, h: PI })); // der Weg wird erst gezeigt, wenn sie sich entschieden hat
+      const reden = async () => { M.schweig(false); await sag(T.links); await warte(1200); if (s.schritt !== 'rechts') return; await sag(T.rechts); if (s.schritt !== 'rechts') return; audio.music('race'); hitze = 1; auftrag('Zur Schule!'); W.weg.bis = LINIE.L; marke('ziel', ZIEL, 'Hundertwasserschule'); }; fahrt.bei(2225, () => reden().catch(still)); // steht das Schild im Bild, sagt sie es selbst
+      const oeffne = () => { if (offen) return; offen = true; F.oeffne().catch(still); }; fahrt.bei(2335, () => { if (fahrt.s < 2420) sag(T.sperre).then(() => sag(T.kontrolle)).catch(still); }); fahrt.bei(2352, oeffne);
       fahrt.bei(2300, () => stell('kalle', 'kalle', { anim: 'arms' })); bei(2435, T.kalle, { gilt: () => fahrt.s < 2490, tun: () => s.figuren.get('kalle')?.play('point') }); bei(2590, T.frisur); fahrt.bei(2562, () => C.blick('kuppeln', { sek: 1.6 }).catch(still)); fahrt.bei(2540, () => { K.akt('schule'); W.stopp = ZIEL; });
       fahrt.bei(2514, () => { F.halt(); hitze = 1; for (const [i, w] of ['bolle', 'kranz'].entries()) { const a = LINIE.an(2476 - i * 3, i ? 2.2 : -2.2), f = stell(w, a, { anim: 'idle' }); f.setVisible(true); s.move(w, [2500, 2560, 2620, 2662].map((m) => LINIE.an(m, i ? 3 : -3)), { speed: 5.6 - i * .4, direkt: true }).catch(still); } });
       const zieht = (e) => { if (e.was === 'vorbei') { if (!D.rampe && !bogen) sag(T.aussen).catch(still); } else { D.rampe = true; if (bogen) bogen.sprung = true; } }; s.merke(bus.on('mission:rampe', zieht)); D.fuenf = false;
@@ -208,7 +209,7 @@ export default {
       await s.fade(true, 250); player.stand?.(); k.hold(null, 'left'); K.ding('handtasche').removeFromParent(); if (!wagen.v || wagen.v.removed) wagen.hol({ x: ZIEL.x, z: ZIEL.z, h: 1.25 }); wagen.auf(); const q = [[z.rempler, [1, 3, 6, 9]], [z.uhr, [500, 530, 565, 600]], [z.stuerze, [0, 1, 2, 4]]], punkte = z.karten.length + z.versteck + z.griffe + z.rampe;
       z.noten = { betragen: note(...q[0]), fleiss: z.frei ? null : note(...q[1]), ordnung: note(...q[2]), mitarbeit: punkte >= 7 ? 1 : punkte >= 5 ? 2 : punkte >= 3 ? 3 : punkte >= 2 ? 4 : 5 }; const N = Object.values(z.noten).filter((x) => x != null); z.schnitt = Math.round(N.reduce((a, b) => a + b, 0) / N.length * 100) / 100; z.praedikat = z.schnitt <= 1.25 ? 'mit Auszeichnung' : z.schnitt <= 2.25 ? 'gut' : 'bestanden'; W.fertig(z);
       audio.music('victory'); hitze = .5; if (s.dunkel) await s.fade(false, 250); await film('abfahrt', ABFAHRT);
-      player.lock('mission'); const w = await M.zeugnis(z); if (w === 'nochmal') W.weiter = 'ganz'; await s.fade(true, 250); C.aus(); wagen.hol({ x: ZIEL.x, z: ZIEL.z, h: 1.25 }); ctx.sky.setHour?.(11); if (ctx.cam) { ctx.cam.yaw = 1.25; ctx.cam.snap?.(true); } if (w !== 'nochmal') ctx.ui.toast('Käthe sitzt schon bei Bolle im Streifenwagen. Zur Elbe. Mit Blaulicht.', { icon: 'auto', ms: 6000 });
+      player.lock('mission'); const w = await M.zeugnis(z); if (w === 'nochmal') W.weiter = 'ganz'; await s.fade(true, 250); C.aus(); const da_ = LINIE.an(2648, -1.6); wagen.hol({ x: da_.x, z: da_.z, h: da_.h + PI }); ctx.sky.setHour?.(11); if (ctx.cam) { ctx.cam.yaw = da_.h + PI; ctx.cam.snap?.(true); } /* am Straßenrand vor der Schule, Blick zurück in die Stadt */ if (w !== 'nochmal') ctx.ui.toast('Käthe sitzt schon bei Bolle im Streifenwagen. Zur Elbe. Mit Blaulicht.', { icon: 'auto', ms: 6000 });
     });
     return z;
   },
@@ -217,8 +218,8 @@ export default {
 // ------------------------------------------------------------------ Kleinigkeiten
 /** ist gerade jemand zum Greifen nah? */
 function nah(ctx, s, r) { const p = s.pos; for (const q of ctx.peds?.list ?? []) { const o = q.pos ?? q.object3d?.position ?? q; if (abs(o.x - p.x) < r && abs(o.z - p.z) < r) return true; } return false; }
-/** zwei Tastenhinweise für die ersten Sekunden, nicht auf dem Bildschirm mit Fingern */
-function tasten(s) { const { ui, input } = s.ctx; if (input.finger || s.auto) return; const L = [['fwd', 'Gas'], ['sprint', 'Ducken, schneller']]; for (const [k, l] of L) ui.prompt('mission:' + k, `[${k}] ${l}`, { key: k, label: l }); const weg = s.merke(() => { for (const [k] of L) ui.prompt('mission:' + k, null); }); s.wait(6).then(weg).catch(still); }
+/** Tastenhinweise für die ersten Sekunden eines Abschnitts, nicht auf dem Bildschirm mit Fingern */
+function tasten(s, L, sek = 6) { const { ui, input } = s.ctx; if (input.finger || s.auto) return; for (const [k, l] of L) ui.prompt('mission:' + k, `[${k}] ${l}`, { key: k, label: l }); const weg = s.merke(() => { for (const [k] of L) ui.prompt('mission:' + k, null); }); s.wait(sek).then(weg).catch(still); }
 /** goldener Ring am Boden */
 function kreis(s, { x, z, r }) {
   const T = s.T, g = new T.RingGeometry(r * .93, r, 64).rotateX(-PI / 2), m = new T.MeshBasicMaterial({ color: '#d9a441', transparent: true, opacity: .6, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 }), o = new T.Mesh(g, m), a = g.attributes.position; for (let i = 0; i < a.count; i++) a.setY(i, s.y(x + a.getX(i), z + a.getZ(i)) + .08); a.needsUpdate = true; g.computeBoundingSphere(); o.position.set(x, 0, z); s.wurzel.add(o);

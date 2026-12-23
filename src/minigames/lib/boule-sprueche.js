@@ -1,6 +1,7 @@
 // Opa Herbert, 81. Stadtsprache nach docs/recherche/alltag-humor.md (g wird oft j, wir = mir, nischt, ooch, uff), höchstens zwei Mundartwörter je Satz. Der Dackel heißt Melanchthon: klein, aber hört alles.
 export const OPA = {
   anfang: ['Seit 1987 hat mich hier keiner jeschlagen. Es kommt ooch selten wer.', 'Die Kugeln sind älter als du. Benimm dich.', 'Bis sieben. Dann muss ich heim, da jibt’s Suppe.', 'Mir spielen ohne Geld. Nur um die Ehre. Die is teurer.'],
+  winter: ['Hab jefegt. Frost is keine Ausrede.', 'Im Winter spielt hier sonst keiner. Also jewinn ich immer.', 'Zieh dich warm an. In jeder Hinsicht.'],
   sau: ['Da liegt sie, die Sau.', 'Schöne Weite. Für junge Knie.', 'Na, da kommt ja nich mal Melanchthon hin.', 'So, da soll sie liegen.'],
   sauAus: ['Das is ’ne Sau, kein Wandertag. Ich leg sie hin.', 'Zu weit is ooch eine Antwort. Ich leg sie hin.', 'Nee, nee. Die kommt hierhin. Hausordnung.'],
   press: ['Da passt nich mal ’ne These dazwischen!', 'Donnerwetter. Melanchthon, guck weg.', 'Die kleben ja! Hast du da Leim dran?', 'Mensch. Das hab ich zuletzt 1974 jesehen. Von mir.'],

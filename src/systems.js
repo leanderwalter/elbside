@@ -29,6 +29,7 @@ export const SYSTEMS = [
   { id: 'minigames', core: true, text: 'Spiele werden aufgebaut', last: 2.5, load: () => import('./minigames/runner.js') },
   { id: 'story', text: 'Käthe kocht Kaffee', last: .8, load: () => import('./story/story.js') },
   { id: 'missionen', text: 'Ein Auftrag liegt bereit', last: .2, load: () => import('./story/missionen.js') },
+  { id: 'weihnachten', last: .1, load: () => import('./story/weihnachten.js') },
   { id: 'cam', core: true, last: .2, load: () => import('./player/camera.js') },
   { id: 'ui', text: 'Schilder werden gemalt', last: .4, load: () => import('./ui/ui.js') },
   { id: 'map', text: 'Stadtplan wird gedruckt', last: .3, load: () => import('./ui/map.js') },

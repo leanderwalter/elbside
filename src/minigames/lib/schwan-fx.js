@@ -10,6 +10,9 @@ export const wrap = (a) => { a = (a + Math.PI) % (Math.PI * 2); return a < 0 ? a
 export const dampA = (a, b, k, dt) => a + wrap(b - a) * (1 - Math.exp(-k * dt));
 export const smooth = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); };
 
+/** Im Winter liegt Schnee auf allem, was eben ist. Wasser und Tropfen: 'TROCKEN' (nie), Bewegtes: 'BEWEGT' (bleibt nicht liegen), siehe gfx/welt.js */
+export const ohneSchnee = (m, art = 'BEWEGT') => { m.defines = { ...m.defines, [art]: '' }; return m; };
+
 /** Baukasten für ein zusammengefasstes, eingefärbtes Netz: b.add(geometrie, farbe, {p, r, s}); b.mesh() */
 export class Bau {
   constructor() { this.l = []; }
@@ -57,8 +60,8 @@ export class Fx {
     this.el = g.html(''); this.pops = Array.from({ length: 16 }, () => { const d = document.createElement('div'); d.style.cssText = CSS; this.el.append(d); return { d, t: 9, x: 0, y: 0, z: 0, life: 1 }; }); this.pi = 0;
     // Teilchen: Tropfen (Kugeln) und Blättchen (Federn, Späne, Blätter)
     const mk = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.count = 0; m.setColorAt(0, K.set('#fff')); m.instanceColor.setUsage(THREE.DynamicDrawUsage); g.add(m); this.off(() => { mat.map?.dispose(); mat.dispose(); m.dispose(); }); return { m, l: [], n }; };
-    this.drops = mk(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: .15, transparent: true, opacity: .5, emissive: '#8fa9ad', emissiveIntensity: .25 }), o.drops ?? 260);
-    this.flakes = mk(new THREE.BoxGeometry(1, .12, .45), new THREE.MeshStandardMaterial({ roughness: .9 }), o.flakes ?? 160); this.flakes.m.castShadow = false;
+    this.drops = mk(new THREE.IcosahedronGeometry(1, 1), ohneSchnee(new THREE.MeshStandardMaterial({ roughness: .15, transparent: true, opacity: .4, emissive: '#8fa9ad', emissiveIntensity: .2 }), 'TROCKEN'), o.drops ?? 260);
+    this.flakes = mk(new THREE.BoxGeometry(1, .12, .45), ohneSchnee(new THREE.MeshStandardMaterial({ roughness: .9 })), o.flakes ?? 160); this.flakes.m.castShadow = false;
     const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), wm = (tex) => new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 });
     this.rings = mk(flat, wm(canvasTex(128, 128, (c) => { const r = c.createRadialGradient(64, 64, 38, 64, 64, 63); r.addColorStop(0, '#0000'); r.addColorStop(.45, '#fff2'); r.addColorStop(.75, '#fffb'); r.addColorStop(1, '#0000'); c.fillStyle = r; c.fillRect(0, 0, 128, 128); })), o.rings ?? 60);
     this.foam = mk(flat.clone(), wm(canvasTex(128, 128, (c) => { let s = 7; const R = () => (s = s * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 90; i++) { const a = R() * 6.28, d = Math.sqrt(R()) * 46, r = 3 + R() * 11, x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d, q = c.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(255,255,255,.35)'); q.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = q; c.fillRect(0, 0, 128, 128); } })), o.foam ?? 200);

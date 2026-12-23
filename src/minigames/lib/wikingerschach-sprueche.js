@@ -17,6 +17,7 @@ export const SAY = {
   geschubst: [['Malte', 'Mit dem Klotz gilt das nicht. Majestät, bitte aufstehen.'], ['Jule', 'Hoppla. Ich stell ihn wieder hin.']],
   warten: [['Jule', 'Wirfst du heute noch? Ich hab im Oktober Prüfung.'], ['Malte', 'Lass dir Zeit. Der Klotz geht nirgendwohin.'], ['Jule', 'Leertaste. Halten. Loslassen. Wie im Leben.']],
   vier: [['Jule', 'Wir werfen nur vier. Den fünften Stock hat ein Dackel.']],
+  winter: [['Malte', 'Haben extra freigeschaufelt. Den fünften Stock hat der Schneemann als Arm.'], ['Jule', 'Wir werfen nur vier. Der fünfte Stock steckt im Schneemann.']],
   stechen: [['Malte', 'Stechen. Statistisch bin ich jetzt nervös.'], ['Jule', 'Alles oder nichts. Majestät, bitte stillhalten.']],
   vor: [['Jule', 'Ihr habt vorn einen stehen lassen. Wir rücken vor!'], ['Malte', 'Kürzere Strecke, bessere Laune.']],
   duVor: [['Malte', 'Mist, bei dir steht noch einer. Du darfst näher ran.'], ['Jule', 'Rück ruhig vor. Hilft dir auch nicht. Hoffentlich.']],

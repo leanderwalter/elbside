@@ -39,13 +39,15 @@ export const SKIN = ['#f0c4a0', '#e6b08a', '#d99d74', '#b97c55', '#8d5a3c', '#f3
 /** Ruhelage einer Figur; das Spiel verändert die Werte und ruft schar.set(i, f). h Blickrichtung, lean/nod > 0 nach vorn, aL/aR Arme (0 unten, 1.57 vorn, 3 oben), oL/oR abgespreizt, gait 0 stehen .. 1 rennen, sit 0..1 */
 export const figur = (o = {}) => ({ x: 0, y: 0, z: 0, h: 0, s: 1, phase: Math.random() * 6, gait: 0, lean: 0, roll: 0, hop: 0, aL: 0, aR: 0, oL: .09, oR: .09, sit: 0, nod: 0, hat: null, item: null, bag: false, skirt: false, ...o });
 
+/** Winter: auf Leuten, Schirm, Tanzboden und Krügen bleibt kein Schnee liegen, sonst ist alles weiß auf weiß */
+export const trocken = (m) => { m.defines = { ...m.defines, TROCKEN: '' }; return m; };
 /** Umriss, der nur hinter Dächern und Wänden erscheint (mit 2,6 m Luft, damit Nachbarn einander nicht überstrahlen) */
 export const durchblick = (opacity, o = {}) => { const x = new THREE.MeshBasicMaterial({ transparent: true, opacity, depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false, ...o }); x.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vec4 vq = projectionMatrix * (mvPosition + vec4(0., 0., 2.6, 0.)); gl_Position.z = vq.z / vq.w * gl_Position.w;'); }; return x; };
 
 /** n Leute als InstancedMesh je Körperteil. use: benötigte Hüte, Dinge und Extras; xray: Umriss hinter Dächern zeigen */
 export class Schar {
   constructor(n, { use = [], xray = false, shadow = true } = {}) {
-    this.n = n; this.group = new THREE.Group(); this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .88 }); this.m = {}; this.mats = [this.mat];
+    this.n = n; this.group = new THREE.Group(); this.mat = trocken(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .88 })); this.m = {}; this.mats = [this.mat];
     const mk = (k, c, share) => { const m = new THREE.InstancedMesh(PART[k](), this.mat, c); if (share) m.instanceMatrix = share.instanceMatrix; else { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceMatrix.array.fill(0); } m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(c * 3).fill(1), 3); m.frustumCulled = false; m.castShadow = shadow && !['hand', 'hair', 'eis', 'kamera', 'krug'].includes(k); m.receiveShadow = false; this.group.add(m); return this.m[k] = m; };
     mk('thigh', 2 * n); mk('shin', 2 * n); mk('torso', n); mk('arm', 2 * n); mk('hand', 2 * n, this.m.arm); mk('head', n); mk('hair', n, this.m.head); for (const k of use) mk(k, n);
     this.own = Object.values(this.m).filter((m) => m !== this.m.hand && m !== this.m.hair);

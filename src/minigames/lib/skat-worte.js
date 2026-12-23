@@ -1,6 +1,7 @@
 // Was Opa Herbert so sagt. Je Anlass mehrere Sätze, keiner kommt zweimal kurz hintereinander.
 export const WORTE = {
   gruss: ['Setz dich. Ich misch noch schnell, dann verlierst du.', 'Skat zu zweit. Wie Ehe, nur mit Regeln.', 'Extra großes Blatt. Ist für dich. Ich seh prima.', 'Seit 1971 ungeschlagen. Außer dienstags.'],
+  winter: ['Biergarten ist keine Jahreszeit. Setz dich.', 'Das Bier ist kalt. Der Rest auch. Fangen wir an.', 'Ich hab den Tisch gefegt. Verlieren musst du selber.'],
   noch: ['Schon wieder du. Lernst du es nie?', 'Zurück? Ich hab die Karten warm gehalten.', 'Revanche, soso. Mein Bier ist noch halb voll.'],
   vorgetrunken: ['Ich hab schon mal vorgetrunken. Damit du eine Chance hast.', 'Heute sehe ich deine Karten doppelt. Hilft trotzdem nicht.', 'Drei Bier Vorsprung geb ich dir. Mehr verträgt keiner.'],
   geben: ['Abheben? Ist was für Misstrauische.', 'Vier verdeckt. Nicht spicken.', 'Ich hab gründlich gemischt. Sehr gründlich.', 'Karten her, Ellbogen vom Tisch.'],
@@ -26,6 +27,7 @@ export const WORTE = {
   erwischt: ['Finger weg! Dann guck ich auch mal.', 'Erwischt! Auge um Auge, Karte um Karte.'],
   nachschub: ['{n} Augen? Darauf noch ein Prost.', 'Nicht schlecht. Ich schenk nach.', 'Auf den Schreck trink ich noch einen.'],
   schwan: ['Guck mal, ein Schwan!', 'Da hinten! Ein Schwan! Mit Hut!', 'Dreh dich mal um. Schwan. Riesig.', 'Ist das da drüben dein Fahrrad?'],
+  schwan_eis: ['Guck mal, ein Schwan auf dem Eis!', 'Da hinten! Pirouette! Der Schwan!'],
   ertappt: ['Das war der Wind. Der hat Finger.', 'Ich wollte sie nur geraderücken. Da, schau bei mir.', 'Gut aufgepasst. Eine darfst du bei mir sehen.'],
   schwan_ok: ['Schöner Schwan. Noch schönere Karte.', 'Weg isser. Deine Karte kenn ich jetzt.', 'Kein Schwan? Meine Augen. Aber die da hab ich gesehen.'],
   eng: ['Jetzt wird es eng. Für dich.', 'Ich hör dein Herz bis hierher.', 'Letzte Karten. Jetzt gilt es.'],

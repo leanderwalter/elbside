@@ -9,7 +9,7 @@
 //
 // So fahren die Wagen: Sie sind geführte Fahrzeuge (v.kinematic). Die Vorderachse läuft auf einer Bahn, die Hinterachse wird nachgezogen. Die Bahn ist die Krumenspur des Spielers
 // (ein Punkt je Meter, von Wänden abgerückt, geglättet). Kommt ein Wagen dort nicht durch (zu eng, Wiese, Wasser, Ladenpassage), wartet er und fährt außen herum über das Straßennetz.
-// Neben dem Spieler (Staffellauf, Überholen) fahren sie in Metern der Missionslinie. Sie halten immer mindestens 7 m Abstand nach vorn, weichen stehenden Wagen aus und setzen nur außer Sicht neu ein.
+// Neben dem Spieler (Staffellauf, Überholen) fahren sie in Metern der Missionslinie. Sie halten immer mindestens 7 m Abstand nach vorn, weichen stehenden Wagen aus und setzen außer Sicht neu ein (nur wenn das lange nicht geht, weit hinten).
 import * as THREE from 'three';
 
 const { sin, cos, abs, max, min, hypot, sqrt, atan2, round, floor, sign, PI, exp } = Math;
@@ -21,7 +21,7 @@ const ART = {
   kranz: { typ: 'polizei', vmax: 13.8, acc: 2.8, kurve: 4.2, abst: 24, sirene: 0 }, // nie über 50, blinkt immer
   rettung: { typ: 'krankenwagen', vmax: 21, acc: 3.6, kurve: 4.6, abst: 34, sirene: .3 },
 };
-const SATZ = { hinterrad: 6, drift: 8, tempo: 3, wiese: 2 }, EINMAL = { hupe: 4, knapp: 6, rot: 12, sprung: 8 }; // Pulspunkte je Sekunde, je Stück
+const SATZ = { hinterrad: 6, drift: 8, tempo: 3, wiese: 2 }, EINMAL = { hupe: 4, knapp: 6, rot: 12, sprung: 8, blitz: 16 }; // Pulspunkte je Sekunde, je Stück
 const GRUEN = new Set(['grass', 'meadow', 'park', 'garden', 'forest', 'field', 'sand', 'water', 'pitch', 'ballast']);
 const BANK = [[-318, -7.6], [-314, -7.4], [-310, -6.6], [-306, -5.8], [-326, -9]]; // freie Flecken an Bolles Bank, neben der Fahrlinie
 const SUCHT = [67.5, -268], SCHAUT = [124, -273], STILLE = [2205, 2335], ROHRE = 2480, HAND = '#e2b08c', JACKE = '#26406b';
@@ -54,11 +54,11 @@ class Wagen {
 class Fahndung {
   constructor(s, { linie, fahrt }) {
     Object.assign(this, { s, ctx: s.ctx, linie, fahrt, puls: RUHE, stufe: 0, art: 'aus', ziel: null, sieht: false, abstand: 999, entdeckt: 0, bereit: Promise.resolve(), tot: false });
-    this.W = new Map(); this.K = { x: new Float64Array(N), z: new Float64Array(N), y: new Float64Array(N), s: new Float64Array(N), ok: new Uint8Array(N), n: 0 }; this.o = {}; this.gmin = this.min = RUHE; this.gmax = this.max = HOCH; this.jagdT = 0; this.vp = this.vx = this.vz = 0; this.trage = 0;
+    this.W = new Map(); this.K = { x: new Float64Array(N), z: new Float64Array(N), y: new Float64Array(N), s: new Float64Array(N), ok: new Uint8Array(N), n: 0 }; this.o = {}; this.gmin = this.min = RUHE; this.gmax = this.max = HOCH; this.jagdT = this.muede = 0; this.vp = this.vx = this.vz = 0; this.trage = 0;
     this.V = new THREE.Vector3(); this.D = new THREE.Vector3(); this.E = new THREE.Euler(0, 0, 0, 'YXZ'); this.P1 = {}; this.P2 = {}; this.P3 = {}; this.sichtT = 0; this.blind = 0; this.gibtAuf = false; this.sperren = []; this.dichte0 = null; this.laeufe = new Map(); this.stil = { letzt: null, cd: {} }; this.wo = { x: 0, z: 0, h: 0 }; this.stand = { anteil: 0, spalt: 0, gut: false }; this.ton = new Map(); this.fluege = [];
     const { bus } = this.ctx, an = (e, f) => s.merke(bus.on(e, (d) => { if (!this.tot) try { f(d ?? {}); } catch (x) { console.error('[fahndung]', e, x); } }) ?? still), mein = (v) => v && v === this.ctx.player.vehicle;
     an('vehicle:horn', ({ v }) => mein(v) && this._hupe()); an('schwalbe:stil', ({ art, v }) => { if (mein(v) && (art === 'knapp' || art === 'sprung')) this.stueck(art); }); an('bike:trick', ({ art, v }) => mein(v) && v.type !== 'schwalbe' && v.type !== 'moped' && art === 'sprung' && this.stueck('sprung')); an('vehicle:land', ({ v, air }) => mein(v) && air > .4 && this.stueck('sprung'));
-    an('ped:dodge', ({ v }) => mein(v) && this.stueck('knapp')); an('ped:hit', ({ player }) => player && this._rempler()); an('vehicle:crash', ({ v, other, force }) => { if (other && force >= 2.4 && (mein(v) || mein(other))) this._rempler(); });
+    an('mission:blitz', ({ zuSchnell }) => zuSchnell && this.stueck('blitz')); an('ped:dodge', ({ v }) => mein(v) && this.stueck('knapp')); an('ped:hit', ({ player }) => player && this._rempler()); an('vehicle:crash', ({ v, other, force }) => { if (other && force >= 2.4 && (mein(v) || mein(other))) this._rempler(); });
     an('schwalbe:sturz', ({ v }) => { if (mein(v)) this.sturz = 3; }); an('bike:sturz', ({ v }) => { if (mein(v)) this.sturz = 3; }); an('player:teleport', () => { this.neu = true; }); an('vehicle:knocked', ({ v }) => { for (const w of this.W.values()) if (w.v === v && !(w.stoss > 0)) w.stoss = 1.1; });
     an('mission:start', () => this.laeufe.clear()); an('mission:halt', ({ halt }) => { const n = (this.laeufe.get(halt) ?? 0) + 1; this.laeufe.set(halt, n); this.trage = min(.3, (n - 1) * .1); }); // jeder neue Anlauf desselben Halts: 10 % träger
     s.tick((dt) => this.tick(dt));
@@ -66,7 +66,7 @@ class Fahndung {
 
   // ================================================================ Betriebsarten
   starte(art, o = {}) {
-    if (this.tot) return; const alt = this.art; this.art = art; this.o = o; this.dichte(art === 'staffel' || art === 'kolonne' ? .3 : .5); this.ziel = null; this.auf = 0; this.gibtAuf = this.still = false; this.jagdT = 0; this.blind = 0; this.stil = { letzt: null, cd: {} }; if (this.such && art !== 'abhaengen') this.such.ok({ entdeckt: this.such.mal });
+    if (this.tot) return; const alt = this.art; this.art = art; this.o = o; this.dichte(art === 'staffel' || art === 'kolonne' ? .3 : .5); this.ziel = null; this.auf = 0; this.gibtAuf = this.still = false; this.jagdT = this.muede = 0; this.blind = 0; this.stil = { letzt: null, cd: {} }; if (this.such && art !== 'abhaengen') this.such.ok({ entdeckt: this.such.mal });
     if (o.puls != null) this.puls = klemm(o.puls, RUHE, HOCH);
     if (art === 'abhaengen') {
       this.min = o.min ?? 95; this.max = o.max ?? 139; this.gmin = min(this.puls, this.min); this.gmax = max(this.puls, this.max); if (o.puls == null && alt === 'aus') this.puls = 95; const w = this.W.get('bolle'); this.von = o.zuVon ?? 456; this.bis = o.zuBis ?? 700;
@@ -102,7 +102,7 @@ class Fahndung {
   /** außer Sicht auf die Spur hinter dem Spieler setzen; hinten = Meter hinter ihm, wenn kein Ort angegeben ist */
   einsetzen(w, ort = null, hinten = 45) {
     const { K } = this, p = this.pos; if (this.neu || this.kx == null || hypot(p.x - this.kx, p.z - this.kz) > 16) this.spurNeu(); const letzt = K.n - 1, erst = max(this.spurA ?? 0, K.n - N + 8); let k = letzt - round(hinten); if (ort != null) { k = letzt; while (k > erst && K.s[k % N] > ort) k--; } for (const o of this.W.values()) if (o !== w && o.art === 'folgt' && w.wer !== 'bolle' && o.kn > 0) k = min(k, round(o.kn - o.len + o.l) - 13); k = klemm(k, erst, max(erst, letzt - 16)); let best = -1;
-    for (let i = k, v = 0; i >= erst && v < 18; i -= 6, v++) { const j = i % N; if (!K.ok[j] || this._zone(i)) continue; const d = hypot(K.x[j] - p.x, K.z[j] - p.z); if (d < 15 || this._besetzt(w, K.x[j], K.z[j])) continue; if (!this.sichtbar(K.x[j], K.y[j] + 1, K.z[j])) { best = i; break; } if (d > 125 || d > 70 && this.ctx.time.now - (w.warteSeit ?? 1e9) > 8) best = i; }
+    for (let i = k, v = 0; i >= erst && v < 18; i -= 6, v++) { const j = i % N; if (!K.ok[j] || this._zone(i)) continue; const d = hypot(K.x[j] - p.x, K.z[j] - p.z); if (d < 15 || this._besetzt(w, K.x[j], K.z[j])) continue; if (!this.sichtbar(K.x[j], K.y[j] + 1, K.z[j])) { best = i; break; } const seit = this.ctx.time.now - (w.warteSeit ?? 1e9); if (seit > 3 && d > 125 || seit > 10 && d > 70) best = i; }
     if (best < 0) { w.warteSeit ??= this.ctx.time.now; w.art = w.art === 'neu' || w.art === 'kommt' ? 'kommt' : 'wartet'; w.wt = 0; w.plan = [ort, hinten]; return false; } // noch kein Platz außer Sicht: gleich noch einmal
     const a = best % N, b = min(best + 3, letzt) % N, h = atan2(-(K.x[b] - K.x[a]), -(K.z[b] - K.z[a])); w.leeren(); w.setze(K.x[a] + sin(h) * w.zf, K.z[a] + cos(h) * w.zf, h); w.dazu(w.fx, w.fz); w.kn = best + 1; w.art = 'folgt'; w.u = min(this.vp, 13, w.A.vmax); w.neuT = 0; w.warteSeit = null; this.zeige(w, 0); return true;
   }
@@ -196,7 +196,7 @@ class Fahndung {
   folgen(w, dt) {
     this.ziehen(w, dt); if (w.art !== 'folgt') return; const g = this.gap(w), B = w.wer === 'bolle', jagd = this.art === 'abhaengen'; let want = w.abst; if (jagd && B) want = (LEINE[this.stufe] ?? 40) + klemm((9 - this.vm) * 2.5, 0, 14); /* wer langsam fährt, bekommt mehr Luft */ if (this.sturz > 0 || this.sturzNach > 0) want = max(want, 14);
     if (this.sieht || w.kSeh == null || !(w.kSeh >= (this.spurA ?? 0))) w.kSeh = this.K.n; // hier hat er dich zuletzt gesehen
-    const muede = jagd && B ? klemm((this.jagdT - 50) / 70, 0, 1) : 0; want += muede * 22; /* nach einer Minute geht Bolle die Puste aus */
+    const muede = jagd && B ? this.muede : 0; want += muede * 22;
     let vmax = w.A.vmax * (1 - this.trage) * (1 - muede * .4); if (jagd) { if (this.blind > 9) vmax = min(vmax, 5); else if (this.blind > 3) vmax = min(vmax, 8.5); if (this.gibtAuf) vmax = 0; } if (w.umweg > w.l) vmax = min(vmax, 19);
     let soll = this.vp + (g - want) * (g < want ? .9 : .55); if (this.vp < .9 && g < want + 1.5 || this.sturz > 0) soll = 0; soll = klemm(soll, 0, vmax); soll = min(soll, sqrt(max(0, this.vp - .5) ** 2 + 2 * BREMS * max(0, g - NAH - .3))); soll = this.schutz(w, this.kurve(w, soll, jagd ? w.A.kurve * (1 - muede * .3) : w.A.kurve * 1.4)); if (w.zu || w.kn >= 0) soll = min(soll, sqrt(2 * BREMS * max(0, w.len - w.l - (w.zu ? .6 : 0))) + (w.zu ? 0 : this.vp * .6)); if (jagd && this.blind > 1.5) soll = min(soll, sqrt(2 * BREMS * max(0, w.len - max(0, w.kn - w.kSeh - 22) - w.l))); soll = this.hindernis(w, soll, dt); this.gib(w, soll, dt, g > want + 25 ? 1.35 : 1); this.rolle(w, dt);
     // Wer nicht mehr hinterherkommt: außer Sicht wieder heran, damit die Leine nie ganz reißt. Beim Abhängen nur, solange der Abschnitt eine hohe Untergrenze hat
@@ -218,14 +218,16 @@ class Fahndung {
   gerade(m) { const a = this.linie.an(m).h; return abs(wk(this.linie.an(m + 28).h - a)) < .28 && abs(wk(this.linie.an(m + 14).h - a)) < .22; }
   /** Staffellauf: neben den Spieler, zwei Meter Luft; ohne Platz oder Gerade fällt er dahinter zurück */
   neben(w, dt) {
-    const p = this.spieler(); if (p.d > 8 || !this.gerade(p.s)) return this._hinter(w); this.sm += (p.seit - this.sm) * min(1, dt * .7); this.ruhig = abs(p.seit - this.sm) < 1.5 ? (this.ruhig ?? 0) + dt : 0; const luft = w.halb + p.halb, rd = this.rand(w, w.ls), spalt = this.ruhig > .6 ? 2 : 3; let ziel = this.sm * .5 + p.seit * .5 + this.seite * (w.halb + spalt + (p.auto ? p.halb : 0)), platz = true;
+    const p = this.spieler(); w.lahm = w.dicht && w.u < this.vp - 2 || p.s - w.ls > 30 ? (w.lahm ?? 0) + dt : 0; if (p.d > 8 || !this.gerade(p.s) || w.lahm > .7) { w.lahm = 0; w.pause = 1.5; return this._hinter(w); } this.sm += (p.seit - this.sm) * min(1, dt * .7); this.ruhig = abs(p.seit - this.sm) < 1.5 ? (this.ruhig ?? 0) + dt : 0; const luft = w.halb + p.halb, rd = this.rand(w, w.ls), spalt = this.ruhig > .6 ? 2 : 3; let ziel = this.sm * .5 + p.seit * .5 + this.seite * (w.halb + spalt + (p.auto ? p.halb : 0)), platz = true;
     const g = klemm(ziel, rd[0], rd[1]); if (abs(g - p.seit) < luft + .75) platz = false; ziel = g; w.engT = platz ? 0 : (w.engT ?? 0) + dt;
     if (w.engT > .8 && p.s - w.ls > 5) { const o = klemm(p.seit - this.seite * (w.halb + spalt + (p.auto ? p.halb : 0)), rd[0], rd[1]); w.engT = 0; if (abs(o - p.seit) > luft + .9) { this.seite *= -1; if (this.g) this._arm(true, null); } } /* auf dieser Seite ist kein Platz: hinten herum auf die andere */
-    const ds = p.s + w.zf + .3 - w.ls, seitlich = abs(w.lq - p.seit) - luft; let soll = this.vp + klemm(ds * 1.1, -7, 8); if (!platz) { soll = this.vp + klemm((p.s - NAH - w.nase - 1.5 - w.ls) * .9, -7, 5); if (p.s - w.ls > 6) ziel = p.seit; }
+    const ds = p.s + w.zf - .8 - w.ls, seitlich = abs(w.lq - p.seit) - luft; let soll = this.vp + klemm(ds * 1.1, -7, 8); if (!platz) { soll = this.vp + klemm((p.s - NAH - w.nase - 1.5 - w.ls) * .9, -7, 5); if (p.s - w.ls > 6) ziel = p.seit; }
     if (seitlich < .55 && ds > -1) { const d = p.s - w.ls - w.nase; soll = min(soll, d > 0 ? sqrt(max(0, this.vp - 1) ** 2 + 2 * BREMS * max(0, d - NAH)) : max(0, this.vp - 3)); if (d < 4 && d > -w.lang) ziel = p.seit + this.seite * (luft + 1.6); } // noch nicht frei neben ihm: dahinter bleiben
     soll = klemm(soll, 0, min(w.A.vmax * (1 - this.trage), 27)); this.quer(w, this.hindernis(w, soll, dt), ziel, dt); if (w.dicht) w.u = min(w.u, max(0, this.vp - 3));
     const sp = this.stand; sp.spalt = max(0, abs(w.lq - p.seit) - w.halb - (p.auto ? p.halb : 0)); sp.daneben = abs(ds) < 2.4;
   }
+  /** kommt auf Bolles Spur neben dem Spieler gerade niemand entgegen? */
+  spurFrei(p) { const pv = this.ctx.player.vehicle, soll = p.seit + this.seite * 2.9; for (const v of this.ctx.vehicles.list) { if (v === pv || !v.pos || !v.dims || this._eigen(v) || hypot(v.pos.x - this.pos.x, v.pos.z - this.pos.z) > 80) continue; const q = this.linie.suche(v.pos.x, v.pos.z, p.s, 85); if (q.d < 9 && q.s > p.s - 9 && abs(q.seit - soll) < 1 + v.dims.w / 2) return false; } return true; }
   _hinter(w) { if (w.art === 'neben' || w.art === 'vor') { w.art = 'hinter'; w.vorfahrt = null; } }
   /** lässt sich zurückfallen und reiht sich wieder ein */
   hinter(w, dt) {
@@ -243,10 +245,10 @@ class Fahndung {
   // ================================================================ je Bild
   tick(dt) {
     if (this.tot || !(dt > 0)) return; dt = min(dt, .1); try {
-      const p = this.pos, sprung = this._spur(), v = this.ctx.player.vehicle, u = v?.vel ?? this.ctx.player.vel; this.vx = u?.x ?? 0; this.vz = u?.z ?? 0; this.vp = sprung ? hypot(this.vx, this.vz) : misch(this.vp, hypot(this.vx, this.vz), min(1, dt * 7)); if (sprung) this._gesprungen(); this.vm = misch(this.vm ?? 12, this.vp, min(1, dt / 12));
+      const sprung = this._spur(), v = this.ctx.player.vehicle, u = v?.vel ?? this.ctx.player.vel; this.vx = u?.x ?? 0; this.vz = u?.z ?? 0; this.vp = sprung ? hypot(this.vx, this.vz) : misch(this.vp, hypot(this.vx, this.vz), min(1, dt * 7)); if (sprung) this._gesprungen(); this.vm = misch(this.vm ?? 12, this.vp, min(1, dt / 12));
       if (this.sturz > 0) { this.sturz -= dt; this.sturzNach = 5; } else if (this.sturzNach > 0) this.sturzNach -= dt; if (v?.liegt) this.sturz = max(this.sturz ?? 0, 1);
       for (const w of [...this.W.values()]) { if (w.v.removed || w.v.disposed) { this.W.delete(w.wer); this._ton(w, 0); continue; } try { this.fahre(w, dt); } catch (e) { if (!this._err) console.error('[fahndung]', w.wer, w.art, e); this._err = true; w.art = 'wartet'; w.wt = 0; } }
-      this._laufen(dt); this._suchen(dt); this._sehen(dt); this._pulsen(dt); this._greifen(dt); this._fliegen(dt); void p;
+      this._laufen(dt); this._suchen(dt); this._sehen(dt); this._pulsen(dt); this._greifen(dt); this._fliegen(dt); this._raeumen(dt);
     } catch (e) { if (!this._err2) console.error('[fahndung] tick', e); this._err2 = true; }
   }
   /** Spieler wurde versetzt: wer folgte, setzt außer Sicht neu ein */
@@ -266,7 +268,7 @@ class Fahndung {
       default: if (w.u > 0) { this.gib(w, 0, dt); if (w.X.length > 1) { w.qz = w.q; this.rolle(w, dt); } else if (w.ls != null && w.art === 'steht') this.quer(w, 0, w.lq, dt); else w.u = 0; } if (w.art === 'sperrt') this._sperrwache(w); if (w.kontrolle) this._nachKontrolle(w);
     }
     // Staffellauf: wer nah genug hinten dran ist, zieht nach vorn
-    if (w.art === 'folgt' && w.wer === 'bolle' && w.u > 3) { if (w.vorfahrt && this.gap(w) < 40) { this._linie(w); w.art = 'vor'; } else if (this.art === 'staffel' && this.vp > 3 && this.gap(w) < 24) { const q = this.spieler(); if (q.d < 7 && this.gerade(q.s) && this.linie.suche(w.fx, w.fz, this.fahrt.s, 90).d < 7) { this._linie(w); w.art = 'neben'; this.ruhig = 0; } } }
+    if (w.art === 'folgt' && w.wer === 'bolle' && w.u > 3) { if (w.vorfahrt && this.gap(w) < 40) { this._linie(w); w.art = 'vor'; } else if (this.art === 'staffel' && this.vp > 3 && this.gap(w) < 24) { const q = this.spieler(); if ((w.pause = (w.pause ?? 0) - dt) < 0 && (w.pause = .3) && q.d < 7 && this.gerade(q.s) && this.spurFrei(q) && this.linie.suche(w.fx, w.fz, this.fahrt.s, 90).d < 7) { this._linie(w); w.art = 'neben'; this.ruhig = 0; } } }
     this.zeige(w, dt);
   }
   /** geparkte Wagen fahren erst los, wenn der Spieler vorbei ist */
@@ -275,6 +277,7 @@ class Fahndung {
   zeige(w, dt) {
     const v = w.v, k = dt ? min(1, dt * 14) : 1, yf = this.boden(w.fx, w.fz, w.yf), yr = this.boden(w.rx, w.rz, w.yr); w.yf += (yf - w.yf) * k; w.yr += (yr - w.yr) * k; w.nick += (klemm(-w.a * .0045, -.03, .02) * -1 - w.nick) * min(1, dt * 6); if (w.u < .2) w.a = 0;
     v.pos.set(w.x, w.yr + (w.yf - w.yr) * w.zr / w.wb, w.z); v.heading = w.h; v.pitch = atan2(w.yf - w.yr, w.wb) + w.nick; v.roll = klemm((w.lenk ?? 0) * w.u * .004, -.03, .03); v.object3d.position.copy(v.pos); v.object3d.quaternion.setFromEuler(this.E.set(v.pitch, v.heading, v.roll)); const c = v.controls; c.steer = klemm((w.lenk ?? 0) / ((v.P?.steer ?? .58) * .7), -1.5, 1.5); c.brake = 0; c.handbrake = 0; c.throttle = w.art === 'rueck' ? -1 : w.a > .3 ? .5 : 0; v.braking = w.a < -1.2 || w.u < .2 && w.art !== 'parkt'; if (!dt) v.kin?.(0);
+    { const p = this.pos, dx = p.x - w.x, dz = p.z - w.z, a = abs(dx * cos(w.h) - dz * sin(w.h)) - w.halb, b = abs(dx * sin(w.h) + dz * cos(w.h)) - w.lang / 2, zu = w.u * (-sin(w.h) * dx - cos(w.h) * dz) / (hypot(dx, dz) || 1); v.solid = !(w.u > .4 && zu > .4 && hypot(max(0, a), max(0, b)) < 1.3); } // rollt er beim Bremsen doch noch auf dich zu, gibt es keinen Stoß: Verfolger rammen nie
     const faehrt = ['folgt', 'neben', 'hinter', 'vor', 'rollt', 'rueck', 'fort', 'wartet'].includes(w.art), B = w.wer === 'bolle'; if (this.art === 'abhaengen' && B && (faehrt || w.art === 'steht')) v.blueOn = this.stufe >= 3 && !this.gibtAuf || w.art === 'rollt'; else v.blueOn = w.licht && w.art !== 'fort' || w.art === 'sperrt';
     v.blink = w.wer === 'kranz' && w.art !== 'parkt' ? w.art === 'sperrt' || w.art === 'rueck' ? 2 : w.blinkt ?? ((w.lenk ?? 0) < -.05 ? -1 : 1) : w.art === 'fort' ? w.blinkt ?? 0 : 0;
     const f = this.s.figuren?.get(w.wer), drin = f?.sitz?.v === v; if (f && faehrt && !drin && !this.laeufer && w.art !== 'wartet') { f.mitfahren(v, { x: v.seat?.x ?? -.38, y: (v.seat?.y ?? .48) - .3, z: v.seat?.z ?? 0 }); f.person?.play?.('drive', { seat: .3 }); f.setVisible(true); v.person = f.person ?? true; } else if (!f || !drin || f.aus) v.person = null; v.showDriver = drin || faehrt && w.art !== 'wartet' && w.art !== 'kommt' && !(B && this.laeufer) || !f && w.art !== 'parkt';
@@ -303,9 +306,9 @@ class Fahndung {
   _pulsen(dt) {
     const A = this.art; if (A === 'aus' || this.still) return; if (this.such) { this._stufe(); return; }
     if (A === 'abhaengen') {
-      const zu = this.fahrt.s > this.von && this.fahrt.s < this.bis, d = this.abstand; let r = 0; this.jagdT += dt; const b = this.W.get('bolle'), fest = b?.art === 'folgt' && b.zu && b.u < 1.5 && d > 13; if (this.gibtAuf) r = this.sieht && d < 40 ? 0 : -4; else if (zu || fest) r = -6; /* da kommt er mit dem Wagen nicht durch */ else if (this.sieht) r = d < 40 ? 3 : d < 90 ? 1.5 : 0; else if (this.blind > 2) r = -4; this.puls += r * dt; this._stuecke(dt, false);
+      const zu = this.fahrt.s > this.von && this.fahrt.s < this.bis, d = this.abstand; let r = 0; this.jagdT += dt * (this.vm < 9 ? 1.4 : 1); this.muede = klemm((this.jagdT - 50) / 70, 0, 1); /* nach einer Minute geht Bolle langsam die Puste aus, nach zwei gibt er auf, auch wenn er dich noch sieht: Geduld reicht */ const b = this.W.get('bolle'), fest = b?.art === 'folgt' && b.zu && b.u < 1.5 && d > 13; if (this.gibtAuf) r = this.sieht && d < 40 ? 0 : -4; else if (zu || fest) r = -6; /* da kommt er mit dem Wagen nicht durch */ else if (this.sieht) r = d < 40 ? 3 : d < 90 ? 1.5 : 0; else if (this.blind > 2) r = -4; if (this.muede >= 1) r = min(r, -3); this.puls += r * dt; this._stuecke(dt, false);
       this.gmin += klemm(this.min - this.gmin, -12 * dt, 12 * dt); this.gmax += klemm(this.max - this.gmax, -12 * dt, 12 * dt); this.puls = klemm(this.puls, this.gmin, this.gmax);
-      if (!this.gibtAuf && this.puls < 80 && this.min < 80 && (this.blind > 3 || fest)) this.gibtAuf = true; else if (this.gibtAuf && this.sieht && d < 40 && !fest) { this.wieder = (this.wieder ?? 0) + dt; if (this.wieder > 1.2) { this.gibtAuf = false; this.puls = max(this.puls, 100); } } else this.wieder = 0; // wer ihm vor die Nase fährt, weckt ihn wieder
+      if (!this.gibtAuf && this.puls < 80 && this.min < 80 && (this.blind > 3 || fest || this.muede >= 1)) { this.gibtAuf = true; this.pauseT = 0; } else if (this.gibtAuf && (this.pauseT = (this.pauseT ?? 0) + dt) > 10 && this.sieht && d < 30 && !fest) { this.wieder = (this.wieder ?? 0) + dt; if (this.wieder > 1.2) { this.gibtAuf = false; this.wieder = 0; this.jagdT = min(this.jagdT, 40); this.puls = max(this.puls, 100); } } else this.wieder = 0; // wer ihm vor die Nase fährt, weckt ihn wieder
     } else if (A === 'anlocken') { if (this.puls < this.ziel) { this.auf += dt; const vor = this.puls; if (this.auf > this.sek) this.puls += 3 * dt; this._stuecke(dt, true); this.puls = max(vor, this.puls); } else if ((this.da += dt) > 1.6 && !this.W.has('bolle')) this.folge('bolle', { s: this.fahrt.s - 60 }); } // meldet sich niemand, kommt er von selbst
     else { const soll = A === 'staffel' ? 178 : 172; if (this.puls < soll) this.puls += (A === 'staffel' ? .8 : .5) * dt; }
     this.puls = klemm(this.puls, RUHE, HOCH); this._stufe();
@@ -388,13 +391,18 @@ class Fahndung {
   /** Bolles Arm aus dem Fenster, zeigt vom Wagen weg (Gruppe: -z = nach außen) */
   _arm(an, ding) {
     this.armAn = an; if (!an) return; const w = this.W.get('bolle'); if (!w) return; if (!this.arm) { const a = this.arm = new THREE.Group(), stoff = this.stoff = new THREE.MeshStandardMaterial({ color: JACKE, roughness: .9 }), haut = this.haut = new THREE.MeshStandardMaterial({ color: HAND, roughness: .7 }), teil = (g, m, z) => { const o = new THREE.Mesh(g, m); o.position.z = z; o.castShadow = true; a.add(o); return o; }; a.name = 'bolles-arm'; teil(new THREE.CylinderGeometry(.052, .066, .5, 10).rotateX(PI / 2), stoff, -.24); teil(new THREE.CylinderGeometry(.038, .042, .14, 8).rotateX(PI / 2), haut, -.55); teil(new THREE.SphereGeometry(.062, 10, 8).scale(1, .72, 1.25), haut, -.66); this.hand = new THREE.Group(); this.hand.position.set(0, .05, -.72); a.add(this.hand); }
-    const seite = -(this.seite ?? -1); this.arm.position.set(seite * (w.halb - .16), 1.02, -.22); this.arm.rotation.set(0, seite > 0 ? -PI / 2 : PI / 2, 0); if (this.arm.parent !== w.v.object3d) w.v.object3d.add(this.arm); if (ding) { ding.position.set(0, 0, 0); ding.rotation.set(0, 0, 0); this.hand.add(ding); }
+    const seite = -(this.seite ?? -1); this.arm.position.set(seite * (w.halb - .16), 1.02, -.5); this.arm.rotation.set(0, seite > 0 ? -PI / 2 : PI / 2, 0); if (this.arm.parent !== w.v.object3d) w.v.object3d.add(this.arm); if (ding) { ding.position.set(0, 0, 0); ding.rotation.set(0, 0, 0); this.hand.add(ding); }
   }
 
   // ================================================================ Verkehr
   dichte(f) { const T = this.ctx.traffic; if (!T?.setDensity) return; this.dichte0 ??= T.density ?? 1; T.setDensity(min(f, this.dichte0)); }
   /** Sternstraße und Schillerstraße frei halten */
   sperreStrasse() { const T = this.ctx.traffic, L = this.linie; if (this.sperren.length || !T?.sperre || !L.teile?.stern) return; for (let m = L.teile.stern.von; m <= (L.teile.schule?.von ?? L.L); m += 45) { const q = L.an(m); this.sperren.push(T.sperre({ x: q.x, z: q.z, r: 34 })); } }
+  /** wer trotzdem noch auf den gesperrten Straßen unterwegs ist, verschwindet, solange es keiner sieht */
+  _raeumen(dt) {
+    if (!this.sperren.length || (this.rT = (this.rT ?? 0) - dt) > 0) return; this.rT = .4; const T = this.ctx.traffic, p = this.pos, L = this.linie, ab = max(L.teile.stern.von - 5, this.fahrt.s - 25), m = max(ab + 180, this.fahrt.s + 180); if (this.fahrt.s < ab - 260) return;
+    for (const c of [...T.cars ?? []]) { const o = c.v?.pos; if (!o || c.fest || this._eigen(c.v)) continue; const d = hypot(o.x - p.x, o.z - p.z); if (d < 25 || d > 480) continue; const q = L.suche(o.x, o.z, m, 230); if (q.d < 9 && q.s > ab && (d > 140 || !this.sichtbar(o.x, o.y + 1, o.z))) T.remove(c); }
+  }
   weg() {
     if (this.tot) return; this.tot = true; this.art = 'aus'; for (const w of [...this.W.values()]) this.wegWagen(w); for (const t of this.ton.values()) t.stop?.(); this.ton.clear(); for (const f of this.sperren) f?.(); this.sperren.length = 0; if (this.dichte0 != null) this.ctx.traffic?.setDensity?.(this.dichte0); this.dichte0 = null; for (const f of this.fluege) f.o.removeFromParent(); this.fluege.length = 0;
     if (this.arm) { this.arm.traverse((o) => o.geometry?.dispose()); this.stoff.dispose(); this.haut.dispose(); this.arm.removeFromParent(); this.arm = null; } this.laeufer = this.such = this.g = null;

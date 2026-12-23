@@ -73,7 +73,7 @@ Klassen c: 0 Bundesstraße/primary, 1 secondary, 2 tertiary, 3 Wohnstraße/uncla
 
 ## trees.bin
 
-Int16, je Baum 4 Werte: x in dm / 2 (also Meter*5), z ebenso, Höhe in dm, Art (0 Laub rund, 1 Laub hoch, 2 Nadel, 3 Pappel, 4 Weide, 5 Busch, 6 Obstbaum). Sortiert nach Kacheln; `trees.json`: `{ count, tiles: [startIndex je Kachel tz*20+tx, ... , count] }`. Höchstens 140 000, echte Lage aus DOM1 minus DGM1 plus OSM. Keine Bäume auf Straßen, Gebäuden, Gleisen, Wasser (nach `baeume_frei.mjs`).
+Int16, je Baum 4 Werte: x in dm / 2 (also Meter*5), z ebenso, Höhe in dm, Art (0 Laub rund, 1 Laub hoch, 2 Nadel, 3 Pappel, 4 Weide, 5 Busch, 6 Obstbaum; plus 8 = `vegetation.js` setzt im Wald keinen zweiten Baum daneben, weil der in Wasser oder Haus stünde). Sortiert nach Kacheln; `trees.json`: `{ count, tiles: [startIndex je Kachel tz*20+tx, ... , count] }`. Höchstens 140 000, echte Lage aus DOM1 minus DGM1 plus OSM. Keine Bäume auf Straßen, Gebäuden, Gleisen, Wasser (nach `baeume_frei.mjs`).
 
 ## tueren.bin
 

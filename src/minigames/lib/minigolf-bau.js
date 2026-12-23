@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { CUP, innen, smooth } from './minigolf-physik.js';
 const D = new THREE.Object3D(), C = new THREE.Color(), V = new THREE.Vector3(), { hypot, min, max, abs, PI } = Math;
+/** Dachfarben aus minigolf-bahnen.js: darauf darf im Winter Schnee liegen */
+const DAECHER = new Set(['#8d4632', '#3b434b', '#6fa390', '#a9573c']);
 export const farbe = (f, k = 1) => { C.set(f); return [C.r * k, C.g * k, C.b * k]; };
 
 // ---------------------------------------------------------------- Stoffe
@@ -14,11 +16,11 @@ float mgH(vec3 p){ p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz +
 float mgN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(mix(mgH(i), mgH(i+vec3(1,0,0)), f.x), mix(mgH(i+vec3(0,1,0)), mgH(i+vec3(1,1,0)), f.x), f.y), mix(mix(mgH(i+vec3(0,0,1)), mgH(i+vec3(1,0,1)), f.x), mix(mgH(i+vec3(0,1,1)), mgH(i+vec3(1,1,1)), f.x), f.y), f.z); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${loch ? `for (int i = 0; i < 9; i++) if (distance(vMg.xz, uL[i].xz) < ${CUP.toFixed(3)}) discard;` : ''}
 { vec3 q = vec3(mod(vMg.x, 512.), vMg.y, mod(vMg.z, 512.)); float n = mgN(q * ${loch ? '110.' : '34.'}) * .6 + mgN(q * 5.) * .4; diffuseColor.rgb *= 1. + (n - .5) * ${k.toFixed(2)}; }`); }; m.customProgramCacheKey = () => 'mg' + k + (loch ? 'L' : ''); return m; };
-  const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82, ...o });
+  const gefegt = (m) => { m.defines = { ...m.defines, BEWEGT: '' }; return m; }, std = (o) => gefegt(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82, ...o })); // Winter: Horst hat gefegt, auf den Bahnen liegt kein Schnee (gfx/welt.js). Nur Dächer und Umgebung behalten ihn (Stoff dach)
   const S = {
-    filz: korn(std({ roughness: .97 }), .34, true), matt: korn(std({}), .16), glanz: std({ roughness: .3, metalness: .35 }), glut: new THREE.MeshBasicMaterial({ vertexColors: true }),
+    filz: korn(std({ roughness: .97 }), .34, true), matt: korn(std({}), .16), dach: korn(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82 }), .16), glanz: std({ roughness: .3, metalness: .35 }), glut: new THREE.MeshBasicMaterial({ vertexColors: true }),
     glas: std({ roughness: .06, transparent: true, opacity: .26, depthWrite: false }), dunkel: std({ roughness: 1, side: THREE.DoubleSide }),
-    wasser: new THREE.MeshStandardMaterial({ color: '#3f7f86', roughness: .12, metalness: .05, transparent: true, opacity: .84 }),
+    wasser: gefegt(new THREE.MeshStandardMaterial({ color: '#3f7f86', roughness: .12, metalness: .05, transparent: true, opacity: .84 })),
   };
   S.wasser.onBeforeCompile = (s) => { s.uniforms.uZ = zeit; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMg;').replace('#include <project_vertex>', '#include <project_vertex>\nvMg = (modelMatrix * vec4(transformed, 1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMg; uniform float uZ;').replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -34,7 +36,7 @@ export class Satz {
     if (this.kopflos) return this; D.position.set(x, y, z); D.rotation.set(o.rx ?? 0, o.ry ?? 0, o.rz ?? 0, 'YXZ'); D.scale.set(o.sx ?? 1, o.sy ?? 1, o.sz ?? 1); D.updateMatrix(); g.applyMatrix4(D.matrix);
     const p = g.attributes.position, n = g.attributes.normal, c = new Float32Array(p.count * 3), fn = typeof f === 'function' ? f : null, q = fn ? null : farbe(f); g.computeBoundingBox(); const y0 = g.boundingBox.min.y, h = Math.max(.02, Math.min(.5, g.boundingBox.max.y - y0)), fuss = o.roh || o.s === 'glut' || y0 > .5 ? 1 : .74;
     for (let i = 0; i < p.count; i++) { const e = fn ? fn(p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i)) : q, k = fuss + (1 - fuss) * smooth(0, h, p.getY(i) - y0); c[i * 3] = e[0] * k; c[i * 3 + 1] = e[1] * k; c[i * 3 + 2] = e[2] * k; }
-    g.setAttribute('color', new THREE.BufferAttribute(c, 3)); (this.t[o.s ?? 'matt'] ??= []).push(g); return this;
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3)); (this.t[o.s ?? (DAECHER.has(f) ? 'dach' : 'matt')] ??= []).push(g); return this;
   }
   /** Kiste, y = Unterkante; o.fase bricht die oberen Kanten */
   kiste(w, h, d, x, y, z, f, o = {}) { if (this.kopflos) return this; const g = new THREE.BoxGeometry(w, h, d); g.translate(0, h / 2, 0); if (o.oben != null) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > h / 2) { p.setX(i, p.getX(i) * o.oben); p.setZ(i, p.getZ(i) * (o.obenZ ?? o.oben)); } g.computeVertexNormals(); } return this.geo(g, x, y, z, f, o); }

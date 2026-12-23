@@ -17,6 +17,7 @@ DDR-Kleinroller der Sechziger, sofort erkennbar: großes geschwungenes Beinschil
 - **B** ruft die Schwalbe: sie steht nach einem Hupen ein paar Meter neben dir (freie, ebene Stelle, auch auf dem Turmvorplatz, am Ufer, nach dem Fallschirmsprung). Sie geht nie verloren, ist auf Karte und Minikarte markiert.
 - Neues Spiel „Freie Stadt": Man **sitzt schon auf der Schwalbe** am Markt, Motor läuft, goldenes Licht.
 - Farbe, Kilometerstand, Zubehör (Gepäckträger-Korb, Windschild, Fuchsschwanz, Fahne, Beiwagen später) werden gespeichert.
+- Winter-Edition: Lichterkette, Filzgeweih mit roter Nase und Päckchen sind von Haus aus dran, dazu rote Pudelmütze oder Weihnachtsmütze (Telefon-App „Schwalbe“, Abschnitt Winterschmuck). Schneefahne hinter den Rädern, Spuren im Schnee, das Heck geht in Kurven etwas mit, Bremsweg fast wie im Sommer. Schneehaufen am Rand darf man plattfahren.
 - Sozius: Leute am Straßenrand winken, sie steigen auf, reden unterwegs, halten sich in Kurven fest. Martin der Schwan sitzt manchmal auf dem Gepäckträger.
 
 ## Etwas zu tun beim Fahren

@@ -10,7 +10,7 @@ const CSS = `
 .hk-ruf span{display:block;animation:hkr 1.7s cubic-bezier(.2,1.4,.4,1) both}.hk-ruf em{display:block;font-style:normal;font-size:.6em;font-weight:700;opacity:.95}
 .hk-boe{position:absolute;left:50%;top:calc(var(--rand,18px) + 4.6em);transform:translateX(-50%);font:800 1.25em var(--schrift-plakat,inherit);letter-spacing:.05em;padding:.2em .8em;border-radius:.4em;background:rgb(24 62 58/.92);opacity:0;transition:opacity .2s}.hk-boe.an{opacity:1}
 .hk-titel{position:absolute;left:50%;top:calc(var(--rand,18px) + 7.2em);transform:translate(-50%,-.6em);text-align:center;font:800 1.7em/1.1 var(--schrift-plakat,inherit);letter-spacing:.03em;text-transform:uppercase;padding:.3em .9em .35em;border-radius:.3em;background:rgb(24 62 58/.92);opacity:0;transition:opacity .25s,transform .25s;white-space:nowrap}.hk-titel.an{opacity:1;transform:translate(-50%,0)}.hk-titel em{display:block;font:500 .52em/1.3 var(--schrift-text,inherit);letter-spacing:0;text-transform:none}
-.els-karte,.els-ort{display:none!important}
+.els-karte,.els-ort{display:none!important}.em-finger .hk-mon small{display:none}
 .hk-rand{position:absolute;inset:0;box-shadow:inset 0 0 9em #b5392b;opacity:0;transition:opacity .15s}
 @keyframes hkr{0%{transform:scale(.3) translateY(.5em);opacity:0}16%{transform:scale(1.18);opacity:1}28%{transform:scale(1)}72%{opacity:1}100%{transform:translateY(-1.5em);opacity:0}}
 @media (max-width:900px){.hk-mon,.hk-zust{width:12em}.hk-zust{bottom:20em}}`;

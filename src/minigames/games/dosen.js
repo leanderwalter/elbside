@@ -34,7 +34,7 @@ export default {
   desc: { de: 'Detlef baut die Stadt aus Konservendosen nach, du wirfst sie um. Hauptgewinn ist ein Plüschschwan. Bisher hat ihn keiner gewonnen, sagt Detlef. Stolz.' },
   how: [{ keys: 'Maus · Stick · WASD', de: 'Zielen: Das Kreuz ist der Einschlag' }, { keys: 'Maus links · Leertaste', de: 'Halten = Kraft. Viel Kraft rumst mehr, streut aber' }, { keys: 'Kunstwurf', de: 'Bande und Brezel geben Bonus, Glocke verdoppelt den nächsten Ball' }, { keys: 'Roter Ballon', de: 'Detlefs Wette: ein dicker Ball, alles dreifach. Bleibt was stehen, ist die Serie weg' }],
   place: { x: B0.x, z: B0.z + 1.5, heading: 0 }, radius: 3, hour: 20.3, weather: 'clear',
-  score: { unit: { de: 'Punkte' }, better: 'high', medals: [4600, 13000, 21000] },
+  score: { unit: { de: 'Punkte' }, better: 'high', medals: [5000, 13000, 22500] },
 
   async load(g) {
     const s = g.s, { ctx } = g, w = g.world; let y = -1e9; for (const x of [-2.6, 0, 2.6]) for (const z of [0, -2.4, -4.8]) y = Math.max(y, w.height(B0.x + x, B0.z + z)); g.root.position.set(B0.x, y, B0.z); s.y0 = y; s.fov = ctx.camera.fov; s.dach = ctx.innen?.add({ x: B0.x, z: B0.z - 1.8, w: 7.4, d: 9, y0: y - 1, y1: y + 3.25, offen: true }); // unter dem Budendach bleibt es trocken und schneefrei

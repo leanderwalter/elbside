@@ -8,7 +8,7 @@ export const zk = (i, j) => (i + 512) * 1024 + j + 512;
 /** Abstand vom Rand: Laternen, Möbel neben Wegen, Zaunfelder. In OHNE_HAUS [x, z, r] hat das Wahrzeichen eigene Wartehallen */
 const LAMPE = rand(.25, .25), DAZU = rand(0, .1), NEBEN = rand(.35, .43, .35), ZAUN = rand(.3, .4, .1), OHNE_HAUS = [[1254, -243, 42]]; // Busbahnhof (landmarks/lib-osten-zelt.js)
 /** Plätze fürs Wartehaus: [Meter entlang, Meter hinter dem Bord], das nächste zuerst */
-const HAUSPLATZ = [0, 2.4, -2.4, 5, -5, 8, -8].flatMap((u) => [2, 2.6, 3.4, 4.2, 5, 5.8, 6.6].map((o) => [u, o])).sort((a, b) => Math.abs(a[0]) * .6 + Math.abs(a[1] - 2.6) - Math.abs(b[0]) * .6 - Math.abs(b[1] - 2.6));
+const HAUSPLATZ = [0, 2.4, -2.4, 5, -5].flatMap((u) => [2, 2.6, 3.4, 4.2, 5, 5.8, 6.6].map((o) => [u, o])).sort((a, b) => Math.abs(a[0]) * .6 + Math.abs(a[1] - 2.6) - Math.abs(b[0]) * .6 - Math.abs(b[1] - 2.6));
 /** Standfläche [quer, längs] einer Vorlage */
 const flaeche = (t) => { if (FLAECHE[t]) return FLAECHE[t]; const q = TYPEN[t]?.fest ?? TYPEN[t]?.stoss; return q ? q.r ? [q.r * 2, q.r * 2] : [q.w, q.d] : null; }, FLAECHE = { eimerPfahl: [.4, .4], buegel: [2.8, 1.8], tor: [5.2, 1.3], schranke: [1.5, .5], wartehaus: [4.3, 1.55] };
 const PI = Math.PI, B = 8, bk = (x, z) => (Math.floor(x / B) + 2048) * 4096 + Math.floor(z / B) + 2048;
@@ -59,8 +59,8 @@ export class Planer {
   frei(x, z, r, o = {}) {
     const w = this.w; for (const m of this.masken) if ((m.x - x) ** 2 + (m.z - z) ** 2 < (m.r + r) ** 2) return false;
     if (!o.dicht) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const b of this.belegt.get(bk(x + i * B, z + j * B)) ?? []) if ((b[0] - x) ** 2 + (b[1] - z) ** 2 < (b[2] + r) ** 2) return false;
-    let bad = false; w.roads.nearest(x, z, 14, (e) => { if (bad || unten(e)) return false; const q = abst(e.p, x, z); if (e.c <= 4 || e.c === 6 ? q < e.w / 2 + r + (o.rand ?? .15) : e.c === 5 ? q < (o.gasse ?? 2.4) + r && !(o.tisch && e.w <= 6.2 && q + e.w / 2 - r >= 2.6 && this.tischseite(e, x, z)) : q < e.w / 2 + (o.weg ? Math.min(r * .4, .3) : r * (o.tisch ? 1.1 : r < 1.2 ? .85 : r > 5 ? .95 : .7))) bad = true; return false; }); if (bad) return false;
-    if (o.weg && o.fl && ragt(w, x, z, o.rot ?? 0, ...o.fl, DAZU)) return false; if (tuerNah(x, z, o.tisch ? 1.9 : Math.min(1.5, r * .7 + .75)) || r > .4 && (o.fl ? stammNah(this.ctx.vegetation, x, z, o.rot ?? 0, ...o.fl) : stammNah(this.ctx.vegetation, x, z, 0, 0, 0, r * .8))) return false;
+    let bad = false; w.roads.nearest(x, z, 14, (e) => { if (bad || unten(e)) return false; const q = abst(e.p, x, z); if (e.c <= 4 || e.c === 6 ? q < e.w / 2 + r + (o.rand ?? .15) : e.c === 5 ? q < (o.gasse ?? 2.4) + r && !(o.tisch && e.w <= 6.2 && q + e.w / 2 - r >= 2.6 && this.tischseite(e, x, z)) : q < e.w / 2 + (o.weg ? Math.min(r * .4, .3) : r * (o.tisch || o.ganz ? 1.15 : r < 1.2 ? .85 : r > 5 ? .95 : .7))) bad = true; return false; }); if (bad) return false;
+    if (o.weg && o.fl && ragt(w, x, z, o.rot ?? 0, ...o.fl, DAZU)) return false; if (tuerNah(x, z, o.tisch ? 1.9 : Math.min(1.5, r * .7 + .75)) || o.fl && tuerNah(x, z, .75, o.rot ?? 0, ...o.fl) || r > .4 && (o.fl ? stammNah(this.ctx.vegetation, x, z, o.rot ?? 0, ...o.fl) : stammNah(this.ctx.vegetation, x, z, 0, 0, 0, r * .8))) return false;
     const c = w.classAt(x, z); if (c === 8 || c === 12 || w.waterLevel(x, z) != null) return false;
     if (this.bachAbst(x, z, r + .75)) return false; if (this._xnah(x, z, r + (o.haus ?? .1))) return false; const y = w.height(x, z); if (w.collideCircle(x, z, r + (o.haus ?? .1), y + .25, 1.8, .2).hit) return false;
     if (r > .5 && !o.schief) { const d = r * .8; if (Math.max(Math.abs(w.height(x + d, z) - w.height(x - d, z)), Math.abs(w.height(x, z + d) - w.height(x, z - d))) > d * .55) return false; }
@@ -152,7 +152,7 @@ export class Planer {
   }
   _playground(p, Z) {
     const S = p.s ?? [16, 14], r = p.r ?? 0, kl = Math.min(1, Math.max(.45, Math.min(S[0], S[1]) / 17)), c = Math.cos(r), s = Math.sin(r), at = (u, v) => [p.x + c * u - s * v, p.z - s * u - c * v];
-    for (const [t, u, v, a, rr] of [['spielturm', 0, 0, .3, 2.6], ['schaukel', -7.2, 1.5, PI / 2, 2.5], ['sandkasten', 6.2, 3.8, .1, 2.2], ['wippe', 4.8, -4.2, .8, 1.5], ['federschwan', 1.4, 5.6, 2.4, .8], ['federschwan', -1.4, 6.0, 3.6, .8], ['kuppel', -5.6, -6.4, 0, 2.0]]) { const [x, z] = at(u * kl, v * kl); const q = this.such(x, z, rr * .85, 5); if (q) this.setz(t, q.x, q.z, r + a, { r: rr }); }
+    for (const [t, u, v, a, rr] of [['spielturm', 0, 0, .3, 2.6], ['schaukel', -7.2, 1.5, PI / 2, 2.5], ['sandkasten', 6.2, 3.8, .1, 2.2], ['wippe', 4.8, -4.2, .8, 1.5], ['federschwan', 1.4, 5.6, 2.4, .8], ['federschwan', -1.4, 6.0, 3.6, .8], ['kuppel', -5.6, -6.4, 0, 2.0]]) { const [x, z] = at(u * kl, v * kl); const q = this.such(x, z, rr * .85, 5, { ganz: 1 }); if (q) this.setz(t, q.x, q.z, r + a, { r: rr }); }
     for (const [u, v, a] of [[10.5, -1, -PI / 2], [-1, -9.6, 0], [3, 9.6, PI]]) { const [x, z] = at(u * Math.max(.7, kl), v * Math.max(.7, kl)); if (this.wenn('bank', x, z, r + a + PI, .9)) Z.sitze.push({ x, y: this.boden(x, z), z, r: r + a + PI }); }
   }
   _pitch(p) { if (!p.s || p.s[0] < 15 || p.t && !/soccer|multi|^$/.test(p.t)) return; const L = p.s[0] / 2 - Math.min(3, p.s[0] * .06), s = p.s[0] > 85 ? 1.42 : p.s[0] > 38 ? 1 : .62, f = [-Math.sin(p.r), -Math.cos(p.r)]; for (const g of [1, -1]) { const x = p.x + f[0] * L * g, z = p.z + f[1] * L * g; if (this.frei(x, z, 1.4, { weg: 1, dicht: 1, rot: p.r, fl: [5.2 * s, 1.3 * s] })) this.setz('tor', x, z, g > 0 ? p.r + PI : p.r, { r: 2, s }); } }

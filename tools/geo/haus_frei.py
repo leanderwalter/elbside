@@ -12,7 +12,7 @@ Ein zweiter Lauf ändert nichts mehr. Kontrolle: fahrbahn_pruefen.py --breit
 8. loecher   Einzelne Rasterpunkte, die mehr als 0,9 m unter allen acht Nachbarn liegen, werden aufgefüllt.
 9. stege     Einzelne Stege reichen bis aufs Ufer.
 Kanten behalten ihre Nummer; geteilte Kanten behalten den vorderen Teil, der Rest hängt hinten an."""
-import argparse, json, math, os, shutil, sys, time
+import argparse, heapq, json, math, os, shutil, sys, time
 import numpy as np, shapely
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
@@ -26,12 +26,15 @@ rund = lambda P: [round(float(v), 1) for a in P for v in a]
 linie = lambda e: LineString(np.reshape(e["p"], (-1, 2)))
 
 
-def grundriss(b, ox, oz, p=None): return max((q for q in shapely.get_parts(shapely.make_valid(Polygon(FP.ring(p or b["p"], ox, oz, .1)))) if q.geom_type == "Polygon"), key=lambda q: q.area)
+def grundriss(b, ox, oz, p=None): return max((q for q in shapely.get_parts(shapely.make_valid(Polygon(FP.ring(p or b["p"], ox, oz, .1)))) if q.geom_type == "Polygon"), key=lambda q: q.area, default=Polygon())
 
 
 def waende(H):
     """[(Fläche, Hausnummer)] aller Grundrisse, bei Durchfahrten nur die Körper daneben"""
-    return [(grundriss(b, ox, oz, p), i) for i, (b, ox, oz, _) in H.items() if not b.get("x") for p in (b["u"]["c"] if b.get("u") else [b["p"]]) if len(p) > 5]
+    L = [(grundriss(b, ox, oz, p), i) for i, (b, ox, oz, _) in H.items() if not b.get("x") for p in (b["u"]["c"] if b.get("u") else [b["p"]]) if len(p) > 5]; return [w for w in L if not w[0].is_empty]
+
+
+BAUM = lambda ein: STRtree(shapely.points(np.fromfile(f"{ein}/trees.bin", "<i2").reshape(-1, 4)[:, :2] / 5.)) if os.path.exists(f"{ein}/trees.bin") else STRtree([])      # Lage aller Bäume (Meter * 5)
 
 
 class Netz:
@@ -127,22 +130,32 @@ def breite(R, G, H, info):
     info(f"Breite: {n} Kanten schmaler, {geh} ohne Gehweg an der Wand")
 
 
-def ende(R, G, H, RL, W, info):
+def ende(R, G, H, RL, W, TT, info):
     """Sackgassen dicht vor einem anderen Weg verbinden"""
     net = Netz(R); E = R["edges"]; PW = [p for p, _ in waende(H)]; TW = STRtree(PW); L = [linie(e) for e in E]; TL = STRtree(L); GL = [LineString(np.reshape(l["p"], (-1, 3))[:, [0, 2]]) for l in RL["lines"] if len(l["p"]) > 5]; TG = STRtree(GL); B = [shapely.make_valid(Polygon(FP.ring(b["o"]))) for b in W["bodies"] if len(b["o"]) > 5]; TB = STRtree(B); neu = []
+    LL = [l.length for l in L]
+    def umweg(kn, grenze=90):
+        """Wegstrecken im Netz ab kn, bis grenze m"""
+        d, S = {}, [(0., kn)]
+        while S:
+            s, k = heapq.heappop(S)
+            if k in d or s > grenze: continue
+            d[k] = s
+            for i, _ in net.an[k]: E[i]["c"] <= 9 and heapq.heappush(S, (s + LL[i], E[i]["b"] if E[i]["a"] == k else E[i]["a"]))
+        return lambda j, s: min(d.get(E[j]["a"], 999) + s, d.get(E[j]["b"], 999) + LL[j] - s)
     for kn, l in list(net.an.items()):
         l = [v for v in l if E[v[0]]["c"] <= 9]
         if len(l) != 1 or not 3 <= E[l[0][0]]["c"] <= 6 or E[l[0][0]].get("br") or E[l[0][0]].get("tu"): continue
         i, v = l[0]; p = Point(R["nodes"][2 * kn:2 * kn + 2]); k = FP.Kante(i, E[i])
-        if k.L < 12 or not (-5100 < p.x < 5100 and -4080 < p.y < 3570): continue
-        best = None
+        if k.L < (35 if E[i]["c"] == 6 else 12) or not (-5100 < p.x < 5100 and -4080 < p.y < 3570): continue
+        best = None; weit = umweg(kn); r = np.array([p.x, p.y]) - k.lage(np.array([k.L - 3 if v else 3.]))[0][0]
         for j in TL.query(p.buffer(12)):
             e = E[j]
-            if j == i or e["c"] > 9 or e.get("br") or e.get("tu"): continue
+            if j == i or not 3 <= e["c"] <= 9 or e.get("br") or e.get("tu"): continue
             s = L[j].project(p); q = L[j].interpolate(s); d = p.distance(q)
-            if d > 12 or d < .5 or best and d >= best[0]: continue
+            if d > 12 or d < .5 or best and d >= best[0] or weit(j, s) < 80 or (q.x - p.x) * r[0] + (q.y - p.y) * r[1] < -.2 * d * np.hypot(*r): continue        # nur wo es wirklich einen Umweg spart und nicht zurückführt
             z = LineString([p, q]); y0, y1 = float(G(p.x, p.y)), float(G(q.x, q.y))
-            if abs(y1 - y0) > .18 * d + .1 or len(TW.query(z.buffer(1.5), predicate="intersects")) or len(TG.query(z.buffer(1), predicate="intersects")) or len(TB.query(z, predicate="intersects")): continue
+            if abs(y1 - y0) > .18 * d + .1 or len(TW.query(z.buffer(1.5), predicate="intersects")) or len(TG.query(z.buffer(1), predicate="intersects")) or len(TB.query(z, predicate="intersects")) or len(TT.query(z.buffer(1.4), predicate="intersects")): continue
             best = (d, int(j), float(s))
         if best: neu.append((kn, i, *best))
     fertig = set(); n = 0
@@ -153,9 +166,9 @@ def ende(R, G, H, RL, W, info):
     info(f"Enden: {n} Verbindungen, jetzt {len(E)} Kanten")
 
 
-def hoefe(R, G, H, info):
+def hoefe(R, G, H, TT, info):
     """Blockhöfe ohne Zugang: kürzeste Durchfahrt durch ein Haus zur nächsten Straße"""
-    net = Netz(R); E = R["edges"]; W = [(grundriss(b, ox, oz), i) for i, (b, ox, oz, _) in H.items() if not b.get("x") or b["k"] != 7]; P = [p for p, _ in W]; T = STRtree(P); offen = unary_union([grundriss(H[i][0], H[i][1], H[i][2], r) for _, i in W if H[i][0].get("u") for r in H[i][0]["u"]["r"]]); U = unary_union([p.buffer(.38, join_style="mitre", quad_segs=1) for p in P]).difference(offen.buffer(.2)); LS = [linie(e) for e in E]; TS = STRtree(LS); n = 0
+    net = Netz(R); E = R["edges"]; W = [w for w in ((grundriss(b, ox, oz), i) for i, (b, ox, oz, _) in H.items() if not b.get("x") or b["k"] != 7) if not w[0].is_empty]; P = [p for p, _ in W]; T = STRtree(P); offen = unary_union([grundriss(H[i][0], H[i][1], H[i][2], r) for _, i in W if H[i][0].get("u") for r in H[i][0]["u"]["r"]]); U = unary_union([p.buffer(.38, join_style="mitre", quad_segs=1) for p in P]).difference(offen.buffer(.2)); LS = [linie(e) for e in E]; TS = STRtree(LS); n = 0
     for C in shapely.get_parts(U):
         for r in C.interiors:
             hof = Polygon(r)
@@ -191,7 +204,7 @@ def hoefe(R, G, H, info):
                         for s in TS.query(Point(v).buffer(22)):
                             if E[s]["c"] > 5 or E[s].get("br") or E[s].get("tu"): continue
                             m = LS[s].interpolate(LS[s].project(Point(v))); d = m.distance(Point(v))
-                            if d > 22 or (np.array([m.x, m.y]) - v) @ nn > -.7 * d or len(T.query(LineString([m, v]).buffer(1.5, cap_style="flat"), predicate="intersects")): continue
+                            if d > 22 or (np.array([m.x, m.y]) - v) @ nn > -.7 * d or len(T.query(LineString([m, v]).buffer(1.5, cap_style="flat"), predicate="intersects")) or len(TT.query(LineString([m, z]).buffer(2), predicate="intersects")): continue
                             wert = t + d * .6 + abs(u - l / 2) * .1
                             if best is None or wert < best[0]: best = (wert, i, int(s), v, z, t, d)
             c = hof.centroid
@@ -250,8 +263,8 @@ def main():
     if "achsen" in nur: achsen(R, G, H, info); info(f"[{time.time() - t0:.0f} s]")
     if "breite" in nur: breite(R, G, H, info)
     if "stege" in nur: stege(R, G, info)
-    if "ende" in nur: ende(R, G, H, RL, W, info); info(f"[{time.time() - t0:.0f} s]")
-    if "hoefe" in nur and hoefe(R, G, H, info): FF.durchfahrten(R, G, H, lambda *t: None)
+    if "ende" in nur: ende(R, G, H, RL, W, BAUM(a.ein), info); info(f"[{time.time() - t0:.0f} s]")
+    if "hoefe" in nur and hoefe(R, G, H, BAUM(a.ein), info): FF.durchfahrten(R, G, H, lambda *t: None)
     if "daecher" in nur: daecher(ix, G, info)
     if "loecher" in nur: loecher(G, W, info)
     if a.probe: info(f"Probe, nichts geschrieben, {time.time() - t0:.0f} s"); return

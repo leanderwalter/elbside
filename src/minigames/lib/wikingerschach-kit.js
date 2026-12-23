@@ -83,16 +83,16 @@ export function makeKit(g, extra = '') {
 
   // --- Arm der Spielfigur (hängt an der Kamera): {arm, fist}. Ursprung = Schulter, Faust bei y -0.67; in der Faust liegt der Griff entlang z ---
   K.arm = (color, rad = .036) => {
-    const arm = new THREE.Group(), fist = new THREE.Group(), F = (geo) => { const q = geo.index ? geo.toNonIndexed() : geo; for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k); return q; }, join = (l) => mergeGeometries(l.map(F)), T = rad + .009, skin = mat('skin');
+    const arm = new THREE.Group(), fist = new THREE.Group(), F = (geo) => { const q = geo.index ? geo.toNonIndexed() : geo; for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k); return q; }, join = (l) => mergeGeometries(l.map(F)), T = rad + .009, skin = mat('skin', { dry: true });
     const fing = [new RoundedBoxGeometry(.066, .026, .082, 3, .0125).rotateZ(-.18).translate(.004, T + .006, .004)]; for (let i = 0; i < 4; i++) { const q = .0102 - Math.abs(i - 1.3) * .0005; fing.push(new THREE.TorusGeometry(T, q, 8, 16, 3.9).rotateZ(2.35).translate(0, 0, -.031 + i * .0208), new THREE.SphereGeometry(q * 1.18, 8, 6).translate(-T * .7, T * .72, -.031 + i * .0208)); } fing.push(new THREE.TorusGeometry(T + .003, .0112, 8, 12, 1.9).rotateZ(-.75).rotateX(-.3).translate(0, .003, -.044)); // Handrücken, vier Finger mit Knöcheln, Daumen
-    const hand = new THREE.Mesh(join(fing), skin), low = new THREE.Mesh(join([new THREE.CylinderGeometry(.052, .031, .36, 16, 1).translate(0, -.42, 0), new THREE.SphereGeometry(.0325, 12, 10).translate(0, -.602, 0)]), skin), sleeve = new THREE.Mesh(join([new THREE.CylinderGeometry(.088, .068, .26, 18).translate(0, -.15, 0), new THREE.TorusGeometry(.066, .008, 6, 20).rotateX(Math.PI / 2).translate(0, -.278, 0)]), mat('fabric', { color }));
+    const hand = new THREE.Mesh(join(fing), skin), low = new THREE.Mesh(join([new THREE.CylinderGeometry(.052, .031, .36, 16, 1).translate(0, -.42, 0), new THREE.SphereGeometry(.0325, 12, 10).translate(0, -.602, 0)]), skin), sleeve = new THREE.Mesh(join([new THREE.CylinderGeometry(.088, .068, .26, 18).translate(0, -.15, 0), new THREE.TorusGeometry(.066, .008, 6, 20).rotateX(Math.PI / 2).translate(0, -.278, 0)]), mat('fabric', { color, dry: true }));
     fist.position.set(-.012, -.655 - rad * .4, -.012); fist.rotation.x = -.85; fist.add(hand); arm.add(low, sleeve, fist); arm.visible = false; ctx.camera.add(arm); g.off.push(() => { arm.removeFromParent(); for (const m of [hand, low, sleeve]) m.geometry.dispose(); }); return { arm, fist };
   };
 
   // --- Leinwand-Textur ---
   K.canvas = (w, h, draw, { srgb = true, repeat } = {}) => { const e = document.createElement('canvas'); e.width = w; e.height = h; draw(e.getContext('2d'), w, h); const x = new THREE.CanvasTexture(e); if (srgb) x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 8; if (repeat) { x.wrapS = x.wrapT = THREE.RepeatWrapping; x.repeat.set(...repeat); } g.off.push(() => x.dispose()); return x; };
-  /** eigenes Material, wird am Ende entsorgt */
-  K.mat = (o, C = THREE.MeshStandardMaterial) => { const m = new C(o); g.off.push(() => m.dispose()); return m; };
+  /** eigenes Material, wird am Ende entsorgt. trocken: im Winter bleibt kein Schnee darauf liegen (alles, was fliegt, rollt oder kippt) */
+  K.mat = ({ trocken, ...o }, C = THREE.MeshStandardMaterial) => { const m = new C(o); if (trocken) m.defines = { ...m.defines, TROCKEN: '' }; g.off.push(() => m.dispose()); return m; };
 
   // --- Kraftbogen unten: K.gauge.set({p, marks:[{p, icon, on}], label}), K.gauge.show(bool) ---
   K.gauge = (() => {

@@ -16,7 +16,7 @@ const { min, max, hypot, cos, sin } = Math, glatt = (a, b, v) => { const t = max
 
 export default {
   id: 'weihnachtsstadt', an: false, licht: 0, orte: new Map(),
-  init(ctx) { this.ctx = ctx; this.schwalbe = new SchwalbenSchmuck(ctx); this.pos = new THREE.Vector3(); ctx.bus.on('edition', () => this._wechsel()); ctx.bus.once('ready', () => { this.bereitet = true; this._wechsel(); }); if (ctx.edition?.winter) this._auf(); },
+  init(ctx) { this.ctx = ctx; this.schwalbe = new SchwalbenSchmuck(ctx); this.pos = new THREE.Vector3(); ctx.bus.on('edition', () => this._wechsel()); ctx.bus.on('save:reset', () => { if (this.streu) this.streu.n = 0; if (this.rodel) this.rodel.best = null; }); ctx.bus.once('ready', () => { this.bereitet = true; this._wechsel(); }); if (ctx.edition?.winter) this._auf(); },
   bereit(id) { return !!this.orte.get(id)?.fertig; },
   _wechsel() { const w = !!this.ctx.edition?.winter; if (w && !this.an) this._auf(); else if (!w && this.an) this._zu(); if (this.bereitet) { this.schwalbe.anlegen(); this.schwalbe.huete(); } },
 
@@ -33,9 +33,9 @@ export default {
   _helfer(e) {
     const { ctx } = this, w = ctx.world, D = new THREE.Vector3(), O = new THREE.Vector3(), boden = (x, z) => { const h = w.height(x, z), r = ctx.roads?.height?.(x, z) ?? 0; return r > 0 && r < .5 ? h + r : w.ground(x, z, h + .3, .5).y; };
     const leer = (x, z, r) => { const y = w.height(x, z); for (const c of w.near(x, z, r + .1)) { if (c.y1 < y + .3 || c.y0 > y + 2 || c.walkable && c.y1 < y + .5) continue; if (c.type === 'circle') { if (hypot(c.x - x, c.z - z) < c.r + r) return false; } else { const p = c.pts; let drin = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) { const ex = p[i] - p[j], ez = p[i + 1] - p[j + 1], t = max(0, min(1, ((x - p[j]) * ex + (z - p[j + 1]) * ez) / (ex * ex + ez * ez || 1))); if (hypot(p[j] + ex * t - x, p[j + 1] + ez * t - z) < r) return false; if ((p[i + 1] > z) !== (p[j + 1] > z) && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) drin = !drin; } if (drin) return false; } } return true; };
-    return { ctx, system: this, boden, leer,
+    return { ctx, system: this, boden, leer, weg: (f) => { if (typeof f === 'function') e.weg.push(f); },
       koerper: (c) => { w.addCollider(c); e.weg.push(() => w.removeCollider(c)); return c; }, tun: (it) => { const f = ctx.interact?.add?.(it) ?? (() => {}); e.weg.push(f); return f; },
-      frei(x, z, r) { if (leer(x, z, r)) return [x, z]; for (let d = .6; d < 9; d += .6) for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + d, X = x + cos(a) * d, Z = z + sin(a) * d; if (leer(X, Z, r)) return [X, Z]; } return [x, z]; },
+      frei(x, z, r) { const gut = (X, Z) => { if (!leer(X, Z, r)) return false; const q = w.roads.nearest(X, Z, 14, (k) => k.c <= 6 && !k.tu); return !q || q.dist > q.edge.w / 2 + min(r, 1.6); }; if (gut(x, z)) return [x, z]; for (let d = .6; d < 9; d += .6) for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + d, X = x + cos(a) * d, Z = z + sin(a) * d; if (gut(X, Z)) return [X, Z]; } return [x, z]; },
       spanne(x, z, h, y, hoehen = [7.1, 6.3, 5.5, 4.9], weit = 18) { const nx = cos(h), nz = -sin(h); for (const H of hoehen) { const t = [-1, 1].map((q) => { const k = w.raycast(O.set(x, y + H, z), D.set(nx * q, 0, nz * q), weit, { noTerrain: true }); return k && k.dist > 1.8 && !['tree', 'post', 'furniture'].includes(k.kind) ? [k.x + nx * q * .04, y + H, k.z + nz * q * .04] : null; }); if (t[0] && t[1]) return t; } return null; },
     };
   },

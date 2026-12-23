@@ -13,7 +13,7 @@ const smin = (a, b, k) => { const h = k - abs(a - b); return (a < b ? a : b) - (
 const ell = (x, y, z, cx, cy, cz, rx, ry, rz) => { x = (x - cx) / rx; y = (y - cy) / ry; z = (z - cz) / rz; const a = sqrt(x * x + y * y + z * z); if (a < 1e-5) return -min(rx, ry, rz); x /= rx; y /= ry; z /= rz; return a * (a - 1) / sqrt(x * x + y * y + z * z); };
 const kap = (x, y, z, ax, ay, az, bx, by, bz, ra, rb) => { const ux = bx - ax, uy = by - ay, uz = bz - az; x -= ax; y -= ay; z -= az; const t = sat((x * ux + y * uy + z * uz) / (ux * ux + uy * uy + uz * uz)); x -= ux * t; y -= uy * t; z -= uz * t; return sqrt(x * x + y * y + z * z) - ra - (rb - ra) * t; };
 /** Strahl von außen nach innen bis zur Oberfläche: Abstand r vom Ursprung */
-const treffer = (f, ox, oy, oz, dx, dy, dz, r) => { const l = sqrt(dx * dx + dy * dy + dz * dz), e = r * 2e-5; for (let i = 0; i < 26; i++) { const d = f(ox + dx * r, oy + dy * r, oz + dz * r); r -= d * .88 / l; if (abs(d) < e) break; if (r < 0) return 0; } return r; };
+const treffer = (f, ox, oy, oz, dx, dy, dz, r) => { const l = sqrt(dx * dx + dy * dy + dz * dz), e = r * 1.5e-4; for (let i = 0; i < 26; i++) { const d = f(ox + dx * r, oy + dy * r, oz + dz * r); r -= d * .88 / l; if (abs(d) < e) break; if (r < 0) return 0; } return r; };
 /** A-Haltung: Abspreizung von Arm und Bein (rad) */
 const ARM = .62, BEIN = .06, CA = cos(ARM), SA = sin(ARM), CB = cos(BEIN), SB = sin(BEIN), SY = 1.348, HX = .086, HY = .88, AZ = .005;
 // --- Maße --- Kopf in mm: X zur Seite, Y über der Augenhöhe, F nach vorn ab der Ohrachse
@@ -36,7 +36,7 @@ const BZ = tafel([[-.06, 0], [.2, -.005], [.4, -.005], [.55, .005], [.7, .003], 
 const schulter = (d, x, y, z, o) => { d = smin(d, kap(x, y, z, .055, 1.42, .012, .168, 1.392, .008, .036 + o, .048 + o), .04); return smin(d, kap(x, y, z, 0, 1.51, .034, .135, 1.425, .018, .05 + o, .024 + o), .04); };
 const brust = (d, x, y, z, o) => smin(d, ell(x, y, z, .079, 1.283, -.083, .083, .06, .046 + o), .03);
 const haut0 = (X, Y, F) => { const x = X * 1e-3, y = YE + Y * 1e-3, z = ZE - F * 1e-3; return schulter(ring(T_HAUT, x, y, z), x, y, z, -.012) * 1e3; };
-const shirt = (X, y, z) => { const x = abs(X); let d = brust(schulter(ring(T_SHIRT, x, y, z, 2.35), x, y, z, -.004), x, y, z, .002); if (y < .97) d = smin(d, hose(X, y, z) - .0075, .02); return d - .0034 * ss(1.26, 1, y) * sin(atan2(X, -z) * 7 + 5 * rausch2(X * 9 + 3, y * 5)); };
+const shirt = (X, y, z) => { const x = abs(X); let d = brust(schulter(ring(T_SHIRT, x, y, z, 2.35), x, y, z, -.004), x, y, z, .002); if (y < .97) d = smin(d, hose(X, y, z) - .0075 - (z > 0 ? .009 * gl(X, .055) : 0), .02); return d - .0034 * ss(1.26, 1, y) * sin(atan2(X, -z) * 7 + 5 * rausch2(X * 9 + 3, y * 5)); };
 /** weiche, große Falten der Jacke in m, nach außen positiv */
 const wurf = (X, y, z) => { const w = atan2(X, -z), n = rausch2(X * 8 + z * 5, y * 7 + 9), q = ss(.92, .955, y); return q * (.0055 * ss(1.24, .97, y) * sin(w * 7 + 5 * n) + .0045 * gl(y - .975, .05) * sin(y * 95 + w * 3 + 6 * n) + .0035 * ss(1, 1.2, y) * ss(1.42, 1.3, y) * sin(y * 46 - abs(w) * 5 + 7 * n)); };
 const jackeT = (X, y, z) => { const x = abs(X); let d = brust(schulter(ring(T_JACKE, x, y, z, 2.35), x, y, z, .011), x, y, z, .012); if (y < .97) d = smin(d, hose(X, y, z) - .017, .02); return d - wurf(X, y, z); };
@@ -57,16 +57,16 @@ function kopf(X, Y, F) {
   d = smin(d, ell(x, Y, F, 43.5, -24, 61, 17, 10, 17.5), 16); d = smin(d, kap(x, Y, F, 52, -21, 54, 65, -11, 14, 5.5, 4), 14);
   d = smin(d, kap(x, Y, F, 8, 16, 89.5, 46, 20, 67, 8, 6), 11);
   // Hals: Säule, Kopfwender, Kehlkopf
-  let h = kap(x, Y, F, 0, -70, -9, 0, -250, -18, 53, 64); h = smin(h, kap(x, Y, F, 50, -50, -6, 14, -226, 42, 10, 9), 14); h = smin(h, ell(x, Y, F, 0, -148, 40, 9, 14, 10), 9); d = smin(d, h, mix(12, 34, ss(20, -30, F)));
+  if (Y < 28) { let h = kap(x, Y, F, 0, -70, -9, 0, -250, -18, 53, 64); h = smin(h, kap(x, Y, F, 50, -50, -6, 14, -226, 42, 10, 9), 14); h = smin(h, ell(x, Y, F, 0, -148, 40, 9, 14, 10), 9); d = smin(d, h, mix(12, 34, ss(20, -30, F))); }
   if (Y < -90) { d = smin(d, haut0(x, Y, F), 22); d = smin(d, kap(x, Y, F, 14, -221, 55, 150, -204, 16, 6.5, 7), 11); }
   // Mundhügel, Lippen, Kinnfalte
-  d = smin(d, ell(x, Y, F, 0, -70, 75, 31, 25, 28), 12);
+  d = smin(d, ell(x, Y, F, 0, -70, 75, 31, 25, 28), 12); if (F > 52) {
   d = smin(d, kap(x, Y, F, 3.5, -66.6, 101.5, 24, -70.8, 89, 3.6, 1.4), 3); d = smin(d, kap(x, Y, F, 0, -76.4, 100, 21, -72.8, 90.5, 5, 1.6), 3.5);
   d = smax(d, -kap(x, Y, F, 0, -71.4, 107.4, 27, -71.6, 91.8, 1.5, 1), 1.6); d = smax(d, -ell(x, Y, F, 0, -86.5, 108.5, 17, 5, 7), 7); d = smax(d, -kap(x, Y, F, 0, -53, 109.6, 0, -62, 109, 2.4, 2.4), 3);
   // Augenhöhlen, Lider
   d = smax(d, -ell(x, Y, F, 31, 1, 97, 17, 10.5, 15), 9); d = smin(d, ell(x, Y, F, 31.5, .4, 69.8, 13.9, 13.9, 13.9), 2.5);
   // Nase
-  d = smin(d, kap(x, Y, F, 0, 5, 89, 0, -34, 111, 5.8, 8), 7); d = smin(d, ell(x, Y, F, 0, -38, 113, 9.4, 8.8, 9.6), 4); d = smin(d, ell(x, Y, F, 11.6, -42, 101, 6.2, 7.4, 9.6), 3.6);
+  d = smin(d, kap(x, Y, F, 0, 5, 89, 0, -34, 111, 5.8, 8), 7); d = smin(d, ell(x, Y, F, 0, -38, 113, 9.4, 8.8, 9.6), 4); d = smin(d, ell(x, Y, F, 11.6, -42, 101, 6.2, 7.4, 9.6), 3.6); }
   // weiche Mulden: Wange, Schläfe, Nasolabialfalte
   const m = (cx, cy, cf, w, a) => { const e = ((x - cx) ** 2 + (Y - cy) ** 2 + (F - cf) ** 2) / (w * w); return e < 6 ? a * exp(-e) : 0; };
   return d + m(47, -50, 60, 16, 2.4) + m(66, 24, 60, 19, 2.6) + (F > 60 && Y < -36 && Y > -80 ? 1.1 * gl(kap(x, Y, F, 17.5, -41, 96, 32, -70, 86, 0, 0), 4) : 0);
@@ -96,7 +96,7 @@ const SCHWAN = [zug([[.5, .8], [.43, .84], [.35, .92], [.26, .9], [.22, .8], [.2
 const schwan = (x, y, w) => { let d = 9; for (const l of SCHWAN) d = min(d, strich(l, x, y)); for (const l of WELLE) d = min(d, strich(l, x, y)); return ss(w, w * .45, d); };
 
 function malKopf(p, u, v, x, y, o) {
-  const X = p[0] * 1e3, a = abs(X), Y = (p[1] - YE) * 1e3, F = (ZE - p[2]) * 1e3, z = hash(x, y), im = Y > -75 ? imHaar(X, Y, F) : -99; o.r = .5 - .07 * gl(a, 26) * ss(-20, 40, F); o.h = .05 * (z - .5) + .07 * (rausch2(x * .33, y * .22) - .5); o.d = .5 + .02 * (rausch2(x * .06, y * .06) - .5);
+  const X = p[0] * 1e3, a = abs(X), Y = (p[1] - YE) * 1e3, F = (ZE - p[2]) * 1e3, z = hash(x, y), im = Y > -75 ? imHaar(X, Y, F) : -99; o.r = .5 - .07 * gl(a, 26) * ss(-20, 40, F); o.h = .04 * (z - .5) + .07 * (rausch2(X * .6 + F * .3, Y * .6) - .5); o.d = .5 + .02 * (rausch2(X * .11 + F * .06, Y * .11) - .5);
   if (F > 20 && Y > -12) { for (const [q, t] of [[36, .3], [49, .34], [61, .2]]) o.h -= t * gl(Y - q - 2 * sin(a / 13) - 1.6 * rausch2(X * .05, q), 1.3) * ss(42, 24, a); if (a > 46 && a < 62) o.h -= .3 * furche(rausch2(a * .12, (Y - 2) * .42 + (a - 46) * .1 * Math.sign(Y - 2))) * gl(Y - 1, 9); o.h -= .5 * gl(Y - 7.4 + ((a - 31) / 14) ** 2 * 4.5, 1) * ss(17, 12.5, abs(a - 31.5)); o.d -= .09 * gl(Y - 7 + ((a - 31) / 14) ** 2 * 4.5, 1.4) * ss(17, 12.5, abs(a - 31.5)); for (const e of [1, -1]) { const q = (a - 31.2) / 15; if (abs(q) < 1.08) o.d -= (e > 0 ? .26 : .1) * gl(Y - lid(max(-1, min(1, q)), e) - e * .5, e > 0 ? 1 : .8); } }
   if (F > 55) { o.h -= .45 * gl(kap(a, Y, F, 18, -43, 95, 30, -66, 86, 0, 0), 1.8); const e = ((a - 6.6) / 3.7) ** 2 + ((Y + 48) / 2.6) ** 2 + ((F - 106) / 6.5) ** 2; o.d *= 1 - .75 * ss(1.35, .6, e); const b = Y - 15.8 - 4.6 * sin(min(1, (a - 9) / 38 * 1.32) * 1.57) + 5 * ss(35, 47, a); if (a > 7 && a < 49) { const k = min(1, 1.25 * gl(b, 3.1)) * ss(7, 13, a) * ss(50, 40, a), n = rausch2(x * .95 - y * .5 * (a > 24 ? -1 : 1), y * .55); o.d *= 1 - k * (.5 + .3 * n); o.h += k * .3 * n; o.r = mix(o.r, .75, k); } }
   const lip = F > 80 && a < 26 ? min(kap(a, Y, F, 3, -67, 102, 24, -71, 89, 2.9, .4), kap(a, Y, F, 0, -76, 101, 21, -72.8, 90.5, 4.5, .8)) : 9; if (lip < 1.5) { const k = ss(1.5, -.4, lip); o.h += k * .3 * (rausch2(X * .9, Y * .1) - .5); o.r = mix(o.r, .4, k); o.d -= .05 * k * gl(Y + 72, 2); }
@@ -108,14 +108,16 @@ function malKopf(p, u, v, x, y, o) {
 function malHaar(p, u, v, x, y, o) { const n = rausch2(x * .8, y * .03) * .6 + rausch2(x * .31 + 9, y * .045) * .4, f = ((x * .127) % 1 + 1) % 1; o.h = 1.1 * n + .5 * sin(f * TAU); o.d = .3 + .36 * n; o.r = .5 + .22 * (1 - n); }
 /** Knitterfalten: Netz aus schmalen Rinnen */
 const knitter = (x, y, z, f, a) => a * (furche(rausch3(x * f, y * f * .8, z * f)) * .65 + furche(rausch3(x * f * 2.1 + 5, y * f * 1.7, z * f * 2.1)) * .35);
+/** Naht am Armloch: dort sind Ärmel und Rumpf gleich weit weg */
+const armloch = (o, x, y, z, t) => { const f = (a, b, c) => aermel(a, b, c) - jackeT(a, b, c), e = f(x, y, z); if (abs(e) > .012) return; const q = 1e-3, g = hypot(f(x + q, y, z) - e, f(x, y + q, z) - e, f(x, y, z + q) - e) / q; naht(o, e / max(.35, g) * 1e3 - 1.5, t, 3, .3, 1); };
 function malJacke(p, u, v, x, y, o) {
   const X = p[0], Y = p[1], a = abs(X), w = atan2(X, -p[2]), aw = abs(w), hinten = p[2] > 0; o.r = .46 + .07 * rausch2(x * .2, y * .2); o.h = .1 * ((x + y) % 3 === 0 ? 1 : 0) + .1 * hash(x, y); o.d = .5 + .035 * (rausch2(x * .05, y * .05) - .5);
   if (Y < .922) { const q = sin(w * 118); o.h = .55 * q; o.d = .5 + .07 * q - .1 * ss(.905, .922, Y); o.r = .85; return; } o.d -= .1 * ss(.935, .922, Y);
   o.h -= knitter(X * 1.3, Y, p[2], 9, 2.1) * mix(.55, 1.25, ss(1.14, .97, Y)); o.h += .7 * gl(Y - .945, .022) * sin(w * 44 + 4 * rausch2(w * 6, 1));
-  const s = armS(a, Y), l = armL(a, Y); if (a > .125 && Y > 1.24) naht(o, (s + .028) * 1e3, l * 1e3, 3, .0, .9); naht(o, (aw - 1.62) * 175, Y * 1e3, 2.6, .0, .7); if (hinten) { naht(o, (Y - 1.352 + .012 * cos(w)) * 1e3, w * 180, 3.4, .28, .9); if (a < .2) { const sx = (X + .085) / .17, sy = (Y - 1.135) / .17; if (sx > -.05 && sx < 1.05 && sy > -.02 && sy < 1.02) { const k = schwan(sx, sy, .02); if (k > 0) { o.a = max(o.a, k * (.62 + .38 * hash(x, y))); o.h += k * .5; o.r = mix(o.r, .8, k); } } } } else {
+  if (a > .1 && Y > 1.12) armloch(o, X, Y, p[2], p[2] * 1e3 + Y * 1e3); naht(o, (aw - 1.62) * 175, Y * 1e3, 2.6, .0, .7); if (hinten) { naht(o, (Y - 1.352 + .012 * cos(w)) * 1e3, w * 180, 3.4, .28, .9); if (a < .2) { const sx = (X + .085) / .17, sy = (Y - 1.135) / .17; if (sx > -.05 && sx < 1.05 && sy > -.02 && sy < 1.02) { const k = schwan(sx, sy, .02); if (k > 0) { o.a = max(o.a, k * (.62 + .38 * hash(x, y))); o.h += k * .5; o.r = mix(o.r, .8, k); } } } } else {
     const q = kap(a, Y, 0, .098, 1.09, 0, .138, .985, 0, 0, 0) * 1e3; o.h += .9 * ss(9, 7, q) - 1.6 * gl(q, 1.6); o.d -= .16 * gl(q, 1.5); if (q > 5 && q < 9) o.a = max(o.a, .22 * gl(q - 7, .7) * stich(Y * 280)); naht(o, (a - lies(T_AUF, Y, 0) - .022) * 1e3, Y * 1e3, 3, .0, .55); }
 }
-function malAermel(p, u, v, x, y, o) { const a = abs(p[0]), s = armS(a, p[1]), l = armL(a, p[1]), w = atan2(l, p[2] - AZ); o.r = .46 + .07 * rausch2(x * .2, y * .2); o.h = .1 * ((x + y) % 3 === 0 ? 1 : 0) + .1 * hash(x, y); o.d = .5 + .03 * (rausch2(x * .06, y * .06) - .5); if (s > .304) { const q = sin(w * 46); o.h = .5 * q; o.d = .5 + .07 * q - .1 * ss(.312, .304, s); o.r = .85; return; } o.h -= knitter(l, s * 1.9, p[2], 15, 2.6) * mix(.5, 1.3, ss(.1, .22, s)); o.h += 1.1 * gl(s - .285, .02) * sin(w * 13 + 5 * rausch2(w * 3, 2)); naht(o, (w + 1.5) * 62, s * 1e3, 2.6, .0, .7); naht(o, (s + .02) * 1e3, w * 65, 3, .0, .6); }
+function malAermel(p, u, v, x, y, o) { const a = abs(p[0]), s = armS(a, p[1]), l = armL(a, p[1]), w = atan2(l, p[2] - AZ); o.r = .46 + .07 * rausch2(x * .2, y * .2); o.h = .1 * ((x + y) % 3 === 0 ? 1 : 0) + .1 * hash(x, y); o.d = .5 + .03 * (rausch2(x * .06, y * .06) - .5); if (s > .304) { const q = sin(w * 46); o.h = .5 * q; o.d = .5 + .07 * q - .1 * ss(.312, .304, s); o.r = .85; return; } o.h -= knitter(l, s * 1.9, p[2], 15, 2.6) * mix(.5, 1.3, ss(.1, .22, s)); o.h += 1.1 * gl(s - .285, .02) * sin(w * 13 + 5 * rausch2(w * 3, 2)); naht(o, (w + 1.5) * 62, s * 1e3, 2.6, .0, .7); if (s < .17) armloch(o, p[0], p[1], p[2], w * 65); }
 function malKragen(p, u, v, x, y, o) { o.r = .5; o.h = .1 * hash(x, y) - 1.2 * furche(rausch2(u * 22, v * 3)); o.d = .5; naht(o, (v - .92) * 40, u * 380, 3.4, .22, .3); }
 function malRippe(p, u, v, x, y, o) { const q = sin(x * 1.25); o.h = .35 * q; o.d = .5 + .03 * q; o.r = .9; }
 function malZipp(p, u, v, x, y, o) { o.r = .55; if (u < .46) { o.h = .9 * (y % 4 < 2 ? 1 : 0); o.d = y % 4 < 2 ? .82 : .3; o.r = .3; } else { o.h = .1 * hash(x, y); o.d = .5; } }
@@ -125,7 +127,7 @@ function malHose(p, u, v, x, y, o) {
   o.h -= knitter(l, s * 1.7, p[2], 11, 1.7) * (.45 + gl(s - .4, .09) + .9 * ss(.62, .74, s)); if (!hinten) { const k = furche(rausch2(s * 34 - abs(w) * 3.4, w * .9 + 7)) * gl(s - .06, .07) + .8 * furche(rausch2(s * 40 + abs(w) * 1.2, 3 + w)) * gl(s - .4, .05); o.d += .1 * k; } else o.d += .1 * furche(rausch2(s * 44, w * 1.1 + 2)) * gl(s - .42, .05);
   if (Y < .84) { naht(o, (w - 1.5) * 58, s * 1e3, 3.4, .75, .8); naht(o, (w + 1.62) * 58, s * 1e3, 2.4, .6, .9); o.d += .06 * gl((w - 1.5) * 58, 5); }
   const e = (s - .787) * 1e3; if (e > -8) { o.h += .5 * ss(-2, 1, e); o.a = max(o.a, .85 * gl(e, .9) * stich(w * 16)); o.d += .09 * ss(8, 14, e) - .06 * gl(e + 2, 2); }
-  if (hinten) { const q = max(abs(a - .078) - .064, abs(Y - .905) - .09 + abs(a - .078) * .3) * 1e3; o.h += .9 * ss(1, -1, q); for (const g of [-3, -8]) o.a = max(o.a, .8 * gl(q - g, .8) * stich((a + Y) * 280)); o.d += .05 * gl(q, 2); naht(o, a * 1e3 * 1.2, Y * 1e3, 3, .7, .8); } else { naht(o, (a - .006) * 1e3 * (Y > .82 ? 1 : 9), Y * 1e3, 3, .6, .7); const q = (hypot(a - .165, (Y - .955) * .8) - .078) * 1e3; o.h += .6 * ss(1, -1, q); for (const g of [2.5, 7]) o.a = max(o.a, .75 * gl(q - g, .8) * stich(Y * 280)); }
+  if (hinten) { const q = max(abs(a - .08) - .06, abs(Y - .895) - .1 + abs(a - .08) * .3) * 1e3; o.h += .9 * ss(1, -1, q); for (const g of [-3, -8]) o.a = max(o.a, .8 * gl(q - g, .8) * stich((a + Y) * 280)); o.d += .05 * gl(q, 2); naht(o, a * 1e3 * 1.2, Y * 1e3, 3, .7, .8); } else { naht(o, (a - .006) * 1e3 * (Y > .82 ? 1 : 9), Y * 1e3, 3, .6, .7); const q = (hypot(a - .165, (Y - .955) * .8) - .078) * 1e3; o.h += .6 * ss(1, -1, q); for (const g of [2.5, 7]) o.a = max(o.a, .75 * gl(q - g, .8) * stich(Y * 280)); }
 }
 function malArm(p, x, y, o, bild) {
   const s = SY - p[1], w = atan2(p[2] - AZ, abs(p[0]) - SH), z = hash(x, y); o.r = .5; o.h = .09 * (z - .5) + .1 * (rausch2(x * .3, y * .3) - .5); o.d = .5 + .025 * (rausch2(x * .07, y * .07) - .5);
@@ -141,6 +143,7 @@ function malUhr(p, u, v, x, y, o) { o.r = .26; o.d = .5; const t = v > .4 ? (v -
 function malSchuh(p, u, v, x, y, o) {
   const X = p[0] - HX - .004, Y = p[1], Z = p[2]; o.r = .52; o.h = .12 * (rausch2(x * .4, y * .4) - .5) - .7 * furche(rausch2(Z * 60, X * 34 + Y * 20)) * gl(Z + .085, .025); o.d = .5 + .02 * (rausch2(x * .1, y * .1) - .5);
   const g = (Y - .052 - (Z + .2) * .1) * 1e3; if (Z < -.125) naht(o, max(g, (Z + .135) * 1e3), X * 1e3, 2, .0, .8); if (Z < -.14 && Y > .05 && (x % 7 < 2) && (y % 7 < 2)) { o.d -= .2; o.h -= .6; } naht(o, max(.05 - Y, .045 - Z) * 1e3, (Y + Z) * 1e3, 2, .0, .7);
+  if (Z > .046 && Y > .046) { const k = ss(.046, .0475, Z) * ss(.046, .0475, Y); o.d *= 1 - .52 * k; o.r = mix(o.r, .85, k); }
   const b = abs(X) - .024 - (Z + .11) * .1; if (Z > -.115 && Z < -.02 && Y > .045) { naht(o, b * 1e3, Z * 1e3, 2.2, .0, .8); if (b > .003 && b < .008 && abs(((Z + .042) / .0145) % 1 + .5) < .16) o.d = .2; }
   if (abs(X) > .025) { const q = (Y - .044 - .008 * sin((Z + .02) * 62)) * 1e3; if (Z > -.1 && Z < .042) { const k = ss(5, 4.2, abs(q)) * ss(-.1, -.07, Z) * ss(.042, .036, Z); o.a = max(o.a, k); o.h += .5 * k; } }
 }

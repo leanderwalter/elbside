@@ -146,7 +146,7 @@ vec3 fahne( vec3 p ) { float st = clamp( length( uW ) / 6., .06, 1. ), u = p.x *
     const zeig = (an) => { stand.visible = an; for (const c of eckK) { c.fest ??= !!c.walkable; c.ghost = !an; c.walkable = an && c.fest; } }; ctx.landmarks?.beiSpiel?.((id) => id === 'broetchen', (weg) => zeig(!weg));
 
     // Marktstände und Bänke der Stadtmöbel hier freihalten
-    const frei = () => { try { for (const [x, z, r] of [[KA.x, KA.z + 3, 5.5], [...LU, 5.6], [...ME, 5.6], [...MO, 1.6]]) ctx.furniture.clear(x, z, r); } catch (e) { console.warn('[markt] Möbel', e); } }; if (ctx.furniture?.p) frei(); else ctx.bus?.once?.('ready', () => ctx.furniture?.p && frei());
+    const frei = () => { try { ctx.furniture.frei([[KA.x, KA.z + 3, 5.5], [...LU, 5.6], [...ME, 5.6], [...MO, 1.6]].map(([x, z, r]) => ({ x, z, r })), true); /* true: gilt nicht für den Weihnachtsmarkt, der hält selbst Abstand */ } catch (e) { console.warn('[markt] Möbel', e); } }; if (ctx.furniture?.p) frei(); else ctx.bus?.once?.('ready', () => ctx.furniture?.p && frei());
 
     // --- Aktionen ---
     const info = (p, r, label, name, text) => ctx.interact?.add?.({ x: p[0], z: p[1], y: H(...p), r, key: 'use', label: { de: label }, action: () => ctx.ui.dialog?.({ name: { de: name }, text: { de: text }, options: [{ label: { de: 'Aha.' } }] }) });

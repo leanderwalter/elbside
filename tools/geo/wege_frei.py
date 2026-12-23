@@ -1,10 +1,11 @@
 """Letzter Schritt nach fahrbahn_frei.py: macht auch Feld-, Rad- und Fußwege (Klassen 7 bis 9) fahrbar und ebnet schiefe Fahrbahnen ein.
 Grundlage ist die Prüfung im echten Spielzustand mit allen festen Körpern (Wahrzeichen, Pfeiler, Bänke), nicht nur die Geodaten:
   node tools/schwalbe-netz.mjs --teil netz,wege      schreibt .shots/schwalbe-netz/netz.json (Funde) und wege.json (Umwege)
-  tools/geo/.venv/bin/python tools/geo/wege_frei.py [--nur wege,stege,ufer,haeuser,gelaende] [--probe]
+  tools/geo/.venv/bin/python tools/geo/wege_frei.py [--nur wege,engen,stege,ufer,haeuser,gelaende] [--probe]
 Danach noch einmal prüfen; zwei Runden genügen in der Regel. --probe rechnet nur und schreibt nichts.
 
 1. wege      Achsen, die durch einen Körper oder über eine Kante laufen, bekommen die gefundene Linie daneben.
+   engen     nur auf Wunsch (--nur engen,gelaende): Straßen rücken vom Haus ab. Dasselbe gründlicher macht haus_frei.py.
 2. stege     Bunkerberg: Deckhöhen wie im Wahrzeichen.
    ufer      Stichwege, die in Elbe oder Teich enden, hören an der Wasserkante auf (0,1 m tief, wie eine Slipanlage).
 3. haeuser   Torfahrten, die in OSM fehlen, bekommen eine Öffnung; die vorhandenen folgen den neuen Achsen. Stützmauern bleiben auch an Fußwegen offen.
@@ -49,6 +50,19 @@ def haeuser(R, G, ein, info):
     offen = FF.durchfahrten(R, G, H, lambda *t: None); info(f"Durchfahrten in {len(offen)} Häusern, Mauern gekürzt: {FF.mauern(R, ix, G)}"); aus = {n: d for n, d in D.items() if json.dumps(d) != alt[n]}
     if json.dumps(ix) != vor: aus[f] = ix
     info(f"{len(aus)} Dateien unter buildings/ geändert"); return aus
+
+
+def engen(R, G, funde, ein, info):
+    """Straßen, bei denen ein Haus in die rechte Fahrspur ragt: Achse vom Haus weg, bis die halbe Breite frei ist (höchstens so weit, wie die andere Seite erlaubt). Liefert die Orte fürs Gelände"""
+    import shapely
+    H, _ = FF.haeuser_laden(ein); W = [q for b, ox, oz, _ in H.values() if not b.get("x") for p in (b["u"]["c"] if b.get("u") else [b["p"]]) for q in shapely.get_parts(shapely.make_valid(shapely.Polygon(FP.ring(p, ox, oz, .1)))) if q.geom_type == "Polygon"]; E = R["edges"]; an = FF.knoten(R); O = []
+    for f in funde:
+        e = E[f["kante"]]
+        if f["art"] not in ("ragt", "mitte") or f["mass"] < .5 or e["c"] not in (0, 1, 2, 3, 4, 6) or e.get("tu") or e.get("br") or not f["was"].startswith("Haus") or -3620 < f["x"] < -3400 and -380 < f["z"] < -210: continue   # Werkssiedlung: enge Tore sind echt
+        k = FP.Kante(f["kante"], e)
+        if any(len(an[n]) == 1 and abs(f["s"] - s) < 14 for n, s in ((e["a"], 0), (e["b"], k.L))): continue        # Einfahrt vor der eigenen Tür
+        FF.achsen(R, [dict(i=f["kante"], x=f["x"], z=f["z"], mass=2.0, text=f["was"])], W, info, soll=float(np.clip(e["w"] / 2 + .1, 1.5, 2.7)), kuerzen=False); O.append((f["x"], f["z"], 20))
+    return O
 
 
 def stege(R, info):
@@ -108,18 +122,21 @@ def stellen(R, G, funde, spiegel, info):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--nur", default="wege,stege,ufer,haeuser,gelaende"); ap.add_argument("--probe", action="store_true"); ap.add_argument("--netz", default=NETZ); ap.add_argument("--ein", default=FP.STANDARD); ap.add_argument("--funde", help="weitere netz.json früherer Runden, mit Komma"); ap.add_argument("--gelaende", help="terrain.bin, von dem das Gelände ausgeht (sonst das aktuelle)"); a = ap.parse_args(); nur = a.nur.split(","); t0 = time.time(); info = lambda *t: print(*t, flush=True)
+    stand = lambda: [os.stat(f"{a.ein}/{f}").st_mtime_ns for f in ("roads.json", "terrain.bin", "buildings/index.json")]; erst = stand()
     lade = lambda f: json.load(open(f)); R, RL, W = (lade(f"{a.ein}/{n}.json") for n in ("roads", "rail", "water")); G = FP.Gelaende(a.gelaende or f"{a.ein}/terrain.bin"); F = [q for n in [f"{a.netz}/netz.json", *(a.funde or "").split(",")] if n for q in lade(n)["funde"]]; spiegel = wasser(W); vor = G.h.copy()
     if "wege" in nur: wege(R, lade(f"{a.netz}/wege.json"), info)
+    eng = engen(R, G, F, a.ein, info) if "engen" in nur else []
     if "stege" in nur: stege(R, info)
     if "ufer" in nur: ufer(R, G, spiegel, F, info)
     B = haeuser(R, G, a.ein, info) if "haeuser" in nur else {}
     if "gelaende" in nur:
-        tot = {k for k, l in FF.knoten(R).items() if len(l) == 1}; O, soll = stellen(R, G, [f for f in F if f["art"] != "wasser" or not ({R["edges"][f["kante"]]["a"], R["edges"][f["kante"]]["b"]} & tot and f["kante"] != 6650)], spiegel, info); info("Gelände:", len(O), "Stellen,", len(soll), "Proben über Wasser")
+        tot = {k for k, l in FF.knoten(R).items() if len(l) == 1}; O, soll = stellen(R, G, [f for f in F if f["art"] != "wasser" or not ({R["edges"][f["kante"]]["a"], R["edges"][f["kante"]]["b"]} & tot and f["kante"] != 6650)], spiegel, info); O += eng; info("Gelände:", len(O), "Stellen,", len(soll), "Proben über Wasser")
         if O: FF.gelaende(R, G, RL, FF.rohhoehe(), O, info, soll)
         for x, z, y in FF.SCHWELLE: j, i = int((z - FP.Z0) / 4), int((x - FP.X0) / 4); G.h[j, i] = max(G.h[j, i], y)
         info(FF.unter_decks(R, G))
     d = np.abs(G.h - vor); info(f"{int((d > .005).sum())} Geländeknoten geändert, höchstens {d.max():.2f} m, {time.time() - t0:.0f} s")
     if a.probe: return
+    if stand() != erst: info("Die Daten hat inzwischen jemand geändert (haus_frei.py läuft auch): noch einmal von vorn"); return main()
     for f, d in B.items(): open(f + ".tmp", "w").write(json.dumps(d, ensure_ascii=False, separators=(",", ":"))); os.replace(f + ".tmp", f)
     t = f"{a.ein}/roads.json"; open(t + ".tmp", "w").write(json.dumps(R, ensure_ascii=False, separators=(",", ":"))); os.replace(t + ".tmp", t)
     t = f"{a.ein}/terrain.bin"; np.round(G.h * 100).astype("<i2").tofile(t + ".tmp"); os.replace(t + ".tmp", t)

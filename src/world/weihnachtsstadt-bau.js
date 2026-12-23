@@ -33,7 +33,7 @@ export function punktMaterial() {
 export function fleckMaterial() {
   return FMAT ??= new THREE.ShaderMaterial({ name: 'weihnachtsflecken', uniforms: U, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8, blending: THREE.AdditiveBlending, toneMapped: false,
     vertexShader: 'attribute vec3 color; attribute vec2 aQ; uniform vec3 uAuge; varying vec3 vC; varying vec2 vQ; void main() { vQ = aQ; float f = 1. - smoothstep( 150., 230., distance( position, uAuge ) ); vC = color * f; gl_Position = f <= 0. ? vec4( 2., 2., 2., 1. ) : projectionMatrix * viewMatrix * vec4( position, 1. ); }',
-    fragmentShader: 'uniform float uAn, uNebel; varying vec3 vC; varying vec2 vQ; void main() { float k = max( 0., 1. - length( vQ ) ); k = k * k * ( 3. - 2. * k ); gl_FragColor = vec4( vC * k * uAn * ( 1. - uNebel * .4 ) * .34, 1. ); }' });
+    fragmentShader: 'uniform float uAn, uNebel; varying vec3 vC; varying vec2 vQ; void main() { float k = max( 0., 1. - length( vQ ) ); k = k * k * ( 3. - 2. * k ); gl_FragColor = vec4( vC * k * uAn * ( 1. - uNebel * .4 ) * .25, 1. ); }' });
 }
 
 /** wiederholbarer Zufall */
@@ -73,7 +73,7 @@ export class Werk {
   /** Schein eines Lichts: Größe in m, Phase wie oben */
   licht(x, y, z, farbe = WARM, gross = .5, phase = -1, k = 1) { const c = rgb(farbe), p = this.welt(x, y, z); this.L.push(...p, c[0] * k, c[1] * k, c[2] * k, gross * (this.s ?? 1), phase); return this; }
   /** warmer Fleck am Boden (Weltmaß) */
-  fleck(x, z, r, k = 1, farbe = '#ffa552') { const p = this.welt(x, 0, z), c = rgb(farbe); this.K.push([p[0], p[2], r, c[0] * k, c[1] * k, c[2] * k]); return this; }
+  fleck(x, z, r, k = 1, farbe = '#ffbb80') { const p = this.welt(x, 0, z), c = rgb(farbe); this.K.push([p[0], p[2], r, c[0] * k, c[1] * k, c[2] * k]); return this; }
 
   // ---------------------------------------------------------------- Bausteine
   /** Lichterkette durch Punkte: Lämpchen im Abstand d */

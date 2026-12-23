@@ -1,6 +1,6 @@
 // Kulisse und Anzeige für "reisegruppe": Bus, Schirm, Eiswagen, Fahrrad, echtes Polaroid aus der Szene, Gestaltung.
 import * as THREE from 'three';
-import { tint, join } from './reisegruppe-figuren.js';
+import { tint, join, trocken } from './reisegruppe-figuren.js';
 const box = (a, b, c) => new THREE.BoxGeometry(a, b, c), cyl = (a, b, h, n = 12) => new THREE.CylinderGeometry(a, b, h, n);
 let V; const lack = () => V ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .05 });
 
@@ -18,16 +18,17 @@ export function baueBus() {
 export function baueSchirm() {
   const l = [], n = 8, R = 1.15, top = 2.95, rand = 2.52; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, b = (i + 1) / n * Math.PI * 2, q = new THREE.BufferGeometry(), P = (w, r, y) => [Math.cos(w) * r, y, Math.sin(w) * r], A = P(a, R, rand), B = P(b, R, rand), C = P(a, R * .6, top - .1), D = P(b, R * .6, top - .1), T = [0, top, 0]; q.setAttribute('position', new THREE.Float32BufferAttribute([...A, ...C, ...B, ...B, ...C, ...D, ...C, ...T, ...D, ...A, ...B, ...C, ...B, ...D, ...C, ...C, ...D, ...T], 3)); q.computeVertexNormals(); l.push(tint(q, i % 2 ? '#e4382c' : '#ffd12e')); }
   l.push(tint(cyl(.022, .022, 1.75, 6), '#5b3a22', [0, 2.05, 0]), tint(new THREE.SphereGeometry(.16, 10, 7), '#ffc814', [0, top + .13, .03], null, [1, .8, 1.25]), tint(new THREE.SphereGeometry(.1, 9, 7), '#ffc814', [0, top + .33, -.1]), tint(new THREE.ConeGeometry(.045, .12, 6), '#f07b1c', [0, top + .32, -.22], [-Math.PI / 2, 0, 0]), tint(new THREE.SphereGeometry(.018, 5, 4), '#111', [.055, top + .36, -.17]), tint(new THREE.SphereGeometry(.018, 5, 4), '#111', [-.055, top + .36, -.17]));
-  const m = new THREE.Mesh(join(l), lack()); m.castShadow = true; return m;
+  const m = new THREE.Mesh(join(l), S ??= trocken(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .05 }))); m.castShadow = true; return m;
 }
-/** Eiswagen mit Riesenwaffel, die sich dreht */
-export function baueEiswagen() {
+let S;
+/** Eiswagen mit Riesenwaffel, die sich dreht. Im Winter: Glühweinstand mit Riesenbecher */
+export function baueEiswagen(winter) {
   const g = new THREE.Group(), l = [tint(box(1.7, .85, .95), '#fff6ea', [0, .75, 0]), tint(box(1.76, .08, 1.02), '#ff9cc0', [0, 1.2, 0]), tint(box(1.72, .16, .97), '#ff9cc0', [0, .55, 0]), tint(cyl(.03, .03, 1.7, 6), '#d8d3c8', [-.6, 1.9, 0])]; for (const x of [-.6, .6]) l.push(tint(cyl(.3, .3, .08, 14), '#3a3a3a', [x, .3, .5], [Math.PI / 2, 0, 0]), tint(cyl(.3, .3, .08, 14), '#3a3a3a', [x, .3, -.5], [Math.PI / 2, 0, 0]));
   for (let i = 0; i < 8; i++) { const q = new THREE.ConeGeometry(1.35, .5, 1, 1, true, i / 8 * Math.PI * 2, Math.PI / 4); l.push(tint(q, i % 2 ? '#ff7fb0' : '#ffffff', [-.6, 2.85, 0])); }
   ['#7b4a2c', '#ffe08a', '#ff8fb0', '#bfe6c4'].forEach((c, i) => l.push(tint(new THREE.SphereGeometry(.13, 9, 6), c, [-.55 + i * .36, 1.27, .1]))); const m = new THREE.Mesh(join(l), wagen()); m.castShadow = m.receiveShadow = true; g.add(m);
-  const e = new THREE.Mesh(join([tint(new THREE.ConeGeometry(.34, 1.05, 12), '#d9a055', [0, .52, 0], [Math.PI, 0, 0]), tint(new THREE.SphereGeometry(.38, 14, 9), '#fff4df', [0, 1.15, 0]), tint(new THREE.SphereGeometry(.31, 12, 8), '#ff8fb0', [.03, 1.55, 0]), tint(new THREE.SphereGeometry(.08, 8, 6), '#c4202b', [.03, 1.88, 0])]), lack()); e.position.set(.62, 1.25, 0); e.castShadow = true; g.add(e); g.userData.eis = e; return g;
+  const e = new THREE.Mesh(join(winter ? [tint(cyl(.4, .33, .95, 16), '#b3262e', [0, .6, 0]), tint(cyl(.36, .36, .03, 16), '#4d0f1c', [0, 1.075, 0]), tint(new THREE.TorusGeometry(.24, .065, 8, 16), '#b3262e', [.45, .62, 0]), tint(cyl(.415, .405, .1, 16), '#f6ecd8', [0, .86, 0]), tint(new THREE.TorusGeometry(.13, .05, 6, 12), '#f0932e', [-.1, 1.1, .05], [Math.PI / 2, 0, 0])] : [tint(new THREE.ConeGeometry(.34, 1.05, 12), '#d9a055', [0, .52, 0], [Math.PI, 0, 0]), tint(new THREE.SphereGeometry(.38, 14, 9), '#fff4df', [0, 1.15, 0]), tint(new THREE.SphereGeometry(.31, 12, 8), '#ff8fb0', [.03, 1.55, 0]), tint(new THREE.SphereGeometry(.08, 8, 6), '#c4202b', [.03, 1.88, 0])]), lack()); e.position.set(.62, 1.25, 0); e.castShadow = true; g.add(e); g.userData.eis = e; return g;
 }
-let W; const wagen = () => W ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7, side: THREE.DoubleSide });
+let W; const wagen = () => W ??= trocken(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7, side: THREE.DoubleSide }));
 /** Fahrrad, Front nach -z */
 export function baueRad() {
   const l = [], rohr = (a, b, r = .024, c = '#e8482f') => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), q = tint(cyl(r, r, d.length(), 6), c); q.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); q.translate(...A.add(B).multiplyScalar(.5).toArray()); l.push(q); };
@@ -38,24 +39,26 @@ export function baueRad() {
 /** Kamera auf Augenhöhe vor das Motiv stellen und in das kleine Ziel zeichnen (ohne Pfeile, Ringe und Umrisse) */
 const PW = 208, PH = 156;
 function knips(g, s, o) {
-  const { ctx } = g, R = ctx.renderer, rt = s.rt ??= new THREE.WebGLRenderTarget(PW, PH, { samples: 4 }), cam = s.pc ??= new THREE.PerspectiveCamera(56, PW / PH, .2, 1500), dx = o.x - o.tx, dz = o.z - o.tz, l = Math.hypot(dx, dz) || 1; let q = 7.5; for (; q > 4; q -= .5) { const p = g.world.collideCircle(o.x + dx / l * q, o.z + dz / l * q, .4, o.y); if (!p.hit) break; }
+  const { ctx } = g, R = ctx.renderer, rt = s.rt ??= new THREE.WebGLRenderTarget(PW, PH, { samples: 4, type: THREE.HalfFloatType }), cam = s.pc ??= new THREE.PerspectiveCamera(56, PW / PH, .2, 1500), dx = o.x - o.tx, dz = o.z - o.tz, l = Math.hypot(dx, dz) || 1; let q = 7.5; for (; q > 4; q -= .5) { const p = g.world.collideCircle(o.x + dx / l * q, o.z + dz / l * q, .4, o.y); if (!p.hit) break; }
   cam.position.set(o.x + dx / l * q, o.y + 2.5, o.z + dz / l * q); cam.lookAt(o.tx, o.y + Math.min(o.ty, 4.5), o.tz); const weg = [s.pfeil, s.zeichen.group, s.welle, s.schirmX, s.schar.geist, s.trupp.geist, s.halt?.ring, s.halt?.voll, ...(s.ziele ?? []).flatMap((z) => z ? [z.ring, z.voll] : [])].filter(Boolean).map((m) => [m, m.visible]), auto = R.shadowMap.autoUpdate, alt = R.getRenderTarget();
   try { for (const [m] of weg) m.visible = false; R.shadowMap.autoUpdate = false; R.setRenderTarget(rt); R.clear(); R.render(ctx.scene, cam); } finally { R.setRenderTarget(alt); R.shadowMap.autoUpdate = auto; for (const [m, v] of weg) m.visible = v; } return rt;
 }
 /** Beim ersten Blick quer durch die Stadt lädt die Grafikkarte Häuser und Farben nach, das stand sonst mitten im Spiel sekundenlang still. Deshalb im Dunkeln vor dem Start einmal alle Motive anschauen */
 export async function probefotos(g, s, orte) {
-  if (!(g.ctx.quality > 0)) return; const t = performance.now(), b = new Uint8Array(4), R = g.ctx.renderer;
+  if (!(g.ctx.quality > 0)) return; const t = performance.now(), b = new Uint16Array(4), R = g.ctx.renderer;
   for (const o of orte) { try { knips(g, s, o); R.readRenderTargetPixels(s.rt, 0, 0, 1, 1, b); } catch (e) { console.warn('[reisegruppe] Probefoto', e); return; } await new Promise((f) => setTimeout(f)); if (performance.now() - t > 9000) break; }
 }
 /** rendert das Motiv mit der Gruppe wirklich aus Augenhöhe und klebt es als Sofortbild an den Rand. Das Auslesen wartet nicht auf die Grafikkarte: das Bild entwickelt sich, sobald es da ist */
 export function polaroid(g, s, o) {
   const { ctx } = g, d = document.createElement('div'); d.className = 'rg-pol'; d.innerHTML = '<canvas></canvas><p></p><small></small>'; d.children[1].textContent = o.name; d.children[2].textContent = o.text; const c = d.children[0]; c.width = PW; c.height = PH; const x = c.getContext('2d'); x.fillStyle = ctx.quality > 0 ? '#4a4038' : '#9fb6bd'; x.fillRect(0, 0, PW, PH);
   s.el.fotos.append(d); while (s.el.fotos.childElementCount > 3) s.el.fotos.firstChild.remove(); if (!(ctx.quality > 0)) return;
-  try { const b = new Uint8Array(PW * PH * 4); ctx.renderer.readRenderTargetPixelsAsync(knips(g, s, o), 0, 0, PW, PH, b).then(() => { entwickle(x, b); c.className = 'da'; }).catch((e) => console.warn('[reisegruppe] Polaroid', e)); } catch (e) { console.warn('[reisegruppe] Polaroid', e); }
+  try { const b = new Uint16Array(PW * PH * 4); ctx.renderer.readRenderTargetPixelsAsync(knips(g, s, o), 0, 0, PW, PH, b).then(() => { entwickle(x, b); c.className = 'da'; }).catch((e) => console.warn('[reisegruppe] Polaroid', e)); } catch (e) { console.warn('[reisegruppe] Polaroid', e); }
 }
-let LUT;
+/** Belichten wie ein Automat: Schnee und Sonne dürfen nicht ausfransen, deshalb richtet sich die Helligkeit nach den hellen Stellen. b sind Halbzahlen (16 Bit), H übersetzt sie */
+let H; const LUT = new Uint8ClampedArray(65536);
+export function belichtung(b) { H ??= Float32Array.from({ length: 65536 }, (_, i) => { const h = THREE.DataUtils.fromHalfFloat(i); return h > 0 ? Math.min(h, 60) : 0; }); const l = []; for (let i = 1; i < b.length; i += 28) l.push(H[b[i]]); l.sort((u, v) => u - v); return Math.min(1.35, .92 / Math.max(.2, l[l.length * .9 | 0])); }
 function entwickle(x, b) {
-  LUT ??= Uint8ClampedArray.from({ length: 256 }, (_, i) => { const v = i / 255 * 1.35; return 255 * Math.min(1, (v / (1 + v * .22)) ** (1 / 2.2)); }); const im = x.createImageData(PW, PH); for (let j = 0; j < PH; j++) for (let i = 0; i < PW; i++) { const p = ((PH - 1 - j) * PW + i) * 4, k = (j * PW + i) * 4; im.data[k] = LUT[b[p]] * .98 + 6; im.data[k + 1] = LUT[b[p + 1]] * .97 + 3; im.data[k + 2] = LUT[b[p + 2]] * .9; im.data[k + 3] = 255; } x.putImageData(im, 0, 0);
+  const e = belichtung(b); for (let i = 0; i <= 31744; i++) { const v = H[i] * e; LUT[i] = 255 * Math.min(1, (v / (1 + v * .22)) ** (1 / 2.2)); } const L = LUT; const im = x.createImageData(PW, PH); for (let j = 0; j < PH; j++) for (let i = 0; i < PW; i++) { const p = ((PH - 1 - j) * PW + i) * 4, k = (j * PW + i) * 4; im.data[k] = L[b[p]] * .98 + 6; im.data[k + 1] = L[b[p + 1]] * .97 + 3; im.data[k + 2] = L[b[p + 2]] * .9; im.data[k + 3] = 255; } x.putImageData(im, 0, 0);
 }
 
 /** Das Wegeraster braucht Möbel, Bäche und Bäume des ganzen Kastens. Die Systeme stellen deren Körper aber nur nah am Spieler hin, deshalb kommen sie hier kurz alle. Rückgabe: aufräumen() */

@@ -26,7 +26,7 @@ export class SchwalbenSchmuck {
 <div class="teil"><span><b>Kopf warm halten</b><small>Käthe besteht darauf. Welche, ist ihr egal.</small></span><span class="schalter">${MUETZEN.map(([id, n]) => `<button data-advent="muetze" data-w="${id}" class="${s.muetze === id ? 'an' : ''}">${n}</button>`).join('')}</span></div>`;
   }
   klick({ advent, w }) { if (!advent) return false; if (advent === 'muetze') { if (this.stand.muetze !== w) { this.stand.muetze = w; this.huete(); } } else { this.stand.an[advent] = w === '1'; this.anlegen(); } this._merke(); return true; }
-  frame(real) { if (KETTE && this.winter) { this.t = (this.t + real) % 1e4; KETTE.value.set(1.5 + (this.ctx.sky?.night ?? 0) * 2.6, this.t); } }
+  frame(real) { if (KETTE && this.winter) { this.t = (this.t + real) % 1e4; KETTE.value.set(.9 + (this.ctx.sky?.night ?? 0) * .85, this.t); } }
   dispose() { for (const f of this.weg) f?.(); }
 }
 /** Schnee: Plumps in den Haufen, Gleiten der Kufen */

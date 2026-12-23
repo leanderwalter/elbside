@@ -121,7 +121,7 @@ export class GroundPlants {
     for (const p of plots) {
       const ein = einfahrten(w, p); let run = null; for (let d = .75; d < p.L; d += 1.5) {
         const m = w.roads.at(p.e, p.s + d), rx = Math.cos(m.heading) * p.side, rz = -Math.sin(m.heading) * p.side, x = m.x + rx * p.off, z = m.z + rz * p.off;
-        const bad = w.classAt(x, z) !== 3 || ein.some(([a, b]) => p.s + d + .75 > a && p.s + d - .75 < b) || !this.free(road, x, z, .9, p.e) || this.masks.length && this.masked(x, z) || w.waterLevel(x, z) != null || halte.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < 36) || this._versperrt(x, z, m.heading + Math.PI / 2, rx, rz, Math.min(p.s + d, p.e.len - p.s - d) < 26); if (bad) { run = null; continue; }
+        const bad = w.classAt(x, z) !== 3 || ein.some(([a, b]) => p.s + d + .75 > a && p.s + d - .75 < b) || !this.free(road, x, z, .9, p.e) || this.masks.length && this.masked(x, z) || w.waterLevel(x, z) != null || halte.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < 64) || this._versperrt(x, z, m.heading + Math.PI / 2, rx, rz, Math.min(p.s + d, p.e.len - p.s - d) < 26); if (bad) { run = null; continue; }
         const g = w.height(x, z), th = m.heading + Math.PI / 2; // lokale x-Achse entlang der Straße
         out.push(x, g - .05, z, th, 1, p.h, p.t * .9, H2(Math.round(x * 9), Math.round(z * 9))); if (run && run.n < 5) { run.x1 = x; run.z1 = z; run.n++; run.y1 = Math.max(run.y1, g + p.h); } else runs.push(run = { x0: x, z0: z, x1: x, z1: z, n: 1, y0: g - 1, y1: g + p.h, th });
       }

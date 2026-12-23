@@ -20,7 +20,7 @@ async function wurf(s, f, ziel) { const v = s.v, a = v.local(0, 1.05, .5), x0 = 
 /** Womit man ausfährt: Entfernungen (m, von Anfang bis geübt), Tempo für die Zeitvorgabe, Lohn je km. wurf = Zustellung im Vorbeifahren */
 const FUHRE = { lastenrad: { weit: [260, 240], v: [4.4, 6.6], fest: LOHN.paket.rad, km: LOHN.paket.radKm, ruhe: 5 }, schwalbe: { weit: [330, 560], v: [6.6, 10.6], fest: LOHN.paket.schwalbe, km: LOHN.paket.schwalbeKm, ruhe: 6, wurf: true }, transporter: { weit: [380, 700], v: [6.8, 11], fest: LOHN.paket.wagen, km: LOHN.paket.wagenKm, ruhe: 5.6 } };
 export const paket = {
-  id: 'paket', titel: 'Paketdienst', icon: 'geschenk', wo: { x: 68.4, z: -487, h: 2.36 }, typen: ['transporter', 'lastenrad', 'schwalbe', 'moped'], schritt: .1, geld: '2 bis 8 € je Paket, plus Tour',
+  id: 'paket', titel: 'Paketdienst', icon: 'geschenk', wo: { x: 68.4, z: -487, h: 2.36 }, typen: ['transporter', 'lastenrad', 'schwalbe', 'moped'], schritt: .1, geld: '4 bis 12 € je Paket, plus Tour',
   anzeige: 'Paketbote für alles unter 31 Kilo. Klingeln, warten, lächeln. Nicht werfen. Außer auf der Schwalbe, da ist es Technik.', regel: 'Fahr die Pakete aus: anhalten, aussteigen, zur Tür tragen. Auf der Schwalbe wirfst du sie im Vorbeirollen zu. Rempler tun den Paketen weh.',
   async lauf(s) {
     const v0 = s.ctx.player.vehicle, mein = !!s.ctx.schwalbe?.besitzt; let art = v0?.type === 'moped' ? 'schwalbe' : v0?.type; if (!FUHRE[art]) art = ['schwalbe', 'lastenrad', 'transporter'][await s.frage({ name: 'Depot', text: 'Womit willst du los? Der Transporter hat eine Heizung. Das Lastenrad hat dich. Die Schwalbe hat es eilig.', options: [{ de: `${mein ? 'Meine Schwalbe' : 'Schwalbe'}: im Vorbeirollen zuwerfen` }, { de: 'Lastenrad: kurze Wege, enge Gassen' }, { de: 'Transporter: die ganze Stadt' }] })] ?? 'schwalbe';
@@ -103,7 +103,7 @@ export const kehr = {
 };
 
 export const tour = {
-  id: 'tour', titel: 'Stadtrundfahrt', icon: 'buch', wo: { x: -397.3, z: -28.8, h: -.17 }, typen: ['golfcart'], schritt: .15, geld: '4 € je Halt plus Strecke, richtige Antworten mehr',
+  id: 'tour', titel: 'Stadtrundfahrt', icon: 'buch', wo: { x: -397.3, z: -28.8, h: -.17 }, typen: ['golfcart'], schritt: .15, geld: '2,50 € je Halt plus Strecke, richtige Antworten mehr',
   anzeige: 'Rundfahrtleitung gesucht. Du musst nicht alles wissen. Aber was du sagst, steht nachher im Fotoalbum.', regel: 'Fahr die Halte ab und beantworte Fragen. Eine Antwort stimmt wirklich, die anderen sind nur lustig.',
   async lauf(s) {
     const { ctx } = s, { world } = ctx; await s.dienstwagen(this.typen, { wo: this.wo, text: 'Hol dir den Golfwagen.' }); s.empfindlich = 5.6; const frei = []; let ort = null, gast = null, serie = 0;
