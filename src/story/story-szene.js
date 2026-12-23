@@ -95,7 +95,7 @@ export class Szene {
   /** läuft jedes Bild mit, bis zum Kapitelende oder bis zum Aufruf der Rückgabe */
   tick(f) { this.ticks.add(f); return this.merke(() => this.ticks.delete(f)); }
   update(dt) {
-    this.zeit += dt; for (const f of [...this.ticks]) try { f(dt); } catch (e) { console.error('[story] tick', e); this.ticks.delete(f); }
+    this.zeit += dt; for (const f of [...this.ticks]) if (this.ticks.has(f)) try { f(dt); } catch (e) { console.error('[story] tick', e); this.ticks.delete(f); }
     for (const f of this.figuren.values()) f.tick(dt); this.martin?.update(dt);
     if (this.auto) for (const e of [...this.offen]) { e.alter += dt; if (e.hilf && e.alter > .35) { e.alter = -2; e.hilf(); } }
   }

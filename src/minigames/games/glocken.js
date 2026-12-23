@@ -12,7 +12,7 @@ import { Stube, FARBEN, TASTEN, PAD, AUGE, BLICK } from '../lib/glocken-stube.js
 import { Platz } from '../lib/glocken-platz.js';
 
 const ORT = { x: -398, z: -21, h: -1.75, hoch: 4.6 }, CODES = { KeyA: 0, KeyS: 1, KeyD: 2, KeyF: 3, KeyJ: 4, KeyK: 5, Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4, Digit6: 5 }, KNOPF = { 14: 0, 12: 1, 13: 1, 15: 2, 2: 3, 3: 4, 1: 5 }, ZIEHER = [0, 4, 5, 6, 7];
-const STUNDEN = [18.4, 20, 21.1], URTEIL = ['Glockenrein!', 'Sauber', 'Na ja'], zahl = (n) => Math.round(n).toLocaleString('de-DE');
+const STUNDEN = [18.4, 19.5, 20.5], URTEIL = ['Glockenrein!', 'Sauber', 'Na ja'], zahl = (n) => Math.round(n).toLocaleString('de-DE');
 const KUESTER = {
   start: ['Nicht am Seil schaukeln. Hat schon mal einer.', 'Ich steh hier nur wegen der Versicherung.'],
   fehl: ['Das war jetzt modern.', 'Der Ton ist noch in der Post.', 'Unten hat’s keiner gemerkt. Doch. Alle.', 'Knapp daneben ist auch laut.', 'Das Seil war’s. Bestimmt.'],
@@ -25,7 +25,8 @@ const CSS = `
 .gl-pop small { display: block; font-size: .62em; text-align: center; opacity: .95; margin-top: .1em; }
 .gl-text { position: absolute; left: 50%; bottom: .55em; transform: translateX(-50%); padding: .22em 1em .28em; font: 600 1.45em/1.15 var(--schrift-buch, serif); background: rgb(12 22 22 / .74); border-radius: .3em; white-space: nowrap; text-align: center; transition: opacity .2s; }
 .gl-text i { font-style: normal; color: #a49a86; transition: color .12s; } .gl-text i.da { color: #ffe3a0; } .gl-text i.weg { color: #c2543f; } .gl-text i.jetzt { color: #fff; }
-.gl-links { position: absolute; bottom: 21%; width: 7.6em; text-align: center; padding: .55em .5em .6em; background: rgb(12 22 22 / .7); border-radius: .5em; }
+.els-karte { visibility: hidden; } .gl.pause .gl-links, .gl.pause .gl-pop, .gl.pause .gl-aug { visibility: hidden; }
+.gl-links { position: absolute; bottom: 1.4em; width: 7.6em; text-align: center; padding: .55em .5em .6em; background: rgb(12 22 22 / .7); border-radius: .5em; }
 .gl-mal { font: 800 3.3em/.9 var(--schrift-plakat, sans-serif); color: #ffd27a; text-shadow: 0 .05em 0 #14110f; } .gl-mal b { font-size: .5em; color: #ffb02e; margin-left: .12em; vertical-align: .28em; }
 .gl-laune { height: .5em; margin: .45em .35em .3em; border-radius: .3em; background: #0008; overflow: hidden; position: relative; } .gl-laune u { position: absolute; inset: 0; transform-origin: 0 0; background: linear-gradient(90deg, #c8433a, #ffb02e 55%, #8fd14a); } .gl-laune s { position: absolute; top: 0; bottom: 0; width: .12em; background: #0c1616; }
 .gl-links span { font-size: .74em; letter-spacing: .08em; text-transform: uppercase; opacity: .85; font-family: var(--schrift-plakat, sans-serif); font-weight: 700; } .gl-serie { font: 800 2.3em/1 var(--schrift-plakat, sans-serif); }
@@ -50,7 +51,7 @@ export default {
     const boden = g.y(ORT.x, ORT.z), si = Math.sin(ORT.h), co = Math.cos(ORT.h); s.stelle = (x, z) => [ORT.x + x * co + z * si, ORT.z - x * si + z * co]; s.fuss = boden; s.auge = new THREE.Vector3(ORT.x, boden + 6, ORT.z);
     s.klang = await Klang.hole(g); g.off.push(() => s.klang.ende()); await s.klang.lade();
     s.stube = new Stube(g); s.stube.root.position.set(ORT.x, boden + ORT.hoch, ORT.z); s.stube.root.rotation.y = ORT.h; g.add(s.stube.root); s.stube.seile(s.lieder[0].spuren); s.stube.root.updateMatrixWorld(true);
-    s.platz = new Platz(g, s.stelle, ORT.hoch);
+    s.platz = new Platz(g, s.stelle, ORT.hoch); { const [x, z] = s.stelle(0, -12); for (const f of [ctx.peds?.sperre?.({ x, z, r: 27 }), ctx.traffic?.sperre?.({ x, z, r: 32, sofort: true })]) if (typeof f === 'function') g.off.push(f); } // Platz frei für die Tanzenden
     try { s.kuester = g.person({ outfit: 'opa', seed: 1517, color: '#3d4a52' }); const [kx, kz] = s.stelle(-3.5, -.45); s.kuester.object3d.position.set(kx, boden + ORT.hoch, kz); s.kuester.object3d.rotation.y = ORT.h - .9; s.kuester.play?.('idle'); } catch (e) { console.warn('[glocken] Küster', e); }
     // Kamera: in der Stube, zwischen den Liedern unten auf dem Platz
     s.kam = { art: 'stube', pos: new THREE.Vector3(), look: new THREE.Vector3(), t: 0 }; g.camera((c, dt) => this.kamera(g, c, dt)); g.off.push(() => { ctx.camera.fov = s.fovAlt ?? 60; ctx.camera.updateProjectionMatrix(); }); s.fovAlt = ctx.camera.fov;
@@ -62,14 +63,14 @@ export default {
 
   // --- Ablauf ---
   lied(g, i) {
-    const s = g.s, L = s.L = s.lieder[i]; s.li = i; s.phase = 'lied'; s.partie = new Partie(L, s.stand); s.zeile = -1; s.tAlt = -9; s.tremolo = -1; s.taktAlt = -99; s.klick = -5; s.fertig = false; s.letzt = performance.now(); s.gehalten.clear(); s.kam.art = 'stube'; s.kam.t = 0; s.stube.root.visible = true; s.stube.augusteAus();
+    const s = g.s, L = s.L = s.lieder[i]; s.li = i; s.phase = 'lied'; s.partie = new Partie(L, s.stand); s.zeile = -1; s.tAlt = -9; s.tremolo = -1; s.taktAlt = -99; s.klick = -5; s.el.d.classList.remove('pause'); s.platz.schau = false; s.letzt = performance.now(); s.gehalten.clear(); s.kam.art = 'stube'; s.kam.t = 0; s.stube.root.visible = true; s.stube.augusteAus();
     if (s.stube.n !== L.spuren) s.stube.seile(L.spuren, this.tasten(g)); s.geraet = null; if (g.ctx.sky && i) g.ctx.sky.setHour(STUNDEN[i]);
     const vor = L.s * 4 + (i ? 1.1 : 2.6); s.klang.starte(L, vor); g.hud('lied', { de: 'Lied' }, `${i + 1} von 3`);
     s.el.titel.innerHTML = `<em>${i ? 'Eine Glocke mehr: Taste ' + this.tasten(g)[L.spuren - 1] : 'Lied 1 von 3'}</em><h3>${L.name}</h3><p>${L.von}</p>`; s.el.titel.classList.add('an'); s.titelBis = -L.s * 4 + (i ? .3 : .1); this.anzeige(g, true);
   },
   /** zwischen den Liedern: hinunter auf den Platz */
   umgriff(g) {
-    const s = g.s, r = s.partie.schluss(), letztes = s.li === 2; s.phase = letztes ? 'ende' : 'umgriff'; s.warteT = letztes ? 4.4 : 3; s.klang.endeLied(); for (const v of s.stimm) v?.daempfe?.(.5); s.stimm.length = 0; s.stube.stim = 0; s.kam.art = 'platz'; s.kam.t = 0; s.stube.root.visible = false; if (s.kuester) s.kuester.object3d.visible = false; s.el.text.style.opacity = 0; s.el.aug.className = 'gl-aug';
+    const s = g.s, r = s.partie.schluss(), letztes = s.li === 2; s.phase = letztes ? 'ende' : 'umgriff'; s.warteT = letztes ? 4.4 : 3; s.klang.endeLied(); for (const v of s.stimm) v?.daempfe?.(.5); s.stimm.length = 0; s.stube.stim = 0; s.kam.art = 'platz'; s.kam.t = 0; s.stube.root.visible = false; if (s.kuester) s.kuester.object3d.visible = false; s.el.text.style.opacity = 0; s.el.aug.className = 'gl-aug'; s.el.d.classList.add('pause'); s.platz.schau = true;
     const st = s.stand.stimmung; s.platz.juble(letztes ? 6 : 2.6); g.sound(st > .4 ? 'applause' : 'crowd', { vol: .7 }); if (st > .55) g.sound('cheer', { vol: .7 }); s.platz.konfetti(0, 5, -13, letztes ? 150 : 50, 5);
     const lob = st > .8 ? 'Der Platz tobt' : st > .5 ? 'Applaus, sogar vom Ordnungsamt' : st > .2 ? 'Höflicher Beifall' : 'Einer klatscht. Es war eine Mücke.'; s.el.titel.innerHTML = `<em>${s.L.name}</em><h3>${lob}</h3><p>${r.praemie ? `${r.zuege} Züge Auguste bis zum Schluss: +${zahl(r.praemie)}` : s.stand.zuege ? 'Auguste schläft wieder.' : 'Auguste hat durchgeschlafen. Leertaste auf dem Taktstrich weckt sie.'}</p>`; s.el.titel.classList.add('an'); this.anzeige(g, true);
     if (letztes) for (let i = 0; i < 26; i++) s.klang.glocke([64, 68, 71, 76, 80, 83][i * 5 % 6], { liedT: s.klang.lied() + .35 + i * .13, vol: .55 - i * .012, pan: (i % 5 - 2) * .2 });
@@ -136,7 +137,7 @@ export default {
 
   // --- Anzeige ---
   ui(g) {
-    const s = g.s, d = g.html(`<style>${CSS}</style><div class="gl-tipp"></div><div class="gl-links" style="left:14.5%"><span>Laune unten</span><div class="gl-mal">×1</div><div class="gl-laune"><u></u><s style="left:25%"></s><s style="left:50%"></s><s style="left:75%"></s></div></div><div class="gl-links" style="right:14.5%"><span>am Stück</span><div class="gl-serie">0</div></div><div class="gl-text"></div><div class="gl-aug"></div><div class="gl-titel"></div><div class="gl-zahl"></div>${'<div class="gl-pop"></div>'.repeat(14)}`); d.classList.add('gl'); const q = (c) => d.querySelector(c); s.el = { d, tipp: q('.gl-tipp'), mal: q('.gl-mal'), laune: q('.gl-laune u'), serie: q('.gl-serie'), text: q('.gl-text'), aug: q('.gl-aug'), titel: q('.gl-titel'), zahl: q('.gl-zahl'), pops: [...d.querySelectorAll('.gl-pop')], pi: 0, je: {} }; s.alt = {};
+    const s = g.s, d = g.html(`<style>${CSS}</style><div class="gl-tipp"></div><div class="gl-links" style="left:1.6em"><span>Laune unten</span><div class="gl-mal">×1</div><div class="gl-laune"><u></u><s style="left:25%"></s><s style="left:50%"></s><s style="left:75%"></s></div></div><div class="gl-links" style="right:1.6em"><span>am Stück</span><div class="gl-serie">0</div></div><div class="gl-text"></div><div class="gl-aug"></div><div class="gl-titel"></div><div class="gl-zahl"></div>${'<div class="gl-pop"></div>'.repeat(14)}`); d.classList.add('gl'); const q = (c) => d.querySelector(c); s.el = { d, tipp: q('.gl-tipp'), mal: q('.gl-mal'), laune: q('.gl-laune u'), serie: q('.gl-serie'), text: q('.gl-text'), aug: q('.gl-aug'), titel: q('.gl-titel'), zahl: q('.gl-zahl'), pops: [...d.querySelectorAll('.gl-pop')], pi: 0, je: {} }; s.alt = {};
   },
   schirm(g, ortLokal) { const c = g.ctx.camera, v = V1.copy(ortLokal); g.s.stube.root.localToWorld(v).project(c); return [(v.x * .5 + .5) * innerWidth, (.5 - v.y * .5) * innerHeight]; },
   pop(g, p, text, farbe, klein, platz) { if (!g.s.stube.root.visible) return; const [x, y] = this.schirm(g, V2.copy(p)); this.popAn(g, x, y - innerHeight * .075, text, farbe, klein, platz, .62); },
@@ -157,7 +158,7 @@ export default {
     const s = g.s, k = s.kam, st = s.stube.root, w = s.stube.wackel; k.t += dt || .016; const T = performance.now() / 1000; let fov = 58;
     if (k.art === 'stube') { const f = s.li === 2 && s.partie && s.klang.t0 != null ? THREE.MathUtils.smoothstep(s.klang.lied(), s.L.len - 13, s.L.len - 2) : 0, t0 = Math.max(0, 1 - k.t / 1.1) ** 3, puls = s.L && s.phase === 'lied' ? Math.exp(-(((s.klang.lied() / s.L.s) % 1 + 1) % 1) * 5) * s.stand.stimmung : 0;
       k.pos.copy(AUGE).add(V1.set(Math.sin(T * .5) * .03 + Math.sin(T * 41) * w * .05, Math.sin(T * .7) * .015 + Math.sin(T * 53) * w * .045 + t0 * .5 - puls * .006, t0 * .8 - f * .12)); k.look.copy(BLICK).add(V1.set(Math.sin(T * .4) * .04, Math.sin(T * 37) * w * .03 + t0 * 1.2, 0)); st.localToWorld(k.pos); st.localToWorld(k.look); fov = 58 - f * 3; }
-    else { const u = k.t / 4, [px, pz] = s.stelle(1.2 - u * 2.4, -21.5 + u * 1.2), [lx, lz] = s.stelle(1.2, -8); k.pos.set(px, s.fuss + 1.9 + u * .5, pz); k.look.set(lx, s.fuss + 3.1, lz); fov = 60; }
+    else { const u = k.t / 4, [px, pz] = s.stelle(-1.8 + u * 2.6, -2.6 - u * 1.8), [lx, lz] = s.stelle(.4 - u * .6, -15); k.pos.set(px, s.fuss + 2.5 + u * .5, pz); k.look.set(lx, s.fuss + 1.5, lz); fov = 58; } // vom Fuß des Turms in die Gesichter
     c.position.copy(k.pos); c.lookAt(k.look); const breit = c.aspect < 1.25 ? 2 * Math.atan(Math.tan(.6) / c.aspect) * 57.3 : 0; fov = Math.max(fov, breit); if (Math.abs(c.fov - fov) > .01) { c.fov = fov; c.updateProjectionMatrix(); } s.auge = k.art === 'stube' ? k.pos : (V3.set(ORT.x, s.fuss + 6, ORT.z));
   },
   stop(g) { const s = g.s; clearTimeout(s.kuT); s.stube?.dispose(); s.platz?.dispose(); g.ctx.player.setVisible?.(true); g.ctx.audio.music(null); },

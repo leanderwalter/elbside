@@ -87,7 +87,7 @@ class Schuetzenfest {
   leuteStellen() {
     const { g } = this, stell = (o, x, z, r) => { const w = this.welt(x, z), p = g.person(o); p.object3d.position.set(w.x, g.y(w.x, w.z), w.z); p.object3d.rotation.y = ORT.heading + r; const e = { p, x, z, r, ruhe: 'idle', t: 0 }; this.leute.push(e); return e; };
     GEGNER.forEach((d, i) => { const x = -7.9 - i * 1.55, e = stell(d.o, x, -14 + i * .5, 0), a = M.handArmbrust(this.k); a.scale.setScalar(.95); e.p.hold?.(a, 'right'); if (!a.parent) { a.position.set(x + .16, this.h(x, -14) + 1.25, -14.35 + i * .5); this.feld.add(a); } const s = M.scheibe(this.k, this.B, d.name); this.stell(s.gruppe, x - .15, -30.5 - i * .4); this.gegner.push({ ...d, e, x, scheibe: s, punkte: 0, naechst: 2 + i, offen: 0 }); });
-    this.herold = stell({ outfit: 'stadtknecht', seed: 5 }, 8.7, -16.4, .95); this.kind = stell({ outfit: 'kind', seed: 8, height: 1.25 }, 9.7, -12.2, 1.0); this.moench = stell({ outfit: 'moench', seed: 9 }, 10.6, -13.6, 1.05); stell({ outfit: 'magd', female: true, seed: 13 }, 9.4, -10.6, 1.1);
+    this.herold = stell({ outfit: 'stadtknecht', seed: 5 }, 11.4, -16.2, .95); this.kind = stell({ outfit: 'kind', seed: 8, height: 1.25 }, 9.7, -12.2, 1.0); this.moench = stell({ outfit: 'moench', seed: 9 }, 10.6, -13.6, 1.05); stell({ outfit: 'magd', female: true, seed: 13 }, 9.4, -10.6, 1.1);
     for (const e of this.leute.slice(3)) e.p.lookAt?.(null);
   }
 

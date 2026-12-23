@@ -79,7 +79,7 @@ export function baue(g, O) {
 
   // --- Farbballen ---
   const ballenM = new T.MeshStandardMaterial({ color: '#16130f', roughness: .22 }); muell.push(ballenM); const bg = new Bau(T); bg.dazu(leder, new T.SphereGeometry(.15, 20, 12, 0, 7, 0, Math.PI * .56).scale(1, .8, 1), 0, .02, 0); bg.rund(leder, .04, .07, .06, 0, .15, 0); bg.rund(hell, .032, .026, .2, 0, .26, 0); bg.dazu(hell, new T.SphereGeometry(.045, 10, 8), 0, .37, 0);
-  const vor = new T.Group(); bg.fertig(vor); const nass = new T.Mesh(new T.SphereGeometry(.153, 20, 8, 0, 7, Math.PI * .5, Math.PI * .5).scale(1, .5, 1), ballenM); nass.castShadow = true; vor.add(nass); const ballen = [vor, vor.clone()]; for (const q of ballen) root.add(q);
+  const vor = new T.Group(); bg.fertig(vor); const nass = new T.Mesh(new T.SphereGeometry(.156, 22, 10, 0, 7, Math.PI * .4, Math.PI * .6).scale(1, .72, 1).translate(0, .02, 0), ballenM); nass.castShadow = true; vor.add(nass); const ballen = [vor, vor.clone()]; for (const q of ballen) root.add(q);
 
   const schwan = baueSchwan(g, root, muell);
   return { root, pressen, ballen, ballenM, motive, schwan, lampe, spot, staub, papierM: papier, muell, weg() { for (const m of muell) m.dispose?.(); spot.shadow.map?.dispose(); } };
@@ -88,15 +88,15 @@ export const leineY = (x) => LEINE_Y - .17 * (1 - (x / 3.95) ** 2);
 
 /** Staubtuch über einer stillen Presse: Höhenfeld, das an den Kanten in Falten fällt */
 function tuchForm(T) {
-  const n = 46, g = new T.PlaneGeometry(2.72, 3.1, n + 8, n); g.rotateX(-Math.PI / 2); const p = g.attributes.position, koerper = [[-.85, .85, -.76, -.22, 2.22], [-.66, .66, -1.1, .27, 1.45], [-.64, .64, -1, 1.24, .9], [-1.1, -.6, .32, 1.2, 1.0], [.6, 1.27, -.08, .68, .93]];
+  const n = 46, g = new T.PlaneGeometry(2.72, 3.3, n + 8, n + 2); g.rotateX(-Math.PI / 2); const p = g.attributes.position, koerper = [[-.85, .85, -.76, -.22, 2.22], [-.66, .66, -1.1, .27, 1.45], [-.66, .66, -1, 1.38, .92], [-1.1, -.6, .32, 1.2, 1.0], [.6, 1.27, -.08, .68, .93]];
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), zz = p.getZ(i) + .15; let h = 0; for (const [a, b, c, d, t] of koerper) { const ex = Math.max(a - x, x - b, 0), ez = Math.max(c - zz, zz - d, 0), e = Math.hypot(ex, ez); h = Math.max(h, t - e * 7 - (e > 0 ? .02 : 0)); } const hang = h < 1.9 ? 1 : 0; h = Math.max(.012, h); const f = Math.sin(x * 19 + zz * 5) * .5 + Math.sin(zz * 23 - x * 7) * .5; p.setXYZ(i, x + f * .03 * hang, h + (h > .02 ? .02 : 0), zz + f * .03 * hang); }
   g.computeVertexNormals(); return g;
 }
 
 /** Martin: Kopf und ein unverschämt langer Hals. setze(ziel, 0..1) streckt ihn von links ins Bild */
 function baueSchwan(g, root, muell) {
-  const T = g.THREE, n = 30, weiss = new T.MeshStandardMaterial({ color: '#f7f5ee', roughness: .85 }), orange = new T.MeshStandardMaterial({ color: '#e8731c', roughness: .5 }), schwarz = new T.MeshStandardMaterial({ color: '#141312', roughness: .3 }); muell.push(weiss, orange, schwarz);
-  const gr = new T.Group(), hals = new T.InstancedMesh(new T.SphereGeometry(1, 14, 10), weiss, n), kopf = new T.Group(); hals.castShadow = true; hals.frustumCulled = false; root.add(gr); gr.add(hals, kopf); gr.visible = false;
+  const T = g.THREE, n = 76, weiss = new T.MeshStandardMaterial({ color: '#f7f5ee', roughness: .85 }), orange = new T.MeshStandardMaterial({ color: '#e8731c', roughness: .5 }), schwarz = new T.MeshStandardMaterial({ color: '#141312', roughness: .3 }); muell.push(weiss, orange, schwarz);
+  const gr = new T.Group(), hals = new T.InstancedMesh(new T.SphereGeometry(1, 12, 8), weiss, n), kopf = new T.Group(); hals.castShadow = true; hals.frustumCulled = false; root.add(gr); gr.add(hals, kopf); gr.visible = false;
   const me = (geo, m, x, y, zz, rx = 0, ry = 0, rz = 0) => { const q = new T.Mesh(geo, m); q.position.set(x, y, zz); q.rotation.set(rx, ry, rz); q.castShadow = true; kopf.add(q); return q; }; // Kopf schaut nach +x
   me(new T.SphereGeometry(.15, 18, 14).scale(1.25, 1, .92), weiss, 0, 0, 0); me(new T.ConeGeometry(.075, .34, 14).scale(1, 1, .8), orange, .3, -.035, 0, 0, 0, -Math.PI / 2 - .12); const unten = me(new T.ConeGeometry(.055, .28, 12).scale(1, 1, .7), orange, .27, -.085, 0, 0, 0, -Math.PI / 2 - .3); me(new T.SphereGeometry(.052, 10, 8), schwarz, .17, .055, 0); for (const s of [-1, 1]) { me(new T.SphereGeometry(.027, 10, 8), schwarz, .085, .055, s * .118); me(new T.BoxGeometry(.09, .016, .02), schwarz, .09, .1, s * .115, 0, 0, -.35); me(new T.SphereGeometry(.008, 6, 6), weiss, .097, .067, s * .143); }
   const fed = Array.from({ length: 14 }, () => { const q = new T.Mesh(new T.PlaneGeometry(.05, .16), weiss); q.visible = false; root.add(q); return { m: q, v: new T.Vector3(), t: 0 }; }); weiss.side = T.DoubleSide;

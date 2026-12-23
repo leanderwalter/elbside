@@ -6,7 +6,7 @@ export const Y0 = 4, DECKE = 172;                       // Bezugshöhe (y) und D
 export const SCHICHTEN = [
   { a: 0, b: 54, dir: 151, v: 15.5, farbe: '#8ee07f', name: 'Erdgeschoss' },
   { a: 54, b: 94, dir: 241, v: 15.5, farbe: '#ffb454', name: 'Erster Stock' },
-  { a: 94, b: 132, dir: 331, v: 18.5, farbe: '#7cc4ff', name: 'Zweiter Stock' },
+  { a: 94, b: 132, dir: 331, v: 20, farbe: '#7cc4ff', name: 'Zweiter Stock' },
   { a: 132, b: 172, dir: 421, v: 17.5, farbe: '#f08bd0', name: 'Dachboden' },
 ];
 const RAND = 7;                                          // halbe Breite der Übergänge
@@ -16,7 +16,7 @@ export const glatt = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / 
 export function wind(y, z, out = {}) {
   const h = y - Y0; let d = SCHICHTEN[0].dir, v = SCHICHTEN[0].v;
   for (let i = 1; i < SCHICHTEN.length; i++) { const s = SCHICHTEN[i], p = SCHICHTEN[i - 1], k = glatt(s.a - RAND, s.a + RAND, h); d += (s.dir - p.dir) * k; v += (s.v - p.v) * k; }
-  v *= (.3 + .7 * glatt(-1, 26, h)) * (1 + .62 * glatt(290, 470, z)); // am Boden bremst das Gras, über den Elbwiesen steht nichts im Weg
+  v *= (.3 + .7 * glatt(-1, 26, h)) * (1 + .68 * glatt(290, 470, z)); // am Boden bremst das Gras, über den Elbwiesen steht nichts im Weg
   out.x = Math.sin(d * R) * v; out.z = -Math.cos(d * R) * v; out.dir = d; out.v = v; return out;
 }
 export const schichtVon = (y) => { const h = y - Y0; for (let i = SCHICHTEN.length - 1; i > 0; i--) if (h >= SCHICHTEN[i].a) return i; return 0; };

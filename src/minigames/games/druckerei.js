@@ -52,8 +52,8 @@ export default {
     s.griff = { waehle: (i) => waehle(g, i), tupfe: (h) => tupfe(g, h), taste: (an) => druecke(g, an), nimm: (i) => nimm(g, i), farbe: (i) => wechsleFarbe(g, i) }; toene(ctx); maus(g);
     // Kamera: ruhiges Teleobjektiv, zieht sacht zur aktiven Presse
     s.fov = ctx.camera.fov; const c = ctx.canvas; s.stil = [c.style.cursor, c.style.touchAction]; c.style.touchAction = 'none';
-    ctx.cam.override((cam, dt) => { const r = Math.min(.05, dt || .016); s.camX = nah(s.camX, s.pressen[s.aktiv].x * .17, 5, r); s.wackel = Math.max(0, s.wackel - r * 1.6); s.nah = nah(s.nah, s.t > DAUER - 10 ? 1 : 0, 1.2, r); const asp = Math.max(1.15, cam.aspect), D = Math.max(6.6, 3.72 / (.2773 * asp)) * (1 - .035 * s.nah), w = s.wackel * s.wackel * .07, n = ctx.time.now + performance.now() * .001, a = .455;
-      cam.position.set(O.x + s.camX * 1.25 + Math.sin(n * 51) * w, O.y + 1.36 + Math.sin(a) * D + Math.sin(n * 43) * w, O.z - .45 + Math.cos(a) * D); cam.lookAt(O.x + s.camX, O.y + 1.36, O.z - .45); if (cam.fov !== 31) { cam.fov = 31; cam.updateProjectionMatrix(); } }, { blend: 0 }); // harter Schnitt: die Werkstatt liegt unter dem Hof
+    ctx.cam.override((cam, dt) => { const r = Math.min(.05, dt || .016); s.camX = nah(s.camX, s.pressen[s.aktiv].x * .25, 5, r); s.wackel = Math.max(0, s.wackel - r * 1.6); s.nah = nah(s.nah, s.t > DAUER - 10 ? 1 : 0, 1.2, r); const asp = Math.max(1.15, cam.aspect), D = Math.max(6.6, 3.8 / (.2773 * asp)) * (1 - .035 * s.nah), w = s.wackel * s.wackel * .07, n = ctx.time.now + performance.now() * .001, a = .455;
+      cam.position.set(O.x + s.camX * 1.15 + Math.sin(n * 51) * w, O.y + 1.36 + Math.sin(a) * D + Math.sin(n * 43) * w, O.z - .45 + Math.cos(a) * D); cam.lookAt(O.x + s.camX, O.y + 1.36, O.z - .45); if (cam.fov !== 31) { cam.fov = 31; cam.updateProjectionMatrix(); } }, { blend: 0 }); // harter Schnitt: die Werkstatt liegt unter dem Hof
     oeffne(g, 1, true); this.zeige(g, 0);
   },
 
@@ -78,6 +78,7 @@ export default {
     for (const p of s.pressen) presse(g, p, dt); mausFaerben(g, dt); boegen(g, dt); kunden(g, dt); schwan(g, dt); figur(g, dt); s.W.schwan.lauf(dt);
     if (rest < 20 && !s.eilig) { s.eilig = true; g.ctx.audio.music('race'); tipp(g, 'ende', 'Noch 20 Sekunden! Alles, was trocken ist, runter von der Leine!', 3.5); }
     if (rest < 10 && Math.ceil(rest) !== s.takt) { s.takt = Math.ceil(rest); g.sound('count', { vol: .7 }); }
+    g.ctx.audio.heat?.(klemm(.3 + s.pressen.filter((p) => p.frei).length * .12 + s.serie * .025 + (rest < 20 ? .3 : 0)));
     const f = 1 + Math.sin(s.t * 13) * .03 + Math.sin(s.t * 7.3) * .03; s.W.lampe.intensity = 16 * f; s.W.staub.position.x = Math.sin(s.t * .11) * .3; s.W.staub.position.y = Math.sin(s.t * .17) * .12;
     anzeige(g, dt);
   },
@@ -195,6 +196,7 @@ function presse(g, p, dt) {
   // Bogen auf dem Karren
   const b = p.bogen; if (b) { const m = b.mesh; v.karren.updateWorldMatrix(true, false); if (p.z === 'bogen') { const k = Math.min(1, p.t / .16), hoch = .2 + Math.sin(p.t * 3) * .015; s.v.set(0, .062 + hoch, 0); s.q.copy(v.karren.quaternion).multiply(s.dq ??= new g.THREE.Quaternion()).multiply(s.liegt); s.v.applyQuaternion(v.karren.quaternion).add(v.karren.position); s.v.x += p.x; m.position.set(p.x + .98, .85, .3).lerp(s.v, k); s.dq2 ??= new g.THREE.Quaternion(); s.dq2.setFromAxisAngle(s.v2.set(0, 0, 1), p.schief); m.quaternion.copy(s.liegt).slerp(s.q, k).multiply(s.dq2); b.U.uRoll.value = nah(b.U.uRoll.value, .35, 9, dt); m.material.emissive.setRGB(...(Math.abs(p.schief) * 57.3 < 2 ? [.1, .3, .04] : [0, 0, 0])); }
     else { s.v.set(0, .062 + .02 + .18 * (1 - klemm(p.t / .12)) * (p.z === 'fahren' ? 1 : 0), 0).applyQuaternion(v.karren.quaternion).add(v.karren.position); s.v.x += p.x; m.position.copy(s.v); s.dq2 ??= new g.THREE.Quaternion(); s.dq2.setFromAxisAngle(s.v2.set(0, 0, 1), b.schief); m.quaternion.copy(v.karren.quaternion).multiply(s.liegt).multiply(s.dq2); b.U.uRoll.value = nah(b.U.uRoll.value, 0, 14, dt); m.material.emissive.setRGB(0, 0, 0); } }
+  v.bengel.visible = p.z !== 'zu';
   // Kerze: brennt mit der Frist herunter
   const kz = a && !a.zu ? klemm(a.rest / a.max) : 0; v.kerze.visible = p.frei && !!a; v.wachs.scale.y = .12 + .88 * kz; v.flamme.position.y = .26 * v.wachs.scale.y; v.flamme.scale.setScalar(1 + Math.sin(s.t * 21 + p.i) * .14 + (kz < .25 ? Math.sin(s.t * 37) * .3 : 0));
 }
@@ -239,7 +241,7 @@ function ort(g, x, y, z) { const s = g.s, c = g.ctx.canvas, v = s.v.set(s.O.x + 
 const setz = (e, k, v) => { if (e['_' + k] !== v) { e['_' + k] = v; if (k === 'html') e.innerHTML = v; else if (k === 'klasse') e.className = v; else e.style[k] = v; } };
 function anzeige(g, dt) {
   const s = g.s, I = g.input, L = (a) => { const x = I.label(a); return typeof x === 'string' ? x : x.de; }, lang = g.ctx.canvas.clientHeight; if (s.tippT > 0) { if ((s.tippT -= dt) <= 0) s.tippEl.style.opacity = 0; const [x, y] = ort(g, s.pressen[s.aktiv].x, 2.02, -.3); s.tippEl.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translateY(-34px)`; } const T = L('jump'), pad = I.lastDevice === 'gamepad';
-  for (const p of s.pressen) { const a = p.auftrag, k = s.karten[p.i], an = p.i === s.aktiv, [x, y] = ort(g, p.x, .42, 1.3), ky = Math.min(y + 6, lang - 104); k.style.transform = `translate(${x.toFixed(1)}px,${ky.toFixed(1)}px)`; setz(k, 'opacity', a ? '1' : '0');
+  for (const p of s.pressen) { const a = p.auftrag, k = s.karten[p.i], an = p.i === s.aktiv, [x, y] = ort(g, p.x, .42, 1.3), ky = Math.min(y + 6, lang - 104), kx = klemm(x, 124, g.ctx.canvas.clientWidth - 124); k.style.transform = `translate(${kx.toFixed(1)}px,${ky.toFixed(1)}px)`; setz(k, 'opacity', a ? '1' : '0');
     if (a) { const r = klemm(a.rest / a.max); setz(k, 'klasse', `dr-karte${an ? ' an' : ''}${a.eil ? ' eil' : ''}${a.rest < 8 ? ' wackel' : ''}`); const u = k.frist; u.style.transform = `scaleX(${r.toFixed(3)})`; setz(u, 'background', r > .5 ? '#4b8a3a' : r > .25 ? '#d9912b' : '#c2351d'); setz(k.felder, 'html', Array.from({ length: a.n }, (_, i) => `<i class="${i < a.geliefert ? 'da' : i < a.gedruckt ? 'nass' : ''}"></i>`).join('')); }
     // Hinweis an der Presse
     let h = ''; const fz = p.z; if (a && fz === 'farbe') h = an ? (p.farbe !== a.farbe && p.dichte > .1 || s.farbe !== a.farbe ? `<span class="heiss" data-nur="1"><kbd>${pad ? 'LB' : 'Q'}</kbd>${s.mo.FARBEN[a.farbe].name.de} nehmen!</span>` : p.satt > .62 ? `<span class="${p.satt > .9 ? 'gut' : ''}"><kbd>${T}</kbd>Bogen holen · Farbe ${Math.round(p.satt * 100)} %</span>` : `<span data-nur="1"><kbd>${pad ? '↑' : 'W'}</kbd><kbd>${pad ? '↓' : 'S'}</kbd>färben · ${Math.round(p.satt * 100)} %</span>`) : '<span class="leise" data-nur="1">Farbe fehlt</span>';

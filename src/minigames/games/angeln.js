@@ -158,7 +158,7 @@ export default {
     if (s.lupe > 0 && (s.lupe -= dt) <= 0) g.ctx.time.scale = 1;
     let w = { flucht: 1, ruhe: .22, steht: .52, last: .4, anlauf: .5, sprung: .3 }[D.zust]; if (muede) w = .06; D.wucht = folge(D.wucht, w, D.zust === 'flucht' ? 6 : 4, dt); const u = D.wucht, zug = D.muell ? .34 + D.F * .3 : D.F * (.2 + .8 * u) * (.42 + .58 * D.E);
     D.soll = D.zust === 'flucht' && !muede ? -D.dir : 0; const gegen = D.soll ? klemm(D.x * D.soll, -1, 1) : 0;
-    let Z = .13 + zug * .6 + (kurbel ? .29 + .1 * zug : 0) + (gegen > 0 ? .1 * gegen * u : .12 * gegen * u) - (gib ? .46 : 0) + D.ruck * .3 * D.F; D.ruck = Math.max(0, D.ruck - dt * 1.9); if (D.zust === 'sprung') Z = gib ? .16 : .3 + (kurbel ? .5 : .12); if (D.d < 4 && muede) Z = Math.min(Z, .6);
+    let Z = .13 + zug * .6 + (kurbel ? .26 + Math.min(.27, .42 * zug) : 0) + (gegen > 0 ? .1 * gegen * u : .12 * gegen * u) - (gib ? .46 : 0) + D.ruck * .3 * D.F; D.ruck = Math.max(0, D.ruck - dt * 1.9); if (D.zust === 'sprung') Z = gib ? .16 : .3 + (kurbel ? .5 : .12); if (D.d < 4 && muede) Z = Math.min(Z, .6);
     D.T = Math.max(0, folge(D.T, Z, 5.2, dt) + (u > .5 ? Math.sin(g.time * 31) * .006 * u : 0));
     // Schnur: zu straff scheuert sie durch, zu locker rutscht der Haken
     D.riss = klemm(D.riss + (D.T > .92 ? (D.T - .885) * 6.4 * dt : -.13 * dt), 0, 1.01); const hL = D.w <= D.wL + .005, hR = D.w >= D.wR - .005; if ((hL || hR) && !muede && !D.muell) { D.riss += .34 * dt; if (!D.hin) { D.hin = true; this.ruf(g, hL ? 'Er will ins Schilf! Rute nach rechts!' : 'Er will ins Gerümpel! Rute nach links!', 'rot', 1.5); this.sag(g, 'hindernis'); } if ((s.surr -= dt) < 0) { s.surr = .16; g.sound('leaves', { vol: .4 }); } } else D.hin = false;

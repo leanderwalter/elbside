@@ -51,13 +51,13 @@ export class Lichter {
 
 /** fließendes Wasser der Bäche: ein gemeinsames Material, u = längs in Metern (Fließrichtung), v = quer 0..1 */
 export function bachwasser(uZeit) {
-  const m = new THREE.MeshStandardMaterial({ color: '#43524a', roughness: .12, metalness: .05 }); m.customProgramCacheKey = () => 'bachwasser';
+  const m = new THREE.MeshStandardMaterial({ color: '#46503f', roughness: .2, metalness: .05 }); m.customProgramCacheKey = () => 'bachwasser';
   m.onBeforeCompile = (s) => { s.uniforms.uZeit = uZeit; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aFl; varying vec2 vFl;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFl = aFl;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec2 vFl; uniform float uZeit; float bh(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); } float bn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(bh(i), bh(i + vec2(1., 0.)), f.x), mix(bh(i + vec2(0., 1.)), bh(i + 1.), f.x), f.y); }
       float bw(vec2 p) { return bn(vec2(p.x * 2.2 - uZeit * 1.5, p.y * 3.4)) * .6 + bn(vec2(p.x * 6. - uZeit * 2.6, p.y * 7. + uZeit * .3)) * .4; }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
-      { float r = abs(vFl.y - .5) * 2., st = bn(vec2(vFl.x * 5., vFl.y * 5.)), w = bw(vFl); diffuseColor.rgb = mix(diffuseColor.rgb * (.55 + .8 * st), diffuseColor.rgb * .35, smoothstep(.55, 1., r)); diffuseColor.rgb += vec3(.5, .56, .54) * smoothstep(.7, .82, w) * .55; }`)
-      .replace('#include <normal_fragment_maps>', `{ float e = .06, a = bw(vFl), b = bw(vFl + vec2(e, 0.)), c = bw(vFl + vec2(0., e)); normal = normalize(normal + (viewMatrix * vec4((a - b) * 1.1, 0., (a - c) * 1.1, 0.)).xyz); }`); };
+      { float r = abs(vFl.y - .5) * 2., st = bn(vec2(vFl.x * 5., vFl.y * 5.)), w = bw(vFl); diffuseColor.rgb = mix(diffuseColor.rgb * (.55 + .8 * st), diffuseColor.rgb * .35, smoothstep(.55, 1., r)); diffuseColor.rgb += vec3(.36, .4, .37) * smoothstep(.74, .86, w) * .4; }`)
+      .replace('#include <normal_fragment_maps>', `{ float e = .06, a = bw(vFl), b = bw(vFl + vec2(e, 0.)), c = bw(vFl + vec2(0., e)); normal = normalize(normal + (viewMatrix * vec4((a - b) * .7, 0., (a - c) * .7, 0.)).xyz); }`); };
   return m;
 }

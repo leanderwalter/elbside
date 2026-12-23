@@ -1,6 +1,6 @@
 // Strecke der Ballonfahrt: Start, Ziele, Türme, Stromleitung, Postballons. Weltkoordinaten, siehe docs/DATEN.md.
 export const START = { x: -44, z: -378 };
-export const WIESE = { x: -290, z: 690, r: [9, 22, 42] };
+export const WIESE = { x: -275, z: 728, r: [9, 22, 42] };
 /** Ziele in der Reihenfolge, in der der Wind sie anbietet. r: Mitte, Ring, Rand (m) */
 export const ZIELE = [
   { id: 'schwan', name: 'Schwan Martin', x: -101, z: -227, r: [4, 9, 17], hoch: 32 },

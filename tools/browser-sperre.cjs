@@ -1,7 +1,7 @@
 // Gemeinsame Warteschlange für alle Testbrowser auf diesem Rechner: höchstens SLOTS gleichzeitig, dazu eine eigene Spur je SHOT_LOCK.
 // Eingehängt in node_modules/playwright-core/index.js (nur während des Baus mit vielen Agenten, nicht Teil des Spiels).
 const fs = require('node:fs'), path = require('node:path');
-const DIR = path.join(__dirname, '..', '.shots'), SLOTS = +(process.env.BROWSER_SLOTS ?? 4), MAX = 300e3, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const DIR = path.join(__dirname, '..', '.shots'), SLOTS = +(process.env.BROWSER_SLOTS ?? 3), MAX = 300e3, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const lebt = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 async function platz() {
   fs.mkdirSync(DIR, { recursive: true }); const own = process.env.SHOT_LOCK, names = own ? [`browser-${own}`] : Array.from({ length: SLOTS }, (_, i) => `browser-${i}`);

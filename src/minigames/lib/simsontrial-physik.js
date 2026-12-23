@@ -42,12 +42,12 @@ export class Moped {
     if (this.y < -30) this.sturz ??= 'weg';
   }
   radStoss(q, p, h, hinten) {
-    const rvx = q.vx - p.vx, rvy = q.vy - p.vy, vn = rvx * p.nx + rvy * p.ny, ms = p.inv ?? 0; q.x += p.nx * p.t; q.y += p.ny * p.t; if (vn >= 0) return; const jn = -vn * (vn < -1.2 ? 1.06 : 1) / (1 / MR + ms); q.vx += p.nx * jn / MR; q.vy += p.ny * jn / MR; p.stoss?.(-p.nx * jn, -p.ny * jn);
-    const tx = p.ny, ty = -p.nx, vt = (q.vx - p.vx) * tx + (q.vy - p.vy) * ty - q.w * RAD, mt = 1 / (1 / MR + RAD * RAD / IR + ms), [mu, roll] = BELAG[p.belag] ?? BELAG.gras, jt = klemm(-vt * mt, -mu * jn, mu * jn); q.vx += tx * jt / MR; q.vy += ty * jt / MR; q.w -= jt * RAD / IR; p.stoss?.(-tx * jt, -ty * jt);
+    const rvx = q.vx - p.vx, rvy = q.vy - p.vy, vn = rvx * p.nx + rvy * p.ny, ms = p.inv ?? 0; q.x += p.nx * p.t; q.y += p.ny * p.t; if (vn >= 0) return; const jn = -vn * (vn < -1.2 ? 1.06 : 1) / (1 / MR + ms); q.vx += p.nx * jn / MR; q.vy += p.ny * jn / MR; gegen(p, -p.nx * jn, -p.ny * jn);
+    const tx = p.ny, ty = -p.nx, vt = (q.vx - p.vx) * tx + (q.vy - p.vy) * ty - q.w * RAD, mt = 1 / (1 / MR + RAD * RAD / IR + ms), [mu, roll] = BELAG[p.belag] ?? BELAG.gras, jt = klemm(-vt * mt, -mu * jn, mu * jn); q.vx += tx * jt / MR; q.vy += ty * jt / MR; q.w -= jt * RAD / IR; gegen(p, -tx * jt, -ty * jt);
     const jr = Math.min(Math.abs(q.w) * IR, roll * jn * RAD * 1.4); q.w -= Math.sign(q.w) * jr / IR; if (roll > .1) { const f = Math.exp(-2.4 * roll * h * 10); q.vx *= f; } q.last += jn; if (hinten) { this.belag = p.belag; this.schlupf = Math.max(this.schlupf, klemm(Math.abs(vt) / 6, 0, 1)); } if (jn > 14) this.ereignis.push(['stoss', jn, hinten ? 0 : 1, p.belag]);
   }
   rahmenStoss(rx, ry, p, mu) {
-    const vx = this.vx - this.w * ry - p.vx, vy = this.vy + this.w * rx - p.vy, vn = vx * p.nx + vy * p.ny, kn = rx * p.ny - ry * p.nx; this.x += p.nx * p.t * .4; this.y += p.ny * p.t * .4; if (vn >= 0) return 0; const jn = -vn * 1.12 / (1 / M + kn * kn / I + (p.inv ?? 0)); this.stossAn(rx, ry, p.nx * jn, p.ny * jn); p.stoss?.(-p.nx * jn, -p.ny * jn);
+    const vx = this.vx - this.w * ry - p.vx, vy = this.vy + this.w * rx - p.vy, vn = vx * p.nx + vy * p.ny, kn = rx * p.ny - ry * p.nx; this.x += p.nx * p.t * .4; this.y += p.ny * p.t * .4; if (vn >= 0) return 0; const jn = -vn * 1.12 / (1 / M + kn * kn / I + (p.inv ?? 0)); this.stossAn(rx, ry, p.nx * jn, p.ny * jn); gegen(p, -p.nx * jn, -p.ny * jn);
     const tx = p.ny, ty = -p.nx, vt = (this.vx - this.w * ry - p.vx) * tx + (this.vy + this.w * rx - p.vy) * ty, kt = rx * ty - ry * tx, jt = klemm(-vt / (1 / M + kt * kt / I), -mu * jn, mu * jn); this.stossAn(rx, ry, tx * jt, ty * jt); return jn;
   }
   stossAn(rx, ry, jx, jy) { this.vx += jx / M; this.vy += jy / M; this.w += (rx * jy - ry * jx) / I; }
@@ -59,7 +59,7 @@ export class Moped {
 export class Kurs {
   constructor({ punkte, kreise = [], wippen = [], bruecken = [], wasser = [], ...rest }) {
     Object.assign(this, rest); this.p = punkte; this.kreise = kreise; this.wippen = wippen.map((w) => ({ a: -w.max, w: 0, I: 95, d: .05, ...w })); this.bruecken = bruecken.map((b) => ({ ...b, Y: new Float64Array(b.n + 1), V: new Float64Array(b.n + 1), F: new Float64Array(b.n + 1) })); this.wasser = wasser; this.treffer = Array.from({ length: 12 }, () => ({})); this.n = 0; this.x0 = punkte[0][0]; this.x1 = punkte.at(-1)[0];
-    this.fach = new Map(); punkte.forEach((q, i) => { if (!i) return; for (let f = Math.floor(punkte[i - 1][0]) - 1; f <= Math.floor(q[0]) + 1; f++) this.lege(f, ['l', i]); }); kreise.forEach((q) => { for (let f = Math.floor(q.x - q.r) - 1; f <= Math.floor(q.x + q.r) + 1; f++) this.lege(f, ['k', q]); });
+    this.fach = new Map(); punkte.forEach((q, i) => { if (!i) return; for (let f = Math.floor(punkte[i - 1][0]) - 1; f <= Math.floor(q[0]) + 1; f++) this.lege(f, { i }); }); kreise.forEach((q) => { for (let f = Math.floor(q.x - q.r) - 1; f <= Math.floor(q.x + q.r) + 1; f++) this.lege(f, q); });
     for (const b of this.bruecken) for (let i = 0; i <= b.n; i++) b.Y[i] = this.ruhe(b, i);
   }
   lege(f, d) { if (!this.fach.has(f)) this.fach.set(f, []); this.fach.get(f).push(d); }
@@ -74,13 +74,19 @@ export class Kurs {
   }
   /** Kontakte eines Kreises; Ergebnis in this.treffer[0..n-1]: {nx, ny, t (Eindringtiefe), vx, vy, inv, stoss, belag} */
   kontakte(x, y, r) {
-    let n = 0; const T = this.treffer, neu = (px, py, unten, sx, sy, belag) => { let dx = x - px, dy = y - py, d = Math.hypot(dx, dy); if (unten) { dx = sx; dy = sy; d = -d; } else { if (d >= r) return null; if (d < 1e-6) { dx = sx; dy = sy; } else { dx /= d; dy /= d; } } if (n >= T.length) return null; const q = T[n++]; q.nx = dx; q.ny = dy; q.t = r - d; q.vx = q.vy = 0; q.inv = 0; q.stoss = null; q.belag = belag; q.px = px; q.py = py; return q; };
-    const f = this.fach.get(Math.floor(x)); if (f) for (const [art, q] of f) {
-      if (art === 'k') { const dx = x - q.x, dy = y - q.y, d = Math.hypot(dx, dy); if (d < r + q.r && d > .01) neu(q.x + dx / d * q.r, q.y + dy / d * q.r, d < q.r, dx / d, dy / d, q.belag); continue; }
-      const a = this.p[q - 1], b = this.p[q], ex = b[0] - a[0], ey = b[1] - a[1], l = ex * ex + ey * ey; if (l < 1e-9) continue; const u = klemm(((x - a[0]) * ex + (y - a[1]) * ey) / l, 0, 1), px = a[0] + ex * u, py = a[1] + ey * u, L = Math.sqrt(l), sx = -ey / L, sy = ex / L, seite = (x - a[0]) * sx + (y - a[1]) * sy; if (seite < 0) { if (u > 0 && u < 1 && seite > -.5) neu(px, py, true, sx, sy, a[2]); continue; } neu(px, py, false, sx, sy, a[2]);
+    this.n = 0; const f = this.fach.get(Math.floor(x)), P = this.p;
+    if (f) for (let i = 0; i < f.length; i++) { const q = f[i];
+      if (q.r) { const dx = x - q.x, dy = y - q.y, R = r + q.r, dd = dx * dx + dy * dy; if (dd < R * R && dd > 1e-4) { const d = Math.sqrt(dd); this.neu(dx / d, dy / d, R - d, q.belag); } continue; }
+      const a = P[q.i - 1], b = P[q.i], ex = b[0] - a[0], ey = b[1] - a[1], l = ex * ex + ey * ey; if (l < 1e-9) continue; const wx = x - a[0], wy = y - a[1], L = Math.sqrt(l), sx = -ey / L, sy = ex / L, seite = wx * sx + wy * sy; if (seite > r || seite < -.5) continue; const u = klemm((wx * ex + wy * ey) / l, 0, 1);
+      if (seite < 0) { if (u > 0 && u < 1) this.neu(sx, sy, r - seite, a[2]); continue; } const dx = wx - ex * u, dy = wy - ey * u, d = Math.sqrt(dx * dx + dy * dy); if (d >= r) continue; if (d < 1e-6) this.neu(sx, sy, r, a[2]); else this.neu(dx / d, dy / d, r - d, a[2]);
     }
-    for (const w of this.wippen) { if (Math.abs(x - w.x) > w.l + r) continue; const c = Math.cos(w.a), s = Math.sin(w.a), u = klemm((x - w.x) * c + (y - w.y) * s, -w.l, w.l), v = -(x - w.x) * s + (y - w.y) * c; if (v < -.25) continue; const rx = u * c, ry = u * s, q = neu(w.x + rx - s * w.d, w.y + ry + c * w.d, v < w.d, -s, c, 'holz'); if (q) { q.vx = -w.w * ry; q.vy = w.w * rx; const kn = rx * q.ny - ry * q.nx; q.inv = kn * kn / w.I; q.stoss = (jx, jy) => { w.w += (rx * jy - ry * jx) / w.I; }; } }
-    for (const b of this.bruecken) { if (x < b.x0 - r || x > b.x1 + r) continue; const d = (b.x1 - b.x0) / b.n, i0 = klemm(Math.floor((x - r - b.x0) / d), 0, b.n - 1), i1 = klemm(Math.floor((x + r - b.x0) / d), 0, b.n - 1); let best = null, bd = 1e9; for (let i = i0; i <= i1; i++) { const ax = b.x0 + i * d, ay = b.Y[i], ey = b.Y[i + 1] - ay, l = d * d + ey * ey, u = klemm(((x - ax) * d + (y - ay) * ey) / l, 0, 1), px = ax + d * u, py = ay + ey * u, L = Math.sqrt(l), seite = (-(x - ax) * ey + (y - ay) * d) / L, dd = seite < 0 ? -Math.hypot(x - px, y - py) : Math.hypot(x - px, y - py); if (seite < -.35) continue; if (dd < bd) { bd = dd; best = [i, u, px, py, -ey / L, d / L, seite < 0]; } } if (best && bd < r) { const [i, u, px, py, sx, sy, un] = best, q = neu(px, py, un, sx, sy, 'holz'); if (q) { q.vy = b.V[i] * (1 - u) + b.V[i + 1] * u; q.inv = ((1 - u) ** 2 + u ** 2) / 10 * Math.abs(q.ny); q.stoss = (jx, jy) => { if (i > 0) b.V[i] += jy * (1 - u) / 10; if (i + 1 < b.n) b.V[i + 1] += jy * u / 10; }; } } }
-    return this.n = n;
+    for (const w of this.wippen) { if (Math.abs(x - w.x) > w.l + r) continue; const c = Math.cos(w.a), s = Math.sin(w.a), u = klemm((x - w.x) * c + (y - w.y) * s, -w.l, w.l), v = -(x - w.x) * s + (y - w.y) * c - w.d; if (v < -.25 || v > r) continue; const rx = u * c - s * w.d, ry = u * s + c * w.d; let nx = x - w.x - rx, ny = y - w.y - ry, d = Math.hypot(nx, ny); if (v < 0 || d < 1e-5) { nx = -s; ny = c; d = v; } else { nx /= d; ny /= d; } if (d >= r) continue; const q = this.neu(nx, ny, r - d, 'holz'), kn = rx * ny - ry * nx; q.vx = -w.w * ry; q.vy = w.w * rx; q.inv = kn * kn / w.I; q.koerper = w; q.rx = rx; q.ry = ry; }
+    for (const b of this.bruecken) { if (x < b.x0 - r || x > b.x1 + r) continue; const d = (b.x1 - b.x0) / b.n, i0 = klemm(Math.floor((x - r - b.x0) / d), 0, b.n - 1), i1 = klemm(Math.floor((x + r - b.x0) / d), 0, b.n - 1); let bd = 1e9, bi = -1, bu = 0, nx = 0, ny = 1;
+      for (let i = i0; i <= i1; i++) { const ax = b.x0 + i * d, ay = b.Y[i], ey = b.Y[i + 1] - ay, l = d * d + ey * ey, L = Math.sqrt(l), u = klemm(((x - ax) * d + (y - ay) * ey) / l, 0, 1), dx = x - ax - d * u, dy = y - ay - ey * u, v = (-(x - ax) * ey + (y - ay) * d) / L; if (v < -.35) continue; const e = Math.sqrt(dx * dx + dy * dy), dd = v < 0 ? -e : e; if (dd < bd) { bd = dd; bi = i; bu = u; if (v < 0 || e < 1e-6) { nx = -ey / L; ny = d / L; } else { nx = dx / e; ny = dy / e; } } }
+      if (bi >= 0 && bd < r) { const q = this.neu(nx, ny, r - bd, 'holz'); q.vy = b.V[bi] * (1 - bu) + b.V[bi + 1] * bu; q.inv = ((1 - bu) ** 2 + bu ** 2) / 10 * Math.abs(ny); q.koerper = b; q.i = bi; q.u = bu; } }
+    return this.n;
   }
+  neu(nx, ny, t, belag) { const q = this.treffer[this.n < 11 ? this.n++ : 11]; q.nx = nx; q.ny = ny; q.t = t; q.vx = q.vy = q.inv = 0; q.koerper = null; q.belag = belag; return q; }
 }
+/** Gegenstoß auf Wippe oder Brücke */
+function gegen(q, jx, jy) { const k = q.koerper; if (!k) return; if (k.V) { if (q.i > 0) k.V[q.i] += jy * (1 - q.u) / 10; if (q.i + 1 < k.n) k.V[q.i + 1] += jy * q.u / 10; } else k.w += (q.rx * jy - q.ry * jx) / k.I; }

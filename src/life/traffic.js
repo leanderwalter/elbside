@@ -102,7 +102,7 @@ export default {
     const { player, camera } = this.ctx, P = player?.pos ?? camera.position; this.bestand(dt); if ((this._ot = (this._ot ?? 0) - dt) <= 0) { this._ot = .1; this.hindernisse(P); }
     for (const c of this.cars) { const dx = c.F.x - P.x, dz = c.F.z - P.z; c.near = dx * dx + dz * dz < 19600; } this.sim.step(dt); for (const c of this.cars) if (c.mode === 'rail') this.lage(c, dt); else this.lenken(c, dt);
     this.leute.update(dt); this.bus.update(dt); this.taxi.update(dt); this.police.update(dt); if (this.riding) this.mitfahren(dt); if (this.waisen.length && (this._wt = (this._wt ?? 2) - dt) < 0) { this._wt = 2; this.aufraeumen(); }
-    for (let i = this.blasen.length - 1; i >= 0; i--) { const b = this.blasen[i]; b.t -= dt; if (b.t <= 0 || b.c.off) { b.b.sprite.removeFromParent(); b.b.free?.(); this.blasen.splice(i, 1); } else b.b.sprite.position.set(b.c.v.pos.x, b.c.v.pos.y + b.c.v.dims.h + .25, b.c.v.pos.z); }
+    for (let i = this.blasen.length - 1; i >= 0; i--) { const b = this.blasen[i]; b.o.position.set(b.c.v.pos.x, b.c.v.pos.y + b.c.v.dims.h + .25, b.c.v.pos.z); b.o.updateMatrixWorld(); if (b.c.off || !b.b.update(dt || 1e-4, camera, innerHeight, 1)) { b.b.free(); b.o.removeFromParent(); b.c.blase = null; this.blasen.splice(i, 1); } }
   },
   late() { if (this.riding) this.sitzen(); },
   /** Lage der Simulation auf das Fahrzeug übertragen, mit etwas Nicken und Wanken */
@@ -146,7 +146,7 @@ export default {
     if (mit && (this._ct ?? 0) < this.ctx.time.now) { this._ct = this.ctx.time.now + 2.4; if (c.kind !== 'polizei' && c.kind !== 'bus') this.rede(c, aus(force > 3 ? T.GERAMMT : T.LEICHT), 3.2); setTimeout(() => { if (!c.off) this.ton(c, .7); }, 350); }
   },
   /** Fahrer sagt etwas (Blase über dem Wagen) */
-  rede(c, text, sek = 3) { const p = this.ctx.camera.position; if (Math.hypot(p.x - c.F.x, p.z - c.F.z) > 55) return; try { const b = c.blase && this.blasen.includes(c.blase) ? c.blase : (c.blase = { b: Bubble.get(), c }); b.b.set(text, sek); b.t = sek; b.c = c; if (!this.blasen.includes(b)) { this.ctx.scene.add(b.b.sprite); this.blasen.push(b); } b.b.sprite.position.set(c.v.pos.x, c.v.pos.y + c.v.dims.h + .25, c.v.pos.z); } catch (e) { if (!this._bw) console.warn('[verkehr] Blase', e); this._bw = true; } },
+  rede(c, text, sek = 3) { const p = this.ctx.camera.position; if (Math.hypot(p.x - c.F.x, p.z - c.F.z) > 55) return; try { const b = c.blase && this.blasen.includes(c.blase) ? c.blase : (c.blase = { b: Bubble.get(), c, o: new THREE.Group() }); b.b.set(text, sek); b.b.sprite.position.set(0, 0, 0); if (!this.blasen.includes(b)) { b.o.add(b.b.sprite); b.o.position.set(c.v.pos.x, c.v.pos.y + c.v.dims.h + .25, c.v.pos.z); this.ctx.scene.add(b.o); this.blasen.push(b); } } catch (e) { if (!this._bw) console.warn('[verkehr] Blase', e); this._bw = true; } },
   ton(c, vol = .6) { const p = this.ctx.player?.pos ?? this.ctx.camera.position; if (Math.hypot(p.x - c.F.x, p.z - c.F.z) < 140) this.ctx.audio.play('horn', { pos: { x: c.F.x, y: c.F.y + 1, z: c.F.z }, vol, rate: c.v.def?.hornRate ?? 1 }); this.ctx.bus.emit('vehicle:horn', { v: c.v, x: c.F.x, z: c.F.z, npc: true }); },
   hupe(c, warum) { if (c.siren) return; this.ton(c, .55); const b = c.blocker, pv = this.ctx.player?.vehicle; if (warum === 'player') this.rede(c, aus(T.IM_WEG)); else if (b && b.ref && (b.ref === pv || b.ref.warVerkehr || b.ref.mine)) this.rede(c, aus(T.PARKT_DOOF)); },
 

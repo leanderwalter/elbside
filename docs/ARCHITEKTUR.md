@@ -93,4 +93,4 @@ export default {
 Güte: in 5 Sekunden verstanden, 40 bis 120 Sekunden lang, eine klare, steigende Spannung (Tempo, Kombo, Risiko gegen Ertrag), sofortiges Feedback (Ton, Partikel, Kamerawackler, Zahl, die hochspringt), ein eigener Wittenberg-Witz, Bronze für jeden, Gold nur mit Übung. Kein Weichzeichner von „Drücke Taste im Takt" ohne eigene Idee. Eigene liebevolle Kulisse am echten Ort, 1 bis 5 Figuren, die reagieren. Muss mit Tastatur/Maus und mit Gamepad-Aktionen (`g.input`) spielbar sein.
 
 ### Nachtrag: geteilter Rechner
-Alle Testbrowser (auch eigene Playwright-Skripte) laufen jetzt durch eine gemeinsame Warteschlange mit vier Plätzen. Ein Browser wird nach fünf Minuten geschlossen. Also: mehrere Prüfungen in einem Seitenaufruf bündeln, kurze Läufe, reine Logik lieber in Node ohne Browser prüfen.
+Alle Testbrowser (auch eigene Playwright-Skripte) laufen jetzt durch eine gemeinsame Warteschlange mit drei Plätzen. Ein Browser wird nach fünf Minuten geschlossen. Also: mehrere Prüfungen in einem Seitenaufruf bündeln, kurze Läufe, reine Logik lieber in Node ohne Browser prüfen.

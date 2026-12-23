@@ -29,6 +29,7 @@ export class Kran {
     const a = Math.max(-.42, Math.min(.42, (-this.ax * Math.sin(this.h) - this.az * Math.cos(this.h)) / 16 + this.vf * .007)), b = cl((this.ax * Math.cos(this.h) - this.az * Math.sin(this.h)) / 15, -.5, .5), k = Math.min(1, dt * 5); this.pitch += (-a - this.pitch) * k; this.roll += (-b - this.roll) * k;
   }
   #heli(h, e) {
+    const frei = Math.abs(e.x) + Math.abs(e.y) < .1; this.ruhe += ((frei ? 1 : 0) - this.ruhe) * Math.min(1, h * (frei ? 1.6 : 8)); // Finger weg: der Stabilisator nimmt langsam Schwung heraus, Gegenlenken geht schneller
     const m = this.last && !this.last.boden ? this.last.m : 0, k = Math.min(1, h * (m ? 4.2 : 6)); this.ix += (e.x - this.ix) * k; this.iy += (e.y - this.iy) * k; this.iu += (e.up - this.iu) * Math.min(1, h * 7);
     const s = Math.sin(this.h), c = Math.cos(this.h), vf = -this.vx * s - this.vz * c, vr = this.vx * c - this.vz * s, fahrt = st(vf, 7, 17), wende = Math.max(fahrt, .75 * (e.weit ?? 0) * cl(1 + vf / 4, 0, 1)), A = 9.5 - 7.1 * m, Q = A + 3 * fahrt, vm = 36 - 9 * m; this.vf = vf; this.vr = vr;
     const tf = this.iy > 0 ? this.iy * vm : this.iy * 11, tr = this.ix * 10 * (1 - .8 * wende), a1 = cl((tf - vf) * 1.3, -A, A), a2 = cl((tr - vr) * 1.7, -Q, Q), q = Math.min(1, Q / (Math.hypot(a1, a2) || 1)), af = a1 * q, ar = a2 * q; // Schub zusammen begrenzt
@@ -41,7 +42,7 @@ export class Kran {
     if (this.L !== this.Lz) { const d = 2.6 * h; this.L += cl(this.Lz - this.L, -d, d); }
   }
   #last(h, p, seil) {
-    const D = p.daempf ?? .16, rx = p.vx - this.wind.x, rz = p.vz - this.wind.z, v = Math.hypot(rx, p.vy, rz), f = p.sail * v; p.luft = v;
+    const D = p.daempf ?? .16 + (seil ? .34 * this.ruhe : 0), rx = p.vx - this.wind.x, rz = p.vz - this.wind.z, v = Math.hypot(rx, p.vy, rz), f = p.sail * v; p.luft = v;
     p.vx += (-rx * f - (p.vx - (seil ? this.vx : 0)) * D) * h; p.vz += (-rz * f - (p.vz - (seil ? this.vz : 0)) * D) * h; p.vy += (-G - p.vy * f) * h;
     p.x += p.vx * h; p.y += p.vy * h; p.z += p.vz * h;
     let ux = 0, uy = 1, uz = 0; p.straff = false;

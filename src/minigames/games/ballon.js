@@ -7,7 +7,7 @@ import * as K from '../lib/ballon-kulisse.js';
 import * as L from '../lib/ballon-luft.js';
 import { hud as anzeige } from '../lib/ballon-hud.js';
 
-const DAUER = 150, SAECKE = 8, PUNKTE = [500, 300, 150], KETTE = 13, klemm = (v, a, b) => v < a ? a : v > b ? b : v, wrap = (d) => ((d % 360) + 540) % 360 - 180, zufall = (l) => l[Math.random() * l.length | 0];
+const DAUER = 155, SAECKE = 8, PUNKTE = [500, 300, 150], KETTE = 13, klemm = (v, a, b) => v < a ? a : v > b ? b : v, wrap = (d) => ((d % 360) + 540) % 360 - 180, zufall = (l) => l[Math.random() * l.length | 0];
 const SPRUCH = {
   schwan: ['Martin hat Post. Er liest nur die Kleinanzeigen.', 'Zustellung an Schwan. Unterschrift: Flosse.'],
   markt: ['Genau vor die Bratwurst. So geht Zustellung.', 'Marktplatz bedient. Der Käsestand hat geklatscht.'],
@@ -147,7 +147,7 @@ export default {
   einsammeln(g) {
     const s = g.s, b = s.b; for (const q of s.post.l) { if (!q.da) continue; const dx = q.x - b.x, dz = q.z - b.z, dy = q.y + 2 - b.y, r = dy > 4 ? 12.5 : 8; if (dy < -7 || dy > 27 || dx * dx + dz * dz > r * r) continue; q.da = false;
       if (q.gas) { b.gas = Math.min(100, b.gas + 22); s.hud.zahl(q.x, q.y, q.z, '+22 % Gas', 'Pfandflasche', 1, '#ffb27a'); g.sound('clank', { vol: .6 }); g.sound('collect', { vol: .7 }); s.fx.wirf('konfetti', q.x, q.y, q.z, 14, 5); continue; }
-      s.kette = s.ketteT > 0 ? s.kette + 1 : 1; s.ketteT = KETTE; const n = Math.min(100, 30 + s.kette * 10); g.score(n); s.hud.zahl(q.x, q.y + 2, q.z, `+${n}`, s.kette > 2 ? `Kette × ${s.kette}` : '', .8 + Math.min(.5, s.kette * .05), '#ffe08a'); g.sound('collect', { vol: .6, rate: 1 + Math.min(12, s.kette) * .055 }); g.sound('pop', { vol: .5 }); s.fx.wirf('briefe', q.x, q.y + 2, q.z, 16, 6); s.gesammelt = (s.gesammelt ?? 0) + 1; }
+      s.kette = s.ketteT > 0 ? s.kette + 1 : 1; s.ketteT = KETTE; const n = Math.min(60, 15 + s.kette * 5); g.score(n); s.hud.zahl(q.x, q.y + 2, q.z, `+${n}`, s.kette > 2 ? `Kette × ${s.kette}` : '', .8 + Math.min(.5, s.kette * .05), '#ffe08a'); g.sound('collect', { vol: .6, rate: 1 + Math.min(12, s.kette) * .055 }); g.sound('pop', { vol: .5 }); s.fx.wirf('briefe', q.x, q.y + 2, q.z, 16, 6); s.gesammelt = (s.gesammelt ?? 0) + 1; }
   },
   treffer(g, art, nx, nz, text, abzug) {
     const s = g.s, b = s.b; if (s.schutz > 0) return; s.schutz = 2.2; s.schaden++; g.score(-Math.min(abzug, g.points ?? 0)); s.hud.zahl(b.x, b.y + 2, b.z, `−${abzug}`, text, 1.1, '#ff9d8c'); g.ctx.cam.shake(.75); s.ballon.stoss(6); b.vx += nx * 9; b.vz += nz * 9; s.kette = 0; s.ketteT = 0; this.sag(g, art + (s.gesagt.has(art) ? s.schaden : ''), SPRUCH[art], .4); s.ich?.play?.('stumble', { once: true });

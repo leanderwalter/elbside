@@ -20,6 +20,8 @@ function stueck(e, s0, s1, out) {
   const L = [P(s0)]; if (vor) { for (let i = 0; i < S.length; i++) if (S[i] > s0 + .01 && S[i] < s1 - .01) L.push([e.p[i * 2], e.p[i * 2 + 1]]); } else for (let i = S.length - 1; i >= 0; i--) if (S[i] < s0 - .01 && S[i] > s1 + .01) L.push([e.p[i * 2], e.p[i * 2 + 1]]); L.push(P(s1));
   for (const [x, z] of L) { const a = out[out.length - 1]; if (a && hyp(a.x - x, a.z - z) < .05) continue; out.push({ x, z, e }); }
 }
+/** Stichwege kürzen: hin und zurück auf derselben Kante hebt sich auf, die Linie biegt gleich richtig ab */
+function stutze(L) { for (let i = 1; i < L.length;) { const a = L[i - 1], b = L[i]; if (a.e !== b.e || Math.abs(a.s1 - b.s0) > .01) { i++; continue; } if (Math.abs(a.s0 - b.s1) < .01) { L.splice(i - 1, 2); i = Math.max(1, i - 1); } else { L.splice(i - 1, 2, { e: a.e, s0: a.s0, s1: b.s1, d: Math.sign(b.s1 - a.s0) }); i = Math.max(1, i - 1); } } }
 class Haufen { constructor() { this.a = []; } push(v) { const a = this.a; a.push(v); let i = a.length - 1; while (i) { const p = i - 1 >> 1; if (a[p][0] <= a[i][0]) break; [a[p], a[i]] = [a[i], a[p]]; i = p; } } pop() { const a = this.a, r = a[0], l = a.pop(); if (a.length) { a[0] = l; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= a.length) break; if (c + 1 < a.length && a[c + 1][0] < a[c][0]) c++; if (a[i][0] <= a[c][0]) break; [a[i], a[c]] = [a[c], a[i]]; i = c; } } return r; } }
 
 /** kürzester erlaubter Weg von Kantenpunkt A nach B; kam = Richtung, in der A erreicht wurde (kein Wenden auf der Stelle) */
@@ -60,8 +62,9 @@ export function plane(world, def) {
   const roh = [], stuecke = []; let kam = 0, alt = null, luecke = 0;
   for (const p of def.punkte) {
     const q = rast(roads, p[0], p[1], (e) => ok(e) && (!p[2]?.c || p[2].c.includes(e.c))); if (!q) { luecke++; continue; }
-    if (alt) { const w = weg(roads, alt, q, ok, preis, kam); if (!w) { luecke++; console.warn('[ausfahrt] kein Weg', def.id, p); continue; } for (const t of w) { stuecke.push(t); stueck(t.e, t.s0, t.s1, roh); } kam = w[w.length - 1].d; } alt = q;
+    if (alt) { const w = weg(roads, alt, q, ok, preis, kam); if (!w) { luecke++; console.warn('[ausfahrt] kein Weg', def.id, p); continue; } for (const t of w) stuecke.push(t); kam = w[w.length - 1].d; } alt = q;
   }
+  stutze(stuecke); for (const t of stuecke) stueck(t.e, t.s0, t.s1, roh);
   if (roh.length < 2) return null;
   // Spur: auf Straßen mit Gegenverkehr rechts der Mitte
   const spur = (e) => e.c >= 8 || e.ow || e.w < 4.4 ? 0 : Math.min(1.75, e.w * (e.c >= 4 && e.c < 8 ? .12 : .2)), frei = (e) => Math.max(.35, e.w / 2 - .7);

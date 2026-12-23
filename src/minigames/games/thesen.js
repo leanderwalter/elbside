@@ -62,7 +62,7 @@ export default {
   },
 };
 
-const mal = (s) => 1 + min(4, s.kombo / 3 | 0);
+const mal = (s) => 1 + min(3, s.kombo / 4 | 0);
 const abstand = (g) => { const a = g.ctx.camera.aspect || 1.78; return max(5.25, 2.42 / (TAN * a)); };
 /** Punkt der Bühne auf die Zielebene (n = EB) vom Auge aus geworfen: so fängt man, was man sieht */
 const sicht = (g, v, n) => (g.s.D - EB) / (g.s.D - n), su = (g, u, n) => u * sicht(g, 0, n), sv = (g, v, n) => VM + (v - VM) * sicht(g, 0, n);
@@ -143,7 +143,7 @@ function fest(g, b, p, q) {
   const schluss = !s.story && g.left != null && g.left < 10, n = Math.round([60, 100, 120, 150][q] * mal(s) * (b.gold ? 3 : 1) * (schluss ? 2 : 1) / 10) * 10; g.score(n); if (s.story) { g.hud('points', null, null); g.hud('thesen', { de: 'These' }, String(b.nr)); }
   zahl(g, u, v - .1, '+' + n, b.gold ? '#ffd24a' : q === 3 ? '#c9ff7d' : '#fff', q === 3 ? 1.35 : 1.05, ['geklopft ist auch genagelt', 'sitzt', 'ein Hieb!', 'MEISTERSCHLAG'][q]); if (b.gold) { s.teil.konfetti(u, v, .2, 26, .7); g.sound('coin', { vol: .7 }); }
   s.anz.lies(b.nr, b.text, b.gold); vorlesen(g, b.text); g.ctx.audio.heat?.(min(1, .25 + s.kombo / 14)); reagiere(g, q === 3 ? 'meister' : 'gut'); if (b.ruf && random() < .8) ruf(g, b.ruf, .75, true); else if (random() < .45) ruf(g, q === 3 ? 'meister' : 'gut', .4);
-  if (q === 3 && mal(s) > alt) { s.anz.gross('×' + mal(s), s.kombo >= 12 ? 'Die Menge klatscht im Takt' : s.kombo >= 6 ? 'Das hört man bis zum Markt' : 'Im Takt!', 850, '#ffd87a'); klang(g, 'jubel', { vol: .5 }); g.sound('applause', { vol: .4 }); }
+  if (q === 3 && mal(s) > alt) { s.anz.gross('×' + mal(s), s.kombo >= 12 ? 'Die Menge klatscht im Takt' : s.kombo >= 8 ? 'Das hört man bis zum Markt' : 'Im Takt!', 850, '#ffd87a'); klang(g, 'jubel', { vol: .5 }); g.sound('applause', { vol: .4 }); }
   if (s.plaetze.every((o) => o.ding?.fest)) umdrehen(g);
 }
 /** der Stadtknecht liest vor (Brabbelstimme, falls das Tonsystem eine hat) */
@@ -189,7 +189,7 @@ function wetter(g, dt, auf, schluss) {
   else { s.wind = misch(s.wind, s.sturm ? s.richt * .22 : 0, dt * 3); s.boeT -= dt; if (s.boeT <= 0) { if (random() < .5) s.richt *= -1; s.boe = { t: -.85, d: zuf(1.5, 2.3), st: misch(.5, 1, auf) * zuf(.9, 1.05), dir: s.richt }; s.anz.boe(s.richt, s.sturm ? 'STURM!' : 'BÖE!'); g.sound('wind', { vol: .55 + auf * .3 }); if (random() < .5) ruf(g, 'wind', .4); reagiere(g, 'wind', .35); } }
 }
 function stimmung(g, dt, auf, schluss) {
-  const s = g.s; if (s.genagelt || g.time > 14) launeAuf(s, -dt * (s.story ? .008 : misch(.016, .044, auf)) * (schluss ? .5 : 1)); s.anz.laune(s.laune); if (s.kombo) { s.komboT -= dt; if (s.komboT <= 0) { s.kombo = max(0, s.kombo - 3); s.komboT = 3; } }
+  const s = g.s; if (s.genagelt || g.time > 14) launeAuf(s, -dt * (s.story ? .008 : misch(.02, .062, auf)) * (schluss ? .5 : 1)); s.anz.laune(s.laune); if (s.kombo) { s.komboT -= dt; if (s.komboT <= 0) { s.kombo = max(0, s.kombo - 3); s.komboT = 3; } }
   s.menge?.setVolume?.(.12 + s.laune * .25); if (s.laune < .3 && s.t - s.letzterRuf > 3) ruf(g, 'lau');
   if (s.laune <= 0) ende(g, 'laune');
   if (s.story && g.time > 150 && !s.dreh) { ruf(g, 'voll'); umdrehen(g); } // die Menge hilft nach, niemand bleibt hier hängen
@@ -267,7 +267,7 @@ function tippe(g) {
 function menge(g, dt) {
   const s = g.s, z = s.hand ?? s.luft.find((b) => !b.junk); const [bu, bv, bn] = s.stun > 0 ? [s.hu, s.hv, .4] : s.schwan.st !== 'aus' ? [s.schwan.u, s.schwan.v, .8] : z ? [z.u, z.v, z.n] : [s.hu, s.hv, .3]; welt(s, bu, bv, bn, s.V); s.blick.lerp(s.V, min(1, dt * 6)); s.blickT = (s.blickT ?? 0) - dt; const neu = s.blickT <= 0; if (neu) s.blickT = .12;
   for (const L of s.leute) { L.t -= dt; if (L.geht) { const o = L.p.object3d; L.u += Math.sign(L.u) * dt * L.geht; L.n += dt * .5; const v = welt(s, L.u, 0, L.n, s.V); v.y = g.world.height(v.x, v.z); o.position.copy(v); o.rotation.y += Math.atan2(sin(L.zielG - o.rotation.y), cos(L.zielG - o.rotation.y)) * min(1, dt * 5); L.p.update(dt); continue; }
-    if (L.warte > 0) { L.warte -= dt; if (L.warte <= 0) { L.p.play?.(L.was, { once: true, speed: L.tempo ?? 1 }); L.t = 1.3; L.was = null; } } else if (L.t <= 0 && s.phase !== 'ende') { L.t = zuf(2, 4.5); const m = mal(s), a = s.laune < .3 ? (L.p.face?.('muede', 4), 'idle') : m >= 4 ? wahl(['cheer', 'dance', 'clap']) : m >= 2 ? wahl(['clap', 'idle', 'talk']) : wahl(['idle', 'talk', 'idle', 'point']); L.p.play?.(a); }
+    if (L.warte > 0) { L.warte -= dt; if (L.warte <= 0) { L.p.play?.(L.was, { once: true, speed: L.tempo ?? 1 }); L.t = 1.3; L.was = null; } } else if (L.t <= 0 && s.phase !== 'ende') { L.t = zuf(2, 4.5); const m = mal(s), a = s.laune < .3 ? (L.p.face?.('muede', 4), 'idle') : m >= 3 ? wahl(['cheer', 'dance', 'clap']) : m >= 2 ? wahl(['clap', 'idle', 'talk']) : wahl(['idle', 'talk', 'idle', 'point']); L.p.play?.(a); }
     if (neu) L.p.lookAt?.(s.phase !== 'ende' && s.laune < .25 && L.i % 2 ? null : s.blick); L.p.update(dt); }
 }
 function reagiere(g, art, teil = .8) { const an = { gut: ['clap', 'cheer', 'clap'], meister: ['cheer', 'clap', 'cheer'], aua: ['point', 'wave', 'point'], krumm: ['point', 'talk', 'idle'], wind: ['wave', 'point'], voll: ['cheer', 'dance', 'cheer'] }[art] ?? ['idle']; for (const L of g.s.leute) if (!L.geht && random() < teil) { L.was = wahl(an); L.warte = zuf(.02, .28); L.tempo = zuf(1, 1.35); L.p.face?.({ aua: 'staunen', krumm: 'traurig', wind: 'staunen' }[art] ?? 'froh', 2.2); } }
