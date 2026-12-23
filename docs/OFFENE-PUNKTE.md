@@ -53,6 +53,10 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - Medaillen: neuer Maßstab in `docs/PRUEFUNG.md`. Bei vielen Spielen verfehlt der Anfänger-Bot Bronze (Druckerei, Angeln, Steinhüpfen, Tischtennis, Brötchen, Rudern).
 - `home/index.html` nennt feste Zahlen (40.922 Gebäude, 684 km, „gut 30 MB"). Der Start der gebauten Fassung lädt jetzt rund 10 MB, mit den vollen Luftbildern rund 21 MB.
 
+- Ladenschilder tragen echte Namen aus OpenStreetMap, darunter Ketten wie „New Yorker". Vor einer Veröffentlichung entscheiden: lassen oder durch erfundene Namen ersetzen.
+- Ausfahrt: Die Große Runde dauert rund 6 Minuten (Ziel 5), der Konvoi hat keine Kollision.
+- Ballon: Eine Runde dauert 140 bis 155 s, Gold hat noch kein Bot erreicht.
+
 ## Noch nie geprüft
 - Kein Klang wurde gehört. Zuerst anhören: Menü, Tag, Nacht, `radio_elbe`.
 - Gamepad am echten Gerät, Touch am echten Telefon, Safari, Firefox.
