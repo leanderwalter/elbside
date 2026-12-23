@@ -118,7 +118,7 @@ async function start() {
 }
 /** Umgekehrte Tiefe (nah 1, fern 0) mit Kommazahlen: kein Flimmern in der Ferne, trotz Nahebene von 15 cm. Außen bleibt alles wie gewohnt: project()/unproject() rechnen weiter mit -1 (nah) .. 1 (fern), > 1 heißt hinter der Kamera. */
 function umgekehrteTiefe(renderer) {
-  const gl = renderer.getContext(), V = THREE.Vector3.prototype, { project, unproject } = V;
+  const gl = renderer.getContext(), V = THREE.Vector3.prototype, { project, unproject } = V; THREE.Camera.prototype.updateProjectionMatrix ??= () => {}; // nackte THREE.Camera (Texturen vorab rechnen) kennt das sonst nicht, three r188 ruft es aber auf
   V.project = function (c) { project.call(this, c); if (c.reversedDepth && c.isPerspectiveCamera) this.z = 1 - 2 * this.z; return this; };
   V.unproject = function (c) { if (c.reversedDepth && c.isPerspectiveCamera) this.z = (1 - this.z) / 2; return unproject.call(this, c); };
   for (const n of ['renderbufferStorage', 'renderbufferStorageMultisample']) { const alt = gl[n].bind(gl); gl[n] = (...a) => { const i = n === 'renderbufferStorage' ? 1 : 2; if (a[i] === gl.DEPTH_COMPONENT24) a[i] = gl.DEPTH_COMPONENT32F; alt(...a); }; }

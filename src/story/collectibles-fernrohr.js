@@ -9,16 +9,14 @@ export class Fernrohr {
   constructor(ctx, sys) { this.ctx = ctx; this.sys = sys; this.o = null; }
   get offen() { return !!this.o; }
   auf(o) {
-    const { player, cam, ui, audio } = this.ctx; if (this.o) return; this.o = o; this.t = 0; this.zoom = 1; this.fov = 40; this.yaw = o.blick ? atan2(-(o.blick[0] - o.x), -(o.blick[1] - o.z)) : o.h; this.pitch = -.01; this.schau(o); this.z = null; this.gelesen = new Set(); player.lock?.('fernrohr'); audio?.play?.('coin', { vol: .5 }); player.teleport ? 0 : 0;
+    const { player, cam, ui, audio } = this.ctx; if (this.o) return; this.o = o; this.t = 0; this.zoom = 1; this.fov = 40; this.yaw = o.h ?? 0; this.pitch = -.01; this.schau(o); this.z = null; this.gelesen = new Set(); player.lock?.('fernrohr'); audio?.play?.('coin', { vol: .5 }); player.teleport ? 0 : 0;
     const d = this.d = document.createElement('div'); d.className = 'jsh-rohr'; d.innerHTML = `<i></i><div class="kopf"><b class="druck"></b><span></span></div><div class="ziel"></div><div class="tasten"></div>`; d.querySelector('b').textContent = o.name.de; d.querySelector('span').textContent = o.text.de; const l = (a) => this.ctx.t(this.ctx.input.label(a)); d.querySelector('.tasten').textContent = `Umschauen  ·  ${l('sprint')} näher ran  ·  ${l('use')} zurück`; (ui.root ?? document.body).append(d);
     const v = player.object3d; this.sicht = v ? v.visible : true; cam?.override?.((c, dt) => this.kamera(c, dt), { blend: .25 }); setTimeout(() => { this.sys.melde(o); }, 900);
   }
-  /** was von hier frei zu sehen ist, und wohin das Rohr anfangs zeigt: auf ein freies Ziel in Blickrichtung, sonst in die längste Lücke */
+  /** o.sicht: was von hier frei zu sehen ist (vorab mit Häusern und Baumkronen geprüft). Das Rohr zeigt anfangs auf das nächste freie Ziel in Blickrichtung, sonst entlang o.h. */
   schau(o) {
-    const w = this.ctx.world, A = { x: o.x, y: o.y + 1.62, z: o.z }, strahl = (h, p, m) => w.raycast?.(A, { x: -sin(h), y: p, z: -cos(h) }, m)?.dist ?? m; this.frei = new Set(); let best = .9, start = null;
-    for (const z of ZIELE) { const dx = z[1] - o.x, dz = z[2] - o.z, d = hypot(dx, dz); if (d < 60 || d > 7000) continue; const h = atan2(-dx, -dz), p = (w.height(z[1], z[2]) + z[3] * .85 - A.y) / d; if (strahl(h, p, d) < d - 75) continue; this.frei.add(z); const a = abs(wrap(h - this.yaw)); if (a < best) { best = a; start = [h, Math.atan(p)]; } }
-    if (!start) { let g = -1; for (let i = 0; i < 25; i++) { const q = (i + 1 >> 1) * .07 * (i % 2 ? 1 : -1), n = min(400, strahl(this.yaw + q, .015, 400)) - abs(q) * 60; if (n > g) { g = n; start = [this.yaw + q, .015]; } } }
-    this.yaw = wrap(start[0]); this.pitch = clamp(start[1], -.3, .4);
+    const w = this.ctx.world; this.frei = ZIELE.filter((z) => o.sicht?.includes(z[0])); let best = .5; const h0 = this.yaw; this.pitch = .015;
+    for (const z of this.frei) { const dx = z[1] - o.x, dz = z[2] - o.z, h = atan2(-dx, -dz), a = abs(wrap(h - h0)); if (a < best) { best = a; this.yaw = h; this.pitch = clamp(Math.atan((w.height(z[1], z[2]) + z[3] * .7 - o.y - 1.62) / hypot(dx, dz)), -.3, .4); } }
   }
   zu() { if (!this.o) return; this.o = null; this.d.classList.add('weg'); const d = this.d; setTimeout(() => d.remove(), 250); const { player, cam } = this.ctx; if (player.object3d) player.object3d.visible = this.sicht; cam?.override?.(null, { blend: .3 }); player.unlock?.('fernrohr'); }
   kamera(c) { const o = this.o; if (!o) return; const g = this.sys.gross.get(o.id), h = this.yaw; c.position.set(o.x - sin(h) * .2, o.y + 1.62, o.z - cos(h) * .2); c.rotation.set(this.pitch, h, 0, 'YXZ'); if (c.fov !== this.fov) { c.fov = this.fov; c.updateProjectionMatrix(); } if (g?.kopf) g.kopf.rotation.y = wrap(h - (o.h ?? 0)); }

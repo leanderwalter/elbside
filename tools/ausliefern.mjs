@@ -42,7 +42,7 @@ function entpacken(p, art, w) {
 // ---------------------------------------------------------------- Bauen
 async function bauen() {
   const bilder = startbilder(), M = join(DIST, '.vite/manifest.json');
-  await build({ root: WURZEL, logLevel: 'warn', build: { outDir: DIST, emptyOutDir: true, manifest: true } });
+  await build({ root: WURZEL, logLevel: 'warn', build: { outDir: DIST, emptyOutDir: true, manifest: true, chunkSizeWarningLimit: 5000 } });
   // Welche Programmteile lädt der Start? Einstieg -> Systeme -> was Systeme beim Aufbau holen (Spiele, Kapitel, Wahrzeichen, Fahrzeuge). Tiefer Liegendes und die Ausweichteile kommen erst bei Bedarf.
   const man = JSON.parse(readFileSync(M, 'utf8')), js = new Set(), tief = new Map(), SPAETER = /rapier|roads-werk\b|map-worker/;
   const geh = (k, t) => { if (SPAETER.test(k) || (tief.get(k) ?? 99) <= t) return; tief.set(k, t); const c = man[k]; if (!c) return; js.add(c.file); for (const i of c.imports ?? []) geh(i, t); if (t < 2) for (const i of c.dynamicImports ?? []) geh(i, t + 1); }; geh('index.html', 0);

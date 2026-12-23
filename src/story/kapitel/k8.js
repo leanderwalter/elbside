@@ -156,7 +156,7 @@ export default {
       const y = s.y(TANZ.x, TANZ.z); const uhr = (async () => { for (let i = 0; i < 8; i++) { w.ton('churchbell', { pos: { x: 90, y: 60, z: -19 }, vol: 1 }); await s.wait(1.5); } })(); uhr.catch(() => {});
       await s.cut([
         { pos: [25, y + 10, 10], look: [90, y + 40, -19], bis: { pos: [21, y + 11, 12], look: [90, y + 46, -19] }, ms: 3800, fov: 50, name: '', text: 'Acht Uhr.' },
-        { pos: [TANZ.x + 2.4, y + 1.8, TANZ.z + 8.4], look: [TANZ.x - 2.4, y + 1.5, TANZ.z], ms: 3000, fov: 40 },
+        { pos: [TANZ.x + 1.8, y + 1.9, TANZ.z + 6], look: [TANZ.x - 2.4, y + 1.5, TANZ.z], ms: 3000, fov: 46 },
         { pos: E.p(-3.4, 1.6, .9), look: E.p(0, 1.3, 0), bis: { pos: E.p(-2.6, 1.55, .7), look: E.p(0, 1.32, 0) }, ms: 3600, fov: 36, tun: () => w.ton('shutter', { pos: k.pos }) }]);
       await s.approach('kaethe', 'Es ist acht. Geh zu Käthe.');
       await s.talk('kaethe', ['Acht.', 'du: Ich weiß.', 'Feierabend.'], { options: [{ text: 'Bleib.', antwort: ['…'] }, { text: 'Soll ich dich nach Hause bringen?', antwort: ['Nach Hause. Hm.'] }, { text: '(nichts sagen)', antwort: ['…'] }] });

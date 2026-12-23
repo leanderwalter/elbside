@@ -6,7 +6,7 @@
 
 ```
 npm run build        # baut nach dist/, legt die Startseite dazu, prüft, zeigt eine Zusammenfassung
-npm run preview      # zeigt dist/ unter http://localhost:5191/elbside/ (wie GitHub Pages: Unterordner, gzip nur für Texte)
+npm run preview      # zeigt dist/ unter http://localhost:5181/elbside/ (wie GitHub Pages: Unterordner, gzip nur für Texte)
 ```
 
 Beides ist `tools/ausliefern.mjs`. Es meldet fehlende Dateien, feste Pfade, die im Unterordner nicht laufen, Dateien über 100 MB und einen Start über 12 MB. Steht am Ende „Alles da“, kann der Ordner `dist/` so auf jeden Webserver, auch in einen Unterordner: Alle Pfade sind relativ. Ein `vite build` allein reicht auch, dann fehlen aber der Ladeplan, die gepackten Daten und die Startseite, und der Start lädt etwa 26 statt 10 MB.

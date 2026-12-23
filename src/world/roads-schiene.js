@@ -4,6 +4,9 @@ import { HUB, unterirdisch } from './roads-net.js';
 const SCHIENE = .17, BETT = 1.72;
 const id = (x, z) => { const i = Math.floor((x - X0) / TILE), j = Math.floor((z - Z0) / TILE); return i < 0 || j < 0 || i >= NTX || j >= NTZ ? -1 : j * NTX + i; };
 
+/** Streifen quer zum Gleis, in denen Schotter auf höheres Gelände gelegt wird */
+const AUFLAGE = [BETT, 1.27, .84, -.84, -1.27, -BETT];
+
 export class Gleise {
   constructor(rail) {
     this.rail = rail; this.kreise = []; this.l = (rail.lines ?? []).filter((l) => l.p.length > 5).map((l) => {
@@ -28,13 +31,13 @@ export class Gleise {
     for (const i of this.kach[T] ?? []) {
       const f = this.l[i], g = bau.g, alt = f.k === 'main' ? 0 : f.k === 'siding' ? .45 : 1, St = this.stationen(f, 9), ton = 132 - alt * 26 + (zufall(i, 5) - .5) * 14; let v = null;
       for (const s of St) {
-        const p = this.at(f, s), yb = p[1] - SCHIENE - .03, q = { s, p, yb, r: [], hoch: [0, 0, 0] };
+        const p = this.at(f, s), yb = p[1] - SCHIENE - .03, q = { s, p, yb, r: [], hoch: [0, 0, 0, 0, 0] };
         for (const g0 of [1, -1]) { const nb = f.br ? null : this.nah(p[0] + p[3] * g0 * 3, p[2] + p[4] * g0 * 3, 1.6, i), gy = g.y(p[0] + p[3] * g0 * 2.3, p[2] + p[4] * g0 * 2.3), h = Math.max(.12, yb - gy); q.r.push(f.br ? null : [BETT, nb ? BETT + .7 : BETT + Math.min(3.5, h * 1.5 + .15), nb ? yb - .12 : Math.min(gy, yb) - .06]); }
-        if (!f.br) [1.5, 0, -1.5].forEach((u, j) => { const y = g.y(p[0] + p[3] * u, p[2] + p[4] * u); q.hoch[j] = y > yb - .012 && y < p[1] - .03; }); // Gelände höher als das Bett (Bahnsteigkante, Hof): dort Schotter auflegen
+        if (!f.br) { const y = AUFLAGE.map((u) => g.y(p[0] + p[3] * u, p[2] + p[4] * u)); for (let j = 0; j < 5; j++) { const o = Math.max(y[j], y[j + 1]); q.hoch[j] = o > yb - .012 && Math.min(y[j], y[j + 1]) < p[1] - .03; } } // Gelände höher als das Bett (Bahnsteigkante, Hof): dort Schotter auflegen
         if (v && id((v.p[0] + p[0]) / 2, (v.p[2] + p[2]) / 2) === T) {
           const P = (o, u, y) => [o.p[0] + o.p[3] * u, o.p[2] + o.p[4] * u, u, o.s, y], w = Math.atan2(p[2] - v.p[2], p[0] - v.p[0]);
           M.art(B.SCHOTTER, f.halle ? 0 : 1, BETT, ton, 0, 0, alt * 255, w); bau.platte(M, [P(v, BETT, v.yb), P(v, -BETT, v.yb), P(q, -BETT, q.yb), P(q, BETT, q.yb)]);
-          if (!f.br) { const R = [BETT, 1.27, -1.27, -BETT]; M.art(B.SCHOTTER, 0, 0, ton - 4, 0, 0, alt * 255, w); for (let j = 0; j < 3; j++) if (v.hoch[j] || q.hoch[j]) bau.decke(M, [P(v, R[j], .02), P(v, R[j + 1], .02), P(q, R[j + 1], .02), P(q, R[j], .02)]); }
+          if (!f.br) { const R = AUFLAGE; M.art(B.SCHOTTER, 0, 0, ton - 4, 0, 0, alt * 255, w); for (let j = 0; j < 5; j++) if (v.hoch[j] || q.hoch[j]) bau.decke(M, [P(v, R[j], .02), P(v, R[j + 1], .02), P(q, R[j + 1], .02), P(q, R[j], .02)]); }
           if (!f.br) { M.art(B.SCHOTTER, 0, 0, ton - 8, 0, 0, alt * 255, w); for (const [k, g0] of [[0, 1], [1, -1]]) { const a = v.r[k], b = q.r[k]; if (a && b) schraeg(M, P(v, a[0] * g0, v.yb), P(v, a[1] * g0, a[2]), P(q, b[1] * g0, b[2]), P(q, b[0] * g0, q.yb), g0); } }
         } v = q;
       }
@@ -102,3 +105,11 @@ export function uebergaenge(net, gl) {
 function schnitt(ax, az, bx, bz, cx, cz, dx, dz) { const rx = bx - ax, rz = bz - az, sx = dx - cx, sz = dz - cz, d = rx * sz - rz * sx; if (Math.abs(d) < 1e-9) return null; const t = ((cx - ax) * sz - (cz - az) * sx) / d, u = ((cx - ax) * rz - (cz - az) * rx) / d; return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? [t, u] : null; }
 /** Zusatzhöhe der Fahrbahn über dem Gelände an einem Übergang (sonst 0). grund = Geländehöhe dort */
 export function hub(net, i, s, grund) { let h = 0; for (const g of net.huebe?.[i] ?? []) { const d = Math.abs(s - g.s) - g.p; if (d > 9) continue; let a = g.pt[0], b = a; for (const q of g.pt) { if (q.s <= s) a = q; b = q; if (q.s >= s) break; } const y = a === b || b.s === a.s ? a.y : a.y + (b.y - a.y) * Math.max(0, Math.min(1, (s - a.s) / (b.s - a.s))), t = d <= 0 ? 1 : 1 - d / 9; h = Math.max(h, (y - .015 - grund - HUB) * (t * t * (3 - 2 * t))); } return h; }
+/** Fußwege, die auf Bahnsteigen oder längs im Gleisbett verlaufen, nicht zeichnen (e.aus): der Bahnsteig ist schon der Weg, und auf dem tieferen Gelände schienen sie neben den Schienen durch. */
+export function bahnsteigWege(roads, g) {
+  const P = (g.rail.platforms ?? []).map((b) => { const p = b.p, x = p.filter((_, k) => !(k & 1)), z = p.filter((_, k) => k & 1); return [p, Math.min(...x), Math.max(...x), Math.min(...z), Math.max(...z)]; });
+  const drauf = (x, z) => P.some(([p, x0, x1, z0, z1]) => { if (x < x0 || x > x1 || z < z0 || z > z1) return false; let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > z) !== (p[j + 1] > z) && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; });
+  return { ...roads, edges: roads.edges.map((e) => { if (e.c < 8 || e.br || e.tu) return e; const p = e.p; let n = 0, m = 0;
+    for (let k = 2; k < p.length; k += 2) { const dx = p[k] - p[k - 2], dz = p[k + 1] - p[k - 1], L = Math.hypot(dx, dz), q = Math.max(1, Math.round(L)); for (let j = 0; j < q; j++) { const x = p[k - 2] + dx * (j + .5) / q, z = p[k - 1] + dz * (j + .5) / q; n++; if (drauf(x, z)) { m++; continue; } const t = g.nah(x, z, 2 + e.w / 2); if (t && Math.abs(dx * t.dx + dz * t.dz) > .9 * L) m++; } }
+    return m > n * .6 ? { ...e, aus: 1 } : e; }) };
+}

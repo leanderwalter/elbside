@@ -79,7 +79,7 @@ export class Streets {
 /** Rohdaten (Kachel-JSON) in Weltmeter */
 export function decode(raw, ox, oz) {
   const ring = (p) => p.map((v, i) => v / 10 + (i % 2 ? oz : ox));
-  return (raw?.b ?? []).map((b) => ({ i: b.i, pts: ring(b.p), holes: b.q?.map(ring), g: b.g / 10, h: b.h / 10, r: b.r / 10, t: b.t, a: b.a, k: b.k, wall: hex(b.w), roof: hex(b.d), l: b.l || 1, n: b.n, s: b.s, x: b.x, f: b.f?.map((q) => { const o = [q[0]]; for (let i = 1; i < q.length; i += 3) o.push([q[i] / 10 + ox, q[i + 1] / 10, q[i + 2] / 10 + oz]); return o; }) }));
+  return (raw?.b ?? []).map((b) => ({ i: b.i, pts: ring(b.p), holes: b.q?.map(ring), g: b.g / 10, h: b.h / 10, r: b.r / 10, t: b.t, a: b.a, k: b.k, wall: hex(b.w), roof: hex(b.d), l: b.l || 1, n: b.n, s: b.s, x: b.x, u: b.u && { y: b.u.y / 10, r: b.u.r.map(ring), w: b.u.w.map(ring), p: b.u.p.map(ring), frei: b.u.f }, f: b.f?.map((q) => { const o = [q[0]]; for (let i = 1; i < q.length; i += 3) o.push([q[i] / 10 + ox, q[i + 1] / 10, q[i + 2] / 10 + oz]); return o; }) }));
 }
 const hex = (h) => { const n = parseInt(h, 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
 const lum = (c) => .3 * c[0] + .59 * c[1] + .11 * c[2], mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], mul = (c, f) => [clamp(c[0] * f, 0, 255), clamp(c[1] * f, 0, 255), clamp(c[2] * f, 0, 255)];
@@ -188,23 +188,26 @@ function house(b, o, B, D, signs, doors, seenNr) {
     if (e) for (const p of q) if (p[1] > b.g + .4) { const u = (p[0] - e.x0) * e.dx + (p[2] - e.z0) * e.dz; if (u < .7) e.ya = Math.max(e.ya, p[1]); if (u > e.L - .7) e.yb = Math.max(e.yb, p[1]); if (p[1] > e.hi) { e.hi = p[1]; e.ua = u; } } }
   for (const e of E) if (e.hi > -1e8) e.lo = Math.min(e.ya > 0 ? e.ya : b.h, e.yb > 0 ? e.yb : b.h);
   const big = b.t === 0 && !b.f && A > 60 && b.k !== 7 && id !== STYLE.GARAGE, par = big && near ? .35 : 0;
+  if (b.u) offen(b);
   // --- Wände
   let door = null;
   for (const q of W) {
     const e = q.e; let nx, nz, dx, dz, ox, oz, L, He, base = F, sid = id, st, nc, fg = flags0, dp = -1, rise = 0;
-    if (e) { if (e.dup > .97 && e.hi < b.h + .1 || e.zu && (e.twin || q.every((p) => p[1] <= e.nlo + .05))) continue; ({ nx, nz, dx, dz, L } = e); ox = e.x0; oz = e.z0; He = Math.max(.5, (e.lo < 1e8 ? e.lo : b.h) - F); rise = e.hi - e.lo > 1.2 && Math.abs(e.ua - L / 2) < L * .16 && e.cov < .5 ? e.hi - e.lo : 0;
+    if (e) { if (!e.auf && e.dup > .97 && e.hi < b.h + .1 || !e.auf && e.zu && (e.twin || q.every((p) => p[1] <= e.nlo + .05))) continue; ({ nx, nz, dx, dz, L } = e); ox = e.x0; oz = e.z0; He = Math.max(.5, (e.lo < 1e8 ? e.lo : b.h) - F); rise = e.hi - e.lo > 1.2 && Math.abs(e.ua - L / 2) < L * .16 && e.cov < .5 ? e.hi - e.lo : 0;
       if (!e.sty) { e.sty = style(L, He, e); if (e === front && !e.sty[1] && L > 1.6 && b.s && He > 2.1) e.sty[1] = 1; e.fg = 0;
         if (e === front && (id === STYLE.GARAGE || id === STYLE.HALLE || id === STYLE.INDUSTRIE && !b.s) && He > 2) { const g = id === STYLE.GARAGE ? L > 2.3 && Hg < 5 && A > 11 && fin !== FL.WOOD ? Math.max(1, Math.floor((L + .2) / 2.95)) : 0 : clamp(Math.floor(L / 14), 1, 6); if (g) { e.sty[1] = g; e.fg |= FL.GATE; } }
         if (e.shop && He > 2.6) e.fg |= FL.SHOP; if (e.street) e.fg |= FL.STREET;
-        if (e === front && e.sty[1] && !(e.fg & FL.GATE) && (b.s || b.k === 6 || b.k === 5 || b.k === 8 || b.k === 9)) { const n = e.sty[1], cw = (L - .6) / n; let c = n < 3 ? Math.floor(rnd(hs, 16) * n) : id === STYLE.PLATTE || id === STYLE.OEFF || id === STYLE.KIRCHE ? n >> 1 : Math.floor(n * (.25 + .5 * rnd(hs, 16))); e.dp = .3 + (c + .5) * cw; e.fg |= FL.DOOR; door = e; } }
+        if (e === front && e.sty[1] && !(e.fg & FL.GATE) && (b.s || b.k === 6 || b.k === 5 || b.k === 8 || b.k === 9)) { const n = e.sty[1], cw = (L - .6) / n; let c = n < 3 ? Math.floor(rnd(hs, 16) * n) : id === STYLE.PLATTE || id === STYLE.OEFF || id === STYLE.KIRCHE ? n >> 1 : Math.floor(n * (.25 + .5 * rnd(hs, 16))); e.dp = .3 + (c + .5) * cw; const drin = (u) => e.auf?.some(([a, d]) => u > a - .9 && u < d + .9); if (drin(e.dp)) { e.dp = null; for (let k = 0; k < n && e.dp == null; k++) if (!drin(.3 + (k + .5) * cw)) e.dp = .3 + (k + .5) * cw; } if (e.dp != null) { e.fg |= FL.DOOR; door = e; } } }
       [st, nc] = e.sty; fg |= e.fg; dp = e.dp ?? -1; }
     else { const N = newell(q), l = Math.hypot(N[0], N[2]) || 1; nx = N[0] / l; nz = N[2] / l; dx = nz; dz = -nx; let u0 = 1e9, u1 = -1e9, y0 = 1e9, y1 = -1e9, tp = 1e9; for (const p of q) { const u = p[0] * dx + p[2] * dz; if (u < u0) { u0 = u; ox = p[0]; oz = p[2]; } u1 = Math.max(u1, u); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); } for (const p of q) if (p[1] > y0 + .3) tp = Math.min(tp, p[1]); L = u1 - u0; He = tp - F;
       if (y0 > b.g + 2 && L > 1 && L < 6.5 && tp - y0 > 1.1 && tp - y0 < 3.3 && b.k < 6) { sid = STYLE.GAUBE; base = y0; He = tp - y0; st = 1; nc = Math.max(1, Math.round(L / 2.4)); } else { [st, nc] = style(L, He, null); if (tp - y0 < 2.4) nc = 0; } fg = fin + (fg & FL.STUCK); }
     B.mat(sid, st, nc, fg, L, He, dp, rise).col(wc, hs).norm(nx, 0, nz);
-    const X = [], Y = [], i0 = B.n, ins = e && e.dup > .02 ? .04 : 0; const tief = near && e && e.cov <= .3 && e.croof <= .25; // unter dem Überstand knapp unter der Dachfläche enden, sonst blitzt die Kante durch
-    for (const p of q) { let y = p[1]; if (y < b.g + .3 && base === F) y = yb(p[0], p[2]); else if (par && e && y > b.h - .05) y += par; else if (tief && y > b.g + .4) y -= .03; const u = (p[0] - ox) * dx + (p[2] - oz) * dz; X.push(u); Y.push(y); B.v(p[0] - nx * ins, y, p[2] - nz * ins, u, y - base); }
-    const T = ears(X, Y); for (let i = 0; i < T.length; i += 3) B.t(i0 + T[i], i0 + T[i + 1], i0 + T[i + 2]);
+    const ins = e && e.dup > .02 ? .04 : 0; const tief = near && e && e.cov <= .3 && e.croof <= .25; // unter dem Überstand knapp unter der Dachfläche enden, sonst blitzt die Kante durch
+    for (const s of e?.auf ? stuecke(q, e, b.u.y) : [q]) { const X = [], Y = [], i0 = B.n;
+      for (const p of s) { let y = p[1]; if (y < b.g + .3 && base === F) y = yb(p[0], p[2]); else if (par && e && y > b.h - .05) y += par; else if (tief && y > b.g + .4) y -= .03; const u = (p[0] - ox) * dx + (p[2] - oz) * dz; X.push(u); Y.push(y); B.v(p[0] - nx * ins, y, p[2] - nz * ins, u, y - base); }
+      const T = ears(X, Y); for (let i = 0; i < T.length; i += 3) B.t(i0 + T[i], i0 + T[i + 1], i0 + T[i + 2]); }
   }
+  if (b.u) durchfahrt(b, B, { id, F, wc, hs, near, yb });
   // Lücken schließen: Dachkante am Grundriss ohne Wand darunter (Wände zwischen Gebäudeteilen fehlen in den Daten)
   if (b.f) for (const q of roofs) for (let i = 0; i < q.length; i++) {
     const p = q[i], r = q[(i + 1) % q.length], e = onEdge(E, p, r); if (!e || e.twin) continue; const U = (k) => (k[0] - e.x0) * e.dx + (k[2] - e.z0) * e.dz, u = (U(p) + U(r)) / 2, y = (p[1] + r[1]) / 2; let t = -1e9;
@@ -225,6 +228,35 @@ function house(b, o, B, D, signs, doors, seenNr) {
   // --- Schilder
   for (const e of E) if (e.shops) { e.shops.sort((x, y) => x.u - y.u); const n = e.shops.length, He = (e.lo < 1e8 ? e.lo : b.h) - F, y = F + Math.min(3.22, Math.max(2.2, He - .5)); e.shops.forEach((q, k) => { const mw = Math.min(n > 1 ? e.L / n - .3 : e.L - .5, 5.2), u = n > 1 ? e.L * (k + .5) / n : clamp(q.u, mw / 2 + .2, Math.max(mw / 2 + .2, e.L - mw / 2 - .2)); if (mw < .8 || k > 11) return; signs.push({ p: q.pi, x: e.x0 + e.dx * u + e.nx * .06, y, z: e.z0 + e.dz * u + e.nz * .06, nx: e.nx, nz: e.nz, w: mw, up: q.q.k === 'hotel' || q.q.k === 'museum' });
     if (e.shop && ['shop', 'food', 'bakery'].includes(q.q.k) && rnd(q.pi, 5) < .42 && He > 3) awning(D, e, u, Math.min(mw, 3.6), F, rnd(q.pi, 6)); }); }
+}
+
+// --- Durchfahrten (Feld u aus tools/geo/fahrbahn_frei.py): Öffnung durch das Haus mit Seitenwänden und Decke
+/** Portale den Grundrisskanten zuordnen: e.auf = [[von, bis] in m entlang der Kante] */
+function offen(b) {
+  for (const [x0, z0, x1, z1] of b.u.p) for (const e of b.edges) {
+    const u = (x, z) => (x - e.x0) * e.dx + (z - e.z0) * e.dz, d = (x, z) => Math.abs((x - e.x0) * e.nx + (z - e.z0) * e.nz), a = Math.min(u(x0, z0), u(x1, z1)), c = Math.max(u(x0, z0), u(x1, z1)); if (d(x0, z0) > .2 || d(x1, z1) > .2 || a < -.3 || c > e.L + .3 || c - a < .2 || c - a < .8 * Math.hypot(x1 - x0, z1 - z0)) continue;
+    const l = [...e.auf ?? [], [a < .15 ? 0 : a, c > e.L - .15 ? e.L : c]].sort((m, n) => m[0] - n[0]), o = e.auf = []; for (const s of l) if (o.length && s[0] < o.at(-1)[1] + .2) o.at(-1)[1] = Math.max(o.at(-1)[1], s[1]); else o.push(s); break;
+  }
+}
+/** Wandfläche q ohne die Öffnungen: links, rechts und darüber */
+function stuecke(q, e, y) {
+  const schnitt = (p, f) => { const o = []; p.forEach((a, i) => { const c = p[(i + 1) % p.length], m = f(a), n = f(c); if (m >= 0) o.push(a); if (m >= 0 !== n >= 0) { const t = m / (m - n); o.push([0, 1, 2].map((k) => a[k] + (c[k] - a[k]) * t)); } }); return o.length > 2 ? o : null; }, U = (p) => (p[0] - e.x0) * e.dx + (p[2] - e.z0) * e.dz, aus = []; let rest = q;
+  for (const [a, c] of e.auf) { if (!rest) break; const l = schnitt(rest, (p) => a - U(p)), m = schnitt(rest, (p) => U(p) - a); if (l && a > .02) aus.push(l); const s = m && schnitt(m, (p) => c - U(p)), o = s && schnitt(s, (p) => p[1] - y); if (o) aus.push(o); rest = m && c < e.L - .02 ? schnitt(m, (p) => U(p) - c) : null; }
+  if (rest) aus.push(rest); return aus;
+}
+/** Seitenwände, Decke, Bogen und Rahmen der Öffnung */
+function durchfahrt(b, B, { id, F, wc, hs, near, yb }) {
+  const { y, r, w, frei } = b.u, laden = id === STYLE.LADEN, alt = !frei && !laden && b.k !== 4 && b.k !== 9 && b.k !== 2, innen = frei ? b.k === 9 ? [128, 138, 136] : [124, 98, 70] : laden ? [226, 222, 212] : mul(mix(wc, [206, 200, 188], .5), .86);
+  for (const [x0, z0, x1, z1] of w) { const L = Math.hypot(x1 - x0, z1 - z0); if (L < .05) continue; const nc = laden && L > 2.6 ? Math.round(L / 3.4) || 1 : 0; B.mat(nc ? STYLE.LADEN : STYLE.GLATT, 1, nc, nc ? FL.SHOP | FL.STREET : 0, L, y - F).col(innen, hs); const v = yb(x0, z0) - F; B.quad([x0, F + v, z0], [x1, F + v, z1], [x1, y, z1], [x0, y, z0], 0, v); }
+  for (const p of r) { const P = []; let a = 0; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) { a += p[j] * p[i + 1] - p[i] * p[j + 1]; P.push([p[i], p[i + 1]]); } if (a < 0) P.reverse(); B.mat(STYLE.GLATT).col(mul(innen, laden ? 1 : .8), hs).norm(0, -1, 0); const i0 = B.n, T = ears(P.map((q) => q[0]), P.map((q) => q[1])); for (const q of P) B.v(q[0], y, q[1], q[0] - b.cx, q[1] - b.cz); for (let i = 0; i < T.length; i += 3) B.t(i0 + T[i], i0 + T[i + 1], i0 + T[i + 2]); }
+  if (frei) return;
+  for (const e of b.edges) for (const [a, c] of e.auf ?? []) {
+    const l = c - a, m = (a + c) / 2, X = (u, k, h) => [e.x0 + e.dx * u + e.nx * k, h, e.z0 + e.dz * u + e.nz * k], bog = alt && l > 1.6 && l < 7 ? Math.min(l * .22, y - F - 2.15, 1.1) : 0, n = bog > .15 ? 12 : 1, h = (u) => { if (n === 1) return y; const R = (l * l / 4 + bog * bog) / 2 / bog; return y - R + Math.sqrt(Math.max(0, R * R - (u - m) ** 2)); }, q = Array.from({ length: n + 1 }, (_, i) => a + l * i / n);
+    if (n > 1) { B.mat(STYLE.GLATT).col(wc, hs); for (let i = 0; i < n; i++) { const u = q[i], v = q[i + 1]; B.quad(X(u, 0, h(u)), X(v, 0, h(v)), X(v, 0, y), X(u, 0, y)); B.col(mul(innen, .9)); B.quad(X(u, -.3, h(u)), X(v, -.3, h(v)), X(v, 0, h(v)), X(u, 0, h(u))); B.quad(X(v, -.3, h(v)), X(u, -.3, h(u)), X(u, -.3, y), X(v, -.3, y)); B.col(wc); } }
+    if (!near || e.cov > .6) continue; const t = laden ? .16 : .24, k = .07, f = laden ? [70, 74, 78] : b.k === 4 ? [150, 150, 146] : mix(wc, [214, 206, 190], .75); B.mat(laden ? STYLE.METALL : STYLE.GLATT).col(f, hs); // Einfassung
+    for (const [u, s] of [[a, -1], [c, 1]]) { const g = yb(...((p) => [p[0], p[2]])(X(u, 0, 0))), o = h(u) + (n > 1 ? 0 : t), i = s > 0 ? [u, u + t] : [u - t, u]; if (i[0] < -.05 || i[1] > e.L + .05) continue; B.quad(X(i[0], k, g), X(i[1], k, g), X(i[1], k, o), X(i[0], k, o)); B.quad(X(i[1], k, g), X(i[1], 0, g), X(i[1], 0, o), X(i[1], k, o)); B.quad(X(i[0], 0, g), X(i[0], k, g), X(i[0], k, o), X(i[0], 0, o)); }
+    for (let i = 0; i < n; i++) { const u = q[i], v = q[i + 1], o = n > 1 ? t : t; B.quad(X(u, k, h(u)), X(v, k, h(v)), X(v, k, h(v) + o), X(u, k, h(u) + o)); B.quad(X(u, 0, h(u)), X(v, 0, h(v)), X(v, k, h(v)), X(u, k, h(u))); B.quad(X(u, k, h(u) + o), X(v, k, h(v) + o), X(v, 0, h(v) + o), X(u, 0, h(u) + o)); }
+  }
 }
 
 /** Grundrisskante, auf der die Dachkante p->r liegt */

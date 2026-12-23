@@ -49,18 +49,19 @@ def ring(p, ox=0, oz=0, f=1.0): a = np.array(p, float).reshape(-1, 2) * f; retur
 
 
 def haeuser(ordner):
-    """Alles, was als Wand in der Fahrbahn stehen kann: [(Polygon, y unten, y oben, Beschreibung, [offene Durchfahrten])]"""
+    """Alles, was als Wand in der Fahrbahn stehen kann: [(Polygon, y unten, y oben, Beschreibung)]"""
     out = []
     for f in glob.glob(f"{ordner}/buildings/*_*.json"):
         tx, tz = map(int, os.path.basename(f)[:-5].split("_")); ox, oz = X0 + tx * TILE, Z0 + tz * TILE
         for b in json.load(open(f))["b"]:
             if b.get("x"): continue                                    # ersetzt durch ein Wahrzeichen, das seine Körper selbst baut
-            offen = [(LineString([(u[0] / 10 + ox, u[1] / 10 + oz), (u[2] / 10 + ox, u[3] / 10 + oz)]).buffer(u[4] / 20, cap_style="square"), u[5] / 10) for u in b.get("u", [])]
-            out.append((shapely.make_valid(Polygon(ring(b["p"], ox, oz, .1))), b["g"] / 10 - 3, (b["h"] if b["t"] == 0 else (b["h"] + b["r"]) / 2) / 10, f"Haus {b['i']} {b.get('s') or b.get('n') or ''} k{b['k']}", offen))
+            u, o, text, v = b["g"] / 10 - 3, (b["h"] if b["t"] == 0 else (b["h"] + b["r"]) / 2) / 10, f"Haus {b['i']} {b.get('s') or b.get('n') or ''} k{b['k']}", b.get("u")
+            for q in v["c"] if v else [b["p"]]: out.append((shapely.make_valid(Polygon(ring(q, ox, oz, .1))), u, o, text))
+            for q in v["r"] if v else []: out.append((shapely.make_valid(Polygon(ring(q, ox, oz, .1))), v["y"] / 10, o, text + ", Decke der Durchfahrt"))   # wie in world.js tileBuildings
     ix = json.load(open(f"{ordner}/buildings/index.json"))
     for q in ix.get("mauern", []):
-        if q["h"] > .3 and len(q["p"]) > 5: out.append((shapely.make_valid(Polygon(ring(q["p"]))), None, q["h"], "Mauer", []))
-    for q in ix.get("daecher", []): out.append((shapely.make_valid(Polygon(ring(q["p"]))), q["h"] - .32, q["h"], "Dach " + q.get("n", ""), []))
+        if q["h"] > .3 and len(q["p"]) > 5: out.append((shapely.make_valid(Polygon(ring(q["p"]))), None, q["h"], "Mauer"))
+    for q in ix.get("daecher", []): out.append((shapely.make_valid(Polygon(ring(q["p"]))), q["h"] - .32, q["h"], "Dach " + q.get("n", "")))
     return out
 
 
@@ -108,8 +109,8 @@ def pruefen(ordner=STANDARD, klassen=6, arten=None):
     P = np.concatenate([q + n * w for _, t, q, n, y in X for w in (-HALB, 0, HALB)]); Y = np.concatenate([np.tile(y, 3) for *_, y in X]); I = np.concatenate([np.full(3 * len(x[1]), a) for a, x in enumerate(X)]); S = np.concatenate([np.tile(x[1], 3) for x in X])
     pt = shapely.points(P); T = STRtree(pt); b, a = T.query([h[0] for h in H], predicate="contains") if H else ([], []); treffer = {}   # Punkte im Baum: so wird je Fläche nur einmal vorbereitet
     for p, h in zip(a, b):
-        _, u, o, text, offen = H[h]; g = float(G(*P[p])) if u is None else 0; u, o = (g - 1, g + o) if u is None else (u, o)
-        if Y[p] + 2.4 <= u or Y[p] + .5 >= o or any(q.covers(pt[p]) and dach - Y[p] > 2.4 for q, dach in offen): continue
+        _, u, o, text = H[h]; g = float(G(*P[p])) if u is None else 0; u, o = (g - 1, g + o) if u is None else (u, o)
+        if Y[p] + 2.4 <= u or Y[p] + .5 >= o: continue
         treffer.setdefault((I[p], h), []).append(p)
     for (x, h), l in treffer.items(): s = S[l]; k, t, q, *_ = X[x]; fund("haus", s.max() - s.min() + AB, k.lage(np.array([np.median(s)]))[0][0], k, f"{H[h][3]}{' (Achse)' if any(np.hypot(*(P[p] - k.lage(S[[p]])[0][0])) < .1 for p in l) else ' (Rand)'}")
 

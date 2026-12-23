@@ -1,12 +1,16 @@
 """Nacharbeit nach terrain.py und rail.py, damit kein ebenerdiges Gleis im Boden steckt. Aufruf: python tools/geo/gleise_frei.py
 1. Echte Buckel (über 0,9 m, Messfehler im DGM unter Brücken) werden bis 5 m neben dem Gleis abgetragen, Widerlager (über 3 m) bleiben stehen.
-2. Kleine Abweichungen (Gelände wurde an den Elbpegel angepasst) gleicht das Gleis aus: Schienenoberkante mindestens 0,3 m über Gelände."""
-import json, os
+2. Kleine Abweichungen (Gelände wurde an den Elbpegel angepasst) gleicht das Gleis aus: Schienenoberkante mindestens 0,3 m über Gelände.
+An Bahnübergängen (Straßen der Klassen 0 bis 6) gilt das nicht: Dort hebt fahrbahn_frei.py das Gelände bis 6 cm unter die Schiene, solche Punkte lässt dieses Programm in Ruhe."""
+import json, os, sys
 import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fahrbahn_frei import gleiskreuzungen
 
 D = os.path.join(os.path.dirname(__file__), '..', '..', 'public', 'data')
 T = np.fromfile(f'{D}/terrain.bin', '<i2').reshape(1921, 2561).astype(int)
 R = json.load(open(f'{D}/rail.json'))
+UE = np.array([q for _, _, q, _ in gleiskreuzungen(json.load(open(f'{D}/roads.json')), R)]).reshape(-1, 2)
 
 
 def h(x, z):
@@ -43,6 +47,8 @@ for l in R['lines']:
     for k in range(0, len(l['p']), 3):
         x, y, z = l['p'][k:k + 3]
         s = h(x, z) + .3 - y
+        if len(UE) and np.hypot(UE[:, 0] - x, UE[:, 1] - z).min() < 14:
+            continue
         if 0 < s < 1.3:
             l['p'][k + 1] = round(y + s, 2)
             n, m = n + 1, max(m, s)

@@ -10,8 +10,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fahrbahn_pruefen as FP
 
 
-# Brückenenden, an denen unten wenig Platz ist: Deck mindestens so weit verlängern (x, z, m). Pratau, B 2 über die Kienbergstraße
-MEHR = [(-406.9, 2448.9, 9), (-418.5, 2457.8, 9), (-426.6, 2450.9, 9), (-414.1, 2441.7, 9)]
+# Brückenenden, an denen unten wenig Platz ist: Deck mindestens so weit verlängern (x, z, m). Pratau, B 2 über die Kienbergstraße; Dresdner Ring über den Radweg
+MEHR = [(-406.9, 2448.9, 9), (-418.5, 2457.8, 9), (-426.6, 2450.9, 9), (-414.1, 2441.7, 9),
+        (937.7, 369.7, 7), (946.8, 378.2, 7), (930.5, 377.4, 7), (939.4, 385.9, 7)]
 
 
 def knoten(R):
@@ -28,6 +29,7 @@ def bruecken(R, G, nur=9):
     while offen:
         kn = offen.pop(); l = an[kn]; B = [(i, v) for i, v in l if bruecke(E[i])]; L = [(i, v) for i, v in l if not bruecke(E[i])]
         if not L or not B: continue
+        if 712 < N[2 * kn] < 790 and 262 < N[2 * kn + 1] < 339: continue        # Bunkerberg: diese Stege ersetzt landmarks/lib-osten-bunker.js
         (bi, bv), (li, lv) = B[0], L[0]; b, e = E[bi], E[li]; p = np.array(N[2 * kn:2 * kn + 2]); y0 = b["y"][-1 if bv else 0]; d = y0 - float(G(*p))
         if len(l) != 2 or e.get("tu"):
             if abs(d) > .1: log.append((*p, "Knoten mit mehreren Straßen, bleibt fürs Gelände", d))
@@ -162,6 +164,14 @@ def gelaende(R, G, RL, roh, orte, info=print):
         for k in B:
             t = k.tritte(1.0); q, nn = k.lage(t); yy = np.interp(t, k.s, k.y); m = (t > 1.2) & (t < k.L - 1.2)
             for o_ in (-k.e["w"] / 2 - .6, 0, k.e["w"] / 2 + .6): DP.append((q + nn * o_)[m]); DY.append(yy[m] - .15)
+        for l in RL["lines"]:                                           # Gleise bleiben frei, am Übergang bis knapp unter die Schiene
+            if l.get("br") or l.get("tu"): continue
+            a = np.array(l["p"], float).reshape(-1, 3); s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(a[:, [0, 2]], axis=0).T))])
+            if a[:, 0].max() < x0 or a[:, 0].min() > x1 or a[:, 2].max() < z0 or a[:, 2].min() > z1: continue
+            t = np.arange(0, s[-1], 1.0); q = np.stack([np.interp(t, s, a[:, 0]), np.interp(t, s, a[:, 2])], 1); m = innen(q, 8)
+            if not m.any(): continue
+            q, y_ = q[m], np.interp(t[m], s, a[:, 1]); U_ = np.array([u[2] for u in UE]).reshape(-1, 2); nahe = (np.hypot(q[:, None, 0] - U_[None, :, 0], q[:, None, 1] - U_[None, :, 1]) < 12).any(1) if len(U_) else np.zeros(len(q), bool)
+            for o_ in (-1.2, 0, 1.2): DP.append(q + np.array([0, o_])); DY.append(y_ - np.where(nahe, .05, .22))
         DP, DY = (np.concatenate(DP), np.concatenate(DY)) if DP and sum(map(len, DP)) else (np.zeros((0, 2)), np.zeros(0)); m = (DP[:, 0] > x0 + 4) & (DP[:, 0] < x1 - 4) & (DP[:, 1] > z0 + 4) & (DP[:, 1] < z1 - 4); DP, DY = DP[m], DY[m]
         h0 = G.h[j0:j1 + 1, i0:i1 + 1].ravel(); h = h0.copy(); f = np.flatnonzero(frei); inv = np.full(nn_, -1); inv[f] = np.arange(len(f)); ab = cKDTree(P).query(kx[f])[0] if len(P) else np.full(len(f), 99.); wd = np.clip(.02 + (ab - 3) * .06, .02, .6)
         kante = []                                                      # leichte Glättung zwischen Nachbarknoten: Änderung verläuft weich
@@ -244,9 +254,11 @@ def achsen(R, funde, waende, info=print, soll=1.5):
 
 
 # Echte Durchfahrten ohne tunnel=building_passage im Netz: ein Punkt im Haus genügt (Torhäuser Fleischerstraße, im Luftbild und als layer=1 in OSM erkennbar)
-TORE = [(356.6, -9.8), (344.5, -1.4)]
+TORE = [(356.8, -10.1), (367.6, -46.7)]
+# Fußdurchgänge in Häusern, die landmarks/piesteritz.js selbst zeichnet (ohne Öffnung), Hausnummern aus buildings/*.json
+ZU = {3716, 7317, 7318}
 # Dächer ohne Wände: Ort, (Traufe, First) neu aus dem DOM oder None, Dachstärke unter der Traufe, Stützenabstand. Offene Feldscheune (OSM building=roof), Bandbrücke im Stickstoffwerk
-FREI = [(-3651.0, 3264.5, (8.0, 12.3), .35, 6.0), (None, None, "Transportband", 5.0, 16.0)]
+FREI = [(-3651.0, 3264.5, (8.0, 12.3), .35, 6.0), (-3923.0, -1330.1, None, 5.0, 16.0)]
 KACHEL = lambda f: tuple(map(int, os.path.basename(f)[:-5].split("_")))
 
 
@@ -273,12 +285,12 @@ def durchfahrten(R, G, H, info=print):
         if e["c"] > 9 or e.get("br") or e.get("y"): continue
         L = LineString(np.reshape(e["p"], (-1, 2))); l = [nr[j] for j in T.query(L, predicate="intersects")] if e.get("tu") or tor else []
         if e.get("tu"):
-            hb = max(e["w"] / 2 + .3, 1.7) if e["c"] <= 6 else max(e["w"] / 2 + .2, 1.2); l = [h for h in l if L.intersection(V[h]).length > .3] or []
+            hb = max(e["w"] / 2 + .3, 1.7) if e["c"] <= 6 else max(e["w"] / 2 + .2, 1.35); l = [h for h in l if L.intersection(V[h]).length > .3] or []
             if not l: continue
-            l = [nr[j] for j in T.query(L.buffer(hb - .35, cap_style="flat"), predicate="intersects")]
+            l = list({*l, *(nr[j] for j in T.query(L.buffer(1.4, cap_style="flat"), predicate="intersects"))})   # Nachbarhäuser nur, wenn sie wirklich im Weg stehen
         else: hb = max(e["w"] / 2 + .2, 1.7); l = [h for h in l if h in tor and L.intersection(V[h]).length > 2 and e["c"] <= 6]
         P = np.reshape(e["p"], (-1, 2)).astype(float); v = lambda a, b: a + (a - b) / (np.hypot(*(a - b)) + 1e-9) * 2.0; K = LineString([v(P[0], P[1]), *P, v(P[-1], P[-2])]).buffer(hb, cap_style="flat", join_style="mitre", mitre_limit=2)
-        for h in l: weg.setdefault(h, []).append((i, e["c"], K, L))
+        for h in l: h in ZU or weg.setdefault(h, []).append((i, e["c"], K, L))
     auf = {}
     for h, l in weg.items():
         o = unary_union([K for *_, K, _ in l]).intersection(V[h]); t = [shapely.simplify(q, .06) for q in shapely.get_parts(o) if q.geom_type == "Polygon" and q.area > .8]
@@ -286,7 +298,7 @@ def durchfahrten(R, G, H, info=print):
     frei = {}
     for x, z, a, stark, ab in FREI:
         for i in nr:
-            if (V[i].covers(Point(x, z)) if x is not None else a in (H[i][0].get("n") or "")): frei[i] = (a if x is not None else None, stark, ab); auf[i] = [V[i]]
+            if V[i].covers(Point(x, z)): frei[i] = (a, stark, ab); auf[i] = [V[i]]
     # gemeinsame Deckenhöhe zusammenhängender Öffnungen
     ids = list(auf); gr = {h: h for h in ids}
     def wurzel(h):
@@ -309,11 +321,11 @@ def durchfahrten(R, G, H, info=print):
         if h in frei:
             neu, stark, ab = frei[h]
             if neu: b["h"], b["r"] = round(neu[0] * 10), round(neu[1] * 10)
-            decke[h] = b["h"] / 10 - stark; R_ = np.array(V[h].exterior.coords); wege = unary_union([LineString(np.reshape(e["p"], (-1, 2))).buffer(e["w"] / 2 + .6) for e in R["edges"] if e["c"] <= 9 and abs(e["p"][0] - R_[0][0]) < 700 and abs(e["p"][1] - R_[0][1]) < 700])
+            decke[h] = b["h"] / 10 - stark; R_ = np.array(V[h].exterior.coords); wege = unary_union([LineString(np.reshape(e["p"], (-1, 2))).buffer(e["w"] / 2 + .6) for e in R["edges"] if e["c"] <= 9 and min(e["p"][::2]) < R_[:, 0].max() and max(e["p"][::2]) > R_[:, 0].min() and min(e["p"][1::2]) < R_[:, 1].max() and max(e["p"][1::2]) > R_[:, 1].min()])
             for p, q in zip(R_, R_[1:]):
                 n = np.array([-(q - p)[1], (q - p)[0]]) / np.hypot(*(q - p)); n = n if V[h].covers(Point((p + q) / 2 + n * .3)) else -n; l = np.hypot(*(q - p))
                 for s in np.linspace(.5, l - .5, max(2, int(l / ab) + 1)) if l > 3 else []:
-                    m = p + (q - p) / l * s + n * .45; po = Point(m).buffer(.22, cap_style="square")
+                    m = p + (q - p) / l * s + n * .45; po = Point(m).buffer(.22 if stark < 1 else .5, cap_style="square")
                     if not wege.intersects(po) and not any(Polygon(r).distance(Point(m)) < 1 for r in rest): rest.append(np.array(po.exterior.coords)[:-1])
             for r in rest:
                 po = Polygon(r)
@@ -325,7 +337,7 @@ def durchfahrten(R, G, H, info=print):
                 teile = [q]
                 if q.geom_type == "Polygon" and q.interiors: x0, z0, x1, z1 = q.bounds; m = Polygon(q.interiors[0]).centroid; teile = [t for s in (shapely.box(x0 - 1, z0 - 1, m.x, z1 + 1), shapely.box(m.x, z0 - 1, x1 + 1, z1 + 1)) for t in shapely.get_parts(q.intersection(s))]
                 rest += [np.array(shapely.simplify(t, .04).exterior.coords)[:-1] for t in teile if t.geom_type == "Polygon" and t.area > .06]
-            nah = [nr[j] for j in T.query(U[h].buffer(1)) if nr[j] != h]; andere = unary_union([alles[j] for j in nah]) if nah else Polygon(); andere = andere.difference(unary_union([U[j].buffer(.05) for j in nah if j in U])) if any(j in U for j in nah) else andere; rand = V[h].exterior
+            nah = [nr[j] for j in T.query(U[h].buffer(1)) if nr[j] != h]; andere = unary_union([alles[j] for j in nah]) if nah else Polygon(); andere = andere.difference(unary_union([U[j].buffer(.05) for j in nah if j in U])) if any(j in U for j in nah) else andere; rand = V[h].exterior; achse = [np.array(L.coords) for *_, L in weg[h]]
             for o in auf[h]:
                 C = np.array(o.exterior.coords)
                 for p, q in zip(C, C[1:]):
@@ -333,11 +345,29 @@ def durchfahrten(R, G, H, info=print):
                     if l < .08: continue
                     if not o.buffer(.01).covers(Point((p + q) / 2 + n * .05)): p, q, d, n = q, p, -d, -n                    # Normale zeigt in die Öffnung
                     t = np.linspace(0, l, max(2, int(l / .25) + 1)); m = (t[1:] + t[:-1]) / 2; X = p + d * m[:, None]; am = np.array([rand.distance(Point(x)) < .1 for x in X]); zu = np.array([andere.covers(Point(x - n * .25)) for x in X]); offen = am & ~zu
-                    for a, e_ in zip(*(lambda s: (s[:-1], s[1:]))(np.concatenate([[0], np.flatnonzero(np.diff(offen.astype(int))) + 1, [len(m)]]))): (P if offen[a] else W).append((p + d * t[a], p + d * t[e_]))
+                    v = min(((LineString(g).distance(Point((p + q) / 2)), k, g) for A in achse for k, g in enumerate(zip(A, A[1:]))), key=lambda v: v[0])[2]; v = v[1] - v[0]
+                    if abs(d @ v) > .8 * np.hypot(*v): offen[:] = False                            # Längsseite des Durchgangs bleibt Wand, auch am Rand des Hauses
+                    for a, e_ in zip(*(lambda s: (s[:-1], s[1:]))(np.concatenate([[0], np.flatnonzero(np.diff(offen.astype(int))) + 1, [len(m)]]))): 
+                        (P if offen[a] else W).append((p + d * t[a], p + d * t[e_]))
+                        if not offen[a] and am[a:e_].mean() > .5: rest.append(np.array([p + d * t[a], p + d * t[e_], p + d * t[e_] - n * .12, p + d * t[a] - n * .12]))
+        rest.sort(key=lambda r: -Polygon(r).area)
         b["u"] = dict(y=int(round(decke[h] * 10)), r=[dm(np.array(o.exterior.coords)[:-1]) for o in auf[h]], c=[dm(r) for r in rest], w=[dm(s) for s in W], p=[dm(s) for s in P])
         if h in frei: b["u"]["f"] = 1
         info(f"  Haus {h} {b.get('s') or b.get('n') or ''} k{b['k']}: Decke {decke[h]:.1f} ({', '.join(f'K{i} c{c}' for i, c, *_ in weg.get(h, []))}), {len(rest)} Körper, {len(W)} Wände, {len(P)} Öffnungen nach außen {sum(np.hypot(*(q - p)) for p, q in P):.0f} m")
     return set(ids)
+
+
+def stutzen(R, H, funde, info=print):
+    """Reste: Lücken zwischen zwei Schuppen, in denen keine 2,5 m frei bleiben. Der Grundriss gibt nach (höchstens 5 % der Fläche)"""
+    import shapely
+    from shapely.geometry import LineString, Polygon
+    for f in funde:
+        if not f["text"].startswith("Haus "): continue
+        h = int(f["text"].split()[1]); b, ox, oz, _ = H[h]
+        if b.get("u"): continue
+        P = shapely.make_valid(Polygon(FP.ring(b["p"], ox, oz, .1))); Q = P.difference(LineString(np.reshape(R["edges"][f["i"]]["p"], (-1, 2))).buffer(1.3)); Q = max(shapely.get_parts(Q), key=lambda q: q.area)
+        if Q.area < .95 * P.area: info(f"  Haus {h} bei ({f['x']:.0f},{f['z']:.0f}) bleibt im Weg ({P.area - Q.area:.1f} von {P.area:.0f} m²)"); continue
+        r = np.array(shapely.simplify(Q, .08).exterior.coords)[:-1]; r = r if (Polygon(r).exterior.is_ccw == Polygon(FP.ring(b["p"])).exterior.is_ccw) else r[::-1]; b["p"] = [int(round(v * 10)) for x, z in r for v in (x - ox, z - oz)]; b.pop("f", None); info(f"  Haus {h} bei ({f['x']:.0f},{f['z']:.0f}): Grundriss um {P.area - Q.area:.1f} m² gestutzt")
 
 
 def mauern(R, ix, G):
@@ -354,3 +384,47 @@ def mauern(R, ix, G):
         for t in shapely.get_parts(P.difference(unary_union([E[i][0].buffer(E[i][1]) for i in j]))):
             if t.geom_type == "Polygon" and t.area > .15: aus.append({**q, "p": [round(float(v), 1) for p in list(shapely.simplify(t, .05).exterior.coords)[:-1] for v in p]})
     ix["mauern"] = aus; return n
+
+
+# Zusammenhängende Schadstellen: hier ein großer Flicken statt vieler kleiner (x, z, Radius). Pratau, Unterführung der Kienbergstraße
+GROSS = [(-405, 2458, 62)]
+# Sohlschwelle: Die Wendel (2,01 m) steht an der Mündung 1,1 m über der Elbe, die Uferkrone war dort zwei Rasterpunkte breit offen und man sah die Wasserkante. Knoten (x, z, Mindesthöhe)
+SCHWELLE = [(2004, 344, 2.3), (2004, 348, 2.2), (2008, 344, 2.12), (2008, 348, 2.12)]
+
+
+def orte(funde):
+    """Flicken fürs Gelände aus den Funden der Prüfung"""
+    aus, gross = [], set()
+    for f in funde:
+        if f["art"] not in ("stufe", "steil", "buckel", "quer", "deck", "gleis"): continue
+        g = next((i for i, (x, z, r) in enumerate(GROSS) if math.hypot(f["x"] - x, f["z"] - z) < r - 12), None)
+        if g is not None: gross.add(g)
+        else: aus.append((f["x"], f["z"], 9 if f["art"] == "gleis" else 13))
+    return aus + [GROSS[g] for g in gross]
+
+
+def main():
+    import shapely, shutil, tempfile, time
+    ap = argparse.ArgumentParser(); ap.add_argument("--ein", default=FP.STANDARD); ap.add_argument("--aus"); a = ap.parse_args(); aus = a.aus or a.ein; t0 = time.time(); info = lambda *t: print(*t, flush=True)
+    js = lambda o, f: (lambda t: (open(t, "w").write(json.dumps(o, ensure_ascii=False, separators=(",", ":"))), os.replace(t, f)))(f + ".tmp")
+    R = json.load(open(f"{a.ein}/roads.json")); RL = json.load(open(f"{a.ein}/rail.json")); ix = json.load(open(f"{a.ein}/buildings/index.json")); G = FP.Gelaende(f"{a.ein}/terrain.bin"); H, D = haeuser_laden(a.ein); alt = {f: json.dumps(d) for f, d in D.items()}
+    os.makedirs(f"{aus}/buildings", exist_ok=True)
+    if os.path.abspath(aus) != os.path.abspath(a.ein):
+        for f in ("rail.json", "water.json"): shutil.copy(f"{a.ein}/{f}", f"{aus}/{f}")
+        for f in D: shutil.copy(f, f"{aus}/buildings/")
+    def schreiben():
+        js(R, f"{aus}/roads.json"); js(ix, f"{aus}/buildings/index.json"); G.h_cm = np.round(G.h * 100).astype("<i2"); G.h_cm.tofile(f"{aus}/terrain.tmp"); os.replace(f"{aus}/terrain.tmp", f"{aus}/terrain.bin")
+        for f, d in D.items():
+            if json.dumps(d) != alt[f]: js(d, f"{aus}/buildings/{os.path.basename(f)}")
+    info("Durchfahrten"); offen = durchfahrten(R, G, H, info); info("Mauern gekürzt:", mauern(R, ix, G)); schreiben()
+    F, _ = FP.pruefen(aus, arten=["haus"]); F = [f for f in F if f["art"] == "haus"]; info("Achsen neben Häusern", len(F))
+    waende = [q for i, (b, ox, oz, _) in H.items() if not b.get("x") for p in (b["u"]["c"] if b.get("u") else [b["p"]]) for q in shapely.get_parts(shapely.make_valid(shapely.Polygon(FP.ring(p, ox, oz, .1)))) if q.geom_type == "Polygon"]
+    achsen(R, [f for f in F if not f["text"].startswith("Mauer")], waende, info); info("Brückenenden")
+    BR = bruecken(R, G)
+    for x, z, t, m in sorted(BR, key=lambda v: -abs(v[3])): abs(m) > .1 and info(f"  ({x:.0f},{z:.0f}) {m:.2f} m: {t}")
+    schreiben(); F, _ = FP.pruefen(aus, arten=["haus"]); stutzen(R, H, [f for f in F if f["art"] == "haus"], info); schreiben(); F, _ = FP.pruefen(aus, arten=["gelaende"]); O = orte(F) + [(x, z, 13) for x, z, t, _ in BR if "fürs Gelände" in t]; info("Gelände,", len(O), "Stellen"); O and gelaende(R, G, RL, rohhoehe(), O, info)
+    for x, z, y in SCHWELLE: j, i = int((z - FP.Z0) / 4), int((x - FP.X0) / 4); G.h[j, i] = max(G.h[j, i], y)
+    schreiben(); info(f"fertig nach {time.time() - t0:.0f} s")
+
+
+if __name__ == "__main__": main()

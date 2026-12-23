@@ -167,12 +167,12 @@ export const SCHANZEN = [
   { id: 'schanze-boos', name: "Booser Bogen", x: 3092.9, z: 2323.6, h: 0.85, text: "Flugbahn wie gemalt. Von einem Dreijährigen." },
 ];
 export const BLICKE = [
-  { id: 'blick-schwanenblick', name: "Schwanenblick", x: 186, z: -235.5, h: 0.12, blick: [174,-335], text: "Der Teich, das Schilf, der Schwan. Wenn er zurückguckt: nicht winken." },
-  { id: 'blick-strandblick', name: "Strandblick", x: -215.9, z: 854.2, h: 1.98, blick: [-600,1020], text: "Sand, Fluss, gegenüber nichts. Mehr Meer hat Wittenberg nicht, und es reicht." },
-  { id: 'blick-buhnenblick', name: "Buhnenblick", x: -2954.8, z: 631.6, h: 0.6, blick: [-4228,-1228], text: "Buhnen halten den Fluss in der Mitte. Bei Menschen macht das der Kalender." },
-  { id: 'blick-brueckenblick', name: "Brückenblick", x: 511.9, z: 1236.1, h: 0.52, blick: [-200,0], text: "Die Altstadt von Süden. So haben sie alle zuerst gesehen, die zu Fuß kamen." },
-  { id: 'blick-dachdesnordens', name: "Dach des Nordens", x: 803.8, z: -3950, h: 2.87, blick: [-300,0], text: "Hundertvierundzwanzig Meter über dem Meer. Oben ist die Luft genauso." },
-  { id: 'blick-ruderblick', name: "Ruderblick", x: 1586.2, z: 340.1, h: -2.58, blick: [1700,520], text: "Hier trainieren Achter. Sie sehen dabei nie, wohin sie fahren, und kommen trotzdem an." },
-  { id: 'blick-osthoehe', name: "Osthöhe", x: 3092.2, z: -2403.7, h: 2.23, blick: [0,0], text: "Von hier passt die ganze Stadt zwischen Daumen und Zeigefinger." },
-  { id: 'blick-schornsteinblick', name: "Schornsteinblick", x: -3611.1, z: -2585.6, h: 2.72, blick: [-4228,-1228], text: "Nachts leuchtet das Werk wie ein Kreuzfahrtschiff, das sich verfahren hat." },
+  { id: 'blick-schwanenblick', name: "Schwanenblick", x: 186, z: -235.5, h: 0.12, sicht: [], text: "Der Teich, das Schilf, der Schwan. Wenn er zurückguckt: nicht winken." },
+  { id: 'blick-strandblick', name: "Strandblick", x: -215.9, z: 854.2, h: 2.1, sicht: ['Schlosskirche', 'Stadtkirche'], text: "Sand, Fluss, gegenüber nichts. Mehr Meer hat Wittenberg nicht, und es reicht." },
+  { id: 'blick-buhnenblick', name: "Buhnenblick", x: -2954.8, z: 631.6, h: 2.78, sicht: [], text: "Buhnen halten den Fluss in der Mitte. Bei Menschen macht das der Kalender." },
+  { id: 'blick-brueckenblick', name: "Brückenblick", x: 547.2, z: 1084.1, h: 0.417, sicht: ['Stadtkirche', 'Elbbrücke', 'Schornsteine vom Heizwerk', 'Bunkerberg'], text: "Die Altstadt von Süden. So haben sie alle zuerst gesehen, die zu Fuß kamen." },
+  { id: 'blick-dachdesnordens', name: "Dach des Nordens", x: 803.8, z: -3950, h: 2.3, sicht: [], text: "Hundertvierundzwanzig Meter über dem Meer. Oben ist die Luft genauso." },
+  { id: 'blick-ruderblick', name: "Ruderblick", x: 1586.2, z: 340.1, h: -2.09, sicht: ['Elbbrücke'], text: "Hier trainieren Achter. Sie sehen dabei nie, wohin sie fahren, und kommen trotzdem an." },
+  { id: 'blick-osthoehe', name: "Osthöhe", x: 2720.9, z: -2713.3, h: 2.29, sicht: ['Schlosskirche', 'Schornsteine vom Heizwerk'], text: "Von hier passt die ganze Stadt zwischen Daumen und Zeigefinger." },
+  { id: 'blick-schornsteinblick', name: "Schornsteinblick", x: -3833, z: -1607.4, h: 2.34, sicht: ['Stickstoffwerk'], text: "Nachts leuchtet das Werk wie ein Kreuzfahrtschiff, das sich verfahren hat." },
 ];

@@ -154,7 +154,7 @@ export function ebneStege(roads, g) {
   }) };
 }
 /** Tunnel mit eigener Sohle liegen unter dem Gelände und werden nicht gezeichnet */
-export const unterirdisch = (e) => !!(e.tu && e.y);
+export const unterirdisch = (e) => !!(e.tu && e.y || e.aus);
 function imDreieck(ax, az, bx, bz, cx, cz, x, z) { const a = (bx - ax) * (z - az) - (bz - az) * (x - ax), b = (cx - bx) * (z - bz) - (cz - bz) * (x - bx), c = (ax - cx) * (z - cz) - (az - cz) * (x - cx); return a >= 0 && b >= 0 && c >= 0 || a <= 0 && b <= 0 && c <= 0; }
 function imFaecher(x0, z0, I, x, z) { for (let k = 2; k < I.length; k += 2) if (imDreieck(x0, z0, I[k - 2], I[k - 1], I[k], I[k + 1], x, z)) return true; return false; }
 function imBand(I, O, x, z) { for (let k = 2; k < I.length; k += 2) if (imDreieck(I[k - 2], I[k - 1], I[k], I[k + 1], O[k], O[k + 1], x, z) || imDreieck(I[k - 2], I[k - 1], O[k], O[k + 1], O[k - 2], O[k - 1], x, z)) return true; return false; }

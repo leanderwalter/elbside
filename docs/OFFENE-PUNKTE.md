@@ -8,6 +8,10 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - Unterführung Pratau bei (-407, 2453): Gelände gezackt, Autos stehen bis 1,7 m über dem Boden.
 - Viele Brückenenden liegen 0,2 bis 2,3 m über dem Gelände. `rampen-modell.js` baut dort 44 graue Rampen ohne Markierung.
 - `trains.js` findet 7 Bahnübergänge, `roads.js` 6. Einer hat wohl keine Schranken.
+- Fußgängerbrücken bei (735, 290): Höhensprünge von 1 bis 1,7 m in den Daten, Fußgänger können hängen bleiben.
+- 2 Ampelmasten und 4 Fußgängerampeln stehen noch auf Straße oder Weg, ein Oberleitungsmast am Kartenrand steht in einem Haus.
+- `IM_HAUS` in `roads-osm.js` muss neu erzeugt werden, wenn sich die Hausdaten ändern (Fahrbahn-Gruppe hat sie geändert).
+- Nie getestet: echte Fahrt und echter Gang über Brücken und Schranken, liegender Schnee auf Straßen.
 - Treppenstufe am Auslauf des Wendel-Sees (2256, 339): rund 1,1 m über der Elbe.
 
 ## Bild und Wetter

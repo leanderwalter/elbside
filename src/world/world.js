@@ -52,7 +52,7 @@ export default {
     for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) { const k = key(i, j); if (!this.colliders.has(k)) this.colliders.set(k, []); this.colliders.get(k).push(c); c.cells.push(k); }
     return c;
   },
-  removeCollider(c) { for (const k of c?.cells ?? []) { const l = this.colliders.get(k), i = l?.indexOf(c) ?? -1; if (i >= 0) l.splice(i, 1); } if (c) c.cells = []; },
+  removeCollider(c) { for (const q of c?.mit ?? []) this.removeCollider(q); for (const k of c?.cells ?? []) { const l = this.colliders.get(k), i = l?.indexOf(c) ?? -1; if (i >= 0) l.splice(i, 1); } if (c) c.cells = []; },
   _at(x, z) { return this.colliders.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? []; },
   /** Körper in der Nähe (ohne Doppelte) */
   near(x, z, r) { const s = new Set(); for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) for (const c of this.colliders.get(key(i, j)) ?? []) if (c.bb[0] <= x + r && c.bb[2] >= x - r && c.bb[1] <= z + r && c.bb[3] >= z - r) s.add(c); return s; },
@@ -83,12 +83,13 @@ export default {
   },
 
   // --- Gebäude ---
-  /** Gebäude einer Kachel in Weltmetern: {i, pts, holes, g, h, r, t, a, k, wall, roof, l, n, s, f, x}. Einmal geladen, von allen geteilt. */
+  /** Gebäude einer Kachel in Weltmetern: {i, pts, holes, g, h, r, t, a, k, wall, roof, l, n, s, f, x, u (Durchfahrt)}. Einmal geladen, von allen geteilt. */
   tileBuildings(tx, tz) {
     if (tx < 0 || tz < 0 || tx >= NTX || tz >= NTZ) return Promise.resolve([]); const id = tz * NTX + tx;
     if (!this.tiles.has(id)) this.tiles.set(id, get(`buildings/${tx}_${tz}.json`, 'json').then((d) => { const ox = X0 + tx * TILE, oz = Z0 + tz * TILE, ring = (p) => p.map((v, i) => v / 10 + (i % 2 ? oz : ox));
-      const list = (d?.b ?? []).map((b) => ({ i: b.i, pts: ring(b.p), holes: b.q?.map(ring), g: b.g / 10, h: b.h / 10, r: b.r / 10, t: b.t, a: b.a, k: b.k, wall: b.w, roof: b.d, l: b.l, n: b.n, s: b.s, o: b.o, x: b.x, f: b.f?.map((q) => [q[0], ...q.slice(1).map((v, i) => i % 3 === 0 ? v / 10 + ox : i % 3 === 2 ? v / 10 + oz : v / 10)]) }));
-      for (const b of list) if (!b.x) b.collider = this.addCollider({ type: 'poly', pts: b.pts, y0: b.g - 3, y1: b.t === 0 ? b.h : (b.h + b.r) / 2, walkable: true, kind: 'building', data: b });
+      const list = (d?.b ?? []).map((b) => ({ i: b.i, pts: ring(b.p), holes: b.q?.map(ring), g: b.g / 10, h: b.h / 10, r: b.r / 10, t: b.t, a: b.a, k: b.k, wall: b.w, roof: b.d, l: b.l, n: b.n, s: b.s, o: b.o, x: b.x, u: b.u && { y: b.u.y / 10, r: b.u.r.map(ring), c: b.u.c.map(ring) }, f: b.f?.map((q) => [q[0], ...q.slice(1).map((v, i) => i % 3 === 0 ? v / 10 + ox : i % 3 === 2 ? v / 10 + oz : v / 10)]) }));
+      const wand = (b, pts, y0) => this.addCollider({ type: 'poly', pts, y0, y1: b.t === 0 ? b.h : (b.h + b.r) / 2, walkable: true, kind: 'building', data: b });
+      for (const b of list) if (!b.x) { const u = b.u; b.collider = wand(b, u?.c[0] ?? b.pts, u && !u.c.length ? u.y : b.g - 3); if (u) b.collider.mit = [...u.c.slice(1).map((p) => wand(b, p, b.g - 3)), ...(u.c.length ? u.r.map((p) => wand(b, p, u.y)) : [])]; } // Haus mit Durchfahrt (u): Wände daneben, darüber der Rest des Hauses
       this.ctx.bus.emit('tile:buildings', { tx, tz, list }); return list; }));
     return this.tiles.get(id);
   },

@@ -194,7 +194,7 @@ export class Szene {
   marker(id, m) { const k = 'story:' + id; this.ctx.ui.marker(k, m && { color: GOLD, icon: 'feder', y: this.y(m.x, m.z) + 2.3, ...m }); if (m) this.merke(() => this.ctx.ui.marker(k, null)); }
   /** Marke, die einem Punkt oder einer Figur folgt, dazu Route bei weiten Zielen */
   #marke(id, wo, label, o = {}) {
-    const { ui, map } = this.ctx, k = 'story:' + id; let n = 0, rx = 1e9, rz = 0, weg = false; const setz = () => { const p = P(wo().pos ?? wo()); ui.marker(k, { x: p.x, y: (p.y ?? this.y(p.x, p.z)) + 2.3, z: p.z, label, color: o.color ?? GOLD, icon: o.icon ?? 'feder' }); if (o.route !== false) { const d = this.weit(p); if (d > 70 && hyp(p.x - rx, p.z - rz) > 25) { map.setRoute?.(p.x, p.z, { label }); rx = p.x; rz = p.z; weg = true; } else if (d < 25 && weg) { map.clearRoute?.(); weg = false; rx = 1e9; } } }; setz();
+    const { ui, map } = this.ctx, k = 'story:' + id; let n = 0, rx = 1e9, rz = 0, weg = false; const setz = () => { let p = P(wo().pos ?? wo()); p = this.umweg?.(p) ?? p; /* Tor dazwischen? */ ui.marker(k, { x: p.x, y: (p.y ?? this.y(p.x, p.z)) + 2.3, z: p.z, label, color: o.color ?? GOLD, icon: o.icon ?? 'feder' }); if (o.route !== false) { const d = this.weit(p); if (d > 70 && hyp(p.x - rx, p.z - rz) > 25) { map.setRoute?.(p.x, p.z, { label }); rx = p.x; rz = p.z; weg = true; } else if (d < 25 && weg) { map.clearRoute?.(); weg = false; rx = 1e9; } } }; setz();
     const a = this.tick((dt) => { if ((n += dt) > .2) { n = 0; setz(); } }); return () => { a(); ui.marker(k, null); if (weg) map.clearRoute?.(); };
   }
   /** goldener Ring am Boden */
