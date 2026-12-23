@@ -78,7 +78,7 @@ class Stern {
   }
 
   // --- Szenen. beschaeftigt = nichts anderes dazwischen; tot = die Edition wurde gewechselt ---
-  async _szene(f) { if (this.beschaeftigt) return; this.beschaeftigt = true; try { await f(); } catch (e) { if (!this.tot) console.error('[weihnachten] Stern', e); } finally { this.beschaeftigt = false; this.takt = 0; } }
+  async _szene(f) { if (this.beschaeftigt) return; this.beschaeftigt = true; try { await f(); } catch (e) { if (!this.tot) console.error('[weihnachten] Stern', e); } finally { this.beschaeftigt = false; this.takt = 0; if (!this.tot && this.stufe < 5) this.martin?.stop?.(); } }
   /** Martin holt den Stern von der Spitze */
   _raub() { return this._szene(async () => {
     const { ctx, martin: m } = this, y = this.boden + BAUM.h, p = ctx.player.vehicle?.pos ?? ctx.player.pos, a = atan2(BAUM.x - p.x, BAUM.z - p.z), z = { x: BAUM.x, y: y + .3, z: BAUM.z }; m.carry(false); m.place(BAUM.x + sin(a) * 46 + cos(a) * 12, y + 16, BAUM.z + cos(a) * 46 - sin(a) * 12, a); this._ton('quack', m.object3d.position, { vol: 1, rate: .65 }); ctx.ui.marker('weihnacht:stern', { x: z.x, y: z.y + 1.4, z: z.z, label: { de: 'Der Stern' }, icon: 'stern', color: '#d9a441' });

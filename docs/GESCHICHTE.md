@@ -41,7 +41,7 @@ Nebenrolle durch alle Kapitel: Martin der Schwan ist in jeder Szene irgendwo im 
 | 7 Das Nest | „Das große M“: Käthe kennt die Handschrift | Martin prüft die Zeitung und bleibt am Lokalteil hängen | Deich, 88 Sekunden bis zur überfluteten Zufahrt, Anschleichen | Gerda streikt, also pfeifen |
 | 8 Luthers Hochzeit | Rolf hat die These geschrieben; Käthe bleibt nach acht | „Ich hab die Brille nicht auf.“ – „Du hast sie auf.“ | Lichterketten vor der Kapelle, Umzug | mit Käthe durch die Schlossstraße, ohne Uhr |
 
-Der Bot (`.shots/naht-geschichte/bot/echt.mjs`, nur Tasten, Maus und Lenkachse) braucht je Kapitel 10 bis 13 Minuten. Tote Wege kürzt `weiter()` aus `story-fahrten.js`: ein kurzer Schnitt, danach geht die Fahrt rollend weiter.
+Der Bot (`.shots/naht-geschichte/bot/echt.mjs`, nur Tasten, Maus und Lenkachse) braucht je Kapitel 10 bis 15 Minuten. Tote Wege kürzt `weiter()` aus `story-fahrten.js`: ein kurzer Schnitt, danach geht die Fahrt rollend weiter.
 
 ## Kapitel-Skripte (`src/story/kapitel/k1.js` … `k8.js`)
 

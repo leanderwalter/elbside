@@ -65,6 +65,7 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 
 ## Geschichte und Nebenaufgaben
 - Karte und Verkehr nutzen für Fußwege weiter `world.roads.route`. Die Geschichte umgeht Kanten, die durch feste Häuser führen (Arsenal 3770, 3772, 3774, Brückenrampe bei (-699, 85)), mit `ctx.story.wege.route(a, b, 'foot')`. Die Liste liefert `ctx.story.wege.sperren('foot')`; wer sie in `world.roads.route` übernimmt, behebt es für alle.
+- Kehrdienst und Rettung: Der Testfahrer (`.shots/naht-nebenaufgaben/jobs.mjs`) schafft in vier Minuten keinen Auftrag. Beim Kehren steht er vor geparkten Autos, neben denen der Dreck liegt, die Rettungsfahrt ist mit 1,9 km zu lang für sein Tempo. Von Hand spielen.
 - Gespräche nachts bei Gewitter (Kapitel 7, Schritt „pfiff“) sind sehr dunkel, Gesichter kaum zu sehen. Bild: `.shots/naht-geschichte/bilder/k7-pfiff-1.png`.
 
 ## Erledigt
@@ -73,7 +74,7 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - Falscher Bahnübergang bei (918, 299): `uebergaenge` prüft die Höhe jetzt am Schnittpunkt, es bleiben genau die 6 echten Übergänge. Autos halten dort mit echten Zügen vor Baum und Gleis (gemessen nach der Reparatur in `traffic-net.js`: 0 Treffer durch Güterzüge am Brauereiweg, vorher stand das Auto auf dem Gleis).
 - Züge: halten vor Leuten und Fahrzeugen auf dem Gleis, wenn der Bremsweg reicht; bremsen und hupen nicht mehr für Fußgänger in Unterführungen; Schranken bleiben offen, solange der Zug davor am Bahnsteig steht; wer vom Güterzug fällt, wird nicht mehr am Kartenrand nach Pratau versetzt (`trains-fahrt.js`, `trains-zug.js`, `trains.js`).
 - Wahrzeichen mit eigener Kulisse im Minispiel (`minigolf_platz`, Freibad) verschwinden samt Kollision beim Start und stehen nach regulärem Ende und nach Abbruch wieder da, bevor man laufen darf. 40 Spiele abgebrochen, vier regulär beendet: nichts blieb weg.
-- Geschichte: Jeder Schritt der Kapitel 3 und 5 und die Schritte mit Verlieren in 4, 6, 7 und 8 sind mit echten Eingaben gespielt, verloren, verlassen und fortgesetzt (Bot in `.shots/naht-geschichte/bot`, Ergebnis je Kapitel in `tabelle-k*.json`).
+- Geschichte: Alle Kapitel sind mit echten Eingaben durchgespielt, die Schritte einzeln mit falschen Tasten begonnen, mittendrin verlassen und fortgesetzt, die zehn verlierbaren Schritte verloren und danach geschafft (Bot in `.shots/naht-geschichte/bot`, Ergebnis je Kapitel in `tabelle-k*.json`).
 - Spielstand: Beschädigte oder halbe Einträge von `story` und `schwalbe` halten das Spiel nicht mehr an (`passend` in `shop-stand.js`, `get stand()` in `story.js`).
 - Gras unter den Schwalbe-Schanzen: `schwalbe-orte.js` räumt Pflanzen und Möbel am flachen Ende und stellt sie beim Abbau zurück.
 - Martins Hals ist ein durchgehender Schlauch über sieben Knochen statt sieben Stücken mit sichtbaren Nähten (`story-schwan.js`).

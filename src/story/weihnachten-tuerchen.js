@@ -8,9 +8,9 @@ const { sin, cos, hypot, atan2, min, max, random, PI } = Math, HOCH = 1.36, B = 
 /** [Nr., x, z, nx, nz (von der Wand weg), Wegweiser, Titel, Text, {geld, tun}] */
 const T = [
   [1, 15.86, 38.03, .977, .214, 'Am Markt, Südseite. In die schmale Gasse gucken.', 'Ein Taler aus Schokolade', 'Außen Gold, innen fünf Euro. Käthe verpackt gern praktisch.', { geld: 5 }],
-  [2, -63.23, 4.43, -.102, .995, 'Westseite vom Markt, gleich wo die Schlossstraße losgeht.', 'Eine gebrannte Mandel', 'Eine. Der Rest der Tüte ist auf dem Weg hierher verschwunden.', { tun: 'knusper' }],
-  [3, -9.33, -66.47, .125, .992, 'Das Rathaus hat auch eine Rückseite. Gegenüber.', 'Amtliche Mitteilung', 'Es wird hiermit frohe Weihnachten gewünscht. Formlos, in dreifacher Ausfertigung.', { tun: 'stempel' }],
-  [4, 30.78, -22.88, -.99, .139, 'Ostseite vom Markt, Richtung Kirchtürme.', 'Eine Schneeflocke', 'Keine ist wie die andere. Nachgezählt hat das keiner.', { tun: 'schnee' }],
+  [2, -62.99, 4.45, -.102, .995, 'Westseite vom Markt, gleich wo die Schlossstraße losgeht.', 'Eine gebrannte Mandel', 'Eine. Der Rest der Tüte ist auf dem Weg hierher verschwunden.', { tun: 'knusper' }],
+  [3, -9.43, -66.46, .125, .992, 'Das Rathaus hat auch eine Rückseite. Gegenüber.', 'Amtliche Mitteilung', 'Es wird hiermit frohe Weihnachten gewünscht. Formlos, in dreifacher Ausfertigung.', { tun: 'stempel' }],
+  [4, 30.81, -22.66, -.99, .139, 'Ostseite vom Markt, Richtung Kirchtürme.', 'Eine Schneeflocke', 'Keine ist wie die andere. Nachgezählt hat das keiner.', { tun: 'schnee' }],
   [5, 45.95, -23.04, .999, .047, 'Am Kirchplatz, den Türmen genau gegenüber.', 'Acht Töne', 'Die erste Zeile von einem Lied. Wie es weitergeht, steckt hinter der 24.', { tun: 'zeile' }],
   [6, 124.04, 17.8, .377, -.926, 'Hinter dem Chor der Stadtkirche, wo die Gasse schräg wird.', 'Ein Stiefel', 'Geputzt. Das war das Schwierige. Drin stecken zehn Euro vom Nikolaus.', { geld: 10 }],
   [7, 140.11, 44.93, -.082, .997, 'Collegienstraße, das spitze Haus am Holzmarkt.', 'Ein Zettel von Bolle', '„Dieses Türchen steht im Halteverbot. Ich drück ein Auge zu. Mit dem anderen guck ich auf den Stollen.“', { tun: 'hupe' }],
@@ -18,7 +18,7 @@ const T = [
   [9, 101.63, 38.82, -.198, .98, 'Collegienstraße, Nordseite, kurz vorm Markt.', 'Ein Handschuh, links', 'Der rechte liegt seit Dienstag im Fundbüro. Sie warten aufeinander.', {}],
   [10, -121.44, 13.56, .115, -.993, 'Schlossstraße, Südseite, auf halber Strecke.', 'Rezept für Heißes', 'Wein, Zimt, Nelke, Geduld. Für alle, die noch fahren: Kirschsaft, Zimt, Nelke, Geduld.', {}],
   [11, -245.0, -8.41, .13, .992, 'Schlossstraße, Nordseite, fast schon am Schloss.', 'Ein Nagel', 'Für Thesen zu kurz. Für einen Strohstern genau richtig.', { tun: 'hammer' }],
-  [12, -321.88, 2.35, .095, -.996, 'Am Ende der Schlossstraße, Blick zur Schlosskirche.', 'Ein sehr kleiner Adventskranz', 'Den ersten hängte Johann Hinrich Wichern 1839 in Hamburg auf: ein Wagenrad mit einer Kerze für jeden Tag. Hier sind es nur vier. Brandschutz.', { tun: 'licht' }],
+  [12, -276.12, -5.99, -.036, .999, 'Schlossstraße, Nordseite, kurz bevor der Schlossplatz aufgeht.', 'Ein sehr kleiner Adventskranz', 'Den ersten hängte Johann Hinrich Wichern 1839 in Hamburg auf: ein Wagenrad mit einer Kerze für jeden Tag. Hier sind es nur vier. Brandschutz.', { tun: 'licht' }],
   [13, -303.01, -19.25, .038, -.999, 'Am flachen Haus beim Schlossplatz. Außen herum.', 'Nichts', 'Martin war schneller. Er hat eine Feder dagelassen, das ist bei ihm fast ein Dankeschön.', { tun: 'feder' }],
   [14, -281.62, -31.59, .082, .997, 'Coswiger Straße, wo sie anfängt.', 'Eine Kerze', 'Für jemanden, an den du gerade denkst.', { tun: 'licht' }],
   [15, -199.25, -39.75, .092, .996, 'Coswiger Straße, Nordseite, mit Blick auf den Stadtbach.', 'Ein halber Keks', 'Philine hat die andere Hälfte. Sie nennt das Quellenkritik.', { tun: 'knusper' }],

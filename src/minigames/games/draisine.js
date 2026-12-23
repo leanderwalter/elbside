@@ -23,7 +23,7 @@ export default {
   desc: { de: 'Du und Käthe gegen Horst und Günter. Die zwei sind zusammen 152, davon 40 Jahre Reichsbahn. Es gibt zwei Gleise, neun Kühe und leider auch einen Fahrplan. Wer gewinnt, bekommt fünf Sekunden geschenkt.' },
   how: [{ keys: 'A / D', de: 'Im Takt pumpen: drücken, ziehen' }, { keys: 'W', de: 'Nächste Weiche stellen' }, { keys: 'Leertaste', de: 'Kohle nachlegen' }, { keys: 'E', de: 'Kühe wegpfeifen' }, { keys: 'S', de: 'Bremsen. Kommt ein Zug: anhalten, dann im Wechsel runterheben' }],
   place: { x: -1193, z: -130, heading: -2.0 }, radius: 3,
-  score: { unit: 's', better: 'low', medals: [145, 93, 81] }, hour: 17.4, weather: 'clear',
+  score: { unit: 's', better: 'low', medals: [150, 93, 81] }, hour: 17.4, weather: 'clear',
 
   async load(g) {
     const { ctx, s } = g, T = s.stoffe = stoffe(), main = ctx.world.rail?.main, da = main?.[2]?.length > 3000 && main?.[3]?.length > 3000, [a, b] = da ? [main[2], main[3]] : gerade(ctx); const st = s.st = new Strecke(a, b, 3900, 5420); s.bild = tafelBild(); s.tafel = tafel(); s.wucht = new Wucht(ctx); s.zuege = zuegeWeg(ctx, [2, 3]);

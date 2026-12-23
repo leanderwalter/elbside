@@ -10,7 +10,7 @@ const KZ = [[-292, 0], [-268, 0], [-248, 0], [-231, 0], [-215, 0], [-198, 0], [-
 const LU = KZ.findIndex((z) => z[0] === -4), LO = LU + 1, MU = KZ.findIndex((z) => z[0] === -70.4), E0 = 11.6, E1 = 35.6;
 const KS = [0, 2.6, 5.2, 7.8, 9.8, E0, 14.6, 18, 21, 24.2, 27.4, 31, E1, 39.5, 44, 50, 58, 68, 80, 94, 110, 128, 150, 180];
 const strahlen = (f, O, i, j, S, Z) => { const [y, t] = Z[i], a = S[j] * D2R, oy = y - 100 * t, r = treffer(f, 0, oy, O, sin(a), t, cos(a), t > 5 ? 11 : 155 / sqrt(1 + t * t)); return [r * sin(a), oy + r * t, O + r * cos(a)]; };
-const hautton = (L) => mix3(farbe(L.skin), [.64, .43, .33], .42);
+const hautton = (L) => mix3(farbe(L.skin), [.67, .46, .34], .45);
 const HK = (q) => [kx(q[0]), ky(q[1]), kz(q[2])], kN = normale(kopfM), KOPF = () => [B.head, 1];
 
 export function* kopfNetz(b, L) {
@@ -42,7 +42,7 @@ function augen(b, L, S, ort, haut) {
   for (const s of [1, -1]) {
     // Augapfel mit Iris (eigener Knochen)
     const kugel = (r, w, a) => HK([s * (ex + r * sin(w) * cos(a)), ey + r * sin(w) * sin(a), ef + r * cos(w)]), n = b.lod ? 8 : 12;
-    b.gitter({ nz: 5, ns: n + 1, rund: true, ort: (i, j) => kugel(er, .02 + i * .33, j / n * TAU), farbe: (p, i) => { const y = (p[1] - YE) * 1e3, k = mix(1, .62, ss(1, 5, y)) * mix(1, .3, ss(9.5, 13.5, abs(abs(p[0]) * 1e3 - ex))); return [.6 * k, .565 * k, .535 * k, .14]; }, gew: kw, um: s > 0 });
+    b.gitter({ nz: 5, ns: n + 1, rund: true, ort: (i, j) => kugel(er, .02 + i * .33, j / n * TAU), farbe: (p, i) => { const y = (p[1] - YE) * 1e3, k = mix(1, .62, ss(1, 5, y)) * mix(1, .3, ss(9.5, 13.5, abs(abs(p[0]) * 1e3 - ex))); return [.5 * k, .47 * k, .445 * k, .14]; }, gew: kw, um: s > 0 });
     b.gitter({ nz: 2, ns: 2, um: s < 0, ort: (i, j) => HK([s * (ex + (j ? 17 : -17)), i ? 5 : -5, j ? 57 : 73]), farbe: () => [.2, .085, .07, .5], gew: kw }); // Augenwinkel
     const R = [0, .17, .19, .4, .47], iris = farbe(L.eye ?? '#5a6b4a'); b.gitter({ nz: 5, ns: n + 1, rund: true, um: s > 0, ort: (i, j) => kugel(er + .35 - i * .05, R[i] + 1e-3, j / n * TAU), farbe: (p, i, j) => i < 2 ? [.006, .006, .006, .02] : i === 4 ? [.02, .02, .02, .05] : [...mal3(iris, i === 2 ? .75 : .42), .03], gew: () => [B.iris, 1] });
     // Lidkanten, Wimpern, Lid zum Schließen
@@ -55,12 +55,12 @@ function augen(b, L, S, ort, haut) {
 function ohren(b, haut) {
   if (b.lod > 1) return; const R = [[0, -8], [.24, -8], [.42, -4.5], [.56, .4], [.7, -1.6], [.86, 1.6], [.96, 1.4], [1, -1], [.96, -4.5], [.6, -8]], n = b.lod ? 8 : 17, K = [B.head, 1];
   for (const s of [1, -1]) b.gitter({ nz: R.length, ns: n + 1, rund: true, um: s > 0, ort: (i, j) => { const w = j / n * TAU, [r, h] = R[i], sn = sin(w), c = cos(w), A = c * 15.8 * (1 + .16 * sn) * (sn < -.4 ? 1 + (sn + .4) * .35 : 1) * r, Bh = sn * 29 * r, F = -9 - A - Bh * .16, Y = -1 + Bh, k = sat((A + 17) / 34); return HK([s * (68.5 - (Y < -10 ? (-10 - Y) * .2 : 0) + k * 13 + h * mix(.35, 1, ss(.1, .45, k)) + (k < .12 ? -3 : 0)), Y, F]); },
-    farbe: (p, i) => { const k = [.5, .5, .62, 1, .82, 1.04, 1.04, .95, .7, .5][i]; return [haut[0] * k, haut[1] * k * .8, haut[2] * k * .76, .95]; }, gew: () => K, stoff: [1, 0] });
+    farbe: (p, i) => { const k = [.5, .5, .62, 1, .82, 1.04, 1.04, .95, .88, .8][i]; return [haut[0] * k, haut[1] * k * .8, haut[2] * k * .76, .95]; }, gew: () => K, stoff: [1, 0] });
 }
 
 /** Strähne: gewölbtes Band entlang der Punkte P mit Flächennormalen N (mm); br halbe Breite, di Wölbung */
 function straehne(b, P, N, br, di, c, W, u, matt = .95) {
-  const n = P.length; b.gitter({ nz: n, ns: 3, ort: (i, j) => { const t = i / (n - 1), p = P[i], q = P[min(n - 1, i + 1)], o = P[max(0, i - 1)], T = [q[0] - o[0], q[1] - o[1], q[2] - o[2]], M = N[i], S = [T[1] * M[2] - T[2] * M[1], T[2] * M[0] - T[0] * M[2], T[0] * M[1] - T[1] * M[0]], m = hypot(...S) || 1, g = (t < .4 ? mix(.6, 1, t / .4) : Math.pow(1 - (t - .4) / .6, .8)) + .06, w = br * g * (j - 1), h = j === 1 ? di * g : 0; return HK([0, 1, 2].map((k) => p[k] + S[k] / m * w + M[k] * h)); }, s: [u, u + .11, u + .22], raum: 'haar', farbe: (p, i) => { const k = mix(.6, 1.15, i / (n - 1)); return [c[0] * k, c[1] * k, c[2] * k, matt]; }, gew: () => W, stoff: [0, 0, 1] });
+  const n = P.length; b.gitter({ nz: n, ns: 3, ort: (i, j) => { const t = i / (n - 1), p = P[i], q = P[min(n - 1, i + 1)], o = P[max(0, i - 1)], T = [q[0] - o[0], q[1] - o[1], q[2] - o[2]], M = N[i], S = [T[1] * M[2] - T[2] * M[1], T[2] * M[0] - T[0] * M[2], T[0] * M[1] - T[1] * M[0]], m = hypot(...S) || 1, g = (t < .4 ? mix(.6, 1, t / .4) : Math.pow(1 - (t - .4) / .6, .8)) + .06, w = br * g * (j - 1), h = j === 1 ? di * g : 0; return HK([0, 1, 2].map((k) => p[k] + S[k] / m * w + M[k] * h)); }, s: [u, u + .11, u + .22], raum: 'haar', farbe: (p, i) => { const k = mix(.78, 1.1, i / (n - 1)); return [c[0] * k, c[1] * k, c[2] * k, matt]; }, gew: () => W, stoff: [0, 0, 1] });
 }
 const aufKopf = (X, Y, f = kopf) => { let F = 130; for (let i = 0; i < 24; i++) { const d = f(X, Y, F); F -= d * .9; if (abs(d) < .02) break; } return [X, Y, F]; };
 const kNm = (p) => { const n = kN(HK(p)); return [n[0], n[1], -n[2]]; };
@@ -73,13 +73,13 @@ function* haare(b, L, c) {
   const hn = normale(f, 1.5e-3), HN = (p) => { const n = hn(HK(p)); return [n[0], n[1], -n[2]]; }, auf = (p) => { for (let i = 0; i < 2; i++) { const d = haarF(...p) / .8, n = HN(p); p = p.map((q, e) => q - n[e] * d); } return p; };
   /** Strich: vorn hoch und zurück, oben nach hinten und leicht zur Seite, hinten nach unten */
   const strich = (p, n) => { const v = ss(8, 84, p[2]), o = ss(40, 78, p[1]), h = ss(-20, -85, p[2]), m = rausch2(p[0] * .04 + 7, p[2] * .04 + 3) - .5, t = [(.42 * o + m * .5) * (1 - h) + p[0] * .004, mix(-.28, 0, o) - 1.3 * h + 1.7 * v * max(0, n[2]) * ss(20, 60, 90 - abs(p[0])), -1 + .5 * h], d = t[0] * n[0] + t[1] * n[1] + t[2] * n[2], q = t.map((e, i) => e - d * n[i]), l = hypot(...q) || 1; return q.map((e) => e / l); };
-  const R = []; for (let k = 0; k < 5200 && R.length < 425; k++) {
+  const R = []; for (let k = 0; k < 5200 && R.length < 375; k++) {
     const vorn = k < 1500, a = (hash(k, 1) * 2 - 1) * (vorn ? 66 : 180), y0 = haarkante(a), w = a * D2R, q = vorn ? hash(k, 2) ** 1.7 * .62 : hash(k, 2) ** 1.1 * .97, r0 = treffer(kopf, 0, y0, O, sin(w), 0, cos(w), 130), el = mix(Math.atan2(y0 + 1 - oy, r0), PI / 2, q), C = cos(el), r = treffer(haarF, 0, oy, O, sin(w) * C, sin(el), cos(w) * C, 150), p = [r * sin(w) * C, oy + r * sin(el), O + r * cos(w) * C];
     const n = HN(p), t = strich(p, n), eng = mix(4.6, 5.8, ss(80, -20, p[2])) * mix(.8, 1, ss(30, 60, p[1])); let ok = true; for (const o of R) { const dx = o.p[0] - p[0], dy = o.p[1] - p[1], dz = o.p[2] - p[2], u = dx * t[0] + dy * t[1] + dz * t[2], q2 = dx * dx + dy * dy + dz * dz - u * u; if (q2 + u * u * .16 < eng * eng) { ok = false; break; } } if (ok) R.push({ p, n, t, k });
     if (k % 400 === 399) yield;
   }
   for (let i = 0; i < R.length; i++) {
-    if (i % 16 === 15) yield; const { p, n, k } = R[i], o = ss(40, 78, p[1]), v = ss(20, 86, p[2]), len = mix(17, 46, o) * (.75 + .5 * hash(k, 5)), frech = hash(k, 11) > .9 ? 3.5 : 0, P = [p.map((e, m) => e - n[m] * 1.4)], N = [n]; let q = p; for (let m = 1; m < 4; m++) { const nn = N[m - 1], t = strich(q, nn), z = (hash(k, 30 + m) - .5) * .22; q = auf(q.map((e, g) => e + (t[g] + (t[(g + 1) % 3] * nn[(g + 2) % 3] - t[(g + 2) % 3] * nn[(g + 1) % 3]) * z) * len / 3)); const nq = HN(q), h = [0, 1 + 1.4 * o * hash(k, 12), .9 + 1.6 * o * hash(k, 13), .2 + (1 + 2 * v) * o * hash(k, 14) + frech][m]; N.push(nq); P.push(q.map((e, g) => e + nq[g] * h)); }
+    if (i % 16 === 15) yield; const { p, n, k } = R[i], o = ss(40, 78, p[1]), v = ss(20, 86, p[2]), len = mix(26, 48, o) * (.75 + .5 * hash(k, 5)), frech = hash(k, 11) > .92 ? 1.6 : 0, P = [p.map((e, m) => e - n[m] * 1.4)], N = [n]; let q = p; for (let m = 1; m < 4; m++) { const nn = N[m - 1], t = strich(q, nn), z = (hash(k, 30 + m) - .5) * .22; q = auf(q.map((e, g) => e + (t[g] + (t[(g + 1) % 3] * nn[(g + 2) % 3] - t[(g + 2) % 3] * nn[(g + 1) % 3]) * z) * len / 3)); const nq = HN(q), h = [0, 1 + 1.4 * o * hash(k, 12), .9 + 1.6 * o * hash(k, 13), .2 + (1 + 2 * v) * o * hash(k, 14) + frech][m]; N.push(nq); P.push(q.map((e, g) => e + nq[g] * h)); }
     straehne(b, P, N, mix(2, 3.3, o) * (.75 + hash(k, 6) * .5), mix(.7, 1.3, o), mal3(c, .62 + .62 * hash(k, 8)), [B.head, 1], hash(k, 9) * .76);
   }
 }

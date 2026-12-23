@@ -34,12 +34,12 @@ export function stoff(material) {
     s.uniforms.hNaht = { value: new THREE.Color('#b98d5a') }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 stoff; varying vec3 vStoff;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vStoff = stoff.xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vStoff; uniform vec3 hNaht;')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= 1. - .3 * vStoff.z; material.specularF90 *= 1. - .7 * vStoff.z;')
-      .replace('#include <color_fragment>', 'vec4 hT = texture2D( normalMap, vNormalMapUv ); float hD = hT.b * 2.; diffuseColor.rgb = mix( vColor.rgb * hD * hD, hNaht, smoothstep( .83, .95, hT.b ) );')
+      .replace('#include <color_fragment>', 'vec4 hT = texture2D( normalMap, vNormalMapUv ); float hD = hT.b * 2.; diffuseColor.rgb = mix( vColor.rgb * hD * hD, hNaht, smoothstep( .83, .95, hT.b ) ); if ( ! gl_FrontFacing ) diffuseColor.rgb *= vec3( .5, .36, .3 );')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp( hT.a * 2. * vColor.a, .04, 1. );').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vStoff.y;')
       .replace('#include <normal_fragment_maps>', 'vec3 hN = vec3( hT.xy * 2. - 1., 0. ); hN.z = sqrt( max( .05, 1. - dot( hN.xy, hN.xy ) ) ); normal = normalize( tbn * hN ); { vec3 hV = normalize( vViewPosition ); float hd = dot( normal, hV ); if ( hd < 0. ) normal -= 2. * hd * hV; } /* bei hoch erhobenem Arm kippen die Normalen in der Achsel */')
       .replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment.replace('vec3 irradiance = dotNL * directLight.color;', 'vec3 irradiance = mix( vec3( dotNL ), saturate( ( dot( geometryNormal, directLight.direction ) + vec3( .05, - .005, - .02 ) ) / vec3( 1.05, .995, .98 ) ), vStoff.x ) * directLight.color;'));
   });
-  if (!T) { T = new THREE.DataTexture(new Uint8Array([128, 128, 128, 128]), 1, 1); T.needsUpdate = true; } M.normalMap = T; return M;
+  if (!T) { T = new THREE.DataTexture(new Uint8Array([128, 128, 128, 128]), 1, 1); T.needsUpdate = true; } M.normalMap = T; M.side = THREE.DoubleSide; M.shadowSide = THREE.BackSide; return M; // beidseitig: man sieht in die offene Jacke und unter die Arme
 }
 /** Textur einmal malen, im Worker; bis dahin gelten die Eckpunktfarben. Ohne Worker nebenher in kleinen Schritten */
 let malt = false;

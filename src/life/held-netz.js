@@ -9,7 +9,7 @@ const farbe = (h) => { const n = parseInt(h.slice(1), 16), l = (v) => (v /= 255)
 class Netz {
   constructor(lod = 0) { this.lod = lod; this.p = []; this.n = []; this.c = []; this.u = []; this.m = []; this.i = []; this.j = []; this.g = []; this.bilder = []; this.zahl = {}; }
   /** Gitter nz × ns: ort(i, j) → [x, y, z] (A-Haltung, m). normal(p) aus einem Feld oder aus dem Netz. s, t: Texturlage je Spalte und Zeile 0..1. farbe(p, i, j) → [r, g, b, matt], gew(p, i, j) → [Knochen, Gewicht, …], weg(i, j): Feld auslassen */
-  gitter({ nz, ns, ort, feld, s, t, raum, farbe: f, matt = 1, stoff = [0, 0], gew, weg, roh = false, rund = false, um = false, mal, spiegel = false, uv }) {
+  gitter({ nz, ns, ort, feld, s, t, raum, farbe: f, matt = 1, stoff = [0, 0], gew, weg, roh = false, rund = false, um = false, mal, art, spiegel = false, uv }) {
     const i0 = this.i.length / 3, P = [], N = [], k0 = this.p.length / 3, w = ns, R = RAUM[raum] ?? [TX - 8, TX - 8, 4, 4], S = (j) => s ? s[j] : j / (ns - 1), T = (i) => t ? t[i] : i / (nz - 1);
     for (let i = 0; i < nz; i++) for (let j = 0; j < w; j++) P.push(rund && j === w - 1 ? P[i * w] : ort(i, j));
     if (feld) for (const q of P) N.push(feld(q)); else {
@@ -21,7 +21,7 @@ class Netz {
     for (let i = 0; i < nz; i++) for (let j = 0; j < w; j++) { const k = i * w + j, p = P[k], n = N[k], c = f(p, i, j, n), W = gew(p, i, j); this.punkt(p, n, c, c[3] ?? matt, typeof stoff === 'function' ? stoff(i) : stoff, W, (R[0] + 2 + (uv ? uv(p)[0] : spiegel ? 1 - S(j) : S(j)) * (R[2] - 4)) / TX, (R[1] + 2 + (uv ? uv(p)[1] : T(i)) * (R[3] - 4)) / TX, roh); }
     const fl = (a, b, c) => { const p = P[a - k0], q = P[b - k0], r = P[c - k0], ux = q[0] - p[0], uy = q[1] - p[1], uz = q[2] - p[2], vx = r[0] - p[0], vy = r[1] - p[1], vz = r[2] - p[2]; if (abs(uy * vz - uz * vy) + abs(uz * vx - ux * vz) + abs(ux * vy - uy * vx) > 2e-9) this.i.push(a, b, c); };
     for (let i = 0; i < nz - 1; i++) for (let j = 0; j < ns - 1; j++) { if (weg?.(i, j, P)) continue; const a = k0 + i * w + j, b = a + 1, c = a + w, d = c + 1; if (um) { fl(a, b, c); fl(b, d, c); } else { fl(a, c, b); fl(b, c, d); } }
-    this.zahl[raum ?? '-'] = (this.zahl[raum ?? '-'] ?? 0) + this.i.length / 3 - i0; if (mal && this.lod === 0) this.bilder.push({ P: Float32Array.from(P.flat()), nz, ns, R, s: Array.from({ length: ns }, (_, j) => S(j)), t: Array.from({ length: nz }, (_, i) => T(i)), mal }); return this;
+    this.zahl[raum ?? '-'] = (this.zahl[raum ?? '-'] ?? 0) + this.i.length / 3 - i0; if (mal && this.lod === 0) this.bilder.push({ P: Float32Array.from(P.flat()), nz, ns, R, s: Array.from({ length: ns }, (_, j) => S(j)), t: Array.from({ length: nz }, (_, i) => T(i)), mal, art }); return this;
   }
   punkt(p, n, c, a, st, W, u, v, roh) {
     let arm = 0, bein = 0, s = p[0] < 0 ? -1 : 1, x = p[0], y = p[1], z = p[2], nx = n[0], ny = n[1], sum = 0; for (let k = 0; k < W.length; k += 2) { const b = W[k], g = W[k + 1]; sum += g; if (roh) continue; if (b >= 5 && b <= 14) { arm += g; s = b < 10 ? 1 : -1; } else if (b >= 15 && b <= 20 || b >= 30) { bein += g; s = b <= 17 || b === 30 ? 1 : -1; } } arm /= sum; bein /= sum;
