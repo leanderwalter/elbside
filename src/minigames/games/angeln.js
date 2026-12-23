@@ -105,7 +105,7 @@ export default {
   flug(g, dt) {
     const s = g.s, f = s.flug, k = Math.min(1, s.t / f.dauer), P = s.pose; g.sz.welt(f.u, f.v, .05, V); V.lerpVectors(f.von, V, k); V.y += Math.sin(k * Math.PI) * f.hoch; P.welt = (P.welt ?? new THREE.Vector3()).copy(V); P.kipp = k * 9; if ((s.surr -= dt) < 0) { s.surr = .05; g.sound('tick', { vol: .16, rate: 2.2 - k }); }
     if (k < 1) return; this.anim(g, 'fish'); Object.assign(P, { u: f.u, v: f.v, y: -.12, kipp: 0, stoss: .3, welt: null, drall: 0 }); s.gast = s.biss = null; s.ruhe = .5; s.warte = 0; s.leer = 0; this.phase(g, 'warten');
-    if (g.sz.tief(f.u, f.v) < .25 || f.u < -8.9 && f.v < s.orte.schilf.v - 2.6) { g.sound('leaves', { vol: .6 }); this.ruf(g, 'Hängt im Grünzeug', 'rot'); this.phase(g, 'einholen'); return; }
+    if (g.sz.tief(f.u, f.v) < .25 || f.u < -8.4 && f.v < s.orte.schilf.v - 2.8) { g.sound('leaves', { vol: .6 }); this.ruf(g, 'Hängt im Grünzeug', 'rot'); this.phase(g, 'einholen'); return; }
     g.sz.platsch(f.u, f.v, .3); g.sound('plop', { pos: g.sz.welt(f.u, f.v), vol: .9 });
     for (const a of s.fische) if (a.zust === 'kreist' && a.tiefe < 2 && a.alpha > .3 && abst(a, P) < .42 + a.len * .18 && a.f.sel < 6 && !s.neu) { this.verscheuche(g, a); this.sag(g, 'kopf', 1); g.sz.platsch(a.u, a.v, .4); break; }
   },
@@ -131,7 +131,7 @@ export default {
       if (b.t > b.fenster) { this.sag(g, b.muell ? 'warten' : 'spaet', !b.muell); this.ruf(g, b.muell ? 'Abgerutscht' : 'Zu spät!', 'rot'); g.sound('bubble', { vol: .6 }); if (b.a) this.verscheuche(g, b.a); s.serieWeg = 0; s.biss = null; this.phase(g, 'einholen'); return; } }
     P.y = folge(P.y, zy - P.stoss + Math.sin(g.time * 1.9) * .012, 16, dt); P.kipp = folge(P.kipp, zk + P.drall * P.stoss * 4, 12, dt);
     if (s.klick && s.t > .15) { if (b) this.anhieb(g, b); else if (a?.zust === 'zupft') { this.verscheuche(g, a); this.sag(g, 'frueh', 1); this.ruf(g, 'Zu früh!', 'rot'); g.sound('splash', { vol: .35, rate: 1.4 }); P.stoss = -.25; P.v -= .5; sz.platsch(P.u, P.v, .25); s.ruhe = .9; s.warte = Math.max(0, s.warte - 2); } else { if (a) { a.zust = 'kreist'; s.gast = null; } this.phase(g, 'einholen'); } return; }
-    if (P.u < -21 || P.u > 19 || P.u < -9.3 && P.v < s.orte.schilf.v - 2.4 || sz.tief(P.u, P.v) < .2) this.phase(g, 'einholen');
+    if (P.u < -21 || P.u > 19 || P.u < -9 && P.v < s.orte.schilf.v - 2.9 || sz.tief(P.u, P.v) < .2) this.phase(g, 'einholen');
   },
   fund(g) { const s = g.s, a = s.album; s.muellZahl = (s.muellZahl ?? 0) + 1; return waehle(MUELL, (m) => s.faenge.some((f) => f.f === m) ? .03 : a[m.id] ? 1 : 1.8); },
   bissStart(g, b, art, fenster) { const s = g.s; s.biss = { ...b, art, fenster, t: 0, dir: Math.random() < .5 ? -1 : 1 }; g.sz.ring(s.pose.u, s.pose.v, 1, .95, 1.1); g.sound(art === 'sackt' ? 'bubble' : 'gulp', { vol: .75 }); g.sound('plop', { vol: .5, rate: .8 }); this.brumm(g, .5, 160); if (s.neu && s.angehauen < 3) this.ruf(g, 'JETZT!', 'gold', .9); },
@@ -231,7 +231,7 @@ export default {
   // --- Kamera ---
   kamera(g, c, dt) {
     const s = g.s, sz = g.sz, K = s.kam, ph = s.phase, D = s.D, y0 = sz.stegY, p = V, l = W; let f = 50, tempo = 4.2;
-    if (ph === 'karte') { const gr = s.K?.gross; if (gr) { sz.welt(1.5, 3.5, y0 + 1.75, p); sz.welt(.75, 0, y0 + .75, l); f = 50; } else { sz.welt(.75, 2.75 - Math.min(.35, s.t * .06), y0 + 1.62, p); sz.welt(.62, 0, y0 + 1.22, l); f = 43; } tempo = 7; }
+    if (ph === 'karte') { const gr = s.K?.gross; if (gr) { sz.welt(1.1, 3.6, y0 + 1.75, p); sz.welt(.45, 0, y0 + .7, l); f = 50; } else { sz.welt(.5, 2.85 - Math.min(.35, s.t * .06), y0 + 1.62, p); sz.welt(.28, 0, y0 + 1.16, l); f = 45; } tempo = 7; }
     else if (ph === 'ende') { sz.welt(-.6 + s.t * .05, 3.1, y0 + 2.5 + s.t * .03, p); sz.welt(.2, -.9, y0 + .15, l); f = 48; tempo = 6; }
     else if (ph === 'warten' || ph === 'einholen' || ph === 'flug' && s.t > .22) { const P = s.pose, q = ph === 'flug' ? s.flug : P, d = Math.max(3, Math.hypot(q.u, q.v)), n = ph === 'einholen' ? klemm(d - 9, -2.4, 30) : Math.max(.5, d - (s.biss ? 4.9 : 5.7)), a = Math.atan2(q.u, q.v), h = ph === 'einholen' ? 2.6 : 1.75 - (s.biss ? .22 : 0); sz.welt(Math.sin(a) * n + .55 * Math.cos(a), Math.cos(a) * n - .55 * Math.sin(a), Math.max(h, n < 1.4 ? y0 + 1.9 : 0), p); sz.welt(Math.sin(a) * (d + 1.2), Math.cos(a) * (d + 1.2), .42, l); if (ph === 'flug') { l.y += Math.sin(Math.min(1, s.t / s.flug.dauer) * Math.PI) * s.flug.hoch * .35; } f = 46 - (s.biss ? 3 : 0); tempo = ph === 'flug' ? 2.6 : 3.4; }
     else if (ph === 'drill') { const a = D.w * .72, r = 3.3; sz.welt(.85 * Math.cos(a) - Math.sin(a) * r, -Math.cos(a) * r - .85 * Math.sin(a), y0 + 2.3, p); const q = misch(.45, .8, klemm(1 - D.d / 26)); sz.welt(D.u * q, D.v * q + 1.2, .9 + D.y * .4 + (1 - q) * .6, l); f = 50 - klemm(D.d / 40) * 9; tempo = 5; const w = Math.max(0, D.T - .86) * .22 + s.wank * .04; p.x += (Math.random() - .5) * w; p.y += (Math.random() - .5) * w; s.wank = folge(s.wank, 0, 4, dt); }

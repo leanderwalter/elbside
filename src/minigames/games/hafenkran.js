@@ -52,7 +52,7 @@ async function load(g) {
   let y = 2.9; for (let x = KAI.x0; x <= KAI.x1; x += 5.3) for (let z = KAI.z0; z <= KAI.z1; z += 3.5) y = Math.max(y, world.height(...welt(x, z)) + .12);
   L.position.set(ORT.x, y, ORT.z); L.rotation.y = ORT.dreh; g.add(L); s.wasser = (world.waterLevel(...welt(LEICHTER.x, LEICHTER.z)) ?? .6) - y;
   const P = await g.rapier({ g: G }), R = s.R = P.R, w = s.w = P.w; s.schritt = w.step.bind(w); w.step = () => {}; // eigener Takt mit feinen Schritten
-  Object.assign(s, { T: Math.random() * 50, sicht: 'kabine', phase: 'vor', teile: [], raus: [], reihe: [], dran: null, plan: PLAENE[lauf++ % PLAENE.length], serie: 0, punkte: 0, wind: { x: 0, z: 0, boe: null, naechste: 9 }, welle: 0, sTot: 0, fertig: 0, funkT: 0, stats: [] });
+  Object.assign(s, { T: Math.random() * 50, sicht: 'kabine', phase: 'vor', teile: [], raus: [], reihe: [], dran: null, plan: PLAENE[g.opt?.plan ?? lauf++ % PLAENE.length], serie: 0, punkte: 0, wind: { x: 0, z: 0, boe: null, naechste: 9 }, welle: 0, sTot: 0, fertig: 0, funkT: 0, stats: [] });
   s.fov = ctx.camera.fov; s.near = ctx.camera.near; ctx.player.setVisible?.(false);
 
   // Kulisse

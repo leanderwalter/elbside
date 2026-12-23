@@ -203,7 +203,7 @@ def art(d, H, area, flach, t, mitte, gewerbe):
     if b in ("church", "chapel", "cathedral") or c in ("3041", "3043"): return 6
     if b in ("garage", "garages", "shed", "carport", "hut", "allotment_house") or c == "2463": return 7
     if b in ("water_tower", "storage_tank", "silo", "chimney", "tower") or c in ("2513", "2512"): return 9
-    if c == "2740" or b == "greenhouse": return 7
+    if c == "2740" or b == "greenhouse": return 7 if area < 200 else 4
     if fn.startswith("51") or fn.startswith("53"): return 9
     if b in ("school", "hospital", "public", "civic", "kindergarten", "university", "government", "train_station", "museum", "sports_hall") : return 5
     if (t or {}).get("shop") in ("supermarket", "mall", "doityourself", "furniture", "car", "garden_centre", "wholesale") or b in ("supermarket", "retail") or c in ("2052", "2130", "2010", "2050"): return 8
@@ -217,7 +217,8 @@ def art(d, H, area, flach, t, mitte, gewerbe):
     if not adr and (area < 62 or H < 4.2 or (H < 5.5 and area < 130)): return 7
     if gewerbe == "industrial" and not adr: return 9
     if alt: return 3
-    if flach and H > 10.5 and area > 110: return 2
+    if not adr and area > 300 and b not in ("house", "apartments", "residential", "detached", "terrace"): return 4
+    if flach and H > 10.5 and area > 110 and not GRUENDERZEIT.contains(mitte): return 2      # im Gruenderzeitviertel nur flache alte Daecher
     if b == "apartments" or H > 11.8 or (H > 10.3 and area > 170): return 1
     return 0
 
@@ -251,6 +252,14 @@ def geschosse(H, k, t):
 
 
 # ---------------------------------------------------------------- Ausgabe
+HINWEIS = ("Dachmodell ohne f: u-Achse = Firstrichtung a (Vektor x=cos a, z=-sin a) durch die Mitte des in Richtung a gedrehten Umrechtecks (Länge L, Breite W), v = links davon. "
+           "1: y=r-(r-h)*|v|/(W/2); 2: y=h+(r-h)*min(1,Randabstand/(W/2)), First entlang der längeren Seite; 3: y=h+(r-h)*(v/W+0.5), a=0..359, hohe Seite links von a (a=0: Norden, a=90: Westen); "
+           "5: y=h+(r-h)*(1-max(|u|/(L/2),|v|/(W/2))). Ohne f haben geneigte Dächer immer genau 4 annähernd rechtwinklige Ecken. "
+           "f: Umlauf von außen gegen den Uhrzeigersinn (Vorderseite in three.js), Wände zwischen Gebäudeteilen fehlen absichtlich. "
+           "Ein Haus kann aus mehreren Einträgen (Teilen) bestehen; n steht nur am größten Teil, s an allen. mauern: [x,z] in Metern, h = Höhe über Gelände. "
+           "masten: Fußpunkt x,y,z, h = Höhe über Boden, k strom|funk|wind. daecher: offene Dächer, h = Oberkante (y), g = Boden (y).")
+
+
 class Kachel:
     def __init__(self, x, n):
         self.tx = min(NTX - 1, max(0, int((x - X0) // TILE))); self.tz = min(NTZ - 1, max(0, int((-n - Z0) // TILE)))
@@ -354,7 +363,8 @@ def main():
             for j in gbaum.query(c, predicate="within"): gw = gew[j][1]; break
         k = art(d, H, area, hp["t"] == 0, t, mitte, gw)
         m = marke.get((d["id"] or "")[-5:]) or {}
-        w = m.get("w") or farbtag(t, "building:colour") or hexf(F_TURM if (t or {}).get("building") == "water_tower" or (d["fn"] or "").endswith("2513") else wandfarbe(d, k, mitte))
+        glas = (d["fn"] or "").endswith("2740") or (t or {}).get("building") == "greenhouse"
+        w = m.get("w") or ("d3dedd" if glas else None) or farbtag(t, "building:colour") or hexf(F_TURM if (t or {}).get("building") == "water_tower" or (d["fn"] or "").endswith("2513") else wandfarbe(d, k, mitte))
         st["k%d" % k] += 1
         for n, p in enumerate(d["parts"]):
             c = p["poly"].centroid; ka = Kachel(c.x, c.y)
@@ -381,9 +391,9 @@ def main():
                 q2 = np.array(r, float).reshape(-1, 2); q2[:, 1] *= -1; ca, sa = math.cos(math.radians(w_a)), math.sin(math.radians(w_a))
                 if np.ptp(-q2[:, 0] * sa + q2[:, 1] * ca) > np.ptp(q2[:, 0] * ca + q2[:, 1] * sa): w_a += 90
             h = max(h, g + 1); B.update(g=round(g * 10), h=round(h * 10), r=round(max(h, f1) * 10), t=tp, a=round(w_a) % (360 if tp == 3 else 180), k=k, w=w,
-                     d=hexf(dachfarbe(bild.farbe(p["poly"]), p["t"], k, zufall(d["id"], 997))), l=geschosse(h - g0, k, t if n == 0 else None))
+                     d="c9d6d8" if glas else hexf(dachfarbe(bild.farbe(p["poly"]), p["t"], k, zufall(d["id"], 997))), l=geschosse(h - g0, k, t if n == 0 else None))
             if n == 0:
-                nm = m.get("name") or (t or {}).get("name") or d.get("name")
+                nm = (m.get("name") if m.get("osm") else None) or (t or {}).get("name") or d.get("name")
                 if nm and nm != "LHW": B["n"] = nm
             if d["s"]: B["s"] = d["s"]
             if oid and (n == 0 or m): B["o"] = oid
@@ -442,7 +452,7 @@ def main():
     for q, t, oid in neu:
         b = t.get("building"); yd = dom.hoehe(q)
         g = boden(q.exterior.coords) - 0.1 if T is not None else 8.0
-        if b == "roof":
+        if b == "roof" or t.get("name") == "Zeltdach":           # offene Daecher (Tankstellen, Busbahnhof) nur in index.json
             if yd is not None and yd - g > 2: daecher.append({"p": [round(v, 1) for x, n in list(q.exterior.coords)[:-1] for v in (x, -n)], "h": round(yd, 1), "g": round(g, 1), "o": oid} | ({"n": t["name"]} if t.get("name") else {}))
             continue
         klein = b in ("garage", "garages", "shed", "carport", "hut", "allotment_house") or q.area < 45
@@ -491,9 +501,7 @@ def main():
             ges += len(s.encode()); idx[f"{tx}_{tz}"] = len(v); alt.discard(n)
     (ZIEL / "index.json").write_text(js({
         "count": sum(idx.values()), "tiles": idx, "mauern": mauern, "masten": masten, "daecher": daecher,
-        "hinweis": "Dachmodell ohne f: u-Achse = Firstrichtung a (Vektor x=cos a, z=-sin a) durch die Mitte des in Richtung a gedrehten Umrechtecks (Laenge L, Breite W), v = links davon. "
-                   "1: y=r-(r-h)*|v|/(W/2); 2: y=h+(r-h)*min(1,Randabstand/(W/2)); 3: y=h+(r-h)*(v/W+0.5), a=0..359, hohe Seite links von a (a=0: Norden, a=90: Westen); 5: y=h+(r-h)*(1-max(|u|/(L/2),|v|/(W/2))). "
-                   "Ohne f sind geneigte Daecher immer annaehernd rechteckig. f: Umlauf von aussen gegen den Uhrzeigersinn (Vorderseite in three.js), Waende zwischen Gebaeudeteilen fehlen absichtlich.",
+        "hinweis": HINWEIS,
         "quelle": "LoD2: (c) GeoBasis-DE / LVermGeo ST, dl-de/by-2-0; Namen: (c) OpenStreetMap-Mitwirkende"}), encoding="utf-8")
     print("Teile", sum(idx.values()), dict(sorted(st.items())), "MB", round(ges / 1e6, 2), "frei", round(frei / 1e6, 2))
 

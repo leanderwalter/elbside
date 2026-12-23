@@ -10,7 +10,7 @@ const SCHRIFT = `'Avenir Next Condensed','Arial Narrow','Roboto Condensed',Impac
 export const TINTE = '#14110f', PERGAMENT = '#f3ead6', SIEGEL = '#b5392b', MESSING = '#d9a441', FLUSS = '#0f2f2e';
 /** Feste Orte der Kapitel 4 bis 8 (Weltmeter). eck = Startplatz vor Käthes Eck; der Stand selbst kommt aus w.eck() */
 export const ORTE = {
-  eck: { x: 20, z: 8.4, heading: 0 }, markt: { x: 0, z: 4 }, schlossplatz: { x: -352, z: -16 }, tuer: { x: -375.3, z: -2, heading: 0 }, turm: { x: -407.9, z: -10.9, boden: 6.9, plattform: 57.9 },
+  eck: { x: 20, z: 8.4, heading: 0 }, markt: { x: 0, z: 4 }, schlossplatz: { x: -352, z: -16 }, tuer: { x: -387.2, z: -12.8, heading: 1.343 }, turm: { x: -407.9, z: -10.9, boden: 6.9, plattform: 57.9 },
   wiese: { x: 60, z: 530, heading: Math.PI / 2 }, nest: { x: -264, z: 1038 }, schlosswiese: { x: -474, z: 34 },
 };
 /** kleine Erinnerungen über Kapitelgrenzen hinweg: merk(ctx, 'schwan', true) schreibt, merk(ctx, 'schwan') liest */

@@ -70,7 +70,7 @@ export class GroundPlants {
       else if (c === 10) { if (patch > .6 && e < (patch - .6) * 3.2) { L = LAYER.daisy; hgt = .34; wd = .6; } }
       else if (c === 3) { if (patch > .66 && e < .3) { L = kind < .5 ? LAYER.daisy : LAYER.poppy; hgt = .42; wd = .62; } }
       else if (c === 1) { const edge = cls(x + 5, z) !== 1 || cls(x - 5, z) !== 1 || cls(x, z + 5) !== 1 || cls(x, z - 5) !== 1 || !this.free(road, x, z, 3.5); if (edge && patch > .4 && e < .62) { L = r() < .75 ? LAYER.poppy : LAYER.grass; hgt = .6; } }
-      else if (c === 2 && patch > .5 && e < .16) { L = LAYER.grass; hgt = .5; }
+      else if (c === 2) { if (patch > .5 && e < (patch - .5) * 2.4) { L = LAYER.fern; hgt = .62; wd = .95; } else if (e > .93) { L = LAYER.grass; hgt = .45; wd = .6; } }
       if (!L || !this.free(road, x, z, .7) || w.buildingAt(x, z) || this.masks.length && this.masked(x, z)) continue;
       const k = .75 + r() * .55; out.push(x, w.height(x, z) - .04, z, r() * TAU, wd * k, hgt * k, L + (r() - .5) * .8, r());
     }
@@ -86,6 +86,7 @@ export class GroundPlants {
     for (const [ax, az, bx, bz, b] of segs) {
       const L = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / L, dz = (bz - az) / L, mx = (ax + bx) / 2, mz = (az + bz) / 2, small = b.k === 'stream', e = small ? .35 : .8; let nx = -dz, nz = dx; if (!pip(b.o, mx + nx * e, mz + nz * e)) { nx = -nx; nz = -nz; if (!pip(b.o, mx + nx * e, mz + nz * e)) continue; }
       if (!small && w.waterLevel(mx - nx * 2.5, mz - nz * 2.5) != null) continue; // Schnittkante zwischen zwei Teilflächen, kein Ufer
+      const land = w.classAt(mx - nx * 2.6, mz - nz * 2.6); if (land === 4 || land === 6 || land === 7 || land === 11 || land === 12 || small && land !== 0 && land !== 1 && land !== 2 && land !== 13) continue; // Kaimauern und die Stadtbäche in der Altstadt bleiben frei
       const thr = b.k === 'river' ? .53 : small ? .56 : .44; y = b.y;
       for (let t = r() * .5; t < L; t += .34 + r() * .4) {
         const px = ax + dx * t, pz = az + dz * t, n = vn(px / 17, pz / 17) * .7 + vn(px / 5, pz / 5) * .3; if (n < thr || r() > (n - thr) * 9) continue; const o = small ? (r() - .6) * .8 : -.5 + Math.pow(r(), .8) * Math.min(2.6, .9 + (n - thr) * 12), x = px + nx * o, z = pz + nz * o, g = w.height(x, z); if (b.y - g > .95 || g - b.y > .8 || !this.free(road, x, z, 3) || this.masks.length && this.masked(x, z) || this.avoid.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 260)) continue;

@@ -39,6 +39,7 @@ const CSS = `
 .bk-z{display:flex;align-items:center;justify-content:center;gap:calc(var(--k)*1)}
 .bk-z+.bk-z{margin-top:calc(var(--k)*3);padding-top:calc(var(--k)*3);border-top:1px dashed #d9c7a3}
 .bk-z svg{width:calc(var(--k)*42);height:calc(var(--k)*42);display:block;transition:opacity .2s,scale .2s}
+.bk-l.eng .bk-z svg{width:calc(var(--k)*34);height:calc(var(--k)*34)}
 .bk-z u{text-decoration:none;font-size:calc(var(--k)*15);color:#b59d74;font-weight:800;margin:0 calc(var(--k)*-1)}
 .bk-z s{text-decoration:none;width:1px;height:calc(var(--k)*28);background:#d9c7a3;margin:0 calc(var(--k)*5)}
 .bk-z span{position:relative;border-radius:calc(var(--k)*9)}
@@ -79,7 +80,7 @@ export class Tafel {
   /** Blase einer Kundin. b: { zeilen: [{was:[..zeichen], getraenk}] } */
   blase(n = 0) { const d = this._neu('bk-b neu aus'); d.innerHTML = '<div class="bk-i" data-n="' + (n + 1) + '"><div class="bk-t"></div><div class="bk-l"></div><div class="bk-g"><i></i></div></div>'; const [i] = d.children; return { d, t: i.children[0], l: i.children[1], g: i.children[2].firstChild, key: '' }; }
   /** liste: [[{z, cls, pfeil?, strich?}]] */
-  fuelle(b, liste) { const h = liste.map((r) => `<div class="bk-z">${r.map((q) => (q.strich ? '<s></s>' : q.pfeil ? '<u>›</u>' : '') + `<span class="${q.cls ?? ''}">${ZEICHEN[q.z]}</span>`).join('')}</div>`).join(''); if (h !== b.key) { b.key = h; b.l.innerHTML = h; } }
+  fuelle(b, liste) { const h = liste.map((r) => `<div class="bk-z">${r.map((q) => (q.strich ? '<s></s>' : q.pfeil ? '<u>›</u>' : '') + `<span class="${q.cls ?? ''}">${ZEICHEN[q.z]}</span>`).join('')}</div>`).join(''); if (h !== b.key) { b.key = h; b.l.innerHTML = h; b.l.classList.toggle('eng', liste.length > 1 || (liste[0]?.length ?? 0) > 4); } }
   text(b, t) { if (b.tx !== t) { b.tx = t; b.t.textContent = t; } }
   geduld(b, f) { const q = Math.round(f * 100); if (b.q === q) return; b.q = q; b.g.style.transform = `scaleX(${f})`; b.g.style.background = f > .55 ? '#4c9b52' : f > .28 ? '#e0a21c' : '#d3392a'; }
   setze(d, x, y, an) { if (d._x !== x || d._y !== y) { d._x = x; d._y = y; d.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; } if (an !== undefined && d._an !== an) { d._an = an; d.classList.toggle('aus', !an); } }

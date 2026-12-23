@@ -8,7 +8,7 @@ const colors = new Map(), tmp = new THREE.Color();
 /** Farbe '#rrggbb' -> [r,g,b] linear */
 export function rgb(c) { if (Array.isArray(c)) return c; let q = colors.get(c); if (!q) { tmp.set(c); colors.set(c, q = [tmp.r, tmp.g, tmp.b]); } return q; }
 export function zufall(seed = 1) { let s = seed * 7919 + 13; return () => { s = Math.imul(s ^ s >>> 15, 0x2c1b3c6d) + 0x6d2b79f5 | 0; let t = Math.imul(s ^ s >>> 12, 0x297a2d39); t ^= t >>> 15; return (t >>> 0) / 4294967296; }; }
-const TAU = Math.PI * 2, V = (a) => a;
+const TAU = Math.PI * 2;
 
 // --- Nacht: gemeinsame Uniform, vor jedem Zeichnen vom Himmel geholt ---
 export const NACHT = { value: 0 };
@@ -19,8 +19,9 @@ function mitGlut(m, key) {
   const c = m.clone(), alt = m.onBeforeCompile; c.vertexColors = true;
   c.onBeforeCompile = function (s, r) {
     alt.call(c, s, r); s.uniforms.uNacht = NACHT;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 glut; varying vec3 vGlut;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlut = glut.rgb;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNacht; varying vec3 vGlut;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vGlut * vGlut * uNacht * 2.6;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 glut; varying vec4 vGlut;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlut = glut;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNacht; varying vec4 vGlut;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vGlut.rgb * vGlut.rgb * uNacht * 2.6;' + (key === 'fenster' ? 'totalEmissiveRadiance += ( diffuseColor.rgb * .5 + .5 ) * vec3( 1., .6, .25 ) * vGlut.a * scheibe * smoothstep( .25, .8, uNacht ) * 1.25;' : ''));
+    if (key === 'fenster') s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nfloat scheibe = smoothstep( .9, .6, diffuseColor.a ); diffuseColor.a = 1.;').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix( roughnessFactor, .12, scheibe );').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix( metalnessFactor, .35, scheibe );');
   };
   c.customProgramCacheKey = () => 'glut-' + key; return c;
 }
@@ -47,6 +48,25 @@ function gitterblatt() {
   const t = new THREE.CanvasTexture(k); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true; return blatt = t;
 }
 
+// --- Fensterblatt: Fenster, Türen und Läden der Werkssiedlung als gemalte Felder; Scheiben haben halbe Deckkraft (= leuchten nachts) ---
+const FELDER = {}; let fblatt = null;
+/** Feld im Fensterblatt: [u0, v0, u1, v1] */
+export function feld(n) { fensterblatt(); return FELDER[n]; }
+function fensterblatt() {
+  if (fblatt) return fblatt; const N = 1024, k = document.createElement('canvas'); k.width = k.height = N; const g = k.getContext('2d'), rnd = zufall(8); g.fillStyle = '#e9e6dc'; g.fillRect(0, 0, N, N); let cx = 0, cy = 0, zh = 0;
+  const neu = (name, w, h, f) => { if (cx + w > N) { cx = 0; cy += zh; zh = 0; } g.save(); g.beginPath(); g.rect(cx, cy, w, h); g.clip(); g.translate(cx, cy); f(w, h); g.restore(); FELDER[name] = [(cx + 1.5) / N, 1 - (cy + h - 1.5) / N, (cx + w - 1.5) / N, 1 - (cy + 1.5) / N]; cx += w; zh = Math.max(zh, h); };
+  const R = (f, x, y, w, h) => { g.fillStyle = f; g.fillRect(x, y, w, h); }, scheibe = (x, y, w, h, vor = 0) => { g.clearRect(x, y, w, h); const v = g.createLinearGradient(x, y, x + w * .4, y + h); v.addColorStop(0, 'rgba(120,140,150,.5)'); v.addColorStop(.45, 'rgba(60,74,82,.5)'); v.addColorStop(1, 'rgba(34,42,48,.5)'); g.fillStyle = v; g.fillRect(x, y, w, h); if (vor) { g.fillStyle = 'rgba(235,232,222,.5)'; g.clearRect(x, y, w * .2, h); g.fillRect(x, y, w * .2, h); } };
+  const fenster = (nx, ny, kaempfer = 0, vor = 1) => (w, h) => { R('#f4f2ea', 0, 0, w, h); R('#c9c5b8', 0, h - 7, w, 7); R('#dad7cc', 5, 5, w - 10, h - 14); const x0 = 11, y0 = 11, b = w - 22, t = h - 26; R('#f8f7f1', x0 - 3, y0 - 3, b + 6, t + 6); const sx = b / nx, ty = kaempfer ? t * .32 : 0; for (let i = 0; i < nx; i++) { const m = Math.floor(nx / 2), off = i >= m ? 3 : -3; if (kaempfer) scheibe(x0 + i * sx + 3, y0, sx - 6, ty - 5); for (let j = 0; j < ny; j++) scheibe(x0 + i * sx + 3 + off * .5, y0 + ty + j * (t - ty) / ny + 2, sx - 6, (t - ty) / ny - 4, vor && (i === 0 || i === nx - 1)); } };
+  neu('f2', 116, 160, fenster(4, 3)); neu('f1', 88, 150, fenster(2, 3)); neu('f3', 190, 150, fenster(6, 3)); neu('klein', 70, 80, fenster(2, 2, 0, 0)); neu('gaube', 128, 84, fenster(4, 2, 0, 1)); neu('hoch', 104, 190, fenster(2, 4, 1));
+  neu('fleder', 230, 84, (w, h) => { R('#f4f2ea', 0, 0, w, h); for (let i = 0; i < 5; i++) for (let j = 0; j < 2; j++) scheibe(14 + i * 41, 10 + j * 32, 35, 27); });
+  neu('laden', 150, 190, (w, h) => { const n = 7; for (let i = 0; i < n; i++) { g.fillStyle = `rgb(${225 + rnd() * 20 | 0},${230 + rnd() * 15 | 0},${225 + rnd() * 15 | 0})`; g.fillRect(0, i * h / n, w, h / n); R('#a9ada8', 0, i * h / n, w, 1.5); } g.strokeStyle = '#f7f7f2'; g.lineWidth = 9; for (const x of [0, w / 2]) g.strokeRect(x + 4, 4, w / 2 - 8, h - 8); });
+  const lade = (name, f) => neu(name, 64, 176, (w, h) => { R('#ffffff', 0, 0, w, h); for (let y = 12; y < h - 10; y += 11) R('#d6d8d4', 7, y, w - 14, 2.5); g.strokeStyle = '#c4c8c3'; g.lineWidth = 2; g.strokeRect(5, 5, w - 10, h - 10); g.fillStyle = '#26302e'; f(w / 2, h * .2); });
+  lade('herz', (x, y) => { g.beginPath(); g.moveTo(x, y + 11); g.bezierCurveTo(x - 20, y - 4, x - 8, y - 16, x, y - 5); g.bezierCurveTo(x + 8, y - 16, x + 20, y - 4, x, y + 11); g.fill(); }); lade('kreuz', (x, y) => { g.fillRect(x - 3.5, y - 12, 7, 24); g.fillRect(x - 12, y - 3.5, 24, 7); }); lade('raute', (x, y) => { g.beginPath(); g.moveTo(x, y - 13); g.lineTo(x + 9, y); g.lineTo(x, y + 13); g.lineTo(x - 9, y); g.fill(); });
+  const tuer = (name, art) => neu(name, 128, 256, (w, h) => { R('#ffffff', 0, 0, w, h); R('#e3e3e0', 6, 6, w - 12, h - 6); if (art === 1) { for (let i = 0; i < 4; i++) scheibe(18 + i * 23.5, 16, 19, 30); } R('#ffffff', 12, 54, w - 24, h - 54); g.fillStyle = 'rgba(0,0,0,.13)'; if (art === 1) { for (const [y, t] of [[118, 58], [186, 58]]) for (const x of [22, 68]) { g.fillRect(x, y, 38, t); } scheibe(26, 64, 76, 42); g.fillStyle = '#fff'; g.fillRect(62, 64, 4, 42); } else { for (let i = 0; i < 6; i++) g.fillRect(14 + i * 17, 56, 2.5, h - 60); scheibe(44, 74, 40, 44); g.fillStyle = '#fff'; g.fillRect(62, 74, 4, 44); g.fillRect(44, 94, 40, 4); } R('#8c7a4e', w - 24, 150, 6, 16); });
+  tuer('tuer1', 1); tuer('tuer2', 2); neu('tor', 200, 200, (w, h) => { R('#ffffff', 0, 0, w, h); for (let i = 0; i < 12; i++) R('#d2d3cf', i * w / 12, 0, 2.5, h); g.strokeStyle = '#c0c2bd'; g.lineWidth = 8; g.strokeRect(4, 4, w / 2 - 4, h - 8); g.strokeRect(w / 2, 4, w / 2 - 4, h - 8); });
+  const t = new THREE.CanvasTexture(k); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return fblatt = t;
+}
+
 const stoffe = new Map();
 /** Stoffe des Baukastens (alle mit Eckenfarbe und Nachtglut) */
 export function stoff(n) {
@@ -62,6 +82,7 @@ export function stoff(n) {
   else if (n === 'laub') m = mitGlut(mat('leaf', w), n);
   else if (n === 'glas') m = mat('darkglass', { lit: .55, color: '#2b3a44' });
   else if (n === 'gitter') m = mitGlut(new THREE.MeshStandardMaterial({ map: gitterblatt(), transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: .7, metalness: .1, alphaTest: .03 }), n);
+  else if (n === 'fenster') m = mitGlut(new THREE.MeshStandardMaterial({ map: fensterblatt(), roughness: .75, metalness: 0 }), n);
   else throw new Error('Stoff ' + n);
   m.name = 'bau-' + n; stoffe.set(n, m); return m;
 }
@@ -70,7 +91,7 @@ export function stoff(n) {
 export class Bau {
   constructor(ctx, ox, oz, lod = 0) { ctx0 = ctx; this.ctx = ctx; this.world = ctx.world; this.ox = ox; this.oz = oz; this.lod = lod; this.gr = new Map(); this.lampen = []; this.lichter = []; this.puffs = []; this.koerper = []; this.f = [1, 1, 1]; this.g = null; this.eigen = 0; this.m('stahl', '#ffffff'); }
   /** Stoff und Farbe wählen */
-  m(key, farbe, eigen = 0) { if (this.lod) key = 'stahl'; this.g = this.gr.get(key); if (!this.g) this.gr.set(key, this.g = { p: [], n: [], c: [], u: [], e: [], i: [], uv: key === 'gitter' }); if (farbe) this.f = rgb(farbe); this.eigen = eigen; return this; }
+  m(key, farbe, eigen = 0) { if (this.lod) key = 'stahl'; this.g = this.gr.get(key); if (!this.g) this.gr.set(key, this.g = { p: [], n: [], c: [], u: [], e: [], i: [], uv: key === 'gitter' || key === 'fenster' }); if (farbe) this.f = rgb(farbe); this.eigen = eigen; return this; }
   v(x, y, z, a, b, c, u = 0, w = 0) { const g = this.g, f = this.f; g.p.push(x - this.ox, y, z - this.oz); g.n.push(a, b, c); g.c.push(f[0], f[1], f[2]); g.e.push(this.eigen); if (g.uv) g.u.push(u, w); return g.p.length / 3 - 1; }
   /** Viereck, von vorn gegen den Uhrzeigersinn, Punkte [x,y,z] */
   quad(a, b, c, d, uv) {
@@ -79,6 +100,8 @@ export class Bau {
     const i = this.v(a[0], a[1], a[2], gx, gy, gz, uv?.[0], uv?.[1]); this.v(b[0], b[1], b[2], gx, gy, gz, uv?.[2], uv?.[3]); this.v(c[0], c[1], c[2], gx, gy, gz, uv?.[4], uv?.[5]); this.v(d[0], d[1], d[2], gx, gy, gz, uv?.[6], uv?.[7]); this.g.i.push(i, i + 1, i + 2, i, i + 2, i + 3);
   }
   tri(a, b, c) { this.quad(a, b, c, c); this.g.i.length -= 3; }
+  /** Feld des Fensterblatts auf ein Viereck legen (a unten links, dann gegen den Uhrzeigersinn). hell 0..1 = leuchtet nachts */
+  bild(n, a, b, c, d, farbe = '#ffffff', hell = 0) { if (this.lod) { this.m('stahl', n[0] === 'f' || n === 'gaube' || n === 'hoch' ? '#8e989c' : farbe); return this.quad(a, b, c, d); } const alt = this.g, f = this.f, e = this.eigen, [u0, v0, u1, v1] = feld(n); this.m('fenster', farbe, hell); this.quad(a, b, c, d, [u0, v0, u1, v0, u1, v1, u0, v1]); this.g = alt; this.f = f; this.eigen = e; }
   /** beliebiges ebenes Vieleck (konvex), gegen den Uhrzeigersinn */
   poly(P) { for (let i = 1; i + 1 < P.length; i++) this.tri(P[0], P[i], P[i + 1]); }
   /** Kasten: Mitte (x,z), Unterkante y, Maße w (längs), h, d (quer), Drehung wie rotation.y; o: {boden, oben:false, nur:'...'} */
@@ -168,9 +191,9 @@ export class Bau {
     for (const [key, g] of this.gr) {
       if (!g.i.length) continue; const n = g.p.length / 3, geo = new THREE.BufferGeometry(), e = new Uint8Array(n * 4);
       if (key !== 'glas') for (let i = 0; i < n; i++) {
-        const x = g.p[i * 3], y = g.p[i * 3 + 1], z = g.p[i * 3 + 2], nx = g.n[i * 3], ny = g.n[i * 3 + 1], nz = g.n[i * 3 + 2]; let r = g.e[i], q = r, b = r;
+        const x = g.p[i * 3], y = g.p[i * 3 + 1], z = g.p[i * 3 + 2], nx = g.n[i * 3], ny = g.n[i * 3 + 1], nz = g.n[i * 3 + 2]; let r = key === 'fenster' ? 0 : g.e[i], q = r, b = r;
         for (const L of grid.get(Math.floor(x / zell) * 4096 + Math.floor(z / zell)) ?? []) { const dx = L[0] - this.ox - x, dy = L[1] - y, dz = L[2] - this.oz - z, d = Math.hypot(dx, dy, dz); if (d > L[4]) continue; const w = Math.max(0, (dx * nx + dy * ny + dz * nz) / (d + .3)) * .75 + .25, f = 1 - d / L[4], k = L[3] * w * f * f; r += L[5] * k; q += L[6] * k; b += L[7] * k; }
-        e[i * 4] = Math.min(255, Math.sqrt(r) * 180); e[i * 4 + 1] = Math.min(255, Math.sqrt(q) * 180); e[i * 4 + 2] = Math.min(255, Math.sqrt(b) * 180);
+        e[i * 4] = Math.min(255, Math.sqrt(r) * 180); e[i * 4 + 1] = Math.min(255, Math.sqrt(q) * 180); e[i * 4 + 2] = Math.min(255, Math.sqrt(b) * 180); if (key === 'fenster') e[i * 4 + 3] = Math.min(255, g.e[i] * 255);
       }
       geo.setAttribute('position', new THREE.Float32BufferAttribute(g.p, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(g.n, (v) => Math.round(Math.max(-1, Math.min(1, v)) * 127)), 3, true)); if (key !== 'glas') { geo.setAttribute('color', new THREE.BufferAttribute(Uint8Array.from(g.c, (v) => Math.round(Math.min(1, v) * 255)), 3, true)); geo.setAttribute('glut', new THREE.BufferAttribute(e, 4, true)); } if (g.uv) geo.setAttribute('uv', new THREE.Float32BufferAttribute(g.u, 2));
       geo.setIndex(n > 65535 ? new THREE.Uint32BufferAttribute(g.i, 1) : new THREE.Uint16BufferAttribute(g.i, 1)); geo.computeBoundingSphere();
@@ -244,6 +267,31 @@ export function schild(x, y, z, b, h, rot, zeichnen, { px = 512, leucht = .8, ta
   const m = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: '#ffffff', emissiveIntensity: tag, roughness: .7, side: doppelt ? THREE.DoubleSide : THREE.FrontSide, transparent: klar, depthWrite: !klar }), q = new THREE.Mesh(new THREE.PlaneGeometry(b, h), m); q.position.set(x, y, z); q.rotation.y = rot + Math.PI; q.userData.noShadow = true; q.onBeforeRender = () => { m.emissiveIntensity = tag + leucht * (ctx0?.sky?.night ?? 0); }; return q;
 }
 export function schrift(g, text, x, y, gr, farbe = '#fff', o = {}) { g.fillStyle = farbe; g.font = `${o.fett ?? 'bold'} ${gr}px ${o.art ?? '"Helvetica Neue", Arial, sans-serif'}`; g.textAlign = o.aus ?? 'center'; g.textBaseline = 'middle'; g.fillText(text, x, y, o.max); }
+
+/** Viele Schilder in einem Netz. L: [x, y, z, b, h, rot, malen(g, w, h), px = 256] wie bei schild() */
+export function schilder(L, ox, oz, { breite = 1024, leucht = .8, tag = 0, name = 'schilder' } = {}) {
+  if (!L.length) return null; const Q = L.map((s, i) => ({ s, i, w: s[7] ?? 256, h: Math.max(16, Math.round((s[7] ?? 256) * s[4] / s[3])) })).sort((a, b) => b.h - a.h); let x = 0, y = 0, zh = 0; for (const q of Q) { if (x + q.w > breite) { x = 0; y += zh + 2; zh = 0; } q.x = x; q.y = y; x += q.w + 2; zh = Math.max(zh, q.h); } const H = 2 ** Math.ceil(Math.log2(y + zh)), k = document.createElement('canvas'); k.width = breite; k.height = H; const g = k.getContext('2d'), p = [], n = [], u = [], I = [];
+  for (const q of Q) { const [X, Y, Z, b, h, rot, malen] = q.s; g.save(); g.beginPath(); g.rect(q.x, q.y, q.w, q.h); g.clip(); g.translate(q.x, q.y); malen(g, q.w, q.h); g.restore(); const rx = -Math.cos(rot) * b / 2, rz = Math.sin(rot) * b / 2, m = p.length / 3, u0 = (q.x + .5) / breite, u1 = (q.x + q.w - .5) / breite, v0 = 1 - (q.y + q.h - .5) / H, v1 = 1 - (q.y + .5) / H; for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { p.push(X - ox + rx * s, Y + t * h / 2, Z - oz + rz * s); n.push(-Math.sin(rot), 0, -Math.cos(rot)); u.push(s < 0 ? u0 : u1, t < 0 ? v0 : v1); } I.push(m, m + 1, m + 2, m, m + 2, m + 3); }
+  const t = new THREE.CanvasTexture(k); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); G.setIndex(I);
+  const M = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: '#ffffff', emissiveIntensity: tag, roughness: .7 }), m = new THREE.Mesh(G, M); m.name = name; m.userData.noShadow = true; m.onBeforeRender = () => { M.emissiveIntensity = tag + leucht * (ctx0?.sky?.night ?? 0); }; return m;
+}
+
+/** Wandfläche mit Öffnungen, Leibungen, Scheiben und Sprossen. a, b [x,z]: von außen gesehen links nach rechts. y1 Zahl oder f(u) (dann knick: [u, ...] angeben).
+ *  O: [{ u Mitte, w, y, h, bogen: Stich in m, f: 'glas'|'offen'|'zu'|'tuer', farbe, rahmen, teil: [nx, ny], tiefe }], o: { stoff, farbe, tiefe, leibung, knick, rahmen } */
+export function fassade(B, a, b, y0, y1, O = [], o = {}) {
+  const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l, nx = -uz, nz = ux, P = (u, y, d = 0) => [a[0] + ux * u + nx * d, y, a[1] + uz * u + nz * d], oben = typeof y1 === 'function' ? y1 : () => y1, st = o.stoff ?? 'putz', N = B.lod ? 4 : 8;
+  const cut = new Set([0, l, ...(o.knick ?? [])]), Q = O.map((q) => ({ ...q, u0: q.u - q.w / 2, u1: q.u + q.w / 2 })), top = (q, u) => q.bogen ? q.y + q.h - q.bogen + q.bogen * Math.sqrt(Math.max(0, 1 - ((u - q.u) / (q.w / 2)) ** 2)) : q.y + q.h; for (const q of Q) { q.s = q.bogen ? [...Array(N + 1).keys()].map((i) => q.u - q.w / 2 * Math.cos(Math.PI * i / N)) : [q.u0, q.u1]; for (const v of q.s) cut.add(v); }
+  const C = [...cut].filter((v) => v > -1e-6 && v < l + 1e-6).sort((m, n) => m - n); B.m(st, o.farbe); for (let i = 0; i + 1 < C.length; i++) { const c0 = C[i], c1 = C[i + 1], m = (c0 + c1) / 2; if (c1 - c0 < 1e-4) continue; let a0 = y0, a1 = y0; for (const q of Q.filter((k) => m > k.u0 && m < k.u1).sort((k, n) => k.y - n.y)) { if (q.y > a0 + 1e-3) B.quad(P(c0, a0), P(c1, a1), P(c1, q.y), P(c0, q.y)); a0 = top(q, c0); a1 = top(q, c1); } if (oben(c0) > a0 + 1e-3 || oben(c1) > a1 + 1e-3) B.quad(P(c0, a0), P(c1, a1), P(c1, oben(c1)), P(c0, oben(c0))); }
+  for (const q of Q) {
+    const t = -(q.tiefe ?? o.tiefe ?? .2), y = q.y, s = q.s; B.m(st === 'ziegel' ? 'ziegel' : 'putz', q.leibung ?? o.leibung ?? o.farbe); const yk = q.y + q.h - (q.bogen ?? 0);
+    B.quad(P(q.u0, y), P(q.u0, y, t), P(q.u0, yk, t), P(q.u0, yk)); B.quad(P(q.u1, y, t), P(q.u1, y), P(q.u1, yk), P(q.u1, yk, t)); B.quad(P(q.u0, y), P(q.u1, y), P(q.u1, y, t), P(q.u0, y, t)); for (let i = 0; i + 1 < s.length; i++) B.quad(P(s[i], top(q, s[i]), t), P(s[i + 1], top(q, s[i + 1]), t), P(s[i + 1], top(q, s[i + 1])), P(s[i], top(q, s[i])));
+    const f = q.f ?? 'glas'; if (f === 'offen') continue; if (f === 'glas') B.m('glas', B.lod ? '#5d6a72' : undefined); else B.m('holz', q.farbe ?? '#6b4a30'); for (let i = 0; i + 1 < s.length; i++) B.quad(P(s[i], y, t), P(s[i + 1], y, t), P(s[i + 1], top(q, s[i + 1]), t), P(s[i], top(q, s[i]), t)); if (B.lod) continue;
+    const r = q.rahmen ?? o.rahmen; if (r && f === 'glas') { B.m('stahl', r); const k = q.dick ?? .07, d = t + .05, [mx, my] = q.teil ?? [2, 3], bar = (u0, v0, u1, v1) => B.quad(P(u0, v0, d), P(u1, v0, d), P(u1, v1, d), P(u0, v1, d)); bar(q.u0, y, q.u1, y + k); if (!q.bogen) bar(q.u0, yk - k, q.u1, yk); bar(q.u0, y, q.u0 + k, yk); bar(q.u1 - k, y, q.u1, yk); for (let i = 1; i < mx; i++) { const u = q.u0 + q.w * i / mx, w = i * 2 === mx ? k * .75 : k * .35; bar(u - w, y, u + w, top(q, u)); } for (let i = 1; i < my; i++) { const v = y + (yk - y) * i / my; bar(q.u0, v - k * .35, q.u1, v + k * .35); } if (q.bogen) { bar(q.u0, yk - k * .5, q.u1, yk + k * .5); for (let i = 0; i + 1 < s.length; i++) B.quad(P(s[i], Math.max(yk, top(q, s[i]) - k * 1.4), d), P(s[i + 1], Math.max(yk, top(q, s[i + 1]) - k * 1.4), d), P(s[i + 1], top(q, s[i + 1]), d), P(s[i], top(q, s[i]), d)); } }
+    if (q.bank) { B.m(st === 'ziegel' ? 'beton' : 'ziegel', q.bank); B.beam(P(q.u0 - .08, y - .04, .05), P(q.u1 + .08, y - .04, .05), .16, .08); }
+    if (q.kranz) { B.m(q.kranzStoff ?? 'ziegel', q.kranz); const w = q.kranzBreite ?? .25, e = .05, A = (u, k) => { const c = (u - q.u) / (q.w / 2), z = q.bogen ? (q.bogen + w * k) * Math.sqrt(Math.max(0, 1 - c * c)) : 0; return P(q.u + c * (q.w / 2 + w * k), q.bogen ? yk + z : yk + w * k, e); }; if (q.bogen) for (let i = 0; i + 1 < s.length; i++) { B.quad(A(s[i], 0), A(s[i + 1], 0), A(s[i + 1], 1), A(s[i], 1)); const m = A(s[i], 1), n = A(s[i + 1], 1), h = (v) => [v[0] - nx * e, v[1], v[2] - nz * e]; B.quad(m, n, h(n), h(m)); } }
+  }
+  return P;
+}
 
 /** Alltagsgebäude ausblenden, wo dieses Modell sie ersetzt. test(b) entscheidet. ohneKoerper: auch Kollision entfernen */
 export async function verstecke(ctx, x0, z0, x1, z1, test, ohneKoerper = () => false) {

@@ -6,10 +6,10 @@ import { W, U, GLSL_WELT, pass, blit } from '../gfx/welt.js';
 
 export const H = { // Uniforms der Kuppel (geteilt mit der Spiegelkarte)
   welt: { value: W }, hZen: { value: new THREE.Color() }, hMitte: { value: new THREE.Color() }, hWolkeL: { value: new THREE.Color() }, hWolkeA: { value: new THREE.Color() }, hSonne: { value: new THREE.Color() }, hBoden: { value: new THREE.Color() },
-  hSonnenR: { value: new THREE.Vector3(0, 1, 0) }, hMondR: { value: new THREE.Vector3(0, 1, 0) }, hA: { value: new THREE.Vector4() }, hW0: { value: null }, hW1: { value: null }, hS: { value: new THREE.Vector4() }, hMix: { value: 0 }, hDreh: { value: 0 },
+  hSonnenR: { value: new THREE.Vector3(0, 1, 0) }, hMondR: { value: new THREE.Vector3(0, 1, 0) }, hA: { value: new THREE.Vector4() }, hW0: { value: null }, hW1: { value: null }, hS: { value: new THREE.Vector4() }, hMix: { value: 0 }, hStadt: { value: 0 }, hDreh: { value: 0 },
 };
 const HIMMEL = GLSL_WELT + /* glsl */`
-uniform vec3 hZen, hMitte, hWolkeL, hWolkeA, hSonne, hBoden, hSonnenR, hMondR; uniform vec4 hA; uniform sampler2D hW0, hW1; uniform vec4 hS; uniform float hMix, hDreh;
+uniform vec3 hZen, hMitte, hWolkeL, hWolkeA, hSonne, hBoden, hSonnenR, hMondR; uniform vec4 hA; uniform sampler2D hW0, hW1; uniform vec4 hS; uniform float hMix, hDreh, hStadt;
 vec2 wUv( vec3 d ) { float e = asin( clamp( d.y, 0., 1. ) ) * .63662; return d.xz / max( length( d.xz ), 1e-5 ) * ( 1. - pow( e, .65 ) ) * .49 + .5; }
 vec4 wolken( vec3 d ) { vec2 p = d.xz / max( d.y, .002 ) * 1500.; return mix( textureLod( hW0, wUv( normalize( vec3( p.x + hS.x, 1500., p.y + hS.y ) ) ), 0. ), textureLod( hW1, wUv( normalize( vec3( p.x + hS.z, 1500., p.y + hS.w ) ) ), 0. ), hMix ); }
 vec3 blau( vec3 d, vec3 rand ) { float y = max( d.y, 0. ); return mix( mix( hZen, hMitte, exp( - y * 2.6 ) ), rand, exp( - y * 7. ) ); }
@@ -101,7 +101,7 @@ void main() {
 const SPIEGEL = HIMMEL + /* glsl */`
 varying vec2 vUv; uniform int seite; uniform float rau;
 vec3 sicht( vec3 d ) {
-	vec3 r = weltRand( d ), c = d.y > 0. ? himmel( d, blau( d, r ), r ) : r; float a = atan( d.x, d.z ), s = .035 + .06 * weltRausch( vec2( a * 5., 3. ) ) + .03 * step( .6, weltRausch( vec2( a * 23., 8. ) ) );
+	vec3 r = weltRand( d ), c = d.y > 0. ? himmel( d, blau( d, r ), r ) : r; float a = atan( d.x, d.z ), s = mix( .03, .2, hStadt ) + mix( .05, .16, hStadt ) * weltRausch( vec2( a * 5., 3. ) ) + .04 * step( .6, weltRausch( vec2( a * 23., 8. ) ) );
 	c = mix( mix( hBoden, r, .3 ) * .8, c, smoothstep( s - .025, s + .025, d.y ) ); return mix( hBoden, c, smoothstep( - .09, - .01, d.y ) );
 }
 void main() {

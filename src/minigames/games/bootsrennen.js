@@ -29,7 +29,7 @@ export default {
     { keys: 'W / S', de: 'Gas und Bremse. Erst kurz vor „Los“ Gas geben: Raketenstart' }, { keys: 'A / D', de: 'Lenken. Ohne Gas dreht das Boot enger' }, { keys: 'Leertaste', de: 'Turbo. Gibt es für saubere Tore, Sprünge und Windschatten' },
     { keys: 'Untiefe', de: 'Trägt nur mit Vollgas und geradeaus. Sonst: Schaufel' }, { keys: 'R', de: 'Zurück ins Fahrwasser' },
   ],
-  place: { x: 256, z: 1108, heading: 0 }, radius: 3.5, score: { unit: 's', better: 'low', medals: [118, 103, 93], fmt },
+  place: { x: 256, z: 1108, heading: 0 }, radius: 3.5, score: { unit: 's', better: 'low', medals: [120, 100, 88], fmt },
   hour: 16.6, weather: 'clear', countdown: false,
 
   async load(g) {
@@ -215,7 +215,7 @@ export default {
     const tx = e.x + Math.cos(e.h) * seite, tz = e.z - Math.sin(e.h) * seite, soll = Math.atan2(-(tx - b.x), -(tz - b.z)), d = wrap(soll - b.h), st = clamp(-d * 2.6 + b.w * .12, -1, 1);
     let km = 0; for (let a = 8; a < 34; a += 5) km = Math.max(km, Math.abs(tr.bei(so + a, b.q2).k)); const vk = Math.sqrt(30 * f.dreh / Math.max(km, .012)); let gas = v < vk ? 1 : 0, br = v > vk + 5 ? .7 : 0; if (Math.abs(d) > .9) gas = 0; if (b.patzer && b.nimmBank && so > 410 && so < 455) { gas = v > 12 ? 0 : .6; }
     // Gummiband
-    if (!ich) { const p = clamp(du.fort / (RUNDEN * LN), 0, 1), w = f.ziel, z0 = p < .5 ? lerp(w[0], w[1], p * 2) : lerp(w[1], w[2], p * 2 - 1), ab_ = du.fort + z0 - b.fort; b.band = lerp(b.band, 1 + clamp(ab_ / 260, -.14, .075), Math.min(1, dt * 1.2));
+    if (!ich) { const p = clamp(du.fort / (RUNDEN * LN), 0, 1), w = f.ziel, z0 = p < .5 ? lerp(w[0], w[1], p * 2) : lerp(w[1], w[2], p * 2 - 1), ab_ = du.fort + z0 - b.fort; b.band = lerp(b.band, 1 + clamp(ab_ / 250, -.2, .08), Math.min(1, dt * 1.2));
       b.tz = (b.tz ?? 5 + Math.random() * 7) - dt; if (b.tz <= 0) { b.turboT = 0; const ger = km < .02; if (ger && Math.random() < f.turbo && ab_ > -12) b.turboT = 1.5; b.tz = b.turboT ? 6 : 1.6; } b.turboT = (b.turboT ?? 0) - dt; if (f.id === 'tetzlaff' && b.fort > RUNDEN * LN - 190 && Math.abs(b.fort - du.fort) < 26 && !b.schluss) { b.schluss = true; b.turboT = 2.1; } if (b.nimmSprung && so > 846 && so < 888) b.turboT = Math.max(b.turboT, .1); b.turbo = b.turboT > 0 && gas ? 1 : 0; }
     // im Ziel: ausrollen
     if (b.fort > RUNDEN * LN + 30) { gas = b.fort > RUNDEN * LN + 90 ? 0 : .35; b.turbo = 0; if (b.v < 6) gas = 0; } if (b.grund > .8) { gas = 1; b.nimmSprung = b.nimmBank = false; } return { gas, st, br };
@@ -230,7 +230,7 @@ export default {
     // Tetzlaff kauft sich ein Tor
     const t = s.boote[1]; if (!s.kauf && t.fort > s.tr.len + 868 && t.fort < s.tr.len + 892 && t.fort < b.fort - 14) { s.kauf = t.schnitt = true; t.turboT = 1.6; s.sprT = s.zeit; ctx.ui.subtitle('Dr. Tetzlaff', { de: 'Tor acht lasse ich aus. Ist bezahlt: 49,90 Euro.' }, 2800); }
     const rest = RUNDEN * s.tr.len - b.fort; if (rest < 260 && !s.finale) { s.finale = true; this.pop(g, 'Endspurt', '#ffd36b', 'gr'); s.jub = g.loop('crowd', { vol: .0 }); } if (s.finale) { s.jub?.setVolume?.(clamp(1 - rest / 260, .05, 1) * .8); s.jubel = Math.max(s.jubel ?? 0, .3); }
-    if (s.zeit > 200) g.fail({ de: 'Die Siegerehrung ist vorbei. Die Bratwurst auch.' });
+    if (s.zeit > 240) g.fail({ de: 'Die Siegerehrung ist vorbei. Die Bratwurst auch.' });
   },
   zurueck(g) { const { s } = g, b = s.du; if (s.t - (s.zt0 ?? -9) < 1.5) return; s.zt0 = s.t; s.steht = 0; const n = s.tr.tore[b.tor], vor = n ? ((n.s - 26 - ((b.fort % s.tr.len) + s.tr.len) % s.tr.len) + s.tr.len * 1.5) % s.tr.len - s.tr.len / 2 : 0, f = b.fort + clamp(vor, -200, 0), q = s.tr.bei(f, {}); b.fort = f; b.x = q.x; b.z = q.z; b.h = q.h; b.w = 0; b.vx = -Math.sin(q.h) * 9; b.vz = -Math.cos(q.h) * 9; b.y = b.ys = s.L; b.vy = 0; b.grund = b.gt = 0; b.serie = 0; s.fx.spurLeer(0); s.cam.yaw = q.h; s.cam.hart = true; s.fx.platsch(b.x, b.z, 30, 4); g.sound('splash', { vol: .6 }); },
   tore(g) {

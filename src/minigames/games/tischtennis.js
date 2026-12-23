@@ -38,7 +38,7 @@ const CSS = `<style>
 .tt-t kbd{font:700 12.5px var(--schrift-text,sans-serif);background:#f3ead6;color:#14110f;border-radius:5px;padding:4px 8px;border-bottom:2.5px solid #b9a98a;min-width:26px;text-align:center}
 .tt-t i{width:9px;height:9px;border-radius:9px;background:var(--c)}.tt-t.an{transform:translateY(3px) scale(.97);background:var(--c);color:#14110f}
 .tt-t.ruf{background:#d9a441;color:#14110f;box-shadow:0 0 0 3px #ffd23e,0 0 22px #ffd23e;animation:ttp .34s infinite alternate}@keyframes ttp{to{transform:translateY(-5px)}}
-.tt-ruf{position:absolute;left:50%;top:19vh;transform:translateX(-50%);text-align:center;font-family:var(--schrift-plakat,"Avenir Next Condensed",sans-serif);font-weight:800;line-height:1;text-shadow:0 3px 0 rgb(0 0 0/.35),0 0 18px rgb(0 0 0/.35);white-space:nowrap}
+.tt-ruf{position:absolute;left:50%;bottom:calc(max(18px,2.6vh) + 58px);transform:translateX(-50%);text-align:center;font-family:var(--schrift-plakat,"Avenir Next Condensed",sans-serif);font-weight:800;line-height:1;text-shadow:0 3px 0 rgb(0 0 0/.35),0 0 18px rgb(0 0 0/.35);white-space:nowrap}
 .tt-ruf b{display:block;font-size:clamp(28px,5vh,54px);letter-spacing:.01em}.tt-ruf span{display:block;font:600 16px var(--schrift-text,sans-serif);margin-top:7px;opacity:.95}
 .tt-ruf.jetzt b{color:#ffe27a;font-size:clamp(38px,7.4vh,78px)}.tt-ruf.lauf b{color:#ffb27a}
 .tt-f{position:absolute;left:0;top:0;font-family:var(--schrift-plakat,"Avenir Next Condensed",sans-serif);font-weight:800;font-size:26px;white-space:nowrap;text-shadow:0 2px 0 rgb(0 0 0/.45),0 0 10px rgb(0 0 0/.4);will-change:transform,opacity}
@@ -54,7 +54,7 @@ export default {
 
   async load(g) {
     const { THREE, ctx } = g, S = g.s = {}; let y0 = -1e9; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const [x, z] = welt(i * 4.2, j * 5.1); y0 = max(y0, g.world.height(x, z)); }
-    const T = S.T = new THREE.Group(); T.position.set(ORT.x, y0 + .02, ORT.z); T.rotation.y = ORT.h; g.add(T); T.updateMatrixWorld(true); S.B = bau(g, T); S.fx = effekte(g, T, S.B.weg);
+    const T = S.T = new THREE.Group(); T.position.set(ORT.x, y0 + .07, ORT.z); T.rotation.y = ORT.h; g.add(T); T.updateMatrixWorld(true); S.B = bau(g, T); S.fx = effekte(g, T, S.B.weg);
     g.collider({ type: 'box', x: ORT.x, z: ORT.z, w: 2 * HW, d: 2 * HL, rot: ORT.h, y0: y0 - 1, y1: y0 + TY, kind: 'platte' }); ctx.player.setVisible?.(false); for (const [n, r] of Object.entries(TON)) ctx.audio.register?.(n, r);
     let G = null; try { const [a, r] = await Promise.all([import('../../life/people-anim.js'), import('../../life/people-rig.js')]); if (ctx.people.ANIMS) G = anmelden(a, r); } catch { /* Notfall-Figuren */ }
     const k = S.k = new Kern({ rnd: () => Math.random() }); S.fig = k.figs.map((f) => new Figur(g, T, f, f === k.me ? { ...(ctx.player.look ?? { seed: 1, outfit: 'alltag' }), bag: false } : AUSSEHEN[f.id], S.B.kelle(f === k.me ? '#c22f2a' : pick(['#c22f2a', '#2a62b8', '#3a8a4a'])), G)); S.nach = new Map(S.fig.map((f) => [f.f, f])); S.du = S.fig[0];
@@ -152,8 +152,8 @@ export default {
   kamera(g, c, dt) {
     const S = g.s, k = S.k, m = k.me; if (!g.running && !S.start) { S.vor += dt; for (const f of S.fig) f.update(dt, k, null); }
     const rund = k.phase === 'rundlauf', w = Math.atan2(m.x * 1.25, m.z), ziel = rund ? w : m.side > 0 ? 0 : PI, df = Math.atan2(sin(ziel - S.az), cos(ziel - S.az)); S.az += df * (1 - Math.exp(-dt * (rund ? 5.5 : 3.2))); const a = S.az, b = k.ball;
-    const vor = !S.start, fin = k.phase === 'finale' || k.phase === 'ende', R = vor ? 5.6 : rund ? 5.0 : 4.55, H = vor ? 2.7 : rund ? 3.05 : 2.42, seit = rund ? 0 : m.x * .32, az = vor ? a + .5 * cos(S.vor * .22) : a, px = sin(az) * R + cos(az) * seit, pz = cos(az) * R - sin(az) * seit;
-    const nah = b.on && k.sub === 'spiel' ? 1 : 0, lx = rund ? m.x * .18 : m.x * .14 + b.x * .1 * nah, lz = rund ? m.z * .12 : -cos(a) * (.55), f = 1 - Math.exp(-dt * (rund ? 9 : 6)); S.kp.x = mix(S.kp.x, px, f); S.kp.y = mix(S.kp.y, H - (fin ? .2 : 0), f * .7); S.kp.z = mix(S.kp.z, pz, f); S.kl.x = mix(S.kl.x, lx, f); S.kl.y = mix(S.kl.y, rund ? .62 : .72, f); S.kl.z = mix(S.kl.z, lz, f);
+    const vor = !S.start, fin = k.phase === 'finale' || k.phase === 'ende', R = vor ? 5.6 : rund ? 5.0 : 4.7, H = vor ? 2.7 : rund ? 3.05 : 2.72, seit = rund ? 0 : (m.x * m.side * .45 + .42), az = vor ? a + .5 * cos(S.vor * .22) : a, px = sin(az) * R + cos(az) * seit, pz = cos(az) * R - sin(az) * seit;
+    const nah = b.on && k.sub === 'spiel' ? 1 : 0, lx = rund ? m.x * .18 : m.x * .16 + b.x * .1 * nah + .1 * m.side, lz = rund ? m.z * .12 : -cos(a) * (.55), f = 1 - Math.exp(-dt * (rund ? 9 : 6)); S.kp.x = mix(S.kp.x, px, f); S.kp.y = mix(S.kp.y, H - (fin ? .2 : 0), f * .7); S.kp.z = mix(S.kp.z, pz, f); S.kl.x = mix(S.kl.x, lx, f); S.kl.y = mix(S.kl.y, rund ? .62 : .72, f); S.kl.z = mix(S.kl.z, lz, f);
     c.position.copy(S.T.localToWorld(S.v.copy(S.kp))); c.lookAt(S.T.localToWorld(S.v2.copy(S.kl))); const fov = (rund ? 52 : 46) - (S.slow > 0 ? 4 : 0) + min(3, k.rally * .2) * (rund ? 0 : -1); S.fov = mix(S.fov ?? fov, fov, 1 - Math.exp(-dt * 6)); if (abs(c.fov - S.fov) > .02) { c.fov = S.fov; c.updateProjectionMatrix(); }
   },
 };

@@ -149,7 +149,8 @@ const REGLER = {
   ],
   ton: [
     { k: 'volume', n: 'Gesamt', art: 'zahl', a: 0, b: 1, st: .05, d: .8, f: pct, kanal: 'master' }, { k: 'music', n: 'Musik', art: 'zahl', a: 0, b: 1, st: .05, d: .5, f: pct, kanal: 'music' },
-    { k: 'sfx', n: 'Geräusche', art: 'zahl', a: 0, b: 1, st: .05, d: 1, f: pct, kanal: 'sfx' }, { k: 'ambient', n: 'Umgebung', art: 'zahl', a: 0, b: 1, st: .05, d: 1, f: pct, kanal: 'ambient', h: 'Vögel, Wind, Elbe, Touristen.' },
+    { k: 'effects', n: 'Geräusche', art: 'zahl', a: 0, b: 1, st: .05, d: 1, f: pct, kanal: 'effects' }, { k: 'voices', n: 'Stimmen', art: 'zahl', a: 0, b: 1, st: .05, d: 1, f: pct, kanal: 'voices', h: 'Gemurmel in vier Dialekten.' },
+    { k: 'ambience', n: 'Umgebung', art: 'zahl', a: 0, b: 1, st: .05, d: 1, f: pct, kanal: 'ambience', h: 'Vögel, Wind, Elbe, Touristen.' },
   ],
   maus: [
     { k: 'sens', n: 'Tempo beim Umsehen', art: 'zahl', a: .2, b: 3, st: .1, d: 1, f: (v) => v.toFixed(1) + '×' }, { k: 'invertY', n: 'Oben ist unten', art: 'schalter', d: false, h: 'Kehrt hoch und runter um. Für Pilotinnen und Piloten.' },

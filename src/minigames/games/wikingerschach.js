@@ -1,11 +1,11 @@
 // Wikingerschach (Kubb) auf der Wallwiese unter dem Schloss, gegen Jule und Malte. In Wittenberg steht kein König in der Mitte, sondern der Kurfürst.
 // Idee: Jede Sekunde die Frage: sicher einen Klotz treffen oder flach durchkegeln und den Kurfürsten riskieren? Fällt er zu früh, ist sofort Schluss.
 // Physik: Rapier über g.rapier(), zwei Teilschritte je 1/60 s, eigene Zwischenbilder für die Zeitlupe. Ablauf: ein Generator (match), der je Bild mit dt weiterläuft.
-import { makeKit, clamp, lerp, damp, ease, bag } from '../lib/wikingerschach-kit.js';
+import { makeKit, underhand, clamp, lerp, damp, ease, bag } from '../lib/wikingerschach-kit.js';
 import { makeStage, DIM } from '../lib/wikingerschach-buehne.js';
 import { SAY, RUFE, ENDE } from '../lib/wikingerschach-sprueche.js';
 const C = { x: -368, z: 163 }, HW = 2.2, HL = 3.6, NK = 5, NS = 5, G = 9.81, SWING = 1.15, LATE = 6, { kh, kw, qh, sl } = DIM;
-const CSS = `.kb-st{left:50%;bottom:92px;transform:translateX(-50%);display:flex;gap:7px;opacity:0;transition:opacity .2s}.kb-st i{display:block;width:26px;height:7px;border-radius:4px;background:#e0b26a;box-shadow:inset 6px 0 0 #2f6fa8,0 2px 4px #0007;transition:.2s}.kb-st i.weg{background:#0005;box-shadow:none}.kb-st i.klotz{width:12px;height:20px;border-radius:3px;box-shadow:inset 0 5px 0 #c8402f,0 2px 4px #0007}.kb-st i.klotz.weg{box-shadow:none}`;
+const CSS = `.kb-st{left:50%;bottom:72px;transform:translateX(-50%);display:flex;gap:7px;opacity:0;transition:opacity .2s}.kb-st i{display:block;width:26px;height:7px;border-radius:4px;background:#e0b26a;box-shadow:inset 6px 0 0 #2f6fa8,0 2px 4px #0007;transition:.2s}.kb-st i.weg{background:#0005;box-shadow:none}.kb-st i.klotz{width:12px;height:20px;border-radius:3px;box-shadow:inset 0 5px 0 #c8402f,0 2px 4px #0007}.kb-st i.klotz.weg{box-shadow:none}`;
 const upY = (q) => 1 - 2 * (q.x * q.x + q.z * q.z);
 
 export default {
@@ -28,7 +28,7 @@ export default {
     s.king = this.body(g, P.box({ x: C.x, y: a + 1, z: C.z, w: DIM.qw, h: qh, d: DIM.qw, density: 460, friction: .8, bounce: .08, ccd: true }), S.king, 'q'); s.king.mark = S.mark(); s.king.up = true;
     s.kubbs.forEach((k, i) => { k.side = i < NK ? 'N' : 'S'; k.base = true; this.stand(g, k, k.home, (i < NK ? -1 : 1) * (HL - .04)); }); this.stand(g, s.king, 0, 0);
     // Figuren
-    const A = await import('../../life/people-anim.js').catch(() => null); if (A?.ANIM && A.ANIM.idle) A.ANIM.kubbwurf ??= { up: 1, dur: 1, loop: 2, f(R, t, c) { swing(R, t, c, A); } };
+    await underhand();
     s.ai = [{ name: 'Jule', x: -1.5, o: { seed: 417, outfit: 'student', female: true, age: 23, height: 1.7, hair: 'zopf', hairColor: '#b5652f', hat: false }, flat: true }, { name: 'Malte', x: 1.6, o: { seed: 902, outfit: 'student', age: 24, height: 1.86, hair: 'strubbel', beard: 'stoppel', glasses: true, hat: false }, flat: false }];
     for (const p of s.ai) { p.fig = g.person(p.o); p.obj = p.fig.object3d; p.h = p.name === 'Malte' ? 2.05 : 1.92; p.z = -HL - 1.35; p.hx = p.x; p.head = Math.PI; p.sw = { a: 0 }; p.stick = S.stick(); p.stick.visible = false; this.seat(g, p); }
     s.you = { name: 'Du', obj: ctx.player.object3d, h: 1.95 };
@@ -60,7 +60,7 @@ export default {
   pts(g, n, pos, txt, big) { const s = g.s; s.pts = Math.max(0, s.pts + n); s.K.pop(txt ?? '+' + n, pos, { size: big ? 46 : 32, color: big ? '#fff0a8' : '#ffe08a' }); this.hudAll(g); },
   quip(g, k, chance = 1) { const s = g.s; if (chance < 1 && Math.random() > chance) return; const [n, x] = s.say[k](), w = s.ai.find((p) => p.name === n); s.K.say(w, x); if (!w.stick.visible) w.fig.play?.('talk', { once: true }); w.fig.lookAt?.(g.ctx.camera.position); },
   sticks(g, n, all = NS, cls = '') { const e = g.s.stEl; e.style.opacity = all ? 1 : 0; e.innerHTML = Array.from({ length: all }, (_, i) => `<i class="${cls}${i >= n ? ' weg' : ''}"></i>`).join(''); },
-  parkPlayer(g, show) { const p = g.ctx.player, x = C.x + HW + .75, z = C.z + HL + .55; p.teleport(x, z, .28); p.setVisible?.(show); },
+  parkPlayer(g, show) { const p = g.ctx.player, x = C.x + HW + .6, z = C.z + HL - 2.2; p.teleport(x, z, .5); p.setVisible?.(show); },
   seat(g, p) { const X = C.x + p.x, Z = C.z + p.z; p.obj.position.set(X, g.s.y(X, Z), Z); p.obj.rotation.y = p.head; },
   /** Figur zu x gehen lassen */
   walk(g, p, x, z, dt) { const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), v = 2.3; if (d < .04) { if (p.go) { p.go = false; p.fig.setSpeed?.(0); } p.head = damp(p.head, Math.PI, 9, dt); this.seat(g, p); return true; } const k = Math.min(1, v * dt / d); p.x += dx * k; p.z += dz * k; p.go = true; p.fig.setSpeed?.(v); let h = Math.atan2(-dx, -dz); while (h < Math.PI - Math.PI) h += Math.PI * 2; p.head = damp(p.head, h, 12, dt); this.seat(g, p); return false; },
@@ -78,7 +78,7 @@ export default {
     let n = 0; for (const h of s.hits) { if (n++ > 2) break; const p = h.o.p1; if (h.wood) { g.sound('wood', { pos: p, vol: clamp(.25 + h.wood * .16, 0, 1), rate: h.o.type === 'q' ? .72 : .95 + Math.random() * .25 }); if (h.wood > 1) { K.chips(p, { n: 5 + h.wood * 2 | 0, v: 1.2 + h.wood * .3, floor: s.y(p.x, p.z) }); K.shake(clamp(h.wood * .11, .1, .5)); } } else { g.sound('thud', { pos: p, vol: clamp(h.soil * .09, .1, .5), rate: 1.2 }); K.chips(p, { n: 5, colors: ['#6f9a45', '#4c7030', '#8b7048'], v: 1.1, up: 1.8, size: .8, floor: s.y(p.x, p.z) }); } } s.hits.length = 0;
     // Marken
     const list = s.show ?? []; for (const k of [...s.kubbs, s.king]) { const m = k.mark, on = list.includes(k) && k.up && !k.tw; m.visible = on; if (on) { const h = k.type === 'q' ? qh + .22 : kh + .14; m.position.set(k.p1.x, s.y(k.p1.x, k.p1.z) + .06, k.p1.z); m.a.position.y = h + Math.sin(s.t * 5 + k.p1.x * 2) * .03; m.a.rotation.y = s.t * 2; m.r.scale.setScalar(k.type === 'q' ? 1.35 : 1); } }
-    S.update(s.t); for (const p of s.ai) p.fig.update?.(dt); K.frame(dt);
+    S.update(s.t); const f = s.fly; for (const p of s.ai) { if (p.goal && this.walk(g, p, p.goal[0], p.goal[1], dt)) p.goal = null; p.hop = Math.max(0, (p.hop ?? 0) - dt); if (f?.type === 's' && !p.hop && !p.stick.visible && f.v.z < -.5 && Math.hypot(f.p1.x - C.x - p.x, f.p1.z - C.z - p.z) < .75 && f.p1.y < this._g + 1.2) { p.hop = 3; p.fig.play?.('jump', { once: true }); this.quip(g, 'hui'); } p.fig.update?.(dt); } K.frame(dt);
   },
   /** Wurf: Ort, Kurs ψ (0 = nach Norden, + = nach Osten), Steigung, Weite bis zur Zielhöhe */
   launch(g, { type, k, from, psi, loft, dist, spin, m }) {
@@ -160,7 +160,7 @@ export default {
       // Bild: Arm, Bogen, Linie, Kamera
       const back = on ? p * 1.5 : Math.sin(s.t * 1.6) * .05; arm.rotation.set(damp(arm.rotation.x, 1.3 - back * 1.2, 16, dt), 0, .05); arm.position.y = damp(arm.position.y, -.04 - back * .05, 9, dt); arm.position.x = .25; arm.position.z = back * .06;
       const dist = lerp(D0, D1, on ? p : P(z0 + (stock ? fin ? 0 : HL : 1.5) - hz)); this.preview(g, from, psi, s.loft, dist, on); K.gauge.set({ p, marks, zone });
-      const cx = s.px * .97, cy = psi * .32, yy = this._g; K.view({ x: C.x + cx - .02, y: yy + 1.58, z: C.z + z0 + .75 }, { x: C.x + cx + Math.sin(cy) * 6, y: yy + (z0 < 2.4 ? .3 : .52), z: C.z + z0 + .75 - Math.cos(cy) * 6 }, { fov: fin ? 34 : z0 < 2.4 ? 46 : 40, k: age < .9 ? 6 : 12 });
+      const cx = s.px * .97, cy = psi * .32, yy = this._g; K.view({ x: C.x + cx - .02, y: yy + 1.58, z: C.z + z0 + .75 }, { x: C.x + cx + Math.sin(cy) * 6, y: yy + (z0 < 2.4 ? .3 : .44), z: C.z + z0 + .75 - Math.cos(cy) * 6 }, { fov: fin ? 31 : z0 < 2.4 ? 44 : 35.5, k: age < .9 ? 6 : 12 });
     }
     // los
     const topspin = stock && I.down('sprint'), dist = lerp(D0, D1, p); K.gauge.show(false); K.hint(''); S.aim.visible = S.dots.visible = false; s.held[type].visible = false; const o = this.launch(g, { type: stock ? 's' : 'k', k, from, psi, loft: s.loft, dist, spin: stock ? topspin ? -15 : 7 : 3.5 }); if (k) k.m.visible = true;
@@ -169,7 +169,7 @@ export default {
     const f = { x: Math.sin(psi), z: -Math.cos(psi) }, tz = fin ? 0 : -HL, res = yield* this.flight(g, o, 'N', (t, q) => { swingOut(t); if (t > .16 && !s.kcam) { const b = q.p1, lz = Math.max(b.z, C.z + tz - .2); K.view({ x: b.x - f.x * 2.5, y: this._g + Math.max(.95, (b.y - this._g) * .7 + .55), z: Math.max(lz + 2.5, C.z + tz + 2.3) }, { x: b.x + f.x * .8, y: Math.min(b.y, this._g + 1) * .6 + this._g * .4 + .08, z: b.z - .5 }, { fov: 40, k: 5.5 }); } }); arm.visible = false;
     if (!res.king) yield* this.wait(res.n ? .3 : .12); return res;
   },
-  preview(g, from, psi, loft, dist, on) { const { S, y } = g.s, sx = Math.sin(psi), cz = -Math.cos(psi), M = this._mx ??= new g.THREE.Matrix4(), cl = Math.cos(loft), h = from.y - y(from.x, from.z) - .15, v = Math.sqrt(G * dist * dist / (2 * cl * cl * Math.max(.05, dist * Math.tan(loft) + h))); S.dots.visible = true; S.aim.visible = true; S.aim.position.set(from.x, y(from.x, from.z) + .05, from.z); S.aim.rotation.y = -psi; S.aim.scale.set(1, 1, 8); for (let i = 0; i < 16; i++) { const t = (.08 + i * .042) * (dist / (v * cl)), d = v * cl * t, r = (1 - i / 17) * (on ? 1 : .7); M.makeScale(r, r, r).setPosition(from.x + sx * d, from.y + v * Math.sin(loft) * t - G / 2 * t * t, from.z + cz * d); S.dots.setMatrixAt(i, M); } S.dots.instanceMatrix.needsUpdate = true; },
+  preview(g, from, psi, loft, dist, on) { const { S, y } = g.s, sx = Math.sin(psi), cz = -Math.cos(psi), M = this._mx ??= new g.THREE.Matrix4(), cl = Math.cos(loft), h = from.y - y(from.x, from.z) - .15, v = Math.sqrt(G * dist * dist / (2 * cl * cl * Math.max(.05, dist * Math.tan(loft) + h))); S.dots.visible = true; S.aim.visible = true; S.aim.position.set(from.x, y(from.x, from.z) + .05, from.z); S.aim.rotation.y = -psi; S.aim.scale.set(1, 1, 8); for (let i = 0; i < 22; i++) { const t = (.1 + i * .031) * (dist / (v * cl)), d = v * cl * t, r = Math.min(1, .35 + i * .12) * (1 - (i / 25) ** 2) * (on ? 1 : .75); M.makeScale(r, r, r).setPosition(from.x + sx * d, from.y + v * Math.sin(loft) * t - G / 2 * t * t, from.z + cz * d); S.dots.setMatrixAt(i, M); } S.dots.instanceMatrix.needsUpdate = true; },
   /** zurückgeworfene Klötze auslaufen lassen und aufstellen; Aus-Würfe stellt der Gegner neben den Kurfürsten */
   *settle(g, list, side) {
     const s = g.s, sg = side === 'N' ? -1 : 1; let t = 0; while (t < 1.8) { t += yield; if (list.every((k) => { const v = k.b.linvel(); return k.ground && Math.hypot(v.x, v.y, v.z) < .2; })) break; } s.fly = null; let out = 0; const taken = this.standing(g, side).map((k) => [k.x, k.z]);
@@ -180,7 +180,7 @@ export default {
 
   // ----- Jule und Malte -----
   *theirTurn(g) {
-    const s = g.s, K = s.K; this.clearSticks(g); this.parkPlayer(g, true); s.show = null; s.ruft = 1; const V = (x, y, z) => ({ x: C.x + x, y: this._g + y, z: C.z + z }); K.view(V(-.7, 1.12, HL + 2.5), V(.1, .42, -.6), { fov: 46, k: 3.2 }); K.big('Jule und Malte', '', 1.1); yield* this.wait(.45);
+    const s = g.s, K = s.K; this.clearSticks(g); this.parkPlayer(g, true); s.show = null; s.ruft = 1; const V = (x, y, z) => ({ x: C.x + x, y: this._g + y, z: C.z + z }); K.view(V(-.5, 1.5, HL + 3.5), V(.15, .62, -1), { fov: 42, k: 3.2 }); K.big('Jule und Malte', '', 1.1); yield* this.wait(.45);
     const back = s.kubbs.filter((k) => k.side === 'N' && !k.up); let line = HL;
     if (back.length) { this.quip(g, 'zurueck', .8); for (const [i, k] of back.entries()) { const w = s.ai[i % 2]; w.fig.play?.('throw', { once: true }); const from = new g.THREE.Vector3(C.x + w.x, this._g + .9, C.z - HL - .5), tx = g.rnd(-1.5, 1.5) * (g.rnd() < .5 ? .5 : 1), tz = g.rnd(1.05, 2.7), dx = C.x + tx - from.x, dz = C.z + tz - from.z; this.launch(g, { type: 'k', k, from, psi: Math.atan2(dx, -dz), loft: g.rnd(.6, .85), dist: Math.hypot(dx, dz), spin: 2.5 }); yield* this.wait(.24); } yield* this.settle(g, back, 'S'); }
     const left = this.standing(g, 'N').filter((k) => !k.base); if (left.length) { line = clamp(Math.min(...left.map((k) => -k.z)), .8, HL); this.quip(g, 'vor'); yield* this.wait(.5); }
@@ -194,17 +194,17 @@ export default {
     // Ziel mit den meisten Nachbarn; Standort so, dass der Kurfürst nicht im Weg steht
     let best = targets[0], bs = -9; for (const k of targets) { if (k === s.king && !fin && this.standing(g, 'S').length > 1) continue; const q = targets.filter((o) => o !== k && Math.hypot(o.x - k.x, o.z - k.z) < .45).length + g.rnd(0, 1.4); if (q > bs) { bs = q; best = k; } }
     const tx = best.p1.x - C.x, tz = best.p1.z - C.z; let x = clamp(tx * .6 + g.rnd(-.5, .5), -HW + .2, HW - .2); if (best !== s.king) for (const c of [x, x + .5, x - .5, x + 1, x - 1, x + 1.5, x - 1.5, x + 2, x - 2]) { if (Math.abs(c) > HW) continue; const kx = c + (tx - c) * line / (line + tz); if (Math.abs(kx - (s.king.p1.x - C.x)) > .42 || s.late) { x = c; break; } }
-    const o2 = s.ai.find((q) => q !== w); w.goal = null; w.stick.visible = true; w.stick.position.set(0, 0, -.15); w.stick.rotation.set(Math.PI / 2, 0, 0); w.fig.hold?.(w.stick, 'right'); let t = 0; while (t < 2.2) { const dt = yield; t += dt; const a = this.walk(g, w, x, -line - .3, dt); if (o2) o2.goal = [o2.name === 'Jule' ? -HW - .55 : HW + .55, -HL - 1.2]; if (a && t > .15) break; } w.head = Math.PI;
+    const o2 = s.ai.find((q) => q !== w); w.goal = null; w.stick.visible = true; w.stick.position.set(0, 0, -.15); w.stick.rotation.set(Math.PI / 2, 0, 0); w.fig.hold?.(w.stick, 'right'); let t = 0; while (t < 2.2) { const dt = yield; t += dt; const a = this.walk(g, w, x, -line - .3, dt); if (o2) o2.goal = [o2.name === 'Jule' ? -HW - .55 : HW + .55, -HL - 1.2]; if (a && t > .15) break; } w.head = Math.PI; w.fig.setSpeed?.(0); this.seat(g, w);
     // Ausholen: ein bis drei Schwünge, der letzte mit Schmackes. Genau dann hilft ein Zwischenruf.
-    const n = 1 + (g.rnd() < .55) + (g.rnd() < .3), T = .62, W0 = (n - 1) * T + T * .5, END = n * T; let dis = false, early = false, cue = false; t = 0; w.fig.play?.('kubbwurf', { sw: w.sw }); K.hint(s.ruft ? `<kbd>Leertaste</kbd> Zwischenruf, wenn ${w.name} den Arm hochreißt` : '');
-    K.view(V(-.7 + x * .12, 1.05, HL + 2.3), V(x * .35, .45, -.8), { fov: fin ? 38 : 43, k: 2.6 });
+    const n = 1 + (g.rnd() < .55) + (g.rnd() < .3), T = .62, W0 = (n - 1) * T + T * .5, END = n * T; let dis = false, early = false, cue = false; t = 0; w.fig.play?.('unterhand', { sw: w.sw }); K.hint(s.ruft ? `<kbd>Leertaste</kbd> Zwischenruf, wenn ${w.name} den Arm hochreißt` : '');
+    K.view(V(-.5 + x * .15, 1.42, HL + 3.3), V(x * .3 + .1, .62, -1), { fov: fin ? 34 : 39, k: 2.6 });
     while (t < END) { const dt = yield; t += dt; const c = t / T, last = t > (n - 1) * T; w.sw.a = last ? lerp(-1.25, 1.35, ease((t - (n - 1) * T) / T)) : -Math.sin(c * Math.PI * 2) * .7; if (!cue && t > W0 - .1) { cue = true; g.sound('whoosh', { vol: .3, rate: .7 }); if (s.ruft) K.pop('!', { x: w.obj.position.x, y: this._g + 2.1, z: w.obj.position.z }, { color: '#ffd84d', size: 54, ms: 420, rise: 10 }); }
       if (s.ruft && this.pressed(g)) { s.ruft = 0; const txt = s.ruf(); K.say(s.you, txt, 1.5); g.sound('crowd', { vol: .5 }); g.ctx.player.person?.play?.('cheer', { once: true }); if (t > W0 - .16) { dis = true; K.pop('Gestört!', { x: w.obj.position.x, y: this._g + 2, z: w.obj.position.z }, { color: '#9be27a', size: 36 }); K.slow(.4, .35); g.sound('laugh', { vol: .7 }); s.pts += 5; } else { early = true; } K.hint(''); } }
     // Können: ordentlich, aber menschlich. Wer führt, wird etwas leichtsinnig.
-    const lead = this.standing(g, 'N').length - this.standing(g, 'S').length, skill = clamp(1 + lead * .07, .75, 1.3), sy = (fin ? .034 : .0165) * skill * (dis ? 4 : 1), sd = (fin ? .3 : .24) * skill * (dis ? 3 : 1), from = new g.THREE.Vector3(C.x + x - .18, this._g + .95, C.z - line - .02), dx = C.x + tx - from.x, dz = C.z + tz - from.z;
+    const lead = this.standing(g, 'N').length - this.standing(g, 'S').length, skill = clamp(1 + lead * .07, .75, 1.3), sy = (fin ? .036 : .023) * skill * (dis ? 4 : 1), sd = (fin ? .34 : .33) * skill * (dis ? 3 : 1), from = new g.THREE.Vector3(C.x + x - .18, this._g + .95, C.z - line - .02), dx = C.x + tx - from.x, dz = C.z + tz - from.z;
     w.stick.visible = false; w.fig.hold?.(null, 'right'); s.S.grip && w.stick.removeFromParent(); g.add(w.stick); K.hint('');
     const o = this.launch(g, { type: 's', from, psi: Math.atan2(dx, -dz) + rn() * sy, loft: w.flat ? g.rnd(.28, .42) : g.rnd(.5, .72), dist: Math.max(1.2, Math.hypot(dx, dz) - .06 + rn() * sd + (dis ? g.rnd(-.8, .8) : 0)), spin: w.flat ? -11 : 7 }); s.stats.ai = (s.stats.ai ?? 0) + 1;
-    const res = yield* this.flight(g, o, 'S', (q, b) => { w.sw.a = damp(w.sw.a, .2, 4, s.dt); if (q > .5) w.fig.play?.('idle'); if (q > .3) K.view(V(-.5 + (b.p1.x - C.x) * .3, .98, HL + 2.1), { x: lerp(C.x, b.p1.x, .75), y: this._g + .3, z: Math.max(b.p1.z, C.z + .2) }, { fov: fin ? 36 : 40, k: 3.6 }); });
+    const res = yield* this.flight(g, o, 'S', (q, b) => { w.sw.a = damp(w.sw.a, .2, 4, s.dt); if (q > .5) w.fig.play?.('idle'); if (q > .3) K.view(V(-.4 + (b.p1.x - C.x) * .3, 1.3, HL + 2.9), { x: lerp(C.x, b.p1.x, .7), y: this._g + .4, z: C.z + clamp(b.p1.z - C.z, -.5, HL - .8) }, { fov: fin ? 34 : 38, k: 3.4 }); });
     res.dis = dis; if (dis) this.quip(g, 'gestoert'); else if (early) this.quip(g, 'zuFrueh'); if (res.n && !dis) w.fig.play?.('cheer', { once: true }); s.stats.aiHits = (s.stats.aiHits ?? 0) + res.n; return res;
   },
 
@@ -218,5 +218,3 @@ export default {
     const l = ENDE[s.over]; g.finish(s.pts, { text: { de: l[Math.random() * l.length | 0] }, won: win });
   },
 };
-/** Unterhandschwung: c.o.sw.a = Armwinkel (rad), - hinten, + vorn */
-function swing(R, t, c, A) { A.ANIM.idle.f(R, t, c); const a = c.o?.sw?.a ?? 0, f = clamp(a, -1.3, 1.5), l = clamp(-f, 0, 1); try { R.hips(0, -.05 - l * .05, -f * .06, .08 - f * .12, 0, 0); R.rot(1, -.12 + f * .08, -l * .12); R.foot(-1, .1, 0, -.24, 0, .1); R.foot(1, .11, 0, .16, 0, .25); R.arm(1, .21, 1.33 - Math.cos(f) * .46, -Math.sin(f) * .46 - .02, .4, -.4, 1, 0, -1); R.hand(1, .8); R.arm(-1, .3, 1.02, .12 + f * .1, .8, -.4, .4); } catch { /* andere Fassung der Figuren */ } }

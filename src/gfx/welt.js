@@ -27,7 +27,7 @@ vec3 weltRand( vec3 d ) { float c = max( dot( d, welt[ 0 ].xyz ) * .5 + .5, 0. )
 /** Dunst und Bodennebel: v = Strecke Kamera -> Punkt in Weltachsen */
 vec3 weltNebel( vec3 col, vec3 v, vec3 cam ) {
   float L = length( v ); vec3 d = v / max( L, 1e-3 );
-  vec3 a = pow( L * welt[ 1 ].w, 1.35 ) * vec3( .86, 1., 1.2 ); float m = 0.;
+  float hm = max( cam.y + v.y * .5, 0. ) * .0011; vec3 a = pow( L * welt[ 1 ].w * exp( - hm ), 1.35 ) * vec3( .84, 1., 1.22 ); float m = 0.;
   if ( welt[ 3 ].w > 1e-5 ) {
     float b = welt[ 4 ].y, h0 = max( cam.y - welt[ 4 ].x, -3. ), h1 = max( h0 + v.y, -3. );
     float e = abs( h1 - h0 ) > .02 ? ( exp( - b * h0 ) - exp( - b * h1 ) ) / ( b * ( h1 - h0 ) ) : exp( - b * h0 );

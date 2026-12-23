@@ -14,7 +14,7 @@ const V = new THREE.Vector3(), V2 = new THREE.Vector3(), Q = new THREE.Quaternio
 export default {
   id: 'helikopter', cat: 'luft', name: { de: 'Die Dicke Hummel' }, desc: { de: 'Laube, Kuh, Luther, Bühnendach, Torte: Alles hängt an dir und einem Seil. Wer hetzt, der schunkelt.' },
   how: [{ keys: 'WASD', de: 'Fliegen (im Schweben: seitwärts mit A, D)' }, { keys: 'Leertaste / Shift', de: 'Steigen / Sinken' }, { keys: 'Q / E', de: 'Drehen' }, { keys: 'F', de: 'Last loslassen (Anhaken geht von selbst)' }],
-  place: { ...START }, radius: 3, score: { unit: { de: 'Punkte' }, better: 'high', medals: [1100, 1700, 2150] }, hour: AUFTRAG[0].stunde, weather: 'clear',
+  place: { ...START }, radius: 3, score: { unit: { de: 'Punkte' }, better: 'high', medals: [1050, 1750, 2250] }, hour: AUFTRAG[0].stunde, weather: 'clear',
 
   async load(g) {
     const s = g.s, { ctx, world } = g, W = s.W = werkstoffe(); W.linie = W.merke(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); W.wasser = W.merke(new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: .1, metalness: .15, depthWrite: false }));
@@ -89,7 +89,7 @@ export default {
     if (w0 > .45) this.tipp(g, 'pendel'); if (d < 34) this.tipp(g, 'zone');
     // Eigenheiten der Lasten
     if (l.schwindel) { l.unruhe = mix(l.unruhe ?? 0, st(w0, .35, .9), Math.min(1, dt * 3)); if (w0 > .77) { this.schaden(g, l, dt * 5, null, true); if ((s.muh = (s.muh ?? 0) - dt) < 0) { s.muh = 2.2; g.sound('moo', { pos: l, vol: .7, rate: 1.15 }); s.az.pop(['Muh!', 'Muuuh!', 'Mir ist schlecht!'][R() * 3 | 0], l.x, l.y - 2, l.z, '#fff'); } } }
-    if (l.mo.zwerg && !s.zwergWeg && (w0 > .84 || l.heil < 50)) { s.zwergT = (s.zwergT ?? 0) + dt; if (s.zwergT > .25) { s.zwergWeg = true; this.ab(g, l, l.mo.zwerg, '#c8342b'); s.az.pop('Zwerg über Bord!', l.x, l.y - 3, l.z, ROT); g.sound('whistle', { vol: .4, rate: .7 }); } }
+    if (l.mo.zwerg && !s.zwergWeg && (w0 > .9 || l.heil < 50)) { s.zwergT = (s.zwergT ?? 0) + dt; if (s.zwergT > .3) { s.zwergWeg = true; this.ab(g, l, l.mo.zwerg, '#c8342b'); s.az.pop('Zwerg über Bord!', l.x, l.y - 3, l.z, ROT); g.sound('whistle', { vol: .4, rate: .7 }); } }
     if (l.kerzen) { const lu = Math.hypot(l.vx - k.wind.x * .5, l.vz - k.wind.z * .5); s.puste = lu > 16.7; s.pu = Math.max(0, (s.pu ?? 0) + (s.puste ? .5 + (lu - 16.7) * .16 : -.35) * dt); if (s.pu > 1) { s.pu = 0; const c = l.kerzen.filter((x) => x.an); if (c.length) { const x = c[R() * c.length | 0]; x.an = false; V.set(x.x, x.y, x.z); l.mo.o.localToWorld(V); s.dunst.wolke(V.x, V.y + .2, V.z, 6, .6, '#d8d4cc', { leben: 1.4, gr: .16, g: -1, wachs: 1.5 }); g.sound('whoosh', { vol: .4, rate: 1.7 }); s.az.pop('Pff!', V.x, V.y + .6, V.z, '#d5e6f2'); if (c.length === 8) this.funk(g, 'Langsamer! Eine Kerze ist aus!'); } } }
     // Loslassen oder von selbst absetzen
     const fest = l.boden && k.Lz > 0 && Math.hypot(l.vx, l.vz) < .7 && s.lt > 2.5, richtig = !l.podest || l.auf === l.podest; ctx.ui.prompt('mg-heli', q >= 0 && unten < 6 ? { de: 'Loslassen' } : null, { key: 'use' });

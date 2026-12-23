@@ -139,7 +139,7 @@ export function build(o) {
   for (const b of o.list) {
     if (b.x === 1 || o.hidden.has(b.i)) continue; if (!b.edges) edgesOf(b);
     if (b.area < 3 || !near && (b.k === 7 && b.area < 26 || b.area < 9)) continue;
-    try { house(b, o, B, near ? o.det(b.cx, b.cz) : null, signs, doors, seenNr); } catch (e) { o.err?.(b, e); }
+    try { house(b, o, B, near && o.det ? o.det(b.cx, b.cz) : null, signs, doors, seenNr); } catch (e) { o.err?.(b, e); }
   }
   return { signs, doors };
 }

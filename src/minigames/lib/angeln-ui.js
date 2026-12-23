@@ -33,8 +33,8 @@ const CSS = `
 .an-riss{position:absolute;inset:0;box-shadow:inset 0 0 9em rgb(170 30 15/.75);opacity:0}
 .an-pfeil{width:4.7em;height:4.7em;display:grid;place-items:center;border-radius:50%;opacity:.28;transition:opacity .12s,transform .12s;position:relative}.an-pfeil svg{width:2.7em;fill:var(--pp)}.an-pfeil.an{opacity:1;background:linear-gradient(#e3b155,#b77e24);transform:scale(1.14);box-shadow:0 .2em .7em #0008;animation:an-puls .45s infinite alternate}.an-pfeil.an svg{fill:#14110f}.an-pfeil.ok{opacity:1;background:linear-gradient(#6ba05c,#3f7440);animation:none}
 @keyframes an-puls{to{transform:scale(1.26)}}
-.an-karte{position:absolute;right:2.2em;top:50%;width:23.5em;transform:translateY(-52%) rotate(1deg);color:var(--tt);background:linear-gradient(170deg,#f8f0de,#f3ead6 40%,#e6dabc);padding:1.15em 1.45em 1.05em;box-shadow:0 .2em .2em #1417,0 1em 2.2em rgb(5 12 12/.5);text-align:center}
-.an-karte.neu{animation:an-rein .38s cubic-bezier(.2,.9,.25,1.12)}@keyframes an-rein{from{transform:translate(16em,-52%) rotate(9deg);opacity:0}}
+.an-karte{position:absolute;left:2.4em;top:50%;width:23.5em;transform:translateY(-52%) rotate(-1deg);color:var(--tt);background:linear-gradient(170deg,#f8f0de,#f3ead6 40%,#e6dabc);padding:1.15em 1.45em 1.05em;box-shadow:0 .2em .2em #1417,0 1em 2.2em rgb(5 12 12/.5);text-align:center}
+.an-karte.neu{animation:an-rein .38s cubic-bezier(.2,.9,.25,1.12)}@keyframes an-rein{from{transform:translate(-16em,-52%) rotate(-9deg);opacity:0}}
 .an-karte::after{content:"";position:absolute;inset:.5em;border:.13em solid rgb(20 17 15/.75);pointer-events:none}
 .an-karte .oben{font:700 .82em/1 var(--pl);letter-spacing:.13em;text-transform:uppercase;color:var(--rt)}
 .an-karte img,.an-karte .platz{width:100%;height:8.6em;object-fit:contain;display:block;margin:.35em 0 .1em}
@@ -43,7 +43,7 @@ const CSS = `
 .an-karte .witz{margin:0;font:500 1em/1.36 var(--bu);text-wrap:pretty}
 .an-karte .plus{display:inline-block;margin-top:.6em;padding:.24em .7em .2em;background:var(--gr);color:#ffe2a0;font:800 1.5em/1 var(--pl)}
 .an-karte .zurueck{margin:.55em 0 0;font-weight:700;font-size:.88em;color:#4b6a2e}
-.an-karte .stempel{position:absolute;left:-1.1em;top:-.9em;transform:rotate(-13deg);padding:.3em .6em .24em;border:.16em solid currentColor;color:var(--rt);background:#f3ead6;font:800 1.15em/1 var(--pl);letter-spacing:.06em;z-index:1}
+.an-karte .stempel{position:absolute;right:-1.1em;top:-.9em;transform:rotate(11deg);padding:.3em .6em .24em;border:.16em solid currentColor;color:var(--rt);background:#f3ead6;font:800 1.15em/1 var(--pl);letter-spacing:.06em;z-index:1}
 .an-karte .knoepfe{display:flex;justify-content:center;gap:1.2em;margin-top:.8em;font-weight:700;font-size:.9em}.an-karte .knoepfe span{display:flex;align-items:center;gap:.45em}
 .an-legende{background:linear-gradient(170deg,#fff3cf,#eccf83 60%,#d8ad52)!important}
 .an-ort{position:absolute;left:0;top:0;padding:.3em .6em .32em;background:rgb(12 38 37/.72);border-radius:.18em;text-align:center;white-space:nowrap;transition:opacity .2s;opacity:0;border-bottom:.14em solid rgb(243 234 214/.35)}.an-ort b{display:block;font:800 1em/1 var(--pl);letter-spacing:.02em}.an-ort small{font:600 .74em/1.15 var(--schrift-text,Arial,sans-serif);opacity:.85}.an-ort.an{background:rgb(183 126 36/.95);border-color:#ffe2a0}.an-ort.kf{background:linear-gradient(#e3b155,#a86f1c);color:#14110f}

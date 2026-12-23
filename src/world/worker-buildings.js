@@ -20,8 +20,8 @@ async function job(m) {
   for (const l of all) for (const b of l) b.edges = null; for (const l of all) edges.add(l.filter((b) => b.pts[0] > ax && b.pts[0] < bx && b.pts[1] > az && b.pts[1] < bz));
   const ox = X0 + (tx + n / 2) * TILE, oz = Z0 + (tz + n / 2) * TILE, near = m.t === 'near', S = near ? 100 : 50, B = new Buf(S, ox, oz), det = [];
   if (near && stray.length) assign(own, tx, tz);
-  const r = build({ list: own, edges, streets, H: heights(m.H), pois: near ? poisOf : poisOf, poi, hidden, near, ox, oz, base: B, det: (x, z) => { const k = (x > ox ? 1 : 0) + (z > oz ? 2 : 0); return det[k] ??= new Buf(S, ox, oz); }, err: (b, e) => { if (!job.e) { job.e = 1; postMessage({ t: 'err', i: b.i, m: String(e.stack ?? e) }); } } });
-  const out = { t: m.t, tx, tz, base: B.out(), det: near ? [0, 1, 2, 3].map((k) => det[k]?.out() ?? null) : null, signs: r.signs, doors: r.doors, count: own.length, ms: performance.now() - t0 };
+  const r = build({ list: own, edges, streets, H: heights(m.H), pois: poisOf, poi, hidden, near, ox, oz, base: B, det: !m.det ? null : (x, z) => { const k = (x > ox ? 1 : 0) + (z > oz ? 2 : 0); return det[k] ??= new Buf(S, ox, oz); }, err: (b, e) => { if (!job.e) { job.e = 1; postMessage({ t: 'err', i: b.i, m: String(e.stack ?? e) }); } } });
+  const out = { t: m.t, tx, tz, full: !!m.det, base: B.out(), det: near ? [0, 1, 2, 3].map((k) => det[k]?.out() ?? null) : null, signs: r.signs, doors: r.doors, count: own.length, ms: performance.now() - t0 };
   const tr = []; for (const g of [out.base, ...(out.det ?? [])]) if (g) tr.push(g.pos.buffer, g.nor.buffer, g.uv.buffer, g.m.buffer, g.c.buffer, g.idx.buffer); postMessage(out, tr);
 }
 /** Orte ohne Gebäudenummer dem nächsten Haus geben */

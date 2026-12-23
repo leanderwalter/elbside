@@ -104,3 +104,7 @@ export function lotse(f, B, u, k = 1, z = { n: 0, x: 0 }) {
   if (t?.art === 'r' && t.s - f.s < f.v * .42 && t.s - f.s > -8) { st.messer = z.sd ||= st.x < -.1 ? -1 : 1; st.x = klemm(st.x, -.6, .6); } else if (eng && Math.abs(e) > .3 && k > .5) { st.messer = -Math.sign(e); st.x = -Math.sign(e); }
   if (!st.messer) z.sd = 0; st.lach = !eng && Math.abs(e) < .25 && f.gas > (f.lach ? .02 : 1.05 - .75 * k); if (f.agl < 4 && f.vy < 4) st.y = Math.max(st.y, .3); return st;
 }
+/** Mensch am Steuer (Prüfung): Tasten nur an/aus, verspätet, ungenau. k: Können 0..1 */
+export function mensch(f, B, u, k, z) {
+  z.q ??= []; const st = lotse(f, B, u, .35 + .5 * k, z), t = u.t, sw = .3 + .15 * (1 - k); st.x = Math.abs(st.x) > sw ? Math.sign(st.x) : 0; st.y = Math.abs(st.y) > sw ? Math.sign(st.y) : 0; if (st.messer && k < .5 && ((u.tor?.i ?? 0) * 7 % 10) / 10 > .3 + k) st.messer = 0; if (k < .7 && f.gas < .5 && !f.lach) st.lach = false; z.q.push([t + .24 - .1 * k, st]); while (z.q.length > 1 && z.q[1][0] <= t) z.q.shift(); return z.q[0][0] <= t ? z.q[0][1] : { x: 0, y: 0, messer: 0, lach: false, brems: false };
+}

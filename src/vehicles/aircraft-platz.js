@@ -29,8 +29,8 @@ export function windAt(ctx, y, out = {}) {
 const WARM = { 0: .95, 1: 2.7, 2: -.7, 3: 2.1, 4: 3, 5: 2.8, 6: 3, 7: 3.4, 8: -1, 9: 1, 10: .5, 11: 3, 12: 2.6, 13: -.2 }, ZELLE = 430; const zufall = (i, j, k) => { let a = i * 374761393 + j * 668265263 + k * 2147483647 | 0; a = Math.imul(a ^ a >>> 13, 1274126177); return ((a ^ a >>> 16) >>> 0) / 4294967296; };
 /** Aufwindschläuche: einer je Zelle, wo der Boden warm ist */
 export function schlauch(ctx, i, j) {
-  const C = ctx.aircraft._zellen ??= new Map(), id = i * 1000 + j; let z = C.get(id); if (!z) { const R = 85 + zufall(i, j, 1) * 45, x = (i + .5) * ZELLE + (zufall(i, j, 2) - .5) * (ZELLE - 2 * R), y = (j + .5) * ZELLE + (zufall(i, j, 3) - .5) * (ZELLE - 2 * R); let s = 0; for (const [a, b] of [[0, 0], [45, 0], [-45, 0], [0, 45], [0, -45]]) s += WARM[ctx.world.classAt(x + a, y + b)] ?? 1; z = { x, z: y, r: R, s: s / 5, ph: zufall(i, j, 4) * 6.28 }; C.set(id, z); }
-  const h = ctx.sky?.hour ?? 13, tag = Math.max(0, Math.sin(clamp((h - 7) / 13, 0, 1) * PI)) ** .7, wet = { clear: 1, cloudy: .7, snow: .15, rain: .1, storm: .5, fog: .15 }[ctx.sky?.weather] ?? 1; z.w = z.s > 0 ? z.s * (.35 + .65 * tag) * wet * (.86 + .24 * Math.sin(ctx.time.now * .03 + z.ph)) : z.s; return z;
+  const C = ctx.aircraft._zellen ??= new Map(), id = i * 1000 + j; let z = C.get(id); if (!z) { const R = 112 + zufall(i, j, 1) * 55, x = (i + .5) * ZELLE + (zufall(i, j, 2) - .5) * (ZELLE - 2 * R), y = (j + .5) * ZELLE + (zufall(i, j, 3) - .5) * (ZELLE - 2 * R); let s = 0; for (const [a, b] of [[0, 0], [45, 0], [-45, 0], [0, 45], [0, -45]]) s += WARM[ctx.world.classAt(x + a, y + b)] ?? 1; z = { x, z: y, r: R, s: s / 5, ph: zufall(i, j, 4) * 6.28 }; C.set(id, z); }
+  const h = ctx.sky?.hour ?? 13, tag = Math.max(0, Math.sin(clamp((h - 7) / 13, 0, 1) * PI)) ** .7, wet = { clear: 1, cloudy: .7, snow: .15, rain: .1, storm: .5, fog: .15 }[ctx.sky?.weather] ?? 1; z.w = z.s > 0 ? z.s * 1.5 * (.35 + .65 * tag) * wet * (.86 + .24 * Math.sin(ctx.time.now * .03 + z.ph)) : z.s; return z;
 }
 /** Steigen der Luft in m/s */
 export function thermalAt(ctx, x, z, y) {

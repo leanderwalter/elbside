@@ -60,6 +60,14 @@ function haut(b, G, o = {}) {
   if (o.innen) { const r = g.clone(), a = r.attributes.position, d = r.attributes.normal, t = o.t ?? .005, w = [...ix]; for (let i = 0; i < a.count; i++) { a.setXYZ(i, a.getX(i) - d.getX(i) * t, a.getY(i) - d.getY(i) * t, a.getZ(i) - d.getZ(i) * t); d.setXYZ(i, -d.getX(i), -d.getY(i), -d.getZ(i)); } for (let i = 0; i < w.length; i += 3) { const k = w[i + 1]; w[i + 1] = w[i + 2]; w[i + 2] = k; } r.setIndex(w); const fc = b.c.clone(), fm = b.m; b.c.set(o.innen); b.m = [.7, 0, 0, fm[3]]; b.add(r); b.c.copy(fc); b.m = fm; }
   b.add(g); return b;
 }
+/** gebogenes Rohr durch Punkte, k Teile je Abschnitt (sparsam: gerade Stücke bleiben ein Teil), zu = Ring */
+function zug(b, P, r, k = 2, seg = 5, zu = false) {
+  if (b.lod) { k = 1; seg = 3; } const n = P.length, L = [0], Q0 = zu ? [P[n - 1], ...P, P[0], P[1]] : P, o = zu ? 1 : 0; for (let i = 1; i < Q0.length; i++) L.push(L[i - 1] + (hypot(Q0[i][0] - Q0[i - 1][0], Q0[i][1] - Q0[i - 1][1], Q0[i][2] - Q0[i - 1][2]) || 1e-5)); const f = spur(Q0.map((p, i) => [L[i], ...p])), X = [];
+  for (let i = o; i < o + (zu ? n : n - 1); i++) for (let j = 0; j < k; j++) X.push(V(...f(misch(L[i], L[i + 1], j / k)))); if (!zu) X.push(V(...P[n - 1])); const m = X.length, T = V(0, 0, 0), T1 = V(0, 0, 0), N = V(0, 0, 0), B = V(0, 0, 0), q = new THREE.Quaternion(), v = [], w = [], ix = [];
+  for (let i = 0; i < m; i++) { T.subVectors(X[zu ? (i + 1) % m : min(m - 1, i + 1)], X[zu ? (i + m - 1) % m : max(0, i - 1)]).normalize(); if (!i) N.set(abs(T.y) > .9 ? 1 : 0, abs(T.y) > .9 ? 0 : 1, 0); else N.applyQuaternion(q.setFromUnitVectors(T1, T)); N.addScaledVector(T, -N.dot(T)).normalize(); B.crossVectors(T, N); T1.copy(T); for (let j = 0; j < seg; j++) { const a = j / seg * 2 * PI, c = cos(a), s = sin(a), x = N.x * c + B.x * s, y = N.y * c + B.y * s, z = N.z * c + B.z * s; v.push(X[i].x + x * r, X[i].y + y * r, X[i].z + z * r); w.push(x, y, z); } }
+  for (let i = 0; i < (zu ? m : m - 1); i++) for (let j = 0; j < seg; j++) { const a = i * seg + j, c = i * seg + (j + 1) % seg, d = ((i + 1) % m) * seg + j, e = ((i + 1) % m) * seg + (j + 1) % seg; ix.push(a, c, d, c, e, d); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(w, 3)); g.setIndex(ix); b.add(g); return b;
+}
 /** Ringe zu einem geschlossenen Körper; Enden als Fächer */
 function koerper(b, G, o = {}) { haut(b, G, { ...o, zu: true }); if (o.offen) return b; for (const k of [0, G.length - 1]) { const r = G[k], n = r.length, m = [0, 1, 2].map((a) => r.reduce((s, p) => s + p[a], 0) / n), w = G[k ? k - 1 : 1], u = [0, 1, 2].map((a) => m[a] - w.reduce((s, p) => s + p[a], 0) / n); haut(b, [r, r.map(() => m)], { zu: true, hin: u }); } return b; }
 /** Drehkörper um die x-Achse: Profil [[x, r], …] */
@@ -78,8 +86,8 @@ function flanke(T) {
 // ---------------------------------------------------------------- Formen (aus Fotos abgegriffen)
 // Heckhaube: Mittellinie [y, z] vom Hals über die Sitzbank bis zur Heckkante, dazu der Punkt auf der Unterkante mit Radausschnitt, halbe Breite, Eckigkeit
 const HAUBE = weg([
-  [.575, .222, .272, .228, .118, 2.3], [.64, .236, .272, .262, .122, 2.4], [.70, .25, .272, .31, .128, 2.6], [.726, .285, .272, .37, .136, 2.9], [.728, .37, .272, .425, .147, 3.1], [.727, .47, .278, .465, .154, 3.2], [.722, .565, .318, .498, .157, 3.1], [.712, .65, .346, .56, .156, 3], [.69, .735, .35, .64, .152, 2.8],
-  [.65, .803, .338, .715, .143, 2.6], [.59, .85, .32, .77, .128, 2.5], [.52, .88, .305, .815, .108, 2.4], [.445, .897, .298, .85, .082, 2.3], [.37, .904, .297, .878, .052, 2.2], [.315, .905, .3, .897, .02, 2.1]], 4);
+  [.575, .222, .272, .228, .119, 2.3], [.64, .232, .272, .258, .1215, 2.4], [.70, .241, .272, .30, .126, 2.6], [.733, .262, .272, .355, .133, 2.9], [.739, .33, .272, .42, .145, 3.1], [.738, .45, .278, .465, .154, 3.2], [.734, .56, .318, .498, .157, 3.1], [.722, .655, .346, .56, .156, 3], [.696, .74, .35, .64, .152, 2.8],
+  [.652, .807, .338, .715, .143, 2.6], [.59, .85, .32, .77, .128, 2.5], [.52, .88, .305, .815, .108, 2.4], [.445, .897, .298, .85, .082, 2.3], [.37, .904, .297, .878, .052, 2.2], [.315, .905, .3, .897, .02, 2.1]], 4);
 const TUNNEL = weg([[.612, .262, .278, .262, .117, 2.25], [.578, .19, .278, .19, .1175, 2.25], [.562, .125, .278, .13, .117, 2.2], [.558, .07, .278, .075, .116, 2.2], [.567, .01, .278, .02, .114, 2.2], [.592, -.045, .278, -.03, .112, 2.2], [.632, -.09, .278, -.075, .109, 2.2], [.685, -.12, .278, -.115, .104, 2.2], [.74, -.135, .278, -.16, .096, 2.2]], 4);
 const FENDER = weg([[.588, -.803, .584, -.8, .01, 2], [.612, -.788, .578, -.786, .034, 2], [.643, -.752, .574, -.75, .056, 2.1], [.668, -.695, .573, -.70, .072, 2.2], [.684, -.62, .57, -.635, .082, 2.3], [.687, -.54, .556, -.565, .088, 2.4], [.672, -.46, .522, -.503, .092, 2.5], [.63, -.395, .462, -.457, .094, 2.6], [.56, -.35, .39, -.428, .095, 2.7], [.475, -.318, .32, -.402, .094, 2.7], [.385, -.294, .262, -.372, .092, 2.7], [.295, -.274, .222, -.335, .088, 2.6], [.22, -.256, .205, -.275, .082, 2.4]], 4);
 // Beinschild: Zeilen nach Höhe: y, halbe Breite, z am Außenrand, z am Keder (|x| ≈ ,155), z der Mittelsäule hinten
@@ -96,128 +104,118 @@ const maske = (t, r) => { const a = lampe(t), b = MASKE(t), o = glatt(.12, .3, t
 const deck = (z) => { const r = klemm((z + .45) / .284, 0, 1) ** (1 / .95); return .989 + (.948 - .989) * r ** 1.9; };
 const TACHO = { p: [.036, deck(-.335) + .013, -.335], a: .3, r: .043 }, ZUEND = { p: [-.052, deck(-.33) + .002, -.33], r: .025 };
 
-const CHROM = '#e2e5e8', ALU = '#aeb3b6', GUMMI = '#1a1b1d', SCHWARZ = '#26282b', GUSS = '#8b8f92', CREME = '#ece5d2', ORANGE = '#ff8a14', KEDER = '#e4dfcf';
-const chrom = (b, r = .1) => b.mat(CHROM, r, .92), alu = (b) => b.mat(ALU, .38, .6), gummi = (b) => b.mat(GUMMI, .88), dunkel = (b) => b.mat(SCHWARZ, .42, .25), lackiert = (b, c = '#ffffff', r = .24) => b.mat(c, r, .06, 0, 1), INNEN = '#5a5a58';
+const CHROM = '#e2e5e8', ALU = '#aeb3b6', GUMMI = '#1a1b1d', SCHWARZ = '#26282b', GUSS = '#8b8f92', CREME = '#ece5d2', ORANGE = '#ff8a14', KEDER = '#e4dfcf', INNEN = '#5a5a58';
+const chrom = (b, r = .1) => b.mat(CHROM, r, .92), alu = (b) => b.mat(ALU, .38, .6), gummi = (b) => b.mat(GUMMI, .88), dunkel = (b) => b.mat(SCHWARZ, .42, .25), lackiert = (b, c = '#ffffff', r = .24) => b.mat(c, r, .06, 0, 1);
+const spiegeln = (P) => [...P, ...P.slice(0, -1).reverse().map(([x, ...r]) => [-x, ...r])], rund = (n, f) => Array.from({ length: n }, (_, i) => f(i / n * 2 * PI, i)), reihe = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n, i));
 
 function rad(b, z, hinten) {
-  const f = b.lod, n = f ? 12 : 34, y = R, sp = (P) => [...P, ...P.slice(0, -1).reverse().map(([x, r]) => [-x, r])];
-  gummi(b); dreh(b, f ? [[-.03, .215], [-.036, .245], [0, R], [.036, .245], [.03, .215]] : sp([[-.021, .211], [-.033, .226], [-.0365, .243], [-.031, .259], [-.018, .27], [0, .2735]]), y, z, n);
-  chrom(b, .16); dreh(b, f ? [[-.026, .215], [0, .185], [.026, .215]] : sp([[-.023, .216], [-.0265, .205], [-.02, .1965], [0, .191]]), y, z, f ? 12 : 30);
-  alu(b); const h = hinten ? .072 : .067; if (f) { b.welle(h, .1, 0, y, z); return; }
-  dreh(b, sp([[-.049, .014], [-.052, h * .62], [-.05, h * .92], [-.043, h], [-.02, h + .002], [-.02, h - .004], [0, h - .004]]), y, z, 20); b.mat('#777b7e', .5, .5).welle(.016, .15, 0, y, z, 8);
-  b.mat('#d4d8db', .28, .75); for (let i = 0; i < 28; i++) { const a = i / 28 * 2 * PI, q = i % 2 ? .036 : -.036, d = (i >> 1) % 2 ? .3 : -.3, c = cos(a + d), s = sin(a + d); b.stab([q, y + s * h * .95, z + c * h * .95], [q * .25, y + sin(a) * .194, z + cos(a) * .194], .0019, .0019, 3); }
-  gummi(b).stab([.004, y + .192, z], [.012, y + .162, z], .0045, .0045, 5);
+  const f = !b.lod, y = R, h = hinten ? .072 : .067;
+  gummi(b); dreh(b, spiegeln(f ? [[-.022, .212], [-.0355, .233], [-.0325, .257], [-.016, .2708], [0, .2735]] : [[-.034, .216], [-.034, .25], [0, R]]), y, z, f ? 30 : 12);
+  chrom(b, .16); dreh(b, spiegeln(f ? [[-.023, .216], [-.0265, .204], [-.012, .194], [0, .192]] : [[-.026, .216], [0, .186]]), y, z, f ? 26 : 10);
+  alu(b); if (!f) return dreh(b, [[-.05, .001], [-.05, h], [.05, h], [.05, .001]], y, z, 6, { hin: null });
+  dreh(b, spiegeln([[-.05, .012], [-.051, h * .9], [-.043, h], [0, h - .002]]), y, z, 16); b.mat('#777b7e', .5, .5).welle(.014, .15, 0, y, z, 6);
+  b.mat('#d4d8db', .28, .75); for (let i = 0; i < 24; i++) { const a = i / 24 * 2 * PI, q = i % 2 ? .034 : -.034, d = (i >> 1) % 2 ? .32 : -.32, c = cos(a + d), s = sin(a + d); b.stab([q, y + s * h * .95, z + c * h * .95], [q * .25, y + sin(a) * .194, z + cos(a) * .194], .0021, .0019, 3); }
 }
 
 /** Aufbau, Räder, Lenkung: alles, was Lack-Material trägt */
 function baueLack(lod, zu) {
-  const b = new Bau(lod), f = !lod, W = (x, y) => f ? x : y, auf = lod ? null : 1; b.bone(0);
+  const b = new Bau(lod), f = !lod, W = (x, y) => f ? x : y; b.bone(0);
   // ---- Heckhaube, innen dunkel, Rollkante unten, Sicke und zwei Rippen je Seite
-  lackiert(b); haut(b, schale(HAUBE, W(26, 9), W(8, 3)), { }); if (f) { b.mat('#33352f', .9); haut(b, schale((u) => { const r = HAUBE(u); return [r[0] - .008, r[1] - .006, r[2] + .004, r[3], r[4] - .006, r[5]]; }, 12, 3), { hin: [0, -1, -.4] }); }
-  if (auf) {
-    const F = flanke(HAUBE), an = (y, z, d) => { const [x, n] = F(y, z); return [x + n.x * d, y + n.y * d, z + n.z * d]; }, rand = Array.from({ length: 15 }, (_, i) => { const r = HAUBE(i / 14); return [r[4], r[2], r[3]]; });
-    b.beide(() => {
-      lackiert(b, '#e8e8e8').rohr(rand, .0055, 34, 5);
-      const O = weg([[.285, .352], [.37, .356], [.46, .366], [.53, .392], [.565, .442], [.573, .50], [.572, .62], [.562, .705], [.527, .775], [.458, .824], [.38, .847], [.316, .857]]), U = weg([[.284, .366], [.284, .395], [.285, .42], [.287, .44], [.296, .474], [.334, .51], [.36, .56], [.364, .625], [.354, .695], [.334, .76], [.317, .812], [.309, .845]]), n = 24;
-      haut(b, [0, .05, .11, .4, .72, 1].map((s, k) => Array.from({ length: n + 1 }, (_, i) => { const p = O(i / n), q = U(i / n); return an(misch(p[0], q[0], s), misch(p[1], q[1], s), k ? k > 1 ? .0065 : .0055 : -.0015); })), { hin: [1, 0, 0] });
-      for (const [y, z0, z1] of [[.468, .435, .79], [.408, .44, .815]]) haut(b, Array.from({ length: 13 }, (_, i) => { const t = i / 12, z = misch(z0, z1, t), h = .0085 * sin(PI * klemm(t * 1.06, 0, 1) ** .55) + .0006, yy = y - (t - .3) * .012; return [-1, -.55, 0, .55, 1].map((q) => an(yy + q * h, z, .0055 + .0085 * (1 - q * q) * min(1, h / .005))); }), { hin: [1, 0, 0] });
-      chrom(b); { const [x, n] = F(.672, .535); topf(b, [x, .672, .535], [n.x, n.y, n.z], [[-.002, .013], [.004, .013], [.005, .009], [.003, .006]], 12); }
-    });
-    lackiert(b, '#4c4c4c'); { const r = HAUBE(.012); b.rohr(Array.from({ length: 13 }, (_, i) => { const p = schnitt(r, (i - 6) / 6); return [p[0] * 1.006, p[1] + .002, p[2] - .004]; }), .0035, 26, 4); } // Fuge zum Tunnel
-  }
-  // ---- Tunnel, Beinschild (vorn und hinten sichtbar), Lampenmaske
-  lackiert(b); haut(b, schale(TUNNEL, W(14, 4), W(8, 3)));
-  { const Y = f ? [.205, .25, .32, .4, .48, .56, .64, .715, .78, .835, .875, .902, .92, .931, .936] : [.205, .4, .62, .8, .9, .936], n = W(13, 4), G = Y.map((y) => { const z = schildZeile(y), q = Array.from({ length: n + 1 }, (_, i) => { const [x, zz] = z((i / n) ** .92); return [x, y, zz]; }); return [...q, ...q.slice(0, -1).reverse().map(([x, a, c]) => [-x, a, c])]; });
-    lackiert(b); haut(b, G, { hin: [0, 0, 1], innen: f ? '#d8d8d8' : '#ffffff', t: .005 }); if (f) lackiert(b, '#f2f2f2').rohr([...Y.map((y) => schildPunkt(y, 0)), [0, .938, -.09], ...Y.map((y) => schildPunkt(y, 0, -1)).reverse()].filter((_, i, a) => i % 2 === 0 || i === a.length - 1), .0052, 60, 5); }
-  { const n = W(18, 5), m = W(7, 2), Rg = Array.from({ length: m + 1 }, (_, i) => { const r = (i / m) ** 1.15, q = Array.from({ length: n + 1 }, (_, j) => maske(j / n, r)); return [...q, ...q.slice(1, -1).reverse().map(([x, y, z]) => [-x, y, z])]; }); lackiert(b); haut(b, Rg, { zu: true });
-    if (f) { b.mat('#3b3c3a', .9); haut(b, Rg.slice(3).map((r) => r.map(([x, y, z]) => [x * .985, y - .004, z + .004])), { zu: true, hin: [0, -.3, 1] }); }
-    // Rahmen und Glas des Scheinwerfers
-    const L = (k, z) => { const q = Array.from({ length: n + 1 }, (_, j) => { const p = lampe(j / n, k); return [p[0], p[1], p[2] + z]; }); return [...q, ...q.slice(1, -1).reverse().map(([x, y, a]) => [-x, y, a])]; };
-    b.mat('#d9d6cb', .22, .35); haut(b, f ? [L(1.02, .008), L(1.045, -.006), L(1.02, -.016), L(.94, -.012), L(.86, .004)] : [L(1.03, .004), L(.88, -.012)], { zu: true, hin: [0, 0, -1] }); b.mat('#b9b9b2', .3, .5); haut(b, [L(.87, .002), L(.5, .004)], { zu: true, hin: [0, 0, -1] });
-    b.mat('#fff4dc', .06, 0, 1); topf(b, [0, .888, -.451], [0, -.03, -1], [[-.004, .076], [.006, .074], [.012, .058], [.016, .036], [.018, .001]], 20, { hin: [0, 0, -1] }); if (f) { chrom(b).add(new THREE.TorusGeometry(.0765, .0042, 6, 28), new THREE.Matrix4().makeTranslation(0, .888, -.4535)); } }
+  lackiert(b); haut(b, schale(HAUBE, W(21, 7), W(6, 3)));
   if (f) {
-    b.mat(KEDER, .5); b.beide(() => b.rohr([.14, .2, .27, .37, .49, .6, .7, .755].map((t) => { const p = MASKE(t); return [p[0] + .001, p[1], p[2] + .002]; }), .0042, 26, 5)); // Keder
-    chrom(b); b.beide(() => { for (const t of [.29, .74]) { const p = maske(t, .965); topf(b, [p[0] - .002, p[1], p[2] - .003], [.75, .1, -.65], [[0, .0085], [.0035, .0075], [.005, .003]], 8); } });
-    // Hupe unter dem Scheinwerfer
-    { const p = [0, .748, -.428], d = [0, -.16, -1]; topf(b, p, d, [[-.004, .031], [.006, .031], [.009, .027], [.0075, .024]], 18); b.mat('#6e7275', .35, .6); topf(b, p, d, [[.006, .025], [.008, .001]], 14); chrom(b, .2); for (let i = -2; i <= 2; i++) b.kasten(.004, .04 - abs(i) * .006, .004, i * .0088, .7475, -.4365, { rx: .16, f: 0 }); }
-    // Abdeckplatte über dem Lenkkopf, Zündschloss, Tachogehäuse
-    b.mat('#b8bab8', .4, .3); koerper(b, [.94, .946].map((y) => Array.from({ length: 18 }, (_, i) => { const a = i / 18 * 2 * PI; return [cos(a) * .082, y - sin(a) * .008, -.122 + sin(a) * .052]; })));
-    chrom(b); topf(b, ZUEND.p, [0, 1, .1], [[-.004, .027], [.003, .027], [.006, .023], [.007, .001]], 18); dunkel(b).kasten(.011, .018, .034, ZUEND.p[0], ZUEND.p[1] + .013, ZUEND.p[2], { ry: .5, rx: .1, f: .004 });
-    const [tx, ty, tz] = TACHO.p, ta = [0, cos(TACHO.a), sin(TACHO.a)]; dunkel(b); topf(b, [tx, ty, tz], ta, [[-.034, TACHO.r + .002], [-.004, TACHO.r + .003]], 22); chrom(b); topf(b, [tx, ty, tz], ta, [[-.006, TACHO.r + .003], [.002, TACHO.r + .006], [.0055, TACHO.r + .003], [.0045, TACHO.r - .001], [.0005, TACHO.r - .002]], 26);
-    b.bone(K.nadel).mat('#d8261a', .4, 0, 1); { const mx = new THREE.Matrix4().makeTranslation(tx, ty, tz).multiply(new THREE.Matrix4().makeRotationX(TACHO.a)).multiply(new THREE.Matrix4().makeRotationY(NULL)), alt = b.mx; b.mx = mx; b.mat('#d8261a', .4).kasten(.0032, .0014, .042, 0, .0042, -.0125, { f: 0 }); b.kasten(.0055, .0014, .012, 0, .0042, .009, { f: 0 }); dunkel(b); topf(b, [0, .003, 0], [0, 1, 0], [[0, .006], [.0028, .0055], [.0034, .001]], 10); b.mx = alt; } b.bone(0);
+    b.mat('#2c2e2a', .95); haut(b, schale((u) => { const r = HAUBE(u); return [r[0] - .012, r[1] - .012, r[2] + .004, r[3], r[4] - .007, r[5]]; }, 8, 2, .24), { hin: [0, -1, -.4] });
+    const F = flanke(HAUBE), an = (y, z, d) => { const [x, n] = F(y, z); return [x + n.x * d, y + n.y * d, z + n.z * d]; };
+    const O = weg([[.285, .352], [.37, .356], [.46, .366], [.53, .392], [.565, .442], [.573, .50], [.572, .62], [.562, .705], [.527, .775], [.458, .824], [.38, .847], [.316, .857]]), U = weg([[.284, .366], [.284, .395], [.285, .42], [.287, .44], [.296, .474], [.334, .51], [.36, .56], [.364, .625], [.354, .695], [.334, .76], [.317, .812], [.309, .845]]);
+    b.beide(() => {
+      lackiert(b, '#e8e8e8'); zug(b, reihe(12, (u) => { const r = HAUBE(u); return [r[4], r[2], r[3]]; }), .0052, 1, 4); lackiert(b);
+      haut(b, [0, .07, .5, 1].map((s, k) => reihe(18, (u) => { const p = O(u), q = U(u); return an(misch(p[0], q[0], s), misch(p[1], q[1], s), k ? .0065 : -.0015); })), { hin: [1, 0, 0] });
+      for (const [y, z0, z1] of [[.468, .435, .79], [.408, .44, .815]]) haut(b, [0, .05, .2, .5, .8, 1].map((t) => { const h = [.0008, .006, .0088, .0078, .0045, .0006][[0, .05, .2, .5, .8, 1].indexOf(t)], z = misch(z0, z1, t), yy = y - (t - .3) * .012; return [-1, 0, 1].map((q) => an(yy + q * h, z, q ? .0055 : .006 + h)); }), { hin: [1, 0, 0] });
+      chrom(b); const [x, n] = F(.672, .535); topf(b, [x, .672, .535], [n.x, n.y, n.z], [[0, .013], [.004, .012], [.005, .001]], 8);
+    });
+    b.mat('#1d1e1c', .9); { const r = HAUBE(.004); zug(b, reihe(10, (t) => { const p = schnitt(r, t * 2 - 1); return [p[0], p[1] - .001, p[2] - .003]; }), .0026, 1, 3); } // Fuge zum Tunnel
+  }
+  // ---- Tunnel, Beinschild (von vorn und hinten sichtbar), Lampenmaske
+  lackiert(b); haut(b, schale(TUNNEL, W(10, 4), W(6, 3)));
+  { const Y = f ? [.205, .3, .42, .54, .66, .765, .84, .885, .914, .93, .936] : [.205, .4, .64, .84, .936], q = f ? [0, .05, .16, .3, .44, .54, .64, .76, .88, 1] : [0, .25, .5, .75, 1], G = Y.map((y) => { const z = schildZeile(y); return spiegeln(q.map((t) => { const [x, zz] = z(t); return [x, y, zz]; })); });
+    haut(b, G, { hin: [0, 0, 1], innen: '#e2e2e2', t: .005 }); if (f) zug(b, [...Y.map((y) => schildPunkt(y, 0)), [0, .938, -.088], ...Y.map((y) => schildPunkt(y, 0, -1)).reverse()], .005, 1, 4); }
+  { const n = W(13, 5), m = W(5, 2), kranz = (g) => { const q = reihe(n, g); return [...q, ...q.slice(1, -1).reverse().map(([x, y, z]) => [-x, y, z])]; }, G = reihe(m, (r) => kranz((t) => maske(t, r ** 1.15))), L = (k, z) => kranz((t) => { const p = lampe(t, k); return [p[0], p[1], p[2] + z]; });
+    lackiert(b); haut(b, G, { zu: true }); if (f) { b.mat('#33342f', .95); haut(b, G.slice(3).map((r) => r.map(([x, y, z]) => [x * .985, y - .004, z + .005])), { zu: true, hin: [0, -.3, 1] }); }
+    b.mat('#d6d5cd', .2, .45); haut(b, f ? [L(1.02, .006), L(1.045, -.008), L(1.0, -.016), L(.88, .002)] : [L(1.03, .004), L(.88, -.012)], { zu: true, hin: [0, 0, -1] }); if (f) { b.mat('#8d9091', .25, .8); haut(b, [L(.885, .0015), L(.6, .004)], { zu: true, hin: [0, 0, -1] }); }
+    // gewölbtes Streuglas: dunkler Rand, helle Mitte wie ein Spiegel dahinter
+    const g = (P, c, r) => { b.mat(c, r, 0, 1); topf(b, [0, .888, -.45], [0, -.03, -1], P, 18, { hin: [0, 0, -1] }); }; if (f) { chrom(b); topf(b, [0, .888, -.45], [0, -.03, -1], [[-.004, .0835], [.006, .0825], [.007, .076]], 20, { hin: [0, 0, -1] }); g([[.004, .077], [.0105, .066]], '#a9b1b3', .05); g([[.0105, .066], [.017, .042]], '#dfe3e0', .05); g([[.017, .042], [.0195, .02], [.02, .001]], '#fff6e2', .05); } else g([[-.012, .08], [.014, .001]], '#e8e4d6', .1); }
+  if (f) {
+    b.mat(KEDER, .5); b.beide(() => zug(b, [.14, .2, .27, .37, .49, .6, .7, .755].map((t) => { const p = MASKE(t); return [p[0] + .001, p[1], p[2] + .002]; }), .0044, 2, 4));
+    chrom(b); b.beide(() => { for (const t of [.29, .74]) { const p = maske(t, .96); topf(b, p, [.75, .1, -.65], [[0, .0085], [.0045, .006], [.005, .001]], 7); } });
+    { const p = [0, .748, -.428], d = [0, -.16, -1]; topf(b, p, d, [[-.004, .031], [.007, .031], [.008, .024]], 14); b.mat('#5c6063', .4, .6); topf(b, p, d, [[.006, .025], [.007, .001]], 12); chrom(b, .2); for (let i = -2; i <= 2; i++) b.kasten(.004, .042 - abs(i) * .007, .004, i * .0088, .7475, -.4365, { rx: .16, f: 0 }); } // Hupe
+    b.mat('#b8bab8', .4, .3); koerper(b, [.938, .946].map((y) => rund(14, (a) => [cos(a) * .082, y - sin(a) * .008, -.122 + sin(a) * .052]))); // Platte über dem Lenkkopf
+    chrom(b); topf(b, ZUEND.p, [0, 1, .1], [[-.004, .027], [.003, .027], [.006, .022], [.007, .001]], 14); dunkel(b).kasten(.011, .018, .034, ZUEND.p[0], ZUEND.p[1] + .013, ZUEND.p[2], { ry: .5, rx: .1, f: 0 });
+    const [tx, ty, tz] = TACHO.p, ta = [0, cos(TACHO.a), sin(TACHO.a)], r = TACHO.r; dunkel(b); topf(b, [tx, ty, tz], ta, [[-.034, r + .002], [-.004, r + .003]], 20); chrom(b); topf(b, [tx, ty, tz], ta, [[-.006, r + .003], [.003, r + .006], [.0055, r + .002], [.0005, r - .002]], 24);
+    b.bone(K.nadel); { const alt = b.mx; b.mx = new THREE.Matrix4().makeTranslation(tx, ty, tz).multiply(new THREE.Matrix4().makeRotationX(TACHO.a)).multiply(new THREE.Matrix4().makeRotationY(NULL)); b.mat('#d8261a', .4).kasten(.0034, .0014, .044, 0, .0042, -.0125, { f: 0 }).kasten(.006, .0014, .012, 0, .0042, .009, { f: 0 }); dunkel(b); topf(b, [0, .003, 0], [0, 1, 0], [[0, .006], [.0034, .001]], 8); b.mx = alt; } b.bone(0);
   }
   // ---- Trittbretter mit Gummi und Alukante, Zierleiste am Tunnel
   b.beide(() => {
-    const n = W(18, 6), T = (k, y) => Array.from({ length: n }, (_, i) => { const a = i / n * 2 * PI, e = 2 / 5, c = cos(a), s = sin(a); return [.183 + sign(c) * abs(c) ** e * (.069 + k), y + (sign(s) * abs(s) ** e < -.5 ? .0 : 0), .012 + sign(s) * abs(s) ** e * (.178 + k)]; });
-    b.mat('#c9cdd0', .25, .7); koerper(b, f ? [T(-.004, .212), T(.004, .217), T(.004, .229), T(0, .233)] : [T(0, .212), T(0, .233)]); if (f) { gummi(b); koerper(b, [T(-.007, .231), T(-.008, .2365)]); b.mat('#2b2c2f', .85); for (let i = 0; i < 6; i++) b.kasten(.0045, .003, .31, .134 + i * .0195, .2375, .012, { f: 0 }); b.mat('#cfd2d4', .24, .75).kasten(.004, .032, .31, .1165, .303, .02, { f: .0015 }); b.mat('#4a4c4e', .6).kasten(.0045, .008, .2, .1175, .303, .05, { f: 0 }); }
+    const T = (k, y) => rund(W(14, 6), (a) => { const e = 2 / 5, c = cos(a), s = sin(a); return [.183 + sign(c) * abs(c) ** e * (.069 + k), y, .012 + sign(s) * abs(s) ** e * (.178 + k)]; });
+    b.mat('#c9cdd0', .25, .7); koerper(b, f ? [T(-.004, .212), T(.004, .22), T(0, .233)] : [T(0, .212), T(0, .234)]); if (f) { gummi(b); koerper(b, [T(-.007, .232), T(-.008, .2365)]); b.mat('#2f3033', .85); for (let i = 0; i < 5; i++) b.kasten(.005, .003, .31, .138 + i * .0225, .2375, .012, { f: 0 }); b.mat('#cfd2d4', .24, .75).kasten(.004, .032, .31, .1165, .303, .02, { f: 0 }); b.mat('#4a4c4e', .6).kasten(.0045, .008, .2, .1175, .303, .05, { f: 0 }); }
   });
   // ---- Sitzbank: Keder, Alukante unten, Riemen, Griffbügel
-  { const S = weg([[.17, .802, .06, .022, 2.4], [.18, .806, .087, .04, 2.6], [.205, .808, .108, .054, 2.9], [.26, .807, .124, .063, 3.1], [.36, .805, .132, .0655, 3.3], [.47, .805, .136, .0645, 3.3], [.58, .81, .138, .0665, 3.3], [.69, .814, .136, .068, 3.3], [.745, .812, .129, .0625, 3.1], [.773, .806, .114, .051, 2.8], [.786, .801, .088, .034, 2.5]], 1), n = W(18, 8);
-    b.mat('#ffffff', .52, 0, 0, 2); koerper(b, Array.from({ length: W(16, 5) + 1 }, (_, i) => { const [z, y, a, h, e] = S(i / W(16, 5)); return oval(z, y, a, h, e, n); }));
+  { const S = weg([[.17, .796, .058, .024, 2.4], [.182, .797, .09, .043, 2.6], [.21, .797, .11, .058, 2.9], [.27, .797, .125, .066, 3.1], [.37, .796, .133, .0685, 3.3], [.47, .796, .137, .0675, 3.3], [.58, .8, .139, .0695, 3.3], [.69, .804, .137, .071, 3.3], [.745, .803, .13, .066, 3.1], [.774, .798, .114, .054, 2.8], [.787, .794, .088, .036, 2.5]], 1);
+    b.mat('#ffffff', .52, 0, 0, 2); koerper(b, (f ? [0, .03, .075, .16, .32, .5, .68, .84, .93, .975, 1] : [0, .08, .5, .93, 1]).map((u) => { const [z, y, a, h, e] = S(u); return oval(z, y, a, h, e, W(16, 8)); }));
     if (f) {
-      const saum = (dy, k, zz = 0) => [.05, .1, .2, .35, .5, .65, .8, .9, .96].map((u) => { const [z, y, a, h] = S(u); return [a * k, y + h * dy, z + zz]; }), ring = (P) => [...P, ...P.map(([x, y, z]) => [-x, y, z]).reverse()];
-      b.mat('#c8c4ba', .6); b.rohr(ring(saum(.72, .945)), .0034, 64, 4, true); b.mat('#cdd1d4', .22, .75); b.rohr(ring(saum(-.8, .93)), .0062, 64, 5, true);
-      b.mat('#ffffff', .6, 0, 0, 2); { const [, y, a, h, e] = S(.52), z = S(.52)[0]; haut(b, [-.013, -.012, .012, .013].map((d, i) => oval(z + d, y, a + (i % 3 ? .0045 : 0), h + (i % 3 ? .0045 : 0), e, 24)), { zu: true }); }
-      chrom(b).rohr([[.072, .69, .772], [.075, .76, .795], [.072, .80, .815], [.055, .822, .83], [0, .826, .834], [-.055, .822, .83], [-.072, .80, .815], [-.075, .76, .795], [-.072, .69, .772]], .0065, 34, 7);
-      dunkel(b); topf(b, [.0, .5625, .055], [0, 1, .05], [[-.004, .009], [.006, .009], [.007, .014], [.014, .0135], [.0155, .009], [.0155, .001]], 10); // Benzinhahn
-    } else { chrom(b).stab([-.07, .8, .83], [.07, .8, .83], .009); }
-  }
+      const ring = (dy, k) => { const P = [.03, .09, .2, .45, .7, .88, .965].map((u) => { const [z, y, a, h] = S(u); return [a * k, y + h * dy, z]; }); return [...P, ...P.map(([x, y, z]) => [-x, y, z]).reverse()]; };
+      b.mat('#c8c4ba', .6); zug(b, ring(.72, .952), .0034, 2, 3, true); b.mat('#cdd1d4', .22, .75); zug(b, ring(-.86, .9), .0068, 2, 4, true);
+      b.mat('#ffffff', .6, 0, 0, 2); { const [z, y, a, h, e] = S(.52); haut(b, [-.014, -.012, .012, .014].map((d, i) => oval(z + d, y, a + (i % 3 ? .0045 : 0), h + (i % 3 ? .0045 : 0), e, 16)), { zu: true }); }
+      chrom(b); zug(b, spiegeln([[.072, .69, .772], [.075, .76, .795], [.072, .80, .815], [.055, .822, .83], [0, .826, .834]]), .0066, 2, 5); dunkel(b); topf(b, [.0, .5605, .055], [0, 1, .05], [[-.004, .009], [.006, .009], [.007, .014], [.014, .0125], [.0145, .001]], 8); // Benzinhahn
+    } else chrom(b).stab([-.07, .8, .83], [.07, .8, .83], .009); }
   // ---- Triebwerk: Block, Zylinder mit Rippen, Krümmer, Auspuff rechts
-  b.mat(GUSS, .5, .45).kasten(.17, .14, .26, 0, .245, .14, { f: .035 }); if (f) {
-    b.mat('#7d8184', .55, .4); b.welle(.066, .2, 0, .25, .175, 18); for (let i = 0; i < 5; i++) b.kasten(.115, .105 - (i === 4 ? .02 : 0), .008, 0, .325 + i * .005, -.03 - i * .02, { rx: .2, f: .003 }); b.kasten(.055, .07, .13, 0, .315, -.06, { rx: .2, f: .01 });
-  }
-  if (f) b.mat('#8d6b4c', .4, .6).rohr([[.03, .30, -.1], [.075, .25, -.135], [.12, .205, -.11], [.148, .19, -.05], [.152, .189, -.01]], .0145, 18, 8);
-  chrom(b, .12); { const p = [.152, .189, -.02], q = [.166, .232, .905], d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], l = hypot(...d); topf(b, p, d, f ? [[0, .0165], [.12, .021], [.27, .0325], [.31, .0345], [l - .03, .0355], [l - .012, .034], [l, .026], [l + .002, .012]] : [[0, .017], [.3, .034], [l, .034], [l, .001]], 16); if (f) { for (const s of [.32, .56, .72]) topf(b, [p[0] + d[0] / l * s, p[1] + d[1] / l * s, p[2] + d[2] / l * s], d, [[-.008, .035], [-.006, .038], [.006, .038], [.008, .035]], 16); b.mat('#111', .9); topf(b, [q[0], q[1], q[2]], d, [[-.02, .0115], [.012, .0115], [.0125, .008], [-.01, .007]], 10); } }
-  // ---- Hinten: Federbeine, Halter, Soziusrasten, Kettenkasten, Rücklicht, Kennzeichenhalter
+  b.mat(GUSS, .5, .45).kasten(.17, .14, .26, 0, .245, .14, { f: .035 }); if (f) { b.mat('#7d8184', .55, .4); b.welle(.066, .2, 0, .25, .175, 14); for (let i = 0; i < 4; i++) b.kasten(.115, .1, .009, 0, .325 + i * .006, -.03 - i * .025, { rx: .2, f: 0 }); b.kasten(.055, .07, .13, 0, .315, -.06, { rx: .2, f: 0 }); b.mat('#8d6b4c', .4, .6); zug(b, [[.03, .30, -.1], [.075, .25, -.135], [.12, .205, -.11], [.148, .19, -.05], [.152, .189, -.01]], .0145, 2, 6); }
+  chrom(b, .12); { const p = [.152, .189, -.02], q = [.166, .232, .905], d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], l = hypot(...d), an = (s) => [p[0] + d[0] / l * s, p[1] + d[1] / l * s, p[2] + d[2] / l * s]; topf(b, p, d, f ? [[0, .0165], [.13, .0215], [.28, .033], [.32, .0348], [l - .03, .0355], [l - .01, .033], [l, .025], [l + .002, .001]] : [[0, .017], [.3, .034], [l, .034], [l, .001]], 14); if (f) { for (const s of [.33, .56, .72]) topf(b, an(s), d, [[-.008, .035], [-.006, .0382], [.006, .0382], [.008, .035]], 14); b.mat('#111', .9); topf(b, q, d, [[0, .0115], [.013, .0115], [.0132, .001]], 8); } }
+  // ---- Hinten: Federbeine, Halter, Soziusrasten, Rücklicht, Kennzeichenhalter
   if (f) b.beide((s) => {
-    dunkel(b).stab([.088, .43, .575], [.086, .56, .55], .021, .021, 10); b.mat('#50555a', .4, .5).kasten(.012, .05, .13, .112, .262, .5, { rx: -.12, f: .004 });
-    if (s > 0) chrom(b).kasten(.02, .045, .02, .15, .235, .515, { f: .004 }); alu(b).stab([.118, .262, .52], [.168, .262, .52], .009, .009, 6);
-    gummi(b); topf(b, [.168, .245, .535], [.12, .55, -.3], [[-.004, .009], [0, .0145], [.075, .0145], [.079, .019], [.088, .019], [.091, .012]], 10); for (let i = 0; i < 5; i++) topf(b, [.168 + .0021 * (i + 1) * 1.55, .245 + .0132 * (i + 1) * .86, .535 - .0132 * (i + 1) * .47], [.12, .55, -.3], [[-.002, .0145], [0, .0165], [.002, .0145]], 8);
+    dunkel(b).stab([.088, .43, .575], [.086, .56, .55], .021, .021, 8); b.mat('#50555a', .4, .5).kasten(.012, .05, .13, .112, .262, .5, { rx: -.12, f: 0 }); if (s > 0) chrom(b).kasten(.02, .045, .02, .15, .235, .515, { f: 0 }); alu(b).stab([.118, .262, .52], [.168, .262, .52], .009, .009, 5);
+    gummi(b); topf(b, [.168, .245, .535], [.12, .55, -.3], [[-.003, .004], [0, .014], [.02, .0162], [.024, .0138], [.044, .0162], [.048, .0138], [.068, .0162], [.076, .014], [.079, .019], [.089, .018], [.091, .001]], 8);
   });
-  dunkel(b); if (f) { b.kasten(.05, .06, .03, 0, .515, .9, { f: .008 }); topf(b, [0, .52, .905], [0, 0, 1], [[0, .036], [.004, .046], [.03, .05], [.034, .05]], 22); }
-  b.mat('#e0180f', .16, 0, 2); topf(b, [0, .52, .938], [0, 0, 1], [[0, .049], [.012, .05], [.024, .046], [.033, .036], [.038, .02], [.039, .001]], 22, { hin: [0, 0, 1] }); if (f) { chrom(b).add(new THREE.TorusGeometry(.0495, .0035, 6, 26), new THREE.Matrix4().makeTranslation(0, .52, .9395)); }
-  if (zu.kennzeichen) { dunkel(b).kasten(.112, .138, .006, 0, .388, .926, { rx: -.1, f: .003 }); if (f) b.kasten(.03, .05, .02, 0, .45, .912, { f: .004 }); else b.mat('#f3f1ea', .6).kasten(.1, .125, .004, 0, .388, .932, { rx: -.1 }); }
-  // ---- Hauptständer (Knochen 7, unten = in Ruhe), Kickstarter, Schaltwippe links, Fußbremse rechts
-  b.bone(K.staender).mat('#6d7174', .45, .5); b.beide(() => b.rohr([[.045, .19, .115], [.062, .13, .108], [.085, .05, .078], [.1, .013, .066], [.118, .009, .06]], .0095, 10, 6)); if (f) b.stab([-.06, .13, .108], [.06, .13, .108], .007, .007, 6).stab([-.1, .19, .115], [.1, .19, .115], .009, .009, 6);
+  if (f) { dunkel(b).kasten(.05, .06, .03, 0, .515, .9, { f: 0 }); topf(b, [0, .52, .905], [0, 0, 1], [[0, .036], [.004, .046], [.03, .05]], 16); chrom(b); topf(b, [0, .52, .935], [0, 0, 1], [[-.002, .0505], [.002, .0535], [.007, .0525], [.008, .048]], 18); }
+  b.mat('#d8140c', .14, 0, 2); topf(b, [0, .52, .938], [0, 0, 1], f ? [[.003, .049], [.015, .046], [.023, .036], [.027, .02], [.028, .001]] : [[-.03, .048], [.024, .04], [.028, .001]], 18, { hin: [0, 0, 1] });
+  if (zu.kennzeichen) { dunkel(b).kasten(.112, .138, .006, 0, .388, .926, { rx: -.1, f: 0 }); if (f) b.kasten(.03, .05, .02, 0, .45, .912, { f: 0 }); else b.mat('#f3f1ea', .6).kasten(.1, .125, .004, 0, .388, .932, { rx: -.1 }); }
+  // ---- Hauptständer (Knochen 7, in Ruhe unten), Kickstarter, Schaltwippe links, Fußbremse rechts
+  b.bone(K.staender).mat('#6d7174', .45, .5); b.beide(() => zug(b, [[.045, .19, .115], [.062, .13, .108], [.085, .05, .078], [.1, .013, .066], [.118, .009, .06]], .0095, 1, 5)); if (f) b.stab([-.06, .13, .108], [.06, .13, .108], .007, .007, 5).stab([-.1, .19, .115], [.1, .19, .115], .009, .009, 5);
   if (f) {
-    b.bone(K.kickstarter); chrom(b).rohr([[-.112, .3, .19], [-.135, .3, .19], [-.142, .33, .195], [-.143, .375, .225], [-.143, .386, .27], [-.143, .386, .335], [-.15, .386, .347], [-.165, .386, .349]], .0078, 26, 7); topf(b, [-.108, .3, .19], [-1, 0, 0], [[0, .017], [.03, .017], [.034, .012], [.034, .001]], 12); gummi(b); topf(b, [-.158, .386, .349], [-1, 0, 0], [[0, .01], [.002, .0145], [.052, .0145], [.055, .01], [.055, .001]], 10); for (let i = 0; i < 4; i++) topf(b, [-.168 - i * .011, .386, .349], [-1, 0, 0], [[-.0025, .0145], [0, .0165], [.0025, .0145]], 10);
-    b.bone(K.schalthebel); chrom(b).rohr([[-.13, .272, .16], [-.15, .285, .1], [-.155, .315, .03], [-.158, .335, -.01], [-.175, .338, -.018]], .0062, 16, 6).rohr([[-.13, .272, .16], [-.15, .268, .19], [-.165, .272, .215], [-.185, .274, .218]], .0062, 10, 6); gummi(b).stab([-.165, .338, -.018], [-.2, .338, -.018], .0095, .0095, 8).stab([-.175, .274, .218], [-.205, .274, .218], .0095, .0095, 8);
-    b.bone(K.fussbremse); chrom(b).rohr([[.128, .255, .1], [.15, .262, .04], [.158, .29, -.04], [.17, .298, -.075]], .0068, 14, 6).kasten(.045, .008, .03, .182, .3, -.082, { rx: .3, f: .003 }); b.bone(0);
+    b.bone(K.kickstarter); chrom(b); zug(b, [[-.112, .3, .19], [-.135, .3, .19], [-.142, .33, .195], [-.143, .375, .225], [-.143, .386, .27], [-.143, .386, .335], [-.15, .386, .347], [-.165, .386, .349]], .0078, 1, 5); topf(b, [-.108, .3, .19], [-1, 0, 0], [[0, .017], [.03, .017], [.034, .001]], 10); gummi(b); topf(b, [-.158, .386, .349], [-1, 0, 0], [[0, .006], [.002, .014], [.013, .0162], [.018, .014], [.03, .0162], [.035, .014], [.047, .0162], [.053, .013], [.055, .001]], 8);
+    b.bone(K.schalthebel); chrom(b); zug(b, [[-.13, .272, .16], [-.15, .285, .1], [-.155, .315, .03], [-.158, .335, -.01], [-.175, .338, -.018]], .0062, 1, 4); zug(b, [[-.13, .272, .16], [-.15, .268, .19], [-.165, .272, .215], [-.185, .274, .218]], .0062, 1, 4); gummi(b).stab([-.165, .338, -.018], [-.2, .338, -.018], .0118, .0118, 6).stab([-.175, .274, .218], [-.205, .274, .218], .0118, .0118, 6);
+    b.bone(K.fussbremse); chrom(b); zug(b, [[.128, .255, .1], [.15, .262, .04], [.158, .29, -.04], [.17, .298, -.075]], .0068, 1, 4); b.kasten(.045, .008, .03, .182, .3, -.082, { rx: .3, f: 0 }); b.bone(0);
   }
   // ---- Hinterradschwinge und Räder
-  b.bone(K.schwingeHinten); if (f) { b.beide(() => { dunkel(b).stab([.066, .25, .25], [.068, R, HB], .0145, .013, 8); chrom(b).stab([.086, .315, .592], [.088, .45, .572], .0125, .0125, 8); dunkel(b).kasten(.02, .05, .035, .082, .29, HB - .015, { f: .005 }); }); b.mat('#6a6f73', .45, .6).welle(.012, .19, 0, R, HB, 8); b.mat('#2f3134', .55).kasten(.022, .062, .34, -.062, .268, .43, { rx: -.03, f: .009 }); b.welle(.062, .02, -.062, R, HB, 16); }
+  b.bone(K.schwingeHinten); if (f) { b.beide(() => { dunkel(b).stab([.066, .25, .25], [.068, R, HB], .0145, .013, 6); chrom(b).stab([.086, .315, .592], [.088, .45, .572], .0125, .0125, 7); dunkel(b).kasten(.02, .05, .035, .082, .29, HB - .015, { f: 0 }); }); b.mat('#6a6f73', .45, .6).welle(.0115, .19, 0, R, HB, 6); b.mat('#2f3134', .55).kasten(.022, .062, .34, -.062, .268, .43, { rx: -.03, f: .009 }).welle(.062, .02, -.062, R, HB, 14); }
   rad(b.bone(K.hinterrad), HB, true);
   // ---- Gepäckträger: zusammengeklappt schräg am Heck, mit Korb waagerecht
   { const alt = b.mx; b.bone(K.traeger); if (!zu.korb) b.mx = klapp(HOCH); chrom(b);
-    if (f) { b.beide(() => b.rohr([[.062, .728, .8], [.063, .728, .86], [.063, .728, 1.03], [.056, .735, 1.062], [.036, .742, 1.075], [0, .743, 1.078]], .0062, 22, 7)); b.rohr([[-.062, .728, .81], [0, .73, .812], [.062, .728, .81]], .0062, 8, 6).stab([-.062, .728, .93], [.062, .728, .93], .0055, .0055, 6).stab([-.062, .728, 1.02], [.062, .728, 1.02], .0055, .0055, 6); gummi(b); for (const x of [-.03, 0, .03]) b.kasten(.012, .009, .2, x, .733, .915, { f: .003 }); chrom(b).beide(() => b.kasten(.02, .02, .018, .062, .726, .812, { f: .004 })); }
+    if (f) { zug(b, spiegeln([[.062, .728, .8], [.063, .728, .92], [.063, .728, 1.03], [.056, .735, 1.062], [.036, .742, 1.075], [0, .743, 1.078]]), .0062, 1, 5); for (const [y, z] of [[.729, .812], [.728, .93], [.728, 1.02]]) b.stab([-.062, y, z], [.062, y, z], .0055, .0055, 4); gummi(b); for (const x of [-.03, 0, .03]) b.kasten(.012, .009, .2, x, .733, .915, { f: 0 }); chrom(b).beide(() => b.kasten(.02, .02, .018, .062, .726, .812, { f: 0 })); }
     else b.beide(() => b.stab([.062, .728, .8], [.062, .728, 1.07], .009)).stab([-.062, .728, 1.07], [.062, .728, 1.07], .009);
     if (zu.korb) korb(b); b.mx = alt; b.bone(0); }
-  // ---- Lenkung (Knochen 1): Gabel, Kotflügel, Lenker, Verkleidung, Griffe, Blinker, Spiegel
-  b.bone(K.lenkung); lackiert(b); haut(b, schale(FENDER, W(22, 7), W(6, 2)), f ? { innen: INNEN, t: .004 } : {}); if (f) {
-    lackiert(b, '#f4f4f4'); b.beide(() => b.rohr(Array.from({ length: 14 }, (_, i) => { const r = FENDER(i / 13); return [r[4], r[2], r[3]]; }), .0048, 34, 5)); b.rohr(Array.from({ length: 9 }, (_, i) => { const r = FENDER(i / 13); return [0, r[0] + .001, r[1] - .001]; }), .0034, 20, 4); { const r = FENDER(1); b.rohr(Array.from({ length: 9 }, (_, i) => schnitt(r, (i - 4) / 4)), .0048, 14, 5); }
-    chrom(b); b.beide(() => { for (const [y, z, x] of [[.573, -.43, .0955], [.272, -.335, .0915]]) topf(b, [x - .002, y, z], [1, .1, 0], [[0, .011], [.005, .0105], [.0055, .006], [.0105, .0055], [.011, .001]], 8); });
-    dunkel(b).stab([0, .97, -.134], [0, .56, -.348], .021, .021, 12); b.beide(() => { b.rohr([[.02, .6, -.33], [.062, .575, -.36], [.072, .45, -.37], [.072, .262, -.36]], .0145, 12, 7); b.stab([.074, .515, -.468], [.074, .39, -.512], .0185, .0185, 10); chrom(b).stab([.074, .55, -.455], [.074, .505, -.471], .0205, .0205, 10); dunkel(b); });
-    b.bone(K.schwingeVorn); b.beide(() => { dunkel(b).stab([.07, .262, -.36], [.073, R, -HB], .0125, .0115, 8); b.kasten(.016, .035, .04, .074, .288, -.55, { f: .005 }); chrom(b).stab([.074, .3, -.545], [.074, .42, -.501], .011, .011, 8); b.mat('#caced1', .3, .7).welle(.013, .012, .083, R, -HB, 6); }); b.mat('#6a6f73', .45, .6).welle(.009, .175, 0, R, -HB, 8); b.bone(K.lenkung);
+  // ---- Lenkung (Knochen 1): Kotflügel, Gabel, Schwinge vorn
+  b.bone(K.lenkung); lackiert(b); haut(b, schale(FENDER, W(17, 6), W(5, 2))); if (f) {
+    lackiert(b, INNEN, .7); haut(b, schale((u) => { const r = FENDER(u); return [r[0] - .006, r[1] + (r[1] > -.5 ? -.005 : .001), r[2] + .002, r[3], r[4] - .005, r[5]]; }, 9, 2), { hin: [0, -1, -.8] });
+    lackiert(b, '#f4f4f4'); b.beide(() => zug(b, reihe(12, (u) => { const r = FENDER(u); return [r[4], r[2], r[3]]; }), .0048, 1, 4)); zug(b, reihe(8, (u) => { const r = FENDER(u * .66); return [0, r[0] + .001, r[1] - .001]; }), .0032, 1, 3); { const r = FENDER(1); zug(b, reihe(6, (t) => schnitt(r, t * 2 - 1)), .0048, 1, 4); }
+    chrom(b); b.beide(() => { for (const [y, z, x] of [[.573, -.43, .0945], [.272, -.335, .0905]]) topf(b, [x, y, z], [1, .1, 0], [[-.002, .0115], [.004, .0105], [.0045, .0055], [.009, .005], [.0095, .001]], 7); });
+    dunkel(b).stab([0, .97, -.134], [0, .56, -.348], .021, .021, 8); b.beide(() => { dunkel(b); zug(b, [[.02, .6, -.33], [.062, .575, -.36], [.072, .45, -.37], [.072, .262, -.36]], .0145, 1, 6); b.stab([.074, .515, -.468], [.074, .39, -.512], .0185, .0185, 8); chrom(b).stab([.074, .55, -.455], [.074, .505, -.471], .0205, .0205, 8); });
+    b.bone(K.schwingeVorn); b.beide(() => { dunkel(b).stab([.07, .262, -.36], [.073, R, -HB], .0125, .0115, 6).kasten(.016, .035, .04, .074, .288, -.55, { f: 0 }); chrom(b).stab([.074, .3, -.545], [.074, .42, -.501], .0115, .0115, 6); b.mat('#caced1', .3, .7).welle(.013, .012, .083, R, -HB, 6); }); b.mat('#6a6f73', .45, .6).welle(.009, .175, 0, R, -HB, 6); b.bone(K.lenkung);
+    b.mat('#54585b', .45, .5).stab([0, .94, -.15], [0, 1.02, -.108], .0165, .0165, 10); topf(b, [0, .955, -.142], [0, cos(RAKE), sin(RAKE)], [[0, .023], [.016, .023], [.018, .018]], 10);
   }
-  // Rohr, Verkleidung in Wagenfarbe, Klemmung
-  if (f) { b.mat('#54585b', .45, .5).stab([0, .94, -.15], [0, 1.02, -.108], .0165, .0165, 12); topf(b, [0, .955, -.142], [0, cos(RAKE), sin(RAKE)], [[0, .023], [.016, .023], [.018, .018]], 12); }
-  chrom(b, .16).rohr([[-.33, 1.072, -.018], [-.262, 1.072, -.052], [-.19, 1.066, -.088], [-.11, 1.05, -.116], [0, 1.042, -.122], [.11, 1.05, -.116], [.19, 1.066, -.088], [.262, 1.072, -.052], [.33, 1.072, -.018]], .0112, 30, 8);
-  { const T = spur([[-1, 1.0605, -.1, .0135, .0135, 2], [-.8, 1.056, -.107, .017, .02, 2.3], [-.55, 1.048, -.115, .0215, .0265, 2.6], [-.28, 1.038, -.121, .0285, .032, 2.8], [0, 1.03, -.123, .0345, .034, 2.9], [.28, 1.038, -.121, .0285, .032, 2.8], [.55, 1.048, -.115, .0215, .0265, 2.6], [.8, 1.056, -.107, .017, .02, 2.3], [1, 1.0605, -.1, .0135, .0135, 2]]), n = W(16, 4), m = W(14, 5); lackiert(b); koerper(b, Array.from({ length: n + 1 }, (_, i) => { const u = i / n * 2 - 1, [y, z, h, t, e] = T(u); return Array.from({ length: m }, (_, j) => { const a = j / m * 2 * PI, k = 2 / e, c = cos(a), s = sin(a); return [u * .158, y + sign(s) * abs(s) ** k * h, z + sign(c) * abs(c) ** k * t]; }); })); }
+  // ---- Lenker: Rohr, Verkleidung in Wagenfarbe, Griffe, Blinker, Spiegel, Hebel
+  chrom(b, .16); b.beide(() => zug(b, f ? [[.12, 1.052, -.114], [.16, 1.0605, -.1], [.2, 1.067, -.083], [.33, 1.072, -.018]] : [[.14, 1.055, -.11], [.33, 1.072, -.018]], .0112, 1, 7));
+  { const T = spur([[0, 1.03, -.123, .0345, .034, 2.9], [.28, 1.038, -.121, .0285, .032, 2.8], [.55, 1.048, -.115, .0215, .0265, 2.6], [.8, 1.056, -.107, .017, .02, 2.3], [1, 1.0605, -.1, .0135, .0135, 2]]); lackiert(b); koerper(b, (f ? [-1, -.8, -.55, -.28, 0, .28, .55, .8, 1] : [-1, -.4, 0, .4, 1]).map((u) => { const [y, z, h, t, e] = T(abs(u)); return rund(W(12, 5), (a) => { const k = 2 / e, c = cos(a), s = sin(a); return [u * .158, y + sign(s) * abs(s) ** k * h, z + sign(c) * abs(c) ** k * t]; }); })); }
   for (const s of [1, -1]) {
     const G = (t) => [s * misch(.2, .33, t), misch(1.0665, 1.072, min(1, t * 2)), misch(-.083, -.018, t)], g0 = G(.06), g1 = G(.86), d = [g1[0] - g0[0], g1[1] - g0[1], g1[2] - g0[2]], l = hypot(...d);
-    gummi(b); topf(b, g0, d, f ? [[-.002, .012], [0, .024], [.006, .024], [.008, .0168], [.05, .0172], [l, .0165], [l + .001, .012]] : [[0, .019], [l, .018]], 14); if (f) for (let i = 0; i < 6; i++) topf(b, [g0[0] + d[0] * (.16 + i * .14), g0[1] + d[1] * (.16 + i * .14), g0[2] + d[2] * (.16 + i * .14)], d, [[-.003, .0165], [0, .0186], [.003, .0165]], 12);
-    // Blinker am Lenkerende: helles Gehäuse, orange Gläser vorn und hinten
-    const bx = s * .343, by = 1.072, bz = -.012; b.mat(CREME, .35); topf(b, [bx, by, bz], [0, 0, 1], [[-.021, .0285], [-.016, .0315], [0, .033], [.016, .0315], [.021, .0285]], 20); b.mat(ORANGE, .14, 0, s > 0 ? 4 : 3); for (const q of [1, -1]) topf(b, [bx, by, bz], [0, 0, q], [[.018, .029], [.024, .027], [.030, .0185], [.0325, .001]], 18, { hin: [0, 0, q] });
-    // Spiegel: Arm von der Klemmung, runde Schale, Glas schaut zum Fahrer
-    const mz = -.085, mp = [s * .295, 1.248, mz]; if (f) { chrom(b).rohr([[s * .197, 1.075, -.086], [s * .203, 1.12, -.094], [s * .235, 1.19, -.1], [s * .278, 1.236, mz - .012]], .0048, 14, 6).kasten(.022, .026, .026, s * .194, 1.066, -.086, { ry: s * .46, f: .005 }); } else dunkel(b).stab([s * .2, 1.07, -.09], [s * .28, 1.24, mz], .006);
-    { const di = V(-s * .3, .17, 1).normalize(), q = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), di), M = (h, k) => Array.from({ length: W(20, 6) }, (_, i) => { const a = i / W(20, 6) * 2 * PI, p = V(cos(a) * .056 * k, sin(a) * .047 * k, h).applyQuaternion(q); return [mp[0] + p.x, mp[1] + p.y, mp[2] + p.z]; }), dv = [di.x, di.y, di.z]; chrom(b, .14); haut(b, f ? [M(-.02, .2), M(-.0165, .62), M(-.006, .95), M(.002, 1.02), M(.0035, .96)] : [M(-.01, .5), M(.002, 1)], { zu: true, hin: [-dv[0], -dv[1], -dv[2]] }); b.mat('#cfe0ea', .03, .98); haut(b, [M(.002, .965), M(.0028, .5), M(.003, .01)], { zu: true, hin: dv }); }
-    // Hebel und Züge
-    if (f) { b.bone(s > 0 ? K.handbremse : K.kupplung); b.mat('#c5c9cc', .24, .8).rohr([[s * .19, 1.052, -.104], [s * .21, 1.05, -.128], [s * .255, 1.05, -.112], [s * .3, 1.052, -.082], [s * .315, 1.054, -.08]], .0052, 16, 6); b.kugel(.0085, s * .317, 1.054, -.08, 1, 1, 1, 8); b.bone(K.lenkung); gummi(b).rohr([[s * .178, 1.05, -.112], [s * .13, 1.02, -.17], [s * .075, .985, -.172], [s * .038, .95, -.14]], .0033, 14, 5); }
+    gummi(b); topf(b, g0, d, f ? [[0, .013], [.001, .024], [.006, .024], [.008, .0168], [.022, .0186], [.028, .0166], [.044, .0186], [.05, .0166], [.066, .0186], [.072, .0166], [.09, .0186], [l, .0165]] : [[0, .019], [l, .018]], 10);
+    const bx = s * .343, by = 1.072, bz = -.012; b.mat(CREME, .35); topf(b, [bx, by, bz], [0, 0, 1], f ? [[-.021, .0285], [-.013, .0325], [.013, .0325], [.021, .0285]] : [[-.021, .03], [.021, .03]], 14); b.mat(ORANGE, .14, 0, s > 0 ? 4 : 3); for (const q of [1, -1]) topf(b, [bx, by, bz], [0, 0, q], f ? [[.019, .029], [.027, .0245], [.032, .012], [.033, .001]] : [[.019, .03], [.03, .001]], 14, { hin: [0, 0, q] });
+    const mz = -.085, mp = [s * .295, 1.248, mz]; if (f) { chrom(b); zug(b, [[s * .197, 1.075, -.086], [s * .203, 1.12, -.094], [s * .235, 1.19, -.1], [s * .278, 1.236, mz - .012]], .0048, 2, 4); b.kasten(.022, .026, .026, s * .194, 1.066, -.086, { ry: s * .46, f: 0 }); } else dunkel(b).stab([s * .2, 1.07, -.09], [s * .28, 1.24, mz], .006);
+    { const di = V(-s * .3, .17, 1).normalize(), q = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), di), M = (h, k) => rund(W(18, 6), (a) => { const p = V(cos(a) * .056 * k, sin(a) * .047 * k, h).applyQuaternion(q); return [mp[0] + p.x, mp[1] + p.y, mp[2] + p.z]; }), dv = [di.x, di.y, di.z], hi = [-di.x, -di.y, -di.z]; chrom(b, .14); haut(b, f ? [M(-.02, .01), M(-.0165, .62), M(-.004, 1), M(.0035, .97)] : [M(-.012, .01), M(.002, 1)], { zu: true, hin: hi }); b.mat('#cfe0ea', .03, .98); haut(b, [M(.002, .965), M(.003, .01)], { zu: true, hin: dv }); }
+    if (f) { b.bone(s > 0 ? K.handbremse : K.kupplung); b.mat('#c5c9cc', .24, .8); zug(b, [[s * .19, 1.052, -.104], [s * .21, 1.05, -.128], [s * .255, 1.05, -.112], [s * .3, 1.052, -.082], [s * .318, 1.054, -.079]], .0054, 1, 5); b.kugel(.0085, s * .318, 1.054, -.079, 1, 1, 1, 6); b.bone(K.lenkung); gummi(b); zug(b, [[s * .178, 1.05, -.112], [s * .13, 1.02, -.17], [s * .075, .985, -.172], [s * .038, .95, -.14]], .0034, 2, 4); }
   }
-  if (f) { b.mat('#b02218', .2, 0, 0).kasten(.026, .02, .022, 0, 1.07, -.118, { f: .006, tx: .8, tz: .8 }); if (zu.windschild) { chrom(b); b.beide(() => b.stab([.075, 1.035, -.15], [.1, 1.2, -.222], .0055, .0055, 6).kasten(.02, .024, .012, .1, 1.2, -.224, { f: .003 })); } }
+  if (f) { b.mat('#b02218', .2).kasten(.026, .02, .022, 0, 1.07, -.118, { f: 0, tx: .8, tz: .8 }); if (zu.windschild) { chrom(b); b.beide(() => b.stab([.075, 1.035, -.15], [.1, 1.2, -.222], .0055, .0055, 5).kasten(.02, .024, .012, .1, 1.2, -.224, { f: 0 })); } }
   rad(b.bone(K.vorderrad), -HB, false); b.bone(0);
   // ---- Zubehör am Heck
-  if (zu.fuchsschwanz) fuchs(b); if (zu.fahne) { chrom(b); topf(b, [-.095, .69, .79], [0, 1, .06], [[0, .012], [.02, .011], [.05, .005], [.052, .001]], 10); b.bone(K.rute); b.mat('#d9dcda', .5).stab([-.095, .72, .792], [-.095, 1.5, .84], .0036, .0022, 5); b.mat('#e03a26', .4).kugel(.0085, -.095, 1.503, .84, 1, 1, 1, 8); b.bone(0); }
+  if (zu.fuchsschwanz) fuchs(b); if (zu.fahne) { chrom(b); topf(b, [-.095, .69, .79], [0, 1, .06], [[0, .012], [.02, .011], [.05, .005], [.052, .001]], 8); b.bone(K.rute); b.mat('#d9dcda', .5).stab([-.095, .72, .792], [-.095, 1.5, .84], .0036, .0022, 4); b.mat('#e03a26', .4).kugel(.0085, -.095, 1.503, .84, 1, 1, 1, 7); b.bone(0); }
   return b.geo();
 }
 const NULL = .75 * PI, klapp = (w) => new THREE.Matrix4().makeTranslation(0, .728, .8).multiply(new THREE.Matrix4().makeRotationX(w)).multiply(new THREE.Matrix4().makeTranslation(0, -.728, -.8));
@@ -282,7 +280,7 @@ function baueGlas() {
 }
 
 // ---------------------------------------------------------------- Material
-const SPIEGEL = `float zeile = .055 + .03 * sin(atan(rW.x, rW.z) * 9.) * sin(atan(rW.x, rW.z) * 23. + 1.3); vec3 env = rW.y > 0. ? mix(uHor * 1.12, uSky, smoothstep(0., .62, rW.y)) : mix(uHor * .42, uGnd * .8, min(1., -rW.y * 3.)); env = mix(env, uGnd * .34, smoothstep(-.03, .0, rW.y) * (1. - smoothstep(zeile, zeile + .035, rW.y))); env *= uEnv;`;
+const SPIEGEL = `float um = atan(rW.x, rW.z), zeile = .055 + .03 * sin(um * 9.) * sin(um * 23. + 1.3), chrom = smoothstep(.3, .7, vM.y); vec3 himmel = mix(uHor * 1.1, uSky, smoothstep(0., .62, rW.y)), boden = mix(uHor * .5, uGnd * .85, min(1., -rW.y * 3.)), env = mix(boden, himmel, smoothstep(-.3 * (1. - chrom) - .012, .22 * (1. - chrom) + .012, rW.y)); env = mix(env, uGnd * .34, chrom * smoothstep(-.03, .0, rW.y) * (1. - smoothstep(zeile, zeile + .035, rW.y))); env *= uEnv;`;
 /** Lack aus bikes.js, dazu matte Farben und ein Horizont, der sich im Chrom spiegelt */
 function schwalbenlack(f) {
   const m = lack(f.lack, f.sitz), alt = m.onBeforeCompile; m.userData.u.uMatt = { value: f.matt ? .58 : 0 };

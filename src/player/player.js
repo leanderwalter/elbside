@@ -64,7 +64,8 @@ export default {
 
   // --- Ablauf ---
   update(dt, ctx) {
-    const { input } = ctx; this.free = !this.locked && ctx.playing && !ctx.ui.isOpen?.() && !ctx.cam?.photo; this.hitCd -= dt; this.stumble -= dt; this.since += dt; this.chilled -= dt; this.fx.update(dt); this.props.update(dt);
+    if (!(dt > 0)) return; const { input } = ctx; if (!Number.isFinite(this.vel.x + this.vel.y + this.vel.z)) this.vel.set(0, 0, 0); // das allererste Bild kann rückwärts laufen (dt < 0)
+    this.free = !this.locked && ctx.playing && !ctx.ui.isOpen?.() && !ctx.cam?.photo; this.hitCd -= dt; this.stumble -= dt; this.since += dt; this.chilled -= dt; this.fx.update(dt); this.props.update(dt);
     if (this.mode === 'free') return;
     if (this.vehicle) return this._riding(dt);
     if (this.locked && !this.tumble && !this.climb) { if (this.last.distanceToSquared(this.pos) > 4e-4 || this.lastO.distanceToSquared(this.object3d.position) > 1e-6) { this.held = true; if (this.last.distanceToSquared(this.pos) <= 4e-4) this.off = true; } if (this.held) { this.vel.set(0, 0, 0); return; } }
@@ -76,7 +77,7 @@ export default {
     if ((this.scanS = (this.scanS ?? 0) + dt) > 1) { this.scanS = 0; const h = ctx.world.height(this.pos.x, this.pos.z); if (this.pos.y < h - 2.5) this._rescue(); else if (this.grounded && !this.platform && this.mode === 'foot' && !this.slide) { this.safe.copy(this.pos); } }
   },
   late(dt) {
-    if (this.mode === 'free') { if (dt) this.person.update?.(dt); return; }
+    if (!(dt > 0)) dt = 0; if (this.mode === 'free') { if (dt) this.person.update?.(dt); return; }
     if (this.platform && !this.vehicle) this._carry(dt); else this.pObj = null;
     if (this.vehicle) this._seated(dt); else if (!this.off) this._place(dt); this.chute.late(dt);
     if (dt) this.person.update?.(dt); this.last.copy(this.pos); this.lastO.copy(this.object3d.position); const vis = this.visible && !this.camHidden && !(this.vehicle && this.vehicle.hideDriver); if (this.object3d.visible !== vis) this.object3d.visible = vis;
@@ -114,7 +115,7 @@ export default {
     if (this.stumble > 0) sp *= .3; if (depth > .2) sp *= 1 - Math.min(.6, depth * .55);
     // Neigung: bergauf zäher, zu steil rutscht
     this.slide = false; const nr = this._normal(p.x, p.z, this.g); if (this.grounded && nr.y < .999) { const up = m > .1 ? -(nr.x * dx + nr.z * dz) / m / nr.y : 0; sp *= clamp(1 - up * .55, .4, 1.12); const lim = this.g?.kind === 'terrain' ? .7 : .6; if (nr.y < lim) { this.slide = true; const k = 13 * dt / Math.hypot(nr.x, nr.z); v.x += nr.x * k; v.z += nr.z * k; const q = v.x * nr.x + v.z * nr.z; if (q < 0) { const l = nr.x * nr.x + nr.z * nr.z; v.x -= q * nr.x / l; v.z -= q * nr.z / l; } } }
-    const k = m > .1 ? 1 / m : 0, tx = dx * k * sp, tz = dz * k * sp, ex = tx - v.x, ez = tz - v.z, el = Math.hypot(ex, ez), acc = (this.slide ? 5 : this.grounded ? sp ? sprint ? 24 : 30 : 32 : this.ballistic ? 3.5 : sp ? 12 : 1.2) * dt, f = el > acc ? acc / el : 1; v.x += ex * f; v.z += ez * f;
+    const k = m > .1 ? 1 / m : 0, tx = dx * k * sp, tz = dz * k * sp, ex = tx - v.x, ez = tz - v.z, el = Math.hypot(ex, ez), acc = (this.slide ? 5 : this.grounded ? sp ? sprint ? 24 : 30 : 32 : this.ballistic ? 3.5 : sp ? 12 : 1.2) * dt, f = el > acc && el > 1e-6 ? acc / el : 1; v.x += ex * f; v.z += ez * f;
     // Drehen
     if (this.slide && hv > 2) this.heading += wrap(Math.atan2(-v.x, -v.z) - this.heading) * (1 - Math.exp(-6 * dt)); else if (m > .1) { const d = wrap(Math.atan2(-dx, -dz) - this.heading), t = d * (1 - Math.exp(-(this.grounded ? hv > 5.5 ? 10 : 15 : 6) * dt)); this.heading = wrap(this.heading + t); this.lean = damp(this.lean, clamp(t / dt * hv * .004, -.12, .12), 9, dt); if (sprint && this.grounded && hv > 6 && Math.abs(d) > 2.2 && this.since > .35) { this.since = 0; this._dust(9, 1.6); audio.play('step-gravel', { pos: p, vol: .5, rate: .8 }); } } else { this.lean = damp(this.lean, 0, 9, dt); if (cam?.mode === 'first' && free) this.heading += wrap(a - this.heading) * (1 - Math.exp(-14 * dt)); }
     this.pitch = damp(this.pitch, this.grounded ? clamp((sprint ? -.05 : 0) + (sp < hv - 1.5 ? .09 : 0), -.1, .1) : 0, 8, dt);

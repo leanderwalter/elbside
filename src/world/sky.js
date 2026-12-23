@@ -18,11 +18,11 @@ function richtung(dek, t, out) { const sd = Math.sin(dek), cd = Math.cos(dek), c
 const F = [
   [-16, ['#121a30', .30], ['#1f2a42', .38], ['#36435c', .44], ['#42526f', .5], ['#ffffff', 0], ['#93a3c8', .11], ['#93a4cf', .5], ['#565d6c', .32]],
   [-10, ['#14213f', .38], ['#27375a', .48], ['#46536f', .58], ['#686b86', .74], ['#ffffff', 0], ['#93a3c8', .13], ['#93a6d4', .58], ['#575f70', .36]],
-  [-5, ['#1b3164', .55], ['#3c507f', .66], ['#7f7a94', .85], ['#e08a5e', 1.05], ['#ff6a30', 0], ['#c9707a', .5], ['#8ea0d8', .82], ['#655f6e', .42]],
-  [-1.5, ['#2b4d86', .72], ['#66789e', .85], ['#c39a92', 1.0], ['#ff9c58', 1.55], ['#ff7438', .1], ['#ff8a62', 1.15], ['#a3b1dc', .98], ['#80726f', .5]],
-  [2, ['#35609d', .86], ['#7f93b4', .98], ['#e0b697', 1.12], ['#ffb163', 1.9], ['#ff8748', 1.5], ['#ffae78', 1.9], ['#aebcdf', 1.1], ['#94826f', .62]],
-  [7, ['#3a70b4', .98], ['#86a6cb', 1.08], ['#e6cdb0', 1.2], ['#ffcf8f', 1.8], ['#ffad6c', 3.2], ['#ffd2a2', 2.5], ['#b4c8e8', 1.25], ['#a3937a', .8]],
-  [16, ['#3c79c4', 1.08], ['#86b0d9', 1.16], ['#d8d9d2', 1.25], ['#fff0cf', 1.65], ['#ffd2a0', 4.5], ['#ffeccf', 2.9], ['#bcd3f0', 1.42], ['#ab9f84', .98]],
+  [-5, ['#1b3164', .55], ['#3c507f', .66], ['#7f7a94', .85], ['#e08a5e', 1.05], ['#ff6a30', 0], ['#c9707a', .5], ['#8ea0d8', .9], ['#655f6e', .46]],
+  [-1.5, ['#2b4d86', .72], ['#66789e', .85], ['#c39a92', 1.0], ['#ff9c58', 1.55], ['#ff7438', .1], ['#ff8a62', 1.15], ['#a3b1dc', 1.2], ['#80726f', .62]],
+  [2, ['#35609d', .86], ['#7f93b4', .98], ['#e0b697', 1.12], ['#ffb163', 1.9], ['#ff8748', 1.5], ['#ffae78', 1.9], ['#aebcdf', 1.42], ['#94826f', .8]],
+  [7, ['#3a70b4', .98], ['#86a6cb', 1.08], ['#e6cdb0', 1.2], ['#ffcf8f', 1.8], ['#ffad6c', 3.2], ['#ffd2a2', 2.5], ['#b4c8e8', 1.5], ['#a3937a', .95]],
+  [16, ['#3c79c4', 1.08], ['#86b0d9', 1.16], ['#d8d9d2', 1.25], ['#fff0cf', 1.65], ['#ffd2a0', 4.5], ['#ffeccf', 2.9], ['#bcd3f0', 1.55], ['#ab9f84', .98]],
   [35, ['#3676c8', 1.12], ['#7cafe0', 1.2], ['#c6dae6', 1.28], ['#f1f0e2', 1.55], ['#ffe9c9', 5.0], ['#fff8ea', 3.2], ['#bfd8f5', 1.55], ['#aea78c', 1.08]],
   [62, ['#2f6ec2', 1.12], ['#73aae0', 1.2], ['#bfd8e8', 1.3], ['#e6eeea', 1.5], ['#fff2dc', 5.1], ['#ffffff', 3.3], ['#c2dbf7', 1.6], ['#b1ac92', 1.12]],
 ].map(([e, ...f]) => [e, ...f.map(([c, s]) => new THREE.Color(c).multiplyScalar(s))]);
@@ -32,7 +32,7 @@ const NAMEN = ['zen', 'mitte', 'rand', 'gegen', 'sonne', 'wolke', 'himmel', 'bod
 const WETTER = {
   clear: { cov: .36, dens: 1, cir: .55, dick: 1000, dunst: 1, sonne: 1, amb: 1, grau: 0, dunkel: 0, regen: 0, schnee: 0, wind: 2.6, boden: 0, ws: .55 },
   cloudy: { cov: .66, dens: 1.1, cir: .7, dick: 1500, dunst: 1.25, sonne: .72, amb: 1.04, grau: .3, dunkel: .12, regen: 0, schnee: 0, wind: 4.6, boden: 0, ws: .72 },
-  rain: { cov: 1.02, dens: .9, cir: 0, dick: 1700, dunst: 3.4, sonne: .13, amb: .88, grau: .86, dunkel: .42, regen: .75, schnee: 0, wind: 6, boden: .12, ws: 0 },
+  rain: { cov: 1.02, dens: .9, cir: 0, dick: 1700, dunst: 3.4, sonne: .16, amb: 1.0, grau: .86, dunkel: .36, regen: .75, schnee: 0, wind: 6, boden: .12, ws: 0 },
   storm: { cov: 1.12, dens: 1.5, cir: 0, dick: 2600, dunst: 4.2, sonne: .07, amb: .62, grau: .93, dunkel: .68, regen: 1, schnee: 0, wind: 13, boden: 0, ws: 0 },
   fog: { cov: .8, dens: .6, cir: 0, dick: 900, dunst: 42, sonne: .28, amb: 1.0, grau: .72, dunkel: .08, regen: 0, schnee: 0, wind: .8, boden: 1, ws: 0 },
   snow: { cov: 1.0, dens: .7, cir: 0, dick: 1400, dunst: 7, sonne: .16, amb: 1.12, grau: .85, dunkel: .04, regen: 0, schnee: .8, wind: 2.2, boden: 0, ws: 0 },
@@ -94,11 +94,13 @@ export default {
   },
   /** nach allen Bewegungen: Licht, Schatten, Wolken, Regen */
   late(dt, ctx) {
-    this._stand(false); this._licht(ctx.time.real ?? .016);
+    if (ctx.time.frame % 40 === 7) this._dichte(ctx); H.hStadt.value += ((this.stadt ?? 0) - H.hStadt.value) * Math.min(1, (ctx.time.real ?? 0) * 1.5); this._stand(false); this._licht(ctx.time.real ?? .016);
     this._wolken(); this.wolken.update(dt, this.wind.x * 1.6 + 4, this.wind.z * 1.6);
     this.regen.update(ctx.time.real ?? .016, dt, this.w.regen, this.w.schnee, this.wind.x, this.wind.z, this.hemi.color);
   },
 
+  /** wie dicht bebaut ist es hier? Hebt die gespiegelte Häuserkante an. */
+  _dichte(ctx) { const p = ctx.camera.position, w = ctx.world; if (!w?.near) return; let n = 0; for (const c of w.near(p.x, p.z, 45)) if (c.kind === 'building') n++; const y = p.y - w.height(p.x, p.z); this.stadt = klemm(n / 14) * klemm(1 - (y - 8) / 25); },
   _wolken() { const w = this.w; this.wolken.set(w.cov, w.dens, w.cir, w.dick, this.lichtEcht); },
   /** direkt vor dem Zeichnen (Kamera steht jetzt fest) */
   vorBild(ctx) {
@@ -129,7 +131,7 @@ export default {
     H.hA.value.set(glatt(-6, -12, el) * (1 - g), glatt(-1.2, .3, el) * (1 - g), glatt(2, -7, el) * (1 - g) * glatt(-.02, .1, this.moonDir.y), bl * 14); H.hDreh.value = this.hour * 15 * R;
     // geteiltes Feld: Nebel, Nässe, Wolkenschatten
     const L = this.lightDir, morgen = glatt(3.4, 5.2, this.hour) * (1 - glatt(7, 9.6, this.hour)) * (1 - g), abend = glatt(21, 23, this.hour) + (1 - glatt(2.5, 4, this.hour)), bod = Math.max(morgen * .0065, klemm(abend) * .0035 * (1 - g), w.boden * .01);
-    W.set([L.x, L.y, L.z, 1, k.rand.r, k.rand.g, k.rand.b, 1.8e-4 * w.dunst * (1 + .5 * morgen), k.gegen.r, k.gegen.g, k.gegen.b, mix(5, 2.2, g)]); const nb = lum(k.rand) * 1.02; c1.setRGB(nb, nb * 1.0, nb * 1.03).lerp(k.gegen, .3).multiplyScalar(this.night > .5 ? .8 : 1); W.set([c1.r, c1.g, c1.b, bod, 1.2, .32, 0, lum(this.sunColor)], 12);
+    W.set([L.x, L.y, L.z, 1, k.rand.r, k.rand.g, k.rand.b, 1.5e-4 * w.dunst * (1 + .5 * morgen), k.gegen.r, k.gegen.g, k.gegen.b, mix(5, 2.2, g)]); const nb = lum(k.rand) * 1.02; c1.setRGB(nb, nb * 1.0, nb * 1.03).lerp(k.gegen, .3).multiplyScalar(this.night > .5 ? .8 : 1); W.set([c1.r, c1.g, c1.b, bod, 1.2, .32, 0, lum(this.sunColor)], 12);
     W[20] = this.wet; W[21] = this.snow; W[22] = w.regen; W[23] = U.time.value % 3600; W[24] = w.ws * glatt(3, 14, el); W[25] = this.wolken?.off.x ?? 0; W[26] = this.wolken?.off.y ?? 0; W[27] = klemm(w.cov); W[28] = this.night; W[29] = bl; W[30] = this.wind.x; W[31] = this.wind.z;
     const { fog } = this.ctx.scene; fog.color.copy(k.rand); fog.near = 500 / w.dunst; fog.far = 9500 / w.dunst; this.ctx.renderer.setClearColor(k.rand, 1);
     U.night.value = this.night; U.wet.value = this.wet; U.snow.value = this.snow; U.rain.value = w.regen; U.wind.value.set(this.wind.x, this.wind.z); U.skyColor.value.copy(k.zen); U.horizonColor.value.copy(k.rand);

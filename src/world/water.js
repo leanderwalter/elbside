@@ -60,11 +60,11 @@ const WASSER_SPIEGEL = /* glsl */`
     radiance = mix(hor, uHimmel, smoothstep(0., .7, Rw.y));
   #endif
   #ifdef UFERSPIEGEL
-    vec2 rd = normalize(Rw.xz + 1e-4); float st = 0., ne = Rw.y/max(length(Rw.xz), .05); vec2 q = P; float d = fl.w*160.; if (art > 0) d = max(d, 7.);
-    for (int i = 0; i < 4; i++) { float s = max(d, 5.); st += s; q += rd*s; d = texture2D(uFluss, (q - WELT0)/G).w*160.; }
+    vec2 rd = normalize(Rw.xz + 1e-4); vec3 Rf = reflect(-zK, normalize(vec3(Nw.x*.55, 1., Nw.z*.55))); float st = 0., ne = max(Rf.y, .012)/max(length(Rf.xz), .05); vec2 q = P; float d = fl.w*160.; if (art > 0) d = max(d, 7.);
+    if (ne*d < 30.) { for (int i = 0; i < 4; i++) { float s = max(d, 5.); st += s; q += rd*s; d = texture2D(uFluss, (q - WELT0)/G).w*160.; }
     st += d; vec2 bz = q + rd*12.; float n = textureLod(uDetail, vec3(bz*.034, 8.), 0.).y, baum = texture2D(uFluss, (bz - WELT0)/G).z*22.*(.35 + 1.2*n) + .8;
     float um = 1. - smoothstep(.5, 1.25, ne*st/baum); um *= 1. - smoothstep(500., 1000., st);
-    if (um > .003) { vec3 uf = textureLod(uOrtho, (q + rd*14. - WELT0)/G, 3.).rgb; uf = tonung(uf)*vec3(.5, .56, .42); radiance = mix(radiance, uf*(irradiance*RECIPROCAL_PI + directionalLights0()*.16), um*.86); }
+    if (um > .003) { vec3 uf = textureLod(uOrtho, (q + rd*14. - WELT0)/G, 3.).rgb; uf = tonung(uf)*vec3(.5, .56, .42); radiance = mix(radiance, uf*(irradiance*RECIPROCAL_PI + directionalLights0()*.16), um*.8); } }
   #endif
 }
 `;

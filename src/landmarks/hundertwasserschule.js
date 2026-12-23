@@ -180,7 +180,7 @@ function treppenturm(b, x0, x1, za, zi, d, h, hT, hR) {
 /** Ziegelkegel als Stütze */
 function strebe(b, x, z, y0, y1, r0, r1) { b.dreh('scherben', x, z, [[r0 * 1.05, y0 - 1.6], [r0, y0], [(r0 + r1) * .5, (y0 + y1) / 2], [r1, y1], [0, y1 + .15]], 12, (j, i) => SCH[(i * 7 + j * 3) % 6], { flach: true }); b.kreis(x, z, r0 * .85, y0 - 2, y1); }
 /** Kuppel: blaue Kacheln, Goldrippen */
-function zwiebel(b, x, z, p, n) { b.dreh('kachel', x, z, p, n * 4, (j, i) => i % 4 === 0 ? null : ['#6fb0d8', '#5fa3d0', '#7bbbe0'][(j * 5 + i * 3) % 3]); b.dreh('gold', x, z, p.map(([r, y]) => [r * 1.02 + .02, y]), n * 4, (j, i) => i % 4 === 0 ? '#ffffff' : null); }
+function zwiebel(b, x, z, p, n) { const T = 2 * PI / n, g = T * .17; for (let i = 0; i < n; i++) { const a = i * T; b.dreh('kachel', x, z, p, 3, (j, k) => ['#5aa6da', '#4b98d2', '#68b2e2'][(j * 5 + k * 2 + i) % 3], { a0: a + g, a1: a + T }); b.dreh('gold', x, z, p, 1, '#ffffff', { a0: a, a1: a + g }); } }
 
 /** Schwarz-weißes Mosaik als Zeichnung: verbogene Felder, darin Fugen */
 function karo() {

@@ -52,8 +52,8 @@ export default {
     s.griff = { waehle: (i) => waehle(g, i), tupfe: (h) => tupfe(g, h), taste: (an) => druecke(g, an), nimm: (i) => nimm(g, i), farbe: (i) => wechsleFarbe(g, i) }; toene(ctx); maus(g);
     // Kamera: ruhiges Teleobjektiv, zieht sacht zur aktiven Presse
     s.fov = ctx.camera.fov; const c = ctx.canvas; s.stil = [c.style.cursor, c.style.touchAction]; c.style.touchAction = 'none';
-    g.camera((cam, dt) => { const r = Math.min(.05, dt || .016); s.camX = nah(s.camX, s.pressen[s.aktiv].x * .17, 5, r); s.wackel = Math.max(0, s.wackel - r * 1.6); s.nah = nah(s.nah, s.t > DAUER - 10 ? 1 : 0, 1.2, r); const asp = Math.max(1.15, cam.aspect), D = Math.max(6.6, 3.72 / (.2773 * asp)) * (1 - .035 * s.nah), w = s.wackel * s.wackel * .07, n = ctx.time.now + performance.now() * .001, a = .455;
-      cam.position.set(O.x + s.camX * 1.25 + Math.sin(n * 51) * w, O.y + 1.36 + Math.sin(a) * D + Math.sin(n * 43) * w, O.z - .45 + Math.cos(a) * D); cam.lookAt(O.x + s.camX, O.y + 1.36, O.z - .45); if (cam.fov !== 31) { cam.fov = 31; cam.updateProjectionMatrix(); } });
+    ctx.cam.override((cam, dt) => { const r = Math.min(.05, dt || .016); s.camX = nah(s.camX, s.pressen[s.aktiv].x * .17, 5, r); s.wackel = Math.max(0, s.wackel - r * 1.6); s.nah = nah(s.nah, s.t > DAUER - 10 ? 1 : 0, 1.2, r); const asp = Math.max(1.15, cam.aspect), D = Math.max(6.6, 3.72 / (.2773 * asp)) * (1 - .035 * s.nah), w = s.wackel * s.wackel * .07, n = ctx.time.now + performance.now() * .001, a = .455;
+      cam.position.set(O.x + s.camX * 1.25 + Math.sin(n * 51) * w, O.y + 1.36 + Math.sin(a) * D + Math.sin(n * 43) * w, O.z - .45 + Math.cos(a) * D); cam.lookAt(O.x + s.camX, O.y + 1.36, O.z - .45); if (cam.fov !== 31) { cam.fov = 31; cam.updateProjectionMatrix(); } }, { blend: 0 }); // harter Schnitt: die Werkstatt liegt unter dem Hof
     oeffne(g, 1, true); this.zeige(g, 0);
   },
 
@@ -82,7 +82,7 @@ export default {
     anzeige(g, dt);
   },
 
-  stop(g) { const s = g.s, { ctx } = g; ctx.time.scale = 1; ctx.audio.music(null); clearTimeout(s.lupe); if (s.fov) { ctx.camera.fov = s.fov; ctx.camera.updateProjectionMatrix(); } if (s.stil) [ctx.canvas.style.cursor, ctx.canvas.style.touchAction] = s.stil; s.knarz?.stop?.(); s.W?.weg(); },
+  stop(g) { const s = g.s, { ctx } = g; ctx.time.scale = 1; ctx.audio.music(null); clearTimeout(s.lupe); ctx.cam.override(null, { blend: 0 }); if (s.fov) { ctx.camera.fov = s.fov; ctx.camera.updateProjectionMatrix(); } if (s.stil) [ctx.canvas.style.cursor, ctx.canvas.style.touchAction] = s.stil; s.knarz?.stop?.(); s.W?.weg(); },
 };
 
 // --- Aufträge ---
@@ -118,7 +118,7 @@ function farbeDrauf(g, p, x, z, menge, r) {
 function tupfe(g, hoch) {
   const s = g.s, p = s.pressen[s.aktiv]; if (p.z !== 'farbe') { if (p.z !== 'fahren') { s.ballen.druck = .4; g.sound('hover', { vol: .5 }); } return; }
   if (hoch === s.letzterTupf) { g.sound('druck:tock'); if (++s.stur > 2) { tipp(g, 'wechsel', 'Immer abwechselnd: W, S, W, S.', 3); s.stur = 0; } return; } s.letzterTupf = hoch; s.stur = 0; const jetzt = s.t, tempo = klemm((jetzt - (s.tupfZeit ?? -1)) / .13, .35, 1); s.tupfZeit = jetzt;
-  const n = p.tupf = (p.tupf ?? 0) + 1, k = (n - 1) % 4, x = (hoch > 0 ? -1 : 1) * .24 + g.rnd(-.035, .035), z = -.48 + k * .32 + g.rnd(-.03, .03); for (const u of [x, -x]) farbeDrauf(g, p, u, z, .47 * tempo * g.rnd(.88, 1.1), .37); Object.assign(s.ballen, { fx: 0, fz: z, breit: .24, druck: 1, dreh: s.ballen.dreh + hoch * .6, zeit: .35 }); g.sound('druck:tupf', { rate: .9 + g.rnd() * .25, vol: .45 + tempo * .4 }); satt(g, p);
+  const n = p.tupf = (p.tupf ?? 0) + 1, k = (n - 1) % 4, x = (hoch > 0 ? -1 : 1) * .24 + g.rnd(-.035, .035), z = -.48 + k * .32 + g.rnd(-.03, .03); for (const u of [x, -x]) farbeDrauf(g, p, u, z, .43 * tempo * g.rnd(.88, 1.1), .37); Object.assign(s.ballen, { fx: 0, fz: z, breit: .24, druck: 1, dreh: s.ballen.dreh + hoch * .6, zeit: .35 }); g.sound('druck:tupf', { rate: .9 + g.rnd() * .25, vol: .45 + tempo * .4 }); satt(g, p);
 }
 function satt(g, p) { messe(p); const s = g.s; if (p.satt > .93 && !p.klang) { p.klang = true; g.sound('chime', { vol: .5 }); funken(g, p, 5); tipp(g, 'papier', 'Satt! Jetzt den Bogen: Leertaste, wenn er gerade liegt.', 4.5); } if (p.zuviel > .3 && !p.klecks) { p.klecks = true; pop(g, s.v.set(p.x, 1.15, .7), 'Klecks! Das reicht.', '#ffb38a', 20); } }
 /** Güte der Färbung: satt 0..1 (gleichmäßig genug), dichte (Mittel), zuviel */

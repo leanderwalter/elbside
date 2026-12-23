@@ -11,6 +11,8 @@ const T = (x) => esc(t(x)), clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp
 const set = (e, s) => { if (e._t !== s) { e._t = s; e.textContent = s; } };
 const css = (c) => c == null ? null : typeof c === 'number' ? '#' + c.toString(16).padStart(6, '0') : c.isColor ? '#' + c.getHexString() : c;
 export const geld = (n) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(n) + ' €';
+/** zieht einen Kasten auf die Breite seines umbrochenen Textes zusammen (text-wrap: balance lässt sonst Luft) */
+const schmal = (e, inhalt = e) => { e.style.width = ''; const r = document.createRange(); r.selectNodeContents(inhalt); const b = r.getBoundingClientRect().width, c = getComputedStyle(e); if (b) e.style.width = ((b + 2 + (e === inhalt ? 0 : parseFloat(c.paddingLeft) + parseFloat(c.paddingRight))) / parseFloat(c.fontSize)).toFixed(2) + 'em'; };
 const uhr = (h) => { const m = Math.floor(((h % 24 + 24) % 24) * 60); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 export const weit = (d) => d < 100 ? Math.round(d) + ' m' : d < 1000 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1).replace('.', ',') + ' km';
 const FOKUS = 'button:not([disabled]),[href],input,select,textarea,[tabindex]:not([tabindex="-1"])';
@@ -77,7 +79,7 @@ export default {
   subtitle(name, text, ms, o = {}) {
     text = t(text); this._sub?.ende(); if (!text) return Promise.resolve(); const n = name ? wer(name) : '', e = this.e.ut; ms ??= Math.max(1700, 1000 + text.length * 56);
     return new Promise((res) => { const s = this._sub = { text, t: 0, ms, n: 0, tempo: Math.max(38, text.length / (ms / 1000) * 1.7), ende: () => { if (this._sub !== s) return; this._sub = null; e.hidden = true; try { s.ton?.stop?.(); } catch { /* egal */ } res(); } };
-      const w = e.querySelector('.wer'); w.hidden = !n; w.textContent = n; s.a = e.querySelector('.tipp'); s.b = e.querySelector('.tipp-rest'); s.a.textContent = ''; s.b.textContent = text; e.hidden = this.ctx.settings.subtitles === false && !o.force; s.ton = this.stimme(name, text, { ms, ...o }); });
+      const w = e.querySelector('.wer'); w.hidden = !n; w.textContent = n; s.a = e.querySelector('.tipp'); s.b = e.querySelector('.tipp-rest'); s.a.textContent = ''; s.b.textContent = text; e.hidden = this.ctx.settings.subtitles === false && !o.force; schmal(e, s.b); s.ton = this.stimme(name, text, { ms, ...o }); });
   },
   prompt(id, text, o = {}) {
     let p = this._prompts.get(id); if (!text) { if (p) { p.e.remove(); this._prompts.delete(id); } return; }
@@ -90,7 +92,7 @@ export default {
   objective(text, o = {}) {
     const z = this.e.ziel, x = text && typeof text === 'object' && 'text' in text ? text : { text, ...o }, s = t(x.text), f = z.querySelector('.fort'); this.aufgabe = s || null;
     if (!s) { if (!z.hidden && !z.a) { z.a = z.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateX(-2em)' }], 220); z.a.onfinish = () => { z.a = null; if (!this.aufgabe) z.hidden = true; }; } z.s = ''; return; }
-    f.hidden = x.progress == null; if (x.progress != null) f.firstElementChild.style.width = clamp(x.progress, 0, 1) * 100 + '%'; if (z.s === s && !z.hidden) return; const neu = z.hidden; z.s = s; z.a?.cancel(); z.a = null; z.hidden = false; z.querySelector('b').textContent = s; z.querySelector('.kapital').textContent = t(x.title) || 'Aufgabe';
+    f.hidden = x.progress == null; if (x.progress != null) f.firstElementChild.style.width = clamp(x.progress, 0, 1) * 100 + '%'; if (z.s === s && !z.hidden) return; const neu = z.hidden; z.s = s; z.a?.cancel(); z.a = null; z.hidden = false; z.querySelector('b').textContent = s; schmal(z.querySelector('b')); z.querySelector('.kapital').textContent = t(x.title) || 'Aufgabe';
     z.animate(neu ? [{ opacity: 0, transform: 'translateX(-3em)' }, { opacity: 1, transform: 'none' }] : [{ transform: 'scale(1.05) rotate(-.8deg)' }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2,.9,.3,1.1)' }); z.querySelector('.siegel').animate([{ transform: 'scale(1.7) rotate(-20deg)', opacity: 0 }, { transform: 'scale(.94)', opacity: 1, offset: .7 }, { transform: 'none' }], 380);
   },
   hud(gruppe, zeilen) {
@@ -207,7 +209,7 @@ export default {
     this._teil('lage', () => this._lage(real)); if ((this._ortZeit = (this._ortZeit ?? 0) - real) < 0) { this._ortZeit = .4; this._teil('ort', () => this._ort()); }
     this._teil('karte', () => { this.kacheln.tick(); this.karte.frame(real); }); this._teil('tacho', () => this.tacho.frame(real)); this._teil('rand', () => this._stimmung());
   },
-  late() { if (this.e.hud.classList.contains('weg') || this._kino) return; this._teil('marken', () => this._marken()); this._teil('portrait', () => { if (this._gespraech) this.portrait.frame(this.real); }); },
+  late() { if (this._gespraech) this._teil('portrait', () => this.portrait.frame(this.real)); if (this.e.hud.classList.contains('weg') || this._kino) return; this._teil('marken', () => this._marken()); },
   _reden(real) {
     const s = this._sub, i = this.ctx.input; if (s) { s.t += real * 1000; const n = Math.min(s.text.length, Math.floor(s.t / 1000 * s.tempo)); if (n !== s.n) { s.n = n; s.a.textContent = s.text.slice(0, n); s.b.textContent = s.text.slice(n); } if (s.t >= s.ms) s.ende(); else if (s.t > 250 && (i.pressed('talk') || i.pressed('enter') && i.lastDevice !== 'gamepad')) { if (s.n < s.text.length) s.t = Math.max(s.t, s.text.length / s.tempo * 1000 + 1); else s.ende(); } }
     const g = this._gespraech; if (g && !g.fertig) { g.n += real * 52; const z = g.zeilen[g.i] ?? '', n = Math.floor(g.n); if (n >= z.length) g.voll(); else if (n !== g.k) { g.k = n; g.a.textContent = z.slice(0, n); g.b.textContent = z.slice(n); } }
@@ -230,7 +232,7 @@ export default {
     const rx = W / 2 - 4.4 * u, ry = H / 2 - 4.6 * u;
     for (const m of this.markers.values()) {
       const o = m.object3d?.position ?? m.pos ?? m; if (m.y == null && m.boden == null) m.boden = world.height(o.x, o.z) + 2.3; const y = m.object3d || m.pos ? o.y + (m.dy ?? 2.3) : m.y ?? m.boden, d = p ? Math.hypot(o.x - p.x, o.z - p.z) : 0; v.set(o.x, y, o.z).project(c); const hinten = v.z > 1; let x = v.x * W / 2, Y = -v.y * H / 2, rand = false; if (hinten) { x = -x; Y = Math.abs(Y) + H; }
-      if (hinten || Math.abs(x) > rx || Math.abs(Y) > ry) { rand = true; const k = 1 / Math.max(Math.hypot(x / rx, Y / ry), 1e-6); x *= k; Y *= k; }
+      if (hinten || Math.abs(x) > rx || Math.abs(Y) > ry) { rand = true; const r = Y > 0 ? ry - 5 * u : ry, k = 1 / Math.max(Math.hypot(x / rx, Y / r), 1e-6); x *= k; Y *= k; }
       const zeigen = !(m.max && d > m.max) && !(rand && (m.edge === false || d < 6)); if (m.an !== zeigen) { m.an = zeigen; m.e.style.display = zeigen ? '' : 'none'; } if (!zeigen) continue; if (m.rand !== rand) { m.rand = rand; m.e.classList.toggle('rand', rand); } if (rand) m.zg.style.transform = `rotate(${Math.atan2(x, -Y).toFixed(2)}rad)`; const nah = d < 7; if (m.nah !== nah) { m.nah = nah; m.e.classList.toggle('nah', nah && !rand); }
       m.e.style.transform = `translate3d(${(W / 2 + x).toFixed(1)}px,${(H / 2 + Y).toFixed(1)}px,0) scale(${rand ? .9 : clamp(1.05 - d / 900, .72, 1).toFixed(2)})`; set(m.fern, weit(d));
     }

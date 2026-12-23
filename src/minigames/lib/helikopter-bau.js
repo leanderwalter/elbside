@@ -10,16 +10,16 @@ export const ton = (h, d) => { C.set(h).offsetHSL(0, 0, d); return '#' + C.getHe
 
 export class Bau {
   constructor() { this.t = { matt: [], glanz: [], glas: [], licht: [] }; }
-  geo(g, c, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, art = 'matt') {
+  geo(g, c, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, art = 'matt', paare = 0) {
     if (g.index) { const n = g.toNonIndexed(); g.dispose(); g = n; } g.deleteAttribute('uv'); if (rx || ry || rz) g.applyMatrix4(M.makeRotationFromEuler(E.set(rx, ry, rz))); const f = typeof c === 'function', p = g.attributes.position, N = g.attributes.normal;
-    if (f) { // Farbe je Fläche in Körperkoordinaten (vor dem Verschieben), null = weglassen
-      const P = [], K = [], F = []; for (let i = 0; i < p.count; i += 3) { const h = c((p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3, N.getX(i), N.getY(i), N.getZ(i)); if (h == null) continue; const k = lin(h); for (let j = i; j < i + 3; j++) { P.push(p.getX(j), p.getY(j), p.getZ(j)); K.push(N.getX(j), N.getY(j), N.getZ(j)); F.push(...k); } }
+    if (f) { // Farbe je Fläche in Körperkoordinaten (vor dem Verschieben), null = weglassen; die ersten `paare` Vierecke bekommen eine gemeinsame Farbe (glatte Kanten)
+      const P = [], K = [], F = []; for (let i = 0, w = 3; i < p.count; i += w) { w = i / 3 < paare * 2 ? 6 : 3; const m = (f) => { let q = 0; for (let j = i; j < i + w; j++) q += f.call(p, j); return q / w; }, h = c(m(p.getX), m(p.getY), m(p.getZ), N.getX(i), N.getY(i), N.getZ(i)); if (h == null) continue; const k = lin(h); for (let j = i; j < i + w; j++) { P.push(p.getX(j), p.getY(j), p.getZ(j)); K.push(N.getX(j), N.getY(j), N.getZ(j)); F.push(...k); } }
       g.dispose(); g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(K, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(F, 3));
     } else { const k = lin(c), a = new Float32Array(p.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = k[0]; a[i + 1] = k[1]; a[i + 2] = k[2]; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); }
     if (x || y || z) g.translate(x, y, z); if (g.attributes.position.count) this.t[art].push(g); return this;
   }
   /** Kasten; y = Unterkante */
-  box(w, h, d, x, y, z, c, rx, ry, rz, art) { return this.geo(new THREE.BoxGeometry(w, h, d), c, x, y + h / 2, z, rx, ry, rz, art); }
+  box(w, h, d, x, y, z, c, rx, ry, rz, art, teile = 1) { return this.geo(new THREE.BoxGeometry(w, h, d, teile, teile, teile), c, x, y + h / 2, z, rx, ry, rz, art, 6 * teile * teile); }
   /** Zylinder oder Kegel (r1 oben); y = Unterkante */
   zyl(r0, r1, h, x, y, z, c, seg = 16, rx, ry, rz, art) { return this.geo(new THREE.CylinderGeometry(r1, r0, h, seg), c, x, y + h / 2, z, rx, ry, rz, art); }
   kugel(r, x, y, z, c, sx = 1, sy = 1, sz = 1, seg = 14, art) { return this.geo(new THREE.SphereGeometry(r, seg, Math.max(6, seg * .7 | 0)).scale(sx, sy, sz), c, x, y, z, 0, 0, 0, art); }
@@ -34,7 +34,7 @@ export class Bau {
     for (let i = 0; i <= n; i++) { const u = i / n * (R.length - 1), k = Math.min(R.length - 2, u | 0), t = u - k, q = [0, 1, 2, 3, 4].map((j) => cr((R[k - 1] ?? R[k])[j] ?? 2, R[k][j] ?? 2, R[k + 1][j] ?? 2, (R[k + 2] ?? R[k + 1])[j] ?? 2, t)); for (let s = 0; s < seg; s++) { const a = s / seg * 6.28318, f = o.falten ? o.falten(a, i / n) : 1; P.push(Math.max(.005, q[2]) / 2 * po(Math.cos(a), q[4]) * f, q[1] + Math.max(.005, q[3]) / 2 * po(Math.sin(a), q[4]) * f, q[0]); } }
     for (let i = 0; i < n; i++) for (let s = 0; s < seg; s++) { const a = i * seg + s, b = i * seg + (s + 1) % seg; I.push(a, b, a + seg, b, b + seg, a + seg); }
     for (const [r, dreh] of [[0, 1], [n, 0]]) { const m = P.length / 3; let x = 0, y = 0; for (let s = 0; s < seg; s++) { x += P[(r * seg + s) * 3] / seg; y += P[(r * seg + s) * 3 + 1] / seg; } P.push(x, y, P[r * seg * 3 + 2]); for (let s = 0; s < seg; s++) { const a = r * seg + s, b = r * seg + (s + 1) % seg; dreh ? I.push(m, b, a) : I.push(m, a, b); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return this.geo(g, c, o.x, o.y, o.z, o.rx, o.ry, o.rz, o.art);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return this.geo(g, c, o.x, o.y, o.z, o.rx, o.ry, o.rz, o.art, n * seg);
   }
   /** Fachwerkträger längs von a nach b, Kantenlänge s */
   traverse(ax, ay, az, bx, by, bz, s, c = '#b9bdc2') {

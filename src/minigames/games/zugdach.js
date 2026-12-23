@@ -45,7 +45,7 @@ export default {
   desc: { de: 'Der Lokführer hat sein Pausenbrot vergessen. Vorne. Du stehst hinten. Dazwischen: 23 Wagen, Schafe und ein Rotorblatt. Oberleitung ist heute abgeschaltet, nachmachen trotzdem streng verboten.' },
   how: [{ keys: 'A / D', de: 'Balance halten' }, { keys: 'W', de: 'Rennen (weiter springen)' }, { keys: 'Leertaste', de: 'Springen' }, { keys: 'S', de: 'Ducken, rutschen, festhalten' }],
   place: { x: 1206, z: -128, heading: 1.2 }, radius: 3,
-  score: { unit: { de: 'Punkte' }, better: 'high', medals: [900, 1500, 2000] }, hour: 17.2, weather: 'clear',
+  score: { unit: { de: 'Punkte' }, better: 'high', medals: [1500, 2400, 3100] }, hour: 17.2, weather: 'clear',
 
   async load(g) {
     const { ctx, s } = g, T = s.stoffe = stoffe(); s.tafel = tafel(); s.gold = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .25, metalness: .75, emissive: '#6b4300', emissiveIntensity: .55 });
@@ -143,7 +143,7 @@ function schritt(g, dt) {
   s.P = nP; s.u = nu; wagenSuche(s); w = s.w; sl = s.P - w.s0;
   // Sprung, Schwerkraft, Landung
   const kann = s.amBoden || s.luft < .11 && s.vy <= 0; if (s.puffer > 0 && kann && s.zust === 'lauf') { s.puffer = 0; s.vy = k === 'korn' ? 5.4 : 6.05; s.v = Math.max(s.v, k === 'korn' ? 4.6 : s.renn ? 7 : 5.8); s.amBoden = false; s.luft = 1; s.boden = null; s.rutsch = 0; g.sound('jump', { vol: .6 }); s.kette = 0; if (k === 'korn') wolke(g, 10, ['#efc65a', '#d9a93f']); }
-  boden(w, sl, s.u, s.y, s.amBoden ? .36 : s.vy > 0 ? -.02 : .06, AUS);
+  boden(w, sl, s.u, s.y, s.amBoden ? .36 : s.vy > 0 ? -.02 : .32, AUS);
   if (s.amBoden) { if (AUS.f && AUS.y > s.y - .42) { const nh = AUS.y; if (nh < s.y - .1 && AUS.f.k !== 'auto') { s.y = Math.max(nh, s.y - 5 * dt); } else s.y = daempf(s.y, nh, 26, dt); s.boden = AUS.f; s.vy = 0; s.luft = 0; if (AUS.f.k === 'schaf' && !s.tief) huepf(g, 0); } else { s.amBoden = false; s.luft = 0; s.vy = Math.min(0, s.vy); s.boden = null; } }
   else {
     s.luft += dt; const auf = s.vy > 0; let gr = auf ? s.haltJ || s.hopst ? 16.5 : 34 : 21; if (s.tief) gr = 34; const wind = aufwind(s, w, sl); if (wind) { gr -= wind; s.vy = Math.min(s.vy, 4.4); if (!s.wf) { s.wf = true; g.sound('whoosh', { vol: .6, rate: .8 }); s.rufe.ruf('Lüfter!', s.kopf); } } else s.wf = false; s.vy = Math.max(-15, s.vy - gr * dt); s.y += s.vy * dt; if (s.vy < 0) s.hopst = false;
@@ -186,12 +186,12 @@ function huepf(g, vv) {
 function balkenPruefen(g, dt, sicher) {
   const { s } = g, ws = s.heck + s.P; for (const b of s.balken) { const alt = b.q; b.q = b.s - ws; if (!(alt > 0 && b.q <= 0) || alt > 30 || s.ende) continue; g.sound('whoosh', { vol: .75, rate: 1.1 }); s.wucht.wackel(.12); if (sicher) continue;
     const kopf = s.y + (s.tief ? KOPF_TIEF : KOPF), voll = b.art === 'v', trifft = voll ? kopf > TIEF && s.y < 5.5 : (b.art === 'r' ? s.u > -.26 : s.u < .26) && s.y + (s.tief ? KOPF_TIEF : KOPF) > 3.86 && s.y < 4.7;
-    if (trifft && s.frei <= 0) { s.zust = 'bonk'; s.zt = 0; s.frei = 1.6; s.bonks++; s.vy = Math.min(s.vy, 0); g.sound('hit', { vol: 1 }); g.sound('clank', { vol: .7 }); s.wucht.wackel(.75); s.wucht.zeitlupe(.32, .3); verlier(g, 2, 'BONK!', true); satz(g, BONK[(s.bonks - 1) % BONK.length], 2.2); sterne(g); }
+    if (trifft && s.frei <= 0) { s.zust = 'bonk'; s.zt = 0; s.frei = 1.6; s.bonks++; s.vy = Math.min(s.vy, 0); g.sound('hit', { vol: 1 }); g.sound('clank', { vol: .7 }); s.wucht.wackel(.75); s.wucht.zeitlupe(.32, .3); verlier(g, 3, 'BONK!', true); satz(g, BONK[(s.bonks - 1) % BONK.length], 2.2); sterne(g); }
     else if (!trifft && (voll ? s.y + KOPF > TIEF && s.tief : Math.abs(s.u) < 1.3 && s.zust === 'lauf')) { const knapp = voll ? s.duckT < .42 : Math.abs(s.u) < .62, n = knapp ? 30 : 10; s.stil += n; s.rufe.ruf(knapp ? 'Haarscharf! +30' : '+10', s.kopf, { farbe: knapp ? '#ffd23e' : '#fff', gross: knapp }); wertung(g); } }
 }
 function sturz(g) {
   const { s } = g; let P = s.P + .2, w = wagenBei(s, P); const start = P; for (let i = 0; i < 240; i++, P += .15) { w = wagenBei2(s, P); const sl = P - w.s0, u = w.mitte ? w.mitte(sl) : 0; const a = boden(w, sl, u, 4.4, .1, AUS2); if (a.f && a.y > 3 && a.f.k !== 'tief' && !w.huerden.some((h) => Math.abs(h.s - sl) < .8)) break; }
-  const sl = P - w.s0; s.P = Math.max(start, P + .15); s.u = w.mitte ? w.mitte(sl) : 0; wagenSuche2(s); s.zielY = Math.max(3, boden(s.w, s.P - s.w.s0, s.u, 4.4, .1, AUS2).y); if (s.boden?.k === 'korn') s.zielY += 0; s.zust = 'sturz'; s.zt = 0; s.zd = 1.5; s.y = s.zielY - 1.25; s.vy = 0; s.drift = 0; s.stuerze++; s.frei = 2.4; g.sound('whoosh', { vol: .6, rate: 1.6 }); g.sound('crash', { vol: .35 }); s.wucht.wackel(.5); verlier(g, 1, 'Hoppla!'); satz(g, STURZ[(s.stuerze - 1) % STURZ.length], 2.2);
+  const sl = P - w.s0; s.P = Math.max(start, P + .15); s.u = w.mitte ? w.mitte(sl) : 0; wagenSuche2(s); s.zielY = Math.max(3, boden(s.w, s.P - s.w.s0, s.u, 4.4, .1, AUS2).y); if (s.boden?.k === 'korn') s.zielY += 0; s.zust = 'sturz'; s.zt = 0; s.zd = 1.5; s.y = s.zielY - 1.25; s.vy = 0; s.drift = 0; s.stuerze++; s.frei = 2.4; g.sound('whoosh', { vol: .6, rate: 1.6 }); g.sound('crash', { vol: .35 }); s.wucht.wackel(.5); verlier(g, 2, 'Hoppla!'); satz(g, STURZ[(s.stuerze - 1) % STURZ.length], 2.2);
 }
 const wagenBei2 = (s, P) => { let i = s.w.i; while (i < s.W.length - 1 && P > s.W[i].s0 + s.W[i].len + .7) i++; return s.W[i]; };
 function wagenSuche2(s) { s.w = wagenBei2(s, s.P); s.neuW = true; }

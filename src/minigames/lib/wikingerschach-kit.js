@@ -105,3 +105,9 @@ export function makeKit(g, extra = '') {
   })();
   return K;
 }
+/** meldet die Bewegung „unterhand" bei den Figuren an: play('unterhand', {sw: {a}}), a = Armwinkel in rad, - hinten, + vorn */
+export async function underhand() { const A = await import('../../life/people-anim.js').catch(() => null); if (A?.ANIM?.idle) A.ANIM.unterhand ??= { loop: 2, f(R, t, c) { swing(R, t, c, A); } }; }
+function swing(R, t, c, A) {
+  A.ANIM.idle.f(R, t, c); const a = c.o?.sw?.a ?? 0, f = clamp(a, -1.3, 1.5), l = clamp(-f, 0, 1), d = c.o?.tief ?? .06;
+  try { R.hips(0, -d - l * d * .8, -f * .05, -.16 - f * .06, 0, 0); R.foot(-1, .1, 0, -.26, 0, .1); R.foot(1, .12, 0, .17, -.15, .25); R.rot(1, -.1 + f * .06, -l * .12); R.rot(2, -.05 + f * .06, -l * .1); R.rot(4, .22); R.arm(1, .2, 1.33 - Math.cos(f) * .455, -Math.sin(f) * .455 - .02, .4, -.4, 1, 0, -1); R.hand(1, .8); R.arm(-1, .32, .98, .1 + f * .12, .8, -.4, .4); } catch { /* andere Fassung der Figuren */ }
+}

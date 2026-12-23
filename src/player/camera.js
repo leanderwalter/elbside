@@ -39,7 +39,7 @@ export default {
   },
   wish() {
     const p = this.ctx.player, v = p.vehicle, far = this.mode === 'far', sp = Math.min(60, v ? Math.abs(v.speed ?? 0) : Math.hypot(p.vel?.x ?? 0, p.vel?.z ?? 0)); if (!v) return ({ chute: 9.5, fall: 5.2, swim: 4.6 }[p.mode] ?? (p.tumble ? 4.6 : 3.7 + (p.sprinting ? .5 : 0))) * (far ? 1.9 : 1);
-    const l = v.dims.l, d = v.camRange ?? { bike: 4.4, moto: 4.6, boat: l * (l > 14 ? .85 : .95) + 5, plane: l * .9 + 6.5, heli: l * .8 + 7 }[v.kind] ?? (/ballon/.test(v.type) ? 24 : l * .95 + 2.4); return (d + sp * (v.kind === 'plane' ? .05 : .035)) * (far ? 1.75 : 1);
+    const l = v.dims.l, d = v.camRange ?? v.def?.cam?.[0] ?? { bike: 4.4, moto: 4.6, boat: l * (l > 14 ? .85 : .95) + 5, plane: l * .9 + 6.5, heli: l * .8 + 7 }[v.kind] ?? (/ballon/.test(v.type) ? 24 : l * .95 + 2.4); return (d + sp * (v.kind === 'plane' ? .05 : .035)) * (far ? 1.75 : 1);
   },
   basePitch(v) { return v.camPitch ?? { plane: .16, heli: .24, boat: v.dims.l > 14 ? .34 : .24, bike: .2, moto: .19, bus: .24, truck: .24 }[v.kind] ?? .2; },
 
@@ -54,7 +54,7 @@ export default {
   },
 
   late(dt) {
-    const ctx = this.ctx, { camera: c } = ctx; if (this.photo) return; const real = dt ? Math.min(.05, ctx.time.real) : 0; this.trauma = Math.max(0, this.trauma - real * 1.5);
+    const ctx = this.ctx, { camera: c } = ctx; if (this.photo) return; if (!(dt > 0)) dt = 0; const real = dt ? Math.max(0, Math.min(.05, ctx.time.real)) : 0; if (!Number.isFinite(this.f.x + this.f.y + this.f.z + this.len + this.dist + this.fov)) { this.fov = ctx.settings.fov; this.snap(true); } this.trauma = Math.max(0, this.trauma - real * 1.5);
     if (this.fn) { const r = this.raw; c.position.copy(r.p); c.quaternion.copy(r.q); if (c.fov !== r.fov) { c.fov = r.fov; c.updateProjectionMatrix(); } const n = c.near; if (n !== .15) { c.near = .15; c.updateProjectionMatrix(); } try { this.fn(c, dt); } catch (e) { console.error('[kamera]', e); this.override(null); return; } r.p.copy(c.position); r.q.copy(c.quaternion); r.fov = c.fov; ctx.player.camHidden = false; this.mix(c, real); this.quake(c, .6); return; }
     this.play(c, real, dt); this.mix(c, real);
   },

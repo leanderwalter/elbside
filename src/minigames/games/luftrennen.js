@@ -1,7 +1,7 @@
 // Luftrennen: mit dem Doppeldecker durch Luftkegel über der echten Stadt. Strecke, Flugmodell, Modelle, Anzeigen liegen in lib/luftrennen-*.js.
 import * as THREE from 'three';
 import { strecke, beiS, naechste, dreh, START } from '../lib/luftrennen-kurs.js';
-import { Flieger, Gegner, wind, durchflug, lotse, grund, klemm, lerp, naeher, stufe } from '../lib/luftrennen-flug.js';
+import { Flieger, Gegner, wind, durchflug, lotse, mensch, grund, klemm, lerp, naeher, stufe } from '../lib/luftrennen-flug.js';
 import { doppeldecker, flugzeugEnde, LACK } from '../lib/luftrennen-flugzeug.js';
 import { bauhof } from '../lib/luftrennen-bau.js';
 import { Wolke, fahrtwind, schattenfleck, leitpfeile } from '../lib/luftrennen-fx.js';
@@ -64,7 +64,7 @@ export default {
 
   update(g, dt) {
     const { ctx, input: I } = g, s = g.s, f = s.f, B = s.B; if (s.phase === 'ziel') { s.zielT += dt; if (s.zielT > 3.8) g.finish(s.end, { text: s.text }); return; }
-    s.t += dt; const inv = ctx.settings.invertY ? -1 : 1, st = s.auto != null ? lotse(f, B, { dt, tor: B.tore[s.i] }, s.auto, s.az ??= { n: 0, x: 0 }) : this.eingabe(I, inv); s.st = st;
+    s.t += dt; const inv = ctx.settings.invertY ? -1 : 1, st = s.auto != null ? (s.auto < 0 ? mensch : lotse)(f, B, { dt, t: s.t, tor: B.tore[s.i] }, Math.abs(s.auto), s.az ??= { n: 0, x: 0 }) : this.eingabe(I, inv); s.st = st;
     if (I.pressed('camera')) { s.sicht = (s.sicht + 1) % 3; g.sound('click', { vol: .4 }); }
     wind(B, f.s, s.t, s.W); const tor = B.tore[s.i], zielt = this.nadelnah(s) ? NADEL : tor, u = s.u ??= { frei: (k, x, y, z) => f.messer > .5 && x > 50 && x < 82 && Math.abs(z - NADEL.z) < 3.7 && y > 46 }; u.t = s.t; u.dt = dt; u.tor = zielt; u.wind = s.W; u.sog = this.sog(s);
     const ax = f.x, ay = f.y, az = f.z, voll = f.gas, war = f.lach, ev = f.update(dt, st, u); if (f.lach && !war) this.lachgas(g); if (!f.lach && war && f.gas <= .001) s.hud.leer();

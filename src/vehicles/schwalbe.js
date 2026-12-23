@@ -136,7 +136,7 @@ export class Schwalbe extends Zweirad {
       } else { this.durch = 0; if (gas < 0) { if (v > .3) { this.brT = min(1, (this.brT ?? 0) + h * 9); a -= min(D.bv, mu * G * .94) * -gas * this.brT; this.rueckT = .22; } else if ((this.rueckT = (this.rueckT ?? 0) - h) <= 0) a -= 2.6 * klemm((1.35 + v) * 3, 0, 1) * -gas; else v *= 1 - h * 20; } else this.brT = 0; }
       if (c.brake > 0) a -= klemm(v / h, -1, 1) * min(abs(v) / h, min(D.bv, mu * G * .92) * c.brake); if (hb) a -= sign(v) * min(av / h, mu * G * (gas > 0 ? .3 : .46));
       const rol = D.cr + (this.roll_ ?? .12) * .8 + (gas || !wer ? 0 : .32) + (wer ? 0 : 1.6) + this.water * 5; a -= klemm(v / h, -rol, rol); a -= T.cd * (boost ? .8 : 1) * (this.zubehoer?.windschild ? .95 : 1) * v * av;
-      let zug = -G * sin(hang); if (gas > .3 && v < 3 && hang > .12 && hang < .8) zug = max(zug, .55 - a); a += zug; v += a * h; // steile Stellen: mit den Füßen nachhelfen
+      let zug = -G * sin(hang) * (s.m ? .6 : 1); if (gas > .3 && v < 3 && hang > .12 && hang < .8) zug = max(zug, .55 - a); a += zug; v += a * h; // steile Stellen: mit den Füßen nachhelfen
       if (!gas && abs(v) < .3 && abs(hang) < .55) { v *= 1 - min(1, h * 12); u *= 1 - min(1, h * 12); if (abs(v) < .02) v = 0; }
       this._geh(v, u, fx, fz, rx, rz);
     } else { const k = exp(-T.cd * .5 * av * h); vel.x *= k; vel.z *= k; }

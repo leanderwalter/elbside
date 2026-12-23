@@ -91,3 +91,6 @@ export default {
 `g` siehe Klasse `Game` in `src/minigames/runner.js`: `g.add, g.collider, g.person, g.vehicle, g.ball, g.rapier, g.hud, g.score, g.timer, g.finish, g.fail, g.camera, g.free, g.marker, g.toast, g.html, g.sound, g.loop, g.tick, g.rnd, g.s, g.time, g.y(x,z)`. Der Spieler ist gesperrt, bis `g.free()`; mit Fahrzeug: `v = g.vehicle(...)`, `ctx.player.enter(v)`, `g.free()`.
 
 Güte: in 5 Sekunden verstanden, 40 bis 120 Sekunden lang, eine klare, steigende Spannung (Tempo, Kombo, Risiko gegen Ertrag), sofortiges Feedback (Ton, Partikel, Kamerawackler, Zahl, die hochspringt), ein eigener Wittenberg-Witz, Bronze für jeden, Gold nur mit Übung. Kein Weichzeichner von „Drücke Taste im Takt" ohne eigene Idee. Eigene liebevolle Kulisse am echten Ort, 1 bis 5 Figuren, die reagieren. Muss mit Tastatur/Maus und mit Gamepad-Aktionen (`g.input`) spielbar sein.
+
+### Nachtrag: geteilter Rechner
+Alle Testbrowser (auch eigene Playwright-Skripte) laufen jetzt durch eine gemeinsame Warteschlange mit vier Plätzen. Ein Browser wird nach fünf Minuten geschlossen. Also: mehrere Prüfungen in einem Seitenaufruf bündeln, kurze Läufe, reine Logik lieber in Node ohne Browser prüfen.

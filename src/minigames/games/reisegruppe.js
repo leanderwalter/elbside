@@ -46,7 +46,7 @@ export default {
   id: 'reisegruppe', cat: 'stadt', name: { de: 'Folgen Sie dem Schirm!' }, desc: { de: 'Der Bus steht im Halteverbot, du hast 100 Sekunden Altstadt. Jedes Foto bringt neue Leute. Gezählt wird, wer bei der Abfahrt noch hinter dir läuft.' },
   how: [{ keys: 'WASD', de: 'Richtung vorgeben, gelaufen wird von allein' }, { keys: 'Leertaste', de: 'Schirm hoch und pfeifen: Radler halten an, Verlorene kommen zurück' }, { keys: 'Shift', de: 'Rennen, solange die Puste reicht' }, { keys: 'Kreise', de: 'Drinbleiben, bis es klickt. Nicht durch die eigene Gruppe laufen!' }],
   place: { x: START.x, z: START.z, heading: START.h }, radius: 3, hour: 11, weather: 'clear',
-  score: { unit: { de: 'Touristen' }, label: { de: 'Gruppe' }, better: 'high', medals: [30, 55, 75] },
+  score: { unit: { de: 'Touristen' }, label: { de: 'Gruppe' }, better: 'high', medals: [35, 65, 90] },
 
   async load(g) {
     const { ctx, world } = g, s = g.s; ctx.player.setVisible?.(false); s.fov = ctx.camera.fov;
@@ -200,11 +200,11 @@ export default {
       if (weg) { this.pop(g, weg > 1 ? weg + '× Eis!' : 'Eis!', e.x, e.y + 3.6, e.z, 'eis'); g.sound('rg-eis', { vol: .7, pos: P1.set(e.x, e.y + 1, e.z) }); if (e.sag < 0) { e.sag = 14; g.toast({ de: pick(g, WITZ.eis) }); } } }
   },
 
-  abfahrt(g) { const s = g.s; s.ende = { t: 0, n: 0, ziel: s.kette.length }; for (const z of s.ziele) if (z) this.ab(g, z); g.ctx.audio.music(null); g.sound('horn', { vol: 1 }); g.sound('rg-tusch', { vol: .7 }); g.ctx.ui.banner({ de: 'Abfahrt!' }, { de: 'Bitte durchzählen.' }, { ms: 1800 }); s.guide.p.play('cheer'); s.langsam = 0; g.ctx.time.scale = 1; for (const l of s.kette) l.st = 'in'; },
+  abfahrt(g) { const s = g.s; s.ende = { t: 0, n: 0, ziel: s.kette.length }; for (const z of s.ziele) if (z) this.ab(g, z); g.ctx.audio.music(null); g.sound('horn', { vol: 1 }); g.sound('rg-tusch', { vol: .7 }); g.ctx.ui.banner({ de: 'Abfahrt!' }, { de: 'Bitte durchzählen.' }, { ms: 1800 }); s.guide.p.play('cheer'); s.langsam = 0; g.ctx.time.scale = 1; let r = 0; for (const l of s.leute) if ((l.st === 'lost' || l.st === 'band' || l.st === 'eis') && hyp(l.x - s.guide.x, l.z - s.guide.z) < 32) { l.st = 'join'; l.wo = null; s.kette.push(l); r++; } s.ende.ziel = s.kette.length; if (r) { this.pop(g, `+${r} plötzlich wieder da`, s.guide.x, s.guide.y + 4, s.guide.z, 'plus'); g.toast({ de: 'Wenn der Bus hupt, können plötzlich alle rennen.' }); } },
   /** durchzählen: einer nach dem anderen hüpft */
   finale(g, dt) {
-    const s = g.s, e = s.ende; e.t += dt; s.guide.v = 0; const n = Math.min(e.ziel, Math.floor(e.ziel * clamp((e.t - .5) / clamp(e.ziel * .045, .6, 2.6), 0, 1))); while (e.n < n) { const l = s.kette[e.n++]; l.hop = .45; if (e.n % (e.ziel > 40 ? 3 : 1) === 0) g.sound('coin', { vol: .3, rate: .8 + e.n / Math.max(20, e.ziel) * .9 }); }
-    g.hud('points', this.score.label, e.n); for (const l of s.kette) l.v = 0; this.zeichne(g, dt); if (e.t > 1.5 + clamp(e.ziel * .045, .6, 2.6)) { const b = e.ziel; if (b >= 60) g.sound('applause', { vol: .7 }); g.finish(b, { text: { de: b < 8 ? 'Das ist keine Reisegruppe, das ist ein Spaziergang.' : `${s.fotos} Fotos, ${s.schnitte ? s.schnitte + '-mal zerteilt' : 'nie zerteilt'}, längste Gruppe ${s.max}. Bolle hat den Strafzettel schon geschrieben.` } }); }
+    const s = g.s, e = s.ende; e.t += dt; s.guide.v = 0; this.gruppe(g, dt); const n = Math.min(e.ziel, Math.floor(e.ziel * clamp((e.t - .5) / clamp(e.ziel * .045, .6, 2.6), 0, 1))); while (e.n < n) { const l = s.kette[e.n++]; l.hop = .45; if (e.n % (e.ziel > 40 ? 3 : 1) === 0) g.sound('coin', { vol: .3, rate: .8 + e.n / Math.max(20, e.ziel) * .9 }); }
+    g.hud('points', this.score.label, e.n); for (const l of s.kette) if (l.st === 'in') l.v = 0; this.zeichne(g, dt); if (e.t > 1.5 + clamp(e.ziel * .045, .6, 2.6)) { const b = e.ziel; if (b >= 60) g.sound('applause', { vol: .7 }); g.finish(b, { text: { de: b < 8 ? 'Das ist keine Reisegruppe, das ist ein Spaziergang.' : `${s.fotos} Fotos, ${s.schnitte ? s.schnitte + '-mal zerteilt' : 'nie zerteilt'}, längste Gruppe ${s.max}. Bolle hat den Strafzettel schon geschrieben.` } }); }
   },
 
   /** alles in die Szene schreiben */

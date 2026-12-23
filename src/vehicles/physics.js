@@ -13,6 +13,7 @@
 // Lage: Ursprung = Bodenhöhe unter der Fahrzeugmitte, Blick nach -z. heading/pitch/roll = Euler YXZ; pitch > 0 = Nase hoch, roll > 0 = rechte Seite hoch (Neigung nach links).
 // Von außen setzen geht immer: v.pos, v.heading, v.vel verändern oder v.place(x, z, heading, y?). v.kinematic = true: Lage kommt nur von außen (Verkehr), ein harter Stoß macht das Fahrzeug wieder frei.
 import * as THREE from 'three';
+import { along, ribbon } from '../world/world.js';
 export const H = 1 / 120, G = 9.81;
 /** Haftung je Belag (1 = trockener Asphalt), Rollwiderstand in m/s², Unebenheit in m */
 export const GRIP = { asphalt: 1, bridge: 1, cobble: .87, paving: .95, solid: .95, platform: .95, gravel: .7, ballast: .62, grass: .64, pitch: .68, park: .66, garden: .64, meadow: .58, field: .55, forest: .58, sand: .52, water: .4 };
@@ -324,4 +325,14 @@ export class WheelVehicle extends Vehicle {
     if (P.brakeFor) { const need = 3 + Math.max(0, v) * .5 + v * v / 9, W = this.dims.w / 2 + .45, hl = this.dims.l / 2, cv = Math.tan(this.steerAngle) / this.wb / 2; let free = 1e9; const test = (q, r) => { const ex = q.x - x, ez = q.z - z, f = ex * F[0] + ez * F[1], s = Math.abs(ex * Rr[0] + ez * Rr[1] - cv * Math.min(f, 16) ** 2); if (f > hl * .5 && s < W + r && f - hl - r < free) free = f - hl - r; }; for (const o of others ?? []) if (o !== this && Math.abs(o.pos.y - this.pos.y) < 3) test(o.pos, Math.max(o.dims.w / 2, Math.abs((o.heading - this.heading) % Math.PI) > .5 && Math.abs((o.heading - this.heading) % Math.PI) < 2.6 ? o.dims.l * .42 : o.dims.w * .5)); for (const q of walkers ?? []) test(q, .5); if (free < need) vt = Math.min(vt, free < 2 ? 0 : Math.max(0, v * (free - 1.5) / need)); P.blocked = free < 3 ? (P.blocked ?? 0) + dt : 0; }
     const e = vt - v; if (vt < .3) { c.throttle = 0; c.brake = .9; } else if (e > 0) { c.brake = 0; c.throttle = clamp(e * .5 + .12, 0, .9); } else { c.throttle = 0; c.brake = e < -1 ? clamp(-e * .16, 0, 1) : 0; } c.handbrake = 0;
   }
+}
+
+/** Unsichtbare Auffahrten: Brückendecks liegen an den Enden teils bis 2 m über dem Gelände. Sanfte Rampe auf den anschließenden Wegen, damit jeder hinaufkommt (gilt für alle, weil als begehbarer Körper der Welt). */
+export function bridgeRamps(world) {
+  let n = 0; for (const e of world.roads.edges) if (e.br && e.y && e.c <= 9) for (const end of [0, 1]) {
+    const node = end ? e.b : e.a, k = end ? e.y.length - 1 : 0, x = e.p[k * 2], z = e.p[k * 2 + 1], step = e.y[k] - world.height(x, z); if (step < .2 || step > 4) continue;
+    for (const { e: q, dir } of world.roads.adj[node] ?? []) { if (q.br || q.tu || q === e) continue; const L = Math.min(q.len, clamp(step * 8, 4, 24)), p = []; let s = 0; const P = dir > 0 ? q.p : q.p.reduce((a, v, i) => (i % 2 ? a.unshift(q.p[i - 1], v) : 0, a), []);
+      for (let i = 0; i < P.length; i += 2) { if (i) { const l = Math.hypot(P[i] - P[i - 2], P[i + 1] - P[i - 1]); if (s + l >= L) { const t = (L - s) / l; p.push(P[i - 2] + (P[i] - P[i - 2]) * t, P[i - 1] + (P[i + 1] - P[i - 1]) * t); break; } s += l; } p.push(P[i], P[i + 1]); } if (p.length < 4) continue;
+      const hw = Math.max(e.w, q.w) / 2 + .9, line = { p }, top = (X, Z) => { const o = along(line, X, Z); if (o.d > hw + .05) return null; const t = clamp(1 - o.s / L, 0, 1); return world.height(X, Z) + step * t; }; world.addCollider({ type: 'poly', pts: ribbon(p, hw), y0: e.y[k] - step - 1, y1: e.y[k], top, walkable: true, kind: 'bridge', data: { ramp: true, e } }); n++; } }
+  return n;
 }

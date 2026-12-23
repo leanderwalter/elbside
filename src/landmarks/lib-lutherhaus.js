@@ -8,7 +8,7 @@ const C = new THREE.Color(), V2 = THREE.Vector2, TAU = Math.PI * 2;
 const W = { vertexColors: true, color: '#ffffff' }, L = { ...W, local: false };
 const STOFF = {
   putz: ['plaster', W], rau: ['plaster', { ...W, strength: 2.6, scale: 1.5 }], stein: ['concrete', { ...W, strength: .8 }], quader: ['sandstone', W], bruch: ['stone', W], dach: ['rooftile', W], schiefer: ['slate', W], ziegel: ['brick', W],
-  holz: ['wood', L], balken: ['darkwood', L], metall: ['metal', L], bronze: ['bronze', L], weiss: ['white', L], pflaster: ['cobble', W], platten: ['paving', W], laub: ['leaf', { ...W, side: THREE.DoubleSide }], erde: ['dirt', W], stoff: ['fabric', L], glas: ['darkglass', W], borke: ['bark', L],
+  holz: ['wood', L], balken: ['darkwood', L], metall: ['metal', L], bronze: ['bronze', L], weiss: ['white', L], pflaster: ['cobble', W], platten: ['paving', W], laub: ['leaf', { ...W, side: THREE.DoubleSide }], gras: ['grass', W], erde: ['dirt', W], stoff: ['fabric', L], glas: ['darkglass', W], borke: ['bark', L],
   innenputz: ['plaster', { ...W, dry: true }], innenziegel: ['brick', { ...W, dry: true }], innenholz: ['wood', { ...L, dry: true }], innenmetall: ['metal', { ...L, dry: true }], papier: ['white', { ...L, dry: true, side: THREE.DoubleSide }],
 };
 /** fester Zufall */
@@ -26,6 +26,8 @@ export class Flucht {
   vor(n, u0 = 0, u1 = this.l) { const a = this.p(u0, 0, n), b = this.p(u1, 0, n); return new Flucht(a[0], a[2], b[0], b[2]); }
   /** Rückseite derselben Wand (von innen gesehen), um d nach innen */
   innen(d = 0) { const a = this.p(this.l, 0, -d), b = this.p(0, 0, -d); return new Flucht(a[0], a[2], b[0], b[2]); }
+  /** Querwand bei u von n0 nach n1: n1 < n0 sichtbar von rechts (größeres u), n1 > n0 sichtbar von links */
+  quer(u, n0, n1) { const a = this.p(u, 0, n0), b = this.p(u, 0, n1); return new Flucht(a[0], a[2], b[0], b[2]); }
   /** Blickrichtung (heading) eines Betrachters, der auf die Wand schaut */
   get blick() { return Math.atan2(this.nx, this.nz); }
 }
@@ -41,6 +43,13 @@ export function umriss(o, n = 10) {
 /** Umriss um d nach außen versetzen (Gehrung) */
 export function versatz(p, d) {
   const n = p.length, out = []; for (let i = 0; i < n; i++) { const a = p[(i + n - 1) % n], b = p[i], c = p[(i + 1) % n]; let x1 = b[1] - a[1], y1 = a[0] - b[0], x2 = c[1] - b[1], y2 = b[0] - c[0]; const l1 = Math.hypot(x1, y1) || 1, l2 = Math.hypot(x2, y2) || 1; x1 /= l1; y1 /= l1; x2 /= l2; y2 /= l2; const k = d / Math.max(.35, 1 + x1 * x2 + y1 * y2); out.push([b[0] + (x1 + x2) * k, b[1] + (y1 + y2) * k]); } return out;
+}
+
+/** Bäume und Möbel der Welt anpassen, sobald die Systeme stehen. weg: [[x,z,r]] Bäume entfernen, neu: [{x,z,h,name}], kahl: [[x,z,r]] kein Gras, moebel: [[x,z,r]] Stadtmöbel weg. -> Funktion, je Bild aufrufen */
+export function garten(ctx, { weg = [], neu = [], kahl = [], moebel = [] }) {
+  let v = false, m = false; return () => { if (v && m) return; const V = ctx.vegetation, F = ctx.furniture;
+    if (!v && V && !V.stub && V.T && V.far && V.ground) { v = true; try { for (const q of weg) V.clear?.(...q); for (const q of kahl) V.ground.mask?.(...q); if (neu.length) V.plant?.(neu); } catch (e) { console.warn('[wahrzeichen] Pflanzen', e); } }
+    if (!m && F?.p?.masken) { m = true; try { for (const q of moebel) F.clear?.(...q); } catch (e) { console.warn('[wahrzeichen] Möbel', e); } } };
 }
 
 export class Bau {
@@ -114,6 +123,20 @@ export class Bau {
   /** Wand mit Öffnungen. kontur: [[u,y],…] oder [u0,u1,y0,y1] */
   wand(F, kontur, oe, f, k = 'putz') { const K = typeof kontur[0] === 'number' ? [[kontur[0], kontur[2]], [kontur[1], kontur[2]], [kontur[1], kontur[3]], [kontur[0], kontur[3]]] : kontur; this.tafel(k, F, K, oe.map((o) => this.oeffnung(F, o)), 0, f); }
 
+  /** gekuppeltes Fenster: zwei Flügel mit Steinpfosten; u = Mitte, w = Gesamtbreite */
+  doppel(u, y, w, h, o = {}) { const m = o.m ?? .16, b = (w - m) / 2; return [-1, 1].map((s) => ({ u: u + s * (b + m) / 2, y, w: b, h, g: m, ...o })); }
+  fallrohr(F, u, y0, y1, f = '#5a4a40', n = .12) { this.fein(() => { this.stab('metall', F.p(u, y0, n), F.p(u, y1, n), .055, f, 6); for (let y = y0 + 1.4; y < y1; y += 2.6) this.kasten('metall', F, u - .08, u + .08, y, y + .05, 0, n + .07, f, 'h'); this.kasten('metall', F, u - .12, u + .12, y1 - .02, y1 + .2, 0, n + .12, f, 'h'); }); }
+  /** Eckquader abwechselnd lang und kurz; seite 1 = wächst nach rechts, -1 nach links */
+  quaderEcke(F, u, seite, y0, y1, f, { h = .42, lang = .62, kurz = .38, n = .035, k = 'stein' } = {}) { const m = Math.round((y1 - y0) / h), q = (y1 - y0) / m; for (let i = 0; i < m; i++) { const w = i % 2 ? kurz : lang; this.kasten(k, F, seite > 0 ? u : u - w, seite > 0 ? u + w : u, y0 + q * i + .015, y0 + q * (i + 1) - .015, 0, n, this.ton(f, .94 + zufall(i * 3.3 + F.ax) * .12)); } }
+  /** Fläche, die nach unten (oder oben) zeigt, Reihenfolge egal */
+  platteWaagerecht(k, P, f, oben = false) { let y = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; y += (a[2] - b[2]) * (a[0] + b[0]); } if (y > 0 !== oben) P = P.slice().reverse(); this.flaeche(k, P, f); }
+  /** Begehbare Durchfahrt zwischen zwei gegenüberliegenden Wänden: Laibungen, Seitenwände, Decke, Boden. o, o2 = Bogenöffnungen (offen: true) in F und F2 */
+  durchgang(F, o, F2, o2, { br = o.w + .5, ho = o.h + .4, t = .5, k = 'innenputz', f = '#e8decb', boden = 'pflaster', fb = '#a09a90', ls = 'stein' } = {}) {
+    const D = Math.min(o.y, o2.y) + ho; for (const [A, q] of [[F, o], [F2, o2]]) { const U = umriss(q, q.seg ?? 12), yb = q.y - 1.2; this.mantel(ls, A, U, -t, q.p ?? 0, q.gf ?? f, { innen: true, offen: true }); const H = U.map((v) => v.slice()); H[0][1] = H[1][1] = yb + .05; this.tafel(k, A, [[q.u - br / 2, yb], [q.u + br / 2, yb], [q.u + br / 2, D], [q.u - br / 2, D]], [H], -t, f, -1); }
+    const P = (A, u) => A.p(u, D, -t), W = (a, b) => new Flucht(a[0], a[2], b[0], b[2]), l = P(F, o.u - br / 2), r = P(F, o.u + br / 2), l2 = P(F2, o2.u + br / 2), r2 = P(F2, o2.u - br / 2), y0 = Math.min(o.y, o2.y) - 1.2, L = W(l, l2), R = W(r2, r); this.tafel(k, L, [[0, y0], [L.l, y0], [L.l, D], [0, D]], [], 0, f); this.tafel(k, R, [[0, y0], [R.l, y0], [R.l, D], [0, D]], [], 0, f); this.platteWaagerecht(k, [l, r, r2, l2], f);
+    if (boden) { const a = F.p(o.u - br / 2, 0, .1), b = F.p(o.u + br / 2, 0, .1), c = F2.p(o2.u - br / 2, 0, .1), d = F2.p(o2.u + br / 2, 0, .1); this.boden(boden, [a[0], a[2], b[0], b[2], c[0], c[2], d[0], d[2]], fb); } return { L, R, D };
+  }
+
   // --- Leisten, Dächer ---
   /** Profil [[n,y],…] (von unten nach oben, n nach außen) entlang eines waagerechten Wegs [[x,z],…]; außen rechts der Laufrichtung */
   leiste(k, weg, y, prof, f, { zu = false, kappen = true } = {}) {
@@ -161,9 +184,9 @@ export class Bau {
 
   // --- Schrift ---
   /** Schriftfeld: Text auf Fläche w x h m, Mitte u, Unterkante y */
-  text(F, u, y, n, w, h, zeilen, { fg = '#2a2420', bg = null, font = '700', art = 'Georgia, serif', abstand = 1.15 } = {}) {
+  text(F, u, y, n, w, h, zeilen, { fg = '#2a2420', bg = null, font = '700', art = 'Georgia, serif', abstand = 1.15, hoch = false } = {}) {
     const s = this.schild ??= { c: document.createElement('canvas'), y: 0 }; if (!s.g) { s.c.width = 1024; s.c.height = 1024; s.g = s.c.getContext('2d'); } zeilen = [].concat(zeilen); const pw = Math.min(1020, Math.round(w * 200)), k = pw / w, ph = Math.max(12, Math.round(h * k)), g = s.g; if (s.x == null || s.x + pw > 1022) { s.x = 0; s.y += s.zh ?? 0; s.zh = 0; } if (s.y + ph > 1022) return; const X = s.x, Y = s.y; s.x += pw + 2; s.zh = Math.max(s.zh, ph + 2);
-    if (bg) { g.fillStyle = bg; g.fillRect(X, Y, pw, ph); } g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; const lh = ph / (zeilen.length + (bg ? .5 : 0)); g.font = `${font} 100px ${art}`; const mw = Math.max(...zeilen.map((t) => g.measureText(t).width)), fs = Math.min(lh / abstand, 100 * pw * (bg ? .9 : .98) / mw); g.font = `${font} ${fs}px ${art}`; zeilen.forEach((t, i) => g.fillText(t, X + pw / 2, Y + ph / 2 + (i - (zeilen.length - 1) / 2) * lh));
+    if (bg) { g.fillStyle = bg; g.fillRect(X, Y, pw, ph); } g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.save(); g.translate(X + pw / 2, Y + ph / 2); if (hoch) g.rotate(-Math.PI / 2); const [tw, th] = hoch ? [ph, pw] : [pw, ph], lh = th / (zeilen.length + (bg ? .5 : 0)); g.font = `${font} 100px ${art}`; const mw = Math.max(...zeilen.map((t) => g.measureText(t).width)), fs = Math.min(lh / abstand, 100 * tw * (bg ? .9 : .98) / mw); g.font = `${font} ${fs}px ${art}`; zeilen.forEach((t, i) => g.fillText(t, 0, (i - (zeilen.length - 1) / 2) * lh)); g.restore();
     this.fein(() => { const e = this.set('schrift'), o = e.p.length / 3; e.uv ??= []; for (const [a, b, c, d] of [[-w / 2, 0, X, Y + ph], [w / 2, 0, X + pw, Y + ph], [w / 2, h, X + pw, Y], [-w / 2, h, X, Y]]) { e.p.push(...F.p(u + a, y + b, n)); e.n.push(F.nx, 0, F.nz); e.c.push(1, 1, 1); e.uv.push(c / 1024, 1 - d / 1024); } e.i.push(o, o + 1, o + 2, o, o + 2, o + 3); });
   }
 

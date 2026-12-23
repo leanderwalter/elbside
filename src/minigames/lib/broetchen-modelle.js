@@ -38,7 +38,7 @@ export function stoffe(muell) {
   return {
     matt: m({ vertexColors: true, roughness: .86 }), glanz: m({ vertexColors: true, roughness: .32 }), metall: m({ vertexColors: true, roughness: .34, metalness: .8 }), doppel: m({ vertexColors: true, roughness: .8, side: THREE.DoubleSide }),
     glas: m({ color: '#dff1f2', roughness: .05, metalness: 0, transparent: true, opacity: .3, side: THREE.DoubleSide, depthWrite: false }),
-    limo: m({ color: '#f0b429', roughness: .15, transparent: true, opacity: .93, emissive: '#7a4a00', emissiveIntensity: .35 }), bier: m({ color: '#a4521a', roughness: .15, transparent: true, opacity: .96, emissive: '#4a1c00', emissiveIntensity: .4 }), schaum: m({ color: '#fff6e2', roughness: .95 }), boden: m({ color: '#cfe3e4', roughness: .1 }), strich: m({ color: '#c8342b', roughness: .5, emissive: '#c8342b', emissiveIntensity: .45 }),
+    limo: m({ color: '#f59d00', roughness: .2, emissive: '#c46a00', emissiveIntensity: .38 }), bier: m({ color: '#8a3c0c', roughness: .2, emissive: '#6a2600', emissiveIntensity: .35 }), schaum: m({ color: '#fff6e2', roughness: .95 }), boden: m({ color: '#8fb0b4', roughness: .1, transparent: true, opacity: .55 }), strich: m({ color: '#c8342b', roughness: .5, emissive: '#c8342b', emissiveIntensity: .45 }),
   };
 }
 
@@ -53,7 +53,7 @@ export function baueStand(M, muell) {
   for (let i = 0; i < 12; i++) k.box('matt', .235, .78, .02, -1.43 + i * .26, .62, -.438, i % 2 ? '#e9dcc0' : hell); k.box('matt', 3.14, .07, .04, 0, 1.06, -.445, '#b8453a'); k.box('matt', 3.14, .09, .04, 0, .17, -.445, '#23463a');
   for (let i = 0; i < 5; i++) k.rund('matt', 3.2, .05, .178, 0, TRESEN - .025, -.36 + i * .18, holz[i], .006); k.rund('matt', 3.2, .035, .3, 0, TRESEN - .09, -.58, '#c39560', .01);
   // Pfosten, Dach, Markise mit Bogenkante
-  for (const x of [-1.6, 1.6]) for (const z of [-.42, 1.7]) k.box('matt', .075, 2.75, .075, x, 1.37, z, gruen); k.box('matt', 3.42, .07, 2.4, 0, 2.86, .66, '#23463a'); k.box('matt', 3.3, .5, .05, 0, 2.62, 1.72, gruen); k.box('matt', 3.2, 1.5, .05, 0, .75, 1.72, gruen);
+  for (const x of [-1.6, 1.6]) for (const z of [-.42, 1.7]) k.box('matt', .075, 2.75, .075, x, 1.37, z, gruen); k.box('doppel', 3.42, .07, 2.4, 0, 2.86, .66, '#23463a'); k.box('doppel', 3.3, .5, .05, 0, 2.62, 1.72, gruen); k.box('matt', 3.2, 1.5, .05, 0, .75, 1.72, gruen);
   const n = 17, bw = 3.5 / n; for (let i = 0; i < n; i++) { const x = -1.75 + bw * (i + .5), f = i % 2 ? '#f3e8d2' : '#b8453a'; k.box('doppel', bw, .02, .82, x, 2.7, -.86, f, { r: [-.42, 0, 0] }); k.box('doppel', bw, .1, .02, x, 2.49, -1.23, f); k.add('doppel', new THREE.CylinderGeometry(bw / 2, bw / 2, .02, 14, 1, false, 0, Math.PI), f, { p: [x, 2.44, -1.23], r: [Math.PI / 2, Math.PI / 2, 0] }); }
   // Grill: Blechwanne, Rand, Rost, Ablage
   const gx = -.812, gw = .72, gz = 0, gd = .76; k.box('metall', gw, .02, gd, gx, TRESEN + .005, gz, '#2a2a2c'); for (const [w, d, x, z] of [[gw + .04, .03, gx, gz - gd / 2], [gw + .04, .03, gx, gz + gd / 2], [.03, gd, gx - gw / 2, gz], [.03, gd, gx + gw / 2, gz]]) k.rund('metall', w, .085, d, x, TRESEN + .035, z, '#4a4d50', .008);
@@ -84,7 +84,7 @@ export function baueStand(M, muell) {
   tafel(2.3, .34, bild(1380, 204, (c, w, h) => { c.fillStyle = '#2f5d4c'; c.fillRect(0, 0, w, h); c.strokeStyle = '#d8b45c'; c.lineWidth = 7; c.strokeRect(14, 14, w - 28, h - 28); c.fillStyle = '#f5ead0'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `800 118px ${SCHRIFT}`; c.fillText('KÄTHES ECK', w / 2, h / 2 + 2); c.font = `600 30px ${SCHRIFT}`; c.fillStyle = '#d8b45c'; c.fillText('seit', 170, h / 2 - 22); c.fillText('1971', 170, h / 2 + 18); c.fillText('Wurst', w - 170, h / 2 - 22); c.fillText('& Rat', w - 170, h / 2 + 18); }, muell), 0, .66, -.452, Math.PI);
   tafel(3.2, .3, bild(1280, 120, (c, w, h) => { c.fillStyle = '#23463a'; c.fillRect(0, 0, w, h); c.fillStyle = '#f5ead0'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 52px ${SCHRIFT}`; c.fillText('Bratwurst · Brause · Belehrung', w / 2, h / 2 + 2); }, muell), 0, 2.98, -.55, Math.PI);
   const kreide = (zeilen, w = 512, h = 384) => bild(w, h, (c) => { c.fillStyle = '#26302d'; c.fillRect(0, 0, w, h); c.strokeStyle = '#8a6238'; c.lineWidth = 22; c.strokeRect(0, 0, w, h); c.textAlign = 'center'; c.textBaseline = 'middle'; zeilen.forEach(([t, g, f], i) => { c.font = `${g}px ${KREIDE}`; c.fillStyle = f ?? '#eef0ea'; c.fillText(t, w / 2, h * (i + .75) / (zeilen.length + .5)); }); }, muell);
-  tafel(.3, .225, kreide([['KÄTHES REGELN', 48, '#ffd76a'], ['1. Reihenfolge ist Reihenfolge', 34], ['2. Zapfen bis zum Strich', 34], ['3. Der Schwan zahlt nie', 34]]), 1.36, TRESEN + .13, -.34, -.32, -.2);
+  tafel(.3, .225, kreide([['KÄTHES REGELN', 48, '#ffd76a'], ['1. Reihenfolge ist Reihenfolge', 34], ['2. Zapfen bis zum Strich', 34], ['3. Der Schwan zahlt nie', 34]]), -1.385, TRESEN + .125, -.33, .3, -.2);
   tafel(.62, .78, kreide([['HEUTE', 60, '#ffd76a'], ['Bratwurst', 50], ['MORGEN', 60, '#ffd76a'], ['Bratwurst', 50], ['Anschreiben nur', 38, '#f3b8a0'], ['an der Kirchentür', 38, '#f3b8a0']], 512, 644), 1.72, .62, -1.2, Math.PI + .25, .12);
   { const [x, z] = ORT.napf; tafel(.12, .032, bild(240, 64, (c, w, h) => { c.fillStyle = '#f5ead0'; c.fillRect(0, 0, w, h); c.fillStyle = '#23463a'; c.font = `800 46px ${SCHRIFT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('MARTIN', w / 2, h / 2 + 3); }, muell), x, TRESEN + .026, z + .097, 0, -.12); }
   for (const [id, t, f] of [['limo', 'BRAUSE', '#d99a1c'], ['bier', 'KUCKUCK', '#7b3a14']]) { const [x, z] = ORT[id]; tafel(.18, .064, bild(340, 120, (c, w, h) => { c.fillStyle = f; c.fillRect(0, 0, w, h); c.strokeStyle = '#fff3d6'; c.lineWidth = 7; c.strokeRect(6, 6, w - 12, h - 12); c.fillStyle = '#fff3d6'; c.font = `800 58px ${SCHRIFT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, w / 2, h / 2 + 4); }, muell), x, TRESEN + .335, z - .158, 0, -.3); }
@@ -109,14 +109,14 @@ export class Wuerste {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
         uniform float uT; varying vec4 vBr; varying vec3 vWp, vWn; float wBr;
         float wn(vec2 p) { return sin(p.x * 1.7 + sin(p.y * 1.3)) * sin(p.y * 1.9 + sin(p.x * 1.1)); }
-        vec3 wf(float b) { vec3 r = vec3(.79, .46, .36), h = vec3(.76, .37, .17), g = vec3(.60, .20, .042), d = vec3(.27, .066, .018), k = vec3(.016, .012, .01);
+        vec3 wf(float b) { vec3 r = vec3(.72, .42, .33), h = vec3(.60, .29, .13), g = vec3(.36, .115, .026), d = vec3(.13, .036, .013), k = vec3(.012, .01, .009);
           return b < .45 ? mix(r, h, b / .45) : b < .95 ? mix(h, g, (b - .45) / .5) : b < 1.4 ? mix(g, d, (b - .95) / .45) : mix(d, k, clamp((b - 1.4) / .4, 0., 1.)); }`)
         .replace('#include <color_fragment>', `#include <color_fragment>
         float wno = wn(vWp.xy * 85. + vBr.w * 20.) * .5 + wn(vWp.xz * 190. + vBr.w * 7.) * .3; float wsd = smoothstep(-.5, .5, vWn.y + wno * .25); wBr = mix(vBr.y, vBr.x, wsd); float wb = max(0., wBr + wno * .13 * smoothstep(.1, .8, wBr));
         vec3 wc = wf(wb); float st = smoothstep(.62, .9, sin((vWp.x + vWp.z * .55) * 165.)) * smoothstep(.35, .75, abs(vWn.y)) * smoothstep(.3, .85, wBr); wc *= mix(1., .3, st); diffuseColor.rgb = wc;`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(.55, .2, smoothstep(.4, 1., wBr)) + .6 * smoothstep(1.35, 1.8, wBr);')
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        totalEmissiveRadiance += vec3(.55, .1, .015) * vBr.z * (.75 + .25 * sin(uT * 9. + vBr.w * 30.)) * diffuseColor.rgb * 1.6; float em = smoothstep(1.45, 1.8, wBr) * smoothstep(.35, .8, wn(vWp.xz * 120. + uT * .7)); totalEmissiveRadiance += vec3(1.3, .28, .03) * em;`); };
+        float wu = smoothstep(-.15, .9, dot(normal, -normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz))); totalEmissiveRadiance += vec3(.8, .13, .015) * vBr.z * wu * (.75 + .25 * sin(uT * 9. + vBr.w * 30.)) * .55; float em = smoothstep(1.45, 1.8, wBr) * smoothstep(.35, .8, wn(vWp.xz * 120. + uT * .7)); totalEmissiveRadiance += vec3(1.3, .28, .03) * em;`); };
     const g = new THREE.CapsuleGeometry(WR, .185, 8, 18, 8); g.rotateZ(Math.PI / 2); const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), e = Math.max(0, Math.abs(x) - .112) * 7, w = 1 + .03 * Math.sin(x * 55) - e * .35; P.setXYZ(i, x + Math.sign(x) * e * .012, P.getY(i) * w, P.getZ(i) * w + x * x * 1.5 - .009); } g.computeVertexNormals();
     this.br = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); this.br.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aBr', this.br); this.o = new THREE.InstancedMesh(g, m, n); this.o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.o.castShadow = this.o.receiveShadow = true; this.o.frustumCulled = false; this.frei = [...Array(n).keys()]; X.makeScale(0, 0, 0); for (let i = 0; i < n; i++) this.o.setMatrixAt(i, X);
   }
@@ -134,7 +134,7 @@ export function backwaren(M, muell) {
   const zw = new Kit(), gu = new Kit(); for (let i = 0; i < 46; i++) { const x = -.1 + .2 * ((i * .618) % 1), z = -.03 + .06 * ((i * .7549) % 1), y = .006 + .008 * ((i * .37) % 1) - Math.abs(z) * .35; zw.add('matt', new THREE.TorusGeometry(.0085, .0028, 5, 8, 3.6), ['#a5601f', '#c9852f', '#8b4a17', '#dba24c'][i % 4], { p: [x, y, z], r: [1.2 + i % 3 * .3, i * 1.3, i * .7] }); }
   for (let i = 0; i < 5; i++) { const x = -.08 + i * .04, r = [.25 * (i % 2 ? 1 : -1), 0, .3]; gu.rohr('glanz', .027, .027, .006, x, .008, (i % 2 - .5) * .016, '#4f7a2a', { r }, 18); gu.rohr('glanz', .0225, .0225, .0074, x, .008, (i % 2 - .5) * .016, '#b4cc76', { r }, 18); }
   const mg = (k) => { const g = k.gruppe(M).children[0]; return g.geometry; }, S = new THREE.MeshStandardMaterial({ color: '#e0a918', roughness: .28 }), T = new THREE.MeshStandardMaterial({ color: '#b5200f', roughness: .25 }); muell.push(S, T);
-  const B = { oben: halb(true), unten: halb(false), senf: zick(.0062, .017, 0), ketchup: zick(.0066, .013, 2), zwiebel: mg(zw), gurke: mg(gu), glas: new THREE.CylinderGeometry(.05, .043, .2, 26, 1, true), boden: new THREE.CylinderGeometry(.043, .043, .014, 26), saft: new THREE.CylinderGeometry(.0475, .0415, 1, 24), schaum: new THREE.CylinderGeometry(.0475, .0475, 1, 24), ring: new THREE.TorusGeometry(.0495, .0022, 6, 32), strahl: new THREE.CylinderGeometry(.0055, .0045, 1, 10), M, S, T };
+  const B = { oben: halb(true), unten: halb(false), senf: zick(.0062, .017, 0), ketchup: zick(.0066, .013, 2), zwiebel: mg(zw), gurke: mg(gu), glas: new THREE.CylinderGeometry(.051, .047, .2, 28, 1, true), boden: new THREE.CylinderGeometry(.046, .046, .008, 28), saft: new THREE.CylinderGeometry(.0464, .0446, 1, 28), schaum: new THREE.CylinderGeometry(.0466, .046, 1, 28), ring: new THREE.TorusGeometry(.0508, .0024, 6, 36), strahl: new THREE.CylinderGeometry(.0055, .0045, 1, 10), M, S, T };
   B.saft.translate(0, .5, 0); B.schaum.translate(0, .5, 0); B.strahl.translate(0, -.5, 0); muell.push(...Object.values(B).filter((g) => g.isBufferGeometry)); return B;
 }
 
@@ -156,7 +156,7 @@ export class Semmel {
 /** Glas mit Eichstrich. stand 0..1.15 */
 export class Glas {
   constructor(B, art) {
-    this.o = new THREE.Group(); this.art = art; const m = (g, x) => new THREE.Mesh(g, x); this.g = m(B.glas, B.M.glas); this.g.position.y = .1; this.g.renderOrder = 4; const b = m(B.boden, B.M.boden); b.position.y = .007;
+    this.o = new THREE.Group(); this.art = art; const m = (g, x) => new THREE.Mesh(g, x); this.g = m(B.glas, B.M.glas); this.g.position.y = .1; this.g.renderOrder = 4; const b = m(B.boden, B.M.boden); b.position.y = .006;
     this.saft = m(B.saft, B.M[art]); this.saft.position.y = .012; this.saft.renderOrder = 2; this.schaum = m(B.schaum, B.M.schaum); this.strich = m(B.ring, B.M.strich); this.strich.rotation.x = Math.PI / 2; this.strich.position.y = .012 + STRICH * .185; this.strich.renderOrder = 5; this.o.add(this.g, b, this.saft, this.schaum, this.strich); this.g.castShadow = false; this.saft.castShadow = true; this.set(0, 0);
   }
   /** stand: Oberkante gesamt, schaum: Anteil davon */

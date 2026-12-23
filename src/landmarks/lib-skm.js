@@ -5,7 +5,8 @@ import { mat } from '../gfx/materials.js';
 
 const { ShapeUtils, Vector2, Vector3, Matrix4 } = THREE;
 const A = new Vector3(), B = new Vector3(), C = new Vector3(), D = new Vector3(), N = new Vector3(), U = new Vector3(), W = new Vector3();
-const M4 = new Matrix4(), PI = Math.PI;
+const M4 = new Matrix4(), PI = Math.PI, WEISS = [1, 1, 1], FARBEN = new Map(), F1 = new THREE.Color();
+const farbe = (h) => { let f = FARBEN.get(h); if (!f) { F1.set(h); FARBEN.set(h, f = [F1.r, F1.g, F1.b]); } return f; };
 
 export class Bau {
   constructor() { this.t = new Map(); this.m = new Matrix4(); }
@@ -15,14 +16,15 @@ export class Bau {
   mit(M, fn) { const alt = this.m.clone(); this.m.multiply(M); fn(this); this.m.copy(alt); return this; }
   /** Wandrahmen: x läuft von (ax,az) nach (bx,bz), z zeigt nach außen (Grundriss gegen den Uhrzeigersinn). fn(b, länge) */
   wandbei(ax, az, bx, bz, y, fn) { return this.bei(ax, y, az, Math.atan2(az - bz, bx - ax), () => fn(this, Math.hypot(bx - ax, bz - az))); }
-  _s(name) { let s = this.t.get(name); if (!s) this.t.set(name, s = { p: [], n: [], u: [], i: [] }); return s; }
+  /** Name mit Farbe je Ecke: 'putz#e0cfa6' landet im Netz 'putz' (Material braucht vertexColors) */
+  _s(name) { const k = name.indexOf('#'), n = k < 0 ? name : name.slice(0, k); let s = this.t.get(n); if (!s) this.t.set(n, s = { p: [], n: [], u: [], c: [], i: [] }); s.f = k < 0 ? WEISS : farbe(name.slice(k)); return s; }
 
   /** Drei- oder Viereck, Ecken gegen den Uhrzeigersinn von außen gesehen */
   dreieck(name, a, b, c, uv) { return this.viereck(name, a, b, c, null, uv); }
   viereck(name, a, b, c, d, uv) {
     const s = this._s(name), k = s.p.length / 3; A.fromArray(a).applyMatrix4(this.m); B.fromArray(b).applyMatrix4(this.m); C.fromArray(c).applyMatrix4(this.m);
     if (d) { D.fromArray(d).applyMatrix4(this.m); N.subVectors(C, A).cross(U.subVectors(D, B)); } else N.subVectors(B, A).cross(U.subVectors(C, A)); if (N.lengthSq() < 1e-12) return this; N.normalize();
-    for (const [q, j] of d ? [[A, 0], [B, 1], [C, 2], [D, 3]] : [[A, 0], [B, 1], [C, 2]]) { s.p.push(q.x, q.y, q.z); s.n.push(N.x, N.y, N.z); if (uv) s.u.push(uv[j][0], uv[j][1]); else s.u.push(0, 0); }
+    for (const [q, j] of d ? [[A, 0], [B, 1], [C, 2], [D, 3]] : [[A, 0], [B, 1], [C, 2]]) { s.p.push(q.x, q.y, q.z); s.n.push(N.x, N.y, N.z); if (uv) s.u.push(uv[j][0], uv[j][1]); else s.u.push(0, 0); s.c.push(...s.f); }
     s.i.push(k, k + 1, k + 2); if (d) s.i.push(k, k + 2, k + 3); return this;
   }
   /** ebene Fläche in der XY-Ebene (z fest), Normale +z, UV = Meter */
@@ -65,10 +67,10 @@ export class Bau {
   }
   /** glatte Fläche f(u,v) -> [x,y,z], u rechtsherum = gegen den Uhrzeigersinn von oben, v nach oben */
   haut(name, f, nu, nv, zu = false) {
-    const s = this._s(name), k0 = s.p.length / 3, P = [], e = 1e-3; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+    const s = this._s(name), k0 = s.p.length / 3, e = 1e-3; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
       const u = i / nu, v = j / nv, p = f(u, v); A.fromArray(p); const a = f(zu ? u + e : Math.min(1, u + e), v), b = f(zu ? u - e : Math.max(0, u - e), v), c = f(u, Math.min(1, v + .5 / nv)), d = f(u, Math.max(0, v - .5 / nv));
       U.set(a[0] - b[0], a[1] - b[1], a[2] - b[2]); W.set(c[0] - d[0], c[1] - d[1], c[2] - d[2]); N.crossVectors(U, W); if (N.lengthSq() < 1e-16) N.set(0, v > .5 ? 1 : -1, 0); N.normalize().transformDirection(this.m); A.applyMatrix4(this.m);
-      s.p.push(A.x, A.y, A.z); s.n.push(N.x, N.y, N.z); s.u.push(u, v); P.push(0); }
+      s.p.push(A.x, A.y, A.z); s.n.push(N.x, N.y, N.z); s.u.push(u, v); s.c.push(...s.f); }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = k0 + j * (nu + 1) + i, b = a + 1, c = b + nu + 1, d = a + nu + 1; s.i.push(a, b, c, a, c, d); }
     return this;
   }
@@ -92,7 +94,7 @@ export class Bau {
   /** Rippe entlang einer Raumlinie [[x,y,z], ...]: Breite b, Höhe h nach unten */
   rippe(name, pts, b, h) {
     const n = pts.length, Q = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], c = pts[Math.min(n - 1, i + 1)], dx = c[0] - a[0], dz = c[2] - a[2], l = Math.hypot(dx, dz) || 1, sx = -dz / l * b / 2, sz = dx / l * b / 2; return [[p[0] + sx, p[1], p[2] + sz], [p[0] - sx, p[1], p[2] - sz], [p[0] + sx * .55, p[1] - h, p[2] + sz * .55], [p[0] - sx * .55, p[1] - h, p[2] - sz * .55]]; });
-    for (let i = 0; i + 1 < n; i++) { const p = Q[i], q = Q[i + 1]; this.viereck(name, p[2], q[2], q[3], p[3]); this.viereck(name, p[0], q[0], q[2], p[2]); this.viereck(name, p[3], q[3], q[1], p[1]); } return this;
+    for (let i = 0; i + 1 < n; i++) { const p = Q[i], q = Q[i + 1]; this.viereck(name, p[3], q[3], q[2], p[2]); this.viereck(name, p[2], q[2], q[0], p[0]); this.viereck(name, p[1], q[1], q[3], p[3]); } return this;
   }
 
   // --- Wände und Fenster ---
@@ -125,7 +127,7 @@ export class Bau {
   /** Netze erzeugen. M: Name -> Material | { m, maxDist, flood, schatten:false, fern:false, nurEmpfang } */
   gruppe(M, name = '') {
     const g = new THREE.Group(); g.name = name; for (const [k, s] of this.t) {
-      if (!s.i.length) continue; const e = M[k] ?? mat('white'), o = e.isMaterial ? { m: e } : e, q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(s.p, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(s.n, 3)); if (o.m.map || o.m.emissiveMap || o.m.alphaMap || o.uv) q.setAttribute('uv', new THREE.Float32BufferAttribute(s.u, 2)); q.setIndex(s.i.length > 65535 * 3 || s.p.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(s.i, 1) : new THREE.Uint16BufferAttribute(s.i, 1)); q.computeBoundingSphere();
+      if (!s.i.length) continue; const e = M[k] ?? mat('white'), o = e.isMaterial ? { m: e } : e, q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(s.p, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(s.n, 3)); if (o.m.map || o.m.emissiveMap || o.m.alphaMap || o.uv) q.setAttribute('uv', new THREE.Float32BufferAttribute(s.u, 2)); if (o.m.vertexColors) q.setAttribute('color', new THREE.Float32BufferAttribute(s.c, 3)); q.setIndex(s.i.length > 65535 * 3 || s.p.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(s.i, 1) : new THREE.Uint16BufferAttribute(s.i, 1)); q.computeBoundingSphere();
       const m = new THREE.Mesh(q, o.m); m.name = name + ':' + k; m.matrixAutoUpdate = false; if (o.maxDist) m.userData.maxDist = o.maxDist; if (o.flood) m.userData.flood = o.flood; if (o.fern === false) m.userData.far = false; if (o.schatten === false) { m.castShadow = false; m.receiveShadow = true; m.userData.noShadow = true; } else { m.castShadow = true; m.receiveShadow = true; } if (o.ordnung) m.renderOrder = o.ordnung; g.add(m);
     } this.t.clear(); return g;
   }

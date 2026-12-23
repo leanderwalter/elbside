@@ -110,7 +110,7 @@ varying vec3 vW;
 ${BODEN_GLSL}
 vec3 fotoAn(vec2 P, vec2 gx, vec2 gy, float weich, float D){
   float f = max(1., weich/max(max(length(gx), length(gy)), 1e-4)); gx *= f; gy *= f; const vec2 G = vec2(10240., 7680.), M = vec2(2048., 1536.);
-  vec3 c = textureGrad(uOrtho, (P - WELT0)/G, gx/G, gy/G).rgb; vec2 e = M*.5 - abs(P); float w = smoothstep(0., 50., min(e.x, e.y))*(1. - smoothstep(900., 1700., D));
+  vec3 c = textureGrad(uOrtho, (P - WELT0)/G, gx/G, gy/G).rgb; vec2 e = M*.5 - abs(P); float w = smoothstep(0., 50., min(e.x, e.y))*(1. - smoothstep(900., 1700., D))*smoothstep(25., 60., D);
   if (w > 0.) c = mix(c, textureGrad(uMitte, P/M + .5, gx/M, gy/M).rgb, w); return tonung(c); }
 const mat2 DREH = mat2(.7986, .6018, -.6018, .7986);
 void lage(int k, vec2 P, vec2 gx, vec2 gy, vec3 foto, vec4 r0, vec4 r1, float fern, out vec3 c, out vec2 n, out float h){
@@ -145,7 +145,7 @@ if (nah > .003) {
   if (wb > .06) { vec3 cb; vec2 nb; float hb; lage(b, P, gx, gy, foto, r0, r1, fern, cb, nb, hb); float br = .13 + .5*smoothstep(25., 140., D), t = smoothstep(-br, br, (wb - wa) + (hb - ha)*.55 + .02); t *= smoothstep(.06, .2, wb); ca = mix(ca, cb, t); na = mix(na, nb, t); rau = mix(rau, uK[b].w, t); hart = mix(hart, step(.5, float(uK[b].x > 4.5)), t); }
   col = mix(foto, ca, nah); dn = na*nah; rau = mix(1., rau, nah); hart *= nah;
 }
-float mw = 1. - smoothstep(350., 1100., D); if (mw > 0.) { float r2 = textureGrad(uDetail, vec3(P.yx*.071 + .4, 8.), gx.yx*.071, gy.yx*.071).x; col *= 1. + ((r0.y - .5)*.32 + (r0.w - .5)*.16 + (r2 - .5)*.3)*smoothstep(8., 50., D)*mw*(1. - hart*.7); }
+float mw = 1. - smoothstep(350., 1100., D); if (mw > 0. && D > 8.) { float r2 = textureGrad(uDetail, vec3(P.yx*.071 + .4, 8.), gx.yx*.071, gy.yx*.071).x; col *= 1. + ((r0.y - .5)*.32 + (r0.w - .5)*.16 + (r2 - .5)*.3)*smoothstep(8., 50., D)*mw*(1. - hart*.7); }
 float hang = smoothstep(.035, .2, 1. - Ny)*(1. - hart); col *= mix(vec3(1.), vec3(1.04, .93, .78), hang*.7); col *= 1. - clamp(mulde, -.4, 1.)*.22;
 if (drin > .5) { float rd = ueber + (r0.y - .5)*.35; float ufer = 1. - smoothstep(.02, .5, rd); col = mix(col, mix(col, vec3(.13, .112, .072), .45), ufer); col *= mix(1., .62, ufer); rau = mix(rau, .55, ufer*(1. - smoothstep(-.1, .0, -ueber))*.8); dn *= 1. - .5*ufer; col *= mix(1., .55, smoothstep(0., -1.6, ueber)); }
 else if (ueber < .3) { col = foto*.8; rau = .25; }
@@ -268,18 +268,18 @@ export default {
   /* ---- Halme: Zellen von 5 m wandern mit der Kamera, ein Zeichenaufruf */
   _halme(THREE) {
     const { halme: M, ring: R } = this.guete, n = R * R * M, B = 9, pos = [], nor = [], idx = []; let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    for (let b = 0; b < B; b++) { const w = rnd() * 6.283, r = .02 + rnd() * .2, a = rnd() * 6.283, x = Math.cos(a) * r, z = Math.sin(a) * r, br = .0045 + rnd() * .003, k = .1 + rnd() * .3, hh = .45 + rnd() * .55, v = pos.length / 3; for (const [t, q] of [[0, 1], [0, -1], [1, 0]]) { pos.push(x + Math.cos(a) * k * t + Math.cos(w) * br * q, t * hh, z + Math.sin(a) * k * t + Math.sin(w) * br * q); nor.push(0, t, 0); } idx.push(v, v + 1, v + 2); }
+    for (let b = 0; b < B; b++) { const w = rnd() * 6.283, r = .02 + rnd() * .2, a = rnd() * 6.283, x = Math.cos(a) * r, z = Math.sin(a) * r, br = .0065 + rnd() * .0045, k = .1 + rnd() * .3, hh = .45 + rnd() * .55, v = pos.length / 3; for (const [t, q] of [[0, 1], [0, -1], [1, 0]]) { pos.push(x + Math.cos(a) * k * t + Math.cos(w) * br * q, t * hh, z + Math.sin(a) * k * t + Math.sin(w) * br * q); nor.push(0, t, 0); } idx.push(v, v + 1, v + 2); }
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); this.halmD = new THREE.InstancedBufferAttribute(new Float32Array(n * 4).fill(-9999), 4); this.halmD.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aI', this.halmD); g.instanceCount = n;
     const u = this.hu = { uZeit: { value: 0 }, uWind: { value: new THREE.Vector2(1, .4) }, uSpieler: { value: new THREE.Vector3() }, uHH: { value: KL.map((k) => k[10]) }, uWeit: { value: R * 2.5 - 2 } };
     const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     mat.onBeforeCompile = (q) => { Object.assign(q.uniforms, this.u, u); const kopf = 'varying vec3 vF;\n';
       q.vertexShader = q.vertexShader.replace('#include <common>', `#include <common>\n${kopf}attribute vec4 aI; uniform float uZeit, uHH[14], uWeit; uniform vec2 uWind; uniform vec3 uSpieler;\n${BODEN_GLSL}`)
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0., 1., 0.);')
-        .replace('#include <begin_vertex>', /* glsl */`int kl = int(floor(aI.w)); float hor = textureLod(uDetail, vec3(aI.xz*.043, 8.), 0.).z; float zu = fract(aI.w), D = distance(cameraPosition.xz, aI.xz), an = 1. - smoothstep(uWeit*.55, uWeit, D + zu*uWeit*.35); float t = normal.y, hh = uHH[clamp(kl, 0, 13)]*(.45 + 1.1*smoothstep(.3, .75, hor))*(.55 + .75*fract(zu*37.3))*an; if (aI.y < -500. || kl > 13) hh = 0.;
+        .replace('#include <begin_vertex>', /* glsl */`int kl = int(floor(aI.w)); float zu = fract(aI.w), D = distance(cameraPosition.xz, aI.xz), an = 1. - smoothstep(uWeit*.55, uWeit, D + zu*uWeit*.35); float t = normal.y, hh = uHH[clamp(kl, 0, 13)]*(.55 + .85*fract(zu*37.3))*an; if (hh > .004) hh *= .45 + 1.25*smoothstep(.3, .75, textureLod(uDetail, vec3(aI.xz*.043, 8.), 0.).z); if (aI.y < -500. || kl > 13) hh = 0.;
           float w = zu*6.2832*13., cw = cos(w), sw = sin(w); vec3 p = position; float sp = min(1., hh*7.); p.xz = mat2(cw, sw, -sw, cw)*p.xz*(sp*vec2(.7 + .5*zu)); p.xz *= mix(1., min(1., hh*3.2), t); p.y *= hh; vec3 transformed = p + aI.xyz;
           float bo = sin(dot(aI.xz, uWind)*.35 - uZeit*2.1)*.5 + .5, zi = sin(uZeit*5.3 + zu*40. + aI.x)*.25; transformed.xz += uWind*(bo + zi)*t*t*hh*.42; vec2 v = aI.xz - uSpieler.xz; float dr = max(0., 1. - length(v)/.75)*step(abs(uSpieler.y - aI.y), 1.); transformed.xz += normalize(v + 1e-3)*dr*t*hh*.9; transformed.y -= dr*t*hh*.7;
           if (hh < .004) transformed = vec3(0., -9999., 0.);
-          { const vec2 G = vec2(10240., 7680.); vec3 f = tonung(textureLod(uOrtho, (aI.xz - WELT0)/G, 2.6).rgb); vec4 a = textureLod(uDetail, vec3(aI.xz*.019, ${RAUSCH}.), 0.), b = textureLod(uDetail, vec3(aI.xz*.0041 + .3, ${RAUSCH}.), 0.); int k = clamp(kl, 0, 13); float vv = clamp(.5 + uM[k].w*((b.x - .5)*1.1 + (a.z - .5)*.8) + (fract(zu*91.7) - .5)*.7, 0., 1.); vF = mix(k == 2 ? mix(uA[13], uB[2], vv) : mix(uA[k], uB[k], vv), f, uK[k].z)*(.9 + .2*b.z)*mix(.62, 1.16 + .3*fract(zu*53.1), t); }`);
+          vF = vec3(0.); if (hh > .004) { const vec2 G = vec2(10240., 7680.); vec3 f = tonung(textureLod(uOrtho, (aI.xz - WELT0)/G, 2.6).rgb); vec4 a = textureLod(uDetail, vec3(aI.xz*.019, ${RAUSCH}.), 0.), b = textureLod(uDetail, vec3(aI.xz*.0041 + .3, ${RAUSCH}.), 0.); int k = clamp(kl, 0, 13); float vv = clamp(.5 + uM[k].w*((b.x - .5)*1.1 + (a.z - .5)*.8) + (fract(zu*91.7) - .5)*.7, 0., 1.); vF = mix(k == 2 ? mix(uA[13], uB[2], vv) : mix(uA[k], uB[k], vv), f, uK[k].z)*(.9 + .2*b.z)*mix(.62, 1.16 + .3*fract(zu*53.1), t); }`);
       q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\n' + kopf).replace('#include <map_fragment>', 'diffuseColor.rgb = vF;').replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;'); };
     const m = this.halme = new THREE.Mesh(g, mat); m.name = 'halme'; m.frustumCulled = false; m.receiveShadow = true; m.raycast = () => {}; this.ctx.scene.add(m);
     this.halmZ = new Array(R * R).fill(null); this.halmM = M; this.halmR = R; this.halmAlt = false;

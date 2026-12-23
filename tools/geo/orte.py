@@ -341,7 +341,7 @@ def main():
             if s: e["zufahrt"] = dict(x=r1(s[0]), z=r1(s[1]), kurs=s[2], strasse=s[3]["name"], c=s[3]["c"], abstand=round(s[4]))
         e.update(mehr); orte.append(e); return e
     for zeile in LISTE.strip().splitlines():
-        id, name, k, m, p = zeile.split("|"); p = tuple(map(float, p.split(","))); f = finden(O, m, p, 9000 if p == (0, 0) else 130)
+        id, name, k, m, p = zeile.split("|"); p = tuple(map(float, p.split(","))); f = finden(O, m, p, 9000 if p == (0, 0) else 400 if m.startswith("name=") else 130)
         if not f: print("nicht gefunden:", id, m); continue
         mehr = dict(flaeche=round(f[2])) if f[2] > 300 else {}
         if k == "anleger":                                             # Startpunkt für Boote: 12 m vom Ufer

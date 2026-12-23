@@ -1,0 +1,40 @@
+// Die Strecke des Elbwiesen-Trials als Daten: Linienzug, Kreise, Wippe, Hängebrücke, Fahnen (Startpunkte nach Sturz) und die Liste der Requisiten für die Grafik (simsontrial-bild.js).
+const PI = Math.PI;
+class Bauer {
+  constructor() { this.x = -16; this.y = 0; this.p = [[-16, 0, 'gras']]; this.kreise = []; this.wippen = []; this.bruecken = []; this.wasser = []; this.fahnen = []; this.dinge = []; }
+  zu(dx, dy, belag = 'erde') { this.p.at(-1)[2] = belag; this.x += dx; this.y += dy; this.p.push([this.x, this.y, belag]); return this; }
+  flach(l, belag = 'gras') { return this.zu(l, 0, belag); }
+  /** weiche Welle hoch und runter */
+  huegel(l, h, belag = 'erde') { const n = Math.max(8, Math.ceil(l / .3)), y = this.y; for (let i = 1; i <= n; i++) this.zu(l / n, y + h * (1 - Math.cos(i / n * 2 * PI)) / 2 - this.y, belag); return this; }
+  /** weicher Übergang von flach zu flach */
+  hang(l, dh, belag = 'erde') { const n = Math.max(6, Math.ceil(l / .3)), y = this.y; for (let i = 1; i <= n; i++) this.zu(l / n, y + dh * (1 - Math.cos(i / n * PI)) / 2 - this.y, belag); return this; }
+  /** Rampe, unten weich, oben Kante */
+  schanze(l, dh, belag = 'holz') { const n = Math.max(6, Math.ceil(l / .3)), y = this.y; for (let i = 1; i <= n; i++) { const t = i / n; this.zu(l / n, y + dh * t ** 1.55 - this.y, belag); } return this; }
+  gerade(l, dh, belag = 'erde') { return this.zu(l, dh, belag); }
+  kreis(x, y, r, art, belag) { this.kreise.push({ x, y, r, art, belag }); return this; }
+  ding(art, x, o = {}) { this.dinge.push({ art, x, y: this.y, ...o }); return this; }
+  fahne(name, spruch) { this.fahnen.push({ x: this.x, name, spruch }); return this; }
+}
+export function baueKurs() {
+  const b = new Bauer();
+  b.flach(16).fahne('Start', 'Gas mit Gefühl. Nein, mit mehr Gefühl.'); b.ding('start', 1.2).flach(9);
+  // 1 Einrollen
+  b.huegel(5, .4).huegel(5, .55).flach(2.5).kreis(b.x, b.y + .02, .17, 'stamm', 'holz').flach(4.2).kreis(b.x, b.y + .05, .2, 'stamm', 'holz').flach(4).huegel(9, 1.35).flach(3);
+  // 2 Reifen
+  b.fahne('Reifen', 'Vorderrad leicht machen: A und Gas.').flach(3.5); for (let i = 0; i < 4; i++) { b.kreis(b.x, b.y - .1, .32, 'reifen', 'reifen').flach(1.75); } b.flach(2.2); for (let i = 0; i < 5; i++) { b.kreis(b.x, b.y - .06 + (i === 2 ? .12 : 0), .36, 'reifen', 'reifen').flach(.74); } b.flach(4.5).kreis(b.x, b.y + .12, .34, 'reifen', 'reifen').kreis(b.x + .67, b.y + .12, .34, 'reifen', 'reifen').flach(6);
+  // 3 Treppe
+  b.fahne('Amtstreppe', 'Barrierefrei ist was anderes.').flach(3.5); { const x = b.x, y = b.y; for (let i = 0; i < 6; i++) { b.zu(0, .19, 'holz').zu(.62, 0, 'holz'); } b.ding('treppe', x, { y, n: 6, h: .19, t: .62 }); const px = b.x; b.zu(5.2, 0, 'holz'); b.ding('podest', px, { y, l: 5.2, h: 6 * .19 }); const qx = b.x; b.schanze(3.2, .55); b.ding('rampe', qx, { y, y0: 6 * .19, y1: 6 * .19 + .55, l: 3.2 }); b.zu(0, -.55 - 6 * .19, 'gras'); } b.flach(1.7).gerade(.02, .95, 'erde').gerade(3.4, -.95, 'erde').flach(7);
+  // 4 Wippe
+  b.fahne('Wippe', 'Drüber, warten, runter. In dieser Reihenfolge.').flach(6.5); { const x = b.x, h = .62, l = 2.7; b.wippen.push({ x, y: b.y + h, l, max: Math.asin((h - .02) / l) }); b.ding('wippe', x, { h, l }); } b.flach(6.4); { const r = .24, y = b.y + r - .04; b.kreis(b.x, y, r, 'stamm', 'holz').kreis(b.x + .5, y, r, 'stamm', 'holz').kreis(b.x + 1.0, y, r, 'stamm', 'holz').kreis(b.x + .25, y + .42, r, 'stamm', 'holz').kreis(b.x + .75, y + .42, r, 'stamm', 'holz').ding('stapel', b.x + .5); } b.flach(8);
+  // 5 Modder
+  b.fahne('Modderloch', 'Schwung holen. Hose egal.').flach(5).hang(2.6, -.75, 'erde'); { const x = b.x; b.flach(3.6, 'modder').kreis(b.x, b.y - .12, .3, 'stein', 'stein').flach(3.6, 'modder').huegel(2.4, .3, 'modder').flach(2.2, 'modder'); b.ding('modder', x, { l: b.x - x }); } b.hang(2.5, 1.15, 'erde').flach(7);
+  // 6 Trabis
+  b.fahne('Trabi-Parade', 'Drei Trabis, ein Sprung. Die Besitzer wissen Bescheid. Einer.').flach(9); { const x = b.x, y = b.y; b.schanze(4.6, 1.5); b.ding('rampe', x, { y, y0: 0, y1: 1.5, l: 4.6 }); b.zu(0, -.5, 'holz').zu(.28, 0, 'gras'); for (let i = 0; i < 3; i++) { b.ding('trabi', b.x + .8, { y, nr: i }); b.zu(.18, .1, 'blech').zu(.14, .4, 'blech').zu(.08, .04, 'blech').zu(.8, 0, 'blech').zu(.08, -.04, 'blech').zu(.14, -.4, 'blech').zu(.18, -.1, 'blech').zu(.16, 0, 'gras'); } const rx = b.x; b.zu(0, .45, 'holz').zu(5.4, -1.45, 'holz'); b.ding('rampe', rx, { y, y0: 1.45, y1: 0, l: 5.4 }); } b.flach(9);
+  // 7 Hängebrücke
+  b.fahne('Hängebrücke', 'Wackelt nur, wenn man drauf ist.').flach(4).hang(3.4, .9, 'erde').flach(1.2, 'holz'); { const x0 = b.x, y = b.y; b.zu(.15, -2.1, 'erde').zu(9.7, 0, 'erde').zu(.15, 2.1, 'erde'); b.bruecken.push({ x0, x1: b.x, y0: y, y1: y, n: 14, hang: .4 }); b.wasser.push({ x0: x0 + .1, x1: b.x - .1, y: y - 1.15 }); b.ding('bruecke', x0, { l: b.x - x0, y, wasser: y - 1.15 }); } b.flach(1.2, 'holz').hang(3.6, -.9, 'erde').flach(6.5);
+  // 8 Strohballen
+  b.fahne('Strohballen', 'Bitte nicht rauchen. Du auch nicht, Simson.').flach(4.5); { const x = b.x, y = b.y; for (const [h, l] of [[.42, 2.1], [.46, 2.1], [.5, 4.2], [.46, 2.4]]) { b.zu(.07, h - .1, 'stroh').zu(.1, .1, 'stroh').zu(l, 0, 'stroh'); } b.ding('stroh', x, { y, stufen: [[.42, 2.27], [.46, 2.27], [.5, 4.37], [.46, 2.57]] }); b.zu(.12, -.12, 'stroh').zu(.04, -.75, 'stroh').zu(5.2, -.97, 'erde'); } b.flach(7.5);
+  // 9 Finale
+  b.fahne('Finale', 'Käthe schaut zu. Mach was draus.').flach(3); for (let i = 0; i < 4; i++) b.huegel(3.6, .55 + i * .07); b.flach(4.5); b.hang(5.6, 2.9, 'erde').flach(1.8, 'erde'); { const x = b.x, y = b.y; b.schanze(3, .7); b.ding('rampe', x, { y: y - 2.9, y0: 2.9, y1: 3.6, l: 3 }); } b.zu(0, -1.2, 'erde').zu(1.2, -.25, 'erde').zu(7.2, -2.15, 'erde').hang(1, 0); b.flach(7); b.ziel = b.x; b.ding('ziel', b.x); b.flach(22);
+  return { punkte: b.p, kreise: b.kreise, wippen: b.wippen, bruecken: b.bruecken, wasser: b.wasser, fahnen: b.fahnen, dinge: b.dinge, ziel: b.ziel };
+}

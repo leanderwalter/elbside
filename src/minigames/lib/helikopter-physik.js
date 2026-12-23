@@ -30,7 +30,7 @@ export class Kran {
   }
   #heli(h, e) {
     const m = this.last && !this.last.boden ? this.last.m : 0, k = Math.min(1, h * (m ? 4.2 : 6)); this.ix += (e.x - this.ix) * k; this.iy += (e.y - this.iy) * k; this.iu += (e.up - this.iu) * Math.min(1, h * 7);
-    const s = Math.sin(this.h), c = Math.cos(this.h), vf = -this.vx * s - this.vz * c, vr = this.vx * c - this.vz * s, fahrt = st(vf, 7, 17), wende = Math.max(fahrt, .75 * (e.weit ?? 0) * cl(1 + vf / 4, 0, 1)), A = 9.5 - 6.4 * m, Q = A + 3 * fahrt, vm = 36 - 9 * m; this.vf = vf; this.vr = vr;
+    const s = Math.sin(this.h), c = Math.cos(this.h), vf = -this.vx * s - this.vz * c, vr = this.vx * c - this.vz * s, fahrt = st(vf, 7, 17), wende = Math.max(fahrt, .75 * (e.weit ?? 0) * cl(1 + vf / 4, 0, 1)), A = 9.5 - 7.1 * m, Q = A + 3 * fahrt, vm = 36 - 9 * m; this.vf = vf; this.vr = vr;
     const tf = this.iy > 0 ? this.iy * vm : this.iy * 11, tr = this.ix * 10 * (1 - .8 * wende), a1 = cl((tf - vf) * 1.3, -A, A), a2 = cl((tr - vr) * 1.7, -Q, Q), q = Math.min(1, Q / (Math.hypot(a1, a2) || 1)), af = a1 * q, ar = a2 * q; // Schub zusammen begrenzt
     const ty = -e.yaw * (1.15 - .5 * fahrt) - this.ix * wende * Math.min(.85, (3 + A) / Math.max(6, vf)); this.yr += (ty - this.yr) * Math.min(1, h * 4.5); this.h = wrap(this.h + this.yr * h);
     this.ax = -af * s + ar * c + this.wind.bx * .22; this.az = -af * c - ar * s + this.wind.bz * .22; this.vx += this.ax * h; this.vz += this.az * h;

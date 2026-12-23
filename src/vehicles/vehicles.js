@@ -10,7 +10,7 @@
 // Ereignisse: vehicle:crash {v, force (m/s Tempoänderung), x, y, z, collider, other}, vehicle:horn {v, x, z}, vehicle:radio {v}, vehicle:siren {v, on}, vehicle:sunk {v}, vehicle:knocked {v}, vehicle:rescue {v}, vehicle:land {v, air}
 // Kollisionskörper der Welt dürfen onHit(v, kraft, {x,z,nx,nz}) haben (am Körper oder in data): true = umgefahren, das Auto fährt weiter.
 import * as THREE from 'three';
-import { Vehicle, WheelVehicle, collidePair, H, LOOSE } from './physics.js';
+import { Vehicle, WheelVehicle, collidePair, bridgeRamps, H, LOOSE } from './physics.js';
 import { CarRenderer, ENV, paintOf, staticModel, partMesh } from './car-models.js';
 import { Effects } from './effects.js';
 import { Parking } from './parking.js';
@@ -22,7 +22,7 @@ const DUST = { gravel: '#b9ab90', ballast: '#a59d90', grass: '#a59b72', meadow: 
 export default {
   id: 'vehicles', list: [], types: {}, Vehicle, WheelVehicle, own: null,
   async init(ctx) {
-    this.ctx = ctx; this.acc = 0; this.active = []; this.pairs = []; this.fx = new Effects(ctx); this.render = new CarRenderer(ctx); this.parking = new Parking(ctx, this); this.engines = new Map(); this.focus = new THREE.Vector3();
+    this.ctx = ctx; this.acc = 0; this.active = []; this.pairs = []; this.fx = new Effects(ctx); this.render = new CarRenderer(ctx); this.parking = new Parking(ctx, this); this.engines = new Map(); this.focus = new THREE.Vector3(); this.ramps = bridgeRamps(ctx.world);
     // Scheinwerfer des Spielerautos: ein echtes Licht, immer in der Szene (sonst würden alle Materialien neu gebaut)
     const s = this.spot = new THREE.SpotLight('#fff0d2', 0, 75, .52, .65, 1.1); s.target.position.set(0, 0, -1); ctx.scene.add(s, s.target);
     await Promise.all(Object.entries(files).map(async ([p, f]) => { try { const d = (await f()).default; if (typeof d === 'function') await d(ctx, this); } catch (e) { console.error('[fahrzeug]', p, e); } }));

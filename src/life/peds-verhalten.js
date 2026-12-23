@@ -51,10 +51,10 @@ export class Verhalten {
   // --- Beschäftigungen ---
   /** im Vorbeigehen: Schaufenster, Bank, Denkmal, Bekannte */
   gelegenheit(p, dt) {
-    if ((p.pause = (p.pause ?? 4) - dt) > 0) return; p.pause = 1.2; const { rnd, orte } = this.p; if (p.dinge.rad || p.art === 'sport' || p.eile) return; const { x, z } = p.pos;
-    for (const o of orte.nah(x, z, 7)) { if (o.besetzt && o.besetzt.aktiv) continue; const w = o.k === 'bank' ? (p.alter > 60 ? .2 : .07) * (this.p.nass ? 0 : 1) : o.k === 'blick' ? (p.art === 'tourist' ? .5 : .03) : .13; if (rnd() < w) return this.hin(p, o); }
+    if ((p.pause = (p.pause ?? 4) - dt) > 0) return; p.pause = 1; const { rnd, orte } = this.p; if (p.dinge.rad || p.art === 'sport' || p.eile) return; const { x, z } = p.pos;
+    for (const o of orte.nah(x, z, 7)) { if (o.besetzt && o.besetzt.aktiv) continue; const w = o.k === 'bank' ? (p.alter > 60 ? .5 : .2) * (this.p.nass ? 0 : 1) : o.k === 'blick' ? (p.art === 'tourist' ? .6 : .08) : .26; if (rnd() < w) return this.hin(p, o); }
     if (rnd() < .035 && !p.dinge.hund) return this.beginne(p, rnd() < .6 ? 'handy' : 'gucken', 3 + rnd() * 6);
-    if (rnd() < .3) for (const q of this.p.list) if (q !== p && !q.fuehrer && !q.gruppe && q.zustand === 'geh' && !q.dinge.rad && q.art !== 'sport' && q.kante && Math.abs(q.pos.x - x) < 3 && Math.abs(q.pos.z - z) < 3 && Math.cos(q.h - p.h) < -.3 && rnd() < .22) return this.plausch(p, q);
+    if (rnd() < .75) for (const q of this.p.list) if (q !== p && !q.fuehrer && !q.gruppe && q.zustand === 'geh' && !q.dinge.rad && q.art !== 'sport' && q.kante && !q.partner && !p.partner && Math.abs(q.pos.x - x) < 4 && Math.abs(q.pos.z - z) < 4 && Math.cos(q.h - p.h) < .2 && rnd() < .3) return this.plausch(p, q);
   }
   hin(p, o) { o.besetzt = p; p.ort = o; p.zustand = 'hin'; p.t = 0; }
   hingehen(p, dt) { const o = p.ort; p.t += dt; const d = p.steuern(o.sx, o.sz, p.tempo * .9, dt); if (d < .35 || p.t > 4 && d < .8) { if (o.k === 'bank') this.setzen(p, o); else this.beginne(p, o.k === 'blick' ? 'foto' : 'fenster', o.k === 'blick' ? 5 + this.p.rnd() * 7 : 4 + this.p.rnd() * 7, o); } else if (p.t > 10) { o.besetzt = null; this.zurueck(p); } }

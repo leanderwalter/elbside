@@ -236,6 +236,8 @@ export const FUEHRUNG = [
 /** Straßenmusik, wenn man vorbeigeht */
 export const APPLAUS = ['Zugabe!', 'Schön! Kennt keiner, aber schön.', 'Der spielt besser als mein Radio.', 'Lauter! Meine Schwiegermutter wohnt da oben!'];
 /** ganz kurze Antworten, wenn man dieselbe Person noch mal anspricht */
+/** im Vorbeigehen, ungefragt */
+export const GRUSS = { morgen: ['Morjen!', 'Moin.', 'Guten Morgen. Also, Morgen jedenfalls.', 'Na, ooch schon wach?'], tag: ['Tach.', 'Na?', 'Tachchen!', 'Hallöchen.', 'Und? Muss, ne?', 'Schönes Wetter. Noch.'], abend: ['’n Abend.', 'Na, ooch noch unterwegs?', 'Schön’ Feierabend!', 'Nabend!'], nacht: ['Pst.', 'Du ooch nich im Bett?', 'Nacht.'], regen: ['Sauwetter!', 'Von oben nass, von unten auch.', 'Heute wächst der Rasen.'] };
 export const NOCHMAL = ['Wir hatten doch gerade.', 'Schon wieder du? Na gut: Tach.', 'Mehr weiß ich nicht. Das war schon viel.', 'Ich hab jetzt alles gesagt, was ich sagen wollte. Heute.', 'Du bist hartnäckig. Politik wäre was für dich.', 'Frag den Nächsten, ich hab Pause.', 'Okay, ein Geheimnis: Ich hab keins.'];
 /** allgemeine Tipps, {name} = Minispiel, {weg} = "400 m Richtung Westen" */
 export const SPIELTIPPS = [

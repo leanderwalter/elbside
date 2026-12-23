@@ -40,12 +40,12 @@ export default {
   _plan(x, z) {
     const q = this.ctx.quality, R = NEAR[q], F = FAR[q]; this.jobs = [];
     for (const b of this.blocks) { b.d = bd(x, z, b.x, b.z, BL); b.want = b.d < R + (b.want ? 130 : 0); b.wf = b.d < F;
-      if (b.want) for (const [tx, tz] of this._tilesOf(b)) { const k = this._key('n', tx, tz); if (!this.tiles.has(k) || this.tiles.get(k).dirty) this.jobs.push({ t: 'near', tx, tz, k, p: bd(x, z, X0 + tx * TILE, Z0 + tz * TILE, TILE) }); }
+      if (b.want) for (const [tx, tz] of this._tilesOf(b)) { const k = this._key('n', tx, tz), t = this.tiles.get(k), p = bd(x, z, X0 + tx * TILE, Z0 + tz * TILE, TILE), det = p < DET[q] + 130; if (!t || t.dirty || det && !t.full) this.jobs.push({ t: 'near', tx, tz, k, p: t && !t.dirty ? p * .6 : p, det }); }
       if (b.wf && (!b.far || b.far.dirty)) this.jobs.push({ t: 'far', tx: b.i * 2, tz: b.j * 2, k: this._key('f', b.i, b.j), p: b.d + (b.want ? 700 : 350) });
       if (b.d > R + 520) for (const [tx, tz] of this._tilesOf(b)) this._drop(this._key('n', tx, tz)); }
     this.jobs.sort((a, b) => a.p - b.p); this.px = x; this.pz = z;
   },
-  _ask() { while (this.busy.size < 2 && this.jobs.length) { const j = this.jobs.shift(); if (this.busy.has(j.k)) continue; const H = this._H(j.tx, j.tz, j.t === 'far' ? 2 : 1); this.busy.set(j.k, 1); this.worker.postMessage({ t: j.t, tx: j.tx, tz: j.tz, H }, [H.d.buffer]); } this.stats.queue = this.jobs.length + this.busy.size; },
+  _ask() { while (this.busy.size < 2 && this.jobs.length) { const j = this.jobs.shift(); if (this.busy.has(j.k)) continue; const H = this._H(j.tx, j.tz, j.t === 'far' ? 2 : 1); this.busy.set(j.k, 1); this.worker.postMessage({ t: j.t, tx: j.tx, tz: j.tz, det: j.det, H }, [H.d.buffer]); } this.stats.queue = this.jobs.length + this.busy.size; },
   _msg(m) {
     if (m.t === 'near' || m.t === 'far') this.inbox.push(m); else if (m.t === 'err') console.warn('[häuser] Haus', m.i, m.m); else if (m.t === 'fail') { console.warn('[häuser]', m.m); this.busy.delete(m.kind === 'near' ? this._key('n', m.tx, m.tz) : this._key('f', m.tx / 2, m.tz / 2)); }
     else if (m.t === 'dirty') { for (const [tx, tz] of m.tiles) { const t = this.tiles.get(this._key('n', tx, tz)), f = this.blocks[(tz >> 1) * NBX + (tx >> 1)].far; if (t) t.dirty = true; if (f) f.dirty = true; } this.next = 0; }
@@ -53,7 +53,7 @@ export default {
   /** fertige Kacheln übernehmen, höchstens n je Bild */
   _take(n) {
     while (n-- > 0 && this.inbox.length) { const m = this.inbox.shift(), s = this.stats, near = m.t === 'near'; s.jobs++; s.ms += (m.ms - s.ms) / s.jobs;
-      if (near) { const k = this._key('n', m.tx, m.tz); this.busy.delete(k); this._drop(k); const t = { tx: m.tx, tz: m.tz, base: m.base && this._mesh(m.base, this.mats.near), det: (m.det ?? []).filter(Boolean).map((g) => this._mesh(g, this.mats.detail)), sign: null, count: m.count, doors: m.doors }; for (let i = 0; i < m.doors.length; i += 5) this.doors.set(m.doors[i], { x: m.doors[i + 1], y: m.doors[i + 2], z: m.doors[i + 3], heading: m.doors[i + 4] }); this.tiles.set(k, t);
+      if (near) { const k = this._key('n', m.tx, m.tz); this.busy.delete(k); this._drop(k); const t = { tx: m.tx, tz: m.tz, base: m.base && this._mesh(m.base, this.mats.near), det: (m.det ?? []).filter(Boolean).map((g) => this._mesh(g, this.mats.detail)), sign: null, full: m.full, count: m.count, doors: m.doors }; for (let i = 0; i < m.doors.length; i += 5) this.doors.set(m.doors[i], { x: m.doors[i + 1], y: m.doors[i + 2], z: m.doors[i + 3], heading: m.doors[i + 4] }); this.tiles.set(k, t);
         if (m.signs.length) (this.sq ??= []).push([t, signJob(m.signs, this.ctx.world.poi, (o) => { if (t.gone) { this._free(o); return; } t.sign = o; o.visible = false; this.group.add(o); })]); }
       else { const b = this.blocks[m.tz / 2 * NBX + m.tx / 2]; this.busy.delete(this._key('f', b.i, b.j)); if (b.far?.mesh) this._free(b.far.mesh); b.far = { mesh: m.base && this._mesh(m.base, this.mats.far), count: m.count }; } }
   },

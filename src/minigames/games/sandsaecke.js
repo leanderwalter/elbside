@@ -29,7 +29,7 @@ export default {
   desc: { de: 'Gewitter über Pratau, und die Elbe will zum Deichfest. Mauer hochziehen, Lecks stopfen, durchhalten bis zum Scheitel. Hinter dir: ein Bierzelt, fünf Schafe, sieben Zwerge.' },
   how: [{ keys: 'WASD', de: 'Laufen. Am Laster Säcke fangen, höchstens fünf' }, { keys: 'Leertaste', de: 'Sack legen, versetzt zur Fuge = fest. Leck stopfen, Pumpe treten' }, { keys: 'Leertaste halten', de: 'Bei der Welle gegenstemmen' }, { keys: 'E', de: 'Menschenkette zu dir rufen' }, { keys: 'Maus / X', de: 'Sack werfen: schnell, aber schlampig' }],
   place: { x: Math.round(wx(-2, 13) * 10) / 10, z: Math.round(wz(-2, 13) * 10) / 10, heading: DREH }, radius: 3,
-  score: { unit: { de: 'Punkte' }, better: 'high', medals: [1000, 2000, 2550] }, hour: 20.1, weather: 'storm',
+  score: { unit: { de: 'Punkte' }, better: 'high', medals: [1100, 1950, 2550] }, hour: 20.1, weather: 'storm',
 
   async load(g) {
     const s = g.s, { ctx, world } = g, w = this, q = (x, y, z, geo, stoff, schatten = true) => { const m = new THREE.Mesh(geo, stoff); m.position.set(x, y, z); m.castShadow = schatten; m.receiveShadow = true; s.gruppe.add(m); return m; }; s.g = g; s.fov = ctx.camera.fov;
@@ -133,7 +133,7 @@ export default {
     // Aufheben: liegende Säcke im Vorbeigehen
     if (s.sturz <= 0 && n < MAXL) for (let i = 0; i < s.liegt.length; i++) { const q = s.liegt[i]; if (hyp(q.u - h.u, q.v - h.v) < .85) { s.liegt.splice(i, 1); this.nehmen(g, q.i); break; } }
     // etwas zu früh gedrückt: der Sack wartet, bis man über der Fuge ist
-    if (s.puffer && (s.puffer.t -= dt, s.sturz > 0 || !n || !oben ? !(s.puffer = null) : 0)) return; if (s.puffer) { const q = this.platz(s, h.u); if (s.puffer.t < 0 || q && Math.abs(q.d) < TOL * .8 || !q || q.i !== s.puffer.i) { s.puffer = null; this.legen(g); } }
+    if (s.puffer) { const q = this.platz(s, h.u); s.puffer.t -= dt; if (s.sturz > 0 || !n || !oben) s.puffer = null; else if (s.puffer.t < 0 || !q || q.i !== s.puffer.i || Math.abs(q.d) < TOL * .8) { s.puffer = null; return this.legen(g); } }
     if (s.sturz > 0) return; const drueck = e.pressed('jump') || e.pressed('use'), ruf = e.pressed('talk');
     // Schaf wegschieben, Zwerg retten
     for (const a of s.schafe) if (a.st === 'krone' && hyp(a.u - h.u, a.v - h.v) < 1.25) { a.st = 'heim'; this.ton(g, 'baa', a.u, a.v); this.pkt(g, 20, a.u, C + 1.6, a.v, 'Schaf überredet +20'); }

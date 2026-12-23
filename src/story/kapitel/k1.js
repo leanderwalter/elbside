@@ -4,7 +4,7 @@ const HBF = { x: 1166, z: -118 };
 /** Flugbahn der Kofferdinge: vom Koffer zum Liegeplatz */
 function fliegen(s, dinge, von) {
   let n = 0; for (const d of dinge) { d.h0 = d.mesh.position.clone(); d.mesh.position.set(von.x, von.y + .5, von.z); s.wurzel.add(d.mesh); d.hoch = 1.6 + Math.random() * 1.6; }
-  return s.pending((ok) => s.tick((dt) => { n = Math.min(1, n + dt * 1.15); for (const d of dinge) { const y1 = s.y(d.x, d.z) + .12; d.mesh.position.set(von.x + (d.x - von.x) * n, von.y + .5 + (y1 - von.y - .5) * n + Math.sin(n * Math.PI) * d.hoch, von.z + (d.z - von.z) * n); d.mesh.rotation.set(n * 9 * (1 - n * .0), n * 7, 0); } if (n >= 1) { for (const d of dinge) d.mesh.rotation.set(0, Math.random() * 6, 0); s.sound('thud', { pos: von }); ok(); } }), (ok) => { n = 1; ok(); });
+  return s.pending((ok) => s.tick((dt) => { n = Math.min(1, n + dt * 1.15); for (const d of dinge) { const y1 = s.y(d.x, d.z) + .12; d.mesh.position.set(von.x + (d.x - von.x) * n, von.y + .5 + (y1 - von.y - .5) * n + Math.sin(n * Math.PI) * d.hoch, von.z + (d.z - von.z) * n); d.mesh.rotation.set(n * 9, n * 7, 0); } if (n >= 1) { for (const d of dinge) d.mesh.rotation.set(0, Math.random() * 6, 0); s.sound('thud', { pos: von }); ok(); } }), (ok) => { n = 1; ok(); });
 }
 
 export default {
@@ -45,7 +45,7 @@ export default {
         { pos: [f.x + 1.5, s.y(f.x, f.z) + .55, f.z + .7], look: [gx, s.y(f.x, f.z) + .85, f.z], ms: 2600, name: 'du', text: 'Nein. Nein, nein. Die brauche ich noch.', tun: () => { karte.visible = false; m.papier(true); m.zeig('stolz', 2.4); s.sound('pickup'); } },
         { pos: [f.x + 4.6, s.y(f.x, f.z) + 1.5, f.z + 3], look: [gx - 1, s.y(f.x, f.z) + .7, f.z - .5], ms: 1500, tun: () => m.rufe() }]);
       const r = await s.chase({ wer: 'martin', path: [[gx, f.z], [HBF.x - 20, HBF.z - 20], [HBF.x - 25, HBF.z - 10], [HBF.x - 17, HBF.z - 2], [HBF.x - 8, HBF.z - 10], [HBF.x - 2, HBF.z - 22], [HBF.x - 12, HBF.z - 24], [HBF.x - 22, HBF.z - 12], [HBF.x - 12, HBF.z + 4]].map(([x, z]) => s.frei(x, z, .4)), speed: 4.7, dauer: 11, fang: 1.9, sofort: 3, verloren: 70, text: 'Hol dir die Fahrkarte zurück. Umschalt: rennen.', label: 'Martin', laut: true, takt: 6, zeilen: ['Das ist ein Super-Sparpreis! Der ist nicht übertragbar!', 'Stehen bleiben! Im Namen der… Tierliebe!'] });
-      const a = m.pos.clone(), g = s.y(a.x, a.z); s.cam = null; m.fliege([{ x: a.x + 3, y: g + 2.2, z: a.z - 5 }, { x: a.x + 14, y: g + 9, z: a.z - 14 }, { x: 1200, y: g + 17, z: -132 }, { x: 1290, y: g + 30, z: -260 }], { weg: true, speed: 9 });
+      const a = m.pos.clone(), g = s.y(a.x, a.z); m.fliege([{ x: a.x + 3, y: g + 2.2, z: a.z - 5 }, { x: a.x + 14, y: g + 9, z: a.z - 14 }, { x: 1200, y: g + 17, z: -132 }, { x: 1290, y: g + 30, z: -260 }], { weg: true, speed: 9 });
       await s.cut([{ pos: [a.x - 5, g + 1.2, a.z + 5], look: [a.x + 1, g + 1.4, a.z - 2], bis: { pos: [a.x - 5, g + 1.6, a.z + 5], look: [a.x + 24, g + 13, a.z - 26] }, ms: 3800, name: 'du', text: r.gefangen ? 'Fast. Ich habe eine Feder. Er hat die Fahrkarte.' : 'Er kann ja auch fliegen. Das ist unfair, aber sauber gelöst.' }]);
     });
 
@@ -56,7 +56,7 @@ export default {
       if (n === 0) await s.talk('bolle', ['Ein Schwan. Weiß? Langer Hals? Guckt, als hätte er Abitur?', 'du: Genau der.', 'Das ist Martin. Der hat mir im März den Dienstplan gefressen. Vier Tage frei. Ich sag nichts gegen den.']);
       else if (n === 1) await s.talk('bolle', ['Und der Koffer?', 'du: Ist jetzt eher eine Idee.', 'Hm. Und die Feder am Ärmel?', 'du: Ein Schwan.', 'Ach so. Martin. Sag das doch gleich.']);
       else await s.talk('bolle', ['Mit Koffer. Am Bahnhof. Und Feder am Ärmel.', 'du: … Es war ein Schwan.', 'Martin. Der wieder. Da ist sogar die Wahrheit die bessere Ausrede.']);
-      await s.talk('bolle', ['Eigentlich müsste ich das jetzt aufnehmen. Auf Papier.', { text: 'Auf Papier. Bei dem Vogel.', ms: 2600 }, 'Nee. Wo soll’s denn hingehen?', 'du: Zu Käthe Bornemann. Am Markt.', { text: 'Du bist der Besuch! Mensch, dann aber zackig. Wer zu spät kommt, spült.', anim: 'cheer' }, 'Da drüben steht ein Roller. Nimm den. Und ich hab hier nie gestanden. Ich hab nämlich Pause.']); s.weg; b.hold(br, 'right');
+      await s.talk('bolle', ['Eigentlich müsste ich das jetzt aufnehmen. Auf Papier.', { text: 'Auf Papier. Bei dem Vogel.', ms: 2600 }, 'Nee. Wo soll’s denn hingehen?', 'du: Zu Käthe Bornemann. Am Markt.', { text: 'Du bist der Besuch! Mensch, dann aber zackig. Wer zu spät kommt, spült.', anim: 'cheer' }, 'Da drüben steht ein Roller. Nimm den. Und ich hab hier nie gestanden. Ich hab nämlich Pause.']); b.hold(br, 'right');
     });
 
     // ------------------------------------------------------------------ Fahrt zum Markt, Schnipsel einsammeln
