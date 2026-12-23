@@ -4,6 +4,7 @@
 // Starten: ctx.minigames.start('ausfahrt')                      mit Streckenwahl
 //          ctx.minigames.start('ausfahrt', {strecke: 'elbe'})   gleich los: altstadt, wall, elbe, piesteritz, norden, nacht, gross
 //          {story: true, strecke}                                ohne Karten, danach geht es dahin zurück, wo man war
+//          {strecke, mit: Person}                                die Figur sitzt hinten (Käthe, story/story-sonntag.js); sie gehört dem Rufer und steht nach Abbruch und „Zurück" wieder da, wo sie war
 // Adresse: ?game=ausfahrt&strecke=nacht[&bot]                   bot = fährt selbst
 // Ergebnis: {score (1000 = Goldzeit), medal, strecke, zeit, milch, stil}; Spielstand 'ausfahrt': {[id]: {zeit, wertung, medaille, ab, geist, mal}}
 import { STRECKEN, STUFEN, BONUS, PUNKTE, UNTERWEGS } from '../lib/ausfahrt-daten.js';
@@ -18,14 +19,27 @@ import { Bot } from '../lib/ausfahrt-bot.js';
 
 const { abs, min, max, hypot, atan2, sin, cos, round, random } = Math, klemm = (v, a, b) => max(a, min(b, v)), aus = (l) => l[random() * l.length | 0];
 const ORT = { x: 14.5, z: 31, heading: -1.77 }, KAETHE = 'kaethe', plaene = new Map();
+const MIT = 'Fünfzig Jahre hab ich die Leute hier losfahren sehen. Von hinten sieht der Markt kleiner aus. Unterwegs kommen noch welche dazu, ich hab rumtelefoniert.', NUR_FUNK = /^Hallo\?|ich warte|Kaffee geholt|^Schön da/;
+/** Zuruf für unterwegs; sitzt Käthe hinten, fallen die Sätze weg, die nur am Telefon stimmen */
+const satz = (A, l) => aus(A.mit ? l.filter((q) => !NUR_FUNK.test(q)) : l);
 const ART = { knapp: 'Haaresbreite', schraeglage: 'Schräglage', sprung: 'Sprung', drift: 'Drift', hinterrad: 'Hinterrad', fluss: 'Freie Fahrt' };
 /** Strecke rechnen, einmal je Sitzung */
 const plan = (ctx, D) => { let S = plaene.get(D.id); if (!S) { S = plane(ctx.world, D); if (S) plaene.set(D.id, S); } return S; };
 
 /** aufsitzen, Motor läuft schon */
 function aufsitzen(ctx, v) { const P = ctx.player; v.auto = false; v.schonAn = true; P.pos.set(v.pos.x, v.pos.y, v.pos.z); P.object3d.position.copy(P.pos); P.enter(v); v.starten?.(true); setTimeout(() => { v.schonAn = false; }, 1500); }
+/** wer mitgefahren ist, steht wieder da, wo er eingestiegen ist */
+function absetzen({ mit: m }) { if (!m || m.p.gone) return; m.p.object3d.position.set(m.x, m.y, m.z); m.p.object3d.rotation.set(0, m.h, 0); }
+/** Käthe sitzt hinten: Sie ruft nach vorn, ohne Knacken und Telefonklang. Die Kolonne bleibt am Funk. */
+class Zuruf extends Funk {
+  constructor(ctx, p) {
+    super(ctx); const { audio, ui } = ctx, hinten = () => this.letzte?.wer === KAETHE;
+    this.ctx = { audio: { play: (n, o) => hinten() ? null : audio.play(n, o), duck: (...a) => audio.duck?.(...a) }, ui: { subtitle: (wer, text, ms, o) => { if (!text || !hinten()) return ui.subtitle(wer, text, ms, o); p.speak?.(ms / 1000 * .8); return ui.subtitle(wer, text, ms); } } };
+  }
+}
 /** alles zurück an den Ausgangspunkt U */
 function heim(ctx, U, leih) {
+  absetzen(U);
   const { player: P, vehicles, schwalbe, sky } = ctx; P.teleport(U.x, U.z, U.h, U.y); if (leih && !leih.removed) vehicles.remove(leih);
   if (U.schwalbe && schwalbe?.mine) { const q = U.schwalbe, v = schwalbe.hol(q.x, q.z, q.h, q.y); if (v) { v.auto = false; if (U.ritt) aufsitzen(ctx, v); } } sky.setHour(U.hour); sky.setWeather(U.weather);
 }
@@ -47,11 +61,11 @@ export default {
     const U = A.U = o.ursprung ?? { ...g.back, hour: sky.hour, weather: sky.weather, ritt: !!m && P.vehicle === m, schwalbe: m && !m.removed ? { x: m.pos.x, z: m.pos.z, y: m.pos.y, h: m.heading } : null };
     // Start: erst die Welt, dann aufsitzen
     const q = { ...S.an(2.4) }; P.teleport(q.x, q.z, q.h, q.y + .02); await world.loadAround(q.x, q.z, 700); sky.setHour(D.stunde); sky.setWeather(D.wetter); if (A.fremd) { g.oldHour = U.hour; g.oldWeather = U.weather; }
-    let v = null; if (schwalbe?.besitzt) v = schwalbe.hol(q.x, q.z, q.h, q.y + .02); else { v = A.leih = o.leih && !o.leih.removed ? o.leih : vehicles.spawn('schwalbe', q.x, q.z, q.h, { y: q.y + .02, color: 'billardgruen' }) ?? vehicles.spawn('moped', q.x, q.z, q.h, { y: q.y + .02 }); v?.place?.(q.x, q.z, q.h, q.y + .02); } if (!v) throw new Error('keine Schwalbe'); A.v = v; aufsitzen(ctx, v); g.off.push(() => { if (!A.karte) v.auto = false; });
+    let v = null; if (schwalbe?.besitzt) v = schwalbe.hol(q.x, q.z, q.h, q.y + .02); else { v = A.leih = o.leih && !o.leih.removed ? o.leih : vehicles.spawn('schwalbe', q.x, q.z, q.h, { y: q.y + .02, color: 'billardgruen' }) ?? vehicles.spawn('moped', q.x, q.z, q.h, { y: q.y + .02 }); v?.place?.(q.x, q.z, q.h, q.y + .02); } if (!v) throw new Error('keine Schwalbe'); A.v = v; aufsitzen(ctx, v); if (o.mit && !o.mit.gone && v.pillion) { const p = o.mit, q = p.object3d; U.mit ??= { p, x: q.position.x, y: q.position.y, z: q.position.z, h: q.rotation.y }; q.visible = true; v.pillion(p); A.mit = p; } g.off.push(() => { if (!A.karte) v.auto = false; });
     // Strecke schmücken
     const ab = D.abschnitte.map(([n, ort], i) => [n, ort ? S.anker(ort, D.abschnitte[i][2] ?? 0) : S.L - 14]); A.schmuck = new Schmuck(g, S, { farbe: D.farbe, namen: [['Start', 9], ...ab] }); A.b = save[D.id] ?? null; const pfad = lies(A.b?.geist, S.kennung); if (pfad) { A.geist = new Geist(g, pfad, { y: S.y[1] }); A.geistZeit = this.zeiten(S, pfad); }
-    A.funk = new Funk(ctx); g.off.push(() => A.funk.ende()); if (D.konvoi) A.konvoi = new Konvoi(g, S, D.konvoi, A.funk); A.anz = new Anzeige(g, S, { farbe: D.farbe, marken: ab.map((x) => x[1]), milch: MILCH, geist: !!pfad });
-    A.zeilen = D.funk.map(([ort, text, n, was = ort]) => { const s = S.anker(ort, n ?? 0), i = klemm(round(s / 2), 0, S.n - 1), r = (was[0] - S.x[i]) * cos(S.h[i]) - (was[1] - S.z[i]) * sin(S.h[i]) > 0; return { s, text: text.replace(/\{L\}/g, r ? 'Rechts' : 'Links').replace(/\{l\}/g, r ? 'rechts' : 'links') }; }).sort((a, b) => a.s - b.s);
+    A.funk = A.mit ? new Zuruf(ctx, A.mit) : new Funk(ctx); g.off.push(() => A.funk.ende()); if (D.konvoi) A.konvoi = new Konvoi(g, S, D.konvoi, A.funk); A.anz = new Anzeige(g, S, { farbe: D.farbe, marken: ab.map((x) => x[1]), milch: MILCH, geist: !!pfad });
+    A.zeilen = D.funk.map(([ort, text, n, was = ort], nr) => { if (A.mit && !nr) text = MIT; const s = S.anker(ort, n ?? 0), i = klemm(round(s / 2), 0, S.n - 1), r = (was[0] - S.x[i]) * cos(S.h[i]) - (was[1] - S.z[i]) * sin(S.h[i]) > 0; return { s, text: text.replace(/\{L\}/g, r ? 'Rechts' : 'Links').replace(/\{l\}/g, r ? 'rechts' : 'links') }; }).sort((a, b) => a.s - b.s);
     Object.assign(A, { t: 0, s: 2.4, vor: 2.4, tor: 1, stil: 0, ab: false, abT: 0, abN: 0, wo: { s: 0, seit: 0, d: 0 }, schnitt: [], zeile: 0, steht: 0, fertig: false, halt: false, haltT: 0, foto: S.anker(D.foto.bei, D.foto.n ?? 0), schreib: new Schreiber(S.kennung), o: {}, name: D.abschnitte[0][0] });
     // Karte unten links zeigt den Rest der Strecke; das schaltet auch die Blinker
     const alt = Object.getOwnPropertyDescriptor(ctx.map ?? {}, 'route'), weg = { points: [], x: S.x[S.n - 1], z: S.z[S.n - 1], label: 'Ziel', dist: S.L, mode: 'ausfahrt' }; A.weg = weg; this.rest(A); if (ctx.map) try { Object.defineProperty(ctx.map, 'route', { get: () => weg, configurable: true }); g.off.push(() => { delete ctx.map.route; if (alt) Object.defineProperty(ctx.map, 'route', alt); }); } catch (e) { console.warn('[ausfahrt]', e); }
@@ -77,15 +91,15 @@ export default {
     if (A.halt) A.haltG = (A.haltG ?? 0) + dt; else { A.t += dt; A.schreib.takt(dt, p.x, p.z); }
     // Wo bin ich?
     const q = S.suche(p.x, p.z, A.ab ? A.s + 40 : A.s, A.ab ? 100 : 45), d = q.d, qs = q.s, seit = q.seit; A.wo.s = qs; A.wo.d = d; A.wo.seit = seit;
-    if (!A.ab) { if (d < 17) { A.s = qs; A.abT = 0; } else if (d > 25 && (A.abT += dt) > 1.1) { A.ab = true; A.abN++; if (A.abN < 4 || A.abN % 3 === 0) funk.sag(KAETHE, aus(UNTERWEGS.ab), { vorn: true }); g.sound('notify', { vol: .4 }); } }
-    else if (d < 8) { A.ab = false; A.abT = 0; A.s = qs; A.vor = qs; g.marker('zurueck', null); funk.sag(KAETHE, aus(UNTERWEGS.da), { bis: qs + 90 }); g.sound('chime', { vol: .35 }); }
+    if (!A.ab) { if (d < 17) { A.s = qs; A.abT = 0; } else if (d > 25 && (A.abT += dt) > 1.1) { A.ab = true; A.abN++; if (A.abN < 4 || A.abN % 3 === 0) funk.sag(KAETHE, satz(A, UNTERWEGS.ab), { vorn: true }); g.sound('notify', { vol: .4 }); } }
+    else if (d < 8) { A.ab = false; A.abT = 0; A.s = qs; A.vor = qs; g.marker('zurueck', null); funk.sag(KAETHE, satz(A, UNTERWEGS.da), { bis: qs + 90 }); g.sound('chime', { vol: .35 }); }
     const s = A.s, vorS = A.vor; A.vor = s; if (A.bot) A.bot.update(dt, s, seit); if (A.ab) { const z = S.an(s + 6); g.marker('zurueck', { x: z.x, y: z.y + 1.4, z: z.z, label: 'Strecke', icon: 'moped', color: D.farbe }); ctx.ui.markers?.get?.('mg:zurueck')?.e?.classList.add('afh-m'); }
     // Tore, Flaschen
     A.schmuck.update(dt, p, s, A.ab ? null : vorS, A.melder ??= { kleinTor: (i) => g.sound('chime', { vol: .13, rate: .92 + (i % 5) * .06 }), flasche: (f, n) => { A.kette = A.t - (A.flT ?? -9) < 6 ? (A.kette ?? 0) + 1 : 0; A.flT = A.t; g.sound('clink', { vol: .55, rate: 1 + min(6, A.kette) * .07 }); if (n === MILCH) { funk.sag(KAETHE, UNTERWEGS.milch[0], { bis: A.s + 400 }); g.sound('sparkle', { vol: .5 }); } else if (n === MILCH / 2) funk.sag(KAETHE, UNTERWEGS.milch[1], { bis: A.s + 220 }); } });
     const T = A.schmuck.tore[A.tor]; if (T && s >= T.s && !A.ab) { const n = A.tor - 1, alt = A.b?.ab?.[n], x = alt != null ? A.t - alt : null; T.durch = true; A.schnitt.push(+A.t.toFixed(2)); A.tor++; if (T.art !== 'ziel') { anz.melde(T.name, x == null ? zeit(A.t) : abstand(x), { delta: x, ms: 3400 }); g.sound('bell', { vol: .4 }); A.name = D.abschnitte[A.tor - 1][0]; } else return this.ziel(g); }
     // Käthe
     const Z = A.zeilen; while (A.zeile < Z.length && s > Z[A.zeile].s - (u * 1.2 + 12)) { const z = Z[A.zeile++]; if (s < z.s + 150) funk.sag(KAETHE, z.text, { bis: z.s + 170 }); } funk.update(dt, s);
-    A.steht = u < .6 && !A.halt ? A.steht + dt : 0; if (A.steht > 16 && A.s > 30 && !funk.an) { A.steht = -90; funk.sag(KAETHE, aus(UNTERWEGS.steht), { bis: s + 40 }); }
+    A.steht = u < .6 && !A.halt ? A.steht + dt : 0; if (A.steht > 16 && A.s > 30 && !funk.an) { A.steht = -90; funk.sag(KAETHE, satz(A, UNTERWEGS.steht), { bis: s + 40 }); }
     // Schranke zu: Die Uhr wartet mit
     if ((A.haltT -= dt) < 0) { A.haltT = .25; let zu = false; if (u < 1.6) for (const c of ctx.trains?.crossings ?? []) if (c.closed && (c.x - p.x) ** 2 + (c.z - p.z) ** 2 < 45 * 45) { const f = (p.x - c.x) * sin(v.heading) + (p.z - c.z) * cos(v.heading); if (f > 0) zu = true; } if (zu && !A.halt && !A.haltG) anz.melde('Schranke zu. Die Uhr wartet mit.', '', { ms: 3600 }); A.halt = zu; if (abs(s - A.restS) > 24) this.rest(A); }
     // Foto, Geist, Kolonne
@@ -105,14 +119,14 @@ export default {
   },
 
   stop(g) {
-    const A = g.s, { ctx } = g, o = g.opt; if (!A.bewegt) return; const fertig = !!A.erg && !g.result?.quit && !g.result?.failed;
-    if (A.fremd) { const { U, leih } = A; const v = A.v; if (v) v.auto = false; if (leih && !leih.removed) { if (ctx.player.vehicle === leih) ctx.player.exit(true, true); if (!o.stay) ctx.vehicles.remove(leih); } else if (U.schwalbe && !o.stay && ctx.schwalbe?.mine) { if (ctx.player.vehicle) ctx.player.exit(true, true); ctx.schwalbe.hol(U.schwalbe.x, U.schwalbe.z, U.schwalbe.h, U.schwalbe.y); } return; }
+    const A = g.s, { ctx } = g, o = g.opt; if (!A.bewegt) return; const fertig = !!A.erg && !g.result?.quit && !g.result?.failed; if (A.mit && A.v?.sozius === A.mit) A.v.pillion(null);
+    if (A.fremd) { const { U, leih } = A; const v = A.v; if (!o.stay) absetzen(U); if (v) v.auto = false; if (leih && !leih.removed) { if (ctx.player.vehicle === leih) ctx.player.exit(true, true); if (!o.stay) ctx.vehicles.remove(leih); } else if (U.schwalbe && !o.stay && ctx.schwalbe?.mine) { if (ctx.player.vehicle) ctx.player.exit(true, true); ctx.schwalbe.hol(U.schwalbe.x, U.schwalbe.z, U.schwalbe.h, U.schwalbe.y); } return; }
     o.stay = true; if (!fertig) { heim(ctx, A.U, A.leih); return; } A.karte = true; const r = { ...A.erg, milchVon: MILCH, stil: A.stil, bild: A.bild === 'leer' ? null : A.bild, geld: [2, 5, 10, 20][g.result.medal ?? A.erg.medaille] }; this.nachher(ctx, A, r);
   },
   /** Ansichtskarte zeigen, sobald das Spielgerüst fertig ist, und tun, was darauf gewählt wird */
   async nachher(ctx, A, r) {
     while (ctx.minigames.active) await new Promise((f) => setTimeout(f, 25)); const { D, U, v, leih } = A, R = ctx.minigames, w = await ansichtskarte(ctx, D, r); v.auto = false; if (v.controls) v.controls.brake = 0;
-    if (w === 'nochmal') return void R.start('ausfahrt', { strecke: D.id, ursprung: U, leih }); if (w === 'andere') return void R.start('ausfahrt', { wahl: true, ursprung: U, leih });
+    if (w === 'nochmal') return void R.start('ausfahrt', { strecke: D.id, ursprung: U, leih, mit: A.mit }); if (w === 'andere') return void R.start('ausfahrt', { wahl: true, ursprung: { ...U, mit: null }, leih });
     if (w === 'zurueck') { await ctx.ui.fade(true, 250); heim(ctx, U, leih); await ctx.world.loadAround(U.x, U.z, 600); await ctx.ui.fade(false, 250); }
   },
 };

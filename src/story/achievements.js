@@ -5,7 +5,7 @@
 // Ereignis: erfolg {id, name, n, von}.   Telefon-App „erfolge“.
 import './jobs-shop.css';
 import { obj, zahlen } from './shop-stand.js';
-import { SIEGEL, MEDAILLE, KOMBO } from './jobs-lohn.js';
+import { SIEGEL, MEDAILLE, REKORD, KOMBO } from './jobs-lohn.js';
 const { min, hypot, abs, floor } = Math;
 // zaehl: Name des Zählers, ziel: ab hier frei. geheim: Beschreibung erst nach dem Freischalten.
 const E = [
@@ -33,7 +33,7 @@ export default {
     bus.on('save:reset', () => this.lade()); bus.on('collect', (e) => { if (!e.ernst || e.art !== 'tafel') hoch(e.art, e.n); else { this.spaeter = () => hoch(e.art, e.n); this.warte = 30; } }); /* nach einer ernsten Tafel bleibt es erst einmal still */ bus.on('schanze:weite', (e) => hoch('weite', floor(e.weite)));
     bus.on('job:done', (e) => { if (!e?.runden) return; plus('schicht'); if (e?.id) menge('berufe', e.id, 'berufe'); hoch('laenge', e?.runden ?? 0); hoch('kombo', e?.kombo ?? 0); }); bus.on('job:kombo', (e) => hoch('kombo', e?.mal ?? 0));
     bus.on('money', ({ delta, total, why }) => { hoch('besitz', total); if (delta > 0 && why !== 'verkauf') this.setze('verdient', Math.round(((this.st.z.verdient ?? 0) + delta) * 100) / 100); else if (total < 1) hoch('pleite', 1); });
-    bus.on('minigame:end', (e) => { if (!e?.id || e.quit) return; menge('spiele', e.id, 'spiele'); const m = +e.medal || 0; if (m === 3) plus('gold'); if (!e.failed) this.praemie(e.id, m); }); bus.on('story:end', (e) => { if (!e?.done) return; hoch('kapitel', 1); if ((ctx.story?.progress?.percent ?? 0) >= 100) hoch('geschichte', 1); });
+    bus.on('minigame:end', (e) => { if (!e?.id || e.quit) return; menge('spiele', e.id, 'spiele'); const m = +e.medal || 0; if (m === 3) plus('gold'); if (!e.failed) this.praemie(e.id, m, e.record); }); bus.on('story:end', (e) => { if (!e?.done) return; hoch('kapitel', 1); if ((ctx.story?.progress?.percent ?? 0) >= 100) hoch('geschichte', 1); });
     bus.on('animal:zwick', (e) => { if (e?.martin) hoch('zwick', 1); }); bus.on('animal:pet', () => plus('tiere')); bus.on('vehicle:horn', (e) => { const v = e?.v ?? e; if (ctx.player?.vehicle && (v === ctx.player.vehicle || !v?.pos)) { const j = ctx.time.now, neu = j - (this.hupT ?? -9) > .3; this.hupT = j; if (neu) plus('hupen'); } }); /* Zweiräder melden jede Hupe doppelt, gehaltene Hupen dauernd */
     bus.on('bus:board', () => plus('bus')); bus.on('train:board', () => hoch('zug', 1)); bus.on('cruise:board', () => hoch('schiff', 1)); bus.on('player:splash', () => hoch('bad', 1)); bus.on('vehicle:sunk', (e) => { if (!e?.v || e.v === ctx.player?.vehicle || e.v.owned || e.v.mine || e.v === this.zuletzt) hoch('versenkt', 1); }); bus.on('player:exit', (e) => { this.zuletzt = e?.v ?? e?.vehicle; });
     bus.on('police:fine', () => plus('strafe')); bus.on('aircraft:takeoff', (e) => { if (e?.v === ctx.player?.vehicle) this.flog = e.v; }); bus.on('aircraft:land', (e) => { if (this.flog && e?.v === this.flog && ctx.player?.vehicle === this.flog) { this.flog = null; hoch('landung', 1); } }); bus.on('player:land', (e) => { if (e?.chute) hoch('schirm', 1); }); bus.on('schlosskirche:oben', () => hoch('turm', 1));
@@ -45,8 +45,8 @@ export default {
   get zahl() { return Object.keys(this.st.da).length; }, zaehler(n) { return this.st.z[n] ?? 0; },
   setze(z, n) { this.st.z[z] = n; this.schmutz = true; for (const a of this.nachZ[z] ?? []) if (n >= a.ziel && !this.st.da[a.id]) this.unlock(a.id); },
   unlock(id) { const a = this.list.find((q) => q.id === id); if (!a || this.st.da[id]) return false; this.st.da[id] = Date.now(); this.merke(); this.reihe.push(a); this.ctx.save.addMoney(SIEGEL, 'siegel'); this.ctx.bus.emit('erfolg', { id, name: this.ctx.t(a.name), n: this.zahl, von: E.length }); return true; },
-  /** Aufschlag, wenn es in diesem Spiel zum ersten Mal für diese Medaille reicht */
-  praemie(id, m) { const q = this.st.m.medaille ??= {}, alt = q[id] ?? 0, geld = (MEDAILLE[m] ?? 0) - (MEDAILLE[alt] ?? 0); if (m <= alt || geld <= 0) return; q[id] = m; this.merke(); this.ctx.save.addMoney(geld, 'medaille'); this.lohn = `${['', 'Bronze', 'Silber', 'Gold'][m]} zum ersten Mal in diesem Spiel. Philine legt ${geld} Euro dazu.`; },
+  /** Aufschlag, wenn es in diesem Spiel zum ersten Mal für diese Medaille reicht, sonst ein Taler für die neue Bestleistung */
+  praemie(id, m, rekord) { const q = this.st.m.medaille ??= {}, alt = q[id] ?? 0, geld = m > alt ? (MEDAILLE[m] ?? 0) - (MEDAILLE[alt] ?? 0) : 0; if (geld > 0) { q[id] = m; this.merke(); this.ctx.save.addMoney(geld, 'medaille'); this.lohn = `${['', 'Bronze', 'Silber', 'Gold'][m]} zum ersten Mal in diesem Spiel. Philine legt ${geld} Euro dazu.`; } else if (rekord) { this.ctx.save.addMoney(REKORD, 'rekord'); this.lohn = `Neue Bestleistung. Philine schiebt dir ${REKORD} Euro rüber und tut, als wäre nichts.`; } },
 
   update(dt, ctx) {
     if (this.lohn && !ctx.minigames?.active && !ctx.ui.isOpen?.()) { ctx.ui.toast({ de: this.lohn }, { icon: 'muenze', ms: 5200 }); this.lohn = null; }

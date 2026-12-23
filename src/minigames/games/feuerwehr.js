@@ -411,7 +411,7 @@ class Einsatz {
     if (this.jet === 2 && rnd() < dt * 3) { const q = this.drops.find((d) => d.a <= 0); if (q) { q.a = 1; const z = rnd(.9, 2.6); q.e.style.cssText += `;left:${rnd(4, 96)}%;top:${rnd(4, 80)}%;width:${z}em;height:${z * 1.15}em`; } } for (const q of this.drops) if (q.a > 0) { q.a -= dt * .9; q.e.style.opacity = clamp(q.a * 1.4, 0, .8).toFixed(2); }
     if (this.hudT <= 0) { this.hudT = .1; const g = this.g; this.set(el.wl, `${ZAHL.format(Math.round(this.tankL / 10) * 10)} l`); el.wb.style.transform = `scaleX(${(this.tankL / TANK).toFixed(3)})`; el.w.classList.toggle('leer', this.tankL < TANK * .2); this.set(el.rt, this.rText); el.r.classList.toggle('frei', this.rFree); this.people.forEach((p, i) => { if (p.state === 'ruft') this.li[i].className = 'ruf'; }); el.wind.style.transform = `scaleX(${(Math.sign(this.wind.x || 1) * (.35 + Math.abs(this.wind.x) / 9)).toFixed(2)})`; el.wind.style.color = this.windMsg > 0 ? '#ffd36b' : ''; this.windMsg = Math.max(0, (this.windMsg ?? 0) - .1);
       const K = this.krise, d = this.dach(), weg = this.over === 'einsturz', stand = this.points + (this.dazu ?? 0), md = g.runner?.medal?.(g.spec, stand) ?? 0; if (md > (this.md ?? 0)) { this.md = md; if (!this.over) { this.pop(['', 'Bronze', 'Silber', 'Gold'][md] + ' sicher!', this.me.x, 3.4, this.me.z - 2, '#ffd36b'); g.sound('levelup', { vol: .5 }); } }
-      g.rows.set('halle', K ? { label: { de: 'Dach bricht in' }, value: `${Math.ceil(K.t)} s`, bar: K.t / 12, warn: true } : { label: { de: 'Dach hält' }, value: weg ? 'weg' : `${Math.ceil((this.dachFest ?? d) * 100)} %`, bar: weg ? 0 : this.dachFest ?? d, warn: d < .3 }); g.hud('herde', { de: 'Brandherde aus' }, `${this.stat.herde} / 5`); g.hud('punkte', { de: 'Punkte' + ['', ' 🥉', ' 🥈', ' 🥇'][md] }, stand); this.lf?.setVolume?.(clamp((this.fire ?? 0) / 70, .05, 1) * .9); this.ls?.setVolume?.(this.press * (this.jet === 2 ? .55 : .8)); }
+      g.rows.set('halle', K ? { label: { de: 'Dach bricht in' }, value: `${Math.ceil(K.t)} s`, bar: K.t / 12, warn: true } : { label: { de: weg ? 'Dach' : 'Dach hält' }, value: weg ? 'weg' : `${Math.ceil((this.dachFest ?? d) * 100)} %`, bar: weg ? 0 : this.dachFest ?? d, warn: d < .3 }); g.hud('herde', { de: 'Brandherde aus' }, `${this.stat.herde} / 5`); g.hud('punkte', { de: 'Punkte' + ['', ' 🥉', ' 🥈', ' 🥇'][md] }, stand); this.lf?.setVolume?.(clamp((this.fire ?? 0) / 70, .05, 1) * .9); this.ls?.setVolume?.(this.press * (this.jet === 2 ? .55 : .8)); }
   }
 
   start() {
@@ -426,7 +426,7 @@ export default {
   name: { de: 'Wasser marsch!' }, desc: { de: 'Halle 95 in Piesteritz brennt, und drin liegen 95.000 Luther-Quietscheenten. Such die Brandherde, fang die Leute, halt das Dach oben. Und schick Ronny los, der steht sonst nur rum.' },
   how: [{ keys: 'Maus links', de: 'Vollstrahl: reicht weit, schiebt dich zurück' }, { keys: 'Maus rechts', de: 'Sprühstrahl: nah ran, dafür doppelt stark' }, { keys: 'WASD', de: 'Laufen, Shift rennt' }, { keys: 'E', de: 'Ronny dorthin schicken: Tuch, Leiter, Gas, Hydrant' }, { keys: 'C', de: 'Wärmebild: damit suchst du Brandherde' }],
   place: { x: OX, z: OZ + 17, heading: 0 }, radius: 3.5,
-  score: { unit: { de: 'Punkte' }, better: 'high', medals: [1000, 1600, 2050] }, hour: 21, weather: 'clear',
+  score: { unit: { de: 'Punkte' }, better: 'high', medals: [700, 2350, 2750] }, hour: 21, weather: 'clear',
   async load(g) { g.s = new Einsatz(g); g.camera((cam, dt) => g.s.camera(cam, dt)); },
   start(g) { g.s.start(); }, update(g, dt) { g.s.update(dt); }, stop(g) { g.s.stop?.(); },
 };

@@ -15,5 +15,5 @@ export const LOHN = {
 };
 /** Fundstücke: Euro je Stück, stufe = Zugabe bei so vielen Thesen, ganz = Zugabe für alle einer Art, weite = Euro je Meter neuer Bestweite */
 export const FUND = { these: 4, tafel: 5, zwerg: 8, blick: 8, weite: .5, stufe: { 10: 15, 25: 40, 50: 80, 75: 120, 95: 300 }, ganz: { tafel: 120, zwerg: 100, schanze: 120, blick: 50 } };
-/** Siegelgeld je Erfolg und Aufschlag für die erste Medaille einer Stufe in einem Minispiel (Bronze, Silber, Gold; was runner.js zahlt, kommt dazu) */
-export const SIEGEL = 10, MEDAILLE = [0, 4, 10, 18];
+/** Siegelgeld je Erfolg. MEDAILLE: Aufschlag für die erste Medaille einer Stufe in einem Minispiel (Bronze, Silber, Gold; was runner.js zahlt, kommt dazu). REKORD: neue Bestleistung ohne neue Medaille */
+export const SIEGEL = 10, MEDAILLE = [0, 9, 20, 34], REKORD = 4;

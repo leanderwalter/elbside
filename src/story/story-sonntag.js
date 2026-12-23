@@ -44,12 +44,12 @@ export class Sonntag {
   async morgen(los) {
     const { ctx, ort: q } = this, { ui, player: P, sky, world } = ctx, h = .25; P.lock?.('sonntag');
     try { await ui.fade(true, 500); if (P.vehicle) P.exit?.(true, true); P.teleport(q.x + .8, q.z + 3.1, h); if (ctx.cam) ctx.cam.yaw = h; sky.setHour?.(9.5); sky.setWeather?.('clear'); await world.loadAround?.(q.x, q.z, 700); this.story.marke(); P.lock?.('sonntag'); await ui.fade(false, 600); } finally { P.unlock?.('sonntag'); }
-    if (los) await this.los();
+    if (los) this.los();
   }
 
   update(dt) {
     const { ctx, p } = this; if (!p || this.sitzt) return; const o = p.object3d, P = ctx.player, pos = P?.vehicle?.pos ?? P?.pos, a = ctx.minigames?.active; if (!pos) return; // hinten drauf bewegt sie das Fahrzeug
-    const d = hypot(pos.x - o.position.x, pos.z - o.position.z); fremd = !!a && a.opt?.mit !== p; o.visible = d < 260 && !fremd; if (this.weg.length && fremd === !!this.k) this._koerper(!fremd); // in anderen Spielen ist sie nicht da
+    const d = hypot(pos.x - o.position.x, pos.z - o.position.z), fremd = !!a && a.opt?.mit !== p; o.visible = d < 260 && !fremd; if (this.weg.length && fremd === !!this.k) this._koerper(!fremd); // in anderen Spielen ist sie nicht da
     if (this.geht) this._geht(dt, d); else p.lookAt(d < 9 ? P.person ?? P : null); if (o.visible && this.p) p.update(dt);
   }
   /** zu Fuß zurück zum Stand. Sieht niemand hin, geht es schneller */
