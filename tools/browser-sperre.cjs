@@ -8,6 +8,7 @@ const belegt = (f) => { let s; try { s = fs.readFileSync(f, 'utf8'); } catch { r
 let meiner = null; // ein Prozess hält höchstens einen Platz über platz()
 // wartet auf einen Platz; hoechstens = Millisekunden, danach null. Wer mit demselben Befehl wiederkommt, behält seinen Rang.
 async function platz({ hoechstens = Infinity } = {}) {
+  if (process.env.SHOT_LOCK !== 'lead') try { require('node:os').setPriority(14); } catch { /* egal */ } // Hintergrund: wer gerade am Rechner spielt, hat Vorrang; der Browser erbt das
   fs.mkdirSync(WARTE, { recursive: true }); const own = process.env.SHOT_LOCK, t0 = Date.now(), names = (own ? [`browser-${own}`] : Array.from({ length: SLOTS }, (_, i) => `browser-${i}`)).map((n) => path.join(DIR, n));
   const bon = path.join(WARTE, 'bon-' + crypto.createHash('md5').update(process.argv.slice(1).join('\0')).digest('hex').slice(0, 12)); let rang = t0;
   try { const alt = +fs.readFileSync(bon, 'utf8'); if (t0 - alt < 45 * 60e3) rang = alt; weg(bon); } catch { /* erster Versuch */ }

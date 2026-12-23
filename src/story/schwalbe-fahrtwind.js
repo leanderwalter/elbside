@@ -56,7 +56,7 @@ export class Fahrtwind {
   update(dt) {
     this.meldT -= dt; const v = this.sys.faehrt; if (!this.an) { if (this.kette) this.kasse(); this._bild(dt, null); return; }
     const av = abs(v.speed ?? 0), S = v.stil, K = this.kette;
-    if (av > this.tempo && v.wheelsOnGround) { this.tempo = av; if (av * 3.6 > (this.rekorde.tempo ?? 0) + 1) { this.rekorde.tempo = round(av * 3.6); } }
+    if (av > this.tempo && av < 38 && v.wheelsOnGround) { this.tempo = av; if (av * 3.6 > (this.rekorde.tempo ?? 0) + 1) { this.rekorde.tempo = round(av * 3.6); } }
     // Geduckt: ein paar Sekunden flach über dem Lenker bei hohem Tempo
     if (v.controls?.boost && av > 18.5 && v.wheelsOnGround && !v.bremst) { if ((this.duckT += dt) > 4) { this.duckT = 0; this.stueck('geduckt', 18, 4, 's'); } } else this.duckT = max(0, this.duckT - dt * 2);
     // Treppe hinunter

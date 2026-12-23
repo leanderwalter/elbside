@@ -35,32 +35,59 @@ export function baueRad() {
   rohr([0, .35, .52], [0, .3, .05]); rohr([0, .3, .05], [0, .78, .2]); rohr([0, .35, .52], [0, .78, .2]); rohr([0, .3, .05], [0, .8, -.38]); rohr([0, .78, .18], [0, .85, -.36]); rohr([0, .35, -.55], [0, 1.02, -.36], .024, '#c9ced2'); rohr([-.27, 1.04, -.3], [.27, 1.04, -.3], .02, '#23262a'); rohr([0, .78, .2], [0, .9, .24], .018, '#c9ced2'); l.push(tint(box(.16, .06, .27), '#23262a', [0, .92, .24]), tint(box(.3, .22, .24), '#a9793f', [0, 1.0, -.62]), tint(box(.18, .1, .12), '#5a8f3c', [0, 1.14, -.62])); return join(l);
 }
 
-/** rendert das Motiv mit der Gruppe wirklich aus Augenhöhe und klebt es als Sofortbild an den Rand */
+/** Kamera auf Augenhöhe vor das Motiv stellen und in das kleine Ziel zeichnen (ohne Pfeile, Ringe und Umrisse) */
+const PW = 208, PH = 156;
+function knips(g, s, o) {
+  const { ctx } = g, R = ctx.renderer, rt = s.rt ??= new THREE.WebGLRenderTarget(PW, PH, { samples: 4 }), cam = s.pc ??= new THREE.PerspectiveCamera(56, PW / PH, .2, 1500), dx = o.x - o.tx, dz = o.z - o.tz, l = Math.hypot(dx, dz) || 1; let q = 7.5; for (; q > 4; q -= .5) { const p = g.world.collideCircle(o.x + dx / l * q, o.z + dz / l * q, .4, o.y); if (!p.hit) break; }
+  cam.position.set(o.x + dx / l * q, o.y + 2.5, o.z + dz / l * q); cam.lookAt(o.tx, o.y + Math.min(o.ty, 4.5), o.tz); const weg = [s.pfeil, s.zeichen.group, s.welle, s.schirmX, s.schar.geist, s.trupp.geist, s.halt?.ring, s.halt?.voll, ...(s.ziele ?? []).flatMap((z) => z ? [z.ring, z.voll] : [])].filter(Boolean).map((m) => [m, m.visible]), auto = R.shadowMap.autoUpdate, alt = R.getRenderTarget();
+  try { for (const [m] of weg) m.visible = false; R.shadowMap.autoUpdate = false; R.setRenderTarget(rt); R.clear(); R.render(ctx.scene, cam); } finally { R.setRenderTarget(alt); R.shadowMap.autoUpdate = auto; for (const [m, v] of weg) m.visible = v; } return rt;
+}
+/** Beim ersten Blick quer durch die Stadt lädt die Grafikkarte Häuser und Farben nach, das stand sonst mitten im Spiel sekundenlang still. Deshalb im Dunkeln vor dem Start einmal alle Motive anschauen */
+export async function probefotos(g, s, orte) {
+  if (!(g.ctx.quality > 0)) return; const t = performance.now(), b = new Uint8Array(4), R = g.ctx.renderer;
+  for (const o of orte) { try { knips(g, s, o); R.readRenderTargetPixels(s.rt, 0, 0, 1, 1, b); } catch (e) { console.warn('[reisegruppe] Probefoto', e); return; } await new Promise((f) => setTimeout(f)); if (performance.now() - t > 9000) break; }
+}
+/** rendert das Motiv mit der Gruppe wirklich aus Augenhöhe und klebt es als Sofortbild an den Rand. Das Auslesen wartet nicht auf die Grafikkarte: das Bild entwickelt sich, sobald es da ist */
 export function polaroid(g, s, o) {
-  const { ctx } = g, R = ctx.renderer, w = 208, h = 156, d = document.createElement('div'); d.className = 'rg-pol'; d.innerHTML = '<canvas></canvas><p></p><small></small>'; d.children[1].textContent = o.name; d.children[2].textContent = o.text; const c = d.children[0]; c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = '#9fb6bd'; x.fillRect(0, 0, w, h);
-  if (ctx.quality > 0) try {
-    s.rt ??= new THREE.WebGLRenderTarget(w, h, { samples: 4 }); const cam = s.pc ??= new THREE.PerspectiveCamera(56, w / h, .2, 1500), dx = o.x - o.tx, dz = o.z - o.tz, l = Math.hypot(dx, dz) || 1; let q = 7.5; for (; q > 4; q -= .5) { const p = g.world.collideCircle(o.x + dx / l * q, o.z + dz / l * q, .4, o.y); if (!p.hit) break; }
-    cam.position.set(o.x + dx / l * q, o.y + 2.5, o.z + dz / l * q); cam.lookAt(o.tx, o.y + Math.min(o.ty, 4.5), o.tz); const weg = [s.pfeil, s.zeichen.group, s.welle, ...s.ziele.flatMap((z) => z ? [z.ring, z.voll] : [])].map((m) => [m, m.visible]); for (const [m] of weg) m.visible = false; const auto = R.shadowMap.autoUpdate, alt = R.getRenderTarget(); R.shadowMap.autoUpdate = false; R.setRenderTarget(s.rt); R.clear(); R.render(ctx.scene, cam); const b = new Uint8Array(w * h * 4); R.readRenderTargetPixels(s.rt, 0, 0, w, h, b); R.setRenderTarget(alt); R.shadowMap.autoUpdate = auto; for (const [m, v] of weg) m.visible = v;
-    LUT ??= Uint8ClampedArray.from({ length: 256 }, (_, i) => { const v = i / 255 * 1.35; return 255 * Math.min(1, (v / (1 + v * .22)) ** (1 / 2.2)); }); const im = x.createImageData(w, h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const p = ((h - 1 - j) * w + i) * 4, k = (j * w + i) * 4; im.data[k] = LUT[b[p]] * .98 + 6; im.data[k + 1] = LUT[b[p + 1]] * .97 + 3; im.data[k + 2] = LUT[b[p + 2]] * .9; im.data[k + 3] = 255; } x.putImageData(im, 0, 0);
-  } catch (e) { console.warn('[reisegruppe] Polaroid', e); }
-  s.el.fotos.append(d); while (s.el.fotos.childElementCount > 3) s.el.fotos.firstChild.remove();
+  const { ctx } = g, d = document.createElement('div'); d.className = 'rg-pol'; d.innerHTML = '<canvas></canvas><p></p><small></small>'; d.children[1].textContent = o.name; d.children[2].textContent = o.text; const c = d.children[0]; c.width = PW; c.height = PH; const x = c.getContext('2d'); x.fillStyle = ctx.quality > 0 ? '#4a4038' : '#9fb6bd'; x.fillRect(0, 0, PW, PH);
+  s.el.fotos.append(d); while (s.el.fotos.childElementCount > 3) s.el.fotos.firstChild.remove(); if (!(ctx.quality > 0)) return;
+  try { const b = new Uint8Array(PW * PH * 4); ctx.renderer.readRenderTargetPixelsAsync(knips(g, s, o), 0, 0, PW, PH, b).then(() => { entwickle(x, b); c.className = 'da'; }).catch((e) => console.warn('[reisegruppe] Polaroid', e)); } catch (e) { console.warn('[reisegruppe] Polaroid', e); }
 }
 let LUT;
+function entwickle(x, b) {
+  LUT ??= Uint8ClampedArray.from({ length: 256 }, (_, i) => { const v = i / 255 * 1.35; return 255 * Math.min(1, (v / (1 + v * .22)) ** (1 / 2.2)); }); const im = x.createImageData(PW, PH); for (let j = 0; j < PH; j++) for (let i = 0; i < PW; i++) { const p = ((PH - 1 - j) * PW + i) * 4, k = (j * PW + i) * 4; im.data[k] = LUT[b[p]] * .98 + 6; im.data[k + 1] = LUT[b[p + 1]] * .97 + 3; im.data[k + 2] = LUT[b[p + 2]] * .9; im.data[k + 3] = 255; } x.putImageData(im, 0, 0);
+}
+
+/** Das Wegeraster braucht Möbel, Bäche und Bäume des ganzen Kastens. Die Systeme stellen deren Körper aber nur nah am Spieler hin, deshalb kommen sie hier kurz alle. Rückgabe: aufräumen() */
+export async function hindernisse({ world, furniture: F, vegetation: V }, [x0, z0, x1, z1]) {
+  const l = [], geist = [], cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, r = Math.max(x1 - x0, z1 - z0) / 2;
+  try {
+    if (F?.zellen && F._koerper && F.ready) {
+      const t = performance.now(); while (!F.ready(cx, cz, r) && performance.now() - t < 5000) { F._weiter(24); await new Promise((f) => setTimeout(f)); } const tags = Object.create(F, { tag: { value: 1 } }); // der Markt steht um elf, auch wenn er gerade erst aufgebaut wird
+      for (const Z of F.zellen.values()) { if (Z.x < x0 - 40 || Z.x > x1 + 40 || Z.z < z0 - 40 || Z.z > z1 + 40) continue; if (Z.nah) { for (const c of Z.nah.koerper) if (c.markt && c.ghost) { c.ghost = false; geist.push(c); } } else { const N = { koerper: [] }; F._koerper.call(tags, Z, N); l.push(...N.koerper); } }
+    }
+    if (V?.each && V.T && V.models) V.each(cx, cz, Math.hypot(x1 - x0, z1 - z0) / 2, (i) => { const T = V.T, m = V.models[T.v[i]]; if (m?.col && !V.cols?.has(i)) l.push(world.addCollider({ type: 'circle', x: T.x[i], z: T.z[i], r: Math.max(.12, Math.min(.65, m.col * T.sx[i])), y0: T.y[i] - 1, y1: T.y[i] + T.h[i] * .85, kind: 'tree' })); });
+  } catch (e) { console.warn('[reisegruppe] Hindernisse', e); }
+  return () => { for (const c of l) world.removeCollider(c); for (const c of geist) c.ghost = true; };
+}
 
 export const CSS = `
-.els-marke:not(.rg-ziel){display:none!important}
+.els-marke{display:none!important}
 .rg-pfeile,.rg-pop,.rg-fotos,.rg-blitz{position:absolute;inset:0;font:700 var(--ui,16px)/1.15 var(--schrift-text,system-ui,sans-serif)}
 .rg-tag{position:absolute;left:0;top:0;display:flex;align-items:center;gap:.4em;padding:.22em .6em .22em .3em;border-radius:1.2em;background:rgb(12 34 33/.88);color:var(--papier,#f3ead6);white-space:nowrap;font-size:.86em;box-shadow:0 0 0 .12em var(--c),0 .2em .6em rgb(0 0 0/.35);will-change:transform}
 .rg-tag em{font:800 1.12em/1 var(--schrift-plakat,sans-serif);font-style:normal;background:var(--c);color:#14110f;padding:.22em .45em;border-radius:1em}
 .rg-tag.aus span{display:none}.rg-tag.aus{padding:.28em}.rg-zeiger{display:none}
 .rg-tag.aus .rg-zeiger{display:block;position:absolute;left:50%;top:50%;width:0;height:0;transform:translate(-50%,-50%) rotate(var(--w)) translateX(2.15em);border-left:.62em solid var(--c);border-top:.45em solid transparent;border-bottom:.45em solid transparent}
+.rg-tag.bus em{background:#f3ead6}.rg-tag.bus.los em{background:var(--c)}.rg-tag.bus.los{font-size:1.08em;animation:rg-puls .45s infinite alternate}
+.rg-oben{position:absolute;left:50%;top:6.4em;transform:translateX(-50%);display:flex;align-items:baseline;gap:.7em;padding:.34em 1em .4em;border-radius:.3em;background:rgb(12 34 33/.93);color:#f8f0de;font:600 var(--ui,16px)/1.1 var(--schrift-text,system-ui,sans-serif);white-space:nowrap;box-shadow:0 0 0 .1em #d9a441,0 .25em .8em rgb(0 0 0/.4);opacity:0;transition:opacity .25s}.rg-oben.an{opacity:1;animation:rg-rein .3s cubic-bezier(.2,.9,.3,1.3)}.rg-oben b{font:800 1.55em/1 var(--schrift-plakat,sans-serif);color:#ffd76a}@keyframes rg-rein{from{translate:0 -1em;scale:.85}}
+@media (max-width:760px){.rg-oben{flex-direction:column;align-items:center;gap:.2em;white-space:normal;text-align:center}}
 .rg-tag.rad{animation:rg-puls .35s infinite alternate}@keyframes rg-puls{to{box-shadow:0 0 0 .34em var(--c),0 0 1.4em var(--c)}}
 .rg-p{position:absolute;transform:translate(-50%,-50%);font-weight:800;font-size:1.05em;color:#fff;text-shadow:0 .08em 0 rgb(0 0 0/.55),0 0 .5em rgb(0 0 0/.5);animation:rg-hoch 1.25s cubic-bezier(.2,.9,.3,1) forwards;white-space:nowrap}
-.rg-p.gross{font:900 3.4em/1 var(--schrift-plakat,sans-serif);-webkit-text-stroke:.03em #14110f}.rg-p.plus{font:800 1.7em/1 var(--schrift-plakat,sans-serif);color:#b9f28a}.rg-p.minus{font:900 3em/1 var(--schrift-plakat,sans-serif);color:#ff6a55;-webkit-text-stroke:.03em #14110f}.rg-p.eis{color:#ffc1d8;font-size:1.4em}
+.rg-p.gross{font:900 3.4em/1 var(--schrift-plakat,sans-serif);-webkit-text-stroke:.03em #14110f}.rg-p.plus{font:800 1.7em/1 var(--schrift-plakat,sans-serif);color:#b9f28a}.rg-p.minus{font:900 3em/1 var(--schrift-plakat,sans-serif);color:#ff6a55;-webkit-text-stroke:.03em #14110f}.rg-p.knapp{font:800 1.9em/1 var(--schrift-plakat,sans-serif);color:#9fe6ff}.rg-p.eis{color:#ffc1d8;font-size:1.4em}
 @keyframes rg-hoch{0%{opacity:0;transform:translate(-50%,-20%) scale(.4)}14%{opacity:1;transform:translate(-50%,-60%) scale(1.18)}26%{transform:translate(-50%,-70%) scale(1)}72%{opacity:1}100%{opacity:0;transform:translate(-50%,-230%) scale(.95)}}
 .rg-blitz{background:#fff;opacity:0}.rg-blitz.an{animation:rg-blitz .45s ease-out}@keyframes rg-blitz{0%{opacity:.85}100%{opacity:0}}
 .rg-pol{position:absolute;right:1.6em;bottom:1.6em;width:13.4em;padding:.55em .55em .6em;background:#fbf6ea;color:#2a241e;box-shadow:0 .4em 1.2em rgb(0 0 0/.42);transform:rotate(-4deg);animation:rg-pol 5.2s cubic-bezier(.2,.9,.3,1) forwards;font-size:.92em}
-.rg-pol:nth-child(even){transform:rotate(3deg)}.rg-pol canvas{width:100%;display:block;animation:rg-ent 1.1s ease-out}.rg-pol p{margin:.5em .1em .15em;font:italic 700 1.02em/1.1 var(--schrift-buch,Georgia,serif)}.rg-pol small{display:block;font:500 .76em/1.25 var(--schrift-text,sans-serif);color:#5c5146}
+.rg-pol:nth-child(even){transform:rotate(3deg)}.rg-pol canvas{width:100%;display:block}.rg-pol canvas.da{animation:rg-ent 1.1s ease-out}.rg-pol p{margin:.5em .1em .15em;font:italic 700 1.02em/1.1 var(--schrift-buch,Georgia,serif)}.rg-pol small{display:block;font:500 .76em/1.25 var(--schrift-text,sans-serif);color:#5c5146}
 @keyframes rg-ent{0%{filter:brightness(2.4) saturate(0) sepia(.6)}100%{filter:none}}
 @keyframes rg-pol{0%{opacity:0;translate:16em 3em;scale:.7}9%{opacity:1;translate:0 0;scale:1}88%{opacity:1;translate:0 0}100%{opacity:0;translate:12em 2em}}
 .rg-balken{position:absolute;left:50%;bottom:1.4em;transform:translateX(-50%);display:flex;gap:.8em;font:700 var(--ui,16px)/1 var(--schrift-text,sans-serif);color:var(--papier,#f3ead6)}

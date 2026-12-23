@@ -6,10 +6,10 @@ export const Y0 = 4, DECKE = 172;                       // Bezugshöhe (y) und D
 export const SCHICHTEN = [
   { a: 0, b: 54, dir: 122, v: 11.5, farbe: '#8ee07f', name: 'Erdgeschoss' },
   { a: 54, b: 94, dir: 204, v: 11.5, farbe: '#ffb454', name: 'Erster Stock' },
-  { a: 94, b: 132, dir: 290, v: 12.5, farbe: '#7cc4ff', name: 'Zweiter Stock' },
-  { a: 132, b: 172, dir: 400, v: 13, farbe: '#f08bd0', name: 'Dachboden' },
+  { a: 94, b: 132, dir: 314, v: 12.5, farbe: '#7cc4ff', name: 'Zweiter Stock' },
+  { a: 132, b: 172, dir: 412, v: 13, farbe: '#f08bd0', name: 'Dachboden' },
 ];
-const SUED = 1, RAND = 15;                                         // halbe Breite der Übergänge: breit genug, dass man mit der Höhe wirklich lenken kann (rund 3 Grad je Meter)
+const SUED = 1.1, RAND = 15;                                         // halbe Breite der Übergänge: breit genug, dass man mit der Höhe wirklich lenken kann (rund 3 Grad je Meter)
 export const glatt = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** Wind an der Stelle: out.x, out.z in m/s; dazu out.dir (Grad), out.v */
@@ -23,7 +23,7 @@ export const schichtVon = (y) => { const h = y - Y0; for (let i = SCHICHTEN.leng
 
 // Wärme und Höhe hängen fest zusammen: zu jeder Wärme gehört eine Höhe, auf der der Ballon von selbst stehen bleibt (steif = Wärme je Meter).
 // Brenner und Ventil verschieben also diese Schwebehöhe, der Ballon kommt gemütlich nach. So lässt er sich führen, ohne ständig gegenzusteuern.
-export const G = { brenn: .1, kuehl: .0032, ventil: .12, hub: 60, luft: 1.1, gasBrand: 1.5, sack: .02, soll: .5, steif: .0035, spiel: .125 };
+export const G = { brenn: .066, kuehl: .0032, ventil: .075, hub: 60, luft: 1.1, gasBrand: 2, sack: .02, soll: .5, steif: .0035, spiel: .15 };
 const w = {};
 /** neue Hülle; y ist die Unterkante des Korbs */
 export function huelle(o = {}) { return { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, heiss: .4, gas: 100, last: 8, brennt: false, ventil: false, ...o }; }
@@ -48,19 +48,22 @@ export function vorschau(b, n, dt, boden, out) {
 
 /** Abtrieb beim sauberen Sinken aus Höhe h (über den Elbwiesen): Versatz in x und z, einmal vorgerechnet in Schritten von 2 m */
 let trieb = null; const abtrieb = (h) => { if (!trieb) { trieb = [[0, 0]]; for (let y = 1; y < 180; y += 2) { wind(Y0 + y, 700, w); const l = trieb[trieb.length - 1], t = 2 / -sinken(y); trieb.push([l[0] + w.x * t, l[1] + w.z * t]); } } return trieb[Math.max(0, Math.min(trieb.length - 1, Math.round(h / 2)))]; };
+const fa = {}, fallen = (x, y, z, vx, vy, vz, oben) => { fa.x = x; fa.y = y; fa.z = z; fa.vx = vx; fa.vy = vy - 1; fa.vz = vz; fa.t = 0; for (let i = 0; i < 40 && fa.y > oben; i++) sackSchritt(fa, .25); return fa; };
 /** Der Stern am Windturm: die Höhe, die von hier aus am besten zum Ziel trägt. Fliegt 34 Höhen grob voraus und nimmt die mit dem kleinsten Fehler.
  *  ziel { x, z, oben, vx? } Abwurf oder Landung (land = true); tuerme und strom machen Bögen um Hindernisse. alt: bisheriger Stern, damit er nicht zappelt. Gibt { y, d, t } (Fehler in m, Zeit bis dahin in s). */
 export function stern(b, ziel, land, alt, tuerme = [], strom = null, out = {}) {
   const D = .6; let m = 1e9; for (let h = 28; h <= 160; h += 4) {
-    let { x, y, z, vx, vz } = b, best = 1e9, bt = 0, gef = 0; for (let t = 0; t < 40; t += D) {
-      y += Math.max(-6, Math.min(6, (Y0 + h - y) * .45)) * D; wind(y, z, w); vx += (w.x - vx) * .42; vz += (w.z - vz) * .42; x += vx * D; z += vz * D; let px, pz;
-      if (land) { const q = abtrieb(y - Y0); px = x + q[0]; pz = z + q[1]; } else { const f = Math.sqrt(Math.max(0, y - ziel.oben) * .204) * 1.1; px = x + vx * f - (ziel.vx ?? 0) * (t + f); pz = z + vz * f; }
-      const d = Math.hypot(px - ziel.x, pz - ziel.z); if (d < best && (land || y > ziel.oben + 4)) { best = d; bt = t; } if (d > best + 60) break;
+    let { x, y, z, vx, vy, vz } = b, best = 1e9, bt = 0, gef = 0; for (let t = 0; t < 40; t += D) {
+      vy += (Math.max(-7.5, Math.min(7.5, (Y0 + h - y) * .4)) - vy) * .42; y += vy * D; wind(y, z, w); vx += (w.x - vx) * .42; vz += (w.z - vz) * .42; x += vx * D; z += vz * D; let px, pz;
+      if (land) { const q = abtrieb(y - Y0); px = x + q[0] + vx * 2; pz = z + q[1] + vz * 2; } else { const f = Math.sqrt(Math.max(0, y - ziel.oben) * .204) * 1.1; px = x + vx * f - (ziel.vx ?? 0) * (t + f); pz = z + vz * f; }
+      let d = Math.hypot(px - ziel.x, pz - ziel.z); if (!land && d < 70 && y > ziel.oben + 4) { const f = fallen(x, y, z, vx, vy, vz, ziel.oben); d = Math.hypot(f.x - (ziel.vx ?? 0) * (t + f.t) - ziel.x, f.z - ziel.z); } if (d < best && (land || y > ziel.oben + 4)) { best = d; bt = t; } if (d > best + (land ? 380 : 90)) break;
       if (t < 16) { for (const o of tuerme) if (y < o.y + 3 && Math.abs(x - o.x) < o.r + 13 && Math.abs(z - o.z) < o.r + 13) gef += 25; if (strom && y < strom.y && Math.abs(z - strom.z) < 34 && x > strom.x0 && x < strom.x1) gef += 20; } }
     const v = best + bt * .7 + gef + (alt == null ? 0 : Math.abs(Y0 + h - alt) * .12) + Math.abs(Y0 + h - b.y) * .05; if (v < m) { m = v; out.y = Y0 + h; out.d = best; out.t = bt; } } return out;
 }
+/** Weg auf Höhe ziel (y): füllt out mit n Punkten [x, y, z] im Abstand .6 s; dort hängt das Spiel die Postballons auf */
+export function bahn(b, ziel, n, out = []) { let { x, y, z, vx, vy, vz } = b; for (let i = 0; i < n; i++) { vy += (Math.max(-7.5, Math.min(7.5, (ziel - y) * .4)) - vy) * .42; y += vy * .6; wind(y, z, w); vx += (w.x - vx) * .42; vz += (w.z - vz) * .42; x += vx * .6; z += vz * .6; const p = out[i] ??= [0, 0, 0]; p[0] = x; p[1] = y; p[2] = z; } return out; }
 /** gewünschtes Sinktempo beim Landen, h Meter über Grund */
-export const sinken = (h) => -Math.min(6.5, .7 + h * .17);
+export const sinken = (h) => -Math.min(7.6, .7 + h * .2);
 /** Wo setzt der Ballon auf, wenn man ab jetzt sauber sinkt? Füllt out mit x, y, z, t. */
 export function landung(b, boden, out = {}) {
   const c = landung.c ??= huelle(); Object.assign(c, b); c.gas = Math.max(c.gas, 5); let t = 0, h = 0; for (; t < 45; t += .15) { h = c.y - boden(c.x, c.z); if (h <= .1) break; const v = sinken(h); schritt(c, .15, c.vy < v - .5, c.vy > v + .5); }

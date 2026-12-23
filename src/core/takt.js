@@ -3,6 +3,7 @@
 //   takt.darf(ctx, wer, ms, kb = 0) -> bool     ein unteilbares Stück (geschätzte Dauer): true = jetzt tun, danach mit nimm() die echte Zeit buchen
 //   takt.zeit(ctx, wer, wunsch) -> ms           Arbeit in Scheiben: so lange darf in diesem Bild gearbeitet werden (0 = gar nicht), danach nimm()
 //   takt.nimm(ctx, ms, kb = 0)                  verbrauchte Zeit buchen, auch von Arbeit, die nicht warten kann (dann ohne darf/zeit)
+//   takt.gross(objekt) -> kB                    Größe aller Zahlenfelder darin
 //   takt.frei(ctx) -> bool                      niemand schaut hin: Ladebild oder Menü. Dann gibt es keine Grenze
 // Niemand verhungert: Wer sechs Bilder (darf: dreizehn) vergeblich gefragt hat, bekommt sein Stück auch bei vollem Konto.
 // Wer etwas braucht, bevor der Spieler dort ankommt (Kollisionskörper), fragt nicht, sondern bucht nur.
@@ -22,7 +23,7 @@ export const takt = {
   _vor(wer, f) { let ms = 0, kb = 0, n = 0; for (const [k, w] of this.wart) { if (k === wer) break; if (w.seit < f) { ms += w.ms; kb += w.kb; n++; } } this._vkb = kb; this._vn = n; return ms; },
   _hinten(wer, ms, kb, f) { const w = this.wart.get(wer); if (w) { w.zu = f; w.ms = ms; w.kb = kb; } else this.wart.set(wer, { seit: f, zu: f, ms, kb }); },
   darf(ctx, wer, ms = 1, kb = 0) {
-    this._bild(ctx); const f = this.f, v = this._vor(wer, f), leer = !this.ms && !this.kb && !this._vn;
+    this._bild(ctx); const f = this.f, v = this._vor(wer, f), leer = this.ms < 1 && this.kb < 500 && !this._vn; // ein großes Stück allein: Kleinkram (Bäume sortieren) darf schon gelaufen sein
     if (leer || this.ms + v + ms <= this.grenze && (this.grenze > MS * 9 || this.kb + this._vkb + kb <= KB) || f - (this.wart.get(wer)?.seit ?? f) > 12) { this.wart.delete(wer); return true; }
     this._hinten(wer, Math.min(ms, MS), Math.min(kb, KB), f); return false;
   },
@@ -31,4 +32,8 @@ export const takt = {
     this._hinten(wer, Math.min(wunsch, 1.5), 0, f); return 0;
   },
   nimm(ctx, ms, kb = 0) { this._bild(ctx); this.ms += ms; this.kb += kb; },
+  /** ist das Konto für neue Puffer in diesem Bild leer? */
+  voll() { return this.kb >= KB && this.grenze < MS * 9; },
+  /** Kilobyte aller Zahlenfelder in einem Objekt (Post vom Worker, Attribute einer Geometrie) */
+  gross(o, tief = 3) { if (!o || typeof o !== 'object') return 0; if (ArrayBuffer.isView(o)) return o.byteLength / 1000; if (!tief || Array.isArray(o) && typeof o[0] !== 'object') return 0; let n = 0; for (const k in o) n += this.gross(o[k], tief - 1); return n; },
 };

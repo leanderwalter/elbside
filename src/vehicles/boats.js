@@ -325,9 +325,9 @@ const Betrieb = {
   },
   /** Boote an ihre Plätze (nach dem Registrieren der Typen) */
   populate() {
-    const { ctx, vehicles, stege } = this; for (const g of stege) for (const b of g.o.boats) { const q = g.berth(b); if (ctx.world.waterDepth(q.x, q.z) < TYPES[b[0]].draft + .1) { console.warn('[boote] zu flach:', g.id, b[0]); continue; } const v = vehicles.spawn(b[0], q.x, q.z, q.h, { color: TYPES[b[0]].colors[b[3] % TYPES[b[0]].colors.length] }); if (!v) continue; v.home = { x: q.x, z: q.z, h: q.h }; v.berthAt?.(v.home); }
-    const st = stege.filter((g) => g.o.stop).map((g) => g.stop()); if (this.fluss.ok && st.length === 2) { const v = vehicles.spawn('fahrgastschiff', st[0].x, st[0].z, st[0].heading, {}); if (v) { v.railOn(); v.enterable = false; v.persistent = true; v.npc = true; this.cruise = new Linie(ctx, v, st); this._service(); } }
-    if (this.fluss.ok) { const q = this.fluss.at(this.fluss.len / 2), v = vehicles.spawn('frachtschiff', q.x, q.z, q.heading, {}); if (v) { v.railOn(); v.enterable = false; v.persistent = true; v.npc = true; const f = new Fracht(ctx, v); if (f.ok) this.barge = f; else vehicles.remove(v); } }
+    const { ctx, vehicles, stege } = this, spaeter = ctx.spaeter ?? ((f) => f()); for (const g of stege) spaeter(() => { for (const b of g.o.boats) { const q = g.berth(b); if (ctx.world.waterDepth(q.x, q.z) < TYPES[b[0]].draft + .1) { console.warn('[boote] zu flach:', g.id, b[0]); continue; } const v = vehicles.spawn(b[0], q.x, q.z, q.h, { color: TYPES[b[0]].colors[b[3] % TYPES[b[0]].colors.length] }); if (!v) continue; v.home = { x: q.x, z: q.z, h: q.h }; v.berthAt?.(v.home); } });
+    const st = stege.filter((g) => g.o.stop).map((g) => g.stop()); if (this.fluss.ok && st.length === 2) spaeter(() => { const v = vehicles.spawn('fahrgastschiff', st[0].x, st[0].z, st[0].heading, {}); if (v) { v.railOn(); v.enterable = false; v.persistent = true; v.npc = true; this.cruise = new Linie(ctx, v, st); this._service(); } });
+    if (this.fluss.ok) spaeter(() => { const q = this.fluss.at(this.fluss.len / 2), v = vehicles.spawn('frachtschiff', q.x, q.z, q.heading, {}); if (v) { v.railOn(); v.enterable = false; v.persistent = true; v.npc = true; const f = new Fracht(ctx, v); if (f.ok) this.barge = f; else vehicles.remove(v); } });
   },
   /** Fahrpläne an den Stegen, Rike an Bord */
   _service() {

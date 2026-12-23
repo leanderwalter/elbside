@@ -33,6 +33,7 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - Wahrzeichen sind der größte Posten bei den Zeichenaufrufen: Markt 105 im Bild und 69 im Schatten, Collegienstraße 112, Elbufer 95, aus dem Innenraum der Schlosskirche bis 285, obwohl die Mauern alles verdecken. Gleiche Materialien der groben Fassungen (`grob|…`) zusammenlegen, kleine Teile ohne Schatten.
 
 ## Figuren, Tiere, Verkehr
+- **Hupe der Schwalbe bleibt nach dem Absteigen für immer an** (`src/vehicles/schwalbe.js`, gemessen: H halten, dabei absteigen, 3 s später spielt `horn_moped` weiter mit -22 dB(A), lauter als der Motor). Ursache: ohne Fahrer läuft nur noch `_stumm()`, und das hält `hupTon` nicht an. Abhilfe in `_stumm()`: `this.hupTon?.stop?.(.05); this.hupTon = null; this.hupT = 0;`
 - Spielfigur stand auf Gehwegen 4 bis 16 cm zu tief: `player.ground` rechnet jetzt `ctx.roads.height` mit (Fahrzeuge und Passanten taten es schon). `world.ground` selbst kennt den Straßenaufbau weiterhin nicht: wer Dinge auf Straßen stellt, muss `ctx.roads.height` dazurechnen.
 - `story-schwan.js` baut einen eigenen Schwan. Übergabe an `animals.martin` in laufender Geschichte ungetestet.
 - Autos halten an geschlossenen Schranken: gebaut, aber nie mit echten Zügen getestet. Ebenso Fußgänger und Tiere vor Autos.

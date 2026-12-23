@@ -4,12 +4,14 @@
 //   mode = 'free'                  Figur ganz selbst führen (pos, object3d, Animation); teleport() oder mode = 'foot' beendet das.
 //   platform = {object3d, velocity?, y?, bounds?, top?(lx,lz)}  Mitfahren: Figur bewegt sich im Bezug zum Objekt. Boden = top(lokal) | y (lokal, in bounds [x0,z0,x1,z1]) | sonst Strahl auf das Netz. Fällt man herunter: platform = null, Ereignis 'player:platform' {off}.
 //   sit({x,y,z,heading,anim?})/stand(), kick(), launch(vx,vy,vz), ragdoll(s), addProp({x,z,r,mesh,…}), restyle({outfit,…}), fireHandler = fn (statt Tritt), canExit (Aussteigen im Minispiel), chuteAllowed
+//   hof                            erkennt Höfe ohne Ausgang und bietet einen Weg hinaus an (hof.js)
 // Ereignisse: player:teleport, player:enter {v}, player:exit {v}, player:land {x,z,speed,chute,hSpeed,height,water}, player:splash {x,z,speed}, player:hit {v,speed}, player:jump, player:climb {h}, player:chute, player:kick {ball}, player:platform
 import { pip, X0, X1, Z0, Z1 } from '../world/world.js';
 import { roofs } from './roofs.js';
 import { Fx, steps, stepKind, DUST } from './fx.js';
 import { Props } from './props.js';
 import { Chute } from './chute.js';
+import { Hof } from './hof.js';
 import { waterAt } from './water.js';
 
 const R = .3, H = 1.78, STEP = .55, TAU = Math.PI * 2, SIT = .36, WALK = 1.7, RUN = 4.1, SPRINT = 7.8, SWIM_Y = 1.32;
@@ -19,6 +21,8 @@ const EDGE = [{ de: 'Hier endet Wittenberg. Dahinter kommt nur noch Landkarte.' 
 const COLD = [{ de: 'Kalt! Kalt! Kalt!' }, { de: 'Elbwasser. Schmeckt nach Hamburg, nur umgekehrt.' }, { de: 'Die Jacke war frisch gewaschen. Jetzt noch mal.' }];
 const FREE = new Set(['bike']); // Räder: dünn, stehen nicht im Weg
 
+/** Die Spielfigur: ein Mann Ende zwanzig. Kleidung wechselt über restyle, Gesicht und Statur bleiben. */
+const DU = { seed: 1, female: false, age: 29, height: 1.86, fat: -.12, hs: .98, skin: '#d9a178', hair: 'fade', hairColor: '#2a1c14', beard: 'stoppel', outfit: 'held' };
 export default {
   id: 'player', heading: 0, mode: 'foot', locked: false, vehicle: null, platform: null, visible: true, camHidden: false, grounded: true, chuteAllowed: true, canExit: null, fireHandler: null,
   sprinting: false, tumble: null, climb: null, seat: null, entering: null,
@@ -27,8 +31,8 @@ export default {
     const V = ctx.THREE.Vector3, M = ctx.THREE.Matrix4, Q = ctx.THREE.Quaternion; this.ctx = ctx; this.pos = new V(-40, 0, 20); this.vel = new V(); this.locks = new Set(); this.safe = new V(); this.last = new V(); this.lastO = new V();
     this.v1 = new V(); this.v2 = new V(); this.v3 = new V(); this.n = new V(); this.q1 = new Q(); this.q2 = new Q(); this.e1 = new ctx.THREE.Euler(0, 0, 0, 'YXZ'); this.pm = new M(); this.pObj = null; this.up = new V(0, 1, 0); this.ray = new ctx.THREE.Raycaster(); this.prompts = {};
     Object.assign(this, { coyote: 0, jumpBuf: 0, stumble: 0, airT: 0, topY: 0, yOff: 0, squash: 0, squashV: 0, lean: 0, pitch: 0, stride: 0, level: null, held: false, off: false, hitCd: 0, splashT: 0, idle: 0, scan: 0, near: null, latch: false, wall: null, turning: false, ballistic: false, seatT: 1, since: 0, slide: false, animName: '', chilled: 0 });
-    roofs(ctx); this.fx = new Fx(ctx); this.props = new Props(ctx, this); this.chute = new Chute(ctx, this); steps(ctx.audio);
-    this.look = { seed: 1, outfit: 'alltag', ...ctx.save.get('player.look', {}) }; this._body();
+    roofs(ctx); this.fx = new Fx(ctx); this.props = new Props(ctx, this); this.chute = new Chute(ctx, this); this.hof = new Hof(ctx, this); steps(ctx.audio);
+    const alt = ctx.save.get('player.look', {}); this.look = { ...DU, ...alt, ...(alt.outfit === 'alltag' ? { outfit: 'held' } : null) }; this._body();
     this.teleport(-40, 20, 0);
   },
   _body() { const o = this.object3d; this.person?.dispose?.(); o?.removeFromParent(); this.person = this.ctx.people.make(this.look); this.object3d = this.person.object3d; this.object3d.rotation.order = 'YXZ'; this.object3d.name = 'spieler'; this.ctx.scene.add(this.object3d); this.animName = ''; this.loop = null; this.moveV = null; this.off = false; },
@@ -74,7 +78,7 @@ export default {
     if (this.seat) { const s = this.seat; this.pos.set(s.x, s.y, s.z); this.heading = s.h; if (this.free && (Math.hypot(input.axis('x'), input.axis('y')) > .5 || input.pressed('jump') || input.pressed('use'))) this.stand(); return; }
     if (!Number.isFinite(this.pos.x + this.pos.y + this.pos.z)) this._rescue();
     if (this.entering) this._approach(dt); else if (this.climb) this._climbing(dt); else if (this.tumble) this._tumbling(dt); else if (this.mode === 'swim') this._swim(dt); else if (this.mode === 'fall' || this.mode === 'chute') this.chute.update(dt, this.free); else this._foot(dt);
-    if (this.vehicle) return; this._traffic(); this._bounds(this.pos); this._entry(dt);
+    if (this.vehicle) return; this._traffic(); this._bounds(this.pos); this._entry(dt); this.hof.update(dt);
     if (this.mode === 'foot' && this.free && !this.tumble && !this.climb && input.pressed('fire') && (input.locked || !(input.mouse?.buttons & 1))) { if (this.fireHandler) this.fireHandler(); else if (!ctx.minigames?.active) this.kick(); }
     if ((this.scanS = (this.scanS ?? 0) + dt) > 1) { this.scanS = 0; const h = ctx.world.height(this.pos.x, this.pos.z); if (this.pos.y < h - 2.5) this._rescue(); else if (this.grounded && !this.platform && this.mode === 'foot' && !this.slide) { this.safe.copy(this.pos); } }
   },
@@ -89,7 +93,7 @@ export default {
   /** Boden an (x,z): Welt, Mitfahrgelegenheit, Fahrzeugdächer. -> {y, kind, collider, platform?, vehicle?} */
   ground(x, z, y, step = STEP) {
     const g = this.ctx.world.ground(x, z, y, step), P = this.platform;
-    if (g.kind === 'terrain') { const r = this.ctx.roads?.height?.(x, z); if (r > 0 && r < .5) g.y += r; } // Fahrbahn und Gehweg liegen über dem Gelände
+    if (g.kind === 'terrain') { const r = this.ctx.roads?.height?.(x, z); if (r > 0 && r < .5) { g.y += r; g.r = r; } } // Fahrbahn und Gehweg liegen über dem Gelände
     if (P) { const f = this._deck(P, x, z, y + step); if (f != null && f >= g.y - .01) { g.y = f; g.kind = 'deck'; g.collider = null; g.platform = P; } }
     else for (const v of this.cars ?? []) { const t = v.pos.y + v.dims.h; if (t > g.y && t <= y + step && this._over(v, x, z, .1)) { g.y = t; g.kind = 'deck'; g.collider = null; g.vehicle = v; } }
     return g;
@@ -142,23 +146,23 @@ export default {
   _normal(x, z, g) { const n = this.n; if (!g || g.kind === 'terrain') return this.ctx.world.normal(x, z, n); const t = g.collider?.top; if (!t) return n.set(0, 1, 0); const e = .22, y = t(x, z) ?? g.y, q = (X, Z) => { const v = t(X, Z); return v == null || Math.abs(v - y) > 1.2 ? null : v; }, ax = q(x - e, z), bx = q(x + e, z), az = q(x, z - e), bz = q(x, z + e), sx = ax != null && bx != null ? (ax - bx) / 2 / e : ax != null ? (ax - y) / e : bx != null ? (y - bx) / e : 0, sz = az != null && bz != null ? (az - bz) / 2 / e : az != null ? (az - y) / e : bz != null ? (y - bz) / e : 0; return Math.abs(sx) + Math.abs(sz) > 4 ? n.set(0, 1, 0) : n.set(sx, 1, sz).normalize(); },
   /** ein Schritt mit Kollision, Boden, Schwerkraft */
   _move(dt, step) {
-    const { world } = this.ctx, p = this.pos, v = this.vel, moving = this.platform && this.pv && Math.hypot(this.pv.x, this.pv.z) > 1.5; this.wall = null;
-    if (!this.grounded) { this.airT += dt; const g = this.ballistic ? 9.81 : v.y > 0 ? this.ctx.input.down('jump') || this.tumble ? 15 : 27 : v.y > -17 ? 18 : 9.81; v.y = Math.max(-54, v.y - g * dt); this.topY = Math.max(this.topY, p.y); } else this.airT = 0;
+    const { world } = this.ctx, p = this.pos, v = this.vel, moving = this.platform && this.pv && Math.hypot(this.pv.x, this.pv.z) > 1.5; this.wall = null; const vy0 = v.y;
+    if (!this.grounded) { this.airT += dt; const g = this.ballistic ? 9.81 : v.y > 0 ? this.ctx.input.down('jump') || this.tumble ? 15 : 27 : v.y > -17 ? 18 : 9.81; v.y = Math.max(-54, v.y - g * dt); this.topY = Math.max(this.topY, p.y); } else this.airT = 0; const vy = this.grounded ? 0 : (vy0 + v.y) / 2; // Mittel aus altem und neuem Tempo: gleiche Sprunghöhe bei jeder Bildrate
     const l = Math.hypot(v.x, v.z) * dt, n = Math.max(1, Math.ceil(l / .22)); for (let i = 0; i < n; i++) {
       const nx = p.x + v.x * dt / n, nz = p.z + v.z * dt / n; if (moving) { p.x = nx; p.z = nz; continue; }
       const q = world.collideCircle(nx, nz, R, p.y, H, this.grounded ? .5 : .28); if (q.hit) { const D = Math.hypot(q.x - nx, q.z - nz); if (D > .75 && this.fresh-- < 0 && (this.stuck = (this.stuck ?? 0) + 1) < 40) { v.x *= .5; v.z *= .5; break; } this.stuck = 0; const k = v.x * q.nx + v.z * q.nz; if (k < 0) { v.x -= k * q.nx; v.z -= k * q.nz; } this.wall = q; } p.x = q.x; p.z = q.z;
       this._blocks(R);
     }
-    const oy = p.y; if (!this.grounded) { if (v.y > 0 && !moving) this._ceiling(v.y * dt); p.y += v.y * dt; }
+    const oy = p.y; if (!this.grounded) { if (!(vy > 0 && !moving && this._ceiling(vy * dt))) p.y += vy * dt; }
     const g = this.g = this.ground(p.x, p.z, Math.max(oy, this.grounded ? oy : p.y), this.grounded ? step : .3);
-    if (this.grounded) { const d = oy - g.y; if (d > .5 + l * .8 && !(g.kind === 'terrain' && d < 1 + l * 1.4 && !this.platform)) { this.grounded = false; this.coyote = .12; this.ballistic = false; v.y = 0; this.topY = oy; this.jumpY = oy; } else { if (Math.abs(d) > .04 && !this.platform && (g.kind !== 'terrain' || this.gk !== g.kind)) this.yOff = clamp(this.yOff + d, -.6, .6); p.y = g.y; v.y = 0; } }
+    if (this.grounded) { const d = oy - g.y; if (d > .5 + l * .8 && !(g.kind === 'terrain' && d < 1 + l * 1.4 && !this.platform)) { this.grounded = false; this.coyote = .12; this.ballistic = false; v.y = 0; this.topY = oy; this.jumpY = oy; } else { if (Math.abs(d) > .04 && !this.platform && (g.kind !== 'terrain' || this.gk !== g.kind)) this.yOff = clamp(this.yOff + d, -.6, .6); else if (g.kind === 'terrain') { const k = (this.gr ?? 0) - (g.r ?? 0); if (Math.abs(k) > .03) this.yOff = clamp(this.yOff + k, -.6, .6); } p.y = g.y; v.y = 0; } } // Bordstein: der Fuß springt, das Bild gleitet
     else if (p.y <= g.y) { if (v.y <= .5) { p.y = g.y; this.land(g, -v.y, { hSpeed: Math.hypot(v.x, v.z), height: this.topY - g.y }); } else p.y = g.y; }
-    this.gk = g.kind;
+    this.gk = g.kind; this.gr = g.r ?? 0;
     // Auf- und Absteigen von Fahrendem
     if (this.platform) { if (g.platform) this.deckY = g.y; else if (this.grounded || p.y < (this.deckY ?? p.y) - .5) this._dismount(); } else if (g.vehicle && this.grounded) { const w = g.vehicle; this.platform = { object3d: w.object3d, velocity: w.vel, vehicle: w, y: w.dims.h, bounds: [-w.dims.w / 2 - .1, -w.dims.l / 2 - .1, w.dims.w / 2 + .1, w.dims.l / 2 + .1], auto: true }; this.pObj = null; this.deckY = g.y; }
     this._water();
   },
-  _ceiling(d) { const p = this.pos, top = p.y + H; for (const c of this.ctx.world.near(p.x, p.z, .2)) if (!c.ghost && c.y0 >= top - .12 && c.y0 < top + d && (c.type === 'circle' ? Math.hypot(p.x - c.x, p.z - c.z) < c.r : pip(c.pts, p.x, p.z))) { this.vel.y = Math.min(0, this.vel.y); p.y = Math.min(p.y, c.y0 - H - .01); if (this.airT > .08) this.ctx.audio.play('thud', { pos: p, vol: .3 }); return; } },
+  _ceiling(d) { const p = this.pos, top = p.y + H; for (const c of this.ctx.world.near(p.x, p.z, .2)) if (!c.ghost && c.y0 >= top - .12 && c.y0 < top + d && (c.type === 'circle' ? Math.hypot(p.x - c.x, p.z - c.z) < c.r : pip(c.pts, p.x, p.z))) { this.vel.y = Math.min(0, this.vel.y); p.y = Math.min(p.y, c.y0 - H - .01); if (this.airT > .08) this.ctx.audio.play('thud', { pos: p, vol: .3 }); return true; } return false; },
   _water() { const { world } = this.ctx, p = this.pos; if (this.wx == null || Math.abs(p.x - this.wx) + Math.abs(p.z - this.wz) > .25 || !this.grounded) { this.wx = p.x; this.wz = p.z; this.level = waterAt(world, p.x, p.z); } const l = this.level; if (l == null || this.platform) return; if (this.mode === 'foot' && p.y < l - 1.12 && (this.g?.y ?? -99) < l - 1.0) this._dive(-this.vel.y); else if (!this.grounded && p.y < l && this.vel.y < -4 && this.splashT < this.ctx.time.now) { this.splashT = this.ctx.time.now + .5; this.fx.splash(p.x, l, p.z, .4); this.ctx.audio.play('splash', { pos: p, vol: .4 }); } },
   /** Landung: Staub, Ton, Federn, Stolpern oder Purzeln. Auch vom Fallschirm gerufen. */
   land(g, speed, o = {}) {
@@ -169,7 +173,7 @@ export default {
     if (this.tumble) { if (speed > 3.5) { v.y = speed * .28; this.grounded = false; this.tumble.w *= .6; audio.play('thud', { pos: p, vol: Math.min(.8, speed * .06) }); cam.shake?.(Math.min(.5, speed * .03)); } return; }
     const bad = ch ? speed * 2.6 + Math.max(0, hs - 11) * .8 : speed; if (bad < 11.5) { this.animName = this.animName || 'x'; if (speed > 5.6 && hs < 1.4) { this._once('land', { hard: clamp(speed / 9, .6, 1.3) }); } return; }
     audio.play('thud', { pos: p, vol: Math.min(1, bad * .05) }); cam.shake?.(clamp(bad * .025, .2, .85)); this.say(pick(AUA), 2.2); if (bad < 16.5) { this.stumble = .7; v.x *= .4; v.z *= .4; this._once('stumble'); return; }
-    v.x *= .55; v.z *= .55; this.ragdoll(clamp(bad * .06, 1, 2.6)); if (!ch && fall > 40 && !minigames?.active) this.ctx.ui.toast({ de: 'Tipp: Der Fallschirm geht mit der Leertaste auf. Vorher.' });
+    v.x *= .55; v.z *= .55; this.ragdoll(clamp(bad * .06, 1, 2.6)); if (!ch && fall > 40 && !minigames?.active) this.ctx.ui.toast({ de: `Tipp: ${this.ctx.t(this.ctx.input.label('jump'))} öffnet den Fallschirm. Vorher.` });
   },
 
   // --- Klettern ---
@@ -232,7 +236,12 @@ export default {
     const v = this.near && !interact?.cur?.use ? this.near : null, busy = v && v.driver === 'npc' && !v.takeable; this.prompt('use', v ? busy ? { de: 'Anklopfen' } : verb(v) : null);
     if (v && input.pressed('use')) { input.eat('use'); if (busy) { ui.toast(pick([{ de: 'Besetzt. Und die Tür ist zu.' }, { de: 'Da sitzt schon wer. Freundlich winken hilft auch nicht.' }, { de: 'Trampen war in den Achtzigern leichter.' }])); this.anim('wave', { once: true }); return; } this._startEnter(v); }
   },
-  _nearest() { const p = this.pos; return this.ctx.vehicles?.nearest?.(p.x, p.z, 3, (v) => v.enterable !== false && v.driver !== 'player' && !v.sinking && Math.abs(v.speed ?? 0) < 5 && Math.abs(v.pos.y - p.y) < 4) ?? null; },
+  _nearest() { const p = this.pos, V = this.ctx.vehicles; return V?.nearest?.(p.x, p.z, 3, (v) => v.enterable !== false && v.driver !== 'player' && !v.sinking && Math.abs(v.speed ?? 0) < 5 && Math.abs(v.pos.y - p.y) < 4 && this._dran(v)) ?? null; },
+  /** kommt man heran, ohne durch eine Mauer zu greifen? Mitte, Bug oder Heck müssen in Brusthöhe frei liegen. Niedriges, Pfosten und Bäume stören nicht. */
+  _dran(v) {
+    const p = this.pos, w = this.ctx.world, l = v.dims.l / 2, X = v.pos.x - p.x, Z = v.pos.z - p.z; if (Math.abs(X) + Math.abs(Z) > l * 1.5 + v.dims.w + 6) return false; if (v.kind === 'boat' || !w.raycast || (this.ctx.vehicles.gap?.(v, p.x, p.z) ?? 9) < .35) return true;
+    for (const k of [0, -.8, .8]) { const x = X + Math.sin(v.heading) * l * k, z = Z + Math.cos(v.heading) * l * k, y = v.pos.y + 1 - p.y - 1.1, d = Math.hypot(x, y, z) || 1, h = w.raycast(this.v1.set(p.x, p.y + 1.1, p.z), this.v2.set(x / d, y / d, z / d), d, { noTerrain: true }), c = h?.collider; if (!c || c.kind === 'vehicle' || c.type === 'circle' && c.r < .75 || c.y1 < p.y + 1.45) return true; } return false;
+  },
   _startEnter(v) { const p = this.pos, s = Math.sin(v.heading), c = Math.cos(v.heading), u = (p.x - v.pos.x) * c - (p.z - v.pos.z) * s, narrow = v.dims.w < 1.1, k = narrow ? Math.sign(u) || -1 : (v.seat?.x ?? -1) > .1 ? 1 : -1, a = k * (v.dims.w / 2 + .32), z = v.seat?.z ?? 0; let x = v.pos.x + c * a + s * z, Z = v.pos.z - s * a + c * z; if (v.kind === 'boat' || Math.hypot(x - p.x, Z - p.z) > 3.4 || this.ctx.world.collideCircle(x, Z, .25, p.y, 1.6, .5).hit) { x = p.x; Z = p.z; } const d = Math.hypot(x - p.x, Z - p.z); this.entering = { v, t: 0, dur: clamp(d / 5.2, .06, .55), x0: p.x, z0: p.z, x, z: Z, h: narrow ? v.heading : v.heading - k * Math.PI / 2 * -1 }; this.vel.set(0, 0, 0); this.prompt('use', null); },
   _approach(dt) { const E = this.entering, p = this.pos; if (Math.abs(E.v.speed) > 6 || Math.abs(E.v.pos.x - E.x) > E.v.dims.l + 3) { this.entering = null; return; } E.t += dt; const t = Math.min(1, E.t / E.dur), e = ease(t); p.x = E.x0 + (E.x - E.x0) * e; p.z = E.z0 + (E.z - E.z0) * e; if (this.mode === 'foot') { p.y = Math.max(p.y - 3 * dt, this.ctx.world.ground(p.x, p.z, p.y + .1).y); this._speed(t < .9 ? 4 : 0); } const h = t < .6 && E.dur > .15 ? Math.atan2(-(E.x - E.x0), -(E.z - E.z0)) : E.h; this.heading += wrap(h - this.heading) * (1 - Math.exp(-16 * dt)); if (t >= 1) { this.entering = null; this.enter(E.v); } },
   /** sofort in ein Fahrzeug setzen (Figur gleitet in 0,35 s auf den Sitz) */

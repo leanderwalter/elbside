@@ -37,7 +37,7 @@ export class Texte {
   weg() { for (const b of [...this.b, ...this.i]) { b.t = b.d; b.e.style.opacity = 0; } }
   /** freie Höhe für ein neues Schild suchen: weicht allem aus, was gerade zu lesen ist. R = [links, rechts, oben, unten] im Bild */
   platz(b, x, y, bw, bh) {
-    const H = innerHeight, auf = [...this.b, ...this.i].filter((q) => q !== b && q.R && q.t < q.d * .8); let gut = 0;
+    const H = innerHeight, auf = [...this.b, ...this.i].filter((q) => q !== b && q.R && q.t < q.d * .95); let gut = 0;
     for (const k of [0, -1, 1, -2, 2, -3, 3]) { const o = k * (bh * .6 + 6), l = x - bw / 2, r = x + bw / 2, u = y + o - bh / 2, v = y + o + bh / 2; if (u < 88 || v > H - 8 || auf.some((q) => l < q.R[1] && r > q.R[0] && u < q.R[3] && v > q.R[2])) continue; gut = o; break; }
     b.R = [x - bw / 2, x + bw / 2, y + gut - bh / 2, y + gut + bh / 2]; return gut;
   }

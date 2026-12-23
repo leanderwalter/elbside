@@ -1,12 +1,13 @@
 // „Die Dicke Hummel": Kranhubschrauber mit Last am schwingenden Seil. Fünf Lieferungen quer durch die Stadt.
 // Idee: Tempo macht Punkte, Tempo macht aber auch Schwung. Jede Sekunde: Gas geben oder der Last hinterherfliegen, bis sie ruhig hängt? Steigerung: leichte Laube, zappelige Kuh, zerbrechlicher Gips,
 // Dach als Segel, träge Torte mit Kerzen gegen Sonnenuntergang. Typischer Fehler: zu spät bremsen, die Last überholt. Gold: ruhige Hand auf ganzer Strecke und Absetzen auf dem Punkt.
-// Teile: lib/helikopter-physik (Flug, Pendel), -daten (Aufträge, Wertung, Texte), -modelle, -orte, -bild (Marken, Teilchen, Anzeige), -bau (Baukasten).
+// Teile: lib/helikopter-physik (Flug, Pendel), -daten (Aufträge, Wertung, Texte), -modelle, -orte, -bild (Marken, Teilchen, Anzeige), -bau (Baukasten), -blueten (Sammelbares unterwegs).
 import * as THREE from 'three';
 import { Kran, wrap } from '../lib/helikopter-physik.js';
 import { AUFTRAG, PAD, START, TIPPS, ZEIT, wertung } from '../lib/helikopter-daten.js';
 import { buehnendach, haken, hubschrauber, kuh, laube, luther, torte, werkstoffe } from '../lib/helikopter-modelle.js';
 import { orte } from '../lib/helikopter-orte.js';
+import { Blueten } from '../lib/helikopter-blueten.js';
 import { Anzeige, Flammen, Marken, Seil, Teilchen, Windstriche } from '../lib/helikopter-bild.js';
 const cl = (v, a, b) => v < a ? a : v > b ? b : v, st = (v, a, b) => { v = cl((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, mix = (a, b, k) => a + (b - a) * k, R = Math.random, PI = Math.PI;
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), HOLEN = [null, 'kuh', 'gips', 'lager', 'backstube'], BRINGEN = ['garten', 'weide', 'sockel', 'buehne', 'markt'], GRUEN = '#8fe6a0', GELB = '#ffd45c', ROT = '#ff8a6c';
@@ -28,7 +29,7 @@ export default {
     const k5 = s.last[4]; k5.kerzen = k5.mo.kerzen; s.flammen = new Flammen(k5.mo.o, k5.kerzen, W);
     const boden = (x, z) => world.height(x, z); s.krume = new Teilchen(new THREE.DodecahedronGeometry(1, 0), W.merke(new THREE.MeshStandardMaterial({ roughness: .85 })), 240, boden); s.funke = new Teilchen(new THREE.OctahedronGeometry(1, 0), W.merke(new THREE.MeshBasicMaterial({ toneMapped: false })), 420, null); const weich = W.merke(new THREE.MeshStandardMaterial({ roughness: 1, transparent: true, opacity: .34, depthWrite: false })); weich.onBeforeCompile = (q) => { q.fragmentShader = q.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n diffuseColor.a *= pow(abs(dot(normal, normalize(vViewPosition))), 2.4);'); }; // Staub mit weichem Rand
     s.dunst = new Teilchen(new THREE.IcosahedronGeometry(1, 2), weich, 90, null); for (const p of [s.krume, s.funke, s.dunst]) g.add(p.m);
-    s.marken = new Marken(g, W); s.marken.aus(); s.wind = new Windstriche(W); g.add(s.wind.m); s.az = new Anzeige(g); s.az.hk.style.opacity = 0;
+    s.marken = new Marken(g, W); s.marken.aus(); s.wind = new Windstriche(W); g.add(s.wind.m); s.bl2 = new Blueten(g, W); s.az = new Anzeige(g); s.az.hk.style.opacity = 0;
     const y = world.ground(PAD.x, PAD.z).y + 2.1; s.k = new Kran(world, PAD.x, y, PAD.z, PAD.h, (n, d) => this.vorfall(g, n, d)); s.k.haken.y = y - 1.9; s.k.L = 1.2; s.k.Lz = 1.2;
     try { ctx.player.setVisible?.(false); if ('mode' in ctx.player) ctx.player.mode = 'free'; } catch (e) { console.warn('[helikopter]', e); }
     s.alt = { speed: ctx.sky.speed }; if ('speed' in ctx.sky) ctx.sky.speed = 0; this.stelle(g, 0); g.camera((c, dt) => this.bild(g, c, dt));
@@ -72,15 +73,20 @@ export default {
     if (s.phase === 'holen') this.holen(g, l, dt); else if (s.phase === 'tragen') this.tragen(g, l, dt, e, w0); else if (s.phase === 'fallen') this.fallen(g, l, dt);
     // Uhr der Stadt läuft mit den Lieferungen: am Ende brennen die Kerzen in der Dämmerung
     if ('speed' in ctx.sky && s.alt?.speed != null) { const n = AUFTRAG[s.i + 1]?.stunde ?? a.stunde, f = s.phase === 'holen' ? 0 : cl(1 - (s.dmin ?? 1) / (s.d0 ?? 1), 0, 1), z = s.i === 4 ? a.stunde : mix(a.stunde, n, f * .9), d = z - ctx.sky.hour; ctx.sky.speed = d > 0 && d < 12 ? cl(d * 30, 0, 34) : 0; }
-    // Dächer voraus?
+    this.blueten(g); // Dächer voraus?
     if ((s.warnT -= dt) < 0) { s.warnT = .2; const p = k.p, u = p.y - p.H, sp = Math.hypot(k.vx, k.vz); let zu = 0; if (sp > 6) for (let q = .5; q <= 2.4; q += .35) { const y = world.ground(p.x + k.vx * q, p.z + k.vz * q).y + 1 - (u + k.vy * q * .5); if (y > 0 && s.nah < .6) zu = Math.max(zu, y); } if (zu && !s.warn) { this.tipp(g, 'hoch'); s.az.pop('ZIEH HOCH!', k.x, k.y + 2.5, k.z, ROT, 1.1); g.sound('squeak', { vol: .25, rate: 1.5 }); } s.warn = zu > 0; }
     this.wert(g);
+  },
+  /** Hummeln sammeln: leer 10 Punkte, mit Last am Seil 20, der ganze Strauß extra */
+  blueten(g) {
+    const s = g.s, B = s.bl2, q = B.fang(s.k); if (!q) return; const n = B.last ? 20 : 10, voll = B.kette === B.soll; g.score(n); s.az.pop(`+${n}`, q.x, q.y + 1, q.z, GELB, 1.15); g.sound('collect', { vol: .6, rate: .95 + B.kette * .09 }); s.funke.wolke(q.x, q.y, q.z, 26, 7, ['#ffd45c', '#fff4d6', '#ff8fb8'], { leben: .9, gr: .13, g: 3, zieh: 1.2, r: 2.4 });
+    if (voll) { const b = B.last ? 40 : 25; g.score(b); g.sound('chime', { vol: .6 }); s.az.pop(`Strauß komplett! +${b}`, s.k.x, s.k.y + 3, s.k.z, GRUEN, 1.2); s.straeusse = (s.straeusse ?? 0) + 1; }
   },
   holen(g, l, dt) {
     const s = g.s, k = s.k, h = k.haken, dx = l.x - h.x, dy = l.y - h.y, dz = l.z - h.z, d = Math.hypot(dx, dz); if (s.sperre > 0) { s.sperre -= dt; return; }
     if (d < 4.5 && Math.abs(dy) < 5) { const f = 7 * dt * (1 - d / 6); h.vx += dx * f; h.vz += dz * f; h.vy += cl(dy, -2, 2) * f; } // der Haken findet die Öse gern
     const auf = k.L > 5 && (d < 1.5 && Math.abs(dy) < 1.9 || Math.hypot(l.x - k.x, l.z - k.z) < 2.4 && k.ay - l.y < 9 && k.ay - l.y > 0 && d < 2.6); if (!auf) return;
-    k.anhaken(l); if (l.winkel) l.off = Math.abs(l.off) > PI / 2 ? PI * Math.sign(l.off) : 0; s.phase = 'tragen'; s.lt = 0; s.d0 = s.dmin = Math.hypot(l.nach.x - l.x, l.nach.z - l.z); if (!s.neuAn) { s.r = { t: 0, weg: 0, ruhig: 0, d: 0, winkel: 0, heil: 100 }; } s.neuAn = false; l.boden = true;
+    k.anhaken(l); if (l.winkel) l.off = Math.abs(l.off) > PI / 2 ? PI * Math.sign(l.off) : 0; s.phase = 'tragen'; s.lt = 0; s.d0 = s.dmin = Math.hypot(l.nach.x - l.x, l.nach.z - l.z); if (!s.neuAn) { s.r = { t: 0, weg: 0, ruhig: 0, d: 0, winkel: 0, heil: 100 }; } if (!s.neuAn) s.bl2.haenge(l, l.nach, true); s.neuAn = false; l.boden = true;
     g.sound('clank', { pos: l, vol: .8 }); g.sound('chime', { vol: .35 }); s.az.pop('Hängt!', l.x, l.y + 1, l.z, GELB); s.funke.wolke(l.x, l.y, l.z, 22, 5, ['#ffd45c', '#fff4d6'], { leben: .6, gr: .09, g: 5 }); g.ctx.cam.shake?.(.12); s.marken.bring(l, this.ebene(g, l)); this.ziel(g); this.tipp(g, 'dran'); if (l.id === 'kuh') g.sound('moo', { pos: l, vol: .8 });
   },
   /** Lage zur Zielmarke: -1 außerhalb, 0 Zone, 1 gut, 2 perfekt */
@@ -113,7 +119,7 @@ export default {
     if (l.geschirr) l.geschirr.visible = false; const y = l.y - l.H; if (perfekt) { s.lupe = .4; s.az.pop('AUF DEN PUNKT!', l.x, l.y + .5, l.z, GRUEN, 1.5); } else s.az.pop('+' + sum, l.x, l.y, l.z, GELB, 1.3); s.funke.wolke(l.x, y + 1.5, l.z, perfekt ? 90 : 45, 9, ['#ffd45c', '#f3ead6', '#e05a45', '#5fb3a8'], { leben: 1.8, gr: .13, g: 7, zieh: 1.4, flach: true, hoch: .9, r: 2 });
     g.sound('success', { vol: .7 }); g.sound(guete > .6 ? 'cheer' : 'laugh', { pos: l, vol: .7 }); ctx.cam.shake?.(.1); O.da?.(guete); (O.leute ?? []).forEach((f, n) => { try { f.p.play?.(guete > .6 ? n % 2 ? 'clap' : 'cheer' : 'wave'); f.jubel = 7; f.p.face?.(guete > .6 ? 'froh' : 'staunen', 5); } catch { /* egal */ } });
     if (l.mo.an) { l.mo.an.visible = true; g.sound('zap', { pos: l, vol: .5 }); try { O.leute[0]?.p.play?.('dance'); O.leute[1]?.p.play?.('dance'); O.leute[0].jubel = O.leute[1].jubel = 999; } catch { /* egal */ } } s.gu = -1; s.marken.aus(); s.dmin = s.d0 = 1;
-    if (i === 4) return this.beginneFinale(g); s.i++; s.phase = 'holen'; s.sperre = 0; s.genauer = false; s.neuAn = false; const n = s.last[s.i]; s.marken.hol(n); this.ziel(g); g.hud('fracht', { de: 'Fracht' }, `${s.i + 1}/5`); this.funk(g, n.an, 5600);
+    if (i === 4) return this.beginneFinale(g); s.i++; s.phase = 'holen'; s.sperre = 0; s.genauer = false; s.neuAn = false; const n = s.last[s.i]; s.marken.hol(n); this.ziel(g); s.bl2.haenge(s.k, n, false); if (s.i === 1) this.funk(g, TIPPS.blueten); g.hud('fracht', { de: 'Fracht' }, `${s.i + 1}/5`); this.funk(g, n.an, 5600);
   },
 
   // --- Schäden ---
@@ -134,7 +140,7 @@ export default {
   ab(g, l, t, farbe) { const s = g.s; t.userData.los = true; g.root.attach(t); s.trumm.push({ m: t, vx: l.vx * .7 + (R() - .5) * 4, vy: 2 + R() * 3, vz: l.vz * .7 + (R() - .5) * 4, a: (R() - .5) * 9, b: (R() - .5) * 9, t: 0 }); s.krume.wolke(t.position.x, t.position.y, t.position.z, 10, 3, farbe ?? l.bau, { gr: .1 }); g.sound('pop', { pos: l, vol: .5, rate: .8 }); },
 
   // --- Schluss ---
-  beginneFinale(g) { const s = g.s, { ctx } = g; s.finale = 0; s.raket = .5; s.az.hk.style.opacity = 0; s.k.pilot = true; g.marker('ziel', null); ctx.ui.vignette?.('mg-heli', null); ctx.audio.music('festival'); g.sound('fanfare', { vol: .7 }); g.sound('crowd', { vol: .4 }); s.rotor?.setVolume?.(.16); const O = s.O.markt; O.leute.forEach((f, i) => { f.jubel = 99; try { f.p.play?.(i < 2 ? 'dance' : i % 2 ? 'cheer' : 'clap'); } catch { /* egal */ } }); try { O.leute[2]?.p.say?.('Mensch, Kinder!', 4); } catch { /* egal */ } s.phase = 'ende'; },
+  beginneFinale(g) { const s = g.s, { ctx } = g; s.finale = 0; s.bl2.aus(); s.raket = .5; s.az.hk.style.opacity = 0; s.k.pilot = true; g.marker('ziel', null); ctx.ui.vignette?.('mg-heli', null); ctx.audio.music('festival'); g.sound('fanfare', { vol: .7 }); g.sound('crowd', { vol: .4 }); s.rotor?.setVolume?.(.16); const O = s.O.markt; O.leute.forEach((f, i) => { f.jubel = 99; try { f.p.play?.(i < 2 ? 'dance' : i % 2 ? 'cheer' : 'clap'); } catch { /* egal */ } }); try { O.leute[2]?.p.say?.('Mensch, Kinder!', 4); } catch { /* egal */ } s.phase = 'ende'; },
   finale(g, dt) {
     const s = g.s, k = s.k, a = s.last[4], f = s.finale += dt, e = s.e ??= {}; const dx = a.x + Math.sin(f * .4) * 20 - k.x, dz = a.z + 24 + Math.cos(f * .4) * 8 - k.z, S = Math.sin(k.h), C = Math.cos(k.h); e.y = cl((-dx * S - dz * C) * .03, -.5, .5); e.x = cl((dx * C - dz * S) * .05, -.6, .6); e.up = cl((a.y + 22 - k.y) * .2, -1, 1); e.yaw = .3; e.weit = 0; k.step(dt, e); // Hummel dreht eine Ehrenrunde
     if ((s.raket -= dt) < 0 && f < 7) { s.raket = .28 + R() * .4; const x = a.x + (R() - .5) * 46, z = a.z - 14 - R() * 26, y = a.y + 14 + R() * 16, F = [['#ffd45c', '#fff4d6'], ['#ff7a5c', '#ffd45c'], ['#8fd0ff', '#f3ead6'], ['#9fe6a8', '#ffd45c']][R() * 4 | 0]; for (let i = 0; i < 46; i++) { const u = R() * 2 - 1, w = R() * 6.283, q = Math.sqrt(1 - u * u), v = 9 + R() * 3; s.funke.neu(x, y, z, Math.cos(w) * q * v, u * v, Math.sin(w) * q * v, F[i % 2], { leben: 1.3 + R() * .5, gr: .17, g: 3, zieh: 1.1 }); } g.sound('pop', { pos: { x, y, z }, vol: .9, rate: .5 }); }
@@ -142,7 +148,7 @@ export default {
   },
   ende(g, ganz) {
     const s = g.s, z = Object.fromEntries(s.schein.map((x) => [x.id, x])), n = s.schein.length; let t; if (!ganz) t = n ? `Das Fest hat angefangen, ${n} von 5 Fuhren sind da. ${n === 4 ? 'Die Torte kreist noch.' : 'Der Rest kommt mit der Post.'}` : 'Das Fest hat angefangen. Ohne Laube, ohne Kuh, ohne Dach. Aber mit Rotorwind.';
-    else { const K = s.last[4].kerzen.filter((k) => k.an).length; t = z.luther.heil < 40 ? 'Der Gips-Luther ist jetzt ein Puzzle.' : z.kuh.heil >= 95 ? 'Elfriede fragt, wann ihr wieder fliegt.' : K === 8 ? 'Alle acht Kerzen an. Käthe hat kurz geweint, sagt aber, das war der Rotor.' : K === 0 ? 'Torte ohne Kerzen. Das Brautpaar pustet trotzdem.' : 'Alles da, fast alles heil. In Wittenberg heißt das Punktlandung.'; t += ` Ruhigste Fuhre: ${s.schein.reduce((a, b) => b.ruhig > a.ruhig ? b : a).ruhig} %.`; }
+    else { const K = s.last[4].kerzen.filter((k) => k.an).length; t = z.luther.heil < 40 ? 'Der Gips-Luther ist jetzt ein Puzzle.' : z.kuh.heil >= 95 ? 'Elfriede fragt, wann ihr wieder fliegt.' : K === 8 ? 'Alle acht Kerzen an. Käthe hat kurz geweint, sagt aber, das war der Rotor.' : K === 0 ? 'Torte ohne Kerzen. Das Brautpaar pustet trotzdem.' : 'Alles da, fast alles heil. In Wittenberg heißt das Punktlandung.'; t += ` Ruhigste Fuhre: ${s.schein.reduce((a, b) => b.ruhig > a.ruhig ? b : a).ruhig} %.${s.bl2.zahl > 3 ? ` Und ${s.bl2.zahl} Blüten bestäubt.` : ''}`; }
     if (!ganz && !n) return g.fail({ de: t }); g.finish(g.points, { text: { de: t } });
   },
 
@@ -154,7 +160,7 @@ export default {
     if (s.laeuft) { s.rotor?.setRate?.(.92 + .1 * (k.iu ?? 0) + sp * .003); s.fahrt?.setVolume?.(cl((sp - 6) * .012, 0, .3)); }
     // Abwind am Boden
     const gy = world.ground(k.x, k.z, k.y).y, ho = k.y - gy; if (ho < 15 && dt && (s.wirbel = (s.wirbel ?? 0) + dt * (18 - ho)) > .5) { s.wirbel = 0; const a = R() * 6.283, r = 3 + R() * 3; s.dunst.neu(k.x + Math.cos(a) * r, gy + .25, k.z + Math.sin(a) * r, Math.cos(a) * 7, .5, Math.sin(a) * 7, '#c9c3a4', { leben: .9, gr: .34, g: -.4, zieh: 1.6, wachs: 1.5 }); if (R() < .5) s.krume.neu(k.x + Math.cos(a) * r, gy + .2, k.z + Math.sin(a) * r, Math.cos(a) * 6 - Math.sin(a) * 3, 1.5 + R() * 2, Math.sin(a) * 6 + Math.cos(a) * 3, R() < .5 ? '#7c9a4a' : '#b7a878', { leben: 1, gr: .06, g: 5, flach: true }); }
-    for (const q of [s.krume, s.funke, s.dunst]) q.schritt(dt); s.wind.schritt(dt, k); if (s.last[4].o.visible) { const c = s.last[4], a = c.yaw, wx = -(c.vx - k.wind.x), wz = -(c.vz - k.wind.z); s.flammen.schritt(s.kt, wx * Math.cos(a) - wz * Math.sin(a), wx * Math.sin(a) + wz * Math.cos(a), dt); }
+    s.bl2.schritt(dt); for (const q of [s.krume, s.funke, s.dunst]) q.schritt(dt); s.wind.schritt(dt, k); if (s.last[4].o.visible) { const c = s.last[4], a = c.yaw, wx = -(c.vx - k.wind.x), wz = -(c.vz - k.wind.z); s.flammen.schritt(s.kt, wx * Math.cos(a) - wz * Math.sin(a), wx * Math.sin(a) + wz * Math.cos(a), dt); }
     for (const t of s.trumm) { t.t += dt; if (t.still) { if (t.t > 9) t.m.visible = false; continue; } t.vy -= 11 * dt; t.m.position.x += t.vx * dt; t.m.position.y += t.vy * dt; t.m.position.z += t.vz * dt; t.m.rotation.x += t.a * dt; t.m.rotation.z += t.b * dt; const y = world.ground(t.m.position.x, t.m.position.z, t.m.position.y).y + .12; if (t.m.position.y < y) { t.m.position.y = y; if (Math.abs(t.vy) < 1.5) t.still = true; t.vy *= -.35; t.vx *= .5; t.vz *= .5; t.a *= .5; t.b *= .5; } }
     // Figuren und Tiere nur in der Nähe
     for (const f of s.leute) { const d = Math.hypot(f.x - k.x, f.z - k.z), an = d < 230; f.p.object3d.visible = an; if (!an || !dt) continue; if (d < 60 && (f.blick = (f.blick ?? 0) - dt) < 0) { f.blick = .5; try { f.p.lookAt?.(d < 45 ? V2.set(p.x, p.y - p.H + 1, p.z).clone() : null); } catch { /* Notfigur */ } } if (f.jubel > 0 && (f.jubel -= dt) <= 0) try { f.p.play?.('idle'); } catch { /* egal */ } if (d < 150) f.p.update?.(dt); }

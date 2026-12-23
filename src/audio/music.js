@@ -28,7 +28,7 @@ export class Stück {
     this.src.add(s); s.onended = () => { this.src.delete(s); for (const q of kette) q.disconnect(); bus.vib && !D && (() => { try { bus.vib.disconnect(s.detune); } catch { /* schon weg */ } })(); g.disconnect(); };
   }
   fade(sec) { if (this.dead) return; this.dead = true; const { ac } = this.M, t = ac.currentTime, p = this.gain.gain; p.cancelScheduledValues(t); p.setValueAtTime(p.value, t); p.linearRampToValueAtTime(0, t + sec); this.lp.frequency.setValueAtTime(this.lp.frequency.value, t); this.lp.frequency.exponentialRampToValueAtTime(700, t + sec); this.end = t + sec + .05; }
-  kill() { for (const s of this.src) try { s.onended = null; s.stop(); } catch { /* nie gestartet */ } this.src.clear(); for (const b of Object.values(this.bus)) { b.lfo?.stop(); b.vib?.disconnect(); } for (const k of this.weg) k.disconnect(); }
+  kill() { for (const s of [...this.src]) try { s.stop(); } catch { /* nie gestartet */ } this.src.clear(); for (const b of Object.values(this.bus)) { b.lfo?.stop(); b.vib?.disconnect(); } for (const k of this.weg) k.disconnect(); }
 }
 export class Musik {
   constructor(ac, g, bank, to = g.music) { Object.assign(this, { ac, g, bank, to, send: g.plate.in, heat: .7, cur: null, old: [], n: 0 }); this.since = 0; }

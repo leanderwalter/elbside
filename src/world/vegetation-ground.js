@@ -4,6 +4,7 @@ import { Builder } from './vegetation-models.js';
 import { LAYER, rng } from './vegetation-textures.js';
 import { plantMaterial, depthMaterial } from './vegetation-material.js';
 import { pip } from './world.js';
+import { takt } from '../core/takt.js';
 
 const TAU = Math.PI * 2, H2 = (i, j) => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 /** weiches Rauschen 0..1 */
@@ -54,7 +55,7 @@ export class GroundPlants {
   dryAt(x, z) { return this.dry ? this.dry[Math.min(959, Math.max(0, (z + 4096) / 8 | 0)) * 1280 + Math.min(1279, Math.max(0, (x + 5120) / 8 | 0))] / 100 : 0; }
   update(eye) {
     const w = this.ctx.world, f = this.ctx.time.frame; if (f % 15 === 0 || this.last < 0) this.y0 = w.height(eye.x, eye.z); const turned = this.stamp !== this.veg.stamp; this.stamp = this.veg.stamp; const first = this.last < 0; this.last = f;
-    let until = performance.now() + (first ? 6 : 1.4); for (const c of this.list) { c.update(eye, this.y0, until, this.veg.frustum, turned); until = Math.max(until, performance.now() + .25); }
+    const t0 = performance.now(), ms = first ? 6 : takt.zeit(this.ctx, 'wiese', 1.4); let until = t0 + ms; for (const c of this.list) { c.update(eye, this.y0, until, this.veg.frustum, turned); if (ms) until = Math.max(until, performance.now() + .25); } takt.nimm(this.ctx, performance.now() - t0);
     if (f % 12 === 5) this._boxes();
   }
   mask(x, z, r) { this.masks.push([x, z, r]); for (const c of this.list) c.drop(x, z, r); this.pp.x = 1e9; }

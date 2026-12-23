@@ -107,7 +107,7 @@ export class Vehicle {
     this._publish(a); const g = this.world.height(this.p.x, this.p.z); if (this.p.y < g - 3) this.p.y = this.p0.y = g + this.com.y; // nie unter der Welt
     this._stuck(dt); if (this.onWater) this.onWater(dt, this.level); this.visual?.(dt);
     // einschlafen: steht still und niemand sitzt drin
-    const quiet = !this.driver && !this.kinematic && this.vel.lengthSq() < .02 && this.w.lengthSq() < .01 && !this.controls.throttle && !this.righting; this.still = quiet ? this.still + dt : 0; if (this.still > 1.2 && this.canSleep !== false) this.sleep();
+    const quiet = !this.driver && !this.kinematic && this.vel.lengthSq() < .02 && this.w.lengthSq() < .01 && !this.controls.throttle && !this.righting; this.still = quiet ? this.still + dt : 0; if (this.still > 1.2 && this.canSleep !== false && !(this.sinking && !this.temp)) this.sleep(); // Versunkene bleiben wach, bis der Fuhrpark sie birgt oder wegräumt
   }
   /** Lage nur aus Boden bestimmen (Höhe, Nicken, Wanken) für von außen geführte Fahrzeuge: v.pos.x/z, v.heading setzen, dann v.snap() */
   snap() { const { x, z } = this.pos; this.p.set(x, this.pos.y, z); this._broad(); this._set(x, this.groundY(x, z, this.pos.y, 1), z, this.heading, 0, 0); if (this.settle) this.settle(); else this._publish(1); }
@@ -200,7 +200,7 @@ export class Vehicle {
   /** Auto im Wasser: treibt kurz, blubbert, sinkt. */
   onWater(dt, level) {
     const d = this.water, h = this.dims.h; if (d < .05 || this.kind === 'boat') { if (this.sinking && d < .3) this.sinking = 0; return; }
-    if ((d > Math.max(.6, h * .42) || this.sinking && d > h * .28) && !this.kinematic) this.sinking += dt; else this.sinking = 0; // flache Furten gehen this.wet = 1;
+    if ((d > Math.max(.6, h * .42) || this.sinking && d > h * .28) && !this.kinematic) this.sinking += dt; else this.sinking = 0; // flache Furten gehen
   }
 }
 

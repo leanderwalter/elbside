@@ -97,8 +97,8 @@ export const RUF = {
   voll: ['Tür voll! Umdrehen!', 'Nächste Seite!', 'Weiterblättern!'],
   klopf: ['Herein!', 'Ist offen!', 'Keiner da!'],
   ende: ['Zugabe!', 'Bravo!', 'Das häng ich mir auf!', 'Hurra!'],
-  gold: ['Die Goldene! Da!', 'Fang sie!', 'Jetzt oder nie!'],
-  goldweg: ['Neiiin!', 'Die Goldene!', 'Das tut mir jetzt selbst weh.'],
+  gold: ['Die goldene! Da!', 'Fang sie!', 'Jetzt oder nie!'],
+  goldweg: ['Neiiin!', 'Die goldene!', 'Das tut mir jetzt selbst weh.'],
   gerettet: ['Na gut. Eine noch.', 'Eis gibt’s später!', 'Moment, der kann ja doch was!', 'Bleiben wir halt.'],
   zu: ['Pssst.', 'Was steht drauf?'], // die 96. hängt und ist noch zu
 };

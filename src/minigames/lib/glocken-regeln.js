@@ -1,7 +1,7 @@
 // Regeln für "glocken": Urteil, Stimmung auf dem Platz (0..1, bestimmt ×1 bis ×4), Serie, Halten, Refrain, Finale und Auguste mit ihrem Topf. Kein Bild, kein Ton, alle Zeiten in Liedsekunden. Ereignisse landen in `ereignisse`, das Spiel holt sie ab.
 export const FENSTER = [.05, .095, .145], WERT = [100, 70, 40], STUFEN = [0, .25, .5, .75], ZUGFENSTER = .17, TAUBE = 400;
-/** Auguste: ab dem VOLL-ten Zug schlägt sie auf beiden Seiten an (zweimal je Takt), dann zählt alles +2 statt +1. Der Topf wächst je Zug um TOPF × Zugnummer, dafür wird das Zeitfenster ab dann immer enger. BREMSE: so lange muss man halten */
-export const VOLL = 8, TOPF = 140, BREMSE = .5, fenster = (n) => n < VOLL ? ZUGFENSTER : Math.max(.07, ZUGFENSTER - (n - VOLL + 1) * .007);
+/** Auguste: ab dem VOLL-ten Zug schlägt sie auf beiden Seiten an (zweimal je Takt), dann zählt alles +2 statt +1. Der Topf wächst je Zug um TOPF × Zugnummer (höchstens × 12), dafür wird das Zeitfenster ab dann immer enger. BREMSE: so lange muss man halten */
+export const VOLL = 8, TOPF = 140, BREMSE = .5, fenster = (n) => n < VOLL ? ZUGFENSTER : Math.max(.05, ZUGFENSTER - (n - VOLL + 1) * .007);
 const LAUNE = [.026, .018, .008], FEHL = -.075, FEHL_WEITER = -.035; // eine Fehlerkette kostet nur einmal voll
 export const neuerStand = () => ({ punkte: 0, kombo: 0, max: 0, urteil: [0, 0, 0], fehl: 0, reihe: 0, tauben: 0, zuege: 0, gesichert: 0, verloren: 0, stimmung: .1, mal: 1 });
 export class Partie {
@@ -45,9 +45,9 @@ export class Partie {
   zug(t) {
     const a = this.auguste; let b = null, m = a.an ? fenster(a.zuege) : ZUGFENSTER; for (const x of this.takte) { if (!this.gilt(x)) continue; const d = Math.abs(x.t - t); if (d <= m) { m = d; b = x; } } a.haltT = a.an || b ? t : null;
     if (!b) return this.#sag('knarz', {}); if (b.zug) return;
-    if (!a.an) { if (b.t < a.sperreT) return this.#sag('schmollt', { noch: this.takte.filter((x) => !x.halb && x.t >= b.t && x.t < a.sperreT).length }); a.an = true; a.zuege = a.topf = 0; a.ab = this.takte.indexOf(b); a.haltT = null; /* der Weckzug bremst nicht */ }
+    if (!a.an) { if (b.t < a.sperreT) return this.#sag('schmollt', { sauer: a.sauer, noch: this.takte.filter((x) => !x.halb && x.t >= b.t && x.t < a.sperreT).length }); a.an = true; a.zuege = a.topf = 0; a.ab = this.takte.indexOf(b); a.haltT = null; /* der Weckzug bremst nicht */ }
     b.zug = true; a.zuege++; this.stand.zuege++; if (a.zuege === VOLL) for (const x of this.takte) if (x.halb && x.t > b.t) x.an = true;
-    const p = this.#gib(100), rein = TOPF * a.zuege * this.doppelt; a.topf += rein; this.#laune(.02); this.#sag('zug', { k: b.k, halb: b.halb, t: b.t, n: a.zuege, punkte: p, dt: t - b.t, topf: a.topf });
+    const p = this.#gib(100), rein = TOPF * Math.min(12, a.zuege) * this.doppelt; a.topf += rein; this.#laune(.02); this.#sag('zug', { k: b.k, halb: b.halb, t: b.t, n: a.zuege, punkte: p, dt: t - b.t, topf: a.topf });
   }
   /** Leertaste losgelassen: kein Bremsen */
   zugLos() { this.auguste.haltT = null; }
@@ -55,7 +55,7 @@ export class Partie {
   bremst(t) { const h = this.auguste; return h.an && h.haltT != null ? Math.min(1, Math.max(0, (t - h.haltT) / BREMSE)) : 0; }
   #augusteEnde() { const a = this.auguste; a.an = false; a.haltT = null; for (const x of this.takte) x.an = false; }
   /** Topf sichern, sie pendelt zwei Takte aus */
-  #sichern(t, schluss) { const a = this.auguste, p = a.topf, n = a.zuege; this.#augusteEnde(); a.topf = 0; a.sperreT = t + this.lied.takt * this.lied.s * 1.6; this.stand.punkte += p; this.stand.gesichert += p; if (p && !schluss) this.#laune(.04); this.#sag('gesichert', { punkte: p, n, schluss }); return p; }
+  #sichern(t, schluss) { const a = this.auguste, p = a.topf, n = a.zuege; this.#augusteEnde(); a.topf = 0; a.sauer = false; a.sperreT = t + this.lied.takt * this.lied.s * 1.6; this.stand.punkte += p; this.stand.gesichert += p; if (p && !schluss) this.#laune(.04); this.#sag('gesichert', { punkte: p, n, schluss }); return p; }
   /** bis Liedzeit t: Verpasstes ansagen, Gehaltenes gutschreiben */
   weiter(t) {
     if (this.t < this.finaleAb && t >= this.finaleAb) this.#sag('finale', {}); this.t = t; const s = this.stand, fehl = (n) => { n.urteil = -1; s.fehl++; s.reihe++; const war = s.kombo; this.#serie(0); this.#laune(this.kette++ ? FEHL_WEITER : FEHL); this.#sag('fehl', { note: n, war }); };
@@ -63,7 +63,7 @@ export class Partie {
     for (let i = this.vorn; i < this.noten.length && this.noten[i].t + FENSTER[2] < t; i++) if (this.noten[i].urteil === null) fehl(this.noten[i]);
     this.haelt.forEach((n, i) => { if (!n) return; this.#halte(n, Math.min(t, n.t + n.d)); if (t >= n.t + n.d) { this.haelt[i] = null; this.#sag('haltEnde', { note: n, voll: true }); } });
     const a = this.auguste; if (!a.an) return; if (a.haltT != null) { if (t - a.haltT >= BREMSE) this.#sichern(t); return; } // beim Bremsen verliert man sie nicht
-    for (let k = a.ab; k < this.takte.length; k++) { const b = this.takte[k]; if (b.t + fenster(a.zuege) >= t) break; if (this.gilt(b) && !b.zug) { const topf = a.topf, n = a.zuege; this.#augusteEnde(); a.topf = 0; a.sperreT = b.t + this.lied.takt * this.lied.s * 3.5; s.verloren += topf; this.#laune(-.12); this.#sag('augusteAus', { n, topf }); break; } }
+    for (let k = a.ab; k < this.takte.length; k++) { const b = this.takte[k]; if (b.t + fenster(a.zuege) >= t) break; if (this.gilt(b) && !b.zug) { const topf = a.topf, n = a.zuege; this.#augusteEnde(); a.topf = 0; a.sauer = true; a.sperreT = b.t + this.lied.takt * this.lied.s * 3.5; s.verloren += topf; this.#laune(-.12); this.#sag('augusteAus', { n, topf }); break; } }
   }
   /** Liedende: läutet Auguste noch, ist der Topf sicher */
   schluss() { this.weiter(Math.max(this.t, this.lied.len + 1e-6)); const n = this.auguste.an ? this.auguste.zuege : 0; return { zuege: n, praemie: n ? this.#sichern(this.t, true) : 0 }; }
@@ -75,7 +75,7 @@ export function bot(lieder, { streu = .035, versatz = 0, vergiss = .03, falsch =
     for (const n of P.noten) { const ab = n.t - alt; if (ab > .001) alt = n.t; const eng = ab < .001 ? 1.4 : ab < .25 ? 1.7 : ab < .32 ? 1.4 : ab < .5 ? 1.15 : 1, v = Math.min(.85, vergiss * eng * [1, 1.15, 1.35][li] * (n.akkord ? 1.5 : 1)), t = n.t + versatz + g() * streu * Math.sqrt(eng); if (rnd() < v) { if (rnd() < falsch) T.push([t, 'zieh', (n.spur + 1) % L.spuren]); continue; } T.push([t, 'zieh', n.spur]); if (n.hold) T.push([n.t + n.d * (rnd() < .2 ? .6 : 1) + .03, 'lass', n.spur]); }
     if (auguste) P.takte.forEach((b) => { if (b.k >= augAb && rnd() > zugfehler * (b.halb ? 1.5 : 1)) T.push([b.t + g() * streu * 1.1, 'aug', b]); });
     if (klimper) for (let t = 0; t < L.len; t += klimper) for (let k = 0; k < L.spuren; k++) T.push([t + k * .001, 'zieh', k]);
-    T.sort((a, b) => a[0] - b[0]); for (const [t, f, k] of T) { P.weiter(t); if (f === 'aug') { const A = P.auguste; if (!P.gilt(k)) continue; P.zug(t); if (A.an && A.zuege >= auguste && k.t < L.len - 8) { P.auguste.haltT = t; P.weiter(t + BREMSE); } else P.zugLos(); } else P[f](k, t); top = Math.max(top, st.mal); sum += st.mal; z++; if (st.reihe >= 36) break; }
+    T.sort((a, b) => a[0] - b[0]); for (const [t, f, k] of T) { P.weiter(t); if (f === 'aug') { const A = P.auguste; if (!P.gilt(k)) continue; P.zug(t); if (A.an && A.zuege >= auguste && k.t < L.len - 8) A.haltT = t; /* weiter() sichert nach BREMSE von selbst */ else P.zugLos(); } else P[f](k, t); top = Math.max(top, st.mal); sum += st.mal; z++; if (st.reihe >= 36) break; }
     P.schluss(); teile.push(st.punkte - v0); hoch.push(top); laune.push(+(sum / z).toFixed(1)); });
   const n = st.urteil[0] + st.urteil[1] + st.urteil[2]; return { ...st, teile, hoch, laune, quote: n / (n + st.fehl) };
 }

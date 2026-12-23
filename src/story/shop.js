@@ -15,6 +15,7 @@ import { Wirkung } from './shop-wirkung.js';
 import { Heim } from './shop-heim.js';
 import { fuege, kiste, ding, leinwand, passt, PLAKAT } from './collectibles-bau.js';
 import { obj, liste, zahl } from './shop-stand.js';
+import { takt } from '../core/takt.js';
 import './jobs-shop.css';
 const { hypot, sin, cos, PI, round, random } = Math, esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), wahl = (l) => l[random() * l.length | 0];
 /** Was die Geschichte verleiht oder schenkt: Name und Farbe wie im Kapitel. Moped und Schwalbe gehören ctx.schwalbe */
@@ -22,7 +23,7 @@ const GABEN = { trabant: { name: 'Gerda', farbe: '#9fc3b0', von: 'Gehört Käthe
 const hexe = (c) => Array.isArray(c) ? c[0] : typeof c === 'number' ? '#' + c.toString(16).padStart(6, '0') : String(c).replace('!', '');
 
 export default {
-  id: 'shop', shops: [], garage: [], outfits: ['alltag'],
+  id: 'shop', shops: [], garage: [], outfits: ['held'],
   init(ctx) {
     this.ctx = ctx; this.lade(); ctx.bus.on('save:reset', () => { this.lade(); for (const v of this.steht.values()) if (!ctx.aircraft?.fleet || !Object.values(ctx.aircraft.fleet).includes(v)) ctx.vehicles?.remove?.(v); this.steht.clear(); }); this.steht = new Map(); this.w = new Wirkung(ctx, this); this.schau = new Schaufenster(ctx); this.zuhause = new Heim(ctx, this); this.takt = 0; this.schilder = new Map();
     this.shops = LAEDEN.map((l) => ({ ...l, name: { de: ARTEN[l.art].name }, desc: { de: `${ARTEN[l.art].art}, ${l.wo}` }, icon: ARTEN[l.art].icon })); this.shops.push({ id: 'heim', art: 'heim', x: HEIM.x, z: HEIM.z, h: HEIM.h, name: { de: 'Deine Dachkammer' }, desc: { de: 'Bett, Schrank, Garage. Vier Treppen hoch, gleich neben Käthe.' }, icon: 'haus' });
@@ -111,7 +112,7 @@ export default {
   },
   update(dt, ctx) {
     this.w.update(dt); const p = ctx.player, P = p?.vehicle?.pos ?? p?.pos; if (!P) return; if (this.zeigt && (this.zeigt.removed || p.vehicle === this.zeigt || hypot(P.x - this.zeigt.pos.x, P.z - this.zeigt.pos.z) < 3)) { this.zeigt = null; ctx.ui.marker?.('garage', null); }
-    if ((this.takt -= dt) <= 0) { this.takt = .6; for (const s of this.shops) { const d = hypot(s.x - P.x, s.z - P.z), g = this.schilder.get(s.id); if (d < 130) { if (!g) this.schilder.set(s.id, this.aufsteller(s)); else g.visible = true; } else if (g) { if (d > 400) { g.removeFromParent(); g.karte.dispose(); this.schilder.delete(s.id); } else g.visible = false; } } }
+    if ((this.takt -= dt) <= 0) { this.takt = .6; for (const s of this.shops) { const d = hypot(s.x - P.x, s.z - P.z), g = this.schilder.get(s.id); if (d < 130) { if (g) g.visible = true; else if (takt.darf(ctx, 'schilder', 4)) { const t0 = performance.now(); this.schilder.set(s.id, this.aufsteller(s)); takt.nimm(ctx, performance.now() - t0); } else this.takt = .04; } else if (g) { if (d > 400) { g.removeFromParent(); g.karte.dispose(); this.schilder.delete(s.id); } else g.visible = false; } } }
     // Tankstelle: auch vom Fahrersitz aus
     const v = p.vehicle; let t = null; if (v && !ctx.traffic?.riding && !ctx.minigames?.active && v.kind !== 'boat' && Math.abs(v.speed ?? 0) < 1.6 && !ctx.ui.isOpen?.()) for (const s of this.shops) if (s.art === 'tanke' && hypot(s.x - P.x, s.z - P.z) < 15) t = s; if (t !== this.saeule) { this.saeule = t; ctx.ui.prompt?.('tanke', t ? { de: 'Uwe heranwinken' } : null, { key: 'talk', label: { de: 'Uwe heranwinken' } }); } if (t && ctx.input.pressed('talk')) { ctx.input.eat('talk'); this.oeffne(t.id); }
   },

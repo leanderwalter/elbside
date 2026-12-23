@@ -67,6 +67,9 @@ export function sackForm() {
   g.computeVertexNormals(); return g;
 }
 
+/** Treibender Baumstamm mit Wurzelteller und einem Rest Laub, 4,8 m lang */
+export function stamm() { const r = '#6b4a2e', d = '#523722'; return eins([zyl(.3, .4, 4.4, r, 0, 0, 0, 0, 0, Math.PI / 2, 9), zyl(.31, .31, .03, '#cba671', -2.21, 0, 0, 0, 0, Math.PI / 2, 9), zyl(.09, .15, 1.5, r, -.9, .66, .1, .25, 0, .5, 6), zyl(.07, .12, 1.2, d, .5, .42, -.45, -.8, 0, -.3, 6), zyl(.05, .13, .9, d, 2.4, .42, .1, .3, 0, -.9, 5), zyl(.05, .13, .9, d, 2.45, -.1, .42, 1.3, 0, -.9, 5), zyl(.05, .12, .8, d, 2.4, .1, -.45, -1.2, 0, -.8, 5), kug(.42, '#5d7a35', -1.2, 1.38, .3, [1.2, .8, 1], 7), kug(.3, '#6f8c3e', -.75, 1.15, .02, [1, .8, 1.1], 7)]); }
+
 /** Vorrat an Säcken in einem Zeichenaufruf */
 export class Saecke {
   constructor(n, form, stoff) { const m = this.mesh = new THREE.InstancedMesh(form, stoff, n); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.frei = []; for (let i = n - 1; i >= 0; i--) { this.frei.push(i); m.setMatrixAt(i, M.makeScale(0, 0, 0)); m.setColorAt(i, col.set('#fff')); } }

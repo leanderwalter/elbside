@@ -3,12 +3,13 @@
 //   plant([{x, z, h, kind, name?, y?}]) -> entfernen()                      clear(x, z, r) -> wiederherstellen()   (für Wahrzeichen, Minispiele, Baustellen)
 import * as THREE from 'three';
 import { X0, Z0 } from '../core/geo.js';
-import { buildTextures, rng } from './vegetation-textures.js';
+import { buildTextures, malenLassen, rng } from './vegetation-textures.js';
 import { MODELS, buildModel } from './vegetation-models.js';
 import { U, plantMaterial, depthMaterial } from './vegetation-material.js';
 import { bakeAtlas, FarForest } from './vegetation-impostor.js';
 import { GroundPlants } from './vegetation-ground.js';
 import { TreeFx } from './vegetation-fx.js';
+import { takt } from '../core/takt.js';
 
 const CELL = 64, NX = 160, NZ = 120, EXTRA = 1024, SPECIES = ['Laubbaum', 'Laubbaum', 'Nadelbaum', 'Pappel', 'Weide', 'Busch', 'Obstbaum'];
 const LOD = [[42, 48, 160, 174], [80, 88, 320, 338], [100, 110, 370, 390]], BUDGET = [[90, 420], [190, 1000], [400, 2200]];
@@ -27,10 +28,12 @@ class Pool {
 
 export default {
   id: 'vegetation', count: 0,
+  /** Baumliste holen und Blätter malen (Worker), gleich beim Laden der Seite */
+  vorab(ctx) { return this.frueh ??= { bin: fetch(url('trees.bin')).then((r) => r.ok && !/html/.test(r.headers.get('content-type') ?? '') ? r.arrayBuffer() : null).catch(() => null), blatt: malenLassen(ctx.quality > 1 ? 2 : 1) }; },
   async init(ctx) {
-    this.ctx = ctx; const t0 = performance.now(), breathe = () => new Promise((r) => setTimeout(r)), [bin, meta] = await Promise.all([fetch(url('trees.bin')).then((r) => r.ok && !/html/.test(r.headers.get('content-type') ?? '') ? r.arrayBuffer() : null).catch(() => null), Promise.resolve()]);
+    this.ctx = ctx; const t0 = performance.now(), breathe = () => new Promise((r) => setTimeout(r)), frueh = this.vorab(ctx), bin = await frueh.bin; this.frueh = null;
     if (!bin) console.warn('[pflanzen] trees.bin fehlt'); const aniso = Math.min([1, 2, 4][ctx.quality], ctx.renderer.capabilities.getMaxAnisotropy());
-    const tex = this.tex = await buildTextures(breathe, aniso, ctx.quality > 1 ? 2 : 1); U.uLeaf.value = tex;
+    const tex = this.tex = await buildTextures(breathe, aniso, ctx.quality > 1 ? 2 : 1, frueh.blatt); U.uLeaf.value = tex;
     const models = this.models = []; for (const [i, m] of MODELS.entries()) { const b = buildModel(m, 1000 + i * 77), d = b.near.attributes.aDat, c = new Map(); for (let k = 0; k < d.count; k++) { const l = d.getX(k); if (l > 3) c.set(l, (c.get(l) ?? 0) + 1); } b.leafLayer = [...c].sort((p, q) => q[1] - p[1])[0][0]; models.push(b); if (i % 4 === 3) await breathe(); }
     this.atlas = await bakeAtlas(ctx.renderer, models, tex.avg, [64, 96, 128][ctx.quality], breathe);
     this.trees(bin ? new Int16Array(bin) : new Int16Array(0)); await breathe();
@@ -77,11 +80,11 @@ export default {
   },
 
   frame(real, ctx) {
-    const cam = ctx.camera, sky = ctx.sky, q = ctx.quality; U.uTime.value = ctx.time.now % 7200; const wx = sky?.wind?.x ?? .8, wz = sky?.wind?.z ?? .35, wl = Math.hypot(wx, wz) || 1, str = Math.min(2.6, sky?.wind ? .35 + wl * .16 : .7), W = U.uWind.value; W.x += (wx / wl - W.x) * .02; W.y += (wz / wl - W.y) * .02; W.z += (str - W.z) * .02;
+    const cam = ctx.camera, sky = ctx.sky, q = ctx.quality, t0 = performance.now(); U.uTime.value = ctx.time.now % 7200; const wx = sky?.wind?.x ?? .8, wz = sky?.wind?.z ?? .35, wl = Math.hypot(wx, wz) || 1, str = Math.min(2.6, sky?.wind ? .35 + wl * .16 : .7), W = U.uWind.value; W.x += (wx / wl - W.x) * .02; W.y += (wz / wl - W.y) * .02; W.z += (str - W.z) * .02;
     cam.getWorldDirection(this.d2); const e = cam.position, moved = this.eye.distanceToSquared(e), turned = this.d2.dot(this.dir); U.uEye.value.copy(e);
     if (this.dirty || moved > 4 || turned < .9988 || ctx.time.frame % 90 === 0) { this.eye.copy(e); this.dir.copy(this.d2); this.lists(cam, q, real); }
     if (ctx.time.frame % 20 === 0) this.far.update(e);
-    if (ctx.time.frame % 10 === 0) this.colliders(); this.ground.update(e, q); this.fx.update(real);
+    if (ctx.time.frame % 10 === 0) this.colliders(); takt.nimm(ctx, performance.now() - t0); this.ground.update(e, q); this.fx.update(real);
   },
 
   /** Bereich der nahen Schattenkarte im Lichtraum; gibt die größte Entfernung zurück, in der noch ein Baum Schatten hineinwirft */

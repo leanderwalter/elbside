@@ -4,7 +4,8 @@
 //    Ein Netz, dessen Oberkante überall unter diesem Horizont liegt, fällt im Hauptbild weg (nicht im Schatten). Das gilt von selbst für jedes Mesh mit frustumCulled = true.
 //    Es zählt der Kasten geometry.boundingBox, ersatzweise die Kugel. Abschalten: mesh.userData.immer = true. Für eigene Listen: ctx.sicht.verdeckt(x0, y0, z0, x1, y1, z1).
 //    Häuser mit Durchfahrt und Wahrzeichen verdecken nichts, es zählt nur die Traufhöhe. Fehler gehen also zur sicheren Seite.
-// 2. Schattenspeicher: fest(mesh) meldet ein Netz, das sich nie bewegt (Häuser, Wahrzeichen, Möbel). Solche Netze werden nur neu in die Schattenkarte gezeichnet, wenn die Karte
+// 2. Stücke: stueckeln(mesh, stuecke) lässt von einem großen festen Netz nur die Teile zeichnen, die im Blickfeld und nicht hinter Häusern liegen (ein Zeichenaufruf, gfx/stuecke.js ordnet die Dreiecke).
+// 3. Schattenspeicher: fest(mesh) meldet ein Netz, das sich nie bewegt (Häuser, Wahrzeichen, Möbel). Solche Netze werden nur neu in die Schattenkarte gezeichnet, wenn die Karte
 //    weiterrückt, die Sonne wandert oder ctx.sicht.neu() gerufen wird, sonst kommt ihre Tiefe aus der Kopie. Alles andere wird wie bisher in jedem Bild gezeichnet.
 import * as THREE from 'three';
 
@@ -12,7 +13,7 @@ const N = 2048, RINGE = [14, 28, 52, 90, 150], WEIT = 165, K = RINGE.length, PI 
 const COS = new Float32Array(N), SIN = new Float32Array(N); for (let k = 0; k < N; k++) { const a = (k + .5) / ZU - PI; COS[k] = Math.cos(a); SIN[k] = Math.sin(a); }
 export const FEST = 5; // Ebene der festen Schattenwerfer; sie bleiben zusätzlich auf Ebene 0 und sind damit für jede Kamera sichtbar
 /** Netz als fest melden (samt Kindern) */
-export function fest(o) { o.traverse((m) => { if (m.isMesh) m.layers.enable(FEST); }); return o; }
+export function fest(o) { o.traverse((m) => { if (m.isMesh && !m.isSkinnedMesh) m.layers.enable(FEST); }); return o; }
 
 let S = null; const kasten = new THREE.Box3(), kugel = new THREE.Sphere(), v = new THREE.Vector3();
 THREE.Mesh.prototype.intersectsFrustum = function (f) { return f.intersectsObject(this) && !(S !== null && S.offen && S._weg(this)); };
@@ -21,14 +22,16 @@ THREE.Layers.prototype.test = function (l) { return (this.mask & l.mask) !== 0 &
 export class Sicht {
   constructor(ctx) {
     this.ctx = ctx; ctx.sicht = S = this; this.an = !ctx.query.has('ohnesicht'); this.offen = false; this.h = Array.from({ length: K }, () => new Float32Array(N).fill(-1e3)); this.e = new THREE.Vector3(1e9, 0, 0); this.q = { x: 1e9, z: 1e9, n: 0 };
-    this.kanten = new Float32Array(4096); this.nK = 0; this.stat = { weg: 0, ms: 0 }; this.bildNr = 0; this.lo = 0; this.hi = N - 1; this.alles = true; for (const n of ['tile:buildings', 'player:teleport', 'minigame:start', 'minigame:end']) ctx.bus.on(n, () => { this.q.x = 1e9; });
+    this.kanten = new Float32Array(4096); this.nK = 0; this.stat = { weg: 0, ms: 0 }; this.bildNr = 0; this.lo = 0; this.hi = N - 1; this.alles = true; this.fx = this.fz = 0; this.E = new Float32Array(24); for (const n of ['tile:buildings', 'player:teleport', 'minigame:start', 'minigame:end']) ctx.bus.on(n, () => { this.q.x = 1e9; });
   }
   /** vor dem Zeichnen: Horizont für den Standort der Kamera */
   bild(c) {
     this.bildNr++; this.stat.weg = 0; if (!this.an || !this.ctx.world?.near) { this.bereit = false; return; } const p = c.position, t = performance.now();
-    if (Math.abs(p.x - this.q.x) + Math.abs(p.z - this.q.z) > 12 || this.bildNr - this.q.n > 90) { this._sammeln(p); this.e.x = 1e9; } if (Math.abs(p.x - this.e.x) + Math.abs(p.z - this.e.z) > .25 || Math.abs(p.y - this.e.y) > .12) this._horizont(p);
+    const m = c.matrixWorld.elements, fx = -m[8], fy = -m[9], fz = -m[10]; if (Math.abs(p.x - this.q.x) + Math.abs(p.z - this.q.z) > 12 || this.bildNr - this.q.n > 90) { this._sammeln(p); this.e.x = 1e9; }
+    if (Math.abs(p.x - this.e.x) + Math.abs(p.z - this.e.z) > .25 || Math.abs(p.y - this.e.y) > .12 || fx * this.fx + fz * this.fz < .85 * Math.hypot(fx, fz)) this._horizont(p, fx, fz);
+    ebenen(PM.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse), this.E);
     // Blickfeld in Fächern: nur dort muss etwas verdeckt sein
-    const m = c.matrixWorld.elements, fx = -m[8], fy = -m[9], fz = -m[10], fl = Math.hypot(fx, fz), ty = 1 / c.projectionMatrix.elements[5], tx = 1 / c.projectionMatrix.elements[0], q = fl - Math.abs(fy) * ty; this.alles = q < .15 || Math.abs(m[1]) > .3;
+    const fl = Math.hypot(fx, fz), ty = 1 / c.projectionMatrix.elements[5], tx = 1 / c.projectionMatrix.elements[0], q = fl - Math.abs(fy) * ty; this.alles = q < .15 || Math.abs(m[1]) > .3;
     if (!this.alles) { const a = Math.atan2(fz, fx), w = Math.atan(tx * 1.06 / q) + .03; this.lo = (a - w + PI) * ZU; this.hi = (a + w + PI) * ZU; } this.bereit = this.nK > 0; this.stat.ms += (performance.now() - t - this.stat.ms) * .05;
   }
   /** Hauswände im Umkreis: x0, z0, x1, z1, Traufhöhe; die Außenseite liegt links */
@@ -38,10 +41,11 @@ export class Sicht {
       if (n + l / 2 * 5 > this.kanten.length) { const a = new Float32Array(this.kanten.length * 2 + l * 3); a.set(this.kanten); this.kanten = a; } const k = this.kanten; for (let i = 0, j = l - 2; i < l; j = i, i += 2) { const a = A > 0 ? j : i, d = A > 0 ? i : j; k[n++] = P[a]; k[n++] = P[a + 1]; k[n++] = P[d]; k[n++] = P[d + 1]; k[n++] = b.h; } }
     this.nK = n;
   }
-  _horizont(p) {
-    const { h, kanten: E, nK } = this, X = p.x, Z = p.z, Y = p.y; this.e.copy(p); for (const a of h) a.fill(-1e3);
+  /** nur die Hälfte vor der Kamera (Blick fx, fz); dahinter gilt nichts als verdeckt */
+  _horizont(p, fx, fz) {
+    const { h, kanten: E, nK } = this, X = p.x, Z = p.z, Y = p.y, L = Math.hypot(fx, fz) || 1; this.fx = fx / L; this.fz = fz / L; this.e.copy(p); for (const a of h) a.fill(-1e3);
     for (let i = 0; i < nK; i += 5) {
-      const ax = E[i] - X, az = E[i + 1] - Z, bx = E[i + 2] - X, bz = E[i + 3] - Z, c = ax * bz - az * bx; if (c > -.02) continue; // Rückseite oder genau von der Seite
+      const ax = E[i] - X, az = E[i + 1] - Z, bx = E[i + 2] - X, bz = E[i + 3] - Z; if (ax * fx + az * fz < 0 && bx * fx + bz * fz < 0) continue; const c = ax * bz - az * bx; if (c > -.02) continue; // Rückseite oder genau von der Seite
       const ex = bx - ax, ez = bz - az, l = ex * ex + ez * ez, H = E[i + 4] - Y, t = -(ax * ex + az * ez) / (l || 1), u = t < 0 ? 0 : t > 1 ? 1 : t, d2 = (ax + ex * u) ** 2 + (az + ez * u) ** 2; if (d2 > WEIT * WEIT || d2 < .5) continue; // dicht vor der Linse schneidet die nahe Ebene die Wand auf
       let k0 = (Math.atan2(bz, bx) + PI) * ZU, k1 = (Math.atan2(az, ax) + PI) * ZU; if (k1 < k0) k1 += N; const a = Math.ceil(k0 - .5), b = Math.floor(k1 - .5);
       for (let k = a; k <= b; k++) { const j = k >= N ? k - N : k, s = c / (COS[j] * ez - SIN[j] * ex); if (!(s > 0)) continue; let r = 0; while (r < K && s >= RINGE[r]) r++; if (r === K) continue; const w = H / s, q = h[r]; if (w > q[j]) q[j] = w; }
@@ -70,13 +74,36 @@ export class Sicht {
   }
 }
 
+// --- Netze in Stücken ---
+const AB = new Int32Array(4096), ZAHL = new Int32Array(4096), EB = new Float32Array(24), PM = new THREE.Matrix4(); let plan = -1, gemalt = false, zieh = null;
+/** Ebenen eines Blickfelds aus Projektion mal Sicht: außerhalb, wenn a x + b y + c z + d < 0 */
+function ebenen(m, E) { const e = m.elements; for (let i = 0; i < 6; i++) { const z = i >> 1, v = i & 1 ? -1 : 1; for (let j = 0; j < 4; j++) E[i * 4 + j] = e[j * 4 + 3] + v * e[j * 4 + z]; } }
+function haken(R) { // ein einzelner Aufruf wird zu vielen Teilstücken, ohne dass das Material davon weiß
+  if (zieh) return; const gl = R.getContext(), alt = gl.drawElements.bind(gl), X = gl.getExtension('WEBGL_multi_draw'); zieh = X; gl.drawElements = (art, n, typ, ab) => { if (plan < 0) return alt(art, n, typ, ab); gemalt = true; if (X) { if (plan) X.multiDrawElementsWEBGL(art, ZAHL, 0, typ, AB, 0, plan); } else for (let i = 0; i < plan; i++) alt(art, ZAHL[i], typ, AB[i]); };
+}
+function planen(d, E, bild) {
+  const { n, ab, zahl, k } = d; let m = 0, ende = -1, summe = 0;
+  for (let i = 0; i < n; i++) { const o = i * 6, x0 = k[o], y0 = k[o + 1], z0 = k[o + 2], x1 = k[o + 3], y1 = k[o + 4], z1 = k[o + 5]; let da = true; for (let e = 0; e < 24 && da; e += 4) { const a = E[e], b = E[e + 1], c = E[e + 2]; da = a * (a > 0 ? x1 : x0) + b * (b > 0 ? y1 : y0) + c * (c > 0 ? z1 : z0) + E[e + 3] >= 0; }
+    if (!da || bild && S.verdeckt(x0, y0, z0, x1, y1, z1)) continue; summe += zahl[i]; if (ende === i) ZAHL[m - 1] += zahl[i]; else { AB[m] = ab[i]; ZAHL[m++] = zahl[i]; } ende = i + 1; }
+  plan = m; d.summe = summe;
+}
+function vor(R, sz, cam) { if (S?.offen && S.an) { haken(R); planen(this.stuecke, S.E, true); } }
+function vorS(R, o, cam, sc) { if (S?.an) { haken(R); ebenen(PM.multiplyMatrices(sc.projectionMatrix, sc.matrixWorldInverse), EB); planen(this.stuecke, EB, false); } }
+function nach(R) { if (gemalt) { const i = R.info.render, d = this.stuecke; i.triangles -= (d.ganz - d.summe) / 3; if (!plan) i.calls--; gemalt = false; } plan = -1; }
+/** st: Ergebnis von ordnen() in den Einheiten der Punkte; das Netz steht schon an seinem Platz und bewegt sich nie */
+export function stueckeln(m, st) {
+  if (!st || st.length < 16) return m; const n = st.length / 8, I = m.geometry.index, B = I.array.BYTES_PER_ELEMENT, d = m.stuecke = { n, ab: new Int32Array(n), zahl: new Int32Array(n), k: new Float32Array(n * 6), ganz: I.count, summe: 0 }; m.updateMatrixWorld(true); if (n > 4096) return m;
+  for (let i = 0; i < n; i++) { const o = i * 8; d.ab[i] = st[o] * B; d.zahl[i] = st[o + 1]; kasten.min.fromArray(st, o + 2); kasten.max.fromArray(st, o + 5); kasten.applyMatrix4(m.matrixWorld); kasten.min.toArray(d.k, i * 6); kasten.max.toArray(d.k, i * 6 + 3); }
+  m.onBeforeRender = vor; m.onAfterRender = m.onAfterShadow = nach; m.onBeforeShadow = vorS; return m;
+}
+
 /** Nahe Schattenkarte aus zwei Teilen: Festes aus dem Speicher, Bewegtes in jedem Bild darüber */
 export class Schattenspeicher {
-  constructor(ctx, sky) { this.ctx = ctx; this.sky = sky; this.karte = null; this.noetig = true; this.stat = { fest: 0, bilder: 0 }; const R = ctx.renderer, m = R.shadowMap, alt = this.alt = m.render; m.render = (l, s, c) => { const o = S?.offen; if (S) S.offen = false; try { this._zeichne(l, s, c, alt, R, m); } finally { if (S) S.offen = o; } }; }
+  constructor(ctx, sky) { this.ctx = ctx; this.sky = sky; this.karte = null; this.noetig = true; this.aus = ctx.query.has('ohnespeicher'); this.stat = { fest: 0, bilder: 0 }; const R = ctx.renderer, m = R.shadowMap, alt = this.alt = m.render; m.render = (l, s, c) => { const o = S?.offen; if (S) S.offen = false; try { this._zeichne(l, s, c, alt, R, m); } finally { if (S) S.offen = o; } }; }
   /** Karte verwerfen (neue Größe) */
   neu() { this.karte?.depthTexture?.dispose(); this.karte?.dispose(); this.karte = null; this.noetig = true; }
   _zeichne(lichter, szene, kamera, alt, R, m) {
-    const l = this.sky.sun, s = l?.shadow; if (!s || !s.needsUpdate || !lichter.includes(l)) return alt.call(m, lichter, szene, kamera); const E = s.camera.layers, G = s.mapSize.x; this.stat.bilder++; if (this.karte && this.karte.width !== G) this.neu();
+    const l = this.sky.sun, s = l?.shadow; if (this.aus || !s || !s.needsUpdate || !lichter.includes(l)) return alt.call(m, lichter, szene, kamera); const E = s.camera.layers, G = s.mapSize.x; this.stat.bilder++; if (this.karte && this.karte.width !== G) this.neu();
     if (this.noetig || !this.karte) { const k = s.map, f = this.sky.fern.shadow, fn = f.needsUpdate; f.needsUpdate = false; s.map = this.karte; E.mask = 1 << FEST; E.ohne = undefined; try { alt.call(m, lichter, szene, kamera); } finally { this.karte = s.map; s.map = k; f.needsUpdate = fn; } this.noetig = false; this.stat.fest++; }
     s.needsUpdate = true; E.mask = -1; E.ohne = 1 << FEST; const leeren = R.clear, ich = this; R.clear = function (...a) { if (s.map && R.getRenderTarget() === s.map && ich.karte) ich._kopiere(R, s.map, G); else leeren.apply(R, a); };
     try { alt.call(m, lichter, szene, kamera); } finally { R.clear = leeren; E.ohne = undefined; E.mask = 1; }

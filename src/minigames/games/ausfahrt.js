@@ -1,4 +1,4 @@
-// Ausfahrt: sieben Strecken mit der Schwalbe auf echten Straßen. Käthe erzählt über Funk, was vorbeizieht; Milchflaschen, Tore, Abschnittszeiten, Geist der eigenen Bestfahrt, Kolonne auf der großen Runde.
+// Ausfahrt: acht Strecken mit der Schwalbe auf echten Straßen. Käthe erzählt über Funk, was vorbeizieht; Milchflaschen, Tore, Abschnittszeiten, Geist der eigenen Bestfahrt, Kolonne auf der großen Runde.
 // Bausteine in ../lib: ausfahrt-daten (Strecken, Texte), -strecke (Weg rechnen), -tore (Schmuck), -geist, -funk, -konvoi, -anzeige (Band oben), -karten (Wahl, Ansichtskarte), -bot (Probefahrer).
 //
 // Starten: ctx.minigames.start('ausfahrt')                      mit Streckenwahl
@@ -46,7 +46,7 @@ function heim(ctx, U, leih) {
 
 export default {
   id: 'ausfahrt', cat: 'strasse', name: { de: 'Ausfahrt', en: 'Joyride' },
-  desc: { de: 'Mit der Schwalbe durch Wittenberg, sieben Strecken. Fahr den gemalten Schwalben nach, sammle Milchflaschen und lass dir von Käthe erzählen, woran du vorbeikommst.', en: 'Seven scenic rides through Wittenberg on your Schwalbe. Follow the painted swallows, collect milk bottles and let Käthe tell you what you pass.' },
+  desc: { de: 'Mit der Schwalbe durch Wittenberg, acht Strecken. Fahr den gemalten Schwalben nach, sammle Milchflaschen und lass dir von Käthe erzählen, woran du vorbeikommst.', en: 'Eight scenic rides through Wittenberg on your Schwalbe. Follow the painted swallows, collect milk bottles and let Käthe tell you what you pass.' },
   how: [{ keys: 'W A S D', de: 'Fahren', en: 'Ride' }, { keys: { de: 'Leertaste', en: 'Space' }, de: 'Heck herumwerfen', en: 'Kick the tail out' }, { keys: 'Shift', de: 'Klein machen', en: 'Tuck in' }, { keys: 'H', de: 'Hupen', en: 'Horn' }],
   score: { better: 'high', unit: 'Punkte', medals: PUNKTE, fmt: (v) => `${v} Punkte` }, radius: 3.2,
   /** Treffpunkt am Markt. Läuft das Spiel schon, gibt es keinen Ort: So holt das Spielgerüst niemanden erst zum Markt, der anderswo losfährt. */
@@ -71,7 +71,7 @@ export default {
     const alt = Object.getOwnPropertyDescriptor(ctx.map ?? {}, 'route'), weg = { points: [], x: S.x[S.n - 1], z: S.z[S.n - 1], label: 'Ziel', dist: S.L, mode: 'ausfahrt' }; A.weg = weg; this.rest(A); if (ctx.map) try { Object.defineProperty(ctx.map, 'route', { get: () => weg, configurable: true }); g.off.push(() => { delete ctx.map.route; if (alt) Object.defineProperty(ctx.map, 'route', alt); }); } catch (e) { console.warn('[ausfahrt]', e); }
     // sonntags ist weniger los
     const { traffic, peds } = ctx, dicht = traffic?.density ?? 1, leute = peds?.faktor ?? 1; traffic?.setDensity?.(dicht * .4); peds?.setDensity?.(leute * (D.fuss ? .45 : .8)); g.off.push(() => { traffic?.setDensity?.(dicht); peds?.setDensity?.(leute); });
-    g.off.push(parkverbot(ctx, S));
+    g.off.push(parkverbot(ctx, S)); { const auf = peds?.sperre?.({ x: q.x - sin(q.h) * 2, z: q.z - cos(q.h) * 2, r: 11 }); A.raum = () => { A.raum = null; auf?.(); }; g.off.push(() => A.raum?.()); } // beim Anzählen läuft niemand durch die wartende Schwalbe
     g.on('schwalbe:stil', (e) => { if (e.v !== v || A.fertig || !g.running || e.art === 'knapp' && A.konvoi?.nah(v.pos)) return; A.stil += e.punkte; if (e.punkte >= 8) A.anz.melde(ART[e.art] ?? 'Stil', '+' + round(e.punkte), { art: 'stil', ms: 1500 }); });
     g.on('schwalbe:sturz', (e) => { if (e.v === v && !A.fertig && g.running) A.funk.sag(KAETHE, aus(UNTERWEGS.sturz), { vorn: true, bis: A.s + 120 }); });
     if (ctx.query.has('bot')) A.bot = new Bot(v, S); try { await ctx.renderer.compileAsync?.(g.root, ctx.camera, ctx.scene); } catch { /* dann eben beim ersten Bild */ }
@@ -89,6 +89,7 @@ export default {
     const A = g.s, { S, v, D, anz, funk } = A, { ctx } = g, p = v.pos, u = abs(v.speed ?? 0); if (!v || v.removed) return g.quit();
     if (A.fertig) { A.nach -= dt; const c = v.controls; c.throttle = 0; c.brake = .8; c.steer *= .9; A.schmuck.update(dt, p, A.s, A.s); A.konvoi?.update(dt, S.L + 4, 0, false); if (A.nach <= 0) g.finish(A.erg.score, { strecke: D.id, zeit: A.erg.zeit, milch: A.erg.milch, stil: round(A.stil) }); return; }
     if (A.halt) A.haltG = (A.haltG ?? 0) + dt; else { A.t += dt; A.schreib.takt(dt, p.x, p.z); }
+    if (A.raum && A.t > 4) A.raum();
     // Wo bin ich?
     const q = S.suche(p.x, p.z, A.ab ? A.s + 40 : A.s, A.ab ? 100 : 45), d = q.d, qs = q.s, seit = q.seit; A.wo.s = qs; A.wo.d = d; A.wo.seit = seit;
     if (!A.ab) { if (d < 17) { A.s = qs; A.abT = 0; } else if (d > 25 && (A.abT += dt) > 1.1) { A.ab = true; A.abN++; if (A.abN < 4 || A.abN % 3 === 0) funk.sag(KAETHE, satz(A, UNTERWEGS.ab), { vorn: true }); g.sound('notify', { vol: .4 }); } }

@@ -57,6 +57,11 @@ export default {
     bus.on('play', () => { this.spielt = true; const q = ctx.query; if (q.has('auto') || q.has('x') || q.has('game')) return; if (ctx.menu?.modus === 'frei') this.wartet = { t: 0, stand: ctx.save.get('stand') }; });
     bus.on('save:reset', () => { this._ab(); this.st = LEER(); this.cache = {}; });
     bus.on('story:start', ({ id }) => { this.wartet = null; this.kapitel = id; this.bekommen = id !== 'k1'; if (!this.bekommen) this._ab(); });
+    // Fahrt von der Schlosskirche zur Hundertwasserschule: goldene Marke in der freien Stadt. Sobald es die große Mission gibt (ctx.missionen), übernimmt deren Marke.
+    let schule = null; const S0 = { x: -383, z: -21 }, da = () => this.spielt && !ctx.missionen && !ctx.story?.active && !ctx.minigames?.active; ctx.bus.on('play', () => {
+      if (schule || ctx.missionen) return; schule = ctx.interact.add({ x: S0.x, z: S0.z, r: 5, key: 'talk', prio: 2, label: { de: 'Zur Hundertwasserschule fahren' }, enabled: da, action: () => ctx.minigames.start('ausfahrt', { strecke: 'schule' }) });
+      setInterval(() => ctx.ui?.marker?.('schwalbe:schule', da() ? { x: S0.x, y: ctx.world.height(S0.x, S0.z) + 2.4, z: S0.z, label: 'Fahrt zur Hundertwasserschule', color: '#d9a441', icon: 'moped' } : null), 1500);
+    });
     bus.on('story:reward', (e) => { if (['moped', 'schwalbe', 'simson'].includes(e?.vehicle)) this.give({ v: this._ausGeschichte(), still: true }); });
     bus.on('story:end', ({ id, done }) => { if (id === 'k1' && done && !this.bekommen) this.give({ v: this._ausGeschichte(), still: true }); this.kapitel = null; });
     bus.on('player:exit', ({ v }) => { if (v !== this.mine || !v) return; this.st.sitzt = false; this._merkeOrt(); this.merken(); this.ruht = 0; if (this.rufMarke) this._marke(false); });
@@ -167,11 +172,11 @@ export default {
   },
   /** einmal um die Maschine herum, von vorn nach hinten; wer Gas gibt, bricht ab */
   _schwenk(v) {
-    const { cam, input } = this.ctx; if (!cam?.override) return; const L = 3.6, w = this.ctx.world; let T = 0, zu = false;
+    const { cam, input, ui } = this.ctx; if (!cam?.override) return; const L = 3.6, w = this.ctx.world; let T = 0, zu = false; const frei = () => ui?.show?.('schwenk'); ui?.hide?.('schwenk'); setTimeout(frei, L * 1000 + 1500); // erst das Bild, dann Tacho, Ortsname und Hinweise
     cam.override((k, dt) => {
       T += dt || 0; const e = klemm(T / L, 0, 1), u = e * e * (3 - 2 * e), a = -.62 - 2.5 * u, r = 2.5 + 1.75 * u, fx = -sin(v.heading), fz = -cos(v.heading), x = v.pos.x + (fx * cos(a) - fz * sin(a)) * r, z = v.pos.z + (fz * cos(a) + fx * sin(a)) * r;
       k.position.set(x, max(v.pos.y + .62 + 1.25 * u, w.height(x, z) + .3), z); k.lookAt(v.pos.x + fx * (.25 + .9 * u), v.pos.y + .78 + .42 * u, v.pos.z + fz * (.25 + .9 * u));
-      if (!zu && (e >= 1 || T > .3 && (abs(input.axis('y')) > .2 || abs(input.axis('throttle')) > .2) || this.ctx.player.vehicle !== v)) { zu = true; cam.yaw = v.heading; cam.pitch = .17; cam.override(null, { blend: .7 }); }
+      if (!zu && (e >= 1 || T > .3 && (abs(input.axis('y')) > .2 || abs(input.axis('throttle')) > .2) || this.ctx.player.vehicle !== v)) { zu = true; frei(); cam.yaw = v.heading; cam.pitch = .17; cam.override(null, { blend: .7 }); }
     }, { blend: 0 });
   },
   _daneben() { const P = this.ctx.player, p = P.vehicle?.pos ?? P.pos, q = this._platz({ x: p.x, y: p.y, z: p.z, blick: P.heading }) ?? this.gut; if (q) this.hol(q.x, q.z, q.h, q.y); },

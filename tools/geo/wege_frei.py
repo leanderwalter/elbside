@@ -12,6 +12,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fahrbahn_frei as FF, fahrbahn_pruefen as FP
 NETZ = os.path.join(FP.STANDARD, "..", "..", ".shots", "schwalbe-netz")
+WEIT, HOECHST = {7505, 7506, 9530}, 6.0                       # Hafenkai: der Weg führt über die Rampe und die Kaimauer; sonst weicht keine Achse weiter aus
 BUNKER = lambda x, z: 712 < x < 790 and 262 < z < 339          # Bunkerberg: Stege baut landmarks/lib-osten-bunker.js
 
 
@@ -24,6 +25,7 @@ def wege(R, U, info):
     for i, q in U["kanten"].items():
         e, p = E[int(i)], q["p"]
         if e.get("br"): continue
+        if q["ab"] > HOECHST and int(i) not in WEIT: info(f"  Umweg {i} c{e['c']} wäre {q['ab']} m weit, nicht übernommen"); continue
         p[:2] = N[2 * e["a"]:2 * e["a"] + 2]; p[-2:] = N[2 * e["b"]:2 * e["b"] + 2]; e["p"] = p; n += 1
     info(f"Umwege: {n} Kanten, {len(U['knoten'])} Knoten")
 

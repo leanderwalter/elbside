@@ -3,6 +3,7 @@
 import './ui.css';
 import { t } from '../core/i18n.js';
 import { X0, X1, Z0, Z1, TILE, NTX } from '../core/geo.js';
+import { tastenText } from './anleitung.js';
 import { icon, iconName, seal, medal, ornament, vignette, feder, ICONS } from './icons.js';
 
 const el = (html) => { const d = document.createElement('template'); d.innerHTML = html.trim(); return d.content.firstElementChild; };
@@ -93,6 +94,7 @@ export default {
   /** Tastenkappe als HTML; Gamepadknöpfe rund ("View halten": nur View steht im Knopf) */
   taste(k, tastatur) { k = String(k); const pad = !tastatur && this.ctx.input.lastDevice === 'gamepad', [a, ...b] = pad ? k.split(' ') : [k]; return `<span class="taste${pad ? ' pad pad-' + esc(a) : ''}">${esc(a)}</span>${b.length ? `<small class="taste-zusatz">${esc(b.join(' '))}</small>` : ''}`; },
   objective(text, o = {}) {
+    this._ziel = text ? [text, o] : null;
     const z = this.e.ziel, x = text && typeof text === 'object' && 'text' in text ? text : { text, ...o }, s = tastenText(this.ctx, t(x.text)), f = z.querySelector('.fort'); this.aufgabe = s || null;
     if (!s) { if (!z.hidden && !z.a) { z.a = z.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateX(-2em)' }], 220); z.a.onfinish = () => { z.a = null; if (!this.aufgabe) z.hidden = true; }; } z.s = ''; return; }
     f.hidden = x.progress == null; if (x.progress != null) f.firstElementChild.style.width = clamp(x.progress, 0, 1) * 100 + '%'; if (z.s === s && !z.hidden) return; const neu = z.hidden; z.s = s; z.a?.cancel(); z.a = null; z.hidden = false; z.querySelector('b').textContent = s; schmal(z.querySelector('b')); z.querySelector('.kapital').textContent = t(x.title) || 'Aufgabe';
@@ -210,7 +212,7 @@ export default {
   frame(real) {
     const { ctx, e } = this, { input } = ctx; this.real = real; if (this._zu > 0 && !this._auf) this._zu--;
     this._teil('pad', () => this._pad(real));
-    const ger = input.lastDevice + input.stand; if (this._geraet !== ger) { this._geraet = ger; for (const [id, p] of this._prompts) { p.s = ''; this.prompt(id, ...p.roh); } }
+    const ger = input.lastDevice + input.stand + !!input.finger; if (this._geraet !== ger) { this._geraet = ger; for (const [id, p] of this._prompts) { p.s = ''; this.prompt(id, ...p.roh); } if (this._ziel) this.objective(...this._ziel); }
     if (ctx.playing && input.pressed('phone') && !this._auf && !ctx.minigames?.active && !this.imFilm()) { input.eat('phone'); this.phone.open(); }
     if (ctx.playing && input.pressed('photo') && !this._auf && !ctx.photo) this.foto();
     const weg = !ctx.playing || this._weg.size > 0 || ctx.paused && !this._auf, h = e.hud.classList; h.toggle('weg', weg && !this._sub); h.toggle('nur-ut', !!(weg || this._kino)); h.toggle('still', !!this._auf);
@@ -256,7 +258,7 @@ export default {
     const P = this._mp ??= [], finger = this.root.classList.contains('beruehrt'), sitzt = !!this.ctx.player?.vehicle, g = finger ? Math.PI / 2 : sitzt ? 1.95 : 9, rang = (m) => /^(story|mg):/.test(m.id) ? 0 : 1; P.length = 0; if (R.length > 1) R.sort((a, b) => rang(a) - rang(b) || a.pd - b.pd); // Finger: unten liegen Daumen und Figur; im Sattel: unten liegen Heck und Lenker
     for (const m of R) {
       let roh = Math.atan2(m.wx / rx, -m.wy / (m.wy > 0 ? ry - 5 * u : ry)); if (sitzt && Math.abs(roh) > 2.3 && m.halb) roh = Math.abs(roh) * m.halb; else m.halb = Math.sign(roh) || 1; /* genau hinter dir: nicht zwischen links und rechts springen */ const ziel = clamp(roh, -g, g); let x = 0, y = 0, frei = false;
-      if (P.length < 16) for (let i = 0; i < 48 && !frei; i++) { const seite = (i % 2 ? 1 : -1) * (m.dreh ?? 1), w = ziel + seite * (i + 1 >> 1) * .035; if (Math.abs(w) > g) continue; x = Math.sin(w) * (finger ? rx + u : rx); y = -Math.cos(w) * (Math.cos(w) < 0 ? ry - 5 * u : ry); frei = true; for (let j = 0; j < P.length; j += 2) if (Math.abs(P[j] - x) < 2.9 * u && Math.abs(P[j + 1] - y) < 4.7 * u) frei = false; if (frei && i) m.dreh = seite; }
+      if (P.length < 16) for (let i = 0; i < (sitzt ? 96 : 48) && !frei; i++) { const seite = (i % 2 ? 1 : -1) * (m.dreh ?? 1), w = ziel + seite * (i + 1 >> 1) * .035; if (Math.abs(w) > g) continue; x = Math.sin(w) * (finger ? rx + u : rx); y = -Math.cos(w) * (Math.cos(w) < 0 ? ry - 5 * u : ry); frei = true; for (let j = 0; j < P.length; j += 2) if (Math.abs(P[j] - x) < 2.9 * u && Math.abs(P[j + 1] - y) < 4.7 * u) frei = false; if (frei && i) m.dreh = seite; }
       an(m, frei); if (!frei) continue; P.push(x, y); setze(m, x, y, true); m.zg.style.transform = `rotate(${Math.atan2(m.wx, -m.wy).toFixed(2)}rad)`; const tief = y > Math.abs(x) * .6; if (m.tief !== tief) { m.tief = tief; m.e.classList.toggle('tief', tief); }
     }
   },

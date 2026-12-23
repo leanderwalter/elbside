@@ -1,8 +1,10 @@
 // Häuser: ~40 000 Gebäude, kachelweise im Worker gebaut. Nah (512-m-Kachel): Wände, Dächer mit Überstand, Balkone; dazu Kleinteile (256 m, bis ~300 m) und Schilder.
 // Fern (1024-m-Block): nur Wände und Dächer. Ein Block ist entweder ganz nah oder ganz fern, damit nichts doppelt steht.
 import { X0, Z0, TILE, NTX, NTZ } from '../core/geo.js';
+import { takt } from '../core/takt.js';
 import { U, materials, mesh } from './buildings-shader.js';
 import { signJob } from './buildings-signs.js';
+import { fest } from '../gfx/sicht.js';
 
 const BL = TILE * 2, NBX = Math.ceil(NTX / 2), NBZ = Math.ceil(NTZ / 2), NEAR = [430, 620, 900], DET = [200, 290, 420], SIGN = [120, 170, 230], FAR = [3600, 6000, 9000];
 const bd = (x, z, x0, z0, s) => Math.hypot(Math.max(x0 - x, 0, x - x0 - s), Math.max(z0 - z, 0, z - z0 - s));
@@ -66,7 +68,7 @@ export default {
         if (m.signs.length) (this.sq ??= []).push([t, signJob(m.signs, this.ctx.world.poi, (o) => { if (t.gone) { this._free(o); return; } t.sign = o; o.visible = false; this.group.add(o); })]); }
       else { const b = this.blocks[m.tz / 2 * NBX + m.tx / 2]; this.busy.delete(this._key('f', b.i, b.j)); if (b.far?.mesh) this._free(b.far.mesh); b.far = { mesh: m.base && this._mesh(m.base, this.mats.far), count: m.count, dirty: m.hv < (this.need.get(this._key('f', b.i, b.j)) ?? 0) }; } }
   },
-  _mesh(g, mat) { const m = mesh(g, mat); m.receiveShadow = true; m.castShadow = mat !== this.mats.far; m.visible = false; this.group.add(m); this.stats.tris += m.tris; this.stats.verts += m.verts; return m; },
+  _mesh(g, mat) { const m = mesh(g, mat); m.receiveShadow = true; m.castShadow = mat !== this.mats.far; fest(m); m.visible = false; this.group.add(m); this.stats.tris += m.tris; this.stats.verts += m.verts; return m; },
   _free(m) { m.removeFromParent(); m.geometry.dispose(); if (m.material.map) { m.material.map.dispose(); m.material.dispose(); } if (m.tris) { this.stats.tris -= m.tris; this.stats.verts -= m.verts; } },
   _drop(k) { const t = this.tiles.get(k); if (!t) return; this.tiles.delete(k); t.gone = true; for (let i = 0; i < t.doors.length; i += 5) this.doors.delete(t.doors[i]); if (t.base) this._free(t.base); for (const d of t.det) this._free(d); if (t.sign) this._free(t.sign); },
 
@@ -83,7 +85,7 @@ export default {
     const { ctx } = this, c = this.c.setFromMatrixPosition(ctx.camera.matrixWorld), now = performance.now();
     if (this.hq) { this.worker.postMessage({ t: 'hide', list: this.hq }); this.hq = null; }
     if (!(now < this.next)) { this.next = now + 250; this._plan(c.x, c.z); this.vis = true; }
-    if (this.inbox.length) { this._take(1); this.vis = true; } else if (this.sq?.length) { if (this.sq[0][0].gone || this.sq[0][1]()) { this.sq.shift(); this.vis = true; } }
+    const post = this.inbox[0], kb = post ? post.kb ??= takt.gross(post) : 0; if (post ? takt.darf(ctx, 'haeuser', 1, kb) : this.sq?.length && takt.darf(ctx, 'haeuser', 1.5)) { const t0 = performance.now(); if (post) { this._take(1); this.vis = true; } else if (this.sq[0][0].gone || this.sq[0][1]()) { this.sq.shift(); this.vis = true; } takt.nimm(ctx, performance.now() - t0, kb); }
     this._ask(); if (this.vis) { this.vis = false; this._show(c.x, c.y - ctx.world.height(c.x, c.z), c.z); }
     this._light(real);
   },

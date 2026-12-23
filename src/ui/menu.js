@@ -3,7 +3,7 @@
 // Das Ladebild baut sich beim Laden dieses Moduls. Damit man es sieht, muss main.js die Datei früh einbinden: import './ui/menu.js';
 import './menu.css';
 import { t } from '../core/i18n.js';
-import { PAD } from '../core/input.js';
+import { ACTIONS, PAD } from '../core/input.js';
 import { anleitung } from './anleitung.js';
 
 const Q = new URLSearchParams(location.search), TEST = Q.has('test');
@@ -408,7 +408,7 @@ const menu = {
   },
   _hinweise(dt) {
     const { ctx } = this, { input, player } = ctx; this.hw ??= [...ctx.save.get('hinweise', [])]; if (Q.has('auto') && !Q.has('hinweise') || !ctx.playing || this.hw.length >= HINWEIS.length && !this.hwAkt) return; const E = this.ecke, A = this.hwAkt;
-    const ruhig = !ctx.paused && !ctx.minigames?.active && !ctx.ui?.isOpen?.() && !ctx.map?.isOpen && !player?.locked; E.classList.toggle('weg', !ruhig); E.classList.toggle('finger', !!ctx.touch?.on); if (!ruhig) return; const touch = !!ctx.touch?.on, faehrt = !!player.vehicle, passt = (h) => h[4] !== null || !faehrt, art = `${touch}${faehrt}${input.lastDevice === 'gamepad'}`; if (A && !A.fertig && !passt(HINWEIS[A.i])) { E.classList.remove('an'); this.hwAkt = null; this.hwT = 1.5; return; }
+    const ruhig = !ctx.paused && !ctx.minigames?.active && !ctx.ui?.isOpen?.() && !ctx.map?.isOpen && !player?.locked && !ctx.ui?._weg?.size; E.classList.toggle('weg', !ruhig); E.classList.toggle('finger', !!ctx.touch?.on); if (!ruhig) return; const touch = !!ctx.touch?.on, faehrt = !!player.vehicle, passt = (h) => h[4] !== null || !faehrt, art = `${touch}${faehrt}${input.lastDevice === 'gamepad'}`; if (A && !A.fertig && !passt(HINWEIS[A.i])) { E.classList.remove('an'); this.hwAkt = null; this.hwT = 1.5; return; }
     if (!A) { this.hwT = (this.hwT ?? 1.5) - dt; if (this.hwT > 0) return; const i = HINWEIS.findIndex((h) => !this.hw.includes(h[0]) && passt(h)); if (i < 0) return; this.hwAkt = { id: HINWEIS[i][0], i, z: 0, t: 0, x: player.pos.x, y: player.pos.z, art }; E.innerHTML = this._hwHtml(i, touch, faehrt); void E.offsetWidth; E.classList.add('an'); this._ton('card', .4); return; }
     if (!A.fertig && A.art !== art) { A.art = art; E.innerHTML = this._hwHtml(A.i, touch, faehrt); }
     A.t += dt; const p = player.pos; if (A.id === 'lauf') A.ok ||= Math.hypot(p.x - A.x, p.z - A.y) > 5; else if (A.id === 'blick') { A.z += Math.abs(input.look?.x ?? 0) + Math.abs(input.look?.y ?? 0); A.ok ||= A.z > 500; } else if (A.id === 'renn') { if (input.down('sprint') && (input.axis('x') || input.axis('y'))) A.z += dt; A.ok ||= A.z > 1 || input.pressed('jump'); } else if (A.id === 'karte') A.ok ||= input.pressed('map') || !!ctx.map?.isOpen; else if (A.id === 'handy') A.ok ||= input.pressed('phone');

@@ -233,7 +233,7 @@ function schlusswurf(g) {
 /** Stühle, Tische und Schirme der Cafés fliegen, wenn man hindurchfährt. Der Schirm hinge sonst quer vor der Kamera */
 function moebel(g, dt) {
   const s = g.s, r = s.rad, F = g.ctx.furniture; if ((s.moebelT -= dt) > 0 || !F?.knock || abs(r.v) < 1.5) return; s.moebelT = .06; const fx = -sin(r.h), fz = -cos(r.h), vx = fx * r.v * .85, vz = fz * r.v * .85; let n = 0; for (const o of [1.1, .1]) n += F.knock(r.x + fx * o, r.z + fz * o, .5, vx, vz) ?? 0;
-  const weg = [], K = g.ctx.camera.position, kx = K.x - r.x, kz = K.z - r.z, kl = kx * kx + kz * kz || 1; /* auch, was zwischen Kamera und Rad hinge */ F.nahe?.(r.x + kx / 2, r.z + kz / 2, 5.5, (x, z, R, y, h) => { if (h < 1.9) return; const t = klemm(((x - r.x) * kx + (z - r.z) * kz) / kl, 0, 1); if (hypot(x - r.x - kx * t, z - r.z - kz * t) < 1.75) weg.push([x, z]); }); for (const [x, z] of weg) n += F.knock(x, z, .05, vx * .7, vz * .7) ?? 0;
+  const weg = [], K = g.ctx.camera.position, kx = K.x - r.x, kz = K.z - r.z, kl = kx * kx + kz * kz || 1; /* auch, was zwischen Kamera und Rad hinge */ F.nahe?.(r.x + kx / 2, r.z + kz / 2, 5.5, (x, z, R, y, h) => { if (h < 1.9) return; const t = klemm(((x - r.x) * kx + (z - r.z) * kz) / kl, 0, 1); if (hypot(x - r.x - kx * t, z - r.z - kz * t) < 1.75) weg.push([x, z]); }); for (const [x, z] of weg) F.knock(x, z, .05, vx * .5, vz * .5);
   if (!n) return; r.v *= 1 - min(.3, n * .07); s.wackel += .03 * n; s.beben = max(s.beben ?? 0, .16); if ((s.cafeT ?? -9) < s.zeit) { s.cafeT = s.zeit + 7; s.hud.pop({ x: r.x, y: r.y + 1.6, z: r.z }, aus(SPRUECHE.cafe), 'schlecht'); }
 }
 

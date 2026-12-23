@@ -2,7 +2,7 @@
 // yaw = Blickrichtung wie heading (0 = Norden, positiv = Westen), pitch > 0 = Kamera steht höher und blickt hinab.
 //   override(fn(camera, dt) | null, {blend: s})  fremde Führung; fn sieht immer ihre eigene letzte Lage. Weit entfernte Bilder werden hart geschnitten.
 //   Fahrzeuge dürfen mitgeben: camRange (Abstand), camY (Drehpunkt über pos), camPitch, eye {x,y,z} (Ich-Ansicht)
-//   shake(0..1), setFov(grad|null), snap() (ohne Übergang hinter die Figur), lookTo(yaw, pitch), zoom (Mausrad), follow (bool: folgt Fahrzeugen von selbst), photo (Fotomodus an)
+//   shake(0..1) (mal settings.shake 0..1; ohne Angabe 1, bei „Bewegung reduzieren“ im Betriebssystem .3), setFov(grad|null), snap() (ohne Übergang hinter die Figur), lookTo(yaw, pitch), zoom (Mausrad), follow (bool: folgt Fahrzeugen von selbst), photo (Fotomodus an)
 import { waterAt } from './water.js';
 const TAU = Math.PI * 2, wrap = (a) => a - TAU * Math.round(a / TAU), clamp = (v, a, b) => v < a ? a : v > b ? b : v, K = (k, dt) => 1 - Math.exp(-k * dt), ease = (t) => t * t * (3 - 2 * t);
 const MODES = ['third', 'far', 'first'];
@@ -15,7 +15,7 @@ export default {
     // ctx.photo: wahr, solange P dem Fotomodus gehört. Sonst (Minispiel, Filmszene) knipst das Telefon der Oberfläche.
     Object.defineProperty(ctx, 'photo', { configurable: true, enumerable: false, get: () => !!this.photo || !ctx.minigames?.active && !this.fn });
     const { THREE, bus, canvas, input, query } = ctx, V = THREE.Vector3; this.ctx = ctx; this.f = new V(); this.t = new V(); this.o = new V(); this.d = new V(); this.p = new V(); this.r = new V(); this.off = new V(); this.la = new V(); this.e = new THREE.Euler(0, 0, 0, 'YXZ'); this.q = new THREE.Quaternion(); this.q2 = new THREE.Quaternion(); this.raw = { p: new V(), q: new THREE.Quaternion(), fov: 60 }; this.from = { p: new V(), q: new THREE.Quaternion(), fov: 60 }; this.blend = 0; this.blendT = 1;
-    Object.assign(this, { dist: 4, len: 4, trauma: 0, fov: ctx.settings.fov, fovSet: null, quiet: 9, turn: 0, kick: 0, eyeY: 0, bob: 0, tick: 0, holdC: 0, lvl: null, gh: [], wh: [1e9, 1e9, 1e9, 1e9, 1e9], sh: .34, voraus: 1, steil: 0, steilT: 0, eng: 0, need: true, roll: 0 });
+    Object.assign(this, { dist: 4, len: 4, trauma: 0, fov: ctx.settings.fov, fovSet: null, quiet: 9, turn: 0, kick: 0, eyeY: 0, bob: 0, tick: 0, holdC: 0, lvl: null, gh: [], wh: [1e9, 1e9, 1e9, 1e9, 1e9], sh: .34, voraus: 1, steil: 0, steilT: 0, steilW: .95, eng: 0, knick: 0, sv: new V(), need: true, roll: 0 });
     canvas.addEventListener('click', () => { if (ctx.playing && !ctx.paused && !ctx.ui.isOpen?.() && !this.photo && !this.busy()) input.lock(); });
     bus.on('play', () => { if (!query.has('test') && !this.busy()) input.lock(); }); bus.on('player:teleport', () => this.snap());
     for (const n of ['player:enter', 'player:exit']) bus.on(n, () => { if (!this.fn) { this.off.copy(this.f).sub(this.target()); this.f.copy(this.t); if (this.off.lengthSq() > 900) this.off.set(0, 0, 0); this.quiet = Math.max(this.quiet, .6); this.vh = ctx.player.heading; } });
@@ -27,7 +27,8 @@ export default {
     const c = this.ctx.camera, had = this.fn; if (!fn && !had) return; const s = this.from; s.p.copy(c.position); s.q.copy(c.quaternion); s.fov = c.fov;
     if (fn && !had) { this.raw.p.copy(c.position); this.raw.q.copy(c.quaternion); this.raw.fov = this.fovSet ?? this.ctx.settings.fov; } this.fn = fn || null; const b = o.blend ?? (fn ? had ? 0 : .5 : .6); this.blend = b > 0 ? 1 : 0; this.blendT = Math.max(.01, b); this.cutTest = true; if (!fn) { c.up.set(0, 1, 0); this.snap(true); }
   },
-  shake(s = .3) { this.trauma = Math.min(1, Math.max(this.trauma, s * .35) + s * .75); },
+  shake(s = .3) { s *= this.wackeln(); if (!(s > 0)) return; this.trauma = Math.min(1, Math.max(this.trauma, s * .35) + s * .75); },
+  wackeln() { const w = this.ctx.settings.shake; if (w != null) return clamp(+w || 0, 0, 1); return this.ruhig ??= globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? .3 : 1; },
   setFov(f) { this.fovSet = f ?? null; },
   lookTo(yaw, pitch) { if (yaw != null) this.yaw = wrap(yaw); if (pitch != null) this.pitch = pitch; this.quiet = 0; },
   /** sofort hinter die Figur; keep = Blickrichtung behalten */
@@ -84,14 +85,15 @@ export default {
       const x = o.x - base.x, z = o.z - base.z, l = Math.hypot(x, z), weit = sp * .45 + .6; let z1 = 1, fest = 1; if (l > .05) { const h = this.cast(base, this.d.set(x / l, 0, z / l), l + weit); if (h != null) { z1 = clamp((h - .28) / (l + weit - .28), 0, 1); fest = clamp((h - .28) / l, 0, 1); } }
       this.voraus = this.hard ? z1 : this.voraus + (z1 - this.voraus) * K(z1 < this.voraus ? 14 : 2.6, dt); const q = Math.min(fest, this.voraus); o.x = base.x + x * q; o.z = base.z + z * q;
       // Eng (Marktstände, Gassenecken): lieber steil von oben zusehen als dem Fahrer im Nacken sitzen
-      const nah = Math.min(2.3, want * .52); if (this.steilT > 0) { this.steilT -= dt; if (this.tick % 6 === 0 && this.freiBei(o, cy, sy, this.pitch, want) < want * .8) this.steilT = Math.max(this.steilT, .5); } else if (this.pitch < .8 && this.eng < nah) { if ((this.engT = (this.engT ?? 0) + dt) > .1 && this.tick % 4 === 0 && this.freiBei(o, cy, sy, .95, want) > this.eng + .9) this.steilT = 1; } else this.engT = 0;
-    } else { this.voraus = 1; this.steilT = 0; } this.steil += ((this.steilT > 0 ? 1 : 0) - this.steil) * K(this.steilT > 0 ? 5 : 2, dt); if (this.steil < .002) this.steil = 0; const neig = this.pitch + Math.max(0, .95 - this.pitch) * this.steil; if (this.steil) { cp = Math.cos(neig); spi = Math.sin(neig); }
-    const d = this.d.set(sy * cp, spi, cy * cp); let L = this.dist + .001, soft = L; const W = this.wh; for (let i = 0; i < 5; i++) { if (i && !this.hard && (i - 1 >> 1) !== (this.tick & 1)) { soft = Math.min(soft, W[i]); continue; } const [a, b] = OFF[i], q = this.p.set(o.x + cy * a, o.y + b, o.z - sy * a), h = this.cast(q, d, this.dist + .3), k = W[i] = h != null ? Math.max(.03, h - .3) : 1e9; if (i === 0) L = Math.min(L, k); soft = Math.min(soft, k); } // Mitte in jedem Bild, Ränder abwechselnd
+      const nah = Math.min(2.3, want * .52); if (this.steilT > 0) { this.steilT -= dt; if (this.tick % 6 === 0 && this.freiBei(o, cy, sy, this.pitch, want) < want * .8) this.steilT = Math.max(this.steilT, .5); } else if (this.pitch < .8 && this.eng < nah) { if ((this.engT = (this.engT ?? 0) + dt) > .1 && this.tick % 4 === 0) { const a = this.freiBei(o, cy, sy, .95, want), b = a < want * .7 ? this.freiBei(o, cy, sy, 1.25, want) : 0; if (Math.max(a, b) > this.eng + .9) { this.steilT = 1; this.steilW = b > a + .5 ? 1.25 : .95; } } } else this.engT = 0;
+      if (this.steilT > 0 && this.steilW < 1 && this.eng < nah && this.tick % 4 === 0 && this.freiBei(o, cy, sy, 1.25, want) > this.eng + .9) this.steilW = 1.25; this.steilA = (this.steilA ?? .95) + (this.steilW - (this.steilA ?? .95)) * K(5, dt);
+    } else { this.voraus = 1; this.steilT = 0; } this.steil += ((this.steilT > 0 ? 1 : 0) - this.steil) * K(this.steilT > 0 ? 5 : 2, dt); if (this.steil < .002) this.steil = 0; let neig = this.pitch + Math.max(0, (this.steilA ?? .95) - this.pitch) * this.steil; const kn = Math.max(0, neig - this.unterDach(o, cy, sy, neig)); this.knick = this.hard ? kn : this.knick + (kn - this.knick) * K(kn > this.knick ? 16 : 4, dt); if (this.knick < .002) this.knick = 0; if (this.steil || this.knick) { cp = Math.cos(neig - this.knick); spi = Math.sin(neig - this.knick); neig -= this.knick * .6; } // unter einer Decke schwenkt der Arm flacher, der Blick geht zum Teil mit
+    const d = this.d.set(sy * cp, spi, cy * cp); let L = this.dist + .001, soft = L; const W = this.wh; for (let i = 0; i < 5; i++) { if (i && !this.hard && (i - 1 >> 1) !== (this.tick & 1)) { soft = Math.min(soft, W[i]); continue; } let [a, b] = OFF[i]; if (a) { const s = Math.sign(a), w = this.cast(o, this.sv.set(cy * s, 0, -sy * s), .3); if (w != null) a = s * Math.max(0, w - .04); } const q = this.p.set(o.x + cy * a, o.y + b, o.z - sy * a), h = this.cast(q, d, this.dist + .3), k = W[i] = h != null ? Math.max(.03, h - .3) : 1e9; if (i === 0) L = Math.min(L, k); soft = Math.min(soft, k); } // Mitte in jedem Bild, Ränder abwechselnd
     const solid = this.solid(o, d, L); if (solid < L) { L = solid; soft = Math.min(soft, L); } this.eng = soft;
     if (this.hard) this.len = soft; else if (soft < this.len) this.len += (soft - this.len) * K(22, dt); else this.len += (soft - this.len) * K(3.4, dt); if (this.len > L) this.len = L; this.hard = false;
     c.position.copy(o).addScaledVector(d, this.len); this.floor(c, world);
     // Neigung in Kurven und in der Luft
-    const roll = v ? v.kind === 'plane' ? (v.roll ?? 0) * .35 : v.kind === 'heli' ? (v.roll ?? 0) * .25 : v.kind === 'moto' || v.kind === 'bike' ? (v.roll ?? 0) * .16 : 0 : p.mode === 'chute' ? (p.chute?.bank ?? 0) * .3 : 0; this.roll += (clamp(roll, -.5, .5) - this.roll) * K(4, dt); c.quaternion.setFromEuler(this.e.set(-neig, this.yaw, this.roll, 'YXZ')); this.near(c, this.len < 1.2 ? .08 : this.len < 9 ? .2 : .4);
+    const roll = v ? v.kind === 'plane' ? (v.roll ?? 0) * .35 : v.kind === 'heli' ? (v.roll ?? 0) * .25 : v.kind === 'moto' || v.kind === 'bike' ? v.liegt ? 0 : (v.roll ?? 0) * .16 : 0 : p.mode === 'chute' ? (p.chute?.bank ?? 0) * .3 : 0; this.roll += (clamp(roll, -.5, .5) - this.roll) * K(4, dt); c.quaternion.setFromEuler(this.e.set(-neig, this.yaw, this.roll, 'YXZ')); this.near(c, this.len < 1.2 ? .08 : this.len < 9 ? .2 : .4);
     p.camHidden = v ? !!land && this.len < .7 : this.len < (p.mode === 'swim' ? .5 : .78); this.quake(c);
   },
   /** hinter Fahrzeuge schwenken, zu Fuß sanft in Kurven mitgehen */
@@ -111,6 +113,8 @@ export default {
   },
   /** freie Länge bei Neigung w (Mitte und beide Seiten), höchstens max */
   freiBei(o, cy, sy, w, max) { const c = Math.cos(w), d = this.d.set(sy * c, Math.sin(w), cy * c); let m = max; for (const a of [0, .26, -.26]) { const h = this.cast(this.p.set(o.x + cy * a, o.y, o.z - sy * a), d, m + .3); if (h != null) m = Math.min(m, Math.max(0, h - .3)); } return m; },
+  /** steilste Neigung des Arms, bei der die Kamera unter der Zimmerdecke oder dem Dach bleibt (ctx.innen), unter dem die Figur steht */
+  unterDach(o, cy, sy, w) { const I = this.ctx.innen; if (!I?.raum || w < .02 || !I.at(o.x, o.y, o.z)) return w; const y1 = I.raum(o.x, o.y, o.z)?.y1 ?? I.decke(o.x, o.z), h = Math.max(0, y1 - .35 - o.y), s = h / Math.tan(w); if (h >= this.dist * Math.sin(w) || !I.at(o.x + sy * s, y1 - .4, o.z + cy * s)) return w; return Math.asin(clamp(h / this.dist, 0, 1)); },
   near(c, n) { if (c.near !== n) { c.near = n; c.updateProjectionMatrix(); } },
   /** nie unter Gelände oder Wasserspiegel */
   floor(c, world) { const p = c.position, h = world.height(p.x, p.z) + .3; if (p.y < h) p.y = h; if (this.tick % 4 === 0 || this.lx == null || Math.abs(this.lx - p.x) + Math.abs(this.lz - p.z) > 3) { this.lx = p.x; this.lz = p.z; this.lvl = waterAt(world, p.x, p.z); } if (this.lvl != null && p.y < this.lvl + .28) p.y = this.lvl + .28; },

@@ -94,7 +94,7 @@ export class Sozius {
   _ende(was, text) {
     const M = this.mit; if (!M) return; const { l, p, v } = M, { ui, save, bus } = this.ctx; if (text) this.sage(text, true); else if (was === 'ab') this.sage(l.ab, true); this.mit = null; ui.marker('sozius:ziel', null); ui.prompt('sozius:halt', null); if (!this.ctx.story?.active && this.ctx.map?.ziele?.auftrag) this.ctx.map.clearRoute?.();
     if (v.sozius === p) v.pillion(null); this.zuletzt.push(l.id); if (this.zuletzt.length > 8) this.zuletzt.shift(); this.naechst = 60 + random() * 50; let euro = 0; const w = { l, p, t: 0, h: v.heading, was };
-    if (was === 'ab') { const stil = min(6, round((M.stil / 90) ** .7)); euro = l.geld + round(M.start / 320) + stil; save.addMoney(euro, 'sozius'); this.sys.st.mit[l.id] = (this.sys.st.mit[l.id] ?? 0) + 1; this.sys.st.fahrten = (this.sys.st.fahrten ?? 0) + 1; this.sys.merken(); ui.toast({ de: `${l.name.split(',')[0]} zahlt ${euro} €${stil > 1 ? `, davon ${stil} € für den Fahrstil` : ''}.` }, { icon: 'hand' }); p.play('wave'); this.sys.zubehoer?.pruefe(); }
+    if (was === 'ab') { const stil = min(6, round((M.stil / 90) ** .7)); euro = l.geld + round(M.start / 220) + stil; save.addMoney(euro, 'sozius'); this.sys.st.mit[l.id] = (this.sys.st.mit[l.id] ?? 0) + 1; this.sys.st.fahrten = (this.sys.st.fahrten ?? 0) + 1; this.sys.merken(); ui.toast({ de: `${l.name.split(',')[0]} zahlt ${euro} €${stil > 1 ? `, davon ${stil} € für den Fahrstil` : ''}.` }, { icon: 'hand' }); p.play('wave'); this.sys.zubehoer?.pruefe(); }
     bus.emit('schwalbe:sozius', { id: l.id, name: l.name, was, euro }); if (p.object3d.parent) this.gehen.push(w); else p.dispose?.();
   }
   /** nach dem Absteigen: winken, davongehen, verschwinden, wenn niemand hinsieht */

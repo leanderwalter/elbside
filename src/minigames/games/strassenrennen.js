@@ -53,7 +53,7 @@ export default {
 
   update(g, dt) {
     const { ctx, input: I } = g, s = g.s, A = s.A, R = s.R; s.t += dt; for (const l of s.leute) l.f.update?.(dt);
-    if (s.phase === 'wahl') { if (I.pressed('left')) waehle(g, (s.i + 2) % 3); if (I.pressed('right')) waehle(g, (s.i + 1) % 3); if (I.pressed('fwd') && !g.opt.story) wette(g); if (I.pressed('back')) geist(g); if (s.t > .4 && (I.pressed('enter') || I.pressed('jump') || I.pressed('use'))) los(g); feldstellen(g, dt); }
+    if (s.phase === 'wahl') { const P = padrichtung(g), an = (a) => P === a || I.pressed(a); if (an('left')) waehle(g, (s.i + 2) % 3); if (an('right')) waehle(g, (s.i + 1) % 3); if (an('fwd') && !g.opt.story) wette(g); if (an('back')) geist(g); if (s.t > .4 && (I.pressed('enter') || I.pressed('jump') || I.pressed('use'))) los(g); feldstellen(g, dt); }
     else if (s.phase === 'vor') { const n = Math.floor(s.t / 1.55); if (n !== s.vn) { s.vn = n; if (n < 5) { const f = FAHRER[4 - n]; A.vor(f); g.sound('whoosh', { vol: .35 }); if (f.id === 'herbert') g.sound('horn_trabant', { vol: .3 }); } } if (n >= 5 || s.t > .3 && (I.pressed('enter') || I.pressed('jump') || I.pressed('use'))) { A.vor(null); phase(g, 'ampel'); } feldstellen(g, dt); }
     else if (s.phase === 'ampel') ampel(g, dt);
     else if (s.phase === 'rennen' || s.phase === 'ziel') rennen(g, dt);
@@ -66,6 +66,8 @@ export default {
 // --- Ablauf ---
 function phase(g, p) { g.s.phase = p; g.s.t = 0; g.s.vn = -1; if (p === 'wahl') zeigeWahl(g); if (p === 'ampel') { const s = g.s; s.lampen = 0; s.rpm = .1; s.heiss = 0; s.gruen = 3.35 + g.rnd(0, .9); s.K.ampel(0); s.A.hud(true); } }
 function zeigeWahl(g) { const s = g.s; s.A.wahl({ i: s.i, wette: s.wette, story: g.opt.story, rekord: g.runner.best(g.spec.id), geist: s.merk.geist ? s.geistAn : null }); }
+/** Gamepad in der Wagenwahl: Steuerkreuz oder linker Stick, je Ausschlag einmal */
+function padrichtung(g) { const s = g.s, G = g.input.gamepad; if (!G) return null; const b = (i) => G.buttons[i]?.pressed, x = G.axes[0] ?? 0, y = G.axes[1] ?? 0, r = b(14) || x < -.55 ? 'left' : b(15) || x > .55 ? 'right' : b(12) || y < -.55 ? 'fwd' : b(13) || y > .55 ? 'back' : null, neu = r !== s.padR ? r : null; s.padR = r; return neu; }
 function waehle(g, i) { const s = g.s; if (i === s.i) return; s.i = i; g.sound('click'); g.sound('shift', { vol: .5 }); eigener(g); zeigeWahl(g); s.t = 0; }
 function wette(g) { const s = g.s, geld = g.ctx.save.money ?? 0, L = [0, 5, 10, 25, 50, 100].filter((n) => n <= geld); s.wette = L[(L.indexOf(s.wette) + 1) % L.length] ?? 0; g.sound('coin', { vol: .5 }); zeigeWahl(g); }
 function geist(g) { const s = g.s; if (!s.merk.geist) return; s.geistAn = !s.geistAn; g.sound('click'); zeigeWahl(g); }
@@ -83,12 +85,12 @@ function feldstellen(g, dt) { const s = g.s; for (const b of s.bilder) b?.setz(d
 /** Fünf rote Lampen, dann grün. Gas hebt die Drehzahl, im grünen Feld startet man am besten. */
 function ampel(g, dt) {
   const s = g.s, I = g.input, A = s.A, R = s.R, bot = s.bot?.(R, 'start', s), gas = bot ? bot.gas : Math.max(0, I.axis('throttle')); const z = s.rpm > .955 && gas ? -.05 : 0;
-  s.rpm = clamp(s.rpm + (gas > .1 ? 1.25 * gas * (1.15 - s.rpm * .62) : -1.05) * dt + z, .1, 1); s.heiss = s.rpm > .93 ? s.heiss + dt : Math.max(0, s.heiss - dt); R.p.gas = gas;
-  A.start(true, s.rpm, s.rpm > .93 ? 'Zu viel! Gleich qualmt es.' : s.rpm > .66 && s.rpm < .84 ? 'Genau so. Halten!' : 'Gas antippen und die Drehzahl im grünen Feld halten');
+  s.rpm = clamp(s.rpm + (gas > .1 ? 1.25 * gas * (1.15 - s.rpm * .62) : -1.05) * dt + z, .1, 1); s.heiss = s.rpm > .88 ? s.heiss + dt : Math.max(0, s.heiss - dt * 2); R.p.gas = gas;
+  A.start(true, s.rpm, s.heiss > .05 || s.rpm > .93 ? 'Zu viel! Gas kurz loslassen.' : s.rpm > .66 && s.rpm < .84 ? 'Genau so. Halten!' : `${g.ctx.touch?.on ? '„Gas“' : g.input.lastDevice === 'gamepad' ? 'RT' : taste(g, 'fwd')} antippen: Zeiger im grünen Feld halten`);
   const n = Math.min(5, Math.floor(Math.max(0, s.t - .35) / .55)); if (n > s.lampen) { s.lampen = n; s.K.ampel(n); g.sound('count', { rate: .9 + n * .02 }); s.cam.stoss = .12; }
   if (s.heiss > .3 && Math.random() < dt * 30) for (const q of s.bilder[5].reifen(R.p)) fx(g)?.smoke?.(q.x, q.y + .1, q.z, -Math.sin(R.p.h) * -3, -Math.cos(R.p.h) * -3, .9);
   if (s.motor) { s.motor.setRpm?.(s.rpm); s.motor.setLoad?.(gas); } for (const c of R.g) c.gas = c.wach ? .3 + .3 * Math.sin(s.t * 6 + c.i) : 0; s.bilder.forEach((b, i) => { b.drehzahl = i === 5 ? s.rpm : .25 + .25 * Math.abs(Math.sin(s.t * (2 + i * .3) + i)); }); feldstellen(g, dt); anzeigen(g, dt);
-  if (s.t > s.gruen) { const r = s.rpm, art = r > .66 && r < .84 ? 'traum' : r > .93 ? 'verheizt' : r > .5 ? 'gut' : 'normal'; s.K.ampel(5, true); g.sound('go'); g.sound('cheer', { vol: .8 }); A.start(false); A.ruf('LOS!', 'g', 900); if (art === 'traum') { A.ruf('Traumstart!', 'gruen'); g.sound('sparkle'); g.sound('whoosh', { vol: .8 }); s.cam.stoss = .5; } else if (art === 'verheizt') A.ruf('Reifen verheizt!', 'rot'); R.start(art); s.rec = []; s.recT = 0; s.zt = 0; s.zeiten = []; s.torN = 0; phase(g, 'rennen'); setTimeout(() => g.running && s.K.ampel(0), 2600); s.funkT = 5; }
+  if (s.t > s.gruen) { const r = s.rpm, art = r > .66 && r < .84 ? 'traum' : s.heiss > .35 ? 'verheizt' : r > .5 ? 'gut' : 'normal'; s.K.ampel(5, true); g.sound('go'); g.sound('cheer', { vol: .8 }); A.start(false); A.ruf('LOS!', 'g', 900); if (art === 'traum') { A.ruf('Traumstart!', 'gruen'); g.sound('sparkle'); g.sound('whoosh', { vol: .8 }); s.cam.stoss = .5; } else if (art === 'verheizt') A.ruf('Reifen verheizt!', 'rot'); R.start(art); s.rec = []; s.recT = 0; s.zt = 0; s.zeiten = []; s.torN = 0; phase(g, 'rennen'); setTimeout(() => g.running && s.K.ampel(0), 2600); s.funkT = 5; }
 }
 
 function eingabe(g) { const I = g.input, s = g.s; if (s.bot) return s.bot(s.R, 'fahren', s); const t = I.axis('throttle'); return { gas: Math.max(0, t), brems: Math.max(0, -t), lenk: I.axis('x'), drift: I.down('handbrake'), schub: I.down('sprint') || I.down('talk') }; }
@@ -102,7 +104,9 @@ function rennen(g, dt) {
   if (s.phase === 'rennen') { s.zt += dt; if (s.rec.length < 6000 && (s.recT -= dt) <= 0) { s.recT += .1; s.rec.push(Math.round(p.x * 10), Math.round(p.z * 10), Math.round(p.h * 100)); } if (s.geist) s.geist.setz(R.t, s.hoehe, s.geistAn, p); torpruefung(g); hinweis(g, e); if (R.t > 420) g.fail({ de: 'Die Feuerwehr baut schon die Absperrung ab. Morgen wieder.' }); }
   else { s.zielT += dt; if (s.geist) s.geist.setz(0, s.hoehe, false, p); if ((s.zielN = (s.zielN ?? 0) - dt) < 0) { s.zielN = .4; tafel(g); } if (s.zielT > (s.kurz ? 2.2 : 8) || s.zielT > 1.6 && (I.pressed('enter') || I.pressed('jump') || I.pressed('use'))) abschluss(g); }
 }
-function anzeigen(g, dt) { const s = g.s, l = g.input.label('sprint'); s.A.update(g.ctx.time.real ?? dt, s.R, { taste: typeof l === 'string' ? l : 'Shift', geist: s.geist && s.geistAn ? s.geist : null }); }
+/** Name der Taste; am Handy das Wort auf dem Knopf, am Gamepad zündet auch X den Schub */
+function taste(g, a) { const pad = g.input.lastDevice === 'gamepad'; if (g.ctx.touch?.on) return { handbrake: '„Drift“', sprint: '„Schub“', fwd: '„Gas“' }[a]; const q = g.input.label(pad && a === 'sprint' ? 'talk' : a); return typeof q === 'string' ? q : q.de; }
+function anzeigen(g, dt) { const s = g.s; s.A.update(g.ctx.time.real ?? dt, s.R, { taste: g.ctx.touch?.on ? '' : taste(g, 'sprint'), geist: s.geist && s.geistAn ? s.geist : null }); }
 function hupe(g) { const s = g.s, p = s.R.p; g.sound(['zweitakter', 'gerda'].includes(wagen(g).id) ? 'horn_trabant' : 'horn', { vol: .9 }); if (s.bilder[5].v) s.bilder[5].v.controls.horn = false; for (const c of s.R.g) { const a = c.prog - p.prog; if (a > 2 && a < 22 && c.f.id === 'kevin') { c.laune = .84; c.launeT = 1.2; funk(g, c, 'schreck'); } else if (a > 2 && a < 18 && c.f.id === 'herbert' && !s.taub) { s.taub = true; sag(g, c, 'Was? Ich hab das Hörgerät aus.'); } } }
 
 /** Zwischenzeiten an den Luftbögen und an der Ziellinie */
@@ -110,7 +114,7 @@ function torpruefung(g) {
   const s = g.s, p = s.R.p, n = TORE.length + 1, i = s.torN % n, r = Math.floor(s.torN / n), ziel = r * s.S.len + (i < TORE.length ? TORE[i].s : s.S.len); if (p.prog < ziel || p.fertig != null) return; const t = s.R.t, alt = s.merk.zeiten?.[s.torN]; s.zeiten.push(+t.toFixed(3)); s.torN++; s.A._tz = t; const d = alt != null ? t - alt : null; s.A.tor(i < TORE.length ? TORE[i].name : `Runde ${r + 1}`, d); g.sound('chime', { vol: .55, rate: d == null || d <= 0 ? 1.12 : .88 }); if (i < TORE.length) s.K.tordurch(i, d == null || d <= 0); s.R.plus(.06);
 }
 function hinweis(g, e) {
-  const s = g.s, R = s.R, p = R.p; if (s.merk.fertigGelernt || s.bot) return; const l = s.lern ??= { d: 0, s: 0, n: 0 }; if (p.drift) l.d = 1; if (p.brennt) l.s = 1; const L = (a) => { const q = g.input.label(a); return typeof q === 'string' ? q : q.de; };
+  const s = g.s, R = s.R, p = R.p; if (s.merk.fertigGelernt || s.bot) return; const l = s.lern ??= { d: 0, s: 0, n: 0 }; if (p.drift) l.d = 1; if (p.brennt) l.s = 1; const L = (a) => taste(g, a);
   if (R.t > (l.n ?? 0)) { if (!l.d && Math.abs(s.S.wert(s.S.kl, p.s + p.v * 1.3)) > .011 && R.t > 5) { s.A.ruf(`${L('handbrake')} halten: Drift`, 'k', 2200); l.n = R.t + 9; } else if (l.d && !l.s && p.schub > .5) { s.A.ruf(`${L('sprint')}: Schub zünden`, 'k', 2200); l.n = R.t + 9; } } if (l.d && l.s && R.t > 30) { s.merk = { ...s.merk, fertigGelernt: true }; g.ctx.save.set('strassenrennen', s.merk); }
 }
 

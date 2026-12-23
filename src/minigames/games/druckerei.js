@@ -30,7 +30,7 @@ const CSS = `<style>.dr{font-family:var(--schrift-text,inherit);color:#2a1c10}.d
 export default {
   id: 'druckerei', cat: 'geschick',
   name: { de: 'Die Druckerei' }, desc: { de: 'Drei Pressen, sechs Wäscheklammern, eine Stadt voller eiliger Leute. Drucke Plakate wie zu Cranachs Zeiten. Nur schneller.' },
-  how: [{ keys: 'W / S', de: 'Abwechselnd: Form einfärben. Oder Maus halten und kreisen' }, { keys: 'Leertaste', de: 'Bogen anlegen, Bengel ziehen (halten!), öffnen' }, { keys: 'A / D', de: 'Presse wechseln (oder anklicken)' }, { keys: 'E', de: 'Trockenen Bogen abnehmen, Schwan verscheuchen' }, { keys: 'Q', de: 'Farbe wechseln' }],
+  how: [{ keys: 'W / S', de: 'Abwechselnd: Form einfärben. Oder Maus halten und kreisen' }, { keys: 'Leertaste', de: 'Bogen anlegen, Bengel ziehen (halten!), öffnen' }, { keys: 'E', de: 'Trockenen Bogen abnehmen, Schwan verscheuchen' }, { keys: 'A / D', de: 'Presse wechseln (oder anklicken)' }, { keys: 'Q', de: 'Farbe wechseln' }],
   place: { x: -87.75, z: 87.2, heading: -1.657 }, radius: 3, // Druckerstube im Hof Schlossstraße 1 (Wahrzeichen cranachhof, spots.druckerei)
   score: { unit: { de: 'Punkte' }, better: 'high', medals: [1500, 2450, 3100] }, hour: 11, weather: 'clear',
 

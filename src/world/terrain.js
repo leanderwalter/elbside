@@ -3,6 +3,7 @@
 // Nässe, Schnee, Nebel und Schattenkaskade kommen zentral aus gfx/welt.js. Für andere: ctx.terrain.{ u (Uniforms), boden (Normale xz, Höhe über Wasser, Mulden), detail (Textur-Feld), lv (Wasserspiegel je Knoten) }.
 import { X0, X1, Z0, Z1, TILE, NTX, NTZ } from '../core/geo.js';
 import { U } from '../gfx/welt.js';
+import { takt } from '../core/takt.js';
 import { bild as luftbild } from './terrain-bild.js';
 import { pegel, boden } from './terrain-werk.js';
 
@@ -169,7 +170,7 @@ export default {
   /** {lv: Wasserspiegel je Knoten (cm, 32767 = keiner), gross: Knoten großer Gewässer, d: Bodentextur} */
   async _boden(ctx) {
     await ctx.nach?.('world'); const { h, water } = ctx.world, bodies = (water?.bodies ?? []).map(({ o, h, y, k }) => ({ o, h, y, k }));
-    try { return await new Promise((ok, no) => { const w = new Worker(new URL('./terrain-werk.js', import.meta.url), { type: 'module', name: 'gelaende' }), a = h.slice(); w.onmessage = ({ data }) => ok(data); w.onerror = (e) => no(new Error(e.message ?? 'Worker')); w.postMessage({ h: a, bodies }, [a.buffer]); }); }
+    try { return await new Promise((ok, no) => { const w = new Worker(new URL('./terrain-worker.js', import.meta.url), { type: 'module', name: 'gelaende' }), a = h.slice(); w.onmessage = ({ data }) => { w.terminate(); ok(data); }; w.onerror = (e) => no(new Error(e.message ?? 'Worker')); w.postMessage({ h: a, bodies }, [a.buffer]); }); }
     catch (e) { console.warn('[gelände] ohne Worker', e); const p = pegel(bodies); return { ...p, d: boden(h, p.lv) }; }
   },
   async init(ctx) {
@@ -211,19 +212,33 @@ export default {
         .replace('#include <begin_vertex>', `vec3 transformed = position; { float d = distance(cameraPosition, position), r = uR[int(aM.y + .5)]; transformed.y += aM.x*smoothstep(r*.7, r*.97, d) - max(0., d - 350.)*.0005; } vW = transformed;`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + TERRAIN_FS).replace('#include <map_fragment>', TERRAIN_MAP).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rau;')
         .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize((viewMatrix*vec4(Nw, 0.)).xyz), nonPerturbedNormal = normalize((viewMatrix*vec4(Ng, 0.)).xyz);'); };
-    const m = this.mesh = new THREE.BatchedMesh(nT + rand.length, nv, ni, mat); m.name = 'gelaende'; m.receiveShadow = true; m.castShadow = false; m.frustumCulled = false; m.renderOrder = .5; m.raycast = () => {}; m.matrixAutoUpdate = false; // nach Häusern (spart Füllrate), vor den Straßenbelägen (1, 2)
+    const m = this.mesh = new THREE.BatchedMesh(1024, nv, ni, mat); m.name = 'gelaende'; m.receiveShadow = true; m.castShadow = false; m.frustumCulled = false; m.renderOrder = .5; m.raycast = () => {}; m.matrixAutoUpdate = false; // nach Häusern (spart Füllrate), vor den Straßenbelägen (1, 2)
     // Vorlage je Stufe: Dreiecke gleich, nur die Punkte wechseln
-    const vorl = []; for (let k = 0; k < STUFEN; k++) { const n = N0 >> k, z = n + 1, idx = [], e = z * z; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * z + i; idx.push(a, a + z, a + 1, a + 1, a + z, a + z + 1); }
+    const vorl = []; for (let k = 0; k < STUFEN; k++) { const n = N0 >> k, z = n + 1, idx = [], e = z * z, v = n / 4; for (let b = 0; b < 16; b++) for (let j = (b >> 2) * v; j < ((b >> 2) + 1) * v; j++) for (let i = (b & 3) * v; i < ((b & 3) + 1) * v; i++) { const a = j * z + i; idx.push(a, a + z, a + 1, a + 1, a + z, a + z + 1); } // in 4 x 4 Stücken hintereinander, siehe _auswahl
       for (let i = 0; i < n; i++) { const kant = (a, b, A, B, f) => (f ? idx.push(a, b, A, b, B, A) : idx.push(a, A, b, b, A, B)); kant(i, i + 1, e + i, e + i + 1, true); kant(n * z + i, n * z + i + 1, e + z + i, e + z + i + 1, false); kant(i * z, (i + 1) * z, e + 2 * z + i, e + 2 * z + i + 1, false); kant(i * z + n, (i + 1) * z + n, e + 3 * z + i, e + 3 * z + i + 1, true); }
       const g = new THREE.BufferGeometry(), c = vz(k); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(c * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(c * 4), 4, true)); g.setAttribute('aM', new THREE.BufferAttribute(new Float32Array(c * 2), 2)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1)); g.boundingSphere = new THREE.Sphere(); g.boundingBox = new THREE.Box3(); vorl.push(g); }
     this.platz = [[], []]; this.kachel = [];
     for (let k = 0; k < 2; k++) for (let s = 0; s < plaetze[k]; s++) { const id = m.addGeometry(vorl[k]); this.platz[k].push({ id, t: -1, v: m.getGeometryRangeAt(id).vertexStart }); }
     const M4 = new THREE.Matrix4();
     for (let t = 0; t < nT; t++) { const tx = t % NTX, tz = (t / NTX) | 0, geo = [-1, -1]; for (let k = 2; k < STUFEN; k++) { geo[k] = m.addGeometry(vorl[k]); this._fuelle(k, tx, tz, geo[k], m.getGeometryRangeAt(geo[k]).vertexStart); } const inst = m.addInstance(geo[4]); m.setMatrixAt(inst, M4); this.kachel.push({ geo, inst, ist: 4, x: X0 + tx * TILE, z: Z0 + tz * TILE, y0: this._mm[0], y1: this._mm[1], tx, tz, d: 0 }); }
-    for (const r of rand) m.setMatrixAt(m.addInstance(m.addGeometry(r)), M4);
+    for (const r of rand) m.setMatrixAt(m.addInstance(m.addGeometry(r)), M4); m.customSort = this._auswahl(THREE);
     for (const a of Object.values(m.geometry.attributes)) { a.clearUpdateRanges(); a.setUsage(THREE.DynamicDrawUsage); } m.geometry.index.clearUpdateRanges(); m.updateMatrixWorld(true); this.ctx.scene.add(m);
   },
   _mm: [0, 0],
+  /** Reihenfolge und Auswahl je Bild: von vorn nach hinten, ohne das, was Häuser verdecken (gfx/sicht.js); die zwei feinsten Stufen in Stücken von 128 m statt ganzer Kacheln */
+  _auswahl(THREE) {
+    const vorrat = [], neu = [], fr = new THREE.Frustum(), M = new THREE.Matrix4(), B = new THREE.Box3(), nT = this.kachel.length, E = TILE / 4, tief = (a, b) => a.z - b.z; let n = 0;
+    const rein = (q, start, count) => { const s = vorrat[n] ??= { start: 0, count: 0, z: 0, index: 0 }; n++; s.start = start; s.count = count; s.z = q.z; s.index = q.index; neu.push(s); };
+    return (liste, cam) => {
+      liste.sort(tief); const S = this.ctx.sicht; if (!S?.offen || !S.an) return; n = neu.length = 0; fr.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem, cam.reversedDepth);
+      for (const q of liste) {
+        const k = this.kachel[q.index]; if (!k || q.index >= nT) { rein(q, q.start, q.count); continue; } const { x, z, y0, y1 } = k; if (S.verdeckt(x, y0, z, x + TILE, y1, z + TILE)) continue; if (k.ist > 1) { rein(q, q.start, q.count); continue; }
+        const v = N0 >> k.ist >> 2, je = v * v * 6; let ab = -1; for (let b = 0; b <= 16; b++) { let da = false; if (b < 16) { const X = x + (b & 3) * E, Z = z + (b >> 2) * E; B.min.set(X, y0 - 3, Z); B.max.set(X + E, y1 + 1, Z + E); da = fr.intersectsBox(B) && !S.verdeckt(X, y0, Z, X + E, y1, Z + E); } if (da && ab < 0) ab = b; else if (!da && ab >= 0) { rein(q, q.start + ab * je, (b - ab) * je); ab = -1; } }
+        rein(q, q.start + 16 * je, q.count - 16 * je); // Schürzen
+      }
+      liste.length = 0; for (const s of neu) liste.push(s);
+    };
+  },
   /** Punkte einer Kachel in ihren Platz schreiben (Stufe 0: ~1 ms) */
   _fuelle(k, tx, tz, id, start) {
     const m = this.mesh, P = m.geometry.attributes.position, NO = m.geometry.attributes.normal, AM = m.geometry.attributes.aM, p = P.array, no = NO.array, am = AM.array, h = this.ctx.world.h, n = N0 >> k, s = 1 << k, { a, w } = this.hk[k], g = this.hk[k + 1], i0 = tx * n, j0 = tz * n, z = n + 1; let v = start, lo = 1e9, hi = -1e9;
@@ -297,7 +312,7 @@ export default {
     const m = this.halme; if (!m || !this.guete.halme) return; const R = this.halmR, hoch = c.y - ctx.world.height(c.x, c.z); m.visible = hoch < 45; if (!m.visible) return;
     const F = this.halmF, S = 5, weit = this.hu.uWeit.value, ci = Math.floor(c.x / S - R / 2 + .5), cj = Math.floor(c.z / S - R / 2 + .5), offen = this.halmL ??= []; offen.length = 0; let neu = false;
     for (let j = 0; j < R; j++) for (let i = 0; i < R; i++) { const x = ci + i, z = cj + j, s = ((z % R) + R) % R * R + ((x % R) + R) % R, k = x * 65536 + z; if (this.halmZ[s] === k) continue; const dx = Math.max(0, Math.abs(x * S + 2.5 - c.x) - 2.5), dz = Math.max(0, Math.abs(z * S + 2.5 - c.z) - 2.5), d = dx * dx + dz * dz; if (d < (weit + 3) ** 2) offen.push([d, s, x, z, k]); }
-    if (offen.length) { offen.sort((a, b) => a[0] - b[0]); const t0 = performance.now(); for (const [, s, x, z, k] of offen) { if (this._pflanze(s, x, z)) { this.halmZ[s] = k; neu = true; } if (performance.now() - t0 > 1) break; } }
+    if (offen.length) { offen.sort((a, b) => a[0] - b[0]); const t0 = performance.now(), ms = takt.zeit(ctx, 'halme', 1); if (ms) for (const [, s, x, z, k] of offen) { if (this._pflanze(s, x, z)) { this.halmZ[s] = k; neu = true; } if (performance.now() - t0 > ms) break; } takt.nimm(ctx, performance.now() - t0); }
     // gezeichnet wird nur, was wächst, in Reichweite und im Bild steht
     ctx.camera.getWorldDirection(F.d); if (neu || F.ort.distanceToSquared(c) > 1.4 || F.d.dot(F.alt) < .9976) {
       F.ort.copy(c); F.alt.copy(F.d); const K = F.k, cam = ctx.camera; K.copy(cam, false); K.fov = Math.min(150, cam.fov + 12); K.aspect = cam.aspect * 1.12; K.near = .1; K.far = 60; K.updateProjectionMatrix(); F.f.setFromProjectionMatrix(F.m.multiplyMatrices(K.projectionMatrix, F.m.copy(cam.matrixWorld).invert())); let n = 0; const D = this.halmD.array, V = this.halmV, M = this.halmM;
@@ -308,7 +323,7 @@ export default {
 
   late(dt, ctx) {
     const c = ctx.camera.position; if (!Number.isFinite(c.x)) return;
-    if (this.offen || !this.alt || this.alt.distanceToSquared(c) > 36) { (this.alt ??= new ctx.THREE.Vector3()).copy(c); this.offen = this._stufen(c, 3); }
+    if (this.offen || !this.alt || this.alt.distanceToSquared(c) > 36) { const ms = takt.zeit(ctx, 'gelaende', 3), t0 = performance.now(); if (ms) { (this.alt ??= new ctx.THREE.Vector3()).copy(c); this.offen = this._stufen(c, ms); takt.nimm(ctx, performance.now() - t0); } }
     this._wiese(c, ctx);
   },
 };

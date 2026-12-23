@@ -54,11 +54,12 @@ async function start() {
     if (!oft) { const los = () => document.hidden ? document.addEventListener('visibilitychange', los, { once: true }) : neu(); canvas.addEventListener('webglcontextrestored', () => setTimeout(los, 600), { once: true }); setTimeout(los, 6000); }
   });
 
+  let bildFehler = 0;
   // ---- Systeme: Quelltexte alle zugleich holen, dann der Reihe nach aufbauen. Fällt eins aus, läuft der Rest mit der Notfall-Fassung weiter.
   const only = q.get('only')?.split(','), skip = q.get('skip')?.split(',') ?? [], timing = ctx.timing = {}, failed = ctx.failed = [];
   const dran = SYSTEMS.filter((s) => !(only && !s.core && !only.includes(s.id) || skip.includes(s.id))), ganz = dran.reduce((a, s) => a + (s.last ?? 1), 0);
   const hole = async (s) => { try { return await s.load(); } catch (e) { if (!/fetch|import|load/i.test(e.message) || e instanceof SyntaxError) throw e; await warte(500); console.warn(`[system] ${s.id}, zweiter Versuch:`, e.message); const c = /preload CSS for (\S+)/.exec(e.message)?.[1], u = /https?:\S+/.exec(e.message)?.[0]; if (c) document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: c + '?neu=1' })); return u && !c && s.id !== 'menu' ? import(/* @vite-ignore */ u + (u.includes('?') ? '&' : '?') + 'neu=1').catch(() => s.load()) : s.load(); } };
-  const quellen = new Map(dran.map((s) => { const p = hole(s); p.catch(nix); return [s, p]; })); let getan = 0;
+  const quellen = new Map(dran.map((s) => { const p = hole(s); p.catch(nix); return [s, p]; })); let getan = 0, lichtDa = false;
   // Vorarbeit: vorab(ctx) läuft, sobald die Quelle da ist, lange vor init. Dort gehören Bilder und Worker hin, auf die init sonst warten müsste. await ctx.nach('world') wartet auf den Aufbau eines anderen Systems.
   const steht = {}; ctx.nach = (id) => { const e = steht[id] ??= {}; return e.p ??= new Promise((r) => { e.da = r; }); };
   for (const s of dran) quellen.get(s).then((m) => m.default.vorab?.(ctx)).catch((e) => console.warn(`[system] ${s.id}, Vorarbeit`, e));
@@ -68,8 +69,11 @@ async function start() {
     const a = performance.now(); Lader.schritt(getan / ganz, s.text); let m = null;
     try { m = (await quellen.get(s)).default; if (m.stub) m = null; else { const d = fallback[s.id] ?? {}; for (const k of Object.keys(d)) if (!(k in m)) m[k] = d[k]; ctx[s.id] = m; await hoechstens(m.init?.(ctx), s); ctx.systems.push(m); } }
     catch (e) { failed.push(s.id); console.error(`[system] ${s.id}`, e); if (fallback[s.id]) ctx[s.id] = fallback[s.id]; else if (m && ctx[s.id] === m) delete ctx[s.id]; }
-    ctx.nach(s.id); steht[s.id].da(); getan += s.last ?? 1; timing[s.id] = Math.round(performance.now() - a); Lader.schritt(getan / ganz); bus.emit('boot', getan / ganz); if (performance.now() - a > 60) await atem();
+    ctx.nach(s.id); steht[s.id].da(); getan += s.last ?? 1; timing[s.id] = Math.round(performance.now() - a); Lader.schritt(getan / ganz); bus.emit('boot', getan / ganz); if (s.id === 'vehicles') lichtDa = true; /* das war das letzte System mit eigenen Lichtern: ab hier stehen die Programme fest */ if (lichtDa) ctx.programme.sichtbar(); if (performance.now() - a > 60) await atem();
   }
+  ctx.programme.vor(); zeichne(0); ctx.programme.nach(); // leeres erstes Bild: stößt auch die Schattenprogramme an, das Übersetzen läuft neben allem, was jetzt noch kommt
+  // Was fürs erste Bild niemand braucht (Boote, Flugzeuge, weit weg vom Markt), kommt danach Stück für Stück. Startet vorher ein Spiel, kommt alles auf einmal. Mit ?test wie bisher sofort.
+  const rest = [], stueck = () => { try { rest.shift()(); } catch (e) { console.error('[start] später', e); } }; ctx.spaeter = (f) => { if (q.has('test') && !q.has('spaeter')) f(); else rest.push(f); }; bus.on('minigame:start', () => { while (rest.length) stueck(); });
   bus.emit('ready');
   if (q.has('auto') || !ctx.menu?.open) { // Teststart ohne Menü: ?auto&x=&z=&h=&hour=&weather=&game=
     ctx.play(); const f = (k, d) => q.has(k) ? +q.get(k) : d;
@@ -78,7 +82,7 @@ async function start() {
   }
 
   // ---- Hauptschleife
-  let last = performance.now(), bilder = 0, bildFehler = 0; const patzer = new Map();
+  let last = performance.now(), bilder = 0; const patzer = new Map();
   function call(s, fn, dt) {
     const k = s.id + '.' + fn;
     try { s[fn](dt, ctx); const n = patzer.get(k); if (n) patzer.set(k, n - 1); }
@@ -95,7 +99,7 @@ async function start() {
     const dt = ctx.paused ? 0 : Math.min(.05, real) * ctx.time.scale; ctx.time.dt = dt; ctx.time.now += dt; ctx.time.real = real; ctx.time.frame++;
     for (const s of ctx.systems) { if (dt && s.update) call(s, 'update', dt); if (s.frame) call(s, 'frame', real); }
     for (const s of ctx.systems) if (s.late) call(s, 'late', dt); // Kamera, Himmel: nach allen Bewegungen
-    ctx.programme.vor(); zeichne(real); ctx.programme.nach(); bilder++; erstes ??= now;
+    ctx.programme.vor(); zeichne(real); ctx.programme.nach(); bilder++; erstes ??= now; if (rest.length && ctx.booted && bilder % 5 === 0) stueck();
     if (!ctx.booted && bilder > 2 && (now - erstes > 12e3 || !ctx.programme.wartend && !ctx.landmarks?.nahOffen?.())) { ctx.booted = true; timing.bild = Math.round(now - erstes); Lader.fertig(q.has('test')); danach().catch((e) => console.warn('[start] nachladen', e)); warte(1500).then(() => ctx.programme.vorrat()); }
   }
   let erstes = null; // Zeit des ersten Bildes. Unter dem Ladebild laufen schon Bilder, bis alles, was man gleich sieht, übersetzt (gfx/programme.js) und gebaut ist

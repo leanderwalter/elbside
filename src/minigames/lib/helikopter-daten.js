@@ -15,7 +15,7 @@ export const AUFTRAG = [
     an: 'Letzte Fuhre: die Torte. Acht Kerzen, alle an. Ab 60 Sachen pustet der Fahrtwind, und pusten darf nur das Brautpaar.', gutText: 'Mensch, Kinder. Die steht wie gemalt!', soso: 'Schmecken tut sie trotzdem. Das ist das Wichtigste.', schlecht: 'Wir servieren sie im Glas. Heißt dann Trifle.' },
 ];
 function PI(k) { return Math.PI * k; }
-export const TIPPS = { start: 'Flieg mit dem Haken über den leuchtenden Ring. Leertaste steigt, Shift sinkt.', dran: 'Hängt! Jetzt hoch damit und sanft Gas geben.', pendel: 'Sie pendelt? Flieg ihr kurz hinterher, dann ist der Schwung raus.', zone: 'Der Punkt am Boden zeigt, wo sie landet. Runter damit, F lässt los.', hoch: 'Vorsicht, Dächer. Zieh hoch!' };
+export const TIPPS = { start: 'Flieg mit dem Haken über den leuchtenden Ring. Leertaste steigt, Shift sinkt.', dran: 'Hängt! Jetzt hoch damit und sanft Gas geben.', pendel: 'Sie pendelt? Flieg ihr kurz hinterher, dann ist der Schwung raus.', zone: 'Der Punkt am Boden zeigt, wo sie landet. Runter damit, F lässt los.', hoch: 'Vorsicht, Dächer. Zieh hoch!', blueten: 'Da hängen Blüten in der Luft. Nimm mit, was auf dem Weg liegt. Eine Hummel fliegt nie leer.' };
 /** Punkte einer Lieferung, alles 0..100: genau, heil, flott, ruhig; dazu 100 fürs Ankommen */
 export function wertung(a, r) {
   const k = (v, a0, b0) => Math.max(0, Math.min(1, (v - a0) / (b0 - a0))); let genau = 100 - 80 * k(r.d, a.perf, a.zone); if (a.winkel) genau = Math.min(genau, 100 - 80 * k(r.winkel, a.winkel[1], a.winkel[0]));

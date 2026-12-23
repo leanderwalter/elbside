@@ -11,12 +11,14 @@
 //   lamps(x,z,r)              Laternen im Umkreis [{x,y,z,t}]
 //   ready(x,z,r)              true, wenn rund um die Stelle alles steht
 import * as THREE from 'three';
+import { fest } from '../gfx/sicht.js';
 import { atlas } from './furniture-atlas.js';
 import { materials, merge, lod, U } from './furniture-kit.js';
 import { TYPEN, vorlage } from './furniture-models.js';
 import { Planer, ZELLE, zk, BACH_B, PLATTE } from './furniture-place.js';
 import { Lichter, bachwasser, kopf } from './furniture-lights.js';
 import { Umfaller } from './furniture-tumble.js';
+import { takt } from '../core/takt.js';
 const NAH = 96, WEIT = 440, BLOCK = ZELLE * 2, RAND = ZELLE * .72, SPRUECHE = ['Du sitzt. Andere nennen das Kultur.', 'Kurz mal nichts tun. Läuft.', 'Von hier sieht alles nach Feierabend aus.', 'Die Bank ist frei. Du jetzt auch.', 'Luther stand. Du sitzt. Beides geht.', 'Sitzen kostet nichts. Noch.'], WARTEN = ['Der Bus kommt. Sagt das Schild.', 'Laut Plan bist du schon da.', 'Du wartest. Der Bus auch.'];
 
 export default {
@@ -55,7 +57,7 @@ export default {
     const mb = Math.ceil(max / BLOCK), bi = Math.floor(x / BLOCK), bj = Math.floor(z / BLOCK); for (let i = -mb; i <= mb; i++) for (let j = -mb; j <= mb; j++) { const I = bi + i, J = bj + j, k = zk(I, J), b = this.bloecke.get(k); if (b?.fertig) continue; const d = Math.hypot((I + .5) * BLOCK - x, (J + .5) * BLOCK - z); if (d > max + 40 || d + 30 >= m) continue; let da = 0, soll = 0; for (const [p, q] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const X = (I * 2 + p) * ZELLE, Z = (J * 2 + q) * ZELLE; if (X < -5120 || Z < -4096 || X >= 5120 || Z >= 3584) continue; soll++; if (this.zellen.has(zk(I * 2 + p, J * 2 + q))) da++; } if (da === soll && soll) biete(d + 30, 'fern', I, J, k); }
     if (!best) return false; this.job = { ...best, it: best.art === 'plan' ? this.p.plan(best.a, best.b) : best.art === 'nah' ? this._nahBau(this.zellen.get(best.k)) : best.art === 'neu' ? this._ersatz(this.zellen.get(best.k), best.k) : this._fernBau(best.a, best.b, best.k) }; return true;
   },
-  _weiter(ms) { const t = performance.now(); do { if (!this.job && !this._waehle()) return false; const r = this.job.it.next(); if (r.done) { const j = this.job; this.job = null; if (j.art === 'plan') { if (j.nochmal) this.p.vergiss(r.value); else { this.zellen.set(j.k, r.value); this._geplant(r.value); } } else if (j.nochmal && j.art === 'fern') { const b = this.bloecke.get(j.k); if (b) b.fertig = false; } } } while (performance.now() - t < ms); return true; },
+  _weiter(ms) { const t = performance.now(); do { if (!this.job && !this._waehle()) return false; const r = this.job.it.next(); if (r.done) { const j = this.job; this.job = null; if (j.art === 'plan') { if (j.nochmal) this.p.vergiss(r.value); else { this.zellen.set(j.k, r.value); this._geplant(r.value); } } else if (j.nochmal && j.art === 'fern') { const b = this.bloecke.get(j.k); if (b) b.fertig = false; } } } while (performance.now() - t < ms && !takt.voll()); return true; },
   _geplant(Z) { for (const L of Z.lampen) { const d = Math.hypot(L.x - this.eye.x, L.z - this.eye.z); L.k = d < 300 ? this.licht.kreis(L, (x, z) => this.p.boden(x, z)) : -1; } this.nahLampen = null; },
   _stuecke(liste, seite, teil) {
     const out = []; for (const s of liste) { const v = vorlage(s.t, s.art), P = v[seite]; const t = P?.[teil]; if (!t) continue; const T = v.typ, weit = T.weit ?? 0, q = { tpl: t, x: s.x, y: s.y, z: s.z, rot: s.rot, s: s.s, tint: s.tint, nei: s.nei, sx: s.sx, code: seite === 'nah' ? s.weg ? -1 : lod(0, NAH, !!v.fern) : lod(NAH, weit) }; if (seite === 'nah' && teil === 'fest') q.ref = s.ref = { off: 0, N: 0 }; out.push(q); } return out;
@@ -70,7 +72,7 @@ export default {
     const markt = all.filter((s) => TYPEN[s.t].markt), rest = markt.length ? all.filter((s) => !TYPEN[s.t].markt) : all; for (const [l, mat] of [[rest, this.mat.fest], [markt, this.mat.markt]]) { const st = this._stuecke(l, 'fern', 'fest'), g = st.length ? yield* merge(st, org) : null; if (!g) continue; const m = this._netz(g, mat, org, null); if (l === markt) B.markt = m; B.netze.push(m); }
     this.bloecke.get(k)?.netze.forEach((m) => this._weg(m)); this.bloecke.set(k, B);
   },
-  _netz(g, mat, org, tiefe) { const m = new THREE.Mesh(g, mat); m.position.copy(org); m.updateMatrix(); m.matrixAutoUpdate = false; m.castShadow = !!tiefe && this.ctx.quality > 0; m.receiveShadow = true; if (tiefe) m.customDepthMaterial = tiefe; if (mat === this.mat.cut) m.renderOrder = 2; this.root.add(m); return m; },
+  _netz(g, mat, org, tiefe) { const m = new THREE.Mesh(g, mat); m.position.copy(org); m.updateMatrix(); m.matrixAutoUpdate = false; m.castShadow = !!tiefe && this.ctx.quality > 0; m.receiveShadow = true; if (tiefe) { m.customDepthMaterial = tiefe; fest(m); } if (mat === this.mat.cut) m.renderOrder = 2; this.root.add(m); takt.nimm(this.ctx, 0, takt.gross(g.attributes) + g.index.array.byteLength / 1000); return m; },
   _bachnetz(Z, org) { // Band in Straßenhöhe, an den Stößen auf Gehrung
     const p = [], f = [], r = [], ix = [], n = [], H = BACH_B / 2 + .02; for (const { a, b, s, va, nb } of Z.wasser) { const k = p.length / 3, dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1, ri = (P, Q) => { const x = Q[0] - P[0], z = Q[1] - P[1], q = Math.hypot(x, z) || 1; return [x / q, z / q]; }, A = ri(va, [b[0], b[2]]), B = ri([a[0], a[2]], nb); for (const [q, t, S] of [[a, A, s], [b, B, s + l]]) for (const g of [-1, 1]) { p.push(q[0] - t[1] * H * g - org.x, q[1] + .05 - org.y, q[2] + t[0] * H * g - org.z); f.push(S, H * g); r.push(t[0], t[1]); n.push(0, 1, 0); } ix.push(k, k + 1, k + 2, k + 2, k + 1, k + 3); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('aFl', new THREE.Float32BufferAttribute(f, 2)); g.setAttribute('aRi', new THREE.Float32BufferAttribute(r, 2)); g.setIndex(ix); g.computeBoundingSphere(); return this._netz(g, this.wasser, org, null);
@@ -92,8 +94,8 @@ export default {
   frame(real, ctx) {
     const c = ctx.camera, t0 = performance.now(); this.eye.copy(c.position); U.uEye.value.copy(c.position); U.uTime.value += ctx.paused ? 0 : real; const night = ctx.sky?.night ?? 0; U.uNight.value = THREE.MathUtils.smoothstep(night, .15, .5); U.uFar.value = [1.35, 1, .82][ctx.quality]; U.uSnow.value += ((ctx.sky?.weather === 'snow' ? .8 : 0) - U.uSnow.value) * Math.min(1, real * .15);
     const p = ctx.player?.vehicle?.pos ?? ctx.player?.pos ?? c.position; this._markttag(real, night);
-    if (this._stadtlichter) { while (performance.now() - t0 < 1) if (this._stadtlichter.next().done) { this._stadtlichter = null; break; } }
-    const d = this.dran; if (this.job || !d || Math.hypot(d.x - this.eye.x, d.z - this.eye.z) > 14 || this.neu) { this.neu = false; const nah = this.job?.d ?? 0; if (!this._weiter(nah < 130 ? 3 : 1.8)) this.dran = { x: this.eye.x, z: this.eye.z }; else this.dran = null; }
+    if (this._stadtlichter && takt.zeit(ctx, 'lichter', 1)) { while (performance.now() - t0 < 1) if (this._stadtlichter.next().done) { this._stadtlichter = null; break; } }
+    const d = this.dran; if (this.job || !d || Math.hypot(d.x - this.eye.x, d.z - this.eye.z) > 14 || this.neu) { this.neu = false; const nah = this.job?.d ?? 0, ms = takt.zeit(ctx, 'moebel', nah < 130 ? 3 : 1.8), t1 = performance.now(); if (ms && !this._weiter(ms)) this.dran = { x: this.eye.x, z: this.eye.z }; else this.dran = null; takt.nimm(ctx, performance.now() - t1); }
     if (ctx.time.frame % 40 === 7) { this._aufraeumen(); if (this.wart.size) { for (const id of this.wart) if (this.kacheln.has(id)) { this.wart.delete(id); this.neu = true; } } }
     if (!this.nahLampen || ctx.time.frame % 30 === 3) { this.nahLampen = []; for (const Z of this.zellen.values()) if (Math.abs(Z.x - p.x) < 90 && Math.abs(Z.z - p.z) < 90) this.nahLampen.push(...Z.lampen); }
     this.licht.frame(real, this.eye, p, this.nahLampen, night);

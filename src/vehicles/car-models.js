@@ -208,6 +208,8 @@ const BLANK = { paint: [1, 1, 1], a: [0, 0, 0, 0], b: [0, 0, 0, 0] };
 /** Geometrien eines Typs: build(k, lod) füllt den Baukasten. Räder kommen in der fernen Fassung gleich mit hinein. */
 export function geometry(type, def, lod) { const key = type + lod; if (geos.has(key)) return geos.get(key); const k = new Kit(lod); def.build(k); if (lod) for (const w of def.wheels ?? []) { k.set('#1f2022', { rough: .9 }).cyl(w.r, w.r, (w.w ?? .2) * .95, 'x', w.x, w.r, w.z, 16); k.set('#9da2a6', { rough: .5 }).cyl(w.r * .6, w.r * .6, .02, 'x', w.x + Math.sign(w.x) * (w.w ?? .2) * .5, w.r, w.z, 12); } const g = k.geo(); geos.set(key, g); return g; }
 const wgeo = new Map(); function wheelGeo(s) { if (!wgeo.has(s)) { const k = new Kit(0); (WHEELS[s] ?? WHEELS.stahl)(k); wgeo.set(s, k.geo().solid); } return wgeo.get(s); }
+/** Netze aller Sorten bauen (nah, fern, Räder); gibt alle 30 ms den Hauptfaden frei, damit das Ladebild weiterläuft */
+export async function vorbauen(types) { let t0 = performance.now(); for (const [t, d] of Object.entries(types)) if (d.build) { for (const l of [1, 0]) { try { geometry(t, d, l); } catch (e) { console.error('[fahrzeug] Modell', t, e); } if (performance.now() - t0 > 30 && !document.hidden) { await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); } } for (const w of d.wheels ?? []) wheelGeo(w.style ?? d.wheel ?? 'stahl'); } }
 
 export class CarRenderer {
   constructor(ctx) { this.ctx = ctx; this.root = new THREE.Group(); this.root.name = 'autos'; ctx.scene.add(this.root); this.b = new Map(); this.fr = new THREE.Frustum(); this.sp = new THREE.Sphere(); this.near = 75; this.far = 620; this.queue = []; }

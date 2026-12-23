@@ -28,6 +28,7 @@ export class Klang {
     const dauer = (name, basen, ob, neben) => { P[name] = basen.map((m) => { const { o, f } = dauerton(sr, mtof(m), ob, neben); return { f, m, b: buf(norm(o, .8)) }; }); };
     dauer('orgel', [43, 55, 67], [1, .5, .22, .3, .06, .1, .02, .07]); dauer('tuba', [36, 45], [1, .85, .6, .42, .26, .14, .07, .03]); await pause();
     dauer('akko', [55, 64, 73], [1, .7, .75, .4, .45, .3, .28, .14, .14, .08, .06, .04], [[1.5, .8], [-1, .5]]); dauer('floete', [76, 88], [1, .18, .1, .02]); await pause();
+    dauer('chor', [57, 64, 71], [.9, .75, 1, .55, .16, .09, .12, .1, .04], [[2.5, .85], [-2, .75], [4.5, .45]]); await pause(); // viele Kehlen, ein offenes A
     const schlag = (name, sek, f) => { const o = new Float32Array(sr * sek | 0); f(o); P[name] = buf(norm(o)); }, fall = (o, f0, f1, tau, t60, a = 1) => { let p = 0; for (let i = 0; i < o.length; i++) { const t = i / sr; p += TAU * (f1 + (f0 - f1) * Math.exp(-t / tau)) / sr; o[i] += a * Math.sin(p) * Math.exp(-6.91 * t / t60) * Math.min(1, t * 900); } };
     schlag('klatsch', .3, (o) => { for (const t of [0, .011, .021, .034]) rausch(o, sr, 1250, 1.1, 1, 1, ab(t > .03 ? .17 : .03), t); });
     schlag('schelle', .35, (o) => { rausch(o, sr, 7200, .8, 2, .8, ab(.16)); for (const f of [5230, 6710, 8120, 9340]) teilton(o, sr, f, .22, .22, f); });
@@ -67,6 +68,8 @@ export class Klang {
   weiter(rueck = 1.2) { if (this.pauseT == null) return; const T = this.pauseT - rueck; this.pauseT = null; this.t0 = this.#ref(performance.now(), true) - T; for (let i = 0; i < 3; i++) this.schlag('zapfen', this.t0 + T + (i + .15) * rueck / 3, .5); }
   /** Begleitung bis kurz voraus einreihen; jedes Bild aufrufen */
   plane() { if (!this.L || this.pauseT != null || this.t0 == null || !this.lief) return; const ac = this.ac, bis = ac.currentTime + .22 - this.t0, B = this.L.begleitung; while (this.zeiger < B.length && B[this.zeiger].t < bis) { const e = B[this.zeiger++], T = this.t0 + e.t; if (T < ac.currentTime - .12) continue; this.#ton(e, Math.max(T, ac.currentTime)); } }
+  /** der Platz singt den getroffenen Ton mit, eine Oktave tiefer */
+  chor(m, liedT, d, vol = 1) { const { ac } = this; if (!this.puffer?.chor || ac.state !== 'running' || this.t0 == null) return; m -= 12; let p = this.puffer.chor[0]; for (const x of this.puffer.chor) if (Math.abs(x.m - m) < Math.abs(p.m - m)) p = x; const s = this.#quelle(p.b, mtof(m) / p.f, true), g = ac.createGain(), T = Math.max(ac.currentTime + .005, this.t0 + liedT), E = T + Math.max(.16, d * .92); g.gain.value = 0; g.gain.setValueAtTime(0, T); g.gain.linearRampToValueAtTime(vol * .3, T + .07); g.gain.setValueAtTime(vol * .3, E); g.gain.linearRampToValueAtTime(0, E + .2); s.connect(g); g.connect(this.haupt); g.connect(this.hall); s.start(T, (zuf() + 1) * .4); s.stop(E + .25); }
   endeLied() { this.L = null; }
 
   #quelle(b, rate, loop) { const s = this.ac.createBufferSource(); s.buffer = b; s.playbackRate.value = rate; s.loop = !!loop; return s; }

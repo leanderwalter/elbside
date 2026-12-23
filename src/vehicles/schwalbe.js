@@ -108,7 +108,7 @@ export class Schwalbe extends Zweirad {
   _sozO(g) { const [, y, z] = this.def.sozius, r = this.def.sozRaste; return { seat: y / g, vor: (z - this.def.sz) / g, pegX: r[0] / g, pegY: r[1] / g, pegZ: (r[2] - z) / g }; }
 
   // --- Zustand ---
-  anfang() { Object.assign(this.s, { yF: 0, yR: 0, vF: 0, vR: 0 }); this.gang = 1; this.schalt = 0; this.drift = 0; this.luft = 0; this.hebT = 0; this.zz = 0; this.wand = 0; this.blockT = 0; this.frisch = .3; this.lF = this.lR = G; this.hoehe = this.a_ = this.beta = this.rutsch = this.durch = this.uS = this.kantT = this.poltT = this.wandT = this.gangT = this.puff = 0; this.zug = 1; this.schlupf ??= .015; this.lose ??= 0; super.anfang(); }
+  anfang() { Object.assign(this.s, { yF: 0, yR: 0, vF: 0, vR: 0 }); this.gang = 1; this.schalt = 0; this.drift = 0; this.luft = 0; this.hebT = 0; /* 1 = auf dem Hinterrad (nicht „rad“, so heißt in physics.js der Umkreis für Stöße) */ this.zz = 0; this.wand = 0; this.blockT = 0; this.frisch = .3; this.lF = this.lR = G; this.hoehe = this.a_ = this.beta = this.rutsch = this.durch = this.uS = this.kantT = this.poltT = this.wandT = this.gangT = this.puff = 0; this.zug = 1; this.schlupf ??= .015; this.lose ??= 0; super.anfang(); }
   versetzt() { this.s.m = 0; this.liegt = 0; this.sturzT = 0; this._boden0(); }
   _boden0() { const s = this.s, b = this.wb / 2, f = -sin(s.h), g = -cos(s.h), y = s.y; s.yR = this._huelle(s.x - f * b, s.z - g * b, f, g, y, .8); s.yF = this._huelle(s.x + f * b, s.z + g * b, f, g, y, .8); s.vF = s.vR = s.cF = s.cR = 0; this.gF = s.yF; this.gR = s.yR; this.hF = this.hR = 0; s.y = (s.yF + s.yR) / 2; s.nick = asin(klemm((s.yF - s.yR) / this.wb, -.8, .8)); this.hang = s.nick; this.frisch = .3; if (!this.driver && !this.liegt) s.neig = this.def.stand; }
   _schreib() { const s = this.s; this._set(s.x, s.y, s.z, s.h, s.nick, s.neig); this.last.copy(this.p); }
@@ -130,6 +130,7 @@ export class Schwalbe extends Zweirad {
     L += wob * (sin(this.tt * 7.3) + .5 * sin(this.tt * 11.9)); const lw = (wer ? D.lw : 7) / sqrt(last) * (unten ? 1 : .5); s.nv += ((klemm(L, -1, 1) - s.neig) * lw * lw - s.nv * 2 * .8 * lw) * h; s.neig += s.nv * h;
     if (unten) {
       const kv = glatt(2.5, 6.5, av) * (1 - dr * .75), wL = G * Math.tan(klemm(s.neig, -.9, .9)) / max(av, 2) * sign(v || 1); let wz = misch(wT, wL, kv);
+      if (this.wandS && this.wandF && abs(soll) > .3 && sign(soll) === this.wandS) { if ((this.gegenT = (this.gegenT ?? 0) + h) > .12) { this.wandS *= -1; this.wand = this.gegenT = 0; } } else this.gegenT = 0; // wer gegenlenkt, bestimmt die Seite
       if (this.wand > 0) { this.wand -= h; const e = this.wandH - s.h, m = min(7, 3.4 + av * .45); wz = misch(wz, klemm(e * 11, -m, m), min(1, this.wand * 6)); if (this.wandF && abs(e) < .06) this.wand = min(this.wand, .06); } // an der Mauer entlang oder vom Hindernis weg
       else if (this.blockT > .3) wz = this.blockS * 2.6; w.y += (wz - w.y) * zu(h, .045); w.y -= klemm(beta - (this.uS ?? 0), -.9, .9) * (dr > .3 ? 2.6 : 7) * klemm(av / 4, 0, 1) * h;
     } else w.y += (-s.st * 1.5 - w.y) * h * 2;
@@ -218,7 +219,7 @@ export class Schwalbe extends Zweirad {
   onCrash(k) { this._ruck(klemm(k * .12, .2, 1), 160); if (this.bumped === .35 || this._stossVon) { /* Stoß mit Fahrzeug */ } }
   _crash(kraft, x, y, z, collider, other, leicht) { super._crash(kraft, x, y, z, collider, other, leicht); if (other && kraft > this.def.umf && this.driver && !(this.schon > 0)) this.sturz(kraft, 'aufprall'); }
   sturz(k, art) {
-    if (this.liegt || this.fest || this.schon > 0) return; const sp = this.driver === 'player'; this.hebT = 0; this.stil = null; this.puff = 3; super.sturz(k, art); if (sp) this.ctx.bus.emit('schwalbe:sturz', { v: this, k, art }); this._ruck(1, 260);
+    if (this.liegt || this.fest || this.schon > 0) return; const sp = this.driver === 'player'; this.hebT = 0; this.stil = null; this.puff = 3; super.sturz(k, art); if (art === 'aufprall') { const q = this._ausweg(0); this.w.y = q.S * min(q.a, 1.9) * 2.4; } /* dreht sich im Rutschen dahin, wo Platz ist: danach geht es mit Vollgas gleich weiter */ if (sp) this.ctx.bus.emit('schwalbe:sturz', { v: this, k, art }); this._ruck(1, 260);
   }
   _liegen(h) {
     const { s, vel, w } = this, b = this.wb / 2; this.liegt += h; const fx = -sin(s.h), fz = -cos(s.h), gR = this._huelle(s.x - fx * b, s.z - fz * b, fx, fz, s.yR + .1, .42), gF = this._huelle(s.x + fx * b, s.z + fz * b, fx, fz, s.yF + .1, .42), g = (gR + gF) / 2, av = hypot(vel.x, vel.z); let y = s.y;
@@ -316,7 +317,7 @@ export class Schwalbe extends Zweirad {
 
   // --- Klang ---
   _loop(n, vol, rate = 1) { const L = this._ls ??= {}, q = L[n]; if (vol > .012) { if (q) { q.g.setVolume?.(vol); q.g.setRate?.(rate); q.g.setPos?.(this.pos); q.t = 0; } else L[n] = { g: this.ctx.audio.play(n, { pos: this.pos, vol, rate, loop: true }) ?? {}, t: 0 }; } else if (q) { q.g.setVolume?.(0); if ((q.t += .016) > .4) { q.g.stop?.(.1); delete L[n]; } } }
-  _stumm() { for (const n in this._ls ?? {}) { this._ls[n].g.stop?.(.15); delete this._ls[n]; } this.motorTon?.stop?.(); this.motorTon = null; }
+  _stumm() { for (const n in this._ls ?? {}) { this._ls[n].g.stop?.(.15); delete this._ls[n]; } this.motorTon?.stop?.(); this.motorTon = null; this.hupTon?.stop?.(.05); this.hupTon = null; this.hupT = 0; }
   _klang(dt, v, av, sp) {
     const c = this.controls, au = this.ctx.audio, gas = max(0, c.throttle), boden = this.s.m !== 2, duck = this._hc?.duck ?? 0; this.gangT = max(0, (this.gangT ?? 0) - dt);
     const g = this.g, q = klemm(av / g[this.gang - 1], 0, 1.05), leer = .07, rutscht = (this.durch ?? 0) * .3, roll = max(q, this.gang === 1 ? gas * .34 : 0); let ziel = !this.motorAn ? 0 : !boden && gas ? 1 : this.schalt > .05 ? this.dreh * .8 : max(leer + gas * .1, .06 + roll * .9 + rutscht); this.dreh += (ziel - this.dreh) * zu(dt, ziel > this.dreh ? .075 : .1); this.rpm = this.dreh; this.gear = this.gang; this.load = this.schalt > .05 ? 0 : gas;

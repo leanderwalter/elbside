@@ -12,7 +12,7 @@ export default {
   /** bestes Ding für eine Taste. Wirft eins, fällt nur dieses aus. */
   _best(key, p, oben) {
     let best = null, m = 1e9; for (const it of this.items) { if (it.key !== key || it.fehler > 300) continue; try {
-      const o = it.object3d?.position ?? it, d = Math.hypot(o.x - p.x, o.z - p.z); if (!(d <= it.r) || (it.y != null ? Math.abs(it.y - p.y) > 2.5 : oben && !it.object3d) || it.enabled && !it.enabled(this.ctx)) continue; const s = d - (it.prio ?? 0) * 10; if (s < m) { m = s; best = it; }
+      const o = it.object3d?.position ?? it, dx = o.x - p.x, dz = o.z - p.z, r = it.r; if (!(dx * dx + dz * dz <= r * r)) continue; const d = Math.sqrt(dx * dx + dz * dz); if ( (it.y != null ? Math.abs(it.y - p.y) > 2.5 : oben && !it.object3d) || it.enabled && !it.enabled(this.ctx)) continue; const s = d - (it.prio ?? 0) * 10; if (s < m) { m = s; best = it; }
     } catch (e) { this._pech(it, e); } } return best;
   },
   _pech(it, e) { it.fehler = (it.fehler ?? 0) + 1; if (it.fehler === 1) console.error('[interact]', it.label, e); },

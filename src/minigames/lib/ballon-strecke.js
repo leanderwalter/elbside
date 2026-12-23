@@ -3,7 +3,7 @@ export const START = { x: -44, z: -378 };
 export const WIESE = { x: -275, z: 728, r: [9, 22, 42] };
 /** Ziele in der Reihenfolge, in der der Wind sie anbietet. r: Mitte, Ring, Rand (m) */
 export const ZIELE = [
-  { id: 'schwan', name: 'Schwan Martin', x: -101, z: -227, r: [4, 9, 17], hoch: 32 },
+  { id: 'schwan', name: 'Schwan Martin', x: -101, z: -227, r: [6, 13, 24], hoch: 32 },
   { id: 'markt', name: 'Markt', x: -12, z: 5, r: [6, 13, 23] },
   { id: 'stadion', name: 'Fußballplatz', x: 113, z: 227, r: [7, 15, 28] },
   { id: 'kahn', name: 'Lastkahn', x: 120, z: 1010, r: [6, 14, 26], faehrt: true },
@@ -19,7 +19,10 @@ export const TUERME = [
 export const MASTEN = [[-470, 432], [-300, 448], [-130, 452], [25, 470], [150, 520]].map(([x, z]) => ({ x, z }));
 export const LEITUNG = { unten: 21, oben: 32 };
 export const STROM = { y: 42, z: 460, x0: -490, x1: 170 }; // wo der Stern über die Leitung hebt
-/** Postballons, aufgereiht an der Ideallinie; gas = hängt eine Flasche dran */
-export const POST = [
-  [0, 52, -296], [-34, 68, -257], [-62, 66, -241], [-124, 44, -186], [-99, 40, -132], [-69, 40, -78], [8, 40, 60], [37, 40, 113], [66, 41, 166], [74, 62, 266], [22, 63, 296], [-33, 68, 327], [-91, 56, 360], [-98, 47, 430], [-55, 46, 514], [-10, 46, 604], [35, 45, 694], [80, 45, 784], [124, 45, 872], [112, 84, 1072], [34, 106, 1046], [-24, 111, 944], [-82, 108, 840], [-140, 111, 734], [-228, 98, 470], [-303, 72, 444],
-].map(([x, y, z]) => ({ x, y, z })).concat([[-30, 92, 262], [48, 66, 560], [-60, 140, 820]].map(([x, y, z]) => ({ x, y, z, gas: true })));
+/** Vorrat an Postballons (g = mit Gasflasche). Wo sie hängen, entscheidet die Fahrt: immer ein Stück voraus auf dem Weg, mal höher, mal tiefer */
+export const POST = Array.from({ length: 15 }, (_, i) => ({ x: 0, y: -90, z: 0, gas: i > 11 }));
+/** Eilpost: wer plötzlich draußen steht und winkt */
+export const EIL = [
+  ['Eilpost! Einschreiben für Frau Schröder. Sie steht schon draußen und winkt.', 'Frau Schröder'], ['Eilpost! Dem Standesamt fehlen die Ringe. Die Braut auch schon fast.', 'Standesamt'],
+  ['Eilpost! Die Feuerwehr wartet auf ihre Grillzange. Das ist ein Notfall.', 'Feuerwehr'], ['Eilpost! Die neue Satzung vom Kleingartenverein. 48 Seiten, nur über Hecken.', 'Gartenverein'], ['Eilpost! Der Chor braucht die Noten. Die singen sonst auswendig.', 'Chor'],
+];

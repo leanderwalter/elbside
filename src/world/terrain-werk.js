@@ -1,4 +1,4 @@
-// Worker des Geländes: zwei Rechnungen über das ganze 4-m-Gitter (5 Millionen Knoten), die sonst beim Start das Ladebild anhalten. Ohne Worker ruft terrain.js sie direkt auf.
+// Zwei Rechnungen über das ganze 4-m-Gitter (5 Millionen Knoten), die beim Start das Ladebild anhalten würden. Läuft im Worker (terrain-worker.js); ohne Worker ruft terrain.js sie direkt auf.
 import { X0, Z0 } from '../core/geo.js';
 const W = 2561, H = 1921, STEP = 4;
 
@@ -24,5 +24,3 @@ export function boden(h, lv) {
     const t = k * 4; d[t] = enc(a * n); d[t + 1] = enc(b * n); d[t + 2] = q <= -300 ? 0 : q >= 300 ? 255 : (q + 300) * .425 + .5; const c = 127.5 + m * .55; d[t + 3] = c < 0 ? 0 : c > 255 ? 255 : c; } }
   return d;
 }
-
-if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) onmessage = ({ data: { h, bodies } }) => { const p = pegel(bodies), d = boden(h, p.lv); postMessage({ ...p, d }, [p.lv.buffer, p.gross.buffer, d.buffer]); close(); };

@@ -32,7 +32,7 @@ export default {
     r.addEventListener('pointerdown', (e) => this._knopf(e)); r.addEventListener('contextmenu', (e) => e.preventDefault()); r.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
     addEventListener('resize', () => this.layout()); this.layout(); if (Q.has('touch') || matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0) this.show(true);
   },
-  show(v) { this.on = !!v; if (v && this.ctx.input.lastDevice === 'gamepad') this.ctx.input.lastDevice = 'keyboard'; document.documentElement.classList.toggle('em-finger', this.on); this.ctx.canvas.style.touchAction = this.on ? 'none' : ''; if (!v) { this._alles(); this.root.hidden = true; } this.sig = null; },
+  show(v) { this.on = !!v; if (v && this.ctx.input.lastDevice === 'gamepad') this.ctx.input.lastDevice = 'keyboard'; document.documentElement.classList.toggle('em-finger', this.on); this.ctx.canvas.style.touchAction = this.on ? 'none' : ''; if (!v) { this._alles(); this.root.hidden = true; } this.ctx.input.finger = v ? {} : null; this.sig = null; },
   layout() { const w = innerWidth, h = innerHeight; this.z = clamp(Math.min(w, h) / 390, .82, 1.7); document.documentElement.style.setProperty('--et-z', this.z.toFixed(3)); if (this.on && h > w && !this.quer) { this.quer = true; this.ctx.bus.once('play', () => setTimeout(() => this.on && innerHeight > innerWidth && this.ctx.ui?.toast?.('Quer halten hilft. Dann passt mehr Stadt drauf.'), 4000)); } },
   /** Ruhelage des Sticks in Bildpunkten */
   _mitte() { return [96 * this.z, innerHeight - 96 * this.z]; },
@@ -67,7 +67,8 @@ export default {
   /** welche Knöpfe jetzt sinnvoll sind */
   _wahl() {
     const { player: p, minigames } = this.ctx, g = minigames?.active, v = p?.vehicle, art = v ? v.type === 'ballon' ? 'heli' : LAGE[v.kind] ? v.kind : 'car' : LAGE[p?.mode] ? p.mode : 'foot'; if (g) return this._wahlSpiel(g.spec, v && art);
-    return { l: v?.type === 'ballon' ? [['hoch', 'Brenner'], ['runter', 'Ventil'], ['use', 'Raus']] : LAGE[art], bild: 'blick', stick: v ? art === 'heli' ? 'voll' : 'lenk' : 'fuss' };
+    const S = this.ctx.schwalbe, ruf = art === 'foot' && S?.besitzt && !(S.mine && !S.mine.removed && Math.hypot(S.mine.pos.x - p.pos.x, S.mine.pos.z - p.pos.z) < 9); // zu Fuß immer dabei: der Pfiff nach der Schwalbe
+    return { l: v?.type === 'ballon' ? [['hoch', 'Brenner'], ['runter', 'Ventil'], ['use', 'Raus']] : ruf ? [...LAGE.foot, ['schwalbe', 'Pfeifen']] : LAGE[art], bild: 'blick', stick: v ? art === 'heli' ? 'voll' : 'lenk' : 'fuss' };
   },
   _wahlSpiel(spec, art) {
     const D = SPIELE[spec.id], k = knoepfe(spec); let l = k?.map((x) => [...x]), bild = D?.bild ?? 'blick', stick = D?.stick ?? 'voll';
@@ -83,6 +84,7 @@ export default {
     const zu = !ctx.playing || ctx.menu?.open || ctx.map?.isOpen || ctx.ui?.isOpen?.() || !!document.querySelector('.mg-card'); if (zu !== this.root.hidden) { this.root.hidden = zu; if (zu) this._alles(); } if (zu) return;
     const w = this._wahl(), g = ctx.minigames?.active, rufe = g ? [] : [...new Map((ctx.ui?.aufforderungen?.() ?? []).map((h) => [h.key ?? h.id, h])).values()].slice(0, 3), sig = JSON.stringify([w, rufe, !!g]); if (sig === this.sig) return; if ([...this.finger.values()].some((f) => f.art === 'knopf')) return; if (this.stickArt !== w.stick || this.stickZahl !== !!w.zahl) this._stickAus();
     this.sig = sig; this.bild = w.bild; this.ohneStick = !w.stick; this.stickArt = w.stick; this.stickZahl = !!w.zahl; this.stickEl.hidden = !w.stick; this.root.classList.toggle('spiel', !!g); document.documentElement.classList.toggle('em-spiel', !!g);
+    I.finger = Object.fromEntries([...rufe.filter((h) => h.key).map((h) => [[h.key], h.text]), ...w.l.map(([a, s]) => [DOPPEL[a] ?? [a], s])].flatMap(([A, s]) => A.map((a) => [a, `„${s.replace(/-(?=\p{Ll})/gu, '')}“`])));
     let r = 0, li = 0; this.kn.innerHTML = w.l.map(([a, s, seite]) => { const l = seite === 'links', [x, y, d] = l ? LINKS[li++] : PLATZ[r++] ?? PLATZ[7]; return `<button data-t="${a}" style="${l ? 'left' : 'right'}:${x}px;bottom:${y}px;width:${d}px;height:${d}px" class="${!l && r === 1 ? 'gross' : ''}">${s.replace(/-(?=\p{Ll})/gu, '\u00ad')}</button>`; }).join('');
     this.ruf.innerHTML = rufe.map((h) => h.key ? `<button data-t="${h.key}"></button>` : '<b></b>').join(''); [...this.ruf.children].forEach((b, i) => { b.textContent = rufe[i].text; });
   },

@@ -1,4 +1,4 @@
-// Ausfahrt: die sieben Strecken. Orte in Metern (x = Ost, z = Süd), Tatsachen aus docs/recherche (fakten.json, aussenviertel.md, lutherhaus-ost.md, altstadt-ost.md).
+// Ausfahrt: die acht Strecken. Orte in Metern (x = Ost, z = Süd), Tatsachen aus docs/recherche (fakten.json, aussenviertel.md, lutherhaus-ost.md, altstadt-ost.md).
 //
 // punkte     handverlesene Wegpunkte, dazwischen rechnet ausfahrt-strecke.js auf echten Straßen. preis {Klasse: Faktor}, fuss: Fußwege erlaubt, meide: Punkte, um die die Linie einen Bogen macht
 // eng        [x, z, r] schmale Stelle: Linie genau auf der Wegmitte
@@ -8,6 +8,24 @@
 // foto       {bei: [x, z], n, ziel: [x, y über Boden, z]}  dort knipst jemand die Postkarte
 // konvoi     [{name, farbe, bei: [x, z] | s, platz: Meter vor (+) oder hinter (-) dir, gruss}]
 export const STRECKEN = [
+  {
+    id: 'schule', name: 'Zur Hundertwasserschule', kurz: 'Von der Schlosskirche quer durch die Stadt bis zu den Zwiebeltürmen. Käthes Pausenbrote sind noch warm, also los.', farbe: '#d9a441', stunde: 9.3, wetter: 'clear',
+    punkte: [[-366, -18], [-280, 2], [-120, 8], [10, 24], [60, -40], [86, -319], [130, -268], [640, -400], [660, -900], [672, -1001], [801, -1006], [957, -1057]],
+    abschnitte: [['Altstadt', [86, -300]], ['Neustraße', [679, -415]], ['Sternstraße', [655, -984]], ['Zur Schule', null]],
+    funk: [
+      [[-350, -8], 'Käthe hier. Auf dem Gepäckträger liegen Pausenbrote für die Hundertwasserschule. Fahr los, solange sie warm sind.'],
+      [[-190, 6], 'Schlossstraße. Die Steine wackeln, die Brote halten das aus. Leberwurst ist ein Stoßdämpfer.'],
+      [[-20, 18], 'Der Markt. Fuß vom Gas, da sitzen Leute mit Kuchen. Winken kannst du mir auch, ich steh am Eck.'],
+      [[80, -200], '{L} drüben liegt das Arsenal. Nicht einkaufen. Liefern.'],
+      [[330, -90], 'Jetzt kommt eine enge Kurve. Vorher bremsen, in der Kurve gucken, danach Gas. Gilt auch für Verwandtschaft.'],
+      [[540, -370], 'Geschwister-Scholl-Straße. Hier darfst du ihr ein bisschen Luft geben. Ein bisschen, hab ich gesagt.'],
+      [[680, -520], 'Rechts drüben ist das Krankenhaus. Da liefern wir heute nichts ab. Vor allem nicht dich.'],
+      [[662, -760], 'Sternstraße, schnurgerade. Mach dich klein, dann wird sie schneller. Hab ich 1984 rausgefunden.'],
+      [[740, -1005], 'Gleich da. Riechst du das? Das ist Kreide. Oder die Leberwurst.'],
+      [[880, -1026], 'Da ist sie! War mal ein ganz normaler Plattenbau. Jetzt wachsen Bäume aus den Fenstern, und oben sitzen Zwiebeltürme.'],
+    ],
+    foto: { bei: [905, -1029], ziel: [953, 23, -1089] }, ziel: 'Pünktlich zur großen Pause. Die Brote sind weg, bevor du den Motor ausmachst.',
+  },
   {
     id: 'altstadt', name: 'Altstadtrunde', kurz: 'Vom Markt zur Schlosskirche, zur Luthereiche und zurück. Kopfsteinpflaster inklusive.', farbe: '#c8553d', stunde: 9.6, wetter: 'clear', meide: [[-204.8, -32.5], [-157.1, -38.1], [429.5, 141.0], [622.5, 194.5], [624.5, 194.4], [106.5, 46.9, 2.3], [104.6, 46.5, 2.3], [88.9, 43.3, 2.3], [86, 42.7, 2.3]],
     punkte: [[10, 24], [-120, 8], [-280, 2], [-370, -15], [-200, -30], [-50, -52], [100, -70], [235, -92], [420, 120], [600, 190], [812, 284], [560, 185], [300, 95], [140, 45], [20, 24]],

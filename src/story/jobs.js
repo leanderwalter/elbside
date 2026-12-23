@@ -9,6 +9,7 @@ import { paket, essen, abschlepp, kehr, tour } from './jobs-waren.js';
 import { Schicht } from './jobs-kern.js';
 import { jobBild } from './jobs-bilder.js';
 import { obj, zahl } from './shop-stand.js';
+import { takt } from '../core/takt.js';
 import './jobs-shop.css';
 const { hypot, round, max } = Math, esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), JOBS = [taxi, bus, paket, essen, abschlepp, fluss, kehr, tour, rettung], FARBE = { taxi: '#8a6414', bus: '#b5392b', paket: '#7a5a34', essen: '#b5392b', abschlepp: '#17403d', fluss: '#2f4766', kehr: '#8a5a14', tour: '#17403d', rettung: '#b5392b' };
 const meter = (m) => m < 950 ? `${round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`;
@@ -66,6 +67,6 @@ export default {
   update(dt, ctx) {
     this.active?.s.update(dt); const p = ctx.player?.pos; if (!p) return; if (ctx.input.pressed('job') && !ctx.ui.isOpen?.() && !this.offen) { ctx.input.eat?.('job'); this.knopf(); }
     if ((this.takt -= dt) > 0) return; this.takt = .7; for (const v of this.reste) { if (v.removed || v === this.active?.v) { this.reste.delete(v); continue; } if (ctx.player.vehicle === v) { v.jobT = 90; continue; } if ((v.jobT = (v.jobT ?? 90) - .7) <= 0 && hypot(v.pos.x - p.x, v.pos.z - p.z) > 90) { this.reste.delete(v); ctx.vehicles.remove(v); } }
-    for (const o of this.orte) { const m = hypot(o.x - p.x, o.z - p.z), g = this.schilder.get(o.id); if (m < 130) { if (!g && ctx.shop?.aufsteller) { try { this.schilder.set(o.id, ctx.shop.aufsteller({ x: o.x, z: o.z, h: o.h, schild: { kurz: o.j.titel, art: 'Stelle frei', farbe: FARBE[o.j.id], unten: 'Ab sofort' }, mitte: true })); } catch { /* egal */ } } else if (g) g.visible = true; } else if (g) { if (m > 400) { g.removeFromParent(); g.karte?.dispose(); this.schilder.delete(o.id); } else g.visible = false; } }
+    for (const o of this.orte) { const m = hypot(o.x - p.x, o.z - p.z), g = this.schilder.get(o.id); if (m < 130) { if (!g && ctx.shop?.aufsteller) { if (!takt.darf(ctx, 'schilder', 4)) this.takt = .04; else try { const t0 = performance.now(); this.schilder.set(o.id, ctx.shop.aufsteller({ x: o.x, z: o.z, h: o.h, schild: { kurz: o.j.titel, art: 'Stelle frei', farbe: FARBE[o.j.id], unten: 'Ab sofort' }, mitte: true })); takt.nimm(ctx, performance.now() - t0); } catch { /* egal */ } } else if (g) g.visible = true; } else if (g) { if (m > 400) { g.removeFromParent(); g.karte?.dispose(); this.schilder.delete(o.id); } else g.visible = false; } }
   },
 };

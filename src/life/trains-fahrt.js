@@ -129,7 +129,7 @@ export class Fahrt {
       if (z.state === 'halt' || (z.nahD ?? 1e9) > 420 || this.an?.zug === z) { z.haelt = 0; continue; } const c = z.cars[0]; V.copy(P); c.toLocal(V); const q = this.sys.sp[z.line]; let D = -V.z * (c.dreh ? -1 : 1) - c.length / 2, x = Math.abs(V.x), y = V.y;
       if (!(D > 0 && D < Math.max(50, z.v * 3) && x < 2.1)) { D = q.s - z.u; x = Math.abs(q.side); if (!(q.d < 2.3 && x < 2.1 && D > 0 && D < z.v * 7 + 40)) { z.haelt = 0; continue; } y = P.y - z.T.main.at(q.s, U).y; }
       if (y < -1.2 || y > 3.2) { z.haelt = 0; continue; } const kante = x > 1.45 && y > .3; if (kante && z.v < 3) continue; if (z.v > 1 || t > z.hupt + 5) this.sys.hupe(z); if (z.fest) continue;
-      z.not = .4; z.notD = kante ? null : D; if (kante || z.v > .3) { z.haelt = 0; continue; } z.haelt ||= t; if (t - z.haelt > 1.5 && t > (this.mecker ?? 0)) { this.mecker = t + 14; this.sys.untertitel({ de: 'Lokführer' }, pick(TEXTE.gleis), 3600); }
+      z.not = .4; z.notD = kante ? null : D; if (kante || z.v > .3) { z.haelt = 0; continue; } z.haelt ||= t; if (t - z.haelt > 1.5 && t > (this.mecker ?? 0)) { this.mecker = t + 14; this.sys.untertitel({ de: 'Lokführer' }, TEXTE.gleis[this.satz = ((this.satz ?? -1) + 1) % TEXTE.gleis.length], 3600); }
     }
   }
   /** Druckwelle schneller Züge: schiebt weg, am Zugschluss kurzer Sog */

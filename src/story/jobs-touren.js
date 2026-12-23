@@ -79,7 +79,7 @@ export const fluss = {
 const KH = ZIELE.find((z) => z.id === 'krankenhaus') ?? { x: 887.4, z: -427.4, name: 'Krankenhaus' };
 export const rettung = {
   id: 'rettung', titel: 'Rettungswagen', icon: 'herz', wo: { x: -200.8, z: -486.3, h: 1.93 }, typen: ['krankenwagen'], geld: '5 € plus Strecke, sanft mehr',
-  anzeige: 'Rettungswagen sucht ruhige Hände. Es ist nie schlimm. Aber es ist immer laut.', regel: 'Blaulicht an, Patient holen, ins Krankenhaus fahren. Schnell hin, sanft zurück. Mit H geht die Sirene aus.',
+  anzeige: 'Rettungswagen sucht ruhige Hände. Es ist nie schlimm. Aber es ist immer laut.', regel: 'Blaulicht an, Patient holen, ins Krankenhaus fahren. Schnell hin, sanft zurück. Die Hupe schaltet die Sirene aus.',
   async lauf(s) {
     await s.dienstwagen(this.typen, { wo: this.wo, text: 'Hol dir den Rettungswagen.' });
     for (;;) {

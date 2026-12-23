@@ -144,7 +144,7 @@ function treffer(g, h) {
 }
 
 /** das goldene Blatt verzeiht nichts */
-function verrissen(g, b) { const s = g.s, p = b.p; s.ruck = .6; klang(g, 'reissen'); klang(g, 'raunen', { vol: .7 }); if (p) { zahl(g, p.u, p.v + .1, 'VERRISSEN!', '#ff9a7a', 1.35, 'Das war die Goldene'); s.teil.fetzen(p.u, p.v, .2, '#f0c95a', 22); } zurueck(g, b, s.richt * 1.4); ruf(g, 'goldweg', 1); reagiere(g, 'aua'); }
+function verrissen(g, b) { const s = g.s, p = b.p; s.ruck = .6; klang(g, 'reissen'); klang(g, 'raunen', { vol: .7 }); if (p) { zahl(g, p.u, p.v + .1, 'VERRISSEN!', '#ff9a7a', 1.35, 'Das war die goldene'); s.teil.fetzen(p.u, p.v, .2, '#f0c95a', 22); } zurueck(g, b, s.richt * 1.4); ruf(g, 'goldweg', 1); reagiere(g, 'aua'); }
 /** Blatt hängt. q: 3 Meisterschlag, 2 ein Hieb, 1 zwei Hiebe, 0 geklopft */
 function fest(g, b, p, q) {
   const s = g.s, u = p.u, v = p.v + (p.ny ?? BLATT.nagel), alt = mal(s); b.fest = true; b.tiefe = 1; b.q = q; s.genagelt++; if (q === 3) { s.meister++; s.kombo++; } else { s.meisterTuer = false; s.kombo = max(0, s.kombo + [-2, -1, .5][q]); } s.komboT = 6.5; launeAuf(s, [.05, .075, .09, .115][q] * (b.gold ? 1.5 : 1));

@@ -156,7 +156,7 @@ function head(o) {
 }
 const slotSafe = (b, c, h) => b.slots ? dk(h, .7) : c;
 const HAIR = { // F Ansatz vorn, S Koteletten, N Nacken, T oben, Q seitlich, noise, part
-  kurz: { F: .083, S: -.03, N: -.07, T: .017, Q: .011 }, scheitel: { F: .08, S: -.025, N: -.075, T: .022, Q: .013, part: 1 }, strubbel: { F: .072, S: -.03, N: -.085, T: .024, Q: .018, noise: .024 }, tolle: { F: .084, S: -.03, N: -.07, T: .02, Q: .008, quiff: .034 },
+  kurz: { F: .083, S: -.03, N: -.07, T: .017, Q: .011 }, fade: { F: .08, S: -.018, N: -.068, T: .027, Q: .008 }, scheitel: { F: .08, S: -.025, N: -.075, T: .022, Q: .013, part: 1 }, strubbel: { F: .072, S: -.03, N: -.085, T: .024, Q: .018, noise: .024 }, tolle: { F: .084, S: -.03, N: -.07, T: .02, Q: .008, quiff: .034 },
   locken: { F: .07, S: -.045, N: -.1, T: .036, Q: .034, curl: .022 }, bob: { F: .078, S: -.05, N: -.1, T: .02, Q: .02, cur: -.125, fringe: 0 }, pony: { F: .043, S: -.05, N: -.1, T: .022, Q: .02, cur: -.125 }, lang: { F: .08, S: -.05, N: -.1, T: .019, Q: .016, cur: -.29, part: .6 }, wellig: { F: .078, S: -.05, N: -.1, T: .025, Q: .024, cur: -.24, curl: .012 },
   zopf: { F: .08, S: -.02, N: -.08, T: .013, Q: .009, tail: 1 }, dutt: { F: .08, S: -.02, N: -.08, T: .015, Q: .011, bun: 1 }, knoten: { F: .08, S: -.02, N: -.08, T: .013, Q: .009, bun: 2 }, zoepfe: { F: .06, S: -.02, N: -.08, T: .016, Q: .012, pig: 1 }, kranz: { F: .3, S: -.03, N: -.085, T: .0, Q: .014, bald: .048 }, tonsur: { F: .05, S: -.03, N: -.085, T: .016, Q: .018, bald: .1 }, stoppel: { F: .082, S: -.025, N: -.07, T: .004, Q: .003 }, geheim: { F: .098, S: -.02, N: -.075, T: .008, Q: .011 }, luther: { F: .07, S: -.075, N: -.105, T: .015, Q: .03, curl: .012 },
 };
@@ -240,4 +240,4 @@ const ITEM = {
   tuch(o, i) { const { b } = o, c = C(i.c ?? '#c23b34'); b.loft([{ h: 1.4, x: .08, f: .08, b: .085, cz: .005 }, { h: 1.42, x: .092, f: .092, b: .09, cz: .005 }, { h: 1.45, x: .075, f: .075, b: .075, cz: .008 }], { seg: 12, col: c, w: WT, cap0: false, cap1: false }); if (b.lod < 2) { o.F([[1.42, -.35, .35], [1.33, -.04, .04]], .02, c, { n: 2 }); } },
   umhang(o, i) { const { b } = o, c = C(i.c ?? '#7a2f2a'), low = i.h ?? .5; b.grid(5, b.s(10), (k, j) => { const u = j / b.s(10) * 2 - 1, t = k / 4, h = mix(1.41, low, t), q = mix(.115, .24, Math.pow(t, .7)), a = u * mix(1.6, 1.25, t); return [sin(a) * (q + .06 * (1 - t)), h, .02 + cos(a) * q * .8 + (k ? .014 * cos(u * 8) : 0)]; }, { col: c, w: (x, y) => { const e = ss(1.36, 1.0, y); return [B.chest, 1 - e, B.cape, e]; }, wrap: false, out: [0, 1, 0] }); },
 };
-export { ITEM };
+export { ITEM, hat };

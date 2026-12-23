@@ -7,6 +7,7 @@ import { W, U } from '../gfx/welt.js';
 import { innen } from '../gfx/innen.js';
 import { bakeDetail } from '../gfx/materials.js';
 import { Nachbearbeitung } from '../gfx/post.js';
+import { Sicht, Schattenspeicher } from '../gfx/sicht.js';
 import { Wolken, H } from './himmel-wolken.js';
 import { Niederschlag } from './himmel-wetter.js';
 
@@ -54,6 +55,7 @@ export default {
     bakeDetail(renderer, q ? 512 : 256);
     scene.fog = new THREE.Fog('#c6dae6', 600, 9000); scene.background = null; renderer.setClearColor('#c6dae6', 1);
     this.hemi = new THREE.HemisphereLight('#bfd8f5', '#aea78c', 1); scene.add(this.hemi);
+    new Sicht(ctx); ctx.sicht.neu = () => { this.altNah = null; }; this.speicher = new Schattenspeicher(ctx, this); // ctx.sicht: Verdeckung durch Häuser, fester Teil der Schatten
     this._schatten(q);
     this.wolken = new Wolken(renderer, scene, q); this.regen = new Niederschlag(ctx, q); this.post = new Nachbearbeitung(ctx, this); ctx.render = (real) => this.post.render(real);
     ctx.bus.on('settings', ({ k }) => { if (k === 'quality') { this._schatten(ctx.quality); this.post.neu(); } });
@@ -106,7 +108,7 @@ export default {
   /** direkt vor dem Zeichnen (Kamera steht jetzt fest) */
   vorBild(ctx) {
     const c = ctx.camera, h = c.position.y - (ctx.world?.height?.(c.position.x, c.position.z) ?? 0), n = ctx.cam?.mode === 'first' ? .1 : h > 220 ? 2.5 : h > 90 ? 1.2 : h > 30 ? .5 : .2; // nahe Ebene so weit weg wie möglich, sonst flimmern ferne Flächen
-    if (c.near !== n) { c.near = n; c.updateProjectionMatrix(); } c.updateMatrixWorld(); this._folgen(ctx);
+    if (c.near !== n) { c.near = n; c.updateProjectionMatrix(); } c.updateMatrixWorld(); this._folgen(ctx); ctx.sicht.bild(c);
   },
 
   // --- Sonnenstand (in kleinen Schritten, damit Schattenkanten nicht flimmern) ---
@@ -143,7 +145,7 @@ export default {
 
   // --- Schatten ---
   _schatten(q) {
-    const { scene } = this.ctx; this.q = q; for (const l of [this.sun, this.fern]) if (l) { scene.remove(l, l.target); l.shadow.map?.dispose(); l.dispose(); }
+    const { scene } = this.ctx; this.q = q; this.speicher.neu(); for (const l of [this.sun, this.fern]) if (l) { scene.remove(l, l.target); l.shadow.map?.dispose(); l.dispose(); }
     const licht = (n, i) => { const l = new THREE.DirectionalLight('#fff', i); l.castShadow = true; l.shadow.mapSize.set(n, n); l.matrixAutoUpdate = l.target.matrixAutoUpdate = true; scene.add(l, l.target); return l; };
     this.nah = [70, 100, 120][q]; this.weit = [0, 620, 820][q]; this.sun = licht([1024, 2048, 4096][q], 1); this.fern = licht([256, 1536, 2048][q], 0); this.fern.shadow.autoUpdate = false; if (!q) this.fern.shadow.intensity = 0; this.fernIn = 0; this.altNah = null; this.stufe = 1;
   },
@@ -159,8 +161,10 @@ export default {
     const soll = hoch > 420 ? 5 : hoch > 220 ? 3.4 : hoch > 110 ? 2.2 : hoch > 50 ? 1.5 : 1; if (soll > this.stufe || hoch < [0, 0, 40, 90, 185, 360][Math.ceil(soll)] || soll < this.stufe && frame % 60 === 0) this.stufe = soll;
     const e = this.nah * this.stufe, f = Math.hypot(d.x, d.z) || 1, vor = Math.min(e * .68, d.y < -.15 ? hoch * f / Math.max(-d.y, .15) : 1e9), x = k.x + d.x / f * vor, z = k.z + d.z / f * vor, y = Math.max(wl?.height?.(x, z) ?? 0, Math.min(k.y, boden + 30));
     let fern = false; if (this.weit) { const n = this.weit * (hoch > 220 ? 2 : hoch > 90 ? 1.4 : 1), vw = n * .55, X = k.x + d.x / f * vw, Z = k.z + d.z / f * vw; this.fernIn -= ctx.time.real; const p = this.fernP ??= new THREE.Vector4(1e9), g = this.fernL ??= new THREE.Vector3(); if (this.fernIn <= 0 || this.fernIn < 3.4 && (Math.hypot(X - p.x, Z - p.z) > n * .16 || p.w !== n || g.angleTo(this.lightDir) > .012)) { p.set(X, 0, Z, n); p.z = Z; g.copy(this.lightDir); this._karte(this.fern, X, boden, Z, n, 1600); this.fern.shadow.needsUpdate = fern = true; this.fernIn = 4; } }
-    // nahe Karte: jedes Bild, auf niedriger Güte jedes zweite; setzt aus, wenn die ferne Karte dran ist
-    const s = this.sun.shadow; s.autoUpdate = false; if (!this.altNah || (!fern || !this.altNah) && (this.q || frame % 2 === 0)) { this._karte(this.sun, x, y, z, e, 700); s.needsUpdate = true; this.altNah = true; }
+    // nahe Karte: rückt in Schritten weiter, dann wird das Feste neu gezeichnet (nicht im selben Bild wie die ferne Karte); Bewegtes kommt in jedem Bild dazu, auf niedriger Güte in jedem zweiten
+    const s = this.sun.shadow, M = this.nahM ??= { x: 1e9, y: 0, z: 0, e: 0, t: 0, L: new THREE.Vector3() }; s.autoUpdate = false; M.t -= ctx.time.real ?? 0;
+    if (!this.altNah || !fern && (this.speicher.aus || M.t <= 0 || Math.abs(x - M.x) + Math.abs(z - M.z) > e * .1 || Math.abs(y - M.y) > 4 || e !== M.e || M.L.distanceToSquared(this.lightDir) > 1e-9)) { this._karte(this.sun, x, y, z, e, 700); M.x = x; M.y = y; M.z = z; M.e = e; M.t = 1.5; M.L.copy(this.lightDir); this.altNah = this.speicher.noetig = true; }
+    if (this.q || frame % 2 === 0 || this.speicher.noetig) s.needsUpdate = true;
   },
 };
 const lum = (c) => c.r * .2126 + c.g * .7152 + c.b * .0722;

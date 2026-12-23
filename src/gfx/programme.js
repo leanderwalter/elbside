@@ -2,6 +2,7 @@
 // Was in der Spielszene zum ersten Mal gezeichnet werden soll und noch kein fertiges Programm hat, fehlt für die paar Bilder, bis es fertig ist (auch im Schatten). Eigene Szenen und Vollbild-Durchgänge warten wie immer.
 //   ctx.programme.wartend         so viele sichtbare Dinge warten gerade auf ihr Programm
 //   ctx.programme.fertig(ms)      Promise: nichts Sichtbares wartet mehr (höchstens ms); braucht laufende Bilder
+//   ctx.programme.sichtbar()      beim Start: alles Sichtbare sofort anstoßen
 //   ctx.programme.vorrat(wurzel)  alles darunter in Ruhe vorab übersetzen, auch was noch unsichtbar ist
 // main.js ruft vor() und nach() um jedes Bild auf. ?ohneprogramme schaltet alles ab (Vergleich).
 import * as THREE from 'three';
@@ -24,9 +25,13 @@ export class Programme {
       malen(kamera, szene, geometrie, material, objekt, gruppe);
     };
   }
-  get wartend() { let n = this.neu.length; for (const e of this.offen) if (e.eilig) n++; return n; }
+  get wartend() { if (!this.kann) return 0; let n = this.neu.length; for (const e of this.offen) if (e.eilig) n++; return n; }
   fertig(ms = 4000) { if (!this.kann) return Promise.resolve(); return new Promise((r) => { const h = { r, ruhig: 0 }; this.hoerer.push(h); setTimeout(() => this._hoer(h), ms); }); }
   _hoer(h) { const i = this.hoerer.indexOf(h); if (i >= 0) { this.hoerer.splice(i, 1); h.r(); } }
+  sichtbar() {
+    if (!this.kann) return; this.ctx.scene.traverseVisible((o) => { const g = o.geometry; if (!g?.attributes || !(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return; const b = art(o, g); for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m?.visible && !(m.glDa & b)) this._bereit(m, o, g, b, false); });
+    this.nach();
+  }
   vorrat(wurzel = this.ctx.scene) {
     if (!this.kann) return; wurzel.traverse((o) => { const g = o.geometry; if (!g?.attributes || !(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return; const b = art(o, g); for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m && !((m.glDa | m.glWart) & b)) this.lager.push({ m, o, b, tief: false }); });
     if (wurzel === this.ctx.scene) for (const m of PAESSE) if (!m.glDa) this.lager.push({ m, o: BUEHNE.mesh, b: 1, pass: true });
@@ -38,7 +43,10 @@ export class Programme {
   }
   vor() { this.scharf = this.kann; }
   nach() {
-    this.scharf = false; if (!this.kann) return; const { offen, neu, lager, ctx } = this;
+    this.scharf = false; if (this.kann) try { this._nach(); } catch (e) { console.warn('[programme] abgeschaltet', e); this.kann = false; for (const h of [...this.hoerer]) this._hoer(h); }
+  }
+  _nach() {
+    const { offen, neu, lager, ctx } = this;
     for (let i = offen.length - 1; i >= 0; i--) { const e = offen[i]; if (!this._da(e)) continue; offen.splice(i, 1); e.m.glDa |= e.b; e.m.glWart &= ~e.b; if (e.s) this.kenne.add(e.s); if (e.tief && ctx.sky) ctx.sky.fernIn = 0; /* fernes Schattenbild nachholen */ }
     if (neu.length) { const bis = performance.now() + (ctx.booted ? 4 : 1e9), l = neu.splice(0); let i = 0; for (; i < l.length && (!i || performance.now() < bis); i++) this._los(l[i]); if (i < l.length) neu.push(...l.slice(i)); }
     else if (ctx.booted && offen.length < 2) for (const bis = performance.now() + 1.5; lager.length && performance.now() < bis;) { const e = lager.shift(), { m, o, b } = e; if ((m.glDa | m.glWart) & b) continue; if (!e.pass) { e.s = brief(m, o.geometry, b, false); if (this.kenne.has(e.s)) { m.glDa |= b; continue; } } m.glWart |= b; this._los(e); break; }

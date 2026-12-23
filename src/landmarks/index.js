@@ -14,6 +14,7 @@
 //   beiSpiel(nah(id), setz(weg)): setz(true), wenn ein Minispiel startet, für das nah() zutrifft; setz(false), sobald es ganz abgebaut ist, auch nach Abbruch, und noch bevor der Spieler wieder laufen darf.
 //   verbirg(object3d, ja): Wahrzeichen samt Fern-Fassung ausblenden.
 import * as THREE from 'three';
+import { fest } from '../gfx/sicht.js';
 import { takt } from '../core/takt.js';
 
 const files = import.meta.glob(['./*.js', '!./index.js', '!./lib-*.js']);
@@ -81,7 +82,7 @@ export default {
     const o = r.object3d; e.result = r; e.object3d = o; o.name ||= e.id; let n = 0, calls = 0;
     o.traverse((m) => { if (!m.isMesh) return; const M = Array.isArray(m.material) ? m.material[0] : m.material, solid = !(M.transparent || M.emissiveIntensity > 0 && M.emissive?.getHex?.() > 0x808080); if (!m.castShadow && !m.receiveShadow && !m.userData.noShadow) { m.castShadow = solid; m.receiveShadow = solid; } const g = m.geometry; n += (g.index?.count ?? g.attributes.position?.count ?? 0) / 3 * (m.isInstancedMesh ? m.count : 1); calls += Array.isArray(m.material) ? g.groups.length : 1; if (m.userData.maxDist) (e.small ??= []).push(m); });
     for (const c of r.colliders ?? []) if (c && !c.cells) this.ctx.world.addCollider(c);
-    this.ctx.scene.add(o); o.updateMatrixWorld(true); box.setFromObject(o); e.top = box.max.y; e.size = box.getSize(new THREE.Vector3());
+    this.ctx.scene.add(o); o.updateMatrixWorld(true); fest(o); this.ctx.sicht?.neu(); if (r.update) { e.starr = []; o.traverse((m) => { if (m.isMesh && m.castShadow && !m.isSkinnedMesh) e.starr.push({ m, w: m.matrixWorld.clone(), n: m.instanceMatrix?.version }); }); } box.setFromObject(o); e.top = box.max.y; e.size = box.getSize(new THREE.Vector3());
     const big = Math.max(e.size.y, e.size.x * .5, e.size.z * .5);
     e.lodDist = r.lodDist ?? Math.min(900, Math.max(180, big * 22)); e.maxDist = r.maxDist ?? Math.max(900, big * 260);
     if (r.far) { e.far = r.far; e.far.visible = false; this.ctx.scene.add(e.far); } else if (r.lod !== false && n > 400) this.lodQueue.push(e);
@@ -124,6 +125,8 @@ export default {
     }
     if (this.lodQueue.length || this.fernJob) { const ms = takt.zeit(ctx, 'wahrzeichen', takt.frei(ctx) ? 10 : 2), t0 = performance.now(); if (ms) { this._fern(ms); takt.nimm(ctx, performance.now() - t0); } }
     if (ctx.time.frame % 6 === 0) for (const e of this.list) if (e.built) this._show(e);
+    // was sich an einem Wahrzeichen dreht oder bewegt, wirft seinen Schatten wieder in jedem Bild (gfx/sicht.js)
+    if (ctx.time.frame % 20 === 9) for (const e of this.list) if (e.starr?.length && e.state === 0 && e.d < 160) e.starr = e.starr.filter(({ m, w, n }) => { if (w.equals(m.matrixWorld) && n === m.instanceMatrix?.version) return true; m.layers.disable(5); return false; });
   },
   update(dt, ctx) { for (const e of this.list) if (e.built && e.state === 0 && e.result.update) try { e.result.update(dt, ctx, e.d ?? 0); } catch (err) { if ((e.err = (e.err ?? 0) + 1) < 3) console.error(`[wahrzeichen] ${e.id}.update`, err); if (e.err > 100) e.result.update = null; } },
 };
@@ -167,8 +170,13 @@ export function* vereinfacht(root, night, cell = 0) {
         } }
     }
   }
-  yield; const out = new Float32Array(pos.length * 3); for (let i = 0; i < pos.length; i++) { const e = pos[i] * 4, n = sums[e + 3]; out[i * 3] = sums[e] / n; out[i * 3 + 1] = sums[e + 1] / n; out[i * 3 + 2] = sums[e + 2] / n; } yield;
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(out, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('glow', new THREE.Float32BufferAttribute(glow, 3)); yield; g.computeVertexNormals(); yield; g.computeBoundingSphere();
+  yield; const N3 = pos.length, out = new Float32Array(N3 * 3), nor = new Float32Array(N3 * 3), F = new Float32Array(N3 * 3), L = new Float32Array(N3 * 3);
+  for (let i = 0; i < N3; i += 3) { // je Dreieck: gemittelte Ecken und die Flächennormale
+    for (let j = 0; j < 3; j++) { const e = pos[i + j] * 4, n = sums[e + 3], o = (i + j) * 3; out[o] = sums[e] / n; out[o + 1] = sums[e + 1] / n; out[o + 2] = sums[e + 2] / n; for (let k = 0; k < 3; k++) { F[o + k] = col[o + k]; L[o + k] = glow[o + k]; } }
+    const o = i * 3, ax = out[o + 6] - out[o + 3], ay = out[o + 7] - out[o + 4], az = out[o + 8] - out[o + 5], bx = out[o] - out[o + 3], by = out[o + 1] - out[o + 4], bz = out[o + 2] - out[o + 5]; let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= l; ny /= l; nz /= l;
+    for (let j = 0; j < 9; j += 3) { nor[o + j] = nx; nor[o + j + 1] = ny; nor[o + j + 2] = nz; } if (i % 9000 === 0) yield;
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(out, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(F, 3)); g.setAttribute('glow', new THREE.BufferAttribute(L, 3)); yield; g.computeBoundingSphere();
   if (!farMat) { farMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92 }); farMat.onBeforeCompile = (s) => { s.uniforms.uNight = night; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 glow; varying vec3 vGlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight; varying vec3 vGlow;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vGlow * uNight;'); }; }
   const mesh = new THREE.Mesh(g, farMat); mesh.name = root.name + ':fern'; mesh.matrixAutoUpdate = false; mesh.castShadow = false; mesh.receiveShadow = false; return mesh;
 }

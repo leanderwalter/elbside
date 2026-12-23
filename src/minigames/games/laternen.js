@@ -7,7 +7,7 @@ import { Funken, BILD } from '../lib/laternen-funken.js';
 import { laterneGeo, lichtteppich, Leihlicht, Lichtstaffel, zuendstange, handlaterne, waechterKleid, kegel, broetchenkorb, feuerkorb, pantoffel, KOPF } from '../lib/laternen-kulisse.js';
 import { klaenge, ht, MELODIE, RUFE } from '../lib/laternen-klang.js';
 
-const DAUER = 120, GRIFF = 3, WEITE_FEUER = 3.6, GEHEN = 5.2, RENNEN = 8.6, KETTE_T = 10, STURM_AB = 23, STURM_LOS = 13;
+const DAUER = 120, GRIFF = 3, WEITE_FEUER = 3.6, GEHEN = 5.2, RENNEN = 8.6, KETTE_T = 10, STURM_AB = 33, STURM_LOS = 22;
 const GASSEN = ['Markt', 'Hinterm Rathaus', 'Jüdenstraße', 'Kirchplatz'];
 // x, z, Gasse. Reihenfolge = Reihenfolge in der Melodie = guter Rundweg
 const LAMPEN = [[34.6, 23, 0], [-14, 28.4, 0], [-57.5, 6, 0], [-57.6, -20, 0], [-50, -43, 1], [-8, -45.9, 1], [22.6, -51.6, 1], [28.2, -24, 1], [48.9, -8, 3], [60, -47, 3], [50, -69, 2], [84, -76.2, 2], [118, -80.2, 2], [127, -42, 2], [126, -4, 3], [92, 6.6, 3]];
@@ -19,7 +19,7 @@ const BOEEN = [{ wo: 'auf dem Markt', w: [5, 4, 3, 2, 1, 0] }, { wo: 'hinterm Ra
 /** Weg der großen Böe: einmal an allen Laternen vorbei */
 const ORKAN = [6, 5, 4, 3, 2, 1, 0, 9, 8, 7, 23, 15, 22, 21, 20, 19, 18, 17, 16, 10, 11, 12, 13];
 const VERSTECKE = [[-56, -34], [8, -46.6], [54.5, -22], [68, -33.5], [104, -1], [125.5, -26], [98, -58], [-34, 27], [72, 5], [66, -62]];
-const ECKEN = [{ x: 24, z: 13, wo: 'am Markt' }, { x: 112, z: -66, wo: 'an der Jüdenstraße' }, { x: -42, z: -38, wo: 'am Rathaus' }], ECK_T = [24, 56, 88];
+const ECKEN = [{ x: 24, z: 13, wo: 'am Markt' }, { x: 112, z: -66, wo: 'an der Jüdenstraße' }, { x: -42, z: -38, wo: 'am Rathaus' }], ECK_T = [24, 55, 85];
 const SPRUCH = {
   baecker: ['Psst! Die sind … für die Tauben.', 'Schwarzbäcker? Ich? Das ist Mehl!', 'Ich gehe nur mit dem Brot Gassi.', 'Der Teig kann auch nicht schlafen.'],
   paar: ['Wir … zählen Pflastersteine.', 'Licht aus! Also … an. Ach, egal.', 'Meine Mutter weiß davon nichts!', 'Wir üben nur für die Hochzeit.'],
@@ -65,7 +65,7 @@ const CSS = `<style>
 export default {
   id: 'laternen', cat: 'stadt', name: { de: 'Der Nachtwächter' },
   desc: { de: 'Stromausfall in der Altstadt. Nur die alten Gaslaternen gehen noch, und nur, wenn du sie anzündest. Sechzehn Laternen, eine Flamme am Stock und ein Lausbub mit sehr guter Lunge.' },
-  how: [{ keys: 'WASD + Maus', de: 'Laufen und umsehen' }, { keys: 'Shift', de: 'Rennen. Der Fahrtwind frisst deine Flamme!' }, { keys: 'F / Leertaste', de: 'An der Laterne halten, im goldenen Bereich loslassen. Eine ganze Gasse ist windfest' }, { keys: 'Leertaste', de: 'An Glockenecken im Takt die Stunde singen: Singen schützt vor Wind' }, { keys: 'Lichtkegel', de: 'Bäcker, Liebespaare und den Lausbub anleuchten' }],
+  how: [{ keys: 'WASD + Maus', de: 'Laufen und umsehen' }, { keys: 'Shift', de: 'Rennen. Der Fahrtwind frisst deine Flamme, Glühwürmchen füttern sie' }, { keys: 'F / Leertaste', de: 'An der Laterne halten, im goldenen Bereich loslassen. Eine ganze Gasse ist windfest' }, { keys: 'Leertaste', de: 'An Glockenecken im Takt die Stunde singen: Singen schützt vor Wind' }, { keys: 'Lichtkegel', de: 'Bäcker, Liebespaare und den Lausbub anleuchten' }],
   place: { x: 31, z: 9, heading: Math.PI / 2 }, radius: 3, hour: 21.15, weather: 'clear', countdown: true,
   score: { unit: { de: 'Punkte' }, better: 'high', medals: [5000, 8700, 11000] },
 
@@ -111,7 +111,7 @@ export default {
     s.cam = { yaw: p.h, pitch: .2, d: 6, mausT: 9, pos: new THREE.Vector3(), blick: new THREE.Vector3(), fov: 62, neu: true }; this.setze(g, 0); g.camera((c, dt) => this.kamera(g, c, dt)); this.anzeigen(g, .016); this.licht(g, .016);
   },
 
-  start(g) { const { s } = g; g.hud('laternen', { de: 'Laternen' }, '0/16'); g.score(0); g.timer(DAUER, () => this.finale(g, false)); s.los = true; this.blase(g, s.p.o, 'Sechzehn Laternen. Ein Stock. Na dann.', 2.6); this.zielTakt(g, 9; g.sound('gaszuendung', { vol: .6 }); },
+  start(g) { const { s } = g; g.hud('laternen', { de: 'Laternen' }, '0/16'); g.score(0); g.timer(DAUER, () => this.finale(g, false)); s.los = true; this.blase(g, s.p.o, 'Sechzehn Laternen. Ein Stock. Na dann.', 2.6); this.zielTakt(g, 9); g.sound('gaszuendung', { vol: .6 }); },
 
   update(g, dt) {
     const { s } = g; for (let r = Math.min(dt, .25); r > 1e-5; r -= 1 / 45) this.takt(g, Math.min(r, 1 / 45)); this.anzeigen(g, dt); this.licht(g, dt);
@@ -121,7 +121,7 @@ export default {
   takt(g, dt) {
     const { s } = g, inp = g.input; s.zeit += dt; const tun = inp.down('use') || inp.down('jump') || inp.down('fire'), druck = (inp.pressed('use') || inp.pressed('jump') || inp.pressed('fire')) && !s.tat; s.tat = tun;
     if (s.phase === 'finale') return this.finaleTakt(g, dt);
-    this.laufen(g, dt, tun); if (s.sing) this.singen(g, dt, druck); else this.zuenden(g, dt, tun, druck);
+    this.laufen(g, dt, tun); if (s.sing) this.singen(g, dt, druck); else this.zuenden(g, dt, tun, druck); if (s.phase === 'finale') return;
     this.lampenTakt(g, dt); this.boeTakt(g, dt); this.bubTakt(g, dt); this.heimTakt(g, dt); this.eckTakt(g, dt); this.gluehTakt(g, dt); this.zielTakt(g, dt); this.spieluhr(g, dt);
     if (s.kette && !s.sing && (s.ketteT -= dt) <= 0) { s.kette = 0; }
     if (s.broetchen > 0) s.broetchen -= dt;
@@ -209,7 +209,7 @@ export default {
   // --- Wind ---
   boeTakt(g, dt) {
     const { s } = g; if (!s.boe) { const rest = DAUER - s.zeit;
-      if (!s.orkan && rest < STURM_AB) { s.orkan = 1; s.boeT = 99; s.bannerT = 2.3; g.ctx.ui.banner({ de: 'Die große Böe kommt!' }, { de: 'Nur ganze Gassen und perfekte Laternen halten stand.' }, { ms: 2200 }); g.sound('thunder', { vol: .6 }); g.sound('wind', { vol: .6 }); }
+      if (!s.orkan && rest < STURM_AB) { s.orkan = 1; s.boeT = 99; s.bannerT = 2.3; g.ctx.ui.banner({ de: 'Die große Böe kommt!' }, { de: 'Ganze Gassen, perfekte Laternen und Gesang halten sie aus.' }, { ms: 2300 }); g.sound('thunder', { vol: .6 }); g.sound('wind', { vol: .6 }); }
       if (s.orkan === 1 && rest < STURM_LOS) { s.orkan = 2; const w = Math.random() < .5 ? ORKAN : [...ORKAN].reverse(); s.boe = { wo: '', w, v: 64, gross: 1, warn: .5, k: 0, x: N[w[0]][0], z: N[w[0]][1], an: new Set() }; this.meld(g, 'Die große Böe! Rette, was flackert!', '#a9d3ee'); s.boeTon = g.sound('wind', { vol: 1, pos: { x: s.boe.x, y: s.p.y + 3, z: s.boe.z }, loop: true }); return; }
       if (s.orkan || (s.boeT -= dt) > 0) return; const l = BOEEN.map((b, i) => ({ b, i, n: s.lampen.filter((q) => q.an && !q.sicher && b.w.some((k) => hyp(N[k][0] - q.x, N[k][1] - q.z) < 14)).length + Math.random() * 1.4 - (i === s.letzte ? 3 : 0) })).sort((a, b) => b.n - a.n)[0]; s.letzte = l.i; const w = Math.random() < .5 ? l.b.w : [...l.b.w].reverse(); s.boe = { wo: l.b.wo, w, warn: 2.4, k: 0, x: N[w[0]][0], z: N[w[0]][1], an: new Set() }; this.meld(g, `Böe ${l.b.wo}!`, '#a9d3ee'); s.boeTon = g.sound('wind', { vol: .7, pos: { x: s.boe.x, y: s.p.y + 3, z: s.boe.z }, loop: true }); return; }
     const b = s.boe, n = N[b.w[b.k + 1]]; const y = g.world.height(b.x, b.z);
@@ -309,9 +309,9 @@ export default {
 
   // --- Kamera ---
   /** je mehr Laternen brennen, desto mehr Fenster trauen sich */
-  dunkel(s) { const an = s.lampen.reduce((a, l) => a + l.hell, 0) / 16; if (s.moebel?.uNight) s.moebel.uNight.value = 0; if (s.haus?.uLit) s.haus.uLit.value = .03 + .42 * an; if (s.haus?.uShop) s.haus.uShop.value *= .12 + .5 * an; if (s.wahr) s.wahr.value *= .1 + .6 * an; },
+  dunkel(s, nacht) { const an = s.lampen.reduce((a, l) => a + l.hell, 0) / 16; if (s.moebel?.uNight) s.moebel.uNight.value = 0; if (s.haus?.uLit) s.haus.uLit.value = .03 + .42 * an; if (s.haus?.uShop) s.haus.uShop.value *= .12 + .5 * an; if (s.wahr) s.wahr.value = nacht * (.08 + .6 * an); },
   kamera(g, c, dt) {
-    this.dunkel(g.s); for (const q of g.s.leih) q.halte(); const { s } = g, k = s.cam, p = s.p, inp = g.input, V = s.k1 ??= new THREE.Vector3(), L = s.k2 ??= new THREE.Vector3(), se = g.ctx.settings; if (g.ctx.paused) dt = 0; s.wackel = Math.max(0, (s.wackel ?? 0) - dt * .9);
+    this.dunkel(g.s, g.ctx.sky.night ?? 0); for (const q of g.s.leih) q.halte(); const { s } = g, k = s.cam, p = s.p, inp = g.input, V = s.k1 ??= new THREE.Vector3(), L = s.k2 ??= new THREE.Vector3(), se = g.ctx.settings; if (g.ctx.paused) dt = 0; s.wackel = Math.max(0, (s.wackel ?? 0) - dt * .9);
     if (s.phase === 'finale') { const f = s.f0, e = klemm(f.t / 2.2), q = e * e * (3 - 2 * e), a = f.t * .05; V.set(34 + Math.sin(a) * 50, p.y + 92, 92 - f.t * 3); L.set(34, p.y - 6, -22); if (!f.von) f.von = [k.pos.clone(), k.blick.clone()]; k.p2 ??= new THREE.Vector3(); c.position.lerpVectors(f.von[0], V, q); c.lookAt(k.p2.lerpVectors(f.von[1], L, Math.min(1, q * 1.3))); this.fov(c, 62); return; }
     let lx = inp.look?.x ?? 0, ly = inp.look?.y ?? 0; if (inp.gamepad) { const tot = (v) => Math.abs(v ?? 0) < .14 ? 0 : v, f = 60 * dt - 1; lx += tot(inp.gamepad.axes[2]) * 16 * f; ly += tot(inp.gamepad.axes[3]) * 12 * f; } // der Stick kommt je Bild an, zählen soll die Zeit
     if ((lx || ly) && g.running) { k.yaw = wrap(k.yaw - lx * .0026 * (se.sens ?? 1)); k.pitch = klemm(k.pitch + ly * .0022 * (se.sens ?? 1) * (se.invertY ? -1 : 1), -.12, .85); k.mausT = 0; }

@@ -11,7 +11,7 @@
 // Kollisionskörper der Welt dürfen onHit(v, kraft, {x,z,nx,nz}) haben (am Körper oder in data): true = umgefahren, das Auto fährt weiter.
 import * as THREE from 'three';
 import { Vehicle, WheelVehicle, collidePair, bridgeRamps, H, LOOSE } from './physics.js';
-import { CarRenderer, ENV, paintOf, staticModel, partMesh } from './car-models.js';
+import { CarRenderer, ENV, paintOf, staticModel, partMesh, vorbauen } from './car-models.js';
 import { Effects } from './effects.js';
 import { Parking } from './parking.js';
 import { rampMesh } from './rampen-modell.js';
@@ -27,6 +27,7 @@ export default {
     // Scheinwerfer des Spielerautos: ein echtes Licht, immer in der Szene (sonst würden alle Materialien neu gebaut)
     const s = this.spot = new THREE.SpotLight('#fff0d2', 0, 75, .52, .65, 1.1); s.target.position.set(0, 0, -1); ctx.scene.add(s, s.target);
     await Promise.all(Object.entries(files).map(async ([p, f]) => { try { const d = (await f()).default; if (typeof d === 'function') await d(ctx, this); } catch (e) { console.error('[fahrzeug]', p, e); } }));
+    await vorbauen(this.types); // alle Karosserien beim Laden, sonst stockt die Fahrt beim ersten Wagen jeder Sorte
     ctx.bus.on('vehicle:crash', (e) => this._crash(e)); ctx.bus.on('player:enter', ({ v, vehicle }) => this._entered(v ?? vehicle)); ctx.bus.on('player:exit', ({ v, vehicle }) => this._left(v ?? vehicle));
     ctx.bus.once('ready', () => { if (!ctx.query.has('nopark')) this._ownCar(); }); ctx.bus.on('save:reset', () => { this.own && this.remove(this.own); this.own = null; this._ownCar(); });
   },
@@ -62,7 +63,7 @@ export default {
     const P = this.pairs; P.length = 0; for (let i = 0; i < act.length; i++) { const a = act[i]; if (a.kind === 'plane' || a.kind === 'heli' && a.wheelsOnGround === 0 && a.pos.y > 30 || a.solid === false) continue; for (const b of list) { if (b === a || !b.core || b.solid === false || b.kinematic && b.dist > 300) continue; if (!b.asleep && !b.kinematic && b.id < a.id && act.includes(b)) continue; const r = a.rad + b.rad + 1.5; if (Math.abs(a.pos.x - b.pos.x) < r && Math.abs(a.pos.z - b.pos.z) < r) P.push(a, b); } }
     this.acc = Math.min(.06, this.acc + dt); let n = 0; while (this.acc >= H) { for (const v of act) v.step(H); for (let i = 0; i < P.length; i += 2) if (!P[i].removed && !P[i + 1].removed) collidePair(P[i], P[i + 1]); this.acc -= H; n++; }
     const al = this.acc / H; for (const v of act) { v.end(dt, al); if (v.wheeled && dt) this._wheels(v, dt); this._sink(v, dt); if (v.def.tick) v.def.tick(v, dt, this); }
-    this.fx.update(dt); this.parking.update(dt, F); this._sounds(dt); void n;
+    if (this.own && dt) this._bergen(this.own, dt); this.fx.update(dt); this.parking.update(dt, F); this._sounds(dt); void n;
   },
   _around(v) { const l = this._near ??= []; l.length = 0; for (const o of this.list) if (o !== v && Math.abs(o.pos.x - v.pos.x) < 45 && Math.abs(o.pos.z - v.pos.z) < 45) l.push(o); return l; },
   _walkers(v) { const l = this._walk ??= []; l.length = 0; const p = this.ctx.player; if (p?.pos && p.mode !== 'vehicle') l.push(p.pos); for (const q of this.ctx.peds?.list ?? []) { const o = q.pos ?? q.object3d?.position ?? q; if (Math.abs(o.x - v.pos.x) < 30 && Math.abs(o.z - v.pos.z) < 30) l.push(o); } return l; },
@@ -105,7 +106,14 @@ export default {
   _sink(v, dt) {
     if (!v.sinking || v.kind === 'boat' || !dt) return; const t = v.sinking, fx = this.fx, L = v.level ?? v.pos.y; if (v.water > .4 && Math.random() < dt * (t > 2 ? 26 : 9)) fx.bubbles(v.pos.x, L + .03, v.pos.z, v.dims.l * .42); if (v.water > .4 && (v._bub = (v._bub ?? 0) - dt) < 0) { v._bub = .7 + Math.random(); this.ctx.audio.play('bubble', { pos: v.pos, vol: .6 }); }
     const { player, ui } = this.ctx, under = v.water > v.dims.h * .82; if (player?.vehicle === v && (t > 5.5 || under)) { const p = v.pos; player.exit?.(true); if (player.mode !== 'swim' && player.pos && player.pos.y < L - .4 && !player.vehicle) player.pos.y = L - .2; fx.splash(p.x, L, p.z, 1.2); ui.toast({ de: ['Das war kein Amphibienfahrzeug.', 'Tief durchatmen. Schwimmen!', 'Die Elbe hat jetzt ein Auto mehr.'][v.id % 3] }); }
-    if (t > 7 && player?.vehicle !== v && !v._sunk) { v._sunk = true; this.ctx.bus.emit('vehicle:sunk', { v }); } if (v._sunk && t > 16 && !v.temp && (v.dist > 12 || t > 26)) { if (v === this.own) { const r = this.parking.spotNear(player.pos.x, player.pos.z, 120); if (r) { v.repair(); v._sunk = false; v.place(r.x, r.z, r.heading); this._remember(v); ui.toast({ de: 'Dein Auto wurde aus dem Wasser geborgen. Es riecht jetzt nach Elbe.' }); return; } } this.remove(v); }
+    if (t > 7 && player?.vehicle !== v && !v._sunk) { v._sunk = true; this.ctx.bus.emit('vehicle:sunk', { v }); } if (v._sunk && t > 16 && !v.temp && v !== this.own && (v.dist > 12 || t > 26)) this.remove(v);
+  },
+  /** eigenes Auto liegt im Wasser: nach einer Weile steht es am nächsten freien Straßenrand, egal wie weit der Spieler inzwischen weg ist */
+  _bergen(v, dt) {
+    if (!(v._sunk || v.water > v.dims.h * .42 && v.dist > FAR) || this.ctx.player?.vehicle === v) { v._bz = 0; return; } if ((v._bz = (v._bz ?? 0) + dt) < (v.dist > 12 ? 9 : 19)) return; v._bz = 0;
+    const { player: { pos: p }, world: w, ui } = this.ctx; let r = null; for (const R of [120, 400, 1200]) if ((r = this.parking.spotNear(p.x, p.z, R))) break; r ??= w.roads.nearest(p.x, p.z, 4000, (e) => e.c >= 2 && e.c <= 4 && !e.br && !e.tu); if (!r) return;
+    v._sunk = false; v._splashed = null; v.repair(); v.place(r.x, r.z, r.heading); this._remember(v); const n = Math.hypot(r.x - p.x, r.z - p.z) > 60 ? w.roads.streetName(r.x, r.z) : '';
+    ui.toast({ de: `Dein Auto wurde aus dem Wasser geborgen${n ? ` und steht jetzt hier: ${n}` : ''}. Es riecht nach Elbe.` });
   },
 
   // --- Klang: Spielerauto und die drei nächsten fahrenden ---

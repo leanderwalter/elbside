@@ -32,6 +32,16 @@ function satz(s, spec, ctx, g) {
   if (SPIELE[spec.id]?.roh) return s; if (g === 'tast') return tastatur(s, ctx.input); const L = (a) => t(ctx.input.label(a)), F = (a) => { const b = (knoepfe(spec) ?? []).find(([x]) => x === a); return b && `„${b[1].replace(/-(?=\p{Ll})/gu, '')}“`; };
   if (g === 'finger') s = s.replace(/ \([^)]*(?:Pfeiltasten|Maus)[^)]*\)/g, ''); return s.replace(/(?<!\p{L})Q und E(?!\p{L})/u, (m) => g === 'pad' ? `${L('yawL')} und ${L('yawR')}` : m).replace(/(?<!\p{L})A(?: und |, | \/ )D(?!\p{L})/u, 'Stick ←→').replace(/Leertaste|Shift/g, (m) => (g === 'pad' ? L : F)(TASTE[m]) ?? m);
 }
+// Hinweise der Fahrzeuge und Aufträge nennen Tasten im Satz („W Gas, S Bremse, Leertaste querstellen"). Übersetzt wird nur, was mindestens zwei Tasten nennt und wenn das Gerät oder die Belegung es verlangt.
+const IMSATZ = { W: 'fwd', S: 'back', A: 'left', D: 'right', Leertaste: 'jump', Shift: 'sprint', Alt: 'walk', Q: 'yawL', E: 'talk', F: 'use', X: 'fire', H: 'horn', L: 'lights', C: 'camera', R: 'radio', B: 'schwalbe', T: 'job', M: 'map' };
+const WO = /(?<![\p{L}\d-])(Leertaste|Shift|Alt|[A-FHLMQ-TWX])(?![\p{L}\d-]|\s?\d)/gu;
+/** Satz mit Tastennamen fürs benutzte Gerät. kurz: am Bildschirm null (die Knöpfe sind dort beschriftet) */
+export function tastenText(ctx, s, kurz = false) {
+  const T = s.match(WO); if (!T || new Set(T).size < 2) return s; const I = ctx.input, finger = !!ctx.touch?.on, pad = !finger && I.lastDevice === 'gamepad'; if (finger && kurz) return null;
+  if (!finger && !pad && !Object.values(IMSATZ).some((a) => I.bind[a].k[0] !== ACTIONS[a].k[0])) return s; const L = (a) => t(I.label(a));
+  if (finger || pad) s = s.replace(/(?<!\p{L})([Mm]it) A und D(?!\p{L})/gu, '$1 dem Stick').replace(/(?<!\p{L})A(?:\/| und | oder )D(?!\p{L})/gu, 'Stick ←→');
+  return s.replace(/(?<!\p{L})Q(\/| und )E(?!\p{L})/gu, (_, z) => L('yawL') + z + L('yawR')).replace(WO, (m) => L(IMSATZ[m]));
+}
 const ISTTASTE = /(?<![\p{L}\d])(Leertaste|Shift|Enter|Maus|Mausrad|Klick|Linke Maustaste|Rechte Maustaste|WASD|[A-Z]|[←→↑↓])(?![\p{L}\d])/u;
 export function anleitung(ctx, spec) {
   const g = ctx.touch?.on ? 'finger' : ctx.input.lastDevice === 'gamepad' ? 'pad' : 'tast', D = SPIELE[spec.id] ?? {}, aus = [];

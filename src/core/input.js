@@ -13,14 +13,16 @@ export const ACTIONS = {
 const NAME = { Space: { de: 'Leertaste', en: 'Space' }, ShiftLeft: 'Shift', ShiftRight: 'Shift rechts', ControlLeft: 'Strg', ControlRight: 'Strg rechts', AltLeft: 'Alt', AltRight: 'AltGr', MetaLeft: 'Cmd', MetaRight: 'Cmd rechts', CapsLock: 'Feststell', Enter: 'Enter', Escape: 'Esc', Tab: 'Tab', Backspace: 'Zurück', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Comma: ',', Period: '.', Minus: '-', IntlBackslash: '<' };
 /** Knöpfe am Gamepad nach Nummer */
 export const PAD = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L3', 'R3', '↑', '↓', '←', '→'];
-/** Richtungen am Gamepad und was am Bildschirm statt der Taste zu drücken ist (Beschriftungen aus ui/touch.js; Angebote stehen als Knopf unten in der Mitte) */
+/** Richtungen am Gamepad [zu Fuß, am Steuer] */
 const STICK = { fwd: ['Stick ↑', 'RT'], back: ['Stick ↓', 'LT'], left: ['Stick ←', 'Stick ←'], right: ['Stick →', 'Stick →'] };
-const FINGER = { fwd: ['Stick ↑', '„Gas“'], back: ['Stick ↓', '„Bremse“'], left: ['Stick ←', 'Stick ←'], right: ['Stick →', 'Stick →'], jump: ['„Hüpfen“', '„Heck rum“'], handbrake: ['„Hüpfen“', '„Heck rum“'], sprint: ['Stick ganz raus', '„Klein machen“'], yawL: ['Knopf', '„Vorderrad“'], horn: ['Knopf', '„Hupe“'], fire: ['„Treten“', 'Knopf'], use: ['Knopf unten', 'Knopf unten'], talk: ['Knopf unten', 'Knopf unten'], schwalbe: ['Knopf unten', 'Knopf unten'], job: ['Knopf unten', 'Knopf unten'], pause: ['Pause', 'Pause'], phone: ['Handy oben rechts', 'Handy oben rechts'], map: ['Karte antippen', 'Karte antippen'] };
+/** am Bildschirm, wenn gerade kein Knopf dafür da ist (Angebote stehen unten in der Mitte) */
+const FINGER = { fwd: 'Stick ↑', back: 'Stick ↓', left: 'Stick ←', right: 'Stick →', use: 'Knopf unten', talk: 'Knopf unten', phone: 'Handy oben rechts', map: 'Karte antippen' };
 const gross = (s) => s === 'ß' ? s : s?.toUpperCase(), LANG = 380; // ms, ab dann gilt ein Knopf als gehalten
 export class Input {
   constructor(el) {
-    this.el = el; this.keys = new Set(); this.now = new Set(); this.prev = new Set(); this.hit = new Set(); this.virt = new Map(); this.mouse = { dx: 0, dy: 0, wheel: 0, x: 0, y: 0, buttons: 0 }; this.locked = false; this.gamepad = null; this.lastDevice = 'keyboard'; this.finger = false; this.enabled = true; this.typed = [];
+    this.el = el; this.keys = new Set(); this.now = new Set(); this.prev = new Set(); this.hit = new Set(); this.virt = new Map(); this.mouse = { dx: 0, dy: 0, wheel: 0, x: 0, y: 0, buttons: 0 }; this.locked = false; this.gamepad = null; this.lastDevice = 'keyboard'; this.enabled = true; this.typed = [];
     this.stand = 0; this.seit = []; this.kurz = new Set(); this.stumm = new Set(); this.gelernt = {}; this.frei = this.losUm = -1e9;
+    /** Bedienung mit dem Finger: {aktion: „Knopf“}, sonst null. Setzt touch.js */ this.finger = null;
     /** sitzt der Spieler am Steuer? setzt ui.js */ this.faehrt = () => false;
     this.bind = structuredClone(ACTIONS);
     addEventListener('keydown', (e) => { if (e.target?.matches?.('input,textarea,select')) return; if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'AltLeft'].includes(e.code) && !e.metaKey) e.preventDefault(); if (!e.repeat) { this.keys.add(e.code); this.hit.add(e.code); this.typed.push(e.code); } if (e.isTrusted && e.key?.length === 1 && !e.altKey && !e.shiftKey && /^(Key|Sem|Quo|Bra|Com|Per|Sla|Min|Equ|Int)/.test(e.code)) { const n = gross(e.key), alt = this.name(e.code); this.gelernt[e.code] = n; if (alt !== n) this.stand++; } this.lastDevice = 'keyboard'; });
@@ -73,8 +75,8 @@ export class Input {
   }
   /** Name einer Taste, wie er auf der Tastatur steht (auf deutschen liegt Z auf KeyY) */
   name(c) { if (c == null) return '–'; const n = this.gelernt[c] ?? gross(this.plan?.get(c)) ?? NAME[c]; if (n) return n; if ((c === 'KeyY' || c === 'KeyZ') && /^de/i.test(navigator.language ?? 'de')) return c === 'KeyY' ? 'Z' : 'Y'; return c.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num '); }
-  /** Beschriftung für Hinweise am Gerät, das gerade benutzt wird: "F", "Leertaste", am Gamepad "Y", "View halten", am Bildschirm „Gas“ (finger setzt touch.js) */
+  /** Beschriftung für Hinweise am Gerät, das gerade benutzt wird: "F", "Leertaste", am Gamepad "Y", "View halten", am Bildschirm „Gas“ */
   label(a) {
-    const b = this.bind[a]; if (!b) return a; const pad = this.lastDevice === 'gamepad', i = pad ? this.knopf(a) : null; if (i != null) return PAD[i] + (b.lang ? ' halten' : ''); const w = (pad ? STICK : this.finger ? FINGER : null)?.[a]; if (w) return w[+!!this.faehrt()]; if (!b.k?.[0]) return b.m === 0 ? { de: 'Maus links', en: 'Left click' } : { de: 'Maus rechts', en: 'Right click' }; return this.name(b.k[0]);
+    const b = this.bind[a]; if (!b) return a; const pad = this.lastDevice === 'gamepad', i = pad ? this.knopf(a) : null; if (i != null) return PAD[i] + (b.lang ? ' halten' : ''); const w = pad ? STICK[a]?.[+!!this.faehrt()] : this.finger && (this.finger[a] ?? FINGER[a]); if (w) return w; if (!b.k?.[0]) return b.m === 0 ? { de: 'Maus links', en: 'Left click' } : { de: 'Maus rechts', en: 'Right click' }; return this.name(b.k[0]);
   }
 }

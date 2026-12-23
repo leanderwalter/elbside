@@ -4,7 +4,7 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = (u) => u * u * (3 -
 export const LEN = 17.6, BLATT = 3.9; // Achter: Länge, halbe Breite mit Blättern
 /** Mitte des Fahrwassers, von oberhalb des Starts bis hinter das Ziel */
 export const KURS = [[2452, 706], [2395, 676], [2330, 642], [2262, 600], [2195, 558], [2090, 504], [1985, 466], [1895, 442], [1800, 432], [1695, 432], [1595, 443], [1490, 464], [1390, 497], [1290, 540]];
-export const START = 212, ZIEL = 905, RINNE = 14; // RINNE: halbe Breite des Stromstrichs in m
+export const START = 212, ZIEL = 905, RINNE = 12; // RINNE: halbe Breite des Stromstrichs in m
 
 export class Strecke {
   constructor(pts = KURS, step = 2) {
@@ -21,10 +21,11 @@ export class Strecke {
   /** befahrbare Breite aus der Wassertiefe: depth(x,z) -> m */
   ufer(depth, min = .75, max = 60) { const p = {}; for (let i = 0; i < this.n; i++) for (const [arr, dir] of [[this.L, -1], [this.R, 1]]) { let d = 0; for (; d < max; d += 2) { this.at(i * this.step, dir * (d + 2), p); if (depth(p.x, p.z) < min) break; } arr[i] = dir * d; } for (const arr of [this.L, this.R]) { const c = arr.slice(); for (let i = 0; i < this.n; i++) { let m = 1e9; for (let k = -5; k <= 5; k++) m = Math.min(m, Math.abs(c[clamp(i + k, 0, this.n - 1)])); arr[i] = Math.sign(c[i] || (arr === this.L ? -1 : 1)) * m; } } }
   rand(s) { const i = clamp(Math.round(s / this.step), 0, this.n - 1); return [this.L[i], this.R[i]]; }
-  /** Stromstrich: Querlage der schnellsten Strömung. Im Bogen außen (rechts), im Geraden pendelt er. */
-  strich(s) { const [l, r] = this.rand(s); return clamp(13 + 9 * Math.sin(s / 118 + .6) + (s < 420 ? 4 : -2), l * .7, r * .72); }
+  /** Stromstrich: Querlage der schnellsten Strömung. Er pendelt zwischen den Ufern (erst links, dann rechts, am Ziel wieder links).
+   *  Nicht einfach außen im Bogen: Dorthin treibt das Boot von allein, dann wäre Steuern überflüssig. */
+  strich(s) { const [l, r] = this.rand(s); return clamp(-2 + 15 * Math.sin(s / 88 + .9), l * .7, r * .72); }
   /** Strömung in m/s längs: in der Rinne zieht es kräftig, daneben kaum. Wer sie hält, spart auf der Strecke rund fünf Sekunden */
-  strom(s, d) { const e = (d - this.strich(s)) / RINNE; return .5 + 1.2 * Math.exp(-e * e); }
+  strom(s, d) { const e = (d - this.strich(s)) / RINNE; return .4 + 1.45 * Math.exp(-e * e); }
 }
 const TMP = {};
 
@@ -69,11 +70,11 @@ export class Schlag {
 
 /** Gegner mit Charakter. tempo(q) = Faktor je nach Streckenanteil q 0..1.
  *  Gummiband mit Rollen, je [höchstens, ab m, voll bei m]: vorn = so viel lassen sie nach, wenn sie dir davonfahren, hinten = so viel legen sie zu, wenn sie zurückliegen.
- *  Ablass Acht bricht hinten raus ein und bleibt auch für Anfänger erreichbar (platt), die Alten Herren hängen immer am Führenden. wen = Name im Dativ. */
+ *  Ablass Acht geht nach der Hälfte die Puste aus: Liegt er vor dir, wird er langsamer als dein eigenes Reisetempo (platt = Anteil davon), so holt ihn auch ein Anfänger. Die Alten Herren hängen immer am Führenden. wen = Name im Dativ. */
 export const GEGNER = [
-  { id: 'melan', name: 'Die Philologen', wen: 'den Philologen', vorn: [.24, 6, 60], hinten: [.13, 8, 36], d: -21, rate: 33, tempo: () => 1.0, farbe: '#2f6fb0', blatt: '#e9eef2' },
-  { id: 'ablass', name: 'Ablass Acht', wen: 'Tetzlaffs Achter', vorn: [.22, 6, 55], platt: [.4, 2, 26], hinten: [.1, 6, 34], d: 9, rate: 38, tempo: (q) => q < .36 ? 1.085 : q < .52 ? 1.085 - (q - .36) / .16 * .165 : q < .86 ? .92 : .985, farbe: '#23242a', blatt: '#d9ae4a' },
-  { id: 'herren', name: 'Alte Herren 1908', wen: 'den Alten Herren', vorn: [.24, 6, 60], hinten: [.22, 3, 19], d: 23, rate: 27, tempo: (q) => q < .3 ? .93 : q < .7 ? .93 + (q - .3) / .4 * .085 : 1.055, farbe: '#a5322c', blatt: '#f2efe6' },
+  { id: 'melan', name: 'Die Philologen', wen: 'den Philologen', vorn: [.26, 6, 48], hinten: [.13, 8, 36], d: -21, rate: 33, tempo: () => 1.0, farbe: '#2f6fb0', blatt: '#e9eef2' },
+  { id: 'ablass', name: 'Ablass Acht', wen: 'Tetzlaffs Achter', vorn: [.24, 6, 45], platt: .87, hinten: [.1, 6, 34], d: 9, rate: 38, tempo: (q) => q < .36 ? 1.085 : q < .52 ? 1.085 - (q - .36) / .16 * .165 : q < .86 ? .92 : .985, farbe: '#23242a', blatt: '#d9ae4a' },
+  { id: 'herren', name: 'Alte Herren 1908', wen: 'den Alten Herren', vorn: [.26, 6, 48], hinten: [.22, 3, 19], d: 23, rate: 27, tempo: (q) => q < .3 ? .93 : q < .7 ? .93 + (q - .3) / .4 * .085 : 1.055, farbe: '#a5322c', blatt: '#f2efe6' },
 ];
 const ANGRIFF = 1.03;
 export const BASIS = 6.95; // m/s durchs Wasser: Reisetempo eines Gegners bei Faktor 1
@@ -96,7 +97,7 @@ export class Regatta {
     const F = this.los ? S.step(dt, ein.held, ein.pressed, ein.released) : 0; for (const e of S.ev) { if (e.k === 'heben') I.v += e.schub; if (e.k === 'krebs') { I.v *= .74; I.vRoll += 1.6; } this.ev.push(e); } S.ev.length = 0;
     I.ruder += clamp(ein.x - I.ruder, -dt * 3.2, dt * 3.2); this.#wellen(dt); S.kabbel = I.kabbel;
     const [l, r] = st.rand(I.s), ueber = Math.max(0, l + 3 - I.d, I.d - r + 3); I.grund = clamp(ueber / 5, 0, 1);
-    let c = .0232 * (1 - .012 * S.schwung) * (1 + .3 * Math.abs(I.ruder) ** 1.5) * (1 - .22 * I.welle) * (1 + .1 * I.kabbel) + I.grund * .06; if (S.wartet > .1) c += .008; if (S.phase === 'krebs') c += .03;
+    let c = .0232 * (1 - .012 * S.schwung) * (1 + .2 * Math.abs(I.ruder) ** 1.5) * (1 - .22 * I.welle) * (1 + .1 * I.kabbel) + I.grund * .06; if (S.wartet > .1) c += .008; if (S.phase === 'krebs') c += .03;
     I.v = Math.max(0, I.v + (F - c * I.v * I.v) * dt); I.F = F;
     const p = st.at(I.s, 0, this._p ??= {}), dh = angle(p.h - I.h), soll = -I.ruder * .15 * clamp(I.v / 5, .25, 1.15) + dh * .1; I.w += (soll - I.w) * Math.min(1, dt * 2.2);
     if (I.grund) I.w += clamp(angle(p.h + (I.d > 0 ? .25 : -.25) - I.h), -.5, .5) * dt * 2 * I.grund; // Ufer schiebt zurück
@@ -111,7 +112,8 @@ export class Regatta {
   }
   #gegner(o, dt) {
     const I = this.ich, st = this.st, q = (this.bug(o) - START) / (ZIEL - START), sprint = q > .8; if (!this.los) { o.vs = 0; return; }
-    let ziel = BASIS * o.tempo(clamp(q, 0, 1)) * o.form; const vor = o.s - I.s, zug = ([m, a, b], x) => m * clamp((x - a) / (b - a), 0, 1); ziel *= vor > 0 ? 1 - zug(o.platt && q > .5 && q < .97 ? o.platt : o.vorn, vor) : 1 + zug(o.hinten, -vor); // Gummiband: es soll eng bleiben
+    let ziel = BASIS * o.tempo(clamp(q, 0, 1)) * o.form; const vor = o.s - I.s, zug = ([m, a, b], x) => m * clamp((x - a) / (b - a), 0, 1); ziel *= vor > 0 ? 1 - zug(o.vorn, vor) : 1 + zug(o.hinten, -vor); // Gummiband: es soll eng bleiben
+    if (o.platt && q > .48 && vor > -7 && I.ziel == null) ziel = Math.min(ziel, Math.max(3.4, I.vm * o.platt - .55 - .5 * st.strom(o.s, o.d)));
     // Schlussangriff der Alten Herren: Sie ziehen neben dich und halten dort dein Reisetempo plus etwas. Wer noch Puste für einen Zehner hat, ist schneller.
     if (o.id === 'herren' && !o.angriff && I.ziel == null && this.bug(I) > ZIEL - 175 && vor < 2 && vor > -30) { o.angriff = Math.max(6, I.vm) * ANGRIFF; this.ev.push({ k: 'angriff', b: o }); }
     if (o.angriff && I.ziel == null) ziel = Math.min(BASIS * 1.3, (vor < -2 ? o.angriff + clamp(-vor * .09, 0, .9) : o.angriff) - .55 - .5 * st.strom(o.s, o.d)) * (vor > 2 ? .95 : 1);
@@ -120,9 +122,9 @@ export class Regatta {
     const T = 60 / o.R, D = .8 * Math.pow(32 / o.R, .62); o.ph += dt; if (o.ph > T) { o.ph -= T; o.n = (o.n ?? 0) + 1; } o.zug = o.ph < D; o.a = o.zug ? o.ph / D : Math.pow(1 - (o.ph - D) / (T - D), 1.55);
     const F = .0232 * ziel * ziel * (T / D) * (o.zug ? Math.pow(Math.sin(Math.PI * (.1 + o.a * .84)), .8) * 1.22 : 0) * (o.bremse > 0 ? .3 : 1); o.v = Math.max(0, o.v + (F - .0232 * o.v * o.v) * dt); o.bremse = Math.max(0, (o.bremse ?? 0) - dt); if (this.t < 6) o.v = Math.min(o.v, 1 + this.t * 1.15);
     // Spur wählen
-    o.denk -= dt; if (o.denk <= 0) { o.denk = 1.2 + this.rnd() * 1.4; const [l, r] = st.rand(o.s + 25); let z = o.d;
-      if (o.id === 'melan') z = lerp(o.zd, -14, .5); else if (o.id === 'ablass') z = vor > 8 && vor < 45 && q > .12 ? lerp(o.d, I.d, .75) : st.strich(o.s + 30); else z = vor < -4 && vor > -45 ? I.d + (o.d > I.d ? 7 : -7) : vor >= -4 && vor < 24 ? o.d : st.strich(o.s + 30) + 3;
-      for (const b of this.boote) if (b !== o && Math.abs(b.s - o.s) < LEN + 6 && Math.abs(b.d - z) < BLATT * 2 + 3) z = b.d + (o.d >= b.d ? 1 : -1) * (BLATT * 2 + 4);
+    o.denk -= dt; if (o.denk <= 0) { o.denk = (Math.abs(vor) < LEN + 8 ? .45 : 1.2) + this.rnd() * .9; const [l, r] = st.rand(o.s + 25); let z = o.d;
+      if (o.id === 'melan') z = lerp(o.zd, -14, .5); else if (o.id === 'ablass') z = vor > 8 && vor < 45 && q > .12 ? lerp(o.d, I.d, .75) : st.strich(o.s + 30); else z = vor < -4 && vor > -45 ? I.d + (o.d > I.d ? 11 : -11) : vor >= -4 && vor < 24 ? o.d : st.strich(o.s + 30) + 3;
+      for (const b of this.boote) if (b !== o && Math.abs(b.s - o.s) < LEN + 6 && Math.abs(b.d - z) < BLATT * 2 + 4) z = b.d + (o.d >= b.d ? 1 : -1) * (BLATT * 2 + 5);
       for (const h of this.hind) if (h.s > o.s && h.s - o.s < 75 && Math.abs(h.d - z) < h.r + 6) z = h.d + (z >= h.d ? 1 : -1) * (h.r + 7);
       o.zd = clamp(z, l + 6, r - 6); }
     const vd = clamp((o.zd - o.d) * .35, -1.15, 1.15); o.dv += (vd - o.dv) * Math.min(1, dt * 1.2); o.quer = (o.quer ?? 0) * Math.exp(-dt * 1.6); o.vs = o.v + .5 * st.strom(o.s, o.d) + .55; o.s += o.vs * dt; o.d += (o.dv + o.quer) * dt * clamp(o.v / 4, 0, 1);

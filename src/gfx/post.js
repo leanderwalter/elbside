@@ -58,9 +58,9 @@ export class Nachbearbeitung {
   }
   render(real) {
     const { ctx, sky } = this, { renderer: r, scene, camera: c } = ctx; r.info.reset(); sky.vorBild(ctx); if (ctx.settings.quality === 'auto' && !ctx.query.has('test')) this._regeln(real);
-    if (ctx.quality === 0) { r.setRenderTarget(null); r.render(scene, c); return; }
+    if (ctx.quality === 0) { r.setRenderTarget(null); this._szene(r, scene, c); return; }
     r.getDrawingBufferSize(v); const w = Math.max(2, Math.round(v.x * this.scale)), h = Math.max(2, Math.round(v.y * this.scale)); this._groesse(w, h);
-    r.setRenderTarget(this.rt); r.clear(); r.render(scene, c); const e = this.mE.uniforms, S = this.stufen;
+    r.setRenderTarget(this.rt); r.clear(); this._szene(r, scene, c); const e = this.mE.uniforms, S = this.stufen;
     // Leuchten: 1/4 .. 1/64 hinunter, wieder hinauf
     let u = this.mH.uniforms, q = this.rt; for (let i = 0; i < 5; i++) { u.t.value = q.texture; u.erst.value = i ? 0 : 1; u.px.value.set(1 / q.width, 1 / q.height).multiplyScalar(i ? .5 : 1); blit(r, this.mH, S[i]); q = S[i]; }
     u = this.mU.uniforms; for (let i = 3; i >= 0; i--) { u.t.value = q.texture; u.u.value = S[i].texture; u.px.value.set(1 / q.width, 1 / q.height); u.m.value = .62; blit(r, this.mU, this.auf[i]); q = this.auf[i]; }
@@ -69,6 +69,8 @@ export class Nachbearbeitung {
     if (this.ao) { const a = this.mA.uniforms, p = c.projectionMatrix.elements; a.t.value = this.rt.depthTexture; a.p.value.set(1 / p[0], 1 / p[5], 0, 0); a.nf.value.set(c.near, c.far); a.px.value.set(2 / w, 2 / h); blit(r, this.mA, this.ao); e.tA.value = this.ao.texture; e.pa.value.set(2 / w, 2 / h); }
     e.t.value = this.rt.texture; e.tB.value = q.texture; e.tS.value = this.st.texture; e.px.value.set(1 / w, 1 / h); e.o.value.set(.055 + .075 * sky.night, st, w < v.x ? .55 : .16, this.ao ? .85 : 0); e.toneMappingExposure.value = r.toneMappingExposure; blit(r, this.mE, null); r.setRenderTarget(null);
   }
+  /** Spielszene zeichnen, ohne das, was Häuser verdecken (gfx/sicht.js) */
+  _szene(r, scene, c) { const s = this.ctx.sicht; s.offen = true; try { r.render(scene, c); } finally { s.offen = false; } }
   /** Bildmaßstab nach Bildrate */
   _regeln(real) {
     if (document.hidden || this.warte > 0) { this.warte -= real; this.zeit = this.bilder = 0; return; } this.zeit += real; this.bilder++; if (this.zeit < 2) return;

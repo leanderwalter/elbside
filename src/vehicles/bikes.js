@@ -367,7 +367,7 @@ export class Gefaehrt extends Vehicle {
     const { ctx, dienst } = this; if (this.driver === 'player') { const pl = ctx.player; pl.exit?.(true); if (pl.vehicle === this) return; pl.launch?.(w.vx, w.vy, w.vz); pl.ragdoll?.(w.t); ctx.cam?.shake?.(klemm(w.k * .06, .2, .8)); dienst.spaeter(w.t + .35, () => { if (ctx.player.vehicle || ctx.player.mode !== 'foot') return; ctx.audio.play('laugh', { pos: ctx.player.pos, vol: .6 }); ctx.player.person?.play?.('laugh', { once: true }); ctx.player.person?.say?.(aus(w.nass ? NASS : this.lacher ?? LACHER), 2.6); }); }
     else if (this.driver) { const p = this.rider; this.rider = null; this.eigen = false; this.driver = null; this.alt = null; if (p) dienst.wirf(this, p, w.vx, w.vy, w.vz); }
   }
-  dispose() { if (this.removed) return; this.setFahrer(null); this.dienst.alle.delete(this); this.motorTon?.stop?.(); this.motorTon = null; this.lack?.dispose(); super.dispose(); }
+  dispose() { if (this.removed) return; this.setFahrer(null); this.dienst.alle.delete(this); this.motorTon?.stop?.(); this.motorTon = null; super.dispose(); } // der Lack bleibt der Speicherbereinigung überlassen: dispose() gäbe mit dem letzten Rad auch das Grafikprogramm frei, das nächste ruckelte dann
 }
 
 // ---------------------------------------------------------------- Zweirad

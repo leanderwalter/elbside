@@ -1,9 +1,9 @@
-// "Folgen Sie dem Schirm!": Schlangenspiel mit Touristen in der echten Altstadt. Jedes Foto bringt eine Busladung, geschnitten wird von Radlern, Blaskapelle und dir selbst.
+// "Folgen Sie dem Schirm!": Schlangenspiel mit Touristen in der echten Altstadt. Jedes Foto bringt eine Busladung, geschnitten wird von Radlern, Blaskapelle und dir selbst. Wer im Bus sitzt, ist sicher, zum Schluss zählt das Einsteigen doppelt.
 import * as THREE from 'three';
-import { Schar, Zeichen, Raster, figur, badge, bodenring, decal, tint, join, zu, SKIN, HAIR } from '../lib/reisegruppe-figuren.js';
-import { baueBus, baueSchirm, baueEiswagen, baueRad, polaroid, CSS } from '../lib/reisegruppe-bau.js';
+import { Schar, Zeichen, Raster, figur, badge, bodenring, decal, tint, join, zu, durchblick, SKIN, HAIR } from '../lib/reisegruppe-figuren.js';
+import { baueBus, baueSchirm, baueEiswagen, baueRad, polaroid, probefotos, hindernisse, CSS } from '../lib/reisegruppe-bau.js';
 
-const DAUER = 100, BOX = [-224, -162, 208, 134], MAX = 236, SCHRITT = .25, CAP = 2400, ABSTAND = 1.3, VORNE = 2.1, START = { x: -41, z: 5, h: -Math.PI / 2 };
+const DAUER = 100, BOX = [-224, -162, 208, 134], MAX = 236, SCHRITT = .25, CAP = 2400, ABSTAND = 1.3, VORNE = 2.1, START = { x: -41, z: 5, h: -Math.PI / 2 }, BUS = { x: -43.4, z: -5.6, r: 6, tx: -48, tz: -8.5 }, FINALE = 22, RUF = 30; // BUS: Einstiegskreis und Tür; FINALE: ab so vielen Restsekunden zählt der Bus doppelt; RUF: Reichweite des Pfiffs
 // Fotomotive: Kreismitte (x, z), Blickziel fürs Polaroid (tx, ty, tz)
 const ORTE = [
   { id: 'rathaus', name: 'Altes Rathaus', x: -4, z: -15, tx: -2, ty: 9, tz: -35, text: '1524 war Sintflut angesagt. Der Bürgermeister ging mit Bier auf den Dachboden.' },
@@ -31,26 +31,31 @@ const GRUPPEN = [
   { n: 'Fotokurs der Volkshochschule', c: ['#7a55b0', '#8d6ac2'], hut: 'kappe', hc: '#7a55b0', p: .5, kam: 1, eis: .5 },
   { n: 'Shantychor Aken', c: ['#27405f', '#eef1f3'], hut: 'kappe', hc: '#eef1f3', p: .9, eis: 1 },
 ];
-const ZIELFARBE = ['#ffd23f', '#57d4ff', '#ff8ad0'], EIS = [[15, 14], [100, 45], [-128, 2], [92, -66], [-120, -44]];
+const ZIELFARBE = ['#ffd23f', '#57d4ff', '#9be84f'], EIS = [[15, 14], [100, 45], [-128, 2], [92, -66], [-120, -44]];
 const WITZ = {
   rad: ['Klingeling! Gruppe geteilt.', 'Der Radweg war hier. Sagt der Radler.', 'Radfahrer 1, Reisegruppe 0.', '„Gibt’s hier Rücksicht?“ – „Nur mit Termin.“'],
   selbst: ['Die Gruppe hat sich selbst überholt.', 'Knoten! Wer hat den Knoten gemacht?', 'Vorne grüßt hinten. Hinten geht nach Hause.'],
   band: ['Der Rest tanzt jetzt der Kapelle hinterher.', 'Die Tuba war überzeugender als du.', 'Polonaise! Leider ohne dich.'],
   eis: ['Eispause. Unabgesprochen.', 'Zwei Kugeln Schoko, null Disziplin.', '„Nur ganz kurz!“ Sie lügen.'],
 };
+/** Ring in Striche zerlegen: gestrichelt heißt Falle, durchgezogen heißt Ziel */
+const strich = (geo, an = 2, aus = 2) => { const I = geo.index.array, o = []; for (let i = 0; i < I.length; i += 6) if (i / 6 % (an + aus) < an) o.push(...I.subarray(i, i + 6)); geo.setIndex(o); return geo; };
 const pick = (g, a) => a[Math.min(a.length - 1, g.rnd() * a.length | 0)], hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
 const O1 = { x: 0, y: 0, z: 0, dx: 0, dz: 0 }, P2 = { x: 0, y: 0, z: 0, h: 0 }, P1 = new THREE.Vector3(), M1 = new THREE.Matrix4(), C1 = new THREE.Color();
 
 export default {
-  id: 'reisegruppe', cat: 'stadt', name: { de: 'Folgen Sie dem Schirm!' }, desc: { de: 'Der Bus steht im Halteverbot, du hast 100 Sekunden Altstadt. Jedes Foto bringt neue Leute. Gezählt wird, wer bei der Abfahrt noch hinter dir läuft.' },
-  how: [{ keys: 'WASD', de: 'Richtung vorgeben, gelaufen wird von allein' }, { keys: 'Leertaste', de: 'Schirm hoch und pfeifen: Radler halten an, Verlorene kommen zurück' }, { keys: 'Shift', de: 'Rennen, solange die Puste reicht' }, { keys: 'Kreise', de: 'Drinbleiben, bis es klickt. Nicht durch die eigene Gruppe laufen!' }],
+  id: 'reisegruppe', cat: 'stadt', name: { de: 'Folgen Sie dem Schirm!' }, desc: { de: 'Der Bus steht im Halteverbot, du hast 100 Sekunden Altstadt. Jedes Foto bringt neue Leute. Wer einsteigt, ist sicher. Wer in den letzten 20 Sekunden einsteigt, zählt doppelt.' },
+  how: [{ keys: 'WASD', de: 'Richtung vorgeben, gelaufen wird von allein' }, { keys: 'Leertaste', de: 'Pfeifen: Radler halten an, Verlorene kommen zurück' }, { keys: 'Shift', de: 'Rennen, solange die Puste reicht' }, { keys: 'Kreise', de: 'Drinbleiben, bis es klickt. Nicht durch die eigene Gruppe laufen!' }, { keys: 'Eiswagen', de: 'Großer Bogen! Wer Eis sieht, ist weg' }, { keys: 'Bus', de: 'Hinlaufen, und alle steigen ein. Früh sicher, spät doppelt' }],
   place: { x: START.x, z: START.z, heading: START.h }, radius: 3, hour: 11, weather: 'clear',
-  score: { unit: { de: 'Touristen' }, label: { de: 'Gruppe' }, better: 'high', medals: [45, 75, 95] },
+  score: { unit: { de: 'Punkte' }, label: { de: 'Gruppe' }, better: 'high', medals: [45, 75, 95] },
 
   async load(g) {
-    const { ctx, world } = g, s = g.s; ctx.player.setVisible?.(false); s.fov = ctx.camera.fov;
-    s.R = new Raster(world, ...BOX, 2, .75);
+    const { ctx, world } = g, s = g.s; ctx.player.setVisible?.(false); s.fov = ctx.camera.fov; if (!ctx.query.has('test')) g.seed = (g.seed ^ Date.now()) >>> 0; // jede Tour anders, nur im Test gleich
+    // Haltestelle freiräumen, Bus hinstellen, dann erst die Wege rechnen
+    const weg = ctx.furniture?.frei?.([{ x: BUS.x, z: BUS.z, r: BUS.r - .4 }, { x: -49.5, z: -11.5, r: 2.8 }]); if (typeof weg === 'function') g.off.push(weg);
+    const bus = baueBus(); bus.position.set(-49.5, world.height(-49.5, -9), -9); bus.rotation.y = .03; g.add(bus); s.bus = bus; g.collider({ type: 'box', x: -49.5, z: -9, w: 2.7, d: 12.2, rot: .03, y1: bus.position.y + 3.4 });
+    const fertig = await hindernisse(ctx, BOX), wagen = EIS.map(([x, z]) => world.collideCircle(x, z, 1.4, world.height(x, z))); s.R = new Raster(world, ...BOX, 2, .75); fertig(); for (let j = 0; j < s.R.h; j++) for (let i = 0; i < s.R.w; i++) { const k = j * s.R.w + i, p = s.R.pos(k); for (const { x, z } of wagen) { const d = hyp(p.x - x, p.z - z); if (d < 2) s.R.free[k] = 0; else if (d < 8.4) s.R.clear[k] = Math.min(s.R.clear[k], 0); } } // Wege machen einen Bogen um das Eis
     s.orte = ORTE.map((o) => { const k = s.R.snap(o.x, o.z), p = k < 0 ? o : s.R.pos(k), f = s.R.field(p.x, p.z); return { ...o, x: p.x, z: p.z, f, y: world.height(p.x, p.z) }; }).filter((o) => s.R.dist(o.f, START.x, START.z) < 900);
     // Wege für Radler: jedes Straßenende mit jedem
     const enden = [[-216, -2], [-216, -40], [-76, -152], [70, -140], [200, -88], [200, 80], [200, 46], [-68, 126]].map(([x, z]) => ({ x, z, f: s.R.field(x, z, 3) })); s.wege = [];
@@ -58,12 +63,12 @@ export default {
     s.loop = []; const eck = [[-30, 21], [95, 41], [148, 42], [122, -10], [100, -68], [30, -66], [-56, -50], [-54, 6]]; for (let i = 0; i < eck.length; i++) { const [x, z] = eck[i], [a, b] = eck[(i + 1) % eck.length]; s.loop.push(...s.R.way(s.R.field(a, b, 3), x, z, 1).slice(0, -1)); }
     for (const p of [...s.loop, ...s.wege.flat()]) p.y = world.height(p.x, p.z);
     s.schar = new Schar(MAX, { use: ['sonnenhut', 'kappe', 'kapuze', 'bag', 'eis', 'kamera'], xray: true }); g.add(s.schar.group); s.trupp = new Schar(14, { use: ['kappe', 'tuba', 'trompete', 'trommel'], xray: true }); g.add(s.trupp.group);
-    s.zeichen = new Zeichen(90, { frage: (c) => badge(c, '#e8a317', '#fff', '?'), note: (c) => badge(c, '#8a4fd0', '#fff', '♪'), eis: (c) => { badge(c, '#ff8fb5', '#fff', ''); c.fillStyle = '#e8b06a'; c.beginPath(); c.moveTo(22, 32); c.lineTo(42, 32); c.lineTo(32, 54); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(32, 25, 11, 0, 7); c.fill(); }, stop: (c) => badge(c, '#d6322b', '#fff', '!') }); g.add(s.zeichen.group);
-    s.guide = { ...START, y: g.y(START.x, START.z), v: 0, stun: 0, p: g.person({ seed: 1, outfit: 'alltag' }) }; s.schirm = baueSchirm(); g.add(s.schirm);
-    // Bus im Halteverbot, Bolle mit Block, Eiswagen, Absperrungen
-    const bus = baueBus(); bus.position.set(-49.5, world.height(-49.5, -9), -9); bus.rotation.y = .03; g.add(bus); s.bus = bus; g.collider({ type: 'box', x: -49.5, z: -9, w: 2.7, d: 12.2, rot: .03, y1: bus.position.y + 3.4 });
-    s.bolle = g.person({ seed: 66, outfit: 'polizei' }); s.bolle.object3d.position.set(-46.4, world.height(-46.4, -3), -3); s.bolle.object3d.rotation.y = -2.2; s.bolle.play('idle');
-    s.eis = EIS.map(([x, z]) => { const k = s.R.snap(x, z), p = s.R.pos(k), y = world.height(p.x, p.z), m = baueEiswagen(); m.position.set(p.x, y, p.z); g.add(m); g.collider({ type: 'circle', x: p.x, z: p.z, r: 1.1, y1: y + 2 }); const r = new THREE.Mesh(bodenring((a, b) => world.height(a, b), p.x, p.z, 6.7, 7, 48), s.eisMat ??= decal('#ff9cc0', .55)); g.add(r); return { ...p, y, m, warte: 0, sag: 0 }; });
+    s.zeichen = new Zeichen(90, { frage: (c) => badge(c, '#e8a317', '#fff', '?'), note: (c) => badge(c, '#8a4fd0', '#fff', '♪'), eis: (c) => { badge(c, '#ff8fb5', '#fff', ''); c.fillStyle = '#e8b06a'; c.beginPath(); c.moveTo(22, 32); c.lineTo(42, 32); c.lineTo(32, 54); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(32, 25, 11, 0, 7); c.fill(); }, stop: (c) => badge(c, '#d6322b', '#fff', '!'), eisweg: (c) => { badge(c, '#fff', '#fff', ''); c.fillStyle = '#d99a55'; c.beginPath(); c.moveTo(23, 33); c.lineTo(41, 33); c.lineTo(32, 53); c.fill(); c.fillStyle = '#ff8fb5'; c.beginPath(); c.arc(32, 25, 10.5, 0, 7); c.fill(); c.strokeStyle = '#d6322b'; c.lineWidth = 7; c.beginPath(); c.arc(32, 32, 27, 0, 7); c.moveTo(13, 13); c.lineTo(51, 51); c.stroke(); } }); g.add(s.zeichen.group);
+    s.guide = { ...START, y: g.y(START.x, START.z), v: 0, stun: 0, p: g.person({ seed: 1, outfit: 'alltag' }) }; s.schirm = baueSchirm(); g.add(s.schirm); s.schirmX = new THREE.Mesh(s.schirm.geometry, durchblick(.92, { vertexColors: true })); s.schirmX.renderOrder = 52; s.schirm.add(s.schirmX);
+    // Bolle mit Block hinterm Bus, Einstiegskreis, Eiswagen, Absperrungen
+    s.bolle = g.person({ seed: 66, outfit: 'polizei' }); s.bolle.object3d.position.set(-49.3, world.height(-49.3, -1.6), -1.6); s.bolle.object3d.rotation.y = .1;
+    { const y = (x, z) => world.height(x, z), ring = new THREE.Mesh(bodenring(y, BUS.x, BUS.z, BUS.r - .35, BUS.r, 60, .13), decal('#f3ead6', .75)), voll = new THREE.Mesh(bodenring(y, BUS.x, BUS.z, BUS.r - 1.8, BUS.r, 60, .15), decal('#ffd23f', .9)); voll.geometry.setDrawRange(0, 0); ring.renderOrder = voll.renderOrder = 4; ring.visible = voll.visible = false; g.add(ring); g.add(voll); s.halt = { ring, voll, p: 0, f: s.R.field(BUS.x, BUS.z) }; } s.bolle.play('idle');
+    s.eis = wagen.map(({ x, z }) => { const p = { x, z }, y = world.height(p.x, p.z), m = baueEiswagen(); m.position.set(p.x, y, p.z); g.add(m); g.collider({ type: 'circle', x: p.x, z: p.z, r: 1.1, y1: y + 2 }); const r = new THREE.Mesh(strich(bodenring((a, b) => world.height(a, b), p.x, p.z, 6.6, 7, 64)), s.eisMat ??= decal('#ff5f7e', .8)); g.add(r); return { ...p, y, m, warte: 0, sag: 0 }; });
     s.rad = new THREE.InstancedMesh(baueRad(), s.schar.mat, 4); s.rad.frustumCulled = false; s.rad.castShadow = true; s.rad.instanceMatrix.array.fill(0); g.add(s.rad);
     const zaun = [], brett = (x, z, q) => { const y = world.height(x, z); zaun.push(tint(new THREE.BoxGeometry(q ? .08 : 1.9, .26, q ? 1.9 : .08), '#d8352c', [x, y + .95, z]), tint(new THREE.BoxGeometry(q ? .09 : .5, .26, q ? .5 : .09), '#ffffff', [x, y + .95, z]), tint(new THREE.BoxGeometry(q ? .5 : .08, .9, q ? .08 : .5), '#ffffff', [x, y + .45, z])); };
     for (let x = BOX[0] + 3; x < BOX[2]; x += 2) for (const z of [BOX[1] + 1, BOX[3] - 1]) if (s.R.free[s.R.cell(x, z < 0 ? z + 2 : z - 2)]) brett(x, z, 0); for (let z = BOX[1] + 3; z < BOX[3]; z += 2) for (const x of [BOX[0] + 1, BOX[2] - 1]) if (s.R.free[s.R.cell(x < 0 ? x + 2 : x - 2, z)]) brett(x, z, 1);
@@ -71,16 +76,19 @@ export default {
     // Pfeile am Boden: Wegweiser und Radlerwarnung
     const pf = new THREE.BufferGeometry(); pf.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -.55, .5, 0, .1, .5, 0, .5, 0, 0, -.15, -.5, 0, .5, -.5, 0, .1], 3)); pf.setIndex([0, 3, 1, 1, 3, 2, 0, 5, 3, 5, 4, 3]); s.pfeilMat = decal('#ffffff', .85); s.pfeil = new THREE.InstancedMesh(pf, s.pfeilMat, 170); s.pfeil.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(510), 3); s.pfeil.frustumCulled = false; s.pfeil.renderOrder = 3; s.pfeil.count = 0; g.add(s.pfeil);
     s.welle = new THREE.Mesh(new THREE.RingGeometry(.94, 1, 72).rotateX(-Math.PI / 2), decal('#fff7cf', .9)); s.welle.visible = false; g.add(s.welle);
-    s.ui = g.html(`<style>${CSS}</style><div class="rg-pfeile"></div><div class="rg-pop"></div><div class="rg-fotos"></div><div class="rg-blitz"></div><div class="rg-balken"><div class="rg-b" data-k="puste"><i></i><span>Puste <kbd>Shift</kbd></span></div><div class="rg-b" data-k="pfiff"><i></i><span>Pfiff <kbd>${ctx.t(ctx.input.label('jump'))}</kbd></span></div></div>`); s.el = Object.fromEntries(['pfeile', 'pop', 'fotos', 'blitz'].map((k) => [k, s.ui.querySelector('.rg-' + k)])); s.balken = Object.fromEntries([...s.ui.querySelectorAll('.rg-b')].map((b) => [b.dataset.k, b])); s.tags = [];
+    s.ui = g.html(`<style>${CSS}</style><div class="rg-pfeile"></div><div class="rg-pop"></div><div class="rg-oben"></div><div class="rg-fotos"></div><div class="rg-blitz"></div><div class="rg-balken"><div class="rg-b" data-k="puste"><i></i><span>Puste <kbd></kbd></span></div><div class="rg-b" data-k="pfiff"><i></i><span>Pfiff <kbd></kbd></span></div></div>`); s.el = Object.fromEntries(['pfeile', 'pop', 'fotos', 'blitz', 'oben'].map((k) => [k, s.ui.querySelector('.rg-' + k)])); s.balken = Object.fromEntries([...s.ui.querySelectorAll('.rg-b')].map((b) => [b.dataset.k, b])); s.tags = [];
     toene(ctx); this.reset(g); this.kamera(g); this.zeichne(g, 0);
+    const nah = s.ziele.filter(Boolean).map((z) => z.o); await probefotos(g, s, probefotos.lief ? nah : [...nah, ...s.orte.filter((o) => !nah.includes(o))]); probefotos.lief = true;
   },
 
   reset(g) {
-    const s = g.s, G = s.guide; Object.assign(s, { t: 0, D: 0, k: 0, tr: new Float32Array(CAP * 3), leute: [], kette: [], ziele: [], fotos: 0, serie: 0, letztes: -99, puste: 1, leer: false, pfiff: 1, schutz: 0, wr: 0, radler: [], radT: 9, band: null, schnitte: 0, art: { rad: 0, selbst: 0, band: 0 }, verloren: 0, langsam: 0, ende: null, frei: Array.from({ length: MAX }, (_, i) => MAX - 1 - i), zoom: 0, hopp: 0, max: 0, dran: 1, cam: null, hup: false });
+    const s = g.s, G = s.guide; Object.assign(s, { t: 0, D: 0, k: 0, tr: new Float32Array(CAP * 3), leute: [], kette: [], ziele: [], fotos: 0, serie: 0, letztes: -99, puste: 1, leer: false, pfiff: 1, schutz: 0, wr: 0, radler: [], radT: 9, band: null, schnitte: 0, art: { rad: 0, selbst: 0, band: 0 }, verloren: 0, langsam: 0, ende: null, frei: Array.from({ length: MAX }, (_, i) => MAX - 1 - i), zoom: 0, hopp: 0, max: 0, dran: 1, cam: null, hup: false, sek: 0, knot: 0, dritte: false, punkte: 0, drin: 0, imBus: 0, letzterAufruf: false, busAuf: false, obenBis: 0, knapp: 0, wackel: 0 }); Object.assign(s.halt, { p: 0 }); s.halt.ring.visible = s.halt.voll.visible = false; Object.assign(G, { x: START.x, z: START.z, y: g.y(START.x, START.z), v: 0, stun: 0 });
     for (let i = 0; i < MAX; i++) s.schar.hide(i); for (let i = 0; i < 14; i++) s.trupp.hide(i);
-    const n = 200; for (let k = 0; k <= n; k++) { const d = (n - k) * SCHRITT; this.spur(s, k, START.x + Math.sin(START.h) * Math.min(d, 6), G.y, START.z + Math.cos(START.h) * Math.min(d, 6) + (d > 6 ? d - 6 : 0) * .6); } s.k = n; s.D = n * SCHRITT;
-    const gr = GRUPPEN[0]; for (let i = 0; i < 6; i++) { const l = this.neu(g, gr, G.x, G.z); if (!l) break; l.st = 'in'; s.kette.push(l); l.lag = VORNE + (i >> 1) * ABSTAND; l.sd = i & 1 ? 1 : -1; } g.points = s.kette.length;
     this.ziel(g, 0, 45, 130); this.ziel(g, 1, 90, 230);
+    // losgelaufen wird schon entlang der ersten Pfeilspur, nicht gegen die Marktbuden
+    const w = s.ziele[0] ? s.R.way(s.ziele[0].o.f, G.x, G.z, 2, 40) : [], q = w[Math.min(5, w.length - 1)]; G.h = q && hyp(q.x - G.x, q.z - G.z) > 1 ? Math.atan2(-(q.x - G.x), -(q.z - G.z)) : START.h;
+    const n = 200; for (let k = 0; k <= n; k++) { const d = (n - k) * SCHRITT; this.spur(s, k, START.x + Math.sin(G.h) * Math.min(d, 6), G.y, START.z + Math.cos(G.h) * Math.min(d, 6) + (d > 6 ? d - 6 : 0) * .6); } s.k = n; s.D = n * SCHRITT;
+    const gr = GRUPPEN[0]; for (let i = 0; i < 6; i++) { const l = this.neu(g, gr, G.x, G.z); if (!l) break; l.st = 'in'; s.kette.push(l); l.lag = VORNE + (i >> 1) * ABSTAND; l.sd = i & 1 ? 1 : -1; } g.points = s.kette.length;
   },
   spur(s, k, x, y, z) { const i = k % CAP * 3; s.tr[i] = x; s.tr[i + 1] = y; s.tr[i + 2] = z; },
   /** Punkt auf der Spur bei Strecke d */
@@ -98,29 +106,30 @@ export default {
     let q = frei.filter((q) => q.d >= a && q.d <= b); if (!q.length) q = frei.sort((u, v) => Math.abs(u.d - (a + b) / 2) - Math.abs(v.d - (a + b) / 2)).slice(0, 2); const { o, d } = pick(g, q), gr = GRUPPEN[1 + s.dran++ % (GRUPPEN.length - 1)], n = Math.min(clamp(Math.round(4 + d / 24 + s.fotos * .25), 5, 16), Math.max(1, s.frei.length - 8)), leute = [];
     for (let i = 0; i < n; i++) { const r = .75 * Math.sqrt(i + .4), w = i * 2.4, c = g.world.collideCircle(o.x + Math.cos(w) * r, o.z + Math.sin(w) * r, .4, o.y); const l = this.neu(g, gr, c.x, c.z); if (l) { leute.push(l); l.ziel = o; } }
     const m = decal(ZIELFARBE[slot], .95), y = (x, z) => g.world.height(x, z), ring = new THREE.Mesh(bodenring(y, o.x, o.z, 6.6, 7.1, 60, .14), decal(ZIELFARBE[slot], .5)), voll = new THREE.Mesh(bodenring(y, o.x, o.z, 5.2, 7.1, 60, .16), m); voll.geometry.setDrawRange(0, 0); ring.renderOrder = voll.renderOrder = 4; g.add(ring); g.add(voll);
-    s.ziele[slot] = { o, gr, n: leute.length, leute, ring, voll, p: 0, slot, neu: 1 }; g.marker('z' + slot, { x: o.x, y: o.y + 3, z: o.z, label: { de: o.name }, color: ZIELFARBE[slot], edge: false }); g.ctx.ui.markers?.get?.('mg:z' + slot)?.e?.classList.add('rg-ziel');
+    s.ziele[slot] = { o, gr, n: leute.length, leute, ring, voll, p: 0, slot, neu: 1 }; g.marker('z' + slot, { x: o.x, y: o.y + 3, z: o.z, label: { de: o.name }, color: ZIELFARBE[slot], edge: false });
   },
   ab(g, z) { for (const m of [z.ring, z.voll]) { m.geometry.dispose(); m.material.dispose(); m.removeFromParent(); } g.marker('z' + z.slot, null); g.s.ziele[z.slot] = null; },
 
-  start(g) { const { ctx, s } = g; g.free(false); ctx.audio.music('festival'); g.timer(DAUER, () => this.abfahrt(g)); g.score(0); g.hud('fotos', { de: 'Fotos' }, 0); g.sound('whistle', { vol: .7 }); },
+  start(g) { const { ctx, s } = g; g.free(false); ctx.audio.music('festival'); g.timer(DAUER, () => this.abfahrt(g)); g.score(0); g.hud('bus', { de: 'Im Bus' }, 0); g.hud('fotos', { de: 'Fotos' }, 0); g.sound('whistle', { vol: .7 }); },
 
   update(g, dt) {
     const { s, input } = g, G = s.guide; s.t += dt; if (s.langsam > 0 && (s.langsam -= dt / g.ctx.time.scale) <= 0) g.ctx.time.scale = 1;
     if (s.ende) return this.finale(g, dt); if (g.left == null) return;
     // --- Führer ---
     const ax = input.axis('x'), ay = input.axis('y'), eile = clamp(s.t / DAUER, 0, 1); if (hyp(ax, ay) > .3) G.h = zu(G.h, Math.atan2(-ax, ay), 5.2 * dt);
-    const will = (input.down('sprint') || input.down('fire')) && !s.leer && s.puste > 0; s.puste = clamp(s.puste + (will ? -dt / 2.8 : dt / 7.5), 0, 1); if (s.puste <= 0) { s.leer = true; g.sound('fail', { vol: .25 }); } if (s.leer && s.puste > .4) s.leer = false;
+    const will = input.down('sprint') && !s.leer && s.puste > 0; s.puste = clamp(s.puste + (will ? -dt / 2.8 : dt / 7.5), 0, 1); if (s.puste <= 0) { s.leer = true; g.sound('fail', { vol: .25 }); } if (s.leer && s.puste > .4) s.leer = false;
     G.stun = Math.max(0, G.stun - dt); const v = G.stun ? 0 : (6.7 + 1.7 * eile) * (will ? 1.5 : 1); G.v += (v - G.v) * Math.min(1, dt * 10); s.rennt = will; const x0 = G.x, z0 = G.z, n = Math.max(1, Math.ceil(G.v * dt / .2));
     for (let i = 0; i < n; i++) { const a = G.x, b = G.z, l = G.v * dt / n, c = g.world.collideCircle(clamp(a - Math.sin(G.h) * l, BOX[0] + 2, BOX[2] - 2), clamp(b - Math.cos(G.h) * l, BOX[1] + 2, BOX[3] - 2), .55, G.y, 1.8); if (!Number.isFinite(c.x) || hyp(c.x - a, c.z - b) > 1.5) continue; G.x = c.x; G.z = c.z; G.y = g.world.ground(c.x, c.z, G.y, .6).y; s.D += hyp(c.x - a, c.z - b); while (s.D >= (s.k + 1) * SCHRITT) this.spur(s, ++s.k, G.x, G.y, G.z); }
     G.echt = hyp(G.x - x0, G.z - z0) / dt; if (s.schrittT = (s.schrittT ?? 0) - G.echt * dt, s.schrittT < 0) { s.schrittT = 1.5; g.sound('step', { vol: .25 }); }
     // --- Pfiff ---
     s.pfiff = Math.min(1, s.pfiff + dt / 7.5); s.schutz = Math.max(0, s.schutz - dt); if (input.pressed('jump')) { if (s.pfiff >= 1) { s.pfiff = 0; s.schutz = 4; s.wr = .5; s.hopp = 1; g.sound('whistle', { vol: .9 }); G.p.play('wave', { once: true }); this.pop(g, 'Bitte zusammenbleiben!', G.x, G.y + 3.4, G.z, 'ruf'); } else g.sound('click', { vol: .4 }); }
-    if (s.wr) { s.wr += dt * 46; if (s.wr > 36) s.wr = 0; }
-    this.gruppe(g, dt); this.ziele(g, dt); this.radler(g, dt); this.kapelle(g, dt); this.eisstand(g, dt);
+    if (s.wr) { s.wr += dt * 46; if (s.wr > RUF) s.wr = 0; }
+    this.gruppe(g, dt); this.ziele(g, dt); this.radler(g, dt); this.kapelle(g, dt); this.eisstand(g, dt); this.haltestelle(g, dt);
     // Knoten in der eigenen Gruppe
     if (!(s.knot > s.t)) for (let i = 0; i < s.kette.length; i++) { const l = s.kette[i]; if (l.st === 'in' && l.lag > 6.5 && (l.x - G.x) ** 2 + (l.z - G.z) ** 2 < .72) { s.knot = s.t + 1.2; this.schnitt(g, i & ~1, 'selbst'); break; } }
+    if (g.left < FINALE && !s.letzterAufruf) { s.letzterAufruf = true; if (!s.busAuf) this.auf_(g); s.halt.ring.material.color.set('#ffd23f'); g.sound('horn', { vol: .9 }); this.oben(g, 'Letzter Aufruf!', 'Wer jetzt noch in den Bus kommt, zählt doppelt.', 3.4); }
     if (s.t > 38 && !s.ziele[2] && !s.dritte) { s.dritte = true; this.ziel(g, 2, 60, 200); }
-    if (g.left < 10 && !s.hup) { s.hup = true; g.sound('horn', { pos: s.bus.position, vol: 1 }); g.ctx.audio.music('race'); g.toast({ de: 'Der Bus hupt! Noch 10 Sekunden.' }); s.bolle.play('point'); } if (g.left < 10 && Math.ceil(g.left) !== s.sek) { s.sek = Math.ceil(g.left); g.sound('count', { vol: .6, rate: 1 + (10 - g.left) * .04 }); }
+    if (g.left < 10 && !s.hup) { s.hup = true; g.sound('horn', { pos: s.bus.position, vol: 1 }); g.ctx.audio.music('race'); s.bolle.play('point'); } if (g.left < 10 && Math.ceil(g.left) !== s.sek) { s.sek = Math.ceil(g.left); g.sound('count', { vol: .6, rate: 1 + (10 - g.left) * .04 }); }
     if (s.kette.length !== g.points) { g.points = s.kette.length; g.hud('points', this.score.label, g.points); } s.max = Math.max(s.max, g.points);
     this.zeichne(g, dt);
   },
@@ -136,8 +145,9 @@ export default {
     for (let i = s.leute.length - 1; i >= 0; i--) {
       const l = s.leute[i]; if (l.st === 'in' || l.st === 'join') continue; l.cool -= dt; l.v = 0;
       if (l.st === 'wait') { l.h = zu(l.h, Math.atan2(-(G.x - l.x), -(G.z - l.z)), 4 * dt); continue; }
-      l.T -= dt; const d2 = (l.x - G.x) ** 2 + (l.z - G.z) ** 2, ruf = s.wr && d2 < s.wr * s.wr && d2 < 256;
+      l.T -= dt; const d2 = (l.x - G.x) ** 2 + (l.z - G.z) ** 2, ruf = s.wr && d2 < s.wr * s.wr;
       if (l.st !== 'heim' && l.cool <= 0 && (d2 < 11 || ruf)) { l.st = 'join'; l.wo = null; s.kette.push(l); r++; l.hop = .3; continue; }
+      if (l.st === 'bus') { const dx = BUS.tx - l.x, dz = BUS.tz - l.z, d = hyp(dx, dz), m = 9.5 * dt; if (d < 1.1 + m) { s.drin += l.wert; s.imBus--; s.wackel = .3; g.hud('bus', { de: 'Im Bus' }, s.drin); g.sound('coin', { vol: .28, rate: .8 + Math.min(1.1, (s.tuer = (s.tuer ?? 0) + 1) * .025) }); this.weg(s, l); continue; } l.x += dx / d * m; l.z += dz / d * m; l.y = g.world.height(l.x, l.z); l.h = zu(l.h, Math.atan2(-dx, -dz), 9 * dt); l.v = 9.5; continue; }
       let tx = l.tx, tz = l.tz, v = 1.3;
       if (l.st === 'lost') { if (hyp(tx - l.x, tz - l.z) < .5 || l.T > 90) { const w = g.rnd() * 6.28, q = 1 + g.rnd() * 2; l.tx = l.x + Math.cos(w) * q; l.tz = l.z + Math.sin(w) * q; } if (l.T < 0) { l.st = 'heim'; l.T = 5; s.verloren++; const e = s.eis.reduce((a, b) => hyp(a.x - l.x, a.z - l.z) < hyp(b.x - l.x, b.z - l.z) ? a : b); l.tx = e.x; l.tz = e.z; } }
       if (l.st === 'eis') { v = 3.4; if (hyp(tx - l.x, tz - l.z) < .6) { v = 0; l.h = zu(l.h, Math.atan2(-(l.wo.x - l.x), -(l.wo.z - l.z)), 6 * dt); if (l.T < 0) { l.st = 'lost'; l.satt = true; l.item = 'eis'; l.T = 15; l.wo = null; g.sound('bite', { pos: P1.set(l.x, l.y, l.z), vol: .4 }); } } }
@@ -157,13 +167,23 @@ export default {
     g.sound('rg-klick', { vol: 1 }); g.sound('cheer', { vol: .55 }); s.el.blitz.classList.remove('an'); void s.el.blitz.offsetWidth; s.el.blitz.classList.add('an'); polaroid(g, s, z.o); s.schar.group.visible = true;
     for (const l of z.leute) { l.st = 'join'; l.hop = .35; s.kette.push(l); } for (let i = 0; i < extra; i++) { const l = this.neu(g, GRUPPEN[g.rnd() * GRUPPEN.length | 0], z.o.x + (g.rnd() - .5) * 8, z.o.z + (g.rnd() - .5) * 8); if (l) { l.st = 'join'; s.kette.push(l); } }
     this.pop(g, '+' + z.n, G.x, G.y + 4, G.z, 'gross', ZIELFARBE[z.slot]); this.pop(g, z.gr.n, G.x, G.y + 2.2, G.z, 'ruf'); if (extra) this.pop(g, `Serie ×${s.serie}: +${extra} Mitläufer`, G.x, G.y + 6.5, G.z, 'plus'); g.hud('fotos', { de: 'Fotos' }, s.fotos); g.ctx.cam.shake?.(.12); this.zeitlupe(g, .5, .18);
-    const [slot] = [z.slot]; s.letzterOrt = z.o; this.ab(g, z); const nah = !s.ziele.some((q) => q && s.R.dist(q.o.f, G.x, G.z) < 120); this.ziel(g, slot, nah ? 50 : 100, nah ? 125 : 240);
+    if (!s.busAuf) this.auf_(g); const [slot] = [z.slot]; s.letzterOrt = z.o; this.ab(g, z); const nah = !s.ziele.some((q) => q && s.R.dist(q.o.f, G.x, G.z) < 120); this.ziel(g, slot, nah ? 50 : 100, nah ? 125 : 240);
+  },
+  oben(g, titel, unter, sek = 3) { const s = g.s, e = s.el.oben; e.innerHTML = `<b>${titel}</b><span>${unter}</span>`; e.classList.remove('an'); void e.offsetWidth; e.classList.add('an'); s.obenBis = s.t + sek; },
+  /** Der Bus macht nach dem ersten Foto auf */
+  auf_(g) { const s = g.s, H = s.halt; s.busAuf = true; H.ring.visible = H.voll.visible = true; H.ring.material.color.set('#f3ead6'); g.marker('bus', { x: BUS.x, y: g.world.height(BUS.x, BUS.z) + 3, z: BUS.z, label: { de: 'Bus' }, color: '#d9a441', edge: true }); if (!s.letzterAufruf && g.left > FINALE) this.oben(g, 'Der Bus hat offen', 'Wer einsteigt, ist sicher. Wer wartet, kriegt zum Schluss das Doppelte.', 4); },
+  /** Einstieg: durch den Kreis laufen genügt. Vorher einfach, in den letzten Sekunden doppelt */
+  haltestelle(g, dt) {
+    const s = g.s, G = s.guide, H = s.halt; s.wackel = Math.max(0, s.wackel - dt); s.bus.rotation.z = Math.sin(s.t * 31) * .012 * Math.min(1, s.wackel * 5); if (!s.busAuf) return; const d = hyp(G.x - BUS.x, G.z - BUS.z), n = s.kette.length, drin = d < BUS.r + .5 && n > 0; H.p = clamp(H.p + (drin ? dt / .6 : -dt * 1.5), 0, 1); H.voll.geometry.setDrawRange(0, Math.round(H.p * 60) * 6); H.ring.material.opacity = s.letzterAufruf ? .6 + .35 * Math.sin(s.t * 9) : .6; if (H.p < 1 || !n) return;
+    const f = s.letzterAufruf ? 2 : 1; for (const l of s.kette) { l.st = 'bus'; l.wert = f; l.wo = null; l.hop = .2 + g.rnd() * .3; } s.kette.length = 0; s.imBus += n; s.punkte += n * f; s.tuer = 0; s.serie = 0; s.letztes = -99; H.p = 0; g.sound('door', { vol: .8 }); g.sound(n > 14 || f > 1 ? 'cheer' : 'success', { vol: .7 }); if (n > 24) g.sound('applause', { vol: .6 }); g.ctx.cam.shake?.(.12); this.zeitlupe(g, .5, .18);
+    this.pop(g, f > 1 ? `${n} × 2 = +${n * 2}` : `${n} sicher an Bord`, G.x, G.y + 4, G.z, 'gross', f > 1 ? '#ffd23f' : '#f3ead6'); if (n > 24) g.toast({ de: pick(g, ['Voll. Einer sitzt jetzt auf der Kühlbox.', 'Der Fahrer zählt durch und fängt noch mal an.', 'Im Gang stehen ist verboten. Alle stehen im Gang.']) });
   },
   zeitlupe(g, f, t) { g.ctx.time.scale = f; g.s.langsam = t; },
 
   /** Gruppe ab Reihe trennen */
   schnitt(g, i, art) {
-    const s = g.s, ab = s.kette.splice(i); if (!ab.length) return; s.schnitte++; s.art[art]++; let platz = s.leute.filter((l) => l.st === 'band').length; const m = ab[0];
+    const s = g.s; if (s.t < 34) i = Math.max(i, Math.ceil(s.kette.length / 2) + 1 & ~1); const ab = s.kette.splice(i); // im ersten Drittel geht höchstens die hintere Hälfte verloren
+    if (!ab.length) return; s.schnitte++; s.art[art]++; let platz = s.leute.filter((l) => l.st === 'band').length; const m = ab[0];
     for (const l of ab) { l.st = art === 'band' ? 'band' : 'lost'; l.platz = platz++; l.T = (art === 'band' ? 13 : 9) + g.rnd() * 4; l.cool = art === 'selbst' ? 1.3 : .7; l.hop = .2 + g.rnd() * .3; const w = g.rnd() * 6.28, q = art === 'rad' && l === m ? 2 : .6 + g.rnd() * 1.6; l.tx = l.x + Math.cos(w) * q; l.tz = l.z + Math.sin(w) * q; }
     this.pop(g, '−' + ab.length, m.x, m.y + 3, m.z, 'minus'); g.toast({ de: pick(g, WITZ[art]) }); g.ctx.cam.shake?.(.35); g.sound(art === 'band' ? 'rg-tusch' : 'crash', { vol: .55 }); g.sound(art === 'band' ? 'laugh' : 'crowd', { vol: .5 }); this.zeitlupe(g, .3, .3); if (s.kette.length !== g.points) { g.points = s.kette.length; g.hud('points', this.score.label, g.points); }
   },
@@ -178,6 +198,8 @@ export default {
       const a = r.w[i], b = r.w[i + 1], t = r.s - i; r.x = a.x + (b.x - a.x) * t; r.z = a.z + (b.z - a.z) * t; r.y = a.y + (b.y - a.y) * t; const c = r.w[Math.min(i + 3, r.w.length - 1)]; r.h = zu(r.h || Math.atan2(-(c.x - a.x), -(c.z - a.z)), Math.atan2(-(c.x - a.x), -(c.z - a.z)), 4 * dt); const d = hyp(r.x - G.x, r.z - G.z);
       r.ring -= dt; if (d < 34 && r.ring < 0 && !r.hit) { r.ring = r.halt > 0 ? .5 : 1.3; g.sound('rg-klingel', { vol: .8, pos: P1.set(r.x, r.y + 1, r.z) }); } if (s.wr && !r.halt0 && d < s.wr) { r.halt = 3.4; r.halt0 = true; this.pop(g, 'Na gut …', r.x, r.y + 2.6, r.z, 'ruf'); g.sound('squeak', { vol: .5 }); }
       if (!r.hit && r.v0 > 2) for (let j = 0; j < s.kette.length; j++) { const l = s.kette[j]; if (l.st === 'in' && (l.x - r.x) ** 2 + (l.z - r.z) ** 2 < .8) { r.hit = true; this.schnitt(g, j & ~1, 'rad'); break; } }
+      // ohne Pfiff dicht vorbeigekommen: das macht Eindruck
+      if (!r.hit && !r.halt0 && !r.g && !r.knapp && s.kette.length) { let m = d; for (const l of s.kette) if (l.st === 'in') m = Math.min(m, hyp(l.x - r.x, l.z - r.z)); if (m < 2.3 && r.v0 > 2) r.nah = true; else if (r.nah && m > 4.5) { r.knapp = true; s.knapp++; for (let i = 0; i < 2; i++) { const l = this.neu(g, GRUPPEN[g.rnd() * GRUPPEN.length | 0], r.x + (g.rnd() - .5) * 3, r.z + (g.rnd() - .5) * 3); if (l) { l.st = 'join'; s.kette.push(l); } } this.pop(g, 'Knapp! +2 Bewunderer', G.x, G.y + 5, G.z, 'knapp'); g.sound('whoosh', { vol: .6 }); g.sound('pickup', { rate: 1.3 }); } }
       if (r.hit) for (const l of s.leute) if (l.hop <= 0 && (l.x - r.x) ** 2 + (l.z - r.z) ** 2 < 3) l.hop = .3; if (d < .95 && !r.g && r.v0 > 2) { r.g = true; G.stun = .8; g.sound('hit'); g.ctx.cam.shake?.(.4); this.pop(g, 'Tschuldigung!', r.x, r.y + 2.6, r.z, 'ruf'); }
     }
   },
@@ -200,11 +222,13 @@ export default {
       if (weg) { this.pop(g, weg > 1 ? weg + '× Eis!' : 'Eis!', e.x, e.y + 3.6, e.z, 'eis'); g.sound('rg-eis', { vol: .7, pos: P1.set(e.x, e.y + 1, e.z) }); if (e.sag < 0) { e.sag = 14; g.toast({ de: pick(g, WITZ.eis) }); } } }
   },
 
-  abfahrt(g) { const s = g.s; s.ende = { t: 0, n: 0, ziel: s.kette.length }; for (const z of s.ziele) if (z) this.ab(g, z); g.ctx.audio.music(null); g.sound('horn', { vol: 1 }); g.sound('rg-tusch', { vol: .7 }); g.ctx.ui.banner({ de: 'Abfahrt!' }, { de: 'Bitte durchzählen.' }, { ms: 1800 }); s.guide.p.play('cheer'); s.langsam = 0; g.ctx.time.scale = 1; let r = 0; for (const l of s.leute) if ((l.st === 'lost' || l.st === 'band' || l.st === 'eis') && hyp(l.x - s.guide.x, l.z - s.guide.z) < 32) { l.st = 'join'; l.wo = null; s.kette.push(l); r++; } s.ende.ziel = s.kette.length; if (r) { this.pop(g, `+${r} plötzlich wieder da`, s.guide.x, s.guide.y + 4, s.guide.z, 'plus'); g.toast({ de: 'Wenn der Bus hupt, können plötzlich alle rennen.' }); } },
-  /** durchzählen: einer nach dem anderen hüpft */
+  abfahrt(g) { const s = g.s; for (const z of s.ziele) if (z) this.ab(g, z); s.halt.ring.visible = s.halt.voll.visible = false; g.marker('bus', null); g.ctx.audio.music(null); g.sound('horn', { vol: 1 }); g.sound('rg-tusch', { vol: .7 }); s.guide.p.play('cheer'); s.langsam = 0; g.ctx.time.scale = 1; let r = 0; for (const l of s.leute) if ((l.st === 'lost' || l.st === 'band' || l.st === 'eis') && hyp(l.x - s.guide.x, l.z - s.guide.z) < 32) { l.st = 'join'; l.wo = null; s.kette.push(l); r++; } s.ende = { t: 0, n: 0, ziel: s.kette.length }; g.ctx.ui.banner({ de: 'Abfahrt!' }, { de: s.kette.length ? 'Der Rest fährt im Gepäckraum. Bitte durchzählen.' : 'Alle an Bord. Das glaubt uns keiner.' }, { ms: 1800 }); if (r) { this.pop(g, `+${r} plötzlich wieder da`, s.guide.x, s.guide.y + 4, s.guide.z, 'plus'); g.toast({ de: 'Wenn der Bus hupt, können plötzlich alle rennen.' }); } },
+  /** durchzählen: einer nach dem anderen hüpft. Ist keiner mehr draußen, fährt der Bus vor der Kamera ab */
   finale(g, dt) {
-    const s = g.s, e = s.ende; e.t += dt; s.guide.v = 0; this.gruppe(g, dt); const n = Math.min(e.ziel, Math.floor(e.ziel * clamp((e.t - .5) / clamp(e.ziel * .045, .6, 2.6), 0, 1))); while (e.n < n) { const l = s.kette[e.n++]; l.hop = .45; if (e.n % (e.ziel > 40 ? 3 : 1) === 0) g.sound('coin', { vol: .3, rate: .8 + e.n / Math.max(20, e.ziel) * .9 }); }
-    g.hud('points', this.score.label, e.n); for (const l of s.kette) if (l.st === 'in') l.v = 0; this.zeichne(g, dt); if (e.t > 1.5 + clamp(e.ziel * .045, .6, 2.6)) { const b = e.ziel; if (b >= 60) g.sound('applause', { vol: .7 }); g.finish(b, { text: { de: b < 8 ? 'Das ist keine Reisegruppe, das ist ein Spaziergang.' : `${s.fotos} Fotos, ${s.schnitte ? s.schnitte + '-mal zerteilt' : 'nie zerteilt'}, größte Gruppe ${s.max}. Bolle hat den Strafzettel schon geschrieben.` } }); }
+    const s = g.s, e = s.ende, lang = e.ziel ? clamp(e.ziel * .045, .6, 2.6) : 1.6; e.t += dt; s.guide.v = 0; this.gruppe(g, dt); const n = Math.min(e.ziel, Math.floor(e.ziel * clamp((e.t - .5) / lang, 0, 1))); while (e.n < n) { const l = s.kette[e.n++]; l.hop = .45; if (e.n % (e.ziel > 40 ? 3 : 1) === 0) g.sound('coin', { vol: .3, rate: .8 + e.n / Math.max(20, e.ziel) * .9 }); }
+    if (e.t > .7) { e.v = Math.min(5, (e.v ?? 0) + dt * 2.4); s.bus.position.x -= Math.sin(s.bus.rotation.y) * e.v * dt; s.bus.position.z -= Math.cos(s.bus.rotation.y) * e.v * dt; s.bus.position.y = g.world.height(s.bus.position.x, s.bus.position.z); }
+    g.hud('points', this.score.label, e.n); g.hud('bus', { de: 'Im Bus' }, s.punkte); for (const l of s.kette) if (l.st === 'in') l.v = 0; this.zeichne(g, dt); if (e.t < 1.5 + lang) return; const b = s.punkte + e.ziel; if (!s.fotos) return g.fail({ de: 'Null Fotos. Das war keine Führung, das war ein Spaziergang.' }); if (b >= 60) g.sound('applause', { vol: .7 });
+    g.finish(b, { text: { de: b < 8 ? 'Der Bus fährt fast leer. Der Fahrer freut sich über die Ruhe.' : `${s.punkte} Punkte im Bus${e.ziel ? `, ${e.ziel} auf den letzten Drücker` : ''}. ${s.fotos} ${s.fotos === 1 ? 'Foto' : 'Fotos'}, ${s.schnitte ? s.schnitte + '-mal zerteilt' : 'nie zerteilt'}. Bolle hat den Strafzettel schon geschrieben.` } });
   },
 
   /** alles in die Szene schreiben */
@@ -218,33 +242,35 @@ export default {
       f.aL += (a - f.aL) * Math.min(1, dt * 10); f.aR += (b - f.aR) * Math.min(1, dt * 10); f.oL = o; f.nod = l.st === 'lost' ? Math.sin(s.t * 2 + l.i) * .15 : 0; s.schar.set(l.i, f);
       if (l.st === 'lost' && l.T > 0) { if (l.T > 4 || Math.sin(l.T * 14) > 0) Z.put('frage', l.x, l.y + 2.5, l.z, .95, cam); } else if (l.st === 'band') { if (l.platz % 2 === 0) Z.put('note', l.x, l.y + 2.5 + Math.sin(s.t * 6 + l.i) * .15, l.z, .9, cam); } else if (l.st === 'eis') Z.put('eis', l.x, l.y + 2.5, l.z, .95, cam);
     }
+    if (!s.ende) for (const e of s.eis) if (hyp(e.x - fx, e.z - fz) < 60) Z.put('eisweg', e.x, e.y + 4.4, e.z, 1.9, cam);
     if (s.band) s.band.f.forEach((f, i) => { if (hyp(f.x - fx, f.z - fz) < 85) s.trupp.set(i, f); else s.trupp.hide(i); }); s.rad.instanceMatrix.array.fill(0);
     for (const r of s.radler) { const f = r.f, rollt = r.v0 > .5; Object.assign(f, { x: r.x, z: r.z, y: r.y + .22, h: r.h, sit: .55, gait: rollt ? .42 : .05 }); f.phase = r.s * .9; s.trupp.set(9 + r.n, f); f.hat = 'kappe'; M1.makeRotationY(r.h).setPosition(r.x, r.y, r.z); s.rad.setMatrixAt(r.n, M1); if (r.halt > 0) Z.put('stop', r.x, r.y + 2.7, r.z, 1, cam); } s.rad.instanceMatrix.needsUpdate = true;
     // Bodenpfeile
     let n = 0; const A = s.pfeil, put = (x, z, h, k, c) => { if (n >= 170) return; M1.makeRotationY(h).scale(P1.set(k, 1, k)).setPosition(x, g.world.height(x, z) + .17, z); A.setMatrixAt(n, M1); C1.set(c).toArray(A.instanceColor.array, n * 3); n++; }; s.wegT = (s.wegT ?? 0) - dt;
-    if (!s.ende) { if (s.wegT <= 0) { s.wegT = .3; for (const z of s.ziele) if (z) z.weg = s.R.way(z.o.f, G.x, G.z, 2.6, 60); } for (const z of s.ziele) if (z?.weg) for (let i = 2, l = z.weg; i < l.length - 1 && i < 30; i++) { const p = l[i], q = l[i + 1]; if (hyp(p.x - z.o.x, p.z - z.o.z) < 7.6 || hyp(p.x - G.x, p.z - G.z) < 3) continue; const w = (Math.sin(i * .9 - s.t * 7) + 1) / 2; put(p.x + (z.slot - .5) * .5, p.z, Math.atan2(-(q.x - p.x), -(q.z - p.z)), (.62 + w * .4) * Math.max(.3, 1 - i / 34), ZIELFARBE[z.slot]); }
+    if (!s.ende) { if (s.wegT <= 0) { s.wegT = .3; for (const z of s.ziele) if (z) z.weg = s.R.way(z.o.f, G.x, G.z, 2.6, 60); s.busWeg = s.letzterAufruf && s.kette.length ? s.R.way(s.halt.f, G.x, G.z, 2.6, 60) : null; } for (const z of s.ziele) if (z?.weg) for (let i = 2, l = z.weg; i < l.length - 1 && i < 30; i++) { const p = l[i], q = l[i + 1]; if (hyp(p.x - z.o.x, p.z - z.o.z) < 7.6 || hyp(p.x - G.x, p.z - G.z) < 3) continue; const w = (Math.sin(i * .9 - s.t * 7) + 1) / 2; put(p.x + (z.slot - .5) * .5, p.z, Math.atan2(-(q.x - p.x), -(q.z - p.z)), (.62 + w * .4) * Math.max(.3, 1 - i / 34), ZIELFARBE[z.slot]); }
+      if (s.busWeg) for (let i = 1, l = s.busWeg; i < l.length - 1 && i < 34; i++) { const p = l[i], q = l[i + 1]; if (hyp(p.x - BUS.x, p.z - BUS.z) < BUS.r || hyp(p.x - G.x, p.z - G.z) < 2.6) continue; put(p.x, p.z, Math.atan2(-(q.x - p.x), -(q.z - p.z)), 1.25 + .4 * Math.sin(i * .8 - s.t * 12), i & 1 ? '#ffd23f' : '#ffffff'); }
       for (const r of s.radler) if (!r.hit || r.v0 < 1) for (let i = 2; i < 34; i += 2) { const p = r.w[Math.floor(r.s / 2) * 2 + i], q = r.w[Math.floor(r.s / 2) * 2 + i + 1]; if (!q) break; put(p.x, p.z, Math.atan2(-(q.x - p.x), -(q.z - p.z)), .75 + .35 * Math.sin(s.t * 12 - i * .5), '#ff3b2e'); } }
-    A.count = n; A.instanceMatrix.needsUpdate = A.instanceColor.needsUpdate = true; if (s.wr) { s.welle.visible = true; s.welle.position.set(G.x, G.y + .5, G.z); s.welle.scale.setScalar(s.wr); s.welle.material.opacity = 1 - s.wr / 38; } else s.welle.visible = false;
+    A.count = n; A.instanceMatrix.needsUpdate = A.instanceColor.needsUpdate = true; if (s.wr) { s.welle.visible = true; s.welle.position.set(G.x, G.y + .5, G.z); s.welle.scale.setScalar(s.wr); s.welle.material.opacity = 1 - s.wr / (RUF + 3); } else s.welle.visible = false;
     s.schar.commit(); s.trupp.commit(); Z.commit(); for (const e of s.eis) e.m.userData.eis.rotation.y += dt * 1.2; this.anzeige(g);
   },
 
   kamera(g) {
     const s = g.s, G = s.guide; s.cam = { x: G.x, y: G.y, z: G.z, H: 34, sh: 0 };
     g.camera((c, dt) => {
-      const C = s.cam, k = 1 - Math.exp(-dt * 3.2); let tx = G.x - Math.sin(G.h) * 5, tz = G.z - Math.cos(G.h) * 5, H = 39 + Math.min(20, s.kette.length * .22) + (s.rennt ? 3 : 0); if (s.ende && s.kette.length) { let a = 1e9, b = -1e9, p = 1e9, q = -1e9; for (const l of s.kette) { a = Math.min(a, l.x); b = Math.max(b, l.x); p = Math.min(p, l.z); q = Math.max(q, l.z); } tx = (a + b) / 2; tz = (p + q) / 2; H = clamp(Math.max((b - a) * .95, (q - p) * 1.6) + 24, 34, 120); }
-      C.x += (tx - C.x) * k; C.z += (tz - C.z) * k; C.y += (G.y - C.y) * k; C.H += (H - C.H) * (1 - Math.exp(-dt * 1.5)); if (c.fov !== 42) { c.fov = 42; c.updateProjectionMatrix(); } c.position.set(C.x, C.y + C.H, C.z + C.H * .42); c.lookAt(C.x, C.y, C.z);
+      const C = s.cam, k = 1 - Math.exp(-dt * 3.2); let tx = G.x - Math.sin(G.h) * 5, tz = G.z - Math.cos(G.h) * 5, H = 39 + Math.min(20, s.kette.length * .22) + (s.rennt ? 3 : 0); if (s.ende && !s.kette.length) { tx = s.bus.position.x + 3; tz = s.bus.position.z + 2; H = 27; } if (s.ende && s.kette.length) { let a = 1e9, b = -1e9, p = 1e9, q = -1e9; for (const l of s.kette) { a = Math.min(a, l.x); b = Math.max(b, l.x); p = Math.min(p, l.z); q = Math.max(q, l.z); } tx = (a + b) / 2; tz = (p + q) / 2; H = clamp(Math.max((b - a) * .95, (q - p) * 1.6) + 24, 34, 120); }
+      C.x += (tx - C.x) * k; C.z += (tz - C.z) * k; C.y += (G.y - C.y) * k; C.H += (H - C.H) * (1 - Math.exp(-dt * 1.5)); if (c.fov !== 42) { c.fov = 42; c.updateProjectionMatrix(); } c.position.set(C.x, C.y + C.H, C.z + C.H * .27); c.lookAt(C.x, C.y, C.z);
     });
   },
   /** Randpfeile und Balken */
   anzeige(g) {
-    const s = g.s, cam = g.ctx.camera, W = s.ui.clientWidth || innerWidth, H = s.ui.clientHeight || innerHeight; let n = 0;
-    const tag = (x, y, z, html, col, cls = '') => { const e = s.tags[n] ??= s.el.pfeile.appendChild(document.createElement('div')); n++; P1.set(x, y, z).project(cam); let X = (P1.x + 1) / 2 * W, Y = (1 - P1.y) / 2 * H, aus = X < 70 || X > W - 70 || Y < 90 || Y > H - 110, w = 0; if (aus) { const dx = X - W / 2, dy = Y - H / 2, k = Math.min((W / 2 - 78) / Math.abs(dx || 1), (H / 2 - 105) / Math.abs(dy || 1)); X = W / 2 + dx * k; Y = H / 2 + dy * k; w = Math.atan2(dy, dx); if (X < 235 && Y > H - 250) Y = H - 250; } const key = html + cls + aus; if (e.key !== key) { e.key = key; e.className = 'rg-tag ' + cls + (aus ? ' aus' : ''); e.innerHTML = html + '<b class="rg-zeiger"></b>'; } e.style.transform = `translate(${X.toFixed(1)}px,${Y.toFixed(1)}px) translate(-50%,-50%)`; e.style.setProperty('--c', col); e.style.setProperty('--w', w + 'rad'); e.style.display = ''; };
-    if (!s.ende) { for (const z of s.ziele) if (z) tag(z.o.x, z.o.y + 5, z.o.z, `<em>+${z.n}</em><span>${z.o.name}</span>`, ZIELFARBE[z.slot]); for (const r of s.radler) if (!r.hit && !(r.halt > 0) && hyp(r.x - s.guide.x, r.z - s.guide.z) < 75) tag(r.x, r.y + 3, r.z, '<em>Radler!</em>', '#ff5144', 'rad'); }
+    const s = g.s, cam = g.ctx.camera, W = s.ui.clientWidth || innerWidth, H = s.ui.clientHeight || innerHeight; let n = 0; const { ctx, input } = g, finger = !!ctx.touch?.on, dev = finger + input.lastDevice + input.stand + W; if (dev !== s.dev) { s.dev = dev; s.em = parseFloat(getComputedStyle(s.el.pfeile).fontSize) || 16; for (const [k, a] of [['puste', 'sprint'], ['pfiff', 'jump']]) { const e = s.balken[k].querySelector('kbd'); e.style.display = finger ? 'none' : ''; e.textContent = ctx.t(input.label(a)); } } const em = s.em, oben = 7.9 * em, unten = H - (finger ? 7.4 : 6.9) * em; if (s.obenBis && s.t > s.obenBis) { s.obenBis = 0; s.el.oben.classList.remove('an'); }
+    const tag = (x, y, z, html, col, cls = '') => { const e = s.tags[n] ??= s.el.pfeile.appendChild(document.createElement('div')); n++; P1.set(x, y, z).project(cam); let X = (P1.x + 1) / 2 * W, Y = (1 - P1.y) / 2 * H, aus = X < 4.4 * em || X > W - 4.4 * em || Y < oben || Y > unten, w = 0; if (aus) { const dx = X - W / 2, dy = Y - H / 2, k = Math.min((W / 2 - 4.9 * em) / Math.abs(dx || 1), ((dy < 0 ? H / 2 - oben : unten - H / 2) - .3 * em) / Math.abs(dy || 1)); X = W / 2 + dx * k; Y = H / 2 + dy * k; w = Math.atan2(dy, dx); if (X < 14.7 * em && Y > H - 15.6 * em) Y = H - 15.6 * em; if (finger && X > W - 14 * em && Y > H - 15 * em) Y = H - 15 * em; } const key = html + cls + aus; if (e.key !== key) { e.key = key; e.className = 'rg-tag ' + cls + (aus ? ' aus' : ''); e.innerHTML = html + '<b class="rg-zeiger"></b>'; } e.style.transform = `translate(${X.toFixed(1)}px,${Y.toFixed(1)}px) translate(-50%,-50%)`; e.style.setProperty('--c', col); e.style.setProperty('--w', w + 'rad'); e.style.display = ''; };
+    if (!s.ende) { if (s.busAuf) tag(BUS.x, s.bus.position.y + 4, BUS.z, `<em>${s.letzterAufruf ? 'Bus ×2' : 'Bus'}</em><span>${s.letzterAufruf ? 'Einsteigen!' : 'Einsteigen'}</span>`, s.letzterAufruf ? '#ffd23f' : '#f3ead6', s.letzterAufruf ? 'bus los' : 'bus'); for (const z of s.ziele) if (z) tag(z.o.x, z.o.y + 5, z.o.z, `<em>+${z.n}</em><span>${z.o.name}</span>`, ZIELFARBE[z.slot]); for (const r of s.radler) if (!r.hit && !(r.halt > 0) && hyp(r.x - s.guide.x, r.z - s.guide.z) < 75) tag(r.x, r.y + 3, r.z, '<em>Radler!</em>', '#ff5144', 'rad'); }
     for (; n < s.tags.length; n++) s.tags[n].style.display = 'none'; const p = s.balken.puste, q = s.balken.pfiff; p.style.setProperty('--v', s.puste.toFixed(3)); p.classList.toggle('leer', s.leer); q.style.setProperty('--v', s.pfiff.toFixed(3)); q.classList.toggle('voll', s.pfiff >= 1);
   },
   pop(g, text, x, y, z, cls, col) { const s = g.s, e = document.createElement('div'); P1.set(x, y, z).project(g.ctx.camera); if (Math.abs(P1.x) > 1.05 || Math.abs(P1.y) > 1.05) return; e.className = 'rg-p ' + cls; e.textContent = text; e.style.left = (P1.x + 1) * 50 + '%'; e.style.top = (1 - P1.y) * 50 + '%'; if (col) e.style.color = col; s.el.pop.append(e); e.addEventListener('animationend', () => e.remove()); if (s.el.pop.childElementCount > 14) s.el.pop.firstChild.remove(); },
 
-  stop(g) { const { ctx, s } = g; ctx.time.scale = 1; ctx.audio.music(null); ctx.player.setVisible?.(true); if (s.fov) { ctx.camera.fov = s.fov; ctx.camera.updateProjectionMatrix(); } for (const k of ['schar', 'trupp', 'zeichen']) s[k]?.dispose(); for (const z of s.ziele ?? []) if (z) { z.ring.material.dispose(); z.voll.material.dispose(); } s.pfeilMat?.dispose(); s.welle?.material.dispose(); s.eisMat?.dispose(); s.rt?.dispose(); s.bus?.traverse((o) => o.material?.map?.dispose()); },
+  stop(g) { const { ctx, s } = g; ctx.time.scale = 1; ctx.audio.music(null); ctx.player.setVisible?.(true); if (s.fov) { ctx.camera.fov = s.fov; ctx.camera.updateProjectionMatrix(); } for (const k of ['schar', 'trupp', 'zeichen']) s[k]?.dispose(); for (const z of s.ziele ?? []) if (z) { z.ring.material.dispose(); z.voll.material.dispose(); } s.pfeilMat?.dispose(); s.schirmX?.material.dispose(); s.halt?.ring.material.dispose(); s.halt?.voll.material.dispose(); s.welle?.material.dispose(); s.eisMat?.dispose(); s.rt?.dispose(); s.bus?.traverse((o) => o.material?.map?.dispose()); },
 };
 
 /** eigene Klänge; der Ton-Dienst ruft (ac, out, opt) */

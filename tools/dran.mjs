@@ -4,6 +4,7 @@
 // Plätze: 3 im Stromsparmodus, sonst 5 (RECHNER_PLAETZE überschreibt). Wartet höchstens 8 min; danach Ausstieg mit Code 75, dann denselben Befehl noch einmal starten.
 import { spawn, execSync } from 'node:child_process';
 import { mkdirSync, readdirSync, writeFileSync, readFileSync, unlinkSync } from 'node:fs';
+import { setPriority } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '.shots', 'rechner'), i = process.argv.indexOf('--'), cmd = process.argv.slice(i < 0 ? 2 : i + 1);
@@ -19,4 +20,5 @@ for (let k = 0; !platz; k++) {
   if (frei.length > vor) for (const f of frei) { try { writeFileSync(f, String(process.pid), { flag: 'wx' }); platz = f; break; } catch { /* vergeben */ } }
   if (platz) break; if (Date.now() - t0 > 480e3) { console.log('Rechenschlange zu lang. Denselben Befehl noch einmal starten.'); process.exit(75); } if (k === 20) console.error(`(wartet auf einen Rechenplatz, ${vor} davor)`); await schlaf(400 + Math.random() * 300);
 }
+try { setPriority(15); } catch { /* egal */ } // Hintergrund: wer gerade am Rechner spielt, hat Vorrang
 weg(karte); kind = spawn(cmd[0], cmd.slice(1), { stdio: 'inherit' }); kind.on('error', (e) => { console.error(e.message); process.exit(127); }); kind.on('exit', (c, s) => process.exit(s ? 1 : c ?? 0));

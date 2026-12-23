@@ -5,12 +5,14 @@
 //   crossings = [{ x, z, edges: [Kantennummern], gated, closed, setClosed(bool) }]   Bahnübergänge; closed sofort, Bäume brauchen einige Sekunden
 //   height(x, z) -> Meter   sichtbare Oberfläche über dem Gelände (Fahrbahn .04, Gehweg bis .17, am Bahnübergang bis zur Schiene); kein Weg: 0
 //   ready: Promise (erste Kacheln stehen), level(q) setzt die Sichtweite neu
+import { fest } from '../gfx/sicht.js';
 import * as THREE from 'three';
 import { Netz } from './roads-net.js';
 import { hub } from './roads-schiene.js';
 import { EBENEN, N } from './roads-tex.js';
 import { uni, belag, bau, tafel, lampen, draht } from './roads-mat.js';
 import { X0, Z0, TILE, NTX, NTZ } from '../core/geo.js';
+import { takt } from '../core/takt.js';
 
 const RADIUS = [230, 380, 560], SCHWELLEN = 2400, stumm = () => {}, v3 = new THREE.Vector3(), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), e3 = new THREE.Euler(), s3 = new THREE.Vector3();
 const key = (i, j) => i * 73856093 ^ j * 19349663;
@@ -20,7 +22,7 @@ function netz(d, felder, mat, name) {
   const m = new THREE.Mesh(g, mat); m.name = name; m.receiveShadow = true; m.raycast = stumm; if (d.o) m.position.fromArray(d.o); m.matrixAutoUpdate = false; m.updateMatrix(); return m;
 }
 const flach = (d, mat, name) => netz(d, [['position', d.p, 3], ['normal', d.no, 4, true], ['aUv', d.uv, 2], ['aA', d.a, 4], ['aB', d.b, 4]], mat, name);
-const bauteil = (d, mat, name) => { const m = netz(d, [['position', d.p, 3], ['normal', d.no, 4, true], ['color', d.co, 4, true]], mat, name); m.castShadow = true; return m; };
+const bauteil = (d, mat, name) => { const m = netz(d, [['position', d.p, 3], ['normal', d.no, 4, true], ['color', d.co, 4, true]], mat, name); m.castShadow = true; return fest(m); };
 
 export default {
   id: 'roads', crossings: [],
@@ -78,7 +80,7 @@ export default {
     while (n-- > 0 && this.neu?.length) {
       const d = this.neu.shift(), k = { T: d.T, teile: [], klein: [], koerper: [], schwellen: d.schwellen }, da = (m, o) => { m.renderOrder = o; k.teile.push(m); this.gruppe.add(m); return m; };
       if (d.flach) da(flach(d.flach, this.mat.flach, 'strasse'), 2); if (d.hoch) da(flach(d.hoch, this.mat.hoch, 'gehweg'), 0); if (d.bau) da(bauteil(d.bau, this.mat.bau, 'strassenbau'), 0);
-      if (d.tafel && this.mat.tafel) { const m = netz(d.tafel, [['position', d.tafel.p, 3], ['normal', d.tafel.no, 3, true], ['uv', d.tafel.uv, 2]], this.mat.tafel, 'schilder'); m.castShadow = true; k.klein.push(da(m, 0)); }
+      if (d.tafel && this.mat.tafel) { const m = netz(d.tafel, [['position', d.tafel.p, 3], ['normal', d.tafel.no, 3, true], ['uv', d.tafel.uv, 2]], this.mat.tafel, 'schilder'); m.castShadow = true; k.klein.push(da(fest(m), 0)); }
       if (d.draht) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(d.draht, 3)); const m = new THREE.LineSegments(g, this.mat.draht); m.name = 'fahrdraht'; m.position.set(d.ox, 0, d.oz); m.matrixAutoUpdate = false; m.updateMatrix(); m.raycast = stumm; k.klein.push(da(m, 3)); }
       for (let i = 0; d.kreise && i < d.kreise.length; i += 5) k.koerper.push(this.ctx.world.addCollider({ type: 'circle', x: d.kreise[i], z: d.kreise[i + 1], r: d.kreise[i + 2], y0: d.kreise[i + 3], y1: d.kreise[i + 4], kind: 'pole' }));
       this.kacheln.set(d.T, k); this.maske.image.data[d.T] = 255; this.maske.needsUpdate = true; this.schwNeu = true;
@@ -110,7 +112,8 @@ export default {
 
   frame(real, ctx) {
     uni.uZeit.value = ctx.time.now; uni.uNacht.value = ctx.sky?.night ?? 0; if (this.mat.tafel) this.mat.tafel.emissiveIntensity = .03 + .1 * uni.uNacht.value; const c = ctx.camera.position; if (!Number.isFinite(c.x)) return;
-    this._einbauen(1); if (!this.letzte || this.letzte.distanceToSquared(c) > 400 || ctx.time.frame % 45 === 0) { (this.letzte ??= new THREE.Vector3()).copy(c); const n = this._waehle(c); if (!this.fernDa && !n && !this.offen.size && this.anlagen.length) { this.fernDa = true; this.sende({ art: 'fern' }); } if (this.lampen) this.lampen.visible = c.y - ctx.world.height(c.x, c.z) < 250; for (const b of this.bruecken ?? []) b.visible = b.position.distanceTo(c) < 5200; }
+    if (this.neu?.length) { const kb = this.neu[0].kb ??= takt.gross(this.neu[0]); if (takt.darf(ctx, 'strassen', 1, kb)) { const t0 = performance.now(); this._einbauen(1); takt.nimm(ctx, performance.now() - t0, kb); } }
+    if (!this.letzte || this.letzte.distanceToSquared(c) > 400 || ctx.time.frame % 45 === 0) { (this.letzte ??= new THREE.Vector3()).copy(c); const n = this._waehle(c); if (!this.fernDa && !n && !this.offen.size && this.anlagen.length) { this.fernDa = true; this.sende({ art: 'fern' }); } if (this.lampen) this.lampen.visible = c.y - ctx.world.height(c.x, c.z) < 250; for (const b of this.bruecken ?? []) b.visible = b.position.distanceTo(c) < 5200; }
     if (this.schwNeu || !this.schwO || this.schwO.distanceToSquared(c) > 144) { this.schwNeu = false; (this.schwO ??= new THREE.Vector3()).copy(c); this._schwellenUm(c); }
   },
   update(dt, ctx) {
