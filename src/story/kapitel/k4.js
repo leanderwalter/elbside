@@ -30,13 +30,13 @@ export default {
         { text: 'Vielleicht joggt er nur?', antwort: 'Mit Koffer? Dann joggt er nach Hamburg.' }] });
       ctx.audio.play('chime', { rate: 1.4 }); s.objective('Dein Telefon klingelt.'); await s.wait(.6);
       await w.rede([['rike', 'Rike Anker, MS Katharina. Bist du der Mensch, der das Papier sucht?'], ['rike', 'Hier unten in Kleinwittenberg lädt einer im Anzug einen Koffer in ein Motorboot.'], ['rike', 'Er trägt eine Schwimmweste. Über der Krawatte.']]);
-      await s.talk('kaethe', ['Nimm die Simson. Und fahr anständig.', 'Also schnell. Aber anständig.']);
+      await s.talk('kaethe', ['Nimm die Schwalbe. Und fahr anständig.', 'Also schnell. Aber anständig.']);
     });
 
     await s.step('zum_anleger', async () => {
       await w.hin(...E.l(-4, 3, 1.5));
       const m = await s.vehicle('moped', { ...w.abseits(E.o(-8, 6, 1.5)), label: 'Käthes Simson' });
-      const ab = w.abschlepp(m, [['rike', 'Da treibt eine Simson an mir vorbei. Ich hab sie dir wieder hingestellt.'], ['kaethe', 'Die Simson kann nicht schwimmen. Ich hab’s auch mal probiert.']]), aus = w.rufe(KAI, [
+      const ab = w.abschlepp(m, [['rike', 'Da treibt eine Schwalbe an mir vorbei. Ich hab sie dir wieder hingestellt.'], ['kaethe', 'Die Schwalbe kann nicht schwimmen. Ich hab’s auch mal probiert.']]), aus = w.rufe(KAI, [
         [1900, 'rike', 'Er pumpt gerade seinen Fender auf. Mit dem Mund. Du hast noch Zeit.'],
         [1300, 'rike', 'Fender ist drauf. Jetzt sucht er am Boot die Handbremse.'],
         [750, 'rike', 'Er fragt mich, ob das hier der Weg nach Hamburg ist. Ich hab gesagt: grundsätzlich ja.'],

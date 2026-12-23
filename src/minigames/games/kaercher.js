@@ -172,7 +172,7 @@ class Putzkolonne {
     this.offen -= weg; this.arbeitet = misch(this.arbeitet ?? 0, min(1, weg / dt / this.alles * 45), min(1, dt * 12)); this.laut.setVolume(this.strahlAn * (.3 + this.arbeitet * .12)); this.laut.setRate(du.ton * (1.28 - this.arbeitet * .34) * (this.endspurt ? 1.15 : 1));
     // Fortschritt hörbar machen: je Häppchen ein Ton, der die Leiter hochklettert
     this.rat(dt); this.plopp += weg / this.alles * PLOPPS; if (this.plopp >= 1) { const m = this.plopp | 0; this.plopp -= m; this.punkte(m); this.comboT = .85; if (this.ploppT <= 0) { this.ploppT = .075; const s = this.combo % 20, q = s < 11 ? s : 20 - s; this.combo++; this.g.sound('kr-plopp', { rate: 2 ** ((PENTA[q % 5] + 12 * (q / 5 | 0)) / 12), vol: .34 }); } }
-    this.gischt(T, dt, weg); this.hochladen(); for (const t of this.S.teile) if (!t.fertig && this.S.rest[t.nr] < this.S.voll[t.nr] * .085) this.teilFertig(t); this.prozent = 1 - max(0, this.offen) / this.alles; this.leise(dt); if (this.fertigZ === this.S.teile.length) this.allesSauber();
+    this.gischt(T, dt, weg); this.hochladen(); for (const t of this.S.teile) if (!t.fertig && this.S.rest[t.nr] < this.S.voll[t.nr] * .12) this.teilFertig(t); this.prozent = 1 - max(0, this.offen) / this.alles; this.leise(dt); if (this.fertigZ === this.S.teile.length) this.allesSauber();
   }
   /** Falsche Düse? Dann winkt der richtige Kasten, und Kalle sagt einmal, warum. */
   rat(dt) {
@@ -261,7 +261,7 @@ export default {
   id: 'kaercher', cat: 'stadt', name: { de: '95 bar' }, desc: { de: 'Der Schwanenbrunnen lag dreißig Jahre im Bauhof und sieht auch so aus. Morgen ist Einweihung. Moos runter, Kaugummi weg, und unter dem Dreck steht manchmal was.' },
   touch: [['yawR', 'Düse'], ['use', 'Schmutz-brille'], ['jump', 'Wasser']],
   how: [{ keys: 'Maus + links', de: 'Zielen und spritzen (oder Pfeiltasten + Leertaste)' }, { keys: 'A / D, W / S', de: 'Um den Brunnen laufen, näher ran oder weiter weg' }, { keys: '1 2 3 / Mausrad', de: 'Düse: breit für Dreck, Nadel für Kaugummi, Wirbel für Moos und Kritzelei' }, { keys: 'Rechte Maustaste', de: 'Schmutzbrille: zeigt die letzten Ecken' }],
-  place: { x: ORT.x + sin(PHI) * RHO, z: ORT.z + cos(PHI) * RHO, heading: PHI }, radius: 3, score: { unit: { de: 'Punkte' }, better: 'high', medals: [350, 590, 750] }, hour: 15.5, weather: 'clear',
+  place: { x: ORT.x + sin(PHI) * RHO, z: ORT.z + cos(PHI) * RHO, heading: PHI }, radius: 3, score: { unit: { de: 'Punkte' }, better: 'high', medals: [300, 500, 630] }, hour: 15.5, weather: 'clear',
   async load(g) { g.s.fov = g.ctx.camera.fov; g.s.f = new Putzkolonne(g); g.camera((c) => g.s.f.kamera(c)); },
   start(g) { g.s.f.start(); }, update(g, dt) { g.s.f.update(dt); },
   stop(g) { const { ctx } = g; ctx.time.scale = 1; ctx.audio.music?.(null); ctx.player.setVisible?.(true); if (ctx.player.anim) ctx.player.anim('idle'); else ctx.player.person?.play?.('idle'); ctx.input.unlock?.(); ctx.camera.fov = g.s.fov ?? 60; ctx.camera.updateProjectionMatrix(); g.s.f = null; },

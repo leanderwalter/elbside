@@ -43,10 +43,9 @@ export const M = {
 export function ersetze(ctx, orte, koerper) { for (const [x, z] of orte) ctx.world.tileBuildings?.(...tileOf(x, z))?.then?.((l) => { for (const b of l) if (!b.x && pip(b.pts, x, z)) { ctx.buildings?.setHidden?.(b.i, true); if (koerper) ctx.world.removeCollider(b.collider); } }).catch(() => {}); }
 /** Teile, die während eines Minispiels in der Nähe verschwinden, weil es dort seine eigene Kulisse aufbaut. o: { gruppen, koerper, r, an(), aus() }; Rückgabe: je Bild aufrufen */
 export function kulisse(ctx, x, z, o) {
-  let weg = false; const nah = (id) => { const p = ctx.minigames?.byId?.[id]?.place; return !!p && Math.hypot(p.x - x, p.z - z) < o.r; };
-  const setz = (v) => { if (v === weg) return; weg = v; for (const g of o.gruppen ?? []) g.visible = !v; for (const c of o.koerper ?? []) if (v) ctx.world.removeCollider(c); else ctx.world.addCollider(c); (v ? o.aus : o.an)?.(); };
-  ctx.bus?.on?.('minigame:start', (e) => { if (nah(e?.id)) setz(true); }); const a = ctx.minigames?.active; if (a && nah(a.spec?.id)) setz(true);
-  return () => { if (weg && !ctx.minigames?.active) setz(false); if (weg) for (const g of o.gruppen ?? []) g.visible = false; return weg; }; // der Lader zeigt ein mitten im Spiel fertig gebautes Wahrzeichen sonst wieder an
+  let weg = false; const nah = (id) => { const p = ctx.minigames?.byId?.[id]?.place; return !!p && Math.hypot(p.x - x, p.z - z) < o.r; }, L = ctx.landmarks;
+  L?.beiSpiel?.(nah, (v) => { weg = v; for (const g of o.gruppen ?? []) L.verbirg(g, v); for (const c of o.koerper ?? []) if (v) ctx.world.removeCollider(c); else ctx.world.addCollider(c); (v ? o.aus : o.an)?.(); });
+  return () => weg;
 }
 /** Figur einen Weg entlangführen (Rutsche, Leiter): start({ pts [[x,y,z]…] Welt, v0, a, vmax, anim, ende(richtung, v) }); update je Bild */
 export function fahrt(ctx) {

@@ -20,11 +20,11 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - Es regnet und schneit auch in Innenräumen (Schlosskirche, Druckerstube), solange deren Material nicht `dry: true` hat. Es gibt noch keine Innenraum-Abfrage für `himmel-wetter.js`.
 - Auf „medium" waren die ersten Bilder nach dem Laden mehrfach stark überbelichtet.
 - Ferne Hausblöcke werfen bei tiefer Sonne keinen Schatten, bis die Nahkacheln geladen sind.
-- Flimmern in der Ferne (Nahebene 0,2 m): `reversedDepthBuffer: true` in `main.js` prüfen.
 - Ferne Wasserflächen unter weißen Wolken fast weiß.
 - Schwarze Punkte in fernen Blumenwiesen, schwache Schattenstreifen auf weißen Flächen.
 - Spielfigur wirkt auf der Wiese leicht über ihrem Schatten.
 - `sky.js` wirft einen Fehler, wenn `scene.fog` null ist.
+- Erstes Bild eines neuen Spiels: Die Kamera steht unter einem Sonnenschirm, der das halbe Bild verdeckt (Start in `player.js` bei (-40, 20), Blickrichtung 0).
 
 ## Leistung (auf ruhigem Rechner messen)
 - Ziel 60 Bilder/s auf M1 bei „medium". Bisher nie auf ruhigem Rechner gemessen.
@@ -32,7 +32,6 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - Abgestellte Mopeds nutzen bis 80 m das volle Modell (Schwelle in `bikes.js`).
 - Pferde haben zwischen 80 und 430 m kein gröberes Modell.
 - Zwei Luftbilder belegen rund 170 MB Grafikspeicher.
-- Einmal meldete `roads.js` „Worker undefined", im nächsten Lauf nicht mehr.
 
 ## Figuren, Tiere, Verkehr
 - Spielfigur stand auf Gehwegen 4 bis 16 cm zu tief: `player.ground` rechnet jetzt `ctx.roads.height` mit (Fahrzeuge und Passanten taten es schon). `world.ground` selbst kennt den Straßenaufbau weiterhin nicht: wer Dinge auf Straßen stellt, muss `ctx.roads.height` dazurechnen.
@@ -52,7 +51,7 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - Hafenkran-Spiel nutzt eine eigene Kulisse bei (-2352, 381) statt des echten Krans (`landmarks.byId.hafen.result.crane`).
 - Tischtennis: Außerhalb des Spiels fehlt die feste Platte bei (404,9 / -89,9), sie gehört in `furniture.js`.
 - Medaillen: neuer Maßstab in `docs/PRUEFUNG.md`. Bei vielen Spielen verfehlt der Anfänger-Bot Bronze (Druckerei, Angeln, Steinhüpfen, Tischtennis, Brötchen, Rudern).
-- `home/index.html` nennt feste Zahlen (40.922 Gebäude, 684 km, „gut 30 MB").
+- `home/index.html` nennt feste Zahlen (40.922 Gebäude, 684 km, „gut 30 MB"). Der Start der gebauten Fassung lädt jetzt rund 10 MB, mit den vollen Luftbildern rund 21 MB.
 
 ## Noch nie geprüft
 - Kein Klang wurde gehört. Zuerst anhören: Menü, Tag, Nacht, `radio_elbe`.
@@ -71,3 +70,7 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - 404 in jedem Lauf: Es fehlte ein Seitensymbol in `index.html`.
 - `rideables.js` fehlte im laufenden Testserver, dadurch gab es keine Pferde und Draisinen.
 - Wegmarken wie „Dein Auto" blieben in Minispielen sichtbar (`ui.js`); Wahrzeichen tauchten wieder auf, wenn sie mitten im Spiel fertig wurden (`lib-hundert.js`).
+- Fertige Webseite: `npm run build` baut, packt und prüft (`tools/ausliefern.mjs`), läuft in einem Unterordner. Bis zum ersten Bild 9,7 statt 26,0 MB (`docs/VEROEFFENTLICHEN.md`).
+- „Worker undefined" in `roads.js`: Worker und Datendateien bekommen automatisch einen zweiten Versuch (`Lader` in `index.html`), danach eine Meldung auf Deutsch.
+- Ausgefallene Systeme, verlorene Grafikkarte, Tabwechsel, Fenstergröße und Pixeldichte fängt `main.js` ab. Ohne WebGL 2 kommt ein Hinweis statt einer leeren Seite.
+- `reversedDepthBuffer` geprüft und nicht übernommen: Auf dem Mac („medium") an acht Stellen kein messbarer Vorteil beim Flimmern; an einer davon störten nachladende Häuser den Vergleich. Himmel, Wasser, Nachbearbeitung und Auswahl liefen damit nur mit Zusätzen (`updateProjectionMatrix` für nackte `THREE.Camera`, `project`/`unproject` umrechnen, Lichtkegel in `trains-bild.js` andersherum verschieben). Die Ursache des restlichen Flimmerns ist nicht gefunden, die Tiefengenauigkeit ist es nach dieser Messung wohl nicht.

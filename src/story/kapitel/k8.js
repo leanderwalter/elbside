@@ -190,7 +190,7 @@ export default {
       const schnitt = [[14, 1], [34, 0], [52, 2], [74, 0], [90, 1]]; let ab = 0; const reg = w.takt((dt) => { ab += dt; if (schnitt.length && ab > schnitt[0][0]) zeig(schnitt.shift()[1]); if (ab > 40) vd = Math.max(2.6, vd - dt * .1); });
       await w.abspann([['h', 'Elbside'], ['p', 'Eine Geschichte aus Lutherstadt Wittenberg'], ['luecke'],
         ['k', 'Es spielten'], ['p', 'Käthe Bornemann, wie immer'], ['p', 'Du, für einen Sommer'], ['p', 'Jona Krüger, sehr schnell'], ['p', 'Philine Schwarzer, ohne Seite 214'], ['p', 'Dr. Gernot Tetzlaff, inzwischen umsonst'], ['p', 'Rike Anker, MS Katharina'], ['p', 'Polizeihauptmeister Bolle, vierzehn Bratwürste'], ['p', 'Martin, Papierwaren'],
-        ['k', 'Mit Seele'], ['p', 'Gerda, Trabant, Baujahr 1988'], ['p', 'Rolf, Doppeldecker. Künstlername: Rote Katharina'], ['p', 'Die Simson. Dreimal Ostsee, zweimal zurück'], ['p', 'Das Drehkreuz am Turm, als es selbst'],
+        ['k', 'Mit Seele'], ['p', 'Gerda, Trabant, Baujahr 1988'], ['p', 'Rolf, Doppeldecker. Künstlername: Rote Katharina'], ['p', 'Die Schwalbe. Dreimal Ostsee, zweimal zurück'], ['p', 'Das Drehkreuz am Turm, als es selbst'],
         ['k', 'In Erinnerung an'], ['p', 'Rolf, Drucker'],
         ['k', 'Die Stadt ist echt'], ...daten.map((x) => ['p', x]), ['p', 'Gebaut mit three.js'],
         ['k', 'Kleingedrucktes'], ['p', 'Alle Personen dieser Geschichte sind erfunden. Der Schwan besteht auf einem Anwalt.'], ['p', 'Es kam kein Tier zu Schaden. Ein Dienstplan schon.'], ['p', 'Knapp 300 Stufen wurden wirklich gebaut. Bitte langsam gehen.'],

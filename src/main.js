@@ -13,9 +13,8 @@ Lader.lebt = true; if (!Lader.aus) start().catch((e) => { console.error('[start]
 
 async function start() {
   await import('./ui/menu.js').catch((e) => console.error('[start] Ladebild', e)); // baut beim Laden das große Ladebild, solange es window.E noch nicht gibt
-  let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: q.has('test'), reversedDepthBuffer: q.has('tiefe') }); } catch (e) { return Lader.ohneGrafik(e.message); }
+  let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: q.has('test') }); } catch (e) { return Lader.ohneGrafik(e.message); }
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.1;
-  if (renderer.capabilities.reversedDepthBuffer) umgekehrteTiefe(renderer);
   const bus = new Bus(), save = new Save(bus);
   const SET = { lang: getLang(), quality: 'auto', volume: .8, music: .5, sens: 1, invertY: false, units: 'kmh', fov: 60, blood: false, minimap: true, subtitles: true };
   const settings = { ...SET, ...save.get('settings', {}), set(k, v) { this[k] = v; const { set, ...rest } = this; save.set('settings', rest); if (k === 'lang') setLang(v); bus.emit('settings', { k, v }); } };
@@ -115,14 +114,6 @@ async function start() {
       while (weg || document.hidden) await warte(1000); neu.needsUpdate = true; renderer.initTexture(neu); u[k].value = neu; bild.close(); alt.dispose(); await warte(400);
     }
   }
-}
-/** Umgekehrte Tiefe (nah 1, fern 0) mit Kommazahlen: kein Flimmern in der Ferne, trotz Nahebene von 15 cm. Außen bleibt alles wie gewohnt: project()/unproject() rechnen weiter mit -1 (nah) .. 1 (fern), > 1 heißt hinter der Kamera. */
-function umgekehrteTiefe(renderer) {
-  const gl = renderer.getContext(), V = THREE.Vector3.prototype, { project, unproject } = V; THREE.Camera.prototype.updateProjectionMatrix ??= () => {}; // nackte THREE.Camera (Texturen vorab rechnen) kennt das sonst nicht, three r188 ruft es aber auf
-  V.project = function (c) { project.call(this, c); if (c.reversedDepth && c.isPerspectiveCamera) this.z = 1 - 2 * this.z; return this; };
-  V.unproject = function (c) { if (c.reversedDepth && c.isPerspectiveCamera) this.z = (1 - this.z) / 2; return unproject.call(this, c); };
-  for (const n of ['renderbufferStorage', 'renderbufferStorageMultisample']) { const alt = gl[n].bind(gl); gl[n] = (...a) => { const i = n === 'renderbufferStorage' ? 1 : 2; if (a[i] === gl.DEPTH_COMPONENT24) a[i] = gl.DEPTH_COMPONENT32F; alt(...a); }; }
-  const quelle = gl.shaderSource.bind(gl); gl.shaderSource = (s, t) => quelle(s, t.replace(/gl_Position\.z\s*-=/g, 'gl_Position.z +=')); // „ein Stück nach vorn" heißt hier größer statt kleiner (Lichtkegel der Züge)
 }
 /** kurz Luft holen, damit das Ladebild sich bewegt; im Hintergrund-Tab ohne die Bremse von setTimeout */
 function atem() { return globalThis.scheduler?.yield ? scheduler.yield() : new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); }); }

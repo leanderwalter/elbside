@@ -41,7 +41,7 @@ export class GroundPlants {
     this.ctx = ctx; this.veg = veg; this.masks = []; this.hot = new Map(); this.y0 = 0; this.last = -1; const w = ctx.world, q = ctx.quality;
     this._shore(w); this._plots(w); this.avoid = [...w.pois?.('pier') ?? [], ...w.pois?.('slipway') ?? []];
     const F = [[30, 42], [48, 64], [66, 84]][q], R = [[80, 110], [140, 185], [200, 260]][q];
-    this.meadow = new Cells(16, F[1], crossed(3, 1.05, 0, 1), plantMaterial('small', { fade: F }), (x, z, s) => this._meadow(x, z, s), root, 'wiesenblumen');
+    this.meadow = new Cells(16, F[1], crossed(3, 1.05, 0, 1), plantMaterial('small', { fade: F, schmal: .25 }), (x, z, s) => this._meadow(x, z, s), root, 'wiesenblumen');
     this.reed = new Cells(48, R[1], crossed(4, 1.35, LAYER.reed, .5), plantMaterial('small', { fade: R }), (x, z, s) => this._reed(x, z, s), root, 'schilf');
     const h = hedgePiece(); this.hedge = new Cells(48, R[1], h.geo, plantMaterial('small', { fade: R }), (x, z, s) => this._hedge(x, z, s), root, 'hecken');
     const hm = this.hedge, all = h.geo.index.count; hm.mesh.castShadow = q > 0; hm.mesh.customDepthMaterial = depthMaterial('small', { fade: R }); hm.mesh.onBeforeShadow = () => hm.g.setDrawRange(0, h.box); hm.mesh.onAfterShadow = () => hm.g.setDrawRange(0, all);
@@ -81,6 +81,11 @@ export class GroundPlants {
       const k = .75 + r() * .55; out.push(x, w.height(x, z) - .04, z, r() * TAU, wd * k, hgt * k, L + Math.max(-.48, Math.min(.48, (r() - .5) * .3 + this.dryAt(x, z) * .4)), r());
     }
     return { a: new Float32Array(out), y: w.height(x0 + s / 2, z0 + s / 2) };
+  }
+
+  /** Blumen und Grasbüschel in einem Quadrat [x, z, r², …], null = dort noch nicht gewachsen. Die kurzen Halme in terrain.js lassen ihnen den Platz, sonst stecken beide ineinander */
+  bueschel(x0, z0, s) {
+    const m = this.meadow, S = m.s, o = []; for (let i = Math.floor((x0 - .4) / S); i <= Math.floor((x0 + s + .4) / S); i++) for (let j = Math.floor((z0 - .4) / S); j <= Math.floor((z0 + s + .4) / S); j++) { const c = m.map.get(i * 65536 + j); if (!c) return null; const a = c.a; if (a) for (let k = 0; k < a.length; k += 8) if (a[k] > x0 - .4 && a[k] < x0 + s + .4 && a[k + 2] > z0 - .4 && a[k + 2] < z0 + s + .4) o.push(a[k], a[k + 2], (a[k + 4] * .42) ** 2); } return o;
   }
 
   /** Uferlinien in 48-m-Zellen einsortieren, höchstens 12 m je Stück */

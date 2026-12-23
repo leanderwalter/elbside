@@ -27,8 +27,8 @@ vec2 vegRot(vec2 p, float s, float c){ return vec2(p.x * c + p.y * s, -p.x * s +
 const PLANT_POS = /* glsl */`
 float vS = sin(iPos.w), vC = cos(iPos.w), vSc = iPar.x; float vT = uTime, vPh = iPar.w * 6.283 + dot(iPos.xz, vec2(.013, .017));
 #ifdef SMALL
-  // Kleinpflanzen wachsen beim Näherkommen aus dem Boden
-  float vDist = distance(uEye.xz, iPos.xz), vGrow = 1. - smoothstep(FADE0, FADE1, vDist + iPar.w * (FADE1 - FADE0) * .5); vSc *= mix(.6, 1., vGrow);
+  // Kleinpflanzen wachsen beim Näherkommen aus dem Boden. Breite und Höhe wachsen zusammen: ein flach gedrücktes Kärtchen zeigt sonst einzelne dunkle Blütenmitten als schwarze Punkte
+  float vDist = distance(uEye.xz, iPos.xz), vGrow = 1. - smoothstep(FADE0, FADE1, vDist + iPar.w * (FADE1 - FADE0) * .5); vSc *= mix(SCHMAL, 1., vGrow);
 #else
   float vDist = distance(uEye, iPos.xyz); const float vGrow = 1.;
 #endif
@@ -47,7 +47,7 @@ if (aDat.y > 0.) { // zur Kamera gedrehte Karte, Schräglage je Karte verschiede
 // Wind: Böen laufen über das Land, Wipfel biegen sich, Blätter flattern
 float vGust = .55 + .45 * sin(vT * .55 - dot(iPos.xz, uWind.xy) * .035 + sin(iPos.x * .011) * 2.), vWs = uWind.z * vGust;
 #ifdef SMALL
-  float vTop = clamp(uv.y, 0., 1.) * aDat.z; vOf.xz += (uWind.xy * (vWs * .55 + sin(vT * 2.4 + vPh) * .22 * vWs) + vec2(sin(vT * 3.7 + vPh * 1.7), cos(vT * 3.1 + vPh)) * .05 * uWind.z) * vTop * vTop * iPar.y;
+  float vTop = clamp(uv.y, 0., 1.) * aDat.z; vOf.xz += (uWind.xy * (vWs * .55 + sin(vT * 2.4 + vPh) * .22 * vWs) + vec2(sin(vT * 3.7 + vPh * 1.7), cos(vT * 3.1 + vPh)) * .05 * uWind.z) * vTop * vTop * iPar.y * vGrow;
 #else
   float vSway = (sin(vT * 1.05 + vPh) * .55 + sin(vT * 2.2 + vPh * 1.9) * .22 + .45) * vWs * min(vHh * vHh * .0011, .8);
   vW.xz += uWind.xy * vSway + vec2(-uWind.y, uWind.x) * sin(vT * .8 + vPh * 1.3) * vSway * .4;
@@ -57,6 +57,7 @@ float vGust = .55 + .45 * sin(vT * .55 - dot(iPos.xz, uWind.xy) * .035 + sin(iPo
 #endif
 vec3 transformed = vW + vOf;
 #ifdef SMALL
+  if (vGrow < .05) transformed = iPos.xyz; // noch nicht zu sehen: entartet, kostet keine Pixel
   float vLy = floor(iPar.z + .5), vLay = aDat.x + vLy; // Ebene kann je Instanz verschoben sein
 #else
   float vLay = aDat.x;
@@ -107,9 +108,9 @@ const LOD_ALPHA = /* glsl */`float vegLodA(vec2 px, float a){ float d = max(dot(
 `;
 const rep = (s, a, b) => { if (!s.includes(a)) console.warn('[pflanzen] Shaderbaustein fehlt:', a); return s.replace(a, b); };
 
-/** Material für echte Blattgeometrie. kind: 'near' | 'mid' | 'small'; fade: [von, bis] nur für small */
-export function plantMaterial(kind, { fade = [55, 72], a2c = true, side = THREE.DoubleSide } = {}) {
-  const m = new THREE.MeshLambertMaterial({ side, alphaTest: .42, alphaToCoverage: a2c }); m.defines = { ...m.defines, ['VEG_' + kind.toUpperCase()]: '' }; if (kind === 'small') Object.assign(m.defines, { SMALL: '', FADE0: fade[0].toFixed(1), FADE1: fade[1].toFixed(1) });
+/** Material für echte Blattgeometrie. kind: 'near' | 'mid' | 'small'; nur für small: fade [von, bis], schmal = Anteil der Breite, mit dem das Wachsen beginnt */
+export function plantMaterial(kind, { fade = [55, 72], a2c = true, side = THREE.DoubleSide, schmal = .6 } = {}) {
+  const m = new THREE.MeshLambertMaterial({ side, alphaTest: .42, alphaToCoverage: a2c }); m.defines = { ...m.defines, ['VEG_' + kind.toUpperCase()]: '' }; if (kind === 'small') Object.assign(m.defines, { SMALL: '', FADE0: fade[0].toFixed(1), FADE1: fade[1].toFixed(1), SCHMAL: schmal.toFixed(2) });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U); s.vertexShader = PLANT_PARS + s.vertexShader; let v = s.vertexShader, f = s.fragmentShader;
     v = rep(v, '#include <beginnormal_vertex>', PLANT_POS + 'vec3 objectNormal = normal; objectNormal.xz = vegRot(objectNormal.xz, vS, vC);'); v = rep(v, '#include <begin_vertex>', PLANT_TINT);
@@ -126,11 +127,11 @@ export function plantMaterial(kind, { fade = [55, 72], a2c = true, side = THREE.
       vec4 vTx = texture(uLeaf, vLeaf); vegLeaf = vVeg.w; diffuseColor.a = vegLeaf > .5 ? vegLodA(vLeaf.xy * float(textureSize(uLeaf, 0).x), vTx.a) : 1.; diffuseColor.rgb = vegTint(vTx.rgb, vTint.x, vTint.y, ${kind === 'small' ? 'vegLeaf' : `vLeaf.z > ${LAYER.hedge - .5} ? 1. : vegLeaf`}) * vVeg.z;`);
     f = rep(f, '#include <lights_lambert_pars_fragment>', LAMBERT); f = rep(f, '#include <normal_fragment_begin>', NORMAL_F); s.vertexShader = v; s.fragmentShader = f;
   };
-  m.customProgramCacheKey = () => 'veg-' + kind + fade.join(); return m;
+  m.customProgramCacheKey = () => 'veg-' + kind + fade.join() + schmal; return m;
 }
 /** Tiefenmaterial (Schatten) */
 export function depthMaterial(kind = 'near', { fade = [55, 72] } = {}) {
-  const m = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide, alphaTest: .4 }); m.defines = { VEG_DEPTH: '' }; if (kind === 'small') Object.assign(m.defines, { SMALL: '', FADE0: fade[0].toFixed(1), FADE1: fade[1].toFixed(1) });
+  const m = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide, alphaTest: .4 }); m.defines = { VEG_DEPTH: '' }; if (kind === 'small') Object.assign(m.defines, { SMALL: '', FADE0: fade[0].toFixed(1), FADE1: fade[1].toFixed(1), SCHMAL: '.60' });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U); s.vertexShader = rep(PLANT_PARS + s.vertexShader, '#include <begin_vertex>', PLANT_POS + 'vVeg = vec4(1., 0., 0., step(3.5, vLay));');
     s.fragmentShader = rep('uniform sampler2DArray uLeaf; varying vec3 vLeaf; varying vec4 vVeg; varying vec2 vTint;\n' + s.fragmentShader, '#include <map_fragment>', 'diffuseColor.a = vVeg.w > .5 ? texture(uLeaf, vLeaf).a : 1.;');

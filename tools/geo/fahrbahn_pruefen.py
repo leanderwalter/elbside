@@ -106,13 +106,20 @@ def pruefen(ordner=STANDARD, klassen=6, arten=None):
 
     # --- Häuser, Mauern, Dächer
     flaechen = not arten or {"haus", "wasser"} & set(arten); H = haeuser(ordner) if flaechen else []
-    P = np.concatenate([q + n * w for _, t, q, n, y in X for w in (-HALB, 0, HALB)]); Y = np.concatenate([np.tile(y, 3) for *_, y in X]); I = np.concatenate([np.full(3 * len(x[1]), a) for a, x in enumerate(X)]); S = np.concatenate([np.tile(x[1], 3) for x in X])
-    pt = shapely.points(P); T = STRtree(pt); b, a = T.query([h[0] for h in H], predicate="contains") if H else ([], []); treffer = {}   # Punkte im Baum: so wird je Fläche nur einmal vorbereitet
-    for p, h in zip(a, b):
-        _, u, o, text = H[h]; g = float(G(*P[p])) if u is None else 0; u, o = (g - 1, g + o) if u is None else (u, o)
-        if Y[p] + 2.4 <= u or Y[p] + .5 >= o: continue
-        treffer.setdefault((I[p], h), []).append(p)
-    for (x, h), l in treffer.items(): s = S[l]; k, t, q, *_ = X[x]; fund("haus", s.max() - s.min() + AB, k.lage(np.array([np.median(s)]))[0][0], k, f"{H[h][3]}{' (Achse)' if any(np.hypot(*(P[p] - k.lage(S[[p]])[0][0])) < .1 for p in l) else ' (Rand)'}")
+    P = np.concatenate([q + n * w for _, t, q, n, y in X for w in (-HALB, 0, HALB)]); Y = np.concatenate([np.tile(y, 3) for *_, y in X]); I = np.concatenate([np.full(3 * len(x[1]), a) for a, x in enumerate(X)])
+    pt = shapely.points(P); T = STRtree(pt); LI, LK_, LK0 = [], [], [LineString(x[0].P) for x in X] if H else []
+    for a, (k, t, *_) in enumerate(X if H else []):                    # Linien statt Punkte: auch dünne Wände zwischen zwei Proben zählen
+        t = np.unique(np.concatenate([t, k.s])); q, n = k.lage(t)
+        for w in (-HALB, 0, HALB): LI.append(LineString(q + n * w)); LK_.append((a, w))
+    b, a = STRtree(LI).query([h[0] for h in H], predicate="intersects") if H else ([], []); treffer = {}
+    for l, h in zip(a, b):
+        x, w = LK_[l]; k = X[x][0]; f_, u, o, _ = H[h]
+        for q in shapely.get_parts(LI[l].intersection(f_)):
+            if q.length < .05: continue
+            m = q.interpolate(.5, normalized=True); s = float(LK0[x].project(m)); y = float(np.interp(s, k.s, k.y)) if k.br else float(G(m.x, m.y)); v, z = (y - 1, y + o) if u is None else (u, o)
+            if y + 2.4 <= v or y + .5 >= z: continue
+            treffer.setdefault((x, h), []).append((s, q.length, w))
+    for (x, h), l in treffer.items(): k = X[x][0]; g = max(l, key=lambda v: v[1]); fund("haus", max(sum(v[1] for v in l if v[2] == w) for w in (-HALB, 0, HALB)), k.lage(np.array([g[0]]))[0][0], k, f"{H[h][3]}{' (Achse)' if any(w == 0 for *_, w in l) else ' (Rand)'}")
 
     # --- Wasser über der Fahrbahn
     B = [b for b in W["bodies"] if len(b["o"]) > 5] if flaechen else []; b, a = T.query([shapely.make_valid(Polygon(ring(b["o"]), [ring(h) for h in b.get("h") or [] if len(h) > 5])) for b in B], predicate="contains") if B else ([], []); tief = np.array([B[j]["y"] for j in b]) - Y[a] if len(a) else np.zeros(0); nass = {}

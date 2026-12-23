@@ -15,7 +15,7 @@ const RUNDEN = [
   { titel: 'Der Vogel', unter: 'Alle auf einen. Wer ihn fällt, wird Schützenkönig.', bolzen: 10, zeit: 32, wind: 6, boe: 3.4, blatt: 0 },
 ];
 const GEGNER = [
-  { id: 'kaethe', name: 'Käthe', o: { outfit: 'oma', female: true, seed: 11 }, soll: 695, takt: 3.6, p: .6, lob: ['Die Brille? Brauch ick nich.', 'Nu guck, geht doch.', 'Das war der Wind. Meiner.'], aerger: ['Na warte, Kleener.', 'Anfängerglück.'], rock: true },
+  { id: 'kaethe', name: 'Käthe', o: { outfit: 'oma', female: true, seed: 11 }, soll: 640, takt: 3.6, p: .6, lob: ['Die Brille? Brauch ick nich.', 'Nu guck, geht doch.', 'Das war der Wind. Meiner.'], aerger: ['Na warte, Kleener.', 'Anfängerglück.'], rock: true },
   { id: 'tetzlaff', name: 'Dr. Tetzlaff', o: { outfit: 'anzug', seed: 44 }, soll: 500, takt: 4.3, p: .4, lob: ['Mit Premium-Abo trifft man eben.', 'Ich vergebe mir.'], aerger: ['Das fechte ich an.', 'Haben Sie dafür eine Lizenz?'] },
   { id: 'bolle', name: 'Bolle', o: { outfit: 'polizei', seed: 66 }, soll: 345, takt: 5.2, p: .3, lob: ['Hoppla. Getroffen.', 'Und jetzt Bratwurst.'], aerger: ['Sauberer Schuss, muss ich sagen.', 'Ich hab grad gekaut.'] },
 ];
@@ -307,7 +307,7 @@ export default {
   id: 'armbrust', cat: 'geschick', name: { de: 'Armbrustschießen' }, desc: { de: 'Schützenfest auf der Schlosswiese. Fünf Runden, der Wind wird jedes Mal frecher, und Käthe (78) schießt ohne Brille besser als du mit.' },
   touch: [['jump', 'Schuss'], ['sprint', 'Luft anhalten']],
   how: [{ keys: 'Maus', de: 'Zielen (oder WASD, Stick)' }, { keys: 'Rechte Maustaste / Shift', de: 'Luft anhalten: ruhige Hand, aber nur kurz' }, { keys: 'Linke Maustaste / Leertaste', de: 'Schießen' }, { keys: 'Wind', de: 'Gegenhalten! Rotes Band und Fahnen verraten ihn' }],
-  place: ORT, radius: 3, score: { unit: { de: 'Punkte' }, better: 'high', medals: [250, 410, 520] }, hour: 17.5, weather: 'clear',
+  place: ORT, radius: 3, score: { unit: { de: 'Punkte' }, better: 'high', medals: [240, 400, 510] }, hour: 17.5, weather: 'clear',
   async load(g) { g.s.fov = g.ctx.camera.fov; g.s.f = new Schuetzenfest(g); g.camera((c, dt) => g.s.f.kamera(c, dt)); },
   start(g) { g.s.f.start(); }, update(g, dt) { g.s.f.update(dt); },
   stop(g) { const { ctx } = g; ctx.time.scale = 1; ctx.audio.music?.(null); ctx.player.setVisible?.(true); if (ctx.player.anim) ctx.player.anim('idle'); else ctx.player.person?.play?.('idle'); ctx.input.unlock?.(); ctx.camera.fov = g.s.fov ?? 60; ctx.camera.updateProjectionMatrix(); g.s.f = null; },

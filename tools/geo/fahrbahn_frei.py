@@ -281,15 +281,27 @@ def durchfahrten(R, G, H, info=print):
     for b, *_ in H.values(): b.pop("u", None)
     nr = [i for i, (b, *_) in H.items() if not b.get("x")]; V = dict(zip(nr, [shapely.make_valid(Polygon(FP.ring(H[i][0]["p"], H[i][1], H[i][2], .1))) for i in nr])); V = {i: p if p.geom_type == "Polygon" else max((q for q in shapely.get_parts(p) if q.geom_type == "Polygon"), key=lambda q: q.area) for i, p in V.items()}; T = STRtree([V[i] for i in nr]); weg = {}
     tor = {nr[j] for q in TORE for j in T.query(Point(q), predicate="within")}
+    innen = {}                                                          # Knoten, an denen ein Durchgang schon im Haus endet: der nächste Weg führt hinaus
+    for e in R["edges"]:
+        if e.get("tu") and e["c"] <= 9 and not e.get("y"):
+            for k, p in ((e["a"], e["p"][:2]), (e["b"], e["p"][-2:])):
+                for j in T.query(Point(p), predicate="within"):
+                    if V[nr[j]].exterior.distance(Point(p)) > .3: innen.setdefault(k, set()).add(nr[j])
     for i, e in enumerate(R["edges"]):                                  # Haus -> Mittellinien
         if e["c"] > 9 or e.get("br") or e.get("y"): continue
-        L = LineString(np.reshape(e["p"], (-1, 2))); l = [nr[j] for j in T.query(L, predicate="intersects")] if e.get("tu") or tor else []
+        P = np.reshape(e["p"], (-1, 2)).astype(float); L = LineString(P); weiter = set() if e.get("tu") else innen.get(e["a"], set()) | innen.get(e["b"], set()); l = [nr[j] for j in T.query(L, predicate="intersects")] if e.get("tu") or tor else []
         if e.get("tu"):
             hb = max(e["w"] / 2 + .3, 1.7) if e["c"] <= 6 else max(e["w"] / 2 + .2, 1.35); l = [h for h in l if L.intersection(V[h]).length > .3] or []
             if not l: continue
-            l = list({*l, *(nr[j] for j in T.query(L.buffer(1.4, cap_style="flat"), predicate="intersects"))})   # Nachbarhäuser nur, wenn sie wirklich im Weg stehen
-        else: hb = max(e["w"] / 2 + .2, 1.7); l = [h for h in l if h in tor and L.intersection(V[h]).length > 2 and e["c"] <= 6]
-        P = np.reshape(e["p"], (-1, 2)).astype(float); v = lambda a, b: a + (a - b) / (np.hypot(*(a - b)) + 1e-9) * 2.0; K = LineString([v(P[0], P[1]), *P, v(P[-1], P[-2])]).buffer(hb, cap_style="flat", join_style="mitre", mitre_limit=2)
+            neben = [nr[j] for j in T.query(L.buffer(1.4, cap_style="flat"), predicate="intersects") if nr[j] not in l]      # Nachbarhäuser nur, wenn sie wirklich im Weg stehen
+            if neben:                                                   # besser etwas zur Seite rücken als zwei Häuser aufschneiden (die Achse zieht achsen() nach)
+                d = P[-1] - P[0]; d = np.array([-d[1], d[0]]) / max(np.hypot(*d), 1e-6)
+                for q in sorted(np.arange(-1.6, 1.61, .1), key=abs):
+                    M = LineString(P + d * q)
+                    if all(M.buffer(1.5, cap_style="flat").intersection(V[h]).area < .05 for h in neben) and all(M.intersection(V[h]).length > .3 for h in l): P, L, neben = P + d * q, M, []; break
+            l = l + neben
+        else: hb = max(e["w"] / 2 + .2, 1.7) if e["c"] <= 6 else 1.35; l = list({*(h for h in l if h in tor and L.intersection(V[h]).length > 2 and e["c"] <= 6), *(h for h in weiter if L.intersection(V[h]).length > .3)})
+        v = lambda a, b: a + (a - b) / (np.hypot(*(a - b)) + 1e-9) * 2.0; K = LineString([v(P[0], P[1]), *P, v(P[-1], P[-2])]).buffer(hb, cap_style="flat", join_style="mitre", mitre_limit=2)
         for h in l: h in ZU or weg.setdefault(h, []).append((i, e["c"], K, L))
     auf = {}
     for h, l in weg.items():
@@ -337,7 +349,7 @@ def durchfahrten(R, G, H, info=print):
                 teile = [q]
                 if q.geom_type == "Polygon" and q.interiors: x0, z0, x1, z1 = q.bounds; m = Polygon(q.interiors[0]).centroid; teile = [t for s in (shapely.box(x0 - 1, z0 - 1, m.x, z1 + 1), shapely.box(m.x, z0 - 1, x1 + 1, z1 + 1)) for t in shapely.get_parts(q.intersection(s))]
                 rest += [np.array(shapely.simplify(t, .04).exterior.coords)[:-1] for t in teile if t.geom_type == "Polygon" and t.area > .06]
-            nah = [nr[j] for j in T.query(U[h].buffer(1)) if nr[j] != h]; andere = unary_union([alles[j] for j in nah]) if nah else Polygon(); andere = andere.difference(unary_union([U[j].buffer(.05) for j in nah if j in U])) if any(j in U for j in nah) else andere; rand = V[h].exterior; achse = [np.array(L.coords) for *_, L in weg[h]]
+            nah = [nr[j] for j in T.query(U[h].buffer(1)) if nr[j] != h]; andere = unary_union([alles[j] for j in nah]) if nah else Polygon(); andere = andere.difference(unary_union([U[j].buffer(.05) for j in nah if j in U])) if any(j in U for j in nah) else andere; offen_neben = unary_union([U[j].buffer(.12) for j in nah if j in U]) if any(j in U for j in nah) else Polygon(); rand = V[h].exterior; achse = [np.array(L.coords) for *_, L in weg[h]]
             for o in auf[h]:
                 C = np.array(o.exterior.coords)
                 for p, q in zip(C, C[1:]):
@@ -346,7 +358,7 @@ def durchfahrten(R, G, H, info=print):
                     if not o.buffer(.01).covers(Point((p + q) / 2 + n * .05)): p, q, d, n = q, p, -d, -n                    # Normale zeigt in die Öffnung
                     t = np.linspace(0, l, max(2, int(l / .25) + 1)); m = (t[1:] + t[:-1]) / 2; X = p + d * m[:, None]; am = np.array([rand.distance(Point(x)) < .1 for x in X]); zu = np.array([andere.covers(Point(x - n * .25)) for x in X]); offen = am & ~zu
                     v = min(((LineString(g).distance(Point((p + q) / 2)), k, g) for A in achse for k, g in enumerate(zip(A, A[1:]))), key=lambda v: v[0])[2]; v = v[1] - v[0]
-                    if abs(d @ v) > .8 * np.hypot(*v): offen[:] = False                            # Längsseite des Durchgangs bleibt Wand, auch am Rand des Hauses
+                    if abs(d @ v) > .8 * np.hypot(*v): offen &= np.array([offen_neben.covers(Point(x - n * .1)) for x in X])   # Längsseite des Durchgangs bleibt Wand, auch am Rand des Hauses, außer die Öffnung des Nachbarhauses schließt an
                     for a, e_ in zip(*(lambda s: (s[:-1], s[1:]))(np.concatenate([[0], np.flatnonzero(np.diff(offen.astype(int))) + 1, [len(m)]]))): 
                         (P if offen[a] else W).append((p + d * t[a], p + d * t[e_]))
                         if not offen[a] and am[a:e_].mean() > .5: rest.append(np.array([p + d * t[a], p + d * t[e_], p + d * t[e_] - n * .12, p + d * t[a] - n * .12]))

@@ -1,0 +1,35 @@
+// Übersetzt die Tasten der Spielanleitung (spec.how) für das Gerät, das gerade benutzt wird: Tastatur (auch umgelegt), Gamepad oder Finger.
+// anleitung(ctx, spec) -> [{ k: Beschriftung, s: Text }]; geraet(ctx) -> Kennung, die sich ändert, sobald neu gezeichnet werden muss.
+import { t } from '../core/i18n.js';
+import { ACTIONS } from '../core/input.js';
+import { SPIELE, knoepfe } from './touch-spiele.js';
+
+const TASTE = { Leertaste: 'jump', Shift: 'sprint', Enter: 'enter', F: 'use', E: 'talk', Q: 'yawL', X: 'fire', C: 'camera', H: 'horn', R: 'radio', T: 'job', Klick: 'fire', 'Maus links': 'fire', 'Linke Maustaste': 'fire', 'Maus rechts': 'aim', 'Rechte Maustaste': 'aim' };
+const WEG = { W: 'o', A: 'l', S: 'u', D: 'r', '↑': 'o', '←': 'l', '↓': 'u', '→': 'r' }, GEHT = { W: 'fwd', A: 'left', S: 'back', D: 'right' }, PFEIL = { o: '↑', l: '←', u: '↓', r: '→' };
+const stick = (R) => 'Stick' + (R.size > 2 ? '' : ' ' + ['l', 'r', 'o', 'u'].filter((x) => R.has(x)).map((x) => PFEIL[x]).join(''));
+export const geraet = (ctx) => ctx.touch?.on ? 'finger' : `${ctx.input.lastDevice}|${ctx.input.stand}`;
+
+/** Tastatur: nur ersetzen, was wirklich umgelegt ist */
+function tastatur(s, input, roh) {
+  if (roh) return s; const neu = (a) => input.bind[a]?.k?.[0] !== ACTIONS[a]?.k?.[0], L = (a) => t(input.label(a));
+  s = s.replace(/W ?A ?S ?D/g, (m) => ['fwd', 'left', 'back', 'right'].some(neu) ? ['fwd', 'left', 'back', 'right'].map(L).join(' ') : m);
+  const zusammen = /(^|\W)Q\s*(?:\/|und)?\s*E(\W|$)/.test(s); // Q und E nebeneinander sind Drehen, E allein ist Reden
+  return s.replace(/(?<![\p{L}\d])(Leertaste|Shift|Enter|[A-Z])(?![\p{L}\d])/gu, (m) => { const a = GEHT[m] ?? (m === 'E' && zusammen ? 'yawR' : TASTE[m]); return a && neu(a) ? L(a) : m; });
+}
+/** Gamepad und Finger: Alternativen einzeln übersetzen, Doppeltes fällt weg, Richtungen werden zum Stick */
+function andere(s, spec, ctx, finger) {
+  const D = SPIELE[spec.id] ?? {}, K = finger ? knoepfe(spec) ?? [] : null, R = new Set(), aus = [], dreh = /(^|\W)Q\s*(?:\/|und)?\s*E(\W|$)/.test(s), rein = (x) => { if (x && !aus.includes(x)) aus.push(x); }; let platz = -1;
+  const knopf = (a) => { if (!finger) return t(ctx.input.label(a)); const b = K.find(([x]) => x === a || x === 'gas' && a === 'fwd' || x === 'rueck' && a === 'back'); return b ? b[1].replace(/-(?=\p{Ll})/gu, '') : null; };
+  const teil = (x) => { // ein Wort oder eine Gruppe wie „W A S D"
+    if (/^(W ?A ?S ?D|[WASD←→↑↓](?: [WASD←→↑↓])*)$/.test(x)) { const Z = [...x.replace(/ /g, '')]; let rest = ''; for (const z of Z) { const a = GEHT[z]; if (Z.length < 4 && a && (finger ? knopf(a) : D.gas && (z === 'W' || z === 'S'))) rein(finger ? knopf(a) : z === 'W' ? 'RT' : 'LT'); else { R.add(WEG[z]); rest = 1; } } if (rest && platz < 0) { platz = aus.length; aus.push(''); } return; }
+    if (/^[A-Z](?: [A-Z])+$/.test(x)) return x.split(' ').forEach(teil); if (x === 'Maus') return rein(D.klick ? finger ? knopf('fire') : t(ctx.input.label('fire')) : finger ? 'Finger' : ''); if (x === 'Stick') return finger ? 0 : rein('Stick');
+    const a = x === 'E' && dreh ? 'yawR' : TASTE[x]; rein(a ? knopf(a) : x);
+  };
+  for (const x of s.split(/\s*(?:\/|·|,|\boder\b|\+)\s*/)) teil(x.trim()); if (platz >= 0) aus[platz] = stick(R); return [...new Set(aus.filter(Boolean))].filter((x, i, l) => !(x.startsWith('Stick ') && l.includes('Stick'))).join(s.includes('+') ? ' + ' : ' / ') || null;
+}
+const ISTTASTE = /(?<![\p{L}\d])(Leertaste|Shift|Enter|Maus|Mausrad|Klick|Linke Maustaste|Rechte Maustaste|WASD|[A-Z]|[←→↑↓])(?![\p{L}\d])/u;
+export function anleitung(ctx, spec) {
+  const g = ctx.touch?.on ? 'finger' : ctx.input.lastDevice === 'gamepad' ? 'pad' : 'tast', D = SPIELE[spec.id] ?? {}, aus = [];
+  for (const h of spec.how ?? []) { const k = t(h.keys), fest = D[g]?.[k]; if (fest === null) continue; const n = fest ?? (!ISTTASTE.test(k) ? k : g === 'tast' ? tastatur(k, ctx.input, D.roh) : andere(k, spec, ctx, g === 'finger')); if (n) aus.push({ k: n, s: t(h) }); }
+  return aus;
+}

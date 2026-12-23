@@ -244,11 +244,11 @@ function stuecke(q, e, y) {
   for (const [a, c] of e.auf) { if (!rest) break; const l = schnitt(rest, (p) => a - U(p)), m = schnitt(rest, (p) => U(p) - a); if (l && a > .02) aus.push(l); const s = m && schnitt(m, (p) => c - U(p)), o = s && schnitt(s, (p) => p[1] - y); if (o) aus.push(o); rest = m && c < e.L - .02 ? schnitt(m, (p) => U(p) - c) : null; }
   if (rest) aus.push(rest); return aus;
 }
-/** Seitenwände, Decke, Bogen und Rahmen der Öffnung */
+/** Seitenwände, Decke (Normale fast waagerecht, sonst färbt das Bodenlicht sie braun), Bogen und Rahmen der Öffnung */
 function durchfahrt(b, B, { id, F, wc, hs, near, yb }) {
   const { y, r, w, frei } = b.u, laden = id === STYLE.LADEN, alt = !frei && !laden && b.k !== 4 && b.k !== 9 && b.k !== 2, innen = frei ? b.k === 9 ? [128, 138, 136] : [124, 98, 70] : laden ? [226, 222, 212] : mul(mix(wc, [206, 200, 188], .5), .86);
   for (const [x0, z0, x1, z1] of w) { const L = Math.hypot(x1 - x0, z1 - z0); if (L < .05) continue; const nc = laden && L > 2.6 ? Math.round(L / 3.4) || 1 : 0; B.mat(nc ? STYLE.LADEN : STYLE.GLATT, 1, nc, nc ? FL.SHOP | FL.STREET : 0, L, y - F).col(innen, hs); const v = yb(x0, z0) - F; B.quad([x0, F + v, z0], [x1, F + v, z1], [x1, y, z1], [x0, y, z0], 0, v); }
-  for (const p of r) { const P = []; let a = 0; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) { a += p[j] * p[i + 1] - p[i] * p[j + 1]; P.push([p[i], p[i + 1]]); } if (a < 0) P.reverse(); B.mat(STYLE.GLATT).col(mul(innen, laden ? 1 : .8), hs).norm(0, -1, 0); const i0 = B.n, T = ears(P.map((q) => q[0]), P.map((q) => q[1])); for (const q of P) B.v(q[0], y, q[1], q[0] - b.cx, q[1] - b.cz); for (let i = 0; i < T.length; i += 3) B.t(i0 + T[i], i0 + T[i + 1], i0 + T[i + 2]); }
+  for (const p of r) { const P = []; let a = 0; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) { a += p[j] * p[i + 1] - p[i] * p[j + 1]; P.push([p[i], p[i + 1]]); } if (a < 0) P.reverse(); B.mat(STYLE.GLATT).col(laden ? [246, 244, 238] : mul(innen, .9), hs).norm(.95, -.3, 0); const i0 = B.n, T = ears(P.map((q) => q[0]), P.map((q) => q[1])); for (const q of P) B.v(q[0], y, q[1], q[0] - b.cx, q[1] - b.cz); for (let i = 0; i < T.length; i += 3) B.t(i0 + T[i], i0 + T[i + 1], i0 + T[i + 2]); }
   if (frei) return;
   for (const e of b.edges) for (const [a, c] of e.auf ?? []) {
     const l = c - a, m = (a + c) / 2, X = (u, k, h) => [e.x0 + e.dx * u + e.nx * k, h, e.z0 + e.dz * u + e.nz * k], bog = alt && l > 1.6 && l < 7 ? Math.min(l * .22, y - F - 2.15, 1.1) : 0, n = bog > .15 ? 12 : 1, h = (u) => { if (n === 1) return y; const R = (l * l / 4 + bog * bog) / 2 / bog; return y - R + Math.sqrt(Math.max(0, R * R - (u - m) ** 2)); }, q = Array.from({ length: n + 1 }, (_, i) => a + l * i / n);

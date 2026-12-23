@@ -3,6 +3,7 @@
 // Nässe, Schnee, Nebel und Schattenkaskade kommen zentral aus gfx/welt.js. Für andere: ctx.terrain.{ u (Uniforms), boden (Normale xz, Höhe über Wasser, Mulden), detail (Textur-Feld), lv (Wasserspiegel je Knoten) }.
 import { X0, X1, Z0, Z1, TILE, NTX, NTZ } from '../core/geo.js';
 import { U } from '../gfx/welt.js';
+import { bild as luftbild } from './terrain-bild.js';
 
 const W = 2561, H = 1921, STEP = 4, N0 = 128, STUFEN = 5;
 const RAUSCH = 8, SCHICHTEN = 9; // Schicht 8 des Textur-Feldes = vier Rauschfelder
@@ -168,13 +169,12 @@ export default {
     this.detail = belaege(THREE, renderer, g.aniso);
     const farbe = (s) => new THREE.Color(s), v4 = (...a) => new THREE.Vector4(...a);
     this.u = {
-      uOrtho: { value: alsTextur(ortho, THREE.MirroredRepeatWrapping) }, uMitte: { value: mitte || !ortho ? alsTextur(mitte, THREE.ClampToEdgeWrapping) : null }, uBoden: { value: this.boden }, uKlasse: { value: kt }, uDetail: { value: this.detail },
+      uOrtho: await luftbild(ctx, alsTextur(ortho, THREE.MirroredRepeatWrapping)), uMitte: await luftbild(ctx, alsTextur(mitte, THREE.ClampToEdgeWrapping)), uBoden: { value: this.boden }, uKlasse: { value: kt }, uDetail: { value: this.detail },
       uK: { value: KL.map((k) => v4(k[0], 1 / k[1], k[4], k[5])) }, uM: { value: KL.map((k) => v4(k[6], k[7], k[8], k[9])) }, uA: { value: KL.map((k) => farbe(k[2])) }, uB: { value: KL.map((k) => farbe(k[3])) },
       uFoto: { value: new THREE.Vector3(1.32, .42, .69) }, uNah: { value: new THREE.Vector2(...g.nah) }, uR: { value: [...g.r, 1e9] },
     };
-    this.u.uMitte.value ??= alsTextur(null, THREE.ClampToEdgeWrapping);
     this._netz(THREE); if (g.halme) this._halme(THREE);
-    ctx.bus.on('tile:buildings', () => { this.halmAlt = true; }); ctx.bus.on('settings', ({ k }) => { if (k === 'quality') this._stelle(); });
+    ctx.bus.on('tile:buildings', ({ tx, tz }) => this._halmeNeu(X0 + tx * TILE, Z0 + tz * TILE, TILE)); ctx.bus.on('settings', ({ k }) => { if (k === 'quality') this._stelle(); });
     // Startbereich sofort fein
     const c = ctx.camera.position; for (let i = 0; i < 40 && this._stufen(c, 1e3); i++);
   },
@@ -271,7 +271,7 @@ export default {
   _halme(THREE) {
     const { halme: M, ring: R } = this.guete, n = R * R * M, B = 9, pos = [], nor = [], idx = []; let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
     for (let b = 0; b < B; b++) { const w = rnd() * 6.283, r = .015 + rnd() * .13, a = rnd() * 6.283, x = Math.cos(a) * r, z = Math.sin(a) * r, br = .0065 + rnd() * .0045, k = .08 + rnd() * .26, hh = .45 + rnd() * .55, v = pos.length / 3; for (const [t, q] of [[0, 1], [0, -1], [1, 0]]) { pos.push(x + Math.cos(a) * k * t + Math.cos(w) * br * q, t * hh, z + Math.sin(a) * k * t + Math.sin(w) * br * q); nor.push(0, t, 0); } idx.push(v, v + 1, v + 2); }
-    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); this.halmD = new THREE.InstancedBufferAttribute(new Float32Array(n * 4).fill(-9999), 4); this.halmD.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aI', this.halmD); g.instanceCount = n;
+    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); this.halmD = new THREE.InstancedBufferAttribute(new Float32Array(n * 4).fill(-9999), 4); this.halmD.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aI', this.halmD); g.instanceCount = 0;
     const u = this.hu = { uZeit: { value: 0 }, uWind: { value: new THREE.Vector2(1, .4) }, uSpieler: { value: new THREE.Vector3() }, uHH: { value: KL.map((k) => k[10]) }, uWeit: { value: R * 2.5 - 2 } };
     const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     mat.onBeforeCompile = (q) => { Object.assign(q.uniforms, this.u, u); const kopf = 'varying vec3 vF;\n';
@@ -284,27 +284,34 @@ export default {
           vF = vec3(0.); if (hh > .004) { const vec2 G = vec2(10240., 7680.); vec3 f = tonung(textureLod(uOrtho, (aI.xz - WELT0)/G, 2.6).rgb); vec4 a = textureLod(uDetail, vec3(aI.xz*.019, ${RAUSCH}.), 0.), b = textureLod(uDetail, vec3(aI.xz*.0041 + .3, ${RAUSCH}.), 0.); int k = clamp(kl, 0, 13); float vv = clamp(.5 + uM[k].w*((b.x - .5)*1.1 + (a.z - .5)*.8) + (fract(zu*91.7) - .5)*.7, 0., 1.); vF = mix(k == 2 ? mix(uA[13], uB[2], vv) : mix(uA[k], uB[k], vv), f*vec3(.9, 1.03, .84), uK[k].z)*(.9 + .2*b.z)*mix(.62, 1.16 + .3*fract(zu*53.1), t); }`);
       q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\n' + kopf).replace('#include <map_fragment>', 'diffuseColor.rgb = vF;').replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;'); };
     const m = this.halme = new THREE.Mesh(g, mat); m.name = 'halme'; m.frustumCulled = false; m.receiveShadow = true; m.raycast = () => {}; this.ctx.scene.add(m);
-    this.halmZ = new Array(R * R).fill(null); this.halmM = M; this.halmR = R; this.halmAlt = false;
+    this.halmM = M; this.halmR = R; this.halmZ = new Float64Array(R * R).fill(NaN); this.halmV = new Float32Array(n * 4); this.halmN = new Uint16Array(R * R); this.halmO = new Array(R * R * 2).fill(0); // je Platz: Zelle, Vorrat, Zahl, Mitte
+    this.halmF = { f: new THREE.Frustum(), k: new THREE.PerspectiveCamera(), m: new THREE.Matrix4(), s: new THREE.Sphere(new THREE.Vector3(), 4.6), d: new THREE.Vector3(), alt: new THREE.Vector3(), ort: new THREE.Vector3(1e9, 0, 0) };
   },
-  /** Eine 5-m-Zelle neu bepflanzen: nur Grasklassen, nicht auf Straßen, Gebäuden, Wasser */
+  /** Zellen in einem Quadrat neu bepflanzen (dort stehen jetzt Häuser) */
+  _halmeNeu(x0, z0, s) { const O = this.halmO; if (O) for (let i = 0; i < this.halmZ.length; i++) if (O[i * 2] > x0 - 5 && O[i * 2] < x0 + s + 5 && O[i * 2 + 1] > z0 - 5 && O[i * 2 + 1] < z0 + s + 5) this.halmZ[i] = NaN; },
+  /** Eine 5-m-Zelle neu bepflanzen: nur Grasklassen, nicht auf Straßen, Gebäuden, Wasser und nicht in die Büschel und Blumen aus vegetation-ground.js. false = die stehen dort noch nicht */
   _pflanze(slot, cx, cz) {
-    const w = this.ctx.world, M = this.halmM, d = this.halmD.array, S = 5, x0 = cx * S, z0 = cz * S, kanten = []; let s = ((cx * 73856093 ^ cz * 19349663) & 0x7fffffff) % 2147483646 + 1; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const w = this.ctx.world, M = this.halmM, d = this.halmV, S = 5, x0 = cx * S, z0 = cz * S, kanten = [], bu = this.ctx.vegetation?.ground?.bueschel?.(x0, z0, S); if (bu === null) return false; let q = slot * M * 4; let s = ((cx * 73856093 ^ cz * 19349663) & 0x7fffffff) % 2147483646 + 1; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
     w.roads?.nearest(x0 + 2.5, z0 + 2.5, 12, (e) => { if (!e.br && !e.tu) kanten.push(e); return false; });
     const seg = []; for (const e of kanten) { const r = e.w / 2 + (e.sw ? 2.1 : .25), p = e.p; for (let k = 2; k < p.length; k += 2) if (Math.max(p[k], p[k - 2]) > x0 - r && Math.min(p[k], p[k - 2]) < x0 + S + r && Math.max(p[k + 1], p[k - 1]) > z0 - r && Math.min(p[k + 1], p[k - 1]) < z0 + S + r) seg.push(p[k - 2], p[k - 1], p[k] - p[k - 2], p[k + 1] - p[k - 1], r * r); }
-    for (let i = 0, q = slot * M * 4; i < M; i++, q += 4) {
-      const x = x0 + rnd() * S, z = z0 + rnd() * S, z1 = rnd(), k = w.classAt(x, z); d[q + 1] = -9999; if (!KL[k]?.[10] || k === 2 && z1 > .4) continue;
-      let frei = true; for (let e = 0; e < seg.length && frei; e += 5) { const a = seg[e + 2], b = seg[e + 3], t = Math.max(0, Math.min(1, ((x - seg[e]) * a + (z - seg[e + 1]) * b) / (a * a + b * b || 1))), dx = x - seg[e] - a * t, dz = z - seg[e + 1] - b * t; frei = dx * dx + dz * dz > seg[e + 4]; } if (!frei) continue;
+    for (let i = 0; i < M; i++) {
+      const x = x0 + rnd() * S, z = z0 + rnd() * S, z1 = rnd(), zu = rnd(), k = w.classAt(x, z); if (!KL[k]?.[10] || k === 2 && z1 > .4) continue; let frei = true; if (bu) for (let e = 0; e < bu.length && frei; e += 3) frei = (x - bu[e]) ** 2 + (z - bu[e + 1]) ** 2 > bu[e + 2]; if (!frei) continue;
+      for (let e = 0; e < seg.length && frei; e += 5) { const a = seg[e + 2], b = seg[e + 3], t = Math.max(0, Math.min(1, ((x - seg[e]) * a + (z - seg[e + 1]) * b) / (a * a + b * b || 1))), dx = x - seg[e] - a * t, dz = z - seg[e + 1] - b * t; frei = dx * dx + dz * dz > seg[e + 4]; } if (!frei) continue;
       const g = w.ground(x, z); if (g.collider && !['bridge'].includes(g.kind)) continue; const y = w.height(x, z), l = this.lv[Math.round((z - Z0) / STEP) * W + Math.round((x - X0) / STEP)]; if (l !== 32767 && y < l / 100 + .12) continue;
-      d[q] = x; d[q + 1] = y - .01; d[q + 2] = z; d[q + 3] = k + Math.min(.999, rnd());
+      d[q] = x; d[q + 1] = y - .01; d[q + 2] = z; d[q + 3] = k + Math.min(.999, zu); q += 4;
     }
-    this.halmD.addUpdateRange(slot * M * 4, M * 4); this.halmD.needsUpdate = true;
+    this.halmN[slot] = q / 4 - slot * M; this.halmO[slot * 2] = x0 + 2.5; this.halmO[slot * 2 + 1] = z0 + 2.5; return true;
   },
   _wiese(c, ctx) {
     const m = this.halme; if (!m || !this.guete.halme) return; const R = this.halmR, hoch = c.y - ctx.world.height(c.x, c.z); m.visible = hoch < 45; if (!m.visible) return;
-    if (this.halmAlt) { this.halmAlt = false; this.halmZ.fill(null); this.halmLeise = true; }
-    const ci = Math.floor(c.x / 5 - R / 2 + .5), cj = Math.floor(c.z / 5 - R / 2 + .5), offen = [];
-    for (let j = 0; j < R; j++) for (let i = 0; i < R; i++) { const x = ci + i, z = cj + j, s = ((z % R) + R) % R * R + ((x % R) + R) % R, k = x + ':' + z; if (this.halmZ[s] !== k) offen.push([(x * 5 + 2.5 - c.x) ** 2 + (z * 5 + 2.5 - c.z) ** 2, s, x, z, k]); }
-    if (offen.length) { offen.sort((a, b) => a[0] - b[0]); const t0 = performance.now(); for (const [, s, x, z, k] of offen) { this._pflanze(s, x, z); this.halmZ[s] = k; if (performance.now() - t0 > 1.5) break; } }
+    const F = this.halmF, S = 5, weit = this.hu.uWeit.value, ci = Math.floor(c.x / S - R / 2 + .5), cj = Math.floor(c.z / S - R / 2 + .5), offen = this.halmL ??= []; offen.length = 0; let neu = false;
+    for (let j = 0; j < R; j++) for (let i = 0; i < R; i++) { const x = ci + i, z = cj + j, s = ((z % R) + R) % R * R + ((x % R) + R) % R, k = x * 65536 + z; if (this.halmZ[s] === k) continue; const dx = Math.max(0, Math.abs(x * S + 2.5 - c.x) - 2.5), dz = Math.max(0, Math.abs(z * S + 2.5 - c.z) - 2.5), d = dx * dx + dz * dz; if (d < (weit + 3) ** 2) offen.push([d, s, x, z, k]); }
+    if (offen.length) { offen.sort((a, b) => a[0] - b[0]); const t0 = performance.now(); for (const [, s, x, z, k] of offen) { if (this._pflanze(s, x, z)) { this.halmZ[s] = k; neu = true; } if (performance.now() - t0 > 1) break; } }
+    // gezeichnet wird nur, was wächst, in Reichweite und im Bild steht
+    ctx.camera.getWorldDirection(F.d); if (neu || F.ort.distanceToSquared(c) > 1.4 || F.d.dot(F.alt) < .9976) {
+      F.ort.copy(c); F.alt.copy(F.d); const K = F.k, cam = ctx.camera; K.copy(cam, false); K.fov = Math.min(150, cam.fov + 12); K.aspect = cam.aspect * 1.12; K.near = .1; K.far = 60; K.updateProjectionMatrix(); F.f.setFromProjectionMatrix(F.m.multiplyMatrices(K.projectionMatrix, F.m.copy(cam.matrixWorld).invert())); let n = 0; const D = this.halmD.array, V = this.halmV, M = this.halmM;
+      for (let s = 0; s < R * R; s++) { const k = this.halmN[s]; if (!k) continue; const x = this.halmO[s * 2], z = this.halmO[s * 2 + 1]; if ((x - c.x) ** 2 + (z - c.z) ** 2 > (weit + 4.8) ** 2) continue; F.s.center.set(x, V[s * M * 4 + 1], z); if (!F.f.intersectsSphere(F.s)) continue; D.set(V.subarray(s * M * 4, (s * M + k) * 4), n * 4); n += k; }
+      this.halmD.clearUpdateRanges(); if (n) { this.halmD.addUpdateRange(0, n * 4); this.halmD.needsUpdate = true; } m.geometry.instanceCount = n; } if (!m.geometry.instanceCount) { m.visible = false; return; }
     const u = this.hu, w = ctx.sky?.wind ?? { x: U.wind.value.x, z: U.wind.value.y }, p = ctx.player?.pos; u.uZeit.value = ctx.time.now; const wx = w.x ?? .8, wz = w.z ?? .4, l = Math.hypot(wx, wz) || 1, st = Math.min(1.5, .55 + l * .12); u.uWind.value.set(wx / l * st, wz / l * st); if (p) u.uSpieler.value.copy(p);
   },
 

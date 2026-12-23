@@ -40,11 +40,20 @@ function entpacken(p, art, w) {
 }
 
 // ---------------------------------------------------------------- Bauen
+/** Fehler, die nur beim Bauen zu sehen sind: Quelltexte, die währenddessen gespeichert wurden (dann steckt womöglich ein halber Stand drin), und Dateien aus import.meta.glob ohne eigenen Programmteil. */
+function bauFehler(man, seit) {
+  const S = join(WURZEL, 'src'), alle = dateien(S), pfad = (f) => relative(WURZEL, f).split(sep).join('/'), aus = [];
+  const neu = [join(WURZEL, 'index.html'), ...alle].filter((f) => statSync(f).mtimeMs > seit).map(pfad); if (neu.length) aus.push(`Während des Bauens geändert: ${neu.slice(0, 6).join(', ')}${neu.length > 6 ? ` und ${neu.length - 6} weitere` : ''}. Bitte noch einmal bauen.`);
+  for (const f of alle.filter((n) => n.endsWith('.js'))) for (const [, a] of readFileSync(f, 'utf8').matchAll(/import\.meta\.glob\(\s*(\[[^\]]*\]|'[^']*')/g)) {
+    const m = [...a.matchAll(/'(!?)\.\/([^']+)'/g)].map(([, n, g]) => [n, new RegExp('^' + g.replace(/[.+]/g, '\\$&').replace(/\*/g, '[^/]*') + '$')]), O = dirname(f), rel = (g) => relative(O, g).split(sep).join('/');
+    const soll = alle.filter((g) => m.some(([n, r]) => !n && r.test(rel(g))) && !m.some(([n, r]) => n && r.test(rel(g)))), weg = soll.filter((g) => !man[pfad(g)]); if (weg.length) aus.push(`${pfad(f)}: ${weg.length} von ${soll.length} Dateien fehlen im Bau (${weg.slice(0, 4).map(rel).join(', ')} …)`);
+  } return aus;
+}
 async function bauen() {
-  const bilder = startbilder(), M = join(DIST, '.vite/manifest.json');
+  const bilder = startbilder(), M = join(DIST, '.vite/manifest.json'), seit = Date.now();
   await build({ root: WURZEL, logLevel: 'warn', build: { outDir: DIST, emptyOutDir: true, manifest: true, chunkSizeWarningLimit: 5000 } });
   // Welche Programmteile lädt der Start? Einstieg -> Systeme -> was Systeme beim Aufbau holen (Spiele, Kapitel, Wahrzeichen, Fahrzeuge). Tiefer Liegendes und die Ausweichteile kommen erst bei Bedarf.
-  const man = JSON.parse(readFileSync(M, 'utf8')), js = new Set(), tief = new Map(), SPAETER = /rapier|roads-werk\b|map-worker/;
+  const man = JSON.parse(readFileSync(M, 'utf8')), fehler = bauFehler(man, seit), js = new Set(), tief = new Map(), SPAETER = /rapier|roads-werk\b|map-worker/;
   const geh = (k, t) => { if (SPAETER.test(k) || (tief.get(k) ?? 99) <= t) return; tief.set(k, t); const c = man[k]; if (!c) return; js.add(c.file); for (const i of c.imports ?? []) geh(i, t); if (t < 2) for (const i of c.dynamicImports ?? []) geh(i, t + 1); }; geh('index.html', 0);
   rmSync(join(DIST, '.vite'), { recursive: true });
   // Daten: gepackte Fassungen, Startbilder, die 16 Häuserkacheln rund um den Markt
@@ -53,12 +62,12 @@ async function bauen() {
   const start = ['terrain.bin', 'roads.json', 'water.json', 'ground.png', 'poi.json', 'rail.json', 'meta.json', 'buildings/index.json', 'ortho_center.webp', 'ortho.webp', 'trees.bin']; for (let x = 8; x < 12; x++) for (let z = 6; z < 10; z++) start.push(`buildings/${x}_${z}.json`);
   const posten = (f) => { const b = readFileSync(join(DIST, f)); return [f, b.length, netz(f, b)]; }, plan = { fassung, daten: start.map((n) => fassung['data/' + n]?.[0] ?? 'data/' + n).filter((f) => existsSync(join(DIST, f))).map(posten), js: [...js].filter((f) => existsSync(join(DIST, f))).map(posten) };
   const H = join(DIST, 'index.html'), h = readFileSync(H, 'utf8'); if (!h.includes('<!--plan-->')) throw new Error('index.html: Platzhalter <!--plan--> fehlt'); writeFileSync(H, h.replace('<!--plan-->', () => `<script type="application/json" id="plan">${JSON.stringify(plan)}</script>`));
-  cpSync(join(WURZEL, 'home'), join(DIST, 'home'), { recursive: true, filter: (f) => !/\.DS_Store$/.test(f) });
+  cpSync(join(WURZEL, 'home'), join(DIST, 'home'), { recursive: true, filter: (f) => !/\.DS_Store$/.test(f) }); return fehler;
 }
 
 // ---------------------------------------------------------------- Prüfen
-function pruefen() {
-  const F = dateien(DIST), fehler = [], hinweis = [], da = new Set(F.map(kurz)), html = readFileSync(join(DIST, 'index.html'), 'utf8'), plan = JSON.parse(/<script type="application\/json" id="plan">(.*?)<\/script>/s.exec(html)?.[1] ?? 'null');
+function pruefen(fehler = []) {
+  const F = dateien(DIST), hinweis = [], da = new Set(F.map(kurz)), html = readFileSync(join(DIST, 'index.html'), 'utf8'), plan = JSON.parse(/<script type="application\/json" id="plan">(.*?)<\/script>/s.exec(html)?.[1] ?? 'null');
   if (!plan) fehler.push('Der Ladeplan in index.html fehlt.'); else for (const [f] of [...plan.daten, ...plan.js]) if (!da.has(f)) fehler.push(`Im Ladeplan, aber nicht da: ${f}`);
   for (const [f, muster] of [['index.html', /(?:src|href)="(?!https?:|data:|#|mailto:)([^"]+)"/g], ['home/index.html', /(?:src|href)="(?!https?:|data:|#|mailto:)([^"#?]+)/g]]) { if (!da.has(f)) { fehler.push(f + ' fehlt'); continue; } for (const [, z] of readFileSync(join(DIST, f), 'utf8').replace(/<!--.*?-->/gs, '').matchAll(muster)) { if (z.startsWith('/')) fehler.push(`${f}: fester Pfad ${z}, läuft nicht im Unterordner`); else { const p = normalize(join(dirname(f), z)).split(sep).join('/'); if (!da.has(p) && !da.has((p === '.' || p === './' ? '' : p.replace(/\/?$/, '/')) + 'index.html')) (f.startsWith('home') && /^home\/img\//.test(p) ? hinweis : fehler).push(`${f}: ${z} gibt es nicht`); } } }
   const quell = F.filter((f) => /assets.*\.js$/.test(f)), namen = new Set(quell.map((f) => f.split(sep).pop())); let worker = 0;
@@ -84,5 +93,5 @@ export function server(ordner = DIST, port = PORT, { basis = '/elbside/', stoeru
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  if (!o.pruefen) { console.log('Baut …'); await bauen(); } if (!existsSync(join(DIST, 'index.html'))) { console.log(`In ${DIST} liegt noch nichts. Erst ohne --pruefen starten.`); process.exit(1); } const gut = pruefen(); if (o.zeigen) { const s = await server(); console.log(`\nZum Ansehen: ${s.adresse}   (Strg+C beendet)`); } else process.exitCode = gut ? 0 : 1;
+  let vorab = []; if (!o.pruefen) { console.log('Baut …'); vorab = await bauen(); } if (!existsSync(join(DIST, 'index.html'))) { console.log(`In ${DIST} liegt noch nichts. Erst ohne --pruefen starten.`); process.exit(1); } const gut = pruefen(vorab); if (o.zeigen) { const s = await server(); console.log(`\nZum Ansehen: ${s.adresse}   (Strg+C beendet)`); } else process.exitCode = gut ? 0 : 1;
 }

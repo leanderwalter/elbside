@@ -94,6 +94,9 @@ function bau(ctx) {
     b.use('beton', '#a19d94').decke([[-9, 2], [-.1, 2], [-.1, 6.4], [-9, 6.4]], (x, z) => world.height(x, z), .05); for (const [s, v, k] of [[-6.9, 3, '#2f7fb8'], [-5.6, 3, '#3a3f43'], [-4.3, 3.1, '#2f7fb8'], [-7.6, 4.8, '#c9a227']]) { b.use('lack', k).kiste(s, H(s, v), v, .62, 1, .75); b.kiste(s, H(s, v) + 1, v, .68, .1, .8); } }
 
   innen(b, f, uhren, K, wand); ersetze(ctx, [[...R.w(-5.2, 10), 2.5]]); // das Schalthaus steht hier genauer
+  for (const v of [3.6, 12]) { const [x, z] = R.w(15.5, v); ctx.interact?.add({ x, z, y: F, r: 1.7, key: 'use', label: 'Am Schalter fragen', action: async () => {
+    const k = await ctx.ui.dialog({ name: 'Reisezentrum', text: 'Bitte ziehen Sie eine Nummer. Ach, Sie sind der Einzige. Trotzdem. Wohin soll es gehen?', options: ['„Einmal Wittenberg, bitte.“', '„Wann kommt der nächste Zug?“', '„Nur gucken.“'] });
+    if (k >= 0) ctx.ui.toast(['Macht null Euro. Sie sind schon da. Das ist unsere pünktlichste Verbindung.', 'Pünktlich. Welcher, sehen wir dann. Der Fahrplan hängt an jedem Gleis.', 'Gucken kostet nichts. Sitzen auch nicht: 24 Plätze, alle nachgezählt.'][k]); } }); }
 
   // --- Meshes, Türen, Zeiger ---
   const g = b.fertig(M, { innen: { maxDist: 260, far: false }, fliesen: { maxDist: 260, far: false }, schild: { flood: .8 }, lampe: { flood: 1, noShadow: true }, dunkel: { flood: .25 } }); g.name = 'hauptbahnhof'; uhren.fertig(g); g.add(lichtflecken([[-1.5, -4.4, 46, 1, (s, v) => v < -2.4 ? H(s, v) + .1 : F + .03, 2], [-1.5, 15, 46, 20.3, F + .03, 2], [42.5, 1, 49, 16, F + .03, 2]]));

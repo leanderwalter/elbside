@@ -28,7 +28,7 @@ export const STRECKEN = [
       [[361, 109], '{L} hängt eine Tafel für Doktor Faust. Melanchthon soll ihn gekannt haben. Nachbarn sucht man sich nicht aus.', 2],
       [[120, 44], 'Ich seh dich schon! Fuß vom Gas, auf dem Markt sitzen Leute mit Kuchen. Und die sitzen gern.', 2],
     ],
-    foto: { bei: [44, 30], n: 2, ziel: [-2, 11, -35] }, ziel: 'Einmal rum. Käthe stellt dir einen Kaffee hin und tut, als wäre das nichts.',
+    foto: { bei: [44, 30], n: 2, ziel: [-2, 16, -35] }, ziel: 'Einmal rum. Käthe stellt dir einen Kaffee hin und tut, als wäre das nichts.',
   },
   {
     id: 'wall', name: 'Wallanlagen', kurz: 'Der grüne Ring um die Altstadt: Luthergarten, Bunkerberg, Schwanenteich. Schmale Wege, viel Schatten.', farbe: '#5f8f4a', stunde: 17.8, wetter: 'clear',
@@ -95,7 +95,7 @@ export const STRECKEN = [
       [[-3770, -1390], 'Die zwei Hallen {l}: jede dreihundert Meter lang, voll mit Harnstoff. Da könntest du drin Rennen fahren. Darfst du aber nicht.'],
       [[-3870, -1490], 'Und da steht die silberne Kuppel. Sieht aus wie gelandet. Ist aber von hier.'],
     ],
-    foto: { bei: [-3800, -1495], ziel: [-3885, 20, -1473] }, ziel: 'Frühschicht geschafft. Die anderen fangen jetzt erst an.',
+    foto: { bei: [-3800, -1495], ziel: [-3885, 29, -1473] }, ziel: 'Frühschicht geschafft. Die anderen fangen jetzt erst an.',
   },
   {
     id: 'norden', name: 'Hundertwasser und Norden', kurz: 'Zwiebeltürme, Plattenbau, dann bergauf nach Teuchel. Oben liegt dir die Stadt zu Füßen.', farbe: '#8a5aa8', stunde: 15.2, wetter: 'cloudy',
@@ -116,7 +116,7 @@ export const STRECKEN = [
       [[32, -2540], 'Höchster Punkt. Gut dreißig Meter über dem Markt. Für uns ist das Hochgebirge.'],
       [[-140, -2280], 'So. Jetzt anhalten und runtergucken. Zwei Türme Stadtkirche, ein Turm Schlosskirche. Meine Stadt.'],
     ],
-    foto: { bei: [908, -1057], ziel: [953, 15, -1089] }, ziel: 'Oben angekommen. Von hier sieht sogar das Finanzamt freundlich aus.',
+    foto: { bei: [908, -1057], ziel: [953, 23, -1089] }, ziel: 'Oben angekommen. Von hier sieht sogar das Finanzamt freundlich aus.',
   },
   {
     id: 'nacht', name: 'Nachtfahrt', kurz: 'Vom beleuchteten Markt nach Westen, dem Leuchten nach. Licht an, Kragen hoch, am Ende das Werk.', farbe: '#3b4a86', stunde: 23.1, wetter: 'clear', nacht: true,
@@ -137,7 +137,7 @@ export const STRECKEN = [
       [[-3890, -1480], 'Die silberne Kuppel. Fünfundsechzig Meter breit. Nachts sieht sie aus wie ein Mond in der Garage.'],
       [[-4230, -1650], 'Halt an, Motor aus, hör mal. So klingt es, wenn alle schlafen und einer arbeitet.'],
     ],
-    foto: { bei: [-3985, -1568], ziel: [-4015, 45, -1193] }, ziel: 'Zwölf Grad, klare Sicht und ein ganzes Werk als Nachtlicht.',
+    foto: { bei: [-3985, -1568], ziel: [-4015, 60, -1193] }, ziel: 'Zwölf Grad, klare Sicht und ein ganzes Werk als Nachtlicht.',
   },
   {
     id: 'gross', name: 'Große Wittenberg-Runde', kurz: 'Alles auf einmal: Lutherhaus, Bahnhof, Hundertwasser, Schloss. Und du fährst nicht allein.', farbe: '#b08a2e', stunde: 11, wetter: 'clear', meide: [[622.5, 194.5], [624.5, 194.4]],

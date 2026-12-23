@@ -5,6 +5,7 @@ import { Karten } from './story-karten.js';
 import { Schwan } from './story-schwan.js';
 import { requisit } from './story-requisiten.js';
 import { jagd, beschatten, tore, starter } from './story-jagd.js';
+import { Wege } from './story-wege.js';
 
 /** Beendet laufende Schritte von außen. art: 'ende' (Kapitel aus), 'neu' (Schritt noch mal), 'weiter' (Schritt überspringen) */
 export class Stopp extends Error { constructor(art, text) { super('story:' + art); this.art = art; this.text = text; } }
@@ -28,17 +29,18 @@ export class Figur {
   update(dt) { /* macht die Szene */ }
   dreh(zu) { const p = P(zu.pos ?? zu); this.ziel = Math.atan2(-(p.x - this.x), -(p.z - this.z)); return this; }
   stelle(o) {
-    const s = this.s; this.weg?.ok?.(); this.weg = null; this.sitz = null; let { x, z } = o;
+    const s = this.s; this.#absteigen(); this.weg?.ok?.(); this.weg = null; this.sitz = null; let { x, z } = o;
     if (x == null) return this; if (!o.genau) ({ x, z } = s.frei(x, z, .45)); const y = o.y ?? s.y(x, z); this.object3d.position.set(x, y, z);
     const p = s.pos; this.heading = o.heading ?? Math.atan2(-(p.x - x), -(p.z - z)); this.ziel = null; this.fest = o.heading; this.object3d.rotation.y = this.heading; this.anim = o.anim ?? this.anim ?? 'idle'; this.person.setSpeed?.(0); this.person.play(this.anim); if (o.hold) this.hold(o.hold); if (o.sichtbar != null) this.setVisible(o.sichtbar); else this.#koerper(!this.aus); return this;
   }
   #koerper(an) { const w = this.s.ctx.world; if (this.col) { w.removeCollider(this.col); this.col = null; } if (an && !this.weg && !this.folgt && !this.sitz) this.col = w.addCollider({ type: 'circle', x: this.x, z: this.z, r: .3, y0: this.y - .2, y1: this.y + 1.8, kind: 'person' }); }
   /** läuft die Punkte ab; ok() am Ende */
-  gehe(pts, speed, ok, o = {}) { this.weg?.ok?.(); this.sitz = null; this.folgt = null; this.weg = { pts: pts.map(P), i: 0, v: speed, ok, o }; this.#koerper(false); this.lookAt(null); this.person.setSpeed?.(speed); }
+  gehe(pts, speed, ok, o = {}) { this.#absteigen(); this.weg?.ok?.(); this.sitz = null; this.folgt = null; this.weg = { pts: pts.map(P), i: 0, v: speed, ok, o }; this.#koerper(false); this.lookAt(null); this.person.setSpeed?.(speed); }
   halt() { const w = this.weg; this.weg = null; this.person.setSpeed?.(0); this.person.play(this.anim); this.#koerper(!this.aus); w?.ok?.(); }
-  folge(an, dist = 2.4) { this.weg = null; this.sitz = null; this.folgt = an ? { dist } : null; this.krumen.length = 0; this.#koerper(!an && !this.aus); if (!an) { this.person.setSpeed?.(0); this.person.play(this.anim); } return this; }
-  /** fährt bei v mit; versatz im Fahrzeug, Voreinstellung hinter dem Fahrersitz */
-  mitfahren(v, versatz) { this.weg = null; this.folgt = null; this.sitz = v && { v, o: versatz }; this.#koerper(false); this.person.setSpeed?.(0); if (v) this.person.play('sit'); else { this.person.play(this.anim); } return this; }
+  folge(an, dist = 2.4) { this.#absteigen(); this.weg = null; this.sitz = null; this.folgt = an ? { dist } : null; this.krumen.length = 0; this.#koerper(!an && !this.aus); if (!an) { this.person.setSpeed?.(0); this.person.play(this.anim); } return this; }
+  /** fährt bei v mit; versatz im Fahrzeug, Voreinstellung hinter dem Fahrersitz. Auf der Schwalbe sitzt sie als richtiger Sozius (v.pillion) */
+  mitfahren(v, versatz) { this.#absteigen(); this.weg = null; this.folgt = null; this.sitz = v && { v, o: versatz, soz: !versatz && !!v.pillion }; if (this.sitz?.soz) { this.#koerper(false); this.person.setSpeed?.(0); v.pillion(this.person); return this; } this.#koerper(false); this.person.setSpeed?.(0); if (v) this.person.play('sit'); else { this.person.play(this.anim); } return this; }
+  #absteigen() { const z = this.sitz; if (!z?.soz) return; this.sitz = null; if (z.v.sozius === this.person) z.v.pillion(null); this.s.wurzel.add(this.object3d); this.heading = this.object3d.rotation.y; }
   tick(dt) {
     const o = this.object3d, s = this.s; if (this.sitz) return this.#sitzen(dt);
     if (this.folgt) this.#folgen(dt);
@@ -55,9 +57,9 @@ export class Figur {
     let v = 0; while (K.length && hyp(K[0].x - o.x, K[0].z - o.z) < .6) K.shift(); if (K.length && d > this.folgt.dist) { const z = K[0], dx = z.x - o.x, dz = z.z - o.z, n = hyp(dx, dz) || 1; v = klemm((d - this.folgt.dist) * 1.6 + 1, 1.2, 8); o.x += dx / n * Math.min(n, v * dt); o.z += dz / n * Math.min(n, v * dt); this.ziel = Math.atan2(-dx, -dz); }
     o.y += (this.s.ctx.world.ground(o.x, o.z, o.y + .2, .7).y - o.y) * Math.min(1, dt * 12); const st = v < .1 ? 0 : v < 3 ? 1.6 : 5; if (st !== this.stufe) { this.stufe = st; this.person.setSpeed?.(st ? v : 0); }
   }
-  #sitzen(dt) { const { v, o } = this.sitz, b = this.object3d; if (!v.object3d) return; (this.hv ??= new this.s.T.Vector3()).set(o?.x ?? v.seat?.x ?? 0, o?.y ?? (v.seat?.y ?? .8), o?.z ?? (v.seat?.z ?? 0) + .42); v.object3d.updateMatrixWorld(); b.position.copy(this.hv.applyMatrix4(v.object3d.matrixWorld)); v.object3d.getWorldQuaternion(b.quaternion); b.visible = !this.aus; this.person.update?.(dt); }
+  #sitzen(dt) { const { v, o, soz } = this.sitz, b = this.object3d; if (soz) { if (v.removed || v.sozius !== this.person) { this.#absteigen(); this.sitz = null; this.person.play(this.anim); } return; } if (!v.object3d) return; (this.hv ??= new this.s.T.Vector3()).set(o?.x ?? v.seat?.x ?? 0, o?.y ?? (v.seat?.y ?? .8), o?.z ?? (v.seat?.z ?? 0) + .42); v.object3d.updateMatrixWorld(); b.position.copy(this.hv.applyMatrix4(v.object3d.matrixWorld)); v.object3d.getWorldQuaternion(b.quaternion); b.visible = !this.aus; this.person.update?.(dt); }
   bild() { return { x: +this.x.toFixed(2), z: +this.z.toFixed(2), y: +this.y.toFixed(2), heading: +this.heading.toFixed(3), anim: this.anim, genau: true, sichtbar: !this.aus, folgt: !!this.folgt, def: { name: this.def.name, outfit: this.def.outfit, seed: this.def.seed, female: this.def.female, color: this.def.color, hat: this.def.hat, age: this.def.age, height: this.def.height, wach: this.def.wach } }; }
-  dispose() { this.weg = null; if (this.col) this.s.ctx.world.removeCollider(this.col); this.col = null; this.person.dispose?.(); this.object3d.removeFromParent(); }
+  dispose() { this.#absteigen(); this.weg = null; if (this.col) this.s.ctx.world.removeCollider(this.col); this.col = null; this.person.dispose?.(); this.object3d.removeFromParent(); }
 }
 
 export class Szene {
@@ -133,7 +135,8 @@ export class Szene {
     const f = this.figuren.get(id) ?? this.npc(id); pts = [pts].flat().map(P); f.setVisible(true); if (pts.length === 1 && !o.direkt && hyp(pts[0].x - f.x, pts[0].z - f.z) > 14) pts = this.route(f, pts[0]);
     return this.pending((ok) => { f.gehe(pts, o.speed ?? 1.5, ok, o); return () => { if (f.weg?.ok === ok) { f.weg.ok = null; f.halt(); } }; }, (ok) => { const e = pts[pts.length - 1]; f.object3d.position.set(e.x, this.y(e.x, e.z), e.z); if (f.weg) f.weg.i = f.weg.pts.length - 1; ok(); });
   }
-  route(a, b, mode = 'foot') { a = P(a.pos ?? a); b = P(b.pos ?? b); let r = null; try { r = this.ctx.world.roads.route(a.x, a.z, b.x, b.z, mode); } catch (e) { console.warn('[story] route', e); } return r?.length > 1 ? r : [{ x: a.x, z: a.z }, { x: b.x, z: b.z }]; }
+  /** Weg über das Straßennetz, ohne Kanten durch Häuser (story-wege.js) */
+  route(a, b, mode = 'foot') { a = P(a.pos ?? a); b = P(b.pos ?? b); let r = null; try { r = (this.sys.wege ??= new Wege(this.ctx)).route(a, b, mode); } catch (e) { console.warn('[story] route', e); } return r?.length > 1 ? r : [{ x: a.x, z: a.z }, { x: b.x, z: b.z }]; }
   follow(id, an = true, dist) { const f = this.figuren.get(id) ?? this.npc(id); f.folge(an, dist); return f; }
   /** Figur geht voraus und wartet auf dich. zeilen: unterwegs gesprochen, gleichmäßig über den Weg verteilt */
   lead(id, ziel, o = {}) {

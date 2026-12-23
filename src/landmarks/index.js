@@ -9,41 +9,68 @@
 // Je Mesh in userData: maxDist (m; Kleinteile früher weglassen), far: false (nie in die Fern-Fassung), flood 0..1 (leuchtet nachts in der Fern-Fassung).
 // Am Material in userData.flut { r, g, b, y0, y1, top }: Strahlerfarbe (mal Stärke) und Abfall mit der Höhe, ersetzt flood in der Fern-Fassung.
 //
-// ctx.landmarks: byId[id] -> Eintrag { id, spec, x, z, radius, built, object3d, result }, list, whenBuilt(id) -> Promise<Eintrag>, buildNow(id), nearest(x,z), night (gemeinsame Uniform {value}).
+// ctx.landmarks: byId[id] -> Eintrag { id, spec, x, z, radius, built, failed, object3d, result }, list, buildNow(id), nearest(x,z), night (gemeinsame Uniform {value}), bericht() (Stand für Tests)
+//   whenBuilt(id) -> Promise<Eintrag>, löst IMMER auf und wirft nie: gebaut (e.built), gescheitert (e.failed, e.fehler) oder nach 60 s noch nicht fertig (e.haengt). Unbekannte id: null, sobald alle Dateien da sind.
+//   beiSpiel(nah(id), setz(weg)): setz(true), wenn ein Minispiel startet, für das nah() zutrifft; setz(false), sobald es ganz abgebaut ist, auch nach Abbruch, und noch bevor der Spieler wieder laufen darf.
+//   verbirg(object3d, ja): Wahrzeichen samt Fern-Fassung ausblenden.
 import * as THREE from 'three';
 
 const files = import.meta.glob(['./*.js', '!./index.js', '!./lib-*.js']);
 const v = new THREE.Vector3(), w = new THREE.Vector3(), box = new THREE.Box3();
 let farMat = null;
+const ENG = 10000, AUS = 60000, IMPORT = 45000; // ms: ab hier bauen die anderen weiter / gibt whenBuilt auf / gilt eine Datei als nicht geladen (kommt sie doch noch, wird sie angemeldet)
+const warte = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export default {
   id: 'landmarks',
-  list: [], byId: {}, night: { value: 0 },
+  list: [], byId: {}, night: { value: 0 }, ladefehler: {},
 
   init(ctx) {
-    this.ctx = ctx; this.queue = []; this.wait = new Map(); this.lodQueue = []; this.busy = null;
+    this.ctx = ctx; this.queue = []; this.lodQueue = []; this.busy = null; this.wachen = []; this.versteckt = new Set(); this.offen = new Set();
     const only = ctx.query.get('landmark')?.split(','); // ?landmark=schlosskirche: nur dieses bauen (Test)
-    const jobs = Object.entries(files).map(async ([path, load]) => {
-      const file = path.slice(2, -3); if (only && !only.includes(file)) return;
-      try { const m = (await load()).default; for (const s of [m].flat()) if (s?.build) this._add(s, file); }
-      catch (e) { console.error(`[wahrzeichen] ${file} lädt nicht`, e); }
+    const jobs = Object.entries(files).map(([path, load]) => {
+      const file = path.slice(2, -3); if (only && !only.includes(file)) return null; this.offen.add(file);
+      const job = this._hole(file, load).then((m) => { let n = 0; for (const s of [m?.default].flat()) if (s?.build) try { this._add(s, file); n++; } catch (e) { console.error(`[wahrzeichen] ${file}`, e); } if (!n) console.warn(`[wahrzeichen] ${file} enthält kein Wahrzeichen`); delete this.ladefehler[file]; })
+        .catch((e) => { this.ladefehler[file] = String(e?.message ?? e); console.error(`[wahrzeichen] ${file} lädt nicht`, e); }).finally(() => this.offen.delete(file));
+      return Promise.race([job, warte(IMPORT).then(() => { if (this.offen.has(file)) { this.ladefehler[file] = 'noch nicht da'; console.warn(`[wahrzeichen] ${file} ist nach ${IMPORT / 1000} s noch nicht geladen`); } })]);
     });
     this.loaded = Promise.all(jobs);
+    const zurueck = () => this._zurueck(); ctx.bus?.on?.('minigame:start', (e) => { for (const w of this.wachen) this._weg(w, e?.id); }); ctx.bus?.on?.('player:teleport', zurueck);
+  },
+  /** Datei holen; bricht der Abruf ab (nicht bei Fehlern im Code), bis zu zwei neue Versuche. Ein gescheiterter Abruf bleibt beim Browser hängen, darum unter neuer Adresse. */
+  async _hole(file, load) {
+    for (let n = 1; ; n++) try { return await load(); } catch (e) {
+      if (n > 2 || e instanceof SyntaxError || !/fetch|import|load/i.test(e?.message ?? '')) throw e; await warte(600 * n); console.warn(`[wahrzeichen] ${file}, Versuch ${n + 1}:`, e.message);
+      const u = /https?:\S+/.exec(e.message)?.[0]; if (u) try { return await import(/* @vite-ignore */ u + (u.includes('?') ? '&' : '?') + 'neu=' + n); } catch { /* dann noch einmal auf dem gewohnten Weg */ }
+    }
   },
   _add(spec, file) {
-    const e = { id: spec.id ?? file, spec, x: spec.x ?? 0, z: spec.z ?? 0, radius: spec.radius ?? 30, built: false, object3d: null, far: null, result: null, state: -1 };
+    const z = (q, s) => Number.isFinite(q) ? q : s, e = { id: spec.id ?? file, spec, file, x: z(spec.x, 0), z: z(spec.z, 0), radius: z(spec.radius, 30), built: false, object3d: null, far: null, result: null, state: -1, warten: [] };
     if (this.byId[e.id]) console.warn('[wahrzeichen] doppelte id', e.id);
     this.byId[e.id] = e; this.list.push(e); this.queue.push(e); return e;
   },
-  /** Promise auf den gebauten Eintrag (zieht den Bau vor) */
-  whenBuilt(id) { const e = this.byId[id]; if (e?.built) return Promise.resolve(e); if (e) e.prio = true; return new Promise((r) => { if (!this.wait.has(id)) this.wait.set(id, []); this.wait.get(id).push(r); }); },
-  buildNow(id) { const e = this.byId[id]; if (e && !e.built && !e.started) this._build(e); return e; },
+  /** Promise auf den Eintrag (zieht den Bau vor). Löst immer auf, siehe oben */
+  async whenBuilt(id) {
+    if (!this.byId[id]) await this.loaded; const e = this.byId[id]; if (!e) { console.warn('[wahrzeichen] unbekannt:', id); return null; }
+    if (e.built || e.failed || e.haengt) return e; e.prio = true; setTimeout(() => this.buildNow(id), 2500); // falls gerade keine Bilder laufen
+    return new Promise((r) => { e.warten.push(r); });
+  },
+  buildNow(id) { const e = this.byId[id]; if (e && !e.started) this._build(e); return e; },
   nearest(x, z, max = 1e9) { let b = null, m = max; for (const e of this.list) { const d = Math.hypot(e.x - x, e.z - z) - e.radius; if (d < m) { m = d; b = e; } } return b; },
+  /** Kurzfassung für Tests und Fehlersuche */
+  bericht() { const n = (f) => this.list.filter(f).map((e) => e.id); return { angemeldet: this.list.length, gebaut: n((e) => e.built).length, offen: n((e) => !e.built && !e.failed), gescheitert: n((e) => e.failed), dateien: [...this.offen], ladefehler: { ...this.ladefehler }, baut: this.busy?.id ?? null }; },
 
+  _melde(e) { for (const f of e.warten.splice(0)) f(e); },
   _build(e) {
     e.started = true; const i = this.queue.indexOf(e); if (i >= 0) this.queue.splice(i, 1);
-    const a = performance.now(), fail = (err) => { e.failed = true; console.error(`[wahrzeichen] ${e.id}`, err); };
-    try { const r = e.spec.build(this.ctx); if (r?.then) { this.busy = e; r.then((q) => { try { this._done(e, q, a); } catch (err) { fail(err); } }, fail).finally(() => { this.busy = null; }); } else this._done(e, r, a); } catch (err) { fail(err); }
+    const a = performance.now(), fail = (err) => { console.error(`[wahrzeichen] ${e.id}`, err); if (e.built) return; e.failed = true; e.fehler = err; if (e.object3d) this.ctx.scene.remove(e.object3d); this._melde(e); };
+    try {
+      const r = e.spec.build(this.ctx); if (!r?.then) return this._done(e, r, a);
+      // Ein Bau, der wartet (Modell, Textur), hält die anderen höchstens ENG ms auf; wer nah oder gewünscht ist, baut ohnehin daneben
+      this.busy = e; const frei = () => { if (this.busy === e) this.busy = null; };
+      const t1 = setTimeout(() => { console.warn(`[wahrzeichen] ${e.id} baut seit ${ENG / 1000} s, die anderen machen weiter`); frei(); }, ENG), t2 = setTimeout(() => { e.haengt = true; console.warn(`[wahrzeichen] ${e.id} ist nach ${AUS / 1000} s nicht fertig`); this._melde(e); }, AUS);
+      r.then((q) => this._done(e, q, a)).catch(fail).finally(() => { clearTimeout(t1); clearTimeout(t2); e.haengt = false; frei(); });
+    } catch (err) { fail(err); }
   },
   _done(e, r, a) {
     if (r?.isObject3D) r = { object3d: r }; if (!r?.object3d) throw new Error('build() liefert kein object3d');
@@ -55,25 +82,38 @@ export default {
     e.lodDist = r.lodDist ?? Math.min(900, Math.max(180, big * 22)); e.maxDist = r.maxDist ?? Math.max(900, big * 260);
     if (r.far) { e.far = r.far; e.far.visible = false; this.ctx.scene.add(e.far); } else if (r.lod !== false && n > 400) this.lodQueue.push(e);
     e.tris = Math.round(n); e.calls = calls; e.built = true; e.ms = Math.round(performance.now() - a); this._show(e);
-    for (const f of this.wait.get(e.id) ?? []) f(e); this.wait.delete(e.id); this.ctx.bus.emit('landmark:built', { id: e.id });
+    this._melde(e); this.ctx.bus.emit('landmark:built', { id: e.id });
   },
+
+  // --- Minispiele, die ihre eigene Fassung desselben Ortes mitbringen ---
+  beiSpiel(nah, setz) { const w = { nah, setz, weg: false }; this.wachen.push(w); const a = this.ctx.minigames?.active; if (a) this._weg(w, a.spec?.id); },
+  _weg(w, id) { try { if (!w.weg && id != null && w.nah(id)) { w.weg = true; w.setz(true); } } catch (e) { console.error('[wahrzeichen] Kulisse', e); } },
+  _zurueck() { if (!this.ctx.minigames?.active) for (const w of this.wachen) if (w.weg) { w.weg = false; try { w.setz(false); } catch (e) { console.error('[wahrzeichen] Kulisse', e); } } },
+  verbirg(o, ja) { if (ja) this.versteckt.add(o); else this.versteckt.delete(o); o.visible = !ja; const e = this.list.find((q) => q.object3d === o); if (e?.built) this._show(e); },
 
   /** Abstand Kamera-Wahrzeichen (m, ohne Radius) */
   _dist(e) { const c = this.ctx.camera.position; return Math.max(0, Math.hypot(e.x - c.x, e.z - c.z) - e.radius); },
+  /** state: 0 nah, 1 Fern-Fassung, 2 zu weit weg, 3 von einem Minispiel verdrängt */
   _show(e) {
-    const d = e.d = this._dist(e), k = e.state === 0 ? 1.04 : 1, s = d > e.maxDist * (e.state === 2 ? 1 : 1.03) ? 2 : e.far && d > e.lodDist * k ? 1 : 0;
-    if (s !== e.state) { e.state = s; e.object3d.visible = s === 0; if (e.far) e.far.visible = s === 1; }
+    const d = e.d = this._dist(e), k = e.state === 0 ? 1.04 : 1, s = this.versteckt.has(e.object3d) ? 3 : d > e.maxDist * (e.state === 2 ? 1 : 1.03) ? 2 : e.far && d > e.lodDist * k ? 1 : 0;
+    if (s !== e.state || s === 3) { e.state = s; e.object3d.visible = s === 0; if (e.far) e.far.visible = s === 1; }
     if (s === 0 && e.small) for (const m of e.small) m.visible = d < m.userData.maxDist;
+  },
+  /** Fern-Fassung bauen; was gerade nur wegen der Entfernung oder eines Minispiels unsichtbar ist, gehört trotzdem hinein */
+  _fern(e) {
+    const o = e.object3d, a = performance.now(), v0 = o.visible; o.visible = true; for (const m of e.small ?? []) m.visible = true;
+    try { e.far = simplify(o, this.night); if (e.far) { e.far.visible = false; this.ctx.scene.add(e.far); } } catch (err) { console.warn(`[wahrzeichen] Fern-Fassung ${e.id}`, err); }
+    o.visible = v0; e.state = -1; e.fernMs = Math.round(performance.now() - a); this._show(e);
   },
 
   frame() {
-    const { ctx } = this, p = ctx.player?.pos, c = ctx.camera.position; this.night.value = ctx.sky?.night ?? 0;
-    // Bauen: das Nächste zuerst. Vor dem Start und in unmittelbarer Nähe sofort, sonst in Ruhepausen.
-    if (this.queue.length && !this.busy) {
-      let b = null, m = 1e9; for (const e of this.queue) { const d = e.prio ? -1 : Math.min(p ? Math.hypot(e.x - p.x, e.z - p.z) : 1e9, Math.hypot(e.x - c.x, e.z - c.z)) - e.radius; if (d < m) { m = d; b = e; } }
+    const { ctx } = this, p = ctx.player?.pos, c = ctx.camera.position; this.night.value = ctx.sky?.night ?? 0; this._zurueck();
+    // Bauen: Gewünschtes und das Nächste zuerst. Vor dem Start und in unmittelbarer Nähe sofort, sonst in Ruhepausen.
+    let b = null, m = Infinity; for (const e of this.queue) { const d = e.prio ? -1e6 : Math.min(p ? Math.hypot(e.x - p.x, e.z - p.z) : 1e9, Math.hypot(e.x - c.x, e.z - c.z)) - e.radius; if (!b || d < m) { m = d; b = e; } }
+    if (b && (!this.busy || m < 120)) {
       if (m < 120 || !ctx.booted || ctx.query.has('test')) this._build(b);
       else if (!this.idle) { this.idle = true; const go = () => { this.idle = false; if (!b.started && !this.busy) this._build(b); }; window.requestIdleCallback ? requestIdleCallback(go, { timeout: 900 }) : setTimeout(go, 60); }
-    } else if (this.lodQueue.length && ctx.time.frame % 4 === 0) { const e = this.lodQueue.shift(); try { e.far = simplify(e.object3d, this.night); if (e.far) { e.far.visible = false; ctx.scene.add(e.far); e.state = -1; } } catch (err) { console.warn(`[wahrzeichen] Fern-Fassung ${e.id}`, err); } }
+    } else if (this.lodQueue.length && ctx.time.frame % 4 === 0) this._fern(this.lodQueue.shift());
     if (ctx.time.frame % 6 === 0) for (const e of this.list) if (e.built) this._show(e);
   },
   update(dt, ctx) { for (const e of this.list) if (e.built && e.state === 0 && e.result.update) try { e.result.update(dt, ctx, e.d ?? 0); } catch (err) { if ((e.err = (e.err ?? 0) + 1) < 3) console.error(`[wahrzeichen] ${e.id}.update`, err); if (e.err > 100) e.result.update = null; } },

@@ -4,7 +4,7 @@ import { stelleWagen } from './story-szene.js';
 const hyp = Math.hypot, klemm = (v, a, b) => v < a ? a : v > b ? b : v, wk = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** Weg mit Metern: at(d) -> {x,z,heading} */
-class Weg {
+export class Weg {
   constructor(p) { this.p = p; this.l = [0]; for (let i = 1; i < p.length; i++) this.l.push(this.l[i - 1] + hyp(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z)); this.len = this.l[this.l.length - 1]; }
   at(d) { const { p, l } = this; d = klemm(d, 0, this.len); let i = 1; while (i < p.length - 1 && l[i] < d) i++; const a = p[i - 1], b = p[i], s = l[i] - l[i - 1] || 1, k = (d - l[i - 1]) / s; return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, heading: Math.atan2(-(b.x - a.x), -(b.z - a.z)) }; }
   /** Meter am Weg, die (x,z) am nächsten sind, nur im Fenster ab..bis */
