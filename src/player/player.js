@@ -89,6 +89,7 @@ export default {
   /** Boden an (x,z): Welt, Mitfahrgelegenheit, Fahrzeugdächer. -> {y, kind, collider, platform?, vehicle?} */
   ground(x, z, y, step = STEP) {
     const g = this.ctx.world.ground(x, z, y, step), P = this.platform;
+    if (g.kind === 'terrain') { const r = this.ctx.roads?.height?.(x, z); if (r > 0 && r < .5) g.y += r; } // Fahrbahn und Gehweg liegen über dem Gelände
     if (P) { const f = this._deck(P, x, z, y + step); if (f != null && f >= g.y - .01) { g.y = f; g.kind = 'deck'; g.collider = null; g.platform = P; } }
     else for (const v of this.cars ?? []) { const t = v.pos.y + v.dims.h; if (t > g.y && t <= y + step && this._over(v, x, z, .1)) { g.y = t; g.kind = 'deck'; g.collider = null; g.vehicle = v; } }
     return g;

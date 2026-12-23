@@ -35,7 +35,7 @@ export default {
   desc: { de: 'Mit der Schwalbe durch Wittenberg, sieben Strecken. Fahr den gemalten Schwalben nach, sammle Milchflaschen und lass dir von Käthe erzählen, woran du vorbeikommst.', en: 'Seven scenic rides through Wittenberg on your Schwalbe. Follow the painted swallows, collect milk bottles and let Käthe tell you what you pass.' },
   how: [{ keys: 'W A S D', de: 'Fahren', en: 'Ride' }, { keys: { de: 'Leertaste', en: 'Space' }, de: 'Heck herumwerfen', en: 'Kick the tail out' }, { keys: 'Shift', de: 'Klein machen', en: 'Tuck in' }, { keys: 'H', de: 'Hupen', en: 'Horn' }],
   score: { better: 'high', unit: 'Punkte', medals: PUNKTE, fmt: (v) => `${v} Punkte` }, radius: 3.2,
-  /** Schild am Markt. Läuft das Spiel schon, gibt es keinen Ort: So holt das Spielgerüst niemanden erst zum Markt, der anderswo losfährt. */
+  /** Treffpunkt am Markt. Läuft das Spiel schon, gibt es keinen Ort: So holt das Spielgerüst niemanden erst zum Markt, der anderswo losfährt. */
   get place() { return globalThis.E?.minigames?.active?.spec === this ? null : ORT; },
   strecken: STRECKEN, plan,
 

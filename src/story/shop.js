@@ -50,7 +50,7 @@ export default {
 
   // --- Fahrzeuge ---
   farben(typ) { const d = this.ctx.vehicles?.types?.[typ], l = d?.colors ?? d?.farben ?? []; return l.filter((c) => c != null).slice(0, 8); },
-  titel(typ) { const n = this.ctx.vehicles?.types?.[typ]?.name; return n ? this.ctx.t(n) : typ; },
+  titel(typ) { const n = this.ctx.vehicles?.types?.[typ]?.name; return n ? this.ctx.t(n).replace(/„([^"“]*)"/g, '„$1“') : typ; },
   geben(typ, farbe) { const e = { id: 'g' + Date.now().toString(36) + this.garage.length, type: typ, name: this.titel(typ), color: farbe ?? this.farben(typ)[0] ?? null, tuning: 0 }; this.garage.push(e); this.merke(); this.ctx.bus.emit('laden:garage', { type: typ, n: this.garage.length }); return e; },
   kaufe(typ, farbe, wo) { const w = WAGEN.find((q) => q.typ === typ); if (!w || !this.ctx.vehicles?.types?.[typ] || !this.bezahle(w.preis, 'fahrzeug')) return null; const e = this.geben(typ, farbe); this.liefern(e, wo); return e; },
   eintrag(k) { return typeof k === 'number' ? this.garage[k] : this.garage.find((e) => e.id === k) ?? this.garage.find((e) => e.type === k); },

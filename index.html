@@ -121,12 +121,14 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block;outline:
     terminate() { this.#zu = true; this.#w?.terminate(); this.#post = []; }
   };
 
-  // ---- Vorausladen nach Plan (nur gebaute Fassung): Programmteile wandern in den Zwischenspeicher des Browsers, Daten ins Lager oben
+  // ---- Vorausladen nach Plan (nur gebaute Fassung): Programmteile als modulepreload (landen im Modulverzeichnis der Seite, nichts wird doppelt geholt), Daten ins Lager oben
+  const VOR = !!document.createElement('link').relList?.supports?.('modulepreload');
+  const modul = (n) => { if (!VOR) return zweimal(new URL(n, basis).href, { priority: 'low' }, n).catch(() => {}); const l = document.createElement('link'), p = L.posten.get(n); l.rel = 'modulepreload'; l.crossOrigin = ''; l.fetchPriority = 'low'; l.href = new URL(n, basis).href; l.onload = () => { p.da = p.roh; L.zuletzt = performance.now(); L.zeig(); }; l.onerror = () => { if (merk.get('neu')) L.fehlt.push(n); else L.nochmal(n); }; document.head.append(l); };
   const vor = () => {
     L.wache = setInterval(() => { const f = $('#ladefuss'), t = performance.now() - L.zuletzt; if (!f || document.hidden) return; if (t > 25e3) { L.lahm = true; f.innerHTML = 'Das dauert länger als sonst. Noch einen Moment, oder <a href="">neu laden</a>.'; } else if (L.lahm) { L.lahm = false; L.zeig(); } }, 2000);
     let plan; try { plan = JSON.parse($('#plan')?.textContent ?? 'null'); } catch { plan = null; } if (!plan || new URLSearchParams(location.search).has('only')) return; L.plan = plan; const kurz = Object.fromEntries(Object.entries(plan.fassung).map(([k, v]) => [v[0], k]));
     for (const [n, roh, netz] of [...plan.daten, ...plan.js]) L.posten.set(n, { roh, netz, da: 0 });
-    for (const [n] of plan.daten) window.fetch(new URL(kurz[n] ?? n, basis), { priority: /webp|trees|buildings/.test(n) ? 'low' : 'high' }).catch(() => {}); for (const [n] of plan.js) zweimal(new URL(n, basis).href, { priority: 'low' }, n).catch(() => {});
+    for (const [n] of plan.daten) window.fetch(new URL(kurz[n] ?? n, basis), { priority: /webp|trees|buildings/.test(n) ? 'low' : 'high' }).catch(() => {}); for (const [n] of plan.js) modul(n);
   };
   vor();
 })();

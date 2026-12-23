@@ -37,7 +37,7 @@ function tunnelStoff() {
         // Boden
         k = ( - D - p.y ) / d.y; if ( k > 0. && k < best ) { q = p + d * k; if ( q.x > L - .01 ) { best = k; c = mix( vec3( .5, .48, .45 ), vec3( .3 ), .6 * tG( q.xz, vec2( .3 ) ) ); } }
         // Stufen
-        for ( float i = 0.; i < 26.; i ++ ) { float x0 = i * t, y1 = - ( i + 1. ) * r; k = ( y1 - p.y ) / d.y; if ( k > 0. && k < best ) { q = p + d * k; if ( q.x >= x0 && q.x < x0 + t ) { best = k; c = vec3( .3, .295, .28 ); if ( q.x < x0 + .06 ) c = vec3( .6, .59, .55 ); } }
+        for ( float i = 0.; i < 26.; i ++ ) { float x0 = i * t, y1 = - ( i + 1. ) * r; k = ( y1 - p.y ) / d.y; if ( k > 0. && k < best ) { q = p + d * k; if ( q.x >= x0 && q.x < x0 + t ) { best = k; c = vec3( .3, .295, .28 ); if ( q.x > x0 + t - .05 ) c = vec3( .62, .61, .56 ); } }
           k = ( x0 - p.x ) / d.x; if ( d.x < 0. && k > 0. && k < best ) { q = p + d * k; if ( q.y > y1 && q.y < y1 + r ) { best = k; c = vec3( .17, .165, .155 ); } } }
         q = p + d * best; ao = mix( .16, 1., smoothstep( - D - .6, .2, q.y ) ); ao *= mix( .75, 1., smoothstep( 0., .5, min( q.z, B - q.z ) ) ); if ( q.x > L ) ao *= .8; tE = smoothstep( - 1.2, - D, q.y ) * ( .35 + .65 * smoothstep( L - 3.5, L + 1., q.x ) ); return c * ao; }`)
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = tief( tP, normalize( tP - tC ) );').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3( 1., .95, .82 ) * tE * ( .8 + uL * 3. );');

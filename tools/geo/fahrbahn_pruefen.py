@@ -64,7 +64,7 @@ def haeuser(ordner):
     return out
 
 
-def pruefen(ordner=STANDARD, klassen=6):
+def pruefen(ordner=STANDARD, klassen=6, arten=None):
     """Liefert Funde [{art, mass, x, z, i (Kante), name, c, text}] und die geprüften Kilometer."""
     G = Gelaende(f"{ordner}/terrain.bin"); R = json.load(open(f"{ordner}/roads.json")); RL = json.load(open(f"{ordner}/rail.json")); W = json.load(open(f"{ordner}/water.json"))
     alle = [Kante(i, e) for i, e in enumerate(R["edges"])]; K = [k for k in alle if k.c <= klassen and not (k.e.get("tu") and k.y is not None)]; F = []
@@ -104,9 +104,9 @@ def pruefen(ordner=STANDARD, klassen=6):
             if max(v) - min(v) > GRENZE["stufe"]: fund("stufe", max(v) - min(v), l[0][2], next(k for k, _, _ in l if k.br), "Brückenende/Gelände" if any(not k.br for k, _, _ in l) else "zwischen zwei Decks")
 
     # --- Häuser, Mauern, Dächer
-    H = haeuser(ordner)
+    flaechen = not arten or {"haus", "wasser"} & set(arten); H = haeuser(ordner) if flaechen else []
     P = np.concatenate([q + n * w for _, t, q, n, y in X for w in (-HALB, 0, HALB)]); Y = np.concatenate([np.tile(y, 3) for *_, y in X]); I = np.concatenate([np.full(3 * len(x[1]), a) for a, x in enumerate(X)]); S = np.concatenate([np.tile(x[1], 3) for x in X])
-    pt = shapely.points(P); T = STRtree(pt); b, a = T.query([h[0] for h in H], predicate="contains"); treffer = {}   # Punkte im Baum: so wird je Fläche nur einmal vorbereitet
+    pt = shapely.points(P); T = STRtree(pt); b, a = T.query([h[0] for h in H], predicate="contains") if H else ([], []); treffer = {}   # Punkte im Baum: so wird je Fläche nur einmal vorbereitet
     for p, h in zip(a, b):
         _, u, o, text, offen = H[h]; g = float(G(*P[p])) if u is None else 0; u, o = (g - 1, g + o) if u is None else (u, o)
         if Y[p] + 2.4 <= u or Y[p] + .5 >= o or any(q.covers(pt[p]) and dach - Y[p] > 2.4 for q, dach in offen): continue
@@ -114,7 +114,7 @@ def pruefen(ordner=STANDARD, klassen=6):
     for (x, h), l in treffer.items(): s = S[l]; k, t, q, *_ = X[x]; fund("haus", s.max() - s.min() + AB, k.lage(np.array([np.median(s)]))[0][0], k, f"{H[h][3]}{' (Achse)' if any(np.hypot(*(P[p] - k.lage(S[[p]])[0][0])) < .1 for p in l) else ' (Rand)'}")
 
     # --- Wasser über der Fahrbahn
-    B = [b for b in W["bodies"] if len(b["o"]) > 5]; b, a = T.query([shapely.make_valid(Polygon(ring(b["o"]), [ring(h) for h in b.get("h") or [] if len(h) > 5])) for b in B], predicate="contains"); tief = np.array([B[j]["y"] for j in b]) - Y[a] if len(a) else np.zeros(0); nass = {}
+    B = [b for b in W["bodies"] if len(b["o"]) > 5] if flaechen else []; b, a = T.query([shapely.make_valid(Polygon(ring(b["o"]), [ring(h) for h in b.get("h") or [] if len(h) > 5])) for b in B], predicate="contains") if B else ([], []); tief = np.array([B[j]["y"] for j in b]) - Y[a] if len(a) else np.zeros(0); nass = {}
     for p, j, v in zip(a, b, tief):
         if v > GRENZE["wasser"] and (I[p] not in nass or v > nass[I[p]][0]): nass[I[p]] = (v, p, j)
     for x, (v, p, j) in nass.items(): fund("wasser", v, P[p], X[x][0], f"{B[j]['k']} {B[j].get('n') or ''}")

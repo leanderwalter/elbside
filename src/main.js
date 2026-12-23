@@ -15,6 +15,7 @@ async function start() {
   await import('./ui/menu.js').catch((e) => console.error('[start] Ladebild', e)); // baut beim Laden das große Ladebild, solange es window.E noch nicht gibt
   let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: q.has('test'), reversedDepthBuffer: q.has('tiefe') }); } catch (e) { return Lader.ohneGrafik(e.message); }
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.1;
+  if (renderer.capabilities.reversedDepthBuffer) umgekehrteTiefe(renderer);
   const bus = new Bus(), save = new Save(bus);
   const SET = { lang: getLang(), quality: 'auto', volume: .8, music: .5, sens: 1, invertY: false, units: 'kmh', fov: 60, blood: false, minimap: true, subtitles: true };
   const settings = { ...SET, ...save.get('settings', {}), set(k, v) { this[k] = v; const { set, ...rest } = this; save.set('settings', rest); if (k === 'lang') setLang(v); bus.emit('settings', { k, v }); } };
@@ -56,7 +57,7 @@ async function start() {
   // ---- Systeme: Quelltexte alle zugleich holen, dann der Reihe nach aufbauen. Fällt eins aus, läuft der Rest mit der Notfall-Fassung weiter.
   const only = q.get('only')?.split(','), skip = q.get('skip')?.split(',') ?? [], timing = ctx.timing = {}, failed = ctx.failed = [];
   const dran = SYSTEMS.filter((s) => !(only && !s.core && !only.includes(s.id) || skip.includes(s.id))), ganz = dran.reduce((a, s) => a + (s.last ?? 1), 0);
-  const hole = async (s) => { try { return await s.load(); } catch (e) { if (!(e instanceof TypeError) || !/fetch|import|load/i.test(e.message)) throw e; await warte(500); console.warn(`[system] ${s.id}, zweiter Versuch:`, e.message); const u = /https?:\S+/.exec(e.message)?.[0]; return u && !/\.css/.test(u) && s.id !== 'menu' ? import(/* @vite-ignore */ u + (u.includes('?') ? '&' : '?') + 'neu=1').catch(() => s.load()) : s.load(); } };
+  const hole = async (s) => { try { return await s.load(); } catch (e) { if (!/fetch|import|load/i.test(e.message) || e instanceof SyntaxError) throw e; await warte(500); console.warn(`[system] ${s.id}, zweiter Versuch:`, e.message); const c = /preload CSS for (\S+)/.exec(e.message)?.[1], u = /https?:\S+/.exec(e.message)?.[0]; if (c) document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: c + '?neu=1' })); return u && !c && s.id !== 'menu' ? import(/* @vite-ignore */ u + (u.includes('?') ? '&' : '?') + 'neu=1').catch(() => s.load()) : s.load(); } };
   const quellen = new Map(dran.map((s) => { const p = hole(s); p.catch(nix); return [s, p]; })); let getan = 0;
   /** gibt auf, wenn ein Aufbau 60 s lang nichts tut und auch keine Daten mehr kommen; Kernsysteme bekommen Zeit ohne Ende */
   const hoechstens = (p, s) => s.core ? p : new Promise((ok, no) => { const t0 = performance.now(), u = setInterval(() => { if (performance.now() - Math.max(t0, Lader.zuletzt ?? 0) > (q.has('test') ? 120e3 : 60e3)) { clearInterval(u); no(new Error('antwortet nicht')); } }, 1000); Promise.resolve(p).then((r) => { clearInterval(u); ok(r); }, (e) => { clearInterval(u); no(e); }); });
@@ -99,7 +100,8 @@ async function start() {
   // ---- Nach dem ersten Bild
   async function danach() {
     const w = JSON.parse(Lader.merk.get('weiter') ?? 'null'); Lader.merk.set('weiter', null);
-    if (w && ctx.menu?.begin && ctx.menu.open) { ctx.menu.modus = 'frei'; await ctx.menu.begin(async () => { if (w.hour != null) ctx.sky?.setHour?.(w.hour); if (w.weather) ctx.sky?.setWeather?.(w.weather); await ctx.menu.stelle(w.x, w.z, w.h, w.y); if (/schwalbe|moped/.test(w.v ?? '')) { const v = ctx.schwalbe?.hol?.(w.x, w.z, w.h, w.y); if (v) ctx.player.enter(v); } }); }
+    const hin = async () => { if (w.hour != null) ctx.sky?.setHour?.(w.hour); if (w.weather) ctx.sky?.setWeather?.(w.weather); await ctx.world.loadAround?.(w.x, w.z, 500); ctx.player.teleport(w.x, w.z, w.h, w.y); if (/schwalbe|moped/.test(w.v ?? '')) { const v = ctx.schwalbe?.hol?.(w.x, w.z, w.h, w.y); if (v) ctx.player.enter(v); } };
+    if (w && ctx.menu?.open && ctx.menu.begin) { ctx.menu.modus = 'frei'; await ctx.menu.begin(hin); } else if (w) await hin(); // nach verlorener Grafik an derselben Stelle weiter
     const f = [...new Set(Lader.fehlt)]; if (f.some((n) => /terrain|roads|water\.json/.test(n))) Lader.meldung({ titel: 'Der Stadtplan ist unvollständig', text: 'Ein Teil der Stadt ist unterwegs verloren gegangen, auch beim zweiten Versuch. Neu laden hilft meistens.', klein: f.join(', '), knoepfe: [['Neu laden', () => { location.reload(); return false; }], ['Trotzdem weiter', nix]] });
     else if (f.length) ctx.ui.toast({ de: 'Ein paar Kleinigkeiten sind unterwegs verloren gegangen. Einmal neu laden holt sie zurück.' });
     if (Lader.plan) { await warte(2500); await schaerfen(); }
@@ -113,6 +115,13 @@ async function start() {
       while (weg || document.hidden) await warte(1000); neu.needsUpdate = true; renderer.initTexture(neu); u[k].value = neu; bild.close(); alt.dispose(); await warte(400);
     }
   }
+}
+/** Umgekehrte Tiefe (nah 1, fern 0) mit Kommazahlen: kein Flimmern in der Ferne, trotz Nahebene von 15 cm. Außen bleibt alles wie gewohnt: project()/unproject() rechnen weiter mit -1 (nah) .. 1 (fern), > 1 heißt hinter der Kamera. */
+function umgekehrteTiefe(renderer) {
+  const gl = renderer.getContext(), V = THREE.Vector3.prototype, { project, unproject } = V;
+  V.project = function (c) { project.call(this, c); if (c.reversedDepth && c.isPerspectiveCamera) this.z = 1 - 2 * this.z; return this; };
+  V.unproject = function (c) { if (c.reversedDepth && c.isPerspectiveCamera) this.z = (1 - this.z) / 2; return unproject.call(this, c); };
+  for (const n of ['renderbufferStorage', 'renderbufferStorageMultisample']) { const alt = gl[n].bind(gl); gl[n] = (...a) => { const i = n === 'renderbufferStorage' ? 1 : 2; if (a[i] === gl.DEPTH_COMPONENT24) a[i] = gl.DEPTH_COMPONENT32F; alt(...a); }; }
 }
 /** kurz Luft holen, damit das Ladebild sich bewegt; im Hintergrund-Tab ohne die Bremse von setTimeout */
 function atem() { return globalThis.scheduler?.yield ? scheduler.yield() : new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); }); }

@@ -167,7 +167,7 @@ export const SCHANZEN = [
   { id: 'schanze-boos', name: "Booser Bogen", x: 3092.9, z: 2323.6, h: 0.85, text: "Flugbahn wie gemalt. Von einem Dreijährigen." },
 ];
 export const BLICKE = [
-  { id: 'blick-schwanenblick', name: "Schwanenblick", x: 186, z: -235.5, h: 2.61, blick: [60,-19], text: "Der Teich, die Türme, der Schwan. Wenn er zurückguckt: nicht winken." },
+  { id: 'blick-schwanenblick', name: "Schwanenblick", x: 186, z: -235.5, h: 0.12, blick: [174,-335], text: "Der Teich, das Schilf, der Schwan. Wenn er zurückguckt: nicht winken." },
   { id: 'blick-strandblick', name: "Strandblick", x: -215.9, z: 854.2, h: 1.98, blick: [-600,1020], text: "Sand, Fluss, gegenüber nichts. Mehr Meer hat Wittenberg nicht, und es reicht." },
   { id: 'blick-buhnenblick', name: "Buhnenblick", x: -2954.8, z: 631.6, h: 0.6, blick: [-4228,-1228], text: "Buhnen halten den Fluss in der Mitte. Bei Menschen macht das der Kalender." },
   { id: 'blick-brueckenblick', name: "Brückenblick", x: 511.9, z: 1236.1, h: 0.52, blick: [-200,0], text: "Die Altstadt von Süden. So haben sie alle zuerst gesehen, die zu Fuß kamen." },

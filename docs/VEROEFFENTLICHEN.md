@@ -1,83 +1,54 @@
 # Veröffentlichen
 
-Anleitung für GitHub Pages über GitHub Actions. **Noch nichts davon ist eingerichtet.** Jeder Push auf `main` stellt danach die neue Fassung ins Netz.
+**Noch nichts ist veröffentlicht, und nichts geht von allein ins Netz.** Diese Seite erklärt, wie man die fertige Fassung baut, ansieht und auf einen Webserver oder auf GitHub Pages bringt.
 
-## Was am Ende wo liegt
+## Bauen und ansehen
+
+```
+npm run build        # baut nach dist/, legt die Startseite dazu, prüft, zeigt eine Zusammenfassung
+npm run preview      # zeigt dist/ unter http://localhost:5191/elbside/ (wie GitHub Pages: Unterordner, gzip nur für Texte)
+```
+
+Beides ist `tools/ausliefern.mjs`. Es meldet fehlende Dateien, feste Pfade, die im Unterordner nicht laufen, Dateien über 100 MB und einen Start über 12 MB. Steht am Ende „Alles da“, kann der Ordner `dist/` so auf jeden Webserver, auch in einen Unterordner: Alle Pfade sind relativ. Ein `vite build` allein reicht auch, dann fehlen aber der Ladeplan, die gepackten Daten und die Startseite, und der Start lädt etwa 26 statt 10 MB.
 
 | Adresse | Inhalt |
 |---|---|
-| `https://<name>.github.io/elbside/` | das Spiel |
-| `https://<name>.github.io/elbside/home/` | die Startseite |
+| `…/elbside/` | das Spiel |
+| `…/elbside/home/` | die Startseite, reines HTML, CSS und JavaScript; ihr Knopf zeigt auf `../` |
 
-Das geht ohne weitere Einstellungen, weil `vite.config.js` mit `base: './'` alle Pfade relativ hält. Es darf auch in jedem anderen Unterordner oder auf einer eigenen Domain liegen.
+## Was beim Start geladen wird
 
-Vite baut nur `index.html`, also das Spiel. Die Startseite ist reines HTML, CSS und JavaScript und wird im Ablauf unten einfach nach `dist/home/` kopiert. Ihr Knopf zeigt auf `../`, das stimmt lokal und im Netz.
+@@TABELLE@@
+
+- **Ladeplan**: `ausliefern.mjs` schreibt in `dist/index.html`, welche Programmteile und Daten der Start braucht, mit Größen. Der Lader (Skript oben in `index.html`) holt alles gleichzeitig, daraus entsteht der Fortschritt. Im Entwicklungsserver gibt es keinen Plan, dort läuft der Balken nach dem Aufbau der Systeme.
+- **Gepackte Daten**: `terrain.pak` und `trees.pak` ersetzen beim Start `terrain.bin` (9,8 → 2,9 MB) und `trees.bin` (1,1 → 0,5 MB), verlustfrei und vom Lader ausgepackt. Das hilft auch auf Servern, die `.bin` nicht komprimieren (GitHub Pages tut es nicht). Die Originale liegen als Ersatz daneben.
+- **Luftbilder**: Der Start nimmt `ortho_start.webp` und `ortho_center_start.webp` (halb so fein, 1,3 statt 9,8 MB). Einige Sekunden nach dem ersten Bild tauscht `main.js` die vollen ein. Ändert sich das Luftbild, rechnet `ausliefern.mjs` die Startbilder neu (Pillow nötig, merkt sich die Größe in `public/data/start.json`).
+- **Erst bei Bedarf**: Rapier (1,7 MB, nur für einzelne Spiele), weitere Häuserkacheln, Kartenzeichner.
+- **Wenn etwas klemmt**: Datendateien und Worker bekommen automatisch einen zweiten Versuch. Fehlt ein Programmteil, lädt die Seite einmal neu. Danach kommt eine Meldung auf Deutsch, auch wenn WebGL 2 fehlt, der Browser zu alt ist oder die Datei von der Festplatte geöffnet wurde.
 
 ## Vorher prüfen
 
-1. `npm ci && npm run build && npm run preview`, dann <http://localhost:5181/> öffnen und eine Runde drehen. In der fertigen Fassung liegen Pfade anders als im Entwicklungsserver. Bleibt etwas leer, in der Konsole nach 404 suchen: Weltdaten müssen relativ geladen werden (`import.meta.env.BASE_URL` oder `./data/…`, nicht `/data/…`).
+1. `npm run build && npm run preview`, im Browser öffnen und eine Runde drehen.
 2. Alles, was das Spiel braucht, liegt im Git: `git ls-files public/data | wc -l` darf nicht 0 sein. `tools/geo/cache/` gehört nicht hinein.
-3. Größe: Keine Datei über 100 MB (Grenze von GitHub), die ganze Seite unter 1 GB (Grenze von Pages). Zurzeit sind es rund 36 MB Daten.
-4. Die Quellenangaben sind im Spiel und auf der Startseite zu sehen. Die Datenlizenz Deutschland und die ODbL verlangen das.
-5. Impressum und Datenschutz klären. Für rein private Seiten gilt die Impressumspflicht in der Regel nicht, im Zweifel ist eins sicherer. GitHub speichert beim Aufruf IP-Adressen, das gehört in einen Datenschutzhinweis. Das hier ist keine Rechtsberatung.
-6. Repository öffentlich? GitHub Pages aus einem privaten Repository braucht einen bezahlten Tarif.
+3. Die Quellenangaben sind im Spiel und auf der Startseite zu sehen. Die Datenlizenz Deutschland und die ODbL verlangen das.
+4. Impressum und Datenschutz klären. Für rein private Seiten gilt die Impressumspflicht in der Regel nicht, im Zweifel ist eins sicherer. GitHub speichert beim Aufruf IP-Adressen, das gehört in einen Datenschutzhinweis. Das hier ist keine Rechtsberatung.
+5. Repository öffentlich? GitHub Pages aus einem privaten Repository braucht einen bezahlten Tarif.
 
-## Einrichten
+## GitHub Pages
 
-1. Datei `.github/workflows/pages.yml` anlegen:
+Der Ablauf liegt fertig in `.github/workflows/pages.yml`. Er startet **nur von Hand**, nie durch einen Push. Er wurde noch nicht ausgeführt.
 
-```yaml
-name: Veröffentlichen
-on:
-  push:
-    branches: [main]
-  workflow_dispatch:
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-concurrency:
-  group: pages
-  cancel-in-progress: true
-jobs:
-  bauen:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      - name: Startseite dazulegen
-        run: cp -R home dist/home
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-  ausliefern:
-    needs: bauen
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.pages.outputs.page_url }}
-    steps:
-      - id: pages
-        uses: actions/deploy-pages@v4
-```
+1. *Settings → Pages → Build and deployment → Source: GitHub Actions*.
+2. *Actions → Veröffentlichen → Run workflow*. Ohne Haken wird nur gebaut und geprüft, mit Haken bei „Wirklich ins Netz stellen?“ geht die Seite online. Die Adresse steht danach beim Schritt `ausliefern`.
 
-2. Auf GitHub: *Settings → Pages → Build and deployment → Source: GitHub Actions*.
-3. Datei committen und pushen. Unter *Actions* läuft der Ablauf durch, die Adresse steht danach beim Schritt `ausliefern`.
-
-Die Versionsnummern der Actions sind Stand der Anleitung. Gibt es neuere Hauptversionen, dort nachziehen. Der Ablauf wurde noch nicht ausgeführt.
+Die Versionsnummern der Actions sind Stand der Anleitung. Gibt es neuere Hauptversionen, dort nachziehen.
 
 ## Die Startseite nach vorn holen
 
 Soll unter der Hauptadresse zuerst die Startseite kommen und das Spiel unter `/spiel/`:
 
 1. In `home/index.html` den Wert `data-spiel="../"` am `<body>` auf `data-spiel="./spiel/"` ändern, dazu die beiden Links mit `data-spiel-start` (sie gelten, wenn JavaScript aus ist).
-2. Im Ablauf den Schritt „Startseite dazulegen“ ersetzen:
+2. Im Ablauf nach `npm run build` diesen Schritt einfügen:
 
 ```yaml
       - name: Startseite nach vorn, Spiel nach /spiel/
@@ -107,4 +78,4 @@ Unter *Actions* den letzten guten Lauf öffnen und *Re-run all jobs* wählen, od
 
 ## Andere Anbieter
 
-Jeder Dienst für statische Seiten geht: Baubefehl `npm run build && cp -R home dist/home`, Ausgabeordner `dist`. Der Server sollte `.json` und `.bin` komprimiert ausliefern (gzip oder Brotli), das verkürzt den ersten Start. Besondere Kopfzeilen braucht das Spiel nicht.
+Jeder Dienst für statische Seiten geht: Baubefehl `npm run build`, Ausgabeordner `dist`. Der Server sollte `.js`, `.css` und `.json` komprimiert ausliefern (gzip oder Brotli), sonst lädt der Start etwa 10 MB mehr. Besondere Kopfzeilen braucht das Spiel nicht. Setzt der Server eine Content-Security-Policy, braucht sie mindestens `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:` und `worker-src 'self' blob:`.
