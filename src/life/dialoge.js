@@ -2,9 +2,11 @@
 // Zeile: { de, typ?, ort?, zeit?, wetter?, tipp? }. Filter sind Text oder Liste; je genauer eine Zeile passt, desto lieber wird sie genommen.
 // typ = Art des Passanten (peds-typen.js), ort = Gegend (peds-netz.js, zone()), zeit = frueh|tag|abend|nacht, wetter = wie sky.weather.
 // tipp: { spiel: 'angeln' } oder { ort: 'schwanenteich' } -> Angebot, den Weg auf der Karte zu zeigen.
+import { WINTERZEILEN, SOMMERLICH } from './dialoge-winter.js';
 const G = (filter, zeilen) => zeilen.map((z) => typeof z === 'string' ? { de: z, ...filter } : { de: z[0], ...filter, tipp: z[1] });
 
 export const ZEILEN = [
+  ...WINTERZEILEN, // nur in der Winteredition: lage.edition === 'winter'
   // --- überall ---
   ...G({}, [
     'Tach.', 'Na, ooch unterwegs?', 'Morgen. Oder was gerade ist.', 'Ich geh nur gucken. Kaufen tu ich im Kopf.',
@@ -252,7 +254,7 @@ const zuletzt = [];
 export function zeile(lage, rnd = Math.random) {
   let summe = 0; const L = [];
   for (const z of ZEILEN) {
-    if (z.tipp && lage.ohneTipp) continue; let n = 0, ok = true;
+    if (z.tipp && lage.ohneTipp || z.edition && z.edition !== lage.edition || lage.edition === 'winter' && !z.edition && SOMMERLICH.test(z.de)) continue; let n = z.edition ? .8 : 0, ok = true;
     for (const k of ['typ', 'ort', 'zeit', 'wetter']) { const p = passt(z[k], lage[k]); if (p < 0) { ok = false; break; } n += p; }
     if (!ok) continue; const i = zuletzt.lastIndexOf(z), g = (1 + n * n * 2.2) * (i < 0 ? 1 : .002 * (zuletzt.length - i)); L.push([z, g]); summe += g;
   }

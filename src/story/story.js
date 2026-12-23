@@ -28,6 +28,7 @@ const dateien = import.meta.glob('./kapitel/k*.js'), GOLD = '#d9a441';
 
 export default {
   id: 'story', active: false, chapters: [], figuren: FIGUREN, auto: false, szene: null,
+  async vorab(ctx) { await ctx.nach('world'); for (const f of Object.values(dateien)) f().catch(() => {}); }, // Quelltexte früh holen, init bekommt sie aus dem Modulspeicher
   async init(ctx) {
     this.ctx = ctx; const L = await Promise.all(Object.entries(dateien).map(async ([p, f]) => { try { return (await f()).default; } catch (e) { console.error('[story] Kapitel', p, e); return null; } })); L.sort((a, b) => (a?.id ?? '') < (b?.id ?? '') ? -1 : 1);
     const S = this; this.chapters = L.filter((k) => k?.id && k.run).map((k, i) => ({ id: k.id, nr: +k.id.slice(1) || i + 1, title: k.title, teaser: k.teaser, start: k.start, kap: k, get done() { return !!S.stand.fertig[k.id]; }, get open() { return i === 0 || S.chapters[i - 1].done || this.done; }, get current() { return S.stand.lauf?.id === k.id; } }));

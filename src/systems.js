@@ -1,5 +1,6 @@
 // Alle Systeme in Lade- und Ablaufreihenfolge. Ein System: export default { id, init(ctx), update(dt, ctx)?, frame(real, ctx)?, late(dt, ctx)? }. Erreichbar als ctx[id]. core: ohne das kann man nicht spielen. text: Zeile im Ladebild. last: Anteil am Ladebalken.
 export const SYSTEMS = [
+  { id: 'edition', core: true, last: .05, load: () => import('./core/edition.js') },
   { id: 'world', core: true, text: 'Höhen werden vermessen', last: 10, load: () => import('./world/world.js') },
   { id: 'sky', core: true, text: 'Himmel wird aufgehängt', last: 1, load: () => import('./world/sky.js') },
   { id: 'terrain', core: true, text: 'Wiesen werden ausgerollt', last: 4, load: () => import('./world/terrain.js') },
@@ -19,12 +20,15 @@ export const SYSTEMS = [
   { id: 'trains', text: 'Züge werden bereitgestellt', last: .8, load: () => import('./life/trains.js') },
   { id: 'peds', text: 'Leute gehen zum Markt', last: .5, load: () => import('./life/peds.js') },
   { id: 'animals', text: 'Ein Schwan wird ausgesetzt', last: .5, load: () => import('./life/animals.js') },
+  { id: 'weihnachtsmarkt', text: 'Glühwein wird heiß gemacht', last: .4, load: () => import('./world/weihnachtsmarkt.js') },
+  { id: 'weihnachtsstadt', last: .3, load: () => import('./world/weihnachtsstadt.js') },
   { id: 'jobs', text: 'Arbeit wird verteilt', last: .3, load: () => import('./story/jobs.js') },
   { id: 'shop', text: 'Läden machen auf', last: .2, load: () => import('./story/shop.js') },
   { id: 'collectibles', last: .2, load: () => import('./story/collectibles.js') },
   { id: 'achievements', last: .2, load: () => import('./story/achievements.js') },
   { id: 'minigames', core: true, text: 'Spiele werden aufgebaut', last: 2.5, load: () => import('./minigames/runner.js') },
   { id: 'story', text: 'Käthe kocht Kaffee', last: .8, load: () => import('./story/story.js') },
+  { id: 'missionen', text: 'Ein Auftrag liegt bereit', last: .2, load: () => import('./story/missionen.js') },
   { id: 'cam', core: true, last: .2, load: () => import('./player/camera.js') },
   { id: 'ui', text: 'Schilder werden gemalt', last: .4, load: () => import('./ui/ui.js') },
   { id: 'map', text: 'Stadtplan wird gedruckt', last: .3, load: () => import('./ui/map.js') },

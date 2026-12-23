@@ -63,7 +63,7 @@ const CSS = `
 .bk-r{width:100%;height:100%;box-shadow:inset 0 0 calc(var(--k)*130) #d8301c;opacity:0}
 .bk-r.an{animation:bk-rot 1s infinite}
 .bk-p{z-index:3}.bk-m small{display:block;font-size:.42em;color:#fff;margin-top:.1em}
-.bk-b.gold .bk-i{background:#ffdf6b;box-shadow:0 0 0 calc(var(--k)*3) #b9860f,0 0 calc(var(--k)*26) #ffc93a}.bk-b.gold .bk-i:after{border-top-color:#ffdf6b}.bk-b.gold .bk-g{background:#a87d1c}.bk-b.gold.gut .bk-i{background:#fffaf0}
+.bk-b.gold .bk-i{background:#ffdf6b;box-shadow:0 0 0 calc(var(--k)*3) #b9860f,0 0 calc(var(--k)*26) #ffc93a}.bk-b.gold .bk-i:after{border-top-color:#ffdf6b}.bk-b.gold .bk-g{background:#a87d1c}.bk-b.gold.gut .bk-i{background:#fffaf0}.bk-b.gold.passt .bk-i{background:#fff7cf}
 .bk-m{width:100%;top:41%!important;z-index:4;text-align:center;font-weight:900;font-size:calc(var(--k)*46);color:#fff;text-shadow:0 calc(var(--k)*3) 0 #0009,0 0 calc(var(--k)*24) #000c;animation:bk-gross 1.5s forwards}
 @keyframes bk-hop{from{scale:.7;opacity:0}}
 @keyframes bk-pfeil{to{translate:0 calc(var(--k)*-13)}}

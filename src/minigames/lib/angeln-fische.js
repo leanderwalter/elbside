@@ -97,9 +97,17 @@ const SPRUECHE = {
   kfweg: ['Den kriegt keiner. Genau deswegen sitz ich ja hier.'],
   kfzug: ['Der steht am Grund und denkt nach. Schnur straff, dann überlegt er sich’s anders.'],
   steg: ['Er hat den Steg gesehen! Jetzt gibt er noch mal alles!'],
+  wette: ['Hundert Punkte. Bitte. Ich hab dich gewinnen lassen.', 'Na gut. Die Wette war sowieso nur zum Aufwärmen.', 'Verloren. Ich. Gegen dich. Das erzählst du keinem.'],
   ende: ['Feierabend. Die Fische wollen auch mal.', 'Schluss für heute. Morgen selbe Elbe, anderes Wasser.'],
   nachspiel: ['Zeit ist um, aber der hängt noch. Den machst du fertig!'],
 };
+/** Erwins Wette: eine je Runde, 100 Punkte. stand(s) sieht den Fang schon mitgezählt und gibt [erreicht, nötig] oder true/false */
+export const WETTEN = [
+  { kurz: 'über 3 kg', satz: 'Hundert Punkte, dass du heute keinen über drei Kilo kriegst.', stand: (s) => s.faenge.some((c) => c.f.form && c.kg > 3) },
+  { kurz: 'Arten', satz: 'Fünf verschiedene an einem Morgen? Hundert Punkte dagegen.', stand: (s) => [new Set(s.faenge.filter((c) => c.f.form).map((c) => c.f.id)).size, 5] },
+  { kurz: 'am Stück', satz: 'Fünf am Stück, ohne dass dir einer abhaut? Hundert Punkte: schaffst du nicht.', stand: (s) => [s.serie, 5] },
+  { kurz: 'mit Zähnen', satz: 'Einen mit Zähnen? Du? Hundert Punkte dagegen.', stand: (s) => s.faenge.some((c) => c.f.raub) },
+];
 /** Sprüche der Reihe nach gemischt, damit sich nichts sofort wiederholt */
 export function sprecher() {
   const rest = new Map();

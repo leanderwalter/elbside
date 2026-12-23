@@ -15,7 +15,7 @@ Lader.lebt = true; if (!Lader.aus) start().catch((e) => { console.error('[start]
 async function start() {
   await import('./ui/menu.js').catch((e) => console.error('[start] Ladebild', e)); // baut beim Laden das große Ladebild, solange es window.E noch nicht gibt
   let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: q.has('test') }); } catch (e) { return Lader.ohneGrafik(e.message); }
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.1;
+  renderer.debug.checkShaderErrors = q.has('test'); /* die Fehlersuche fragt den Treiber dreimal je Programm und wartet jedes Mal */ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.1;
   const bus = new Bus(), save = new Save(bus);
   const SET = { lang: getLang(), quality: 'auto', volume: .8, music: .5, sens: 1, invertY: false, units: 'kmh', fov: 60, blood: false, minimap: true, subtitles: true };
   const settings = { ...SET, ...save.get('settings', {}), set(k, v) { this[k] = v; const { set, ...rest } = this; save.set('settings', rest); if (k === 'lang') setLang(v); bus.emit('settings', { k, v }); } };
@@ -100,9 +100,9 @@ async function start() {
     for (const s of ctx.systems) { if (dt && s.update) call(s, 'update', dt); if (s.frame) call(s, 'frame', real); }
     for (const s of ctx.systems) if (s.late) call(s, 'late', dt); // Kamera, Himmel: nach allen Bewegungen
     ctx.programme.vor(); zeichne(real); ctx.programme.nach(); bilder++; erstes ??= now; if (rest.length && ctx.booted && bilder % 5 === 0) stueck();
-    if (!ctx.booted && bilder > 2 && (now - erstes > 12e3 || !ctx.programme.wartend && !ctx.landmarks?.nahOffen?.())) { ctx.booted = true; timing.bild = Math.round(now - erstes); Lader.fertig(q.has('test')); danach().catch((e) => console.warn('[start] nachladen', e)); warte(1500).then(() => ctx.programme.vorrat()); }
+    if (!ctx.booted && bilder > 2 && (now - erstes > 12e3 || !ctx.programme.wartend && !ctx.landmarks?.nahOffen?.() && !ctx.systems.some((s) => s.startet))) { ctx.booted = true; timing.bild = Math.round(now - erstes); Lader.fertig(q.has('test')); danach().catch((e) => console.warn('[start] nachladen', e)); warte(1500).then(() => ctx.programme.vorrat()); }
   }
-  let erstes = null; // Zeit des ersten Bildes. Unter dem Ladebild laufen schon Bilder, bis alles, was man gleich sieht, übersetzt (gfx/programme.js) und gebaut ist
+  let erstes = null; // Zeit des ersten Bildes. Unter dem Ladebild laufen schon Bilder, bis alles, was man gleich sieht, übersetzt (gfx/programme.js) und gebaut ist. Ein System, das dafür noch auf seinen Worker wartet, hält das Tor mit startet = true zu
   document.addEventListener('visibilitychange', () => { last = performance.now(); }); // zurück im Tab: kein Zeitsprung
   requestAnimationFrame(frame); if (document.hidden) warte(1500).then(() => { if (!bilder) Lader.fertig(); }); // im Hintergrund geladen: es gibt noch keine Bilder
 

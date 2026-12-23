@@ -1,19 +1,30 @@
 """Letzter Schritt nach fahrbahn_frei.py: macht auch Feld-, Rad- und Fußwege (Klassen 7 bis 9) fahrbar und ebnet schiefe Fahrbahnen ein.
 Grundlage ist die Prüfung im echten Spielzustand mit allen festen Körpern (Wahrzeichen, Pfeiler, Bänke), nicht nur die Geodaten:
   node tools/schwalbe-netz.mjs --teil netz,wege      schreibt .shots/schwalbe-netz/netz.json (Funde) und wege.json (Umwege)
-  tools/geo/.venv/bin/python tools/geo/wege_frei.py [--nur wege,ufer,gelaende] [--probe]
+  tools/geo/.venv/bin/python tools/geo/wege_frei.py [--nur wege,stege,ufer,haeuser,gelaende] [--probe]
 Danach noch einmal prüfen; zwei Runden genügen in der Regel. --probe rechnet nur und schreibt nichts.
 
 1. wege      Achsen, die durch einen Körper oder über eine Kante laufen, bekommen die gefundene Linie daneben.
-2. ufer      Stichwege, die in Elbe oder Teich enden, hören an der Wasserkante auf (0,1 m tief, wie eine Slipanlage).
-3. gelaende  Stufen, Löcher, Steilstellen, Querneigung und Bachquerungen: Fahrbahnprofil wie in fahrbahn_frei.gelaende. Über Bächen liegt der Weg als Durchlass knapp über dem Wasserspiegel."""
+2. stege     Bunkerberg: Deckhöhen wie im Wahrzeichen.
+   ufer      Stichwege, die in Elbe oder Teich enden, hören an der Wasserkante auf (0,1 m tief, wie eine Slipanlage).
+3. haeuser   Torfahrten, die in OSM fehlen, bekommen eine Öffnung; die vorhandenen folgen den neuen Achsen. Stützmauern bleiben auch an Fußwegen offen.
+4. gelaende  Stufen, Löcher, Steilstellen, Querneigung und Bachquerungen: Fahrbahnprofil wie in fahrbahn_frei.gelaende. Über Bächen liegt der Weg als Durchlass knapp über dem Wasserspiegel."""
 import argparse, json, math, os, re, sys, time
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fahrbahn_frei as FF, fahrbahn_pruefen as FP
 NETZ = os.path.join(FP.STANDARD, "..", "..", ".shots", "schwalbe-netz")
 WEIT, HOECHST = {7505, 7506, 9530}, 6.0                       # Hafenkai: der Weg führt über die Rampe und die Kaimauer; sonst weicht keine Achse weiter aus
+# Von Hand: der Feldweg unter der Elbbrücke führt westlich an zwei Pfeilern vorbei statt durch sie hindurch; am Hafen geht es über die Rampe auf den Kai (landmarks/hafen.js) und am Kran vorbei
+HAND = {7506: [-2012.2, 362, -2034, 372.1, -2040, 373, -2082.8, 373.4, -2088.4, 372.4, -2098.8, 371.6, -2104.7, 372.5, -2131.7, 370.8, -2159.8, 368.3, -2163.9, 367.6, -2168.1, 366.3, -2179.9, 353.3],
+        8769: [17.2, 38, 18.05, 36.4, 18.3, 34.5, 18.7, 30.5],                       # Markt 6: neben dem Fass vor der Tordurchfahrt vorbei
+        9530: [-2012.2, 362, -2016, 361.2, -2020.5, 361.6, -2024.6, 362.5], 6548: [583.4, 725.1, 577, 735, 572.3, 744, 571.2, 752, 567.5, 778, 565, 790, 564.4, 798, 566.6, 805.5, 570.8, 811.6]}
+# Fußwege durch Torfahrten und Verbindungsbauten, in OSM ohne tunnel=building_passage: Mittelstraße 16, Kreuzstraße 37, Lerchenbergstraße 104, Berliner Straße
+TORFAHRT = [9953, 9343, 9808, 8721]
+NICHT = {9232, 9233}                                       # Pumpwerk An der Elbe: flaches Dach am Deich, 0,4 m Stufe, bleibt wie es ist
 BUNKER = lambda x, z: 712 < x < 790 and 262 < z < 339          # Bunkerberg: Stege baut landmarks/lib-osten-bunker.js
+# Deckhöhen dort: im Höhenmodell standen Baumkronen (bis 23,3). Hauptsteg, unterer Steg, Kreuzdach und Südsteg, kurzer Steg wie im Wahrzeichen
+STEGE = {**dict.fromkeys((8567, 9416, 8569, 8570), 14.56), **dict.fromkeys((8681, 8682), 9.12), 9417: 9.0, 8571: 10.68, **dict.fromkeys((8572, 8573, 8679, 8680, 9202, 9203, 9218, 9219, 10046, 10047), 11.55)}
 
 
 def wege(R, U, info):
@@ -22,12 +33,31 @@ def wege(R, U, info):
     for k, (x, z) in U["knoten"].items():
         k = int(k); N[2 * k:2 * k + 2] = [x, z]
         for i, ende in an[k]: E[i]["p"][-2 if ende else 0:None if ende else 2] = [x, z]
-    for i, q in U["kanten"].items():
+    for i, q in {**U["kanten"], **{str(i): dict(p=list(p), ab=0, c=E[i]["c"]) for i, p in HAND.items()}}.items():
         e, p = E[int(i)], q["p"]
-        if e.get("br"): continue
+        if e.get("br") or int(i) in NICHT: continue
         if q["ab"] > HOECHST and int(i) not in WEIT: info(f"  Umweg {i} c{e['c']} wäre {q['ab']} m weit, nicht übernommen"); continue
+        if max(math.hypot(p[j] - N[2 * k], p[j + 1] - N[2 * k + 1]) for j, k in ((0, e["a"]), (-2, e["b"]))) > 14: info(f"  Umweg {i}: Kante inzwischen geteilt (haus_frei.py), nicht übernommen"); continue
         p[:2] = N[2 * e["a"]:2 * e["a"] + 2]; p[-2:] = N[2 * e["b"]:2 * e["b"] + 2]; e["p"] = p; n += 1
     info(f"Umwege: {n} Kanten, {len(U['knoten'])} Knoten")
+
+
+def haeuser(R, G, ein, info):
+    """Torfahrten als Durchfahrt eintragen, alle Öffnungen an die neuen Achsen anpassen, Stützmauern auch an Fußwegen öffnen. Liefert {Datei: Inhalt}"""
+    H, D = FF.haeuser_laden(ein); alt = {f: json.dumps(d) for f, d in D.items()}; f = f"{ein}/buildings/index.json"; ix = json.load(open(f)); vor = json.dumps(ix)
+    for i in TORFAHRT: R["edges"][i]["tu"] = 1
+    offen = FF.durchfahrten(R, G, H, lambda *t: None); info(f"Durchfahrten in {len(offen)} Häusern, Mauern gekürzt: {FF.mauern(R, ix, G)}"); aus = {n: d for n, d in D.items() if json.dumps(d) != alt[n]}
+    if json.dumps(ix) != vor: aus[f] = ix
+    info(f"{len(aus)} Dateien unter buildings/ geändert"); return aus
+
+
+def stege(R, info):
+    """Fußgängerbrücken am Bunkerberg: richtige Deckhöhen. Haupt- und unterer Steg kreuzen sich 5,4 m übereinander und dürfen keinen Knoten teilen"""
+    E, N = R["edges"], R["nodes"]
+    for i, y in STEGE.items():
+        if E[i].get("br"): E[i]["y"] = [y] * (len(E[i]["p"]) // 2)
+    if E[8681]["b"] == E[8569]["b"]: k = E[8681]["b"]; E[8681]["b"] = E[8682]["a"] = len(N) // 2; N += N[2 * k:2 * k + 2]
+    info(f"Bunkerberg: {len(STEGE)} Stege auf der Höhe des Wahrzeichens")
 
 
 def wasser(W):
@@ -60,7 +90,7 @@ def stellen(R, G, funde, spiegel, info):
     for f in funde:
         if BUNKER(f["x"], f["z"]) or f["art"] not in ("stufe", "loch", "steil", "schief", "wasser"): continue
         k = K(f["kante"])
-        if k.br: continue
+        if k.br or f["kante"] in NICHT | WEIT or f["art"] == "stufe" and not f["wer"].startswith("public/data/terrain"): continue
         s = float(k.s[-1] * np.clip(f["s"] / max(k.L, .1), 0, 1)); t = k.tritte(.5); d = np.hypot(*(k.lage(t)[0] - [f["x"], f["z"]]).T); s = float(t[d.argmin()]) if d.min() < 12 else s; t = np.clip(np.arange(s - 4, s + 4.1, .5), 0, k.L); y = G(*k.lage(t)[0].T)
         if f["art"] in ("stufe", "loch", "steil") and np.abs(y[2:] - y[:-2]).max() < .22 and np.abs(y[4:-4] - (y[:-8] + y[8:]) / 2).max() < .22: continue      # Kante eines Körpers, nicht im Gelände
         L = float(m[1]) if (m := re.search(r"([\d.]+) m lang", f.get("was", ""))) else 0
@@ -77,10 +107,12 @@ def stellen(R, G, funde, spiegel, info):
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--nur", default="wege,ufer,gelaende"); ap.add_argument("--probe", action="store_true"); ap.add_argument("--netz", default=NETZ); ap.add_argument("--ein", default=FP.STANDARD); a = ap.parse_args(); nur = a.nur.split(","); t0 = time.time(); info = lambda *t: print(*t, flush=True)
-    lade = lambda f: json.load(open(f)); R, RL, W = (lade(f"{a.ein}/{n}.json") for n in ("roads", "rail", "water")); G = FP.Gelaende(f"{a.ein}/terrain.bin"); F = lade(f"{a.netz}/netz.json")["funde"]; spiegel = wasser(W); vor = G.h.copy()
+    ap = argparse.ArgumentParser(); ap.add_argument("--nur", default="wege,stege,ufer,haeuser,gelaende"); ap.add_argument("--probe", action="store_true"); ap.add_argument("--netz", default=NETZ); ap.add_argument("--ein", default=FP.STANDARD); ap.add_argument("--funde", help="weitere netz.json früherer Runden, mit Komma"); ap.add_argument("--gelaende", help="terrain.bin, von dem das Gelände ausgeht (sonst das aktuelle)"); a = ap.parse_args(); nur = a.nur.split(","); t0 = time.time(); info = lambda *t: print(*t, flush=True)
+    lade = lambda f: json.load(open(f)); R, RL, W = (lade(f"{a.ein}/{n}.json") for n in ("roads", "rail", "water")); G = FP.Gelaende(a.gelaende or f"{a.ein}/terrain.bin"); F = [q for n in [f"{a.netz}/netz.json", *(a.funde or "").split(",")] if n for q in lade(n)["funde"]]; spiegel = wasser(W); vor = G.h.copy()
     if "wege" in nur: wege(R, lade(f"{a.netz}/wege.json"), info)
+    if "stege" in nur: stege(R, info)
     if "ufer" in nur: ufer(R, G, spiegel, F, info)
+    B = haeuser(R, G, a.ein, info) if "haeuser" in nur else {}
     if "gelaende" in nur:
         tot = {k for k, l in FF.knoten(R).items() if len(l) == 1}; O, soll = stellen(R, G, [f for f in F if f["art"] != "wasser" or not ({R["edges"][f["kante"]]["a"], R["edges"][f["kante"]]["b"]} & tot and f["kante"] != 6650)], spiegel, info); info("Gelände:", len(O), "Stellen,", len(soll), "Proben über Wasser")
         if O: FF.gelaende(R, G, RL, FF.rohhoehe(), O, info, soll)
@@ -88,6 +120,7 @@ def main():
         info(FF.unter_decks(R, G))
     d = np.abs(G.h - vor); info(f"{int((d > .005).sum())} Geländeknoten geändert, höchstens {d.max():.2f} m, {time.time() - t0:.0f} s")
     if a.probe: return
+    for f, d in B.items(): open(f + ".tmp", "w").write(json.dumps(d, ensure_ascii=False, separators=(",", ":"))); os.replace(f + ".tmp", f)
     t = f"{a.ein}/roads.json"; open(t + ".tmp", "w").write(json.dumps(R, ensure_ascii=False, separators=(",", ":"))); os.replace(t + ".tmp", t)
     t = f"{a.ein}/terrain.bin"; np.round(G.h * 100).astype("<i2").tofile(t + ".tmp"); os.replace(t + ".tmp", t)
 

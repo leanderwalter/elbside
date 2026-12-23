@@ -7,7 +7,7 @@ import { toene } from '../lib/thesen-ton.js';
 import { Anzeige } from '../lib/thesen-anzeige.js';
 
 const ORT = { x: -387.2, z: -12.8 }, A = 1.343, SA = Math.sin(A), CA = Math.cos(A); // Tür schaut nach Osten, die Morgensonne scheint drauf, dahinter steht der Turm
-const DAUER = 90, FOV = 42, VM = 1.62, TAN = Math.tan(FOV * Math.PI / 360), EB = .2, MEDAILLEN = [5000, 18000, 30000], OBEN = 1.5, CHANCE = [9, 7.5, 6];
+const DAUER = 90, FOV = 42, VM = 1.62, TAN = Math.tan(FOV * Math.PI / 360), EB = .2, MEDAILLEN = [5000, 25000, 55000], OBEN = 1.5, CHANCE = [9, 7.5, 6];
 const zz = (n) => Math.round(n).toLocaleString('de-DE'), SCHMAL = '<style>.mg-card .mg-score{font-size:3.6em;white-space:nowrap}</style>'; // fünfstellig passt sonst nicht in eine Zeile
 const { min, max, abs, sin, cos, hypot, random, PI } = Math, klemm = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, zuf = (a, b) => a + random() * (b - a), wahl = (l) => l[random() * l.length | 0], weich = (t) => t * t * (3 - 2 * t), misch = (a, b, t) => a + (b - a) * t;
 const mische = (l) => { for (let i = l.length - 1; i > 0; i--) { const j = random() * (i + 1) | 0; [l[i], l[j]] = [l[j], l[i]]; } return l; };
@@ -82,7 +82,7 @@ function kamera(g, c, dt) {
   const k = weich(klemm(s.anf / 2.5)), z = g.ctx.time.real ? performance.now() / 1000 : 0; s.kx = misch(s.kx ?? 0, s.cu * .07, .1); s.ky = misch(s.ky ?? 0, (s.cv - VM) * .06, .1); s.ruck *= Math.exp(-(dt || .016) * 9);
   let u = misch(sin(z * .13) * 1.6 - 2.6, s.kx, k), v = misch(.75, VM + .12 + s.ky, k), n = misch(15, s.D, k), lu = misch(-.5, s.kx * .4, k), lv = misch(8.4, VM + s.ky * .4, k), ln = misch(-6, 0, k);
   if (s.et != null) { const e = weich(klemm(s.et / 2.6)); u = misch(u, 1.7, e); v = misch(v, 1.25, e); n = misch(n, s.D + 3.4, e); lv = misch(lv, 2.35, e); }
-  if (s.finT != null) { const e = weich(klemm(s.finT / .5)) - weich(klemm((s.finT - .9) / 1.3)) * 1.75; n *= 1 - .16 * e; v -= .16 * min(0, e); }
+  if (s.finT != null) { const e = weich(klemm(s.finT / .5)) - weich(klemm((s.finT - .9) / 1.3)) * 1.75; n *= 1 - (e > 0 ? .04 : .16) * e; v -= .16 * min(0, e); } // kaum heran, sonst liegt das „Pssst.“ der Oma außerhalb des Bildes
   const r = s.ruck * .09, a = z * 47; u += sin(a) * r; v += sin(a * 1.31 + 1) * r; if (c.fov !== FOV) { c.fov = FOV; c.updateProjectionMatrix(); }
   welt(s, u, v, n, c.position); c.lookAt(welt(s, lu, lv, ln, s.V)); c.rotateZ(sin(a * .9) * r * .25); c.updateMatrixWorld();
 }
@@ -162,7 +162,7 @@ const launeAuf = (s, d) => { s.laune = s.chance ? 0 : klemm(s.laune + d, s.story
 
 // --- Papier ---
 function neuesBlatt(g, o = {}) {
-  const s = g.s; let d; if (o.finale) { d = { nr: s.nr++, text: wahl(GOLDENE), gold: true, finale: true, ruf: null }; d.blatt = new Blatt({ ...d, mal: 5 }); } else if (o.junk) d = { junk: true, blatt: new Blatt({ plakat: wahl(PROSPEKTE) }) }; else if (o.gross) d = { nr: 96, text: LETZTE, gross: true, blatt: new Blatt({ nr: 96, text: LETZTE, gross: true }) };
+  const s = g.s; let d; if (o.finale) { d = { nr: s.nr++, text: wahl(GOLDENE), gold: true, finale: true, ruf: null }; d.blatt = new Blatt({ ...d, mal: 5 }); d.blatt.m.emissiveIntensity = 1.3; } else if (o.junk) d = { junk: true, blatt: new Blatt({ plakat: wahl(PROSPEKTE) }) }; else if (o.gross) d = { nr: 96, text: LETZTE, gross: true, blatt: new Blatt({ nr: 96, text: LETZTE, gross: true }) };
   else { const r = s.rueck.shift(); if (r) d = r; else { if (s.story && s.nr > 95) return null; if (!s.vorrat.length) s.vorrat = mische(THESEN.map((_, i) => i)); const i = s.vorrat.shift(), [text, zuruf] = THESEN[i], gold = !!o.gold; d = { nr: s.nr++, i, text, ruf: zuruf, gold }; } d.blatt = new Blatt(d); }
   const seite = -s.richt; Object.assign(d, { u: o.u ?? seite * zuf(3.4, 4), v: o.v ?? zuf(1.2, 2.9), n: zuf(.34, .55), vu: s.richt * zuf(1, 2), vv: 0, ph: zuf(0, 9), a: zuf(0, 6), b: zuf(0, 6), alter: 0, leben: s.genagelt < 2 || o.finale ? 60 : zuf(9, 13) - (o.junk ? 3 : 0), rx: 0, ry: 0, rz: zuf(-.4, .4), fest: false, krumm: false, tiefe: 0 }); s.b.st.add(d.blatt.mesh); s.luft.push(d); if (o.gold) g.sound('chime', { vol: .5 }); return d;
 }
@@ -171,10 +171,10 @@ function zurueck(g, b, stoss) { const s = g.s, p = b.p; if (p) { p.ding = null; 
 function verlieren(g, b) { const s = g.s; b.blatt.weg(); if (b.nagel) { b.nagel.removeFromParent(); b.nagel = null; } if (!b.junk && !b.gross && !b.finale) { const { nr, i, text, ruf, gold } = b; s.rueck.push({ nr, i, text, ruf, gold }); } }
 function papier(g, dt) {
   const s = g.s, W = s.wind;
-  for (let k = s.luft.length - 1; k >= 0; k--) { const b = s.luft[k], m = b.blatt.mesh, v = s.tempo * (b.finale ? .8 : b.gold ? 1.5 : b.gross ? .5 : 1) * (s.chance && !b.junk ? .7 : 1); b.alter += dt; b.ph += dt * v; if (b.sperr > 0) b.sperr -= dt;
+  for (let k = s.luft.length - 1; k >= 0; k--) { const b = s.luft[k], m = b.blatt.mesh, v = s.tempo * (b.finale ? .8 : b.gold ? 1.5 : b.gross ? .5 : 1) * (s.chance && !b.junk ? .7 : 1); b.alter += dt; b.ph += dt * v; if (b.sperr > 0) b.sperr -= dt; if (b.finale && random() < dt * 26) s.teil.neu(b.u + zuf(-.3, .3), b.v + zuf(-.35, .35), b.n + .05, zuf(-.4, .4), zuf(-.1, .7), zuf(0, .4), { c: random() < .5 ? '#ffe27a' : '#fff3b0', s: .035, l: .8, g: .6 });
     let zu, zv, f = 2.4; if (b.gross && (b.herab = (b.herab ?? 0) + dt) < 3.2) { zu = sin(b.herab * 1.7) * .5; zv = misch(4.6, 1.9, weich(klemm(b.herab / 3.2))); b.v = max(b.v, zv - .2); } else if (b.alter < b.leben && s.phase !== 'ende') { zu = sin(b.ph * .83 + b.a) * 1.55; zv = 1.62 + sin(b.ph * 1.21 + b.b) * .92; } else { zu = s.richt * 7; zv = 4.5; f = 1.6; }
     if (b.gold && !s.hand && b.alter < b.leben) { const dx = su(g, b.u, b.n) - s.cu, dy = sv(g, b.v, b.n) - s.cv, q = hypot(dx, dy); if (q < .8 && q > .01) { zu += dx / q * 1.1; zv += dy / q * .7; } }
-    b.vu += ((zu - b.u) * f - b.vu * 1.5 + W * 5 * (.6 + .4 * sin(b.ph * 3))) * dt * v; b.vv += ((zv - b.v) * f - b.vv * 1.6 + sin(b.ph * 4.4 + b.a) * 2.2) * dt * v; b.u += b.vu * dt; b.v += b.vv * dt; if (b.v < .35) { b.v = .35; b.vv = abs(b.vv) * .7; } b.n += ((b.gross ? .5 : .42) + sin(b.ph * 1.6) * .12 - b.n) * min(1, dt * 3);
+    b.vu += ((zu - b.u) * f - b.vu * 1.5 + W * 5 * (.6 + .4 * sin(b.ph * 3))) * dt * v; b.vv += ((zv - b.v) * f - b.vv * 1.6 + sin(b.ph * 4.4 + b.a) * 2.2) * dt * v; b.u += b.vu * dt; b.v += b.vv * dt; if (b.v < .35) { b.v = .35; b.vv = abs(b.vv) * .7; } b.n += ((b.gross ? .5 : .42) + klemm((abs(b.u) - 1.35) * .7, 0, .34) + sin(b.ph * 1.6) * .12 - b.n) * min(1, dt * 4); // am Steinrahmen weiter vorn, sonst schneidet er das Blatt an
     b.rz += (klemm(-b.vu * .22, -.75, .75) + sin(b.ph * 2.1) * .16 - b.rz) * min(1, dt * 5); b.rx = klemm(b.vv * .16, -.6, .6) + sin(b.ph * 2.7) * .16; b.ry = klemm(b.vu * .14, -.6, .6) + sin(b.ph * 1.9 + 1) * .2; m.position.set(b.u, b.v, b.n); m.rotation.set(b.rx, b.ry, b.rz); b.blatt.biegen('flug', b.ph, W);
     if (abs(b.u) > 5.4 || b.v > 4.9 && b.alter > b.leben) { s.luft.splice(k, 1); verlieren(g, b); continue; }
     const faengt = !s.hand && !s.ch && !s.schlag && !s.klebt && s.stun <= 0 && !(b.sperr > 0) && (s.phase === 'spiel' || s.phase === 'finale') && !(b.gross && b.herab < 1.6);
@@ -290,7 +290,7 @@ function tippe(g) {
 function menge(g, dt) {
   const s = g.s, z = s.hand ?? s.luft.find((b) => !b.junk); const [bu, bv, bn] = s.stun > 0 ? [s.hu, s.hv, .4] : s.finT != null ? [0, 1.42, .1] : s.schwan.st !== 'aus' ? [s.schwan.u, s.schwan.v, .8] : z ? [z.u, z.v, z.n] : [s.hu, s.hv, .3]; welt(s, bu, bv, bn, s.V); s.blick.lerp(s.V, min(1, dt * 6)); s.blickT = (s.blickT ?? 0) - dt; const neu = s.blickT <= 0; if (neu) s.blickT = .12;
   for (const L of s.leute) { L.t -= dt; if (L.geht) { const o = L.p.object3d; L.u += Math.sign(L.u) * dt * L.geht; L.n += dt * .5; const v = welt(s, L.u, 0, L.n, s.V); v.y = g.world.height(v.x, v.z); o.position.copy(v); o.rotation.y += Math.atan2(sin(L.zielG - o.rotation.y), cos(L.zielG - o.rotation.y)) * min(1, dt * 5); L.p.update(dt); continue; }
-    if (s.phase === 'spiel') { const o = L.p.object3d.rotation, z = L.gier + (s.chance ? (L.u < 0 ? 1 : -1) * (1.9 + L.i % 3 * .3) : 0), d = Math.atan2(sin(z - o.y), cos(z - o.y)); if (abs(d) > .01) o.y += d * min(1, dt * (s.chance ? 2.2 : 7)); if (s.chance) { L.p.update(dt); continue; } }
+    if (s.phase === 'spiel' || s.art === 'zeit') { const o = L.p.object3d.rotation, z = L.gier + (s.chance ? (L.u < 0 ? 1 : -1) * (1.9 + L.i % 3 * .3) : 0), d = Math.atan2(sin(z - o.y), cos(z - o.y)); if (abs(d) > .01) o.y += d * min(1, dt * (s.chance ? 2.2 : 7)); if (s.chance) { L.p.update(dt); continue; } }
     if (L.warte > 0) { L.warte -= dt; if (L.warte <= 0) { L.p.play?.(L.was, { once: true, speed: L.tempo ?? 1 }); L.t = 1.3; L.was = null; } } else if (L.t <= 0 && s.phase !== 'ende') { L.t = zuf(2, 4.5); const m = mal(s), a = s.laune < .3 ? (L.p.face?.('muede', 4), 'idle') : m >= 3 ? wahl(['cheer', 'dance', 'clap']) : m >= 2 ? wahl(['clap', 'idle', 'talk']) : wahl(['idle', 'talk', 'idle', 'point']); L.p.play?.(a); }
     if (neu) L.p.lookAt?.(s.phase !== 'ende' && s.laune < .25 && L.i % 2 ? null : s.blick); L.p.update(dt); }
 }

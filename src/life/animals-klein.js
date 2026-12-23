@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Tier } from './animals-rig.js';
+import { edition } from '../core/edition.js';
 const { sin, cos, PI, random, hypot, atan2, exp, min, max } = Math, TAU = PI * 2, zuf = (a, b) => a + random() * (b - a), D = new THREE.Object3D(), C = new THREE.Color();
 const FALTER = ['#f3e36a', '#f7f4ea', '#e0762c', '#6f9fe0', '#a8472c', '#f3e36a'];
 /** flache Form links und rechts aus Umrisspunkten [x, z], Farbe je Punkt */
@@ -19,7 +20,7 @@ export class Kleine {
   #beet(s) { this.B = this.B.filter((b) => hypot(b.x - s.x, b.z - s.z) < 60); for (let i = 0; i < 5 && this.B.length < 18; i++) { const a = random() * TAU, d = zuf(7, 48), x = s.x + cos(a) * d, z = s.z + sin(a) * d, c = this.U.world.classAt(x, z); if (![0, 3, 10, 13].includes(c) || this.U.world.roads.nearest(x, z, 5) || this.U.world.collideCircle(x, z, .5, this.U.world.height(x, z), 1, 0).hit) continue; this.B.push({ x, z, y: this.U.world.height(x, z), c: ['#f4f1e6', '#e9d24a', '#8f7bd0', '#d9688a', '#5f8fe0'][random() * 5 | 0], s: zuf(.9, 1.5), r: random() * 6 }); } this.B.forEach((b, i) => { D.position.set(b.x, b.y - .02, b.z); D.rotation.set(0, b.r, 0); D.scale.setScalar(b.s); D.updateMatrix(); this.blumen.setMatrixAt(i, D.matrix); this.blumen.setColorAt(i, C.set(b.c)); }); this.blumen.count = this.B.length; this.blumen.visible = this.B.length > 0; this.blumen.instanceMatrix.needsUpdate = true; if (this.blumen.instanceColor) this.blumen.instanceColor.needsUpdate = true; }
   update(dt, cam) {
     const U = this.U, s = U.s; this.t += dt; this.falter.z.value = this.maus.z.value = this.t; if ((this.beetT = (this.beetT ?? 0) - dt) < 0) { this.beetT = .7; if (s.v < 30) this.#beet(s); }
-    this.#falter(dt, U.nacht < .35 && !['rain', 'storm', 'snow'].includes(U.wetter) && this.B.length > 0); this.#fledermaus(dt, U.nacht > .45 && U.wetter !== 'storm' && s.v < 30); this.#fisch(dt); this.#kranich(dt);
+    const wi = edition.winter; this.#falter(dt, !wi && U.nacht < .35 && !['rain', 'storm', 'snow'].includes(U.wetter) && this.B.length > 0); this.#fledermaus(dt, !wi && U.nacht > .45 && U.wetter !== 'storm' && s.v < 30); this.#fisch(dt); this.#kranich(dt);
   }
   #falter(dt, an) {
     const m = this.falter.m; if (!an) { m.visible = false; return; } let n = 0; const s = this.U.s;
@@ -42,10 +43,10 @@ export class Kleine {
     for (let i = this.fische.length - 1; i >= 0; i--) { const f = this.fische[i], t = f.t; f.vy -= 9.8 * dt; t.x += f.vx * dt; t.y += f.vy * dt; t.zz += f.vz * dt; t.pitch = atan2(f.vy, 1.4); t.v = 1; t.schritt(dt); if (f.vy < 0 && t.y < f.y - .05) { U.fx.platsch(t.x, f.y, t.zz, .9); U.laut('tier_platsch', t.x, f.y, t.zz, .55, 1, .1, 60); this.fische.splice(i, 1); } else this.herden('fisch').dazu(t); }
   }
   /** Kranichkeil quer über den Spieler; auch von außen: kraniche() */
-  kraniche() { const s = this.U.s, a = random() * TAU, n = 9 + (random() * 3 | 0) * 2, y = this.U.world.height(s.x, s.z) + zuf(38, 54), v = 13.5, dx = -sin(a), dz = -cos(a), q = zuf(-30, 30); this.zug = { a, v, t: 0, l: Array.from({ length: n }, (_, i) => { const t = new Tier('kranich', { scale: zuf(1.4, 1.6) }), k = Math.ceil(i / 2), se = i % 2 ? 1 : -1; t.lage = 'luft'; t.heading = a; t.v = v; t.x = s.x - dx * (270 + k * 3.6) + (dz * se * k * 3.1) + dz * q; t.zz = s.z - dz * (270 + k * 3.6) - (dx * se * k * 3.1) - dx * q; t.y = y + zuf(-.4, .4); t.schlag = k * .7; t.steig = 1; return { t, ph: random() * 9 }; }) }; }
+  kraniche() { const s = this.U.s, a = random() * TAU, n = 9 + (random() * 3 | 0) * 2, y = this.U.world.height(s.x, s.z) + zuf(38, 54), v = 13.5, dx = -sin(a), dz = -cos(a), q = zuf(-30, 30); this.zug = { a, v, t: 0, l: Array.from({ length: n }, (_, i) => { const t = new Tier(edition.winter ? 'gans' : 'kranich', { scale: zuf(1.4, 1.6) }), k = Math.ceil(i / 2), se = i % 2 ? 1 : -1; t.lage = 'luft'; t.heading = a; t.v = v; t.x = s.x - dx * (270 + k * 3.6) + (dz * se * k * 3.1) + dz * q; t.zz = s.z - dz * (270 + k * 3.6) - (dx * se * k * 3.1) - dx * q; t.y = y + zuf(-.4, .4); t.schlag = k * .7; t.steig = 1; return { t, ph: random() * 9 }; }) }; }
   #kranich(dt) {
     const U = this.U; if (!this.zug) { if ((this.zugIn -= dt) < 0) { this.zugIn = zuf(170, 420); if (U.nacht < .8 && U.wetter !== 'storm' && U.wetter !== 'fog') this.kraniche(); } return; }
-    const z = this.zug; z.t += dt; if (z.t > 52) { this.zug = null; return; } if ((z.ruf = (z.ruf ?? 4) - dt) < 0) { z.ruf = zuf(1.2, 3.4); const t = z.l[random() * z.l.length | 0].t; U.laut('tier_trompete', t.x, t.y, t.zz, .8, zuf(.9, 1.1), .3, 260); }
-    const H = this.herden('kranich'); for (const { t, ph } of z.l) { t.x -= sin(z.a) * z.v * dt; t.zz -= cos(z.a) * z.v * dt; t.y += sin(z.t * .7 + ph) * dt * .35; t.steig = sin(z.t * .35 + ph * .3) > .3 ? 0 : 1; t.schritt(dt); H.dazu(t); }
+    const z = this.zug; z.t += dt; if (z.t > 52) { this.zug = null; return; } if ((z.ruf = (z.ruf ?? 4) - dt) < 0) { z.ruf = zuf(1.2, 3.4); const t = z.l[random() * z.l.length | 0].t; U.laut(t.id === 'gans' ? 'honk' : 'tier_trompete', t.x, t.y, t.zz, .8, zuf(.9, 1.1), .3, 260); }
+    const H = this.herden(z.l[0].t.id); for (const { t, ph } of z.l) { t.x -= sin(z.a) * z.v * dt; t.zz -= cos(z.a) * z.v * dt; t.y += sin(z.t * .7 + ph) * dt * .35; t.steig = sin(z.t * .35 + ph * .3) > .3 ? 0 : 1; t.schritt(dt); H.dazu(t); }
   }
 }

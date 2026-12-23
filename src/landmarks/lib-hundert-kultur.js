@@ -92,7 +92,7 @@ function plakate(g, w, h) {
 export const phoenix = { id: 'phoenix_theater', name: { de: 'Phönix Theaterwelt' }, x: 543, z: -672, radius: 30, build(ctx) {
   const b = new Bau(ctx, { x: 552, z: -668, rot: .0388, seed: 62 }), g0 = 9.3, F = 10.15, OR = '#d68a4b', WS = '#f3eee2', RA = '#3a2f2a', HO = '#7b4d2c', WE = '#eceae3'; b.atlas(1024, 1024);
   // Das Eckhaus am Parkplatz (40346) ist längst abgerissen, steht aber noch in den Hausdaten
-  ersetze(ctx, [[552, -661], [550, -673], [531, -673], [530, -694], [545, -690], [561, -673], [541, -680], [534, -648]], true); ersetze(ctx, [[540.4, -686.6]], true);
+  ersetze(ctx, [[552, -661], [550, -673], [531, -673], [530, -694], [545, -690], [561, -673], [541, -680], [534, -648], [536, -658], [561.4, -680.5], [562, -657]], true); ersetze(ctx, [[540.4, -686.6]], true);
 
   // --- Vorderhaus an der Gartenseite: zwei Geschosse, weiße Fensterrahmungen, zwei Erker ---
   const x0 = -11.48, x1 = 13.03, zf = 10.61, zh = 1.7, T = 18.4, L = x1 - x0, fe = (s, y, w, h, o = {}) => ({ s, y, w, h, tief: .2, m: [2, 2], rahmen: RA, leibung: WS, ...o }), unten = [1.9, 7.4, 10.2, 13], oben = [1.9, 9.6, 12.3, 15];

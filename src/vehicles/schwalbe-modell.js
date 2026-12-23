@@ -11,7 +11,7 @@
 //
 // Einzeln stellen: lenke(w, + links) rollen(vorn, hinten) federn(vorn, hinten in m, + eingefedert) tacho(kmh) setKm(km) kick(0..1) staender(0..1, 1 = hochgeklappt)
 //   schalten(-1..1) hebel(bremse, kupplung 0..1) fussbremse(0..1) traegerAuf(0..1) schwingen(dt, wind) lichter({vorn, hinten, links, rechts})
-//   setColor(lack, sitzbank?) setZubehoer(name, an): korb, windschild, fuchsschwanz, fahne, kennzeichen (von Haus aus dran)
+//   setColor(lack, sitzbank?) setZubehoer(name | {name: an, …}, an): korb, windschild, fuchsschwanz, fahne, kennzeichen (von Haus aus dran), im Winter lichterkette, geweih, geschenke (KETTE.value = Helligkeit, Zeit der Lämpchen)
 //   stufe(0 nah | 1 still | 2 fern | 3 nichts)   dispose()
 //   m.teile.<name>: Knochen (siehe NAMEN)   m.haken.<name>: Punkte zum Anhängen (THREE.Object3D): traeger, korb, lenker, sozius, fahrer, auspuff
 import * as THREE from 'three';
@@ -23,8 +23,8 @@ const { sin, cos, abs, min, max, sign, hypot } = Math, V = (x, y, z) => new THRE
 const R = .273, HB = .615, KOPF = [0, .8, -.278], RAKE = .48, HOCH = .62; // Rad, halber Radstand, Punkt der Lenkachse, Neigung, Klappwinkel des Trägers
 /** Zahlen für die Fahrphysik und den Fahrer (Meter, Bogenmaß; [x, y, z] im Modellraum) */
 export const MASSE = {
-  wb: HB * 2, rR: R, rF: R, dims: { l: 1.8, w: .72, h: 1.16 }, lenk: [KOPF, RAKE], griff: [.262, 1.045, -.14], raste: [.19, .255, -.09], sitz: .868, sz: .3, sozius: [0, .874, .57], sozRaste: [.19, .29, .47],
-  traeger: [0, .735, .93], traegerZu: [0, .65, .93], korb: [0, .775, .945], auspuff: [.166, .232, .92], lampe: [.843, -.475, .52, 1.0], fuss: [0, .19, .115], auge: [0, 1.48, .54], kick: [-.19, .385, .285], federweg: [.07, .075],
+  wb: HB * 2, rR: R, rF: R, dims: { l: 1.8, w: .72, h: 1.16 }, lenk: [KOPF, RAKE], griff: [.262, 1.045, -.14], raste: [.19, .255, .02], sitz: .868, sz: .3, sozius: [0, .874, .57], sozRaste: [.19, .29, .47],
+  traeger: [0, .735, .93], traegerZu: [0, .65, .93], korb: [0, .775, .945], paeckchen: [0, 1.02, .93], auspuff: [.166, .232, .92], lampe: [.843, -.475, .52, 1.0], fuss: [0, .19, .115], auge: [0, 1.48, .54], kick: [-.19, .385, .285], federweg: [.07, .075],
 };
 /** Die acht Farben: Lack, Sitzbank, matt */
 export const FARBEN = [
@@ -104,7 +104,7 @@ const lampe = (t, k = 1) => { const a = PI / 2 - PI * t, c = cos(a), s = sin(a),
 const maske = (t, r) => { const a = lampe(t), b = MASKE(t), o = glatt(.12, .3, t) * (1 - glatt(.8, 1, t)); return [a[0] + (b[0] - a[0]) * r ** misch(1.1, 1.9, o), a[1] + (b[1] - a[1]) * r ** misch(1.9, 1.25, o), a[2] + (b[2] - a[2]) * r ** misch(.95, .82, o)]; };
 /** Deckfläche der Maske oben: Höhe bei z */
 const deck = (z) => { const r = klemm((z - LZ) / (-.243 - LZ), 0, 1) ** (1 / .95); return LY + .088 + (.925 - LY - .088) * r ** 1.9; };
-const TACHO = { p: [.043, deck(-.388) + .02, -.388], a: .42, r: .043 }, ZUEND = { p: [-.052, deck(-.37) + .002, -.37], r: .025 };
+const TACHO = { p: [.043, deck(-.388) + .036, -.384], a: .74, r: .043 }, ZUEND = { p: [-.052, deck(-.37) + .002, -.37], r: .025 };
 
 const CHROM = '#e2e5e8', ALU = '#aeb3b6', GUMMI = '#1a1b1d', SCHWARZ = '#26282b', GUSS = '#8b8f92', CREME = '#ece5d2', ORANGE = '#f26a04', KEDER = '#e4dfcf', INNEN = '#5a5a58';
 const chrom = (b, r = .1) => b.mat(CHROM, r, .92), alu = (b) => b.mat(ALU, .38, .6), gummi = (b) => b.mat(GUMMI, .88), dunkel = (b) => b.mat(SCHWARZ, .42, .25), lackiert = (b, c = '#ffffff', r = .24) => b.mat(c, r, .04, 0, 1);
@@ -144,7 +144,7 @@ function baueLack(lod, zu) {
     lackiert(b); haut(b, G, { zu: true }); if (f) { b.mat('#33342f', .95); haut(b, G.slice(3).map((r) => r.map(([x, y, z]) => [x * .985, y - .004, z + .005])), { zu: true, hin: [0, -.3, 1] }); }
     b.mat('#d6d5cd', .2, .45); haut(b, f ? [L(1.02, .006), L(1.045, -.008), L(1.0, -.016), L(.88, .002)] : [L(1.03, .004), L(.88, -.012)], { zu: true, hin: [0, 0, -1] }); if (f) { b.mat('#8d9091', .25, .8); haut(b, [L(.885, .0015), L(.6, .004)], { zu: true, hin: [0, 0, -1] }); }
     // gewölbtes Streuglas: dunkler Rand, helle Mitte wie ein Spiegel dahinter
-    const g = (P, c, r, k = 0) => { b.mat(c, r, k, 1); topf(b, [0, LY, LZ], [0, -.03, -1], P, 18, { hin: [0, 0, -1] }); }; if (f) { chrom(b); topf(b, [0, LY, LZ], [0, -.03, -1], [[-.004, .0835], [.006, .0825], [.007, .076]], 20, { hin: [0, 0, -1] }); g([[.004, .0775], [.0125, .064], [.0185, .04], [.0215, .018], [.0222, .0004]], '#e3eaec', .05, .46); } else g([[-.012, .08], [.014, .001]], '#e8e4d6', .1); }
+    const g = (P, c, r, k = 0) => { b.mat(c, r, k, 1); topf(b, [0, LY, LZ], [0, -.03, -1], P, 18, { hin: [0, 0, -1] }); }; if (f) { chrom(b); topf(b, [0, LY, LZ], [0, -.03, -1], [[-.004, .0835], [.006, .0825], [.007, .076]], 20, { hin: [0, 0, -1] }); g([[.004, .0775], [.0125, .064], [.0185, .04], [.0215, .018], [.0222, .0004]].map(([h, r]) => [.004 + (h - .004) * .62, r]), '#dfe4e2', .2, .06); b.mat('#cfd6d5', .26, .05, 1); for (let i = -5; i <= 5; i++) { const x = i * .0125, h = Math.sqrt(max(0, .0715 ** 2 - x * x)); b.kasten(.0022, h * 1.5, .003, x, LY, LZ - .0085 - .0072 * (1 - (x / .0775) ** 2), { f: 0 }); } } /* Glas statt Chromkugel: flacher, matter, mit senkrechten Streurippen */ else g([[-.012, .08], [.014, .001]], '#e8e4d6', .1); }
   if (f) {
     b.mat(KEDER, .5); b.beide(() => zug(b, [.14, .2, .27, .37, .49, .6, .7, .755].map((t) => { const p = MASKE(t); return [p[0] + .002, p[1], p[2] - .001]; }), .0048, 2, 3));
     chrom(b); b.beide(() => { for (const t of [.29, .74]) { const p = maske(t, .96); topf(b, p, [.75, .1, -.65], [[0, .0085], [.0045, .006], [.005, .001]], 7); } });
@@ -190,10 +190,11 @@ function baueLack(lod, zu) {
   b.bone(K.schwingeHinten); if (f) { b.beide(() => { dunkel(b).stab([.066, .25, .25], [.068, R, HB], .0145, .013, 6); chrom(b).stab([.086, .315, .592], [.088, .45, .572], .0125, .0125, 7); dunkel(b).kasten(.02, .05, .035, .082, .29, HB - .015, { f: 0 }); }); b.mat('#6a6f73', .45, .6).welle(.0115, .19, 0, R, HB, 6); b.mat('#2f3134', .55).kasten(.022, .062, .34, -.062, .268, .43, { rx: -.03, f: .009 }).welle(.062, .02, -.062, R, HB, 14); }
   rad(b.bone(K.hinterrad), HB, true);
   // ---- Gepäckträger: zusammengeklappt schräg am Heck, mit Korb waagerecht
-  { const alt = b.mx; b.bone(K.traeger); if (!zu.korb) b.mx = klapp(HOCH); chrom(b);
+  if (f) { chrom(b); b.beide(() => { b.stab([.062, .729, .802], [.058, .672, .762], .0055, .0055, 5).stab([.0605, .7, .86], [.052, .6, .815], .005, .005, 5).kasten(.017, .03, .006, .058, .672, .757, { rx: -.5, f: 0 }); }); } // Halter: Scharnier und Stütze am Heck
+  { const alt = b.mx; b.bone(K.traeger); if (!zu.korb && !zu.geschenke) b.mx = klapp(HOCH); chrom(b);
     if (f) { zug(b, spiegeln([[.062, .728, .8], [.063, .728, .92], [.063, .728, 1.03], [.056, .735, 1.062], [.036, .742, 1.075], [0, .743, 1.078]]), .0062, 1, 5); for (const [y, z] of [[.729, .812], [.728, .93], [.728, 1.02]]) b.stab([-.062, y, z], [.062, y, z], .0055, .0055, 4); gummi(b); for (const x of [-.03, 0, .03]) b.kasten(.012, .009, .2, x, .733, .915, { f: 0 }); chrom(b).beide(() => b.kasten(.02, .02, .018, .062, .726, .812, { f: 0 })); }
     else b.beide(() => b.stab([.062, .728, .8], [.062, .728, 1.07], .009)).stab([-.062, .728, 1.07], [.062, .728, 1.07], .009);
-    if (zu.korb) korb(b); b.mx = alt; b.bone(0); }
+    if (zu.korb) korb(b); if (zu.geschenke) geschenke(b); b.mx = alt; b.bone(0); }
   // ---- Lenkung (Knochen 1): Kotflügel, Gabel, Schwinge vorn
   b.bone(K.lenkung); lackiert(b); haut(b, schale(FENDER, W(17, 6), W(5, 2))); if (f) {
     lackiert(b, INNEN, .7); haut(b, schale((u) => { const r = FENDER(u); return [r[0] - .006, r[1] + (r[1] > -.5 ? -.005 : .001), r[2] + .002, r[3], r[4] - .005, r[5]]; }, 9, 2), { hin: [0, -1, -.8] });
@@ -218,6 +219,7 @@ function baueLack(lod, zu) {
   }
   if (f) { b.mat('#8e1410', .16); topf(b, [0, 1.0555, -.121], [0, 1, 0], [[0, .0125], [.009, .0118], [.0145, .0075], [.016, .0004]], 10); if (zu.windschild) { b.mx = null; b.mat('#dfe7e8', .25); { const H = reihe(11, (j) => scheibe(1 - (1 - j) ** 1.7, 1)); zug(b, [...H.slice(0, -1), scheibe(1, 0), ...H.slice(0, -1).reverse().map(([x, y, z]) => [-x, y, z])], .0036, 1, 4, true); } b.mx = new THREE.Matrix4().makeTranslation(...LENKER); chrom(b); b.beide(() => b.stab([.075, 1.035, -.15], [.1, 1.2, -.222], .0055, .0055, 5).kasten(.02, .024, .012, .1, 1.2, -.224, { f: 0 })); } }
   b.mx = null; rad(b.bone(K.vorderrad), -HB, false); b.bone(0);
+  if (zu.lichterkette) lichterkette(b); if (zu.geweih) geweih(b);
   // ---- Zubehör am Heck
   if (zu.fuchsschwanz) fuchs(b); if (zu.fahne) { chrom(b); topf(b, [-.095, .69, .79], [0, 1, .06], [[0, .012], [.02, .011], [.05, .005], [.052, .001]], 8); b.bone(K.rute); b.mat('#d9dcda', .5).stab([-.095, .72, .792], [-.095, 1.5, .84], .0036, .0022, 4); b.mat('#e03a26', .4).kugel(.0085, -.095, 1.503, .84, 1, 1, 1, 7); b.bone(0); }
   return b.geo();
@@ -230,6 +232,24 @@ function korb(b) {
   const f = !b.lod, n = f ? 28 : 8, z = .945, P = (k, y, d = 0, w = 0) => Array.from({ length: n }, (_, i) => { const a = i / n * 2 * PI, e = 2 / 4, c = cos(a), s = sin(a), r = 1 + (w ? (i % 2 ? w : -w) : 0); return [sign(c) * abs(c) ** e * (.125 + .035 * k + d) * r, y, z + sign(s) * abs(s) ** e * (.105 + .03 * k + d) * r]; });
   b.mat('#b58a50', .92); const Y = f ? [0, .2, .4, .6, .8, 1] : [0, 1]; if (f) for (let i = 0; i < 5; i++) { b.mat(i % 2 ? '#a57840' : '#bf955a', .92); haut(b, [P(Y[i], .742 + Y[i] * .17, .001, i % 2 ? .014 : -.014), P(Y[i + 1], .742 + Y[i + 1] * .17, -.001, i % 2 ? .014 : -.014)], { zu: true }); } else koerper(b, Y.map((k) => P(k, .742 + k * .17)), { offen: true }); b.mat('#7d5a32', .95); haut(b, Y.map((k) => P(k, .744 + k * .168, -.006)), { zu: true, hin: [0, 1, 0] }); koerper(b, [P(-.1, .74), P(-.1, .746)]);
   if (f) { b.mat('#9b7340', .9); for (const k of [.02, .5, 1.02]) b.rohr(P(k, .742 + min(1, k) * .17, .003).filter((_, i) => i % 2 === 0), k > 1 ? .0085 : .006, 48, 5, true); b.beide(() => b.rohr([[.158, .905, .985], [.162, .945, .965], [.162, .952, .945], [.162, .945, .925], [.158, .905, .905]], .006, 12, 5)); }
+}
+// ---- Weihnachtsschmuck. Lichtkanal 5,00 bis 5,99: Lämpchen, die Nachkommastellen sind ihre Phase
+/** bunte Lichterkette um das Beinschild und unter der Sitzbank entlang bis ans Heck */
+function lichterkette(b) {
+  const f = !b.lod, F = ['#ffcb70', '#ff4a30', '#ffcb70', '#5fd07a', '#ffcb70', '#58aaff'], birne = (p, i) => b.mat(F[i % 6], .25, 0, 5 + (i * .37) % .98).kugel(f ? .0125 : .022, ...p, 1, 1.25, 1, 6), draht = (P) => { if (f) b.mat('#1f3a28', .8), zug(b, P, .0028, 1, 3); }; b.bone(0);
+  const S = f ? [.24, .33, .42, .51, .6, .69, .775, .845, .893] : [.3, .6, .86]; b.beide((s) => { const P = S.map((y) => { const [x, , z] = schildPunkt(y, 0); return [x + .004, y, z - .015]; }); draht([...P, [.06, .917, -.19]]); P.forEach((p, i) => birne(p, i * 2 + (s > 0 ? 0 : 3))); });
+  const K = flanke(HAUBE), Z = f ? [.27, .35, .43, .51, .59, .67, .745, .81] : [.35, .6, .8]; b.beide((s) => { const P = Z.map((z, i) => { const y = (z > .7 ? .66 - (z - .7) * .5 : .7) - (i % 2) * .018, [x, n] = K(y, z); return [x + n.x * .012, y, z + n.z * .012]; }); draht(P); P.forEach((p, i) => birne(p, i * 2 + (s > 0 ? 1 : 4))); });
+}
+/** Filzgeweih am Lenker, rote Nase auf der Hupe */
+function geweih(b) {
+  const T = (P, r) => { b.mat('#8b5a32', .95); if (b.lod) for (let i = 1; i < P.length; i += 2) b.stab(P[i - 1], P[min(P.length - 1, i + 1)], r, r * .7); else for (let i = 1; i < P.length; i++) b.stab(P[i - 1], P[i], r * (1.1 - i * .16), r * (.94 - i * .16), 7).kugel(r * (.94 - i * .16), ...P[i], 1, 1, 1, 7); }; b.bone(K.lenkung);
+  b.beide(() => { T([[.062, 1.02, -.212], [.085, 1.1, -.222], [.135, 1.18, -.225], [.165, 1.27, -.205], [.158, 1.345, -.185]], .0155); T([[.092, 1.115, -.223], [.055, 1.175, -.238], [.05, 1.245, -.236]], .0115); T([[.142, 1.195, -.224], [.205, 1.235, -.232], [.222, 1.3, -.226]], .0115); b.mat('#c3202a', .6).kugel(.02, .064, 1.035, -.228, 1.3, .8, 1, 7); });
+  b.mat('#e8261c', .35, 0, 5).kugel(.043, 0, .714, -.462, 1, 1, .9, b.lod ? 6 : 14); b.bone(0);
+}
+/** drei Päckchen auf dem Träger (oder im Korb), mit Schleifen */
+function geschenke(b) {
+  const paket = (x, y, z, w, h, d, ry, c, k) => { const alt = b.mx; b.mx = (alt ?? new THREE.Matrix4()).clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)).multiply(new THREE.Matrix4().makeRotationY(ry)); b.mat(c, .55).kasten(w, h, d, 0, h / 2, 0, { f: .006 }); b.mat(k, .35, .15).kasten(w * .13, h + .004, d + .004, 0, h / 2, 0, { f: 0 }).kasten(w + .004, h + .004, d * .15, 0, h / 2, 0, { f: 0 }); if (!b.lod) for (const s of [1, -1]) b.kugel(w * .13, s * w * .12, h + w * .06, 0, 1.25, .55, .6, 8); b.mx = alt; };
+  paket(0, .748, .93, .235, .145, .2, .06, '#b3202a', '#dcb451'); paket(-.035, .893, .925, .155, .122, .15, .42, '#2c5e48', '#efe6d2'); paket(.077, .893, .95, .088, .088, .09, -.3, '#ece2ca', '#b3202a');
 }
 /** Fuchsschwanz an einer kurzen Federrute, drei Knochen */
 const FUCHS = { p: [.215, 1.04, .9], l: .12 };
@@ -288,21 +308,24 @@ function baueGlas() {
 
 // ---------------------------------------------------------------- Material
 const SPIEGEL = `float um = atan(rW.x, rW.z), zeile = .055 + .03 * sin(um * 9.) * sin(um * 23. + 1.3), chrom = smoothstep(.3, .7, vM.y); vec3 himmel = mix(uHor * 1.1, uSky, smoothstep(0., .62, rW.y)), boden = mix(uHor * .5, uGnd * .85, min(1., -rW.y * 3.)), env = mix(boden, himmel, smoothstep(-.3 * (1. - chrom) - .012, .22 * (1. - chrom) + .012, rW.y)); env = mix(env, uGnd * .34, chrom * smoothstep(-.03, .0, rW.y) * (1. - smoothstep(zeile, zeile + .035, rW.y))); env *= uEnv * mix(.3 + .7 * smoothstep(.04, .5, rW.y), 1., chrom);`;
+/** Lichterkette aller Schwalben: Helligkeit, Zeit (setzt weihnachtsstadt-schwalbe.js) */
+export const KETTE = { value: new THREE.Vector2(1.6, 0) };
 /** Lack aus bikes.js, dazu matte Farben und ein Horizont, der sich im Chrom spiegelt; im Lack stehen auf Augenhöhe Häuser statt Himmel */
 function schwalbenlack(f) {
-  const m = lack(f.lack, f.sitz), alt = m.onBeforeCompile; m.userData.u.uMatt = { value: f.matt ? .58 : 0 };
-  m.onBeforeCompile = function (sh, r) { alt.call(this, sh, r); sh.fragmentShader = sh.fragmentShader.replace('uniform float uEnv;', 'uniform float uEnv, uMatt;').replace('float roughnessFactor = vM.x;', 'float rauh = abs(vM.w - 1.) < .5 ? max(vM.x, uMatt) : vM.x; float roughnessFactor = rauh;').replace('smoothstep(.62, .2, vM.x)', 'smoothstep(.62, .2, rauh)').replace(/vec3 env = \(rW\.y > 0\.[^;]*;/, SPIEGEL); };
-  m.customProgramCacheKey = () => 'schwalbe1'; return m;
+  const m = lack(f.lack, f.sitz), alt = m.onBeforeCompile; m.userData.u.uMatt = { value: f.matt ? .58 : 0 }; m.userData.u.uKette = KETTE;
+  m.onBeforeCompile = function (sh, r) { alt.call(this, sh, r); sh.fragmentShader = sh.fragmentShader.replace('uniform float uEnv;', 'uniform float uEnv, uMatt;').replace('float roughnessFactor = vM.x;', 'float rauh = abs(vM.w - 1.) < .5 ? max(vM.x, uMatt) : vM.x; float roughnessFactor = rauh;').replace('smoothstep(.62, .2, vM.x)', 'smoothstep(.62, .2, rauh)').replace(/vec3 env = \(rW\.y > 0\.[^;]*;/, SPIEGEL)
+    .replace('uniform float uEnv, uMatt;', 'uniform float uEnv, uMatt; uniform vec2 uKette;').replace('vM.z < 3.5 ? uLicht.z : uLicht.w', 'vM.z < 3.5 ? uLicht.z : vM.z < 4.5 ? uLicht.w : uKette.x * (.68 + .32 * sin(uKette.y * 2.6 + fract(vM.z) * 50.))'); };
+  m.customProgramCacheKey = () => 'schwalbe2'; return m;
 }
 function schildmaterial(licht) {
-  const m = new THREE.MeshStandardMaterial({ map: blatt(), alphaTest: .45, roughness: .55, side: THREE.DoubleSide }); m.userData.u = { uLicht: { value: licht } };
+  const m = new THREE.MeshStandardMaterial({ map: blatt(), alphaTest: .45, roughness: .55, side: THREE.DoubleSide }); m.defines = { ...m.defines, BEWEGT: '' }; m.userData.u = { uLicht: { value: licht } };
   m.onBeforeCompile = function (sh) { Object.assign(sh.uniforms, this.userData.u); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aL; varying float vL;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvL = aL;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vL; uniform vec4 uLicht;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .86, .6) * vL * uLicht.x * .3;'); };
   m.customProgramCacheKey = () => 'schwalbe-schild'; return m;
 }
-let GLASMAT = null; const glasmat = () => GLASMAT ??= new THREE.MeshStandardMaterial({ color: '#cfe0e4', roughness: .06, metalness: 0, transparent: true, opacity: .2, side: THREE.DoubleSide, depthWrite: false });
+let GLASMAT = null; const glasmat = () => GLASMAT ??= Object.assign(new THREE.MeshStandardMaterial({ color: '#cfe0e4', roughness: .06, metalness: 0, transparent: true, opacity: .2, side: THREE.DoubleSide, depthWrite: false }), { defines: { STANDARD: '', BEWEGT: '' } });
 
 // ---------------------------------------------------------------- Zwischenspeicher: gleiche Ausstattung = gleiche Geometrie
-const GEO = new Map(), ZUB = ['korb', 'windschild', 'fuchsschwanz', 'fahne', 'kennzeichen'], hol = (art, zu, fn) => { const k = art + ZUB.map((z) => zu[z] ? 1 : 0).join(''); if (!GEO.has(k)) GEO.set(k, fn()); return GEO.get(k); };
+const GEO = new Map(), ZUB = ['korb', 'windschild', 'fuchsschwanz', 'fahne', 'kennzeichen', 'lichterkette', 'geweih', 'geschenke'], hol = (art, zu, fn) => { const k = art + ZUB.map((z) => zu[z] ? 1 : 0).join(''); if (!GEO.has(k)) GEO.set(k, fn()); return GEO.get(k); };
 /** nur die Geometrie (Lack), z. B. für Vorschaubilder; passt zu lack() aus bikes.js */
 export const schwalbeGeo = (lod = 0, zubehoer = {}) => { const z = { kennzeichen: true, ...zubehoer }; return hol(lod ? 'fern' : 'nah', z, () => baueLack(lod ? 1 : 0, z)); };
 
@@ -322,14 +345,14 @@ export class SchwalbeModell {
     neu(K.handbremse, l, .19, 1.025, -.192); neu(K.kupplung, l, -.19, 1.025, -.192); neu(K.fussbremse, w, .128, .262, .04); this.knochen = Bn; this.teile = Object.fromEntries(NAMEN.map((n, i) => [n, Bn[i]]));
   }
   _glas() { if (this.zubehoer.windschild && !this.glas) { const g = hol('glas', {}, baueGlas), m = this.glas = new THREE.SkinnedMesh(g, glasmat()); m.bind(this.skelett, new THREE.Matrix4()); m.boundingSphere = this.haut.boundingSphere; m.renderOrder = 3; this.haut.add(m); this.still.add(this.stillGlas = new THREE.Mesh(g, glasmat())); } else if (!this.zubehoer.windschild && this.glas) { this.glas.removeFromParent(); this.stillGlas.removeFromParent(); this.glas = this.stillGlas = null; } }
-  _haken() { this.haken = {}; const T = this.teile, h = (n, par, p) => { const o = this.haken[n] ??= new THREE.Object3D(); o.name = 'haken:' + n; this.object3d.updateWorldMatrix(true, true); par.add(o); o.position.copy(par.worldToLocal(this.object3d.localToWorld(A.set(...p)))); }; h('traeger', T.traeger, this.zubehoer.korb ? MASSE.traeger : MASSE.traegerZu); h('korb', T.traeger, MASSE.korb); h('lenker', T.lenkung, [0, 1.02, -.21]); h('fahrer', T.wurzel, [0, MASSE.sitz, MASSE.sz]); h('sozius', T.wurzel, MASSE.sozius); h('auspuff', T.wurzel, MASSE.auspuff); }
+  _haken() { this.haken = {}; const T = this.teile, h = (n, par, p) => { const o = this.haken[n] ??= new THREE.Object3D(); o.name = 'haken:' + n; this.object3d.updateWorldMatrix(true, true); par.add(o); o.position.copy(par.worldToLocal(this.object3d.localToWorld(A.set(...p)))); }; h('traeger', T.traeger, this.zubehoer.geschenke ? MASSE.paeckchen : this.zubehoer.korb ? MASSE.traeger : MASSE.traegerZu); h('korb', T.traeger, MASSE.korb); h('lenker', T.lenkung, [0, 1.02, -.21]); h('fahrer', T.wurzel, [0, MASSE.sitz, MASSE.sz]); h('sozius', T.wurzel, MASSE.sozius); h('auspuff', T.wurzel, MASSE.auspuff); }
   /** an ein Zweirad aus bikes.js hängen: dessen stufen(), bild() und Licht laufen dann über dieses Modell */
   anbauen(v) { v.lack?.dispose?.(); v.mo = this; v.haut = this.haut; v.still_ = this.still; v.fern = this.fern; v.bn = this.knochen; v.lack = this.lack; v.licht = this.licht; v.object3d.add(this.object3d); v.lampe = MASSE.lampe; v.stufe = -1; this.haut.visible = this.still.visible = this.fern.visible = false; return this; }
   stufe(n) { this.fern.visible = n === 2 || !!this.lod && n < 3; if (this.lod) return this; this.haut.visible = n === 0; this.still.visible = n === 1; return this; }
 
   // --- Farbe und Zubehör
   setColor(a, b) { const f = this.farbe = farbeVon(b ? [a, b] : a), u = this.lack.userData.u; u.uLack.value.set(f.lack); u.uLack2.value.set(f.sitz); u.uMatt.value = f.matt ? .58 : 0; return this; }
-  setZubehoer(name, an = true) { const z = this.zubehoer; if (!!z[name] === !!an) return this; z[name] = !!an; this.fern.geometry = schwalbeGeo(1, z); if (this.lod) return this; const s = hol('schild', z, () => baueSchilder(z)); this.haut.geometry = this.still.geometry = schwalbeGeo(0, z); this.schilder.geometry = this.stillSchilder.geometry = s; this._glas(); this.traegerAuf(z.korb ? 0 : this.auf); this._haken(); this.kette = null; return this; }
+  setZubehoer(name, an = true) { const z = this.zubehoer, N = typeof name === 'string' ? { [name]: an } : name ?? {}; let neu = false; for (const k in N) if (!!z[k] !== !!N[k]) { z[k] = !!N[k]; neu = true; } if (!neu) return this; this.fern.geometry = schwalbeGeo(1, z); if (this.lod) return this; const s = hol('schild', z, () => baueSchilder(z)); this.haut.geometry = this.still.geometry = schwalbeGeo(0, z); this.schilder.geometry = this.stillSchilder.geometry = s; this._glas(); this.traegerAuf(z.korb || z.geschenke ? 0 : this.auf); this._haken(); this.kette = null; return this; }
 
   // --- Bewegliches
   lenke(w) { const b = this.teile.lenkung; b.rotation.set(b.r0, 0, 0); b.rotateY(w); return this; }
@@ -344,7 +367,7 @@ export class SchwalbeModell {
   hebel(bremse, kupplung) { this.teile.handbremse.rotation.y = -bremse * .2; this.teile.kupplung.rotation.y = kupplung * .2; return this; }
   fussbremse(k) { this.teile.fussbremse.rotation.x = k * .16; return this; }
   /** Gepäckträger hochklappen (Schwan, Paket); mit Korb ist er immer oben */
-  traegerAuf(k) { this.auf = k; this.teile.traeger.rotation.x = this.zubehoer.korb ? 0 : -HOCH * k; return this; }
+  traegerAuf(k) { this.auf = k; this.teile.traeger.rotation.x = this.zubehoer.korb || this.zubehoer.geschenke ? 0 : -HOCH * k; return this; }
   lichter({ vorn, hinten, links, rechts }) { const L = this.licht; if (vorn != null) L.x = vorn; if (hinten != null) L.y = hinten; if (links != null) L.z = links; if (rechts != null) L.w = rechts; return this; }
 
   /** ein Bild für das Fahrzeug v mit den geglätteten Werten r (Schwalbe aus schwalbe.js) */

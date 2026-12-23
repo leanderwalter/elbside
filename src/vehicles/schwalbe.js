@@ -5,7 +5,7 @@
 //   v.starten(sofort)            Kickstart (0,6 s); sofort = Motor läuft schon („Freie Stadt“). v.motorAn
 //   v.pillion(person | null)     Sozius auf- und absteigen lassen (die Figur gehört dem Rufer, v.sozius)
 //   v.setTuning(0..3)            Serie 80, dann 88, 97, 110 km/h
-//   v.setZubehoer(name, an)      'korb' | 'windschild' | 'fuchsschwanz' | 'fahne'; v.zubehoer
+//   v.setZubehoer(name, an)      'korb' | 'windschild' | 'fuchsschwanz' | 'fahne' | 'lichterkette' | 'geweih' | 'geschenke'; auch {name: an, …}; v.zubehoer
 //   v.setColor(hex | [hex, hex]) Lack (und Zweitfarbe)
 //   v.km                         Kilometerstand (setzbar)
 //   v.cam                        {dist, height, look, fov, firstPerson: {pos, look}} für die Kamera (lokal, Meter, Bogenmaß, Grad)
@@ -89,7 +89,7 @@ const HILFE = { de: 'Schwalbe: W Gas, S Bremse, Leertaste querstellen, Shift duc
 export class Schwalbe extends Zweirad {
   constructor(ctx, type, def, o = {}) {
     const f = farbeVon(o.color ?? LACKE[NR++ * 5 % LACKE.length].id); super(ctx, 'moped', def, { ...o, color: [f.lack, f.sitz] }); this.type = 'schwalbe'; this.name = def.name; this.object3d.name = 'fahrzeug:schwalbe';
-    this.lichtModus = 'auto'; this.blink = null; this.km = o.km ?? 0; this.auto = !!o.auto; this.traeger = new V3(...def.traeger); this.sozius = null; this.stil = null; this.setTuning(o.tuning ?? 0); this.zubehoer = {}; for (const [k, an] of Object.entries(o.zubehoer ?? {})) this.setZubehoer(k, an);
+    this.lichtModus = 'auto'; this.blink = null; this.km = o.km ?? 0; this.auto = !!o.auto; this.traeger = new V3(...def.traeger); this.sozius = null; this.stil = null; this.setTuning(o.tuning ?? 0); this.zubehoer = {}; this.setZubehoer(o.zubehoer ?? {});
     this.cam = { dist: 4.3, height: 1.28, look: .17, fov: 60, firstPerson: { pos: new V3(...EYE), look: new V3(0, 1.02, -1.6), fov: 76 } }; this.eye = this.cam.firstPerson.pos; this.camRange = 4.3; this.camY = 1.28; this.camPitch = .17;
     this.motorAn = false; this.kickT = -1; this.dreh = 0; this.nK = this.object3d.children.length;
   }
@@ -97,7 +97,8 @@ export class Schwalbe extends Zweirad {
   setTuning(n) { this.tuning = klemm(n | 0, 0, 3); this.T = TUNING[this.tuning]; this.g = GAENGE.map((q) => q * this.T.v); this.vm = this.T.v; return this; }
   /** Name, Hex oder [Lack, Sitzbank] */
   setColor(f) { this.mo.setColor(...(Array.isArray(f) ? f : [f])); this.farbe = [this.mo.farbe.lack, this.mo.farbe.sitz]; this.color = this.farbe[0]; return this; }
-  setZubehoer(name, an = true) { this.zubehoer[name] = !!an; this.mo.setZubehoer(name, !!an); this.traeger.fromArray(an && name === 'korb' ? this.def.korb : this.def.traeger); return this; }
+  /** ein Teil (name, an) oder mehrere auf einmal ({name: an, …}, baut das Modell nur einmal um) */
+  setZubehoer(name, an = true) { const z = Object.assign(this.zubehoer, typeof name === 'string' ? { [name]: !!an } : name); this.mo.setZubehoer(name, an); this.traeger.fromArray(z.geschenke ? this.def.paeckchen : z.korb ? this.def.korb : this.def.traeger); return this; }
   /** Motor an: ohne sofort mit Tritt auf den Kickstarter */
   starten(sofort = false) { if (this.motorAn) return this; if (sofort) { this.motorAn = true; this.kickT = -1; this.ctx.bus.emit('schwalbe:start', { v: this }); } else if (this.kickT < 0) this.kickT = 0; return this; }
   /** Sozius: person bleibt Eigentum des Rufers. null = absteigen. Gibt die Figur zurück */
@@ -138,7 +139,7 @@ export class Schwalbe extends Zweirad {
     // Boden unter beiden Rädern
     const gR = this._huelle(s.x - fx * b, s.z - fz * b, fx, fz, s.yR, .42) + this._rauh(s.x - fx * b, s.z - fz * b, av), gF = this._huelle(s.x + fx * b, s.z + fz * b, fx, fz, s.yF, .42) + this._rauh(s.x + fx * b, s.z + fz * b, av), roh = atan2(gF - gR, W); this.hang += (klemm(roh, -1.1, 1.1) - this.hang) * zu(h, .05); const hang = this.hang;
     let a = 0; const gas = this.water > .5 || this.sturzT > 0 ? 0 : klemm(c.throttle, -1, 1); this._schalten(h, v, gas); if (unten) {
-      const griff = klemm((this.lF + this.lR) / (2 * G) || 1, .25, 1.12), halt = mu * G * misch(1.12, .33, dr) * griff * (this.wand > 0 && this.wandF ? .4 : 1) * h, last_ = klemm(v * w.y / (mu * G * .85), -1, 1), uS = v * last_ * abs(last_) * (this.schlupf + (gas > .7 ? this.schlupf * .5 : 0)) * (1 - dr), du = klemm(u - uS, -halt, halt); this.uS = av > 1 ? uS / av : 0; this.rutsch = misch(this.rutsch ?? 0, abs(u) > halt * 1.06 ? 1 : 0, zu(h, .07)); u -= du; if (av > 3 && v > 0) v += abs(du) * min(.45, Math.tan(min(.6, abs(beta))) * .6); // Schwung bleibt beim Ausrichten erhalten
+      const griff = klemm((this.lF + this.lR) / (2 * G) || 1, .25, 1.12), halt = mu * G * misch(1.12, this.schnee ? .25 : .33, dr) * griff * (this.wand > 0 && this.wandF ? .4 : 1) * h, last_ = klemm(v * w.y / (mu * G * .85), -1, 1), uS = v * last_ * abs(last_) * (this.schlupf + (gas > .7 ? this.schlupf * .5 : 0)) * (1 - dr), du = klemm(u - uS, -halt, halt); this.uS = av > 1 ? uS / av : 0; this.rutsch = misch(this.rutsch ?? 0, abs(u) > halt * 1.06 ? 1 : 0, zu(h, .07)); u -= du; if (av > 3 && v > 0) v += abs(du) * min(.45, Math.tan(min(.6, abs(beta))) * .6); // Schwung bleibt beim Ausrichten erhalten
       const boost = c.boost && gas > 0 ? 1 : 0, P = T.P * (1 + .03 * boost) * (this.schwach ?? 1) * (this.health < 20 ? .7 : 1) / last, q = v / this.g[this.gang - 1], hinten = mu * G * .72 * klemm((this.lR ?? G) / G, 0, 1.6);
       if (gas > 0) {
         if (v < -.3) a += D.bv; else if (this.motorAn) { let f = min(T.a0 / last, P / max(1, v)) * gas * (1.04 - .16 * glatt(.86, 1.02, q)) * this.zug * (s.m === 1 ? .82 : 1) * (dr > .3 ? .5 : 1); const vm = this.tempo; if (vm) f *= klemm((vm - v) * 1.6, 0, 1); if (f > hinten) { this.durch = min(1, (this.durch ?? 0) + h * 8); f = hinten * .96; } else this.durch = max(0, (this.durch ?? 0) - h * 5); a += f; } else if (v < 1) a += .9 * gas; // anrollen mit den Füßen
@@ -202,9 +203,11 @@ export class Schwalbe extends Zweirad {
   }
 
   // --- Mauern, Stöße, Stürze ---
+  /** Was höchstens 32 cm über dem Boden unter einem der Räder liegt, ist eine Stufe und keine Wand: sonst sperrte auf Treppen und steilen Rampen schon die übernächste Stufe vor der Nase */
+  _wall(c, lo, hi) { const s = this.s, g = max(lo, min(this.gF ?? lo, s.yF + .15), min(this.gR ?? lo, s.yR + .15)); if (!c.top && c.y1 < g + .33) return; super._wall(c, g, hi); }
   _hit(c, x, z, nx, nz, pen) {
     const { vel, s } = this, soft = c.onHit ?? c.data?.onHit, vn = vel.x * nx + vel.z * nz; if (vn < -1.2 && typeof soft === 'function') { try { if (soft.call(c.data ?? c, this, -vn, { x, z, nx, nz }) === true) { c.gone = true; const i = this.near.indexOf(c); if (i >= 0) this.near.splice(i, 1); vel.x *= .86; vel.z *= .86; this._crash(-vn * .3, x, this.p.y, z, c, null, true); return; } } catch (e) { console.error('[schwalbe] onHit', e); } }
-    this.p.x += nx * min(pen, .4); this.p.z += nz * min(pen, .4); if (vn >= -1e-4) return; const hart = -vn, tempo = hypot(vel.x, vel.z), si = hart / (tempo || 1), fx = -sin(s.h), fz = -cos(s.h), vorn = (x - this.p.x) * fx + (z - this.p.z) * fz > -.1;
+    const raus = min(pen, this.liegt ? .06 : .4); /* liegend dreht sie sich in Ecken hinein: dann sanft hinausschieben */ this.p.x += nx * raus; this.p.z += nz * raus; if (vn >= -1e-4) return; const hart = -vn, tempo = hypot(vel.x, vel.z), si = hart / (tempo || 1), fx = -sin(s.h), fz = -cos(s.h), vorn = (x - this.p.x) * fx + (z - this.p.z) * fz > -.1;
     this.wandT = .15; const liegt = !!this.liegt, ab = !liegt && this.driver && hart > (si > .8 ? 8.8 : 13.5) && !(this.schon > 0), k = liegt || ab ? 1.26 : 1.06, tx = -nz, tz = nx, vt = vel.x * tx + vel.z * tz, br = klemm(vt, -.22 * hart, .22 * hart);
     vel.x -= vn * nx * k + br * tx; vel.z -= vn * nz * k + br * tz; // zuerst abprallen (auch beim Sturz, sonst schiebt sie weiter in die Wand), dazu Reibung an der Mauer
     if (liegt) { if (hart > 2 && this.crashT <= 0) { this.crashT = .25; this.ton('metal', { vol: klemm(hart * .06, .1, .5) }); } return; } if (ab) { this._crash(hart, x, this.p.y, z, c, null); return this.sturz(hart, 'aufprall'); }
@@ -251,7 +254,7 @@ export class Schwalbe extends Zweirad {
     if (k >= 1) { this.sturzT = 0; this.wurfP = null; this.exitable = undefined; if (!f.nass && !this.ctx.minigames?.active) p.person.say?.(aus(SPRUCH), 2.4); this.ctx.bus.emit('schwalbe:sattel', { v: this }); }
   }
   _setzen(p) { const h = this.haltung(this.r); p.play(h.anim, h.o); this.gesetzt = p; if (this.driver === 'player' && this.ctx.player.animName != null) this.ctx.player.animName = h.anim; }
-  _staubBei(x, y, z, n) { for (let i = 0; i < n; i++) wolke(this.ctx, x + zuf(-.2, .2), y + .05, z + zuf(-.2, .2), zuf(-1, 1), zuf(.3, 1), zuf(-1, 1), STAUB[this.surface] ?? '#b0a890', .15, zuf(.4, .9), .5); }
+  _staubBei(x, y, z, n) { for (let i = 0; i < n; i++) wolke(this.ctx, x + zuf(-.2, .2), y + .05, z + zuf(-.2, .2), zuf(-1, 1), zuf(.3, 1), zuf(-1, 1), this.schnee ? '#eef3fb' : STAUB[this.surface] ?? '#b0a890', .15, zuf(.4, .9), .5); }
   onWater(dt, level) { if (this.water > .85 && this.driver && !this.liegt) this.sturz(4, 'wasser'); super.onWater(dt, level); }
   _kunst(k) { this.ctx.bus.emit('bike:trick', { v: this, ...k }); }
 
@@ -262,7 +265,9 @@ export class Schwalbe extends Zweirad {
     this.sturzT = 0; this.wurfP = null; this.exitable = undefined; if (neu === 'player') { this.starten(this.schonAn || !!this.ctx.minigames?.active); Reiter.von(this.ctx); this.fokus = true; } else if (neu) this.motorAn = true; else { this.motorAn = false; this.kickT = -1; this._stumm(); this.stil = null; if (this.fokus) { this.fokus = false; this.ctx.cam?.setFov?.(null); } }
   }
   input(i, dt, frei) { super.input(i, dt, frei); if (this.auto || this._ein !== this.ctx.time.frame) return; if (this.sturzT > 0) { const c = this.controls; c.throttle = c.steer = c.pitch = c.handbrake = c.boost = 0; } if (frei !== false && this._lF !== this.ctx.time.frame && i.pressed?.('lights')) { this._lF = this.ctx.time.frame; const n = this.ctx.sky?.night ?? 0, an = this.lichtModus === 'auto' ? n > .1 : this.lichtModus === 'an'; this.lichtModus = an ? 'aus' : 'an'; this.ctx.audio.play('click', { vol: .4 }); } }
-  begin(dt) { super.begin(dt); const w = this.ctx.sky?.weather; this.schlupf = .015 + min(1, this.lose) * .17 + ({ rain: .075, storm: .1, snow: .16 }[w] ?? 0) * (this.surface === 'cobble' ? 1.3 : 1); this.schon = max(0, (this.schon ?? 0) - dt); if (this.kickT >= 0) this._kick(dt); if (this.driver === 'npc' && !this.motorAn) this.motorAn = true; }
+  begin(dt) { super.begin(dt); const w = this.ctx.sky?.weather; this.schlupf = .015 + min(1, this.lose) * .17 + ({ rain: .075, storm: .1, snow: this.ctx.edition?.winter ? .03 : .16 }[w] ?? 0) * (this.surface === 'cobble' ? 1.3 : 1); this.schon = max(0, (this.schon ?? 0) - dt); if (this.ctx.edition?.winter) this._schnee(); else this.schnee = false; if (this.kickT >= 0) this._kick(dt); if (this.driver === 'npc' && !this.motorAn) this.motorAn = true; }
+  /** Winteredition, festgefahrener Schnee: Das Heck geht in Kurven freundlich mit, Drifts werden länger. Gebremst und gelenkt wird fast wie im Sommer, unter Dach ganz so */
+  _schnee() { if (this.haft !== this._hw) { this.schnee = !(this.ctx.innen?.at?.(this.s.x, this.s.y + .5, this.s.z)); if (this.schnee) this.haft *= .93; this._hw = this.haft; } if (this.schnee) this.schlupf += .05 * (this.surface === 'cobble' ? 1.25 : 1); }
   /** Kickstart: 0,42 s bis der Motor läuft, 0,6 s bis der Fuß wieder steht. Gas kürzt ab. */
   _kick(dt) { const v0 = this.kickT; if (v0 < .42 && this.controls.throttle > .1) dt *= 2.6; this.kickT += dt; if (v0 < .16 && this.kickT >= .16) this.ton('schwalbe:kick', { vol: .7 }); if (v0 < .42 && this.kickT >= .42) { this.motorAn = true; this.puff = 5; this.dreh = .55; this.ctx.bus.emit('schwalbe:start', { v: this }); } if (this.kickT > .6) this.kickT = -1; }
 
@@ -333,11 +338,18 @@ export class Schwalbe extends Zweirad {
     if (this.camD > 70) return; const { s, controls: c, def: D } = this, fx = this.ctx.vehicles.fx, f = -sin(s.h), g = -cos(s.h), b = this.wb / 2, gas = max(0, c.throttle), los = this.lose > .2, boden = this.lR > 0 && !this.liegt, x = s.x - f * b, z = s.z - g * b, y = s.yR - s.cR * 0 + (s.cR ?? 0);
     if (this.motorAn) { this.auT = (this.auT ?? 0) - dt * (1.6 + this.dreh * 9 + gas * 5); while (this.puff > 0 || this.auT <= 0) { const stark = this.puff > 0; if (stark) this.puff--; else this.auT += 1; this.local(D.auspuff[0], D.auspuff[1], D.auspuff[2], A); const t = klemm(av / 16, 0, 1), m = misch(.35, .82, t), n = stark ? 2 : 1; // bei Tempo ein feiner Schleier, im Stand dicke Wolken
         for (let q = 0; q < n; q++) fx?.puff?.({ x: A.x + zuf(-.03, .03), y: A.y, z: A.z + zuf(-.03, .03), vx: this.vel.x * m - f * (.7 + gas) + zuf(-.16, .16), vy: zuf(.12, .45), vz: this.vel.z * m - g * (.7 + gas) + zuf(-.16, .16), color: stark ? '#8aa2cc' : '#9db3d6', s0: .06, s1: zuf(.5, .9) * (stark ? 1.6 : 1) * (1 - t * .3), life: zuf(.8, 1.6) * (stark ? 1.3 : 1) * (1 - t * .4), a: ((stark ? .46 : .34) + gas * .08) * (1 - t * .6), drag: 1.9, g: -.12 }); if (this.puff <= 0 && this.auT > 0) break; } }
-    const hb = c.handbrake && av > 2 ? 1 : 0, sp = max(hb * .85, (this.rutsch ?? 0) * klemm(av / 6, 0, 1) * .7, (this.durch ?? 0) * .7); fx?.skid?.(this, x, y, z, boden ? sp : 0, .085, los); if (los && boden && av > 1.5) fx?.skid?.(this.last, s.x + f * b, s.yF + s.cF, s.z + g * b, .25, .06, true); else fx?.skid?.(this.last, 0, 0, 0, 0);
+    const hb = c.handbrake && av > 2 ? 1 : 0, sp = max(hb * .85, (this.rutsch ?? 0) * klemm(av / 6, 0, 1) * .7, (this.durch ?? 0) * .7); const sn = this.schnee && boden; fx?.skid?.(this, x, y, z, boden ? sn ? max(sp, min(.45, av * .15)) : sp : 0, .085, los || sn); if ((los || sn) && boden && av > 1.5) fx?.skid?.(this.last, s.x + f * b, s.yF + s.cF, s.z + g * b, .25, .06, true); else fx?.skid?.(this.last, 0, 0, 0, 0); if (sn && av > 1.6) this._gestoeber(dt, av, sp, x, y, z, f, g);
     if ((this.pT = (this.pT ?? 0) - dt) > 0) return; this.pT = .03; if (boden) { if (sp > .5 && !los && av > 4) fx?.smoke?.(x, y + .1, z, this.vel.x, this.vel.z, .42 + abs(this.beta) * .5); const q = (los ? klemm(av / 15, 0, .8) * min(1, this.lose) : this.surface === 'cobble' ? .02 : 0) + (los ? sp : 0); if (Math.random() < q) { this._staub(1, .1 + av * .006); if (sp > .4) this._staub(2, .16); }
       const w = this.ctx.sky?.weather; if ((w === 'rain' || w === 'storm') && av > 4 && Math.random() < av * .05) fx?.puff?.({ x: x - f * .2, y: y + .12, z: z - g * .2, vx: this.vel.x * .4, vy: 1.3, vz: this.vel.z * .4, life: .5, s0: .08, s1: .7, color: '#cfd8dc', a: .16, drag: 2.5, g: 3.5 }); if (this.water > .05 && av > 1.5) wolke(this.ctx, x, y + .1, z, zuf(-1.5, 1.5), zuf(1, 2.6), zuf(-1.5, 1.5), '#dcebee', .06, .5, .8, 9); }
     if (this.schramm > 0 && this.schrammP) { const P = this.schrammP; fx?.sparks?.(P.x, P.y, P.z, 0, 0, 2, min(4, P.v * .35)); }
   }
+
+  /** Schneefahne: hinter dem Hinterrad, im Drift ein Fächer zur Außenseite, bei Tempo auch vorn ein wenig */
+  _gestoeber(dt, av, sp, x, y, z, f, g) {
+    const fx = this.ctx.vehicles.fx, spieler = this.driver === 'player', quer = klemm(this.beta ?? 0, -1, 1), t = klemm(av / 18, 0, 1); this.snT = (this.snT ?? 0) + dt * (spieler ? 9 + av * 1.5 + sp * 46 : 4 + av * .5); let n = min(4, this.snT | 0); this.snT -= this.snT | 0;
+    while (n-- > 0) { const vorn = av > 9 && Math.random() < .22, k = vorn ? .4 : 1, s = quer * (3.2 + av * .22) * min(1, sp * 1.6 + .25), b = vorn ? this.wb : 0; fx?.puff?.({ x: x + f * b + zuf(-.07, .07), y: y + .05, z: z + g * b + zuf(-.07, .07), vx: this.vel.x * .32 - f * (.8 + av * .1) * k - g * s + zuf(-.6, .6), vy: (.55 + t * 1.5 + sp * 1.3) * zuf(.5, 1.25) * k, vz: this.vel.z * .32 - g * (.8 + av * .1) * k + f * s + zuf(-.6, .6), color: Math.random() < .7 ? '#f2f6fd' : '#dbe4f1', s0: .07 + sp * .05, s1: (zuf(.3, .62) + t * .35 + sp * .65) * k, life: zuf(.42, .85) * (1 + sp * .4), a: (.3 + t * .22 + sp * .3) * k, g: 2.4, drag: 1.9 }); }
+  }
+  _staub(n, r) { if (!this.schnee) super._staub(n, r); } // unter Schnee staubt nichts Braunes
 
   // --- Stilpunkte ---
   /** Kunststück zu Ende: melden */

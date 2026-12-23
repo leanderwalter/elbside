@@ -12,7 +12,7 @@ Ziel: Man startet, steht nach Sekunden in einer schönen, lebendigen, erkennbare
 - Einheiten: Meter, Sekunden, Bogenmaß. `x` Ost, `z` Süd, `y` hoch.
 - **Blickrichtung (`heading`)**: 0 = Norden (-z), positiv = gegen den Uhrzeigersinn (Westen = +π/2). Modelle schauen nach **-z**, dann gilt `object3d.rotation.y = heading`; vorwärts = `(-sin h, -cos h)`.
 - Keine fremden Bilder, Töne, Modelle. Alles prozedural (Canvas-Texturen, Geometrie im Code, WebAudio-Synthese).
-- Leistung (M1, 1280×720, mittel): 60 Bilder/s, zusammen höchstens ~700 Zeichenaufrufe und 2,5 Mio. Dreiecke. Wiederholtes als `InstancedMesh`/`BatchedMesh` oder zusammengefasste Geometrie. Nichts pro Bild neu anlegen (Vektoren wiederverwenden). Weites ausblenden.
+- Leistung (M1, 1280×720, mittel): 60 Bilder/s, in der Altstadt höchstens 280 Zeichenaufrufe und 1,1 Mio. Dreiecke, sonst ~400 und 1,5 Mio. Wiederholtes als `InstancedMesh`/`BatchedMesh` oder zusammengefasste Geometrie. Nichts pro Bild neu anlegen (Vektoren wiederverwenden). Weites ausblenden.
 - Jedes System muss mit fehlenden anderen Systemen leben (`src/core/defaults.js` liefert Notfall-Fassungen).
 
 ## Regeln für die Zusammenarbeit
@@ -29,11 +29,18 @@ Ziel: Man startet, steht nach Sekunden in einer schönen, lebendigen, erkennbare
 
 System: `export default { id, init(ctx), update(dt, ctx) (nur wenn nicht pausiert), frame(real, ctx) (immer), late(dt, ctx) (nach allem; Kamera, Himmel) }`.
 
+Start ohne Warten (alles freiwillig):
+
+- `vorab(ctx)` im System läuft, sobald die Quelle da ist, lange vor `init`: Bilder holen, Worker starten. `await ctx.nach('world')` wartet auf den Aufbau eines anderen Systems. `init` darf das Ergebnis dann abholen.
+- `startet = true` am System: Es wartet noch auf seinen Worker. Das erste Bild kommt erst, wenn es wieder `false` ist (höchstens 12 s). Der weitere Aufbau läuft derweil.
+- `ctx.spaeter(fn)`: Arbeit, die niemand fürs erste Bild braucht (ab dem Ereignis `ready`). Kommt nach dem Start Stück für Stück, vor einem Minispiel sofort, mit `?test` sofort.
+- `ctx.programme` (`gfx/programme.js`): Grafikprogramme werden nebenher übersetzt. Was in der Spielszene zum ersten Mal gezeichnet wird, fehlt für einige Bilder, statt das Bild anzuhalten. `await ctx.programme.fertig(ms)` hinter einer Blende wartet, bis alles Sichtbare fertig ist; `vorrat(objekt)` übersetzt auch noch Unsichtbares vorab. `?ohneprogramme` schaltet es zum Vergleich ab.
+
 ### world (Datei lesen: `src/world/world.js`)
 `height(x,z)`, `ground(x,z,yHint,step) -> {y,kind,collider}` (inkl. Brücken, Dächer, begehbare Körper), `normal`, `surface(x,z)`, `waterLevel(x,z)|null`, `waterDepth`, `addCollider/removeCollider`, `collideCircle(x,z,r,y,h,step)`, `raycast(o,d,max)`, `near(x,z,r)`, `tileBuildings(tx,tz)`, `buildingAt`, `roads.nearest(x,z,max,filter)`, `roads.route(ax,az,bx,bz,'car'|'foot')`, `roads.at(edge,s)`, `roads.adj`, `roads.streetName(x,z)`, `rail`, `water`, `pois(kind)`, `nearestPoi`. Fertige Orte mit Koordinaten: `docs/recherche/orte.json`, Grundrisse der Wahrzeichen: `docs/recherche/wahrzeichen-grundrisse.json`.
 
 ### input
-`down/pressed/released(a)`, `axis('x'|'y'|'throttle')`, `look {x,y}`, `wheel`, `label(a)`, `eat(a)`, Aktionen in `src/core/input.js` (`use` = F, `talk` = E, `jump` = Leertaste, `sprint`, `fire` = Maus links/X, `horn` = H, `camera` = C, `map` = M, `phone` = Tab, `pause` = Esc).
+`down/pressed/released(a)`, `axis('x'|'y'|'throttle')`, `look {x,y}`, `wheel`, `label(a)` (Name der Taste, des Gamepadknopfs oder des Knopfs am Bildschirm, je nach Gerät; nie Tasten fest in Texte schreiben), `eat(a)`, Aktionen in `src/core/input.js` (`use` = F, `talk` = E, `jump` = Leertaste, `sprint`, `fire` = Maus links/X, `horn` = H, `camera` = C, `map` = M, `phone` = Tab, `pause` = Esc).
 
 ### player
 `pos: Vector3, vel, heading, mode: 'foot'|'swim'|'vehicle'|'fall'|'chute'|'free', locked, vehicle, object3d, person`, `teleport(x,z,heading,y?)`, `lock(grund)/unlock(grund)`, `enter(vehicle)`, `exit(force?)`, `setVisible(bool)`, `launch(vx,vy,vz)`, `ragdoll(sek)`. Ereignisse: `player:teleport, player:enter, player:exit, player:land, player:splash`.
@@ -77,9 +84,54 @@ Gestaltung: `src/ui/ui.css`, Farben/Schrift als CSS-Variablen dort. Klassen der 
 Namen (weitere über `register` im eigenen Modul): `click, hover, count, go, success, fail, fanfare, coin, pickup, hit, thud, crash, splash, step, jump, land, whoosh, horn, bell, churchbell, hammer, press, cheer, crowd, applause, laugh, quack, bark, moo, birds, crickets, wind, rain, thunder, river, fire, spray, engine, rotor, propeller, train, trainhorn, siren, squeak, pop, zap, cut, saw, clank, chime, whistle, ball, bounce, net, glass, metal, wood, stone, door, card, dice, bite, sizzle, pour, bubble, rowing, sail`. Unbekannte Namen: leiser Klick, kein Fehler.
 ### sky: `hour (0..24), setHour(h), weather ('clear'|'cloudy'|'rain'|'fog'|'storm'|'snow'), setWeather(w), sunDir, night (0..1), wind {x,z}`
 Räume und Dächer: `ctx.innen.add({x,z,w,d,rot | pts | x,z,r, y0,y1, offen?, hall?, dumpf?, hell?}) -> entfernen()`, `at(x,y,z) -> bool`, `an` (0..1, Kamera im Raum). Darin bleibt es trocken und schneefrei (`src/gfx/innen.js`).
+### sicht (`src/gfx/sicht.js`): nur zeichnen, was zu sehen ist
+Hausgrundrisse ergeben rund um die Kamera einen Horizont. Jedes `Mesh` mit `frustumCulled = true`, dessen Kasten ganz dahinter liegt, fällt im Hauptbild von selbst weg (nicht im Schatten). Nichts zu tun, außer: `mesh.userData.immer = true` nimmt ein Netz aus; Netze, die ihre Punkte im Shader weit verschieben, brauchen eine passende `geometry.boundingBox`.
+- `ctx.sicht.verdeckt(x0, y0, z0, x1, y1, z1) -> bool` für eigene Listen (Instanzen, Figuren).
+- `fest(object3d)` für alles, was sich nie bewegt und Schatten wirft: wird nur in die Schattenkarte gezeichnet, wenn sie weiterrückt oder die Sonne wandert (spätestens nach 1,5 s). `ctx.sicht.neu()` erzwingt es sofort. Bewegtes nie als fest melden.
+- `stueckeln(mesh, ordnen(punkte, weite, idx, feld))` für große feste Netze: ein Zeichenaufruf, aber nur die sichtbaren Teile (`src/gfx/stuecke.js`, läuft auch im Worker).
+- Vergleich beim Testen: `?ohnesicht`, `?ohnespeicher` oder zur Laufzeit `E.sicht.an = false`, `E.sky.speicher.aus = true`. `E.sicht.stat.weg` = so viele Netze fielen im letzten Bild weg.
+- Bildmaßstab (`src/gfx/post.js`): regelt sich bei „auto" und „mittel" nach der Rechenzeit der Grafikkarte, im Test nur mit `?skala`. `E.sky.post.{scale, gpu, fps, spar}` zeigt den Stand.
+### Winteredition: Natur und Leute
+`ctx.edition.winter` (siehe `src/core/edition.js`) schaltet alles selbst um, auch im laufenden Spiel:
+- `vegetation.jahreszeit(winter)`: kahle Bäume mit Schnee (`vegetation-winter.js`, Bilder in `vegetation-winter-malen.js`), Stroh statt Blumen. `water.eis(x, z)` -> 0..1.
+- `people.make({ …, winter: true|false })` überstimmt die Winterkleidung aus `people-winter.js`; neue Hüte `zipfel, geweih, muff, ohrenmuetze`. Fertige Figuren ziehen sich beim Wechsel selbst um.
+- `ctx.peds.winter`: `an`, `dunst.neu(x, y, z, {…})` (Atem, Dampf), `spuren.neu(x, y, z, richtung, art, {…})` (0 Schuh, 1 Reifen, 2 Pfote, 3 Vogel), `schnee(x, z)` -> 0..1, `schneeleute`. Im Sommer sind `dunst`, `spuren` und `schneeleute` `null`. Ereignisse: `schneemann:fertig {hut}`, `schneemann:gesehen {id}`, `schneemann:platzt {id}`.
+- Passanten: Arten mit `winter: true` in `peds-typen.js`, Sätze in `dialoge-winter.js`. Tiere: `passt()` und `WINTERORTE` in `animals-winter.js`, `schal(bus)` für jeden Martin.
 ### save: `get(k, voreinstellung), set(k, v), money, addMoney(n, grund)`; interact: `add({x,z,y?,r,label,key:'use'|'talk',enabled?,action}) -> entfernen()`; bus: `on, once, emit`.
+Unlesbares oder Unpassendes im Spielstand zählt als nicht vorhanden (Original unter `elbside.kaputt.<k>`), `set` gibt `true`, wenn es wirklich gespeichert ist, sonst Ereignis `save:voll`. Neuer Aufbau eines Spielstands: `STAND` und `UMZUG` in `core/save.js`. Steht die Figur direkt an einem freien Zweirad, gehört F dem Aufsteigen und das Ding daneben (prio ≤ 1) bekommt E.
 Weitere Ereignisse: `play, pause, ready, minigame:start {id}, minigame:end {id, score, medal, failed}, money, settings, tile:buildings, collect {id}, story:step {id}, job:done {id}, vehicle:crash {v, force}`.
 ### gfx: `mat(name, {color,…})` aus `src/gfx/materials.js` für alle Alltagsmaterialien (geteilt, nie verändern).
+
+## Geld (`src/story/jobs-lohn.js`: alle Löhne an einer Stelle)
+
+Maßstab: rund 6 bis 8,5 Euro je gespielte Minute, egal womit. Wer einen Preis oder Lohn ändert, rechnet mit `node .shots/naht-nebenaufgaben/geld.mjs` nach.
+
+| Womit | Euro je Minute | Woher die Zahl |
+|---|---|---|
+| Geschichte | 7,0 | 567 € in 8 Kapiteln, dazu Medaillen; 13,3 min je Kapitel (Bot 11,6, mal 1,15) |
+| Jobs | 8 bis 8,5 | Zielwert, Formeln in `jobs-lohn.js` mal Kombo (höchstens 2) |
+| Minispiel, erstes Mal / noch mal | 6,6 / 6,0 | Medaille 5, 10, 20 € (`runner.js`), Aufschlag 9, 20, 34 € je neue Stufe, Bestleistung 4 € |
+| Funde | 6,2 | Thesen 4 €, Tafeln 5 €, Zwerge und Fernrohre 8 €, Zugaben bei Stufen und vollem Satz |
+| Schwalbe (Mitfahrer und Fahrtwind) | 5,8 | 3 bis 12 € je Fahrgast, 1 € je 220 m, bis 6 € für Stil |
+
+Dazu 10 € je Erfolg. Beste durch schwächste Tätigkeit: 1,46 (Ziel höchstens 1,5).
+
+| Spielertyp | Stand nach 1, 3, 8 Stunden | Lastenrad (110 €) | Sportwagen (1.900 €, das Teuerste) |
+|---|---|---|---|
+| nur Geschichte | 268, 897, 1.667 € | nach 16 min | nach mehr als 8 h |
+| gemischt | 368, 1.022, 2.688 € | nach 14 min | nach 5,8 h |
+| Sammler | 368, 989, 2.430 € | nach 12 min | nach 6,2 h |
+
+Alles zusammen (Fahrzeuge und Kleider) kostet 9.144 €, dazu 560 € für drei Motorstufen der Schwalbe.
+
+### takt: gemeinsames Zeitkonto fürs Nachladen (`src/core/takt.js`)
+Wer unterwegs etwas baut, einhängt oder hochlädt (Kachel, Modell, Schild, Textur), fragt vorher: zusammen höchstens 4 ms und 2,5 MB neue Puffer je Bild, reihum. Im Ladebild und im Menü gibt es keine Grenze, kurz nach einem Ortswechsel 9 ms.
+```js
+import { takt } from '../core/takt.js';
+if (takt.darf(ctx, 'schilder', 4)) { const t0 = performance.now(); baue(); takt.nimm(ctx, performance.now() - t0); } // ein Stück am Block; bei Nein im nächsten Bild wieder fragen
+const ms = takt.zeit(ctx, 'moebel', 3), t0 = performance.now(); if (ms) { arbeiteHoechstens(ms); takt.nimm(ctx, performance.now() - t0); } // Arbeit in Scheiben
+```
+Kollisionskörper, die der Spieler gleich erreicht, warten nie: bauen und nur `nimm()` buchen.
 
 ## Wahrzeichen (`src/landmarks/<datei>.js`)
 
@@ -105,6 +157,8 @@ export default {
 `g` siehe Klasse `Game` in `src/minigames/runner.js`: `g.add, g.collider, g.person, g.vehicle, g.ball, g.rapier, g.hud, g.score, g.timer, g.finish, g.fail, g.camera, g.free, g.marker, g.toast, g.html, g.sound, g.loop, g.tick, g.rnd, g.s, g.time, g.y(x,z)`. Der Spieler ist gesperrt, bis `g.free()`; mit Fahrzeug: `v = g.vehicle(...)`, `ctx.player.enter(v)`, `g.free()`.
 
 Güte: in 5 Sekunden verstanden, 40 bis 120 Sekunden lang, eine klare, steigende Spannung (Tempo, Kombo, Risiko gegen Ertrag), sofortiges Feedback (Ton, Partikel, Kamerawackler, Zahl, die hochspringt), ein eigener Wittenberg-Witz, Bronze für jeden, Gold nur mit Übung. Kein Weichzeichner von „Drücke Taste im Takt" ohne eigene Idee. Eigene liebevolle Kulisse am echten Ort, 1 bis 5 Figuren, die reagieren. Muss mit Tastatur/Maus und mit Gamepad-Aktionen (`g.input`) spielbar sein.
+
+Fingerknöpfe: Zeile in `src/ui/touch-spiele.js` oder Feld `touch: [['jump', 'Wurf'], …]` im Spiel. Läuft ein Kapitel, gehen seine Ziele vor: siehe `vorrang()` in `src/minigames/runner.js`.
 
 ### Nachtrag: geteilter Rechner
 Alle Testbrowser (auch eigene Playwright-Skripte) laufen jetzt durch eine gemeinsame Warteschlange mit drei Plätzen. Ein Browser wird nach fünf Minuten geschlossen. Also: mehrere Prüfungen in einem Seitenaufruf bündeln, kurze Läufe, reine Logik lieber in Node ohne Browser prüfen.

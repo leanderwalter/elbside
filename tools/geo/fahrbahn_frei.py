@@ -192,15 +192,17 @@ def gelaende(R, G, RL, roh, orte, info=print, soll=()):
         for a in f:
             for b in (a + 1, a + br_):
                 if b < nn_ and (b % br_ or b == a + br_): kante.append((a, b))
-        akt = np.zeros(len(DP), bool)
-        for _ in range(8):
+        akt, ht = np.zeros(len(DP), bool), h0[f].copy(); hb = np.pad(h0.reshape(-1, br_), 1, mode="edge"); um = np.stack([hb[1 + a:hb.shape[0] - 1 + a, 1 + b:hb.shape[1] - 1 + b].ravel() for a in (-1, 0, 1) for b in (-1, 0, 1)])
+        lo, hi = um.min(0)[f], um.max(0)[f]                             # kein Knoten verlässt den Bereich seiner Umgebung: sonst reißt der Ausgleich neben schmalen Wegen Trichter ins Gelände
+        if len(P): j = cKDTree(P).query(kx[f], k=min(60, len(P)), distance_upper_bound=6.5)[1].reshape(len(f), -1); zz = np.append(Z, np.nan)[j]; lo, hi = np.fmin(lo, np.fmin.reduce(zz, 1)) - .3, np.fmax(hi, np.fmax.reduce(zz, 1)) + .3
+        for _ in range(12):
             PP, ZZ, WW = np.concatenate([P, DP[akt]]), np.concatenate([Z, DY[akt]]), np.concatenate([WG, np.full(akt.sum(), 5.)]); K_, V_ = gewichte(PP); r = np.arange(len(PP)); c = inv[K_]; feste = (np.where(c < 0, V_ * h0[K_], 0)).sum(1); m = c >= 0
             A = coo_matrix(((V_ * WW[:, None])[m], (np.repeat(r[:, None], 3, 1)[m], c[m])), shape=(len(PP), len(f))).tocsr(); rs = (ZZ - feste) * WW; E = np.array(kante); ca, cb = inv[E[:, 0]], inv[E[:, 1]]; r = np.arange(len(E)); wk = .12
             D = coo_matrix((np.concatenate([np.full(len(E), wk), np.full((cb >= 0).sum(), -wk)]), (np.concatenate([r, r[cb >= 0]]), np.concatenate([ca, cb[cb >= 0]]))), shape=(len(E), len(f))).tocsr(); rd = np.where(cb < 0, wk * h0[E[:, 0]], wk * (h0[E[:, 0]] - h0[E[:, 1]]))
-            M = A.T @ A + D.T @ D + coo_matrix((wd ** 2, (range(len(f)), range(len(f)))), shape=(len(f),) * 2); h[f] = spsolve(M.tocsc(), A.T @ rs + D.T @ rd + wd ** 2 * h0[f])
-            if not len(DP): break
-            K2, V2 = gewichte(DP); neu = akt | ((V2 * h[K2]).sum(1) > DY + .02)
-            if (neu == akt).all(): break
+            M = A.T @ A + D.T @ D + coo_matrix((wd ** 2, (range(len(f)), range(len(f)))), shape=(len(f),) * 2); h[f] = spsolve(M.tocsc(), A.T @ rs + D.T @ rd + wd ** 2 * ht); v = (h[f] < lo - .02) | (h[f] > hi + .02); wd = np.where(v, 6., wd); ht = np.where(v, np.clip(h[f], lo, hi), ht)
+            neu = akt
+            if len(DP): K2, V2 = gewichte(DP); neu = akt | ((V2 * h[K2]).sum(1) > DY + .02)
+            if (neu == akt).all() and not v.any(): break
             akt = neu
         G.h[j0:j1 + 1, i0:i1 + 1] = np.round(h, 2).reshape(j1 - j0 + 1, -1)
         K_, V_ = gewichte(P); f1 = np.abs((V_ * h[K_]).sum(1) - Z); dh = np.abs(h - h0); info(f"  Gelände ({o[:, 0].mean():.0f},{o[:, 1].mean():.0f}) {len(o)} Stellen, {len(W)} Wege: {(dh > .02).sum()} Knoten, größte Änderung {dh.max():.2f} m, Fahrbahn danach höchstens {f1.max():.2f} m neben dem Soll (95 %: {np.percentile(f1, 95):.2f})")
@@ -402,7 +404,7 @@ def mauern(R, ix, G):
     import shapely
     from shapely.geometry import LineString, Polygon
     from shapely.ops import unary_union
-    E = [(LineString(np.reshape(e["p"], (-1, 2))), e["w"] / 2 + .5) for e in R["edges"] if e["c"] <= 8 and not e.get("br")]; T = shapely.STRtree([l for l, _ in E]); aus, n = [], 0
+    E = [(LineString(np.reshape(e["p"], (-1, 2))), e["w"] / 2 + .5) for e in R["edges"] if e["c"] <= 9 and not e.get("br")]; T = shapely.STRtree([l for l, _ in E]); aus, n = [], 0
     for q in ix.get("mauern", []):
         if len(q["p"]) < 6: aus.append(q); continue
         P = shapely.make_valid(Polygon(FP.ring(q["p"]))); j = T.query(P, predicate="intersects")

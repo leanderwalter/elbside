@@ -2,6 +2,8 @@
 // das jedes Bild neu gefüllt wird: dinge.anfang(); dinge.an(...)/frei(...) beliebig oft; dinge.ende(). Eine Sorte = ein Zeichenaufruf, leere Sorten kosten nichts.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { edition } from '../core/edition.js';
+import { strick } from './animals-winter.js';
 
 const C = new THREE.Color(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), V = new THREE.Vector3(), S = new THREE.Vector3();
 /** Teil mit Farbe: t(geometrie, '#farbe', [x,y,z], [rx,ry,rz], [sx,sy,sz]) */
@@ -48,6 +50,7 @@ const BAU = {
   karrenrad() { return [t(ring(.22, .035, 14), '#1e1f22', [0, 0, 0], [0, Math.PI / 2, 0]), t(rohr(.17, .035, 12), '#c8372d', [0, 0, 0], [0, 0, Math.PI / 2]), t(rohr(.04, .07, 8), '#d9d9d2', [0, 0, 0], [0, 0, Math.PI / 2])]; },
   // Martin: Rumpf, Hals mit Kopf, Flügel, Fuß (Blick -z)
   schwan() { return [t(kugel(.26, 14, 10), W, [0, .46, .02], [.12, 0, 0], [.9, .78, 1.6]), t(kugel(.19, 10, 8), W, [0, .44, -.26], [0, 0, 0], [.95, .95, 1]), t(kegel(.15, .34, 8), W, [0, .53, .48], [1.95, 0, 0], [1, 1, .5])]; },
+  schwanenschal() { const g = strick().clone(); return [g]; }, // Winteredition
   schwanenhals() { return [t(schlauch([[0, 0, 0], [0, .16, -.1], [0, .36, -.07], [0, .54, -.02], [0, .65, -.09], [0, .66, -.18]], .052, 16, 8), W), t(kugel(.078, 9, 7), W, [0, .655, -.19], [0, 0, 0], [.9, .9, 1.25]), t(kegel(.044, .17, 7), '#e8792b', [0, .63, -.335], [-Math.PI / 2 - .12, 0, 0], [1, 1, .7]), t(kugel(.028, 6, 5), '#161616', [0, .672, -.262]), t(kugel(.012, 5, 4), '#101010', [.052, .675, -.225]), t(kugel(.012, 5, 4), '#101010', [-.052, .675, -.225])]; },
   schwanenfluegel() { return [t(kugel(.2, 9, 7), W, [.14, 0, .06], [0, .2, 0], [1.1, .2, 1.3]), t(kugel(.2, 9, 7), '#f1f1ec', [.42, 0, .14], [0, .5, 0], [1.25, .14, 1]), t(kugel(.16, 8, 6), '#e9e9e3', [.68, 0, .24], [0, .8, 0], [1.2, .12, .75])]; },
   schwanenfuss() { return [t(rohr(.018, .24, 5), '#3a3a3a', [0, -.12, 0]), t(new THREE.CircleGeometry(.085, 3), '#3a3a3a', [0, -.235, -.045], [-Math.PI / 2, 0, Math.PI / 2]), t(box(.1, .012, .12), '#2f2f2f', [0, -.24, -.045])]; },
@@ -66,16 +69,22 @@ const BAU = {
   akkordeon() { const L = [t(box(.1, .34, .2), W, [-.2, 0, 0]), t(box(.1, .34, .2), W, [.2, 0, 0])]; for (let i = 0; i < 7; i++) L.push(t(box(.022, i % 2 ? .3 : .33, i % 2 ? .16 : .19), i % 2 ? '#5c1f1f' : '#efe6d2', [-.125 + i * .042, 0, 0])); for (let i = 0; i < 9; i++) L.push(t(box(.02, .028, .012), '#fbfbf5', [-.255, -.13 + i * .033, .06])); return L; },
   kamera() { return [t(box(.15, .1, .07), '#1c1d20'), t(rohr(.036, .07, 10), '#2c2d31', [0, 0, -.06], [Math.PI / 2, 0, 0]), t(box(.05, .03, .04), '#1c1d20', [0, .06, 0]), t(rohr(.028, .004, 10), '#6fa6c4', [0, 0, -.097], [Math.PI / 2, 0, 0])]; },
   strauss() { return [t(kegel(.07, .2, 8), '#5d8a3c', [0, -.06, 0], [Math.PI, 0, 0]), ...[[0, .06, 0], [.05, .04, .02], [-.05, .04, .02], [0, .04, -.05], [.03, .05, .05], [-.03, .07, -.02]].map(([x, y, z], i) => t(kugel(.036, 6, 5), i % 2 ? '#fff' : '#eeb4bd', [x, y, z]))]; },
+  // Winter: Glühweinbecher, Geschenk mit Schleife, Weihnachtsbaum im Netz (Stamm +y), Schlitten (Blick -z), Schneeball
+  becher() { return [t(rohr(.036, .085, 12, .041), W, [0, .03, 0]), t(rohr(.036, .002, 12), '#4a1420', [0, .066, 0]), t(ring(.024, .007, 9), W, [.05, .03, 0]), t(rohr(.0405, .02, 12, .0405), '#f0e2c0', [0, .035, 0])]; },
+  geschenk() { return [t(box(.4, .26, .3), W), t(box(.052, .264, .304), '#f4ead0', [.05, 0, 0]), t(box(.404, .264, .052), '#f4ead0'), ...[1, -1].map((s) => t(ring(.05, .013, 10), '#f4ead0', [.05 + s * .045, .155, 0], [.3, 0, s * .8], [1, .75, 1]))]; },
+  tanne() { const L = [t(rohr(.032, .5, 7), '#5a4030', [0, 1.02, 0])]; for (let i = 0; i < 7; i++) { const u = i / 6, R = .09 + .15 * (u ** .8); L.push(t(rohr(R, .36, 11, R * .62), i % 2 ? '#24402c' : '#2c4b34', [0, -.95 + u * 1.65, 0], [0, i, 0])); L.push(t(ring(R * .93, .006, 12), '#dfe3de', [0, -1.02 + u * 1.65, 0], [Math.PI / 2, 0, 0])); } L.push(t(kegel(.055, .26, 8), '#2c4b34', [0, -1.22, 0], [Math.PI, 0, 0])); return L; },
+  schlitten() { const h = '#b98a52', L = []; for (const s of [1, -1]) { L.push(t(schlauch([[s * .2, .02, .5], [s * .2, .015, 0], [s * .2, .02, -.42], [s * .2, .1, -.58], [s * .19, .24, -.6]], .017, 14, 5), '#8d949a')); for (const z of [-.3, .3]) L.push(t(box(.03, .22, .04), h, [s * .19, .13, z])); L.push(t(box(.04, .03, .94), h, [s * .19, .25, 0])); } for (let i = 0; i < 5; i++) L.push(t(box(.075, .02, .92), i % 2 ? h : '#c99a60', [(i - 2) * .084, .275, 0])); L.push(t(box(.36, .03, .4), W, [0, .295, .12]), t(rohr(.014, .4, 6), h, [0, .24, -.6], [0, 0, Math.PI / 2])); return L; },
+  schneeball() { return [t(kugel(.045, 8, 6), '#f2f6fb')]; },
   buch() { return [t(box(.2, .26, .03), W), t(box(.19, .25, .034), '#f7f2e2', [.006, 0, 0])]; },
 };
 /** Obergrenzen je Sorte; Rest 12. Werfen Schatten: alles außer der Liste */
-const MAX = { schirm: 60, hund: 12, hundebein: 48, hundeschwanz: 12, tuete: 24, koffer: 16, stern: 24, staub: 90, note: 40, herz: 40, melone: 24, melonenstueck: 40, handy: 20, blitz: 8, karrenrad: 16, pedal: 24, schwanenfluegel: 6, schwanenfuss: 6, rufzeichen: 16 };
-const OHNE_SCHATTEN = new Set(['laterne', 'staub', 'note', 'stern', 'herz', 'blitz', 'rufzeichen', 'handy', 'pedal', 'tuete', 'handtasche', 'kamera', 'buch', 'hundeschwanz', 'melonenstueck']), LEUCHTET = new Set(['blitz', 'note', 'stern', 'herz', 'rufzeichen', 'laterne', 'schein']);
+const MAX = { schirm: 60, hund: 12, hundebein: 48, hundeschwanz: 12, tuete: 24, koffer: 16, stern: 24, staub: 90, note: 40, herz: 40, melone: 24, melonenstueck: 40, handy: 20, blitz: 8, karrenrad: 16, pedal: 24, schwanenfluegel: 6, schwanenfuss: 6, rufzeichen: 16, becher: 24, geschenk: 16, tanne: 6, schlitten: 8, schneeball: 24 };
+const OHNE_SCHATTEN = new Set(['laterne', 'staub', 'note', 'stern', 'herz', 'blitz', 'rufzeichen', 'handy', 'pedal', 'tuete', 'handtasche', 'kamera', 'buch', 'hundeschwanz', 'melonenstueck', 'becher', 'schneeball']), LEUCHTET = new Set(['blitz', 'note', 'stern', 'herz', 'rufzeichen', 'laterne', 'schein']);
 
 export class Dinge {
   constructor(ctx) {
     this.root = new THREE.Group(); this.root.name = 'peds:dinge'; ctx.scene.add(this.root); this.netze = new Map(); this.neu = new THREE.Color(); this.m = new THREE.Matrix4(); this.l = new THREE.Matrix4(); this.fertig = 0;
-    this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 }); this.hell = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); this.dunst = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: .3, depthWrite: false });
+    this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 }); this.mat.defines = { ...this.mat.defines, BEWEGT: '' }; this.hell = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); this.dunst = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: .3, depthWrite: false });
     // Hundeleinen: Linien, dynamisch
     this.leinen = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#7c2f28' })); this.lp = new Float32Array(14 * 8 * 6); this.leinen.geometry.setAttribute('position', new THREE.BufferAttribute(this.lp, 3).setUsage(THREE.DynamicDrawUsage)); this.leinen.frustumCulled = false; this.ln = 0; this.root.add(this.leinen);
     this.#schattenfleck();
@@ -117,7 +126,7 @@ export class Dinge {
   }
   /** Martin: Laufphase f, Flügelschlag w 0..1 (Ausbreitung), Hals nick -1..1, Papier im Schnabel? */
   schwan(x, y, z, h, f, w, nick, beute, t = 0) {
-    this.fleck(x, y, z, h, .3, .46); const P = this.hp ??= new THREE.Matrix4(); E.set(0, h, Math.sin(f) * .13); P.compose(V.set(x, y + Math.abs(Math.sin(f)) * .03, z), Q.setFromEuler(E), S.set(1.15, 1.15, 1.15)); this.an(P, 'schwan', 0, 0, 0); this.an(P, 'schwanenhals', 0, .5, -.34, -.1 - nick * .5, Math.sin(t * 1.7) * .2, 0);
+    this.fleck(x, y, z, h, .3, .46); const P = this.hp ??= new THREE.Matrix4(); E.set(0, h, Math.sin(f) * .13); P.compose(V.set(x, y + Math.abs(Math.sin(f)) * .03, z), Q.setFromEuler(E), S.set(1.15, 1.15, 1.15)); this.an(P, 'schwan', 0, 0, 0); this.an(P, 'schwanenhals', 0, .5, -.34, -.1 - nick * .5, Math.sin(t * 1.7) * .2, 0); if (edition.winter) this.an(P, 'schwanenschal', 0, .69, -.44 - nick * .06, -.1 - nick * .5, Math.sin(t * 1.7) * .2, 0, null, .72);
     if (beute) this.an(P, 'papiertuete', 0, .5 + .5 + nick * .22, -.74 - nick * .1, .2, 0, Math.sin(f) * .2, null, .8);
     const fl = Math.sin(t * 17) * .75 * w; for (const s of [1, -1]) this.an(P, 'schwanenfluegel', s * .17, .58, -.08, 0, s > 0 ? -1.15 * (1 - w) : Math.PI + 1.15 * (1 - w), s * (fl - .15 * (1 - w) + .1) * (s > 0 ? 1 : 1), null, s > 0 ? 1 : 1, 1, s > 0 ? 1 : -1);
     for (const s of [1, -1]) this.an(P, 'schwanenfuss', s * .1, .26, .06, Math.sin(f + (s > 0 ? 0 : Math.PI)) * .6 * (1 - w * .5), 0, 0);

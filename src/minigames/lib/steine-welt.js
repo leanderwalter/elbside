@@ -17,7 +17,7 @@ export const WURF = [
 ];
 export const BONI = { knapp: [10, 'Haarscharf'], ueber: [20, 'Drübergehüpft'], gewichen: [15, 'Ausgewichen'], rampe: [10, 'Rampe'], tonne: [30, 'Pling'], ring: [40, 'Im Ring'], deck: [30, 'An Deck'], drueber: [60, 'Über den Kahn'], brett: [25, 'Brettsprung'], ufer: [80, 'Drüben!'], fracht: [40, 'Blinder Passagier'], marke: [25, 'Horst überboten'], kette: [2, 'Hopp-Kette'] };
 /** Horsts Antworten in m. Überbietest du ihn, steht er auf und wirft selbst: die nächste Marke, die deutlich über deinem besten Wurf liegt */
-export const REKORD = 61, ANTWORT = [74, 86, 97, 108];
+export const REKORD = 61, ANTWORT = [68, 76, 84, 92, 100, 110], TURBO = [1, 1, 1, 1, 2.2]; // TURBO je Wurf: im Finale trägt die Hopp-Kette bis ans andere Ufer
 export class Fluss {
   /** kurs: Fahrtrichtung des Kahns im örtlichen System (heading) */
   constructor(kurs = Math.PI / 2, rnd = Math.random) { this.kurs = kurs; this.R = rnd; this.neu(0); }

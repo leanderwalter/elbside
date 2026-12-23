@@ -33,18 +33,18 @@ export class Kern {
     this.rnd = o.rnd ?? Math.random; this.ev = []; this.t = 0; this.points = 0; this.phase = 'duell'; this.sub = 'warten'; this.wait = 1.2; this.score = [0, 0]; this.gi = 0; this.gp = 0; this.total = 0; this.rally = 0; this.tempo = .6; this.stat = { schlag: 0, perfekt: 0, smash: 0, längste: 0, raus: 0, abschuss: 0 };
     const f = (id, name, side, x, z, pr) => ({ id, name, side, x, z, h: side > 0 ? 0 : PI, v: 0, vx: 0, vz: 0, y: 0, vy: 0, pr, swing: null, mood: '', plan: null, out: false });
     this.me = f('du', 'Du', 1, 0, ZE); this.opp = GEGNER.map((p) => f(p.id, p.name, -1, 0, -ZE, p)); this.kids = KINDER.map((p) => f(p.id, p.name, -1, 0, -ZE, null)); this.figs = [this.me, ...this.opp, ...this.kids];
-    this.ball = { on: false, x: 0, y: 1, z: 0, s: 0, t: 0, fl: null, by: null, to: null, c: null, tc: 0, k: 0, legal: false, serve: false, stroke: '', q: 2 }; this.aim = { x: 0, y: 0 }; this.lern = { top: [.6, 1], slice: [.6, 1], l: [.6, 1], r: [.6, 1] }; this.gew = 0; this.hab = 0; this.press = 0; this.leben = 3; this.bags = []; this.ends = { 1: [], '-1': [] };
+    this.ball = { on: false, x: 0, y: 1, z: 0, s: 0, t: 0, fl: null, by: null, to: null, c: null, tc: 0, k: 0, legal: false, serve: false, stroke: '', q: 2 }; this.aim = { x: 0, y: 0 }; this.lern = { top: [.6, 1], slice: [.6, 1], l: [.6, 1], r: [.6, 1] }; this.gew = 0; this.hab = 0; this.press = 0; this.leben = 3; this.hektik = 0; this.mono = 0; this.art1 = ''; this.finte = false; this.doppelt = false; this.bags = []; this.ends = { 1: [], '-1': [] };
     this.platz(); this.gegner(0, true); this.aufschlag(this.me);
   }
   emit(t, o = {}) { this.ev.push({ t, ...o }); }
   plus(n, text, f) { this.points += n; this.emit('plus', { n, text, x: f?.x ?? this.ball.x, y: 1.5, z: f?.z ?? this.ball.z }); }
   get foe() { return this.phase === 'duell' ? this.opp[this.gi] : this.phase === 'finale' ? this.fin : null; }
   /** Zuschauerplätze */
-  platz() { const p = [[2.9, -2.2], [3.2, -1.1], [3.1, .1], [-3.1, -1.6], [-3.3, -.4], [-2.8, -2.7], [2.4, -3.2], [-1.9, -3.4]]; let i = 0; for (const f of this.figs) if (f !== this.me) { const [x, z] = p[i++]; f.home = { x, z, h: Math.atan2(x, z) }; f.x = x; f.z = z; f.h = f.home.h; f.role = 'zuschauer'; } }
-  gegner(i, first) { const o = this.opp[this.gi]; if (!first) { o.role = 'zuschauer'; o.swing = null; } this.gi = i; this.gp = 0; const n = this.opp[i]; n.role = 'spieler'; n.side = -1; n.müde = 0; this.emit('gegner', { f: n, i }); }
+  platz() { const p = [[2.9, -2.2], [3.2, -1.1], [3.1, .1], [-3.1, -1.6], [-3.3, -.4], [-3.75, -2.75], [2.75, -3.4], [1.65, -4.25]]; let i = 0; for (const f of this.figs) if (f !== this.me) { const [x, z] = p[i++]; f.home = { x, z, h: Math.atan2(x, z) }; f.x = x; f.z = z; f.h = f.home.h; f.role = 'zuschauer'; } }
+  gegner(i, first) { const o = this.opp[this.gi]; if (!first) { o.role = 'zuschauer'; o.swing = null; } this.gi = i; this.gp = 0; const n = this.opp[i]; n.role = 'spieler'; n.side = -1; n.müde = 0; this.mono = 0; this.finte = false; this.emit('gegner', { f: n, i }); }
 
   // --- Ballwechsel ---
-  aufschlag(f) { const b = this.ball; this.sub = 'aufschlag'; this.server = f; this.toss = -1; b.on = true; b.fl = null; b.by = f; b.to = null; b.c = null; b.stroke = ''; b.tot = false; this.rally = 0; this.gew += (this.hab - this.gew) * .5; this.wait = f === this.me ? (this.phase === 'rundlauf' ? 3 : 9) : (this.rnd() * .25 + .55); this.press = 0; this.ready = null; for (const g of this.figs) g.plan = null; this.emit('aufschlag', { f }); }
+  aufschlag(f) { const b = this.ball; this.sub = 'aufschlag'; this.server = f; this.toss = -1; b.on = true; b.fl = null; b.by = f; b.to = null; b.c = null; b.stroke = ''; b.tot = false; this.rally = 0; this.gew += (this.hab - this.gew) * .5; this.wait = f === this.me ? (this.phase === 'rundlauf' ? 3 : 9) : (this.rnd() * .25 + .55); this.press = 0; this.hektik = 0; this.trödel = false; this.ready = null; for (const g of this.figs) g.plan = null; this.emit('aufschlag', { f }); }
   tempoFür() { const h = this.rally; return this.phase === 'duell' ? min(1.12, this.opp[this.gi].pr.t0 + h * .026) : this.phase === 'finale' ? min(1.04, .74 + h * .02) : min(1.02, .62 + this.stat.raus * .045 + h * .012); }
   hand(f, o) { const s = f.side; o.x = f.x + s * .24; o.y = 1.02; o.z = f.z - s * .4; }
   /** Schlag von f. art top|slice|smash, q Güte 0..3, tx/tz Ziel (tz positiv = Tiefe auf der anderen Seite), fehl: '' | netz | aus | hoch */
@@ -72,7 +72,7 @@ export class Kern {
   /** Laufziel und Absicht für den Empfänger */
   plan(f) {
     const b = this.ball, c = b.c; if (!c) { f.plan = null; return; } const s = f.side, rx = (c.x - f.x) * s; let rh = rx > -.1; if (f !== this.me && f.pr == null) rh = true; f.rh = rh; const off = rh ? .44 : -.26;
-    f.plan = { x: c.x - s * off, z: s * max(HL + .3, abs(c.z) + .34), rh, at: this.t, react: f === this.me ? .06 : .24 - .1 * (f.pr?.lies ?? .4) }; if (f !== this.me && this.phase !== 'rundlauf') f.plan.need0 = abs(f.plan.x - f.x); f.warn = false;
+    f.plan = { x: c.x - s * off, z: s * max(HL + .3, abs(c.z) + .34), rh, at: this.t, react: f === this.me ? .06 : .24 - .1 * (f.pr?.lies ?? .4) + (this.finte ? .14 : 0) }; if (f !== this.me && this.phase !== 'rundlauf') f.plan.need0 = abs(f.plan.x - f.x); f.warn = false;
     if (f !== this.me) { const pr = f.pr ?? this.kindPr(f); let art = this.rnd() < pr.slice ? 'slice' : 'top'; if (c.high > .33 && this.rnd() < pr.smash) art = 'smash'; else if (pr.lies > .3 && this.rnd() < pr.lies * .5) { const L = this.lern, a = L.slice[0] / L.slice[1], q = L.top[0] / L.top[1]; if (abs(a - q) > .12) art = a < q ? 'slice' : 'top'; } f.plan.art = art; f.plan.jit = (this.rnd() - .5) * .03; if (art === 'smash') this.emit('droht', { f }); }
   }
   kindPr(f) { const n = this.stat.raus; return f.kpr ??= { t0: .6, run: 4, err: .05 + this.rnd() * .04, pop: .12, slice: .2, smash: .2 + this.rnd() * .3, eck: .35, lies: 0, n }; }
@@ -80,9 +80,9 @@ export class Kern {
     if (this.sub !== 'spiel') return; const b = this.ball; this.sub = 'punkt'; this.wait = .85; b.tot = true; const mine = f === this.me; this.ready = null;
     if (this.phase === 'duell') {
       this.total++; this.score[mine ? 0 : 1]++; const o = this.foe; let n = 0; const text = GRUND[grund] ?? '';
-      if (mine) { const sm = b.by === this.me ? b.stroke === 'smash' : b.vor === this.me && b.vorQ === 4; this.gp++; n = 40 + 8 * min(12, this.rally); if (sm) { n += 30; this.stat.smash++; } this.plus(n, sm ? 'Schmetterball!' : this.rally > 9 ? `${this.rally} Schläge!` : text, this.me); }
+      if (mine) { const sm = b.by === this.me ? b.stroke === 'smash' : b.vor === this.me && b.vorQ === 4; this.gp++; n = 40 + 8 * min(12, this.rally); if (sm) { n += 30; this.stat.smash++; } if (this.doppelt) n *= 2; this.plus(n, sm ? 'Schmetterball!' : this.rally > 9 ? `${this.rally} Schläge!` : text, this.me); }
       const ende = max(...this.score) >= ZIEL; this.emit('punkt', { f, mine, grund, rally: this.rally, score: [...this.score], ende, matchball: !ende && max(...this.score) === ZIEL - 1 }); o.mood = mine ? 'sauer' : 'froh'; this.me.mood = mine ? 'froh' : 'sauer'; this.moodT = 1.1;
-      this.next = ende ? () => this.nachDuell() : () => { if (mine && this.gp >= o.pr.punkte && this.gi < 3) { this.gegner(this.gi + 1); this.sub = 'warten'; this.wait = 1.15; this.next = () => this.aufschlag(this.total % 2 ? this.foe : this.me); } else this.aufschlag(this.total % 2 ? this.foe : this.me); };
+      if (!ende && !this.doppelt && max(...this.score) >= 5) { this.doppelt = true; this.emit('vorklingel'); } this.next = ende ? () => this.nachDuell() : () => { if (mine && this.gp >= o.pr.punkte && this.gi < 3) { this.gegner(this.gi + 1); this.sub = 'warten'; this.wait = 1.15; this.next = () => this.aufschlag(this.total % 2 ? this.foe : this.me); } else this.aufschlag(this.total % 2 ? this.foe : this.me); };
       if (ende) this.wait = 1.7;
     } else {
       const l = this.verlierer = this.phase === 'finale' ? (mine ? this.fin : this.me) : f; this.next = null; // im Rundlauf ist f der, der den Fehler gemacht hat
@@ -109,7 +109,7 @@ export class Kern {
     const e = this.ends, s = this.phase === 'finale' ? (this.verlierer === this.me ? this.me.side : this.fin.side) : e[1].length > e[-1].length ? 1 : e[-1].length > e[1].length ? -1 : e[1][0] === this.me ? -1 : 1; this.aufschlag(e[s][0]);
   }
   finale() { this.phase = 'finale'; const f = this.fin = [...this.ends[1], ...this.ends[-1]].find((x) => x !== this.me); f.side = -this.me.side; this.ends = { [this.me.side]: [this.me], [f.side]: [f] }; f.lb = 2; f.sG = null; f.role = 'spieler'; const b = f.pr ?? this.kindPr(f); f.kpr = { ...b, run: 2, err: max(.07, b.err), pop: max(.14, b.pop), eck: max(.55, b.eck), lies: .4 }; this.me.rennt = false; this.emit('phase', { name: 'finale', f }); }
-  schluss(win) { this.phase = 'ende'; this.sub = 'ende'; this.win = win; this.rang = win ? 1 : this.ends[1].length + this.ends[-1].length; if (win) this.plus(250 + 75 * (this.leben - 1), '', this.me); this.ball.on = false; this.me.mood = win ? 'froh' : 'sauer'; this.moodT = 9; this.emit('ende', { win }); this.done = win ? 1.7 : 2.4; }
+  schluss(win) { this.phase = 'ende'; this.sub = 'ende'; this.win = win; this.rang = win ? 1 : this.ends[1].length + this.ends[-1].length; if (win) this.plus(250 + 75 * (this.leben - 1), '', this.me); this.ball.on = false; this.me.mood = win ? 'froh' : 'sauer'; this.moodT = 9; { const L = this.figs.filter((f) => f !== this.me && f.role === 'rundlauf'), a0 = Math.atan2(this.me.x, this.me.z), q = min(3.95, hypot(this.me.x, this.me.z) + 1.35); L.forEach((f, i) => { const a = a0 + (i - (L.length - 1) / 2) * .4; f.role = 'zuschauer'; f.swing = f.plan = null; f.home = { x: Math.sin(a) * q, z: Math.cos(a) * q, h: a }; }); } this.emit('ende', { win }); this.done = win ? 1.7 : 2.4; }
   /** in wie vielen Schlägen bin ich dran? (0 = jetzt) */
   bisDu() { if (this.phase !== 'rundlauf') return 0; const q = { 1: [...this.ends[1]], '-1': [...this.ends[-1]] }; let s = this.sub === 'spiel' && this.ball.to ? this.ball.to.side : this.sub === 'aufschlag' ? this.server.side : 0; if (!s) { const e = this.ends; s = e[1].length > e[-1].length ? 1 : e[-1].length > e[1].length ? -1 : e[1][0] === this.me ? -1 : 1; } for (let i = 0; i < 20; i++) { const f = q[s].shift(); if (f === this.me) return i; if (!f) return i; q[-s].push(f); s = -s; } return 9; }
   /** ist der Ball gerade für mich? */
@@ -119,29 +119,29 @@ export class Kern {
   // --- Eingabe des Spielers ---
   drück(art) {
     const b = this.ball, m = this.me; if (this.sub === 'aufschlag' && this.server === m) { if (this.toss < 0) { this.toss = 0; this.art = art; this.emit('wurf', { f: m }); } return true; }
-    if (!this.dran || this.ready || this.cool > 0) { if (!(this.cool > 0) && this.sub === 'spiel') { m.swing = { art, k: 0, luft: true, x: m.x + m.side * .4, y: 1.05, z: m.z - m.side * .5 }; this.cool = .25; this.emit('luft', { still: true }); } return false; }
+    if (!this.dran || this.ready || this.cool > 0) { if (!this.ready && this.sub === 'spiel') this.hektik++; if (!(this.cool > 0) && this.sub === 'spiel') { m.swing = { art, k: 0, luft: true, x: m.x + m.side * .4, y: 1.05, z: m.z - m.side * .5 }; this.cool = .25; this.emit('luft', { still: true, hektik: this.hektik }); } return false; }
     const d = -this.rest; // < 0 zu früh
-    if (d < -FENSTER.früh[3]) { this.cool = .3; m.swing = { art, k: 0, luft: true, x: b.c.x, y: b.c.y, z: b.c.z }; this.emit('luft', { früh: true }); return false; }
+    if (d < -FENSTER.früh[3]) { this.hektik++; this.cool = .3; m.swing = { art, k: 0, luft: true, x: b.c.x, y: b.c.y, z: b.c.z }; this.emit('luft', { früh: true, hektik: this.hektik }); return false; }
     if (d > FENSTER.spät[3]) return false; const w = d < 0 ? FENSTER.früh : FENSTER.spät, eng = art === 'top' && b.fl.s[b.c.i] < -60 ? .8 : 1; let q = abs(d) <= w[0] * eng ? 3 : abs(d) <= w[1] * eng ? 2 : abs(d) <= w[2] ? 1 : 0;
     this.ready = { art, q, d, ax: this.aim.x, ay: this.aim.y }; return true;
   }
   meinSchlag() {
     const b = this.ball, m = this.me, r = this.ready, c = b.c, p = m.plan, dist = p ? hypot(p.x - m.x, p.z - m.z) : 0; let q = r.q, fehl = '', art = r.art; r.ax = abs(this.aim.x) > .3 ? this.aim.x : r.ax; r.ay = this.aim.y || r.ay;
     if (this.phase === 'rundlauf' && (dist > 1.05 || sign(m.z) !== m.side && abs(m.z) > .4)) { this.ready = null; this.cool = .4; m.swing = { art, k: 0, luft: true, x: b.x, y: b.y, z: b.z }; this.emit('luft', { weit: true }); return; }
-    if (dist > .75) q = min(q, 1); else if (dist > .5) q = min(q, 2);
-    const s = b.fl.s[c.i], inS = s < -60, inT = s > 170 && b.stroke !== 'smash', hoch = b.y - TY; if (r.q === 0) fehl = this.rnd() < .3 ? 'aus' : 'hoch';
+    if (dist > .75) q = min(q, 1); else if (dist > .5) q = min(q, 2); const hast = this.hektik; this.hektik = 0; if (hast > 1) q = min(q, hast > 3 ? 0 : 1);
+    const s = b.fl.s[c.i], inS = s < -60, inT = s > 170 && b.stroke !== 'smash', hoch = b.y - TY; if (q === 0) fehl = this.rnd() < .3 ? 'aus' : 'hoch';
     if (art === 'top') { if (inS && q === 1 && this.rnd() < .5 || inS && q === 0) fehl = 'netz'; else if (b.stroke === 'smash' && q < 2) fehl = 'hoch'; }
     if (art === 'slice' && inT) { if (q === 1) fehl = 'hoch'; else if (q === 0 && this.rnd() < .5) fehl = 'aus'; } if (art === 'smash') fehl = q === 0 ? 'aus' : q === 1 && this.rnd() < .35 ? 'aus' : '';
     const seite = m.side * r.ax, tx = clamp(seite * .56 - m.side * clamp(r.d, -.2, .2) * .5, -.62, .62), tz = art === 'slice' ? (r.ay < -.3 ? .52 : r.ay > .3 ? 1.12 : .95) : r.ay < -.3 ? .82 : 1.05;
     const L = this.lern, g = q / 3, w = (k) => { L[k][0] = L[k][0] * .9 + g; L[k][1] = L[k][1] * .9 + 1; }; w(b.stroke === 'slice' ? 'slice' : 'top'); w(c.x * m.side > 0 ? 'r' : 'l'); this.hab = clamp(this.hab * .75 + tx * .5, -.5, .5);
-    this.stat.schlag++; if (q === 3) this.stat.perfekt++; this.serie = q === 3 ? (this.serie ?? 0) + 1 : q === 2 ? this.serie ?? 0 : 0; this.stat.serie = max(this.stat.serie ?? 0, this.serie); const pts = q === 3 ? 5 + 5 * min(6, this.serie) : q === 2 ? 5 : 0; if (this.phase === 'duell') { if (pts) this.points += pts; } else this.points += 15 + pts;
-    this.emit('güte', { serie: q === 3 ? this.serie : 0, pts, q: r.q, d: r.d, art, gestreckt: q < r.q, hoch: hoch > .27, x: b.x, y: b.y, z: b.z }); this.schlag(m, art, q, tx, tz, fehl);
+    this.stat.schlag++; if (q === 3) this.stat.perfekt++; this.serie = q === 3 ? (this.serie ?? 0) + 1 : q === 2 ? this.serie ?? 0 : 0; this.stat.serie = max(this.stat.serie ?? 0, this.serie); let finte = false; if (this.phase !== 'rundlauf' && art !== 'smash') { if (art === this.art1) this.mono++; else { finte = this.mono > 2 && q > 1 && !fehl; this.mono = 1; this.art1 = art; } } this.finte = finte; const lies = this.mono > 3 && this.foe?.pr?.lies > 0 && !fehl; const pts = q === 3 ? 5 + 5 * min(6, this.serie) : q === 2 ? 5 : 0; if (this.phase === 'duell') { if (pts) this.points += pts; } else this.points += 15 + pts;
+    this.emit('güte', { serie: q === 3 ? this.serie : 0, pts, q: r.q, d: r.d, art, gestreckt: q < r.q && hast < 2, hast: hast > 1, hoch: hoch > .27, x: b.x, y: b.y, z: b.z }); this.schlag(m, art, q, tx, tz, fehl); if (finte) { this.points += 25; this.emit('finte', { f: this.foe }); } else if (lies) this.emit('gelesen', { f: this.foe, n: this.mono, art });
   }
   kiSchlag(f) {
     const b = this.ball, pr = f.kpr ?? f.pr ?? this.kindPr(f), c = b.c, p = f.plan, need = hypot(p.x - f.x, (p.z - f.z) * .6), rl = this.phase === 'rundlauf', reach = rl ? 1.1 : .2;
     if (need > reach) { f.swing = { art: p.art, k: 0, luft: true, x: b.x, y: b.y, z: b.z }; f.plan.weg = true; this.emit('daneben', { f }); return; }
     const s = b.fl.s[c.i]; let e = pr.err + max(0, need - .03) * (rl ? .12 : .8) + this.press, pop = pr.pop + max(0, need - .1) * .3; if (rl) e += this.rally * .017 + (this.ends[1].length + this.ends[-1].length < 5 ? .03 : 0); else e += max(0, this.rally - 3) * .026;
-    if (f.id === 'frieda' && b.stroke === 'top' && b.q >= 2) pop += .16; if (f.id === 'notnagel') { const m = max(0, this.rally - 5); e += m * .022; pop += m * .03; f.müde = min(1, m / 6); } if (f.id === 'martin' && abs(b.land?.z ?? 1) < .72) { pop += .4; e += .12; } if (b.stroke === 'slice' && b.q === 3) pop += .1; if (b.serve) { e *= .35; }
+    if (f.id === 'frieda' && b.stroke === 'top' && b.q >= 2) pop += .16; if (f.id === 'notnagel') { const m = max(0, this.rally - 5); e += m * .022; pop += m * .03; f.müde = min(1, m / 6); } if (f.id === 'martin' && abs(b.land?.z ?? 1) < .72) { pop += .4; e += .12; } if (b.stroke === 'slice' && b.q === 3) pop += .1; if (b.serve) e *= .35; else if (!rl && b.by === this.me && b.stroke !== 'smash') { if (this.finte) { e += .24; pop += .3; } else if (this.mono > 3 && pr.lies > 0) { e *= .5; pop *= .3; } } if (this.phase === 'duell') { const v = this.score[1] - this.score[0]; if (v > 1) { e += min(.14, .045 * (v - 1)); pop += min(.12, .04 * (v - 1)); } }
     const o = b.by === this.me || this.phase !== 'rundlauf' ? this.me : f; let fehl = ''; const r = this.rnd(); if (r < e) fehl = this.rnd() < .5 ? 'netz' : 'aus'; else if (r < e + pop) fehl = 'hoch'; let art = p.art; if (fehl === 'hoch' && art === 'smash') art = 'top'; if (art === 'smash' && b.y - TY < .3) art = 'top';
     let tx = (this.rnd() * 2 - 1) * .26; if (this.rnd() < pr.eck) { const L = this.lern, l = L.l[0] / L.l[1], q = L.r[0] / L.r[1], ow = this.phase === 'rundlauf' ? this.ends[-f.side][0] ?? o : o; let sd = abs(ow.x) > .12 ? -sign(ow.x) : this.rnd() < .5 ? 1 : -1; if (pr.lies > 0 && this.rnd() < pr.lies * .5 && abs(l - q) > .1) sd = (l < q ? -1 : 1) * ow.side; tx = sd * mix(.34, .6, pr.eck); } if (rl) tx *= .7;
     if (art === 'smash') tx = sign(tx || 1) * max(.2, abs(tx)); this.schlag(f, art, fehl ? 1 : this.rnd() < pr.eck * .5 ? 3 : 2, tx, art === 'slice' ? .95 : 1.02, fehl);
@@ -159,7 +159,7 @@ export class Kern {
   }
   aufs(dt) {
     const f = this.server, b = this.ball, h = this.hand(f, B); this.wait -= dt; b.x = B.x; b.y = B.y; b.z = B.z; b.s = 0;
-    if (this.toss < 0) { b.on = true; const da = abs(f.x) < .6 && sign(f.z) === f.side && abs(f.z) > HL; if (this.wait <= 0 && da) { this.toss = 0; if (f !== this.me) { const pr = f.kpr ?? f.pr ?? this.kindPr(f); this.art = this.rnd() < pr.slice ? 'slice' : 'top'; } else this.art = 'top'; this.emit('wurf', { f }); } else if (this.wait < -4) { f.x = 0; f.z = f.side * ZE; } return; }
+    if (this.toss < 0) { if (f === this.me && this.phase === 'duell' && !this.trödel && this.wait < 4.6) { this.trödel = true; this.emit('trödel', { f: this.foe }); } b.on = true; const da = abs(f.x) < .6 && sign(f.z) === f.side && abs(f.z) > HL; if (this.wait <= 0 && da) { this.toss = 0; if (f !== this.me) { const pr = f.kpr ?? f.pr ?? this.kindPr(f); this.art = this.rnd() < pr.slice ? 'slice' : 'top'; } else this.art = 'top'; this.emit('wurf', { f }); } else if (this.wait < -4) { f.x = 0; f.z = f.side * ZE; } return; }
     this.toss += dt; const T = .44, u = min(1, this.toss / T); b.y = B.y + 4 * .24 * u * (1 - u) - .03 * u; b.x = B.x + f.side * .1 * u; b.z = B.z; if (u < 1) return;
     let tx; if (f === this.me) tx = f.side * (abs(this.aim.x) > .3 ? this.aim.x * .55 : 0); else tx = (this.rnd() * 2 - 1) * .5 * (f.kpr ?? f.pr ?? this.kindPr(f)).eck; f.rh = true; b.legal = false; this.schlag(f, this.art, 2, tx, 1); if (f === this.me && this.phase === 'rundlauf') this.points += 15;
   }

@@ -53,6 +53,7 @@ export function stoffe() {
     licht: new THREE.MeshBasicMaterial({ color: '#ffd68a', toneMapped: false }), plane: new THREE.MeshStandardMaterial({ map: plane, roughness: .9, side: THREE.DoubleSide }), schild: new THREE.MeshStandardMaterial({ map: schild, roughness: .5 }), marken: new THREE.MeshStandardMaterial({ map: marken, roughness: .9 }),
     zelt: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, side: THREE.DoubleSide, emissive: '#ffb45a', emissiveIntensity: .1 }),
   };
+  m.sack.defines = { ...m.sack.defines, BEWEGT: '' }; // im Winter bleibt auf Säcken kein Schnee: sonst weiß auf weiß
   return { ...m, weg() { for (const x of Object.values(m)) { x.map?.dispose(); x.dispose(); } } };
 }
 
@@ -68,7 +69,7 @@ export function sackForm() {
 }
 
 /** Treibender Baumstamm mit Wurzelteller und einem Rest Laub, 4,8 m lang */
-export function stamm() { const r = '#6b4a2e', d = '#523722'; return eins([zyl(.3, .4, 4.4, r, 0, 0, 0, 0, 0, Math.PI / 2, 9), zyl(.31, .31, .03, '#cba671', -2.21, 0, 0, 0, 0, Math.PI / 2, 9), zyl(.09, .15, 1.5, r, -.9, .66, .1, .25, 0, .5, 6), zyl(.07, .12, 1.2, d, .5, .42, -.45, -.8, 0, -.3, 6), zyl(.05, .13, .9, d, 2.4, .42, .1, .3, 0, -.9, 5), zyl(.05, .13, .9, d, 2.45, -.1, .42, 1.3, 0, -.9, 5), zyl(.05, .12, .8, d, 2.4, .1, -.45, -1.2, 0, -.8, 5), kug(.42, '#5d7a35', -1.2, 1.38, .3, [1.2, .8, 1], 7), kug(.3, '#6f8c3e', -.75, 1.15, .02, [1, .8, 1.1], 7)]); }
+export function stamm() { const r = '#6b4a2e', d = '#523722'; return eins([zyl(.3, .4, 4.4, r, 0, 0, 0, 0, 0, Math.PI / 2, 9), zyl(.31, .31, .03, '#cba671', -2.21, 0, 0, 0, 0, Math.PI / 2, 9), zyl(.09, .15, 1.5, r, -.9, .66, .1, .25, 0, .5, 6), zyl(.07, .12, 1.2, d, .5, .42, -.45, -.8, 0, -.3, 6), zyl(.05, .13, .9, d, 2.4, .42, .1, .3, 0, -.9, 5), zyl(.05, .13, .9, d, 2.45, -.1, .42, 1.3, 0, -.9, 5), zyl(.05, .12, .8, d, 2.4, .1, -.45, -1.2, 0, -.8, 5), ...[[-1.25, 1.3, .36, .2], [-1.02, 1.42, .16, .16], [-.98, 1.2, .42, .15], [-1.4, 1.12, .18, .14], [-.72, .98, .3, .13], [.66, .98, -.92, .16], [.86, .84, -.74, .12], [.5, .84, -1.02, .12]].map(([x, y, z, g], i) => kug(g, ['#59702f', '#6c8436', '#4d6229'][i % 3], x, y, z, [1.3, .55, 1.1], 6))]); }
 
 /** Vorrat an Säcken in einem Zeichenaufruf */
 export class Saecke {

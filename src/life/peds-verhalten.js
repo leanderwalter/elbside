@@ -51,10 +51,10 @@ export class Verhalten {
   // --- Beschäftigungen ---
   /** im Vorbeigehen: Schaufenster, Bank, Denkmal, Bekannte */
   gelegenheit(p, dt) {
-    if ((p.pause = (p.pause ?? 4) - dt) > 0) return; p.pause = 1; const { rnd, orte } = this.p; if (p.dinge.rad || p.art === 'sport' || p.eile) return; const { x, z } = p.pos;
+    if ((p.pause = (p.pause ?? 4) - dt) > 0) return; p.pause = 1; const { rnd, orte } = this.p; if (p.dinge.rad || p.beladen || p.art === 'sport' || p.eile) return; const { x, z } = p.pos;
     for (const o of orte.nah(x, z, 7)) { if (o.besetzt && o.besetzt.aktiv) continue; const w = o.k === 'bank' ? (p.alter > 60 ? .5 : .2) * (this.p.nass ? 0 : 1) : o.k === 'blick' ? (p.art === 'tourist' ? .6 : .08) : .26; if (rnd() < w) return this.hin(p, o); }
     if (rnd() < .035 && !p.dinge.hund) return this.beginne(p, rnd() < .6 ? 'handy' : 'gucken', 3 + rnd() * 6);
-    if (rnd() < .75) for (const q of this.p.list) if (q !== p && !q.fuehrer && !q.gruppe && q.zustand === 'geh' && !q.dinge.rad && q.art !== 'sport' && q.kante && !q.partner && !p.partner && Math.abs(q.pos.x - x) < 4 && Math.abs(q.pos.z - z) < 4 && Math.cos(q.h - p.h) < .2 && rnd() < .3) return this.plausch(p, q);
+    if (rnd() < .75) for (const q of this.p.list) if (q !== p && !q.fuehrer && !q.gruppe && q.zustand === 'geh' && !q.dinge.rad && !q.beladen && q.art !== 'sport' && q.kante && !q.partner && !p.partner && Math.abs(q.pos.x - x) < 4 && Math.abs(q.pos.z - z) < 4 && Math.cos(q.h - p.h) < .2 && rnd() < .3) return this.plausch(p, q);
   }
   hin(p, o) { o.besetzt = p; p.ort = o; p.zustand = 'hin'; p.t = 0; }
   hingehen(p, dt) { const o = p.ort; p.t += dt; const d = p.steuern(o.sx, o.sz, p.tempo * .9, dt); if (d < .35 || p.t > 4 && d < .8) { if (o.k === 'bank') this.setzen(p, o); else this.beginne(p, o.k === 'blick' ? 'foto' : 'fenster', o.k === 'blick' ? 5 + this.p.rnd() * 7 : 4 + this.p.rnd() * 7, o); } else if (p.t > 10) { o.besetzt = null; this.zurueck(p); } }
@@ -62,7 +62,7 @@ export class Verhalten {
     p.zustand = 'steh'; p.beschaeftigung = was; p.t = 0; p.dauer = dauer; p.ort = o ?? null; if (o) p.hz = o.h ?? p.hz;
     if (was === 'fenster') { p.spiel(this.p.rnd() < .5 && !p.schirm ? 'think' : p.grundhaltung()); if (this.p.rnd() < .5) p.spaeter = [1.6, () => p.sage(aus(SCHAUFENSTER))]; }
     else if (was === 'foto') { p.spiel('photo'); p.blitzt = 1.4 + this.p.rnd() * 1.5; if (this.p.rnd() < .45) p.spaeter = [.8, () => p.sage(aus(FOTO))]; }
-    else if (was === 'handy') p.spiel('phone', { call: this.p.rnd() < .3 }); else if (was === 'gucken') p.spiel(this.p.rnd() < .4 ? 'scan' : 'hips');
+    else if (was === 'handy') p.spiel('phone', { call: this.p.rnd() < .3 }); else if (was === 'gucken') p.spiel(p.dinge.becher ? 'drink' : p.dinge.baum || p.dinge.schlitten ? p.grundhaltung() : this.p.rnd() < .4 ? 'scan' : 'hips');
   }
   setzen(p, o) { p.zustand = 'steh'; p.beschaeftigung = 'bank'; p.t = 0; p.dauer = 14 + this.p.rnd() * 30; p.ort = o; p.sitz = o; p.pos.x = o.bx; p.pos.z = o.bz; p.hz = p.h = o.h; p.vx = p.vz = 0; p.spiel('sit', { seat: .45 }); }
   angekommen(p) { const r = this.p.rnd(), b = p.platz; p.t = 0; if (b.abgang?.() || r < .22) { p.platz = null; return this.zurueck(p); } if (r < .6 && b.blick && (p.art === 'tourist' || r < .34)) { const [x, z] = b.blick[this.p.rnd() * b.blick.length | 0]; this.beginne(p, p.art === 'tourist' ? 'foto' : 'gucken', 4 + this.p.rnd() * 6, { h: Math.atan2(-(x - p.pos.x), -(z - p.pos.z)) }); } else if (r < .75) this.beginne(p, 'handy', 4 + this.p.rnd() * 6); p.ziel = this.platzPunkt(b); }

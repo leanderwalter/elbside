@@ -6,13 +6,13 @@ const C = THREE.ShaderChunk;
 
 /** Feld aus vec4, von allen Programmen geteilt (gleiche Referenz, deshalb Float32Array).
  *  0 Lichtrichtung.xyz, an | 1 Horizontfarbe, Dunstdichte | 2 Gegenlichtfarbe, Bündelung | 3 Bodennebelfarbe, Dichte
- *  4 Bodennebel: Höhe, Abfall, -, Lichtstärke | 5 Nässe, Schnee, Regen, Zeit | 6 Wolkenschatten: Stärke, x, z, Bedeckung | 7 Nacht, Blitz, Wind x, Wind z */
+ *  4 Bodennebel: Höhe, Abfall, Winter (so viel Schnee liegt schon, 0 im Sommer), Lichtstärke | 5 Nässe, Schnee, Regen, Zeit | 6 Wolkenschatten: Stärke, x, z, Bedeckung | 7 Nacht, Blitz, Wind x, Wind z */
 export const W = new Float32Array(32);
 /** Räume und Dächer (füllt gfx/innen.js): 0 Anzahl, Kamera im Raum 0..1 | je Kasten zwei vec4: Mitte x, z, cos, sin | halbe Länge (negativ: offenes Dach, weiche Kante), halbe Breite (0: Kreis), Boden, Decke */
 export const I = new Float32Array(4 + 8 * 8);
 /** Einzelwerte für eigene Shader anderer Systeme: material.uniforms.uZeit = U.time usw. (gleiche Objekte teilen, nicht kopieren) */
 export const U = {
-  time: { value: 0 }, night: { value: 0 }, wet: { value: 0 }, snow: { value: 0 }, rain: { value: 0 }, wind: { value: new THREE.Vector2(1, 0) },
+  time: { value: 0 }, night: { value: 0 }, wet: { value: 0 }, snow: { value: 0 }, winter: { value: 0 }, rain: { value: 0 }, wind: { value: new THREE.Vector2(1, 0) },
   sunDir: { value: new THREE.Vector3(.4, .8, .3).normalize() }, lightDir: { value: new THREE.Vector3(.4, .8, .3).normalize() }, sunColor: { value: new THREE.Color(1, 1, 1) },
   skyColor: { value: new THREE.Color(.3, .5, .8) }, horizonColor: { value: new THREE.Color(.7, .8, .9) }, welt: { value: W }, detail: { value: null }, detailAn: { value: 0 },
 };
@@ -54,10 +54,17 @@ float weltWolkenschatten( vec3 P ) {
   float n = weltRausch( q ) * .62 + weltRausch( q * 2.7 + 7.3 ) * .28 + weltRausch( q * 7.1 ) * .1;
   return 1. - welt[ 6 ].x * smoothstep( 1. - welt[ 6 ].w - .12, 1. - welt[ 6 ].w + .16, n );
 }
+/** Winter: Materialien, die es besser wissen (Fahrbahn, Gehweg, Boden), setzen vor weltWetter selbst, wie viel Schnee liegt (weltDecke 0..1, -1 = überall, wo es eben ist) und wie nass es ist (weltNass 0..1).
+ *  defines BEWEGT: liegender Schnee bleibt darauf nicht liegen (Leute, Zweiräder, Tiere, Scheiben) */
+float weltDecke = - 1., weltNass = 0.;
 /** Nässe, Pfützen, Schnee. alb = Farbe, ro = Rauheit, N = Normale (Sichtraum), P = Weltpunkt */
 void weltWetter( inout vec3 alb, inout float ro, inout vec3 N, vec3 P, mat4 vm ) {
   #ifndef TROCKEN
-  float w = welt[ 5 ].x, s = welt[ 5 ].y;
+  float w = welt[ 5 ].x, s = welt[ 5 ].y, win = welt[ 4 ].z;
+  if ( win > .01 ) w = max( w, weltNass * win );
+  #ifdef BEWEGT
+    s = max( 0., s - win );
+  #endif
   if ( w + s > .003 ) {
     if ( weltI[ 0 ].x > .5 ) { float i = 1. - weltInnen( P ); w *= i; s *= i; }
     vec3 n = ( vec4( N, 0. ) * vm ).xyz; float g = weltRausch( P.xz * .37 ) * .62 + weltRausch( P.xz * 1.31 ) * .28 + weltRausch( P.xz * 5.7 ) * .1;
@@ -71,7 +78,14 @@ void weltWetter( inout vec3 alb, inout float ro, inout vec3 N, vec3 P, mat4 vm )
         N = normalize( mix( N, normalize( u + ( vm * vec4( r.x, 0., r.y, 0. ) ).xyz ), pf ) );
       }
     }
-    if ( s > .003 ) { float q = smoothstep( .42, .72, n.y + ( g - .5 ) * .5 ) * smoothstep( 0., .25 + .35 * g, s ); alb = mix( alb, vec3( .82, .86, .92 ), q * .96 ); ro = mix( ro, .82, q ); }
+    if ( s > .003 ) {
+      float q = smoothstep( .42, .72, n.y + ( g - .5 ) * .5 ) * smoothstep( 0., .25 + .35 * g, s ); vec3 sn = vec3( .82, .86, .92 );
+      if ( win > .01 ) { // liegt schon länger: Wehen, weiche Kanten, nah glitzert es
+        if ( weltDecke >= 0. ) q = smoothstep( .3, .6, n.y ) * clamp( weltDecke, 0., 1. ) * min( 1., s * 1.1 );
+        float nah = clamp( 1.3 - length( P - cameraPosition ) * .06, 0., 1. ), fl = nah > 0. ? step( .982, weltHash( floor( P.xz * 46. ) + floor( P.y * 23. ) ) ) * nah * q : 0.;
+        sn *= .9 + .2 * g; N = normalize( mix( N, ( vm * vec4( 0., 1., 0., 0. ) ).xyz, q * .4 * smoothstep( .8, .98, n.y ) ) ); alb = mix( alb, sn, q * .97 ); ro = mix( ro, .86 - .6 * fl, q );
+      } else { alb = mix( alb, sn, q * .96 ); ro = mix( ro, .82, q ); }
+    }
   }
   #endif
 }
@@ -153,6 +167,9 @@ patch('lights_fragment_begin', /(for \( int i = 0; i < NUM_DIR_LIGHTS; i \+\+ \)
 			directLight.color *= weltWolkenschatten( weltP );
 		#endif
 		#if defined( WELT_KASKADE ) && UNROLLED_LOOP_INDEX == 0
+			#if defined( STANDARD ) && ! defined( USE_CLEARCOAT )
+			if ( dot( geometryNormal, directLight.direction ) <= 0. ) directLight.color = vec3( 0. ); else // von der Sonne abgewandt: dunkel auch ohne die Schattenkarte zu lesen
+			#endif
 			directLight.color *= receiveShadow ? weltSonnenschatten() : 1.0;
 		#elif defined( USE_SHADOWMAP ) && ( UNROLLED_LOOP_INDEX < NUM_DIR_LIGHT_SHADOWS )`);
   return `${a}\n\t\t#if ! ( defined( WELT_KASKADE ) && UNROLLED_LOOP_INDEX == 1 )${body}\n\t\t#endif${c}`;

@@ -83,7 +83,7 @@ export class Hud {
     for (const z of this.ziele) if (z.fertig) this.setze('z' + z.i, 'aus', () => { z.dom.style.display = 'none'; });
     for (const z of reihe) {
       if (z.fertig) { this.setze('z' + z.i, 'aus', () => { z.dom.style.display = 'none'; }); continue; }
-      const L = z.lose, rang = best.indexOf(z), an = z === s.ziel, wichtig = rang < 3 || an || z.express; V.set(L ? L.b.x : z.mx, L ? L.b.y + .9 : z.oben, L ? L.b.z : z.mz).project(cam); let x = (V.x * .5 + .5) * w, y = (-V.y * .5 + .5) * h, hinten = V.z > 1, rand = hinten || x < 0 || x > w || y < 0 || y > h;
+      const L = z.lose, rang = best.indexOf(z), an = z === s.ziel, wichtig = rang < 3 || an || z.express; V.set(L ? L.b.x : z.mx, L ? L.b.y + .9 : z.oben, L ? L.b.z : z.mz).project(cam); let x = (V.x * .5 + .5) * w, y = (-V.y * .5 + .5) * h, hinten = V.z > 1, rand = hinten || x < u * 2.2 || x > w - u * 2.2 || y < 0 || y > h;
       if (hinten) { x = w - x; y = h * .6; }
       if (rand) { const m = u * 2.2; if (hinten) x = x < w / 2 ? m : w - m; x = Math.max(m, Math.min(w - m, x)); y = Math.max(u * 8.4, Math.min(h - m * 6, y)); }
       const zeig = !rand || wichtig && rang < 4; this.setze('z' + z.i, zeig ? 'an' : 'aus', (v) => { z.dom.style.display = v === 'an' ? '' : 'none'; }); if (!zeig) continue;

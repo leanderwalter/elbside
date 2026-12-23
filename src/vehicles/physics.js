@@ -14,6 +14,7 @@
 // Von außen setzen geht immer: v.pos, v.heading, v.vel verändern oder v.place(x, z, heading, y?). v.kinematic = true: Lage kommt nur von außen (Verkehr), ein harter Stoß macht das Fahrzeug wieder frei.
 import * as THREE from 'three';
 import { along, ribbon } from '../world/world.js';
+import { edition } from '../core/edition.js';
 export const H = 1 / 120, G = 9.81;
 /** Haftung je Belag (1 = trockener Asphalt), Rollwiderstand in m/s², Unebenheit in m */
 export const GRIP = { asphalt: 1, bridge: 1, cobble: .87, paving: .95, solid: .95, platform: .95, gravel: .7, ballast: .62, grass: .64, pitch: .68, park: .66, garden: .64, meadow: .58, field: .55, forest: .58, sand: .52, water: .4 };
@@ -21,7 +22,7 @@ export const ROLL = { asphalt: .12, bridge: .12, cobble: .18, paving: .13, grave
 export const BUMP = { cobble: .006, gravel: .012, ballast: .035, grass: .016, park: .012, garden: .014, meadow: .026, field: .04, forest: .03, sand: .02 };
 export const LOOSE = { gravel: 1, ballast: 1, grass: .5, meadow: .6, field: 1.2, forest: .8, sand: 1.4, park: .4, garden: .5, pitch: .3 };
 /** Haftungsfaktor des Wetters */
-export function wetGrip(weather) { return { rain: .78, storm: .7, snow: .5, fog: .96 }[weather] ?? 1; }
+export function wetGrip(weather) { if (edition.winter) return weather === 'snow' ? .87 : weather === 'fog' ? .94 : .96; /* Winter-Edition: gestreut, die Schwalbe bleibt fahrbar */ return { rain: .78, storm: .7, snow: .5, fog: .96 }[weather] ?? 1; }
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 const _e = new THREE.Euler(0, 0, 0, 'YXZ'), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _w = new THREE.Vector3();

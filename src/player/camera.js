@@ -4,6 +4,7 @@
 //   Fahrzeuge dürfen mitgeben: camRange (Abstand), camY (Drehpunkt über pos), camPitch, eye {x,y,z} (Ich-Ansicht)
 //   shake(0..1) (mal settings.shake 0..1; ohne Angabe 1, bei „Bewegung reduzieren“ im Betriebssystem .3), setFov(grad|null), snap() (ohne Übergang hinter die Figur), lookTo(yaw, pitch), zoom (Mausrad), follow (bool: folgt Fahrzeugen von selbst), photo (Fotomodus an)
 import { waterAt } from './water.js';
+import { drueber } from './sicht.js';
 const TAU = Math.PI * 2, wrap = (a) => a - TAU * Math.round(a / TAU), clamp = (v, a, b) => v < a ? a : v > b ? b : v, K = (k, dt) => 1 - Math.exp(-k * dt), ease = (t) => t * t * (3 - 2 * t);
 const MODES = ['third', 'far', 'first'];
 const EYE = { drive: .74, bike: 1.6, moped: 1.55, scooter: 1.68, idle: 1.63, row: 1.05, paddle: 1.05, sit: 1.2, ride: 2.05 }; // Augenhöhe über v.seat je Haltung; v.eye {x,y,z} geht vor
@@ -119,7 +120,7 @@ export default {
   /** nie unter Gelände oder Wasserspiegel */
   floor(c, world) { const p = c.position, h = world.height(p.x, p.z) + .3; if (p.y < h) p.y = h; if (this.tick % 4 === 0 || this.lx == null || Math.abs(this.lx - p.x) + Math.abs(this.lz - p.z) > 3) { this.lx = p.x; this.lz = p.z; this.lvl = waterAt(world, p.x, p.z); } if (this.lvl != null && p.y < this.lvl + .28) p.y = this.lvl + .28; },
   /** Strahl gegen Welt; dünne Pfosten und Fahrzeuge zählen nicht. -> Abstand oder null */
-  cast(o, d, max) { const { world, player } = this.ctx, G = this.gh; let r = null, res = null; for (let i = 0; i < 6; i++) { r = world.raycast(o, d, max); const c = r?.collider; if (!r) break; if (!c || !thin(c) && c.kind !== 'vehicle' && (!player.vehicle || c.data !== player.vehicle && c.vehicle !== player.vehicle)) { res = r.dist; break; } c.ghost = true; G.push(c); } while (G.length) G.pop().ghost = false; return res; },
+  cast(o, d, max) { const { world, player } = this.ctx, G = this.gh; let r = null, res = null; for (let i = 0; i < 8; i++) { r = world.raycast(o, d, max); const c = r?.collider; if (!r) break; if (!c || !thin(c) && !drueber(r, d) && c.kind !== 'vehicle' && (!player.vehicle || c.data !== player.vehicle && c.vehicle !== player.vehicle)) { res = r.dist; break; } c.ghost = true; G.push(c); } while (G.length) G.pop().ghost = false; return res; },
   /** steckt der Strahl in einem Körper (Dach, Brückendeck von unten)? -> freie Länge */
   solid(o, d, L) {
     const { world } = this.ctx, n = Math.min(10, Math.ceil(L / .8)); for (let i = 1; i <= n; i++) { const s = L * i / n; if (this.inside(world, o, d, s)) { let a = L * (i - 1) / n, b = s; for (let k = 0; k < 4; k++) { const m = (a + b) / 2; if (this.inside(world, o, d, m)) b = m; else a = m; } return Math.max(.03, a - .25); } } return L;

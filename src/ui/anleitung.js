@@ -42,6 +42,16 @@ export function tastenText(ctx, s, kurz = false) {
   if (finger || pad) s = s.replace(/(?<!\p{L})([Mm]it) A und D(?!\p{L})/gu, '$1 dem Stick').replace(/(?<!\p{L})A(?:\/| und | oder )D(?!\p{L})/gu, 'Stick ←→');
   return s.replace(/(?<!\p{L})Q(\/| und )E(?!\p{L})/gu, (_, z) => L('yawL') + z + L('yawR')).replace(WO, (m) => L(IMSATZ[m]));
 }
+/** ist etwas anderes als die Tastatur in Grundbelegung in Benutzung? */
+export const anders = (ctx) => !!ctx.touch?.on || ctx.input.lastDevice === 'gamepad' || Object.values(IMSATZ).some((a) => ctx.input.bind[a].k[0] !== ACTIONS[a].k[0]);
+const HALT = /(?<!\p{L})[WASDQEF](?: oder [WASDQEF])? (?:halten|drücken|beim|hoch|runter)|\([WASDQEF]\)/u;
+/** Text aus der Anzeige eines Minispiels fürs benutzte Gerät. kappe: der Text steht allein auf einer Tastenkappe, 'links': Kappe A, gleich daneben D */
+export function spielText(ctx, spec, s, kappe = false) {
+  const roh = s.trim(); if (kappe ? !(roh in IMSATZ) : !/Leertaste|(?<!\p{L})Shift(?!\p{L})/u.test(s) && !HALT.test(s)) return s; const I = ctx.input, D = SPIELE[spec.id] ?? {}, pad = I.lastDevice === 'gamepad' && !ctx.touch?.on;
+  const wort = (m) => { const a = IMSATZ[m]; if (pad) return D.gas && (a === 'fwd' || a === 'back') ? a === 'fwd' ? 'RT' : 'LT' : t(I.label(a)); if (!ctx.touch?.on) return t(I.label(a)); const b = (knoepfe(spec) ?? []).find(([x]) => x === a || x === 'gas' && a === 'fwd' || x === 'rueck' && a === 'back'), n = b?.[1].replace(/-(?=\p{Ll})/gu, ''); return n ? kappe ? n : `„${n}“` : a in GEHTNAME ? GEHTNAME[a] : m === 'Leertaste' ? 'Finger' : m; };
+  if (pad && kappe === 'links') return 'Stick ←'; if (pad) s = s.replace(/(?<!\p{L})A(?:\/| und | oder )D(?!\p{L})/gu, 'Stick ←→'); return s.replace(WO, (m) => pad && /^[ABX]$/.test(m) ? m : wort(m)); // A, B und X sind am Gamepad schon Knöpfe
+}
+const GEHTNAME = { fwd: 'Stick ↑', back: 'Stick ↓', left: 'Stick ←', right: 'Stick →' };
 const ISTTASTE = /(?<![\p{L}\d])(Leertaste|Shift|Enter|Maus|Mausrad|Klick|Linke Maustaste|Rechte Maustaste|WASD|[A-Z]|[←→↑↓])(?![\p{L}\d])/u;
 export function anleitung(ctx, spec) {
   const g = ctx.touch?.on ? 'finger' : ctx.input.lastDevice === 'gamepad' ? 'pad' : 'tast', D = SPIELE[spec.id] ?? {}, aus = [];

@@ -7,7 +7,7 @@ import * as K from '../lib/ballon-kulisse.js';
 import * as L from '../lib/ballon-luft.js';
 import { hud as anzeige } from '../lib/ballon-hud.js';
 
-const DAUER = 200, SAECKE = 8, PUNKTE = [500, 300, 150], KETTE = 6.5, EILZEIT = 17, klemm = (v, a, b) => v < a ? a : v > b ? b : v, wrap = (d) => ((d % 360) + 540) % 360 - 180, zufall = (l) => l[Math.random() * l.length | 0];
+const DAUER = 215, SAECKE = 8, PUNKTE = [500, 300, 150], KETTE = 6.5, EILZEIT = 17, klemm = (v, a, b) => v < a ? a : v > b ? b : v, wrap = (d) => ((d % 360) + 540) % 360 - 180, zufall = (l) => l[Math.random() * l.length | 0];
 const SPRUCH = {
   schwan: ['Martin hat Post. Er liest nur die Kleinanzeigen.', 'Zustellung an Schwan. Unterschrift: Flosse.'],
   markt: ['Genau vor die Bratwurst. So geht Zustellung.', 'Marktplatz bedient. Der Käsestand hat geklatscht.'],
@@ -27,7 +27,7 @@ export default {
   desc: { de: 'Ein Ballon hat kein Lenkrad, nur vier Stockwerke Wind. Der Stern am Windturm zeigt die Höhe, die zum Ziel trägt. Postsäcke abwerfen, Postballons sammeln und vor der Nacht auf dem weißen Kreuz landen. Bolle fährt mit, als Ballast.' },
   how: [{ keys: 'Leertaste / W', de: 'Brenner: steigen' }, { keys: 'S / Shift', de: 'Ventil: sinken' }, { keys: 'F / Klick', de: 'Postsack abwerfen' }, { keys: 'A / D', de: 'umsehen' }, { keys: 'E', de: 'anderes Ziel' }, { keys: 'C', de: 'Blick über den Korbrand' }],
   place: { x: START.x + 9, z: START.z + 4, heading: 1.2 }, radius: 4,
-  score: { unit: { de: 'Punkte' }, better: 'high', medals: [600, 1500, 2400] },
+  score: { unit: { de: 'Punkte' }, better: 'high', medals: [550, 1400, 2100] },
   hour: 20.45, weather: 'clear',
 
   async load(g) {
@@ -118,8 +118,8 @@ export default {
     if (b.y < y) { const v = b.vy; b.y = y; if (s.phase === 'boden') b.vy = Math.max(0, b.vy); else { if (v < -1.2 && !s.amBoden) this.aufsetzen(g, -v); b.vy = v < -2.4 ? -v * .32 : 0; } }
     if (amBoden) { if (s.phase === 'boden' && !s.gestiegen) { b.vx = b.vz = 0; b.x = START.x; b.z = START.z; } else { const deck = s.aufKahn(b.x, b.z), r = Math.exp(-dt * (s.landeP != null ? 40 : deck ? 14 : 4)), kx = deck ? -1.35 : 0; // an Deck greift gleich jemand nach dem Seil
       b.vx = kx + (b.vx - kx) * r; b.vz *= r; } }
-    s.amBoden = amBoden; const h = b.y - g.world.height(b.x, b.z); if (h > 1.5) s.gestiegen = true; if (s.phase === 'boden' && h > 5) { s.phase = 'fahrt'; g.sound('cheer', { vol: .5 }); s.hud.tipp('Jede Höhe hat ihren eigenen Wind. <b>Der Turm rechts</b> zeigt, wohin er dich schiebt.', 6); this.sag(g, 'fliegen', 'Und es heißt Ballon FAHREN. Wer fliegen sagt, zahlt eine Runde.', 4); }
-    if (s.phase === 'fahrt') { s.luftzeit += dt; if (b.y < y + .3 && Math.abs(b.vy) < .8 && b.heiss < F.schweben(b) + .02) { s.ruhe += dt; const endgueltig = b.gas <= 0 || b.z > 400 || g.left < 12; if (!endgueltig && s.ruhe > .25) this.einmal(g, 'zwischen', 'Zwischenlandung! <kbd>Leertaste</kbd> <b>Brenner an</b>, sonst ist hier Endstation.', 4); if (!endgueltig && s.ruhe > .5) this.sag(g, 'zwischen', SPRUCH.zwischen); if (s.ruhe > (s.aufKahn(b.x, b.z) ? .35 : endgueltig ? .8 : 5)) this.gelandet(g); } else s.ruhe = Math.max(0, s.ruhe - dt); } // kurze Brennerstöße beim Aufsetzen zählen nicht als Abheben
+    s.amBoden = amBoden; const h = b.y - g.world.height(b.x, b.z); if (h > 1.5) s.gestiegen = true; if (s.phase === 'boden' && h > 5) { s.phase = 'fahrt'; s.schutz = 9; g.sound('cheer', { vol: .5 }); s.hud.tipp('Jede Höhe hat ihren eigenen Wind. <b>Der Turm rechts</b> zeigt, wohin er dich schiebt.', 6); this.sag(g, 'fliegen', 'Und es heißt Ballon FAHREN. Wer fliegen sagt, zahlt eine Runde.', 4); }
+    if (s.phase === 'fahrt') { s.luftzeit += dt; if (b.y < y + .3 && Math.abs(b.vy) < .8 && b.heiss < F.schweben(b) + .02) { s.ruhe += dt; const endgueltig = b.gas <= 0 || b.z > 400 || g.left < 12 || s.nachspiel; if (!endgueltig && s.ruhe > .25) this.einmal(g, 'zwischen', 'Zwischenlandung! <kbd>Leertaste</kbd> <b>Brenner an</b>, sonst ist hier Endstation.', 4); if (!endgueltig && s.ruhe > .5) this.sag(g, 'zwischen', SPRUCH.zwischen); if (s.ruhe > (s.aufKahn(b.x, b.z) ? .35 : endgueltig ? .8 : 5)) this.gelandet(g); } else s.ruhe = Math.max(0, s.ruhe - dt); } // kurze Brennerstöße beim Aufsetzen zählen nicht als Abheben
     s.ax = (b.vx - vx) / Math.max(dt, .001); s.az = (b.vz - vz) / Math.max(dt, .001);
   },
   aufsetzen(g, v) { const s = g.s, b = s.b; s.stoss = v; g.sound(v > 3 ? 'thud' : 'jump', { vol: Math.min(1, .3 + v * .12) }); s.fx.wirf('staub', b.x, b.y + .3, b.z, 10 + v * 3, 2 + v * .5); s.ballon.stoss(v * 1.1); if (v > 3) g.ctx.cam.shake(Math.min(.7, v * .09)); s.letzterStoss = v; if (v > 2.5 && g.world.waterLevel(b.x, b.z) == null && Math.hypot(b.x - WIESE.x, b.z - WIESE.z) > WIESE.r[2]) this.sag(g, 'hopser', SPRUCH.hopser); },
@@ -145,8 +145,10 @@ export default {
     if (neu > alt) { g.score(neu - alt); z.punkte = neu; H.zahl(p.x, y + 4, p.z, `+${neu - alt}`, ['Volltreffer!', 'Sauber zugestellt', 'Zählt noch'][i], [1.5, 1.15, .95][i], ['#ffe08a', '#fff', '#e8ddc4'][i]); } else H.zahl(p.x, y + 4, p.z, 'Schon da', 'besser wäre besser', .8, '#e8ddc4');
     H.liste(z.id, 'ok', z.punkte); if (z.offen) { z.offen = false; s.treffer++; this.sag(g, z.id, SPRUCH[z.id], .5); if (z.id === 'schwan') { s.martin.freu(4); g.sound('honk', { pos: ort }); } if (z.id === 'kahn') { g.sound('horn_ship', { pos: ort, vol: .9 }); s.kapitaen.play('wave', { once: false }); } if (z.id === 'stadion') g.sound('whistle', { pos: ort }); if (s.treffer === s.ziele.length) { g.score(250); H.zahl(s.b.x, s.b.y + 3, s.b.z, '+250', 'Zustellquote 100 %', 1.3, '#bfe08a'); this.sag(g, 'alle', SPRUCH.alle, 3.6); } if (s.aktiv === z) this.naechstes(g); }
   },
-  naechstes(g) { const s = g.s, b = s.b, l = s.ziele.filter((z) => z.offen && !z.vorbei); s.stern.y = null; s.sternT = 0; s.aktiv = b.last > 0 && l.length ? l.reduce((a, z) => Math.hypot(z.x - b.x, z.z - b.z) < Math.hypot(a.x - b.x, a.z - b.z) ? z : a) : null; g.sound('tick'); if (!s.aktiv && s.phase === 'fahrt') s.hud.tipp('Post ist raus. <b>Lande auf dem weißen Kreuz</b> in der Elbwiese!', 6); },
-  wechseln(g) { const s = g.s, l = [...s.ziele.filter((z) => z.offen && s.b.last > 0), null], i = l.indexOf(s.aktiv); s.aktiv = l[(i + 1) % l.length]; if (s.aktiv) { s.aktiv.vorbei = false; s.aktiv.min = null; } s.stern.y = null; s.sternT = 0; g.sound('click'); s.vonHand = s.t; },
+  naechstes(g) { const s = g.s, b = s.b, l = s.ziele.filter((z) => z.offen && !z.vorbei); this.neuerKurs(g); s.aktiv = b.last > 0 && l.length ? l.reduce((a, z) => Math.hypot(z.x - b.x, z.z - b.z) < Math.hypot(a.x - b.x, a.z - b.z) ? z : a) : null; g.sound('tick'); if (!s.aktiv && s.phase === 'fahrt') s.hud.tipp('Post ist raus. <b>Lande auf dem weißen Kreuz</b> in der Elbwiese!', 6); },
+  /** neues Ziel, neuer Stern: die Postballons vom alten Weg ziehen ab */
+  neuerKurs(g) { const s = g.s, b = s.b; s.stern.y = null; s.sternT = 0; for (const q of s.post.l) if (Math.hypot(q.x - b.x, q.z - b.z) > 30) q.da = false; s.postT = s.t + 5.5; },
+  wechseln(g) { const s = g.s, l = [...s.ziele.filter((z) => z.offen && s.b.last > 0), null], i = l.indexOf(s.aktiv); s.aktiv = l[(i + 1) % l.length]; if (s.aktiv) { s.aktiv.vorbei = false; s.aktiv.min = null; s.aktiv.seit = 0; } this.neuerKurs(g); g.sound('click'); s.vonHand = s.t; },
 
   // --- Einsammeln und Anstoßen ---
   einsammeln(g) {
@@ -173,19 +175,19 @@ export default {
     const D = (z ?? WIESE), v = z?.faehrt ? -1.35 : 0, dx = s.fall.x - D.x - v * (s.fall.t ?? 0), dz = s.fall.z - D.z, d = s.zd = Math.hypot(dx, dz);
     // Stern: welche Höhe trägt zum Ziel? Kurz davor steht er still, dann zählt nur noch der Wurf
     if (s.phase === 'fahrt' && (s.sternT -= 1) < 0) { s.sternT = 9; const neu = s.stern.y == null; if (neu || d > 34) F.stern(b, z ? { x: z.x, z: z.z, oben: z.oben, vx: v } : WIESE, !z, s.stern.y, TUERME, STROM, s.stern); if (s.eil) { const q = F.stern(b, { x: s.eil.x, z: s.eil.z, oben: s.eil.y }, false, s.eil.sy, TUERME, STROM, s.eil.st ??= {}); s.eil.sy = q.d < 40 ? q.y : null; } this.aufhaengen(g, d); }
-    if (!z) return; z.min = Math.min(z.min ?? 1e9, d);
+    if (!z || s.phase !== 'fahrt') return; if (b.last <= 0 && !s.saecke.some((q) => q.an)) return this.naechstes(g); z.min = Math.min(z.min ?? 1e9, d); z.seit = (z.seit ?? 0) + g.ctx.time.dt;
     if (s.t - (s.vonHand ?? -99) < 12) return;
     // vorbei ist vorbei: das nächste Ziel nehmen, statt im Kreis zu fahren
-    if (d > z.min + 45 && z.min < 110 && dx * b.vx + dz * b.vz > 0 && !s.saecke.some((q) => q.an)) { z.vorbei = true; if (z.offen) s.hud.liste(z.id, 'nix'); this.naechstes(g); return; }
+    if ((d > z.min + 45 && z.min < 110 || !z.faehrt && z.seit > 46 && d > 90) && dx * b.vx + dz * b.vz > 0 && !s.saecke.some((q) => q.an)) { z.vorbei = true; if (z.offen) s.hud.liste(z.id, 'nix'); this.naechstes(g); return; }
     // Reicht das Licht noch für dieses Ziel und den Weg zur Wiese? Sonst heim (mit E darf man anderer Meinung sein)
-    if (s.phase === 'fahrt' && g.left != null && s.stern.t != null && !s.heim && g.left < Math.min(s.stern.t, 30) + Math.hypot(z.x - WIESE.x, z.z - WIESE.z) / 23 + 21) { s.heim = true; if (Math.hypot(b.x - WIESE.x, b.z - WIESE.z) / 23 + 16 > g.left) return; s.aktiv = null; s.stern.y = null; s.sternT = 0; g.sound('tick'); this.sag(g, 'heim', SPRUCH.heim); s.hud.tipp('Das Licht reicht noch für die <b>Landung</b>. <kbd>E</kbd> Wer trotzdem noch liefern will.', 5); }
+    if (g.left != null && s.stern.t != null && !s.heim && g.left < Math.min(s.stern.t, 30) + Math.hypot(z.x - WIESE.x, z.z - WIESE.z) / 23 + 27) { s.heim = true; if (Math.hypot(b.x - WIESE.x, b.z - WIESE.z) / 23 + 16 > g.left) return; s.aktiv = null; this.neuerKurs(g); g.sound('tick'); this.sag(g, 'heim', SPRUCH.heim); s.hud.tipp('Das Licht reicht gerade noch für die <b>Landung</b>. Trotzdem erst liefern? <kbd>E</kbd>', 5); }
   },
   /** Postballons steigen ein Stück voraus auf dem Weg zum Stern auf, abwechselnd zu hoch und zu tief: wer die Kette will, muss sich strecken */
   aufhaengen(g, d) {
     const s = g.s, b = s.b; if (s.postT > s.t + 10.5 || s.stern.y == null || !s.aktiv && b.y < 70) return; F.bahn(b, s.stern.y, 19, s.bahn);
     while (s.postT < s.t + 10.5) { const t = Math.max(6, s.postT - s.t), i = Math.min(18, Math.round(t / .6)), p = s.bahn[i], n = s.postNr++; s.postT = s.t + t + 3.9; if (s.aktiv && Math.hypot(p[0] - s.aktiv.x, p[2] - s.aktiv.z) < 45) continue;
       const gas = b.gas < 40 ? n % 3 === 1 : n % 9 === 7, q = s.post.l.find((o) => !!o.gas === gas && (!o.da && o.g <= 0 || Math.hypot(o.x - b.x, o.z - b.z) > 150 && (o.x - b.x) * b.vx + (o.z - b.z) * b.vz < 0)); if (!q) continue;
-      const k = [-13, 0, 22, 9][n % 4] + g.rnd(-4, 4), sp = Math.hypot(b.vx, b.vz) || 1, w = g.rnd(-5, 5); q.x = p[0] - b.vz / sp * w; q.z = p[2] + b.vx / sp * w; q.y = Math.max(g.world.ground(q.x, q.z).y + 12, p[1] + 10 + k); q.da = true; q.g = 1; q.auf = 0; }
+      const k = [-10, 0, 17, 7][n % 4] + g.rnd(-4, 4), sp = Math.hypot(b.vx, b.vz) || 1, w = g.rnd(-5, 5); q.x = p[0] - b.vz / sp * w; q.z = p[2] + b.vx / sp * w; q.y = Math.max(g.world.ground(q.x, q.z).y + 12, p[1] + 10 + k); q.da = true; q.g = 1; q.auf = 0; }
   },
   // --- Eilpost: zweimal je Fahrt taucht ein Empfänger auf, der nicht auf dem Weg liegt. Der rote Brief am Turm zeigt seine Höhe. ---
   eilZeigen(g, an) { const s = g.s, e = s.eil; s.eilRing.mesh.visible = s.eilLicht.mesh.visible = s.eilVolk.mesh.visible = an; if (!an) return; s.eilRing.mesh.position.set(e.x, e.y + .35, e.z); s.eilLicht.mesh.position.set(e.x, e.y, e.z); s.eilVolk.mesh.position.set(e.x, e.y, e.z); s.eilRing.u.blitz.value = 1; },
@@ -193,7 +195,7 @@ export default {
     const s = g.s, b = s.b, W = g.world, e = s.eil; s.eilRing.u.t.value += dt; s.eilLicht.u.t.value += dt; s.eilRing.u.blitz.value *= Math.exp(-dt * 2.2); if (s.eilRing.mesh.visible) s.eilVolk.tick(dt); if (s.eilRest > 0 && (s.eilRest -= dt) <= 0) this.eilZeigen(g, false);
     if (e) { const r = Math.ceil(e.t); e.t -= dt; if (e.t < 5 && Math.ceil(e.t) !== r) g.sound('count', { vol: .4 }); if (e.t <= 0 && !s.saecke.some((q) => q.an)) { s.eil = null; s.eilRest = .01; s.hud.zahl(e.x, e.y + 8, e.z, 'Zu spät', '', .9, '#ffb9a8'); this.sag(g, 'eilweg' + s.eilZahl, SPRUCH.eilweg); g.sound('ooh', { vol: .3 }); } return; }
     if (s.phase !== 'fahrt' || s.eilZahl >= 2 || !s.aktiv || b.last < 1 || s.heim || g.left < 45 || s.luftzeit < (s.eilZahl ? 82 : 30) || (s.eilPause -= dt) > 0 || s.zd < 90) return; s.eilPause = .4;
-    const v = Math.hypot(b.vx, b.vz); if (v < 6) return; const T = s.eilZahl ? 9 : 10.5; for (let n = 0; n < 10; n++) { const q = (n % 2 ? 1 : -1) * g.rnd(14, 46), a = v * T + g.rnd(-20, 25), x = b.x + b.vx / v * a - b.vz / v * q, z = b.z + b.vz / v * a + b.vx / v * q, y = W.height(x, z); if (y > b.y - 25 || W.waterLevel(x, z) != null && W.waterLevel(x, z) > y - .2 || W.buildingAt?.(x, z) || W.collideCircle(x, z, 6.5, y, 6, .5).hit || Math.abs(W.height(x + 7, z) - y) + Math.abs(W.height(x, z + 7) - y) > 1.6 || s.ziele.some((o) => Math.hypot(o.x - x, o.z - z) < 70) || Math.hypot(WIESE.x - x, WIESE.z - z) < 90 || Math.abs(z - STROM.z) < 40) continue;
+    const v = Math.hypot(b.vx, b.vz); if (v < 6) return; const T = s.eilZahl ? 9 : 10.5; for (let n = 0; n < 10; n++) { const q = (n % 2 ? 1 : -1) * (14 + Math.random() * 32), a = v * T - 20 + Math.random() * 45, x = b.x + b.vx / v * a - b.vz / v * q, z = b.z + b.vz / v * a + b.vx / v * q, y = W.height(x, z); if (y > b.y - 25 || W.waterLevel(x, z) != null && W.waterLevel(x, z) > y - .2 || W.buildingAt?.(x, z) || W.collideCircle(x, z, 6.5, y, 6, .5).hit || Math.abs(W.height(x + 7, z) - y) + Math.abs(W.height(x, z + 7) - y) > 1.6 || s.ziele.some((o) => Math.hypot(o.x - x, o.z - z) < 70) || Math.hypot(WIESE.x - x, WIESE.z - z) < 90 || Math.abs(z - STROM.z) < 40) continue;
       const [text, name] = EIL[(s.eilWahl = (s.eilWahl ?? Math.random() * EIL.length | 0) + 1) % EIL.length]; s.eil = { x, y, z, r: [4.5, 9, 16], t: EILZEIT, name, sy: null }; s.eilZahl++; s.eilRest = 0; this.eilZeigen(g, true); g.sound('whistle', { vol: .5, rate: 1.2 }); g.sound('chime', { vol: .6 }); s.gesagt.delete('eil'); s.rede = null; s.redeT = 0; this.sag(g, 'eil', text); this.einmal(g, 'eil', 'Eilpost! Der <b>rote Brief</b> am Turm zeigt die Höhe dorthin. Umweg oder nicht?', 5); return; }
   },
   eilDa(g, q, e) {
@@ -202,9 +204,9 @@ export default {
   },
   hinweise(g) {
     const s = g.s, b = s.b, z = s.aktiv; if (s.phase !== 'fahrt') return; const d = s.zd ?? 1e9;
-    if (z && s.luftzeit > 5) this.einmal(g, 'stern', 'Bring die <b>weiße Linie</b> auf den <b>Stern</b>: Diese Höhe trägt zum Ziel. <kbd>Leertaste</kbd> hoch, <kbd>S</kbd> runter.', 9); if (z && d < z.r[2] * 2.2 && b.last === SAECKE) this.einmal(g, 'wurf', 'Fadenkreuz im Ring? <kbd>F</kbd> <b>Postsack raus!</b>', 5);
+    if (z && s.luftzeit > 5) this.einmal(g, 'stern', 'Bring die <b>weiße Linie</b> auf den <b>Stern</b>: Diese Höhe trägt zum Ziel. <kbd>Leertaste</kbd> hoch, <kbd>Shift</kbd> runter.', 9); if (z && d < z.r[2] * 2.2 && b.last === SAECKE) this.einmal(g, 'wurf', 'Fadenkreuz im Ring? <kbd>F</kbd> <b>Postsack raus!</b>', 5);
     if (b.gas < 25) this.sag(g, 'gas', SPRUCH.gas); if (b.y > F.Y0 + 138) this.sag(g, 'hoch', SPRUCH.hoch); if (b.gas <= 0) this.einmal(g, 'leer', 'Gas alle. Ab jetzt geht es nur noch nach unten.', 4);
-    if (!z && Math.hypot(b.x - WIESE.x, b.z - WIESE.z) < 520) this.einmal(g, 'landung', 'Das Fadenkreuz zeigt jetzt, wo ihr <b>aufsetzt</b>. Liegt es auf der Wiese: <kbd>S</kbd> und runter.', 7); if (!z && d < WIESE.r[1] && b.y > s.kreuzY + 30) this.einmal(g, 'jetzt', '<kbd>S</kbd> halten: <b>Jetzt sinken!</b> Kurz vorm Boden bremsen.', 5);
+    if (!z && Math.hypot(b.x - WIESE.x, b.z - WIESE.z) < 520) this.einmal(g, 'landung', 'Das Fadenkreuz zeigt jetzt, wo ihr <b>aufsetzt</b>. Liegt es auf der Wiese: <kbd>Shift</kbd> und runter.', 7); if (!z && d < WIESE.r[1] && b.y > s.kreuzY + 30) this.einmal(g, 'jetzt', '<kbd>Shift</kbd> halten: <b>Jetzt sinken!</b> Kurz vorm Boden bremsen.', 5);
   },
   schilder(g) {
     const s = g.s, b = s.b, H = s.hud, spielt = s.phase === 'boden' || s.phase === 'fahrt', weit = (x, z) => `${Math.round(Math.hypot(x - b.x, z - b.z) / 5) * 5} m`;
@@ -214,11 +216,14 @@ export default {
   },
 
   // --- Ende ---
-  nacht(g) { const s = g.s; if (s.phase !== 'fahrt' && s.phase !== 'boden') return; if (s.phase === 'boden') { s.phase = 'ende'; s.ende = .5; s.text = 'Sonne weg, Ballon noch da. Das nennt man Zelten.'; return; } s.hud.tipp('Sonne weg. Bolle übernimmt und sucht im Dunkeln eine Wiese.', 4); g.ctx.ui.banner({ de: 'Sonne weg!' }, { de: 'Nachtlandung, ohne Punkte' }, { ms: 1800 }); g.sound('owl'); s.phase = 'ende'; s.ende = 2.6; s.text = 'Zu spät gelandet: keine Punkte für die Landung. Dafür kennt ihr jetzt alle Sterne.'; },
+  nacht(g) {
+    const s = g.s, b = s.b; if (s.phase !== 'fahrt' && s.phase !== 'boden') return;
+    if (s.phase === 'fahrt' && !s.nachspiel && b.y - s.boden(b.x, b.z) < 42) { s.nachspiel = true; g.timer(10, () => this.nacht(g)); g.ctx.ui.banner({ de: 'Letztes Licht!' }, { de: 'Zehn Sekunden. Runter jetzt!' }, { ms: 1500 }); g.sound('go', { vol: .5 }); return; } // wer schon fast unten ist, darf fertig landen
+    if (s.phase === 'boden') { s.phase = 'ende'; s.ende = .5; s.text = 'Sonne weg, Ballon noch da. Das nennt man Zelten.'; return; } s.hud.tipp('Sonne weg. Bolle übernimmt und sucht im Dunkeln eine Wiese.', 4); g.ctx.ui.banner({ de: 'Sonne weg!' }, { de: 'Nachtlandung, ohne Punkte' }, { ms: 1800 }); g.sound('owl'); s.phase = 'ende'; s.ende = 2.6; s.text = 'Zu spät gelandet: keine Punkte für die Landung. Dafür kennt ihr jetzt alle Sterne.'; },
   gelandet(g) {
-    const s = g.s, b = s.b, H = s.hud; if (s.phase === 'ende') return; const d = Math.hypot(b.x - WIESE.x, b.z - WIESE.z), wl = g.world.waterLevel(b.x, b.z), v = s.letzterStoss ?? 1; let p = 0, t = ''; g.sound('thud', { vol: .4 }); const rest = g.left ?? 0; g.left = null; g.hud('time', null);
+    const s = g.s, b = s.b, H = s.hud; if (s.phase === 'ende') return; const d = Math.hypot(b.x - WIESE.x, b.z - WIESE.z), wl = g.world.waterLevel(b.x, b.z), v = s.letzterStoss ?? 1; let p = 0, t = ''; g.sound('thud', { vol: .4 }); const rest = s.nachspiel ? 0 : g.left ?? 0; g.left = null; g.hud('time', null);
     if (s.aufKahn(b.x, b.z)) { p = 700; t = 'Auf dem Kahn gelandet! Der Kapitän kassiert Liegegebühr.'; } else if (wl != null && b.y <= wl + .3) { t = SPRUCH.wasser[0]; g.sound('splash'); s.fx.wirf('konfetti', b.x, b.y, b.z, 20, 5); }
-    else if (d <= WIESE.r[2]) { const i = d <= WIESE.r[0] ? 0 : d <= WIESE.r[1] ? 1 : 2; p = [500, 350, 200][i]; t = ['Mitten aufs Kreuz.', 'Saubere Landung.', 'Auf der Wiese. Reicht.'][i]; if (v < 2.4) { p += 100; t += ' Butterweich!'; } else if (v > 4.6) t += ' Bolles Stulle hat es nicht geschafft.'; p += Math.min(30, Math.round(rest)) * 5 + Math.round(b.gas) * 2; t += ` Restlicht ${Math.round(rest)} s, Gas ${Math.round(b.gas)} %.`; s.wieseRing.u.blitz.value = 1; }
+    else if (d <= WIESE.r[2]) { const i = d <= WIESE.r[0] ? 0 : d <= WIESE.r[1] ? 1 : 2; p = [500, 350, 200][i]; t = ['Mitten aufs Kreuz.', 'Saubere Landung.', 'Auf der Wiese. Reicht.'][i]; if (v < 2.4) { p += 100; t += ' Butterweich!'; } else if (v > 4.6) t += ' Bolles Stulle hat es nicht geschafft.'; p += Math.min(30, Math.round(rest)) * 5 + Math.round(b.gas) * 2; t += `${s.nachspiel ? ' Im allerletzten Licht' : ` Restlicht ${Math.round(rest)} s`}, Gas ${Math.round(b.gas)} %.`; s.wieseRing.u.blitz.value = 1; }
     else if (g.world.ground(b.x, b.z, b.y + 1, .5).kind === 'building') { p = 120; t = 'Dachlandung. Der Hausmeister sucht schon das Formular dafür.'; } else if (d < 100) { p = 120; t = `${Math.round(d - WIESE.r[2])} m neben der Wiese. Die Kuchentafel zieht um, zu euch.`; } else { p = b.z > 400 ? 80 : 40; t = b.z > 400 ? 'Irgendwo in der Wiese. Die Kuchentafel läuft euch entgegen.' : 'Notlandung mitten in der Stadt. Bolle schreibt dir einen Strafzettel.'; }
     if (p) { g.score(p); H.zahl(b.x, b.y + 5, b.z, `+${p}`, 'Landung', 1.6, '#ffe08a'); } H.liste('landung', 'ok', p); s.text = t; s.phase = 'ende'; s.ende = 3.4; s.landeP = p; g.sound(p >= 350 ? 'fanfare' : p ? 'success' : 'ooh', { vol: .7 }); if (p) { g.sound('cheer', { vol: .9 }); g.sound('cork', { vol: .7 }); s.volk.jubel(6); s.fx.wirf('konfetti', b.x, b.y + 3, b.z, 70, 10); } if (p >= 350) s.zeitlupe = .5; s.bolle.play('cheer'); s.ich?.play?.('cheer'); for (const q of s.leute) if (q !== s.bolle) q.play('cheer'); H.tippWeg(); g.ctx.audio.music(null);
   },

@@ -1,0 +1,95 @@
+// Weihnachtsmarkt auf dem Marktplatz, nur in der Winter-Edition (ctx.edition.winter). 26 Hütten, Baum, Pyramide, Karussell, Chorbühne, Krippe, Lichterketten, Stehtische, Feuerkörbe, Gäste.
+// Echt daran: Markt vor dem Alten Rathaus, Holzhäuschen, Pyramide, Karussell, Bühne, 11 bis 19 Uhr. Alle Namen und Sprüche sind erfunden. Licht brennt bis 22 Uhr, der Baum die ganze Nacht.
+// Dateien: -plan (was wo), -bau (Werkbank, Stoffe, Atlas), -huetten und -dinge (Formen), -leute (Menge), -dunst (Dampf, Feuer, Lichter), -klang (Chor, Drehorgel), -spiel (was man tun kann), -boden (Höhe).
+// Schnittstelle ctx.weihnachtsmarkt:
+//   an, offen (Läden auf), licht (0..1), sichtbar
+//   weiche([{x, z, r}]) -> zurück()   Hütten, Leute und Körper in den Kreisen verschwinden, bis zurück() kommt. furniture.frei() ruft das mit, Fahrten und Szenen brauchen also nichts Eigenes.
+//   fehlt(name)                       ist das Stück gerade weggeräumt? ('huette3', 'baum', 'karussell', 'buehne', 'krippe', 'pyramide', …)
+//   stern(da)                         Stern auf der Baumspitze zeigen oder weglassen (Voreinstellung: da)
+//   orte                              { baum, karussell, pyramide, buehne, krippe, tor, huetten: [{x, z, n, ware}] } für Missionen und Karte
+// Ereignisse: weihnachtsmarkt:auf, weihnachtsmarkt:zu und die aus -spiel.
+import * as THREE from 'three';
+import { atlas, Bau, stoffe, UM, zeigen } from './weihnachtsmarkt-bau.js';
+import { baue, CHOR, PODEST, TIERE } from './weihnachtsmarkt-dinge.js';
+import { BAUM, BUEHNE, HAUFEN, HUETTEN, KAETHE, KARUSSELL, KETTEN, KOERBE, KRIPPE, MASTEN, PYRAMIDE, TISCHE, TOR, WEICHT } from './weihnachtsmarkt-plan.js';
+import { ground } from './weihnachtsmarkt-boden.js';
+import { Dunst, flecken, punkte } from './weihnachtsmarkt-dunst.js';
+import { Leute } from './weihnachtsmarkt-leute.js';
+import { klaenge } from './weihnachtsmarkt-klang.js';
+import { Spiel } from './weihnachtsmarkt-spiel.js';
+import { edition } from '../core/edition.js';
+void CHOR;
+const { sin, cos, PI } = Math, MITTE = { x: -9, z: 0 }, klemm = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, glatt = (a, b, x) => { x = klemm((x - a) / (b - a)); return x * x * (3 - 2 * x); }, lokal = (o, x, z) => { const c = cos(o.rot ?? 0), s = sin(o.rot ?? 0); return { x: o.x + x * c + z * s, z: o.z - x * s + z * c }; };
+
+export default {
+  id: 'weihnachtsmarkt', an: false, offen: false, licht: 0, sichtbar: true, kreise: new Set(), orte: { baum: BAUM, karussell: KARUSSELL, pyramide: PYRAMIDE, buehne: BUEHNE, krippe: KRIPPE, tor: TOR, huetten: HUETTEN },
+  async init(ctx) {
+    this.ctx = ctx; ctx.bus.on('edition', () => this.schalte(edition.winter)); ctx.bus.on('minigame:start', ({ id }) => this._spiel(id)); if (edition.winter) await this.schalte(true);
+  },
+  /** an oder aus. Mehrere Wechsel hintereinander: der letzte gilt */
+  async schalte(an) { this.will = an; if (this.baut) return this.baut; this.baut = (async () => { while (this.will !== this.an) if (this.will) await this._auf(); else this._ab(); })(); try { await this.baut; } finally { this.baut = null; } },
+
+  async _auf() {
+    const { ctx } = this, H = (x, z) => ground(ctx, x, z), t0 = performance.now(); let t = t0; const luft = async (ms = ctx.booted && ctx.playing ? 7 : 40) => { if (performance.now() - t > ms) { await new Promise((r) => setTimeout(r)); t = performance.now(); } };
+    klaenge(ctx.audio); const { tex, F } = atlas(HUETTEN.map((h) => ({ n: h.nr, name: h.n, zeile: h.zeile, grund: h.g, schrift: h.s, klein: h.k, art: h.a }))); await luft(0); const S = this.stoff = stoffe(); this.tex = tex; tex.anisotropy = Math.min(8, ctx.renderer.capabilities.getMaxAnisotropy()); S.fest.map = S.cut.map = tex; ctx.renderer.initTexture?.(tex);
+    const b = new Bau(F, 11); b.THREE = THREE; for (const _ of baue(b, H)) { void _; await luft(); if (!this.will) return tex.dispose(); } const it = b.netze(S, ctx.quality > 0); let r; for (;;) { r = it.next(); if (r.done) break; await luft(); } const { netze, ort } = r.value; this.ort = ort; this.stuecke = b.stuecke; await luft(0);
+    const W = this.wurzel = new THREE.Group(); W.name = 'weihnachtsmarkt'; for (const m of netze) W.add(m); this.fein = netze.filter((m) => m.userData.art === 'fein'); this.netze = netze; this._koerper(H);
+    this.birnen = b.birnen; this.flecken = b.kreise; this.dunst = new Dunst(b.dampf, ctx.quality); W.add(this.dunst.netz); this.karussell = this._karussell(H); UM.uDreh.value[0].set(KARUSSELL.x, KARUSSELL.z, 0, 0); UM.uDreh.value[1].set(PYRAMIDE.x, PYRAMIDE.z, 0, 0); this.dreh = 0;
+    ctx.scene.add(W); this.an = true; this._zustand(true); await luft(0); this.leute = new Leute(ctx, W, UM); this.spiel = new Spiel(this); this.weg = [this._platz()]; this.toene = []; this._weiche(); this.leute.stand(this.offen, this.licht > .5);
+    ctx.bus.emit('weihnachtsmarkt:auf'); this.dauer = Math.round(performance.now() - t0);
+  },
+  _ab() {
+    const { ctx } = this; this.an = false; this.spiel?.dispose(); this.leute?.dispose(); this.dunst?.dispose(); for (const f of this.weg ?? []) f?.(); for (const c of this.koerper) ctx.world.removeCollider(c); for (const s of this.toene) s?.stop?.(.3); for (const m of this.netze) m.geometry.dispose(); for (const m of [this.pkt, this.pktBaum, this.pktRing, this.fleck]) m?.geometry.dispose(); this.wurzel.removeFromParent(); this.tex.dispose(); this.stoff.fest.map = this.stoff.cut.map = null;
+    Object.assign(this, { spiel: null, leute: null, dunst: null, weg: null, koerper: [], toene: [], netze: [], fein: [], stuecke: [], ort: null, pkt: null, pktBaum: null, pktRing: null, fleck: null, wurzel: null, tex: null, birnen: null, flecken: null, offen: false, licht: 0 }); ctx.sicht?.neu?.(); ctx.bus.emit('weihnachtsmarkt:zu');
+  },
+  /** Bänke, Kübel und Papierkörbe der Stadt weichen den Hütten */
+  _platz() { const L = [...HUETTEN.map((h) => ({ x: h.x, z: h.z, r: 2.1 })), { ...BAUM, r: 3 }, { ...PYRAMIDE, r: 2.7 }, { ...KARUSSELL, r: 4.6 }, { ...BUEHNE, r: 3.7 }, { ...KRIPPE, r: 3 }, ...TISCHE.map(([x, z]) => ({ x, z, r: 1 })), ...KOERBE.map(([x, z]) => ({ x, z, r: .9 })), ...[-3.4, 3.4].map((u) => ({ ...lokal(TOR, u, 0), r: .7 }))]; return this.ctx.furniture?.frei?.(L, true) ?? null; },
+
+  // --- Kollision ---
+  _koerper(H) {
+    const w = this.ctx.world, K = this.koerper = [], add = (n, c) => { c.kind ??= 'weihnachtsmarkt'; const q = w.addCollider(c); q.markt = n; q.gehbar = !!c.walkable; K.push(q); }, kasten = (n, o, x, z, b, d, y0, y1, e = {}) => { const p = lokal(o, x, z), y = H(o.x, o.z); add(n, { type: 'box', ...p, w: b, d, rot: o.rot ?? 0, y0: y + y0, y1: y + y1, ...e }); }, rund = (n, x, z, r, y1, e = {}) => { const y = H(x, z); add(n, { type: 'circle', x, z, r, y0: y - .5, y1: y + y1, ...e }); };
+    for (const h of HUETTEN) kasten('huette' + h.nr, h, 0, -.16, 3.2, 2.62, -.5, 3); rund('baum', BAUM.x, BAUM.z, 2.35, 2.2); rund('baum', BAUM.x, BAUM.z, .4, 12); rund('pyramide', PYRAMIDE.x, PYRAMIDE.z, 2.2, 6.8); rund('karussell', KARUSSELL.x, KARUSSELL.z, KARUSSELL.r + .3, 5);
+    kasten('buehne', BUEHNE, 0, 0, 6.2, 3.4, -.5, PODEST, { walkable: true }); kasten('buehne', BUEHNE, 0, .8, 5.8, 1.6, 0, 3.2); kasten('buehne', BUEHNE, 2.4, -1.95, .8, .5, -.5, .3, { walkable: true }); for (const s of [-1, 1]) kasten('buehne', BUEHNE, s * 3, -1.58, .16, .16, 0, 3.3); kasten('krippe', KRIPPE, 0, .1, 3.7, 2.3, -.5, 2.6); for (const [x, z] of [[1.72, -1.5], [-1.75, -1.55], [-2.35, -.95]]) { const p = lokal(KRIPPE, x, z); rund('krippe', p.x, p.z, .3, 1.5); }
+    for (const s of [-1, 1]) kasten('tor', TOR, s * 3.4, 0, .5, .5, -.5, 4.4); TISCHE.forEach(([x, z], i) => rund('tisch' + i, x, z, .4, 1.1)); KOERBE.forEach(([x, z], i) => rund('korb' + i, x, z, .42, .9)); MASTEN.forEach(([x, z], i) => rund('mast' + i, x, z, .2, 6.4)); HAUFEN.forEach(([x, z, r], i) => rund('schnee' + i, x, z, r * .62, r * .42, { walkable: true, y1: H(x, z) + r * .42 }));
+  },
+
+  // --- Platz machen für Spiele, Fahrten und Szenen ---
+  weiche(liste) { const e = { liste: (Array.isArray(liste) ? liste : [liste]).filter((k) => Math.hypot(k.x - MITTE.x, k.z - MITTE.z) < 60 + (k.r ?? 1)) }; if (!e.liste.length) return () => {}; this.kreise.add(e); this._weiche(); return () => { if (this.kreise.delete(e)) this._weiche(); }; },
+  _spiel(id) { const w = WEICHT[id]; if (!w || !this.an) return; this.spielWeg?.(); if (w === 'alles') { this.sichtbar = false; this._weiche(); this.spielWeg = () => { this.sichtbar = true; this._weiche(); }; } else { this.ohneKetten = !!w.ketten; this.spielWeg = this.weiche((w.kreise ?? w).map(([x, z, r]) => ({ x, z, r }))); const f = this.spielWeg; this.spielWeg = () => { this.ohneKetten = false; f(); }; } },
+  _trifft(x, z, r) { for (const e of this.kreise) for (const k of e.liste) if ((x - k.x) ** 2 + (z - k.z) ** 2 < (k.r + r) ** 2) return true; return false; },
+  _weiche() {
+    if (!this.an) return; const weg = new Set(); let neu = false; for (const s of this.stuecke) { const k = /^kette(\d+)$/.exec(s.n), kr = !this.sichtbar || (k ? this.ohneKetten || KETTEN[+k[1]].some((m) => weg.has('mast' + m) || this._trifft(...MASTEN[m], .2)) : s.n === 'kaethe' ? this._eckWeg() : s.n === 'baumstern' && (this.sternWeg || weg.has('baum')) || this._trifft(s.x, s.z, s.n === 'tor' ? 3.4 : s.r)); if (kr) weg.add(s.n); if (!!s.weg !== kr) { zeigen(s, this.ort, !kr); neu = true; } }
+    this.fort = weg; for (const c of this.koerper) { const g = weg.has(c.markt); c.ghost = g; if (c.gehbar) c.walkable = !g; } this.wurzel.visible = this.sichtbar; this.leute?.weiche((x, z, r, p) => !this.sichtbar || p.nr != null && weg.has('huette' + p.nr) || p.chor && weg.has('buehne') || p.nr == null && !p.chor && this._trifft(x, z, r)); this._lichter(); if (neu) this.ctx.sicht?.neu?.();
+  },
+  stern(da = true) { if (!!this.sternWeg === !da) return; this.sternWeg = !da; this._weiche(); },
+  _eckWeg() { return this.ctx.minigames?.active?.spec?.id === 'broetchen'; },
+  fehlt(n) { return !this.an || !this.sichtbar || !!this.fort?.has(n); },
+  /** Lichtpunkte und Lichtflecken mit den Stoffen der Laternen (erst da, wenn die Stadtmöbel sie haben). Weggeräumtes leuchtet nicht. */
+  _lichter() {
+    let ohne; const L = this.ctx.furniture?.licht, weg = [...(this.fort ?? [])].map((n) => this.stuecke.find((s) => s.n === n)).filter((s) => s && s.r > .1), frei = (x, z) => !weg.some((s) => (x - s.x) ** 2 + (z - s.z) ** 2 < (s.r + 1) ** 2); ohne = this.fort?.size ? this.birnen.filter((q) => frei(q[0], q[2]) && !(this.ohneKetten && q[1] > ground(this.ctx, q[0], q[2]) + 5 && Math.hypot(q[0] - BAUM.x, q[2] - BAUM.z) > 4)) : this.birnen; if (!this.birnen || !L) return; if (this.sternWeg) { const top = ground(this.ctx, BAUM.x, BAUM.z) + BAUM.h; ohne = ohne.filter((q) => q[1] < top || Math.hypot(q[0] - BAUM.x, q[2] - BAUM.z) > 1); }
+    if (L.halo) { for (const m of [this.pkt, this.pktBaum, this.pktRing]) if (m) { m.removeFromParent(); m.geometry.dispose(); } const st = L.halo.material, baum = (q) => Math.hypot(q[0] - BAUM.x, q[2] - BAUM.z) < 4.2; this.pkt = punkte(ohne.filter((q) => !baum(q) && !q[5]), st); this.pktBaum = punkte(ohne.filter((q) => baum(q)), st); this.pktRing = punkte(ohne.filter((q) => q[5] === 1), st); this.ringOrt = this.pktRing.geometry.attributes.position.array.slice(); this.wurzel.add(this.pkt, this.pktBaum, this.pktRing); this.haloDa = L.halo; }
+    if (L.kreise) { this.fleck?.removeFromParent(); this.fleck?.geometry.dispose(); this.fleck = flecken(this.flecken.filter((k) => frei(k[0], k[1])), L.kreise.material, (x, z) => ground(this.ctx, x, z)); this.wurzel.add(this.fleck); }
+  },
+
+  // --- Karussell ---
+  _karussell(H) { const y = H(KARUSSELL.x, KARUSSELL.z), K = { w: 0, v: 0, zeit: 0, halt: false, fahrt: false, besetzt: -1, da: true, sitz: (i) => { const T = TIERE[i], a = T.a + K.w; return { x: KARUSSELL.x + T.r * cos(a), y: y + T.y + sin(K.zeit + T.ph) * T.hub + (T.art === 's' ? .52 : .68), z: KARUSSELL.z - T.r * sin(a), h: a }; } }; return K; },
+
+  _zustand(sofort) { const h = this.ctx.sky?.hour ?? 14, offen = h >= 11 && h < 19, licht = h >= 10.6 && h < 22 ? 1 : 0; if (offen !== this.offen || sofort) { this.offen = offen; this.leute?.stand(offen, licht > .5); if (!sofort && this.nah < 60) this.ctx.audio?.play?.('wood', { pos: { x: -9, y: 9, z: 10 }, vol: .3 }); } this.lichtSoll = licht; if (sofort) { this.licht = licht; UM.uZu.value = offen ? 0 : 1; } if (licht > .5 !== this.lichtAlt) { this.lichtAlt = licht > .5; this.leute?.stand(offen, licht > .5); } },
+  update(dt, ctx) {
+    if (!this.an) return; const c = ctx.camera.position, p = ctx.player?.vehicle?.pos ?? ctx.player?.pos ?? c; this.nah = Math.hypot(p.x - MITTE.x, p.z - MITTE.z); this.fern = Math.hypot(c.x - MITTE.x, c.z - MITTE.z); this._zustand(false); if (this.spielWeg && !ctx.minigames?.active) { this.spielWeg(); this.spielWeg = null; }
+    UM.uZu.value = klemm(UM.uZu.value + (this.offen ? -dt : dt) / 3.5); this.licht = klemm(this.licht + (this.lichtSoll > this.licht ? dt : -dt) / 1.6); const K = this.karussell, soll = K.halt || !this.offen ? 0 : K.fahrt ? .92 : .5; K.v += klemm(soll - K.v, -dt * .55, dt * .4); if (this.fern < 240) { K.w = (K.w + K.v * dt) % (PI * 2); K.zeit = (K.zeit + K.v * dt * 3.4) % (PI * 200); this.dreh = (this.dreh + dt * .3 * this.licht) % (PI * 2); }
+    const D = UM.uDreh.value; D[0].z = K.w; D[0].w = K.zeit; D[1].z = this.dreh; const v = ctx.player?.vehicle, tempo = Math.hypot(v?.vel?.x ?? 0, v?.vel?.z ?? 0); if (this.leute?.A) { const da = this.fern < 150; for (const q of [this.leute.A, this.leute.B]) q.object3d.visible = da; this.leute.S.visible = da; if (da) this.leute.update(dt, ctx.player ? { pos: p, vel: v?.vel ?? ctx.player.vel } : null, tempo, UM.uDunkel.value, this.licht, K); else this.leute.R.object3d.visible = this.leute.rDa = false; } this.spiel?.update(dt, this.nah);
+    if ((this.tu = (this.tu ?? 0) - dt) < 0) { this.tu = .7; this._toene(ctx); }
+  },
+  frame(real, ctx) {
+    if (!this.an) return; const n = ctx.sky?.night ?? 0, dunkel = glatt(.1, .55, n), L = ctx.furniture?.licht; if (L?.halo && this.haloDa !== L.halo) this._lichter(); UM.uDunkel.value = dunkel; UM.uAn.value = this.licht; UM.uZeit.value = (UM.uZeit.value + real) % 1000; const u = this.dunst.u, w = ctx.sky?.wind; u.uZeit.value = UM.uZeit.value; u.uDunkel.value = dunkel; u.uHell.value = 1 - n * .72; u.uAn.value = this.offen ? 1 : Math.max(0, u.uAn.value - real * .5); u.uFeuer.value += ((this.licht > .5 ? 1 : 0) - u.uFeuer.value) * Math.min(1, real); if (w) u.uWind.value.set(klemm(w.x * .3, -1, 1), klemm(w.z * .3, -1, 1));
+    const nacht = n > .02, an = nacht && this.licht > .04; if (this.pkt) { this.pkt.visible = this.pktRing.visible = an; this.pktBaum.visible = nacht; if (an && this.fern < 200) { const A = this.pktRing.geometry.attributes.position, o = this.ringOrt, w = this.karussell.w, c = cos(w), q = sin(w); for (let i = 0; i < o.length; i += 3) { const x = o[i] - KARUSSELL.x, z = o[i + 2] - KARUSSELL.z; A.array[i] = KARUSSELL.x + x * c + z * q; A.array[i + 2] = KARUSSELL.z - x * q + z * c; } A.needsUpdate = true; } } /* der Stoff kennt keine Drehung des Netzes */ if (this.fleck) this.fleck.visible = an; for (const m of this.fein) { const k = m.geometry.boundingSphere, d = Math.hypot(k.center.x - ctx.camera.position.x, k.center.z - ctx.camera.position.z); m.visible = d < k.radius + [40, 62, 100][ctx.quality]; } this.dunst.netz.visible = this.fern < 110; this.wurzel.visible = this.sichtbar && this.fern < 900;
+    // die wenigen echten Lichter der Laternen wandern mit dem Spieler: hier dürfen sie sich auch vor die Hütten stellen
+    if (an && this.nah < 62 && ctx.furniture?.nahLampen && this.lampenIn !== ctx.furniture.nahLampen) { this.lampenIn = ctx.furniture.nahLampen; this.lampen ??= HUETTEN.map((h) => { const q = lokal(h, 0, -2.5); return { t: 'laterne', nr: h.nr, x: q.x, z: q.z, y: ground(ctx, q.x, q.z) - .55, rot: 0, s: 1, k: -1 }; }).concat({ t: 'laterne', nr: -1, x: KAETHE.x, z: KAETHE.z + 2.3, y: ground(ctx, KAETHE.x, KAETHE.z + 2.3) - .5, rot: 0, s: 1, k: -1 }); this.lampenIn.push(...this.lampen.filter((l) => !this.fehlt('huette' + l.nr))); }
+  },
+  /** Orgel, Stimmengewirr und Feuer nur in der Nähe */
+  _toene(ctx) {
+    const a = ctx.audio, T = this.toene, nah = this.nah < 85, soll = [[0, nah && this.offen && !this.spiel?.lied, 'markt-orgel', { x: KARUSSELL.x, z: KARUSSELL.z, h: 3 }, .34], [1, nah && this.offen, 'crowd', { x: -18, z: 7, h: 1.5 }, .16], [2, nah && this.offen, 'crowd', { x: 9, z: 12, h: 1.5 }, .14], ...KOERBE.slice(0, 3).map(([x, z], i) => [3 + i, nah && this.licht > .5, 'fire', { x, z, h: .8 }, .22])]; if (!a?.play) return;
+    for (const [i, an, n, p, vol] of soll) if (an && !T[i]) T[i] = a.play(n, { pos: { x: p.x, y: ground(ctx, p.x, p.z) + p.h, z: p.z }, vol, loop: true, ref: i ? 5 : 6, max: i ? 42 : 58 }); else if (!an && T[i]) { T[i].stop?.(.8); T[i] = null; } if (T[0]?.setRate && this.karussell) { const r = this.karussell.v < .08 ? .85 : this.karussell.fahrt ? 1.06 : 1; if (r !== this.orgelRate) { this.orgelRate = r; T[0].setRate(r); } }
+  },
+};

@@ -64,7 +64,7 @@ export function fischGeo(f, seed = 1) {
 }
 /** Körperschlag: phase läuft, amp ~ .02 (müde) bis .14 (wild) */
 export function biege(geo, phase, amp, krumm = 0) { const r = geo.userData.ruhe, p = geo.attributes.position; for (let i = 0; i < r.length; i += 3) { const t = r[i + 2] + .5; p.array[i] = r[i] + amp * Math.sin(phase - t * 4.6) * (.12 + t * t * .95) + krumm * (t - .4) ** 2; } p.needsUpdate = true; }
-let fischMat; export const fischMaterial = () => fischMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .34, metalness: .12, side: THREE.DoubleSide });
+let fischMat; export const fischMaterial = () => { if (!fischMat) { fischMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .34, metalness: .12, side: THREE.DoubleSide }); fischMat.defines = { ...fischMat.defines, BEWEGT: '' }; } return fischMat; }; // kein Schnee auf dem Fang
 export function fischMesh(form, laenge, seed) { const m = new THREE.Mesh(fischGeo(form, seed), fischMaterial()); m.scale.setScalar(laenge); m.castShadow = true; return m; }
 
 // --- Kleinteile sammeln und je Material zusammenfassen ---

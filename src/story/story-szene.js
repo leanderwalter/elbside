@@ -308,7 +308,7 @@ export class Szene {
   swan(o = {}) { this.check(); if (!this.martin) { const m = this.martin = new Schwan(this); this.merke(() => { m.dispose(); this.martin = null; }); } return this.martin.setze(o); }
   reward(o) {
     this.check(); const { save, ui, bus, audio, shop } = this.ctx; if (o.money) save.addMoney(o.money, 'story'); if (o.vehicle) { const g = save.get('fahrzeuge', []); if (!g.includes(o.vehicle)) save.set('fahrzeuge', [...g, o.vehicle]); try { shop?.unlock?.(o.vehicle); } catch (e) { console.error('[story] shop', e); } }
-    const z = [o.text && t(o.text), o.money && `+ ${o.money} €`].filter(Boolean); if (!this.belohnung.includes(z[0])) this.belohnung.push(...z); bus.emit('story:reward', { ...o, chapter: this.kapitel.id }); ui.banner(o.titel ?? 'Bekommen', z.join(' · '), { ms: 3200 }); audio.play(o.vehicle ? 'fanfare' : 'coin');
+    const z = [o.text && t(o.text), o.money && `+ ${o.money} €`].filter(Boolean); const zeile = z.join(' · '); if (zeile && !this.belohnung.includes(zeile)) this.belohnung.push(zeile); bus.emit('story:reward', { ...o, chapter: this.kapitel.id }); ui.banner(o.titel ?? 'Bekommen', z.join(' · '), { ms: 3200 }); audio.play(o.vehicle ? 'fanfare' : 'coin');
   }
   /** Ende: alles weg, Kamera, Balken, Sperren zurück */
   dispose() { this.tot = true; this.brich(new Stopp('ende')); this.#blick = null; this.raeume(); this.ticks.clear(); this.stopp = null; try { this.#schrittEnde(); } finally { this.stopp = new Stopp('ende'); } if (this.dunkel) this.ctx.ui.fade(false, 300); this.karten.dispose(); this.wurzel.removeFromParent(); }

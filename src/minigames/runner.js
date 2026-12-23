@@ -1,12 +1,14 @@
 // Führt Minispiele aus: Orte in der Welt, Startkarte, Countdown, HUD, Wertung, Medaillen, Aufräumen. Ein Spiel je Datei in games/, Vertrag in docs/ARCHITEKTUR.md.
 import { t } from '../core/i18n.js';
 import { Ball } from '../core/ball.js';
-import { anleitung, geraet } from '../ui/anleitung.js';
+import { anders, anleitung, geraet, spielText } from '../ui/anleitung.js';
 /** Zahl mit Dezimalkomma */
 const komma = (v, n) => v.toFixed(n).replace('.', ',');
 const files = import.meta.glob('./games/*.js'), MEDAL = ['', '🥉', '🥈', '🥇'];
 export default {
   id: 'minigames', active: null, list: [], byId: {},
+  /** Quelltexte holen, während Gelände und Straßen entstehen; init bekommt sie dann aus dem Modulspeicher */
+  async vorab(ctx) { await ctx.nach('world'); if (!ctx.query.has('games')) for (const f of Object.values(files)) f().catch(() => {}); },
   async init(ctx) {
     this.ctx = ctx; const one = ctx.query.get('games')?.split(',');
     await Promise.all(Object.entries(files).map(async ([p, f]) => { if (one && !one.some((o) => p.endsWith(`/${o}.js`))) return; try { const d = (await f()).default; for (const s of Array.isArray(d) ? d : [d]) { this.list.push(s); this.byId[s.id] = s; } } catch (e) { console.error('[minispiel]', p, e); } }));
@@ -30,7 +32,7 @@ export default {
       ctx.player.lock?.('minigame'); await ctx.ui.fade(true, 250);
       if (s.place && Math.hypot(back.x - s.place.x, back.z - s.place.z) > 60) { g.back = { x: s.place.x, z: s.place.z, h: s.place.heading ?? 0 }; }
       if (s.place) { ctx.player.teleport(s.place.x, s.place.z, s.place.heading ?? 0); await ctx.world.loadAround(s.place.x, s.place.z, 700); }
-      if (s.hour != null) { g.oldHour = ctx.sky.hour; ctx.sky.setHour(s.hour); } if (s.weather) { g.oldWeather = ctx.sky.weather; ctx.sky.setWeather(s.weather); }
+      if (s.hour != null) { g.oldHour = ctx.sky.hour; ctx.sky.setHour(ctx.sky.tagstunde?.(s.hour) ?? s.hour); } if (s.weather) { g.oldWeather = ctx.sky.weather; ctx.sky.setWeather(s.weather); }
       await s.load?.(g); g.loaded = true; await ctx.programme?.fertig(5000); /* Grafikprogramme noch hinter der Blende übersetzen */ await ctx.ui.fade(false, 250);
       if (!opt.story && !ctx.query.has('test')) { const ok = await card(ctx, this, s); if (!ok) { g.result = { score: null, failed: true, quit: true }; throw 'quit'; } }
       if (s.countdown !== false && !ctx.query.has('test')) for (const n of ['3', '2', '1', { de: 'Los!', en: 'Go!' }]) { ctx.ui.banner(n, '', { big: true, ms: 650 }); ctx.audio.play(n === '3' || n === '2' || n === '1' ? 'count' : 'go'); await wait(700); }
@@ -86,7 +88,11 @@ class Game {
   marker(id, m) { this.ctx.ui.marker('mg:' + id, m); this.marks ??= new Set(); this.marks.add('mg:' + id); }
   toast(x, v) { this.ctx.ui.toast(t(x, v)); }
   /** eigenes HTML über dem Bild; verschwindet am Ende */
-  html(html, css = '') { const d = document.createElement('div'); d.style.cssText = 'position:absolute;inset:0;pointer-events:none;' + css; d.innerHTML = html; this.ctx.uiRoot.append(d); this.off.push(() => d.remove()); return d; }
+  html(html, css = '') { const d = document.createElement('div'); d.style.cssText = 'position:absolute;inset:0;pointer-events:none;' + css; d.innerHTML = html; this.ctx.uiRoot.append(d);
+    const fertig = new WeakMap(), um = (n) => { if (n.nodeType === 3) { if (fertig.get(n) === n.data) return; const k = n.parentNode, z = k?.nextElementSibling, s = spielText(this.ctx, this.spec, n.data, k?.nodeName === 'KBD' && (n.data === 'A' && z?.nodeName === 'KBD' && /^(D|Stick →)$/.test(z.textContent) ? 'links' : true)); if (s !== n.data) { fertig.set(n, s); n.data = s; } } else if (n.nodeName !== 'STYLE') n.childNodes.forEach(um); }; // „Leertaste“ in der Anzeige heißt am Gamepad „A“ und am Bildschirm wie der Knopf
+    const o = new MutationObserver((L) => { if (anders(this.ctx)) for (const m of L) if (m.type === 'characterData') um(m.target); else m.addedNodes.forEach(um); }); o.observe(d, { childList: true, characterData: true, subtree: true }); if (anders(this.ctx)) um(d);
+    this.off.push(() => { o.disconnect(); d.remove(); }); return d;
+  }
   /** Starrkörperwelt (Rapier) für Stapel, Kisten, Dosen: const P = await g.rapier(); P.box({x,y,z,w,h,d,mass,mesh}) ; P.fixed({...}) ; P.ball({...}). Läuft von selbst mit. */
   async rapier(o = {}) {
     const R = await import('@dimforge/rapier3d-compat'); await R.init(); const w = new R.World({ x: 0, y: -(o.g ?? 9.81), z: 0 }), pairs = []; let acc = 0;

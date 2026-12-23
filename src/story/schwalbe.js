@@ -35,6 +35,7 @@ const T = {
   unten: ['Sie wartet unten. Treppen steigen lehnt sie ab.', 'Unten steht sie schon. Du musst nur noch runter.'],
   draussen: ['Hier drin wird nicht gefahren. Sie wartet vor der Tür.', 'Sie wartet draußen. Manieren hat sie.'],
   weit: ['Hier kommt sie nicht hin. Sie steht an der nächsten Straße.', 'Zu eng, zu nass oder zu wild. Sie wartet an der nächsten Straße.'],
+  hinten: ['Hinter dir.', 'Dreh dich mal um.', 'Sie steht hinter dir. Und tut, als wäre nichts.'],
   hier: ['Steht doch da.', 'Sie blinkt schon.', 'Hinter dir. Oder davor. Jedenfalls da.'],
 };
 
@@ -50,10 +51,14 @@ export default {
   init(ctx) {
     this.ctx = ctx; { const roh = obj(ctx.save.get('schwalbe', {})); this.st = passend(LEER(), roh); if (Array.isArray(roh.farbe) && roh.farbe.every((f) => typeof f === 'string') && roh.farbe.length) this.st.farbe = roh.farbe; } this.uhr = 0; this.ruht = 0; this.zuletzt = -99; this.gut = null; this.fahrt = 0; this.tippT = 16; this.auftritt = null; this.wartet = null; const { bus } = ctx;
     this.fahrtwind = new Fahrtwind(this); this.sozius = new Sozius(this); this.orte = new Orte(this); this.zubehoer = new Zubehoer(this);
+    import('./schwalbe-ueberraschungen.js').then((m) => m.start(this)).catch((e) => console.error('[überraschungen]', e)); // Szenen und Schilder am Wegrand
     import('../vehicles/schwalbe-modell.js').then((m) => { if (m.FARBEN?.length) this.farben = FARBEN = m.FARBEN.map((f) => ({ ...f })); }).catch(() => {});
     ctx.audio?.register?.('schwalbe:pfiff', { v: 2, db: -17, ref: 9, max: 160, render: (k, i) => { const h = i ? 1.06 : 1, x = k.osc(.66, (t) => h * (t < .27 ? 1480 + 1050 * (t / .27) ** 1.7 : 1750 + 1250 * Math.sin(min(1, (t - .27) / .3) * 2.1)) + 14 * Math.sin(t * 90)); k.env(x, (t) => t < .24 ? min(1, t / .03) * min(1, (.24 - t) / .03) : t < .29 ? 0 : min(1, (t - .29) / .025) * min(1, (.66 - t) / .12)); k.add(x, k.env(k.bp(k.noise(.66), 2300, 2.5), (t) => (t < .24 || t > .29) ? min(1, (.66 - t) / .1) : 0), 0, .1); return k.fade(x, .01, .04); } });
     for (const k of ctx.world?.tiles?.values?.() ?? []) k.then?.(merkeHaeuser).catch(() => {}); bus.on('tile:buildings', ({ list }) => merkeHaeuser(list));
-    bus.on('ready', () => { ctx.ui?.phone?.register?.(app(this)); });
+    bus.on('ready', () => { ctx.ui?.phone?.register?.(app(this));
+      // Muster, das nie zu sehen ist: Seine Grafikprogramme sind übersetzt, bevor die echte zum ersten Mal im Bild steht. Sonst sitzt man die ersten Augenblicke auf Luft
+      if (ctx.programme?.vorrat) import('../vehicles/schwalbe-modell.js').then((m) => { const f = this.farbe; this.muster = m.baueSchwalbe(0, [f.lack, f.sitz], { zubehoer: { ...this.st.an } }); ctx.programme.vorrat(this.muster.object3d); }).catch((e) => console.warn('[schwalbe] Muster', e));
+    });
     bus.on('play', () => { this.spielt = true; const q = ctx.query; if (q.has('auto') || q.has('x') || q.has('game')) return; if (ctx.menu?.modus === 'frei') this.wartet = { t: 0, stand: ctx.save.get('stand') }; });
     bus.on('save:reset', () => { this._ab(); this.st = LEER(); this.cache = {}; });
     bus.on('story:start', ({ id }) => { this.wartet = null; this.kapitel = id; this.bekommen = id !== 'k1'; if (!this.bekommen) this._ab(); });
@@ -90,12 +95,12 @@ export default {
   _ab() { this.auftritt = null; this._marke(false); const v = this.mine; if (!v) return; this._merkeOrt(); this.mine = null; if (!v.removed) this.ctx.vehicles.remove(v); },
   /** macht aus einem Fahrzeug die Schwalbe des Spielers */
   _nimm(v) {
-    if (this.mine === v || !v) return v; const alt = this.mine; this.mine = v; if (alt && !alt.removed) this.ctx.vehicles.remove(alt); v.mine = v.owned = true; const f = this.farbe, s = this.st; v.setColor?.([f.lack, f.sitz]); v.setTuning?.(s.tuning); for (const k in s.an) v.setZubehoer?.(k, s.an[k]); v.km = s.km; this.ctx.bus.emit('schwalbe:mein', { v }); return v;
+    if (this.mine === v || !v) return v; const alt = this.mine; this.mine = v; if (alt && !alt.removed) this.ctx.vehicles.remove(alt); v.mine = v.owned = true; const f = this.farbe, s = this.st; v.setColor?.([f.lack, f.sitz]); v.setTuning?.(s.tuning); v.setZubehoer?.({ ...s.an, ...this.ctx.weihnachtsstadt?.schwalbe?.teile() }); v.km = s.km; this.ctx.bus.emit('schwalbe:mein', { v }); return v;
   },
   /** ohne Umstände hinstellen (holt sie aus dem Schuppen, falls sie gerade nicht in der Welt ist) */
   hol(x, z, h = 0, y) {
     const f = this.farbe, s = this.st, { vehicles } = this.ctx; if (this.mine && !this.mine.removed) { this.mine.liegt = 0; this.mine.place(x, z, h, y); return this.mine; }
-    this.mine = null; const v = vehicles.spawn('schwalbe', x, z, h, { y, color: [f.lack, f.sitz], km: s.km, tuning: s.tuning, zubehoer: { ...s.an } }) ?? vehicles.spawn('moped', x, z, h, { y }); return v ? this._nimm(v) : null;
+    this.mine = null; const v = vehicles.spawn('schwalbe', x, z, h, { y, color: [f.lack, f.sitz], km: s.km, tuning: s.tuning, zubehoer: { ...s.an, ...this.ctx.weihnachtsstadt?.schwalbe?.teile() } }) ?? vehicles.spawn('moped', x, z, h, { y }); return v ? this._nimm(v) : null;
   },
   give(o = {}) {
     const neu = !this.st.hat; this.st.hat = true; this.bekommen = true; if (o.color) this.setColor(o.color); const { player } = this.ctx;
@@ -146,7 +151,9 @@ export default {
     c.throttle = klemm((soll - sp) * .7, 0, .7); c.brake = klemm((sp - soll) * .55, 0, 1); c.steer = klemm(quer * .5, -.35, .35); c.handbrake = c.boost = c.pitch = 0; if (!A.hup && rest < 2.6) { A.hup = 1; this._gruss(0); }
     if (rest < .16 || A.t > .8 && abs(sp) < .22 || A.t > 4.2) { if (A.t > 4.2 || hypot(quer, rest) > 1.6) v.place(q.x, q.z, q.h, q.y); this._fertig(); }
   },
-  _fertig(hart) { const A = this.auftritt; this.auftritt = null; const v = A?.v; if (!v || v.removed) return; const c = v.controls; c.throttle = c.steer = 0; c.brake = 1; if (v.driver === 'geist') v.driver = null; if (hart) v.place(A.q.x, A.q.z, A.q.h, A.q.y); this._merkeOrt(); this.merken(); this.ctx.bus.emit('schwalbe:da', { v }); },
+  _fertig(hart) { const A = this.auftritt; this.auftritt = null; const v = A?.v; if (!v || v.removed) return; const c = v.controls; c.throttle = c.steer = 0; c.brake = 1; if (v.driver === 'geist') v.driver = null; if (hart) v.place(A.q.x, A.q.z, A.q.h, A.q.y); this._merkeOrt(); this.merken(); this.ctx.bus.emit('schwalbe:da', { v });
+    const { player: P, cam, ui } = this.ctx, dx = v.pos.x - P.pos.x, dz = v.pos.z - P.pos.z, a = cam?.yaw ?? P.heading; if (!hart && !P.vehicle && A.q.art === 'neben' && hypot(dx, dz) < 9 && -sin(a) * dx - cos(a) * dz < -.6) ui.toast({ de: aus(T.hinten) }, { icon: 'moped', ms: 2600 }); // nicht im Bild: sonst sucht man sie
+  },
   _grussLauf(dt) {
     const G = this.gruss, v = this.mine, { audio } = this.ctx; if (!G) return; if (!v || v.removed) { this.gruss = null; return; } const a = G.t; G.t += dt; if (a < 0 && G.t >= 0 || a === 0) v.blink = 2;
     for (const t of [0, .2]) if (a <= t && G.t > t) { const h = audio?.play?.('horn_moped', { pos: v.pos, vol: .6, loop: true }); setTimeout(() => h?.stop?.(.04), t ? 210 : 95); }
@@ -172,9 +179,9 @@ export default {
   },
   /** einmal um die Maschine herum, von vorn nach hinten; wer Gas gibt, bricht ab */
   _schwenk(v) {
-    const { cam, input, ui } = this.ctx; if (!cam?.override) return; const L = 3.6, w = this.ctx.world; let T = 0, zu = false; const frei = () => ui?.show?.('schwenk'); ui?.hide?.('schwenk'); setTimeout(frei, L * 1000 + 1500); // erst das Bild, dann Tacho, Ortsname und Hinweise
-    cam.override((k, dt) => {
-      T += dt || 0; const e = klemm(T / L, 0, 1), u = e * e * (3 - 2 * e), a = -.62 - 2.5 * u, r = 2.5 + 1.75 * u, fx = -sin(v.heading), fz = -cos(v.heading), x = v.pos.x + (fx * cos(a) - fz * sin(a)) * r, z = v.pos.z + (fz * cos(a) + fx * sin(a)) * r;
+    const { cam, input, ui } = this.ctx; if (!cam?.override) return; const L = 3.6, w = this.ctx.world; let T = 0, zu = false; const frei = () => { this.schwenkt = null; ui?.show?.('schwenk'); }; ui?.hide?.('schwenk'); // erst das Bild, dann Tacho, Ortsname und Hinweise
+    cam.override(this.schwenkt = (k, dt) => {
+      T += dt || 0; if (v.stufe) { v.camD = 2.5; v.stufen?.(); } /* eben stand die Kamera noch weit weg: das Modell sofort zeigen */ const e = klemm(T / L, 0, 1), u = e * e * (3 - 2 * e), a = -.62 - 2.5 * u, r = 2.5 + 1.75 * u, fx = -sin(v.heading), fz = -cos(v.heading), x = v.pos.x + (fx * cos(a) - fz * sin(a)) * r, z = v.pos.z + (fz * cos(a) + fx * sin(a)) * r;
       k.position.set(x, max(v.pos.y + .62 + 1.25 * u, w.height(x, z) + .3), z); k.lookAt(v.pos.x + fx * (.25 + .9 * u), v.pos.y + .78 + .42 * u, v.pos.z + fz * (.25 + .9 * u));
       if (!zu && (e >= 1 || T > .3 && (abs(input.axis('y')) > .2 || abs(input.axis('throttle')) > .2) || this.ctx.player.vehicle !== v)) { zu = true; frei(); cam.yaw = v.heading; cam.pitch = .17; cam.override(null, { blend: .7 }); }
     }, { blend: 0 });
@@ -198,7 +205,7 @@ export default {
     if (!spiel) { this.sozius.update(dt); this.orte.update(dt); this.fahrtwind.update(dt); this._tipps(dt); } else this.fahrtwind.update(dt);
     if ((this.uhr += dt) < .5) return; const d = this.uhr; this.uhr = 0; this._zeichen(); this._huete(d); if ((this.sich = (this.sich ?? 0) + d) > 5) { this.sich = 0; if (this.mine && !spiel) { this._merkeOrt(); if (v && abs(v.speed) > .5) this.neu = true; this.zubehoer.pruefe(); } if (this.neu) this._schreib(); }
   },
-  frame(real) { this._start(real); },
+  frame(real) { this._start(real); if (this.schwenkt && this.ctx.cam.fn !== this.schwenkt) { this.schwenkt = null; this.ctx.ui?.show?.('schwenk'); } }, // jemand anders hat die Kamera genommen: Anzeigen zurück
   /** nie verloren: verschwunden, versunken oder umgefallen wird leise geheilt; Fahrzeuge der Geschichte werden zur eigenen */
   _huete() {
     const { ctx } = this, { player: P, world: w, story } = ctx; if (this.spielt && !this.st.hat && !story?.active && !this.wartet && !ctx.minigames?.active && !ctx.query.has('test') && !ctx.menu?.open) { this.give({ still: true }); this._marke(true); ctx.ui.toast({ de: `Käthe leiht dir ihre Schwalbe. ${this._taste('schwalbe')} ruft sie, egal wo du bist.` }, { icon: 'moped', ms: 6000 }); }

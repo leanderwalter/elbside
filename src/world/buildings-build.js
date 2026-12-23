@@ -5,6 +5,7 @@
 //   uv   Int16x4  u (m entlang), v (m über Erdgeschossboden bzw. dachaufwärts), L Wandlänge, H Traufhöhe; alles in cm
 //   m    Uint8x4  Stil-Nr, Geschosse, Fensterachsen, Schalter (1 Laden, 2 Straßenseite, 4 Tür, 8 Tore, 64/128 Oberfläche)
 //   col  Uint8x4n Farbe (sRGB), Zufallszahl des Hauses
+import { ordnen } from '../gfx/stuecke.js';
 export const STYLE = { EFH: 0, GRUENDER: 1, PLATTE: 2, ALT: 3, HALLE: 4, OEFF: 5, KIRCHE: 6, GARAGE: 7, LADEN: 8, INDUSTRIE: 9, GLATT: 10, MFH: 11, GAUBE: 14, ZIEGEL: 20, BIBER: 21, SCHIEFER: 22, BLECH: 23, BITUMEN: 24, WELLE: 25, DACHFENSTER: 30, SOLAR: 31, HAUSNR: 32, METALL: 35, MARKISE: 36 };
 const FL = { SHOP: 1, STREET: 2, DOOR: 4, GATE: 8, STUCK: 16, FACHWERK: 32, BRICK: 64, CLAD: 128, WOOD: 192 };
 const SP = { 0: 3.1, 1: 2.35, 2: 3, 3: 2.25, 5: 2.75, 6: 4.6, 8: 3.2, 9: 4.2, 11: 2.9 };
@@ -44,8 +45,8 @@ export class Buf {
   }
   /** fertige Felder zum Verschicken; null wenn leer */
   out() {
-    if (!this.ni) return null; const n = this.n * 4, b = this.b, c = [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2];
-    return { S: this.S, ox: this.ox, oz: this.oz, n: this.n, pos: this.pos.slice(0, n), nor: this.nor.slice(0, n), uv: this.uv.slice(0, n), m: this.m.slice(0, n), c: this.c.slice(0, n), idx: this.n < 65536 ? Uint16Array.from(this.idx.subarray(0, this.ni)) : this.idx.slice(0, this.ni), sphere: [...c, Math.hypot(b[3] - c[0], b[4] - c[1], b[5] - c[2])] };
+    if (!this.ni) return null; const n = this.n * 4, b = this.b, idx = this.n < 65536 ? Uint16Array.from(this.idx.subarray(0, this.ni)) : this.idx.slice(0, this.ni), st = ordnen(this.pos, 4, idx, 6400), c = [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2];
+    return { S: this.S, ox: this.ox, oz: this.oz, n: this.n, pos: this.pos.slice(0, n), nor: this.nor.slice(0, n), uv: this.uv.slice(0, n), m: this.m.slice(0, n), c: this.c.slice(0, n), idx, st, sphere: [...c, Math.hypot(b[3] - c[0], b[4] - c[1], b[5] - c[2])] };
   }
 }
 
@@ -73,6 +74,11 @@ export class Streets {
       const ex = q[2] - q[0], ez = q[3] - q[1], t = clamp(((x - q[0]) * ex + (z - q[1]) * ez) / (ex * ex + ez * ez || 1), 0, 1), dx = q[0] + ex * t - x, dz = q[1] + ez * t - z, d = Math.hypot(dx, dz) || .01, f = (dx * nx + dz * nz) / d;
       if (f < .3 || d > 48) continue; const c = d * (1.6 - .6 * f) + (q[4] > 6 ? 16 : q[4] === 6 ? 9 : 0) - (name >= 0 && q[5] === name ? 25 : 0); if (c < bc) { bc = c; best = { cost: c, d, c: q[4], n: q[5], w: q[6] }; } }
     return best;
+  }
+  /** Luft in m zwischen einem Punkt und der nächsten Fahrbahn (Klassen 0 bis 6), höchstens 9. In der Fußgängerzone zählt nur die Gasse von 5 m in der Mitte */
+  luft(x, z) {
+    let m = 9; for (let i = Math.floor((x - 14) / 32); i <= Math.floor((x + 14) / 32); i++) for (let j = Math.floor((z - 14) / 32); j <= Math.floor((z + 14) / 32); j++) for (const q of this.g.get(i * 4096 + j) ?? []) { if (q[4] > 6) continue; const ex = q[2] - q[0], ez = q[3] - q[1], t = clamp(((x - q[0]) * ex + (z - q[1]) * ez) / (ex * ex + ez * ez || 1), 0, 1); m = Math.min(m, Math.hypot(q[0] + ex * t - x, q[1] + ez * t - z) - (q[4] === 5 ? Math.min(q[6] / 2, 2.5) : q[6] / 2)); }
+    return m;
   }
 }
 
@@ -171,7 +177,7 @@ function house(b, o, B, D, signs, doors, seenNr) {
   wc = mul(wc, .97 + R(8) * .06);
   const fach = id === STYLE.ALT && rnd(hs, 11) < .05 && Hg > 5 ? FL.FACHWERK : 0;
   // --- Erdgeschosshöhe über Gelände
-  let fl = 0; if (front) { const mx = (front.x0 + front.x1) / 2 + front.nx * .6, mz = (front.z0 + front.z1) / 2 + front.nz * .6; fl = clamp(o.H(mx, mz) - b.g, 0, Math.min(1.6, Hg * .3)); }
+  let fl = 0; if (front) { const mx = (front.x0 + front.x1) / 2 + front.nx * .6, mz = (front.z0 + front.z1) / 2 + front.nz * .6; fl = clamp(o.H(mx, mz) - b.g, 0, Math.min(4, Math.max(Math.min(1.6, Hg * .3), Hg - 2.7))); } // Schwelle auf Höhe des Geländes vor der Tür, solange darüber ein Geschoss Platz hat
   if (b.k === 0 && b.s && Hg > 3.2) fl += .15 + rnd(hs, 12) * .4; if (id === STYLE.PLATTE && b.s) fl += .5; const F = b.g + fl;
   sh0 = Math.max(2.3, (b.h - F) / Math.max(1, Math.round((b.h - F) / sh0)));
   // --- Läden an den Wänden
@@ -330,8 +336,9 @@ function details(b, o, D, c) {
   // Fallrohre
   if (b.h - b.g > 3.3 && b.k !== 6 && b.k !== 7) for (const e of E) { if (e.L < 3 || e.cov > .4 || e.hi - e.lo > .3 && b.t || rnd(b.i, 60 + e.i) < .35) continue; const u = .16, x = e.x0 + e.dx * u, z = e.z0 + e.dz * u, r = .055, y0 = b.g - .2, y1 = b.h - .05, a = [x - e.dx * r + e.nx * .01, z - e.dz * r + e.nz * .01], m = [x + e.nx * .12, z + e.nz * .12], d = [x + e.dx * r + e.nx * .01, z + e.dz * r + e.nz * .01]; D.mat(STYLE.METALL).col([146, 148, 148], hs); D.quad([a[0], y0, a[1]], [m[0], y0, m[1]], [m[0], y1, m[1]], [a[0], y1, a[1]]); D.quad([m[0], y0, m[1]], [d[0], y0, d[1]], [d[0], y1, d[1]], [m[0], y1, m[1]]); }
   // Eingang
-  if (door) { const e = door, X = (u, k) => [e.x0 + e.dx * u + e.nx * k, e.z0 + e.dz * u + e.nz * k], w = b.k === 0 ? .8 : 1, m = X(e.dp, .8), gy = o.H(m[0], m[1]), rise = F - gy; if (rise > .1 && rise < 2.2 && !e.shop) { const n = clamp(Math.ceil(rise / .17), 1, 7); D.mat(STYLE.GLATT).col([158, 154, 146], hs); for (let i = 0; i < n; i++) { const q = X(e.dp, .45 + i * .14); D.box(q[0], q[1], e.dx, e.dz, w + .1, .45 + i * .14, gy - .3, F - .015 - i * rise / n); } }
-    if (b.k !== 3 && !e.shop && rs(61) < .55 && b.h - F > 3) { const q = X(e.dp, .5); D.mat(STYLE.GLATT).col(rs(62) < .5 ? [214, 210, 202] : [96, 98, 100], hs); D.box(q[0], q[1], e.dx, e.dz, w + .25, .5, F + 2.42, F + 2.5, true); }
+  if (door) { const e = door, X = (u, k) => [e.x0 + e.dx * u + e.nx * k, e.z0 + e.dz * u + e.nz * k], w = b.k === 0 ? .8 : 1, m = X(e.dp, .8), gy = o.H(m[0], m[1]), rise = F - gy, luft = o.streets.luft(...X(e.dp, 0)) - .12; if (rise > .1 && rise < 2.2 && !e.shop) { const n = clamp(Math.ceil(rise / .17), 1, 7), T = Math.min(.9 + .28 * (n - 1), luft), t0 = Math.min(.9, T * .6); // Stufen enden vor der Fahrbahn
+      if (T > .25) { D.mat(STYLE.GLATT).col([158, 154, 146], hs); for (let i = 0; i < n; i++) { const h = (n > 1 ? t0 + (T - t0) * i / (n - 1) : T) / 2, q = X(e.dp, h); D.box(q[0], q[1], e.dx, e.dz, w + .1, h, gy - .3, F - .015 - i * rise / n); } } }
+    if (b.k !== 3 && !e.shop && rs(61) < .55 && b.h - F > 3 && luft > .35) { const h = Math.min(.5, luft / 2), q = X(e.dp, h); D.mat(STYLE.GLATT).col(rs(62) < .5 ? [214, 210, 202] : [96, 98, 100], hs); D.box(q[0], q[1], e.dx, e.dz, w + .25, h, F + 2.42, F + 2.5, true); }
     const nr = /(\d{1,3})\s*([a-zA-Z]?)\s*$/.exec(b.s ?? ''); if (nr && !c.seenNr.has(b.s)) { c.seenNr.add(b.s); const u = e.dp + (e.dp + 1.3 < e.L ? .98 : -.98), p = X(u - .15, .035), q = X(u + .15, .035), y = F + 1.75; D.mat(STYLE.HAUSNR, +nr[1] % 250, Math.floor(+nr[1] / 250), nr[2] ? nr[2].toLowerCase().charCodeAt(0) - 96 : 0, .3, .22).col(rs(63) < .6 ? [32, 58, 120] : [240, 240, 236], hs); D.quad([p[0], y, p[1]], [q[0], y, q[1]], [q[0], y + .22, q[1]], [p[0], y + .22, p[1]]); } }
   // Aufbauten auf großen Flachdächern
   if (b.t === 0 && A > 140 && b.k !== 7) { const s = b.a * Math.PI / 180, dx = Math.cos(s), dz = -Math.sin(s), n = Math.min(7, Math.floor(A / (id === STYLE.PLATTE ? 240 : 300)) + 1), bb = b.bb; for (let i = 0, t = 0; i < n && t < n * 4; t++) { const x = bb[0] + (bb[2] - bb[0]) * rnd(b.i, 70 + t * 2), z = bb[1] + (bb[3] - bb[1]) * rnd(b.i, 71 + t * 2), tall = id === STYLE.PLATTE, a = tall ? 1.7 : .5 + rnd(b.i, 90 + t) * .9, d = tall ? 1.35 : .5 + rnd(b.i, 91 + t) * .5; if (![[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([p, q]) => pip(b.pts, x + (dx * a - 0) * p * 1.5 - dz * d * q * 1.5, z + dz * a * p * 1.5 + dx * d * q * 1.5))) continue; i++; D.mat(STYLE.GLATT).col(tall ? [186, 182, 172] : [172, 176, 178], hs); D.box(x, z, dx, dz, a, d, b.h - .1, b.h + (tall ? 2.1 : .7 + rnd(b.i, 92 + t) * .8)); } }
@@ -354,5 +361,6 @@ export function extras(o, walls, canopies) {
   const cap = (P, y, up) => { B.norm(0, up ? 1 : -1, 0); const i0 = B.n, T = ears(P.map((p) => p[0]), P.map((p) => -p[1])); P.forEach((p, i) => B.v(p[0], typeof y === 'number' ? y : y[i], p[1], p[0] - o.ox, p[1] - o.oz)); for (let i = 0; i < T.length; i += 3) if (up) B.t(i0 + T[i], i0 + T[i + 1], i0 + T[i + 2]); else B.t(i0 + T[i], i0 + T[i + 2], i0 + T[i + 1]); };
   for (const w of walls) { const P = ccw(w.p), Y = P.map((p) => o.H(p[0], p[1])), s = rnd(Math.round(P[0][0] * 7), 1) * 255 | 0, c = s < 90 ? [168, 122, 100] : [172, 166, 154]; B.mat(STYLE.GLATT, 1, 0, s < 90 ? FL.BRICK : 0).col(c, s); P.forEach((p, i) => { const j = (i + 1) % P.length, q = P[j]; B.quad([p[0], Y[i] - .5, p[1]], [q[0], Y[j] - .5, q[1]], [q[0], Y[j] + w.h, q[1]], [p[0], Y[i] + w.h, p[1]]); }); B.mat(STYLE.GLATT).col([150, 146, 138], s); cap(P, Y.map((y) => y + w.h), true); }
   for (const d of canopies) { const P = ccw(d.p), y = d.h, n = P.length, th = .32; B.mat(STYLE.GLATT).col([214, 214, 208], 60); P.forEach((p, i) => { const q = P[(i + 1) % n]; B.quad([p[0], y - th, p[1]], [q[0], y - th, q[1]], [q[0], y, q[1]], [p[0], y, p[1]]); }); if (o.near) cap(P, y - th, false); B.mat(STYLE.BLECH, 1, 0, 0, 10, 4).col([158, 160, 160]); cap(P, y, true);
-    if (!o.near) continue; let cx = 0, cz = 0; for (const p of P) { cx += p[0] / n; cz += p[1] / n; } B.mat(STYLE.METALL).col([168, 170, 172], 60); P.forEach((p, i) => { const q = P[(i + 1) % n], L = Math.hypot(q[0] - p[0], q[1] - p[1]), m = n > 12 ? 0 : Math.max(1, Math.round(L / 7)); for (let k = 0; k < m; k++) { const t = k / m, x = p[0] + (q[0] - p[0]) * t, z = p[1] + (q[1] - p[1]) * t, l = Math.hypot(cx - x, cz - z) || 1, r = Math.min(.8, l * .3), X = x + (cx - x) / l * r, Z = z + (cz - z) / l * r; if (L < 1.2 && k === 0 && i % 2) continue; B.box(X, Z, 1, 0, .09, .09, o.H(X, Z) - .3, y - th, false, false); } }); }
+    if (!o.near) continue; let cx = 0, cz = 0; for (const p of P) { cx += p[0] / n; cz += p[1] / n; } B.mat(STYLE.METALL).col([168, 170, 172], 60); P.forEach((p, i) => { const q = P[(i + 1) % n], L = Math.hypot(q[0] - p[0], q[1] - p[1]), m = n > 12 ? 0 : Math.max(1, Math.round(L / 7)); for (let k = 0; k < m; k++) { const t = k / m, x = p[0] + (q[0] - p[0]) * t, z = p[1] + (q[1] - p[1]) * t, l = Math.hypot(cx - x, cz - z) || 1, r = Math.min(.8, l * .3), X = x + (cx - x) / l * r, Z = z + (cz - z) / l * r; if (L < 1.2 && k === 0 && i % 2) continue; const v = [0, 1, -1, 2, -2, 3, -3].map((s) => [X + (q[0] - p[0]) / (L || 1) * s, Z + (q[1] - p[1]) / (L || 1) * s]).find(([a, c]) => o.streets.luft(a, c) > .4 && pip(P.flat(), a, c)); if (!v) continue; // Stützen stehen neben den Fahrspuren, sonst gar nicht
+      B.box(v[0], v[1], 1, 0, .09, .09, o.H(v[0], v[1]) - .3, y - th, false, false); } }); }
 }

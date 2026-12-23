@@ -27,6 +27,7 @@ export const ENV = { uSky: { value: new THREE.Color('#8fb4d4') }, uHor: { value:
 const REFL = `vec3 rV = normalize(vViewPosition); vec3 rW = inverseTransformDirection(reflect(-rV, normal), viewMatrix); float nv = clamp(dot(normal, rV), 0., 1.); float fr = .05 + .95 * pow(1. - nv, 5.);
   vec3 env = rW.y > 0. ? mix(uHor, uSky, pow(rW.y, .6)) : mix(uHor * .55, uGnd, min(1., -rW.y * 4.)); env += uHor * smoothstep(.02, .05, rW.y) * smoothstep(.2, .1, rW.y) * .25; env *= uEnv;`;
 function hook(m, glass, inst) {
+  if (glass) m.defines = { ...m.defines, BEWEGT: '' }; // Scheiben sind freigekratzt
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, ENV); const V = s.vertexShader, F = s.fragmentShader;
     s.vertexShader = V.replace('#include <common>', `#include <common>\nattribute vec4 aM; varying vec4 vM; varying vec4 vS1, vS2; ${inst ? 'attribute vec3 aPaint; attribute vec4 aS, aS2;' : ''}`).replace('#include <uv_vertex>', `#include <uv_vertex>\nvM = aM; ${inst ? `vS1 = aS; vS2 = aS2;\n#ifdef USE_MAP\nif (aM.w > 8.5) vMapUv.y -= floor(aS2.w * 7.99) * ${(40 / AH).toFixed(6)};\n#endif` : 'vS1 = vec4(0.); vS2 = vec4(0.);'}`).replace('#include <color_vertex>', `#include <color_vertex>${inst ? '\nif (aM.x > .5) vColor.rgb *= aPaint;' : ''}`);

@@ -18,14 +18,15 @@ export class Blueten {
   }
   /** Blüten zwischen zwei Punkten aufhängen; last = mit Last am Seil: weniger, höher, neben dem Weg */
   haenge(a, b, last) {
-    const w = this.g.world, dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), ux = dx / d, uz = dz / d, n = d < 90 ? 0 : last ? 3 : Math.min(5, Math.round(d / 42)), seite = Math.random() < .5 ? 1 : -1; this.aus(); this.kette = 0; this.soll = n; this.last = last; let y0 = null;
-    for (let i = 0; i < n; i++) { const q = this.l[i], u = last ? .28 + i * .22 : .2 + i * .62 / Math.max(1, n - 1), o = last ? (i === 1 ? -1 : 1) * seite * 15 : Math.sin(i * 1.9 + seite) * 9; q.x = a.x + dx * u - uz * o; q.z = a.z + dz * u + ux * o; let h = -99; for (let k = 0; k < 9; k++) { const r = k ? 9 : 0, v = k * .785; h = Math.max(h, w.ground(q.x + Math.cos(v) * r, q.z + Math.sin(v) * r).y); }
-      const y = h + (last ? 25 : 17); q.y = y0 == null ? y : Math.max(y, y0 - 7); y0 = q.y; q.h = Math.atan2(ux, uz); q.da = true; q.gr = 0; q.t = -.15 * i; }
+    const w = this.g.world, dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), ux = dx / d, uz = dz / d, n = d < 90 ? 0 : last ? 3 : Math.min(5, Math.round(d / 42)), seite = Math.random() < .5 ? 1 : -1; this.aus(); this.kette = 0; this.soll = n; this.last = last; let y0 = null, vx = a.x, vz = a.z;
+    for (let i = 0; i < n; i++) { const q = this.l[i], u = last ? .28 + i * .22 : .2 + i * .62 / Math.max(1, n - 1), o = last ? (i === 1 ? -1 : 1) * seite * 15 : Math.sin(i * 1.9 + seite) * 7; q.x = a.x + dx * u - uz * o; q.z = a.z + dz * u + ux * o; let h = -99; for (let k = 0; k < 9; k++) { const r = k ? 9 : 0, v = k * .785; h = Math.max(h, w.ground(q.x + Math.cos(v) * r, q.z + Math.sin(v) * r).y); } for (let k = 1; k < 8; k++) h = Math.max(h, w.ground(vx + (q.x - vx) * k / 8, vz + (q.z - vz) * k / 8).y - 2); vx = q.x; vz = q.z; // Dächer auf dem Weg dorthin zählen mit
+      let y = h + (last ? 25 : 18); for (let k = 0; k < 5 && w.collideCircle(q.x, q.z, 6, y - 3, 7, .6).hit; k++) y += 3; /* nicht in Baumkronen */ q.y = y0 == null ? y : Math.max(y, y0 - 7); y0 = q.y; q.h = Math.atan2(ux, uz); q.da = true; q.gr = 0; q.t = -.15 * i; }
   }
   aus() { for (const q of this.l) q.da = false; }
   /** dichteste Blüte, die Hubschrauber oder Last gerade streift; sonst null */
-  fang(k) { const p = k.p; for (const q of this.l) if (q.da && q.gr > .5 && (Math.hypot(q.x - k.x, q.z - k.z) < 5.2 && Math.abs(q.y - k.y) < 5.5 || Math.hypot(q.x - p.x, q.z - p.z) < 4.2 && Math.abs(q.y - p.y + p.H * .5) < 5)) { q.da = false; this.zahl++; this.kette++; return q; } return null; }
-  schritt(dt) {
-    this.t += dt; for (const q of this.l) { q.t += dt; q.gr += ((q.da && q.t > 0 ? 1 : 0) - q.gr) * Math.min(1, dt * (q.da ? 5 : 14)); const s = q.gr < .02 ? 0 : q.gr * (1 + .04 * Math.sin(this.t * 3 + q.i)); Q.setFromAxisAngle(UP, q.h + Math.sin(this.t * .7 + q.i * 2) * .22); Q2.setFromAxisAngle(VOR, this.t * .5 + q.i); this.m.setMatrixAt(q.i, M.compose(P.set(q.x, q.y + Math.sin(this.t * 1.3 + q.i) * .5, q.z), Q.multiply(Q2), S.setScalar(s))); } this.m.instanceMatrix.needsUpdate = true;
+  fang(k) { const p = k.p; for (const q of this.l) if (q.da && q.gr > .5 && (Math.hypot(q.x - k.x, q.z - k.z) < 6.6 && Math.abs(q.y - k.y) < 7.5 || Math.hypot(q.x - p.x, q.z - p.z) < 4.2 && Math.abs(q.y - p.y + p.H * .5) < 5)) { q.da = false; this.zahl++; this.kette++; return q; } return null; }
+  /** k: Hubschrauber; knapp vorbei zählt auch: der Rotorwind zieht nahe Blüten heran, mit Last am Seil nur ein bisschen */
+  schritt(dt, k = null) {
+    this.t += dt; const nah = this.last ? 9 : 15; for (const q of this.l) { q.t += dt; if (k && q.da && q.gr > .4) { const dx = k.x - q.x, dy = k.y - q.y, dz = k.z - q.z, d = Math.hypot(dx, dy, dz); if (d < nah) { const f = Math.min(1, dt * 5.5 * (1.25 - d / nah)); q.x += dx * f; q.y += dy * f; q.z += dz * f; } } q.gr += ((q.da && q.t > 0 ? 1 : 0) - q.gr) * Math.min(1, dt * (q.da ? 5 : 14)); const s = q.gr < .02 ? 0 : q.gr * (1 + .04 * Math.sin(this.t * 3 + q.i)); Q.setFromAxisAngle(UP, q.h + Math.sin(this.t * .7 + q.i * 2) * .22); Q2.setFromAxisAngle(VOR, this.t * .5 + q.i); this.m.setMatrixAt(q.i, M.compose(P.set(q.x, q.y + Math.sin(this.t * 1.3 + q.i) * .5, q.z), Q.multiply(Q2), S.setScalar(s))); } this.m.instanceMatrix.needsUpdate = true;
   }
 }

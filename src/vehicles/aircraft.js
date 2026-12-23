@@ -27,7 +27,7 @@ const TYPEN = {
   ballon: { kind: 'heli', name: { de: 'Oha' }, dims: { l: 1.4, w: 1.65, h: 2.4 }, span: 17, seat: [-.3, .1, .1], mass: 620, com: [1.2, 0], wh: [[-.7, -.58, 1, 0, 0], [.7, -.58, 1, 0, 0], [-.7, .58, 1, 0, 0], [.7, .58, 1, 0, 0]], f: 2.4, cam: [27, 7.5, .1], nase: [0, .6, -.7], heck: [0, .6, .7], kiel: [0, 2.4, 0], bauch: .05, fluegel: [.7, .6, 0], hood: [1, 0], pose: 'idle', inertia: [6, 6, 6] },
 };
 const HILFE = {
-  sportflugzeug: { de: 'W Gas, S bremsen. Ab 90 km/h Leertaste: hoch. Shift: runter. A/D Kurve. Loslassen: Sie fliegt von selbst geradeaus.' },
+  sportflugzeug: { de: 'W Gas, S bremsen. Ab 90 km/h Leertaste: hoch. Shift: runter, kurz vorm Boden fängt sie sich selbst. A/D Kurve. Loslassen: Sie fliegt geradeaus.' },
   doppeldecker: { de: 'W Gas, Leertaste ziehen (halten: Looping), Shift drücken, A/D Kurve, Q/E Rolle, X Rauch. Loslassen richtet sie auf.' },
   gleiter: { de: 'W halten: Seilstart. Dann Leertaste langsam und hoch, Shift schnell und runter, S Bremsklappen. Wo Störche kreisen, geht es aufwärts.' },
   hubschrauber: { de: 'Leertaste hoch, Shift runter, W/S vor und zurück, A/D drehen, Q/E seitwärts, X Lasthaken. Loslassen: Er schwebt.' },

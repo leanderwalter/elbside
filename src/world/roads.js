@@ -5,7 +5,7 @@
 //   crossings = [{ x, z, edges: [Kantennummern], gated, closed, setClosed(bool) }]   Bahnübergänge; closed sofort, Bäume brauchen einige Sekunden
 //   height(x, z) -> Meter   sichtbare Oberfläche über dem Gelände (Fahrbahn .04, Gehweg bis .17, am Bahnübergang bis zur Schiene); kein Weg: 0
 //   ready: Promise (erste Kacheln stehen), level(q) setzt die Sichtweite neu
-import { fest } from '../gfx/sicht.js';
+import { fest, stueckeln } from '../gfx/sicht.js';
 import * as THREE from 'three';
 import { Netz } from './roads-net.js';
 import { hub } from './roads-schiene.js';
@@ -19,7 +19,7 @@ const key = (i, j) => i * 73856093 ^ j * 19349663;
 
 function netz(d, felder, mat, name) {
   const g = new THREE.BufferGeometry(); for (const [k, a, n, norm] of felder) g.setAttribute(k, new THREE.BufferAttribute(a, n, norm)); g.setIndex(new THREE.BufferAttribute(d.ix, 1)); if (d.c) g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...d.c), d.r);
-  const m = new THREE.Mesh(g, mat); m.name = name; m.receiveShadow = true; m.raycast = stumm; if (d.o) m.position.fromArray(d.o); m.matrixAutoUpdate = false; m.updateMatrix(); return m;
+  const m = new THREE.Mesh(g, mat); m.name = name; m.receiveShadow = true; m.raycast = stumm; if (d.o) m.position.fromArray(d.o); m.matrixAutoUpdate = false; m.updateMatrix(); return stueckeln(m, d.st);
 }
 const flach = (d, mat, name) => netz(d, [['position', d.p, 3], ['normal', d.no, 4, true], ['aUv', d.uv, 2], ['aA', d.a, 4], ['aB', d.b, 4]], mat, name);
 const bauteil = (d, mat, name) => { const m = netz(d, [['position', d.p, 3], ['normal', d.no, 4, true], ['color', d.co, 4, true]], mat, name); m.castShadow = true; return fest(m); };
@@ -40,10 +40,11 @@ export default {
     this.net = new Netz({ edges: w.roads.edges, nodes: w.roads.nodes, names: w.roads.names }); this.net.grund = (x, z) => w.height(x, z); this.net.hub = (i, s, y) => hub(this.net, i, s, y);
     this.mat = { flach: belag('flach'), hoch: belag('hoch'), fern: belag('fern'), bau: bau(), draht: draht(), lampen: lampen(), tafel: null };
     this.maske = new THREE.DataTexture(new Uint8Array(NTX * NTZ), NTX, NTZ, THREE.RedFormat); this.maske.needsUpdate = true; uni.uMaske.value = this.maske;
-    this.auf = {}; const warte = (a) => new Promise((r) => { this.auf[a] = r; }); this._schwellen(); const fertig = Promise.all([warte('texturen'), warte('bilder'), warte('global')]);
+    this.auf = {}; const warte = (a) => new Promise((r) => { this.auf[a] = r; }); this._schwellen(); const netzDa = warte('global'), fertig = Promise.all([warte('texturen'), warte('bilder'), netzDa]), spaetestens = () => new Promise((r) => setTimeout(r, 9000));
     if (!this.werker) { const { Werk } = await import('./roads-werk.js'), k = new Werk(this.daten); this.sende = (m) => setTimeout(() => this._an({ art: m.art, nr: m.nr, d: m.art === 'fern' ? k.fern() : k.kachel(m.nr) })); for (const a of ['bilder', 'global', 'texturen']) setTimeout(() => this._an({ art: a, d: k[a]() })); }
     if (!this.werker) this._start(); this.fernDa = false; this.daten = null; const post = this.post; this.post = null; for (const m of post ?? []) this._an(m);
-    this.ready = fertig.then(() => new Promise((r) => { this.erste = r; if (!this.offen.size) r(); })); await Promise.race([this.ready, new Promise((r) => setTimeout(r, 9000))]);
+    this.ready = fertig.then(() => new Promise((r) => { this.erste = r; if (!this.offen.size) r(); })); await Promise.race([netzDa, spaetestens()]); // Brücken, Ampeln und Höhen braucht der weitere Aufbau. Kacheln und Bilder dürfen nebenher kommen, das erste Bild wartet darauf (startet, main.js)
+    this.startet = true; Promise.race([this.ready, spaetestens()]).then(() => { this.startet = false; });
     ctx.bus.on('settings', ({ k }) => { if (k === 'quality') this.letzte = null; });
   },
   level() { this.letzte = null; },

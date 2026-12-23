@@ -4,8 +4,8 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 
 ## Fahrbahn und Gelände (wichtig, weil die Schwalbe überall durchkommen muss)
 - **Freigabe der Leitung für die Schwalbe-Netzprüfung (23.12., 14:20):** Blockierende Körper in `src/landmarks/stickstoffwerk.js` (ZAUN, `zaun`: Heuweg, Waldstraße, drei Werkszufahrten; zuerst), `osten.js`, `hafen.js`, `cranachhof.js`, `stadt-details.js` und `src/world/furniture-place.js` dürfen mit kleinen, genauen Ersetzungen versetzt oder entfernt werden. Bild und Kollision gemeinsam ändern, Zufahrten mit offenem Tor, Bachgeländer nur an echten Übergängen öffnen. Stelle direkt vorher neu lesen, andere arbeiten in denselben Dateien.
-- `src/life/trains-bahn.js` (`uebergaenge`) meldet einen falschen Bahnübergang bei (918, 299): Dort führt ein Fußweg unter der Bahnbrücke hindurch. Die Höhe wird nur am letzten Stützpunkt geprüft, nicht am Schnittpunkt. Nach der Berechnung von `x`, `z` einfügen: `if (Math.abs(a.y + (b.y - a.y) * t - height(x, z)) > 1.4) continue;`. Die 6 Übergänge von `roads.js` sind richtig und haben alle Schranken.
-- `src/landmarks/lib-osten-arsenal.js`: Der Körper des Westflügels (Eckpunkte (−8,6, −225), (−2, −154,1), (5,7, −162,8), (1,3, −216,5)) und geschlossene Glastüren versperren den Westausgang der Ladenpassage (Kante 3772). Nötig: Körper teilen und eine etwa 3,4 m breite offene Tür. Von Nord nach Süd ist die Passage frei.
+- `src/world/roads-dekor.js` (`schranken`): Am Übergang Zahnaer Straße steht ein Schrankenmast bei (3580,1 / −521,8) nur 1,0 m neben der Mitte von Gleis 2, jeder Zug fährt durch Mast und Baum. Dort kreuzen zwei Kanten (637, 642) je ein eigenes Gleis und bekommen eigene Mastpaare. Nötig: Bäume weglassen, deren Mast näher als 2,2 m an einem Gleis steht. Messung: `SCHMAL=2 node .shots/kern-bahn/baeume.mjs`.
+- `src/player/player.js` (`_traffic`, Züge): Wer in der Unterführung am Hauptbahnhof bei (922, 361) oder (918, 359) unter dem Gleis geht (Boden 1,7 bis 1,9 m unter der Schiene), wird vom Zug darüber umgeworfen. Untergrenze `p.y < q.y - 2` auf `p.y < q.y - 1.5` anheben. Sauber wäre ein tieferer Boden (lichte Höhe fehlt in den Daten).
 - `src/landmarks/piesteritz.js` zeichnet die Häuser 3716, 7317 und 7318 ohne Durchgang. Drei Fußwege (Klasse 9) enden dort an der Wand.
 - Grashalme wachsen durch flache Brückendecks (Dresdner Ring bei (925, 383)) und auf der Fahrbahn in Unterführungen (Pratau): `src/world/terrain.js`, `_pflanze`, lässt Kanten mit `br` und `tu` aus. Nötig: `tu` nur auslassen, wenn die Kante `y` hat, und nach `w.ground` zusätzlich `if (g.kind === 'bridge' && g.y - w.height(x, z) < .7) continue;`.
 - `src/world/roads*.js`: feine helle Linie quer über die Fahrbahn an Stoßstellen, z. B. vor dem Bahnübergang Zahnaer Straße (3572, −511) und an den Deckenden der B2 (−1132, 3178). Vermutlich ein Spalt zwischen zwei Straßenstücken, nur Optik. Bilder: `.shots/naht/r8-0.png`, `.shots/naht/r2-1.png`.
@@ -15,6 +15,7 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - `IM_HAUS` in `roads-osm.js` muss neu erzeugt werden, wenn sich die Hausdaten ändern (Fahrbahn-Gruppe hat sie geändert).
 - Nie getestet: echte Fahrt und echter Gang über Brücken und Schranken, liegender Schnee auf Straßen.
 - Der Stadthafen-Arm (x −1300 bis −1850, z 270 bis 345) fehlt in `water.json` als Wasser.
+- Pratau, Straße der DSF von (-504, 2648) bis (-606, 2699): Die Fahrbahn hängt quer um 20 bis 35 % (Höhe in `terrain.bin` fällt auf 6 m um 1,3 bis 1,6 m). Fahrzeuge stehen dort schief, parken tut da jetzt niemand mehr. Nötig: Gelände unter der Straße glätten.
 - Zum Flugplatz führt keine Straße in `roads.json`. Die Geschichte markiert den Weg nur mit Fahnen und Fackeln.
 
 ## Bild und Wetter
@@ -25,43 +26,84 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - Erstes Bild eines neuen Spiels: Die Kamera steht unter einem Sonnenschirm, der das halbe Bild verdeckt (Start in `player.js` bei (-40, 20), Blickrichtung 0).
 
 ## Leistung (auf ruhigem Rechner messen)
-- Ziel 60 Bilder/s auf M1 bei „medium". Bisher nie auf ruhigem Rechner gemessen.
-- Gelände rund ein Drittel, Wasser rund ein Viertel der Bildzeit in der Uferansicht. Stellschrauben: `GUETE` in `terrain.js`, `UFERSPIEGEL` in `water.js`.
-- Ruckler auf 1 km mit 80 km/h (reine Rechenzeit, Skript `.shots/naht-bild/fahrt.mjs`): `car-models.js` baut jedes Automodell erst beim ersten Zeichnen, 4 bis 6 Spitzen von 9 bis 30 ms. Alle Typen beim Laden bauen, wie es `bikes.js` jetzt macht.
-- Ruckler: `ui.frame` rechnet rund eine Sekunde nach dem Start einmal 157 bis 229 ms und im Bild danach 82 ms.
-- Ruckler: Einrichten von Wahrzeichen unterwegs (`landmarks/index.js`) 10 bis 36 ms, `collectibles.update` 11 ms, `shop.update` 8 ms, das erste Zeichnen neuer Kacheln und Programme bis 48 ms.
-- Wahrzeichen sind der größte Posten bei den Zeichenaufrufen: Markt 105 im Bild und 69 im Schatten, Collegienstraße 112, Elbufer 95, aus dem Innenraum der Schlosskirche bis 285, obwohl die Mauern alles verdecken. Gleiche Materialien der groben Fassungen (`grob|…`) zusammenlegen, kleine Teile ohne Schatten.
+- Ziel 60 Bilder/s auf M1 bei „medium". Vor der Verdeckung ruhig gemessen (Akku, Stromsparen, 1280x720, Markt): 34 Bilder/s. Nach dem Umbau noch nicht auf ruhigem Rechner nachgemessen: `node .shots/naht-last/gpu.mjs markt2` und eine Ausfahrt mit `?skala`.
+- Woraus die Grafikzeit am Markt besteht (Verhältnisse in einem Lauf, `.shots/naht-last/wechsel.mjs`): rund 70 % hängen an der Zahl der Bildpunkte, 54 % an der Beleuchtung (davon Schattenkarten lesen 23 %, Spiegelkarte 7 %), Kantenglättung 4 statt 2 Punkte 17 %. Größter offener Hebel: matte Flächen (Gelände, Beläge, Hauswände) mit einem billigeren Lichtmodell als `MeshStandardMaterial`; das Gelände wird unter den Straßen voll mitgerechnet, weil die Beläge durchscheinend darüber gemalt werden.
+- Rechenzeit des Hauptfadens in Fahrt (ganzes Spiel, 80 km/h, 640×360, Fadenzeit): 16 bis 17 ms je Bild, davon 10 ms allein `E.render` (Szene durchgehen, Schatten, Zeichenaufrufe). Nachladen zusammen nur 1 ms. Für 60 Bilder/s muss also das Zeichnen billiger werden, nicht das Nachladen. Messskript: `.shots/fluessig-nachladen/ritt-browser.mjs`.
+- Ruckler in Fahrt, die übrig sind: `peds.update` baut einzelne Figuren 5 bis 21 ms, `animals.update` bis 10 ms, Schilder und Werbetafeln (`shop.aufsteller`, `mastBild`) beim ersten Mal 4 bis 14 ms, das Lesen einer großen Häuserkachel (JSON) 3 bis 5 ms. Alles andere teilt sich das Zeitkonto `src/core/takt.js`.
+- Innenräume von Wahrzeichen zeichnen die Stadt dahinter mit (Schlosskirche innen rund 200 Aufrufe): Wahrzeichen verdecken in `gfx/sicht.js` nichts, weil man durch offene Türen sieht. Mauern könnten sich dort einzeln anmelden.
+- Startzeit: seit `vorab`, Workern und `gfx/programme.js` nur auf überlastetem Rechner gemessen. Ruhig nachmessen: `node .shots/fluessig-start/mess.mjs <name> --profil --schritte=ruhe,fahren,regen,nacht,spiel`, danach `zeitband.mjs` auf die Profildatei. Vergleich ohne Vorübersetzen: `?ohneprogramme`. Größte Posten im Hauptfaden danach: Bäume verteilen (`vegetation.trees`, `FarForest`), Zugmodelle, Fahrräder, Autos vorbauen, Wahrzeichen am Markt.
 
 ## Figuren, Tiere, Verkehr
-- **Hupe der Schwalbe bleibt nach dem Absteigen für immer an** (`src/vehicles/schwalbe.js`, gemessen: H halten, dabei absteigen, 3 s später spielt `horn_moped` weiter mit -22 dB(A), lauter als der Motor). Ursache: ohne Fahrer läuft nur noch `_stumm()`, und das hält `hupTon` nicht an. Abhilfe in `_stumm()`: `this.hupTon?.stop?.(.05); this.hupTon = null; this.hupT = 0;`
 - Spielfigur stand auf Gehwegen 4 bis 16 cm zu tief: `player.ground` rechnet jetzt `ctx.roads.height` mit (Fahrzeuge und Passanten taten es schon). `world.ground` selbst kennt den Straßenaufbau weiterhin nicht: wer Dinge auf Straßen stellt, muss `ctx.roads.height` dazurechnen.
 - `story-schwan.js` baut einen eigenen Schwan. Übergabe an `animals.martin` in laufender Geschichte ungetestet.
-- Autos halten an geschlossenen Schranken: gebaut, aber nie mit echten Zügen getestet. Ebenso Fußgänger und Tiere vor Autos.
-- Busse und Lkw streifen in engen Straßen geparkte Reihen, am häufigsten in Pratau.
+- Fußgänger vor Autos (in Node gemessen): Autos bei 50 km/h halten ab 25 m Abstand immer, ab 12 m meist, ein Lkw bei 12 m nicht mehr. Tiere vor Autos sind weiter ungetestet.
+- `src/life/peds*.js`: Fußgänger lesen keine Ampel (`ctx.roads.signal` kommt nirgends vor) und gehen auch bei Rot, wenn gerade kein Auto kommt.
+- Busse streifen auf 5 m breiten Straßen geparkte Wagen um bis zu 0,6 m, z. B. den Kombi bei (466, −25): Die Hinterachse schneidet beim Ausscheren nach (`traffic-sim.js`, `scan`; nachstellen mit `node .shots/kern-verkehr/busreihe.mjs 580 65 bus`).
+- Autos überholen eine langsam fahrende Schwalbe (15 bis 40 km/h) nie, sie bleiben mit 7 bis 16 m Abstand dahinter. Fair, aber es staut sich hinter ihr (`traffic-sim.js`).
+- Einbahndreieck Lutherstraße/Collegienstraße bei (810, 265), nur 3 m breit: Autos rollen dort mit einem Rad über den Grünstreifen.
 
 ## Wahrzeichen und Spiele
 - Fußgängerbrücke am Bunkerberg: 18 Kanten in `roads.json` (Klasse 9, `br:1`, x 712–790, z 262–339) haben falsche Höhen bis y 23,3. `lib-osten-bunker.js` räumt sie zur Laufzeit weg, sauber wäre es in `tools/geo/roads.py`.
 - Hauptbahnhof: Bahnsteige 2/3 und 4 sowie Gleis 2 und 4 liegen etwa 0,8 m zu hoch (`rail.json`).
-- Nie ausgelöst: Elefantenrutsche, 3-m-Brett, 400-m-Lauf, Hüpfmatte, Übungsturm der Feuerwehr, Unterführung und Kasse am Bahnhof, „Wieder runter" am Rathaus und an der Stadtkirche.
-- Versteckt sich `minigolf_platz` während des Minigolfs? Ungeprüft.
-- Im Innenraum der Schlosskirche sind es rund 73.600 Dreiecke und 19 Zeichenaufrufe (Ziel 60.000 und 15).
-- Nicht gebaut: Stadthalle (579, −884) und Phönix-Theater (540, −675) stehen als einfache Häuser da.
-- Druckerei: In zwei Läufen mit allen Wahrzeichen war `cranachhof` auch nach 90 s nicht angemeldet.
 - Hafenkran-Spiel nutzt eine eigene Kulisse bei (-2352, 381) statt des echten Krans (`landmarks.byId.hafen.result.crane`).
 - Medaillen: neuer Maßstab in `docs/PRUEFUNG.md`. Bei vielen Spielen verfehlt der Anfänger-Bot Bronze (Druckerei, Angeln, Steinhüpfen, Tischtennis, Brötchen, Rudern).
-- `home/index.html` nennt feste Zahlen (40.922 Gebäude, 684 km, „gut 30 MB"). Der Start der gebauten Fassung lädt jetzt rund 10 MB, mit den vollen Luftbildern rund 21 MB.
 
-- Tacho der Schwalbe zeigt auf zwei Bildern dauerhaft die Skala bis 160 statt etwa 100 (`ui.js`, `mehr.max` springt nach oben und bleibt dort). Bilder: `.shots/zeigen-ausfahrt-tag.png`, `.shots/zeigen-ausfahrt-nacht.png`. Gehört zur Aufgabe „oberflaeche".
 - Ladenschilder tragen echte Namen aus OpenStreetMap, darunter Ketten wie „New Yorker". Vor einer Veröffentlichung entscheiden: lassen oder durch erfundene Namen ersetzen.
 - Ausfahrt: Die Große Runde dauert rund 6 Minuten (Ziel 5), der Konvoi hat keine Kollision.
 - Ballon: Eine Runde dauert 140 bis 155 s, Gold hat noch kein Bot erreicht.
+
+## Bildrate (feste Anteile je Bild statt mit `dt`, bei 144 Hz 2,4-mal so schnell wie bei 60)
+- Spürbar: `minigames/games/steine.js:104` (`e.v *= .8` in der Wurfgeste), `minigames/games/minigolf.js:139` (Kamera `* .11`), `minigames/runner.js:83` (feste Kamera mit `snap: false`, `.08`), `minigames/games/ausfahrt.js:90` (`c.steer *= .9`). Muster: `1 - Math.exp(-k * dt)`.
+- Nur Optik oder Klang: `vehicles/vehicles.js:149` (Scheinwerfer `.3`/`.7`), `world/vegetation.js:83` (Wind `.02`), `minigames/games/ballon.js:213`, `minigames/games/paketbote.js:295`, `minigames/lib/glocken-klang.js:57`, `audio/ambience.js:31`.
+- `story/shop.js`, `verkaufen`: `this.garage.splice(this.garage.indexOf(e), 1)` ohne Prüfung auf −1. Wird derselbe Wagen zweimal verkauft (Doppelklick), verschwindet der letzte der Liste und das Geld kommt doppelt.
+- Laternen-Spiel lässt je Runde 3 bis 4 Geometrien und eine Textur liegen (101 → 105 → 108), Thesen 1 bis 2 (gemessen: dreimal hintereinander gestartet).
+- `world.raycast` nimmt Seiten von Körpern mit `top(x, z)` bis `y1` als Wand, auch wenn die Oberfläche dort viel tiefer liegt (Pflaster in `lib-lutherhaus.js:220`: `y1` 30 bei Boden 7). Kamera und Aufsteigen umgehen das jetzt (`player/sicht.js`), alle anderen Rufer sehen dort Geisterwände. Sauber: in `chk` statt `c.y1` die Höhe `c.top` an der Trefferstelle nehmen.
+- `lib-hundert-stadt.js:49`: Die Galerien im Beyerhof sind mit Decke 11,9 in `ctx.innen` eingetragen, die sichtbare Decke liegt bei 10,3 bis 11,2. Die Kamera schaut dort bei steilem Blick durch die Decke.
+- `ui/menu.js`: Ein Regler „Kamerawackeln" fehlt. Die Kamera liest schon `settings.shake` (0 bis 1; ohne Angabe 1, bei „Bewegung reduzieren" im Betriebssystem 0,3).
 
 ## Noch nie geprüft
 - Kein Klang wurde gehört. Zuerst anhören: Menü, Tag, Nacht, `radio_elbe`.
 - Gamepad am echten Gerät, Touch am echten Telefon, Safari, Firefox.
 - Kein Mensch hat gespielt. Alle Medaillen beruhen auf Bots.
 
+## Geschichte und Nebenaufgaben
+- Karte und Verkehr nutzen für Fußwege weiter `world.roads.route`. Die Geschichte umgeht Kanten, die durch feste Häuser führen (Arsenal 3770, 3772, 3774, Brückenrampe bei (-699, 85)), mit `ctx.story.wege.route(a, b, 'foot')`. Die Liste liefert `ctx.story.wege.sperren('foot')`; wer sie in `world.roads.route` übernimmt, behebt es für alle.
+- Gespräche nachts bei Gewitter (Kapitel 7, Schritt „pfiff“) sind sehr dunkel, Gesichter kaum zu sehen. Bild: `.shots/naht-geschichte/bilder/k7-pfiff-1.png`.
+
 ## Erledigt
+- Falscher Bahnübergang bei (918, 299): `uebergaenge` prüft die Höhe jetzt am Schnittpunkt, es bleiben genau die 6 echten Übergänge. Autos halten dort mit echten Zügen vor Baum und Gleis (gemessen nach der Reparatur in `traffic-net.js`: 0 Treffer durch Güterzüge am Brauereiweg, vorher stand das Auto auf dem Gleis).
+- Züge: halten vor Leuten und Fahrzeugen auf dem Gleis, wenn der Bremsweg reicht; bremsen und hupen nicht mehr für Fußgänger in Unterführungen; Schranken bleiben offen, solange der Zug davor am Bahnsteig steht; wer vom Güterzug fällt, wird nicht mehr am Kartenrand nach Pratau versetzt (`trains-fahrt.js`, `trains-zug.js`, `trains.js`).
+- Wahrzeichen mit eigener Kulisse im Minispiel (`minigolf_platz`, Freibad) verschwinden samt Kollision beim Start und stehen nach regulärem Ende und nach Abbruch wieder da, bevor man laufen darf. 40 Spiele abgebrochen, vier regulär beendet: nichts blieb weg.
+- Geschichte: Jeder Schritt der Kapitel 3 und 5 und die Schritte mit Verlieren in 4, 6, 7 und 8 sind mit echten Eingaben gespielt, verloren, verlassen und fortgesetzt (Bot in `.shots/naht-geschichte/bot`, Ergebnis je Kapitel in `tabelle-k*.json`).
+- Spielstand: Beschädigte oder halbe Einträge von `story` und `schwalbe` halten das Spiel nicht mehr an (`passend` in `shop-stand.js`, `get stand()` in `story.js`).
+- Gras unter den Schwalbe-Schanzen: `schwalbe-orte.js` räumt Pflanzen und Möbel am flachen Ende und stellt sie beim Abbau zurück.
+- Martins Hals ist ein durchgehender Schlauch über sieben Knochen statt sieben Stücken mit sichtbaren Nähten (`story-schwan.js`).
+- Schwalbe fahren (23.12., 16:00): kein Ruckeln mehr bei 50 bis 144 Bildern/s (`bikes.js`, Zwischenbild), Stoßkörper in voller Länge (`this.rad` war mit dem Hinterrad-Merker überschrieben, die Nase steckte bis 64 cm in Wänden und Autos), prallt ab statt zu schieben, schwenkt aus Ecken und Sackgassen von selbst heraus, Kamera bleibt vor der Wand und blickt an engen Stellen steiler. Proben `bildrate` und `hindernis` in `tools/schwalbe-test.mjs`.
+- Entfernte Zweiräder, Pferd und Draisine lassen keinen unsichtbaren Körper mehr stehen (`vehicles.js`, `remove`).
+- Werkszaun des Stickstoffwerks: Er lag an mehreren Stellen auf der Fahrbahn des Heuwegs und sperrte die Werksstraßen. Er läuft jetzt östlich des Heuwegs, und wo eine Fahrstraße (Klasse 0 bis 6) hindurchführt, steht ein Schiebetor offen (`stickstoffwerk.js`, `zaun`). Vorher 66 Treffer in der Fahrbahn, jetzt 0.
+- Ladenpassage am Arsenalplatz: Der Westausgang ist offen (Durchfahrt 5,6 m breit, 3,6 m hoch, `lib-osten-arsenal.js`), die Terrasse davor ist nach Norden gerückt. Von (−14, −190) bis (30, −194) frei.
+- Weitere feste Körper in Fahrbahnen: Vordach des Krankenhauses überspannt jetzt die Vorfahrt, Terrasse dort abgeschrägt; zwei Masten und ein Radständer am Bahnhof, Brunnen und Brüstung der Luthereiche, eine Hecke in Piesteritz versetzt oder weggelassen. Messung: `.shots/naht-stadt-luecken/klein.mjs`.
+- Stadthalle (579, −884) und Phönix-Theater (540, −675) sind gebaut (`lib-hundert-kultur.js`), mit Umriss und Höhen aus den Landesdaten. Fassade und Giebelbild der Halle sowie Wandbild und Plakate des Theaters sind frei erfunden.
+- Aktionen aller Wahrzeichen (Rutschen, Bretter, 400-m-Lauf, Hüpfmatte, Zwerge, Übungsturm, Unterführung, Schalter, „Wieder runter", Infotexte) wurden mit echter Taste im Browser ausgelöst. Repariert: Kassen mit Antworten, Schlüsselloch am Sägewerksturm, obere Treppe in der Rotunde, Sitzstufen am Bunkerberg.
+- `whenBuilt(id)` löst immer auf (gebaut, gescheitert, hängt oder `null`). Eine langsame Datei oder ein wartender Bau hält die anderen nicht mehr auf, abgebrochene Abrufe werden wiederholt. In vier Läufen mit allen 44 Wahrzeichen fehlte keines.
+- Alle 38 Automodelle (nah und fern) entstehen beim Laden (`vorbauen` in `car-models.js`), beim ersten Zeichnen bleiben 0,3 statt 766 ms Rechenzeit.
+- Eigenes Auto im Wasser wird immer geborgen (`_bergen` in `vehicles.js`), auch ohne Straße in der Nähe; vorher schlief das Wrack ein und blieb für immer unten.
+- Geparkte Autos stehen nicht mehr an Böschungen und lassen in engen Straßen mindestens 3,17 m frei (`parking.js`).
+- Flugzeuge fangen sich mit gehaltener Shift-Taste vor dem Boden selbst ab (`aircraft.js`), vorher endete fast jeder solche Anflug im Absturz.
+- Hupe der Schwalbe blieb nach dem Absteigen für immer an: `_stumm()` in `src/vehicles/schwalbe.js` hält sie jetzt an, im Spiel nachgemessen.
+- Tacho: Die Skala richtet sich nach der Bauart (Schwalbe bis 100, ab Tuningstufe 2 bis 120). Sie wächst nur, wenn das Tempo über eine Sekunde darüber liegt (Schwalbe höchstens 140), und geht nach 5 s wieder zurück. Der Zeiger steht nach jedem Aufsteigen sofort richtig (`ui.js`, `Tacho`).
+- Marken für Ziele hinter dir liegen nicht mehr auf Heck, Kennzeichen oder Füßen, sondern links und rechts unten am Rand (`ui.js`, `_randmarken`).
+- Kapitel 1, Enthüllung: Die Schwalbe trägt von Anfang an die Farbe des Spielers (`story-szene.js`, gilt für alle Kapitel), die Spielfigur steht hinter ihr statt vor der Kamera, die Kamerahöhe hängt nicht mehr an Fahrzeugen, Käthes Zettel klemmt am Lenker und hat eine blanke Rückseite.
+- Durchsagen und Passanten blenden aus, solange die Geschichte spricht oder eine Filmszene läuft (`story-karten.js`, Klasse `st-redet`).
+- Taste B: Die Schwalbe steht auf deiner Seite von Leitplanke und Zaun und mit der Nase dahin, wo frei ist. 900 Stichproben: 2 Stellen mit weniger als 5 m freier Bahn (vorher 6 bis 17 %), auf der Elbbrücke 0 von 300 auf der falschen Seite.
+- Alle sieben Ausfahrten mit dem Probefahrer im Zeitraffer gefahren: 0 Stürze, 191 bis 365 s, Wertung 1087 bis 1186.
+- `home/index.html`: gerundete Zahlen (40.900 Gebäude, 680 km, Start rund 10 MB).
+- Geschichte geht vor: `minigames.vorrang()` in `runner.js`. Startplätze schweigen, solange ein Kapitel läuft und dessen Marke näher als 40 m ist oder es gerade keine gibt. `ctx.story.vorrang = true/false` übersteuert das.
+- Gamepad: doppelte Knöpfe sind in `core/input.js` geregelt (`pf` = Knopf am Steuer, `kurz`/`lang` = tippen oder halten). RT ist zu Fuß Werfen, am Steuer Gas; View getippt ist die Karte, gehalten das Handy; Menu ist Pause. `menu.js` verändert keine fremden Objekte mehr.
+- Hinweise nennen immer das benutzte Gerät: `input.label(aktion)` kennt Tastatur (auch umgelegt), Gamepad (auch Richtungen) und die Knöpfe am Bildschirm. Sätze mit zwei oder mehr Tastennamen („W Gas, S Bremse") übersetzen `ui.toast` und `ui.objective` selbst (`tastenText` in `ui/anleitung.js`), in Minispielen übersetzt `g.html()` „Leertaste“, „Shift“ und Tastenkappen (`spielText`).
+- Fingerbedienung aller 44 Spiele in `ui/touch-spiele.js`, ein Feld `touch` im Spiel hat Vorrang. Zu Fuß gibt es am Bildschirm einen Knopf „Pfeifen" für die Schwalbe.
+- Lutherdenkmal: Karte, Notiz, Tafel und Fotospiel meinen jetzt den echten Ort (−5,9, −7,8).
+- Handy „Aufgaben": Unter jedem Kapitel steht jetzt dessen eigene Vorschau. `teaser` eines Kapitels ist immer die Vorschau aufs nächste.
 - Regen, Schnee, Nässe und liegender Schnee enden an Räumen und Dächern: `ctx.innen` (`src/gfx/innen.js`) kennt Kirchen, Bahnhof, Panorama, Druckerstube, Durchfahrten, Brücken und Marktstände. Drinnen klingt Umgebung und Regen dumpfer, die Belichtung passt sich an.
 - Überbelichtete erste Bilder: Der negative Zeitschritt im ersten Bild machte aus dem Blitzwert ein Vielfaches, und die Himmelskarte wurde damit gebaut. `sky.js` lässt den Blitz nur noch von 1 auf 0 fallen, und die Himmelskarte enthält nie einen Blitz.
 - Ferne Wasserflächen: Alle 30 Teile der Himmelskarte stammen jetzt aus demselben Augenblick (Nähte im Mittel 1 % oder weniger). Elbe um 14 Uhr gemessen: fernes Wasser 165, Himmel am Horizont 209 bis 218 von 255.
@@ -95,3 +137,7 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - Fußgänger weichen Stühlen, Tischen, Zäunen und Geländern aus: Collegienstraße 13,1 → 0 Personensekunden in Möbeln (`peds.js`, `voraus` und `kram`).
 - Tischtennis: feste Betonplatte steht auf dem Pausenhof bei (406,8 / -91,4), genau dort, wo das Spiel seine Platte aufbaut, und verschwindet, solange gespielt wird (`furniture.js`).
 - `ctx.furniture.frei([{x, z, r}, …])` hält einen Korridor frei, siehe `docs/ARCHITEKTUR.md`.
+- Schlosskirche innen: 73.600 → 29.600 Dreiecke und 19 → 9 bis 10 Zeichenaufrufe im Kirchenraum, an der Tür 62.800 und 13 bis 14 (dort sind Hülle und Innenraum zugleich zu sehen).
+- Was Häuser verdecken, wird nicht mehr gezeichnet (`gfx/sicht.js`), Häuser, Straßen und Gelände einer Kachel nur noch in ihren sichtbaren Stücken, feste Schatten kommen aus einem Speicher. Altstadt auf „medium", Aufrufe und Dreiecke: Markt 484 / 1,85 Mio. → 266 / 0,70 Mio., Collegienstraße 398 / 1,52 → 267 / 0,64, Schlossstraße 355 / 1,37 → 241 / 0,59, Jüdenstraße 433 / 1,63 → 211 / 0,51, Fahrt durch die Altstadt im Mittel 234 / 0,52 (vorher rund 420 / 1,5). An 18 Stellen Punkt für Punkt dasselbe Bild.
+- Bildmaßstab regelt sich bei „auto" und „mittel" nach der Rechenzeit der Grafikkarte (`gfx/post.js`): erst Kantenglättung halb, dann kleineres Bild, und wieder hoch, wenn Luft ist. Bremst der Prozessor, bleibt das Bild groß. Probe bei Rechnerlast 530 auf der Collegienstraße: im Stand nach 9 s 59 bis 61 Bilder/s bei Maßstab 0,63 bis 0,75, in der Fahrt 43 bis 55, dort bremst der Prozessor (Grafikkarte nur 8 bis 10 ms). Die Einstellung „Schärfe" ging bei jedem Neustart verloren, das ist behoben.
+- Vögel: Dachkanten werden erst beim ersten Landen gesucht statt im Bild des Abflugs (Spitze 8,5 ms auf der Teststrecke).

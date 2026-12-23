@@ -7,13 +7,13 @@
 // M.uhr(sek | null, { ziel = 600 })      Sekunden seit 9:00:00; je Bild erlaubt
 // M.puls({ puls, stufe, art, ziel } | null)   Armbanduhr mit Herzkurve; je Bild erlaubt
 // M.stueck(wort, punkte)                 Gutschrift neben der Pulsuhr; dasselbe Wort kurz hintereinander zählt zusammen
-// M.griff({ anteil, spalt, gut } | null, { text })   Balken für den Staffellauf; je Bild erlaubt
+// M.griff({ anteil, spalt, gut, daneben? } | null, { text })   Balken für den Staffellauf; je Bild erlaubt. Ohne text steht dort, was zu tun ist („Näher ran!“)
 // M.karten([{ nr, jahr, da }])           fünf Lernkarten, da = gesammelt
 // M.halt(name)                           „Halt: Klosterstraße“, 2 s
 // M.sag(zeile) -> Promise<bool>          { wer, text, rang = 2, art = 'da', ms, pos, tun, gilt, sofort, kette, pause }   true = gesprochen (mit Kette: die ganze Kette ist durch), false = verworfen
 //    pause = Sekunden Stille vor dieser Zeile. In Filmen (Kinobalken an) gilt ohne Angabe Rang 1, Leertaste, E oder Tippen blättert weiter; endet der Film, enden seine Zeilen.
 // M.schweig(an) · M.redet                M.schweig gilt nicht für Filmzeilen
-// M.nochmal({ grund, halt, mal, ohneUhr }) -> 'halt' | 'vorn' | 'ohneUhr' | 'stadt'      halt = Name oder Kennung des letzten Halts
+// M.nochmal({ grund, halt, mal, ohneUhr }) -> 'halt' | 'vorn' | 'ohneUhr' | 'stadt'      halt = Name oder Kennung des letzten Halts, ohneUhr = „Ohne Uhr fahren“ steht zuerst (sonst ab mal = 2)
 // M.zeugnis(z) -> 'nochmal' | 'stadt'    z = Zeugnis aus missionen.js
 import './mission-anzeige.css';
 import { t } from '../core/i18n.js';
@@ -24,6 +24,8 @@ const el = (html) => { const d = document.createElement('template'); d.innerHTML
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const klemm = (v, a, b) => v < a ? a : v > b ? b : v, still = () => {}, zwei = (n) => String(n).padStart(2, '0');
 const zeit = (sek) => { const n = Math.max(0, Math.floor(sek)); return `${9 + Math.floor(n / 3600)}:${zwei(Math.floor(n / 60) % 60)}:${zwei(n % 60)}`; };
+/** zieht einen Kasten auf die Breite seines umbrochenen Textes zusammen */
+const schmal = (e) => { e.style.width = ''; const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect().width, c = getComputedStyle(e); if (b) e.style.width = ((b + 1.5 + parseFloat(c.paddingLeft) + parseFloat(c.paddingRight)) / parseFloat(c.fontSize)).toFixed(2) + 'em'; };
 const wenigBewegung = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // --- Besetzung und Bilder ---------------------------------------------------------------------------------------
@@ -101,17 +103,19 @@ export function anzeige(s, { rollen = {} } = {}) {
   const rolle = (id) => ({ ...(FIGUREN[id] ?? ROLLEN[id] ?? figur(id)), ...rollen[id] });
   const kopf = (id, d) => { if (BILD[id]) return BILD[id]; const b = s.karten.portrait(id, d); return HUT[id] ? b.replace('</svg>', HUT[id] + '</svg>') : b; };
   const ortVon = (z) => { const q = z.pos?.position ?? z.pos?.pos ?? z.pos; if (q) return q; if (z.wer === 'du' || z.wer === 'kaethe' || z.art && z.art !== 'da') return; const f = s.figuren?.get(z.wer); return f && !f.sitz && s.weit(f) < 45 ? f.pos : undefined; };
+  /** Finger: Rede oben unter dem Auftrag (unten sitzen Stick, Tacho und Knöpfe), damit Straße und Fahrzeug frei bleiben */
+  function platz() { if (film() || !ui.root.classList.contains('beruehrt')) { R.style.top = ''; return; } const o = [links, G].map((x) => x.getBoundingClientRect()).filter((q) => q.height), em = parseFloat(getComputedStyle(R).fontSize); R.style.top = Math.round(Math.max(em, ...o.map((q) => q.bottom)) + em * .95) + 'px'; }
   function beginne(z, rang, k) {
     const text = t(z.text), d = rolle(z.wer), art = z.art ?? (z.wer === 'uhr' ? 'uhr' : z.wer === 'durchsage' ? 'durchsage' : d.telefon ? 'telefon' : 'da'), fern = art !== 'da' && art !== 'uhr', ms = s.auto ? 60 : z.ms ?? klemm(1000 + text.length * 50, 1300, 6500);
     L = { z, k, ms, t: 0, n: 0, film: k.film, worte: [], ton: null, art }; leer = 0; s.karten.letzte = text; html.classList.add('ma-redet');
     R.dataset.art = art; R.classList.toggle('nurkopf', ctx.settings.subtitles === false && rang > 1); R.classList.toggle('kino', film());
     const bild = z.wer + '|' + art; if (R.bild !== bild) { R.bild = bild; e.kopf.innerHTML = kopf(z.wer, d); e.name.textContent = t(d.name); const w = WEG[art]; e.weg.innerHTML = w ? w[1] + `<span>${w[0]}</span>` : ''; e.weg.hidden = !w; if (R.classList.contains('an') && !wenigBewegung()) R.animate([{ transform: 'translate(-50%, .35em)' }, { transform: 'translate(-50%, 0)' }], { duration: 160, easing: 'ease-out' }); }
     let i = 0; e.text.replaceChildren(...text.split(/(\s+)/).filter(Boolean).map((w) => { if (!w.trim()) { i += w.length; return document.createTextNode(' '); } const o = document.createElement('span'); o.textContent = w; o.className = /^krrk/i.test(w) ? 'w matt' : 'w'; o.style.setProperty('--k', i % 5 - 2); L.worte.push({ o, i }); i += w.length; return o; }));
-    L.schnell = Math.max(34, text.length / (ms / 1000) * 1.7); R.classList.add('an');
+    L.schnell = Math.max(34, text.length / (ms / 1000) * 1.7); R.classList.add('an'); platz(); schmal(e.text);
     if (!s.auto) L.ton = ton('blabla', .5, { pos: ortVon(z), silben: Math.round(text.length / 3.4), ton: d.ton, tempo: d.tempo, seed: d.seed, telefon: fern, frage: text.endsWith('?') });
     try { z.tun?.(s); } catch (x) { console.error('[mission] tun', x); }
   }
-  function beende(kurz) { try { if (kurz) L.ton?.stop?.(); } catch { /* egal */ } L = null; luft = kurz ? .06 : .25; leer = .32; }
+  function beende(kurz) { try { if (kurz) L.ton?.stop?.(); } catch { /* egal */ } L = null; luft = s.auto ? 0 : kurz ? .06 : .25; leer = .32; }
   /** nächstes Glied der laufenden Kette oder der ranghöchste Wartende */
   function naechste() {
     if (K) {
@@ -165,7 +169,7 @@ export function anzeige(s, { rollen = {} } = {}) {
     auftrag(text, { neben } = {}) {
       text = text == null ? '' : t(text); const n = t(neben), sig = text + '|' + n; if (sig === auftragText) return; const war = auftragText.split('|')[0]; auftragText = sig; A.a?.cancel(); A.a = null;
       if (!text) { A.a = A.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateX(-2em)' }], 200); A.a.onfinish = () => { A.a = null; if (auftragText === '|') A.hidden = true; }; return; }
-      const neu = A.hidden; A.hidden = false; e.ab.textContent = text; e.an.textContent = n; e.an.hidden = !n; if (text === war && !neu) return; ton('paper', .35);
+      const neu = A.hidden; A.hidden = false; e.ab.textContent = text; schmal(e.ab); e.an.textContent = n; e.an.hidden = !n; if (text === war && !neu) return; ton('paper', .35);
       if (!wenigBewegung()) { A.animate(neu ? [{ opacity: 0, transform: 'translateX(-3em)' }, { opacity: 1, transform: 'none' }] : [{ transform: 'scale(1.06) rotate(-1deg)' }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2,.9,.3,1.1)' }); $(A, '.siegel').animate([{ transform: 'scale(1.7) rotate(-20deg)', opacity: 0 }, { transform: 'scale(.94)', opacity: 1, offset: .7 }, { transform: 'none' }], 380); }
     },
     uhr(sek, { ziel = 600 } = {}) {
@@ -180,11 +184,11 @@ export function anzeige(s, { rollen = {} } = {}) {
     },
     stueck(wort, punkte) {
       wort = t(wort); if (!wort || P.hidden) return; let d = [...e.st.children].find((x) => x.wort === wort && !x.classList.contains('raus')); if (d) { d.n += punkte; d.zu(); } else { d = el(`<div class="ma-stueck"><span>${esc(wort)}</span><b class="ziffern"></b></div>`); d.wort = wort; d.n = punkte; e.st.prepend(d); while (e.st.children.length > 3) { e.st.lastElementChild.zu?.(); e.st.lastElementChild.remove(); } }
-      const zahl = d.querySelector('b'); zahl.textContent = (d.n < 0 ? '−' : '+') + Math.abs(Math.round(d.n * 10) / 10).toString().replace('.', ','); if (!wenigBewegung()) zahl.animate([{ transform: 'scale(1.5)' }, { transform: 'none' }], 200); d.zu = nach(1.7, () => { d.classList.add('raus'); setTimeout(() => d.remove(), 260); });
+      const zahl = d.querySelector('b'); zahl.textContent = (d.n < 0 ? '−' : '+') + Math.abs(Math.round(d.n * 10) / 10).toString().replace('.', ','); if (!wenigBewegung()) zahl.animate([{ transform: 'scale(1.5)' }, { transform: 'none' }], 200); d.zu = nach(2, () => { d.classList.add('raus'); setTimeout(() => d.remove(), 260); });
     },
     griff(g, { text } = {}) {
-      if (!g) { if (!G.hidden) { G.hidden = true; G.g = null; } return; } if (G.hidden) { G.hidden = false; G.q = null; } const w = t(text) || 'Bleib neben Bolle.'; if (w !== G.w) { G.w = w; e.gt.textContent = w; }
-      const x = klemm((g.spalt ?? 4) / 4.4, 0, 1), q = Math.round(x * 200) + '|' + Math.round((g.anteil ?? 0) * 100) + g.gut; if (q === G.q) return; G.q = q; e.ger.style.setProperty('--x', x.toFixed(3)); e.gf.style.transform = `scaleX(${klemm(g.anteil ?? 0, 0, 1).toFixed(2)})`; if (G.g !== !!g.gut) { G.g = !!g.gut; G.classList.toggle('gut', G.g); }
+      if (!g) { if (!G.hidden) { G.hidden = true; G.g = null; links.classList.remove('griff'); } return; } if (G.hidden) { G.hidden = false; G.q = null; links.classList.add('griff'); if (L) platz(); } const sp = g.spalt ?? 4, w = t(text) || (g.daneben === false ? 'Bolle kommt.' : g.gut ? 'Halten!' : sp > 2.4 ? 'Näher ran!' : sp < 1 ? 'Nicht so dicht!' : 'Tempo: 30 bis 60'); if (w !== G.w) { G.w = w; e.gt.textContent = w; }
+      const x = klemm(sp / 4.4, 0, 1), q = Math.round(x * 200) + '|' + Math.round((g.anteil ?? 0) * 100) + g.gut; if (q === G.q) return; G.q = q; e.ger.style.setProperty('--x', x.toFixed(3)); e.gf.style.transform = `scaleX(${klemm(g.anteil ?? 0, 0, 1).toFixed(2)})`; if (G.g !== !!g.gut) { G.g = !!g.gut; G.classList.toggle('gut', G.g); }
     },
     karten(liste) {
       liste = (liste ?? []).map(({ nr, jahr, da }) => ({ nr, jahr, da: !!da })); const sig = JSON.stringify(liste); if (sig === kartenSig) return; const alt = kartenSig ? JSON.parse(kartenSig) : null; kartenSig = sig; KA.hidden = !liste.length;
@@ -198,8 +202,8 @@ export function anzeige(s, { rollen = {} } = {}) {
     },
     schweig(an) { ruhe = !!an; if (ruhe) for (const q of [...Q]) if (q.rang > 1 && !q.film) { const i = Q.indexOf(q); if (i >= 0) Q.splice(i, 1); q.ok(false); } },
     nochmal({ grund, halt, mal = 1, ohneUhr } = {}) {
-      const h = t(halt?.name ?? HALTE[halt] ?? halt), k = [['halt', 'Ab letztem Halt', h], ['vorn', 'Von vorn', HALTE.start]], o = ['ohneUhr', 'Ohne Uhr fahren', 'Fleiß: befreit']; if (!ohneUhr) k.splice(mal >= 2 ? 0 : 2, 0, o); k.push(['stadt', 'In die Stadt', '']);
-      const d = el(`<div class="ma-nochmal papier"><div class="ma-kopf">${kopf('kaethe', rolle('kaethe'))}</div><div class="rede"><h2 class="druck">Noch mal?</h2>${grund ? `<p>„${esc(t(grund).replace(/^„|“$/g, ''))}“</p>` : ''}</div><div class="wahl">${k.map(([v, a, b], i) => `<button data-v="${v}" class="knopf ${i ? v === 'stadt' ? 'leise' : '' : 'rot'}"><span>${a}</span>${b ? `<small>${esc(b)}</small>` : ''}</button>`).join('')}</div></div>`);
+      const h = t(halt?.name ?? HALTE[halt] ?? halt), k = [['halt', 'Ab letztem Halt', h], ['vorn', 'Von vorn', HALTE.start]], o = ['ohneUhr', 'Ohne Uhr fahren', 'Fleiß: befreit']; k.splice(ohneUhr ?? mal >= 2 ? 0 : 2, 0, o); k.push(['stadt', 'In die Stadt', '']);
+      const d = el(`<div class="ma-nochmal papier"><div class="ma-kopf">${kopf('kaethe', rolle('kaethe'))}</div><div class="rede"><h2 class="druck">Noch mal?</h2>${grund ? `<p>${esc(t(grund))}</p>` : ''}</div><div class="wahl">${k.map(([v, a, b], i) => `<button data-v="${v}" class="knopf ${i ? v === 'stadt' ? 'leise' : '' : 'rot'}"><span>${a}</span>${b ? `<small>${esc(b)}</small>` : ''}</button>`).join('')}</div></div>`);
       ton('paper', .6); return fenster(d, { vorgabe: 'halt', raus: () => d.querySelector('[data-v=stadt]').focus() });
     },
     zeugnis(z = {}) {

@@ -4,8 +4,9 @@ import { farbe, bund, stab, flaeche } from './luftrennen-flugzeug.js';
 const F = (c) => new THREE.Color(c), teil = (g) => { g.userData.shared = true; return g; };
 export const ROT = '#d23a2c', BLAU = '#1f6fb4', CREME = '#fbf3e0', GOLD = '#ffc53d';
 
+const trocken = (m) => { m.defines = { ...m.defines, BEWEGT: '' }; return m; }; // bleibt im Winter bunt: kein Schnee auf dem, was fliegt oder schwebt
 export function bauhof() {
-  const weg = [], merk = (x) => { weg.push(x); return x; }, stoff = merk(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72, side: THREE.DoubleSide })), licht = merk(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6, emissive: '#ffffff', emissiveIntensity: .06 }));
+  const weg = [], merk = (x) => { weg.push(x); return x; }, stoff = merk(trocken(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72, side: THREE.DoubleSide }))), licht = merk(trocken(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6, emissive: '#ffffff', emissiveIntensity: .06 })));
   const B = { weg: () => { for (const x of weg) x.dispose(); }, merk, stoff };
 
   // --- Tore ---
@@ -49,7 +50,7 @@ void main() { vec2 p = u*2. - 1., m = p*uS; float r = max(smoothstep(uS.x - 1.6,
 
   // --- Gasballons (Lachgas) ---
   B.gas = (liste) => {
-    const g = teil(merk(bund([farbe(new THREE.SphereGeometry(1.15, 14, 11).scale(1, 1.18, 1), (x, y) => y > .95 ? F('#eafff4') : F('#ffffff')), farbe(new THREE.ConeGeometry(.2, .32, 8).translate(0, -1.45, 0), F('#dddddd')), farbe(stab([0, -1.5, 0], [.12, -3.2, .05], .025, 1, 4), F('#ffffff'))]))), m = new THREE.InstancedMesh(g, merk(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .25, emissive: '#19c99a', emissiveIntensity: .28 })), Math.max(1, liste.length)); m.frustumCulled = false; merk(m); const X = new THREE.Matrix4(), N = new THREE.Matrix4().makeScale(0, 0, 0), C = [F('#35d3a4'), F('#ffd24a'), F('#ff7d6b')]; liste.forEach((b, i) => { m.setColorAt(i, C[b.f ?? 0]); m.setMatrixAt(i, N); }); let z = 0;
+    const g = teil(merk(bund([farbe(new THREE.SphereGeometry(1.15, 14, 11).scale(1, 1.18, 1), (x, y) => y > .95 ? F('#eafff4') : F('#ffffff')), farbe(new THREE.ConeGeometry(.2, .32, 8).translate(0, -1.45, 0), F('#dddddd')), farbe(stab([0, -1.5, 0], [.12, -3.2, .05], .025, 1, 4), F('#ffffff'))]))), m = new THREE.InstancedMesh(g, merk(trocken(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .25, emissive: '#19c99a', emissiveIntensity: .28 }))), Math.max(1, liste.length)); m.frustumCulled = false; merk(m); const X = new THREE.Matrix4(), N = new THREE.Matrix4().makeScale(0, 0, 0), C = [F('#35d3a4'), F('#ffd24a'), F('#ff7d6b')]; liste.forEach((b, i) => { m.setColorAt(i, C[b.f ?? 0]); m.setMatrixAt(i, N); }); let z = 0;
     return { o: m, liste, update(dt, x, y0, zz) { z += dt; let c = 0; for (let i = 0; i < liste.length; i++) { const b = liste[i], nah = !b.weg && (b.x - x) ** 2 + (b.z - zz) ** 2 < 1.4e6; if (!nah) { if (b.an) { b.an = false; m.setMatrixAt(i, N); c = 1; } continue; } b.an = true; const s = 1; X.makeRotationZ(Math.sin(z * 1.6 + i) * .12); X.scale(P1.set(s, s, s)); X.setPosition(b.x, b.y + Math.sin(z * 1.9 + i * .7) * .35, b.z); m.setMatrixAt(i, X); c = 1; } if (c) m.instanceMatrix.needsUpdate = true; } };
   };
   const P1 = new THREE.Vector3();

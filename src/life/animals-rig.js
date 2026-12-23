@@ -160,7 +160,8 @@ function flicken(m, tex, farbe) {
 }
 function stoff(zeilen) {
   const daten = new Float32Array(ZAHLEN * zeilen), t = new THREE.DataTexture(daten, BREITE, zeilen, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; const u = { value: t };
-  return { daten, t, mat: flicken(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .88, metalness: 0 }), u, true), tiefe: flicken(new THREE.MeshDepthMaterial(), u, false) };
+  const bm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .88, metalness: 0 }); bm.defines = { ...bm.defines, BEWEGT: '' };
+  return { daten, t, mat: flicken(bm, u, true), tiefe: flicken(new THREE.MeshDepthMaterial(), u, false) };
 }
 const E = new THREE.Euler(0, 0, 0, 'YXZ'), QU = new THREE.Quaternion(), PO = new THREE.Vector3(), SK = new THREE.Vector3(), MA = new THREE.Matrix4();
 /** Sammelzeichner: alle Tiere einer Art in einem Aufruf */

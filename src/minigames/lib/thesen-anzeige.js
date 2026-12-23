@@ -7,7 +7,7 @@ const CSS = `
 .th-ring circle{fill:none;stroke-linecap:butt}
 .th-zahl{position:absolute;left:0;top:0;white-space:nowrap;font:900 1.7em/1 var(--schrift-plakat,"Arial Narrow",Impact,sans-serif);letter-spacing:.01em;text-align:center;text-shadow:0 .07em 0 rgb(20 12 6/.85),0 0 .35em rgb(20 12 6/.7);opacity:0;will-change:transform,opacity}
 .th-zahl small{display:block;font-size:.62em;margin-top:.1em}
-.th-lies{position:absolute;left:50%;bottom:.55em;width:min(52em,88vw);transform:translate(-50%,130%);display:flex;align-items:center;gap:.8em;padding:.5em 1.2em .55em .9em;background:linear-gradient(170deg,#fbf4e2,#e9dcba);color:#1c1611;box-shadow:0 .5em 1.4em rgb(10 6 2/.45),inset 0 0 0 .16em #fbf4e2,inset 0 0 0 .24em #2a211a55;opacity:0}
+.th-lies{position:absolute;left:50%;bottom:.55em;width:min(52em,calc(100vw - 27.5em));transform:translate(-50%,130%);display:flex;align-items:center;gap:.8em;padding:.5em 1.2em .55em .9em;background:linear-gradient(170deg,#fbf4e2,#e9dcba);color:#1c1611;box-shadow:0 .5em 1.4em rgb(10 6 2/.45),inset 0 0 0 .16em #fbf4e2,inset 0 0 0 .24em #2a211a55;opacity:0}
 .th-lies.gold{background:linear-gradient(170deg,#fff3c0,#e9bf52)}
 .th-lies b{font:800 2em/1 var(--schrift-buch,Georgia,serif);color:#8f2f22;min-width:1.5em;text-align:center}
 .th-lies span{font:700 1.35em/1.18 var(--schrift-buch,Georgia,serif);text-wrap:balance}
@@ -24,7 +24,7 @@ const CSS = `
 .th-gross{position:absolute;left:50%;top:27%;transform:translate(-50%,0);font:900 4.6em/1 var(--schrift-plakat,Impact,sans-serif);letter-spacing:.01em;text-align:center;white-space:nowrap;opacity:0;text-shadow:0 .05em 0 rgb(20 12 6/.85),0 0 .4em rgb(20 12 6/.6)}
 .th-gross small{display:block;font:italic 700 .36em/1.2 var(--schrift-buch,Georgia,serif);margin-top:.35em;letter-spacing:0}
 @keyframes th-puls{to{box-shadow:0 0 0 .3em rgb(217 73 58/.7)}}
-@media (max-width:700px){.th-lies{bottom:7.5em;padding:.5em .8em}.th-lies b{font-size:1.6em}.th-lies span{font-size:1.1em}.th-laune{bottom:auto;top:38%;width:7em;right:.4em}.th-gross{font-size:2.9em}}`;
+@media (max-width:700px){.th-lies{width:88vw;bottom:7.5em;padding:.5em .8em}.th-lies b{font-size:1.6em}.th-lies span{font-size:1.1em}.th-laune{bottom:auto;top:38%;width:7em;right:.4em}.th-gross{font-size:2.9em}}`;
 export class Anzeige {
   constructor(g) {
     const el = this.el = g.html(`<style>${CSS}</style><div class="th-leise"></div><div class="th-rand"></div><svg class="th-ring" viewBox="-50 -50 100 100"><circle r="40" stroke="rgb(20 14 8/.72)" stroke-width="15" pathLength="100" stroke-dasharray="75.6 100" transform="rotate(134)"/><g transform="rotate(135)"><circle class="gut" r="40" stroke="#c98a2e" stroke-width="9" pathLength="100"/><circle class="rot" r="40" stroke="#a8321f" stroke-width="9" pathLength="100"/><circle class="ziel" r="40" stroke="#86e04e" stroke-width="13" pathLength="100"/><circle class="kraft" r="40" stroke="#fffaf0" stroke-width="4.5" pathLength="100"/><line class="nadel" x1="30" x2="50" y1="0" y2="0" stroke="#fff" stroke-width="4"/></g></svg><div class="th-tipp"></div><div class="th-boe"></div><div class="th-gross"></div><div class="th-laune"><i><span>STIMMUNG</span><span class="w"></span></i><u><b></b></u></div><div class="th-lies"><b></b><span></span></div>`);

@@ -9,6 +9,8 @@ export const WELLEN = [
   { x: 556, z: 1025, b: 5.5, l: 3.4, a: .78, k: 'bruecke' }, { x: 569, z: 1019.5, b: 5.5, l: 3.2, a: .55, k: 'bruecke' },
   { x: 427, z: 976.5, b: 3.1, l: 3.5, a: 1.08, k: 'buhne' },
 ];
+/** blaue Spur: von Tor sieben über die Buhnenwelle ins achte Tor; dritte Zahl = Höhe des Pfeils über dem Wasser */
+export const SPRUNG = [[454, 976.6, .5], [444, 976.4, .5], [435, 976.5, .9], [426, 976.8, 1.8], [416, 979, 2.6], [406, 982, 2.7], [396, 985.5, 2], [386, 989, .9], [377, 992, .5]];
 /** Fahrt des Dampfers: flussaufwärts zwischen Hin- und Rückweg */
 export const DAMPFER = { p: [[60, 1036], [180, 1042], [300, 1044], [420, 1037], [520, 1016], [600, 986], [660, 962], [720, 925], [800, 862], [880, 790], [980, 700]], v: 5.6, s0: 98, l: 34, b: 6.4 };
 
@@ -36,7 +38,8 @@ export class Strecke {
     for (const v of WELLEN) { v.a0 = this.suche(v.x, v.z); v.dir = v.k === 'buhne' ? Math.PI / 2 + .1 : this.bei(v.a0).h; v.fx = -Math.sin(v.dir); v.fz = -Math.cos(v.dir); }
   }
   /** nächster Punkt der Linie, s in m. nah = bisheriges s (dann nur Umgebung, schneller und eindeutig) */
-  suche(x, z, nah, weit = 40) { let b = 0, m = 1e12; const i0 = nah == null ? 0 : Math.round((nah - weit) / this.d), i1 = nah == null ? this.n : Math.round((nah + weit) / this.d); for (let i = i0; i < i1; i++) { const k = ((i % this.n) + this.n) % this.n, d = (this.p[k * 2] - x) ** 2 + (this.p[k * 2 + 1] - z) ** 2; if (d < m) { m = d; b = k; } } this.abst = Math.sqrt(m); return b * this.d; }
+  suche(x, z, nah, weit = 40) { let b = 0, m = 1e12; const i0 = nah == null ? 0 : Math.round((nah - weit) / this.d), i1 = nah == null ? this.n : Math.round((nah + weit) / this.d); for (let i = i0; i < i1; i++) { const k = ((i % this.n) + this.n) % this.n, d = (this.p[k * 2] - x) ** 2 + (this.p[k * 2 + 1] - z) ** 2; if (d < m) { m = d; b = k; } } this.abst = Math.sqrt(m);
+    const v = (b + this.n - 1) % this.n * 2, w = (b + 1) % this.n * 2, p = this.p, tx = p[w] - p[v], tz = p[w + 1] - p[v + 1], u = ((x - p[b * 2]) * tx + (z - p[b * 2 + 1]) * tz) / (Math.hypot(tx, tz) || 1), h = this.d * .55; return b * this.d + (u < -h ? -h : u > h ? h : u); } // zwischen den Stützpunkten weiterzählen, sonst springt der Platz in 2-m-Stufen
   bei(s, o = {}) { let u = (s / this.d) % this.n; if (u < 0) u += this.n; const i = Math.floor(u) % this.n, t = u - Math.floor(u), p = this.p; o.x = p[i * 2] + (p[i * 2 + 2] - p[i * 2]) * t; o.z = p[i * 2 + 1] + (p[i * 2 + 3] - p[i * 2 + 1]) * t; o.h = this.h[i]; o.k = this.k[i]; return o; }
   /** Dampfer nach t Sekunden */
   schiff(t, o = {}) { const w = this.dampfer, u = Math.max(0, Math.min(w.n - 1.01, (DAMPFER.s0 + DAMPFER.v * t) / w.d)), i = Math.floor(u), f = u - i, p = w.p; o.x = p[i * 2] + (p[i * 2 + 2] - p[i * 2]) * f; o.z = p[i * 2 + 1] + (p[i * 2 + 3] - p[i * 2 + 1]) * f; const a = Math.max(0, i - 5), b = Math.min(w.n, i + 6); o.h = Math.atan2(-(p[b * 2] - p[a * 2]), -(p[b * 2 + 1] - p[a * 2 + 1])); return o; }

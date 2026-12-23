@@ -1,5 +1,6 @@
 // Pflanzen: echte Baumstandorte in drei Stufen (Blattgeometrie nah, vereinfacht mittel, gebackene Fernbilder bis zum Horizont), dazu Wiesenblumen, Schilf und Hecken.
 //   nearestTree(x, z, r) -> {i, x, y, z, h, r, kind, name, dist} | null     shake(x, z, stärke = 1) Blätter fallen, Vögel fliegen auf
+//   jahreszeit(winter) tauscht Laub gegen kahle Zweige mit Schnee und zurück (hört selbst auf das Ereignis 'edition')
 //   plant([{x, z, h, kind, name?, y?}]) -> entfernen()                      clear(x, z, r) -> wiederherstellen()   (für Wahrzeichen, Minispiele, Baustellen)
 import * as THREE from 'three';
 import { X0, Z0 } from '../core/geo.js';
@@ -9,6 +10,8 @@ import { U, plantMaterial, depthMaterial } from './vegetation-material.js';
 import { bakeAtlas, FarForest } from './vegetation-impostor.js';
 import { GroundPlants } from './vegetation-ground.js';
 import { TreeFx } from './vegetation-fx.js';
+import { winterModell } from './vegetation-winter.js';
+import { edition } from '../core/edition.js';
 import { takt } from '../core/takt.js';
 
 const CELL = 64, NX = 160, NZ = 120, EXTRA = 1024, SPECIES = ['Laubbaum', 'Laubbaum', 'Nadelbaum', 'Pappel', 'Weide', 'Busch', 'Obstbaum'];
@@ -23,30 +26,46 @@ class Pool {
   constructor(geo, mat, cap) { this.src = geo; this.mat = mat; const g = this.g = new THREE.InstancedBufferGeometry(); g.index = geo.index; for (const k of ['position', 'normal', 'uv', 'aOff', 'aDat']) g.setAttribute(k, geo.attributes[k]); this.grow(cap); this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.matrixAutoUpdate = false; this.mesh.visible = false; this.n = this.all = 0; }
   grow(cap) { const old = this.a; this.cap = cap; this.a = new Float32Array(cap * 9); if (old) this.a.set(old); this.ib = new THREE.InstancedInterleavedBuffer(this.a, 9, 1); this.ib.setUsage(THREE.DynamicDrawUsage); this.g.dispose(); this.g.setAttribute('iPos', new THREE.InterleavedBufferAttribute(this.ib, 4, 0)); this.g.setAttribute('iPar', new THREE.InterleavedBufferAttribute(this.ib, 4, 4)); this.g.setAttribute('iFade', new THREE.InterleavedBufferAttribute(this.ib, 1, 8)); this.g._maxInstanceCount = undefined; }
   push(T, i, fade) { if (this.all >= this.cap) this.grow(this.cap * 2); const a = this.a; let o = this.all++ * 9; a[o++] = T.x[i]; a[o++] = T.y[i]; a[o++] = T.z[i]; a[o++] = T.rot[i]; a[o++] = T.sx[i]; a[o++] = T.sy[i]; a[o++] = T.tint[i]; a[o++] = T.rnd[i]; a[o] = fade; }
+  /** anderes Modell, gleiche Liste */
+  tausche(geo) { this.src = geo; this.g.dispose(); this.g.index = geo.index; for (const k of ['position', 'normal', 'uv', 'aOff', 'aDat']) this.g.setAttribute(k, geo.attributes[k]); }
   flush() { this.ib.clearUpdateRanges(); if (this.all) { this.ib.addUpdateRange(0, this.all * 9); this.ib.needsUpdate = true; } this.g.instanceCount = this.n; this.mesh.visible = this.all > 0; }
 }
 
 export default {
   id: 'vegetation', count: 0,
   /** Baumliste holen und Blätter malen (Worker), gleich beim Laden der Seite */
-  vorab(ctx) { return this.frueh ??= { bin: fetch(url('trees.bin')).then((r) => r.ok && !/html/.test(r.headers.get('content-type') ?? '') ? r.arrayBuffer() : null).catch(() => null), blatt: malenLassen(ctx.quality > 1 ? 2 : 1) }; },
+  vorab(ctx) { return this.frueh ??= { bin: fetch(url('trees.bin')).then((r) => r.ok && !/html/.test(r.headers.get('content-type') ?? '') ? r.arrayBuffer() : null).catch(() => null), blatt: malenLassen(ctx.quality > 1 ? 2 : 1, undefined, this.winter = edition.winter) }; },
+  /** Modelle einer Jahreszeit, einmal gebaut */
+  async modelle(winter, breathe) {
+    const K = this.kleider ??= []; if (K[+winter]) return K[+winter]; const l = []; for (const [i, m] of MODELS.entries()) { const b = (winter ? winterModell : buildModel)(m, 1000 + i * 77), d = b.near.attributes.aDat, c = new Map(); for (let k = 0; k < d.count; k++) { const e = d.getX(k); if (e > 3) c.set(e, (c.get(e) ?? 0) + 1); } b.leafLayer = [...c].sort((p, q) => q[1] - p[1])[0][0]; l.push(b); if (i % 4 === 3) await breathe(); } return K[+winter] = l;
+  },
+  /** Sommer- oder Winterkleid anziehen, im laufenden Spiel. Bilder und Modelle entstehen nebenher, getauscht wird in einem einzigen Bild. */
+  async jahreszeit(winter) {
+    this.will = winter; if (this.tauscht || winter === this.winter) return; this.tauscht = true; const { ctx, T } = this, breathe = () => new Promise((r) => setTimeout(r)), k = ctx.quality > 1 ? 2 : 1;
+    try {
+      const aniso = this.tex.anisotropy, neu = await buildTextures(breathe, aniso, k, malenLassen(k, breathe, winter)), M = await this.modelle(winter, breathe), alt = this.models, tex = this.tex, atlas = this.atlas; this.winter = winter; U.uWinter.value = +winter; U.uLeaf.value = this.tex = neu; this.models = this.far.models = M;
+      const f = alt.map((m, i) => m.H / M[i].H); for (let i = 0; i < T.cap; i++) { const q = f[T.v[i]]; T.sy[i] *= q; T.sx[i] *= q; }
+      this.atlas = await bakeAtlas(ctx.renderer, M, neu.avg, this.px); M.forEach((m, i) => { this.near[i].tausche(m.near); this.mid[i].tausche(m.mid); this.near[i].g.setDrawRange(...m.range); }); { const F = this.far; for (let i = 0; i < T.cap; i++) { const e = F.fields[F.fieldOf[i]]; if (e && F.slot[i] >= 0) F.put(e, i, F.slot[i]); } for (const e of F.fields) e.P.needsUpdate = e.Q.needsUpdate = true; }
+      tex.dispose(); atlas.dispose(); this.ground.neu(); this.dirty = this.jump = this.colDirty = true;
+    } finally { this.tauscht = false; } if (this.will !== this.winter) return this.jahreszeit(this.will);
+  },
   async init(ctx) {
     this.ctx = ctx; const t0 = performance.now(), breathe = () => new Promise((r) => setTimeout(r)), frueh = this.vorab(ctx), bin = await frueh.bin; this.frueh = null;
     if (!bin) console.warn('[pflanzen] trees.bin fehlt'); const aniso = Math.min([1, 2, 4][ctx.quality], ctx.renderer.capabilities.getMaxAnisotropy());
     const tex = this.tex = await buildTextures(breathe, aniso, ctx.quality > 1 ? 2 : 1, frueh.blatt); U.uLeaf.value = tex;
-    const models = this.models = []; for (const [i, m] of MODELS.entries()) { const b = buildModel(m, 1000 + i * 77), d = b.near.attributes.aDat, c = new Map(); for (let k = 0; k < d.count; k++) { const l = d.getX(k); if (l > 3) c.set(l, (c.get(l) ?? 0) + 1); } b.leafLayer = [...c].sort((p, q) => q[1] - p[1])[0][0]; models.push(b); if (i % 4 === 3) await breathe(); }
-    this.atlas = await bakeAtlas(ctx.renderer, models, tex.avg, [64, 96, 128][ctx.quality], breathe);
+    U.uWinter.value = +this.winter; const models = this.models = await this.modelle(this.winter, breathe);
+    this.atlas = await bakeAtlas(ctx.renderer, models, tex.avg, this.px = [64, 96, 128][ctx.quality], breathe);
     this.trees(bin ? new Int16Array(bin) : new Int16Array(0)); await breathe();
     this.root = new THREE.Group(); this.root.name = 'pflanzen'; ctx.scene.add(this.root); const near = plantMaterial('near'), mid = plantMaterial('mid'), depth = depthMaterial('near'); this.near = []; this.mid = [];
-    for (const m of models) {
+    for (const [i, m] of models.entries()) {
       const a = new Pool(m.near, near, 64), b = new Pool(m.mid, mid, 128); a.g.setDrawRange(...m.range); a.mesh.castShadow = a.mesh.receiveShadow = b.mesh.receiveShadow = true; a.mesh.customDepthMaterial = depth; a.mesh.name = 'baum:' + m.id; b.mesh.name = 'baum2:' + m.id;
       // Schatten: einfachere Dreiecke, dafür auch Bäume hinter der Kamera
-      a.mesh.onBeforeShadow = (r, o, c, sc) => { a.g.setDrawRange(...m.shadowRange); a.g.instanceCount = sc.right > NEAR_SHADOW ? 0 : a.all; }; a.mesh.onAfterShadow = () => { a.g.setDrawRange(...m.range); a.g.instanceCount = a.n; };
+      a.mesh.onBeforeShadow = (r, o, c, sc) => { a.g.setDrawRange(...this.models[i].shadowRange); a.g.instanceCount = sc.right > NEAR_SHADOW ? 0 : a.all; }; a.mesh.onAfterShadow = () => { a.g.setDrawRange(...this.models[i].range); a.g.instanceCount = a.n; };
       this.root.add(a.mesh, b.mesh); this.near.push(a); this.mid.push(b);
     }
     this.far = new FarForest(this.root, this.T, models, NEAR_SHADOW); await breathe();
     this.k = 1; this.lod = [...LOD[ctx.quality]]; this.cols = new Map(); this.frustum = new THREE.Frustum(); this.m4 = new THREE.Matrix4(); this.sph = new THREE.Sphere(); this.eye = new THREE.Vector3(1e9, 0, 0); this.dir = new THREE.Vector3(); this.d2 = new THREE.Vector3(); this.wide = new THREE.PerspectiveCamera(); this.last = { x: 1e9, z: 1e9 }; this.shakes = [0, 0, 0]; this.fled = new Map();
-    this.ground = new GroundPlants(ctx, this.root, this); this.fx = new TreeFx(ctx, this.root);
+    this.ground = new GroundPlants(ctx, this.root, this); this.fx = new TreeFx(ctx, this.root); ctx.bus.on('edition', () => this.jahreszeit(edition.winter)); if (edition.winter !== this.winter) this.jahreszeit(edition.winter);
     ctx.bus.on('settings', ({ k }) => { if (k === 'quality') { this.k = 1; this.dirty = true; } }); ctx.bus.on('vehicle:crash', (e) => { const p = e?.v?.pos; if (p && this.nearestTree(p.x, p.z, 4)) this.shake(p.x, p.z, Math.min(1.5, .5 + (e.force ?? 5) * .05)); });
     this.dirty = true; this.initMs = Math.round(performance.now() - t0);
   },
@@ -129,7 +148,7 @@ export default {
   /** Baum an (x,z) rütteln: Krone wackelt, Blätter rieseln, beim ersten Mal fliegen Vögel auf */
   shake(x, z, strength = 1) {
     const t = this.nearestTree(x, z, 6); if (!t) return null; const now = U.uTime.value, s = U.uShake.value; let o = 0; for (let i = 1; i < 3; i++) if (s[i].z < s[o].z) o = i; for (let i = 0; i < 3; i++) if (Math.hypot(s[i].x - t.x, s[i].y - t.z) < .3 && now - s[i].z < 3) o = i; s[o].set(t.x, t.z, now, Math.min(1.6, strength));
-    this.fx.leaves(t, strength, this.tex.avg[this.models[this.T.v[t.i]].leafLayer], t.kind === 2); const real = performance.now(); if (t.h > 5 && strength > .4 && real - (this.fled.get(t.i) ?? -1e9) > 45e3) { this.fled.set(t.i, real); this.fx.birds(t); this.ctx.audio?.play?.('birds', { pos: { x: t.x, y: t.y + t.h * .7, z: t.z }, vol: .7 }); }
+    this.fx.leaves(t, strength, this.winter ? [.6, .64, .74] : this.tex.avg[this.models[this.T.v[t.i]].leafLayer], this.winter || t.kind === 2); const real = performance.now(); if (t.h > 5 && strength > .4 && real - (this.fled.get(t.i) ?? -1e9) > 45e3) { this.fled.set(t.i, real); this.fx.birds(t); this.ctx.audio?.play?.('birds', { pos: { x: t.x, y: t.y + t.h * .7, z: t.z }, vol: .7 }); }
     this.ctx.audio?.play?.('whoosh', { pos: { x: t.x, y: t.y + 3, z: t.z }, vol: .35, rate: .7 }); this.ctx.bus.emit('tree:shake', t); return t;
   },
 

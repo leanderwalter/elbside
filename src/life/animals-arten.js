@@ -45,17 +45,17 @@ function taube() {
     hals: [[.14, -.065], [.176, -.09]], kopf: [.2, -.096], schwanzp: [.128, .09], spitze: [.204, -.153], extra: (B) => auge(B, .0215, .218, -.112, .0052, '#c8581f'),
   }), mass: { g: 1.25, gang: .55, lauf: 1.1, flug: 8.5, schlag: 7.5, tief: 0, r: .14 }, toene: { ruf: 'tier_gurren', schreck: 'tier_fluegel' }, name: 'Taube', geste: 'füttern' };
 }
-function spatz() {
-  const R = '#7d5a3c', B1 = '#b9ab97';
+function spatz(o = {}) { // o: andere Farben (Rotkehlchen): r Rücken, b Bauch, k Kehle und Gesicht
+  const R = o.r ?? '#7d5a3c', B1 = o.b ?? '#b9ab97', K = o.k;
   return { ...vogel({ seg: 10, sub: 2,
-    koerper: [{ p: [0, .066, .055], r: .005, c: R, u: B1 }, { p: [0, .062, .03], r: [.024, .022], c: R, u: B1 }, { p: [0, .06, -.005], r: [.036, .034], c: R, u: '#c9bda9' }, { p: [0, .068, -.03], r: [.034, .033], c: '#6b4a30', u: '#c9bda9' }, { p: [0, .083, -.042], r: [.026, .026], b: 1, c: '#6e4a2e', u: '#3a302a' }, { p: [0, .096, -.047], r: [.024, .023], b: 3, c: '#6f6a64', u: '#2c2520' }, { p: [0, .1, -.06], r: [.018, .016], c: '#77726b', u: '#2c2520' }, { p: [0, .097, -.069], r: .008 }],
+    koerper: [{ p: [0, .066, .055], r: .005, c: R, u: B1 }, { p: [0, .062, .03], r: [.024, .022], c: R, u: B1 }, { p: [0, .06, -.005], r: [.036, .034], c: R, u: o.b ?? '#c9bda9' }, { p: [0, .068, -.03], r: [.034, .033], c: K ? R : '#6b4a30', u: K ?? '#c9bda9' }, { p: [0, .083, -.042], r: [.026, .026], b: 1, c: K ? R : '#6e4a2e', u: K ?? '#3a302a' }, { p: [0, .096, -.047], r: [.024, .023], b: 3, c: K ? R : '#6f6a64', u: K ?? '#2c2520' }, { p: [0, .1, -.06], r: [.018, .016], c: K ?? '#77726b', u: K ?? '#2c2520' }, { p: [0, .097, -.069], r: .008 }], bauch: K ? [.35, -.15] : undefined,
     schnabel: { o: [{ p: [0, .097, -.066], r: .007, c: '#38302a' }, { p: [0, .094, -.079], r: .002 }] },
-    falt: { p: [{ p: [.026, .072, -.03], r: [.006, .013], c: R }, { p: [.034, .069, -.005], r: [.008, .019] }, { p: [.026, .068, .03], r: [.006, .012] }, { p: [.012, .068, .06], r: .003 }], farbe: (x, y, z) => z > -.014 && z < -.007 ? '#e7ddca' : rausch(Math.round(z * 260), 1, 1) > .55 ? '#4d3524' : null },
+    falt: { p: [{ p: [.026, .072, -.03], r: [.006, .013], c: R }, { p: [.034, .069, -.005], r: [.008, .019] }, { p: [.026, .068, .03], r: [.006, .012] }, { p: [.012, .068, .06], r: .003 }], farbe: (x, y, z) => z > -.014 && z < -.007 ? '#e7ddca' : !K && rausch(Math.round(z * 260), 1, 1) > .55 ? '#4d3524' : null },
     schwanz: [{ p: [0, .068, .045], r: [.01, .006], c: '#5b412c' }, { p: [0, .066, .09], r: [.014, .003] }, { p: [0, .065, .1], r: [.011, .002] }],
     fl: { x: .02, y: .076, z: -.032, arm: .05, hand: .075, t1: .055, c: R, u: B1, feder: '#4d3524', n: 4, dick: .005 },
     bein: { x: .011, h: [.044, .002], k: [.022, .01], f: 0, r: [.009, .006, .0028], c: '#b58a70', hose: B1, zeh: .014 },
     hals: [[.07, -.03], [.082, -.04]], kopf: [.088, -.044], schwanzp: [.067, .045], spitze: [.094, -.079], extra: (B) => auge(B, .0205, .101, -.055, .0042, SCHWARZ, false),
-  }), mass: { g: 1.5, gang: .5, lauf: 1, flug: 7.5, schlag: 13, huepf: true, tief: 0, r: .08 }, toene: { ruf: 'tier_tschilp', schreck: 'tier_tschilp' }, name: 'Spatz', geste: 'füttern' };
+  }), mass: { g: 1.5, gang: .5, lauf: 1, flug: 7.5, schlag: 13, huepf: true, tief: 0, r: .08 }, toene: { ruf: K ? 'tier_perlen' : 'tier_tschilp', schreck: 'tier_tschilp' }, name: K ? 'Rotkehlchen' : 'Spatz', geste: 'füttern' };
 }
 function stelz(o) { // Storch und Kranich
   const W = o.grund, S = o.schwung;
@@ -97,6 +97,20 @@ function entenform(o) {
     hals: [[.2, -.13], [.27, -.16]], kopf: [.305, -.165], kiefer: [.309, -.222], schwanzp: [.2, .15], spitze: [.303, -.283], extra: (B) => auge(B, .029, .335, -.202, .0062),
   }), mass: { g: 1.15, gang: .5, lauf: 1.5, flug: 11, schlag: 8, tief: .125, schwimm: .5, r: .3 }, toene: { ruf: 'quack', schreck: 'quack' }, name: 'Ente', geste: 'füttern' };
 }
+/** Graugans: Wintergast auf den Elbwiesen */
+function gans() {
+  const R = '#83776a', B = '#b3a796', F = '#776c60', W = '#efece4', S = '#de8a3e';
+  return { ...vogel({ seg: 12, bauch: [.25, -.35],
+    koerper: [{ p: [0, .405, .4], r: .016, c: W }, { p: [0, .365, .3], r: [.09, .072], c: W }, { p: [0, .335, .1], r: [.15, .125, .13], c: R, u: B }, { p: [0, .33, -.1], r: [.145, .12, .13], c: R, u: B }, { p: [0, .375, -.24], r: [.095, .1], c: '#9b8f7f' }, { p: [0, .465, -.3], r: [.056, .06], b: 1, c: '#8b7e6d' }, { p: [0, .575, -.31], r: [.043, .045], b: 2, c: '#7f7262' }, { p: [0, .67, -.315], r: [.04, .042], b: 2 }, { p: [0, .715, -.33], r: [.047, .046], b: 3, c: '#7a6c5b' }, { p: [0, .72, -.372], r: [.042, .04] }, { p: [0, .706, -.408], r: [.03, .028] }, { p: [0, .7, -.424], r: .016 }],
+    schnabel: { o: [{ p: [0, .705, -.404], r: [.026, .024], c: S }, { p: [0, .691, -.448], r: [.02, .013] }, { p: [0, .684, -.474], r: [.012, .007], c: '#efe0cf' }], u: [{ p: [0, .689, -.404], r: [.02, .01], c: misch(S, '#000000', .2) }, { p: [0, .681, -.464], r: [.012, .004] }] },
+    falt: { p: [{ p: [.09, .385, -.16], r: [.028, .055], c: F }, { p: [.14, .375, -.03], r: [.032, .09, .075] }, { p: [.13, .38, .15], r: [.032, .08, .06] }, { p: [.06, .396, .31], r: [.02, .036] }, { p: [.022, .406, .39], r: .007 }], farbe: (x, y, z) => z > .25 ? '#38342f' : Math.sin(z * 88 + y * 30) > .72 ? '#b7ab99' : null },
+    schwanz: [{ p: [0, .38, .28], r: [.06, .032], c: W }, { p: [0, .41, .4], r: [.055, .014], c: '#544b43' }, { p: [0, .42, .44], r: [.028, .006], c: W }],
+    fl: { x: .09, y: .4, z: -.18, arm: .34, hand: .42, t1: .26, c: F, u: '#b7ada0', feder: '#38342f', n: 6, dick: .02 },
+    bein: { x: .065, h: [.24, .06], k: [.12, .095], f: .05, r: [.042, .02, .012], c: '#dd8a5a', hose: B, zeh: .1, haut: true },
+    hals: [[.365, -.25], [.55, -.305]], kopf: [.69, -.32], kiefer: [.69, -.404], schwanzp: [.38, .28], spitze: [.684, -.474], extra: (B2) => auge(B2, .038, .728, -.372, .007),
+  }), mass: { g: 1, gang: .5, lauf: 1.8, flug: 14, schlag: 3.8, tief: .2, schwimm: .5, r: .45 }, toene: { ruf: 'honk', schreck: 'honk' }, name: 'Gans', geste: 'grüßen' };
+}
+const rotkehlchen = () => spatz({ r: '#75664c', b: '#e9e3d6', k: '#b5501f' });
 const ente = () => entenform({ m: 0, heck: '#25282b', ruecken: '#9a968e', bauch: '#c9c5bc', brust: '#5d3a2c', kopf: '#1f5b41', schnabel: '#d8b53a', fluegel: '#8f8a80', schwanz: '#eceae4', farbe: (x, y, z) => y > .255 && y < .268 && z < -.12 ? '#f0eee8' : null });
 const entin = () => entenform({ m: 1, heck: '#d8d8d8', ruecken: '#d6d6d6', bauch: '#ffffff', brust: '#e4e4e4', kopf: '#efefef', schnabel: '#b9793a', fluegel: '#c8c8c8', schwanz: '#eeeeee', farbe: (x, y, z, w, v, c) => { const k = weich(x * 70, y * 70, z * 60); const f = misch(c, '#5a5048', k > .55 ? .7 : 0); f.m = 1; return f; }, fl2: (x, y, z, c) => { const f = misch(c, '#4f463f', weich(x * 60, y * 90, z * 40) > .5 ? .75 : 0); f.m = 1; return f; } });
 function huhn() {
@@ -222,7 +236,7 @@ function fisch() {
   return { typ: 'fisch', geo: B.geometrie(), knochen: k, bein: [], mass: { g: 1.3, gang: .5, lauf: 2.5, r: .3, tief: .25, schwimm: .8 }, toene: { ruf: 'tier_platsch', schreck: 'tier_platsch' }, name: 'Fisch', geste: 'grüßen' };
 }
 
-const MACH = { taube, spatz, storch, kranich, schwan, ente, entin, huhn, katze, hund, schaf, pferd, reh, kuh, biber, frosch, fisch }, fertig = {};
+const MACH = { taube, spatz, rotkehlchen, gans, storch, kranich, schwan, ente, entin, huhn, katze, hund, schaf, pferd, reh, kuh, biber, frosch, fisch }, fertig = {};
 /** Art mit Form; beim ersten Mal gebaut, danach geteilt */
 export function art(id) { if (!fertig[id]) { const a = fertig[id] = (MACH[id] ?? MACH.taube)(); a.id = id; } return fertig[id]; }
 export const ARTEN = Object.keys(MACH);

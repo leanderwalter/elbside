@@ -24,7 +24,8 @@ const DICHTE = { 0: .5, 1: .6, 2: .8, 3: .55, 4: .7, 5: 4, 6: .16, 7: .05, 8: .3
 export const altstadt = (x, z) => x > -430 && x < 720 && z > -300 && z < 270 && z < 150 + x * .2;
 export const wallring = (x, z) => !altstadt(x, z) && x > -560 && x < 860 && z > -470 && z < 420;
 /** Betrieb nach Uhrzeit 0..1 */
-export function betrieb(h) { const T = [[0, .1], [5, .06], [7, .45], [9, .85], [11, 1], [17, 1], [19, .75], [21, .45], [23, .18], [24, .1]]; for (let i = 1; i < T.length; i++) if (h <= T[i][0]) { const [a, u] = T[i - 1], [b, v] = T[i]; return u + (v - u) * (h - a) / (b - a); } return .1; }
+const WINTERTAG = [[0, .08], [6, .05], [8, .4], [10, .8], [12, 1], [19, 1], [20.5, .7], [22, .35], [24, .1]]; // der Weihnachtsmarkt hält die Leute bis in den Abend
+export function betrieb(h, winter = false) { const T = winter ? WINTERTAG : [[0, .1], [5, .06], [7, .45], [9, .85], [11, 1], [17, 1], [19, .75], [21, .45], [23, .18], [24, .1]]; for (let i = 1; i < T.length; i++) if (h <= T[i][0]) { const [a, u] = T[i - 1], [b, v] = T[i]; return u + (v - u) * (h - a) / (b - a); } return .1; }
 export const WETTER = { clear: 1, cloudy: .95, fog: .65, rain: .5, storm: .22, snow: .7 };
 
 export class Gehnetz {

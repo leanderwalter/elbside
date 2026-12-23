@@ -93,7 +93,7 @@ export class Pferd extends Gefaehrt {
     const tief = this.tiefe ?? 0; ziel *= klemm(1 - max(0, hang) * .9, .3, 1); if (this.schwimmt) ziel = klemm(ziel, -.8, 2.1); else if (tief > .25) ziel *= klemm(1.15 - tief * .7, .3, 1); if ((this.lose ?? 0) > 1) ziel *= .9;
     if (!luft) {
       const auf = av < 4.4 ? 4.6 : c.boost ? 4 : 2.2, d = ziel - v; v += klemm(d, -(ziel * v < 0 || abs(ziel) < av ? k * max(.75, mu) : auf) * h, (v < 0 ? 5 : auf) * h); const halt = mu * 9.5 * h; u -= klemm(u, -halt, halt);
-      const rate = this.steigT > 0 ? .4 : min(2.5, 7.2 * mu / max(.6, av)) * (av < .3 ? .8 : 1); s.st += klemm(st - s.st, -8 * h, 8 * h); if (this.wand > 0) { this.wand -= h; if (g > .1) w.y += this.wandS * 7 * h; } w.y += (-s.st * rate * (v < -.2 ? -1 : 1) - w.y) * zu(h, .11);
+      const rate = this.steigT > 0 ? .4 : min(2.5, 7.2 * mu / max(.6, av)) * (av < .3 ? .8 : 1); s.st += klemm(st - s.st, -8 * h, 8 * h); this.wandZ = max(0, (this.wandZ ?? 0) - h); if (this.wand > 0) { this.wand -= h; if (g > .1) w.y += this.wandS * 12 * h; } w.y += (-s.st * rate * (v < -.2 ? -1 : 1) - w.y) * zu(h, .11);
     } else w.y += (-st * .7 - w.y) * h * 2;
     s.h += w.y * h; fx = -sin(s.h); fz = -cos(s.h); vel.x = fx * v - fz * u; vel.z = fz * v + fx * u; s.x += vel.x * h; s.z += vel.z * h; this.v_ = v;
     // Boden, Wasser, Luft
@@ -131,7 +131,7 @@ export class Pferd extends Gefaehrt {
   _crash(k, x, y, z, c, o) { if (k > 1.2) this.ton('thud', { vol: klemm(k * .08, .1, .7), rate: .8 }); if (o && k > 3) this.schreck(x ?? this.pos.x, z ?? this.pos.z); }
   _hit(c, x, z, nx, nz, pen) {
     const { vel, s } = this, soft = c.onHit ?? c.data?.onHit, vn = vel.x * nx + vel.z * nz; if (vn < -1.2 && typeof soft === 'function') { try { if (soft.call(c.data ?? c, this, -vn, { x, z, nx, nz }) === true) { c.gone = true; const i = this.near.indexOf(c); if (i >= 0) this.near.splice(i, 1); vel.x *= .93; vel.z *= .93; return; } } catch (e) { console.error('[pferd] onHit', e); } }
-    this.p.x += nx * min(pen, .35); this.p.z += nz * min(pen, .35); if (vn >= 0) return; const fx = -sin(s.h), fz = -cos(s.h), vorn = (x - this.p.x) * fx + (z - this.p.z) * fz > .5, frontal = -(fx * nx + fz * nz), hart = -vn; vel.x -= vn * nx * 1.04; vel.z -= vn * nz * 1.04; this.wandS = sign(nx * fz - nz * fx) || 1; if (vorn) this.wand = .2; this._crash(hart, x, 0, z);
+    this.p.x += nx * min(pen, .35); this.p.z += nz * min(pen, .35); if (vn >= 0) return; const fx = -sin(s.h), fz = -cos(s.h), vorn = (x - this.p.x) * fx + (z - this.p.z) * fz > .5, frontal = -(fx * nx + fz * nz), hart = -vn; vel.x -= vn * nx * 1.04; vel.z -= vn * nz * 1.04; if (!(this.wandZ > 0 && vorn && frontal > .5)) this.wandS = sign(nx * fz - nz * fx) || 1; if (vorn) { this.wand = .2; this.wandZ = 1.8; } /* Ecke: bei einer Seite bleiben */ this._crash(hart, x, 0, z);
     if (vorn && frontal > .7 && hart > 7.5) { this.sturz(hart, 'aufprall'); this.steigen(1.2, true, .5); } else if (vorn && frontal > .8 && hart > 4) this.steigen(1.1, false, .4);
   }
 

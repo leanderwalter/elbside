@@ -1,4 +1,6 @@
 // Himmel, Tageszeit, Wetter, Licht. Wittenberg Mitte Juni: Sonnenaufgang 4:50, Untergang 21:30, höchster Stand 13:10 Uhr.
+// In der Winter-Edition (core/edition.js) ist es der 23. Dezember: Aufgang 8:10, höchster Stand 12:08 (keine 15°), Untergang 15:55, dunkel ab 17:00. Schnee liegt immer, Regen und Gewitter gibt es nicht (sie werden zu Schneefall).
+//   tagstunde(h): rechnet eine Sommerstunde auf die gleiche Tageszeit im Winter um (Minispiele wollen Licht, nicht 20 Uhr)
 // ctx.sky: hour, setHour(h), speed (1 = eine Spielstunde in 2,5 Minuten, 0 = Zeit steht), weather, setWeather(w, sek?), 'auto' gibt das Wetter wieder frei,
 //   innen (Räume und Dächer, siehe gfx/innen.js, auch als ctx.innen), sunDir (echte Sonne), lightDir (Sonne oder Mond, wirft Schatten), sunColor (Farbe mal Stärke), night 0..1, wind {x, z} m/s, wet, snow, rain, fog 0..1, flash(), uniforms (für eigene Shader, siehe gfx/welt.js), sun, hemi.
 // Ereignisse: sky:hour {hour}, sky:weather {weather}, sky:lightning {x, z, dist}.
@@ -10,8 +12,10 @@ import { Nachbearbeitung } from '../gfx/post.js';
 import { Sicht, Schattenspeicher } from '../gfx/sicht.js';
 import { Wolken, H } from './himmel-wolken.js';
 import { Niederschlag } from './himmel-wetter.js';
+import { edition } from '../core/edition.js';
 
-const R = Math.PI / 180, SB = Math.sin(51.8664 * R), CB = Math.cos(51.8664 * R), MITTAG = 13 + 10 / 60;
+const R = Math.PI / 180, SB = Math.sin(51.8664 * R), CB = Math.cos(51.8664 * R), LIEGT = .92;
+const sonne = () => edition.winter ? { mittag: 12 + 8 / 60, dek: -23.4 * R, mond: 21 * R } : { mittag: 13 + 10 / 60, dek: 23.3 * R, mond: 6 * R }; // im Winter steht der Vollmond hoch
 const mix = (a, b, t) => a + (b - a) * t, klemm = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, glatt = (a, b, x) => { x = klemm((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 /** Richtung zum Gestirn mit Deklination dek (rad) bei Stundenwinkel t (rad) */
 function richtung(dek, t, out) { const sd = Math.sin(dek), cd = Math.cos(dek), ct = Math.cos(t); return out.set(-cd * Math.sin(t), SB * sd + CB * cd * ct, -(CB * sd - SB * cd * ct)); }
@@ -39,8 +43,17 @@ const WETTER = {
   fog: { cov: .8, dens: .6, cir: 0, dick: 900, dunst: 42, sonne: .28, amb: 1.0, grau: .72, dunkel: .08, regen: 0, schnee: 0, wind: .8, boden: 1, ws: 0 },
   snow: { cov: 1.0, dens: .7, cir: 0, dick: 1400, dunst: 7, sonne: .16, amb: 1.12, grau: .85, dunkel: .04, regen: 0, schnee: .8, wind: 2.2, boden: 0, ws: 0 },
 };
+/** Winter-Edition: frostklar, bewölkt, leichter Schneefall, Nebel */
+const WINTER = {
+  clear: { ...WETTER.clear, cov: .3, dens: .8, cir: .6, dunst: 1.5, amb: 1.06, wind: 1.4, ws: .4 },
+  cloudy: { ...WETTER.cloudy, cov: .74, dunst: 2, sonne: .6, amb: 1.1, wind: 2.4 },
+  snow: { ...WETTER.snow, cov: .92, dunst: 3.6, sonne: .3, amb: 1.12, grau: .55, schnee: .34, wind: 1.1 },
+  fog: { ...WETTER.fog, dunst: 22, boden: .8 },
+};
+const lage = (w) => edition.winter && WINTER[w] || WETTER[w], imWinter = (w) => edition.winter ? { rain: 'snow', storm: 'snow' }[w] ?? w : w;
 /** zufälliges Wetter: von -> [[nach, Gewicht], ...] */
 const WECHSEL = { clear: [['cloudy', 5], ['clear', 4]], cloudy: [['clear', 6], ['rain', 3], ['cloudy', 2], ['storm', .5]], rain: [['cloudy', 6], ['clear', 2], ['storm', 1]], storm: [['rain', 4], ['cloudy', 3]], fog: [['clear', 5], ['cloudy', 2]], snow: [['cloudy', 1]] };
+const WECHSEL_W = { clear: [['clear', 4], ['snow', 4], ['cloudy', 2]], cloudy: [['snow', 5], ['clear', 4]], snow: [['clear', 4], ['cloudy', 3], ['snow', 2]], fog: [['clear', 5], ['cloudy', 2]] };
 
 const c1 = new THREE.Color(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), vx = new THREE.Vector3(), vy = new THREE.Vector3(), OBEN = new THREE.Vector3(0, 1, 0);
 
@@ -50,8 +63,8 @@ export default {
   init(ctx) {
     this.ctx = ctx; ctx.innen = innen; innen.verbinde(ctx); const { renderer, scene, quality: q } = ctx; renderer.toneMapping = THREE.CustomToneMapping; this.q = q;
     this.sunDir = U.sunDir.value; this.lightDir = U.lightDir.value; this.moonDir = new THREE.Vector3(0, 1, 0); this.sunColor = U.sunColor.value; this.fogColor = U.horizonColor.value;
-    this.k = {}; for (const n of NAMEN) this.k[n] = new THREE.Color(); this.w = { ...WETTER.clear }; this.ziel = 'clear'; this.tempo = 1; this.frei = 0; this.naechstes = 240 + Math.random() * 200; this.richt = 1.1; this.boe = 0; this.blitz = 0; this.blitzIn = 5; this.donner = [];
-    const t = ctx.query.has('test'), s = t ? null : ctx.save.get('sky', null); this.hour = s?.hour ?? (t ? 14 : 9.6);
+    this.k = {}; for (const n of NAMEN) this.k[n] = new THREE.Color(); this.w = { ...lage('clear') }; this.ziel = 'clear'; this.snow = edition.winter ? LIEGT : 0; this.tempo = 1; this.frei = 0; this.naechstes = 240 + Math.random() * 200; this.richt = 1.1; this.boe = 0; this.blitz = 0; this.blitzIn = 5; this.donner = [];
+    const t = ctx.query.has('test'), s = t ? null : ctx.save.get('sky', null); this.hour = s?.hour ?? (t ? edition.winter ? 16.5 : 14 : edition.winter ? 16.5 : 9.6);
     bakeDetail(renderer, q ? 512 : 256);
     scene.fog = new THREE.Fog('#c6dae6', 600, 9000); scene.background = null; renderer.setClearColor('#c6dae6', 1);
     this.hemi = new THREE.HemisphereLight('#bfd8f5', '#aea78c', 1); scene.add(this.hemi);
@@ -60,40 +73,43 @@ export default {
     this.wolken = new Wolken(renderer, scene, q); this.regen = new Niederschlag(ctx, q); this.post = new Nachbearbeitung(ctx, this); ctx.render = (real) => this.post.render(real);
     ctx.bus.on('settings', ({ k }) => { if (k === 'quality') { this._schatten(ctx.quality); this.post.neu(); } });
     ctx.bus.on('player:teleport', () => { this.fernIn = 0; this.altNah = null; });
+    ctx.bus.on('edition', () => { this.hStand = null; this.snow = edition.winter ? LIEGT : 0; this._wechsel(edition.winter ? imWinter(this.weather) : this.weather === 'snow' ? 'cloudy' : this.weather, 0); this.setHour(this.hour); });
     this._stand(true); this._licht(0); this._wolken(); this.wolken.update(0, 0, 0); this.std = Math.floor(this.hour);
   },
 
   // --- Bedienung ---
   setHour(h) { const alt = this.hour; this.hour = ((h % 24) + 24) % 24; this.std = Math.floor(this.hour); const d = Math.abs(this.hour - alt); if (this.wolken) { this._stand(true); this._licht(0); if (Math.min(d, 24 - d) > .2) { this._wolken(); this.wolken.sofort(); } this.fernIn = 0; } },
+  /** Sommerstunde -> gleiche Tageszeit im Winter: 5 bis 21.5 Uhr wird 8.4 bis 16.2 Uhr, die Nacht bleibt */
+  tagstunde(h) { return edition.winter && h >= 5 && h <= 21.5 ? 8.4 + (h - 5) / 16.5 * 7.8 : h; },
   /** w: clear | cloudy | rain | fog | storm | snow | auto; sek = Dauer des Übergangs (0 = sofort). Bleibt mindestens zehn Minuten, danach wechselt es wieder von selbst. */
   setWeather(w, sek) {
-    if (w === 'auto') { this.frei = 0; return; } if (!WETTER[w]) return; this.frei = 600; this._wechsel(w, sek ?? (this.ctx?.time.now < 4 ? 0 : 7));
+    if (w === 'auto') { this.frei = 0; return; } if (!WETTER[w]) return; w = imWinter(w); this.frei = 600; this._wechsel(w, sek ?? (this.ctx?.time.now < 4 ? 0 : 7));
   },
   /** Blitz mit Donner, optional an einem Ort */
   flash(x, z) {
-    const { ctx } = this, k = ctx.camera.position, a = Math.random() * 6.283, d = 500 + Math.random() * 1900; x ??= k.x + Math.cos(a) * d; z ??= k.z + Math.sin(a) * d; const dist = Math.hypot(x - k.x, z - k.z);
+    if (edition.winter) return; const { ctx } = this, k = ctx.camera.position, a = Math.random() * 6.283, d = 500 + Math.random() * 1900; x ??= k.x + Math.cos(a) * d; z ??= k.z + Math.sin(a) * d; const dist = Math.hypot(x - k.x, z - k.z);
     this.regen.zuck(x, ctx.world?.height?.(x, z) ?? 0, z, 950, k); this.blitz = 1; this.donner.push({ t: Math.min(5, dist / 343), x, z, dist }); ctx.bus.emit('sky:lightning', { x, z, dist });
   },
   _wechsel(w, sek) {
-    const neu = this.weather !== w; this.weather = w; this.von = { ...this.w }; this.nach = WETTER[w]; this.ueber = 0; this.dauer = Math.max(sek, .001);
-    if (sek <= 0) { Object.assign(this.w, this.nach); this.nach = null; this.wet = this.w.regen > 0 ? 1 : 0; this.snow = this.w.schnee > 0 ? 1 : 0; if (this.wolken) { this._stand(true); this._licht(0); this._wolken(); this.wolken.sofort(); } }
+    const neu = this.weather !== w; this.weather = w; this.von = { ...this.w }; this.nach = lage(w); this.ueber = 0; this.dauer = Math.max(sek, .001);
+    if (sek <= 0) { Object.assign(this.w, this.nach); this.nach = null; this.wet = this.w.regen > 0 ? 1 : 0; this.snow = this.w.schnee > 0 ? 1 : edition.winter ? LIEGT : 0; if (this.wolken) { this._stand(true); this._licht(0); this._wolken(); this.wolken.sofort(); } }
     if (neu) this.ctx?.bus.emit('sky:weather', { weather: w });
   },
 
   // --- Ablauf ---
   update(dt, ctx) {
-    this.hour = (this.hour + dt / 150 * this.speed) % 24; const std = Math.floor(this.hour); if (std !== this.std) { this.std = std; ctx.bus.emit('sky:hour', { hour: std }); }
+    this.hour = (this.hour + dt / 150 * this.speed * (edition.winter && this.speed === 1 && this.hour > 15.8 && this.hour < 20 ? .5 : 1)) % 24; /* der Winterabend darf doppelt so lange dauern */ const std = Math.floor(this.hour); if (std !== this.std) { this.std = std; ctx.bus.emit('sky:hour', { hour: std }); }
     if (!ctx.query.has('test')) { if (this.frei > 0) this.frei -= dt; else if (!ctx.minigames?.active && (this.naechstes -= dt) < 0) this._zufall(); if ((this.merk = (this.merk ?? 0) + dt) > 20) { this.merk = 0; ctx.save.set('sky', { hour: +this.hour.toFixed(2) }); } }
     U.time.value += dt;
     if (this.nach) { this.ueber = Math.min(1, this.ueber + dt / this.dauer); const t = this.ueber * this.ueber * (3 - 2 * this.ueber); for (const k in this.nach) this.w[k] = k === 'dunst' ? Math.exp(mix(Math.log(this.von[k]), Math.log(this.nach[k]), t)) : mix(this.von[k], this.nach[k], t); if (this.ueber >= 1) this.nach = null; }
-    const w = this.w; this.wet += klemm(glatt(.02, .4, w.regen) - this.wet, -dt / 70, dt / 14); this.snow += klemm(glatt(.02, .4, w.schnee) - this.snow, -dt / 40, dt / 30); this.rain = w.regen; this.fog = klemm(Math.log(w.dunst) / Math.log(42));
+    const w = this.w; this.wet += klemm(glatt(.02, .4, w.regen) - this.wet, -dt / 70, dt / 14); this.snow += klemm(Math.max(edition.winter ? LIEGT : 0, glatt(.02, .4, w.schnee)) - this.snow, -dt / 40, dt / 30); this.rain = w.regen; this.fog = klemm(Math.log(w.dunst) / Math.log(42));
     this.richt += dt * .004 * Math.sin(U.time.value * .013); this.boe = .5 + .5 * Math.sin(U.time.value * .37) * Math.sin(U.time.value * .11 + 2); const v = w.wind * (.75 + .5 * this.boe); this.wind.x = Math.cos(this.richt) * v; this.wind.z = -Math.sin(this.richt) * v * .7;
     if (this.weather === 'storm' && w.regen > .8 && (this.blitzIn -= dt) < 0) { this.blitzIn = 4 + Math.random() * 11; this.flash(); }
     for (let i = this.donner.length - 1; i >= 0; i--) { const d = this.donner[i]; if ((d.t -= dt) < 0) { this.donner.splice(i, 1); ctx.audio?.play?.('thunder', { vol: klemm(1.15 - d.dist / 3000, .25, 1), rate: mix(1.1, .75, klemm(d.dist / 2500)) }); if (d.dist < 700) ctx.cam?.shake?.(.25); } }
   },
   _zufall() {
-    const h = this.hour, l = WECHSEL[this.weather] ?? WECHSEL.clear; let s = 0, w = 'clear'; for (const [, g] of l) s += g; s *= Math.random(); for (const [n, g] of l) if ((s -= g) <= 0) { w = n; break; }
-    if (h > 3.5 && h < 6 && Math.random() < .3) w = 'fog'; this.naechstes = (w === 'storm' || w === 'fog' ? 150 : w === 'rain' ? 200 : 300) * (.7 + Math.random() * .8); this._wechsel(w, 45);
+    const h = this.hour, W2 = edition.winter ? WECHSEL_W : WECHSEL, l = W2[this.weather] ?? W2.clear; let s = 0, w = 'clear'; for (const [, g] of l) s += g; s *= Math.random(); for (const [n, g] of l) if ((s -= g) <= 0) { w = n; break; }
+    if ((edition.winter ? h > 6.5 && h < 9 : h > 3.5 && h < 6) && Math.random() < .3) w = 'fog'; this.naechstes = (w === 'storm' || w === 'fog' ? 150 : w === 'rain' ? 200 : 300) * (.7 + Math.random() * .8); this._wechsel(w, 45);
   },
   /** nach allen Bewegungen: Licht, Schatten, Wolken, Regen */
   late(dt, ctx) {
@@ -113,8 +129,8 @@ export default {
 
   // --- Sonnenstand (in kleinen Schritten, damit Schattenkanten nicht flimmern) ---
   _stand(sofort) {
-    if (!sofort && Math.abs(this.hour - (this.hStand ?? -9)) < .009) return; this.hStand = this.hour; const t = (this.hour - MITTAG) * 15 * R;
-    richtung(23.3 * R, t, this.sunDir); richtung(6 * R, t + 188 * R, this.moonDir); this.el = Math.asin(this.sunDir.y) / R + .6; const mond = this.el < -2.6; this.mond = mond;
+    if (!sofort && Math.abs(this.hour - (this.hStand ?? -9)) < .009) return; this.hStand = this.hour; const so = sonne(), t = (this.hour - so.mittag) * 15 * R;
+    richtung(so.dek, t, this.sunDir); richtung(so.mond, t + 188 * R, this.moonDir); this.el = Math.asin(this.sunDir.y) / R + .6; const mond = this.el < -2.6; this.mond = mond;
     this.lichtEcht = (this.lichtEcht ?? new THREE.Vector3()).copy(this.el < -7 ? this.moonDir : this.sunDir); if (this.lichtEcht.y < .02) { this.lichtEcht.y = .02; this.lichtEcht.normalize(); }
     this.lightDir.copy(mond ? this.moonDir : this.sunDir); const min = mond ? .3 : .055; if (this.lightDir.y < min) { const l = Math.hypot(this.lightDir.x, this.lightDir.z), s = Math.sqrt(1 - min * min) / l; this.lightDir.set(this.lightDir.x * s, min, this.lightDir.z * s); }
     this.night = 1 - glatt(-7, 1.5, this.el);
@@ -134,8 +150,8 @@ export default {
     H.hWolkeL.value.copy(k.wolke).lerp(c1.setRGB(hell * 1.5, hell * 1.55, hell * 1.62), g * .7).multiplyScalar(mix(1, .62, g) * dk); H.hWolkeA.value.copy(k.himmel).multiplyScalar(.36).lerp(c1.copy(k.mitte), .45).multiplyScalar(mix(1.05, .86, g) * mix(1, dk, .7));
     H.hA.value.set(glatt(-6, -12, el) * (1 - g), glatt(-1.2, .3, el) * (1 - g), glatt(2, -7, el) * (1 - g) * glatt(-.02, .1, this.moonDir.y), bl * 60); H.hDreh.value = this.hour * 15 * R;
     // geteiltes Feld: Nebel, Nässe, Wolkenschatten
-    const L = this.lightDir, morgen = glatt(3.4, 5.2, this.hour) * (1 - glatt(7, 9.6, this.hour)) * (1 - g), abend = glatt(21, 23, this.hour) + (1 - glatt(2.5, 4, this.hour)), bod = Math.max(morgen * .0065, klemm(abend) * .0035 * (1 - g), w.boden * .01);
-    W.set([L.x, L.y, L.z, 1, k.rand.r, k.rand.g, k.rand.b, 1.5e-4 * w.dunst * (1 + .5 * morgen), k.gegen.r, k.gegen.g, k.gegen.b, mix(5, 2.2, g)]); const nb = lum(k.rand) * 1.02; c1.setRGB(nb, nb * 1.0, nb * 1.03).lerp(k.gegen, .3).multiplyScalar(this.night > .5 ? .8 : 1); W.set([c1.r, c1.g, c1.b, bod, 1.2, .32, 0, lum(this.sunColor)], 12);
+    const L = this.lightDir, wi = edition.winter ? 1 : 0, mo = this.hour - wi * 3.4, morgen = glatt(3.4, 5.2, mo) * (1 - glatt(7, 9.6, mo)) * (1 - g), abend = glatt(21 - wi * 4.5, 23 - wi * 4.5, this.hour) + (1 - glatt(2.5, 4, mo)), bod = Math.max(morgen * .0065, klemm(abend) * .0035 * (1 - g), w.boden * .01);
+    W.set([L.x, L.y, L.z, 1, k.rand.r, k.rand.g, k.rand.b, 1.5e-4 * w.dunst * (1 + .5 * morgen), k.gegen.r, k.gegen.g, k.gegen.b, mix(5, 2.2, g)]); const nb = lum(k.rand) * 1.02; c1.setRGB(nb, nb * 1.0, nb * 1.03).lerp(k.gegen, .3).multiplyScalar(this.night > .5 ? .8 : 1); W.set([c1.r, c1.g, c1.b, bod, 1.2, .32, wi * LIEGT, lum(this.sunColor)], 12); U.winter.value = wi;
     W[20] = this.wet; W[21] = this.snow; W[22] = w.regen; W[23] = U.time.value % 3600; W[24] = w.ws * glatt(3, 14, el); W[25] = this.wolken?.off.x ?? 0; W[26] = this.wolken?.off.y ?? 0; W[27] = klemm(w.cov); W[28] = this.night; W[29] = bl; W[30] = this.wind.x; W[31] = this.wind.z;
     const { fog } = this.ctx.scene; if (fog) { fog.color.copy(k.rand); fog.near = 500 / w.dunst; fog.far = 9500 / w.dunst; } this.ctx.renderer.setClearColor(k.rand, 1);
     U.night.value = this.night; U.wet.value = this.wet; U.snow.value = this.snow; U.rain.value = w.regen; U.wind.value.set(this.wind.x, this.wind.z); U.skyColor.value.copy(k.zen); U.horizonColor.value.copy(k.rand);
@@ -163,7 +179,7 @@ export default {
     let fern = false; if (this.weit) { const n = this.weit * (hoch > 220 ? 2 : hoch > 90 ? 1.4 : 1), vw = n * .55, X = k.x + d.x / f * vw, Z = k.z + d.z / f * vw; this.fernIn -= ctx.time.real; const p = this.fernP ??= new THREE.Vector4(1e9), g = this.fernL ??= new THREE.Vector3(); if (this.fernIn <= 0 || this.fernIn < 3.4 && (Math.hypot(X - p.x, Z - p.z) > n * .16 || p.w !== n || g.angleTo(this.lightDir) > .012)) { p.set(X, 0, Z, n); p.z = Z; g.copy(this.lightDir); this._karte(this.fern, X, boden, Z, n, 1600); this.fern.shadow.needsUpdate = fern = true; this.fernIn = 4; } }
     // nahe Karte: rückt in Schritten weiter, dann wird das Feste neu gezeichnet (nicht im selben Bild wie die ferne Karte); Bewegtes kommt in jedem Bild dazu, auf niedriger Güte in jedem zweiten
     const s = this.sun.shadow, M = this.nahM ??= { x: 1e9, y: 0, z: 0, e: 0, t: 0, L: new THREE.Vector3() }; s.autoUpdate = false; M.t -= ctx.time.real ?? 0;
-    if (!this.altNah || !fern && (this.speicher.aus || M.t <= 0 || Math.abs(x - M.x) + Math.abs(z - M.z) > e * .1 || Math.abs(y - M.y) > 4 || e !== M.e || M.L.distanceToSquared(this.lightDir) > 1e-9)) { this._karte(this.sun, x, y, z, e, 700); M.x = x; M.y = y; M.z = z; M.e = e; M.t = 1.5; M.L.copy(this.lightDir); this.altNah = this.speicher.noetig = true; }
+    if (!this.altNah || !fern && (this.speicher.aus || M.t <= 0 || M.t < 1.2 && ctx.programme?.wartend > 0 || Math.abs(x - M.x) + Math.abs(z - M.z) > e * .1 || Math.abs(y - M.y) > 4 || e !== M.e || M.L.distanceToSquared(this.lightDir) > 1e-9)) { this._karte(this.sun, x, y, z, e, 700); M.x = x; M.y = y; M.z = z; M.e = e; M.t = 1.5; M.L.copy(this.lightDir); this.altNah = this.speicher.noetig = true; }
     if (this.q || frame % 2 === 0 || this.speicher.noetig) s.needsUpdate = true;
   },
 };

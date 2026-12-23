@@ -1,10 +1,11 @@
 // Nachtwächter: 16 Gaslaternen der Altstadt anzünden, bevor es stockfinster ist.
 // Idee: Rennen frisst die Flamme an der Stange, brennende Laternen geben sie zurück. Jede Laterne ist ein Ton der Spieluhr-Melodie, ausgeblasene fehlen hörbar.
 // Entscheidung pro Sekunde: weiter rennen (Flamme!), Gas genau treffen, zurück zur flackernden Laterne, singen gehen oder den Lausbub jagen.
-// Glühwürmchen in den Gassen geben Flamme zurück: Wer ihrer Spur folgt, darf länger rennen. Kurz vor Schluss fegt die große Böe durch die ganze Stadt, nur windfeste Laternen bleiben sicher.
+// Glühwürmchen (im Winter Funken) in den Gassen geben Flamme zurück: Wer ihrer Spur folgt, darf länger rennen. Kurz vor Schluss fegt die große Böe durch die ganze Stadt, nur windfeste Laternen bleiben sicher.
 import * as THREE from 'three';
 import { Funken, BILD } from '../lib/laternen-funken.js';
 import { laterneGeo, lichtteppich, Leihlicht, Lichtstaffel, zuendstange, handlaterne, waechterKleid, kegel, broetchenkorb, feuerkorb, pantoffel, KOPF } from '../lib/laternen-kulisse.js';
+import { edition } from '../../core/edition.js';
 import { klaenge, ht, MELODIE, RUFE } from '../lib/laternen-klang.js';
 
 const DAUER = 120, GRIFF = 3, WEITE_FEUER = 3.6, GEHEN = 5.2, RENNEN = 8.6, KETTE_T = 10, STURM_AB = 33, STURM_LOS = 22;
@@ -19,7 +20,7 @@ const BOEEN = [{ wo: 'auf dem Markt', w: [5, 4, 3, 2, 1, 0] }, { wo: 'hinterm Ra
 /** Weg der großen Böe: einmal an allen Laternen vorbei */
 const ORKAN = [6, 5, 4, 3, 2, 1, 0, 9, 8, 7, 23, 15, 22, 21, 20, 19, 18, 17, 16, 10, 11, 12, 13];
 const VERSTECKE = [[-56, -34], [8, -46.6], [54.5, -22], [68, -33.5], [104, -1], [125.5, -26], [98, -58], [-34, 27], [72, 5], [66, -62]];
-const ECKEN = [{ x: 24, z: 13, wo: 'am Markt' }, { x: 112, z: -66, wo: 'an der Jüdenstraße' }, { x: -42, z: -38, wo: 'am Rathaus' }], ECK_T = [24, 55, 85];
+const ECKEN = [{ x: 24, z: 13, wo: 'am Markt' }, { x: 107, z: -75, wo: 'in der Jüdenstraße' }, { x: -42, z: -38, wo: 'am Rathaus' }], ECK_T = [24, 55, 85];
 const SPRUCH = {
   baecker: ['Psst! Die sind … für die Tauben.', 'Schwarzbäcker? Ich? Das ist Mehl!', 'Ich gehe nur mit dem Brot Gassi.', 'Der Teig kann auch nicht schlafen.'],
   paar: ['Wir … zählen Pflastersteine.', 'Licht aus! Also … an. Ach, egal.', 'Meine Mutter weiß davon nichts!', 'Wir üben nur für die Hochzeit.'],
@@ -48,7 +49,7 @@ const CSS = `<style>
 @keyframes lwz{50%{margin-left:3px;border-color:#ff6a3c}}
 .lw .hi{position:absolute;left:50%;bottom:100px;transform:translateX(-50%);font-size:17px;font-weight:600;padding:7px 15px;border-radius:10px;background:#120e0ab8;white-space:nowrap;transition:opacity .15s}
 .lw .hi kbd{font:700 14px/1 inherit;background:#ffeccb;color:#2b1d0e;border-radius:6px;padding:4px 8px;margin:0 3px;text-shadow:none;display:inline-block}
-.lw .ke{position:absolute;left:50%;top:84px;transform:translateX(-50%);text-align:center;opacity:0;transition:opacity .25s}.lw .ke b{font-size:30px;font-weight:800;color:#ffd27a;display:inline-block}.lw .ke span{font-size:13px;display:block;letter-spacing:.06em}.lw .ke u{display:block;height:4px;width:130px;margin:5px auto 0;background:#ffd27a;border-radius:3px;transform-origin:50%}
+.lw .ke{position:absolute;left:calc(50% + 272px);bottom:32px;transform:translateX(-50%);text-align:center;opacity:0;transition:opacity .25s}@media (max-width:1150px){.lw .ke{left:50%;bottom:148px}}.lw .ke b{font-size:30px;font-weight:800;color:#ffd27a;display:inline-block}.lw .ke span{font-size:13px;display:block;letter-spacing:.06em}.lw .ke u{display:block;height:4px;width:130px;margin:5px auto 0;background:#ffd27a;border-radius:3px;transform-origin:50%}
 .lw canvas{position:absolute;right:20px;bottom:22px;width:264px;height:170px;border-radius:12px;box-shadow:0 4px 18px #000a,0 0 0 2px #7a5a2c,0 0 0 5px #2b1d0e}
 .lw .ri{position:absolute;left:0;top:0;width:76px;height:76px;margin:-38px;border-radius:50%;opacity:0;--p:0;background:conic-gradient(#ffcf6b calc(var(--p)*1turn),#0009 0);-webkit-mask:radial-gradient(circle,#0000 25px,#000 26px 37px,#0000 38px);mask:radial-gradient(circle,#0000 25px,#000 26px 37px,#0000 38px)}
 .lw .rg{position:absolute;left:0;top:0;width:76px;height:76px;margin:-38px;opacity:0}.lw .rg svg{width:100%;height:100%;overflow:visible}
@@ -59,19 +60,19 @@ const CSS = `<style>
 .lw .so em{position:absolute;left:22%;top:50%;width:62px;height:62px;margin:-31px;border-radius:50%;border:4px solid #ffcf6b;box-shadow:0 0 18px #ff9a3c99,inset 0 0 14px #ff9a3c66}.lw .so em.ja{background:#ffcf6b88}.lw .so em.ne{border-color:#ff5a4a}
 .lw .so p{position:absolute;top:50%;left:0;margin:-24px 0 0 -24px;width:48px;height:48px;border-radius:50%;background:#c39a45;color:#21160a;text-shadow:none;font-weight:800;font-size:16px;display:grid;place-items:center;box-shadow:0 0 0 3px #21160a,0 0 0 5px #ffcf6b}.lw .so p.ok{background:#fff3c4;box-shadow:0 0 22px #ffcf6b}.lw .so p.nö{background:#6b3b36;color:#e9b3a9}
 .lw .so h4{position:absolute;right:26px;top:8px;margin:0;font-size:13px;font-weight:600;opacity:.8}
-.em-finger .lw canvas{right:auto;bottom:auto;left:14px;top:12px;width:176px;height:113px}.em-finger .lw .fl{bottom:14px;left:46%;padding:5px 12px 5px 8px;gap:8px}.em-finger .lw .fl b{width:130px}.em-finger .lw .hi{bottom:66px;left:46%;font-size:14px;padding:6px 11px}.em-finger .lw .ke{top:74px}.em-finger .lw .so{bottom:auto;top:128px;height:92px}
+.em-finger .lw canvas{right:auto;bottom:auto;left:14px;top:12px;width:176px;height:113px}.em-finger .lw .fl{bottom:14px;left:46%;padding:5px 12px 5px 8px;gap:8px}.em-finger .lw .fl b{width:130px}.em-finger .lw .hi{bottom:66px;left:46%;font-size:14px;padding:6px 11px}.em-finger .lw .ke{left:250px;top:60px;bottom:auto}.em-finger .lw .so{bottom:auto;top:128px;height:92px}
 </style>`;
 
 export default {
   id: 'laternen', cat: 'stadt', name: { de: 'Der Nachtwächter' },
-  desc: { de: 'Stromausfall in der Altstadt. Nur die alten Gaslaternen gehen noch, und nur, wenn du sie anzündest. Sechzehn Laternen, eine Flamme am Stock und ein Lausbub mit sehr guter Lunge.' },
-  how: [{ keys: 'WASD + Maus', de: 'Laufen und umsehen' }, { keys: 'Shift', de: 'Rennen. Der Fahrtwind frisst deine Flamme, Glühwürmchen füttern sie' }, { keys: 'F / Leertaste', de: 'An der Laterne halten, im goldenen Bereich loslassen. Eine ganze Gasse ist windfest' }, { keys: 'Leertaste', de: 'An Glockenecken im Takt die Stunde singen: Singen schützt vor Wind' }, { keys: 'Lichtkegel', de: 'Bäcker, Liebespaare und den Lausbub anleuchten' }],
+  get desc() { return { de: edition.winter ? 'Stromausfall in der Altstadt. Der Weihnachtsschmuck hängt am Notstrom, man hat Prioritäten. Den Rest zündest du an: sechzehn Gaslaternen, eine Flamme am Stock und ein Lausbub mit sehr guter Lunge.' : 'Stromausfall in der Altstadt. Nur die alten Gaslaternen gehen noch, und nur, wenn du sie anzündest. Sechzehn Laternen, eine Flamme am Stock und ein Lausbub mit sehr guter Lunge.' }; },
+  get how() { return [{ keys: 'WASD + Maus', de: 'Laufen und umsehen' }, { keys: 'Shift', de: `Rennen. Der Fahrtwind frisst deine Flamme, ${edition.winter ? 'Funken' : 'Glühwürmchen'} füttern sie` }, { keys: 'F / Leertaste', de: 'An der Laterne halten, im goldenen Bereich loslassen. Eine ganze Gasse ist windfest' }, { keys: 'Leertaste', de: 'An Glockenecken im Takt die Stunde singen: Singen schützt vor Wind' }, { keys: 'Lichtkegel', de: 'Bäcker, Liebespaare und den Lausbub anleuchten' }]; },
   place: { x: 31, z: 9, heading: Math.PI / 2 }, radius: 3, hour: 21.15, weather: 'clear', countdown: true,
-  score: { unit: { de: 'Punkte' }, better: 'high', medals: [5000, 8700, 11000] },
+  score: { unit: { de: 'Punkte' }, better: 'high', medals: [2400, 10000, 13500] },
 
   async load(g) {
     const { ctx } = g, w = g.world; klaenge(ctx); await w.loadAround(30, -25, 260);
-    const s = g.s = { phase: 'spiel', flamme: 1, kette: 0, ketteT: 0, takt: 0, schritt: 0, punkte: 0, sauber: 0, sang: 0, ertappt: 0, erwischt: 0, zeit: 0, pops: [], blasen: [], stufe: 0, halt: 0, halteLampe: null, stumm: 0, broetchen: 0, boe: null, boeT: 17, eck: null, eckI: 0, sing: null, hinweisT: 0, tuck: 0, tipp: {} };
+    const wi = edition.winter, s = g.s = { winter: wi, phase: 'spiel', flamme: 1, kette: 0, ketteT: 0, takt: 0, schritt: 0, punkte: 0, sauber: 0, sang: 0, ertappt: 0, erwischt: 0, zeit: 0, pops: [], blasen: [], stufe: 0, halt: 0, halteLampe: null, stumm: 0, broetchen: 0, boe: null, boeT: 17, eck: null, eckI: 0, sing: null, hinweisT: 0, tuck: 0, tipp: {} };
     // --- Laternen ---
     s.lampen = LAMPEN.map(([x, z, gasse], i) => { const c = w.collideCircle(x, z, .45, w.height(x, z) + .1); x = c.x; z = c.z; return { i, x, z, y: w.height(x, z), gasse, an: false, hell: 0, sturm: false, flacker: 0, echt: 0, je: false, puls: 0 }; });
     s.gassen = GASSEN.map((name, i) => ({ name, i, fertig: false, l: s.lampen.filter((l) => l.gasse === i) }));
@@ -84,7 +85,7 @@ export default {
     s.f = new Funken(900); g.add(s.f.object3d); s.f2 = new Funken(160, 30); s.f2.mat.depthTest = false; g.add(s.f2.object3d);
     for (const l of s.lampen) { l.schein = s.f.dauer({ x: l.x, y: l.y + KOPF, z: l.z, s: 5, a: 0, c: '#ff9a45' }); l.kern = s.f.dauer({ x: l.x, y: l.y + KOPF - .02, z: l.z, s: .5, a: 0, c: '#fff0c0', bild: BILD.glut }); l.punkt = s.f2.dauer({ x: l.x, y: l.y + 4.9, z: l.z, s: .5, a: 0, add: .4, c: '#9cc8e8', bild: BILD.tropfen }); l.motte = Math.random() * 9; }
     // --- Glühwürmchen: eine lockere Spur durch jede Gasse ---
-    s.glueh = []; for (const [a, b] of KANTEN) { const A = N[a], B = N[b], L = hyp(B[0] - A[0], B[1] - A[1]), n = Math.max(1, Math.round(L / 11)); for (let i = 0; i < n; i++) { const t = (i + .5) / n, q = Math.sin(i * 2.1 + a) * .9, X = A[0] + (B[0] - A[0]) * t - (B[1] - A[1]) / L * q, Z = A[1] + (B[1] - A[1]) * t + (B[0] - A[0]) / L * q, c = w.collideCircle(X, Z, .5, w.height(X, Z) + .1); if (hyp(c.x - X, c.z - Z) > 2.5) continue; const y = w.height(c.x, c.z) + 1.15; s.glueh.push({ x: c.x, z: c.z, y, weg: 0, ph: Math.random() * 9, hof: s.f.dauer({ x: c.x, y, z: c.z, s: 1.1, a: 0, c: '#b6ff4a' }), kern: s.f.dauer({ x: c.x, y, z: c.z, s: .2, a: 0, c: '#f2ffc0', bild: BILD.glut }) }); } }
+    s.glueh = []; for (const [a, b] of KANTEN) { const A = N[a], B = N[b], L = hyp(B[0] - A[0], B[1] - A[1]), n = Math.max(1, Math.round(L / 11)); for (let i = 0; i < n; i++) { const t = (i + .5) / n, q = Math.sin(i * 2.1 + a) * .9, X = A[0] + (B[0] - A[0]) * t - (B[1] - A[1]) / L * q, Z = A[1] + (B[1] - A[1]) * t + (B[0] - A[0]) / L * q, c = w.collideCircle(X, Z, .5, w.height(X, Z) + .1); if (hyp(c.x - X, c.z - Z) > 2.5) continue; const y = w.height(c.x, c.z) + 1.15; s.glueh.push({ x: c.x, z: c.z, y, weg: 0, ph: Math.random() * 9, hof: s.f.dauer({ x: c.x, y, z: c.z, s: 1.1, a: 0, c: wi ? '#ffb347' : '#b6ff4a' }), kern: s.f.dauer({ x: c.x, y, z: c.z, s: wi ? .3 : .2, a: 0, c: wi ? '#ffe9b0' : '#f2ffc0', bild: wi ? BILD.stern : BILD.glut }) }); } }
     // --- Kleine Bäume direkt an einer Laterne räumen (sonst steht die Kamera im Laub), am Ende kommen sie zurück ---
     s.gruen = []; const veg = ctx.vegetation; if (veg?.each && veg.clear) try { const l = new Map(); for (const q of s.lampen) veg.each(q.x, q.z, 7, (i) => { const b = veg.info(i); if (b.h < 9) l.set(i, b); }); for (const b of l.values()) s.gruen.push(veg.clear(b.x, b.z, .3)); } catch (e) { console.warn('[laternen] Bäume', e); }
     // --- Feuerkorb am Start ---
@@ -105,8 +106,10 @@ export default {
     const d = s.d = g.html(CSS + `<div class="lw"><div class="ke"><span></span><b></b><u></u></div><div class="hi"></div><div class="fl"><i></i><b><u></u></b><s></s></div><canvas width="528" height="340"></canvas><div class="ri"></div><div class="rg"><svg viewBox="0 0 76 76"><circle cx="38" cy="38" r="31.5" fill="none" stroke="#fff3c4" stroke-width="13" stroke-dasharray="${(2 * Math.PI * 31.5 * .27).toFixed(1)} 999" transform="rotate(${(.6 * 360 - 90).toFixed(1)} 38 38)" opacity=".85"/></svg></div><div class="so"><h4></h4><em></em></div></div>`), q = (k) => d.querySelector('.lw ' + k); s.ui = { wurzel: d.querySelector('.lw'), ke: q('.ke'), hi: q('.hi'), fl: q('.fl'), cv: q('canvas'), ri: q('.ri'), rg: q('.rg'), so: q('.so'), ziel: q('.so em') }; s.ui.keT = s.ui.ke.querySelector('span'); s.ui.keB = s.ui.ke.querySelector('b'); s.ui.keU = s.ui.ke.querySelector('u'); s.ui.flU = s.ui.fl.querySelector('u'); s.ui.flS = s.ui.fl.querySelector('s'); s.ui.flI = s.ui.fl.querySelector('i'); s.ui.x = s.ui.cv.getContext('2d'); this.karteGrund(s);
     // --- Stromausfall: elektrische Laternen und Fensterlicht der Stadt bleiben aus, solange das Spiel läuft ---
     try { s.wahr = ctx.landmarks?.night?.value != null ? ctx.landmarks.night : null; s.moebel = (await import('../../world/furniture-kit.js')).U; } catch { /* ohne Möbel */ } try { s.haus = (await import('../../world/buildings-shader.js')).U; } catch { /* ohne Häuser */ } const li = ctx.furniture?.licht; if (li?.frame) { const alt = li.frame; li.frame = (a, b, c, d) => alt.call(li, a, b, c, d, 0); s.stromAn = () => { delete li.frame; }; }
+    // Kirche und Rathaus hängen am selben Netz: ihr Flutlicht kommt erst mit den Laternen zurück
+    const LM = ctx.landmarks, himmel = Object.create(ctx.sky, { night: { get: () => (ctx.sky.night ?? 0) * s.strom } }), trueb = Object.create(ctx, { sky: { value: himmel } }), um = new Map(); s.strom = .05; s.verdunkle = () => { for (const e of LM?.list ?? []) { const q = e.result; if (e.built && q?.update && !um.has(q) && hyp(e.x - 34, e.z + 25) < 420) { const f = q.update; um.set(q, f); q.update = (dt, c, d) => f.call(q, dt, trueb, d); } } }; s.verdunkle(); s.hellMachen = () => { for (const [q, f] of um) if (q.update) q.update = f; };
     // --- Umgebung ruhig stellen ---
-    ctx.player.setVisible?.(false); s.dichte = ctx.peds?.faktor ?? ctx.peds?.density; ctx.peds?.setDensity?.(0); ctx.audio.music?.('aus'); /* die Laternen selbst sind die Musik */ s.wind = g.loop('wind', { vol: .12 }); g.loop('crickets', { vol: .14 });
+    ctx.player.setVisible?.(false); s.dichte = ctx.peds?.faktor ?? ctx.peds?.density; ctx.peds?.setDensity?.(0); ctx.audio.music?.('aus'); /* die Laternen selbst sind die Musik */ s.wind = g.loop('wind', { vol: .12 }); if (!wi) g.loop('crickets', { vol: .14 });
     g.listen(ctx.canvas, 'mousedown', () => { if (g.running && !ctx.input.locked) ctx.input.lock(); });
     s.cam = { yaw: p.h, pitch: .2, d: 6, mausT: 9, pos: new THREE.Vector3(), blick: new THREE.Vector3(), fov: 62, neu: true }; this.setze(g, 0); g.camera((c, dt) => this.kamera(g, c, dt)); this.anzeigen(g, .016); this.licht(g, .016);
   },
@@ -115,7 +118,7 @@ export default {
 
   update(g, dt) {
     const { s } = g; for (let r = Math.min(dt, .25); r > 1e-5; r -= 1 / 45) this.takt(g, Math.min(r, 1 / 45)); this.anzeigen(g, dt); this.licht(g, dt);
-    if ((s.himmel = (s.himmel ?? 0) - dt) <= 0) { s.himmel = .25; const k = klemm(s.zeit / DAUER); g.ctx.sky.setHour(21.15 + 1.6 * Math.pow(k, .8)); }
+    if ((s.himmel = (s.himmel ?? 0) - dt) <= 0) { s.himmel = .25; s.verdunkle?.(); const k = klemm(s.zeit / DAUER); g.ctx.sky.setHour(21.15 + 1.6 * Math.pow(k, .8)); }
   },
 
   takt(g, dt) {
@@ -190,8 +193,8 @@ export default {
   gluehTakt(g, dt) {
     const { s } = g, p = s.p, z = s.zeit, nacht = .3 + .7 * klemm(z / 45); s.gluehK = Math.max(0, (s.gluehK ?? 0) - dt); if (!s.gluehK) s.gluehF = 0;
     for (const q of s.glueh) { if (q.weg > 0) { q.weg -= dt; q.hof.a = q.kern.a = 0; continue; } const d = hyp(q.x - p.x, q.z - p.z), a = (.62 + .38 * Math.sin(z * 2.3 + q.ph)) * nacht * klemm((75 - d) / 25), zug = klemm((3.2 - d) / 2) * .5; q.hof.x = q.kern.x = q.x + Math.sin(z * .9 + q.ph) * .3 + (p.x - q.x) * zug; q.hof.z = q.kern.z = q.z + Math.cos(z * .7 + q.ph * 2) * .3 + (p.z - q.z) * zug; q.hof.y = q.kern.y = q.y + Math.sin(z * 1.4 + q.ph) * .22; q.hof.a = a * .38; q.kern.a = Math.min(1, a * 1.3);
-      if (d < 1.7 && !s.sing) { q.weg = 24; q.hof.a = q.kern.a = 0; s.gluehN = (s.gluehN ?? 0) + 1; s.gluehF++; s.gluehK = 3.2; if (s.flamme > 0) s.flamme = Math.min(1, s.flamme + .075); if (s.kette) s.ketteT = Math.min(KETTE_T, s.ketteT + 1.2); g.score(10); s.punkte += 10; g.sound('laternenton', { ton: ht([0, 2, 4, 7, 9][(s.gluehF - 1) % 5] + 12 * Math.min(1, Math.floor((s.gluehF - 1) / 5))), vol: .45 }); s.f.schwall(7, { x: q.hof.x, y: q.hof.y, z: q.hof.z, vx: p.vx * .6, vz: p.vz * .6, s: .09, a: 1, c: ['#d8ff6a', '#f2ffc0'], bild: BILD.funke, k: 1.5, t: .7 }, 1.2, 1.4);
-        if (!s.tipp.glueh) { s.tipp.glueh = 1; this.meld(g, 'Glühwürmchen! Sie füttern deine Flamme.', '#d8ff9a'); } if (s.gluehN % 12 === 0) { s.flamme = 1; this.punkte(g, 100, p, 'Laterne voller Glühwürmchen!', true); g.sound('success', { vol: .5 }); } } }
+      if (d < 1.7 && !s.sing) { q.weg = 24; q.hof.a = q.kern.a = 0; s.gluehN = (s.gluehN ?? 0) + 1; s.gluehF++; s.gluehK = 3.2; if (s.flamme > 0) s.flamme = Math.min(1, s.flamme + .075); if (s.kette) s.ketteT = Math.min(KETTE_T, s.ketteT + 1.2); g.score(10); s.punkte += 10; g.sound('laternenton', { ton: ht([0, 2, 4, 7, 9][(s.gluehF - 1) % 5] + 12 * Math.min(1, Math.floor((s.gluehF - 1) / 5))), vol: .45 }); s.f.schwall(7, { x: q.hof.x, y: q.hof.y, z: q.hof.z, vx: p.vx * .6, vz: p.vz * .6, s: .09, a: 1, c: s.winter ? ['#ffb347', '#ffe9b0'] : ['#d8ff6a', '#f2ffc0'], bild: BILD.funke, k: 1.5, t: .7 }, 1.2, 1.4);
+        if (!s.tipp.glueh) { s.tipp.glueh = 1; this.meld(g, s.winter ? 'Funken aus dem Feuerkorb! Sie füttern deine Flamme.' : 'Glühwürmchen! Sie füttern deine Flamme.', s.winter ? '#ffdf9a' : '#d8ff9a'); } if (s.gluehN % 12 === 0) { s.flamme = 1; this.punkte(g, 100, p, s.winter ? 'Zwölf Funken gesammelt!' : 'Zwölf Glühwürmchen gesammelt!', true); g.sound('success', { vol: .5 }); } } }
   },
   /** Marke an der nächsten sinnvollen Laterne: erst retten, dann Feuer holen, dann zünden. Angefangene Gassen gehen vor */
   zielTakt(g, dt) {
@@ -199,7 +202,7 @@ export default {
     const fl = s.lampen.filter((l) => l.an && l.flacker > 0 && d(l) < 4 + l.flacker * 7).sort((a, b) => d(a) - d(b))[0];
     if (fl && s.flamme > 0) { z = fl; art = 'rett'; } else if (s.flamme <= 0) { z = [s.korb, ...s.lampen.filter((l) => l.an)].sort((a, b) => d(a) - d(b))[0]; art = 'feuer'; }
     else { const w = (l) => d(l) - (s.gassen[l.gasse].l.some((q) => q.an) ? 14 : 0) - (l === s.ziel ? 6 : 0); z = s.lampen.filter((l) => !l.an).sort((a, b) => w(a) - w(b))[0]; art = 'zuend'; }
-    if (s.sing) z = null; const k = z ? art + (z.i ?? 'k') : ''; s.ziel = z; if (k === s.zielK) return; s.zielK = k;
+    s.ziel = z; if (s.sing || z && d(z) < 4.2) z = null; const k = z ? art + (z.i ?? 'k') : ''; if (k === s.zielK) return; s.zielK = k;
     g.marker('ziel', z ? { x: z.x, y: z.y + (art === 'feuer' && z === s.korb ? 2.2 : 5.1), z: z.z, label: { de: { rett: 'Flackert!', feuer: 'Feuer holen', zuend: 'Gaslaterne' }[art] }, color: { rett: '#e4531c', feuer: '#e08a1e', zuend: '#3f7fa8' }[art], icon: 'sonne' } : null);
   },
 
@@ -216,7 +219,7 @@ export default {
     if (b.warn > 0) { b.warn -= dt; if (Math.random() < dt * 14) s.f.neu({ x: b.x + (Math.random() - .5) * 6, y: y + .3, z: b.z + (Math.random() - .5) * 6, vy: 1, s: .16, a: .8, add: 0, c: pick(['#a86a2c', '#8c7a35']), bild: BILD.blatt, wirbel: 2.5, dreh: 5, t: 1.4 }); return; }
     if (!n) { s.boe = null; s.boeTon?.stop?.(); s.boeT = Math.max(7.5, 14 - s.zeit * .055) + Math.random() * 3; return; }
     const dx = n[0] - b.x, dz = n[1] - b.z, d = hyp(dx, dz), v = b.v ?? 11.5, st = Math.min(d, v * dt); b.dx = dx / (d || 1); b.dz = dz / (d || 1); b.x += b.dx * st; b.z += b.dz * st; if (d - st < .05) b.k++; s.boeTon?.setPos?.({ x: b.x, y: y + 2, z: b.z });
-    for (let i = 0; i < (b.gross ? 7 : 3); i++) if (Math.random() < dt * 34) { const q = (Math.random() - .5) * 9, r = Math.random(); s.f.neu({ x: b.x - b.dz * q, y: y + .3 + Math.random() * 4.2, z: b.z + b.dx * q, vx: b.dx * (10 + r * 4), vz: b.dz * (10 + r * 4), vy: (Math.random() - .4) * 1.6, wirbel: 2, s: r < .5 ? .22 : .5, a: r < .5 ? .85 : .16, add: r < .5 ? 0 : .5, c: r < .5 ? pick(['#a86a2c', '#8c7a35', '#6d5a2a']) : '#cfe2f0', bild: r < .5 ? BILD.blatt : BILD.rauch, dreh: 9, t: 1 }); }
+    for (let i = 0; i < (b.gross ? 7 : 3); i++) if (Math.random() < dt * 34) { const q = (Math.random() - .5) * 9, r = Math.random(); s.f.neu({ x: b.x - b.dz * q, y: y + .3 + Math.random() * 4.2, z: b.z + b.dx * q, vx: b.dx * (10 + r * 4), vz: b.dz * (10 + r * 4), vy: (Math.random() - .4) * 1.6, wirbel: 2, s: r < .5 ? .22 : .5, a: r < .5 ? .85 : .16, add: r < .5 ? 0 : .5, c: r < .5 ? pick(s.winter ? ['#ffffff', '#e3edf5', '#cfdde8'] : ['#a86a2c', '#8c7a35', '#6d5a2a']) : '#cfe2f0', bild: r < .5 ? s.winter ? BILD.funke : BILD.blatt : BILD.rauch, dreh: 9, t: 1 }); }
     for (const l of s.lampen) if (l.an && !b.an.has(l) && hyp(l.x - b.x, l.z - b.z) < 10.5) { b.an.add(l); if (l.sicher || s.schutz > 0 && l.schutz) { this.pop(g, l.x, l.y + 4.4, l.z, 'Hält!', '#ffe9a6', 18); continue; } if (l.sturm) { l.sturm = false; this.pop(g, l.x, l.y + 4.4, l.z, 'Hält stand!', '#ffe9a6', 18); l.puls = .8; } else { l.flacker = b.gross ? 6 : 7; g.sound('laternenton', { ton: ht(MELODIE[l.i] - 12), vol: .4, pos: { x: l.x, y: l.y + 3, z: l.z } }); } }
     const p = s.p; if (!b.ich && hyp(p.x - b.x, p.z - b.z) < 5) { b.ich = true; g.sound('whoosh', { vol: .7 }); s.wackel = .2; if (s.flamme > 0 && !this.feuerNah(s, p.x, p.z)) { s.flamme = Math.max(.001, s.flamme - .35); this.pop(g, p.x, p.y + 2.6, p.z, 'Huiii!', '#a9d3ee'); } }
   },
@@ -278,7 +281,7 @@ export default {
   },
   singStart(g) {
     const { s } = g, e = s.eck, r = e.ruf, sg = s.sing = { t: -1.25, noten: r.text.map(([text, v, h, b, d]) => ({ text, v, f: 196 * ht(h), t: b * r.schlag, d: d * r.schlag * .92, an: 0, el: null })), schlag: r.schlag, treffer: 0, i: 0, zug: 0 }; g.marker('ecke', null); sg.ende = sg.noten.at(-1).t + sg.noten.at(-1).d + .25; s.p.vx = s.p.vz = 0;
-    s.ui.so.querySelectorAll('p').forEach((q) => q.remove()); for (const n of sg.noten) { n.el = document.createElement('p'); n.el.textContent = n.text; s.ui.so.append(n.el); } s.ui.so.querySelector('h4').textContent = `${r.titel}: Leertaste oder F im Takt`; s.ui.so.style.opacity = 1; s.p.fig.play?.('talk'); s.pose = 'talk'; g.sound('horn', { vol: .25, rate: .7 });
+    s.ui.so.querySelectorAll('p').forEach((q) => q.remove()); for (const n of sg.noten) { n.el = document.createElement('p'); n.el.textContent = n.text; n.el.style.opacity = 0; s.ui.so.append(n.el); } s.ui.so.querySelector('h4').textContent = `${r.titel}: Leertaste oder F im Takt`; s.ui.so.style.opacity = 1; s.p.fig.play?.('talk'); s.pose = 'talk'; g.sound('horn', { vol: .25, rate: .7 });
     // Kamera: freie Seite suchen, von schräg vorn
     let best = 0, m = -1; for (const a of [.5, -.5, 1.1, -1.1, 2, -2, Math.PI]) { const o = new THREE.Vector3(s.p.x, s.p.y + 1.5, s.p.z), h = s.p.h + a, d = new THREE.Vector3(-Math.sin(h), .05, -Math.cos(h)).normalize(), t = g.world.raycast(o, d, 7)?.dist ?? 7; const q = Math.min(7, t) - Math.abs(a) * .4; if (q > m) { m = q; best = a; } } sg.cam = { h: s.p.h + best, d: Math.max(2.4, Math.min(5.2, m)) };
   },
@@ -309,7 +312,7 @@ export default {
 
   // --- Kamera ---
   /** je mehr Laternen brennen, desto mehr Fenster trauen sich */
-  dunkel(s, nacht) { const an = s.lampen.reduce((a, l) => a + l.hell, 0) / 16; if (s.moebel?.uNight) s.moebel.uNight.value = 0; if (s.haus?.uLit) s.haus.uLit.value = .03 + .42 * an; if (s.haus?.uShop) s.haus.uShop.value *= .12 + .5 * an; if (s.wahr) s.wahr.value = nacht * (.08 + .6 * an); },
+  dunkel(s, nacht) { const an = s.lampen.reduce((a, l) => a + l.hell, 0) / 16; if (s.moebel?.uNight) s.moebel.uNight.value = 0; if (s.haus?.uLit) s.haus.uLit.value = .03 + .42 * an; if (s.haus?.uShop) s.haus.uShop.value *= .12 + .5 * an; s.strom = s.f0?.alle ? 1 : .05 + .6 * an; if (s.wahr) s.wahr.value = nacht * s.strom; },
   kamera(g, c, dt) {
     this.dunkel(g.s, g.ctx.sky.night ?? 0); for (const q of g.s.leih) q.halte(); const { s } = g, k = s.cam, p = s.p, inp = g.input, V = s.k1 ??= new THREE.Vector3(), L = s.k2 ??= new THREE.Vector3(), se = g.ctx.settings; if (g.ctx.paused) dt = 0; s.wackel = Math.max(0, (s.wackel ?? 0) - dt * .9);
     if (s.phase === 'finale') { const f = s.f0, e = klemm(f.t / 2.2), q = e * e * (3 - 2 * e), a = f.t * .05; V.set(34 + Math.sin(a) * 50, p.y + 92, 92 - f.t * 3); L.set(34, p.y - 6, -22); if (!f.von) f.von = [k.pos.clone(), k.blick.clone()]; k.p2 ??= new THREE.Vector3(); c.position.lerpVectors(f.von[0], V, q); c.lookAt(k.p2.lerpVectors(f.von[1], L, Math.min(1, q * 1.3))); this.fov(c, 62); return; }
@@ -352,7 +355,7 @@ export default {
   schirm(g, x, y, z) { const c = g.ctx.camera, v = (g.s.k8 ??= new THREE.Vector3()).set(x, y, z).project(c); return v.z > 1 ? null : { x: (v.x * .5 + .5) * innerWidth, y: (.5 - v.y * .5) * innerHeight }; },
   anzeigen(g, dt) {
     const { s } = g, u = s.ui, p = s.p, inp = g.input;
-    const da = [], oben = s.bannerT ? 300 : s.phase === 'finale' ? 90 : 172; for (const q of s.pops) { q.t += dt; const r = this.schirm(g, q.x, q.y + q.t * .9, q.z), e = q.t; if (!r || e > 1.5) q.el.style.opacity = 0; else { if (s.phase !== 'finale') { r.y = klemm(r.y, oben, innerHeight - 150); for (const o of da) if (Math.abs(o.y - r.y) < 27 && Math.abs(o.x - r.x) < 190) r.y = o.y + 28; da.push(r); } q.el.style.opacity = Math.min(1, (1.5 - e) * 2.5); q.el.style.transform = `translate(${r.x.toFixed(1)}px,${r.y.toFixed(1)}px) translate(-50%,-50%) scale(${(e < .12 ? .5 + e * 6 : 1 + Math.max(0, .22 - (e - .12)) * .9).toFixed(3)})`; } } if (s.pops[0]?.t > 1.5) s.pops.shift().el.remove();
+    const da = [], oben = s.bannerT ? 300 : 112; for (const q of s.pops) { q.t += dt; const r = this.schirm(g, q.x, q.y + q.t * .9, q.z), e = q.t; if (!r || e > 1.5) q.el.style.opacity = 0; else { if (s.phase !== 'finale') { r.y = klemm(r.y, oben, innerHeight - 150); for (const o of da) if (Math.abs(o.y - r.y) < 27 && Math.abs(o.x - r.x) < 190) r.y = o.y + 28; da.push(r); } q.el.style.opacity = Math.min(1, (1.5 - e) * 2.5); q.el.style.transform = `translate(${r.x.toFixed(1)}px,${r.y.toFixed(1)}px) translate(-50%,-50%) scale(${(e < .12 ? .5 + e * 6 : 1 + Math.max(0, .22 - (e - .12)) * .9).toFixed(3)})`; } } if (s.pops[0]?.t > 1.5) s.pops.shift().el.remove();
     for (const b of s.blasen) { b.t -= dt; const o = b.o.position, r = this.schirm(g, o.x, o.y + b.hoch, o.z); b.el.style.opacity = r && b.t > 0 ? Math.min(1, b.t * 5) : 0; if (r) b.el.style.transform = `translate(${klemm(r.x, 130, innerWidth - 130).toFixed(1)}px,${klemm(r.y, 150, innerHeight - 130).toFixed(1)}px)`; } s.blasen = s.blasen.filter((b) => b.t > 0 || (b.el.remove(), false));
     const fl = s.flamme; u.flU.style.transform = `scaleX(${fl.toFixed(3)})`; u.flI.style.setProperty('--g', (fl > 0 ? .35 + fl * .65 + Math.sin(s.zeit * 14) * .04 : 0).toFixed(3)); u.fl.className = 'fl' + (fl <= 0 ? ' aus' : fl < .25 ? ' warn' : ''); const st = s.broetchen > 0 ? `Brötchen ${Math.ceil(s.broetchen)}` : fl <= 0 ? 'Aus!' : p.renn ? 'Fahrtwind' : 'Flamme'; if (st !== s.flT) u.flS.textContent = s.flT = st;
     s.bannerT = Math.max(0, (s.bannerT ?? 0) - dt); const ke = s.kette >= 2 && s.phase === 'spiel' && !s.bannerT; u.ke.style.opacity = ke ? 1 : 0; if (ke) { s.ketteJ = Math.max(0, (s.ketteJ ?? 0) - dt * 4); const m = '×' + this.mal(s).toFixed(1).replace('.', ',').replace(',0', ''); if (m + s.kette !== s.keT) { s.keT = m + s.kette; u.keB.textContent = m; u.keT.textContent = `Lichterkette ${s.kette}`; } u.keB.style.transform = `scale(${1 + s.ketteJ * .45})`; u.keU.style.transform = `scaleX(${klemm(s.ketteT / KETTE_T).toFixed(3)})`; }
@@ -380,5 +383,5 @@ export default {
     const [a, c] = k(s.p.x, s.p.z); x.save(); x.translate(a, c); x.rotate(-s.p.h); const q = x.createLinearGradient(0, 0, 0, -46); q.addColorStop(0, 'rgba(255,240,190,.75)'); q.addColorStop(1, 'rgba(255,240,190,0)'); x.fillStyle = q; x.beginPath(); x.moveTo(0, 0); x.lineTo(-20, -46); x.lineTo(20, -46); x.fill(); x.beginPath(); x.moveTo(0, -13); x.lineTo(9, 10); x.lineTo(0, 5); x.lineTo(-9, 10); x.closePath(); x.fillStyle = '#1c5b3a'; x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 2.5; x.stroke(); x.restore();
   },
 
-  stop(g) { const { s } = g, { ctx } = g; s.stromAn?.(); for (const f of s.gruen ?? []) f?.(); for (const q of s.leih ?? []) q.zurueck(); s.gas?.stop?.(); s.boeTon?.stop?.(); ctx.player.setVisible?.(true); if (s.dichte != null) ctx.peds?.setDensity?.(s.dichte); else ctx.peds?.setDensity?.(1); ctx.audio.music?.(null); this.fov(ctx.camera, ctx.settings.fov ?? 60); s.f?.dispose(); s.f2?.dispose(); s.teppich?.mat.dispose(); for (const m of s.mats ?? []) m.dispose(); ctx.input.unlock?.(); },
+  stop(g) { const { s } = g, { ctx } = g; s.stromAn?.(); s.hellMachen?.(); for (const f of s.gruen ?? []) f?.(); for (const q of s.leih ?? []) q.zurueck(); s.gas?.stop?.(); s.boeTon?.stop?.(); ctx.player.setVisible?.(true); if (s.dichte != null) ctx.peds?.setDensity?.(s.dichte); else ctx.peds?.setDensity?.(1); ctx.audio.music?.(null); this.fov(ctx.camera, ctx.settings.fov ?? 60); s.f?.dispose(); s.f2?.dispose(); s.teppich?.mat.dispose(); for (const m of s.mats ?? []) m.dispose(); ctx.input.unlock?.(); },
 };

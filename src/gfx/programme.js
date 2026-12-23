@@ -46,9 +46,10 @@ export class Programme {
     this.scharf = false; if (this.kann) try { this._nach(); } catch (e) { console.warn('[programme] abgeschaltet', e); this.kann = false; for (const h of [...this.hoerer]) this._hoer(h); }
   }
   _nach() {
-    const { offen, neu, lager, ctx } = this;
-    for (let i = offen.length - 1; i >= 0; i--) { const e = offen[i]; if (!this._da(e)) continue; offen.splice(i, 1); e.m.glDa |= e.b; e.m.glWart &= ~e.b; if (e.s) this.kenne.add(e.s); if (e.tief && ctx.sky) ctx.sky.fernIn = 0; /* fernes Schattenbild nachholen */ }
-    if (neu.length) { const bis = performance.now() + (ctx.booted ? 4 : 1e9), l = neu.splice(0); let i = 0; for (; i < l.length && (!i || performance.now() < bis); i++) this._los(l[i]); if (i < l.length) neu.push(...l.slice(i)); }
+    const { offen, neu, lager, ctx } = this; let schatten = false, n = 0; const bis = performance.now() + (ctx.booted ? 3 : 1e9);
+    for (let i = offen.length - 1; i >= 0; i--) { const e = offen[i]; if (!this._da(e)) continue; if (n && performance.now() > bis) break; n++; this._oeffnen(e); offen.splice(i, 1); e.m.glDa |= e.b; e.m.glWart &= ~e.b; if (e.s) this.kenne.add(e.s); if (e.tief) schatten = true; }
+    if (schatten && !offen.some((e) => e.tief)) { ctx.sicht?.neu?.(); if (ctx.sky) ctx.sky.fernIn = 0; } // gespeicherte Schattenbilder (gfx/sicht.js, ferne Kaskade) mit den neuen Werfern nachholen
+    if (neu.length) { const l = neu.splice(0); let i = 0; for (; i < l.length && (!i || performance.now() < bis); i++) this._los(l[i]); if (i < l.length) neu.push(...l.slice(i)); }
     else if (ctx.booted && offen.length < 2) for (const bis = performance.now() + 1.5; lager.length && performance.now() < bis;) { const e = lager.shift(), { m, o, b } = e; if ((m.glDa | m.glWart) & b) continue; if (!e.pass) { e.s = brief(m, o.geometry, b, false); if (this.kenne.has(e.s)) { m.glDa |= b; continue; } } m.glWart |= b; this._los(e); break; }
     if (this.hoerer.length) { const w = this.wartend; for (const h of [...this.hoerer]) if (w) h.ruhig = 0; else if (++h.ruhig > 2) this._hoer(h); }
   }
@@ -59,5 +60,7 @@ export class Programme {
     catch (f) { console.warn('[programme]', e.m.name || e.m.type, f); }
     r.setRenderTarget(alt, ebene, mip); this.offen.push(e);
   }
+  /** die ersten Fragen an ein fertiges Programm (Namen der Uniforms) hier stellen, wenige je Bild, nicht alle beim Zeichnen */
+  _oeffnen(e) { for (const q of this.r.properties.get(e.m).programs?.values() ?? []) { q.getUniforms(); q.getAttributes(); } }
   _da(e) { const p = this.r.properties.get(e.m).programs; if (p && performance.now() - e.t < GEDULD) for (const q of p.values()) if (!q.isReady()) return false; return true; }
 }

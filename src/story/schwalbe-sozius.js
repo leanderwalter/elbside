@@ -37,9 +37,9 @@ export class Sozius {
   _imBild(v) { const c = this.ctx.camera, k = v.clone().project(c); return k.z < 1 && abs(k.x) < 1.05 && abs(k.y) < 1.1; }
   /** jemanden hinstellen */
   stelle(l, q, frei) {
-    const p = this.ctx.people.make({ name: l.name, ...l.f }), o = p.object3d; o.position.set(q.x, q.y, q.z); o.rotation.y = q.h; if (!o.parent) this.ctx.scene.add(o); p.play('wave'); const w = { l, p, q, frei, z: 'warten', t: 0 }; this.warten.push(w);
-    this.ctx.ui.marker('sozius:' + l.id, { x: q.x, y: q.y + 2.35, z: q.z, label: l.name, icon: 'hand', color: GELB, edge: false, max: 260 }); return w;
+    const p = this.ctx.people.make({ name: l.name, fern: true, ...l.f }), o = p.object3d; o.position.set(q.x, q.y, q.z); o.rotation.y = q.h; if (!o.parent) this.ctx.scene.add(o); p.play('wave'); const w = { l, p, q, frei, z: 'warten', t: 0 }; this.warten.push(w); this._zeichen(w); return w;
   }
+  _zeichen({ l, q }) { this.ctx.ui.marker('sozius:' + l.id, { x: q.x, y: q.y + 2.35, z: q.z, label: l.name, icon: 'hand', color: GELB, edge: false, max: 260 }); }
 
   // ---------------------------------------------------------------- Ablauf
   update(dt) {
@@ -51,7 +51,8 @@ export class Sozius {
   _wartet(w, dt, v, pos) {
     const o = w.p.object3d, d = hypot(pos.x - o.position.x, pos.z - o.position.z); w.t += dt; o.visible = d < 260; if (o.visible) w.p.update(dt);
     if (w.z === 'kommt') return this._kommt(w, dt, v), false; if (d > 420 || w.t > 420 && d > 90 || this.ruhig && d > 60) { this._raus(w); this.naechst = min(this.naechst, 25); return false; }
-    if (d < 46) { w.p.lookAt?.(this.ctx.player.person ?? this.ctx.player); const h = atan2(-(pos.x - o.position.x), -(pos.z - o.position.z)), a = dreh(h - o.rotation.y); if (abs(a) > .5 || w.dr) { w.dr = abs(a) > .08; o.rotation.y += a * min(1, dt * 4); } if (!w.rief && v && d < 34) { w.rief = true; w.p.say?.(w.l.ruf, 4.5); this._stimme(w, w.l.ruf); this.sys.tipp?.('sozius'); } }
+    if (d < 46) { w.p.lookAt?.(this.ctx.player.person ?? this.ctx.player); const h = atan2(-(pos.x - o.position.x), -(pos.z - o.position.z)), a = dreh(h - o.rotation.y); if (abs(a) > .5 || w.dr) { w.dr = abs(a) > .08; o.rotation.y += a * min(1, dt * 4); } if (!w.rief && v && d < 34) { w.rief = true; w.stumm = w.t + 4.6; this.ctx.ui.marker('sozius:' + w.l.id, null); /* das Schild läge genau auf der Sprechblase */ w.p.say?.(w.l.ruf, 4.5); this._stimme(w, w.l.ruf); this.sys.tipp?.('sozius'); } }
+    if (w.stumm && w.t > w.stumm) { w.stumm = 0; this._zeichen(w); }
     return v?.pillion && !this.mit && !this.gast && !this.ruhig && d < 6.5 && abs(v.speed) < 2.4 && abs(v.pos.y - o.position.y) < 2.5;
   }
   _frage(w, v) {

@@ -31,7 +31,7 @@ export class Texte {
     this.g = g; this.el = g.html(css); this.el.className = 'tfx'; const mk = (t) => { const e = document.createElement(t); this.el.append(e); return { e, t: 1, d: 1, p: new THREE.Vector3(), an: null }; };
     this.b = Array.from({ length: n }, () => mk('b')); this.i = Array.from({ length: 4 }, () => mk('i')); this.nb = this.ni = 0;
   }
-  zahl(text, p, o = {}) { const b = this.b[this.nb++ % this.b.length]; b.p.copy(p); b.t = 0; b.d = o.d ?? 1.1; b.gr = o.gr ?? 1; b.hub = o.hub ?? 70; b.e.textContent = text; b.e.style.color = o.farbe ?? '#fff'; b.e.style.fontSize = `${Math.round(24 * b.gr)}px`; b.dx = (Math.random() - .5) * 30; b.neu = true; b.R = null; return b; }
+  zahl(text, p, o = {}) { const b = this.b[this.nb++ % this.b.length]; b.p.copy(p); b.titel = null; b.t = 0; b.d = o.d ?? 1.1; b.gr = o.gr ?? 1; b.hub = o.hub ?? 70; b.e.textContent = text; b.e.style.color = o.farbe ?? '#fff'; b.e.style.fontSize = `${Math.round(24 * b.gr)}px`; b.dx = (Math.random() - .5) * 30; b.neu = true; b.R = null; return b; }
   /** Sprechblase; an = () => Vector3 folgt einem Punkt */
   blase(text, an, d = 1.8) { const b = this.i[this.ni++ % this.i.length]; b.t = 0; b.d = d; b.an = typeof an === 'function' ? an : null; if (!b.an) b.p.copy(an); b.e.textContent = text; b.neu = true; b.R = null; return b; }
   weg() { for (const b of [...this.b, ...this.i]) { b.t = b.d; b.e.style.opacity = 0; } }

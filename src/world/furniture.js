@@ -9,6 +9,7 @@
 //   nahe(x,z,r,fn)            fn(x, z, radius, y, höhe) für alles Lose ohne Kollision, das gerade steht: Stühle, Tische, Schirme, Kegel … (zum Ausweichen)
 //   knock(x,z,r,vx,vz)        alles Lose im Umkreis umwerfen -> Anzahl
 //   lamps(x,z,r)              Laternen im Umkreis [{x,y,z,t}]
+//   steht(x,z,h,b,l)          ragt ein festes Möbel oder ein Zaun in das Rechteck (Drehung h, b quer, l längs)? Gilt schon, bevor es einen Körper hat (für Parkplätze)
 //   ready(x,z,r)              true, wenn rund um die Stelle alles steht
 import * as THREE from 'three';
 import { fest } from '../gfx/sicht.js';
@@ -16,6 +17,8 @@ import { atlas } from './furniture-atlas.js';
 import { materials, merge, lod, U } from './furniture-kit.js';
 import { TYPEN, vorlage } from './furniture-models.js';
 import { Planer, ZELLE, zk, BACH_B, PLATTE } from './furniture-place.js';
+import { ladeTueren, streckeBox } from './furniture-frei.js';
+import { pip } from './world.js';
 import { Lichter, bachwasser, kopf } from './furniture-lights.js';
 import { Umfaller } from './furniture-tumble.js';
 import { takt } from '../core/takt.js';
@@ -23,13 +26,14 @@ const NAH = 96, WEIT = 440, BLOCK = ZELLE * 2, RAND = ZELLE * .72, SPRUECHE = ['
 
 export default {
   id: 'furniture', sit: [], stats: {},
+  vorab() { ladeTueren(); }, // holt die Türen schon beim Laden der Seite
   async init(ctx) {
-    this.ctx = ctx; const g = this.root = new THREE.Group(); g.name = 'stadtmoebel'; ctx.scene.add(g);
-    this.tex = atlas(ctx.renderer); this.mat = materials(this.tex); this.p = new Planer(ctx); this.zellen = new Map(); this.bloecke = new Map(); this.kacheln = new Set(); this.wart = new Set(); this.lampen = []; this.job = null; this.eye = new THREE.Vector3(); this.pp = { x: 1e9, z: 1e9 }; this.tag = 1;
+    this.ctx = ctx; const g = this.root = new THREE.Group(); g.name = 'stadtmoebel'; ctx.scene.add(g); await ladeTueren();
+    this.tex = atlas(ctx.renderer); this.mat = materials(this.tex); this.p = new Planer(ctx); this.zellen = new Map(); this.bloecke = new Map(); this.kacheln = new Set(); this.wart = new Set(); this.lampen = []; this.job = null; this.eye = new THREE.Vector3(); this.pp = { x: 1e9, z: 1e9 }; this.tag = U.uDay.value = ctx.edition?.winter ? 0 : 1;
     this.licht = new Lichter(ctx, g); this.wasser = bachwasser(U.uTime, BACH_B); this.umf = new Umfaller(this);
     // Betonplatte auf dem Pausenhof: solange dort Tischtennis gespielt wird, steht da die Platte des Spiels
     ctx.bus.on('minigame:start', (d) => { if (d?.id === 'tischtennis') this.platteWeg ??= this.clear(...PLATTE, 1.6); });
-    ctx.bus.on('tile:buildings', ({ tx, tz, list }) => this._kachel(tx, tz, list));
+    ctx.bus.on('tile:buildings', ({ tx, tz, list }) => this._kachel(tx, tz, list)); ctx.bus.on('landmark:built', ({ id }) => this._wahrzeichen(ctx.landmarks?.byId?.[id]));
     this.sitzItem = { x: 0, z: 1e9, r: 1.5, label: { de: 'Hinsetzen' }, enabled: () => !!this.sitzNah && !ctx.player?.seat, action: () => this._setzen() }; this.ruheItem = { x: 0, z: 1e9, r: 1.6, key: 'talk', label: { de: 'Eine Stunde dösen' }, enabled: () => !!ctx.player?.seat && !!this.sitzt, action: () => this._doesen() };
     ctx.bus.once?.('ready', () => { ctx.interact?.add(this.sitzItem); ctx.interact?.add(this.ruheItem); });
     this._stadtlichter = this._alleLampen();
@@ -57,7 +61,7 @@ export default {
     const mb = Math.ceil(max / BLOCK), bi = Math.floor(x / BLOCK), bj = Math.floor(z / BLOCK); for (let i = -mb; i <= mb; i++) for (let j = -mb; j <= mb; j++) { const I = bi + i, J = bj + j, k = zk(I, J), b = this.bloecke.get(k); if (b?.fertig) continue; const d = Math.hypot((I + .5) * BLOCK - x, (J + .5) * BLOCK - z); if (d > max + 40 || d + 30 >= m) continue; let da = 0, soll = 0; for (const [p, q] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const X = (I * 2 + p) * ZELLE, Z = (J * 2 + q) * ZELLE; if (X < -5120 || Z < -4096 || X >= 5120 || Z >= 3584) continue; soll++; if (this.zellen.has(zk(I * 2 + p, J * 2 + q))) da++; } if (da === soll && soll) biete(d + 30, 'fern', I, J, k); }
     if (!best) return false; this.job = { ...best, it: best.art === 'plan' ? this.p.plan(best.a, best.b) : best.art === 'nah' ? this._nahBau(this.zellen.get(best.k)) : best.art === 'neu' ? this._ersatz(this.zellen.get(best.k), best.k) : this._fernBau(best.a, best.b, best.k) }; return true;
   },
-  _weiter(ms) { const t = performance.now(); do { if (!this.job && !this._waehle()) return false; const r = this.job.it.next(); if (r.done) { const j = this.job; this.job = null; if (j.art === 'plan') { if (j.nochmal) this.p.vergiss(r.value); else { this.zellen.set(j.k, r.value); this._geplant(r.value); } } else if (j.nochmal && j.art === 'fern') { const b = this.bloecke.get(j.k); if (b) b.fertig = false; } } } while (performance.now() - t < ms && !takt.voll()); return true; },
+  _weiter(ms) { const t = performance.now(); do { if (!this.job && !this._waehle()) return false; const r = this.job.it.next(); if (r.done) { const j = this.job; this.job = null; if (j.art === 'plan') { if (j.nochmal) this.p.vergiss(r.value); else { this.zellen.set(j.k, r.value); this._geplant(r.value); } } else if (j.nochmal && j.art === 'fern') { const b = this.bloecke.get(j.k); if (b) b.fertig = false; } } } while (performance.now() - t < ms && (ms > 9 || !takt.voll())); return true; },
   _geplant(Z) { for (const L of Z.lampen) { const d = Math.hypot(L.x - this.eye.x, L.z - this.eye.z); L.k = d < 300 ? this.licht.kreis(L, (x, z) => this.p.boden(x, z)) : -1; } this.nahLampen = null; },
   _stuecke(liste, seite, teil) {
     const out = []; for (const s of liste) { const v = vorlage(s.t, s.art), P = v[seite]; const t = P?.[teil]; if (!t) continue; const T = v.typ, weit = T.weit ?? 0, q = { tpl: t, x: s.x, y: s.y, z: s.z, rot: s.rot, s: s.s, tint: s.tint, nei: s.nei, sx: s.sx, code: seite === 'nah' ? s.weg ? -1 : lod(0, NAH, !!v.fern) : lod(NAH, weit) }; if (seite === 'nah' && teil === 'fest') q.ref = s.ref = { off: 0, N: 0 }; out.push(q); } return out;
@@ -89,10 +93,10 @@ export default {
     for (const [k, B] of this.bloecke) if (Math.hypot(B.x - x, B.z - z) > WEIT + 130) { B.netze.forEach((m) => this._weg(m)); this.bloecke.delete(k); }
   },
   /** alle Laternen der Stadt für die Lichtpunkte, nach und nach */
-  *_alleLampen() { for (const t of Object.keys(TYPEN)) for (let a = 0; a < (TYPEN[t].arten ?? 1); a++) { vorlage(t, a); yield; } const out = [], w = this.ctx.world, v = {}; let n = 0; for (const p of w.pois('lamp')) { const [X, Y] = this.p.ausBach(p.x, p.z), L = { ...this.p.lampe(p), x: X, y: w.height(X, Y), z: Y }; kopf(L, v); out.push({ x: v.x, y: v.y, z: v.z, art: TYPEN[L.t].licht.art, gr: L.t === 'mast' ? 2.6 : L.t === 'pilz' ? 2.4 : 2.2 }); if (++n % 12 === 0) yield; } this.licht.punkte(out); },
+  *_alleLampen() { for (const t of Object.keys(TYPEN)) for (let a = 0; a < (TYPEN[t].arten ?? 1); a++) { vorlage(t, a); yield; } const out = [], w = this.ctx.world, v = {}; let n = 0; for (const p of w.pois('lamp')) { const o = this.p.lampenort(p); if (!o) continue; const [X, Y] = o, L = { ...this.p.lampe(p), x: X, y: w.height(X, Y), z: Y }; kopf(L, v); out.push({ x: v.x, y: v.y, z: v.z, art: TYPEN[L.t].licht.art, gr: L.t === 'mast' ? 2.6 : L.t === 'pilz' ? 2.4 : 2.2 }); if (++n % 4 === 0) yield; } this.licht.punkte(out); },
 
   frame(real, ctx) {
-    const c = ctx.camera, t0 = performance.now(); this.eye.copy(c.position); U.uEye.value.copy(c.position); U.uTime.value += ctx.paused ? 0 : real; const night = ctx.sky?.night ?? 0; U.uNight.value = THREE.MathUtils.smoothstep(night, .15, .5); U.uFar.value = [1.35, 1, .82][ctx.quality]; U.uSnow.value += ((ctx.sky?.weather === 'snow' ? .8 : 0) - U.uSnow.value) * Math.min(1, real * .15);
+    const c = ctx.camera, t0 = performance.now(); this.eye.copy(c.position); U.uEye.value.copy(c.position); U.uTime.value += ctx.paused ? 0 : real; const night = ctx.sky?.night ?? 0; U.uNight.value = THREE.MathUtils.smoothstep(night, .15, .5); U.uFar.value = [1.35, 1, .82][ctx.quality]; U.uSnow.value += ((ctx.edition?.winter ? 0 : ctx.sky?.weather === 'snow' ? .8 : 0) - U.uSnow.value) * Math.min(1, real * .15);
     const p = ctx.player?.vehicle?.pos ?? ctx.player?.pos ?? c.position; this._markttag(real, night);
     if (this._stadtlichter && takt.zeit(ctx, 'lichter', 1)) { while (performance.now() - t0 < 1) if (this._stadtlichter.next().done) { this._stadtlichter = null; break; } }
     const d = this.dran; if (this.job || !d || Math.hypot(d.x - this.eye.x, d.z - this.eye.z) > 14 || this.neu) { this.neu = false; const nah = this.job?.d ?? 0, ms = takt.zeit(ctx, 'moebel', nah < 130 ? 3 : 1.8), t1 = performance.now(); if (ms && !this._weiter(ms)) this.dran = { x: this.eye.x, z: this.eye.z }; else this.dran = null; takt.nimm(ctx, performance.now() - t1); }
@@ -102,7 +106,7 @@ export default {
   },
   update(dt, ctx) { this.umf.update(dt, ctx); if (this.platteWeg && !ctx.minigames?.active) { this.platteWeg(); this.platteWeg = null; } if (ctx.time.frame % 10 === 0) this._sitze(ctx); if (this.sitzt && !ctx.player?.seat) { this.sitzt = null; } },
   /** Markt: 7 bis 18 Uhr aufgebaut, sonst klappt Stand für Stand zusammen */
-  _markttag(real, night) { const h = this.ctx.sky?.hour ?? 12, soll = h >= 7 && h < 18.5 ? 1 : 0; if (this.tag === soll) return; const alt = this.tag, fern = Math.hypot(this.eye.x + 8, this.eye.z) > 160; this.tag = fern ? soll : THREE.MathUtils.clamp(this.tag + Math.sign(soll - this.tag) * real / 7, 0, 1); U.uDay.value = this.tag; for (const Z of this.zellen.values()) if (Z.nah?.markt) { Z.nah.markt.visible = this.tag > 0; if (alt >= .5 !== this.tag >= .5) for (const c of Z.nah.koerper) if (c.markt) c.ghost = this.tag < .5; } for (const B of this.bloecke.values()) if (B.markt) B.markt.visible = this.tag > 0; },
+  _markttag(real, night) { const h = this.ctx.sky?.hour ?? 12, soll = !this.ctx.edition?.winter && h >= 7 && h < 18.5 ? 1 : 0; /* im Winter steht hier der Weihnachtsmarkt */ if (this.tag === soll) return; const alt = this.tag, fern = Math.hypot(this.eye.x + 8, this.eye.z) > 160; this.tag = fern ? soll : THREE.MathUtils.clamp(this.tag + Math.sign(soll - this.tag) * real / 7, 0, 1); U.uDay.value = this.tag; for (const Z of this.zellen.values()) if (Z.nah?.markt) { Z.nah.markt.visible = this.tag > 0; if (alt >= .5 !== this.tag >= .5) for (const c of Z.nah.koerper) if (c.markt) c.ghost = this.tag < .5; } for (const B of this.bloecke.values()) if (B.markt) B.markt.visible = this.tag > 0; },
   _sitzliste() { if (this.sit) return this.sit; const l = this.sit = []; for (const Z of this.zellen.values()) if (Z.nah) for (const s of Z.sitze) l.push({ x: s.x, y: s.y, z: s.z, heading: s.r, seat: .47, kind: s.wz ? 'halt' : 'bank', name: s.halt }); return l; },
   nearestSeat(x, z, r = 20) { let b = null, m = r; for (const s of this._sitzliste()) { const d = Math.hypot(s.x - x, s.z - z); if (d < m && !s.besetzt) { m = d; b = s; } } return b; },
   _sitze(ctx) { const p = ctx.player?.pos; if (!p) return; this._sitzliste(); const s = ctx.player.seat && this.sitzt ? this.sitzt : ctx.player.mode === 'foot' ? this.nearestSeat(p.x, p.z, 2.2) : null; this.sitzNah = s; if (s) { this.sitzItem.x = this.ruheItem.x = s.x; this.sitzItem.z = this.ruheItem.z = s.z; } else { this.sitzItem.z = this.ruheItem.z = 1e9; } },
@@ -110,11 +114,24 @@ export default {
     this.ctx.audio?.play('wood', { pos: { x, y: s.y, z }, vol: .25 }); const l = s.kind === 'halt' ? WARTEN : SPRUECHE; ui?.toast({ de: l[Math.random() * l.length | 0] }); this.ctx.bus.emit('furniture:sit', { x, z, kind: s.kind }); },
   async _doesen() { const { ui, sky, bus } = this.ctx; if (this.doest) return; this.doest = true; await ui?.fade?.(true, 500); sky?.setHour?.(((sky.hour ?? 12) + 1) % 24); bus.emit('furniture:rest'); await new Promise((r) => setTimeout(r, 350)); await ui?.fade?.(false, 600); ui?.toast({ de: 'Eine Stunde weg. Hat keiner gemerkt.' }); this.doest = false; },
   clear(x, z, r) { return this.frei([{ x, z, r }]); },
-  frei(liste) {
-    const L = liste.map(({ x, z, r }) => ({ x, z, r })); if (!L.length) return () => {}; this.p.masken.push(...L); this._neuPlanen(L, true); let da = true;
-    return () => { if (!da) return; da = false; this.p.masken = this.p.masken.filter((m) => !L.includes(m)); this._neuPlanen(L, false); };
+  frei(liste, ohneMarkt = false) {
+    const L = liste.map(({ x, z, r }) => ({ x, z, r })); if (!L.length) return () => {}; const hin = ohneMarkt ? null : this.ctx.weihnachtsmarkt?.weiche?.(L); /* Winter: auch die Hütten machen Platz */ this.p.masken.push(...L); this._neuPlanen(L, true); let da = true;
+    return () => { if (!da) return; da = false; hin?.(); this.p.masken = this.p.masken.filter((m) => !L.includes(m)); this._neuPlanen(L, false); };
   },
   nahe(x, z, r, fn) { this.umf._nahe(x, z, r, (s) => { const T = TYPEN[s.t].stoss; fn(s.x, s.z, T.r * s.s, s.y, T.h * s.s); }); },
+  steht(x, z, h, b, l) {
+    const C = Math.cos(h), S = Math.sin(h), R = Math.hypot(b, l) / 2 + 2.3, i1 = Math.floor((x + R) / ZELLE), j1 = Math.floor((z + R) / ZELLE), ab = (ax, az, bx, bz, r) => streckeBox(C * ax - S * az, S * ax + C * az, C * bx - S * bz, S * bx + C * bz, b / 2, l / 2) < r;
+    for (let i = Math.floor((x - R) / ZELLE); i <= i1; i++) for (let j = Math.floor((z - R) / ZELLE); j <= j1; j++) { const Z = this.zellen.get(zk(i, j)); if (!Z) continue;
+      for (const s of Z.stuecke) { const dx = s.x - x, dz = s.z - z; if (Math.abs(dx) > R || Math.abs(dz) > R) continue; const T = TYPEN[s.t], f = s.t === 'wartehaus' ? { w: 4.2, d: 1.5 } : T.fest ?? T.stoss; if (!f) continue; const r = (f.r ?? f.d / 2) * s.s, u = f.r ? 0 : Math.max(0, f.w / 2 * s.s - r), c = Math.cos(s.rot) * u, q = Math.sin(s.rot) * u; if (ab(dx - c, dz + q, dx + c, dz - q, r)) return true; }
+      for (const q of Z.koerper) if (ab(q.a[0] - x, q.a[2] - z, q.b[0] - x, q.b[2] - z, (q.d ?? .14) / 2)) return true;
+    } return false;
+  },
+  /** Ein Wahrzeichen ist fertig: Zellen, deren Möbel jetzt in seinen Mauern stecken, neu planen (beim ersten Planen war es noch nicht da) */
+  _wahrzeichen(e) {
+    if (!e) return; const w = this.ctx.world, R = e.radius + 10, L = [], fremd = new Set(['furniture', 'fence', 'hedge', 'tree', 'bach', 'building', 'platform', 'bridge']);
+    for (const Z of this.zellen.values()) if (Math.hypot(Z.x - e.x, Z.z - e.z) < R + 46) for (const s of Z.stuecke) { const T = TYPEN[s.t]; if (!T.fest && !T.stoss && s.t !== 'wartehaus' && s.t !== 'eimerPfahl' || Math.hypot(s.x - e.x, s.z - e.z) > R) continue; let drin = false; for (const c of w.near(s.x, s.z, .1)) if (!fremd.has(c.kind) && !c.ghost && c.y0 < s.y + 1.5 && c.y1 > s.y + .3 && (c.type === 'circle' ? Math.hypot(c.x - s.x, c.z - s.z) < c.r : pip(c.pts, s.x, s.z))) { drin = true; break; } if (drin) { L.push({ x: s.x, z: s.z, r: 0 }); break; } }
+    if (L.length) this._neuPlanen(L, false);
+  },
   /** Betroffene Zellen zum Neuplanen vormerken. Nahe Zellen bleiben stehen, bis der Ersatz fertig ist; weg = true blendet das Getroffene sofort aus. */
   _neuPlanen(L, weg) {
     const trifft = (x, z, h) => L.some((m) => Math.abs(x - m.x) <= m.r + h && Math.abs(z - m.z) <= m.r + h), j = this.job, H = ZELLE / 2 + 8; if (j && (j.art === 'fern' ? trifft((j.a + .5) * BLOCK, (j.b + .5) * BLOCK, BLOCK / 2 + 8) : trifft((j.a + .5) * ZELLE, (j.b + .5) * ZELLE, H))) j.nochmal = true;

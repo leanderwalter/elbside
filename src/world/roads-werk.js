@@ -7,6 +7,9 @@ import { Schilder, atlas, fahrbahnbilder, imHaus } from './roads-schild.js';
 import { Dekor, Lampen } from './roads-dekor.js';
 import { bauen as beläge } from './roads-tex.js';
 import { unterirdisch, ebneStege } from './roads-net.js';
+import { ordnen } from '../gfx/stuecke.js';
+/** Dreiecke eines Netzes nach Feldern ordnen, damit nur Sichtbares gezeichnet wird; lagen: Malschichten, deren Folge bleiben muss */
+const stuecke = (d, feld, lagen) => { if (d) d.st = ordnen(d.p, 3, d.ix, feld, lagen); return d; };
 
 export class Werk {
   constructor({ roads, rail, hoehen, klassen }) {
@@ -22,18 +25,19 @@ export class Werk {
   /** Fernbild aller Straßen und Gleise in 2048-m-Stücken */
   fern() {
     const b = this.b, K = new Map(), zu = (x, z) => { const k = Math.floor((x - X0) / 2048) * 16 + Math.floor((z - Z0) / 2048); let m = K.get(k); if (!m) K.set(k, m = new Flaeche(8192)); return m; }, E = b.net.edges.map((e, i) => i).filter((i) => { const e = b.net.edges[i]; return e.c <= 7 && !unterirdisch(e) && (e.c < 6 || b.net.frame(i).len > 25); }).sort((p, q) => b.net.edges[q].c - b.net.edges[p].c);
-    for (const i of E) { const e = b.net.edges[i], m = e.p.length >> 2 << 1; if (b.net.frame(i).len > 500) { for (let k = 2; k < e.p.length; k += 2) zu(e.p[k], e.p[k + 1]); } b.band(zu(e.p[m], e.p[m + 1]), i, -1, 26); } this.g.fern(b, zu); return [...K].map(([k, m]) => m.fertig(X0 + (k >> 4) * 2048 + 1024, Z0 + (k & 15) * 2048 + 1024)).filter(Boolean);
+    for (const i of E) { const e = b.net.edges[i], m = e.p.length >> 2 << 1; if (b.net.frame(i).len > 500) { for (let k = 2; k < e.p.length; k += 2) zu(e.p[k], e.p[k + 1]); } b.band(zu(e.p[m], e.p[m + 1]), i, -1, 26); } this.g.fern(b, zu); return [...K].map(([k, m]) => stuecke(m.fertig(X0 + (k >> 4) * 2048 + 1024, Z0 + (k & 15) * 2048 + 1024), 256)).filter(Boolean);
   }
   kachel(T) {
     this.de.kreise.length = this.g.kreise.length = 0;
     const b = this.b, net = b.net, k = b.kach[T], M = new Flaeche(), H = new Flaeche(), S = new Bau(), Ta = new Tafel(), schw = [], draht = [], rang = (c) => c === 10 ? 11 : c; if (!k) return null;
     const E = [...k.e].sort((p, q) => rang(net.edges[q].c) - rang(net.edges[p].c) || net.edges[p].w - net.edges[q].w), kn = k.n.map((n) => net.node(n)), stufe = (n) => Math.max(...n.ecken.map((c) => Math.max(c.A.c, c.B.c)), ...n.fuss.map((a) => a.c), 0);
     const eck = kn.filter((n) => n.ecken.length || n.fuss.length > 1).map((n) => [stufe(n), n]).sort((p, q) => q[0] - p[0]); let j = 0;
-    for (const i of E) { const c = net.edges[i].c; while (j < eck.length && eck[j][0] > c) b.ecken(M, eck[j++][1]); if (!b.aufPlatz(i)) b.band(M, i, T); } while (j < eck.length) b.ecken(M, eck[j++][1]);
-    this.de.malen(M, T); for (const i of k.e) b.gehwege(H, i, T); for (const n of kn) if (n.geh.length) b.gehecken(H, n);
+    const lagen = []; let wo = ''; const lage = (n) => { if (n !== wo) { wo = n; lagen.push(M.k); } }; // je Straßenklasse eine Malschicht, dazwischen die Ecken, zuletzt die Zeichen
+    for (const i of E) { const c = net.edges[i].c; while (j < eck.length && eck[j][0] > c) { lage('e' + eck[j][0]); b.ecken(M, eck[j++][1]); } lage('b' + c); if (!b.aufPlatz(i)) b.band(M, i, T); } while (j < eck.length) { lage('e' + eck[j][0]); b.ecken(M, eck[j++][1]); }
+    lage('m'); this.de.malen(M, T); for (const i of k.e) b.gehwege(H, i, T); for (const n of kn) if (n.geh.length) b.gehecken(H, n);
     this.g.kachel(T, b, H, S, schw, draht); this.g.bahnsteige(T, b, H, S, Ta, this.at, (p) => this.de.bahnsteig(S, Ta, p)); this.br.kleine(T, S); this.de.ampeln(T, S, null); this.de.schrankenBau(T, S, Ta); this.sch.kachel(T, S, Ta);
     const ox = X0 + (T % NTX) * TILE + 256, oz = Z0 + (T / NTX | 0) * TILE + 256, d = draht.length ? Float32Array.from(draht) : null; if (d) for (let i = 0; i < d.length; i += 3) { d[i] -= ox; d[i + 2] -= oz; }
-    return { T, ox, oz, flach: M.fertig(ox, oz), hoch: H.fertig(ox, oz), bau: S.fertig(ox, oz), tafel: Ta.fertig(ox, oz), draht: d, schwellen: schw.length ? Float32Array.from(schw) : null, kreise: Float32Array.from([...this.de.kreise.splice(0), ...this.g.kreise.splice(0)]) };
+    return { T, ox, oz, flach: stuecke(M.fertig(ox, oz), 128, lagen), hoch: stuecke(H.fertig(ox, oz), 64), bau: stuecke(S.fertig(ox, oz), 64), tafel: Ta.fertig(ox, oz), draht: d, schwellen: schw.length ? Float32Array.from(schw) : null, kreise: Float32Array.from([...this.de.kreise.splice(0), ...this.g.kreise.splice(0)]) };
   }
 }
 /** übertragbare Puffer einsammeln */

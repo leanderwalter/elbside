@@ -112,7 +112,8 @@ const rueck = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <ma
 /** Ein biegsames Blatt: mesh, biegen(art, t, wind) */
 export class Blatt {
   constructor(o) {
-    this.o = o; this.k = o.gross ? 1.85 : 1; const w = BLATT.w * this.k, h = BLATT.h * this.k; this.geo = new THREE.PlaneGeometry(w, h, 5, 7); this.tex = blattBild(o); this.m = new THREE.MeshStandardMaterial({ map: this.tex, roughness: .93, side: THREE.DoubleSide, emissive: o.gold ? '#6a4300' : '#000000', emissiveIntensity: .5 }); this.m.onBeforeCompile = rueck; this.m.customProgramCacheKey = () => 'thesenblatt';
+    this.o = o; this.k = o.gross ? 1.85 : 1; const w = BLATT.w * this.k, h = BLATT.h * this.k; this.geo = new THREE.PlaneGeometry(w, h, 5, 7); this.tex = blattBild(o); this.m = new THREE.MeshStandardMaterial({ map: this.tex, roughness: .93, side: THREE.DoubleSide, emissive: o.gold ? '#6a4300' : '#000000', emissiveIntensity: .5 }); this.m.defines = { ...this.m.defines, TROCKEN: '' }; // auf fliegendem Papier und warmen Händen bleibt kein Schnee liegen
+    this.m.onBeforeCompile = rueck; this.m.customProgramCacheKey = () => 'thesenblatt';
     this.mesh = new THREE.Mesh(this.geo, this.m); this.mesh.castShadow = this.mesh.receiveShadow = true; this.ur = this.geo.attributes.position.array.slice(); this.f = rnd(20); this.w = w; this.h = h; this.ny = this.h / 2 - .09 * this.k; this.ruhig = false;
   }
   /** art: 'flug' | 'hand' | 'lose' (nur ein Nagel, halb drin) | 'fest'; locker 0..1 */
@@ -137,7 +138,7 @@ export function nagel(krumm = false) { const g = new THREE.Group(); if (!krumm) 
 // --- Hände ---
 const HAUT = '#e3ae88', HAUT2 = '#d99c78', KUPPE = '#f3cdb2';
 function finger(b, p, r) { glied(b, 'skin', HAUT, p, r); const e = p[p.length - 1], a = p[p.length - 2], w = Math.atan2(e[0] - a[0], e[1] - a[1]); b.add('skin', new THREE.SphereGeometry(r[r.length - 1] * .8, 8, 6), KUPPE, [e[0] - Math.sin(w) * .004, e[1] - Math.cos(w) * .004, e[2] + r[r.length - 1] * .62], [0, 0, -w], [.78, 1.05, .45]); }
-const hautMat = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72 });
+const trocken = (m) => { m.defines = { ...m.defines, TROCKEN: '' }; return m; }, hautMat = () => trocken(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72 }));
 function handflaeche(b) { b.add('skin', new THREE.SphereGeometry(.1, 16, 12), HAUT, [-.004, .115, 0], [0, 0, 0], [.92, 1.12, .42]); b.add('skin', new THREE.SphereGeometry(.07, 12, 8), HAUT2, [.045, .075, -.006], [0, 0, -.5], [.75, 1.15, .6]); glied(b, 'skin', HAUT, [[-.004, -.09, .01], [-.002, .05, .002]], [.052, .058], 12); for (const x of [-.063, -.021, .021, .062]) b.add('skin', new THREE.SphereGeometry(.026, 9, 7), HAUT2, [x, .198 - Math.abs(x) * .16, .016], [0, 0, 0], [1, .9, .8]); }
 /** linke Hand: Ursprung = Nagelpunkt zwischen Daumen und Zeigefinger; .griff / .offen, .daumen (schwillt an) */
 export function linkeHand() {
@@ -157,12 +158,12 @@ export function hammerHand() {
   for (const s of [1, -1]) glied(b, 'metal', '#7f878d', [[s * .016, L + .004, .03], [s * .024, L - .002, .09], [s * .03, L - .035, .15], [s * .034, L - .085, .18]], [.027, .023, .016, .007], 7);
   for (let i = 0; i < 4; i++) { const y = -.075 + i * .05; b.add('skin', new THREE.TorusGeometry(.05, .0245, 7, 12, 4.4).rotateX(Math.PI / 2).rotateY(-.9), i % 2 ? HAUT : HAUT2, [0, y, 0]); b.add('skin', new THREE.SphereGeometry(.028, 9, 7), HAUT, [.048, y, .028]); }
   b.add('skin', new THREE.SphereGeometry(.09, 14, 10), HAUT, [.052, -.004, .034], [0, .5, 0], [.62, 1.16, .74]); glied(b, 'skin', HAUT, [[.058, .055, .05], [.018, .1, .062], [-.016, .145, .046]], [.031, .027, .023]); glied(b, 'skin', HAUT, [[.07, -.02, .05], [.13, -.1, .1]], [.056, .05], 12);
-  b.fertig(root, { skin: m }); root.traverse((o) => { if (o.isMesh) o.receiveShadow = false; }); return { root, len: L, face: .15, mats: [m] };
+  b.fertig(root, { skin: m, wood: { dry: true }, paint: { dry: true }, metal: { dry: true } }); root.traverse((o) => { if (o.isMesh) o.receiveShadow = false; }); return { root, len: L, face: .15, mats: [m] };
 }
 /** Ärmel, der zum Bildrand hin ausläuft; stelle(von, richtung) */
 export function aermel(farbe = '#2c5f7c') {
   const g = new THREE.CylinderGeometry(.135, .072, 1, 14, 8, true).translate(0, .5, 0), n = g.attributes.position, c = new Float32Array(n.count * 4), A = new THREE.Color(farbe), B = A.clone().multiplyScalar(.72); for (let i = 0; i < n.count; i++) { const y = n.getY(i), k = y < .1 ? B : A, f = Math.max(0, Math.min(1, (1 - y) / .62)); c.set([k.r, k.g, k.b, f * f * (3 - 2 * f)], i * 4); const w = 1 + Math.sin(y * 38) * .035; n.setX(i, n.getX(i) * w); n.setZ(i, n.getZ(i) * w); } g.setAttribute('color', new THREE.BufferAttribute(c, 4)); g.computeVertexNormals();
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: .95, side: THREE.DoubleSide }), mesh = new THREE.Mesh(g, m); mesh.renderOrder = 3; const d = new THREE.Vector3();
+  const m = trocken(new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: .95, side: THREE.DoubleSide })), mesh = new THREE.Mesh(g, m); mesh.renderOrder = 3; const d = new THREE.Vector3();
   return { mesh, m, stelle(x, y, z, dx, dy, dz, l = .95) { mesh.position.set(x, y, z); mesh.quaternion.setFromUnitVectors(Y, d.set(dx, dy, dz).normalize()); mesh.scale.set(1, l, 1); } };
 }
 

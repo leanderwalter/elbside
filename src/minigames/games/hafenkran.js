@@ -1,32 +1,36 @@
 // Minispiel "Hafenkran": Container vom schaukelnden Leichter nach Ladeplan auf den Kai stapeln. Drehen, Katze, Hub; die Last pendelt an vier Seilen (Rapier-Körper + eigene Seilkräfte).
 //
-// Worum geht es: fünf Kisten nach Plan stapeln, dann in 31 Sekunden den Gips-Luther obendrauf.
+// Worum geht es: fünf Kisten nach Plan stapeln, dann in 31 Sekunden den Gips-Luther obendrauf, bevor der Festumzug da ist.
+// Entscheidung je Kiste: sichere Ladung einfach oder heikle anderthalbfach, und das früh (ruhig, wenig Serie) oder spät (Böen, viel Serie)?
 // Entscheidung pro Sekunde: warten, bis es ausschwingt, oder das Pendeln mit Gegensteuern fangen (Zeit gegen Genauigkeit gegen Zerbrechliches).
 // Spannung: Böen und Wellen werden stärker, die Fracht empfindlicher, der Stapel höher, zuletzt läuft die Uhr.
 // Fehler: zu viel Schwung. Kiste landet im Fluss, der Flügel spielt Jazz, der Schwan ist beleidigt, Luther verliert die Nase.
 // Gold: alles in der Mitte, Serie nicht abreißen lassen, nichts kaputt, Zeit übrig.
 //
 // Hafenmaß (Gruppe s.L): x entlang des Kais nach Osten, z zum Fluss, y = 0 Kaioberkante. phi = 0: Ausleger zum Fluss, phi > 0 nach links (Osten, Stapelfläche).
-import { CL, CH, CD, LH, stoffe, container, fluegel, lutherFracht, schwan, spreader, kran, kai, schiff, motorboot, rahmen, flachrahmen, Teilchen, Teile } from '../lib/hafenkran-modelle.js';
+import { zuschauer } from '../lib/bootsrennen-modelle.js';
+import { CL, CH, CD, LH, stoffe, festumzug, container, fluegel, lutherFracht, schwan, spreader, kran, kai, schiff, motorboot, rahmen, flachrahmen, Teilchen, Teile } from '../lib/hafenkran-modelle.js';
 import { Pult, toene } from '../lib/hafenkran-pult.js';
 
 const ORT = { x: -2266, z: 373, dreh: .16 }, KAI = { x0: -26, x1: 27, z0: -5.6, z1: 8 }, FELD = { x0: 12, x1: 20.6, z0: -4.8, z1: 6.4 }, MITTE = { x: 16, z: .8 };
 const G = 16, H = 15, R0 = 8, R1 = 23.5, PHI0 = -1.15, PHI1 = 2.25, LMIN = 1.35, SP = .5, K = 1100, D = 34, DECK = .55, LEICHTER = { x: 7.4, z: 14.9 };
 const STEIF = 2.4, ZETA = .14, STEIF0 = 5.5, ZETA0 = .3; // Pendel: Zusatzrückstellung (1/s²), Dämpfungsgrad; …0 = leerer Rahmen, der zappelt weniger
-const TEILUNG = CD + .5, TOL = 1, SCHICHT = 95, FINALE = 31;
+const TEILUNG = CD + .5, TOL = 1, SCHICHT = 95, FINALE = 31, HEIKEL = 1.5, SCHWUNG = 3.2;
 const PLAENE = [
   { name: 'Pyramide', s: [[0, 0], [-1, 0], [1, 0], [-.5, 1], [.5, 1], [0, 2]] },
   { name: 'Treppe', s: [[1, 0], [0, 0], [-1, 0], [1, 1], [0, 1], [1, 2]] },
   { name: 'Stadttor', s: [[-.65, 0], [.65, 0], [-.65, 1], [.65, 1], [0, 2], [0, 3]] },
-  { name: 'Kirchturm', s: [[-.5, 0], [.5, 0], [-.5, 1], [.5, 1], [0, 2], [0, 3]] },
+  { name: 'Kirchturm', s: [[0, 0], [-1, 0], [1, 0], [0, 1], [0, 2], [0, 3]] },
 ];
 const WAREN = {
   socken: { farbe: '#b8402f', zeilen: ['LUTHERSOCKEN', '30.000 Paar · Hier steh ich weich'], funk: 'Dreißigtausend Paar Luthersocken. Schön langsam, die sind frisch gewaschen.' },
   papier: { farbe: '#2f6690', zeilen: ['95 ROLLEN PAPIER', 'einseitig bedrucken, bitte kurz fassen'], funk: 'Fünfundneunzig Rollen Papier. Da will wieder einer diskutieren.' },
-  fluegel: { farbe: '#2f5d8c', art: 'fluegel', funk: 'Ein Konzertflügel. Zum Absetzen nur antippen. Ich höre jeden Fehler.' },
-  schwan: { farbe: '#4f7a4a', zeilen: ['ALTPAPIER', 'gebündelt · Schwäne fernhalten'], art: 'schwan', funk: 'Auf dem Altpapier sitzt Martin, der Schwan. Nicht schaukeln. Der ist nachtragend.' },
-  naegel: { farbe: '#d39a2a', zeilen: ['NÄGEL', '1.517 kg · für Türen aller Art'], funk: 'Nägel, anderthalb Tonnen. Und da hinten kommt einer mit Bugwelle.' },
-  luther: { farbe: '#efe9dc', art: 'luther', funk: 'Letzte Ladung: Luther, Gips, ein Stück. Ganz oben drauf, der Festumzug wartet!' },
+  bier: { farbe: '#6b5a2e', zeilen: ['KUCKUCKSBIER', '95 Fässer · nicht rollen'], funk: 'Kuckucksbier für den Umzug. Wenn das umkippt, weint die halbe Stadt.' },
+  tueren: { farbe: '#5a4a6b', zeilen: ['ERSATZTÜREN', 'Schlosskirche · falls wieder einer nagelt'], funk: 'Ersatztüren für die Schlosskirche. Man lernt ja dazu.' },
+  fluegel: { heikel: 1, farbe: '#2f5d8c', art: 'fluegel', funk: 'Ein Konzertflügel. Zum Absetzen nur antippen. Ich höre jeden Fehler.' },
+  schwan: { heikel: 1, farbe: '#4f7a4a', zeilen: ['ALTPAPIER', 'gebündelt · Schwäne fernhalten'], art: 'schwan', funk: 'Auf dem Altpapier sitzt Martin, der Schwan. Nicht schaukeln. Der ist nachtragend.' },
+  naegel: { heikel: 1, farbe: '#d39a2a', zeilen: ['NÄGEL', '1.517 kg · für Türen aller Art'], funk: 'Nägel, anderthalb Tonnen. Und da hinten kommt einer mit Bugwelle.' },
+  luther: { farbe: '#efe9dc', art: 'luther', funk: 'So. Jetzt atmet keiner mehr.' },
 };
 const ERSATZ = [['#8a5a86', ['ZWIEBELN', 'Ersatzladung · nicht weinen']], ['#6d7f3c', ['GURKEN', 'Ersatzladung · Spreewald, halb so wild']], ['#a85a3a', ['BRATWURST', 'Ersatzladung · Käthe weiß Bescheid']], ['#57717c', ['LEERGUT', 'Ersatzladung · klingt schlimmer, als es ist']]];
 const SPRUCH = {
@@ -34,16 +38,17 @@ const SPRUCH = {
   daneben: ['Da hat sich der Plan erschreckt.', 'Da parkt sonst der Hafenmeister.', 'Das andere Links!'], wasser: ['Nächster Halt: Hamburg.', 'Elbe eins, Kran null.', 'Die Fische hatten nichts bestellt.'], umgeworfen: ['Das stand da schon richtig!', 'Abriss war nicht bestellt.'],
 };
 const wahl = (l) => l[Math.random() * l.length | 0], klemm = (v, a, b) => v < a ? a : v > b ? b : v, zu = (v, z, d) => v < z ? Math.min(z, v + d) : Math.max(z, v - d), weich = (t) => t * t * (3 - 2 * t);
+const ZUG_VON = 84, ZUG_BIS = 27, bahn = (x) => -19.6 + 7.6 * weich(klemm((42 - x) / 14, 0, 1)); // Weg des Festumzugs im Hafenmaß: neben der Straße An der Elbe, hinter der Fahrkartenbude herum, dann zum Kai
 let lauf = 0; // wie oft in dieser Sitzung gespielt: wechselt den Ladeplan
 
 export default {
   id: 'hafenkran', cat: 'elbe', name: { de: 'Hafenkran' },
-  desc: { de: 'Kran 1 liegt in der Elbe. Du fährst Kran 2. Stapel die Ladung nach Plan auf den Kai, ohne den Flügel zu verstimmen, den Schwan zu beleidigen oder Luther die Nase abzubrechen.' },
-  how: [{ keys: 'A / D', de: 'Kran drehen' }, { keys: 'W / S', de: 'Laufkatze raus und rein' }, { keys: 'Leertaste / Shift', de: 'Haken hoch und runter, greift von selbst' }, { keys: 'F / Klick', de: 'Loslassen, am besten über der gelben Marke' }, { keys: 'C', de: 'Kabine oder Seitenblick' }],
+  desc: { de: 'Kran 1 liegt in der Elbe. Du fährst Kran 2. Stapel fünf Kisten nach Plan auf den Kai. Heikle zählen anderthalbfach: Der Flügel verstimmt, der Schwan ist nachtragend. Zuletzt kommt Luther obendrauf, bevor der Festumzug da ist.' },
+  how: [{ keys: 'A / D', de: 'Kran drehen' }, { keys: 'W / S', de: 'Laufkatze vor und zurück' }, { keys: 'Leertaste / Shift', de: 'Haken hoch und runter, greift von selbst' }, { keys: 'F / Klick', de: 'Loslassen, am besten über der gelben Marke' }, { keys: 'C', de: 'Kabine oder Seitenblick' }],
   place: { x: -2262, z: 364, heading: Math.PI + ORT.dreh }, radius: 4,
   score: { unit: { de: 'Punkte' }, better: 'high', medals: [850, 1550, 2000] },
   hour: 16, weather: 'clear', load, start, update,
-  stop(g) { const s = g.s; g.ctx.time.scale = 1; g.ctx.audio.music?.(null); g.ctx.ui.objective?.(null); g.ctx.player.setVisible?.(true); const c = g.ctx.camera; if (s.fov) { c.fov = s.fov; c.near = s.near; c.updateProjectionMatrix(); } if (s.linie) s.linie.paused = false; if (s.tempo != null) g.ctx.sky.speed = s.tempo; g.ctx.ui.prompt?.('hafenkran', null); s.teil?.weg(); s.st?.weg(); },
+  stop(g) { const s = g.s; g.ctx.time.scale = 1; g.ctx.audio.music?.(null); g.ctx.ui.objective?.(null); g.ctx.player.setVisible?.(true); const c = g.ctx.camera; if (s.fov) { c.fov = s.fov; c.near = s.near; c.updateProjectionMatrix(); } if (s.linie) s.linie.paused = false; if (s.tempo != null) g.ctx.sky.speed = s.tempo; g.ctx.ui.prompt?.('hafenkran', null); s.teil?.weg(); s.zug?.weg(); s.st?.weg(); },
 };
 
 // ================================================================ Aufbau
@@ -77,14 +82,16 @@ async function load(g) {
   s.plaetze = s.plan.s.map(([z, l], i, a) => ({ i, k: z, l, x: MITTE.x, z: MITTE.z + z * TEILUNG, y: l * CH, spitze: i === a.length - 1, last: null, stuetzen: a.flatMap(([q, m], j) => m === l - 1 && Math.abs(q - z) < .9 ? [j] : []) }));
   // Ladung: Plätze auf dem Leichter mischen, Luther steht hinten
   s.liege = [-13, -6.3, .4, 7.1].flatMap((x) => [-2.1, 2.1].map((z) => ({ x: x + .2, z, last: null }))); const frei = s.liege.slice(); for (let i = frei.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [frei[i], frei[j]] = [frei[j], frei[i]]; }
-  s.reihe = ['socken', 'papier', 'fluegel', 'schwan', 'naegel'].map((a, i) => ladung(g, a, frei[i], 11 + i * 7)); s.luther = ladung(g, 'luther', frei[5], 3); s.ersatz = 0;
-  s.dran = s.reihe[0];
+  const misch = (l) => { for (let i = l.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [l[i], l[j]] = [l[j], l[i]]; } return l; };
+  s.reihe = ['socken', ...misch(['papier', 'bier', 'tueren']), ...misch(['fluegel', 'schwan', 'naegel'])].map((a, i) => ladung(g, a, frei[i], 11 + i * 7)); s.luther = ladung(g, 'luther', frei[7], 3); s.ersatz = 0;
+  s.dran = s.reihe[0]; s.wahl = [s.dran]; // die erste Kiste ist vorgegeben, danach hat man die Wahl
 
   // Hilfen: Umrisse, Landemarke, Lot, Leitstrahl
   const mb = (f, o, tief = false) => st.neu(new THREE.MeshBasicMaterial({ color: f, transparent: true, opacity: o, depthTest: tief, depthWrite: false, toneMapped: false, fog: false })), hu = s.hu = { geister: [], landung: new THREE.Group(), pfeil: null };
   for (let i = 0; i < 3; i++) { const q = new THREE.Group(), m = mb('#ffd86b', .9), f = mb('#ffd86b', .1, true); q.add(new THREE.Mesh(rahmen(CL, CH, CD), m), new THREE.Mesh(new THREE.BoxGeometry(CL, CH, CD), f), new THREE.Mesh(rahmen(2.4, LH, 2.4), m), new THREE.Mesh(new THREE.BoxGeometry(2.4, LH, 2.4), f)); q.renderOrder = 6; q.userData = { m, f }; L.add(q); hu.geister.push(q); q.visible = false; for (const c of q.children) c.renderOrder = 6; }
   hu.lm = mb('#ffffff', .95); hu.lf = mb('#ffffff', .2); hu.kiste = new THREE.Mesh(flachrahmen(CL, CD), hu.lm); hu.pal = new THREE.Mesh(flachrahmen(2.4, 2.4), hu.lm); hu.fl = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), hu.lf); hu.schatten = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), st.neu(new THREE.MeshBasicMaterial({ color: '#0a0d10', transparent: true, opacity: .42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }))); hu.landung.add(hu.schatten, hu.fl, hu.kiste, hu.pal);
   hu.strahl = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, 1, 6), hu.lm); hu.lot = new THREE.Mesh(new THREE.RingGeometry(.42, .6, 28).rotateX(-Math.PI / 2), hu.lotm = mb('#ffffff', .9)); hu.punkt = new THREE.Mesh(new THREE.CircleGeometry(.16, 16).rotateX(-Math.PI / 2), hu.lotm); hu.lot.add(hu.punkt);
+  hu.wahl = [['SICHER', '×1', '#ffd86b'], ['HEIKEL', '×1,5', '#ff9a4c']].map(([a, b, f]) => { const c = document.createElement('canvas'); c.width = 384; c.height = 136; const q = c.getContext('2d'); q.fillStyle = 'rgba(12,36,35,.88)'; q.beginPath(); q.roundRect(4, 4, 376, 104, 14); q.fill(); q.fillStyle = f; q.fillRect(4, 98, 376, 10); q.beginPath(); q.moveTo(168, 107); q.lineTo(216, 107); q.lineTo(192, 134); q.fill(); q.textBaseline = 'middle'; q.font = '800 62px "Avenir Next Condensed","Roboto Condensed","Arial Narrow",Arial,sans-serif'; q.textAlign = 'left'; q.fillStyle = '#f6f1e4'; q.fillText(a, 22, 54); q.textAlign = 'right'; q.fillStyle = f; q.fillText(b, 362, 54); const t = st.neu(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Sprite(st.neu(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true, toneMapped: false, fog: false }))); m.renderOrder = 8; m.scale.set(3.9, 1.38, 1); m.visible = false; const r = new THREE.Mesh(rahmen(CL + .1, CH + .1, CD + .1, .09), mb(f, .8)); r.renderOrder = 7; r.visible = false; s.schiff.g.add(m, r); return { m, r, f }; });
   hu.pfeil = new THREE.Mesh(new THREE.ConeGeometry(.75, 1.5, 4).rotateX(Math.PI), mb('#ffd86b', .95)); hu.dranR = new THREE.Mesh(rahmen(CL + .1, CH + .1, CD + .1, .09), mb('#ffd86b', .95)); hu.dranL = new THREE.Mesh(rahmen(2.5, LH + .1, 2.5, .09), hu.dranR.material); for (const m of [hu.kiste, hu.pal, hu.fl, hu.strahl, hu.lot, hu.punkt, hu.pfeil, hu.dranR, hu.dranL]) m.renderOrder = 7; hu.schatten.renderOrder = 2; hu.fl.renderOrder = 6;
   L.add(hu.landung, hu.strahl, hu.lot, hu.pfeil); s.schiff.g.add(hu.dranR, hu.dranL); hilfenAus(s);
   hu.wellen = Array.from({ length: 3 }, () => { const m = new THREE.Mesh(new THREE.RingGeometry(.86, 1, 40).rotateX(-Math.PI / 2), mb('#fff', 0, true)); m.visible = false; m.userData.t = 9; L.add(m); return m; });
@@ -94,6 +101,7 @@ async function load(g) {
   s.horst = wer({ outfit: 'warnweste', seed: 66, height: 1.8 }, 9.4, -4.6, -2.2, 'point'); s.kaethe = wer({ outfit: 'katharina', seed: 33, female: true }, 24.4, 5.6, 1.2, 'idle'); s.gast = wer({ outfit: 'tourist', seed: 21 }, 25.2, -4.4, 1.9, 'idle'); s.kapitaen = wer({ outfit: 'kapitaen', seed: 55, female: true }, 14, 0, Math.PI / 2, 'lean', 1.42, s.schiff.g); s.kapitaen.object3d.position.set(13.9, 1.42, 3.9);
   s.fahrer = wer({ outfit: 'alltag', seed: 1 }, kr.sitz.x, kr.sitz.z, Math.PI, 'drive', kr.sitz.y, kr.dreh); s.leute = [s.horst, s.kaethe, s.gast, s.kapitaen, s.fahrer];
 
+  s.zug = festumzug(st, zuschauer); L.add(s.zug.g); s.zugH = (x, z) => world.height(...welt(x, z)) - y;
   toene(ctx.audio); s.pult = new Pult(g); s.kamP = new THREE.Vector3(); s.kamL = new THREE.Vector3(); s.kamOP = new THREE.Vector3(); s.kamOL = new THREE.Vector3(); s.v = new THREE.Vector3(); s.v2 = new THREE.Vector3(); s.q = new THREE.Quaternion(); s.o = new THREE.Object3D();
   stellen(g, 0); bild(g, 0); L.updateMatrixWorld(true); g.camera((c, dt) => kamera(g, c, dt));
 }
@@ -114,6 +122,8 @@ function start(g) {
   const s = g.s; s.phase = 'schicht'; s.pult.zeigen(true); if (s.tempo != null) g.ctx.sky.speed = 2.8; g.score(0); g.hud('ladung', { de: 'Ladung' }, '0/6'); g.hud('serie', { de: 'Serie' }, '×1'); g.timer(SCHICHT, () => { s.zeitum = true; g.sound('horn', { vol: .5 }); if (s.k.last || s.raus.length) g.toast({ de: 'Feierabend! Die Kiste noch, dann kommt der Luther.' }); naechstes(g); });
   g.ctx.audio.music?.('race'); s.winde = g.loop('hk-winde', { vol: 0 }); s.winde?.setVolume?.(0); g.ctx.ui.objective?.({ de: `Ladeplan „${s.plan.name}“: gelb umrandete Kiste holen, auf gelben Umriss stellen` }); funk(g, 'Kran 2, hörst du mich? Kran 1 antwortet seit Dienstag nicht mehr. Der liegt in der Elbe.', 5200);
 }
+/** Beschriftung der beiden Achsen am benutzten Gerät */
+function achsen(g) { const i = g.input, L = (a) => i.label(a); return g.ctx.touch?.on || i.lastDevice === 'gamepad' ? ['Stick ←→', 'Stick ↑↓'] : [`${L('left')} ${L('right')}`, `${L('fwd')} ${L('back')}`]; }
 function funk(g, text, ms = 3600, wer = 'Jochen (Einweiser)') { g.ctx.ui.subtitle?.(wer, { de: text }, ms); g.s.funkT = g.time; }
 
 // ================================================================ Ablauf
@@ -124,7 +134,7 @@ function update(g, dt) {
 
 function steuern(g, dt) {
   const s = g.s, i = g.input, k = s.k, e = k.ein, x = i.axis('x'), y = i.axis('y'), aus = s.phase === 'ende', seite = s.sicht === 'seite', gp = i.gamepad, ry = gp ? gp.axes[3] ?? 0 : 0;
-  if (i.pressed('camera')) { i.eat('camera'); s.sicht = seite ? 'kabine' : 'seite'; if (!s.gesagt && !seite) { s.gesagt = true; g.toast({ de: 'Seitenblick: A D fährt die Katze, W S dreht den Kran.' }); } g.sound('click'); }
+  if (i.pressed('camera')) { i.eat('camera'); s.sicht = seite ? 'kabine' : 'seite'; if (!s.gesagt && !seite) { s.gesagt = true; const [q, h] = achsen(g); g.toast({ de: `Seitenblick: ${q} fährt die Katze, ${h} dreht den Kran.` }); } g.sound('click'); }
   s.rad = klemm((s.rad ?? 0) * Math.exp(-dt * 6) + (i.wheel ?? 0) * .5, -1, 1); let hub = (i.down('up') || i.down('yawR') ? 1 : 0) - (i.down('downw') && !i.down('camera') || i.down('yawL') ? 1 : 0) - (Math.abs(ry) > .2 ? ry : 0) - (Math.abs(s.rad) > .12 ? s.rad : 0);
   e.dreh = aus ? 0 : seite ? y : -x; e.katze = aus ? 0 : seite ? x : y; e.hub = aus ? .35 * (k.last ? 0 : 1) : klemm(hub, -1, 1); if (!k.last && k.schlaff && Math.hypot(k.ux - k.ax, k.uz - k.az) > 1.3) { k.auto = Math.max(k.auto, .3); e.hub = 0; } // Rahmen liegt noch auf, Kran ist schon weg: anheben
   if (k.auto > 0) { k.auto -= dt; if (e.hub === 0) e.hub = .8; else if (e.hub < 0) k.auto = 0; }
@@ -191,8 +201,10 @@ function logik(g, dt) {
   const unten = last ? t.y - last.h / 2 : t.y - SP / 2, hx = last ? last.hx : CL / 2 - .1, hz = last ? last.hz : CD / 2 - .1; k.unten = unten; k.grund = flaeche(s, t.x, t.z, hx, hz, last); k.luft = unten - k.grund;
   if (s.zeitum && last && s.phase === 'schicht' && (s.ueber = (s.ueber ?? 0) + dt) > 10) { funk(g, 'Feierabend ist Feierabend. Ich mach den Haken auf.', 2600); return loslassen(g); }
   // Ziel und Abstand
-  s.ziel = null; k.zieh = null; let d = 99;
-  if (last) { let best = 1e9; for (const p of s.plaetze) if (erlaubt(s, p, last)) { const q = Math.hypot(t.x - p.x, t.z - p.z); if (q < best) { best = q; s.ziel = p; } } d = best; }
+  s.ziel = null; k.zieh = null; let d = 99; if (s.vorlauf > 0 && (s.vorlauf -= dt) <= 0) uhrAn(g);
+  if (g.ctx.touch?.on && g.time > 8 && !s.zettel) { s.zettel = true; g.ctx.ui.objective?.(null); } // auf dem Telefon ist der Platz knapp
+  if (!last && s.wahl.length > 1) { const w = (p) => { const c = s.v.copy(p.o.position).applyMatrix4(s.schiff.g.matrix); return Math.hypot(c.x - t.x, c.z - t.z); }; for (const p of s.wahl) if (p !== s.dran && p.zust === 'schiff' && (s.dran?.zust !== 'schiff' || w(p) < w(s.dran) - .8)) s.dran = p; } // gemeint ist die Kiste, über der der Haken gerade ist
+  if (last) { let best = 1e9; for (const p of s.plaetze) if (erlaubt(s, p, last)) { const q = Math.hypot(t.x - p.x, t.z - p.z); if (q < best) { best = q; s.ziel = p; } } d = best; if (d > 3) s.fernT = g.time; }
   else if (s.dran?.zust === 'schiff' && k.auto <= 0) { const c = s.v.copy(s.dran.o.position).applyMatrix4(s.schiff.g.matrix), ox = c.x - t.x, oz = c.z - t.z, oben = c.y + s.dran.h / 2, sp = unten - oben; d = Math.hypot(ox, oz); s.dranP = { x: c.x, z: c.z, y: oben }; if (sp < 1.7 && sp > -.4 && Math.abs(ox) < 1.5 && Math.abs(oz) < 1.3) { k.zieh = { x: ox, z: oz }; if (sp < .16 && Math.abs(ox) < .85 && Math.abs(oz) < .7) greifen(g, s.dran); } }
   k.d = d;
   // Einparkhilfe
@@ -210,7 +222,7 @@ function logik(g, dt) {
   for (const p of s.teile) if (p.zust === 'fest') { if (p.ruck != null) { p.ruck = Math.min(1, p.ruck + dt * 4.5); const f = weich(p.ruck), z = p.platz; I.x = p.von.x + (z.x - p.von.x) * f; I.y = p.von.y + (z.y + p.h / 2 + .004 - p.von.y) * f + Math.sin(f * Math.PI) * .05; I.z = p.von.z + (z.z - p.von.z) * f; p.body.setTranslation(I, true); s.q.set(p.vq.x, p.vq.y, p.vq.z, p.vq.w).slerp(s.eins ??= new g.THREE.Quaternion(), f); p.body.setRotation(s.q, true); if (p.ruck >= 1) { p.ruck = null; p.body.setBodyType(s.R.RigidBodyType.Dynamic, true); I.x = I.y = I.z = 0; p.body.setLinvel(I, true); p.body.setAngvel(I, true); p.body.collider(0).setDensity(.34); g.sound('hk-klack', { vol: .5 }); } } else { const q = p.body.translation(), z = p.platz; if (Math.hypot(q.x - z.x, q.z - z.z) > 1.1 || Math.abs(q.y - z.y - p.h / 2) > .8) umgeworfen(g, p); } }
   if (s.phase === 'finale' && g.left != null) s.pult.rand.style.opacity = g.left < 10 ? .35 + .35 * Math.sin(g.time * 7) : 0;
   if (s.phase === 'finale' && g.left != null && g.left < 10 && Math.floor(g.left) !== s.sek) { s.sek = Math.floor(g.left); g.sound('count', { vol: .5, rate: 1 + (10 - g.left) * .03 }); }
-  if (s.phase === 'ende') { s.endeT += dt; if (s.endeArt === 'gut' && Math.random() < dt * 60 && s.endeT < 3) s.teil.los({ x: MITTE.x, y: 11 + Math.random() * 4, z: MITTE.z, n: 3, streu: 7, v: 1.5, auf: .5, g: 2.6, d: 1.2, s: .26, T: 3.2, w: 9, boden: .02, farben: ['#e2a621', '#c2402e', '#2f7f83', '#f4efe2', '#7fb069'] }); if (s.endeT > (s.endeArt === 'zeit' ? 2.4 : 3.8)) g.finish(g.points, { text: { de: s.schluss } }); }
+  if (s.phase === 'ende') { s.endeT += dt; if (s.endeArt === 'gut' && Math.random() < dt * 60 && s.endeT < 3) s.teil.los({ x: MITTE.x, y: 11 + Math.random() * 4, z: MITTE.z, n: 3, streu: 7, v: 1.5, auf: .5, g: 2.6, d: 1.2, s: .26, T: 3.2, w: 9, boden: .02, farben: ['#e2a621', '#c2402e', '#2f7f83', '#f4efe2', '#7fb069'] }); if (s.endeT > (s.endeArt === 'zeit' ? 2.4 : 3.8)) g.points > 0 ? g.finish(g.points, { text: { de: s.schluss } }) : g.fail({ de: s.schluss }); }
   g.hud('serie', { de: 'Serie' }, '×' + String(faktor(s)).replace('.', ',')); const n = s.dran; if (!n && !last && !s.raus.length && s.phase !== 'ende') naechstes(g);
 }
 const faktor = (s) => 1 + Math.min(4, Math.max(0, s.serie - 1)) * .25;
@@ -220,13 +232,13 @@ function greifen(g, p) {
   const s = g.s, k = s.k, w = s.w, R = s.R; s.w.removeCollider(p.kol, true); p.kol = null; p.liege.last = null; s.schiff.g.updateMatrixWorld(true); s.L.attach(p.o); const sp = k.leer.translation(), v = k.leer.linvel(), q = p.o.quaternion;
   p.body = w.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(p.o.position.x, p.o.position.y, p.o.position.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }).setLinvel(v.x * .3, 0, v.z * .3).setAngularDamping(1.6).setCcdEnabled(true));
   if (p.art === 'luther') { w.createCollider(R.ColliderDesc.cuboid(1.2, .42, 1.2).setTranslation(0, -LH / 2 + .42, 0).setDensity(.55).setFriction(.95), p.body); w.createCollider(R.ColliderDesc.cylinder(1.5, .62).setTranslation(0, .4, 0).setDensity(.12).setFriction(.6), p.body); } else w.createCollider(R.ColliderDesc.cuboid(p.hx, p.h / 2, p.hz).setDensity(.1).setFriction(.85), p.body);
-  k.versatz.set(sp.x - p.o.position.x, 0, sp.z - p.o.position.z); k.leer.setEnabled(false); k.last = p; p.zust = 'haken'; p.t = 0; p.dv = 0; k.L = Math.max(LMIN, H - (p.o.position.y + p.h / 2 + SP)); k.hv = 0; s.dran = null; s.tGriff = g.time;
+  k.versatz.set(sp.x - p.o.position.x, 0, sp.z - p.o.position.z); k.leer.setEnabled(false); k.last = p; p.zust = 'haken'; p.t = 0; p.dv = 0; k.L = Math.max(LMIN, H - (p.o.position.y + p.h / 2 + SP)); k.hv = 0; s.dran = null; s.wahl = []; s.tGriff = s.fernT = g.time;
   g.sound('hk-klack', { vol: .9 }); g.ctx.cam.shake?.(.12); const c = p.o.position; s.teil.los({ x: c.x, y: c.y + p.h / 2, z: c.z, n: 16, v: 4, auf: 3, s: .09, T: .45, bx: p.hx, bz: p.hz, farben: ['#ffd86b', '#fff3c4', '#ff9d3c'] }); if (p.W.funk) funk(g, p.W.funk, 4300); if (p.id === 'naegel') { s.bootT = 0; g.sound('horn', { vol: .4, rate: 1.4 }); }
 }
 
 function loslassen(g) {
   const s = g.s, k = s.k, p = k.last, t = p.body.translation(), q = p.body.rotation(), v = p.body.linvel(); I.x = t.x; I.y = t.y + p.h / 2 + SP / 2 + .02; I.z = t.z; k.leer.setEnabled(true); k.leer.setTranslation(I, true); k.leer.setRotation(q, true); k.leer.setLinvel(v, true); I.x = I.y = I.z = 0; k.leer.setAngvel(I, true);
-  k.last = null; k.auto = .75; k.hv = Math.min(0, k.hv); k.luft = 0; p.zust = 'frei'; p.t = 0; p.ruhe = 0; p.fall = Math.max(0, k.unten - k.grund); s.raus.push(p); g.sound('clank', { vol: .7 }); if (p.fall > 2.2) funk(g, 'Das nennt man bei uns werfen.', 2200); s.fall = p; naechstes(g);
+  k.last = null; k.auto = .75; k.hv = Math.min(0, k.hv); k.luft = 0; p.zust = 'frei'; p.t = 0; p.ruhe = 0; p.fall = Math.max(0, k.unten - k.grund); p.schwung = g.time - (s.fernT ?? -9) < SCHWUNG; s.raus.push(p); g.sound('clank', { vol: .7 }); if (p.fall > 2.2) funk(g, 'Das nennt man bei uns werfen.', 2200); s.fall = p; naechstes(g);
 }
 
 /** Stoß an einer Fracht: Ton, Staub, Schaden */
@@ -247,18 +259,18 @@ function werten(g, p) {
   if (!z && auf > .97 && Math.abs(q.z - LEICHTER.z) < 3.3 && Math.abs(q.x - LEICHTER.x + 2.6) < 13 && q.y - p.h / 2 < s.schiff.g.position.y + DECK + .6) return zurueck(g, p);
   if (!z || d > TOL || auf < .97) { if (p.art === 'luther') return finaleDaneben(g, p, auf > .9); p.zust = 'raeumen'; p.t = 0; return verloren(g, p, 'daneben'); }
   p.zust = 'fest'; p.platz = z; z.last = p; p.von = { x: q.x, y: q.y, z: q.z }; p.vq = { x: r.x, y: r.y, z: r.z, w: r.w }; p.ruck = 0; p.body.setBodyType(s.R.RigidBodyType.KinematicPositionBased, true); s.fertig++; s.verluste ??= 0;
-  const stufe = d < .22 ? 0 : d < .48 ? 1 : d < .75 ? 2 : 3; s.serie = stufe < 2 ? s.serie + 1 : 0; const f = faktor(s), roh = 50 + 150 * (1 - Math.max(0, d - .06) / (TOL - .06)) ** 1.3 + z.l * 25, kunst = p.art === 'fluegel' ? Math.round(p.heil * 100) : p.art === 'schwan' ? p.flog ? 0 : 100 : p.art === 'luther' ? p.heil === 1 ? 250 : 80 : 0, pkt = Math.round((roh * (p.art === 'luther' ? 2 : 1) * f + kunst) / 5) * 5;
+  const stufe = d < .22 ? 0 : d < .48 ? 1 : d < .75 ? 2 : 3; s.serie = stufe < 2 ? s.serie + 1 : 0; const f = faktor(s), hk = p.W.heikel ? HEIKEL : 1, schw = p.schwung && d < .5 ? 75 : 0, roh = 50 + 150 * (1 - Math.max(0, d - .06) / (TOL - .06)) ** 1.3 + z.l * 25, kunst = p.art === 'fluegel' ? Math.round(p.heil * 100) : p.art === 'schwan' ? p.flog ? 0 : 100 : p.art === 'luther' ? p.heil === 1 ? 250 : 80 : 0, pkt = Math.round((roh * (p.art === 'luther' ? 2 : 1) * f * hk + kunst) / 5) * 5 + schw;
   g.score(pkt); s.stats.push({ id: p.id, d: +d.toFixed(2), pkt, t: +g.time.toFixed(1), heil: p.heil }); s.sTot += Math.max(0, 1 - Math.max(0, d - .1) / 1.4); g.hud('ladung', { de: 'Ladung' }, `${s.plaetze.filter((o) => o.last).length}/6`);
-  const wo = welt(s, z.x, z.y + p.h + .6, z.z).clone(), name = ['Perfekt!', 'Sauber!', 'Passt', 'Passt schon'][stufe], zusatz = kunst && p.art === 'fluegel' ? p.heil === 1 ? 'Flügel heil +100' : `leicht verstimmt +${kunst}` : p.art === 'schwan' && kunst ? 'Martin sitzt noch +100' : f > 1 ? `Serie ×${String(f).replace('.', ',')}` : `${Math.round(d * 100)} cm daneben`; s.pult.ruf(`${name} +${pkt}`, zusatz, wo, ['#ffe27a', '#b9f2a1', '#fff4d2', '#e7dcc4'][stufe], stufe ? 1 : 1.3);
+  const wo = welt(s, z.x, z.y + p.h + .6, z.z).clone(), name = ['Perfekt!', 'Sauber!', 'Passt', 'Passt schon'][stufe], zusatz = kunst && p.art === 'fluegel' ? p.heil === 1 ? 'Flügel heil +100' : `leicht verstimmt +${kunst}` : p.art === 'schwan' && kunst ? 'Martin sitzt noch +100' : hk > 1 ? `heikel ×1,5${f > 1 ? ` · Serie ×${String(f).replace('.', ',')}` : ''}` : f > 1 ? `Serie ×${String(f).replace('.', ',')}` : `${Math.round(d * 100)} cm daneben`; s.pult.ruf(`${name} +${pkt}`, zusatz, wo, ['#ffe27a', '#b9f2a1', '#fff4d2', '#e7dcc4'][stufe], stufe ? 1 : 1.3); if (schw) { s.schwuenge = (s.schwuenge ?? 0) + 1; s.pult.ruf('Aus dem Schwung!', '+75', welt(s, z.x, z.y + p.h + 3.4, z.z), '#9fe0ff', 1.05); g.sound('whoosh', { vol: .6, rate: 1.3 }); }
   if (stufe < 2) { ring(s, z.x, z.y + .1, z.z, stufe ? '#b9f2a1' : '#ffe27a'); s.teil.los({ x: z.x, y: z.y + .2, z: z.z, n: stufe ? 14 : 34, v: 5, auf: 5, s: .13, T: .9, bx: p.hx, bz: p.hz, g: 11, farben: stufe ? ['#d9f7c8', '#fff'] : ['#ffd86b', '#fff3c4', '#ff9d3c'] }); } if (!stufe) { zeitlupe(g, .35, .28); g.sound('chime', { vol: .8, rate: 1 + s.serie * .08 }); } else g.sound(stufe < 3 ? 'success' : 'pop', { vol: .5 });
   if (p.art === 'fluegel' && p.heil === 1) g.sound('hk-akkord', { vol: .8 }); if (p.martin && !p.flog) setTimeout(() => g.running && p.zust === 'fest' && abflug(g, p, false), 900); const jubel = stufe < 2 ? 'cheer' : 'clap'; for (const l of [s.horst, s.gast, s.kaethe]) einmal(l, jubel);
-  if (p.art === 'luther') { s.schluss = p.heil === 1 ? 'Hier steht er. Er kann nicht anders. Die Nase auch nicht.' : 'Hier steht er. Die Nase liegt in Kiste drei.'; return ende(g, 'gut'); }
+  if (p.art === 'luther') { const r = Math.floor(g.left ?? 0); if (r > 0) { g.score(r * 10); s.restL = r; s.pult.ruf(`Vor dem Umzug +${r * 10}`, `${r} Sekunden übrig`, welt(s, z.x, z.y + p.h + 2.6, z.z), '#9fe0ff', .9); g.sound('coin', { vol: .8 }); } s.schluss = p.heil === 1 ? 'Hier steht er. Er kann nicht anders. Die Nase auch nicht.' : 'Hier steht er. Die Nase liegt in Kiste drei.'; return ende(g, 'gut'); }
   if (g.time - s.funkT > 3) funk(g, wahl(SPRUCH[['perfekt', 'sauber', 'passt', 'schief'][stufe]]), 2600); if (s.phase === 'schicht' && !s.dran && !s.k.last) naechstes(g);
 }
 /** auf dem Leichter abgesetzt: gilt als nicht abgeholt */
 function zurueck(g, p) {
-  const s = g.s; s.w.removeRigidBody(p.body); p.body = null; p.zust = 'schiff'; s.schiff.g.updateMatrixWorld(true); s.schiff.g.attach(p.o); p.rel = { x: p.o.position.x, y: DECK + .1 + p.h / 2, z: p.o.position.z }; p.o.position.y = p.rel.y; p.o.rotation.set(0, 0, 0); p.kol = s.w.createCollider(s.R.ColliderDesc.cuboid(p.hx, p.h / 2, p.hz).setTranslation(p.rel.x, p.rel.y, p.rel.z).setFriction(.6), s.leib); p.liege = { x: p.rel.x, z: p.rel.z, last: p }; s.raus = s.raus.filter((o) => o !== p);
-  g.toast({ de: 'Zurück auf dem Schiff. Der Kapitän ist verwirrt.' }); if (p.art === 'luther') s.dran = p; else { s.reihe.unshift(p); if (!s.k.last) s.dran = p; }
+  const s = g.s; s.w.removeRigidBody(p.body); p.body = null; p.zust = 'schiff'; s.schiff.g.updateMatrixWorld(true); s.schiff.g.attach(p.o); const w = p.o.position, l = s.liege.filter((o) => !o.last).sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0] ?? { x: w.x, z: w.z }; p.rel = { x: l.x, y: DECK + .1 + p.h / 2, z: l.z }; w.set(p.rel.x, p.rel.y, p.rel.z); s.teil.los({ x: LEICHTER.x + l.x, y: s.wasser + w.y, z: LEICHTER.z + l.z, n: 20, v: 3, auf: 2, s: .4, T: .7, bx: 2.6, bz: 1, g: 1, d: 2, farben: ['#cfc7b4', '#e2dbc9'] }); p.o.rotation.set(0, 0, 0); p.kol = s.w.createCollider(s.R.ColliderDesc.cuboid(p.hx, p.h / 2, p.hz).setTranslation(p.rel.x, p.rel.y, p.rel.z).setFriction(.6), s.leib); p.liege = l; l.last = p; s.raus = s.raus.filter((o) => o !== p);
+  g.toast({ de: 'Zurück auf dem Schiff. Die Kapitänin ist verwirrt.' }); if (p.art === 'luther') { s.dran = p; s.wahl = [p]; } else { s.reihe.unshift(p); if (!s.k.last && s.phase === 'schicht') { s.dran = null; naechstes(g); } }
 }
 function einmal(p, a) { p.play(a, { once: true }); p.zurueck = 1.8; }
 function verloren(g, p, art) {
@@ -271,20 +283,23 @@ function entfernen(g, p) { const s = g.s; if (p.body) s.w.removeRigidBody(p.body
 /** Was kommt als Nächstes an den Haken? */
 function naechstes(g) {
   const s = g.s; if (s.phase !== 'schicht' || s.k.last || s.dran && !s.zeitum) return; const wartet = s.raus.some((p) => p.zust === 'frei'), luecken = s.plaetze.filter((p) => !p.last && !p.spitze).length;
-  if (s.zeitum || !luecken) { if (wartet) { s.dran = null; return; } return finale(g); } if (wartet && luecken <= 1) return; s.reihe = s.reihe.filter((p) => p.zust === 'schiff'); s.dran = s.reihe[0] ?? null;
-  if (!s.dran && !wartet) { const l = s.liege.filter((o) => !o.last); if (l.length) s.reihe.push(s.dran = ladung(g, 'ersatz', wahl(l), 60 + s.ersatz)); }
+  if (s.zeitum || !luecken) { if (wartet) { s.dran = null; return; } return finale(g); } if (wartet && luecken <= 1) return; s.reihe = s.reihe.filter((p) => p.zust === 'schiff'); s.dran = null; const a = s.reihe.find((p) => !p.W.heikel), b = s.reihe.find((p) => p.W.heikel); s.wahl = !s.tGriff ? s.reihe.slice(0, 1) : a && b ? [a, b] : s.reihe.slice(0, 1); s.dran = s.wahl[0] ?? null; if (s.wahl.length > 1 && !s.erklaert) { s.erklaert = true; setTimeout(() => g.running && s.phase === 'schicht' && funk(g, 'Du hast die Wahl: sicher und einfach, oder heikel und anderthalbfach.', 4200), 1600); }
+  if (!s.dran && !wartet) { const l = s.liege.filter((o) => !o.last); if (l.length) { s.reihe.push(s.dran = ladung(g, 'ersatz', wahl(l), 60 + s.ersatz)); s.wahl = [s.dran]; } }
 }
 function finale(g) {
-  const s = g.s, rest = Math.max(0, g.left ?? 0), extra = Math.round(rest * 5); s.phase = 'finale'; s.dran = s.luther; g.left = null; if (extra > 0) { g.score(extra); s.stats.push({ rest: +rest.toFixed(1), extra }); s.pult.ruf(`Vor Feierabend +${extra}`, `${Math.round(rest)} Sekunden übrig`, welt(s, MITTE.x, 9, MITTE.z), '#9fe0ff'); g.sound('coin', { vol: .8 }); }
-  g.timer(FINALE, () => { if (s.phase !== 'finale') return; if (s.raus.length || s.k.last && s.k.luft < 1.2 && s.k.d < 1.5) { s.nachspiel = true; s.gnade = 4; return; } vorbei(g); }); g.tick((dt) => { if (s.nachspiel && s.phase === 'finale' && (s.gnade -= dt) < 0 && !s.raus.length) vorbei(g); });
-  g.ctx.ui.banner?.({ de: 'Letzte Ladung: Luther' }, { de: 'Ganz oben drauf. Der Festumzug wartet!' }, { ms: 2200 }); g.ctx.audio.music?.('tense'); funk(g, WAREN.luther.funk, 4200); g.ctx.ui.objective?.({ de: 'Gips-Luther ganz oben auf den Stapel. Sanft, die Nase ist nur geklebt.' }); s.wind.naechste = klemm(s.wind.naechste, 3.5, 6);
+  const s = g.s, rest = Math.max(0, g.left ?? 0), extra = Math.round(rest * 5); s.phase = 'finale'; s.dran = s.luther; s.wahl = [s.luther]; g.left = null; s.vorlauf = 1.6; g.hud('time', { de: 'Zeit' }, FINALE); s.zug.g.visible = true; s.laerm = g.loop('crowd', { vol: 0 }); s.laerm?.setVolume?.(0); if (extra > 0) { g.score(extra); s.stats.push({ rest: +rest.toFixed(1), extra }); s.pult.ruf(`Vor Feierabend +${extra}`, `${Math.round(rest)} Sekunden übrig`, welt(s, MITTE.x, 9, MITTE.z), '#9fe0ff'); g.sound('coin', { vol: .8 }); }
+  s.pult.titel('Letzte Ladung: Luther', 'Ganz oben drauf. Hinten kommt schon der Festumzug!'); g.ctx.audio.music?.('tense'); funk(g, 'Luther, Gips, ein Stück. Jede Sekunde vor dem Umzug zählt!', 3600); if (!g.ctx.touch?.on) g.ctx.ui.objective?.({ de: 'Gips-Luther ganz oben auf den Stapel. Sanft, die Nase ist nur geklebt.' }); s.wind.naechste = klemm(s.wind.naechste, 3.5, 6);
+}
+/** erst wenn die Ansage gelesen ist, läuft die Uhr */
+function uhrAn(g) {
+  const s = g.s; if (s.phase !== 'finale') return; g.timer(FINALE, () => { if (s.phase !== 'finale') return; if (s.raus.length || s.k.last && s.k.luft < 1.2 && s.k.d < 1.5) { s.nachspiel = true; s.gnade = 4; return; } vorbei(g); }); g.tick((dt) => { if (s.nachspiel && s.phase === 'finale' && (s.gnade -= dt) < 0 && !s.raus.length) vorbei(g); });
 }
 function vorbei(g) { const s = g.s; s.schluss = s.k.last ? 'Der Festumzug ist weg. Luther hängt noch, aber die Aussicht ist gut.' : 'Der Festumzug ist ohne Luther los. Er bleibt noch eine Woche auf dem Schiff.'; s.pult.ruf('Zu spät!', 'Der Umzug ist los.', welt(s, MITTE.x, 8, MITTE.z), '#ffb27a'); ende(g, 'zeit'); }
 function finaleDaneben(g, p, steht) {
   const s = g.s; if (s.phase === 'ende') return; const q = p.body.translation(), nass = p.zust === 'nass'; s.luthP = q; let e = 0; if (steht) { e = 100; g.score(e); s.schluss = 'Er steht. Nur eben woanders. Passt ja irgendwie zu ihm.'; } else s.schluss = nass ? 'Luther treibt Richtung Hamburg. Hier schwamm er.' : 'Hier stand er. Kurz.'; s.pult.ruf(steht ? `Steht! +${e}` : nass ? 'Platsch!' : '„Hier stand ich.“', steht ? 'Nur nicht auf dem Plan.' : '', welt(s, q.x, Math.max(2, q.y + 3), q.z), '#ffb27a', 1.1); if (p.zust === 'frei') p.zust = 'liegt'; ende(g, 'daneben');
 }
 function ende(g, art) {
-  const s = g.s; if (s.phase === 'ende') return; s.phase = 'ende'; s.endeArt = art; s.endeT = 0; s.dran = null; g.left = null; s.pult.zeigen(true); s.pult.wind(null); s.pult.zustand(null); s.pult.rand.style.opacity = 0; const fertig = s.plaetze.filter((p) => p.last).length, soll = Math.round(s.sTot / 6 * 100 + (fertig === 6 ? 4 : 0)); s.schluss += ` Planerfüllung: ${soll} %.`; g.ctx.ui.objective?.(null);
+  const s = g.s; if (s.phase === 'ende') return; s.phase = 'ende'; s.endeArt = art; s.endeT = 0; s.dran = null; s.wahl = []; s.laerm?.setVolume?.(art === 'gut' ? .8 : .3); g.left = null; s.pult.zeigen(true); s.pult.wind(null); s.pult.zustand(null); s.pult.rand.style.opacity = 0; const fertig = s.plaetze.filter((p) => p.last).length, soll = Math.round(s.sTot / 6 * 100 + (fertig === 6 ? 4 : 0)); s.schluss += ` Planerfüllung: ${soll} %.`; g.ctx.ui.objective?.(null);
   if (art === 'gut') { zeitlupe(g, .3, .7); g.sound('cheer'); g.sound('horn', { vol: .7 }); g.sound('applause', { vol: .7 }); for (const l of [s.horst, s.gast, s.kaethe, s.kapitaen]) l.play('cheer'); g.ctx.audio.music?.('festival'); } else { g.ctx.audio.music?.(null); g.sound('laugh', { vol: .5 }); } if (s.k.last && art === 'zeit') s.k.ein.hub = 0;
 }
 function zeitlupe(g, tempo, sek) { const s = g.s; s.lupe = performance.now() + sek * 1000; g.ctx.time.scale = tempo; }
@@ -313,6 +328,7 @@ function bild(g, dt) {
   { const n = 3, h = dt / n, ax = -(k.vaz * Math.cos(k.phi) - k.vax * Math.sin(k.phi)) * 0, a1 = k.sv * 9, a2 = k.hv * .9 + (s.wackel ?? 0) * 30; for (let i = 0; i < n; i++) { k.wvx += (-150 * k.wx - 3.2 * k.wvx + (a2 - (k.pa2 ?? 0)) * 6 + ax) * h; k.wvz += (-150 * k.wz - 3.2 * k.wvz + (a1 - (k.pa1 ?? 0)) * 22) * h; k.wx += k.wvx * h; k.wz += k.wvz * h; } k.pa1 = (k.pa1 ?? 0) + (a1 - (k.pa1 ?? 0)) * Math.min(1, dt * 8); k.pa2 = (k.pa2 ?? 0) + (a2 - (k.pa2 ?? 0)) * Math.min(1, dt * 8); s.wackel = Math.max(0, (s.wackel ?? 0) - dt * 3); kr.wackel.kopf.rotation.set(klemm(k.wx, -.5, .5), 0, klemm(k.wz, -.5, .5)); }
   { const w = s.wind, a = Math.hypot(w.x, w.z), f = klemm(a / 1.4, 0, 1); kr.windsack.rotation.y = Math.atan2(-w.z, w.x) - k.phi; for (const [i, q] of kr.glieder.entries()) q.rotation.z = (i ? -.12 : -.9) * (1 - f) + Math.sin(s.T * 9 - i) * .05 * f; }
   s.teil.update(dt); for (const m of s.hu.wellen) if (m.visible) { const t = m.userData.t += dt * 1.5; m.scale.setScalar(1 + weich(Math.min(1, t)) * 7); m.material.opacity = Math.max(0, .8 * (1 - t)); if (t >= 1) m.visible = false; }
+  if (s.zug.g.visible) { const f = g.left != null ? 1 - g.left / FINALE : s.phase === 'finale' && s.vorlauf > 0 ? 0 : s.zugF ?? 1; s.zugF = s.phase === 'ende' && s.endeArt !== 'gut' ? f + dt * .035 : f; s.zug.setz(ZUG_VON + (ZUG_BIS - ZUG_VON) * s.zugF, bahn, s.zugH, s.T, s.phase === 'ende' && s.endeArt === 'gut'); if (s.phase === 'finale') s.laerm?.setVolume?.(.08 + .5 * f * f); }
   if (s.phase === 'vor') return; if (s.lupe && performance.now() > s.lupe) { s.lupe = 0; g.ctx.time.scale = 1; }
   hilfen(g); anzeigen(g);
   const lauf = Math.min(1, Math.abs(k.sv) * 1.4 + Math.abs(k.tv) * .12 + Math.abs(k.hv) * .17); s.winde?.setVolume?.(lauf * .32); s.winde?.setRate?.(.7 + Math.abs(k.hv) * .1 + Math.abs(k.tv) * .06 + Math.abs(k.sv) * .5);
@@ -321,23 +337,25 @@ function bild(g, dt) {
 }
 let achse; const ACHSE_V = (g) => achse ??= new g.THREE.Vector3(ACHSE.x, ACHSE.y, ACHSE.z);
 
-function hilfenAus(s) { const h = s.hu; h.landung.visible = h.strahl.visible = h.lot.visible = h.pfeil.visible = h.dranR.visible = h.dranL.visible = false; for (const q of h.geister) q.visible = false; }
+function hilfenAus(s) { const h = s.hu; h.landung.visible = h.strahl.visible = h.lot.visible = h.pfeil.visible = h.dranR.visible = h.dranL.visible = false; for (const w of h.wahl) w.m.visible = w.r.visible = false; for (const q of h.geister) q.visible = false; }
 const FARBE = (d) => d < .22 ? '#6dff9a' : d < .48 ? '#c9f58a' : d < 1 ? '#ffd86b' : '#ffffff';
 function hilfen(g) {
   const s = g.s, h = s.hu, k = s.k, last = k.last; if (s.phase === 'ende') return hilfenAus(s); const f = s.farbe = FARBE(k.d), puls = .5 + .5 * Math.sin(g.time * 5), luther = last?.art === 'luther', hx = last ? last.hx : CL / 2, hz = last ? last.hz : CD / 2, y = k.grund + .05;
   h.landung.visible = k.luft > .12; h.landung.position.set(k.ux, y, k.uz); h.kiste.visible = !luther; h.pal.visible = luther; h.schatten.scale.set(hx * 2, 1, hz * 2); h.fl.scale.set(hx * 2, 1, hz * 2); h.lm.color.set(f); h.lf.color.set(f); h.lm.opacity = last ? .95 : .7; h.lf.opacity = last ? .16 + (k.d < .48 ? .16 : 0) : .08; h.schatten.material.opacity = .2 + .3 * klemm(1 - k.luft / 14, 0, 1);
   h.strahl.visible = k.luft > .3; h.strahl.position.set(k.ux, (k.unten + y) / 2, k.uz); h.strahl.scale.y = Math.max(.01, k.unten - y); h.lot.visible = true; h.lot.position.set(k.ax, flaeche(s, k.ax, k.az, .3, .3, last) + .08, k.az); h.lotm.color.set(f); h.lotm.opacity = .85;
   let i = 0; if (last) for (const p of s.plaetze) { if (i > 2 || !erlaubt(s, p, last)) continue; const q = h.geister[i++], hell = p === s.ziel; q.visible = true; q.position.set(p.x, p.y + last.h / 2 + .02, p.z); q.children[0].visible = q.children[1].visible = !luther; q.children[2].visible = q.children[3].visible = luther; q.userData.m.color.set(hell ? f === '#ffffff' ? '#ffd86b' : f : '#ffd86b'); q.userData.m.opacity = hell ? .7 + puls * .3 : .3; q.userData.f.color.copy(q.userData.m.color); q.userData.f.opacity = hell ? .1 + puls * .08 : .03; } for (; i < 3; i++) h.geister[i].visible = false;
-  const n = !last && s.dran?.zust === 'schiff' ? s.dran : null; h.pfeil.visible = !!n; h.dranR.visible = !!n && n.art !== 'luther'; h.dranL.visible = !!n && n.art === 'luther'; if (n) { h.dranR.position.copy(n.o.position); h.dranL.position.copy(n.o.position); h.dranR.material.opacity = .65 + puls * .35; h.dranR.material.color.set(k.d < .75 ? '#6dff9a' : '#ffd86b'); const c = s.v.copy(n.o.position).applyMatrix4(s.schiff.g.matrix), nah = Math.hypot(k.ux - c.x, k.uz - c.z) < 2; h.pfeil.visible = !nah; h.pfeil.position.set(c.x, c.y + n.h / 2 + 2.3 + puls * .7, c.z); h.pfeil.rotation.y = g.time * 2; }
+  const n = !last && s.dran?.zust === 'schiff' ? s.dran : null; h.pfeil.visible = !!n; h.dranR.visible = !!n && n.art !== 'luther'; h.dranL.visible = !!n && n.art === 'luther'; if (n) { h.dranR.position.copy(n.o.position); h.dranL.position.copy(n.o.position); h.dranR.material.opacity = .65 + puls * .35; h.dranR.material.color.set(k.d < .75 ? '#6dff9a' : '#ffd86b'); const c = s.v.copy(n.o.position).applyMatrix4(s.schiff.g.matrix), nah = Math.hypot(k.ux - c.x, k.uz - c.z) < 2; h.pfeil.visible = !nah && s.wahl.length < 2; h.pfeil.position.set(c.x, c.y + n.h / 2 + 2.3 + puls * .7, c.z); h.pfeil.rotation.y = g.time * 2; }
+  // zwei zur Wahl: Schild und Rahmen je Kiste
+  const zwei = !!n && s.wahl.length > 1; h.wahl.forEach((w, i) => { const p = zwei && s.wahl.find((q) => q.zust === 'schiff' && !!q.W.heikel === !!i) || null; w.m.visible = !!p && !(p === n && k.d < 1.6); w.r.visible = !!p && p !== n; if (p) { w.m.position.set(p.o.position.x, p.o.position.y + p.h / 2 + 1.25 + puls * .18, p.o.position.z); w.r.position.copy(p.o.position); w.m.material.opacity = p === n ? 1 : .8; if (p === n && k.d >= .75) h.dranR.material.color.set(w.f); } });
 }
 
 function anzeigen(g) {
   const s = g.s, k = s.k, last = k.last, P = s.pult, seite = s.sicht === 'seite', c = Math.cos(k.phi), n = Math.sin(k.phi), ende = s.phase === 'ende'; P.takt++; P.mon.style.display = ende ? 'none' : ''; if (ende) { if (s.tipp) { s.tipp = null; g.ctx.ui.prompt?.('hafenkran', null); } return; }
   const vor = (x, z) => { const f = x * n + z * c - k.r, r = -x * c + z * n; return seite ? [f, -r] : [r, f]; };
-  const ziele = last ? s.plaetze.filter((p) => erlaubt(s, p, last)).map((p) => ({ x: p.x, z: p.z, w: last.hx * 2, d: last.hz * 2, hell: p === s.ziel })) : s.dran?.zust === 'schiff' && s.dranP ? [{ x: s.dranP.x, z: s.dranP.z, w: s.dran.hx * 2, d: s.dran.hz * 2, hell: true }] : [];
+  const ziele = last ? s.plaetze.filter((p) => erlaubt(s, p, last)).map((p) => ({ x: p.x, z: p.z, w: last.hx * 2, d: last.hz * 2, hell: p === s.ziel })) : s.dran?.zust === 'schiff' && s.dranP ? s.wahl.filter((p) => p.zust === 'schiff').map((p) => { const c = s.v.copy(p.o.position).applyMatrix4(s.schiff.g.matrix), z = s.wahl.length > 1; return { x: c.x, z: c.z, w: p.hx * 2, d: p.hz * 2, hell: p === s.dran, farbe: z ? p.W.heikel ? '#ff9a4c' : '#ffd86b' : undefined, text: z ? p.W.heikel ? '×1,5' : '×1' : '' }; }) : [];
   if (P.takt % 2 === 0) P.monitor({ name: s.plan.name, plan: s.plaetze.map((p) => ({ z: p.k * .98, l: p.l, voll: !!p.last, frei: last ? erlaubt(s, p, last) : false, luther: p.spitze, farbe: p.last?.W.farbe })), vor, last: last ? { x: k.ux, z: k.uz, w: last.hx * 2, d: last.hz * 2 } : null, haken: { x: k.ux, z: k.uz }, lot: { x: k.ax, z: k.az }, ziele, hoehe: k.unten, grund: k.grund, hmin: s.wasser, hmax: 12, zielH: last ? s.ziel?.y : s.dranP && s.dran ? s.dranP.y : null, farbe: s.farbe ?? '#fff', wind: s.wind });
-  const an = last && k.d < 1 && (k.luft < .35 || k.schlaff), tipp = an ? ['Loslassen', 'use'] : !last && s.fertig < 1 && g.time < 14 && k.d > 1.2 ? [`Kran über die gelbe Kiste: ${seite ? 'W S drehen, A D Katze' : 'A D drehen, W S Katze'}`] : !last && s.fertig < 1 && g.time < 40 && k.d <= 1.2 ? ['Haken runter, er greift von selbst', 'downw'] : last && s.fertig < 1 && k.luft < 2.4 && k.d > 4 ? ['Anheben', 'up'] : last && s.fertig < 1 && k.d < .5 ? ['Absetzen', 'downw'] : null, tn = tipp?.[0] ?? null;
-  if (tn !== s.tipp) { s.tipp = tn; g.ctx.ui.prompt?.('hafenkran', tn && { de: tn }, tipp?.[1] ? { key: tipp[1] } : {}); } P.fuss(seite ? 'C  Kabine' : 'C  Seitenblick');
+  const an = last && k.d < 1 && (k.luft < .35 || k.schlaff), tipp = an ? ['Loslassen', 'use'] : !last && s.fertig < 1 && g.time < 14 && k.d > 1.2 ? [`Kran über die gelbe Kiste: ${achsen(g)[seite ? 1 : 0]} drehen, ${achsen(g)[seite ? 0 : 1]} vor und zurück (die Katze)`] : !last && s.fertig < 1 && g.time < 40 && k.d <= 1.2 ? ['Haken runter, er greift von selbst', 'downw'] : last && s.fertig < 1 && k.luft < 2.4 && k.d > 4 ? ['Anheben', 'up'] : last && s.fertig < 1 && k.d < .5 ? ['Absetzen', 'downw'] : null, tn = tipp?.[0] ?? null;
+  if (tn !== s.tipp) { s.tipp = tn; g.ctx.ui.prompt?.('hafenkran', tn && { de: tn }, tipp?.[1] ? { key: tipp[1] } : {}); } P.fuss((g.ctx.touch?.on ? '' : g.input.label('camera') + '  ') + (seite ? 'Kabine' : 'Seitenblick'));
   if (last?.art === 'fluegel') P.zustand(last.heil === 1 ? 'Konzertflügel: gestimmt' : last.heil > .5 ? 'Konzertflügel: verstimmt' : last.heil > 0 ? 'Konzertflügel: Jazz' : 'Konzertflügel: Brennholz', last.heil, last.heil > .6 ? '#8fd18a' : '#ff9a5c'); else if (last?.martin && !last.flog) P.zustand(last.zorn < .3 ? 'Martin: gnädig' : last.zorn < .6 ? 'Martin: verstimmt' : 'Martin: gleich weg!', 1 - last.zorn, last.zorn < .5 ? '#8fd18a' : '#ff7a4c'); else if (last?.art === 'luther') P.zustand(last.heil === 1 ? 'Gips-Luther: Nase dran' : 'Gips-Luther: ohne Nase', last.heil, last.heil === 1 ? '#8fd18a' : '#ff9a5c'); else P.zustand(null);
 }
 

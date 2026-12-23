@@ -24,7 +24,7 @@ const VERS = (n) => ['', '', 'Doppelter ', 'Dreifacher ', 'Vierfacher ', 'Fünff
 export default {
   id: 'stunt', cat: 'strasse', name: { de: 'Trabi-Weitflug' }, desc: { de: 'Ein Monster-Trabi, eine Rampe und eine Reihe ausgemusterter Linienbusse. Drei Sprünge. Dein Führerschein deckt das nicht ab.' },
   how: [{ keys: 'W A D', de: 'Gas und Lenken' }, { keys: 'Shift / E', de: 'Zündung: schiebt an, wird heiß' }, { keys: 'Leertaste', de: 'Genau an der Kante: Absprung' }, { keys: 'W S A D', de: 'In der Luft: Salto und Schraube' }, { keys: 'Leertaste', de: 'In der Luft halten: Flügeltüren' }, { keys: 'Jury', de: 'Neuer Trick zählt voll, alter nur 60 %' }],
-  place: { x: -398, z: 633, heading: -PI / 2 }, radius: 3.5, score: { unit: { de: 'Punkte' }, better: 'high', medals: [1700, 5000, 7000] }, hour: 17.6, weather: 'clear',
+  place: { x: -398, z: 633, heading: -PI / 2 }, radius: 3.5, score: { unit: { de: 'Punkte' }, better: 'high', medals: [1700, 4800, 6500] }, hour: 17.6, weather: 'clear',
 
   async load(g) {
     const { s, ctx, THREE } = g, k = s.kit = new Kit(g); s.V = new THREE.Vector3(); s.pos = new THREE.Vector3(); s.look = new THREE.Vector3(); ctx.player.setVisible?.(false);

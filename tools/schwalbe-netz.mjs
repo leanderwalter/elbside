@@ -315,7 +315,7 @@ function rangliste(netz, fahrt) {
 }
 /** Browser: jede Stelle im echten Spiel mit 5 m/s nachfahren (nur Rechnen, ohne zu zeichnen), dann ein Bild */
 async function bilder() {
-  const { createRequire } = await import('node:module'), req = createRequire(import.meta.url), rang = JSON.parse(readFileSync(AUS + 'rang.json')), nr = (o.nr ?? '1,2,3,4,5,6,7,8,9,10').split(',').map(Number), T0 = Date.now(); process.env.SHOT_LOCK ??= 'schwalbe';
+  const { createRequire } = await import('node:module'), req = createRequire(import.meta.url), rang = JSON.parse(readFileSync(AUS + (o.rang ?? 'rang.json'))), nr = (o.nr ?? '1,2,3,4,5,6,7,8,9,10').split(',').map(Number), T0 = Date.now(); process.env.SHOT_LOCK ??= 'schwalbe';
   const slot = await req('./browser-sperre.cjs').platz({ hoechstens: 540e3 }); if (!slot) { sag('Warteschlange zu lang, bitte noch einmal starten'); process.exit(2); } const { chromium } = await import('playwright-core');
   const b = await chromium.launchPersistentContext(fileURLToPath(new URL('.shots/profil-schwalbe', oben)), { viewport: { width: 1280, height: 720 }, channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] }), ende = setTimeout(() => { sag('Zeit abgelaufen'); process.exit(3); }, 290e3); ende.unref();
   const p = b.pages()[0] ?? await b.newPage(), err = new Map(); p.on('pageerror', (e) => err.set(e.message, 1 + (err.get(e.message) ?? 0))); const erst = rang.find((q) => q.nr === nr[0]);

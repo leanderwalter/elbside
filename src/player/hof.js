@@ -2,7 +2,7 @@
 // Die Suche tastet sich von der Figur aus vor, mit allem, was sie kann (gehen, klettern, über Mauern steigen, fallen, schwimmen), verteilt auf viele Bilder. Geht es nirgends weiter, bietet F den Weg durchs Treppenhaus an.
 //   zu      {n (Zellen), felder} solange die Figur eingeschlossen ist, sonst null
 //   frei(x, y, z) -> true/false    dieselbe Prüfung in einem Rutsch (für Tests und für die Wahl der Straße)
-const Z = .45, WEIT = 60, MAX = 4200, JE = 40, STUFE = .55, KANTE = 2.5, MAUER = 2.15, DICK = 3, key = (i, j) => (i + 512) * 1024 + j + 512; // m je Feld, m bis „draußen“, Felder, Felder je Bild, Schrittstufe, Klimmzug, übersteigbare Mauer, Mauerdicke in Feldern
+const Z = .45, WEIT = 60, MAX = 9000, JE = 40, STUFE = .55, KANTE = 2.5, MAUER = 2.15, DICK = 3, key = (i, j) => (i + 512) * 1024 + j + 512; // m je Feld, m bis „draußen“, Felder, Felder je Bild, Schrittstufe, Klimmzug, übersteigbare Mauer, Mauerdicke in Feldern
 const RAUS = [{ de: 'Frau Krüger aus dem Erdgeschoss hat dich durchgelassen. Schuhe abtreten nicht vergessen.' }, { de: 'Ein Herr im Bademantel zeigt stumm auf die Haustür. Mehr Worte braucht es nicht.' }, { de: 'Durch die Waschküche, am Fahrradkeller vorbei, und schon stehst du auf der Straße.' }, { de: '„Sind Sie der Klempner?“ Du sagst einfach Ja und gehst vorne raus.' }];
 const NAH = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
@@ -16,9 +16,9 @@ export class Hof {
     const { interact, minigames, story, input } = this.ctx, P = this.pl, p = P.pos; if (this.geht) return;
     if (!P.free || P.mode !== 'foot' || !P.grounded || P.platform || P.tumble || P.climb || P.seat || minigames?.active) { P.prompt('hof', null); return; }
     if (this.zu) {
-      if (!this.zu.felder.has(key(Math.round((p.x - this.zu.x) / Z), Math.round((p.z - this.zu.z) / Z)))) { if ((this.zu.fort = (this.zu.fort ?? 0) + dt) > 1) { this.zu = null; this.t = .5; } } else this.zu.fort = 0;
-      this.seit += dt; const k = !interact?.cur?.use && !P.near ? 'use' : !interact?.cur?.talk ? 'talk' : null, an = this.zu && k && this.seit > (story?.active ? 15 : .5); P.prompt('hof', null); // die Geschichte sperrt manchmal absichtlich ein: dort erst nach einer Weile
-      if (an) { P.prompt('hof', p.y - this.ctx.world.height(p.x, p.z) > 3 ? { de: 'Durchs Dachfenster nach unten' } : { de: 'Durchs Treppenhaus auf die Straße' }, k); if (input.pressed(k)) { input.eat(k); this.raus(); } } return;
+      if (!this.zu.felder.has(key(Math.round((p.x - this.zu.x) / Z), Math.round((p.z - this.zu.z) / Z)))) { if ((this.zu.fort = (this.zu.fort ?? 0) + dt) > 1) { this.zu = null; this.t = .5; this.x = 1e9; } } else this.zu.fort = 0;
+      this.seit += dt; const k = !interact?.cur?.use && !P.near ? 'use' : !interact?.cur?.talk ? 'talk' : null, an = this.zu && k && this.seit > (story?.active ? 15 : .5); // die Geschichte sperrt manchmal absichtlich ein: dort erst nach einer Weile
+      P.prompt('hof', !an ? null : p.y - this.ctx.world.height(p.x, p.z) > 3 ? { de: 'Durchs Dachfenster nach unten' } : { de: 'Durchs Treppenhaus auf die Straße' }, k ?? 'use'); if (an && input.pressed(k)) { input.eat(k); this.raus(); } return; // ein Aufruf je Bild, sonst baut die Oberfläche das Schild jedes Mal neu auf
     }
     P.prompt('hof', null); if (this.such) { const r = this.weiter(this.such, JE); if (r !== null) { const s = this.such; this.such = null; this.t = 6; if (!r) { this.zu = { felder: s.felder, n: s.n, x: s.x, z: s.z }; this.seit = 0; } } return; }
     if ((this.t -= dt) > 0) return; this.t = 6; if (Math.hypot(p.x - this.x, p.z - this.z) < 14) return; this.x = p.x; this.z = p.z; const e = this.ctx.world.roads?.nearest?.(p.x, p.z, 8, strasse); if (e && e.dist < e.edge.w / 2) return; this.such = this.start(p.x, p.y, p.z); // auf der Straße ist man nie gefangen

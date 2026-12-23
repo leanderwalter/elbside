@@ -1,6 +1,6 @@
 // Adressen, Texte und Zahlen für "Wurf frei Haus" (paketbote). Wandpunkte und Richtungen aus public/data/buildings, werden beim Laden an der echten Wand eingemessen.
 /** gelbe Briefkästen: wie viele, Punkte je Prospekt, Sekunden für die Kette */
-export const KASTEN = { anzahl: 26, punkte: 40, kette: 8, sprueche: ['Direkt ins Altpapier.', 'Trotz Aufkleber.', 'Pizza-Flyer zugestellt.', 'Wieder ein Leser.'] };
+export const KASTEN = { anzahl: 40, punkte: 40, kette: 8, sprueche: ['Direkt ins Altpapier.', 'Trotz Aufkleber.', 'Pizza-Flyer zugestellt.', 'Wieder ein Leser.'] };
 export const DAUER = 150, KETTE_MAX = 16, WEIT = 27;
 /** strasse, nr, Wandmitte x z, Richtung zur Straße nx nz, balkon, Ware, Fußmatte, Kundschaft */
 export const ADRESSEN = [

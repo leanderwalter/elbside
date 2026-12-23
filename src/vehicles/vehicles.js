@@ -22,6 +22,7 @@ const DUST = { gravel: '#b9ab90', ballast: '#a59d90', grass: '#a59b72', meadow: 
 
 export default {
   id: 'vehicles', list: [], types: {}, Vehicle, WheelVehicle, own: null,
+  async vorab(ctx) { await ctx.nach('world'); for (const f of Object.values(files)) f().catch(() => {}); }, // Quelltexte früh holen, init bekommt sie aus dem Modulspeicher
   async init(ctx) {
     this.ctx = ctx; this.acc = 0; this.active = []; this.pairs = []; this.fx = new Effects(ctx); this.render = new CarRenderer(ctx); this.parking = new Parking(ctx, this); this.engines = new Map(); this.focus = new THREE.Vector3(); this.ramps = bridgeRamps(ctx.world); { const m = ctx.roads && !ctx.roads.stub ? rampMesh(ctx.world, this.ramps) : null; if (m) ctx.scene.add(m); }
     // Scheinwerfer des Spielerautos: ein echtes Licht, immer in der Szene (sonst würden alle Materialien neu gebaut)

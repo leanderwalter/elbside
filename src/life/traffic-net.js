@@ -21,7 +21,7 @@ export class Net {
   /** Fahrbahnen je Richtung */
   count(d) { const e = this.E[d >> 1]; return e.ow ? Math.max(1, e.ln | 0) : Math.max(1, e.ln >> 1); }
   /** Versatz der Spur k (0 = rechts) nach rechts von der Mitte */
-  offset(d, k = 0) { const e = this.E[d >> 1]; if (e.ow) return e.w / 2 - e.w / Math.max(1, e.ln) * (k + .5); return e.ln <= 2 ? Math.max(.95, e.w / 4, Math.min(1.16, e.w / 2 - .5)) : e.w / 2 - e.w / e.ln * (k + .5); }
+  offset(d, k = 0) { const e = this.E[d >> 1]; if (e.ow) return e.w / 2 - e.w / Math.max(1, e.ln) * (k + .5); return e.ln <= 2 ? Math.min(Math.max(.95, e.w / 4, Math.min(1.16, e.w / 2 - .5)), Math.max(.5, e.w / 2 - .9)) : e.w / 2 - e.w / e.ln * (k + .5); } // auf schmalen Straßen mehr zur Mitte, damit die Räder auf der Fahrbahn bleiben; bei Gegenverkehr rückt man zur Seite (Sim.passers)
   /** Richtung (Blickwinkel) am Anfang/Ende der gerichteten Kante */
   headStart(d) { return this._head(d, 0); }
   headEnd(d) { return this._head(d, 1); }
@@ -77,7 +77,7 @@ export class Net {
   turn(A, B) {
     const id = A.d * 8 + A.k + ':' + (B.d * 8 + B.k); let T = this.turns.get(id); if (T) return T;
     const a = A.n - 1, x1 = A.x[a], z1 = A.z[a], x2 = B.x[0], z2 = B.z[0], h1 = this.angle(A, A.len), h2 = this.angle(B, 0), dist = Math.hypot(x2 - x1, z2 - z1), ax = -Math.sin(h1), az = -Math.cos(h1), bx = -Math.sin(h2), bz = -Math.cos(h2), q = ax * bz - az * bx;
-    let ka = dist * .35, kb = ka; if (Math.abs(q) > .12) { const u = ((x2 - x1) * bz - (z2 - z1) * bx) / q, v = ((x2 - x1) * az - (z2 - z1) * ax) / q; if (u > .2 && v < -.2 && u < dist * 2 && -v < dist * 2) { ka = u * .56; kb = -v * .56; } }
+    let ka = dist * .35, kb = ka; if (Math.abs(q) > .12) { const u = ((x2 - x1) * bz - (z2 - z1) * bx) / q, v = ((x2 - x1) * az - (z2 - z1) * ax) / q; if (u > .2 && v < -.2 && u < dist * 2 && -v < dist * 2) { const f = q > .4 ? .74 : .56; /* rechts herum später einlenken, sonst rollt das Hinterrad über die Ecke */ ka = u * f; kb = -v * f; } }
     const p = [x1, z1, x1 + ax * ka, z1 + az * ka, x2 - bx * kb, z2 - bz * kb, x2, z2], M = 24, qx = [], qz = [], cu = [0]; for (let i = 0; i <= M; i++) { const t = i / M, r = 1 - t, c0 = r * r * r, c1 = 3 * r * r * t, c2 = 3 * r * t * t, c3 = t * t * t; qx.push(p[0] * c0 + p[2] * c1 + p[4] * c2 + p[6] * c3); qz.push(p[1] * c0 + p[3] * c1 + p[5] * c2 + p[7] * c3); if (i) cu.push(cu[i - 1] + Math.hypot(qx[i] - qx[i - 1], qz[i] - qz[i - 1])); }
     const len = Math.max(.3, cu[M]), N = Math.max(2, Math.ceil(len / 1) + 1), br = A.edge.y || B.edge.y; T = this._seg(N); T.turn = true; T.d = B.d; T.k = B.k; T.a = A; T.b = B; T.node = this.to(A.d); T.edge = B.edge; T.gates = [];
     for (let i = 0, j = 1; i < N; i++) { const s = len * i / (N - 1); while (j < M && cu[j] < s) j++; const t = clamp((s - cu[j - 1]) / (cu[j] - cu[j - 1] || 1), 0, 1); T.x[i] = qx[j - 1] + (qx[j] - qx[j - 1]) * t; T.z[i] = qz[j - 1] + (qz[j] - qz[j - 1]) * t; T.y[i] = br ? A.y[a] + (B.y[0] - A.y[a]) * i / (N - 1) : NaN; }

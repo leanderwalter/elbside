@@ -40,7 +40,7 @@ export class Fahrt {
   vor() {
     const p = this.ctx.player, a = this.an; if (!p?.pos) return;
     if (a) {
-      if (p.platform !== a.car.aufDach && p.platform !== a.car.innen && !a.sitz) { this.an = null; if (a.art === 'innen') this.kamera(false); this.ctx.bus.emit('train:leave', { train: a.zug, car: a.car }); return; }
+      if (!a.sitz && (!p.platform || p.platform !== a.car.aufDach && p.platform !== a.car.innen)) { this.an = null; if (a.art === 'innen') this.kamera(false); this.ctx.bus.emit('train:leave', { train: a.zug, car: a.car }); return; }
       if (a.sitz || a.frisch) return; const L = a.L.copy(p.pos); // frisch: Platz im Wagen steht fest, nach() setzt die Figur dorthin
       a.car.toLocal(L);
       if (a.art === 'innen') { const c = a.car, f = c.flaeche(L.x, c.ly, L.z); if (f.tuer && Math.abs(L.x) > 1.5) { this.steigAus(); return; } if (!f.tuer) c.vorbei(L, f, (this.ctx.time.dt ?? .016) * 1.9); c.ly = f.y; L.set(f.x, f.y, f.z); p.grounded = true; if (p.vel) p.vel.y = 0; p.pos.copy(c.toWorld(V.copy(L))); }
@@ -53,10 +53,10 @@ export class Fahrt {
   /** auf dem Dach: zum Nachbarwagen wechseln, kleine Stufen steigen, in der Lücke zwischen Güterwagen stehen statt durchzufallen */
   aufDach(p, a) {
     const L = a.L, c = a.car, D = c.aufDach, halb = c.length / 2, n = Math.abs(L.z) > halb ? a.zug.cars[c.index + (L.z > 0 ? 1 : -1) * (c.dreh ? -1 : 1)] : null;
-    if (n) { this.koerperWeg(n); a.car = n; p.platform = n.aufDach; p.pObj = null; a.frisch = true; a.h = n.heading; L.copy(p.pos); n.toLocal(L); const h = n.aufDach.top(L.x, clamp(L.z, .01 - n.length / 2, n.length / 2 - .01)), d = h == null ? 9 : h - L.y; if (p.grounded && Math.abs(d) > .3 && Math.abs(d) < 1) { p.yOff = clamp((p.yOff ?? 0) - d, -.6, .6); L.y = h; } p.deckY = p.pos.y; return; }
-    let t = D.top(L.x, L.z); if (t == null) return;
-    if (L.y < t - .56) { for (let e = .05, z; e < 2; e += .05) { z = [L.z - e, L.z + e].find((z) => Math.abs(z) < halb && D.top(L.x, z) <= L.y + .55); if (z == null) continue; L.z = z; t = D.top(L.x, z); if (L.y < t + .1) { L.y = t; p.grounded = true; if (p.vel) p.vel.y = 0; } p.pos.copy(c.toWorld(V.copy(L))); break; } } // Stirnwand
-    if (!p.grounded || L.y < c.roofY - 1) p.deckY = p.pos.y; // Sprung oder Sturz in die Lücke: weiter an Bord
+    if (n) { this.koerperWeg(n); a.car = n; p.platform = n.aufDach; p.pObj = null; a.frisch = true; a.h = n.heading; L.copy(p.pos); n.toLocal(L); const h = n.aufDach.top(L.x, clamp(L.z, .01 - n.length / 2, n.length / 2 - .01)), d = h == null ? 9 : h - L.y; if ((p.grounded || (p.airT ?? 1) < .06 && p.vel.y < 1) && Math.abs(d) < 1) { if (Math.abs(d) > .3) p.yOff = clamp((p.yOff ?? 0) - d, -.6, .6); L.y = h; p.grounded = true; if (p.vel) p.vel.y = 0; } p.deckY = h == null ? p.pos.y : n.toWorld(V.set(L.x, Math.min(h, L.y), L.z)).y; return; }
+    let t = D.top(L.x, L.z); if (t == null) return; const hoch = p.grounded ? .56 : .31; // so hohe Stufen nimmt die Figur von selbst
+    if (L.y < t - hoch) { for (let e = .05, z; e < 2; e += .05) { z = [L.z - e, L.z + e].find((z) => Math.abs(z) < halb && D.top(L.x, z) < L.y + hoch); if (z == null) continue; L.z = z; t = D.top(L.x, z); if (L.y < t + .1) { L.y = t; p.grounded = true; if (p.vel) p.vel.y = 0; } p.pos.copy(c.toWorld(V.copy(L))); break; } } // Stirnwand
+    if (!p.grounded) p.deckY = c.toWorld(V.set(L.x, Math.min(t, L.y), L.z)).y; // Sprung oder Sturz in die Lücke: an Bord, solange noch etwas darunter ist
   }
 
   // --- nach der Zugbewegung ---

@@ -12,7 +12,8 @@ export class Sonntag {
   /** ihr Platz am Stand, Blick auf den Markt */
   get ort() { const m = this.ctx.landmarks?.byId?.markt, q = (m?.spots ?? m?.result?.spots ?? m?.spec?.spots)?.kaetheSteht; return Number.isFinite(q?.x) ? { x: q.x, z: q.z, h: q.heading ?? Math.PI } : { x: 18.4, z: 3.4, h: Math.PI }; }
   get unterwegs() { return this.faehrt || !!this.geht; }
-  get sitzt() { const o = this.p?.object3d; return !!o && !!o.parent && o.parent !== this.ctx.scene; }
+  /** sitzt gerade hinten drauf */
+  get sitzt() { return this.faehrt && !!this.p && !!this.ctx.vehicles?.list?.some((v) => v.sozius === this.p); }
 
   steht() { this.aus(); this.p = this.ctx.people.make({ ...FIGUREN[WER] }); this.ctx.scene.add(this.p.object3d); this._hin(); return () => this.aus(); }
   aus() {
@@ -50,7 +51,7 @@ export class Sonntag {
   update(dt) {
     const { ctx, p } = this; if (!p || this.sitzt) return; const o = p.object3d, P = ctx.player, pos = P?.vehicle?.pos ?? P?.pos, a = ctx.minigames?.active; if (!pos) return; // hinten drauf bewegt sie das Fahrzeug
     const d = hypot(pos.x - o.position.x, pos.z - o.position.z), fremd = !!a && a.opt?.mit !== p; o.visible = d < 260 && !fremd; if (this.weg.length && fremd === !!this.k) this._koerper(!fremd); // in anderen Spielen ist sie nicht da
-    if (this.geht) this._geht(dt, d); else p.lookAt(d < 9 ? P.person ?? P : null); if (o.visible && this.p) p.update(dt);
+    if (this.geht) this._geht(dt, d); else p.lookAt(d < 9 && !a ? P.person ?? P : null); if (o.visible && this.p) p.update(dt);
   }
   /** zu Fuß zurück zum Stand. Sieht niemand hin, geht es schneller */
   _geht(dt, d) {

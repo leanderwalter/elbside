@@ -145,21 +145,21 @@ function zaun(B) {
   const nah = (x, z) => { for (const [a, b, c, d] of gleis) { if (Math.min(a, c) > x + 5 || Math.max(a, c) < x - 5 || Math.min(b, d) > z + 5 || Math.max(b, d) < z - 5) continue; const ex = c - a, ez = d - b, l = ex * ex + ez * ez || 1, t = Math.max(0, Math.min(1, ((x - a) * ex + (z - b) * ez) / l)); if (Math.hypot(x - a - ex * t, z - b - ez * t) < 2.6) return true; } return false; };
   let lauf = null; const ende = () => { if (!lauf) return; const [a, b, lo, hi] = lauf, dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); if (l > .3) B.k({ type: 'box', x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, w: l, d: .12, rot: -Math.atan2(dz, dx), y0: lo - 1, y1: hi + 2.4, kind: 'zaun' }); lauf = null; };
   const bahn = (p, q) => { for (const t of [0, .25, .5, .75, 1]) { const r = world.roads.nearest(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, 8, (e) => e.c <= 6 && !e.br); if (r && r.dist < r.edge.w / 2 + .35) return true; } return false; };
-  let tor = null; const schiebetor = (ux, uz) => { if (!tor) return; const [a, b] = tor, l = Math.hypot(b[0] - a[0], b[1] - a[1]), P = (o, t) => [o[0] + ux * t + uz * .3, o[1] + uz * t - ux * .3], hoch = (c, y) => [c[0], world.height(...c) + y, c[1]]; tor = null;
-    B.m('stahl', '#d8dcda'); for (const c of [a, b]) B.beam(hoch(c, -.6), hoch(c, 2.75), .2, .2, true); const park = [[P(b, .15), P(b, l)], [P(a, -l), P(a, -.15)]].find((k) => !bahn(...k) && !nah(...k[0]) && !nah(...k[1])); if (!park) return;
+  let tor = null; const schiebetor = (ux, uz) => { if (!tor) return; const [a, b, vx, vz] = tor, l = Math.hypot(b[0] - a[0], b[1] - a[1]), P = (o, t, x = ux, z = uz) => [o[0] + x * t + z * .3, o[1] + z * t - x * .3], hoch = (c, y) => [c[0], world.height(...c) + y, c[1]]; tor = null;
+    B.m('stahl', '#d8dcda'); for (const c of [a, b]) if (!bahn(c, c)) B.beam(hoch(c, -.6), hoch(c, 2.75), .2, .2, true); const park = [[P(b, .15), P(b, l)], [P(a, -l, vx, vz), P(a, -.15, vx, vz)]].find((k) => !bahn(...k) && !nah(...k[0]) && !nah(...k[1])); if (!park) return;
     B.strip('zaun', hoch(park[0], .1), hoch(park[1], .1), 2.3, '#d8dcda'); B.m('stahl', '#d8dcda'); for (const y of [.12, 2.42]) B.beam(hoch(park[0], y), hoch(park[1], y), .12); };
   for (let s = 0; s + 1 < ZAUN.length; s++) {
     const a = ZAUN[s], b = ZAUN[s + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(l / 4), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l;
     for (let i = 0; i < n; i++) {
       const p = [a[0] + ux * l * i / n, a[1] + uz * l * i / n], q = [a[0] + ux * l * (i + 1) / n, a[1] + uz * l * (i + 1) / n], m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
-      if (nah(...m) || world.buildingAt(...m)) { ende(); schiebetor(ux, uz); continue; } if (bahn(p, q)) { ende(); tor ? tor[1] = q : tor = [p, q]; continue; } schiebetor(ux, uz);
+      if (nah(...m) || world.buildingAt(...m)) { ende(); schiebetor(ux, uz); continue; } if (bahn(p, q)) { ende(); tor ? tor[1] = q : tor = [p, q, ux, uz]; continue; } schiebetor(ux, uz);
       const y0 = world.height(...p), y1 = world.height(...q);
       if (Math.hypot(m[0] - LOCH.x, m[1] - LOCH.z) < 2.1) { ende(); const w = 1.05, h = [p[0] + ux * .9, p[1] + uz * .9], e = [q[0] - ux * .9, q[1] - uz * .9]; B.strip('zaun', [p[0], y0, p[1]], [h[0] + .35, y0 + .15, h[1]], 2.25, F.blau); B.strip('zaun', [e[0] + .5, y1 + .25, e[1]], [q[0], y1, q[1]], 2.2, F.blau); B.strip('zaun', [p[0], y0 + 1.75, p[1]], [q[0], y1 + 1.75, q[1]], .65, F.blau); continue; }
       B.strip('zaun', [p[0], y0 - .05, p[1]], [q[0], y1 - .05, q[1]], 2.4, F.blau);
       if (!lauf) lauf = [p, q, Math.min(y0, y1), Math.max(y0, y1), s]; else if (lauf[4] !== s || Math.hypot(q[0] - lauf[0][0], q[1] - lauf[0][1]) > 14) { ende(); lauf = [p, q, Math.min(y0, y1), Math.max(y0, y1), s]; } else { lauf[1] = q; lauf[2] = Math.min(lauf[2], y0, y1); lauf[3] = Math.max(lauf[3], y0, y1); }
-      if (i % 9 === 4) { const nx = uz, nz = -ux; B.m('stahl', F.grau).rohr([m[0] + nx * 1.5, y0 - 1, m[1] + nz * 1.5], [m[0] + nx * 1.5, y0 + 6, m[1] + nz * 1.5], .08, 5); B.lampe(m[0] + nx * 1.5, y0 + 6, m[1] + nz * 1.5, WARM, 1.4, 1, 16); }
-    }
-    schiebetor(ux, uz);
+      if (i % 9 === 4 && !bahn([m[0] + uz * 1.5, m[1] - ux * 1.5], [m[0] + uz * 1.5, m[1] - ux * 1.5])) { const nx = uz, nz = -ux; B.m('stahl', F.grau).rohr([m[0] + nx * 1.5, y0 - 1, m[1] + nz * 1.5], [m[0] + nx * 1.5, y0 + 6, m[1] + nz * 1.5], .08, 5); B.lampe(m[0] + nx * 1.5, y0 + 6, m[1] + nz * 1.5, WARM, 1.4, 1, 16); }
+    } // ein Tor darf über die Ecke gehen: Pfosten nur dort, wo die Fahrbahn endet
+    if (s + 2 === ZAUN.length) schiebetor(ux, uz);
   }
   ende();
 }

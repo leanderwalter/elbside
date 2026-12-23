@@ -1,8 +1,10 @@
 // Wasser: alle Gewässer als ein Netz (ein Zeichenaufruf), Strömung aus der Elbe-Mittellinie, Tiefe aus der Geländetextur, Spiegelung aus Himmelskarte und Uferlinie.
+// Winteredition: dünnes Eis am Ufer (Teiche fast bis zur Mitte, Bäche und Elbe nur ein Saum), mit Rissen, Luftblasen und verwehtem Schnee; eis(x, z) -> 0..1 sagt, wo es liegt. Der Morgendampf kommt aus life/peds-winter.js.
 // ctx.water: wave(x,z,t) Höhenversatz für Boote · flow(x,z,out) Strömung in m/s · ripple(x,z,stärke) · wake(x,z,heading,speed) je Bild rufen · splash(x,y,z,größe)
 import { X0, Z0 } from '../core/geo.js';
 import { U } from '../gfx/welt.js';
 import { BODEN_GLSL } from './terrain.js';
+import { edition } from '../core/edition.js';
 
 const FW = 640, FH = 480, FS = 16, MARKEN = 720, TROPFEN = 640; // Strömungsraster 16 m
 const ART = { river: 0, lake: 1, pond: 2, stream: 3 };
@@ -19,7 +21,7 @@ void main(){ float e = 1./512.; float a = lang(vUv), b = kurz(vUv); vec2 g = vec
 
 /* ------------------------------------------------------------------ Oberfläche */
 const WASSER_PARS = /* glsl */`
-varying vec3 vW; varying vec3 vF; uniform sampler2D uWellen, uFluss, uStoer; uniform vec4 uStoerB; uniform float uZeit, uRegen; uniform vec2 uWind; uniform vec3 uHimmel;
+varying vec3 vW; varying vec3 vF; uniform sampler2D uWellen, uFluss, uStoer; uniform vec4 uStoerB; uniform float uZeit, uRegen, uEis; uniform vec2 uWind; uniform vec3 uHimmel; float eis = 0., eisSchnee = 0.;
 ${BODEN_GLSL}
 vec4 wl(vec2 p){ return texture2D(uWellen, p)*2. - 1.; }
 vec2 h2(vec2 p){ vec3 q = fract(vec3(p.xyx)*vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz)*q.zy); }
@@ -45,7 +47,15 @@ float triib = art == 0 ? 2.3 : art == 3 ? 2.6 : 1.5, sicht = tief*(1. + .8*(1. -
 // Schaum: Uferkante, Buhnenköpfe, Kielwasser
 if ((tief < .95 || schaum > .01) && D < 420.) { float lf = max(0., log2(D*.3)); vec4 fa = textureLod(uDetail, vec3(o0*.35, 8.), lf), fb = textureLod(uDetail, vec3(o1*.35, 8.), lf); float fn = mix(fa.x, fb.y, w1), v = length(F); float kante = smoothstep(.17, .05, tief)*smoothstep(.015, .05, tief)*(.35 + .65*smoothstep(.45, .7, fn)); float bu = smoothstep(.9, .25, tief)*smoothstep(.35, .9, v)*smoothstep(.58, .74, fn); float sm = min(1., schaum), ks = smoothstep(.0, .12, schaum)*smoothstep(.78 - .55*sm, 1.02 - .4*sm, fn + .14*sm);
   float sf = clamp(kante*(art == 0 ? .42 : .16) + bu*.35*smoothstep(0., .08, tief) + ks*.9, 0., 1.)*(1. - smoothstep(180., 420., D)); wf = mix(wf, vec3(.6, .64, .63), sf); al = max(al, sf*.85); schaum = sf; } else schaum = 0.;
-float rauW = mix(.075, .27, smoothstep(12., 420., D)) + uRegen*.08 + schaum*.6; diffuseColor = vec4(wf, al);
+float rauW = mix(.075, .27, smoothstep(12., 420., D)) + uRegen*.08 + schaum*.6;
+// Eis: wächst vom Ufer herein (Wassertiefe), in der Strömung kaum. Zellenmuster = Schollen, dazwischen Risse; oben drauf dünner Schnee
+if (uEis > .5) { float lk = max(0., log2(D*.25)); vec4 e0 = textureLod(uDetail, vec3(P*.021, 8.), 0.), e1 = textureLod(uDetail, vec3(P*.11 + .3, 8.), max(0., lk - 1.)), e2 = textureLod(uDetail, vec3(P*.47, 8.), lk);
+  float weit = art == 0 ? .34*(1. - smoothstep(.12, .5, length(F))) : art == 3 ? .1 : 1.25, kn = weit*(.45 + 1.1*e0.z) + (e1.x - .5)*.32*min(1., weit*2.) + (e2.y - .5)*.1, kb = max(fwidth(tief)*1.5, .035); eis = smoothstep(kn + kb, kn - kb, tief)*smoothstep(-.01, .03, kn);
+  if (eis > .01) { vec2 cp = P*.62 + (e1.xy - .5)*1.6, ci = floor(cp), cf = cp - ci; float d1 = 9., d2 = 9.; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(i, j), h = h2(ci + g); float d = length(g + h - cf); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
+    float riss = (1. - smoothstep(.008, .05 + D*.0016, d2 - d1))*(1. - smoothstep(35., 110., D)), dick = smoothstep(0., .5, kn - tief), blase = smoothstep(.74, .8, e2.z)*(1. - smoothstep(10., 40., D)); eisSchnee = smoothstep(.44, .66, e1.y*.62 + e0.w*.5 + dick*.16 - .06)*.92;
+    vec3 ef = mix(vec3(.2, .27, .31), vec3(.46, .55, .62), .3 + dick*.5 + (e2.x - .5)*.35); ef = mix(ef, vec3(.72, .8, .86), max(riss*.65, blase*.35)); ef = mix(ef, vec3(.78, .83, .9), eisSchnee); float saum = smoothstep(kn - .16, kn - .01, tief); ef = mix(ef, vec3(.68, .76, .82), saum*.4*(1. - eisSchnee));
+    wf = mix(wf, ef, eis*mix(.86, 1., eisSchnee)); al = mix(al, max(al, mix(.8, 1., max(dick, eisSchnee))), eis); rauW = mix(rauW, mix(.2 + e2.x*.14, .9, eisSchnee), eis); hangW = mix(hangW, (e2.xy - .5)*.05 + (e1.xy - .5)*.03, eis); Nw = normalize(vec3(-hangW.x, 1., -hangW.y)); schaum *= 1. - eis; } }
+diffuseColor = vec4(wf, al);
 `;
 // Himmel spiegelt sich über die Himmelskarte; flache Blicke treffen erst das andere Ufer: Strecke bis dorthin aus dem Abstandsfeld, Farbe aus dem Luftbild
 const WASSER_SPIEGEL = /* glsl */`
@@ -104,7 +114,7 @@ export default {
     // Wellentextur einmal zeichnen
     const rt = new THREE.WebGLRenderTarget(512, 512, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: [1, 2, 4][ctx.quality] }), wm = new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: WELLEN_FS, depthTest: false, depthWrite: false });
     const s1 = new THREE.Scene(), kam = this.kam = new THREE.Camera(), q1 = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), wm); q1.frustumCulled = false; s1.add(q1); const alt = renderer.getRenderTarget(); renderer.setRenderTarget(rt); renderer.render(s1, kam); renderer.setRenderTarget(alt); wm.dispose();
-    const u = this.u = { uWellen: { value: rt.texture }, uFluss: { value: this.flT }, uStoer: { value: null }, uStoerB: { value: new THREE.Vector4(0, 0, 160, 0) }, uZeit: { value: 0 }, uRegen: U.rain, uWind: { value: new THREE.Vector2(1, .3) }, uHimmel: U.skyColor };
+    const u = this.u = { uWellen: { value: rt.texture }, uFluss: { value: this.flT }, uStoer: { value: null }, uStoerB: { value: new THREE.Vector4(0, 0, 160, 0) }, uZeit: { value: 0 }, uRegen: U.rain, uEis: { value: +edition.winter }, uWind: { value: new THREE.Vector2(1, .3) }, uHimmel: U.skyColor };
     this._stoerung(THREE); u.uStoer.value = this.st.rt.texture; this._tropfen(THREE);
     const m = this.material = new THREE.MeshStandardMaterial({ transparent: true, depthWrite: true, roughness: .1, metalness: 0, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, defines: { STANDARD: '', TROCKEN: '', ...(ctx.quality ? { UFERSPIEGEL: '' } : {}) } });
     m.onBeforeCompile = (s) => { Object.assign(s.uniforms, tu, u);
@@ -112,10 +122,10 @@ export default {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + WASSER_PARS).replace('#include <map_fragment>', WASSER_MAP).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rauW;')
         .replace('void main() {', 'vec3 directionalLights0() {\n#if NUM_DIR_LIGHTS > 0\nreturn directionalLights[0].color;\n#else\nreturn vec3(0.);\n#endif\n}\nvoid main() {')
         .replace('#include <normal_fragment_begin>', 'float faceDirection = gl_FrontFacing ? 1. : -1.; vec3 normal = normalize((viewMatrix*vec4(Nw*faceDirection, 0.)).xyz), nonPerturbedNormal = normalize((viewMatrix*vec4(0., faceDirection, 0., 0.)).xyz);')
-        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = vec3(.021); material.specularF90 = .94;')
+        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = vec3(mix(.021, .03*(1. - eisSchnee), eis)); material.specularF90 = mix(.94, .5*(1. - eisSchnee), eis);')
         .replace('#include <lights_fragment_end>', WASSER_SPIEGEL + '#include <lights_fragment_end>')
-        .replace('#include <opaque_fragment>', 'if (!gl_FrontFacing) { outgoingLight = totalDiffuse*1.6; diffuseColor.a = .75; } else { float fz = pow(1. - max(0., dot(zK, Nw)), 5.); diffuseColor.a = max(diffuseColor.a, min(.9, fz)*smoothstep(0., .1, tief)); }\n#include <opaque_fragment>'); };
-    const w = this.mesh = new THREE.Mesh(geo, m); w.name = 'wasser'; w.receiveShadow = true; w.renderOrder = -10; w.frustumCulled = false; w.matrixAutoUpdate = false; w.raycast = () => {}; scene.add(w);
+        .replace('#include <opaque_fragment>', 'if (!gl_FrontFacing) { outgoingLight = totalDiffuse*1.6; diffuseColor.a = .75; } else { float fz = pow(1. - max(0., dot(zK, Nw)), 5.)*(1. - eis*.8); diffuseColor.a = max(diffuseColor.a, min(.9, fz)*smoothstep(0., .1, tief)); }\n#include <opaque_fragment>'); };
+    const w = this.mesh = new THREE.Mesh(geo, m); w.name = 'wasser'; w.receiveShadow = true; w.renderOrder = -10; w.frustumCulled = false; w.matrixAutoUpdate = false; w.raycast = () => {}; scene.add(w); ctx.bus.on('edition', () => { u.uEis.value = +edition.winter; });
     ctx.bus.on('player:splash', (e) => { const p = e?.x != null ? e : e?.pos ?? ctx.player?.pos; if (p) this.splash(p.x, p.y ?? world.waterLevel(p.x, p.z) ?? 0, p.z, e?.size ?? 1); });
   },
 
@@ -165,6 +175,8 @@ export default {
 
   /** kleiner Höhenversatz der Oberfläche in m (Boote schaukeln lassen) */
   wave(x, z, t = this.ctx?.time.now ?? 0) { const a = this._amp ?? .035; return a * (.5 * Math.sin(x * .35 + z * .21 - t * 1.1) + .3 * Math.sin(-x * .23 + z * .52 - t * 1.5) + .2 * Math.sin(x * .9 + z * .7 - t * 2.3)); },
+  /** Trägt es? Nein. Aber es liegt da: 0 = offenes Wasser, 1 = Eis (Näherung für Tiere und Boote) */
+  eis(x, z) { if (!edition.winter) return 0; const t = this.ctx.world.waterDepth(x, z); if (!t) return 0; const f = this.flow(x, z), weit = f.x || f.z ? .3 : .9; return Math.max(0, Math.min(1, (weit - t) / (weit * .4))); },
   /** Strömung in m/s, 0 abseits der Elbe */
   flow(x, z, out = { x: 0, z: 0 }) { const i = Math.floor((x - X0) / FS), j = Math.floor((z - Z0) / FS); out.x = out.z = 0; if (this.fl && i >= 0 && j >= 0 && i < FW && j < FH) { const o = (j * FW + i) * 4; out.x = (this.fl[o] - 127.5) / 127 * 1.1; out.z = (this.fl[o + 1] - 127.5) / 127 * 1.1; } return out; },
   /** Ringwelle, stärke 0..1+ */

@@ -9,25 +9,29 @@ const CSS = `
 .hk-ruf{position:absolute;left:0;top:0;text-align:center;font-family:var(--schrift-plakat,inherit);font-weight:800;text-shadow:0 .06em .3em #000b,0 0 .08em #000;will-change:transform;white-space:nowrap;font-size:2.1em;line-height:1.08}
 .hk-ruf span{display:block;animation:hkr 1.7s cubic-bezier(.2,1.4,.4,1) both}.hk-ruf em{display:block;font-style:normal;font-size:.6em;font-weight:700;opacity:.95}
 .hk-boe{position:absolute;left:50%;top:calc(var(--rand,18px) + 4.6em);transform:translateX(-50%);font:800 1.25em var(--schrift-plakat,inherit);letter-spacing:.05em;padding:.2em .8em;border-radius:.4em;background:rgb(24 62 58/.92);opacity:0;transition:opacity .2s}.hk-boe.an{opacity:1}
+.hk-titel{position:absolute;left:50%;top:calc(var(--rand,18px) + 7.2em);transform:translate(-50%,-.6em);text-align:center;font:800 1.7em/1.1 var(--schrift-plakat,inherit);letter-spacing:.03em;text-transform:uppercase;padding:.3em .9em .35em;border-radius:.3em;background:rgb(24 62 58/.92);opacity:0;transition:opacity .25s,transform .25s;white-space:nowrap}.hk-titel.an{opacity:1;transform:translate(-50%,0)}.hk-titel em{display:block;font:500 .52em/1.3 var(--schrift-text,inherit);letter-spacing:0;text-transform:none}
+.els-karte,.els-ort{display:none!important}
 .hk-rand{position:absolute;inset:0;box-shadow:inset 0 0 9em #b5392b;opacity:0;transition:opacity .15s}
 @keyframes hkr{0%{transform:scale(.3) translateY(.5em);opacity:0}16%{transform:scale(1.18);opacity:1}28%{transform:scale(1)}72%{opacity:1}100%{transform:translateY(-1.5em);opacity:0}}
 @media (max-width:900px){.hk-mon,.hk-zust{width:12em}.hk-zust{bottom:20em}}`;
 
 export class Pult {
   constructor(g) {
-    this.g = g; const d = this.el = g.html(`<style>${CSS}</style><div class="hk"><div class="hk-rand"></div><div class="hk-boe"></div><div class="hk-zust"><span></span><i><b></b></i></div><div class="hk-mon"><canvas width="436" height="584"></canvas><small><span>KRAN 2 VON OBEN</span><span class="hk-fuss"></span></small></div></div>`);
-    const q = (s) => d.querySelector(s); this.rand = q('.hk-rand'); this.boe = q('.hk-boe'); this.fu = q('.hk-fuss'); this.zust = q('.hk-zust'); this.zt = q('.hk-zust span'); this.zb = q('.hk-zust b'); this.box = q('.hk'); this.mon = q('.hk-mon'); this.c = q('canvas').getContext('2d'); this.rufe = []; this.spur = []; this.v = new g.THREE.Vector3(); this.takt = 0; d.style.display = 'none';
+    this.g = g; const d = this.el = g.html(`<style>${CSS}</style><div class="hk"><div class="hk-rand"></div><div class="hk-boe"></div><div class="hk-titel"></div><div class="hk-zust"><span></span><i><b></b></i></div><div class="hk-mon"><canvas width="436" height="584"></canvas><small><span>KRAN 2 VON OBEN</span><span class="hk-fuss"></span></small></div></div>`);
+    const q = (s) => d.querySelector(s); this.rand = q('.hk-rand'); this.boe = q('.hk-boe'); this.ti = q('.hk-titel'); this.fu = q('.hk-fuss'); this.zust = q('.hk-zust'); this.zt = q('.hk-zust span'); this.zb = q('.hk-zust b'); this.box = q('.hk'); this.mon = q('.hk-mon'); this.c = q('canvas').getContext('2d'); this.rufe = []; this.spur = []; this.v = new g.THREE.Vector3(); this.takt = 0; d.style.display = 'none';
   }
   zeigen(v) { this.el.style.display = v ? '' : 'none'; }
   fuss(text) { if (this.ft !== text) this.fu.textContent = this.ft = text; }
   zustand(text, wert, farbe) { this.zust.classList.toggle('an', !!text); if (!text) return; if (this.zt.textContent !== text) this.zt.textContent = text; this.zb.style.width = Math.round(Math.max(0, Math.min(1, wert)) * 100) + '%'; this.zb.style.background = farbe; }
+  /** Ansage oben, ohne die Last zu verdecken */
+  titel(text, unter, ms = 3200) { this.ti.innerHTML = `${text}<em>${unter}</em>`; this.ti.classList.add('an'); setTimeout(() => this.ti.classList.remove('an'), ms); }
   wind(text) { this.boe.classList.toggle('an', !!text); if (text) this.boe.textContent = text; }
   /** Zuruf an einer Stelle im Hafen (Weltpunkt) */
   ruf(text, unter, p, farbe = '#fff4d2', gross = 1) { const e = document.createElement('div'); e.className = 'hk-ruf'; e.innerHTML = `<span style="color:${farbe};font-size:${gross}em">${text}${unter ? `<em>${unter}</em>` : ''}</span>`; this.box.append(e); this.rufe.push({ e, p: p.clone(), t: 0 }); if (this.rufe.length > 7) this.rufe.shift().e.remove(); }
   /** jedes Bild: Zurufe an ihre Weltpunkte heften */
   bild(dt, cam) { const w = this.el.clientWidth || innerWidth, h = this.el.clientHeight || innerHeight; this.rufe = this.rufe.filter((r) => { r.t += dt; if (r.t > 1.7) { r.e.remove(); return false; } const v = this.v.copy(r.p).project(cam), hinten = v.z > 1, x = hinten ? .5 : Math.max(.16, Math.min(.84, v.x * .5 + .5)), y = hinten ? .35 : Math.max(.16, Math.min(.72, .5 - v.y * .5)); r.e.style.transform = `translate(${(x * w).toFixed(1)}px,${(y * h).toFixed(1)}px) translate(-50%,-50%)`; return true; }); }
 
-  /** m: { plan:[{z,l,voll,frei,luther}], name, vor(x,z)->[rechts,oben], last:{x,z,w,d}|null, haken:{x,z}, lot:{x,z}, ziele:[{x,z,w,d,hell}], hoehe, grund, hmax, zielH, farbe, wind:{x,z}, quer } */
+  /** m: { plan:[{z,l,voll,frei,luther}], name, vor(x,z)->[rechts,oben], last:{x,z,w,d}|null, haken:{x,z}, lot:{x,z}, ziele:[{x,z,w,d,hell,farbe,text}], hoehe, grund, hmax, zielH, farbe, wind:{x,z}, quer } */
   monitor(m) {
     const c = this.c, W = 436, H = 584; c.fillStyle = '#0d1a17'; c.fillRect(0, 0, W, H); const G = '#7fe0b0', D = '#2c5a49';
     // Ladeplan
@@ -38,7 +42,7 @@ export class Pult {
     const cx = 196, cy = 374, k = 25, pt = (x, z) => { const [a, b] = m.vor(x, z); return [cx + a * k, cy - b * k]; }; c.save(); c.beginPath(); c.rect(8, 158, 372, 418); c.clip();
     c.strokeStyle = '#1b3a2f'; c.lineWidth = 2; for (const r of [2, 4, 6]) { c.beginPath(); c.arc(cx, cy, r * k, 0, 7); c.stroke(); }
     const eck = (o) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => pt(o.x + a * o.w / 2, o.z + b * o.d / 2)), weg = (o) => { c.beginPath(); for (const [i, p] of eck(o).entries()) i ? c.lineTo(...p) : c.moveTo(...p); c.closePath(); };
-    for (const z of m.ziele) { weg(z); c.fillStyle = z.hell ? '#ffd86b2e' : '#ffd86b12'; c.fill(); c.strokeStyle = z.hell ? '#ffd86b' : '#8a7a45'; c.lineWidth = z.hell ? 4 : 2; c.stroke(); }
+    for (const z of m.ziele) { weg(z); const f = z.farbe ?? '#ffd86b'; c.fillStyle = f + (z.hell ? '2e' : '12'); c.fill(); c.strokeStyle = z.farbe || z.hell ? f : '#8a7a45'; c.lineWidth = z.hell ? 4 : 2; c.stroke(); if (z.text) { c.fillStyle = f; c.font = '700 22px ui-monospace,Menlo,monospace'; c.textAlign = 'center'; c.fillText(z.text, pt(z.x, z.z)[0], pt(z.x, z.z)[1] + 8); } }
     const ziel = m.ziele.find((z) => z.hell); if (ziel) { const [x, y] = pt(ziel.x, ziel.z), dx = x - cx, dy = y - cy, l = Math.hypot(dx, dy); if (l > 165) { const a = Math.atan2(dy, dx); c.save(); c.translate(cx + Math.cos(a) * 150, cy + Math.sin(a) * 150); c.rotate(a); c.fillStyle = '#ffd86b'; c.beginPath(); c.moveTo(26, 0); c.lineTo(-10, -17); c.lineTo(-2, 0); c.lineTo(-10, 17); c.fill(); c.restore(); } }
     this.spur.push([m.haken.x, m.haken.z]); if (this.spur.length > 44) this.spur.shift(); c.lineWidth = 3; for (let i = 1; i < this.spur.length; i++) { c.strokeStyle = `rgba(127,224,176,${i / 44 * .5})`; c.beginPath(); c.moveTo(...pt(...this.spur[i - 1])); c.lineTo(...pt(...this.spur[i])); c.stroke(); }
     weg(m.last ?? { x: m.haken.x, z: m.haken.z, w: 5.7, d: 2.4 }); c.lineWidth = 4; c.strokeStyle = m.farbe; if (m.last) { c.fillStyle = m.farbe + '40'; c.fill(); } c.stroke(); const [hx, hy] = pt(m.haken.x, m.haken.z); c.fillStyle = m.farbe; c.beginPath(); c.arc(hx, hy, 6, 0, 7); c.fill();

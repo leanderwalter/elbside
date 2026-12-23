@@ -111,10 +111,12 @@ export class Raster {
     return { D, F, s };
   }
   dist(f, x, z) { let k = this.cell(x, z); if (k < 0 || f.D[k] > 1e8) k = this.snap(x, z, 8); return k < 0 ? 1e9 : f.D[k]; }
-  /** Weg von (x,z) zum Ziel des Feldes, geglättet, Punkte alle ~step m */
-  way(f, x, z, step = 1, max = 1e9) {
-    let k = this.cell(x, z); if (k < 0 || f.D[k] > 1e8) k = this.snap(x, z, 8); if (k < 0 || f.D[k] > 1e8) return []; let p = []; for (let n = 0; k >= 0 && n < max; n++) { p.push(this.pos(k)); k = f.F[k]; }
-    for (let r = 0; r < 4; r++) p = p.map((q, i) => i && i < p.length - 1 ? { x: (p[i - 1].x + q.x * 2 + p[i + 1].x) / 4, z: (p[i - 1].z + q.z * 2 + p[i + 1].z) / 4 } : q);
+  /** Zelle, von der aus es ab (x,z) wirklich weitergeht: frei erreichbar und nah am Ziel. An einem Geländer liegt die nächste freie Zelle sonst gern auf der falschen Seite */
+  von(world, f, x, z) { const c = this.cell(x, z), y = world.height(x, z); let b = -1, m = 1e8; if (c < 0) return b; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const k = c + j * this.w + i; if (!this.free[k]) continue; const p = this.pos(k), d = Math.hypot(p.x - x, p.z - z), q = f.D[k] + d; if (q < m && [.35, .7, 1].every((t) => !world.collideCircle(x + (p.x - x) * t, z + (p.z - z) * t, .5, y, 1.8).hit)) { m = q; b = k; } } return b; }
+  /** Weg von (x,z) zum Ziel des Feldes, geglättet, Punkte alle ~step m; von: Startzelle, sonst die unter (x,z) */
+  way(f, x, z, step = 1, max = 1e9, von = -1) {
+    let k = von >= 0 ? von : this.cell(x, z); if (k < 0 || f.D[k] > 1e8) k = this.snap(x, z, 8); if (k < 0 || f.D[k] > 1e8) return []; let p = []; for (let n = 0; k >= 0 && n < max; n++) { const q = this.pos(k); q.eng = this.clear[k] < 2; p.push(q); k = f.F[k]; } // in engen Durchlässen (Stege, Lücken zwischen Buden) bleibt der Weg genau in der Mitte
+    for (let r = 0; r < 4; r++) p = p.map((q, i) => i && i < p.length - 1 && !q.eng ? { x: (p[i - 1].x + q.x * 2 + p[i + 1].x) / 4, z: (p[i - 1].z + q.z * 2 + p[i + 1].z) / 4, eng: false } : q);
     return resample(p, step);
   }
 }

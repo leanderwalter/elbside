@@ -2,7 +2,7 @@
 import { Tier } from './animals-rig.js';
 const { sin, cos, PI, abs, min, max, hypot, atan2, exp, floor, random } = Math, TAU = PI * 2, klemm = (v, a, b) => v < a ? a : v > b ? b : v, zuf = (a, b) => a + random() * (b - a), wahl = (l) => l[floor(random() * l.length)], wk = (a) => atan2(sin(a), cos(a));
 /** Fluchtabstand: [Spieler ruhig, Spieler rennt, Fahrzeug fest, Fahrzeug je m/s, Anteil am Lärmradius] */
-const SCHEU = { taube: [1.0, 4.8, 2.6, .38, .8], spatz: [1.8, 5, 3, .4, .9], ente: [1.3, 4.5, 3, .3, .7], entin: [1.3, 4.5, 3, .3, .7], schwan: [0, 0, 2.5, .25, .3], storch: [7, 13, 12, .5, .9], schaf: [1.0, 7, 4, .5, 1], katze: [0, 2.6, 3, .4, .7], hund: [0, 0, 1.6, .3, 0], huhn: [.8, 5, 3, .4, .9], kuh: [0, 0, 2.4, .35, 0], pferd: [0, 0, 2.6, .35, .5], reh: [15, 34, 30, 1, 2], biber: [7, 13, 14, .4, 1], frosch: [1.5, 3.4, 4, .3, .4] };
+const SCHEU = { gans: [4, 11, 9, .6, 1], rotkehlchen: [1, 4, 3, .3, .8], taube: [1.0, 4.8, 2.6, .38, .8], spatz: [1.8, 5, 3, .4, .9], ente: [1.3, 4.5, 3, .3, .7], entin: [1.3, 4.5, 3, .3, .7], schwan: [0, 0, 2.5, .25, .3], storch: [7, 13, 12, .5, .9], schaf: [1.0, 7, 4, .5, 1], katze: [0, 2.6, 3, .4, .7], hund: [0, 0, 1.6, .3, 0], huhn: [.8, 5, 3, .4, .9], kuh: [0, 0, 2.4, .35, 0], pferd: [0, 0, 2.6, .35, .5], reh: [15, 34, 30, 1, 2], biber: [7, 13, 14, .4, 1], frosch: [1.5, 3.4, 4, .3, .4] };
 const ZUTRAULICH = { schaf: 1, katze: 1, huhn: 1 }; // normales Laufen (4,1 m/s) ist in Ordnung, nur Sprinten erschreckt: sonst könnte man sie nie streicheln
 let nr = 0;
 
@@ -69,7 +69,7 @@ export class Gruppe {
 const HIRN = {
   // Tauben und Spatzen: picken, weglaufen, in einer Welle auffliegen, Runde drehen, aufs Dach oder zurück
   schwarm(U, w, dt, g) {
-    const t = w.t, spatz = t.id === 'spatz', V = t.art.mass.flug; w.u -= dt;
+    const t = w.t, spatz = !!t.art.mass.huepf, V = t.art.mass.flug; w.u -= dt;
     if (w.zust === 'ruhe' || w.zust === 'dach') {
       if (w.takt(dt, .1)) { const a = angst(U, w); if (a) return auf(U, w, a); const s = U.s, d = hypot(s.x - t.x, s.z - t.zz); if (w.zust === 'ruhe' && s.fuss && d < 2.6 && !g.futter && s.v > .4 && (!w.geht || w.eilig < 1)) { const p = w.weiche(s.x, s.z, 1.6); w.hin(...p, t.art.mass.lauf); w.eilig = 1; } }
       if (w.geht) { if (gehe(w, dt, w.zx, w.zz, w.tempo)) { w.geht = false; w.eilig = 0; w.u = zuf(1.4, 5); t.spiel(random() < .75 ? 'picken' : 'idle'); } return; }
@@ -79,8 +79,8 @@ const HIRN = {
       if (q < .42) { t.spiel('picken'); w.u = zuf(1.9, 5.5); } else if (q < .78) { const p = hypot(t.x - g.x, t.zz - g.z) > g.r ? g.platz(g.r * .6) : [t.x + zuf(-2, 2), t.zz + zuf(-2, 2)]; w.hin(...p, t.art.mass.gang * zuf(.8, 1.4)); } else if (q < .86) { t.spiel('putzen'); w.u = zuf(2.5, 5); } else laut();
       return;
     }
-    if (w.zust === 'start') { if (w.u < 0) { w.zust = 'flug'; w.u = zuf(5, 9); w.ph = zuf(-.7, .7); w.hoch = zuf(-1.6, 1.6); w.rad = zuf(.75, 1.2); w.geht = false; abheben(w, w.von, spatz ? .8 : 1); if (random() < .5) U.laut(t.art.toene.schreck, t.x, t.y, t.zz, .75, zuf(.9, 1.1), .06, 60); if (random() < .3) U.fx.federn(t.x, t.y, t.zz, spatz ? '#8a6a4c' : '#aeb7c0', 2); } else { steh(w, dt); t.spiel('wachsam'); } return; }
-    if (w.zust === 'flug') { const f = g.flug; if (!f) { w.u = -1; } else { const a = f.w + w.ph; fliege(w, dt, f.x + cos(a) * f.r * w.rad, f.y + w.hoch + sin(a * 2) * .8, f.z + sin(a) * f.r * w.rad, V); } if (w.u < 0) { if (g.daecher?.length && random() < (f?.heftig ? .7 : .4)) { const d = wahl(g.daecher); w.dx = d[0] + zuf(-.5, .5) * d[3]; w.dz = d[2] + zuf(-.5, .5) * d[4]; return landeAn(w, w.dx, d[1], w.dz, 'dach'); } const p = g.frei(); if (sicher(U, ...p, 6)) landeAn(w, p[0], U.world.height(...p), p[1], 'ruhe'); else w.u = zuf(1.5, 3); } return; }
+    if (w.zust === 'start') { if (w.u < 0) { w.zust = 'flug'; w.u = zuf(5, 9); w.ph = zuf(-.7, .7); w.hoch = zuf(-1.6, 1.6); w.rad = zuf(.75, 1.2); w.geht = false; abheben(w, w.von, spatz ? .8 : 1); if (random() < .5) U.laut(t.art.toene.schreck, t.x, t.y, t.zz, .75, zuf(.9, 1.1), .06, 60); if (random() < .3) U.fx.federn(t.x, t.y, t.zz, spatz ? '#8a6a4c' : t.id === 'gans' ? '#b3a796' : '#aeb7c0', 2); } else { steh(w, dt); t.spiel('wachsam'); } return; }
+    if (w.zust === 'flug') { const f = g.flug; if (!f) { w.u = -1; } else { const a = f.w + w.ph; fliege(w, dt, f.x + cos(a) * f.r * w.rad, f.y + w.hoch + sin(a * 2) * .8, f.z + sin(a) * f.r * w.rad, V); } if (w.u < 0) { if (random() < (f?.heftig ? .7 : .4) && (g.daecher ??= U.daecher?.(U, g.x, g.z, 36) ?? []).length) { const d = wahl(g.daecher); /* Dächer erst beim ersten Landen suchen, nicht im selben Bild wie den Abflug */ w.dx = d[0] + zuf(-.5, .5) * d[3]; w.dz = d[2] + zuf(-.5, .5) * d[4]; return landeAn(w, w.dx, d[1], w.dz, 'dach'); } const p = g.frei(); if (sicher(U, ...p, 6)) landeAn(w, p[0], U.world.height(...p), p[1], 'ruhe'); else w.u = zuf(1.5, 3); } return; }
     if (w.zust === 'landen') { if (fliege(w, dt, w.lx, w.ly, w.lz, V * .85, true)) { t.lage = 'boden'; w.zust = w.danach; w.u = w.danach === 'dach' ? zuf(5, 16) : zuf(.5, 2); t.spiel('idle'); } else if (w.danach === 'ruhe' && w.takt(dt, .3) && !sicher(U, w.lx, w.lz, 4)) { w.zust = 'flug'; w.u = zuf(2, 4); if (!g.flug || g.flug.t < 0) runde(U, g, false); } }
     function laut() { t.spiel('rufen', { once: true, dauer: 1.3 }); w.u = zuf(1.5, 4); if (random() < .6) w.ruf(spatz ? .35 : .4); }
   },
@@ -183,7 +183,7 @@ const HIRN = {
 // ---------------------------------------------------------------- Helfer der Hirne
 function sicher(U, x, z, r) { for (const g of U.gefahren) if ((g.art !== 0 || g.v > 1.5) && hypot(g.x - x, g.z - z) < r) return false; return hypot(U.s.x - x, U.s.z - z) > r * .55; }
 function landeAn(w, x, y, z, danach) { w.lx = x; w.ly = y; w.lz = z; w.danach = danach; w.zust = 'landen'; if (w.t.lage !== 'luft') { w.t.lage = 'luft'; w.vy = 2; w.t.spiel('idle'); } }
-function runde(U, g, heftig) { if (g.flug && g.flug.t > 0) { g.flug.heftig ||= heftig; return; } const r = heftig ? zuf(15, 20) : zuf(9, 13); if (!g.hoch) { g.hoch = U.dach(g.x, g.z, 15); g.daecher = U.daecher?.(U, g.x, g.z, 45); } g.flug = { x: g.x, z: g.z, r, y: max(g.hoch + 2.5, g.y + 8) + random() * 2, w: random() * TAU, dir: random() < .5 ? 1 : -1, v: g.l[0]?.t.art.mass.flug ?? 8, t: 14, heftig }; }
+function runde(U, g, heftig) { if (g.flug && g.flug.t > 0) { g.flug.heftig ||= heftig; return; } const r = heftig ? zuf(15, 20) : zuf(9, 13); if (!g.hoch) g.hoch = U.dach(g.x, g.z, 15); g.flug = { x: g.x, z: g.z, r, y: max(g.hoch + 2.5, g.y + 8) + random() * 2, w: random() * TAU, dir: random() < .5 ? 1 : -1, v: g.l[0]?.t.art.mass.flug ?? 8, t: 14, heftig }; }
 /** Welle: die Nachbarn reißt es mit */
 export function auf(U, w, a) { const g = w.g, heftig = a.art > 0 || a.v > 3.2; runde(U, g, heftig); const f = g.flug; if (f.t < 3) f.t = 12; for (const o of g.l) { if (o.zust !== 'ruhe' && o.zust !== 'dach') continue; const d = hypot(o.t.x - w.t.x, o.t.zz - w.t.zz); if (o === w || d < (heftig ? 16 : 2.6) * (.7 + random() * .6)) { o.zust = 'start'; o.von = a; o.u = d * .035 + random() * .1; } } if (heftig) U.laut('tier_fluegel', w.t.x, w.t.y, w.t.zz, 1, .9, .3, 80); }
 function flucht(o, a, u) { o.zust = 'flucht'; o.eile = zuf(.85, 1.1); o.u = u; o.t.spiel('idle'); const p = o.weiche(a.x, a.z, 12); o.hin(...p, 4); }

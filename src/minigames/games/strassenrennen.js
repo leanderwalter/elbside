@@ -16,14 +16,14 @@ const SPRUCH = {
   ronny: { vor: ['Taxameter läuft!', 'Einmal Wall und zurück, ja?', 'Kurzstrecke, bitte sehr.'], hinter: ['Umweg kostet extra.', 'Na, wer hat’s denn da eilig?'], stoss: ['Das zahlt die Genossenschaft.', 'Quittung?'] },
   kevin: { vor: ['War das jetzt rechts vor links?', 'Ich bin im vierten Gang! Mama!'], hinter: ['Ich lasse Sie einfädeln!', 'Blinken nicht vergessen!'], stoss: ['Zählt das als Fehlerpunkt?', 'Das kam in der Theorie nicht dran!'], schreck: ['Da war ein Schild! Glaub ich.', 'Schulterblick! Schulterblick!'] },
 };
-const PLATZTEXT = [['Sieg!', 'Tetzlaff liest gerade sein eigenes Kleingedrucktes.'], ['Platz zwei', 'Silber glänzt auch. Fast.'], ['Platz drei', 'Podium! Herbert reicht dir ein Handtuch.'], ['Platz vier', 'Undankbar seit 1517.'], ['Platz fünf', 'Kevin fragt, ob er dir das Einparken zeigen soll.'], ['Platz sechs', 'Von sechs. Aber mit Haltung. Und Applaus vom Pommesstand.']];
+const PLATZTEXT = [['Sieg!', 'Tetzlaff liest gerade sein eigenes Kleingedrucktes.'], ['Platz zwei', 'Nur einer war schneller, und der erzählt es jetzt allen.'], ['Platz drei', 'Podium! Herbert reicht dir ein Handtuch.'], ['Platz vier', 'Undankbar seit 1517.'], ['Platz fünf', 'Kevin fragt, ob er dir das Einparken zeigen soll.'], ['Platz sechs', 'Von sechs. Aber mit Haltung. Und Applaus vom Pommesstand.']];
 
 export default {
   id: 'strassenrennen', cat: 'strasse', name: { de: 'Großer Preis vom Wall' },
   desc: { de: 'Zwei Runden um die Altstadt gegen Tetzlaff, eine Lieferfahrerin und einen Rentner, der um vier zum Kaffee muss. Die Straße ist gesperrt, das Tempolimit auch.' },
   how: [{ keys: 'W / S', de: 'Gas und Bremse' }, { keys: 'A / D', de: 'Lenken' }, { keys: 'Leertaste', de: 'In der Kurve halten: Drift. Loslassen: Schub' }, { keys: 'Shift', de: 'Schubleiste zünden. Füllt sich durch Windschatten, Drift und knappes Vorbeifahren' }, { keys: 'F', de: 'Zurück auf die Straße' }, { keys: 'C / Q / H', de: 'Kamera, Rückblick, Hupe' }],
   place: { x: -326.2, z: 196.2, heading: 2.81 }, radius: 3.2,
-  score: { unit: 's', better: 'low', medals: [174, 157, 147], fmt: zeit },
+  score: { unit: 's', better: 'low', medals: [175, 145, 139], fmt: zeit },
   hour: 17.6, weather: 'clear', countdown: false,
 
   async load(g) {
@@ -34,8 +34,8 @@ export default {
     const merk = ctx.save.get('strassenrennen', {}); s.merk = merk; s.i = clamp(merk.wagen ?? 0, 0, WAGEN.length - 1); s.wette = 0; s.geistAn = !!merk.geist;
     s.phase = 'laden'; s.t = 0; s.cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), yaw: 0, fov: 60, art: merk.kamera ?? 0, stoss: 0 }; s.bilder = []; s.farbe = new THREE.Color();
     // Feld: Gegner stehen schon da, dein Wagen kommt mit der Wahl
-    s.R = new Rennen(S, { wagen: wagen(g), runden: RUNDEN, zufall: () => g.rnd(), leicht: g.opt.story ? Math.min(.06, (merk.pleiten ?? 0) * .02) : 0 }); // in der Geschichte wird Tetzlaff nach jeder Pleite etwas milder
-    s.R._rang(); s.R.g.forEach((c, i) => { s.bilder[i] = new Wagenbild(g, c.f.typ, g.opt.story && c.f.id === 'herbert' ? '#7b5a42' : c.f.farbe, c, 3 + i * 5); if (c.f.id === 'kevin' && s.bilder[i].v) s.bilder[i].v.blink = 1; }); eigener(g);
+    s.R = new Rennen(S, { wagen: wagen(g), runden: RUNDEN, zufall: () => g.rnd(), leicht: g.opt.story ? Math.min(.1, (merk.pleiten ?? 0) * .034) : 0 }); // in der Geschichte wird Tetzlaff nach jeder Pleite etwas milder
+    s.R._rang(); s.R.g.forEach((c, i) => { if (g.opt.story && c.f.id === 'herbert') c.karte = '#b98a63'; s.bilder[i] = new Wagenbild(g, c.f.typ, g.opt.story && c.f.id === 'herbert' ? '#7b5a42' : c.f.farbe, c, 3 + i * 5); if (c.f.id === 'kevin' && s.bilder[i].v) s.bilder[i].v.blink = 1; }); eigener(g);
     // Leute mit Aufgabe: Käthe schwenkt die Zielflagge, Bolle steht am Kreisel und isst
     const setz = (o, w, seite, ab, anim) => { const p = s.K.rand(w, seite, ab), f = g.person(o); f.object3d.position.set(p.x, g.y(p.x, p.z), p.z); f.object3d.rotation.y = p.h + (seite > 0 ? Math.PI / 2 : -Math.PI / 2) + (o.dreh ?? 0); f.play?.(anim); return { f, s: w }; };
     s.leute = [setz({ seed: 11, outfit: 'oma', female: true, age: 78, dreh: .5 }, 3.4, -1, .95, 'wave'), setz({ seed: 66, outfit: 'polizei', dreh: .3 }, 1256, 1, 1.5, 'wave')]; s.leute[0].f.hold?.(flagge(), 'right');
@@ -99,7 +99,7 @@ function rennen(g, dt) {
   const { ctx, input: I } = g, s = g.s, R = s.R, S = s.S, p = R.p, A = s.A, K = s.K, F = fx(g); const e = eingabe(g); if (s.phase === 'rennen' && !s.bot) { if (I.pressed('use')) R.zurueck(); if (I.pressed('camera')) { s.cam.art = (s.cam.art + 1) % 3; s.merk = { ...s.merk, kamera: s.cam.art }; ctx.save.set('strassenrennen', s.merk); } if (I.pressed('horn')) hupe(g); }
   const vor = R.rang ? new Map(R.g.map((c) => [c, c.platz < p.platz])) : null; martin(g, dt); R.schritt(dt, e); for (const q of R.ev) ereignis(g, q); R.ev.length = 0; if (R.p.fertig == null && vor) for (const c of R.g) { const v = c.platz < p.platz; if (v !== vor.get(c)) ueberholt(g, c, v); }
   // Bilder der Wagen, Höhe, Räder, Funken, Rauch
-  for (const b of s.bilder) b.setz(dt, s.hoehe); s.py = s.bilder[5].y; ctx.player.pos.set(p.x, s.py, p.z); K.hutstoss(R.alle, dt, (q, c) => { if (c.ich || Math.hypot(c.x - p.x, c.z - p.z) < 40) g.sound('pop', { pos: { x: q.x, y: q.y, z: q.z }, vol: .7, rate: .7 }); if (c.ich) { s.huete = (s.huete ?? 0) + 1; if (s.huete === 5) A.ruf('Fünf Hüte. Sauber geräumt.', 'k'); } });
+  for (const b of s.bilder) b.setz(dt, s.hoehe); freieSicht(g); s.py = s.bilder[5].y; ctx.player.pos.set(p.x, s.py, p.z); K.hutstoss(R.alle, dt, (q, c) => { if (c.ich || Math.hypot(c.x - p.x, c.z - p.z) < 40) g.sound('pop', { pos: { x: q.x, y: q.y, z: q.z }, vol: .7, rate: .7 }); if (c.ich) { s.huete = (s.huete ?? 0) + 1; if (s.huete === 5) A.ruf('Fünf Hüte. Sauber geräumt.', 'k'); } });
   effekte(g, dt, F); toene(g, dt); schildernamen(g); anzeigen(g, dt);
   if (s.phase === 'rennen') { s.zt += dt; if (s.rec.length < 6000 && (s.recT -= dt) <= 0) { s.recT += .1; s.rec.push(Math.round(p.x * 10), Math.round(p.z * 10), Math.round(p.h * 100)); } if (s.geist) s.geist.setz(R.t, s.hoehe, s.geistAn, p); torpruefung(g); hinweis(g, e); if (R.t > 420) g.fail({ de: 'Die Feuerwehr baut schon die Absperrung ab. Morgen wieder.' }); }
   else { s.zielT += dt; if (s.geist) s.geist.setz(0, s.hoehe, false, p); if ((s.zielN = (s.zielN ?? 0) - dt) < 0) { s.zielN = .4; tafel(g); } if (s.zielT > (s.kurz ? 2.2 : 8) || s.zielT > 1.6 && (I.pressed('enter') || I.pressed('jump') || I.pressed('use'))) abschluss(g); }
@@ -107,6 +107,8 @@ function rennen(g, dt) {
 /** Name der Taste; am Handy das Wort auf dem Knopf, am Gamepad zündet auch X den Schub */
 function taste(g, a) { const pad = g.input.lastDevice === 'gamepad'; if (g.ctx.touch?.on) return { handbrake: '„Drift“', sprint: '„Schub“', fwd: '„Gas“' }[a]; const q = g.input.label(pad && a === 'sprint' ? 'talk' : a); return typeof q === 'string' ? q : q.de; }
 function anzeigen(g, dt) { const s = g.s; s.A.update(g.ctx.time.real ?? dt, s.R, { taste: g.ctx.touch?.on ? '' : taste(g, 'sprint'), geist: s.geist && s.geistAn ? s.geist : null }); }
+/** Wer dir im Nacken sitzt, stünde zwischen Kamera und Wagen: dort nicht zeichnen, der Pfeil unten verrät ihn */
+function freieSicht(g) { const s = g.s, A = g.ctx.camera.position, p = s.R.p, x = p.x - A.x, z = p.z - A.z, l = x * x + z * z; for (let i = 0; i < 5; i++) { const c = s.R.g[i], o = s.bilder[i].o; let weg = false; if (l > 4) { const t = clamp(((c.x - A.x) * x + (c.z - A.z) * z) / l, -.25, 1); weg = t < .8 && Math.hypot(c.x - A.x - x * t, c.z - A.z - z * t) < (s.bilder[i].aus ? 2.05 : 1.8); } if (weg !== !!s.bilder[i].aus || weg) { s.bilder[i].aus = weg; o.visible = !weg; } } }
 function hupe(g) { const s = g.s, p = s.R.p; g.sound(['zweitakter', 'gerda'].includes(wagen(g).id) ? 'horn_trabant' : 'horn', { vol: .9 }); if (s.bilder[5].v) s.bilder[5].v.controls.horn = false; for (const c of s.R.g) { const a = c.prog - p.prog; if (a > 2 && a < 22 && c.f.id === 'kevin') { c.laune = .84; c.launeT = 1.2; funk(g, c, 'schreck'); } else if (a > 2 && a < 18 && c.f.id === 'herbert' && !s.taub) { s.taub = true; sag(g, c, 'Was? Ich hab das Hörgerät aus.'); } } }
 
 /** Zwischenzeiten an den Luftbögen und an der Ziellinie */
@@ -126,7 +128,7 @@ function ereignis(g, e) {
   else if (e.t === 'drift' && e.an) g.sound('slip', { vol: .4 });
   else if (e.t === 'wand') { const k = clamp(e.k / 16, .1, 1); g.sound(e.k > 7 ? 'crash' : 'thud', { vol: .3 + .7 * k, pos: { x: e.x, y, z: e.z } }); s.cam.stoss = Math.max(s.cam.stoss, k); F?.sparks?.(e.x, y, e.z, 0, 0, 4 + e.k | 0, 3 + e.k * .3); const st = s.K.art[e.sg > 0 ? 1 : 0][p.i]; if (st === 1 && e.k > 4) for (let i = 0; i < 14; i++) F?.puff?.({ x: e.x + rnd(.6, -.6), y: y + rnd(.6), z: e.z + rnd(.6, -.6), vx: rnd(5, -5) + p.vx * .2, vy: rnd(5, 1), vz: rnd(5, -5) + p.vz * .2, life: rnd(1.5, .6), s0: .1, s1: .16, color: Math.random() < .5 ? '#e6c878' : '#c79d4c', a: 1, g: 6, drag: 1.4 }); if (e.k > 9) { A.ruf(st === 1 ? 'Stroh im Kühler!' : 'Rums!', 'rot', 900); zeitlupe(g, .22); } }
   else if (e.t === 'stoss') { const k = clamp(e.k / 12, .15, 1); g.sound(e.k > 6 ? 'crash' : 'metal', { vol: .3 + .6 * k, pos: { x: e.x, y, z: e.z } }); s.cam.stoss = Math.max(s.cam.stoss, k * .8); F?.sparks?.(e.x, y, e.z, 0, 0, 5 + e.k | 0, 4); if (e.k > 4) funk(g, e.c, 'stoss'); }
-  else if (e.t === 'dreher') { A.ruf('Dreher! +Schub', 'gruen', 1200); zeitlupe(g, .3); g.sound('gasp', { vol: .8 }); s.dreher = (s.dreher ?? 0) + 1; }
+  else if (e.t === 'dreher') { A.ruf('Dreher! +Schub', 'gruen', 1200); if (R.t - (s.dreherT ?? -99) > 14) { s.dreherT = R.t; zeitlupe(g, .3); } g.sound('gasp', { vol: .8 }); s.dreher = (s.dreher ?? 0) + 1; }
   else if (e.t === 'nah') { s.nahN = (s.nahN ?? 0) + 1; A.ruf(e.art === 'wagen' ? ['Haarscharf!', 'Zentimeterarbeit!', 'Kaum Lack dazwischen!'][s.nahN % 3] : e.art === 'schwan' ? 'Martin verschont!' : 'Bandenkuss!', e.art === 'schwan' ? 'gruen' : 'k', 950); g.sound('whoosh', { vol: .6, rate: 1.25 }); g.sound('sparkle', { vol: .35 }); }
   else if (e.t === 'sog') { A.ruf('Windschatten', 'k', 800); }
   else if (e.t === 'gwand') { if (Math.hypot(e.c.x - p.x, e.c.z - p.z) < 50) { F?.sparks?.(e.c.x, y, e.c.z, 0, 0, 8, 4); g.sound('metal', { pos: { x: e.c.x, y, z: e.c.z }, vol: .5 }); } }
@@ -144,7 +146,7 @@ function ueberholt(g, c, vorn) { const s = g.s; if (s.R.t < 3 || Math.abs(c.prog
 
 function ankunft(g) {
   const s = g.s, R = s.R, p = R.p; s.phase = 'ziel'; s.zielT = 0; s.t = 0; s.kurz = g.ctx.query.has('test'); R._rang(); s.platz = p.platz; s.A.hud(false); g.sound('fanfare'); g.sound('applause', { vol: 1 }); g.sound('cheer', { vol: 1 }); s.K.jubel.value = 1; zeitlupe(g, .7); s.konfetti = 3;
-  s.K.jubel.value = 1; const t = R.g.find((c) => c.f.id === 'tetzlaff'); s.geschlagen = t.fertig == null; const b = g.runner.best(g.spec.id); s.bestzeit = b == null || p.fertig < b; if (!g.opt.story && (!s.merk.dat || p.fertig < (s.merk.t ?? Infinity))) { s.merk = { ...s.merk, geist: true, t: p.fertig, wagenGeist: s.i, zeiten: s.zeiten, dat: packen(s.rec) }; g.ctx.save.set('strassenrennen', s.merk); }
+  s.K.jubel.value = 1; const t = R.g.find((c) => c.f.id === 'tetzlaff'); s.geschlagen = t.fertig == null || t.fertig > p.fertig; /* er kann im selben Bild ankommen */ const b = g.runner.best(g.spec.id); s.bestzeit = b == null || p.fertig < b; if (!g.opt.story && (!s.merk.dat || p.fertig < (s.merk.t ?? Infinity))) { s.merk = { ...s.merk, geist: true, t: p.fertig, wagenGeist: s.i, zeiten: s.zeiten, dat: packen(s.rec) }; g.ctx.save.set('strassenrennen', s.merk); }
 }
 function tafel(g) { const s = g.s, R = s.R, L = R.alle.map((c) => ({ name: c.ich ? 'Du' : c.name, ich: c.ich, t: R.schaetz(c), ca: c.fertig == null })).sort((a, b) => a.t - b.t || (a.ich ? -1 : 1)); if (s.zielT > .9) s.A.zielkarte({ titel: PLATZTEXT[s.platz - 1][0], text: PLATZTEXT[s.platz - 1][1], liste: L }); }
 function abschluss(g) {

@@ -1,6 +1,6 @@
 // Nachbearbeitung: Bild in ein MSAA-Ziel (HDR), Leuchten (vier kleine Stufen), Sonnenstrahlen, auf hoher Güte Umgebungsverdeckung, dann ein Schlussdurchgang
 // (Tonwertkurve, Randabdunklung, Schärfe beim Hochrechnen, Rauschen gegen Farbstufen). Güte 0 zeichnet direkt auf die Leinwand; die Tonwertkurve ist dieselbe (gfx/welt.js).
-// Bei quality 'auto': Bildmaßstab 1 .. 0,7 je nach Bildrate.
+// Güte 'auto' und 'medium': Der Bildmaßstab folgt der Rechenzeit der Grafikkarte, damit 60 Bilder/s stehen (siehe _regeln). Im Test aus, mit ?skala an.
 import * as THREE from 'three';
 import { W, GLSL_WELT, pass, blit } from './welt.js';
 
@@ -43,7 +43,7 @@ void main() {
 const v = new THREE.Vector2(), s3 = new THREE.Vector3();
 export class Nachbearbeitung {
   constructor(ctx, sky) {
-    this.ctx = ctx; this.sky = sky; this.scale = 1; this.zeit = 0; this.bilder = 0; this.gut = 0; this.warte = 8; ctx.renderer.info.autoReset = false; if (ctx.settings.renderScale) delete ctx.settings.renderScale;
+    this.ctx = ctx; this.sky = sky; this.scale = 1; this.zeit = 0; this.bilder = 0; this.gut = 0; this.warte = 2.5; this.sperre = 10; ctx.renderer.info.autoReset = false; this.regelt = !ctx.query.has('test') || ctx.query.has('skala'); this.uhr = this.regelt ? new Uhr(ctx.renderer.getContext()) : null; const alt = this.regelt && ctx.save?.get?.('bildmass'); if (alt >= .5 && alt < 1) this.scale = alt;
     const px = () => ({ value: new THREE.Vector2() });
     this.mH = pass(HOLEN, { t: { value: null }, px: px(), erst: { value: 0 } }); this.mU = pass(HOCH, { t: { value: null }, u: { value: null }, px: px(), m: { value: .5 } });
     this.mS = pass(STRAHLEN, { t: { value: null }, s: { value: new THREE.Vector2() }, f: { value: new THREE.Color() } });
@@ -57,7 +57,7 @@ export class Nachbearbeitung {
     const g = (n) => [Math.max(2, Math.round(w / n)), Math.max(2, Math.round(h / n))]; this.rt.setSize(w, h); this.ao?.setSize(...g(2)); this.st.setSize(...g(4)); for (let i = 0; i < 5; i++) this.stufen[i].setSize(...g(4 << i)); for (let i = 0; i < 4; i++) this.auf[i].setSize(...g(4 << i));
   }
   render(real) {
-    const { ctx, sky } = this, { renderer: r, scene, camera: c } = ctx; r.info.reset(); sky.vorBild(ctx); if (ctx.settings.quality === 'auto' && !ctx.query.has('test')) this._regeln(real);
+    const { ctx, sky } = this, { renderer: r, scene, camera: c } = ctx; r.info.reset(); sky.vorBild(ctx); if (this.regelt) if (/auto|medium/.test(ctx.settings.quality)) { this._regeln(real); this.uhr.an(); } else this.scale = 1;
     if (ctx.quality === 0) { r.setRenderTarget(null); this._szene(r, scene, c); return; }
     r.getDrawingBufferSize(v); const w = Math.max(2, Math.round(v.x * this.scale)), h = Math.max(2, Math.round(v.y * this.scale)); this._groesse(w, h);
     r.setRenderTarget(this.rt); r.clear(); this._szene(r, scene, c); const e = this.mE.uniforms, S = this.stufen;
@@ -65,17 +65,33 @@ export class Nachbearbeitung {
     let u = this.mH.uniforms, q = this.rt; for (let i = 0; i < 5; i++) { u.t.value = q.texture; u.erst.value = i ? 0 : 1; u.px.value.set(1 / q.width, 1 / q.height).multiplyScalar(i ? .5 : 1); blit(r, this.mH, S[i]); q = S[i]; }
     u = this.mU.uniforms; for (let i = 3; i >= 0; i--) { u.t.value = q.texture; u.u.value = S[i].texture; u.px.value.set(1 / q.width, 1 / q.height); u.m.value = .62; blit(r, this.mU, this.auf[i]); q = this.auf[i]; }
     // Sonnenstrahlen, nur bei tiefer Sonne im oder nah am Bild
-    let st = 0; const L = sky.sunDir; if (!this.spar && L.y > -.03 && L.y < .75 && sky.w.grau < .8) { s3.copy(L).transformDirection(c.matrixWorldInverse); const pe = c.projectionMatrix.elements, vorn = -s3.z; s3.set(s3.x * pe[0] / vorn, s3.y * pe[5] / vorn, 0); /* unabhängig von der Tiefenrichtung */ if (vorn > .01 && Math.abs(s3.x) < 1.5 && Math.abs(s3.y) < 1.5) { st = (1 - Math.max(0, L.y) / .75) * (1 - Math.max(0, Math.max(Math.abs(s3.x), Math.abs(s3.y)) - 1) * 2) * (1 - sky.w.grau) * .34; this.mS.uniforms.t.value = S[0].texture; this.mS.uniforms.s.value.set(s3.x * .5 + .5, s3.y * .5 + .5); this.mS.uniforms.f.value.copy(sky.k.gegen); blit(r, this.mS, this.st); } }
+    let st = 0; const L = sky.sunDir; if (!(this.spar && this.scale < .7) && L.y > -.03 && L.y < .75 && sky.w.grau < .8) { s3.copy(L).transformDirection(c.matrixWorldInverse); const pe = c.projectionMatrix.elements, vorn = -s3.z; s3.set(s3.x * pe[0] / vorn, s3.y * pe[5] / vorn, 0); /* unabhängig von der Tiefenrichtung */ if (vorn > .01 && Math.abs(s3.x) < 1.5 && Math.abs(s3.y) < 1.5) { st = (1 - Math.max(0, L.y) / .75) * (1 - Math.max(0, Math.max(Math.abs(s3.x), Math.abs(s3.y)) - 1) * 2) * (1 - sky.w.grau) * .34; this.mS.uniforms.t.value = S[0].texture; this.mS.uniforms.s.value.set(s3.x * .5 + .5, s3.y * .5 + .5); this.mS.uniforms.f.value.copy(sky.k.gegen); blit(r, this.mS, this.st); } }
     if (this.ao) { const a = this.mA.uniforms, p = c.projectionMatrix.elements; a.t.value = this.rt.depthTexture; a.p.value.set(1 / p[0], 1 / p[5], 0, 0); a.nf.value.set(c.near, c.far); a.px.value.set(2 / w, 2 / h); blit(r, this.mA, this.ao); e.tA.value = this.ao.texture; e.pa.value.set(2 / w, 2 / h); }
-    e.t.value = this.rt.texture; e.tB.value = q.texture; e.tS.value = this.st.texture; e.px.value.set(1 / w, 1 / h); e.o.value.set(.055 + .075 * sky.night, st, w < v.x ? .55 : .16, this.ao ? .85 : 0); e.toneMappingExposure.value = r.toneMappingExposure; blit(r, this.mE, null); r.setRenderTarget(null);
+    e.t.value = this.rt.texture; e.tB.value = q.texture; e.tS.value = this.st.texture; e.px.value.set(1 / w, 1 / h); e.o.value.set(.055 + .075 * sky.night, st, w < v.x ? .55 : .16, this.ao ? .85 : 0); e.toneMappingExposure.value = r.toneMappingExposure; blit(r, this.mE, null); r.setRenderTarget(null); this.uhr?.aus();
   }
   /** Spielszene zeichnen, ohne das, was Häuser verdecken (gfx/sicht.js) */
   _szene(r, scene, c) { const s = this.ctx.sicht; s.offen = true; try { r.render(scene, c); } finally { s.offen = false; } }
-  /** Bildmaßstab nach Bildrate */
+  /** Bildmaßstab: runter, wenn die Grafikkarte das Bild nicht in der Zeit schafft, wieder hoch, wenn Luft ist. Liegt es am Prozessor (Bildrate niedrig, Grafikkarte schnell), hilft ein kleineres Bild nicht und er bleibt.
+   *  Der erste Schritt nach unten halbiert nur die Kantenglättung (4 auf 2 Punkte, rund ein Sechstel der Zeit). Hoch ohne sichere Luft (die Karte taktet bei wenig Last herunter und wirkt dann langsamer) nur als Versuch; misslingt er, dauert es bis zum nächsten doppelt so lange. */
   _regeln(real) {
-    if (document.hidden || this.warte > 0) { this.warte -= real; this.zeit = this.bilder = 0; return; } this.zeit += real; this.bilder++; if (this.zeit < 2) return;
-    const fps = this.bilder / this.zeit; this.fps = fps; this.zeit = this.bilder = 0;
-    if (fps < 50) { this.gut = 0; if (this.scale > .71) { this.vorher = fps; this.scale = Math.max(.7, this.scale - .1); this.sperre = Math.min(120, (this.sperre ?? 8) * 1.6); this.warte = 1; } else if (!this.spar && fps < 42) { this.spar = true; this.neu(); this.warte = 1; } }
-    else if (fps > 57 && this.scale < 1) { this.gut += 2; if (this.gut > (this.sperre ?? 8)) { this.gut = 0; this.scale = Math.min(1, this.scale + .1); this.warte = 1; } } else this.gut = 0;
+    if (document.hidden || this.warte > 0) { this.warte -= real; this.zeit = this.bilder = 0; return; } this.zeit += real; this.bilder++; if (this.zeit < .8) return;
+    const fps = this.fps = this.bilder / this.zeit, t = this.zeit, g = this.uhr.ms(), s = this.scale, p = this.ctx.renderer.domElement.height, min = Math.min(.66, Math.max(.45, 450 / p)); this.gpu = g; this.zeit = this.bilder = 0;
+    if (g !== null ? g > 16 || fps < 56 && g > 11 : fps < 52) {
+      if (this.versuch > 0) this.sperre = Math.min(160, this.sperre * 2); this.versuch = this.gut = 0; if (!this.spar) { this.spar = true; this.neu(); this.warte = .5; this.uhr.leer(); } else if (s > min + .01) this._mass(Math.max(min, s * (g !== null ? Math.min(.95, Math.max(.8, Math.sqrt(13 / g))) : .92)));
+    } else if (s < 1 && fps > 57.5 && (g === null || g < 15.5)) { const n = Math.min(1, s + .06), luft = g !== null && g * (n / s) ** 2 < 12.4; this.gut += t; if (this.versuch > 0 && (this.versuch -= t) <= 0) this.sperre = 10; if (this.gut > (luft ? 2.4 : this.sperre)) { this.gut = 0; this.versuch = luft ? 0 : 6; this._mass(n); } }
+    else { this.gut = 0; if (this.spar && s === 1 && g !== null && g < 9.5) { this.spar = false; this.neu(); this.warte = 1; this.uhr.leer(); } }
   }
+  _mass(s) { this.scale = Math.round(s * 32) / 32; this.warte = .5; this.uhr.leer(); this.ctx.save?.set?.('bildmass', this.scale); }
+}
+/** Rechenzeit der Grafikkarte je Bild (jedes sechste wird gemessen), ohne darauf zu warten */
+class Uhr {
+  constructor(gl) { this.gl = gl; this.X = gl.getExtension('EXT_disjoint_timer_query_webgl2'); this.n = 0; this.frei = []; this.offen = []; this.l = []; this.q = null; }
+  an() { if (this.q) this.aus(); if (!this.X || this.n++ % 6 || this.offen.length > 6) return; this.q = this.frei.pop() ?? this.gl.createQuery(); this.gl.beginQuery(this.X.TIME_ELAPSED_EXT, this.q); }
+  aus() {
+    const { gl, l, offen } = this; if (this.q) { gl.endQuery(this.X.TIME_ELAPSED_EXT); offen.push(this.q); this.q = null; }
+    while (offen.length && gl.getQueryParameter(offen[0], gl.QUERY_RESULT_AVAILABLE)) { const q = offen.shift(), ms = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6; this.frei.push(q); if (this.alt > 0) this.alt--; else if (ms > .05 && ms < 400) { l.push(ms); if (l.length > 9) l.shift(); } }
+  }
+  /** Median der letzten Messungen, null ohne genug davon */
+  ms() { if (this.l.length < 5) return null; const l = [...this.l].sort((a, b) => a - b); return l[l.length >> 1]; }
+  leer() { this.l.length = 0; this.alt = this.offen.length; }
 }

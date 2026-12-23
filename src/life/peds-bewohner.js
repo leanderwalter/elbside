@@ -2,6 +2,7 @@
 // Stand je Bewohner in save 'bewohner': { [id]: { male, geld: {…}, samen?, fertig? … } }. Bus: ped:bewohner {id, neu}.
 import * as THREE from 'three';
 import { BEWOHNER } from './dialoge.js';
+import { edition } from '../core/edition.js';
 import { TAU, PI } from './peds-netz.js';
 const A = new THREE.Vector3(), B = new THREE.Vector3(), UM = 135, ALLE = 20;
 
@@ -20,7 +21,7 @@ const PLATZ = {
   thijs: { outfit: 'sport', female: false, age: 34, hat: 'fahrrad', color: '#ff8a1f', height: 1.96, seed: 4411, ort: (w, b) => b.amWeg(300, 650, 1.8, 120, 8), spiel: [['hips', 7], ['drink', 5], ['scan', 6], ['photo', 5]], zeit: [6, 21.5], zeichne: (D, p) => { D.an(p.m, 'rad', .85, 0, .15, 0, .35, -.09, '#ff7a1a'); D.an(p.m, 'koffer', 1.02, .42, .78, 0, .35, 0, '#2f6f8f', .6); } },
   lale: { outfit: 'student', female: true, age: 29, hat: 'barett', color: '#b8433a', seed: 4412, ort: (w, b) => b.frei(31, -20.5, -PI * .47), spiel: [['think', 6], ['malen', 9], ['think', 4], ['malen', 11], ['hips', 4]], zeit: [8, 19.5], trocken: true, zeichne: (D, p) => { D.an(p.m, 'staffelei', 0, 0, -.72, 0, PI, 0); if (p.anim === 'malen') { p.hand.getWorldPosition(A); D.stab('pedal', A.x, A.y, A.z, Math.sin(p.h), .3, Math.cos(p.h), '#b08a55', .6); } } },
   wenzel: { outfit: 'winter', female: false, age: 63, hat: 'muetze', seed: 4413, ort: (w, b) => b.aufBank(-395, 143), spiel: [['sit', 60, { seat: .45, pose: 2 }]], zeit: [7, 23] },
-  gitti: { outfit: 'magd', female: true, age: 55, hat: 'kopftuch', color: '#3f7d4d', seed: 4414, ort: (w, b) => b.frei(-37, 9.5, -.12, 1.3), spiel: [['hips', 7], ['wave', 3], ['arms', 7], ['cheer', 2]], zeit: [8, 18], zeichne: (D, p) => D.an(p.m, 'stand', 0, 0, -.95), koerper: (p) => ({ type: 'box', x: p.pos.x - Math.sin(p.h) * .95, z: p.pos.z - Math.cos(p.h) * .95, w: 2.7, d: 1.05, rot: p.h, y0: p.pos.y - .3, y1: p.pos.y + .95, kind: 'stand' }) },
+  gitti: { sommer: true /* im Winter stehen dort die Hütten */, outfit: 'magd', female: true, age: 55, hat: 'kopftuch', color: '#3f7d4d', seed: 4414, ort: (w, b) => b.frei(-37, 9.5, -.12, 1.3), spiel: [['hips', 7], ['wave', 3], ['arms', 7], ['cheer', 2]], zeit: [8, 18], zeichne: (D, p) => D.an(p.m, 'stand', 0, 0, -.95), koerper: (p) => ({ type: 'box', x: p.pos.x - Math.sin(p.h) * .95, z: p.pos.z - Math.cos(p.h) * .95, w: 2.7, d: 1.05, rot: p.h, y0: p.pos.y - .3, y1: p.pos.y + .95, kind: 'stand' }) },
 };
 import('./people-anim.js').then(({ ANIM, idle }) => { ANIM.malen ??= { up: 1, loop: 4, f(R, t, c) { idle(R, t, c); const a = Math.sin(t * 5.2) * .05, b = Math.sin(t * 1.57) * .09; R.arm(1, .1 + b, 1.22 + a * .8 + Math.sin(t * .8) * .06, -.42, .9, -.8, .3, .3); R.hand(1, .8); R.arm(-1, .16, 1, -.2, .8, -.8, .3, .4); R.hand(-1, .6); R.add(1, 0, b * .5); } }; }).catch(() => {});
 
@@ -44,7 +45,7 @@ export class Bewohner {
   aufBank(x, z) { let b = null, m = 1e9; for (const o of this.p.orte.im(x, z, 60, 'bank')) { const d = (o.x - x) ** 2 + (o.z - z) ** 2; if (d < m) { m = d; b = o; } } return b ? { x: b.bx, z: b.bz, h: b.h, sitz: b } : this.amWeg(x, z, 1.6, 40); }
 
   // --- jedes Bild ---
-  daheim(b) { const h = this.p.ctx.sky?.hour ?? 14, [u, v] = b.platz.zeit; return !(u < v ? h >= u && h < v : h >= u || h < v) || b.platz.trocken && this.p.nass; }
+  daheim(b) { const h = this.p.ctx.sky?.hour ?? 14, [u, v] = b.platz.zeit; return !(u < v ? h >= u && h < v : h >= u || h < v) || b.platz.trocken && this.p.nass || b.platz.sommer && edition.winter; }
   update(dt, s) {
     const { p: P } = this, { ctx } = P;
     for (const b of this.liste) {

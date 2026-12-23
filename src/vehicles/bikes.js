@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mat } from '../gfx/materials.js';
 import { Vehicle, WheelVehicle, GRIP, ROLL, BUMP, LOOSE, wetGrip, G, H } from './physics.js';
 import { ANIM } from '../life/people-anim.js';
+import { rand, ragt, tuerNah, stammNah } from '../world/furniture-frei.js';
 import { B as KN } from '../life/people-rig.js';
 
 export const PI = Math.PI;
@@ -27,7 +28,7 @@ function lackShader(sh) {
       vec3 env = (rW.y > 0. ? mix(uHor, uSky, pow(rW.y, .6)) : mix(uHor * .55, uGnd, min(1., -rW.y * 4.))) * uEnv; outgoingLight = mix(outgoingLight, env * mix(vec3(1.), diffuseColor.rgb, vM.y), gl * mix(fr * .7 + .015, .6, min(1., vM.y * 1.4))); }\n#include <opaque_fragment>`);
 }
 export function lack(farbe = '#888888', zweit = '#e8e2d4') {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5 });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5 }); m.defines = { ...m.defines, BEWEGT: '' };
   m.userData.u = { uLack: { value: new THREE.Color(farbe) }, uLack2: { value: new THREE.Color(zweit) }, uLicht: { value: new THREE.Vector4() } };
   m.onBeforeCompile = lackShader; m.customProgramCacheKey = () => 'lack1'; return m;
 }
@@ -259,13 +260,14 @@ const FARBE = { asphalt: '#b9b9b5', bridge: '#b9b9b5', cobble: '#b0aaa0', paving
 const LACHER = [{ de: 'Nichts passiert! Nur der Stolz.' }, { de: 'Ha! Das war Absicht.' }, { de: 'Hat das jemand gesehen? Nein? Gut.' }, { de: 'Luther hätte jetzt was Deftiges gesagt.' }, { de: 'Der Bordstein hatte Vorfahrt.' }, { de: 'Autsch. Noch mal!' }, { de: 'Zehn von zehn für die Landung.' }, { de: 'Alles noch dran. Glaub ich.' }], NASS = [{ de: 'Fahrräder schwimmen nicht. Notiert.' }, { de: 'Die Elbe war schon vorher da.' }];
 
 // ---------------------------------------------------------------- Dienst: Fernstufen schlafender Räder, Abstellplätze, Verzögertes, abgeworfene Mitspieler
+const NEBEN_WEG = rand(0, .1); // abgestellte Räder stehen neben Rad- und Fußwegen, nicht darauf
 /** ein kleines System für alles, was kein einzelnes Fahrzeug ist; hängt sich selbst in ctx.systems ein */
 export class Dienst {
   static von(ctx) { return ctx._reitdienst ??= new Dienst(ctx); }
   constructor(ctx) { this.id = 'zweirad-dienst'; this.ctx = ctx; this.alle = new Set(); this.warten = []; this.plaetze = []; this.reihen = []; this.flieger = []; this.tick = 0; ctx.systems?.push?.(this); import('./car-models.js').then((m) => { this.env = m.ENV; }).catch(() => {}); }
   spaeter(sek, fn) { this.warten.push({ t: sek, fn }); }
   update(dt) {
-    const f = this.tick++, k = this.ctx.camera.position; for (const v of this.alle) if ((f + v.nr) % 9 === 0) { v.camD = Math.hypot(k.x - v.pos.x, k.y - v.pos.y, k.z - v.pos.z); v.stufen?.(); }
+    const f = this.tick++, k = this.ctx.camera.position; for (const v of this.alle) if ((f + v.nr) % 9 === 0 || v.driver === 'player') { v.camD = Math.hypot(k.x - v.pos.x, k.y - v.pos.y, k.z - v.pos.z); v.stufen?.(); }
     for (let i = this.warten.length - 1; i >= 0; i--) if ((this.warten[i].t -= dt) <= 0) { const { fn } = this.warten[i]; this.warten.splice(i, 1); try { fn(); } catch (e) { console.error('[zweirad]', e); } }
     for (let i = this.flieger.length - 1; i >= 0; i--) if (this.flieg(this.flieger[i], dt)) this.flieger.splice(i, 1);
     if (!this.fx && this.ctx.vehicles.fx?.flush) { const fx = this.fx = this.ctx.vehicles.fx, alt = fx.flush; fx.flush = (...a) => { this.lampen(fx); alt.apply(fx, a); }; } // Schein und Lichtfleck gehören in dieselben Zeichenaufrufe wie die der Autos
@@ -282,7 +284,7 @@ export class Dienst {
   reihe(g) { this.reihen.push(g); return g; }
   /** steht hier nichts im Weg? R = Freiraum, strasse = auch auf der Fahrbahn erlaubt */
   _frei(x, z, R, strasse) {
-    const w = this.ctx.world, y = w.height(x, z); if (w.waterLevel(x, z) != null || w.buildingAt?.(x, z) || w.collideCircle(x, z, R, y, 1.6).hit || abs4(w, x, z) > .5) return false; if (!strasse) { const e = w.roads?.nearest?.(x, z, 12, (q) => q.c <= 6 && !q.br && !q.tu); if (e && e.dist < e.edge.w / 2 + .5) return false; const g = this.gleise; if (g?.has(Math.floor(x / 4) * 65536 + Math.floor(z / 4))) return false; } return !this.ctx.vehicles.list.some((v) => Math.abs(v.pos.x - x) < 6 && Math.abs(v.pos.z - z) < 6 && Math.hypot(v.pos.x - x, v.pos.z - z) < R + Math.min(1.6, (v.dims?.l ?? 2) / 2));
+    const w = this.ctx.world, y = w.height(x, z); if (w.waterLevel(x, z) != null || w.buildingAt?.(x, z) || w.collideCircle(x, z, R, y, 1.6).hit || abs4(w, x, z) > .5) return false; if (!strasse) { const e = w.roads?.nearest?.(x, z, 12, (q) => q.c <= 6 && !q.br && !q.tu); if (e && e.dist < e.edge.w / 2 + .5) return false; const g = this.gleise; if (g?.has(Math.floor(x / 4) * 65536 + Math.floor(z / 4))) return false; } if (ragt(w, x, z, 0, 1.5, 1.5, NEBEN_WEG) || tuerNah(x, z, 1.4) || stammNah(this.ctx.vegetation, x, z, 0, 1.2, 1.2) || this.ctx.furniture?.steht?.(x, z, 0, 1.4, 1.4)) return false; return !this.ctx.vehicles.list.some((v) => Math.abs(v.pos.x - x) < 6 && Math.abs(v.pos.z - z) < 6 && Math.hypot(v.pos.x - x, v.pos.z - z) < R + Math.min(1.6, (v.dims?.l ?? 2) / 2));
   }
   /** freie Stelle im Umkreis p.such, eine Probe je Schritt */
   *_platz(p) { for (let i = 0; i < 90; i++) { const a = i * 2.4, d = p.such * Math.sqrt(i / 90), X = p.x + Math.sin(a) * d, Z = p.z + Math.cos(a) * d; if (this._frei(X, Z, 1.2)) { p.x = X; p.z = Z; p.fest = true; return; } yield; } p.pause = this.ctx.time.now + 30; }
@@ -444,7 +446,7 @@ export class Zweirad extends Gefaehrt {
     const soll = klemm(c.steer, -1, 1), rate = (Math.abs(soll) < Math.abs(s.st) || soll * s.st < 0 ? 10 : 6.5) / (1 + av * .018); s.st += klemm(soll - s.st, -rate * h, rate * h);
     const hb = c.handbrake && !D.huepf ? 1 : 0, mu = D.mu * this.haft * (wer || this.path ? 1 : .8), aL = G * Math.tan(D.neig * PI / 180); let wT = -s.st * v / Math.sqrt(D.R * D.R + (v * v / aL) ** 2);
     const strich = D.muskel && av > 2.6 && Math.abs(s.st) > .55 && (c.throttle < 0 && v > 0 || c.brake > .5); // Fahrrad: voll lenken und bremsen legt einen Bremsstrich hin
-    if (hb && av > 2) wT *= 1.5; else if (strich) wT *= 1.45; if (s.m === 1) wT *= .45; if (this.wand > 0) { this.wand -= h; if (c.throttle > .1) wT += this.wandS * 2.2; }
+    if (hb && av > 2) wT *= 1.5; else if (strich) wT *= 1.45; if (s.m === 1) wT *= .45; this.wandZ = Math.max(0, (this.wandZ ?? 0) - h); if (this.wand > 0) { this.wand -= h; if (c.throttle > .1) wT += this.wandS * 2.2; }
     if (boden) w.y += (wT - w.y) * (1 - Math.exp(-h / (D.tau * last * (hb ? 1.5 : 1)))); else { w.y += (-s.st * 1.3 - w.y) * h * 1.5; }
     s.h += w.y * h; fx = -Math.sin(s.h); fz = -Math.cos(s.h); rx = -fz; rz = fx; v = vel.x * fx + vel.z * fz; u = vel.x * rx + vel.z * rz;
     let a = 0; const b = this.wb / 2, gR = this.groundY(s.x - fx * b, s.z - fz * b, s.y, .42), yF = s.y + this.wb * Math.sin(s.nick), gF = this.groundY(s.x + fx * b, s.z + fz * b, yF, .42), hang = s.m === 1 || gF - yF < -.35 && s.m === 0 ? klemm(Math.atan2(this.groundY(s.x - fx * (b - .3), s.z - fz * (b - .3), s.y, .42) - gR, .3), -.6, .9) : klemm(Math.atan2(gF - gR, this.wb), -1.1, 1.1); this.hang = hang; // Vorderrad in der Luft oder über einer Kante: nur die Neigung unter dem Hinterrad zählt
@@ -507,7 +509,7 @@ export class Zweirad extends Gefaehrt {
   _hit(c, x, z, nx, nz, pen) {
     const { vel, s } = this, soft = c.onHit ?? c.data?.onHit, vn = vel.x * nx + vel.z * nz; if (vn < -1.2 && typeof soft === 'function') { try { if (soft.call(c.data ?? c, this, -vn, { x, z, nx, nz }) === true) { c.gone = true; const i = this.near.indexOf(c); if (i >= 0) this.near.splice(i, 1); vel.x *= .82; vel.z *= .82; this._crash(-vn * .3, x, this.p.y, z, c, null, true); return; } } catch (e) { console.error('[zweirad] onHit', e); } }
     this.p.x += nx * Math.min(pen, .4); this.p.z += nz * Math.min(pen, .4); if (vn >= 0) return; const fx = -Math.sin(s.h), fz = -Math.cos(s.h), vorn = (x - this.p.x) * fx + (z - this.p.z) * fz > this.dims.l * .25, frontal = -(fx * nx + fz * nz), hart = -vn; vel.x -= vn * nx * 1.12; vel.z -= vn * nz * 1.12;
-    const kreuz = nx * fz - nz * fx; this.wandS = Math.sign(kreuz || (this.nr % 2 ? 1 : -1)) * (vorn ? 1 : -1); this.wand = .22; if (vorn) { this.w.y += this.wandS * Math.min(3.5, hart * .8); s.nv += -this.wandS * Math.min(2, hart * .2); } if (hart > 1) { const t = Math.hypot(vel.x, vel.z); if (t > 2) this._funken(x, this.p.y, z); }
+    const kreuz = nx * fz - nz * fx; if (!(this.wandZ > 0 && vorn && frontal > .5)) this.wandS = Math.sign(kreuz || (this.nr % 2 ? 1 : -1)) * (vorn ? 1 : -1); if (vorn) this.wandZ = 1.5; this.wand = .22; /* in einer Ecke bei der einmal gewählten Seite bleiben, sonst pendelt es zwischen beiden Wänden */ if (vorn) { this.w.y += this.wandS * Math.min(3.5, hart * .8); s.nv += -this.wandS * Math.min(2, hart * .2); } if (hart > 1) { const t = Math.hypot(vel.x, vel.z); if (t > 2) this._funken(x, this.p.y, z); }
     this._crash(hart * (vorn ? klemm(frontal * 1.25, .35, 1) : .4), x, this.p.y, z, c, null);
   }
   onCrash(k) { this.s.cFv += klemm(k * .25, 0, 2); if (k > this.def.umf) this.sturz(k, 'aufprall'); }

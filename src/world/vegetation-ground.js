@@ -4,6 +4,7 @@ import { Builder } from './vegetation-models.js';
 import { LAYER, rng } from './vegetation-textures.js';
 import { plantMaterial, depthMaterial } from './vegetation-material.js';
 import { pip } from './world.js';
+import { ladeTueren, tuerNah, hausNah, einfahrten, halteNah, streckeBox } from './furniture-frei.js';
 import { takt } from '../core/takt.js';
 
 const TAU = Math.PI * 2, H2 = (i, j) => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
@@ -48,7 +49,7 @@ export class GroundPlants {
     const hm = this.hedge, all = h.geo.index.count; hm.mesh.castShadow = q > 0; hm.mesh.customDepthMaterial = depthMaterial('small', { fade: R }); hm.mesh.onBeforeShadow = () => hm.g.setDrawRange(0, h.box); hm.mesh.onAfterShadow = () => hm.g.setDrawRange(0, all);
     this.list = [this.meadow, this.hedge, this.reed]; this.boxes = new Map(); this.pp = { x: 1e9, z: 1e9 };
     this._ortho();
-    ctx.bus.on('tile:buildings', ({ tx, tz }) => { const x = -5120 + (tx + .5) * 512, z = -4096 + (tz + .5) * 512; for (const c of this.list) c.drop(x, z, 300); });
+    ctx.bus.on('tile:buildings', ({ tx, tz }) => { const x = -5120 + (tx + .5) * 512, z = -4096 + (tz + .5) * 512; for (const c of this.list) c.drop(x, z, 300); this.fern?.clear(); }); ladeTueren().then(() => this.neu());
   }
   /** Luftbild in 8-m-Auflösung: auf trockenen Wiesen sind auch die Büschel strohig */
   async _ortho() { try { const r = await fetch(new URL('data/ortho.webp', document.baseURI)), b = await createImageBitmap(await r.blob(), { resizeWidth: 1280, resizeHeight: 960, resizeQuality: 'medium' }), c = new OffscreenCanvas(1280, 960), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0); b.close(); const d = g.getImageData(0, 0, 1280, 960).data, o = new Int8Array(1280 * 960); for (let i = 0; i < o.length; i++) o[i] = Math.max(-100, Math.min(100, (d[i * 4] / Math.max(1, d[i * 4 + 1]) - .97) * 520)); this.dry = o; for (const l of this.list) l.map.clear(), l.cx = null; } catch (e) { console.warn('[pflanzen] Luftbild', e.message); } }
@@ -58,8 +59,10 @@ export class GroundPlants {
     const t0 = performance.now(), ms = first ? 6 : takt.zeit(this.ctx, 'wiese', 1.4); let until = t0 + ms; for (const c of this.list) { c.update(eye, this.y0, until, this.veg.frustum, turned); if (ms) until = Math.max(until, performance.now() + .25); } takt.nimm(this.ctx, performance.now() - t0);
     if (f % 12 === 5) this._boxes();
   }
-  mask(x, z, r) { this.masks.push([x, z, r]); for (const c of this.list) c.drop(x, z, r); this.pp.x = 1e9; }
-  unmask(x, z, r) { const i = this.masks.findIndex((m) => m[0] === x && m[1] === z && m[2] === r); if (i >= 0) this.masks.splice(i, 1); for (const c of this.list) c.drop(x, z, r); this.pp.x = 1e9; }
+  /** alles neu pflanzen (Jahreszeit gewechselt) */
+  neu() { this.fern?.clear(); for (const c of this.list) { c.map.clear(); c.cx = null; c.changed = true; } this.pp.x = 1e9; }
+  mask(x, z, r) { this.masks.push([x, z, r]); this.fern?.clear(); for (const c of this.list) c.drop(x, z, r); this.pp.x = 1e9; }
+  unmask(x, z, r) { const i = this.masks.findIndex((m) => m[0] === x && m[1] === z && m[2] === r); if (i >= 0) this.masks.splice(i, 1); this.fern?.clear(); for (const c of this.list) c.drop(x, z, r); this.pp.x = 1e9; }
   masked(x, z) { for (const m of this.masks) if ((x - m[0]) ** 2 + (z - m[1]) ** 2 < m[2] * m[2]) return true; return false; }
   /** Straßenstücke rund um eine Zelle einmal einsammeln: [x0, z0, x1, z1, halbe Breite inkl. Gehweg, Kante] */
   roadsIn(x0, z0, s, pad = 8) { const l = [], h = s / 2; this.ctx.world.roads.nearest(x0 + h, z0 + h, s * .75 + pad + 8, (e) => { const p = e.p, w = e.w / 2 + (e.sw ? 2.2 : 0), m = w + pad; for (let k = 2; k < p.length; k += 2) if (Math.max(p[k - 2], p[k]) > x0 - m && Math.min(p[k - 2], p[k]) < x0 + s + m && Math.max(p[k - 1], p[k + 1]) > z0 - m && Math.min(p[k - 1], p[k + 1]) < z0 + s + m) l.push([p[k - 2], p[k - 1], p[k], p[k + 1], w, e]); return false; }); return l; }
@@ -78,6 +81,7 @@ export class GroundPlants {
       else if (c === 3) { if (patch > .66 && e < .3) { L = kind < .5 ? LAYER.daisy : LAYER.poppy; hgt = .42; wd = .62; } }
       else if (c === 1) { const edge = cls(x + 5, z) !== 1 || cls(x - 5, z) !== 1 || cls(x, z + 5) !== 1 || cls(x, z - 5) !== 1 || !this.free(road, x, z, 3.5); if (edge && patch > .4 && e < .62) { L = r() < .75 ? LAYER.poppy : LAYER.grass; hgt = .6; } }
       else if (c === 2) { if (patch > .5 && e < (patch - .5) * 2.4) { L = LAYER.fern; hgt = .62; wd = .95; } else if (e > .93) { L = LAYER.grass; hgt = .45; wd = .6; } }
+      if (L && this.veg.winter) { if (e > (L === LAYER.grass || L === LAYER.sage ? .3 : .08)) continue; if (L !== LAYER.sage) L = LAYER.grass; hgt *= .82; } // unter dem Schnee: nur Stroh und Verblühtes schaut heraus
       if (!L || !this.free(road, x, z, .7) || w.buildingAt(x, z) || w.waterDepth(x, z) > .02 || this.masks.length && this.masked(x, z)) continue;
       const k = .75 + r() * .55; out.push(x, w.height(x, z) - .04, z, r() * TAU, wd * k, hgt * k, L + Math.max(-.48, Math.min(.48, (r() - .5) * .3 + this.dryAt(x, z) * .4)), r());
     }
@@ -113,16 +117,28 @@ export class GroundPlants {
     this.plots = new Map(); for (const e of w.roads?.edges ?? []) { if (e.c < 1 || e.c > 4 || e.br || e.tu || e.len < 16) continue; for (const side of [-1, 1]) { const sw = e.sw === 3 || e.sw === (side > 0 ? 1 : 2), off = e.w / 2 + (sw ? 2.45 : 1.15) + .5; let s = 7 + H2(e.i, side) * 4; for (let k = 0; s < e.len - 9; k++) { const L = 9 + H2(e.i * 31 + k, side + 5) * 9, on = H2(e.i * 17 + k, side + 9) < .46, gap = 2.6 + H2(e.i + k, 77) * 2; if (on) { const m = w.roads.at(e, Math.min(e.len, s + L / 2)), x = m.x + Math.cos(m.heading) * off * side, z = m.z - Math.sin(m.heading) * off * side; if (w.classAt(x, z) === 3) { const q = Math.floor(x / 48) * 65536 + Math.floor(z / 48); if (!this.plots.has(q)) this.plots.set(q, []); this.plots.get(q).push({ e, side, off, s, L: Math.min(L - gap, e.len - 8 - s), h: .95 + H2(k, e.i) * 1.0, t: H2(k + 3, e.i) - .5 }); } } s += L; } } }
   }
   _hedge(x0, z0, s) {
-    const w = this.ctx.world, out = [], runs = [], plots = this.plots.get(Math.round(x0 / s) * 65536 + Math.round(z0 / s)); if (!plots) return { a: null }; const y = w.height(x0 + s / 2, z0 + s / 2), road = this.roadsIn(x0 - 12, z0 - 12, s + 24, 4);
+    const w = this.ctx.world, out = [], runs = [], plots = this.plots.get(Math.round(x0 / s) * 65536 + Math.round(z0 / s)); if (!plots) return { a: null }; const y = w.height(x0 + s / 2, z0 + s / 2), road = this.roadsIn(x0 - 12, z0 - 12, s + 24, 4), halte = halteNah(w, x0 + s / 2, z0 + s / 2, s / 2 + 18);
     for (const p of plots) {
-      let run = null; for (let d = .75; d < p.L; d += 1.5) {
+      const ein = einfahrten(w, p); let run = null; for (let d = .75; d < p.L; d += 1.5) {
         const m = w.roads.at(p.e, p.s + d), rx = Math.cos(m.heading) * p.side, rz = -Math.sin(m.heading) * p.side, x = m.x + rx * p.off, z = m.z + rz * p.off;
-        const bad = w.classAt(x, z) !== 3 || w.buildingAt(x, z) || w.buildingAt(x + rx * .8, z + rz * .8) || w.buildingAt(x - rx * .6, z - rz * .6) || !this.free(road, x, z, .9, p.e) || this.masks.length && this.masked(x, z) || w.waterLevel(x, z) != null; if (bad) { run = null; continue; }
+        const bad = w.classAt(x, z) !== 3 || ein.some(([a, b]) => p.s + d + .75 > a && p.s + d - .75 < b) || !this.free(road, x, z, .9, p.e) || this.masks.length && this.masked(x, z) || w.waterLevel(x, z) != null || halte.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < 36) || this._versperrt(x, z, m.heading + Math.PI / 2, rx, rz, Math.min(p.s + d, p.e.len - p.s - d) < 26); if (bad) { run = null; continue; }
         const g = w.height(x, z), th = m.heading + Math.PI / 2; // lokale x-Achse entlang der Straße
         out.push(x, g - .05, z, th, 1, p.h, p.t * .9, H2(Math.round(x * 9), Math.round(z * 9))); if (run && run.n < 5) { run.x1 = x; run.z1 = z; run.n++; run.y1 = Math.max(run.y1, g + p.h); } else runs.push(run = { x0: x, z0: z, x1: x, z1: z, n: 1, y0: g - 1, y1: g + p.h, th });
       }
     }
     return { a: new Float32Array(out), y, runs };
+  }
+  /** Stünde hier ein Heckenstück (1,5 × 0,7 m) in einem Haus, vor einer Haustür oder auf dem Gehweg? (rx, rz) zeigt von der Straße weg, ecke: nah an einer Kreuzung, wo der Gehweg um die Ecke schwingt. Wege und fremde Straßen prüft free() */
+  _versperrt(x, z, th, rx, rz, ecke) {
+    const w = this.ctx.world, R = this.ctx.roads; if (tuerNah(x, z, 1.2, th, 1.5, .7) || hausNah(w, x, z, th, 1.5, .7, .3)) return true;
+    for (const u of ecke ? [-.75, .75] : [0]) if (R?.height?.(x - rx * .36 - rz * u, z - rz * .36 + rx * u) > 0) return true; return false;
+  }
+  /** Ragt eine Hecke in das Rechteck (Drehung h, b quer, l längs)? Gilt auch, wo noch keine gewachsen ist */
+  heckeNah(x, z, h, b, l) {
+    const S = this.hedge.s, R = Math.hypot(b, l) / 2 + 13, C = Math.cos(h), N = Math.sin(h), f = this.fern ??= new Map(); if (f.size > 60) f.clear();
+    for (let i = Math.floor((x - R) / S); i <= Math.floor((x + R) / S); i++) for (let j = Math.floor((z - R) / S); j <= Math.floor((z + R) / S); j++) {
+      const k = i * 65536 + j; let c = this.hedge.map.get(k) ?? f.get(k); if (!c) f.set(k, c = this._hedge(i * S, j * S, S)); for (const r of c.runs ?? []) { const L = Math.hypot(r.x1 - r.x0, r.z1 - r.z0), ux = L > .1 ? (r.x1 - r.x0) / L : Math.cos(r.th), uz = L > .1 ? (r.z1 - r.z0) / L : -Math.sin(r.th), ax = r.x0 - ux * .75 - x, az = r.z0 - uz * .75 - z, bx = r.x1 + ux * .75 - x, bz = r.z1 + uz * .75 - z; if (streckeBox(C * ax - N * az, N * ax + C * az, C * bx - N * bz, N * bx + C * bz, b / 2, l / 2) < .35) return true; }
+    } return false;
   }
   /** Hecken nah am Spieler sind fest */
   _boxes() {

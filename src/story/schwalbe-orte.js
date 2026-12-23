@@ -5,6 +5,7 @@
 // Ereignis: 'schwalbe:ort' {id, name, n, von, weite?}
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { takt } from '../core/takt.js';
 const { abs, min, max, hypot, sin, cos, atan2, PI, round, random } = Math, NAH = 230;
 
 export const ORTE = [
@@ -78,7 +79,7 @@ export class Orte {
   // ---------------------------------------------------------------- Ablauf
   update(dt) {
     const { player, ui, minigames, story } = this.ctx, v = this.sys.faehrt, p = v?.pos ?? player?.pos; if (!p) return;
-    if ((this.uhr -= dt) < 0) { this.uhr = .5; for (const o of ORTE) { const d = hypot(o.x - p.x, o.z - p.z), da = this.bau.has(o.id); if (!da && d < NAH) this._bau(o); else if (da && d > NAH + 50) this._ab(o.id); if (this.bau.has(o.id)) { const neu = !this.sys.st.orte[o.id] && !!v && d > 14 && !minigames?.active && !story?.active; ui.marker('schwalbe:' + o.id, neu ? { x: o.x, z: o.z, y: p.y > -50 ? this.bau.get(o.id).mast.position.y + 2.7 : undefined, label: { de: o.name }, icon: o.art === 'schanze' ? 'luft' : 'stern', color: '#0f2f2e', edge: false, max: 230 } : null); } } }
+    if ((this.uhr -= dt) < 0) { this.uhr = .5; for (const o of ORTE) { const d = hypot(o.x - p.x, o.z - p.z), da = this.bau.has(o.id); if (!da && d < NAH) { if (d > 90 && !takt.darf(this.ctx, 'schilder', 4)) { this.uhr = .04; continue; } const t0 = performance.now(); this._bau(o); takt.nimm(this.ctx, performance.now() - t0); } else if (da && d > NAH + 50) this._ab(o.id); if (this.bau.has(o.id)) { const neu = !this.sys.st.orte[o.id] && !!v && d > 14 && !minigames?.active && !story?.active; ui.marker('schwalbe:' + o.id, neu ? { x: o.x, z: o.z, y: p.y > -50 ? this.bau.get(o.id).mast.position.y + 2.7 : undefined, label: { de: o.name }, icon: o.art === 'schanze' ? 'luft' : 'stern', color: '#0f2f2e', edge: false, max: 230 } : null); } } }
     if (this.blick) return this._schaut(dt); if (minigames?.active) return; if (v) this._springt(v, dt); if (story?.active) return; const steht = v ? abs(v.speed) < .7 : false; let hier = null; if (steht) for (const b of this.bau.values()) if (b.o.art === 'aussicht' && hypot(b.o.x - p.x, b.o.z - p.z) < 8 && abs(p.y - b.mast.position.y) < 4) hier = b;
     if (!hier) { this.steht = 0; this.gesehen = null; return; } if (this.gesehen === hier) return; if ((this.steht += dt) > .7) { this.gesehen = hier; this._aussicht(hier, v); }
   }

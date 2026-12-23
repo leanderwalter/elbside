@@ -1,6 +1,8 @@
 // Weltwissen ohne Grafik: Höhen, Boden, Wasser, Kollision, Straßennetz, Orte. Alle anderen Systeme fragen hier.
 import { X0, X1, Z0, Z1, TILE, NTX, NTZ, tileOf } from '../core/geo.js';
 import { waterAt } from '../player/water.js';
+import { oderSelbst } from '../core/oder-selbst.js';
+import { takt } from '../core/takt.js';
 const W = 2561, H = 1921, STEP = 4, CELL = 16, GW = 5120, GH = 3840;
 export const SURFACES = ['grass', 'field', 'forest', 'garden', 'gravel', 'sand', 'paving', 'asphalt', 'water', 'pitch', 'park', 'cobble', 'ballast', 'meadow'];
 const url = (p) => new URL('data/' + p, document.baseURI).href;
@@ -86,12 +88,17 @@ export default {
   /** Gebäude einer Kachel in Weltmetern: {i, pts, holes, g, h, r, t, a, k, wall, roof, l, n, s, f, x, u (Durchfahrt)}. Einmal geladen, von allen geteilt. */
   tileBuildings(tx, tz) {
     if (tx < 0 || tz < 0 || tx >= NTX || tz >= NTZ) return Promise.resolve([]); const id = tz * NTX + tx;
-    if (!this.tiles.has(id)) this.tiles.set(id, get(`buildings/${tx}_${tz}.json`, 'json').then((d) => { const ox = X0 + tx * TILE, oz = Z0 + tz * TILE, ring = (p) => p.map((v, i) => v / 10 + (i % 2 ? oz : ox));
-      const list = (d?.b ?? []).map((b) => ({ i: b.i, pts: ring(b.p), holes: b.q?.map(ring), g: b.g / 10, h: b.h / 10, r: b.r / 10, t: b.t, a: b.a, k: b.k, wall: b.w, roof: b.d, l: b.l, n: b.n, s: b.s, o: b.o, x: b.x, u: b.u && { y: b.u.y / 10, r: b.u.r.map(ring), c: b.u.c.map(ring) }, f: b.f?.map((q) => [q[0], ...q.slice(1).map((v, i) => i % 3 === 0 ? v / 10 + ox : i % 3 === 2 ? v / 10 + oz : v / 10)]) }));
-      const wand = (b, pts, y0) => this.addCollider({ type: 'poly', pts, y0, y1: b.t === 0 ? b.h : (b.h + b.r) / 2, walkable: true, kind: 'building', data: b });
-      for (const b of list) if (!b.x) { const u = b.u; b.collider = wand(b, u?.c[0] ?? b.pts, u && !u.c.length ? u.y : b.g - 3); if (u) b.collider.mit = [...u.c.slice(1).map((p) => wand(b, p, b.g - 3)), ...(u.c.length ? u.r.map((p) => wand(b, p, u.y)) : [])]; } // Haus mit Durchfahrt (u): Wände daneben, darüber der Rest des Hauses
-      this.ctx.bus.emit('tile:buildings', { tx, tz, list }); return list; }));
+    if (!this.tiles.has(id)) { const p = get(`buildings/${tx}_${tz}.json`, 'text').then((s) => { const r = (this.reihe ?? Promise.resolve()).then(() => this._haeuser(s, tx, tz)); this.reihe = r.catch(() => {}); return r; }); this.tiles.set(id, p); }
     return this.tiles.get(id);
+  },
+  /** Häuser einer Kachel in Weltmeter umrechnen und als Körper eintragen: eine Kachel nach der anderen, während des Spiels in Scheiben von 1,5 ms (eine ganze Altstadtkachel kostet 6 bis 9 ms) */
+  async _haeuser(text, tx, tz) {
+    let t0 = performance.now(), d = null, n = 0; const luft = () => (++n & 15) === 1 && performance.now() - t0 > 1.5 && !takt.frei(this.ctx), pause = () => new Promise((r) => setTimeout(r, 5)).then(() => { t0 = performance.now(); }); try { d = text && JSON.parse(text); } catch (e) { console.warn('[welt] fehlt:', tx, tz, e.message); } if (luft()) await pause();
+    const ox = X0 + tx * TILE, oz = Z0 + tz * TILE, ring = (p) => p.map((v, i) => v / 10 + (i % 2 ? oz : ox));
+    const list = []; for (const b of d?.b ?? []) { if (luft()) await pause(); list.push({ i: b.i, pts: ring(b.p), holes: b.q?.map(ring), g: b.g / 10, h: b.h / 10, r: b.r / 10, t: b.t, a: b.a, k: b.k, wall: b.w, roof: b.d, l: b.l, n: b.n, s: b.s, o: b.o, x: b.x, u: b.u && { y: b.u.y / 10, r: b.u.r.map(ring), c: b.u.c.map(ring) }, f: b.f?.map((q) => [q[0], ...q.slice(1).map((v, i) => i % 3 === 0 ? v / 10 + ox : i % 3 === 2 ? v / 10 + oz : v / 10)]) }); }
+    const wand = (b, pts, y0) => this.addCollider({ type: 'poly', pts, y0, y1: b.t === 0 ? b.h : (b.h + b.r) / 2, walkable: true, kind: 'building', data: b });
+    for (const b of list) if (!b.x) { if (luft()) await pause(); const u = b.u; b.collider = wand(b, u?.c[0] ?? b.pts, u && !u.c.length ? u.y : b.g - 3); if (u) b.collider.mit = [...u.c.slice(1).map((p) => wand(b, p, b.g - 3)), ...(u.c.length ? u.r.map((p) => wand(b, p, u.y)) : [])]; } // Haus mit Durchfahrt (u): Wände daneben, darüber der Rest des Hauses
+    n = 0; if (luft()) await pause(); this.ctx.bus.emit('tile:buildings', { tx, tz, list }); return list;
   },
   loadAround(x, z, r) { const [a, b] = tileOf(x - r, z - r), [c, d] = tileOf(x + r, z + r), l = []; for (let i = a; i <= c; i++) for (let j = b; j <= d; j++) l.push(this.tileBuildings(i, j)); return Promise.all(l); },
   /** Gebäude, in dem oder an dem (x,z) liegt */
@@ -100,8 +107,8 @@ export default {
   nearestPoi(x, z, kind, max = 1e9) { let b = null, m = max * max; for (const p of this.poi) if (!kind || p.k === kind) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < m) { m = d; b = p; } } return b; },
 
   async _classes() { try { const r = await fetch(url('ground.png')); if (!r.ok || /html/.test(r.headers.get('content-type'))) return null; const blob = await r.blob();
-    try { return await new Promise((ok, no) => { const w = new Worker(new URL('./world-worker.js', import.meta.url), { type: 'module', name: 'boden' }); w.onmessage = ({ data }) => { w.terminate(); ok(data); }; w.onerror = (e) => { w.terminate(); no(new Error(e.message ?? 'Worker')); }; w.postMessage({ blob, W: GW, H: GH }); }); } catch (e) { console.warn('[welt] Bodenkarte ohne Worker', e.message); }
-    const b = await createImageBitmap(blob, { colorSpaceConversion: 'none' }), out = new Uint8Array(GW * GH), n = 480, c = new OffscreenCanvas(GW, n), g = c.getContext('2d', { willReadFrequently: true }); for (let y = 0; y < GH; y += n) { g.drawImage(b, 0, -y); const d = g.getImageData(0, 0, GW, n).data; for (let i = 0, k = y * GW; i < d.length; i += 4) out[k++] = d[i]; } b.close(); return out; } catch (e) { console.warn('[welt] ground.png', e); return null; } },
+    const selbst = async () => { const b = await createImageBitmap(blob, { colorSpaceConversion: 'none' }), out = new Uint8Array(GW * GH), n = 480, c = new OffscreenCanvas(GW, n), g = c.getContext('2d', { willReadFrequently: true }); for (let y = 0; y < GH; y += n) { g.drawImage(b, 0, -y); const d = g.getImageData(0, 0, GW, n).data; for (let i = 0, k = y * GW; i < d.length; i += 4) out[k++] = d[i]; } b.close(); return out; };
+    return await oderSelbst(new Promise((ok, no) => { const w = new Worker(new URL('./world-worker.js', import.meta.url), { type: 'module', name: 'boden' }); w.onmessage = ({ data }) => { w.terminate(); ok(data); }; w.onerror = (e) => { w.terminate(); no(new Error(e.message ?? 'Worker')); }; w.postMessage({ blob, W: GW, H: GH }); }), 900, selbst); } catch (e) { console.warn('[welt] ground.png', e); return null; } },
   _water(w) { this.water = w; this.wgrid = new Map(); for (const b of w.bodies) { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < b.o.length; i += 2) { x0 = Math.min(x0, b.o[i]); x1 = Math.max(x1, b.o[i]); z0 = Math.min(z0, b.o[i + 1]); z1 = Math.max(z1, b.o[i + 1]); } b.bb = [x0, z0, x1, z1]; for (let i = Math.floor(x0 / 64); i <= Math.floor(x1 / 64); i++) for (let j = Math.floor(z0 / 64); j <= Math.floor(z1 / 64); j++) { const k = key(i, j); if (!this.wgrid.has(k)) this.wgrid.set(k, []); this.wgrid.get(k).push(b); } } },
   _roads(r) { this.roads = new Roads(r); for (const e of this.roads.edges) if (e.br && e.y) this.addCollider({ type: 'poly', pts: ribbon(e.p, e.w / 2 + 1.2), y0: Math.min(...e.y) - 1.2, y1: Math.max(...e.y), top: (x, z) => { const q = along(e, x, z); return q.d < e.w / 2 + 1.2 ? q.y : null; }, walkable: true, kind: 'bridge', data: e }); },
 };

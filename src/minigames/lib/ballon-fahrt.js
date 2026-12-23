@@ -4,10 +4,10 @@ const R = Math.PI / 180;
 export const Y0 = 4, DECKE = 172;                       // Bezugshöhe (y) und Dienstgipfelhöhe über Y0
 /** Vier Stockwerke Wind. Je höher, desto weiter dreht er im Uhrzeigersinn (so wie draußen auch). */
 export const SCHICHTEN = [
-  { a: 0, b: 54, dir: 122, v: 11.5, farbe: '#8ee07f', name: 'Erdgeschoss' },
-  { a: 54, b: 94, dir: 204, v: 11.5, farbe: '#ffb454', name: 'Erster Stock' },
-  { a: 94, b: 132, dir: 314, v: 12.5, farbe: '#7cc4ff', name: 'Zweiter Stock' },
-  { a: 132, b: 172, dir: 412, v: 13, farbe: '#f08bd0', name: 'Dachboden' },
+  { a: 0, b: 54, dir: 106, v: 11.5, farbe: '#8ee07f', name: 'Erdgeschoss' },
+  { a: 54, b: 94, dir: 192, v: 11.5, farbe: '#ffb454', name: 'Erster Stock' },
+  { a: 94, b: 132, dir: 306, v: 12.5, farbe: '#7cc4ff', name: 'Zweiter Stock' },
+  { a: 132, b: 172, dir: 402, v: 13, farbe: '#f08bd0', name: 'Dachboden' },
 ];
 const SUED = 1.1, RAND = 15;                                         // halbe Breite der Übergänge: breit genug, dass man mit der Höhe wirklich lenken kann (rund 3 Grad je Meter)
 export const glatt = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -16,7 +16,7 @@ export const glatt = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / 
 export function wind(y, z, out = {}) {
   const h = y - Y0; let d = SCHICHTEN[0].dir, v = SCHICHTEN[0].v;
   for (let i = 1; i < SCHICHTEN.length; i++) { const s = SCHICHTEN[i], p = SCHICHTEN[i - 1], k = glatt(s.a - RAND, s.a + RAND, h); d += (s.dir - p.dir) * k; v += (s.v - p.v) * k; }
-  v *= (.3 + .7 * glatt(-1, 26, h)) * (1 + SUED * glatt(290, 470, z)); // am Boden bremst das Gras, über den Elbwiesen steht nichts im Weg
+  v *= (.24 + .76 * glatt(0, 42, h)) * (1 + SUED * glatt(290, 470, z)); // am Boden bremst das Gras, über den Elbwiesen steht nichts im Weg
   out.x = Math.sin(d * R) * v; out.z = -Math.cos(d * R) * v; out.dir = d; out.v = v; return out;
 }
 export const schichtVon = (y) => { const h = y - Y0; for (let i = SCHICHTEN.length - 1; i > 0; i--) if (h >= SCHICHTEN[i].a) return i; return 0; };

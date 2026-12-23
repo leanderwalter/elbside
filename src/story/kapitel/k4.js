@@ -90,9 +90,11 @@ export default {
     await s.step('regatta', async () => { await s.game('bootsrennen', { medal: 0, wer: 'rike', verloren: 'Er war vor dir im Ziel. Im Anzug. Noch mal, das lassen wir so nicht stehen.', geschafft: 'Sauber durchs Ziel. Und der Anzug? Guck mal nach links.' }); });
 
     // ---- Am Ufer
+    /** Sein Boot liegt mit dem Bug auf den Steinen, genau wie nach dem Aufprall */
+    const liegt = () => { const v = s.fahrzeuge.get('gestrandet')?.v; if (!v) return; v.kinematic = true; v.enterable = false; v.pos.set(BUHNE.x + 12.2, w.wasser(BUHNE.x + 14, BUHNE.z + 13) + .45, BUHNE.z + 12.1); v.heading = 1.37; v.pitch = v.roll = .2; };
     /** Die Buhne: Steinreihe vom Ufer in den Fluss, der Kamm ein Stück über Wasser */
     let steine = null; const buhne = () => {
-      if (steine?.parent) return; const T = s.T, L = [], z = (n) => (Math.sin(n * 127.1) * 43758.5453 % 1 + 1) % 1, F = ['#7f7b72', '#8f8a7e', '#6c6961', '#9a9487'];
+      liegt(); if (steine?.parent) return; const T = s.T, L = [], z = (n) => (Math.sin(n * 127.1) * 43758.5453 % 1 + 1) % 1, F = ['#7f7b72', '#8f8a7e', '#6c6961', '#9a9487'];
       for (let i = 0; i < 96; i++) { const u = z(i) * 19 - 1.5, quer = (z(i + 200) + z(i + 400) - 1) * 2, r = .42 + z(i + 600) * .42; L.push([new T.DodecahedronGeometry(r, 0).scale(1.15, .8, 1).rotateY(z(i + 800) * 6).rotateX(z(i + 900) * 1.4).translate(7.6 + u * .24 + quer, .34 - u * .025 - Math.abs(quer) * .42 - r * .35, 3.6 + u), F[i % 4]]); }
       steine = netz(L); w.stell(steine, BUHNE.x, BUHNE.z, 0, w.wasser(BUHNE.x + 14, BUHNE.z + 13));
     };
@@ -110,17 +112,19 @@ export default {
       await s.fade(true); s.weg('tetzlaff'); b.wegdamit?.();
     };
     const strand = async () => {
-      const k = koffer(true); w.stell(k, BUHNE.x + 3.2, BUHNE.z - .6, .5); k.name = 'aktenkoffer'; const v = await s.vehicle('motorboot', { x: BUHNE.x + 14, z: BUHNE.z + 13, heading: .9, y: 1.05, genau: true, warten: false, key: 'gestrandet', color: '#b5392b' }); if (v) { v.roll = .22; }
+      const k = koffer(true); w.stell(k, BUHNE.x + 3.2, BUHNE.z - .6, .5); k.name = 'aktenkoffer';
+      const sx = BUHNE.x + 1.68, sz = BUHNE.z - 1.18, sy = s.y(sx, sz); w.stell(netz([[new s.T.DodecahedronGeometry(.5, 0).scale(1.15, .86, 1).rotateY(.7), '#8f8a7e']]), sx, sz, 0, sy + .04); s.collider({ type: 'circle', x: sx, z: sz, r: .42, y0: sy - .3, y1: sy + .42, kind: 'stein' }); /* darauf sitzt er */
+      await s.vehicle('motorboot', { x: BUHNE.x + 14, z: BUHNE.z + 13, heading: 1.37, y: 1.05, genau: true, warten: false, key: 'gestrandet', color: '#b5392b' }); liegt();
       s.swan({ x: BUHNE.x - 24, z: BUHNE.z + 22, heading: -1, paper: true }); return k;
     };
     await s.step('koffer', async () => {
-      await s.fade(true); if (ctx.player.vehicle) ctx.player.exit?.(true); await s.teleport(BUHNE.x - 7, BUHNE.z - 3, -1.5, { hart: true }); await s.hour(8.6); s.weather('clear'); buhne(); await aufprall();
+      await s.fade(true); if (ctx.player.vehicle) ctx.player.exit?.(true); await s.teleport(BUHNE.x - 7, BUHNE.z - 3, -1.5, { hart: true }); await s.hour(Math.min(11, Math.max(8.6, ctx.sky.hour))); /* nie zurück */ s.weather('clear'); buhne(); await aufprall();
       const k = await strand(), t = w.npc('tetzlaff', { x: BUHNE.x + 1.6, z: BUHNE.z - 1.2, heading: 1.4, anim: 'sit', genau: true }); await s.fade(false);
       await s.cut([
-        { pos: s.p(BUHNE.x - 6, 1.6, BUHNE.z + 6), look: s.p(BUHNE.x + 4, .8, BUHNE.z), bis: { pos: s.p(BUHNE.x - 4, 1.4, BUHNE.z + 5), look: s.p(BUHNE.x + 3, .7, BUHNE.z) }, ms: 3200, name: 'tetzlaff', text: 'Die Elbe ist hier unerwartet … steinig.' },
-        { pos: s.p(BUHNE.x - 1.6, 1.5, BUHNE.z + 2.6), look: s.p(BUHNE.x + 1.6, .9, BUHNE.z - 1.2), hart: false, ms: 3400, name: 'tetzlaff', text: (s.data.naehe ?? 0) > .75 ? 'Sie waren so dicht dran, ich konnte Ihr Frühstück riechen.' : 'Ich hatte Sie abgehängt. Dann kam Deutschland.' }]);
+        { pos: s.p(BUHNE.x - 2.5, 2.4, BUHNE.z - 5.7), look: [BUHNE.x + 7.8, .6, BUHNE.z + 7.8], bis: { pos: s.p(BUHNE.x - 2, 2.2, BUHNE.z - 5), look: [BUHNE.x + 7.6, .7, BUHNE.z + 7.6] }, fov: 40, ms: 3200, name: 'tetzlaff', text: 'Die Elbe ist hier unerwartet … steinig.' },
+        { pos: s.p(BUHNE.x - 1.6, 1.5, BUHNE.z + 2.6), look: s.p(BUHNE.x + 1.6, .9, BUHNE.z - 1.2), ms: 3400, name: 'tetzlaff', text: (s.data.naehe ?? 0) > .75 ? 'Sie waren so dicht dran, ich konnte Ihr Frühstück riechen.' : 'Ich hatte Sie abgehängt. Dann kam Deutschland.' }]);
       await s.approach('tetzlaff', 'Stell Tetzlaff zur Rede.');
-      t.anim = 'idle'; t.play('idle');
+      t.stelle({ x: BUHNE.x + 1, z: BUHNE.z - 1.3, heading: 1.4, anim: 'idle', genau: true });
       await s.talk('tetzlaff', ['Bevor Sie etwas sagen: Das ist alles völlig anders.', 'du: Was ist im Koffer?', 'Nichts. Geschäftliches. Luft.'], { options: [
         { text: 'Aufmachen.', antwort: 'Er ist schon auf. Er ist beim Aufprall aufgegangen. Wie ich.' },
         { text: 'Sieht nach viel Papier aus.', antwort: 'Papier ist ein großes Wort für so kleine Zettel.' }] });

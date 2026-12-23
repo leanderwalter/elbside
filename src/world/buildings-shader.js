@@ -1,7 +1,7 @@
 // Ein Material für alle Häuser: Fassaden, Dächer und Kleinteile entstehen im Shader aus wenigen Angaben je Wand (Format: buildings-build.js).
 import * as THREE from 'three';
 
-export const U = { uNoise: { value: null }, uGlyph: { value: null }, uNight: { value: 0 }, uLit: { value: .4 }, uShop: { value: 1 }, uHor: { value: new THREE.Color('#a9c9e0') }, uZen: { value: new THREE.Color('#5f8fc0') }, uAmb: { value: 1 }, uSnow: { value: 0 }, uWet: { value: 0 }, uFade: { value: new THREE.Vector2(260, 310) } };
+export const U = { uNoise: { value: null }, uGlyph: { value: null }, uNight: { value: 0 }, uLit: { value: .4 }, uShop: { value: 1 }, uHor: { value: new THREE.Color('#a9c9e0') }, uZen: { value: new THREE.Color('#5f8fc0') }, uAmb: { value: 1 }, uSnow: { value: 0 }, uWet: { value: 0 }, uAdvent: { value: 0 } /* Winteredition: Sterne und Lichterbögen in den Fenstern, setzt weihnachtsstadt.js */, uFade: { value: new THREE.Vector2(260, 310) } };
 
 const VERT_HEAD = /* glsl */`
 attribute vec4 aP, aN, aU, aM, aC;
@@ -29,7 +29,7 @@ const VERT = /* glsl */`
 }
 `;
 const HEAD = /* glsl */`
-uniform sampler2D uNoise, uGlyph; uniform float uNight, uLit, uShop, uAmb, uSnow, uWet; uniform vec3 uHor, uZen; uniform vec2 uFade;
+uniform sampler2D uNoise, uGlyph; uniform float uNight, uLit, uShop, uAmb, uSnow, uWet, uAdvent; uniform vec3 uHor, uZen; uniform vec2 uFade;
 varying vec4 bF, bM, bC, bW, bX; varying vec4 bP; varying vec4 bN;
 vec3 bE = vec3(0.), bT, bB; float bR = .92, bMt = 0.; vec2 bG = vec2(0.);
 float h1(float p) { p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
@@ -42,6 +42,13 @@ vec3 bSky(vec3 r, float k) { // gespiegelter Himmel, darunter die Häuserzeile g
   vec3 g = uHor * pick(h1(i + 3.), vec3(.24, .205, .165), vec3(.19, .19, .175), vec3(.27, .235, .19), vec3(.125, .15, .10)); g *= .82 + .18 * smoothstep(-.3, h, r.y); return mix(g, s, smoothstep(h - .025, h + .025, r.y));
 }
 #ifndef FAR
+vec3 bAdvent(vec2 p, vec2 w, float s, float r, float pm, inout float dunkel) { // Fensterschmuck: Lichterbogen mit sieben Kerzen oder Papierstern; p ab Mitte der Fensterbank, w Fenstergröße. Ein Drittel der Häuser macht nicht mit
+  float a = fract(r * 63.7 + s * 5.1); if (h1(s * 47. + 3.) > .68 || w.x < .7 || w.y < .9) return vec3(0.);
+  if (a < .4) { float R = min(.4, w.x * .37); vec2 d = vec2(p.x, p.y - .07); float l = length(d), t = (floor(atan(max(d.y, 0.), d.x) / 3.14159 * 6.999) + .5) / 7. * 3.14159, q = length(d - R * vec2(cos(t), sin(t)));
+    dunkel = max(ln(l - R * .84, .016, pm) * step(0., d.y), ins(max(abs(p.x) - R - .06, abs(p.y - .045) - .035), pm)); return vec3(1., .64, .28) * uAdvent * (3.4 * ins(q - .02, max(pm, .014)) * min(1., .034 / pm) + .5 * exp(-q * q * 240.) + .3 * exp(-l * l * 8.)); }
+  if (a < .6) { vec2 d = p - vec2(0., w.y * .6); float l = length(d), z = abs(fract(atan(d.y, d.x) * 1.27324 + .5) - .5) * 2., R = .22; vec3 c = pick(fract(a * 91.), vec3(1., .74, .34), vec3(1., .82, .5), vec3(1., .26, .12), vec3(1., .74, .34)); return c * uAdvent * (ins(l - mix(R, R * .4, z), pm) * (1. + 1.7 * max(0., 1. - l / R)) + .24 * exp(-l * l * 14.)); }
+  return vec3(0.);
+}
 vec3 bRoom(vec2 p, vec2 c, vec3 d, float r, float lit, float shop) { // Zimmer hinter dem Fenster: Strahl gegen Kasten
   vec3 b = vec3(c.x * .5, c.y * .5 - .12, shop > .5 ? 5. : 3.4), o = vec3(p.x, p.y - c.y * .5, 0.); d = mix(vec3(1e-4), d, step(1e-4, abs(d)));
   vec3 t = vec3((sign(d.xy) * b.xy - o.xy) / d.xy, b.z / d.z); float m = min(t.x, min(t.y, t.z)); vec3 q = o + d * m, a;
@@ -112,6 +119,7 @@ const BODY = /* glsl */`
       if (dist < 70.) inn = mix(bRoom(vec2(x, y), vec2(bw, sh), vec3(-vt.xy, vt.z), h1(bi + s * 37.), lt * .9 + uShop * (1. - uNight) * .10 * uAmb, 1.), inn, smoothstep(45., 70., dist));
 #endif
       bE += g * mix(inn, bSky(R, r), F); c = mix(c, vec3(.012), g); bR = mix(bR, .06, g); bG *= 1. - max(g, .7 * max(gl, dd)); bE += (1. - g) * c * lt * vec3(1., .75, .45) * .5 * smoothstep(sh, ht, y) * step(ht, y);
+      if (uAdvent > .001 && h1(s * 83. + 2.) < .72) { vec2 z = vec2((fract(u / .23) - .5) * .23, y - ht - .10 + .11 * abs(sin(u * 1.35))); float q = dot(z, z), na = 1. - smoothstep(.05, .15, px.x); bE += vec3(1., .66, .32) * uAdvent * (na * (3. * exp(-q * 2400.) + .3 * exp(-q * 110.)) + (1. - na) * .22 * exp(-z.y * z.y * 120.)); } // Lichterkette über dem Schaufenster
     } else if (open || door) {
       if (door) { p.x = dc; W = id == 3. || id == 1. ? vec4(1.25, 2.45, 0., W.w) : vec4(1.1, 2.15, 0., 0.); X.x = id == 3. && s3 < .5 ? .3 : 0.; W.y = min(W.y, sh - .25); }
       float hw = W.x * .5, ax = clamp(abs(p.x) / hw, 0., 1.4), top = W.z + W.y - (id == 6. ? hw * 1.6 * ax * ax * .8 : X.x * hw * 2. * ax * ax), sd = max(abs(p.x) - hw, max(W.z - p.y, p.y - top)), op = ins(sd, pm);
@@ -125,7 +133,7 @@ const BODY = /* glsl */`
       float dp = door ? .22 : id == 6. ? .3 : .13; vec2 q = p - vt.xy / vt.z * dp; float axq = clamp(abs(q.x) / hw, 0., 1.4), tq = W.z + W.y - (id == 6. ? hw * 1.28 * axq * axq : X.x * hw * 2. * axq * axq), sq = max(abs(q.x) - hw, max(W.z - q.y, q.y - tq)), gin = ins(sq, pm);
       vec3 rev = base * (q.y > tq ? .34 : q.y < W.z ? .95 : .62); c = mix(c, rev, op * (1. - gin)); float g = op * gin;
       if (door) { vec3 dcol = pick(s4, vec3(.16, .08, .04), vec3(.06, .13, .10), vec3(.09, .12, .17), vec3(.55, .53, .49)); if (id == 0. || id == 2. || id == 11.) dcol = pick(s4, vec3(.62, .62, .60), vec3(.14, .15, .16), vec3(.20, .11, .06), vec3(.24, .06, .05));
-        float tr = W.y - .42, gx = abs(q.x); vec3 dd = dcol * (.88 + .24 * n1.g); dd *= 1. - .35 * ln(max(abs(gx - hw * .5) - hw * .3, abs(q.y - .62) - .36), .015, pm); dd = mix(dd, frame * .8, max(ln(sq + .04, .04, pm), ln(q.y - tr, .035, px.y))); float gg = max(ins(max(abs(q.x) - hw + .09, abs(q.y - W.y + .2) - .13), pm), ins(max(abs(q.x) - hw * .55, abs(q.y - tr * .72) - tr * .16), pm)); dd = mix(dd, vec3(.02), gg); bE += g * gg * mix(vec3(1., .7, .4) * warm * .9 * step(.35, s1) + uHor * uAmb * .05, bSky(reflect(-V, N), s), .12 + .6 * pow(1. - vt.z, 4.)); dd = mix(dd, vec3(.6, .55, .4), ins(length(q - vec2(hw - .14, 1.02)) - .035, pm)); c = mix(c, dd, g); bR = mix(bR, .5, g); }
+        float tr = W.y - .42, gx = abs(q.x); vec3 dd = dcol * (.88 + .24 * n1.g); dd *= 1. - .35 * ln(max(abs(gx - hw * .5) - hw * .3, abs(q.y - .62) - .36), .015, pm); dd = mix(dd, frame * .8, max(ln(sq + .04, .04, pm), ln(q.y - tr, .035, px.y))); float gg = max(ins(max(abs(q.x) - hw + .09, abs(q.y - W.y + .2) - .13), pm), ins(max(abs(q.x) - hw * .55, abs(q.y - tr * .72) - tr * .16), pm)); dd = mix(dd, vec3(.02), gg); bE += g * gg * mix(vec3(1., .7, .4) * warm * .9 * step(.35, s1) + uHor * uAmb * .05, bSky(reflect(-V, N), s), .12 + .6 * pow(1. - vt.z, 4.)); dd = mix(dd, vec3(.6, .55, .4), ins(length(q - vec2(hw - .14, 1.02)) - .035, pm)); if (uAdvent > .001 && h1(s * 29. + 1.) < .55) { vec2 k = q - vec2(0., 1.6); float l = length(k), ri = ins(abs(l - .175) - .052 - .012 * sin(atan(k.y, k.x) * 17.), pm), sl = ins(max(abs(k.x) - .035 - abs(k.y + .2) * .8, abs(k.y + .2) - .07), pm); dd = mix(mix(dd, vec3(.035, .10, .04) * (.7 + .8 * n1.a), ri), vec3(.42, .02, .03), sl); bE *= 1. - g * max(ri, sl); } c = mix(c, dd, g); bR = mix(bR, .5, g); }
       else {
         // Rahmen und Sprossen
         float fw = X.w, m = 1. - ins(sq + fw, pm), bx = X.y + 1., by = X.z + 1.; if (X.y > .5) m = max(m, ln((fract(q.x / W.x * bx + bx * .5 + .5) - .5) * W.x / bx, fw * (id == 3. || id == 0. || id == 1. ? .55 : .4), px.x) * step(abs(q.x), hw - W.x / bx * .5)); if (X.z > .5) { float yy = id == 1. ? q.y - W.z - W.y * .7 : (fract((q.y - W.z) / W.y * by + .5) - .5) * W.y / by; m = max(m, ln(yy, id == 1. ? .035 : .018, px.y)); }
@@ -140,7 +148,11 @@ const BODY = /* glsl */`
         else if (dist < 60.) inn = mix(bRoom(vec2(q.x, q.y), vec2(cw, sh), vec3(-vt.xy, vt.z), r1, lit, 0.), inn, smoothstep(32., 60., dist));
 #endif
         inn = mix(inn, cuc * (uHor * uAmb * .30 * (.85 + .15 * sin(q.x * 55.)) + mix(vec3(1., .69, .38), vec3(1., .84, .62), r1) * lit * .55), cu);
-        vec3 E = gk * mix(inn, bSky(R, r1), F); vec3 cc = mix(c, fr, g * m); cc = mix(cc, rc, g * roll); cc = mix(cc, vec3(.012), gk);
+        vec3 E = gk * mix(inn, bSky(R, r1), F);
+#ifndef FAR
+        if (uAdvent > .001 && id != 6. && far < .95) { float du = 0.; vec3 av = bAdvent(q - vec2(0., W.z), W.xy, s, r1, pm, du); E = E * (1. - .92 * du) + gk * av; }
+#endif
+        vec3 cc = mix(c, fr, g * m); cc = mix(cc, rc, g * roll); cc = mix(cc, vec3(.012), gk);
         if (far > 0.) { float cov = W.x * W.y / (cw * sh) * .85; vec3 mc = mix(base * .92, vec3(.10, .115, .13), cov); mc *= mix(1., .9, stuck); E = mix(E, cov * (bSky(R, .5) * F * .6 + vec3(1., .72, .42) * warm * litP * (.4 + 1.2 * h1(s * 191. + sj * 3. + floor(ci / 3.))) * .7), far); cc = mix(cc, mc, far); }
         c = cc; bE += E; bR = mix(bR, .06, gk * (1. - far)); }
       bG *= 1. - g;

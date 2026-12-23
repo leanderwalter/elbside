@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), K = new THREE.Color();
+const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), K = new THREE.Color(), HOCH = new THREE.Vector3(0, 1, 0);
 export const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -57,7 +57,7 @@ export class Fx {
     this.el = g.html(''); this.pops = Array.from({ length: 16 }, () => { const d = document.createElement('div'); d.style.cssText = CSS; this.el.append(d); return { d, t: 9, x: 0, y: 0, z: 0, life: 1 }; }); this.pi = 0;
     // Teilchen: Tropfen (Kugeln) und Blättchen (Federn, Späne, Blätter)
     const mk = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.count = 0; m.setColorAt(0, K.set('#fff')); m.instanceColor.setUsage(THREE.DynamicDrawUsage); g.add(m); this.off(() => { mat.map?.dispose(); mat.dispose(); m.dispose(); }); return { m, l: [], n }; };
-    this.drops = mk(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: .15, transparent: true, opacity: .72, emissive: '#8fa9ad', emissiveIntensity: .25 }), o.drops ?? 260);
+    this.drops = mk(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: .15, transparent: true, opacity: .5, emissive: '#8fa9ad', emissiveIntensity: .25 }), o.drops ?? 260);
     this.flakes = mk(new THREE.BoxGeometry(1, .12, .45), new THREE.MeshStandardMaterial({ roughness: .9 }), o.flakes ?? 160); this.flakes.m.castShadow = false;
     const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), wm = (tex) => new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 });
     this.rings = mk(flat, wm(canvasTex(128, 128, (c) => { const r = c.createRadialGradient(64, 64, 38, 64, 64, 63); r.addColorStop(0, '#0000'); r.addColorStop(.45, '#fff2'); r.addColorStop(.75, '#fffb'); r.addColorStop(1, '#0000'); c.fillStyle = r; c.fillRect(0, 0, 128, 128); })), o.rings ?? 60);
@@ -83,7 +83,8 @@ export class Fx {
     for (const pool of [this.drops, this.flakes]) { const l = pool.l, m = pool.m; let k = 0;
       for (let i = 0; i < l.length; i++) { const o = l[i]; o.t += dt; if (o.t > o.life || o.floor != null && o.y < o.floor && o.vy < 0) continue; l[k++] = o;
         if (o.drag) { const d = Math.exp(-o.drag * dt); o.vx *= d; o.vz *= d; o.vy = o.vy * d - o.grav * dt; } else o.vy -= 9.8 * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt; }
-      l.length = k; for (let i = 0; i < k; i++) { const o = l[i], f = Math.min(1, (o.life - o.t) * 3); if (o.drag) { Q.setFromEuler(E.set(o.rx + o.t * o.w, o.ry, Math.sin(o.t * o.w) * .8)); S.setScalar(o.s * f); } else { Q.identity(); S.set(o.s * f, o.s * f * (1 + Math.min(1.4, Math.abs(o.vy) * .18)), o.s * f); } m.setMatrixAt(i, M.compose(P.set(o.x, o.y, o.z), Q, S)); m.setColorAt(i, K.setRGB(o.cr, o.cg, o.cb)); }
+      // dicht vor der Kamera verschwinden Tropfen und Blättchen, sonst fliegen sie riesig durchs Bild
+      l.length = k; const kx = this.kx ?? 1e6, ky = this.ky ?? 0, kz = this.kz ?? 0, nah = pool === this.drops ? 2.2 : 1.8; for (let i = 0; i < k; i++) { const o = l[i], f = Math.min(1, (o.life - o.t) * 3) * smooth(nah, nah + 1.4, Math.hypot(o.x - kx, o.y - ky, o.z - kz)); if (o.drag) { Q.setFromEuler(E.set(o.rx + o.t * o.w, o.ry, Math.sin(o.t * o.w) * .8)); S.setScalar(o.s * f); } else { const v = Math.hypot(o.vx, o.vy, o.vz) || 1, z = Math.min(2.2, v * .3); Q.setFromUnitVectors(HOCH, P.set(o.vx / v, o.vy / v, o.vz / v)); S.set(o.s * f / (1 + z * .25), o.s * f * (1 + z), o.s * f / (1 + z * .25)); } m.setMatrixAt(i, M.compose(P.set(o.x, o.y, o.z), Q, S)); m.setColorAt(i, K.setRGB(o.cr, o.cg, o.cb)); }
       m.count = k; m.visible = k > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     for (const pool of [this.rings, this.foam]) { const l = pool.l, m = pool.m; let k = 0; for (const o of l) { o.t += dt; if (o.t < o.life) l[k++] = o; } l.length = k;
       for (let i = 0; i < k; i++) { const o = l[i], f = o.t / o.life, a = o.a * (1 - f) * (1 - f), r = lerp(o.r0, o.r1, 1 - (1 - f) * (1 - f)); Q.setFromEuler(E.set(0, o.rot ?? 0, 0)); m.setMatrixAt(i, M.compose(P.set(o.x, o.y + .03 + i * .0004, o.z), Q, S.set(r * 2, 1, r * 2))); m.setColorAt(i, K.setRGB(a, a, a)); }
@@ -92,8 +93,8 @@ export class Fx {
   /** in der Kamerafunktion nach dem Setzen aufrufen */
   camera(cam) {
     const s = this.shakeV * this.shakeV * .7, t = performance.now() * .001; if (s > .0005) { cam.position.x += Math.sin(t * 61) * s; cam.position.y += Math.sin(t * 73 + 1) * s; cam.rotateZ(Math.sin(t * 47) * s * .06); }
-    cam.updateMatrixWorld(); const w = this.ctx.canvas.clientWidth || innerWidth, h = this.ctx.canvas.clientHeight || innerHeight, real = this.ctx.time.real || .016;
-    for (const p of this.pops) { if (p.t > p.life) { if (p.on) { p.on = false; p.d.style.opacity = 0; } continue; } p.on = true; p.t += real; P.set(p.x, p.y + 1.6 * (1 - Math.exp(-p.t * 3)), p.z).project(cam); const f = p.t / p.life, s2 = p.t < .12 ? .5 + p.t / .12 * .75 : 1 + .25 * Math.max(0, 1 - (p.t - .12) * 6); if (P.z > 1) { p.d.style.opacity = 0; continue; } p.d.style.opacity = f > .65 ? (1 - f) / .35 : 1; p.d.style.transform = `translate(${((P.x * .5 + .5) * w).toFixed(1)}px,${((-P.y * .5 + .5) * h).toFixed(1)}px) translate(-50%,-50%) scale(${s2.toFixed(2)})`; }
+    cam.updateMatrixWorld(); this.kx = cam.position.x; this.ky = cam.position.y; this.kz = cam.position.z; const w = this.ctx.canvas.clientWidth || innerWidth, h = this.ctx.canvas.clientHeight || innerHeight, real = this.ctx.time.real || .016, oben = Math.max(78, h * .14); // Worte bleiben unter der Punktetafel
+    for (const p of this.pops) { if (p.t > p.life) { if (p.on) { p.on = false; p.d.style.opacity = 0; } continue; } p.on = true; p.t += real; P.set(p.x, p.y + 1.6 * (1 - Math.exp(-p.t * 3)), p.z).project(cam); const f = p.t / p.life, s2 = p.t < .12 ? .5 + p.t / .12 * .75 : 1 + .25 * Math.max(0, 1 - (p.t - .12) * 6); if (P.z > 1) { p.d.style.opacity = 0; continue; } const py = (-P.y * .5 + .5) * h; p.d.style.opacity = f > .65 ? (1 - f) / .35 : 1; p.d.style.transform = `translate(${((P.x * .5 + .5) * w).toFixed(1)}px,${(py < -40 ? py : Math.max(oben, py)).toFixed(1)}px) translate(-50%,-50%) scale(${s2.toFixed(2)})`; }
   }
   /** Pfeil am Bildrand auf eine Weltstelle (null blendet aus) */
   arrow(cam, id, pos, { color = '#ff5a3c', label = '' } = {}) {

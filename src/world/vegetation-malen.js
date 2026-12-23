@@ -1,4 +1,5 @@
 // Malt Blätter, Rinden und Blumen als Bildstapel, eine Ebene je Motiv. v = 0 ist unten. Ohne three.js, läuft im Worker (vegetation-worker.js).
+import { WINTER } from './vegetation-winter-malen.js';
 
 const N = 256, TAU = Math.PI * 2;
 /** Ebenen im Stapel. Alles ab `leafFrom` gilt im Shader als Laub (Durchlicht, Tönung). */
@@ -60,11 +61,11 @@ const PAINT = {
   fern(g, r) { for (let i = 0; i < 15; i++) { const t = i / 15, f = (r() - .5) * 2, X = N / 2 + f * 116, Y = N - 60 - r() * 165 * (1 - Math.abs(f) * .55), cx = N / 2 + f * 34, cy = Y - 34 + Math.abs(f) * 20, L = mix(22, 38, t), H = 86 + r() * 12, P = (q) => [(1 - q) * (1 - q) * N / 2 + 2 * q * (1 - q) * cx + q * q * X, (1 - q) * (1 - q) * (N + 4) + 2 * q * (1 - q) * cy + q * q * Y]; g.strokeStyle = hsl(80, 26, L * .8); g.lineWidth = 1.8; g.beginPath(); g.moveTo(...P(0)); for (let k = 1; k <= 12; k++) g.lineTo(...P(k / 12)); g.stroke(); for (let k = 4; k < 30; k++) { const q = k / 30, [x, y] = P(q), [x2, y2] = P(q + .02), a = Math.atan2(x2 - x, -(y2 - y)), l = 25 * Math.sin(Math.min(1, q * 1.25) * Math.PI * .82 + .25) + 3; for (const m of [-1, 1]) leaf(g, x, y, l, 3.4, a + m * 1.2, H, 27, L + r() * 6); } } },
 };
 
-/** Malt alle Ebenen: {data: RGBA hintereinander, avg: mittlere Farbe je Ebene, M: Kantenlänge}. yieldFn (async) wird zwischen den Ebenen gerufen, falls das im Hauptfaden läuft. */
-export async function malen(yieldFn, k = 1) {
+/** Malt alle Ebenen: {data: RGBA hintereinander, avg: mittlere Farbe je Ebene, M: Kantenlänge}. yieldFn (async) wird zwischen den Ebenen gerufen, falls das im Hauptfaden läuft. winter: kahle Zweige und Schnee (vegetation-winter-malen.js) */
+export async function malen(yieldFn, k = 1, winter = false) {
   const M = N * k, data = new Uint8Array(M * M * 4 * LAYERS), avg = [], c = new OffscreenCanvas(M, M), g = c.getContext('2d', { willReadFrequently: true }); let t0 = performance.now();
   for (const [name, i] of Object.entries(LAYER)) {
-    g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, N, N); g.lineCap = 'butt'; PAINT[name](g, rng(97 + i * 131));
+    g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, N, N); g.lineCap = 'butt'; (winter && WINTER[name] || PAINT[name])(g, rng(97 + i * 131), PAINT);
     const d = g.getImageData(0, 0, M, M).data; let R = 0, G = 0, B = 0, n = 0;
     for (let j = 0; j < d.length; j += 4) if (d[j + 3] > 200) { R += d[j]; G += d[j + 1]; B += d[j + 2]; n++; }
     R = R / n * .82; G = G / n * .82; B = B / n * .82; avg[i] = [R / 255, G / 255, B / 255];

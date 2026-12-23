@@ -84,11 +84,11 @@ export class Gegner {
   reset() { this.s = 0; this.v = 0; this.q = this.q0; this.t = 0; this.fertig = null; this.b = 0; this.p = 0; this.m = 0; this.patzer = 0; this.o = { x: 0, y: 0, z: 0, h: 0, k: 0 }; this.#setze(0); }
   update(dt, t, sp, w) {
     this.t = t; const B = this.B; beiS(B, Math.min(B.L - 1, this.s + this.v * .5), T); const kr = Math.abs(T.k), ab = sp - this.s;
-    let v = V.grund + 16 + 26 * (1 - stufe(8, 22, T.y - 1)) - 44 * stufe(.0025, .011, kr) + 26 * Math.max(0, Math.sin(this.s * .0021 + this.q0)); v *= this.soll * (this.fertig ? 1 : 1 + this.band(ab)); if (this.patzer > 0) { this.patzer -= dt; v *= .72; }
+    let v = V.grund + 16 + 26 * (1 - stufe(8, 22, T.y - 1)) - 44 * stufe(.0025, .011, kr) + 26 * Math.max(0, Math.sin(this.s * .0021 + this.q0)); v *= this.soll * (this.fertig ? 1 : 1 + this.band(ab)); if (this.patzer > 0) { this.patzer -= dt; v *= this.aus ? .45 : .72; } else this.aus = false;
     this.v = this.v < 90 && this.s < 420 ? this.v + V.start * (this.antritt ?? .95) * dt : naeher(this.v, v, .9, dt); this.s = Math.min(B.L - 2, this.s + this.v * dt); this.#setze(dt, w);
   }
   /** Gummiband: vorn warten sie auf Langsame (sonst fliegt man allein), auf den letzten vier Kilometern rücken alle zusammen, damit das Ziel ein Rennen ist. ab = Vorsprung des Spielers in m */
-  band(ab) { const e = stufe(10800, 12800, this.s); return ab < 0 ? klemm(ab / lerp(1300, 520, Math.max(e, stufe(2500, 5000, this.s) * .7)), -.34, 0) : klemm(ab / lerp(1400, 1000, e), 0, lerp(.1, .13, e)); }
+  band(ab) { const e = stufe(10800, 12800, this.s); return ab < 0 ? klemm(ab / lerp(800, 520, e), -.34, 0) : klemm(ab / lerp(1400, 1700, e), 0, lerp(.1, .05, e)) - .035 * e; }
   #setze(dt, w) {
     const B = this.B, s = this.s; let rot = 0, nah = 1e9; for (const t of B.tore) { const d = t.s - s; if (t.art === 'r' && d > -this.v * .12 && d < this.v * .5) rot = 1; nah = Math.min(nah, Math.abs(d)); }
     const eng = stufe(260, 60, nah), auf = stufe(0, 300, s), qz = s < 5 ? this.q0 : lerp(this.q0 * (1 - .4 * auf) + Math.sin(s * .004 + this.q0) * 7 * auf, this.q0 * .12, eng * auf); this.q = dt ? naeher(this.q, qz, 1.6, dt) : qz; const o = beiS(B, s, this.o, this.q); this.m = dt ? naeher(this.m, rot, 8, dt) : 0;

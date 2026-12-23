@@ -60,11 +60,11 @@ function foliage(b, r, blobs, C, { layer, size, per, bb, wind = 1, tilt = .9, in
   }
 }
 /** Stamm mit leichtem Schwung, Wurzelanlauf; gibt die Mittellinie zurück */
-function trunk(b, r, { h, r0, r1, bend = .03, sides = 7, seg = 6, layer = LAYER.bark, flare = 1.5, ao0 = .7, vs = 1.6, lean = 0, us = 2 }) {
+export function trunk(b, r, { h, r0, r1, bend = .03, sides = 7, seg = 6, layer = LAYER.bark, flare = 1.5, ao0 = .7, vs = 1.6, lean = 0, us = 2 }) {
   const A = r() * TAU, pts = []; for (let k = 0; k <= seg; k++) { const t = k / seg, w = Math.sin(t * Math.PI * 1.3) * bend * h + lean * h * t * t, y = k === 0 ? -.35 : t * h; pts.push([Math.cos(A) * w, y, Math.sin(A) * w, mix(r0, r1, Math.pow(t, .8)) * (k === 0 ? flare : 1)]); if (k === 0) pts.push([0, h * .035 + .12, 0, r0 * 1.06]); }
   b.tube(pts, sides, layer, { ao0, ao: 1, vs, us }); return (y) => { const t = cl(y / h), w = Math.sin(t * Math.PI * 1.3) * bend * h + lean * h * t * t; return [Math.cos(A) * w, y, Math.sin(A) * w, mix(r0, r1, Math.pow(t, .8))]; };
 }
-function branch(b, from, to, r0, { sides = 4, seg = 2, layer = LAYER.bark, sag = .12, ao = .72 } = {}) { const pts = [], L = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]); for (let k = 0; k <= seg; k++) { const t = k / seg; pts.push([mix(from[0], to[0], t), mix(from[1], to[1], t) - Math.sin(t * Math.PI) * sag * L, mix(from[2], to[2], t), r0 * (1 - t * .72)]); } b.tube(pts, sides, layer, { ao, vs: 1.4 }); }
+export function branch(b, from, to, r0, { sides = 4, seg = 2, layer = LAYER.bark, sag = .12, ao = .72 } = {}) { const pts = [], L = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]); for (let k = 0; k <= seg; k++) { const t = k / seg; pts.push([mix(from[0], to[0], t), mix(from[1], to[1], t) - Math.sin(t * Math.PI) * sag * L, mix(from[2], to[2], t), r0 * (1 - t * .72)]); } b.tube(pts, sides, layer, { ao, vs: 1.4 }); }
 
 /** Laubkrone: ein Kern und Ballen ringsum. Gibt {blobs, C} zurück */
 function crown(r, { H, y0, R, n, rb, top = .92, squash = .82, taper = .75, core = .62 }) {

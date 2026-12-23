@@ -91,13 +91,13 @@ export default {
       }
       // Siegesfeier: Gerda steht mit ihrer Startnummer auf der Ziellinie, der Halbkreis davor bleibt für die Kamera frei
       const { startnummer } = await import('../../minigames/games/strassenrennen.js'), o = (vor, links) => ({ x: ZIEL.x - Math.sin(ZIEL.h) * vor - Math.cos(ZIEL.h) * links, z: ZIEL.z - Math.cos(ZIEL.h) * vor + Math.sin(ZIEL.h) * links }), p = (vor, hoch, links) => { const q = o(vor, links); return s.p(q.x, hoch, q.z); };
-      await s.fade(true); const auf = s.merke(ctx.traffic?.sperre?.({ x: ZIEL.x, z: ZIEL.z, r: 55, sofort: true }) ?? (() => {})), ich = o(-.7, 2.1); await s.teleport(ich.x, ich.z, ZIEL.h - 1.9, { hart: true });
+      await s.fade(true); const auf = s.merke(ctx.traffic?.sperre?.({ x: ZIEL.x, z: ZIEL.z, r: 55, sofort: true }) ?? (() => {})), ich = o(-2.4, 2.2), kae = o(-1.1, 1.35); await s.teleport(ich.x, ich.z, ZIEL.h - .6, { hart: true }); // Käthe steht hinter der Tür, damit die 96 zu sehen bleibt
       const gerda = await s.vehicle('trabant', { x: ZIEL.x, z: ZIEL.z, heading: ZIEL.h, warten: false, genau: true, color: '#9fc3c0' }); if (gerda?.object3d) { const n = startnummer(); gerda.object3d.add(n); s.merke(n.userData.weg); }
-      const k = w.npc('kaethe', { ...o(1.5, 1.5), heading: ZIEL.h - 2.2 }); w.npc('philine', { ...o(1.1, -1.7), heading: ZIEL.h - .5 }); const M = w.menge({ x: -326, z: 196, r0: 5, r: 10, n: 16, von: 2.75, bis: 7 }); feier = () => { auf(); M.weg(); feier = null; };
+      const k = w.npc('kaethe', { ...kae, heading: ZIEL.h + .35 }); w.npc('philine', { ...o(1.1, -1.7), heading: ZIEL.h - .5 }); const M = w.menge({ x: -326, z: 196, r0: 5, r: 10, n: 16, von: 2.75, bis: 7 }); feier = () => { auf(); M.weg(); feier = null; };
       await s.fade(false); M.jubel(6); w.papier(ZIEL.x, 3.2, ZIEL.z, 26, 3);
       await s.cut([
-        { pos: p(7.6, 2.5, 4.2), look: p(0, .9, 0), bis: { pos: p(5.6, 1.9, 3.4), look: p(.3, .9, .3) }, ms: 4200, fov: 50, name: 'kaethe', text: 'Startnummer 96 gewinnt. Egal, wie rum man sie liest.', anim: 'cheer' },
-        { pos: p(3.9, 1.55, 3.3), look: p(.7, 1.05, .7), ms: 5200, fov: 44, name: 'kaethe', text: 'Na, meine Alte. Das war schnell für eine, die heute früh noch gehustet hat.', tun: () => k.play('lean') },
+        { pos: p(7.6, 2.5, 4.2), look: p(0, .9, 0), bis: { pos: p(5, 1.8, 4.2), look: p(-.2, .95, .6) }, ms: 4200, fov: 48, name: 'kaethe', text: 'Startnummer 96 gewinnt. Egal, wie rum man sie liest.', anim: 'cheer' },
+        { pos: p(3.4, 1.5, 3.2), look: p(-.5, 1.1, .95), ms: 5200, fov: 42, name: 'kaethe', text: 'Na, meine Alte. Das war schnell für eine, die heute früh noch gehustet hat.', tun: () => { w.npc('kaethe', { ...kae, heading: ZIEL.h - .45 }); k.play('lean'); } },
         { pos: p(4.4, 1.6, -2.9), look: p(1, 1.35, -1.4), ms: 3600, fov: 40, name: 'philine', text: 'Sanduhr sagt: 1560. Ich runde auf Sieg.' }]);
     });
 
@@ -113,7 +113,7 @@ export default {
     });
 
     await s.step('kamera', async () => {
-      const el = w.html('<div style="position:absolute;inset:0;background:radial-gradient(ellipse at center,#0f2f2e00 40%,#06100fd0 100%),repeating-linear-gradient(0deg,#00000038 0 2px,#0000 2px 4px)"></div><div style="position:absolute;inset:4vmin;border:2px solid #cfe8c055"></div><div data-k style="position:absolute;left:6.5vmin;top:6vmin;color:#dff2cf;font:700 clamp(14px,2.6vmin,40px)/1.4 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;white-space:pre"></div><div style="position:absolute;right:6.5vmin;top:6vmin;color:#ff5a45;font:700 clamp(14px,2.6vmin,40px)/1.4 ui-monospace,Menlo,Consolas,monospace">● REC</div>'), kopf = el.querySelector('[data-k]'); let sek = 0, was = ''; const uhr = w.takt((dt) => { sek += dt; const q = Math.floor(sek) + 82322; /* 22:52:02, passt zu Kapitel 2 und 3 */ kopf.textContent = `${was}\n${Math.floor(q / 3600)}:${String(Math.floor(q / 60) % 60).padStart(2, '0')}:${String(q % 60).padStart(2, '0')}`; });
+      const el = w.html('<div style="position:absolute;inset:0;background:radial-gradient(ellipse at center,#0f2f2e00 40%,#06100fd0 100%),repeating-linear-gradient(0deg,#00000038 0 2px,#0000 2px 4px)"></div><div style="position:absolute;inset:calc(11vh + 1.6vmin) 4vmin;border:2px solid #cfe8c055"></div><div data-k style="position:absolute;left:6.5vmin;top:calc(11vh + 3.6vmin);color:#dff2cf;font:700 clamp(14px,2.6vmin,40px)/1.4 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;white-space:pre"></div><div style="position:absolute;right:6.5vmin;top:calc(11vh + 3.6vmin);color:#ff5a45;font:700 clamp(14px,2.6vmin,40px)/1.4 ui-monospace,Menlo,Consolas,monospace">● REC</div>'), kopf = el.querySelector('[data-k]'); let sek = 0, was = ''; const uhr = w.takt((dt) => { sek += dt; const q = Math.floor(sek) + 82322; /* 22:52:02, passt zu Kapitel 2 und 3 */ kopf.textContent = `${was}\n${Math.floor(q / 3600)}:${String(Math.floor(q / 60) % 60).padStart(2, '0')}:${String(q % 60).padStart(2, '0')}`; });
       const alt = ctx.sky.hour; await s.fade(true); const steht = ['kaethe', 'philine', 'bolle', 'tetzlaff']; for (const f of steht) s.weg(f); ctx.player.setVisible?.(false); await w.uhr(22.87); s.weather('clear'); await s.fade(false);
       try {
         was = 'ABLASS 2.0 · KAMERA 07 · MARKT'; let m = s.swan({ x: -26, z: 10, paper: true, path: [{ x: -26, z: 10 }, { x: -44, z: 5 }], speed: 1.5 });

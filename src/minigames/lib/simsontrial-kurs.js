@@ -37,7 +37,7 @@ export function baueKurs() {
   // 8 Hängebrücke
   b.fahne('Hängebrücke', 'Wackelt nur, wenn man drauf ist.').flach(4).hang(3.4, .9, 'erde').flach(1.2, 'holz'); { const x0 = b.x, y = b.y; b.zu(.15, -2.1, 'erde').zu(9.7, 0, 'erde').zu(.15, 2.1, 'erde'); b.bruecken.push({ x0, x1: b.x, y0: y, y1: y, n: 14, hang: .4 }); b.wasser.push({ x0: x0 + .1, x1: b.x - .1, y: y - 1.0 }); b.ding('bruecke', x0, { l: b.x - x0, y, wasser: y - 1.0 }); } b.flach(1.2, 'holz').hang(3.6, -.9, 'erde').flach(6.5);
   // 9 Strohballen
-  b.fahne('Strohballen', 'Bitte nicht rauchen. Du auch nicht, Simson.').flach(4.5); { const x = b.x, y = b.y; for (const [h, l] of [[.38, 2.4], [.42, 2.4], [.44, 4.6], [.36, 2.6]]) { b.zu(.17, h * .62, 'stroh').zu(.2, h * .38, 'stroh').zu(l - .2, 0, 'stroh'); } b.ding('stroh', x, { y, stufen: [[.38, 2.57], [.42, 2.57], [.44, 4.77], [.36, 2.77]] }); b.zu(.12, -.12, 'stroh').zu(.04, -.5, 'stroh'); b.erde(x, b.x, y); b.zu(5.2, y - b.y, 'erde'); } b.flach(7.5);
+  b.fahne('Strohballen', 'Bitte nicht rauchen. Du auch nicht, Schwalbe.').flach(4.5); { const x = b.x, y = b.y; for (const [h, l] of [[.38, 2.4], [.42, 2.4], [.44, 4.6], [.36, 2.6]]) { b.zu(.17, h * .62, 'stroh').zu(.2, h * .38, 'stroh').zu(l - .2, 0, 'stroh'); } b.ding('stroh', x, { y, stufen: [[.38, 2.57], [.42, 2.57], [.44, 4.77], [.36, 2.77]] }); b.zu(.12, -.12, 'stroh').zu(.04, -.5, 'stroh'); b.erde(x, b.x, y); b.zu(5.2, y - b.y, 'erde'); } b.flach(7.5);
   // 10 Waschbrett
   b.fahne('Waschbrett', 'Drei Wellen. Wer bremst, wird geschleudert.').flach(2.2); for (let i = 0; i < 3; i++) b.huegel(3.6, .55 + i * .08); b.flach(2.4);
   // 11 Elbschanze: Turm, steil hinunter, Absprung mit gut anderthalb Sekunden Luft, langer Landehang

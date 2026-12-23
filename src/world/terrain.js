@@ -6,6 +6,7 @@ import { U } from '../gfx/welt.js';
 import { takt } from '../core/takt.js';
 import { bild as luftbild } from './terrain-bild.js';
 import { pegel, boden } from './terrain-werk.js';
+import { oderSelbst } from '../core/oder-selbst.js';
 
 const W = 2561, H = 1921, STEP = 4, N0 = 128, STUFEN = 5;
 const RAUSCH = 8, SCHICHTEN = 9; // Schicht 8 des Textur-Feldes = vier Rauschfelder
@@ -138,7 +139,7 @@ float ueber = bd.z*6. - 3., mulde = (bd.w - .5)*2., Ny = sqrt(max(.05, 1. - dot(
 float lg = log2(max(max(length(gx), length(gy)), 1e-4)*512.); // Rauschen mit einfacher Filterung: spart gegenüber anisotrop den Großteil
 vec4 r0 = textureLod(uDetail, vec3(P*.019, ${RAUSCH}.), lg - 5.72), r1 = textureLod(uDetail, vec3(P*.0041 + .3, ${RAUSCH}.), lg - 7.93);
 float nah = 1. - smoothstep(uNah.x, uNah.y, D + (r0.x - .5)*40.); bool grund = drin > .5 && ueber < -2.2; // tief unter Wasser sieht man nichts: billig färben
-if (grund) nah = 0.; vec3 foto = grund ? vec3(.06, .055, .035) : fotoAn(P, gx, gy, 9.*(1. - smoothstep(14., 75., D)), D), col = foto; float rau = 1., hart = 0.; vec2 dn = vec2(0.);
+if (grund) nah = 0.; vec3 foto = grund ? vec3(.06, .055, .035) : fotoAn(P, gx, gy, 9.*(1. - smoothstep(14., 75., D)), D), col = foto; float rau = 1., hart = 0., spitze = 0., fugen = 0., fleck = r0.y; vec2 dn = vec2(0.);
 if (nah > .003) {
   vec4 rf = textureLod(uDetail, vec3(P*.13, ${RAUSCH}.), lg - 2.94); vec2 cp = (P - WELT0)*.5 + (r0.xy - .5)*1.3 + (rf.xy - .5)*1.1; ivec2 ci = ivec2(floor(cp)); vec2 cf = cp - vec2(ci) - .5;
   // weiche Klassengrenze: 3 x 3 Nachbarn mit quadratischer Gewichtung, dann die zwei stärksten Klassen
@@ -148,12 +149,15 @@ if (nah > .003) {
   if (drin > .5 && ueber + (rf.x - .5)*.3 + (r0.y - .5)*.3 < -.02) { a = b = 8; wa = 1.; wb = 0.; } // unter Wasser: Schlick statt Wiese
   float fern = smoothstep(20., 90., D); vec3 ca; vec2 na; float ha; lage(a, P, gx, gy, foto, r0, r1, fern, ca, na, ha); rau = uK[a].w; hart = step(.5, float(uK[a].x > 4.5));
   if (wb > .04) { vec3 cb; vec2 nb; float hb; lage(b, P, gx, gy, foto, r0, r1, fern, cb, nb, hb); float br = .13 + .5*smoothstep(25., 140., D), t = smoothstep(-br, br, (wb - wa) + (hb - ha)*.4); t *= smoothstep(.04, .16, wb); ca = mix(ca, cb, t); na = mix(na, nb, t); rau = mix(rau, uK[b].w, t); hart = mix(hart, step(.5, float(uK[b].x > 4.5)), t); }
-  col = mix(foto, ca, nah); dn = na*nah; rau = mix(1., rau, nah); hart *= nah;
+  if (welt[4].z > .01) { spitze = smoothstep(.56, .8, ha + (rf.y - .5)*.35)*(1. - fern*.7); fugen = smoothstep(.42, .2, ha); fleck = r0.y*.42 + r0.w*.1 + rf.z*.42 + textureLod(uDetail, vec3(P*.47, 8.), lg - 1.09).x*.1 + (.4 - ha)*.12; } col = mix(foto, ca, nah); dn = na*nah; rau = mix(1., rau, nah); hart *= nah;
 }
 float mw = 1. - smoothstep(350., 1100., D); if (mw > 0. && D > 8.) { float r2 = textureLod(uDetail, vec3(P.yx*.071 + .4, 8.), lg - 3.82).x; col *= 1. + ((r0.y - .5)*.32 + (r0.w - .5)*.16 + (r2 - .5)*.3)*smoothstep(8., 50., D)*mw*(1. - hart*.7); }
 float hang = smoothstep(.035, .2, 1. - Ny)*(1. - hart); col *= mix(vec3(1.), vec3(1.04, .93, .78), hang*.7); col *= 1. - clamp(mulde, -.4, 1.)*.22;
 if (drin > .5) { float rd = ueber + (r0.y - .5)*.35; float ufer = 1. - smoothstep(.02, .5, rd); col = mix(col, mix(col, vec3(.13, .112, .072), .45), ufer); col *= mix(1., .62, ufer); rau = mix(rau, .55, ufer*(1. - smoothstep(-.1, .0, -ueber))*.8); dn *= 1. - .5*ufer; col *= mix(1., .55, smoothstep(0., -1.6, ueber)); }
 else if (ueber < .3) { col = foto*.8; rau = .25; }
+if (welt[4].z > .01 && !grund) { // Winter-Edition: nah gucken Furchen und Halme heraus, fern bleiben Hecken, Gräben und Kronen dunkler
+  float lu = dot(foto, vec3(.2126, .7152, .0722)), k = mix(clamp(.72 + lu*1.6, .72, 1.), .985 - .5*spitze, nah); weltDecke = mix(k, .05 + .22*smoothstep(.42, .52, fleck) + .64*smoothstep(.515, .575, fleck) + .25*fugen, hart); weltNass = hart*.6; if (ueber < .02 && drin > .5) weltDecke = 0.;
+}
 diffuseColor.rgb = col; vec3 Ng = vec3(nn.x, Ny, nn.y), Nw = normalize(vec3(nn.x + dn.x, Ny, nn.y + dn.y));
 `;
 
@@ -162,7 +166,7 @@ export default {
   id: 'terrain',
 
   /** Luftbilder gleich beim Laden der Seite holen und entpacken; sobald die Höhen da sind, rechnet ein Worker Wasserspiegel und Bodentextur */
-  vorab(ctx) { return this.frueh ??= { bilder: this._bilder(ctx), boden: this._boden(ctx) }; },
+  vorab(ctx) { if (!this.frueh) { this.frueh = { bilder: this._bilder(ctx), boden: this._boden(ctx) }; this.frueh.boden.catch(() => {}); } return this.frueh; },
   _bilder(ctx) {
     const maxT = ctx.renderer.capabilities.maxTextureSize, bild = async (p, w, h) => { try { const r = await fetch(url(p)); if (!r.ok || /html/.test(r.headers.get('content-type') ?? '')) throw new Error(r.status); const o = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }; if (w > maxT) Object.assign(o, { resizeWidth: w / 2, resizeHeight: h / 2 }); return await createImageBitmap(await r.blob(), o); } catch (e) { console.warn('[gelände] fehlt:', p, e.message); return null; } };
     return Promise.all([bild('ortho.webp', 5120, 3840), bild('ortho_center.webp', 4096, 3072)]);
@@ -170,15 +174,15 @@ export default {
   /** {lv: Wasserspiegel je Knoten (cm, 32767 = keiner), gross: Knoten großer Gewässer, d: Bodentextur} */
   async _boden(ctx) {
     await ctx.nach?.('world'); const { h, water } = ctx.world, bodies = (water?.bodies ?? []).map(({ o, h, y, k }) => ({ o, h, y, k }));
-    try { return await new Promise((ok, no) => { const w = new Worker(new URL('./terrain-worker.js', import.meta.url), { type: 'module', name: 'gelaende' }), a = h.slice(); w.onmessage = ({ data }) => { w.terminate(); ok(data); }; w.onerror = (e) => no(new Error(e.message ?? 'Worker')); w.postMessage({ h: a, bodies }, [a.buffer]); }); }
-    catch (e) { console.warn('[gelände] ohne Worker', e); const p = pegel(bodies); return { ...p, d: boden(h, p.lv) }; }
+    return new Promise((ok, no) => { const w = new Worker(new URL('./terrain-worker.js', import.meta.url), { type: 'module', name: 'gelaende' }), a = h.slice(); w.onmessage = ({ data }) => { w.terminate(); ok(data); }; w.onerror = (e) => no(new Error(e.message ?? 'Worker')); w.postMessage({ h: a, bodies }, [a.buffer]); });
   },
   async init(ctx) {
     this.ctx = ctx; const { THREE, renderer, world } = ctx, g = this.guete = GUETE[ctx.quality], frueh = this.vorab(ctx), [ortho, mitte] = await frueh.bilder; this.frueh = null;
     const alsTextur = (b, wrap) => { const t = b ? new THREE.Texture(b) : new THREE.DataTexture(new Uint8Array([140, 150, 110, 255]), 1, 1); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.wrapS = t.wrapT = wrap; t.generateMipmaps = !!b; t.minFilter = b ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = g.aniso; if (b) t.onUpdate = () => { b.close(); t.onUpdate = null; }; t.needsUpdate = true; return t; };
     const kl = world.classes, kt = new THREE.DataTexture(kl ?? new Uint8Array(1), kl ? 5120 : 1, kl ? 3840 : 1, THREE.RedFormat); kt.unpackAlignment = 1; kt.needsUpdate = true;
     this.detail = belaege(THREE, renderer, g.aniso);
-    const [uOrtho, uMitte, { lv, gross, d }] = await Promise.all([luftbild(ctx, alsTextur(ortho, THREE.MirroredRepeatWrapping)), luftbild(ctx, alsTextur(mitte, THREE.ClampToEdgeWrapping)), frueh.boden]);
+    const [uOrtho, uMitte] = await Promise.all([luftbild(ctx, alsTextur(ortho, THREE.MirroredRepeatWrapping)), luftbild(ctx, alsTextur(mitte, THREE.ClampToEdgeWrapping))]);
+    const { lv, gross, d } = await oderSelbst(frueh.boden, 400, () => { const p = pegel(world.water?.bodies ?? []); return { ...p, d: boden(world.h, p.lv) }; });
     this.lv = lv; this.gross = gross; { const t = this.boden = new THREE.DataTexture(d, W, H); t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; } this._pyramide();
     const farbe = (s) => new THREE.Color(s), v4 = (...a) => new THREE.Vector4(...a);
     this.u = {
@@ -281,14 +285,14 @@ export default {
     const u = this.hu = { uZeit: { value: 0 }, uWind: { value: new THREE.Vector2(1, .4) }, uSpieler: { value: new THREE.Vector3() }, uHH: { value: KL.map((k) => k[10]) }, uWeit: { value: R * 2.5 - 2 } };
     const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     mat.onBeforeCompile = (q) => { Object.assign(q.uniforms, this.u, u); const kopf = 'varying vec3 vF;\n';
-      q.vertexShader = q.vertexShader.replace('#include <common>', `#include <common>\n${kopf}attribute vec4 aI; uniform float uZeit, uHH[14], uWeit; uniform vec2 uWind; uniform vec3 uSpieler;\n${BODEN_GLSL}`)
+      q.vertexShader = q.vertexShader.replace('#include <common>', `#include <common>\n${kopf}attribute vec4 aI; uniform vec4 welt[ 8 ]; uniform float uZeit, uHH[14], uWeit; uniform vec2 uWind; uniform vec3 uSpieler;\n${BODEN_GLSL}`)
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0., 1., 0.);')
-        .replace('#include <begin_vertex>', /* glsl */`int kl = int(floor(aI.w)); float zu = fract(aI.w), D = distance(cameraPosition.xz, aI.xz), an = 1. - smoothstep(uWeit*.55, uWeit, D + zu*uWeit*.35); float t = normal.y, hh = uHH[clamp(kl, 0, 13)]*(.55 + .85*fract(zu*37.3))*an; if (hh > .004) hh *= .45 + 1.25*smoothstep(.3, .75, textureLod(uDetail, vec3(aI.xz*.043, 8.), 0.).z); if (aI.y < -500. || kl > 13) hh = 0.;
+        .replace('#include <begin_vertex>', /* glsl */`int kl = int(floor(aI.w)); float zu = fract(aI.w), D = distance(cameraPosition.xz, aI.xz), an = 1. - smoothstep(uWeit*.55, uWeit, D + zu*uWeit*.35); float t = normal.y, hh = uHH[clamp(kl, 0, 13)]*(.55 + .85*fract(zu*37.3))*an; if (welt[4].z > .01) hh *= .62; if (hh > .004) hh *= .45 + 1.25*smoothstep(.3, .75, textureLod(uDetail, vec3(aI.xz*.043, 8.), 0.).z); if (aI.y < -500. || kl > 13) hh = 0.;
           float w = zu*6.2832*13., cw = cos(w), sw = sin(w); vec3 p = position; float sp = min(1., hh*7.); p.xz = mat2(cw, sw, -sw, cw)*p.xz*(sp*vec2(.7 + .5*zu)); p.xz *= mix(1., min(1., hh*3.2), t); p.y *= hh; vec3 transformed = p + aI.xyz;
           float bo = sin(dot(aI.xz, uWind)*.35 - uZeit*2.1)*.5 + .5, zi = sin(uZeit*5.3 + zu*40. + aI.x)*.25; transformed.xz += uWind*(bo + zi)*t*t*hh*.42; vec2 v = aI.xz - uSpieler.xz; float dr = max(0., 1. - length(v)/.75)*step(abs(uSpieler.y - aI.y), 1.); transformed.xz += normalize(v + 1e-3)*dr*t*hh*.9; transformed.y -= dr*t*hh*.7;
           if (hh < .004) transformed = vec3(0., -9999., 0.);
           vF = vec3(0.); if (hh > .004) { const vec2 G = vec2(10240., 7680.); vec3 f = tonung(textureLod(uOrtho, (aI.xz - WELT0)/G, 2.6).rgb); vec4 a = textureLod(uDetail, vec3(aI.xz*.019, ${RAUSCH}.), 0.), b = textureLod(uDetail, vec3(aI.xz*.0041 + .3, ${RAUSCH}.), 0.); int k = clamp(kl, 0, 13); float vv = clamp(.5 + uM[k].w*((b.x - .5)*1.1 + (a.z - .5)*.8) + (fract(zu*91.7) - .5)*.7, 0., 1.); vF = mix(k == 2 ? mix(uA[13], uB[2], vv) : mix(uA[k], uB[k], vv), f*vec3(.9, 1.03, .84), uK[k].z)*(.9 + .2*b.z)*mix(.62, 1.16 + .3*fract(zu*53.1), t); }`);
-      q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\n' + kopf).replace('#include <map_fragment>', 'diffuseColor.rgb = vF;').replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;'); };
+      q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\n' + kopf).replace('#include <map_fragment>', 'diffuseColor.rgb = vF; if (welt[4].z > .01) { diffuseColor.rgb = vec3(dot(vF, vec3(.4, .5, .1)))*vec3(1.35, 1.12, .78); weltDecke = .5; }').replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;'); };
     const m = this.halme = new THREE.Mesh(g, mat); m.name = 'halme'; m.frustumCulled = false; m.receiveShadow = true; m.raycast = () => {}; this.ctx.scene.add(m);
     this.halmM = M; this.halmR = R; this.halmZ = new Float64Array(R * R).fill(NaN); this.halmV = new Float32Array(n * 4); this.halmN = new Uint16Array(R * R); this.halmO = new Array(R * R * 2).fill(0); // je Platz: Zelle, Vorrat, Zahl, Mitte
     this.halmF = { f: new THREE.Frustum(), k: new THREE.PerspectiveCamera(), m: new THREE.Matrix4(), s: new THREE.Sphere(new THREE.Vector3(), 4.6), d: new THREE.Vector3(), alt: new THREE.Vector3(), ort: new THREE.Vector3(1e9, 0, 0) };
@@ -309,7 +313,7 @@ export default {
     this.halmN[slot] = q / 4 - slot * M; this.halmO[slot * 2] = x0 + 2.5; this.halmO[slot * 2 + 1] = z0 + 2.5; return true;
   },
   _wiese(c, ctx) {
-    const m = this.halme; if (!m || !this.guete.halme) return; const R = this.halmR, hoch = c.y - ctx.world.height(c.x, c.z); m.visible = hoch < 45; if (!m.visible) return;
+    const m = this.halme; if (!m || !this.guete.halme) return; const R = this.halmR, hoch = c.y - ctx.world.height(c.x, c.z); m.visible = hoch < 45 && U.snow.value < .6; if (!m.visible) return; // unter dem Schnee sieht man die kurzen Halme nicht
     const F = this.halmF, S = 5, weit = this.hu.uWeit.value, ci = Math.floor(c.x / S - R / 2 + .5), cj = Math.floor(c.z / S - R / 2 + .5), offen = this.halmL ??= []; offen.length = 0; let neu = false;
     for (let j = 0; j < R; j++) for (let i = 0; i < R; i++) { const x = ci + i, z = cj + j, s = ((z % R) + R) % R * R + ((x % R) + R) % R, k = x * 65536 + z; if (this.halmZ[s] === k) continue; const dx = Math.max(0, Math.abs(x * S + 2.5 - c.x) - 2.5), dz = Math.max(0, Math.abs(z * S + 2.5 - c.z) - 2.5), d = dx * dx + dz * dz; if (d < (weit + 3) ** 2) offen.push([d, s, x, z, k]); }
     if (offen.length) { offen.sort((a, b) => a[0] - b[0]); const t0 = performance.now(), ms = takt.zeit(ctx, 'halme', 1); if (ms) for (const [, s, x, z, k] of offen) { if (this._pflanze(s, x, z)) { this.halmZ[s] = k; neu = true; } if (performance.now() - t0 > ms) break; } takt.nimm(ctx, performance.now() - t0); }

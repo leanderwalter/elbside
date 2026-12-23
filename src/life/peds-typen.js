@@ -18,7 +18,14 @@ export const TYPEN = {
   reisende: { art: 'alltag', outfit: ['alltag', 'tourist', 'student'], tempo: [1.3, 1.6], alter: [19, 68], g: .25, ort: { bahnhof: 26, markt: 1, sonst: .6 }, zeit: { nacht: .5 }, dinge: { koffer: 1 } },
   schaffner: { art: 'arbeiter', outfit: ['schaffner'], tempo: [1.1, 1.35], alter: [26, 62], g: .4, ort: { bahnhof: 2.4, sonst: 0 }, dinge: {} },
   regen: { art: 'alltag', outfit: ['regen'], tempo: [1.35, 1.65], alter: [18, 70], g: 0, dinge: {} },
+  // nur in der Winteredition
+  gluehwein: { winter: true, art: 'gluehwein', outfit: ['alltag', 'alltag', 'student', 'anzug'], tempo: [.7, 1], alter: [20, 68], g: 3, ort: { markt: 4, schlosskirche: .8, collegienstrasse: .8, schlossstrasse: .8, sonst: 0 }, zeit: { frueh: 0, abend: 1.6, nacht: .4 }, dinge: { becher: 1 } },
+  geschenke: { winter: true, art: 'geschenke', outfit: ['alltag', 'alltag', 'anzug'], tempo: [1.3, 1.6], alter: [22, 64], g: 1, ort: { markt: 1.6, collegienstrasse: 2.4, schlossstrasse: 2.4, land: 0, elbe: 0, wall: .3, sonst: .5 }, zeit: { frueh: .2, nacht: .1 }, dinge: { paket: 1, geschenk: 1 }, allein: true },
+  baum: { winter: true, art: 'baum', outfit: ['alltag', 'alltag', 'opa'], weiblich: false, tempo: [.95, 1.2], alter: [28, 66], g: .6, ort: { markt: 1.2, siedlung: 1.6, land: .3 }, zeit: { frueh: .2, nacht: 0 }, dinge: { baum: 1 }, allein: true },
+  schlitten: { winter: true, art: 'schlitten', outfit: ['alltag'], tempo: [1.05, 1.35], alter: [27, 46], g: 1.1, ort: { wall: 3.2, schwanenteich: 4, siedlung: 1.8, elbe: 1.4, markt: .35, land: .5 }, zeit: { frueh: .3, nacht: 0 }, dinge: { schlitten: 1 }, allein: true },
 };
+/** Winter: wer dann seltener oder öfter unterwegs ist */
+const WINTERLICH = { rad: .1, sport: .5, tourist: 1.2, kind: 1.7, kinderwagen: .6, regen: 0 };
 /** nur auf Bestellung (Gruppen, Bewohner, Ereignisse) */
 export const EXTRA = { guide: { art: 'guide', outfit: ['anzug'], tempo: [.9, 1], alter: [34, 58], dinge: {} } };
 const faktor = (t, k, w) => t?.[w] ?? (k === 'ort' ? t?.sonst : null) ?? 1;
@@ -26,7 +33,7 @@ const faktor = (t, k, w) => t?.[w] ?? (k === 'ort' ? t?.sonst : null) ?? 1;
 /** gewichtete Wahl; lage { ort, zeit, wetter } */
 export function waehle(lage, rnd) {
   const nass = lage.wetter === 'rain' || lage.wetter === 'storm', L = []; let sum = 0;
-  for (const [id, t] of Object.entries(TYPEN)) { let g = t.g * faktor(t.ort, 'ort', lage.ort) * faktor(t.zeit, 'zeit', lage.zeit); if (nass) g = id === 'regen' ? 7 : ['rad', 'sport', 'kinderwagen', 'kind'].includes(id) ? g * .3 : g; if (lage.wetter === 'snow' && id === 'rad') g *= .15; if (g > 0) { L.push([id, g]); sum += g; } }
+  const winter = lage.edition === 'winter'; for (const [id, t] of Object.entries(TYPEN)) { if (t.winter && !winter) continue; let g = t.g * faktor(t.ort, 'ort', lage.ort) * faktor(t.zeit, 'zeit', lage.zeit) * (winter ? WINTERLICH[id] ?? 1 : 1); if (nass) g = id === 'regen' ? 7 : ['rad', 'sport', 'kinderwagen', 'kind'].includes(id) ? g * .3 : g; if (lage.wetter === 'snow' && !winter && id === 'rad') g *= .15; if (g > 0) { L.push([id, g]); sum += g; } }
   let r = rnd() * sum; for (const [id, g] of L) if ((r -= g) <= 0) return id; return 'alltag';
 }
-export const tuetenfarbe = ['#f2efe6', '#d9b98a', '#c8372d', '#3f7d4d', '#e7e2d3', '#2f5f9a', '#e8c04a'], kofferfarbe = ['#24262b', '#8c2f39', '#2f5f7a', '#5b6066', '#c9702d', '#d8d4c8'], taschenfarbe = ['#6b3f2a', '#23262b', '#8c2f39', '#b59a6a'], radfarbe = ['#b8372d', '#2f6f8a', '#24262b', '#3f7d4d', '#d9d5c6', '#d9a13a'], wagenfarbe = ['#5a7f9a', '#8a4f5e', '#4f5a48', '#c9a35a'], buchfarbe = ['#8c2f39', '#2f5f7a', '#3f7d4d'];
+export const tuetenfarbe = ['#f2efe6', '#d9b98a', '#c8372d', '#3f7d4d', '#e7e2d3', '#2f5f9a', '#e8c04a'], kofferfarbe = ['#24262b', '#8c2f39', '#2f5f7a', '#5b6066', '#c9702d', '#d8d4c8'], taschenfarbe = ['#6b3f2a', '#23262b', '#8c2f39', '#b59a6a'], radfarbe = ['#b8372d', '#2f6f8a', '#24262b', '#3f7d4d', '#d9d5c6', '#d9a13a'], wagenfarbe = ['#5a7f9a', '#8a4f5e', '#4f5a48', '#c9a35a'], buchfarbe = ['#8c2f39', '#2f5f7a', '#3f7d4d'], becherfarbe = ['#a8262a', '#a8262a', '#23456e', '#2f6a45'], geschenkfarbe = ['#b3262c', '#2f6a45', '#d9a83a', '#355d92', '#e9e2d0', '#7a3f6e'];

@@ -59,9 +59,10 @@ function entwickle(x, b) {
 }
 
 /** Das Wegeraster braucht Möbel, Bäche und Bäume des ganzen Kastens. Die Systeme stellen deren Körper aber nur nah am Spieler hin, deshalb kommen sie hier kurz alle. Rückgabe: aufräumen() */
-export async function hindernisse({ world, furniture: F, vegetation: V }, [x0, z0, x1, z1]) {
+export async function hindernisse({ world, furniture: F, vegetation: V, landmarks: L }, [x0, z0, x1, z1]) {
   const l = [], geist = [], cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, r = Math.max(x1 - x0, z1 - z0) / 2;
   try {
+    const orte = (L?.list ?? []).filter((e) => !e.built && !e.failed && e.x > x0 - e.radius && e.x < x1 + e.radius && e.z > z0 - e.radius && e.z < z1 + e.radius); if (orte.length && L.whenBuilt) await Promise.race([Promise.all(orte.map((e) => L.whenBuilt(e.id))), new Promise((f) => setTimeout(f, 8000))]); // gleich nach dem Laden fehlen noch Höfe und Kirchen
     if (F?.zellen && F._koerper && F.ready) {
       const t = performance.now(); while (!F.ready(cx, cz, r) && performance.now() - t < 5000) { F._weiter(24); await new Promise((f) => setTimeout(f)); } const tags = Object.create(F, { tag: { value: 1 } }); // der Markt steht um elf, auch wenn er gerade erst aufgebaut wird
       for (const Z of F.zellen.values()) { if (Z.x < x0 - 40 || Z.x > x1 + 40 || Z.z < z0 - 40 || Z.z > z1 + 40) continue; if (Z.nah) { for (const c of Z.nah.koerper) if (c.markt && c.ghost) { c.ghost = false; geist.push(c); } } else { const N = { koerper: [] }; F._koerper.call(tags, Z, N); l.push(...N.koerper); } }

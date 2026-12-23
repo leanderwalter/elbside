@@ -16,7 +16,7 @@ export default {
   id: 'helikopter', cat: 'luft', name: { de: 'Die Dicke Hummel' }, desc: { de: 'Laube, Kuh, Luther, Bühnendach, Torte: Alles hängt an dir und einem Seil. Wer hetzt, der schunkelt.' },
   how: [{ keys: 'WASD', de: 'Fliegen (im Schweben: seitwärts mit A, D)' }, { keys: 'Leertaste / Shift', de: 'Steigen / Sinken' }, { keys: 'Q / E', de: 'Drehen' }, { keys: 'F', de: 'Last loslassen (Anhaken geht von selbst)' }],
   touch: [['jump', 'Hoch'], ['sprint', 'Runter'], ['use', 'Los-lassen'], ['yawL', 'Drehen ↺'], ['yawR', 'Drehen ↻']],
-  place: { ...START }, radius: 3, score: { unit: { de: 'Punkte' }, better: 'high', medals: [1100, 1850, 2400] }, hour: AUFTRAG[0].stunde, weather: 'clear',
+  place: { ...START }, radius: 3, score: { unit: { de: 'Punkte' }, better: 'high', medals: [1200, 2500, 2700] }, hour: AUFTRAG[0].stunde, weather: 'clear',
 
   async load(g) {
     const s = g.s, { ctx, world } = g, W = s.W = werkstoffe(); W.linie = W.merke(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); W.wasser = W.merke(new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: .1, metalness: .15, depthWrite: false }));
@@ -38,13 +38,13 @@ export default {
 
   start(g) {
     const s = g.s, k = s.k; s.laeuft = true; s.az.hk.style.opacity = 1; k.Lz = 10; g.ctx.audio.music('festival'); s.rotor = g.loop('rotor', { vol: .42 }); s.fahrt = g.loop('wind', { vol: 0 }); g.hud('fracht', { de: 'Fracht' }, '1/5'); this.zeit(g); g.points = 0; g.hud('points', { de: 'Punkte' }, 0); this.wert(g);
-    s.marken.hol(s.last[0]); this.ziel(g); this.funk(g, AUFTRAG[0].an, 5200); this.funk(g, TIPPS.start, 5000);
+    s.marken.hol(s.last[0]); this.ziel(g); this.funk(g, AUFTRAG[0].an, 5200); this.funk(g, TIPPS.start, 5000, () => s.phase === 'holen');
   },
 
   // --- Hilfen ---
-  /** Käthe am Funk; Meldungen kommen nacheinander */
-  funk(g, text, ms) { g.s.funk.push({ text, ms: ms ?? 1500 + text.length * 48 }); if (g.s.funk.length > 3) g.s.funk.splice(0, g.s.funk.length - 3); },
-  tipp(g, id) { const s = g.s; if (s.tipps.has(id)) return; s.tipps.add(id); this.funk(g, TIPPS[id]); },
+  /** Käthe am Funk; Meldungen kommen nacheinander. gilt() = false: überholt, wird verschluckt */
+  funk(g, text, ms, gilt) { g.s.funk.push({ text, ms: ms ?? 1500 + text.length * 48, gilt }); if (g.s.funk.length > 3) g.s.funk.splice(0, g.s.funk.length - 3); },
+  tipp(g, id) { const s = g.s; if (s.tipps.has(id)) return; s.tipps.add(id); this.funk(g, TIPPS[id], null, id === 'hoch' ? () => s.warn : () => s.phase === 'tragen'); },
   /** Wert oben im Bild, mit Balken oder Warnfarbe */
   zeile(g, k, label, value, o) { g.rows.set(k, { label: { de: label }, value, ...o }); g.ctx.ui.hud('minigame', [...g.rows.values()]); },
   zeit(g) { const s = g.s, r = Math.max(0, Math.ceil(s.rest)); if (r === s._r) return; s._r = r; this.zeile(g, 'zeit', 'Zeit', `${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`, { warn: r <= 30 }); if (r <= 10 && s.laeuft && s.finale == null) g.sound('count', { vol: .5, rate: 1 + (10 - r) * .03 }); },
@@ -119,7 +119,7 @@ export default {
     if (l.geschirr) l.geschirr.visible = false; const y = l.y - l.H; if (perfekt) { s.lupe = .4; s.az.pop('AUF DEN PUNKT!', l.x, l.y + .5, l.z, GRUEN, 1.5); } else s.az.pop('+' + sum, l.x, l.y, l.z, GELB, 1.3); s.funke.wolke(l.x, y + 1.5, l.z, perfekt ? 90 : 45, 9, ['#ffd45c', '#f3ead6', '#e05a45', '#5fb3a8'], { leben: 1.8, gr: .13, g: 7, zieh: 1.4, flach: true, hoch: .9, r: 2 });
     g.sound('success', { vol: .7 }); g.sound(guete > .6 ? 'cheer' : 'laugh', { pos: l, vol: .7 }); ctx.cam.shake?.(.1); O.da?.(guete); (O.leute ?? []).forEach((f, n) => { try { f.p.play?.(guete > .6 ? n % 2 ? 'clap' : 'cheer' : 'wave'); f.jubel = 7; f.p.face?.(guete > .6 ? 'froh' : 'staunen', 5); } catch { /* egal */ } });
     if (l.mo.an) { l.mo.an.visible = true; g.sound('zap', { pos: l, vol: .5 }); try { O.leute[0]?.p.play?.('dance'); O.leute[1]?.p.play?.('dance'); O.leute[0].jubel = O.leute[1].jubel = 999; } catch { /* egal */ } } s.gu = -1; s.marken.aus(); s.dmin = s.d0 = 1;
-    if (i === 4) return this.beginneFinale(g); s.i++; s.phase = 'holen'; s.sperre = 0; s.genauer = false; s.neuAn = false; const n = s.last[s.i]; s.marken.hol(n); this.ziel(g); s.bl2.haenge(s.k, n, false); if (s.i === 1) this.funk(g, TIPPS.blueten); g.hud('fracht', { de: 'Fracht' }, `${s.i + 1}/5`); this.funk(g, n.an, 5600);
+    if (i === 4) return this.beginneFinale(g); s.i++; s.phase = 'holen'; s.sperre = 0; s.genauer = false; s.neuAn = false; const n = s.last[s.i]; s.marken.hol(n); this.ziel(g); s.bl2.haenge(s.k, n, false); if (s.i === 1) this.funk(g, TIPPS.blueten, null, () => s.bl2.l.some((q) => q.da)); g.hud('fracht', { de: 'Fracht' }, `${s.i + 1}/5`); this.funk(g, n.an, 5600);
   },
 
   // --- Schäden ---
@@ -160,12 +160,13 @@ export default {
     if (s.laeuft) { s.rotor?.setRate?.(.92 + .1 * (k.iu ?? 0) + sp * .003); s.fahrt?.setVolume?.(cl((sp - 6) * .012, 0, .3)); }
     // Abwind am Boden
     const gy = world.ground(k.x, k.z, k.y).y, ho = k.y - gy; if (ho < 15 && dt && (s.wirbel = (s.wirbel ?? 0) + dt * (18 - ho)) > .5) { s.wirbel = 0; const a = R() * 6.283, r = 3 + R() * 3; s.dunst.neu(k.x + Math.cos(a) * r, gy + .25, k.z + Math.sin(a) * r, Math.cos(a) * 7, .5, Math.sin(a) * 7, '#c9c3a4', { leben: .9, gr: .34, g: -.4, zieh: 1.6, wachs: 1.5 }); if (R() < .5) s.krume.neu(k.x + Math.cos(a) * r, gy + .2, k.z + Math.sin(a) * r, Math.cos(a) * 6 - Math.sin(a) * 3, 1.5 + R() * 2, Math.sin(a) * 6 + Math.cos(a) * 3, R() < .5 ? '#7c9a4a' : '#b7a878', { leben: 1, gr: .06, g: 5, flach: true }); }
-    s.bl2.schritt(dt); for (const q of [s.krume, s.funke, s.dunst]) q.schritt(dt); s.wind.schritt(dt, k); if (s.last[4].o.visible) { const c = s.last[4], a = c.yaw, wx = -(c.vx - k.wind.x), wz = -(c.vz - k.wind.z); s.flammen.schritt(s.kt, wx * Math.cos(a) - wz * Math.sin(a), wx * Math.sin(a) + wz * Math.cos(a), dt); }
+    s.bl2.schritt(dt, s.laeuft ? k : null); for (const q of [s.krume, s.funke, s.dunst]) q.schritt(dt); s.wind.schritt(dt, k); if (s.last[4].o.visible) { const c = s.last[4], a = c.yaw, wx = -(c.vx - k.wind.x), wz = -(c.vz - k.wind.z); s.flammen.schritt(s.kt, wx * Math.cos(a) - wz * Math.sin(a), wx * Math.sin(a) + wz * Math.cos(a), dt); }
     for (const t of s.trumm) { t.t += dt; if (t.still) { if (t.t > 9) t.m.visible = false; continue; } t.vy -= 11 * dt; t.m.position.x += t.vx * dt; t.m.position.y += t.vy * dt; t.m.position.z += t.vz * dt; t.m.rotation.x += t.a * dt; t.m.rotation.z += t.b * dt; const y = world.ground(t.m.position.x, t.m.position.z, t.m.position.y).y + .12; if (t.m.position.y < y) { t.m.position.y = y; if (Math.abs(t.vy) < 1.5) t.still = true; t.vy *= -.35; t.vx *= .5; t.vz *= .5; t.a *= .5; t.b *= .5; } }
     // Figuren und Tiere nur in der Nähe
     for (const f of s.leute) { const d = Math.hypot(f.x - k.x, f.z - k.z), an = d < 230; f.p.object3d.visible = an; if (!an || !dt) continue; if (d < 60 && (f.blick = (f.blick ?? 0) - dt) < 0) { f.blick = .5; try { f.p.lookAt?.(d < 45 ? V2.set(p.x, p.y - p.H + 1, p.z).clone() : null); } catch { /* Notfigur */ } } if (f.jubel > 0 && (f.jubel -= dt) <= 0) try { f.p.play?.('idle'); } catch { /* egal */ } if (d < 150) f.p.update?.(dt); }
     for (const o of Object.values(s.O)) { if (typeof o !== 'object') continue; const d = Math.hypot(o.x - k.x, o.z - k.z); o.o.visible = d < 620; if (d < 260) { o.tick?.(dt, s.kt); o.sack?.(k.wind, s.kt); } } for (const q of s.last) { q.o.visible = Math.hypot(q.x - k.x, q.z - k.z) < 700; q.mo.tick?.(dt, k.last === q && !q.boden ? 1 : 0, q.unruhe ?? 0); if (k.last !== q && q.unruhe) q.unruhe *= Math.exp(-dt); }
     // Funk der Reihe nach
+    while (s.funk.length && s.funk[0].gilt?.() === false) s.funk.shift();
     if (s.laeuft && s.funk.length && s.kt > s.funkBis && !(s.nah > .6 && s.phase === 'tragen')) { const m = s.funk.shift(); s.funkBis = s.kt + m.ms / 1000 + .25; ctx.ui.subtitle('Käthe', { de: m.text }, m.ms); }
     this.kamera(g, cam, dt, real, l, sp); if (s.laeuft) { s.marken.schritt(k, s.kt, s.nah, s.gu ?? -1); s.az.schritt(dt, k, s.finale != null ? null : s.ziel, s.puste && s.phase === 'tragen'); } cam.updateMatrixWorld(); s.az.popSchritt(real, cam); s.az.uhr(dt);
   },

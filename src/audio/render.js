@@ -4,6 +4,7 @@ import { renderNote } from './instruments.js';
 import { renderVoice } from './voice.js';
 import { Kit, level } from './dsp.js';
 import { MotorKern } from './engine-core.js';
+import './weihnacht-klang.js'; // Winterklänge tragen sich in FX und INSTR ein
 export function render(art, a) {
   if (art === 'fx' || art === 'hold') { const r = renderFx(a[0], a[1], art === 'hold'); return r && { ...r, loop: art === 'hold' || !!FX[a[0]].loop }; }
   if (art === 'note') return renderNote(a[0], a[1]);

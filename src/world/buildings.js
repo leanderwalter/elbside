@@ -4,7 +4,7 @@ import { X0, Z0, TILE, NTX, NTZ } from '../core/geo.js';
 import { takt } from '../core/takt.js';
 import { U, materials, mesh } from './buildings-shader.js';
 import { signJob } from './buildings-signs.js';
-import { fest } from '../gfx/sicht.js';
+import { fest, stueckeln } from '../gfx/sicht.js';
 
 const BL = TILE * 2, NBX = Math.ceil(NTX / 2), NBZ = Math.ceil(NTZ / 2), NEAR = [430, 620, 900], DET = [200, 290, 420], SIGN = [120, 170, 230], FAR = [3600, 6000, 9000];
 const bd = (x, z, x0, z0, s) => Math.hypot(Math.max(x0 - x, 0, x - x0 - s), Math.max(z0 - z, 0, z - z0 - s));
@@ -31,8 +31,8 @@ export default {
     for (const q of canopies) w.addCollider({ type: 'poly', pts: q.p, y0: q.h - .32, y1: q.h, walkable: true, kind: 'roof' });
     ctx.bus.on('player:teleport', () => { this.next = 0; });
     const q = ctx.query, x = +(q?.get('x') ?? 0), z = +(q?.get('z') ?? 0), t = performance.now();
-    while (performance.now() - t < 3500 && !this.blocks.some((b) => b.near.length && b.near.every((n) => n))) { await new Promise((r) => setTimeout(r, 15)); this._take(4); this._ask(); if (this.blocks.filter((b) => b.want && b.d < 10).every((b) => this._ready(b))) break; }
-    this._show(x, 20, z);
+    // Die Häuser rund um den Start kommen nebenher aus dem Worker, während der Rest aufbaut. Das erste Bild wartet darauf (startet, main.js)
+    this.startet = true; (async () => { while (performance.now() - t < 9000) { await new Promise((r) => setTimeout(r, 15)); this._take(4); this._ask(); if (this.blocks.filter((b) => b.want && b.d < 10).every((b) => this._ready(b))) break; } this._show(x, 20, z); })().catch((e) => console.error('[häuser]', e)).finally(() => { this.startet = false; });
   },
   /** Haus aus- oder einblenden (Nummer i aus den Gebäudedaten), z. B. wenn ein Wahrzeichen es ersetzt */
   setHidden(i, v = true) { if (v === this.hidden.has(i)) return; if (v) this.hidden.add(i); else this.hidden.delete(i); (this.hq ??= []).push([i, v]); },
@@ -56,7 +56,7 @@ export default {
       if (b.d > R + 520) for (const [tx, tz] of this._tilesOf(b)) this._drop(this._key('n', tx, tz)); }
     this.jobs.sort((a, b) => a.p - b.p); this.px = x; this.pz = z;
   },
-  _ask() { while (this.busy.size < (this.group ? 2 : 4) && this.jobs.length) { const j = this.jobs.shift(); if (this.busy.has(j.k)) continue; const H = this._H(j.tx, j.tz, j.t === 'far' ? 2 : 1); this.busy.set(j.k, 1); this.worker.postMessage({ t: j.t, tx: j.tx, tz: j.tz, det: j.det, H }, [H.d.buffer]); } this.stats.queue = this.jobs.length + this.busy.size; },
+  _ask() { while (this.busy.size < (this.ctx.booted ? 2 : 6) && this.jobs.length) { const j = this.jobs.shift(); if (this.busy.has(j.k)) continue; const H = this._H(j.tx, j.tz, j.t === 'far' ? 2 : 1); this.busy.set(j.k, 1); this.worker.postMessage({ t: j.t, tx: j.tx, tz: j.tz, det: j.det, H }, [H.d.buffer]); } this.stats.queue = this.jobs.length + this.busy.size; },
   _msg(m) {
     if (m.t === 'near' || m.t === 'far') this.inbox.push(m); else if (m.t === 'err') console.warn('[häuser] Haus', m.i, m.m); else if (m.t === 'fail') { console.warn('[häuser]', m.m); this.busy.delete(m.kind === 'near' ? this._key('n', m.tx, m.tz) : this._key('f', m.tx / 2, m.tz / 2)); }
     else if (m.t === 'dirty') { for (const [tx, tz] of m.tiles) { const k = this._key('n', tx, tz), t = this.tiles.get(k), b = this.blocks[(tz >> 1) * NBX + (tx >> 1)]; this.need.set(k, m.hv).set(this._key('f', b.i, b.j), m.hv); if (t) t.dirty = true; if (b.far) b.far.dirty = true; } this.next = 0; }
@@ -68,7 +68,7 @@ export default {
         if (m.signs.length) (this.sq ??= []).push([t, signJob(m.signs, this.ctx.world.poi, (o) => { if (t.gone) { this._free(o); return; } t.sign = o; o.visible = false; this.group.add(o); })]); }
       else { const b = this.blocks[m.tz / 2 * NBX + m.tx / 2]; this.busy.delete(this._key('f', b.i, b.j)); if (b.far?.mesh) this._free(b.far.mesh); b.far = { mesh: m.base && this._mesh(m.base, this.mats.far), count: m.count, dirty: m.hv < (this.need.get(this._key('f', b.i, b.j)) ?? 0) }; } }
   },
-  _mesh(g, mat) { const m = mesh(g, mat); m.receiveShadow = true; m.castShadow = mat !== this.mats.far; fest(m); m.visible = false; this.group.add(m); this.stats.tris += m.tris; this.stats.verts += m.verts; return m; },
+  _mesh(g, mat) { const m = mesh(g, mat); m.receiveShadow = true; m.castShadow = mat !== this.mats.far; fest(m); stueckeln(m, g.st); m.visible = false; this.group.add(m); this.stats.tris += m.tris; this.stats.verts += m.verts; return m; },
   _free(m) { m.removeFromParent(); m.geometry.dispose(); if (m.material.map) { m.material.map.dispose(); m.material.dispose(); } if (m.tris) { this.stats.tris -= m.tris; this.stats.verts -= m.verts; } },
   _drop(k) { const t = this.tiles.get(k); if (!t) return; this.tiles.delete(k); t.gone = true; for (let i = 0; i < t.doors.length; i += 5) this.doors.delete(t.doors[i]); if (t.base) this._free(t.base); for (const d of t.det) this._free(d); if (t.sign) this._free(t.sign); },
 

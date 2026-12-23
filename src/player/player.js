@@ -12,6 +12,7 @@ import { Fx, steps, stepKind, DUST } from './fx.js';
 import { Props } from './props.js';
 import { Chute } from './chute.js';
 import { Hof } from './hof.js';
+import { drueber } from './sicht.js';
 import { waterAt } from './water.js';
 
 const R = .3, H = 1.78, STEP = .55, TAU = Math.PI * 2, SIT = .36, WALK = 1.7, RUN = 4.1, SPRINT = 7.8, SWIM_Y = 1.32;
@@ -32,7 +33,7 @@ export default {
     this.v1 = new V(); this.v2 = new V(); this.v3 = new V(); this.n = new V(); this.q1 = new Q(); this.q2 = new Q(); this.e1 = new ctx.THREE.Euler(0, 0, 0, 'YXZ'); this.pm = new M(); this.pObj = null; this.up = new V(0, 1, 0); this.ray = new ctx.THREE.Raycaster(); this.prompts = {};
     Object.assign(this, { coyote: 0, jumpBuf: 0, stumble: 0, airT: 0, topY: 0, yOff: 0, squash: 0, squashV: 0, lean: 0, pitch: 0, stride: 0, level: null, held: false, off: false, hitCd: 0, splashT: 0, idle: 0, scan: 0, near: null, latch: false, wall: null, turning: false, ballistic: false, seatT: 1, since: 0, slide: false, animName: '', chilled: 0 });
     roofs(ctx); this.fx = new Fx(ctx); this.props = new Props(ctx, this); this.chute = new Chute(ctx, this); this.hof = new Hof(ctx, this); steps(ctx.audio);
-    const alt = ctx.save.get('player.look', {}); this.look = { ...DU, ...alt, ...(alt.outfit === 'alltag' ? { outfit: 'held' } : null) }; this._body();
+    const alt = Object.fromEntries(Object.entries(ctx.save.get('player.look', {})).filter(([k, v]) => k in DU ? typeof v === typeof DU[k] && v === v : ['string', 'number', 'boolean'].includes(typeof v))); /* Unsinn aus einem kaputten Spielstand fällt weg */ this.look = { ...DU, ...alt, ...(alt.outfit === 'alltag' ? { outfit: 'held' } : null) }; this._body();
     this.teleport(-40, 20, 0);
   },
   _body() { const o = this.object3d; this.person?.dispose?.(); o?.removeFromParent(); this.person = this.ctx.people.make(this.look); this.object3d = this.person.object3d; this.object3d.rotation.order = 'YXZ'; this.object3d.name = 'spieler'; this.ctx.scene.add(this.object3d); this.animName = ''; this.loop = null; this.moveV = null; this.off = false; },
@@ -240,7 +241,11 @@ export default {
   /** kommt man heran, ohne durch eine Mauer zu greifen? Mitte, Bug oder Heck müssen in Brusthöhe frei liegen. Niedriges, Pfosten und Bäume stören nicht. */
   _dran(v) {
     const p = this.pos, w = this.ctx.world, l = v.dims.l / 2, X = v.pos.x - p.x, Z = v.pos.z - p.z; if (Math.abs(X) + Math.abs(Z) > l * 1.5 + v.dims.w + 6) return false; if (v.kind === 'boat' || !w.raycast || (this.ctx.vehicles.gap?.(v, p.x, p.z) ?? 9) < .35) return true;
-    for (const k of [0, -.8, .8]) { const x = X + Math.sin(v.heading) * l * k, z = Z + Math.cos(v.heading) * l * k, y = v.pos.y + 1 - p.y - 1.1, d = Math.hypot(x, y, z) || 1, h = w.raycast(this.v1.set(p.x, p.y + 1.1, p.z), this.v2.set(x / d, y / d, z / d), d, { noTerrain: true }), c = h?.collider; if (!c || c.kind === 'vehicle' || c.type === 'circle' && c.r < .75 || c.y1 < p.y + 1.45) return true; } return false;
+    const G = this.durch ??= []; for (const k of [0, -.8, .8]) {
+      const x = X + Math.sin(v.heading) * l * k, z = Z + Math.cos(v.heading) * l * k, y = v.pos.y + 1 - p.y - 1.1, d = Math.hypot(x, y, z) || 1, o = this.v1.set(p.x, p.y + 1.1, p.z), D = this.v2.set(x / d, y / d, z / d); let zu = false;
+      for (let i = 0; i < 6; i++) { const h = w.raycast(o, D, d, { noTerrain: true }), c = h?.collider; if (!c) break; if (c.kind !== 'vehicle' && !(c.type === 'circle' && c.r < .75) && c.y1 >= p.y + 1.45 && !drueber(h, D)) { zu = true; break; } c.ghost = true; G.push(c); }
+      while (G.length) G.pop().ghost = false; if (!zu) return true;
+    } return false;
   },
   _startEnter(v) { const p = this.pos, s = Math.sin(v.heading), c = Math.cos(v.heading), u = (p.x - v.pos.x) * c - (p.z - v.pos.z) * s, narrow = v.dims.w < 1.1, k = narrow ? Math.sign(u) || -1 : (v.seat?.x ?? -1) > .1 ? 1 : -1, a = k * (v.dims.w / 2 + .32), z = v.seat?.z ?? 0; let x = v.pos.x + c * a + s * z, Z = v.pos.z - s * a + c * z; if (v.kind === 'boat' || Math.hypot(x - p.x, Z - p.z) > 3.4 || this.ctx.world.collideCircle(x, Z, .25, p.y, 1.6, .5).hit) { x = p.x; Z = p.z; } const d = Math.hypot(x - p.x, Z - p.z); this.entering = { v, t: 0, dur: clamp(d / 5.2, .06, .55), x0: p.x, z0: p.z, x, z: Z, h: narrow ? v.heading : v.heading - k * Math.PI / 2 * -1 }; this.vel.set(0, 0, 0); this.prompt('use', null); },
   _approach(dt) { const E = this.entering, p = this.pos; if (Math.abs(E.v.speed) > 6 || Math.abs(E.v.pos.x - E.x) > E.v.dims.l + 3) { this.entering = null; return; } E.t += dt; const t = Math.min(1, E.t / E.dur), e = ease(t); p.x = E.x0 + (E.x - E.x0) * e; p.z = E.z0 + (E.z - E.z0) * e; if (this.mode === 'foot') { p.y = Math.max(p.y - 3 * dt, this.ctx.world.ground(p.x, p.z, p.y + .1).y); this._speed(t < .9 ? 4 : 0); } const h = t < .6 && E.dur > .15 ? Math.atan2(-(E.x - E.x0), -(E.z - E.z0)) : E.h; this.heading += wrap(h - this.heading) * (1 - Math.exp(-16 * dt)); if (t >= 1) { this.entering = null; this.enter(E.v); } },

@@ -49,6 +49,16 @@ const FARBE = /* glsl */`
   } else if (lay == 20) { float w = 1.; if (st == 1) w = takt(u, .75, .5, aa.x); else if (st == 2) w = takt(u, .7, .5, aa.x); else if (st == 3) w = takt(u + .25, 1., .5, aa.x); else if (st == 4) w = takt(s, .7, .5, aa.y); deck = w * smoothstep(.0, .4, M.a + .12); col = vec3(.7, .69, .65); rau = .62; }
   else if (lay == 22) { vec4 t = texture(uBild, vU); col = t.rgb; deck = t.a * (fB.y > .5 ? 1. : smoothstep(.0, .4, M.a + .12)); rau = .6; }
   else { col = vec3(.36, .1, .065) * (.8 + .4 * M.a); deck = .72 * smoothstep(.0, .3, M.a + .1); }
+  if (welt[4].z > .01) { // Winter-Edition: Fahrbahnen geräumt und nass, Schnee am Rand und zwischen den Spuren, auf Gehwegen eine getretene Bahn
+    float fuge = lay == 1 || lay == 4 ? smoothstep(.75, .3, texture(uNor, vec3((belagWelt > .5 ? vW.xz : vU) * KACHEL[lay], float(lay))).a) : .3, R1 = G.g * .42 + M.b * .33 + texture(uNor, vec3(vW.xz * .43 + .2, 9.)).b * .25 + (fuge - .3) * .1, k = 1.; weltNass = .5; // Schneereste mit ausgefranstem Rand, in den Fugen halten sie länger
+    if (lay == 0 || lay == 1 || lay == 4 || (lay < 4 && hw > 1.6)) {
+      float saum = hw > 0. ? smoothstep(.78, .5, hw - abs(u) + (R1 - .5) * 2.4) : 0., spur = hw > 2.2 ? smoothstep(.5, .85, abs(abs(abs(u) - hw * .5) - .8)) : hw > 0. ? smoothstep(.35, .9, abs(u)) : .5;
+      k = max(saum * .97, spur * (.16 * smoothstep(.4, .52, R1) + .72 * smoothstep(.51, .58, R1))); if (lay != 0) k = max(k, fuge * .5 * smoothstep(.34, .56, R1 + spur * .1)); weltNass = mix(.72, .4, saum);
+    } else if (lay == 2 || lay == 3 || lay == 5) { float bahn = lay == 5 ? .35 : hw > 0. ? smoothstep(.25, .8, abs(u) / hw) : smoothstep(.25, .6, abs(vU.x - .95)); k = mix(.12 + .3 * smoothstep(.42, .5, R1) + .5 * smoothstep(.49, .56, R1), .97, bahn); weltNass = .42; }
+    else if (lay >= 20) { k = .06 + .7 * smoothstep(.55, .6, R1); weltNass = .6; }
+    else { float tritt = hw > 0. && hw < 3. ? smoothstep(.95, .3, abs(u) / hw + (R1 - .5) * .7) : 0.; k = mix(.98, .62, tritt); weltNass = 0.; if (lay == 8 && st == 1) k *= mix(1., .35, smoothstep(.16, .05, abs(abs(u) - .7525))); }
+    weltDecke = k;
+  }
   belagN = n; belagR = clamp(rau, .04, 1.); diffuseColor.rgb = col; diffuseColor.a = deck;
 }
 `;

@@ -118,6 +118,7 @@ export default {
     const { ctx } = this, p = ctx.player?.pos, c = ctx.camera.position; this.night.value = ctx.sky?.night ?? 0; this._zurueck();
     // Bauen: Gewünschtes und das Nächste zuerst. Vor dem Start und in unmittelbarer Nähe sofort, sonst in Ruhepausen, weit Entferntes nicht während schneller Fahrt.
     let b = null, m = Infinity; for (const e of this.queue) { const d = e.prio ? -1e6 : Math.min(p ? Math.hypot(e.x - p.x, e.z - p.z) : 1e9, Math.hypot(e.x - c.x, e.z - c.z)) - e.radius; if (!b || d < m) { m = d; b = e; } }
+    if (!ctx.booted && m >= 120) b = null; // hinter dem Ladebild nur, was gleich zu sehen ist; darauf wartet der Start (nahOffen)
     if (b && (!this.busy || m < 120)) {
       // Im Ladebild und im Menü ohne Pause hintereinander (höchstens 12 ms je Bild, mindestens eins): Beim Losfahren steht alles, und nichts ruckelt mehr
       if (m < 120 || takt.frei(ctx) || ctx.query.has('test')) { const t0 = performance.now(); this._build(b); while (!this.busy && this.queue.length && takt.frei(ctx) && performance.now() - t0 < 12) this._build(this.queue[0]); takt.nimm(ctx, performance.now() - t0); }

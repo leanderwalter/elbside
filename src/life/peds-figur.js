@@ -1,6 +1,6 @@
 // Ein Passant: Figur aus people.make + Bewegung + Zustand. Was er vorhat, entscheidet peds.js (verhalten) oder ein Ereignis (auftrag).
 import * as THREE from 'three';
-import { TYPEN, EXTRA, tuetenfarbe, kofferfarbe, taschenfarbe, radfarbe, wagenfarbe, buchfarbe } from './peds-typen.js';
+import { TYPEN, EXTRA, tuetenfarbe, kofferfarbe, taschenfarbe, radfarbe, wagenfarbe, buchfarbe, becherfarbe, geschenkfarbe } from './peds-typen.js';
 import { HUNDE, SCHIRMFARBEN } from './peds-dinge.js';
 import { wrap, clamp, TAU, PI } from './peds-netz.js';
 const Q1 = new THREE.Quaternion(), E1 = new THREE.Euler(0, 0, 0, 'YXZ'), ONE = new THREE.Vector3(1, 1, 1), V1 = new THREE.Vector3(), K = { x: 0, y: 0, z: 0 };
@@ -11,6 +11,8 @@ import('./people-anim.js').then(({ ANIM, idle, gait }) => {
   ANIM.hochschirm ??= { up: 1, loop: 6, f(R, t, c) { idle(R, t, c); R.arm(1, .24, 1.72 + Math.sin(t * 1.4) * .02, -.14, .9, -1, .1, -.3); R.hand(1, .95); R.face(.6, .1, .4); } };
   ANIM.schieben ??= { loop: 1, f(R, t, c) { if (Math.abs(c.v) > .15) gait(R, c); else idle(R, t, c); for (const s of [1, -1]) { R.arm(s, .16, .97, -.36, .7, -1, .5, .3); R.wrist(s, .35); R.hand(s, .85); } R.face(.4, 0, .1, .1, 0); } };
   ANIM.leine ??= { up: 1, loop: 5, f(R, t, c) { idle(R, t, c); R.arm(1, .22, .98 + Math.sin(t * 3) * .012, -.2, .8, -1, .4, .2); R.hand(1, .9); } };
+  // Winter: Tannenbaum auf der Schulter
+  ANIM.schulter ??= { up: 1, loop: 5, f(R, t, c) { idle(R, t, c); R.arm(1, .2, 1.36 + Math.sin(t * 2) * .006, -.3, .8, -1, .2, .1); R.wrist(1, .2); R.hand(1, .7); } };
   ANIM.ziehen ??= { up: 1, loop: 5, f(R, t, c) { idle(R, t, c); R.arm(-1, .25, .9, .14, .8, -.4, 1, .2); R.hand(-1, .9); } };
 }).catch(() => {});
 
@@ -21,21 +23,23 @@ export class Ped {
     this.groesse = opt.height ?? (kind ? 1.22 + rnd() * .22 : (w ? 1.66 : 1.78) + (rnd() - .5) * .14 - (a > 70 ? .05 : 0)); const o = { seed, outfit: opt.outfit ?? wahl(T.outfit, rnd), female: w, age: a, height: this.groesse, fern: true }; if (opt.color ?? T.farbe) o.color = opt.color ?? T.farbe; if (opt.hat !== undefined) o.hat = opt.hat;
     this.figur = peds.ctx.people.make(o); this.o3 = this.figur.object3d; this.o3.visible = false; peds.root.add(this.o3); this.meshes = []; this.o3.traverse((m) => { if (m.isMesh) this.meshes.push(m); });
     this.pos = { x: 0, y: 0, z: 0 }; this.vx = this.vz = this.vy = 0; this.h = this.hz = 0; this.r = kind ? .24 : .3; this.m = new THREE.Matrix4(); this.phase = rnd() * TAU; this.tempo = T.tempo[0] + rnd() * (T.tempo[1] - T.tempo[0]); this.aktiv = false; this.stimme = (kind ? 1.75 : w ? 1.32 : .92) * (a > 68 ? .93 : 1) * (.93 + rnd() * .14);
-    this.dinge = {}; const D = opt.dinge ?? T.dinge ?? {}, hat = (k) => D[k] && rnd() < D[k]; if (hat('tuete')) this.dinge.tuete = wahl(tuetenfarbe, rnd); if (hat('koffer')) this.dinge.koffer = wahl(kofferfarbe, rnd); if (hat('handtasche')) this.dinge.handtasche = wahl(taschenfarbe, rnd); if (hat('hund')) this.dinge.hund = { ...wahl(HUNDE, rnd), x: 0, z: 0, h: 0, f: 0, v: 0, y: 0, seite: rnd() < .5 ? 1 : -1, sitz: 0 }; if (hat('kinderwagen')) this.dinge.kinderwagen = wahl(wagenfarbe, rnd); if (hat('rad')) this.dinge.rad = wahl(radfarbe, rnd); if (hat('paket')) this.dinge.paket = 1; if (hat('kamera')) this.dinge.kamera = 1; if (hat('handy')) this.dinge.handy = 1; if (hat('buch')) this.dinge.buch = wahl(buchfarbe, rnd);
+    this.dinge = {}; const D = opt.dinge ?? T.dinge ?? {}, hat = (k) => D[k] && rnd() < D[k]; if (hat('tuete')) this.dinge.tuete = wahl(tuetenfarbe, rnd); if (hat('koffer')) this.dinge.koffer = wahl(kofferfarbe, rnd); if (hat('handtasche')) this.dinge.handtasche = wahl(taschenfarbe, rnd); if (hat('hund')) this.dinge.hund = { ...wahl(HUNDE, rnd), x: 0, z: 0, h: 0, f: 0, v: 0, y: 0, seite: rnd() < .5 ? 1 : -1, sitz: 0 }; if (hat('kinderwagen')) this.dinge.kinderwagen = wahl(wagenfarbe, rnd); if (hat('rad')) this.dinge.rad = wahl(radfarbe, rnd); if (hat('paket')) this.dinge.paket = 1; if (hat('kamera')) this.dinge.kamera = 1; if (hat('handy')) this.dinge.handy = 1; if (hat('buch')) this.dinge.buch = wahl(buchfarbe, rnd); if (hat('becher')) this.dinge.becher = wahl(becherfarbe, rnd); if (hat('geschenk')) this.dinge.geschenk = [wahl(geschenkfarbe, rnd), wahl(geschenkfarbe, rnd)]; if (hat('baum')) this.dinge.baum = .85 + rnd() * .3; if (hat('schlitten')) this.dinge.schlitten = { x: 0, z: 0, h: 0, y: 0, kind: null, farbe: wahl(geschenkfarbe, rnd) };
     this.schirmfarbe = opt.schirm ?? wahl(SCHIRMFARBEN, rnd); this.schirm = false; this.hand = new THREE.Object3D(); this.handLinks = new THREE.Object3D(); this.figur.hand?.('right')?.add(this.hand); this.gehalten = !!this.hand.parent; // nur Messpunkte; hold() würde die Arme anwinkeln
-    if (this.dinge.tuete || opt.haengt) { this.handLinks.userData.hang = true; this.figur.hold?.(this.handLinks, 'left'); } else this.figur.hand?.('left')?.add(this.handLinks); this.figur.setSpeed?.(0);
+    if (this.dinge.tuete || opt.haengt) { this.handLinks.userData.hang = true; this.figur.hold?.(this.handLinks, 'left'); } else this.figur.hand?.('left')?.add(this.handLinks); if (this.dinge.becher) this.figur.hold?.(this.hand, 'right'); this.figur.setSpeed?.(0);
     this.zustand = 'aus'; this.t = 0; this.anim = null; this.rest = 0; this.takt = rnd() * 4 | 0; this.sagt = 0; this.gemieden = 0; this.angesprochen = 0; this.auf = 0;
   }
   /** auftauchen */
   start(x, z, h, y) { const w = this.peds.ctx.world; this.pos.x = x; this.pos.z = z; this.bx = this.bz = 1e9; this.belag = 0; this.boden = this.pos.y = this.#grund(x, z, y ?? w.height(x, z) + 1.2, .6); this.h = this.hz = h; this.vx = this.vz = this.vy = 0; this.aktiv = true; this.o3.visible = true; this.zustand = 'geh'; this.t = 0; this.anim = undefined; this.stille(); this.auftrag = null; this.kante = null; this.gruppe = null; this.fuehrer = this.partner = this.gegen = this.rueck = this.danach = this.platz = this.via = this.ort = null; this.luft = this.fest = false; this.offen = false; this.beschaeftigung = null; this.hochschirm = false; this.leer = 0; this.sterne = 0; this.guck = null; this.fort = false; this.steckt = 0; this.tiltX = this.tiltZ = 0; this.sitz = null; this.angesprochen = 0; this.traeumt = this.rnd() < .09; const d = this.dinge.hund; if (d) { d.x = x + Math.cos(h) * .5; d.z = z - Math.sin(h) * .5; d.h = h; } this.zeichnen(0, 0, true); return this; }
-  weg() { this.aktiv = false; this.o3.visible = false; this.zustand = 'aus'; if (this.sitz) { this.sitz.frei = true; this.sitz = null; } this.figur.lookAt?.(null); this.stumm(); }
-  entsorgen() { this.weg(); this.figur.dispose?.(); this.o3.removeFromParent(); }
+  weg() { this.aktiv = false; this.o3.visible = false; if (this.dinge.schlitten?.kind) { this.dinge.schlitten.kind.object3d.visible = false; this.dinge.schlitten.y = 0; } this.zustand = 'aus'; if (this.sitz) { this.sitz.frei = true; this.sitz = null; } this.figur.lookAt?.(null); this.stumm(); }
+  entsorgen() { this.weg(); this.dinge.schlitten?.kind?.dispose(); this.figur.dispose?.(); this.o3.removeFromParent(); }
 
   // --- Ausdruck ---
   spiel(a, o) { if (this.anim === a && !o?.once) return; this.anim = a; this.figur.play?.(a, o ?? {}); }
   /** zurück zur Grundhaltung (Gehen wählt setSpeed) */
   stille() { const g = this.grundhaltung(); if (this.anim === g) return; this.anim = g; this.figur.play?.(g ?? 'idle', this.dinge.rad ? { seat: .94, crankY: .32, crankZ: -.13, lean: .28 } : {}); }
-  grundhaltung() { const d = this.dinge; if (d.rad) return 'bike'; if (d.kinderwagen) return 'schieben'; if (d.paket) return 'carry'; if (this.hochschirm) return 'hochschirm'; if (this.schirm) return 'schirm'; if (d.hund) return 'leine'; if (d.koffer) return 'ziehen'; return 'idle'; }
+  /** trägt oder zieht etwas Großes: keine Hand frei zum Plaudern und Gestikulieren */
+  get beladen() { const d = this.dinge; return !!(d.baum || d.schlitten || d.geschenk); }
+  grundhaltung() { const d = this.dinge; if (d.rad) return 'bike'; if (d.kinderwagen) return 'schieben'; if (d.paket) return 'carry'; if (d.baum) return 'schulter'; if (d.schlitten) return 'ziehen'; if (this.hochschirm) return 'hochschirm'; if (this.schirm) return 'schirm'; if (d.hund) return 'leine'; if (d.koffer) return 'ziehen'; return 'idle'; }
   sage(text, sek) { if (!text) return; sek ??= 1.6 + text.length * .052; this.sagt = sek; this.figur.say?.(text, sek); this.peds.stimme(this, text); }
   stumm() { this.sagt = 0; this.figur.say?.('', 0); }
   blick(v) { this.figur.lookAt?.(v); }
@@ -67,7 +71,7 @@ export class Ped {
     this.phase += (this.v ?? 0) * dt * 4.4; this.sagt = Math.max(0, this.sagt - dt); if (!sofort) this.#mitbringsel(dt, sicht);
   }
   #mitbringsel(dt, sicht) {
-    const D = this.peds.dinge, d = this.dinge, p = this.pos, t = this.peds.zeit, P = this.m; if (sicht > 2 && !d.hund && !d.kinderwagen && !d.rad) return; E1.set(this.tiltX ?? 0, this.h, this.tiltZ ?? 0); P.compose(V1.set(p.x, p.y + (this.hoch ?? 0), p.z), Q1.setFromEuler(E1), ONE);
+    const D = this.peds.dinge, d = this.dinge, p = this.pos, t = this.peds.zeit, P = this.m; if (sicht > 2 && !d.hund && !d.kinderwagen && !d.rad && !d.schlitten && !d.baum) return; E1.set(this.tiltX ?? 0, this.h, this.tiltZ ?? 0); P.compose(V1.set(p.x, p.y + (this.hoch ?? 0), p.z), Q1.setFromEuler(E1), ONE);
     const sw = Math.sin(this.phase * .5) * Math.min(.35, (this.v ?? 0) * .2), s = this.groesse / 1.75, liegt = this.zustand === 'liegt' || this.zustand === 'flug';
     if (this.schirm && !liegt) { if (this.gehalten) { this.hand.getWorldPosition(V1); D.frei('schirm', V1.x, V1.y - .06, V1.z, .1 + Math.sin(t * 1.3 + p.x) * .03, this.h, -.06, this.schirmfarbe); } else D.an(P, 'schirm', .16, 1.16 * s, -.24, .1, 0, -.05, this.schirmfarbe); }
     if (d.tuete) { if (this.gehalten && !this.schirm && sicht < 2) { (this.handLinks).getWorldPosition(V1); D.frei('tuete', V1.x, V1.y + .06, V1.z, sw, this.h, 0, d.tuete); } else D.an(P, 'tuete', -.27, .86 * s, 0, sw, 0, 0, d.tuete); }
@@ -75,11 +79,20 @@ export class Ped {
     if (d.kamera && sicht < 2) { if (this.anim === 'photo') D.an(P, 'kamera', 0, 1.555 * s, -.27, 0, 0, 0); else D.an(P, 'kamera', .02, 1.13 * s, -.19, -.2, 0, sw * .2); }
     if ((this.anim === 'phone' || this.anim === 'photo' && !d.kamera) && sicht < 2) { if (this.gehalten && this.anim === 'phone') { this.hand.getWorldPosition(V1); D.frei('handy', V1.x, V1.y + .05, V1.z, -.7, this.h, 0); } else D.an(P, 'handy', 0, 1.56 * s, -.3, 0, 0, PI / 2); }
     if (this.anim === 'read' && d.buch) D.an(P, 'buch', 0, 1.2 * s, -.34, -.75, 0, 0, d.buch); else if (d.buch && sicht < 2) { this.handLinks.getWorldPosition(V1); D.frei('buch', V1.x, V1.y - .1, V1.z, 0, this.h + PI / 2, .06, d.buch, .85); }
-    if (d.paket && !liegt) D.an(P, 'paket', 0, 1.13 * s, -.42);
+    if (d.geschenk && !liegt) { D.an(P, 'geschenk', 0, 1.1 * s, -.42, 0, .1, 0, d.geschenk[0]); D.an(P, 'geschenk', .02, 1.36 * s, -.41, 0, -.35, 0, d.geschenk[1], .68); } else if (d.paket && !liegt) D.an(P, 'paket', 0, 1.13 * s, -.42);
+    if (d.becher && !liegt && sicht < 2) { this.hand.getWorldPosition(V1); D.frei('becher', V1.x, V1.y, V1.z, this.anim === 'drink' ? .25 : 0, this.h, 0, d.becher); }
+    if (d.baum && !liegt) D.an(P, 'tanne', .21, 1.49 * s, .1, Math.PI / 2 + .1 + Math.sin(this.phase) * .02, .06, 0, null, d.baum);
+    if (d.schlitten && !liegt) this.#schlitten(d.schlitten, dt, D, sicht);
     if (d.koffer) { K.x = -.3; D.an(P, 'koffer', K.x, 0, .5, -.42 * Math.min(1, (this.v ?? 0) * 3), 0, 0, d.koffer); }
     if (d.kinderwagen) D.an(P, 'kinderwagen', 0, 0, -1, 0, 0, Math.sin(t * 21) * .006 * Math.min(1, this.v ?? 0), d.kinderwagen);
     if (d.rad && !liegt) { D.an(P, 'rad', 0, 0, -.22, 0, 0, 0, d.rad); const f = this.figur.ctl?.phase ?? this.phase * .8; for (const q of [1, -1]) D.an(P, 'pedal', q * .07, .32 + Math.cos(f + (q > 0 ? 0 : PI)) * 0, -.13, q > 0 ? f : f + PI, 0, 0); }
     if (d.hund) this.#hund(d.hund, dt, D, sicht);
+  }
+  /** Schlitten am Strick, mit Kind darauf: läuft hinterher wie ein Anhänger */
+  #schlitten(d, dt, D, sicht) {
+    const p = this.pos, w = this.peds.ctx.world, L = 1.75, dx = p.x - d.x, dz = p.z - d.z, l = Math.hypot(dx, dz); if (l > 7 || !d.y) { d.h = this.h; d.x = p.x + Math.sin(this.h) * L; d.z = p.z + Math.cos(this.h) * L; } else if (l > L) { d.x += dx / l * (l - L); d.z += dz / l * (l - L); d.h = wrap(d.h + clamp(wrap(Math.atan2(-dx, -dz) - d.h), -1, 1) * Math.min(1, dt * 6)); } if (this.takt % 3 === 0 || !d.y) d.y = w.ground(d.x, d.z, p.y + .3, .7).y + this.peds.belag(d.x, d.z);
+    D.frei('schlitten', d.x, d.y, d.z, 0, d.h, 0, d.farbe); if (sicht < 3) { (this.handLinks).getWorldPosition(V1); D.leine(V1.x, V1.y, V1.z, d.x - Math.sin(d.h) * .5, d.y + .24, d.z - Math.cos(d.h) * .5, .05); }
+    if (!d.kind) { d.kind = this.peds.ctx.people.make({ seed: 400 + (this.rnd() * 9e3 | 0), outfit: 'kind', age: 5 + this.rnd() * 3, fern: true }); this.peds.root.add(d.kind.object3d); d.kind.play('sit', { seat: .36, pose: 0 }); } const o = d.kind.object3d; o.visible = true; o.position.set(d.x + Math.sin(d.h) * .12, d.y - .01, d.z + Math.cos(d.h) * .12); o.rotation.y = d.h; d.kind.update(Math.min(.1, dt)); if (sicht < 1 && (d.ruf = (d.ruf ?? 5) - dt) < 0) { d.ruf = 14 + this.rnd() * 18; if (this.peds.nahAmSpieler(this, 14)) d.kind.say(['Schneller!', 'Hüh!', 'Noch mal!', 'Papa, du schnaufst.', 'Ich seh den Schneemann!', 'Links! Nein, das andere Links!'][this.rnd() * 6 | 0], 2); }
   }
   #hund(d, dt, D, sicht) {
     // der Hund läuft neben und etwas vor dem Menschen, schnuppert, setzt sich, wenn es länger dauert

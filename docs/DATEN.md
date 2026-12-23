@@ -50,7 +50,7 @@ B = {
 ```
 Häuser mit `u` bekommen in `world.js` je Ring in `c` eine Kollision und je Ring in `r` eine, die erst an der Decke beginnt. Die erste ist `b.collider`, die übrigen stehen in `b.collider.mit` und verschwinden mit ihr (`removeCollider`).
 
-**Reihenfolge der Geoskripte:** roads.py, terrain.py, rail.py und gleise_frei.py, buildings.py, danach immer **fahrbahn_frei.py** (macht jede Fahrbahn der Klassen 0 bis 6 befahrbar: Durchfahrten, Brückenenden, Bahnübergänge, Unterführungen; ändert roads.json, terrain.bin und buildings/). Prüfen mit `fahrbahn_pruefen.py`, Soll sind 0 Funde.
+**Reihenfolge der Geoskripte:** roads.py, terrain.py, rail.py und gleise_frei.py, buildings.py, danach immer **fahrbahn_frei.py** (macht jede Fahrbahn der Klassen 0 bis 6 befahrbar: Durchfahrten, Brückenenden, Bahnübergänge, Unterführungen; ändert roads.json, terrain.bin und buildings/). Prüfen mit `fahrbahn_pruefen.py`, Soll sind 0 Funde. Zuletzt **wege_frei.py** (Klassen 7 bis 9 und schiefe Fahrbahnen, geprüft im echten Spielzustand mit allen Körpern): `node tools/schwalbe-netz.mjs --teil netz,wege`, dann `tools/geo/.venv/bin/python tools/geo/wege_frei.py`, das Ganze zweimal. Handgemachte Linien, Torfahrten und Steghöhen stehen oben in `wege_frei.py` mit Kantennummern und gelten nur für die jetzige `roads.json`: Nach einem neuen Lauf von roads.py neu zuordnen. Jede Straße wirklich abfahren: `--teil fahrt --jede 0-6`. Ganz zuletzt `node tools/geo/tueren.mjs` (Haustüren) und `node tools/geo/baeume_frei.mjs` (Bäume aus Wasser, Häusern, Wegen und von Türen weg); beide auch dann, wenn sich später Wege, Häuser oder Wasser ändern.
 
 ## roads.json
 
@@ -73,7 +73,11 @@ Klassen c: 0 Bundesstraße/primary, 1 secondary, 2 tertiary, 3 Wohnstraße/uncla
 
 ## trees.bin
 
-Int16, je Baum 4 Werte: x in dm / 2 (also Meter*5), z ebenso, Höhe in dm, Art (0 Laub rund, 1 Laub hoch, 2 Nadel, 3 Pappel, 4 Weide, 5 Busch, 6 Obstbaum). Sortiert nach Kacheln; `trees.json`: `{ count, tiles: [startIndex je Kachel tz*20+tx, ... , count] }`. Höchstens 140 000, echte Lage aus DOM1 minus DGM1 plus OSM. Keine Bäume auf Straßen, Gebäuden, Gleisen, Wasser.
+Int16, je Baum 4 Werte: x in dm / 2 (also Meter*5), z ebenso, Höhe in dm, Art (0 Laub rund, 1 Laub hoch, 2 Nadel, 3 Pappel, 4 Weide, 5 Busch, 6 Obstbaum). Sortiert nach Kacheln; `trees.json`: `{ count, tiles: [startIndex je Kachel tz*20+tx, ... , count] }`. Höchstens 140 000, echte Lage aus DOM1 minus DGM1 plus OSM. Keine Bäume auf Straßen, Gebäuden, Gleisen, Wasser (nach `baeume_frei.mjs`).
+
+## tueren.bin
+
+Int16, je Haustür 2 Werte: x*5, z*5 (Punkt 0,6 m vor der Wand), nach x sortiert. Gleiche Türen wie in `buildings-build.js`. Abfrage: `tuerNah` in `src/world/furniture-frei.js`; dort stehen auch die gemeinsamen Regeln, wo Möbel, Hecken und parkende Fahrzeuge stehen dürfen.
 
 ## poi.json
 

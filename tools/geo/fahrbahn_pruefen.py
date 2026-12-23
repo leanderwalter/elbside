@@ -149,8 +149,22 @@ def pruefen(ordner=STANDARD, klassen=6, arten=None):
     return F, dict(kanten=len(K), km=round(sum(k.L for k in K) / 1000, 1), uebergaenge=ue)
 
 
+def raender(R, G, H, klassen=9):
+    """Hauswände in der vollen gezeichneten Breite w, Klassen 0 bis 9. H: haeuser(ordner). Funde [{i, c, haus, tief (m vom Fahrbahnrand nach innen), axe (m Achse im Haus), flaeche, x, z, s, text}]"""
+    K = [k for k in (Kante(i, e) for i, e in enumerate(R["edges"])) if k.c <= klassen and not k.br and not (k.e.get("tu") and k.y is not None) and k.L > .3]; P = [LineString(k.P) for k in K]
+    B = [p.buffer(max(.4, k.e["w"] / 2), cap_style="flat", join_style="mitre", mitre_limit=2) for k, p in zip(K, P)]; F = []
+    for h, x in zip(*STRtree(B).query([q[0] for q in H], predicate="intersects")):
+        f_, u, o, text = H[h]; k = K[x]; t = B[x].intersection(f_)
+        if t.area < .06: continue
+        m = t.centroid; y = float(G(m.x, m.y))
+        if u is not None and (y + 2.4 <= u or y + .5 >= o): continue
+        axe = P[x].intersection(f_).length; tief = k.e["w"] / 2 - P[x].distance(t); s = P[x].project(m); q = k.lage(np.array([s]))[0][0]
+        F.append(dict(i=k.i, c=k.c, haus=int(h), tief=round(float(tief), 2), axe=round(float(axe), 1), flaeche=round(float(t.area), 1), x=round(float(q[0]), 1), z=round(float(q[1]), 1), s=round(float(s), 1), text=text))
+    return F
+
+
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(); ap.add_argument("--ordner", default=STANDARD); ap.add_argument("--json"); ap.add_argument("--zeilen", type=int, default=15); ap.add_argument("--art"); ap.add_argument("--um"); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument("--breit", action="store_true", help="zusätzlich volle Breite w gegen Hausgrundrisse, Klassen 0 bis 9"); ap.add_argument("--ordner", default=STANDARD); ap.add_argument("--json"); ap.add_argument("--zeilen", type=int, default=15); ap.add_argument("--art"); ap.add_argument("--um"); a = ap.parse_args()
     F, info = pruefen(a.ordner)
     if a.um: x, z, r = map(float, a.um.split(",")); F = [f for f in F if math.hypot(f["x"] - x, f["z"] - z) < r]
     print(f"Geprüft: {info['kanten']} Kanten der Klassen 0 bis 6, {info['km']} km, {info['uebergaenge']} Gleisquerungen auf gleicher Höhe\n\nArt          Stellen   größter Wert")
@@ -160,4 +174,8 @@ if __name__ == "__main__":
         l = sorted((f for f in F if f["art"] == art), key=lambda f: (f["c"] > 3, -abs(f["mass"])) if art == "haus" else -abs(f["mass"]))
         if l: print(f"\n== {art} ({len(l)})")
         for f in l[:a.zeilen]: print(f"  {f['mass']:7.2f} {EINHEIT[art]:2} ({f['x']:8.1f}, {f['z']:8.1f})  Kante {f['i']:5} c{f['c']} {f['name'][:28]:28} {f['text']}")
+    if a.breit:
+        V = raender(json.load(open(f"{a.ordner}/roads.json")), Gelaende(f"{a.ordner}/terrain.bin"), haeuser(a.ordner)); print(f"\n== volle Breite: {sum(f['c'] <= 6 for f in V)} Hauswände in Fahrbahnen (davon {sum(f['c'] <= 6 and f['tief'] > .5 for f in V)} tiefer als 0,5 m), {sum(f['c'] == 7 and f['axe'] > .3 for f in V)} Feldwege und {sum(f['c'] > 7 and f['axe'] > .3 for f in V)} Rad- und Fußwege mit der Achse im Haus")
+        for f in sorted(V, key=lambda f: (f["c"] > 6, -f["axe"] if f["c"] > 6 else -f["tief"]))[:4 * a.zeilen]: print(f"  tief {f['tief']:5.2f} m, Achse {f['axe']:5.1f} m ({f['x']:8.1f}, {f['z']:8.1f})  Kante {f['i']:5} c{f['c']} {f['text']}")
+        F += [dict(art="rand", mass=f["tief"], **{k: f[k] for k in ("x", "z", "i", "c", "axe", "text")}) for f in V]
     if a.json: json.dump(F, open(a.json, "w"), ensure_ascii=False)

@@ -22,7 +22,9 @@ export function leinwand(w, h, f) { const c = document.createElement('canvas'); 
 export function passt(g, text, breite, von, bis, font) { let s = von; do g.font = font(s); while (g.measureText(text).width > breite && --s > bis); return s; }
 /** Zeilenumbruch -> Zahl der Zeilen */
 export function umbruch(g, text, x, y, breite, hoehe) { let z = '', n = 0; for (const w of text.split(' ')) { if (z && g.measureText(z + ' ' + w).width > breite) { g.fillText(z, x, y + n++ * hoehe); z = w; } else z = z ? z + ' ' + w : w; } g.fillText(z, x, y + n++ * hoehe); return n; }
-const papierGrund = (g, w, h, f = '#f3ead6') => { g.fillStyle = f; g.fillRect(0, 0, w, h); for (let i = 0; i < w * h / 90; i++) { g.fillStyle = Math.random() < .5 ? 'rgba(90,60,20,.05)' : 'rgba(255,255,255,.12)'; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1); } };
+/** Papierkorn, einmal gemalt und dann als Muster gelegt: tausende Pünktchen je Tafel ließen die Fahrt 10 bis 17 ms stocken */
+let korn = null; const kornBlatt = () => { const N = 512, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'); for (let i = 0; i < N * N / 90; i++) { g.fillStyle = Math.random() < .5 ? 'rgba(90,60,20,.05)' : 'rgba(255,255,255,.12)'; g.fillRect(Math.random() * N, Math.random() * N, 1 + Math.random() * 3, 1); } return c; };
+const papierGrund = (g, w, h, f = '#f3ead6') => { g.fillStyle = f; g.fillRect(0, 0, w, h); g.fillStyle = g.createPattern(korn ??= kornBlatt(), 'repeat') ?? f; g.fillRect(0, 0, w, h); };
 
 // ---------------------------------------------------------------- Zettel am Pflock
 export function pflockGeo() { return fuege([kiste(.07, 1.42, .06, '#8c6a43', 0, .55, .03, .03, 0, .02), kiste(.085, .03, .075, '#6d5030', .015, 1.265, .01, .03, 0, .02), kiste(.3, .035, .03, '#7a5a37', 0, .92, -.005), teil(new THREE.CylinderGeometry(.017, .012, .05, 7), '#2b2a28', 0, 1.215, -.045, PI / 2)]); }

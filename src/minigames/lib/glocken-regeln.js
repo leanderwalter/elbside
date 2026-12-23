@@ -10,7 +10,8 @@ export class Partie {
     this.lied = lied; this.stand = stand; this.ereignisse = []; this.t = -9; this.vorn = 0; this.leer = 0; this.leerT = -9; this.kette = 0; this.sockel = nr * .1; this.finaleAb = finale ? lied.finaleT : Infinity;
     this.noten = lied.noten.map((n) => ({ ...n, urteil: null })); this.haelt = Array(lied.spuren).fill(null);
     // Taktstriche, dazwischen die halben: die gelten erst, wenn Auguste in voller Fahrt ist
-    this.takte = lied.takte.flatMap((t, k) => [{ t, k, zug: false, halb: false }, ...lied.takte[k + 1] == null ? [] : [{ t: (t + lied.takte[k + 1]) / 2, k, zug: false, halb: true, an: false }]]);
+    const letzter = Math.max(...lied.noten.map((n) => n.t)) + .05, T = lied.takte.filter((t) => t <= letzter); // nach dem letzten Schlag ist auch Auguste fertig, der Topf ist dann sicher
+    this.takte = T.flatMap((t, k) => [{ t, k, zug: false, halb: false }, ...T[k + 1] == null ? [] : [{ t: (t + T[k + 1]) / 2, k, zug: false, halb: true, an: false }]]);
     stand.stimmung = Math.min(Math.max(stand.stimmung, this.sockel), .55); this.#laune(0); this.ereignisse.length = 0;
     this.auguste = { an: false, zuege: 0, ab: 0, sperreT: -9, topf: 0, haltT: null };
   }
