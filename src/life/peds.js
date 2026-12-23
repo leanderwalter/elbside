@@ -39,7 +39,7 @@ export default {
     // ein einziger Ansprechpunkt, der immer beim nächsten Menschen liegt
     this.naechster = null; ctx.interact?.add({ x: 0, z: 0, r: 2.7, key: 'talk', object3d: { position: this.ansprech = new THREE.Vector3(0, -999, 0) }, enabled: () => !!this.naechster && !this.offen, label: () => this.naechster?.name ? { de: `Mit ${this.naechster.name} reden` } : { de: this.naechster?.stimmung === 'sauer' ? 'Entschuldigen' : 'Ansprechen' }, action: () => this.ansprechen(this.naechster) });
     // Vorrat an Figuren: ein paar gleich, der Rest nach und nach
-    for (let i = 0; i < [6, 9, 12][ctx.quality]; i++) this.bauen(waehle(this.lage(0, 4), this.rnd));
+    for (let i = 0; i < [8, 14, 20][ctx.quality]; i++) this.bauen(waehle(this.lage(0, 4), this.rnd));
   },
 
   // --- Grundlagen ---
@@ -48,6 +48,8 @@ export default {
   setDensity(f) { this.faktor = clamp(f ?? 1, 0, 2); this.kandidaten = null; },
   lage(x, z) { const s = this.ctx.sky; return { ort: this.netz.zone(x, z), zeit: tageszeit(s?.hour ?? 14), wetter: s?.weather ?? 'clear' }; },
   spielerPunkt() { const p = this.ctx.player; return p?.vehicle?.pos ?? p?.pos; },
+  /** Höhe von Pflaster oder Gehweg über dem Gelände */
+  belag(x, z) { const r = this.ctx.roads?.height?.(x, z); return r > 0 && r < .5 ? r : 0; },
   nahAmSpieler(p, r) { const s = this.spielerPunkt(); return !!s && (s.x - p.pos.x) ** 2 + (s.z - p.pos.z) ** 2 < r * r && Math.abs(s.y - p.pos.y) < 8; },
   near(x, z, r) { return this.list.filter((p) => (p.pos.x - x) ** 2 + (p.pos.z - z) ** 2 < r * r); },
   nearest(x, z, r = 1e9, filter) { let b = null, m = r * r; for (const p of this.list) { const d = (p.pos.x - x) ** 2 + (p.pos.z - z) ** 2; if (d < m && (!filter || filter(p))) { m = d; b = p; } } return b; },
@@ -75,11 +77,11 @@ export default {
     const c = this.ctx.camera; V.set(x, y, z); const d = V.distanceTo(c.position); if (d > 125) return 1; V2.copy(V).project(c); if (V2.z > 1 || Math.abs(V2.x) > 1.12 || Math.abs(V2.y) > 1.25) return 1; if (d < 14) return 0; V.sub(c.position).normalize(); const r = this.ctx.world.raycast(c.position, V, d - .6); return r && r.dist < d - .8 ? 1 : 0;
   },
   sammeln(sx, sz, R) {
-    const L = []; let sum = 0; for (const e of this.netz.kanten(sx, sz, R)) { const m = this.netz.dichte(e), x = (e.p[0] + e.p[e.p.length - 2]) / 2, z = (e.p[1] + e.p[e.p.length - 1]) / 2, d = Math.hypot(x - sx, z - sz); if (d > R + e.len / 2) continue; const g = m * Math.min(e.len, 160) * (d > R ? .4 : 1); L.push({ e, g }); sum += g; }
+    const L = []; let sum = 0; for (const e of this.netz.kanten(sx, sz, R)) { const m = this.netz.dichte(e), x = (e.p[0] + e.p[e.p.length - 2]) / 2, z = (e.p[1] + e.p[e.p.length - 1]) / 2, d = Math.hypot(x - sx, z - sz); if (d > R + e.len / 2) continue; const g = m * Math.min(e.len, 160) * (d > R ? .4 : d < R * .5 ? 1.7 : 1); L.push({ e, g }); sum += g; }
     for (const b of PLAETZE) { const d = Math.hypot(b.x - sx, b.z - sz); if (d < R + 20) { L.push({ b, g: b.n }); sum += b.n; } } for (const o of this.orte.im(sx, sz, R, 'bank')) { const g = .3; L.push({ o, g }); sum += g; } return { L, sum, x: sx, z: sz, R };
   },
   auffuellen(dt) {
-    const s = this.spielerPunkt(); if (!s) return; const sky = this.ctx.sky, tempo = this.ctx.player?.vehicle ? Math.abs(this.ctx.player.vehicle.speed ?? 0) : 0, R = clamp(88 + tempo * 2.4, 88, 135); this.R = R; const frisch = this.zeit < this.frischBis;
+    const s = this.spielerPunkt(); if (!s) return; const sky = this.ctx.sky, tempo = this.ctx.player?.vehicle ? Math.abs(this.ctx.player.vehicle.speed ?? 0) : 0, R = clamp(74 + tempo * 3, 74, 135); this.R = R; const frisch = this.zeit < this.frischBis;
     if (!this.kandidaten || this.zeit > this.kandidaten.bis || Math.hypot(s.x - this.kandidaten.x, s.z - this.kandidaten.z) > 22) { this.kandidaten = this.sammeln(s.x, s.z, R); this.kandidaten.bis = this.zeit + 6; }
     const k = this.kandidaten, will = Math.min(this.max, k.sum * betrieb(sky?.hour ?? 14) * (WETTER[sky?.weather] ?? 1) * this.faktor); let ist = 0; for (const p of this.list) if (!p.fremd) ist++; this.stats = { will: Math.round(will), ist, gesamt: this.list.length, vorrat: this.pool.length };
     if (this.neuStreuen) { this.neuStreuen = false; for (const p of [...this.list]) if (!p.fremd && Math.hypot(p.pos.x - s.x, p.pos.z - s.z) > R + 12) this.entlassen(p); }
@@ -147,15 +149,16 @@ export default {
     const w = ctx.sky?.weather, nass = w === 'rain' || w === 'storm'; if (nass !== this.nass || w !== this.wetterAlt) { this.nass = nass; this.wetterAlt = w; for (const p of this.list) { this.schirmen(p); p.eile = nass && this.rnd() < .6; } }
     if (this.pool.length < Math.min(this.max, (this.stats.will ?? 20) + 4) && ctx.time.frame % 5 === 0) { this.gebautJetzt = true; this.bauen(waehle(this.lage(s.x, s.z), this.rnd)); }
     this.fahrzeuge(s); this.auffuellen(dt); this.gruppen.update(dt, s); this.bewohner.update(dt, s); this.ausweichen(dt); this.hupen(s);
-    const D = this.dinge, cam = ctx.camera; D.anfang(); let best = null, bd = 2.7;
+    const D = this.dinge, cam = ctx.camera; D.anfang(); let best = null, bd = 2.3;
     for (let i = this.list.length - 1; i >= 0; i--) {
       const p = this.list[i]; if (!p) continue; const dx = p.pos.x - cam.position.x, dz = p.pos.z - cam.position.z, dc = Math.hypot(dx, dz), sicht = dc < 26 ? 0 : dc < 50 ? 1 : dc < 85 ? 2 : 3; this.verhalten.gefahr(p, this.autos, dt); this.verhalten.lauf(p, dt, sicht); if (p.fuehrer && p.schwatz != null) this.schwatzen(p, dt); p.schritt(dt, sicht < 1 || p.luft || (p.takt + i) % (sicht + 1) === 0);
-      const vis = dc < 130; if (p.o3.visible !== vis) p.o3.visible = vis; const sch = dc < 55; if (p.schatten !== sch) { p.schatten = sch; for (const m of p.meshes) m.castShadow = sch; } p.zeichnen(dt, sicht); if (p.sterne) this.sternchen(p); if (p.blitz > 0) { p.blitz -= dt; D.frei('blitz', p.pos.x - Math.sin(p.h) * .42, p.pos.y + p.groesse * .89, p.pos.z - Math.cos(p.h) * .42, 0, p.h, 0, null, 1.2); } if (p.dinge.rad) this.klingeln(p, s, dt);
+      const vis = dc < 130; if (p.o3.visible !== vis) p.o3.visible = vis; const sch = dc < 55; if (p.schatten !== sch) { p.schatten = sch; for (const m of p.meshes) m.castShadow = sch; } p.zeichnen(dt, sicht); if (dc < 42) this.erden(p); if (p.sterne) this.sternchen(p); if (p.blitz > 0) { p.blitz -= dt; D.frei('blitz', p.pos.x - Math.sin(p.h) * .42, p.pos.y + p.groesse * .89, p.pos.z - Math.cos(p.h) * .42, 0, p.h, 0, null, 1.2); } if (p.dinge.rad) this.klingeln(p, s, dt);
       if (!P.vehicle && !['flug', 'liegt', 'sprung'].includes(p.zustand) && !(p.dinge.rad && p.v > 1) && p.stummAuf !== true) { const d = Math.hypot(p.pos.x - s.x, p.pos.z - s.z) - (p.bewohner || p.beiTalk ? 1 : 0), vorn = -Math.sin(P.heading) * (p.pos.x - s.x) - Math.cos(P.heading) * (p.pos.z - s.z) > -.4 ? 0 : .8; if (d + vorn < bd && Math.abs(p.pos.y - s.y) < 1.8) { bd = d + vorn; best = p; } }
     }
     this.naechster = best; if (best) this.ansprech.set(best.pos.x, best.pos.y, best.pos.z); else this.ansprech.y = -999; if (best) { const d = Math.hypot(best.pos.x - s.x, best.pos.z - s.z); if (d > 2.6) this.ansprech.set(s.x + (best.pos.x - s.x) / d * 2.5, best.pos.y, s.z + (best.pos.z - s.z) / d * 2.5); }
     this.bewohner.zeichnen(); this.ereignisse.update(dt, s); this.fliegen(dt); D.ende();
   },
+  erden(p) { const y = p.luft ? p.boden : p.pos.y; if (y == null || p.pos.y - y > 1.4) return; const k = p.luft ? .7 : 1, l = p.zustand === 'liegt'; this.dinge.fleck(p.pos.x, y, p.pos.z, p.h, (l ? .42 : p.dinge.rad ? .24 : .3) * k, (l ? .95 : p.dinge.rad ? .85 : .3) * k, Math.abs(y - this.ctx.world.height(p.pos.x, p.pos.z)) < .3 ? this.ctx.world.normal(p.pos.x, p.pos.z, V2) : null); },
   hupen(s) { for (const a of this.autos) if (a.hupt && a.spieler) { if (!a.v0.__hup || this.zeit - a.v0.__hup > 2.2) { a.v0.__hup = this.zeit; let n = 0; for (const p of this.near(a.x, a.z, 15)) { if (p.fremd || p.luft) continue; const f = (p.pos.x - a.x) * a.fx + (p.pos.z - a.z) * a.fz, q = (p.pos.x - a.x) * -a.fz + (p.pos.z - a.z) * a.fx; if (f > 0 && Math.abs(q) < 2.2 && f < 13) { const g = q >= 0 ? 1 : -1; this.verhalten.freigeben(p); this.verhalten.springen(p, -a.fz * g, a.fx * g, 2.6 - Math.abs(q), a); } else if (n++ < 1 && this.rnd() < .8) { p.blick(this.spielerKopf); p.guck = 2; p.sage(aus(HUPE)); } } } } },
   klingeln(p, s, dt) { if ((p.klingel = (p.klingel ?? 0) - dt) > 0 || p.v < 1.5) return; const dx = s.x - p.pos.x, dz = s.z - p.pos.z, d = Math.hypot(dx, dz); if (d < 9 && (dx * p.vx + dz * p.vz) / d / p.v > .93) { p.klingel = 7; this.ton('bikebell', p, .7, 1); if (this.rnd() < .4) p.sage('Klingeling!'); } },
   schwatzen(p, dt) { if ((p.schwatz -= dt) > 0 || p.zustand !== 'geh') return; p.schwatz = 14 + this.rnd() * 18; const f = p.fuehrer; if (f?.zustand === 'geh' && this.nahAmSpieler(p, 13) && !p.luft) this.schnack = { p, f, s: null, i: 0, w: 0 }; },

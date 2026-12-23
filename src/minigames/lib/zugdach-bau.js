@@ -11,7 +11,7 @@ export function stoffe() {
     matt: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82, metalness: .02 }),
     blech: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .46, metalness: .22 }),
     licht: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
-    rauch: new THREE.MeshLambertMaterial({ color: '#f1efe9', transparent: true, opacity: .55, depthWrite: false }),
+    rauch: new THREE.MeshLambertMaterial({ color: '#f1efe9', transparent: true, opacity: .4, depthWrite: false }),
   };
   m.weg = () => { for (const k in m) if (m[k].dispose) { m[k].map?.dispose(); m[k].dispose(); } };
   return m;

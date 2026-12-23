@@ -1,7 +1,7 @@
 // Das Stickstoffwerk Piesteritz: Lage und Höhen aus Kataster und Oberflächenmodell (120-m-Kamin, zwei Prilltürme, Harnstoffkuppel, Parabelhallen, Kühlturm,
 // zwei Ammoniakanlagen, Tanks, Rohrbrückennetz). Kein Firmenzeichen. Nachts tausende Lämpchen.
 // Drei Teile: `stickstoffwerk` (Süd, hier kann man hinein und hinauf), `stickstoffwerk_ost` (Harnstofflager, Verladung), `stickstoffwerk_nord` (Ammoniakanlagen, Großtanks).
-import { THREE, Bau, TAU, lichterMesh, dampfMesh, schild, schrift, verstecke, zufall } from './lib-piesteritz.js';
+import { THREE, Bau, TAU, lichterMesh, dampfMesh, schild, schrift, verstecke, zufall, scheinMesh } from './lib-piesteritz.js';
 
 const A = .1763, CA = Math.cos(A), SA = Math.sin(A), ROT = -A;
 /** Werksraster (u Ost, v Süd) um (x,z) -> Welt */
@@ -30,7 +30,7 @@ function kuehlturm(B, x, z) { // Kühlturm: Hyperbel, 40 m, unten offen auf Schr
   const n = 22, R0 = r(0) + .3, R1 = r(5); for (let i = 0; i < n; i++) for (const s of [-1, 1]) { const a = TAU * i / n, b = a + s * TAU / n / 2; B.beam([x + Math.cos(a) * R0, y - 1, z - Math.sin(a) * R0], [x + Math.cos(b) * R1, y + 5.2, z - Math.sin(b) * R1], .5); }
   B.m('beton', '#8d897f').lathe(x, z, [[R0 + 1.6, y - 2], [R0 + 1.6, y + 1], [R0 + 1.2, y + 1], [R0 + 1.2, y + .4], [.1, y + .4]], 32); B.m('stahl', '#3a4a4c').lathe(x, z, [[R0 + 1.2, y + .55], [.1, y + .55]], 24);
   for (let i = 0; i < 8; i++) { const a = TAU * i / 8; B.lampe(x + Math.cos(a) * (R0 + 2), y + 2, z - Math.sin(a) * (R0 + 2), WARM, 1.2, 1.2, 34); if (i % 2) B.licht(x + Math.cos(a) * r(H), y + H + .6, z - Math.sin(a) * r(H), ROT_L, 2, 2.4); }
-  B.dampf(x, y + H - 1, z, { n: 14, h: 80, s0: 11, s1: 40, v: .03, a: .62 }); B.k({ type: 'circle', x, z, r: R0 + 1.6, y0: y - 2, y1: y + H, kind: 'landmark' });
+  B.dampf(x, y + H - 1, z, { n: 14, h: 105, s0: 11, s1: 50, v: .027, a: .6 }); B.k({ type: 'circle', x, z, r: R0 + 1.6, y0: y - 2, y1: y + H, kind: 'landmark' });
 }
 /** stehende Kolonne mit Bühnen, Leiter und Lampen */
 function kolonne(B, x, z, h, r, { farbe = F.silber, n = 3, y = B.world.height(x, z), stoff = 'blech', spitze } = {}) {
@@ -41,7 +41,7 @@ function kolonne(B, x, z, h, r, { farbe = F.silber, n = 3, y = B.world.height(x,
 }
 /** Flachbodentank mit Kegeldach, Wendeltreppe, Reling */
 function tank(B, x, z, r, h, { farbe = F.weiss, band = null, treppe = r > 7, kuppel = .12, y = B.world.height(x, z) } = {}) {
-  B.m('beton', F.beton).lathe(x, z, [[r + .9, y - 2], [r + .9, y + .35], [r, y + .35]], r > 5 ? 20 : 8); const seg = r > 12 ? 32 : r > 5 ? 20 : 12; B.m('stahl', farbe).lathe(x, z, [[r, y], [r, y + h * .5], [r, y + h]], seg); if (band) B.m('stahl', band).lathe(x, z, [[r + .04, y + h * .82], [r + .04, y + h * .87]], seg);
+  B.m('beton', F.beton).lathe(x, z, [[r + .9, y - 2], [r + .9, y + .35], [r, y + .35]], r > 5 ? 12 : 6); const seg = r > 12 ? 24 : r > 5 ? 16 : 9; B.m('stahl', farbe).lathe(x, z, [[r, y], [r, y + h]], seg); if (band) B.m('stahl', band).lathe(x, z, [[r + .04, y + h * .82], [r + .04, y + h * .87]], seg);
   B.m('stahl', '#c9cdcb').lathe(x, z, [[r + .18, y + h - .3], [r + .18, y + h + .05], [r, y + h + .05]], seg); B.m('stahl', farbe).lathe(x, z, kuppel > .2 ? [[r, y + h], [r * .85, y + h + r * kuppel * .5], [r * .55, y + h + r * kuppel * .85], [.01, y + h + r * kuppel]] : [[r, y + h], [.01, y + h + r * kuppel]], seg, { weich: kuppel > .2 });
   if (B.lod) return; const st = Math.max(8, Math.round(r * 1.1)); for (let i = 0; i < seg; i += 2) { const a = TAU * i / seg, b = TAU * (i + 2) / seg, q = r + .05; if (r > 6) B.strip('rail', [x + Math.cos(a) * q, y + h, z - Math.sin(a) * q], [x + Math.cos(b) * q, y + h, z - Math.sin(b) * q], 1.1, '#d8dcda'); }
   if (treppe) { const a0 = 3.6, da = Math.min(4.6, h * 1.25 / r), n = Math.ceil(h / 1.6); for (let i = 0; i < n; i++) { const a = a0 + da * i / n, b = a0 + da * (i + 1) / n, y0 = y + h * i / n, y1 = y + h * (i + 1) / n, P = (t, q, Y) => [x + Math.cos(t) * q, Y, z - Math.sin(t) * q]; B.m('stahl', '#8b9297'); B.quad(P(a, r + 1, y0), P(b, r + 1, y1), P(b, r, y1), P(a, r, y0)); B.quad(P(a, r, y0 - .15), P(b, r, y1 - .15), P(b, r + 1, y1 - .15), P(a, r + 1, y0 - .15)); B.strip('rail', P(a, r + 1, y0), P(b, r + 1, y1), 1.1, '#d8dcda'); } B.lampe(x + Math.cos(a0 + da) * (r + .6), y + h + 1.6, z - Math.sin(a0 + da) * (r + .6), WEISS, 1.2, .8, 14); }
@@ -64,7 +64,7 @@ function geruest(B, x, z, w, d, y0, ebenen, { nu = 2, nv = 2, farbe = F.stahl, d
   });
 }
 /** Rohrbrücke entlang pts [[x,z,y?],...]: Böcke, zwei Rohrlagen, Fachwerk, Laufsteg in der Mitte */
-function rohrbruecke(B, pts, { y = STEG, b = 5.4, rohre = 8, abstand = 16, seed = 1, steg = true, tief = 2.6, truss = true } = {}) {
+function rohrbruecke(B, pts, { y = STEG, b = 5.4, rohre = 8, abstand = 19, seed = 1, steg = true, tief = 2.6, truss = true } = {}) {
   const rnd = zufall(seed + 40), far = B.lod; for (let s = 0; s + 1 < pts.length; s++) {
     const a = pts[s], c = pts[s + 1], ya = a[2] ?? y, yc = c[2] ?? y, dx = c[0] - a[0], dz = c[1] - a[1], l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l, nx = -uz, nz = ux, P = (t, q, h) => [a[0] + ux * t + nx * q, ya + (yc - ya) * t / l + h, a[1] + uz * t + nz * q];
     if (far) { B.m('stahl', '#98a19f'); B.beam(P(0, 0, -tief / 2), P(l, 0, -tief / 2), b * .9, tief * .8, true); for (let t = 0; t < l; t += abstand * 2) { const q = P(t, 0, 0), g = B.world.height(q[0], q[2]); B.beam([q[0], g - 1, q[2]], [q[0], q[1] - 1, q[2]], b * .5, .5); } }
@@ -108,7 +108,7 @@ function luftkuehler(B, a, b, y, w, blau, seed = 1) {
   for (let i = 0; i <= n; i++) for (const q of [-w / 2, w / 2]) { const p = P(l * i / n, q, y), g = B.world.height(p[0], p[2]); if (B.lod && i % 3) continue; B.m('stahl', F.stahl).beam([p[0], g - 1.5, p[2]], p, .38); if (i < n && !B.lod) { const o = P(l * (i + 1) / n, q, y); if (i % 3 === 0) B.beam([p[0], g + 1, p[2]], [o[0], y - 3, o[2]], .14); } }
   const m = P(l / 2, 0, y), g = B.world.height(m[0], m[2]); B.m('stahl', '#97a0a2'); for (const h of [g + 7, y - 3.2]) { B.box(m[0], h - .5, m[2], l, .5, w, rot, { boden: true }); if (!B.lod) for (const q of [-w / 2, w / 2]) B.strip('rail', P(0, q, h), P(l, q, h), 1.1, F.gelb); } B.box(m[0], y - 1.3, m[2], l, 1.3, w, rot, { boden: true });
   if (!B.lod) { const f = [F.hell, F.silber, F.gruen, '#c9b27c', F.hell]; for (let i = 0; i < 9; i++) { const q = -w / 2 + .7 + i * (w - 1.4) / 8, r = .16 + rnd() * .22; B.m('stahl', f[i % 5]).rohr(P(0, q, g + 7 + r), P(l, q, g + 7 + r), r, 6); } }
-  for (const [t0, t1] of blau) { const [cx, , cz] = P((t0 + t1) / 2, 0, 0); B.m('stahl', '#3f7fc0').box(cx, y, cz, t1 - t0, .7, w * .94, rot); const k = Math.max(1, Math.round((t1 - t0) / 4.6)); for (let i = 0; i < k; i++) for (const q of [-w * .24, w * .24]) { const [fx, , fz] = P(t0 + (i + .5) * (t1 - t0) / k, q, 0); B.m('stahl', '#4f93d6').lathe(fx, fz, [[2.05, y + .7], [1.95, y + 1.6], [1.8, y + 1.6]], 12); B.m('stahl', '#23303a').lathe(fx, fz, [[1.85, y + 1.2], [.05, y + 1.3]], 10); } }
+  for (const [t0, t1] of blau) { const [cx, , cz] = P((t0 + t1) / 2, 0, 0); B.m('stahl', '#3f7fc0').box(cx, y, cz, t1 - t0, .7, w * .94, rot); const k = Math.max(1, Math.round((t1 - t0) / 4.6)); for (let i = 0; i < k; i++) for (const q of [-w * .24, w * .24]) { const [fx, , fz] = P(t0 + (i + .5) * (t1 - t0) / k, q, 0); B.m('stahl', '#4f93d6').lathe(fx, fz, [[2.05, y + .7], [1.95, y + 1.6], [1.8, y + 1.6]], 9); B.m('stahl', '#23303a').lathe(fx, fz, [[1.85, y + 1.2], [.05, y + 1.3]], 7); } }
   for (let t = 4; t < l; t += 8) for (const q of [-w / 2, w / 2]) for (const h of [y - 1.4, g + 9.3]) { const p = P(t, q * 1.01, h); if (rnd() < .82) { B.licht(p[0], p[1], p[2], rnd() < .75 ? WARM : WEISS, 1); if (rnd() < .5) B.flut(p[0] - uz * q * .2, p[1], p[2] + ux * q * .2, .9, 14, WARM); } }
 }
 /** Parabelhalle mit Rippen (die beiden Harnstofflager an der Möllensdorfer Straße) */
@@ -164,7 +164,7 @@ export const AUSGUCK = { x: -3984.4, z: -1031.4, y: OBEN };
 function prillturm(B, x, z, r, h, { farbe, rippen, kamine, kr = 1.1, kh = 12, kopf = '#59646b', dampf }) {
   const y = B.world.height(x, z); B.m('beton', F.beton).lathe(x, z, [[r + 1, y - 2], [r + 1, y + 1.2], [r, y + 1.2]], 28); const P = [r]; B.m('beton', farbe).lathe(x, z, [...Array(6).keys()].map((i) => [r, y + h * i / 5]), 36); for (let i = 0; i < rippen; i++) { const a = TAU * i / rippen; if (B.lod && i % 3) continue; B.beam([x + Math.cos(a) * (r + .15), y, z - Math.sin(a) * (r + .15)], [x + Math.cos(a) * (r + .15), y + h - 3, z - Math.sin(a) * (r + .15)], .5); }
   B.m('beton', kopf).lathe(x, z, [[r + .25, y + h - 4], [r + .25, y + h - .4], [r + .9, y + h], [r + .9, y + h + .4], [.1, y + h + .4]], 36); if (!B.lod) { B.m('glas'); for (let k = 0; k < 5; k++) for (let i = 0; i < 6; i++) { const a = TAU * (i + .5 * (k % 2)) / 6 + .26, q = r + .06, t = .055; B.quad([x + Math.cos(a - t) * q, y + 8 + k * 8.5, z - Math.sin(a - t) * q], [x + Math.cos(a + t) * q, y + 8 + k * 8.5, z - Math.sin(a + t) * q], [x + Math.cos(a + t) * q, y + 11 + k * 8.5, z - Math.sin(a + t) * q], [x + Math.cos(a - t) * q, y + 11 + k * 8.5, z - Math.sin(a - t) * q]); } }
-  const yt = y + h + .4; for (let i = 0; i < kamine; i++) { const a = TAU * i / kamine + .3, q = r * .68, X = x + Math.cos(a) * q, Z = z - Math.sin(a) * q; B.m('stahl', kopf).lathe(X, Z, [[kr * 1.5, yt], [kr * 1.5, yt + 2], [kr, yt + 3], [kr, yt + kh], [kr * 1.12, yt + kh], [kr * 1.12, yt + kh + .5], [kr * .85, yt + kh + .5]], 12); B.m('stahl', '#17191b').lathe(X, Z, [[kr * .9, yt + kh + .2], [.05, yt + kh + .2]], 8); B.dampf(X, yt + kh, Z, dampf ?? { n: 6, h: 62, s0: 2.6, s1: 24, v: .042, a: .62 }); if (i % 2) B.licht(X, yt + kh + .8, Z, ROT_L, 2.2, 2.4); }
+  const yt = y + h + .4; for (let i = 0; i < kamine; i++) { const a = TAU * i / kamine + .3, q = r * .68, X = x + Math.cos(a) * q, Z = z - Math.sin(a) * q; B.m('stahl', kopf).lathe(X, Z, [[kr * 1.5, yt], [kr * 1.5, yt + 2], [kr, yt + 3], [kr, yt + kh], [kr * 1.12, yt + kh], [kr * 1.12, yt + kh + .5], [kr * .85, yt + kh + .5]], 12); B.m('stahl', '#17191b').lathe(X, Z, [[kr * .9, yt + kh + .2], [.05, yt + kh + .2]], 8); B.dampf(X, yt + kh, Z, dampf ?? { n: 7, h: 92, s0: 2.8, s1: 34, v: .034, a: .62 }); if (i % 2) B.licht(X, yt + kh + .8, Z, ROT_L, 2.2, 2.4); }
   buehneRund(B, x, z, yt, r + .2, r + 1.5, 24, 0, TAU, '#c9d0d2'); for (let i = 0; i < 10; i++) { const a = TAU * i / 10; B.licht(x + Math.cos(a) * (r + 1.3), yt + 1.6, z - Math.sin(a) * (r + 1.3), i % 3 ? WARM : WEISS, 1.2); B.flut(x + Math.cos(a) * (r * .3), yt + 3, z - Math.sin(a) * (r * .3), .7, 16, WARM); if (i % 2) B.lampe(x + Math.cos(a) * (r + 8), y + 2.5, z - Math.sin(a) * (r + 8), '#ffd9a8', 1.3, 2.6, 62); }
   for (let i = 0; i < 16; i++) { const a = i * .62, t = 6 + i * (h - 10) / 16; B.licht(x + Math.cos(a) * (r + .5), y + t, z - Math.sin(a) * (r + .5), WARM, .9); }
   return y;
@@ -231,7 +231,7 @@ function ost(B, weg) {
 function sued(B, weg) {
   const { world } = B, R = (x, z) => world.height(x, z);
   // Schornsteine
-  kamin(B, -4397.8, -898.3, 121, 4.7, 4.1, { baender: 7, bh: 6, ringe: [44, 79, 114], rauch: { n: 11, h: 85, s0: 4, s1: 34, v: .032, a: .6 } });
+  kamin(B, -4397.8, -898.3, 121, 4.7, 4.1, { baender: 7, bh: 6, ringe: [44, 79, 114], rauch: { n: 14, h: 130, s0: 4, s1: 48, v: .026, a: .6 } });
   kamin(B, -4256, -1113.2, 70, 3.45, 3.1, { baender: 5, bh: 6, ringe: [34, 64], rauch: { n: 8, h: 55, s0: 3, s1: 22, v: .045, a: .55 } });
   kuehlturm(B, -4469.6, -1008.6);
   // Prillturm Süd (dunkle Blechhaut), Treppenturm, Schrägkanal zur Entstaubung
@@ -268,7 +268,7 @@ function sued(B, weg) {
   // Lichtmasten, Werktor
   for (const [x, z] of MASTEN) if (!istOst(x, z)) lichtmast(B, x, z, 13 + (x + z) % 4 * .5);
   for (const [x, z] of [[-4500, -905], [-4350, -815], [-4240, -800], [-4080, -790], [-4000, -775], [-3860, -760], [-4430, -835]]) lichtmast(B, x, z, 18);
-  { const x = -3711, z = -1083, g = R(x, z), P = (u, v, y) => { const q = L(x, z, u, v); return [q[0], g + y, q[1]]; }; B.m('stahl', '#e4e6e2'); B.box(...((p) => [p[0], p[1], p[2]])(P(3, 0, 5)), 9, .7, 20, ROT, { boden: true }); B.m('stahl', '#3b79b5').box(...P(3, 0, 5.7), 9.2, .35, 20.2, ROT); for (const v of [-9, 9]) for (const u of [-.5, 6.5]) { B.m('stahl', F.hell).beam([P(u, v, 0)[0], g - 1.5, P(u, v, 0)[2]], P(u, v, 5), .35); } const [hx, , hz] = P(3, -6.6, 0); B.m('putz', '#e9e4d6').box(hx, g - 2, hz, 5, 4.9, 3.4, ROT); B.m('glas').box(hx, g + 1, hz, 5.1, 1.3, 3.5, ROT); B.m('stahl', '#8b9297').box(hx, g + 2.9, hz, 5.6, .2, 4, ROT); B.kKasten(hx, hz, 5.1, 3.5, ROT, g - 2, g + 3); B.lampe(...P(3, 0, 4.7), WEISS, 1.8, 2.4, 16); B.lampe(...P(3, 6, 4.7), WEISS, 1.8, 1.6, 14); const [a, , b] = P(7.65, 2, 0); B.schilder.push([a, g + 4.35 + 1, b, 9, 1.05, ROT + Math.PI / 2 + Math.PI, (c, w, h) => { c.fillStyle = '#e4e6e2'; c.fillRect(0, 0, w, h); schrift(c, 'Stickstoffwerk', w / 2, h * .54, h * .8, '#1c5f94', { max: w * .9 }); }, { px: 1024, leucht: 1.3 }]); B.m('stahl', '#dfe2de'); for (let i = 0; i < 9; i++) { B.m('stahl', i % 2 ? '#e8e6df' : F.rot).beam(P(1.2, -4.4 + i * 1.05, 1), P(1.2, -3.35 + i * 1.05, 1), .12, .16, true); } B.m('stahl', F.gelb).box(...P(1.2, -4.7, 0), .5, 1.2, .5, ROT); }
+  { const x = -3708, z = -1069.3, g = R(x, z), P = (u, v, y) => { const q = L(x, z, u, v); return [q[0], g + y, q[1]]; }; B.m('stahl', '#e4e6e2'); B.box(...((p) => [p[0], p[1], p[2]])(P(3, 0, 5)), 9, .7, 20, ROT, { boden: true }); B.m('stahl', '#3b79b5').box(...P(3, 0, 5.7), 9.2, .35, 20.2, ROT); for (const v of [-9, 9]) for (const u of [-.5, 6.5]) { B.m('stahl', F.hell).beam([P(u, v, 0)[0], g - 1.5, P(u, v, 0)[2]], P(u, v, 5), .35); } const [hx, , hz] = P(3, -6.6, 0); B.m('putz', '#e9e4d6').box(hx, g - 2, hz, 5, 4.9, 3.4, ROT); B.m('glas').box(hx, g + 1, hz, 5.1, 1.3, 3.5, ROT); B.m('stahl', '#8b9297').box(hx, g + 2.9, hz, 5.6, .2, 4, ROT); B.kKasten(hx, hz, 5.1, 3.5, ROT, g - 2, g + 3); B.lampe(...P(3, 0, 4.7), WEISS, 1.8, 2.4, 16); B.lampe(...P(3, 6, 4.7), WEISS, 1.8, 1.6, 14); const [a, , b] = P(7.65, 2, 0); B.schilder.push([a, g + 4.35 + 1, b, 9, 1.05, ROT + Math.PI / 2 + Math.PI, (c, w, h) => { c.fillStyle = '#e4e6e2'; c.fillRect(0, 0, w, h); schrift(c, 'Stickstoffwerk', w / 2, h * .54, h * .8, '#1c5f94', { max: w * .9 }); }, { px: 1024, leucht: 1.3 }]); B.m('stahl', '#dfe2de'); for (let i = 0; i < 9; i++) { B.m('stahl', i % 2 ? '#e8e6df' : F.rot).beam(P(1.2, -4.4 + i * 1.05, 1), P(1.2, -3.35 + i * 1.05, 1), .12, .16, true); } B.m('stahl', F.gelb).box(...P(1.2, -4.7, 0), .5, 1.2, .5, ROT); }
   // Schild am Loch
   { const [x, z] = [LOCH.x + 1.9, LOCH.z + 3.2], g = R(x, z); B.m('stahl', F.grau).rohr([x, g - .6, z], [x, g + 2, z], .04, 5); B.schilder.push([x + .06, g + 1.62, z, .95, .72, Math.PI / 2 + Math.PI, (c, w, h) => { c.fillStyle = '#f3f1ea'; c.fillRect(0, 0, w, h); c.strokeStyle = '#b8392c'; c.lineWidth = 18; c.strokeRect(0, 0, w, h); schrift(c, 'Werksgelände', w / 2, h * .22, h * .13, '#222'); schrift(c, 'Betreten verboten', w / 2, h * .42, h * .14, '#b8392c'); schrift(c, 'Aussicht oben trotzdem 1A', w / 2, h * .72, h * .1, '#2b55a8', { art: '"Bradley Hand", "Comic Sans MS", cursive' }); }, { leucht: .15 }]); B.flut(x + 1, g + 2.5, z, 1, 6); }
   zaun(B);
@@ -304,11 +304,13 @@ const finde = (ctx) => suche ??= verstecke(ctx, -4760, -1850, -3560, -700, (b, x
 
 async function bauen(ctx, id, ox, oz, plan) {
   const weg = await finde(ctx), nah = new Bau(ctx, ox, oz), fern = new Bau(ctx, ox, oz, 1); nah.schilder = []; fern.schilder = [];
-  plan(nah, weg); const g = nah.fertig(id); await new Promise((r) => setTimeout(r)); plan(fern, weg); const f = fern.fertig(id + ':fern', { lampen: nah.lampen });
+  const luft = () => new Promise((r) => setTimeout(r)); // in Häppchen, damit das Bild nicht stockt
+  plan(nah, weg); await luft(); const g = nah.fertig(id); await luft(); plan(fern, weg); await luft(); const f = fern.fertig(id + ':fern', { lampen: nah.lampen });
   for (const s of nah.schilder) g.add(Object.assign(schild(s[0] - ox, s[1], s[2] - oz, ...s.slice(3)), { name: 'schild' })); for (const s of nah.schilder) if (s[3] > 15) f.add(schild(s[0] - ox, s[1], s[2] - oz, ...s.slice(3)));
   for (const m of [lichterMesh(nah.lichter, 0, 0), dampfMesh(nah.puffs, 0, 0)]) if (m) { const v = m.clone(); v.onBeforeRender = m.onBeforeRender; for (const q of [m, v]) q.position.set(0, 0, 0); g.add(m); f.add(v); }
   // Lichter und Dampf stehen in Weltkoordinaten: Gruppenversatz ausgleichen
   for (const G of [g, f]) for (const c of G.children) if (c.name === 'lichter' || c.name === 'dampf') { c.position.set(-ox, 0, -oz); }
+  const S = { stickstoffwerk: [1500, 420, 1], stickstoffwerk_nord: [1100, 300, .6] }[id]; if (S) for (const G of [g, f]) G.add(scheinMesh(0, ctx.world.height(ox, oz), 0, ...S)); // Lichtglocke, von der Elbe aus zu sehen
   for (const c of nah.koerper) ctx.world.addCollider(c); return { nah, g, f };
 }
 

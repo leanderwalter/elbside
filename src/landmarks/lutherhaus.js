@@ -115,7 +115,7 @@ const LH = {
       for (const [i, br] of [[3, 1], [2, 1]]) { const F = seite(R, i), t = .62, y1 = G + 2.05; b.kasten('rau', F, -.24, F.l + .24, G - 3, y1, -.1, t, '#d3ae78', 'h'); const f = '#5f676e'; for (const s of [0, 1]) { const x0 = -.3 + s * (F.l / 2 + .3), x1 = x0 + F.l / 2 + .3, mm = (x0 + x1) / 2, a = F.p(x0, y1, t + .08), c = F.p(x1, y1, t + .08), top = F.p(mm, y1 + .5, 0), l = F.p(x0, y1, 0), r = F.p(x1, y1, 0); b.flaeche('schiefer', [a, c, top], f); b.flaeche('schiefer', [l, a, top], f); b.flaeche('schiefer', [c, r, top], f); } b.mauer(F, -.24, F.l + .24, 0, t, 0, y1); }
       { const F = seite(R + .01, 4); b.oeffnung(F, { u: 1.0, y: G, w: .82, h: 1.95, tuer: 'holz', tf: '#94663a', g: .1, p: .05, t: -.03, gf: SAND }); } { const F = seite(R, 5), x = 1.2; b.platteWaagerecht('schiefer', [N.p(u(22.6), G + 3.7, .75), N.p(u(21.4), G + 3.7, .75), N.p(u(21.4), G + 4.4, 0), N.p(u(22.6), G + 4.4, 0)], '#5f676e', true); void F; void x; }
     }
-    b.fluter(N, 1, 27, G + .3, PU, .35, '#ffc680', .5); b.fluter(N, 31, L - 1, G + .3, PU, .35, '#ffc680', .5); { const F = fl(615.61 + 2.4, 257.0, 612.9, 256.7); b.fluter(F, 0, F.l, G + 2.4, 31, .05, '#ffd08c', .6); }
+    b.fluter(N, 1, 27, G + .3, PU, .35, '#ffc680', .5); b.fluter(N, 31, L - 1, G + .3, PU, .35, '#ffc680', .5); for (let i = 0; i < 8; i++) { const e = (j) => [615.61 + Math.sin(.561 + Math.PI * j / 4) * 2.513, 259.48 + Math.cos(.561 + Math.PI * j / 4) * 2.513], F = fl(...e(i), ...e(i + 1)); if (F.nz < .1) b.fluter(F, 0, F.l, G + .3, 24.6, .05, '#ffd08c', .36); }
     return b.fertig(this.x, this.z, { weit: 280 });
   },
 };

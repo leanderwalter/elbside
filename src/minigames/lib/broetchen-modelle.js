@@ -38,7 +38,7 @@ export function stoffe(muell) {
   return {
     matt: m({ vertexColors: true, roughness: .86 }), glanz: m({ vertexColors: true, roughness: .32 }), metall: m({ vertexColors: true, roughness: .34, metalness: .8 }), doppel: m({ vertexColors: true, roughness: .8, side: THREE.DoubleSide }),
     glas: m({ color: '#dff1f2', roughness: .05, metalness: 0, transparent: true, opacity: .17, side: THREE.DoubleSide, depthWrite: false }),
-    limo: m({ color: '#f59d00', roughness: .2, emissive: '#c46a00', emissiveIntensity: .38 }), bier: m({ color: '#7a3500', roughness: .25, emissive: '#5a2200', emissiveIntensity: .12 }), schaum: m({ color: '#fff6e2', roughness: .95 }), boden: m({ color: '#8fb0b4', roughness: .1, transparent: true, opacity: .55 }), strich: m({ color: '#c8342b', roughness: .5, emissive: '#c8342b', emissiveIntensity: .45 }),
+    limo: m({ color: '#f59d00', roughness: .2, emissive: '#c46a00', emissiveIntensity: .38 }), bier: m({ color: '#a85600', roughness: .25, emissive: '#8a4400', emissiveIntensity: .3 }), schaum: m({ color: '#fff6e2', roughness: .95 }), boden: m({ color: '#8fb0b4', roughness: .1, transparent: true, opacity: .55 }), strich: m({ color: '#c8342b', roughness: .5, emissive: '#c8342b', emissiveIntensity: .45 }),
   };
 }
 

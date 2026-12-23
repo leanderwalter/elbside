@@ -38,7 +38,7 @@ export default {
   id: 'torwand', cat: 'sport', name: { de: 'Torwandschießen' }, desc: { de: 'Drei unten, drei oben, wie im Fernsehen. Danach kommen Wind, ein mähender Platzwart und ein Torwart aus Pappe.' },
   how: [{ keys: 'Maus', de: 'Am Ball drücken, zum Loch wischen, loslassen. Krumm gewischt fliegt krumm.' }, { keys: '← ↑ ↓ →', de: 'Zielen, mit Q und E Effet geben' }, { keys: 'Leertaste', de: 'Halten = Anlauf, im grünen Bereich loslassen' }],
   place: { x: +welt(.9, 3.4)[0].toFixed(2), z: +welt(.9, 3.4)[1].toFixed(2), heading: ORT.h }, radius: 3.2,
-  score: { unit: { de: 'Punkte' }, better: 'high', medals: [1300, 2200, 2900] }, hour: 15.6, weather: 'clear',
+  score: { unit: { de: 'Punkte' }, better: 'high', medals: [1500, 2500, 3100] }, hour: 15.6, weather: 'clear',
 
   async load(g) {
     const { THREE } = g, s = g.s, weg = s.weg = []; s.merk = {}; const frei = g.ctx.furniture?.clear?.(...welt(0, -3), 11); if (frei) g.off.push(frei); let y0 = -1e9; for (let x = -2; x <= 2; x += 1) for (let z = -9.5; z <= 1.6; z += 1) y0 = Math.max(y0, g.y(...welt(x, z))); s.y0 = y0 += .025;
@@ -157,7 +157,8 @@ export default {
     const ax = I.axis('x'), ay = I.axis('y'), q = (I.down('yawR') ? 1 : 0) - (I.down('yawL') ? 1 : 0); if ((ax || ay || q || I.down('jump')) && s.phase !== 'wisch') s.modus = 'tasten';
     if (s.modus === 'tasten') {
       const tr = s.phase === 'anlauf' ? .55 : 1, k = Math.min(1, dt * 11); s.zv.x += (ax * 1.75 * tr - s.zv.x) * k; s.zv.y += (ay * 1.55 * tr - s.zv.y) * k; s.ziel.x = klemm(s.ziel.x + s.zv.x * dt, -2.6, 2.6); s.ziel.y = klemm(s.ziel.y + s.zv.y * dt, .1, 2.6); s.c = klemm(s.c + q * dt * 1.7, -1, 1); const z = R.zittern * (s.phase === 'anlauf' ? 1.5 : 1), t = s.stand; s.zx = s.ziel.x + (Math.sin(t * 2.3) + Math.sin(t * 3.7 + 1)) * z; s.zy = s.ziel.y + (Math.sin(t * 2.9 + 2) + Math.sin(t * 4.3)) * z;
-      if (s.phase === 'bereit' && I.pressed('jump') && s.rollt >= .85) { s.phase = 'anlauf'; s.p = 0; s.el.kraft.style.opacity = 1; g.sound('step', { vol: .5 }); }
+      if (s.phase === 'bereit' && I.pressed('jump')) s.vor = true; if (!I.down('jump')) s.vor = false; // zu früh gedrückt zählt, sobald der Ball liegt
+      if (s.phase === 'bereit' && s.vor && s.rollt >= .85) { s.vor = false; s.phase = 'anlauf'; s.p = 0; s.el.kraft.style.opacity = 1; g.sound('step', { vol: .5 }); }
       if (s.phase === 'anlauf') { s.p += dt / .92; s.lauf = Math.min(.82, s.p * .82); s.el.balken.style.width = `${Math.min(1, s.p / 1.25) * 100}%`; const sch = Math.floor(s.p * 5); if (sch !== s.schritt) { s.schritt = sch; g.sound('step', { vol: .35 + s.p * .3, rate: 1 + s.p * .2 }); } if (!I.down('jump') || s.p > 1.25) this.abschuss(g, { x: s.zx, y: s.zy }, Math.min(1.25, s.p), Math.abs(s.c) < .06 ? 0 : s.c); }
     } else if (s.phase === 'wisch') s.lauf = Math.min(.8, s.lauf + dt * 3.2);
     if (s.phase === 'bereit') s.lauf = Math.max(0, s.lauf - dt * 3);

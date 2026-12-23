@@ -117,7 +117,7 @@ export default {
   marker(id, m) {
     const a = this.markers.get(id); if (!m) { a?.e?.remove(); this.markers.delete(id); return; } const n = a ?? { id }; Object.assign(n, { y: undefined, label: undefined, color: undefined, icon: undefined, edge: true, max: 0 }, m); n.boden = null; const farbe = css(n.color) ?? '#b5392b', s = farbe + n.icon + t(n.label);
     if (!n.e) { n.e = el('<div class="els-marke"><div class="kern"><div class="zeiger"></div><svg class="pin" viewBox="0 0 40 46"><path class="tropfen" d="M20 1.500C9 1.500 2 9 2 19.500 2 30 13 34 20 45c7-11 18-15 18-25.500C38 9 31 1.500 20 1.500z"/><circle class="rund" cx="20" cy="20" r="18.500"/><circle cx="20" cy="20" r="14.500" fill="none" stroke="#f3ead6" stroke-opacity=".55" stroke-width="1.300"/></svg><div class="bild"></div><div class="info"><b></b><i class="ziffern"></i></div></div></div>'); this.e.marken.append(n.e); n.fern = n.e.querySelector('i'); n.zg = n.e.querySelector('.zeiger'); this.markers.set(id, n); }
-    if (n.s !== s) { n.s = s; n.e.style.setProperty('--farbe', farbe); n.e.querySelector('.pin').style.fill = farbe; n.e.querySelector('.bild').innerHTML = icon(n.icon ?? 'ziel'); n.e.querySelector('b').textContent = t(n.label); }
+    if (n.s !== s) { n.s = s; n.e.style.setProperty('--farbe', farbe); n.e.querySelector('.pin').style.fill = farbe; n.e.querySelector('.bild').innerHTML = icon(n.icon ?? 'ziel'); n.e.querySelector('b').textContent = t(n.label); n.breit = null; }
     n.farbe = farbe; return n;
   },
 
@@ -229,13 +229,17 @@ export default {
   _stimmung() { const { player: p, world: w, time } = this.ctx; if (!p?.pos || time.frame % 6) return; this.vignette('wasser', p.mode === 'swim' ? { color: 'rgb(10 48 50 / .8)', strength: .7 } : null); const v = p.vehicle ? Math.abs(p.vehicle.speed ?? 0) : p.mode === 'fall' ? Math.abs(p.vel?.y ?? 0) : 0; this.vignette('tempo', v > 24 ? { color: 'rgb(9 18 18 / .75)', strength: Math.min(.75, (v - 24) / 50) } : null); },
   _marken() {
     const { camera: c, world, player } = this.ctx, W = innerWidth, H = innerHeight, u = this._u && this._uw === W ? this._u : (this._uw = W, this._u = parseFloat(getComputedStyle(this.root).fontSize)), p = player?.vehicle?.pos ?? player?.pos; if (!this.markers.size) return; const v = this._v ??= new this.ctx.THREE.Vector3(); c.updateMatrixWorld();
-    const rx = W / 2 - 4.4 * u, ry = H / 2 - 4.6 * u;
+    const rx = W / 2 - 4.4 * u, ry = H / 2 - 4.6 * u, L = this._ml ??= [], finger = this.root.classList.contains('beruehrt'), R = this._mr ??= []; L.length = R.length = 0;
     for (const m of this.markers.values()) {
       const o = m.object3d?.position ?? m.pos ?? m; if (m.y == null && m.boden == null) m.boden = world.height(o.x, o.z) + 2.3; const y = m.object3d || m.pos ? o.y + (m.dy ?? 2.3) : m.y ?? m.boden, d = p ? Math.hypot(o.x - p.x, o.z - p.z) : 0; v.set(o.x, y, o.z).project(c); const hinten = v.z > 1; let x = v.x * W / 2, Y = -v.y * H / 2, rand = false; if (hinten) { x = -x; Y = Math.abs(Y) + H; }
       if (hinten || Math.abs(x) > rx || Math.abs(Y) > ry) { rand = true; const r = Y > 0 ? ry - 5 * u : ry, k = 1 / Math.max(Math.hypot(x / rx, Y / r), 1e-6); x *= k; Y *= k; }
-      const zeigen = !(m.max && d > m.max) && !(rand && (m.edge === false || d < 6)); if (m.an !== zeigen) { m.an = zeigen; m.e.style.display = zeigen ? '' : 'none'; } if (!zeigen) continue; if (m.rand !== rand) { m.rand = rand; m.e.classList.toggle('rand', rand); } if (rand) m.zg.style.transform = `rotate(${Math.atan2(x, -Y).toFixed(2)}rad)`; const nah = d < 7; if (m.nah !== nah) { m.nah = nah; m.e.classList.toggle('nah', nah && !rand); }
-      m.e.style.transform = `translate3d(${(W / 2 + x).toFixed(1)}px,${(H / 2 + Y).toFixed(1)}px,0) scale(${rand ? .9 : clamp(1.05 - d / 900, .72, 1).toFixed(2)})`; set(m.fern, weit(d));
+      const wx = x, wy = Y; if (rand && finger && Y > 0) { x = (x < 0 ? -1 : 1) * (rx + u); Y = 0; } // unten liegen Daumen und Figur
+      const zeigen = !(m.max && d > m.max) && !(rand && (m.edge === false || d < 6)); if (m.an !== zeigen) { m.an = zeigen; m.e.style.display = zeigen ? '' : 'none'; } if (!zeigen) continue; if (m.rand !== rand) { m.rand = rand; m.e.classList.toggle('rand', rand); } if (rand) { const seite = Math.abs(x) > rx - u, tief = wy > Math.abs(wx) * 1.1; for (let i = 0; i < R.length; i += 2) if (Math.abs(R[i] - x) < 2.9 * u && Math.abs(R[i + 1] - Y) < 4.7 * u) { if (seite) Y = R[i + 1] - 4.8 * u; else x = R[i] + 3 * u; i = -2; if (R.length > 24) break; } R.push(x, Y); if (m.tief !== tief) { m.tief = tief; m.e.classList.toggle('tief', tief); } } // gleiche Richtung: nebeneinander statt übereinander
+      if (rand) m.zg.style.transform = `rotate(${Math.atan2(wx, -wy).toFixed(2)}rad)`; const nah = d < 7; if (m.nah !== nah) { m.nah = nah; m.e.classList.toggle('nah', nah && !rand); }
+      m.e.style.transform = `translate3d(${(W / 2 + x).toFixed(1)}px,${(H / 2 + Y).toFixed(1)}px,0) scale(${rand ? .9 : clamp(1.05 - d / 900, .72, 1).toFixed(2)})`; set(m.fern, weit(d)); if (!rand && !nah) { m.px = x; m.py = Y; m.pd = d; L.push(m); }
     }
+    if (L.length > 1) L.sort((a, b) => a.pd - b.pd); // Schilder, die sich überdecken: das nähere gewinnt
+    for (let i = 0; i < L.length; i++) { const m = L[i], b = m.breit ??= (t(m.label).length * .5 + 3.4) / 2; let eng = false; for (let j = 0; j < i && !eng; j++) { const o = L[j]; eng = !o.eng && Math.abs(o.py - m.py) < 1.7 * u && Math.abs(o.px - m.px) < (o.breit + b + (m.eng ? .6 : 0)) * u; } if (m.eng !== eng) { m.eng = eng; m.e.classList.toggle('eng', eng); } if (m.lage !== i) { m.lage = i; m.e.style.zIndex = 99 - Math.min(i, 98); } }
   },
 
   // --- Foto ---

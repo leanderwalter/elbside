@@ -46,7 +46,7 @@ export default {
   id: 'reisegruppe', cat: 'stadt', name: { de: 'Folgen Sie dem Schirm!' }, desc: { de: 'Der Bus steht im Halteverbot, du hast 100 Sekunden Altstadt. Jedes Foto bringt neue Leute. Gezählt wird, wer bei der Abfahrt noch hinter dir läuft.' },
   how: [{ keys: 'WASD', de: 'Richtung vorgeben, gelaufen wird von allein' }, { keys: 'Leertaste', de: 'Schirm hoch und pfeifen: Radler halten an, Verlorene kommen zurück' }, { keys: 'Shift', de: 'Rennen, solange die Puste reicht' }, { keys: 'Kreise', de: 'Drinbleiben, bis es klickt. Nicht durch die eigene Gruppe laufen!' }],
   place: { x: START.x, z: START.z, heading: START.h }, radius: 3, hour: 11, weather: 'clear',
-  score: { unit: { de: 'Touristen' }, label: { de: 'Gruppe' }, better: 'high', medals: [35, 65, 90] },
+  score: { unit: { de: 'Touristen' }, label: { de: 'Gruppe' }, better: 'high', medals: [45, 75, 95] },
 
   async load(g) {
     const { ctx, world } = g, s = g.s; ctx.player.setVisible?.(false); s.fov = ctx.camera.fov;
@@ -98,7 +98,7 @@ export default {
     let q = frei.filter((q) => q.d >= a && q.d <= b); if (!q.length) q = frei.sort((u, v) => Math.abs(u.d - (a + b) / 2) - Math.abs(v.d - (a + b) / 2)).slice(0, 2); const { o, d } = pick(g, q), gr = GRUPPEN[1 + s.dran++ % (GRUPPEN.length - 1)], n = Math.min(clamp(Math.round(4 + d / 24 + s.fotos * .25), 5, 16), Math.max(1, s.frei.length - 8)), leute = [];
     for (let i = 0; i < n; i++) { const r = .75 * Math.sqrt(i + .4), w = i * 2.4, c = g.world.collideCircle(o.x + Math.cos(w) * r, o.z + Math.sin(w) * r, .4, o.y); const l = this.neu(g, gr, c.x, c.z); if (l) { leute.push(l); l.ziel = o; } }
     const m = decal(ZIELFARBE[slot], .95), y = (x, z) => g.world.height(x, z), ring = new THREE.Mesh(bodenring(y, o.x, o.z, 6.6, 7.1, 60, .14), decal(ZIELFARBE[slot], .5)), voll = new THREE.Mesh(bodenring(y, o.x, o.z, 5.2, 7.1, 60, .16), m); voll.geometry.setDrawRange(0, 0); ring.renderOrder = voll.renderOrder = 4; g.add(ring); g.add(voll);
-    s.ziele[slot] = { o, gr, n: leute.length, leute, ring, voll, p: 0, slot, neu: 1 }; g.marker('z' + slot, { x: o.x, y: o.y + 3, z: o.z, label: { de: o.name }, color: ZIELFARBE[slot] });
+    s.ziele[slot] = { o, gr, n: leute.length, leute, ring, voll, p: 0, slot, neu: 1 }; g.marker('z' + slot, { x: o.x, y: o.y + 3, z: o.z, label: { de: o.name }, color: ZIELFARBE[slot], edge: false }); g.ctx.ui.markers?.get?.('mg:z' + slot)?.e?.classList.add('rg-ziel');
   },
   ab(g, z) { for (const m of [z.ring, z.voll]) { m.geometry.dispose(); m.material.dispose(); m.removeFromParent(); } g.marker('z' + z.slot, null); g.s.ziele[z.slot] = null; },
 

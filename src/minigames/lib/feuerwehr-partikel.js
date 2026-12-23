@@ -109,7 +109,7 @@ export class Streaks extends Pool {
     super(cap, 12, [['iA', 4], ['iB', 4], ['iC', 2]], new THREE.ShaderMaterial({
       uniforms: U, transparent: true, depthWrite: false, ...(spark ? { blending: THREE.AdditiveBlending } : {}),
       vertexShader: `attribute vec4 iA; attribute vec4 iB; attribute vec2 iC; varying vec2 vUv; varying vec3 vC;
-        void main() { vUv = uv; vC = vec3(iC, iB.w); vec4 c = modelViewMatrix * vec4(iA.xyz, 1.); vec3 v = (modelViewMatrix * vec4(iB.xyz, 0.)).xyz; float sp = length(v); vec3 u = sp > .01 ? v / sp : vec3(0., 1., 0.), e = normalize(c.xyz), s = cross(u, e); float sl = length(s); s = sl > .03 ? s / sl : vec3(1., 0., 0.);
+        void main() { vUv = uv; vC = vec3(iC, iB.w); vec4 c = modelViewMatrix * vec4(iA.xyz, 1.); vec3 v = (modelViewMatrix * vec4(iB.xyz, 0.)).xyz; float sp = length(v); vec3 u = sp > .01 ? v / sp : vec3(0., 1., 0.), e = normalize(c.xyz), s = cross(e, u); float sl = length(s); s = sl > .03 ? s / sl : vec3(1., 0., 0.);
           float len = iA.w * ${spark ? '1.2 + sp * .035' : '1.0 + sp * .034'}; c.xyz += s * position.x * iA.w + u * (position.y - .35) * len; gl_Position = projectionMatrix * c; }`,
       fragmentShader: spark ? `varying vec2 vUv; varying vec3 vC; void main() { float x = abs(vUv.x * 2. - 1.), y = abs(vUv.y * 2. - 1.), a = (1. - x * x) * (1. - y * y); gl_FragColor = vec4(mix(vec3(1.6, .28, .02), vec3(3.4, 1.7, .5), a * (1. - vC.x)) , 1.); ${END} gl_FragColor.a = a * vC.z; }`
         : `uniform sampler2D uNoise; uniform vec3 uSunC, uAmb; varying vec2 vUv; varying vec3 vC;

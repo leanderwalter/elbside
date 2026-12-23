@@ -1,8 +1,9 @@
 // Plätze suchen für die Schwalbe: wo sie neben dir halten kann, wo Leute am Straßenrand stehen. Nur Rechnen mit ctx.world, kein Bild (läuft auch in Node).
 //
-// stellplatz(ctx, {x, y, z, blick, belegt?}) -> {x, y, z, h, art: 'neben' | 'unten' | 'strasse', d} | null   ebene, freie, trockene Stelle, nicht auf Schienen
+// stellplatz(ctx, {x, y, z, blick, belegt?}) -> {x, y, z, h, art: 'neben' | 'unten' | 'draussen' | 'strasse', d} | null   ebene, freie, trockene Stelle, nicht auf Schienen
 // anlauf(ctx, platz, p) -> {x, y, z, m} | null        freie Gerade, auf der sie heranrollen kann
 // randplatz(ctx, x, z, {max, seite}) -> {x, y, z, h, sx, sz, weg} | null   Platz am Straßenrand; h schaut zur Straße, (sx, sz) = Haltepunkt auf der Straße
+// merkeHaeuser(liste), drin(x, z)                     Umrisse der Wahrzeichen (aus 'tile:buildings')
 // gleisNah(world, x, z) -> Abstand zum nächsten Gleis in Metern (höchstens 32)
 const { sin, cos, abs, max, min, hypot, atan2, PI } = Math, TAU = PI * 2;
 const dreh = (a) => atan2(sin(a), cos(a));
@@ -36,21 +37,28 @@ export function frei(ctx, ax, ay, az, bx, bz, r = .3) {
   for (let i = 1; i <= n; i++) { const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n, g = w.ground(x, z, y, .6).y; if (y - g > 1.2) return false; y = g; if (nass(w, x, z, y) || w.collideCircle(x, z, r, y, 1.4, .5).hit) return false; } return true;
 }
 
+// Wahrzeichen haben keinen Hausumriss als Hindernis (b.x), innen sind sie hohl: Umrisse merken, damit sie nicht zwischen Kirchenbänken parkt
+const WAHR = [];
+export function merkeHaeuser(liste) { for (const b of liste ?? []) if (b.x && !WAHR.some((q) => q.b.i === b.i)) { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < b.pts.length; i += 2) { x0 = min(x0, b.pts[i]); x1 = max(x1, b.pts[i]); z0 = min(z0, b.pts[i + 1]); z1 = max(z1, b.pts[i + 1]); } WAHR.push({ b, x0, z0, x1, z1 }); } }
+const pip = (p, x, z) => { let a = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > z) !== (p[j + 1] > z) && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) a = !a; return a; };
+const randAb = (p, x, z) => { let m = 1e9; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) { const ex = p[i] - p[j], ez = p[i + 1] - p[j + 1], t = max(0, min(1, ((x - p[j]) * ex + (z - p[j + 1]) * ez) / (ex * ex + ez * ez || 1))); m = min(m, hypot(p[j] + ex * t - x, p[j + 1] + ez * t - z)); } return m; };
+/** steht (x, z) in einem Wahrzeichen (und nicht in dessen Innenhof)? r = Abstand zur Wand, der mitzählt: Modelle ragen über den Umriss */
+export const drin = (x, z, r = 0) => WAHR.some((q) => x > q.x0 - r && x < q.x1 + r && z > q.z0 - r && z < q.z1 + r && (pip(q.b.pts, x, z) && !q.b.holes?.some((h) => pip(h, x, z)) || r > 0 && randAb(q.b.pts, x, z) < r));
 // ---------------------------------------------------------------- Neben dem Spieler
 const RINGE = [2.8, 3.4, 4.2, 5.4, 7, 9, 12, 16, 21, 28, 38, 50];
 export function stellplatz(ctx, { x, y, z, blick = 0, belegt = null }) {
   const w = ctx.world, boden = w.ground(x, z, y + .3, .6).y, oben = y - w.height(x, z) > 6 && !(abs(y - boden) < .8 && w.ground(x, z, y + .3, .6).kind === 'bridge'); // auf dem Turm, am Schirm: unten suchen
-  const y0 = oben ? w.height(x, z) : boden; let best = null, bis = 1e9;
+  const innen = !oben && drin(x, z), y0 = oben ? w.height(x, z) : boden; let best = null, bis = 1e9;
   for (const r of RINGE) {
     if (r > bis) break;
     for (let i = 0; i < 16; i++) {
       const a = i / 16 * TAU + r, X = x + cos(a) * r, Z = z + sin(a) * r, vor = cos(abs(dreh(atan2(-(X - x), -(Z - z)) - blick)) - .95), grob = r * .5 - vor * 1.3 - 1.4; if (best && grob >= best.s) continue; // kann nicht mehr gewinnen
-      if (w.buildingAt(X, Z)) continue; const yv = oben ? w.height(X, Z) + .5 : y0 + min(3, r * .16), yb = w.ground(X, Z, yv, oben ? .8 : .6).y; if (!oben && abs(yb - y0) > max(.7, r * .2) || nass(w, X, Z, yb) || w.collideCircle(X, Z, .5, yb, 1.3, .32).hit || belegt?.(X, Z)) continue;
+      if (w.buildingAt(X, Z) || drin(X, Z, 1.8)) continue; const yv = oben ? w.height(X, Z) + .5 : y0 + min(3, r * .16), yb = w.ground(X, Z, yv, oben ? .8 : .6).y; if (!oben && abs(yb - y0) > max(.7, r * .2) || nass(w, X, Z, yb) || w.collideCircle(X, Z, .5, yb, 1.3, .32).hit || belegt?.(X, Z)) continue;
       const e = w.roads?.nearest(X, Z, 9, (q) => q.c !== 10 && !(q.br && !q.y)), auf = !!e && e.dist < e.edge.w / 2 + .6, breit = auf && e.edge.c <= 3 ? max(0, e.edge.w / 2 - e.dist - 1.4) : 0; // nicht mitten auf die Hauptstraße
       const s = grob + 1.4 - (auf ? 1.4 : 0) + breit * .8 + (auf && e.edge.c <= 1 ? 2 : 0); if (best && s >= best.s) continue;
       let h = auf ? e.heading : blick; if (abs(dreh(h - blick)) > PI / 2) h += PI; // am Weg ausrichten, Blick wie der Spieler
-      const p = passt(ctx, X, Z, h, yv, oben ? .8 : .6); if (!p || r < 13 && !oben && !frei(ctx, x, y0, z, X, Z)) continue;
-      best = { x: X, y: p.y, z: Z, h: dreh(h), s, d: r, art: oben ? 'unten' : 'neben', auf }; bis = min(bis, r * 1.5 + 1);
+      const p = passt(ctx, X, Z, h, yv, oben ? .8 : .6); if (!p || r < 13 && !oben && !innen && !frei(ctx, x, y0, z, X, Z)) continue;
+      best = { x: X, y: p.y, z: Z, h: dreh(h), s, d: r, art: oben ? 'unten' : innen ? 'draussen' : 'neben', auf }; bis = min(bis, r * 1.5 + 1);
     }
   }
   if (best) return best;

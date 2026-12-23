@@ -7,12 +7,13 @@
 //   far         eigene Fern-Fassung (Object3D). Ohne Angabe baut der Lader selbst eine: alles auf ein ~1-m-Raster vereinfacht, ein Zeichenaufruf. lod: false = keine.
 //   lodDist     ab hier Fern-Fassung (Standard 900 m, kleine früher), maxDist = ab hier unsichtbar (Standard je nach Höhe).
 // Je Mesh in userData: maxDist (m; Kleinteile früher weglassen), far: false (nie in die Fern-Fassung), flood 0..1 (leuchtet nachts in der Fern-Fassung).
+// Am Material in userData.flut { r, g, b, y0, y1, top }: Strahlerfarbe (mal Stärke) und Abfall mit der Höhe, ersetzt flood in der Fern-Fassung.
 //
 // ctx.landmarks: byId[id] -> Eintrag { id, spec, x, z, radius, built, object3d, result }, list, whenBuilt(id) -> Promise<Eintrag>, buildNow(id), nearest(x,z), night (gemeinsame Uniform {value}).
 import * as THREE from 'three';
 
 const files = import.meta.glob(['./*.js', '!./index.js', '!./lib-*.js']);
-const v = new THREE.Vector3(), box = new THREE.Box3();
+const v = new THREE.Vector3(), w = new THREE.Vector3(), box = new THREE.Box3();
 let farMat = null;
 
 export default {
@@ -103,18 +104,19 @@ export function simplify(root, night, cell = 0) {
     const groups = Array.isArray(m.material) && g.groups.length ? g.groups : [{ start: 0, count: n, materialIndex: 0 }];
     for (let k = 0, N = m.isInstancedMesh ? m.count : 1; k < N; k++) {
       M.copy(m.matrixWorld); if (m.isInstancedMesh) { const L = new THREE.Matrix4(); m.getMatrixAt(k, L); M.multiply(L); }
-      for (const G of groups) { const mt = mats[G.materialIndex] ?? mats[0]; if (!mt || mt.transparent && mt.opacity < .3) continue; c.copy(mt.color ?? vc.set(1, 1, 1)); const dbl = mt.side === THREE.DoubleSide, lit = Math.max(fl, 0);
+      for (const G of groups) { const mt = mats[G.materialIndex] ?? mats[0]; if (!mt || mt.transparent && mt.opacity < .3) continue; c.copy(mt.color ?? vc.set(1, 1, 1)); const dbl = mt.side === THREE.DoubleSide, lit = Math.max(fl, 0), F = mt.userData?.flut;
         for (let i = G.start; i < Math.min(n, G.start + G.count); i += 3) {
           for (let j = 0; j < 3; j++) { const a = I ? I.getX(i + j) : i + j; q[j].fromBufferAttribute(P, a).applyMatrix4(M); const X = Math.round(q[j].x / cell), Y = Math.round(q[j].y / cell), Z = Math.round(q[j].z / cell), s = K[j] = X + ',' + Y + ',' + Z; let e = sums.get(s); if (!e) sums.set(s, e = [0, 0, 0, 0, sums.size]); e[0] += q[j].x; e[1] += q[j].y; e[2] += q[j].z; e[3]++; }
           if (K[0] === K[1] || K[1] === K[2] || K[0] === K[2]) continue;
           const id = K.map((s) => sums.get(s)[4]).sort((a, b) => a - b).join('_'), flip = seen.has(id); if (flip && !dbl) { if (seen.has(id + 'x')) continue; seen.add(id + 'x'); } else if (flip) continue; seen.add(id);
           const a = I ? I.getX(i) : i; vc.copy(c); if (mt.map) texFarbe(vc, mt.map, g.attributes.uv, a, I ? I.getX(i + 1) : i + 1, I ? I.getX(i + 2) : i + 2); if (C && mt.vertexColors) { vc.r *= C.getX(a); vc.g *= C.getY(a); vc.b *= C.getZ(a); }
-          for (let j = 0; j < 3; j++) { pos.push(K[j]); col.push(vc.r, vc.g, vc.b); glow.push(lit); }
+          const up = F ? Math.max(0, w.copy(q[1]).sub(q[0]).cross(v.copy(q[2]).sub(q[0])).normalize().y) : 0;
+          for (let j = 0; j < 3; j++) { pos.push(K[j]); col.push(vc.r, vc.g, vc.b); if (F) { const h = Math.min(1, Math.max(0, (q[j].y - F.y0) / (F.y1 - F.y0))), t = (1 + (F.top - 1) * h) * (1 - .7 * up); glow.push(F.r * t, F.g * t, F.b * t); } else glow.push(lit, lit * .82, lit * .55); }
         } }
     }
   }
   const out = new Float32Array(pos.length * 3); pos.forEach((s, i) => { const e = sums.get(s); out[i * 3] = e[0] / e[3]; out[i * 3 + 1] = e[1] / e[3]; out[i * 3 + 2] = e[2] / e[3]; });
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(out, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('glow', new THREE.Float32BufferAttribute(glow, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
-  if (!farMat) { farMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92 }); farMat.onBeforeCompile = (s) => { s.uniforms.uNight = night; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float glow; varying float vGlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight; varying float vGlow;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(1., .82, .55) * vGlow * uNight;'); }; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(out, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('glow', new THREE.Float32BufferAttribute(glow, 3)); g.computeVertexNormals(); g.computeBoundingSphere();
+  if (!farMat) { farMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92 }); farMat.onBeforeCompile = (s) => { s.uniforms.uNight = night; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 glow; varying vec3 vGlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight; varying vec3 vGlow;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vGlow * uNight;'); }; }
   const mesh = new THREE.Mesh(g, farMat); mesh.name = root.name + ':fern'; mesh.matrixAutoUpdate = false; mesh.castShadow = false; mesh.receiveShadow = false; return mesh;
 }

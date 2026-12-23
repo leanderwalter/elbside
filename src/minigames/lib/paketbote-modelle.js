@@ -91,8 +91,8 @@ export function baueHund(fell = '#8a4f2a', dunkel = '#5c3218', band = '#c23a2c')
   b.kugel(.15, 0, .3, -.18, fell, .95, 1, 1.15, 12).kugel(.135, 0, .29, .08, fell, .95, .95, 1.7, 12).kugel(.14, 0, .3, .28, fell, .95, 1, 1, 12).kugel(.1, 0, .24, -.2, dunkel, .9, .9, 1, 10); const r = b.netz(); leib.add(r);
   const kopf = new THREE.Group(); kopf.position.set(0, .4, -.3); const k = new Bau(); k.stab([0, -.08, .08], [0, .06, -.02], .075, fell, .065).ring(.074, .014, 0, -.02, .035, band, PI / 2 - .55, 0, 18).kugel(.09, 0, .09, -.04, fell, .9, .9, 1.1, 12).kugel(.055, 0, .06, -.15, fell, .85, .75, 1.7, 10).kugel(.025, 0, .075, -.245, '#17120f', 1.1, .9, .9, 8); for (const s of [1, -1]) k.kugel(.06, s * .085, .06, -.01, dunkel, .35, 1.35, .85, 10, 0, 0, s * .2).kugel(.016, s * .042, .125, -.115, '#17120f').kugel(.006, s * .046, .131, -.128, '#fff'); kopf.add(k.netz());
   const maul = new Bau(); maul.kugel(.04, 0, 0, -.06, '#7a2f2a', .8, .4, 1.7, 8).box(.035, .008, .07, 0, -.012, -.08, '#e2697a', .25); const mund = maul.netz(); mund.position.set(0, .03, -.08); kopf.add(mund); leib.add(kopf);
-  const beine = [0, 1].map((i) => { const q = new Bau(); for (const [x, z] of i ? [[.085, -.24], [-.085, .3]] : [[-.085, -.24], [.085, .3]]) { q.basis = new THREE.Matrix4().makeTranslation(x, 0, z); q.stab([0, 0, 0], [0, -.17, 0], .036, fell, .028).kugel(.04, 0, -.18, -.02, dunkel, .9, .6, 1.3, 8); } return q; });
-  const bn = beine.map((q) => { const m = q.netz(); m.position.y = .22; leib.add(m); return m; });
+  // jedes Bein dreht um seine Hüfte: vorn links, vorn rechts, hinten links, hinten rechts
+  const bn = [[-.085, -.22], [.085, -.22], [-.085, .29], [.085, .29]].map(([x, z]) => { const q = new Bau(); q.stab([0, .03, 0], [0, -.17, 0], .042, fell, .028).kugel(.04, 0, -.18, -.02, dunkel, .9, .6, 1.3, 8); const n = q.netz(); n.position.set(x, .22, z); leib.add(n); return n; });
   const s = new Bau(); s.stab([0, 0, 0], [0, .05, .22], .026, fell, .008); const schwanz = s.netz(); schwanz.position.set(0, .38, .4); leib.add(schwanz);
   return { g, leib, kopf, mund, beine: bn, schwanz };
 }

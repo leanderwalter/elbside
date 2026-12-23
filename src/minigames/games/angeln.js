@@ -34,7 +34,7 @@ export default {
   start(g) {
     const { ctx } = g, s = g.s; g.score(0); g.timer(DAUER, () => { s.um = true; }); g.hud('faenge', { de: 'Fänge' }, '0'); g.loop('river', { vol: .16 }); g.loop('birds', { vol: .32 }); ctx.audio.music?.('river'); this.phase(g, 'zielen'); this.sag(g, s.jz ? 'start' : 'winter', 1); s.bald = 4.6;
   },
-  stop(g) { const { ctx } = g; g.ui?.weg(); g.sz?.weg(g.s.meshes); if (g.s.lupe > 0) ctx.time.scale = 1; ctx.audio.music?.(null); const p = ctx.player.person; if (g.warAnim) { if (p?.ctl) p.ctl.pull = p.ctl.reel = 0; p?.play?.('idle'); } ctx.player.object3d && (ctx.player.object3d.rotation.y = 0); if (g.running !== undefined) ctx.save.set('angeln.runden', ctx.save.get('angeln.runden', 0) + 1); },
+  stop(g) { const { ctx } = g; g.ui?.weg(); g.sz?.weg(g.s.meshes); if (g.s.lupe > 0) ctx.time.scale = 1; ctx.audio.music?.(null); const p = ctx.player.person; if (g.warAnim) { if (p?.ctl) p.ctl.pull = p.ctl.reel = 0; p?.play?.('idle'); } ctx.player.object3d && (ctx.player.object3d.rotation.y = 0); const fov = ctx.settings?.fov ?? 60; if (g.sz && ctx.camera.fov !== fov) { ctx.camera.fov = fov; ctx.camera.updateProjectionMatrix(); } if (g.s.angehauen) ctx.save.set('angeln.runden', ctx.save.get('angeln.runden', 0) + 1); },
 
   // --- Kleinkram ---
   anim(g, a, o) { const p = g.ctx.player.person; g.warAnim = true; try { p?.play?.(a, o); } catch { /* Figur kann das nicht */ } },
@@ -73,7 +73,7 @@ export default {
     const s = g.s, L = g.left; if (L != null) {
       if (!s.beiss && L < 60) { s.beiss = true; g.ctx.ui.banner({ de: 'Beißzeit!' }, { de: 'Die letzte Minute gehört den Hungrigen' }, { ms: 1800 }); g.sound('handbell', { vol: .5 }); this.sag(g, 'beisszeit', 1); }
       if (!s.kf && L < 96 && ['zielen', 'laden', 'warten'].includes(s.phase)) this.kurfuerst(g);
-      if (L < 10 && Math.ceil(L) !== s.sek) { s.sek = Math.ceil(L); g.sound('tick', { vol: .7, rate: 1 + (10 - L) * .04 }); }
+      if (L < 10 && Math.ceil(L) !== s.sek) { s.sek = Math.ceil(L); if (s.sek === 10) g.ctx.audio.music?.('tense'); g.sound('tick', { vol: .7, rate: 1 + (10 - L) * .04 }); }
     }
     if (s.um && s.phase !== 'ende' && s.phase !== 'karte') { if (s.phase === 'drill' && (s.nachspiel = (s.nachspiel ?? 0) + dt) < 45) { if (!s.nachGesagt) { s.nachGesagt = true; this.sag(g, 'nachspiel', 1); g.hud('time', { de: 'Zeit' }, 'Nachspiel'); } } else this.schluss(g); }
   },
@@ -84,9 +84,9 @@ export default {
     const s = g.s, sz = g.sz, R = s.orte.ringe; R.wechsel -= dt; if (R.wechsel < 0 && !(s.phase === 'warten' && this.ortBei(g, s.pose.u, s.pose.v) === 'ringe')) { R.wechsel = zufall(20, 30); let n, i = 0; do { n = { u: zufall(-13, 8), v: zufall(12, 29) }; } while (i++ < 20 && (abst(n, R) < 7 || Object.entries(s.orte).some(([k, o]) => k !== 'ringe' && abst(n, o) < 5.5))); R.u = n.u; R.v = n.v; for (const a of s.fische) if (a.ort === 'ringe') a.alpha = 0; }
     for (const n of s.nach ?? []) n.t -= dt; for (const n of (s.nach ?? []).filter((n) => n.t <= 0)) s.fische.push(this.fisch(g, n.ort)); s.nach = (s.nach ?? []).filter((n) => n.t > 0);
     for (const a of [...s.fische]) {
-      const o = s.orte[a.ort] ?? { u: a.u, v: a.v }, au = a.u, av = a.v; a.phase += dt * (a.zust === 'kreist' ? 2.6 : 7); a.alpha = folge(a.alpha, a.zust === 'weg' ? 0 : [.62, .55, a.f.sel === 6 ? .62 : .26][a.tiefe], a.zust === 'weg' ? 1.6 : 1.2, dt);
+      const o = s.orte[a.ort] ?? { u: a.u, v: a.v }, au = a.u, av = a.v; a.phase += dt * (a.zust === 'kreist' ? 2.6 : 7); a.alpha = folge(a.alpha, a.zust === 'weg' ? 0 : [.74, .8, a.f.sel === 6 ? .72 : .26][a.tiefe], a.zust === 'weg' ? 1.6 : 1.2, dt);
       if (a.zust === 'kreist') { a.w += a.tempo * dt * (a.f.sel === 6 ? .8 : 1); const k = a.rad * (1 + .22 * Math.sin(a.w * 2.3 + a.phase * .02)), U = o.u + Math.cos(a.w) * k * (a.ort === 'kante' ? 1.8 : 1), Z = o.v + Math.sin(a.w) * k * .75; a.u = a.alpha < .02 ? U : folge(a.u, U, 1.6, dt); a.v = a.alpha < .02 ? Z : folge(a.v, Z, 1.6, dt);
-        if ((a.zeig -= dt) < 0) { if (a.tiefe === 0) { sz.ring(a.u, a.v, .5 + a.len * .55, .75, 1.7); a.zeig = zufall(.9, 2.1); if (Math.random() < .12) { sz.tropfen(a.u, a.v, 7, 1.6); g.sound('drip', { pos: sz.welt(a.u, a.v), vol: .5 }); } } else if (a.tiefe === 2) { a.blasen = (a.blasen ?? 0) - 1; const q = zufall(-.25, .25), w = zufall(-.25, .25); sz.ring(a.u + q, a.v + w, a.f.sel === 6 ? .34 : .2, 1, .75); sz.tropfen(a.u + q, a.v + w, 1, .35, .02, a.f.sel === 6 ? .1 : .06); if (a.blasen < 0) a.blasen = 5 + Math.random() * 6 | 0; a.zeig = a.blasen === 0 ? zufall(.7, 1.6) : zufall(.08, .2); } else a.zeig = 9; } }
+        if ((a.zeig -= dt) < 0) { if (a.tiefe === 0) { sz.ring(a.u, a.v, .5 + a.len * .55, .75, 1.7); a.zeig = zufall(.9, 2.1); if (Math.random() < .12) { sz.tropfen(a.u, a.v, 7, 1.6); g.sound('drip', { pos: sz.welt(a.u, a.v), vol: .5 }); } } else if (a.tiefe === 2) { a.blasen = (a.blasen ?? 0) - 1; const q = zufall(-.25, .25), w = zufall(-.25, .25); sz.ring(a.u + q, a.v + w, a.f.sel === 6 ? .34 : .2, 1, .75); sz.tropfen(a.u + q, a.v + w, 1, .35, .02, a.f.sel === 6 ? .1 : .06); if (a.blasen < 0) a.blasen = 5 + Math.random() * 6 | 0; a.zeig = a.blasen === 0 ? zufall(.7, 1.6) : zufall(.08, .2); } else { a.blitz = 1; a.zeig = zufall(1.3, 3.4); } } a.blitz = Math.max(0, (a.blitz ?? 0) - dt * 2.6); }
       else if (a.zust === 'kommt' || a.zust === 'zupft') { const d = Math.max(.001, abst(a, s.pose)), nah = a.zust === 'zupft' ? .12 : .3, w = Math.min(d, (1.1 + a.len * .55) * dt); if (d > nah) { a.u += (s.pose.u - a.u) / d * w; a.v += (s.pose.v - a.v) / d * w; } a.alpha = Math.max(a.alpha, .32); }
       else if (a.zust === 'weg') { a.u += Math.sin(a.flucht) * dt * 4.2; a.v += Math.cos(a.flucht) * dt * 4.2; if (a.alpha < .03) this.ersetze(g, a); }
       const du = a.u - au, dv = a.v - av; if (Math.hypot(du, dv) > .0004) { const z = Math.atan2(-du, dv), q = ((z - a.h + Math.PI * 3) % TAU) - Math.PI; a.h += q * Math.min(1, dt * 5); }
@@ -97,11 +97,11 @@ export default {
 
   // --- Zielen und Werfen ---
   zielen(g, dt) {
-    const s = g.s; s.gast = s.biss = null; s.ziel = klemm(s.mausAn ? folge(s.ziel, s.mausX * 1.12, 9, dt) : s.ziel + s.ax * 1.15 * dt, -1.28, 1.0); if (s.klick && s.t > .12) { this.phase(g, 'laden'); s.kraft = 0; s.hin = 1; g.sound('creak', { vol: .25, rate: 1.7 }); }
+    const s = g.s; s.gast = s.biss = null; s.ziel = klemm(s.mausAn ? folge(s.ziel, s.mausX * (s.mausX < 0 ? 1.28 : 1), 9, dt) : s.ziel + s.ax * 1.15 * dt, -1.28, 1.0); if (s.klick && s.t > .12) { this.phase(g, 'laden'); s.kraft = 0; s.hin = 1; g.sound('creak', { vol: .25, rate: 1.7 }); }
   },
   weite: (k) => 4.6 + 29 * k,
   laden(g, dt) {
-    const s = g.s; s.kraft += s.hin * dt / 1.25; if (s.kraft > 1) { s.kraft = 1; s.hin = -1; } if (s.kraft < 0) { s.kraft = 0; s.hin = 1; } s.ziel = klemm(s.mausAn ? folge(s.ziel, s.mausX * 1.12, 9, dt) : s.ziel + s.ax * .8 * dt, -1.28, 1.0);
+    const s = g.s; s.kraft += s.hin * dt / 1.25; if (s.kraft > 1) { s.kraft = 1; s.hin = -1; } if (s.kraft < 0) { s.kraft = 0; s.hin = 1; } s.ziel = klemm(s.mausAn ? folge(s.ziel, s.mausX * (s.mausX < 0 ? 1.28 : 1), 9, dt) : s.ziel + s.ax * .8 * dt, -1.28, 1.0);
     if (s.ab || !s.kn && s.t > .05) { const w = this.weite(s.kraft); s.flug = { u: Math.sin(s.ziel) * w, v: Math.cos(s.ziel) * w, von: g.sz.spitze.clone(), dauer: .5 + w * .026, hoch: 1.6 + w * .13 }; this.phase(g, 'flug'); this.anim(g, 'cast', { once: true }); g.sound('whoosh', { vol: .7, rate: 1.15 - s.kraft * .3 }); s.surr = 0; }
   },
   flug(g, dt) {
@@ -193,7 +193,7 @@ export default {
     s.album[f.id] = { n: (alt?.n ?? 0) + 1, cm: Math.max(alt?.cm ?? 0, D.cm ?? 0), kg: Math.max(alt?.kg ?? 0, kg) }; g.ctx.save.set('angeln.album', { ...s.album }); s.faenge.push({ f, cm: D.cm, kg: D.kg, p }); g.hud('faenge', { de: 'Fänge' }, String(s.faenge.length)); if (s.serie > 1) g.hud('serie', { de: 'Serie' }, '×' + (1 + Math.min(5, s.serie) * .1).toFixed(1).replace('.', ','));
     if (D.a) s.fische = s.fische.filter((a) => a !== D.a); if (D.a) { if (f.sel === 6) { s.kf = 3; s.nach = [...(s.nach ?? []), { ort: 'kolk', t: 3 }]; } else this.ersetze(g, D.a); }
     let m = D.mesh; if (D.muell) { m = muellModell(f.id); g.add(m); s.meshes.push(m); } K.mesh = m; K.gross = !D.muell && D.cm > 118; m.visible = true; s.D = null; s.kam.schnitt = true; this.phase(g, 'karte'); g.ui.karte(K); s.punkteOffen = p;
-    this.anim(g, K.gross ? 'cheer' : 'carry', K.gross ? {} : { w: klemm((D.cm ?? 40) / 260, .1, .3), h: 1.08 }); const e = g.erwin; if (f.sel >= 4) { e.play?.('clap'); } g.sound(f.sel >= 4 ? 'fanfare' : D.muell ? 'clank' : 'success', { vol: f.sel >= 4 ? .9 : .6 }); g.sound('drip', { vol: .6 }); if (f.sel === 6) { g.sound('applause', { vol: .7 }); g.ctx.ui.banner({ de: 'Der Kurfürst!' }, { de: `${D.cm} Zentimeter Elbgeschichte` }, { big: true, ms: 2600 }); }
+    this.anim(g, K.gross ? 'cheer' : 'carry', K.gross ? {} : { w: klemm((D.cm ?? 40) / 260, .1, .3), h: 1.08 }); const e = g.erwin; if (f.sel >= 4) { e.play?.('clap'); } const fro = f.sel === 6 ? 'staunen' : 'froh'; e.face?.(D.muell || f.sel < 4 ? 'froh' : 'staunen', 4); g.ctx.player.person?.face?.(D.muell ? 'staunen' : fro, 5); g.sound(f.sel >= 4 ? 'fanfare' : D.muell ? 'clank' : 'success', { vol: f.sel >= 4 ? .9 : .6 }); g.sound('drip', { vol: .6 }); if (f.sel === 6) { g.sound('applause', { vol: .7 }); g.ctx.ui.banner({ de: 'Der Kurfürst!' }, { de: `${D.cm} Zentimeter Elbgeschichte` }, { big: true, ms: 2600 }); }
     this.sag(g, f.sel === 6 ? 'kffang' : D.muell ? 'muell' : D.kg < .12 ? 'klein' : D.kg > 6 || f.sel > 3 ? 'gross' : 'gut', f.sel === 6 || Math.random() < .7);
   },
   karte(g, dt) {

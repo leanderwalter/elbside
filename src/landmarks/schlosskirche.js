@@ -25,7 +25,7 @@ export default {
     const M = new THREE.Matrix4().set(CO, 0, -SI, TX, 0, 1, 0, 0, SI, 0, CO, TZ, 0, 0, 0, 1), b = new Bau(M), B = kirchenBilder(), root = new THREE.Group(); root.name = 'schlosskirche';
     turm(b, B); langhaus(b, B); westgiebel(b, B); dachreiter(b, B); portal(b, B); anbau(b, B);
 
-    const uF = { value: 0 }, uG = { value: 0 }, F = { u: uF, color: '#ff944c', y0: 8, y1: 78, top: .62 };
+    const uF = { value: 0 }, uG = { value: 0 }, F = { u: uF, color: '#ff944c', y0: 8, y1: 78, top: .62, voll: .88 };
     const std = (o) => new THREE.MeshStandardMaterial(o), dt = dachMuster(); dt.repeat.set(1 / 2.4, 1 / 2.4);
     const bild = flut(std({ map: B.tex, roughness: .85, vertexColors: true }), F), glas = std({ map: B.tex, emissiveMap: B.tex, emissive: '#ffb469', emissiveIntensity: 0, roughness: .35, metalness: .1, vertexColors: true });
     const tuer = flut(std({ map: thesenTuer(), roughness: .5, metalness: .45 }), { ...F, k: .8 });
@@ -55,7 +55,7 @@ export default {
     return {
       object3d: root, colliders, lodDist: 1000, maxDist: 14000,
       update(dt, c, d) {
-        const s = ctx.sky, nacht = s?.night ?? 0; uF.value = nacht * .88; glas.emissiveIntensity = nacht * 3.6; uG.value = nacht;
+        const s = ctx.sky, nacht = s?.night ?? 0; uF.value = nacht * F.voll; glas.emissiveIntensity = nacht * 3.6; uG.value = nacht;
         const h = s?.hour ?? 14; if (Math.abs(h - uhrZeit) > .008) { uhrZeit = h; for (let i = 0; i < 8; i++) zeiger.setMatrixAt(i, zm.copy(ZA[i][0]).multiply(zr.makeRotationZ(-(i % 2 ? h % 1 : h % 12 / 12) * TAU)).multiply(ZA[i][1])); zeiger.instanceMatrix.needsUpdate = true; }
         const [u, v] = lokal(cam.position.x, cam.position.z), y = cam.position.y, drin = u > -1 && u < 61 && v > E0 - .4 && v < 19 && y < 27; innen.group.visible = drin || y < 16 && Math.hypot(u - 9.8, v - 1) < 22 && v < 1.6; if (innen.group.visible) innen.update(dt, nacht, s, u, v);
         steigen.update(dt);

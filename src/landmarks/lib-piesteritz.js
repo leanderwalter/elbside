@@ -40,9 +40,9 @@ function gitterblatt() {
     else if (n === 'fachwerk') { R(0, 2.24, w, .16); R(0, 0, w, .16); g.lineWidth = .11 * sx; for (let x = 0; x < w; x += 2) { R(x - .06, 0, .13, 2.4); g.beginPath(); g.moveTo(x * sx, h * sy); g.lineTo((x + 1) * sx, 0); g.lineTo((x + 2) * sx, h * sy); g.stroke(); } }
     else if (n === 'leiter') { R(0, .1, w, .05); R(0, .62, w, .05); for (let x = 0; x < w; x += .25) R(x, .1, .045, .56); for (let x = 0; x < w; x += 1) R(x, 0, .06, .8); R(0, 0, w, .03); R(0, .77, w, .03); }
     else if (n === 'rost') { g.globalAlpha = .82; R(0, 0, w, h); g.globalAlpha = 1; for (let x = 0; x < w; x += .1) R(x, 0, .03, h); for (let y = 0; y < h; y += .25) R(0, y, w, .05); }
-    else if (n === 'spalier') { for (let x = .05; x < w; x += .25) R(x, 0, .035, 2.15); for (const y of [.12, .75, 1.4, 2.02]) R(0, y, w, .045); }
+    else if (n === 'spalier') { for (let x = .06; x < w; x += .25) R(x, 0, .055, 2.15); for (const y of [.12, .75, 1.4, 2.0]) R(0, y, w, .07); }
     else if (n === 'netz') { g.lineWidth = 2; for (let a = -h; a < w; a += .125) { g.beginPath(); g.moveTo(a * sx, 0); g.lineTo((a + h) * sx, h * sy); g.moveTo((a + h) * sx, 0); g.lineTo(a * sx, h * sy); g.stroke(); } }
-    else { for (let q = 0; q < 900; q++) { const x = rand() * w, p = Math.abs(((x / 1.0) % 1) - .5) * 2, y = rand() * h * (1 - p * .55); g.fillStyle = `rgba(${200 + rand() * 55},255,${190 + rand() * 40},1)`; g.beginPath(); g.ellipse(x * sx, (h - y) * sy, 5 + rand() * 9, 3 + rand() * 4, rand() * 3, 0, TAU); g.fill(); } }
+    else { for (let q = 0; q < 2600; q++) { const x = rand() * w, p = Math.abs(((x / 1.0) % 1) - .5) * 2, y = rand() * h * (1 - p * .5) * (.7 + .3 * Math.sin(x * 9)), L = 95 + 160 * rand() * (1 - .35 * p); g.fillStyle = `rgb(${L * .92 | 0},${L | 0},${L * .8 | 0})`; g.beginPath(); g.ellipse(x * sx, (h - y) * sy, 4 + rand() * 6, 2 + rand() * 2.4, rand() * 3, 0, TAU); g.fill(); } }
     g.restore();
   });
   const t = new THREE.CanvasTexture(k); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true; return blatt = t;
@@ -132,7 +132,7 @@ export class Bau {
   /** Rohr/Zylinder zwischen zwei Punkten */
   rohr(a, b, r, seg = 6, deckel = false) {
     let dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l; let sx, sy = 0, sz; if (Math.abs(dy) > .98) { sx = 1; sz = 0; } else { const q = Math.hypot(dx, dz); sx = -dz / q; sz = dx / q; } const ux = dy * sz - dz * sy, uy = dz * sx - dx * sz, uz = dx * sy - dy * sx;
-    const n = this.lod ? 4 : seg, st = Math.max(1, Math.min(12, Math.round(l / 30))); let p0;
+    const n = this.lod ? 4 : seg, st = Math.max(1, Math.min(8, Math.round(l / 50))); let p0;
     for (let k = 0; k <= st; k++) { const t = l * k / st, m = this.g.p.length / 3; for (let j = 0; j <= n; j++) { const q = TAU * j / n, c = Math.cos(q), s = Math.sin(q), X = sx * c + ux * s, Y = sy * c + uy * s, Z = sz * c + uz * s; this.v(a[0] + dx * t + X * r, a[1] + dy * t + Y * r, a[2] + dz * t + Z * r, X, Y, Z); } if (k) for (let j = 0; j < n; j++) this.g.i.push(p0 + j, m + j, m + j + 1, p0 + j, m + j + 1, p0 + j + 1); p0 = m; }
     if (deckel) for (const [p, d] of [[a, -1], [b, 1]]) { const m = this.v(p[0], p[1], p[2], dx * d, dy * d, dz * d); for (let j = 0; j <= n; j++) { const q = TAU * j / n, c = Math.cos(q) * r, s = Math.sin(q) * r; this.v(p[0] + sx * c + ux * s, p[1] + sy * c + uy * s, p[2] + sz * c + uz * s, dx * d, dy * d, dz * d); if (j) d > 0 ? this.g.i.push(m, m + j, m + j + 1) : this.g.i.push(m, m + j + 1, m + j); } }
   }
@@ -252,13 +252,23 @@ export function dampfMesh(P, ox, oz, name = 'dampf') {
     fragmentShader: GLSL_WELT + /* glsl */`
       uniform float uNacht, uZeit; uniform vec3 uSonne; varying vec2 vQ; varying float vA, vT, vP; varying vec3 vR;
       void main() { float r = length( vQ ), n = weltRausch( vQ * 2.1 + vP * 3. ) * .65 + weltRausch( vQ * 4.7 - vP + vT * 2. ) * .35, a = smoothstep( 1., .15, r + ( n - .5 ) * .75 ) * vA; if ( a < .004 ) discard;
-        vec3 tag = vec3( .9, .92, .95 ) * ( .72 + .32 * n - .14 * vQ.y * 0. ), nacht = mix( vec3( .42, .27, .14 ), vec3( .05, .05, .06 ), smoothstep( 0., .75, vT ) ) * ( .7 + .6 * n ); vec3 c = mix( tag, nacht, smoothstep( .1, .85, uNacht ) );
+        vec3 tag = vec3( .9, .92, .95 ) * ( .72 + .32 * n - .14 * vQ.y * 0. ), nacht = mix( vec3( .42, .27, .14 ), vec3( .17, .125, .11 ), smoothstep( 0., .75, vT ) ) * ( .7 + .6 * n ); vec3 c = mix( tag, nacht, smoothstep( .1, .85, uNacht ) );
         gl_FragColor = vec4( weltNebel( c, vR, cameraPosition ), a );
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
   });
   const m = new THREE.Mesh(g, dampfMat); m.name = name; m.position.set(ox, 0, oz); m.renderOrder = 4; m.userData.noShadow = true; m.userData.far = false; m.raycast = () => {}; m.onBeforeRender = () => { holeNacht(); dampfMat.uniforms.uZeit.value = (ctx0?.time.now ?? 0) % 3600; dampfMat.uniformsNeedUpdate = true; }; return m;
+}
+
+/** Lichtglocke: warmer Schein am Nachthimmel über einer Anlage, nur aus der Ferne zu sehen. Mitte (x,y,z) am Boden, w breit, h hoch */
+let scheinMat = null;
+export function scheinMesh(x, y, z, w, h, kraft = 1) {
+  if (!scheinMat) scheinMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uNacht: NACHT },
+    vertexShader: 'attribute vec3 iS; varying vec2 vQ; varying float vK; void main() { vec4 m = modelMatrix * vec4( 0., 0., 0., 1. ); vec3 v = cameraPosition - m.xyz; float d = length( v.xz ); vec2 r = vec2( v.z, - v.x ) / max( d, 1. ); vQ = position.xy; vK = iS.z * smoothstep( 420., 1050., d ); vec3 p = m.xyz + vec3( r.x, 0., r.y ) * position.x * iS.x * .5 + vec3( 0., position.y * iS.y, 0. ); gl_Position = projectionMatrix * viewMatrix * vec4( p, 1. ); }',
+    fragmentShader: 'uniform float uNacht; varying vec2 vQ; varying float vK; void main() { float a = exp( - vQ.x * vQ.x * 4.2 - vQ.y * vQ.y * 5. ) * ( 1. - smoothstep( .7, 1., abs( vQ.x ) ) ) * ( 1. - smoothstep( .75, 1., vQ.y ) ); gl_FragColor = vec4( vec3( 1., .52, .2 ) * a * vK * smoothstep( .3, .95, uNacht ) * .17, 1. );\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -.05, 0, 1, -.05, 0, 1, 1, 0, -1, 1, 0], 3)); g.setAttribute('iS', new THREE.Float32BufferAttribute([0, 1, 2, 3].flatMap(() => [w, h, kraft]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, h / 2, 0), Math.hypot(w, h) / 2);
+  const m = new THREE.Mesh(g, scheinMat); scheinMat.side = THREE.DoubleSide; m.name = 'schein'; m.position.set(x, y, z); m.renderOrder = 3; m.userData.noShadow = true; m.userData.far = false; m.raycast = () => {}; m.onBeforeRender = holeNacht; return m;
 }
 
 /** Schild als eigene Fläche mit Schrift, leuchtet nachts. zeichnen(g, w, h) malt auf die Leinwand. b,h in m; steht bei (x,y,z) mittig, blickt nach -z gedreht um rot */

@@ -38,6 +38,10 @@ export class Planer {
   quert(x, z, e, r, h) { let t = 0; this.w.roads.nearest(x, z, 9, (q) => { if (t === 2 || e && (q === e || q.n === e.n && q.n >= 0)) return false; const f = q.c <= 6, d = abst(q.p, x, z); if (d > (f ? q.w / 2 + r : .9)) return false; if (h != null) { const p = q.p, m = p.length, a = Math.atan2(p[0] - p[m - 2], p[1] - p[m - 1]); if (Math.abs(Math.sin(a - h)) < .5) return false; } t = Math.max(t, f ? 2 : 1); return false; }); return t; }
   boden(x, z) { const h = this.w.height(x, z), r = this.ctx.roads?.height?.(x, z); return r > 0 && r < .5 ? h + r : this.w.ground(x, z, h + .2, .4).y; }
   baufeld(list) { for (const b of list) if (b.x) { const r = [1e9, 1e9, -1e9, -1e9]; for (let i = 0; i < b.pts.length; i += 2) { r[0] = Math.min(r[0], b.pts[i]); r[1] = Math.min(r[1], b.pts[i + 1]); r[2] = Math.max(r[2], b.pts[i]); r[3] = Math.max(r[3], b.pts[i + 1]); } for (let i = Math.floor((r[0] - 4) / ZELLE); i <= Math.floor((r[2] + 4) / ZELLE); i++) for (let j = Math.floor((r[1] - 4) / ZELLE); j <= Math.floor((r[3] + 4) / ZELLE); j++) { const k = zk(i, j); this.xp.has(k) ? this.xp.get(k).push(b.pts) : this.xp.set(k, [b.pts]); } } }
+  /** Nächster Punkt der Bachachse: [Abstand, x, z] oder null */
+  bachAbst(x, z, m = 1.6) { if (!this.bachOrte) return null; let b = null; const I = Math.floor(x / ZELLE), J = Math.floor(z / ZELLE); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const { a: [ax, az], b: [cx, cz] } of this.bachOrte.get(zk(I + i, J + j)) ?? []) { const ex = cx - ax, ez = cz - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1))), px = ax + ex * t, pz = az + ez * t, d = Math.hypot(x - px, z - pz); if (d < m) { m = d; b = [d, px, pz]; } } return b; }
+  /** Laterne neben den Bach rücken, falls sie laut Karte mittendrin steht */
+  ausBach(x, z) { const q = this.bachAbst(x, z, 1.2); if (!q) return [x, z]; const [d, px, pz] = q; if (d > .05) return [px + (x - px) / d * 1.2, pz + (z - pz) / d * 1.2]; const w = this.bachAbst(x + .6, z, 2), h = w && w[0] < .3 ? [0, 1] : [1, 0]; return [px + h[0] * 1.2, pz + h[1] * 1.2]; }
   _xnah(x, z, r) { for (const p of this.xp.get(zk(Math.floor(x / ZELLE), Math.floor(z / ZELLE))) ?? []) { if (pip(p, x, z)) return true; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) { const ex = p[i] - p[j], ez = p[i + 1] - p[j + 1], l = ex * ex + ez * ez || 1, t = Math.max(0, Math.min(1, ((x - p[j]) * ex + (z - p[j + 1]) * ez) / l)); if (Math.hypot(x - p[j] - ex * t, z - p[j + 1] - ez * t) < r) return true; } } return false; }
   /** Ist hier Platz für etwas mit Radius r? o.gasse: freie Mitte in Fußgängerzonen (m), o.weg: darf auf Wegen stehen, o.dicht: Nachbarmöbel egal */
   frei(x, z, r, o = {}) {
@@ -45,7 +49,7 @@ export class Planer {
     if (!o.dicht) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const b of this.belegt.get(bk(x + i * B, z + j * B)) ?? []) if ((b[0] - x) ** 2 + (b[1] - z) ** 2 < (b[2] + r) ** 2) return false;
     let bad = false; w.roads.nearest(x, z, 14, (e) => { if (bad || e.tu) return false; const q = abst(e.p, x, z); if (e.c <= 4 || e.c === 6 ? q < e.w / 2 + r + (o.rand ?? .15) : e.c === 5 ? q < (o.gasse ?? 2.4) + r : !o.weg && q < e.w / 2 + r * .6) bad = true; return false; }); if (bad) return false;
     const c = w.classAt(x, z); if (c === 8 || c === 12 || w.waterLevel(x, z) != null) return false;
-    if (this._xnah(x, z, r + (o.haus ?? .1))) return false; const y = w.height(x, z); if (w.collideCircle(x, z, r + (o.haus ?? .1), y + .25, 1.8, .2).hit) return false;
+    if (this.bachAbst(x, z, r + .75)) return false; if (this._xnah(x, z, r + (o.haus ?? .1))) return false; const y = w.height(x, z); if (w.collideCircle(x, z, r + (o.haus ?? .1), y + .25, 1.8, .2).hit) return false;
     if (r > .5 && !o.schief) { const d = r * .8; if (Math.max(Math.abs(w.height(x + d, z) - w.height(x - d, z)), Math.abs(w.height(x, z + d) - w.height(x, z - d))) > d * .55) return false; }
     return true;
   }
@@ -64,7 +68,7 @@ export class Planer {
     const orte = this.orte.get(k) ?? []; this.wenn = wenn; this.setz = setz; this.H = H;
     for (const b of this.bachOrte?.get(k) ?? []) this._bachstueck(b, Z, setz); yield;
     // Reihenfolge = Vorrang: Laternen und Haltestellen zuerst, Zierrat zuletzt
-    for (const p of orte) if (p.k === 'lamp') { const L = this.lampe(p); let { x, z } = p; const c = w.collideCircle(x, z, .22, w.height(x, z) + .3, 2, .2); if (c.hit) { if (Math.hypot(c.x - x, c.z - z) > 1.4) continue; x = c.x; z = c.z; } if (this._xnah(x, z, .25)) continue; const s = setz(L.t, x, z, L.rot, { s: L.s, r: .3 }); Z.lampen.push({ x, y: s.y, z, rot: L.rot, s: L.s, t: L.t }); } yield;
+    for (const p of orte) if (p.k === 'lamp') { const L = this.lampe(p); let [x, z] = this.ausBach(p.x, p.z); const c = w.collideCircle(x, z, .22, w.height(x, z) + .3, 2, .2); if (c.hit) { if (Math.hypot(c.x - x, c.z - z) > 1.4) continue; x = c.x; z = c.z; } if (this._xnah(x, z, .25)) continue; const s = setz(L.t, x, z, L.rot, { s: L.s, r: .3 }); Z.lampen.push({ x, y: s.y, z, rot: L.rot, s: L.s, t: L.t }); } yield;
     for (const p of orte) if (p.k === 'bus_stop') { this._halt(p, Z); yield; }
     for (const p of orte) { const f = this['_' + p.k]; if (f && p.k !== 'halt' && p.k !== 'bach' && p.k !== 'bus_stop' && p.k !== 'lamp') { const r = f.call(this, p, Z); if (r?.next) yield* r; yield; } } for (const p of orte) if (p.k[0] === '_') { const r = this[p.k + 'platz'](p, Z); if (r?.next) yield* r; yield; }
     if (Math.abs(Z.x + 8) < 96 && Math.abs(Z.z) < 96) { yield* this._markt(Z); }
@@ -89,7 +93,7 @@ export class Planer {
   _info(p) { if (!['board', 'map', undefined].includes(p.t)) return; const q = this.such(p.x, p.z, .7, 3); if (q) this.setz('infotafel', q.x, q.z, p.r ?? 0, { r: .8 }); }
   _halt(p, Z) { // am Fahrbahnrand: Mast vorn, Wartehaus hinten
     const e = this.w.roads.nearest(p.x, p.z, 22, (q) => q.c <= 4 || q.c === 6); if (!e) return; let dx = p.x - e.x, dz = p.z - e.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d; const rot = Math.atan2(dx, dz), hw = e.edge.w / 2, tx = -dz, tz = dx, at = (u, o) => [e.x + dx * o + tx * u, e.z + dz * o + tz * u];
-    let [x, z] = at(2.9, hw + .55); if (!this.wenn('hmast', x, z, rot, .2, { weg: 1, rand: 0, dicht: 1 })) { [x, z] = at(-2.9, hw + .55); this.wenn('hmast', x, z, rot, .2, { weg: 1, rand: 0, dicht: 1 }); }
+    for (const [u, dicht] of [[2.9], [-2.9], [4.2], [2.9, 1], [-2.9, 1]]) { const [x, z] = at(u, hw + .55); if (this.wenn('hmast', x, z, rot, .2, { weg: 1, rand: 0, dicht })) break; }
     if (altstadt(p.x, p.z)) return; for (const o of [hw + 2.6, hw + 3.4, hw + 2.0]) { const q = [-1.5, 0, 1.5].map((u) => at(u, o)); if (q.every(([a, b]) => this.frei(a, b, .85, { weg: 1 }))) { const [a, b] = at(0, o); this.setz('wartehaus', a, b, rot, { r: 2.3 }); Z.sitze.push({ x: a - dx * .02 - tx * .3, y: this.boden(a, b), z: b - dz * .02 - tz * .3, r: rot, halt: p.n, wz: 1 }); const [m, n] = at(-2.9, o); this.wenn('eimerPfahl', m, n, rot, .25, { weg: 1 }); return; } }
     const [a, b] = at(-.4, hw + 2.0); if (this.wenn('bank', a, b, rot, .8, { weg: 1 })) Z.sitze.push({ x: a, y: this.boden(a, b), z: b, r: rot });
   }

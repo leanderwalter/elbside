@@ -49,7 +49,7 @@ if (q.has('auto') || !ctx.menu?.open) { // Teststart ohne Menü: ?auto&x=&z=&h=&
 let last = performance.now(), warned = new Map();
 function call(s, fn, dt) { try { s[fn](dt, ctx); } catch (e) { const n = (warned.get(s.id) ?? 0) + 1; warned.set(s.id, n); if (n < 4) console.error(`[system] ${s.id}.${fn}`, e); if (n === 300) { console.error(`[system] ${s.id} abgeschaltet`); s[fn] = () => {}; } } }
 function frame(now) {
-  requestAnimationFrame(frame); const real = Math.min(.1, (now - last) / 1000); last = now; ctx.input.update();
+  requestAnimationFrame(frame); const real = Math.min(.1, Math.max(0, now - last) / 1000); last = now; ctx.input.update();
   const dt = ctx.paused ? 0 : Math.min(.05, real) * ctx.time.scale; ctx.time.dt = dt; ctx.time.now += dt; ctx.time.real = real; ctx.time.frame++;
   for (const s of ctx.systems) { if (dt && s.update) call(s, 'update', dt); if (s.frame) call(s, 'frame', real); }
   for (const s of ctx.systems) if (s.late) call(s, 'late', dt); // Kamera, Himmel: nach allen Bewegungen

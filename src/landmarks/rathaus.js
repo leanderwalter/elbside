@@ -32,7 +32,7 @@ function zwerch(b, m, h = 3.4) {
 }
 /** Dach und Wangen hinter einem Zwerchgiebel: Rahmen der Front, z negativ ins Haus */
 function zwerchdach(b, m, h, ausgleich) {
-  const g = (y) => -(y - TR) / 1.422, e = 17.08, f = 22.05; for (const s of [-1, 1]) { const aus = ausgleich && s === ausgleich, x = m + s * (h - .12), o = m + s * (h + (aus ? -.42 : .18)), A = [o, e - .22, -.3], B = [o, e - .22, g(e - .22)], C = [m, f, g(f)], D = [m, f, -.3]; b.viereck('dach', ...(s > 0 ? [A, B, C, D] : [D, C, B, A])); if (aus) continue; b.viereck(WE, ...(s > 0 ? [[x, TR - .3, -.2], [x, TR - .3, g(TR - .3)], [x, e, g(e)], [x, e, -.2]] : [[x, TR - .3, g(TR - .3)], [x, TR - .3, -.2], [x, e, -.2], [x, e, g(e)]])); b.rohr(DU, [o + s * .06, e - .26, -.3], [o + s * .06, e - .26, g(e) + .1], .07, .07, 5); }
+  const g = (y) => -(y - TR) / 1.422, e = 17.08, f = 22.05; for (const s of [-1, 1]) { const aus = ausgleich && s === ausgleich, x = m + s * (h - .12), o = m + s * (h + (aus ? -.42 : .18)), A = [o, e - .22, -.3], B = [o, e - .22, g(e - .22)], C = [m, f, g(f)], D = [m, f, -.3]; b.viereck('dach', ...(s > 0 ? [A, B, C, D] : [D, C, B, A])); if (aus) continue; b.viereck(WE, ...(s > 0 ? [[x, TR - .3, -.2], [x, TR - .3, g(TR - .3)], [x, e, g(e)], [x, e, -.2]] : [[x, TR - .3, g(TR - .3)], [x, TR - .3, -.2], [x, e, -.2], [x, e, g(e)]])); b.rohr('matt#8f8d88', [o + s * .06, e - .26, -.3], [o + s * .06, e - .26, g(e) - .05], .05, .05, 5); }
   b.rohr('dach', [m, f + .01, -.3], [m, f + .01, g(f)], .12, .12, 5);
 }
 /** Gaube: klein oder breit, mit Schleppdach */

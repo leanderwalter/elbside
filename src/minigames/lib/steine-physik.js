@@ -13,9 +13,9 @@ export const STEINE = [
 export class Flug {
   /** wasser(x,z,t,out) -> {h, sx, sz} (Höhe über Spiegel, Steigung) ; koerper(flug, dt) prüft Hindernisse und darf eingreifen */
   constructor(st, o, wasser, koerper = null) {
-    this.st = st; this.w = wasser; this.k = koerper; this.x = o.x; this.y = o.y; this.z = o.z; this.x0 = o.x; this.z0 = o.z; const v = o.v, c = Math.cos(o.hoch), h = o.h; this.vx = -Math.sin(h) * v * c; this.vz = -Math.cos(h) * v * c; this.vy = Math.sin(o.hoch) * v; this.alpha = o.alpha ?? 19 * GRAD; this.beta = 0; this.drall = clamp(o.drall, 0, 1); this.sinn = o.sinn ?? 1; this.hopser = 0; this.t = 0; this.aus = null; this.ev = []; this.winkel = 0; this.letzt = 0; this.kette = 0; this.O = { h: 0, sx: 0, sz: 0 }; this.v0 = v; this.stelle = []; this.wind = o.wind ?? 0; this.hopp = -9; this.weitenBonus = 0;
+    this.st = st; this.w = wasser; this.k = koerper; this.x = o.x; this.y = o.y; this.z = o.z; this.x0 = o.x; this.z0 = o.z; const v = o.v, c = Math.cos(o.hoch), h = o.h; this.vx = -Math.sin(h) * v * c; this.vz = -Math.cos(h) * v * c; this.vy = Math.sin(o.hoch) * v; this.alpha = o.alpha ?? 19 * GRAD; this.beta = 0; this.drall = clamp(o.drall, 0, 1); this.sinn = o.sinn ?? 1; this.hopser = 0; this.t = 0; this.aus = null; this.ev = []; this.winkel = 0; this.letzt = 0; this.kette = 0; this.O = { h: 0, sx: 0, sz: 0 }; this.v0 = v; this.stelle = []; this.wind = o.wind ?? 0; this.hopp = -9; this.weit = 0;
   }
-  get v() { return Math.hypot(this.vx, this.vz); } get weite() { return Math.hypot(this.x - this.x0, this.z - this.z0); }
+  get v() { return Math.hypot(this.vx, this.vz); } /** größte Entfernung vom Werfer */ get weite() { return this.weit; }
   /** Zeit bis zum nächsten Aufsetzen, grob */
   get bis() { const h = this.y - this.O.h - this.st.r * .3, d = this.vy * this.vy + 2 * G * Math.max(0, h); return (this.vy + Math.sqrt(d)) / G; }
   /** Zuruf im Takt: true, wenn der Moment passt */
@@ -26,7 +26,7 @@ export class Flug {
     const S = this.st; this.t += h; this.winkel += this.drall * 62 * h * this.sinn; const v = this.v, d = Math.exp(-(.00105 / S.m) * v * h * .5); this.vx *= d; this.vz *= d; this.vy -= G * h * (1 - .1 * S.flach * clamp(v / 16, 0, 1) * Math.cos(this.alpha));
     // Kurve: Seitenneigung aus Drall und Mitlehnen
     this.beta += (lehnen * .75 * S.lenk * (.4 + .6 * this.drall)) * h; this.beta = clamp(this.beta, -.62, .62); const q = this.beta * 3.4 * h, ux = this.vx / (v || 1), uz = this.vz / (v || 1); this.vx += -uz * q * Math.min(1, v / 8); this.vz += ux * q * Math.min(1, v / 8); if (S.wind) this.vx += this.wind * h * .5;
-    this.x += this.vx * h; this.y += this.vy * h; this.z += this.vz * h; if (this.k?.(this, h)) return; const O = this.w(this.x, this.z, this.t, this.O), tief = O.h + S.r * Math.sin(clamp(this.alpha, 0, 1)) * .5; if (this.y <= tief && this.t - this.letzt > .012) this.#kontakt(O, tief);
+    this.x += this.vx * h; this.y += this.vy * h; this.z += this.vz * h; this.weit = Math.max(this.weit, Math.hypot(this.x - this.x0, this.z - this.z0)); if (this.k?.(this, h)) return; const O = this.w(this.x, this.z, this.t, this.O), tief = O.h + S.r * Math.sin(clamp(this.alpha, 0, 1)) * .5; if (this.y <= tief && this.t - this.letzt > .012) this.#kontakt(O, tief);
   }
   #kontakt(O, tief) {
     const S = this.st, stur = 1 - (S.stur ?? 0), sx = O.sx * stur, sz = O.sz * stur, l = Math.hypot(sx, 1, sz), nx = -sx / l, ny = 1 / l, nz = -sz / l; let vn = this.vx * nx + this.vy * ny + this.vz * nz; if (vn >= 0) { if (this.y < tief) this.y = tief; return; }

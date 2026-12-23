@@ -38,6 +38,12 @@ export function baueDackel() {
 }
 
 /** Spielmannsmusik als Schleife: Flöte, Bordun, Trommel. Tempo folgt TANZ.bpm */
+/** Winzige Knochengewichte auf den stärksten Knochen legen: Der Mengenshader lässt sie weg, und fern vom Weltursprung werden aus den fehlenden Prozenten meterlange Zacken am Rock */
+export function glaette(menge) {
+  for (const v of menge?.v ?? []) { const w = v.g?.attributes?.skinWeight; if (!w || w.itemSize !== 4) continue; const a = w.array, voll = a instanceof Float32Array ? 1 : a instanceof Uint16Array ? 65535 : 255, eps = voll * .012;
+    for (let i = 0; i < a.length; i += 4) { let k = 0, r = voll; for (let j = 1; j < 4; j++) if (a[i + j] > a[i + k]) k = j; for (let j = 0; j < 4; j++) if (j !== k) { if (a[i + j] <= eps) a[i + j] = 0; r -= a[i + j]; } a[i + k] = r; } w.needsUpdate = true; }
+}
+
 export const TANZ = {
   bpm: 104,
   klang(ac, out) {
@@ -50,7 +56,9 @@ export const TANZ = {
 };
 
 export const CSS = `
+.els-marke{display:none!important}
 .hz-tags,.hz-pop{position:absolute;inset:0;font:700 var(--ui,16px)/1.15 var(--schrift-text,system-ui,sans-serif)}
+.hz-tags{transition:opacity .25s}
 .hz-tag{position:absolute;left:0;top:0;display:flex;align-items:center;gap:.4em;padding:.2em .7em .32em .25em;border-radius:.35em;background:rgb(12 34 33/.88);color:var(--papier,#f3ead6);white-space:nowrap;font-size:.88em;box-shadow:0 0 0 .1em rgb(243 234 214/.35),0 .2em .6em rgb(0 0 0/.35);overflow:hidden}
 .hz-tag em{font:900 1.35em/1 var(--schrift-plakat,sans-serif);font-style:normal;background:#e8a53a;color:#14110f;padding:.14em .42em;border-radius:.25em}
 .hz-tag i{position:absolute;left:0;bottom:0;height:.2em;width:100%;transform-origin:left;transform:scaleX(var(--r));background:#8fd08a}.hz-tag.braut{box-shadow:0 0 0 .13em #d9a441,0 .2em .6em rgb(0 0 0/.35)}.hz-tag.eilt i{background:#ff6a55}.hz-tag.eilt{animation:hz-puls .4s infinite alternate}@keyframes hz-puls{to{box-shadow:0 0 0 .22em #ff6a55}}

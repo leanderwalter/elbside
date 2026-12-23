@@ -6,14 +6,14 @@ import { DAUER, KETTE_MAX, WEIT, ADRESSEN, WARE, HUNDE, PASSANTEN, SPRUECHE } fr
 
 const { PI, sin, cos, abs, min, max, hypot, atan2, sqrt, exp, round, floor, random } = Math, klemm = (v, a, b) => v < a ? a : v > b ? b : v, dreh = (a) => atan2(sin(a), cos(a)), aus = (l) => l[random() * l.length | 0], zuf = (a, b) => a + random() * (b - a), zu = (r, dt) => 1 - exp(-r * dt);
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), V2 = new THREE.Vector3(), S = new THREE.Vector3(), O = new THREE.Vector3(), D = new THREE.Vector3(), C = new THREE.Color(), NULL = new THREE.Matrix4().makeScale(0, 0, 0), Y = new THREE.Vector3(0, 1, 0);
-const START = { x: 18.3, z: 14, h: -PI / 2 }, STUFE = .17, MAXP = 40;
+const START = { x: 18.3, z: 14, h: -1.95 }, STUFE = .17, MAXP = 40;
 const ton = (g, n, vol = 1, rate = 1, pos) => g.sound(n, { vol, rate, ...(pos ? { pos } : {}) });
 
 export default {
   id: 'paketbote', cat: 'strasse', name: { de: 'Wurf frei Haus' }, desc: { de: 'Zwölf Pakete, 150 Sekunden, eine Altstadt. Käthes Kurier klingelt nicht, er wirft. Welche Tour du fährst, ist dir überlassen. Das Huhn hat Vorschläge.' },
   how: [{ keys: 'WASD', de: 'Treten, lenken, bremsen' }, { keys: 'Maus / X', de: 'Halten: Zeitlupe, der Bogen wächst. Loslassen: Wurf' }, { keys: 'Shift', de: 'Volle Pulle. Auf Kopfstein hüpft die Ladung' }, { keys: 'Leertaste', de: 'Klingeln, dann springen die Leute' }],
   place: { x: START.x, z: START.z, heading: START.h }, radius: 3, hour: 16.2, weather: 'clear',
-  score: { unit: { de: 'Punkte' }, better: 'high', medals: [1400, 2300, 2900] },
+  score: { unit: { de: 'Punkte' }, better: 'high', medals: [1550, 2600, 3300] },
 
   async load(g) {
     const s = g.s, { ctx, world } = g, eins = new THREE.InstancedMesh(paketGeo(), MATT(), MAXP); s.g = g; s.tex = []; s.mats = [];
@@ -58,10 +58,10 @@ export default {
     s.bolle = g.person({ outfit: 'polizei', seed: 66 }); const bx = 276.5, bz = 58.5; s.bolle.object3d.position.set(bx, world.height(bx, bz), bz); s.bolle.object3d.rotation.y = -1.2; s.bolle.play('lean');
     const w = s.wagen = { ...baueWagen(), i: 0, d: 0, warte: 6, v: 0, x: 0, z: 0, h: 0, hup: 0 }; g.add(w.g); s.tex.push(...w.texturen); s.mats.push(...w.mats); w.weg = (world.roads.route(324, -78, 345, 83, 'car') ?? []).slice(1, -1).filter((p, i, a) => !i || hypot(p.x - a[i - 1].x, p.z - a[i - 1].z) > .3); w.g.visible = false;
 
-    Object.assign(s, { zeit: 0, ziel: null, zielen: false, bereit: 0, r: 0, rd: 1, wackel: 0, kette: 0, ketteT: 0, ketteMax: KETTE_MAX, mal: 1, beste: 0, blick: START.h, nick: 0, frei: 0, tempo: 1, fov: 64, dist: 6, belag: 1, tB: 0, tZ: 0, falsch: 0, bussT: 0, kx: 0, kv: 0, spur: 0, exT: 28, gack: 3, letzte: 11, arm: 0, armS: 1, wurfT: 9, fertigT: 0, stat: { treffer: 0, weit: 0, volltreffer: 0, umgefahren: 0, daneben: 0 }, kam: new THREE.Vector3(), ruck: 0 });
+    Object.assign(s, { zeit: 0, ziel: null, zielen: false, bereit: 0, r: 0, rd: 1, wackel: 0, kette: 0, ketteT: 0, ketteMax: KETTE_MAX, mal: 1, beste: 0, blick: START.h, nick: 0, frei: 0, tempo: 1, fov: 64, dist: 6, belag: 1, tB: 0, tZ: 0, falsch: 0, bussT: 0, kx: 0, kv: 0, spur: 0, exT: 28, gack: 3, letzte: 11, arm: 0, armS: 1, wurfT: 9, fertigT: 0, stat: { treffer: 0, weit: 0, volltreffer: 0, umgefahren: 0, daneben: 0 }, ruck: 0 });
     s.hud = new Hud(g, s.adr); await s.hud.grundkarte(); s.hud.symbole(); s.altFov = ctx.camera.fov; ctx.player.setVisible(false); s.dichte = [ctx.peds?.faktor ?? 1, ctx.traffic?.density ?? 1]; ctx.peds?.setDensity?.(0); ctx.traffic?.setDensity?.(0);
     ctx.audio.register?.('pb_gack', gackKlang, { ref: 7, max: 60 }); s.lauf = g.loop('rollen_kopf', { vol: 0 }); s.wind = g.loop('fahrtwind', { vol: 0 });
-    s.kam.set(START.x - 6, r.y + 3, START.z); zeige(g, 0); g.camera((c, dt) => kamera(g, c, g.running ? min(.05, ctx.time.real || dt) : dt || .016)); fracht(g, 0); lichter(g);
+    zeige(g, 0); g.camera((c, dt) => kamera(g, c, g.running ? min(.05, ctx.time.real || dt) : dt || .016)); fracht(g, 0); lichter(g);
   },
 
   start(g) {
@@ -91,22 +91,24 @@ function reite(p) {
 
 // ---------------------------------------------------------------- Fahren
 function fahre(g, dt, I) {
-  const s = g.s, r = s.rad, { world } = g, tritt = s.fertigT ? 0 : I.axis('y'), lenk = s.fertigT ? 0 : I.axis('x'), voll = (I.down('sprint') || I.down('talk')) && tritt > 0, kugelAn = s.pakete.some((p) => p.art === 'kugel' && p.ort === 'kiste');
+  const s = g.s, r = s.rad, { world } = g, rueck = (s.rueck = (s.rueck ?? 0) - dt) > 0, tritt = s.fertigT || rueck ? 0 : I.axis('y'), lenk = s.fertigT ? 0 : I.axis('x'), voll = (I.down('sprint') || I.down('talk')) && tritt > 0, kugelAn = s.pakete.some((p) => p.art === 'kugel' && p.ort === 'kiste');
   if ((s.tB -= dt) <= 0) { s.tB = .12; const b = world.surface(r.x, r.z); s.belagName = b; s.belag = b === 'asphalt' || b === 'paving' ? 0 : b === 'cobble' ? 1 : .7; s.weich = ['grass', 'garden', 'park', 'meadow'].includes(b); }
   const vmax = (voll ? 13.2 : 9.2) * (kugelAn ? .94 : 1) * (s.weich ? .7 : 1) * (r.hund > 0 ? .5 : 1);
   if (tritt > 0) r.v += r.v < vmax ? (voll ? 7.5 : 6) * tritt * (1.05 - r.v / vmax * .75) * dt : -min(r.v - vmax, 4.5 * dt); else if (tritt < 0) r.v = r.v > .2 ? max(0, r.v - 12 * dt) : max(-2.4, r.v - 5 * dt); else r.v -= klemm(r.v, -1.2 * dt, 1.2 * dt);
-  r.st += (lenk - r.st) * zu(11, dt); const a = abs(r.v), rate = a < 3 ? 1.5 + a * .28 : 2.35 - (a - 3) * .098; let w = -r.st * rate * (a < .15 && !tritt ? 0 : 1) * (r.v < -.1 ? -1 : 1);
+  r.st += (lenk - r.st) * zu(11, dt); const a = abs(r.v), rate = a < 3 ? 1.5 + a * .28 : 2.35 - (a - 3) * .098; let w = -r.st * rate * (a < .15 && !tritt ? 0 : 1) * (r.v < -.1 && !rueck ? -1 : 1);
   // Bowlingkugel: rollt nach außen und zieht dorthin
   if (kugelAn) { s.kv += (w * r.v * .55 - s.kx * 2.4 + sin(g.time * 7.3) * s.belag * a * .12) * dt; s.kv *= exp(-.9 * dt); s.kx += s.kv * dt; if (abs(s.kx) > 1) { s.kx = Math.sign(s.kx); if (abs(s.kv) > .7) { ton(g, 'thud', .5, .8); s.wackel += .025 * abs(s.kv); g.ctx.cam.shake?.(.1); } s.kv *= -.3; } w -= s.kx * .5 * min(1, a / 7); }
-  r.w = w; r.h = dreh(r.h + w * dt); r.x -= sin(r.h) * r.v * dt; r.z -= cos(r.h) * r.v * dt;
+  r.w = w; r.h = dreh(r.h + w * dt); const x0 = r.x, z0 = r.z; let wand = false; r.x -= sin(r.h) * r.v * dt; r.z -= cos(r.h) * r.v * dt;
   // Wände: vorn, Mitte, hinten
-  for (const [off, R] of [[1.25, .36], [.2, .4], [-.85, .36]]) {
-    const fx = -sin(r.h), fz = -cos(r.h), px = r.x + fx * off, pz = r.z + fz * off, c = world.collideCircle(px, pz, R, r.y + .1, 1.2, .4); if (!c.hit) continue; const dx = c.x - px, dz = c.z - pz, q = (dx * cos(r.h) - dz * sin(r.h)); r.x += dx; r.z += dz; if (off !== .2) r.h = dreh(r.h - klemm(q / off, -.25, .25)); if (off > 1 && r.v > .5) { const k = -fx * c.nz + fz * c.nx < 0 ? -1 : 1, th = atan2(k * c.nz, -k * c.nx), ab = dreh(th - r.h); r.h = dreh(r.h + ab * zu(abs(ab) < 1.25 ? 7 : 2.5, dt)); }
-    const an = -(fx * c.nx + fz * c.nz) * r.v; if (an > .4) { r.v *= 1 - .8 * min(1, an / max(.5, abs(r.v))); if (r.stoss <= 0 && an > 2.2) { r.stoss = .45; rums(g, an); } }
+  for (const [off, R] of [[1.2, .34], [.2, .38], [-.65, .34]]) {
+    const fx = -sin(r.h), fz = -cos(r.h), px = r.x + fx * off, pz = r.z + fz * off, c = world.collideCircle(px, pz, R, r.y + .1, 1.2, .4); if (!c.hit) continue; wand = true; const dx = c.x - px, dz = c.z - pz, q = (dx * cos(r.h) - dz * sin(r.h)); r.x += dx; r.z += dz; if (off !== .2) r.h = dreh(r.h - klemm(q / off, -.25, .25)); if (off > 1 && r.v > .5) { const k = -fx * c.nz + fz * c.nx < 0 ? -1 : 1, th = atan2(k * c.nz, -k * c.nx); let ab = dreh(th - r.h); if (abs(r.st) > .2 && ab * r.st > 0) { const um = dreh(ab + PI); ab = abs(um) < 2 ? um : abs(ab) < .6 ? ab : 0; } /* nie gegen den Lenker arbeiten */ r.h = dreh(r.h + ab * zu(abs(ab) < 1.25 ? 7 : 2.5, dt)); }
+    const an = -(fx * c.nx + fz * c.nz) * r.v; if (r.stoss <= 0 && an > 2.2) { r.v *= 1 - .8 * min(1, an / abs(r.v)); r.stoss = .45; rums(g, an); }
   }
+  // An der Wand zählt, was wirklich vorangeht. Wer festsitzt, rollt von selbst ein Stück zurück und dreht dabei dorthin, wohin gelenkt wird
+  if (wand && dt > 0) { const vor = -((r.x - x0) * sin(r.h) + (r.z - z0) * cos(r.h)) / dt; if (r.v > 0 && vor < r.v) r.v += (max(0, vor) - r.v) * zu(4, dt); s.fest = tritt > 0 && hypot(r.x - x0, r.z - z0) / dt < .7 ? (s.fest ?? 0) + dt : 0; if (s.fest > .6) { s.fest = 0; s.rueck = .42; r.v = -3.4; ton(g, 'bump', .4); } } else s.fest = 0;
   r.stoss -= dt; r.hund -= dt; const y = world.ground(r.x, r.z, r.y + .5, .5).y; r.y += (y - r.y) * zu(15, dt); const f = world.height(r.x - sin(r.h), r.z - cos(r.h)), b = world.height(r.x + sin(r.h), r.z + cos(r.h)); r.nick += (klemm(atan2(f - b, 2), -.3, .3) - r.nick) * zu(8, dt); r.neig += (klemm(w * r.v * .038, -.42, .42) - r.neig) * zu(9, dt); r.ph += r.v * dt;
   // Ladung: Kopfstein und Tempo schütteln
-  const grenze = 9.8, raus = s.belag * max(0, a - grenze) / 3.4; s.wackel += (raus > 0 ? raus * .27 * (1 + abs(r.st) * .3) : -(s.belag ? .15 : .3)) * dt; s.wackel = max(0, s.wackel); if (s.belag && s.wackel > .06 && (s.rassel = (s.rassel ?? 0) - dt * a) < 0) { s.rassel = zuf(1.1, 2.6); ton(g, 'wood', .05 + s.wackel * .3, zuf(.8, 1.5)); }
+  const grenze = 9.8, raus = s.belag * max(0, a - grenze) / 3.4; s.wackel += (raus > 0 ? raus * .27 * (1 + abs(r.st) * .3) : -(s.belag ? .15 : .3)) * dt; s.wackel = max(0, s.wackel); if (s.belag && s.wackel > .06 && (s.rassel = (s.rassel ?? 0) - dt * a) < 0) { s.rassel = zuf(2.2, 5); ton(g, 'wood', .05 + s.wackel * .3, zuf(.8, 1.5)); }
   if (s.wackel >= 1) verliere(g);
   // Reifen auf Kopfstein, Fahrtwind, Bremse
   s.lauf?.setVolume?.(klemm(a / 11, 0, 1) * (s.belag ? .75 : .22)); s.lauf?.setRate?.(.6 + a * .05); s.wind?.setVolume?.(klemm((a - 6) / 7, 0, 1) * .7);
@@ -126,9 +128,9 @@ function raus(g, p) { p.ort = 'luft'; p.t = 0; p.rx = p.rz = 0; }
 // ---------------------------------------------------------------- Zielen und Werfen
 const hand = (s, out) => { const r = s.rad, sd = s.armS * .42; return out.set(r.x + cos(r.h) * sd + sin(r.h) * SITZ * .7, r.y + 1.78, r.z - sin(r.h) * sd + cos(r.h) * SITZ * .7); };
 function bahn(z, art, d) { const h = art === 'huhn', gr = h ? 5.2 : 11; let T = z?.balkon ? 1.02 + d * .014 : .3 + d * .029; if (h) T *= 1.35; if (art === 'kugel') T = .34 + d * .045; return { T, gr }; }
-/** Grün heißt Treffer: dr = Weite minus Ziel, q = seitlich, beides in m. Balkon: übers Geländer; Tinte darf die Wand nicht berühren */
+/** Grün heißt Treffer. L = Landepunkt, u längs der Wand, n von der Wand weg. Balkon: übers Geländer; Tinte darf die Wand nicht berühren */
 const UEBER = .95;
-function gruen(z, dr, q) { const t = z.art === 'tinte'; if (z.balkon) return dr > -.55 && dr < (t ? .42 : .95) && abs(q) < 1.15; return dr < (t ? .42 : 9) && hypot(dr, q) < (z.art === 'kugel' ? 1.35 : 1.08); }
+function gruen(z, L) { const x = L.x - z.mx, q = L.z - z.mz, u = x * z.tx + q * z.tz, n = x * z.nx + q * z.nz, t = z.art === 'tinte'; if (z.balkon) return n < .46 && n > (t ? -.36 : -.9) && abs(u) < 1.12; return n > (t ? -.42 : -9) && hypot(u, n) < (z.art === 'kugel' ? 1.35 : 1.06); }
 function wirf(g, dt, echt, I) {
   const s = g.s, r = s.rad, { world } = g, sicht = s.blick; s.wurfT += echt; s.bereit -= echt; if (s.fertigT) { s.zielen = false; s.arm = 0; s.ziel = null; return; }
   hand(s, O);
@@ -142,7 +144,7 @@ function wirf(g, dt, echt, I) {
   s.versatz = klemm((s.versatz - I.look.x * .0016 * g.ctx.settings.sens) * exp(-1.1 * echt), -.6, .6); const vorher = s.zone, d = z?.weit ?? 0;
   s.r += s.rd * (z ? 15.5 : 13) * (z && abs(s.r - d) < 1.5 ? .36 : 1) * echt; if (s.r > s.rmax) { s.r = s.rmax; s.rd = -1; } else if (s.r < 3) { s.r = 3; s.rd = 1; }
   const zitter = s.belag * max(0, abs(r.v) - 5) / 8 * .028, ab = s.versatz + (sin(s.zeit * 23) + sin(s.zeit * 14.3)) * zitter, w = (z ? atan2(-(z.mx - O.x), -(z.mz - O.z)) : sicht) + ab, L = V.set(O.x - sin(w) * s.r, 0, O.z - cos(w) * s.r); L.y = z ? z.my + (z.balkon ? UEBER : .12) : world.ground(L.x, L.z, r.y + 2).y + .1;
-  s.zone = !!z && gruen(z, s.r - d, ab * d); if (s.zone && !vorher) ton(g, 'hover', .9, 1.6);
+  s.zone = !!z && gruen(z, L); if (s.zone && !vorher) ton(g, 'hover', .9, 1.6);
   const art = z?.art ?? 'prospekt', { T, gr } = bahn(z, art, s.r), vx = (L.x - O.x) / T, vz = (L.z - O.z) / T, vy = (L.y - O.y) / T + gr * T / 2; s.wurf = { x: O.x, y: O.y, z: O.z, vx, vy, vz, gr, T, art };
   // Bogen zeichnen
   const n = 30; let zuEnde = false; C.set(s.zone ? '#7dff6a' : z ? '#fff3cf' : '#cfe4ff'); for (let i = 0; i < n; i++) { const t = (i + 1) / n * T, x = O.x + vx * t, y = O.y + vy * t - gr * t * t / 2, zz = O.z + vz * t; if (!zuEnde && i > 3 && i < n - 3 && world.collideCircle(x, zz, .08, y - .08, .16, 0).hit) { zuEnde = true; s.block = true; } const k = zuEnde ? 0 : .032 + .055 * (i / n) * (.3 + s.r / 16); s.punkte.setMatrixAt(i, M.makeScale(k, k, k).setPosition(x, y, zz)); s.punkte.setColorAt(i, C); } if (!zuEnde) s.block = false;
@@ -152,7 +154,7 @@ function wirf(g, dt, echt, I) {
 function freieBahn(g, z) { const x = z.mx + z.nx * .4, y = z.balkon ? z.my + 1 : z.my + 1.2, zz = z.mz + z.nz * .4; D.set(x - O.x, y - O.y, zz - O.z); const l = D.length(); D.multiplyScalar(1 / l); return !g.world.raycast(O, D, l - .3, { noTerrain: true }); }
 function los(g, z) {
   const s = g.s, w = s.wurf; s.zielen = false; s.bereit = .28; s.wurfT = 0; let p; if (z) { p = z.paket; z.unterwegs = true; z.versuch++; s.ziel = null; } else { p = { i: s.naechst++ % (MAXP - 12) + 12, art: 'prospekt', gr: [.3, .03, .22], ry: 0 }; s.pakete.push(p); }
-  raus(g, p); p.von = { x: w.x, z: w.z }; p.v0 = abs(s.rad.v); p.dreh = [zuf(-7, 7), zuf(-4, 4), zuf(-7, 7)]; if (p.art === 'kugel') p.dreh = [-8, 0, 0]; p.lx = p.lz = 0; p.getroffen = null;
+  raus(g, p); p.von = { x: w.x, z: w.z }; p.T = w.T; p.v0 = abs(s.rad.v); p.dreh = [zuf(-7, 7), zuf(-4, 4), zuf(-7, 7)]; if (p.art === 'kugel') p.dreh = [-8, 0, 0]; p.lx = p.lz = 0; p.getroffen = null;
   const R = p.art === 'kugel' ? .17 : p.art === 'huhn' ? .2 : p.art === 'prospekt' ? .06 : .14; p.b = g.ball({ x: w.x, y: w.y, z: w.z, vx: w.vx, vy: w.vy, vz: w.vz, g: w.gr, r: R, bounce: p.art === 'kugel' ? .16 : .3, friction: .7, roll: p.art === 'kugel' ? .3 : 3, drag: 0 }); p.b.extra = (b) => pruefe(g, p, b);
   ton(g, 'whoosh', .8, p.art === 'kugel' ? .6 : 1.1); if (p.art === 'huhn') { gack(g, p.b, 1.2); ton(g, 'flap', .8); s.hud.pop(p.b, 'Gaaack!', ''); } for (const h of s.hunde) if (h.art === 'jagt' && hypot(h.x - s.rad.x, h.z - s.rad.z) < 16) { h.art = 'holt'; h.t = 0; h.beute = p; }
 }
@@ -175,7 +177,7 @@ function fluege(g, dt) {
   const s = g.s, r = s.rad; for (let i = s.pakete.length - 1; i >= 0; i--) {
     const p = s.pakete[i], b = p.b; if (p.ort === 'kiste') continue; p.t += dt; if (p.ort === 'da') { if (p.t < 1 && p.art !== 'huhn') { const k = zu(12, dt); p.rx += (round(p.rx / PI) * PI - p.rx) * k; p.rz += (round(p.rz / PI) * PI - p.rz) * k; b.x += (p.gx - b.x) * k; b.z += (p.gz - b.z) * k; b.y += (p.z.my + (p.art === 'kugel' ? .17 : p.gr[1] / 2) - b.y) * k; } continue; }
     if (p.ort === 'heim') { huhnHeim(g, p, dt); continue; }
-    if (p.art === 'huhn' && p.ort === 'luft' && !b.hits) { const q = sin(p.t * 5.2) * 2.6 * dt, n = hypot(b.vx, b.vz) || 1; b.x += -b.vz / n * q; b.z += b.vx / n * q; if (random() < dt * 14) feder(s, b.x, b.y, b.z); }
+    if (p.art === 'huhn' && p.ort === 'luft' && !b.hits) { const q = p.t < p.T ? cos(p.t / p.T * 4 * PI) * 4.4 / p.T * dt : 0, n = hypot(b.vx, b.vz) || 1; /* flattert in Schlangenlinien, kommt aber an */ b.x += -b.vz / n * q; b.z += b.vx / n * q; if (random() < dt * 14) feder(s, b.x, b.y, b.z); }
     const v = hypot(b.vx, b.vy, b.vz), auf = !b.rest && b.step(dt); if (!b.hits || v > 1.5) { p.rx += p.dreh?.[0] * dt || 0; p.rz += p.dreh?.[2] * dt || 0; } else if (p.art !== 'kugel') { p.rx += (round(p.rx / PI) * PI - p.rx) * zu(14, dt); p.rz += (round(p.rz / PI) * PI - p.rz) * zu(14, dt); }
     if (p.ort === 'luft' && auf && v > 1.2) aufprall(g, p, v);
     if (p.ort === 'strasse') { if (p.t > .5 && hypot(b.x - r.x, b.z - r.z) < 1.9) { p.ort = 'kiste'; p.z.lose = null; p.b = null; p.rx = p.rz = 0; ton(g, 'pickup', .9); s.hud.pop({ x: r.x, y: r.y + 2, z: r.z }, 'Wieder da!', 'gut'); } continue; }
@@ -211,10 +213,12 @@ function zustellen(g, p, o) {
   if (o.halb) n *= .5; if (o.voll) { n += 50; teile.push('Volltreffer'); s.stat.volltreffer++; } if (o.bande) { n += 25; teile.push('Über Bande'); } const w = o.weit ?? 0; if (w > 9) { n += min(100, (w - 9) * 6); if (w > 14) teile.push(`${round(w)}-Meter-Wurf`); s.stat.weit = max(s.stat.weit, w); } if (p.v0 > 10.4) { n += 25; teile.push('Vollgas'); } if (z.versuch > 1) n *= .7; if (z.express) { n *= 2; teile.unshift('Express ×2'); s.hud.ruf('Express geschafft!', 'Doppelte Punkte. Käthe ist kurz stolz.', 2000); }
   n = punkte(g, n * s.mal, P, null, 'gross'); if (o.text) teile.unshift(o.text); teile.slice(0, 3).forEach((t, i) => setTimeout(() => g.running && s.hud.pop(P, t, 'gut', i + 1), 130 + i * 170)); z.express = 0;
   ton(g, 'coin', .9, .9 + min(10, s.kette) * .07); ton(g, 'success', .55, 1 + s.kette * .02); s.ruck = .13; s.beben = max(s.beben ?? 0, .12); for (let i = 0; i < (o.voll ? 60 : 34); i++) teil(s, P.x, P.y, P.z, zuf(-2.4, 2.4) + z.nx * 1.4, zuf(2, 6), zuf(-2.4, 2.4) + z.nz * 1.4, aus(['#f2b632', '#c23a2c', '#1c8f86', '#fff3d6', '#5b8fd8']), zuf(.05, .1), zuf(.9, 1.7));
-  z.person?.play(aus(['cheer', 'clap', 'wave']), {}); z.person?.say(aus(z.dank), 3.2); z.person?.face?.('froh', 4); s.hud.besonders();
+  z.person?.play(aus(['cheer', 'clap', 'wave']), {}); danke(g, z); z.person?.face?.('froh', 4); s.hud.besonders();
   if (p.art === 'huhn') setTimeout(() => g.running && s.hud.pop(P, 'Gack. (Danke.)', '', 4), 900);
   if (s.adr.every((q) => q.fertig)) { s.fertigT = 1.6; const rest = floor(g.left ?? 0); s.hud.ruf('Feierabend!', `Alle zwölf zugestellt. ${rest} Sekunden übrig, das macht +${rest * 20}.`, 4000); g.score(rest * 20); ton(g, 'cheer', .8); }
 }
+/** Dank der Kundschaft als Blase im Bild (eine 3D-Blase steckt so nah an der Hauswand halb im Mauerwerk) */
+function danke(g, z) { const p = z.person?.object3d.position, t = aus(z.dank); if (!p) return; const o = { x: p.x, y: p.y + 2.05, z: p.z }; setTimeout(() => { if (!g.running) return; g.s.hud.sag(o, t); z.person.speak?.(1.8); g.ctx.audio.voice?.(z.wer, t, { pos: o, max: 1.8, vol: .8 }); }, 950); } // erst die Punkte, dann der Dank
 function ende(g, alle) {
   const s = g.s, n = s.stat.treffer; g.ctx.time.scale = 1; g.ctx.audio.music(null); s.zielen = false; s.arm = 0; s.lauf?.setVolume?.(0); s.wind?.setVolume?.(0); s.hud.rand.style.opacity = 0; lichter(g); const huhn = s.adr.find((z) => z.sonder === 'huhn'), t = n === 12 ? 'Alle zwölf zugestellt. Käthe sagt: „Nu, geht doch.“' : `${n} von 12 zugestellt${n < 4 ? '. Der Rest lag „beim Nachbarn“' : ''}.`;
   g.finish(g.points ?? 0, { text: { de: `${t} Längste Kette: ${s.beste}. ${huhn.fertig ? 'Das Huhn gibt vier Sterne.' : 'Das Huhn wohnt jetzt bei dir.'}` } });
@@ -249,7 +253,7 @@ function hunde(g, dt) {
     else if (h.art === 'holt') { const b = h.beute?.b; if (!b || h.t > 6) { h.art = 'heim'; h.t = 0; } else { tx = b.x; tz = b.z; const q = hypot(tx - h.x, tz - h.z); ziel = q > .7 ? 10 : 0; if (q < .8 && !h.hatIhn) { h.hatIhn = true; s.hud.pop({ x: h.x, y: h.y + 1, z: h.z }, 'Braver Hund!', 'gut'); ton(g, 'bark', .5, 1.5); } } }
     if (h.art === 'heim') { tx = h.hx; tz = h.hz; h.hatIhn = false; const q = hypot(tx - h.x, tz - h.z); ziel = q > .6 ? 3.2 : 0; if (q < .6 || h.t > 25) { h.art = 'schlaf'; h.wach = false; h.t = -8; } }
     if (h.art !== 'haengt') { h.v += (ziel - h.v) * zu(ziel > h.v ? 4 : 9, dt); if (ziel) { h.h += dreh(atan2(-(tx - h.x), -(tz - h.z)) - h.h) * zu(7, dt); const c = world.collideCircle(h.x - sin(h.h) * h.v * dt, h.z - cos(h.h) * h.v * dt, .3, h.y, .5, .3); h.x = c.x; h.z = c.z; } }
-    if (!h.g.visible) continue; h.y = world.ground(h.x, h.z, h.y + 1).y; const sch = h.art === 'schlaf', gal = klemm(h.v / 7, 0, 1); h.ph += dt * (4 + h.v * 1.7) * (h.v > .3 || h.art === 'haengt' ? 1 : 0); h.g.position.set(h.x, h.y + (sch ? -.17 : abs(sin(h.ph)) * .16 * gal), h.z); h.g.rotation.y = h.h; h.leib.rotation.x = sin(h.ph) * .16 * gal; h.leib.scale.z = 1 + sin(h.ph) * .06 * gal; h.beine[0].rotation.x = sin(h.ph) * .95 * min(1, h.v / 3); h.beine[1].rotation.x = -sin(h.ph) * .95 * min(1, h.v / 3); h.beine[0].visible = h.beine[1].visible = !sch; h.kopf.rotation.x += ((sch ? .55 : h.art === 'auf' ? -.35 : 0) - h.kopf.rotation.x) * .15; h.kopf.position.y = sch ? .33 : .4; h.mund.rotation.x = -.15 - (h.wach ? max(0, sin(g.time * 17)) * .4 : 0); h.schwanz.rotation.set(-.5, sin(g.time * (h.wach ? 19 : 2)) * .6, 0); if (sch && random() < dt * .5 && d < 30) s.hud.pop({ x: h.x, y: h.y + .8, z: h.z }, 'Zzz', '');
+    if (!h.g.visible) continue; h.y = world.ground(h.x, h.z, h.y + 1).y; const sch = h.art === 'schlaf', gal = klemm(h.v / 7, 0, 1); h.ph += dt * (4 + h.v * 1.7) * (h.v > .3 || h.art === 'haengt' ? 1 : 0); h.g.position.set(h.x, h.y + (sch ? -.17 : abs(sin(h.ph)) * .16 * gal), h.z); h.g.rotation.y = h.h; h.leib.rotation.x = sin(h.ph) * .16 * gal; h.leib.scale.z = 1 + sin(h.ph) * .06 * gal; h.beine.forEach((q, i) => { q.rotation.x = sin(h.ph + (i > 1 ? PI * .85 : 0) + (i % 2) * .5) * .95 * min(1, h.v / 3); q.visible = !sch; }); h.kopf.rotation.x += ((sch ? -.3 : h.art === 'auf' ? .35 : 0) - h.kopf.rotation.x) * .15; h.kopf.position.y = sch ? .33 : .4; h.mund.rotation.x = sch ? .12 : -.15 - (h.wach ? max(0, sin(g.time * 17)) * .4 : 0); h.schwanz.rotation.set(-.5, sin(g.time * (h.wach ? 19 : 2)) * .6, 0); if (sch && random() < dt * .5 && d < 30) s.hud.pop({ x: h.x, y: h.y + .8, z: h.z }, 'Zzz', '');
   }
 }
 
@@ -324,7 +328,7 @@ function kamera(g, c, dt) {
   const s = g.s, r = s.rad, { world, input: I, ctx } = g, z = s.ziel, ziel = s.zielen; if (!s.hud) return; const L = I.look ?? { x: 0, y: 0 };
   if (ziel) { const w = z ? atan2(-(z.mx - r.x), -(z.mz - r.z)) + s.versatz * .6 : s.blick; s.blick = dreh(s.blick + dreh(w - s.blick) * zu(7.5, dt)); s.frei = 0; } else { if (abs(L.x) > .5 && g.running) { s.blick -= L.x * .0024 * ctx.settings.sens; s.frei = .9; s.nickM = klemm((s.nickM ?? 0) + L.y * .0018, -.25, .45); } s.frei -= dt; const w = r.h - r.st * .22 * min(1, abs(r.v) / 6) + (r.v < -.6 ? 0 : 0); if (s.frei <= 0) { s.blick = dreh(s.blick + dreh(w - s.blick) * zu(s.wurfT < .5 ? 2.2 : 4.6, dt)); s.nickM = (s.nickM ?? 0) * exp(-2 * dt); } }
   const schnell = klemm((abs(r.v) - 8.5) / 4.5, 0, 1), dist = ziel ? 5.7 : 5.6 + schnell * .8, hoch = ziel ? (z?.balkon ? 2.5 : 3.15) : 2.8 + (s.nickM ?? 0) * 6, seit = ziel ? 1.75 : 0, fx = -sin(s.blick), fz = -cos(s.blick), rx = cos(s.blick), rz = -sin(s.blick); s.kSeit = (s.kSeit ?? 0) + (seit - (s.kSeit ?? 0)) * zu(8, dt); s.kHoch = (s.kHoch ?? hoch) + (hoch - (s.kHoch ?? hoch)) * zu(7, dt); s.kDist = (s.kDist ?? dist) + (dist - (s.kDist ?? dist)) * zu(6, dt);
-  const px = r.x, py = r.y + 1.75, pz = r.z; D.set(-fx * s.kDist + rx * s.kSeit, s.kHoch - 1.75, -fz * s.kDist + rz * s.kSeit); let l = D.length(); D.multiplyScalar(1 / l); O.set(px, py, pz); const h = world.raycast(O, D, l + .35, { noTerrain: true }); let k = h ? max(1.1, h.dist - .4) : l; s.kFrei = s.kFrei == null || k < s.kFrei ? k : s.kFrei + (k - s.kFrei) * zu(4, dt); k = min(l, s.kFrei); c.position.set(px + D.x * k, py + D.y * k + (l - k) * .12, pz + D.z * k); c.position.y = max(c.position.y, world.height(c.position.x, c.position.z) + .5);
-  const zy = ziel && z ? (z.my + .5 - py) * .55 : 0; s.kZy = (s.kZy ?? 0) + (zy - (s.kZy ?? 0)) * zu(7, dt); V2.set(px + fx * 5 + rx * s.kSeit * .6, py + .1 + s.kZy, pz + fz * 5 + rz * s.kSeit * .6);
+  const px = r.x, py = r.y + 1.75, pz = r.z; D.set(-fx * s.kDist + rx * s.kSeit, s.kHoch - 1.75, -fz * s.kDist + rz * s.kSeit); let l = D.length(); D.multiplyScalar(1 / l); O.set(px, py, pz); const h = world.raycast(O, D, l + .35, { noTerrain: true }); let k = h ? max(1.1, h.dist - .4) : l; s.kFrei = s.kFrei == null || k < s.kFrei ? k : s.kFrei + (k - s.kFrei) * zu(4, dt); k = min(l, s.kFrei); c.position.set(px + D.x * k, py + D.y * k + (l - k) * .3, pz + D.z * k); c.position.y = max(c.position.y, world.height(c.position.x, c.position.z) + .5);
+  const zy = ziel && z ? (z.my + .5 - py) * .55 : 0; s.kZy = (s.kZy ?? 0) + (zy - (s.kZy ?? 0)) * zu(7, dt); const eng = klemm(k / l, .2, 1), voraus = 5 * eng; /* Wand im Rücken: höher und steiler, das Rad bleibt im Bild */ V2.set(px + fx * voraus + rx * s.kSeit * .6, py + .1 + s.kZy - (1 - eng) * 1.3, pz + fz * voraus + rz * s.kSeit * .6);
   s.beben = max(0, (s.beben ?? 0) - dt * .9); const b = s.beben + s.belag * schnell * .035 + s.wackel * .02, t = s.zeit ?? 0; if (b > 0) { c.position.x += sin(t * 61) * b * .18; c.position.y += sin(t * 53 + 1) * b * .22; V2.y += sin(t * 47) * b * .14; } c.lookAt(V2); c.rotateZ(r.neig * .16 * (ziel ? 0 : 1)); const fov = ziel ? 48 : 63 + schnell * 10; s.fov += (fov - s.fov) * zu(ziel ? 9 : 5, dt); if (abs(c.fov - s.fov) > .02) { c.fov = s.fov; c.updateProjectionMatrix(); } c.updateMatrixWorld(); s.hud.bild(s, c, dt);
 }

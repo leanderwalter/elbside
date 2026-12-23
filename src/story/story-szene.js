@@ -174,7 +174,8 @@ export class Szene {
   #gespraech(id) {
     const { cam, world, camera } = this.ctx, C = new this.T.Vector3(), L = new this.T.Vector3(), z = new this.T.Vector3(), zl = new this.T.Vector3(), o = new this.T.Vector3(), r = new this.T.Vector3(); let frisch = true, wer = null, t0 = 0, seite = 1;
     const kopf = (w) => { const f = w === 'du' ? null : this.figuren.get(w) ?? this.figuren.get(id), p = f ? f.pos : this.pos; return { x: p.x, z: p.z, y: p.y + (f ? (f.def.height ?? 1.75) * .9 : 1.56) + (f?.sitz || !f && this.player.vehicle ? .35 : 0) }; };
-    const setze = (w) => { const A = kopf(w), B = w === 'du' ? kopf(this.partner ?? id) : kopf('du'), dx = A.x - B.x, dz = A.z - B.z, d = hyp(dx, dz) || 1, ux = dx / d, uz = dz / d; let best = null;
+    const setze = (w) => { const A = kopf(w); let B = w === 'du' ? kopf(this.partner ?? id) : kopf('du'); const weit = hyp(A.x - B.x, A.z - B.z); if (weit > 9) B = { x: A.x + (B.x - A.x) / weit * 2.4, y: A.y, z: A.z + (B.z - A.z) / weit * 2.4 }; // Gegenüber zu fern: nur den Sprecher zeigen
+      const dx = A.x - B.x, dz = A.z - B.z, d = hyp(dx, dz) || 1, ux = dx / d, uz = dz / d; let best = null;
       for (const sd of [seite, -seite]) for (const [b, q, h] of [[1.15, .62, .16], [.2, .95, .1], [-.5, 1.5, .15]]) { const x = B.x - ux * b - uz * q * sd, y = Math.max(B.y, A.y - .3) + h, zz = B.z - uz * b + ux * q * sd; o.set(A.x, A.y, A.z); r.set(x - A.x, y - A.y, zz - A.z); const l = r.length(), t = world.raycast(o, r.divideScalar(l), l + .3), g = t ? t.dist : 99; if (!best || g > best.g + .4) best = { x, y, z: zz, g, l }; if (g > l) break; } // freie Schulter suchen
       if (best.g < best.l) { const k = Math.max(.35, (best.g - .3) / best.l); best.x = A.x + (best.x - A.x) * k; best.y = A.y + (best.y - A.y) * k; best.z = A.z + (best.z - A.z) * k; }
       z.set(best.x, Math.max(best.y, world.height(best.x, best.z) + .5), best.z); zl.set(A.x + ux * .1 - uz * .18 * seite, A.y - .1, A.z + uz * .1 + ux * .18 * seite); };
@@ -188,10 +189,10 @@ export class Szene {
   toast(text, o) { this.ctx.ui.toast(text, o); } banner(a, b, o) { this.ctx.ui.banner(a, b, o); }
   hud(label, value) { this.hudz ??= new Map(); if (label == null) this.hudz.clear(); else if (value == null) this.hudz.delete(label); else this.hudz.set(label, { label, value }); this.ctx.ui.hud('story', this.hudz.size ? [...this.hudz.values()] : null); }
   sound(n, o) { return this.ctx.audio.play(n, o); } loop(n, o) { const h = this.ctx.audio.play(n, { ...o, loop: true }); return { ...h, stop: this.merke(() => h?.stop?.()), setPos: h?.setPos?.bind(h) ?? still, setVolume: h?.setVolume?.bind(h) ?? still }; }
-  marker(id, m) { const k = 'story:' + id; this.ctx.ui.marker(k, m && { color: GOLD, y: this.y(m.x, m.z), ...m }); if (m) this.merke(() => this.ctx.ui.marker(k, null)); }
+  marker(id, m) { const k = 'story:' + id; this.ctx.ui.marker(k, m && { color: GOLD, icon: 'feder', y: this.y(m.x, m.z) + 2.3, ...m }); if (m) this.merke(() => this.ctx.ui.marker(k, null)); }
   /** Marke, die einem Punkt oder einer Figur folgt, dazu Route bei weiten Zielen */
   #marke(id, wo, label, o = {}) {
-    const { ui, map } = this.ctx, k = 'story:' + id; let n = 0, rx = 1e9, rz = 0, weg = false; const setz = () => { const p = P(wo().pos ?? wo()); ui.marker(k, { x: p.x, y: p.y ?? this.y(p.x, p.z), z: p.z, label, color: o.color ?? GOLD, icon: o.icon ?? 'story' }); if (o.route !== false) { const d = this.weit(p); if (d > 70 && hyp(p.x - rx, p.z - rz) > 25) { map.setRoute?.(p.x, p.z, { label }); rx = p.x; rz = p.z; weg = true; } else if (d < 25 && weg) { map.clearRoute?.(); weg = false; rx = 1e9; } } }; setz();
+    const { ui, map } = this.ctx, k = 'story:' + id; let n = 0, rx = 1e9, rz = 0, weg = false; const setz = () => { const p = P(wo().pos ?? wo()); ui.marker(k, { x: p.x, y: (p.y ?? this.y(p.x, p.z)) + 2.3, z: p.z, label, color: o.color ?? GOLD, icon: o.icon ?? 'feder' }); if (o.route !== false) { const d = this.weit(p); if (d > 70 && hyp(p.x - rx, p.z - rz) > 25) { map.setRoute?.(p.x, p.z, { label }); rx = p.x; rz = p.z; weg = true; } else if (d < 25 && weg) { map.clearRoute?.(); weg = false; rx = 1e9; } } }; setz();
     const a = this.tick((dt) => { if ((n += dt) > .2) { n = 0; setz(); } }); return () => { a(); ui.marker(k, null); if (weg) map.clearRoute?.(); };
   }
   /** goldener Ring am Boden */
@@ -233,7 +234,7 @@ export class Szene {
       return [a, o.still ? null : this.wacht(() => L.filter((i) => !i.weg).sort((x, z) => this.weit(x) - this.weit(z))[0], o), () => { for (const it of L) if (!it.weg) { it.schein(); it.o.removeFromParent(); } for (const f of auf) f(); this.hud(t(o.zaehler ?? 'Gefunden'), null); this.sammel = null; }];
     }, o.still ? null : async () => { for (let k = 0; k < n * n && da.length < n; k++) { const it = L[k % n]; if (!it.weg) this.griff(it); } }).then(() => da); p.catch(still); return p;
   }
-  #markeEin(id, p, label) { this.ctx.ui.marker('story:' + id, { x: p.x, y: p.y ?? this.y(p.x, p.z), z: p.z, label, color: GOLD, icon: 'collect' }); }
+  #markeEin(id, p, label) { this.ctx.ui.marker('story:' + id, { x: p.x, y: (p.y ?? this.y(p.x, p.z)) + 1, z: p.z, label, color: GOLD, icon: 'collect' }); }
   /** Fahrzeug hinstellen und auf das Einsteigen warten (warten:false: nur hinstellen). Gibt das Fahrzeug zurück (null, wenn es keine gibt). */
   async vehicle(type, o = {}) {
     this.check(); const v = this.#wagen(type, o, o.key ?? type); if (!v) { this.sys.log?.('kein Fahrzeug ' + type); return null; } if (o.warten === false || this.player.vehicle === v) return v; const name = t(o.label ?? 'Fahrzeug'); this.objective(o.text ?? `Steig ein: ${name}`);
@@ -242,8 +243,8 @@ export class Szene {
   #wagen(type, o, key) {
     const { vehicles, world } = this.ctx; let e = this.fahrzeuge.get(key); if (e && e.v && vehicles.list?.includes && !vehicles.list.includes(e.v)) { this.fahrzeuge.delete(key); e = null; }
     if (e) { if (o.x != null && this.player.vehicle !== e.v) stelleWagen(e.v, o.x, o.z, o.heading, o.y ?? this.y(o.x, o.z) + .3); return e.v; }
-    let v = null; const p = o.x != null ? o : { x: this.pos.x + 3, z: this.pos.z }, w = world.waterLevel(p.x, p.z), q = w != null || o.genau ? p : this.frei(p.x, p.z, 1.2, 10); const da = o.behalten && this.sys.geblieben?.get(key); if (da && da.type === type && vehicles.list?.includes?.(da)) { v = da; if (this.player.vehicle !== v) stelleWagen(v, q.x, q.z, o.heading ?? 0, o.y ?? this.y(q.x, q.z) + .3); } else try { v = vehicles.spawn(type, q.x, q.z, o.heading ?? 0, { temp: true, color: o.color, y: o.y, driver: o.driver }); } catch (x) { console.error('[story] Fahrzeug', type, x); }
-    if (!v) return null; this.fahrzeuge.set(key, { v, type, o }); this.merke(() => { this.fahrzeuge.delete(key); if (o.behalten && this.tot) { (this.sys.geblieben ??= new Map()).set(key, v); return; } if (this.player.vehicle === v) { if (this.tot && !o.abgeben) return; this.player.exit?.(true); } vehicles.remove?.(v); }); return v;
+    let v = null; const p = o.x != null ? o : { x: this.pos.x + 3, z: this.pos.z }, w = world.waterLevel(p.x, p.z), q = w != null || o.genau ? p : this.frei(p.x, p.z, 1.2, 10); const da = o.behalten && this.sys.geblieben?.get(key); if (da && da.type === type && vehicles.list?.includes?.(da)) { v = da; v.temp = true; if (this.player.vehicle !== v) stelleWagen(v, q.x, q.z, o.heading ?? 0, o.y ?? this.y(q.x, q.z) + .3); } else try { v = vehicles.spawn(type, q.x, q.z, o.heading ?? 0, { temp: true, color: o.color, y: o.y, driver: o.driver }); } catch (x) { console.error('[story] Fahrzeug', type, x); }
+    if (!v) return null; this.fahrzeuge.set(key, { v, type, o }); this.merke(() => { this.fahrzeuge.delete(key); if (o.behalten && this.tot) { (this.sys.geblieben ??= new Map()).set(key, v); v.temp = false; return; } if (this.player.vehicle === v) { if (this.tot && !o.abgeben) return; this.player.exit?.(true); } vehicles.remove?.(v); }); return v;
   }
   /** Fahrzeug der Geschichte vorzeitig wegräumen */
   wegWagen(key) { const e = this.fahrzeuge.get(key); this.fahrzeuge.delete(key); if (e?.v) { if (this.player.vehicle === e.v) this.player.exit?.(true); this.ctx.vehicles.remove?.(e.v); } }

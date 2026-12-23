@@ -13,7 +13,7 @@ export default {
   desc: { de: 'Fünf Klötze, fünf Stöcke, zwei Studenten. In der Mitte steht kein König, sondern der Kurfürst. Er fällt zuletzt. Fällt er vorher, bist du raus.' },
   how: [{ keys: 'Maus / ← →', de: 'Zielen' }, { keys: 'Leertaste / Maus links', de: 'Halten: Schwung holen. Loslassen: werfen' }, { keys: 'A D', de: 'An der Linie entlanggehen' }, { keys: 'W S', de: 'Hoher Bogen oder flach' }, { keys: 'Shift', de: 'Beim Loslassen: Überschlag, der Stock kegelt weiter' }, { keys: 'Leertaste', de: 'Wenn die anderen ausholen: dazwischenrufen, einmal je Runde' }],
   place: { x: C.x, z: C.z + HL + 1.8, heading: 0 }, radius: 3, hour: 18.2, weather: 'clear', countdown: false,
-  score: { unit: { de: 'Punkte' }, better: 'high', medals: [60, 170, 230] },
+  score: { unit: { de: 'Punkte' }, better: 'high', medals: [95, 165, 205] },
 
   async load(g) {
     const s = g.s, { THREE, ctx } = g, w = g.world; s.dt = 0; s.bodies = []; s.kubbs = []; s.sticks = []; s.pts = 0; s.round = 1; s.loft = .5; s.px = 0; s.yaw = 0; s.t = 0; s.stats = { throws: 0, hits: 0 };

@@ -86,10 +86,15 @@ varying vec3 vViewPosition; float vegLeaf = 1.;
 struct LambertMaterial { vec3 diffuseColor; float specularStrength; };
 void RE_Direct_Lambert( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight ) {
   float nl = dot( geometryNormal, directLight.direction ), wrap = mix( saturate( nl ), saturate( ( nl + .45 ) / 1.45 ), vegLeaf );
+  #ifdef SMALL
+    const float dk = .45;
+  #else
+    const float dk = 1.;
+  #endif
   float back = saturate( dot( - geometryViewDir, directLight.direction ) ); back *= back; back *= back;
-  vec3 c = material.diffuseColor, thru = c * vec3( 1.25, 1.25, .55 ) * ( back * 1.1 + .22 * saturate( .5 - nl ) ) * vegLeaf;
+  vec3 c = material.diffuseColor, thru = c * vec3( 1.25, 1.25, .55 ) * ( back * 1.1 + .22 * saturate( .5 - nl ) ) * vegLeaf * dk;
   #ifdef VEG_IMP
-    c *= mix( 1., .3 + .7 * smoothstep( -.2, .4, nl ), vegLeaf ); // Selbstschatten der Krone, nah macht das die Schattenkarte
+    float sh = mix( 1., .12 + .88 * smoothstep( -.05, .6, nl ), vegLeaf ); c *= sh; thru *= sh; // Selbstschatten der Krone, nah macht das die Schattenkarte
   #endif
   reflectedLight.directDiffuse += directLight.color * RECIPROCAL_PI * ( c * wrap + thru );
 }
@@ -118,7 +123,7 @@ export function plantMaterial(kind, { fade = [55, 72], a2c = true, side = THREE.
       #ifdef VEG_MID
         if (vIg <= 1. - vVeg.x || vIg > vVeg.y) discard;
       #endif
-      vec4 vTx = texture(uLeaf, vLeaf); vegLeaf = vVeg.w; diffuseColor.a = vegLeaf > .5 ? vegLodA(vLeaf.xy * float(textureSize(uLeaf, 0).x), vTx.a) : 1.; diffuseColor.rgb = vegTint(vTx.rgb, vTint.x, vTint.y, vegLeaf) * vVeg.z;`);
+      vec4 vTx = texture(uLeaf, vLeaf); vegLeaf = vVeg.w; diffuseColor.a = vegLeaf > .5 ? vegLodA(vLeaf.xy * float(textureSize(uLeaf, 0).x), vTx.a) : 1.; diffuseColor.rgb = vegTint(vTx.rgb, vTint.x, vTint.y, ${kind === 'small' ? 'vegLeaf' : `vLeaf.z > ${LAYER.hedge - .5} ? 1. : vegLeaf`}) * vVeg.z;`);
     f = rep(f, '#include <lights_lambert_pars_fragment>', LAMBERT); f = rep(f, '#include <normal_fragment_begin>', NORMAL_F); s.vertexShader = v; s.fragmentShader = f;
   };
   m.customProgramCacheKey = () => 'veg-' + kind + fade.join(); return m;

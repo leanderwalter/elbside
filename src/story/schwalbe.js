@@ -10,7 +10,8 @@
 //   hol(x, z, h, y)          ohne Umstände hinstellen;  fahrtwind, sozius, orte, zubehoer = Teilsysteme
 // Ereignisse: 'schwalbe:ruf' {art}, 'schwalbe:da' {v}, 'schwalbe:mein' {v}, dazu die der Bausteine
 // Die Geschichte braucht nichts zu wissen: 'story:reward' {vehicle: 'moped' | 'schwalbe'} übergibt die Schwalbe des Kapitels, spätere Kapitel fahren automatisch mit Farbe und Anbauten des Spielers.
-import { stellplatz, anlauf, passt } from './schwalbe-platz.js';
+import * as THREE from 'three';
+import { stellplatz, anlauf, passt, merkeHaeuser } from './schwalbe-platz.js';
 import { Fahrtwind } from './schwalbe-fahrtwind.js';
 import { Sozius } from './schwalbe-sozius.js';
 import { Orte } from './schwalbe-orte.js';
@@ -18,6 +19,7 @@ import { Zubehoer, app } from './schwalbe-app.js';
 import { ANIM } from '../life/people-anim.js';
 const { sin, cos, abs, min, max, hypot, sqrt, random } = Math, aus = (l) => l[random() * l.length | 0], klemm = (v, a, b) => max(a, min(b, v));
 
+let STRAHL = null;
 const START = { x: 4.6, z: 27.1, h: -1.774 }, GOLD = 19.1; // Markt, Blick die Collegienstraße hinunter
 const LEER = () => ({ hat: false, farbe: 'himmelblau', km: 0, tuning: 0, x: null, z: null, y: null, h: 0, sitzt: false, rek: {}, mit: {}, orte: {}, fahrten: 0, martin: 0, frei: {}, an: {}, tipps: {} });
 let FARBEN = [['olivgruen', 'Olivgrün', '#5f6638', '#2a2520'], ['billardgruen', 'Billardgrün', '#17694a', '#d8cdb4'], ['tundragrau', 'Tundragrau', '#9da08f', '#6b3a2c'], ['himmelblau', 'Himmelblau', '#4f9fd0', '#d9d6cc'], ['saharabraun', 'Saharabraun', '#b07c48', '#33261d'], ['safrangelb', 'Safrangelb', '#e3a01c', '#222120'], ['bordeaux', 'Bordeaux', '#6d1524', '#d3c3a4'], ['mattschwarz', 'Mattschwarz', '#232427', '#7b4a2b']].map(([id, de, lack, sitz]) => ({ id, name: { de }, lack, sitz }));
@@ -30,6 +32,7 @@ const T = {
   spiel: ['Gerade nicht. Sie wartet draußen.'],
   wasser: ['Schwimmen kann sie nicht. Sie wartet am Ufer.'],
   unten: ['Sie wartet unten. Treppen steigen lehnt sie ab.', 'Unten steht sie schon. Du musst nur noch runter.'],
+  draussen: ['Hier drin wird nicht gefahren. Sie wartet vor der Tür.', 'Sie wartet draußen. Manieren hat sie.'],
   weit: ['Hier kommt sie nicht hin. Sie steht an der nächsten Straße.', 'Zu eng, zu nass oder zu wild. Sie wartet an der nächsten Straße.'],
   hier: ['Steht doch da.', 'Sie blinkt schon.', 'Hinter dir. Oder davor. Jedenfalls da.'],
 };
@@ -48,6 +51,7 @@ export default {
     this.fahrtwind = new Fahrtwind(this); this.sozius = new Sozius(this); this.orte = new Orte(this); this.zubehoer = new Zubehoer(this);
     import('../vehicles/schwalbe-modell.js').then((m) => { if (m.FARBEN?.length) this.farben = FARBEN = m.FARBEN.map((f) => ({ ...f })); }).catch(() => {});
     ctx.audio?.register?.('schwalbe:pfiff', { v: 2, db: -17, ref: 9, max: 160, render: (k, i) => { const h = i ? 1.06 : 1, x = k.osc(.66, (t) => h * (t < .27 ? 1480 + 1050 * (t / .27) ** 1.7 : 1750 + 1250 * Math.sin(min(1, (t - .27) / .3) * 2.1)) + 14 * Math.sin(t * 90)); k.env(x, (t) => t < .24 ? min(1, t / .03) * min(1, (.24 - t) / .03) : t < .29 ? 0 : min(1, (t - .29) / .025) * min(1, (.66 - t) / .12)); k.add(x, k.env(k.bp(k.noise(.66), 2300, 2.5), (t) => (t < .24 || t > .29) ? min(1, (.66 - t) / .1) : 0), 0, .1); return k.fade(x, .01, .04); } });
+    for (const k of ctx.world?.tiles?.values?.() ?? []) k.then?.(merkeHaeuser).catch(() => {}); bus.on('tile:buildings', ({ list }) => merkeHaeuser(list));
     bus.on('ready', () => { ctx.ui?.phone?.register?.(app(this)); });
     bus.on('play', () => { this.spielt = true; const q = ctx.query; if (q.has('auto') || q.has('x') || q.has('game')) return; if (ctx.menu?.modus === 'frei') this.wartet = { t: 0, stand: ctx.save.get('stand') }; });
     bus.on('save:reset', () => { this._ab(); this.st = LEER(); this.cache = {}; });
@@ -89,11 +93,20 @@ export default {
   },
   give(o = {}) {
     const neu = !this.st.hat; this.st.hat = true; this.bekommen = true; if (o.color) this.setColor(o.color); const { player } = this.ctx;
-    if (o.v) this._nimm(o.v); else if (o.x != null) this.hol(o.x, o.z, o.h ?? 0, o.y); else if (!this.mine) { const p = player.vehicle?.pos ?? player.pos, q = stellplatz(this.ctx, { x: p.x, y: p.y, z: p.z, blick: player.heading }) ?? { ...START, y: undefined }; this.hol(q.x, q.z, q.h, q.y); }
+    if (o.v) this._nimm(o.v); else if (o.x != null) this.hol(o.x, o.z, o.h ?? 0, o.y); else if (!this.mine) { const p = player.vehicle?.pos ?? player.pos, q = this._platz({ x: p.x, y: p.y, z: p.z, blick: player.heading }) ?? { ...START, y: undefined }; this.hol(q.x, q.z, q.h, q.y); }
     this._merkeOrt(); this._schreib(); if (neu && !o.still) this.ctx.ui.toast({ de: `Sie gehört dir. ${this._taste('schwalbe')} pfeift sie her.` }, { icon: 'moped', ms: 5000 }); return this.mine;
   },
   _ausGeschichte() { const p = this.ctx.player?.vehicle; if (p?.type === 'schwalbe') return p; const m = this.ctx.story?.szene?.fahrzeuge; for (const k of ['simson', 'schwalbe', 'moped']) { const v = m?.get?.(k)?.v; if (v?.type === 'schwalbe' && !v.removed && !v.driver) return v; } return null; },
   _taste(n) { return this.ctx.t(this.ctx.input.label(n)); },
+
+  /** freie Stelle neben {x, y, z, blick}, nie unter dem Dach eines Wahrzeichens (deren Innenräume stehen nicht in den Stadtdaten) */
+  _platz(o) { const zu = []; for (let i = 0; i < 9; i++) { const q = stellplatz(this.ctx, { ...o, belegt: zu.length ? (X, Z) => zu.some((b) => hypot(b.x - X, b.z - Z) < 2.8) : null }); if (!q || !this._ueberdacht(q)) return q ?? zu[0] ?? null; zu.push(q); } return zu[0]; },
+  _ueberdacht(q) {
+    const { ctx } = this, w = ctx.world, nah = (ctx.landmarks?.list ?? []).filter((e) => e.built && e.object3d && hypot(e.x - q.x, e.z - q.z) < e.radius + 25); if (!nah.length) return false;
+    // ringsum Mauern eines Wahrzeichens (keine gewöhnlichen Häuser): dann ist es ein Innenraum
+    let frei = 0, mauer = 0; const o = { x: q.x, y: q.y + 1.1, z: q.z }; for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 + .05, h = w.raycast(o, { x: cos(a), y: 0, z: sin(a) }, 42, { noTerrain: true }); if (!h) frei++; else if (h.kind !== 'building') mauer++; } if (frei <= 2 && mauer >= 8) return true;
+    const R = STRAHL ??= new THREE.Raycaster(); R.far = 78; R.camera = ctx.camera; R.ray.origin.set(q.x, q.y + 80, q.z); R.ray.direction.set(0, -1, 0); for (const e of nah) try { if (R.intersectObject(e.object3d, true).some((h) => h.point.y > q.y + 1.3)) return true; } catch { /* Modell lässt sich nicht abtasten */ } return false;
+  },
 
   // ---------------------------------------------------------------- Rufen
   call(o = {}) {
@@ -105,11 +118,11 @@ export default {
     if (this.faehrt) { const v = this.mine; if (abs(v.speed) > 2 && !v.liegt) return sag('sitzt'); if (!nochmal) { ui.toast({ de: `Hängt sie fest? Noch einmal ${this._taste('schwalbe')}, dann steht sie auf der Straße.` }, { icon: 'moped' }); return true; } return this._befreie(v); }
     const p = P.pos, v = this.mine, da = v && !v.removed && !v.liegt && !this.auftritt && hypot(v.pos.x - p.x, v.pos.z - p.z) < 7 && abs(v.pos.y - p.y) < 1.6; this._pfeif(); if (this.auftritt) return true;
     if (da && !nochmal) { this._gruss(.55); if (random() < .5) sag('hier'); return true; }
-    const q = stellplatz(ctx, { x: p.x, y: p.y, z: p.z, blick: P.mode === 'swim' ? P.heading : ctx.cam?.yaw ?? P.heading }) ?? (this.gut && { ...this.gut, art: 'strasse', d: 999 }) ?? { ...START, y: w.height(START.x, START.z), art: 'strasse', d: 999 };
-    const weit = hypot(q.x - p.x, q.z - p.z); this.auftritt = { q, t: 0, ph: 'pfiff', weit }; ctx.bus.emit('schwalbe:ruf', { art: q.art }); if (P.mode === 'swim') sag('wasser'); else if (q.art === 'unten') sag('unten'); else if (weit > 45) sag('weit'); return true;
+    const q = this._platz({ x: p.x, y: p.y, z: p.z, blick: P.mode === 'swim' ? P.heading : ctx.cam?.yaw ?? P.heading }) ?? (this.gut && { ...this.gut, art: 'strasse', d: 999 }) ?? { ...START, y: w.height(START.x, START.z), art: 'strasse', d: 999 };
+    const weit = hypot(q.x - p.x, q.z - p.z); this.auftritt = { q, t: 0, ph: 'pfiff', weit }; ctx.bus.emit('schwalbe:ruf', { art: q.art }); if (P.mode === 'swim') sag('wasser'); else if (q.art === 'unten') sag('unten'); else if (q.art === 'draussen') sag('draussen'); else if (weit > 45) sag('weit'); return true;
   },
   _pfeif() { const { player: P, audio } = this.ctx; if (P.mode === 'foot' && !P.vehicle && !(P.vel && hypot(P.vel.x, P.vel.z) > 4.5)) P.anim?.('pfeifen', { once: true }); setTimeout(() => audio?.play?.('schwalbe:pfiff', { pos: P.pos, vol: .8 }), P.mode === 'foot' ? 230 : 0); },
-  _befreie(v) { const p = v.pos, q = stellplatz(this.ctx, { x: p.x, y: p.y, z: p.z, blick: v.heading }) ?? this.gut; if (!q) return false; v.liegt = 0; v.place(q.x, q.z, q.h, q.y); this.ctx.cam?.snap?.(true); this._wolke(v, 5); return true; },
+  _befreie(v) { const p = v.pos, q = this._platz({ x: p.x, y: p.y, z: p.z, blick: v.heading }) ?? this.gut; if (!q) return false; v.liegt = 0; v.place(q.x, q.z, q.h, q.y); this.ctx.cam?.snap?.(true); this._wolke(v, 5); return true; },
   /** zwei kurze Huper, Warnblinken: hier bin ich */
   _gruss(ab = 0) { this.gruss = { t: -ab }; },
   _wolke(v, n = 4) { const f = this.ctx.vehicles?.fx, x = v.pos.x + sin(v.heading) * .8, z = v.pos.z + cos(v.heading) * .8; for (let i = 0; i < n; i++) f?.puff?.({ x: x + random() * .5 - .25, y: v.pos.y + .3, z: z + random() * .5 - .25, vx: random() - .5, vy: .4 + random() * .5, vz: random() - .5, life: .9 + random() * .7, s0: .2, s1: .9 + random() * .7, color: '#c4cdd6', a: .3, drag: 1.4 }); },
@@ -133,11 +146,12 @@ export default {
     for (const t of [0, .2]) if (a <= t && G.t > t) { const h = audio?.play?.('horn_moped', { pos: v.pos, vol: .6, loop: true }); setTimeout(() => h?.stop?.(.04), t ? 210 : 95); }
     if (G.t > 2.2) { if (v.blink === 2) v.blink = null; this.gruss = null; }
   },
-  /** Zeichen im Bild, solange man sie nach dem Rufen sucht */
-  _marke(an) { this.rufMarke = an ? this.ctx.time.now : 0; if (!an && this.zeigt) { this.zeigt = false; this.ctx.ui?.marker?.('schwalbe', null); } },
+  /** Auf der Minikarte immer; im Bild nur, solange man sie nach dem Rufen sucht (max: .5 = im Bild unsichtbar) */
+  _marke(an) { this.rufMarke = an ? this.ctx.time.now : 0; if (!an) this._zeichen(); },
   _zeichen() {
-    const v = this.mine, P = this.ctx.player; if (!this.rufMarke || !v || v.removed) return; const d = hypot(v.pos.x - P.pos.x, v.pos.z - P.pos.z), zu = this.ctx.time.now - this.rufMarke; if (d < 4 && zu > 1.5 || zu > (d > 40 ? 240 : 25)) return this._marke(false);
-    this.zeigt = true; this.ctx.ui.marker('schwalbe', { x: v.pos.x, y: v.pos.y + 1.75, z: v.pos.z, label: d > 14 ? 'Schwalbe' : '', icon: 'moped', color: '#d9a441', edge: d > 14 });
+    const v = this.mine, { ui, player: P, time, minigames } = this.ctx; if (!ui?.marker || !P) return; if (!v || v.removed || P.vehicle === v || minigames?.active) { if (this.zeigt) { this.zeigt = ''; ui.marker('schwalbe', null); } return; }
+    const d = hypot(v.pos.x - P.pos.x, v.pos.z - P.pos.z, v.pos.y - P.pos.y), t = time.now - this.rufMarke; if (this.rufMarke && (d < 4 && t > 1.5 || t > (d > 40 ? 240 : 25))) this.rufMarke = 0; const an = !!this.rufMarke, k = `${an}${d > 14}${v.pos.x.toFixed(1)}${v.pos.z.toFixed(1)}`; if (k === this.zeigt) return; this.zeigt = k;
+    ui.marker('schwalbe', { x: v.pos.x, y: v.pos.y + 1.75, z: v.pos.z, label: an && d > 14 ? 'Schwalbe' : undefined, icon: 'moped', color: '#d9a441', edge: true, max: an ? 0 : .5 });
   },
 
   // ---------------------------------------------------------------- Freie Stadt: man sitzt schon drauf
@@ -146,7 +160,8 @@ export default {
     const p = P.pos, S = W.stand, weiter = S && hypot((P.vehicle?.pos ?? p).x - S.x, (P.vehicle?.pos ?? p).z - S.z) < 1.5; this.st.hat = true; const auf = (v) => { v.schonAn = true; P.pos.set(v.pos.x, v.pos.y, v.pos.z); P.object3d.position.copy(P.pos); P.enter(v); v.starten?.(true); cam && (cam.yaw = v.heading, cam.pitch = .17); cam?.snap?.(true); setTimeout(() => { v.schonAn = false; }, 1500); };
     if (weiter) { const s = this.st; if (s.x != null && s.sitzt && hypot(s.x - S.x, s.z - S.z) < 30) { const v = this.hol(S.x, S.z, S.h, S.y); if (v) auf(v); } else if (s.x != null) this.hol(s.x, s.z, s.h, s.y); else this._daneben(); this._schreib(); return; }
     const leih = P.vehicle; if (leih?.type === 'schwalbe' && leih !== this.mine) { const { x, y, z } = leih.pos, h = leih.heading; P.exit(true, true); ctx.vehicles.remove(leih); const v = this.hol(x, z, h, y); if (v) auf(v); }
-    else if (!leih && hypot(p.x + 2, p.z - 14) < 30) { const q = passt(ctx, START.x, START.z, START.h, ctx.world.height(START.x, START.z) + .3) ? START : stellplatz(ctx, { ...START, y: ctx.world.height(START.x, START.z), blick: START.h }) ?? START; if (menu?.zeit === undefined) sky?.setHour?.(GOLD); const v = this.hol(q.x, q.z, START.h); if (v) { auf(v); this._schwenk(v); } }
+    else if (!leih && hypot(p.x + 2, p.z - 14) < 30) { const q = passt(ctx, START.x, START.z, START.h, ctx.world.height(START.x, START.z) + .3) ? START : this._platz({ ...START, y: ctx.world.height(START.x, START.z), blick: START.h }) ?? START; if (menu?.zeit === undefined) sky?.setHour?.(GOLD); const v = this.hol(q.x, q.z, START.h); if (v) { auf(v); this._schwenk(v); } }
+    else if (leih) { const s = this.st.x != null && this._trocken(this.st) ? this.st : START; this.hol(s.x, s.z, s.h, s.y ?? undefined); } // fährt gerade etwas anderes: sie bleibt, wo sie war
     else this._daneben(); this._merkeOrt(); this._schreib();
   },
   /** einmal um die Maschine herum, von vorn nach hinten; wer Gas gibt, bricht ab */
@@ -158,7 +173,7 @@ export default {
       if (!zu && (e >= 1 || T > .3 && (abs(input.axis('y')) > .2 || abs(input.axis('throttle')) > .2) || this.ctx.player.vehicle !== v)) { zu = true; cam.yaw = v.heading; cam.pitch = .17; cam.override(null, { blend: .7 }); }
     }, { blend: 0 });
   },
-  _daneben() { const P = this.ctx.player, p = P.vehicle?.pos ?? P.pos, q = stellplatz(this.ctx, { x: p.x, y: p.y, z: p.z, blick: P.heading }) ?? this.gut; if (q) this.hol(q.x, q.z, q.h, q.y); },
+  _daneben() { const P = this.ctx.player, p = P.vehicle?.pos ?? P.pos, q = this._platz({ x: p.x, y: p.y, z: p.z, blick: P.heading }) ?? this.gut; if (q) this.hol(q.x, q.z, q.h, q.y); },
 
   // ---------------------------------------------------------------- Hinweise auf der ersten Fahrt, einer nach dem anderen
   tipp(id, text) { const s = this.st.tipps; if (s[id]) return false; s[id] = 1; this.merken(); if (text || TIPPS[id]) this.ctx.ui.toast({ de: text ?? TIPPS[id](this) }, { icon: 'moped', ms: 6200 }); this.tippT = 17; return true; },
@@ -184,7 +199,7 @@ export default {
     if (story?.active) { const e = this._ausGeschichte(); if (e && e !== this.mine) { const m = this.faehrt; if (!m) this._nimm(e); else if (hypot(m.pos.x - e.pos.x, m.pos.z - e.pos.z) < 25) { const { x, y, z } = m.pos, h = m.heading, a = m.vel.clone(); P.exit(true, true); e.place(x, z, h, y); e.schonAn = true; e.vel.copy(a); this._nimm(e); P.enter(e); setTimeout(() => { e.schonAn = false; }, 1500); } return; } }
     const v = this.mine; if (!v || v.removed) { this.mine = null; if (this.auftritt) return; const s = this.st, p = P.vehicle?.pos ?? P.pos; if (s.x == null) this._daneben(); else if (hypot(s.x - p.x, s.z - p.z) > 3 && this._trocken(s)) this.hol(s.x, s.z, s.h, s.y); else this._daneben(); return; }
     if (this.faehrt) { if (v.water < .05 && !v.liegt && !v.luft && abs(v.speed) > 2 && (this.gutT = (this.gutT ?? 0) + 1) % 4 === 0) { const e = w.roads?.nearest(v.pos.x, v.pos.z, 8); if (e && e.dist < e.edge.w / 2) this.gut = { x: v.pos.x, y: v.pos.y, z: v.pos.z, h: v.heading }; } return; }
-    if (this.auftritt || v.driver) return; const weg = v.water > .4 || v.pos.y < w.height(v.pos.x, v.pos.z) - 3; this.nassT = weg ? (this.nassT ?? 0) + 1 : 0; if (this.nassT > 5) { this.nassT = 0; const q = stellplatz(ctx, { x: v.pos.x, y: max(v.pos.y, w.height(v.pos.x, v.pos.z)), z: v.pos.z, blick: v.heading }) ?? this.gut; if (q) this.hol(q.x, q.z, q.h, q.y); }
+    if (this.auftritt || v.driver) return; const weg = v.water > .4 || v.pos.y < w.height(v.pos.x, v.pos.z) - 3; this.nassT = weg ? (this.nassT ?? 0) + 1 : 0; if (this.nassT > 5) { this.nassT = 0; const q = this._platz({ x: v.pos.x, y: max(v.pos.y, w.height(v.pos.x, v.pos.z)), z: v.pos.z, blick: v.heading }) ?? this.gut; if (q) this.hol(q.x, q.z, q.h, q.y); }
   },
   _trocken(s) { const w = this.ctx.world, l = w.waterLevel(s.x, s.z); return l == null || w.ground(s.x, s.z, (s.y ?? 0) + .5).y > l - .1; },
 };

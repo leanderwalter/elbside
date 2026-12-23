@@ -50,7 +50,7 @@ export default {
   id: 'tischtennis', cat: 'sport', name: { de: 'Große Pause' }, desc: { de: 'Tischtennis an der Betonplatte: erst das Duell bis 7, dann Rundlauf mit der halben Schule. Die Pause ist kurz, der Ranzenweg ist lang.' },
   how: [{ keys: 'Leertaste', de: 'Topspin. Schlag, wenn der Ring den Ball berührt' }, { keys: 'E', de: 'Slice: langsam, flach, gemein' }, { keys: 'F', de: 'Schmettern, aber nur bei hohen Bällen (goldener Ring)' }, { keys: 'A / D', de: 'Zielen. Im Rundlauf: D halten und um die Platte rennen' }, { keys: 'Leertaste', de: 'Im Rundlauf unterwegs: über Ranzen springen' }],
   place: { x: +welt(0, 3.4)[0].toFixed(1), z: +welt(0, 3.4)[1].toFixed(1), heading: ORT.h }, radius: 3, hour: 10, weather: 'clear', countdown: true,
-  score: { unit: { de: 'Punkte' }, better: 'high', medals: [1050, 1750, 2200] },
+  score: { unit: { de: 'Punkte' }, better: 'high', medals: [1000, 1700, 2150] },
 
   async load(g) {
     const { THREE, ctx } = g, S = g.s = {}; let y0 = -1e9; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const [x, z] = welt(i * 4.2, j * 5.1); y0 = max(y0, g.world.height(x, z)); }

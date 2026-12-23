@@ -9,7 +9,7 @@ export const DS = 2;
 const hyp = Math.hypot, klemm = (v, a, b) => v < a ? a : v > b ? b : v;
 const PREIS = [1.12, 1, 1, 1, 1, 1.05, 1.6, 1.8, 1.7, 5, 1e9];
 /** Fahrleistung der Richtfahrt (Schwalbe, geübter Fahrer): Anzug m/s², Leistung je kg, Luftwiderstand, Spitze m/s, Querbeschleunigung, Bremse */
-export const RICHT = { a0: 3, pm: 21, cd: .0021, vmax: 21.6, quer: 4.6, brems: 4.2 };
+export const RICHT = { a0: 3, pm: 21, cd: .0021, vmax: 21.6, quer: 4.6, brems: 4.2, weg: 12.5 };
 
 function kanten(e) { let s = 0; const S = [0]; for (let k = 2; k < e.p.length; k += 2) S.push(s += hyp(e.p[k] - e.p[k - 2], e.p[k + 1] - e.p[k - 1])); return S; }
 /** nächster Punkt auf einer erlaubten Kante */
@@ -80,10 +80,13 @@ export function plane(world, def) {
   const weich = (A, k, r = 1) => { for (let it = 0; it < k; it++) { let v = A[0]; for (let i = 1; i < n - 1; i++) { const m = (v + A[i] * (r * 2) + A[i + 1]) / (2 + r * 2); v = A[i]; A[i] = m; } } }; weich(O, 40);
   // Einmündungen sind gepflastert: vor engen Ecken darf die Linie weiter ausholen und innen schneiden
   { const eck = new Float32Array(n); for (let i = 5; i < n - 5; i++) { const ax = X[i] - X[i - 5], az = Z[i] - Z[i - 5], bx = X[i + 5] - X[i], bz = Z[i + 5] - Z[i], w = Math.abs(Math.atan2(ax * bz - az * bx, ax * bx + az * bz)); eck[i] = klemm((w - .6) / .9, 0, 1); } const roh = B.slice(); for (let i = 0; i < n; i++) { let m = 0, b = roh[i]; for (let j = Math.max(0, i - 5); j <= Math.min(n - 1, i + 5); j++) { m = Math.max(m, eck[j]); if (Math.abs(i - j) < 4) b = Math.max(b, roh[j]); } if (m > 0) B[i] = roh[i] + (b - roh[i]) * m + 1.5 * m; } } weich(B, 5);
+  // schmale Stellen (Stege, Zaunlücken): dort bleibt die Linie auf der Wegmitte
+  const schmal = new Uint8Array(n); for (const q of def.eng ?? []) for (let i = 0; i < n; i++) if (hyp(mittelX[i] - q[0], mittelZ[i] - q[1]) < q[2]) { schmal[i] = 1; B[i] = .15; }
+  for (const q of def.weit ?? []) for (let i = 0; i < n; i++) B[i] = Math.max(B[i], q[3] * klemm(1.6 - 1.6 * hyp(mittelX[i] - q[0], mittelZ[i] - q[1]) / q[2], 0, 1));
   const gx = Float64Array.from(X), gz = Float64Array.from(Z); weich(gx, 14); weich(gz, 14);
   for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = gx[b] - gx[a], dz = gz[b] - gz[a], q = hyp(dx, dz) || 1; X[i] = mittelX[i] - dz / q * O[i]; Z[i] = mittelZ[i] + dx / q * O[i]; }
   // Linie glätten; sie darf die Fahrbahn nicht verlassen (Abstand zur Mitte)
-  const zx = Float64Array.from(X), zz = Float64Array.from(Z); for (let it = 0; it < 90; it++) for (let i = 1; i < n - 1; i++) { let x = X[i] + ((X[i - 1] + X[i + 1]) / 2 - X[i]) * .55 + (zx[i] - X[i]) * .012, z = Z[i] + ((Z[i - 1] + Z[i + 1]) / 2 - Z[i]) * .55 + (zz[i] - Z[i]) * .012; const [ax, az] = naechst(mittelX, mittelZ, i, x, z, n), dx = x - ax, dz = z - az, d = hyp(dx, dz), m = Math.max(.9, B[i] + .15); if (d > m) { x = ax + dx / d * m; z = az + dz / d * m; } for (const q of def.meide ?? []) { const ex = x - q[0], ez = z - q[1], e = hyp(ex, ez); if (e < 1.7) { x = q[0] + ex / (e || 1) * 1.7; z = q[1] + ez / (e || 1) * 1.7; } } X[i] = x; Z[i] = z; }
+  const zx = Float64Array.from(X), zz = Float64Array.from(Z); for (let it = 0; it < 90; it++) for (let i = 1; i < n - 1; i++) { let x = X[i] + ((X[i - 1] + X[i + 1]) / 2 - X[i]) * .55 + (zx[i] - X[i]) * .012, z = Z[i] + ((Z[i - 1] + Z[i + 1]) / 2 - Z[i]) * .55 + (zz[i] - Z[i]) * .012; const [ax, az] = naechst(mittelX, mittelZ, i, x, z, n), dx = x - ax, dz = z - az, d = hyp(dx, dz), m = schmal[i] ? .3 : Math.max(.9, B[i] + .15); if (d > m) { x = ax + dx / d * m; z = az + dz / d * m; } for (const q of def.meide ?? []) { const ex = x - q[0], ez = z - q[1], e = hyp(ex, ez), a = q[2] ?? 1.7; if (e < a) { x = q[0] + ex / (e || 1) * a; z = q[1] + ez / (e || 1) * a; } } X[i] = x; Z[i] = z; }
   // neu abtasten (gleicher Abstand)
   const x2 = [X[0]], z2 = [Z[0]], e2 = [E[0]], b2 = [B[0]]; let offen = DS; for (let i = 1; i < n; i++) { let ax = X[i - 1], az = Z[i - 1], q = hyp(X[i] - ax, Z[i] - az); while (q >= offen) { const t = offen / q; ax += (X[i] - ax) * t; az += (Z[i] - az) * t; x2.push(ax); z2.push(az); e2.push(E[i]); b2.push(B[i]); q = hyp(X[i] - ax, Z[i] - az); offen = DS; } offen -= q; }
   n = x2.length; const f = () => new Float32Array(n), S = { id: def.id, def, n, L: (n - 1) * DS, x: Float32Array.from(x2), z: Float32Array.from(z2), y: f(), h: f(), k: f(), b: Float32Array.from(b2), v: f(), t: f(), kante: e2, luecke, wege: stuecke };
@@ -98,6 +101,6 @@ function laenge(e, x, z) { let b = 1e9, r = 0, s = 0; for (let k = 2; k < e.p.le
 /** Richttempo und Richtzeit: Kurven, Bremsweg, Anzug, Steigung */
 export function richt(S, F = RICHT) {
   const { n, k, v, t, y } = S, kk = new Float32Array(n); for (let i = 0; i < n; i++) { let m = 0; for (let j = Math.max(0, i - 1); j <= Math.min(n - 1, i + 1); j++) m = Math.max(m, Math.abs(k[j])); kk[i] = m; } const glatt = (i) => [.97, .86, .93, .78][S.kante?.[i]?.s ?? 0];
-  for (let i = 0; i < n; i++) v[i] = Math.min(F.vmax, Math.sqrt(F.quer * glatt(i) / Math.max(1e-4, kk[i]))); for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * F.brems * DS)); v[0] = 0;
+  for (let i = 0; i < n; i++) v[i] = Math.min(S.kante?.[i]?.c === 9 ? F.weg : F.vmax, Math.sqrt(F.quer * glatt(i) / Math.max(1e-4, kk[i]))); for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * F.brems * DS)); v[0] = 0;
   t[0] = 0; for (let i = 1; i < n; i++) { const u = v[i - 1], st = (y[i] - y[i - 1]) / DS, a = Math.min(F.a0, F.pm / Math.max(1, u)) - F.cd * u * u - .1 - 9.81 * klemm(st, -.15, .15) * .85; v[i] = Math.min(v[i], Math.sqrt(Math.max(1, u * u + 2 * a * DS))); t[i] = t[i - 1] + DS / Math.max(.6, (u + v[i]) / 2); } S.zeitRicht = t[n - 1]; return S;
 }

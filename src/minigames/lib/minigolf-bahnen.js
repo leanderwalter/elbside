@@ -37,7 +37,7 @@ export function thesentuer(k, B) {
     const F = [k.teil(), k.teil()]; F.forEach((g, i) => { const s = i ? 1 : -1; g.kiste(.3, H - .02, .045, -s * .15, .005, 0, '#5d5238', { s: 'glanz' }); for (const y of [.06, .32]) g.kiste(.24, .22, .055, -s * .15, y, 0, '#79693f', { s: 'glanz' }); for (let q = 0; q < 7; q++) g.kiste(.19, .008, .062, -s * .15, .08 + q * .066, 0, '#b89d5c', { s: 'glanz', roh: true }); g.kugel(.016, -s * .27, .3, .035, GOLD, { s: 'glanz', seg: 8 }).kiste(.11, .14, .004, -s * .13, .36, .034, WEISS, { roh: true, rz: s * .07 }); g.g.position.set(s * W, 0, Z); });
     k.bild.push(() => F.forEach((g, i) => { g.g.rotation.y = tuer[i].yaw; }));
   }
-  k.hoch.push({ x: 0, z: Z, r: 1, h: 1.6 });
+  k.hoch.push({ x: 0, z: Z, hx: 1.04, hz: .15, h: 1.4 }, { x: 0, z: Z - .24, hx: 1.04, hz: .28, u: 1.12, h: 1.75 });
   return { name: 'Thesentür', par: 2, tipp: 'Die Tür geht auf und wieder zu. Rechts gibt es eine Katzenklappe.', blick: [0, .5, -5], ton: 'tuer' };
 }
 
@@ -67,7 +67,7 @@ export function schlossturm(k, B) {
     k.platte([-.24, 0, .24, 0, .24, .3, 0, .5, -.24, .3], .22, cx, 0, zG - .27, SAND, { loecher: [spitzbogen(.13, .27, 0, .001)] }).platte([-.29, .27, .29, .27, 0, .53], .28, cx, .015, zG - .27, DACH).kiste(.24, .2, .02, cx, 0, zG - .2, '#15181b', { roh: true });
   }
   for (const s of [-1, 1]) B.wand({ x0: cx + s * .2, z0: zG - .2, x1: cx + s * .2, z1: zG - .34, a0: -.2, b0: .4, t: .05 });
-  k.hoch.push({ x: cx, z: cz, r: 1.1, h: 3 });
+  k.hoch.push({ x: cx, z: cz, r: .62, h: 3.6 }, { x: cx, z: cz, r: 1.12, h: .95 }, { x: gx + tx * .13, z: gz + tz * .13, hx: .32, hz: .25, u: yE + .1, h: yE + .8 });
   return { name: 'Turmaufstieg', par: 3, tipp: 'Mit Schwung die Rampe hoch, oben fällt der Ball durch den Turm. Links geht es gemütlich außen herum.', blick: [-.8, 1.1, -3.7] };
 }
 
@@ -96,6 +96,7 @@ export function elbbruecke(k, B) {
     k.bild.push((T) => { K.g.position.set(kahn.x, .008 * sin(T * 2.1), 0); K.g.rotation.x = 0; });
     for (const [x, z] of [[-3.4, -3.8], [-3.6, -6.4], [2.75, -3.5]]) { k.zyl(.05, .07, .5, x, -.4, z, HOLZ, { seg: 7 }).kugel(.3, x, .32, z, '#6d9a45', { seg: 9, seg2: 7, sy: 1.2 }); }
   }
+  for (const [x, z] of [[-3.4, -3.8], [-3.6, -6.4], [2.75, -3.5]]) k.hoch.push({ x, z, r: .3, h: .86 });
   return { name: 'Elbbrücke', par: 3, tipp: 'Über die Brücke ist es sicher. Oder du nimmst den Schleppkahn, wenn er gerade da ist.', blick: [-.4, 0, -5], ton: 'fluss' };
 }
 
@@ -128,7 +129,7 @@ export function hundertwasser(k, B) {
     for (const [x, s] of [[-1.8, 1], [.35, 1.35], [1.9, .9]]) { const y = 1.35; k.zyl(.13 * s, .15 * s, .34 * s, x, y, zz - .45, '#e8e2d2', { seg: 12 }).dreh([[.16, 0], [.21, .09], [.19, .2], [.1, .3], [.03, .4], [0, .5]].map(([a, b]) => [a * s, b * s]), x, y + .34 * s, zz - .45, s > 1 ? GOLD : '#3e72a6', { s: 'glanz' }).kugel(.03 * s, x, y + .86 * s, zz - .45, GOLD, { s: 'glanz', seg: 8 }); }
     for (const [x, s] of [[-1.1, 1], [-.35, .8], [1.1, 1.1], [1.5, .7]]) k.zyl(.02, .03, .3, x, 1.3, zz - .5, HOLZ, { seg: 6 }).kugel(.17 * s, x, 1.68, zz - .5, '#4f8a3e', { seg: 9, seg2: 7, sy: 1.25 });
   }
-  k.hoch.push({ x: 0, z: -10.9, r: 2.2, h: 1.6 });
+  k.hoch.push({ x: 0, z: -11.05, hx: 2.3, hz: .6, h: 1.75 });
   return { name: 'Hundertwasser-Hügel', par: 3, tipp: 'Eine gerade Linie hielt der Meister für gottlos. Die Kuppeln federn.', blick: [0, .1, -5.4], kuppeln: KU };
 }
 
@@ -153,7 +154,7 @@ export function druckpresse(k, B) {
     k.kiste(1.3, .04, .5, .1, .15, -9.75, HOLZ); for (let i = 0; i < 6; i++) k.kiste(.36, .02, .28, .1 + .02 * sin(i * 5), .19 + i * .02, -9.75, i & 1 ? '#f3ecd8' : '#e6dcc2', { ry: .08 * sin(i * 3) });
     for (const x of [-.5, .72]) k.zyl(.09, .1, .16, x, .19, -9.75, '#24262a', { s: 'glanz' }).zyl(.02, .02, .22, x, .3, -9.75, HOLZ, { rz: .3 }); k.kiste(.1, .6, .1, -.5, -.4, -9.75, HOLZ).kiste(.1, .6, .1, .7, -.4, -9.75, HOLZ);
   }
-  k.hoch.push({ x: xP, z: zP, r: 1.1, h: 1.75 });
+  k.hoch.push({ x: .1, z: -9.75, hx: .68, hz: .26, h: .6 }, { x: xP, z: zP, hx: 1.18, hz: .36, h: 1.93 }, { x: xP, z: zP, hx: .76, hz: .58, h: .8 });
   return { name: 'Druckerpresse', par: 3, tipp: 'Rechts durch die Presse, solange sie oben ist. Links hüpfen die Lettern.', blick: [.2, .4, -4.6] };
 }
 /** Buchstabe aus Klötzchen auf einer Letter (5x5) */

@@ -1,21 +1,21 @@
 // Zwölf Plätze, die man mit der Schwalbe erreichen will: acht Aussichten und vier Schanzen. Geprüft gegen Gelände, Wasser, Häuser, Bäume und Wegenetz.
 // Aussicht: anhalten, die Kamera schaut sich einmal um, ein Satz, ein paar Münzen. Schanze: drüberfliegen, die Weite wird gemerkt.
 //
-// ORTE [{id, art: 'aussicht' | 'schanze', name, x, z, h, text, blick?}]      new Orte(sys): zahl, liste(), hin(id), update(dt), late()
+// ORTE [{id, art: 'aussicht' | 'schanze', name, x, z, h, text, blick?, auf? (Höhe der Kranfahrt, m)}]      new Orte(sys): zahl, liste(), hin(id), update(dt), late()
 // Ereignis: 'schwalbe:ort' {id, name, n, von, weite?}
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 const { abs, min, max, hypot, sin, cos, atan2, PI, round, random } = Math, NAH = 230;
 
 export const ORTE = [
-  { id: 'bunkerberg', art: 'aussicht', name: 'Bunkerberg', x: 768.8, z: 292.9, blick: [556, 900], text: 'Zwei verspiegelte Stege kommen sich hier entgegen und treffen sich nie. Wie die beiden Elbbrücken da unten.' },
-  { id: 'suedufer', art: 'aussicht', name: 'Südufer', x: 216.7, z: 1127.5, blick: [20, -10], text: 'Von hier drüben sieht die Stadt am schönsten aus. Die Pratauer sagen das seit Jahren. Sie haben leider recht.' },
-  { id: 'faehre', art: 'aussicht', name: 'Fährstelle Juchtel', x: -2347, z: 355, blick: [-2360, 560], text: 'Bis 1954 setzte hier die Fähre „Juchtel“ über. Der letzte Fährmann verkaufte Bier. Die Elbe kam einem danach schmaler vor.' },
-  { id: 'dach', art: 'aussicht', name: 'Dach der Stadt', x: 2029.9, z: -3755.2, blick: [300, -200], text: '124 Meter über dem Meer. In Wittenberg gilt das als Hochgebirge. Der Sauerstoff reicht.' },
-  { id: 'amberg', art: 'aussicht', name: 'Am Berg', x: 35, z: -2531, blick: [-60, 0], text: 'Die Straße heißt „Am Berg“, und sie lügt nicht. 105 Meter. Unten liegt die Stadt und tut, als wäre nichts.' },
-  { id: 'deich', art: 'aussicht', name: 'Elbdeich', x: 1583, z: 2250, blick: [500, 900], text: 'Auf der einen Seite gehört das Land der Elbe, auf der anderen den Leuten. Der Deich passt auf, dass es dabei bleibt.' },
-  { id: 'werkblick', art: 'aussicht', name: 'Werkblick', x: -3442, z: -2261, blick: [-4100, -980], text: 'Da hinten wird aus Luft Dünger gemacht. Tags sieht es nach Arbeit aus, nachts nach Raumhafen. Komm im Dunkeln wieder.' },
-  { id: 'winterhafen', art: 'aussicht', name: 'Winterhafen', x: -1744, z: 280, blick: [-1660, 360], text: 'Hier überwintern Schiffe. Im Dienstbuch eines Schiffers steht 1926 als Entlassungsgrund: „Winter“. Mehr musste man nicht sagen.' },
+  { id: 'bunkerberg', art: 'aussicht', auf: 17, name: 'Bunkerberg', x: 768.8, z: 292.9, blick: [556, 900], text: 'Zwei verspiegelte Stege kommen sich hier entgegen und treffen sich nie. Wie die beiden Elbbrücken da unten.' },
+  { id: 'suedufer', art: 'aussicht', auf: 8, name: 'Südufer', x: 216.7, z: 1127.5, blick: [20, -10], text: 'Von hier drüben sieht die Stadt am schönsten aus. Die Pratauer sagen das seit Jahren. Sie haben leider recht.' },
+  { id: 'faehre', art: 'aussicht', auf: 8, name: 'Fährstelle Juchtel', x: -2347, z: 355, blick: [-2360, 560], text: 'Bis 1954 setzte hier die Fähre „Juchtel“ über. Der letzte Fährmann verkaufte Bier. Die Elbe kam einem danach schmaler vor.' },
+  { id: 'dach', art: 'aussicht', auf: 27, name: 'Dach der Stadt', x: 2029.9, z: -3755.2, blick: [300, -200], text: '124 Meter über dem Meer. In Wittenberg gilt das als Hochgebirge. Der Sauerstoff reicht.' },
+  { id: 'amberg', art: 'aussicht', auf: 21, name: 'Am Berg', x: 35, z: -2531, blick: [-60, 0], text: 'Die Straße heißt „Am Berg“, und sie lügt nicht. 105 Meter. Unten liegt die Stadt und tut, als wäre nichts.' },
+  { id: 'deich', art: 'aussicht', auf: 9, name: 'Elbdeich', x: 1583, z: 2250, blick: [500, 900], text: 'Auf der einen Seite gehört das Land der Elbe, auf der anderen den Leuten. Der Deich passt auf, dass es dabei bleibt.' },
+  { id: 'werkblick', art: 'aussicht', auf: 29, name: 'Werkblick', x: -3442, z: -2261, blick: [-4100, -980], text: 'Da hinten wird aus Luft Dünger gemacht. Tags sieht es nach Arbeit aus, nachts nach Raumhafen. Komm im Dunkeln wieder.' },
+  { id: 'winterhafen', art: 'aussicht', auf: 10, name: 'Winterhafen', x: -1744, z: 280, blick: [-1660, 360], text: 'Hier überwintern Schiffe. Im Dienstbuch eines Schiffers steht 1926 als Entlassungsgrund: „Winter“. Mehr musste man nicht sagen.' },
   { id: 'elbwiese', art: 'schanze', name: 'Elbwiesen-Schanze', x: 553.8, z: 713.1, h: .81, text: 'Sechs Bretter, zwei Strohballen, kein TÜV.' },
   { id: 'suedwiese', art: 'schanze', name: 'Südwiesen-Schanze', x: 871.8, z: 1434.2, h: 4.93, text: 'Der Bauer hat sie gebaut. Der Bauer weiß von nichts.' },
   { id: 'hafenkante', art: 'schanze', name: 'Hafenkante', x: -1535.7, z: 444.2, h: 1.4, text: 'Links Wasser, rechts Wasser, unter dir gleich nichts mehr.' },
@@ -83,7 +83,11 @@ export class Orte {
   }
   _aussicht(b, v) {
     const { o } = b, erst = !this.sys.st.orte[o.id], { ui, audio, cam } = this.ctx; if (erst) this._gefunden(o, 4); ui.banner({ de: o.name }, { de: erst ? `Aussicht ${this.zahl} von ${ORTE.length}` : 'Immer noch schön' }, { ms: 3200 }); setTimeout(() => ui.subtitle('', { de: o.text }, 6200), 900); audio?.play?.('chime', { vol: .45 }); if (erst) this._neuesSchild(b);
-    const P0 = v.pos.clone(); this.blick = { b, t: 0, dur: 7, h: b.h, p: P0, von: this.ctx.player.heading }; cam?.override?.((k) => { const B2 = this.blick; if (!B2) return; const s = min(1, B2.t / B2.dur), e = s * s * (3 - 2 * s), h = B2.h + .5 - e, d = 4.2 + e * 1.2; k.position.set(P0.x + sin(B2.h + .16) * d + cos(B2.h) * .9, P0.y + 1.75 + e * 1.1, P0.z + cos(B2.h + .16) * d - sin(B2.h) * .9); k.lookAt(k.position.x - sin(h) * 40, k.position.y - 2.4 + e, k.position.z - cos(h) * 40); }, { blend: .9 });
+    // Kranfahrt: hinter der Schwalbe hoch, im Wald bis über die Kronen, dabei langsam über die Aussicht schwenken
+    const P0 = v.pos.clone(), auf = o.auf ?? 7, dur = auf > 12 ? 9.5 : 8, w = this.ctx.world; this.blick = { b, t: 0, dur }; cam?.override?.((k) => {
+      const B2 = this.blick; if (!B2) return; const s = min(1, B2.t / dur), q = max(0, min(1, (s - .1) / .55)), e = q * q * q * (q * (6 * q - 15) + 10), h = b.h + .42 - .84 * s, d = 4.4 + e * auf * .16, x = P0.x + sin(b.h) * d + cos(b.h) * .9 * (1 - e), z = P0.z + cos(b.h) * d - sin(b.h) * .9 * (1 - e), n = .07 + e * (auf > 12 ? .13 : .05);
+      k.position.set(x, max(P0.y + 1.75 + e * (auf - 1.75), w.height(x, z) + 1), z); k.lookAt(x - sin(h) * 100, k.position.y - 100 * n, z - cos(h) * 100);
+    }, { blend: .9 });
   }
   _schaut(dt) { const B2 = this.blick, i = this.ctx.input; B2.t += dt; if (B2.t > B2.dur || B2.t > .8 && ['fwd', 'back', 'left', 'right', 'use', 'jump', 'schwalbe'].some((a) => i.down(a)) || this.ctx.player.mode !== 'vehicle') { this.blick = null; this.ctx.cam?.override?.(null, { blend: .8 }); } }
   _springt(v, dt) {

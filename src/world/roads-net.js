@@ -22,7 +22,7 @@ function runden(p, y) {
 export class Netz {
   /** roads = Inhalt von roads.json (names, nodes, edges) */
   constructor(roads) {
-    this.edges = roads.edges; this.nodes = roads.nodes; this.names = roads.names; this.fr = []; this.kn = []; this.ar = [];
+    this.edges = roads.edges; this.nodes = roads.nodes; this.names = roads.names; this.fr = []; this.kn = []; this.ar = []; this.bg = new Map();
     this.adj = Array.from({ length: roads.nodes.length / 2 }, () => []);
     this.edges.forEach((e, i) => { if (unterirdisch(e)) return; this.adj[e.a].push([i, 1]); this.adj[e.b].push([i, 0]); }); this.ringe = this._ringe();
   }
@@ -30,13 +30,21 @@ export class Netz {
   _ringe() {
     const R = new Map(), E = this.edges, aus = (n) => this.adj[n].filter(([i, vor]) => vor && E[i].ow && E[i].c <= 5).map((q) => q[0]);
     E.forEach((e, i) => { if (!e.ow || e.c > 5 || R.has(i)) return; let weg = [i], n = e.b, ok = false; while (weg.length < 14) { const l = aus(n); if (!l.length) break; let k = l[0]; if (l.length > 1) { const p = E[weg[weg.length - 1]].p, m = p.length, dx = p[m - 2] - p[m - 4], dz = p[m - 1] - p[m - 3]; k = l.reduce((b, q) => { const o = E[q].p, w = Math.atan2(dx * (o[3] - o[1]) - dz * (o[2] - o[0]), dx * (o[2] - o[0]) + dz * (o[3] - o[1])); return !b || w < b[1] ? [q, w] : b; }, null)[0]; } if (k === i) { ok = true; break; } if (weg.includes(k)) break; weg.push(k); n = E[k].b; if (n === e.a) { ok = true; break; } }
-      if (!ok) return; let A = 0, U = 0, x = 0, z = 0, m = 0; for (const k of weg) { const p = E[k].p; for (let q = 2; q < p.length; q += 2) { A += p[q - 2] * p[q + 1] - p[q] * p[q - 1]; U += Math.hypot(p[q] - p[q - 2], p[q + 1] - p[q - 1]); x += p[q]; z += p[q + 1]; m++; } } A /= -2; if (U < 28 || U > 230 || 4 * Math.PI * A < .8 * U * U) return; const o = { x: x / m, z: z / m, r: U / 2 / Math.PI }; for (const k of weg) R.set(k, o); }); return R;
+      if (!ok) return; let A = 0, U = 0, x = 0, z = 0, m = 0; for (const k of weg) { const p = E[k].p; for (let q = 2; q < p.length; q += 2) { A += p[q - 2] * p[q + 1] - p[q] * p[q - 1]; U += Math.hypot(p[q] - p[q - 2], p[q + 1] - p[q - 1]); x += p[q]; z += p[q + 1]; m++; } } A /= -2; if (U < 28 || U > 230 || 4 * Math.PI * A < .8 * U * U) return; const o = { x: x / m, z: z / m, r: U / 2 / Math.PI, rund: true };
+      for (let q = 0; q < 40; q++) { let gx = 0, gz = 0, r = 0, n = 0; for (const k of weg) for (let j = 0; j < E[k].p.length; j += 2) { r += Math.hypot(E[k].p[j] - o.x, E[k].p[j + 1] - o.z); n++; } r /= n; for (const k of weg) for (let j = 0; j < E[k].p.length; j += 2) { const dx = E[k].p[j] - o.x, dz = E[k].p[j + 1] - o.z, d = Math.hypot(dx, dz) || 1; gx += dx / d * (d - r); gz += dz / d * (d - r); } o.x += gx / n * 1.6; o.z += gz / n * 1.6; o.r = r; }
+      for (const k of weg) for (let j = 0; j < E[k].p.length; j += 2) if (Math.abs(Math.hypot(E[k].p[j] - o.x, E[k].p[j + 1] - o.z) - o.r) > 1.8) o.rund = false; for (const k of weg) R.set(k, o); }); return R;
+  }
+  /** Stützpunkte einer Kante; in runden Kreisverkehren auf dem Bogen verdichtet */
+  linie(i) {
+    const e = this.edges[i], R = this.ringe.get(i); if (!R?.rund || e.y) return e.p; if (this.bg.has(i)) return this.bg.get(i); const p = e.p, o = [p[0], p[1]];
+    for (let k = 2; k < p.length; k += 2) { const a = Math.atan2(p[k - 1] - R.z, p[k - 2] - R.x), ra = Math.hypot(p[k - 1] - R.z, p[k - 2] - R.x), rb = Math.hypot(p[k + 1] - R.z, p[k] - R.x); let d = Math.atan2(p[k + 1] - R.z, p[k] - R.x) - a; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; const n = Math.max(1, Math.ceil(Math.abs(d) / (8 * D))); for (let q = 1; q < n; q++) { const w = a + d * q / n, r = ra + (rb - ra) * q / n; o.push(R.x + Math.cos(w) * r, R.z + Math.sin(w) * r); } o.push(p[k], p[k + 1]); }
+    this.bg.set(i, o); return o;
   }
   /** Äste eines Knotens, nach Winkel sortiert (im Bild rechtsherum). Feld part = geradeste Fortsetzung. */
   arms(n) {
     if (this.ar[n]) return this.ar[n];
     const l = this.adj[n].map(([i, vor]) => {
-      const e = this.edges[i], p = e.p, m = p.length, g = (k) => vor ? [p[k * 2], p[k * 2 + 1]] : [p[m - 2 - k * 2], p[m - 1 - k * 2]], [x, z] = g(0);
+      const e = this.edges[i], p = this.linie(i), m = p.length, g = (k) => vor ? [p[k * 2], p[k * 2 + 1]] : [p[m - 2 - k * 2], p[m - 1 - k * 2]], [x, z] = g(0);
       let k = 1, d = 0; while (k < m / 2 && (d = Math.hypot(g(k)[0] - x, g(k)[1] - z)) < .05) k++; k = Math.min(k, m / 2 - 1);
       const [x1, z1] = g(k); d = Math.hypot(x1 - x, z1 - z) || 1; let j = k; while (j < m / 2 - 1 && Math.hypot(g(j)[0] - x, g(j)[1] - z) < 4) j++; const [x2, z2] = g(j), r = !!(e.sw & 1), li = !!(e.sw & 2), w = gehbreite(e.c);
       return { i, e, vor, n, dx: (x1 - x) / d, dz: (z1 - z) / d, phi: Math.atan2(z2 - z, x2 - x), hw: e.w / 2, c: e.c, fahr: e.c <= 7, wr: (vor ? r : li) ? w : 0, wl: (vor ? li : r) ? w : 0, part: null };
@@ -50,7 +58,7 @@ export class Netz {
   /** Band einer Kante: Stützpunkte mit Rechtsnormale (auf Gehrung), s, y. */
   frame(i) {
     if (this.fr[i]) return this.fr[i];
-    const e = this.edges[i], q = runden(e.p, e.y), n = q.length / 3, x = new Float64Array(n), z = new Float64Array(n), y = e.y ? new Float64Array(n) : null, s = new Float64Array(n), nx = new Float64Array(n), nz = new Float64Array(n);
+    const e = this.edges[i], q = runden(this.linie(i), e.y), n = q.length / 3, x = new Float64Array(n), z = new Float64Array(n), y = e.y ? new Float64Array(n) : null, s = new Float64Array(n), nx = new Float64Array(n), nz = new Float64Array(n);
     let m = 0; for (let k = 0; k < n; k++) { const X = q[k * 3], Z = q[k * 3 + 1]; if (m && Math.hypot(X - x[m - 1], Z - z[m - 1]) < .03) { if (k === n - 1) { x[m - 1] = X; z[m - 1] = Z; } continue; } x[m] = X; z[m] = Z; if (y) y[m] = q[k * 3 + 2]; m++; }
     for (let k = 1; k < m; k++) s[k] = s[k - 1] + Math.hypot(x[k] - x[k - 1], z[k] - z[k - 1]);
     for (let k = 0; k < m; k++) {

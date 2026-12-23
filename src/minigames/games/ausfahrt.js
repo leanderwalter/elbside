@@ -51,12 +51,13 @@ export default {
     // Strecke schmücken
     const ab = D.abschnitte.map(([n, ort], i) => [n, ort ? S.anker(ort, D.abschnitte[i][2] ?? 0) : S.L - 14]); A.schmuck = new Schmuck(g, S, { farbe: D.farbe, namen: [['Start', 9], ...ab] }); A.b = save[D.id] ?? null; const pfad = lies(A.b?.geist, S.kennung); if (pfad) { A.geist = new Geist(g, pfad, { y: S.y[1] }); A.geistZeit = this.zeiten(S, pfad); }
     A.funk = new Funk(ctx); g.off.push(() => A.funk.ende()); if (D.konvoi) A.konvoi = new Konvoi(g, S, D.konvoi, A.funk); A.anz = new Anzeige(g, S, { farbe: D.farbe, marken: ab.map((x) => x[1]), milch: MILCH, geist: !!pfad });
-    A.zeilen = D.funk.map(([ort, text, n]) => { const s = S.anker(ort, n ?? 0), i = klemm(round(s / 2), 0, S.n - 1), r = (ort[0] - S.x[i]) * cos(S.h[i]) - (ort[1] - S.z[i]) * sin(S.h[i]) > 0; return { s, text: text.replace(/\{L\}/g, r ? 'Rechts' : 'Links').replace(/\{l\}/g, r ? 'rechts' : 'links') }; }).sort((a, b) => a.s - b.s);
+    A.zeilen = D.funk.map(([ort, text, n, was = ort]) => { const s = S.anker(ort, n ?? 0), i = klemm(round(s / 2), 0, S.n - 1), r = (was[0] - S.x[i]) * cos(S.h[i]) - (was[1] - S.z[i]) * sin(S.h[i]) > 0; return { s, text: text.replace(/\{L\}/g, r ? 'Rechts' : 'Links').replace(/\{l\}/g, r ? 'rechts' : 'links') }; }).sort((a, b) => a.s - b.s);
     Object.assign(A, { t: 0, s: 2.4, vor: 2.4, tor: 1, stil: 0, ab: false, abT: 0, abN: 0, wo: { s: 0, seit: 0, d: 0 }, schnitt: [], zeile: 0, steht: 0, fertig: false, halt: false, haltT: 0, foto: S.anker(D.foto.bei, D.foto.n ?? 0), schreib: new Schreiber(S.kennung), o: {}, name: D.abschnitte[0][0] });
     // Karte unten links zeigt den Rest der Strecke; das schaltet auch die Blinker
     const alt = Object.getOwnPropertyDescriptor(ctx.map ?? {}, 'route'), weg = { points: [], x: S.x[S.n - 1], z: S.z[S.n - 1], label: 'Ziel', dist: S.L, mode: 'ausfahrt' }; A.weg = weg; this.rest(A); if (ctx.map) try { Object.defineProperty(ctx.map, 'route', { get: () => weg, configurable: true }); g.off.push(() => { delete ctx.map.route; if (alt) Object.defineProperty(ctx.map, 'route', alt); }); } catch (e) { console.warn('[ausfahrt]', e); }
     // sonntags ist weniger los
     const { traffic, peds } = ctx, dicht = traffic?.density ?? 1, leute = peds?.faktor ?? 1; traffic?.setDensity?.(dicht * .4); peds?.setDensity?.(leute * (D.fuss ? .45 : .8)); g.off.push(() => { traffic?.setDensity?.(dicht); peds?.setDensity?.(leute); });
+    g.off.push(parkverbot(ctx, S));
     g.on('schwalbe:stil', (e) => { if (e.v !== v || A.fertig || !g.running) return; A.stil += e.punkte; if (e.punkte >= 8) A.anz.melde(ART[e.art] ?? 'Stil', '+' + round(e.punkte), { art: 'stil', ms: 1500 }); });
     g.on('schwalbe:sturz', (e) => { if (e.v === v && !A.fertig && g.running) A.funk.sag(KAETHE, aus(UNTERWEGS.sturz), { vorn: true, bis: A.s + 120 }); });
     if (ctx.query.has('bot')) A.bot = new Bot(v, S); try { await ctx.renderer.compileAsync?.(g.root, ctx.camera, ctx.scene); } catch { /* dann eben beim ersten Bild */ }
@@ -78,7 +79,7 @@ export default {
     const q = S.suche(p.x, p.z, A.ab ? A.s + 40 : A.s, A.ab ? 100 : 45), d = q.d, qs = q.s, seit = q.seit; A.wo.s = qs; A.wo.d = d; A.wo.seit = seit;
     if (!A.ab) { if (d < 17) { A.s = qs; A.abT = 0; } else if (d > 25 && (A.abT += dt) > 1.1) { A.ab = true; A.abN++; if (A.abN < 4 || A.abN % 3 === 0) funk.sag(KAETHE, aus(UNTERWEGS.ab), { vorn: true }); g.sound('notify', { vol: .4 }); } }
     else if (d < 8) { A.ab = false; A.abT = 0; A.s = qs; A.vor = qs; g.marker('zurueck', null); funk.sag(KAETHE, aus(UNTERWEGS.da), { bis: qs + 90 }); g.sound('chime', { vol: .35 }); }
-    const s = A.s, vorS = A.vor; A.vor = s; if (A.bot) A.bot.update(dt, s, seit); if (A.ab) { const z = S.an(s + 6); g.marker('zurueck', { x: z.x, y: z.y + 1.4, z: z.z, label: 'Strecke', icon: 'moped', color: D.farbe }); }
+    const s = A.s, vorS = A.vor; A.vor = s; if (A.bot) A.bot.update(dt, s, seit); if (A.ab) { const z = S.an(s + 6); g.marker('zurueck', { x: z.x, y: z.y + 1.4, z: z.z, label: 'Strecke', icon: 'moped', color: D.farbe }); ctx.ui.markers?.get?.('mg:zurueck')?.e?.classList.add('afh-m'); }
     // Tore, Flaschen
     A.schmuck.update(dt, p, s, A.ab ? null : vorS, A.melder ??= { kleinTor: (i) => g.sound('chime', { vol: .13, rate: .92 + (i % 5) * .06 }), flasche: (f, n) => { A.kette = A.t - (A.flT ?? -9) < 6 ? (A.kette ?? 0) + 1 : 0; A.flT = A.t; g.sound('clink', { vol: .55, rate: 1 + min(6, A.kette) * .07 }); if (n === MILCH) { funk.sag(KAETHE, UNTERWEGS.milch[0], { bis: A.s + 400 }); g.sound('sparkle', { vol: .5 }); } else if (n === MILCH / 2) funk.sag(KAETHE, UNTERWEGS.milch[1], { bis: A.s + 220 }); } });
     const T = A.schmuck.tore[A.tor]; if (T && s >= T.s && !A.ab) { const n = A.tor - 1, alt = A.b?.ab?.[n], x = alt != null ? A.t - alt : null; T.durch = true; A.schnitt.push(+A.t.toFixed(2)); A.tor++; if (T.art !== 'ziel') { anz.melde(T.name, x == null ? zeit(A.t) : abstand(x), { delta: x, ms: 3400 }); g.sound('bell', { vol: .4 }); A.name = D.abschnitte[A.tor - 1][0]; } else return this.ziel(g); }
@@ -99,7 +100,7 @@ export default {
   ziel(g) {
     const A = g.s, { D, S, v } = A, { ctx } = g, t = A.t, milch = A.schmuck.gesammelt, bonus = milch * BONUS.flasche + min(BONUS.stilMax, A.stil * BONUS.stilJe), wertung = max(1, t - bonus), gold = S.zeitRicht * STUFEN.gold, score = round(gold / wertung * 1000), medaille = score >= PUNKTE[2] ? 3 : score >= PUNKTE[1] ? 2 : 1;
     const alt = A.b, neu = !alt || t < alt.zeit; A.fertig = true; A.nach = 2.6; v.auto = true; A.anz.fort(); A.erg = { score, zeit: t, milch, bonus, medaille, neu, alt: alt?.zeit ?? null }; let vor = 0, vorB = 0; A.erg.ab = A.schnitt.map((x, i) => { const r = x - vor, b = alt?.ab?.[i] != null ? alt.ab[i] - vorB : null; vor = x; vorB = alt?.ab?.[i] ?? 0; return [D.abschnitte[i][0], r, b == null ? null : r - b]; });
-    const best = ctx.save.get('ausfahrt', {}), e = { ...(alt ?? {}), mal: (alt?.mal ?? 0) + 1, medaille: max(alt?.medaille ?? 0, medaille), wertung: max(alt?.wertung ?? 0, score) }; if (neu && !A.bot || neu && ctx.query.has('test')) { e.zeit = +t.toFixed(2); e.ab = A.schnitt; e.geist = A.schreib.fertig(); } if (e.zeit != null) ctx.save.set('ausfahrt', { ...best, [D.id]: e });
+    const best = ctx.save.get('ausfahrt', {}), e = { ...(alt ?? {}), mal: (alt?.mal ?? 0) + 1, medaille: max(alt?.medaille ?? 0, medaille), wertung: max(alt?.wertung ?? 0, score) }; if (neu) { e.zeit = +t.toFixed(2); e.ab = A.schnitt; e.geist = A.schreib.fertig(); } if (e.zeit != null) ctx.save.set('ausfahrt', { ...best, [D.id]: e });
     A.funk.leer(); A.konvoi?.hupen(); g.sound('applause', { vol: .35 }); ctx.ui.banner(zeit(t), neu && alt ? 'Neue Bestzeit' : D.name, { big: false, ms: 2300 });
   },
 
@@ -116,6 +117,14 @@ export default {
   },
 };
 
+// ---------------------------------------------------------------- Parkverbot
+/** Stellplätze, auf denen ein Auto mitten in der Linie stünde, bleiben während der Fahrt leer. Gibt das Aufheben zurück. */
+function parkverbot(ctx, S) {
+  const P = ctx.vehicles?.parking, { roads: R } = ctx.world, weg = [], E = new Set(); if (!P?.edge || !P.lot) return () => {}; for (const e of S.kante) if (!E.has(e)) { E.add(e); for (const n of [e.a, e.b]) for (const q of R.adj?.[n] ?? []) E.add(q.e); }
+  const pruefe = (L) => { for (let i = L.length - 1; i >= 0; i--) { const s = L[i]; if (S.suche(s.x, s.z).d > 1.95) continue; L.splice(i, 1); weg.push([L, s]); const v = P.slots?.get(s.key)?.v; if (v && !v.driver && v !== ctx.player.vehicle) { ctx.vehicles.remove(v); P.slots.delete(s.key); } } };
+  for (const e of E) pruefe(P.edge(e)); for (const p of ctx.world.pois?.('parking') ?? []) if (S.suche(p.x, p.z).d < 90) pruefe(P.lot(p)); return () => { for (const [L, s] of weg) L.push(s); };
+}
+
 // ---------------------------------------------------------------- Ansichtskarte knipsen
 /** sucht um die Fotostelle den Platz, von dem man Fahrer und Wahrzeichen zugleich sieht: {s, w (Winkel neben der Achse), r} */
 function fotoplatz(ctx, S, s0, Z) {
@@ -127,8 +136,10 @@ function fotoplatz(ctx, S, s0, Z) {
 function knipse(ctx, v, F, Z, geist) {
   try {
     const { world, camera: c } = ctx, p = v.pos, zy = world.height(Z[0], Z[2]) + Z[1], a = atan2(p.x - Z[0], p.z - Z[2]) + F.w, x = p.x + sin(a) * F.r, z = p.z + cos(a) * F.r, y = max(p.y + 1.45, world.height(x, z) + 1.1), alt = { p: c.position.clone(), q: c.quaternion.clone(), f: c.fov }, dR = hypot(p.x - x, p.z - z), dZ = hypot(Z[0] - x, Z[2] - z), unten = atan2(p.y - .15 - y, dR), oben = atan2(zy - y, dZ), gR = atan2(x - p.x, z - p.z), gZ = atan2(x - Z[0], z - Z[2]); let dg = gR - gZ; dg -= Math.PI * 2 * round(dg / Math.PI / 2);
-    const fov = klemm((oben - unten) * 1.16 + .1, .62, 1.2), gier = gZ + dg * .42, nick = (oben + unten) / 2 + .02; c.position.set(x, y, z); c.rotation.set(nick, gier, 0, 'YXZ'); c.fov = fov * 57.296; c.updateProjectionMatrix(); c.updateMatrixWorld(true); if (geist?.v) geist.v.object3d.visible = false;
-    ctx.render ? ctx.render(0) : ctx.renderer.render(ctx.scene, c); const k = ctx.renderer.domElement, B = document.createElement('canvas'); B.width = 900; B.height = 640; const m = max(900 / k.width, 640 / k.height); B.getContext('2d').drawImage(k, (900 - k.width * m) / 2, (640 - k.height * m) / 2, k.width * m, k.height * m);
+    const q = 900 / 640, fov = klemm(max((oben - unten) * 1.16 + .1, 2 * Math.atan(Math.tan(min(.7, (abs(dg) + .4) / 2)) / q)), .62, 1.2), halb = Math.atan(Math.tan(fov / 2) * q), gier = gR - Math.sign(dg) * klemm(halb - .29, 0, abs(dg) * .62), nick = (oben + unten) / 2 + .02; c.position.set(x, y, z); c.rotation.set(nick, gier, 0, 'YXZ'); c.fov = fov * 57.296; c.updateProjectionMatrix(); c.updateMatrixWorld(true); if (geist?.v) geist.v.object3d.visible = false;
+    // Wer gerade durchs Bild läuft, tritt kurz beiseite
+    const weg = [], imBild = (o, q, r) => { if (!o?.visible) return; const k = klemm(((q.x - x) * (p.x - x) + (q.z - z) * (p.z - z)) / (dR * dR), 0, 1); if (hypot(q.x - x - (p.x - x) * k, q.z - z - (p.z - z) * k) < r) { o.visible = false; weg.push(o); } }; for (const m of ctx.peds?.list ?? []) imBild(m.o3, m.pos, 1.9); for (const w of ctx.vehicles?.list ?? []) if (w !== v) imBild(w.object3d, w.pos, w.type === 'schwalbe' ? 1.5 : 3);
+    ctx.render ? ctx.render(0) : ctx.renderer.render(ctx.scene, c); const k = ctx.renderer.domElement, B = document.createElement('canvas'); B.width = 900; B.height = 640; const m = max(900 / k.width, 640 / k.height); B.getContext('2d').drawImage(k, (900 - k.width * m) / 2, (640 - k.height * m) / 2, k.width * m, k.height * m); for (const o of weg) o.visible = true;
     c.position.copy(alt.p); c.quaternion.copy(alt.q); c.rotation.order = 'XYZ'; c.quaternion.copy(alt.q); c.fov = alt.f; c.updateProjectionMatrix(); c.updateMatrixWorld(true); return B.toDataURL('image/jpeg', .84);
   } catch (e) { console.warn('[ausfahrt] Foto', e); return null; }
 }

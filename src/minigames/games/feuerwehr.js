@@ -6,7 +6,7 @@ import { Halle, Hose, HW, H, SIN, COS, RZ, NX, NF, NY, RS, WIN, GATE, onSkin, sO
 import { noiseTexture, Flames, Smoke, Streaks } from '../lib/feuerwehr-partikel.js';
 
 const OX = -3667, OZ = -584, DAUER = 120, TANK = 1800, V0 = 30, V1 = 15.5, N = NX * NY;
-const SPREAD = +(globalThis.process?.env.SP ?? .12), KH = +(globalThis.process?.env.KH ?? .023), KW = +(globalThis.process?.env.KW ?? .014);
+const SPREAD = .12, KH = .023, KW = .014;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a), hyp = Math.hypot;
 const ZAHL = new Intl.NumberFormat('de-DE');
 const LEUTE = [
@@ -23,6 +23,7 @@ const glyph = (k) => `<svg viewBox="0 0 24 24" fill="currentColor">${SVG[k]}</sv
 class Einsatz {
   constructor(g) {
     this.g = g; this.ctx = g.ctx; const { world, scene } = g.ctx; this.Y0 = world.height(OX, OZ + 4); this.org = new THREE.Vector3(OX, this.Y0, OZ); this.grp = new THREE.Group(); this.grp.position.copy(this.org); g.add(this.grp);
+    for (const [x, z, r] of [[-13, -8, 11], [0, -8, 11], [13, -8, 11], [-14, 7, 10], [0, 7, 10], [14, 7, 10], [-7, 20, 9], [8, 20, 9]]) for (const w of [g.ctx.vegetation, g.ctx.furniture]) try { const f = w?.clear?.(OX + x, OZ + z, r); if (typeof f === 'function') g.off.push(f); } catch { /* ohne Bewuchs */ } // Bäume und Laternen vom Betriebshof
     this.noise = noiseTexture(); this.U = { uNoise: { value: this.noise }, uTime: { value: 0 }, uGrid: { value: null }, uWet: { value: null }, uCam: { value: new THREE.Vector3(0, 5, 25) }, uGlow: { value: .1 }, uSeats: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 0)) }, uSunV: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(1, 1, 1) } }; this.U.org = this.org;
     this.halle = new Halle(g.ctx, this.U); this.grp.add(this.halle.root); this.tanks = this.halle.tanks.map((t) => ({ ...t, heat: 0, popped: false, warn: 0, hiss: 0 }));
     // Teilchen
@@ -52,6 +53,7 @@ class Einsatz {
     this.cur = { x: 0, y: .05, mx: this.ctx.input.mouse.x, my: this.ctx.input.mouse.y }; this.press2 = 0; this.aim = new THREE.Vector3(0, 2, 0); this.dir = new THREE.Vector3(0, .1, -1); this.tankL = TANK * .75; this.press = 0; this.emit = 0; this.emit2 = 0; this.tired = 0; this.wind = { x: r(-1, 1) < 0 ? -1.6 : 1.6, tx: 0, t: 22 }; this.wind.tx = this.wind.x; this.shake = 0; this.slow = 0; this.clock = 0; this.points = 0; this.pick = null; this.saved = 1; this.over = null; this.camP = new THREE.Vector3(24, 9, 30); this.camL = new THREE.Vector3(0, 4, 0); this.intro = 0; this.blend = 0; this.hudT = 0; this.radio = []; this.radioT = 0; this.stat = { herde: 0, leute: 0, kater: false, gas: 0 }; this.throttle = {}; this.heatMe = 0; this.R = r;
     this.sounds(); for (const s of this.seats) if (s.t < 0) this.#openSeat(s); for (let i = 0; i < 62; i++) this.#sim(.1); this.hose.reset(this.plug.x, this.plug.y, this.plug.z, 0, 1, 17); this.hose2.reset(this.plug.x - 1.6, this.plug.y, this.plug.z, this.ron.x, .2, this.ron.z);
     for (let i = 0; i < 50; i++) this.#fx(.05); this.#people(.016); this.#ronny(.016); this.#hoses(.016);
+    { const m = this.me, o = m.p.object3d; m.y = this.ground(m.x, m.z) + .05; o.position.set(OX + m.x, this.Y0 + m.y, OZ + m.z); m.pose = 'rohr'; m.p.play?.('fish'); m.p.update?.(.016); this.nozzle.visible = false; this.ctx.player.setVisible?.(false); } // steht schon hinter der Startkarte bereit
   }
 
   sounds() {
@@ -185,7 +187,7 @@ class Einsatz {
     if (art === 'zeit') { this.ctx.ui.banner({ de: 'Ablösung!' }, { de: 'Die Drehleiter aus Dessau übernimmt.' }, { big: true, ms: 2200 }); this.g.sound('siren', { vol: .6 }); }
     if (art === 'einsturz') { this.ctx.ui.banner({ de: 'Das Dach kommt runter!' }, { de: 'Zurück!' }, { big: true, ms: 2600 }); this.shake = 1; this.snd('fw-boom', 0, 5, -3, 1); this.snd('crash', 0, 5, -3, 1); for (let i = 0; i < 60; i++) this.smoke.add(rnd(-16, 16), rnd(1, 9), rnd(-6, 1), rnd(-3, 3), rnd(0, 3), rnd(1, 5), rnd(2.5, 4.5), 2, rnd(5, 8), .2, .18, .16, .6, .3, .4); for (let k = NF * NX; k < N; k++) this.burn[k] = Math.max(this.burn[k], rnd() < .8 ? 1 : .6); this.#duckBurst(0, 8, -3, 40, 9); }
   }
-  #ending(dt) { this.overT += dt; if (this.overT > (this.over === 'zeit' ? 1.6 : 2.7) && !this.sent) { this.sent = true; this.ctx.time.scale = 1; const r = this.result(); if (this.over === 'einsturz') this.g.fail({ de: `Halle 95 ist jetzt ein Freiluftlager. ${ZAHL.format(r.enten)} Enten schwimmen im Löschwasser. Such früher nach den Herden, die Flammen kommen sonst immer wieder.` }); else this.g.finish(r.punkte, { text: { de: r.text } }); } }
+  #ending(dt) { this.overT += dt; if (this.overT > (this.over === 'zeit' ? 1.6 : 2.7) && !this.sent) { this.sent = true; this.ctx.time.scale = 1; const r = this.result(); if (this.over === 'einsturz') this.g.fail({ de: `Halle 95 ist jetzt ein Freiluftlager. ${ZAHL.format(95000 - r.enten)} Enten schwimmen im Löschwasser. Such früher nach den Herden, die Flammen kommen sonst immer wieder.` }); else this.g.finish(r.punkte, { text: { de: r.text } }); } }
   result() {
     const st = this.stat, gas = this.tanks.filter((t) => !t.popped).length, fl = Math.round(clamp((this.saved - .4) / .6, 0, 1) * 1000), zeit = this.over === 'aus' ? Math.round(this.rest * 10) : 0, punkte = Math.round(fl + st.leute * 200 + (st.kater ? 250 : 0) + st.herde * 60 + gas * 60 + zeit), enten = Math.round(this.saved * 950) * 100;
     const text = `${ZAHL.format(enten)} von 95.000 Enten trocken im Sinne der Versicherung. ${st.leute} von 3 Leuten gerettet, ${st.herde} von 5 Herden aus, ${st.kater ? 'Kater Melanchthon wohnt jetzt auf deinem Helm' : 'Kater Melanchthon ist beleidigt'}${gas < 3 ? `, Gas: ${3 - gas}-mal bumm` : ', Gas blieb brav'}.${zeit ? ` Zeitbonus ${zeit}.` : ''}`; return { punkte, enten, text, fl, zeit, gas, ...st };
@@ -329,7 +331,10 @@ class Einsatz {
   }
   camera(cam, dt) {
     const rt = Math.min(.05, this.ctx.time.real || .016), g = this.g, m = this.me, P = this.cP ??= new THREE.Vector3(), L = this.cL ??= new THREE.Vector3(); if (!g.running && !this.over) { this.intro += rt; const a = .62 - this.intro * .035; P.set(Math.sin(a) * 31, 7.5, Math.cos(a) * 31 + 1); L.set(-1, 4.2, 0); this.clock += rt; this.U.uTime.value += rt; if (this.ctx.playing) { this.#fx(rt); this.#cat(rt); this.me.p.update?.(rt); this.ron.p.update?.(rt); } this.camP.copy(P); this.camL.copy(L); }
-    else if (m.mode === 'fuss' || m.mode === 'steigt' && m.climb < .4) { P.set(m.x * .94 + 1.9 + this.cur.x * .8, m.y + 3.5 + Math.max(0, 9 - m.z) * .1, m.z + 6.9); L.set(m.x * .66 + 1.1 + this.cur.x * 6.5, 4.3 + this.cur.y * 3.4, Math.min(0, m.z - 9)); }
+    else if (this.over && (this.overT > .5 || !g.running)) { // Schlussbild: langsam zurück, Feuer, Rauch und Enten leben hinter der Ergebniskarte weiter
+      this.outro = (this.outro ?? 0) + rt; const a = clamp(m.x / 40, -.4, .4) + Math.sin(this.outro * .1) * .3; P.set(Math.sin(a) * 30, 8.5, Math.cos(a) * 30); L.set(0, 4.6, -1);
+      if (!g.running && !this.gone && this.ctx.playing) { if (!this.zu) { this.zu = true; this.el.root.style.display = 'none'; this.ls?.setVolume?.(0); this.jet = 0; } this.clock += rt; this.U.uTime.value += rt; this.#fx(rt); this.#duckStep(rt); this.#cat(rt); m.p.update?.(rt); this.ron.p.update?.(rt); for (const p of this.people) p.p?.update?.(rt); }
+    } else if (m.mode === 'fuss' || m.mode === 'steigt' && m.climb < .4) { P.set(m.x * .94 + 1.9 + this.cur.x * .8, m.y + 3.5 + Math.max(0, 9 - m.z) * .1, m.z + 6.9); L.set(m.x * .66 + 1.1 + this.cur.x * 6.5, 4.3 + this.cur.y * 3.4, Math.min(0, m.z - 9)); }
     else { P.set(m.x + 1.6 + this.cur.x, m.y + 3.7, m.z + 6.6); L.set(m.x * .9 + this.cur.x * 7, 7.4 + this.cur.y * 2.6, -3.4); }
     this.blend = Math.min(1, this.blend + (g.running ? rt * .8 : 0)); const e = g.running || this.over ? 1 - Math.exp(-rt * lerp(3, 7.5, this.blend)) : 1; this.camP.lerp(P, e); this.camL.lerp(L, e); cam.position.copy(this.camP).add(this.org); this.shake = Math.max(0, this.shake - rt * 1.6); const s = this.shake ** 1.5 * .5 + (this.jet === 1 ? this.press * .012 : 0); cam.position.x += rnd(-s, s); cam.position.y += rnd(-s, s); const gy = this.ctx.world.height(cam.position.x, cam.position.z) + .5; if (cam.position.y < gy) cam.position.y = gy; cam.lookAt(this.T3.copy(this.camL).add(this.org)); const fov = this.ir ? 50 : 58; this.fov = lerp(this.fov ?? fov, fov, Math.min(1, rt * 9)); if (Math.abs(cam.fov - this.fov) > .01) { cam.fov = this.fov; cam.updateProjectionMatrix(); }
   }
@@ -362,7 +367,7 @@ export default {
   name: { de: 'Wasser marsch!' }, desc: { de: 'Halle 95 in Piesteritz brennt, und drin liegen 95.000 Luther-Quietscheenten. Such die Brandherde, kühl das Gas, fang die Leute. Und schick Ronny los, der steht sonst nur rum.' },
   how: [{ keys: 'Maus links', de: 'Vollstrahl (weit, mit Rückstoß)' }, { keys: 'Maus rechts', de: 'Sprühstrahl (nah, breit, sparsam)' }, { keys: 'WASD', de: 'Laufen, Shift rennt' }, { keys: 'E', de: 'Ronny dorthin schicken: Tuch, Leiter, Gas, Hydrant' }, { keys: 'F', de: 'Hydrant (halten), Leiter' }, { keys: 'C', de: 'Wärmebild: zeigt Brandherde' }],
   place: { x: OX, z: OZ + 17, heading: 0 }, radius: 3.5,
-  score: { unit: { de: 'Punkte' }, better: 'high', medals: [1200, 1900, 2400] }, hour: 21, weather: 'clear',
+  score: { unit: { de: 'Punkte' }, better: 'high', medals: [1000, 1600, 2050] }, hour: 21, weather: 'clear',
   async load(g) { g.s = new Einsatz(g); g.camera((cam, dt) => g.s.camera(cam, dt)); },
   start(g) { g.s.start(); }, update(g, dt) { g.s.update(dt); }, stop(g) { g.s.stop?.(); },
 };

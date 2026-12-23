@@ -258,8 +258,10 @@ function zeigeZiel(g) {
 }
 /** Hinweise, nur solange man sie braucht */
 function tippe(g) {
-  const s = g.s, T = s.anz, pad = g.input.lastDevice === 'gamepad', k = pad ? 'A' : s.maus ? 'Maustaste' : 'Leertaste'; let t = null, u = s.hu, v = s.hv - .62; if (s.phase !== 'spiel' && s.phase !== 'finale') return T.tipp();
+  const s = g.s, T = s.anz, pad = g.input.lastDevice === 'gamepad', k = pad ? 'A' : s.maus ? 'Maustaste' : 'Leertaste'; let t = null, u = s.hu, v = s.hv - .62; if (s.schlag || s.phase !== 'spiel' && s.phase !== 'finale') return T.tipp();
+  const zu = !s.ch && !s.dreh && s.plaetze.every((p) => p.ding?.fest || p.ding?.plakat) && s.plaetze.find((p) => p.ding?.plakat); // Tür hängt nur noch an Plakaten
   if (s.fokus?.k === 'krumm' && !s.ch) t = `<em>${k}</em>: Nagel ziehen und neu ansetzen`; else if (s.fokus?.k === 'kusch' && !s.gesehen.has('kusch')) t = `<em>${k}</em>: Kusch!`; else if (s.fokus?.k === 'plakat' && s.stufe < 3) t = `<em>${k}</em>: abreißen`; else if (s.fokus?.k === 'schwan') t = `<em>${k}</em>: Martin verscheuchen`;
+  else if (zu) { t = 'Kein Platz mehr? <em>Plakat abreißen!</em>'; u = zu.u; v = zu.v - .5; }
   else if (s.genagelt < 2 || s.phase === 'finale') { if (s.ch) { t = (s.ch.p_ ?? 0) < feld(s, s.ch)[0] ? 'Halten …' : '<em>Loslassen!</em>'; v = s.hv - .5; } else if (s.hand) t = s.fokus?.k === 'platz' ? `<em>${k} halten</em>, bei Grün loslassen` : 'Zur Tür damit'; else if (s.fokus?.k === 'nagel') t = `Hängt nur halb. <em>${k} halten</em>`; else if (!s.klebt && s.stun <= 0) t = 'Fang ein Blatt!'; } else if (s.fokus?.k === 'nagel' && !s.ch && !s.hand && s.genagelt < 6) t = 'Nachnageln, sonst holt’s der Wind';
   if (!t) return T.tipp(); const [x, y] = schirm(g, u, v, .2); T.tipp(klemm(x, 150, innerWidth - 150), klemm(y, 90, innerHeight - 150), t);
 }

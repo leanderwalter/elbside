@@ -34,6 +34,7 @@ export const M = {
   laub: () => laubMaterial(),
   glasur: () => mat('white', { color: '#ffffff', vertexColors: true, pattern: 'brick', strength: .5, roughness: .22, joint: '#8d8c86', local: false }),
   pflaster: () => mat('cobble', { color: '#ffffff', vertexColors: true }),
+  filz: () => mat('paint', { color: '#ffffff', vertexColors: true, roughness: .96, metalness: 0 }),
   kupfer: () => mat('metal', { color: '#ffffff', vertexColors: true, roughness: .24, metalness: .8 }),
   lampe: () => { const m = mat('glow', { color: '#ffe2ae' }).clone(); m.name = 'lampen'; m.userData.nacht = [.12, 2.4]; return m; },
 };

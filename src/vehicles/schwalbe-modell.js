@@ -49,7 +49,7 @@ function spur(Z) {
 }
 /** dasselbe, u = Weglänge der ersten d Werte (0..1) */
 function weg(P, d = P[0].length) { let s = 0; const Z = P.map((p, i) => { if (i) { let q = 0; for (let k = 0; k < d; k++) q += (p[k] - P[i - 1][k]) ** 2; s += Math.sqrt(q); } return [s, ...p]; }); for (const z of Z) z[0] /= s; return spur(Z); }
-/** Punktgitter G[i][j] = [x, y, z] als glatte Haut. o.zu: j geschlossen, o.hin: Richtung der Außenseite (sonst weg vom Schwerpunkt), o.innen: Farbe der Rückseite, o.t: Blechstärke, o.ab: nur Versatz entlang der Normalen */
+/** Punktgitter G[i][j] = [x, y, z] als glatte Haut. o.zu: j geschlossen, o.hin: Richtung der Außenseite (sonst weg vom Schwerpunkt), o.innen: Farbe der Rückseite (matt, mit o.glanz wie vorn), o.t: Blechstärke, o.ab: nur Versatz entlang der Normalen */
 function haut(b, G, o = {}) {
   const m = G.length, n = G[0].length, v = [], ix = [], c = V(0, 0, 0), N = V(0, 0, 0), P = V(0, 0, 0); for (const r of G) for (const p of r) { v.push(...p); c.x += p[0]; c.y += p[1]; c.z += p[2]; } c.divideScalar(m * n); const spitz = []; for (let i = 0; i < m; i++) { const q = [0, 1, 2].map((k) => { let w = 0; for (let j = 0; j < n; j++) w += v[(i * n + j) * 3 + k]; return w / n; }); let weit = 0; for (let j = 0; j < n; j++) weit = max(weit, hypot(v[(i * n + j) * 3] - q[0], v[(i * n + j) * 3 + 1] - q[1], v[(i * n + j) * 3 + 2] - q[2])); if (n > 3 && weit < .0012) { spitz.push(i); for (let j = 0; j < n; j++) for (let k = 0; k < 3; k++) v[(i * n + j) * 3 + k] = q[k]; } }
   const eng = (a, b) => abs(v[a * 3] - v[b * 3]) + abs(v[a * 3 + 1] - v[b * 3 + 1]) + abs(v[a * 3 + 2] - v[b * 3 + 2]) < .0011;
@@ -58,7 +58,7 @@ function haut(b, G, o = {}) {
   for (let i = 0; i < p.count; i++) { N.fromBufferAttribute(q, i); s += o.hin ? N.x * o.hin[0] + N.y * o.hin[1] + N.z * o.hin[2] : N.dot(P.fromBufferAttribute(p, i).sub(c)); }
   if (s < 0) { for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } g.setIndex(ix); for (let i = 0; i < q.count; i++) q.setXYZ(i, -q.getX(i), -q.getY(i), -q.getZ(i)); }
   if (o.ab) for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + q.getX(i) * o.ab, p.getY(i) + q.getY(i) * o.ab, p.getZ(i) + q.getZ(i) * o.ab);
-  if (o.innen) { const r = g.clone(), a = r.attributes.position, d = r.attributes.normal, t = o.t ?? .005, w = [...ix]; for (let i = 0; i < a.count; i++) { a.setXYZ(i, a.getX(i) - d.getX(i) * t, a.getY(i) - d.getY(i) * t, a.getZ(i) - d.getZ(i) * t); d.setXYZ(i, -d.getX(i), -d.getY(i), -d.getZ(i)); } for (let i = 0; i < w.length; i += 3) { const k = w[i + 1]; w[i + 1] = w[i + 2]; w[i + 2] = k; } r.setIndex(w); const fc = b.c.clone(), fm = b.m; b.c.set(o.innen); b.m = [.7, 0, 0, fm[3]]; b.add(r); b.c.copy(fc); b.m = fm; }
+  if (o.innen) { const r = g.clone(), a = r.attributes.position, d = r.attributes.normal, t = o.t ?? .005, w = [...ix]; for (let i = 0; i < a.count; i++) { a.setXYZ(i, a.getX(i) - d.getX(i) * t, a.getY(i) - d.getY(i) * t, a.getZ(i) - d.getZ(i) * t); d.setXYZ(i, -d.getX(i), -d.getY(i), -d.getZ(i)); } for (let i = 0; i < w.length; i += 3) { const k = w[i + 1]; w[i + 1] = w[i + 2]; w[i + 2] = k; } r.setIndex(w); const fc = b.c.clone(), fm = b.m; b.c.set(o.innen); b.m = o.glanz ? fm : [.7, 0, 0, fm[3]]; b.add(r); b.c.copy(fc); b.m = fm; }
   b.add(g); return b;
 }
 /** gebogenes Rohr durch Punkte, k Teile je Abschnitt (sparsam: gerade Stücke bleiben ein Teil), zu = Ring */
@@ -107,7 +107,7 @@ const deck = (z) => { const r = klemm((z - LZ) / (-.243 - LZ), 0, 1) ** (1 / .95
 const TACHO = { p: [.043, deck(-.388) + .02, -.388], a: .42, r: .043 }, ZUEND = { p: [-.052, deck(-.37) + .002, -.37], r: .025 };
 
 const CHROM = '#e2e5e8', ALU = '#aeb3b6', GUMMI = '#1a1b1d', SCHWARZ = '#26282b', GUSS = '#8b8f92', CREME = '#ece5d2', ORANGE = '#f26a04', KEDER = '#e4dfcf', INNEN = '#5a5a58';
-const chrom = (b, r = .1) => b.mat(CHROM, r, .92), alu = (b) => b.mat(ALU, .38, .6), gummi = (b) => b.mat(GUMMI, .88), dunkel = (b) => b.mat(SCHWARZ, .42, .25), lackiert = (b, c = '#ffffff', r = .24) => b.mat(c, r, .06, 0, 1);
+const chrom = (b, r = .1) => b.mat(CHROM, r, .92), alu = (b) => b.mat(ALU, .38, .6), gummi = (b) => b.mat(GUMMI, .88), dunkel = (b) => b.mat(SCHWARZ, .42, .25), lackiert = (b, c = '#ffffff', r = .24) => b.mat(c, r, .04, 0, 1);
 const spiegeln = (P) => [...P, ...P.slice(0, -1).reverse().map(([x, ...r]) => [-x, ...r])], rund = (n, f) => Array.from({ length: n }, (_, i) => f(i / n * 2 * PI, i)), reihe = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n, i));
 
 function rad(b, z, hinten) {
@@ -139,7 +139,7 @@ function baueLack(lod, zu) {
   // ---- Tunnel, Beinschild (von vorn und hinten sichtbar), Lampenmaske
   lackiert(b); haut(b, schale(TUNNEL, W(10, 4), W(6, 3)));
   { const Y = f ? [.205, .33, .48, .62, .735, .815, .865, .893, .906] : [.205, .4, .62, .81, .906], q = f ? [0, .05, .17, .33, .45, .56, .68, .84, 1] : [0, .3, .62, 1], G = Y.map((y) => { const z = schildZeile(y); return spiegeln(q.map((t) => { const [x, zz] = z(t); return [x, y, zz]; })); });
-    haut(b, G, { hin: [0, 0, 1], innen: '#e2e2e2', t: .005 }); if (f) zug(b, [...Y.map((y) => schildPunkt(y, 0)), [0, .908, -.167], ...Y.map((y) => schildPunkt(y, 0, -1)).reverse()], .005, 1, 4); }
+    haut(b, G, { hin: [0, 0, 1], innen: '#ffffff', glanz: true, t: .005 }); if (f) zug(b, [...Y.map((y) => schildPunkt(y, 0)), [0, .908, -.167], ...Y.map((y) => schildPunkt(y, 0, -1)).reverse()], .005, 1, 4); }
   { const n = W(13, 5), m = W(5, 2), kranz = (g) => { const q = reihe(n, g); return [...q, ...q.slice(1, -1).reverse().map(([x, y, z]) => [-x, y, z])]; }, G = reihe(m, (r) => kranz((t) => maske(t, r ** 1.15))), L = (k, z) => kranz((t) => { const p = lampe(t, k); return [p[0], p[1], p[2] + z]; });
     lackiert(b); haut(b, G, { zu: true }); if (f) { b.mat('#33342f', .95); haut(b, G.slice(3).map((r) => r.map(([x, y, z]) => [x * .985, y - .004, z + .005])), { zu: true, hin: [0, -.3, 1] }); }
     b.mat('#d6d5cd', .2, .45); haut(b, f ? [L(1.02, .006), L(1.045, -.008), L(1.0, -.016), L(.88, .002)] : [L(1.03, .004), L(.88, -.012)], { zu: true, hin: [0, 0, -1] }); if (f) { b.mat('#8d9091', .25, .8); haut(b, [L(.885, .0015), L(.6, .004)], { zu: true, hin: [0, 0, -1] }); }
@@ -238,7 +238,7 @@ function fuchs(b) {
   const L = FUCHS.l * 3 + .02, S = [[0, .007], [.05, .017], [.12, .029], [.22, .040], [.36, .049], [.5, .052], [.64, .050], [.76, .043], [.86, .031], [.94, .017], [1, .003]], n = f ? 10 : 4;
   b.gew = (px, py) => { const t = klemm((y - py) / FUCHS.l, 0, 2.999), i = t | 0, r = t - i; return i < 2 && r > .5 ? [K.fuchs1 + i, K.fuchs1 + i + 1, (r - .5)] : i > 0 && r < .5 ? [K.fuchs1 + i, K.fuchs1 + i - 1, .5 - r] : [K.fuchs1 + i, K.fuchs1 + i, 0]; };
   const Zs = f ? S : S.filter((_, i) => i % 3 === 0 || i === 10), G = Zs.map(([t, r], i) => Array.from({ length: n }, (_, j) => { const a = (j + (i % 2) * .5) / n * 2 * PI, q = r * (f ? (j % 2 ? 1.16 : .84) : 1); return [x + cos(a) * q, y - t * L - (f && j % 2 ? .012 * sin(PI * t) : 0), z + sin(a) * q]; }));
-  const teil = (a, e, c) => { b.mat(c, .95); haut(b, G.slice(a, e), { zu: true }); }; if (f) { teil(0, 8, '#b4561e'); teil(7, 9, '#d08a4a'); teil(8, 11, '#f0e6d4'); } else teil(0, G.length, '#b4561e'); b.gew = null; b.bone(0);
+  const teil = (a, e, c) => { b.mat(c, .95); haut(b, G.slice(a, e), { zu: true }); }; if (f) { teil(0, 7, '#b4561e'); teil(6, 8, '#d08a4a'); teil(7, 11, '#f4ecdc'); } else teil(0, G.length, '#b4561e'); b.gew = null; b.bone(0);
 }
 
 // ---------------------------------------------------------------- Schilder: Tacho, Kennzeichen, Schriftzug, Fahne (ein Zeichenaufruf, eine Leinwand)
@@ -274,7 +274,7 @@ function baueSchilder(zu) {
   if (zu.kennzeichen) gitter('schild', 1, 1, (a, b) => { const u = (a - .5) * .105, w = (.5 - b) * .13, t = .1; return [u, .385 + w * cos(t) + .0036 * sin(t), .955 + .0036 * cos(t) - w * sin(t)]; }, 0, .55);
   // Schriftzug auf dem linken Beinschild vorn, leicht steigend
   gitter('schrift', 6, 1, (a, b) => { const x = -(.1655 + a * .0745), y = .69 + (.5 - b) * .03 + a * .018, Z = schildZeile(y); let t = 0; for (let i = 0; i <= 40; i++) if (Z(i / 40)[0] >= -x) t = i / 40; return [x, y, Z(t)[1] - .0085]; }, 0);
-  gitter('vogel', 1, 1, (a, b) => [(.5 - a) * .038, 1.003 + (.5 - b) * .038, -.2465], K.lenkung);
+  gitter('vogel', 1, 1, (a, b) => [(.5 - a) * .034, .998 + (.5 - b) * .034, -.2465], K.lenkung);
   if (zu.fahne) gitter('fahne', 6, 2, (a, b) => [-.095, 1.488 + (.5 - b) * .15 - .075, .842 + a * .235], (a) => a < .45 ? [K.fahne1, K.fahne2, klemm((a - .2) / .5, 0, 1)] : [K.fahne2, K.fahne1, klemm((.7 - a) / .5, 0, 1)]);
   const g = new THREE.BufferGeometry(), A = (a, n) => new THREE.Float32BufferAttribute(a, n); g.setAttribute('position', A(P, 3)); g.setAttribute('normal', A(N, 3)); g.setAttribute('uv', A(T, 2)); g.setAttribute('aL', A(L, 1)); g.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(S, 4)); g.setAttribute('skinWeight', A(G, 4)); g.setIndex(I); g.computeBoundingSphere(); g.boundingSphere.radius *= 1.2; return g;
 }
@@ -287,8 +287,8 @@ function baueGlas() {
 }
 
 // ---------------------------------------------------------------- Material
-const SPIEGEL = `float um = atan(rW.x, rW.z), zeile = .055 + .03 * sin(um * 9.) * sin(um * 23. + 1.3), chrom = smoothstep(.3, .7, vM.y); vec3 himmel = mix(uHor * 1.1, uSky, smoothstep(0., .62, rW.y)), boden = mix(uHor * .5, uGnd * .85, min(1., -rW.y * 3.)), env = mix(boden, himmel, smoothstep(-.3 * (1. - chrom) - .012, .22 * (1. - chrom) + .012, rW.y)); env = mix(env, uGnd * .34, chrom * smoothstep(-.03, .0, rW.y) * (1. - smoothstep(zeile, zeile + .035, rW.y))); env *= uEnv;`;
-/** Lack aus bikes.js, dazu matte Farben und ein Horizont, der sich im Chrom spiegelt */
+const SPIEGEL = `float um = atan(rW.x, rW.z), zeile = .055 + .03 * sin(um * 9.) * sin(um * 23. + 1.3), chrom = smoothstep(.3, .7, vM.y); vec3 himmel = mix(uHor * 1.1, uSky, smoothstep(0., .62, rW.y)), boden = mix(uHor * .5, uGnd * .85, min(1., -rW.y * 3.)), env = mix(boden, himmel, smoothstep(-.3 * (1. - chrom) - .012, .22 * (1. - chrom) + .012, rW.y)); env = mix(env, uGnd * .34, chrom * smoothstep(-.03, .0, rW.y) * (1. - smoothstep(zeile, zeile + .035, rW.y))); env *= uEnv * mix(.3 + .7 * smoothstep(.04, .5, rW.y), 1., chrom);`;
+/** Lack aus bikes.js, dazu matte Farben und ein Horizont, der sich im Chrom spiegelt; im Lack stehen auf Augenhöhe Häuser statt Himmel */
 function schwalbenlack(f) {
   const m = lack(f.lack, f.sitz), alt = m.onBeforeCompile; m.userData.u.uMatt = { value: f.matt ? .58 : 0 };
   m.onBeforeCompile = function (sh, r) { alt.call(this, sh, r); sh.fragmentShader = sh.fragmentShader.replace('uniform float uEnv;', 'uniform float uEnv, uMatt;').replace('float roughnessFactor = vM.x;', 'float rauh = abs(vM.w - 1.) < .5 ? max(vM.x, uMatt) : vM.x; float roughnessFactor = rauh;').replace('smoothstep(.62, .2, vM.x)', 'smoothstep(.62, .2, rauh)').replace(/vec3 env = \(rW\.y > 0\.[^;]*;/, SPIEGEL); };

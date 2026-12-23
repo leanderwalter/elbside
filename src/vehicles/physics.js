@@ -200,7 +200,7 @@ export class Vehicle {
   /** Auto im Wasser: treibt kurz, blubbert, sinkt. */
   onWater(dt, level) {
     const d = this.water, h = this.dims.h; if (d < .05 || this.kind === 'boat') { if (this.sinking && d < .3) this.sinking = 0; return; }
-    if (d > .55 && !this.kinematic) this.sinking += dt; this.wet = 1;
+    if ((d > Math.max(.6, h * .42) || this.sinking && d > h * .28) && !this.kinematic) this.sinking += dt; else this.sinking = 0; // flache Furten gehen this.wet = 1;
   }
 }
 
@@ -324,16 +324,19 @@ export class WheelVehicle extends Vehicle {
     // Kurventempo aus den nächsten Knicken, Haltepunkt am Ende
     let vt = P.speed; { let bx = x, bz = z, k = P.i, s = 0, hx = F[0], hz = F[1]; for (let n = 0; n < 12 && s < 10 + v * 3; n++) { const t = pts[k], ex = t.x - bx, ez = t.z - bz, l = Math.hypot(ex, ez); if (l > .5) { const cr = clamp((hx * ex + hz * ez) / l, -1, 1), an = Math.acos(cr); if (an > .12) { const R = Math.max(4, Math.min(l, 14) / 2 / Math.tan(an / 2)), vk = Math.sqrt(4.2 * R); vt = Math.min(vt, Math.sqrt(vk * vk + 2 * 3.2 * Math.max(0, s - 2))); } hx = ex / l; hz = ez / l; bx = t.x; bz = t.z; s += l; } if (++k >= pts.length) { if (!P.loop) { vt = Math.min(vt, Math.sqrt(2 * 2.6 * Math.max(.3, s))); break; } k = 0; } } }
     if (P.brakeFor) { const need = 3 + Math.max(0, v) * .5 + v * v / 9, W = this.dims.w / 2 + .45, hl = this.dims.l / 2, cv = Math.tan(this.steerAngle) / this.wb / 2; let free = 1e9; const test = (q, r) => { const ex = q.x - x, ez = q.z - z, f = ex * F[0] + ez * F[1], s = Math.abs(ex * Rr[0] + ez * Rr[1] - cv * Math.min(f, 16) ** 2); if (f > hl * .5 && s < W + r && f - hl - r < free) free = f - hl - r; }; for (const o of others ?? []) if (o !== this && Math.abs(o.pos.y - this.pos.y) < 3) test(o.pos, Math.max(o.dims.w / 2, Math.abs((o.heading - this.heading) % Math.PI) > .5 && Math.abs((o.heading - this.heading) % Math.PI) < 2.6 ? o.dims.l * .42 : o.dims.w * .5)); for (const q of walkers ?? []) test(q, .5); if (free < need) vt = Math.min(vt, free < 2 ? 0 : Math.max(0, v * (free - 1.5) / need)); P.blocked = free < 3 ? (P.blocked ?? 0) + dt : 0; }
+    // festgefahren (Haus, zu enge Kehre): zurücksetzen mit Gegenlenken, nach mehreren Versuchen den Punkt auslassen
+    if (P.rev > 0) { P.rev -= dt; c.steer = -Math.sign(st || 1); c.throttle = v > .5 ? -1 : -.7; c.brake = c.handbrake = 0; if (P.rev <= 0) P.jam = 0; return; }
+    P.jam = vt > 1 && Math.abs(v) < .4 ? (P.jam ?? 0) + dt : 0; if (P.jam > .9) { P.rev = 1.5 + this.wb * .15; P.tries = P.at === P.i ? P.tries + 1 : 1; P.at = P.i; if (P.tries > 4 && P.i < pts.length - 1) { P.i++; P.tries = 0; } }
     const e = vt - v; if (vt < .3) { c.throttle = 0; c.brake = .9; } else if (e > 0) { c.brake = 0; c.throttle = clamp(e * .5 + .12, 0, .9); } else { c.throttle = 0; c.brake = e < -1 ? clamp(-e * .16, 0, 1) : 0; } c.handbrake = 0;
   }
 }
 
 /** Unsichtbare Auffahrten: Brückendecks liegen an den Enden teils bis 2 m über dem Gelände. Gerade Rampe vom Deck zum Gelände auf den anschließenden Wegen, damit jeder hinaufkommt (gilt für alle, weil als begehbarer Körper der Welt). */
 export function bridgeRamps(world) {
-  let n = 0; for (const e of world.roads.edges) if (e.br && e.y && e.c <= 9) for (const end of [0, 1]) {
+  const out = []; for (const e of world.roads.edges) if (e.br && e.y && e.c <= 9) for (const end of [0, 1]) {
     const node = end ? e.b : e.a, k = end ? e.y.length - 1 : 0, x = e.p[k * 2], z = e.p[k * 2 + 1], step = e.y[k] - world.height(x, z); if (step < .2 || step > 4) continue;
     for (const { e: q, dir } of world.roads.adj[node] ?? []) { if (q.br || q.tu || q === e) continue; const L = Math.min(q.len, clamp(step * 9, 8, 30)), p = []; let s = 0; const P = dir > 0 ? q.p : q.p.reduce((a, v, i) => (i % 2 ? a.unshift(q.p[i - 1], v) : 0, a), []);
       for (let i = 0; i < P.length; i += 2) { if (i) { const l = Math.hypot(P[i] - P[i - 2], P[i + 1] - P[i - 1]); if (s + l >= L) { const t = (L - s) / l; p.push(P[i - 2] + (P[i] - P[i - 2]) * t, P[i - 1] + (P[i + 1] - P[i - 1]) * t); break; } s += l; } p.push(P[i], P[i + 1]); } if (p.length < 4) continue;
-      const hw = Math.max(e.w, q.w) / 2 + .9, line = { p }, yd = e.y[k], ye = world.height(p.at(-2), p.at(-1)) + .02, top = (X, Z) => { const o = along(line, X, Z); if (o.d > hw + .05) return null; return yd + (ye - yd) * Math.min(1, o.s / L); }; world.addCollider({ type: 'poly', pts: ribbon(p, hw), y0: Math.min(yd, ye) - 1.2, y1: Math.max(yd, ye), top, walkable: true, kind: 'bridge', data: { ramp: true, e } }); n++; } }
-  return n;
+      const hw = Math.max(e.w, q.w) / 2 + .9, line = { p }, yd = e.y[k], ye = world.height(p.at(-2), p.at(-1)) + .02, top = (X, Z) => { const o = along(line, X, Z); if (o.d > hw + .05) return null; return yd + (ye - yd) * Math.min(1, o.s / L); }; world.addCollider({ type: 'poly', pts: ribbon(p, hw), y0: Math.min(yd, ye) - 1.2, y1: Math.max(yd, ye), top, walkable: true, kind: 'bridge', data: { ramp: true, e } }); out.push({ p, w: q.w, c: q.c, s: q.s, yd, ye, L }); } }
+  return out;
 }

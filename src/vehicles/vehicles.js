@@ -14,6 +14,7 @@ import { Vehicle, WheelVehicle, collidePair, bridgeRamps, H, LOOSE } from './phy
 import { CarRenderer, ENV, paintOf, staticModel, partMesh } from './car-models.js';
 import { Effects } from './effects.js';
 import { Parking } from './parking.js';
+import { rampMesh } from './rampen-modell.js';
 
 const files = import.meta.glob(['./*.js', '!./vehicles.js', '!./physics.js', '!./effects.js', '!./parking.js', '!./*-mod*.js']);
 const FAR = 240, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, _a = new THREE.Vector3();
@@ -22,7 +23,7 @@ const DUST = { gravel: '#b9ab90', ballast: '#a59d90', grass: '#a59b72', meadow: 
 export default {
   id: 'vehicles', list: [], types: {}, Vehicle, WheelVehicle, own: null,
   async init(ctx) {
-    this.ctx = ctx; this.acc = 0; this.active = []; this.pairs = []; this.fx = new Effects(ctx); this.render = new CarRenderer(ctx); this.parking = new Parking(ctx, this); this.engines = new Map(); this.focus = new THREE.Vector3(); this.ramps = bridgeRamps(ctx.world);
+    this.ctx = ctx; this.acc = 0; this.active = []; this.pairs = []; this.fx = new Effects(ctx); this.render = new CarRenderer(ctx); this.parking = new Parking(ctx, this); this.engines = new Map(); this.focus = new THREE.Vector3(); this.ramps = bridgeRamps(ctx.world); { const m = ctx.roads && !ctx.roads.stub ? rampMesh(ctx.world, this.ramps) : null; if (m) ctx.scene.add(m); }
     // Scheinwerfer des Spielerautos: ein echtes Licht, immer in der Szene (sonst würden alle Materialien neu gebaut)
     const s = this.spot = new THREE.SpotLight('#fff0d2', 0, 75, .52, .65, 1.1); s.target.position.set(0, 0, -1); ctx.scene.add(s, s.target);
     await Promise.all(Object.entries(files).map(async ([p, f]) => { try { const d = (await f()).default; if (typeof d === 'function') await d(ctx, this); } catch (e) { console.error('[fahrzeug]', p, e); } }));
@@ -118,7 +119,7 @@ export default {
 
   // --- eigenes Auto ---
   /** setzt oder ersetzt das eigene Auto; ohne Ort: am nächsten freien Straßenrand */
-  ownCar(o = {}) { const g = { type: 'trabant', color: '#9fc0ae', ...this.ctx.save.get('garage.auto', {}), ...o }; if (this.own) this.remove(this.own); if (o.x == null) { const p = this.ctx.player.pos, r = this.parking.spotNear(p.x, p.z, 140) ?? { x: p.x + 4, z: p.z, heading: 0 }; Object.assign(g, { x: r.x, z: r.z, heading: r.heading, y: undefined }); } this.own = this.spawn(g.type, g.x, g.z, g.heading, { color: g.color, y: g.y, seed: 3 }); if (this.own) { this.own.mine = true; this._remember(this.own); } return this.own; },
+  ownCar(o = {}) { const g = { type: 'trabant', color: '#9fc0ae', ...this.ctx.save.get('garage.auto', {}), ...o }; if (this.own) this.remove(this.own); this.own = null; if (o.x == null) { const p = this.ctx.player.pos, r = this.parking.spotNear(p.x, p.z, 140) ?? { x: p.x + 4, z: p.z, heading: 0 }; Object.assign(g, { x: r.x, z: r.z, heading: r.heading, y: undefined }); } this.own = this.spawn(g.type, g.x, g.z, g.heading, { color: g.color, y: g.y, seed: 3 }); if (this.own) { this.own.mine = true; this._remember(this.own); } return this.own; },
   _ownCar() { const { save, world } = this.ctx, g = save.get('garage.auto'); if (g?.x != null && world.waterLevel(g.x, g.z) == null) this.ownCar(g); else { const r = this.parking.spotNear(-95, 121, 160) ?? { x: -95, z: 121, heading: 0 }; this.ownCar({ x: r.x, z: r.z, heading: r.heading }); } },
   _remember(v) { const g = { type: v.type, color: v.color, x: +v.pos.x.toFixed(2), y: +(v.pos.y + .1).toFixed(2), z: +v.pos.z.toFixed(2), heading: +v.heading.toFixed(3) }; this.ctx.save.set('garage.auto', g); this.ctx.ui.marker?.('auto', this.ctx.player?.vehicle === v ? null : { x: v.pos.x, y: v.pos.y + 1.8, z: v.pos.z, label: { de: 'Dein Auto' }, icon: 'auto', color: '#9fc0ae', minor: true, own: true }); },
 

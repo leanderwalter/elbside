@@ -120,7 +120,7 @@ export class Bau {
     this.leiste(name, spitz(w - b, h - b * .6, k, fein ? 5 : 3).map(([x, y]) => [x, y + b * .3]), b * 1.1, 0, d, true, !fein); for (let i = 1; i < bahnen; i++) this.kasten(name, -w / 2 + i * lw - b * .36, 0, 0, -w / 2 + i * lw + b * .36, hs - lw * .1 + (bahnen === 4 && i === 2 ? lw * .7 : lw * .4), d * .9, 'uon');
     for (let i = 0; i < bahnen; i++) this.leiste(name, bg(-w / 2 + (i + .5) * lw, hs - lw * .35, lw, .85), b * .7, 0, d * .85, false, true);
     if (bahnen === 4) for (const s of [-1, 1]) { this.leiste(name, bg(s * w / 4, hs - lw * .1, w / 2, .95), b * .85, 0, d, false, !fein); this.leiste(name, pass(s * w / 4, hs + lw * .82, lw * .42, 3, s, 5), b * .55, 0, d * .8, true, true); }
-    const r = bahnen === 1 ? w * .2 : bahnen === 2 ? w * .2 : bahnen === 3 ? w * .19 : w * .17, cy = hs + ah * (bahnen === 4 ? .6 : bahnen === 3 ? .5 : .43); if (bahnen > 1) { this.leiste(name, kreis(r, fein ? 12 : 8).map(([x, y]) => [x, y + cy]), b * .7, 0, d, true, !fein); this.leiste(name, pass(0, cy, r * .86, bahnen === 2 ? 3 : 4, 0, fein ? 5 : 4), b * .5, 0, d * .8, true, true); }
+    const r = bahnen === 1 ? w * .2 : bahnen === 2 ? w * .2 : bahnen === 3 ? w * .19 : w * .17, cy = hs + ah * (bahnen === 4 ? .6 : bahnen === 3 ? .5 : .43); if (bahnen > 1) { this.leiste(name, kreis(r, fein ? 12 : 8).map(([x, y]) => [x, y + cy]), b * .7, 0, d, true, !fein); this.leiste(name, pass(0, cy, r * .86, bahnen === 2 ? 3 : 4, 0, fein ? 5 : 3), b * .5, 0, d * .8, true, true); }
     if (bahnen === 3) for (const s of [-1, 1]) this.leiste(name, kreis(w * .105, 8).map(([x, y]) => [x + s * w * .27, y + hs + ah * .2]), b * .55, 0, d * .85, true, !fein);
     return this;
   }
@@ -174,7 +174,7 @@ export function standbild(b, m, o = {}) {
     arm(1, [.36, 1.02, -.08], [.1, 1.1, -.34]); arm(-1, [-.35, 1.0, -.06], [-.14, .98, -.32]); b.mit(new Matrix4().makeTranslation(-.06, 1.1, -.38).multiply(new Matrix4().makeRotationX(.85)).multiply(new Matrix4().makeRotationY(.12)), () => { b.kasten(m, -.2, -.14, -.02, -.004, .14, .03, ''); b.kasten(m, .004, -.14, -.02, .2, .14, .03, ''); });
     for (const s of [-1, 1]) b.schlauch(m, [[s * .07, 1.5, -.07, .035], [s * .1, 1.3, -.19, .045], [s * .1, 1.0, -.2, .04], [s * .12, .5, -.25, .035], [s * .13, .06, -.28, .03]], 6, 2);
   } else if (o.art === 'melanchthon') { // Hand auf der Brust, rechte reicht die Schrift
-    arm(-1, [-.34, 1.06, -.04], [-.04, 1.24, -.24], [.095, .1, .11]); arm(1, [.36, 1.04, -.06], [.36, 1.0, -.4], [.095, .11, .14]); b.rohr(m, [.24, 1.0, -.44], [.5, 1.03, -.46], .03, .03, 7, true);
+    arm(-1, [-.34, 1.06, -.04], [-.04, 1.24, -.24], [.095, .1, .11]); arm(1, [.35, 1.07, -.02], [.42, .87, -.24], [.095, .11, .13]); b.rohr(k, [.4, .93, -.14], [.44, .82, -.3], .06, .045, 7, true); b.rohr(m, [.42, .94, -.29], [.47, .68, -.34], .032, .032, 7, true);
     for (const s of [-1, 1]) b.schlauch(m, [[s * .09, 1.5, .02, .05], [s * .15, 1.4, -.12, .07], [s * .11, 1.15, -.2, .06], [s * .1, .6, -.24, .05], [s * .11, .06, -.27, .04]], 7, 2); b.schlauch(m, [[-.16, 1.44, .06, .05], [0, 1.5, .1, .07], [.16, 1.44, .06, .05]], 6, 3);
   } else if (o.art === 'justitia') { // Schwert rechts erhoben, Waage links
     const g = o.gold ?? m; b.schlauch(m, [[.17, 1.4, 0, .07], [.3, 1.34, -.05, .06], [.36, 1.5, -.12, .05], [.33, 1.66, -.16, .04]], 7, 3); b.schlauch(m, [[-.17, 1.4, 0, .07], [-.3, 1.2, -.04, .06], [-.36, 1.1, -.2, .045]], 7, 3); b.kugel(k, .33, 1.68, -.17, .045, { seg: 6 }); b.kugel(k, -.36, 1.1, -.22, .045, { seg: 6 });
@@ -200,7 +200,7 @@ export function angestrahlt(basis, farbe, flut, y0, h, oben = .2, staerke = 1) {
 
 /** Bleiverglasung: 1 m x 1 m, Rautenfeld; Licht = warme Fassung für die Nacht */
 export function bleiglas(art = 'raute', saat = 3) {
-  const mal = (licht) => (x, w, h) => { const r = zufall(saat), n = art === 'raute' ? 5 : 4; x.fillStyle = licht ? '#1a0f06' : '#0c1012'; x.fillRect(0, 0, w, h); const s = w / n; for (let j = -1; j <= n * 2; j++) for (let i = -1; i <= n; i++) { const q = r(), a = i * s + (j % 2 ? s / 2 : 0), b = j * s / 2; x.fillStyle = licht ? `hsl(${32 + q * 14},${70 + q * 20}%,${44 + q * 26}%)` : `hsl(${200 + q * 30},${14 + q * 16}%,${20 + q * 17}%)`; x.beginPath(); if (art === 'raute') { const g = s * .46; x.moveTo(a + s / 2, b - g + s / 2); x.lineTo(a + s / 2 + g, b + s / 2); x.lineTo(a + s / 2, b + g + s / 2); x.lineTo(a + s / 2 - g, b + s / 2); } else x.rect(i * s + 2, j * s / 2 * 1.4 + 2, s - 4, s * .7 - 4); x.fill(); } };
+  const mal = (licht) => (x, w, h) => { const r = zufall(saat), n = art === 'raute' ? 5 : 4; x.fillStyle = licht ? '#1a0f06' : '#0c1012'; x.fillRect(0, 0, w, h); const s = w / n; for (let j = -1; j <= n * 2; j++) for (let i = -1; i <= n; i++) { const q = r(), a = i * s + (j % 2 ? s / 2 : 0), b = j * s / 2; x.fillStyle = licht ? `hsl(${32 + q * 14},${70 + q * 20}%,${44 + q * 26}%)` : `hsl(${190 + q * 40},${6 + q * 9}%,${17 + q * 15}%)`; x.beginPath(); if (art === 'raute') { const g = s * .46; x.moveTo(a + s / 2, b - g + s / 2); x.lineTo(a + s / 2 + g, b + s / 2); x.lineTo(a + s / 2, b + g + s / 2); x.lineTo(a + s / 2 - g, b + s / 2); } else x.rect(i * s + 2, j * s / 2 * 1.4 + 2, s - 4, s * .7 - 4); x.fill(); } };
   const o = { kachel: true }; return [leinwand(256, 256, mal(false), o), leinwand(256, 256, mal(true), o)];
 }
 

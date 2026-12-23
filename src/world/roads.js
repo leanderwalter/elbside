@@ -43,7 +43,7 @@ export default {
   _an({ art, d, nr, text }) {
     if (art === 'fehler') { console.error('[strassen]', text); if (nr != null) this.offen.delete(nr); return; }
     if (art === 'texturen') {
-      const L = EBENEN.length, an = [2, 4, 8][this.ctx.quality], t = (a, srgb) => { const x = new THREE.DataArrayTexture(a, N, N, L); x.format = THREE.RGBAFormat; x.wrapS = x.wrapT = THREE.RepeatWrapping; x.minFilter = THREE.LinearMipmapLinearFilter; x.magFilter = THREE.LinearFilter; x.generateMipmaps = true; x.anisotropy = an; if (srgb) x.colorSpace = THREE.SRGBColorSpace; x.needsUpdate = true; x.onUpdate = () => { x.onUpdate = null; }; return x; };
+      const L = EBENEN.length, an = [2, 4, 8][this.ctx.quality], t = (a, srgb) => { const x = new THREE.DataArrayTexture(a, N, N, L); x.format = THREE.RGBAFormat; x.wrapS = x.wrapT = THREE.RepeatWrapping; x.minFilter = THREE.LinearMipmapLinearFilter; x.magFilter = THREE.LinearFilter; x.generateMipmaps = true; x.anisotropy = an; if (srgb) x.colorSpace = THREE.SRGBColorSpace; x.needsUpdate = true; return x; };
       uni.uFarbe.value = t(d.farbe, true); uni.uNor.value = t(d.nor, false); this.gruppe.visible = true;
     } else if (art === 'bilder') {
       const t = (b, sch) => { const x = new THREE.Texture(b); x.flipY = false; x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = sch; x.generateMipmaps = true; x.minFilter = THREE.LinearMipmapLinearFilter; x.needsUpdate = true; return x; }; uni.uBild.value = t(d.fahrbahn, 4); this.mat.tafel = tafel(t(d.atlas, 8));

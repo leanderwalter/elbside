@@ -8,7 +8,7 @@ const CSS = `
 .hk-zust.an{opacity:1;transform:none}.hk-zust i{display:block;height:.5em;border-radius:.3em;background:#ffffff26;margin-top:.45em;overflow:hidden}.hk-zust b{display:block;height:100%;border-radius:.3em;background:#8fd18a;transition:width .12s}
 .hk-ruf{position:absolute;left:0;top:0;text-align:center;font-family:var(--schrift-plakat,inherit);font-weight:800;text-shadow:0 .06em .3em #000b,0 0 .08em #000;will-change:transform;white-space:nowrap;font-size:2.1em;line-height:1.08}
 .hk-ruf span{display:block;animation:hkr 1.7s cubic-bezier(.2,1.4,.4,1) both}.hk-ruf em{display:block;font-style:normal;font-size:.6em;font-weight:700;opacity:.95}
-.hk-boe{position:absolute;left:50%;top:27%;transform:translateX(-50%);font:800 1.7em var(--schrift-plakat,inherit);letter-spacing:.05em;text-shadow:0 .06em .3em #000b;opacity:0;transition:opacity .2s}.hk-boe.an{opacity:1}
+.hk-boe{position:absolute;left:50%;top:calc(var(--rand,18px) + 4.6em);transform:translateX(-50%);font:800 1.25em var(--schrift-plakat,inherit);letter-spacing:.05em;padding:.2em .8em;border-radius:.4em;background:rgb(24 62 58/.92);opacity:0;transition:opacity .2s}.hk-boe.an{opacity:1}
 .hk-rand{position:absolute;inset:0;box-shadow:inset 0 0 9em #b5392b;opacity:0;transition:opacity .15s}
 @keyframes hkr{0%{transform:scale(.3) translateY(.5em);opacity:0}16%{transform:scale(1.18);opacity:1}28%{transform:scale(1)}72%{opacity:1}100%{transform:translateY(-1.5em);opacity:0}}
 @media (max-width:900px){.hk-mon,.hk-zust{width:12em}.hk-zust{bottom:20em}}`;

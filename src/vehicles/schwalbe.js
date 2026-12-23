@@ -299,7 +299,7 @@ export class Schwalbe extends Zweirad {
   _blinker(dt, v, av) {
     if (this.blink != null) return this.blink; if (this.liegt) return 2; if (!this.driver) return 0; this.bS = (this.bS ?? 0) - dt; this.bHalt = (this.bHalt ?? 0) - dt;
     if (this.bS <= 0) {
-      this.bS = .15; const pts = this.path && !this.path.done ? this.path.pts.slice(this.path.i, this.path.i + 14) : this.driver === 'player' ? this.ctx.map?.route?.points : null; let r = 0; if (pts?.length > 1 && av > 1.5) r = abbiegen(pts, this.pos.x, this.pos.z, this.heading, max(16, av * 3)); this.bWeg = r;
+      this.bS = .15; const pts = this.path && !this.path.done ? this.path.pts.slice(max(0, this.path.i - 1), this.path.i + 14) : this.driver === 'player' ? this.ctx.map?.route?.points : null; let r = 0; if (pts?.length > 1 && av > 1.5) r = abbiegen(pts, this.pos.x, this.pos.z, max(16, av * 3)); this.bWeg = r;
       const st = this.s.st; if (abs(st) > .3 && av < 14 && av > .8 && !this.drift) { this.bLenk = sign(st) === sign(this.bLenk || st) ? (this.bLenk ?? 0) + sign(st) * .15 : sign(st) * .15; if (abs(this.bLenk) > (this._kreuzung() ? .14 : av < 6 ? .55 : 9)) { this.bArt = sign(st); this.bHalt = .75; } } else this.bLenk = 0; if (r) { this.bArt = r; this.bHalt = .5; }
     } return this.bHalt > 0 ? this.bArt : 0;
   }
@@ -345,8 +345,11 @@ export class Schwalbe extends Zweirad {
   dispose() { this._stumm(); this.hupTon?.stop?.(); this.mo.dispose(); if (this.sozius) this.pillion(null); super.dispose(); }
 }
 
-/** Biegt die Punktliste in den nächsten m Metern ab? -1 links, 1 rechts, 0 nein */
-export function abbiegen(p, x, z, h, m) { let ax = x, az = z, s = 0, hx = -sin(h), hz = -cos(h), sum = 0; for (let i = 0; i < p.length && s < m; i++) { const dx = p[i].x - ax, dz = p[i].z - az, l = hypot(dx, dz); if (l < 1.5) { ax = p[i].x; az = p[i].z; s += l; continue; } const kr = (hx * dz - hz * dx) / l, ge = (hx * dx + hz * dz) / l, w = atan2(kr, ge); if (i && s < m) sum += w; if (abs(sum) > .7) return sign(sum); hx = dx / l; hz = dz / l; ax = p[i].x; az = p[i].z; s += l; } return 0; }
+/** Biegt die Punktliste in den nächsten m Metern ab? -1 links, 1 rechts, 0 nein. Beginnt beim nächstgelegenen Abschnitt; weiter als 30 m daneben zählt nicht */
+export function abbiegen(p, x, z, m) {
+  let b = 900, k = -1, ax = 0, az = 0; for (let i = 1; i < p.length; i++) { const u = p[i - 1], v = p[i], dx = v.x - u.x, dz = v.z - u.z, t = klemm(((x - u.x) * dx + (z - u.z) * dz) / (dx * dx + dz * dz || 1), 0, 1), qx = u.x + dx * t, qz = u.z + dz * t, d = (qx - x) ** 2 + (qz - z) ** 2; if (d < b) { b = d; k = i; ax = qx; az = qz; } }
+  if (k < 0) return 0; let hx = 0, hz = 0, sum = 0, s = 0; for (let i = k; i < p.length && s < m; i++) { const dx = p[i].x - ax, dz = p[i].z - az, l = hypot(dx, dz); if (l < 1) continue; if (hx || hz) { sum += atan2((hx * dz - hz * dx) / l, (hx * dx + hz * dz) / l); if (abs(sum) > .7) return sign(sum); } hx = dx / l; hz = dz / l; ax = p[i].x; az = p[i].z; s += l; } return 0;
+}
 
 /** kleines System, das nach allen anderen läuft: führt den Fahrer während eines Sturzes; in der Ich-Ansicht bleiben Horizont ruhig und Unterarme am Lenker */
 class Reiter {

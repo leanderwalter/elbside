@@ -39,8 +39,15 @@ export function lichtteppich(world, lampen, R = 13) {
   const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 4; return { mesh, setze: (i, v) => { an[i] = v; }, mat: m };
 }
 /** n echte Punktlichter, die sich die jeweils wichtigsten brennenden Laternen teilen */
+/** Geliehenes Licht der Welt: gleiche Lichtzahl, also muss sich beim Start kein Material der Altstadt neu übersetzen. halte() setzt den Wert nach allen anderen Systemen noch einmal. */
+export class Leihlicht {
+  constructor(l, o) { this.l = l; this.position = l.position; this.soll = 0; this.alt = { color: l.color.clone(), position: l.position.clone(), distance: l.distance, decay: l.decay, angle: l.angle, penumbra: l.penumbra, ziel: l.target?.position.clone() }; l.color.set(o.farbe); for (const k of ['distance', 'decay', 'angle', 'penumbra']) if (o[k] != null) l[k] = o[k]; this.target = l.target; }
+  get intensity() { return this.soll; } set intensity(v) { this.soll = v; this.l.intensity = v; }
+  halte() { this.l.intensity = this.soll; }
+  zurueck() { const { l, alt } = this; l.color.copy(alt.color); l.position.copy(alt.position); l.distance = alt.distance; l.decay = alt.decay; l.intensity = 0; if (alt.angle != null) { l.angle = alt.angle; l.penumbra = alt.penumbra; l.target.position.copy(alt.ziel); } }
+}
 export class Lichtstaffel {
-  constructor(root, n, o = {}) { this.l = Array.from({ length: n }, () => { const p = new THREE.PointLight(o.farbe ?? '#ffa552', 0, o.weite ?? 19, 1.7); p.position.set(0, -50, 0); root.add(p); return { p, ziel: -1, a: 0 }; }); this.kraft = o.kraft ?? 60; this.t = 0; }
+  constructor(lichter, o = {}) { this.l = lichter.map((p) => { p.position.set(0, -50, 0); return { p, ziel: -1, a: 0 }; }); this.kraft = o.kraft ?? 60; this.t = 0; }
   update(dt, lampen, cam) {
     if ((this.t -= dt) <= 0) { this.t = .15; const r = lampen.map((q, i) => ({ i, q, d: Math.hypot(q.x - cam.x, q.z - cam.z) })).filter((e) => e.q.hell > .02 && e.d < 70).sort((a, b) => a.d - b.d).slice(0, this.l.length); this.soll = new Set(r.map((e) => e.i)); }
     const s = this.soll ?? new Set(); for (const l of this.l) if (l.ziel >= 0) s.has(l.ziel) ? 0 : l.weg = true;

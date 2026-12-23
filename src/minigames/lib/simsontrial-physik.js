@@ -3,6 +3,7 @@
 export const H = 1 / 1000, RAD = .3, G = 10.6;
 const M = 112, I = 23, MR = 7.5, IR = .52, HI = [-.6, -.43], VO = [.66, -.43]; // Masse, Trägheit; Aufhängungen hinten/vorn relativ zum Schwerpunkt
 const KF = 9800, DF = 900, KS = 62000, DS = 950, WEG = .17; // Feder, Dämpfer, starre Führung, Federweg
+export const FEIN = { zug: 600, steil: 1.8, ruck: 60, ruckSteil: 2 }; // Zurücklehnen: Drehmoment, Abnahme mit der Steigung; Schwung der Bewegung
 const klemm = (v, a, b) => v < a ? a : v > b ? b : v;
 export const BELAG = { gras: [.95, .022], erde: [1, .02], holz: [.9, .008], reifen: [1.15, .03], modder: [.62, .2], stroh: [1.05, .05], blech: [.72, .008], stein: [1, .008], wasser: [.3, .3] }; // Haftung, Rollwiderstand
 /** Körperpunkte des Rahmens: [u, v, r, art]; kopf und bauch bedeuten Sturz */
@@ -18,7 +19,7 @@ export class Moped {
   /** eine Bildlänge rechnen; gas -1..1, neig -1 (zurück) .. 1 (vor), hupf gehalten */
   lauf(dt) { this.acc = Math.min(.06, this.acc + dt); while (this.acc >= H) { this.schritt(H); this.acc -= H; } }
   schritt(h) {
-    const { k, rad: [r, v] } = this, tot = !!this.sturz; this.t += h; this.lean += klemm(((tot ? 0 : this.neig) - this.lean) * 14, -7.5, 7.5) * h; this.gasIst += ((tot ? 0 : this.gas) - this.gasIst) * 14 * h;
+    const { k, rad: [r, v] } = this, tot = !!this.sturz; this.t += h; const ruck = klemm(((tot ? 0 : this.neig) - this.lean) * 14, -7.5, 7.5); this.lean += ruck * h; this.gasIst += ((tot ? 0 : this.gas) - this.gasIst) * 14 * h;
     const c = Math.cos(this.a), s = Math.sin(this.a); let fx = 0, fy = -G * M, tq = 0;
     // Federn
     for (const [q, an] of [[r, HI], [v, VO]]) { const ax = an[0] * c - an[1] * s, ay = an[0] * s + an[1] * c, dx = q.x - this.x - ax, dy = q.y - this.y - ay, e = dx * c + dy * s, u = -dx * s + dy * c, rvx = q.vx - (this.vx - this.w * (q.y - this.y)), rvy = q.vy - (this.vy + this.w * (q.x - this.x)), re = rvx * c + rvy * s, ru = -rvx * s + rvy * c, fest = 1 + this.hock * .0;
@@ -28,7 +29,7 @@ export class Moped {
     const vor = this.tempo, rs = r.w * RAD, amBoden = this.seitBoden < .06; let T = 0;
     if (this.gasIst > .02) T = this.gasIst * 262 * klemm(1.12 - rs / 13.5, 0, 1); else if (this.gasIst < -.02) { if (rs > .5 || vor > .6) for (const [q, m] of [[r, 190], [v, 230]]) { const b = klemm(q.w * IR / h, -m * -this.gasIst, m * -this.gasIst); q.w -= b / IR * h; tq -= b; } else T = this.gasIst * 95 * klemm(1 + rs / 1.7, 0, 1); }
     // Fahrhilfe: je steiler das Vorderrad über dem Boden steht, desto mehr nimmt der Fahrer von selbst Gas weg und dämpft
-    const steig = this.a - this.hang, rad1 = this.bodenH && !this.bodenV; if (T > 0 && amBoden) T *= klemm(1 - (steig - .62) / .5, .12, 1); r.w += T / IR * h; tq += T * (amBoden ? .5 : .3); const L = -this.lean; tq += L * (amBoden ? (rad1 && L < 0 ? 420 : 300 * (L > 0 ? klemm(1.25 - steig * 1.1, .15, 1) : 1)) : 215); this.w *= Math.exp(-(amBoden ? (rad1 ? 3 : 1) : 1.6) * h);
+    const steig = this.a - this.hang, rad1 = this.bodenH && !this.bodenV; if (T > 0 && amBoden) T *= klemm(1 - (steig - .62) / .5, .12, 1); r.w += T / IR * h; tq += T * (amBoden ? .5 : .3); const L = -this.lean; tq += L * (amBoden ? (rad1 && L < 0 ? 420 : L > 0 ? FEIN.zug * klemm(1.25 - steig * FEIN.steil, .1, 1) : 300) : 215); if (amBoden) tq -= ruck * (ruck < 0 ? FEIN.ruck * klemm(1.2 - steig * FEIN.ruckSteil, 0, 1) : FEIN.ruck * .5); /* Gewicht mit Schwung nach hinten zieht die Nase hoch */ this.w *= Math.exp(-(amBoden ? (rad1 ? 3 : 1) : 1.6) * h);
     // Hüpfer: halten = in die Knie, loslassen = hoch
     if (!tot && this.hupf) this.hock = Math.min(1, this.hock + h * 4.2); else if (this.hock > 0) { if (amBoden && !tot && this.hock > .25) { const q = this.hock; this.vy += (1.1 + 1.75 * q) * c; this.vx -= (1.1 + 1.75 * q) * s * .6; this.w += -this.lean * 1.5 * q; for (const z of [r, v]) { z.vy += 1.9 * q; } this.ereignis.push(['hupf', q]); } this.hock = 0; }
     this.vx += fx / M * h; this.vy += fy / M * h; this.w += tq / I * h; const luft = Math.exp(-.012 * Math.abs(this.vx) * h); this.vx *= luft; for (const q of [r, v]) { q.vx += q.fx / MR * h; q.vy += q.fy / MR * h; }

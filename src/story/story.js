@@ -63,7 +63,7 @@ export default {
   /** Marke fürs nächste Kapitel in der freien Stadt */
   marke(an = true) {
     this.ohne?.(); this.ohne = null; if (!an || !this.bereit) return; const c = this.next, { ctx } = this; if (!c) return; const l = this.stand.lauf, wo = (l?.id === c.id && l.bild?.player) || c.start; if (!wo) return; const text = l?.id === c.id && l.schritte.length ? `Weiter: ${t(c.title)}` : `Kapitel ${c.nr}: ${t(c.title)}`;
-    ctx.ui.marker('story:next', { x: wo.x, y: ctx.world.height(wo.x, wo.z) + 1, z: wo.z, label: text, color: GOLD, icon: 'story' }); const weg = ctx.interact.add({ x: wo.x, z: wo.z, r: 3.5, key: 'talk', prio: 2, label: { de: text }, enabled: () => !this.active && !ctx.minigames?.active, action: () => this.start(c.id) }); this.ohne = () => { weg(); ctx.ui.marker('story:next', null); };
+    ctx.ui.marker('story:next', { x: wo.x, y: ctx.world.height(wo.x, wo.z) + 2.3, z: wo.z, label: text, color: GOLD, icon: 'story' }); const weg = ctx.interact.add({ x: wo.x, z: wo.z, r: 3.5, key: 'talk', prio: 2, label: { de: text }, enabled: () => !this.active && !ctx.minigames?.active, action: () => this.start(c.id) }); this.ohne = () => { weg(); ctx.ui.marker('story:next', null); };
   },
   update(dt) { this.szene?.update(dt); },
 

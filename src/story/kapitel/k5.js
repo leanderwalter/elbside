@@ -14,7 +14,7 @@ export default {
 
   async run(s) {
     const w = werk(s), { ctx } = s, E = w.eck();
-    const stand = () => { const g = s.spawn(new w.THREE.Group(), { x: STAND.x, z: STAND.z, heading: 0 }), a = s.prop('tafel', { text: ['ABLASS 2.0', 'Falsch geparkt?', 'Einmal zahlen,', 'gut schlafen.', 'Jetzt mit Jahresabo'] }), b = s.prop('tisch'), c = s.prop('schirm'); a.position.set(-1.5, 0, -.4); a.scale.setScalar(1.5); b.position.set(1.2, 0, 0); c.position.set(1.2, 0, .2); g.add(a, b, c); return g; };
+    const stand = () => { const g = s.spawn(new w.THREE.Group(), { x: STAND.x, z: STAND.z, heading: 0 }), a = w.aufsteller(['ABLASS 2.0', 'Falsch geparkt?', 'Einmal zahlen,', 'gut schlafen.', 'Jetzt mit Jahresabo']), b = s.prop('tisch'), c = s.prop('schirm'); a.position.set(-1.5, 0, -.4); a.scale.setScalar(1.5); b.position.set(1.2, 0, 0); c.position.set(1.2, 0, .2); g.add(a, b, c); return g; };
     const leute = (n = 16) => w.menge({ x: STAND.x, z: STAND.z, r0: 4.5, r: 9, n, von: -2.7, bis: -.4, blick: STAND, outfits: ['alltag', 'tourist', 'oma', 'alltag', 'student', 'opa', 'arbeiter', 'kind'] });
 
     await s.step('angebot', async () => {
@@ -96,7 +96,7 @@ export default {
 
     await s.step('kamera', async () => {
       const el = w.html('<div style="position:absolute;inset:0;background:radial-gradient(ellipse at center,#0f2f2e00 40%,#06100fd0 100%),repeating-linear-gradient(0deg,#00000038 0 2px,#0000 2px 4px)"></div><div style="position:absolute;inset:4vmin;border:2px solid #cfe8c055"></div><div data-k style="position:absolute;left:6.5vmin;top:6vmin;color:#dff2cf;font:700 clamp(14px,2.6vmin,40px)/1.4 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;white-space:pre"></div><div style="position:absolute;right:6.5vmin;top:6vmin;color:#ff5a45;font:700 clamp(14px,2.6vmin,40px)/1.4 ui-monospace,Menlo,Consolas,monospace">● REC</div>'), kopf = el.querySelector('[data-k]'); let sek = 0, was = ''; const uhr = w.takt((dt) => { sek += dt; const q = Math.floor(sek) + 11522; kopf.textContent = `${was}\n0${Math.floor(q / 3600)}:${String(Math.floor(q / 60) % 60).padStart(2, '0')}:${String(q % 60).padStart(2, '0')}`; });
-      const alt = ctx.sky.hour; await s.fade(true); const steht = ['kaethe', 'philine', 'bolle', 'tetzlaff']; for (const f of steht) s.weg(f); ctx.player.setVisible?.(false); await s.hour(3.2); s.weather('clear'); await s.fade(false);
+      const alt = ctx.sky.hour; await s.fade(true); const steht = ['kaethe', 'philine', 'bolle', 'tetzlaff']; for (const f of steht) s.weg(f); ctx.player.setVisible?.(false); await w.uhr(3.2); s.weather('clear'); await s.fade(false);
       try {
         was = 'ABLASS 2.0 · KAMERA 07 · MARKT'; let m = s.swan({ x: -26, z: 10, paper: true, path: [{ x: -26, z: 10 }, { x: -44, z: 5 }], speed: 1.5 });
         await s.cut([{ pos: s.p(-33, 7.5, 24), look: s.p(-35, .4, 7), ms: 3600, fov: 58, name: 'tetzlaff', text: 'Da. 3 Uhr 12. Etwas Weißes.' }, { pos: s.p(-33, 7.5, 24), look: s.p(-38, .4, 6), hart: false, ms: 3000, fov: 40, name: 'bolle', text: 'Das ist Nebel.' }, { pos: s.p(-33, 7.5, 24), look: s.p(-41, .4, 6), hart: false, ms: 3000, fov: 34, name: 'philine', text: 'Nebel trägt kein Papier. Das ist ein Kind. In einem Bettlaken.' }]);
@@ -105,7 +105,7 @@ export default {
         was = 'ABLASS 2.0 · KAMERA 31 · SCHLOSSPLATZ'; m = s.swan({ x: -330, z: -14, paper: true, heading: 1.3, path: [{ x: -330, z: -14 }, { x: -338, z: -16 }], speed: 1.6 }); const flug = s.wait(3.4).then(() => m.fliege([{ x: -350, y: 12, z: -22 }, { x: -392, y: 34, z: -30 }, { x: -430, y: 60, z: -6 }], { speed: 10, weg: true })).catch(() => {});
         await s.cut([{ pos: s.p(-318, 5.6, -8), look: s.p(-336, 1.5, -15), ms: 3400, fov: 56, name: 'tetzlaff', text: 'Jetzt geht es zur Kirche. Und dann …' }, { pos: s.p(-318, 5.6, -8), look: [-372, 22, -26], hart: false, ms: 3400, fov: 56, name: 'bolle', text: '… nach oben.' }, { pos: s.p(-318, 5.6, -8), look: [-404, 40, -16], hart: false, ms: 3200, fov: 60, name: 'philine', text: 'Niemand geht nach oben weg.' }]); void flug;
       } finally { uhr(); el.weg(); ctx.player.setVisible?.(true); }
-      await s.fade(true); await s.hour(Math.max(alt, 18.6)); for (const f of steht) s.figuren.get(f)?.setVisible(true); s.swan({ ...E.o(-14, 4, -1.3), paper: true }); await s.fade(false); if (w.weit(E.x, E.z) > 25) await s.teleport(...E.l(-5, 3, -1.4));
+      await s.fade(true); await w.uhr(Math.max(alt, 18.6)); for (const f of steht) s.figuren.get(f)?.setVisible(true); s.swan({ ...E.o(-14, 4, -1.3), paper: true }); await s.fade(false); if (w.weit(E.x, E.z) > 25) await s.teleport(...E.l(-5, 3, -1.4));
       const f = await s.talk('philine', ['Fassen wir zusammen. Weiß. Klein. Watschelt. Kann fliegen. Interessiert sich für Papier.', 'Was ist das?'], { options: [
         { text: 'Ein Schwan.', antwort: ['bolle: Hahaha. Ein Schwan. Mit was denn, mit den Händen?', 'philine: Das wäre ja albern.', ['kaethe', 'Ich sag nichts. Aber ich hab’s gehört.']] },
         { text: 'Eine Drohne.', antwort: ['tetzlaff: Endlich. Technik. Weiß, klein, fliegt, instabiler Gang. Das ist eine Drohne vom Vorjahr.'] },

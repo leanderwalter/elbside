@@ -8,7 +8,7 @@ export const FIGUREN = {
   bolle: { name: 'Bolle', voll: 'Polizeihauptmeister Bolle', outfit: 'polizei', seed: 66, age: 58, height: 1.78, ton: .7, tempo: .78 },
   martin: { name: 'Martin', voll: 'Martin, Schwan', tier: true, ton: .6, tempo: 1 },
   du: { name: 'Du', voll: 'Du', outfit: 'alltag', seed: 1, ton: 1, tempo: 1.1 },
-  navi: { name: 'Käthe (Telefon)', outfit: 'oma', female: true, seed: 11, ton: 1.12, tempo: .95, telefon: true },
+  navi: { name: 'Käthe (Telefon)', outfit: 'oma', female: true, seed: 11, ton: 1.12, tempo: .95, telefon: true, bild: 'kaethe' },
 };
 
 /** Beschreibung zu einer Kennung oder einem freien Namen */

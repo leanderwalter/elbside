@@ -1,4 +1,4 @@
-// Rasenmähen im Arthur-Lambert-Stadion. In 100 Sekunden ist Anpfiff, und das Grünflächenamt hat mitten auf dem Platz ein Blumenbild bestellt.
+// Rasenmähen im Arthur-Lambert-Stadion. In 110 Sekunden ist Anpfiff, und das Grünflächenamt hat mitten auf dem Platz ein Blumenbild bestellt.
 // Die Entscheidung je Sekunde: wie eng fahre ich an der letzten Bahn? Zu eng = Überlappung, die Kombo fällt. Zu weit = Haarbüschel. Wenden geht nur im Drift schnell genug.
 // Koordinaten: (u, v) auf dem Platz, u längs, v quer; Gruppe `platz` dreht sie in die Welt. Kurs h wie im Bauplan: vorwärts = (-sin h, -cos h).
 import * as THREE from 'three';
@@ -7,7 +7,7 @@ import { MOTIVE } from '../lib/rasen-motive.js';
 import { maeher, maulwurf, regner, kanister, baelle, tor, liege, harke, bande } from '../lib/rasen-bau.js';
 import { Partikel, Rufe, clamp, mix, ss, damp, wrap, frei } from '../lib/rasen-werkzeug.js';
 
-const ORT = { x: 124, z: 227.65, rot: -.2181 }, CR = Math.cos(ORT.rot), SR = Math.sin(ORT.rot), ZEIT = 100, HB = 1.5, { sin, cos, abs, hypot, max, min, PI, random, sign } = Math;
+const ORT = { x: 124, z: 227.65, rot: -.2181 }, CR = Math.cos(ORT.rot), SR = Math.sin(ORT.rot), ZEIT = 110, HB = 1.5, { sin, cos, abs, hypot, max, min, PI, random, sign } = Math;
 const welt = (u, v) => ({ x: ORT.x + u * CR + v * SR, z: ORT.z - u * SR + v * CR }), START = { u: -FW / 2 - 3.4, v: -FH / 2 + 1.55, h: -PI / 2 }, WS = welt(START.u, START.v);
 const REGNER = [[-19, -15.5], [-20, 14.5], [19.5, 14.5], [-1, -17], [2, 17]], WART = { u: 19.5, v: -11.5 }, TORU = FW / 2 + 3.5, RANDU = FW / 2 + 6, RANDV = FH / 2 + 6;
 const SPRUCH = {
@@ -19,7 +19,7 @@ const wahl = (l) => l[random() * l.length | 0];
 export default {
   id: 'rasen', cat: 'sport', name: { de: 'Mäh, Luther, mäh' }, desc: { de: 'Gleich ist Anpfiff, und der Rasen steht kniehoch. Mäh alles ab, nur nicht das Blumenbild: Das hat der Stadtrat beschlossen.' },
   how: [{ keys: 'W A S D', de: 'Fahren und lenken' }, { keys: 'Leertaste', de: 'Drift: am Bahnende halten und herumreißen' }, { keys: 'Shift', de: 'Mähwerk anheben (über Blumen fahren)' }, { keys: 'Bahn an Bahn', de: 'Frischer Schnitt hält die Kombo' }],
-  place: { ...WS, heading: START.h + ORT.rot }, radius: 3.4, score: { unit: { de: 'Punkte' }, better: 'high', medals: [6500, 11500, 15000] }, hour: 15, weather: 'clear', countdown: true,
+  place: { ...WS, heading: START.h + ORT.rot }, radius: 3.4, score: { unit: { de: 'Punkte' }, better: 'high', medals: [6800, 11300, 14300] }, hour: 15, weather: 'clear', countdown: true,
 
   async load(g) {
     const s = g.s, { ctx } = g, w = ctx.world, G = s.G = new THREE.Group(); G.position.set(ORT.x, 0, ORT.z); G.rotation.y = ORT.rot; g.add(G); s.eigen = [];
@@ -48,12 +48,12 @@ export default {
     s.gras = new Partikel(620, new THREE.TetrahedronGeometry(1).scale(.42, 1.35, .3), new THREE.MeshLambertMaterial(), (x, z) => s.bodenY ?? -99); s.wasser = new Partikel(520, new THREE.SphereGeometry(1, 6, 4), new THREE.MeshStandardMaterial({ color: '#dff2fa', roughness: .1, transparent: true, opacity: .75 })); G.add(s.gras.m, s.wasser.m); s.rufe = new Rufe(g); s.bodenY = s.y(0, 0);
     this.anzeige(g); Object.assign(s, { u: START.u, v: START.v, h: START.h, vu: 0, vv: 0, w: 0, lk: 0, hy: 0, vy: 0, heb: 0, tank: 1, mult: 1, kt: 0, km: 0, frisch: 0, p: 0, drift: 0, boost: 0, nassT: 0, stoss: 0, laerm: 0, wachT: 0, phase: 'start', rollA: 0, maulT: 7, welle: 0, funde: 0, tore_: 0, aus: 0, kante: 0, blumT: 0, nick: 0, hist: [] });
     s.motor = ctx.audio.engine?.('tractor'); s.motor?.setVolume?.(.55); ctx.audio.register?.('rasen_schnitt', schnittTon); s.schnitt = g.loop('rasen_schnitt', { vol: 0 });
-    this.stelle(s); this.kamera(g, true);
+    this.stelle(s); this.karte(g); this.kamera(g, true);
   },
 
   start(g) {
     const s = g.s; s.phase = 'spiel'; g.timer(ZEIT, () => this.schluss(g)); g.ctx.audio.music?.('race'); g.sound('whistle'); this.hud(g);
-    g.ctx.ui.banner({ de: 'Noch 100 Sekunden bis zum Anpfiff' }, { de: `Stehen lassen: ${s.motiv.name} aus ${s.motiv.sorte}` }, { ms: 2600 }); s.amt.say(`Der ${s.motiv.id === 'l' ? 'Buchstabe' : s.motiv.id === 'schloss' ? 'Turm' : 'Schwan'} bleibt stehen! Ratsbeschluss!`, 3.5);
+    g.ctx.ui.banner({ de: `Noch ${ZEIT} Sekunden bis zum Anpfiff` }, { de: `Stehen lassen: ${s.motiv.name} aus ${s.motiv.sorte}` }, { ms: 2600 }); s.amt.say(`Der ${s.motiv.id === 'l' ? 'Buchstabe' : s.motiv.id === 'schloss' ? 'Turm' : 'Schwan'} bleibt stehen! Ratsbeschluss!`, 3.5);
   },
 
   anzeige(g) {
@@ -99,7 +99,8 @@ export default {
     s.u += s.vu * dt; s.v += s.vv * dt; if (luft || s.vy) { s.vy -= 13 * dt; s.hy += s.vy * dt; if (s.hy <= 0) { s.hy = 0; s.nick = -.12; g.sound('thud', { vol: .7 }); g.ctx.cam.shake(.35); s.gras.spray({ n: 26, x: s.u, y: s.bodenY + .1, z: s.v, rx: 2, streu: 2.4, vy: 1.5, color: ['#5b3f27', '#4c6b2c'], size: .07, life: .8 }); s.vy = 0; } }
     // Bande
     for (const [k, R] of [['u', RANDU], ['v', RANDV]]) if (abs(s[k]) > R) { s[k] = sign(s[k]) * R; const q = k === 'u' ? 'vu' : 'vv', a = abs(s[q]); s[q] *= -.35; if (a > 3) { g.sound('metal', { vol: .5 }); g.ctx.cam.shake(.3); s.stoss = .15; } }
-    for (const k of [-1, 1]) { const du = s.u * k - (TORU - 1.2), im = abs(s.v) < 3.6; if (du > 0 && s.u * k < TORU + 2.2 && im) { if (abs(s.v) > 3.1) { s.v = sign(s.v) * 3.6; } else { s.u = k * (TORU - 1.2); if (s.vu * k > 0) { if (abs(s.vu) > 3) { g.sound('net', { vol: .8 }); g.ctx.cam.shake(.2); } s.vu *= -.3; } } } }
+    for (const k of [-1, 1]) { const du = s.u * k - (TORU - 1.2), im = abs(s.v) < 3.6; if (du > 0 && s.u * k < TORU + 2.2 && im) { if (abs(s.v) > 3.1) { const q = sign(s.v); s.v = q * 3.6; if (s.vv * q < 0) { if (abs(s.vv) > 3) { g.sound('metal', { vol: .5 }); g.ctx.cam.shake(.2); } s.vv *= -.3; } s.u -= k * 3 * dt; } // am Pfosten vorbei zum Feld hin rutschen
+      else { s.u = k * (TORU - 1.2); if (s.vu * k > 0) { if (abs(s.vu) > 3) { g.sound('net', { vol: .8 }); g.ctx.cam.shake(.2); } s.vu *= -.3; } } } }
     // Schneiden: die Strecke des Mähwerks in kurzen Stücken
     const du = s.u + F2[0] * 1.5, dv = s.v + F2[1] * 1.5, weg = s.du == null ? 0 : hypot(du - s.du, dv - s.dv); s.ein = damp(s.ein ?? 0, 0, 10, dt); let neu = 0;
     if (s.du != null && s.heb < .45 && !luft && weg > .001 && s.aus <= 0) {
@@ -110,7 +111,7 @@ export default {
     } s.du = du; s.dv = dv;
     if (weg > .001 && !luft) s.frisch = damp(s.frisch, s.heb < .45 ? clamp(neu / (HB * 2 * weg)) : 0, 7, dt);
     // Kombo
-    if (s.frisch > .5) { s.kt = 2.6; s.km += neu; const ziel = 26 + s.mult * 7; if (s.km > ziel && s.mult < 8) { s.km = 0; s.mult++; s.rufe.ruf(`Kombo ×${s.mult}`, s.V(s.u, s.bodenY + 2.9, s.v), { farbe: '#ffd34d', gross: 1 + s.mult * .06 }); g.sound('chime', { vol: .5, rate: .8 + s.mult * .09 }); } } else if (s.kt > 0) { s.kt -= dt * (drift ? .3 : 1); if (s.kt <= 0 && s.mult > 1) { s.mult--; s.km = 0; if (s.mult > 1) s.kt = .9; g.sound('pop', { vol: .4, rate: .7 }); } }
+    if (s.frisch > .5) { s.kt = 2.6; s.km += neu; const ziel = 26 + s.mult * 7; if (s.km > ziel && s.mult < 8) { s.km = 0; s.mult++; s.rufe.ruf(`Kombo ×${s.mult}`, s.V(s.u, s.bodenY + 2.9, s.v), { farbe: '#ffd34d', gross: 1 + s.mult * .06 }); g.sound('chime', { vol: .5, rate: .8 + s.mult * .09 }); } } else if (s.kt > 0) { s.kt -= dt * (drift ? .3 : s.heb > .45 && F.abstand(du, dv) < .8 ? .1 : 1); /* mit gehobenem Mähwerk über die Blumen: Kombo hält */ if (s.kt <= 0 && s.mult > 1) { s.mult--; s.km = 0; if (s.mult > 1) s.kt = .9; g.sound('pop', { vol: .4, rate: .7 }); } }
     if (drift) { for (let i = 0; i < 3; i++) s.gras.eins(s.u - F2[0] * .8 + R2[0] * (random() - .5) * 1.6, s.bodenY + .1, s.v - F2[1] * .8 + R2[1] * (random() - .5) * 1.6, -s.vu * .1 + (random() - .5) * 2 + r[0] * sign(vl) * 2, 1 + random() * 2, -s.vv * .1 + (random() - .5) * 2 + r[1] * sign(vl) * 2, nass > .3 ? '#5d6a4a' : ['#6b4b2e', '#4c6b2c'][random() * 2 | 0], .05 + random() * .05, .6, 9, .8); }
     s.tank = max(0, s.tank - dt * (.0085 + .012 * abs(gas))); s.stoss = max(0, s.stoss - dt); s.wank = damp(s.wank ?? 0, clamp(-s.w * vf * .012 + vl * .02, -.16, .16), 8, dt); s.nick = damp(s.nick, clamp(-(vf - (s.vfa ?? vf)) / max(dt, .001) * .004, -.08, .08), 7, dt); s.vfa = vf; s.rollA -= vf * dt;
     s.motor?.setRpm?.(clamp(.22 + abs(vf) / 13 + (drift ? .22 : 0) + (heb ? .12 : 0))); s.motor?.setLoad?.(clamp(.25 + abs(gas) * .5 + s.frisch * .3)); if (s.tank <= 0) s.motor?.setRpm?.(.12 + .12 * (sin(g.time * 23) > .3)); s.schnitt?.setVolume?.(s.heb < .45 && s.aus <= 0 ? .1 + .5 * s.frisch * clamp(abs(vf) / 6) : .03); s.schnitt?.setRate?.(.8 + clamp(abs(vf) / 12) * .5);
@@ -136,7 +137,7 @@ export default {
   },
 
   sprenger(g, dt) {
-    const s = g.s, F = s.feld, W = [[24, 2], [50, 3], [76, 5]]; if (s.welle < 3 && g.time > W[s.welle][0]) { const l = [...s.regner].filter((r) => !r.bruch).sort(() => random() - .5).slice(0, W[s.welle][1]); s.welle++; for (const r of l) r.an = 13; g.sound('spray', { vol: .5 }); g.ctx.ui.toast({ de: ['Die Beregnung ist da. Sie weiß nichts vom Spiel.', 'Beregnung, zweiter Teil. Der Zeitschalter ist von 1994.', 'Alle Regner an. Niemand findet den Schalter.'][s.welle - 1] }); }
+    const s = g.s, F = s.feld, W = [[24, 2], [54, 3], [84, 5]]; if (s.welle < 3 && g.time > W[s.welle][0]) { const l = [...s.regner].filter((r) => !r.bruch).sort(() => random() - .5).slice(0, W[s.welle][1]); s.welle++; for (const r of l) r.an = 13; g.sound('spray', { vol: .5 }); g.ctx.ui.toast({ de: ['Die Beregnung ist da. Sie weiß nichts vom Spiel.', 'Beregnung, zweiter Teil. Der Zeitschalter ist von 1994.', 'Alle Regner an. Niemand findet den Schalter.'][s.welle - 1] }); }
     let nah = 0; for (const r of s.regner) { r.auf = damp(r.auf, r.an > 0 || r.bruch > 0 ? 1 : 0, 5, dt); r.o.position.y = r.y - .85 * (1 - r.auf); r.o.rotation.y = -r.a;
       if (r.bruch > 0) { r.bruch -= dt; for (let i = 0; i < 7; i++) s.wasser.eins(r.u + (random() - .5) * .2, r.y + .3, r.v + (random() - .5) * .2, (random() - .5) * 2.4, 8 + random() * 4, (random() - .5) * 2.4, '#dff2fa', .06 + random() * .05, 1.5, 11, .2, .05); F.nass(r.u, r.v, 3.2, 5); if (r.bruch <= 0) r.an = -1; continue; }
       if (r.an <= 0) continue; r.an -= dt; r.a += dt * 1.5; if (r.auf < .7) continue;
@@ -196,8 +197,8 @@ export default {
     });
   },
   schluss(g) {
-    const s = g.s, W = s.feld.wertung(); s.phase = 'ende'; s.et = 0; s.W = W; g.sound('whistle'); g.sound('cheer', { vol: .8 }); g.ctx.audio.music?.('festival'); s.motor?.setRpm?.(.1); s.motor?.setLoad?.(.1); s.schnitt?.setVolume?.(0); s.zisch?.setVolume?.(0); s.el.box.querySelectorAll(':scope > div').forEach((d, i) => { if (d !== s.el.e) d.style.display = 'none'; }); g.marker('tank', null);
-    for (const r of s.regner) r.an = r.bruch = 0; const ze = s.fruh ? s.fruh * 60 : 0; s.zeilen = [['Gemäht', `${Math.round(W.flaeche * 100)} %`, Math.round(1500 * W.flaeche ** 2)], [`${s.motiv.name} erkannt`, `${Math.round(W.bild * 100)} %`, Math.round(3500 * W.bild ** 2)], ['Stadionstreifen', `${Math.round(W.streifen * 100)} %`, Math.round(1500 * W.streifen)]]; if (ze) s.zeilen.push(['Vor dem Anpfiff fertig', `${s.fruh} s`, ze]);
+    const s = g.s, W = s.feld.wertung(); s.phase = 'ende'; s.et = 0; s.W = W; g.hud('time', null); g.sound('whistle'); g.sound('cheer', { vol: .8 }); g.ctx.audio.music?.('festival'); s.motor?.setRpm?.(.1); s.motor?.setLoad?.(.1); s.schnitt?.setVolume?.(0); s.zisch?.setVolume?.(0); s.el.box.querySelectorAll(':scope > div').forEach((d, i) => { if (d !== s.el.e) d.style.display = 'none'; }); g.marker('tank', null);
+    for (const r of s.regner) r.an = r.bruch = 0; const ze = s.fruh ? s.fruh * 60 : 0; s.zeilen = [['Gemäht', `${Math.round(W.flaeche * 100)} %`, Math.round(1500 * W.flaeche ** 2)], [`${s.motiv.name} erkannt`, `${Math.round(W.bild * 100)} %`, Math.round(3500 * (s.motiv.schwer ?? 1) * W.bild ** 2)], ['Stadionstreifen', `${Math.round(W.streifen * 100)} %`, Math.round(1500 * W.streifen)]]; if (ze) s.zeilen.push(['Vor dem Anpfiff fertig', `${s.fruh} s`, ze]);
     s.basis = Math.round(s.p); s.summe = s.basis + s.zeilen.reduce((a, z) => a + z[2], 0); g.hud('p', { de: 'Punkte' }, s.basis);
     s.el.e.innerHTML = `<div class="papier" style="position:absolute;right:2.2em;top:50%;transform:translateY(-50%);width:19em;padding:1.1em 1.2em;opacity:0;transition:opacity .4s"><div class="druck" style="font-size:1.7em;margin-bottom:.45em">Abnahme</div>${[['Schnitt und Kombo', '', s.basis], ...s.zeilen].map((z) => `<div data-z style="display:flex;gap:.6em;align-items:baseline;opacity:0;transition:opacity .25s;margin:.3em 0"><span style="flex:1">${z[0]}</span><span style="color:var(--tinte-2,#4c4238)">${z[1]}</span><b class="ziffern" style="min-width:3.6em;text-align:right">+${z[2]}</b></div>`).join('')}<div data-s class="druck ziffern" style="font-size:2em;text-align:right;margin-top:.4em;border-top:.09em solid currentColor;padding-top:.3em">${s.basis}</div><p data-k style="margin:.5em 0 0;font-style:italic;opacity:0;transition:opacity .4s">${this.urteil(s, W)}</p></div>`; s.pan = s.el.e.firstElementChild; s.zl = [...s.pan.querySelectorAll('[data-z]')]; s.sel = s.pan.querySelector('[data-s]'); s.anz = 0; s.stand = 0;
   },

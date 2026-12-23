@@ -3,7 +3,7 @@
 // Entscheidung pro Sekunde: weiter rennen (Flamme!), Gas genau treffen, zurück zur flackernden Laterne, singen gehen oder den Lausbub jagen.
 import * as THREE from 'three';
 import { Funken, BILD } from '../lib/laternen-funken.js';
-import { laterneGeo, lichtteppich, Lichtstaffel, zuendstange, handlaterne, waechterKleid, kegel, broetchenkorb, feuerkorb, pantoffel, KOPF } from '../lib/laternen-kulisse.js';
+import { laterneGeo, lichtteppich, Leihlicht, Lichtstaffel, zuendstange, handlaterne, waechterKleid, kegel, broetchenkorb, feuerkorb, pantoffel, KOPF } from '../lib/laternen-kulisse.js';
 import { klaenge, ht, MELODIE, RUFE } from '../lib/laternen-klang.js';
 
 const DAUER = 120, GRIFF = 3, WEITE_FEUER = 3.6, GEHEN = 5.2, RENNEN = 8.6, KETTE_T = 10;
@@ -72,7 +72,10 @@ export default {
     s.gassen = GASSEN.map((name, i) => ({ name, i, fertig: false, l: s.lampen.filter((l) => l.gasse === i) }));
     const { gestell, glas } = laterneGeo(), M = new THREE.Matrix4(), n = s.lampen.length; s.mats = [new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .45 }), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .55, side: THREE.DoubleSide, depthWrite: false })];
     const eisen = new THREE.InstancedMesh(gestell, s.mats[0], n); s.glas = new THREE.InstancedMesh(glas, s.mats[1], n); eisen.castShadow = true; s.lampen.forEach((l, i) => { M.makeRotationY(i * 1.3).setPosition(l.x, l.y, l.z); eisen.setMatrixAt(i, M); s.glas.setMatrixAt(i, M); s.glas.setColorAt(i, new THREE.Color('#31424c')); }); eisen.computeBoundingSphere(); s.glas.computeBoundingSphere(); s.glas.renderOrder = 5; g.add(eisen); g.add(s.glas);
-    s.teppich = lichtteppich(w, s.lampen); g.add(s.teppich.mesh); s.licht = new Lichtstaffel(g.root, [2, 4, 5][ctx.quality], { kraft: 34 });
+    s.teppich = lichtteppich(w, s.lampen); g.add(s.teppich.mesh); { // echte Lichter: die der Straßenlaternen und Scheinwerfer ausleihen (die sind ja gerade ohne Strom), eigene nur, wenn es keine gibt
+      const da = ctx.furniture?.licht?.echt ?? [], auto = ctx.vehicles?.spot; s.leih = []; const leihe = (l, o) => { const q = new Leihlicht(l, o); s.leih.push(q); return q; }, punkt = (o) => { const l = new THREE.PointLight(o.farbe, 0, o.distance, o.decay); g.add(l); return l; }, NAH = { farbe: '#ffab5c', distance: 9, decay: 1.8 }, LAT = { farbe: '#ffa552', distance: 19, decay: 1.7 }, KEG = { farbe: '#ffc37a', distance: 24, decay: 1.35, angle: .52, penumbra: .85 };
+      s.nah = da[0] ? leihe(da[0], NAH) : punkt(NAH); s.licht = new Lichtstaffel(da.length > 1 ? da.slice(1).map((l) => leihe(l, LAT)) : ctx.quality ? [punkt(LAT), punkt(LAT)] : [], { kraft: 34 });
+      if (auto?.isSpotLight) s.spot = leihe(auto, KEG); else { s.spot = new THREE.SpotLight(KEG.farbe, 0, KEG.distance, KEG.angle, KEG.penumbra, KEG.decay); g.add(s.spot, s.spot.target); } }
     s.f = new Funken(700); g.add(s.f.object3d); s.f2 = new Funken(160, 30); s.f2.mat.depthTest = false; g.add(s.f2.object3d);
     for (const l of s.lampen) { l.schein = s.f.dauer({ x: l.x, y: l.y + KOPF, z: l.z, s: 5, a: 0, c: '#ff9a45' }); l.kern = s.f.dauer({ x: l.x, y: l.y + KOPF - .02, z: l.z, s: .5, a: 0, c: '#fff0c0', bild: BILD.glut }); l.punkt = s.f2.dauer({ x: l.x, y: l.y + 4.9, z: l.z, s: .5, a: 0, add: .4, c: '#9cc8e8', bild: BILD.tropfen }); l.motte = Math.random() * 9; }
     // --- Feuerkorb am Start ---
@@ -82,7 +85,7 @@ export default {
     s.stange = zuendstange(); s.hand = handlaterne(); p.fig.hold?.(s.stange, 'right'); if (!s.stange.parent) { s.stange.position.set(.34, .95, -.12); s.stange.rotation.x = -.12; p.o.add(s.stange); s.frei = true; } p.fig.hold?.(s.hand, 'left'); if (!s.hand.parent) { s.hand.position.set(-.36, 1.02, -.24); p.o.add(s.hand); s.handFrei = true; }
     const kleid = waechterKleid(); s.umhang = kleid.userData.umhang; s.hut = kleid.userData.hut; if (!p.fig.hands) { p.o.add(kleid); s.hut.position.y = 1.76; p.o.add(s.hut); } // echte Figuren bringen Hut und Umhang selbst mit
     s.docht = s.f.dauer({ s: .34, a: 1, c: '#ffd27a', bild: BILD.glut }); s.dochtS = s.f.dauer({ s: 1.6, a: .5, c: '#ff8a30' }); s.handS = s.f.dauer({ s: 1.1, a: .35, c: '#ffb45e' });
-    s.nah = new THREE.PointLight('#ffab5c', 7, 9, 1.8); g.add(s.nah); s.spot = new THREE.SpotLight('#ffc37a', 70, 24, .52, .85, 1.35); s.spot.castShadow = false; g.add(s.spot); g.add(s.spot.target); s.kegel = kegel(); g.add(s.kegel);
+    s.kegel = kegel(); g.add(s.kegel);
     // --- Lausbub, Bäcker, Liebespaar ---
     const bub = s.bub = { fig: g.person({ seed: 77, outfit: 'kind', height: 1.25, hat: 'cap' }), an: false, t: 21, zustand: 'weg', x: 0, z: 0, h: 0, weg: [], ziel: null, puste: 0 }; bub.fig.object3d.visible = false;
     const wer = (o) => { const f = g.person(o); f.object3d.visible = false; return f; };
@@ -278,15 +281,15 @@ export default {
   /** je mehr Laternen brennen, desto mehr Fenster trauen sich */
   dunkel(s) { const an = s.lampen.reduce((a, l) => a + l.hell, 0) / 16; if (s.moebel?.uNight) s.moebel.uNight.value = 0; if (s.haus?.uLit) s.haus.uLit.value = .03 + .42 * an; if (s.haus?.uShop) s.haus.uShop.value *= .12 + .5 * an; },
   kamera(g, c, dt) {
-    this.dunkel(g.s); const { s } = g, k = s.cam, p = s.p, inp = g.input, V = s.k1 ??= new THREE.Vector3(), L = s.k2 ??= new THREE.Vector3(), se = g.ctx.settings; if (g.ctx.paused) dt = 0; s.wackel = Math.max(0, (s.wackel ?? 0) - dt * .9);
+    this.dunkel(g.s); for (const q of g.s.leih) q.halte(); const { s } = g, k = s.cam, p = s.p, inp = g.input, V = s.k1 ??= new THREE.Vector3(), L = s.k2 ??= new THREE.Vector3(), se = g.ctx.settings; if (g.ctx.paused) dt = 0; s.wackel = Math.max(0, (s.wackel ?? 0) - dt * .9);
     if (s.phase === 'finale') { const f = s.f0, e = klemm(f.t / 2.2), q = e * e * (3 - 2 * e), a = f.t * .05; V.set(34 + Math.sin(a) * 50, p.y + 92, 92 - f.t * 3); L.set(34, p.y - 6, -22); if (!f.von) f.von = [k.pos.clone(), k.blick.clone()]; k.p2 ??= new THREE.Vector3(); c.position.lerpVectors(f.von[0], V, q); c.lookAt(k.p2.lerpVectors(f.von[1], L, Math.min(1, q * 1.3))); this.fov(c, 62); return; }
     if (inp.look && (inp.look.x || inp.look.y) && g.running) { k.yaw = wrap(k.yaw - inp.look.x * .0026 * (se.sens ?? 1)); k.pitch = klemm(k.pitch + inp.look.y * .0022 * (se.sens ?? 1) * (se.invertY ? -1 : 1), -.12, .85); k.mausT = 0; }
     if (k.mausT > 1.1 && p.v > .8 && !s.sing) { const d = wrap(p.h - k.yaw), r = Math.abs(d) > 2.2 ? .25 : 1; k.yaw = wrap(k.yaw + d * r * (1 - Math.exp(-(p.renn ? 2.1 : 1.7) * dt))); k.pitch = zu(k.pitch, .2, 1, dt); }
     let yaw = k.yaw, pitch = k.pitch, d = 5.6 + (p.renn ? .7 : 0), hy = p.y + 1.75; if (s.halteLampe) { pitch = .08; d = 5; if (k.hl !== s.halteLampe) { k.hl = s.halteLampe; k.seit = this.freieSicht(g, L.set(p.x, hy, p.z), yaw, d); } } else { k.hl = null; k.seit = 0; } k.seitW = k.neu ? k.seit : zu(k.seitW ?? 0, k.seit, 5, dt); yaw += k.seitW;
     if (s.sing) { yaw = s.sing.cam.h + Math.PI + s.sing.t * .035; pitch = -.02; d = s.sing.cam.d; yaw += Math.PI; hy = p.y + 1.55; }
     const cp = Math.cos(pitch), dir = V.set(Math.sin(yaw) * cp, Math.sin(pitch) + .12, Math.cos(yaw) * cp).normalize(); if (s.sing) dir.set(-Math.sin(s.sing.cam.h + s.sing.t * .03), .04, -Math.cos(s.sing.cam.h + s.sing.t * .03)).normalize(); L.set(p.x, hy, p.z);
-    const t = g.world.raycast(L, dir, d + .4), frei = Math.max(1.2, Math.min(d, (t?.dist ?? 99) - .35)); k.d = k.neu ? frei : frei < k.d ? zu(k.d, frei, 24, dt) : zu(k.d, frei, 4, dt); const ziel = (s.k3 ??= new THREE.Vector3()).copy(L).addScaledVector(dir, k.d); ziel.y = Math.max(ziel.y, g.world.height(ziel.x, ziel.z) + .35); if (!s.sing) ziel.y += Math.max(0, 2.8 - k.d) * .4; // eng an der Wand: über die Schulter statt in den Hut
-    const blick = (s.k4 ??= new THREE.Vector3()).copy(L); if (s.halteLampe) { const h = s.halteLampe; blick.set(L.x + (h.x - L.x) * .5, L.y + .75, L.z + (h.z - L.z) * .5); } else if (!s.sing) { blick.y += .25; blick.x += p.vx * .06; blick.z += p.vz * .06; } else blick.y += .15;
+    const t = g.world.raycast(L, dir, d + .4), frei = Math.max(1.2, Math.min(d, (t?.dist ?? 99) - .35)); k.d = k.neu ? frei : frei < k.d ? zu(k.d, frei, 24, dt) : zu(k.d, frei, 4, dt); const ziel = (s.k3 ??= new THREE.Vector3()).copy(L).addScaledVector(dir, k.d); ziel.y = Math.max(ziel.y, g.world.height(ziel.x, ziel.z) + .35); const eng = s.sing || s.halteLampe ? 0 : klemm((2.9 - k.d) / 1.6); ziel.y += eng * .5; // eng an der Wand: über die Schulter nach vorn statt in den Hut
+    const blick = (s.k4 ??= new THREE.Vector3()).copy(L); if (s.halteLampe) { const h = s.halteLampe; blick.set(L.x + (h.x - L.x) * .5, L.y + .75, L.z + (h.z - L.z) * .5); } else if (!s.sing) { blick.y += .25; blick.x += p.vx * .06; blick.z += p.vz * .06; if (eng) { blick.x -= Math.sin(yaw) * eng * 4; blick.z -= Math.cos(yaw) * eng * 4; } } else blick.y += .15;
     const f = k.neu ? 1 : 1 - Math.exp(-14 * dt), f2 = k.neu ? 1 : 1 - Math.exp(-(s.halteLampe || s.sing ? 6 : 12) * dt); k.pos.lerp(ziel, f); k.blick.lerp(blick, f2); k.neu = false; c.position.copy(k.pos); if (s.wackel > 0) { const w = s.wackel * .25; c.position.x += (Math.random() - .5) * w; c.position.y += (Math.random() - .5) * w; } c.lookAt(k.blick); k.fov = zu(k.fov, s.sing ? 50 : p.renn ? 70 : 62, 4, dt); this.fov(c, k.fov);
   },
   /** Steht hinter dir eine Wand oder ein Stand, schwenkt die Kamera beim Zünden zur nächsten freien Seite */
@@ -346,5 +349,5 @@ export default {
     const [a, c] = k(s.p.x, s.p.z); x.save(); x.translate(a, c); x.rotate(-s.p.h); const q = x.createLinearGradient(0, 0, 0, -46); q.addColorStop(0, 'rgba(255,240,190,.75)'); q.addColorStop(1, 'rgba(255,240,190,0)'); x.fillStyle = q; x.beginPath(); x.moveTo(0, 0); x.lineTo(-20, -46); x.lineTo(20, -46); x.fill(); x.beginPath(); x.moveTo(0, -13); x.lineTo(9, 10); x.lineTo(0, 5); x.lineTo(-9, 10); x.closePath(); x.fillStyle = '#1c5b3a'; x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 2.5; x.stroke(); x.restore();
   },
 
-  stop(g) { const { s } = g, { ctx } = g; s.stromAn?.(); s.gas?.stop?.(); s.boeTon?.stop?.(); ctx.player.setVisible?.(true); if (s.dichte != null) ctx.peds?.setDensity?.(s.dichte); else ctx.peds?.setDensity?.(1); ctx.audio.music?.(null); this.fov(ctx.camera, ctx.settings.fov ?? 60); s.f?.dispose(); s.f2?.dispose(); s.teppich?.mat.dispose(); for (const m of s.mats ?? []) m.dispose(); ctx.input.unlock?.(); },
+  stop(g) { const { s } = g, { ctx } = g; s.stromAn?.(); for (const q of s.leih ?? []) q.zurueck(); s.gas?.stop?.(); s.boeTon?.stop?.(); ctx.player.setVisible?.(true); if (s.dichte != null) ctx.peds?.setDensity?.(s.dichte); else ctx.peds?.setDensity?.(1); ctx.audio.music?.(null); this.fov(ctx.camera, ctx.settings.fov ?? 60); s.f?.dispose(); s.f2?.dispose(); s.teppich?.mat.dispose(); for (const m of s.mats ?? []) m.dispose(); ctx.input.unlock?.(); },
 };

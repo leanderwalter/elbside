@@ -1,6 +1,6 @@
 // Anzeige zum Minispiel „Thesen“: Kraftring, Vorlesestreifen, Stimmung, Hinweise, hochspringende Zahlen.
 const CSS = `
-.els-karte,.els-ort{visibility:hidden} /* feste Kamera: Minikarte verdeckt nur die Menge */
+.els-karte,.els-ort,.els-marken{visibility:hidden!important} /* feste Kamera: Minikarte und Wegmarken lägen vor Tür und Menge */
 .th{font:600 var(--ui,16px)/1.3 var(--schrift-text,"Avenir Next",Arial,sans-serif);color:#f3ead6;opacity:0;transition:opacity .35s;z-index:-1;overflow:hidden}
 .th *{box-sizing:border-box}
 .th-ring{position:absolute;left:0;top:0;width:8.6em;height:8.6em;margin:-4.3em 0 0 -4.3em;overflow:visible;display:none}

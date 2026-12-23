@@ -28,11 +28,13 @@ export class Gleise {
     for (const i of this.kach[T] ?? []) {
       const f = this.l[i], g = bau.g, alt = f.k === 'main' ? 0 : f.k === 'siding' ? .45 : 1, St = this.stationen(f, 9), ton = 132 - alt * 26 + (zufall(i, 5) - .5) * 14; let v = null;
       for (const s of St) {
-        const p = this.at(f, s), yb = p[1] - SCHIENE - .03, q = { s, p, yb, r: [] };
+        const p = this.at(f, s), yb = p[1] - SCHIENE - .03, q = { s, p, yb, r: [], hoch: [0, 0, 0] };
         for (const g0 of [1, -1]) { const nb = f.br ? null : this.nah(p[0] + p[3] * g0 * 3, p[2] + p[4] * g0 * 3, 1.6, i), gy = g.y(p[0] + p[3] * g0 * 2.3, p[2] + p[4] * g0 * 2.3), h = Math.max(.12, yb - gy); q.r.push(f.br ? null : [BETT, nb ? BETT + .7 : BETT + Math.min(3.5, h * 1.5 + .15), nb ? yb - .12 : Math.min(gy, yb) - .06]); }
+        if (!f.br) [1.5, 0, -1.5].forEach((u, j) => { const y = g.y(p[0] + p[3] * u, p[2] + p[4] * u); q.hoch[j] = y > yb - .012 && y < p[1] - .03; }); // Gelände höher als das Bett (Bahnsteigkante, Hof): dort Schotter auflegen
         if (v && id((v.p[0] + p[0]) / 2, (v.p[2] + p[2]) / 2) === T) {
           const P = (o, u, y) => [o.p[0] + o.p[3] * u, o.p[2] + o.p[4] * u, u, o.s, y], w = Math.atan2(p[2] - v.p[2], p[0] - v.p[0]);
           M.art(B.SCHOTTER, f.halle ? 0 : 1, BETT, ton, 0, 0, alt * 255, w); bau.platte(M, [P(v, BETT, v.yb), P(v, -BETT, v.yb), P(q, -BETT, q.yb), P(q, BETT, q.yb)]);
+          if (!f.br) { const R = [BETT, 1.27, -1.27, -BETT]; M.art(B.SCHOTTER, 0, 0, ton - 4, 0, 0, alt * 255, w); for (let j = 0; j < 3; j++) if (v.hoch[j] || q.hoch[j]) bau.decke(M, [P(v, R[j], .02), P(v, R[j + 1], .02), P(q, R[j + 1], .02), P(q, R[j], .02)]); }
           if (!f.br) { M.art(B.SCHOTTER, 0, 0, ton - 8, 0, 0, alt * 255, w); for (const [k, g0] of [[0, 1], [1, -1]]) { const a = v.r[k], b = q.r[k]; if (a && b) schraeg(M, P(v, a[0] * g0, v.yb), P(v, a[1] * g0, a[2]), P(q, b[1] * g0, b[2]), P(q, b[0] * g0, q.yb), g0); } }
         } v = q;
       }
@@ -47,12 +49,12 @@ export class Gleise {
   }
   /** Fahrleitung: Maste, Ausleger, Joche; einmal für das ganze Netz geplant */
   masten() {
-    if (this.ma) return this.ma; const out = this.ma = [], joch = [], frei = (x, z, i) => { const n = this.nah(x, z, 2.6, i); return !n; };
+    if (this.ma) return this.ma; const out = this.ma = [], joch = [], frei = (x, z, i) => !this.nah(x, z, 2.6, i) && !this.sperre?.(x, z), seiten = (p, i) => [1, -1].some((g) => frei(p[0] + p[3] * 3.35 * g, p[2] + p[4] * 3.35 * g, i));
     this.l.forEach((f, i) => { if (!f.e) return; let s = Math.min(8, f.len / 2) + zufall(i) * 10; const n = Math.max(1, Math.round((f.len - 6) / 58)), d = (f.len - 2 * Math.min(8, f.len / 2)) / n; let vor = null, seite = 0;
-      for (let k = 0; k <= n; k++) { s = Math.min(8, f.len / 2) + d * k; const p = this.at(f, s), y = p[1]; let halt = null; if (f.br) halt = { x: 0 }; const zz = (k & 1 ? .28 : -.28), kopf = { x: p[0] + p[3] * zz, y: y + 5.5, z: p[2] + p[4] * zz };
+      for (let k = 0; k <= n; k++) { s = Math.min(8, f.len / 2) + d * k; let p = this.at(f, s); if (!f.br && this.sperre && [1, -1].some((g) => this.sperre(p[0] + p[3] * 3.35 * g, p[2] + p[4] * 3.35 * g)) && !seiten(p, i)) for (const u of [4, -4, 8, -8, 12, -12]) { if (s + u < 1 || s + u > f.len - 1) continue; const q = this.at(f, s + u); if (seiten(q, i)) { p = q; break; } } const y = p[1]; let halt = null; if (f.br) halt = { x: 0 }; const zz = (k & 1 ? .28 : -.28), kopf = { x: p[0] + p[3] * zz, y: y + 5.5, z: p[2] + p[4] * zz };
         if (joch.some((j) => Math.hypot(j.x - p[0], j.z - p[2]) < 24)) { const j = joch.find((q) => Math.hypot(q.x - p[0], q.z - p[2]) < 24), dx = j.bx - j.ax, dz = j.bz - j.az, l = Math.hypot(dx, dz), px = (p[0] - j.ax) * dx / l + (p[2] - j.az) * dz / l; if (px > 1 && px < l - 1 && Math.abs((p[0] - j.ax) * -dz / l + (p[2] - j.az) * dx / l) < 24) { const qx = j.ax + dx / l * px, qz = j.az + dz / l * px, q = this.nah(qx, qz, 6); if (q && q.i === i) { kopf.x = qx; kopf.z = qz; kopf.y = q.y + 5.5; out.push({ art: 'haenger', x: qx, z: qz, y: j.y, tief: q.y + 6.9 }); halt = j; } } }
         if (!halt) for (const g of seite ? [seite, -seite] : [1, -1]) { const u = 3.35 * g, x = p[0] + p[3] * u, z = p[2] + p[4] * u; if (!frei(x, z, i)) continue; out.push({ art: 'mast', x, z, y: y - .5, kopf, g, nx: p[3], nz: p[4], gy: y }); halt = 1; seite = g; break; }
-        if (!halt) { const e = [1, -1].map((g) => { for (let u = 4; u < 34; u += .6) { const x = p[0] + p[3] * u * g, z = p[2] + p[4] * u * g; if (!this.nah(x, z, 2.7)) return [x, z]; } return null; }); if (e[0] && e[1]) { const j = { art: 'joch', x: p[0], z: p[2], ax: e[1][0], az: e[1][1], bx: e[0][0], bz: e[0][1], y: y + 8.2, u: y - .5 }; joch.push(j); out.push(j, { art: 'haenger', x: kopf.x, z: kopf.z, y: j.y, tief: y + 6.9 }); halt = j; } }
+        if (!halt) { const e = [1, -1].map((g) => { for (let u = 4; u < 34; u += .6) { const x = p[0] + p[3] * u * g, z = p[2] + p[4] * u * g; if (!this.nah(x, z, 2.7) && !this.sperre?.(x, z)) return [x, z]; } return null; }); if (e[0] && e[1]) { const j = { art: 'joch', x: p[0], z: p[2], ax: e[1][0], az: e[1][1], bx: e[0][0], bz: e[0][1], y: y + 8.2, u: y - .5 }; joch.push(j); out.push(j, { art: 'haenger', x: kopf.x, z: kopf.z, y: j.y, tief: y + 6.9 }); halt = j; } }
         if (vor && halt !== undefined) out.push({ art: 'draht', x: (vor.x + kopf.x) / 2, z: (vor.z + kopf.z) / 2, a: vor, b: kopf }); vor = kopf; } }); return out;
   }
   /** Fernbild: nur Bett mit gemalten Schienen */

@@ -39,13 +39,13 @@ function elbflitz(fein, ende) {
     H.set(EW, .3); for (const s of ['r', 'l']) H.schild(s === 'r' ? 1.486 : -1.486, 1.19, ende ? z0 + 2.4 : 2, 1.9, .3, s, F.elbflitz); if (ende) { H.set(EW, .3).schild(1.482, 1.67, z0 + .6, .22, .22, 'r', F.erste).schild(-1.482, 1.67, z0 + .6, .22, .22, 'l', F.erste); }
     H.set('#b9bdbe', .6, .2); H.box(-.85, 3.62, -3.4, .85, 3.78, 1.4, .05); H.box(-.7, 3.62, 4.2, .7, 3.76, 7, .05); for (const s of [-1, 1]) { H.set('#8c9194', .6).schild(s * 1.33, .47, -1.2, 2.6, .24, s > 0 ? 'r' : 'l', F.gitter); H.schild(s * 1.33, .47, 3.4, 2.2, .24, s > 0 ? 'r' : 'l', F.gitter); }
   }
-  let lampen = null, pant = null;
+  let lampen = null;
   if (ende) {
     // Nase: Grundriss elliptisch, Aufriss fließend, Scheibe tief in der Haube
     const T = (y) => { const t = Math.max(0, Math.min(1, (y - .85) / (3.7 - .85))); return y < .85 ? 6.15 - (.85 - y) * .5 : 6.15 * (1 - t ** 1.55) ** .72; }, P = kopf(H, { prof, z0, tiefe: T, p: 2.35, n: 22, fein, dy: .13, stil: { fensterband: { c: EW, r: .3 }, y: [2.28, 2.62, 3.08], f: (u, y) => y > 1.36 && y < 1.54 ? { c: ER, r: .3 } : y > 1.8 && y < 2.62 && Math.abs(u) > .55 ? SCHWARZ : null }, scheibe: { y0: 2.28, y1: 3.08, u: .93 } });
     lampen = []; for (const s of [-1, 1]) { const a = P(s * .52, 1.12), b = P(s * .7, 1.14); if (fein) { H.set('#16191b', .2, .2); const c = P(s * .61, 1.13); H.zyl(c[0], c[1], c[2] + .16, .17, .4, 'z', 14); } lampe(H, [a[0], 1.13, a[2] - .06], .085, 1); lampe(H, [b[0], 1.13, b[2] - .09], .06, 2); lampen.push([a[0], 1.13, a[2] - .1, 1], [b[0], 1.13, b[2] - .14, 2]); } const o = P(0, 3.16); lampe(H, [0, 3.16, o[2] - .02], .06, 1); lampen.push([0, 3.16, o[2] - .06, 1]);
     if (fein) { const s = P(0, .75); H.set('#8d9295', .5).box(-.5, .55, s[2] - .03, .5, .95, s[2] + .2, .04); H.set('#17191b', .3).box(-.03, 2.3, P(0, 2.3)[2] - .03, .03, 2.34, P(0, 2.3)[2] + .05); H.rohr([.05, 2.27, P(0, 2.27)[2] - .02], [.55, 2.75, P(.4, 2.75)[2] - .03], .014, 4); }
-  } else if (0) pant = null;
+  }
   return { H, G, L, breite: 2.95, dachY: 3.7, dachB: 1.5, drehz: 9.2, achs: 1.25, rad: .46, lampen, plaetze, bodenY: 1.2, spitze: ende ? -hz : null };
 }
 function elbflitzStrom(fein) { const m = elbflitz(fein, false); abnehmer(m.H, 3.72, 5.6, true); m.H.set('#7b3a30', .6); m.H.rohr([.5, 3.84, -6], [.5, 3.84, 4.8], .03, 5); return { ...m, strom: [0, 5.37, 5.55] }; }

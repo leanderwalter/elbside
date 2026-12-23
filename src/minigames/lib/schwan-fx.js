@@ -101,7 +101,7 @@ export class Fx {
     if (!pos) { a.style.display = 'none'; return; }
     P.copy(pos).project(cam); const behind = P.z > 1, w = this.ctx.canvas.clientWidth || innerWidth, h = this.ctx.canvas.clientHeight || innerHeight; if (!behind && Math.abs(P.x) < .94 && Math.abs(P.y) < .94) { a.style.display = 'none'; return; }
     let x = behind ? -P.x : P.x, y = behind ? -1 : P.y; const m = Math.max(Math.abs(x) / .86, Math.abs(y) / .72, 1e-3); x /= m; y /= m; a.style.display = 'block'; a.firstChild.style.transform = `rotate(${Math.atan2(-y * h, x * w)}rad)`; a.querySelector('path').setAttribute('fill', color); const b = a.lastChild; if (b.textContent !== label) b.textContent = label;
-    a.style.transform = `translate(${((x * .5 + .5) * w - 23).toFixed(0)}px,${((-y * .5 + .5) * h - 23).toFixed(0)}px)`;
+    a.style.transform = `translate(${((x * .5 + .5) * w - 23).toFixed(0)}px,${(Math.min(.68, -y * .5 + .5) * h - 23).toFixed(0)}px)`; // unten Platz für Untertitel und Tafeln
   }
   stop() { this.ctx.time.scale = 1; this.slowEnd = 0; }
 }

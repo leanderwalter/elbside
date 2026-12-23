@@ -78,7 +78,7 @@ vW = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz;
 vW = (modelMatrix * vec4(transformed, 1.)).xyz;
 #endif`);
     p.fragmentShader = p.fragmentShader.replace('#include <common>', '#include <common>\nuniform highp sampler2DArray uNor; varying vec3 vW;')
-      .replace('#include <color_fragment>', 'float glanz = vColor.a; vec4 fl = texture(uNor, vec3(vec2(vW.x + vW.z, vW.y * .6 + (vW.x - vW.z) * .25) * .17, 9.)); diffuseColor.rgb = pow(vColor.rgb, vec3(2.2)) * mix(.8 + .34 * fl.g * mix(.85, 1.15, fl.a), 1., glanz * .7);')
+      .replace('#include <color_fragment>', 'float glanz = vColor.a; vec4 fl = texture(uNor, vec3(vec2(vW.x + vW.z, vW.y * .6 + (vW.x - vW.z) * .25) * .17, 9.)); diffuseColor.rgb = pow(vColor.rgb, vec3(2.2)) * mix(.87 + .2 * fl.g * mix(.85, 1.15, fl.a), 1., glanz * .7);')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(.93, .28, glanz);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = smoothstep(.55, .8, glanz) * .85;'); };
   m.customProgramCacheKey = () => 'strassenbau'; return m;
 }
@@ -86,7 +86,8 @@ export function tafel(map) { const m = new THREE.MeshStandardMaterial({ map, rou
 /** Ampellampen: Zustand folgt allein aus der Zeit (gleiche Rechnung wie ctx.roads.signal). aS = [Versatz, Farbe 0 rot 1 gelb 2 grün, Grünbeginn, Grünende], aZ = Umlauf */
 export function lampen() {
   const m = new THREE.MeshBasicMaterial({ color: '#fff', side: THREE.FrontSide }); m.name = 'ampellampen';
-  m.onBeforeCompile = (p) => { p.uniforms.uZeit = uni.uZeit; p.uniforms.uNacht = uni.uNacht; p.vertexShader = p.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aS; attribute float aZ; varying vec3 vL; uniform float uZeit;').replace('#include <project_vertex>', `#include <project_vertex>
+  m.onBeforeCompile = (p) => { p.uniforms.uZeit = uni.uZeit; p.uniforms.uNacht = uni.uNacht; p.uniforms.uMaske = uni.uMaske; p.vertexShader = p.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aS; attribute float aZ; varying vec3 vL; uniform float uZeit; uniform sampler2D uMaske;').replace('#include <project_vertex>', `#include <project_vertex>
+      if (distance(cameraPosition, position) < 450. && texelFetch(uMaske, ivec2((position.xz + vec2(5120., 4096.)) / 512.), 0).r < .5) gl_Position = vec4(2., 2., 2., 1.); // Mast noch nicht geladen
       { float t = mod(uZeit + aS.x, aZ), g0 = aS.z, g1 = aS.w, an = 0.; bool fuss = aS.y > 2.5; if (fuss) { an = aS.y > 3.5 ? (t >= g0 && t < g1 ? 1. : 0.) : (t >= g0 && t < g1 ? 0. : 1.); vL = aS.y > 3.5 ? mix(vec3(.01, .05, .03), vec3(.1, 1.6, .65), an) : mix(vec3(.06, .008, .006), vec3(1.9, .1, .05), an); }
       else { bool gruen = t >= g0 && t < g1, gelb = t >= g1 && t < g1 + 3., rg = t >= g0 - 1.5 && t < g0 || t >= g0 - 1.5 + aZ; if (aS.y < .5) { an = !gruen && !gelb ? 1. : 0.; vL = mix(vec3(.06, .008, .006), vec3(1.9, .1, .05), an); } else if (aS.y < 1.5) { an = gelb || rg ? 1. : 0.; vL = mix(vec3(.06, .035, .005), vec3(1.9, .95, .1), an); } else { an = gruen ? 1. : 0.; vL = mix(vec3(.01, .05, .03), vec3(.1, 1.6, .65), an); } } }`);
     p.fragmentShader = p.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vL; uniform float uNacht;').replace('#include <map_fragment>', 'diffuseColor.rgb = vL * mix(1., 1.6, uNacht);'); };

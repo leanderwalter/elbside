@@ -23,7 +23,7 @@ export const ZEICHEN = {
   frage: svg('<circle cx="20" cy="20" r="15" fill="none" stroke="#b59d74" stroke-width="2.500" stroke-dasharray="5 5"/><path d="M15 16c0-7 10-7 10-.5 0 4-5 4-5 8.500" stroke="#7a6240" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="20" cy="29" r="2" fill="#7a6240"/>'),
 };
 const CSS = `
-.els-karte,.els-ort,.els-ziel{display:none!important}
+.els-karte,.els-ort,.els-ziel,.els-marken{display:none!important}
 .bk{position:absolute;inset:0;pointer-events:none;overflow:hidden;font-family:"Avenir Next","Helvetica Neue",Arial,sans-serif;color:#2b2118;--k:1px;user-select:none;-webkit-user-select:none}
 .bk>*{position:absolute;left:0;top:0;will-change:transform}
 .bk-b{width:0;height:0;transition:opacity .16s}

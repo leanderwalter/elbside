@@ -1,5 +1,5 @@
 // Kapitel 7: Das Nest. Gewitter, Deich, Nachtfahrt zur Schwaneninsel. Käthe erzählt, warum sie um acht immer geht.
-import { werk, nest, stamm, laterne, netz, balken, Pfad, ORTE } from '../kapitel-werkzeug.js';
+import { werk, nest, stamm, netz, balken, Pfad, ORTE } from '../kapitel-werkzeug.js';
 
 const HUETTE = { x: -472, z: 1797 };                 // Flugleitung am Flugplatz Elbwiese
 const N = ORTE.nest, UFER = { x: -308, z: 1023 };    // Buhne im Elbbogen: Nest auf dem Rücken, Landeplatz an der Spitze
@@ -25,7 +25,7 @@ export default {
         { text: 'Weißt du, wie man Säcke legt?', antwort: ['Versetzt. Wie Ziegel. Und nie den Rücken fragen, der sagt immer nein.'] }] });
       const v = await s.vehicle('trabant', { x: HUETTE.x - 20, z: HUETTE.z - 2, heading: -1.9, label: 'Gerda', text: 'Steig in Gerda ein.', color: '#9fc3c0', key: 'gerda' }); if (v) s.figuren.get('kaethe').mitfahren(v, w.sitz(v));
       const ab = w.abschlepp(v, [['kaethe', 'Noch nicht ins Wasser! Das kommt schon von alleine!'], ['kaethe', 'Gerda ist wieder trocken. Ich nicht.']]), aus = w.rufe(D, [[640, 'kaethe', 'Der Scheibenwischer geht nur links. Guck halt links.'], [480, 'tetzlaff', 'Ich fahre hinter Ihnen. Mein Wagen erkennt keine Straße. Er zeigt „Meer“ an.'], [300, 'kaethe', 'Hörst du den Regen? Früher hab ich das gemocht. Bis zu einem bestimmten Abend.'], [130, 'bolle', 'Ich seh euch! Fahrt auf das Blaulicht zu, das wackelt. Das wackelt, weil ich winke.']]);
-      await s.goto({ ...am(-16, -9), r: 24, vehicle: v ? true : undefined, label: 'Deich Pratau', text: 'Fahr mit Käthe zum Deich bei Pratau.' }); aus(); ab(); w.stille();
+      const tr = w.trail([[-486, 1800], [-440, 1856], [-380, 1916], [-320, 1976], [-260, 2036], [-200, 2072], [-152, 2132], [-128, 2192], [-92, 2252], [-66, 2296]], { art: 'fackel', alle: 26 }); await s.goto({ ...am(-16, -9), r: 24, vehicle: v ? true : undefined, label: 'Deich Pratau', text: 'Fahr mit Käthe zum Deich bei Pratau. Die Fackeln zeigen den trockenen Weg.' }); aus(); ab(); tr(); w.stille();
     });
 
     await s.step('kette', async () => {
@@ -41,7 +41,7 @@ export default {
     await s.step('pause', async () => {
       await s.fade(true); ctx.player.exit?.(true); const p = am(-1.6, -7.2); await s.teleport(p.x, p.z, D.h, { hart: true }); await s.hour(22.2); s.weather('rain');
       const sitz = s.prop('kiste'), kp = am(-2.2, -4.4); s.spawn(sitz, { ...kp, heading: D.h }); const k = w.npc('kaethe', { ...kp, heading: D.h + Math.PI, genau: true, anim: 'sit' }); k.hold(s.prop('kaffee'), 'right'); w.npc('bolle', { ...am(1.8, -3.6), heading: D.h + 3.4, anim: 'eat' }).hold(s.prop('broetchen'), 'right'); w.npc('philine', { ...am(-4.6, -4.8), heading: D.h - 2.4 }); w.npc('tetzlaff', { ...am(3.4, -5), heading: D.h + 3.8, anim: 'lean', outfit: 'anzug' }); w.npc('rike', { ...am(.1, -2.9), heading: D.h + 3.1 }); w.npc('jona', { ...am(5, -6.4), heading: D.h + 4.1 });
-      const la = laterne(18); s.spawn(la, { ...am(-.8, -5), y: s.y(am(-.8, -5).x, am(-.8, -5).z) }); s.swan({ ...am(-15, -10), heading: D.h - 1, paper: true }); await s.fade(false);
+      const la = w.laterne(18); s.spawn(la, { ...am(-.8, -5), y: s.y(am(-.8, -5).x, am(-.8, -5).z) }); s.swan({ ...am(-15, -10), heading: D.h - 1, paper: true }); await s.fade(false);
       await s.cut([{ pos: s.p(am(7, -12).x, 3.2, am(7, -12).z), look: s.p(am(0, -4).x, 1, am(0, -4).z), bis: { pos: s.p(am(2, -9.5).x, 1.8, am(2, -9.5).z), look: s.p(am(-1, -4).x, 1, am(-1, -4).z) }, ms: 5200, fov: 44, name: '', text: 'Zweiundzwanzig Uhr. Der Deich hält. Alle sitzen da, wo sie gerade umgefallen sind.' }]);
       await w.rede([['tetzlaff', 'Ich habe Sand an Stellen, die in keinen Geschäftsbedingungen vorkommen.'], ['bolle', 'Und? Wie war das Mitmachen ohne Beteiligung?'], ['tetzlaff', 'Erschreckend schön. Man bekommt nichts und friert.']]);
       await s.approach('rike', 'Rike schaut die ganze Zeit zum Fluss.');
@@ -58,7 +58,7 @@ export default {
     /** Boot, Käthe an Bord, Licht am Bug. d = Meter auf der Flusslinie */
     const insBoot = async (P, d) => {
       let v = ctx.player.vehicle?.type === 'motorboot' ? ctx.player.vehicle : null; const q = P.at(d, {}); if (!v) { await s.fade(true); ctx.player.exit?.(true); await ctx.world.loadAround?.(q.x, q.z, 700); v = await s.vehicle('motorboot', { x: q.x, z: q.z, heading: q.h, genau: true, warten: false, key: 'beiboot', color: '#f3ead6' }); if (v) { w.setze(v, q); ctx.player.enter(v); } else ctx.player.teleport(UFER.x, UFER.z, -1); } if (ctx.boats?.barge) { ctx.boats.barge.paused = true; s.merke(() => { ctx.boats.barge.paused = false; }); }
-      const k = w.npc('kaethe', { x: v?.pos.x ?? UFER.x, z: v?.pos.z ?? UFER.z, y: 1.4, genau: true }); if (v) { k.mitfahren(v, w.sitz(v)); const li = new THREE.SpotLight('#ffe9c0', 900, 130, .42, .7, 1.4), ziel = new THREE.Object3D(); li.position.set(0, 1.5, -2.2); ziel.position.set(0, .1, -26); li.target = ziel; const la = laterne(9); la.position.set(.55, .95, -1.9); v.object3d.add(li, ziel, la); s.merke(() => { v.object3d.remove(li, ziel, la); li.dispose(); }); }
+      const k = w.npc('kaethe', { x: v?.pos.x ?? UFER.x, z: v?.pos.z ?? UFER.z, y: 1.4, genau: true }); if (v) { k.mitfahren(v, w.sitz(v)); v.lightMode = 'on'; const S = ctx.vehicles?.spot; if (S) { const alt = [S.distance, S.angle, S.penumbra]; S.distance = 140; S.angle = .44; S.penumbra = .75; const aus = w.takt(() => { if (ctx.player.vehicle === v) S.intensity = 460 * Math.max(.25, ctx.sky?.night ?? 1); }); s.merke(() => { aus(); [S.distance, S.angle, S.penumbra] = alt; }); } const la = w.laterne(9); la.position.set(.55, .95, -1.9); v.object3d.add(la); s.merke(() => { v.object3d.remove(la); }); }
       if (s.dunkel) await s.fade(false); return { v, k };
     };
     const vorBuhne = (P) => P.naechster(120, 1043).d;
@@ -86,7 +86,7 @@ export default {
       // Treiben lassen: das Boot folgt dem Strom, die Kamera bleibt bei den beiden
       const pl = ctx.player, q = {}, kopf = new THREE.Vector3(), C = new THREE.Vector3(), L = new THREE.Vector3(), z1 = new THREE.Vector3(), z2 = new THREE.Vector3(); let d = v ? P.naechster(v.pos.x, v.pos.z).d : A, t = 0, frisch = true; pl.lock('rolf'); w.musik('melancholy'); const fluss = s.loop('river', { vol: .25 });
       const treib = w.takt((dt) => { if (!v) return; t += dt; d = Math.min(P.laenge - 60, d + 3.3 * dt); P.at(d, q); q.y = 0; w.fuehren(v, q, 3.3, dt); if (v.controls) Object.assign(v.controls, { throttle: 0, steer: 0, brake: 0 }); });
-      if (v) ctx.cam.override((c, dt) => { const h = v.heading, a = h + .62 + Math.sin(t * .05) * .3, r = 3.5 - Math.min(1, t / 40) * .9; k.object3d.getWorldPosition(kopf); kopf.y += 1.22; z1.set(kopf.x - Math.sin(a) * r, kopf.y + .22, kopf.z - Math.cos(a) * r); z2.set(kopf.x - Math.cos(h) * .25, kopf.y - .06, kopf.z + Math.sin(h) * .25); if (frisch) { C.copy(z1); L.copy(z2); frisch = false; } const e = 1 - Math.exp(-dt * 5); C.lerp(z1, e); L.lerp(z2, e); c.position.copy(C); c.lookAt(L); if (Math.abs(c.fov - 38) > .1) { c.fov = 38; c.updateProjectionMatrix(); } });
+      if (v) ctx.cam.override((c, dt) => { const h = v.heading, a = h - 1.02 - Math.sin(t * .05) * .16, r = 3.4 - Math.min(1, t / 40) * .8; /* von Käthes Seite, neben der Scheibe vorbei */ k.object3d.getWorldPosition(kopf); kopf.y += 1.22; z1.set(kopf.x - Math.sin(a) * r, kopf.y + .3, kopf.z - Math.cos(a) * r); z2.set(kopf.x - Math.cos(h) * .25, kopf.y - .06, kopf.z + Math.sin(h) * .25); if (frisch) { C.copy(z1); L.copy(z2); frisch = false; } const e = 1 - Math.exp(-dt * 5); C.lerp(z1, e); L.lerp(z2, e); c.position.copy(C); c.lookAt(L); if (Math.abs(c.fov - 38) > .1) { c.fov = 38; c.updateProjectionMatrix(); } });
       try {
         await s.wait(1.6);
         await w.rede([
@@ -103,7 +103,7 @@ export default {
           ['du', 'Dann finden wir’s jetzt raus.'], ['kaethe', 'Hm.', { ms: 1500 }]]);
         w.ton('quack', { pos: { x: N.x, y: 5, z: N.z }, rate: .55, vol: .9 }); await s.wait(.7); await w.rede([['kaethe', 'Hörst du? Da schimpft einer. Er ist zu Hause.'], ['kaethe', 'So. Gas. Mir ist der Hintern eingeschlafen, und es wird rührselig.']]);
       } finally { treib(); fluss.stop?.(); if (!s.tot) { ctx.cam.override(null); ctx.camera.fov = ctx.settings.fov; ctx.camera.updateProjectionMatrix(); } pl.unlock('rolf'); }
-      const spitze = { x: -334, z: 996 }, NN = nest(); w.stell(NN, N.x, N.z, .4); const la = laterne(26); w.stell(la, UFER.x - 4, UFER.z - 3, 0); s.swan({ x: N.x + 1.3, z: N.z + .6, heading: 1.2, paper: false, haltung: 'stolz' });
+      const spitze = { x: -334, z: 996 }, NN = nest(); w.stell(NN, N.x, N.z, .4); const la = w.laterne(26); w.stell(la, UFER.x - 4, UFER.z - 3, 0); s.swan({ x: N.x + 1.3, z: N.z + .6, heading: 1.2, paper: false, haltung: 'stolz' });
       if (v) { await s.goto({ ...spitze, r: 24, vehicle: true, label: 'Buhne', text: 'Leg an der Spitze der Buhne an. Vorsichtig, sie ist aus Stein.', y: 1, ring: false }); }
       await s.fade(true); pl.exit?.(true); k.mitfahren(null);
     });
@@ -111,7 +111,7 @@ export default {
     // ------------------------------------------------------------------ Die Insel
     /** Alles, was auf der Buhne steht; h = wie hoch das Nest schon liegt */
     const insel = (h = 0) => {
-      const g = nest(), m = s.swan({ x: N.x + 1.5, z: N.z + .7, heading: 1.2, paper: false, haltung: 'stolz' }); w.stell(g, N.x, N.z, .4); g.position.y += h; const k = w.npc('kaethe', { x: UFER.x + 3, z: UFER.z + 1.5, heading: -1.2 }); const la = laterne(26); w.stell(la, UFER.x + 1.4, UFER.z + .4, 0); const l2 = laterne(20); w.stell(l2, N.x - 2.3, N.z - 1.6, 0);
+      const g = nest(), m = s.swan({ x: N.x + 1.5, z: N.z + .7, heading: 1.2, paper: false, haltung: 'stolz' }); w.stell(g, N.x, N.z, .4); g.position.y += h; const k = w.npc('kaethe', { x: UFER.x + 3, z: UFER.z + 1.5, heading: -1.2 }); const la = w.laterne(26); w.stell(la, UFER.x + 1.4, UFER.z + .4, 0); const l2 = w.laterne(20); w.stell(l2, N.x - 2.3, N.z - 1.6, 0);
       const boot = ctx.boats && s.fahrzeuge.get('beiboot')?.v; if (boot) w.setze(boot, { x: -338, z: 1000, h: -1.9 }); return { g, m, k };
     };
     const daheim = async () => { if (w.weit(UFER.x, UFER.z) > 90 || ctx.player.vehicle) { if (!s.dunkel) await s.fade(true); ctx.player.exit?.(true); await s.teleport(UFER.x, UFER.z, -1.3, { hart: true }); } if (s.dunkel) await s.fade(false); };

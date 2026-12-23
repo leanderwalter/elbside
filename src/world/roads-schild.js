@@ -1,6 +1,6 @@
 // Schilder: Atlas (Zeichen nach StVO, echte Straßennamen, Ortstafeln, Bahnhofsschilder), Fahrbahnbilder (Pfeile, Schachtdeckel), Aufstellung. Läuft im Worker.
 import { zufall } from './roads-bau.js';
-import { ZEBRA, STOPP } from './roads-osm.js';
+import { ZEBRA, STOPP, IM_HAUS } from './roads-osm.js';
 const A = 2048, Z = 128, SCHRIFT = '"DIN Alternate","Bahnschrift","DIN 1451 Std","Roboto Condensed","Arial Narrow",Arial,sans-serif', ROT = '#c1272d', BLAU = '#1d5aa6', GELB = '#f3c61c', WEISS = '#f4f3ee', SCHWARZ = '#1b1b1b';
 export const BAHNHOF = { hbf: 'Lutherstadt Wittenberg Hbf', alt: 'Lutherstadt Wittenberg Altstadt', pie: 'Lutherstadt Wittenberg-Piesteritz', lab: 'Lutherstadt Wittenberg-Labetz', pra: 'Pratau' };
 const ZIELE = { nord: 'Berlin', ost: 'Jessen (Elster)', sued: 'Leipzig', west: 'Dessau-Roßlau', zahna: 'Zahna-Elster', belzig: 'Bad Belzig', mitte: 'Zentrum' };
@@ -58,6 +58,10 @@ export function fahrbahnbilder() {
 }
 
 /** Aufstellen aller Schilder einer Kachel. S: Bau (Masten), Ta: Tafel */
+/** Ausweichplätze eines Schildes: [weiter weg vom Knoten, weiter weg vom Rand] */
+const AUSWEICH = [[0, 0], [1.5, 0], [3, 0], [0, .5], [3, .5], [5, 0]];
+export const imHaus = (x, z) => { for (let k = 0; k < IM_HAUS.length; k += 2) if (Math.abs(IM_HAUS[k] - x) < .8 && Math.abs(IM_HAUS[k + 1] - z) < .8) return true; return false; };
+
 export class Schilder {
   constructor(bau, at, am, gleise) { this.b = bau; this.at = at; this.am = am; this.gl = gleise; this.stopp = new Set(); this.zebra = new Map(); this.namen(); }
   namen() { const net = this.b.net, naechst = (x, z, r, ok) => { let b = null, d = r; const id = this.b.id(x, z); for (const n of this.b.kach[id]?.n ?? []) { const q = Math.hypot(net.nodes[n * 2] - x, net.nodes[n * 2 + 1] - z); if (q < d && ok(n)) { d = q; b = n; } } return b; }; for (let k = 0; k < STOPP.length; k += 2) { const n = naechst(STOPP[k], STOPP[k + 1], 22, (q) => net.arms(q).filter((a) => a.fahr && a.c <= 5).length > 2); if (n != null) this.stopp.add(n); }
@@ -69,9 +73,11 @@ export class Schilder {
   /** Tafel an Punkt p (x,y,z = Mitte), Normale (nx,nz) zeigt zum Betrachter */
   tafel(Ta, x, y, z, nx, nz, b, h, vorn, hinten) { const rx = nz, rz = -nx, P = (i, j, t = 0) => [x + rx * i * b / 2 + nx * t, y + j * h / 2, z + rz * i * b / 2 + nz * t]; Ta.bild(P(-1, -1, .012), P(1, -1, .012), P(1, 1, .012), P(-1, 1, .012), this.at.uv[vorn]); if (hinten) Ta.bild(P(1, -1, -.012), P(-1, -1, -.012), P(-1, 1, -.012), P(1, 1, -.012), this.at.uv[hinten]); }
   mast(S, x, z, h, r = .032) { const y = this.b.g.y(x, z); S.farbe('#9ea3a5', .5).stab([x, y - .3, z], [x, y + h, z], r, r, 6); return y; }
-  frei(x, z, ausser = []) { const net = this.b.net; for (const i of this.b.kach[this.b.id(x, z)]?.e ?? []) { const e = net.edges[i]; if (e.c > 7 || e.tu) continue; if (net.lage(net.frame(i), x, z).d < e.w / 2 + .12) return false; } return !this.b.gebaeude?.(x, z); }
+  frei(x, z, ausser = []) { const net = this.b.net; for (const i of this.b.kach[this.b.id(x, z)]?.e ?? []) { const e = net.edges[i]; if (e.c > 7 || e.tu) continue; if (net.lage(net.frame(i), x, z).d < e.w / 2 + .12) return false; } return !this.belag(x, z) && !imHaus(x, z); }
+  /** Liegt (x,z) auf Fahrbahn, Kreuzungsfläche oder Weg? (Gehwege mit Bord zählen nicht) */
+  belag(x, z) { const h = this.b.net.hoehe(x, z, this.b.kach[this.b.id(x, z)]?.e ?? []); return h > 0 && h < .06; }
   /** Verkehrszeichen(stapel) am rechten Rand; a = Ast, t = Abstand vom Knoten, zum = Blick zum Verkehr, der auf den Knoten zufährt (sonst: der wegfährt) */
-  zeichen(S, Ta, a, t, zum, l) { const net = this.b.net, f = net.frame(a.i); if (t > f.len - .5) t = f.len * .6; const lat = (zum ? -1 : 1) * (a.hw + ((zum ? a.wl : a.wr) ? .42 : .75)), p = net.aussen(a, t, lat, [0, 0, 0]), q0 = net.aussen(a, Math.max(0, t - 1), 0, [0, 0, 0]), q1 = net.aussen(a, Math.min(f.len, t + 1), 0, [0, 0, 0]); if (a.e.br || !this.frei(p[0], p[1])) return false; let nx = q1[0] - q0[0], nz = q1[1] - q0[1]; const d = Math.hypot(nx, nz) || 1, g = zum ? 1 : -1; nx = nx / d * g; nz = nz / d * g;
+  zeichen(S, Ta, a, t, zum, l) { const net = this.b.net, f = net.frame(a.i); if (t > f.len - .5) t = f.len * .6; const lat = (zum ? -1 : 1) * (a.hw + ((zum ? a.wl : a.wr) ? .42 : .75)), p = [0, 0, 0]; if (a.e.br) return false; let da = false; for (const [u, v] of AUSWEICH) { if (t + u > f.len - .5) continue; net.aussen(a, t + u, lat + Math.sign(lat) * v, p); if (this.frei(p[0], p[1])) { t += u; da = true; break; } } if (!da) return false; const q0 = net.aussen(a, Math.max(0, t - 1), 0, [0, 0, 0]), q1 = net.aussen(a, Math.min(f.len, t + 1), 0, [0, 0, 0]); let nx = q1[0] - q0[0], nz = q1[1] - q0[1]; const d = Math.hypot(nx, nz) || 1, g = zum ? 1 : -1; nx = nx / d * g; nz = nz / d * g;
     const k = l.map((q) => this.at.mass[q]), H = k.reduce((s, q) => s + this._hoehe(q), 0), y = this.mast(S, p[0], p[1], 2.15 + H + .05); let u = y + 2.15; for (let i = l.length - 1; i >= 0; i--) { const h = this._hoehe(k[i]); this.tafel(Ta, p[0] + nx * .05, u + h / 2, p[1] + nz * .05, nx, nz, k[i][0], k[i][1], l[i], k[i][2] ? 'r' + k[i][2] : 'grau'); u += h; } return true; }
   _hoehe(m) { return m[2] === 'band' ? m[1] * .44 : m[2] === 'breit' ? m[1] * .68 : m[1] + .03; }
 
@@ -94,7 +100,7 @@ export class Schilder {
     }
     for (const q of this.zebraKanten) { const f = net.frame(q.i), p = net.punkt(f, q.s, 0); if (this.b.id(p[0], p[1]) !== T) continue; const e = net.edges[q.i]; for (const g of [1, -1]) { if (e.ow && g < 0) continue; const s = q.s - g * 2.6; if (s < 0 || s > f.len) continue; const a = net.punkt(f, s, g * (e.w / 2 + .6)), b = net.punkt(f, Math.min(f.len, s + 1), 0), c = net.punkt(f, Math.max(0, s - 1), 0), d = Math.hypot(b[0] - c[0], b[1] - c[1]) || 1, nx = -(b[0] - c[0]) / d * g, nz = -(b[1] - c[1]) / d * g; if (!this.frei(a[0], a[1])) continue; const y = this.mast(S, a[0], a[1], 2.85); this.tafel(Ta, a[0] + nx * .05, y + 2.5, a[1] + nz * .05, nx, nz, .6, .6, 'z350', 'rplatte'); } }
   }
-  ortstafel(S, Ta, a, t, ein) { const net = this.b.net, p = net.aussen(a, t, a.hw + 1.5, [0, 0, 0]), o = net.aussen(a, t + 1, a.hw + 1.5, [0, 0, 0]); if (!this.frei(p[0], p[1]) || a.e.br) return; let dx = o[0] - p[0], dz = o[1] - p[1]; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d; const pra = p[1] > 1900 ? 1 : 0; let y = 0; for (const u of [-.55, .55]) y = Math.max(y, this.mast(S, p[0] - dz * u, p[1] + dx * u, 2.6, .038)); this.tafel(Ta, p[0] - dx * .05, y + 2.1, p[1] - dz * .05, -dx, -dz, 1.5, .9, ein ? 'ort' + pra : 'ortE' + pra, 'grau'); }
+  ortstafel(S, Ta, a, t, ein) { const net = this.b.net, p = net.aussen(a, t, a.hw + 1.5, [0, 0, 0]), o = net.aussen(a, t + 1, a.hw + 1.5, [0, 0, 0]); if (!this.frei(p[0], p[1]) || a.e.br) return; let dx = o[0] - p[0], dz = o[1] - p[1]; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d; if (![-.55, .55].every((u) => this.frei(p[0] - dz * u, p[1] + dx * u))) return; const pra = p[1] > 1900 ? 1 : 0; let y = 0; for (const u of [-.55, .55]) y = Math.max(y, this.mast(S, p[0] - dz * u, p[1] + dx * u, 2.6, .038)); this.tafel(Ta, p[0] - dx * .05, y + 2.1, p[1] - dz * .05, -dx, -dz, 1.5, .9, ein ? 'ort' + pra : 'ortE' + pra, 'grau'); }
   namensmast(S, Ta, x, z, A, B) { const y = this.mast(S, x, z, 2.95); let h = 2.84; for (const a of [A, B]) { const [b, hh] = this.at.mass['n' + a.e.n], l = Math.hypot(a.dx, a.dz) || 1, dx = a.dx / l, dz = a.dz / l, nx = -dz, nz = dx, m = b / 2 + .05, k = 'n' + a.e.n; this.tafel(Ta, x + dx * m, y + h, z + dz * m, nx, nz, b, hh, k); this.tafel(Ta, x + dx * m, y + h, z + dz * m, -nx, -nz, b, hh, k); S.farbe('#9ea3a5', .5).balken([x, y + h + hh / 2 + .01, z], [x + dx * b, y + h + hh / 2 + .01, z + dz * b], .03, .02, ''); h -= hh + .06; } }
   /** gelbe Pfeilwegweiser an großen Ampelkreuzungen */
   wegweiser(S, Ta, kn, auto, n) {

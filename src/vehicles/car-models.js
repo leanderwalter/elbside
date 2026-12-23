@@ -24,7 +24,7 @@ function atlas() {
 // --- Material ---
 /** Himmelsfarben für die Spiegelung im Lack; setzt der Fuhrpark nach Tageszeit */
 export const ENV = { uSky: { value: new THREE.Color('#8fb4d4') }, uHor: { value: new THREE.Color('#dfe6e6') }, uGnd: { value: new THREE.Color('#6b6a5c') }, uEnv: { value: 1 } };
-const REFL = `vec3 rV = normalize(vViewPosition); vec3 rW = inverseTransformDirection(reflect(-rV, normal), viewMatrix); float nv = clamp(dot(normal, rV), 0., 1.); float fr = .05 + .95 * pow(1. - nv, 4.);
+const REFL = `vec3 rV = normalize(vViewPosition); vec3 rW = inverseTransformDirection(reflect(-rV, normal), viewMatrix); float nv = clamp(dot(normal, rV), 0., 1.); float fr = .05 + .95 * pow(1. - nv, 5.);
   vec3 env = rW.y > 0. ? mix(uHor, uSky, pow(rW.y, .6)) : mix(uHor * .55, uGnd, min(1., -rW.y * 4.)); env += uHor * smoothstep(.02, .05, rW.y) * smoothstep(.2, .1, rW.y) * .25; env *= uEnv;`;
 function hook(m, glass, inst) {
   m.onBeforeCompile = (s) => {
@@ -130,7 +130,8 @@ export class Shell {
     // Seiten
     for (let i = 1; i < C.length; i++) { const a = C[i - 1], b = C[i], ya = rows[i - 1], yb = rows[i]; for (let j = 1; j < R; j++) { const my = (ya[j] + yb[j - 1]) / 2, t = S.tint?.((a.z + b.z) / 2, my, (a.nz + b.nz) / 2, (a.x + b.x) / 2); if (t) k.set(...[t].flat()); else paint(); const h = [a.nx + b.nx, 0, a.nz + b.nz], Q = [this.pt(a, ya[j - 1]), this.pt(b, yb[j - 1]), this.pt(b, yb[j]), this.pt(a, ya[j])], w = (p, q) => (p[0] + q[0]) * h[0] + (p[2] + q[2]) * h[2]; if (w(Q[0], Q[2]) > w(Q[1], Q[3])) Q.push(Q.shift()); for (const s of [1, -1]) k.q(...Q.map((p) => mir(p, s)), [h[0] * s, 0, h[2]]); } }
     // Kante und Deckel
-    const T = C.map((q) => { const t = this.top(q.z), p = [this.pt(q, t - r)]; for (const [i, y] of lod ? [edge[1]] : edge) { const base = this.inset(t - r, q.nz) + i; p.push([q.x - q.nx * base, t - r + y, q.z - q.nz * base]); } return p; }), E = T[0].length - 1, tt = (z) => { const t = S.tintTop?.(z); if (t) k.set(...[t].flat()); else paint(); };
+    const T = C.map((q) => { const t = this.top(q.z), p = [this.pt(q, t - r)]; for (const [i, y] of lod ? [edge[1]] : edge) { const base = this.inset(t - r, q.nz) + i; p.push([q.x - q.nx * base, t - r + y, q.z - q.nz * base]); } return p; }), E = T[0].length - 1; for (let i = 1; i < T.length; i++) for (let j = 1; j <= E; j++) if (T[i][j][2] < T[i - 1][j][2] + .004 && Math.abs(T[i][j][0] - T[i - 1][j][0]) < .06) T[i][j] = [...T[i - 1][j]]; // keine Falten in der Haube
+    const tt = (z) => { const t = S.tintTop?.(z); if (t) k.set(...[t].flat()); else paint(); };
     for (let i = 1; i < C.length; i++) { const a = C[i - 1], b = C[i], mz = (a.z + b.z) / 2; tt(mz); for (let j = 1; j <= E; j++) for (const s of [1, -1]) k.q(mir(T[i - 1][j - 1], s), mir(T[i][j - 1], s), mir(T[i][j], s), mir(T[i - 1][j], s), [(a.nx + b.nx) * s, 1.2, a.nz + b.nz]);
       const p = T[i - 1][E], q = T[i][E], f = lod ? [1, -1] : [1, .62, 0, -.62, -1], P = (v, u) => [v[0] * u, v[1] + S.crown * (1 - u * u) * Math.min(1, v[0] * 2), v[2]]; if (!(inCab(a.z) && inCab(b.z)) && !(S.bed && mz > S.bed[0] && mz < S.bed[1])) for (let j = 1; j < f.length; j++) k.q(P(p, f[j - 1]), P(p, f[j]), P(q, f[j]), P(q, f[j - 1]), [0, 1, 0]);
       k.set(...INNER); k.q([a.x * .97, a.yb, a.z], [-a.x * .97, a.yb, a.z], [-b.x * .97, b.yb, b.z], [b.x * .97, b.yb, b.z], [0, -1, 0]); }
@@ -143,7 +144,7 @@ export class Shell {
   }
   /** Glashaus: Scheiben, Säulen, Dach */
   cabin() {
-    const { k, S } = this, c = S.cab, lod = k.lod, h = S.h, wr = c.wr, dh = c.dh ?? .085, top = (z) => h - dh - (c.slope ? c.slope * Math.abs(z - (c.B + c.C) / 2) : 0), bw = (z) => { const q = this.col('z', clamp(z, this.zf + .5, this.zr - .3)), i = this.inset(this.top(z) - S.r, 0); return q.x - i - S.r * .75; }, e = c.e ?? .09, bA = c.bow ?? .07, roof = () => c.roof ? k.set(c.roof, { rough: .35, paint: 0 }) : k.paint(S.color ?? '#ffffff'), pil = () => c.pillar ? k.set(c.pillar, { rough: .5 }) : roof();
+    const { k, S } = this, c = S.cab, lod = k.lod, h = S.h, wr = c.wr, dh = c.dh ?? .085, top = (z) => h - dh - (c.slope ? c.slope * Math.abs(z - (c.B + c.C) / 2) : 0), bw = (z) => { const q = this.col('z', clamp(z, this.zf + .5, this.zr - .3)), i = this.inset(this.top(z) - S.r, 0); return q.x - i - S.r * .75; }, e = c.e ?? .09, bA = c.bow ?? .07, roof = () => c.roof ? k.set(c.roof, { rough: .35, paint: 0 }) : k.paint(S.color ?? '#ffffff'), pil = () => c.pillar ? k.set(c.pillar, { rough: c.pillar === '#16181b' ? .85 : .5 }) : roof();
     const Y = (z) => this.top(z) - .004, tw = (t) => wr - (c.twR ?? 0) * t, zb = (u) => lerp(c.A + e, c.D - e, u), zt = (u) => lerp(c.B + e, c.C - e, u);
     const L = [{ b: [0, Y(c.A), c.A - bA], t: [0, top(c.B), c.B - bA], n: [0, -1] }, { b: [bw(c.A) - e * .8, Y(c.A), c.A], t: [tw(0) - e * .8, top(c.B), c.B], n: [0, -1] }, { b: [bw(c.A + e), Y(c.A + e), c.A + e], t: [tw(0), top(c.B + e), c.B + e], n: [1, 0], u: 0 }];
     const us = new Set([0, 1]); for (const [a, b] of c.win ?? []) { us.add(a); us.add(b); } const U = [...us].sort((a, b) => a - b); for (const u of U.slice(1)) L.push({ b: [bw(zb(u)), Y(zb(u)), zb(u)], t: [tw(u), top(zt(u)), zt(u)], n: [1, 0], u });

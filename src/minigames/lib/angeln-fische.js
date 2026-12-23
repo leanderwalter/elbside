@@ -107,5 +107,5 @@ export const jahreszeit = (monat) => monat <= 2 || monat === 12 ? 0 : monat <= 5
 export const gewicht = (f, cm) => f.k * cm ** 3 / 1e5;
 /** Punkte: Seltenheit plus Gewicht */
 export const punkte = (f, kg) => f.sel === 6 ? 650 + Math.round((kg - 90) / 5) * 10 : Math.round([0, 20, 32, 60, 110, 200][f.sel] + 10 * kg ** .8);
-export const kgText = (kg) => kg < 1 ? `${Math.max(10, Math.round(kg * 100) * 10)} g` : `${kg.toFixed(1).replace('.', ',')} kg`;
+export const kgText = (kg) => kg < 1 ? `${Math.max(10, Math.round(kg * 100) * 10)}\u00a0g` : `${kg.toFixed(1).replace('.', ',')}\u00a0kg`;
 export const byId = Object.fromEntries([...FISCHE, ...MUELL].map((f) => [f.id, f]));

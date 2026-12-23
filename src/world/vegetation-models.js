@@ -35,7 +35,14 @@ function frame(n, s, roll, t = s) { const h = Math.abs(n[1]) > .95 ? [1, 0, 0] :
 
 const ICO = (() => { const t = (1 + Math.sqrt(5)) / 2, v = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map(norm); return { v, f: [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1] }; })();
 /** dunkler, blickdichter Kern in einem Ballen: man schaut nicht durch die Krone, Lücken wirken wie Schatten */
-function kern(b, B, k, ao) { const o = b.count, a = B[0] * 3 + B[2] * 5, c = Math.cos(a), s = Math.sin(a); for (const [X, y, Z] of ICO.v) { const x = X * c + Z * s, z = Z * c - X * s, p = [B[0] + x * B[3] * k, B[1] + y * B[4] * k, B[2] + z * B[3] * k]; b.v(p, norm([x, y + .3, z]), Math.atan2(x, z) / TAU * Math.max(2, Math.round(B[3] * 3)), p[1] / 1.9, [0, 0, 0], [LAYER.hedge, 0, .3, ao(p) * .88]); } for (const i of ICO.f) b.i.push(o + i); }
+function kern(b, B, k, ao) {
+  // Jede Fläche in ihrer eigenen Ebene abgebildet: keine Naht, keine Streifen, wenn der Kern aus der Nähe durch das Laub scheint
+  const a = B[0] * 3 + B[2] * 5, c = Math.cos(a), s = Math.sin(a), V = ICO.v.map(([X, y, Z]) => { const x = X * c + Z * s, z = Z * c - X * s; return [[B[0] + x * B[3] * k, B[1] + y * B[4] * k, B[2] + z * B[3] * k], norm([x, y + .3, z])]; });
+  for (let f = 0; f < ICO.f.length; f += 3) {
+    const [P, Q, R] = [0, 1, 2].map((i) => V[ICO.f[f + i]]), d = (p, q) => [p[0] - q[0], p[1] - q[1], p[2] - q[2]], dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2], e = d(Q[0], P[0]), L = Math.hypot(...e), g = d(R[0], P[0]), t = dot(g, e) / L, h = Math.sqrt(Math.max(0, dot(g, g) - t * t)), o = b.count, W = f * 1.7, w = Math.cos(W), q = Math.sin(W);
+    [[P, 0, 0], [Q, L, 0], [R, t, h]].forEach(([v, x, y]) => b.v(v[0], v[1], (x * w - y * q) / 3 + f * .37, (x * q + y * w) / 3 + f * .61, [0, 0, 0], [LAYER.hedge, 0, .3, ao(v[0]) * .88])); b.i.push(o, o + 1, o + 2);
+  }
+}
 /** Laub auf Ballen verteilen. blobs: [x,y,z,rx,ry]; C: Kronenmitte [x,y,z,rx,ry] */
 function foliage(b, r, blobs, C, { layer, size, per, bb, wind = 1, tilt = .9, inner = .3, low = .78, bright = 1, floor = .6, core = .47, detail = true }) {
   const ao = (p) => { const q = Math.hypot((p[0] - C[0]) / C[3], (p[1] - C[1]) / C[4], (p[2] - C[2]) / C[3]); return bright * mix(floor, 1, ss(.25, 1.02, q)) * mix(low, 1.04, ss(-1.05, .55, (p[1] - C[1]) / C[4])); };
@@ -101,7 +108,7 @@ function weeping(o) { return (b, r, lod) => {
 }; }
 function pollard(o) { return (b, r, lod) => { // Kopfweide: dicker kurzer Stamm, knorriger Kopf, Rutenschopf
   const { H, h0, R } = o; b.tube([[0, -.35, 0, .72], [.03, .25, 0, .5], [.08, h0 * .55, .03, .43], [.04, h0 * .86, 0, .55], [.02, h0, 0, .66], [0, h0 + .32, 0, .34]], lod ? 5 : 9, LAYER.bark, { ao0: .65, ao: .75, vs: 1.8, us: 3, cap: true });
-  const m = lod ? 7 : 22, q = H - h0, C = [0, h0 + q * .42, 0, R, q * .62], k = crown(r, { H, y0: h0 - .3, R: R * .94, n: 8, rb: R * .44, squash: .8, core: .66 }); for (let i = 0; i < m; i++) { const t = (i + .5) / m, el = Math.asin(mix(1, .1, t)), a = i * GA + r() * .3, l = q * (.9 + r() * .3) * mix(1, .84, t), d = norm([Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el)]), w = l * (lod ? .7 : .42), s = norm(cross(d, [Math.sin(a * 3 + i), .3, Math.cos(a * 3 + i)])), c = [d[0] * (l * .5 + .25), h0 + .15 + d[1] * l * .5, d[2] * (l * .5 + .25)];
+  const m = lod ? 7 : 22, q = H - h0, C = [0, h0 + q * .42, 0, R, q * .62], k = crown(r, { H, y0: h0 - .3, R: R * .94, n: 8, rb: R * .44, squash: .8, core: .66 }); for (let i = 0; i < m; i++) { const t = (i + .5) / m, el = Math.asin(mix(1, .42, t)), a = i * GA + r() * .3, l = q * (.84 + r() * .26) * mix(1, .8, t), d = norm([Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el)]), w = l * (lod ? .7 : .42), s = norm(cross(d, [Math.sin(a * 3 + i), .3, Math.cos(a * 3 + i)])), c = [d[0] * (l * .5 + .25), h0 + .15 + d[1] * l * .5, d[2] * (l * .5 + .25)];
     if (!lod && i % 3 === 0) branch(b, [d[0] * .3, h0, d[2] * .3], [d[0] * l * .6, h0 + d[1] * l * .6, d[2] * l * .6], .06, { layer: LAYER.wood, seg: 1, sides: 3 });
     b.card(c, s.map((v) => v * w / 2), d.map((v) => -v * l / 2), LAYER.willow, { bb: 0, wind: 1.2, ao: (p) => mix(.6, 1.05, ss(.15, .95, Math.hypot(p[0] / R, (p[1] - h0) / q, p[2] / R))), nrm: (p) => norm([p[0] / R, (p[1] - h0) / q + .3, p[2] / R]) }); }
   foliage(b, r, k.blobs, C, { layer: LAYER.small, detail: !lod, size: lod ? 2 : 1.35, per: lod ? 4.6 : 11, bb: lod ? 1 : .72, bright: 1.06, core: .42 });

@@ -21,7 +21,7 @@ export class Net {
   /** Fahrbahnen je Richtung */
   count(d) { const e = this.E[d >> 1]; return e.ow ? Math.max(1, e.ln | 0) : Math.max(1, e.ln >> 1); }
   /** Versatz der Spur k (0 = rechts) nach rechts von der Mitte */
-  offset(d, k = 0) { const e = this.E[d >> 1]; if (e.ow) return e.w / 2 - e.w / Math.max(1, e.ln) * (k + .5); return e.ln < 2 ? Math.max(.95, e.w / 4) : e.w / 2 - e.w / e.ln * (k + .5); }
+  offset(d, k = 0) { const e = this.E[d >> 1]; if (e.ow) return e.w / 2 - e.w / Math.max(1, e.ln) * (k + .5); return e.ln <= 2 ? Math.max(.95, e.w / 4, Math.min(1.16, e.w / 2 - .5)) : e.w / 2 - e.w / e.ln * (k + .5); }
   /** Richtung (Blickwinkel) am Anfang/Ende der gerichteten Kante */
   headStart(d) { return this._head(d, 0); }
   headEnd(d) { return this._head(d, 1); }

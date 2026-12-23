@@ -24,7 +24,7 @@ export class Fluss {
     if (id === 'ruhig') zug(3, 27, 3, .05, ['ente', 'kueken', 'kueken'], s), this.enten.forEach((e) => { e.seit = 12 * s; });
     if (id === 'enten') { zug(5, 19, 6.5, .1, ['ente', 'kueken', 'kueken', 'kueken', 'kueken'], s); zug(2, 34, 6, .13, ['erpel', 'ente'], -s); zug(2, 48, 5, .1, ['erpel', 'erpel'], s); }
     if (id === 'finale') { zug(4, 17, 6, .1, ['erpel', 'kueken', 'kueken', 'kueken'], s); this.ring = { x: s * 2.2, z: -52, r: .75, t: 0 }; }
-    if (id === 'kahn' || id === 'finale') this.kahn = this.neuKahn(s, -73);
+    if (id === 'kahn' || id === 'finale') this.kahn = this.neuKahn(s, -52);
     if (id === 'parcours') { this.tonnen.push({ x: -s * 2.1, z: -24, r: .6, h: 1.35, dt: 9, kipp: 0 }); this.ring = { x: s * 1.5, z: -21.5, r: .75, t: 0 }; this.sup = { x: 0, z: -37, h: Math.PI / 2, d: s, da: true, wackel: 0, min: 9 }; this.tonnen.push({ x: s * 3.2, z: -50, r: .6, h: 1.35, dt: 9, kipp: 0 }); }
     this.step(0); return this;
   }
@@ -34,7 +34,7 @@ export class Fluss {
     for (const e of this.enten) { if (!e.da) { e.flug += dt; continue; } const q = t - e.i * 1.25 / (e.A * Math.abs(e.w) / .62), a = e.ph + e.w * q, x = e.A * Math.sin(a), z = -e.v - 1.1 * Math.sin(2 * a), dx = e.A * Math.cos(a) * e.w, dz = -2.2 * Math.cos(2 * a) * e.w; e.x = x + (e.seit ?? 0); e.z = z; e.h = Math.atan2(-dx, -dz); }
     if (this.sup?.da) { const S = this.sup; S.x = 3.2 * Math.sin(t * .22) * S.d; S.wackel = Math.max(0, S.wackel - dt * .5); } for (const o of this.tonnen) { o.dt += dt; o.kipp *= Math.exp(-dt * .9); } if (this.ring) this.ring.t = Math.max(0, this.ring.t - dt);
     const T = this.taucher; if (T) { T.t += dt; if (T.t > .55 && !T.da && !T.weg) { T.da = true; this.ev.push({ k: 'auf', x: T.x, z: T.z }); } if (T.t > 5 && T.da) { T.da = false; T.weg = true; } }
-    else if (this.tauchen && this.F && !this.F.aus && this.F.hopser > 2 && this.F.v > 8.5 && -this.F.z > 24 && (!this.kahn || -this.F.z > 38)) { const F = this.F, v = 1.25, s = this.R() < .5 ? -1 : 1; this.tauchen = 0; this.taucher = { x: F.x + F.vx * v + s * .14, z: F.z + F.vz * v, t: 0, da: false, h: this.R() * 6, min: 9, art: 'erpel' }; this.ev.push({ k: 'blasen', x: this.taucher.x, z: this.taucher.z }); }
+    else if (this.tauchen && this.F && !this.F.aus && this.F.hopser > 2 && this.F.v > 8.5 && -this.F.z > 24 && (!this.kahn || -this.F.z > 38)) { const F = this.F, v = 1.25, s = this.R() < .5 ? -1 : 1; this.tauchen = 0; if (this.enten.some((e) => e.da && Math.hypot(e.x - F.x - F.vx * v, e.z - F.z - F.vz * v) < 2.6)) { this.tauchen = 1; return; } this.taucher = { x: F.x + F.vx * v + s * .14, z: F.z + F.vz * v, t: 0, da: false, h: this.R() * 6, min: 9, art: 'erpel' }; this.ev.push({ k: 'blasen', x: this.taucher.x, z: this.taucher.z }); }
   }
   /** Punkt im Bezug zum Kahn */
   #imKahn(x, z, o) { const K = this.kahn, dx = x - K.x, dz = z - K.z; o.lx = dx * K.rx + dz * K.rz; o.lz = -(dx * K.fx + dz * K.fz); return o; }

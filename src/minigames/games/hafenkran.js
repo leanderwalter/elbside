@@ -10,7 +10,7 @@
 import { CL, CH, CD, LH, stoffe, container, fluegel, lutherFracht, schwan, spreader, kran, kai, schiff, motorboot, rahmen, flachrahmen, Teilchen, Teile } from '../lib/hafenkran-modelle.js';
 import { Pult, toene } from '../lib/hafenkran-pult.js';
 
-const ORT = { x: -2266, z: 373, dreh: .16 }, KAI = { x0: -26, x1: 27, z0: -6, z1: 8 }, FELD = { x0: 12, x1: 20.6, z0: -4.8, z1: 6.4 }, MITTE = { x: 16, z: .8 };
+const ORT = { x: -2266, z: 373, dreh: .16 }, KAI = { x0: -26, x1: 27, z0: -5.6, z1: 8 }, FELD = { x0: 12, x1: 20.6, z0: -4.8, z1: 6.4 }, MITTE = { x: 16, z: .8 };
 const G = 16, H = 15, R0 = 8, R1 = 23.5, PHI0 = -1.15, PHI1 = 2.25, LMIN = 1.35, SP = .5, K = 1100, D = 34, DECK = .55, LEICHTER = { x: 7.4, z: 14.9 };
 const STEIF = 2.4, ZETA = .14, STEIF0 = 5.5, ZETA0 = .3; // Pendel: Zusatzrückstellung (1/s²), Dämpfungsgrad; …0 = leerer Rahmen, der zappelt weniger
 const TEILUNG = CD + .5, TOL = 1, SCHICHT = 95, FINALE = 31;
@@ -40,8 +40,8 @@ export default {
   id: 'hafenkran', cat: 'elbe', name: { de: 'Hafenkran' },
   desc: { de: 'Kran 1 liegt in der Elbe. Du fährst Kran 2. Stapel die Ladung nach Plan auf den Kai, ohne den Flügel zu verstimmen, den Schwan zu beleidigen oder Luther die Nase abzubrechen.' },
   how: [{ keys: 'A / D', de: 'Kran drehen' }, { keys: 'W / S', de: 'Laufkatze raus und rein' }, { keys: 'Leertaste / Shift', de: 'Haken hoch und runter, greift von selbst' }, { keys: 'F / Klick', de: 'Loslassen, am besten über der gelben Marke' }, { keys: 'C', de: 'Kabine oder Seitenblick' }],
-  place: { x: -2268, z: 363, heading: Math.PI + ORT.dreh }, radius: 4,
-  score: { unit: { de: 'Punkte' }, better: 'high', medals: [900, 1500, 1900] },
+  place: { x: -2262, z: 364, heading: Math.PI + ORT.dreh }, radius: 4,
+  score: { unit: { de: 'Punkte' }, better: 'high', medals: [850, 1550, 2000] },
   hour: 16, weather: 'clear', load, start, update,
   stop(g) { const s = g.s; g.ctx.time.scale = 1; g.ctx.audio.music?.(null); g.ctx.ui.objective?.(null); g.ctx.player.setVisible?.(true); const c = g.ctx.camera; if (s.fov) { c.fov = s.fov; c.near = s.near; c.updateProjectionMatrix(); } if (s.linie) s.linie.paused = false; if (s.tempo != null) g.ctx.sky.speed = s.tempo; g.ctx.ui.prompt?.('hafenkran', null); s.teil?.weg(); s.st?.weg(); },
 };
@@ -53,9 +53,11 @@ async function load(g) {
   L.position.set(ORT.x, y, ORT.z); L.rotation.y = ORT.dreh; g.add(L); s.wasser = (world.waterLevel(...welt(LEICHTER.x, LEICHTER.z)) ?? .6) - y;
   const P = await g.rapier({ g: G }), R = s.R = P.R, w = s.w = P.w; s.schritt = w.step.bind(w); w.step = () => {}; // eigener Takt mit feinen Schritten
   Object.assign(s, { T: Math.random() * 50, sicht: 'kabine', phase: 'vor', teile: [], raus: [], reihe: [], dran: null, plan: PLAENE[g.opt?.plan ?? lauf++ % PLAENE.length], serie: 0, punkte: 0, wind: { x: 0, z: 0, boe: null, naechste: 9 }, welle: 0, sTot: 0, fertig: 0, funkT: 0, stats: [] });
-  // Die MS Katharina bleibt solange nebenan am Steg liegen, der Tag vergeht schneller: Schichtende im Abendlicht
+  // Die MS Katharina bleibt solange am Steg liegen, der Tag vergeht schneller: Schichtende im Abendlicht
   const C = ctx.boats?.cruise; if (C && !C.aboard && !C.paused) try { const i = C.stops.findIndex((q) => q.x < -1500); if (i >= 0) { C.goto(i); C.paused = true; s.linie = C; } } catch (e) { console.warn('[hafenkran] Schiff', e.message); } if (ctx.sky.speed != null) { s.tempo = ctx.sky.speed; ctx.sky.speed = 0; }
   s.fov = ctx.camera.fov; s.near = ctx.camera.near; ctx.player.setVisible?.(false);
+
+  for (let x = -21.6; x < 24; x += 8.8) try { const f = ctx.vegetation?.clear?.(...welt(x, 1.2), 8.2); if (typeof f === 'function') g.off.push(f); } catch { /* ohne Bewuchs */ } // Büsche wachsen sonst durch den Kai
 
   // Kulisse
   L.add(kai(st, KAI, FELD, s.wasser)); const kr = s.kr = kran(st, H, R1); L.add(kr.fest, kr.dreh); s.schiff = schiff(st, DECK); s.schiff.g.position.set(LEICHTER.x, s.wasser, LEICHTER.z); L.add(s.schiff.g);
@@ -275,7 +277,7 @@ function naechstes(g) {
 function finale(g) {
   const s = g.s, rest = Math.max(0, g.left ?? 0), extra = Math.round(rest * 5); s.phase = 'finale'; s.dran = s.luther; g.left = null; if (extra > 0) { g.score(extra); s.stats.push({ rest: +rest.toFixed(1), extra }); s.pult.ruf(`Vor Feierabend +${extra}`, `${Math.round(rest)} Sekunden übrig`, welt(s, MITTE.x, 9, MITTE.z), '#9fe0ff'); g.sound('coin', { vol: .8 }); }
   g.timer(FINALE, () => { if (s.phase !== 'finale') return; if (s.raus.length || s.k.last && s.k.luft < 1.2 && s.k.d < 1.5) { s.nachspiel = true; s.gnade = 4; return; } vorbei(g); }); g.tick((dt) => { if (s.nachspiel && s.phase === 'finale' && (s.gnade -= dt) < 0 && !s.raus.length) vorbei(g); });
-  g.ctx.ui.banner?.({ de: 'Letzte Ladung: Luther' }, { de: 'Ganz oben drauf. Der Festumzug wartet!' }, { ms: 2200 }); g.ctx.audio.music?.('tense'); funk(g, WAREN.luther.funk, 4200); g.ctx.ui.objective?.({ de: 'Gips-Luther ganz oben auf den Stapel. Sanft, die Nase ist nur geklebt.' }); s.wind.naechste = Math.min(s.wind.naechste, 6);
+  g.ctx.ui.banner?.({ de: 'Letzte Ladung: Luther' }, { de: 'Ganz oben drauf. Der Festumzug wartet!' }, { ms: 2200 }); g.ctx.audio.music?.('tense'); funk(g, WAREN.luther.funk, 4200); g.ctx.ui.objective?.({ de: 'Gips-Luther ganz oben auf den Stapel. Sanft, die Nase ist nur geklebt.' }); s.wind.naechste = klemm(s.wind.naechste, 3.5, 6);
 }
 function vorbei(g) { const s = g.s; s.schluss = s.k.last ? 'Der Festumzug ist weg. Luther hängt noch, aber die Aussicht ist gut.' : 'Der Festumzug ist ohne Luther los. Er bleibt noch eine Woche auf dem Schiff.'; s.pult.ruf('Zu spät!', 'Der Umzug ist los.', welt(s, MITTE.x, 8, MITTE.z), '#ffb27a'); ende(g, 'zeit'); }
 function finaleDaneben(g, p, steht) {
@@ -296,7 +298,7 @@ function stellen(g, dt) {
   const p = s.schiff.fahne.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 3.4 - s.T * 7) * .13 * p.getX(i)); p.needsUpdate = true; s.schiff.fahne.rotation.y = -.25 + Math.sin(s.T * .6) * .3;
   for (const l of s.leute) { if (l.zurueck > 0 && (l.zurueck -= dt) <= 0) l.play(s.phase === 'ende' && s.endeArt === 'gut' ? 'cheer' : l.grund); l.update(dt); }
   for (const l of s.teile) if (l.martin && !l.flog) l.martin.regt(dt, l.zorn, false);
-  if (s.vogel) { const v = s.vogel, m = v.m.g; v.t += dt; v.m.regt(dt, 0, true); const f = v.wuetend ? 1 : .8; m.position.x += (3 + v.t * 3) * dt * f; m.position.y += (2.2 + Math.sin(v.t * 13) * 1.4 + v.t * .6) * dt; m.position.z += (2.5 + v.t * 2) * dt; m.rotation.set(.12, zu(m.rotation.y, -2.2, dt * 4), Math.sin(v.t * 3) * .12); if (v.t > 7) { m.removeFromParent(); s.vogel = null; } }
+  if (s.vogel) { const v = s.vogel, m = v.m.g; v.t += dt; v.m.regt(dt, 0, true); const f = v.wuetend ? 1 : .8; m.position.x += (3 + v.t * 3) * dt * f; m.position.y += (2.2 + Math.sin(v.t * 13) * 1.4 + v.t * .6) * dt; m.position.z += (2.5 + v.t * 2) * dt; m.rotation.set(.12, zu(m.rotation.y, -2.2, dt * 4), Math.sin(v.t * 3) * .12); if (v.t > 7) { m.removeFromParent(); m.traverse((o) => o.geometry?.dispose()); s.vogel = null; } }
 }
 
 const ACHSE = { x: 0, y: 1, z: 0 };

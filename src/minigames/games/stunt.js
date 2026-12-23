@@ -26,7 +26,7 @@ export default {
     gelaende(g, k); s.rampe = new Rampe(k, BAHN); s.rampe.stelle(VERSUCHE[0].winkel); s.busse = new Busse(k, 24); s.busse.lege({ x0: LIP + BAHN.bus.gap, pitch: BAHN.bus.pitch, y: Y, z: Z }); s.busse.setz(0); s.auto = new Trabi(k); g.add(s.auto.o); kulisse(g, k);
     s.staub = new Wolken(k, 900); s.feuer = new Wolken(k, 420, true); s.fetzen = new Fetzen(k, 260, (x, z) => s.sim ? Math.min(Y + 9, s.sim.H(x, z)) : Y); s.wind = new Fahrtwind(k); s.schrift = new Schrift(g); hud(g); jury(g, k);
     s.sim = new StuntSim(0, () => g.rnd()); s.auto.setze(s.sim); dinge(g); s.modus = 'karte'; s.mt = 0; s.wackel = 0; s.langsam = 1; s.jubel = .15;
-    g.camera((cam, dt) => regie(g, cam, dt)); s.hart = true;
+    ctx.cam.override((cam, dt) => regie(g, cam, dt), { blend: 0 }); s.hart = true;
   },
   start(g) {
     const { s, ctx } = g; ctx.audio.music?.('race'); s.motor = ctx.audio.engine?.('trabant'); s.motor?.setVolume?.(.55); s.brenn = g.loop('burner', { vol: 0 }); s.volk = g.loop('crowd', { vol: .16 }); s.luft = g.loop('fahrtwind', { vol: 0 });
@@ -52,7 +52,8 @@ function intro(g, dt, weiter) {
   const { s } = g, v = VERSUCHE[s.nr], t = s.mt; const k = weich((t - .7) / 1.1); if (s.winkel0 !== v.winkel) s.rampe.stelle(lerp(s.winkel0, v.winkel, k)); for (let i = s.neu; i < v.busse; i++) if (t > .15 + (i - s.neu) * (1.5 / (v.busse - s.neu))) s.busse.falle(i); s.auto.setze(s.sim, dt); motor(g, .12, 0);
   if (t > 3.5 || weiter && t > .4) { s.rampe.stelle(v.winkel); s.busse.setz(v.busse); g.input.eat('jump'); modus(g, 'fahrt'); s.wackel = 0; s.hinweis = ''; g.sound('go', { vol: .5 }); if (s.leute[0]) s.leute[0].play('wave', { once: true }); }
 }
-function eingabe(g) { const { s, input: i } = g; if (s.bot) return s.bot(s.sim, g); const th = i.axis('throttle'), y = i.axis('y'); return { gas: Math.max(0, th), brems: Math.max(0, -th), lenk: i.axis('x'), nick: -y, boost: i.down('sprint') || i.down('fire'), sprung: i.pressed('jump'), sprungHalt: i.down('jump') }; }
+function eingabe(g) { const { s, input: i } = g; if (s.bot) return s.bot(s.sim, g); const th = i.axis('throttle'), y = i.axis('y'), x = i.axis('x'), flug = s.sim.phase === 'flug'; if (!flug) { s.freiY = Math.sign(y); s.freiX = Math.sign(x); } else { if (Math.sign(y) !== s.freiY || Math.abs(y) < .1) s.freiY = 9; if (Math.sign(x) !== s.freiX || Math.abs(x) < .1) s.freiX = 9; } // Tasten aus dem Anlauf zählen in der Luft erst nach dem Loslassen
+  return { gas: Math.max(0, th), brems: Math.max(0, -th), lenk: flug && s.freiX !== 9 ? 0 : x, nick: flug && s.freiY !== 9 ? 0 : -y, boost: i.down('sprint') || i.down('fire'), sprung: i.pressed('jump'), sprungHalt: i.down('jump') }; }
 function fahrt(g, dt) {
   const { s, ctx } = g, S = s.sim, e = eingabe(g), a = S.phase; const flug = a === 'flug', hoehe = S.p[1] - Y - 1;
   // kurze Zeitlupe: nach perfektem Absprung und kurz vor dem Aufsetzen

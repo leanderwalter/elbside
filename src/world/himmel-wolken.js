@@ -90,7 +90,7 @@ void main() {
 		g += ( vec3( .85, .92, 1. ) * st * 2.2 + vec3( .16, .18, .27 ) * mw * .3 ) * hA.x * hoch;
 	}
 	float cs = dot( d, hSonnenR ); vec3 schein = vec3( 0. );
-	if ( cs > 0. ) { float c2 = cs * cs, c4 = c2 * c2, c16 = c4 * c4 * c4 * c4, c64 = c16 * c16 * c16 * c16; schein = hSonne * ( c4 * .02 + c16 * .035 + c64 * .09 + pow( c64, 9. ) * .3 ) * smoothstep( - .06, .05, d.y ); g += schein; }
+	if ( cs > 0. ) { float c2 = cs * cs, c4 = c2 * c2, c16 = c4 * c4 * c4 * c4, c64 = c16 * c16 * c16 * c16; schein = hSonne * ( c4 * .03 + c16 * .06 + c64 * .15 + pow( c64, 9. ) * .45 ) * smoothstep( - .06, .05, d.y ); g += schein; }
 	float cm = dot( d, hMondR ); if ( hA.z > .01 && cm > .99 ) {
 		vec3 x = normalize( cross( hMondR, vec3( 0, 1, 0 ) ) ), y = cross( x, hMondR ); vec2 p = vec2( dot( d, x ), dot( d, y ) ) / .0165; float r = length( p );
 		float fl = weltRausch( p * 1.7 + 4. ) * .6 + weltRausch( p * 4.1 + 9. ) * .4, sch = smoothstep( 1.02, .97, r ) * ( .62 + .5 * smoothstep( .35, .65, fl ) ) * smoothstep( 1.15, .55, length( p - vec2( - .5, .22 ) ) * .72 );

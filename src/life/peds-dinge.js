@@ -78,7 +78,17 @@ export class Dinge {
     this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 }); this.hell = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
     // Hundeleinen: Linien, dynamisch
     this.leinen = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#7c2f28' })); this.lp = new Float32Array(14 * 8 * 6); this.leinen.geometry.setAttribute('position', new THREE.BufferAttribute(this.lp, 3).setUsage(THREE.DynamicDrawUsage)); this.leinen.frustumCulled = false; this.ln = 0; this.root.add(this.leinen);
+    this.#schattenfleck();
   }
+  /** weicher dunkler Fleck unter Füßen, Rädern und Pfoten: erdet die Figuren auch im Schatten der Häuser */
+  #schattenfleck() {
+    const P = [0, 0, 0], C = [0, 0, 0, .5], I = [], N = 16; for (const [r, a] of [[.45, .34], [.75, .12], [1, 0]]) for (let i = 0; i < N; i++) { const w = i / N * Math.PI * 2; P.push(Math.cos(w) * r, 0, Math.sin(w) * r); C.push(0, 0, 0, a); }
+    for (let i = 0; i < N; i++) { const j = (i + 1) % N; I.push(0, 1 + j, 1 + i); for (const k of [0, N]) I.push(1 + k + i, 1 + k + j, 1 + k + N + i, 1 + k + j, 1 + k + N + j, 1 + k + N + i); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 4)); g.setIndex(I); g.computeVertexNormals();
+    const n = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 }), 90); n.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(270).fill(1), 3); n.instanceMatrix.setUsage(THREE.DynamicDrawUsage); n.frustumCulled = false; n.renderOrder = 1; n.count = 0; n.visible = false; n.max = 90; n.name = 'peds:fleck'; this.netze.set('fleck', n); this.root.add(n);
+  }
+  /** Fleck bei (x,y,z): halbe Breite b, halbe Länge l entlang Blick h, n = Bodennormale */
+  fleck(x, y, z, h, b, l, n) { Q.setFromUnitVectors(this.oben ??= new THREE.Vector3(0, 1, 0), n ?? this.oben); this.qf ??= new THREE.Quaternion(); E.set(0, h, 0); Q.multiply(this.qf.setFromEuler(E)); this.m.compose(V.set(x, y + .025, z), Q, S.set(b, 1, l)); this.#setz('fleck', null); }
   netz(art) {
     let n = this.netze.get(art); if (n) return n; const g = mergeGeometries(BAU[art]()), max = MAX[art] ?? 12; g.computeBoundingSphere();
     n = new THREE.InstancedMesh(g, LEUCHTET.has(art) ? this.hell : this.mat, max); n.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3).fill(1), 3); n.instanceMatrix.setUsage(THREE.DynamicDrawUsage); n.instanceColor.setUsage(THREE.DynamicDrawUsage); n.frustumCulled = false; n.castShadow = !OHNE_SCHATTEN.has(art); n.receiveShadow = !LEUCHTET.has(art); n.count = 0; n.visible = false; n.max = max; this.netze.set(art, n); this.root.add(n); return n;
@@ -102,13 +112,13 @@ export class Dinge {
   // --- zusammengesetzte Dinge ---
   /** Hund bei (x,y,z), Blick h, Laufphase f (rad), Tempo 0..1, Maß {s, lang, hoch, farbe}, sitzt? */
   hund(x, y, z, h, f, tempo, o, t = 0, sitz = false) {
-    const s = o.s, P = this.hp ??= new THREE.Matrix4(), hop = Math.abs(Math.sin(f)) * .035 * tempo * s, L = o.lang ?? 1, H = o.hoch ?? 1; E.set(sitz ? .38 : Math.sin(f * 2) * .03 * tempo, h, 0); P.compose(V.set(x, y + hop - (sitz ? .05 * s : 0) - (1 - H) * .28 * s, z), Q.setFromEuler(E), S.set(s, s, s * L));
+    this.fleck(x, y, z, h, .2 * o.s, .42 * o.s * (o.lang ?? 1)); const s = o.s, P = this.hp ??= new THREE.Matrix4(), hop = Math.abs(Math.sin(f)) * .035 * tempo * s, L = o.lang ?? 1, H = o.hoch ?? 1; E.set(sitz ? .38 : Math.sin(f * 2) * .03 * tempo, h, 0); P.compose(V.set(x, y + hop - (sitz ? .05 * s : 0) - (1 - H) * .28 * s, z), Q.setFromEuler(E), S.set(s, s, s * L));
     this.an(P, 'hund', 0, 0, 0, 0, 0, 0, o.farbe); const w = Math.sin(t * (sitz ? 14 : 9)) * (.35 + .3 * tempo); this.an(P, 'hundeschwanz', 0, .42, .3, .15, w * .6, w, o.farbe, 1, 1, 1 / L);
     for (let i = 0; i < 4; i++) { const v = i < 2 ? -1 : 1, q = i % 2 ? 1 : -1, a = sitz ? (v > 0 ? -1.25 : -.38) : Math.sin(f + (i === 0 || i === 3 ? 0 : Math.PI)) * .62 * tempo; this.an(P, 'hundebein', q * .075, .3 + (sitz && v > 0 ? -.02 : 0), v * .17, a, 0, 0, o.farbe, 1, H, 1 / L); }
   }
   /** Martin: Laufphase f, Flügelschlag w 0..1 (Ausbreitung), Hals nick -1..1, Papier im Schnabel? */
   schwan(x, y, z, h, f, w, nick, beute, t = 0) {
-    const P = this.hp ??= new THREE.Matrix4(); E.set(0, h, Math.sin(f) * .13); P.compose(V.set(x, y + Math.abs(Math.sin(f)) * .03, z), Q.setFromEuler(E), S.set(1.15, 1.15, 1.15)); this.an(P, 'schwan', 0, 0, 0); this.an(P, 'schwanenhals', 0, .5, -.34, -.1 - nick * .5, Math.sin(t * 1.7) * .2, 0);
+    this.fleck(x, y, z, h, .3, .46); const P = this.hp ??= new THREE.Matrix4(); E.set(0, h, Math.sin(f) * .13); P.compose(V.set(x, y + Math.abs(Math.sin(f)) * .03, z), Q.setFromEuler(E), S.set(1.15, 1.15, 1.15)); this.an(P, 'schwan', 0, 0, 0); this.an(P, 'schwanenhals', 0, .5, -.34, -.1 - nick * .5, Math.sin(t * 1.7) * .2, 0);
     if (beute) this.an(P, 'papiertuete', 0, .5 + .5 + nick * .22, -.74 - nick * .1, .2, 0, Math.sin(f) * .2, null, .8);
     const fl = Math.sin(t * 17) * .75 * w; for (const s of [1, -1]) this.an(P, 'schwanenfluegel', s * .17, .58, -.08, 0, s > 0 ? -1.15 * (1 - w) : Math.PI + 1.15 * (1 - w), s * (fl - .15 * (1 - w) + .1) * (s > 0 ? 1 : 1), null, s > 0 ? 1 : 1, 1, s > 0 ? 1 : -1);
     for (const s of [1, -1]) this.an(P, 'schwanenfuss', s * .1, .26, .06, Math.sin(f + (s > 0 ? 0 : Math.PI)) * .6 * (1 - w * .5), 0, 0);

@@ -91,13 +91,16 @@ export class Edges {
   _cells(e, m, f) { for (let i = Math.floor((Math.min(e.x0, e.x1) - m) / 12); i <= Math.floor((Math.max(e.x0, e.x1) + m) / 12); i++) for (let j = Math.floor((Math.min(e.z0, e.z1) - m) / 12); j <= Math.floor((Math.max(e.z0, e.z1) + m) / 12); j++) f(i * 65536 + j); }
   /** Anteil der Kante, der von Nachbarn verdeckt ist: cov (Nachbar mind. 2,2 m hoch), nlo (niedrigste Traufe der Nachbarn), twin (gleicher Giebel gegenüber: beide Wände unsichtbar) */
   cover(e) {
-    const iv = [], b = e.b, seen = new Set(); this._cells(e, .4, (h) => { for (const q of this.g.get(h) ?? []) { if (q.b === b || seen.has(q) || q.b.x || q.b.hid) continue; seen.add(q); if (q.dx * e.dx + q.dz * e.dz > -.96) continue;
+    const iv = [], b = e.b, seen = new Set(); e.dup = 0;
+    const dup = (q) => { const n = q.b; if (n.h < b.h - .05 || n.h < b.h + .05 && n.i > b.i || n.g > b.g + 1 || Math.abs((q.x0 - e.x0) * e.nx + (q.z0 - e.z0) * e.nz) > .12 || Math.abs((q.x1 - e.x0) * e.nx + (q.z1 - e.z0) * e.nz) > .12) return; const a = Math.max(0, (q.x0 - e.x0) * e.dx + (q.z0 - e.z0) * e.dz), c = Math.min(e.L, (q.x1 - e.x0) * e.dx + (q.z1 - e.z0) * e.dz); if (c > a) e.dup = Math.max(e.dup, (c - a) / e.L); };
+    this._cells(e, .4, (h) => { for (const q of this.g.get(h) ?? []) { if (q.b === b || seen.has(q) || q.b.x || q.b.hid) continue; seen.add(q); const dd = q.dx * e.dx + q.dz * e.dz; if (dd > .99 && !b.f && !q.b.f) { dup(q); continue; } if (dd > -.96) continue;
       const a0 = (q.x0 - e.x0) * e.nx + (q.z0 - e.z0) * e.nz, a1 = (q.x1 - e.x0) * e.nx + (q.z1 - e.z0) * e.nz; if (Math.abs(a0) > .4 || Math.abs(a1) > .4) continue;
-      const u0 = Math.max(0, (q.x1 - e.x0) * e.dx + (q.z1 - e.z0) * e.dz), u1 = Math.min(e.L, (q.x0 - e.x0) * e.dx + (q.z0 - e.z0) * e.dz); if (u1 - u0 > .2) iv.push([u0, u1, q.b, q]); } });
+      const u0 = Math.max(0, (q.x1 - e.x0) * e.dx + (q.z1 - e.z0) * e.dz), u1 = Math.min(e.L, (q.x0 - e.x0) * e.dx + (q.z0 - e.z0) * e.dz); if (u1 - u0 > .2) iv.push([u0, u1, q.b, q, Math.max(Math.abs(a0), Math.abs(a1))]); } });
     let cov = 0, nlo = 1e9, roof = 0, twin = iv.length === 1 && b.t === 1; const ra = b.a * Math.PI / 180, gable = Math.abs(e.dx * Math.cos(ra) - e.dz * Math.sin(ra)) < .3;
     const same = (n, q, u0, u1) => gable && n.t === 1 && Math.abs(n.h - b.h) < .12 && Math.abs(n.r - b.r) < .12 && Math.abs(q.L - e.L) < .3 && u0 < .2 && u1 > e.L - .2 && Math.abs(((n.a - b.a) % 180 + 270) % 180 - 90) < 8;
-    for (const [u0, u1, n, q] of iv) { const w = u1 - u0; if (n.h - b.g > 2.2) { cov += w; nlo = Math.min(nlo, n.h); } if (twin && !same(n, q, u0, u1)) twin = false; if (n.r > b.h - .6) roof += w; }
-    e.cov = cov / e.L; e.croof = roof / e.L; e.nlo = nlo; e.twin = twin;
+    // zu: lückenlos und dicht (< 12 cm) von Nachbarn verdeckt, nur dann darf die Wand entfallen
+    iv.sort((m, n) => m[0] - n[0]); let end = 0, zE = 0, zu = 0; for (const [u0, u1, n, q, d] of iv) { if (n.h - b.g > 2.2) { cov += Math.max(0, u1 - Math.max(u0, end)); end = Math.max(end, u1); if (d < .12 && n.g < b.g + 1) { zu += Math.max(0, u1 - Math.max(u0, zE)); zE = Math.max(zE, u1); nlo = Math.min(nlo, n.h); } } if (twin && !same(n, q, u0, u1)) twin = false; if (n.r > b.h - .6) roof += u1 - u0; }
+    e.cov = cov / e.L; e.zu = zu > e.L - .08; e.croof = roof / e.L; e.nlo = nlo; e.twin = twin && e.zu;
   }
 }
 function edgesOf(b) {
@@ -154,6 +157,7 @@ function house(b, o, B, D, signs, doors, seenNr) {
   const nm = b.s ? o.streets.names.indexOf(b.s.replace(/\s+\d.*$/, '')) : -1; let front = null, fc = 1e9;
   for (const e of E) { if (e.L < 1.8 || e.cov > .55) continue; const q = o.streets.front((e.x0 + e.x1) / 2 + e.nx * .3, (e.z0 + e.z1) / 2 + e.nz * .3, e.nx, e.nz, nm); if (!q) continue; e.st = q; const c = q.cost - Math.min(e.L, 14) * .7; if (c < fc) { fc = c; front = e; } }
   if (!front) for (const e of E) if (e.cov < .55 && (!front || e.L > front.L)) front = e;
+  const hoch = b.g - o.H(b.cx, b.cz) > 2 && o.list.some((n) => n !== b && n.g < b.g - 1.5 && n.h > b.g - 1.5 && pip(n.pts, b.cx, b.cz)); if (hoch) front = null; // auf ein anderes Teil aufgesetzt (Turmspitze)
   for (const e of E) e.street = e === front || !!(e.st && front?.st && e.st.d < 9 && e.st.c < 6);
   // --- Stil
   let id = b.k, sh0 = Hg / b.l; const red = b.wall[0] > b.wall[1] * 1.32;
@@ -177,7 +181,7 @@ function house(b, o, B, D, signs, doors, seenNr) {
   if (id === STYLE.ALT && front?.st?.c === 5 && b.s && rnd(hs, 13) < .5) front.shop = true;
   // --- Fensterachsen je Wand
   const style = (L, He, e) => { const w = id === STYLE.KIRCHE ? Math.max(1, Math.round(He / 11)) : Math.max(1, Math.round(He / sh0)); let sp = SP[id], nc = 0; if (sp && He > 2.1 && L > 1.9) { sp *= .93 + .16 * rnd(hs, 14); nc = Math.floor((L - .6 + sp * .3) / sp); if (nc < 1 && L > 2) nc = 1; if (id === STYLE.EFH && e && !e.street && L < 5 && rnd(b.i, 20 + e.i) < .5) nc = 0; } if (e && e.cov > .5) nc = 0; return [w, nc]; };
-  const { W, R: roofs } = faces(b), flags0 = fin + (fach || (id === STYLE.GRUENDER || id === STYLE.ALT && rnd(hs, 15) < .5 ? FL.STUCK : 0)), yb = (x, z) => Math.min(b.g, o.H(x, z)) - .45;
+  const { W, R: roofs } = faces(b), flags0 = fin + (fach || (id === STYLE.GRUENDER || id === STYLE.ALT && rnd(hs, 15) < .5 ? FL.STUCK : 0)), yb = (x, z) => hoch ? b.g - .1 : Math.min(b.g, o.H(x, z)) - .45;
   // Traufe und Giebel je Kante aus den Flächen
   for (const e of E) { e.lo = 1e9; e.hi = -1e9; e.ua = 0; e.ya = e.yb = -1; }
   for (const q of W) { let e = q.e ?? null; if (!e) { const m = [0, 0, 0]; for (const p of q) { m[0] += p[0] / q.length; m[1] += p[2] / q.length; } const N = newell(q), l = Math.hypot(N[0], N[2]) || 1; let bd = .45; for (const c of E) { if ((N[0] * c.nx + N[2] * c.nz) / l < .93) continue; const u = (m[0] - c.x0) * c.dx + (m[1] - c.z0) * c.dz, d = Math.abs((m[0] - c.x0) * c.nx + (m[1] - c.z0) * c.nz); if (u > -.3 && u < c.L + .3 && d < bd) { bd = d; e = c; } } q.e = e; }
@@ -188,7 +192,7 @@ function house(b, o, B, D, signs, doors, seenNr) {
   let door = null;
   for (const q of W) {
     const e = q.e; let nx, nz, dx, dz, ox, oz, L, He, base = F, sid = id, st, nc, fg = flags0, dp = -1, rise = 0;
-    if (e) { if (e.cov > .97 && (e.twin || q.every((p) => p[1] <= e.nlo + .1))) continue; ({ nx, nz, dx, dz, L } = e); ox = e.x0; oz = e.z0; He = Math.max(.5, (e.lo < 1e8 ? e.lo : b.h) - F); rise = e.hi - e.lo > 1.2 && Math.abs(e.ua - L / 2) < L * .16 && e.cov < .5 ? e.hi - e.lo : 0;
+    if (e) { if (e.dup > .97 && e.hi < b.h + .1 || e.zu && (e.twin || q.every((p) => p[1] <= e.nlo + .05))) continue; ({ nx, nz, dx, dz, L } = e); ox = e.x0; oz = e.z0; He = Math.max(.5, (e.lo < 1e8 ? e.lo : b.h) - F); rise = e.hi - e.lo > 1.2 && Math.abs(e.ua - L / 2) < L * .16 && e.cov < .5 ? e.hi - e.lo : 0;
       if (!e.sty) { e.sty = style(L, He, e); if (e === front && !e.sty[1] && L > 1.6 && b.s && He > 2.1) e.sty[1] = 1; e.fg = 0;
         if (e === front && (id === STYLE.GARAGE || id === STYLE.HALLE || id === STYLE.INDUSTRIE && !b.s) && He > 2) { const g = id === STYLE.GARAGE ? L > 2.3 && Hg < 5 && A > 11 && fin !== FL.WOOD ? Math.max(1, Math.floor((L + .2) / 2.95)) : 0 : clamp(Math.floor(L / 14), 1, 6); if (g) { e.sty[1] = g; e.fg |= FL.GATE; } }
         if (e.shop && He > 2.6) e.fg |= FL.SHOP; if (e.street) e.fg |= FL.STREET;
@@ -197,14 +201,15 @@ function house(b, o, B, D, signs, doors, seenNr) {
     else { const N = newell(q), l = Math.hypot(N[0], N[2]) || 1; nx = N[0] / l; nz = N[2] / l; dx = nz; dz = -nx; let u0 = 1e9, u1 = -1e9, y0 = 1e9, y1 = -1e9, tp = 1e9; for (const p of q) { const u = p[0] * dx + p[2] * dz; if (u < u0) { u0 = u; ox = p[0]; oz = p[2]; } u1 = Math.max(u1, u); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); } for (const p of q) if (p[1] > y0 + .3) tp = Math.min(tp, p[1]); L = u1 - u0; He = tp - F;
       if (y0 > b.g + 2 && L > 1 && L < 6.5 && tp - y0 > 1.1 && tp - y0 < 3.3 && b.k < 6) { sid = STYLE.GAUBE; base = y0; He = tp - y0; st = 1; nc = Math.max(1, Math.round(L / 2.4)); } else { [st, nc] = style(L, He, null); if (tp - y0 < 2.4) nc = 0; } fg = fin + (fg & FL.STUCK); }
     B.mat(sid, st, nc, fg, L, He, dp, rise).col(wc, hs).norm(nx, 0, nz);
-    const X = [], Y = [], i0 = B.n; for (const p of q) { let y = p[1]; if (y < b.g + .3 && base === F) y = yb(p[0], p[2]); else if (par && e && y > b.h - .05) y += par; const u = (p[0] - ox) * dx + (p[2] - oz) * dz; X.push(u); Y.push(y); B.v(p[0], y, p[2], u, y - base); }
+    const X = [], Y = [], i0 = B.n, ins = e && e.dup > .02 ? .04 : 0; const tief = near && e && e.cov <= .3 && e.croof <= .25; // unter dem Überstand knapp unter der Dachfläche enden, sonst blitzt die Kante durch
+    for (const p of q) { let y = p[1]; if (y < b.g + .3 && base === F) y = yb(p[0], p[2]); else if (par && e && y > b.h - .05) y += par; else if (tief && y > b.g + .4) y -= .03; const u = (p[0] - ox) * dx + (p[2] - oz) * dz; X.push(u); Y.push(y); B.v(p[0] - nx * ins, y, p[2] - nz * ins, u, y - base); }
     const T = ears(X, Y); for (let i = 0; i < T.length; i += 3) B.t(i0 + T[i], i0 + T[i + 1], i0 + T[i + 2]);
   }
   // Lücken schließen: Dachkante am Grundriss ohne Wand darunter (Wände zwischen Gebäudeteilen fehlen in den Daten)
   if (b.f) for (const q of roofs) for (let i = 0; i < q.length; i++) {
-    const p = q[i], r = q[(i + 1) % q.length], e = onEdge(E, p, r); if (!e || e.twin && e.cov > .97) continue; const U = (k) => (k[0] - e.x0) * e.dx + (k[2] - e.z0) * e.dz, u = (U(p) + U(r)) / 2, y = (p[1] + r[1]) / 2; let t = -1e9;
+    const p = q[i], r = q[(i + 1) % q.length], e = onEdge(E, p, r); if (!e || e.twin) continue; const U = (k) => (k[0] - e.x0) * e.dx + (k[2] - e.z0) * e.dz, u = (U(p) + U(r)) / 2, y = (p[1] + r[1]) / 2; let t = -1e9;
     for (const w of W) if (w.e === e) for (let k = 0; k < w.length; k++) { const m = w[k], n = w[(k + 1) % w.length], a = U(m), c = U(n); if (Math.min(a, c) <= u && Math.max(a, c) >= u && Math.abs(c - a) > .05) t = Math.max(t, m[1] + (n[1] - m[1]) * (u - a) / (c - a)); }
-    const lo = Math.max(t, e.cov > .9 ? e.nlo - .4 : -1e9); if (lo > y - .25) continue; const g = (k) => lo > -1e8 ? Math.min(lo, k[1]) : yb(k[0], k[2]);
+    const lo = Math.max(t, e.zu ? e.nlo - .4 : -1e9); if (lo > y - .25) continue; const g = (k) => lo > -1e8 ? Math.min(lo, k[1]) : yb(k[0], k[2]);
     B.mat(id, 1, 0, fin, e.L, Math.max(.5, y - F), -1, 0).col(wc, hs).norm(e.nx, 0, e.nz); const i0 = B.n; for (const [k, h] of [[p, g(p)], [r, g(r)], [r, r[1]], [p, p[1]]]) B.v(k[0], h, k[2], U(k), h - F); B.t(i0, i0 + 1, i0 + 2); B.t(i0, i0 + 2, i0 + 3); o.fill = (o.fill || 0) + 1;
   }
   // --- Dach
@@ -237,7 +242,7 @@ function roofFace(q, b, B, near, c, F3) {
     if (on) { const s = gx * x + gz * z; eave = !flat && s > .7; high = !flat && s < -.7; o = on.croof > .25 ? 0 : flat ? (c.par ? .05 : .1) : eave ? c.ov[0] : c.ov[1]; if (on.cov > .3 && o) o = .06; }
     e.push({ x, z, o, L, eave, high, on }); }
   // Eckpunkte versetzen (Gehrung)
-  const O = []; for (let i = 0; i < n; i++) { let a = e[(i + n - 1) % n], d = e[i]; const p = q[i]; if (a.L < .15) a = d; if (d.L < .15) d = a; const cr = a.x * d.z - a.z * d.x; let X, Z; if (Math.abs(cr) < .2) { const k = Math.max(a.o, d.o); X = (a.o >= d.o ? a : d).x * k; Z = (a.o >= d.o ? a : d).z * k; } else { X = (a.o * d.z - d.o * a.z) / cr; Z = (d.o * a.x - a.o * d.x) / cr; } const m = Math.hypot(X, Z); if (m > .9) { X *= .9 / m; Z *= .9 / m; } const x = p[0] + X, z = p[2] + Z; O.push([x, flat ? p[1] : clamp(plane(x, z), p[1] - .7, p[1] + .7), z]); }
+  const O = []; for (let i = 0; i < n; i++) { let a = e[(i + n - 1) % n], d = e[i]; const p = q[i]; if (a.L < .15) a = d; if (d.L < .15) d = a; const cr = a.x * d.z - a.z * d.x, ac = Math.abs(cr), inn = !a.on || !d.on; let X, Z; if (inn && ac < .02) X = Z = 0; else if (!inn && ac < .2) { const k = Math.max(a.o, d.o); X = (a.o >= d.o ? a : d).x * k; Z = (a.o >= d.o ? a : d).z * k; } else { X = (a.o * d.z - d.o * a.z) / cr; Z = (d.o * a.x - a.o * d.x) / cr; } const m = Math.hypot(X, Z); if (m > .9) { X *= .9 / m; Z *= .9 / m; } let y = flat ? 0 : -(nx * X + nz * Z) / ny; const c7 = Math.abs(y) > .8 ? .8 / Math.abs(y) : 1; O.push([p[0] + X * c7, p[1] + y * c7, p[2] + Z * c7]); }
   const rid = flat ? STYLE.BITUMEN : ny > .96 && c.rid <= STYLE.SCHIEFER && b.k !== 3 ? STYLE.BLECH : c.rid, col = flat ? mix(b.roof, [128, 126, 122], .45) : c.rc;
   let T = hl > .02 ? [nz / hl, 0, -nx / hl] : [Math.cos(b.a * Math.PI / 180), 0, -Math.sin(b.a * Math.PI / 180)], V = flat ? [T[2], 0, -T[0]] : [ny * T[2], nz * T[0] - nx * T[2], -ny * T[0]]; if (!flat && V[1] < 0) V = V.map((k) => -k);
   let lo = 0, vm = 0, um = 1e9, uM = -1e9; for (let i = 1; i < n; i++) if (q[i][1] < q[lo][1] - .02) lo = i; const o0 = q[lo], uv = (p) => [(p[0] - b.cx) * T[0] + (p[2] - b.cz) * T[2], (p[0] - o0[0]) * V[0] + (p[1] - o0[1]) * V[1] + (p[2] - o0[2]) * V[2]];
@@ -282,7 +287,7 @@ function details(b, o, D, c) {
   }
   // Dachflächen: Gauben, Fenster, Solar
   if (F3.length < 9) for (const f of F3) { if (f.m < .42 || f.m > 1.9 || f.area < 14 || !tiled && f.rid !== STYLE.BLECH) continue;
-    let ev = null; for (let i = 0; i < f.q.length; i++) if (f.e[i].eave && (!ev || f.e[i].L > ev.k.L)) ev = { k: f.e[i], p: f.q[i] }; if (!ev || ev.k.L < 3) continue;
+    let ev = null; for (let i = 0; i < f.q.length; i++) if (f.e[i].eave && Math.abs(f.q[i][1] - f.q[(i + 1) % f.q.length][1]) < .04 * f.e[i].L && (!ev || f.e[i].L > ev.k.L)) ev = { k: f.e[i], p: f.q[i] }; if (!ev || ev.k.L < 3) continue;
     const { k, p } = ev, L = k.L, T = [k.z, -k.x], ring = f.q.flatMap((v) => [v[0], v[2]]), at = (s, d) => [p[0] + T[0] * s - k.x * d, p[1] + f.m * d, p[2] + T[1] * s - k.z * d], inn = (s, d) => { const v = at(s, d); return pip(ring, v[0], v[2]); }, cs = Math.hypot(1, f.m), used = [];
     const free = (s, w) => used.every((u) => Math.abs(u[0] - s) > (u[1] + w) / 2 + .25), take = (s, w) => used.push([s, w]), seed = f.uM * 7 | 0, q = (n) => rnd(b.i * 5 + seed, n), south = k.z > .35;
     if (home && b.k !== 2 && q(1) < (b.k === 3 ? .6 : b.k === 1 ? .55 : .3) && f.m > .6) { const n = Math.max(1, Math.min(5, Math.floor(L / (3.2 + q(2) * 1.6)))), w = 1.35 + q(3) * .4, hF = 1.3, d0 = .75, gab = q(4) < (b.k === 3 ? .55 : .35), kk = .18, wide = !gab && n > 1 && q(5) < .25; if (wide) dormer(D, at, inn, free, take, L / 2, Math.min(L * .6, n * 2.1), hF, d0, kk, false, f, c); else for (let i = 0; i < n; i++) dormer(D, at, inn, free, take, L * (i + .5) / n, w, hF, d0, kk, gab, f, c); }
@@ -293,7 +298,7 @@ function details(b, o, D, c) {
   // Fallrohre
   if (b.h - b.g > 3.3 && b.k !== 6 && b.k !== 7) for (const e of E) { if (e.L < 3 || e.cov > .4 || e.hi - e.lo > .3 && b.t || rnd(b.i, 60 + e.i) < .35) continue; const u = .16, x = e.x0 + e.dx * u, z = e.z0 + e.dz * u, r = .055, y0 = b.g - .2, y1 = b.h - .05, a = [x - e.dx * r + e.nx * .01, z - e.dz * r + e.nz * .01], m = [x + e.nx * .12, z + e.nz * .12], d = [x + e.dx * r + e.nx * .01, z + e.dz * r + e.nz * .01]; D.mat(STYLE.METALL).col([146, 148, 148], hs); D.quad([a[0], y0, a[1]], [m[0], y0, m[1]], [m[0], y1, m[1]], [a[0], y1, a[1]]); D.quad([m[0], y0, m[1]], [d[0], y0, d[1]], [d[0], y1, d[1]], [m[0], y1, m[1]]); }
   // Eingang
-  if (door) { const e = door, X = (u, k) => [e.x0 + e.dx * u + e.nx * k, e.z0 + e.dz * u + e.nz * k], w = b.k === 0 ? .8 : 1, m = X(e.dp, .8), gy = o.H(m[0], m[1]), rise = F - gy; if (rise > .1 && !e.shop) { const n = clamp(Math.ceil(rise / .17), 1, 7); D.mat(STYLE.GLATT).col([158, 154, 146], hs); for (let i = 0; i < n; i++) { const q = X(e.dp, .45 + i * .14); D.box(q[0], q[1], e.dx, e.dz, w + .1, .45 + i * .14, gy - .3, F - .015 - i * rise / n); } }
+  if (door) { const e = door, X = (u, k) => [e.x0 + e.dx * u + e.nx * k, e.z0 + e.dz * u + e.nz * k], w = b.k === 0 ? .8 : 1, m = X(e.dp, .8), gy = o.H(m[0], m[1]), rise = F - gy; if (rise > .1 && rise < 2.2 && !e.shop) { const n = clamp(Math.ceil(rise / .17), 1, 7); D.mat(STYLE.GLATT).col([158, 154, 146], hs); for (let i = 0; i < n; i++) { const q = X(e.dp, .45 + i * .14); D.box(q[0], q[1], e.dx, e.dz, w + .1, .45 + i * .14, gy - .3, F - .015 - i * rise / n); } }
     if (b.k !== 3 && !e.shop && rs(61) < .55 && b.h - F > 3) { const q = X(e.dp, .5); D.mat(STYLE.GLATT).col(rs(62) < .5 ? [214, 210, 202] : [96, 98, 100], hs); D.box(q[0], q[1], e.dx, e.dz, w + .25, .5, F + 2.42, F + 2.5, true); }
     const nr = /(\d{1,3})\s*([a-zA-Z]?)\s*$/.exec(b.s ?? ''); if (nr && !c.seenNr.has(b.s)) { c.seenNr.add(b.s); const u = e.dp + (e.dp + 1.3 < e.L ? .98 : -.98), p = X(u - .15, .035), q = X(u + .15, .035), y = F + 1.75; D.mat(STYLE.HAUSNR, +nr[1] % 250, Math.floor(+nr[1] / 250), nr[2] ? nr[2].toLowerCase().charCodeAt(0) - 96 : 0, .3, .22).col(rs(63) < .6 ? [32, 58, 120] : [240, 240, 236], hs); D.quad([p[0], y, p[1]], [q[0], y, q[1]], [q[0], y + .22, q[1]], [p[0], y + .22, p[1]]); } }
   // Aufbauten auf großen Flachdächern

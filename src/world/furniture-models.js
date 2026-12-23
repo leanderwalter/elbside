@@ -48,8 +48,8 @@ function wartehaus(k, fern) { // 4,2 × 1,5 m, offen nach -z
   for (const x of [-2.05, 0, 2.05]) k.box(.07, 2.38, .07, { x, z: .68, ...g }); for (const x of [-2.05, 2.05]) k.box(.07, 2.38, .07, { x, z: -.55, ...g });
   k.box(4.5, .07, 1.75, { y: 2.38, ...g }); k.box(4.36, .05, 1.6, { y: 2.45, c: '#8b9a86', sw: 'felt' }); k.box(4.2, .02, 1.45, { y: 2.375, c: '#e9e6da', mid: 1 }); k.box(3.6, .03, .06, { y: 2.35, z: 0, c: KALT, g: .75, mid: 1 });
   for (const x of [-1.03, 1.03]) k.quad(1.96, 1.9, { x, y: .32, z: .68, uv: 'glas', cut: 1, r: .1 }); k.quad(1.14, 1.9, { x: -2.05, y: .32, z: .07, ry: PI / 2, uv: 'glas', cut: 1, r: .1 });
-  k.box(.12, 1.86, 1.12, { x: 2.05, y: .3, z: .07, ...g }); k.quad(1.0, 1.68, { x: 1.985, y: .39, z: .07, ry: PI / 2, uv: 'werbung0', r: .3, g: .3 }); k.quad(1.0, 1.68, { x: 2.115, y: .39, z: .07, ry: -PI / 2, uv: 'werbung1', r: .3, g: .3 });
-  k.quad(2.2, .34, { y: 2.42, z: -.885, uv: 'halt', r: .5, g: .25 }); k.box(2.24, .38, .02, { y: 2.4, z: -.87, ...g });
+  k.box(.12, 1.86, 1.12, { x: 2.05, y: .3, z: .07, ...g }); k.quad(1.0, 1.68, { x: 1.985, y: .39, z: .07, ry: PI / 2, uv: 'werbung0', r: .3, g: .12 }); k.quad(1.0, 1.68, { x: 2.115, y: .39, z: .07, ry: -PI / 2, uv: 'werbung1', r: .3, g: .12 });
+  k.quad(2.2, .34, { y: 2.42, z: -.885, uv: 'halt', r: .5, g: .1 }); k.box(2.24, .38, .02, { y: 2.4, z: -.87, ...g });
   for (let i = 0; i < 4; i++) k.box(2.7, .035, .085, { x: -.3, y: .45, z: .24 + i * .1, ...ho }); for (const x of [-1.4, .8]) k.box(.05, .45, .34, { x, z: .4, ...g }); k.quad(.6, .78, { x: -1.4, y: 1.0, z: .66, uv: 'fahrplan', r: .4 }); k.box(.66, .84, .02, { x: -1.4, y: .97, z: .672, ...g });
 }
 function hmast(k, fern) { k.cyl(.035, .035, 2.7, fern ? 4 : 8, { c: '#7f8a84', r: .5, m: .5 }); const s = { r: .4, g: .08 }; if (fern) { k.quad(.52, .52, { y: 2.6, z: -.03, uv: 'hschild', ...s }); k.quad(.52, .52, { y: 2.6, z: .03, ry: PI, uv: 'hschild', ...s }); return; }

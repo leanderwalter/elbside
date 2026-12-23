@@ -2,6 +2,7 @@
 export const WORTE = {
   gruss: ['Setz dich. Ich misch noch schnell, dann verlierst du.', 'Skat zu zweit. Wie Ehe, nur mit Regeln.', 'Extra großes Blatt. Ist für dich. Ich seh prima.', 'Seit 1971 ungeschlagen. Außer dienstags.'],
   noch: ['Schon wieder du. Lernst du es nie?', 'Zurück? Ich hab die Karten warm gehalten.', 'Revanche, soso. Mein Bier ist noch halb voll.'],
+  vorgetrunken: ['Ich hab schon mal vorgetrunken. Damit du eine Chance hast.', 'Heute sehe ich deine Karten doppelt. Hilft trotzdem nicht.', 'Drei Bier Vorsprung geb ich dir. Mehr verträgt keiner.'],
   geben: ['Abheben? Ist was für Misstrauische.', 'Vier verdeckt. Nicht spicken.', 'Ich hab gründlich gemischt. Sehr gründlich.', 'Karten her, Ellbogen vom Tisch.'],
   du_ansage: ['Du sagst an. Kein Druck.', 'Vier Karten siehst du. Den Rest macht das Leben.', 'Na, was wird Trumpf? Nicht flüstern.'],
   deins: [['Kreuz. Hab ich auch, unten rechts.', 'Kreuz, soso. Mutig.'], ['Pik. Jetzt wird es stachelig.', 'Pik also. Wie du willst.'], ['Herz! Ein Romantiker am Tisch.', 'Herz. Das ging bei mir auch mal schief.'], ['Karo. Wie mein gutes Hemd.', 'Karo. Einfach, aber ehrlich.'], ['Grand! Hast du dir das gut überlegt?', 'Grand. Große Worte.']],

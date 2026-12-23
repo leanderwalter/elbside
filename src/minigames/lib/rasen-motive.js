@@ -11,7 +11,7 @@ export const MOTIVE = [
       c.beginPath(); c.moveTo(-9.5, -13.5); c.lineTo(2.6, -13.5); c.lineTo(2.6, -10.4); c.quadraticCurveTo(-.4, -10.2, -.4, -7.6); c.lineTo(-.4, 6.6); c.quadraticCurveTo(-.4, 8.4, 1.4, 8.4); c.lineTo(3.6, 8.4); c.quadraticCurveTo(7.2, 8.2, 7.8, 3.4); c.lineTo(10.8, 3.4); c.lineTo(10.4, 13.5);
       c.lineTo(-9.5, 13.5); c.lineTo(-9.5, 10.4); c.quadraticCurveTo(-6.5, 10.2, -6.5, 7.6); c.lineTo(-6.5, -7.6); c.quadraticCurveTo(-6.5, -10.2, -9.5, -10.4); c.closePath(); c.fill();
     } },
-  { id: 'schloss', name: 'Schlosskirche', blume: ['#ff5a4a', '#f23c33', '#ff7a5c'], mitte: '#2a1210', fern: '#e8564a', sorte: 'Klatschmohn',
+  { id: 'schloss', name: 'Schlosskirche', schwer: 2, blume: ['#ff5a4a', '#f23c33', '#ff7a5c'], mitte: '#2a1210', fern: '#e8564a', sorte: 'Klatschmohn',
     malen(c) {
       c.beginPath(); // Turm mit Haube und Spitze, daneben das steile Kirchendach
       c.moveTo(-13.4, 12.6); c.lineTo(-13.4, -3.6); c.lineTo(-14.6, -3.6); c.lineTo(-14.6, -6.2); c.bezierCurveTo(-13.6, -9.6, -10.6, -9.4, -9.9, -13.8); c.lineTo(-8.4, -16.4); c.lineTo(-6.9, -13.8); c.bezierCurveTo(-6.2, -9.4, -3.2, -9.6, -2.2, -6.2); c.lineTo(-2.2, -3.6); c.lineTo(-3.4, -3.6);

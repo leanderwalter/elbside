@@ -25,7 +25,7 @@ const CSS = `
 .gl-pop small { display: block; font-size: .62em; text-align: center; opacity: .95; margin-top: .1em; }
 .gl-text { position: absolute; left: 50%; bottom: .55em; transform: translateX(-50%); padding: .22em 1em .28em; font: 600 1.45em/1.15 var(--schrift-buch, serif); background: rgb(12 22 22 / .74); border-radius: .3em; white-space: nowrap; text-align: center; transition: opacity .2s; }
 .gl-text i { font-style: normal; color: #a49a86; transition: color .12s; } .gl-text i.da { color: #ffe3a0; } .gl-text i.weg { color: #c2543f; } .gl-text i.jetzt { color: #fff; }
-.els-karte { visibility: hidden; } .gl.pause .gl-links, .gl.pause .gl-pop, .gl.pause .gl-aug { visibility: hidden; }
+.els-karte { visibility: hidden; } .gl.pause .gl-links, .gl.pause .gl-spruch, .gl.pause .gl-pop, .gl.pause .gl-aug { visibility: hidden; }
 .gl-links { position: absolute; bottom: 1.4em; width: 7.6em; text-align: center; padding: .55em .5em .6em; background: rgb(12 22 22 / .7); border-radius: .5em; }
 .gl-mal { font: 800 3.3em/.9 var(--schrift-plakat, sans-serif); color: #ffd27a; text-shadow: 0 .05em 0 #14110f; } .gl-mal b { font-size: .5em; color: #ffb02e; margin-left: .12em; vertical-align: .28em; }
 .gl-laune { height: .5em; margin: .45em .35em .3em; border-radius: .3em; background: #0008; overflow: hidden; position: relative; } .gl-laune u { position: absolute; inset: 0; transform-origin: 0 0; background: linear-gradient(90deg, #c8433a, #ffb02e 55%, #8fd14a); } .gl-laune s { position: absolute; top: 0; bottom: 0; width: .12em; background: #0c1616; }
@@ -33,16 +33,17 @@ const CSS = `
 .gl-stoss { animation: gl-stoss .3s; } @keyframes gl-stoss { 0% { transform: scale(1); } 30% { transform: scale(1.35); } 100% { transform: scale(1); } }
 .gl-titel { position: absolute; left: 50%; top: 27%; transform: translate(-50%, -50%); text-align: center; opacity: 0; transition: opacity .35s; text-shadow: 0 .06em 0 #14110f, 0 0 .6em #14110fcc; } .gl-titel.an { opacity: 1; }
 .gl-titel h3 { margin: .1em 0; font: 800 3.1em/1 var(--schrift-plakat, sans-serif); text-transform: uppercase; } .gl-titel p { margin: .25em 0; font: 600 1.15em/1.3 var(--schrift-buch, serif); } .gl-titel em { font-style: normal; color: #ffd27a; font: 800 1.05em/1 var(--schrift-plakat, sans-serif); letter-spacing: .12em; text-transform: uppercase; }
+.gl-spruch { position: absolute; left: 0; top: 0; max-width: 15em; padding: .5em .8em .55em; background: #f8f0de; color: #14110f; font: 600 1.05em/1.25 var(--schrift-text, sans-serif); text-align: center; border-radius: .5em; opacity: 0; box-shadow: 0 .16em 0 #14110f99; } .gl-spruch::after { content: ''; position: absolute; left: calc(50% + var(--z, 0px)); top: 99%; margin-left: -.45em; border: .45em solid transparent; border-top: .6em solid #f8f0de; border-bottom: 0; }
 .gl-zahl { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font: 800 7em/1 var(--schrift-plakat, sans-serif); text-shadow: 0 .05em 0 #14110f, 0 0 .3em #14110f; opacity: 0; }
 .gl-aug { position: absolute; transform: translate(-100%, -50%); padding: .42em .8em; border-radius: .3em; background: #ffc02e; color: #14110f; font: 800 1.05em/1.1 var(--schrift-plakat, sans-serif); text-transform: uppercase; opacity: 0; transition: opacity .15s; white-space: nowrap; box-shadow: 0 .14em 0 #8a5d10; } .gl-aug.an { opacity: 1; } .gl-aug.leise { background: rgb(12 22 22 / .7); color: #ffd27a; box-shadow: none; }
-.gl-tipp { position: absolute; left: 0; right: 0; bottom: 0; top: 40%; pointer-events: auto; touch-action: none; cursor: default; }`;
+.gl-tipp { position: absolute; left: 0; right: 0; bottom: 0; top: 12%; pointer-events: auto; touch-action: none; cursor: default; }`;
 
 export default {
   id: 'glocken', cat: 'geschick', name: { de: 'Das Glockenspiel' },
   desc: { de: 'Drei Lieder für den ganzen Schlossplatz, gespielt an echten Seilen. Und in der Ecke hängt Auguste. Bitte nicht wecken. Oder doch.' },
-  how: [{ keys: 'A S D F, später J K', de: 'Seil ziehen, wenn die Perle im Ring ist. Lange Noten halten' }, { keys: 'Leertaste', de: 'Auf dem Taktstrich: Auguste wecken. Dann zählt alles mehr, aber sie will jeden Takt gezogen werden' }, { keys: 'Gamepad', de: '← ↑ → X Y B, Auguste mit A oder einer Schultertaste' }],
+  how: [{ keys: 'A S D F, später J K', de: 'Seil ziehen, wenn die Perle im Ring ist. Lange Noten halten' }, { keys: 'Leertaste', de: 'Auf dem Taktstrich: Auguste wecken. Dann zählt alles mehr, aber sie will jeden Takt gezogen werden' }, globalThis.matchMedia?.('(pointer: coarse)').matches ? { keys: 'Finger', de: 'Seil antippen und halten. Auguste: Glocke oder Bildrand antippen' } : { keys: 'Gamepad', de: '← ↑ → X Y B, Auguste mit A oder einer Schultertaste' }],
   place: { x: -384, z: -28.5, heading: 2.21 }, radius: 3,
-  score: { label: { de: 'Punkte' }, better: 'high', medals: [45000, 120000, 195000], fmt: (v) => zahl(v) + ' Punkte' },
+  score: { label: { de: 'Punkte' }, better: 'high', medals: [90000, 150000, 195000], fmt: (v) => zahl(v) + ' Punkte' },
   hour: STUNDEN[0], weather: 'clear', countdown: false,
 
   async load(g) {
@@ -100,17 +101,17 @@ export default {
   // --- Eingabe: jede Quelle liefert Seil und Zeitpunkt ---
   eingabe(g) {
     const s = g.s, zeit = (e) => { const n = performance.now(), t = e.timeStamp; return s.klang.lied(t > n - 250 && t <= n ? t : n); }, an = () => g.running && !g.ctx.paused && s.phase === 'lied';
-    g.listen(window, 'keydown', (e) => { if (e.repeat || !an() || e.metaKey || e.ctrlKey) return; if (e.code === 'Space') { e.preventDefault(); return this.zug(g, zeit(e)); } const k = CODES[e.code]; if (k != null) { s.gehalten.set(e.code, k); this.zieh(g, k, zeit(e)); } });
+    g.listen(window, 'keydown', (e) => { if (e.repeat || !an() || e.metaKey || e.ctrlKey) return; if (e.code === 'Space') { e.preventDefault(); return this.zug(g, zeit(e)); } const k = CODES[e.code]; if (k != null) { s.touch = false; s.gehalten.set(e.code, k); this.zieh(g, k, zeit(e)); } });
     g.listen(window, 'keyup', (e) => { const k = s.gehalten.get(e.code); if (k != null) { s.gehalten.delete(e.code); this.lass(g, k, zeit(e)); } });
     const los = () => { for (const [q, k] of s.gehalten) { s.gehalten.delete(q); this.lass(g, k, s.klang.lied()); } }; g.listen(window, 'blur', los);
     g.on('pause', (v) => { if (s.phase !== 'lied') return; if (v) { los(); s.klang.halt(); } else { s.letzt = performance.now(); s.klang.weiter(1.5); } });
-    const T = s.el.tipp, ziel = (e) => { const r = T.parentElement.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; if (y > r.height * .9) return 'zug'; let b = 0, m = 1e9; for (let i = 0; i < s.stube.n; i++) { const d = Math.abs(this.schirm(g, s.stube.S[i])[0] - x); if (d < m) { m = d; b = i; } } return m > r.width * .14 ? 'zug' : b; };
-    g.listen(T, 'pointerdown', (e) => { if (!an()) return; e.preventDefault(); if (e.pointerType === 'touch') s.touch = true; const k = ziel(e); if (k === 'zug') return this.zug(g, zeit(e)); T.setPointerCapture?.(e.pointerId); s.gehalten.set('p' + e.pointerId, k); this.zieh(g, k, zeit(e)); });
+    const T = s.el.tipp, ziel = (e) => { const r = T.parentElement.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; if (y > r.height * .9 || (x > r.width * .7 && y < r.height * .45)) return 'zug'; /* unten, am Rand oder die Glocke selbst */ let b = 0, m = 1e9; for (let i = 0; i < s.stube.n; i++) { const d = Math.abs(this.schirm(g, s.stube.S[i])[0] - x); if (d < m) { m = d; b = i; } } return m > r.width * .14 ? 'zug' : b; };
+    g.listen(T, 'pointerdown', (e) => { if (!an()) return; e.preventDefault(); if (e.pointerType === 'touch') s.touch = true; const k = ziel(e); if (k === 'zug') return this.zug(g, zeit(e)); try { T.setPointerCapture(e.pointerId); } catch { /* Finger schon weg */ } s.gehalten.set('p' + e.pointerId, k); this.zieh(g, k, zeit(e)); });
     for (const ev of ['pointerup', 'pointercancel']) g.listen(T, ev, (e) => { const k = s.gehalten.get('p' + e.pointerId); if (k != null) { s.gehalten.delete('p' + e.pointerId); this.lass(g, k, zeit(e)); } });
   },
   gamepad(g, t) { const s = g.s, p = g.input.gamepad; if (!p) return; const neu = p.buttons.map((b) => b.pressed || b.value > .5); neu.forEach((v, i) => { const war = s.padAlt[i]; if (v === !!war) return; const k = KNOPF[i]; if (v && ZIEHER.includes(i)) this.zug(g, t); else if (k != null) { if (v) this.zieh(g, k, t); else this.lass(g, k, t); } }); s.padAlt = neu; },
   tasten(g) { return g.input.lastDevice === 'gamepad' ? PAD : TASTEN; },
-  geraet(g) { const s = g.s, d = g.input.lastDevice; if (d !== s.geraet) { s.geraet = d; s.stube.beschrifte(this.tasten(g)); s.el.aug.dataset.k = d === 'gamepad' ? 'A' : s.touch ? 'Tippen' : 'Leertaste'; } },
+  geraet(g) { const s = g.s, d = s.touch ? 'finger' : g.input.lastDevice; if (d !== s.geraet) { s.geraet = d; s.stube.beschrifte(this.tasten(g)); s.el.aug.dataset.k = d === 'gamepad' ? 'A' : s.touch ? 'Glocke antippen' : 'Leertaste'; } },
   pan(g, i) { return (i - (g.s.stube.n - 1) / 2) * .16; },
   zieh(g, k, t) { const s = g.s; if (s.phase !== 'lied' || k >= s.L.spuren) return; s.stube.druck(k, true); s.klang.schlag('klack', null, .16); s.partie.zieh(k, t); this.ereignisse(g); },
   lass(g, k, t) { const s = g.s; if (k >= s.stube.n || s.phase !== 'lied') return; for (const v of s.gehalten.values()) if (v === k) return; s.stube.druck(k, false); s.partie.lass(k, t); this.ereignisse(g); },
@@ -133,11 +134,13 @@ export default {
       case 'serie': this.popXY(g, .765, .62, e.n + ' am Stück', '#8fd14a', '+' + zahl(e.punkte), 'serie'); g.sound('chime', { vol: .35 }); break;
     }
   },
-  sagt(g, art, p) { const s = g.s; if (g.rnd() > p || g.time < (s.ruhe ?? 0) || !s.kuester) return; s.ruhe = g.time + (art === 'fehl' || art === 'gut' ? 7 : 3.5); const l = KUESTER[art]; s.kuester.say?.(l[Math.floor(g.rnd(0, l.length))], 2.8); s.kuester.play?.(art === 'gut' || art === 'taube' ? 'clap' : art === 'auguste' ? 'point' : 'talk'); clearTimeout(s.kuT); s.kuT = setTimeout(() => s.kuester.play?.('idle'), 2400); },
+  sagt(g, art, p) { const s = g.s; if (g.rnd() > p || g.time < (s.ruhe ?? 0) || !s.kuester) return; s.ruhe = g.time + (art === 'fehl' || art === 'gut' ? 7 : 3.5); const l = KUESTER[art]; this.spruch(g, l[Math.floor(g.rnd(0, l.length))]); s.kuester.speak?.(1.6); s.kuester.play?.(art === 'gut' || art === 'taube' ? 'clap' : art === 'auguste' ? 'point' : 'talk'); clearTimeout(s.kuT); s.kuT = setTimeout(() => s.kuester.play?.('idle'), 2400); },
 
+  /** eigene Sprechblase: er steht so weit am Rand, dass die übliche aus dem Bild ragt */
+  spruch(g, text) { const el = g.s.el.spruch, [x, y] = this.schirm(g, V2.set(-3.5, 1.98, -.45)); el.textContent = text; const b = el.offsetWidth / 2, m = Math.max(x, b + 14); el.style.setProperty('--z', x - m + 'px'); el.getAnimations().forEach((a) => a.cancel()); const T = (k) => `translate(${m}px, ${y}px) translate(-50%, -100%) scale(${k})`; el.animate([{ opacity: 0, transform: T(.7) }, { opacity: 1, transform: T(1.05), offset: .05 }, { opacity: 1, transform: T(1), offset: .1 }, { opacity: 1, transform: T(1), offset: .92 }, { opacity: 0, transform: T(.96) }], { duration: 2900, easing: 'ease-out' }); },
   // --- Anzeige ---
   ui(g) {
-    const s = g.s, d = g.html(`<style>${CSS}</style><div class="gl-tipp"></div><div class="gl-links" style="left:1.6em"><span>Laune unten</span><div class="gl-mal">×1</div><div class="gl-laune"><u></u><s style="left:25%"></s><s style="left:50%"></s><s style="left:75%"></s></div></div><div class="gl-links" style="right:1.6em"><span>am Stück</span><div class="gl-serie">0</div></div><div class="gl-text"></div><div class="gl-aug"></div><div class="gl-titel"></div><div class="gl-zahl"></div>${'<div class="gl-pop"></div>'.repeat(14)}`); d.classList.add('gl'); const q = (c) => d.querySelector(c); s.el = { d, tipp: q('.gl-tipp'), mal: q('.gl-mal'), laune: q('.gl-laune u'), serie: q('.gl-serie'), text: q('.gl-text'), aug: q('.gl-aug'), titel: q('.gl-titel'), zahl: q('.gl-zahl'), pops: [...d.querySelectorAll('.gl-pop')], pi: 0, je: {} }; s.alt = {};
+    const s = g.s, d = g.html(`<style>${CSS}</style><div class="gl-tipp"></div><div class="gl-links" style="left:1.6em"><span>Laune unten</span><div class="gl-mal">×1</div><div class="gl-laune"><u style="transform:scaleX(0)"></u><s style="left:25%"></s><s style="left:50%"></s><s style="left:75%"></s></div></div><div class="gl-links" style="right:1.6em"><span>am Stück</span><div class="gl-serie">0</div></div><div class="gl-text" style="opacity:0"></div><div class="gl-aug"></div><div class="gl-titel"></div><div class="gl-zahl"></div><div class="gl-spruch"></div>${'<div class="gl-pop"></div>'.repeat(14)}`); d.classList.add('gl', 'pause'); const q = (c) => d.querySelector(c); s.el = { d, tipp: q('.gl-tipp'), mal: q('.gl-mal'), laune: q('.gl-laune u'), serie: q('.gl-serie'), text: q('.gl-text'), aug: q('.gl-aug'), titel: q('.gl-titel'), zahl: q('.gl-zahl'), spruch: q('.gl-spruch'), pops: [...d.querySelectorAll('.gl-pop')], pi: 0, je: {} }; s.alt = {};
   },
   schirm(g, ortLokal) { const c = g.ctx.camera, v = V1.copy(ortLokal); g.s.stube.root.localToWorld(v).project(c); return [(v.x * .5 + .5) * innerWidth, (.5 - v.y * .5) * innerHeight]; },
   pop(g, p, text, farbe, klein, platz) { if (!g.s.stube.root.visible) return; const [x, y] = this.schirm(g, V2.copy(p)); this.popAn(g, x, y - innerHeight * .075, text, farbe, klein, platz, .62); },

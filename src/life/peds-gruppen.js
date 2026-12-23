@@ -10,12 +10,14 @@ const KINDER = ['Wann sind wir da?', 'Mir ist langweilig. Nein, jetzt nicht mehr
 const LEHRERIN = ['Zweierreihe! Das ist eine Dreierreihe, Kevin-Luca. Das ist ein Haufen.', 'Wer trödelt, hält die Rede beim Elternabend.', 'Nicht den Schwan ärgern. Der Schwan ärgert zurück.', 'Durchzählen! … Warum sind wir einer mehr?'];
 
 export class Gruppen {
-  constructor(peds) { this.p = peds; this.tour = null; this.klasse = null; this.pauseT = 4; this.pauseK = 45; }
+  constructor(peds) { this.p = peds; this.tour = null; this.klasse = null; this.pauseT = .3; this.pauseK = 45; }
   update(dt, s) {
     const h = this.p.ctx.sky?.hour ?? 14, tag = h > 9 && h < 18.5, w = this.p.ctx.sky?.weather;
-    if (this.tour) this.fuehren(dt, s); else if (tag && w !== 'storm' && (this.pauseT -= dt) < 0) { const Z = ZIELE[0]; const d = Math.hypot(Z.x - s.x, Z.z - s.z); if (d < 115 && !this.p.gesperrt(Z.x, Z.z) && (d > 26 && this.p.sicht(Z.x, 8, Z.z) || this.p.zeit < this.p.frischBis || d > 75)) this.tourStart(); else this.pauseT = 1; }
+    if (this.tour) this.fuehren(dt, s); else if (tag && w !== 'storm' && (this.pauseT -= dt) < 0) { const Z = ZIELE[0]; const d = Math.hypot(Z.x - s.x, Z.z - s.z); const da = d > 125 || this.vorrat('tourist', [5, 7, 9][this.p.ctx.quality]); if (da && d < 115 && !this.p.gesperrt(Z.x, Z.z) && (d > 12 && this.p.sicht(Z.x, 8, Z.z) || this.p.zeit < this.p.frischBis || d > 75)) this.tourStart(); else if (da) this.pauseT = .5; }
     if (this.klasse) this.wandern(dt, s); else if (h > 8 && h < 15 && w !== 'storm' && (this.pauseK -= dt) < 0) { this.pauseK = 6; this.klasseStart(s); }
   }
+  /** genug freie Figuren da? baut sonst eine je Bild nach */
+  vorrat(typ, n) { const P = this.p; let k = 0; for (const p of P.pool) if (!p.aktiv && p.typ === typ) k++; if (k >= n) return true; if (!P.gebautJetzt && P.ctx.time.frame % 3 === 0) { P.gebautJetzt = true; P.bauen(typ); } return false; }
   mitglied(typ, x, z, h) { const p = this.p.holen(typ); if (!p || p.typ !== typ && typ === 'kind') return null; p.start(x, z, h); p.gruppe = this; this.p.schirmen(p); this.p.list.push(p); return p; }
   tourStart() {
     const P = this.p, Z = ZIELE[0], g = P.akteur({ typ: 'guide', outfit: 'anzug', x: Z.x, z: Z.z, h: Z.h, seed: 5150, age: 47, female: true, color: '#7a2f45' }); g.name = null; g.hochschirm = true; g.schirm = true; g.schirmfarbe = '#ffb000'; g.gruppe = this; g.stille(); const n = [5, 7, 9][P.ctx.quality], L = [];
@@ -35,7 +37,7 @@ export class Gruppen {
 
   /** Wandertag: startet außer Sicht auf einem Weg im Grünen oder in der Fußgängerzone und kommt am Spieler vorbei */
   klasseStart(s) {
-    const P = this.p, o = P.netz.zone(s.x, s.z); if (!['wall', 'schwanenteich', 'markt', 'schlossstrasse', 'collegienstrasse', 'altstadt', 'lutherhaus'].includes(o) || P.rnd() > .3) return; const K = P.netz.kanten(s.x, s.z, 80).filter((e) => (e.c === 5 || e.c >= 8 && e.c < 10) && e.len > 12); if (!K.length) return;
+    const P = this.p, o = P.netz.zone(s.x, s.z); if (!['wall', 'schwanenteich', 'markt', 'schlossstrasse', 'collegienstrasse', 'altstadt', 'lutherhaus'].includes(o) || P.rnd() > .3 || !this.vorrat('kind', 6)) return; const K = P.netz.kanten(s.x, s.z, 80).filter((e) => (e.c === 5 || e.c >= 8 && e.c < 10) && e.len > 12); if (!K.length) return;
     for (let k = 0; k < 6; k++) { const e = K[P.rnd() * K.length | 0], q = P.netz.punkt(e, P.rnd() * e.len, 0, {}), d = Math.hypot(q.x - s.x, q.z - s.z), y = P.ctx.world.height(q.x, q.z); if (d < 32 || d > 80 || P.gesperrt(q.x, q.z) || !P.sicht(q.x, y + 1.2, q.z)) continue;
       const weg = P.ctx.world.roads.route(q.x, q.z, s.x + (s.x - q.x) * 1.4, s.z + (s.z - q.z) * 1.4, 'foot'); if (!weg || weg.length < 3) continue; const g = P.akteur({ typ: 'alltag', outfit: 'alltag', x: q.x, z: q.z, h: q.h, female: true, age: 41, seed: 8181, color: '#d9583b' }); g.gruppe = this; g.name = null; const L = []; for (let i = 0; i < 6; i++) { const m = this.mitglied('kind', q.x + (i % 2 - .5) * .7, q.z + .7 + (i >> 1) * .8, q.h); if (m) { m.fuehrer = g; m.reihe = { q: i % 2 ? .38 : -.38, v: 1.1 + (i >> 1) * .85 }; m.zustand = 'geh'; m.tempo = 1.4; L.push(m); } } this.klasse = { g, L, weg: weg.slice(1), w: 4 }; return; }
   }

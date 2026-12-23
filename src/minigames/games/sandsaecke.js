@@ -29,7 +29,7 @@ export default {
   desc: { de: 'Gewitter über Pratau, und die Elbe will zum Deichfest. Mauer hochziehen, Lecks stopfen, durchhalten bis zum Scheitel. Hinter dir: ein Bierzelt, fünf Schafe, sieben Zwerge.' },
   how: [{ keys: 'WASD', de: 'Laufen. Am Laster Säcke fangen' }, { keys: 'Leertaste', de: 'Sack legen (grün = fest), Leck stopfen' }, { keys: 'Halten', de: 'Leertaste: gegen die Welle stemmen' }, { keys: 'E', de: 'Menschenkette zu dir rufen' }, { keys: 'Maus / X', de: 'Sack werfen: schnell, aber schlampig' }],
   place: { x: Math.round(wx(-2, 13) * 10) / 10, z: Math.round(wz(-2, 13) * 10) / 10, heading: DREH }, radius: 3,
-  score: { unit: { de: 'Punkte' }, better: 'high', medals: [1100, 1950, 2550] }, hour: 20.1, weather: 'storm',
+  score: { unit: { de: 'Punkte' }, better: 'high', medals: [1150, 1950, 2450] }, hour: 20.1, weather: 'storm',
 
   async load(g) {
     const s = g.s, { ctx, world } = g, w = this, q = (x, y, z, geo, stoff, schatten = true) => { const m = new THREE.Mesh(geo, stoff); m.position.set(x, y, z); m.castShadow = schatten; m.receiveShadow = true; s.gruppe.add(m); return m; }; s.g = g; s.fov = ctx.camera.fov;
@@ -92,7 +92,7 @@ export default {
 
   // ---------------------------------------------------------------- Hilfen
   pkt(g, n, u, y, v, text, farbe) { const s = g.s; s.punkte += n; g.points = s.punkte; g.hud('points', { de: 'Punkte' }, s.punkte); if (u != null) this.zahl(s, text ?? '+' + n, u, y, v, farbe); },
-  zahl(s, text, u, y, v, farbe = '#fff3c9', gross = 1) { for (let k = 0; k < 4; k++) { const o = s.zahlen.find((q) => q.t < .9 && Math.abs(q.u - u) < 3.4 && Math.abs(q.v - v) < 4 && Math.abs(q.y + q.t * .7 - y) < .55); if (!o) break; y = o.y + o.t * .7 + .62; } const z = s.zahlen.reduce((a, b) => b.t > a.t ? b : a); z.t = 0; z.u = u; z.y = y; z.v = v; z.g = gross; z.d.textContent = text; z.d.style.color = farbe; },
+  zahl(s, text, u, y, v, farbe = '#fff3c9', gross = 1) { for (let k = 0; k < 4; k++) { const o = s.zahlen.find((q) => q.t < 1.2 && Math.abs(q.u - u) < 3.4 && Math.abs(q.v - v) < 4 && Math.abs(q.y + q.t * .7 - y) < .75); if (!o) break; y = o.y + o.t * .7 + .8; } const z = s.zahlen.reduce((a, b) => b.t > a.t ? b : a); z.t = 0; z.u = u; z.y = y; z.v = v; z.g = gross; z.d.textContent = text; z.d.style.color = farbe; },
   ton(g, n, u, v, o = {}) { return g.sound(n, { ...o, pos: { x: wx(u, v), y: C, z: wz(u, v) } }); },
   /** Höhe der kommenden Welle über der Krone in Lagen */
   bedarf(s, i, w = s.welle) { const q = WELLEN[Math.min(w, WELLEN.length - 1)], x = (-HALB + (i + .5) * B - s.buckel[Math.min(w, WELLEN.length - 1)]) / q[3]; return q[1] + q[2] * Math.exp(-x * x); },
@@ -103,10 +103,12 @@ export default {
   abraeumen(g, i) { const s = g.s, q = s.saule[i].pop(); if (!q) return; s.H[i]--; s.fehlNeu = true; const v = r2(5, 9), u = klemm(q.u + r2(-1, 1), -HALB, HALB); this.flug(s, q.i, [q.u, q.y, q.v], [u, s.boden(u, v) + .15, v], .9, .8, () => { s.saecke.farbe(q.i, '#c8ad80'); s.liegt.push({ i: q.i, u, v }); }); },
   flug(s, i, a, b, T, hoch, fertig, o = {}) { const f = { i, a, b, T, hoch, fertig, t: 0, r: r2(-1, 1), ...o }; s.fluege.push(f); return f; },
   hin(s, taste, text) { const h = text ? (taste ? `<b>${txt(taste)}</b>` : '') + text : ''; if (h === s.hinweis) return; s.hinweis = h; if (h) s.hin.innerHTML = h; s.hin.style.opacity = h ? 1 : 0; },
-  blitzen(g, u = r2(-60, 60), d = r2(160, 420)) { const s = g.s, { ctx } = g; if (g.time - (s.letzterBlitz ?? -9) < 2.2) return; s.letzterBlitz = g.time; if (ctx.sky.flash) ctx.sky.flash(wx(u, -d), wz(u, -d)); else { g.sound('thunder', { vol: .9 }); s.blitzHell = 1; } },
+  /** Blitze etwas dämpfen, damit das Spielfeld lesbar bleibt */
+  dimmen(g) { const k = g.ctx.sky; if (k.blitz > .62) k.blitz = .62; },
+  blitzen(g, u = r2(-60, 60), d = r2(160, 420)) { const s = g.s, { ctx } = g; if (g.time - (s.letzterBlitz ?? -9) < 2.2) return; s.letzterBlitz = g.time; if (ctx.sky.flash) { ctx.sky.flash(wx(u, -d), wz(u, -d)); this.dimmen(g); } else { g.sound('thunder', { vol: .9 }); s.blitzHell = 1; } },
 
   // ---------------------------------------------------------------- Ablauf
-  update(g, dt) {
+  update(g, dt) { this.dimmen(g);
     const s = g.s; s.t += dt; s.fehlIn = (s.fehlIn ?? 0) - dt; if (s.aus) return this.ausklang(g, dt);
     this.spieler(g, dt); this.laster(g, dt); this.fliegen(g, dt); this.ketteLauf(g, dt); this.wellen(g, dt); this.lecks(g, dt); this.hinterland(g, dt); this.schafe(g, dt); this.kaetheLauf(g, dt); this.hinweise(g);
     const rest = SCHEITEL - s.t; g.hud('time', { de: rest > 0 ? 'Scheitel in' : 'Scheitel' }, rest > 0 ? rest.toFixed(rest < 10 ? 1 : 0) + ' s' : 'jetzt!'); g.hud('innen', { de: 'Hinterland' }, Math.round(s.innen) + ' cm');

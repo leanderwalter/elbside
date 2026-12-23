@@ -39,8 +39,8 @@ export default {
     });
 
     await s.step('aufstieg', async () => {
-      w.stille(); await s.fade(true); s.weg('philine'); const m = s.martin ?? s.swan({ x: VOR.x + 20, z: VOR.z - 20, paper: true }); let flug = 0;
-      const lauf = w.treppe({ x: T.x, z: T.z, y0: T.boden, y1: T.plattform, von: TUER, text: 'Steig den Turm hinauf. Einfach weitergehen, er hört irgendwann auf.', fenster: [.13, .27, .4, .53, .66, .79, .91],
+      w.stille(); await s.fade(true); s.weg('philine'); await Promise.race([ctx.landmarks?.whenBuilt?.('schlosskirche'), s.wait(8)]); const m = s.martin ?? s.swan({ x: VOR.x + 20, z: VOR.z - 20, paper: true }); let flug = 0;
+      const lauf = w.treppe({ huelle: 'schlosskirche', x: T.x, z: T.z, y0: T.boden, y1: T.plattform, von: TUER, text: 'Steig den Turm hinauf. Einfach weitergehen, er hört irgendwann auf.', fenster: [.13, .27, .4, .53, .66, .79, .91],
         rufe: [
           [.05, 'philine', 'Geh ruhig vor! Ich zähle mit. Zehn. Elf. Elf.'],
           [.17, 'philine', 'Wusstest du, dass der Turm 1760 gebrannt hat? Heute … brennt … nur meine Lunge.'],
@@ -94,8 +94,9 @@ export default {
         { text: 'Fahr du.', antwort: 'Anschnallen. Ich halte mich an jedes Tempolimit. Ich weiß, wer sie gemeldet bekommt.' }] });
       if (i || !auto || s.auto) { await s.fade(true); return; } t.lookAt(null);
       await s.vehicle('sportwagen', { label: 'Tetzlaffs Wagen', text: 'Steig in Tetzlaffs Wagen.', key: 'flunder' }); t.mitfahren(auto, w.sitz(auto));
-      const ab = w.abschlepp(auto, [['tetzlaff', 'Der Wagen hat gemeldet, dass er ein Fluss ist. Ich habe ihn abholen lassen. Bitte auf der Brücke bleiben.'], ['tetzlaff', 'Meine Versicherung kennt mich jetzt mit Vornamen.']]), aus = w.rufe(HUETTE, [[2100, 'tetzlaff', 'Links blinken. Ich bitte Sie. Das sind Einnahmen.'], [1500, 'tetzlaff', 'Da vorn ist die Elbbrücke. Bitte in der Mitte bleiben. Also in unserer Mitte.'], [1000, 'tetzlaff', 'Ist das normal, dass das Wasser so nah an der Wiese steht?'], [560, 'tetzlaff', 'Das ist keine Straße. Das ist Gras. Mein Wagen kennt kein Gras.'], [220, 'tetzlaff', 'Er kennt es jetzt.']]);
-      await s.goto({ x: HUETTE.x, z: HUETTE.z, r: 34, vehicle: true, label: 'Flugplatz Elbwiese', text: 'Fahr zum Flugplatz auf der anderen Elbseite.' }); aus(); ab(); w.stille(); await s.fade(true);
+      const ab = w.abschlepp(auto, [['tetzlaff', 'Der Wagen hat gemeldet, dass er ein Fluss ist. Ich habe ihn abholen lassen. Bitte auf der Brücke bleiben.'], ['tetzlaff', 'Meine Versicherung kennt mich jetzt mit Vornamen.']]), aus = w.rufe(HUETTE, [[2100, 'tetzlaff', 'Links blinken. Ich bitte Sie. Das sind Einnahmen.'], [1500, 'tetzlaff', 'Da vorn ist die Elbbrücke. Bitte in der Mitte bleiben. Also in unserer Mitte.'], [1000, 'tetzlaff', 'Ist das normal, dass das Wasser so nah an der Wiese steht?'], [420, 'tetzlaff', 'Das ist keine Straße. Das ist Gras. Mein Wagen kennt kein Gras.'], [180, 'tetzlaff', 'Er kennt es jetzt.']]);
+      const tr = w.trail([[136, 1449], [60, 1484], [36, 1540], [-24, 1546], [-84, 1534], [-144, 1543], [-204, 1534], [-264, 1592], [-324, 1652], [-384, 1712], [-444, 1772], [HUETTE.x, HUETTE.z]]); await s.goto({ x: 136, z: 1449, r: 24, vehicle: true, label: 'Brückenkopf', text: 'Fahr über die Elbbrücke und dann am Brückenkopf rechts ab.' }); w.funk('tetzlaff', 'Da stecken rote Fähnchen in der Wiese. Frau Bornemann hat ausgeflaggt. Für uns. Ich bin gerührt und besorgt.');
+      await s.goto({ x: HUETTE.x, z: HUETTE.z, r: 34, vehicle: true, label: 'Flugplatz Elbwiese', text: 'Folge den roten Fähnchen über die Wiese zum Flugplatz.' }); tr(); aus(); ab(); w.stille(); await s.fade(true);
     });
 
     await s.step('doppeldecker', async () => {

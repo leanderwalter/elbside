@@ -75,7 +75,7 @@ export class Effects {
 
   update(dt) {
     this.t += dt; const u = this.pu, sky = this.ctx.sky; u.uT.value = this.t; u.uH.value = this.ctx.renderer.domElement.height * .5; u.uL.value = .16 + .84 * (1 - (sky?.night ?? 0)); this.po.visible = (this.last ?? -1) > this.t;
-    if (this._hi != null) { const A = this.pa; for (const k in A) { const a = A[k], n = a.itemSize; a.clearUpdateRanges(); a.addUpdateRange(this._lo * n, (this._hi - this._lo + 1) * n); a.needsUpdate = true; } this._lo = this._hi = null; }
+    if (this._hi != null) { const A = this.pa; for (const k in A) { const a = A[k], n = a.itemSize; a.addUpdateRange(this._lo * n, (this._hi - this._lo + 1) * n); a.needsUpdate = true; } this._lo = this._hi = null; }
     if (this.trails.size > 200) for (const [k, t] of this.trails) if (!t.on) this.trails.delete(k);
   }
   /** nach dem Einsammeln aller Flecken und Lichter */

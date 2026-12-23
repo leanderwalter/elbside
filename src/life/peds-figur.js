@@ -27,7 +27,7 @@ export class Ped {
     this.zustand = 'aus'; this.t = 0; this.anim = null; this.rest = 0; this.takt = rnd() * 4 | 0; this.sagt = 0; this.gemieden = 0; this.angesprochen = 0; this.auf = 0;
   }
   /** auftauchen */
-  start(x, z, h, y) { const w = this.peds.ctx.world, g = w.ground(x, z, y ?? w.height(x, z) + 1.2, .6); this.pos.x = x; this.pos.z = z; this.pos.y = g.y; this.h = this.hz = h; this.vx = this.vz = this.vy = 0; this.aktiv = true; this.o3.visible = true; this.zustand = 'geh'; this.t = 0; this.anim = undefined; this.stille(); this.auftrag = null; this.kante = null; this.gruppe = null; this.fuehrer = this.partner = this.gegen = this.rueck = this.danach = this.platz = this.via = this.ort = null; this.luft = this.fest = false; this.offen = false; this.beschaeftigung = null; this.hochschirm = false; this.leer = 0; this.sterne = 0; this.guck = null; this.fort = false; this.steckt = 0; this.tiltX = this.tiltZ = 0; this.sitz = null; this.angesprochen = 0; this.traeumt = this.rnd() < .09; const d = this.dinge.hund; if (d) { d.x = x + Math.cos(h) * .5; d.z = z - Math.sin(h) * .5; d.h = h; } this.zeichnen(0, 0, true); return this; }
+  start(x, z, h, y) { const w = this.peds.ctx.world; this.pos.x = x; this.pos.z = z; this.bx = 1e9; this.boden = this.pos.y = this.#grund(x, z, y ?? w.height(x, z) + 1.2, .6); this.h = this.hz = h; this.vx = this.vz = this.vy = 0; this.aktiv = true; this.o3.visible = true; this.zustand = 'geh'; this.t = 0; this.anim = undefined; this.stille(); this.auftrag = null; this.kante = null; this.gruppe = null; this.fuehrer = this.partner = this.gegen = this.rueck = this.danach = this.platz = this.via = this.ort = null; this.luft = this.fest = false; this.offen = false; this.beschaeftigung = null; this.hochschirm = false; this.leer = 0; this.sterne = 0; this.guck = null; this.fort = false; this.steckt = 0; this.tiltX = this.tiltZ = 0; this.sitz = null; this.angesprochen = 0; this.traeumt = this.rnd() < .09; const d = this.dinge.hund; if (d) { d.x = x + Math.cos(h) * .5; d.z = z - Math.sin(h) * .5; d.h = h; } this.zeichnen(0, 0, true); return this; }
   weg() { this.aktiv = false; this.o3.visible = false; this.zustand = 'aus'; if (this.sitz) { this.sitz.frei = true; this.sitz = null; } this.figur.lookAt?.(null); this.stumm(); }
   entsorgen() { this.weg(); this.figur.dispose?.(); this.o3.removeFromParent(); }
 
@@ -50,11 +50,13 @@ export class Ped {
   }
   halten(dt, h = null) { const k = Math.exp(-9 * dt); this.vx = this.vx * k + (this.ax ?? 0) * (1 - k); this.vz = this.vz * k + (this.az ?? 0) * (1 - k); if (h != null) this.hz = h; }
   richte(x, z) { this.hz = Math.atan2(-(x - this.pos.x), -(z - this.pos.z)); }
+  /** Standhöhe samt Pflaster und Bordstein; die Belaghöhe wird nur alle paar Handbreit neu geholt */
+  #grund(x, z, y, stufe) { const g = this.peds.ctx.world.ground(x, z, y, stufe); if (g.kind !== 'terrain') return g.y; if (Math.abs(x - this.bx) + Math.abs(z - this.bz) > .16) { this.bx = x; this.bz = z; this.belag = this.peds.belag(x, z); } return g.y + this.belag; }
   /** Lage fortschreiben: Kollision, Boden, Drehung */
   schritt(dt, genau) {
     const w = this.peds.ctx.world, p = this.pos; if (this.luft) { this.vy -= 13 * dt; p.y += this.vy * dt; }
     if (this.vx || this.vz) { p.x += this.vx * dt; p.z += this.vz * dt; if (genau || this.luft) { const c = w.collideCircle(p.x, p.z, this.r, p.y, 1.6, .45); this.gestossen = c.hit; if (c.hit) { p.x = c.x; p.z = c.z; if (this.luft) { const k = this.vx * c.nx + this.vz * c.nz; if (k < 0) { this.vx -= 1.5 * k * c.nx; this.vz -= 1.5 * k * c.nz; } } } } }
-    if (genau || this.luft || this.boden == null) this.boden = w.ground(p.x, p.z, p.y, .7).y; if (this.luft) { if (p.y <= this.boden && this.vy < 0) { p.y = this.boden; this.luft = false; this.vy = 0; } } else p.y += (this.boden - p.y) * Math.min(1, dt * 14);
+    if (genau || this.luft || this.boden == null) this.boden = this.#grund(p.x, p.z, p.y, .7); if (this.luft) { if (p.y <= this.boden && this.vy < 0) { p.y = this.boden; this.luft = false; this.vy = 0; } } else p.y += (this.boden - p.y) * Math.min(1, dt * 14);
     const q = wrap(this.hz - this.h), s = Math.hypot(this.vx, this.vz); this.h = wrap(this.h + clamp(q, -1, 1) * Math.min(1, dt * (this.dinge.rad ? 5 : 9)) * (Math.abs(q) > 1 ? Math.abs(q) : 1)); this.v = s; return s;
   }
   /** Figur setzen und Mitbringsel zeichnen. sicht: 0 = nah … 3 = kaum zu sehen */

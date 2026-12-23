@@ -6,7 +6,7 @@
 import { LEUTE, SPRUECHE, MARTIN } from './schwalbe-leute.js';
 import { randplatz } from './schwalbe-platz.js';
 const { abs, min, max, hypot, sin, cos, atan2, random, round } = Math, aus = (l) => l[random() * l.length | 0], dreh = (a) => atan2(sin(a), cos(a));
-const GELB = '#d9a441';
+const GELB = '#d9a441', TIEF = .24; // so weit sinkt Martin in die Hocke, Bauch auf dem Träger
 
 export class Sozius {
   constructor(sys) {
@@ -112,21 +112,21 @@ export class Sozius {
     const G = this.gast; if (!G) { if (!v?.traeger || this.mit || this.warten.some((w) => w.z === 'kommt') || this.ruhig || !this.ctx.animals?.make) return; if (abs(v.speed) > 2) this.martinT -= dt; if (this.martinT < 0 && abs(v.speed) > 3 && abs(v.speed) < 15 && v.wheelsOnGround === 2 && !this.warten.some((w) => hypot(w.q.x - v.pos.x, w.q.z - v.pos.z) < 60)) this.martin(); return; }
     const o = G.m.object3d, b = G.v; G.t += dt; if (b.removed) return this._martinWeg(); const T = this.v2 ??= o.position.clone(), m = b.object3d;
     if (G.z === 'an') { // Anflug von hinten, dann sitzt er
-      const k = min(1, G.t / 1.7), e = k * k * (3 - 2 * k); m.updateWorldMatrix(true, false); T.copy(b.traeger).applyMatrix4(m.matrixWorld); const h = b.heading; o.position.set(T.x + sin(h) * (1 - e) * 13 + cos(h) * (1 - e) * 3, T.y + (1 - e) * 6.5 + sin(k * Math.PI) * .4, T.z + cos(h) * (1 - e) * 13 - sin(h) * (1 - e) * 3); o.rotation.set(0, h, 0); G.m.update(dt);
-      if (k >= 1) { G.z = 'sitzt'; G.t = 0; m.add(o); o.position.copy(b.traeger); o.rotation.set(0, 0, 0); G.m.play('idle'); G.m.lage = 'boden'; G.m.play('sitzen'); G.m.ruf?.(.7); this.ctx.audio?.play?.('land', { pos: b.pos, vol: .35 }); if (b.s?.vR != null) b.s.vR -= .7; this.erzaehle(aus(MARTIN.auf)); this.naechst = max(this.naechst, 80); this.ctx.bus.emit('schwalbe:martin', { was: 'auf' }); } return;
+      const k = min(1, G.t / 1.7), e = k * k * (3 - 2 * k); m.updateWorldMatrix(true, false); T.copy(b.traeger).applyMatrix4(m.matrixWorld); T.y -= TIEF * e; const h = b.heading; o.position.set(T.x + sin(h) * (1 - e) * 13 + cos(h) * (1 - e) * 3, T.y + (1 - e) * 6.5 + sin(k * Math.PI) * .4, T.z + cos(h) * (1 - e) * 13 - sin(h) * (1 - e) * 3); o.rotation.set(0, h, 0); G.m.update(dt);
+      if (k >= 1) { G.z = 'sitzt'; G.t = 0; m.add(o); o.position.copy(b.traeger); o.position.y -= TIEF; o.position.z += .05; o.rotation.set(0, 0, 0); G.m.play('idle'); G.m.lage = 'boden'; G.m.play('sitzen'); G.m.ruf?.(.7); this.ctx.audio?.play?.('land', { pos: b.pos, vol: .35 }); if (b.s?.vR != null) b.s.vR -= .7; this.erzaehle(aus(MARTIN.auf)); this.naechst = max(this.naechst, 80); this.ctx.bus.emit('schwalbe:martin', { was: 'auf' }); } return;
     }
     if (G.z === 'sitzt') {
       o.rotation.z += (-(b.r?.neig ?? 0) * .35 - o.rotation.z) * min(1, dt * 6); o.rotation.x += (min(.2, max(-.25, -(b.a_ ?? 0) * .02)) - o.rotation.x) * min(1, dt * 6); G.m.update(dt); if ((G.w -= dt) < 0 && this.schweigen <= 0 && abs(b.speed) > 4) { G.w = 17 + random() * 9; const l = MARTIN.unterwegs.filter((q) => !G.weg.has(q)); if (l.length) { const s = aus(l); G.weg.add(s); this.erzaehle(s); random() < .6 ? G.m.ruf?.(.6) : G.m.play('fluegeln', { once: true, dauer: 1.2 }); } }
       if (G.t > 78 && abs(b.speed) > 9 || G.t > 170 || v !== b || this.ruhig) this._martinAb('ab'); return;
     }
-    const s = G.v0 * dt; G.steig = min(4.4, (G.steig ?? 1) + dt * 4); o.rotation.y += G.bogen * dt; o.position.x -= sin(o.rotation.y) * s; o.position.z -= cos(o.rotation.y) * s; o.position.y += G.steig * dt; G.v0 = min(19, G.v0 + dt * 3); G.m.update(dt); if (G.t > 6) this._martinWeg();
+    const s = G.v0 * dt; G.steig = min(3.6, (G.steig ?? 1.4) + dt * 1.5); o.rotation.y += G.bogen * dt; o.position.x -= sin(o.rotation.y) * s; o.position.z -= cos(o.rotation.y) * s; o.position.y += G.steig * dt; G.v0 = min(28, G.v0 + dt * 3); G.m.update(dt); if (G.t > 6) this._martinWeg();
   }
   martin() {
-    const v = this.sys.faehrt; if (!v?.traeger || this.gast || this.mit) return null; const m = this.ctx.animals?.make?.('schwan', { scale: 1.05, name: 'Martin' }); if (!m) return null; this.ctx.animals.martin?.verstecken?.(true); if (!m.object3d.parent) this.ctx.scene.add(m.object3d); m.object3d.position.set(v.pos.x + sin(v.heading) * 13, v.pos.y + 7, v.pos.z + cos(v.heading) * 13);
+    const v = this.sys.faehrt; if (!v?.traeger || this.gast || this.mit) return null; const m = this.ctx.animals?.make?.('schwan', { scale: .86, name: 'Martin' }); if (!m) return null; this.ctx.animals.martin?.verstecken?.(true); if (!m.object3d.parent) this.ctx.scene.add(m.object3d); m.object3d.position.set(v.pos.x + sin(v.heading) * 13, v.pos.y + 7, v.pos.z + cos(v.heading) * 13);
     m.play('fliegen', { v: 12 }); this.ctx.audio?.play?.('whoosh', { pos: m.object3d.position, vol: .4, rate: .7 }); this.gast = { m, v, z: 'an', t: 0, w: 9, weg: new Set() }; this.martinT = 420 + random() * 300; return this.gast;
   }
   _martinAb(was) {
-    const G = this.gast; if (!G || G.z === 'ab') return; const o = G.m.object3d, b = G.v; o.updateWorldMatrix(true, false); const p = o.getWorldPosition(this.v2 ??= o.position.clone()); this.ctx.scene.add(o); o.position.copy(p); o.rotation.set(0, b.heading, 0); G.z = 'ab'; G.t = 0; G.v0 = max(8, abs(b.speed) + 3); G.bogen = (random() < .5 ? -1 : 1) * .22; G.m.play('fliegen', { v: 13, climb: 3 }); this.ctx.audio?.play?.('whoosh', { pos: p, vol: .5, rate: .65 }); G.m.ruf?.(.7);
+    const G = this.gast; if (!G || G.z === 'ab') return; const o = G.m.object3d, b = G.v; o.updateWorldMatrix(true, false); const p = o.getWorldPosition(this.v2 ??= o.position.clone()); this.ctx.scene.add(o); o.position.copy(p); o.rotation.set(0, b.heading, 0); G.z = 'ab'; G.t = 0; G.v0 = max(10, abs(b.speed) + 6.5); G.bogen = (random() < .5 ? -1 : 1) * .22; G.m.play('fliegen', { v: 13, climb: 3 }); this.ctx.audio?.play?.('whoosh', { pos: p, vol: .5, rate: .65 }); G.m.ruf?.(.7);
     if (this.sys.faehrt) this.erzaehle(aus(MARTIN[was])); if (was === 'ab') { this.sys.st.martin = (this.sys.st.martin ?? 0) + 1; this.ctx.save.addMoney(5, 'martin'); this.sys.merken(); } this.ctx.bus.emit('schwalbe:martin', { was: 'ab' });
   }
   _martinWeg() { const G = this.gast; this.gast = null; G?.m.dispose?.(); this.ctx.animals?.martin?.verstecken?.(false); }

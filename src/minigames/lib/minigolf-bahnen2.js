@@ -29,6 +29,7 @@ export function trabirampe(k, B) {
     k.kiste(.34, .86, .26, 2.1, -.16, -5.6, '#d9d2be').kiste(.36, .16, .28, 2.1, .7, -5.6, ROT).kiste(.22, .13, .02, 2.1, .5, -5.46, '#f7f3e6', { roh: true }).kiste(.02, .13, .22, 1.92, .5, -5.6, '#f7f3e6', { roh: true }).schlauch([[1.93, .42, -5.5], [1.8, .1, -5.4], [1.85, 0, -5.55], [1.92, .3, -5.68]], .016, '#1d1e20');
     k.stab([-2.0, -.16, -7], [-2.0, 1.2, -7], .02, WEISS).stab([2.0, -.16, -7], [2.0, 1.2, -7], .02, WEISS); for (let i = 0; i < 13; i++) { const u = (i + .5) / 13, y = 1.17 - .28 * sin(PI * u); k.platte([-.08, 0, .08, 0, 0, -.17], .006, mix(-2, 2, u), y, -7, [ROT, WEISS, BLAU, GOLD][i % 4], { roh: true }); } k.schlauch(Array.from({ length: 9 }, (_, i) => [mix(-2, 2, i / 8), 1.18 - .28 * sin(PI * i / 8), -7]), .006, '#333', { seg: 5 });
   }
+  k.hoch.push({ x: 0, z: Z0, hx: .38, hz: .85, h: .88 }, { x: 0, z: -4.2, hx: .46, hz: .42, h: .75 }, { x: 0, z: -10.12, hx: 1.36, hz: .2, h: .6 }, { x: 2.1, z: -5.6, hx: .2, hz: .17, h: 1.05 });
   return { name: 'Trabi-Rampe', par: 3, tipp: 'Volle Pulle über den Trabi. Zu lahm? Dann hupt er.', blick: [0, .3, -5.6], ton: 'trabi' };
 }
 
@@ -46,7 +47,7 @@ export function schwanenteich(k, B) {
   matte(k); k.loch(0, cz - .12); B.loch.y = .05;
   if (!k.kopflos) {
     const oval = []; for (let i = 0; i <= 40; i++) { const a = mix(-.12, PI + .12, i / 40); oval.push(3.25 * cos(a), -2.9 - max(0, 3.4 * sin(a) + .35) * 1.9); } const N = oval.length / 2;
-    k.gitter((u, v) => { const i = Math.round(u * (N - 1)); return [oval[i * 2] * v, wy, mix(-2.9, oval[i * 2 + 1], v)]; }, N - 1, 1, '#fff', { s: 'wasser', roh: true, um: true }).gitter((u, v) => { const i = Math.round(u * (N - 1)); return [oval[i * 2] * v, -.4, mix(-2.9, oval[i * 2 + 1], v)]; }, N - 1, 1, '#4f6250', { roh: true, um: true });
+    k.gitter((u, v) => { const i = Math.round(u * (N - 1)); return [oval[i * 2] * v, wy, mix(-2.9, oval[i * 2 + 1], v)]; }, N - 1, 1, '#fff', { s: 'wasser', roh: true, um: false }).gitter((u, v) => { const i = Math.round(u * (N - 1)); return [oval[i * 2] * v, -.4, mix(-2.9, oval[i * 2 + 1], v)]; }, N - 1, 1, '#4f6250', { roh: true, um: false });
     for (let i = 0; i < N; i++) { const a = i * 1.7; k.kugel(.13 + .05 * sin(a), oval[i * 2] * 1.02, -.31 + .03 * cos(a), oval[i * 2 + 1] - .05, i % 3 ? '#a9a08f' : '#8f8778', { seg: 7, seg2: 5, sy: .7, ry: a }); }
     for (const x of [-3.0, -2.6, 1.7, 2.2, 2.7, 3.1]) k.kugel(.15, x, -.3, -2.95, '#a9a08f', { seg: 7, seg2: 5, sy: .8 });
     for (let i = 0; i < 74; i++) { const w = .1 + (PI - .36) * ((i * .618) % 1), r = ri + .02 + .09 * ((i * .37) % 1), x = r * cos(w), z = cz - r * sin(w), h = .34 + .2 * ((i * .73) % 1), n = .05 * sin(i * 3.3); k.stab([x, .0, z], [x + n, h, z - .02], .011, i % 3 ? '#6f9a45' : '#8aa850', { r1: .003, seg: 5 }); if (i % 4 === 0) k.zyl(.018, .018, .09, x + n, h - .02, z - .02, '#6a4526', { seg: 7 }); }
@@ -85,7 +86,7 @@ export function chemiewerk(k, B, rnd = Math.random) {
     k.zyl(.13, .2, 3.1, 3.1, -.16, -7.2, '#d8d2c4', { seg: 18 }); for (const y of [2.2, 2.6]) k.zyl(.152 - (y - 2.2) * .02, .158 - (y - 2.2) * .02, .16, 3.1, y, -7.2, ROT, { seg: 18 }); const D = []; for (let i = 0; i < 7; i++) { const q = k.teil(); q.kugel(.14, 0, 0, 0, '#f4f4f1', { seg: 10, seg2: 8, roh: true }); D.push(q); } k.bild.push((T) => D.forEach((q, i) => { const a = phase(T * .22, 1, i / 7); q.g.position.set(3.1 + a * .7 + .05 * sin(i * 5), 3.0 + a * 1.3, -7.2 + .1 * sin(i * 3 + a * 4)); q.g.scale.setScalar((.4 + 1.6 * a) * (1 - smooth(.7, 1, a)) + .001); }));
     k.kiste(1.16, .012, 1.4, -1.63, -.002, -7.8, '#7a6a46', { roh: true }); for (let i = 0; i < 9; i++) k.kugel(.05 + .03 * (i % 3), -2.05 + (i * .37 % 1) * .9, .0, -7.3 - (i * .61 % 1) * 1.1, '#8d7c54', { sy: .25, seg: 9, seg2: 6 });
   }
-  k.hoch.push({ x: 0, z: -5.2, r: 2.4, h: 2 });
+  k.hoch.push({ x: .05, z: -5.2, hx: 2.15, hz: 1.3, h: 2.1 }, { x: 0, z: Zw - .05, hx: 2.35, hz: .15, h: 1.15 });
   return { name: 'Chemiewerk', par: 3, tipp: 'Vier Rohre, ein richtiges. Folge dem Glas, bevor du schießt.', blick: [0, .8, -5], zuordnung: P4, tore: TOR, ass: P4.indexOf(1) };
 }
 
@@ -114,6 +115,6 @@ export function stadtkirche(k, B) {
     // Chor hinter dem Loch
     for (const um of [false, true]) k.gitter((u, v) => [1.42 * cos(PI * u), -.16 + .75 * v, -11.55 - 1.0 * sin(PI * u) * .9], 12, 1, SAND, { um }).gitter((u, v) => [1.42 * cos(PI * u) * (1 - v), .59 + .55 * v, -11.55 - .9 * sin(PI * u) * (1 - v)], 12, 1, ZIEGEL, { um }); for (let i = 1; i < 6; i++) { const u = i / 6; zinne(k, 1.45 * cos(PI * u), .4, -11.55 - .93 * sin(PI * u), .3); }
   }
-  k.hoch.push({ x: -.87, z: Z, r: .55, h: 3 }, { x: .87, z: Z, r: .55, h: 3 });
+  for (const x of [-.87, .87]) k.hoch.push({ x, z: Z, hx: .46, hz: .46, h: 3 }); k.hoch.push({ x: 0, z: Z - .15, hx: .5, hz: .35, h: 2.1 }, { x: 0, z: -12.05, hx: 1.45, hz: .52, h: 1.3 });
   return { name: 'Stadtkirche', par: 3, tipp: 'Unter der Glocke durch oder zur vollen Stunde in den Turm.', blick: [0, 1, -5.8], ton: 'kirche' };
 }

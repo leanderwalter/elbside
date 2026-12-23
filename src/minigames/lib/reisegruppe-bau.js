@@ -48,6 +48,7 @@ export function polaroid(g, s, o) {
 let LUT;
 
 export const CSS = `
+.els-marke:not(.rg-ziel){display:none!important}
 .rg-pfeile,.rg-pop,.rg-fotos,.rg-blitz{position:absolute;inset:0;font:700 var(--ui,16px)/1.15 var(--schrift-text,system-ui,sans-serif)}
 .rg-tag{position:absolute;left:0;top:0;display:flex;align-items:center;gap:.4em;padding:.22em .6em .22em .3em;border-radius:1.2em;background:rgb(12 34 33/.88);color:var(--papier,#f3ead6);white-space:nowrap;font-size:.86em;box-shadow:0 0 0 .12em var(--c),0 .2em .6em rgb(0 0 0/.35);will-change:transform}
 .rg-tag em{font:800 1.12em/1 var(--schrift-plakat,sans-serif);font-style:normal;background:var(--c);color:#14110f;padding:.22em .45em;border-radius:1em}

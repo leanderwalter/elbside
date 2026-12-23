@@ -119,7 +119,7 @@ export function lutherFracht(st) {
   t.box(1.5, .34, 1.4, '#d8d2c4', 0, y0 + .47, 0).box(1.3, .1, 1.2, '#e6e0d2', 0, y0 + .69, 0);
   for (const x of [-1, 1]) for (const z of [-1, 1]) t.stab(x * 1.1, y0 + .3, z * 1.1, x * 1.1, LH / 2 - .1, z * .9, .05, '#e39a2b', .02); g.add(t.mesh(st.lack));
   const l = luther(st.gips); l.g.position.y = y0 + .72; l.g.scale.setScalar(1.03); g.add(l.g); const s = st.bild(512, 128, (c, w, h) => { c.fillStyle = '#c9b88f'; c.fillRect(0, 0, w, h); c.fillStyle = '#3a2c1a'; c.textAlign = 'center'; c.textBaseline = 'middle'; text(c, 'HIER STEH ICH', w / 2, h / 2 + 4, w - 40, 84); }), sm = new THREE.Mesh(new THREE.PlaneGeometry(1.2, .3), s); sm.position.set(-.756, y0 + .48, 0); sm.rotation.y = -Math.PI / 2; g.add(sm); l.g.rotation.y = 2; // schaut zu Kabine und Wasser
-  return { g, ...l, fig: l.g };
+  return { ...l, g, fig: l.g }; // g zuletzt: die Fracht mit Palette, nicht die Figur allein
 }
 
 /** Höckerschwan Martin, Vorderseite -z, Füße im Ursprung */
@@ -167,11 +167,11 @@ export function kran(st, H, reich) {
   k.box(2 * b + .3, .14, zb - za + .4, F, kx, y1 + .05, (za + zb) / 2).box(2 * b, y1 - y0, .1, hell, kx, (y0 + y1) / 2, za).box(2 * b, .09, 1.2, eis, kx, y0, za + .6).stab(kx, y1, 1.2, -.7, y, 1.2, .16, F).stab(kx, y1, 3, -.7, y - .2, 3, .16, F);
   k.box(.62, .5, .6, '#3a3d40', kx, y0 + .42, za + .55).box(.62, .8, .14, '#3a3d40', kx, y0 + 1, za + .3); // Sitz
   for (const s of [-1, 1]) k.box(.34, .1, .7, '#474c4f', kx + s * PX, y0 + .86, za + 2.2).box(.2, .8, .2, '#3a3f42', kx + s * PX, y0 + .42, za + 1.95).box(.07, .03, .07, '#c33', kx + s * (PX + .1), y0 + .92, za + 2.48).box(.07, .03, .07, '#3a3', kx + s * (PX - .1), y0 + .92, za + 2.48);
-  for (const x of [-.8, .8]) k.box(.06, y1 - y0, .07, hell, kx + x, (y0 + y1) / 2, zb); k.box(2 * b, .07, .07, hell, kx, y1 - .12, zb).box(.3, .025, .2, '#5b4632', kx + .72, y0 + 1.3, zb - .1).stab(kx + .8, y0 + 1.12, zb - .02, kx + .66, y0 + 1.29, zb - .12, .02, '#3a3d40'); // Sprossen, Bord
+  for (const x of [-.8, .8]) k.box(.06, y1 - y0, .07, hell, kx + x, (y0 + y1) / 2, zb); k.box(2 * b, .07, .07, hell, kx, y1 - .12, zb).box(.17, .02, .13, '#5b4632', kx + .78, y0 + 1.22, zb - .06).stab(kx + .8, y0 + 1.08, zb - .02, kx + .76, y0 + 1.21, zb - .08, .014, '#3a3d40'); // Sprossen, Bord
   const kabine = new THREE.Group(); kabine.add(k.mesh(st.lack)); const hebel = [-1, 1].map((s) => { const h = new THREE.Group(); h.position.set(kx + s * PX, y0 + .9, za + 2.22); h.add(new Teile().rohr(.022, .028, .26, '#1d1f20', 0, .13, 0, 0, 0, 0, 8).kugel(.06, '#15171a', 0, .28, 0, 1, 1.25, 1, 12).kugel(.022, '#d33', 0, .36, 0, 1, .6, 1, 8).rohr(.09, .1, .05, '#2a2d2f', 0, .01, 0, 0, 0, 0, 14).mesh(st.lack)); kabine.add(h); return h; });
   const glas = new THREE.Mesh(mergeGeometries([new THREE.PlaneGeometry(2 * b, y1 - y0).translate(kx, (y0 + y1) / 2, zb), new THREE.PlaneGeometry(zb - za, y1 - y0 - .8).rotateY(-Math.PI / 2).translate(kx - b, (y0 + y1) / 2 + .4, (za + zb) / 2), new THREE.PlaneGeometry(zb - za, y1 - y0 - .8).rotateY(Math.PI / 2).translate(kx + b, (y0 + y1) / 2 + .4, (za + zb) / 2)]), st.scheibe); glas.renderOrder = 5; kabine.add(glas); dreh.add(kabine);
   // Wackel-Luther auf dem linken Pult (vom Fahrer aus)
-  const wl = luther(st.lack, { robe: '#23252b', haut: '#dca57e', haar: '#5a4030', buch: '#efe7d2' }); wl.g.scale.setScalar(.072); wl.kopf.scale.setScalar(1.75); wl.g.position.set(kx + .7, y0 + 1.312, zb - .1); wl.g.rotation.y = -.5; kabine.add(wl.g);
+  const wl = luther(st.lack, { robe: '#23252b', haut: '#dca57e', haar: '#5a4030', buch: '#efe7d2' }); wl.g.scale.setScalar(.044); wl.kopf.scale.setScalar(1.75); wl.g.position.set(kx + .775, y0 + 1.23, zb - .06); wl.g.rotation.y = -.5; kabine.add(wl.g);
   const katze = new Teile().box(1.5, .3, 1.7, rot, 0, .32, 0).box(1.1, .22, 1.2, eis, 0, .1, 0); for (const x of [-.55, .55]) for (const z of [-.6, .6]) katze.rohr(.14, .14, .1, '#80868a', x, .5, z, 0, 0, Math.PI / 2, 12).rohr(.17, .17, .1, '#80868a', x * .9, -.02, z * .8, Math.PI / 2, 0, 0, 12);
   const km = katze.mesh(st.lack); km.position.y = H; dreh.add(km);
   // Windsack an der Auslegerspitze

@@ -82,7 +82,7 @@ export default {
     for (const [k, B] of this.bloecke) if (Math.hypot(B.x - x, B.z - z) > WEIT + 130) { B.netze.forEach((m) => this._weg(m)); this.bloecke.delete(k); }
   },
   /** alle Laternen der Stadt für die Lichtpunkte, nach und nach */
-  *_alleLampen() { for (const t of Object.keys(TYPEN)) for (let a = 0; a < (TYPEN[t].arten ?? 1); a++) { vorlage(t, a); yield; } const out = [], w = this.ctx.world, v = {}; let n = 0; for (const p of w.pois('lamp')) { const L = { ...this.p.lampe(p), x: p.x, y: w.height(p.x, p.z), z: p.z }; kopf(L, v); out.push({ x: v.x, y: v.y, z: v.z, art: TYPEN[L.t].licht.art, gr: L.t === 'mast' ? 2.6 : L.t === 'pilz' ? 2.4 : 2.2 }); if (++n % 12 === 0) yield; } this.licht.punkte(out); },
+  *_alleLampen() { for (const t of Object.keys(TYPEN)) for (let a = 0; a < (TYPEN[t].arten ?? 1); a++) { vorlage(t, a); yield; } const out = [], w = this.ctx.world, v = {}; let n = 0; for (const p of w.pois('lamp')) { const [X, Y] = this.p.ausBach(p.x, p.z), L = { ...this.p.lampe(p), x: X, y: w.height(X, Y), z: Y }; kopf(L, v); out.push({ x: v.x, y: v.y, z: v.z, art: TYPEN[L.t].licht.art, gr: L.t === 'mast' ? 2.6 : L.t === 'pilz' ? 2.4 : 2.2 }); if (++n % 12 === 0) yield; } this.licht.punkte(out); },
 
   frame(real, ctx) {
     const c = ctx.camera, t0 = performance.now(); this.eye.copy(c.position); U.uEye.value.copy(c.position); U.uTime.value += ctx.paused ? 0 : real; const night = ctx.sky?.night ?? 0; U.uNight.value = THREE.MathUtils.smoothstep(night, .15, .5); U.uFar.value = [1.35, 1, .82][ctx.quality]; U.uSnow.value += ((ctx.sky?.weather === 'snow' ? .8 : 0) - U.uSnow.value) * Math.min(1, real * .15);

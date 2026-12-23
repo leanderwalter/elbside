@@ -7,7 +7,7 @@ import { baueInnen } from './lib-skm-innen.js';
 
 const PI = Math.PI, GR = PI / 180, OX = 61.1, OZ = -17.6, OY = 8.9, TH = 3.3 * GR;
 const KX = 97.2, KZ = 13, KT = -2 * GR; // Kapelle
-const PU = 'putz#dfcda3', PH = 'putz#e7dcc0', PR = 'putz#d3a888', WS = 'putz#efe9da', DU = 'stein#74695c', BR = 'stein#91806a', HE = 'stein#b7a486', BL = 'schiefer#5b6068', EI = 'matt#23262a', TU = 'matt#2b3440', AL = 'matt#1a1613';
+const PU = 'putz#e3d6b8', PH = 'putz#e7dcc0', PR = 'putz#d3a888', WS = 'putz#efe9da', DU = 'stein#74695c', BR = 'stein#91806a', HE = 'stein#b7a486', BL = 'schiefer#5b6068', EI = 'matt#23262a', TU = 'matt#2b3440', AL = 'matt#1a1613';
 const rnd = zufall(77), plus = (y) => [[0, y - .2], [.17, y - .06], [.17, y + .03], [.02, y + .2]];
 const NORD = [-5, 4.7]; // Pfeilerreihen
 export const TOR_W = { v: .05, w: 2.25, h: 3.3 }, TOR_S = { u: 21.5, w: 2.5, h: 3.4 };
@@ -42,7 +42,7 @@ function turm(b, x0, z0, x1, z1, nord) {
   const R = [[1.8, .95, 2.75, .6, 1], [6, 1.85, 3.9, .68, 2], [11.25, 1.8, 3.6, .68, 2], [16.75, 1.75, 3.45, .68, 2], [22.4, 1.75, 3.45, .68, 2], [30.7, 2.6, 7.3, .8, 3]];
   for (const [ax, az, bx, bz, s] of E) b.wandbei(ax, az, bx, bz, 0, (_, L) => {
     const innen = nord ? s === 's' : s === 'n', off = []; if (!innen) R.forEach(([y, w, h, q, n], i) => { if (s === 'o' && i < 4 || (nord ? s === 'n' : s === 's') && i < 1) return; const x = L / 2 + (s === 'o' && i === 4 ? (nord ? 2.4 : -2.4) : 0); off.push(fen(x, y, w, h, { s: q, bahnen: n, t: i > 4 ? .62 : .5, k: i > 4 ? .95 : 1, b: i ? .1 : .06, glas: i > 4 ? 'matt#4d2f24' : 'glas', breit: .2, fein: 4, grob: 1 })); });
-    b.wand(innen ? PR : nord ? PU : 'putz#e2c7a2', [[0, -2], [L, -2], [L, T], [0, T]], off);
+    b.wand(innen ? PR : nord ? PU : 'putz#e4d1b1', [[0, -2], [L, -2], [L, T], [0, T]], off);
     if (!innen) { for (let i = 0; i < 9; i++) b.viereck('matt#6f4433', [L / 2 - .9, 31.2 + i * .62, -.6], [L / 2 + .9, 31.2 + i * .62, -.6], [L / 2 + .9, 31.6 + i * .62, -.52], [L / 2 - .9, 31.6 + i * .62, -.52]); // Schallläden und Maueranker
       for (const [ax2, ay] of [[-2.7, 33], [2.7, 33], [-2.7, 36.6], [2.7, 36.6]]) for (const t of [.6, -.97]) b.mit(new THREE.Matrix4().makeTranslation(L / 2 + ax2, ay, .03).multiply(new THREE.Matrix4().makeRotationZ(t)), () => b.kasten(EI, -.42, -.045, 0, .42, .045, .05, 'n')); }
     for (const x of [0, L - .46]) for (let y = innen ? 30 : s === 'o' ? 14 : 1.2, n = 0; y < T - .3; n++) { const h = Math.min(.85 + rnd() * .5, T - .3 - y), w = .46 + (n & 1) * .1; b.kasten(rnd() < .55 ? DU : BR, x ? L - w : 0, y, 0, x ? L + .05 : w, y + h, .05, x ? 'uone' : 'uonw'); y += h; }
@@ -55,7 +55,7 @@ function turm(b, x0, z0, x1, z1, nord) {
 }
 /** Achteckiges Türmergeschoss mit Haube und Laterne; uhr = Zifferblätter nach Westen, Süden, Osten */
 function haube(b, cx, cz, uhr) {
-  const Y = 40.68, ap = 4.08, R = ap / Math.cos(PI / 8), s8 = 2 * ap * Math.tan(PI / 8), f = { x: cx, z: cz };
+  const Y = 40.68, ap = 4, R = ap / Math.cos(PI / 8), s8 = 2 * ap * Math.tan(PI / 8), f = { x: cx, z: cz };
   b.dreh(PH, [[R, Y], [R, 47.1]], 8, f); b.dreh('stein#9a8f7e', [[R + .1, Y], [R + .1, Y + .45], [R, Y + .55]], 8, f); b.dreh('putz#d9d0bd', [[R, 46.75], [R + .16, 46.95], [R + .3, 47.25], [R + .36, 47.4]], 8, f);
   b.dreh(BL, [[4.8, 47.34], [4.72, 47.62], [4.4, 48.4], [3.88, 49.3], [3.2, 50.1], [2.4, 50.75], [1.85, 51.02], [1.72, 51.15], [1.72, 51.35], [0, 51.36]], 8, f);
   for (let i = 0; i < 8; i++) { const a = i * PI / 4, u = uhr && [4, 6, 0].includes(i); b.bei(cx + ap * Math.cos(a), 0, cz - ap * Math.sin(a), a + PI / 2, () => {
@@ -75,7 +75,7 @@ function zifferblatt(b, x, y, r) { b.bei(x, y, .05, 0, () => { b.flaeche('matt#1
 function mitte(b) {
   b.wandbei(0, -2.6, 0, 2.73, 0, (_, L) => {
     const m = L / 2, tor = gewaende(b, m, .35, 4.3, 5.0, .92, 4, .27, .24, DU, (q, F, z) => { // Türsturz, Bogenfeld mit Figuren, offene Türflügel
-      const w = 2.3, hh = 2.9, sp = F.filter((p) => p[1] > hh); q.flaeche(HE, [[-F[1][0], hh], [F[1][0], hh], ...sp], [], z - .08); q.kasten(DU, -w / 2 - .06, hh - .2, z - .2, w / 2 + .06, hh + .02, z + .04, ''); q.bei(0, hh + .04, z - .02, 0, () => { q.kugel(DU, 0, .62, 0, .13, { seg: 8 }); q.kugel(DU, 0, .3, 0, .24, { sy: 1.3, sz: .5, seg: 8 }); for (const s of [-1, 1]) { q.kugel(DU, s * .5, .42, 0, .1, { seg: 7 }); q.kugel(DU, s * .5, .17, 0, .17, { sy: 1.3, sz: .5, seg: 7 }); q.kugel(DU, s * .82, .25, 0, .08, { seg: 6 }); } q.leiste(DU, kreis(.42, 12).map(([x, y]) => [x, y + .42]), .05, -.05, .03, true); });
+      const w = 2.3, hh = 2.9, sp = F.filter((p) => p[1] > hh); q.flaeche(HE, [[-F[1][0], hh], [F[1][0], hh], ...sp], [], z - .08); q.kasten(DU, -w / 2 - .06, hh - .2, z - .2, w / 2 + .06, hh + .02, z + .04, ''); q.bei(0, hh + .04, z - .02, 0, () => { figur(q, 'matt#7b6f62', 0, .03, -.02, .8, { bart: true }); for (const s of [-1, 1]) figur(q, 'matt#75695d', s * .52, .02, -.02, .56); q.leiste(DU, kreis(.42, 12).map(([x, y]) => [x, y + .42]), .05, -.05, .03, true); });
       q.bei(0, 0, z - .2, 0, () => fluegel(q, w, hh - .2, -1.45)); });
     b.wand(PU, [[0, -2], [L, -2], [L, 30.4], [0, 30.4]], [tor, { x: m, y: 7.05, form: kreis(1.72, 20), tief: .28, s: .82, sy: .82, laib: BR },
       fen(m, 11.5, 2.5, 8.2, { s: .74, bahnen: 3, t: .6, b: .1 }), { x: m, y: 21.6, form: [[-2.1, 0], [2.1, 0], ...Array.from({ length: 13 }, (_q, i) => { const a = .42 + i / 12 * (PI - .84); return [Math.cos(a) * 2.3, 1.05 + Math.sin(a) * 2.5 - 1.02 + .55]; })], tief: .5, s: .96, sy: .97, laib: BR, glas: 'putz#f3eee2', rand: [WS, .2, .035] },
@@ -99,7 +99,7 @@ function schiff(b) {
   const sockel = (p, zu) => b.profil('stein#776c60', p, [[.12, -2], [.12, 1.1], [0, 1.25]], zu);
   b.wandbei(40, -16.05, 7.95, -16.05, 0, (_, L) => { // Nordwand: x = 40 - u
     const X = (u) => 40 - u, st = { stein: BR, rand: 'stein#a3937a', breit: .24, t: .75, s: .82, bahnen: 4, b: .12, k: .95 };
-    const port = gewaende(b, X(21.8), .3, 3.5, 5.0, .82, 3, .24, .2, DU, (q, F, z) => { const h = 3; q.flaeche('putz#e2c998', [[-F[1][0], h], [F[1][0], h], ...F.filter((p) => p[1] > h)], [], z - .06); q.leiste(HE, kreis(.26, 10).map(([x, y]) => [x, y + h + .55]), .1, -.1 + z, z + .02, true); q.kugel(HE, 0, h + .55, z, .12, { sz: .5, seg: 7 }); q.kasten(HE, -F[1][0], h - .16, z - .2, F[1][0], h + .02, z - .02, ''); q.bei(0, 0, z - .15, 0, () => fluegel(q, F[1][0] * 2, h - .16, 0)); });
+    const port = gewaende(b, X(21.8), .3, 3.5, 5.0, .82, 3, .24, .2, DU, (q, F, z) => { const h = 3; q.flaeche('putz#e3d0ac', [[-F[1][0], h], [F[1][0], h], ...F.filter((p) => p[1] > h)], [], z - .06); q.leiste(HE, kreis(.26, 10).map(([x, y]) => [x, y + h + .55]), .1, -.1 + z, z + .02, true); q.kugel(HE, 0, h + .55, z, .12, { sz: .5, seg: 7 }); q.kasten(HE, -F[1][0], h - .16, z - .2, F[1][0], h + .02, z - .02, ''); q.bei(0, 0, z - .15, 0, () => fluegel(q, F[1][0] * 2, h - .16, 0)); });
     b.wand(PU, [[0, -2], [L, -2], [L, 13.1], [0, 13.1]], [port, ...[13.8, 29.7, 36.4].map((u) => fen(X(u), 3.55, 3.5, 7.95, st)), fen(X(21.8), 7.75, 3.3, 3.75, st)]);
     for (const [u, w] of [[10, 1.25], [17.6, 1.15], [26, 1.15], [33.5, 1.15], [39.2, 1.2]]) strebe(b, X(u), w, -2, [[3.3, 1.65], [7.6, 1.5], [11.3, 1.2]], 1.25, { simsY: 3.3 });
     for (const [a, c] of [[33.9, 38.6], [26.6, 32.9], [24.2, 25.4], [18.2, 19.4], [10.6, 17]]) b.profil(DU, [[X(c), 0], [X(a), 0]], plus(3.3), false); b.profil('stein#776c60', [[0, 0], [X(24), 0]], [[.12, -2], [.12, 1.1], [0, 1.25]], false); b.profil('stein#776c60', [[X(19.6), 0], [L, 0]], [[.12, -2], [.12, 1.1], [0, 1.25]], false);
@@ -167,7 +167,11 @@ function kapelle(b) {
 }
 
 /** Bugenhagen-Denkmal: Bronzebüste auf rötlichem Granit */
-function bugenhagen(b) { const G = 'stein#a08278'; b.klotz('stein#8d8477', 0, -1, 0, 2.6, 1.15, 2.6); b.klotz(G, 0, .15, 0, 1.5, .35, 1.5); b.klotz(G, 0, .5, 0, 1.05, 1.5, 1.05); b.klotz(G, 0, 2, 0, 1.25, .16, 1.25, ''); const M = 'schiefer#6f8f7c'; b.kasten(M, -.3, .9, .525, .3, 1.5, .55, 'n'); b.kugel(M, 0, 2.4, 0, .33, { sy: .85, sz: .7, sx: 1.25, seg: 10 }); b.rohr(M, [0, 2.5, 0], [0, 2.82, .02], .11, .1, 8); b.kugel(M, 0, 2.93, .02, .17, { sy: 1.25, seg: 12 }); b.kugel(M, 0, 2.82, .13, .1, { sy: 1.3, seg: 8 }); b.haut(M, (u, v) => { const a = u * 2 * PI; return [Math.cos(a) * .2 * Math.cos(v * 1.2), 3 + .13 * Math.sin(v * 1.5), -Math.sin(a) * .2 * Math.cos(v * 1.2)]; }, 10, 3, true); }
+function bugenhagen(b) { const G = 'matt#8f7a72'; b.klotz('stein#8d8477', 0, -1, 0, 2.6, 1.15, 2.6); b.klotz(G, 0, .15, 0, 1.5, .35, 1.5); b.klotz(G, 0, .5, 0, 1.05, 1.5, 1.05); b.klotz(G, 0, 2, 0, 1.25, .16, 1.25, ''); const M = 'matt#5d7a69', D = 'matt#4c6658'; b.kasten(D, -.3, .9, .525, .3, 1.5, .55, 'n');
+  // Büste: Schaube mit Pelzkragen, Kopf, Barett (Janensch, 1894)
+  b.haut(M, (u, v) => { const a = u * 2 * PI, i = Math.round(v * 5), r = [[.24, .17, 2.16], [.3, .2, 2.24], [.43, .23, 2.42], [.45, .22, 2.58], [.3, .17, 2.72], [.12, .11, 2.78]][i], c = Math.cos(a), s = Math.sin(a); return [r[0] * c, r[2], -r[1] * s]; }, 12, 5, true);
+  for (const s of [-1, 1]) b.schlauch(D, [[s * .13, 2.8, -.06, .06], [s * .17, 2.62, .17, .08], [s * .09, 2.24, .21, .06]], 5, 2); b.rohr(M, [0, 2.7, 0], [0, 2.9, .02], .105, .095, 7); b.kugel(M, 0, 2.99, .03, .155, { sy: 1.25, seg: 9 }); b.kugel(M, 0, 2.97, .19, .035, { sy: 1.6, seg: 5 }); b.kugel(M, 0, 2.87, .1, .085, { seg: 6 });
+  b.dreh(D, [[.165, 3.04], [.2, 3.06], [.235, 3.13], [.2, 3.2], [0, 3.23]], 9, { x: 0, z: .0 }); }
 
 export default {
   id: 'stadtkirche', x: 89.6, z: -19.1, radius: 40,
@@ -177,11 +181,11 @@ export default {
     const M = {
       putz: { m: angestrahlt(mat('plaster', vc), '#ffc98a', fl, OY, 26, .34, .62), flood: .3 }, stein: { m: angestrahlt(mat('sandstone', { ...vc, joint: '#4c443b' }), '#ffc58a', fl, OY, 22, .25, .55), flood: .2 }, ziegel: { m: angestrahlt(mat('brick', { ...vc }), '#ffb87a', fl, OY, 14, .2, .5), flood: .2 },
       dach: mat('rooftile', { ...vc }), schiefer: mat('slate', { ...vc, roughness: .62 }), matt: { m: mat('white', { ...vc, roughness: .62 }) }, gold: { m: new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: .34, metalness: .72, emissive: '#c98a2a', emissiveIntensity: .12 }) },
-      glas: { m: new THREE.MeshStandardMaterial({ color: '#c3ccd2', map: glasT, emissiveMap: glasL, emissive: '#ffb45e', emissiveIntensity: 0, roughness: .16, metalness: .25 }), flood: .5 },
+      glas: { m: new THREE.MeshStandardMaterial({ color: '#b7b2a6', map: glasT, emissiveMap: glasL, emissive: '#ffb45e', emissiveIntensity: 0, roughness: .3, metalness: 0, envMapIntensity: .55 }), flood: .5 },
       gitter: { m: gitter(128, 128, (x) => { x.lineWidth = 6; for (const [a, c] of [[0, 64], [64, 128]]) { x.strokeRect(a + 1, 2, 62, 124); x.beginPath(); x.arc(a + 32, 88, 22, 0, 7); x.stroke(); x.beginPath(); x.moveTo(a + 4, 62); x.quadraticCurveTo(a + 32, 30, a + 60, 62); x.moveTo(a + 32, 4); x.lineTo(a + 32, 62); x.moveTo(a + 8, 8); x.lineTo(a + 32, 40); x.lineTo(a + 56, 8); x.stroke(); } }, '#2a2e31'), fern: false, maxDist: 520 },
     };
-    const K = new THREE.Group(); K.position.set(OX, OY, OZ); K.rotation.y = TH; const b = new Bau({ dach: '#ad5a43', ziegel: '#a5573f', gold: '#e0b04a', glas: '#ffffff' });
-    turm(b, 0, -13.25, 10.43, -2.6, true); turm(b, 0, 2.73, 10.4, 12.65, false); haube(b, 5.24, -8, false); haube(b, 5.13, 7.46, true); mitte(b); schiff(b); chor(b);
+    const K = new THREE.Group(); K.position.set(OX, OY, OZ); K.rotation.y = TH; const b = new Bau({ dach: '#a8533a', ziegel: '#a5573f', gold: '#e0b04a', glas: '#ffffff' });
+    turm(b, 0, -13.25, 10.43, -2.6, true); turm(b, 0, 2.73, 10.4, 12.65, false); haube(b, 5.24, -8, false); haube(b, 5.15, 7.7, true); mitte(b); schiff(b); chor(b);
     // Kapelle, Denkmal und Mahnmal im selben Netz: in den Rahmen der Kirche umgerechnet
     const W = (x, z, ry, fn, y = 0) => { const c = Math.cos(TH), s = Math.sin(TH), a = x - OX, d = z - OZ; b.bei(a * c - d * s, y, a * s + d * c, ry - TH, fn); };
     W(KX, KZ, KT, () => kapelle(b)); W(101.8, -54.6, TH, () => bugenhagen(b), world.height(101.8, -54.6) - OY); mahnmal(b, W, world);
@@ -189,7 +193,7 @@ export default {
     // Uhrzeiger: ein Instanznetz, drei Zifferblätter
     const zg = new Bau(); zg.flaeche('z', [[-.045, -.16], [.045, -.16], [.06, .5], [0, 1], [-.06, .5]]); const zn = zg.t.get('z'), zq = new THREE.BufferGeometry(); zq.setAttribute('position', new THREE.Float32BufferAttribute(zn.p, 3)); zq.setAttribute('normal', new THREE.Float32BufferAttribute(zn.n, 3)); zq.setIndex(zn.i);
     const zeiger = new THREE.InstancedMesh(zq, new THREE.MeshStandardMaterial({ color: '#f0c25a', roughness: .4, metalness: .5, emissive: '#d99a3a', emissiveIntensity: .15 }), 6); zeiger.userData.far = false; zeiger.userData.maxDist = 500; zeiger.castShadow = false; zeiger.receiveShadow = true; zeiger.frustumCulled = false; K.add(zeiger);
-    const orte = [PI, 1.5 * PI, 0].map((a) => new THREE.Matrix4().makeTranslation(5.13 + 4.2 * Math.cos(a), 45.05, 7.46 - 4.2 * Math.sin(a)).multiply(new THREE.Matrix4().makeRotationY(a + PI / 2))), H = new THREE.Matrix4(), R = new THREE.Matrix4(), Sk = new THREE.Matrix4();
+    const orte = [PI, 1.5 * PI, 0].map((a) => new THREE.Matrix4().makeTranslation(5.15 + 4.12 * Math.cos(a), 45.05, 7.7 - 4.12 * Math.sin(a)).multiply(new THREE.Matrix4().makeRotationY(a + PI / 2))), H = new THREE.Matrix4(), R = new THREE.Matrix4(), Sk = new THREE.Matrix4();
     const stelle = (h) => { orte.forEach((o, i) => [[h % 12 / 12, .64, 1.5, .05], [h % 1, .98, 1, .07]].forEach(([t, l, w, z], j) => { H.copy(o).multiply(R.makeRotationZ(-t * 2 * PI)).multiply(Sk.makeScale(w, l, 1)); H.elements[12] += o.elements[8] * z; H.elements[14] += o.elements[10] * z; zeiger.setMatrixAt(i * 2 + j, H); })); zeiger.instanceMatrix.needsUpdate = true; }; stelle(ctx.sky?.hour ?? 10);
     const innen = baueInnen(ctx, { putz: mat('plaster', { ...vc, dry: true, strength: .5 }), TOR_W, TOR_S, NORD, glasL, OX, OY, OZ, TH }); K.add(innen.gruppe);
 
@@ -198,7 +202,7 @@ export default {
     for (const [x0, z0, x1, z1] of [[0, -13.25, 10.43, -2.6], [0, 2.73, 10.4, 12.65]]) k.kasten(x0, z0, x1, z1, -3, T, q);
     k.kasten(4.2, -2.9, 6.4, 3, 39.2, T, q); k.kasten(0, -2.6, 10.4, 2.73, 5.6, 36, { ...hk, top: (u) => 36.1 - Math.abs(u - 5.2) * 1.1 }); // Brücke, Mittelbau
     const g0 = T + .02, g1 = T + 1.18, gl = (p) => k.linie(p, .1, g0, g1, { kind: 'gelaender' }); gl([[4.2, -2.7], [0, -2.7], [0, -13.2], [10.4, -13.2], [10.4, -2.7], [6.4, -2.7]]); gl([[4.2, 2.8], [0, 2.8], [0, 12.6], [10.35, 12.6], [10.35, 2.8], [6.4, 2.8]]); gl([[4.15, -2.75], [4.15, 2.85]]); gl([[6.45, -2.75], [6.45, 2.85]]);
-    for (const [u, v] of [[5.24, -8], [5.13, 7.46]]) { k.poly(kreis(4.45, 8).map(([x, y]) => { const a = PI / 8, c = Math.cos(a), s = Math.sin(a); return [u + x * c - y * s, v + x * s + y * c]; }), T - .5, 48.5, hk); k.kreis(u, v, 2.6, 48.4, 51.2, hk); k.kreis(u, v, 1.8, 51, 58.8, hk); }
+    for (const [u, v] of [[5.24, -8], [5.15, 7.7]]) { k.poly(kreis(4.36, 8).map(([x, y]) => { const a = PI / 8, c = Math.cos(a), s = Math.sin(a); return [u + x * c - y * s, v + x * s + y * c]; }), T - .5, 48.5, hk); k.kreis(u, v, 2.6, 48.4, 51.2, hk); k.kreis(u, v, 1.8, 51, 58.8, hk); }
     const d = 1.1, wand = (u0, v0, u1, v1, y1 = 13.1, y0 = -3) => k.kasten(Math.min(u0, u1), Math.min(v0, v1), Math.max(u0, u1), Math.max(v0, v1), y0, y1, hk);
     wand(7.95, -16.05, 40, -16.05 + d); wand(10.4, 15.55 - d, TOR_S.u - 1.25, 15.55); wand(TOR_S.u + 1.25, 15.55 - d, 40, 15.55); wand(TOR_S.u - 1.25, 15.55 - d, TOR_S.u + 1.25, 15.55, 13.1, 3.85); wand(17, 15.5, TOR_S.u - 1.25, 19.34, 11.5); wand(TOR_S.u + 1.25, 15.5, 26.05, 19.34, 11.5); wand(TOR_S.u - 1.25, 15.5, TOR_S.u + 1.25, 19.34, 11.5, 3.85);
     wand(0, -2.6, .9, TOR_W.v - 1.12, 5.7); wand(0, TOR_W.v + 1.12, .9, 2.73, 5.7); wand(10.4, 12.65, 11.5, 15.5); wand(7.95, -15.9, 11.5, -13.25); wand(40, -16.05, 41.2, -5.6); wand(40, 5.1, 41.2, 15.55); wand(40, -13.2, 58.5, -13.2 + d); wand(40, 12.75 - d, 58.5, 12.75); wand(58.5 - d, -13.2, 58.5, 12.75);
@@ -219,7 +223,10 @@ export default {
       const mm = [118, -5]; interact.add({ x: mm[0], z: mm[1], y: world.height(...mm), r: 3.2, key: 'use', label: { de: 'Stätte der Mahnung' }, action: () => ui.dialog?.({ name: { de: 'Stätte der Mahnung' }, text: { de: 'Diese Bodenplatte liegt hier seit dem 11. November 1988. Sie erinnert an die sechs Millionen ermordeten Jüdinnen und Juden und daran, dass Judenhass auch in der Kirche zu Hause war.\n\nGestaltet hat sie Wieland Schmiedel, der Text stammt von Jürgen Rennert. Daneben steht eine Zeder.' }, options: [{ label: { de: 'Einen Moment stehen bleiben' } }] }) });
       innen.aktionen?.(k);
     }
-    const spots = { westportal: { x: am[0], z: am[1], heading: TH - PI / 2, y: world.height(am[0], am[1]) }, suedportal: ort(k, 21.5, 22.5, TH), bruecke: { x: steh[0][0], z: steh[0][1], heading: TH + PI / 2, y: YO }, nordturm: { x: k.welt(.9, -12.3)[0], z: k.welt(.9, -12.3)[1], heading: TH + PI / 4, y: YO }, suedturm: { x: k.welt(.9, 11.7)[0], z: k.welt(.9, 11.7)[1], heading: TH + 3 * PI / 4, y: YO }, altar: ort(k, 46.5, -.2, TH - PI / 2, OY + .77), taufe: ort(k, 43.6, -1.2, TH - PI / 2, OY + .77), schiff: ort(k, 14, -.2, TH - PI / 2, OY + .45), treppe: { x: steh[1][0], z: steh[1][1], heading: PI / 2, y: YO }, mahnmal: { x: 118, z: -5, heading: 0, y: world.height(118, -5) } };
+    { // Mahnmal, Denkmal und Portale von Stadtmöbeln freihalten
+      const frei = () => { try { for (const [x, z, r] of [[117.6, -5.2, 2.6], [101.8, -54.6, 1.7], [...k.welt(-2.6, .05), 2.2]]) ctx.furniture.clear(x, z, r); } catch (e) { console.warn('[stadtkirche] Möbel', e); } }; if (ctx.furniture?.p) frei(); else ctx.bus?.once?.('ready', () => ctx.furniture?.p && frei());
+    }
+    const spots = { westportal: ort(k, -2.8, .05, TH - PI / 2), suedportal: ort(k, 21.5, 22.5, TH), bruecke: { x: steh[0][0], z: steh[0][1], heading: TH + PI / 2, y: YO }, nordturm: { x: k.welt(.9, -12.3)[0], z: k.welt(.9, -12.3)[1], heading: TH + PI / 4, y: YO }, suedturm: { x: k.welt(.9, 11.7)[0], z: k.welt(.9, 11.7)[1], heading: TH + 3 * PI / 4, y: YO }, altar: ort(k, 46.5, -.2, TH - PI / 2, OY + .77), taufe: ort(k, 43.6, -1.2, TH - PI / 2, OY + .77), schiff: ort(k, 14, -.2, TH - PI / 2, OY + .45), treppe: { x: steh[1][0], z: steh[1][1], heading: PI / 2, y: YO }, mahnmal: { x: 118, z: -5, heading: 0, y: world.height(118, -5) } };
     this.spots = spots; const ein = ctx.landmarks?.byId?.stadtkirche; if (ein) ein.spots = spots; let t = 9;
     return { object3d: g, colliders: [...k.liste, ...p.liste, ...e.liste], spots, innen: (x, z) => { const [u, v] = k.lokal(x, z); return u > .6 && u < 57.4 && v > -15 && v < 14.5 && (u > 10.4 || Math.abs(v) < 2.6); },
       update: (dt, c, abstand) => { const n = nacht.value = c.sky?.night ?? 0; fl.value = n; M.glas.m.emissiveIntensity = n * .85; M.gold.m.emissiveIntensity = .1 + n * .5; zeiger.material.emissiveIntensity = .12 + n * .8; if ((t += dt) > .5) { t = 0; stelle(c.sky?.hour ?? 10); } innen.update(dt, c, n, k); } };

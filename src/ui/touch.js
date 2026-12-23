@@ -1,7 +1,7 @@
 // Bedienung mit den Fingern: Stick links, Umsehen rechts, Knöpfe nach Lage. Erscheint erst, wenn wirklich jemand tippt (oder mit ?touch), verschwindet bei Tastatur und Gamepad.
 // ctx.touch: { on, show(bool), layout() }. Alles läuft über input.virtual(aktion, wert) und input.mouse, andere Systeme merken nichts davon.
 // Spiele mit Maus: Finger auf dem Bild wirken wie die linke Maustaste (mousedown/mousemove/mouseup werden nachgebildet, Zeigerereignisse kommen von selbst).
-// Knöpfe im Minispiel entstehen aus spec.how: „Leertaste", „F", „Shift", „Maus" … werden erkannt. Eigene Knöpfe: spec.touch = [['jump', 'Hüpfen'], …].
+// Knöpfe im Minispiel entstehen aus spec.how: „Leertaste", „F", „Shift", „Maus" … werden erkannt. Eigene Knöpfe: spec.touch = [['jump', 'Hüpfen'], ['KeyJ', 'J'], …]; Tastencodes (KeyJ, Digit1, Space) lösen echte Tastenereignisse aus.
 import './menu.css';
 import { t } from '../core/i18n.js';
 
@@ -16,8 +16,9 @@ const LAGE = {
   boat: [['gas', 'Kraft'], ['rueck', 'Zurück'], ['use', 'Raus'], ['sprint', 'Mehr'], ['horn', 'Tuten']], plane: [['hoch', 'Hoch'], ['runter', 'Runter'], ['gas', 'Gas'], ['rueck', 'Drosseln'], ['use', 'Raus']], heli: [['hoch', 'Hoch'], ['runter', 'Runter'], ['yawL', 'Links'], ['yawR', 'Rechts'], ['use', 'Raus'], ['fire', 'Haken']],
 };
 const TASTE = [[/leertaste/i, 'jump'], [/shift|umschalt/i, 'sprint'], [/(^|[\s/·,])F($|[\s/·,])/, 'use'], [/(^|[\s/·,])E($|[\s/·,])/, 'talk'], [/(^|[\s/·,])Q($|[\s/·,])/, 'yawL'], [/(^|[\s/·,])X($|[\s/·,])/, 'fire'], [/(^|[\s/·,])C($|[\s/·,])/, 'camera'], [/(^|[\s/·,])H($|[\s/·,])/, 'horn'], [/(^|[\s/·,])R($|[\s/·,])/, 'radio'], [/enter/i, 'enter']];
+const CODE = /^(Key|Digit|Arrow|Space|Enter)/, REIHE = { glocken: [] }; // Spiele mit eigener Fingerbedienung (leer) oder mit einer Reihe von Buchstaben
 const KURZ = { jump: 'Los', sprint: 'Tempo', use: 'F', talk: 'E', yawL: 'Q', fire: 'X', camera: 'Blick', horn: 'Hupe', radio: 'R', enter: 'Ok' };
-const wort = (s) => { const w = s.replace(/[„“"].*/, '').split(/[\s,:.;(=]+/).filter((x) => x && !/^(halten|und|dann|am|an|in|der|die|das|im|den|auf|bei|genau|zum|zur)$/i.test(x))[0] ?? ''; return w.length > 11 ? w.slice(0, 10) + '.' : w ? w[0].toUpperCase() + w.slice(1) : ''; };
+const wort = (s) => { const w = s.replace(/[„“"].*/, '').split(/[\s,:.;(=]+/).filter((x) => x && !/^(halten|und|dann|am|an|in|der|die|das|im|den|auf|bei|genau|zum|zur|mit|von|um|statt|beim|voller?|volle|geht|lädt|hoher|kurz|nur|mal|noch|es|sie|du|dich)$/i.test(x))[0] ?? ''; return w.length > 11 ? w.slice(0, 10) + '.' : w ? w[0].toUpperCase() + w.slice(1) : ''; };
 
 export default {
   id: 'touch', on: false,
@@ -32,7 +33,7 @@ export default {
     const { ui } = ctx, alt = ui?.prompt; if (alt) ui.prompt = (id, text, o) => { if (text) this.hinw.set(id, { key: o?.key ?? 'use', text: t(o?.label ?? text).replace(/^\[[^\]]*\]\s*/, '') }); else this.hinw.delete(id); return alt.call(ui, id, text, o); };
     addEventListener('resize', () => this.layout()); this.layout(); this.kannMaus = false; this.input = input; if (Q.has('touch') || matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0) this.show(true);
   },
-  show(v) { this.on = !!v; document.documentElement.classList.toggle('em-finger', this.on); this.ctx.canvas.style.touchAction = this.on ? 'none' : ''; if (!v) { this._alles(); this.root.hidden = true; } this.sig = null; },
+  show(v) { this.on = !!v; if (v && this.ctx.input.lastDevice === 'gamepad') this.ctx.input.lastDevice = 'keyboard'; document.documentElement.classList.toggle('em-finger', this.on); this.ctx.canvas.style.touchAction = this.on ? 'none' : ''; if (!v) { this._alles(); this.root.hidden = true; } this.sig = null; },
   layout() { const w = innerWidth, h = innerHeight; this.z = clamp(Math.min(w, h) / 390, .82, 1.7); document.documentElement.style.setProperty('--et-z', this.z.toFixed(3)); if (this.on && h > w && !this.quer) { this.quer = true; this.ctx.bus.once('play', () => setTimeout(() => this.on && innerHeight > innerWidth && this.ctx.ui?.toast?.('Quer halten hilft. Dann passt mehr Stadt drauf.'), 4000)); } },
   /** Ruhelage des Sticks in Bildpunkten */
   _mitte() { return [96 * this.z, innerHeight - 96 * this.z]; },
@@ -44,8 +45,9 @@ export default {
     if (this.maus) { this.finger.set(e.pointerId, { art: 'maus' }); this._maus('mousemove', e); this._maus('mousedown', e); } else this.finger.set(e.pointerId, { art: 'blick', x, y });
   },
   _zieh(e) { const f = this.finger.get(e.pointerId); if (!f) return; if (f.art === 'stick') this._stick(e); else if (f.art === 'maus') this._maus('mousemove', e); else if (f.art === 'blick') { const m = this.ctx.input.mouse; m.dx += (e.clientX - f.x) * 1.7; m.dy += (e.clientY - f.y) * 1.5; f.x = e.clientX; f.y = e.clientY; } },
-  _auf(e) { const f = this.finger.get(e.pointerId); if (!f) return; this.finger.delete(e.pointerId); if (f.art === 'stick') this._stickAus(); else if (f.art === 'maus') this._maus('mouseup', e); else if (f.art === 'knopf') { f.el.classList.remove('an'); for (const a of f.akt) this.aus.push([a, this.ctx.time.frame + 2]); } },
-  _alles() { for (const f of this.finger.values()) if (f.art === 'knopf') { f.el.classList.remove('an'); for (const a of f.akt) this.ctx.input.virtual(a, 0); } this.finger.clear(); this._stickAus(); },
+  _auf(e) { const f = this.finger.get(e.pointerId); if (!f) return; this.finger.delete(e.pointerId); if (f.art === 'stick') this._stickAus(); else if (f.art === 'maus') this._maus('mouseup', e); else if (f.art === 'knopf') { f.el.classList.remove('an'); this._hoch(f); for (const a of f.akt) this.aus.push([a, this.ctx.time.frame + 2]); } },
+  _alles() { for (const f of this.finger.values()) if (f.art === 'knopf') { f.el.classList.remove('an'); this._hoch(f); for (const a of f.akt) this.ctx.input.virtual(a, 0); } this.finger.clear(); this._stickAus(); },
+  _hoch(f) { if (f.code) dispatchEvent(new KeyboardEvent('keyup', { code: f.code, key: f.code.replace(/^(Key|Digit)/, '').toLowerCase(), bubbles: true })); },
   /** Mausereignis nachbilden */
   _maus(art, e) { const ziel = art === 'mousedown' ? this.ctx.canvas : window; const x = e.clientX, y = e.clientY, m = this.ctx.input.mouse, a = this.mx ?? x, b = this.my ?? y; this.mx = x; this.my = y; ziel.dispatchEvent(new MouseEvent(art, { clientX: x, clientY: y, button: 0, buttons: art === 'mouseup' ? 0 : 1, movementX: art === 'mousemove' ? x - a : 0, movementY: art === 'mousemove' ? y - b : 0, bubbles: true, cancelable: true, view: window })); m.x = x; m.y = y; },
   _stick(e) {
@@ -60,25 +62,26 @@ export default {
   _knopf(e) {
     const b = e.target.closest('[data-t]'); if (!b) return; e.preventDefault(); this.ctx.audio?.resume?.(); const a = b.dataset.t, { ctx } = this; navigator.vibrate?.(8);
     if (a === 'pause') { ctx.menu?.pause?.(); return; } if (a === 'karte') { ctx.map?.open?.(); return; } if (a === 'handy') { ctx.ui?.phone?.open?.(); return; }
-    const akt = DOPPEL[a] ?? [a]; b.classList.add('an'); this.aus = this.aus.filter(([x]) => !akt.includes(x)); for (const x of akt) ctx.input.virtual(x, 1); this.finger.set(e.pointerId, { art: 'knopf', akt, el: b });
+    const akt = CODE.test(a) ? [] : DOPPEL[a] ?? [a], code = akt.length ? null : a; if (code) dispatchEvent(new KeyboardEvent('keydown', { code, key: code.replace(/^(Key|Digit)/, '').toLowerCase(), bubbles: true })); b.classList.add('an'); this.aus = this.aus.filter(([x]) => !akt.includes(x)); for (const x of akt) ctx.input.virtual(x, 1); this.finger.set(e.pointerId, { art: 'knopf', akt, code, el: b });
   },
   /** welche Knöpfe jetzt sinnvoll sind */
   _wahl() {
     const { player: p, minigames, vehicles } = this.ctx, g = minigames?.active, v = p?.vehicle, art = v ? v.type === 'ballon' ? 'heli' : LAGE[v.kind] ? v.kind : 'car' : LAGE[p?.mode] ? p.mode : 'foot'; let l = [], maus = false, stick = true;
     if (g) {
-      const how = g.spec.how ?? [], alle = how.map((h) => t(h.keys)).join(' '); maus = /maus|klick|antippen|ziehen|wischen/i.test(alle); stick = !!v || /wasd|w ?a ?s ?d|\bw\b|\ba\b|\bd\b|stick|pfeil|[←→↑↓]/i.test(alle); if (g.spec.touch) l = g.spec.touch.map((x) => [...x]);
-      else for (const h of how) { const k = t(h.keys), tr = TASTE.filter(([re]) => re.test(k)); for (const [, a] of tr) if (!l.some((x) => x[0] === a)) l.push([a, tr.length > 1 ? KURZ[a] : wort(t(h)) || KURZ[a]]); }
+      const how = g.spec.how ?? [], alle = how.map((h) => t(h.keys)).join(' '); maus = /maus|klick|antippen|ziehen|wischen/i.test(alle); stick = !!v || /wasd|w ?a ?s ?d|\bw\b|\ba\b|\bd\b|stick|pfeil|[←→↑↓]/i.test(alle); if (g.spec.touch?.map) l = g.spec.touch.map((x) => [...x]); else if (REIHE[g.spec.id]) { l = REIHE[g.spec.id].map((k) => ['Key' + k, k]); stick = false; }
+      else for (const h of how) { const k = t(h.keys), tr = TASTE.filter(([re]) => re.test(k)); for (const [, a] of tr) if (!l.some((x) => x[0] === a)) l.push([a, tr.length > 1 ? KURZ[a] : wort(t(h)) || KURZ[a]]); for (const m of k.matchAll(/(?<![\wäöü])([BG-PRTUVYZ])(?![\wäöü])/g)) if (!TASTE.some(([re]) => re.test(m[1]))) l.push(['Key' + m[1], wort(t(h)) || m[1]]); }
       if (v) for (const x of LAGE[art] ?? []) if (['gas', 'rueck', 'hoch', 'runter'].includes(x[0])) l.unshift(x);
     } else l = [...LAGE[art]];
     if (!g && v?.type === 'ballon') l = [['hoch', 'Brenner'], ['runter', 'Ventil'], ['use', 'Raus']];
-    return { l: l.slice(0, PLATZ.length), maus, stick, stickArt: v ? ['heli'].includes(art) ? 'voll' : 'lenk' : g ? 'zahl' : 'fuss' };
+    return { l: l.slice(0, PLATZ.length), reihe: !!(g && !g.spec.touch && REIHE[g.spec.id]), maus, stick, stickArt: v ? ['heli'].includes(art) ? 'voll' : 'lenk' : g ? 'zahl' : 'fuss' };
   },
   frame() {
     const { ctx } = this, I = ctx.input; if (this.aus.length) this.aus = this.aus.filter(([a, n]) => { if (ctx.time.frame < n) return true; if (![...this.finger.values()].some((f) => f.akt?.includes(a))) I.virtual(a, 0); return false; }); if (!this.on) return; if (I.lastDevice === 'gamepad') return this.show(false);
     const zu = !ctx.playing || ctx.menu?.open || ctx.map?.isOpen || ctx.ui?.isOpen?.() || !!document.querySelector('.mg-card'); if (zu !== this.root.hidden) { this.root.hidden = zu; if (zu) this._alles(); } if (zu) return;
     const w = this._wahl(), g = ctx.minigames?.active, rufe = g ? [] : [...new Map([...this.hinw.values()].map((h) => [h.key, h])).values()].slice(0, 2), sig = JSON.stringify([w, rufe, !!g]); if (sig === this.sig) return; if ([...this.finger.values()].some((f) => f.art === 'knopf')) return; if (this.stickArt !== w.stickArt) this._stickAus();
     this.sig = sig; this.maus = w.maus; this.ohneStick = !w.stick; this.stickArt = w.stickArt; this.stickEl.hidden = !w.stick; this.root.classList.toggle('spiel', !!g);
-    this.kn.innerHTML = w.l.map(([a, s], i) => `<button data-t="${a}" style="right:${PLATZ[i][0]}px;bottom:${PLATZ[i][1]}px;width:${PLATZ[i][2]}px;height:${PLATZ[i][2]}px" class="${i ? '' : 'gross'}">${s}</button>`).join('');
+    const P = (i) => w.reihe ? [16 + (w.l.length - 1 - i) * 80, 22, 72] : PLATZ[i];
+    this.kn.innerHTML = w.l.map(([a, s], i) => `<button data-t="${a}" style="right:${P(i)[0]}px;bottom:${P(i)[1]}px;width:${P(i)[2]}px;height:${P(i)[2]}px" class="${i || w.reihe ? '' : 'gross'}">${s}</button>`).join('');
     this.ruf.innerHTML = rufe.map((h) => `<button data-t="${h.key}"></button>`).join(''); this.ruf.querySelectorAll('button').forEach((b, i) => { b.textContent = rufe[i].text; });
   },
 };

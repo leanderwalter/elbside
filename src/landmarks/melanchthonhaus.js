@@ -64,7 +64,7 @@ export default {
     for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const [x, z] = S1(-1.5 + i * 3.1, 7.2 + j * 3.2); b.fest({ type: 'box', x, z, w: 2.4, d: 2.2, rot: Math.atan2(-S.dz, S.dx), y0: 0, y1: y(x, z) + .3, walkable: true, kind: 'garden' }); }
     { const [x, z] = S1(8.4, 4), h = y(x, z), r = Math.atan2(-S.dz, S.dx); b.dreh('stein', x, h - .3, z, [[.34, 0], [.3, .35], [.22, .5], [.28, .95]], 10, '#a79c88'); b.box('stein', x, h + .66, z, 2.1, .14, 1.05, '#b8ad98', r, ''); b.fest({ type: 'box', x, z, w: 2.1, d: 1.05, rot: r, y0: h - 1, y1: h + .8, walkable: true }); for (const s of [-1, 1]) { const q = S1(8.4, 4 + s * 1.15); b.box('stein', q[0], y(...q) - .3, q[1], 1.8, .72, .36, '#a79c88', r); b.fest({ type: 'box', x: q[0], z: q[1], w: 1.8, d: .36, rot: r, y0: 0, y1: y(...q) + .42, walkable: true }); } }
     b.efeu(W, 16.6, W.l - .1, G - .3, G + 9, '#46632f', .5, 5);
-    b.fluter(N, .1, N.l - .1, G + .2, 24.6, .3, '#ffc98a', .42);
+    b.fluter(N, .1, N.l - .1, G + .2, 26, .3, '#ffc98a', .17);
     return b.fertig(this.x, this.z);
   },
 };

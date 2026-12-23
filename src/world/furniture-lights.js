@@ -52,17 +52,18 @@ export class Lichter {
 
 /** Bachrinne: ein Band in Straßenhöhe, das im Fragment in die Tiefe schaut (Steinwände .5 m, darunter fließendes Wasser). aFl = (Meter längs, Meter quer zur Mitte), aRi = Fließrichtung (x,z) */
 export function bachwasser(uZeit, breite) {
-  const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .2, metalness: 0 }); m.customProgramCacheKey = () => 'bachwasser2';
+  const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .2, metalness: 0 }); m.customProgramCacheKey = () => 'bachwasser3';
   m.onBeforeCompile = (s) => { s.uniforms.uZeit = uZeit; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aFl, aRi; varying vec2 vFl, vRi; varying vec3 vWo;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFl = aFl; vRi = aRi; vWo = (modelMatrix * vec4(position, 1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec2 vFl, vRi; varying vec3 vWo; uniform float uZeit; const float HB = ${(breite / 2).toFixed(3)}, TIEF = .5; float bh(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); } float bn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(bh(i), bh(i + vec2(1., 0.)), f.x), mix(bh(i + vec2(0., 1.)), bh(i + 1.), f.x), f.y); }
       float bw(vec2 p) { return bn(vec2(p.x * 1.6 - uZeit * 1.1, p.y * 3.)) * .6 + bn(vec2(p.x * 4.4 - uZeit * 2.1, p.y * 6. + uZeit * .2)) * .4; }`)
       .replace('#include <map_fragment>', `
-      vec2 bT = normalize(vRi), bQ = vec2(-bT.y, bT.x); vec3 bR = normalize(vWo - cameraPosition), bN = vec3(0., 1., 0.); float bA = dot(bR.xz, bT), bC = dot(bR.xz, bQ), bD = max(-bR.y, .015), bt = TIEF / bD, bv = vFl.y + bC * bt, bRau = .16; vec2 bp;
-      if (abs(bv) < HB) { bp = vec2(vFl.x + bA * bt, bv); float st = bn(bp * 5.), kies = bn(bp * 13.), rand = smoothstep(HB, HB - .22, abs(bv)), w = bw(bp); diffuseColor.rgb = mix(vec3(.028, .034, .024), vec3(.115, .115, .075), st * .7 + kies * .3) * mix(.4, 1., rand); diffuseColor.rgb += vec3(.2, .23, .2) * smoothstep(.72, .86, w) * .5 * rand;
+      vec2 bT = normalize(vRi), bQ = vec2(-bT.y, bT.x); vec3 bR = normalize(vWo - cameraPosition), bN = vec3(0., 1., 0.); float bA = dot(bR.xz, bT), bC = dot(bR.xz, bQ), bD = max(-bR.y, .015), bt = TIEF / bD, bv = vFl.y + bC * bt, bRau = .16, bSp = .42; vec2 bp;
+      if (abs(bv) < HB) { bp = vec2(vFl.x + bA * bt, bv); float st = bn(bp * 5.), kies = bn(bp * 13.), rand = smoothstep(HB, HB - .22, abs(bv)), w = bw(bp); diffuseColor.rgb = mix(vec3(.085, .082, .045), vec3(.27, .235, .145), st * .6 + kies * .4) * mix(.45, 1., rand); diffuseColor.rgb += vec3(.2, .23, .2) * smoothstep(.72, .86, w) * .5 * rand;
         float e = .05, b1 = bw(bp + vec2(e, 0.)), b2 = bw(bp + vec2(0., e)); vec2 g = (vec2(w - b1, w - b2)) * .9; bN = normalize(vec3(bT.x * g.x + bQ.x * g.y, 1., bT.y * g.x + bQ.y * g.y)); }
-      else { float se = sign(bC), tt = (se * HB - vFl.y) / bC, y = tt * bD; bp = vec2(vFl.x + bA * tt, y); vec2 q = vec2(bp.x * 1.7 + floor(y / .17) * .5, y / .17), f = abs(fract(q) - .5); float fuge = smoothstep(.5, .4, f.y) * smoothstep(.5, .47, f.x); vec3 stein = mix(vec3(.3, .27, .2), vec3(.4, .36, .28), bh(floor(q))) * (.75 + .4 * bn(bp * 9.)) * mix(.45, 1., fuge); stein = mix(stein, vec3(.075, .1, .04), smoothstep(.22, .5, y + (bn(bp * 6.) - .5) * .2) * .8); diffuseColor.rgb = stein * mix(1., .4, y / TIEF); bN = normalize(vec3(-bQ.x * se, .55, -bQ.y * se)); bRau = .9; }`)
+      else { float se = sign(bC), tt = (se * HB - vFl.y) / bC, y = tt * bD; bp = vec2(vFl.x + bA * tt, y); vec2 q = vec2(bp.x * 1.7 + floor(y / .17) * .5, y / .17), f = abs(fract(q) - .5); float fuge = smoothstep(.5, .4, f.y) * smoothstep(.5, .47, f.x); vec3 stein = mix(vec3(.3, .27, .2), vec3(.4, .36, .28), bh(floor(q))) * (.75 + .4 * bn(bp * 9.)) * mix(.45, 1., fuge); stein = mix(stein, vec3(.075, .1, .04), smoothstep(.22, .5, y + (bn(bp * 6.) - .5) * .2) * .8); diffuseColor.rgb = stein * mix(1., .4, y / TIEF); bN = normalize(vec3(-bQ.x * se, .55, -bQ.y * se)); bRau = .9; bSp = 1.; }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = bRau;')
-      .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(bN, 0.)).xyz);'); };
+      .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(bN, 0.)).xyz);')
+      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nradiance = mix(vec3(dot(radiance, vec3(.3, .55, .15))), radiance, .5) * bSp;'); }; // Himmel nur gedämpft: ein flacher Bach ist braungrün, nicht tintenblau
   return m;
 }

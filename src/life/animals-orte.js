@@ -34,7 +34,7 @@ const viel = (U, n) => max(1, Math.round(n * [.6, 1, 1.15][U.ctx.quality]));
 
 // ---------------------------------------------------------------- Gruppen bauen
 const BAU = {
-  tauben(U, o) { const g = new Gruppe(U, 'schwarm', o.x, o.z, o); for (let i = 0; i < viel(U, o.n); i++) { const p = g.frei(); g.neu('taube', ...p, { scale: zuf(.92, 1.08), farbe: random() < .72 ? floor(random() * 2) : random() * 5 }); } return g; },
+  tauben(U, o) { const g = new Gruppe(U, 'schwarm', o.x, o.z, o); lichtung(U, g, o); let uhr = 5; g.tick = (dt) => { if ((uhr -= dt) < 0 && !(g.flug?.t > 0)) { uhr = 25; lichtung(U, g, o); } }; for (let i = 0; i < viel(U, o.n); i++) { const p = g.frei(); g.neu('taube', ...p, { scale: zuf(.92, 1.08), farbe: random() < .72 ? floor(random() * 2) : random() * 5 }); } return g; },
   spatzen(U, o) { const g = BAU.tauben(U, { ...o, n: 0 }); g.l.length = 0; g.hoch = null; for (let i = 0; i < viel(U, o.n); i++) g.neu('spatz', ...g.frei(), { scale: zuf(.9, 1.1), wendig: 4 }); return g; },
   enten(U, o) { const w = wasserpunkte(U, o.x, o.z, o.r, 26, 2); if (!w) return null; const g = new Gruppe(U, 'wasser', o.x, o.z, o); g.pts = w.pts; g.wy = w.y; const rein = (id, opt) => { const p = wahl(w.pts), q = g.neu(id, p[0], p[1], { y: w.y - .1, ...opt }); q.t.lage = 'wasser'; q.t.y = w.y - q.t.art.mass.tief * q.t.s; return q; }; for (let i = 0; i < viel(U, o.n); i++) rein(o.kueken || i % 2 ? 'entin' : 'ente', { scale: zuf(.94, 1.05) }); if (o.kueken) { g.kueken = true; let v = g.l[0]; for (let i = 0; i < o.kueken; i++) { const k = g.neu('entin', v.t.x, v.t.zz + .4, { y: w.y - .05, scale: .42, fell: ['#f1cf5a', '#6b5230', 1, 16] }); k.t.lage = 'wasser'; k.folgt = v; k.abst = i ? .26 : .5; v = k; } } return g; },
   schwaene(U, o) { const w = wasserpunkte(U, o.x, o.z, o.r, 18, 3); if (!w) return null; const g = new Gruppe(U, 'wasser', o.x, o.z, o); g.pts = w.pts; g.wy = w.y; g.grimm = o.grimm ?? random() < .5; for (let i = 0; i < o.n; i++) { const p = w.pts[i % w.pts.length], q = g.neu('schwan', p[0], p[1], { y: w.y, scale: zuf(.94, 1.04) }); q.t.lage = 'wasser'; q.t.y = w.y - q.t.art.mass.tief * q.t.s; } return g; },
@@ -55,6 +55,8 @@ const BAU = {
   },
 };
 function lauf(w, z, v) { const k = w.g.koppel, c = cos(k.rot), s = sin(k.rot), dx = w.t.x - k.x, dz = w.t.zz - k.z; w.zust = 'runde'; w.u = z; w.tempo = v; w.wa = atan2((dx * s + dz * c) / k.d, (dx * c - dz * s) / k.w) + .4; w.t.spiel('idle'); }
+/** Schwarm auf die freieste Stelle im Umkreis von 20 m setzen: zwischen Marktständen sieht man keine Tauben auffliegen. Läuft auch später noch einmal, weil Stände nach den Häusern geladen werden. */
+function lichtung(U, g, o) { const S = U.world; let b = -9; for (let i = 0; i < 26; i++) { const d = Math.sqrt(i) * 4, a = i * 2.4, x = o.x + cos(a) * d, z = o.z + sin(a) * d; if (U.wasser(x, z)) continue; const y = S.height(x, z) + .1; let n = S.collideCircle(x, z, 1.6, y, 1, .3).hit ? -2 : 1; for (let k = 0; k < 6; k++) if (!S.collideCircle(x + cos(k * PI / 3) * o.r * .75, z + sin(k * PI / 3) * o.r * .75, 1.3, y, 1, .3).hit) n++; n -= d / 14; if (n > b) { b = n; g.x = x; g.z = z; } } }
 export function baue(U, o) { const g = BAU[o.typ]?.(U, o); if (g) { g.typ = o.typ; g.id = o.id; } return g; }
 
 // ---------------------------------------------------------------- Lebensräume je Zelle

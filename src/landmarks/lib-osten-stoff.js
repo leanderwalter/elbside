@@ -58,14 +58,19 @@ export function stoffe() {
 /** Nachtwert auf alle geteilten Leuchtstoffe geben (mehrfacher Aufruf schadet nicht) */
 export function nachtLicht(n) { if (!S || S.n === n) return; S.n = n; LICHT.value = lerp(.12, .62, n); S.lampe.emissiveIntensity = lerp(.06, 3.4, n * n); S.holz.emissiveIntensity = .42 * n; S.unten.emissiveIntensity = .3 * n; TEPPICH.opacity = .5 * n; TEPPICH.visible = n > .04; S.schild.emissiveIntensity = lerp(.16, 1.05, n); }
 
-/** Lichtflecken am Boden (nur nachts): Felder [x0, z0, x1, z1, y, Rand] im Rahmen der Gruppe, weich auslaufend */
+/** Lichtflecken am Boden (nur nachts): Felder [x0, z0, x1, z1, y, Rand] im Rahmen der Gruppe, weich auslaufend; waende = angestrahlte Wände [ax, az, bx, bz, y0, y1, [r, g, b], Stärke bei a, Stärke bei b], a links von außen gesehen */
 const TEPPICH = new THREE.MeshBasicMaterial({ color: '#ffd59a', vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); TEPPICH.name = 'licht'; TEPPICH.visible = false;
-export function lichtflecken(felder) {
+export function lichtflecken(felder, waende = [], maxDist = 380) {
   const p = [], c = [], I = []; for (const [x0, z0, x1, z1, y, r = 2] of felder) { const X = [x0, x0 + r * .5, x0 + r, x1 - r, x1 - r * .5, x1], Z = [z0, z0 + r * .5, z0 + r, z1 - r, z1 - r * .5, z1], H = [0, .32, .75, .75, .32, 0], n = p.length / 3, Y = typeof y === 'function' ? y : () => y; for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) { p.push(X[i], Y(X[i], Z[j]), Z[j]); const k = H[i] * H[j]; c.push(k, k, k); if (i && j) { const a = n + (j - 1) * 6 + i - 1; I.push(a, a + 6, a + 1, a + 1, a + 6, a + 7); } } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(I); g.computeVertexNormals(); const m = new THREE.Mesh(g, TEPPICH); m.name = 'licht'; m.userData.noShadow = true; m.userData.far = false; m.userData.maxDist = 380; m.renderOrder = 2; return m;
+  for (const [ax, az, bx, bz, y0, y1, f, ka = 1, kb = ka] of waende) { const n = p.length / 3, H = [[0, .75], [.1, 1], [.28, .72], [.52, .36], [.78, .12], [1, 0]]; H.forEach(([h, s], j) => { const y = y0 + (y1 - y0) * h; p.push(ax, y, az, bx, y, bz); for (const k of [ka, kb]) c.push(f[0] * s * k, f[1] * s * k, f[2] * s * k); if (j) { const a = n + j * 2 - 2; I.push(a, a + 1, a + 3, a, a + 3, a + 2); } }); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(I); g.computeVertexNormals(); const m = new THREE.Mesh(g, TEPPICH); m.name = 'licht'; m.userData.noShadow = true; m.userData.far = false; m.userData.maxDist = maxDist; m.renderOrder = 2; return m;
 }
-/** Bäume: echte aus der Vegetation, sonst (Test ohne Vegetation) Ersatz über fn. liste: [{x, z, h, kind, y?}] in der Welt */
-export function pflanze(ctx, liste, ersatz) { const v = ctx.vegetation; if (v?.plant && v.T) { try { v.plant(liste); return true; } catch (e) { console.warn('[osten] Bäume', e); } } ersatz?.(); return false; }
+/** Vegetation nutzen, sobald sie da ist (Wahrzeichen können vor ihr gebaut werden); ohne Vegetation (Test) sofort sonst() */
+function gruenDa(ctx, fn, sonst, k = 0) { const v = ctx.vegetation; if (v?.plant && v.T) { try { fn(v); } catch (e) { console.warn('[osten] Vegetation', e); } return true; } if (ctx.renderer && !ctx.booted && k < 120) { setTimeout(() => gruenDa(ctx, fn, null, k + 1), 500); return true; } sonst?.(); return false; }
+/** Bäume: echte aus der Vegetation, sonst Ersatz über fn. liste: [{x, z, h, kind, y?}] in der Welt */
+export const pflanze = (ctx, liste, ersatz) => gruenDa(ctx, (v) => v.plant(liste), ersatz);
+/** Bäume und Gras im Kreis entfernen */
+export const raeume = (ctx, x, z, r) => gruenDa(ctx, (v) => v.clear(x, z, r));
 
 let felder = {};
 const BLAU = '#14246b', WEISS = '#f6f6f2', ROT = '#c8202c';

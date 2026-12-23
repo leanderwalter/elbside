@@ -1,13 +1,15 @@
 // Ausfahrt: die sieben Strecken. Orte in Metern (x = Ost, z = Süd), Tatsachen aus docs/recherche (fakten.json, aussenviertel.md, lutherhaus-ost.md, altstadt-ost.md).
 //
 // punkte     handverlesene Wegpunkte, dazwischen rechnet ausfahrt-strecke.js auf echten Straßen. preis {Klasse: Faktor}, fuss: Fußwege erlaubt, meide: Punkte, um die die Linie einen Bogen macht
+// eng        [x, z, r] schmale Stelle: Linie genau auf der Wegmitte
+// weit       [x, z, r, b] freie Fläche: Linie darf b Meter von der Wegmitte abweichen
 // abschnitte [Name, [x, z] Ende]  der letzte endet im Ziel
-// funk       [[x, z], Text, (n)]  Käthe spricht, sobald man kurz davor ist; n = beim n-ten Vorbeikommen (1 = erstes Mal). {L}/{l} wird zu Links/Rechts, je nachdem, wo der Ort liegt
+// funk       [[x, z], Text, (n), ([x, z] worum es geht)]  Käthe spricht, sobald man kurz davor ist; n = beim n-ten Vorbeikommen (1 = erstes Mal). {L}/{l} wird zu Links/Rechts, je nachdem, wo der Ort liegt
 // foto       {bei: [x, z], n, ziel: [x, y über Boden, z]}  dort knipst jemand die Postkarte
 // konvoi     [{name, farbe, bei: [x, z] | s, platz: Meter vor (+) oder hinter (-) dir, gruss}]
 export const STRECKEN = [
   {
-    id: 'altstadt', name: 'Altstadtrunde', kurz: 'Vom Markt zur Schlosskirche, zur Luthereiche und zurück. Kopfsteinpflaster ist inklusive.', farbe: '#c8553d', stunde: 9.6, wetter: 'clear',
+    id: 'altstadt', name: 'Altstadtrunde', kurz: 'Vom Markt zur Schlosskirche, zur Luthereiche und zurück. Kopfsteinpflaster ist inklusive.', farbe: '#c8553d', stunde: 9.6, wetter: 'clear', meide: [[-204.8, -32.5], [-157.1, -38.1], [429.5, 141.0], [622.5, 194.5], [624.5, 194.4], [106.5, 46.9, 2.3], [104.6, 46.5, 2.3], [88.9, 43.3, 2.3], [86, 42.7, 2.3]],
     punkte: [[10, 24], [-120, 8], [-280, 2], [-370, -15], [-200, -30], [-50, -52], [100, -70], [235, -92], [420, 120], [600, 190], [812, 284], [560, 185], [300, 95], [140, 45], [20, 24]],
     abschnitte: [['Schlossstraße', [-366, -18]], ['Stadtbach', [330, -80]], ['Luthereiche', [812, 290]], ['Heimweg', null]],
     funk: [
@@ -30,14 +32,14 @@ export const STRECKEN = [
   },
   {
     id: 'wall', name: 'Wallanlagen', kurz: 'Der grüne Ring um die Altstadt: Luthergarten, Bunkerberg, Schwanenteich. Schmale Wege, viel Schatten.', farbe: '#5f8f4a', stunde: 17.8, wetter: 'clear',
-    fuss: true, preis: { 9: 1.1, 8: 1.1, 3: 1.5, 7: 1.1, 2: 2 }, meide: [[-470.8, -142]],
-    punkte: [[-400, 146], [-243, 150], [-205, 163], [-110, 162], [20, 132], [190, 185], [330, 222], [440, 350], [480, 405], [600, 384], [700, 350], [838, 275], [790, 75], [755, 35], [650, 38], [560, -25], [455, -75], [385, -135], [320, -243], [262, -250], [200, -342], [156, -407], [112, -360], [-40, -302], [-165, -250], [-235, -215], [-310, -165], [-390, -142], [-480, -140], [-508, -110], [-505, -62], [-462, -52]],
-    abschnitte: [['Luthergarten', [-80, 125]], ['Stadtgraben', [838, 275]], ['Unter den Bäumen', [385, -135]], ['Schwanenteich und Nordwall', null]],
+    fuss: true, preis: { 9: 1.1, 8: 1.1, 3: 1.5, 7: 1.1, 2: 2 }, meide: [[-246.7, 150.4], [-244.8, 150.5], [-234.9, 151.9], [-232.9, 152.5], [820.2, 258.8, 2.2], [820.2, 254.6, 3]], eng: [[455, 322, 9], [416, 408, 9], [483, 412, 8]],
+    punkte: [[-302, 149], [-243, 150], [-205, 163], [-110, 162], [20, 132], [190, 185], [330, 222], [440, 350], [480, 405], [600, 384], [700, 350], [804, 310, { c: [3] }], [825, 270, { c: [2] }], [827, 172, { c: [2] }], [790, 75], [755, 35], [650, 38], [560, -25], [455, -75], [385, -135], [320, -243], [262, -250], [200, -342], [156, -407], [112, -360], [-40, -302], [-165, -250], [-235, -215], [-310, -165], [-388, -142]],
+    abschnitte: [['Luthergarten', [-80, 125]], ['Stadtgraben', [806, 302]], ['Unter den Bäumen', [385, -135]], ['Schwanenteich', null]],
     funk: [
-      [[-385, 146], 'Käthe hier. Heute im Grünen. Eigentlich gehört der Weg den Spaziergängern. Also schön weich fahren und nett gucken.'],
+      [[-296, 148], 'Käthe hier. Heute im Grünen. Eigentlich gehört der Weg den Spaziergängern. Also schön weich fahren und nett gucken.'],
       [[-243, 168], 'Der Luthergarten. 500 Bäume, gestiftet von Kirchen aus aller Welt. Über der Mitte schwebt ein Kreuz aus Stahl.'],
       [[-76, 128], 'Hier in der Elbstraße hängt eine Kugel an der Wand. So hoch stand die Elbe im März 1432. Fast bis zum Markt.'],
-      [[134, 178], '{L} das Stadion. Die Bahn hat 400 Meter. Du fährst heute neun Runden, nur geradeaus.'],
+      [[134, 178], '{L} das Stadion. Die Bahn hat 400 Meter. Du fährst heute acht Runden, nur geradeaus.'],
       [[330, 222], 'Ringsum war früher Festung, mit Graben. Ab 1873 kam alles weg und es wurde grün. Bester Abriss der Stadtgeschichte.'],
       [[614, 330], '{L} guckt das Lutherhaus von hinten raus. Katharina führte Haus, Vieh und Brauerei. Luther nannte sie Herrin. Klug von ihm.'],
       [[767, 293], 'Der Hügel {l} ist ein gesprengter Bunker mit Erde drauf. Oben zwei Stege, die sich nie treffen. Wie meine Nachbarn.'],
@@ -46,13 +48,13 @@ export const STRECKEN = [
       [[210, -325], 'Der Schwanenteich. Wenn einer zischt, ist das Martin. Nicht grüßen, nicht füttern, weiterfahren.'],
       [[33, -330], 'Hinterm Kreisel steht die Exerzierhalle. Früher im Gleichschritt, heute mit Kapelle. Die Leute klatschen jetzt freiwillig.'],
       [[-186, -290], '{L} der Tierpark, seit 1928. Einer der kleinsten im Land. Das Aquarium wohnt in einer alten Kasematte.'],
-      [[-330, -160], 'Riechst du das? Linde und Zweitakt. Wenn es das als Kerze gäbe, ich hätte drei.'],
-      [[-500, -120], 'Gleich bist du rum. {L} hinter den Bäumen die Schlosskirche, 88 Meter. Verfahren kann man sich hier nicht.'],
+      [[-262, -205], 'Riechst du das? Linde und Zweitakt. Wenn es das als Kerze gäbe, ich hätte drei.'],
+      [[-342, -152], 'Gleich bist du rum. {L} hinter den Bäumen steht die Schlosskirche, 88 Meter. Verfahren kann man sich hier nicht.', 0, [-400, 2]],
     ],
-    foto: { bei: [205, -335], ziel: [158, 5, -318] }, ziel: 'Einmal um die ganze Stadt, und die Lunge hat es kaum gemerkt.',
+    foto: { bei: [205, -335], ziel: [158, 5, -318] }, ziel: 'Einmal um fünfhundert Jahre Stadt herum, und die Lunge hat es kaum gemerkt.',
   },
   {
-    id: 'elbe', name: 'Über die Elbe', kurz: 'Am Bahnhof vorbei, über die große Brücke, durch die Elbwiesen bis nach Pratau. Hinter der Brücke riecht es nach Gras.', farbe: '#3f7f9c', stunde: 19.4, wetter: 'clear',
+    id: 'elbe', name: 'Über die Elbe', kurz: 'Am Bahnhof vorbei, über die große Brücke, durch die Elbwiesen bis nach Pratau. Hinter der Brücke riecht es nach Gras.', farbe: '#3f7f9c', stunde: 19.4, wetter: 'clear', meide: [[283.4, 2454.0, 1.9]],
     punkte: [[790, 322], [540, 960], [430, 1500], [300, 1500], [225, 1750], [235, 2150], [-20, 2620]],
     abschnitte: [['Zum Bahnhof', [1235, 50]], ['Auf die Brücke', [583, 704]], ['Über den Fluss', [420, 1545]], ['Elbwiesen', null]],
     funk: [
@@ -73,7 +75,7 @@ export const STRECKEN = [
     foto: { bei: [562, 830], ziel: [528, 26, 1050] }, ziel: 'Anderes Ufer, gleiche Frisur. In Pratau grüßt schon der Zweite.',
   },
   {
-    id: 'piesteritz', name: 'Piesteritz und Werk', kurz: 'Vom Fähranleger durch die Gartenstadt der Chemiearbeiter bis vor die silberne Kuppel. Frühschicht.', farbe: '#d0913a', stunde: 6.7, wetter: 'clear',
+    id: 'piesteritz', name: 'Piesteritz und Werk', kurz: 'Vom Fähranleger durch die Gartenstadt der Chemiearbeiter bis vor die silberne Kuppel. Frühschicht.', farbe: '#d0913a', stunde: 6.7, wetter: 'clear', meide: [[-3341.3, -258.7, 1.8]],
     fuss: true, preis: { 9: 3, 8: 2.5 },
     punkte: [[-2330, 338], [-2600, 290], [-2750, 200], [-2800, -110], [-3300, -150], [-3462, -200], [-3440, -240], [-3345, -300], [-3345, -440], [-3300, -525], [-3243, -573], [-3240, -600], [-3450, -790], [-3450, -1350], [-3900, -1520]],
     abschnitte: [['Kleinwittenberg', [-2795, -105]], ['Dessauer Straße', [-3462, -190]], ['Werkssiedlung', [-3236, -615]], ['Am Werk entlang', null]],
@@ -138,7 +140,7 @@ export const STRECKEN = [
     foto: { bei: [-3985, -1568], ziel: [-4015, 45, -1193] }, ziel: 'Zwölf Grad, klare Sicht und ein ganzes Werk als Nachtlicht.',
   },
   {
-    id: 'gross', name: 'Große Wittenberg-Runde', kurz: 'Alles auf einmal: Lutherhaus, Bahnhof, Hundertwasser, Schloss. Und du fährst nicht allein.', farbe: '#b08a2e', stunde: 11, wetter: 'clear',
+    id: 'gross', name: 'Große Wittenberg-Runde', kurz: 'Alles auf einmal: Lutherhaus, Bahnhof, Hundertwasser, Schloss. Und du fährst nicht allein.', farbe: '#b08a2e', stunde: 11, wetter: 'clear', meide: [[622.5, 194.5], [624.5, 194.4]],
     punkte: [[0, 27], [560, 185], [812, 284], [1100, 60], [1165, -122], [1250, -700], [1200, -1070], [935, -1058], [660, -1005], [380, -985], [-90, -320], [-377, -20], [-150, 10], [-10, 27]],
     abschnitte: [['Collegienstraße', [812, 290]], ['Zum Bahnhof', [1165, -330]], ['Hundertwasser', [383, -985]], ['Berliner Straße', [-90, -300]], ['Zum Markt', null]],
     funk: [
@@ -167,8 +169,8 @@ export const STRECKEN = [
   },
 ];
 
-/** Zeiten für Gold, Silber und Bronze als Vielfaches der Richtzeit (die Richtfahrt fährt der Bot, siehe ausfahrt-bot.js) */
-export const STUFEN = { gold: 1.12, silber: 1.36, bronze: 1.75 };
+/** Zeiten für Gold und Silber (Bronze gibt es fürs Ankommen) als Vielfaches der Richtzeit (die Richtfahrt fährt der Bot, siehe ausfahrt-bot.js) */
+export const STUFEN = { gold: 1.12, silber: 1.36 };
 /** Gutschriften in Sekunden */
 export const BONUS = { flasche: .5, stilJe: .02, stilMax: 15 };
 /** Punkte fürs Gesamtergebnis: 1000 = Goldzeit, höher ist besser, auf allen Strecken gleich streng */

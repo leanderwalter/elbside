@@ -143,8 +143,9 @@ export function tex(c, repeat = false) { const t = new THREE.CanvasTexture(c); t
 export function rnd(seed = 1) { let s = seed >>> 0 || 1; return () => (s = Math.imul(s ^ s >>> 15, 1 | s), s ^= s + Math.imul(s ^ s >>> 7, 61 | s), ((s ^ s >>> 14) >>> 0) / 4294967296); }
 
 /** Material mit Flutlicht: leuchtet mit Stärke u.value (gemeinsame Uniform), unten y0 hell, bis y1 schwächer. base: Material oder [name, angaben] für mat() */
-export function flut(base, { color = '#ffa35c', u, y0 = 7, y1 = 60, top = .45, k = 1, fleck = 1 } = {}) {
+export function flut(base, { color = '#ffa35c', u, y0 = 7, y1 = 60, top = .45, k = 1, fleck = 1, voll } = {}) {
   const m = (Array.isArray(base) ? mat(...base) : base).clone(), P = Object.getPrototypeOf(m), col = new THREE.Color(color), key = P.customProgramCacheKey.call(m); if (Array.isArray(base)) m.defines = mat(...base).defines; if (m.wB) m.wB.w *= fleck; // grobe Flecken des Musters dämpfen (nur an der eigenen Kopie)
+  if (voll) m.userData.flut = { r: col.r * k * voll, g: col.g * k * voll, b: col.b * k * voll, y0, y1, top }; // für die Fern-Fassung, voll = Stärke bei Nacht
   m.onBeforeCompile = function (s, r) { P.onBeforeCompile.call(this, s, r); s.uniforms.fU = u; s.uniforms.fC = { value: col }; s.uniforms.fH = { value: new THREE.Vector4(y0, y1, top, k) };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 fP;').replace('#include <project_vertex>', '#include <project_vertex>\nfP = ( modelMatrix * vec4( transformed, 1. ) ).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 fP; uniform float fU; uniform vec3 fC; uniform vec4 fH;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>

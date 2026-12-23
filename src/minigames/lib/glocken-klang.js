@@ -58,7 +58,7 @@ export class Klang {
   }
   hand = null; // Prüfstand: feste Liedzeit statt Uhr
   /** Liedzeit, die um perf (performance.now, auch e.timeStamp) zu hören war */
-  lied(perf = performance.now()) { if (this.hand != null) return this.hand; return this.t0 == null ? -9 : this.#ref(perf) - this.t0; }
+  lied(perf = performance.now()) { if (this.hand != null) return this.hand; if (this.pauseT != null) return this.pauseT; return this.t0 == null ? -9 : this.#ref(perf) - this.t0; }
   /** Lied so starten, dass in `vor` Sekunden Liedzeit 0 ist */
   starte(lied, vor) { this.L = lied; this.hand = null; this.zeiger = 0; this.pauseT = null; this.t0 = this.#ref(performance.now(), true) + vor; }
   /** anhalten: Begleitung weg, Zeit merken (T: zuletzt sicher gehörte Liedzeit) */

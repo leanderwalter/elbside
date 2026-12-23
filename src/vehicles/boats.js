@@ -1,10 +1,11 @@
 // Boote auf Elbe und Schwanenteich: Auftrieb an 5 Punkten, Strömung, Gleiten, Ruderschläge, Stege, die MS Katharina mit Fahrplan und ein Güterschiff.
 // Von außen: ctx.boats = {
 //   list, stege: [{id, name, x, z, heading, end:{x,z}, y}], fluss: Fluss (near(x,z) -> {s, lat, w, dx, dz}, at(s), flow(x,z,out)),
-//   berth(x, z) -> nächster Steg, moor(v) (festmachen), sites (Orte der Stege),
+//   berth(x, z) -> nächster Steg, moor(v) (festmachen), sites (Orte der Stege), swell(x,z) (Bugwellen großer Schiffe in m), wave(x,z) (alles zusammen),
 //   cruise: { ship, stops:[{id,name,x,z,heading}], phase:'dock'|'sail', at, next, aboard, eta(), depart(), skipTo(i), hurry:bool, paused:bool, goto(i) },
 //   barge: { ship, paused } }
 // Tasten: W/S Schub, A/D lenken, Umschalt mehr Kraft, Leertaste Hüpfer (Jetski) oder Haken schlagen (Motorboot), H Hupe. Rudern: halten oder im Takt tippen (stärkerer Zug).
+// v.driveTo(points, {speed m/s, loop, radius, onDone}) -> path {stop(), done, i} für Mitspieler (mit eigener Figur), v.setRider(figur|null), v.moor(), v.berthAt({x, z, h}), v.rescue().
 // Vehicle-Zusätze: v.takt (0..1 Ruderrhythmus), v.schlag (Zähler), v.gleitet (0..1), v.wet, v.airborne (s), v.moorAt, v.home. Ereignisse: boat:jump {v, air, height}, boat:stroke {v, bonus}, cruise:dock {stop}, cruise:sail {from,to}, cruise:board, cruise:leave.
 import * as THREE from 'three';
 import { Vehicle, collidePair, H, G } from './physics.js';
@@ -149,10 +150,10 @@ export class Boot extends Vehicle {
   ton(n, vol = 1, rate = 1) { if (this.far < 110) this.ctx.audio.play(n, { pos: this.pos, vol, rate }); }
 
   // --- Bild ---
-  /** Figur am Platz: Haltung einstellen, Takt mitgeben. Mitspieler ('npc') bekommen eine eigene Figur, setRider(p) setzt eine bestimmte */
+  /** Figur am Platz: Haltung einstellen, Takt mitgeben. Mitspieler auf driveTo bekommen eine eigene Figur, setRider(p) setzt eine bestimmte; wer selbst jemanden hineinsetzt (Geschichte), bekommt keine zweite */
   setRider(p) { if (this.rider && this.rider !== p) { this.rider.object3d.removeFromParent(); this.rider.dispose?.(); } this.rider = p; if (p) { p.object3d.position.copy(this.seat); if (this.seatHeading) p.object3d.rotation.set(0, this.seatHeading, 0); this.object3d.add(p.object3d); } this.posed = null; return p; }
   _figur(dt) {
-    const T = this.T, npc = this.driver === 'npc' && !this.rail && T.dims.l < 12, p = this.driver === 'player' ? this.ctx.player.person : npc ? this.rider ?? this.setRider(this.ctx.people.make({ seed: this.id * 13 + 5, outfit: /ruder|paddel/.test(T.K.drive) ? 'ruderer' : 'sport' })) : null; if (!npc && this.rider) this.setRider(null); if (!p) { this.posed = null; return; }
+    const T = this.T, npc = this.driver === 'npc' && !this.rail && (this.rider || this.path) && T.dims.l < 12, p = this.driver === 'player' ? this.ctx.player.person : npc ? this.rider ?? this.setRider(this.ctx.people.make({ seed: this.id * 13 + 5, outfit: /ruder|paddel/.test(T.K.drive) ? 'ruderer' : 'sport' })) : null; if (!npc && this.rider) this.setRider(null); if (!p) { this.posed = null; return; }
     if (this.posed !== p) { this.posed = p; p.play?.(T.pose, T.po); if (npc && T.pose === 'drive') p.object3d.position.y = this.seat.y - .36; } const c = p.ctl; if (c) { c.steer = damp(c.steer ?? 0, this.steerS, 9, dt); let a = null; const [L, R] = this.oars, o = L.run ? L : R, D = .42; if (T.K.drive === 'ruder') { a = !o.run ? 4.79 : o.ph < D ? PI * o.ph / D : PI + PI * (o.ph - D) / (1 - D); } else if (T.K.drive === 'paddel') a = (this.side > 0 ? 0 : PI) + PI * this._zug(); else if (T.K.drive === 'tret') a = PI / 2 - this.pedal; if (a != null) { if (this.fa == null) this.fa = a; this.fa += wrap(a - this.fa) * (1 - Math.exp(-22 * dt)); c.phase = this.fa; } } if (npc) p.update?.(dt);
   }
   /** Paddelzug 0..1: erst schnell durchs Wasser, dann heben */
@@ -246,7 +247,7 @@ class Linie {
   /** Punkt hinter dem Liegeplatz, etwas vom Ufer weg */
   _off(B, back, out) { return [B.x + Math.sin(B.heading) * back - B.nx * out, B.z + Math.cos(B.heading) * back - B.nz * out]; }
   get to() { return this.stops[this.next]; }
-  _dock(i) { const b = this.stops[i]; this.at = i; this.next = 1 - i; this.phase = 'dock'; this.t = 45; this.s = 0; this.v = 0; this.off = 0; this.ship.gang.side = b.side; this.ship.drive(b.x, b.z, b.heading, 0, .016); this.ship.lvl = b.lvl; }
+  _dock(i) { const b = this.stops[i]; this.at = i; this.next = 1 - i; this.phase = 'dock'; this.t = 45; this.s = 0; this.v = 0; this.off = 0; this.ship.gang.side = b.side; this.ship.gang.k = 0; this.ship.parts.gangway.visible = false; this.ship.drive(b.x, b.z, b.heading, 0, .016); this.ship.lvl = b.lvl; }
   /** Sekunden bis zur Abfahrt (am Steg) oder Ankunft */
   eta(i = this.next) { const rest = (p, s) => (p.len - s) / (this.hurry ? 9.5 : 5.4) + 25; if (this.phase === 'dock') return i === this.at ? 0 : this.t + rest(this.paths[this.at], 0); const a = rest(this.paths[this.at], this.s); return i === this.next ? a : a + 45 + rest(this.paths[this.next], 0); }
   depart() { if (this.phase === 'dock') this.t = Math.min(this.t, 0); }
@@ -289,15 +290,16 @@ class Fracht {
 
 // ---------------------------------------------------------------- Stege
 // heading: Richtung vom Ufer aufs Wasser; Anfang und Länge passt der Steg selbst ans Gelände an (vom Trockenen bis Tiefe deep, mindestens len lang).
-// boats: [Typ, Seite (-1 links, 1 rechts, 0 Kopf), Abstand der Bootsmitte vom Stegende | bei Kopf: Lage quer, Farbe, Abstand extra]
+// boats: [Typ, Seite (-1 links, 1 rechts, 0 Kopf), Abstand der Bootsmitte vom Stegende | bei Kopf: Lage quer, Farbe, Abstand extra, Bug nach außen gedreht um]
 const SITES = [
-  { id: 'kleinwittenberg', name: 'Kleinwittenberg', x: -2356, z: 367, heading: PI, len: 13, deep: 1.95, w: 2.4, high: .95, head: { l: 3, w: 11 }, metal: true, stop: true, sign: 'Kleinwittenberg', boats: [] },
-  { id: 'hafensteg', name: 'Steg am Hafen', x: -2193, z: 369, heading: PI, len: 15, w: 1.9, sign: 'Steg am Hafen', boats: [['motorboot', 1, 3.2, 0], ['jetski', -1, 1.9, 0], ['kanu', -1, 6.3, 1]] },
+  { id: 'kleinwittenberg', name: 'Kleinwittenberg', x: -2023, z: 366, heading: PI, len: 13, deep: 1.95, w: 2.4, high: .95, head: { l: 3, w: 11 }, metal: true, stop: true, sign: 'Kleinwittenberg', boats: [] },
+  { id: 'hafensteg', name: 'Steg am Hafen', x: -2193, z: 369, heading: PI, len: 15, w: 1.9, sign: 'Steg am Hafen', boats: [['motorboot', 1, 3.2, 0], ['jetski', -1, 1.9, 0], ['kanu', -1, 6.3, 1, 0, .5]] },
   { id: 'brueckenkopf', name: 'Brückenkopf', x: 176, z: 1107, heading: 0, len: 13, deep: 1.95, w: 2.4, high: .95, head: { l: 3, w: 11 }, metal: true, stop: true, sign: 'Brückenkopf', boats: [] },
-  { id: 'elbwiesen', name: 'Steg Elbwiesen', x: 320, z: 979, heading: PI, len: 13, deep: 1.7, w: 1.8, sign: 'Steg Elbwiesen', boats: [['motorboot', -1, 2.6, 1], ['ruderboot', 1, 5.6, 0], ['jetski', 1, 1.5, 1]] },
-  { id: 'bootsclub', name: 'Bootsclub Elbe', x: 1067, z: 566, heading: PI, len: 17, w: 1.9, sign: 'Bootsclub Elbe', boats: [['motorboot', 1, 3, 2], ['ruderboot', -1, 6.6, 1], ['jetski', -1, 1.9, 2], ['kanu', 1, 9, 0]] },
-  { id: 'marina', name: 'Marina Brückenkopf', x: -118, z: 1127, heading: 0, len: 14, w: 1.8, sign: 'Marina Brückenkopf', boats: [['floss', 1, 2.9, 0], ['kanu', -1, 7.2, 2], ['motorboot', -1, 1.2, 3]] },
-  { id: 'schwanenteich', name: 'Bootsverleih Schwanenteich', x: 194.6, z: -254.5, heading: -.62, len: 11, w: 1.8, deep: 1.2, head: { l: 2.2, w: 7.5 }, sign: 'Schwanenteich', boats: [['tretboot', -1, 6.6, 0], ['tretboot', 1, 6.6, 1], ['tretboot', 0, 1.9, 2], ['ruderboot', 0, -1.9, 3], ['ruderboot', -1, 1.6, 0, 2.9], ['tretboot', 1, 1.4, 3, 2.9]] },
+  { id: 'elbwiesen', name: 'Steg Elbwiesen', x: 320, z: 979, heading: PI, len: 13, deep: 1.7, w: 1.8, sign: 'Steg Elbwiesen', boats: [['motorboot', -1, 2.6, 1], ['ruderboot', 1, 5.8, 0, 0, .5], ['jetski', 1, 1.5, 1]] },
+  { id: 'bootsclub', name: 'Bootsclub Elbe', x: 1067, z: 566, heading: PI, len: 17, w: 1.9, sign: 'Bootsclub Elbe', boats: [['motorboot', 1, 3, 2], ['ruderboot', -1, 6.2, 1, 0, .5], ['jetski', -1, 1.9, 2], ['kanu', 1, 8.6, 0, 0, .5]] },
+  { id: 'ruderclub', name: 'Ruderclub', x: 1631, z: 364, heading: PI, len: 13, w: 2, deep: 1.3, sign: 'Ruderclub', boats: [['ruderboot', 1, 2.6, 2], ['ruderboot', -1, 2.6, 0], ['kanu', 1, 7.6, 0, 0, .5], ['kanu', -1, 7.6, 1, 0, .5]] },
+  { id: 'marina', name: 'Marina Brückenkopf', x: -118, z: 1127, heading: 0, len: 14, w: 1.8, sign: 'Marina Brückenkopf', boats: [['floss', 1, 2.9, 0], ['kanu', -1, 6.9, 2, 0, .5], ['motorboot', -1, 1.2, 3]] },
+  { id: 'schwanenteich', name: 'Bootsverleih Schwanenteich', x: 194.6, z: -254.5, heading: -.62, len: 11, w: 1.8, deep: 1.2, head: { l: 2.2, w: 7.5 }, sign: 'Schwanenteich', boats: [['tretboot', -1, 6.6, 0, 0, 1.2], ['tretboot', 1, 6.6, 1, 0, 1.2], ['tretboot', 0, 1.9, 2], ['ruderboot', 0, -1.9, 3], ['ruderboot', -1, 1.6, 0, 2.9], ['tretboot', 1, 1.4, 3, 2.9]] },
 ];
 class Steg {
   constructor(ctx, o) {
@@ -308,7 +310,7 @@ class Steg {
     if (ramp > 0) box(-.3, ramp, o.w, top); box(Math.max(ramp, -.3), o.len, o.w, () => y); if (o.head) box(o.len, o.len + o.head.l, o.head.w, () => y); const E = o.len + (o.head?.l ?? 0); this.end = { x: at(E - .8)[0], z: at(E - .8)[1] }; this.E = E;
   }
   /** Liegeplatz eines Boots -> {x, z, h}. Bug zum Wasser: W geht gleich los */
-  berth([type, side, d, , extra = 0]) { const { l, w } = TYPES[type].dims, o = this.o, h = this.heading; if (side) { const s = side * (o.w / 2 + w / 2 + .28 + extra), [x, z] = this.at(this.E - d, s); return { x, z, h }; } const [x, z] = this.at(this.E + w / 2 + .3, d); return { x, z, h: h + PI / 2 + (d > 0 ? PI : 0), l }; }
+  berth([type, side, d, , extra = 0, turn = 0]) { const { l, w } = TYPES[type].dims, o = this.o, h = this.heading; if (side) { const s = side * (o.w / 2 + .28 + extra + l / 2 * Math.sin(turn) + w / 2 * Math.cos(turn)), [x, z] = this.at(this.E - d, s); return { x, z, h: h - side * turn }; } const [x, z] = this.at(this.E + w / 2 + .3, d); return { x, z, h: h + PI / 2 + (d > 0 ? PI : 0), l }; }
   /** Halt für die MS Katharina: Lücke im Geländer genau vor der Stegmitte, Bug flussauf */
   stop() { const q = S.fluss.near(...this.at(this.E), 0, {}), up = Math.atan2(q.dx, q.dz), [a, b] = [wrap(this.heading + PI / 2), wrap(this.heading - PI / 2)], h = Math.abs(wrap(a - up)) < Math.abs(wrap(b - up)) ? a : b, gz = (GATE[0] + GATE[1]) / 2, [x, z] = this.at(this.E + 3.1 + .42), rx = Math.cos(h), rz = -Math.sin(h); return { id: this.id, name: this.name, heading: h, x: x - Math.sin(h) * gz, z: z - Math.cos(h) * gz, side: Math.sign(-(rx * this.fx + rz * this.fz)), nx: -this.fx, nz: -this.fz, lvl: this.lvl, steg: this }; }
 }

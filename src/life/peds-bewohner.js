@@ -25,13 +25,14 @@ const PLATZ = {
 import('./people-anim.js').then(({ ANIM, idle }) => { ANIM.malen ??= { up: 1, loop: 4, f(R, t, c) { idle(R, t, c); const a = Math.sin(t * 5.2) * .05, b = Math.sin(t * 1.57) * .09; R.arm(1, .1 + b, 1.22 + a * .8 + Math.sin(t * .8) * .06, -.42, .9, -.8, .3, .3); R.hand(1, .8); R.arm(-1, .16, 1, -.2, .8, -.8, .3, .4); R.hand(-1, .6); R.add(1, 0, b * .5); } }; }).catch(() => {});
 
 export class Bewohner {
-  constructor(peds) { this.p = peds; this.liste = BEWOHNER.map((b) => ({ ...b, platz: PLATZ[b.id], ped: null, lage: null, ruft: 3, takt: 0, i: 0 })); this.ball = null; peds.ctx.bus.on('save:reset', () => { this.ballWeg(); }); }
+  constructor(peds) { this.p = peds; this.liste = BEWOHNER.map((b) => ({ ...b, platz: PLATZ[b.id], ped: null, lage: null, ruft: 3, takt: 0, i: 0 })); this.ball = null; this.daten = null; peds.ctx.bus.on('save:reset', () => { this.ballWeg(); this.daten = null; }); }
   get(id) { return this.liste.find((b) => b.id === id); }
 
   // --- Spielstand ---
-  stand(id) { return { ...(this.p.ctx.save.get('bewohner', {})[id] ?? {}) }; }
-  merke(id, o) { const s = this.p.ctx.save, a = { ...s.get('bewohner', {}) }; a[id] = { ...a[id], ...o }; s.set('bewohner', a); return a[id]; }
-  get getroffen() { const a = this.p.ctx.save.get('bewohner', {}); return this.liste.filter((b) => a[b.id]?.male).length; }
+  get buch() { return this.daten ??= this.p.ctx.save.get('bewohner', {}); }
+  stand(id) { return { ...(this.buch[id] ?? {}) }; }
+  merke(id, o) { const a = this.daten = { ...this.buch }; a[id] = { ...a[id], ...o }; this.p.ctx.save.set('bewohner', a); return a[id]; }
+  get getroffen() { const a = this.buch; return this.liste.filter((b) => a[b.id]?.male).length; }
 
   // --- Plätze suchen ---
   /** neben einem Weg in der Nähe, Blick zum Weg */
@@ -66,7 +67,7 @@ export class Bewohner {
       const x = L.x - p.pos.x, z = L.z - p.pos.z, w = Math.hypot(x, z); if (w > .45) { if (p.anim !== p.grundhaltung()) p.stille(); p.auftrag = { x: L.x, z: L.z, v: 1.2, nah: .25, dann: () => { p.hz = L.h; b.takt = 0; if (L.sitz) this.sitzen(b); } }; } else p.hz = p.dreht ?? L.h; }
     if (p.zustand === 'fremd' && !p.auftrag && !p.offen && (b.takt -= dt) <= 0) { const a = b.platz.spiel[b.i++ % b.platz.spiel.length]; b.takt = a[1] * (.8 + P.rnd() * .5); p.spiel(a[0], a[2] ?? {}); }
     // ruft einem etwas zu, bis man sich kennt; danach seltener
-    const st = ctx.save.get('bewohner', {})[b.id], frei = !p.offen && !ctx.ui?.isOpen?.() && p.zustand === 'fremd'; if (d < 11 && (b.ruft -= dt) < 0 && frei && !ctx.player.vehicle) { b.ruft = (st?.male ? 45 : 16) + P.rnd() * 10; p.sage(b.ruf[P.rnd() * b.ruf.length | 0], 3.6); p.blick(P.spielerKopf); p.guck = 3; }
+    const st = this.buch[b.id], frei = !p.offen && !ctx.ui?.isOpen?.() && p.zustand === 'fremd'; if (d < 11 && (b.ruft -= dt) < 0 && frei && !ctx.player.vehicle) { b.ruft = (st?.male ? 45 : 16) + P.rnd() * 10; p.sage(b.ruf[P.rnd() * b.ruf.length | 0], 3.6); p.blick(P.spielerKopf); p.guck = 3; }
     const zeigen = !st?.male && d < 55 && d > 3 && !ctx.minigames?.active; if (zeigen !== !!b.marke) { b.marke = zeigen; if (!zeigen) ctx.ui?.marker?.('bewohner:' + b.id, null); } if (zeigen) { const m = b.punkt ??= { x: 0, y: 0, z: 0, label: b.name, icon: 'person', color: '#e9b44c', edge: false, max: 60 }; m.x = p.pos.x; m.y = p.pos.y + p.groesse + .55; m.z = p.pos.z; ctx.ui?.marker?.('bewohner:' + b.id, m); }
   }
   /** Mitbringsel, nachdem die Figuren stehen */
