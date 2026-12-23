@@ -88,7 +88,7 @@ const kurven = (P, k = KM) => { const T = tafel(P.map(([a, b]) => [a * k, b * k]
 const braue = kurven([[0, 1.3], [1.2, 1.35], [2.5, 1.62], [4.2, 1.98], [5.2, 1.72], [6.2, 1]]), lippeO = kurven([[0, -6.62], [.45, -6.5], [1.2, -6.66], [2, -6.92], [2.7, -7.18]]), lippeU = kurven([[0, -8.12], [.8, -8.06], [1.6, -7.86], [2.2, -7.56], [2.7, -7.28]]), spalt = (x) => (-7.2 + .04 * cos(x / KM * 2.2) - .05 * ss(1.6, 2.7, x / KM)) * KM;
 
 /** Seite der Textur; Bereiche [x, y, Breite, Höhe] */
-const TX = 1024, RAUM = { kopf: [0, 0, 512, 448], jacke: [512, 0, 512, 448], bein: [0, 448, 256, 512], shirt: [256, 448, 256, 256], haar: [256, 704, 256, 160], becken: [512, 864, 256, 64], aermel: [512, 448, 288, 224], schuh: [512, 672, 288, 192], zipp: [800, 448, 32, 416], armR: [832, 448, 192, 144], armL: [832, 592, 192, 144], hand: [832, 736, 128, 128], finger: [960, 736, 64, 128], kragen: [768, 864, 256, 48], rippe: [768, 912, 256, 32], sohle: [768, 944, 256, 40], uhr: [256, 864, 96, 96] };
+const TX = 1024, RAUM = { kopf: [0, 0, 512, 448], jacke: [512, 0, 512, 448], bein: [0, 448, 256, 512], shirt: [256, 448, 256, 256], haar: [256, 704, 256, 160], becken: [512, 864, 256, 64], aermel: [512, 448, 288, 224], schuh: [512, 672, 288, 192], zipp: [800, 448, 32, 416], armR: [832, 448, 192, 144], armL: [832, 592, 192, 144], schaft: [832, 736, 128, 128], finger: [960, 736, 64, 128], kragen: [768, 864, 256, 48], rippe: [768, 912, 256, 32], sohle: [768, 944, 256, 40], uhr: [256, 864, 96, 96] };
 /** Lidrand: q -1 innen … 1 außen, o +1 oben, -1 unten */
 const lid = (q, o) => { const a = max(0, 1 - Math.pow(abs(o > 0 ? q + .1 * (1 - q * q) : q), 2.3)); return -.3 + 1.3 * q + (o > 0 ? 4.2 * Math.pow(a, .7) : -4 * Math.pow(a, .85)); }, AUGE = [31.4, .2, 70.6, 12.3];
 /** Haaransatz: Höhe je Winkel (Grad, 0 vorn). OBEN: Kante, ab der das lange Deckhaar liegt; darunter kurz geschoren */
@@ -213,6 +213,6 @@ function* textur(bilder) {
   return D;
 }
 /** als Worker: Gitter hinein, fertige Textur hinaus */
-if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) self.onmessage = ({ data }) => { const it = textur(data); let r; do r = it.next(); while (!r.done); self.postMessage(r.value, [r.value.buffer]); };
+if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) self.onmessage = ({ data: { id, bilder } }) => { const it = textur(bilder); let r; do r = it.next(); while (!r.done); self.postMessage({ id, D: r.value }, [r.value.buffer]); };
 
 export { YE, ZE, SH, ARM, BEIN, CA, SA, CB, SB, SY, HX, HY, AZ, kx, ky, kz, sat, ss, mix, gl, hash, rausch2, ell, kap, smin, treffer, kopf, shirt, jacke, jackeT, aermel, hose, ring, lies, tafel, T_AUF, T_JACKE, T_ARM, rumpfFeld, aermelFeld, beinhaut, BZ, FI, KNO, lid, AUGE, imHaar, haarkante, haarF, armS, armL, TX, RAUM, textur, braue, lippeO, lippeU, spalt, KM };

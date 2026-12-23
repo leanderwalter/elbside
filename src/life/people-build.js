@@ -42,11 +42,11 @@ function arms({ b, L, D, T, skin, top, top2, af }) {
       if (k === 'wide') { const z = [.012, .03, .045, .05]; [[-.36, .066], [-.43, .085], [-.47, .098], [-.475, .08]].forEach(([h, x], i) => R.push(r(h, x, { cz: .005 + z[i], c: i > 2 ? C(t.inner ?? '#2a2320') : undefined, hard: i > 2 }))); R.push(r(-.42, .04, { cz: .02, c: C(t.inner ?? '#2a2320') })); }
       b.loft(R, { seg: 8, w });
       if (k === 'wide') b.loft([r(-.3, .036, { c: C(t.lower ?? '#efeae0') }), r(-.46, .034), r(-.472, .03)], { seg: 7, w });
-    } else if (k === 'short') b.loft([...cap.map((q) => ({ ...q, x: q.x * fit, f: q.f * fit, b: q.b * fit, c: sl })), r(-.12, .063 * fit), r(-.145, .063 * fit, { c: cuff, hard: true }), r(-.16, .063 * fit), ...arm(-.159)], { seg: 8, w });
-    else b.loft([...cap.map((q) => ({ ...q, x: q.x * .93, f: q.f * .93, b: q.b * .93, c: skin })), ...arm(-.1).map((q) => ({ ...q, hard: false }))], { seg: 8, w });
+    } else if (k === 'short') b.loft([...cap.map((q) => ({ ...q, x: q.x * fit, f: q.f * fit, b: q.b * fit, c: sl })), r(-.12, .063 * fit), r(-.145, .063 * fit, { c: cuff, hard: true }), r(-.16, .063 * fit), ...(L.held ? [] : arm(-.159))], { seg: 8, w });
+    else if (!L.held) b.loft([...cap.map((q) => ({ ...q, x: q.x * .93, f: q.f * .93, b: q.b * .93, c: skin })), ...arm(-.1).map((q) => ({ ...q, hard: false }))], { seg: 8, w });
     if (t.stripes && b.fine) for (const h of [-.4, -.42]) b.loft([r(h - .005, .049 * fit, { c: C(t.stripes, .5) }), r(h + .005, .049 * fit)], { seg: 8, w, cap0: false, cap1: false });
     if (t.reflect) b.loft([r(-.17, .06 * fit, { c: C(t.reflect, .4) }), r(-.14, .062 * fit)], { seg: 8, w, cap0: false, cap1: false });
-    hand(b, s, X, L.gloves ? C(L.gloves, .1) : skin, D.female ? .93 : 1);
+    if (!L.held) hand(b, s, X, L.gloves ? C(L.gloves, .1) : skin, D.female ? .93 : 1);
   }
 }
 function hand(b, s, X, c, m) {
@@ -61,7 +61,7 @@ function hand(b, s, X, c, m) {
 function body(o) {
   const { b, L, D, T, H, skin, top, top2, leg, af } = o, t = L.top, fit = t.fit ?? 0, hem = t.hem ?? .86, w = t.hem < .8 ? WG(.12) : WT; let R = cut(T.map((r) => grow(r, fit + .002)), max(.8, hem), t.neck ?? 1.432);
   // Hals
-  const nw = (D.female ? .043 : .051) + max(0, D.fat) * .008; b.loft([{ h: 1.37, x: nw + .02, f: nw + .01, b: nw + .02, cz: .008 }, { h: 1.43, x: nw, f: nw, b: nw, cz: .01 }, { h: 1.5, x: nw, f: nw * .95, b: nw, cz: .012 }], { seg: 10, col: skin, w: WT, cap0: false, cap1: false, tint: (x, y) => { const k = .82 - .14 * ss(1.44, 1.48, y); return [k, k * .96, k * .94]; } });
+  const nw = (D.female ? .043 : .051) + max(0, D.fat) * .008; if (!L.held) b.loft([{ h: 1.37, x: nw + .02, f: nw + .01, b: nw + .02, cz: .008 }, { h: 1.43, x: nw, f: nw, b: nw, cz: .01 }, { h: 1.5, x: nw, f: nw * .95, b: nw, cz: .012 }], { seg: 10, col: skin, w: WT, cap0: false, cap1: false, tint: (x, y) => { const k = .82 - .14 * ss(1.44, 1.48, y); return [k, k * .96, k * .94]; } });
   const N = T.map((r) => grow(r, fit)); o.S = N; // Oberfläche für Aufnäher
   const sp = t.split ? C(t.split) : null, st = t.stripe2 ? C(t.stripe2) : null, inside = dk(top, .45);
   if (hem < .8) { // langer Mantel, Kleid, Kutte
@@ -118,7 +118,7 @@ function legs(o) {
     if (k === 'pants') { const bt = L.feet.k === 'boot' ? (L.feet.h ?? .3) + .015 : 0, f = 1 + fit * 8, R = [r(l.cuffH ?? .085, .05 * f, { c: l.cuff ? C(l.cuff) : dk(c, .85) }), r(.115, .05 * f, { c }), r(.28, .054 * f), r(.42, .056 * f), r(.48, .058 * f), r(.54, .062 * f), r(.68, .073 * f), r(.8, .084 * f), r(.87, .088 * f), r(.92, .07 * f), r(.94, .03)]; if (bt) for (const q of R) if (q.h < bt) q.x = q.f = q.b = .043 * lf; b.loft(R, { seg: 9, w, cap0: true, col: undefined, ...{ col: l.check && b.fine ? (i, a) => (i + Math.floor(a / PI * 5)) % 2 ? C(l.check) : R[i].c ?? c : (i) => (i === 0 ? R[0].c : c) } }); if (l.reflect) for (const h of [.25, .33]) b.loft([r(h - .016, .056 * f + .003, { c: C(l.reflect, .4) }), r(h + .016, .057 * f + .003)], { seg: 9, w, cap0: false, cap1: false }); if (l.patch && b.fine) b.ball(X, .49, -.058 * lf * f + .012, .034, .045, .018, { seg: 6, rows: 4, col: C(l.patch), w }); if (l.stripe && b.lod < 2) b.grid(4, 1, (i, j) => { const h = [.12, .45, .7, .88][i], q = [.051, .058, .075, .087][i] * lf * f; return [X + s * (q + .003), h, (j - .5) * .022]; }, { col: C(l.stripe), w, wrap: false, out: [X, .5, 0] }); }
     else if (k === 'shorts') { const e = l.len ?? .56, f = 1 + fit * 8 + .08; b.loft([r(e, .078 * f, { c: dk(leg, .85) }), r(e + .03, .078 * f, { c: leg }), r(.7, .082 * f), r(.8, .088 * f), r(.87, .09 * f), r(.92, .07 * f), r(.94, .03)], { seg: 9, w, col: (i) => i ? leg : dk(leg, .85) }); const so = l.sockH ?? .18; b.loft([r(.07, .034, { c: l.sock ? C(l.sock) : skin }), r(.12, .035), r(so, .041), r(so + .002, .042, { c: skin, hard: !!l.sock }), ...skinLeg(e + .1)], { seg: 8, w, cap0: false }); }
     else if (k === 'skirt' || k === 'none' || k === 'hose') { const cc = k === 'hose' ? c : l.tights ? C(l.tights) : skin, so = l.sockH; b.loft([r(.07, .034, { c: l.sock ? C(l.sock) : cc }), r(.12, .035), r(so ?? .2, .043), r((so ?? .2) + .002, .043, { c: cc }), ...skinLeg(1), r(.8, .08), r(.88, .084), r(.93, .05)], { seg: 8, w }); }
-    foot(b, s, X, L, shoe, skin, bare, lf);
+    if (!L.held || !['sneaker', 'shoe', 'boot'].includes(L.feet.k)) foot(b, s, X, L, shoe, skin, bare, lf);
   }
   if (k === 'skirt') { const e = l.len ?? .5, B0 = interp(T.map((r) => grow(r, .012)), .98), wd = l.flare ?? .07, W = WG(.12 + wd * .5, .55), n = 4, rows = []; for (let i = 0; i <= n; i++) { const u = i / n, h = mix(e, .98, u), q = Math.pow(1 - u, .8); rows.push({ h, x: B0.x + wd * q, f: B0.f + wd * .85 * q, b: B0.b + wd * q }); } const fold = l.fold ?? .06, md = (a, i) => 1 + fold * (1 - i / n) * cos(a * (l.pleat ?? 8)); b.loft(rows, { seg: 16, w: W, cap0: false, cap1: false, mod: md, col: l.trim ? (i) => i ? leg : C(l.trim) : leg }); b.loft([{ ...grow(rows[0], -.01), c: dk(leg, .5) }, { ...grow(rows[1], -.025) }], { seg: 16, w: W, cap0: false, cap1: true, mod: (a) => md(a, 0) }); }
 }
@@ -249,4 +249,6 @@ const ITEM = {
   tuch(o, i) { const { b } = o, c = C(i.c ?? '#c23b34'); b.loft([{ h: 1.4, x: .08, f: .08, b: .085, cz: .005 }, { h: 1.42, x: .092, f: .092, b: .09, cz: .005 }, { h: 1.45, x: .075, f: .075, b: .075, cz: .008 }], { seg: 12, col: c, w: WT, cap0: false, cap1: false }); if (b.lod < 2) { o.F([[1.42, -.35, .35], [1.33, -.04, .04]], .02, c, { n: 2 }); } },
   umhang(o, i) { const { b } = o, c = C(i.c ?? '#7a2f2a'), low = i.h ?? .5; b.grid(5, b.s(10), (k, j) => { const u = j / b.s(10) * 2 - 1, t = k / 4, h = mix(1.41, low, t), q = mix(.115, .24, Math.pow(t, .7)), a = u * mix(1.6, 1.25, t); return [sin(a) * (q + .06 * (1 - t)), h, .02 + cos(a) * q * .8 + (k ? .014 * cos(u * 8) : 0)]; }, { col: c, w: (x, y) => { const e = ss(1.36, 1.0, y); return [B.chest, 1 - e, B.cape, e]; }, wrap: false, out: [0, 1, 0] }); },
 };
-export { ITEM, hat };
+/** Gewand ohne Kopf, Hals, Hände und Schuhe, für die Spielfigur (held.js); L.held ist gesetzt. nurBeine: nur Rock, Strümpfe, Sandalen */
+export function gewand(b, L, D, nurBeine) { const col = (h, s, g = 0) => C(h, g), T = torso(D), o = { b, L: { ...L, held: 1 }, D, hs: 1, H: headRings(1), T, y_: (h) => HC + h, col, skin: col(L.skin, 0, .12), hair: col(L.hair.c, 0, .1), top: col(L.top.c), top2: C(L.top.c2 ?? '#f0ede4'), leg: col(L.legs.c), shoe: C(L.feet.c, L.feet.gloss ?? .25), af: 1 }; if (!nurBeine) { arms(o); body(o); } legs(o); b.S = o.S; }
+export { ITEM, hat, foot };

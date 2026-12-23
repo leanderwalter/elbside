@@ -13,7 +13,7 @@ const strahlen = (f, O, i, j, S, Z) => { const [y, t] = Z[i], a = S[j] * D2R, oy
 const hautton = (L) => mix3(farbe(L.skin), [.67, .46, .34], .45);
 const HK = (q) => [kx(q[0]), ky(q[1]), kz(q[2])], kN = normale(kopfM), KOPF = () => [B.head, 1];
 
-export function* kopfNetz(b, L) {
+export function* kopfNetz(b, L, Sch) {
   const l = b.lod, S0 = [...KS.slice(1).reverse().map((v) => -v), ...KS], I = KZ.map((_, i) => i).filter((i) => !l || i >= LU - 1 && i <= LO + 1 || i >= MU && i <= MU + 3 && l < 2 || i % (l > 1 ? 4 : 2) === 0 || i === KZ.length - 1), J0 = S0.map((_, j) => j).filter((j) => !l || (j + 1) % (l > 1 ? 4 : 2) === 0 || j === 0 || j === S0.length - 1 || l < 2 && (abs(S0[j]) === E0 || abs(S0[j]) === E1)), S = J0.map((j) => S0[j]), ns = S.length, nz = I.length, haut = hautton(L), haar = mal3(farbe(L.hair.c), 2.1), rot = [.6, .2, .16], O = 4;
   const ort = (ii, j) => {
     const i = I[ii]; let q = strahlen(kopf, O, i, j, S, KZ); const a = abs(S[j]), e = (a - (E0 + E1) / 2) / ((E1 - E0) / 2);
@@ -33,7 +33,7 @@ export function* kopfNetz(b, L) {
     const lip = F > 70 && X < 28 ? ss(.9, -.2, max(Y - lippeO(X), lippeU(X) - Y)) * ss(27.5, 24, X) : 0; c = mix3(c, mix3(haut, rot, .34), lip * .9); if (i >= MU && i <= MU + 3 && X < 24 && F > 60) c = mal3(c, .6);
     const bart = F > 0 ? ss(6, -10, Y - (X < 34 ? -50 : mix(-50, -14, (X - 34) / 30))) * ss(-160, -130, Y) * (1 - lip) : 0; c = [c[0] * (1 - .16 * bart), c[1] * (1 - .13 * bart), c[2] * (1 - .06 * bart)]; const h = ss(-3, 6, imHaar(p[0] * 1e3, Y, F)) * (Y > -70 ? 1 : 0); c = mix3(c, mal3(haar, .55), h * ss(-30, 24, Y) * .92); const l = licht(kopfM, p, n); return [c[0] * mix(.62, 1.04, l), c[1] * mix(.55, 1.05, l), c[2] * mix(.53, 1.05, l), 1 - .3 * lip];
   };
-  b.gitter({ nz, ns, ort, feld: kN, rund: true, raum: 'kopf', farbe: col, gew, stoff: [1, 0], mal: 'kopf', s: J0.map((j) => j / (S0.length - 1)), t: I.map((i) => i / (KZ.length - 1)), weg: (i, j, Q) => { const k = i * ns + j; return [k, k + 1, k + ns, k + ns + 1].every((e) => { const q = Q[e], Y = (q[1] - YE) * 1e3; return Y < -195 && abs(S[j] + S[j + 1]) > 116 || Y > 46 && imHaar(q[0] * 1e3, Y, (ZE - q[2]) * 1e3) > 9; }) || l < 2 && I[i] === LU && abs(S[j] + S[j + 1]) / 2 > E0 && abs(S[j] + S[j + 1]) / 2 < E1; } });
+  b.gitter({ nz, ns, ort, feld: kN, rund: true, raum: 'kopf', farbe: col, gew, stoff: [1, 0], mal: 'kopf', s: J0.map((j) => j / (S0.length - 1)), t: I.map((i) => i / (KZ.length - 1)), weg: (i, j, Q) => { const k = i * ns + j; return [k, k + 1, k + ns, k + ns + 1].every((e) => { const q = Q[e], Y = (q[1] - YE) * 1e3; return Y < (Sch ? -246 : -200) && !Sch?.leder && Sch?.kragen !== 'rund' && Sch?.kragen !== 'jacke' || Y < -195 && abs(S[j] + S[j + 1]) > 116 || Y > 46 && imHaar(q[0] * 1e3, Y, (ZE - q[2]) * 1e3) > 9; }) || l < 2 && I[i] === LU && abs(S[j] + S[j + 1]) / 2 > E0 && abs(S[j] + S[j + 1]) / 2 < E1; } });
   yield; if (l < 2) augen(b, L, S, (i, j) => ort(I.indexOf(i), j), haut); yield; ohren(b, haut); yield; if (!L.hat || ['hoerer', 'band', 'krone', 'schleier'].includes(L.hat.k)) yield* haare(b, L, haar); if (L.glasses) brille(b, L);
 }
 

@@ -155,7 +155,7 @@ export default {
       const start = player.vehicle, dunkel = s.fade(true, 250), module = this.module ??= {}; await Promise.all([dunkel, ...Object.entries(teile).map(async ([p, f]) => { const k = /mission-(\w+)\.js/.exec(p)[1]; module[k] ??= await f(); })]); s.check();
       W = s.W = { ctx, s, m, runde, halt: H ?? null, abbruch: false, stopp: null, weg: { bis: null }, zaehler: { rempler: 0, stuerze: 0 } }; const { linie, rollen = {} } = m; W.fahrt = new Fahrt(s, linie); W.uhr = new Uhr(s, runde.frei); W.wagen = new Wagen(s, W); W.start = start && W.wagen.sitz(start) ? start : null;
       const o = { linie, fahrt: W.fahrt }; W.anzeige = module.anzeige.anzeige(s, { rollen }); W.fahndung = module.fahndung.fahndung(s, o); W.kulisse = module.kulisse.kulisse(s, o); W.kino = module.kino.kino(s, o);
-      W.vonVorn = (h = 'ganz') => { neu = h; runde.frei = W.uhr.frei; s.brich(new Stopp('ende')); }; W.ende = () => s.brich(new Stopp('ende')); W.fertig = (z) => this.fertig(m, z); W.log = (x) => sys.log(x); this.zaehle(s, W); this.wache(s, W); this.leite(s, W); this.freieBahn(s, W); this.freiesBild(s); this.verfolger(s, W);
+      W.vonVorn = (h = 'ganz') => { neu = h; runde.frei = W.uhr.frei; s.brich(new Stopp('ende')); }; W.ende = () => s.brich(new Stopp('ende')); W.fertig = (z) => this.fertig(m, z); W.log = (x) => sys.log(x); this.zaehle(s, W); this.wache(s, W); this.leite(s, W); this.freieBahn(s, W); this.freiesBild(s, W); this.verfolger(s, W);
       await Promise.race([Promise.all([W.anzeige.bereit, W.fahndung.bereit, W.kulisse.bereit, W.kino.bereit]), schlaf(6000)]).catch((e) => { if (e instanceof Stopp) throw e; console.error('[mission] bereit', e); }); s.check();
       zeugnis = await m.run(s, W); fertig = true; if (W.weiter) neu = W.weiter;
     } catch (e) { if (!(e instanceof Stopp)) { console.error(`[mission] ${m.id}`, e); this.log('FEHLER ' + e.message); ctx.ui.toast('Der Auftrag hat sich verfahren. An der Schlosskirche geht es von vorn los.'); } }
@@ -187,11 +187,12 @@ export default {
     for (const v of [...vehicles.list]) if (v.parked && !v.driver && !v.mine && !v.owned && v !== vehicles.own && v !== W.start && imWeg(v.pos.x, v.pos.z)) { const o = v.slot; vehicles.remove(v); if (o) { o.v = null; P.slots?.delete(o.key); } }
   },
   /** Solange die Mission läuft, gehört ihr das Bild: Entdeckungen, Haltestellen, Fahrtipps und fremde Marken schweigen, die Marken stehen danach wieder da */
-  freiesBild(s) {
+  freiesBild(s, W) {
     const { ui } = this.ctx, { marker, toast } = ui, rest = new Map(), mein = (id) => /^(mission|story):/.test(id), nur = ({ x, y, z, label, color, icon, edge, max, minor, object3d, pos }) => ({ x, y, z, label, color, icon, edge, max, minor, object3d, pos });
     for (const [id, m] of [...ui.markers]) if (!mein(id)) { rest.set(id, nur(m)); marker.call(ui, id, null); }
     ui.marker = function (id, m) { if (mein(id)) return marker.call(ui, id, m); if (!m) { rest.delete(id); return; } const n = rest.get(id) ?? {}; Object.assign(n, m); rest.set(id, n); return n; };
     ui.toast = function (x, o) { if (o?.icon === 'karte' || o?.icon === 'moped' || o?.icon === 'stern' || /^\S+: W Gas/.test(t(x) ?? '')) return; return toast.call(ui, x, o); };
+    s.tick(() => { if (W.kino.film) for (const q of this.ctx.peds?.list ?? []) if (q.sagt > 0) q.stumm?.(); }); // im Film reden nur die Darsteller
     s.merke(() => { ui.marker = marker; ui.toast = toast; for (const [id, m] of rest) ui.marker(id, m); });
   },
   /** Wer hinterherfährt, blinkt auf der Minikarte: blau und rot, solange das Blaulicht läuft */

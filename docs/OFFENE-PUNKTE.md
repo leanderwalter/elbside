@@ -8,7 +8,8 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - Grashalme wachsen durch flache Brückendecks (Dresdner Ring bei (925, 383)) und auf der Fahrbahn in Unterführungen (Pratau): `src/world/terrain.js`, `_pflanze`, lässt Kanten mit `br` und `tu` aus. Nötig: `tu` nur auslassen, wenn die Kante `y` hat, und nach `w.ground` zusätzlich `if (g.kind === 'bridge' && g.y - w.height(x, z) < .7) continue;`.
 - `src/world/roads*.js`: feine helle Linie quer über die Fahrbahn an Stoßstellen, z. B. vor dem Bahnübergang Zahnaer Straße (3572, −511) und an den Deckenden der B2 (−1132, 3178). Vermutlich ein Spalt zwischen zwei Straßenstücken, nur Optik. Bilder: `.shots/naht/r8-0.png`, `.shots/naht/r2-1.png`.
 - Wendel-Mündung bei (2007, 344): Der Bach hat in `water.json` nur einen Wasserspiegel (y 2,01), die Elbe liegt 1,07 m tiefer. Die offene Kante ist jetzt durch eine Uferschwelle im Gelände verdeckt. Sauber wäre ein abgestufter Wasserspiegel in `water.json`.
-- 2 Ampelmasten und 4 Fußgängerampeln stehen noch auf Straße oder Weg, ein Oberleitungsmast am Kartenrand steht in einem Haus.
+- Ein Oberleitungsmast am Kartenrand steht in einem Haus.
+- Nach `haus_frei.py`: 12 Hauswände ragen noch in Fahrbahnen, alle in Tordurchfahrten oder engen Gassen mit 3 m Mindestbreite (größte 1,1 m). 10 geschlossene Höfe mit mindestens zwei Häusern haben keine Stelle für eine Durchfahrt. Freie Straßenenden ohne Weg in der Nähe haben noch keinen Wendeplatz.
 - `IM_HAUS` in `roads-osm.js` muss neu erzeugt werden, wenn sich die Hausdaten ändern (Fahrbahn-Gruppe hat sie geändert).
 - Nie getestet: echte Fahrt und echter Gang über Brücken und Schranken, liegender Schnee auf Straßen.
 - Der Stadthafen-Arm (x −1300 bis −1850, z 270 bis 345) fehlt in `water.json` als Wasser.
@@ -73,6 +74,9 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - Gespräche nachts bei Gewitter (Kapitel 7, Schritt „pfiff“) sind sehr dunkel, Gesichter kaum zu sehen. Bild: `.shots/naht-geschichte/bilder/k7-pfiff-1.png`.
 
 ## Erledigt
+- Hauswände in der vollen Fahrbahnbreite (Klassen 0 bis 6): 125 → 12, tiefer als 0,5 m 41 → 2 (`tools/geo/haus_frei.py`). 14 Blockhöfe haben Tordurchfahrten, 44 Sackgassen sind verbunden, 44 offene Dächer liegen mindestens 2,6 m hoch.
+- Hausstufen, Vordächer und Dachstützen enden vor der Fahrbahn (353 → 18 Stellen, `Streets.luft` in `buildings-build.js`). Ampelmasten stehen 0,4 m neben jeder Fahrbahn. Brückenpfeiler aus zwei Säulen haben zwei Stoßkörper statt einer Wand.
+- Der Bach liegt unter Fahrbahnen unter flachen Platten, an Fußwegen ist das Geländer offen (`bachQuert` in `furniture-place.js`). Zubehör von Wahrzeichen hält mit `abseits` aus `landmarks/lib-fahrbahn.js` Abstand zur Fahrbahn.
 - Züge über einer Unterführung werfen niemanden mehr um (`player.js`), derselbe Wagen lässt sich nicht zweimal verkaufen (`shop.js`), Regler „Kamerawackeln" im Menü.
 - Schwalbe-Netz (`tools/schwalbe-netz.mjs`, `tools/geo/wege_frei.py`): 684 km Wege mit allen Körpern geprüft. Straßen, Feld- und Radwege (Klassen 0 bis 8) sind nirgends mehr gesperrt. Schiefe Fahrbahnen eingeebnet (194 Stellen, auch Straße der DSF in Pratau), Radweg unter der Dessauer Straße bei (-811, 87) wieder offen, Hafenweg führt über die Rampe auf den Kai, vier Torfahrten geöffnet, Stege am Bunkerberg mit richtigen Höhen und zwei getrennten Ebenen.
 - Falscher Bahnübergang bei (918, 299): `uebergaenge` prüft die Höhe jetzt am Schnittpunkt, es bleiben genau die 6 echten Übergänge. Autos halten dort mit echten Zügen vor Baum und Gleis (gemessen nach der Reparatur in `traffic-net.js`: 0 Treffer durch Güterzüge am Brauereiweg, vorher stand das Auto auf dem Gleis).
