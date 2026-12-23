@@ -9,7 +9,7 @@ export const LOHN = {
   rettung: { fest: 5, km: 3.7, sanft: 9 },
   paket: { rad: 3.5, radKm: 14, wagen: 3.5, wagenKm: 6, schwalbe: 4.5, schwalbeKm: 7, heil: 1.2, tour: 4, je: 1 },
   essen: { fest: 4.5, km: 7.5, heiss: 3, lau: 1 },
-  abschlepp: { fest: 12, km: 9, heil: 7 },
+  abschlepp: { fest: 10, km: 9, heil: 7 },
   kehr: { fest: 5, m: .055, blank: 3 },
   tour: { fest: 2.5, km: 6, richtig: 2, serie: 3 },
 };

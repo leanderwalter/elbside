@@ -25,7 +25,7 @@ const TINTE = '#14110f', PAPIER = '#f3ead6', SIEGEL = '#b5392b', MESSING = '#d9a
 const RAMPE = { x: 790.4, z: -1006, h: -1.543, lang: 6, breit: 3.4, hoch: 1.3, s: 2498 }, hoch = (l) => RAMPE.hoch * (klemm(l, 0, 6) / 6) ** 1.3;
 const SAND = { ab: .3, lang: 7.4, halb: 1.72 }, ROHR = [1.5, 2.8, 4.1, 5.4, 6.7]; // hinter der Rampe, m ab Kante: Sandbett mit halb versenkten Rohren quer
 const ZIEL = { x: 957, z: -1059 }, BANK = { x: 972, z: -1066 }, FENSTER = { x: 962.86, y: 21.86, z: -1086.72, h: -.55 }, FALL = { x: 963, z: -1079.6 };
-const BLITZER = 1204; // s auf der Lutherstraße
+const BLITZER = 1212; // s auf der Lutherstraße
 const TUER = [{ wo: 'sued', a: [29.06, -72.95], b: [34.68, -73.45], decke: 13.2 }, { wo: 'nord', a: [31.95, -231.98], b: [31.3, -237.56], decke: 13.2 }]; // Innenseite der Hausöffnungen
 // Wände der Ladenpassage aus dem Hausmodell: [z, x] von Süd nach Nord
 const WEST = [[-73, 29.1], [-80.2, 28.8], [-95.5, 28.5], [-137, 27.4], [-148.4, 27.2], [-163.6, 26.3], [-190.6, 24.6], [-207.1, 23.8], [-218.2, 23.1], [-228.7, 22.5]], OST = [[-73, 34.68], [-81, 34.4], [-95.7, 34.1], [-137, 32.6], [-148.3, 31.6], [-163.6, 30.9], [-163.9, 31.9], [-191.8, 30.1], [-207.3, 29.4], [-218.7, 28.7], [-229.4, 28.1]];
@@ -214,14 +214,14 @@ class Kulisse {
   }
   /** Blitzer mit handgeschriebener Bitte: Wer zu schnell ist, wird fotografiert. Genau das will Käthe hier */
   _verdacht() {
-    const q = this.linie.an(BLITZER, 4.5), o = this.platz(q.x, q.z, .5, 2), h = q.h, y = this.y(o.x, o.z), T = this._teil('verdacht', { x: o.x, z: o.z, r: 12 }), S = this.satz(), l = this.linie.an(BLITZER - 5, 4.6), sch = this.platz(l.x, l.z, .3, 2), sy = this.y(sch.x, sch.z);
+    const q = this.linie.an(BLITZER, 3.1), o = this.platz(q.x, q.z, .4, 1.6), h = q.h, y = this.y(o.x, o.z), T = this._teil('verdacht', { x: o.x, z: o.z, r: 12 }), S = this.satz(), l = this.linie.an(BLITZER - 11, 3.2), sch = this.platz(l.x, l.z, .2, 1.4), sy = this.y(sch.x, sch.z);
     S.bei(o.x, y, o.z, h).k(.56, .1, .5, '#4d5254', 0, .05, 0).k(.46, 1.5, .4, '#8b9094', 0, .85, 0).k(.5, .06, .44, '#5d6266', 0, 1.63, 0); for (const v of [.85, 1.25]) S.k(.34, .26, .03, '#14181a', 0, v, .205).kugel(.085, '#5f86a8', 0, v, .215, 1, 1, .5); S.k(.34, .1, .03, '#c22f22', 0, 1.5, .205);
     S.bei(sch.x, sy, sch.z, h).z(.035, .035, 2.7, '#8d9294', 0, 1.35, -.04, 0, 0, 0, 8).bild('dreissig', .62, .95, 0, 2.2, 0, 0, 0, true); T.g.add(S.netz(this.stoff));
     const b = this.blitz = new THREE.Mesh(new THREE.SphereGeometry(.5, 14, 10), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); b.position.set(o.x + sin(h) * .4, y + 1.25, o.z + cos(h) * .4); b.visible = false; T.g.add(b); this.blitzOrt = { x: o.x, z: o.z };
     T.cols = [() => ({ type: 'circle', x: o.x, z: o.z, r: .32, y0: y - 1, y1: y + 1.7, kind: 'kulisse' })]; let t = 9; T.an = () => { t = 9; b.visible = false; this.geblitzt = false; };
     T.tick = (dt) => {
-      if (t < .4) { t += dt; const k = max(0, 1 - t / .35); b.visible = k > 0; b.scale.setScalar(1 + (1 - k) * 7); b.material.opacity = k; this.ctx.ui.vignette?.('mission-blitz', k > 0 ? { color: '#ffffff', strength: k * .8 } : null); }
-      const v = this.s.player.vehicle, m = this.fahrt?.s ?? 0; if (this.geblitzt || !v || m < BLITZER - 9 || m > BLITZER + 6) return; const kmh = abs(v.speed ?? 0) * 3.6; if (kmh < 38 && m < BLITZER - 1) return; this.geblitzt = true; const zuSchnell = kmh >= 38; if (zuSchnell) { t = 0; this.ctx.audio.play('shutter', { pos: b.position, vol: 1 }); } this.ctx.bus.emit('mission:blitz', { kmh: Math.round(kmh), zuSchnell });
+      if (t < .6) { t += dt; const k = max(0, 1 - t / .5); b.visible = k > 0; b.scale.setScalar(1 + (1 - k) * 7); b.material.opacity = k; this.ctx.ui.vignette?.('mission-blitz', k > 0 ? { color: '#ffffff', strength: k * .8 } : null); }
+      const v = this.s.player.vehicle, m = this.fahrt?.s ?? 0; if (this.geblitzt || !v || m < BLITZER - 11 || m > BLITZER + 6) return; const kmh = abs(v.speed ?? 0) * 3.6; if (kmh < 38 && m < BLITZER - 1) return; this.geblitzt = true; const zuSchnell = kmh >= 38; if (zuSchnell) { t = 0; this.ctx.audio.play('shutter', { pos: b.position, vol: 1 }); } this.ctx.bus.emit('mission:blitz', { kmh: Math.round(kmh), zuSchnell });
     };
   }
   _staffel() { // Winkende am Fahrbahnrand: rechts auf dem Grün zwischen Bordstein und Bäumen, links jenseits der Gegenspur

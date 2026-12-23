@@ -18,7 +18,7 @@ export class Rodel {
   bau(w) {
     const { H } = this, Y = (x, z) => this.y(x, z); // glattgefahrene Bahn: kippt die Normale, damit die Schneedecke sie nicht überdeckt
     for (const [x, z, r] of [[770.4, 304.5, 3.4], [770.8, 310, 3.3], [771.2, 316, 3.3], [771.5, 322, 3.4], [771.8, 328, 3.6], [771.8, 334, 4.6]]) H.weg(this.ctx.vegetation?.clear?.(x, z, r)); // Bäume und Büsche in der Bahn: für den Winter beiseite
-    const N = [0, .3, .95], n = 76; let vor = null; for (let i = 0; i <= n; i++) { const z = misch(304.2, 336, i / n), x = mitte(z), b = 1.3 + .16 * sin(z * .55) + .05 * sin(z * 1.9), z4 = SP.map((q) => { const X = x + q * b; return [X, Y(X, z) + (abs(q) < 1 ? .06 : -.02), z]; }); if (vor) for (let k = 0; k < SP.length - 1; k++) { const hell = [.97, .9, .74, .9, .93, .9, .74, .9, .97][k] * (.97 + .05 * sin(i * 2.7 + k)); w.farbe([.68 * hell, .75 * hell, .87 * hell], .42).quad(vor[k], z4[k], z4[k + 1], vor[k + 1], N); } vor = z4; }
+    const N = [0, .36, -.93], n = 76; // zeigt von der tiefen Wintersonne weg: festgefahren und bläulich let vor = null; for (let i = 0; i <= n; i++) { const z = misch(304.2, 336, i / n), x = mitte(z), b = 1.3 + .16 * sin(z * .55) + .05 * sin(z * 1.9), z4 = SP.map((q) => { const X = x + q * b; return [X, Y(X, z) + (abs(q) < 1 ? .06 : -.02), z]; }); if (vor) for (let k = 0; k < SP.length - 1; k++) { const hell = [.97, .9, .74, .9, .93, .9, .74, .9, .97][k] * (.97 + .05 * sin(i * 2.7 + k)); w.farbe([.68 * hell, .75 * hell, .87 * hell], .42).quad(vor[k], z4[k], z4[k + 1], vor[k + 1], N); } vor = z4; }
     // Strohballen in zwei Lagen, mit Schleife, weil Dezember ist
     for (let i = 0; i < 7; i++) for (const lage of [0, 1]) { if (lage && (i < 1 || i > 5)) continue; const a = (i - 3) * .19, x = 771.8 + (i - 3) * 1.17 + lage * .5, z = 336.9 - abs(i - 3) * .24, y = Y(x, z) + lage * .5; w.an(x, y, z, -a, () => { this._ballen(w); if (!lage && i % 3 === 0) w.an(0, .3, -.33, Math.PI, () => w.schleife(0, 0, 0, .3)); }); } H.koerper({ type: 'box', x: 771.8, z: 336.9, w: 8.4, d: .7, rot: 0, y0: Y(771.8, 337) - .5, y1: Y(771.8, 337) + .95, kind: 'fence' });
     // Pfosten mit Lichterkette links und rechts
@@ -28,8 +28,8 @@ export class Rodel {
   }
   /** Strohballen: Lagen in wechselnden Tönen, zwei Schnüre, abstehende Halme */
   _ballen(w) {
-    const r = w.r, F = ['#bda263', '#b59959', '#c4aa6c', '#b09252', '#c0a566']; for (let j = 0; j < 4; j++) for (let k = 0; k < 4; k++) w.farbe(F[r() * 5 | 0], 1).hell(.93 + r() * .1).kasten(-.42 + k * .28, -.02 + j * .125, (r() - .5) * .012, .283, .127, .55 + r() * .02);
-    for (let i = 0; i < 70; i++) { const s = r() < .5 ? 1 : -1, oben = r() < .35, x = (r() - .5) * 1.1, y = oben ? .48 : r() * .46, z = oben ? (r() - .5) * .5 : s * .28, a = (r() - .5) * .22, b = (oben ? .05 : (r() - .5) * .12), c = oben ? (r() - .5) * .2 : s * (.02 + r() * .06); w.farbe(F[r() * 5 | 0], 1).hell(1.15); const A = [x, y, z], B = [x + .012, y + .008, z], D = [x + a, y + b, z + c]; w.tri(A, B, D).tri(B, A, D); }
+    const r = w.r, F = ['#cdb47c', '#c6ab70', '#d3bc86', '#c2a669', '#cfb780']; for (let j = 0; j < 4; j++) for (let k = 0; k < 4; k++) w.farbe(F[r() * 5 | 0], 1).hell(.93 + r() * .1).kasten(-.42 + k * .28, -.02 + j * .125, (r() - .5) * .012, .283, .127, .55 + r() * .02);
+    for (let i = 0; i < 120; i++) { const s = r() < .5 ? 1 : -1, oben = r() < .35, x = (r() - .5) * 1.1, y = oben ? .48 : r() * .46, z = oben ? (r() - .5) * .5 : s * .28, a = (r() - .5) * .3, b = (oben ? .03 + r() * .06 : (r() - .5) * .16), c = oben ? (r() - .5) * .26 : s * (.02 + r() * .1); w.farbe(F[r() * 5 | 0], 1).hell(.75 + r() * .55); const A = [x, y, z], B = [x + .02, y + .014, z], D = [x + a, y + b, z + c]; w.tri(A, B, D).tri(B, A, D); }
     w.farbe('#5d4522', .95).kasten(-.28, -.025, 0, .018, .52, .6).kasten(.28, -.025, 0, .018, .52, .6);
   }
   schild() {

@@ -55,6 +55,9 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - `world.raycast` nimmt Seiten von Körpern mit `top(x, z)` bis `y1` als Wand, auch wenn die Oberfläche dort viel tiefer liegt (Pflaster in `lib-lutherhaus.js:220`: `y1` 30 bei Boden 7). Kamera und Aufsteigen umgehen das jetzt (`player/sicht.js`), alle anderen Rufer sehen dort Geisterwände. Sauber: in `chk` statt `c.y1` die Höhe `c.top` an der Trefferstelle nehmen.
 - `lib-hundert-stadt.js:49`: Die Galerien im Beyerhof sind mit Decke 11,9 in `ctx.innen` eingetragen, die sichtbare Decke liegt bei 10,3 bis 11,2. Die Kamera schaut dort bei steilem Blick durch die Decke.
 
+- `src/core/input.js`: Der Blick mit dem Gamepad kommt je Bild statt je Zeit an (bei 144 Bildern/s mehr als doppelt so schnell). `laternen` gleicht das selbst aus und muss beim Beheben mit angepasst werden.
+- Dunkel: Im Stromausfall-Spiel `laternen` leuchten in der Weihnachts-Edition Lichterketten und einzelne Fenster weiter.
+
 ## Noch nie geprüft
 - Kein Klang wurde gehört. Zuerst anhören: Menü, Tag, Nacht, `radio_elbe`.
 - Gamepad am echten Gerät, Touch am echten Telefon, Safari, Firefox.

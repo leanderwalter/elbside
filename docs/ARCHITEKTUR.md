@@ -117,7 +117,7 @@ Maßstab: rund 6 bis 8,5 Euro je gespielte Minute, egal womit. Wer einen Preis o
 | Womit | Euro je Minute | Woher die Zahl |
 |---|---|---|
 | Geschichte | 7,0 | 567 € in 8 Kapiteln, dazu Medaillen; 13,3 min je Kapitel (Bot 11,6, mal 1,15) |
-| Jobs | 8 bis 8,5 | Zielwert, Formeln in `jobs-lohn.js` mal Kombo (höchstens 2) |
+| Jobs | 8 bis 8,5 | Zielwert für eine Schicht mit wachsender Kombo (höchstens 2). Gemessen in den ersten vier Minuten mit einem Testfahrer, der höchstens 48 km/h fährt: Essen 6,3, Pakete auf der Schwalbe 6,9, Rundfahrt 7,5; daraus gerechnet Taxi 5,8 und Abschleppen 8,1. Kehren, Rettung, Bus und Flusstaxi sind nur gerechnet |
 | Minispiel, erstes Mal / noch mal | 6,6 / 6,0 | Medaille 5, 10, 20 € (`runner.js`), Aufschlag 9, 20, 34 € je neue Stufe, Bestleistung 4 € |
 | Funde | 6,2 | Thesen 4 €, Tafeln 5 €, Zwerge und Fernrohre 8 €, Zugaben bei Stufen und vollem Satz |
 | Schwalbe (Mitfahrer und Fahrtwind) | 5,8 | 3 bis 12 € je Fahrgast, 1 € je 220 m, bis 6 € für Stil |

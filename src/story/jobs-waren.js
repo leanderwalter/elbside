@@ -61,7 +61,7 @@ export const essen = {
 };
 
 export const abschlepp = {
-  id: 'abschlepp', titel: 'Abschleppdienst', icon: 'auto', wo: { x: -962.8, z: 99.8, h: -1.03 }, typen: ['pickup'], geld: '12 € plus Strecke',
+  id: 'abschlepp', titel: 'Abschleppdienst', icon: 'auto', wo: { x: -962.8, z: 99.8, h: -1.03 }, typen: ['pickup'], geld: '10 € plus Strecke',
   anzeige: 'Haken sucht Verstärkung. Du ziehst Autos, die nicht mehr wollen. Zureden gehört dazu.', regel: 'Fahr zum Liegenbleiber, häng ihn an und zieh ihn in die Werkstatt. Der Anhang schwenkt aus.',
   async lauf(s) {
     const { ctx } = s, { vehicles, world } = ctx; await s.dienstwagen(this.typen, { wo: this.wo, text: 'Hol dir den Pick-up mit dem Haken.' }); const T = ['kleinwagen', 'limousine', 'kombi', 'trabant', 'wartburg'].filter((t) => vehicles.types?.[t]); s.empfindlich = 5.6;
