@@ -11,20 +11,24 @@ export default {
   id: 'buildings',
   /** near/far: geladene Kacheln/Blöcke, queue: offene Aufträge, tris/verts: geladene Geometrie, ms: mittlere Bauzeit im Worker */
   stats: { near: 0, far: 0, queue: 0, tris: 0, verts: 0, houses: 0, ms: 0, jobs: 0 },
-  async init(ctx) {
-    this.ctx = ctx; const { THREE } = ctx; this.group = new THREE.Group(); this.group.name = 'buildings'; ctx.scene.add(this.group); this.mats = materials();
-    this.blocks = []; for (let j = 0; j < NBZ; j++) for (let i = 0; i < NBX; i++) this.blocks.push({ i, j, x: X0 + i * BL, z: Z0 + j * BL, far: null, near: [], want: false, wf: false, d: 0 });
-    this.tiles = new Map(); this.inbox = []; this.jobs = []; this.busy = new Map(); this.hidden = new Set(); this.doors = new Map(); this.need = new Map(); this.c = new THREE.Vector3(); this.wet = this.snow = 0;
+  /** Der Worker baut die ersten Kacheln schon, während Himmel und Gelände entstehen */
+  vorab(ctx) { return this.frueh ??= this._frueh(ctx); },
+  async _frueh(ctx) {
+    this.ctx = ctx; this.blocks = []; for (let j = 0; j < NBZ; j++) for (let i = 0; i < NBX; i++) this.blocks.push({ i, j, x: X0 + i * BL, z: Z0 + j * BL, far: null, near: [], want: false, wf: false, d: 0 });
+    this.tiles = new Map(); this.inbox = []; this.jobs = []; this.busy = new Map(); this.hidden = new Set(); this.doors = new Map(); this.need = new Map(); this.c = new ctx.THREE.Vector3(); this.wet = this.snow = 0;
     this.worker = new Worker(new URL('./worker-buildings.js', import.meta.url), { type: 'module' });
     this.worker.onmessage = ({ data: m }) => this._msg(m); this.worker.onerror = (e) => console.error('[häuser] Worker', e.message ?? e);
-    const base = new URL('data/', document.baseURI).href, ix = await fetch(base + 'buildings/index.json').then((r) => r.ok ? r.json() : null).catch(() => null), w = ctx.world;
+    const base = new URL('data/', document.baseURI).href, [ix] = await Promise.all([fetch(base + 'buildings/index.json').then((r) => r.ok ? r.json() : null).catch(() => null), ctx.nach?.('world')]);
     // freistehende Mauern und offene Dächer (Tankstellen, Unterstände); die am Hauptbahnhof baut das Wahrzeichen
     const walls = (ix?.mauern ?? []).filter((q) => q.p && q.h > .3), canopies = (ix?.daecher ?? []).filter((q) => q.p && !(q.p[0] > 1130 && q.p[0] < 1330 && q.p[1] > -260 && q.p[1] < -60));
+    this.worker.postMessage({ t: 'init', base, poi: ctx.world.poi ?? [], walls, canopies }); const q = ctx.query; this._plan(+(q?.get('x') ?? 0), +(q?.get('z') ?? 0)); this._ask(); return { walls, canopies };
+  },
+  async init(ctx) {
+    const { walls, canopies } = await this.vorab(ctx), { THREE } = ctx, w = ctx.world; this.group = new THREE.Group(); this.group.name = 'buildings'; ctx.scene.add(this.group); this.mats = materials();
     for (const q of walls) { let a = 1e9, b = -1e9; for (let i = 0; i < q.p.length; i += 2) { const y = w.height(q.p[i], q.p[i + 1]); a = Math.min(a, y); b = Math.max(b, y); } w.addCollider({ type: 'poly', pts: q.p, y0: a - 1, y1: b + q.h, kind: 'wall' }); }
     for (const q of canopies) w.addCollider({ type: 'poly', pts: q.p, y0: q.h - .32, y1: q.h, walkable: true, kind: 'roof' });
-    this.worker.postMessage({ t: 'init', base, poi: w.poi ?? [], walls, canopies });
     ctx.bus.on('player:teleport', () => { this.next = 0; });
-    const q = ctx.query, x = +(q?.get('x') ?? 0), z = +(q?.get('z') ?? 0), t = performance.now(); this._plan(x, z);
+    const q = ctx.query, x = +(q?.get('x') ?? 0), z = +(q?.get('z') ?? 0), t = performance.now();
     while (performance.now() - t < 3500 && !this.blocks.some((b) => b.near.length && b.near.every((n) => n))) { await new Promise((r) => setTimeout(r, 15)); this._take(4); this._ask(); if (this.blocks.filter((b) => b.want && b.d < 10).every((b) => this._ready(b))) break; }
     this._show(x, 20, z);
   },
@@ -50,7 +54,7 @@ export default {
       if (b.d > R + 520) for (const [tx, tz] of this._tilesOf(b)) this._drop(this._key('n', tx, tz)); }
     this.jobs.sort((a, b) => a.p - b.p); this.px = x; this.pz = z;
   },
-  _ask() { while (this.busy.size < 2 && this.jobs.length) { const j = this.jobs.shift(); if (this.busy.has(j.k)) continue; const H = this._H(j.tx, j.tz, j.t === 'far' ? 2 : 1); this.busy.set(j.k, 1); this.worker.postMessage({ t: j.t, tx: j.tx, tz: j.tz, det: j.det, H }, [H.d.buffer]); } this.stats.queue = this.jobs.length + this.busy.size; },
+  _ask() { while (this.busy.size < (this.group ? 2 : 4) && this.jobs.length) { const j = this.jobs.shift(); if (this.busy.has(j.k)) continue; const H = this._H(j.tx, j.tz, j.t === 'far' ? 2 : 1); this.busy.set(j.k, 1); this.worker.postMessage({ t: j.t, tx: j.tx, tz: j.tz, det: j.det, H }, [H.d.buffer]); } this.stats.queue = this.jobs.length + this.busy.size; },
   _msg(m) {
     if (m.t === 'near' || m.t === 'far') this.inbox.push(m); else if (m.t === 'err') console.warn('[häuser] Haus', m.i, m.m); else if (m.t === 'fail') { console.warn('[häuser]', m.m); this.busy.delete(m.kind === 'near' ? this._key('n', m.tx, m.tz) : this._key('f', m.tx / 2, m.tz / 2)); }
     else if (m.t === 'dirty') { for (const [tx, tz] of m.tiles) { const k = this._key('n', tx, tz), t = this.tiles.get(k), b = this.blocks[(tz >> 1) * NBX + (tx >> 1)]; this.need.set(k, m.hv).set(this._key('f', b.i, b.j), m.hv); if (t) t.dirty = true; if (b.far) b.far.dirty = true; } this.next = 0; }

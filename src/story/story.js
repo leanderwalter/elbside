@@ -22,6 +22,7 @@
 import { Szene, Stopp, schlaf } from './story-szene.js';
 import { FIGUREN, stimmen } from './story-figuren.js';
 import { Sonntag } from './story-sonntag.js';
+import { obj, liste, zahl } from './shop-stand.js';
 import { t } from '../core/i18n.js';
 const dateien = import.meta.glob('./kapitel/k*.js'), GOLD = '#d9a441';
 
@@ -33,7 +34,11 @@ export default {
     this.bereit = false; this.kaethe = new Sonntag(this); ctx.bus.on('ready', () => { stimmen(ctx.audio); }); ctx.bus.on('play', () => { this.bereit = true; if (!this.active) this.marke(); }); ctx.bus.on('save:reset', () => { if (!this.active) this.marke(); });
     addEventListener('unhandledrejection', (e) => { if (e.reason instanceof Stopp) e.preventDefault(); }); // abgebrochene Nebenläufe sind kein Fehler
   },
-  get stand() { return this.ctx.save.get('story', null) ?? { fertig: {}, lauf: null }; },
+  /** Spielstand, auch aus einem alten oder halben: Was nicht passt, fehlt. Ohne brauchbares Bild beginnt das Kapitel an seinem Startort, fertige Schritte bleiben fertig */
+  get stand() {
+    const s = obj(this.ctx.save.get('story', null)), l = obj(s.lauf), b = obj(l.bild), p = obj(b.player); if (!this.byId(l.id)) return { fertig: obj(s.fertig), lauf: null };
+    return { fertig: obj(s.fertig), lauf: { ...l, schritte: liste(l.schritte).filter((x) => typeof x === 'string'), data: obj(l.data), belohnung: liste(l.belohnung), zeit: zahl(l.zeit), bild: Number.isFinite(p.x) && Number.isFinite(p.z) ? { ...b, player: { ...p, y: Number.isFinite(p.y) ? p.y : undefined, heading: zahl(p.heading) }, hour: zahl(b.hour, 12), npcs: obj(b.npcs), autos: liste(b.autos).filter((a) => a && typeof a.type === 'string') } : null } };
+  },
   speichere() { this.ctx.save.set('story', { fertig: this.st.fertig, lauf: this.st.lauf }); },
   byId(id) { return this.chapters.find((c) => c.id === id); },
   /** nächstes offenes Kapitel (angefangenes zuerst) */

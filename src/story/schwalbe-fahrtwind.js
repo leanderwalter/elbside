@@ -13,13 +13,13 @@ const LIVE = { schraeglage: '°', drift: '°', hinterrad: 'm', sprung: 's' };
 const CSS = `
 .sws-wind { position: absolute; right: -.3em; bottom: -.4em; width: 15.2em; height: 15.2em; pointer-events: none; opacity: 0; transition: opacity .3s; font-family: var(--schrift-plakat); color: var(--papier); }
 .sws-wind.an { opacity: 1; } .sws-wind svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 .08em .12em rgb(5 15 15 / .55)); }
-.sws-wind path { fill: none; stroke-linecap: round; } .sws-wind .spur { stroke: var(--papier); stroke-opacity: .3; stroke-width: 1.6; } .sws-wind .rest { stroke: var(--messing-2, #f0c36a); stroke-width: 3.4; }
+.sws-wind path { fill: none; stroke-linecap: round; } .sws-wind .spur { stroke: var(--papier); stroke-opacity: .3; stroke-width: 1.6; } .sws-wind .rest { stroke: #f0c36a; stroke-width: 3.4; }
 .sws-wind.knapp .rest { stroke: #ff8f78; }
 .sws-wind .text { position: absolute; right: 14.7em; bottom: 2em; text-align: right; white-space: nowrap; text-shadow: 0 .05em .1em rgb(5 15 15 / .9), 0 0 .55em rgb(5 15 15 / .65); }
-.sws-wind .art { display: block; font: 700 1.02em/1.15 var(--schrift-plakat); letter-spacing: .03em; min-height: 1.15em; } .sws-wind .art b { font-weight: 800; color: var(--messing-2, #f0c36a); margin-left: .3em; font-variant-numeric: tabular-nums; }
+.sws-wind .art { display: block; font: 700 1.02em/1.15 var(--schrift-plakat); letter-spacing: .03em; min-height: 1.15em; } .sws-wind .art b { font-weight: 800; color: #f0c36a; margin-left: .3em; font-variant-numeric: tabular-nums; }
 .sws-wind .zahl { display: inline-block; font: 800 2.55em/1 var(--schrift-plakat); letter-spacing: -.005em; font-variant-numeric: tabular-nums; }
 .sws-wind .mal { display: inline-grid; place-items: center; min-width: 1.75em; height: 1.75em; margin-left: .38em; padding: 0 .2em; border-radius: 50%; background: var(--siegel); color: #fff3dc; font: 800 1.2em/1 var(--schrift-plakat); text-shadow: none; transform: rotate(-7deg); vertical-align: .28em; box-shadow: 0 .1em .25em rgb(5 15 15 / .5), inset 0 0 0 .09em rgb(255 240 215 / .45); font-variant-numeric: tabular-nums; }
-.sws-wind .mal[hidden] { display: none; } .sws-wind.bank .zahl { color: var(--messing-2, #f0c36a); } .sws-wind.riss .zahl { color: #ffb3a4; text-decoration: line-through; text-decoration-thickness: .08em; } .sws-wind.riss .spur { stroke-dasharray: 9 7; }
+.sws-wind .mal[hidden] { display: none; } .sws-wind.bank .zahl { color: #f0c36a; } .sws-wind.riss .zahl { color: #ffb3a4; text-decoration: line-through; text-decoration-thickness: .08em; } .sws-wind.riss .spur { stroke-dasharray: 9 7; }
 .els.beruehrt .sws-wind { right: 1em; bottom: auto; top: 5.2em; width: auto; height: auto; } .els.beruehrt .sws-wind svg { display: none; } .els.beruehrt .sws-wind .text { position: static; }
 @media (prefers-reduced-motion: reduce) { .sws-wind { transition: none; } }`;
 

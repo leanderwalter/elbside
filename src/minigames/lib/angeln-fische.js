@@ -88,6 +88,8 @@ const SPRUECHE = {
   muell: ['Auch ein Fang. Die Elbe sagt danke.', 'Kein Fisch, aber wehrt sich weniger.', 'Leg’s zu den anderen. Wir machen ein Museum auf.'],
   neu: ['Kommt ins Fangbuch. Ordentlich schreiben.'],
   koeder: ['Toter Köderfisch an den Haken. Jetzt kommen die mit Zähnen.', 'Klein gegen groß tauschen. So fing die Hanse auch an.'],
+  raub: ['Hinter deinem Fisch ist noch einer. Ein größerer.', 'Kleiner Fisch, großer Schatten. Überleg dir was.', 'Der da hinten hat noch nicht gefrühstückt.'],
+  raubzack: ['Fisch im Fisch. Zwei zum Preis von einem.', 'Der wollte frühstücken. Jetzt frühstückst du.', 'So hat’s mein Vater gemacht. Und dessen Vater hat’s verboten.'],
   beisszeit: ['Letzte Minute. Jetzt frühstücken alle. Auch du.'],
   kurfuerst: ['Der Schatten im Kolk da … das ist kein Baumstamm. Das ist der Kurfürst. Ganz runter auf Grund, am besten mit Köderfisch.'],
   kfhaken: ['Du hast ihn. DU HAST IHN. Ganz ruhig. Ich bin auch ruhig. ICH BIN RUHIG!'],

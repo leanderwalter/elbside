@@ -14,6 +14,8 @@ export const DINGE = [
   { art: 'ballen', s: 420, d: -2.6 }, { art: 'ballen', s: 432, d: 2.7 }, { art: 'ballen', s: 445, d: -2.5 }, { art: 'pfuetze', s: 512, d: -1.2, l: 3.4, b: 1.8 }, { art: 'kuh', s: 624, d: 2.5 }, { art: 'pfuetze', s: 670, d: .3, l: 3.6, b: 2 },
   { art: 'ballen', s: 716, d: -1.6 }, { art: 'ballen', s: 742, d: 1.2 }, { art: 'pfuetze', s: 788, d: 2.6, l: 5, b: 2.4 }, { art: 'ballen', s: 800, d: -3.2 }, { art: 'pfuetze', s: 924, d: 1.4, l: 3.4, b: 2 }, { art: 'ballen', s: 950, d: -1.9 }, { art: 'ballen', s: 957, d: 2.6 }, { art: 'pfuetze', s: 1006, d: -2.6, l: 3.2, b: 1.8 },
 ];
+// Krögers Heugebläse pusten von hinten: [von, bis, d]. Drei auf den letzten 150 m, das zweite zwischen zwei Ballen
+export const GEBLAESE = [[886, 899, 2.3], [944, 957, .4], [1009, 1022, -1.7]], GEBL_B = 1.25;
 export const HUEHNER = [[174, 3], [586, 4], [882, 4], [982, 3]]; // [s, Anzahl]
 const lin = (T, s) => { let i = 1; while (i < T.length - 1 && T[i][0] < s) i++; const [a, b] = T[i - 1], [c, d] = T[i], t = Math.max(0, Math.min(1, (s - a) / (c - a))); return b + (d - b) * t; };
 

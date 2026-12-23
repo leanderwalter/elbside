@@ -2,6 +2,8 @@
 import { t } from '../core/i18n.js';
 import { Ball } from '../core/ball.js';
 import { anleitung, geraet } from '../ui/anleitung.js';
+/** Zahl mit Dezimalkomma */
+const komma = (v, n) => v.toFixed(n).replace('.', ',');
 const files = import.meta.glob('./games/*.js'), MEDAL = ['', '🥉', '🥈', '🥇'];
 export default {
   id: 'minigames', active: null, list: [], byId: {},
@@ -19,7 +21,7 @@ export default {
   },
   best(id) { return this.ctx.save.get('best', {})[id] ?? null; },
   medal(s, v) { if (v == null) return 0; const m = s.score?.medals; if (!m) return 1; const hi = s.score.better !== 'low'; let r = 0; m.forEach((x, i) => { if (hi ? v >= x : v <= x) r = i + 1; }); return r; },
-  fmt(s, v) { if (v == null) return '–'; if (s.score?.fmt) return s.score.fmt(v); const u = s.score?.unit ?? ''; if (u === 's') return v >= 60 ? `${Math.floor(v / 60)}:${(v % 60).toFixed(1).padStart(4, '0')}` : v.toFixed(1) + ' s'; return (Number.isInteger(v) ? v : v.toFixed(1)) + ' ' + t(u); },
+  fmt(s, v) { if (v == null) return '–'; if (s.score?.fmt) return s.score.fmt(v); const u = s.score?.unit ?? ''; if (u === 's') { const w = Math.round(v * 10) / 10; return w >= 60 ? `${Math.floor(w / 60)}:${komma(w % 60, 1).padStart(4, '0')}` : komma(w, 1) + ' s'; } return (Number.isInteger(v) ? v : komma(v, 1)) + ' ' + t(u); },
   /** startet ein Spiel; opt.story: von der Geschichte gerufen (keine Karten), gibt Promise<{score, medal, failed}> */
   async start(id, opt = {}) {
     const s = this.byId[id], { ctx } = this; if (!s || this.active) return null; const g = new Game(ctx, s, opt, this); this.active = g; ctx.bus.emit('minigame:start', { id }); ctx.input.unlock();
@@ -29,7 +31,7 @@ export default {
       if (s.place && Math.hypot(back.x - s.place.x, back.z - s.place.z) > 60) { g.back = { x: s.place.x, z: s.place.z, h: s.place.heading ?? 0 }; }
       if (s.place) { ctx.player.teleport(s.place.x, s.place.z, s.place.heading ?? 0); await ctx.world.loadAround(s.place.x, s.place.z, 700); }
       if (s.hour != null) { g.oldHour = ctx.sky.hour; ctx.sky.setHour(s.hour); } if (s.weather) { g.oldWeather = ctx.sky.weather; ctx.sky.setWeather(s.weather); }
-      await s.load?.(g); g.loaded = true; await ctx.ui.fade(false, 250);
+      await s.load?.(g); g.loaded = true; await ctx.programme?.fertig(5000); /* Grafikprogramme noch hinter der Blende übersetzen */ await ctx.ui.fade(false, 250);
       if (!opt.story && !ctx.query.has('test')) { const ok = await card(ctx, this, s); if (!ok) { g.result = { score: null, failed: true, quit: true }; throw 'quit'; } }
       if (s.countdown !== false && !ctx.query.has('test')) for (const n of ['3', '2', '1', { de: 'Los!', en: 'Go!' }]) { ctx.ui.banner(n, '', { big: true, ms: 650 }); ctx.audio.play(n === '3' || n === '2' || n === '1' ? 'count' : 'go'); await wait(700); }
       ctx.input.update(); g.running = true; s.start?.(g); res = await g.done;
@@ -44,7 +46,7 @@ export default {
     return again ? this.start(id, opt) : res;
   },
   quit() { this.active?.quit(); },
-  update(dt) { const g = this.active; if (!g?.running) return; g.time += dt; try { g.spec.update?.(g, dt); for (const f of g.ticks) f(dt); if (g.left != null && g.running) { g.left = Math.max(0, g.left - dt); g.hud('time', { de: 'Zeit', en: 'Time' }, g.left.toFixed(g.left < 10 ? 1 : 0)); if (g.left <= 0) { g.left = null; g.onTime?.(); } } } catch (e) { console.error('[minispiel]', g.spec.id, e); if (++g.errors > 5) g.fail({ de: 'Hier klemmt gerade was. Das lag nicht an dir.', en: 'Game error' }); } },
+  update(dt) { const g = this.active; if (!g?.running) return; g.time += dt; try { g.spec.update?.(g, dt); for (const f of g.ticks) f(dt); if (g.left != null && g.running) { g.left = Math.max(0, g.left - dt); g.hud('time', { de: 'Zeit', en: 'Time' }, komma(g.left, g.left < 10 ? 1 : 0)); if (g.left <= 0) { g.left = null; g.onTime?.(); } } } catch (e) { console.error('[minispiel]', g.spec.id, e); if (++g.errors > 5) g.fail({ de: 'Hier klemmt gerade was. Das lag nicht an dir.', en: 'Game error' }); } },
   /** Pause und Abbruch während des Spiels macht das Pausenmenü (ui/menu.js). Hier nur: Startkarte neu beschriften, wenn das Gerät wechselt */
   frame() { if (this.karte && this.karte.geraet !== geraet(this.ctx)) this.karte.neu(); },
 };

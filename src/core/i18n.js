@@ -5,7 +5,7 @@ export const getLang = () => lang;
 export function setLang(l) { lang = l === 'en' ? 'en' : 'de'; document.documentElement.lang = lang; }
 /** t({de:'Hallo {n}', en:'Hello {n}'}, {n: 3}) */
 export function t(x, v) {
-  let s = x == null ? '' : typeof x === 'string' ? x : (x[lang] ?? x.de ?? x.en ?? '');
+  let s = x == null ? '' : typeof x === 'string' || typeof x === 'number' ? String(x) : String(x[lang] ?? x.de ?? x.en ?? '');
   if (v) s = s.replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m);
   return s;
 }

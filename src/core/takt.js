@@ -1,0 +1,34 @@
+// Gemeinsames Zeitkonto je Bild für alles, was unterwegs gebaut, eingehängt oder hochgeladen wird (Häuser, Straßen, Wahrzeichen, Pflanzen, Möbel, Autos, Gelände, Schilder).
+// Zusammen höchstens MS Millisekunden und KB Kilobyte neue Puffer je Bild. Wollen mehrere im selben Bild, kommen sie nacheinander dran; wer leer ausgeht, ist im nächsten Bild vorn.
+//   takt.darf(ctx, wer, ms, kb = 0) -> bool     ein unteilbares Stück (geschätzte Dauer): true = jetzt tun, danach mit nimm() die echte Zeit buchen
+//   takt.zeit(ctx, wer, wunsch) -> ms           Arbeit in Scheiben: so lange darf in diesem Bild gearbeitet werden (0 = gar nicht), danach nimm()
+//   takt.nimm(ctx, ms, kb = 0)                  verbrauchte Zeit buchen, auch von Arbeit, die nicht warten kann (dann ohne darf/zeit)
+//   takt.frei(ctx) -> bool                      niemand schaut hin: Ladebild oder Menü. Dann gibt es keine Grenze
+// Niemand verhungert: Wer sechs Bilder (darf: dreizehn) vergeblich gefragt hat, bekommt sein Stück auch bei vollem Konto.
+// Wer etwas braucht, bevor der Spieler dort ankommt (Kollisionskörper), fragt nicht, sondern bucht nur.
+const MS = 4, KB = 2500, EILE = 9; // EILE: kurz nach einem Ortswechsel mehr je Bild, damit die Stadt schnell steht
+
+export const takt = {
+  f: -1, t: -1e9, ms: 0, kb: 0, grenze: MS, eil: 0, x: NaN, z: NaN, wart: new Map(),
+  /** neues Bild? Dann Konto leeren (auch nach 40 ms ohne neue Bildnummer, etwa in Prüfskripten) */
+  _bild(ctx) {
+    const f = ctx.time?.frame ?? 0, t = performance.now(); if (f === this.f && t - this.t < 40) return; const p = ctx.camera?.position;
+    if (p) { if (Math.abs(p.x - this.x) + Math.abs(p.z - this.z) > 60) this.eil = 90; this.x = p.x; this.z = p.z; } if (this.eil > 0) this.eil--;
+    this.f = f; this.t = t; this.ms = this.kb = 0; this.grenze = this.frei(ctx) ? 1e6 : this.eil ? EILE : MS;
+    for (const [k, w] of this.wart) if (f - w.zu > 3 || w.zu > f) this.wart.delete(k);
+  },
+  frei(ctx) { return !ctx.booted || ctx.playing === false; },
+  /** Zeit und Kilobyte, die Leute vor mir in der Schlange noch bekommen (nur wer schon in einem früheren Bild leer ausging) */
+  _vor(wer, f) { let ms = 0, kb = 0, n = 0; for (const [k, w] of this.wart) { if (k === wer) break; if (w.seit < f) { ms += w.ms; kb += w.kb; n++; } } this._vkb = kb; this._vn = n; return ms; },
+  _hinten(wer, ms, kb, f) { const w = this.wart.get(wer); if (w) { w.zu = f; w.ms = ms; w.kb = kb; } else this.wart.set(wer, { seit: f, zu: f, ms, kb }); },
+  darf(ctx, wer, ms = 1, kb = 0) {
+    this._bild(ctx); const f = this.f, v = this._vor(wer, f), leer = !this.ms && !this.kb && !this._vn;
+    if (leer || this.ms + v + ms <= this.grenze && (this.grenze > MS * 9 || this.kb + this._vkb + kb <= KB) || f - (this.wart.get(wer)?.seit ?? f) > 12) { this.wart.delete(wer); return true; }
+    this._hinten(wer, Math.min(ms, MS), Math.min(kb, KB), f); return false;
+  },
+  zeit(ctx, wer, wunsch) {
+    this._bild(ctx); const f = this.f; let r = this.grenze - this.ms - this._vor(wer, f); if (f - (this.wart.get(wer)?.seit ?? f) > 5) r = Math.max(r, 1); if (r >= .3) { this.wart.delete(wer); return Math.min(wunsch, r); }
+    this._hinten(wer, Math.min(wunsch, 1.5), 0, f); return 0;
+  },
+  nimm(ctx, ms, kb = 0) { this._bild(ctx); this.ms += ms; this.kb += kb; },
+};

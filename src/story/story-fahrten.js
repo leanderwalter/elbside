@@ -35,10 +35,10 @@ export function plane(s, o) {
   s.spawn(grp, { x: o.x, z: o.z, heading: o.heading ?? 0 }); const koerper = s.collider({ type: 'circle', x: o.x, z: o.z, r: .8, y0: s.y(o.x, o.z) - .3, y1: s.y(o.x, o.z) + 1.1, kind: 'plane' });
   return { o: grp, koerper, weg: () => { koerper(); grp.removeFromParent(); }, ziehen(sek = 1.5) { let k = 0; koerper(); zettel.visible = false; s.sound('cloth', { pos: grp.position, vol: .9 }); return s.pending((ok) => s.tick((dt) => { k = min(1, k + dt / sek); setze(k); if (k >= 1) ok(); }), (ok) => { setze(1); ok(); }); } };
 }
-/** kleiner Pappzettel mit Handschrift */
-export function schild(zeilen, b = .34, h = .24) {
+/** kleiner Pappzettel mit Handschrift; klammer = unten mit einer Wäscheklammer festgemacht */
+export function schild(zeilen, b = .34, h = .24, klammer = false) {
   const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / b); const g = c.getContext('2d'); g.fillStyle = '#efe4c4'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#1d2a4a'; g.textAlign = 'center'; const zh = c.height / (zeilen.length + .7); zeilen.forEach((q, i) => { let n = zh * .82; do { g.font = `${i ? 500 : 700} ${n}px 'Bradley Hand','Segoe Script','Comic Sans MS',cursive`; n -= 2; } while (g.measureText(q).width > c.width * .92 && n > 14); g.fillText(q, c.width / 2, zh * (i + 1.05)); });
-  const x = new THREE.CanvasTexture(c); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(b, h), new THREE.MeshStandardMaterial({ map: x, roughness: .9, side: THREE.DoubleSide })); m.name = 'schild'; return m;
+  const x = new THREE.CanvasTexture(c); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(b, h), new THREE.MeshStandardMaterial({ map: x, roughness: .9 })); m.name = 'schild'; const r = new THREE.Mesh(m.geometry, new THREE.MeshStandardMaterial({ color: '#d9cba6', roughness: .95 })); r.rotation.y = Math.PI; m.add(r); if (klammer) for (const t of [-1, 1]) { const k = new THREE.Mesh(new THREE.BoxGeometry(.016, .062, .006), new THREE.MeshStandardMaterial({ color: '#c79a5b', roughness: .8 })); k.position.set(0, -h / 2 - .004, t * .0045); k.rotation.x = t * .05; k.castShadow = true; m.add(k); } return m; // hinten blanke Pappe statt Spiegelschrift
 }
 
 // ------------------------------------------------------------------ Fahrzeug

@@ -310,7 +310,7 @@ export class Dienst {
 }
 
 // ---------------------------------------------------------------- Grundklasse für alles, worauf man sitzt
-let nr = 0;
+let nr = 0; const BEGINN = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
 /** Reittier oder Gefährt mit eigenem, einfachem Zustand s (alle Zahlen darin werden für Zwischenbilder geglättet) auf der Fahrzeugbasis aus physics.js.
  *  Unterklasse: neuer Zustand in anfang(), teil(h, v, u, fx, fz) je Teilschritt, bild(r, dt) je Bild mit den geglätteten Werten r. */
 export class Gefaehrt extends Vehicle {
@@ -327,9 +327,10 @@ export class Gefaehrt extends Vehicle {
   heading0() { return Math.atan2(this.B.x, this.B.z); }
   step(h) {
     const s = this.s, vel = this.vel; if (this.neu) { this.neu = false; const v0 = V(vel.x, vel.y, vel.z); this.settle(); vel.copy(v0); }
-    s.x += this.p.x - this.last.x; s.z += this.p.z - this.last.z; s.y += this.p.y - this.last.y; Object.assign(this.o, s); this.p0.copy(this.p); this.q0.copy(this.q); this.tt += h;
+    s.x += this.p.x - this.last.x; s.z += this.p.z - this.last.z; s.y += this.p.y - this.last.y; Object.assign(this.o, s); const P0 = BEGINN.p.copy(this.p), Q0 = BEGINN.q.copy(this.q); this.tt += h;
     this.teil(h); if (!Number.isFinite(s.x + s.y + s.z + s.h + vel.x + vel.y + vel.z + this.w.y)) { vel.set(0, 0, 0); this.w.set(0, 0, 0); const g = this.good ?? this._pub; Object.assign(s, { x: g.x || 0, z: g.z || 0, h: g.h || 0, neig: 0, nick: 0 }); s.y = this.world.height(s.x, s.z); this.anfang?.(); }
     this.w.x = this.w.z = 0; this._axes(); this._schreib(); if (this.near.length && !this.geist) { this._axes(); this._walls(h); }
+    if (P0.distanceToSquared(this.p) < 1) { this.p0.copy(P0); this.q0.copy(Q0); } // _schreib setzt auch die Anfangslage; fürs Zwischenbild gilt die Lage vom Beginn des Teilschritts, sonst ruckelt die Fahrt bei jeder Bildrate. Weiter als 1 m = versetzt: ohne Zwischenbild
   }
   begin(dt) {
     super.begin(dt); if (this.driver !== this.alt) { const a = this.alt; this.alt = this.driver; this.wechsel(this.driver, a); }

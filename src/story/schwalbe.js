@@ -17,6 +17,7 @@ import { Sozius } from './schwalbe-sozius.js';
 import { Orte } from './schwalbe-orte.js';
 import { Zubehoer, app } from './schwalbe-app.js';
 import { ANIM } from '../life/people-anim.js';
+import { obj, passend } from './shop-stand.js';
 const { sin, cos, abs, min, max, hypot, sqrt, random } = Math, aus = (l) => l[random() * l.length | 0], klemm = (v, a, b) => max(a, min(b, v));
 
 let STRAHL = null;
@@ -25,7 +26,7 @@ const LEER = () => ({ hat: false, farbe: 'himmelblau', km: 0, tuning: 0, x: null
 let FARBEN = [['olivgruen', 'Olivgrün', '#5f6638', '#2a2520'], ['billardgruen', 'Billardgrün', '#17694a', '#d8cdb4'], ['tundragrau', 'Tundragrau', '#9da08f', '#6b3a2c'], ['himmelblau', 'Himmelblau', '#4f9fd0', '#d9d6cc'], ['saharabraun', 'Saharabraun', '#b07c48', '#33261d'], ['safrangelb', 'Safrangelb', '#e3a01c', '#222120'], ['bordeaux', 'Bordeaux', '#6d1524', '#d3c3a4'], ['mattschwarz', 'Mattschwarz', '#232427', '#7b4a2b']].map(([id, de, lack, sitz]) => ({ id, name: { de }, lack, sitz }));
 
 const T = {
-  keine: ['Du pfeifst. Es kommt keine. Du hast ja auch noch keine.', 'Niemand kommt. In einer Scheune wartet eine, die weiß nur noch nichts davon.'],
+  keine: ['Du pfeifst. Es kommt keine. Du hast ja auch noch keine.', 'Niemand kommt. Am Bahnhof steht eine unter einer Plane, die hört dich noch nicht.'],
   sitzt: ['Du sitzt drauf.', 'Sie ist unter dir. Schon die ganze Zeit.', 'Näher geht es nicht.'],
   fremd: ['Erst aussteigen. Sie ist eifersüchtig.', 'Nicht, solange du fremdfährst.'],
   luft: ['Erst landen, dann pfeifen.', 'Fliegen kann sie nicht. Der Name täuscht.'],
@@ -47,7 +48,7 @@ export default {
   id: 'schwalbe', mine: null, cache: {}, farben: FARBEN,
 
   init(ctx) {
-    this.ctx = ctx; this.st = { ...LEER(), ...ctx.save.get('schwalbe', {}) }; this.uhr = 0; this.ruht = 0; this.zuletzt = -99; this.gut = null; this.fahrt = 0; this.tippT = 16; this.auftritt = null; this.wartet = null; const { bus } = ctx;
+    this.ctx = ctx; { const roh = obj(ctx.save.get('schwalbe', {})); this.st = passend(LEER(), roh); if (Array.isArray(roh.farbe) && roh.farbe.every((f) => typeof f === 'string') && roh.farbe.length) this.st.farbe = roh.farbe; } this.uhr = 0; this.ruht = 0; this.zuletzt = -99; this.gut = null; this.fahrt = 0; this.tippT = 16; this.auftritt = null; this.wartet = null; const { bus } = ctx;
     this.fahrtwind = new Fahrtwind(this); this.sozius = new Sozius(this); this.orte = new Orte(this); this.zubehoer = new Zubehoer(this);
     import('../vehicles/schwalbe-modell.js').then((m) => { if (m.FARBEN?.length) this.farben = FARBEN = m.FARBEN.map((f) => ({ ...f })); }).catch(() => {});
     ctx.audio?.register?.('schwalbe:pfiff', { v: 2, db: -17, ref: 9, max: 160, render: (k, i) => { const h = i ? 1.06 : 1, x = k.osc(.66, (t) => h * (t < .27 ? 1480 + 1050 * (t / .27) ** 1.7 : 1750 + 1250 * Math.sin(min(1, (t - .27) / .3) * 2.1)) + 14 * Math.sin(t * 90)); k.env(x, (t) => t < .24 ? min(1, t / .03) * min(1, (.24 - t) / .03) : t < .29 ? 0 : min(1, (t - .29) / .025) * min(1, (.66 - t) / .12)); k.add(x, k.env(k.bp(k.noise(.66), 2300, 2.5), (t) => (t < .24 || t > .29) ? min(1, (.66 - t) / .1) : 0), 0, .1); return k.fade(x, .01, .04); } });
@@ -111,7 +112,7 @@ export default {
   // ---------------------------------------------------------------- Rufen
   call(o = {}) {
     const { ctx } = this, { player: P, ui, audio, world: w } = ctx, sag = (k, icon = 'moped') => { ui.toast({ de: aus(T[k]) }, { icon, ms: 3200 }); return false; };
-    if (!P || P.locked && !o.still || ctx.time.now - this.zuletzt < 1.1) return false; if (ctx.minigames?.active) return sag('spiel'); const frei = ctx.menu?.modus !== 'story' && !ctx.story?.active;
+    if (!P || P.locked && !o.still || ctx.time.now - this.zuletzt < 1.1) return false; if (ctx.minigames?.active) return sag('spiel'); const frei = !ctx.story?.active || this.kapitel !== 'k1'; // nur vor der Übergabe in Kapitel 1 gibt es noch keine
     if (!this.besitzt && !frei) { this.zuletzt = ctx.time.now; this._pfeif(); return sag('keine'); }
     if (P.vehicle && P.vehicle !== this.mine) return sag('fremd'); if (['fall', 'chute'].includes(P.mode) || P.mode === 'foot' && !P.grounded && P.pos.y - w.ground(P.pos.x, P.pos.z, P.pos.y + .3).y > 4) return sag('luft');
     const jetzt = ctx.time.now, nochmal = jetzt - this.zuletzt < 6; this.zuletzt = jetzt; if (!this.st.hat) { this.st.hat = true; this.merken(); }
@@ -195,7 +196,8 @@ export default {
   frame(real) { this._start(real); },
   /** nie verloren: verschwunden, versunken oder umgefallen wird leise geheilt; Fahrzeuge der Geschichte werden zur eigenen */
   _huete() {
-    const { ctx } = this, { player: P, world: w, story } = ctx; if (!this.besitzt || ctx.minigames?.active) return;
+    const { ctx } = this, { player: P, world: w, story } = ctx; if (this.spielt && !this.st.hat && !story?.active && !this.wartet && !ctx.minigames?.active && !ctx.query.has('test') && !ctx.menu?.open) { this.give({ still: true }); this._marke(true); ctx.ui.toast({ de: `Käthe leiht dir ihre Schwalbe. ${this._taste('schwalbe')} ruft sie, egal wo du bist.` }, { icon: 'moped', ms: 6000 }); }
+    if (!this.besitzt || ctx.minigames?.active) return;
     if (story?.active) { const e = this._ausGeschichte(); if (e && e !== this.mine) { const m = this.faehrt; if (!m) this._nimm(e); else if (hypot(m.pos.x - e.pos.x, m.pos.z - e.pos.z) < 25) { const { x, y, z } = m.pos, h = m.heading, a = m.vel.clone(); P.exit(true, true); e.place(x, z, h, y); e.schonAn = true; e.vel.copy(a); this._nimm(e); P.enter(e); setTimeout(() => { e.schonAn = false; }, 1500); } return; } }
     const v = this.mine; if (!v || v.removed) { this.mine = null; if (this.auftritt) return; const s = this.st, p = P.vehicle?.pos ?? P.pos; if (s.x == null) this._daneben(); else if (hypot(s.x - p.x, s.z - p.z) > 3 && this._trocken(s)) this.hol(s.x, s.z, s.h, s.y); else this._daneben(); return; }
     if (this.faehrt) { if (v.water < .05 && !v.liegt && !v.luft && abs(v.speed) > 2 && (this.gutT = (this.gutT ?? 0) + 1) % 4 === 0) { const e = w.roads?.nearest(v.pos.x, v.pos.z, 8); if (e && e.dist < e.edge.w / 2) this.gut = { x: v.pos.x, y: v.pos.y, z: v.pos.z, h: v.heading }; } return; }

@@ -24,16 +24,23 @@ const bauteil = (d, mat, name) => { const m = netz(d, [['position', d.p, 3], ['n
 
 export default {
   id: 'roads', crossings: [],
+  /** Der Worker rechnet Kachelbilder, Ampeln und die ersten Kacheln schon, während Himmel und Gelände entstehen; seine Post bleibt liegen, bis init da ist */
+  vorab(ctx) { return this.frueh ??= this._frueh(ctx); },
+  async _frueh(ctx) {
+    this.ctx = ctx; await ctx.nach?.('world'); const w = ctx.world, d = this.daten = { roads: { names: w.roads.names, nodes: w.roads.nodes, edges: w.roads.edges }, rail: w.rail, hoehen: w.h.slice(), klassen: w.classes?.slice() ?? null };
+    try { this.werker = new Worker(new URL('./roads-worker.js', import.meta.url), { type: 'module', name: 'strassen' }); this.post = []; this.werker.onmessage = ({ data }) => { if (this.post) this.post.push(data); else this._an(data); }; this.werker.onerror = (e) => console.error('[strassen] Worker', e.message); this.werker.postMessage({ art: 'start', d }, [d.hoehen.buffer, ...(d.klassen ? [d.klassen.buffer] : [])]); this.sende = (m) => this.werker.postMessage(m); }
+    catch (e) { console.warn('[strassen] ohne Worker', e); this.werker = this.post = null; return; }
+    this.kacheln = new Map(); this.offen = new Set(); this._start();
+  },
+  _start() { const { ctx } = this, q = ctx.query, x = +(q?.get('x') ?? ctx.player?.pos?.x ?? 0), z = +(q?.get('z') ?? ctx.player?.pos?.z ?? 0); this._waehle(new THREE.Vector3(x, ctx.world.height(x, z) + 10, z)); },
   async init(ctx) {
-    this.ctx = ctx; const w = ctx.world, { scene } = ctx; this.gruppe = new THREE.Group(); this.gruppe.name = 'strassen'; scene.add(this.gruppe); this.kacheln = new Map(); this.offen = new Set(); this.zellen = new Map(); this.schalt = new Map(); this.anlagen = [];
+    this.ctx = ctx; await this.vorab(ctx); const w = ctx.world, { scene } = ctx; this.gruppe = new THREE.Group(); this.gruppe.name = 'strassen'; scene.add(this.gruppe); this.kacheln ??= new Map(); this.offen ??= new Set(); this.zellen = new Map(); this.schalt = new Map(); this.anlagen = [];
     this.net = new Netz({ edges: w.roads.edges, nodes: w.roads.nodes, names: w.roads.names }); this.net.grund = (x, z) => w.height(x, z); this.net.hub = (i, s, y) => hub(this.net, i, s, y);
     this.mat = { flach: belag('flach'), hoch: belag('hoch'), fern: belag('fern'), bau: bau(), draht: draht(), lampen: lampen(), tafel: null };
     this.maske = new THREE.DataTexture(new Uint8Array(NTX * NTZ), NTX, NTZ, THREE.RedFormat); this.maske.needsUpdate = true; uni.uMaske.value = this.maske;
     this.auf = {}; const warte = (a) => new Promise((r) => { this.auf[a] = r; }); this._schwellen(); const fertig = Promise.all([warte('texturen'), warte('bilder'), warte('global')]);
-    const d = { roads: { names: w.roads.names, nodes: w.roads.nodes, edges: w.roads.edges }, rail: w.rail, hoehen: w.h.slice(), klassen: w.classes?.slice() ?? null };
-    try { this.werker = new Worker(new URL('./roads-worker.js', import.meta.url), { type: 'module', name: 'strassen' }); this.werker.onmessage = ({ data }) => this._an(data); this.werker.onerror = (e) => console.error('[strassen] Worker', e.message); this.werker.postMessage({ art: 'start', d }, [d.hoehen.buffer, ...(d.klassen ? [d.klassen.buffer] : [])]); this.sende = (m) => this.werker.postMessage(m); }
-    catch (e) { console.warn('[strassen] ohne Worker', e); const { Werk } = await import('./roads-werk.js'), k = new Werk(d); this.sende = (m) => setTimeout(() => this._an({ art: m.art, nr: m.nr, d: m.art === 'fern' ? k.fern() : k.kachel(m.nr) })); for (const a of ['bilder', 'global', 'texturen']) setTimeout(() => this._an({ art: a, d: k[a]() })); }
-    const q = ctx.query, x = +(q?.get('x') ?? ctx.player?.pos?.x ?? 0), z = +(q?.get('z') ?? ctx.player?.pos?.z ?? 0); this._waehle(new THREE.Vector3(x, w.height(x, z) + 10, z)); this.fernDa = false;
+    if (!this.werker) { const { Werk } = await import('./roads-werk.js'), k = new Werk(this.daten); this.sende = (m) => setTimeout(() => this._an({ art: m.art, nr: m.nr, d: m.art === 'fern' ? k.fern() : k.kachel(m.nr) })); for (const a of ['bilder', 'global', 'texturen']) setTimeout(() => this._an({ art: a, d: k[a]() })); }
+    if (!this.werker) this._start(); this.fernDa = false; this.daten = null; const post = this.post; this.post = null; for (const m of post ?? []) this._an(m);
     this.ready = fertig.then(() => new Promise((r) => { this.erste = r; if (!this.offen.size) r(); })); await Promise.race([this.ready, new Promise((r) => setTimeout(r, 9000))]);
     ctx.bus.on('settings', ({ k }) => { if (k === 'quality') this.letzte = null; });
   },

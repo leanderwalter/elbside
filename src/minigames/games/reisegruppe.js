@@ -7,7 +7,7 @@ const DAUER = 100, BOX = [-224, -162, 208, 134], MAX = 236, SCHRITT = .25, CAP =
 // Fotomotive: Kreismitte (x, z), Blickziel fürs Polaroid (tx, ty, tz)
 const ORTE = [
   { id: 'rathaus', name: 'Altes Rathaus', x: -4, z: -15, tx: -2, ty: 9, tz: -35, text: '1524 war Sintflut angesagt. Der Bürgermeister ging mit Bier auf den Dachboden.' },
-  { id: 'luther', name: 'Lutherdenkmal', x: -25, z: 5, tx: -25, ty: 4, tz: -7, text: 'Drei Kellen Mörtel kamen vom König persönlich. Den Rest machten die Maurer.' },
+  { id: 'luther', name: 'Lutherdenkmal', x: -5.9, z: 4.4, tx: -5.9, ty: 4, tz: -7.8, text: 'Drei Kellen Mörtel kamen vom König persönlich. Den Rest machten die Maurer.' },
   { id: 'kirche', name: 'Stadtkirche', x: 53, z: -21, tx: 62, ty: 16, tz: -21, text: 'Oben im Turm wohnten bis 1945 Leute. Bitte keine Fragen zum Aufzug.' },
   { id: 'bugenhagen', name: 'Bugenhagenhaus', x: 114, z: -56, tx: 134, ty: 5, tz: -47, text: 'Ältestes evangelisches Pfarrhaus der Welt, sagt man. Klingeln verboten.' },
   { id: 'kapelle', name: 'Fronleichnamskapelle', x: 78, z: 7, tx: 97, ty: 5, tz: 12, text: 'Klein genug, dass sie ganz aufs Bild passt. Endlich.' },
@@ -17,7 +17,7 @@ const ORTE = [
   { id: 'zeughaus', name: 'Zeughaus', x: -13, z: -156, tx: -40, ty: 7, tz: -160, text: 'Da ist Zeug drin. Mehr steht nicht auf dem Zettel.' },
   { id: 'wc', name: 'Öffentliches WC (50 Cent)', x: 152, z: 44, tx: 160, ty: 3, tz: 34, text: 'Meistbesuchtes Motiv der Tour. Jedes Mal.' },
   { id: 'automat', name: 'Parkautomat von 1998', x: -204, z: -38, tx: -212, ty: 2, tz: -46, text: 'Nimmt keine Karten, keine Scheine, kein Mitleid.' },
-  { id: 'jueden', name: 'Historisches Schlagloch', x: 176, z: -88, tx: 190, ty: 1, tz: -92, text: 'Echt erhalten. Die Stadt pflegt es seit Jahren nicht.' },
+  { id: 'schlagloch', name: 'Historisches Schlagloch', x: 176, z: -88, tx: 190, ty: 1, tz: -92, text: 'Echt erhalten. Die Stadt pflegt es seit Jahren nicht.' },
 ];
 const GRUPPEN = [
   { n: 'Kegelclub Gütersloh', c: ['#d8423a', '#c23630', '#e2574b'], hut: 'kappe', hc: '#f4efe6', eis: 1 },

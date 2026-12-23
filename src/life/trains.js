@@ -26,10 +26,12 @@ export default {
     for (const T of this.tracks) T.uH = T.main.project(...HBF).s; this.crossings = uebergaenge(this.tracks, world.roads, (x, z) => world.height(x, z)); for (const T of this.tracks) T.ue = this.crossings.flatMap((c) => c.on.filter((o) => o.line === T.i).map((o) => ({ c, u: o.u }))).sort((a, b) => a.u - b.u);
     for (const id of MODELLE) { modell(id); await 0; } this.bild = new Bild(this); this.fahrt = new Fahrt(this); this.sp = this.tracks.map(() => ({ s: 0, d: 1e9, side: 0 })); this.kl = {}; this.rollt = [];
     this.stations = Object.values(Object.fromEntries(this.tracks.flatMap((T) => T.stops.map((S) => [S.kurz, { kurz: S.kurz, name: S.name, x: S.platform.x, z: S.platform.z }]))));
-    for (const T of this.tracks) for (const S of T.stops) { S.gleis = S.platform.ref || String(T.i + 1); const p = S.platform; ctx.interact?.add({ x: p.x, z: p.z, y: p.y, r: 7, key: 'talk', prio: -.5, label: { de: `Fahrplan (Gleis ${S.gleis})` }, enabled: () => !this.fahrt.an, action: () => this.fahrplan(S, T) }); }
+    for (const T of this.tracks) for (const S of T.stops) { S.gleis = this.gleis(S, T); const p = S.platform; ctx.interact?.add({ x: p.x, z: p.z, y: p.y, r: 7, key: 'talk', prio: -.5, label: { de: `Fahrplan (Gleis ${S.gleis})` }, enabled: () => !this.fahrt.an, action: () => this.fahrplan(S, T) }); }
     if (this.tracks.length) { this.plan = []; this.takt = Math.random() * TAKT.length | 0; this.tH = 40 + Math.random() * 25; const alt = this.still = true; for (let i = 0; i < 1100; i++) this.schritt(.4); this.still = !alt; for (const z of this.list) z.lage(0); }
     bus.on('player:teleport', () => { this.spT = 0; }); bus.on('player:hit', (e) => this.fahrt.getroffen(e));
   },
+  /** Gleisnummer eines Halts. An einem Mittelbahnsteig („5;6“) bekommt das Gleis, das näher an der Nummer davor liegt, die kleinere. */
+  gleis(S, T) { const n = String(S.platform.ref || T.i + 1).split(';'); if (n.length < 2) return n[0]; const v = T.plats.find((P) => P.kurz === S.kurz && P.ref.split(';').includes(String(n[0] - 1))), l = this.tracks.filter((K) => K.stops.some((s) => s.platform === S.platform)); if (v) l.sort((a, b) => a.main.project(v.x, v.z).d - b.main.project(v.x, v.z).d); return n[Math.min(n.length - 1, l.indexOf(T))]; },
   ziel(line, kind) { const z = ZIEL[kind][line % 2]; return { name: z[0], nr: z[1] }; },
 
   // --- Fahrplan ---
@@ -91,13 +93,15 @@ export default {
   late(dt) { if (this.bild) this.bild.zeichne(dt); },
 
   // --- Bahnübergänge ---
+  /** Sekunden, bis die Zugspitze einen Übergang d Meter voraus (Stelle w der Strecke) erreicht. Hält der Zug vorher noch, bleibt offen; am Bahnsteig zählen Restzeit, Türen und Anfahrt. */
+  ankunft(z, d, w) { if (z.state === 'halt') return Math.max(0, z.dwell - z.t) + (z.warnung ? 1.8 : 4) + Math.sqrt(2 * d / z.K.a); const h = z.stops[0]; return h && !z.notbremse && z.T.toMain(h.s) < w - 1 ? 1e9 : d / Math.max(z.v, 11.5); },
   schranken(dt) {
     if ((this.ueT = (this.ueT ?? 0) - dt) > 0) return; this.ueT = .2; const { roads, traffic, bus, player, audio } = this.ctx, p = player?.pos; for (const c of this.crossings) { c.alt = c.closed; c.closed = false; c.dist = 1e9; }
-    for (const z of this.list) { const u = z.u, e = z.uEnde; for (const { c, u: w } of this.tracks[z.line].ue) { const d = w - u; if (d > Math.max(150, z.v * 13) || e > w + 6) continue; c.closed = true; c.dist = Math.min(c.dist, Math.max(0, d)); if (d > 40 && d < z.v * 8 + 60 && !z.gehupt.has(c)) { z.gehupt.add(c); if (p && Math.hypot(p.x - c.x, p.z - c.z) < 900) this.hupe(z, .8); } } }
+    for (const z of this.list) { const u = z.u, e = z.uEnde; for (const { c, u: w } of this.tracks[z.line].ue) { const d = w - u; if (e > w + 6 || d > 0 && this.ankunft(z, d, w) > (c.alt ? 19 : 13)) continue; c.closed = true; c.dist = Math.min(c.dist, Math.max(0, d)); if (d > 40 && d < z.v * 8 + 60 && !z.gehupt.has(c)) { z.gehupt.add(c); if (p && Math.hypot(p.x - c.x, p.z - c.z) < 900) this.hupe(z, .8); } } }
     for (const q of this.plan ?? []) { const v = ARTEN[q.kind].v, e = Math.max(0, q.t - this.zeit) * v; for (const { c, u } of this.tracks[q.line].ue) if (u + e < Math.max(150, v * 13)) { c.closed = true; c.dist = Math.min(c.dist, u + e); } } // Züge, die gleich am Kartenrand auftauchen
     if (!this.fremd || this.fremdT !== (roads?.crossings?.length ?? 0) + (traffic?.net?.crossings?.length ?? 0)) { this.fremdT = (roads?.crossings?.length ?? 0) + (traffic?.net?.crossings?.length ?? 0); this.fremd = [...new Set([...(Array.isArray(roads?.crossings) ? roads.crossings : []), ...(traffic?.net?.crossings ?? traffic?.crossings ?? [])])].map((f) => { const x = f.x ?? f.pos?.x, z = f.z ?? f.pos?.z, c = this.crossings.map((c) => [Math.hypot(c.x - x, c.z - z), c]).sort((a, b) => a[0] - b[0])[0]; return c && c[0] < 40 ? [f, c[1]] : null; }).filter(Boolean); for (const [f, c] of this.fremd) { f.closed = !!f.closed; if (typeof f.setClosed === 'function') c.meldet = true; } }
     for (const [f, c] of this.fremd) { f.dist = c.dist; if (f.closed === c.closed) continue; if (typeof f.setClosed === 'function') f.setClosed(c.closed); else if (typeof f.close === 'function') (c.closed ? f.close : f.open)?.call(f); f.closed = c.closed; }
-    for (const c of this.crossings) { if (c.closed !== c.alt && !c.meldet) bus.emit('crossing', { crossing: c, closed: c.closed }); if (c.closed && c.cls <= 7 && p && Math.hypot(p.x - c.x, p.z - c.z) < 160 && this.zeit > (c.ton ?? 0)) { c.ton = this.zeit + .62; audio.play('zug-laeuten', { pos: { x: c.x + 5, y: c.y + 2.5, z: c.z }, vol: .5 }); } }
+    for (const c of this.crossings) { if (c.closed !== c.alt && !c.meldet) bus.emit('crossing', { crossing: c, closed: c.closed }); if (c.closed && c.cls <= 8 && p && Math.hypot(p.x - c.x, p.z - c.z) < 160 && this.zeit > (c.ton ?? 0)) { c.ton = this.zeit + .62; audio.play('zug-laeuten', { pos: { x: c.x + 5, y: c.y + 2.5, z: c.z }, vol: .5 }); } }
   },
   hupe(z, vol = 1) { if (this.zeit < z.hupt) return; z.hupt = this.zeit + 2.4; const o = z.cars[0].object3d.position; this.ctx.audio.play('trainhorn', { pos: o, vol, rate: z.kind === 'triebwagen' ? 1.18 : z.kind === 'gueter' ? .86 : 1 }); },
 

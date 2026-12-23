@@ -1,5 +1,5 @@
 // Kapitel 4: Auf der Elbe. Tetzlaff flieht scheinbar mit dem Boot, Rike hilft, im Koffer sind nur Parkscheine.
-import { werk, Pfad, koffer, zettel, ORTE } from '../kapitel-werkzeug.js';
+import { werk, netz, Pfad, koffer, zettel, ORTE } from '../kapitel-werkzeug.js';
 import { moped, vorZiel, weiter } from '../story-fahrten.js';
 
 const KAI = { x: -2215, z: 350 };                     // Promenade am Schiffsanleger Kleinwittenberg
@@ -34,15 +34,15 @@ export default {
       await s.talk('kaethe', ['KW. Kleinwittenberg! Und ich war bei Knackwurst.', 'Nimm die Schwalbe. Und fahr anständig. Also schnell. Aber anständig.']);
     });
 
-    await s.step('zum_anleger', async () => {
+    await s.step('zum_anleger', async (_, { versuch = 0 } = {}) => {
       const m = await moped(s, s.data.nebel ? {} : { ...w.abseits(E.o(-8, 6, 1.5)) }), start = { x: E.o(-8, 6).x, z: E.o(-8, 6).z };
       if (!s.data.nebel) { await w.hin(...E.l(-4, 3, 1.5)); await moped(s, { warten: true, text: 'Auf die Schwalbe (F).' }); w.funk('rike', 'Er pumpt gerade seinen Fender auf. Mit dem Mund. Du hast noch Zeit.'); s.objective('Fahr los, Richtung Kleinwittenberg.'); await s.until(() => s.player.vehicle === m && w.weit(start.x, start.z) > 48, { timeout: 75 }); s.data.nebel = true; s.sichern(); }
       // Die drei Kilometer Landstraße dazwischen erzählt ein Schnitt, die letzten elfhundert Meter gehören dir
       const q = vorZiel(s, start, KAI, 1100), b = w.wagen('motorboot', -2166, 401, -1.24, { color: '#b5392b' }), t = w.npc('tetzlaff', { x: -2168.4, z: 397.6, heading: -2.2, genau: true, y: s.y(-2168.4, 397.6), anim: 'kneel' }); w.stille(); await ctx.world.loadAround?.(KAI.x, KAI.z, 500);
-      await weiter(s, m, q, { tempo: 12, schnitt: [{ pos: [-2181, 4.6, 380], look: [-2166, 1.6, 400], bis: { pos: [-2178.5, 3.6, 384], look: [-2166, 1.4, 400] }, ms: 4200, fov: 40, name: 'rike', text: 'Fender ist drauf. Jetzt sucht er am Boot die Handbremse.' }] }); s.weg('tetzlaff'); void t;
+      await weiter(s, m, q, { tempo: 12, schnitt: [{ pos: [-2181, 4.6, 380], look: [-2166, 1.6, 400], bis: { pos: [-2178.5, 3.6, 384], look: [-2166, 1.4, 400] }, ms: 4200, fov: 40, name: 'rike', text: versuch ? 'Er hat den Schlüssel wieder fallen lassen. Ins Wasser. Du hast noch mal Zeit.' : 'Fender ist drauf. Jetzt sucht er am Boot die Handbremse.' }] }); s.weg('tetzlaff'); void t;
       const ab = w.abschlepp(m, [['rike', 'Da treibt eine Schwalbe an mir vorbei. Ich hab sie dir wieder hingestellt.'], ['kaethe', 'Die Schwalbe kann nicht schwimmen. Ich hab’s auch mal probiert.']]), aus = w.rufe(KAI, [
-        [620, 'rike', 'Er fragt mich, ob das hier der Weg nach Hamburg ist. Ich hab gesagt: grundsätzlich ja.'],
-        [250, 'rike', 'Er hat den Zündschlüssel gefunden. Jetzt hast du keine Zeit mehr.']]), uhr = s.frist(105, 'Weg ist er. Er hat noch gewinkt. Rike sagt: mit beiden Händen.');
+        [620, 'rike', versuch ? 'Er angelt jetzt nach dem Schlüssel. Mit der Krawatte.' : 'Er fragt mich, ob das hier der Weg nach Hamburg ist. Ich hab gesagt: grundsätzlich ja.'],
+        [250, 'rike', 'Er hat den Zündschlüssel gefunden. Jetzt hast du keine Zeit mehr.']]), uhr = s.frist(105 + 25 * versuch, 'Weg ist er. Er hat noch gewinkt. Rike sagt: mit beiden Händen.');
       await s.goto({ x: KAI.x + 6, z: KAI.z - 5, r: 13, label: 'Schiffsanleger', text: 'Zum Schiffsanleger, bevor er den Motor findet. Shift: flach machen.' }); uhr(); aus(); ab(); b?.wegdamit?.();
     });
 
@@ -82,23 +82,43 @@ export default {
         zurueck: [['rike', 'Boot ist das Trockene. Wasser ist das andere.'], ['rike', 'Ich hab dich rausgefischt. Das kostet dich einen Abwasch.']],
         abschleppen: ['rike', 'Ich hab dir eine Abkürzung gezeigt. Sprich nicht drüber, die steht in keiner Karte.'] });
       w.musik(null); s.data.naehe = r.naehe; if (r.gegner) r.gegner.wegdamit?.(); s.weg('tetzlaff');
-      await w.rede([['rike', 'Er versteckt sich im Starterfeld. In einer Regatta. Im Anzug.'], ['rike', 'Quer durch fährt da keiner, da fährt man mit. Regel ist Regel.'], ['rike', 'Der Letzte muss dem Ersten das Boot tragen. Also werd nicht Letzter.']]);
+      await w.rede([['rike', 'Er versteckt sich im Starterfeld. In einer Regatta. Im Anzug.'], ['rike', 'Quer durch fährt da keiner, da fährt man mit. Regel ist Regel.'], ['rike', 'Der Letzte muss dem Ersten das Boot tragen. Mir reicht es, wenn du vor dem Anzug ankommst.']]);
       if (r.naehe > .75) s.reward({ money: 15, titel: 'Klette', text: 'Rike hat fürs Dranbleiben Trinkgeld gegeben' });
       if (ctx.player.vehicle) { await s.fade(true); ctx.player.exit?.(true); await s.fade(false); }
     });
 
-    await s.step('regatta', async () => { await s.game('bootsrennen', { medal: 1, wer: 'rike', verloren: 'Du fährst wie eine Ente mit Bedenken. Noch mal, der Kerl dreht da noch Runden.', geschafft: 'Sauber durchs Ziel. Und der Anzug? Hat eben noch gewinkt und dann die Buhne getroffen.' }); });
+    await s.step('regatta', async () => { await s.game('bootsrennen', { medal: 0, wer: 'rike', verloren: 'Er war vor dir im Ziel. Im Anzug. Noch mal, das lassen wir so nicht stehen.', geschafft: 'Sauber durchs Ziel. Und der Anzug? Guck mal nach links.' }); });
 
     // ---- Am Ufer
+    /** Die Buhne: Steinreihe vom Ufer in den Fluss, der Kamm ein Stück über Wasser */
+    let steine = null; const buhne = () => {
+      if (steine?.parent) return; const T = s.T, L = [], z = (n) => (Math.sin(n * 127.1) * 43758.5453 % 1 + 1) % 1, F = ['#7f7b72', '#8f8a7e', '#6c6961', '#9a9487'];
+      for (let i = 0; i < 96; i++) { const u = z(i) * 19 - 1.5, quer = (z(i + 200) + z(i + 400) - 1) * 2, r = .42 + z(i + 600) * .42; L.push([new T.DodecahedronGeometry(r, 0).scale(1.15, .8, 1).rotateY(z(i + 800) * 6).rotateX(z(i + 900) * 1.4).translate(7.6 + u * .24 + quer, .34 - u * .025 - Math.abs(quer) * .42 - r * .35, 3.6 + u), F[i % 4]]); }
+      steine = netz(L); w.stell(steine, BUHNE.x, BUHNE.z, 0, w.wasser(BUHNE.x + 14, BUHNE.z + 13));
+    };
+    /** Tetzlaff trifft sie. Zu sehen, nicht nur erzählt: von vorn heran, von der Seite drauf */
+    const aufprall = async () => {
+      const E0 = { x: BUHNE.x + 14, z: BUHNE.z + 13 }, P = new Pfad([[BUHNE.x + 120, BUHNE.z + 62], [BUHNE.x + 60, BUHNE.z + 36], [E0.x, E0.z], [E0.x - 13, E0.z - 6.5]]), dE = P.naechster(E0.x, E0.z).d, q = {}, V = 20; let d = Math.max(0, dE - 90), n = -1, von = null; P.at(d, q);
+      const b = w.wagen('motorboot', q.x, q.z, q.h, { driver: 'npc', color: '#b5392b' }); if (!b) return; const t = w.npc('tetzlaff', { x: q.x, z: q.z, y: 1, genau: true }); t.mitfahren(b, w.sitz(b, b.seat?.x)); w.ton('engine', { pos: b.pos });
+      const nass = (k) => (ctx.water ?? ctx.world.water)?.splash?.(b.pos.x - 2, w.wasser(E0.x, E0.z), b.pos.z - 1, k), aus = w.takt((dt) => {
+        if (n < 0) { d = Math.min(P.laenge, d + V * dt); P.at(d, q); q.y = 0; w.fuehren(b, q, V, dt); if (b.pos.x > E0.x && d < P.laenge) return; n = 0; von = { x: b.pos.x, y: b.pos.y, z: b.pos.z, h: b.heading, p: b.pitch }; b.kinematic = true; w.ton('crash', { pos: b.pos }); w.ton('splash', { pos: b.pos }); nass(2.6); ctx.cam.shake?.(.7); w.papier(b.pos.x - 1.4, von.y + 1.6, b.pos.z - .7, 60, 6); }
+        n += dt; const k = 1 - Math.exp(-n * 5.5), w2 = Math.exp(-n * 2.6) * Math.sin(n * 13); b.pos.set(von.x - Math.sin(von.h) * 1.9 * k, von.y + .42 * k + Math.max(0, Math.sin(Math.min(1, n / .55) * Math.PI)) * .5, von.z - Math.cos(von.h) * 1.9 * k); b.pitch = von.p + (.2 - von.p) * k + w2 * .14; b.roll = .2 * k + w2 * .12; b.heading = von.h + .26 * k; });
+      await s.fade(false); const o = (x, h, z) => [E0.x + x, h, E0.z + z]; try { await s.cut([
+        { pos: o(-9.6, 2.35, -4.2), look: o(24, 1.1, 12.4), bis: { pos: o(-8.6, 2.1, -3.8), look: o(14, 1.2, 7.4) }, ms: 3400, fov: 26, name: 'tetzlaff', text: 'Ich habe Vorfahrt! Ich bin ein Boot!' },
+        { pos: o(7.4, 2.9, -10.6), look: o(-.6, 1.2, .2), ms: 2200, fov: 50, tun: () => { if (n < 0 && d < dE - 24) { d = dE - 24; P.at(d, q); w.setze(b, q); } } },
+        { pos: o(4.6, 2.3, -7.6), look: o(-1.8, 1.5, -.6), hart: false, ms: 3500, fov: 46, name: 'rike', text: 'Das war die Buhne. Die hat noch nie jemandem Platz gemacht.' }]); } finally { aus(); }
+      await s.fade(true); s.weg('tetzlaff'); b.wegdamit?.();
+    };
     const strand = async () => {
       const k = koffer(true); w.stell(k, BUHNE.x + 3.2, BUHNE.z - .6, .5); k.name = 'aktenkoffer'; const v = await s.vehicle('motorboot', { x: BUHNE.x + 14, z: BUHNE.z + 13, heading: .9, y: 1.05, genau: true, warten: false, key: 'gestrandet', color: '#b5392b' }); if (v) { v.roll = .22; }
       s.swan({ x: BUHNE.x - 24, z: BUHNE.z + 22, heading: -1, paper: true }); return k;
     };
     await s.step('koffer', async () => {
-      await s.fade(true); if (ctx.player.vehicle) ctx.player.exit?.(true); await s.teleport(BUHNE.x - 7, BUHNE.z - 3, -1.5, { hart: true }); await s.hour(8.6); s.weather('clear');
+      await s.fade(true); if (ctx.player.vehicle) ctx.player.exit?.(true); await s.teleport(BUHNE.x - 7, BUHNE.z - 3, -1.5, { hart: true }); await s.hour(8.6); s.weather('clear'); buhne(); await aufprall();
       const k = await strand(), t = w.npc('tetzlaff', { x: BUHNE.x + 1.6, z: BUHNE.z - 1.2, heading: 1.4, anim: 'sit', genau: true }); await s.fade(false);
       await s.cut([
-        { pos: s.p(BUHNE.x - 6, 1.6, BUHNE.z + 6), look: s.p(BUHNE.x + 4, .8, BUHNE.z), bis: { pos: s.p(BUHNE.x - 4, 1.4, BUHNE.z + 5), look: s.p(BUHNE.x + 3, .7, BUHNE.z) }, ms: 3200, name: 'tetzlaff', text: 'Die Elbe ist hier unerwartet … steinig.' }]);
+        { pos: s.p(BUHNE.x - 6, 1.6, BUHNE.z + 6), look: s.p(BUHNE.x + 4, .8, BUHNE.z), bis: { pos: s.p(BUHNE.x - 4, 1.4, BUHNE.z + 5), look: s.p(BUHNE.x + 3, .7, BUHNE.z) }, ms: 3200, name: 'tetzlaff', text: 'Die Elbe ist hier unerwartet … steinig.' },
+        { pos: s.p(BUHNE.x - 1.6, 1.5, BUHNE.z + 2.6), look: s.p(BUHNE.x + 1.6, .9, BUHNE.z - 1.2), hart: false, ms: 3400, name: 'tetzlaff', text: (s.data.naehe ?? 0) > .75 ? 'Sie waren so dicht dran, ich konnte Ihr Frühstück riechen.' : 'Ich hatte Sie abgehängt. Dann kam Deutschland.' }]);
       await s.approach('tetzlaff', 'Stell Tetzlaff zur Rede.');
       t.anim = 'idle'; t.play('idle');
       await s.talk('tetzlaff', ['Bevor Sie etwas sagen: Das ist alles völlig anders.', 'du: Was ist im Koffer?', 'Nichts. Geschäftliches. Luft.'], { options: [
@@ -114,14 +134,14 @@ export default {
     });
 
     await s.step('zettel', async () => {
-      await w.hin(BUHNE.x - 5, BUHNE.z - 3, -1.5, { max: 90 }); await w.rede([['tetzlaff', 'Der Wind! Meine Belege! Das ist Umweltverschmutzung mit Aktenzeichen!']]); w.papier(BUHNE.x + 3, 2.4, BUHNE.z, 50, 5); w.ton('wind', { vol: .6 });
+      buhne(); await w.hin(BUHNE.x - 5, BUHNE.z - 3, -1.5, { max: 90 }); await w.rede([['tetzlaff', 'Der Wind! Meine Belege! Das ist Umweltverschmutzung mit Aktenzeichen!']]); w.papier(BUHNE.x + 3, 2.4, BUHNE.z, 50, 5); w.ton('wind', { vol: .6 });
       const L = [['Parkschein, 14.03., zwei Stunden. Er blieb nur eine.', -9, -9], ['Parkschein, Heiligabend. Er war einkaufen. Er hat gelöst.', -18, -15], ['Parkschein mit Zusatz: „War nur kurz“. Trotzdem bezahlt.', -30, -9], ['Parkschein vom eigenen Firmenparkplatz. Das tut schon weh.', -26, -27], ['Parkschein, gültig bis gestern. Der erste Makel.', -6, -26]];
       await s.collect(L.map(([text, x, z]) => ({ x: BUHNE.x + x, z: BUHNE.z + z, mesh: zettel(), text })), 'Sammle die fliegenden Parkscheine ein. Das hier ist schließlich ein Biosphärenreservat.', { zaehler: 'Parkscheine' });
       await s.collect([{ x: BUHNE.x - 17, z: BUHNE.z - 5, mesh: zettel('#e8dcb8'), label: 'Der da ist anders', text: 'Der hier hat einen Abdruck. Drei Zehen, dazwischen Haut. In Druckerfarbe.' }], 'Da liegt noch ein Zettel.', { zaehler: 'Seltsames' });
     });
 
     await s.step('abdruck', async () => {
-      await w.hin(BUHNE.x - 5, BUHNE.z - 5, -1.5, { max: 90 }); const b = w.npc('bolle', { x: BUHNE.x - 22, z: BUHNE.z - 30, heading: 2.6 }); b.hold(s.prop('broetchen'), 'right'); w.npc('tetzlaff', { x: BUHNE.x + 1.6, z: BUHNE.z - 1.2 });
+      buhne(); await w.hin(BUHNE.x - 5, BUHNE.z - 5, -1.5, { max: 90 }); const b = w.npc('bolle', { x: BUHNE.x - 22, z: BUHNE.z - 30, heading: 2.6 }); b.hold(s.prop('broetchen'), 'right'); w.npc('tetzlaff', { x: BUHNE.x + 1.6, z: BUHNE.z - 1.2 });
       w.ton('siren', { vol: .15 }); w.funk('bolle', 'Polizei! Niemand bewegt sich! Ich auch gleich nicht mehr, ich bin gelaufen!'); await s.move('bolle', { x: BUHNE.x - 3, z: BUHNE.z - 5 }, { speed: 2.6, direkt: true });
       await s.approach('bolle', 'Zeig Bolle den Zettel mit dem Abdruck.');
       await s.talk('bolle', ['So. Wer hat hier was verbrochen, und hat jemand Senf?', 'du: Hier ist ein Abdruck auf dem Parkschein. In Druckerfarbe.', 'Zeig mal. Hm. Drei Zehen. Schwimmhaut.'], { options: [

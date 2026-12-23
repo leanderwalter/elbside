@@ -41,4 +41,6 @@ function wellen() {
 }
 export function rettungsring() { const l = [[new THREE.TorusGeometry(.75, .16, 12, 32).rotateX(Math.PI / 2), '#f0642e']]; for (let i = 0; i < 4; i++) l.push([new THREE.TorusGeometry(.75, .172, 12, 5, .42).rotateX(Math.PI / 2).rotateY(i * Math.PI / 2), '#f7f3e8']); return mesh(l); }
 export function weitentafel(m) { const G = new THREE.Group(), b = boje('#e8b43a', false); b.scale.setScalar(.55); const t = tafel(m + ' m', 1.5, .72, { grund: '#f3ead6', farbe: '#b5392b', rand: '#b5392b' }), h = t.clone(); h.rotation.y = Math.PI; h.position.z = -.02; t.position.y = h.position.y = 1.35; G.add(b, t, h); return G; }
+/** Horsts Marke: rote Boje mit Fahne und Schild */
+export function horstmarke(m) { const G = new THREE.Group(), b = boje('#c8322b', false), f = mesh([[new THREE.CylinderGeometry(.03, .035, 3.1, 7).translate(0, 1.6, 0), '#d8cdb4'], [new THREE.BoxGeometry(1.25, .62, .03).translate(.65, 2.8, 0), '#d2493a']]); b.scale.setScalar(.7); const t = tafel(`HORST ${m} m`, 2.5, .8, { grund: '#b5392b', farbe: '#f3ead6', rand: '#f3ead6', doppelt: true }); t.position.set(0, 1.75, .06); G.add(b, f, t); return G; }
 export function sup() { return mesh([[new THREE.CapsuleGeometry(.38, 2.5, 6, 14).rotateX(Math.PI / 2).scale(1, .2, 1).translate(0, .06, 0), '#e86a92'], [new THREE.BoxGeometry(.5, .012, 1.2).translate(0, .142, .1), '#f7dbe4']]); }

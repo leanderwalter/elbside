@@ -76,13 +76,15 @@ export default {
 
     // ------------------------------------------------------------------ Die Schwalbe: enthüllen, antreten, reinlegen
     await s.step('schwalbe', async () => {
-      const D = decke(s), P = (r, h, v) => { const q = seit(r, v); return s.p(q.x, h, q.z); }, g = seit(-1.3, 0); if (!s.figuren.has('bolle')) s.npc('bolle', { x: HBF.x - 22, z: HBF.z + 2 }).hold(s.prop('broetchen'), 'right'); s.move('bolle', [seit(2.4, 2.2)], { speed: 2.4, direkt: true }).catch(() => {});
+      const D = decke(s), boden = ctx.world.height(SCHW.x, SCHW.z), P = (r, h, v) => { const q = seit(r, v); return [q.x, boden + h, q.z]; }, g = seit(-1.3, 0); /* feste Höhe: weder Plane noch Fahrzeug dürfen die Kamera anheben */ if (!s.figuren.has('bolle')) s.npc('bolle', { x: HBF.x - 22, z: HBF.z + 2 }).hold(s.prop('broetchen'), 'right'); s.move('bolle', [seit(2.4, 2.2)], { speed: 2.4, direkt: true }).catch(() => {});
       await s.use({ x: g.x, z: g.z, r: 2.7, label: 'Plane abziehen', marke: 'Plane', text: 'Schau nach, was unter der Plane steht.' });
-      const weg = D.ziehen(1.7), v = await moped(s, { ...SCHW, genau: true }); const zettel = schild(['Nur geliehen.', 'Treten, nicht bitten.', 'Käthe'], .2, .15); if (v?.object3d) { zettel.position.set(.02, 1.1, -.36); zettel.rotation.x = -.5; v.object3d.add(zettel); s.merke(() => zettel.removeFromParent()); } weg.catch(() => {}); const lack = ctx.t(ctx.schwalbe?.farbe?.name ?? 'Himmelblau');
+      const weg = D.ziehen(1.7), v = await moped(s, { ...SCHW, genau: true }); const zettel = schild(['Nur geliehen.', 'Treten, nicht bitten.', 'Käthe'], .2, .15, true); if (v?.object3d) { zettel.position.set(-.012, 1.022, -.468); zettel.rotation.x = -.34; /* klemmt vor dem Tacho an der Lampenmaske */ v.object3d.add(zettel); s.merke(() => zettel.removeFromParent()); } weg.catch(() => {}); const lack = ctx.t(ctx.schwalbe?.farbe?.name ?? 'Himmelblau');
+      // Wer die Plane abzieht, steht links neben ihr, mitten in der Kamerafahrt: für die Vorstellung tritt er rechts hinter die Maschine
+      if (!s.player.vehicle) { const q = seit(1.7, -1.75); s.player.teleport(q.x, q.z, Math.atan2(q.x - SCHW.x, q.z - SCHW.z)); }
       s.sound('chime', { vol: .5 }); await s.cut([
         { pos: P(-2.5, .8, 2.5), look: P(0, .7, .1), bis: { pos: P(-2.7, .95, 1.7), look: P(0, .6, 0) }, ms: 2300, fov: 44 },
-        { pos: P(-1.3, .5, 2.5), look: P(0, .62, .3), bis: { pos: P(-2.6, .85, -.7), look: P(0, .6, -.1) }, ms: 4200, fov: 40, name: 'bolle', text: `Eine Schwalbe. Baujahr 83. ${lack}. Da kriegen Leute feuchte Augen, die nicht mal bei Zwiebeln weinen.`, tun: () => s.sound('fanfare', { vol: .45 }) },
-        { pos: P(-.42, 1.52, -.62), look: P(-.02, 1.08, .36), ms: 3600, fov: 38, name: 'du', text: '„Nur geliehen. Treten, nicht bitten. Käthe.“' }]);
+        { pos: P(-1.45, .55, 2.75), look: P(.05, .52, .3), bis: { pos: P(-2.75, .85, -.6), look: P(0, .52, -.1) }, ms: 4200, fov: 42, name: 'bolle', text: `Eine Schwalbe. Baujahr 83. ${lack}. Da kriegen Leute feuchte Augen, die nicht mal bei Zwiebeln weinen.`, tun: () => s.sound('fanfare', { vol: .45 }) },
+        { pos: P(-.3, 1.42, -.5), look: P(-.02, .96, .4), ms: 3600, fov: 36, name: 'du', text: '„Nur geliehen. Treten, nicht bitten. Käthe.“' }]);
       s.reward({ vehicle: 'moped', text: 'Geliehen. Bis heute Abend.', titel: 'Käthes Schwalbe' });
       s.say('bolle', 'Dreimal Ostsee und zweimal zurück. Einmal hat Käthe den Zug genommen. Da war sie beleidigt. Also die Schwalbe.').catch(() => {});
       const ab = s.tick(() => { if (s.player.vehicle) { zettel.removeFromParent(); ab(); } });
@@ -225,12 +227,12 @@ export default {
         await s.gates(R, { strasse: true, breite: 6, kegel: false, text: 'Keine Uhr, kein Topf. Fahr einfach.' }); abend(); flug();
       }
       await s.fade(true); if (s.player.vehicle) s.player.exit?.(true); s.weg('bolle'); s.weg('kaethe'); if (ctx.sky.hour < 21.5) await s.hour(21.6);
-      const w = s.wand(-92.6, 66, .974, .229), a = { x: w.x + w.nx * 3.2 - w.nz * 1.4, z: w.z + w.nz * 3.2 + w.nx * 1.4 }, y = s.y(a.x, a.z), st = s.spawn(s.prop('ziegel'), { x: w.x + w.nx * .35, z: w.z + w.nz * .35, hoch: 2.1 }), m = s.swan({ ...a, heading: 0, paper: true }); st.visible = false; m.dreh({ x: w.x, z: w.z }); await s.wait(.2); m.setVisible(true); // sein letzter Abflug blendet ihn sonst gleich wieder aus
+      const w = s.wand(-92.6, 66, .974, .229), a = { x: w.x + w.nx * 3.2 - w.nz * 1.4, z: w.z + w.nz * 3.2 + w.nx * 1.4 }, y = s.y(a.x, a.z), st = s.spawn(s.prop('ziegel'), { x: w.x + w.nx * .35, z: w.z + w.nz * .35, hoch: 2.1 }), m = s.swan({ ...a, heading: 0, paper: true }); st.visible = false; m.dreh({ x: w.x, z: w.z }); await s.wait(.2); m.setVisible(false); // erst im letzten Bild ist jemand da
       const faellt = () => { let vy = 0; st.visible = true; s.sound('thud', { vol: .8 }); ctx.cam.shake?.(.35); const off = s.tick((dt) => { vy -= 9.8 * dt; st.position.y = Math.max(y + .03, st.position.y + vy * dt); if (st.position.y <= y + .03) { off(); s.sound('stone', { pos: st.position, vol: .8 }); } }); };
       await s.fade(false); await s.cut([
         { pos: [w.x + w.nx * 8, y + 2.1, w.z + w.nz * 8], look: [w.x, y + 1.2, w.z], bis: { pos: [w.x + w.nx * 6.4, y + 1.7, w.z + w.nz * 6.4], look: [w.x, y + 1.1, w.z] }, ms: 3800, name: '', text: 'Zur selben Zeit im Cranach-Hof. Hier ist um diese Uhrzeit niemand.' },
         { pos: [w.x + w.nx * 6.4, y + 1.7, w.z + w.nz * 6.4], look: [w.x, y + 1.1, w.z], ms: 2300, tun: faellt },
-        { pos: [a.x + w.nx * 2.2, y + .9, a.z + w.nz * 2.2], look: [a.x, y + .85, a.z], ms: 3000, name: '', text: 'Fast niemand.', tun: () => m.zeig('stolz', 3) }]);
+        { pos: [a.x + w.nx * 2.2, y + .9, a.z + w.nz * 2.2], look: [a.x, y + .85, a.z], ms: 3000, name: '', text: 'Fast niemand.', tun: () => { m.setVisible(true); m.zeig('stolz', 3); } }]);
     });
   },
 };

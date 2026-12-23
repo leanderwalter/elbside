@@ -1,10 +1,12 @@
 // Adressen, Texte und Zahlen für "Wurf frei Haus" (paketbote). Wandpunkte und Richtungen aus public/data/buildings, werden beim Laden an der echten Wand eingemessen.
+/** gelbe Briefkästen: wie viele, Punkte je Prospekt, Sekunden für die Kette */
+export const KASTEN = { anzahl: 26, punkte: 40, kette: 8, sprueche: ['Direkt ins Altpapier.', 'Trotz Aufkleber.', 'Pizza-Flyer zugestellt.', 'Wieder ein Leser.'] };
 export const DAUER = 150, KETTE_MAX = 16, WEIT = 27;
 /** strasse, nr, Wandmitte x z, Richtung zur Straße nx nz, balkon, Ware, Fußmatte, Kundschaft */
 export const ADRESSEN = [
   { strasse: 'Markt', nr: 5, x: 10.8, z: 35.5, nx: .17, nz: -.99, ware: 'Backformen', matte: 'Erst klingeln!', wer: { outfit: 'kellner', seed: 501 }, dank: ['Auf den Punkt!', 'Trinkgeld? Nächstes Mal.'] },
   { strasse: 'Collegienstraße', kurz: 'Collegienstr.', nr: 90, x: 93.3, z: 51.2, nx: .22, nz: -.98, balkon: 1, ware: 'Zwölf Paar Socken', matte: '', wer: { outfit: 'oma', seed: 502, female: true }, dank: ['Kind, du triffst ja!', 'Der Handballverein sucht noch!'] },
-  { strasse: 'Collegienstraße', kurz: 'Collegienstr.', nr: 17, x: 195.8, z: 64.5, nx: -.23, nz: .97, ware: 'Kaffee, extra stark', matte: 'Bitte nicht werfen', wer: { outfit: 'student', seed: 503 }, dank: ['Die Hausarbeit war gestern fällig.', 'Du rettest mein Semester!'] },
+  { strasse: 'Collegienstraße', kurz: 'Collegienstr.', nr: 17, x: 198.4, z: 65.1, nx: -.23, nz: .97, ware: 'Kaffee, extra stark', matte: 'Bitte nicht werfen', wer: { outfit: 'student', seed: 503 }, dank: ['Die Hausarbeit war gestern fällig.', 'Du rettest mein Semester!'] },
   { strasse: 'Mittelstraße', kurz: 'Mittelstr.', nr: 51, x: 262.8, z: 63.6, nx: .23, nz: -.97, ware: 'Majoran, 5 Kilo', matte: 'Vorsicht, Stufe', wer: { outfit: 'koch', seed: 504 }, dank: ['Nu, das ging fix!', 'Die Suppe ist gerettet!'] },
   { strasse: 'Neustraße', nr: 13, x: 316.2, z: -41.8, nx: -.95, nz: -.32, balkon: 1, ware: 'Blockflöte', matte: '', wer: { outfit: 'musiker', seed: 505 }, dank: ['Genau im Takt!', 'Die Nachbarn werden weinen.'] },
   { strasse: 'Jüdenstraße', kurz: 'Jüdenstr.', nr: 28, x: 255.2, z: -85.7, nx: .02, nz: -1, ware: 'Aktenvernichter', matte: 'Keine Werbung', wer: { outfit: 'anzug', seed: 506 }, dank: ['Sie waren nie hier.', 'Das setze ich ab.'] },
@@ -22,6 +24,7 @@ export const PASSANTEN = [{ outfit: 'tourist', seed: 601 }, { outfit: 'alltag', 
 export const SPRUECHE = {
   weg: ['Ey!', 'Huch!', 'Radweg!', 'Mensch, Kinder!', 'Geht’s noch?', 'Hui!', 'War das ’n Huhn?'], um: ['Autsch!', 'Ich lag hier schon.', 'Schöne Aussicht.', 'Das gibt ’n Leserbrief!'], luther: ['Hier steh ich. Stand ich.', 'Das wird These 97!'], klingel: ['Ja doch!', 'Bin ja schon weg!', 'Immer mit der Ruhe!'], getroffen: ['Aua! Äh, danke?', 'Ist das für mich?', 'Unterschreib ich nicht!'],
   daneben: [['Daneben.', 'Neues Paket kommt. Woher? Frag nicht.'], ['Knapp vorbei.', 'Offiziell: „Beim Nachbarn abgegeben“.'], ['Danebengeworfen.', 'Sie waren leider nicht zu Hause.'], ['Daneben.', 'Die Rillen im Pflaster waren schuld.']],
+  cafe: ['Terrasse geräumt.', 'War reserviert.', 'Ein Kännchen, umgekippt.', 'Zahlen, bitte!'],
   scheibe: ['Klirr. Das war offen.', 'Klirr. Lüften ist gesund.'], ladung: ['Paket über Bord!', 'Dreh um oder tu so, als wär nix.'],
   huhn: ['Gack.', 'Gack?', 'Gaaack!', 'Bock. Bock bock.', 'Gack (vorwurfsvoll).'], bolle: ['Einbahnstraße! Fuffzich!', 'Falsche Richtung! Auch fürs Huhn!'], bolleOk: ['Bezahlt ist bezahlt.', 'Mahlzeit.'],
 };

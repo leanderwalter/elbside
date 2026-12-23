@@ -106,8 +106,10 @@ const FAKTEN = [
   'Aus einem DDR-Plattenbau wurde die Hundertwasserschule. In den Fenstern wohnen „Baummieter“. Hundertwasser selbst hat den Umbau nie gesehen.', 'Die Werkssiedlung Piesteritz gilt als größte autofreie Wohnsiedlung Deutschlands. 363 Häuser.', 'Etwa 5000 Tonnen Gebäck kommen jedes Jahr aus Wittenberg. Krümel nicht mitgezählt.',
   'Im Stadtwappen schwimmt ein Lachs.', 'Im August 2002 stand der Elbpegel bei 7,06 Metern.', 'Das Klo unter Luthers Wohnhaus haben Archäologen ausgegraben. Es ist aus Stein.', '500 Bäume aus aller Welt bilden aus der Luft eine Lutherrose. Ein Flug lohnt sich.',
 ];
+/** setzt in einem Tipp den Namen der Taste ein; beim Laden gibt es noch keine Eingabe, dann gilt die Voreinstellung */
+const mitTaste = (s, input) => s.replace(/\{(\w+)\}/g, (_, a) => input ? t(input.label(a)) : ACTIONS[a].k[0].replace('Key', ''));
 const TIPPS = [
-  'Der Schwan heißt Martin. Leg nichts aus Papier hin, was du noch brauchst.', 'Pferde haben keine Hupe. Reite trotzdem höflich.', 'Mit B pfeifst du nach der Schwalbe. Sie kommt zuverlässiger als der Bus.', 'Wer in die Elbe fällt, wird nass. Mehr passiert nicht.', 'Fahrzeuge kann man mit F ausleihen. Zurückgeben ist eine Frage des Charakters.', 'Fallschirm vergessen? Dann bitte nicht vom Turm springen.',
+  'Der Schwan heißt Martin. Leg nichts aus Papier hin, was du noch brauchst.', 'Pferde haben keine Hupe. Reite trotzdem höflich.', 'Mit {schwalbe} pfeifst du nach der Schwalbe. Sie kommt zuverlässiger als der Bus.', 'Wer in die Elbe fällt, wird nass. Mehr passiert nicht.', 'Fahrzeuge kann man mit {use} ausleihen. Zurückgeben ist eine Frage des Charakters.', 'Fallschirm vergessen? Dann bitte nicht vom Turm springen.',
   'Käthe merkt, wenn du ohne Frühstück losgehst.', 'Polizeihauptmeister Bolle drückt ein Auge zu, solange er isst.', 'Kopfsteinpflaster und E-Scooter: Freunde werden die nicht.', 'Die Fähre kommt nicht. Nimm ein Boot.', 'Enten haben auf dem Wasser immer Vorfahrt.', 'Wer rennt, kommt schneller an. Hat uns ein Historiker bestätigt.',
 ];
 const KAPITEL = [
@@ -156,7 +158,7 @@ const REGLER = {
     { k: 'ambience', n: 'Umgebung', art: 'zahl', a: 0, b: 1, st: .05, d: 1, f: pct, kanal: 'ambience', h: 'Vögel, Wind, Elbe, Touristen.' },
   ],
   maus: [
-    { k: 'sens', n: 'Tempo beim Umsehen', art: 'zahl', a: .2, b: 3, st: .1, d: 1, f: (v) => v.toFixed(1) + '×' }, { k: 'invertY', n: 'Oben ist unten', art: 'schalter', d: false, h: 'Kehrt hoch und runter um. Für Pilotinnen und Piloten.' },
+    { k: 'sens', n: 'Tempo beim Umsehen', art: 'zahl', a: .2, b: 3, st: .1, d: 1, f: (v) => v.toFixed(1).replace('.', ',') + '×' }, { k: 'invertY', n: 'Oben ist unten', art: 'schalter', d: false, h: 'Kehrt hoch und runter um. Für Pilotinnen und Piloten.' },
   ],
 };
 const TASTEN = [ // was man umlegen darf
@@ -183,7 +185,7 @@ const link = (k, s) => `<a href="${LINKS[k]}" target="_blank" rel="noopener" dat
 /** Baut #boot um: Logo wird eingefärbt, während geladen wird. Das <b> bleibt drin, main.js schreibt dort den Stand hinein. */
 function ladebild() {
   const root = document.getElementById('boot'); if (!root || window.E || root.dataset.em) return; root.dataset.em = 1; stoffe();
-  const mix = [], r = rng(Date.now() | 0), F = FAKTEN.map((s) => ['Wusstest du?', s]).sort(() => r() - .5), T = TIPPS.map((s) => ['Tipp', s]).sort(() => r() - .5); while (F.length) { mix.push(F.pop(), F.pop()); if (T.length) mix.push(T.pop()); }
+  const mix = [], r = rng(Date.now() | 0), F = FAKTEN.map((s) => ['Wusstest du?', s]).sort(() => r() - .5), T = TIPPS.map((s) => ['Tipp', mitTaste(s)]).sort(() => r() - .5); while (F.length) { mix.push(F.pop(), F.pop()); if (T.length) mix.push(T.pop()); }
   const L = mix.filter(Boolean); root.className = 'em-boot'; root.innerHTML = `<div class="em-bo"><div class="em-bl"><div class="em-leer">${typ('Elbside', { r: '' })}</div><div class="em-voll"><div>${typ('Elbside')}</div></div><i class="em-walze"></i></div><div class="em-bu">Lutherstadt Wittenberg</div><div class="em-bs"></div><div class="em-bf"><em></em><p></p></div></div><b hidden>Elbside lädt …</b>`;
   const b = root.querySelector('b'), bl = root.querySelector('.em-bl'), bs = root.querySelector('.em-bs'), em = root.querySelector('em'), p = root.querySelector('p'); let i = 0, ziel = .02;
   const zeig = () => { const [a, s] = L[i++ % L.length]; em.textContent = a; p.textContent = s; p.parentNode.classList.remove('neu'); void p.offsetWidth; p.parentNode.classList.add('neu'); }; zeig(); const iv = setInterval(zeig, 5200);
@@ -365,9 +367,9 @@ const menu = {
   // --- Geschichte, Tagesaufgabe, Zahlen ---
   /** Stand der acht Kapitel, egal wie weit das story-System ist: {list:[{id,n,s,fertig,offen}], jetzt, kann, anteil} */
   geschichte() {
-    const { story: S = {}, save } = this.ctx, src = S.chapters ?? S.kapitel ?? S.list, st = save.get('story', {}) ?? {}, fertig = new Set(Object.keys(st.fertig ?? {}));
-    const list = KAPITEL.map(([id, n, s], i) => { const c = Array.isArray(src) ? src.find((k) => k.id === id) ?? null : src?.[id] ?? null; return { id, nr: i + 1, n: t(c?.title) || n, s, fertig: c?.done ?? fertig.has(id) }; }); list.forEach((c, i) => { c.offen = c.fertig || i === 0 || list[i - 1].fertig || Q.has('alles'); });
-    const jetzt = list.find((c) => c.id === st.lauf?.id) ?? list.find((c) => !c.fertig) ?? null; return { list, jetzt, begonnen: fertig.size > 0 || !!st.lauf, mitten: !!st.lauf, kann: !!S.start && !!(src?.length ?? true), anteil: list.filter((c) => c.fertig).length };
+    const { story: S = {}, save } = this.ctx, src = S.chapters ?? [], st = save.get('story', {}) ?? {}, fertig = new Set(Object.keys(st.fertig ?? {}));
+    const list = KAPITEL.map(([id, n, s], i) => { const c = src.find((k) => k.id === id); return { id, nr: i + 1, n: t(c?.title) || n, s, fertig: c?.done ?? fertig.has(id) }; }); list.forEach((c, i) => { c.offen = c.fertig || i === 0 || list[i - 1].fertig || Q.has('alles'); });
+    const jetzt = list.find((c) => c.id === st.lauf?.id) ?? list.find((c) => !c.fertig) ?? null; return { list, jetzt, begonnen: fertig.size > 0 || !!st.lauf, mitten: !!st.lauf, kann: src.length > 0, anteil: list.filter((c) => c.fertig).length };
   },
   medaille(s) { const M = this.ctx.minigames, b = M?.best?.(s.id); return b == null ? 0 : M.medal(s, b); },
   /** Aufgabe des Tages, für alle gleich (aus dem Datum gerechnet): {spiel, ziel, text, fertig, serie, tag} */
@@ -454,14 +456,14 @@ const BLATT = {
     html(m) {
       const S = m.geschichte(), st = m.ctx.save.get('stand'), alt = st || S.begonnen, l = m.ctx.minigames?.list ?? [], sg = l.filter((s) => m.medaille(s)).length, d = m.daily(), fertig = S.anteil >= 8, zul = alt && st?.art !== 'frei' && S.jetzt ? S.jetzt : null; let n = 0;
       return `<div class="em-start"><div class="em-blatt em-a" style="clip-path:${riss(7)}"><div class="em-kz"><i></i>Aushang<i></i></div><h1>${typ('Elbside', { cls: 'logo' })}</h1><div class="em-sub">Lutherstadt Wittenberg</div>${stadtbild()}<ol class="em-liste">
-${alt ? these(++n, 'weiter', 'Weiterspielen', zul ? zul.n : m.ctx.world.roads?.streetName?.(st?.x, st?.z) || 'Freie Stadt', { first: true }) : these(++n, 'los', 'Losspielen', 'Kapitel 1', { first: true })}${these(++n, 'schwalbe', 'Aufsatteln', 'Schwalbe, Markt, los')}${these(++n, 'auf:geschichte', 'Geschichte', S.anteil ? `${S.anteil} von 8` : 'Die 96. These')}${these(++n, 'auf:arcade', 'Arcade', l.length ? sg ? `${sg} von ${l.length} Siegeln` : `${l.length} Spiele` : '')}${these(++n, 'auf:stadt', 'Freie Stadt', `${ORTE.length} Startplätze`)}${these(++n, 'auf:einstellungen', 'Einstellungen')}${these(++n, 'auf:steuerung', 'Steuerung')}${these(++n, 'auf:mitwirkende', 'Mitwirkende')}</ol><div class="em-96" ${fertig ? 'data-voll' : ''}><b>96.</b> Man soll ${fertig ? 'auch mal feiern.' : ''}</div></div>${NAGEL}</div>
+${alt ? these(++n, 'weiter', 'Weiterspielen', zul ? zul.n : m.ctx.world.roads?.streetName?.(st?.x, st?.z) || 'Freie Stadt', { first: true }) : these(++n, 'schwalbe', 'Losfahren', 'Auf die Schwalbe, Markt', { first: true }) + these(++n, 'los', 'Geschichte beginnen', 'Kapitel 1')}${alt ? these(++n, 'schwalbe', 'Aufsatteln', 'Schwalbe, Markt, los') : ''}${these(++n, 'auf:geschichte', 'Geschichte', S.anteil ? `${S.anteil} von 8` : 'Die 96. These')}${these(++n, 'auf:arcade', 'Arcade', l.length ? sg ? `${sg} von ${l.length} Siegeln` : `${l.length} Spiele` : '')}${these(++n, 'auf:stadt', 'Freie Stadt', `${ORTE.length} Startplätze`)}${these(++n, 'auf:einstellungen', 'Einstellungen')}${these(++n, 'auf:steuerung', 'Steuerung')}${these(++n, 'auf:mitwirkende', 'Mitwirkende')}</ol><div class="em-96" ${fertig ? 'data-voll' : ''}><b>96.</b> Man soll ${fertig ? 'auch mal feiern.' : ''}</div></div>${NAGEL}</div>
 ${d ? `<button class="em-tag" data-f data-a="spiellos:${d.spiel.id}"><em>${d.fertig ? 'Erledigt' : 'Tagesaufgabe'}, ${d.wt} ${d.datum}</em><b lang="de">${esc(t(d.spiel.name))}</b><span>${d.fertig ? `Morgen hängt hier was Neues.${d.serie > 1 ? ` ${d.serie} Tage in Folge.` : ''}` : esc(d.text) + '. Gibt 15 Euro.'}</span></button>` : ''}${m.ctx.touch?.on ? '<p class="em-handy">Geht am Handy, am besten quer. Am Computer sieht man mehr Stadt.</p>' : ''}<footer class="em-fuss"></footer>`;
     },
     da(m) { const w = document.createElement('div'); w.className = 'em-huelle'; w.append(...m.buehne.childNodes); m.buehne.append(w); m.el = w; },
   },
   pause: {
     html(m) {
-      const g = m.ctx.minigames?.active, r = [...FAKTEN, ...TIPPS], p = r[Math.random() * r.length | 0], geld = m.ctx.save.money, S = m.geschichte(); let n = 0;
+      const g = m.ctx.minigames?.active, r = [...FAKTEN, ...TIPPS], p = mitTaste(r[Math.random() * r.length | 0], m.ctx.input), geld = m.ctx.save.money, S = m.geschichte(); let n = 0;
       return `<div class="em-start em-pause"><div class="em-blatt em-a" style="clip-path:${riss(11)}"><div class="em-kz"><i></i>${g ? esc(t(g.spec.name)) : m.ctx.story?.active ? esc(t(m.ctx.story.current?.title) || 'Kurz durchatmen') : 'Kurz durchatmen'}<i></i></div><h1>${typ('Pause', { cls: 'logo' })}</h1><ol class="em-liste">${these(++n, 'resume', 'Weiter', '', { first: true })}${g ? (g.opt?.story ? '' : these(++n, 'nochmal', 'Noch mal von vorn')) + these(++n, 'abbruch', 'Spiel aufgeben') : these(++n, 'karte', 'Karte') + (m.ctx.ui?.phone?.open ? these(++n, 'handy', 'Handy') : '') + (m.ctx.story?.active && m.ctx.story.skip ? these(++n, 'skip', 'Weiterblättern', 'Stelle überspringen') : '')}${these(++n, 'auf:einstellungen', 'Einstellungen')}${these(++n, 'auf:steuerung', 'Steuerung')}${these(++n, 'start', 'Zum Startmenü')}</ol><p class="em-spruch">${esc(p)}</p><div class="em-kasse"><span>${Number(geld).toLocaleString('de-DE', { maximumFractionDigits: 2 })} €</span><span>${S.anteil} von 8 Kapiteln</span></div></div>${NAGEL}</div><footer class="em-fuss"></footer>`;
     },
     da(m) { BLATT.start.da(m); },

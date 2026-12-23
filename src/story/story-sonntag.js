@@ -23,7 +23,7 @@ export class Sonntag {
   _hin() {
     this._frei(); this.geht = null; const { ctx, ort: q } = this, { world, ui, interact } = ctx, y = world.ground(q.x, q.z, world.height(q.x, q.z) + .4).y, o = this.p.object3d; o.position.set(q.x, y, q.z); o.rotation.set(0, q.h, 0); this.p.setSpeed(0); this.p.play('idle');
     this._koerper(true); ui.marker('story:next', { x: q.x, y: y + 2.3, z: q.z, label: { de: TEXT }, color: GOLD, icon: 'story' });
-    this.weg = [() => ui.marker('story:next', null), interact.add({ x: q.x, z: q.z, r: 3.5, key: 'talk', prio: 2, label: { de: TEXT }, enabled: () => !this.faehrt && !this.story.active && !ctx.minigames?.active, action: () => this.los() })];
+    this.weg = [() => ui.marker('story:next', null), interact.add({ x: q.x, z: q.z, r: 3.5, key: 'talk', prio: 2, label: { de: TEXT }, enabled: () => !this.faehrt && !this.story.active && !ctx.minigames?.active && !ctx.jobs?.active, action: () => this.los() })];
   }
   _frei() { for (const f of this.weg) f(); this.weg = []; this._koerper(false); }
   _koerper(an) { const w = this.ctx.world, o = this.p?.object3d.position; if (this.k) w.removeCollider(this.k); this.k = an && o ? w.addCollider({ type: 'circle', x: o.x, z: o.z, r: .3, y0: o.y - .2, y1: o.y + 1.6, kind: 'person' }) : null; }
@@ -31,7 +31,7 @@ export class Sonntag {
 
   /** Begrüßung, dann die große Runde; wartet, bis Fahrt, Ansichtskarte und „Noch mal" vorbei sind */
   async los() {
-    const { ctx, p } = this, { minigames: M, player: P, save, ui } = ctx; if (!p || this.faehrt || this.geht || this.story.active || M?.active) return false;
+    const { ctx, p } = this, { minigames: M, player: P, save, ui } = ctx; if (!p || this.faehrt || this.geht || this.story.active || M?.active || ctx.jobs?.active) return false;
     const lauf = ++this.lauf, da = () => lauf === this.lauf, mal = save.get('story:sonntag', 0); this.faehrt = true; ui.marker('story:next', null);
     P.lock?.('sonntag'); p.play('talk'); try { for (const z of mal ? WIEDER : ERSTES) { await this.sage(z); if (!da()) return false; } } finally { if (da()) P.unlock?.('sonntag'); }
     this._frei(); const r = await M.start('ausfahrt', { strecke: 'gross', mit: p }); if (!da()) return false; let ruhe = 0, andere = false;

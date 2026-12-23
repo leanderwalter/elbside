@@ -1,4 +1,5 @@
 // Noten für "glocken": drei Lieder als Text, daraus Spielspuren, Begleitung und Liedtext. Reines Rechnen, läuft auch in Node.
+//   refrain: Textzeilen, bei denen der Platz mitsingt; finale: ab dieser Zeile "Volles Geläut", wenn es das letzte Lied ist.
 //   Token  Silbe:ton+ton_dauer  Dauer in Vierteln (sonst 1), "~" = Silbe klingt weiter, Endung "*" = spielt von allein mit, "^" = eine Taube sitzt drauf, "/" = neue Textzeile.
 // "Ein feste Burg": Martin Luther, 1529, vierstimmiger Satz in der gemeinfreien Fassung von Mutopia/cyberhymnal. "Taubenpolka" und "Hochzeitsgalopp": eigene Lieder.
 const STUFE = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
@@ -7,7 +8,7 @@ export const midi = (s) => { const m = /^([a-g])([#b]?)(\d)$/.exec(s); if (!m) t
 const stimme = (s) => { let t = 0; const o = []; for (const w of s.trim().split(/\s+/)) { const [n, d = 1] = w.split('_'); if (n !== 'r') o.push({ t, d: +d, m: midi(n) }); t += +d; } o.len = t; return o; };
 
 const BURG = {
-  id: 'burg', name: 'Ein feste Burg', von: 'Martin Luther, 1529', bpm: 112, spuren: 4, vorlauf: 1.95, auftakt: 1, takt: 4,
+  id: 'burg', name: 'Ein feste Burg', von: 'Martin Luther, 1529', bpm: 112, spuren: 4, vorlauf: 1.95, auftakt: 1, takt: 4, refrain: [2, 3, 7, 8], finale: 7,
   melodie: `
     Ein:c5 fe-:c5 ste:c5 Burg:g4 ~:a4* ist:b4 un-:c5 ~:b4* ser:a4 Gott,:g4 / ein:c5 gu-:b4 te:a4 Wehr:g4 und:a4 Waf-:f4 ~:e4* ~:d4 fen.:c4 /
     Er:c5 hilft:c5 uns:c5 frei:g4_.5 ~:a4_.5 aus:b4 al-:c5_.5 ~:b4_.5 ler:a4 Not,:g4 / die:c5 uns:b4^ jetzt:a4 hat:g4 be-:a4 trof-:f4_.5 ~:e4_.5 ~:d4 fen.:c4 /
@@ -19,7 +20,7 @@ const BURG = {
     `c3 e3 c3 g3 d3 a3 d3 g3 a3 e3 f3 c3 a2 d3 g2 c3 c3 e3 c3 g3 e3 a2 d3 g2 a2 e3 f3 c3 a2 d3 g2 c3 c3 c3 a2 b2_.5 c3_.5 d3 g2_3 c3 b2 c3 f3 d3 a2_3 g#2 a2 b2 c3 d3 g2_3 f2 a2 c3 c#3 d3 e3_3 a2 e3 f3 c3 a2 d3 g2 c3_4`],
 };
 const TAUBE = {
-  id: 'taube', name: 'Die Taubenpolka', von: 'Text und Musik: der Turm', bpm: 128, spuren: 5, vorlauf: 1.75, auftakt: 0, takt: 4,
+  id: 'taube', name: 'Die Taubenpolka', von: 'Text und Musik: der Turm', bpm: 128, spuren: 5, vorlauf: 1.75, auftakt: 0, takt: 4, refrain: [4, 6, 7], finale: 6,
   melodie: `
     O-:d5 ben:b4_.5 ~:c5_.5 sitzt:d5 die:b4 Tau-:c5^ be:a4_.5 ~:b4_.5 Frie-:c5^ da:a4 / und:b4 hat:g4_.5 ~:a4_.5 nie:b4 ein:g4 Lied:a4 be-:b4_.5 ~:c#5_.5 stellt,:d5_2 /
     doch:d5 sie:b4_.5 ~:c5_.5 kommt:d5 zur:b4 Pol-:e5 ka:c5_.5 ~:d5_.5 wie-:e5 der,:c5 / weil:d5_.5 ~:c5_.5 der:b4_.5 ~:a4_.5 Ku-:b4 chen:d5 run-:c5_.5 ~:b4_.5 ter-:a4 fällt.:g4_2 /
@@ -28,7 +29,7 @@ const TAUBE = {
   akkorde: 'G D7 | G A7,D | G C | G,D7 D7,G | C G | D7 G | C G | D7 G,G',
 };
 const GALOPP = {
-  id: 'galopp', name: 'Der Hochzeitsgalopp', von: 'für alle, die noch stehen', bpm: 144, spuren: 6, vorlauf: 1.55, auftakt: 0, takt: 4,
+  id: 'galopp', name: 'Der Hochzeitsgalopp', von: 'für alle, die noch stehen', bpm: 144, spuren: 6, vorlauf: 1.55, auftakt: 0, takt: 4, refrain: [4, 5, 7, 8], finale: 6,
   melodie: `
     Kä-:f#5_.5 the:g5_.5 winkt,:a5 Bol-:f#5_.5 le:g5_.5 singt,:a5 und:b5_.5 der:a5_.5 gan-:g5_.5 ze:f#5_.5 Markt-:e5_.5 platz:f#5_.5 springt.:d5 /
     O-:e5_.5 ma:f#5_.5 lacht,:g5 O-:e5_.5 pa:f#5_.5 kracht:g5^ durch:a5_.5 die:g5_.5 Bank,:f#5_.5 doch:e5_.5 bloß:d5_.5 ganz:e5_.5 sacht.:c#5 /
@@ -72,6 +73,8 @@ function baue(L) {
   }
   spuren(roh, L.spuren); const s = 60 / L.bpm, noten = [], len = t;
   roh.forEach((n, i) => n.m.forEach((m, k) => noten.push({ i, t: n.t * s, beat: n.t, d: (n.d >= 1.5 ? n.d - .5 : n.d) * s, hold: n.d >= 1.5, m, spur: n.l[k], akkord: n.m.length > 1, haupt: k === 0, silbe: k ? null : n.silbe ?? null, taube: n.taube && k === 0, folge: k || !n.folge ? null : { dt: (n.folge.t - n.t) * s, m: n.folge.m[0] } })));
+  // Refrain und Finale, an den Textzeilen festgemacht
+  const Z = zeilen.filter((z) => z.length), ab = (i) => Z[i] ? Z[i][0].von * s : len * s, refrain = L.refrain.map((i) => [ab(i) - .1, ab(i + 1) - .1]); for (const n of noten) n.refrain = refrain.some(([a, b]) => n.t >= a && n.t < b);
   // Taktstriche: hier zieht man Auguste
   const takte = []; for (let b = L.auftakt; b < len - 1.5; b += L.takt) takte.push(b * s);
   // Begleitung. Lagen: 0 immer, 1 ab ×2 (Bass, Klatschen), 2 ab ×3 (Akkordeon, Trommel), 3 ab ×4 (Gegenstimme, Becken)
@@ -95,6 +98,6 @@ function baue(L) {
   }
   b.sort((x, y) => x.t - y.t);
   const auguste = takte.map((T) => { let m = bass(T / s); while (m > 53) m -= 12; while (m < 42) m += 12; return m; });
-  return { id: L.id, name: L.name, von: L.von, bpm: L.bpm, s, spuren: L.spuren, vorlauf: L.vorlauf, takt: L.takt, auftakt: L.auftakt, len: len * s, beats: len, noten, takte, auguste, begleitung: b, zeilen: zeilen.filter((z) => z.length) };
+  return { id: L.id, name: L.name, von: L.von, bpm: L.bpm, s, spuren: L.spuren, vorlauf: L.vorlauf, takt: L.takt, auftakt: L.auftakt, len: len * s, beats: len, noten, takte, auguste, begleitung: b, zeilen: Z, refrain, finaleT: ab(L.finale) - .1 };
 }
 export const lieder = () => [BURG, TAUBE, GALOPP].map(baue);

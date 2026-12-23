@@ -21,6 +21,7 @@ const CSS = `
 .st-kn{display:flex;gap:.7em;flex-wrap:wrap;margin-top:1.1em}.st-kn button{all:unset;cursor:pointer;box-sizing:border-box;font:800 1.05em/1 var(--f);letter-spacing:.06em;text-transform:uppercase;padding:.72em 1.1em .66em;border:.14em solid var(--k);background:#0000;color:var(--k)}.st-kn button:is([data-v=ja],[data-v=sonntag]){background:var(--r);color:var(--p);border-color:var(--r)}.st-kn button:focus,.st-kn button:hover{background:var(--k);color:var(--p);border-color:var(--k);box-shadow:.2em .2em 0 var(--m)}
 
 .st-schau{position:absolute;inset:0;display:grid;place-items:center;padding-bottom:12vh;background:#0b1413d0;opacity:0;transition:opacity .3s}.st-schau.an{opacity:1}.st-blatt{max-height:72vh;max-width:88vw;height:auto;box-shadow:.4vmin .8vmin 4vmin #000c;transform:translateY(4vh) rotate(-2.4deg);transition:transform .5s cubic-bezier(.2,1.3,.4,1)}.st-schau.an .st-blatt{transform:rotate(-.6deg)}
+.st-redet .els-ut,.st-kino .els-ut{opacity:0} /* Durchsagen und Passanten treten zurück, solange die Geschichte spricht */
 .st-kino .hud,.st-kino .ui-hud,.st-kino [data-hud]{opacity:0!important;transition:opacity .3s}
 @media (max-width:640px){.st-z .pt{width:3.2em;height:3.7em}.st-tip{display:none}}
 @media (prefers-reduced-motion:reduce){.st-kap,.st-karte{animation:none}}
@@ -69,9 +70,9 @@ export class Karten {
   /** Sprechzeile mit Kopf, tippt sich ein; Platz ist von Anfang an belegt (kein Springen) */
   zeile(id, def, text, ms, fest) {
     clearTimeout(this.weg); clearInterval(this.tipp); const q = (c) => this.z.querySelector(c), name = t(def.name); if (this.wer !== id) { this.wer = id; q('.pt').innerHTML = name ? this.portrait(id, def) : ''; q('.n').textContent = name; q('.n').style.display = name ? '' : 'none'; }
-    const kt = q('.kt'); this.letzte = text; this.z.classList.add('an'); if (ms < 400) { kt.textContent = text; return; } const b = document.createElement('span'), i = document.createElement('i'); i.textContent = text; kt.replaceChildren(b, i); let n = 0; const jeTick = Math.max(1, Math.round(text.length / 38)); this.tipp = setInterval(() => { n = Math.min(text.length, n + jeTick); b.textContent = text.slice(0, n); i.textContent = text.slice(n); if (n >= text.length) clearInterval(this.tipp); }, 22);
+    const kt = q('.kt'); this.letzte = text; this.z.classList.add('an'); document.documentElement.classList.add('st-redet'); if (ms < 400) { kt.textContent = text; return; } const b = document.createElement('span'), i = document.createElement('i'); i.textContent = text; kt.replaceChildren(b, i); let n = 0; const jeTick = Math.max(1, Math.round(text.length / 38)); this.tipp = setInterval(() => { n = Math.min(text.length, n + jeTick); b.textContent = text.slice(0, n); i.textContent = text.slice(n); if (n >= text.length) clearInterval(this.tipp); }, 22);
   }
-  leer() { clearInterval(this.tipp); clearTimeout(this.weg); this.weg = setTimeout(() => { this.z.classList.remove('an'); }, 90); }
+  leer() { clearInterval(this.tipp); clearTimeout(this.weg); this.weg = setTimeout(() => { this.z.classList.remove('an'); document.documentElement.classList.remove('st-redet'); }, 90); }
   /** Kapitelkarte in Plakatgröße, geht nach ms oder mit Taste auf */
   async titel(kap, nr, ms = 3600) {
     const d = document.createElement('div'); d.className = 'st-voll'; d.innerHTML = `<div class="st-kap">${motiv(kap.id)}<small>Kapitel ${ZAHL[nr] ?? nr}</small><h1>${t(kap.title)}</h1>${kap.unter ? `<p>${t(kap.unter)}</p>` : ''}</div>`; this.el.append(d); this.ctx.audio.play('press', { vol: .7 });
@@ -94,5 +95,5 @@ export class Karten {
     const pad = setInterval(() => { const g = navigator.getGamepads?.()[0]; if (!g) return; const p = g.buttons[0]?.pressed, r = g.buttons[15]?.pressed || g.axes[0] > .6, l = g.buttons[14]?.pressed || g.axes[0] < -.6; if ((p || r || l) && !war) { if (p) ende(B[f].dataset.v); else { f = (f + (r ? 1 : B.length - 1)) % B.length; B[f].focus(); } } war = p || r || l; }, 60);
     addEventListener('keydown', key, true); w.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) ende(b.dataset.v); }); setTimeout(() => B[0]?.focus(), 40); const auf = () => { if (aus) return; aus = true; removeEventListener('keydown', key, true); clearInterval(pad); zu(); w.remove(); }; return auf;
   }
-  dispose() { this.balken(false); clearInterval(this.tipp); this.el.remove(); }
+  dispose() { this.balken(false); clearInterval(this.tipp); clearTimeout(this.weg); document.documentElement.classList.remove('st-redet'); this.el.remove(); }
 }

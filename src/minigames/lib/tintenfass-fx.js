@@ -1,6 +1,6 @@
 // Gefühl für „tintenfass" und „dosen": Zielen (Maus, Stick, Tasten, Touch), hochspringende Texte, Tropfen, Rauch, Tintenflecke.
 import * as THREE from 'three';
-const V = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1), Y = new THREE.Vector3(0, 1, 0), K = new THREE.Color();
+const V = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1), Y = new THREE.Vector3(0, 1, 0), K = new THREE.Color(), NULL = new THREE.Matrix4().makeScale(0, 0, 0);
 const klemm = (v, a, b) => v < a ? a : v > b ? b : v;
 
 /** Fadenkreuz in Bildkoordinaten x,y -1..1. halten/los: Wurftaste (Maus links, X, Leertaste, RT, Finger). */
@@ -31,14 +31,20 @@ export class Texte {
     this.g = g; this.el = g.html(css); this.el.className = 'tfx'; const mk = (t) => { const e = document.createElement(t); this.el.append(e); return { e, t: 1, d: 1, p: new THREE.Vector3(), an: null }; };
     this.b = Array.from({ length: n }, () => mk('b')); this.i = Array.from({ length: 4 }, () => mk('i')); this.nb = this.ni = 0;
   }
-  zahl(text, p, o = {}) { const b = this.b[this.nb++ % this.b.length]; b.p.copy(p); b.t = 0; b.d = o.d ?? 1.1; b.gr = o.gr ?? 1; b.hub = o.hub ?? 70; b.e.textContent = text; b.e.style.color = o.farbe ?? '#fff'; b.e.style.fontSize = `${Math.round(24 * b.gr)}px`; b.dx = (Math.random() - .5) * 30; return b; }
+  zahl(text, p, o = {}) { const b = this.b[this.nb++ % this.b.length]; b.p.copy(p); b.t = 0; b.d = o.d ?? 1.1; b.gr = o.gr ?? 1; b.hub = o.hub ?? 70; b.e.textContent = text; b.e.style.color = o.farbe ?? '#fff'; b.e.style.fontSize = `${Math.round(24 * b.gr)}px`; b.dx = (Math.random() - .5) * 30; b.neu = true; b.R = null; return b; }
   /** Sprechblase; an = () => Vector3 folgt einem Punkt */
-  blase(text, an, d = 1.8) { const b = this.i[this.ni++ % this.i.length]; b.t = 0; b.d = d; b.an = typeof an === 'function' ? an : null; if (!b.an) b.p.copy(an); b.e.textContent = text; return b; }
+  blase(text, an, d = 1.8) { const b = this.i[this.ni++ % this.i.length]; b.t = 0; b.d = d; b.an = typeof an === 'function' ? an : null; if (!b.an) b.p.copy(an); b.e.textContent = text; b.neu = true; b.R = null; return b; }
   weg() { for (const b of [...this.b, ...this.i]) { b.t = b.d; b.e.style.opacity = 0; } }
+  /** freie Höhe für ein neues Schild suchen: weicht allem aus, was gerade zu lesen ist. R = [links, rechts, oben, unten] im Bild */
+  platz(b, x, y, bw, bh) {
+    const H = innerHeight, auf = [...this.b, ...this.i].filter((q) => q !== b && q.R && q.t < q.d * .8); let gut = 0;
+    for (const k of [0, -1, 1, -2, 2, -3, 3]) { const o = k * (bh * .6 + 6), l = x - bw / 2, r = x + bw / 2, u = y + o - bh / 2, v = y + o + bh / 2; if (u < 88 || v > H - 8 || auf.some((q) => l < q.R[1] && r > q.R[0] && u < q.R[3] && v > q.R[2])) continue; gut = o; break; }
+    b.R = [x - bw / 2, x + bw / 2, y + gut - bh / 2, y + gut + bh / 2]; return gut;
+  }
   update(dt, cam) {
     const w = innerWidth, h = innerHeight;
-    for (const b of this.b) { if (b.t >= b.d) { if (b.on) { b.e.style.opacity = 0; b.on = false; } continue; } b.on = true; b.t += dt; const k = b.t / b.d, s = k < .12 ? .4 + k / .12 * .85 : 1.25 - Math.min(1, (k - .12) / .12) * .25; V.copy(b.p).project(cam); b.e.style.opacity = V.z > 1 ? 0 : k > .7 ? (1 - k) / .3 : 1; b.e.style.transform = `translate(${(V.x + 1) * w / 2 + b.dx * k}px,${(1 - V.y) * h / 2 - (1 - (1 - k) ** 3) * b.hub}px) translate(-50%,-50%) scale(${s.toFixed(3)})`; }
-    for (const b of this.i) { if (b.t >= b.d) { if (b.on) { b.e.style.opacity = 0; b.on = false; } continue; } b.on = true; b.t += dt; const q = b.an?.(); if (q) b.p.copy(q); const s = Math.min(1, b.t / .12); V.copy(b.p).project(cam); b.e.style.opacity = V.z > 1 ? 0 : Math.min(1, (b.d - b.t) / .2); const x = klemm((V.x + 1) * w / 2, 120, w - 120), y = Math.max(70, (1 - V.y) * h / 2); b.e.style.transform = `translate(${x}px,${y}px) translate(-50%,-115%) scale(${s.toFixed(3)})`; }
+    for (const b of this.b) { if (b.t >= b.d) { if (b.on) { b.e.style.opacity = 0; b.on = false; } continue; } b.on = true; b.t += dt; const k = b.t / b.d, s = k < .12 ? .4 + k / .12 * .85 : 1.25 - Math.min(1, (k - .12) / .12) * .25; V.copy(b.p).project(cam); if (b.neu) { b.neu = false; b.w = b.e.offsetWidth; b.h = b.e.offsetHeight; b.oy = 0; const x = klemm((V.x + 1) * w / 2, b.w / 2 + 12, w - b.w / 2 - 12), y = klemm((1 - V.y) * h / 2 - b.hub, 88 + b.h / 2, h - b.h / 2 - 8); b.oy = this.platz(b, x, y, b.w, b.h) + y - ((1 - V.y) * h / 2 - b.hub); } b.e.style.opacity = V.z > 1 ? 0 : k > .7 ? (1 - k) / .3 : 1; b.e.style.transform = `translate(${klemm((V.x + 1) * w / 2 + b.dx * k, b.w / 2 + 12, w - b.w / 2 - 12)}px,${(1 - V.y) * h / 2 + b.oy - (1 - (1 - k) ** 3) * b.hub}px) translate(-50%,-50%) scale(${s.toFixed(3)})`; }
+    for (const b of this.i) { if (b.t >= b.d) { if (b.on) { b.e.style.opacity = 0; b.on = false; } continue; } b.on = true; b.t += dt; const q = b.an?.(); if (q) b.p.copy(q); const s = Math.min(1, b.t / .12); V.copy(b.p).project(cam); b.e.style.opacity = V.z > 1 ? 0 : Math.min(1, (b.d - b.t) / .2); if (b.neu) { b.w = b.e.offsetWidth; b.h = b.e.offsetHeight; b.oy = 0; } const x = klemm((V.x + 1) * w / 2, b.w / 2 + 12, w - b.w / 2 - 12); let y = Math.max(86 + b.h * 1.15, (1 - V.y) * h / 2); if (b.neu) { b.neu = false; b.oy = this.platz(b, x, y - b.h * .65, b.w, b.h); } y += b.oy; b.R = [x - b.w / 2, x + b.w / 2, y - b.h * 1.15, y]; b.e.style.transform = `translate(${x}px,${y}px) translate(-50%,-115%) scale(${s.toFixed(3)})`; }
   }
 }
 
@@ -65,14 +71,14 @@ export class Rauch {
 /** Tintenflecke, die kleben bleiben, samt Laufnasen */
 export class Flecken {
   constructor(eltern, texs, nasenTex, o = {}) {
-    this.je = o.je ?? 40; const g = new THREE.PlaneGeometry(1, 1), mk = (map, n) => { const mat = new THREE.MeshStandardMaterial({ map, color: o.farbe ?? '#12153a', roughness: .28, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, alphaTest: .05 }), m = new THREE.InstancedMesh(g, mat, n); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.renderOrder = 2; eltern.add(m); return m; };
+    this.je = o.je ?? 40; const g = new THREE.PlaneGeometry(1, 1), mk = (map, n) => { const mat = new THREE.MeshStandardMaterial({ map, color: o.farbe ?? '#12153a', roughness: .58, envMapIntensity: .3, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, alphaTest: .05 }), m = new THREE.InstancedMesh(g, mat, n); for (let i = 0; i < n; i++) m.setMatrixAt(i, NULL); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.renderOrder = 2; eltern.add(m); return m; };
     this.geo = g; this.m = texs.map((t) => mk(t, this.je)); this.n = this.m.map(() => 0); this.v = 0; this.nasen = mk(nasenTex, 60); this.nl = []; this.ni = 0; this.zahl = 0; this.wachsen = [];
   }
   /** p Punkt, N Normale, r Radius; nase: läuft herunter bis y */
   setze(p, N, r, o = {}) {
     const k = this.v++ % this.m.length, i = this.n[k]++ % this.je, m = this.m[k]; m.count = Math.max(m.count, i + 1); const q = { m, i, p: p.clone().addScaledVector(N, .006 + (this.v % 7) * .0006), q: new THREE.Quaternion().setFromUnitVectors(Z, N).multiply(new THREE.Quaternion().setFromAxisAngle(Z, Math.random() * 7)), r: r * 2, t: 0 };
     this.wachsen = this.wachsen.filter((w) => w.m !== m || w.i !== i); this.wachsen.push(q); if (!o.klein) this.zahl++;
-    if (Math.abs(N.y) < .3 && r > .16) for (let a = 0, c = 1 + (Math.random() * 3 | 0); a < c; a++) { const j = this.ni++ % 60, L = Math.min(p.y - (o.bis ?? 0) - .04, r * (.8 + Math.random() * 2.2)); if (L < .1) continue; const s = (Math.random() - .5) * r * 1.1, t = V.crossVectors(Y, N).normalize(); this.nasen.count = Math.max(this.nasen.count, j + 1); this.nl = this.nl.filter((x) => x.j !== j); this.nl.push({ j, x: p.x + t.x * s + N.x * .006, y: p.y - r * .15, z: p.z + t.z * s + N.z * .006, w: .025 + Math.random() * .03, L, t: 0, v: .5 + Math.random() * .7, q: new THREE.Quaternion().setFromUnitVectors(Z, N) }); }
+    if (Math.abs(N.y) < .3 && r > .16) for (let a = 0, c = 1 + (Math.random() * 3 | 0); a < c; a++) { const L = Math.min(p.y - (o.bis ?? 0) - .04, r * (.8 + Math.random() * 2.2)); if (L < .1) continue; const j = this.ni++ % 60, s = (Math.random() - .5) * r * 1.1, t = V.crossVectors(Y, N).normalize(); this.nasen.count = Math.max(this.nasen.count, j + 1); this.nl = this.nl.filter((x) => x.j !== j); this.nl.push({ j, x: p.x + t.x * s + N.x * .006, y: p.y - r * .15, z: p.z + t.z * s + N.z * .006, w: .025 + Math.random() * .03, L, t: 0, v: .5 + Math.random() * .7, q: new THREE.Quaternion().setFromUnitVectors(Z, N) }); }
   }
   update(dt) {
     if (this.wachsen.length) { for (const w of this.wachsen) { w.t = Math.min(1, w.t + dt * 9); const s = w.r * (.35 + .65 * Math.sin(w.t * 1.9) / Math.sin(1.9)); w.m.setMatrixAt(w.i, M.compose(w.p, w.q, S.set(s, s, 1))); w.m.instanceMatrix.needsUpdate = true; } this.wachsen = this.wachsen.filter((w) => w.t < 1); }

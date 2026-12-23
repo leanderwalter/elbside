@@ -108,7 +108,7 @@ export class Schwalbe extends Zweirad {
   _sozO(g) { const [, y, z] = this.def.sozius, r = this.def.sozRaste; return { seat: y / g, vor: (z - this.def.sz) / g, pegX: r[0] / g, pegY: r[1] / g, pegZ: (r[2] - z) / g }; }
 
   // --- Zustand ---
-  anfang() { Object.assign(this.s, { yF: 0, yR: 0, vF: 0, vR: 0 }); this.gang = 1; this.schalt = 0; this.drift = 0; this.luft = 0; this.rad = 0; this.zz = 0; this.wand = 0; this.blockT = 0; this.frisch = .3; this.lF = this.lR = G; this.hoehe = this.a_ = this.beta = this.rutsch = this.durch = this.uS = this.kantT = this.poltT = this.wandT = this.gangT = this.puff = 0; this.zug = 1; this.schlupf ??= .015; this.lose ??= 0; super.anfang(); }
+  anfang() { Object.assign(this.s, { yF: 0, yR: 0, vF: 0, vR: 0 }); this.gang = 1; this.schalt = 0; this.drift = 0; this.luft = 0; this.hebT = 0; this.zz = 0; this.wand = 0; this.blockT = 0; this.frisch = .3; this.lF = this.lR = G; this.hoehe = this.a_ = this.beta = this.rutsch = this.durch = this.uS = this.kantT = this.poltT = this.wandT = this.gangT = this.puff = 0; this.zug = 1; this.schlupf ??= .015; this.lose ??= 0; super.anfang(); }
   versetzt() { this.s.m = 0; this.liegt = 0; this.sturzT = 0; this._boden0(); }
   _boden0() { const s = this.s, b = this.wb / 2, f = -sin(s.h), g = -cos(s.h), y = s.y; s.yR = this._huelle(s.x - f * b, s.z - g * b, f, g, y, .8); s.yF = this._huelle(s.x + f * b, s.z + g * b, f, g, y, .8); s.vF = s.vR = s.cF = s.cR = 0; this.gF = s.yF; this.gR = s.yR; this.hF = this.hR = 0; s.y = (s.yF + s.yR) / 2; s.nick = asin(klemm((s.yF - s.yR) / this.wb, -.8, .8)); this.hang = s.nick; this.frisch = .3; if (!this.driver && !this.liegt) s.neig = this.def.stand; }
   _schreib() { const s = this.s; this._set(s.x, s.y, s.z, s.h, s.nick, s.neig); this.last.copy(this.p); }
@@ -130,14 +130,14 @@ export class Schwalbe extends Zweirad {
     L += wob * (sin(this.tt * 7.3) + .5 * sin(this.tt * 11.9)); const lw = (wer ? D.lw : 7) / sqrt(last) * (unten ? 1 : .5); s.nv += ((klemm(L, -1, 1) - s.neig) * lw * lw - s.nv * 2 * .8 * lw) * h; s.neig += s.nv * h;
     if (unten) {
       const kv = glatt(2.5, 6.5, av) * (1 - dr * .75), wL = G * Math.tan(klemm(s.neig, -.9, .9)) / max(av, 2) * sign(v || 1); let wz = misch(wT, wL, kv);
-      if (this.wand > 0) { this.wand -= h; const e = dreh(this.wandH - s.h); if (abs(e) < 1.7) wz = misch(wz, klemm(e * 13, -7, 7), min(1, this.wand * 6)); } // an der Mauer entlang
-      if (this.blockT > .3) wz = this.blockS * 2.6; w.y += (wz - w.y) * zu(h, .045); w.y -= klemm(beta - (this.uS ?? 0), -.9, .9) * (dr > .3 ? 2.6 : 7) * klemm(av / 4, 0, 1) * h;
+      if (this.wand > 0) { this.wand -= h; const e = this.wandH - s.h, m = min(7, 3.4 + av * .45); wz = misch(wz, klemm(e * 11, -m, m), min(1, this.wand * 6)); if (this.wandF && abs(e) < .06) this.wand = min(this.wand, .06); } // an der Mauer entlang oder vom Hindernis weg
+      else if (this.blockT > .3) wz = this.blockS * 2.6; w.y += (wz - w.y) * zu(h, .045); w.y -= klemm(beta - (this.uS ?? 0), -.9, .9) * (dr > .3 ? 2.6 : 7) * klemm(av / 4, 0, 1) * h;
     } else w.y += (-s.st * 1.5 - w.y) * h * 2;
     s.h += w.y * h; fx = -sin(s.h); fz = -cos(s.h); rx = -fz; rz = fx; v = vel.x * fx + vel.z * fz; u = vel.x * rx + vel.z * rz;
     // Boden unter beiden Rädern
     const gR = this._huelle(s.x - fx * b, s.z - fz * b, fx, fz, s.yR, .42) + this._rauh(s.x - fx * b, s.z - fz * b, av), gF = this._huelle(s.x + fx * b, s.z + fz * b, fx, fz, s.yF, .42) + this._rauh(s.x + fx * b, s.z + fz * b, av), roh = atan2(gF - gR, W); this.hang += (klemm(roh, -1.1, 1.1) - this.hang) * zu(h, .05); const hang = this.hang;
     let a = 0; const gas = this.water > .5 || this.sturzT > 0 ? 0 : klemm(c.throttle, -1, 1); this._schalten(h, v, gas); if (unten) {
-      const griff = klemm((this.lF + this.lR) / (2 * G) || 1, .25, 1.12), halt = mu * G * misch(1.12, .33, dr) * griff * h, last_ = klemm(v * w.y / (mu * G * .85), -1, 1), uS = v * last_ * abs(last_) * (this.schlupf + (gas > .7 ? this.schlupf * .5 : 0)) * (1 - dr), du = klemm(u - uS, -halt, halt); this.uS = av > 1 ? uS / av : 0; this.rutsch = misch(this.rutsch ?? 0, abs(u) > halt * 1.06 ? 1 : 0, zu(h, .07)); u -= du; if (av > 3 && v > 0) v += abs(du) * min(.45, Math.tan(min(.6, abs(beta))) * .6); // Schwung bleibt beim Ausrichten erhalten
+      const griff = klemm((this.lF + this.lR) / (2 * G) || 1, .25, 1.12), halt = mu * G * misch(1.12, .33, dr) * griff * (this.wand > 0 && this.wandF ? .4 : 1) * h, last_ = klemm(v * w.y / (mu * G * .85), -1, 1), uS = v * last_ * abs(last_) * (this.schlupf + (gas > .7 ? this.schlupf * .5 : 0)) * (1 - dr), du = klemm(u - uS, -halt, halt); this.uS = av > 1 ? uS / av : 0; this.rutsch = misch(this.rutsch ?? 0, abs(u) > halt * 1.06 ? 1 : 0, zu(h, .07)); u -= du; if (av > 3 && v > 0) v += abs(du) * min(.45, Math.tan(min(.6, abs(beta))) * .6); // Schwung bleibt beim Ausrichten erhalten
       const boost = c.boost && gas > 0 ? 1 : 0, P = T.P * (1 + .03 * boost) * (this.schwach ?? 1) * (this.health < 20 ? .7 : 1) / last, q = v / this.g[this.gang - 1], hinten = mu * G * .72 * klemm((this.lR ?? G) / G, 0, 1.6);
       if (gas > 0) {
         if (v < -.3) a += D.bv; else if (this.motorAn) { let f = min(T.a0 / last, P / max(1, v)) * gas * (1.04 - .16 * glatt(.86, 1.02, q)) * this.zug * (s.m === 1 ? .82 : 1) * (dr > .3 ? .5 : 1); const vm = this.tempo; if (vm) f *= klemm((vm - v) * 1.6, 0, 1); if (f > hinten) { this.durch = min(1, (this.durch ?? 0) + h * 8); f = hinten * .96; } else this.durch = max(0, (this.durch ?? 0) - h * 5); a += f; } else if (v < 1) a += .9 * gas; // anrollen mit den Füßen
@@ -153,7 +153,7 @@ export class Schwalbe extends Zweirad {
     // Räder, Lenkerbild (mit Gegenlenken beim Einlegen)
     const zeig = klemm(atan(W * w.y / max(1.3, av)) * 1.05 * sign(v || 1) - s.nv * .045 * klemm(av / 6, 0, 1) + beta * -1.05 * klemm(av / 3, 0, 1) - s.st * .55 * klemm(1 - av / 2.2, 0, 1) + wob * 5 * sin(this.tt * 7.3 + .9), -.66, .66); s.len += (zeig - s.len) * zu(h, .05); this.steerAngle = -s.len;
     s.rR -= (hb && av > 1 && !(gas > 0) ? 0 : v + (this.durch ?? 0) * 6) / D.rR * h; this.vF = this.lF > 0 ? v : (this.vF ?? v) * (1 - h * .4); s.rF -= this.vF / D.rF * h;
-    if (gas > .3 && av < .7 && wer) { this.blockT += h * (this.wandT > 0 ? 1 : .3); if (this.blockT > .3 && !this.blockS) this.blockS = this._frei(fx, fz); } else if (av > 1.2 || gas <= 0) { this.blockT = 0; this.blockS = 0; } this.wandT = max(0, (this.wandT ?? 0) - h);
+    if (gas > .3 && av < .7 && wer) { this.blockT += h * (this.wandT > 0 ? 1 : .3); if (this.blockT > .3 && !this.blockS) this.blockS = this.wandS || this._ausweg(0).S; } else if (av > 1.2 || gas <= 0) { this.blockT = 0; this.blockS = 0; } this.wandT = max(0, (this.wandT ?? 0) - h); if ((this.wandZ = (this.wandZ ?? 0) - h) <= 0) this.wandS = 0;
   }
   /** Unebenheit des Belags in Metern (Wiese, Acker, Schotter lang, Pflaster kurz) */
   _rauh(x, z, av) { const r = this.rau; if (!r || av < .5) return 0; return r * (this.surface === 'cobble' ? .35 : .5) * (sin(x * 2.9 + z * 1.7) + sin(z * 3.7 - x * 2.3)) * klemm(av / 3, 0, 1); }
@@ -165,11 +165,11 @@ export class Schwalbe extends Zweirad {
     // Zusatzkräfte: Nicken beim Bremsen und Gasgeben, Last in der Kurve, Hinterrad, Lage in der Luft
     const kurve = -G * (1 / max(.6, cos(s.neig)) - 1) * (s.m === 2 ? 0 : 1); let xF = klemm(a * 1.15, -9.5, 5) + kurve, xR = klemm(-a * .62, -4, 3.2) + kurve; const nick = asin(klemm((s.yF - s.yR) / W, -.98, .98)), pv = (s.vF - s.vR) / W, rel = nick - this.hang; if (this.sozius) xR -= 2.4;
     const zieh = c.pitch && wer && !this.sturzT; if (!c.pitch) this.radSperre = false;
-    if (this.rad || zieh && !this.radSperre && s.m !== 2 && this.lR > 0 && v > .9) {
-      if (!this.rad) { this.rad = 1; this.radM = 0; this.radT = 0; this.ton('whoosh', { vol: .12, rate: 1.4 }); } this.radT += h; const ziel = c.boost ? 1.45 : .6 + .05 * sin(this.radT * 2.1) + .03 * sin(this.radT * 5.3);
+    if (this.hebT || zieh && !this.radSperre && s.m !== 2 && this.lR > 0 && v > .9) {
+      if (!this.hebT) { this.hebT = 1; this.radM = 0; this.radT = 0; this.ton('whoosh', { vol: .12, rate: 1.4 }); } this.radT += h; const ziel = c.boost ? 1.45 : .6 + .05 * sin(this.radT * 2.1) + .03 * sin(this.radT * 5.3);
       if (zieh && !(c.throttle < 0) && !c.brake) { const m = (klemm((ziel - rel) * 34, -8, c.boost ? 9 : 15) - pv * 7.5) * W; xF += G * .96 + m; xR -= 4.5 + m * .3; } else xF += G * .45; // loslassen: kommt sanft herunter
-      this.radM += this.lF > 0 ? 0 : max(0, v) * h; if (rel > 1.22) { this.rad = 0; this.radSperre = true; return this.sturz(4, 'ueberschlag'); }
-      if (this.radT > .3 && this.lF > 0 || v < .5) { if (this.radM > 6) this._fertig('hinterrad', this.radM * 1.4, this.radM, 'm'); if (this.radM > 1) this.radSperre = !!c.pitch && this.radT > .6; this.rad = 0; }
+      this.radM += this.lF > 0 ? 0 : max(0, v) * h; if (rel > 1.22) { this.hebT = 0; this.radSperre = true; return this.sturz(4, 'ueberschlag'); }
+      if (this.radT > .3 && this.lF > 0 || v < .5) { if (this.radM > 6) this._fertig('hinterrad', this.radM * 1.4, this.radM, 'm'); if (this.radM > 1) this.radSperre = !!c.pitch && this.radT > .6; this.hebT = 0; }
     }
     const Gl = this.luft > .12 ? G * .93 : G; if (this.luft > .1) { // Flug: Nase folgt der Bahn, Gas hebt, Bremse senkt sie
       const bahn = atan2((s.vF + s.vR) / 2, max(5, av)) * .6, ein = wer ? klemm(c.throttle, -1, 1) * .16 : 0, m = klemm((klemm(bahn, -.45, .4) + ein - nick) * 20 - pv * 6, -9, 9) * W / 2; xF += m; xR -= m; }
@@ -194,22 +194,31 @@ export class Schwalbe extends Zweirad {
     this.zug = this.schalt > .09 ? 0 : 1 - this.schalt / .09 * .8; // 0,15 s ohne Zug, dann greift die Kupplung
   }
   _gang(r) { if (this.driver === 'player' || this.camD < 25) { this.ton('shift', { vol: r > 0 ? .8 : .5, rate: r > 0 ? 1 : 1.12 }); if (this.driver === 'player') this.ctx.bus.emit('schwalbe:gang', { v: this, gang: this.gang }); } this.gangT = .22; if (r > 0) this.puff = 2; }
-  /** freie Seite zum Herausdrehen, wenn es vorn nicht weitergeht: +1 links, -1 rechts */
-  _frei(fx, fz) { const o = A.set(this.s.x, this.s.y + .6, this.s.z), t = (w) => { const x = fx * cos(w) + fz * sin(w), z = fz * cos(w) - fx * sin(w); return this.world.raycast(o, C.set(x, 0, z), 9, { noTerrain: true })?.dist ?? 9; }; let l = 0, r = 0; for (const w of [.6, 1.1, 1.6]) { l += t(w); r += t(-w); } return abs(l - r) < .3 ? (this.nr % 2 ? 1 : -1) : l > r ? 1 : -1; }
+  /** kleinste Drehung, nach der vorn wieder Platz ist, wenn es geradeaus nicht weitergeht: {S: +1 links | -1 rechts, a: Winkel}. seite gibt die Richtung vor, sonst entscheiden Lenker und Platz */
+  _ausweg(seite) {
+    const { s, world: w } = this, st = this.controls.steer, S0 = seite || (abs(st) > .3 ? -sign(st) : 0), lauf = (a) => { const x = -sin(s.h + a), z = -cos(s.h + a); let m = .4; for (; m < 7; m += .55) if (w.collideCircle(s.x + x * m, s.z + z * m, .4, s.y, 1.2, .36).hit) break; return m; };
+    let S = S0 || (this.nr % 2 ? 1 : -1), a = 1.6, weit = 0; for (const q of [.3, .6, .9, 1.2, 1.55, 1.9, 2.4, PI]) { const l = S0 < 0 ? 0 : lauf(q), r = S0 > 0 ? 0 : lauf(-q), m = max(l, r); if (m > weit + .3) { weit = m; a = q; if (abs(l - r) > .3) S = l > r ? 1 : -1; } if (weit > 3.4) break; } return { S, a: min(PI, a + .06) };
+  }
 
   // --- Mauern, Stöße, Stürze ---
   _hit(c, x, z, nx, nz, pen) {
     const { vel, s } = this, soft = c.onHit ?? c.data?.onHit, vn = vel.x * nx + vel.z * nz; if (vn < -1.2 && typeof soft === 'function') { try { if (soft.call(c.data ?? c, this, -vn, { x, z, nx, nz }) === true) { c.gone = true; const i = this.near.indexOf(c); if (i >= 0) this.near.splice(i, 1); vel.x *= .86; vel.z *= .86; this._crash(-vn * .3, x, this.p.y, z, c, null, true); return; } } catch (e) { console.error('[schwalbe] onHit', e); } }
     this.p.x += nx * min(pen, .4); this.p.z += nz * min(pen, .4); if (vn >= -1e-4) return; const hart = -vn, tempo = hypot(vel.x, vel.z), si = hart / (tempo || 1), fx = -sin(s.h), fz = -cos(s.h), vorn = (x - this.p.x) * fx + (z - this.p.z) * fz > -.1;
-    this.wandT = .15; if (this.driver && hart > (si > .8 ? 8.8 : 13.5) && !(this.schon > 0)) { this._crash(hart, x, this.p.y, z, c, null); return this.sturz(hart, 'aufprall'); }
-    vel.x -= vn * nx * 1.06; vel.z -= vn * nz * 1.06; const tx = -nz, tz = nx, vt = vel.x * tx + vel.z * tz, br = klemm(vt, -.22 * hart, .22 * hart); vel.x -= br * tx; vel.z -= br * tz; // Reibung an der Mauer
-    if (vorn && hart > .05) { const r = abs(vt) > .4 ? sign(vt) : sign(fx * tx + fz * tz) || 1, ax = tx * r + nx * .1, az = tz * r + nz * .1; this.wandH = atan2(-ax, -az); if (si < .93 || this.controls.throttle > .1) this.wand = .28; s.nv += klemm((nx * -fz + nz * fx) * -hart * .12, -1.2, 1.2); }
+    this.wandT = .15; const liegt = !!this.liegt, ab = !liegt && this.driver && hart > (si > .8 ? 8.8 : 13.5) && !(this.schon > 0), k = liegt || ab ? 1.26 : 1.06, tx = -nz, tz = nx, vt = vel.x * tx + vel.z * tz, br = klemm(vt, -.22 * hart, .22 * hart);
+    vel.x -= vn * nx * k + br * tx; vel.z -= vn * nz * k + br * tz; // zuerst abprallen (auch beim Sturz, sonst schiebt sie weiter in die Wand), dazu Reibung an der Mauer
+    if (liegt) { if (hart > 2 && this.crashT <= 0) { this.crashT = .25; this.ton('metal', { vol: klemm(hart * .06, .1, .5) }); } return; } if (ab) { this._crash(hart, x, this.p.y, z, c, null); return this.sturz(hart, 'aufprall'); }
+    if (vorn && hart > .05) {
+      const gas = this.controls.throttle > .1, eck = this.wandS && this.wandN && this.wandN.x * nx + this.wandN.z * nz < .5; if (this.wandF && this.wand > .05 && !eck) { /* schwenkt schon */ } else if (si < .8 && abs(vt) > 1.2 && !eck) { // streift: an der Mauer entlang, eine Spur von ihr weg
+        const r = sign(vt), e = dreh(atan2(-(tx * r + nx * .1), -(tz * r + nz * .1)) - s.h); if (abs(e) < 1.7) { this.wandH = s.h + e; this.wand = .28; this.wandF = false; }
+      } else if (gas) { // frontal: einmal eine Seite wählen und dabei bleiben, bis 1,5 s nichts mehr im Weg war. So pendelt sie in Ecken nicht
+        const q = this._ausweg(this.wandS); this.wandS = q.S; this.wandH = s.h + q.S * q.a; this.wandF = true; this.wand = .3 + q.a * .3; const m = min(2.8, hart * .4), f = min(1, q.a), gx = -sin(this.wandH), gz = -cos(this.wandH); if (gx * nx + gz * nz > -.3) { vel.x += gx * m * f; vel.z += gz * m * f; } // ein Teil des Schwungs geht in die neue Richtung
+      } if (this.wandS) { this.wandZ = 1.5; (this.wandN ??= { x: 0, z: 0 }).x = nx; this.wandN.z = nz; } s.nv += klemm((nx * -fz + nz * fx) * -hart * .12, -1.2, 1.2); }
     if (hart > .4 && abs(vt) > 2) { this.schramm = .12; this.schrammP = { x, y: this.p.y - .1, z, v: abs(vt) }; } this._crash(hart * (si < .55 ? .45 : .8), x, this.p.y, z, c, null); if (hart > 2) s.vF -= min(1, hart * .08);
   }
   onCrash(k) { this._ruck(klemm(k * .12, .2, 1), 160); if (this.bumped === .35 || this._stossVon) { /* Stoß mit Fahrzeug */ } }
   _crash(kraft, x, y, z, collider, other, leicht) { super._crash(kraft, x, y, z, collider, other, leicht); if (other && kraft > this.def.umf && this.driver && !(this.schon > 0)) this.sturz(kraft, 'aufprall'); }
   sturz(k, art) {
-    if (this.liegt || this.fest || this.schon > 0) return; const sp = this.driver === 'player'; this.rad = 0; this.stil = null; this.puff = 3; super.sturz(k, art); if (sp) this.ctx.bus.emit('schwalbe:sturz', { v: this, k, art }); this._ruck(1, 260);
+    if (this.liegt || this.fest || this.schon > 0) return; const sp = this.driver === 'player'; this.hebT = 0; this.stil = null; this.puff = 3; super.sturz(k, art); if (sp) this.ctx.bus.emit('schwalbe:sturz', { v: this, k, art }); this._ruck(1, 260);
   }
   _liegen(h) {
     const { s, vel, w } = this, b = this.wb / 2; this.liegt += h; const fx = -sin(s.h), fz = -cos(s.h), gR = this._huelle(s.x - fx * b, s.z - fz * b, fx, fz, s.yR + .1, .42), gF = this._huelle(s.x + fx * b, s.z + fz * b, fx, fz, s.yF + .1, .42), g = (gR + gF) / 2, av = hypot(vel.x, vel.z); let y = s.y;
@@ -336,7 +345,7 @@ export class Schwalbe extends Zweirad {
     const s = this.s, S = this._st0 ??= { sch: 0, schP: 0, dr: 0, drP: 0, fl: 0, nah: new Map(), nT: 0 }, roll = abs(s.neig), kontakt = this.wandT > 0; let live = null;
     if (roll > .52 && av > 6.5 && s.m === 0 && this.drift < .2 && !this.liegt) { S.sch += dt; S.schP += dt * (roll - .35) * av * 2.2; if (S.sch > .5) live = { art: 'schraeglage', punkte: S.schP | 0, wert: roll * 180 / PI }; } else if (S.sch) { if (roll < .4 || av < 6 || this.liegt) { if (S.sch > .8) this._fertig('schraeglage', S.schP, S.sch, 's'); S.sch = S.schP = 0; } }
     const be = abs(this.beta ?? 0); if (be > .2 && av > 3.5 && s.m !== 2 && !kontakt) { S.dr += dt; S.drP += dt * be * hypot(this.vel.x, this.vel.z) * 9; S.drP0 = .35; if (S.dr > .3) live = { art: 'drift', punkte: S.drP | 0, wert: be * 180 / PI }; } else if (S.dr && (S.drP0 -= dt) < 0) { if (S.dr > .4) this._fertig('drift', S.drP, S.dr, 's'); S.dr = S.drP = 0; }
-    if (this.rad && this.radM > 3) live = { art: 'hinterrad', punkte: this.radM * 1.4 | 0, wert: this.radM }; if (this.luft > .4) live = { art: 'sprung', punkte: this.luft * 45 + (this.hoehe ?? 0) * 12 | 0, wert: this.luft };
+    if (this.hebT && this.radM > 3) live = { art: 'hinterrad', punkte: this.radM * 1.4 | 0, wert: this.radM }; if (this.luft > .4) live = { art: 'sprung', punkte: this.luft * 45 + (this.hoehe ?? 0) * 12 | 0, wert: this.luft };
     if (av > 8 && !this.bremst && !kontakt) { S.fl += dt; if (S.fl > 20) { S.fl = 0; this._fertig('fluss', 25, 20, 's'); } } else if (av < 6 || this.bremst || kontakt) S.fl = 0; this.stil = live;
     if (kontakt) S.sperre = .6; S.sperre = (S.sperre ?? 0) - dt; if ((S.nT -= dt) > 0) return; const was = dt - S.nT; S.nT = .04; void was; if (av < 7.5) { S.nah.clear(); return; } // Knapp vorbei: Dinge, die seitlich dicht vorbeiziehen
     const fx = -sin(s.h), fz = -cos(s.h), W = this.dims.w / 2, seh = (key, x, z, r) => { const dx = x - s.x, dz = z - s.z, l = dx * fx + dz * fz, a = S.nah.get(key), gap = abs(dx * -fz + dz * fx) - W - r; if (a != null && a > 0 && l <= 0 && gap < .75 && gap > -.15 && !(S.sperre > 0)) { this._fertig('knapp', (1 - max(0, gap) / .75) * 18 + av * .9, max(0, gap), 'm'); this.ton('whoosh', { vol: .3, rate: 1.1 + av * .02 }); } S.nah.set(key, l); };

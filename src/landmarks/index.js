@@ -14,6 +14,7 @@
 //   beiSpiel(nah(id), setz(weg)): setz(true), wenn ein Minispiel startet, für das nah() zutrifft; setz(false), sobald es ganz abgebaut ist, auch nach Abbruch, und noch bevor der Spieler wieder laufen darf.
 //   verbirg(object3d, ja): Wahrzeichen samt Fern-Fassung ausblenden.
 import * as THREE from 'three';
+import { takt } from '../core/takt.js';
 
 const files = import.meta.glob(['./*.js', '!./index.js', '!./lib-*.js']);
 const v = new THREE.Vector3(), w = new THREE.Vector3(), box = new THREE.Box3();
@@ -60,6 +61,9 @@ export default {
   /** Kurzfassung für Tests und Fehlersuche */
   bericht() { const n = (f) => this.list.filter(f).map((e) => e.id); return { angemeldet: this.list.length, gebaut: n((e) => e.built).length, offen: n((e) => !e.built && !e.failed), gescheitert: n((e) => e.failed), dateien: [...this.offen], ladefehler: { ...this.ladefehler }, baut: this.busy?.id ?? null }; },
 
+  /** Beim Start: gibt es in unmittelbarer Nähe noch etwas zu bauen? */
+  nahOffen() { const p = this.ctx.player?.pos, c = this.ctx.camera.position; return !!this.busy && this._dist(this.busy) < 120 || this.queue.some((e) => Math.min(p ? Math.hypot(e.x - p.x, e.z - p.z) : 1e9, Math.hypot(e.x - c.x, e.z - c.z)) - e.radius < 120); },
+
   _melde(e) { for (const f of e.warten.splice(0)) f(e); },
   _build(e) {
     e.started = true; const i = this.queue.indexOf(e); if (i >= 0) this.queue.splice(i, 1);
@@ -99,21 +103,26 @@ export default {
     if (s !== e.state || s === 3) { e.state = s; e.object3d.visible = s === 0; if (e.far) e.far.visible = s === 1; }
     if (s === 0 && e.small) for (const m of e.small) m.visible = d < m.userData.maxDist;
   },
-  /** Fern-Fassung bauen; was gerade nur wegen der Entfernung oder eines Minispiels unsichtbar ist, gehört trotzdem hinein */
-  _fern(e) {
-    const o = e.object3d, a = performance.now(), v0 = o.visible; o.visible = true; for (const m of e.small ?? []) m.visible = true;
-    try { e.far = simplify(o, this.night); if (e.far) { e.far.visible = false; this.ctx.scene.add(e.far); } } catch (err) { console.warn(`[wahrzeichen] Fern-Fassung ${e.id}`, err); }
-    o.visible = v0; e.state = -1; e.fernMs = Math.round(performance.now() - a); this._show(e);
+  /** Fern-Fassung in Scheiben bauen, höchstens ms lang; was gerade nur wegen der Entfernung oder eines Minispiels unsichtbar ist, gehört trotzdem hinein */
+  _fern(ms) {
+    const t0 = performance.now(); let j = this.fernJob;
+    try {
+      if (!j) { const e = this.lodQueue.shift(), o = e.object3d, v0 = o.visible; j = this.fernJob = { e, ms: 0, it: vereinfacht(o, this.night) }; o.visible = true; for (const m of e.small ?? []) m.visible = true; try { j.it.next(); } finally { o.visible = v0; e.state = -1; this._show(e); } } // der erste Schritt sammelt nur ein, was zu sehen ist
+      let r; do r = j.it.next(); while (!r.done && performance.now() - t0 < ms); j.ms += performance.now() - t0; if (!r.done) return;
+      const e = j.e; this.fernJob = null; if (e.far = r.value) { e.far.visible = false; this.ctx.scene.add(e.far); } e.state = -1; e.fernMs = Math.round(j.ms); this._show(e);
+    } catch (err) { this.fernJob = null; console.warn(`[wahrzeichen] Fern-Fassung ${j?.e.id}`, err); }
   },
 
   frame() {
     const { ctx } = this, p = ctx.player?.pos, c = ctx.camera.position; this.night.value = ctx.sky?.night ?? 0; this._zurueck();
-    // Bauen: Gewünschtes und das Nächste zuerst. Vor dem Start und in unmittelbarer Nähe sofort, sonst in Ruhepausen.
+    // Bauen: Gewünschtes und das Nächste zuerst. Vor dem Start und in unmittelbarer Nähe sofort, sonst in Ruhepausen, weit Entferntes nicht während schneller Fahrt.
     let b = null, m = Infinity; for (const e of this.queue) { const d = e.prio ? -1e6 : Math.min(p ? Math.hypot(e.x - p.x, e.z - p.z) : 1e9, Math.hypot(e.x - c.x, e.z - c.z)) - e.radius; if (!b || d < m) { m = d; b = e; } }
     if (b && (!this.busy || m < 120)) {
-      if (m < 120 || !ctx.booted || ctx.query.has('test')) this._build(b);
-      else if (!this.idle) { this.idle = true; const go = () => { this.idle = false; if (!b.started && !this.busy) this._build(b); }; window.requestIdleCallback ? requestIdleCallback(go, { timeout: 900 }) : setTimeout(go, 60); }
-    } else if (this.lodQueue.length && ctx.time.frame % 4 === 0) this._fern(this.lodQueue.shift());
+      // Im Ladebild und im Menü ohne Pause hintereinander (höchstens 12 ms je Bild, mindestens eins): Beim Losfahren steht alles, und nichts ruckelt mehr
+      if (m < 120 || takt.frei(ctx) || ctx.query.has('test')) { const t0 = performance.now(); this._build(b); while (!this.busy && this.queue.length && takt.frei(ctx) && performance.now() - t0 < 12) this._build(this.queue[0]); takt.nimm(ctx, performance.now() - t0); }
+      else if (!this.idle && (m < 1500 || !(Math.abs(ctx.player?.vehicle?.speed ?? 0) > 3))) { this.idle = true; const go = () => { this.idle = false; if (!b.started && !this.busy) this._build(b); }; window.requestIdleCallback ? requestIdleCallback(go, { timeout: 900 }) : setTimeout(go, 60); }
+    }
+    if (this.lodQueue.length || this.fernJob) { const ms = takt.zeit(ctx, 'wahrzeichen', takt.frei(ctx) ? 10 : 2), t0 = performance.now(); if (ms) { this._fern(ms); takt.nimm(ctx, performance.now() - t0); } }
     if (ctx.time.frame % 6 === 0) for (const e of this.list) if (e.built) this._show(e);
   },
   update(dt, ctx) { for (const e of this.list) if (e.built && e.state === 0 && e.result.update) try { e.result.update(dt, ctx, e.d ?? 0); } catch (err) { if ((e.err = (e.err ?? 0) + 1) < 3) console.error(`[wahrzeichen] ${e.id}.update`, err); if (e.err > 100) e.result.update = null; } },
@@ -134,29 +143,32 @@ function texFarbe(out, tex, UV, a, b, c) {
   let r = 0, g = 0, e = 0; const A = [a, b, c]; for (let i = 0; i < 4; i++) { const w = i < 3 ? [.17, .17, .17].fill(.66, i, i + 1) : [1 / 3, 1 / 3, 1 / 3]; let u = 0, t = 0; for (let j = 0; j < 3; j++) { u += UV.getX(A[j]) * w[j]; t += UV.getY(A[j]) * w[j]; } u = u * tex.repeat.x + tex.offset.x; t = t * tex.repeat.y + tex.offset.y; const o = ((tex.flipY ? 63 - fl(t) : fl(t)) * 64 + fl(u)) * 3; r += k[o]; g += k[o + 1]; e += k[o + 2]; }
   out.r *= r / 4; out.g *= g / 4; out.b *= e / 4;
 }
-export function simplify(root, night, cell = 0) {
+export function simplify(root, night, cell = 0) { const it = vereinfacht(root, night, cell); let r; do r = it.next(); while (!r.done); return r.value; }
+const DR = 208000, DH = DR / 2; // drei Rasterzahlen (je ±104 000) oder drei Eckennummern passen als eine genaue Zahl zusammen (208 000³ < 2^53)
+/** dasselbe in Scheiben von je rund einer halben Millisekunde. Schritt 1 sammelt nur die sichtbaren Netze ein */
+export function* vereinfacht(root, night, cell = 0) {
   root.updateMatrixWorld(true); if (!cell) { box.setFromObject(root).getSize(v); cell = Math.min(1.3, Math.max(.35, Math.max(v.x, v.y, v.z) / 90)); }
-  const pos = [], col = [], glow = [], seen = new Set(), M = new THREE.Matrix4(), q = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], K = [0, 0, 0], c = new THREE.Color(), vc = new THREE.Color(), sums = new Map(), meshes = [];
+  const pos = [], col = [], glow = [], seen = new Set(), seen2 = new Set(), M = new THREE.Matrix4(), q = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], K = [0, 0, 0], c = new THREE.Color(), vc = new THREE.Color(), nr = new Map(), sums = [], meshes = []; let takte = 0;
   root.traverseVisible((m) => { if (m.isMesh && m.userData.far !== false && !(m.userData.maxDist < 400)) meshes.push(m); });
-  if (!meshes.length) return null;
-  for (const m of meshes) {
+  if (!meshes.length) return null; yield;
+  for (const m of meshes) { for (const mt of [m.material].flat()) if (mt?.map && !maps.has(mt.map)) { klein(mt.map); yield; }
     const mats = [m.material].flat(), g = m.geometry, P = g.attributes.position, C = g.attributes.color, I = g.index, n = I ? I.count : P.count, fl = m.userData.flood ?? 0;
     const groups = Array.isArray(m.material) && g.groups.length ? g.groups : [{ start: 0, count: n, materialIndex: 0 }];
     for (let k = 0, N = m.isInstancedMesh ? m.count : 1; k < N; k++) {
       M.copy(m.matrixWorld); if (m.isInstancedMesh) { const L = new THREE.Matrix4(); m.getMatrixAt(k, L); M.multiply(L); }
       for (const G of groups) { const mt = mats[G.materialIndex] ?? mats[0]; if (!mt || mt.transparent && mt.opacity < .3) continue; c.copy(mt.color ?? vc.set(1, 1, 1)); const dbl = mt.side === THREE.DoubleSide, lit = Math.max(fl, 0), F = mt.userData?.flut;
-        for (let i = G.start; i < Math.min(n, G.start + G.count); i += 3) {
-          for (let j = 0; j < 3; j++) { const a = I ? I.getX(i + j) : i + j; q[j].fromBufferAttribute(P, a).applyMatrix4(M); const X = Math.round(q[j].x / cell), Y = Math.round(q[j].y / cell), Z = Math.round(q[j].z / cell), s = K[j] = X + ',' + Y + ',' + Z; let e = sums.get(s); if (!e) sums.set(s, e = [0, 0, 0, 0, sums.size]); e[0] += q[j].x; e[1] += q[j].y; e[2] += q[j].z; e[3]++; }
-          if (K[0] === K[1] || K[1] === K[2] || K[0] === K[2]) continue;
-          const id = K.map((s) => sums.get(s)[4]).sort((a, b) => a - b).join('_'), flip = seen.has(id); if (flip && !dbl) { if (seen.has(id + 'x')) continue; seen.add(id + 'x'); } else if (flip) continue; seen.add(id);
+        for (let i = G.start; i < Math.min(n, G.start + G.count); i += 3) { if (++takte % 400 === 0) yield;
+          for (let j = 0; j < 3; j++) { const a = I ? I.getX(i + j) : i + j; q[j].fromBufferAttribute(P, a).applyMatrix4(M); const s = ((Math.round(q[j].x / cell) + DH) * DR + Math.round(q[j].y / cell) + DH) * DR + Math.round(q[j].z / cell) + DH; let k = nr.get(s); if (k === undefined) { nr.set(s, k = nr.size); sums.push(0, 0, 0, 0); } K[j] = k; k *= 4; sums[k] += q[j].x; sums[k + 1] += q[j].y; sums[k + 2] += q[j].z; sums[k + 3]++; }
+          const [k0, k1, k2] = K; if (k0 === k1 || k1 === k2 || k0 === k2) continue;
+          const lo = Math.min(k0, k1, k2), hi = Math.max(k0, k1, k2), id = (lo * DR + k0 + k1 + k2 - lo - hi) * DR + hi, flip = seen.has(id); if (flip && !dbl) { if (seen2.has(id)) continue; seen2.add(id); } else if (flip) continue; seen.add(id);
           const a = I ? I.getX(i) : i; vc.copy(c); if (mt.map) texFarbe(vc, mt.map, g.attributes.uv, a, I ? I.getX(i + 1) : i + 1, I ? I.getX(i + 2) : i + 2); if (C && mt.vertexColors) { vc.r *= C.getX(a); vc.g *= C.getY(a); vc.b *= C.getZ(a); }
           const up = F ? Math.max(0, w.copy(q[1]).sub(q[0]).cross(v.copy(q[2]).sub(q[0])).normalize().y) : 0;
           for (let j = 0; j < 3; j++) { pos.push(K[j]); col.push(vc.r, vc.g, vc.b); if (F) { const h = Math.min(1, Math.max(0, (q[j].y - F.y0) / (F.y1 - F.y0))), t = (1 + (F.top - 1) * h) * (1 - .7 * up); glow.push(F.r * t, F.g * t, F.b * t); } else glow.push(lit, lit * .82, lit * .55); }
         } }
     }
   }
-  const out = new Float32Array(pos.length * 3); pos.forEach((s, i) => { const e = sums.get(s); out[i * 3] = e[0] / e[3]; out[i * 3 + 1] = e[1] / e[3]; out[i * 3 + 2] = e[2] / e[3]; });
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(out, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('glow', new THREE.Float32BufferAttribute(glow, 3)); g.computeVertexNormals(); g.computeBoundingSphere();
+  yield; const out = new Float32Array(pos.length * 3); for (let i = 0; i < pos.length; i++) { const e = pos[i] * 4, n = sums[e + 3]; out[i * 3] = sums[e] / n; out[i * 3 + 1] = sums[e + 1] / n; out[i * 3 + 2] = sums[e + 2] / n; } yield;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(out, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('glow', new THREE.Float32BufferAttribute(glow, 3)); yield; g.computeVertexNormals(); yield; g.computeBoundingSphere();
   if (!farMat) { farMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92 }); farMat.onBeforeCompile = (s) => { s.uniforms.uNight = night; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 glow; varying vec3 vGlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight; varying vec3 vGlow;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vGlow * uNight;'); }; }
   const mesh = new THREE.Mesh(g, farMat); mesh.name = root.name + ':fern'; mesh.matrixAutoUpdate = false; mesh.castShadow = false; mesh.receiveShadow = false; return mesh;
 }

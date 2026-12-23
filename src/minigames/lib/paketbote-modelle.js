@@ -147,3 +147,7 @@ export function schilderBild(ziele) {
 /** Fläche mit UV-Fenster */
 export function flaeche(w, h, [u0, v0, u1, v1], m) { const g = new THREE.PlaneGeometry(w, h), a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, a.getX(i) ? u1 : u0, a.getY(i) ? v1 : v0); return g.applyMatrix4(m); }
 export { mergeGeometries, THREE };
+/** Gelber Briefkasten an der Hauswand mit Aufkleber „Keine Werbung" (z zeigt zur Straße) */
+export function baueKasten(b, basis, i) {
+  b.basis = basis; const G = ['#f2c22e', '#efb81f'][i % 2]; b.box(.44, .5, .24, 0, 1.0, .15, G).box(.48, .05, .29, 0, 1.27, .16, '#d99f14', .16).box(.3, .035, .012, 0, 1.15, .275, '#2a2622').box(.36, .012, .02, 0, 1.18, .28, '#fff1c0'); b.box(.2, .1, .008, .06, .95, .274, '#fbf7ea').box(.14, .014, .004, .06, .965, .28, '#b5392b').box(.1, .012, .004, .06, .94, .28, '#4a4038'); b.zyl(.018, .018, .02, -.15, .88, .275, '#7a6a4a', PI / 2, 0, 0, 8); b.box(.1, .12, .05, 0, .72, .05, '#8a8478'); b.basis = null;
+}

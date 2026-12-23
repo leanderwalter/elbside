@@ -7,8 +7,12 @@ export const HORST = {
   mau: ['Der war müde.', 'Meine Enkelin wirft weiter. Die ist vier.', 'Er wollte wohl nach Hause.'],
   schlecht: ['Das war kein Wurf, das war ein Entsorgen.', 'Plumps. Poesie in einem Wort.', 'Die Elbe sagt danke.'],
   drall: ['Kein Drall! Zieh einen Bogen, sonst taucht er wie ein U-Boot.', 'Das Handgelenk, das Ding zwischen Arm und Stein!'],
+  rumms: ['Der Kahn war größer als der Stein. Steiler, oder warten.'],
   steil: ['Hüpfen, nicht senken!', 'Zu steil. Das ist eine Bombe, kein Kiesel.'],
-  rekord: ['Mehr als einundsechzig? Das Maßband ist bestimmt eingelaufen.', 'Neuer Rekord. Ich gehe jetzt nach Hause und sage kein Wort.'],
+  rekord: ['Vereinsrekord. Ich gehe jetzt nach Hause und sage kein Wort.', 'Gut. Die Seite im Buch ist deine. Aber mein Foto bleibt drin.'],
+  geschlagen: ['Weiter als ich? Das Maßband ist bestimmt eingelaufen.', 'Glückswurf. Kommt alle fünfzig Jahre vor.', 'Moment. Das zählt nicht. Doch? Moment.'],
+  konter: ['So. Jetzt reicht es. Halt mal einer mein Eierbrötchen.', 'Mach mal Platz. Opa muss arbeiten.', 'Die Schulter ist neu. Die hat die Kasse bezahlt.', 'Barfuß war ich besser. Aber gut.'],
+  aufgabe: ['Weiter kann ich nicht. Weiter konnte ich nie. Sag das keinem.'],
   ente: ['Enten haben auf der Elbe Vorfahrt. Paragraf eins.', 'Die Ente nimmt Bestellungen entgegen. Beschwerden auch.'],
   knapp: ['Die hat den Fahrtwind gespürt!', 'Haarscharf. Die Ente hat jetzt einen Scheitel.'],
   gewichen: ['Einmal um die Ente rum! Das gab es 1961 nicht.'],
@@ -26,6 +30,9 @@ export const HORST = {
   mut: ['Trau dich. Der Stein beißt nicht.'],
 };
 export const MIA = [(m, h) => `${m} Meter, ${h} Hopser. Steht im Heft.`, (m, h) => `${h}-mal gehüpft! ${m} Meter!`, (m) => `Gemessen: ${m}. Horst guckt schon komisch.`];
+export const MIA_KAHN = ['Drüber oder warten?', 'Steil drüber! Oder warten, bis er weg ist!'], MIA_MARKE = [(m) => `${m} Meter! Mit neuer Schulter!`, (m) => `${m}! Opa Horst ist jetzt Weltmeister von hier!`, (m) => `${m} Meter. Jetzt wieder du!`];
+/** Tipp nach einem missratenen Wurf: Ursache → Satz */
+export const RAT = { bogen: 'Mehr Bogen! Zieh ein großes U, dann dreht er sich und bleibt oben.', ring: 'Im Ring noch mal tippen, genau wenn er sitzt. Das gibt den Drall.', schwung: 'Schneller hochschnippen, dann fliegt er weiter.', kraft: 'Länger halten, bis der Kraftbogen gelb wird.', steil: 'Flacher werfen, so um die 6 Grad.', hopp: 'Beim Aufsetzen „Hopp!“ rufen hält ihn oben.', kahn: 'Grün am Winkel heißt: geht über den Kahn.' };
 export const KAPITAEN = { deck: ['EY! Das Deck ist frisch gestrichen!', 'Hier wird nicht gehüpft, hier wird gefahren!'], rumpf: ['Hallo?! Ich bin ein Schiff!', 'Wer klopft?'], haus: ['Die Scheibe zahlst du!'], drueber: ['Hast du … über MICH … Respekt.'] };
 export const KRAUSE = { huch: ['Ich atme. Ich atme. Was war das?!'], brett: ['Ich war GERADE im Baum!'] };
 export const ENDE = [

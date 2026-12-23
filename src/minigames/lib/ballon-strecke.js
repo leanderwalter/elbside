@@ -18,6 +18,7 @@ export const TUERME = [
 /** Hochspannung quer vor der Wiese: Mastfüße, Seile zwischen y+22 und y+31 */
 export const MASTEN = [[-470, 432], [-300, 448], [-130, 452], [25, 470], [150, 520]].map(([x, z]) => ({ x, z }));
 export const LEITUNG = { unten: 21, oben: 32 };
+export const STROM = { y: 42, z: 460, x0: -490, x1: 170 }; // wo der Stern über die Leitung hebt
 /** Postballons, aufgereiht an der Ideallinie; gas = hängt eine Flasche dran */
 export const POST = [
   [0, 52, -296], [-34, 68, -257], [-62, 66, -241], [-124, 44, -186], [-99, 40, -132], [-69, 40, -78], [8, 40, 60], [37, 40, 113], [66, 41, 166], [74, 62, 266], [22, 63, 296], [-33, 68, 327], [-91, 56, 360], [-98, 47, 430], [-55, 46, 514], [-10, 46, 604], [35, 45, 694], [80, 45, 784], [124, 45, 872], [112, 84, 1072], [34, 106, 1046], [-24, 111, 944], [-82, 108, 840], [-140, 111, 734], [-228, 98, 470], [-303, 72, 444],

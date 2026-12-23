@@ -12,13 +12,13 @@ export const WAGEN = [
 export const GERDA = { id: 'gerda', name: 'Gerda', typ: 'trabant', farbe: '#9fc3c0', v: 57, a: 16.5, q: 24, drift: 1.3, m: .85, text: 'Sechsundzwanzig PS und eine Seele.', werte: [3, 5, 3, 4] };
 export const WERTE = ['Tempo', 'Antritt', 'Haftung', 'Drift'];
 
-/** Gegner. q/b/v = Kurventempo, Bremse, Spitze; ziel = Meter, um die er gern vor dir läge; start = Reaktionszeit */
+/** Gegner. q/b/v = Kurventempo, Bremse, Spitze; ziel = Meter, um die er gern vor dir läge; hoch = wie viel schneller er höchstens wird, wenn du davonfährst; start = Reaktionszeit */
 export const FAHRER = [
-  { id: 'tetzlaff', name: 'Dr. Tetzlaff', kurz: 'TET', typ: 'sportwagen', farbe: '#cfa531', karte: '#e2b93b', q: 21.4, b: 27, v: 60, m: 1.15, ziel: 26, start: .12, outfit: 'anzug', seed: 44, spruch: 'Strafzettel? Das ist bei mir Trinkgeld.' },
-  { id: 'ronny', name: 'Taxi-Ronny', kurz: 'RON', typ: 'taxi', farbe: '#e8dcae', karte: '#e9d9a0', q: 20.3, b: 25, v: 58, m: 1.25, ziel: 6, start: .2, outfit: 'alltag', seed: 71, spruch: 'Ich kenn da eine Abkürzung. Gibt keine? Schade.' },
-  { id: 'mandy', name: 'Liefer-Mandy', kurz: 'MAN', typ: 'kleinwagen', farbe: '#e8662c', karte: '#f07a3c', q: 21.6, b: 29, v: 57, m: .95, ziel: 12, start: .05, outfit: 'sport', female: true, seed: 72, spruch: 'Dreißig Minuten, sonst kalt. Aus dem Weg.' },
-  { id: 'herbert', name: 'Herbert, 81', kurz: 'HER', typ: 'trabant', farbe: '#a9c4b4', karte: '#a9d0bb', q: 22.6, b: 24, v: 56.5, m: .7, ziel: 18, start: .75, outfit: 'opa', seed: 73, spruch: 'Um vier gibt es Kaffee. Bis dahin hab ich Zeit.' },
-  { id: 'kevin', name: 'Fahrschüler Kevin', kurz: 'KEV', typ: 'kombi', farbe: '#f3f3ee', karte: '#f4f4f0', q: 18.8, b: 22, v: 56, m: 1.1, ziel: -22, start: 1.5, outfit: 'student', seed: 74, spruch: 'Spiegel, Schulterblick, Vollgas. Oder?' },
+  { id: 'tetzlaff', name: 'Dr. Tetzlaff', kurz: 'TET', typ: 'sportwagen', farbe: '#cfa531', karte: '#e2b93b', q: 21.4, b: 27, v: 60, m: 1.15, ziel: 26, hoch: .15, start: .12, outfit: 'anzug', seed: 44, spruch: 'Strafzettel? Das ist bei mir Trinkgeld.' },
+  { id: 'ronny', name: 'Taxi-Ronny', kurz: 'RON', typ: 'taxi', farbe: '#e8dcae', karte: '#e9d9a0', q: 20.3, b: 25, v: 58, m: 1.25, ziel: 6, hoch: .12, start: .2, outfit: 'alltag', seed: 71, spruch: 'Ich kenn da eine Abkürzung. Gibt keine? Schade.' },
+  { id: 'mandy', name: 'Liefer-Mandy', kurz: 'MAN', typ: 'kleinwagen', farbe: '#e8662c', karte: '#f07a3c', q: 21.6, b: 29, v: 57, m: .95, ziel: 12, hoch: .135, start: .05, outfit: 'sport', female: true, seed: 72, spruch: 'Dreißig Minuten, sonst kalt. Aus dem Weg.' },
+  { id: 'herbert', name: 'Herbert, 81', kurz: 'HER', typ: 'trabant', farbe: '#a9c4b4', karte: '#a9d0bb', q: 22.6, b: 24, v: 56.5, m: .7, ziel: 18, hoch: .12, start: .75, outfit: 'opa', seed: 73, spruch: 'Um vier gibt es Kaffee. Bis dahin hab ich Zeit.' },
+  { id: 'kevin', name: 'Fahrschüler Kevin', kurz: 'KEV', typ: 'kombi', farbe: '#f3f3ee', karte: '#f4f4f0', q: 18.8, b: 22, v: 56, m: 1.1, ziel: -22, hoch: .09, start: 1.5, outfit: 'student', seed: 74, spruch: 'Spiegel, Schulterblick, Vollgas. Oder?' },
 ];
 export const PLATZ = [[7, -2.1], [13, 2.1], [19, -2.1], [25, 2.1], [31, -2.1], [37, 2.1]]; // Startplätze: Meter hinter der Linie, Seite
 const LANG = 4.2, BREIT = 1.86;
@@ -95,7 +95,7 @@ export class Rennen {
   _gegner(g, h) {
     const S = this.S, f = g.f, p = this.p; if (g.wach > 0) { g.wach -= h; g.gas = f.id === 'kevin' ? .2 : .6; this._ort(g, h); return; }
     g.nah = Math.max(0, g.nah - h); g.knall = Math.max(0, g.knall - h); g.schub = Math.max(0, g.schub - h); g.denk -= h; if (g.denk <= 0) { g.denk += .1; this._denk(g); }
-    const vor = S.wert(g.V, g.s + g.v * .12); let ab = p.prog - g.prog, gum = 1 + clamp((ab + f.ziel) / 420, -.055, .04) - this.leicht; if (p.fertig != null) gum = 1; if (this.t < 6) gum = Math.max(gum, 1);
+    const vor = S.wert(g.V, g.s + g.v * .12); let ab = p.prog - g.prog, gum = 1 + clamp((ab + f.ziel) / 420, -.055, f.hoch) - this.leicht; if (p.fertig != null) gum = 1; if (this.t < 6) gum = Math.max(gum, 1);
     let vz = vor * gum * g.laune * (g.schub > 0 ? 1.12 : 1); if (g.fertig != null) vz *= .62; vz = Math.min(vz, g.folge ?? 1e9); if (g.dreh) vz = Math.min(vz, 9);
     const r = clamp(g.v / f.v, 0, 1), beschl = (15.5 * (1.05 - .55 * r) + (g.schub > 0 ? 8 : 0)) * (this.t < 3 ? 1.02 : 1); const alt = g.v; if (g.v < vz) { g.v = Math.min(vz, g.v + beschl * h); g.gas = 1; g.brems = 0; } else { const b = g.dreh ? 16 : f.b + 4; g.v = Math.max(vz, g.v - b * h); const hart = (alt - g.v) / h > 5; g.gas = hart ? 0 : .5; g.brems = hart ? 1 : 0; }
     // Querbewegung: gedämpfte Feder zum gewünschten Abstand

@@ -1,6 +1,6 @@
 // Plätze suchen für die Schwalbe: wo sie neben dir halten kann, wo Leute am Straßenrand stehen. Nur Rechnen mit ctx.world, kein Bild (läuft auch in Node).
 //
-// stellplatz(ctx, {x, y, z, blick, belegt?}) -> {x, y, z, h, art: 'neben' | 'unten' | 'draussen' | 'strasse', d} | null   ebene, freie, trockene Stelle, nicht auf Schienen
+// stellplatz(ctx, {x, y, z, blick, belegt?}) -> {x, y, z, h, art: 'neben' | 'unten' | 'draussen' | 'strasse', d, m} | null   ebene, freie, trockene Stelle, nicht auf Schienen; m = freie Bahn vor der Nase
 // anlauf(ctx, platz, p) -> {x, y, z, m} | null        freie Gerade, auf der sie heranrollen kann
 // randplatz(ctx, x, z, {max, seite}) -> {x, y, z, h, sx, sz, weg} | null   Platz am Straßenrand; h schaut zur Straße, (sx, sz) = Haltepunkt auf der Straße
 // merkeHaeuser(liste), drin(x, z)                     Umrisse der Wahrzeichen (aus 'tile:buildings')
@@ -33,8 +33,19 @@ export function passt(ctx, x, z, h, yv, stufe = .6) {
 const nass = (w, x, z, y) => { const l = w.waterLevel(x, z); return l != null && y < l + .12; };
 /** Weg frei von a nach b (Fußgängerbreite r)? */
 export function frei(ctx, ax, ay, az, bx, bz, r = .3) {
-  const w = ctx.world, L = hypot(bx - ax, bz - az), n = max(1, Math.ceil(L / .7)); let y = ay;
+  const w = ctx.world, L = hypot(bx - ax, bz - az), n = max(1, Math.ceil(L / .4)); let y = ay;
   for (let i = 1; i <= n; i++) { const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n, g = w.ground(x, z, y, .6).y; if (y - g > 1.2) return false; y = g; if (nass(w, x, z, y) || w.collideCircle(x, z, r, y, 1.4, .5).hit) return false; } return true;
+}
+/** Steht etwas auf Hüfthöhe dazwischen (Leitplanke, Geländer, Zaun)? Dünne Körper schlüpfen sonst zwischen den Messpunkten von frei() durch */
+const VON = { x: 0, y: 0, z: 0 }, HIN = { x: 0, y: 0, z: 0 };
+function zaun(w, ax, ay, az, bx, bz) { const L = hypot(bx - ax, bz - az); if (L < .8) return false; HIN.x = (bx - ax) / L; HIN.z = (bz - az) / L; VON.x = ax; VON.z = az; for (const h of [.6, .9]) { VON.y = ay + h; const t = w.raycast(VON, HIN, L, { noTerrain: true }); if (t && t.dist < L - .5) return true; } return false; }
+/** so viele Meter kann man von hier in Richtung h losfahren, ohne anzuecken, abzustürzen oder nass zu werden (höchstens weit) */
+export function auslauf(ctx, x, y, z, h, weit = 12) {
+  const w = ctx.world, fx = -sin(h), fz = -cos(h); let m = 0; for (let s = .4; s <= weit; s += .4) { const X = x + fx * (s + .6), Z = z + fz * (s + .6), g = w.ground(X, Z, y, .4).y; if (abs(g - y) > .4 || nass(w, X, Z, g) || w.collideCircle(X, Z, .35, g, 1.3, .32).hit) break; y = g; m = s; } return m;
+}
+/** Nase dahin, wo man losfahren kann: nahe an h, mit mindestens 8 m freier Bahn, sonst die längste Bahn. Auf der Straße nur vor oder zurück */
+function richte(ctx, x, y, z, h, blick, auf, yv, stufe) {
+  let b = null; for (const d of auf ? [0, PI] : [0, .78, -.78, 1.57, -1.57, PI]) { const H = h + d; if (d && !passt(ctx, x, z, H, yv, stufe)) continue; const m = auslauf(ctx, x, y, z, H), n = min(m, 8) - abs(dreh(H - blick)) * .7; if (!b || n > b.n + .01) b = { h: H, m, n }; if (!d && m >= 8) break; } return b;
 }
 
 // Wahrzeichen haben keinen Hausumriss als Hindernis (b.x), innen sind sie hohl: Umrisse merken, damit sie nicht zwischen Kirchenbänken parkt
@@ -50,15 +61,16 @@ export function stellplatz(ctx, { x, y, z, blick = 0, belegt = null }) {
   const w = ctx.world, boden = w.ground(x, z, y + .3, .6).y, oben = y - w.height(x, z) > 6 && !(abs(y - boden) < .8 && w.ground(x, z, y + .3, .6).kind === 'bridge'); // auf dem Turm, am Schirm: unten suchen
   const innen = !oben && drin(x, z), y0 = oben ? w.height(x, z) : boden; let best = null, bis = 1e9;
   for (const r of RINGE) {
-    if (r > bis) break;
-    for (let i = 0; i < 16; i++) {
-      const a = i / 16 * TAU + r, X = x + cos(a) * r, Z = z + sin(a) * r, vor = cos(abs(dreh(atan2(-(X - x), -(Z - z)) - blick)) - .95), grob = r * .5 - vor * 1.3 - 1.4; if (best && grob >= best.s) continue; // kann nicht mehr gewinnen
+    if (r > bis) break; const L = []; for (let i = 0; i < 16; i++) { const a = i / 16 * TAU + r, X = x + cos(a) * r, Z = z + sin(a) * r; L.push([r * .5 - cos(abs(dreh(atan2(-(X - x), -(Z - z)) - blick)) - .95) * 1.3 - 1.4, X, Z]); } L.sort((a, b) => a[0] - b[0]); // beste Richtung zuerst, das spart fast alle teuren Prüfungen
+    for (const [grob, X, Z] of L) {
+      if (best && grob >= best.s) break; // ab hier kann nichts mehr gewinnen
       if (w.buildingAt(X, Z) || drin(X, Z, 1.8)) continue; const yv = oben ? w.height(X, Z) + .5 : y0 + min(3, r * .16), yb = w.ground(X, Z, yv, oben ? .8 : .6).y; if (!oben && abs(yb - y0) > max(.7, r * .2) || nass(w, X, Z, yb) || w.collideCircle(X, Z, .5, yb, 1.3, .32).hit || belegt?.(X, Z)) continue;
       const e = w.roads?.nearest(X, Z, 9, (q) => q.c !== 10 && !(q.br && !q.y)), auf = !!e && e.dist < e.edge.w / 2 + .6, breit = auf && e.edge.c <= 3 ? max(0, e.edge.w / 2 - e.dist - 1.4) : 0; // nicht mitten auf die Hauptstraße
       const s = grob + 1.4 - (auf ? 1.4 : 0) + breit * .8 + (auf && e.edge.c <= 1 ? 2 : 0); if (best && s >= best.s) continue;
       let h = auf ? e.heading : blick; if (abs(dreh(h - blick)) > PI / 2) h += PI; // am Weg ausrichten, Blick wie der Spieler
-      const p = passt(ctx, X, Z, h, yv, oben ? .8 : .6); if (!p || r < 13 && !oben && !innen && !frei(ctx, x, y0, z, X, Z)) continue;
-      best = { x: X, y: p.y, z: Z, h: dreh(h), s, d: r, art: oben ? 'unten' : innen ? 'draussen' : 'neben', auf }; bis = min(bis, r * 1.5 + 1);
+      const p = passt(ctx, X, Z, h, yv, oben ? .8 : .6); if (!p || r < 13 && !oben && !innen && (!frei(ctx, x, y0, z, X, Z) || zaun(w, x, y0, z, X, Z))) continue;
+      const N = richte(ctx, X, p.y, Z, h, blick, auf, yv, oben ? .8 : .6), note = s + max(0, 6 - N.m) * .45; if (best && note >= best.s) continue; // lieber zwei Meter weiter als mit der Nase an der Bank
+      best = { x: X, y: p.y, z: Z, h: dreh(N.h), m: N.m, s: note, d: r, art: oben ? 'unten' : innen ? 'draussen' : 'neben', auf }; bis = min(bis, r * 1.5 + 1);
     }
   }
   if (best) return best;

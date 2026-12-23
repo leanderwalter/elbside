@@ -24,7 +24,7 @@ Ton: warm, trocken, schnell. Kurze Sätze, echte Alltagssprache, leichte mitteld
 5. **Ablass 2.0**: Tetzlaff will das Fest kaufen, falls das Blatt nicht auftaucht. Wette: `strassenrennen` um die Wallanlagen. Er verliert, hilft widerwillig mit.
 6. **Von oben**: Turm der Schlosskirche hinauf, Fernrohr: ein Schwan mit Papier im Schnabel. `turmsprung`, dann mit dem Doppeldecker hinterher.
 7. **Das Nest**: Gewitter, die Elbe steigt. `sandsaecke`. Mit dem Boot zur Schwaneninsel, Tausch: Zeitung gegen These.
-8. **Luthers Hochzeit**: Stadtfest. `thesen`: Die 96. wird angeschlagen, das ganze Fest liest mit: „96. Man soll auch mal feiern." `glocken`, Umzug, Ballonfahrt zum Abspann.
+8. **Luthers Hochzeit**: Stadtfest. `thesen`: Die 96. wird angeschlagen, gelesen wird sie erst danach auf der Bühne: „96. Man soll auch mal feiern." `glocken` (in der Geschichte ein Lied), Umzug, Ballonfahrt zum Abspann.
 
 Nebenrolle durch alle Kapitel: Martin der Schwan ist in jeder Szene irgendwo im Hintergrund zu sehen, mit Papier im Schnabel (Kapitel 1 klaut er deine Fahrkarte).
 

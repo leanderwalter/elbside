@@ -4,6 +4,7 @@ import { t } from '../../core/i18n.js';
 import { FISCHE, MUELL, ORTE, TIEFEN, SELTEN, kgText, MONATE } from './angeln-fische.js';
 import { fischGeo, fischMaterial, muellModell } from './angeln-modelle.js';
 import { klemm } from './angeln-hilfen.js';
+import { knoepfe } from '../../ui/touch-spiele.js';
 
 const CSS = `
 .angeln{--pp:var(--papier,#f3ead6);--gr:var(--gruen,#0f2f2e);--tt:var(--tinte,#14110f);--rt:var(--siegel,#b5392b);--ms:var(--messing,#d9a441);--pl:var(--schrift-plakat,"Avenir Next Condensed","Arial Narrow",sans-serif);--bu:var(--schrift-buch,Georgia,serif);position:absolute;inset:0;font:500 var(--ui,16px)/1.35 var(--schrift-text,"Avenir Next",Arial,sans-serif);color:var(--pp);overflow:hidden}
@@ -14,6 +15,7 @@ const CSS = `
 .an-lot .saeule{position:relative;height:13em;border-radius:.15em;overflow:hidden;background:linear-gradient(#7fa08f,#3f6256 28%,#1d3833 66%,#0c1d1b)}
 .an-lot .stufe{position:absolute;left:0;right:0;height:33.34%;display:flex;align-items:center;gap:.45em;padding-left:.5em;font:800 1.05em/1 var(--pl);letter-spacing:.03em;color:rgb(243 234 214/.6);border-top:.06em dashed rgb(243 234 214/.22);transition:color .15s,background .15s}
 .an-lot .stufe.an{color:#fff;background:rgb(217 164 65/.3)}
+.an-lot .stufe.tipp{color:#ffe2a0;animation:an-tipp .4s 5 alternate}@keyframes an-tipp{to{background:rgb(217 164 65/.65)}}
 .an-lot .stufe small{display:block;font:600 .72em/1.1 var(--schrift-text,Arial,sans-serif);letter-spacing:0;opacity:.85;margin-top:.15em}
 .an-lot .haken{position:absolute;right:.65em;top:0;width:1.5em;transition:height .22s cubic-bezier(.3,.8,.3,1.2);border-right:.09em solid #f7f2e2}.an-lot .haken svg{position:absolute;right:-.42em;bottom:-1.05em;width:1.1em;height:1.3em;overflow:visible}
 .an-lot .fuss{display:flex;gap:.35em;align-items:center;margin-top:.55em;font-size:.86em;font-weight:600}
@@ -43,6 +45,7 @@ const CSS = `
 .an-karte .witz{margin:0;font:500 1em/1.36 var(--bu);text-wrap:pretty}
 .an-karte .plus{display:inline-block;margin-top:.6em;padding:.24em .7em .2em;background:var(--gr);color:#ffe2a0;font:800 1.5em/1 var(--pl)}
 .an-karte .zurueck{margin:.55em 0 0;font-weight:700;font-size:.88em;color:#4b6a2e}
+.an-karte .mehr{color:var(--rt)}
 .an-karte .stempel{position:absolute;right:-1.1em;top:-.9em;transform:rotate(11deg);padding:.3em .6em .24em;border:.16em solid currentColor;color:var(--rt);background:#f3ead6;font:800 1.15em/1 var(--pl);letter-spacing:.06em;z-index:1}
 .an-karte .knoepfe{display:flex;justify-content:center;gap:1.2em;margin-top:.8em;font-weight:700;font-size:.9em}.an-karte .knoepfe span{display:flex;align-items:center;gap:.45em}
 .an-legende{background:linear-gradient(170deg,#fff3cf,#eccf83 60%,#d8ad52)!important}
@@ -52,7 +55,8 @@ const CSS = `
 .an-buch{position:absolute;inset:0;display:grid;place-items:center;background:rgb(7 17 17/.72);z-index:5}.an-buch>div{width:min(74em,96vw);max-height:94vh;color:var(--tt);background:linear-gradient(170deg,#f8f0de,#f3ead6 45%,#e6dabc);padding:1.2em 1.6em 1.1em;box-shadow:0 1.2em 2.6em #000a}
 .an-buch header{display:flex;align-items:baseline;gap:1em;border-bottom:.17em solid var(--tt);padding-bottom:.4em;margin-bottom:.65em}.an-buch h2{margin:0;font:800 2.2em/.95 var(--pl);text-transform:uppercase;color:var(--gr)}.an-buch header p{margin:0;font:500 1em/1.2 var(--bu);flex:1}.an-buch header span{font-weight:700}
 .an-gitter{display:grid;grid-template-columns:repeat(8,1fr);gap:.42em}.an-gitter div{padding:.3em .3em .35em;text-align:center;background:rgb(20 17 15/.05);min-width:0}.an-gitter div.da{background:rgb(255 252 240/.75);box-shadow:inset 0 0 0 .06em rgb(20 17 15/.25)}.an-gitter div.gold{background:linear-gradient(#ffe9ae,#e8c56e)}
-.an-gitter img{width:100%;height:3.5em;object-fit:contain;display:block}.an-gitter div:not(.da) img{filter:brightness(0);opacity:.2}.an-gitter b{display:block;font:800 .92em/1.05 var(--pl);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.an-gitter small{display:block;font:600 .7em/1.2 var(--schrift-text,Arial);opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}`;
+.an-gitter img{width:100%;height:3.5em;object-fit:contain;display:block}.an-gitter div:not(.da) img{filter:brightness(0);opacity:.2}.an-gitter b{display:block;font:800 .92em/1.05 var(--pl);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.an-gitter small{display:block;font:600 .7em/1.2 var(--schrift-text,Arial);opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.angeln.finger .an-tasten{display:none}.angeln.finger .an-lot{top:.5em;transform:none;font-size:.8em}.angeln.finger .an-lot .saeule{height:9.5em}.angeln.finger .an-drill{font-size:.86em;bottom:7.9em}.angeln.finger .an-ruf{bottom:15.4em;font-size:1.45em}.angeln.finger .an-karte{font-size:.86em;left:1.2em}.angeln.finger .an-koeder{top:auto;bottom:.8em;left:auto;right:26em;transform:none}`;
 const PFEIL = (l) => `<svg viewBox="0 0 24 24"><path d="${l ? 'M15.500 3.500v5H22v7h-6.500v5L2.500 12z' : 'M8.500 3.500v5H2v7h6.500v5L21.500 12z'}"/></svg>`;
 const ORT_TIPP = { schilf: 'Hecht, Schleie, Karpfen', korb: 'Barsch und Fundstücke', kante: 'Brasse, Barbe', kolk: 'tief: Zander, Aal, Wels', ringe: 'flach: Rapfen, Döbel' };
 const ZEIT = ['Winter', 'Frühling', 'Sommer', 'Herbst'];
@@ -66,11 +70,13 @@ export class Anzeige {
 <div class="an-karte weg"></div><div class="an-buch weg"></div></div>`), q = (s) => d.querySelector(s);
     Object.assign(this, { riss: q('.an-riss'), lot: q('.an-lot'), stufen: [...(d.querySelectorAll?.('.stufe') ?? [])], haken: q('.haken'), lotFuss: q('.an-lot .fuss'), tasten: q('.an-tasten'), ruf: q('.an-ruf'), drill: q('.an-drill'), wer: q('.an-kopf span'), weit: q('.an-kopf b'), nadel: q('.an-nadel'), kraft: q('.an-kraft .k'), faden: q('.an-kraft .s'), pl: q('.an-pfeil.l'), pr: q('.an-pfeil.r'), karteEl: q('.an-karte'), buchEl: q('.an-buch'), koEl: q('.an-koeder'), wurzel: q('.angeln') }); this.pops = []; this.rufT = 0; this.tKey = ''; this.V = new THREE.Vector3();
   }
-  taste(a) { const l = this.ctx.input.label?.(a); return `<b class="taste">${t(l ?? a)}</b>`; }
+  /** Finger am Glas? Dann heißen die Tasten wie die Knöpfe im Bild, und die Liste rechts unten weicht den Daumen */
+  get finger() { return !!this.ctx.touch?.on; }
+  taste(a) { if (this.finger) { const k = knoepfe(this.g.spec)?.find(([x]) => x === a); return `<b class="taste">${k ? k[1].replace(/-(?=\p{Ll})/gu, '') : 'Stick'}</b>`; } const l = this.ctx.input.label?.(a); return `<b class="taste">${t(l ?? a)}</b>`; }
   /** [[aktion | [aktion, aktion], text], …] */
   hinweise(l) { const k = (this.ctx.input.lastDevice ?? '') + JSON.stringify(l); if (k === this.tKey) return; this.tKey = k; this.tasten.innerHTML = l.map(([a, s]) => `<div><span>${s}</span>${[a].flat().map((x) => this.taste(x)).join('')}</div>`).join(''); }
   zeige(el, an) { el.classList.toggle('weg', !an); }
-  tiefe(i, an) { this.zeige(this.lot, an); if (!an) return; const k = i + (this.ctx.input.lastDevice ?? ''); if (this.lotI === k) return; this.lotI = k; this.stufen.forEach((s, j) => s.classList.toggle('an', j === i)); this.haken.style.height = `calc(${i * 33.33 + 16}% - .6em)`; this.lotFuss.innerHTML = this.ctx.input.lastDevice === 'gamepad' ? 'Stick hoch/runter' : `${this.taste('fwd')}${this.taste('back')} verstellen`; }
+  tiefe(i, an, tipp = null) { this.zeige(this.lot, an); const F = this.finger; if (F !== this.fingerS) { this.fingerS = F; this.wurzel.classList.toggle('finger', F); } if (!an) return; if (tipp !== this.lotT) { this.lotT = tipp; this.stufen.forEach((s, j) => s.classList.toggle('tipp', j === tipp)); } const k = i + (this.ctx.input.lastDevice ?? '') + F; if (this.lotI === k) return; this.lotI = k; this.stufen.forEach((s, j) => s.classList.toggle('an', j === i)); this.haken.style.height = `calc(${i * 33.33 + 16}% - .6em)`; this.lotFuss.innerHTML = F || this.ctx.input.lastDevice === 'gamepad' ? 'Stick hoch/runter' : `${this.taste('fwd')}${this.taste('back')} verstellen`; }
   rufe(s, sek = 1.4, art = '') { this.rufT = sek; if (s !== this.rufS) { this.rufS = s; this.ruf.textContent = s; } this.ruf.className = 'an-ruf da ' + art; }
   drillen(D, an) {
     this.zeige(this.drill, an); if (!an) { this.riss.style.opacity = 0; return; } const T = klemm(D.T, 0, 1.12); this.nadel.style.left = (T / 1.12 * 100).toFixed(1) + '%'; this.kraft.style.transform = `scaleX(${klemm(D.E).toFixed(3)})`; this.faden.style.transform = `scaleX(${klemm(1 - D.riss).toFixed(3)})`; const m = D.d.toFixed(0) + ' m'; if (m !== this.wM) this.weit.textContent = this.wM = m; if (D.name !== this.wN) this.wer.textContent = this.wN = D.name;
@@ -86,7 +92,7 @@ export class Anzeige {
     R.setRenderTarget(alt); R.setClearColor(cc, ca); o.traverse((m) => m.geometry?.dispose()); this.bilder.set(f.id, url); return url;
   }
   karte(k) { // null = weg; {f, cm, kg, p, neu, rekord, zurueck, koeder, mal}
-    this.zeige(this.karteEl, !!k); if (!k) return; const f = k.f, fisch = !!f.form, b = this.bild(f); this.karteEl.className = 'an-karte neu' + (f.sel === 6 ? ' an-legende' : ''); this.karteEl.innerHTML = `${k.neu ? '<div class="stempel">Neu im Buch</div>' : k.rekord ? '<div class="stempel">Größer als je</div>' : ''}<div class="oben">${fisch ? '★'.repeat(f.sel) + ' ' + SELTEN[f.sel] : 'Fundstück'}</div>${b ? `<img src="${b}" alt="">` : '<div class="platz"></div>'}<h3>${f.name}</h3>${fisch ? `<div class="mass"><span>${k.cm} cm</span><span>${kgText(k.kg)}</span></div>` : '<div style="height:.5em"></div>'}<p class="witz">${f.de}</p>${k.zurueck ? `<p class="zurueck">${k.zurueck}</p>` : ''}<div class="plus">+${k.p}${k.mal > 1 ? ` <small style="font-size:.62em">Serie ×${k.mal.toFixed(1).replace('.', ',')}</small>` : ''}</div><div class="knoepfe"><span>${this.taste('jump')} weiter</span>${k.koeder ? `<span>${this.taste('talk')} als Köderfisch nehmen</span>` : ''}</div>`;
+    this.zeige(this.karteEl, !!k); if (!k) return; const f = k.f, fisch = !!f.form, b = this.bild(f); this.karteEl.className = 'an-karte neu' + (f.sel === 6 ? ' an-legende' : ''); this.karteEl.innerHTML = `${k.neu ? '<div class="stempel">Neu im Buch</div>' : k.rekord ? '<div class="stempel">Größer als je</div>' : ''}<div class="oben">${fisch ? '★'.repeat(f.sel) + ' ' + SELTEN[f.sel] : 'Fundstück'}</div>${b ? `<img src="${b}" alt="">` : '<div class="platz"></div>'}<h3>${f.name}</h3>${fisch ? `<div class="mass"><span>${k.cm} cm</span><span>${kgText(k.kg)}</span></div>` : '<div style="height:.5em"></div>'}<p class="witz">${f.de}</p>${k.mehr ? `<p class="zurueck mehr">${k.mehr}</p>` : ''}${k.zurueck ? `<p class="zurueck">${k.zurueck}</p>` : ''}<div class="plus">+${k.p}${k.mal > 1 ? ` <small style="font-size:.62em">Serie ×${k.mal.toFixed(1).replace('.', ',')}</small>` : ''}</div><div class="knoepfe"><span>${this.taste('jump')} weiter</span>${k.koeder ? `<span>${this.taste('talk')} als Köderfisch nehmen</span>` : ''}</div>`;
   }
   /** Fangbuch: album {id: {n, cm, kg}} */
   buch(album, monat) {
@@ -96,7 +102,9 @@ export class Anzeige {
   /** Namensschilder der Angelstellen */
   orte(o, sz, wahl, kf) {
     if (typeof document === 'undefined') return; this.schilder ??= Object.fromEntries(Object.keys(ORTE).filter((k) => k !== 'frei').map((k) => { const e = document.createElement('div'); e.className = 'an-ort'; e.innerHTML = `<b>${ORTE[k].name}</b><small>${ORT_TIPP[k]}</small>`; this.wurzel.prepend(e); return [k, e]; }));
-    const c = this.ctx.camera; for (const [k, e] of Object.entries(this.schilder)) { if (!o) { e.style.opacity = 0; continue; } sz.welt(o[k].u, o[k].v, k === 'schilf' ? 1.5 : 1.15, this.V).project(c); const da = this.V.z < 1 && Math.abs(this.V.x) < 1.05; e.style.opacity = da ? wahl === k ? 1 : .8 : 0; e.classList.toggle('an', wahl === k); if (k === 'kolk' && kf !== this.kfS) { this.kfS = kf; e.classList.toggle('kf', !!kf); e.innerHTML = kf ? '<b>Der Kurfürst</b><small>Grund, am besten Köderfisch</small>' : `<b>${ORTE.kolk.name}</b><small>${ORT_TIPP.kolk}</small>`; } if (da) e.style.transform = `translate(${((this.V.x * .5 + .5) * innerWidth).toFixed(1)}px,${((.5 - this.V.y * .5) * innerHeight).toFixed(1)}px) translate(-50%,-100%)`; }
+    const c = this.ctx.camera, W = innerWidth, H = innerHeight, da = this.liegen ??= []; da.length = 0; const links = this.finger ? 0 : W * .165; // nichts unter die Tiefentafel, nichts übereinander
+    for (const [k, e] of Object.entries(this.schilder)) { if (!o) { e.style.opacity = 0; continue; } sz.welt(o[k].u, o[k].v, k === 'schilf' ? 1.5 : 1.15, this.V).project(c); const an = this.V.z < 1 && Math.abs(this.V.x) < 1.05; e.style.opacity = an ? wahl === k ? 1 : .8 : 0; e.classList.toggle('an', wahl === k); if (k === 'kolk' && kf !== this.kfS) { this.kfS = kf; e.classList.toggle('kf', !!kf); e.innerHTML = kf ? '<b>Der Kurfürst</b><small>Grund, am besten Köderfisch</small>' : `<b>${ORTE.kolk.name}</b><small>${ORT_TIPP.kolk}</small>`; e.breit = 0; } if (!an) continue;
+      e.breit ||= e.offsetWidth || 130; e.hoch ||= e.offsetHeight || 46; const x = Math.max(links + e.breit / 2, (this.V.x * .5 + .5) * W); let y = (.5 - this.V.y * .5) * H; for (let i = 0; i < 4; i++) { const u = da.find((q) => Math.abs(q.x - x) < (q.b + e.breit) / 2 + 6 && Math.abs(q.y - y) < e.hoch + 4); if (!u) break; y = u.y - e.hoch - 5; } da.push({ x, y, b: e.breit }); e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; }
   }
   koeder(an) { if (an !== this.koAn) { this.koAn = an; this.koEl.style.opacity = an ? 1 : 0; } }
   update(dt) {

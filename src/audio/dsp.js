@@ -78,8 +78,12 @@ export class Kit {
     for (const ms of [5, 1.7]) { const N = Math.round(ms * sr / 1000), B = new Float32Array(N); let k = 0; for (let i = 0; i < o.length; i++) { const b = B[k], v = o[i] + b * .7, y = b - .7 * v; B[k] = v; o[i] = y; if (++k === N) k = 0; } }
     for (let i = 0; i < x.length; i++) x[i] = x[i] * (1 - mix * .3) + o[i] * mix; return x;
   }
-  /** nahtlose Schleife: blendet das Ende über den Anfang, Ergebnis ist xf Sekunden kürzer */
-  loop(x, xf = .3) { const k = Math.min(x.length >> 1, xf * this.sr | 0), n = x.length - k, o = x.slice(0, n); for (let i = 0; i < k; i++) { const a = Math.sin(i / k * Math.PI / 2), b = Math.cos(i / k * Math.PI / 2); o[i] = x[i] * a + x[n + i] * b; } return o; }
+  /** nahtlose Schleife: blendet das Ende über den Anfang, Ergebnis ist xf Sekunden kürzer. Ähneln sich die beiden Stücke (Töne), wird der Pegel danach ausgeglichen, sonst schwillt oder sackt die Naht. such: um so viele Sekunden darf die Schleife kürzer werden, damit die Schwingungen aufeinander passen */
+  loop(x, xf = .3, such = 0) {
+    const k = Math.min(x.length >> 1, xf * this.sr | 0), gleich = (n, st) => { let ab = 0, aa = 1e-12, bb = 1e-12; for (let i = 0; i < k; i += st) { const u = x[i], v = x[n + i]; ab += u * v; aa += u * u; bb += v * v; } return ab / Math.sqrt(aa * bb); };
+    let n = x.length - k; if (such) { let b = -2, m = n; for (let d = Math.min(such * this.sr | 0, n - k); d >= 0; d--) { const q = gleich(n - d, 8); if (q > b) { b = q; m = n - d; } } n = m; }
+    const o = x.slice(0, n), r = clamp(gleich(n, 1), -.5, 1); for (let i = 0; i < k; i++) { const a = Math.sin(i / k * Math.PI / 2), b = Math.cos(i / k * Math.PI / 2); o[i] = (x[i] * a + x[n + i] * b) / Math.sqrt(1 + 2 * a * b * r); } return o;
+  }
   /** Raumklang für Schleifen: der Nachhall des Endes klingt am Anfang weiter */
   roomLoop(x, o) { const y = new Float32Array(x.length * 2); y.set(x); y.set(x, x.length); return this.room(y, o).slice(x.length); }
   /** Gleichanteil weg; loop = Filter läuft einmal vor, damit die Naht sauber bleibt */

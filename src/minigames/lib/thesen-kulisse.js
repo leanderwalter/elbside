@@ -41,7 +41,7 @@ function schild(zeilen, w, h, grund = '#2f2a22', farbe = '#f3ead6') {
 }
 
 /** Bühne mit Drehtür. -> { st, tuer, hand…, update(dt, wind) , frei() } */
-export function baueBuehne() {
+export function baueBuehne(wette = false) {
   const st = new THREE.Group(), tuer = new THREE.Group(), b = new Bau(), d = new Bau(), muell = []; st.add(tuer);
   // Türblatt: Spitzbogen aus Eichenbohlen, beide Seiten gleich
   const sh = new THREE.Shape(); sh.moveTo(-TUER.hw, .03); sh.lineTo(TUER.hw, .03); sh.lineTo(TUER.hw, TUER.eck); sh.quadraticCurveTo(TUER.hw, 3.95, 0, TUER.first); sh.quadraticCurveTo(-TUER.hw, 3.95, -TUER.hw, TUER.eck); sh.closePath();
@@ -72,6 +72,8 @@ export function baueBuehne() {
   const teile = b.fertig(st, { sandstone: { local: true } }); teile.wood.castShadow = false;
   const tafel = [schild([['ÜBUNGSTÜR', 74], ['Die echte ist aus Bronze.', 40, '500'], ['(Ja, wir haben’s probiert.)', 34, 'italic 500']], 1.16, .56), schild([['NAGELAUSGABE', 62], ['Meinung: frei', 44, '500'], ['Nagel: 5 Cent', 44, '500']], 1.16, .56, '#5e2119')];
   const schilder = [1, -1].map((s, i) => { const m = new THREE.Mesh(kiste(1.06, .53, .035), [0, 0, 0, 0, 1, 0].map((k) => k ? new THREE.MeshStandardMaterial({ map: tafel[i], roughness: .8 }) : mat('darkwood'))); m.geometry.translate(0, -.265, 0); m.position.set(s * 3.32, 2.81, -.55); m.castShadow = true; st.add(m); muell.push(tafel[i], m.material[4]); return m; });
+  // Schildchen am Rahmen auf Höhe der obersten Reihe: Dort zählt es mehr
+  if (wette) { const t = schild([['+50 %', 128, '800']], .33, .15, '#8f2f22', '#ffe7a8'), m = new THREE.MeshStandardMaterial({ map: t, roughness: .8 }), geo = kiste(.33, .15, .03); muell.push(t, m); for (const s of [1, -1]) { const p = new THREE.Mesh(geo, [0, 0, 0, 0, 1, 0].map((k) => k ? m : mat('darkwood'))); p.position.set(s * 2.02, 2.29, .3); p.rotation.z = s * -.05; p.castShadow = true; st.add(p); } }
   // Wimpelkette (zeigt den Wind) und Fahnen am Rahmen
   const wim = new THREE.BufferGeometry(); wim.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-.09, 0, 0, .09, 0, 0, 0, -.24, 0]), 3)); wim.setAttribute('normal', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]), 3));
   const wm = new THREE.MeshStandardMaterial({ color: '#fff', roughness: .9, side: THREE.DoubleSide }), wimpel = new THREE.InstancedMesh(wim, wm, 20), farben = ['#b5392b', '#f3ead6', '#2f6f73', '#d9a441']; muell.push(wm, wimpel);
@@ -103,7 +105,7 @@ export function blattBild(o) {
     g.strokeStyle = o.gold ? '#8a5a10' : '#2a211a'; g.lineWidth = 4 * k; g.strokeRect(14 * k, 14 * k, W - 28 * k, H - 28 * k); g.lineWidth = 1.5 * k; g.strokeRect(21 * k, 21 * k, W - 42 * k, H - 42 * k);
     g.fillStyle = '#8f2f22'; g.font = `700 ${62 * k}px ${BUCH}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(o.nr + '.', W / 2, 98 * k); g.fillStyle = '#2a211a'; for (const s of [1, -1]) { g.fillRect(W / 2 + s * 86 * k - 28 * k, 98 * k, 56 * k, 2.5 * k); g.beginPath(); g.arc(W / 2 + s * 86 * k, 99 * k, 5 * k, 0, 7); g.fill(); }
     satz(g, o.text, `700 #px ${BUCH}`, o.gross ? 74 : 40, W - 60 * k, H - 180 * k, W / 2, H * .625, '#1d1713');
-    if (o.gold) { g.fillStyle = '#a4271c'; g.beginPath(); for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12, r = (i % 2 ? 23 : 28) * k; g.lineTo(W - 46 * k + Math.cos(a) * r, H - 46 * k + Math.sin(a) * r); } g.fill(); g.fillStyle = '#e8a08f'; g.font = `700 ${26 * k}px ${BUCH}`; g.fillText('×3', W - 46 * k, H - 45 * k); } }
+    if (o.gold) { g.fillStyle = '#a4271c'; g.beginPath(); for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12, r = (i % 2 ? 23 : 28) * k; g.lineTo(W - 46 * k + Math.cos(a) * r, H - 46 * k + Math.sin(a) * r); } g.fill(); g.fillStyle = '#e8a08f'; g.font = `700 ${26 * k}px ${BUCH}`; g.fillText('×' + (o.mal ?? 3), W - 46 * k, H - 45 * k); } }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 const rueck = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nif ( ! gl_FrontFacing ) diffuseColor.rgb = vec3( .74, .68, .52 );'); };

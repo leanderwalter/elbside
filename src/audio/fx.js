@@ -112,7 +112,8 @@ def({
 export function glocke(k, f, sec, groß = 1) { const m = [[.5, .55, 1], [1, .7, .62], [1.006, .3, .6], [1.19, .75, .58], [1.187, .35, .56], [1.5, .25, .32], [2, 1, .34], [2.008, .4, .33], [2.51, .3, .2], [2.66, .4, .2], [3.01, .42, .17], [4.17, .34, .11], [5.43, .24, .075], [6.79, .16, .05], [8.2, .1, .035]]; const o = k.modes(sec, m.map(([r, a, t]) => [f * r, a, t * sec * .95 * groß])); k.add(o, k.modes(.3, [[f * 5.1, .5, .06], [f * 7.3, .45, .045], [f * 9.7, .3, .03]])); k.add(o, k.hit(.05, 'bp', Math.min(6000, f * 8), .7, .0004, .02), 0, .5); return k.fade(o, .001, sec * .2); }
 /** Hupe: zwei Töne mit Membranobertönen */
 const hupe = (k, sec, fs, a = .015, b = .06, bright = 2600) => { const o = k.buf(sec); for (const f of fs) k.add(o, k.osc(sec, (t) => f * (1 - .02 * exp(-t * 60)), 'saw'), 0, 1 / fs.length); k.drive(o, 2.2); const x = k.bp(o.slice(), fs[0] * 2.6, .7); k.add(x, k.bp(o.slice(), bright, .9), 0, .9); k.lp(x, 5200); return a ? k.fade(x, a, b) : x; };
-const steady = (k, sec, f) => { const x = f(sec + .2); return k.loop(x, .2); };
+/** gehaltener Ton: Einschwingen weg, dann genau sec Sekunden. Alle Frequenzen müssen in sec ganze Schwingungen machen (q rundet darauf), sonst knackt die Naht. Überblenden würde den gleichphasigen Ton jede Runde um 3 dB anschwellen lassen */
+const steady = (k, sec, f) => { const q = (v) => Math.round(v * sec) / sec, x = f(sec + .25, q), a = Math.round(.25 * k.sr), n = Math.round(sec * k.sr); return x.slice(a, a + n); };
 def({
   bell: { v: 1, db: -16, var: .01, ref: 5, max: 90, send: .2, render: (k) => glocke(k, 620, 2.4) },
   handbell: { db: -17, ref: 5, max: 90, render: (k) => { const o = k.buf(1.7); for (let i = 0; i < 7; i++) k.add(o, glock(k, 1480, .5), i * .13 + k.r() * .012, .5 + .5 * k.r()); return o; } },
@@ -124,12 +125,12 @@ def({
   chime: { v: 2, db: -18, send: .3, render: (k, i) => seq(k, 1.8, ...(i ? [880, 1108.7, 1318.5] : [1318.5, 1108.7, 880]).map((f, j) => [j * .16, glock(k, f, 1.1), .8])) },
   whistle: { v: 2, db: -13, ref: 10, max: 180, render: (k, i) => { const d = i ? .65 : .4, x = k.osc(d, (t) => 2850 + 90 * S(t * TAU * 38) - 220 * exp(-t * 50)); k.env(x, (t) => .55 + .45 * S(t * TAU * 38)); k.add(x, k.osc(d, (t) => 3520 + 60 * S(t * TAU * 38)), 0, .28); k.add(x, k.bp(k.noise(d), 3000, 2), 0, .4); return k.fade(x, .012, .04); } },
   steamwhistle: { db: -12, ref: 25, max: 900, far: true, render: (k) => { const o = k.buf(1.7); for (const f of [523, 659, 784]) k.add(o, k.osc(1.7, (t) => f * (.94 + .06 * Math.min(1, t * 9)), 'tri'), 0, .33); k.add(o, k.bp(k.noise(1.7), 2200, .6), 0, .4); return k.env(o, line(0, 0, .06, 1, 1.3, .9, 1.7, 0)); } },
-  horn: { db: -11, ref: 9, max: 260, poly: 3, render: (k) => hupe(k, .42, [415, 519]), hold: (k) => steady(k, 1, (s) => hupe(k, s, [415, 519], 0)) },
-  horn_trabant: { db: -12, ref: 9, max: 240, poly: 3, render: (k) => hupe(k, .36, [392], .01, .05, 2100), hold: (k) => steady(k, 1, (s) => hupe(k, s, [392], 0, 0, 2100)) },
-  horn_moped: { db: -13, ref: 8, max: 200, poly: 3, render: (k) => k.fade(k.bp(k.osc(.34, (t) => 330 + 12 * S(t * 300), 'sq', { width: .3 }), 1900, .8), .008, .04), hold: (k) => steady(k, 1, (s) => k.bp(k.osc(s, (t) => 330 + 12 * S(t * 300), 'sq', { width: .3 }), 1900, .8)) },
-  horn_truck: { db: -9, ref: 14, max: 420, poly: 3, render: (k) => hupe(k, .7, [185, 233], .03, .12, 1400), hold: (k) => steady(k, 1.2, (s) => hupe(k, s, [185, 233], 0, 0, 1400)) },
-  horn_ship: { db: -9, ref: 40, max: 1500, far: true, poly: 2, send: .3, render: (k) => k.lp(hupe(k, 2.4, [92.5, 116.5, 138.6], .16, .5, 700), 1500), hold: (k) => steady(k, 1.4, (s) => k.lp(hupe(k, s, [92.5, 116.5, 138.6], 0, 0, 700), 1500)) },
-  trainhorn: { db: -9, ref: 30, max: 1600, far: true, poly: 2, send: .25, render: (k) => { const o = k.buf(1.9); k.add(o, hupe(k, .8, [370], .05, .12, 1500)); k.add(o, hupe(k, 1, [660], .05, .16, 2300), .82, .9); return k.lp(o, 3600); }, hold: (k) => steady(k, 1.2, (s) => k.lp(hupe(k, s, [370, 660], 0, 0, 1900), 3600)) },
+  horn: { db: -11, ref: 9, max: 260, poly: 3, render: (k) => hupe(k, .42, [415, 519]), hold: (k) => steady(k, 1, (s, q) => hupe(k, s, [415, 519].map(q), 0)) },
+  horn_trabant: { db: -12, ref: 9, max: 240, poly: 3, render: (k) => hupe(k, .36, [392], .01, .05, 2100), hold: (k) => steady(k, 1, (s, q) => hupe(k, s, [392].map(q), 0, 0, 2100)) },
+  horn_moped: { db: -13, ref: 8, max: 200, poly: 3, render: (k) => k.fade(k.bp(k.osc(.34, (t) => 330 + 12 * S(t * 300), 'sq', { width: .3 }), 1900, .8), .008, .04), hold: (k) => steady(k, 1, (s, q) => k.bp(k.osc(s, (t) => 330 + 12 * S(t * TAU * q(48)), 'sq', { width: .3 }), 1900, .8)) },
+  horn_truck: { db: -9, ref: 14, max: 420, poly: 3, render: (k) => hupe(k, .7, [185, 233], .03, .12, 1400), hold: (k) => steady(k, 1.2, (s, q) => hupe(k, s, [185, 233].map(q), 0, 0, 1400)) },
+  horn_ship: { db: -9, ref: 40, max: 1500, far: true, poly: 2, send: .3, render: (k) => k.lp(hupe(k, 2.4, [92.5, 116.5, 138.6], .16, .5, 700), 1500), hold: (k) => steady(k, 1.4, (s, q) => k.lp(hupe(k, s, [92.5, 116.5, 138.6].map(q), 0, 0, 700), 1500)) },
+  trainhorn: { db: -9, ref: 30, max: 1600, far: true, poly: 2, send: .25, render: (k) => { const o = k.buf(1.9); k.add(o, hupe(k, .8, [370], .05, .12, 1500)); k.add(o, hupe(k, 1, [660], .05, .16, 2300), .82, .9); return k.lp(o, 3600); }, hold: (k) => steady(k, 1.2, (s, q) => k.lp(hupe(k, s, [370, 660].map(q), 0, 0, 1900), 3600)) },
   siren: { db: -10, ref: 18, max: 700, loop: true, one: 3, sr: 32000, render: (k) => { const n = 3, x = k.osc(n, (t) => { const p = t % 1.5; return p < .75 ? 440 : 585; }, 'saw'); k.drive(k.bp(x, 1250, .6), 2); return k.env(x, (t) => { const p = t % .75; return Math.min(1, p * 60, (.75 - p) * 60); }); } },
   kuckuck: { db: -17, ref: 20, max: 200, render: (k) => { const o = k.buf(.9), t = (f, d) => k.env(k.add(k.osc(d, (s) => f * (1 - .02 * exp(-s * 30))), k.osc(d, f * 2), 0, .12), line(0, 0, .03, 1, d - .08, .8, d, 0)); k.add(o, t(659, .2)); k.add(o, t(523, .3), .36); return k.room(o, { t60: .9, mix: .3 }); } },
 });
@@ -220,7 +221,7 @@ def({
   skid: { v: 1, db: -14, ref: 9, max: 200, loop: true, one: .8, sr: 32000, render: (k) => bett(k, 1.6, (s) => { const o = k.buf(s); for (const f of [742, 905, 1130, 1395]) k.add(o, k.osc(s, (t) => f * (1 + .018 * S(t * 43 + f) + .01 * S(t * 117)), 'saw'), 0, .22); k.bp(o, 1350, .8); k.add(o, k.bp(k.noise(s), 1500, .7), 0, .9); return k.env(o, (t) => .82 + .18 * S(t * 71)); }, .3) },
 });
 /** Motor als Schleife fester Drehzahl (Rückfallebene und play('engine')) */
-function motor(k, art, n, rpm, load) { const m = new MotorKern(k.sr, art, 5), x = new Float32Array(Math.round((n + .4) * k.sr)), v = new Float32Array(k.sr >> 2); m.rpm = rpm; m.run(v, v.length, rpm, load); m.run(x, x.length, rpm, load); return k.loop(x, .4); }
+function motor(k, art, n, rpm, load) { const m = new MotorKern(k.sr, art, 5), x = new Float32Array(Math.round((n + .4) * k.sr)), v = new Float32Array(k.sr >> 2); m.rpm = rpm; m.run(v, v.length, rpm, load); m.run(x, x.length, rpm, load); return k.loop(x, .4, .2); }
 def({
   engine: { db: -15, ref: 8, max: 220, loop: true, one: 2, sr: 32000, render: (k) => motor(k, 'car', 3, .3, .5) },
   rotor: { db: -13, ref: 20, max: 900, loop: true, one: 2, sr: 32000, render: (k) => motor(k, 'heli', 3, .7, .5) },

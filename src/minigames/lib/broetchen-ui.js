@@ -62,7 +62,9 @@ const CSS = `
 .bk-s kbd{font:inherit;background:#fff;color:#c8342b;border-radius:calc(var(--k)*5);padding:0 calc(var(--k)*6);margin-left:calc(var(--k)*4)}
 .bk-r{width:100%;height:100%;box-shadow:inset 0 0 calc(var(--k)*130) #d8301c;opacity:0}
 .bk-r.an{animation:bk-rot 1s infinite}
-.bk-m{width:100%;top:44%!important;text-align:center;font-weight:900;font-size:calc(var(--k)*46);color:#fff;text-shadow:0 calc(var(--k)*3) 0 #0009,0 0 calc(var(--k)*24) #000c;animation:bk-gross 1.5s forwards}
+.bk-p{z-index:3}.bk-m small{display:block;font-size:.42em;color:#fff;margin-top:.1em}
+.bk-b.gold .bk-i{background:#ffdf6b;box-shadow:0 0 0 calc(var(--k)*3) #b9860f,0 0 calc(var(--k)*26) #ffc93a}.bk-b.gold .bk-i:after{border-top-color:#ffdf6b}.bk-b.gold .bk-g{background:#a87d1c}.bk-b.gold.gut .bk-i{background:#fffaf0}
+.bk-m{width:100%;top:41%!important;z-index:4;text-align:center;font-weight:900;font-size:calc(var(--k)*46);color:#fff;text-shadow:0 calc(var(--k)*3) 0 #0009,0 0 calc(var(--k)*24) #000c;animation:bk-gross 1.5s forwards}
 @keyframes bk-hop{from{scale:.7;opacity:0}}
 @keyframes bk-pfeil{to{translate:0 calc(var(--k)*-13)}}
 @keyframes bk-auf{from{scale:.3;opacity:0}}
@@ -80,13 +82,16 @@ export class Tafel {
   /** Blase einer Kundin. b: { zeilen: [{was:[..zeichen], getraenk}] } */
   blase(n = 0) { const d = this._neu('bk-b neu aus'); d.innerHTML = '<div class="bk-i" data-n="' + (n + 1) + '"><div class="bk-t"></div><div class="bk-l"></div><div class="bk-g"><i></i></div></div>'; const [i] = d.children; return { d, t: i.children[0], l: i.children[1], g: i.children[2].firstChild, key: '' }; }
   /** liste: [[{z, cls, pfeil?, strich?}]] */
-  fuelle(b, liste) { const h = liste.map((r) => `<div class="bk-z">${r.map((q) => (q.strich ? '<s></s>' : q.pfeil ? '<u>›</u>' : '') + `<span class="${q.cls ?? ''}">${ZEICHEN[q.z]}</span>`).join('')}</div>`).join(''); if (h !== b.key) { b.key = h; b.l.innerHTML = h; b.l.classList.toggle('eng', liste.length > 1 || (liste[0]?.length ?? 0) > 4); } }
-  text(b, t) { if (b.tx !== t) { b.tx = t; b.t.textContent = t; } }
+  fuelle(b, liste) { const h = liste.map((r) => `<div class="bk-z">${r.map((q) => (q.strich ? '<s></s>' : q.pfeil ? '<u>›</u>' : '') + `<span class="${q.cls ?? ''}">${ZEICHEN[q.z]}</span>`).join('')}</div>`).join(''); if (h !== b.key) { b.key = h; b.h = 0; b.l.innerHTML = h; b.l.classList.toggle('eng', liste.length > 1 || (liste[0]?.length ?? 0) > 4); } }
+  /** Höhe der Blase in Bildpunkten, nur nach einer Änderung neu gemessen */
+  hoehe(b) { return b.h ||= b.d.firstChild.offsetHeight; }
+  text(b, t) { if (b.tx !== t) { b.tx = t; b.h = 0; b.t.textContent = t; } }
   geduld(b, f) { const q = Math.round(f * 100); if (b.q === q) return; b.q = q; b.g.style.transform = `scaleX(${f})`; b.g.style.background = f > .55 ? '#4c9b52' : f > .28 ? '#e0a21c' : '#d3392a'; }
   setze(d, x, y, an) { if (d._x !== x || d._y !== y) { d._x = x; d._y = y; d.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; } if (an !== undefined && d._an !== an) { d._an = an; d.classList.toggle('aus', !an); } }
   stoss(b, c) { b.d.classList.remove(c); void b.d.offsetWidth; b.d.classList.add(c); clearTimeout(b.tm); b.tm = setTimeout(() => b.d.classList.remove(c), 420); }
-  zahl(x, y, t, farbe = '#fff', groesse = 24) { const d = this._neu('bk-p'); d.style.cssText = `transform:translate(${x.toFixed(0)}px,${y.toFixed(0)}px);color:${farbe};font-size:calc(var(--k)*${groesse})`; const s = document.createElement('span'); s.textContent = t; d.append(s); setTimeout(() => d.remove(), 1200); }
-  gross(t, farbe = '#fff') { this._gross?.remove(); const d = this._gross = this._neu('bk-m'); d.textContent = t; d.style.color = farbe; setTimeout(() => d.remove(), 1550); }
+  /** fleck: je Stelle nur eine Meldung, die neue ersetzt die alte */
+  zahl(x, y, t, farbe = '#fff', groesse = 24, fleck) { const d = this._neu('bk-p'); if (fleck) { const F = this.flecken ??= {}; F[fleck]?.remove(); F[fleck] = d; } d.style.cssText = `transform:translate(${x.toFixed(0)}px,${y.toFixed(0)}px);color:${farbe};font-size:calc(var(--k)*${groesse})`; const s = document.createElement('span'); s.textContent = t; d.append(s); setTimeout(() => d.remove(), 1200); }
+  gross(t, farbe = '#fff', unter = '') { this._gross?.remove(); const d = this._gross = this._neu('bk-m'); d.textContent = t; d.style.color = farbe; if (unter) { const s = document.createElement('small'); s.textContent = unter; d.append(s); } setTimeout(() => d.remove(), 1550); }
   tat(x, y, t) { const e = this.wahl.firstChild; if (this._t !== t) { this._t = t; e.innerHTML = t; e.style.display = t ? '' : 'none'; } if (t) this.setze(this.wahl, x, y); }
   warnung(x, y, t) { if (this._w !== t) { this._w = t; this.warn.innerHTML = t ? `<div>${t}</div>` : ''; } if (t) this.setze(this.warn, x, y); }
   still() { this.kaethe.classList.add('aus'); }

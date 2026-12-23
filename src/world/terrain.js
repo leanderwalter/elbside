@@ -4,6 +4,7 @@
 import { X0, X1, Z0, Z1, TILE, NTX, NTZ } from '../core/geo.js';
 import { U } from '../gfx/welt.js';
 import { bild as luftbild } from './terrain-bild.js';
+import { pegel, boden } from './terrain-werk.js';
 
 const W = 2561, H = 1921, STEP = 4, N0 = 128, STUFEN = 5;
 const RAUSCH = 8, SCHICHTEN = 9; // Schicht 8 des Textur-Feldes = vier Rauschfelder
@@ -159,17 +160,28 @@ diffuseColor.rgb = col; vec3 Ng = vec3(nn.x, Ny, nn.y), Nw = normalize(vec3(nn.x
 export default {
   id: 'terrain',
 
+  /** Luftbilder gleich beim Laden der Seite holen und entpacken; sobald die Höhen da sind, rechnet ein Worker Wasserspiegel und Bodentextur */
+  vorab(ctx) { return this.frueh ??= { bilder: this._bilder(ctx), boden: this._boden(ctx) }; },
+  _bilder(ctx) {
+    const maxT = ctx.renderer.capabilities.maxTextureSize, bild = async (p, w, h) => { try { const r = await fetch(url(p)); if (!r.ok || /html/.test(r.headers.get('content-type') ?? '')) throw new Error(r.status); const o = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }; if (w > maxT) Object.assign(o, { resizeWidth: w / 2, resizeHeight: h / 2 }); return await createImageBitmap(await r.blob(), o); } catch (e) { console.warn('[gelände] fehlt:', p, e.message); return null; } };
+    return Promise.all([bild('ortho.webp', 5120, 3840), bild('ortho_center.webp', 4096, 3072)]);
+  },
+  /** {lv: Wasserspiegel je Knoten (cm, 32767 = keiner), gross: Knoten großer Gewässer, d: Bodentextur} */
+  async _boden(ctx) {
+    await ctx.nach?.('world'); const { h, water } = ctx.world, bodies = (water?.bodies ?? []).map(({ o, h, y, k }) => ({ o, h, y, k }));
+    try { return await new Promise((ok, no) => { const w = new Worker(new URL('./terrain-werk.js', import.meta.url), { type: 'module', name: 'gelaende' }), a = h.slice(); w.onmessage = ({ data }) => ok(data); w.onerror = (e) => no(new Error(e.message ?? 'Worker')); w.postMessage({ h: a, bodies }, [a.buffer]); }); }
+    catch (e) { console.warn('[gelände] ohne Worker', e); const p = pegel(bodies); return { ...p, d: boden(h, p.lv) }; }
+  },
   async init(ctx) {
-    this.ctx = ctx; const { THREE, renderer, world } = ctx, g = this.guete = GUETE[ctx.quality], maxT = renderer.capabilities.maxTextureSize;
-    const bild = async (p, w, h) => { try { const r = await fetch(url(p)); if (!r.ok || /html/.test(r.headers.get('content-type') ?? '')) throw new Error(r.status); const o = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }; if (w > maxT) Object.assign(o, { resizeWidth: w / 2, resizeHeight: h / 2 }); return await createImageBitmap(await r.blob(), o); } catch (e) { console.warn('[gelände] fehlt:', p, e.message); return null; } };
-    const [ortho, mitte] = await Promise.all([bild('ortho.webp', 5120, 3840), bild('ortho_center.webp', 4096, 3072)]);
+    this.ctx = ctx; const { THREE, renderer, world } = ctx, g = this.guete = GUETE[ctx.quality], frueh = this.vorab(ctx), [ortho, mitte] = await frueh.bilder; this.frueh = null;
     const alsTextur = (b, wrap) => { const t = b ? new THREE.Texture(b) : new THREE.DataTexture(new Uint8Array([140, 150, 110, 255]), 1, 1); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.wrapS = t.wrapT = wrap; t.generateMipmaps = !!b; t.minFilter = b ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = g.aniso; if (b) t.onUpdate = () => { b.close(); t.onUpdate = null; }; t.needsUpdate = true; return t; };
     const kl = world.classes, kt = new THREE.DataTexture(kl ?? new Uint8Array(1), kl ? 5120 : 1, kl ? 3840 : 1, THREE.RedFormat); kt.unpackAlignment = 1; kt.needsUpdate = true;
-    this._pegel(); this.boden = this._bodenTextur(THREE); this._pyramide();
     this.detail = belaege(THREE, renderer, g.aniso);
+    const [uOrtho, uMitte, { lv, gross, d }] = await Promise.all([luftbild(ctx, alsTextur(ortho, THREE.MirroredRepeatWrapping)), luftbild(ctx, alsTextur(mitte, THREE.ClampToEdgeWrapping)), frueh.boden]);
+    this.lv = lv; this.gross = gross; { const t = this.boden = new THREE.DataTexture(d, W, H); t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; } this._pyramide();
     const farbe = (s) => new THREE.Color(s), v4 = (...a) => new THREE.Vector4(...a);
     this.u = {
-      uOrtho: await luftbild(ctx, alsTextur(ortho, THREE.MirroredRepeatWrapping)), uMitte: await luftbild(ctx, alsTextur(mitte, THREE.ClampToEdgeWrapping)), uBoden: { value: this.boden }, uKlasse: { value: kt }, uDetail: { value: this.detail },
+      uOrtho, uMitte, uBoden: { value: this.boden }, uKlasse: { value: kt }, uDetail: { value: this.detail },
       uK: { value: KL.map((k) => v4(k[0], 1 / k[1], k[4], k[5])) }, uM: { value: KL.map((k) => v4(k[6], k[7], k[8], k[9])) }, uA: { value: KL.map((k) => farbe(k[2])) }, uB: { value: KL.map((k) => farbe(k[3])) },
       uFoto: { value: new THREE.Vector3(1.32, .42, .69) }, uNah: { value: new THREE.Vector2(...g.nah) }, uR: { value: [...g.r, 1e9] },
     };
@@ -182,27 +194,6 @@ export default {
   /** Güte im laufenden Spiel: Reichweiten; Halme an/aus */
   _stelle() { const g = this.guete = GUETE[this.ctx.quality]; g.r.forEach((v, i) => { this.u.uR.value[i] = v; }); this.u.uNah.value.set(...g.nah); if (this.halme) this.halme.visible = !!g.halme; else if (g.halme) this._halme(this.ctx.THREE); this.alt = null; },
 
-  /* ---- Wasserspiegel auf dem Geländegitter: this.lv (cm, 32767 = keiner), this.gross = Knoten großer Gewässer */
-  _pegel() {
-    const lv = this.lv = new Int16Array(W * H).fill(32767), gross = []; let rand = [];
-    for (const b of this.ctx.world.water?.bodies ?? []) {
-      const y = Math.round(b.y * 100), ringe = [b.o, ...(b.h ?? [])]; let z0 = 1e9, z1 = -1e9, A = 0; for (let i = 0, j = b.o.length - 2; i < b.o.length; j = i, i += 2) { z0 = Math.min(z0, b.o[i + 1]); z1 = Math.max(z1, b.o[i + 1]); A += b.o[j] * b.o[i + 1] - b.o[i] * b.o[j + 1]; }
-      const big = b.k !== 'stream' && Math.abs(A) / 2 > 1500;
-      for (let j = Math.max(0, Math.ceil((z0 - Z0) / STEP)); j <= Math.min(H - 1, Math.floor((z1 - Z0) / STEP)); j++) { const z = Z0 + j * STEP, xs = []; for (const p of ringe) for (let a = 0, c = p.length - 2; a < p.length; c = a, a += 2) if ((p[a + 1] > z) !== (p[c + 1] > z)) xs.push(p[a] + (p[c] - p[a]) * (z - p[a + 1]) / (p[c + 1] - p[a + 1])); xs.sort((p, q) => p - q);
-        for (let s = 0; s + 1 < xs.length; s += 2) for (let i = Math.max(0, Math.ceil((xs[s] - X0) / STEP)), e = Math.min(W - 1, Math.floor((xs[s + 1] - X0) / STEP)); i <= e; i++) { const k = j * W + i; lv[k] = y; rand.push(k); if (big) gross.push(k); } }
-      for (const p of ringe) for (let a = 0, c = p.length - 2; a < p.length; c = a, a += 2) { const dx = p[a] - p[c], dz = p[a + 1] - p[c + 1], n = Math.ceil(Math.hypot(dx, dz) / 3); for (let s = 0; s < n; s++) { const i = Math.round((p[c] + dx * s / n - X0) / STEP), j = Math.round((p[c + 1] + dz * s / n - Z0) / STEP); if (i < 0 || j < 0 || i >= W || j >= H) continue; const k = j * W + i; if (lv[k] === 32767) { lv[k] = y; rand.push(k); } } }
-    }
-    for (let it = 0; it < 4; it++) { const neu = []; for (const k of rand) { const i = k % W; for (const [d, ok] of [[-1, i > 0], [1, i < W - 1], [-W, k >= W], [W, k < W * (H - 1)]]) if (ok && lv[k + d] === 32767) { lv[k + d] = lv[k]; neu.push(k + d); } } rand = neu; }
-    this.gross = gross;
-  },
-  /* ---- RGBA8 auf dem 4-m-Gitter: Normale x/z (Wurzel-kodiert), Höhe über Wasser (±3 m), Mulde */
-  _bodenTextur(THREE) {
-    const h = this.ctx.world.h, lv = this.lv, d = new Uint8Array(W * H * 4), enc = (v) => 127.5 + (v < 0 ? -127.5 : 127.5) * Math.sqrt(Math.abs(v));
-    for (let j = 0, k = 0; j < H; j++) { const o = j > 0 ? W : 0, u = j < H - 1 ? W : 0, o3 = Math.min(j, 3) * W, u3 = Math.min(H - 1 - j, 3) * W; for (let i = 0; i < W; i++, k++) {
-      const l = i > 0 ? 1 : 0, r = i < W - 1 ? 1 : 0, a = (h[k - l] - h[k + r]) / ((l + r) * 400), b = (h[k - o] - h[k + u]) / ((o + u) / W * 400), n = 1 / Math.sqrt(1 + a * a + b * b), y = h[k], m = (h[k - Math.min(i, 3)] + h[k + Math.min(W - 1 - i, 3)] + h[k - o3] + h[k + u3]) / 4 - y, q = lv[k] === 32767 ? 300 : y - lv[k];
-      const t = k * 4; d[t] = enc(a * n); d[t + 1] = enc(b * n); d[t + 2] = q <= -300 ? 0 : q >= 300 ? 255 : (q + 300) * .425 + .5; const c = 127.5 + m * .55; d[t + 3] = c < 0 ? 0 : c > 255 ? 255 : c; } }
-    const t = new THREE.DataTexture(d, W, H); t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
-  },
   /* ---- gröbere Höhengitter; unter großen Gewässern bleibt auch die grobe Fläche sicher unter dem Spiegel */
   _pyramide() {
     const h = this.ctx.world.h; this.hk = [{ a: h, w: W, h: H }];

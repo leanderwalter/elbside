@@ -71,3 +71,8 @@ export function baueFahrer(nr, art = '') {
   b = new Bau(); b.mat(stoff, .9).stab([0, 0, 0], [0, .24, -.05], .055, .045, 8).mat(h, .7).stab([0, .24, -.05], [0, .3, -.06], .032, .03, 6).kugel(.06, 0, .35, -.07, 1, 1.05, .9, 8); const arm = fertig(b); arm.position.set(-.05, -.08, -.24);
   g.add(kopf, arm); return { object3d: g, kopf, arm, dispose() { kopf.geometry.dispose(); arm.geometry.dispose(); m.dispose(); } };
 }
+/** Papiertüte mit Brötchen, fährt auf dem Kofferraum des Trabis mit (Material gibt der Aufrufer weg) */
+export function baueTuete(mat) {
+  const b = new Bau(); b.mat('#ead9b4', .9).kasten(.62, .3, .42, 0, .15, 0, { f: .05 }).mat('#d3bd90', .95).kasten(.64, .05, .44, 0, .31, 0, { f: .02 }); const R = [[-.19, .36, -.06], [.02, .37, .07], [.2, .36, -.05], [-.09, .46, .02], [.11, .46, 0]]; for (const [x, y, z] of R) b.mat('#c98a3c', .7).kugel(.13, x, y, z, 1.15, .72, .85, 10).mat('#f3d79c', .8).kugel(.05, x, y + .075, z, 1.5, .4, .5, 6);
+  const m = b.mesh(mat); m.position.set(0, .93, 1.5); return m;
+}

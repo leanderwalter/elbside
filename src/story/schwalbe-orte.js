@@ -66,13 +66,14 @@ export class Orte {
     if (o.art === 'schanze') {
       const fx = -sin(o.h), fz = -cos(o.h), y = max(w.height(o.x + fx * -L / 2, o.z + fz * -L / 2), w.height(o.x, o.z)) + .01, m = new THREE.Mesh(schanzenGeo(), stoff()); m.position.set(o.x, y, o.z); m.rotation.y = o.h; m.castShadow = m.receiveShadow = true; g.add(m); b.y = y; b.fx = fx; b.fz = fz;
       const ecke = (s, q) => [o.x + fx * s - fz * q, o.z + fz * s + fx * q], pts = [...ecke(-L / 2, -B / 2), ...ecke(-L / 2, B / 2), ...ecke(L / 2, B / 2), ...ecke(L / 2, -B / 2)]; b.cols.push(w.addCollider({ type: 'poly', pts, y0: y - 1, y1: y + H, walkable: true, kind: 'rampe', top: (x, z) => y + hoch((x - o.x) * fx + (z - o.z) * fz + L / 2), data: { schwalbe: o.id } }));
+      b.frei = [-2, 1.6].flatMap((k) => [this.ctx.vegetation, this.ctx.furniture].map((q) => q?.clear?.(o.x + fx * k, o.z + fz * k, 2.6))); // kein Gras durch das flache Ende
       for (const s of [-1, 1]) { const [x, z] = ecke(-L / 2 + .9, s * (B / 2 + .52)); b.cols.push(w.addCollider({ type: 'box', x, z, w: .5, d: .95, rot: o.h, y0: y - 1, y1: y + .45, kind: 'stroh' })); } const [mx, mz] = ecke(-L / 2 - 1.6, B / 2 + 1.5); mast.position.set(mx, w.height(mx, mz), mz); mast.rotation.y = o.h;
     } else { const h = atan2(-(o.blick[0] - o.x), -(o.blick[1] - o.z)); let best = null; for (let i = 0; i < 16; i++) { const a = h + PI + .9 + i / 16 * 2 * PI, x = o.x - sin(a) * 3.1, z = o.z - cos(a) * 3.1, y = w.height(x, z), e = w.roads.nearest(x, z, 6), c = w.collideCircle(x, z, .5, y, 2, .2).hit || w.waterLevel(x, z) != null || e && e.dist < e.edge.w / 2 + .3 || abs(cos(a - h)) > .93; if (!c) { best = [x, y, z]; break; } best ??= [x, y, z]; } mast.position.set(...best); mast.rotation.y = atan2(o.x - best[0], o.z - best[2]); b.h = h; }
     b.cols.push(w.addCollider({ type: 'circle', x: mast.position.x, z: mast.position.z, r: .08, y0: mast.position.y - 1, y1: mast.position.y + 2.2, kind: 'pfosten' })); this.ctx.scene.add(g); this.bau.set(o.id, b); return b;
   }
   _unten(o) { const s = this.sys.st.orte[o.id]; return o.art === 'schanze' ? s?.weite ? `Bestweite ${s.weite.toFixed(1).replace('.', ',')} m` : 'Bestweite: noch frei' : s ? 'Gern noch mal gucken' : 'Anhalten und schauen'; }
   _neuesSchild(b) { const t = schildBild(b.o, this._unten(b.o)); b.tex.dispose(); b.tex = t; b.mat.map = t; b.mat.needsUpdate = true; }
-  _ab(id) { const b = this.bau.get(id); if (!b) return; for (const c of b.cols) this.ctx.world.removeCollider(c); b.g.removeFromParent(); b.mat.dispose(); b.tex.dispose(); this.bau.delete(id); this.ctx.ui.marker('schwalbe:' + id, null); }
+  _ab(id) { const b = this.bau.get(id); if (!b) return; for (const c of b.cols) this.ctx.world.removeCollider(c); for (const f of b.frei ?? []) f?.(); b.g.removeFromParent(); b.mat.dispose(); b.tex.dispose(); this.bau.delete(id); this.ctx.ui.marker('schwalbe:' + id, null); }
 
   // ---------------------------------------------------------------- Ablauf
   update(dt) {

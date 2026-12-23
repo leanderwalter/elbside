@@ -9,7 +9,7 @@ export function render(art, a) {
   if (art === 'note') return renderNote(a[0], a[1]);
   if (art === 'voice') return renderVoice(a[0], a[1], a[2]);
   if (art === 'ir') return hall(a[0]);
-  if (art === 'motor') { const sr = 32000, k = new Kit(sr, 3), m = new MotorKern(sr, a[0], a[1] ?? 3), v = new Float32Array(sr / 2), x = new Float32Array(sr * 2.4); m.rpm = .35; m.load = .5; m.run(v, v.length, .35, .5); m.run(x, x.length, .35, .5); return { data: k.loop(x, .4), sr, loop: true }; }
+  if (art === 'motor') { const sr = 32000, k = new Kit(sr, 3), m = new MotorKern(sr, a[0], a[1] ?? 3), v = new Float32Array(sr / 2), x = new Float32Array(sr * 2.4); m.rpm = .35; m.load = .5; m.run(v, v.length, .35, .5); m.run(x, x.length, .35, .5); return { data: k.loop(x, .4, .2), sr, loop: true }; }
   return null;
 }
 /** Raumantwort, stereo: strasse (kurz, helle Häuserreflexe), kirche (lang, dunkel ausklingend), platte (Musik) */

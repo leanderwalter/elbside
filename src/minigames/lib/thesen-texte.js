@@ -64,6 +64,9 @@ export const THESEN = [
 /** nur im Story-Modus: Hier hängt das Blatt nur. Den ganzen Satz liest erst Kapitel 8 vor (Schritt „tuer“), also nirgends im Spiel verraten */
 export const LETZTE = 'Man soll …';
 
+/** das goldene Blatt zum Schluss (zählt nicht zum Thesenbuch) */
+export const GOLDENE = ['Wer zuletzt hämmert, hämmert am besten.', 'Feierabend ist keine Uhrzeit, sondern ein Menschenrecht.', 'Das Beste kommt zum Schluss. Davor gab es Kuchen.', 'Wer bis zur Glocke bleibt, darf morgen länger schlafen.'];
+
 /** fremde Plakate: [Zeile groß, Zeile klein, Grund, Schrift] */
 export const PLAKATE = [
   ['ABLASS 2.0', 'Falsch geparkt? Vergeben! Ab 4,80 €', '#f2c230', '#1c1c1c'],
@@ -94,5 +97,8 @@ export const RUF = {
   voll: ['Tür voll! Umdrehen!', 'Nächste Seite!', 'Weiterblättern!'],
   klopf: ['Herein!', 'Ist offen!', 'Keiner da!'],
   ende: ['Zugabe!', 'Bravo!', 'Das häng ich mir auf!', 'Hurra!'],
+  gold: ['Die Goldene! Da!', 'Fang sie!', 'Jetzt oder nie!'],
+  goldweg: ['Neiiin!', 'Die Goldene!', 'Das tut mir jetzt selbst weh.'],
+  gerettet: ['Na gut. Eine noch.', 'Eis gibt’s später!', 'Moment, der kann ja doch was!', 'Bleiben wir halt.'],
   zu: ['Pssst.', 'Was steht drauf?'], // die 96. hängt und ist noch zu
 };

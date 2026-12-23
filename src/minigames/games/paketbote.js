@@ -1,8 +1,8 @@
 // "Wurf frei Haus": mit dem Lastenrad durch die echte Altstadt, Pakete im Fahren auf Stufen und Balkone werfen. Halten = Zeitlupe und wachsender Bogen, Loslassen = Wurf.
 import * as THREE from 'three';
-import { Bau, MATT, KISTE, SITZ, BALKON, baueRad, paketGeo, baueTinte, baueKugel, baueHuhn, baueHund, baueWagen, baueTuer, baueBalkon, baueSchild, schilderBild, flaeche, mergeGeometries } from '../lib/paketbote-modelle.js';
+import { Bau, MATT, KISTE, SITZ, BALKON, baueRad, paketGeo, baueTinte, baueKugel, baueHuhn, baueHund, baueWagen, baueTuer, baueBalkon, baueSchild, baueKasten, schilderBild, flaeche, mergeGeometries } from '../lib/paketbote-modelle.js';
 import { Hud } from '../lib/paketbote-hud.js';
-import { DAUER, KETTE_MAX, WEIT, ADRESSEN, WARE, HUNDE, PASSANTEN, SPRUECHE } from '../lib/paketbote-daten.js';
+import { DAUER, KETTE_MAX, WEIT, ADRESSEN, WARE, HUNDE, PASSANTEN, SPRUECHE, KASTEN } from '../lib/paketbote-daten.js';
 
 const { PI, sin, cos, abs, min, max, hypot, atan2, sqrt, exp, round, floor, random } = Math, klemm = (v, a, b) => v < a ? a : v > b ? b : v, dreh = (a) => atan2(sin(a), cos(a)), aus = (l) => l[random() * l.length | 0], zuf = (a, b) => a + random() * (b - a), zu = (r, dt) => 1 - exp(-r * dt);
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), V2 = new THREE.Vector3(), S = new THREE.Vector3(), O = new THREE.Vector3(), D = new THREE.Vector3(), C = new THREE.Color(), NULL = new THREE.Matrix4().makeScale(0, 0, 0), Y = new THREE.Vector3(0, 1, 0);
@@ -10,7 +10,7 @@ const START = { x: 18.3, z: 14, h: -1.95 }, STUFE = .17, MAXP = 40;
 const ton = (g, n, vol = 1, rate = 1, pos) => g.sound(n, { vol, rate, ...(pos ? { pos } : {}) });
 
 export default {
-  id: 'paketbote', cat: 'strasse', name: { de: 'Wurf frei Haus' }, desc: { de: 'Zwölf Pakete, 150 Sekunden, eine Altstadt. Käthes Kurier klingelt nicht, er wirft. Welche Tour du fährst, ist dir überlassen. Das Huhn hat Vorschläge.' },
+  id: 'paketbote', cat: 'strasse', name: { de: 'Wurf frei Haus' }, desc: { de: 'Zwölf Pakete, 150 Sekunden, eine Altstadt. Käthes Kurier klingelt nicht, er wirft. Schnell hintereinander treffen gibt eine Kette, gelbe Kästen am Weg halten sie am Leben. Das Huhn hat Vorschläge.' },
   how: [{ keys: 'WASD', de: 'Treten, lenken, bremsen' }, { keys: 'Maus / X', de: 'Halten: Zeitlupe, der Bogen wächst. Loslassen: Wurf' }, { keys: 'Shift', de: 'Volle Pulle. Auf Kopfstein hüpft die Ladung' }, { keys: 'Leertaste', de: 'Klingeln, dann springen die Leute' }],
   place: { x: START.x, z: START.z, heading: START.h }, radius: 3, hour: 16.2, weather: 'clear',
   score: { unit: { de: 'Punkte' }, better: 'high', medals: [1550, 2600, 3300] },
@@ -34,6 +34,7 @@ export default {
     // Einbahnschilder an der Neustraße
     const ein = world.roads.edges.filter((e) => e.ow && world.roads.name(e) === 'Neustraße' && e.s === 1).sort((a, b) => a.p[1] - b.p[1]);
     if (ein.length) for (const [e, d, art] of [[ein[0], 5, 0], [ein[ein.length - 1], -4, 1]]) { const q = world.roads.at(e, d > 0 ? d : e.len + d), fx = -sin(q.heading), fz = -cos(q.heading), v = art ? 1 : -1; for (const sd of [1, -1]) { const x = q.x - fz * sd * 2.35, zz = q.z + fx * sd * 2.35; if (!world.collideCircle(x, zz, .1, world.height(x, zz)).hit) baueSchild(bau, new THREE.Matrix4().makeRotationY(atan2(fx * v, fz * v)).setPosition(x, world.height(x, zz), zz), art); } }
+    s.kaesten = kaesten(g, bau);
     g.add(bau.netz()); const tm = new THREE.MeshStandardMaterial({ map: bild.tex, roughness: .7 }), tn = new THREE.Mesh(mergeGeometries(tafel), tm); tn.receiveShadow = true; g.add(tn); s.mats.push(tm);
 
     // --- Leuchtringe, Lichtsäulen, Wurfbogen, Kleinkram ---
@@ -41,6 +42,7 @@ export default {
     const rg = new THREE.RingGeometry(.86, 1, 44); rg.rotateX(-PI / 2); s.ringe = inst(rg, licht({ opacity: .95 }), s.adr.length * 2);
     const sg = new THREE.CylinderGeometry(.82, 1, 1, 28, 1, true); sg.translate(0, .5, 0); { const p = sg.attributes.position, a = new Float32Array(p.count * 4); for (let i = 0; i < p.count; i++) { a[i * 4] = a[i * 4 + 1] = a[i * 4 + 2] = 1; a[i * 4 + 3] = (1 - p.getY(i)) ** 1.5; } sg.setAttribute('color', new THREE.BufferAttribute(a, 4)); } s.saeulen = inst(sg, licht({ opacity: .3, vertexColors: true, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), s.adr.length, 4);
     s.punkte = inst(new THREE.SphereGeometry(1, 10, 8), licht({ opacity: .95, depthTest: false }), 30, 9); const zg = new THREE.RingGeometry(.62, 1, 32); zg.rotateX(-PI / 2); s.fleck = inst(zg, licht({ opacity: .95, depthTest: false }), 2, 9);
+    s.zettel = inst(new THREE.PlaneGeometry(.3, .4), licht({ side: THREE.DoubleSide, opacity: 1, depthWrite: true }), max(1, s.kaesten.length), 3);
     s.flitter = inst(new THREE.PlaneGeometry(1, 1), licht({ side: THREE.DoubleSide, opacity: 1, depthWrite: true }), 220, 2); s.fl = Array.from({ length: 220 }, () => ({ t: 0 })); s.fi = 0;
     const kg = new THREE.CircleGeometry(1, 18); { const p = kg.attributes.position; for (let i = 1; i < p.count; i++) { const k = 1 + sin(i * 2.4) * .16 + sin(i * 5.1) * .1; p.setXY(i, p.getX(i) * k, p.getY(i) * k); } p.setXY(p.count - 1, p.getX(1), p.getY(1)); } s.klecks = inst(kg, licht({ color: '#16329c', opacity: .9, polygonOffset: true, polygonOffsetFactor: -4 }), 130, 1); s.ki = 0;
     eins.castShadow = eins.receiveShadow = true; eins.frustumCulled = false; for (let i = 0; i < MAXP; i++) { eins.setMatrixAt(i, NULL); eins.setColorAt(i, C.setHSL(.085 + (i % 5) * .006, .14, .84 + (i * 7 % 5) * .035)); } s.kisten = g.add(eins);
@@ -58,14 +60,15 @@ export default {
     s.bolle = g.person({ outfit: 'polizei', seed: 66 }); const bx = 276.5, bz = 58.5; s.bolle.object3d.position.set(bx, world.height(bx, bz), bz); s.bolle.object3d.rotation.y = -1.2; s.bolle.play('lean');
     const w = s.wagen = { ...baueWagen(), i: 0, d: 0, warte: 6, v: 0, x: 0, z: 0, h: 0, hup: 0 }; g.add(w.g); s.tex.push(...w.texturen); s.mats.push(...w.mats); w.weg = (world.roads.route(324, -78, 345, 83, 'car') ?? []).slice(1, -1).filter((p, i, a) => !i || hypot(p.x - a[i - 1].x, p.z - a[i - 1].z) > .3); w.g.visible = false;
 
-    Object.assign(s, { zeit: 0, ziel: null, zielen: false, bereit: 0, r: 0, rd: 1, wackel: 0, kette: 0, ketteT: 0, ketteMax: KETTE_MAX, mal: 1, beste: 0, blick: START.h, nick: 0, frei: 0, tempo: 1, fov: 64, dist: 6, belag: 1, tB: 0, tZ: 0, falsch: 0, bussT: 0, kx: 0, kv: 0, spur: 0, exT: 28, gack: 3, letzte: 11, arm: 0, armS: 1, wurfT: 9, fertigT: 0, stat: { treffer: 0, weit: 0, volltreffer: 0, umgefahren: 0, daneben: 0 }, ruck: 0 });
-    s.hud = new Hud(g, s.adr); await s.hud.grundkarte(); s.hud.symbole(); s.altFov = ctx.camera.fov; ctx.player.setVisible(false); s.dichte = [ctx.peds?.faktor ?? 1, ctx.traffic?.density ?? 1]; ctx.peds?.setDensity?.(0); ctx.traffic?.setDensity?.(0);
+    Object.assign(s, { zeit: 0, ziel: null, zielen: false, bereit: 0, r: 0, rd: 1, wackel: 0, kette: 0, ketteT: 0, ketteMax: KETTE_MAX, mal: 1, beste: 0, blick: START.h, nick: 0, frei: 0, tempo: 1, fov: 64, dist: 6, belag: 1, tB: 0, tZ: 0, falsch: 0, bussT: 0, kx: 0, kv: 0, spur: 0, exT: 28, gack: 3, letzte: 11, arm: 0, armS: 1, wurfT: 9, fertigT: 0, stat: { treffer: 0, weit: 0, volltreffer: 0, umgefahren: 0, daneben: 0, kasten: 0 }, ruck: 0, redeT: 0, moebelT: 0, schluss: 0 });
+    s.hud = new Hud(g, s.adr); await s.hud.grundkarte(); s.hud.symbole(); s.altFov = ctx.camera.fov; ctx.player.setVisible(false); s.dichte = [ctx.peds?.faktor ?? 1, ctx.traffic?.density ?? 1]; ctx.peds?.setDensity?.(0); ctx.traffic?.setDensity?.(0); s.raeumen = ctx.peds?.sperre?.({ x: 48, z: -20, r: 460 }); // das Spiel bringt eigene Fußgänger mit, durch die der Stadt führe man hindurch
+   
     ctx.audio.register?.('pb_gack', gackKlang, { ref: 7, max: 60 }); s.lauf = g.loop('rollen_kopf', { vol: 0 }); s.wind = g.loop('fahrtwind', { vol: 0 });
     zeige(g, 0); g.camera((c, dt) => kamera(g, c, g.running ? min(.05, ctx.time.real || dt) : dt || .016)); fracht(g, 0); lichter(g);
   },
 
   start(g) {
-    const s = g.s; g.score(0); g.timer(DAUER, () => ende(g, false)); g.ctx.audio.music('race');
+    const s = g.s; g.score(0); g.timer(DAUER, () => schlusswurf(g)); g.ctx.audio.music('race');
     s.hud.ruf('Zwölf Pakete an Bord', 'Rechts unten ist die Tour. Das nächste Ziel leuchtet schon.', 3200);
     g.listen(g.ctx.canvas, 'mousedown', () => g.running && g.ctx.input.lock());
   },
@@ -74,12 +77,12 @@ export default {
     const s = g.s, { ctx, input: I } = g, echt = min(.05, ctx.time.real || dt); s.zeit = (s.zeit ?? 0) + echt;
     // Zeitlupe: die Welt schläft fast, die Stoppuhr nicht
     const soll = s.zielen ? .27 : s.ruck > 0 ? .4 : 1; s.ruck -= echt; s.tempo += (soll - s.tempo) * zu(s.zielen ? 16 : 11, echt); if (abs(s.tempo - soll) < .01) s.tempo = soll; ctx.time.scale = s.tempo; if (g.left != null) g.left = max(0, g.left - max(0, echt - dt));
-    fahre(g, dt, I); wirf(g, dt, echt, I); fluege(g, dt); hunde(g, dt); leute(g, dt); wagen(g, dt); regeln(g, dt, echt); zeige(g, dt); fracht(g, dt); flitter(s, dt); lichter(g);
+    fahre(g, dt, I); wirf(g, dt, echt, I); fluege(g, dt); hunde(g, dt); moebel(g, dt); leute(g, dt); wagen(g, dt); regeln(g, dt, echt); zeige(g, dt); fracht(g, dt); flitter(s, dt); lichter(g);
   },
 
   stop(g) {
-    const s = g.s, { ctx } = g; ctx.time.scale = 1; ctx.audio.music(null); ctx.player.setVisible(true); if (s.altFov) { ctx.camera.fov = s.altFov; ctx.camera.updateProjectionMatrix(); } if (s.dichte) { ctx.peds?.setDensity?.(s.dichte[0]); ctx.traffic?.setDensity?.(s.dichte[1]); }
-    s.tex?.forEach((t) => t.dispose()); s.mats?.forEach((m) => m.dispose()); for (const m of [s.ringe, s.saeulen, s.punkte, s.fleck, s.flitter, s.klecks, s.kisten]) m?.dispose?.();
+    const s = g.s, { ctx } = g; ctx.time.scale = 1; ctx.audio.music(null); ctx.player.setVisible(true); if (s.altFov) { ctx.camera.fov = s.altFov; ctx.camera.updateProjectionMatrix(); } s.raeumen?.(); if (s.dichte) { ctx.peds?.setDensity?.(s.dichte[0]); ctx.traffic?.setDensity?.(s.dichte[1]); }
+    s.tex?.forEach((t) => t.dispose()); s.mats?.forEach((m) => m.dispose()); for (const m of [s.ringe, s.saeulen, s.punkte, s.fleck, s.flitter, s.klecks, s.kisten, s.zettel]) m?.dispose?.();
   },
 };
 
@@ -130,19 +133,21 @@ const hand = (s, out) => { const r = s.rad, sd = s.armS * .42; return out.set(r.
 function bahn(z, art, d) { const h = art === 'huhn', gr = h ? 5.2 : 11; let T = z?.balkon ? 1.02 + d * .014 : .3 + d * .029; if (h) T *= 1.35; if (art === 'kugel') T = .34 + d * .045; return { T, gr }; }
 /** Grün heißt Treffer. L = Landepunkt, u längs der Wand, n von der Wand weg. Balkon: übers Geländer; Tinte darf die Wand nicht berühren */
 const UEBER = .95;
-function gruen(z, L) { const x = L.x - z.mx, q = L.z - z.mz, u = x * z.tx + q * z.tz, n = x * z.nx + q * z.nz, t = z.art === 'tinte'; if (z.balkon) return n < .46 && n > (t ? -.36 : -.9) && abs(u) < 1.12; return n > (t ? -.42 : -9) && hypot(u, n) < (z.art === 'kugel' ? 1.35 : 1.06); }
+function gruen(z, L) { const x = L.x - z.mx, q = L.z - z.mz, u = x * z.tx + q * z.tz, n = x * z.nx + q * z.nz, t = z.art === 'tinte'; if (z.kasten) return hypot(u, n) < .8; if (z.balkon) return n < .46 && n > (t ? -.36 : -.9) && abs(u) < 1.12; return n > (t ? -.42 : -9) && hypot(u, n) < (z.art === 'kugel' ? 1.35 : 1.06); }
 function wirf(g, dt, echt, I) {
   const s = g.s, r = s.rad, { world } = g, sicht = s.blick; s.wurfT += echt; s.bereit -= echt; if (s.fertigT) { s.zielen = false; s.arm = 0; s.ziel = null; return; }
   hand(s, O);
-  if (!s.zielen && (s.tZ -= echt) <= 0) { s.tZ = .1; let best = null, m = 1e9; for (const z of s.adr) { if (z.fertig || z.lose || z.unterwegs) continue; const dx = z.mx - O.x, dz = z.mz - O.z, d = hypot(dx, dz), w = abs(dreh(atan2(-dx, -dz) - sicht)); if (d > (z.art === 'kugel' ? 15 : WEIT + 3) || w > 2.2) continue; const q = d + w * 7 - (z === s.ziel ? 3 : 0); if (q < m && freieBahn(g, z)) { m = q; best = z; } } if (best !== s.ziel && best) ton(g, 'hover', .3); s.ziel = best; }
+  if (!s.zielen && (s.tZ -= echt) <= 0) { s.tZ = .1; let best = null, m = 1e9; for (const z of s.adr) { if (z.fertig || z.lose || z.unterwegs) continue; const dx = z.mx - O.x, dz = z.mz - O.z, d = hypot(dx, dz), nah = d < 5.5 && !z.balkon, w = nah ? 0 : abs(dreh(atan2(-dx, -dz) - sicht)); if (d > (z.art === 'kugel' ? 15 : WEIT + 3) || w > 2.2) continue; const q = d + w * 7 - (z === s.ziel ? 3 : 0); if (q < m && (nah || freieBahn(g, z))) { m = q; best = z; } }
+    m = min(m - 9, 24); for (const z of s.kaesten) { if (z.fertig || z.wartT > s.zeit) continue; const dx = z.mx - O.x, dz = z.mz - O.z, d = hypot(dx, dz), w = abs(dreh(atan2(-dx, -dz) - sicht)); if (d > 14 || w > 1.5) continue; const q = d + w * 5 - (z === s.ziel ? 2 : 0); if (q < m && freieBahn(g, z)) { m = q; best = z; } }
+    if (best !== s.ziel && best) ton(g, 'hover', .3); s.ziel = best; }
   const z = s.ziel; if (z) z.weit = hypot(z.mx - O.x, z.mz - O.z);
-  if (I.pressed('fire') && s.bereit <= 0) { s.zielen = true; s.r = 3; s.rd = 1; s.rmax = z ? max(z.weit + 5, 11) : 17; s.versatz = 0; s.zone = false; ton(g, 'whoosh', .35, .55); if (z) { const q = dreh(atan2(-(z.mx - r.x), -(z.mz - r.z)) - r.h); s.armS = q > .1 ? -1 : 1; } }
+  if (I.pressed('fire') && s.bereit <= 0) { s.zielen = true; s.rmin = z && z.weit < 5 ? min(.6, z.weit * .4) : 3; s.r = s.rmin; s.rd = 1; s.rmax = z ? max(z.weit + 5, 11) : 17; s.versatz = 0; s.zone = false; ton(g, 'whoosh', .35, .55); if (z) { const q = dreh(atan2(-(z.mx - r.x), -(z.mz - r.z)) - r.h); s.armS = q > .1 ? -1 : 1; } }
   if (s.zielen && I.pressed('aim')) { s.zielen = false; s.bereit = .15; }
   s.arm += ((s.zielen ? 1 : 0) - s.arm) * zu(15, echt);
   if (!s.zielen) return;
   // Reichweite wächst, bleibt im Ziel kurz kleben und kommt zurück
   s.versatz = klemm((s.versatz - I.look.x * .0016 * g.ctx.settings.sens) * exp(-1.1 * echt), -.6, .6); const vorher = s.zone, d = z?.weit ?? 0;
-  s.r += s.rd * (z ? 15.5 : 13) * (z && abs(s.r - d) < 1.5 ? .36 : 1) * echt; if (s.r > s.rmax) { s.r = s.rmax; s.rd = -1; } else if (s.r < 3) { s.r = 3; s.rd = 1; }
+  s.r += s.rd * (z ? 15.5 : 13) * (z && abs(s.r - d) < 1.5 ? .36 : 1) * echt; if (s.r > s.rmax) { s.r = s.rmax; s.rd = -1; } else if (s.r < s.rmin) { s.r = s.rmin; s.rd = 1; }
   const zitter = s.belag * max(0, abs(r.v) - 5) / 8 * .028, ab = s.versatz + (sin(s.zeit * 23) + sin(s.zeit * 14.3)) * zitter, w = (z ? atan2(-(z.mx - O.x), -(z.mz - O.z)) : sicht) + ab, L = V.set(O.x - sin(w) * s.r, 0, O.z - cos(w) * s.r); L.y = z ? z.my + (z.balkon ? UEBER : .12) : world.ground(L.x, L.z, r.y + 2).y + .1;
   s.zone = !!z && gruen(z, L); if (s.zone && !vorher) ton(g, 'hover', .9, 1.6);
   const art = z?.art ?? 'prospekt', { T, gr } = bahn(z, art, s.r), vx = (L.x - O.x) / T, vz = (L.z - O.z) / T, vy = (L.y - O.y) / T + gr * T / 2; s.wurf = { x: O.x, y: O.y, z: O.z, vx, vy, vz, gr, T, art };
@@ -153,7 +158,7 @@ function wirf(g, dt, echt, I) {
 }
 function freieBahn(g, z) { const x = z.mx + z.nx * .4, y = z.balkon ? z.my + 1 : z.my + 1.2, zz = z.mz + z.nz * .4; D.set(x - O.x, y - O.y, zz - O.z); const l = D.length(); D.multiplyScalar(1 / l); return !g.world.raycast(O, D, l - .3, { noTerrain: true }); }
 function los(g, z) {
-  const s = g.s, w = s.wurf; s.zielen = false; s.bereit = .28; s.wurfT = 0; let p; if (z) { p = z.paket; z.unterwegs = true; z.versuch++; s.ziel = null; } else { p = { i: s.naechst++ % (MAXP - 12) + 12, art: 'prospekt', gr: [.3, .03, .22], ry: 0 }; s.pakete.push(p); }
+  const s = g.s, w = s.wurf; s.zielen = false; s.bereit = .28; s.wurfT = 0; let p; if (z && !z.kasten) { p = z.paket; z.unterwegs = true; z.versuch++; s.ziel = null; } else { p = { i: s.naechst++ % (MAXP - 12) + 12, art: 'prospekt', gr: [.3, .03, .22], ry: 0 }; s.pakete.push(p); if (z) { p.kasten = z; z.wartT = s.zeit + 1.1; s.ziel = null; } }
   raus(g, p); p.von = { x: w.x, z: w.z }; p.T = w.T; p.v0 = abs(s.rad.v); p.dreh = [zuf(-7, 7), zuf(-4, 4), zuf(-7, 7)]; if (p.art === 'kugel') p.dreh = [-8, 0, 0]; p.lx = p.lz = 0; p.getroffen = null;
   const R = p.art === 'kugel' ? .17 : p.art === 'huhn' ? .2 : p.art === 'prospekt' ? .06 : .14; p.b = g.ball({ x: w.x, y: w.y, z: w.z, vx: w.vx, vy: w.vy, vz: w.vz, g: w.gr, r: R, bounce: p.art === 'kugel' ? .16 : .3, friction: .7, roll: p.art === 'kugel' ? .3 : 3, drag: 0 }); p.b.extra = (b) => pruefe(g, p, b);
   ton(g, 'whoosh', .8, p.art === 'kugel' ? .6 : 1.1); if (p.art === 'huhn') { gack(g, p.b, 1.2); ton(g, 'flap', .8); s.hud.pop(p.b, 'Gaaack!', ''); } for (const h of s.hunde) if (h.art === 'jagt' && hypot(h.x - s.rad.x, h.z - s.rad.z) < 16) { h.art = 'holt'; h.t = 0; h.beute = p; }
@@ -162,7 +167,7 @@ function los(g, z) {
 function prall(b, nx, nz, art) { const k = b.vx * nx + b.vz * nz; if (k < 0) { b.vx -= 1.3 * k * nx; b.vz -= 1.3 * k * nz; } b.hits++; b.last = art; }
 /** im Flug, je Teilschritt: Geländer, Zielzone, Hunde, Leute. true = Aufprall */
 function pruefe(g, p, b) {
-  const s = g.s, z = p.z; if (p.ort !== 'luft') return false;
+  const s = g.s, z = p.z, ka = p.kasten; if (p.ort !== 'luft') return false; if (ka && !ka.fertig && hypot(b.x - ka.mx, b.z - ka.mz) < .62 && abs(b.y - ka.my) < .55) { kastenVoll(g, p); return false; }
   if (z) {
     const ax = b.x - z.x, az = b.z - z.z, u = ax * z.tx + az * z.tz, q = ax * z.nx + az * z.nz;
     if (z.balkon) {
@@ -200,9 +205,37 @@ function daneben(g, p) {
   const s = g.s, { z, b } = p, d = hypot(b.x - z.mx, b.z - z.mz), unten = !z.balkon || b.y > z.my - 1; p.nach = 0;
   if (p.art === 'huhn') { p.ort = 'heim'; p.nachHaus = d < 9; p.t = 0; p.b.x0 = b.x; if (p.nachHaus) s.hud.pop(b, 'Läuft selbst hin', 'gut'); else s.hud.pop(b, 'Kommt zurück!', 'schlecht'); return; }
   if (d < 2.7 && unten) return zustellen(g, p, { halb: true, text: 'Fast! Wird reingeholt' });
-  s.stat.daneben++; s.ketteT = max(0, s.ketteT - 5); ton(g, 'fail', .45, 1.2); z.unterwegs = false; const alt = { ...p, ort: 'liegt', t: 0, z: null, i: s.naechst++ % (MAXP - 12) + 12 }; if (p.art === 'kugel') { z.art = p.art = 'paket'; z.ware = WARE.kugelErsatz; s.hud.symbole(); s.hud.ruf('Kugel ist weg.', 'Kunde kriegt einen Tischtennisball. Merkt der nie.', 2300); s.liegtKugel = alt; } else s.hud.ruf(...aus(SPRUECHE.daneben), 2000); s.pakete.push(alt); alt.b.extra = null; p.ort = 'kiste'; p.b = null; p.rx = p.rz = 0; z.person?.play('wave', { once: true, hand: 'right' });
+  s.stat.daneben++; s.ketteT = max(0, s.ketteT - 5); if (s.schluss) s.fertigT = min(s.fertigT, 1.1); ton(g, 'fail', .45, 1.2); z.unterwegs = false; const alt = { ...p, ort: 'liegt', t: 0, z: null, i: s.naechst++ % (MAXP - 12) + 12 }; if (p.art === 'kugel') { z.art = p.art = 'paket'; z.ware = WARE.kugelErsatz; s.hud.symbole(); s.hud.ruf('Kugel ist weg.', 'Kunde kriegt einen Tischtennisball. Merkt der nie.', 2300); s.liegtKugel = alt; } else s.hud.ruf(...aus(SPRUECHE.daneben), 2000); s.pakete.push(alt); alt.b.extra = null; p.ort = 'kiste'; p.b = null; p.rx = p.rz = 0; z.person?.play('wave', { once: true, hand: 'right' });
 }
 function huhnHeim(g, p, dt) { const s = g.s, r = s.rad, b = p.b, z = p.z, tx = p.nachHaus ? z.mx : r.x - sin(r.h) * .5, ty = p.nachHaus ? z.my + .1 : r.y + 1.1, tz = p.nachHaus ? z.mz : r.z - cos(r.h) * .5, dx = tx - b.x, dy = ty - b.y, dz = tz - b.z, d = hypot(dx, dy, dz), v = (p.nachHaus ? 4.5 : 9 + abs(r.v)) * dt; b.vx = dx; b.vz = dz; if (random() < dt * 9) feder(s, b.x, b.y, b.z); if (d < max(.35, v)) { if (p.nachHaus) zustellen(g, p, { halb: true, text: 'Huhn hat sich selbst zugestellt' }); else { p.ort = 'kiste'; p.b = null; z.unterwegs = false; gack(g, r, 1); s.stat.daneben++; } return; } b.x += dx / d * v; b.y += dy / d * v + sin(p.t * 16) * .02; b.z += dz / d * v; }
+
+// ---------------------------------------------------------------- Gelbe Kästen, Schlusswurf, Straßencafés
+/** Briefkästen zwischen den Adressen: an echte Hauswände der Tourstraßen, weit genug von Türen und Möbeln */
+function kaesten(g, bau) {
+  const s = g.s, { world, ctx } = g, namen = new Set([...s.adr.map((z) => z.strasse), 'Kirchplatz', 'Elbstraße', 'Schloßstraße']), L = []; let k = 0;
+  for (const e of world.roads.edges) { if (L.length >= KASTEN.anzahl) break; if (e.c > 6 || e.len < 10 || e.p[0] < -250 || e.p[0] > 342 || e.p[1] < -125 || e.p[1] > 105 || !namen.has(world.roads.name(e))) continue;
+    for (let d = 5; d < e.len - 3; d += 7) { const q = world.roads.at(e, d); k++; for (const sd of k % 2 ? [1, -1] : [-1, 1]) {
+      if (L.some((o) => hypot(o.x - q.x, o.z - q.z) < 27) || s.adr.some((o) => hypot(o.x - q.x, o.z - q.z) < 15)) break; const dx = cos(q.heading) * sd, dz = -sin(q.heading) * sd, y = world.height(q.x, q.z); O.set(q.x, y + 1.3, q.z); D.set(dx, 0, dz); const h = world.raycast(O, D, 9, { noTerrain: true }); if (!h || h.dist < 2.6 || h.kind !== 'building') continue;
+      const c = world.collideCircle(h.x - dx * .15, h.z - dz * .15, .4, y); if (!c.hit || -(c.nx * dx + c.nz * dz) < .93) continue; const nx = c.nx, nz = c.nz, y0 = world.height(h.x + nx * .5, h.z + nz * .5); if (world.collideCircle(h.x + nx * .75, h.z + nz * .75, .5, y0).hit) continue; let voll = false; ctx.furniture?.nahe?.(h.x + nx * .6, h.z + nz * .6, 1.3, () => { voll = true; }); if (voll) continue;
+      const ry = atan2(nx, nz); baueKasten(bau, new THREE.Matrix4().makeRotationY(ry).setPosition(h.x, y0, h.z), L.length); L.push({ kasten: true, i: 100 + L.length, art: 'prospekt', kurz: 'Gelber Kasten', ware: 'Werbeprospekt', x: h.x, z: h.z, nx, nz, tx: nz, tz: -nx, ry, y0, my: y0 + 1.32, mx: h.x + nx * .2, mz: h.z + nz * .2, versuch: 0, fertig: false, wartT: 0 }); break; } } }
+  return L;
+}
+function kastenVoll(g, p) {
+  const s = g.s, z = p.kasten, P = { x: z.mx, y: z.my - .6, z: z.mz }; z.fertig = true; p.kasten = null; p.ort = 'liegt'; p.t = 99; s.stat.kasten++; punkte(g, KASTEN.punkte * s.mal, P, null, 'gross'); ton(g, 'paper', .9, 1.2); ton(g, 'coin', .6, 1.25); s.ruck = max(s.ruck, .08);
+  if (s.kette) { s.ketteT = min(s.ketteMax, s.ketteT + KASTEN.kette); s.hud.puls(); } s.hud.pop(P, s.kette ? 'Kette hält!' : aus(KASTEN.sprueche), 'gut', 1); for (let i = 0; i < 16; i++) teil(s, z.mx, z.my + .2, z.mz, zuf(-1.6, 1.6) + z.nx * 1.2, zuf(1, 4), zuf(-1.6, 1.6) + z.nz * 1.2, aus(['#fff6e2', '#ffd34d', '#ffffff']), zuf(.07, .13), zuf(.7, 1.3), 5, 2);
+  if (s.stat.kasten === 1) s.hud.ruf('Prospekt zugestellt', 'Auf dem Kasten stand „Keine Werbung“. Die Kette freut’s.', 2300);
+}
+/** Die Uhr ist aus. Was noch fliegt (oder gerade in der Hand liegt), darf landen und zählt doppelt */
+function schlusswurf(g) {
+  const s = g.s; if (s.zielen && s.ziel && !s.ziel.kasten && s.wurf) los(g, s.ziel); s.zielen = false; if (!s.pakete.some((p) => p.ort === 'luft' && p.z)) return ende(g, false);
+  s.schluss = 1; s.fertigT = 3.4; s.hud.ruf('Schlusswurf …', 'Die Uhr ist aus. Das Paket nicht.', 1900); s.ruck = 1.1; ton(g, 'churchbell', .6, 1.2);
+}
+/** Stühle, Tische und Schirme der Cafés fliegen, wenn man hindurchfährt. Der Schirm hinge sonst quer vor der Kamera */
+function moebel(g, dt) {
+  const s = g.s, r = s.rad, F = g.ctx.furniture; if ((s.moebelT -= dt) > 0 || !F?.knock || abs(r.v) < 1.5) return; s.moebelT = .06; const fx = -sin(r.h), fz = -cos(r.h), vx = fx * r.v * .85, vz = fz * r.v * .85; let n = 0; for (const o of [1.1, .1]) n += F.knock(r.x + fx * o, r.z + fz * o, .5, vx, vz) ?? 0;
+  const weg = [], K = g.ctx.camera.position, kx = K.x - r.x, kz = K.z - r.z, kl = kx * kx + kz * kz || 1; /* auch, was zwischen Kamera und Rad hinge */ F.nahe?.(r.x + kx / 2, r.z + kz / 2, 5.5, (x, z, R, y, h) => { if (h < 1.9) return; const t = klemm(((x - r.x) * kx + (z - r.z) * kz) / kl, 0, 1); if (hypot(x - r.x - kx * t, z - r.z - kz * t) < 1.75) weg.push([x, z]); }); for (const [x, z] of weg) n += F.knock(x, z, .05, vx * .7, vz * .7) ?? 0;
+  if (!n) return; r.v *= 1 - min(.3, n * .07); s.wackel += .03 * n; s.beben = max(s.beben ?? 0, .16); if ((s.cafeT ?? -9) < s.zeit) { s.cafeT = s.zeit + 7; s.hud.pop({ x: r.x, y: r.y + 1.6, z: r.z }, aus(SPRUECHE.cafe), 'schlecht'); }
+}
 
 // ---------------------------------------------------------------- Punkte
 function punkte(g, n, pos, text, cls = 'gut') { const s = g.s; n = max(round(n / 5) * 5, -(g.points ?? 0)); g.score(n); s.hud.pop({ x: pos.x, y: (pos.y ?? 0) + 2, z: pos.z }, text ?? (n > 0 ? '+' : '') + n, cls); return n; }
@@ -211,11 +244,12 @@ function zustellen(g, p, o) {
   s.kette = s.ketteT > 0 ? s.kette + 1 : 1; s.beste = max(s.beste, s.kette); s.ketteT = s.ketteMax = max(10, KETTE_MAX - (s.kette - 1) * .35); s.mal = min(3, 1 + (s.kette - 1) * .25); s.stat.treffer++; s.hud.puls();
   let n = (z.balkon ? 150 : 100) + (z.sonder && z.art === z.sonder ? 100 : 0), teile = []; const P = { x: z.mx, y: z.my + .4, z: z.mz };
   if (o.halb) n *= .5; if (o.voll) { n += 50; teile.push('Volltreffer'); s.stat.volltreffer++; } if (o.bande) { n += 25; teile.push('Über Bande'); } const w = o.weit ?? 0; if (w > 9) { n += min(100, (w - 9) * 6); if (w > 14) teile.push(`${round(w)}-Meter-Wurf`); s.stat.weit = max(s.stat.weit, w); } if (p.v0 > 10.4) { n += 25; teile.push('Vollgas'); } if (z.versuch > 1) n *= .7; if (z.express) { n *= 2; teile.unshift('Express ×2'); s.hud.ruf('Express geschafft!', 'Doppelte Punkte. Käthe ist kurz stolz.', 2000); }
+  if (s.schluss) { n *= 2; teile.unshift('Schlusswurf ×2'); s.fertigT = 1.7; s.hud.ruf('Drin!', 'Mit dem Gong. Käthe hat’s genau gesehen.', 1700); }
   n = punkte(g, n * s.mal, P, null, 'gross'); if (o.text) teile.unshift(o.text); teile.slice(0, 3).forEach((t, i) => setTimeout(() => g.running && s.hud.pop(P, t, 'gut', i + 1), 130 + i * 170)); z.express = 0;
   ton(g, 'coin', .9, .9 + min(10, s.kette) * .07); ton(g, 'success', .55, 1 + s.kette * .02); s.ruck = .13; s.beben = max(s.beben ?? 0, .12); for (let i = 0; i < (o.voll ? 60 : 34); i++) teil(s, P.x, P.y, P.z, zuf(-2.4, 2.4) + z.nx * 1.4, zuf(2, 6), zuf(-2.4, 2.4) + z.nz * 1.4, aus(['#f2b632', '#c23a2c', '#1c8f86', '#fff3d6', '#5b8fd8']), zuf(.05, .1), zuf(.9, 1.7));
   z.person?.play(aus(['cheer', 'clap', 'wave']), {}); danke(g, z); z.person?.face?.('froh', 4); s.hud.besonders();
   if (p.art === 'huhn') setTimeout(() => g.running && s.hud.pop(P, 'Gack. (Danke.)', '', 4), 900);
-  if (s.adr.every((q) => q.fertig)) { s.fertigT = 1.6; const rest = floor(g.left ?? 0); s.hud.ruf('Feierabend!', `Alle zwölf zugestellt. ${rest} Sekunden übrig, das macht +${rest * 20}.`, 4000); g.score(rest * 20); ton(g, 'cheer', .8); }
+  if (s.adr.every((q) => q.fertig) && !s.schluss) { s.fertigT = 1.6; const rest = floor(g.left ?? 0); s.hud.ruf('Feierabend!', `Alle zwölf zugestellt. ${rest} Sekunden übrig, das macht +${rest * 20}.`, 4000); g.score(rest * 20); ton(g, 'cheer', .8); }
 }
 /** Dank der Kundschaft als Blase im Bild (eine 3D-Blase steckt so nah an der Hauswand halb im Mauerwerk) */
 function danke(g, z) { const p = z.person?.object3d.position, t = aus(z.dank); if (!p) return; const o = { x: p.x, y: p.y + 2.05, z: p.z }; setTimeout(() => { if (!g.running) return; g.s.hud.sag(o, t); z.person.speak?.(1.8); g.ctx.audio.voice?.(z.wer, t, { pos: o, max: 1.8, vol: .8 }); }, 950); } // erst die Punkte, dann der Dank
@@ -273,7 +307,7 @@ function leute(g, dt) {
     if (d > 85 || vor < -26) { stelle(g, l); continue; }
     if (l.art === 'geh') {
       l.x -= sin(l.h) * l.v * dt; l.z -= cos(l.h) * l.v * dt; if (l.t > l.ow) { l.t = 0; l.h += l.quer ? PI : zuf(-.3, .3); } const c = world.collideCircle(l.x, l.z, .4, l.y); if (c.hit) { l.x = c.x; l.z = c.z; l.h = atan2(-c.nx, -c.nz) + zuf(-.8, .8); l.t = 0; }
-      const kommt = vor > 0 && vor < (s.klingel > 0 ? 17 : 3 + abs(r.v) * .42) && abs(seit) < (s.klingel > 0 ? 2.6 : 1.15) && r.v > 2.5; if (kommt) { l.art = 'spring'; l.t = 0; const w = seit >= 0 ? 1 : -1, k = s.klingel > 0 ? 4.6 : 3.7; l.vx = cos(r.h) * w * k; l.vz = -sin(r.h) * w * k; l.p.play('jump', { once: true }); if (random() < .75) l.p.say(aus(s.klingel > 0 ? SPRUECHE.klingel : l.luther ? SPRUECHE.luther.slice(1) : SPRUECHE.weg), 1.8); }
+      const kommt = vor > 0 && vor < (s.klingel > 0 ? 17 : 3 + abs(r.v) * .42) && abs(seit) < (s.klingel > 0 ? 2.6 : 1.15) && r.v > 2.5; if (kommt) { l.art = 'spring'; l.t = 0; const w = seit >= 0 ? 1 : -1, k = s.klingel > 0 ? 4.6 : 3.7; l.vx = cos(r.h) * w * k; l.vz = -sin(r.h) * w * k; l.p.play('jump', { once: true }); if (random() < .75 && s.redeT < s.zeit) { s.redeT = s.zeit + .9; l.p.say(aus(s.klingel > 0 ? SPRUECHE.klingel : l.luther ? SPRUECHE.luther.slice(1) : SPRUECHE.weg), 1.8); } }
     } else if (l.art === 'spring') { const c = world.collideCircle(l.x + l.vx * dt, l.z + l.vz * dt, .35, l.y); l.x = c.x; l.z = c.z; l.h += dreh(atan2(dx, dz) - l.h) * zu(9, dt); if (l.t > .55) { l.art = 'guck'; l.t = 0; l.p.play('idle'); l.p.setSpeed(0); } } else if (l.art === 'guck') { l.h += dreh(atan2(dx, dz) - l.h) * zu(6, dt); if (l.t > 1.6) { l.art = 'geh'; l.t = 0; l.p.setSpeed(l.v); } } else if (l.art === 'lieg') { l.x += l.vx * dt; l.z += l.vz * dt; l.vx *= exp(-5 * dt); l.vz *= exp(-5 * dt); if (l.t > 2.6) { l.art = 'guck'; l.t = 0; l.p.play('idle'); l.p.setSpeed(0); } }
     // Kontakt und Haarscharf
     if (l.art !== 'lieg') { const sg = klemm(vor, -.9, 1.3), ab = hypot(dx - fx * sg, dz - fz * sg); if (ab < .62 && abs(r.v) > 1.5 && !s.fertigT) { umwerfen(g, l, fx * r.v * .5 + (seit > 0 ? 1 : -1) * cos(r.h), fz * r.v * .5 - (seit > 0 ? 1 : -1) * sin(r.h)); r.v *= .5; s.wackel += .24; s.stat.umgefahren++; s.beben = .3; ton(g, 'hit', .8); punkte(g, -25, l, '−25 Entschuldigung', 'schlecht'); s.ketteT -= 2; } else if (ab < l.nah) l.nah = ab; if (vor < -1.2 && l.nah < 1.5 && !l.gez) { l.gez = true; if (r.v > 7) { punkte(g, 10, l, 'Haarscharf +10'); if (s.kette) s.ketteT = min(s.ketteMax, s.ketteT + 1.2); ton(g, 'whoosh', .4, 1.5); } } if (d > 12) { l.gez = false; l.nah = 9; } }
@@ -317,7 +351,8 @@ function handOrt(s, out) { const h = s.fahrer.hand?.(s.armS > 0 ? 'right' : 'lef
 function inHand(s, o) { handOrt(s, o.position); o.rotation.set(0, s.rad.h, 0); }
 function lichter(g) {
   const s = g.s, t = s.zeit ?? 0; for (const z of s.adr) { const i = z.i, an = z === s.ziel, aus2 = z.fertig || z.lose; if (aus2) { s.ringe.setMatrixAt(i, NULL); s.ringe.setMatrixAt(i + s.adr.length, NULL); s.saeulen.setMatrixAt(i, NULL); continue; } const R = z.balkon ? .62 : 1.12, p = (t * .8 + i * .3) % 1, d = hypot(z.mx - s.rad.x, z.mz - s.rad.z), nah = klemm(d / 45, .35, 1); C.set(an ? s.zone && s.zielen ? '#6dff5a' : '#fff0c4' : z.express ? '#ffc21a' : z.sonder && z.art === z.sonder ? { huhn: '#ff7d5a', kugel: '#b58aff', tinte: '#5e92ff' }[z.art] : '#ffd34d'); const k = R * (an ? 1 + sin(t * 9) * .06 : 1); s.ringe.setMatrixAt(i, M.makeScale(k, 1, k).setPosition(z.mx, z.my + .05, z.mz)); s.ringe.setColorAt(i, C); const q = R * (.2 + p * .9); s.ringe.setMatrixAt(i + s.adr.length, M.makeScale(q, 1, q).setPosition(z.mx, z.my + .045, z.mz)); s.ringe.setColorAt(i + s.adr.length, C); const h = (z.balkon ? 6 : 9) * nah * (1 + sin(t * 2 + i) * .05); s.saeulen.setMatrixAt(i, M.makeScale(R * .95, h, R * .95).setPosition(z.mx, z.my + .05, z.mz)); s.saeulen.setColorAt(i, C); }
-  for (const m of [s.ringe, s.saeulen]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } s.punkte.visible = s.fleck.visible = !!s.zielen; if (s.zielen) for (const m of [s.punkte, s.fleck]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+  s.kaesten.forEach((z, i) => { const d = hypot(z.mx - s.rad.x, z.mz - s.rad.z); if (z.fertig || d > 90) { s.zettel.setMatrixAt(i, NULL); return; } const an = z === s.ziel, k = (an ? 1.45 : 1) * klemm(d / 16, 1, 2.6), y = z.my + .42 + .14 * k + sin(t * 3.4 + i) * .07; Q.setFromAxisAngle(Y, atan2(s.rad.x - z.mx, s.rad.z - z.mz) + sin(t * 2.2 + i) * .5); s.zettel.setMatrixAt(i, M.compose(V.set(z.mx + z.nx * .1, y, z.mz + z.nz * .1), Q, S.set(k, k, k))); s.zettel.setColorAt(i, C.set(an ? s.zone && s.zielen ? '#6dff5a' : '#ffffff' : '#ffe07a')); });
+  for (const m of [s.ringe, s.saeulen, s.zettel]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } s.punkte.visible = s.fleck.visible = !!s.zielen; if (s.zielen) for (const m of [s.punkte, s.fleck]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
 }
 function teil(s, x, y, z, vx, vy, vz, farbe, gr, T, g = 9, wid = 1.2) { const i = s.fi = (s.fi + 1) % s.fl.length; Object.assign(s.fl[i], { x, y, z, vx, vy, vz, gr, t: T, T, g, wid, a: random() * 6, b: random() * 6, w: zuf(-9, 9), boden: y - 4 }); s.flitter.setColorAt(i, C.set(farbe)); s.flitter.instanceColor.needsUpdate = true; }
 const staub = (s, x, y, z, n, f) => { for (let i = 0; i < n; i++) teil(s, x, y, z, zuf(-1.6, 1.6), zuf(.4, 2), zuf(-1.6, 1.6), f, zuf(.05, .13), zuf(.3, .6), 3, 3); }, feder = (s, x, y, z) => teil(s, x, y, z, zuf(-1, 1), zuf(-.2, 1), zuf(-1, 1), '#f7efdf', .09, 1.6, 1.2, 2.4);

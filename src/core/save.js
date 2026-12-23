@@ -1,10 +1,35 @@
 // Spielstand in localStorage unter "elbside.<schlüssel>". Funktioniert auch, wenn nichts gespeichert werden darf.
-const mem = new Map();
+//   get(k, voreinstellung)  Kaputtes oder Unpassendes (null, Liste statt Objekt, Text statt Zahl) zählt als nicht vorhanden; das Original liegt danach unter "elbside.kaputt.<k>".
+//   set(k, wert) -> true, wenn es wirklich auf der Platte liegt. Ist der Speicher voll, weichen zuerst die ältesten Fotos. Hilft das nicht: Ereignis 'save:voll' {key} (einmal je Sitzung).
+//   STAND = Fassung des Spielstands. Ändert sich der Aufbau, STAND erhöhen und in UMZUG[alte Fassung] = (save) => {…} umbauen.
+export const STAND = 1, UMZUG = {};
+const mem = new Map(), VOR = 'elbside.', BILDER = 'fotos', BLEIBT = new Set(['settings', 'home.lang', 'stand.version']);
+const art = (v) => v === null ? 'null' : Array.isArray(v) ? 'liste' : typeof v === 'number' && !Number.isFinite(v) ? 'keine Zahl' : typeof v;
 export class Save {
-  constructor(bus) { this.bus = bus; }
-  get(key, def) { if (mem.has(key)) return mem.get(key); try { const s = localStorage.getItem('elbside.' + key); if (s != null) { const v = JSON.parse(s); mem.set(key, v); return v; } } catch { /* leer */ } return def; }
-  set(key, val) { mem.set(key, val); try { localStorage.setItem('elbside.' + key, JSON.stringify(val)); } catch { /* voll oder gesperrt */ } this.bus?.emit('save:' + key, val); }
-  reset() { mem.clear(); try { for (const k of Object.keys(localStorage)) if (k.startsWith('elbside.') && k !== 'elbside.settings' && k !== 'elbside.home.lang') localStorage.removeItem(k); } catch { /* egal */ } this.bus?.emit('save:reset'); }
+  constructor(bus) {
+    this.bus = bus; this.voll = false; let v = 0; try { v = +localStorage.getItem(VOR + 'stand.version') || 0; } catch { return; } // ohne Speicher gibt es nichts umzuziehen
+    if (v < STAND) { for (let i = v; i < STAND; i++) try { UMZUG[i]?.(this); } catch (e) { console.error('[spielstand] Umzug von Fassung', i, e); } this.set('stand.version', STAND); }
+  }
+  get(key, def) {
+    if (mem.has(key)) return this.#pass(key, mem.get(key), def); let s = null; try { s = localStorage.getItem(VOR + key); } catch { /* gesperrt */ } if (s == null) return def;
+    let v; try { v = JSON.parse(s); } catch { this.#kaputt(key, s); return def; } const w = this.#pass(key, v, def, s); if (w !== def || w === v) mem.set(key, w); return w;
+  }
+  /** passt der Wert zur Voreinstellung? Sonst gilt sie. */
+  #pass(key, v, def, roh) {
+    if (def == null || art(v) === art(def)) return v; const zahl = (w) => typeof w === 'boolean' || typeof w === 'number' && Number.isFinite(w); if (zahl(v) && zahl(def)) return v;
+    if (typeof def === 'number' && typeof v === 'string' && v.trim() && Number.isFinite(+v)) return +v; if (roh != null && v !== null) this.#kaputt(key, roh); return def;
+  }
+  #kaputt(key, s) { console.warn(`[spielstand] ${key} ist unlesbar und wird neu angelegt`); try { localStorage.setItem(VOR + 'kaputt.' + key, s); localStorage.removeItem(VOR + key); } catch { /* voll: dann ohne Sicherung */ } }
+  #schreib(key, val) { try { localStorage.setItem(VOR + key, JSON.stringify(val)); return 'ok'; } catch (e) { return e?.name === 'QuotaExceededError' || e?.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e?.code === 22 ? 'voll' : 'gesperrt'; } }
+  set(key, val) {
+    mem.set(key, val); let r = this.#schreib(key, val);
+    if (r === 'voll') { // Fortschritt geht vor Bildern: die älteren Fotos weichen, bis es passt
+      const bilder = this.get(BILDER, []); let n = bilder.length; while (r === 'voll' && n > 0) { n = n >> 1; if (this.#schreib(BILDER, bilder.slice(0, n)) === 'gesperrt') break; if (key === BILDER) { r = 'ok'; break; } r = this.#schreib(key, val); }
+      if (r === 'voll' && !this.voll) { this.voll = true; this.bus?.emit('save:voll', { key }); }
+    }
+    this.bus?.emit('save:' + key, val); return r === 'ok';
+  }
+  reset() { for (const k of [...mem.keys()]) if (!BLEIBT.has(k)) mem.delete(k); try { for (const k of Object.keys(localStorage)) if (k.startsWith(VOR) && !BLEIBT.has(k.slice(VOR.length))) localStorage.removeItem(k); } catch { /* egal */ } this.bus?.emit('save:reset'); }
   get money() { return this.get('money', 50); }
-  addMoney(n, why) { this.set('money', Math.max(0, Math.round((this.money + n) * 100) / 100)); this.bus?.emit('money', { delta: n, total: this.money, why }); }
+  addMoney(n, why) { n = Number(n); if (!Number.isFinite(n)) { console.error('[spielstand] Betrag ist keine Zahl:', why); return; } this.set('money', Math.max(0, Math.round((this.money + n) * 100) / 100)); this.bus?.emit('money', { delta: n, total: this.money, why }); }
 }

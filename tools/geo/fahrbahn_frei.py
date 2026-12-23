@@ -93,9 +93,10 @@ def gleiskreuzungen(R, RL, klassen=6):
     return aus
 
 
-def gelaende(R, G, RL, roh, orte, info=print):
+def gelaende(R, G, RL, roh, orte, info=print, soll=()):
     """2. und 3. Gelände unter den Fahrbahnen rund um die Orte [(x, z, Radius)] neu ausgleichen. Ziel ist je Straße ein glatter Längsschnitt aus dem DGM1,
-    der an Decks, Bahnübergängen und am Rand des Flickens festliegt; quer ist die Fahrbahn eben. Alles daneben bleibt so nah wie möglich am alten Gelände."""
+    der an Decks, Bahnübergängen und am Rand des Flickens festliegt; quer ist die Fahrbahn eben. Alles daneben bleibt so nah wie möglich am alten Gelände.
+    soll: [(x, z, y)] Mindesthöhen der Fahrbahn, z. B. über einem Bach."""
     from scipy.sparse import coo_matrix
     from scipy.sparse.linalg import spsolve
     from scipy.sparse.csgraph import connected_components
@@ -140,12 +141,20 @@ def gelaende(R, G, RL, roh, orte, info=print):
         for i, (y, a) in fest.items(): wf[i], zf[i] = a, y
         for _ in range(12):                                             # Ausreißer (Durchlässe, Gräben, Dämme im DGM) verlieren Gewicht
             A = S.T @ S + coo_matrix((w + wf, (range(N), range(N))), shape=(N, N)); y = spsolve(A.tocsc(), w * ziel + wf * zf); w = .15 / (1 + ((y - ziel) / .12) ** 2) ** 1.5 + 1e-4
+        if len(soll):                                                   # Mindesthöhen: wo der Längsschnitt darunter liegt, wird er angehoben
+            so = np.array(soll, float); ab, j = cKDTree(so[:, :2]).query(Q); m = np.flatnonzero(ab < .8)
+            for _ in range(6):
+                t = m[y[m] < so[j[m], 2] - .01]
+                if not len(t): break
+                wf[t], zf[t] = 40, so[j[t], 2] + .02; A = S.T @ S + coo_matrix((w + wf, (range(N), range(N))), shape=(N, N)); y = spsolve(A.tocsc(), w * ziel + wf * zf)
         # Wege dicht neben einer Straße können im 4-m-Raster keine eigene Höhe halten: sie gleiten auf Straßenhöhe mit
         kl = np.full(N, 9); hw = np.zeros(N)
         for k, t, q, nn, ids, _ in ST:
             i = [x for x in ids if x is not None]; hw[i] = np.where(k.c < kl[i], k.e["w"] / 2, hw[i]); kl[i] = np.minimum(kl[i], k.c)
             if k.e.get("tu") and k.c > 6: w[i] = 1e-4; ziel[i] = y[i]
         st, wg = np.flatnonzero(kl <= 6), np.flatnonzero(kl > 6)
+        dk = [k.lage(k.tritte(2.0))[0] for k in B if k.c <= 6]             # außer in Unterführungen: neben der Rampe der Brücke bleibt der Weg unten
+        if dk and len(wg): ab, _ = cKDTree(np.concatenate(dk)).query(Q); ut = [x for _, _, _, _, ids, _ in [s for s in ST if s[0].e.get("tu") and s[0].c > 6] for x in ids if x is not None and ab[x] < 7]; wg = wg[cKDTree(Q[ut]).query(Q[wg])[0] > 14] if len(ut) else wg
         if len(st) and len(wg):
             ab, j = cKDTree(Q[st]).query(Q[wg]); j = st[j]; luft = np.maximum(0, ab - hw[wg] - hw[j]); m = (luft < 5) & (ab > .1); i = wg[m]
             if len(i):

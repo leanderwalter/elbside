@@ -7,7 +7,7 @@ import { FIGUREN } from './story-figuren.js';
 const wie = ({ outfit, seed, female, age, height }) => ({ outfit, seed, female, age, ...(height && { height }) });
 export const LEUTE = [
   { id: 'hilde', name: 'Hilde vom Markt', f: { seed: 4101, outfit: 'oma', female: true, age: 64, hair: 'dutt', hairColor: '#b9b3a8' }, von: [-20, 22], nach: [1165, -92], ziel: 'Hauptbahnhof', geld: 6, art: 'alt',
-    ruf: 'He, du! Zum Bahnhoff! Der Bus is weg.', auf: 'Rutsch vor. Ich hab Kuchen dabei, der darf nich kippen.',
+    ruf: 'He, du! Zum Bahnhof! Der Bus is weg.', auf: 'Rutsch vor. Ich hab Kuchen dabei, der darf nich kippen.',
     z: [['Da drinne hing mal Hamlet rum. Also bei Shakespeare. Hat sein Studium abjebrochen, wie mein Neffe.', 300, 85], ['Hausnummer 31, da hat der Faust gewohnt, sagt die Tafel. Miete zahlt der heute ooch keine.', 361, 109], ['Da an der Eiche hat Luther Post vom Papst verbrannt. Ich mach das mit der vom Finanzamt nich. Noch nich.', 829, 258], ['Im Bahnhof gibt’s 24 Sitzplätze. Vierundzwanzig! Darum fahr ich immer zu früh los.', 1100, -20, 160]], ab: 'Hier, zwei Stück Streusel und Geld für den Sprit. Kosten kostet nischt.' },
   { id: 'jonas', name: 'Jonas, 14. Semester', f: { seed: 4102, outfit: 'student', age: 27, beard: 'stoppel' }, von: [478, 158], nach: [128, -262], ziel: 'Schwanenteich', geld: 3, art: 'mutig',
     ruf: 'Ich hab Vorlesung! Vor einer Stunde.', auf: 'Zum Schwanenteich. Da lern ich. Also liege.',

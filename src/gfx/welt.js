@@ -173,8 +173,10 @@ for (const k in THREE.ShaderLib) { const u = THREE.ShaderLib[k].uniforms; if (u?
 // --- kleines Werkzeug: Vollbild-Durchgang ---
 const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); tri.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 10);
 const mesh = new THREE.Mesh(tri), kam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), buehne = new THREE.Scene(); mesh.frustumCulled = false; buehne.add(mesh); buehne.matrixWorldAutoUpdate = false;
+/** für gfx/programme.js: alle Durchgänge, damit ihre Programme fertig sind, bevor man sie braucht */
+export const PAESSE = [], BUEHNE = { mesh, kam, buehne };
 export const VERT = 'varying vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4( position.xy, 0., 1. ); }';
 /** Material für einen Vollbild-Durchgang */
-export function pass(fragmentShader, uniforms = {}, o = {}) { return new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false, ...o }); }
+export function pass(fragmentShader, uniforms = {}, o = {}) { const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false, ...o }); PAESSE.push(m); m.addEventListener('dispose', () => { const i = PAESSE.indexOf(m); if (i >= 0) PAESSE.splice(i, 1); }); return m; }
 /** zeichnet material in target (null = Leinwand), Ebene/Würfelseite und Mip-Stufe freiwillig */
 export function blit(r, material, target = null, layer = 0, mip = 0) { const ac = r.autoClear, sa = r.shadowMap.autoUpdate; r.autoClear = false; r.shadowMap.autoUpdate = false; r.setRenderTarget(target, layer, mip); mesh.material = material; r.render(buehne, kam); r.autoClear = ac; r.shadowMap.autoUpdate = sa; }

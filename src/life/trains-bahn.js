@@ -85,11 +85,11 @@ export function netz(rail, height) {
 export function uebergaenge(tracks, roads, height) {
   const out = [], a = {}, b = {};
   for (const T of tracks) for (let u = 0; u < T.main.len; u += 16) {
-    T.main.at(u, a); T.main.at(u + 16, b); if (Math.abs(a.y - height(a.x, a.z)) > 1.4) continue; const cx = (a.x + b.x) / 2, cz = (a.z + b.z) / 2, seen = new Set();
+    T.main.at(u, a); T.main.at(u + 16, b); const cx = (a.x + b.x) / 2, cz = (a.z + b.z) / 2, seen = new Set();
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const e of roads.grid?.get((Math.floor(cx / 32) + i) * 73856093 ^ (Math.floor(cz / 32) + j) * 19349663) ?? []) {
       if (seen.has(e) || e.br || e.tu || e.c > 9) continue; seen.add(e); const p = e.p;
       for (let k = 2; k < p.length; k += 2) { const dx = b.x - a.x, dz = b.z - a.z, ex = p[k] - p[k - 2], ez = p[k + 1] - p[k - 1], D = dx * ez - dz * ex; if (Math.abs(D) < 1e-6) continue; const t = ((p[k - 2] - a.x) * ez - (p[k - 1] - a.z) * ex) / D, w = ((p[k - 2] - a.x) * dz - (p[k - 1] - a.z) * dx) / D; if (t < 0 || t >= 1 || w < 0 || w > 1) continue;
-        const x = a.x + dx * t, z = a.z + dz * t; let c = out.find((c) => Math.hypot(c.x - x, c.z - z) < 28); if (!c) out.push(c = { x, z, y: a.y, on: [], cls: e.c, edge: e, closed: false, n: 0 }); if (e.c < c.cls) { c.cls = e.c; c.edge = e; } if (!c.on.some((o) => o.line === T.i && Math.abs(o.u - u - 16 * t) < 40)) c.on.push({ line: T.i, u: u + 16 * t }); }
+        const x = a.x + dx * t, z = a.z + dz * t; if (Math.abs(a.y + (b.y - a.y) * t - height(x, z)) > 1.4) continue; /* führt darunter oder darüber hinweg */ let c = out.find((c) => Math.hypot(c.x - x, c.z - z) < 28); if (!c) out.push(c = { x, z, y: a.y, on: [], cls: e.c, edge: e, closed: false, n: 0 }); if (e.c < c.cls) { c.cls = e.c; c.edge = e; } if (!c.on.some((o) => o.line === T.i && Math.abs(o.u - u - 16 * t) < 40)) c.on.push({ line: T.i, u: u + 16 * t }); }
     }
   }
   return out;

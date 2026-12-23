@@ -1,5 +1,6 @@
 // Was auf der Elbe los ist, ohne Grafik (läuft auch in node): Enten, Taucherente, Lastkahn mit Heckwellen, Tonne, Rettungsring, Brett mit Yoga.
 // Örtliches System des Werfers: x rechts, -z hinaus aufs Wasser, y über dem Spiegel. Wasser() und koerper() gehen direkt an den Flug.
+import { Flug } from './steine-physik.js';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, TAU = Math.PI * 2, wi = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export const KAHN = { l: 58, b: 8.6, deck: .62, haus: [17, 25.5, 2.9, 4.2] }; // Haus: z von, z bis, halbe Breite, Höhe
 const FRONT = [[0, .25], [3.3, .21], [6.4, .15]];
@@ -10,11 +11,13 @@ export const rumpf = (lz) => { const H = KAHN.l / 2, w = KAHN.b / 2, e = -lz - (
 export const WURF = [
   { id: 'ruhig', titel: 'Einwerfen', text: 'Kein Wind, keine Ente, keine Ausrede.' },
   { id: 'enten', titel: 'Entenwechsel', text: 'Familie Stockente quert. Haarscharf vorbei gibt Punkte, Treffer gibt Schimpfe.' },
-  { id: 'kahn', titel: 'Die Kartoffel kommt', text: 'Lastkahn quer: flach über die Bugwelle oder steil aufs Deck. Drüber gibt 60 extra.' },
+  { id: 'kahn', titel: 'Die Kartoffel kommt', text: 'Lastkahn quer vor deiner Nase. Steil drüber gibt 60 extra, warten kostet nur Horsts Nerven.' },
   { id: 'parcours', titel: 'Hindernisparcours', text: 'Tonne, Rettungsring und Frau Krause im herabschauenden Hund.' },
-  { id: 'finale', titel: 'Der letzte Stein', text: 'Alles auf einmal. Zählt doppelt.' },
+  { id: 'finale', titel: 'Der letzte Stein', text: 'Zählt doppelt. Jedes „Hopp!“ in Folge macht ihn schneller, bis ans andere Ufer.' },
 ];
-export const BONI = { knapp: [10, 'Haarscharf'], ueber: [20, 'Drübergehüpft'], gewichen: [15, 'Ausgewichen'], rampe: [10, 'Rampe'], tonne: [30, 'Pling'], ring: [40, 'Im Ring'], deck: [30, 'An Deck'], drueber: [60, 'Über den Kahn'], brett: [25, 'Brettsprung'], ufer: [80, 'Drüben!'], fracht: [40, 'Blinder Passagier'], hopp: [1, 'Hopp'] };
+export const BONI = { knapp: [10, 'Haarscharf'], ueber: [20, 'Drübergehüpft'], gewichen: [15, 'Ausgewichen'], rampe: [10, 'Rampe'], tonne: [30, 'Pling'], ring: [40, 'Im Ring'], deck: [30, 'An Deck'], drueber: [60, 'Über den Kahn'], brett: [25, 'Brettsprung'], ufer: [80, 'Drüben!'], fracht: [40, 'Blinder Passagier'], marke: [25, 'Horst überboten'], kette: [2, 'Hopp-Kette'] };
+/** Horsts Antworten in m. Überbietest du ihn, steht er auf und wirft selbst: die nächste Marke, die deutlich über deinem besten Wurf liegt */
+export const REKORD = 61, ANTWORT = [74, 86, 97, 108];
 export class Fluss {
   /** kurs: Fahrtrichtung des Kahns im örtlichen System (heading) */
   constructor(kurs = Math.PI / 2, rnd = Math.random) { this.kurs = kurs; this.R = rnd; this.neu(0); }
@@ -24,7 +27,7 @@ export class Fluss {
     if (id === 'ruhig') zug(3, 27, 3, .05, ['ente', 'kueken', 'kueken'], s), this.enten.forEach((e) => { e.seit = 12 * s; });
     if (id === 'enten') { zug(5, 19, 6.5, .1, ['ente', 'kueken', 'kueken', 'kueken', 'kueken'], s); zug(2, 34, 6, .13, ['erpel', 'ente'], -s); zug(2, 48, 5, .1, ['erpel', 'erpel'], s); }
     if (id === 'finale') { zug(4, 17, 6, .1, ['erpel', 'kueken', 'kueken', 'kueken'], s); this.ring = { x: s * 2.2, z: -52, r: .75, t: 0 }; }
-    if (id === 'kahn' || id === 'finale') this.kahn = this.neuKahn(s, -52);
+    if (id === 'kahn' || id === 'finale') this.kahn = this.neuKahn(s, id === 'kahn' ? -22 : -36); // beim ersten Mal liegt er schon quer in der Bahn, im Finale kommt der Bug gerade an
     if (id === 'parcours') { this.tonnen.push({ x: -s * 2.1, z: -24, r: .6, h: 1.35, dt: 9, kipp: 0 }); this.ring = { x: s * 1.5, z: -21.5, r: .75, t: 0 }; this.sup = { x: 0, z: -37, h: Math.PI / 2, d: s, da: true, wackel: 0, min: 9 }; this.tonnen.push({ x: s * 3.2, z: -50, r: .6, h: 1.35, dt: 9, kipp: 0 }); }
     this.step(0); return this;
   }
@@ -51,9 +54,15 @@ export class Fluss {
       if (this.mit) { this.mit = false; if (Math.sign(l.lx) !== this.seite && !this.drueber) { this.drueber = true; this.bonus('drueber', f); } } }
     if (this.ufer?.(f.x, f.z)) { f.aus = 'ufer'; if (f.z < -60) this.bonus('ufer', f); f.ev.push({ k: 'aus', art: 'ufer', v: f.v }); return true; } return false;
   };
-  #zaehl(f) { f.hopser++; f.stelle.push(f.x, f.z); const seit = f.t - f.letzt; f.letzt = f.t; f.ev.push({ k: 'hopser', n: f.hopser, J: 1, fest: true, x: f.x, z: f.z, v: f.v, seit }); }
+  #zaehl(f) { f.hopser++; f.gerufen = f.hopser; /* an Deck ruft niemand: Kette hält */ f.stelle.push(f.x, f.z); const seit = f.t - f.letzt; f.letzt = f.t; f.ev.push({ k: 'hopser', n: f.hopser, J: 1, fest: true, x: f.x, z: f.z, v: f.v, seit }); }
   /** nach einem Wasserhopser: Ring, Rampe */
   aufsetzer(f, e) { const g = this.ring; if (g) { const d = Math.hypot(e.x - g.x, e.z - g.z); if (d < .62) { g.t = 1; if (!g.war) { g.war = true; this.bonus('ring', f); } } else if (d < .95) { f.vy = Math.max(f.vy, 1.9); this.ev.push({ k: 'boing', x: e.x, z: e.z }); g.t = .6; } } if (e.rampe && (this.rz ?? -9) < f.t - .5) { this.rz = f.t; this.bonus('rampe', f); } }
+  /** Kommt dieser Wurf über den Kahn? 0 = Rumpf im Weg, 1 = mit Hopser an Deck, 2 = frei (oder kein Kahn in der Bahn). Rechnet auf glattem Wasser mit guter Hand. */
+  probe(S, winkel, aim, y0) {
+    const K = this.kahn; if (!K) return 2; let mit = false, deck = false, hit = false; const o = {}, f = new Flug(S, { x: 0, y: y0, z: 0, v: S.tempo * .93, hoch: winkel * Math.PI / 180, h: aim, drall: .9 }, (x, z, t, w) => { w.h = w.sx = w.sz = 0; return w; }, (q) => {
+      const l = this.#imKahn(q.x, q.z, o); if (Math.abs(l.lx) >= rumpf(l.lz)) { mit = false; return false; } if (!mit && q.y < KAHN.deck - .06) { hit = true; q.aus = 'rumpf'; return true; } mit = true; if (q.y < KAHN.deck + .1 && q.vy < 0) { q.y = KAHN.deck + .1; q.prall(0, 1, 0, .66, .94); deck = true; } return true; });
+    for (let i = 0; i < 130 && !f.aus && -f.z < K.ab + KAHN.b; i++) f.step(.03); return hit || -f.z < K.ab ? 0 : deck ? 1 : 2;
+  }
   /** Flug beginnen */
   los(f) { this.F = f; this.mit = this.deck = this.drueber = false; this.rz = -9; for (const e of this.enten) { e.min = 9; e.lob = false; } return f; }
 }
