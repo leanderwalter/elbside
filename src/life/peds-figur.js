@@ -73,7 +73,7 @@ export class Ped {
     if (d.handtasche) D.an(P, 'handtasche', .23 * s, .95 * s, .02, 0, PI / 2, sw * .3, d.handtasche);
     if (d.kamera && sicht < 2) { if (this.anim === 'photo') D.an(P, 'kamera', 0, 1.555 * s, -.27, 0, 0, 0); else D.an(P, 'kamera', .02, 1.13 * s, -.19, -.2, 0, sw * .2); }
     if ((this.anim === 'phone' || this.anim === 'photo' && !d.kamera) && sicht < 2) { if (this.gehalten && this.anim === 'phone') { this.hand.getWorldPosition(V1); D.frei('handy', V1.x, V1.y + .05, V1.z, -.7, this.h, 0); } else D.an(P, 'handy', 0, 1.56 * s, -.3, 0, 0, PI / 2); }
-    if (this.anim === 'read' && d.buch) D.an(P, 'buch', 0, 1.2 * s, -.34, -.75, 0, 0, d.buch); else if (d.buch && sicht < 2) D.an(P, 'buch', -.21, 1.02 * s, .02, 0, PI / 2, 0, d.buch);
+    if (this.anim === 'read' && d.buch) D.an(P, 'buch', 0, 1.2 * s, -.34, -.75, 0, 0, d.buch); else if (d.buch && sicht < 2) { this.handLinks.getWorldPosition(V1); D.frei('buch', V1.x, V1.y - .1, V1.z, 0, this.h + PI / 2, .06, d.buch, .85); }
     if (d.paket && !liegt) D.an(P, 'paket', 0, 1.13 * s, -.42);
     if (d.koffer) { K.x = -.3; D.an(P, 'koffer', K.x, 0, .5, -.42 * Math.min(1, (this.v ?? 0) * 3), 0, 0, d.koffer); }
     if (d.kinderwagen) D.an(P, 'kinderwagen', 0, 0, -1, 0, 0, Math.sin(t * 21) * .006 * Math.min(1, this.v ?? 0), d.kinderwagen);
@@ -83,7 +83,7 @@ export class Ped {
   #hund(d, dt, D, sicht) {
     // der Hund läuft neben und etwas vor dem Menschen, schnuppert, setzt sich, wenn es länger dauert
     const p = this.pos, w = this.peds.ctx.world, vor = .55 + Math.sin(this.peds.zeit * .5 + this.phase * .02) * .45, q = d.seite * (.62 + Math.sin(this.peds.zeit * .31) * .2), c = Math.cos(this.h), s = Math.sin(this.h), zx = p.x + c * q - s * vor, zz = p.z - s * q - c * vor, dx = zx - d.x, dz = zz - d.z, l = Math.hypot(dx, dz);
-    if (l > 6) { d.x = zx; d.z = zz; } const v = l > .12 ? Math.min(l * 3, (this.v ?? 0) + 1.3) : 0; d.v += (v - d.v) * Math.min(1, dt * 7); if (l > .02) { d.x += dx / l * d.v * dt; d.z += dz / l * d.v * dt; } if (d.v > .25) d.h = wrap(d.h + clamp(wrap(Math.atan2(-dx, -dz) - d.h), -1, 1) * Math.min(1, dt * 8)); d.f += d.v * dt * 7.5 / d.s; if (this.takt % 3 === 0 || !d.y) d.y = w.ground(d.x, d.z, p.y, .7).y; d.sitz = (this.v ?? 0) < .1 ? d.sitz + dt : 0;
+    if (l > 6) { d.x = zx; d.z = zz; } const v = l > .12 ? Math.min(l * 3, (this.v ?? 0) + 1.3) : 0; d.v += (v - d.v) * Math.min(1, dt * 7); if (l > .02) { d.x += dx / l * d.v * dt; d.z += dz / l * d.v * dt; } if (d.v > .25) d.h = wrap(d.h + clamp(wrap(Math.atan2(-dx, -dz) - d.h), -1, 1) * Math.min(1, dt * 8)); d.f += d.v * dt * 7.5 / d.s; if (this.takt % 3 === 0 || !d.y) d.y = w.ground(d.x, d.z, p.y, .7).y + this.peds.belag(d.x, d.z); d.sitz = (this.v ?? 0) < .1 ? d.sitz + dt : 0;
     const sitz = d.sitz > 2.5; D.hund(d.x, d.y, d.z, d.h, d.f, Math.min(1, d.v / 1.4), d, this.peds.zeit + this.phase, sitz); if (sicht < 3) { if (this.gehalten) this.hand.getWorldPosition(V1); else V1.set(.2, .95, -.1).applyMatrix4(this.m); const k = d.s * (sitz ? .52 : .5), H = d.hoch ?? 1; D.leine(V1.x, V1.y, V1.z, d.x - Math.sin(d.h) * .24 * d.s, d.y + k - (1 - H) * .28 * d.s, d.z - Math.cos(d.h) * .24 * d.s, .1); }
   }
 }

@@ -1,4 +1,4 @@
-// Start und Hauptschleife. Reihenfolge der Systeme steht in src/systems.js.
+// Start und Hauptschleife. Reihenfolge der Systeme steht in src/systems.js, der Lader (Fortschritt, zweiter Versuch, Meldungen) in index.html.
 import * as THREE from 'three';
 import { Bus } from './core/bus.js';
 import { Input } from './core/input.js';
@@ -7,53 +7,112 @@ import { t, getLang, setLang } from './core/i18n.js';
 import { defaults } from './core/defaults.js';
 import { SYSTEMS } from './systems.js';
 
-const q = new URLSearchParams(location.search), canvas = document.getElementById('game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: q.has('test') });
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.1;
-const bus = new Bus(), save = new Save(bus);
-const SET = { lang: getLang(), quality: 'auto', volume: .8, music: .5, sens: 1, invertY: false, units: 'kmh', fov: 60, blood: false, minimap: true, subtitles: true };
-const settings = { ...SET, ...save.get('settings', {}), set(k, v) { this[k] = v; const { set, ...rest } = this; save.set('settings', rest); if (k === 'lang') setLang(v); bus.emit('settings', { k, v }); } };
-if (q.get('q')) settings.quality = q.get('q');
-setLang(settings.lang);
-const ctx = {
-  THREE, renderer, canvas, uiRoot: document.getElementById('ui'), scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(settings.fov, 1, .1, 14000),
-  bus, save, settings, input: new Input(canvas), t, query: q, time: { now: 0, dt: 0, frame: 0, scale: 1 }, paused: false, playing: false, systems: [],
-  /** Güte: 0 niedrig, 1 mittel, 2 hoch */
-  get quality() { return { low: 0, medium: 1, high: 2 }[settings.quality] ?? 1; },
-  /** eigener Zeichenaufruf (Nachbearbeitung); setzt das sky-System */
-  render: null,
-};
-/** Spiel beginnt (Menü zu) */
-ctx.play = () => { ctx.playing = true; ctx.paused = false; bus.emit('play'); };
-ctx.pause = (v = true) => { ctx.paused = v; bus.emit('pause', v); };
-window.E = ctx; const fallback = defaults(ctx); Object.assign(ctx, fallback); ctx.scene.add(ctx.camera); ctx.camera.position.set(0, 60, 120);
-function size() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio, [1, 1.25, 2][ctx.quality]) * (settings.renderScale ?? 1)); renderer.setSize(w, h, false); ctx.camera.aspect = w / h; ctx.camera.updateProjectionMatrix(); bus.emit('resize', { w, h }); }
-addEventListener('resize', size); bus.on('settings', ({ k }) => { if (k === 'quality' || k === 'renderScale') size(); }); size();
+const nix = () => {}, Lader = window.Lader ?? { schritt: nix, fertig: () => document.getElementById('boot')?.remove(), zeig: nix, meldung: nix, stopp: nix, ohneGrafik: nix, nochmal: nix, fehlt: [], merk: { get: () => null, set: nix } };
+const q = new URLSearchParams(location.search), canvas = document.getElementById('game'), warte = (ms) => new Promise((r) => setTimeout(r, ms));
+Lader.lebt = true; if (!Lader.aus) start().catch((e) => { console.error('[start]', e); Lader.nochmal(e.message); });
 
-const only = q.get('only')?.split(','), skip = q.get('skip')?.split(',') ?? [], boot = document.querySelector('#boot b');
-const timing = ctx.timing = {}; let failed = ctx.failed = [];
-for (const [i, s] of SYSTEMS.entries()) {
-  if (only && !s.core && !only.includes(s.id) || skip.includes(s.id)) continue;
-  const a = performance.now();
-  try { const m = (await s.load()).default; if (m.stub) continue; const d = fallback[s.id] ?? {}; for (const k of Object.keys(d)) if (!(k in m)) m[k] = d[k]; ctx[s.id] = m; await m.init?.(ctx); ctx.systems.push(m); }
-  catch (e) { failed.push(s.id); console.error(`[system] ${s.id}`, e); if (fallback[s.id]) ctx[s.id] = fallback[s.id]; }
-  timing[s.id] = Math.round(performance.now() - a); if (boot) boot.textContent = `Elbside … ${Math.round((i + 1) / SYSTEMS.length * 100)} %`; bus.emit('boot', (i + 1) / SYSTEMS.length);
+async function start() {
+  await import('./ui/menu.js').catch((e) => console.error('[start] Ladebild', e)); // baut beim Laden das große Ladebild, solange es window.E noch nicht gibt
+  let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: q.has('test'), reversedDepthBuffer: q.has('tiefe') }); } catch (e) { return Lader.ohneGrafik(e.message); }
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.1;
+  const bus = new Bus(), save = new Save(bus);
+  const SET = { lang: getLang(), quality: 'auto', volume: .8, music: .5, sens: 1, invertY: false, units: 'kmh', fov: 60, blood: false, minimap: true, subtitles: true };
+  const settings = { ...SET, ...save.get('settings', {}), set(k, v) { this[k] = v; const { set, ...rest } = this; save.set('settings', rest); if (k === 'lang') setLang(v); bus.emit('settings', { k, v }); } };
+  if (q.get('q')) settings.quality = q.get('q');
+  setLang(settings.lang);
+  const ctx = {
+    THREE, renderer, canvas, uiRoot: document.getElementById('ui'), scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(settings.fov, 1, .1, 14000),
+    bus, save, settings, input: new Input(canvas), t, query: q, time: { now: 0, dt: 0, frame: 0, scale: 1 }, paused: false, playing: false, systems: [],
+    /** Güte: 0 niedrig, 1 mittel, 2 hoch */
+    get quality() { return { low: 0, medium: 1, high: 2 }[settings.quality] ?? 1; },
+    /** eigener Zeichenaufruf (Nachbearbeitung); setzt das sky-System */
+    render: null,
+  };
+  /** Spiel beginnt (Menü zu) */
+  ctx.play = () => { ctx.playing = true; ctx.paused = false; bus.emit('play'); };
+  ctx.pause = (v = true) => { ctx.paused = v; bus.emit('pause', v); };
+  window.E = ctx; const fallback = defaults(ctx); Object.assign(ctx, fallback); ctx.scene.add(ctx.camera); ctx.camera.position.set(0, 60, 120);
+
+  // ---- Bildgröße: Fenster, Zoom, anderer Bildschirm. Mehrere Meldungen in einem Bild zählen einmal.
+  let gross = '', messen = false;
+  function size() {
+    messen = false; const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), p = Math.min(devicePixelRatio || 1, [1, 1.25, 2][ctx.quality]) * (settings.renderScale ?? 1), neu = `${w} ${h} ${p}`; if (neu === gross) return; gross = neu;
+    renderer.setPixelRatio(p); renderer.setSize(w, h, false); ctx.camera.aspect = w / h; ctx.camera.updateProjectionMatrix(); bus.emit('resize', { w, h });
+  }
+  const spaeter = () => { messen = true; };
+  addEventListener('resize', spaeter); addEventListener('orientationchange', spaeter); bus.on('settings', ({ k }) => { if (k === 'quality' || k === 'renderScale') size(); }); size();
+  (function schirm() { const m = matchMedia(`(resolution: ${devicePixelRatio}dppx)`); m.addEventListener?.('change', () => { spaeter(); schirm(); }, { once: true }); })();
+
+  // ---- Grafik verloren (Treiber neu gestartet, Rechner aufgewacht): Vieles liegt nur auf der Grafikkarte. Ort merken, Seite neu laden, dort weiter.
+  let weg = false; const jetzt = () => Date.now();
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault(); if (weg) return; weg = true; const p = ctx.player, v = p?.vehicle; try { ctx.menu?.merke?.(); } catch { /* egal */ }
+    if (ctx.booted && ctx.playing && p?.pos) Lader.merk.set('weiter', JSON.stringify({ x: p.pos.x, y: p.pos.y, z: p.pos.z, h: v?.heading ?? p.heading, hour: ctx.sky?.hour, weather: ctx.sky?.weather, v: v?.type }));
+    const oft = jetzt() - +(Lader.merk.get('grafik') ?? 0) < 90e3; Lader.merk.set('grafik', String(jetzt())); const neu = () => { location.reload(); return false; };
+    Lader.meldung(oft ? { titel: 'Die Grafik setzt immer wieder aus', text: 'Meist hilft es, andere Fenster und Tabs zu schließen oder die Grafik in den Einstellungen auf „Niedrig“ zu stellen.', knoepfe: [['Neu laden', neu], ['Mit niedriger Grafik', () => { settings.set('quality', 'low'); return neu(); }]] } : { titel: 'Kurz den Faden verloren', text: 'Die Grafikkarte hat das Bild losgelassen. Die Stadt wird neu gedruckt, gleich geht es an derselben Stelle weiter.', knoepfe: [['Jetzt neu laden', neu]] });
+    if (!oft) { const los = () => document.hidden ? document.addEventListener('visibilitychange', los, { once: true }) : neu(); canvas.addEventListener('webglcontextrestored', () => setTimeout(los, 600), { once: true }); setTimeout(los, 6000); }
+  });
+
+  // ---- Systeme: Quelltexte alle zugleich holen, dann der Reihe nach aufbauen. Fällt eins aus, läuft der Rest mit der Notfall-Fassung weiter.
+  const only = q.get('only')?.split(','), skip = q.get('skip')?.split(',') ?? [], timing = ctx.timing = {}, failed = ctx.failed = [];
+  const dran = SYSTEMS.filter((s) => !(only && !s.core && !only.includes(s.id) || skip.includes(s.id))), ganz = dran.reduce((a, s) => a + (s.last ?? 1), 0);
+  const hole = async (s) => { try { return await s.load(); } catch (e) { if (!(e instanceof TypeError) || !/fetch|import|load/i.test(e.message)) throw e; await warte(500); console.warn(`[system] ${s.id}, zweiter Versuch:`, e.message); const u = /https?:\S+/.exec(e.message)?.[0]; return u && !/\.css/.test(u) && s.id !== 'menu' ? import(/* @vite-ignore */ u + (u.includes('?') ? '&' : '?') + 'neu=1').catch(() => s.load()) : s.load(); } };
+  const quellen = new Map(dran.map((s) => { const p = hole(s); p.catch(nix); return [s, p]; })); let getan = 0;
+  /** gibt auf, wenn ein Aufbau 60 s lang nichts tut und auch keine Daten mehr kommen; Kernsysteme bekommen Zeit ohne Ende */
+  const hoechstens = (p, s) => s.core ? p : new Promise((ok, no) => { const t0 = performance.now(), u = setInterval(() => { if (performance.now() - Math.max(t0, Lader.zuletzt ?? 0) > (q.has('test') ? 120e3 : 60e3)) { clearInterval(u); no(new Error('antwortet nicht')); } }, 1000); Promise.resolve(p).then((r) => { clearInterval(u); ok(r); }, (e) => { clearInterval(u); no(e); }); });
+  for (const s of dran) {
+    const a = performance.now(); Lader.schritt(getan / ganz, s.text); let m = null;
+    try { m = (await quellen.get(s)).default; if (m.stub) m = null; else { const d = fallback[s.id] ?? {}; for (const k of Object.keys(d)) if (!(k in m)) m[k] = d[k]; ctx[s.id] = m; await hoechstens(m.init?.(ctx), s); ctx.systems.push(m); } }
+    catch (e) { failed.push(s.id); console.error(`[system] ${s.id}`, e); if (fallback[s.id]) ctx[s.id] = fallback[s.id]; else if (m && ctx[s.id] === m) delete ctx[s.id]; }
+    getan += s.last ?? 1; timing[s.id] = Math.round(performance.now() - a); Lader.schritt(getan / ganz); bus.emit('boot', getan / ganz); if (performance.now() - a > 60) await atem();
+  }
+  bus.emit('ready');
+  if (q.has('auto') || !ctx.menu?.open) { // Teststart ohne Menü: ?auto&x=&z=&h=&hour=&weather=&game=
+    ctx.play(); const f = (k, d) => q.has(k) ? +q.get(k) : d;
+    if (q.has('x')) ctx.player?.teleport?.(f('x', 0), f('z', 0), f('h', 0)); if (q.has('hour')) ctx.sky.setHour(f('hour', 14)); if (q.has('weather')) ctx.sky.setWeather(q.get('weather'));
+    if (q.has('game')) ctx.minigames?.start?.(q.get('game'));
+  }
+
+  // ---- Hauptschleife
+  let last = performance.now(), bilder = 0, bildFehler = 0; const patzer = new Map();
+  function call(s, fn, dt) {
+    const k = s.id + '.' + fn;
+    try { s[fn](dt, ctx); const n = patzer.get(k); if (n) patzer.set(k, n - 1); }
+    catch (e) { const n = (patzer.get(k) ?? 0) + 2; patzer.set(k, n); if (n < 8) console.error(`[system] ${k}`, e); if (n > 600 && !KERN.has(s.id)) { console.error(`[system] ${k} abgeschaltet`); s[fn] = nix; } }
+  }
+  const KERN = new Set(SYSTEMS.filter((s) => s.core).map((s) => s.id)); // die braucht man zum Spielen, sie werden nie abgeschaltet
+  function zeichne(real) {
+    if (ctx.render) try { ctx.render(real); if (bildFehler) bildFehler--; return; } catch (e) { if (++bildFehler < 4) console.error('[bild]', e); if (bildFehler > 30) { console.error('[bild] Nachbearbeitung abgeschaltet'); ctx.render = null; } renderer.setRenderTarget(null); }
+    try { renderer.render(ctx.scene, ctx.camera); } catch (e) { if (++bildFehler < 8) console.error('[bild]', e); }
+  }
+  function frame(now) {
+    requestAnimationFrame(frame); if (weg) { last = now; return; } if (messen) size();
+    const real = Math.min(.1, Math.max(0, now - last) / 1000); last = now; ctx.input.update();
+    const dt = ctx.paused ? 0 : Math.min(.05, real) * ctx.time.scale; ctx.time.dt = dt; ctx.time.now += dt; ctx.time.real = real; ctx.time.frame++;
+    for (const s of ctx.systems) { if (dt && s.update) call(s, 'update', dt); if (s.frame) call(s, 'frame', real); }
+    for (const s of ctx.systems) if (s.late) call(s, 'late', dt); // Kamera, Himmel: nach allen Bewegungen
+    zeichne(real); ctx.booted = true; if (++bilder === (q.has('test') ? 1 : 3)) { Lader.fertig(q.has('test')); danach().catch((e) => console.warn('[start] nachladen', e)); }
+  }
+  document.addEventListener('visibilitychange', () => { last = performance.now(); }); // zurück im Tab: kein Zeitsprung
+  requestAnimationFrame(frame); if (document.hidden) warte(1500).then(() => { if (!bilder) Lader.fertig(); }); // im Hintergrund geladen: es gibt noch keine Bilder
+
+  // ---- Nach dem ersten Bild
+  async function danach() {
+    const w = JSON.parse(Lader.merk.get('weiter') ?? 'null'); Lader.merk.set('weiter', null);
+    if (w && ctx.menu?.begin && ctx.menu.open) { ctx.menu.modus = 'frei'; await ctx.menu.begin(async () => { if (w.hour != null) ctx.sky?.setHour?.(w.hour); if (w.weather) ctx.sky?.setWeather?.(w.weather); await ctx.menu.stelle(w.x, w.z, w.h, w.y); if (/schwalbe|moped/.test(w.v ?? '')) { const v = ctx.schwalbe?.hol?.(w.x, w.z, w.h, w.y); if (v) ctx.player.enter(v); } }); }
+    const f = [...new Set(Lader.fehlt)]; if (f.some((n) => /terrain|roads|water\.json/.test(n))) Lader.meldung({ titel: 'Der Stadtplan ist unvollständig', text: 'Ein Teil der Stadt ist unterwegs verloren gegangen, auch beim zweiten Versuch. Neu laden hilft meistens.', klein: f.join(', '), knoepfe: [['Neu laden', () => { location.reload(); return false; }], ['Trotzdem weiter', nix]] });
+    else if (f.length) ctx.ui.toast({ de: 'Ein paar Kleinigkeiten sind unterwegs verloren gegangen. Einmal neu laden holt sie zurück.' });
+    if (Lader.plan) { await warte(2500); await schaerfen(); }
+  }
+  /** Die gebaute Fassung startet mit halb so feinen Luftbildern (Plan in vite.config.js). Hier kommen die vollen, erst die Altstadt, dann das Umland. */
+  async function schaerfen() {
+    const u = ctx.terrain?.u, G = renderer.capabilities.maxTextureSize; if (!u) return;
+    for (const [n, k, b] of [['data/ortho_center.webp', 'uMitte', 4096], ['data/ortho.webp', 'uOrtho', 5120]]) {
+      if (!Lader.plan.fassung[n] || !u[k]?.value || b > G || ctx.quality === 0 && k === 'uOrtho') continue; const r = await fetch(new URL(n, document.baseURI), { priority: 'low' }); if (!r.ok) continue;
+      const bild = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), alt = u[k].value, neu = new THREE.Texture(bild); for (const e of ['colorSpace', 'flipY', 'wrapS', 'wrapT', 'generateMipmaps', 'minFilter', 'magFilter', 'anisotropy', 'premultiplyAlpha', 'unpackAlignment']) neu[e] = alt[e];
+      while (weg || document.hidden) await warte(1000); neu.needsUpdate = true; renderer.initTexture(neu); u[k].value = neu; bild.close(); alt.dispose(); await warte(400);
+    }
+  }
 }
-document.getElementById('boot').style.opacity = 0; setTimeout(() => document.getElementById('boot')?.remove(), 700);
-bus.emit('ready');
-if (q.has('auto') || !ctx.menu?.open) { // Teststart ohne Menü: ?auto&x=&z=&h=&hour=&weather=&game=
-  ctx.play(); const f = (k, d) => q.has(k) ? +q.get(k) : d;
-  if (q.has('x')) ctx.player?.teleport?.(f('x', 0), f('z', 0), f('h', 0)); if (q.has('hour')) ctx.sky.setHour(f('hour', 14)); if (q.has('weather')) ctx.sky.setWeather(q.get('weather'));
-  if (q.has('game')) ctx.minigames?.start?.(q.get('game'));
-}
-let last = performance.now(), warned = new Map();
-function call(s, fn, dt) { try { s[fn](dt, ctx); } catch (e) { const n = (warned.get(s.id) ?? 0) + 1; warned.set(s.id, n); if (n < 4) console.error(`[system] ${s.id}.${fn}`, e); if (n === 300) { console.error(`[system] ${s.id} abgeschaltet`); s[fn] = () => {}; } } }
-function frame(now) {
-  requestAnimationFrame(frame); const real = Math.min(.1, Math.max(0, now - last) / 1000); last = now; ctx.input.update();
-  const dt = ctx.paused ? 0 : Math.min(.05, real) * ctx.time.scale; ctx.time.dt = dt; ctx.time.now += dt; ctx.time.real = real; ctx.time.frame++;
-  for (const s of ctx.systems) { if (dt && s.update) call(s, 'update', dt); if (s.frame) call(s, 'frame', real); }
-  for (const s of ctx.systems) if (s.late) call(s, 'late', dt); // Kamera, Himmel: nach allen Bewegungen
-  if (ctx.render) ctx.render(real); else renderer.render(ctx.scene, ctx.camera);
-  ctx.booted = true;
-}
-requestAnimationFrame(frame);
+/** kurz Luft holen, damit das Ladebild sich bewegt; im Hintergrund-Tab ohne die Bremse von setTimeout */
+function atem() { return globalThis.scheduler?.yield ? scheduler.yield() : new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); }); }

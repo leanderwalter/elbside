@@ -6,12 +6,139 @@
 <title>Elbside – Lutherstadt Wittenberg</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23b5392b' d='M6 0h20l6 6v20l-6 6H6l-6-6V6z'/%3E%3Cpath fill='%23f3ead6' d='M8 6h16v5H13v3h9v5h-9v3h11v5H8z'/%3E%3C/svg%3E">
 <meta name="description" content="Eine offene Spielwelt in der Lutherstadt Wittenberg, gebaut aus offenen Geodaten: laufen, fahren, rudern, fliegen, direkt im Browser.">
-<style>html,body{margin:0;height:100%;overflow:hidden;background:#0c1418;color:#fff;font-family:"Helvetica Neue",Arial,sans-serif}canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0}#ui{position:fixed;inset:0;pointer-events:none;z-index:10}#boot{position:fixed;inset:0;display:grid;place-items:center;background:#0c1418;z-index:50;transition:opacity .6s}#boot b{font-size:14px;letter-spacing:.12em;opacity:.7;font-weight:400}</style>
+<meta name="theme-color" content="#0f2f2e">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0f2f2e;color:#fff;font-family:"Helvetica Neue",Arial,sans-serif}
+canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0}
+#ui{position:fixed;inset:0;pointer-events:none;z-index:10}
+/* Ladebild, erste Sekunden. Gleiche Maße wie das ausführliche in src/ui/menu.js, das es ablöst, sobald es da ist. */
+#boot{position:fixed;inset:0;display:grid;place-items:center;background:#0f2f2e;color:#f3ead6;z-index:50;transition:opacity .6s}
+.lb{width:min(620px,80vw);text-align:center;font-family:"Avenir Next",Seravek,Ubuntu,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.lb-t{position:relative;line-height:0;--v:2%}.lb-t svg{display:block;width:100%;height:auto;overflow:visible;fill:#f3ead61f;fill-rule:evenodd}
+.lb-t .voll{position:absolute;inset:0;clip-path:inset(-6px calc(100% - var(--v)) -6px -6px);transition:clip-path .7s cubic-bezier(.3,.7,.3,1)}.lb-t .voll svg{fill:#f3ead6}.lb-t .voll .rot{fill:#b5392b;transform:translate(3px,2.4px)}
+.lb-u{margin-top:22px;font:700 clamp(15px,2.6vmin,24px)/1 "Avenir Next Condensed","Roboto Condensed","Arial Narrow","Helvetica Neue",Arial,sans-serif;letter-spacing:.16em}
+.lb-s{margin-top:34px;height:157px;font:700 15px/1 "Avenir Next Condensed","Roboto Condensed","Arial Narrow","Helvetica Neue",Arial,sans-serif;color:#d9a441}
+#ladefuss{position:fixed;left:0;right:0;bottom:max(20px,env(safe-area-inset-bottom));z-index:51;text-align:center;color:#f3ead6a8;font:500 14px/1.4 "Avenir Next",Seravek,Ubuntu,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-variant-numeric:tabular-nums;transition:opacity .4s;pointer-events:none}
+#ladefuss a{color:#d9a441;pointer-events:auto}
+/* Meldung, wenn etwas nicht geht */
+#stopp{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#0f2f2ef2;overflow:auto;font:500 17px/1.5 "Avenir Next",Seravek,Ubuntu,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+#stopp>div{width:min(560px,86vw);box-sizing:border-box;margin:24px 0;padding:34px 38px 32px;background:#f3ead6;color:#14110f;clip-path:polygon(0 0,100% .6%,99.5% 99%,72% 100%,38% 99.2%,.5% 100%)}
+#stopp h1{margin:0 0 12px;font:800 clamp(26px,5vmin,34px)/1.1 "Avenir Next Condensed","Roboto Condensed","Arial Narrow","Helvetica Neue",Arial,sans-serif;color:#b5392b}
+#stopp p{margin:0 0 12px}#stopp ul{margin:0 0 12px;padding-left:1.2em}#stopp small{display:block;color:#6d5a3c;font-size:13px;overflow-wrap:anywhere}
+#stopp button{font:inherit;font-weight:700;line-height:1;margin:8px 10px 14px 0;padding:14px 20px;border:0;background:#b5392b;color:#fff;cursor:pointer}#stopp button+button{background:#184441}#stopp button:focus-visible{outline:3px solid #d9a441;outline-offset:2px}
+@media (max-height:440px){#ladefuss{display:none}}
+@media (prefers-reduced-motion:reduce){.lb-t .voll{transition:none}}
+</style>
+<!--plan-->
+<script>
+// Lader: läuft vor dem Spiel. Fortschritt, ein zweiter Versuch für Datendateien und Worker, Meldungen, wenn etwas fehlt. Benutzt von src/main.js.
+// In der gebauten Fassung steht im Element #plan, was der Start braucht (vite.config.js); im Entwicklungsserver gibt es keinen Plan, dann zählt nur der Aufbau.
+(() => {
+  'use strict';
+  const $ = (s) => document.querySelector(s), warte = (ms) => new Promise((r) => setTimeout(r, ms)), basis = document.baseURI, DATEN = new URL('data/', basis).href;
+  const merk = { get(k) { try { return sessionStorage.getItem('elbside.' + k); } catch { return null; } }, set(k, v) { try { v == null ? sessionStorage.removeItem('elbside.' + k) : sessionStorage.setItem('elbside.' + k, v); } catch { /* gesperrt */ } } };
+  const L = window.Lader = { plan: null, posten: new Map(), bau: 0, text: '', lebt: false, bereit: false, aus: false, fehlt: [], zuletzt: performance.now(), merk };
+  const lager = new Map(), holeEcht = window.fetch.bind(window), rel = (url) => url.startsWith(basis.replace(/[^/]*$/, '')) ? url.slice(basis.replace(/[^/]*$/, '').length).replace(/[?#].*/, '') : url;
+
+  // ---- Fortschritt: 6 Teile Übertragung (gewichtet nach Größe im Netz), 4 Teile Aufbau
+  const mb = (b) => (b / 1e6).toFixed(1).replace('.', ',');
+  L.stand = () => { let a = 0, b = 0; for (const p of L.posten.values()) { a += p.netz * Math.min(1, p.da / p.roh); b += p.netz; } return { da: a, soll: b }; };
+  L.zeig = () => {
+    if (L.bereit) return; const { da, soll } = L.stand(), v = Math.min(.99, L.plan ? da / soll * .6 + L.bau * .4 : L.bau), n = Math.max(L.v ?? 0, v); L.v = n;
+    const b = $('#boot b'), t = $('.lb-t'), f = $('#ladefuss'); if (b) b.textContent = `Elbside … ${Math.round(n * 100)} %`; if (t) t.style.setProperty('--v', `${Math.max(2, n * 100).toFixed(1)}%`);
+    if (f && !L.lahm) f.textContent = [L.text, L.plan && da < soll * .995 ? `${mb(da)} von ${mb(soll)} MB` : ''].filter(Boolean).join(' · ');
+  };
+  /** Aufbau: v 0..1, text = was gerade passiert */
+  L.schritt = (v, text) => { L.bau = v; if (text) L.text = text; L.zuletzt = performance.now(); L.zeig(); };
+  /** Spiel steht: Ladebild ausblenden */
+  L.fertig = (sofort) => { if (L.bereit) return; L.bau = 1; L.v = .99; const b = $('#boot b'); if (b) b.textContent = 'Elbside … 100 %'; $('.lb-t')?.style.setProperty('--v', '100%'); L.bereit = true; lager.clear(); merk.set('neu', null); clearInterval(L.wache); for (const s of ['#boot', '#ladefuss']) { const e = $(s); if (e && sofort) e.remove(); else if (e) { e.style.opacity = 0; e.style.pointerEvents = 'none'; setTimeout(() => e.remove(), 700); } } };
+
+  // ---- Meldungen
+  /** Blatt über allem. knoepfe: [[Text, Aktion], …]. Gibt eine Funktion zum Schließen zurück. */
+  L.meldung = ({ titel, text, punkte, klein, knoepfe = [['Nochmal versuchen', () => location.reload()]] }) => {
+    $('#stopp')?.remove(); const d = document.createElement('div'), i = document.createElement('div'), e = (n, s) => { const q = document.createElement(n); q.textContent = s; i.append(q); return q; }; d.id = 'stopp'; d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-label', titel);
+    e('h1', titel); if (text) e('p', text); if (punkte) { const u = e('ul', ''); for (const s of punkte) { const l = document.createElement('li'); l.textContent = s; u.append(l); } }
+    for (const [s, f] of knoepfe) e('button', s).onclick = () => { if (f() !== false) d.remove(); }; if (klein) e('small', klein); d.append(i); document.body.append(d); d.querySelector('button')?.focus(); return () => d.remove();
+  };
+  L.stopp = (m) => { L.aus = true; clearInterval(L.wache); const los = () => L.meldung(m); document.body ? los() : addEventListener('DOMContentLoaded', los, { once: true }); };
+  /** Etwas vom Programm kam nicht an: einmal still neu laden, danach Bescheid sagen */
+  L.nochmal = (was) => { if (L.aus || L.bereit) return; if (!merk.get('neu')) { merk.set('neu', '1'); L.aus = true; setTimeout(() => location.reload(), 900); return; } merk.set('neu', null); L.stopp({ titel: 'Da fehlt ein Blatt', text: 'Ein Teil des Spiels ist unterwegs verloren gegangen, auch beim zweiten Versuch. Meist liegt es an der Verbindung. Kurz warten, dann noch einmal.', klein: String(was ?? '').slice(0, 200) }); };
+
+  const GL = { titel: 'Hier fehlt die Druckerpresse', text: 'Elbside zeichnet die ganze Stadt mit WebGL 2. Dieser Browser kann das gerade nicht. Meist hilft eins davon:', punkte: ['Browser aktualisieren und neu starten.', 'In den Einstellungen des Browsers die Hardwarebeschleunigung einschalten.', 'Chrome, Edge, Firefox oder Safari (ab Version 16.4) nehmen, am besten am Rechner.'] };
+  L.ohneGrafik = (klein) => L.stopp({ ...GL, klein });
+  if (location.protocol === 'file:') return L.stopp({ titel: 'Bitte über einen Webserver öffnen', text: 'Als Datei von der Festplatte darf der Browser die Stadt nicht laden. Im Projektordner hilft: node tools/ausliefern.mjs --zeigen', knoepfe: [] });
+  try { const g = new URLSearchParams(location.search).has('ohnewebgl') ? null : document.createElement('canvas').getContext('webgl2'); if (!g) return L.ohneGrafik(); g.getExtension('WEBGL_lose_context')?.loseContext(); } catch (e) { return L.ohneGrafik(e.message); }
+  if (typeof DecompressionStream !== 'function' && !Array.prototype.findLast) return L.stopp({ titel: 'Dieser Browser ist zu alt', text: 'Elbside braucht einen Browser von 2023 oder neuer. Nach einer Aktualisierung klappt es bestimmt.' });
+  addEventListener('error', (e) => { const t = e.target; if (t?.tagName === 'SCRIPT' || t?.tagName === 'LINK' && t.rel === 'stylesheet' && !L.lebt) L.nochmal(t.src ?? t.href); else if (!L.lebt && e.message) L.nochmal(e.message); }, true);
+
+  // ---- Datendateien: im Ganzen holen, Abbrüche bemerken, einmal wiederholen, beim Start doppelte Anfragen zusammenlegen
+  async function einmal(url, o, name, ruhe) {
+    const ab = new AbortController(); let uhr; const wach = () => { clearTimeout(uhr); uhr = setTimeout(() => ab.abort(new Error('keine Antwort')), ruhe); }; wach();
+    try {
+      const r = await holeEcht(url, { ...o, signal: ab.signal }), kopf = r.headers; if (!r.ok) return { s: r.status, kopf, b: null }; const p = L.posten.get(name); if (p) p.da = 0;
+      if (!r.body) { const b = await r.arrayBuffer(); if (p) p.da = p.roh; return { s: r.status, kopf, b }; }
+      const teile = [], leser = r.body.getReader(); let n = 0; for (;;) { const { done, value } = await leser.read(); if (done) break; teile.push(value); n += value.length; wach(); L.zuletzt = performance.now(); if (p) { p.da = Math.min(p.roh, n); L.zeig(); } } if (p) p.da = p.roh;
+      let b; if (teile.length === 1 && teile[0].byteLength === teile[0].buffer.byteLength) b = teile[0].buffer; else { const u = new Uint8Array(n); let k = 0; for (const t of teile) { u.set(t, k); k += t.length; } b = u.buffer; } return { s: r.status, kopf, b };
+    } finally { clearTimeout(uhr); }
+  }
+  async function zweimal(url, o, name) {
+    for (let i = 0; ; i++) {
+      let r = null, f = null; try { r = await einmal(i ? url + (url.includes('?') ? '&' : '?') + 'neu=1' : url, o, name, i ? 60e3 : 45e3); } catch (e) { f = e; } if (r?.b) return r;
+      const nochmal = f || r.s >= 500 || r.s === 408 || r.s === 429 || L.posten.has(name); if (i || !nochmal) { if (L.posten.has(name)) L.fehlt.push(name); if (f) throw f; return r; } console.warn('[lader] zweiter Versuch:', name, f?.message ?? r.s); await warte(700);
+    }
+  }
+  /** gepackte Fassungen: 'relief' = Höhenraster als Abweichung von den Nachbarn (Breite w), 'spalten' = je vier Werte, spaltenweise als Differenz; beide niedrige und hohe Bytes getrennt, gzip */
+  async function auspacken(b, art, w) {
+    const u = new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), n = u.length >> 1, a = new Int16Array(n), d = (k) => { const z = u[k] | u[k + n] << 8; return z >>> 1 ^ -(z & 1); };
+    if (art === 'relief') for (let k = 0, i = 0; k < n; k++) { a[k] = d(k) + (k < w ? i ? a[k - 1] : 0 : i ? a[k - 1] + a[k - w] - a[k - w - 1] : a[k - w]); if (++i === w) i = 0; }
+    else { const m = n / 4; for (let c = 0, k = 0; c < 4; c++) for (let i = 0, v = 0; i < m; i++, k++) { v = c < 2 ? v + d(k) : d(k); a[i * 4 + c] = v; } } return a.buffer;
+  }
+  async function daten(url, o) {
+    const name = rel(url), f = !L.bereit && L.plan?.fassung[name]; if (f && (!f[1] || typeof DecompressionStream === 'function')) try { const r = await zweimal(new URL(f[0], basis).href, o, f[0]); if (r.b) return f[1] ? { s: 200, b: await auspacken(r.b, f[1], f[2]), kopf: r.kopf } : r; } catch (e) { console.warn('[lader] Kurzfassung geht nicht:', name, e.message); }
+    const r = await zweimal(url, o, name); if (f && r.b) L.fehlt = L.fehlt.filter((n) => n !== f[0]); return r;
+  }
+  window.fetch = (ein, o) => {
+    const url = typeof ein === 'string' || ein instanceof URL ? new URL(ein, basis).href : null; if (!url?.startsWith(DATEN) || o?.method && o.method !== 'GET' || o?.signal) return holeEcht(ein, o);
+    let p = lager.get(url); if (!p) { p = daten(url, o); lager.set(url, p); const weg = () => { if (L.bereit && lager.get(url) === p) lager.delete(url); }; p.then(weg, () => lager.delete(url)); }
+    return p.then((r) => { const typ = r.kopf.get('content-type'); return new Response(r.b, { status: r.s, headers: typ ? { 'content-type': typ } : {} }); });
+  };
+
+  // ---- Worker: erst melden lassen, dass der Quelltext da ist, dann die Post zustellen. Kommt er nicht, ein zweiter Versuch. Datendateien holt auch ein Worker zweimal.
+  const WorkerEcht = window.Worker, kopf = (url) => `const f=self.fetch.bind(self);self.fetch=async(u,o)=>{for(let i=0;;i++){try{const r=await f(u,o);if(i||r.ok||r.status<500&&r.status!==429)return r}catch(e){if(i)throw e}await new Promise(r=>setTimeout(r,700))}};import(${JSON.stringify(url)}).then(()=>postMessage({elbside:'da'}),e=>postMessage({elbside:'weg',text:String(e&&e.message||e)}))`;
+  if (WorkerEcht) window.Worker = class Worker extends EventTarget {
+    #url; #o; #w; #da = false; #post = []; #n = 0; #zu = false; onmessage = null; onerror = null; onmessageerror = null;
+    constructor(url, o = {}) { super(); this.#url = new URL(url, basis).href; this.#o = { ...o, type: 'module' }; this.#an(); }
+    #an() {
+      const n = this.#n++; if (n > 1) { this.#w = new WorkerEcht(this.#url, this.#o); this.#w.onmessage = (e) => this.#gib(new MessageEvent('message', { data: e.data, ports: [...e.ports] })); this.#w.onerror = (e) => this.#gib(new ErrorEvent('error', { message: e.message ?? 'Worker lädt nicht: ' + this.#url })); this.#raus(); return; } // letzter Versuch ohne Vorspann
+      const url = this.#url + (n ? (this.#url.includes('?') ? '&' : '?') + 'neu=1' : ''), blob = URL.createObjectURL(new Blob([kopf(url)], { type: 'text/javascript' })), w = this.#w = new WorkerEcht(blob, this.#o); let weg = false;
+      const fehlt = (text) => { if (weg || this.#zu) return; weg = true; w.terminate(); console.warn('[lader] Worker, neuer Versuch:', this.#url, text); setTimeout(() => { if (!this.#zu) this.#an(); }, 700); };
+      w.onmessage = (e) => { if (!this.#da && e.data?.elbside === 'weg') return fehlt(e.data.text); if (!this.#da && e.data?.elbside === 'da') { URL.revokeObjectURL(blob); this.#raus(); return; } this.#gib(new MessageEvent('message', { data: e.data, ports: [...e.ports] })); };
+      w.onerror = (e) => { if (!this.#da) return fehlt(e.message); this.#gib(new ErrorEvent('error', { message: e.message, filename: e.filename, lineno: e.lineno, colno: e.colno })); }; w.onmessageerror = () => this.#gib(new MessageEvent('messageerror'));
+    }
+    #raus() { this.#da = true; for (const [m, t] of this.#post) this.#w.postMessage(m, t); this.#post = []; }
+    #gib(e) { this['on' + e.type]?.(e); this.dispatchEvent(e); }
+    postMessage(m, t) { if (this.#da) this.#w.postMessage(m, t); else this.#post.push([m, t]); }
+    terminate() { this.#zu = true; this.#w?.terminate(); this.#post = []; }
+  };
+
+  // ---- Vorausladen nach Plan (nur gebaute Fassung): Programmteile wandern in den Zwischenspeicher des Browsers, Daten ins Lager oben
+  const vor = () => {
+    L.wache = setInterval(() => { const f = $('#ladefuss'), t = performance.now() - L.zuletzt; if (!f || document.hidden) return; if (t > 25e3) { L.lahm = true; f.innerHTML = 'Das dauert länger als sonst. Noch einen Moment, oder <a href="">neu laden</a>.'; } else if (L.lahm) { L.lahm = false; L.zeig(); } }, 2000);
+    let plan; try { plan = JSON.parse($('#plan')?.textContent ?? 'null'); } catch { plan = null; } if (!plan || new URLSearchParams(location.search).has('only')) return; L.plan = plan; const kurz = Object.fromEntries(Object.entries(plan.fassung).map(([k, v]) => [v[0], k]));
+    for (const [n, roh, netz] of [...plan.daten, ...plan.js]) L.posten.set(n, { roh, netz, da: 0 });
+    for (const [n] of plan.daten) window.fetch(new URL(kurz[n] ?? n, basis), { priority: /webp|trees|buildings/.test(n) ? 'low' : 'high' }).catch(() => {}); for (const [n] of plan.js) zweimal(new URL(n, basis).href, { priority: 'low' }, n).catch(() => {});
+  };
+  vor();
+})();
+</script>
 </head>
 <body>
 <canvas id="game" tabindex="0"></canvas>
 <div id="ui"></div>
-<div id="boot"><b>Elbside lädt …</b></div>
+<div id="boot"><div class="lb"><div class="lb-t"><svg viewBox="0 0 359 100" role="img" aria-label="Elbside"><g id="lb-w"><path d="M0 0H46L43 16H19V41H40V56H19V84H43L46 100H0Z"/><path transform="translate(53)" d="M0 0H19V84H41L44 100H0Z"/><path transform="translate(104)" d="M0 0H29Q52 0 52 22V30Q52 43 42 48Q54 53 54 68V76Q54 100 29 100H0ZM19 15H27Q33 15 33 22V34Q33 41 27 41H19ZM19 55H27Q35 55 35 63V77Q35 85 27 85H19Z"/><path transform="translate(165)" d="M53 36L34 31V23Q34 14 27 14Q19 14 19 23V26Q19 34 29 41L42 50Q54 59 54 73V76Q54 100 27 100Q0 100 0 75V63L19 68V77Q19 86 27 86Q35 86 35 77V74Q35 66 26 59L12 49Q0 40 0 27V25Q0 0 27 0Q53 0 53 25Z"/><path transform="translate(226)" d="M0 0H19V100H0Z"/><path transform="translate(252)" d="M0 0H29Q54 0 54 25V75Q54 100 29 100H0ZM19 15H27Q35 15 35 23V77Q35 85 27 85H19Z"/><path transform="translate(313)" d="M0 0H46L43 16H19V41H40V56H19V84H43L46 100H0Z"/></g></svg><div class="voll"><svg viewBox="0 0 359 100" aria-hidden="true"><use href="#lb-w" class="rot"/><use href="#lb-w"/></svg></div></div><div class="lb-u">Lutherstadt Wittenberg</div><div class="lb-s">Die Presse wird angeworfen</div></div><b hidden>Elbside lädt …</b></div>
+<div id="ladefuss" role="status"></div>
+<noscript><div id="stopp"><div><h1>Ohne JavaScript steht die Stadt still</h1><p>Elbside ist ein Spiel im Browser und braucht JavaScript. Bitte einschalten und die Seite neu laden.</p></div></div></noscript>
+<script>if (!window.Lader) document.getElementById('ladefuss').innerHTML = 'Dieser Browser ist leider zu alt für Elbside. Mit einer aktuellen Fassung von Chrome, Edge, Firefox oder Safari klappt es.';</script>
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

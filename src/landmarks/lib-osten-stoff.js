@@ -37,8 +37,8 @@ function tunnelStoff() {
         // Boden
         k = ( - D - p.y ) / d.y; if ( k > 0. && k < best ) { q = p + d * k; if ( q.x > L - .01 ) { best = k; c = mix( vec3( .5, .48, .45 ), vec3( .3 ), .6 * tG( q.xz, vec2( .3 ) ) ); } }
         // Stufen
-        for ( float i = 0.; i < 26.; i ++ ) { float x0 = i * t, y1 = - ( i + 1. ) * r; k = ( y1 - p.y ) / d.y; if ( k > 0. && k < best ) { q = p + d * k; if ( q.x >= x0 && q.x < x0 + t ) { best = k; c = vec3( .56, .55, .52 ); if ( q.x < x0 + .06 && ( i < 1. || i > 24. || true ) ) c = vec3( .86, .85, .8 ); } }
-          k = ( x0 - p.x ) / d.x; if ( d.x < 0. && k > 0. && k < best ) { q = p + d * k; if ( q.y > y1 && q.y < y1 + r ) { best = k; c = vec3( .4, .39, .37 ); } } }
+        for ( float i = 0.; i < 26.; i ++ ) { float x0 = i * t, y1 = - ( i + 1. ) * r; k = ( y1 - p.y ) / d.y; if ( k > 0. && k < best ) { q = p + d * k; if ( q.x >= x0 && q.x < x0 + t ) { best = k; c = vec3( .3, .295, .28 ); if ( q.x < x0 + .06 ) c = vec3( .6, .59, .55 ); } }
+          k = ( x0 - p.x ) / d.x; if ( d.x < 0. && k > 0. && k < best ) { q = p + d * k; if ( q.y > y1 && q.y < y1 + r ) { best = k; c = vec3( .17, .165, .155 ); } } }
         q = p + d * best; ao = mix( .16, 1., smoothstep( - D - .6, .2, q.y ) ); ao *= mix( .75, 1., smoothstep( 0., .5, min( q.z, B - q.z ) ) ); if ( q.x > L ) ao *= .8; tE = smoothstep( - 1.2, - D, q.y ) * ( .35 + .65 * smoothstep( L - 3.5, L + 1., q.x ) ); return c * ao; }`)
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = tief( tP, normalize( tP - tC ) );').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3( 1., .95, .82 ) * tE * ( .8 + uL * 3. );');
   };
@@ -53,7 +53,7 @@ export function stoffe() {
     holz: mat('wood', { ...v, local: true, turn: true, scale: .42, joint: '#3a2a1c' }), balken: mat('darkwood', { ...v }), blech: mat('metal', { ...v, local: true, metalness: .35, roughness: .55 }), kies: mat('gravel', { ...v, local: true }), putz: mat('plaster', { ...v }),
     glas: mat('glass', { color: '#9ab9bd', opacity: .3, side: THREE.DoubleSide }), dunkel: mat('darkglass', { color: '#31434d', lit: .55, strength: .1 }), gruen: mat('leaf', { ...v }), wiese: mat('grass', { ...v }), fliesen: mat('paving', { ...v, local: true, dry: true, scale: .5, roughness: .45, strength: .4 }),
     innen: innenStoff(), tunnel: tunnelStoff(), schild: null, lampe: new THREE.MeshStandardMaterial({ color: '#f3efe2', emissive: '#ffdda8', emissiveIntensity: .1, roughness: .4 }),
-  }; S.lampe.name = 'lampe'; S.holz = S.holz.clone(); S.holz.emissive.set('#c07a35'); S.holz.emissiveIntensity = 0; S.unten = S.blech.clone(); S.unten.emissive.set('#8d8672'); S.unten.emissiveIntensity = 0; S.schild = tafel(); S.schild.name = 'schild'; S.feld = felder; return S;
+  }; S.lampe.name = 'lampe'; for (const v of [S.dunkel.wB, S.dunkel.wC, S.dunkel.wJ]) if (v) v.w = 0; /* ohne eigenes Muster steht hier 1 und zeichnet Rauten aufs Glas */ S.holz = S.holz.clone(); S.holz.emissive.set('#c07a35'); S.holz.emissiveIntensity = 0; S.unten = S.blech.clone(); S.unten.emissive.set('#8d8672'); S.unten.emissiveIntensity = 0; S.schild = tafel(); S.schild.name = 'schild'; S.feld = felder; return S;
 }
 /** Nachtwert auf alle geteilten Leuchtstoffe geben (mehrfacher Aufruf schadet nicht) */
 export function nachtLicht(n) { if (!S || S.n === n) return; S.n = n; LICHT.value = lerp(.12, .62, n); S.lampe.emissiveIntensity = lerp(.06, 3.4, n * n); S.holz.emissiveIntensity = .42 * n; S.unten.emissiveIntensity = .3 * n; TEPPICH.opacity = .5 * n; TEPPICH.visible = n > .04; S.schild.emissiveIntensity = lerp(.16, 1.05, n); }

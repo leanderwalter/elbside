@@ -82,7 +82,7 @@ export class Dinge {
   }
   /** weicher dunkler Fleck unter Füßen, Rädern und Pfoten: erdet die Figuren auch im Schatten der Häuser */
   #schattenfleck() {
-    const N = 48, D = new Uint8Array(N * N * 4); for (let i = 0; i < N * N; i++) { const r = Math.min(1, Math.hypot(i % N + .5 - N / 2, (i / N | 0) + .5 - N / 2) / (N / 2 - 1)); D[i * 4 + 3] = 150 * (1 - r) ** 1.4 * (1 + .6 * r); }
+    const N = 48, D = new Uint8Array(N * N * 4); for (let i = 0; i < N * N; i++) { const r = Math.min(1, Math.hypot(i % N + .5 - N / 2, (i / N | 0) + .5 - N / 2) / (N / 2 - 1)); D[i * 4 + 3] = 205 * (1 - r * r) ** 1.7; }
     const bild = new THREE.DataTexture(D, N, N); bild.minFilter = THREE.LinearMipmapLinearFilter; bild.magFilter = THREE.LinearFilter; bild.generateMipmaps = true; bild.needsUpdate = true;
     const n = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: bild, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 }), 90); n.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(270).fill(1), 3); n.instanceMatrix.setUsage(THREE.DynamicDrawUsage); n.frustumCulled = false; n.renderOrder = 1; n.count = 0; n.visible = false; n.max = 90; n.name = 'peds:fleck'; this.netze.set('fleck', n); this.root.add(n);
   }

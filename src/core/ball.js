@@ -13,5 +13,5 @@ export class Ball {
   }
   /** Abprall an Normale N */
   #bounce(N, h, kind) { const k = this.vx * N.x + this.vy * N.y + this.vz * N.z; if (k >= 0) return false; const b = -k < .5 ? 0 : this.bounce; this.vx -= (1 + b) * k * N.x; this.vy -= (1 + b) * k * N.y; this.vz -= (1 + b) * k * N.z; if (N.y > .5) { const f = Math.exp(-this.roll * h * 4) * (-k > .5 ? this.friction : 1); this.vx *= f; this.vz *= f; } this.hits++; this.last = kind; return true; }
-  bounce(N) { return this.#bounce(N, 0, 'extra'); }
+  prall(N) { return this.#bounce(N, 0, 'extra'); } // von außen: Abprall an einer Fläche mit Normale N ('bounce' ist die Zahl)
 }

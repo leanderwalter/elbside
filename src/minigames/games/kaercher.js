@@ -12,7 +12,7 @@ const { sin, cos, PI, hypot, min, max, atan2, tan, exp } = Math, V = THREE.Vecto
 const ORT = { x: 11, z: -9.5 }, PHI = -1.3, W0 = PHI + PI / 4, // Spieler im Westen, Blick auf die Türme der Stadtkirche; W0 dreht die Kulisse mit
   RHO = 3.85, AUGE = 1.62, ZEIT = 100, FOV = 60, FAECHER = 11 * PI / 180, WIRBEL = 4.2 * PI / 180, PLOPPS = 300;
 // rate: Moos, Dreck, Festes (Kaugummi, Kritzelei) je Sekunde; durst: Tank je Sekunde
-const DUESE = [{ name: 'Breit', wozu: 'Dreck, große Flächen', rate: [11, 3.4, .2], durst: 3.2, ton: .85 }, { name: 'Nadel', wozu: 'Kaugummi, Kritzelei', rate: [18, 12, 15], durst: 2, ton: 1.5 }, { name: 'Wirbel', wozu: 'Moos, säuft aber', rate: [12, 16, 5], durst: 6.4, ton: 1.12 }];
+const DUESE = [{ name: 'Breit', wozu: 'Dreck, große Flächen', rate: [2.6, 9.5, .2], durst: 3.2, ton: .85 }, { name: 'Nadel', wozu: 'Kaugummi, Kritzelei', rate: [12, 18, 15], durst: 2, ton: 1.5 }, { name: 'Wirbel', wozu: 'Moos, säuft aber', rate: [17, 10, 5], durst: 6.4, ton: 1.12 }];
 const GAESTE = [
   { id: 'tetzlaff', name: 'Dr. Tetzlaff', o: { outfit: 'anzug', seed: 44 }, punkte: 40, wort: 'Reingewaschen!', vor: 'Obacht, Dr. Tetzlaff kommt. Wär ja schade um den Anzug.', nass: ['Reinwaschen ist MEIN Geschäft!', 'Das wird teuer. Für mich.', 'Der Anzug war Seide!'] },
   { id: 'kaethe', name: 'Käthe', o: { outfit: 'oma', female: true, seed: 11 }, punkte: -20, wort: 'Käthe!', vor: 'Käthe kommt vom Frisör. Lanze runter, sonst gibt’s keine Stulle!', nass: ['Bürschchen! Frisch gelegt!', 'Ick kenn deine Mutter!'] },
