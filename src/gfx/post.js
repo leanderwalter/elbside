@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { W, GLSL_WELT, pass, blit } from './welt.js';
 
 const HOLEN = /* glsl */`varying vec2 vUv; uniform sampler2D t; uniform vec2 px; uniform float erst;
-vec3 k( vec2 o ) { vec3 c = min( texture2D( t, vUv + o * px ).rgb, 40. ); return c; }
+vec3 k( vec2 o ) { vec3 c = texture2D( t, vUv + o * px ).rgb; return c.r + c.g + c.b < 1e9 ? clamp( c, 0., 40. ) : vec3( 0. ); } // ein ungültiger Punkt darf nicht ins Leuchten auslaufen
 void main() { vec3 a = k( vec2( - 1. ) ), b = k( vec2( 1., - 1. ) ), c = k( vec2( - 1., 1. ) ), d = k( vec2( 1. ) ); vec4 w = vec4( 1. ); if ( erst > .5 ) w = 1. / ( 1. + vec4( max( a.r, max( a.g, a.b ) ), max( b.r, max( b.g, b.b ) ), max( c.r, max( c.g, c.b ) ), max( d.r, max( d.g, d.b ) ) ) ); gl_FragColor = vec4( ( a * w.x + b * w.y + c * w.z + d * w.w ) / dot( w, vec4( 1. ) ), 1. ); }`;
 const HOCH = /* glsl */`varying vec2 vUv; uniform sampler2D t, u; uniform vec2 px; uniform float m;
 void main() { vec3 s = texture2D( t, vUv ).rgb * 4.; for ( int i = 0; i < 4; i ++ ) { vec2 o = vec2( i < 2 ? - 1. : 1., ( i & 1 ) == 0 ? - 1. : 1. ); s += texture2D( t, vUv + o * px ).rgb + texture2D( t, vUv + vec2( o.x * float( i & 1 ), o.y * float( 1 - ( i & 1 ) ) ) * px ).rgb * 2.; } gl_FragColor = vec4( mix( texture2D( u, vUv ).rgb, s / 16., m ), 1. ); }`;
@@ -15,9 +15,11 @@ void main() { vec2 d = ( s - vUv ) / 20.; float j = fract( 52.9829189 * fract( d
 const VERDECKUNG = /* glsl */`varying vec2 vUv; uniform highp sampler2D t; uniform vec4 p; uniform vec2 nf, px;
 float z( vec2 u ) { float d = textureLod( t, u, 0. ).r;
 	#ifdef UMGEKEHRT
-		d = 1. - d;
+		return nf.x * nf.y / ( nf.x + ( nf.y - nf.x ) * d ); // 1 nah, 0 fern
+	#else
+		return nf.x * nf.y / ( nf.y - ( nf.y - nf.x ) * d );
 	#endif
-	return nf.x * nf.y / ( nf.y - ( nf.y - nf.x ) * d ); }
+}
 vec3 ort( vec2 u, float d ) { return vec3( ( u * 2. - 1. ) * p.xy * d, - d ); }
 void main() { float d = z( vUv ); if ( d > 140. ) { gl_FragColor = vec4( 1. ); return; }
 	vec3 o = ort( vUv, d ), a = ort( vUv + vec2( px.x, 0. ), z( vUv + vec2( px.x, 0. ) ) ) - o, b = o - ort( vUv - vec2( px.x, 0. ), z( vUv - vec2( px.x, 0. ) ) ), c = ort( vUv + vec2( 0., px.y ), z( vUv + vec2( 0., px.y ) ) ) - o, e = o - ort( vUv - vec2( 0., px.y ), z( vUv - vec2( 0., px.y ) ) );
@@ -63,7 +65,7 @@ export class Nachbearbeitung {
     let u = this.mH.uniforms, q = this.rt; for (let i = 0; i < 5; i++) { u.t.value = q.texture; u.erst.value = i ? 0 : 1; u.px.value.set(1 / q.width, 1 / q.height).multiplyScalar(i ? .5 : 1); blit(r, this.mH, S[i]); q = S[i]; }
     u = this.mU.uniforms; for (let i = 3; i >= 0; i--) { u.t.value = q.texture; u.u.value = S[i].texture; u.px.value.set(1 / q.width, 1 / q.height); u.m.value = .62; blit(r, this.mU, this.auf[i]); q = this.auf[i]; }
     // Sonnenstrahlen, nur bei tiefer Sonne im oder nah am Bild
-    let st = 0; const L = sky.sunDir; if (!this.spar && L.y > -.03 && L.y < .75 && sky.w.grau < .8) { s3.copy(c.position).addScaledVector(L, 1000).project(c); if (s3.z < 1 && Math.abs(s3.x) < 1.5 && Math.abs(s3.y) < 1.5) { st = (1 - Math.max(0, L.y) / .75) * (1 - Math.max(0, Math.max(Math.abs(s3.x), Math.abs(s3.y)) - 1) * 2) * (1 - sky.w.grau) * .34; this.mS.uniforms.t.value = S[0].texture; this.mS.uniforms.s.value.set(s3.x * .5 + .5, s3.y * .5 + .5); this.mS.uniforms.f.value.copy(sky.k.gegen); blit(r, this.mS, this.st); } }
+    let st = 0; const L = sky.sunDir; if (!this.spar && L.y > -.03 && L.y < .75 && sky.w.grau < .8) { s3.copy(L).transformDirection(c.matrixWorldInverse); const pe = c.projectionMatrix.elements, vorn = -s3.z; s3.set(s3.x * pe[0] / vorn, s3.y * pe[5] / vorn, 0); /* unabhängig von der Tiefenrichtung */ if (vorn > .01 && Math.abs(s3.x) < 1.5 && Math.abs(s3.y) < 1.5) { st = (1 - Math.max(0, L.y) / .75) * (1 - Math.max(0, Math.max(Math.abs(s3.x), Math.abs(s3.y)) - 1) * 2) * (1 - sky.w.grau) * .34; this.mS.uniforms.t.value = S[0].texture; this.mS.uniforms.s.value.set(s3.x * .5 + .5, s3.y * .5 + .5); this.mS.uniforms.f.value.copy(sky.k.gegen); blit(r, this.mS, this.st); } }
     if (this.ao) { const a = this.mA.uniforms, p = c.projectionMatrix.elements; a.t.value = this.rt.depthTexture; a.p.value.set(1 / p[0], 1 / p[5], 0, 0); a.nf.value.set(c.near, c.far); a.px.value.set(2 / w, 2 / h); blit(r, this.mA, this.ao); e.tA.value = this.ao.texture; e.pa.value.set(2 / w, 2 / h); }
     e.t.value = this.rt.texture; e.tB.value = q.texture; e.tS.value = this.st.texture; e.px.value.set(1 / w, 1 / h); e.o.value.set(.055 + .075 * sky.night, st, w < v.x ? .55 : .16, this.ao ? .85 : 0); e.toneMappingExposure.value = r.toneMappingExposure; blit(r, this.mE, null); r.setRenderTarget(null);
   }

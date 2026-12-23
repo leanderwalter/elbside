@@ -53,8 +53,8 @@ export const betriebswerk = { id: 'wasserturm_bw', name: { de: 'Wasserturm am Ba
   return { object3d: b.fertig('wasserturm_bw'), update: b.nacht() };
 } };
 
-export const saegewerk = { id: 'wasserturm_saegewerk', name: { de: 'Wasserturm am alten Sägewerk' }, x: -1563.6, z: 189.6, radius: 7, build(ctx) {
-  const b = new Bau(ctx, { x: -1563.6, z: 189.6, seed: 21 }), g = 7.4, K = '#6b4636', KD = '#4c3026', KH = '#a5764a', T = 25.2, r = zufall(5), X = 2.6, Z = 3; ersetze(ctx, [[-1563.6, 189.6]]);
+export const saegewerk = { id: 'wasserturm_saegewerk', name: { de: 'Wasserturm am alten Sägewerk' }, x: -1563.6, z: 189.6, radius: 32, build(ctx) {
+  const b = new Bau(ctx, { x: -1563.6, z: 189.6, seed: 21 }), g = 7.4, K = '#6b4636', KD = '#4c3026', KH = '#a5764a', T = 25.2, r = zufall(5), X = 2.6, Z = 3; ersetze(ctx, [[-1563.6, 189.6]], true);
   b.atlas(256, 256);
   const kante = (L, i) => { const p = [[0, T + .3 + r() * .5]]; for (let s = .3; s < L - .2; s += .3 + r() * .28) p.push([s, T - (i === 1 && s > 1.2 && s < 3.4 ? 1.1 : .1) - r() * .55 + (s < .7 || s > L - .8 ? .5 : 0)]); p.push([L, T + .2 + r() * .4]); return p; };
   const seite = (i, L) => { const m = L / 2; return { k: 'ziegel', col: K, y0: g - 2, top: kante(L, i), kappe: null, innen: null, fenster: [
@@ -74,5 +74,8 @@ export const saegewerk = { id: 'wasserturm_saegewerk', name: { de: 'Wasserturm a
   b.box('metall', 2.72, g, .9, .06, 2.1, 1.1, '#5b4a3c'); b.box('ziegel', 2.7, g + 2.1, .9, .14, .22, 1.5, KD); b.schild(2.76, g + 1.4, .9, PI / 2, .72, .5, (c, w, h) => { c.fillStyle = '#f4c531'; c.fillRect(0, 0, w, h); schrift(c, 'BETRETEN VERBOTEN', w / 2, h * .28, w * .9, h * .24, '#1c1a18'); schrift(c, 'Eltern haften', w / 2, h * .55, w * .8, h * .18, '#1c1a18'); schrift(c, 'für ihre Birken.', w / 2, h * .78, w * .8, h * .18, '#1c1a18'); }, { px: 200 });
   for (let i = 0; i < 26; i++) { const a = r() * TAU, d = 3.6 + r() * 2.4, x = cos(a) * d, z = sin(a) * d; b.box('ziegel', x, b.h(x, z) - .04, z, .24, .1 + r() * .06, .12, i % 3 ? K : KD, { rot: r() * 3 }); }
   b.tu(3.6, .9, g, 'Durchs Schlüsselloch schauen', () => ctx.ui?.toast?.({ de: 'Drinnen: Dunkelheit, Taubenkram und eine Leiter mit genau drei Sprossen.' }));
+  // Das Sägewerk selbst ist seit Langem eine Ruine ohne Dach: Mauerreste auf dem alten Umriss, mit Lücken zum Durchgehen
+  const U = [-1618.2, 147, -1616.6, 194.9, -1568.6, 193.3, -1563.3, 193, -1542.5, 192.3, -1543.1, 175.3, -1552.5, 175.6, -1555.6, 177.5, -1560.5, 177.6, -1561.8, 141.7, -1596.1, 142.8, -1595.8, 152, -1606.2, 152.3, -1606.4, 146.6]; let hm = 1.6;
+  for (let i = 0; i < U.length; i += 2) { const [ax, az] = b.l(U[i], U[i + 1]), [bx, bz] = b.l(U[(i + 2) % U.length], U[(i + 3) % U.length]), l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(l / 2.3)), rot = Math.atan2(-(bz - az), bx - ax); for (let k = 0; k < n; k++) { hm = Math.max(.35, Math.min(3.3, hm + (r() - .5) * 1.7)); const t = (k + .5) / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t, tor = Math.hypot(x - 8, z - 3.1) < 2.4 || Math.hypot(x, z) < 4.6, y = b.h(x, z); if (tor || r() < .16) { for (let q = 0; q < 3; q++) b.box('ziegel', x + (r() - .5) * 2, y - .05, z + (r() - .5) * 2, .5, .2 + r() * .12, .26, q % 2 ? K : KD, { rot: r() * 3 }); continue; } b.box('ziegel', x, y - .5, z, l / n + .04, hm + .5, .4, ton(K, .86 + r() * .2), { rot, oben: KD }); b.kasten(x, z, l / n + .04, .4, y - .5, y + hm, { rot, walkable: hm < 1.3 }); } }
   b.kasten(0, 0, 5.3, 6.1, g - 2, T); return { object3d: b.fertig('wasserturm_saegewerk'), update: b.nacht() };
 } };

@@ -22,14 +22,14 @@ export const TUERM = -42 * RAD, GALERIE = 57.9; // Turmtür (Winkel im Bau), Bod
 export default {
   id: 'schlosskirche', x: -383, z: 0, radius: 42,
   build(ctx) {
-    const M = new THREE.Matrix4().set(CO, 0, -SI, TX, 0, 1, 0, 0, SI, 0, CO, TZ, 0, 0, 0, 1), b = new Bau(M), B = kirchenBilder(), root = new THREE.Group(); root.name = 'schlosskirche';
+    const M = new THREE.Matrix4().set(CO, 0, -SI, TX, 0, 1, 0, 0, SI, 0, CO, TZ, 0, 0, 0, 1), b = new Bau(M), B = kirchenBilder(), root = new THREE.Group(); root.name = 'schlosskirche'; const huelle = new THREE.Group(); huelle.name = 'aussen'; root.add(huelle);
     turm(b, B); langhaus(b, B); westgiebel(b, B); dachreiter(b, B); portal(b, B); anbau(b, B);
 
     const uF = { value: 0 }, uG = { value: 0 }, F = { u: uF, color: '#ff944c', y0: 8, y1: 78, top: .62, voll: .88 };
     const std = (o) => new THREE.MeshStandardMaterial(o), dt = dachMuster(); dt.repeat.set(1 / 2.4, 1 / 2.4);
     const bild = flut(std({ map: B.tex, roughness: .85, vertexColors: true }), F), glas = std({ map: B.tex, emissiveMap: B.tex, emissive: '#ffb469', emissiveIntensity: 0, roughness: .35, metalness: .1, vertexColors: true });
     const tuer = flut(std({ map: thesenTuer(), roughness: .5, metalness: .45 }), { ...F, k: .8 });
-    const add = (k, m, o) => { const q = b.mesh(k, m, o); if (q) root.add(q); return q; };
+    const add = (k, m, o) => { const q = b.mesh(k, m, o); if (q) huelle.add(q); return q; };
     add('putz', flut(['plaster', { color: '#ffffff', vertexColors: true }], { ...F, fleck: .5 }), { flood: .5, uv: false }); add('stein', flut(['sandstone', { color: '#ffffff', vertexColors: true, joint: '#6f6350' }], F), { flood: .5, uv: false });
     add('zier', flut(['sandstone', { color: '#ffffff', vertexColors: true, strength: .2, joint: '#51473a', scale: 1.4 }], F), { flood: .5, uv: false });
     add('kupfer', flut(['copper', { color: '#ffffff', vertexColors: true }], { ...F, color: '#ffa336', k: .95 }), { flood: .35, uv: false }); add('dach', flut(std({ map: dt, roughness: .55, vertexColors: true }), { ...F, k: .35 }), { flood: .15 });
@@ -40,24 +40,30 @@ export default {
     root.add(steigen.group);
 
     // --- Benutzbares ---
+    ctx.innen?.add({ pts: [[-.4, 2.3], [54, 2.3], [58.9, 6.5], [58.9, 13.4], [54, 17.6], [-.4, 17.6]].map(([u, v]) => welt(u, v)), y0: 6.4, y1: 26, hall: 1, hell: 1.12 }); // trocken, dumpf, Hall
     const I = (u, v, o) => { const [x, z] = welt(u, v); return ctx.interact?.add?.({ x, z, ...o }); }, V = (a, r) => [Math.cos(a) * r, Math.sin(a) * r];
     I(...V(TUERM, 8.3), { r: 1.9, y: 7, label: { de: 'Turm besteigen (knapp 300 Stufen)' }, action: () => steigen.hoch() });
     I(0, 0, { r: 3.1, y: GALERIE, label: { de: 'Wieder runter' }, action: () => steigen.runter() });
     let n = 0; const TH = [['1', 'Das ganze Leben der Gläubigen soll Buße sein.'], ['27', 'Menschenlehre predigen die, die sagen: Sobald der Groschen im Kasten klingt, springt die Seele aus dem Fegefeuer.'], ['36', 'Jeder Christ, der ehrlich bereut, hat vollen Erlass, auch ohne Ablassbrief.'], ['43', 'Wer dem Armen gibt oder dem Bedürftigen leiht, tut besser, als wenn er Ablass kauft.'], ['86', 'Warum baut der Papst, reicher als der reichste Crassus, den Petersdom nicht lieber von seinem eigenen Geld?']];
     I(33.7, -.1, { r: 2.4, y: 7, label: { de: 'Thesen lesen' }, action: () => { const t = TH[n++ % TH.length]; ctx.ui.subtitle({ de: `These ${t[0]}` }, { de: `„${t[1]}“` }, 6500); } });
-    I(36.4, 13.2, { r: 1.7, y: BODEN, label: { de: 'Grabplatte ansehen' }, action: () => ctx.ui.subtitle({ de: 'Martin Luther' }, { de: 'Hier liegt der Leib von D. Martin Luther, gestorben am 18. Februar 1546 in seiner Vaterstadt Eisleben, 63 Jahre, 2 Monate und 10 Tage alt.' }, 7000) });
+    I(36.4, 13.2, { r: 1.7, y: BODEN, label: { de: 'Grabplatte ansehen' }, action: () => ctx.ui.subtitle({ de: 'Martin Luther' }, { de: 'Hier liegt der Leib von D. Martin Luther, gestorben am 18. Februar 1546 in seiner Vaterstadt Eisleben. „63 Jahre, 2 Monate, 10 Tage“ steht auf der Platte. Nachgerechnet waren es 62 Jahre.' }, 7000) });
     I(36.4, 6.6, { r: 1.7, y: BODEN, label: { de: 'Grabplatte ansehen' }, action: () => ctx.ui.subtitle({ de: 'Philipp Melanchthon' }, { de: 'Er liegt genau gegenüber von Luther. Gestorben am 19. April 1560 in Wittenberg, 63 Jahre alt.' }, 6000) });
 
     const cam = ctx.camera; let uhrZeit = -1; // acht Zeiger in einem Netz
     const zeiger = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, .04).translate(0, .42, 0), new THREE.MeshStandardMaterial({ color: '#e8cf86', metalness: .6, roughness: .4 }), 8), ZA = [], zm = new THREE.Matrix4(), zr = new THREE.Matrix4();
     for (let i = 0; i < 4; i++) for (const [l, w] of [[.62, .1], [.95, .07]]) { const a = i * Math.PI / 2, [x, z] = welt(43.1 + Math.cos(a) * 1.63, 9.96 + Math.sin(a) * 1.63); ZA.push([new THREE.Matrix4().makeRotationY(-a - W + Math.PI / 2).setPosition(x, 41.75, z), new THREE.Matrix4().makeScale(w, l, 1)]); }
-    zeiger.userData.maxDist = 260; zeiger.userData.far = false; zeiger.userData.noShadow = true; zeiger.frustumCulled = false; root.add(zeiger);
+    zeiger.userData.maxDist = 260; zeiger.userData.far = false; zeiger.userData.noShadow = true; zeiger.frustumCulled = false; huelle.add(zeiger);
+    // Tief im Kirchenraum sieht man von außen nichts: dann bleibt die Hülle weg (10 Aufrufe, 44.000 Dreiecke). Den Schatten von Schiff und Turm werfen ein paar unsichtbare Flächen mitten in den Mauern, und zwar
+    // immer, wenn der Innenraum zu sehen ist: die Hülle selbst wirft nur mit ihren Rückseiten, deshalb schien die Sonne bisher durch Südwand und Dach auf Boden und Nordwand.
+    const N0 = E0 + .3, N1 = E1 - .3, CH = [[54.2, N1], [59.2, 13.5], [59.2, 6.43], [54.2, N0]], GR = [[.3, N0], [.3, N1], ...CH], bug = [[.3, MITTE], [54.2, MITTE]], sb = new Bau(M); sb.to('schatten').prism(GR, UNTEN, TRAUFE, { top: false }).lathe([[6.9, UNTEN], [6.9, 62], [.3, 85.5]], 14, { flat: true });
+    for (const [a, c] of [[[.3, N0], [54.2, N0]], [[54.2, N1], [.3, N1]]]) sb.quad([a[0], TRAUFE, a[1]], [c[0], TRAUFE, c[1]], [c[0], FIRST - .3, MITTE], [a[0], FIRST - .3, MITTE]); for (let i = 0; i < 3; i++) sb.tri([CH[i][0], TRAUFE, CH[i][1]], [CH[i + 1][0], TRAUFE, CH[i + 1][1]], [bug[1][0], FIRST - .3, MITTE]); sb.tri([.3, TRAUFE, N0], [.3, TRAUFE, N1], [.3, FIRST - .3, MITTE]);
+    const wurf = sb.mesh('schatten', new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide }), { cast: true, uv: false }); wurf.userData.far = false; wurf.visible = false; root.add(wurf); let fern = false; // erst ausblenden, wenn die Fern-Fassung aus der Hülle gebaut ist
     return {
       object3d: root, colliders, lodDist: 1000, maxDist: 14000,
       update(dt, c, d) {
         const s = ctx.sky, nacht = s?.night ?? 0; uF.value = nacht * F.voll; glas.emissiveIntensity = nacht * 3.6; uG.value = nacht;
         const h = s?.hour ?? 14; if (Math.abs(h - uhrZeit) > .008) { uhrZeit = h; for (let i = 0; i < 8; i++) zeiger.setMatrixAt(i, zm.copy(ZA[i][0]).multiply(zr.makeRotationZ(-(i % 2 ? h % 1 : h % 12 / 12) * TAU)).multiply(ZA[i][1])); zeiger.instanceMatrix.needsUpdate = true; }
-        const [u, v] = lokal(cam.position.x, cam.position.z), y = cam.position.y, drin = u > -1 && u < 61 && v > E0 - .4 && v < 19 && y < 27; innen.group.visible = drin || y < 16 && Math.hypot(u - 9.8, v - 1) < 22 && v < 1.6; if (innen.group.visible) innen.update(dt, nacht, s, u, v);
+        const [u, v] = lokal(cam.position.x, cam.position.z), y = cam.position.y, drin = u > -1 && u < 61 && v > E0 - .4 && v < 19 && y < 27; innen.group.visible = drin || y < 16 && Math.hypot(u - 9.8, v - 1) < 22 && v < 1.6; if (innen.group.visible) innen.update(dt, nacht, s, u, v); fern ||= !!ctx.landmarks?.list?.find((q) => q.object3d === root)?.far; const tief = fern && drin && v > 3.6 && y > 7.6 && Math.hypot(u - 9.8, v - 1) > 6; huelle.visible = !tief; wurf.visible = innen.group.visible;
         steigen.update(dt);
       },
     };

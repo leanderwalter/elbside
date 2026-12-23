@@ -42,7 +42,7 @@ System: `export default { id, init(ctx), update(dt, ctx) (nur wenn nicht pausier
 `yaw, pitch, mode ('third'|'first'|'far')`, `override(fn(camera, dt) | null)`, `shake(stärke 0..1)`, `setFov(f|null)`.
 
 ### people (`src/life/people.js`)
-`make({ seed, outfit, color, height, hat, female, age }) -> { object3d, update(dt), play(anim, {once, speed}), setSpeed(m/s) (wählt stehen/gehen/laufen), lookAt(vec|null), hold(object3d|null, 'right'|'left'), say(text, sek) (Sprechblase), dispose() }`. `object3d` Ursprung an den Füßen, Blick nach -z, ~1,75 m.
+`make({ seed, outfit, color, height, hat, female, age }) -> { object3d, update(dt), play(anim, {once, speed}), setSpeed(m/s) (wählt stehen/gehen/laufen), lookAt(vec|null), hold(object3d|null, 'right'|'left'), say(text, sek) (Sprechblase), dispose() }`. `object3d` Ursprung an den Füßen, Blick nach -z, ~1,75 m. `make({…, fern: true})` beginnt mit dem groben Modell (halbe Bauzeit) und baut das feine erst, wenn die Kamera nah ist: für viele Figuren auf einmal.
 Anims: `idle, walk, run, sit, drive, row, wave, cheer, clap, talk, point, throw, kick, hammer, carry, swim, fall, chute, dance, lean, fish, kneel, climb, bike, dead`.
 Outfits: `alltag, tourist, regen, sport, arbeiter, warnweste, polizei, feuerwehr, koch, kellner, moench, luther, katharina, melanchthon, cranach, magd, bauer, stadtknecht, student, pilot, kapitaen, taucher, anzug, oma, opa, kind, schaffner, ruderer, musiker, braut`.
 Der Aufrufer ruft `update(dt)` auf (Minispiele: `g.person()` räumt auf, `update` selbst rufen).
@@ -58,6 +58,15 @@ Mitspielerfahrzeuge steuern: `v.driver = 'npc'` und `v.controls` setzen. Typen:
 - `vehicles/rideables.js`: `pferd`, `draisine` (auf Gleisen)
 Jede dieser Dateien exportiert `export default function register(ctx, vehicles)` und wird von `vehicles.js` geladen (fehlende Dateien überspringen, `import.meta.glob`). Fahrphysik: gemeinsame Basis in `vehicles/physics.js`.
 
+### furniture (`src/world/furniture.js`)
+`frei([{x, z, r}, …]) -> zurück()`: Korridor für eine Fahrt oder Szene freiräumen, Kreise dicht an dicht entlang des Wegs (Abstand höchstens r). Was darin steht, ist sofort unsichtbar und ohne Kollision, danach werden die Zellen in Zeitscheiben neu geplant (jede nur einmal, egal wie viele Kreise). Bachrinnen bleiben. `zurück()` stellt alles wieder hin, mehrere Aufrufe dürfen sich überlappen.
+`clear(x, z, r) -> zurück()` dasselbe für einen Kreis; `nahe(x, z, r, fn(x, z, radius, y, höhe))` alles Lose ohne Kollision (Stühle, Tische, Kegel); `nearestSeat(x, z, r)`, `sit`, `knock(x, z, r, vx, vz)`, `lamps(x, z, r)`, `ready(x, z, r)`.
+```js
+const zurueck = ctx.furniture.frei(weg.map(([x, z]) => ({ x, z, r: 4 }))); // Szene spielen …
+zurueck();
+```
+Räumt nur Stadtmöbel. Parkende Autos, Bäume und Wahrzeichen bleiben stehen.
+
 ### ui (`src/ui/ui.js`)
 `toast(text, {icon})`, `banner(titel, unter, {big, ms})`, `subtitle(name, text, ms) -> Promise`, `dialog({name, text, options:[text], portrait}) -> Promise<index>`, `prompt(id, text|null, {key,label})`, `objective(text|null)`, `marker(id, {x,y,z,label,color,icon}|null)` (Welt, Minikarte, Karte), `hud(gruppe, [{label, value}]|null)`, `stat`, `fade(bool, ms) -> Promise`, `panel(element, {modal}) -> schliessen()`, `confirm({title, text, yes, no}) -> Promise<bool>`, `isOpen()` (modales Fenster offen).
 Gestaltung: `src/ui/ui.css`, Farben/Schrift als CSS-Variablen dort. Klassen der Minispielkarten: `mg-card, mg-how, mg-medals, mg-best, mg-btns, mg-score, mg-pay`.
@@ -67,6 +76,7 @@ Gestaltung: `src/ui/ui.css`, Farben/Schrift als CSS-Variablen dort. Klassen der 
 `play(name, {pos: Vector3|{x,y,z}, vol, rate, loop}) -> {stop, setVolume, setRate, setPos}`, `engine(art) -> {setRpm(0..1), setLoad(0..1), setPos, setVolume, stop}`, `music(name|null)`, `register(name, (ac, out, opt) => {stop?})`, `setVolume(kanal, v)`.
 Namen (weitere über `register` im eigenen Modul): `click, hover, count, go, success, fail, fanfare, coin, pickup, hit, thud, crash, splash, step, jump, land, whoosh, horn, bell, churchbell, hammer, press, cheer, crowd, applause, laugh, quack, bark, moo, birds, crickets, wind, rain, thunder, river, fire, spray, engine, rotor, propeller, train, trainhorn, siren, squeak, pop, zap, cut, saw, clank, chime, whistle, ball, bounce, net, glass, metal, wood, stone, door, card, dice, bite, sizzle, pour, bubble, rowing, sail`. Unbekannte Namen: leiser Klick, kein Fehler.
 ### sky: `hour (0..24), setHour(h), weather ('clear'|'cloudy'|'rain'|'fog'|'storm'|'snow'), setWeather(w), sunDir, night (0..1), wind {x,z}`
+Räume und Dächer: `ctx.innen.add({x,z,w,d,rot | pts | x,z,r, y0,y1, offen?, hall?, dumpf?, hell?}) -> entfernen()`, `at(x,y,z) -> bool`, `an` (0..1, Kamera im Raum). Darin bleibt es trocken und schneefrei (`src/gfx/innen.js`).
 ### save: `get(k, voreinstellung), set(k, v), money, addMoney(n, grund)`; interact: `add({x,z,y?,r,label,key:'use'|'talk',enabled?,action}) -> entfernen()`; bus: `on, once, emit`.
 Weitere Ereignisse: `play, pause, ready, minigame:start {id}, minigame:end {id, score, medal, failed}, money, settings, tile:buildings, collect {id}, story:step {id}, job:done {id}, vehicle:crash {v, force}`.
 ### gfx: `mat(name, {color,…})` aus `src/gfx/materials.js` für alle Alltagsmaterialien (geteilt, nie verändern).

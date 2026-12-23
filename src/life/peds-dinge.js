@@ -70,7 +70,7 @@ const BAU = {
 };
 /** Obergrenzen je Sorte; Rest 12. Werfen Schatten: alles außer der Liste */
 const MAX = { schirm: 60, hund: 12, hundebein: 48, hundeschwanz: 12, tuete: 24, koffer: 16, stern: 24, staub: 90, note: 40, herz: 40, melone: 24, melonenstueck: 40, handy: 20, blitz: 8, karrenrad: 16, pedal: 24, schwanenfluegel: 6, schwanenfuss: 6, rufzeichen: 16 };
-const OHNE_SCHATTEN = new Set(['laterne', 'staub', 'note', 'stern', 'herz', 'blitz', 'rufzeichen', 'handy', 'pedal']), LEUCHTET = new Set(['blitz', 'note', 'stern', 'herz', 'rufzeichen', 'laterne', 'schein']);
+const OHNE_SCHATTEN = new Set(['laterne', 'staub', 'note', 'stern', 'herz', 'blitz', 'rufzeichen', 'handy', 'pedal', 'tuete', 'handtasche', 'kamera', 'buch', 'hundeschwanz', 'melonenstueck']), LEUCHTET = new Set(['blitz', 'note', 'stern', 'herz', 'rufzeichen', 'laterne', 'schein']);
 
 export class Dinge {
   constructor(ctx) {

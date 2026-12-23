@@ -1,9 +1,14 @@
 """Nacharbeit nach roads.py, terrain.py, gleise_frei.py und buildings.py: Jede befahrbare Straße wird auch in den Daten wirklich passierbar.
-Aufruf: tools/geo/.venv/bin/python tools/geo/fahrbahn_frei.py [--ein ORDNER] [--aus ORDNER]   (Standard: public/data). Mehrfaches Aufrufen ändert nichts mehr.
+Aufruf: tools/geo/.venv/bin/python tools/geo/fahrbahn_frei.py [--ein ORDNER] [--aus ORDNER]   (Standard: public/data). Ein zweiter Lauf auf dem Ergebnis ändert fast nichts mehr (einzelne Deckenden wachsen noch einmal um 1,5 m).
 Kontrolle danach mit fahrbahn_pruefen.py.
 
 1. Brückenenden: Das 4-m-Raster fällt an der Widerlagerkante ab, dort läge das Deck bis 2 m über dem Boden. Der Brückenteil wird deshalb landwärts verlängert,
-   bis er stufenlos auf dem Damm aufliegt. Liegt das Deckende unter dem Boden, wird es angehoben."""
+   bis er stufenlos auf dem Damm aufliegt. Liegt das Deckende unter dem Boden, wird es angehoben.
+2. Gelände an Bahnübergängen, in Unterführungen und an Kanten: geglättetes Fahrbahnprofil, ausgeglichen auf den Rasterknoten; nie über Decks oder Gleise.
+3. Stichwege, die in einer Hauswand enden, werden gekürzt; Achsen, die eine Hauswand streifen, höchstens 1,6 m versetzt.
+4. Mauern und Grundrisszipfel, die dann noch in die Fahrbahn ragen, werden gekürzt.
+5. Echte Durchfahrten unter Häusern bekommen eine Öffnung (Feld u).
+6. Gelände unter Brückendecks in voller Breite tiefer als die Fahrbahn."""
 import argparse, json, math, os, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -365,6 +370,7 @@ def durchfahrten(R, G, H, info=print):
         rest.sort(key=lambda r: -Polygon(r).area)
         b["u"] = dict(y=int(round(decke[h] * 10)), r=[dm(np.array(o.exterior.coords)[:-1]) for o in auf[h]], c=[dm(r) for r in rest], w=[dm(s) for s in W], p=[dm(s) for s in P])
         if h in frei: b["u"]["f"] = 1
+        if b["g"] / 10 > decke[h] - 1: b["g"] = int(round(float(G(*np.array(V[h].exterior.coords).T).min()) * 10))   # Obergeschoss, das nur über dem Durchgang liegt: Wände und Körper reichen bis zum Boden
         info(f"  Haus {h} {b.get('s') or b.get('n') or ''} k{b['k']}: Decke {decke[h]:.1f} ({', '.join(f'K{i} c{c}' for i, c, *_ in weg.get(h, []))}), {len(rest)} Körper, {len(W)} Wände, {len(P)} Öffnungen nach außen {sum(np.hypot(*(q - p)) for p, q in P):.0f} m")
     return set(ids)
 
@@ -415,6 +421,27 @@ def orte(funde):
     return aus + [GROSS[g] for g in gross]
 
 
+def unter_decks(R, G, luft=.05):
+    """6. Das Gelände bleibt in voller Breite unter dem Brückendeck, sonst wächst dort Gras durch die Fahrbahn. Nur so viel wie nötig (kleinste Änderung der drei Knoten je Dreieck). An den Deckenden bleibt der Anschluss in der Achse stufenlos."""
+    P, an, E = [], knoten(R), R["edges"]
+    for i, e in enumerate(R["edges"]):
+        if not (e.get("br") and e.get("y")) or e["c"] > 9: continue
+        k = FP.Kante(i, e); t = k.tritte(.5); q, n = k.lage(t); y = np.interp(t, k.s, k.y); h = e["w"] / 2 + (.9 if e["c"] <= 6 else .3)
+        P += [np.c_[q + n * a, y - luft, np.ones(len(t))] for a in np.linspace(-h, h, max(5, int(h * 2 / .8) + 1))]
+        for kn, m in ((e["a"], 0), (e["b"], -1)):
+            if any(not E[o].get("br") for o, _ in an[kn]) and float(G(*q[m])) > y[m] - .2: P.append(np.array([[*q[m], y[m] - .1, -1]]))        # Untergrenze
+    P = np.concatenate(P); P = P[~((P[:, 0] > 712) & (P[:, 0] < 790) & (P[:, 1] > 262) & (P[:, 1] < 339))]; vor = G.h.copy()
+    P = P[G(P[:, 0], P[:, 1]) - P[:, 2] > -.6]; S = P[:, 3]; u = (P[:, 0] - FP.X0) / 4; v = (P[:, 1] - FP.Z0) / 4; i, j = u.astype(int), v.astype(int); a, b = u - i, v - j; o = a + b < 1
+    I = np.where(o, [j, j, j + 1], [j + 1, j + 1, j]) * FP.NX + np.where(o, [i, i + 1, i], [i + 1, i, i + 1]); W = np.where(o, [1 - a - b, a, b], [a + b - 1, 1 - a, 1 - b]); H = G.h.reshape(-1); erst = None
+    for runde in range(400):
+        zu = np.flatnonzero(((H[I] * W).sum(0) - P[:, 2]) * S > .004); erst = len(zu) if erst is None else erst
+        if not len(zu): break
+        for p in zu:
+            k, w = I[:, p], W[:, p]; d = H[k] @ w - P[p, 2]
+            if d * S[p] > 0: H[k] -= w * d / (w @ w)
+    G.h = H.reshape(G.h.shape); d = vor - G.h; return f"Gelände unter Decks: {erst} Proben zu hoch, {int((abs(d) > .005).sum())} Knoten geändert, höchstens {d.max():.2f} m gesenkt und {-d.min():.2f} m gehoben, übrig {len(zu)}"
+
+
 def main():
     import shapely, shutil, tempfile, time
     ap = argparse.ArgumentParser(); ap.add_argument("--ein", default=FP.STANDARD); ap.add_argument("--aus"); a = ap.parse_args(); aus = a.aus or a.ein; t0 = time.time(); info = lambda *t: print(*t, flush=True)
@@ -436,7 +463,7 @@ def main():
     for x, z, t, m in sorted(BR, key=lambda v: -abs(v[3])): abs(m) > .1 and info(f"  ({x:.0f},{z:.0f}) {m:.2f} m: {t}")
     schreiben(); F, _ = FP.pruefen(aus, arten=["haus"]); stutzen(R, H, [f for f in F if f["art"] == "haus"], info); schreiben(); F, _ = FP.pruefen(aus, arten=["gelaende"]); O = orte(F) + [(x, z, 13) for x, z, t, _ in BR if "fürs Gelände" in t]; info("Gelände,", len(O), "Stellen"); O and gelaende(R, G, RL, rohhoehe(), O, info)
     for x, z, y in SCHWELLE: j, i = int((z - FP.Z0) / 4), int((x - FP.X0) / 4); G.h[j, i] = max(G.h[j, i], y)
-    schreiben(); info(f"fertig nach {time.time() - t0:.0f} s")
+    info(unter_decks(R, G)); schreiben(); info(f"fertig nach {time.time() - t0:.0f} s")
 
 
 if __name__ == "__main__": main()

@@ -27,9 +27,14 @@ function andere(s, spec, ctx, finger) {
   };
   for (const x of s.split(/\s*(?:\/|·|,|\boder\b|\+)\s*/)) teil(x.trim()); if (platz >= 0) aus[platz] = stick(R); return [...new Set(aus.filter(Boolean))].filter((x, i, l) => !(x.startsWith('Stick ') && l.includes('Stick'))).join(s.includes('+') ? ' + ' : ' / ') || null;
 }
+/** Tastennamen mitten im Satz: „Zielen (Shift: ganz fein)" */
+function satz(s, spec, ctx, g) {
+  if (SPIELE[spec.id]?.roh) return s; if (g === 'tast') return tastatur(s, ctx.input); const L = (a) => t(ctx.input.label(a)), F = (a) => { const b = (knoepfe(spec) ?? []).find(([x]) => x === a); return b && `„${b[1].replace(/-(?=\p{Ll})/gu, '')}“`; };
+  if (g === 'finger') s = s.replace(/ \([^)]*(?:Pfeiltasten|Maus)[^)]*\)/g, ''); return s.replace(/(?<!\p{L})Q und E(?!\p{L})/u, (m) => g === 'pad' ? `${L('yawL')} und ${L('yawR')}` : m).replace(/(?<!\p{L})A(?: und |, | \/ )D(?!\p{L})/u, 'Stick ←→').replace(/Leertaste|Shift/g, (m) => (g === 'pad' ? L : F)(TASTE[m]) ?? m);
+}
 const ISTTASTE = /(?<![\p{L}\d])(Leertaste|Shift|Enter|Maus|Mausrad|Klick|Linke Maustaste|Rechte Maustaste|WASD|[A-Z]|[←→↑↓])(?![\p{L}\d])/u;
 export function anleitung(ctx, spec) {
   const g = ctx.touch?.on ? 'finger' : ctx.input.lastDevice === 'gamepad' ? 'pad' : 'tast', D = SPIELE[spec.id] ?? {}, aus = [];
-  for (const h of spec.how ?? []) { const k = t(h.keys), fest = D[g]?.[k]; if (fest === null) continue; const n = fest ?? (!ISTTASTE.test(k) ? k : g === 'tast' ? tastatur(k, ctx.input, D.roh) : andere(k, spec, ctx, g === 'finger')); if (n) aus.push({ k: n, s: t(h) }); }
+  for (const h of spec.how ?? []) { const k = t(h.keys), fest = D[g]?.[k]; if (fest === null) continue; const n = fest ?? (!ISTTASTE.test(k) ? k : g === 'tast' ? tastatur(k, ctx.input, D.roh) : andere(k, spec, ctx, g === 'finger')); if (n) aus.push({ k: n, s: satz(t(h), spec, ctx, g) }); }
   return aus;
 }

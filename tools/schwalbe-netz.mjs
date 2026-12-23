@@ -1,19 +1,17 @@
 // Kommt die Schwalbe wirklich überall durch? Prüft das ganze Straßennetz (Klassen 0 bis 9) mit allen festen Körpern des Spiels und fährt danach lange Zufallsrouten mit der echten Fahrphysik.
 //
-//   node tools/schwalbe-netz.mjs [--teil netz,fahrt,bild] [--routen 12] [--saat 7] [--um x,z,r] [--ohne wahrzeichen,moebel] [--frisch] [--zeilen 40]
+//   node tools/schwalbe-netz.mjs [--teil netz,fahrt,rang,bild,punkt] [--routen 12] [--saat 7] [--um x,z,r] [--ohne wahrzeichen,moebel] [--frisch] [--zeilen 40]
 //     netz   jede Kante alle 0,5 m (Höhe) und alle 2 m (Durchlass): Stufen, Löcher, Steilstellen, Wasser, Körper in der Fahrbahn, Brückenanschlüsse, Zusammenhang der Stadtteile
 //     fahrt  Zufallsrouten mit src/vehicles/schwalbe.js, einfacher Wegfolger, Zeitraffer: Stürze, Hängenbleiben (< 1 m/s länger als 3 s), unter dem Gelände, neben der Brücke
 //     bild   die zehn schlimmsten Stellen im laufenden Spiel nachfahren und fotografieren (Browser, Spur SHOT_LOCK=schwalbe)
-//   Ergebnisse: .shots/schwalbe-netz/{netz,fahrt,rang}.json und bild-NN-*.png. Rückgabe 1, wenn es Stellen gibt, an denen man nicht durchkommt.
+//   Ergebnisse: .shots/schwalbe-netz/{netz,fahrt,rang}.json und bild-NN-*.jpg. Rückgabe 1, wenn es Stellen gibt, an denen man nicht durchkommt.
 //
 // Die Welt wird ohne Browser aus denselben Modulen gebaut wie im Spiel: world.js, roads-werk.js (Masten, Schilder, Geländer), physics.js (Auffahrten), landmarks/*, vegetation*, furniture-place.js.
 // Jeder Körper weiß, aus welcher Datei er kommt (c.von). So steht zu jedem Fund gleich, wer zuständig ist.
 import { registerHooks } from 'node:module';
 import { readFileSync, existsSync, mkdirSync, writeFileSync, statSync, readdirSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
-import { setPriority } from 'node:os';
 import { fileURLToPath } from 'node:url';
-try { setPriority(2); } catch { /* egal */ }
 const o = {}; for (let i = 2; i < process.argv.length; i++) if (process.argv[i].startsWith('--')) { const k = process.argv[i].slice(2); o[k] = process.argv[i + 1]?.startsWith('--') || process.argv[i + 1] == null ? '1' : process.argv[++i]; }
 const oben = new URL('../', import.meta.url), AUS = fileURLToPath(new URL('.shots/schwalbe-netz/', oben)), TEILE = (o.teil ?? 'netz,fahrt').split(','), OHNE = new Set((o.ohne ?? '').split(',')), t0 = Date.now();
 mkdirSync(AUS, { recursive: true });
@@ -125,9 +123,20 @@ const wer = (c) => c ? `${c.von}${c.kind ? ' [' + c.kind + ']' : ''}` : 'public/
 /** steht der Körper einem Fahrzeug im Weg, dessen Boden bei y liegt? Bedingungen wie Vehicle._walls/_wall/_post */
 function imWeg(c, x, z, y) { if (c.ghost || c.y0 > y + 1.16 || !c.top && c.y1 < y + .32) return false; if (c.top) { const t = c.top(x, z) ?? (c.type === 'circle' ? c.y1 : null); if (t == null || t < y + (c.kind === 'bridge' ? .8 : .35) || c.kind === 'bridge' && t - 1.1 > y + 1.16) return false; } if (c.type === 'circle') return (x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + RAD) ** 2; if (x < c.bb[0] - RAD || x > c.bb[2] + RAD || z < c.bb[1] - RAD || z > c.bb[3] + RAD) return false; return pip(c.pts, x, z) || rand(c.pts, x, z) < RAD; }
 
+/** Wege, die an einer Haustür, einem Tor oder in einem Durchgang enden (Sackgasse, die letzten Meter): kein Fehler, eigene Art. Gibt die Kanten zurück */
+function tueren(funde) {
+  for (const q of funde) if (['stufe', 'unter-der-bruecke', 'anschluss'].includes(q.art)) { const e = welt.roads.edges[q.kante], g = (i) => welt.roads.adj[i].filter((l) => l.e.c <= 9).length; if (e.br && (g(e.b) === 1 && q.s > e.len - 3 || g(e.a) === 1 && q.s < 3)) q.art = 'stegende'; } // Aussichtssteg: das Ende hat ein Geländer
+  const W = welt.roads, grad = (i) => W.adj[i].filter((l) => l.e.c <= 9).length, k = []; for (const q of funde) { if (!['dicht', 'versperrt', 'mitte'].includes(q.art) || q.klasse < 5) continue; const e = W.edges[q.kante], nah = e.tu ? 12 : 6, bis = q.s + (q.art === 'mitte' ? 0 : q.mass); if (grad(e.b) === 1 && q.s > e.len - nah || grad(e.a) === 1 && bis < nah) { q.art = 'haustuer'; k.push(q.kante); } } return k;
+}
+/** Querneigung: liegt die Fahrbahn seitlich der Achse schief im Gelände? Gemessen in Spurmitte und am Rand, mehr als 20 Prozent und 25 cm */
+function querPruefen() {
+  const W = welt.roads, out = []; for (const e of W.edges) { if (e.c > 6 || e.br || e.tu || e.len < 3) continue; const m = W.at(e, e.len / 2); if (!drin(m.x, m.z)) continue; let st = null; const ab = () => { if (st) { const p = W.at(e, st.s); out.push({ art: 'schief', x: R(p.x, 1), z: R(p.z, 1), y: R(st.y), mass: R(st.d), kante: e.i, klasse: e.c, strasse: W.name(e) || NAME[e.c], s: R(st.s, 1), wer: 'public/data/terrain.bin', was: `${R(st.u, 1)} m neben der Achse ${R(st.d * 100, 0)} cm ${st.d > 0 ? 'höher' : 'tiefer'} (${R(st.g * 100, 0)} % quer), ${R(st.bis - st.von + 1, 0)} m lang` }); st = null; } };
+    for (let s = 0; s <= e.len; s += 1) { const p = W.at(e, s); if (!geo.inWorld(p.x, p.z, 8)) continue; const y = welt.height(p.x, p.z), cx = Math.cos(p.heading), cz = -Math.sin(p.heading); let b = null; for (const u of [-e.w / 2 + .3, -e.w / 4, e.w / 4, e.w / 2 - .3]) { const d = welt.height(p.x + cx * u, p.z + cz * u) - y, g = Math.abs(d / u); if (Math.abs(d) > .25 && g > .2 && (!b || g > b.g)) b = { d, u: Math.abs(u), g, s, y }; } if (b) { if (!st) st = { ...b, von: s }; else if (b.g > st.g) Object.assign(st, b); st.bis = s; } else ab(); } ab(); }
+  return out;
+}
 async function netzPruefen() {
   const W = welt.roads, funde = [], nodeY = new Map(), zu = new Set(), L = {}; let proben = 0, laenge = 0;
-  const melde = (art, e, s, p, mass, mehr) => funde.push({ art, x: R(p.x, 1), z: R(p.z, 1), y: R(mehr.y, 2), mass: R(mass), kante: e.i, klasse: e.c, strasse: W.name(e) || NAME[e.c], s: R(s, 1), ...mehr });
+  const melde = (art, e, s, p, mass, mehr) => funde.push({ art, x: R(p.x, 1), z: R(p.z, 1), mass: R(mass), kante: e.i, klasse: e.c, strasse: W.name(e) || NAME[e.c], s: R(s, 1), ...mehr, y: R(mehr.y, 2) });
   for (const e of W.edges) if (e.br && e.y) for (const [n, y] of [[e.a, e.y[0]], [e.b, e.y.at(-1)]]) nodeY.set(n, Math.max(nodeY.get(n) ?? -1e9, y));
   for (const e of W.edges) {
     if (e.c > 9 || e.aus || e.len < .4) continue; const m = W.at(e, e.len / 2); if (!drin(m.x, m.z)) continue; if (e.i % 100 === 0) { await atme(); if (e.i % 1000 === 0) sag(`  Kante ${e.i} von ${W.edges.length}, ${funde.length} Funde`); }
@@ -160,6 +169,7 @@ async function netzPruefen() {
     for (const [c, q] of blick) { const ein = Math.min(e.w, q.n * .3 + .06); if (q.mitte < .35 && ein < e.w * .95 || ein > (e.c <= 6 ? .5 : .7)) { const p = P[q.i]; melde(q.mitte < .35 ? 'mitte' : 'ragt', e, q.i * ds, p, ein, { y: q.y, wer: wer(c), was: was(c), abstand: R(q.mitte), kx: R(c.x ?? (c.bb[0] + c.bb[2]) / 2, 1), kz: R(c.z ?? (c.bb[1] + c.bb[3]) / 2, 1) }); } }
   }
   sag(`${(laenge / 1000).toFixed(1)} km Weg geprüft, ${proben} Höhenproben, ${funde.length} Funde`);
+  for (const k of tueren(funde)) zu.delete(k); funde.push(...querPruefen());
   // Zusammenhang: Netz ohne die gesperrten Kanten
   const vater = Int32Array.from({ length: W.nodes.length / 2 }, (_, i) => i), f = (i) => { while (vater[i] !== i) i = vater[i] = vater[vater[i]]; return i; }, eben = funde.filter((q) => q.art === 'unter-der-bruecke' || q.art === 'anschluss' && Math.abs(q.mass) > SPUNG).map((q) => q.kante), gesperrt = new Set([...zu, ...eben]); for (const e of W.edges) if (e.c <= 9 && !gesperrt.has(e.i)) vater[f(e.a)] = f(e.b);
   const gross = new Map(); for (let i = 0; i < vater.length; i++) if (W.adj[i].some((l) => l.e.c <= 9)) gross.set(f(i), (gross.get(f(i)) ?? 0) + 1); const inseln = [...gross.entries()].sort((a, b) => b[1] - a[1]); const verbunden = [], ref = ORTE[0]; const knoten = (q) => { const r = W.nearest(q[1], q[2], 400, (e) => e.c <= 6 && !gesperrt.has(e.i)); return r ? r.edge.a : null; };
@@ -171,8 +181,8 @@ async function netzPruefen() {
 const ORTE = [['Markt', -40, 20], ['Pratau', -42.9, 2639.4], ['Piesteritz', -3216, -166], ['Hauptbahnhof', 1240, -200], ['Trajuhnscher Bach', 1035, -987], ['Trajuhn', 2220, -3206], ['Elbbrücke', 740, 640], ['Stickstoffwerk', -3634, -1187]];
 
 // ---------------------------------------------------------------- Wertung und Ausgabe
-const KW = [3, 2.6, 2.4, 2, 1.8, 1.9, 1.1, .8, .9, .7], AW = { dicht: 60, 'unter-der-bruecke': 45, anschluss: 40, versperrt: 24, wasser: 14, stufe: 16, loch: 14, steil: 6, mitte: 9, ragt: 2 };
-const wert = (q) => { let k = AW[q.art] ?? 1; const m = Math.abs(q.mass); if (q.art === 'stufe') k *= q.mass > 0 ? 1.3 : klemm(m, .35, 3); if (q.art === 'wasser') k *= m > .85 ? 3 : m > .3 ? 1 : .3; if (q.art === 'steil') k *= klemm(m / 45, .6, 2); if (q.art === 'ragt') k *= klemm(m / 1.2, .4, 2.5); if (q.art === 'loch') k *= klemm(m, .5, 2.5); return k * KW[q.klasse]; };
+const KW = [3, 2.6, 2.4, 2, 1.8, 1.9, 1.1, .8, .9, .7], AW = { dicht: 60, 'unter-der-bruecke': 45, anschluss: 40, versperrt: 24, wasser: 14, stufe: 16, loch: 14, steil: 6, mitte: 9, ragt: 2, schief: 8, haustuer: .2, stegende: .5 };
+const wert = (q) => { let k = AW[q.art] ?? 1; if (q.art === 'mitte' && q.klasse <= 4) k = 40; if (q.art === 'schief') k *= klemm(Math.abs(q.mass), .3, 2.2); const m = Math.abs(q.mass); if (q.art === 'stufe') k *= q.mass > 0 ? 1.3 : klemm(m, .35, 3); if (q.art === 'wasser') k *= m > .85 ? 3 : m > .3 ? 1 : .3; if (q.art === 'steil') k *= klemm(m / 45, .6, 2); if (q.art === 'ragt') k *= klemm(m / 1.2, .4, 2.5); if (q.art === 'loch') k *= klemm(m, .5, 2.5); return k * KW[q.klasse]; };
 /** Funde, die dieselbe Stelle meinen, zusammenziehen (12 m) */
 function haufen(l) { const s = l.map((q) => ({ ...q, wert: wert(q) })).sort((a, b) => b.wert - a.wert), out = []; for (const q of s) { const h = out.find((k) => Math.hypot(k.x - q.x, k.z - q.z) < 12 && Math.abs((k.y ?? 0) - (q.y ?? 0)) < 5); if (h) { h.dazu.push(q); h.wert += q.wert * .15; } else out.push({ ...q, dazu: [] }); } return out.sort((a, b) => b.wert - a.wert); }
 function zeig(n) {
@@ -181,8 +191,106 @@ function zeig(n) {
   const h = haufen(n.funde); console.log(`\nRangliste (${h.length} Stellen):`); h.slice(0, +(o.zeilen ?? 40)).forEach((q, i) => console.log(`${String(i + 1).padStart(3)}. ${R(q.wert, 0).toString().padStart(4)}  ${q.art.padEnd(17)} (${q.x}, ${q.z}) y ${q.y}  Maß ${q.mass}  Kl. ${q.klasse} ${q.strasse}  #${q.kante}  ${q.was}  <- ${q.wer}${q.dazu.length ? `  +${q.dazu.length}` : ''}`)); return h;
 }
 
+
+// ---------------------------------------------------------------- Fahren
+const zufall = (a) => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const TEMPO = [20, 18, 16, 13.5, 8, 7, 8, 9, 7.5, 5]; // m/s je Klasse
+/** Weg über alle Klassen bis 9; schon befahrene Kanten kosten mehr, damit jede Route Neues sieht */
+function wegVon(a, b, war, auto) {
+  const W = welt.roads, g = new Map([[a, 0]]), von = new Map(), zu = new Set(), H = [[0, a]]; const rein = (v) => { H.push(v); let i = H.length - 1; while (i) { const p = i - 1 >> 1; if (H[p][0] <= H[i][0]) break; [H[p], H[i]] = [H[i], H[p]]; i = p; } }, raus = () => { const r = H[0], l = H.pop(); if (H.length) { H[0] = l; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= H.length) break; if (c + 1 < H.length && H[c + 1][0] < H[c][0]) c++; if (H[i][0] <= H[c][0]) break; [H[c], H[i]] = [H[i], H[c]]; i = c; } } return r; };
+  while (H.length) { const [d, u] = raus(); if (u === b) { const r = []; for (let k = u; von.has(k);) { const f = von.get(k); r.push(f); k = f.dir > 0 ? f.e.a : f.e.b; } return r.reverse(); } if (zu.has(u)) continue; zu.add(u); for (const l of W.adj[u]) { const e = l.e; if (e.c > 9 || e.aus || auto && (e.c > 6 || e.ow && l.dir < 0) || zu.has(l.to)) continue; const c = d + e.len * (e.c > 6 ? 1.15 : 1) * (war.has(e.i) ? 2.4 : 1) + 1; if (c < (g.get(l.to) ?? 1e18)) { g.set(l.to, c); von.set(l.to, l); rein([c, l.to]); } } } return null;
+}
+/** Fahrspur: alle 1,5 m ein Punkt, rechts der Mitte, Ecken gerundet, Tempo aus Klasse und Krümmung */
+function spur(kanten) {
+  const P = []; for (const { e, dir } of kanten) { const n = Math.max(1, Math.round(e.len / 1.5)), seit = e.c <= 3 && !e.ow ? Math.min(e.w / 4, 1.7) : e.c <= 6 && !e.ow ? Math.min(e.w * .18, .7) : 0; for (let i = P.length ? 1 : 0; i <= n; i++) { const s = dir > 0 ? e.len * i / n : e.len * (1 - i / n), q = welt.roads.at(e, s), h = dir > 0 ? q.heading : q.heading + Math.PI; P.push({ x: q.x + Math.cos(h) * seit, z: q.z - Math.sin(h) * seit, e, s, y: q.y }); } }
+  const n = P.length; for (let k = 0; k < 6; k++) { let vx = P[0].x, vz = P[0].z; for (let i = 1; i < n - 1; i++) { const x = P[i].x, z = P[i].z; P[i].x = (vx + 2 * x + P[i + 1].x) / 4; P[i].z = (vz + 2 * z + P[i + 1].z) / 4; vx = x; vz = z; } }
+  let l = 0; for (let i = 0; i < n; i++) { const a = P[Math.max(0, i - 3)], b = P[i], c = P[Math.min(n - 1, i + 3)], w = Math.abs(dreh(Math.atan2(c.x - b.x, c.z - b.z) - Math.atan2(b.x - a.x, b.z - a.z))), d = Math.hypot(c.x - a.x, c.z - a.z) / 2 || 1; b.v = i < 3 || i > n - 4 ? TEMPO[b.e.c] : Math.max(1.8, Math.min(TEMPO[b.e.c], Math.sqrt(4.2 * Math.max(1.4, d / Math.max(w, 1e-3))))); if (i) l += Math.hypot(b.x - P[i - 1].x, b.z - P[i - 1].z); b.l = l; }
+  P[n - 1].v = 1; for (let i = n - 2; i >= 0; i--) P[i].v = Math.min(P[i].v, Math.sqrt(P[i + 1].v ** 2 + 2 * 3.2 * (P[i + 1].l - P[i].l))); P.laenge = l; return P;
+}
+class Fahrer {
+  constructor(v) { this.v = v; this.i = 0; }
+  neu(P, i = 0) { this.P = P; this.i = i; this.rueck = 0; }
+  /** ein Bild lenken; gibt den Abstand zur Spur zurück */
+  lenke(dt) {
+    const { v, P } = this, c = v.controls, x = v.pos.x, z = v.pos.z, V = Math.max(.1, v.speed); let b = 1e9, bi = this.i; for (let k = this.i; k < Math.min(P.length, this.i + 14); k++) { const d = (P[k].x - x) ** 2 + (P[k].z - z) ** 2; if (d < b) { b = d; bi = k; } } this.i = bi;
+    if (this.rueck > 0) { this.rueck -= dt; c.throttle = -1; c.steer = this.seite; c.brake = 0; return Math.sqrt(b); } // zurück und zur Seite, wie ein Mensch, der festsitzt
+    const L = Math.max(2.4, V * .45); let k = bi; while (k < P.length - 1 && P[k].l - P[bi].l < L) k++; let tx = P[k].x, tz = P[k].z; if (this.aus > 0) { this.aus -= dt; const h = Math.atan2(-(P[Math.min(P.length - 1, k + 1)].x - P[bi].x), -(P[Math.min(P.length - 1, k + 1)].z - P[bi].z)); tx += Math.cos(h) * this.seite * 1.6; tz -= Math.sin(h) * this.seite * 1.6; }
+    const e = dreh(Math.atan2(-(tx - x), -(tz - z)) - v.s.h), wm = V / Math.hypot(1.95, V * V / 9.15); c.steer = klemm(-(e * 4.6 - v.w.y * .25) / wm, -1, 1); const soll = Math.min(P[bi].v, P[Math.min(P.length - 1, bi + 2)].v) * (Math.abs(e) > .9 ? .4 : 1), f = soll - v.speed; c.throttle = f > 0 ? klemm(f * .6 + .25, 0, 1) : f < -.6 ? klemm(f * .35, -1, 0) : 0; c.brake = c.handbrake = c.pitch = c.boost = 0; return Math.sqrt(b);
+  }
+}
+async function fahren() {
+  const { default: anmelden } = await import('../src/vehicles/schwalbe.js'), W = welt.roads, rnd = zufall(+(o.saat ?? 7)), war = new Set(), funde = [], routen = [], hoehe = (x, z) => ctx.roads.height(x, z), DT = 1 / 30; ctx.vehicles = { list: [], types: {}, fx: null }; await anmelden(ctx, ctx.vehicles);
+  let jetzt = null, stoss = null, R0 = null; const ort = (v) => { const q = jetzt?.P[jetzt.i]; return { x: R(v.pos.x, 1), y: R(v.pos.y, 2), z: R(v.pos.z, 1), kante: q?.e.i, klasse: q?.e.c, strasse: q ? W.name(q.e) || NAME[q.e.c] : '', s: R(q?.s, 1), h: R(v.heading, 2) }; }, merk = (art, v, mehr) => { const f = { art, route: R0.nr, t: R(ctx.time.now - R0.t0, 1), km: R((jetzt?.P[jetzt.i]?.l ?? 0) / 1000, 2), kmh: R(kmh(v.speed), 0), ...ort(v), ...mehr }; funde.push(f); R0[art] = (R0[art] ?? 0) + 1; if (o.laut) sag('   ', JSON.stringify(f)); };
+  bus.on('vehicle:crash', (e) => { if (!R0 || e.v !== R0.v) return; stoss = { c: e.collider, k: e.force, t: ctx.time.now, x: e.x, z: e.z }; if (e.force > 2.4) { const id = e.collider; if (!R0.gestossen.has(id)) { R0.gestossen.add(id); merk('stoss', e.v, { kraft: R(e.force, 1), wer: wer(e.collider), was: was(e.collider), kx: R(e.x, 1), kz: R(e.z, 1) }); } } });
+  bus.on('schwalbe:sturz', (e) => { if (!R0 || e.v !== R0.v) return; const c = stoss && ctx.time.now - stoss.t < .2 ? stoss.c : null; merk('sturz', e.v, { grund: e.art, kraft: R(e.k, 1), wer: c ? wer(c) : e.art === 'wasser' ? 'public/data/water.json / terrain.bin' : 'public/data/terrain.bin', was: c ? was(c) : e.art }); });
+  const punkte = ORTE.slice(0, 6), n = +(o.routen ?? 12), kn = (q) => { const r = W.nearest(q[1], q[2], 300, (e) => e.c <= 4); return r.s < r.edge.len / 2 ? r.edge.a : r.edge.b; }, haupt = W.nodes.length / 2, zuf = () => { for (;;) { const i = rnd() * haupt | 0, q = W.node(i); if (W.adj[i].some((l) => l.e.c <= 9) && geo.inWorld(q.x, q.z, 150)) return i; } };
+  const plan = [['Markt – Pratau – Hauptbahnhof', kn(punkte[0]), kn(punkte[1]), kn(punkte[3])], ['Hauptbahnhof – Piesteritz – Markt', kn(punkte[3]), kn(punkte[2]), kn(punkte[0])], ['Trajuhnscher Bach – Altstadt – Trajuhn', kn(punkte[4]), kn(punkte[0]), kn(punkte[5])]]; while (plan.length < n) plan.push(['Zufall', zuf(), zuf(), zuf(), zuf()]);
+  for (let nr = 0; nr < n; nr++) {
+    const [name, ...K] = plan[nr]; let kanten = [], ok = true; for (let i = 1; i < K.length; i++) { const w = wegVon(K[i - 1], K[i], war, nr < 2); if (!w) { ok = false; continue; } if (kanten.length && w.length && (kanten.at(-1).dir > 0 ? kanten.at(-1).e.b : kanten.at(-1).e.a) !== (w[0].dir > 0 ? w[0].e.a : w[0].e.b)) { ok = false; break; } kanten.push(...w); for (const l of w) war.add(l.e.i); }
+    // Kehrtwenden an den Zwischenzielen herausnehmen
+    kanten = kanten.filter((l, i) => !(kanten[i + 1]?.e === l.e || kanten[i - 1]?.e === l.e)); if (kanten.length < 5) { sag('Route', nr + 1, 'zu kurz'); continue; } const P = spur(kanten), v = ctx.vehicles.types.schwalbe.create(ctx, { color: undefined }), r = R0 = { nr: nr + 1, name, km: R(P.laenge / 1000, 2), t0: ctx.time.now, v, ganz: ok, gestossen: new Set() }; v.type ??= 'schwalbe'; v.auto = true; v._road = (x, z, g) => { const h = hoehe(x, z); return h > 0 ? g + h : g; };
+    const hin = (i) => { const a = P[i], b = P[Math.min(P.length - 1, i + 3)]; v.driver = 'player'; v.place(a.x, a.z, Math.atan2(-(b.x - a.x), -(b.z - a.z)), a.y != null ? a.y + .3 : welt.height(a.x, a.z) + .3); v.liegt = 0; }; ctx.vehicles.list.length = 0; ctx.vehicles.list.push(v); ctx.player.vehicle = v; ctx.player.mode = 'vehicle'; hin(0); v.update(1 / 60); v.starten(true); const F = jetzt = new Fahrer(v); F.neu(P);
+    let still = 0, fest = 0, unter = 0, frei = 0, daneben = 0, schlepp = 0, gefahren = 0, letzteI = 0, luftMax = 0, steil = 0; const bis = ctx.time.now + P.laenge / 4 + 200, wall = Date.now(); let b = 0;
+    while (F.i < P.length - 4 && ctx.time.now < bis) {
+      ctx.time.now += DT; ctx.time.dt = DT; ctx.time.frame++; ctx.camera.position.set(v.pos.x, v.pos.y + 2, v.pos.z); const x0 = v.pos.x, z0 = v.pos.z, d = F.lenke(DT); v.update(DT); for (const s of ctx.systems) (s.late ?? leer).call(s, DT); gefahren += Math.hypot(v.pos.x - x0, v.pos.z - z0); const q = P[F.i]; if (v.luft > luftMax) luftMax = v.luft;
+      if (v.luft > .55 && !frei) { frei = 1; merk('fliegt', v, { wer: 'public/data/terrain.bin', was: 'mehr als 0,55 s ohne Boden' }); } else if (!v.luft) frei = 0;
+      const hier = welt.height(v.pos.x, v.pos.z); if (v.pos.y < hier - .4) { unter += DT; if (unter > .2 && unter < .2 + DT * 1.5) merk('unter-gelaende', v, { mass: R(hier - v.pos.y), wer: 'schwalbe.js / terrain.bin', was: '' }); } else unter = 0;
+      if (q.e.br && q.y != null && v.pos.y < q.y - 1.3 && !v.liegt) { daneben += DT; if (daneben > .2 && daneben < .2 + DT * 1.5) merk('neben-bruecke', v, { mass: R(q.y - v.pos.y), wer: 'public/data/roads.json (y der Brücke) / physics.js bridgeRamps', was: 'fährt unter statt auf dem Deck' }); } else daneben = 0;
+      if (v.liegt || v.sturzT > 0) { still = 0; continue; } still = Math.abs(v.speed) < 1 && F.rueck <= 0 ? still + DT : v.speed > 1.2 ? 0 : still; if (F.i > letzteI + 5) { letzteI = F.i; schlepp = 0; }
+      if (still > 3) { const c = [...welt.near(v.pos.x, v.pos.z, 1.5)].filter((c) => imWeg(c, v.pos.x - Math.sin(v.heading) * .7, v.pos.z - Math.cos(v.heading) * .7, v.pos.y)).sort((a, b) => (a.kind === 'bridge') - (b.kind === 'bridge'))[0] ?? (stoss && ctx.time.now - stoss.t < 3 ? stoss.c : null); if (!schlepp) merk('steckt', v, { wer: wer(c), was: was(c) || 'Gelände/Stufe', deck: q.y == null ? undefined : R(q.y - v.pos.y) }); still = 0; schlepp++; F.seite = schlepp % 2 ? 1 : -1; if (schlepp < 4) { F.rueck = 1.6; F.aus = 4.5; } else { merk('aufgegeben', v, { wer: wer(c), was: was(c) || 'Gelände/Stufe' }); schlepp = 0; let i = F.i; while (i < P.length - 5 && P[i].l - P[F.i].l < 14) i++; F.i = i; letzteI = i; hin(i); } }
+      if (d > 14) { merk('abgekommen', v, { mass: R(d), wer: '?', was: 'mehr als 14 m neben der Spur' }); hin(F.i); } if (++b % 3000 === 0) await atme(); void steil; void fest;
+    }
+    const zeit = ctx.time.now - r.t0; r.fertig = F.i >= P.length - 5; r.zeit = R(zeit, 0); r.gefahren = R(gefahren / 1000, 2); r.schnitt = R(kmh(gefahren / zeit), 0); r.luft = R(luftMax); r.wand = R((Date.now() - wall) / 1000, 0); r.rest = P.slice(F.i).length; const { v: _v, gestossen, t0: _t, ...x } = r; routen.push(x); R0 = null; ctx.vehicles.list.length = 0; v.dispose?.(); ctx._reitdienst?.alle.delete(v);
+    sag(`Route ${r.nr} ${name}: ${r.km} km, ${r.fertig ? 'am Ziel' : 'NICHT am Ziel'} nach ${r.zeit} s Spielzeit, Schnitt ${r.schnitt} km/h, Stürze ${r.sturz ?? 0}, steckt ${r.steckt ?? 0}, aufgegeben ${r.aufgegeben ?? 0}, Stöße ${r.stoss ?? 0}, neben Brücke ${r['neben-bruecke'] ?? 0}, unter Gelände ${r['unter-gelaende'] ?? 0}, fliegt ${r.fliegt ?? 0}`); writeFileSync(AUS + 'fahrt.json', JSON.stringify({ stand: new Date().toISOString(), routen, kanten: war.size, funde }, null, 1)); await atme();
+  }
+  const km = [...war].reduce((s, i) => s + W.edges[i].len, 0) / 1000; sag(`${routen.length} Routen, ${R(routen.reduce((s, r) => s + r.gefahren, 0), 1)} km gefahren, ${war.size} verschiedene Kanten (${R(km, 0)} km)`); return { routen, funde };
+}
+const FW = { sturz: 50, aufgegeben: 60, steckt: 30, 'unter-gelaende': 50, 'neben-bruecke': 40, stoss: 9, fliegt: 5, abgekommen: 6 };
+function zeigFahrt(f) { console.log('\nFahrten: Stellen nach Schwere'); const s = [...f.funde].map((q) => ({ ...q, wert: (FW[q.art] ?? 1) * (KW[q.klasse] ?? 1) })).sort((a, b) => b.wert - a.wert), out = []; for (const q of s) { const h = out.find((k) => Math.hypot(k.x - q.x, k.z - q.z) < 12); if (h) { h.dazu.push(q.art); h.wert += q.wert * .2; } else out.push({ ...q, dazu: [] }); } out.sort((a, b) => b.wert - a.wert); out.slice(0, +(o.zeilen ?? 40)).forEach((q, i) => console.log(`${String(i + 1).padStart(3)}. ${String(R(q.wert, 0)).padStart(4)}  ${q.art.padEnd(14)} (${q.x}, ${q.z}) y ${q.y}  ${q.kmh} km/h  R${q.route} Kl. ${q.klasse} ${q.strasse} #${q.kante}  ${q.grund ?? ''} ${q.was ?? ''}${q.kraft ? ` ${q.kraft} m/s` : ''}  <- ${q.wer}${q.dazu.length ? '  +' + q.dazu.join(',') : ''}`)); return out; }
+
+// ---------------------------------------------------------------- Rangliste und Bilder
+/** Netz und Fahrten zusammen, die schlimmsten zuerst; mit Anfahrt (Punkte alle Meter auf der Kante), damit man die Stelle nachfahren kann */
+function rangliste(netz, fahrt) {
+  tueren(netz?.funde ?? []); if (netz && !netz.funde.some((q) => q.art === 'schief')) netz.funde.push(...querPruefen());
+  const W = welt.roads, a = haufen((netz?.funde ?? []).filter((q) => !['haustuer', 'stegende'].includes(q.art))).map((q) => ({ ...q, aus: 'netz' })), b = fahrt ? zeigFahrt(fahrt).map((q) => ({ ...q, aus: 'fahrt' })) : [], alle = [];
+  for (const q of [...a, ...b].sort((x, y) => y.wert - x.wert)) { const h = alle.find((k) => Math.hypot(k.x - q.x, k.z - q.z) < 12 && Math.abs((k.y ?? 0) - (q.y ?? 0)) < 6); if (h) { h.wert += q.wert * .3; h.auch ??= []; h.auch.push(`${q.aus}: ${q.art}`); } else alle.push(q); }
+  alle.sort((x, y) => y.wert - x.wert); return alle.map((q, i) => { const e = W.edges[q.kante]; if (!e) return { nr: i + 1, ...q }; let s = q.s; if (s == null) { let d = 1e9; for (let t = 0; t <= e.len; t += .5) { const p = W.at(e, t), k = Math.hypot(p.x - q.x, p.z - q.z); if (k < d) { d = k; s = t; } } }
+    const r = q.richtung === 'zurück' ? -1 : q.richtung === 'hin' ? 1 : W.adj[e.a].length < 2 && s < 14 ? -1 : 1, L = []; // Anfahrt notfalls über die Nachbarkante
+    const vor = (n, m) => { const p0 = W.node(n), l = W.adj[n].map((l) => l.e).filter((k) => k !== e && k.c <= 9 && k.len > 1).map((k) => { const t = Math.min(k.len, m), p = W.at(k, k.a === n ? t : k.len - t), i = W.at(e, e.a === n ? Math.min(3, e.len) : Math.max(0, e.len - 3)); return { p, g: ((p.x - p0.x) * (i.x - p0.x) + (p.z - p0.z) * (i.z - p0.z)) / (Math.hypot(p.x - p0.x, p.z - p0.z) * Math.hypot(i.x - p0.x, i.z - p0.z) || 1) }; }).sort((a, b) => a.g - b.g)[0]; return l && l.g < .3 ? l.p : null; };
+    for (let t = s - r * 14; r > 0 ? t <= s + 8 : t >= s - 8; t += r) { const p = t < 0 ? vor(e.a, -t) : t > e.len ? vor(e.b, t - e.len) : W.at(e, t); if (p) L.push([R(p.x), R(p.z), p.y != null ? R(p.y) : null]); }
+    const { dazu, ...rest } = q; if (e.tu) rest.unten = true; return { nr: i + 1, ...rest, wert: R(q.wert, 0), weitere: dazu?.length ?? 0, richtung: r > 0 ? 'hin' : 'zurück', weg: L }; });
+}
+/** Browser: jede Stelle im echten Spiel mit 5 m/s nachfahren (nur Rechnen, ohne zu zeichnen), dann ein Bild */
+async function bilder() {
+  const { createRequire } = await import('node:module'), req = createRequire(import.meta.url), rang = JSON.parse(readFileSync(AUS + 'rang.json')), nr = (o.nr ?? '1,2,3,4,5,6,7,8,9,10').split(',').map(Number), T0 = Date.now(); process.env.SHOT_LOCK ??= 'schwalbe';
+  const slot = await req('./browser-sperre.cjs').platz({ hoechstens: 540e3 }); if (!slot) { sag('Warteschlange zu lang, bitte noch einmal starten'); process.exit(2); } const { chromium } = await import('playwright-core');
+  const b = await chromium.launchPersistentContext(fileURLToPath(new URL('.shots/profil-schwalbe', oben)), { viewport: { width: 1280, height: 720 }, channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] }), ende = setTimeout(() => { sag('Zeit abgelaufen'); process.exit(3); }, 290e3); ende.unref();
+  const p = b.pages()[0] ?? await b.newPage(), err = new Map(); p.on('pageerror', (e) => err.set(e.message, 1 + (err.get(e.message) ?? 0))); const erst = rang.find((q) => q.nr === nr[0]);
+  await p.goto(`http://localhost:${o.port ?? 5180}/?auto=1&test=1&q=medium&x=${erst.weg[0][0]}&z=${erst.weg[0][1]}&h=0&hour=13`, { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.E?.booted, null, { timeout: 150e3 }); sag('Spiel läuft');
+  const f = AUS + 'probe.json', proben = existsSync(f) ? JSON.parse(readFileSync(f)) : {};
+  for (const n of nr) { const q = rang.find((k) => k.nr === n); if (!q || Date.now() - T0 > 1e9) continue; const erg = await p.evaluate(async (q) => {
+      const { ctx } = { ctx: window.E }, L = q.weg, zeichnen = window.probeZeichnen ??= ctx.render; ctx.render = () => {}; const h = Math.atan2(-(L[2][0] - L[0][0]), -(L[2][1] - L[0][1])); if (q.starty != null) L[0][2] = q.starty; else if (L[0][2] == null && q.y != null && Math.abs(ctx.world.height(q.x, q.z) - q.y) < 1.6) L[0][2] = ctx.world.height(L[0][0], L[0][1]) + .1; if (ctx.player.vehicle) ctx.player.exit(true, true); ctx.cam.override(null); ctx.player.teleport(L[0][0], L[0][1], h, L[0][2] ?? undefined); await ctx.world.loadAround?.(L[0][0], L[0][1], 260); await new Promise((r) => setTimeout(r, 900));
+      window.probe && ctx.vehicles.remove(window.probe); const v = window.probe = ctx.vehicles.spawn('schwalbe', L[0][0], L[0][1], h, { temp: true, color: 'billardgruen', ...(L[0][2] != null ? { y: L[0][2] + .1 } : {}) }); ctx.player.enter(v); v.auto = true; const aus = { sturz: 0, stoss: 0, max: 0, wer: null }, x = ctx.bus.on('schwalbe:sturz', (e) => { if (e.v === v) aus.sturz++; }), y = ctx.bus.on('vehicle:crash', (e) => { if (e.v === v && e.force > aus.stoss) { aus.stoss = e.force; aus.wer = e.collider?.kind; } });
+      const t0 = ctx.time.now, w0 = performance.now(); let i = 0, still = 0, lt = t0; await new Promise((fertig) => { const schritt = () => { const t = ctx.time.now, dt = t - lt; lt = t; let d = 1e9; for (let k = i; k < L.length; k++) { const a = Math.hypot(L[k][0] - v.pos.x, L[k][1] - v.pos.z); if (a < d) { d = a; i = k; } } const z = L[Math.min(L.length - 1, i + 3)], w = Math.atan2(-(z[0] - v.pos.x), -(z[1] - v.pos.z)) - v.heading, e = Math.atan2(Math.sin(w), Math.cos(w)), c = v.controls; c.steer = Math.max(-1, Math.min(1, -e * 2.4)); c.brake = 0; c.throttle = v.speed < 5 ? .7 : 0; aus.max = Math.max(aus.max, v.speed); still = Math.abs(v.speed) < .6 ? still + dt : 0;
+          if (i >= L.length - 2 || still > 2.5 || t - t0 > 14 || performance.now() - w0 > 40e3) return fertig(); requestAnimationFrame(schritt); }; requestAnimationFrame(schritt); });
+      const c = v.controls; c.throttle = 0; c.brake = 1; const r = { durch: i >= L.length - 2, x: +v.pos.x.toFixed(2), y: +v.pos.y.toFixed(2), z: +v.pos.z.toFixed(2), rest: L.length - 1 - i, spielzeit: +(ctx.time.now - t0).toFixed(1), stoss: +aus.stoss.toFixed(1), an: aus.wer, sturz: aus.sturz, vmax: +aus.max.toFixed(1) }; if (typeof x === 'function') x(); if (typeof y === 'function') y();
+      const m = [q.x, (q.y ?? v.pos.y), q.z], s = Math.sin(h), k = Math.cos(h), B = q.sicht ?? 1, von = [m[0] + s * 10 * B + k * 3.4 * B, Math.max(m[1], v.pos.y) + (q.y - ctx.world.height(q.x, q.z) < 1.5 && q.unten ? 2.2 : 5.5 * B), m[2] + k * 10 * B - s * 3.4 * B]; ctx.cam.override((cam) => { cam.position.set(...von); cam.lookAt(m[0], m[1] + .6, m[2]); }); window.probeBild = () => { zeichnen.call(ctx, .016); return ctx.renderer.domElement.toDataURL('image/jpeg', .88); }; return r; }, { ...q, ...(o.starty ? { starty: +o.starty } : {}) }).catch((e) => ({ fehler: e.message.slice(0, 300) }));
+    await new Promise((r) => setTimeout(r, +(o.wait ?? 3500))); const bild = `bild-${String(n).padStart(2, '0')}-${q.art}.jpg`; await p.evaluate(() => { window.probeBild(); }).catch(() => {}); await new Promise((r) => setTimeout(r, 1200)); await p.evaluate(() => window.probeBild()).then((d) => writeFileSync(AUS + bild, Buffer.from(d.split(',')[1], 'base64'))).catch((e) => sag(e.message.slice(0, 200))); proben[n] = { x: q.x, z: q.z, art: q.art, bild, ...erg }; writeFileSync(f, JSON.stringify(proben, null, 1)); sag(n, q.art, `(${q.x}, ${q.z})`, JSON.stringify(erg), bild); }
+  for (const [k, n] of err) sag(`${n}x ${k}`); await b.close();
+}
+
 // ---------------------------------------------------------------- los
 if (TEILE.includes('netz') || TEILE.includes('fahrt') || TEILE.includes('welt')) await weltBauen();
 let netz = null; if (TEILE.includes('netz')) { netz = await netzPruefen(); zeig(netz); }
-if (TEILE.includes('zeig')) zeig(JSON.parse(readFileSync(AUS + 'netz.json')));
+let fahrt = null; if (TEILE.includes('fahrt')) { fahrt = await fahren(); if (!netz) zeigFahrt(fahrt); }
+if (TEILE.includes('rang') && !netz && !fahrt) { for (const k of ['wahrzeichen', 'baeume', 'moebel']) OHNE.add(k); await weltBauen(); }
+if (TEILE.includes('rang') || netz && fahrt) { const lies = (n) => existsSync(AUS + n) ? JSON.parse(readFileSync(AUS + n)) : null, l = rangliste(netz ?? lies('netz.json'), fahrt ?? lies('fahrt.json')); writeFileSync(AUS + 'rang.json', JSON.stringify(l, null, 1)); console.log('\nGesamtrang:'); for (const q of l.slice(0, +(o.zeilen ?? 40))) console.log(`${String(q.nr).padStart(3)}. ${String(q.wert).padStart(4)}  ${q.aus} ${q.art} (${q.x}, ${q.z}) Kl. ${q.klasse} ${q.strasse} #${q.kante} ${q.was ?? ''} <- ${q.wer}${q.auch ? '  auch ' + q.auch.join(', ') : ''}`); }
+if (TEILE.includes('bild')) await bilder();
+if (TEILE.includes('quer')) { if (!netz && !TEILE.includes('rang')) { for (const k of ['wahrzeichen', 'baeume', 'moebel']) OHNE.add(k); await weltBauen(); } const l = querPruefen().sort((a, b) => b.mass ** 2 - a.mass ** 2); console.log(`\nSchiefe Fahrbahnen (Klasse 0–6): ${l.length} Stellen`); for (const q of l.slice(0, +(o.zeilen ?? 40))) console.log(`  (${q.x}, ${q.z}) Kl. ${q.klasse} ${q.strasse} #${q.kante}  ${q.was}`); }
+// --teil punkt --kante 6922[,7506]  oder  --bei x,z[;x,z]: was liegt dort übereinander, und wem gehört es (schnell mit --ohne moebel,baeume,wahrzeichen)
+if (TEILE.includes('punkt')) {
+  await weltBauen(); const L = (o.bei ?? '').split(';').filter(Boolean).map((q) => q.split(',').map(Number)); for (const k of (o.kante ?? '').split(',').filter(Boolean)) { const e = welt.roads.edges[+k]; console.log(`Kante ${k}: Klasse ${e.c}, ${R(e.len, 1)} m, Breite ${e.w}, Knoten ${e.a} (${welt.roads.adj[e.a].length} Kanten) bis ${e.b} (${welt.roads.adj[e.b].length})`); for (let t = 0; t < e.len + .5; t += +(o.schritt ?? 1)) { const p = welt.roads.at(e, Math.min(t, e.len)); L.push([p.x, p.z]); } }
+  for (const [x, z] of L) { const g = welt.height(x, z), l = [...welt.near(x, z, .4)].filter((c) => !c.ghost).map((c) => { const t = c.top ? c.top(x, z) : null; return `${c.kind ?? c.type} ${t != null ? `oben ${R(t)}` : `${R(c.y0)}..${R(c.y1)}`}${c.walkable ? ' begehbar' : ''} <${(c.von ?? '?').replace(/^src\//, '')}>`; }); console.log(`(${R(x, 1)}, ${R(z, 1)}) Gelände ${R(g)} Straßenbau +${R(ctx.roads.height(x, z))} Boden ${R(welt.ground(x, z, 200))}  ${[...new Set(l)].join(' | ')}`); }
+}
+if (TEILE.includes('zeig')) { if (existsSync(AUS + 'netz.json')) zeig(JSON.parse(readFileSync(AUS + 'netz.json'))); if (existsSync(AUS + 'fahrt.json')) zeigFahrt(JSON.parse(readFileSync(AUS + 'fahrt.json'))); }
 sag('fertig'); void err0; process.exit(0);

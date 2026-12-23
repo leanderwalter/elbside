@@ -23,7 +23,7 @@ Gemessen am 23.12.2026 an der gebauten Fassung, bis zum ersten Bild im Spiel (MB
 | | Anfragen | roh | Leitung |
 |---|---|---|---|
 | vorher (`vite build` allein) | 208 | 34,8 MB | 26,0 MB |
-| jetzt (`npm run build`) | 184 | 18,1 MB | 9,7 MB |
+| jetzt (`npm run build`) | 184 bis 204 | 18,1 bis 19,2 MB | 9,7 bis 10,0 MB |
 
 Davon sind rund 2,9 MB Programm (gut 150 Dateien) und 6,7 MB Daten: Gelände 2,9, Luftbilder 1,3, Bodenklassen 0,7, Häuser am Markt 0,5, Bäume 0,5, Straßen 0,4, Rest 0,4.
 

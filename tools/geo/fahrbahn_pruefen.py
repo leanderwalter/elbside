@@ -8,7 +8,7 @@ Abgetastet wird alle 2 m, auf der Achse und 1,2 m links und rechts davon. Arten:
   steil      über 25 % auf 2 m. Maß: größte Steigung in %
   buckel     Knick im Längsverlauf: über 0,3 m neben der Sehne von 8 m. Maß: m
   quer       mehr als 25 % Querneigung auf 2,4 m. Maß: %
-  deck       Gelände ragt über das Brückendeck. Maß: m
+  deck       Gelände ragt über das Brückendeck (volle Breite). Maß: m
   durchfahrt lichte Höhe unter einer Brücke unter 3 m, auch wenn Gelände hineinragt. Maß: fehlende m
   wasser     Wasserspiegel über der Fahrbahn. Maß: m
   gleis      Bahnübergang: Schiene mehr als 0,15 m über oder unter der Fahrbahn. Maß: m"""
@@ -19,7 +19,7 @@ from shapely.strtree import STRtree
 
 X0, Z0, TILE, NX, NZ = -5120, -4096, 512, 2561, 1921
 HALB, AB, FEIN = 1.2, 2.0, .5
-GRENZE = dict(stufe=.3, steil=25, buckel=.3, quer=25, deck=.1, durchfahrt=0, wasser=.02, gleis=.15)
+GRENZE = dict(stufe=.3, steil=25, buckel=.3, quer=25, deck=.03, durchfahrt=0, wasser=.02, gleis=.15)
 EINHEIT = dict(haus="m", stufe="m", steil="%", buckel="m", quer="%", deck="m", durchfahrt="m", wasser="m", gleis="m")
 STANDARD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "public", "data")
 
@@ -92,7 +92,7 @@ def pruefen(ordner=STANDARD, klassen=6, arten=None):
             qn = np.abs(G(*(q + n * HALB).T) - G(*(q - n * HALB).T)) / (2 * HALB) * 100
             for a, b in gruppen(qn > GRENZE["quer"]): j = a + int(qn[a:b].argmax()); fund("quer", qn[j], q[j], k, f"{(b - a) * ab:.0f} m lang")
         else:
-            u = np.max([G(*(qf + _ * w).T) for w in (-HALB, 0, HALB)], axis=0) - yf
+            h = k.e["w"] / 2 + .9; u = np.max([G(*(qf + _ * w).T) for w in np.linspace(-h, h, 9)], axis=0) - yf      # volle Breite mit Kappe: sonst wächst Gras durch den Belag
             for a, b in gruppen(u > GRENZE["deck"]): j = a + int(u[a:b].argmax()); fund("deck", u[j], qf[j], k, f"{(b - a) * FEIN:.1f} m lang")
 
     # --- Knoten zwischen Brücke und Gelände (alles, was dort anschließt)

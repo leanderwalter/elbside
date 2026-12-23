@@ -11,7 +11,7 @@ import { Wege } from './story-wege.js';
 export class Stopp extends Error { constructor(art, text) { super('story:' + art); this.art = art; this.text = text; } }
 const still = () => {}, hyp = Math.hypot, klemm = (v, a, b) => v < a ? a : v > b ? b : v, winkel = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const P = (p) => Array.isArray(p) ? { x: p[0], z: p[p.length - 1], y: p.length > 2 ? p[1] : undefined } : p;
-const GOLD = '#d9a441', ERINNERUNG = ['Lauf ruhig weiter spazieren. Die Geschichte wartet. Sie hat nur noch nichts gegessen.', 'Kleine Erinnerung: Da war noch was.', 'Schöne Gegend hier. Das Ziel liegt trotzdem woanders.', 'Niemand drängelt. Ich räuspere mich nur.'];
+const GOLD = '#d9a441', ERINNERUNG = ['Geh ruhig weiter spazieren. Die Geschichte wartet. Sie hat nur noch nichts gegessen.', 'Kleine Erinnerung: Da war noch was.', 'Schöne Gegend hier. Das Ziel liegt trotzdem woanders.', 'Niemand drängelt. Ich räuspere mich nur.'];
 
 /** Eine Figur in der Szene. Hüllt people.make() ein: play, say, lookAt, hold wie dort; dazu gehen, folgen, mitfahren. */
 export class Figur {
@@ -220,7 +220,7 @@ export class Szene {
   }
   /** Ziel erreichen. {x,z,r,label,text,vehicle: true|Typ|Fahrzeug, y?} */
   goto(o) {
-    o = Array.isArray(o) ? P(o) : o; const r = o.r ?? (o.vehicle ? 7 : 4); let lange = 0; this.objective(o.text ?? (o.label ? `Geh zu: ${t(o.label)}` : 'Geh zur Markierung.')); const passt = () => { const v = this.player.vehicle; return !o.vehicle || v && (o.vehicle === true || o.vehicle === v || o.vehicle === v.type); };
+    o = Array.isArray(o) ? P(o) : o; const r = o.r ?? (o.vehicle ? 7 : 4); let lange = 0; this.objective(o.text ?? (o.label ? `Ziel: ${t(o.label)}` : 'Geh zur Markierung.')); const passt = () => { const v = this.player.vehicle; return !o.vehicle || v && (o.vehicle === true || o.vehicle === v || o.vehicle === v.type); };
     return this.pending((ok) => { let hin = 0; const a = this.tick((dt) => { const d = this.weit(o); if (d < r && passt()) return ok(); if (d < r && !passt() && (hin -= dt) <= 0) { hin = 9; this.ctx.ui.toast('Bitte mit Fahrzeug. Zu Fuß zählt hier nicht, das ist wie beim Autokino.'); } if (!o.fest && d < r + 16 && passt()) { if ((lange += dt) > 40) ok(); } }); return [a, o.ring === false ? null : this.#ring(o.x, o.z, r, o.y), this.#marke('ziel', () => o, o.label ?? 'Ziel'), this.wacht(() => o, o)]; }, async (ok) => { await this.#sprung(o); ok(); });
   }
   /** etwas an einer Stelle benutzen (F). mal: wie oft, jedes Mal ruft bei(n) */

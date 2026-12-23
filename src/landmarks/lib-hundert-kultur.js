@@ -15,6 +15,7 @@ const papier = (g, w, h, c) => { g.fillStyle = c; g.fillRect(0, 0, w, h); };
 
 // ============================================================ Stadthalle ============================================================
 export const stadthalle = { id: 'stadthalle', name: { de: 'Stadthalle' }, x: 579.3, z: -882.8, radius: 38, build(ctx) {
+  ctx.innen?.daecher([[581.5, -849.5, 26, 4, 0, 10, 14.3]]); // Vordach
   const b = new Bau(ctx, { x: 579.3, z: -882.8, rot: .0334, seed: 61 }), X = 17, Z = 24.58, F = 11.35, T = 15.53, FI = 21.1, BE = '#d8d1c0', WS = '#f0ede4', ANT = '#474a4e', RA = '#5c6468'; b.atlas(1024, 768);
   ersetze(ctx, [[580, -880], [580, -853], [580, -912], [580, -908], [566, -853], [594, -853]], true);
 
@@ -140,7 +141,7 @@ export const phoenix = { id: 'phoenix_theater', name: { de: 'Phönix Theaterwelt
 
   // --- Bedienung ---
   const kp = K.P(K.L / 2 - .9, 0, 1.15), sagen = (de, t) => melde(ctx, de, t)();
-  b.tu(kp[0], kp[2], b.h(kp[0], kp[2]), 'An der Theaterkasse fragen', async () => { const k = await ctx.ui?.dialog?.({ name: 'Theaterkasse', text: 'Heute Abend ist noch was frei. Gestern auch. Wo möchten Sie sitzen?', options: ['„Erste Reihe, Mitte.“', '„Ganz hinten, nah am Ausgang.“', '„Ich warte nur auf den Bus.“'] }); if (k >= 0) sagen(['Mutig. Da wird man schon mal einbezogen.', 'Ein Kenner. Die Plätze sind am schnellsten weg.', 'Das sagen alle. Drei davon haben inzwischen ein Abo.'][k], 'click'); });
+  b.tu(kp[0], kp[2], b.h(kp[0], kp[2]), 'An der Theaterkasse fragen', async () => { const k = await ctx.ui?.dialog?.({ name: 'Theaterkasse', text: 'Heute Abend ist noch was frei. Gestern auch. Wo möchten Sie sitzen?', options: ['„Erste Reihe, Mitte.“', '„Ganz hinten, nah am Ausgang.“', '„Ich warte nur auf den Bus.“'] }); if (k >= 0) sagen(['Mutig. Da wird man schon mal einbezogen.', 'Sie kennen sich aus. Die Plätze sind am schnellsten weg.', 'Das sagen alle. Drei davon haben inzwischen ein Abo.'][k], 'click'); });
   b.tu(x0 + 4.65, zf + 1.2, b.h(x0 + 4.65, zf + 1.2), 'Plakat lesen', melde(ctx, 'Hamlet in vier Minuten. Endlich ein Theaterabend, der zum Busfahrplan passt.')); const tp = b.l(523.5, -657.6); b.tu(tp[0], tp[1], b.h(...tp), 'Am Bühneneingang klopfen', () => sagen(['„Sind Sie der neue Geist?“ Nein? „Schade. Dann bitte vorne rein.“', 'Von drinnen: „Nicht jetzt! Er stirbt gerade!“ Applaus. Er steht wieder auf.', 'Es riecht nach Puder, Staub und Bockwurst. Also nach Theater.'][b.r() * 3 | 0], 'knock')); b.tu(tx, 12.4, ty, 'An der Theatertür rütteln', () => { const h = ctx.sky?.hour ?? 12; sagen(h >= 18 && h < 23 ? 'Vorstellung läuft. Wer zu spät kommt, wird Teil der Handlung.' : 'Zu. Einlass ab 18 Uhr, Reue ab 20 Uhr, Garderobe bis zum Schluss.', 'door'); });
   const root = b.fertig('phoenix_theater'); return { object3d: root, update: b.nacht() };
 } };

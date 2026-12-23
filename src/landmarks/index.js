@@ -26,7 +26,7 @@ export default {
   list: [], byId: {}, night: { value: 0 }, ladefehler: {},
 
   init(ctx) {
-    this.ctx = ctx; this.queue = []; this.lodQueue = []; this.busy = null; this.wachen = []; this.versteckt = new Set(); this.offen = new Set();
+    this.ctx = ctx; this.queue = []; this.lodQueue = []; this.busy = null; this.wachen = []; this.gesucht = []; this.versteckt = new Set(); this.offen = new Set();
     const only = ctx.query.get('landmark')?.split(','); // ?landmark=schlosskirche: nur dieses bauen (Test)
     const jobs = Object.entries(files).map(([path, load]) => {
       const file = path.slice(2, -3); if (only && !only.includes(file)) return null; this.offen.add(file);
@@ -47,11 +47,11 @@ export default {
   _add(spec, file) {
     const z = (q, s) => Number.isFinite(q) ? q : s, e = { id: spec.id ?? file, spec, file, x: z(spec.x, 0), z: z(spec.z, 0), radius: z(spec.radius, 30), built: false, object3d: null, far: null, result: null, state: -1, warten: [] };
     if (this.byId[e.id]) console.warn('[wahrzeichen] doppelte id', e.id);
-    this.byId[e.id] = e; this.list.push(e); this.queue.push(e); return e;
+    this.byId[e.id] = e; this.list.push(e); this.queue.push(e); for (const [id, da] of this.gesucht) if (id === e.id) da(); return e;
   },
   /** Promise auf den Eintrag (zieht den Bau vor). Löst immer auf, siehe oben */
   async whenBuilt(id) {
-    if (!this.byId[id]) await this.loaded; const e = this.byId[id]; if (!e) { console.warn('[wahrzeichen] unbekannt:', id); return null; }
+    if (!this.byId[id]) await Promise.race([this.loaded, new Promise((r) => this.gesucht.push([id, r]))]); const e = this.byId[id]; if (!e) { console.warn('[wahrzeichen] unbekannt:', id); return null; }
     if (e.built || e.failed || e.haengt) return e; e.prio = true; setTimeout(() => this.buildNow(id), 2500); // falls gerade keine Bilder laufen
     return new Promise((r) => { e.warten.push(r); });
   },

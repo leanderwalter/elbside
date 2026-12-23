@@ -70,7 +70,7 @@ export class Orte {
     } else { const h = atan2(-(o.blick[0] - o.x), -(o.blick[1] - o.z)); let best = null; for (let i = 0; i < 16; i++) { const a = h + PI + .9 + i / 16 * 2 * PI, x = o.x - sin(a) * 3.1, z = o.z - cos(a) * 3.1, y = w.height(x, z), e = w.roads.nearest(x, z, 6), c = w.collideCircle(x, z, .5, y, 2, .2).hit || w.waterLevel(x, z) != null || e && e.dist < e.edge.w / 2 + .3 || abs(cos(a - h)) > .93; if (!c) { best = [x, y, z]; break; } best ??= [x, y, z]; } mast.position.set(...best); mast.rotation.y = atan2(o.x - best[0], o.z - best[2]); b.h = h; }
     b.cols.push(w.addCollider({ type: 'circle', x: mast.position.x, z: mast.position.z, r: .08, y0: mast.position.y - 1, y1: mast.position.y + 2.2, kind: 'pfosten' })); this.ctx.scene.add(g); this.bau.set(o.id, b); return b;
   }
-  _unten(o) { const s = this.sys.st.orte[o.id]; return o.art === 'schanze' ? s?.weite ? `Bestweite ${s.weite.toFixed(1).replace('.', ',')} m` : 'Bestweite: noch frei' : s ? 'Schon gesehen. Nochmal.' : 'Anhalten und schauen'; }
+  _unten(o) { const s = this.sys.st.orte[o.id]; return o.art === 'schanze' ? s?.weite ? `Bestweite ${s.weite.toFixed(1).replace('.', ',')} m` : 'Bestweite: noch frei' : s ? 'Gern noch mal gucken' : 'Anhalten und schauen'; }
   _neuesSchild(b) { const t = schildBild(b.o, this._unten(b.o)); b.tex.dispose(); b.tex = t; b.mat.map = t; b.mat.needsUpdate = true; }
   _ab(id) { const b = this.bau.get(id); if (!b) return; for (const c of b.cols) this.ctx.world.removeCollider(c); b.g.removeFromParent(); b.mat.dispose(); b.tex.dispose(); this.bau.delete(id); this.ctx.ui.marker('schwalbe:' + id, null); }
 
@@ -82,7 +82,7 @@ export class Orte {
     if (!hier) { this.steht = 0; this.gesehen = null; return; } if (this.gesehen === hier) return; if ((this.steht += dt) > .7) { this.gesehen = hier; this._aussicht(hier, v); }
   }
   _aussicht(b, v) {
-    const { o } = b, erst = !this.sys.st.orte[o.id], { ui, audio, cam } = this.ctx; if (erst) this._gefunden(o, 4); ui.banner({ de: o.name }, { de: erst ? `Aussicht ${this.zahl} von ${ORTE.length}` : 'Immer noch schön' }, { ms: 3200 }); setTimeout(() => ui.subtitle('', { de: o.text }, 6200), 900); audio?.play?.('chime', { vol: .45 }); if (erst) this._neuesSchild(b);
+    const { o } = b, erst = !this.sys.st.orte[o.id], { ui, audio, cam } = this.ctx; if (erst) this._gefunden(o, 4); ui.banner({ de: o.name }, { de: erst ? `Platz ${this.zahl} von ${ORTE.length}` : 'Immer noch schön' }, { ms: 3200 }); setTimeout(() => ui.subtitle('', { de: o.text }, 6200), 900); audio?.play?.('chime', { vol: .45 }); if (erst) this._neuesSchild(b);
     // Kranfahrt: hinter der Schwalbe hoch, im Wald bis über die Kronen, dabei langsam über die Aussicht schwenken
     const P0 = v.pos.clone(), auf = o.auf ?? 7, dur = auf > 12 ? 9.5 : 8, w = this.ctx.world; this.blick = { b, t: 0, dur }; cam?.override?.((k) => {
       const B2 = this.blick; if (!B2) return; const s = min(1, B2.t / dur), q = max(0, min(1, (s - .1) / .55)), e = q * q * q * (q * (6 * q - 15) + 10), h = b.h + .42 - .84 * s, d = 4.4 + e * auf * .16, x = P0.x + sin(b.h) * d + cos(b.h) * .9 * (1 - e), z = P0.z + cos(b.h) * d - sin(b.h) * .9 * (1 - e), n = .07 + e * (auf > 12 ? .13 : .05);

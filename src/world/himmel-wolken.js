@@ -132,7 +132,8 @@ export class Wolken {
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'himmel', uniforms: H, vertexShader: KUPPEL_V, fragmentShader: KUPPEL_F, depthWrite: false, depthFunc: THREE.LessEqualDepth })); Object.assign(this.mesh, { frustumCulled: false, renderOrder: 5000, name: 'himmel' }); this.mesh.raycast = () => {}; this.mesh.matrixAutoUpdate = false; scene.add(this.mesh);
     // Spiegelkarte: Aufbau wie PMREMGenerator (Würfel, Stufen 128..8)
     const wuerfel = () => { const c = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: false, depthBuffer: false, colorSpace: THREE.LinearSRGBColorSpace }); for (let l = 0; l < 5; l++) c.texture.mipmaps.push({ width: 128 >> l, height: 128 >> l }); c.texture.isPMREMTexture = true; c.texture.name = 'spiegelkarte'; return c; };
-    this.e0 = wuerfel(); this.e1 = wuerfel(); this.em = pass(SPIEGEL, { ...H, seite: { value: 0 }, rau: { value: 0 } }); this.ei = 0; this.pause = 0; renderer.setRenderTarget(alt);
+    this.e0 = wuerfel(); this.e1 = wuerfel(); this.fest = {}; for (const k in H) { const x = H[k].value; if (k !== 'hS' && k !== 'hOff' && (x?.isColor || x?.isVector3 || x?.isVector4)) this.fest[k] = { value: x.clone() }; } this.fest.welt = { value: W.slice() }; // Licht für alle 30 Stücke aus demselben Augenblick und ohne Blitz
+    this.em = pass(SPIEGEL, { ...H, ...this.fest, seite: { value: 0 }, rau: { value: 0 } }); this.ei = 0; this.pause = 0; renderer.setRenderTarget(alt);
   }
   /** Wetter und Licht für die nächste Karte */
   set(cov, dens, cirrus, dicke, light) { this.p = [cov, dens, cirrus, dicke]; this.light = light; }
@@ -143,7 +144,7 @@ export class Wolken {
   sofort() { const alt = this.r.getRenderTarget(); this._start(); this.c.scissorTest = false; blit(this.r, this.m, this.c); this._tausch(); this.a.off.copy(this.b.off); this.gleich = true; this._start(); this._uniforms(); this.spiegelSofort(); this.r.setRenderTarget(alt); }
   _uniforms() { const u = H, a = this.gleich ? this.b : this.a; u.hW0.value = a.texture; u.hW1.value = this.b.texture; u.hS.value.set(this.off.x - a.off.x, this.off.y - a.off.y, this.off.x - this.b.off.x, this.off.y - this.b.off.y); u.hOff.value.copy(this.off); u.hMix.value = Math.min(1, this.i / this.kacheln.length); }
   spiegelSofort() { this.ei = 0; while (!this._spiegel()); }
-  _spiegel() { const l = this.ei / 6 | 0, t = this.e1, w = 128 >> l; this.em.uniforms.seite.value = this.ei % 6; this.em.uniforms.rau.value = 1 - Math.sqrt(1 - l / 4); t.viewport.set(0, 0, w, w); t.scissor.set(0, 0, w, w); blit(this.r, this.em, t, this.ei % 6, l); if (++this.ei < 30) return false; this.ei = 0; this.e1 = this.e0; this.e0 = t; this.scene.environment = t.texture; return true; }
+  _spiegel() { if (!this.ei) { for (const k in this.fest) if (k === 'welt') this.fest.welt.value.set(W); else this.fest[k].value.copy(H[k].value); this.fest.hA.value.w = 0; } const l = this.ei / 6 | 0, t = this.e1, w = 128 >> l; this.em.uniforms.seite.value = this.ei % 6; this.em.uniforms.rau.value = 1 - Math.sqrt(1 - l / 4); t.viewport.set(0, 0, w, w); t.scissor.set(0, 0, w, w); blit(this.r, this.em, t, this.ei % 6, l); if (++this.ei < 30) return false; this.ei = 0; this.e1 = this.e0; this.e0 = t; this.scene.environment = t.texture; return true; }
   update(dt, windX, windZ) {
     this.off.x += windX * dt; this.off.y += windZ * dt; this.cir.x += (windX * .8 + 6) * dt; this.cir.y += windZ * .8 * dt; this.t += dt; if (!this.bereit) { this.bereit = true; this.sofort(); }
     const alt = this.r.getRenderTarget(); if (this.i === 0) this._start(); this._kachel(this.i++); if (this.i >= this.kacheln.length) { this._tausch(); this.gleich = false; }

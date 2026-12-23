@@ -12,6 +12,8 @@ function bau(ctx) {
   const H = (s, v) => world.height(...R.w(s, v)), wand = (a, c, d, e, y0 = 7, y1 = SO, kind = 'wall') => K.push({ type: 'poly', pts: R.box(a, c, d, e), y0, y1, kind });
   const nw = (fn) => b.kante(L, 0, 0, 0, fn), so = (fn) => b.kante(0, T, L, T, fn), no = (fn) => b.kante(L, T, L, 0, fn), sw = (fn) => b.kante(0, 0, 0, T, fn);
 
+  ctx.innen?.add({ pts: R.box(.15, .15, L - .15, T - .15), y0: F - 1, y1: SO + .1, hall: .35, dumpf: .75, hell: 1.12 }); ctx.innen?.add({ pts: R.box(-2.6, -3.9, 45, 19.4), y0: F - 2.5, y1: SO, offen: true }); // Halle und Vordach
+
   // --- Sockel, Bahnsteigpflaster am Haus, Stufen, Rampe ---
   const platte = [[-2.6, -2.4], [47, -2.4], [47, 20.42], [-5.8, 20.42], [-5.8, 15.9], [-2.6, 15.9]];
   b.use('beton', '#b9b6ae').prisma(platte, 6.9, F - .06, { deckel: false }); b.use('boden', '#b7b1a6').prisma(platte, F - .06, F, { loecher: [[[.2, .2], [L - .2, .2], [L - .2, T - .2], [.2, T - .2]]] });
@@ -95,7 +97,7 @@ function bau(ctx) {
 
   innen(b, f, uhren, K, wand); ersetze(ctx, [[...R.w(-5.2, 10), 2.5]]); // das Schalthaus steht hier genauer
   for (const v of [3.6, 12]) { const [x, z] = R.w(15.5, v); ctx.interact?.add({ x, z, y: F, r: 1.7, key: 'use', label: 'Am Schalter fragen', action: async () => {
-    const k = await ctx.ui.dialog({ name: 'Reisezentrum', text: 'Bitte ziehen Sie eine Nummer. Ach, Sie sind der Einzige. Trotzdem. Wohin soll es gehen?', options: ['„Einmal Wittenberg, bitte.“', '„Wann kommt der nächste Zug?“', '„Nur gucken.“'] });
+    const k = await ctx.ui.dialog({ name: 'Reisezentrum', text: 'Bitte ziehen Sie eine Nummer. Ach, außer Ihnen ist keiner da. Trotzdem. Wohin soll es gehen?', options: ['„Einmal Wittenberg, bitte.“', '„Wann kommt der nächste Zug?“', '„Nur gucken.“'] });
     if (k >= 0) ctx.ui.toast(['Macht null Euro. Sie sind schon da. Das ist unsere pünktlichste Verbindung.', 'Pünktlich. Welcher, sehen wir dann. Der Fahrplan hängt an jedem Gleis.', 'Gucken kostet nichts. Sitzen auch nicht: 24 Plätze, alle nachgezählt.'][k]); } }); }
 
   // --- Meshes, Türen, Zeiger ---

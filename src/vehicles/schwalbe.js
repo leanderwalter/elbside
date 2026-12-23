@@ -45,8 +45,8 @@ const DEF = {
 };
 const EYE = [0, 1.48, .54]; // Ich-Ansicht: etwas hinter dem Kopf, damit Lenker, Tacho und Spiegel im Bild sind
 const STAUB = { gravel: '#b9ab90', ballast: '#a59d90', grass: '#a59b72', meadow: '#a1986f', field: '#9a7f5c', forest: '#7d6b50', sand: '#dccb9e', park: '#ada386', garden: '#a59b72', pitch: '#a59b72', cobble: '#b0aaa0' };
-const SPRUCH = [{ de: 'Nichts passiert! Nur der Stolz.' }, { de: 'Das war Absicht.' }, { de: 'Hat das jemand gesehen? Nein? Gut.' }, { de: 'Der Bordstein hatte Vorfahrt.' }, { de: 'Alles noch dran. Glaub ich.' }, { de: 'Luther hätte jetzt was Deftiges gesagt.' }, { de: 'Einmal Asphalt, bitte. Danke.' }];
-const NASS = [{ de: 'Eine Schwalbe ist kein Eisvogel. Notiert.' }, { de: 'Die Elbe war schon vorher da.' }, { de: 'Schwimmen kann sie nicht. Fliegen kaum.' }];
+const SPRUCH = [{ de: 'Nur ein Kratzer. An mir, zum Glück.' }, { de: 'Sie wollte sich kurz hinlegen.' }, { de: 'Käthe darf das nie erfahren.' }, { de: 'Das Blech hält. Und ich so halbwegs.' }, { de: 'Zwei Räder, zwei Beine. Passt.' }, { de: 'Auch Schwalben landen mal unsanft.' }, { de: 'Einmal Asphalt, bitte. Danke.' }];
+const NASS = [{ de: 'Eine Schwalbe ist kein Eisvogel.' }, { de: 'Zweitakter, kein Taucher.' }, { de: 'Schwimmen kann sie nicht. Fliegen kaum.' }];
 
 // ---------------------------------------------------------------- Haltung von Fahrer und Sozius
 // ctl: len Lenkwinkel (+ links), neig Schräglage (+ links), duck 0..1, fL/fR Fuß am Boden 0..1, kick 0..1 (Verlauf), heb Aufrichten (m), nick Oberkörper vor/zurück, blick (+ links), ruettel

@@ -11,7 +11,7 @@ const STROM = { x: -.62, z: .14 }; // die Elbe schiebt Richtung Hamburg
 const FAHRER = [
   { id: 'du', name: 'Du', farbe: '#e5533f', v: V0, a: 13, dreh: 1, masse: 1, start: [-15, 1.5] },
   { id: 'tetzlaff', name: 'Dr. Tetzlaff', kurz: 'T', farbe: '#e8bb45', figur: { outfit: 'anzug', seed: 44 }, v: 27.3, a: 13, dreh: .95, masse: 1.05, start: [-6, -3.5], ziel: [16, 11, 5], spur: -.8, bank: 0, sprung: .55, turbo: 1, block: 1,
-    vor: ['Überholen kostet nichts. Überholt werden schon.', 'Meine App sagt: Du wirst Fünfter.', 'Vergebung für dein Tempo ab 4,99 Euro!'], hinten: ['Das hat ein Nachspiel. Mit Formular.', 'Ich war abgelenkt. Von mir.', 'Das zählt nicht, ich hatte gerade die Haare offen.'], rums: ['Der Lack! Der LACK!', 'Das setze ich dir auf die Rechnung.'] },
+    vor: ['Überholen kostet nichts. Überholt werden schon.', 'Meine App sieht Sie auf Platz fünf.', 'Vergebung für Ihr Tempo ab 4,99 Euro!'], hinten: ['Das hat ein Nachspiel. Mit Formular.', 'Ich war abgelenkt. Von mir.', 'Das zählt nicht, ich hatte gerade die Haare offen.'], rums: ['Der Lack! Der LACK!', 'Das setze ich Ihnen auf die Rechnung.'] },
   { id: 'kaethe', name: 'Käthe', kurz: 'K', farbe: '#7fc39a', figur: { outfit: 'oma', seed: 11, female: true, age: 78 }, v: 26.6, a: 12.4, dreh: 1.1, masse: 1, start: [-15, -5.5], ziel: [3, 5, -7], spur: 1.2, bank: .85, sprung: .1, turbo: .25,
     vor: ['Nu aber hurtig, Kindchen!', 'Achtundsiebzig, und die Kurve saß.', 'Die Bratwurst zieht. Wörtlich.'], hinten: ['Na endlich. Ich dachte schon, du parkst.', 'Mensch, Kinder! Aber gegessen haste?'], rums: ['Vorsicht, Senf an Bord!', 'Nu, das war mein gutes Geschirr.'] },
   { id: 'bolle', name: 'Bolle', kurz: 'B', farbe: '#6fa8ec', figur: { outfit: 'polizei', seed: 66, age: 58 }, v: 26.8, a: 11.6, dreh: .9, masse: 1.7, start: [-6, 4], ziel: [8, -8, -16], spur: 2.2, bank: .15, sprung: 0, turbo: .2, welle: 1.5,
@@ -259,7 +259,7 @@ export default {
   },
   ende(g) {
     const { s } = g, p = s.endplatz, sieg = p === 1, t = s.boote[1], hinterT = t.fertig != null && t.fertig < s.du.fertig; s.ui.alles.style.opacity = 0; if (s.story) g.ctx.save.set('bootsrennen.pech', hinterT ? s.pech + 1 : 0); if (s.story && hinterT) return g.fail({ de: 'Tetzlaff war schneller. Der Koffer ist weg, aber der Tank ist noch halb voll.' });
-    g.finish(Math.round(s.end * 100) / 100, { platz: p, sieg, text: { de: (sieg ? 'Erster! Käthe spendiert die Bratwurst vom Vordeck.' : p === 2 ? 'Zweiter. Tetzlaff nennt das „ersten Verlierer“ und verkauft dir Trost.' : p === 3 ? 'Dritter. Aufs Treppchen passt genau noch ein nasser Hintern.' : p === 4 ? 'Vierter. Dafür gibt es in Wittenberg wenigstens keine Tränen, nur Senf.' : 'Fünfter. Der Schwan war auch schneller, aber der zählt nicht.') + (s.saubere ? ` Saubere Tore: ${s.saubere} von 20.` : '') } });
+    g.finish(Math.round(s.end * 100) / 100, { platz: p, sieg, text: { de: (sieg ? 'Platz eins! Käthe spendiert die Bratwurst vom Vordeck.' : p === 2 ? 'Platz zwei. Tetzlaff nennt das „ersten Verlierer“ und verkauft dir Trost.' : p === 3 ? 'Platz drei. Aufs Treppchen passt genau noch ein nasser Hintern.' : p === 4 ? 'Platz vier. Dafür gibt es nicht mal Blech, aber immerhin Senf.' : 'Platz fünf. Der Schwan war auch schneller, aber der zählt nicht.') + (s.saubere ? ` Saubere Tore: ${s.saubere} von 20.` : '') } });
   },
 
   // ------------------------------------------------------------ Bild

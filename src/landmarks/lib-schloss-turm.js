@@ -7,7 +7,7 @@ import { Bau, flut } from './lib-schloss.js';
 const TAU = Math.PI * 2, STUFEN = 289, JE = 16, HOCH = 2.82, UNTEN = 7, RA = 1.75, RI = .24; // Stufen je Umdrehung, Ganghöhe
 const SPRUECHE = [
   [['Drehkreuz, Münze, los.', 'Knapp 300 Stufen, sagt der Reiseführer.', 'Der Reiseführer steht unten.'], ['Stufe 140. Die Wade meldet sich.', 'Umkehren ginge. Wären aber auch 140.'], ['Fast oben. Das hast du vor 80 Stufen auch gedacht.']],
-  [['Du schon wieder.', 'Die Stufen sind nicht weniger geworden.'], ['Halbzeit. Kein Geländer für den Stolz.'], ['Gleich kommt Luft.']],
+  [['Du schon wieder.', 'Die Stufen sind nicht weniger geworden.'], ['Halbzeit. Dein Stolz geht weiter, du musst mit.'], ['Gleich kommt Luft.']],
   [['Eintritt drei Euro, Muskelkater gratis.'], ['Hier oben gibt es keinen Aufzug. Unten auch nicht.'], ['Licht! Und Wind.']],
 ];
 

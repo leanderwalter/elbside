@@ -30,8 +30,8 @@ const WAREN = {
 };
 const ERSATZ = [['#8a5a86', ['ZWIEBELN', 'Ersatzladung · nicht weinen']], ['#6d7f3c', ['GURKEN', 'Ersatzladung · Spreewald, halb so wild']], ['#a85a3a', ['BRATWURST', 'Ersatzladung · Käthe weiß Bescheid']], ['#57717c', ['LEERGUT', 'Ersatzladung · klingt schlimmer, als es ist']]];
 const SPRUCH = {
-  perfekt: ['Zentimeterarbeit.', 'Da passt keine These dazwischen.', 'Kran 1 hätte das nie geschafft.', 'Wie bestellt. Nur schöner.'], sauber: ['Sauber.', 'Kann man so lassen.', 'Der Plan nickt.'], passt: ['Passt. Aus der Ferne.', 'Steht. Mehr wollte ja keiner.'], schief: ['Künstlerische Freiheit.', 'Der Stapler schiebt das zurecht.'],
-  daneben: ['Knapp daneben ist auch gestapelt.', 'Da parkt sonst der Hafenmeister.', 'Das andere Links!'], wasser: ['Nächster Halt: Hamburg.', 'Elbe eins, Kran null.', 'Die Fische sagen danke.'], umgeworfen: ['Das stand da schon richtig!', 'Abriss war nicht bestellt.'],
+  perfekt: ['Zentimeterarbeit.', 'Da kommt nicht mal die Elbe durch.', 'Kran 1 hätte das nie geschafft.', 'Wie bestellt. Nur schöner.'], sauber: ['Sauber.', 'Kann man so lassen.', 'Der Plan nickt.'], passt: ['Passt. Aus der Ferne.', 'Steht. Mehr wollte ja keiner.'], schief: ['Künstlerische Freiheit.', 'Der Stapler schiebt das zurecht.'],
+  daneben: ['Da hat sich der Plan erschreckt.', 'Da parkt sonst der Hafenmeister.', 'Das andere Links!'], wasser: ['Nächster Halt: Hamburg.', 'Elbe eins, Kran null.', 'Die Fische hatten nichts bestellt.'], umgeworfen: ['Das stand da schon richtig!', 'Abriss war nicht bestellt.'],
 };
 const wahl = (l) => l[Math.random() * l.length | 0], klemm = (v, a, b) => v < a ? a : v > b ? b : v, zu = (v, z, d) => v < z ? Math.min(z, v + d) : Math.max(z, v - d), weich = (t) => t * t * (3 - 2 * t);
 let lauf = 0; // wie oft in dieser Sitzung gespielt: wechselt den Ladeplan
@@ -114,7 +114,7 @@ function start(g) {
   const s = g.s; s.phase = 'schicht'; s.pult.zeigen(true); if (s.tempo != null) g.ctx.sky.speed = 2.8; g.score(0); g.hud('ladung', { de: 'Ladung' }, '0/6'); g.hud('serie', { de: 'Serie' }, '×1'); g.timer(SCHICHT, () => { s.zeitum = true; g.sound('horn', { vol: .5 }); if (s.k.last || s.raus.length) g.toast({ de: 'Feierabend! Die Kiste noch, dann kommt der Luther.' }); naechstes(g); });
   g.ctx.audio.music?.('race'); s.winde = g.loop('hk-winde', { vol: 0 }); s.winde?.setVolume?.(0); g.ctx.ui.objective?.({ de: `Ladeplan „${s.plan.name}“: gelb umrandete Kiste holen, auf gelben Umriss stellen` }); funk(g, 'Kran 2, hörst du mich? Kran 1 antwortet seit Dienstag nicht mehr. Der liegt in der Elbe.', 5200);
 }
-function funk(g, text, ms = 3600, wer = 'Horst (Einweiser)') { g.ctx.ui.subtitle?.(wer, { de: text }, ms); g.s.funkT = g.time; }
+function funk(g, text, ms = 3600, wer = 'Jochen (Einweiser)') { g.ctx.ui.subtitle?.(wer, { de: text }, ms); g.s.funkT = g.time; }
 
 // ================================================================ Ablauf
 function update(g, dt) {

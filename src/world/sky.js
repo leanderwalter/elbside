@@ -1,9 +1,10 @@
 // Himmel, Tageszeit, Wetter, Licht. Wittenberg Mitte Juni: Sonnenaufgang 4:50, Untergang 21:30, höchster Stand 13:10 Uhr.
 // ctx.sky: hour, setHour(h), speed (1 = eine Spielstunde in 2,5 Minuten, 0 = Zeit steht), weather, setWeather(w, sek?), 'auto' gibt das Wetter wieder frei,
-//   sunDir (echte Sonne), lightDir (Sonne oder Mond, wirft Schatten), sunColor (Farbe mal Stärke), night 0..1, wind {x, z} m/s, wet, snow, rain, fog 0..1, flash(), uniforms (für eigene Shader, siehe gfx/welt.js), sun, hemi.
+//   innen (Räume und Dächer, siehe gfx/innen.js, auch als ctx.innen), sunDir (echte Sonne), lightDir (Sonne oder Mond, wirft Schatten), sunColor (Farbe mal Stärke), night 0..1, wind {x, z} m/s, wet, snow, rain, fog 0..1, flash(), uniforms (für eigene Shader, siehe gfx/welt.js), sun, hemi.
 // Ereignisse: sky:hour {hour}, sky:weather {weather}, sky:lightning {x, z, dist}.
 import * as THREE from 'three';
 import { W, U } from '../gfx/welt.js';
+import { innen } from '../gfx/innen.js';
 import { bakeDetail } from '../gfx/materials.js';
 import { Nachbearbeitung } from '../gfx/post.js';
 import { Wolken, H } from './himmel-wolken.js';
@@ -43,10 +44,10 @@ const WECHSEL = { clear: [['cloudy', 5], ['clear', 4]], cloudy: [['clear', 6], [
 const c1 = new THREE.Color(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), vx = new THREE.Vector3(), vy = new THREE.Vector3(), OBEN = new THREE.Vector3(0, 1, 0);
 
 export default {
-  id: 'sky', hour: 14, speed: 1, weather: 'clear', night: 0, wet: 0, snow: 0, rain: 0, fog: 0, wind: { x: 2, z: -1 }, uniforms: U,
+  id: 'sky', hour: 14, speed: 1, weather: 'clear', night: 0, wet: 0, snow: 0, rain: 0, fog: 0, wind: { x: 2, z: -1 }, uniforms: U, innen,
 
   init(ctx) {
-    this.ctx = ctx; const { renderer, scene, quality: q } = ctx; renderer.toneMapping = THREE.CustomToneMapping; this.q = q;
+    this.ctx = ctx; ctx.innen = innen; innen.verbinde(ctx); const { renderer, scene, quality: q } = ctx; renderer.toneMapping = THREE.CustomToneMapping; this.q = q;
     this.sunDir = U.sunDir.value; this.lightDir = U.lightDir.value; this.moonDir = new THREE.Vector3(0, 1, 0); this.sunColor = U.sunColor.value; this.fogColor = U.horizonColor.value;
     this.k = {}; for (const n of NAMEN) this.k[n] = new THREE.Color(); this.w = { ...WETTER.clear }; this.ziel = 'clear'; this.tempo = 1; this.frei = 0; this.naechstes = 240 + Math.random() * 200; this.richt = 1.1; this.boe = 0; this.blitz = 0; this.blitzIn = 5; this.donner = [];
     const t = ctx.query.has('test'), s = t ? null : ctx.save.get('sky', null); this.hour = s?.hour ?? (t ? 14 : 9.6);
@@ -94,7 +95,7 @@ export default {
   },
   /** nach allen Bewegungen: Licht, Schatten, Wolken, Regen */
   late(dt, ctx) {
-    if (ctx.time.frame % 40 === 7) this._dichte(ctx); H.hStadt.value += ((this.stadt ?? 0) - H.hStadt.value) * Math.min(1, (ctx.time.real ?? 0) * 1.5); this._stand(false); this._licht(ctx.time.real ?? .016);
+    innen.update(ctx.time.real ?? .016); if (ctx.time.frame % 40 === 7) this._dichte(ctx); H.hStadt.value += ((this.stadt ?? 0) - H.hStadt.value) * Math.min(1, (ctx.time.real ?? 0) * 1.5); this._stand(false); this._licht(ctx.time.real ?? .016);
     this._wolken(); this.wolken.update(dt, this.wind.x * 1.6 + 4, this.wind.z * 1.6);
     this.regen.update(ctx.time.real ?? .016, dt, this.w.regen, this.w.schnee, this.wind.x, this.wind.z, this.hemi.color);
   },
@@ -119,23 +120,25 @@ export default {
   /** Farben mischen, Licht und geteilte Uniforms setzen */
   _licht(real) {
     const { k, w, el } = this; let i = 0; while (i < F.length - 2 && el > F[i + 1][0]) i++; const a = F[i], b = F[i + 1], t = klemm((el - a[0]) / (b[0] - a[0])); NAMEN.forEach((n, j) => k[n].lerpColors(a[j + 1], b[j + 1], t));
-    const g = w.grau, dk = 1 - w.dunkel, hell = lum(k.rand) * .55 + lum(k.mitte) * .45; this.blitz = Math.max(0, this.blitz - real * 3.2); const bl = this.blitz > 0 ? this.blitz * this.blitz * (Math.sin(this.blitz * 40) > -.4 ? 1 : .3) : 0;
+    const g = w.grau, dk = 1 - w.dunkel, hell = lum(k.rand) * .55 + lum(k.mitte) * .45; this.blitz = klemm(this.blitz - Math.max(0, real) * 3.2); /* nur flash() darf ihn heben: eine Bildzeit unter 0 hat hier einmal die ganze Spiegelkarte verstrahlt */ const bl = this.blitz > 0 ? this.blitz * this.blitz * (Math.sin(this.blitz * 40) > -.4 ? 1 : .3) : 0;
     for (const n of ['zen', 'mitte', 'rand', 'gegen']) { const f = n === 'zen' ? .74 : n === 'mitte' ? .86 : 1; c1.setRGB(hell * .97 * f, hell * 1.0 * f, hell * 1.06 * f); if (n === 'gegen') c1.lerp(k.gegen, .28); k[n].lerp(c1, g).multiplyScalar(mix(1, dk, g) * (n === 'rand' || n === 'gegen' ? 1 : mix(1, .92, g))); }
-    const ha = lum(k.himmel); c1.setRGB(ha * .96, ha, ha * 1.07); k.himmel.lerp(c1, g * .85).multiplyScalar(w.amb * (1 + bl * 5)); const hb = lum(k.boden); c1.setRGB(hb, hb, hb * 1.02); k.boden.lerp(c1, g * .6).multiplyScalar(mix(w.amb, w.amb * .8, g) * (1 + bl * 2.5)); if (this.snow > .01) k.boden.lerp(c1.setRGB(ha * .9, ha * .95, ha), this.snow * .6);
+    const ha = lum(k.himmel); c1.setRGB(ha * .96, ha, ha * 1.07); k.himmel.lerp(c1, g * .85).multiplyScalar(w.amb); const hb = lum(k.boden); c1.setRGB(hb, hb, hb * 1.02); k.boden.lerp(c1, g * .6).multiplyScalar(mix(w.amb, w.amb * .8, g)); if (this.snow > .01) k.boden.lerp(c1.setRGB(ha * .9, ha * .95, ha), this.snow * .6);
     // Sonne oder Mond
     const m = this.mond ? glatt(-3.2, -8, el) * glatt(-.05, .25, this.moonDir.y) * .82 : 0; if (this.mond) this.sunColor.setRGB(.68 * m, .8 * m, 1.02 * m); else this.sunColor.copy(k.sonne); this.sunColor.multiplyScalar(w.sonne);
-    this.hemi.color.copy(k.himmel); this.hemi.groundColor.copy(k.boden); this.sun.color.copy(this.sunColor); this.sun.intensity = 1;
+    this.hemi.color.copy(k.himmel).multiplyScalar(1 + bl * 5); this.hemi.groundColor.copy(k.boden).multiplyScalar(1 + bl * 2.5); // Blitz nur hier und in der Kuppel, nicht in den Farben (sonst landet er in der Spiegelkarte)
+    this.sun.color.copy(this.sunColor); this.sun.intensity = 1;
     // Kuppel
     H.hZen.value.copy(k.zen); H.hMitte.value.copy(k.mitte); H.hSonne.value.copy(k.gegen).multiplyScalar(glatt(-9, 0, el) * (1 - g * .92)); H.hSonnenR.value.copy(this.sunDir); H.hMondR.value.copy(this.moonDir); H.hBoden.value.copy(k.boden).multiplyScalar(.2).add(c1.copy(this.sunColor).multiplyScalar(this.lightDir.y * .06));
     H.hWolkeL.value.copy(k.wolke).lerp(c1.setRGB(hell * 1.5, hell * 1.55, hell * 1.62), g * .7).multiplyScalar(mix(1, .62, g) * dk); H.hWolkeA.value.copy(k.himmel).multiplyScalar(.36).lerp(c1.copy(k.mitte), .45).multiplyScalar(mix(1.05, .86, g) * mix(1, dk, .7));
-    H.hA.value.set(glatt(-6, -12, el) * (1 - g), glatt(-1.2, .3, el) * (1 - g), glatt(2, -7, el) * (1 - g) * glatt(-.02, .1, this.moonDir.y), bl * 14); H.hDreh.value = this.hour * 15 * R;
+    H.hA.value.set(glatt(-6, -12, el) * (1 - g), glatt(-1.2, .3, el) * (1 - g), glatt(2, -7, el) * (1 - g) * glatt(-.02, .1, this.moonDir.y), bl * 60); H.hDreh.value = this.hour * 15 * R;
     // geteiltes Feld: Nebel, Nässe, Wolkenschatten
     const L = this.lightDir, morgen = glatt(3.4, 5.2, this.hour) * (1 - glatt(7, 9.6, this.hour)) * (1 - g), abend = glatt(21, 23, this.hour) + (1 - glatt(2.5, 4, this.hour)), bod = Math.max(morgen * .0065, klemm(abend) * .0035 * (1 - g), w.boden * .01);
     W.set([L.x, L.y, L.z, 1, k.rand.r, k.rand.g, k.rand.b, 1.5e-4 * w.dunst * (1 + .5 * morgen), k.gegen.r, k.gegen.g, k.gegen.b, mix(5, 2.2, g)]); const nb = lum(k.rand) * 1.02; c1.setRGB(nb, nb * 1.0, nb * 1.03).lerp(k.gegen, .3).multiplyScalar(this.night > .5 ? .8 : 1); W.set([c1.r, c1.g, c1.b, bod, 1.2, .32, 0, lum(this.sunColor)], 12);
     W[20] = this.wet; W[21] = this.snow; W[22] = w.regen; W[23] = U.time.value % 3600; W[24] = w.ws * glatt(3, 14, el); W[25] = this.wolken?.off.x ?? 0; W[26] = this.wolken?.off.y ?? 0; W[27] = klemm(w.cov); W[28] = this.night; W[29] = bl; W[30] = this.wind.x; W[31] = this.wind.z;
-    const { fog } = this.ctx.scene; fog.color.copy(k.rand); fog.near = 500 / w.dunst; fog.far = 9500 / w.dunst; this.ctx.renderer.setClearColor(k.rand, 1);
+    const { fog } = this.ctx.scene; if (fog) { fog.color.copy(k.rand); fog.near = 500 / w.dunst; fog.far = 9500 / w.dunst; } this.ctx.renderer.setClearColor(k.rand, 1);
     U.night.value = this.night; U.wet.value = this.wet; U.snow.value = this.snow; U.rain.value = w.regen; U.wind.value.set(this.wind.x, this.wind.z); U.skyColor.value.copy(k.zen); U.horizonColor.value.copy(k.rand);
-    this.ctx.renderer.toneMappingExposure = mix(1.02, 1.32, this.night) * mix(1, 1.06, g);
+    const auge = 1 + innen.an * ((innen.zuletzt?.hell ?? 1.25) - 1) * mix(1, .45, this.night); // im Raum gewöhnt sich das Auge
+    this.ctx.renderer.toneMappingExposure = mix(1.02, 1.32, this.night) * mix(1, 1.06, g) * auge;
   },
 
   // --- Schatten ---

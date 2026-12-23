@@ -32,8 +32,8 @@ export default {
     // Das allgemeine Gebäudesystem zeichnet das Bourbeck-Haus sonst ein zweites Mal
     ctx.world.tileBuildings?.(9, 8)?.then?.((l) => { for (const h of l ?? []) if (Math.abs(h.h - 18.4) < .6 && h.pts.length === 16 && Math.hypot(h.pts[0] + 330, h.pts[1] - 58) < 60) ctx.buildings?.setHidden?.(h.i); });
     const I = (x, z, y, r, label, name, text) => ctx.interact?.add?.({ x, z, y, r, label: { de: label }, action: () => ctx.ui.subtitle({ de: name }, { de: text }, 5500) });
-    I(-395.6, 32, TER, 2, 'Besucherzentrum', 'Aushang', 'Karten für Kirche und Turm gibt es hier drin. Heute nicht, heute ist Spiel.');
-    I(-397.4, 49.6, TER, 2, 'Wendelstein ansehen', 'Schild', 'Wendeltreppe von 1493. Hat keinen Aufzug, dafür Zellengewölbe.'); I(-350.8, 54.9, 7.8, 2.6, 'Klingeln', 'Christine-Bourbeck-Haus', 'Evangelisches Predigerseminar. Es wird gerade geübt, kurz zu reden.');
+    I(-395.6, 32, TER, 2, 'Besucherzentrum', 'Aushang', 'Karten für Kirche und Turm gibt es hier drin. Die Kasse macht gerade Mittag. Seit gestern.');
+    I(-397.4, 49.6, TER, 2, 'Wendelstein ansehen', 'Schild', 'Wendeltreppe aus den 1490er-Jahren. Hat keinen Aufzug, dafür Zellengewölbe.'); I(-350.8, 54.9, 7.8, 2.6, 'Klingeln', 'Christine-Bourbeck-Haus', 'Evangelisches Predigerseminar. Drinnen wird gerade geübt, sich kurz zu fassen.');
     return { object3d: root, colliders: C, lodDist: 900, maxDist: 9000, update() { const n = ctx.sky?.night ?? 0; uF.value = n * F.voll; an.emissiveIntensity = .012 + n * .94; } };
   },
 };

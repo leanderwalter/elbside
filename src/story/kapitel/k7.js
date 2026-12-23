@@ -1,5 +1,6 @@
 // Kapitel 7: Das Nest. Gewitter, Deich, Nachtfahrt zur Schwaneninsel. Käthe erzählt, warum sie um acht immer geht.
 import { werk, nest, stamm, netz, balken, Pfad, ORTE } from '../kapitel-werkzeug.js';
+import { moped, meine, pfeifen, vorZiel, weiter, fahrt } from '../story-fahrten.js';
 
 const HUETTE = { x: -472, z: 1797 };                 // Flugleitung am Flugplatz Elbwiese
 const N = ORTE.nest, UFER = { x: -308, z: 1023 };    // Buhne im Elbbogen: Nest auf dem Rücken, Landeplatz an der Spitze
@@ -8,7 +9,7 @@ const FLUSS = () => new Pfad([[1078, 606], [1030, 676], [950, 758], [850, 838], 
 
 export default {
   id: 'k7', title: { de: 'Das Nest' }, unter: { de: 'Wasser, Wind und ein Wurstbrot' },
-  teaser: { de: 'Der Schwan wohnt am Wasser. Das Wasser zieht gerade bei ihm ein.' },
+  teaser: { de: 'Zehntausend Leute in Kostümen, ein Blatt Papier und eine Frau, die um acht immer geht.' },
   start: { x: HUETTE.x - 6, z: HUETTE.z - 8, heading: .1, hour: 19, weather: 'storm' },
 
   async run(s) {
@@ -17,8 +18,8 @@ export default {
     await s.step('alarm', async () => {
       w.npc('kaethe', { x: HUETTE.x - 7.5, z: HUETTE.z - 11, heading: .1 }); w.npc('philine', { x: HUETTE.x - 1.6, z: HUETTE.z - 10, heading: .5 }); w.npc('tetzlaff', { x: HUETTE.x - 3.2, z: HUETTE.z - 11.6, heading: .3, anim: 'phone' }); s.swan({ x: HUETTE.x - 30, z: HUETTE.z - 40, heading: 2.8, paper: true });
       w.ton('siren', { vol: .35 }); await s.cut([
-        { pos: [-505, 16, 1700], look: [-420, 3, 1240], bis: { pos: [-495, 10, 1735], look: [-430, 5, 1260] }, ms: 4600, fov: 52, name: '', text: 'Neunzehn Uhr. Der Himmel hat schlechte Laune, und die Elbe liest sie ihm vor.' },
-        { pos: s.p(HUETTE.x - 11, 1.7, HUETTE.z - 5), look: s.p(HUETTE.x - 5, 1.4, HUETTE.z - 10), ms: 3200, name: 'bolle', text: 'Hier Bolle, an alle. Der Deich bei Pratau drückt durch. Wer Arme hat, kommt. Wer zwei hat, sofort.' }]);
+        { pos: [-505, 16, 1700], look: [-420, 3, 1240], bis: { pos: [-495, 10, 1735], look: [-430, 5, 1260] }, ms: 4600, fov: 52, name: '', text: 'Neunzehn Uhr. Der Himmel hat schlechte Laune, und die Elbe macht mit.' },
+        { pos: s.p(HUETTE.x - 11, 1.7, HUETTE.z - 5), look: s.p(HUETTE.x - 5, 1.4, HUETTE.z - 10), ms: 3200, name: 'bolle', text: 'Hier Bolle, an alle. Am Deich bei Pratau drückt das Wasser durch. Wer Arme hat, kommt. Wer zwei hat, sofort.' }]);
       await s.approach('kaethe', 'Käthe steht schon halb im Auto.', { ruf: 'Einsteigen!' });
       await s.talk('kaethe', ['Hast du’s gehört? Zum Deich. Gerda steht drüben an der Bahn. Die ist dicht. Fast.', 'philine: Und das Blatt? Das liegt auf der Buhne! Im Nest!', 'Erst die Leute, dann das Papier. Sogar bei uns.'], { options: [
         { text: 'Bleib du lieber hier.', antwort: ['Kind. Ich hab schon Säcke gelegt, da warst du noch nicht mal eine schlechte Idee.'] },
@@ -32,7 +33,7 @@ export default {
       await s.fade(true); ctx.player.exit?.(true); const p = am(-1, -5); if (w.weit(p.x, p.z) > 9) await s.teleport(p.x, p.z, D.h, { hart: true }); for (const f of ['philine', 'tetzlaff']) s.weg(f);
       const b = w.npc('bolle', { ...am(.6, -1.6), heading: D.h + Math.PI }), k = w.npc('kaethe', { ...am(-3.4, -2.4), heading: D.h + 2.6 }), r = w.npc('rike', { ...am(3.6, -2.6), heading: D.h + 3.4 }), j = w.npc('jona', { ...am(5, -4.4), heading: D.h + 3.9, anim: 'dig' }); s.swan({ ...am(17, 1), heading: D.h, paper: true }); await s.fade(false); void k; void r; void j;
       await s.approach('bolle', 'Melde dich bei Bolle.', { ruf: 'Hierher! Zwei Arme, sehr gut!' });
-      await s.talk('bolle', ['Lage: Sand ist da. Säcke sind da. Leute sind da. Es fehlt einer, der das zusammenbringt.', 'du: Und du?', 'Ich sichere die Versorgung. Käsebrötchen. Das ist auch Hochwasserschutz.', ['jona', 'Ich hab vierhundert Säcke gefüllt, und auf dreihundert steht noch „Stadtfest“, weil ich die Farbe nicht … also die sind gestempelt.']], { options: [
+      await s.talk('bolle', ['Lage: Sand ist da. Säcke sind da. Leute sind da. Es fehlt jemand, der das zusammenbringt.', 'du: Und du?', 'Ich sichere die Versorgung. Käsebrötchen. Das ist auch Hochwasserschutz.', ['jona', 'Ich hab vierhundert Säcke gefüllt, und auf dreihundert steht noch „Stadtfest“, weil ich die Farbe nicht … also die sind gestempelt.']], { options: [
         { text: 'Wie viel Zeit haben wir?', antwort: [['rike', 'Der Scheitel kommt in einer Stunde. Er ist pünktlicher als mein Fahrplan.']] },
         { text: 'Versetzt legen, wie Ziegel.', antwort: [['kaethe', 'Hört auf das Kind. Das hat’s von mir.']] }] });
       await s.game('sandsaecke', { medal: 1, wer: 'bolle', verloren: 'Noch steht der Deich. Er steht nur schief. Noch mal, ich hab frische Brötchen.', geschafft: 'Er hält! Der Deich hält! Ich hab nicht geweint, das war der Käse.' });
@@ -54,6 +55,22 @@ export default {
       s.data.brot = true;
     });
 
+    // ------------------------------------------------------------------ Gerda streikt: pfeifen, Käthe hinten drauf, durch den Regen zum Bootsclub
+    await s.step('pfiff', async () => {
+      const CLUB = { x: 1088, z: 516 }, g = am(-16, -9), pl = ctx.player; let k = null, m = null;
+      if (!s.data.gepfiffen) {
+        await s.fade(true); pl.exit?.(true); const p = am(-12.5, -10.5); await s.teleport(p.x, p.z, D.h + 1.2, { hart: true }); await s.hour(22.4); s.weather('storm'); const f = s.frei(g.x, g.z, 1.4, 8), auto = await s.vehicle('trabant', { x: f.x, z: f.z, heading: D.h - 1.3, genau: true, warten: false, color: '#9fc3c0', key: 'gerda' }); k = w.npc('kaethe', { ...am(-13.6, -8.4), heading: D.h + 2.6 }); if (auto) { auto.enterable = false; s.merke(() => { auto.enterable = true; }); } await s.fade(false);
+        for (const r of [.7, .6]) { w.ton('engine', { pos: f, rate: r, vol: .5 }); await s.wait(.7); } w.ton('clank', { vol: .5 }); await s.approach('kaethe', 'Käthe steht an Gerda und redet ihr gut zu.');
+        await s.talk('kaethe', ['Gerda will nicht. Die ist nass bis auf die Pappe.', 'du: Bis zum Bootsclub sind es vier Kilometer. Und das Wasser ist schon an der Zufahrt.', { text: 'Dann pfeif.', ms: 1700, anim: 'point' }]);
+        await pfeifen(s, { text: `Pfeif nach der Schwalbe (${ctx.t(ctx.input.label('schwalbe'))}).` }); m = meine(s) ?? await moped(s, { ...s.frei(p.x + 3, p.z, 1.2, 8) }); if (m) m.lichtModus = 'an'; w.funk('kaethe', 'Siehste. Auf die ist Verlass. Auf die und auf Kalle.');
+        await moped(s, { warten: true, text: 'Auf die Schwalbe (F). Käthe will hinten drauf.' }); if (m) k.mitfahren(m); w.funk('kaethe', 'Rück vor. Hinten drauf bin ich gut. Das verlernt man nicht.'); s.objective('Fahr los.'); await s.until(() => s.player.vehicle === m && w.weit(p.x, p.z) > 30, { timeout: 60 }); s.data.gepfiffen = true; s.sichern();
+      } else { m = await moped(s); k = w.npc('kaethe', { x: s.pos.x + 1.4, z: s.pos.z + 1 }); if (m) m.lichtModus = 'an'; }
+      w.stille(); s.weather('storm'); await weiter(s, m, vorZiel(s, { x: -47, z: 2320 }, CLUB, 760), { tempo: 11, schnitt: [{ pos: [1112, 7, 560], look: [1088, 2, 530], bis: { pos: [1106, 5.4, 552], look: [1086, 1.8, 540] }, ms: 3800, fov: 46, name: 'rike', text: 'Rike hier. Die Elbe steht an der Zufahrt zum Bootsclub. Noch anderthalb Minuten, dann ist das keine Zufahrt mehr.' }] }); if (m) k.mitfahren(m); w.musik('tense');
+      const aus = w.rufe(CLUB, [[430, 'kaethe', 'Fünfzig Jahre hab ich nirgends mehr hinten draufgesessen. Fahr langsamer. Nee. Schneller.'], [250, 'kaethe', 'So hat der Rolf mich immer nach Hause gefahren. Im Regen. Er hat gesungen, damit ich mich nicht fürchte.'], [110, 'kaethe', 'Er konnte überhaupt nicht singen.']]);
+      const rest = await fahrt(s, { ...CLUB, r: 11, sek: 88, mit: 'kaethe', auf: false, label: 'Bootsclub', text: 'Bring Käthe zum Bootsclub, bevor die Zufahrt weg ist.', verloren: 'Die Zufahrt ist jetzt Elbe. Noch mal, diesmal vor dem Wasser.', knapp: ['kaethe', 'Schneller! Ich hab die guten Schuhe an!'] }); aus(); w.stille(); if (rest > 30) s.reward({ money: 15, titel: 'Trockene Füße', text: 'Käthes gute Schuhe sind noch gut' });
+      await s.say('kaethe', 'Hier. Das Beiboot. Und wehe, du erzählst einem, dass ich gelacht hab.'); await s.fade(true); pl.exit?.(true); k.mitfahren(null); if (m) m.lichtModus = 'auto'; w.musik(null);
+    });
+
     // ------------------------------------------------------------------ Auf dem Wasser
     /** Boot, Käthe an Bord, Licht am Bug. d = Meter auf der Flusslinie */
     const insBoot = async (P, d) => {
@@ -68,7 +85,7 @@ export default {
       const ding = { stamm: () => stamm(4.6), tonne: () => { const g = netz([[new THREE.CylinderGeometry(.42, .42, 1.1, 14).rotateZ(1.5), '#2f5f8f'], [new THREE.CylinderGeometry(.435, .435, .07, 14).rotateZ(1.5).translate(.3, 0, 0), '#24486c'], [new THREE.CylinderGeometry(.435, .435, .07, 14).rotateZ(1.5).translate(-.3, 0, 0), '#24486c']]); return g; }, tor: () => netz([[new THREE.BoxGeometry(2.2, .08, 1.3), '#8a6a45'], [new THREE.BoxGeometry(.12, .12, 1.5).translate(-.9, .06, 0), '#6c5134'], [new THREE.BoxGeometry(.12, .12, 1.5).translate(.9, .06, 0), '#6c5134']]) }, ARTEN = ['stamm', 'tonne', 'stamm', 'tor', 'stamm', 'tonne'], q = {}, treib = [];
       const ring = new THREE.RingGeometry(.62, 1, 22).rotateX(-Math.PI / 2), gischt = new THREE.MeshBasicMaterial({ color: '#a9bdbd', transparent: true, opacity: .26, depthWrite: false }); s.merke(() => { ring.dispose(); gischt.dispose(); }); // heller Saum, damit man das Treibgut im Dunkeln früh genug sieht
       for (let i = 0; i < 26; i++) { const d = 120 + i * (E - 150) / 26 + (i * 37 % 20), art = ARTEN[i % 6], quer = ((i * 53 % 71) / 71 - .5) * 44, o = ding[art](), sch = new THREE.Mesh(ring, gischt); sch.scale.set(...{ stamm: [3, 1, 1.25], tonne: [1.2, 1, 1.2], tor: [1.9, 1, 1.5] }[art]); sch.position.y = .1; o.add(sch); P.at(d, q); w.stell(o, q.x + Math.cos(q.h) * quer, q.z - Math.sin(q.h) * quer, i * 1.3, w.wasser(q.x, q.z)); treib.push({ o, d, quer, art, r: art === 'stamm' ? 2.5 : 1.7, v: 1.6 + i % 4 * .5 }); }
-      const TREFF = { stamm: ['Baumstamm. Der wohnt jetzt hier.', 'Halber Wald. Ganzer Schreck.', 'Holz auf Holz.'], tonne: ['Regentonne. Heute überqualifiziert.', 'Regentonne. Schon wieder voll.'], tor: ['Winklers Gartentor. Es stand immer offen.', 'Ein Gartentor. Ohne Garten.'] };
+      const TREFF = { stamm: ['Baumstamm. Der wohnt jetzt hier.', 'Halber Wald. Ganzer Schreck.', 'Holz auf Holz.'], tonne: ['Regentonne. Heute überqualifiziert.', 'Regentonne. Schon wieder voll.'], tor: ['Winklers Gartentor. Es stand immer offen.', 'Ein Gartentor. Irgendwem fehlt das jetzt.'] };
       let dicht = 1, ich = 0, n = 0, schoepf = 0; const ruf = [
         [.02, 'kaethe', 'So. Mit dem Strom. Und in die Mitte, da ist am meisten Fluss.'], [.12, 'rike', 'Rike hier. Von oben kommt Treibholz. Ein halber Wald und eine ganze Laube.'], [.24, 'kaethe', 'Links! Das andere Links!'], [.36, 'du', 'War das ein Gartenzwerg?'], [.42, 'kaethe', 'Der hat gewinkt. Wink zurück, sei nicht unhöflich.'], [.55, 'kaethe', 'Brücke. Pfeiler sind die Dinger, die nicht ausweichen.'], [.7, 'rike', 'Philine fragt, ob ihr auf das Blatt aufpasst. Ich hab gesagt: Die passen erst mal auf sich auf.'], [.84, 'kaethe', 'Gleich sind wir durch. Danach wird’s ruhig. Ist immer so: erst Krach, dann breit.']];
       w.musik('tense'); s.objective('Fahr mit dem Strom flussab. Weich dem Treibgut aus.'); w.marke('platz', { x: P.at(E, {}).x, y: 4, z: P.at(E, {}).z, label: 'Ruhiges Wasser', color: '#d9a441' });
@@ -131,7 +148,7 @@ export default {
       await s.use({ x: N.x, z: N.z, y: s.y(N.x, N.z), r: 3.8, label: 'Ins Nest schauen', text: 'Schau ins Nest. Finger bei dir behalten.' }); const y = g.position.y, von = [N.x - 1.5, y + 1.75, N.z - 1.5], tief = [N.x, y + .35, N.z];
       await s.cut([
         { pos: von, look: tief, bis: { pos: [N.x - 1.1, y + 1.5, N.z - 1.1], look: tief }, ms: 3400, fov: 46, name: 'du', text: 'Drei Küken. Und das Stadtarchiv.' },
-        { pos: [N.x - .9, y + 1.1, N.z - .5], look: [N.x + .3, y + .3, N.z + .3], ms: 3200, fov: 40, name: 'du', text: 'Meine Fahrkarte. Super Sparpreis. Er hat sie umgeknickt.' },
+        { pos: [N.x - .9, y + 1.1, N.z - .5], look: [N.x + .3, y + .3, N.z + .3], ms: 3200, fov: 40, name: 'du', text: 'Meine Fahrkarte. Super-Sparpreis. Er hat sie umgeknickt.' },
         { pos: [N.x + .9, y + 1.1, N.z - .8], look: [N.x - .2, y + .3, N.z + .2], ms: 3600, fov: 40, name: 'du', text: 'Bolles Dienstplan. Philines Dissertation, Seite 214. Mit Schnabelnotizen.' },
         { pos: [N.x + .2, y + 1.3, N.z - 1], look: [N.x, y + .15, N.z + .1], ms: 3800, fov: 34, name: 'du', text: 'Und ganz unten, trocken und glatt: ein gefaltetes Blatt.' }]);
       await w.rede([['kaethe', 'Nicht ziehen! Wenn du unten ziehst, fällt oben alles um! Das ist wie beim Haushalt der Stadt!'], ['du', 'Das Wasser kommt. Er polstert. Er polstert mit allem, was er hat.'], ['kaethe', 'Dann hilf ihm. Wer einem das Haus hochhebt, den beißt man nicht. Meistens.']]);

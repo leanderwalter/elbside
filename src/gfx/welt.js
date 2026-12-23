@@ -8,7 +8,8 @@ const C = THREE.ShaderChunk;
  *  0 Lichtrichtung.xyz, an | 1 Horizontfarbe, Dunstdichte | 2 Gegenlichtfarbe, Bündelung | 3 Bodennebelfarbe, Dichte
  *  4 Bodennebel: Höhe, Abfall, -, Lichtstärke | 5 Nässe, Schnee, Regen, Zeit | 6 Wolkenschatten: Stärke, x, z, Bedeckung | 7 Nacht, Blitz, Wind x, Wind z */
 export const W = new Float32Array(32);
-W[5 * 4 + 3] = 0;
+/** Räume und Dächer (füllt gfx/innen.js): 0 Anzahl, Kamera im Raum 0..1 | je Kasten zwei vec4: Mitte x, z, cos, sin | halbe Länge (negativ: offenes Dach, weiche Kante), halbe Breite (0: Kreis), Boden, Decke */
+export const I = new Float32Array(4 + 8 * 8);
 /** Einzelwerte für eigene Shader anderer Systeme: material.uniforms.uZeit = U.time usw. (gleiche Objekte teilen, nicht kopieren) */
 export const U = {
   time: { value: 0 }, night: { value: 0 }, wet: { value: 0 }, snow: { value: 0 }, rain: { value: 0 }, wind: { value: new THREE.Vector2(1, 0) },
@@ -19,9 +20,19 @@ export const U = {
 export const GLSL_WELT = /* glsl */`
 #ifndef WELT
 #define WELT
-uniform vec4 welt[ 8 ];
+uniform vec4 welt[ 8 ]; uniform vec4 weltI[ 17 ];
 float weltHash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * .1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
 float weltRausch( vec2 p ) { vec2 i = floor( p ), f = p - i; f = f * f * ( 3. - 2. * f ); return mix( mix( weltHash( i ), weltHash( i + vec2( 1, 0 ) ), f.x ), mix( weltHash( i + vec2( 0, 1 ) ), weltHash( i + vec2( 1, 1 ) ), f.x ), f.y ); }
+/** 1 = unter einem Dach oder in einem Raum (gfx/innen.js), am Rand weich */
+float weltInnen( vec3 P ) {
+  float r = 0.; int n = int( weltI[ 0 ].x );
+  for ( int i = 0; i < 8; i ++ ) {
+    if ( i >= n ) break; vec4 a = weltI[ i * 2 + 1 ], b = weltI[ i * 2 + 2 ]; if ( P.y < b.z || P.y > b.w ) continue;
+    vec2 q = P.xz - a.xy; float st = length( a.zw ); a.zw /= st; q = vec2( q.x * a.z - q.y * a.w, q.x * a.w + q.y * a.z ); float k = b.x < 0. ? ( b.y > 0. ? clamp( b.y * .25, .05, .6 ) : .6 ) : .12, d = b.y > 0. ? max( abs( q.x ) - abs( b.x ), abs( q.y ) - b.y ) : length( q ) - abs( b.x );
+    r = max( r, st - st * smoothstep( - k, k, d ) );
+  }
+  return r;
+}
 /** Himmelsfarbe am Horizont in Richtung d (normiert) */
 vec3 weltRand( vec3 d ) { float c = max( dot( d, welt[ 0 ].xyz ) * .5 + .5, 0. ); return mix( welt[ 1 ].rgb, welt[ 2 ].rgb, pow( c, welt[ 2 ].w ) ); }
 /** Dunst und Bodennebel: v = Strecke Kamera -> Punkt in Weltachsen */
@@ -34,7 +45,7 @@ vec3 weltNebel( vec3 col, vec3 v, vec3 cam ) {
     vec2 q = ( cam.xz + v.xz ) * .0045 + welt[ 7 ].zw * welt[ 5 ].w * .004;
     m = welt[ 3 ].w * e * L * ( .12 + 1.5 * smoothstep( .15, .85, weltRausch( q ) * .7 + weltRausch( q * 3.1 ) * .3 ) );
   }
-  vec3 f = 1. - exp( - a - m );
+  vec3 f = 1. - exp( - a - m ); if ( weltI[ 0 ].y > .01 ) f *= 1. - weltI[ 0 ].y * weltInnen( cam + v ); // im Raum steht kein Nebel
   return mix( col, mix( weltRand( d ), welt[ 3 ].rgb, m / ( a.y + m + 1e-4 ) * .75 ), f );
 }
 float weltWolkenschatten( vec3 P ) {
@@ -48,6 +59,7 @@ void weltWetter( inout vec3 alb, inout float ro, inout vec3 N, vec3 P, mat4 vm )
   #ifndef TROCKEN
   float w = welt[ 5 ].x, s = welt[ 5 ].y;
   if ( w + s > .003 ) {
+    if ( weltI[ 0 ].x > .5 ) { float i = 1. - weltInnen( P ); w *= i; s *= i; }
     vec3 n = ( vec4( N, 0. ) * vm ).xyz; float g = weltRausch( P.xz * .37 ) * .62 + weltRausch( P.xz * 1.31 ) * .28 + weltRausch( P.xz * 5.7 ) * .1;
     if ( w > .003 ) {
       float up = smoothstep( .15, .9, n.y ), k = w * mix( .42, 1., up ), weich = smoothstep( .94, .995, ro );
@@ -108,6 +120,13 @@ patch('lights_fragment_maps', 'radiance += iblRadiance;', '#ifdef WELT\n radianc
 C.shadowmap_pars_fragment += /* glsl */`
 #if defined( WELT ) && defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1 && defined( SHADOWMAP_TYPE_PCF )
 #define WELT_KASKADE
+#ifdef USE_REVERSED_DEPTH_BUFFER
+	#define WELT_VOR( b ) vec3( 0., 0., - ( b ) )
+	#define WELT_FERN( z ) ( z <= 0. )
+#else
+	#define WELT_VOR( b ) vec3( 0., 0., b )
+	#define WELT_FERN( z ) ( z >= 1. )
+#endif
 float weltPcf5( sampler2DShadow m, float size, vec3 c ) {
 	vec2 uv = c.xy * size, b = floor( uv + .5 ), f = uv + .5 - b; b = ( b - .5 ) / size; float i = 1. / size;
 	vec3 uw = vec3( 4. - 3. * f.x, 7., 1. + 3. * f.x ), vw = vec3( 4. - 3. * f.y, 7., 1. + 3. * f.y );
@@ -123,8 +142,8 @@ float weltPcf3( sampler2DShadow m, float size, vec3 c ) {
 }
 float weltSonnenschatten() {
 	vec3 a = vDirectionalShadowCoord[ 0 ].xyz; vec2 e = abs( a.xy - .5 ) * 2.; float r = smoothstep( .84, .98, max( e.x, e.y ) ), s = 1.;
-	if ( r < 1. ) s = a.z < 1. ? weltPcf5( directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize.x, a + vec3( 0, 0, directionalLightShadows[ 0 ].shadowBias ) ) : 1.;
-	if ( r > 0. ) { vec3 b = vDirectionalShadowCoord[ 1 ].xyz; e = abs( b.xy - .5 ) * 2.; float q = smoothstep( .86, .99, max( e.x, e.y ) ); if ( directionalLightShadows[ 1 ].shadowIntensity < .5 || b.z >= 1. ) q = 1.; s = mix( s, q < 1. ? mix( weltPcf3( directionalShadowMap[ 1 ], directionalLightShadows[ 1 ].shadowMapSize.x, b + vec3( 0, 0, directionalLightShadows[ 1 ].shadowBias ) ), 1., q ) : 1., r ); }
+	if ( r < 1. ) s = WELT_FERN( a.z ) ? 1. : weltPcf5( directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize.x, a + WELT_VOR( directionalLightShadows[ 0 ].shadowBias ) );
+	if ( r > 0. ) { vec3 b = vDirectionalShadowCoord[ 1 ].xyz; e = abs( b.xy - .5 ) * 2.; float q = smoothstep( .86, .99, max( e.x, e.y ) ); if ( directionalLightShadows[ 1 ].shadowIntensity < .5 || WELT_FERN( b.z ) ) q = 1.; s = mix( s, q < 1. ? mix( weltPcf3( directionalShadowMap[ 1 ], directionalLightShadows[ 1 ].shadowMapSize.x, b + WELT_VOR( directionalLightShadows[ 1 ].shadowBias ) ), 1., q ) : 1., r ); }
 	return mix( 1., s, directionalLightShadows[ 0 ].shadowIntensity );
 }
 #endif
@@ -148,8 +167,8 @@ patch('tonemapping_pars_fragment', 'vec3 CustomToneMapping( vec3 color ) { retur
 }`);
 
 // geteiltes Feld in alle eingebauten Materialien
-THREE.UniformsLib.fog.welt = { value: W };
-for (const k in THREE.ShaderLib) { const u = THREE.ShaderLib[k].uniforms; if (u?.fogColor || u?.fogNear) u.welt = { value: W }; }
+Object.assign(THREE.UniformsLib.fog, { welt: { value: W }, weltI: { value: I } });
+for (const k in THREE.ShaderLib) { const u = THREE.ShaderLib[k].uniforms; if (u?.fogColor || u?.fogNear) { u.welt = { value: W }; u.weltI = { value: I }; } }
 
 // --- kleines Werkzeug: Vollbild-Durchgang ---
 const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); tri.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 10);

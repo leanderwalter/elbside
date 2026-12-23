@@ -15,6 +15,8 @@
 //   s.until(fn, {timeout, text, hilf}) -> bool  s.wait(sek)  s.frist(sek, text) -> anhalten()  s.fail(text) (Schritt neu, vorher aufgeräumt; nach drei Anläufen darf man überspringen)
 // BILD  s.cut([{pos:[x,y,z], look:[x,y,z], ms, name, text, bis:{pos,look}, hart:false, fov, tun}])  s.p(x, h, z) = [x, Boden + h, z]  s.fade(b)  s.hour(h, {ms})  s.weather(w)  s.teleport(x,z,h)  s.banner  s.toast  s.hud(name, wert)
 // DINGE  s.prop('koffer' …, {}) (Liste in story-requisiten.js)  s.spawn(obj, {x,z,heading,hoch})  s.collider(c)  s.marker(id, {x,z,label}|null)  s.sound(n,o)  s.loop(n,o)  s.tick(fn)  s.merke(fn)  s.reward({money, vehicle, text})  s.frei(x,z,r)
+// WEGE   s.route(a, b, 'foot'|'car') meidet Kanten, die durch feste Häuser führen (story-wege.js, erreichbar als ctx.story.wege). Für Karte und Verkehr: ctx.story.wege.sperren('foot') -> [{kante, x, z, meter}], die Kante selbst trägt dann e.zu = 1 (nur Autos) | 2 (auch zu Fuß)
+// SCHWALBE  Bausteine in story-fahrten.js: moped(s) nimmt die eigene Schwalbe, sobald es sie gibt · fahrt(s, {…}) Fahrt mit Ziel, Frist und Sprüchen · weiter(s, v, q) Schnitt und fahrend weiter · antreten Kickstarter · pfeifen Taste B · legt Schräglage messen · topf Suppe · dosen, schild, plane, begleiter
 //
 // TEST  E.story.probe('k1') spielt das Kapitel von selbst durch (kürzt alles ab) und gibt ein Protokoll. E.story.auto = true macht dasselbe im laufenden Kapitel.
 import { Szene, Stopp, schlaf } from './story-szene.js';

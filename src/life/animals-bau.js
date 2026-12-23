@@ -14,13 +14,13 @@ export function rausch(x, y, z) { const f = Math.sin(x * 127.1 + y * 311.7 + z *
 export function weich(x, y, z) { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), a = x - i, b = y - j, c = z - k, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b), w = c * c * (3 - 2 * c), l = (p, q, t) => p + (q - p) * t, r = rausch; return l(l(l(r(i, j, k), r(i + 1, j, k), u), l(r(i, j + 1, k), r(i + 1, j + 1, k), u), v), l(l(r(i, j, k + 1), r(i + 1, j, k + 1), u), l(r(i, j + 1, k + 1), r(i + 1, j + 1, k + 1), u), v), w); }
 
 export class Bau {
-  constructor() { this.pos = []; this.nor = []; this.col = []; this.bone = []; this.idx = []; }
+  constructor() { this.pos = []; this.nor = []; this.col = []; this.bone = []; this.idx = []; this.plan = []; }
   /**
    * Rohr entlang von Stützpunkten: {p:[x,y,z], r: zahl | [seite, oben, unten?], b: Knochen, c: Farbe, u: Bauchfarbe, m: Maske 0..1}
    * Fehlende Angaben erbt ein Punkt vom vorigen. o: {seg, sub, seite:[x,y,z], farbe(x,y,z,winkel,v,grund), beule(x,y,z) -> Faktor, bauch:[von,bis]}
    */
   rohr(k, o = {}) {
-    const seg = o.seg ?? 10, sub = o.sub ?? 3, S = o.seite ?? [1, 0, 0]; let v = { b: 0, c: '#fff', m: 0, r: .1 };
+    this.plan.push([0, k, o]); const seg = o.seg ?? 10, sub = o.sub ?? 3, S = o.seite ?? [1, 0, 0]; let v = { b: 0, c: '#fff', m: 0, r: .1 };
     k = k.map((q) => { const n = { ...v, u: undefined, ...q }; n.u ??= q.c ? q.c : v.u ?? n.c; v = n; return n; });
     const n = (k.length - 1) * sub + 1, R = [];
     for (let i = 0; i < n; i++) {
@@ -48,7 +48,7 @@ export class Bau {
   }
   /** Ellipsoid um p, Radien r (Zahl oder [x,y,z]) */
   kugel(p, r, o = {}) {
-    const w = o.w ?? 8, h = o.h ?? 6, [a, b, c] = Array.isArray(r) ? r : [r, r, r], P = [], I = [], base = this.pos.length / 3, F = rgb(o.c ?? '#fff');
+    this.plan.push([1, p, r, o]); const w = o.w ?? 8, h = o.h ?? 6, [a, b, c] = Array.isArray(r) ? r : [r, r, r], P = [], I = [], base = this.pos.length / 3, F = rgb(o.c ?? '#fff');
     for (let i = 0; i <= h; i++) for (let j = 0; j < w; j++) { const t = i / h * Math.PI, g = j / w * Math.PI * 2, n = [Math.sin(t) * Math.cos(g), Math.cos(t), Math.sin(t) * Math.sin(g)]; let q = [p[0] + n[0] * a, p[1] + n[1] * b, p[2] + n[2] * c]; if (o.beule) { const f = o.beule(...q); q = q.map((v, e) => p[e] + (v - p[e]) * f); } P.push(q); const z = o.farbe?.(...q, n) ?? F; this.col.push(...rgb(z)); this.bone.push(o.b ?? 0, o.b ?? 0, 0, Math.round((z.m ?? o.m ?? 0) * 255)); }
     for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) { const u = i * w + j, v = i * w + (j + 1) % w; if (i) I.push(u, v, u + w); if (i < h - 1) I.push(v, v + w, u + w); }
     return this.#zu(P, I, base);
@@ -61,8 +61,20 @@ export class Bau {
     for (let i = 0; i < P.length; i++) { const l = Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1; this.pos.push(...P[i]); this.nor.push(N[i * 3] / l, N[i * 3 + 1] / l, N[i * 3 + 2] / l); }
     for (const i of I) this.idx.push(i + base); return this;
   }
-  geometrie() {
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3)); g.setAttribute('aBone', new THREE.Uint8BufferAttribute(this.bone, 4)); g.setIndex(this.idx);
-    g.computeBoundingSphere(); g.boundingSphere.radius *= 1.6; return g;
+  /** dieselbe Form mit weniger Flächen (Ferne und Schatten): gleiche Knochen und Farben, halb so viele Ecken im Umfang, winzige Teile wie Augen und Krallen fehlen */
+  grob() {
+    const B = new Bau(); for (const [art, a, b, c] of this.plan) if (art) { if (Math.max(...(Array.isArray(b) ? b : [b])) > this.klein) B.kugel(a, b, { ...c, w: Math.max(4, Math.round((c.w ?? 8) * .55)), h: Math.max(3, Math.round((c.h ?? 6) * .55)) }); } else B.rohr(a, { ...b, seg: Math.max(4, Math.round((b.seg ?? 10) * .55)), sub: 1 });
+    return B;
   }
+  /** beide Stufen in einem Netz: vorn im Index die feine, dahinter die grobe. stufen() wählt vor jedem Zeichnen den Bereich. */
+  geometrie() {
+    let m = 0; for (const v of this.pos) m = Math.max(m, Math.abs(v)); this.klein = m * .022; const G = this.grob(), n = this.idx.length, e = this.pos.length / 3; if (this.plan.length) { for (const k of ['pos', 'nor', 'col', 'bone']) for (const v of G[k]) this[k].push(v); for (const i of G.idx) this.idx.push(i + e); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3)); g.setAttribute('aBone', new THREE.Uint8BufferAttribute(this.bone, 4)); g.setIndex(this.idx);
+    g.computeBoundingSphere(); g.boundingSphere.radius *= 1.6; g.userData.stufen = [0, n, n, this.idx.length - n]; g.setDrawRange(0, n); return g;
+  }
+}
+/** Netz m zeichnet nah die feine, mit m.userData.grob = true die grobe Stufe; der Schatten nimmt immer die grobe (ein Texel der Schattenkarte ist 10 cm groß). Kein Aufruf mehr als vorher. */
+export function stufen(m) {
+  const setz = (g, grob) => { const s = g.userData.stufen; if (s) { const i = grob && s[3] ? 2 : 0; g.setDrawRange(s[i], s[i + 1]); } };
+  m.onBeforeRender = (r, s, c, g) => setz(g, m.userData.grob); m.onBeforeShadow = (r, o, c, sc, g) => setz(g, true); m.onAfterShadow = (r, o, c, sc, g) => setz(g, false); return m;
 }

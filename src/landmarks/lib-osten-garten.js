@@ -15,6 +15,7 @@ const paare = (p) => { const o = []; for (let i = 0; i < p.length - 1; i += 2) o
 export default {
   id: 'luthergarten', x: X, z: Z, radius: 60, spots,
   build(ctx) {
+    ctx.innen?.daecher([[-242.38, 171.47, 5, 9, .305, 3.5, 7.7]]); // Laubengang
     for (const s of [spots.kreuz, spots.ring, spots.west]) s.y = +ctx.world.height(s.x, s.z).toFixed(2);
     const M = stoffeOst(), f = M.feld2, { world } = ctx, H = (x, z) => world.height(x, z), b = new Bau(X, Z), K = [], r = zufall(500), kreis = (x, z, q, n = 44) => Array.from({ length: n }, (_, k) => [x + Math.cos(k / n * TAU) * q, z + Math.sin(k / n * TAU) * q]);
     // --- Boden: Ringweg hell, Blätter Rasen, Mitte rotbraun ---

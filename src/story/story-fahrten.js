@@ -7,10 +7,13 @@
 // topf(s, v, {name, leer}) -> { rest() 0..100, aus(), weg() }               was hinten draufsteht, schwappt beim harten Bremsen und bei Stürzen; leer = Schritt neu
 // begleiter(s, route, {von, meter, zeilen}) -> Abmeldung                    Martin fliegt ein Stück neben dem Fahrer her
 // await fahrt(s, {x, z, r, sek, text, verloren, zeilen, mit}) -> Restzeit   Fahrt zu einem Ziel gegen die Uhr, auf der Schwalbe; mit = Kennung des Mitfahrers
+// vorZiel(s, a, b, meter) -> {x, z, h};  await weiter(s, v, q, {schnitt})   Reise abkürzen: Blende, Zwischenschnitt, und man rollt schon wieder
+// dosen(s, v, zeilen)                                                       Blechdosen und Pappschild hinten dran
 // legt(s, v) -> { links, rechts } (größte Schräglage in Grad)
 import * as THREE from 'three';
 import { t } from '../core/i18n.js';
 import { Weg } from './story-jagd.js';
+import { stelleWagen } from './story-szene.js';
 const { sin, cos, abs, max, min, hypot } = Math, klemm = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, glatt = (x) => (x = klemm(x)) * x * (3 - 2 * x), still = () => {};
 
 // ------------------------------------------------------------------ Plane
@@ -39,15 +42,31 @@ export function schild(zeilen, b = .34, h = .24) {
 }
 
 // ------------------------------------------------------------------ Fahrzeug
+/** die Schwalbe, die der Spieler ohnehin hat, als Fahrzeug der Szene anmelden (ohne Übernahme: sie gehört weiter ihm) */
+export function meine(s) { const v = s.ctx.schwalbe?.mine; if (!v || v.removed) return null; if (s.fahrzeuge.get('simson')?.v !== v) { s.fahrzeuge.set('simson', { v, type: 'moped', o: { behalten: true } }); s.merke(() => { if (s.fahrzeuge.get('simson')?.v === v) s.fahrzeuge.delete('simson'); }); } return v; }
 /** die eigene Schwalbe herstellen oder herholen. Fährt der Spieler sie gerade, bleibt sie unter ihm */
-export const moped = (s, o = {}) => s.vehicle('moped', { key: 'simson', label: 'Schwalbe', behalten: true, warten: false, ...o });
+export const moped = (s, o = {}) => { if (!s.fahrzeuge.has('simson') && s.ctx.schwalbe?.besitzt) meine(s); return s.vehicle('moped', { key: 'simson', label: 'Schwalbe', behalten: true, warten: false, ...o }); };
+/** Punkt auf dem Straßenweg von a nach b, so viele Meter vor dem Ziel, auf der rechten Spur: {x, z, h} */
+export function vorZiel(s, a, b, meter, mode = 'car', spur = 1.7) { const W = new Weg(s.route(a, b, mode)), q = W.at(max(0, W.len - meter)); return { x: q.x + cos(q.heading) * spur, z: q.z - sin(q.heading) * spur, h: q.heading, len: W.len }; }
+/** Ortswechsel im Sattel: Blende, dazwischen o.schnitt (Einstellungen für cut), dann rollt sie schon wieder. q: {x, z, h, y?} */
+export async function weiter(s, v, q, o = {}) {
+  const p = s.player; await s.fade(true); if (o.schnitt) { await s.fade(false); await s.cut(o.schnitt); await s.fade(true); } if (p.vehicle && p.vehicle !== v) p.exit?.(true); await s.ctx.world.loadAround?.(q.x, q.z, 700); s.check(); if (!v) { p.teleport(q.x, q.z, q.h); await s.fade(false); return; }
+  stelleWagen(v, q.x, q.z, q.h, q.y ?? s.y(q.x, q.z) + .3); if (p.vehicle !== v) { v.schonAn = true; p.enter?.(v); v.schonAn = false; } v.starten?.(true); const t = o.tempo ?? 9; v.vel?.set?.(-sin(q.h) * t, 0, -cos(q.h) * t); if (s.ctx.cam) { s.ctx.cam.yaw = q.h; s.ctx.cam.snap?.(true); } await s.fade(false);
+}
+/** Blechdosen und Schild hinten dran */
+export function dosen(s, v, zeilen) {
+  if (!v?.object3d) return () => {}; const g = new THREE.Group(), N = 5, L = [], geo = new THREE.CylinderGeometry(.05, .05, .13, 12).rotateZ(Math.PI / 2), F = ['#c9c4b8', '#b5392b', '#d9a441', '#c9c4b8', '#3f7a4c'].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: .35, metalness: .55 })), P = new Float32Array(N * 6), lg = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(P, 3)), lm = new THREE.LineBasicMaterial({ color: '#d8cfb8' }), linie = new THREE.LineSegments(lg, lm); linie.frustumCulled = false; g.add(linie);
+  for (let i = 0; i < N; i++) { const m = new THREE.Mesh(geo, F[i]); m.castShadow = true; m.position.set(v.pos.x, v.pos.y, v.pos.z); g.add(m); L.push({ m, l: 1.1 + i * .23, q: (i - 2) * .16, y: 0, vy: 0 }); } s.ctx.scene.add(g); const sch = schild(zeilen ?? ['FRISCH', 'VERSPÄTET'], .46, .26); sch.position.set(0, .66, 1.02); v.object3d.add(sch); let kl = 0;
+  const takt = s.tick((dt) => { const h = v.heading, fx = -sin(h), fz = -cos(h), w = abs(v.speed ?? 0), a = { x: v.pos.x - fx * .8, y: v.pos.y + .45, z: v.pos.z - fz * .8 }; L.forEach((o, i) => { const p = o.m.position, zx = a.x - fx * o.l + cos(h) * o.q, zz = a.z - fz * o.l - sin(h) * o.q; let dx = p.x - a.x, dz = p.z - a.z; const d = hypot(dx, dz) || 1; if (d > o.l) { p.x = a.x + dx / d * o.l; p.z = a.z + dz / d * o.l; } p.x += (zx - p.x) * min(1, dt * w * .35); p.z += (zz - p.z) * min(1, dt * w * .35); if (o.y <= 0 && w > 2 && Math.random() < dt * w * .7) o.vy = .5 + Math.random() * min(1.8, w * .16); o.vy -= 9 * dt; o.y = max(0, o.y + o.vy * dt); if (o.y === 0) o.vy = 0; p.y = s.ctx.world.ground(p.x, p.z, v.pos.y + .4, .4).y + .05 + o.y; o.m.rotation.y = h + sin(s.zeit * 9 + i) * .4 * min(1, w / 5); P.set([a.x, a.y, a.z, p.x, p.y, p.z], i * 6); }); lg.attributes.position.needsUpdate = true; if (w > 2 && (kl -= dt) < 0) { kl = .16 + Math.random() * 2.2 / w; s.sound('clank', { pos: L[kl * 97 % N | 0].m.position, vol: .12, rate: 1.5 + Math.random() * .5 }); } });
+  return s.merke(() => { takt(); g.removeFromParent(); sch.removeFromParent(); geo.dispose(); lg.dispose(); lm.dispose(); for (const m of F) m.dispose(); });
+}
 /** gehört dem Spieler (Kapitel 1 nach der Übergabe, auch nach dem Fortsetzen): sonst käme sie auf B nicht */
 export function gehoertDir(s) { const v = s.fahrzeuge.get('simson')?.v ?? null; try { s.ctx.schwalbe?.give?.({ v, still: true }); } catch (e) { console.error('[story] Schwalbe', e); } return v; }
 
 /** Aufsteigen und selbst antreten. Beim Aufsteigen springt sie sonst von allein an, das übernimmt hier die Übung. */
 export async function antreten(s, v, o = {}) {
   if (!v) return 0; const eigen = v.starten; let an = false; v.starten = function () { return this; }; const los = s.merke(() => { if (an) return; an = true; if (eigen === Object.getPrototypeOf(v).starten) delete v.starten; else v.starten = eigen; });
-  await moped(s, { warten: true, text: o.auf ?? 'Steig auf (F). Helm ist gedacht.' }); if (o.vor) await o.vor(); s.objective(o.text ?? 'Tritt sie an. Triff das grüne Feld.'); let hust = 0; const raus = s.tick(() => { if (!an && v.kickT > .37) { v.kickT = -1; hust = .5; s.ctx.vehicles?.fx?.puff?.({ x: v.pos.x + sin(v.heading) * .8, y: v.pos.y + .3, z: v.pos.z + cos(v.heading) * .8, vx: 0, vy: .5, vz: 0, life: 1.1, s0: .15, s1: .8, color: '#aab2ba', a: .35, drag: 1.4 }); } });
+  await moped(s, { warten: true, text: o.auf ?? 'Steig auf (F). Den Helm denkst du dir.' }); if (o.vor) await o.vor(); s.objective(o.text ?? 'Tritt sie an. Triff das grüne Feld.'); let hust = 0; const raus = s.tick(() => { if (!an && v.kickT > .37) { v.kickT = -1; hust = .5; s.ctx.vehicles?.fx?.puff?.({ x: v.pos.x + sin(v.heading) * .8, y: v.pos.y + .3, z: v.pos.z + cos(v.heading) * .8, vx: 0, vy: .5, vz: 0, life: 1.1, s0: .15, s1: .8, color: '#aab2ba', a: .35, drag: 1.4 }); } });
   const fehl = await s.kick({ mal: o.mal ?? 3, titel: 'Antreten', wer: o.wer ?? 'kaethe', spruch: o.spruch, bei: (n, gut) => { if (gut && !an) v.kickT = 0; } }); void hust; raus(); los(); v.kickT = -1; if (s.player.vehicle === v || s.auto) v.starten?.(); s.ctx.cam.shake?.(.3); return fehl;
 }
 /** größte Schräglage nach links und rechts seit dem Aufruf, in Grad */

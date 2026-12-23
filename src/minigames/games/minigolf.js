@@ -10,11 +10,11 @@ const { sin, cos, min, max, abs, hypot, atan2, exp, PI, random } = Math, TAU = P
 const MAX = 7, LADEN = 1.35, MEDAILLEN = [36, 26, 20], V = () => new THREE.Vector3(), v1 = V(), v2 = V(), v3 = V(), v4 = V(), BUNT = ['#d9473a', '#f2c23f', '#3f78a8', '#6fae52', '#f3efe2', '#8a5aa8'];
 const HORST = {
   start: ['Schläger nicht werfen. Der letzte steckt noch in der Schlosskirche.', 'Sechs Schläge, dann ist Schluss. Hausordnung.'],
-  ass: ['Ein Ass! Ich hol den guten Eierlikör.', 'Ass! Das schlag ich an die Tür.', 'Mit einem Schlag! Hier stehe ich und kann nicht anders als klatschen.'],
-  gut: ['Unter Par. Das merk ich mir. Und den Namen auch.', 'Sauber. Fast schon verdächtig.'], par: ['Par. Ordentlich, preußisch, reicht.', 'Genau nach Plan. Wie langweilig.'], mies: ['Dabei sein ist alles. Sagt man so.', 'Der Ball hat jetzt auch Muskelkater.'], schluss: ['Sechs Schläge. Ich trag dir ’ne Sieben ein und wir reden nie darüber.'],
+  ass: ['Ein Ass! Ich hol den guten Eierlikör.', 'Ass! Das schlag ich an die Tür.', 'Mit einem Schlag! Luther hat 95 gebraucht.'],
+  gut: ['Unter Par. Das merk ich mir. Und den Namen auch.', 'Sauber. Fast schon verdächtig.'], par: ['Par. Ordentlich, preußisch, reicht.', 'Genau nach Plan. Wie langweilig.'], mies: ['Par war auch nur ein Vorschlag.', 'Der Ball hat jetzt auch Muskelkater.'], schluss: ['Sechs Schläge. Ich trag dir ’ne Sieben ein und wir reden nie darüber.'],
   tuer: ['Geschlossen. Thesen bitte in den Briefkasten.', 'Mittagspause. War ja klar.', 'Anklopfen hilft auch nicht.'], stempel: ['Gedruckt! Auflage: ein Ball.', 'Druckfrisch. Vorsicht, färbt ab.', 'Frühneuhochdeutsch platt.'], trabi: ['He! Auf den hab ich zwölf Jahre gewartet!', 'Keine Sorge, das ist Duroplast.', 'Und er springt trotzdem nicht an.'],
   schwan: ['Martin hat Vorfahrt. Immer.', 'Den Schwan bitte nicht anspielen.'], wasser: ['Platsch. Die Elbe gibt’s zurück, ich hab ’n Kescher.', 'Seepferdchen hat er nicht, dein Ball.', 'Nasser Ball rollt langsamer. Merk’s dir.'], teich: ['Martin bringt ihn zurück. Gegen Quittung.', 'Der Teich hat jetzt einen Ball mehr als Fische.'], aus: ['Das war Außenpolitik.', 'Der Rasen gehört nicht zur Bahn.', 'Den holst du selber.'],
-  turm: ['Hoch kommt jeder. Halt, nein.', 'Und wieder runter. Wie die Touristen.'], glocke: ['Es läutet! Feierabend? Nein, dein Ball.'], rohr: ['Und weg. Wo er rauskommt? Betriebsgeheimnis.', 'Rohrpost. Zustellung heute.'], daneben: ['Knapp daneben ist auch gespielt.', 'Der Rand wollte ihn nicht.'],
+  turm: ['Hoch kommt jeder. Halt, nein.', 'Und wieder runter. Wie die Touristen.'], glocke: ['Es läutet! Feierabend? Nein, dein Ball.'], rohr: ['Und weg. Wo er rauskommt? Betriebsgeheimnis.', 'Rohrpost. Zustellung heute.'], daneben: ['Der Ball wollte noch was sehen.', 'Der Rand wollte ihn nicht.'],
 };
 
 export default {

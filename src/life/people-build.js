@@ -20,10 +20,12 @@ const cut = (R, h0, h1) => [interp(R, h0), ...R.filter((r) => r.h > h0 + .004 &&
 const HEAD = [[-.142, .03, .066, .004], [-.127, .064, .098, .042], [-.1, .087, .113, .07], [-.06, .104, .119, .096], [-.015, .115, .121, .116], [.035, .12, .121, .128], [.08, .115, .116, .127], [.115, .097, .098, .108], [.138, .068, .07, .077], [.15, .034, .035, .04]];
 export const headRings = (hs, off = 0) => HEAD.map(([h, x, f, b]) => ({ h: HP + (HC + h - HP) * hs, x: x * hs + off, f: f * hs + off, b: b * hs + off }));
 
-export function buildPerson(L, D, lod = 0, slots = false) {
+export function buildPerson(...a) { const it = personTeile(...a); let r; while (!(r = it.next()).done); return r.value; }
+/** dasselbe in Häppchen von höchstens rund 2 ms (Generator), damit eine neue Figur mitten im Spiel nicht ruckelt */
+export function* personTeile(L, D, lod = 0, slots = false) {
   const b = new Geo(lod, slots), hs = D.hs, H = headRings(hs), y_ = (h) => HP + (HC + h - HP) * hs, col = (h, s, g = 0) => slots && SLOT[s] ? C('#ffffff', g, SLOT[s]) : C(h, g);
   const skin = col(L.skin, 'skin', .12), hair = col(L.hair.c, 'hair', .1), top = col(L.top.c, L.top.fix ? 0 : 'top'), top2 = C(L.top.c2 ?? '#f0ede4'), leg = col(L.legs.c, L.legs.fix ? 0 : 'legs'), shoe = C(L.feet.c, L.feet.gloss ?? .25), T = torso(D), af = (D.female ? .86 : 1) + max(0, D.fat) * .16 + min(0, D.fat) * .12, ctx = { b, L, D, hs, H, T, y_, col, skin, hair, top, top2, leg, shoe, af };
-  arms(ctx); body(ctx); legs(ctx); head(ctx); hat(ctx); for (const i of L.items ?? []) ITEM[i.k]?.(ctx, i);
+  arms(ctx); yield; body(ctx); yield; legs(ctx); yield; head(ctx); yield; hat(ctx); for (const i of L.items ?? []) { yield; ITEM[i.k]?.(ctx, i); } yield;
   return b.build();
 }
 

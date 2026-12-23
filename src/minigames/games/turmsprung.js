@@ -23,7 +23,7 @@ export const PLAENE = [
 const RUMS = ['Hausbesuch!', 'Falsche Adresse.', 'Klingeln hätte gereicht.', 'Die Wand war zuerst da.', 'Denkmalschutz!'], LAKEN = ['Bettlaken im Gesicht!', 'Weiß wie Schnee. Und sonst nichts.', 'Huhu! Ein Gespenst.'], GRILL = ['Bratwurst-Thermik!', 'Heiße Luft mit Senf!', 'Auftrieb vom Schwenkgrill!'];
 const DENKMAL = [[-5.9, -7.8, 'Hier steht er. Er kann nicht anders.'], [-29.1, -8.4, 'Melanchthon schreibt das auf.']];
 const rums = (x, z) => DENKMAL.find((d) => Math.hypot(x - d[0], z - d[1]) < 4.5)?.[2] ?? wahl(RUMS);
-const kaethe = { gut: ['Meine gute Kochwäsche! … Schön haste geflogen.', 'Nu, das bügelst du aber selber!'], schlecht: ['Mensch, Kind. Die Leine hängt voll, und du bringst nüscht mit.'] };
+const kaethe = { gut: ['Meine gute Kochwäsche! … Schön haste geflogen.', 'Nu, das bügelst du aber selber!'], schlecht: ['Mensch, Kind. Die Leine hängt voll, und du bringst nischt mit.'] };
 
 export default {
   id: 'turmsprung', cat: 'luft', name: { de: 'Turmsprung' },
@@ -162,7 +162,7 @@ function verlieren(g, n) { const s = g.s; for (let i = 0; i < n && s.nSchwanz > 
 function oeffnen(g, h, markt) {
   const s = g.s, f = s.f; phase(g, 'schirm'); s.fallV = Math.max(4, -f.vy); s.c = { x: f.x, y: f.y + .3, z: f.z, v: Math.min(15, f.v * .75), psi: f.psi, phi: 0, br: 0, sink: 4, auf: .02 }; s.hoppV = 0; s.aufH = h; s.hS = f.y - g.world.height(f.x, f.z) - 1; s.schirm.visible = true; s.schirm.userData.auf = .02; s.fig.play?.('chute'); g.sound('whoosh', { rate: .7 }); g.sound('pop', { vol: .9, rate: .6 }); g.sound('sail'); wackel(g, .4); lupe(g, .3, .4); s.T.stoss(f.x, f.y + 2, f.z, 18, { farben: ['#c8362c', '#fbf6ea'], v: 6, vy: 3 });
   if (s.nah >= 12) punkte(g, s.nah, s.v1.set(f.x, f.y, f.z), s.nahArt); s.nah = s.nahT = 0;
-  if (markt && h < 90) { const [n, t, c] = h < 8 ? [900, 'WAHNSINN!', '#ff7a5a'] : h < 13 ? [900, 'Wahnsinn tief!', '#ff9c5a'] : h < 21 ? [500, 'Schön spät!', '#ffd24a'] : h < 30 ? [200, 'Ordentlich', '#fff'] : [0, '', '']; s.spaet = n; if (n) { s.A.gross({ de: t }, { de: `Schirm in ${Math.round(h)} m: +${n * s.plan.faktor}` }, 1.3, c); punkte(g, n, { sx: .5, sy: .42 }, '', { fest: 1, farbe: c }); } else s.A.zahl('Sicher ist sicher', { sx: .5, sy: .4 }, '#fff'); } else if (h < 90) s.A.gross({ de: 'Schirm offen' }, { de: 'Der Markt ist noch ein Stück …' }, 1.4);
+  if (markt && h < 90) { const [n, t, c] = h < 8 ? [900, 'WAHNSINN!', '#ff7a5a'] : h < 13 ? [900, 'Wahnsinn tief!', '#ff9c5a'] : h < 21 ? [500, 'Schön spät!', '#ffd24a'] : h < 30 ? [200, 'Ordentlich', '#fff'] : [0, '', '']; s.spaet = n; if (n) { s.A.gross({ de: t }, { de: `Schirm in ${Math.round(h)} m: +${n * s.plan.faktor}` }, 1.3, c); punkte(g, n, { sx: .5, sy: .42 }, '', { fest: 1, farbe: c }); } else s.A.zahl('Sicher ist sicher', { sx: .5, sy: .4 }, '#fff'); } else if (h < 90) s.A.gross({ de: 'Schirm offen' }, { de: 'Bis zum Markt ist es noch ein Stück …' }, 1.4);
 }
 function bauch(g) { const s = g.s, f = s.f; phase(g, 'bauch'); kettenriss(g); wackel(g, .5); g.sound('thud'); g.sound('slide', { vol: .6 }); s.A.gross({ de: 'Bauchlandung!' }, { de: 'Das Pflaster liegt hier schon länger.' }, 1.8, '#ffb0a0'); s.T.stoss(f.x, f.y, f.z, 24, { farben: ['#c9bda6', '#a89c86', '#e9dcc0'], v: 5, vx: f.vx * .3, vz: f.vz * .3, vy: 2, g: 9, gr: .2 }); f.gam = 0; }
 /** Aufsetzen: Weite, Weichheit, Jury */
@@ -176,7 +176,7 @@ function gelandet(g, art) {
   phase(g, 'jury'); const nah = d < 30; s.kameraJury = nah; if (Math.hypot(f.x + 62, f.z - 14) < 90) s.kaethe.say?.({ de: wahl(s.teile > 6 ? kaethe.gut : kaethe.schlecht) }, 4);
 }
 function weiter(g) {
-  const s = g.s, { ctx } = g; phase(g, 'warte'); if (s.nr >= 2 || s.nurEiner) { const p = g.points * (s.nurEiner ? 4 : 1), b = s.beste < 1e8 ? (s.beste < 1 ? Math.round(s.beste * 100) + ' cm' : s.beste.toFixed(1).replace('.', ',') + ' m') : null; g.finish(p, { text: { de: `Wäsche: ${s.waescheAlle} Teile · längste Kette x${s.besteF}${b ? ` · beste Landung: ${b}` : ''}. ${p >= this_medals[2] ? 'Käthe hängt dein Foto neben die Preistafel.' : p >= this_medals[0] ? 'Käthe sagt: Bügeln musst du selber.' : 'Käthe sagt: Erst mal eine Bratwurst.'}` } }); return; }
+  const s = g.s, { ctx } = g; phase(g, 'warte'); if (s.nr >= 2 || s.nurEiner) { const p = g.points * (s.nurEiner ? 4 : 1), b = s.beste < 1e8 ? (s.beste < 1 ? Math.round(s.beste * 100) + ' cm' : s.beste.toFixed(1).replace('.', ',') + ' m') : null; g.finish(p, { text: { de: `Wäsche: ${s.waescheAlle} Teile · längste Kette ×${s.besteF}${b ? ` · beste Landung: ${b}` : ''}. ${p >= this_medals[2] ? 'Käthe hängt dein Foto neben die Preistafel.' : p >= this_medals[0] ? 'Käthe sagt: Bügeln musst du selber.' : 'Käthe sagt: Erst mal eine Bratwurst.'}` } }); return; }
   Promise.resolve(ctx.ui.fade(true, 220)).then(() => { if (!g.running) return ctx.ui.fade(false, 100); aufstellen(g, s.nr + 1); ansage(g); return ctx.ui.fade(false, 300); });
 }
 const this_medals = [15000, 26000, 33000];

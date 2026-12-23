@@ -8,6 +8,7 @@ export default {
   id: 'leucorea', x: 458, z: 196, radius: 52,
   spots: { portal: { x: 449.8, z: 153.6, heading: Math.PI - .3, y: 7.7 }, hof: { x: 447.5, z: 192, heading: -.55, y: 8.01 }, treppe: { x: 455.4, z: 181.6, heading: -.32, y: 8.15 }, brunnen: { x: 453.2, z: 194.2, heading: -1.8, y: 8.03 }, bank: { x: 440.6, z: 187.2, heading: -1.98, y: 7.93 } },
   build(ctx) {
+    ctx.innen?.daecher([[456.85, 176.7, 3.5, 6.4, 1.248, 7.4, 12.7]]); // Torweg
     const b = new Bau(ctx, 'leucorea'), h = (x, z) => ctx.world.height(x, z), G = 7.8, TR = 23.17, FI = 27.82, SA = '#e6cda0', HO = '#eedbba', FU = '#c2a578', FU2 = '#d8c19b', RB = '#6b3a2a', RO = '#ad5a41'; b.flut = .5;
     const bo = (u, y, o = {}) => ({ u, y, w: 1.08, h: 2.08, art: 'b', g: .15, p: .02, t: .34, gf: '#ecd7ad', sf: RB, sp: 2, re: 3, kreuz: .62, glas: '#2c3840', licht: .4, sims: false, ...o });
     /** Quaderfugen als feine Linien, an Öffnungen unterbrochen; strahlenförmige Fugen um die Bögen */

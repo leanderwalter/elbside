@@ -25,6 +25,7 @@ export default {
   id: 'hbf_vorplatz', x: R.w(95, -8)[0], z: R.w(95, -8)[1], radius: 75,
   build(ctx) {
     const M = { ...stoffe() }, f = M.feld, { world } = ctx, b = new Bau(...A, RY), K = [], loch = [], H = (s, v) => world.height(...R.w(s, v)), hw = (x, z) => world.height(x, z), wand = (a, c, d, e, y0, y1, kind = 'wall') => K.push({ type: 'poly', pts: R.box(a, c, d, e), y0, y1, kind }), pfosten = (s, v, r, h = 6) => { const [x, z] = R.w(s, v); K.push({ type: 'circle', x, z, r, y0: H(s, v) - 1, y1: H(s, v) + h, kind: 'post' }); };
+    ctx.innen?.add({ pts: R.box(50.5, -27, 111, 12.5), y0: 7, y1: 13.2, offen: true }); // Zeltdach
     const wald = [], baum = (s, v, h, y) => wald.push([s, v, h, y]);
     // --- Pflaster unter dem Zelt (das Luftbild hat dort nur Dach) ---
     b.use('boden', '#aaa39a').decke([[52.4, -4.75], [47, -4.75], [47, -12], [52.5, -23.6], [60, -25], [92, -25], [104, -18.4], [113.4, -14], [116.5, -14], [116.5, 14], [104, 20], [90, 20.1], [87.3, 18], [85.9, 17.1], [52.4, 17.1]], hw, .045);

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Elbside – Lutherstadt Wittenberg</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23b5392b' d='M6 0h20l6 6v20l-6 6H6l-6-6V6z'/%3E%3Cpath fill='%23f3ead6' d='M8 6h16v5H13v3h9v5h-9v3h11v5H8z'/%3E%3C/svg%3E">
-<meta name="description" content="Eine offene Spielwelt in der Lutherstadt Wittenberg, gebaut aus offenen Geodaten: laufen, fahren, rudern, fliegen, direkt im Browser.">
+<meta name="description" content="Eine offene Spielwelt in der Lutherstadt Wittenberg, gebaut aus offenen Geodaten. Laufen, fahren, rudern, fliegen, alles direkt im Browser.">
 <meta name="theme-color" content="#0f2f2e">
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#0f2f2e;color:#fff;font-family:"Helvetica Neue",Arial,sans-serif}
@@ -55,7 +55,7 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block;outline:
 
   // ---- Meldungen
   /** Blatt über allem. knoepfe: [[Text, Aktion], …]. Gibt eine Funktion zum Schließen zurück. */
-  L.meldung = ({ titel, text, punkte, klein, knoepfe = [['Nochmal versuchen', () => location.reload()]] }) => {
+  L.meldung = ({ titel, text, punkte, klein, knoepfe = [['Noch mal versuchen', () => location.reload()]] }) => {
     $('#stopp')?.remove(); const d = document.createElement('div'), i = document.createElement('div'), e = (n, s) => { const q = document.createElement(n); q.textContent = s; i.append(q); return q; }; d.id = 'stopp'; d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-label', titel);
     e('h1', titel); if (text) e('p', text); if (punkte) { const u = e('ul', ''); for (const s of punkte) { const l = document.createElement('li'); l.textContent = s; u.append(l); } }
     for (const [s, f] of knoepfe) e('button', s).onclick = () => { if (f() !== false) d.remove(); }; if (klein) e('small', klein); d.append(i); document.body.append(d); d.querySelector('button')?.focus(); return () => d.remove();
@@ -125,7 +125,7 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block;outline:
   const VOR = !!document.createElement('link').relList?.supports?.('modulepreload');
   const modul = (n) => { if (!VOR) return zweimal(new URL(n, basis).href, { priority: 'low' }, n).catch(() => {}); const l = document.createElement('link'), p = L.posten.get(n); l.rel = 'modulepreload'; l.crossOrigin = ''; l.fetchPriority = 'low'; l.href = new URL(n, basis).href; l.onload = () => { p.da = p.roh; L.zuletzt = performance.now(); L.zeig(); }; l.onerror = () => { if (merk.get('neu')) L.fehlt.push(n); else L.nochmal(n); }; document.head.append(l); };
   const vor = () => {
-    L.wache = setInterval(() => { const f = $('#ladefuss'), t = performance.now() - L.zuletzt; if (!f || document.hidden) return; if (t > 25e3) { L.lahm = true; f.innerHTML = 'Das dauert länger als sonst. Noch einen Moment, oder <a href="">neu laden</a>.'; } else if (L.lahm) { L.lahm = false; L.zeig(); } }, 2000);
+    L.wache = setInterval(() => { const f = $('#ladefuss'), t = performance.now() - L.zuletzt; if (!f || document.hidden) return; if (t > 25e3) { L.lahm = true; f.innerHTML = 'Das dauert länger als sonst. Noch einen Moment warten oder <a href="">neu laden</a>.'; } else if (L.lahm) { L.lahm = false; L.zeig(); } }, 2000);
     let plan; try { plan = JSON.parse($('#plan')?.textContent ?? 'null'); } catch { plan = null; } if (!plan || new URLSearchParams(location.search).has('only')) return; L.plan = plan; const kurz = Object.fromEntries(Object.entries(plan.fassung).map(([k, v]) => [v[0], k]));
     for (const [n, roh, netz] of [...plan.daten, ...plan.js]) L.posten.set(n, { roh, netz, da: 0 });
     for (const [n] of plan.daten) window.fetch(new URL(kurz[n] ?? n, basis), { priority: /webp|trees|buildings/.test(n) ? 'low' : 'high' }).catch(() => {}); for (const [n] of plan.js) modul(n);

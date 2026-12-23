@@ -320,7 +320,7 @@ export default [{
     const { nah, g, f } = await bauen(ctx, 'stickstoffwerk', -4120, -1000, sued);
     ctx.interact?.add?.({ x: AUSGUCK.x, y: AUSGUCK.y, z: AUSGUCK.z, r: 2, key: 'use', label: { de: 'Feierabend machen' }, action: () => {
       const neu = !ctx.save.get('ausguck', false); if (neu) { ctx.save.set('ausguck', true); ctx.save.addMoney?.(96, 'ausguck'); ctx.bus.emit('collect', { id: 'stickstoff-ausguck' }); }
-      ctx.audio?.play?.(neu ? 'fanfare' : 'bubble', { vol: .6 }); ctx.ui?.banner?.({ de: neu ? 'Geheimplatz der Nachtschicht' : 'Schönen Feierabend' }, { de: neu ? '40 Meter hoch, eine Brause kalt. Der Zwerg sagt nichts weiter. 96 € aus der Kaffeekasse.' : 'Der Zwerg passt weiter auf.' });
+      ctx.audio?.play?.(neu ? 'fanfare' : 'bubble', { vol: .6 }); ctx.ui?.banner?.({ de: neu ? 'Geheimplatz der Nachtschicht' : 'Schönen Feierabend' }, { de: neu ? '40 Meter hoch, die Brause steht kalt. Der Zwerg verpetzt dich nicht. In der Kaffeekasse waren 96 €.' : 'Der Zwerg passt weiter auf.' });
     } });
     return { object3d: g, far: f, lodDist: 700, maxDist: 14000, lichter: nah.lichter.length / 8, spots: { loch: { ...LOCH, heading: Math.PI / 2 }, einstieg: { x: -3898, z: -951, heading: Math.PI / 2 }, turm40: { x: TURM[0], z: TURM[1], y: OBEN, heading: Math.PI }, ausguck: { ...AUSGUCK, heading: Math.PI } } };
   },

@@ -12,7 +12,7 @@ export class Verhalten {
   aufKante(p, e, s, dir, off) { const { netz, rnd } = this.p; p.kante = e; p.dir = dir; p.off = off ?? netz.versatz(e, dir, rnd); p.via = null; p.naechste = null; p.platz = null; p.zustand = 'geh'; return netz.punkt(e, s, p.off, T); }
   /** nach einer Beschäftigung zurück auf den nächsten Weg */
   zurueck(p) { const n = this.p.ctx.world.roads.nearest(p.pos.x, p.pos.z, 60, (e) => this.p.netz.dichte(e) > 0); p.zustand = 'geh'; p.t = 0; p.stille(); p.blick(null); if (p.platz) { p.ziel = this.platzPunkt(p.platz); return; } if (!n) return; if (p.kante !== n.edge) { p.kante = n.edge; p.dir = this.p.rnd() < .5 ? 1 : -1; } p.off = this.p.netz.versatz(n.edge, p.dir, this.p.rnd); p.via = null; p.naechste = null; }
-  platzPunkt(b) { const r = this.p.rnd; for (let i = 0; i < 6; i++) { const a = r() * TAU, k = Math.sqrt(r()), u = Math.cos(a) * b.a * k, v = Math.sin(a) * b.b * k, c = Math.cos(b.rot), s = Math.sin(b.rot), x = b.x + u * c + v * s, z = b.z - u * s + v * c, q = this.p.ctx.world.collideCircle(x, z, .5, this.p.ctx.world.height(x, z) + .1, 1.6, .5); if (!q.hit) return { x, z }; } return { x: b.x, z: b.z }; }
+  platzPunkt(b) { const r = this.p.rnd; for (let i = 0; i < 6; i++) { const a = r() * TAU, k = Math.sqrt(r()), u = Math.cos(a) * b.a * k, v = Math.sin(a) * b.b * k, c = Math.cos(b.rot), s = Math.sin(b.rot), x = b.x + u * c + v * s, z = b.z - u * s + v * c, y = this.p.ctx.world.height(x, z), q = this.p.ctx.world.collideCircle(x, z, .5, y + .1, 1.6, .5); if (!q.hit && !this.p.kram(x, z, .35, y)) return { x, z }; } return { x: b.x, z: b.z }; }
 
   geh(p, dt, sicht) {
     const { netz, rnd } = this.p, r = p.eile ? p.tempo * 1.35 : p.tempo; let x, z, v = r;

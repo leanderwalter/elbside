@@ -10,7 +10,7 @@ export const T = {
   mitte: ['Halbzeit! Umdrehen wäre jetzt auch doof!', 'Lange Schläge! Lang wie eine Kirchenpredigt!', 'Nicht denken! Ziehen!', 'Sitz! Rolle! Nicht der Hund! IHR!', 'Rücken gerade! Oma guckt zu!'],
   takt: ['JA! So klingt ein Achter!', 'Hört ihr das? Das Boot singt!', 'Acht Leute, ein Rücken! Weiter!', 'Wie ein Uhrwerk! Ein nasses!'],
   zufrueh: ['Nicht hetzen! Der Fluss läuft nicht weg! … Doch. Tut er.', 'Das war ein Löffelchen! Ich will die Kelle!', 'Geduld! Erst vor, dann rein!'],
-  zuspaet: ['Schläfst du? Wir haben Publikum!', 'Das Wasser wartet! Ich nicht!', 'Du bist Schlagmann, nicht Schlafmann!'],
+  zuspaet: ['Schläfst du? Wir haben Publikum!', 'Das Wasser wartet! Ich nicht!', 'Das heißt SCHLAG, nicht SCHLAF!'],
   krebs: ['KREBS! Das hier ist kein Angelverein!', 'KREBS! Schmeiß ihn zurück, der ist zu klein!', 'Wer hat da gerade gebadet?!', 'Das Ruder ist NICHT zum Bremsen!'],
   welle: ['AUF DIE WELLE! Kostenlose Meter!', 'Surft! Die ziehen uns! Die Trottel!', 'Schön auf dem Kamm bleiben! Puste holen!'],
   kabbel: ['Raus aus der Suppe! Links oder rechts, Hauptsache raus!', 'Das ist deren Spülwasser! Zur Seite!'],
@@ -23,7 +23,7 @@ export const T = {
   tretbootTreffer: ['Entschuldigung! Schönen Urlaub noch!', 'Tretboot versenkt! … Fast!'],
   enten: ['Enten! Köpfe runter! … Die Enten, nicht ihr!', 'Da war der Schwan! Mit PAPIER! Egal! ZIEHT!'],
   zehner: ['ZEHN HARTE! Für Käthes Kartoffelsalat!', 'ZEHNER! Zehn Stück! Ich zähle!', 'ZEHN HARTE! Alles, was weh tut!'],
-  zaehlen: ['', 'EINER!', 'ZWEI!', 'DREI!', 'VIER!', 'FÜNF! Bergfest!', 'SECHS!', 'SIEBEN!', 'ACHT!', 'NEUN! Wie Boote! Nur mehr!', 'ZEHN!'],
+  zaehlen: ['', 'EINER!', 'ZWEI!', 'DREI!', 'VIER!', 'FÜNF! Bergfest!', 'SECHS!', 'SIEBEN!', 'ACHT!', 'NEUN! Einer geht noch!', 'ZEHN!'],
   zehnerAus: ['Und normal! Normal schnell, meine ich!', 'Das waren zehn! Ich hab nur acht gesehen!'],
   leer: ['Puste alle? Ich hab auch keine mehr! Vom BRÜLLEN!', 'Atmen! Ein! Aus! Das könnt ihr doch seit Jahren!'],
   halb: ['NOCH DREIHUNDERT! Das schafft auch ein Kürbis!'],
@@ -34,5 +34,5 @@ export const T = {
 export const GEGNER_T = {
   melan: { stelle: 'Philipp-Melanchthon-Gymnasium. Rudern nach Metronom. Haben den Wind korrigiert, mit Rotstift.', name: 'Philologen', vor: ['Per aspera ad Buhne!', 'Subjekt, Prädikat, Ruderblatt!', 'Wir liegen im Imperfekt vorn!'], nach: ['Das ist grammatisch nicht möglich!', 'Setzen, Sechs!'], sprint: ['Futur eins: Wir werden siegen!'] },
   ablass: { stelle: 'Tetzlaffs Firmenboot. Startet wie ein Sportwagen, tankt aber nie. Schneidet gern.', name: 'Tetzlaff', vor: ['Überholen kostet 9,99! Im Abo!', 'Diese Spur ist gemietet!', 'Zeit ist Geld! Meins!'], nach: ['Meine Leute streiken! Mitten im Wasser!', 'Das buche ich als Sonderabschreibung!'], sprint: ['Ich zahle jedem zehn Euro! … Fünf!'] },
-  herren: { stelle: 'Durchschnittsalter 74. Beginnen gemütlich. Wer sie am Ende hinter sich hört, hat ein Problem.', name: 'Alte Herren', vor: ['Na, Jungs? Kreislauf?', 'Wir waren schon schnell, da war die Elbe noch Bach!'], nach: ['Nur zu. Wir haben Zeit. Wir sind Rentner.', 'Erst mal einrudern. Seit 1908.'], sprint: ['Männer! Um vier gibt es Kaffee! ZIEHT!', 'Hüfte links! Hüfte rechts! UND WEG!'] },
+  herren: { stelle: 'Durchschnittsalter 74. Beginnen gemütlich. Wer sie am Ende hinter sich hört, hat ein Problem.', name: 'Alte Herren', vor: ['Na, Kinder? Kreislauf?', 'Wir waren schon schnell, da war die Elbe noch ein Bach!'], nach: ['Nur zu. Wir haben Zeit. Wir sind Rentner.', 'Erst mal einrudern. Seit 1908.'], sprint: ['Männer! Um vier gibt es Kaffee! ZIEHT!', 'Hüfte links! Hüfte rechts! UND WEG!'] },
 };

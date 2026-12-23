@@ -206,7 +206,7 @@ export default {
 const TIPPS = {
   ducken: (s) => `${s._taste('sprint')} halten: flach machen. Sieht albern aus, ist aber schneller.`,
   quer: (s) => `${s._taste('handbrake')} in der Kurve: Dann darf das Heck auch mal zuerst.`,
-  rad: (s) => `${s._taste('yawL')} halten: Vorderrad hoch. Vom Gas gehen holt es wieder runter.`,
+  rad: (s) => `${s._taste('yawL')} halten: Vorderrad hoch. Gas weg, und es kommt wieder runter.`,
   ruf: (s) => `Geh ruhig. ${s._taste('schwalbe')} pfeift sie wieder her, egal wo du bist.`,
   kette: () => 'Mehrere Kunststücke hintereinander zählen mehr. Das heißt hier Fahrtwind.',
   sozius: (s) => `Da will jemand mit. Daneben anhalten und ${s._taste('talk')} drücken.`,

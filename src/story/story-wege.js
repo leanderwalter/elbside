@@ -5,7 +5,7 @@
 //   w.zu(kante, 'foot' | 'car') -> bool                 Kante versperrt? (Kacheln, die noch fehlen, gelten als frei und werden später geprüft)
 //   w.sperren('foot') -> [{kante, x, z, meter}]         alles bisher Gefundene, auch für die Karte. Kanten tragen dazu e.zu = 1 (nur Autos) | 2 (auch zu Fuß)
 //   await w.pruefe(x, z, r)                             lädt die Kacheln ringsum und prüft alle Kanten darin, in Häppchen
-const { hypot: hyp, floor, max, min } = Math, R = { foot: .32, car: .95 }, LANG = { foot: 1.4, car: 1.4 }, ERLAUBT = { foot: (e) => e.c > 0 || e.sw, car: (e) => e.c <= 6 };
+const { hypot: hyp, floor, max } = Math, R = { foot: .32, car: .95 }, LANG = { foot: 1.4, car: 1.4 }, ERLAUBT = { foot: (e) => e.c > 0 || e.sw, car: (e) => e.c <= 6 };
 const X0 = -5120, Z0 = -4096, TILE = 512, NTX = 20;
 
 export class Wege {
@@ -53,4 +53,3 @@ export class Wege {
     return aus;
   }
 }
-void min;

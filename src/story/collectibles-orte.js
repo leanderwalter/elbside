@@ -163,7 +163,7 @@ export const SCHANZEN = [
   { id: 'schanze-teuchel', name: "Teucheler Tiefflug", x: 28.7, z: -3059.4, h: -2.78, text: "Der Bauer hat gesagt: Aber nur einmal. Das war vor drei Wochen." },
   { id: 'schanze-reinsdorf', name: "Reinsdorfer Rutsche", x: -3407.4, z: -3569.9, h: 1.05, text: "Heißt Rutsche, ist aber andersrum." },
   { id: 'schanze-apollensdorf', name: "Apollensdorfer Acker", x: -4831, z: -1866.4, h: 1.59, text: "Weicher Boden. Harte Fakten." },
-  { id: 'schanze-pratau', name: "Pratauer Platte", x: -1138.8, z: 2899.3, h: 1.54, text: "Beton. Du merkst dann schon." },
+  { id: 'schanze-pratau', name: "Pratauer Platte", x: -1138.8, z: 2899.3, h: 1.54, text: "Beton. Merkst du dann schon." },
   { id: 'schanze-boos', name: "Booser Bogen", x: 3092.9, z: 2323.6, h: 0.85, text: "Flugbahn wie gemalt. Von einem Dreijährigen." },
 ];
 export const BLICKE = [

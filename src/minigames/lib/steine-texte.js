@@ -1,7 +1,7 @@
 // Sprüche fürs Steinhüpfen: Horst (Vereinsmeister 1961), Mia mit dem Maßband, Kapitän der Kartoffel, Frau Krause.
 export const HORST = {
   start: ['Einundsechzig Meter, 1961. Barfuß. Aber mach du mal.', 'Früher haben wir das mit Backsteinen gemacht. Und die Elbe war breiter.', 'Alles Handgelenk. Der Rest vom Menschen ist Dekoration.'],
-  stein: { schiefer: ['Schiefer. Die sichere Bank. Langweilig, aber gut.'], pizza: ['Der ist ja größer als mein erstes Auto.'], teller: ['Ist das Käthes guter Teller? Ich hab nichts gesehen.'], kiesel: ['Der macht, was er will. Wie mein Schwager.'], ziegel: ['Denkmalgeschützt. Wirf vorsichtig weg.'], klops: ['Das ist kein Stein, das ist ein Mittagessen.'] },
+  stein: { schiefer: ['Schiefer. Die sichere Bank. Langweilig, aber gut.'], pizza: ['Der ist ja größer als mein erstes Auto.'], teller: ['Ist das Käthes guter Teller? Ich hab nichts gesehen.'], kiesel: ['Der macht, was er will. Wie mein Dackel.'], ziegel: ['Denkmalgeschützt. Wirf vorsichtig weg.'], klops: ['Das ist kein Stein, das ist ein Mittagessen.'] },
   super: ['Rückenwind. Eindeutig Rückenwind.', 'Kann man machen.', 'Nicht schlecht. Für den Anfang. Von irgendwem.', 'Ich hab was im Auge. Das ist nur der Fluss.'],
   gut: ['Ordentlich. Nicht großartig. Ordentlich.', 'Der hatte Manieren.', 'Da war schon Handgelenk dabei.'],
   mau: ['Der war müde.', 'Meine Enkelin wirft weiter. Die ist vier.', 'Er wollte wohl nach Hause.'],
@@ -22,7 +22,7 @@ export const HORST = {
   ufer: ['Der liegt DRÜBEN! Da brauchst du jetzt einen Reisepass.'],
   rampe: ['Über die Welle wie ein Delfin. Nur in Stein.'],
   finale: ['Letzter Stein. Zählt doppelt. Kein Druck. Doch, Druck.'],
-  zoegern: ['Der Stein wird nicht besser, wenn du ihn anguckst.', 'Ich bin 84. Ich hab nicht ewig.'],
+  zoegern: ['Der Stein ist jetzt gut abgehangen.', 'Ich bin 84. Wirf, bevor ich 85 bin.'],
   mut: ['Trau dich. Der Stein beißt nicht.'],
 };
 export const MIA = [(m, h) => `${m} Meter, ${h} Hopser. Steht im Heft.`, (m, h) => `${h}-mal gehüpft! ${m} Meter!`, (m) => `Gemessen: ${m}. Horst guckt schon komisch.`];

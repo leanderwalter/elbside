@@ -10,13 +10,13 @@ import { Anzeige, zeit } from '../lib/strassenrennen-anzeige.js';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, weich = (t) => t * t * (3 - 2 * t), rnd = (a = 1, b = 0) => b + Math.random() * (a - b);
 const RUNDEN = 2, SCHWAN = 2118, STUFE = ['#ffe07a', '#ffb02e', '#ff6a3c', '#6fd0ff'];
 const SPRUCH = {
-  tetzlaff: { vor: ['Für 19,95 lasse ich Sie wieder vorbei.', 'Vorfahrt ist eine Frage des Kontostands.', 'Winken Sie ruhig, ich winke nicht zurück.'], hinter: ['Das wird teuer. Für Sie.', 'Überholen kostet in meiner App extra.', 'Ich beantrage Einspruch!'], stoss: ['Wissen Sie, was dieser Lack kostet?', 'Das war Handarbeit! Aus Italien!'] },
+  tetzlaff: { vor: ['Für 19,95 lasse ich Sie wieder vorbei.', 'Vorfahrt ist eine Frage des Kontostands.', 'Winken Sie ruhig, ich winke nicht zurück.'], hinter: ['Das wird teuer. Für Sie.', 'Überholen kostet in meiner App extra.', 'Ich lege Einspruch ein!'], stoss: ['Wissen Sie, was dieser Lack kostet?', 'Das war Handarbeit! Aus Italien!'] },
   herbert: { vor: ['Der dritte Gang hilft, junger Mensch.', 'Ich hab noch einen Kuchen im Ofen.', 'Zwei Takte, eine Meinung.'], hinter: ['Fahr ruhig. An der Kurve hab ich dich.', 'Zu meiner Zeit hat man noch gegrüßt.'], stoss: ['Die Beule war vorher schon.', 'Pappe hält das aus.'] },
   mandy: { vor: ['Heiß und fettig, weg da!', 'Ich hab noch vier Adressen!', 'Trinkgeld nehm ich im Vorbeifahren.'], hinter: ['Das gibt eine kalte Vier Jahreszeiten.', 'Hey! Ich bin bei der Arbeit!'], stoss: ['Die Salami! Pass auf die Salami auf!', 'Jetzt ist es eine Calzone.'] },
-  ronny: { vor: ['Taxameter läuft!', 'Einmal Wall und zurück, der Herr?', 'Kurzstrecke, bitte sehr.'], hinter: ['Umweg kostet extra.', 'Na, wer hat’s denn da eilig?'], stoss: ['Das zahlt die Genossenschaft.', 'Quittung?'] },
+  ronny: { vor: ['Taxameter läuft!', 'Einmal Wall und zurück, ja?', 'Kurzstrecke, bitte sehr.'], hinter: ['Umweg kostet extra.', 'Na, wer hat’s denn da eilig?'], stoss: ['Das zahlt die Genossenschaft.', 'Quittung?'] },
   kevin: { vor: ['War das jetzt rechts vor links?', 'Ich bin im vierten Gang! Mama!'], hinter: ['Ich lasse Sie einfädeln!', 'Blinken nicht vergessen!'], stoss: ['Zählt das als Fehlerpunkt?', 'Das kam in der Theorie nicht dran!'], schreck: ['Da war ein Schild! Glaub ich.', 'Schulterblick! Schulterblick!'] },
 };
-const PLATZTEXT = [['Sieg!', 'Tetzlaff liest gerade sein eigenes Kleingedrucktes.'], ['Zweiter', 'Silber glänzt auch. Fast.'], ['Dritter', 'Podium! Herbert reicht dir ein Handtuch.'], ['Vierter', 'Der undankbarste Platz seit 1517.'], ['Fünfter', 'Kevin fragt, ob er dir das Einparken zeigen soll.'], ['Letzter', 'Aber mit Haltung. Und Applaus vom Pommesstand.']];
+const PLATZTEXT = [['Sieg!', 'Tetzlaff liest gerade sein eigenes Kleingedrucktes.'], ['Platz zwei', 'Silber glänzt auch. Fast.'], ['Platz drei', 'Podium! Herbert reicht dir ein Handtuch.'], ['Platz vier', 'Undankbar seit 1517.'], ['Platz fünf', 'Kevin fragt, ob er dir das Einparken zeigen soll.'], ['Platz sechs', 'Von sechs. Aber mit Haltung. Und Applaus vom Pommesstand.']];
 
 export default {
   id: 'strassenrennen', cat: 'strasse', name: { de: 'Großer Preis vom Wall' },
@@ -142,7 +142,7 @@ function ankunft(g) {
 function tafel(g) { const s = g.s, R = s.R, L = R.alle.map((c) => ({ name: c.ich ? 'Du' : c.name, ich: c.ich, t: R.schaetz(c), ca: c.fertig == null })).sort((a, b) => a.t - b.t || (a.ich ? -1 : 1)); if (s.zielT > .9) s.A.zielkarte({ titel: PLATZTEXT[s.platz - 1][0], text: PLATZTEXT[s.platz - 1][1], liste: L }); }
 function abschluss(g) {
   const s = g.s, p = s.R.p, ok = s.geschlagen; let text = PLATZTEXT[s.platz - 1].join('. ').replace('!.', '!'); if (s.wette && !g.opt.story) { g.ctx.save.addMoney(ok ? s.wette : -s.wette, 'wette'); text += ok ? ` Wette gewonnen: +${s.wette} €.` : ` Wette verloren: −${s.wette} €. Tetzlaff zählt laut mit.`; g.sound(ok ? 'cash' : 'fail'); }
-  if (s.dreher > 1) text += ` ${s.dreher} Dreher verursacht. Die Werkstatt dankt.`; const info = { platz: s.platz, tetzlaff: ok, wagen: WAGEN[s.i].id, text: { de: text } }; if (g.opt.story) { s.merk = { ...s.merk, pleiten: ok ? 0 : (s.merk.pleiten ?? 0) + 1 }; g.ctx.save.set('strassenrennen', s.merk); } if (g.opt.story && !ok) g.fail({ de: 'Tetzlaff war vor dir im Ziel. Er bittet höflich um Revanche. Also: du bittest.' }); else g.finish(+p.fertig.toFixed(2), info);
+  if (s.dreher > 1) text += ` ${s.dreher} Dreher verursacht. Die Werkstatt dankt.`; const info = { platz: s.platz, tetzlaff: ok, wagen: WAGEN[s.i].id, text: { de: text } }; if (g.opt.story) { s.merk = { ...s.merk, pleiten: ok ? 0 : (s.merk.pleiten ?? 0) + 1 }; g.ctx.save.set('strassenrennen', s.merk); } if (g.opt.story && !ok) g.fail({ de: 'Tetzlaff war vor dir im Ziel. Du bittest höflich um Revanche. Er lässt bitten.' }); else g.finish(+p.fertig.toFixed(2), info);
 }
 
 // --- Martin, der Schwan ---

@@ -9,7 +9,7 @@ const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler()
 const pick = (a) => a[Math.random() * a.length | 0], R = (a = 1, b) => b == null ? Math.random() * a : a + Math.random() * (b - a);
 const SPRUCH = {
   hit: ['Aua. Der hat gezwickt!', 'Dienstlich gesehen war das Körperverletzung.', 'Meine Stulle! Nein. Doch. Noch da.', 'Ich schreib den auf. Name: Martin.'],
-  ole: ['Vorbei! Wie beim Einparken.', 'Haha! Daneben, du Kissen!', 'Elegant. Für ein Tretboot.'],
+  ole: ['Vorbei! Wie beim Einparken.', 'Haha! Daneben, du Staubwedel!', 'Elegant. Für ein Tretboot.'],
   dusche: ['Geduscht! Hatte er nötig.', 'Einmal Vollwäsche, ohne Wachs.'], schilf: ['Jetzt steht er im Schilf. Wie mein Schwager.', 'Schilf! Da kommt der so schnell nicht raus.'], ufer: ['Ufer übersehen. Kein Führerschein, der Vogel.'],
   bring: ['Eins fehlt. Keine Ahnung, wo das hin ist.', 'Ich hab nur probiert. Dreimal.', 'Käthe zählt nach. Käthe zählt immer nach.'], hinten: ['Hinter uns! Hinter uns!', 'Der kommt! Von hinten, der Feigling!'],
   voll: ['Wir liegen ganz schön tief im Wasser.', 'Mehr geht nicht. Ich hab auch gefrühstückt.'], liebe: ['Der ist verliebt. In ein Tretboot. Gab’s in Münster auch schon.'],
@@ -181,7 +181,7 @@ export default {
     if ((s.takt = (s.takt ?? 0) - dt * (Math.abs(y) * (sp ? 1.8 : 1))) < 0) { s.takt = .42; g.sound('rowing', { vol: .22, rate: 1.4 }); }
     s.welt = !!g.ctx.water?.st; if (s.welt) for (const q of [b, ...s.rivalen]) if (q.v > .5) g.ctx.water.wake(q.x + Math.sin(q.h) * 1.5, q.z + Math.cos(q.h) * 1.5, q.h, q.vf ?? 0);
     if (b.v > (s.welt ? 6.5 : 1.2) && (b.kiel = (b.kiel ?? 0) - dt * b.v) < 0) { b.kiel = .8; for (const q of [-.6, .6]) fx.schaum(b.x + Math.sin(b.h) * 1.4 + Math.cos(b.h) * q, L, b.z + Math.cos(b.h) * 1.4 - Math.sin(b.h) * q, .7 + b.v * .05, 1.7, clamp(.16 + b.v * .05, 0, .6)); }
-    if (input.pressed('jump')) { const i = b.last.lastIndexOf('broetchen'); if (i >= 0 && !s.koeder) { b.last.splice(i, 1); const k = 9.5, o = s.wirf('broetchen', b.x - Math.sin(b.h) * 1.6, 1.3, b.z - Math.cos(b.h) * 1.6, -Math.sin(b.h) * k + b.vx * .6, 5.2, -Math.cos(b.h) * k + b.vz * .6); o.koeder = true; s.koeder = o; g.sound('whoosh', { vol: .7, rate: 1.4 }); s.du.play?.('throw', { once: true }); s.bait = (s.bait ?? 0) + 1; } else { g.sound('click', { vol: .5 }); fx.pop(s.koeder ? 'Einer reicht' : 'Kein Brötchen an Bord', b.x, L + 2.2, b.z, { color: '#e9e2cf', size: 17 }); } }
+    if (input.pressed('jump')) { const i = b.last.lastIndexOf('broetchen'); if (i >= 0 && !s.koeder) { b.last.splice(i, 1); const k = 9.5, o = s.wirf('broetchen', b.x - Math.sin(b.h) * 1.6, 1.3, b.z - Math.cos(b.h) * 1.6, -Math.sin(b.h) * k + b.vx * .6, 5.2, -Math.cos(b.h) * k + b.vz * .6); o.koeder = true; s.koeder = o; g.sound('whoosh', { vol: .7, rate: 1.4 }); s.du.play?.('throw', { once: true }); s.bait = (s.bait ?? 0) + 1; } else { g.sound('click', { vol: .5 }); fx.pop(s.koeder ? 'Eins reicht' : 'Kein Brötchen an Bord', b.x, L + 2.2, b.z, { color: '#e9e2cf', size: 17 }); } }
     // Andere Boote
     for (const r of s.rivalen) this.rivale(g, s, r, dt); const A = [b, ...s.rivalen]; for (let i = 0; i < A.length; i++) for (let j = i + 1; j < A.length; j++) this.rumms(g, s, A[i], A[j]);
     for (const v of s.voegel) v.update(dt);
@@ -198,7 +198,7 @@ export default {
   welle(g, s, n) {
     s.welle = n; const T = [['trabi', { seed: 91, outfit: 'opa', age: 74 }], ['gelb', { seed: 34, outfit: 'tourist' }], ['schwan', { seed: 77, outfit: 'braut', female: true }], ['gruen', { seed: 52, outfit: 'student' }]].slice(n === 1 ? 0 : 2, n === 1 ? 2 : 4);
     T.forEach(([art, o], i) => { let x, z; for (let k = 0; k < 60; k++) { const a = R(6.283); x = MITTE.x + Math.cos(a) * 44; z = MITTE.z + Math.sin(a) * 44; if (s.teich.d(x, z) > 4 && Math.hypot(x - s.boot.x, z - s.boot.z) > 24) break; } if (s.teich.d(x, z) < 3) { x = s.nest.x + 14; z = s.nest.z + 10; } const r = new Kahn(s, art, x, z, Math.atan2(x - MITTE.x, z - MITTE.z)); r.leute_(o, i % 2, 'sit'); r.stark = art === 'gruen' ? 1 : art === 'trabi' ? .62 : .8; r.ki = { t: 0, taumel: 0 }; r.anprall = () => {}; s.rivalen.push(r); if (art === 'schwan') s.schwanboot = r; });
-    g.ctx.ui.banner({ de: n === 1 ? 'Ausflugsverkehr' : 'Volles Haus', en: n === 1 ? 'Rush hour' : 'Full house' }, { de: n === 1 ? 'Ein Trabi-Tretboot. Und Touristen. Rempeln erlaubt!' : 'Martin hat Katharina geholt. Und Jona seine Druckerei umgekippt.', en: 'More boats!' }, { ms: 2600 }); g.sound('horn', { vol: .6 }); s.fx.slow(.6, 300);
+    g.ctx.ui.banner({ de: n === 1 ? 'Ausflugsverkehr' : 'Volles Haus', en: n === 1 ? 'Rush hour' : 'Full house' }, { de: n === 1 ? 'Ein Trabi-Tretboot. Und Touristen. Rempeln erlaubt!' : 'Martin holt Katharina. Und Jona fällt der nächste Stapel rein.', en: 'More boats!' }, { ms: 2600 }); g.sound('horn', { vol: .6 }); s.fx.slow(.6, 300);
     if (n === 2) { const v = new Vogel(s, 'Katharina', s.nest.x - 4, s.nest.z - 3); v.mo.object3d.scale.setScalar(1.3); v.ruhe = 5; s.voegel.push(v); for (let i = 0; i < 12; i++) s.streu('zettel', true); g.ctx.audio.music('race'); }
   },
 

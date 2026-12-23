@@ -23,7 +23,7 @@ class Schweif {
 export default {
   id: 'steine', cat: 'elbe', name: { de: 'Steinhüpfen' },
   desc: { de: 'Fünf Würfe, sechs Steine, eine Elbe. Opa Horst hält seit 1961 den Vereinsrekord: 61 Meter, barfuß. Enten haben Vorfahrt, Lastkähne sind Ansichtssache.' },
-  how: [{ keys: 'Maus', de: 'klicken, nach unten ziehen, im Bogen hochschnippen, loslassen' }, { keys: 'Leertaste', de: 'statt Maus: halten für Kraft, loslassen, im Ring noch mal tippen' }, { keys: 'A D / W S', de: 'zielen und Winkel. Im Flug: Stein mitlehnen' }, { keys: 'Leertaste', de: 'im Flug: beim Aufsetzen „Hopp!“ rufen' }],
+  how: [{ keys: 'Maus', de: 'Klicken, nach unten ziehen, im Bogen hochschnippen, loslassen' }, { keys: 'Leertaste', de: 'Statt Maus: halten für Kraft, loslassen, im Ring noch mal tippen' }, { keys: 'A D / W S', de: 'Zielen, Winkel einstellen. Im Flug: Stein mitlehnen' }, { keys: 'Leertaste', de: 'Im Flug: beim Aufsetzen „Hopp!“ rufen' }],
   place: { x: 134, z: 1105, heading: H0 }, radius: 3, hour: 18.3, weather: 'clear', countdown: false,
   score: { unit: { de: 'Punkte' }, better: 'high', medals: MEDAILLEN },
 

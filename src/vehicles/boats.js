@@ -226,7 +226,7 @@ class Bahn {
 }
 
 const ZEILEN = [ // Rike erzählt, wenn man mitfährt. [Anteil der Strecke, hin 0 / zurück 1, Text]
-  [.06, 0, 'So. Schwimmwesten sind unter der Bank, Bier ist hinterm Tresen. Nur eins von beidem hilft.'], [.24, 0, 'Links die Altstadt. Der dicke Turm mit der Krone ist die Schlosskirche. Die zwei schlanken: Stadtkirche.'], [.5, 0, 'Bis 1954 fuhr hier die Fähre „Juchtel“. Der letzte Fährmann hat nebenbei Schnaps verkauft. Vorbildlich.'], [.74, 0, 'Diese Steinhaufen am Ufer heißen Buhnen. Die sagen dem Wasser, wo es lang soll. Klappt meistens.'], [.9, 0, 'Vorn die Elbbrücke. Drunter passen wir durch, wir halten aber vorher. Kaffee ist leer.'],
+  [.06, 0, 'So. Schwimmwesten sind unter der Bank, Bier ist hinterm Tresen. Nur eins von beidem hilft.'], [.24, 0, 'Links die Altstadt. Der dicke Turm mit der Krone ist die Schlosskirche. Die zwei schlanken: Stadtkirche.'], [.5, 0, 'Bis 1954 fuhr bei Kleinwittenberg die Fähre „Juchtel“. Der letzte Fährmann hat nebenbei Bier verkauft. Vorbildlich.'], [.74, 0, 'Diese Steinhaufen am Ufer heißen Buhnen. Die sagen dem Wasser, wo es lang soll. Klappt meistens.'], [.9, 0, 'Vorn die Elbbrücke. Drunter passen wir durch, wir halten aber vorher. Kaffee ist leer.'],
   [.1, 1, 'Jetzt mit der Strömung. Merkt ihr? Merkt keiner. Ist aber so.'], [.35, 1, 'August 2002 stand der Pegel hier bei sieben Meter sechs. Da wär ich fast mit dem Schiff zum Bäcker.'], [.6, 1, 'Rechts die Türme, einmal bitte alle „Ah“ sagen. Danke.'], [.82, 1, 'Gleich Kleinwittenberg. Wir drehen noch schön, festhalten, wer Kuchen hat.'],
 ];
 

@@ -142,7 +142,7 @@ export default {
   },
   ende(g, ganz) {
     const s = g.s, z = Object.fromEntries(s.schein.map((x) => [x.id, x])), n = s.schein.length; let t; if (!ganz) t = n ? `Das Fest hat angefangen, ${n} von 5 Fuhren sind da. ${n === 4 ? 'Die Torte kreist noch.' : 'Der Rest kommt mit der Post.'}` : 'Das Fest hat angefangen. Ohne Laube, ohne Kuh, ohne Dach. Aber mit Rotorwind.';
-    else { const K = s.last[4].kerzen.filter((k) => k.an).length; t = z.luther.heil < 40 ? 'Der Gips-Luther geht als moderne Kunst durch.' : z.kuh.heil >= 95 ? 'Elfriede fragt, wann ihr wieder fliegt.' : K === 8 ? 'Alle acht Kerzen an. Käthe hat kurz geweint, sagt aber, das war der Rotor.' : K === 0 ? 'Torte ohne Kerzen. Das Brautpaar pustet trotzdem.' : 'Alles da, fast alles heil. In Wittenberg heißt das Punktlandung.'; t += ` Ruhigste Fuhre: ${s.schein.reduce((a, b) => b.ruhig > a.ruhig ? b : a).ruhig} %.`; }
+    else { const K = s.last[4].kerzen.filter((k) => k.an).length; t = z.luther.heil < 40 ? 'Der Gips-Luther ist jetzt ein Puzzle.' : z.kuh.heil >= 95 ? 'Elfriede fragt, wann ihr wieder fliegt.' : K === 8 ? 'Alle acht Kerzen an. Käthe hat kurz geweint, sagt aber, das war der Rotor.' : K === 0 ? 'Torte ohne Kerzen. Das Brautpaar pustet trotzdem.' : 'Alles da, fast alles heil. In Wittenberg heißt das Punktlandung.'; t += ` Ruhigste Fuhre: ${s.schein.reduce((a, b) => b.ruhig > a.ruhig ? b : a).ruhig} %.`; }
     if (!ganz && !n) return g.fail({ de: t }); g.finish(g.points, { text: { de: t } });
   },
 

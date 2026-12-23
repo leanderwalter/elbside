@@ -15,7 +15,7 @@ const CSS = `.pk{font:600 var(--ui,16px)/1.35 var(--schrift-text,system-ui);colo
 
 export default {
   id: 'parkplatz', cat: 'geschick', name: { de: 'Zugeparkt' }, desc: { de: 'Der Arsenalplatz ist voll, dein Trabi steht mittendrin, und niemand hat Schuld. Schieb die anderen aus dem Weg, bis du durch die Schranke kommst. Je weniger Züge, desto mehr Sterne.' },
-  how: [{ keys: 'Maus', de: 'Autos in ihrer Richtung ziehen' }, { keys: 'WASD', de: 'gewähltes Auto fahren, quer dazu: anderes Auto wählen' }, { keys: 'Q / E', de: 'Auto wechseln' }, { keys: 'Z / R', de: 'Zug zurück / neu anfangen' }, { keys: 'T', de: 'Tipp (kostet einen Stern)' }, { keys: 'H', de: 'Hupen. Hilft nicht. Tut gut.' }],
+  how: [{ keys: 'Maus', de: 'Autos in ihrer Richtung ziehen' }, { keys: 'WASD', de: 'Gewähltes Auto fahren, quer dazu: anderes Auto wählen' }, { keys: 'Q / E', de: 'Auto wechseln' }, { keys: 'Z / R', de: 'Zug zurück / neu anfangen' }, { keys: 'T', de: 'Tipp (kostet einen Stern)' }, { keys: 'H', de: 'Hupen. Hilft nicht. Tut gut.' }],
   place: { x: -30, z: -187.5, heading: .5 }, radius: 3, countdown: false, hour: 9, weather: 'clear', stars: 36,
   score: { unit: { de: 'Sterne' }, better: 'high', medals: [12, 24, 34], label: { de: 'Sterne' } }, pruefe,
 

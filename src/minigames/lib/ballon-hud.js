@@ -57,7 +57,7 @@ export function hud(g, ziele) {
     zahl(x, y, z, text, unter = '', gr = 1, farbe) { const e = document.createElement('div'); e.className = 'bl-zahl'; e.innerHTML = `<span>${text}${unter ? `<small>${unter}</small>` : ''}</span>`; if (farbe) e.style.color = farbe; e.style.transform = 'translate(-999px,0)'; lage.append(e); zahlen.push({ e, x, y, z, t: 0, T: 1.7 + gr * .4, gr }); },
     liste(id, zustand, wert = '') { const e = li[id]; if (!e) return; setz(e, 'c', zustand, (v) => { e.className = v; }); setz(e, 'w', wert, (v) => { e.lastElementChild.textContent = v; }); },
     tipp(html, sek = 6) { if (tipp.innerHTML !== html) tipp.innerHTML = html; tipp.style.opacity = 1; tippT = sek; }, tippWeg() { tippT = 0; tipp.style.opacity = 0; },
-    kette(n, rest) { setz(kette, 'o', n > 1, (v) => { kette.style.opacity = v ? 1 : 0; }); if (n > 1) { setz(ks, 't', `Postkette × ${n}`, (v) => { ks.textContent = v; }); ki.style.width = `${Math.max(0, rest) * 6}em`; } },
+    kette(n, rest) { setz(kette, 'o', n > 1, (v) => { kette.style.opacity = v ? 1 : 0; }); if (n > 1) { setz(ks, 't', `Postkette ×${n}`, (v) => { ks.textContent = v; }); ki.style.width = `${Math.max(0, rest) * 6}em`; } },
     gefahr(k) { setz(wut, 'o', Math.round(k * 20) / 20, (v) => { wut.style.opacity = v; }); }, blitzen(k = .8) { blitz.style.transition = 'none'; blitz.style.opacity = k; requestAnimationFrame(() => { blitz.style.transition = 'opacity .5s'; blitz.style.opacity = 0; }); },
   };
 }

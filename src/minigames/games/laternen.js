@@ -18,13 +18,13 @@ const BOEEN = [{ wo: 'auf dem Markt', w: [5, 4, 3, 2, 1, 0] }, { wo: 'hinterm Ra
 const VERSTECKE = [[-56, -34], [8, -46.6], [54.5, -22], [68, -33.5], [104, -1], [125.5, -26], [98, -58], [-34, 27], [72, 5], [66, -62]];
 const ECKEN = [{ x: 24, z: 13, wo: 'am Markt' }, { x: 112, z: -66, wo: 'an der Jüdenstraße' }, { x: -42, z: -38, wo: 'am Rathaus' }], ECK_T = [24, 56, 88];
 const SPRUCH = {
-  baecker: ['Psst! Die sind … für die Tauben.', 'Schwarzbäcker? Ich? Das ist Mehl!', 'Ich gehe nur mit dem Brot Gassi.', 'Vier Uhr früh ist auch nur eine Uhrzeit.'],
+  baecker: ['Psst! Die sind … für die Tauben.', 'Schwarzbäcker? Ich? Das ist Mehl!', 'Ich gehe nur mit dem Brot Gassi.', 'Der Teig kann auch nicht schlafen.'],
   paar: ['Wir … zählen Pflastersteine.', 'Licht aus! Also … an. Ach, egal.', 'Meine Mutter weiß davon nichts!', 'Wir üben nur für die Hochzeit.'],
   bub: ['Ist ja gut, ich geh ins Bett!', 'Ich wollte nur Geburtstag spielen!', 'Das war der Wind! Ehrlich!', 'Nicht der Mama sagen!'],
   hihi: ['Hihi!', 'Pffft!', 'Fang mich doch!', 'Puste ist gratis!'],
-  gut: ['Schön gesungen! Gute Nacht!', 'Bravo! Jetzt aber leiser.', 'Endlich mal einer mit Stimme!'],
+  gut: ['Schön gesungen! Gute Nacht!', 'Bravo! Jetzt aber leiser.', 'Endlich mal wer mit Stimme!'],
   schlecht: ['RUHE DA UNTEN!', 'Das war kein Lied, das war ein Unfall!', 'Ich hab um sechs Schicht!'],
-  allein: ['Flamme aus. Laufen darfst du trotzdem.', 'Ohne Feuer bist du nur ein Mann mit Stock.'],
+  allein: ['Flamme aus. Laufen darfst du trotzdem.', 'Ohne Feuer hast du nur noch einen Stock.'],
 };
 const pick = (l) => l[Math.random() * l.length | 0], klemm = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, wrap = (a) => a - Math.PI * 2 * Math.round(a / Math.PI / 2), hyp = Math.hypot, zu = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const naechster = (x, z) => { let b = 0, m = 1e9; N.forEach((n, i) => { const d = hyp(n[0] - x, n[1] - z); if (d < m) { m = d; b = i; } }); return b; };
@@ -261,9 +261,9 @@ export default {
   },
   singEnde(g) {
     const { s } = g, q = s.sing, e = s.eck, k = klemm(q.treffer / q.noten.length); s.sing = null; s.eck = null; s.ui.so.style.opacity = 0; s.pose = null; s.p.fig.play?.('idle'); s.cam.neu = true;
-    const fenster = this.fassaden(g, e.x, e.z, 26); if (k >= .55) { s.sang++; s.kette++; s.ketteT = KETTE_T; this.punkte(g, k > .9 ? 400 : 250, s.p, k > .9 ? 'Kammersänger!' : 'Schön gesungen!'); s.schutz = 30; let n = 0; for (const l of s.lampen) if (l.schutz = hyp(l.x - e.x, l.z - e.z) < 75) { if (l.an) { l.flacker = 0; l.puls = 1; n++; } } g.sound('applause', { vol: .4 }); this.meld(g, 'Kerzen in den Fenstern: 30 Sekunden Windschutz ringsum.', '#ffe9a6');
+    const fenster = this.fassaden(g, e.x, e.z, 26); if (k >= .55) { s.sang++; s.kette++; s.ketteT = KETTE_T; this.punkte(g, k > .9 ? 400 : 250, s.p, k > .9 ? 'Opernreif!' : 'Schön gesungen!'); s.schutz = 30; let n = 0; for (const l of s.lampen) if (l.schutz = hyp(l.x - e.x, l.z - e.z) < 75) { if (l.an) { l.flacker = 0; l.puls = 1; n++; } } g.sound('applause', { vol: .4 }); this.meld(g, 'Kerzen in den Fenstern: 30 Sekunden Windschutz ringsum.', '#ffe9a6');
       fenster.slice(0, 26).forEach((f, i) => { const o = s.f.dauer({ x: f.x, y: f.y, z: f.z, s: 1.3, a: 0, c: '#ffab52' }), d = s.f.dauer({ x: f.x, y: f.y - .1, z: f.z, s: .2, a: 0, c: '#fff0c0' }); (s.kerzen ??= []).push({ o, d, t: -i * .09, i }); }); const f = fenster[2] ?? fenster[0]; if (f) this.blase(g, { position: new THREE.Vector3(f.x, f.y - 1.6, f.z) }, pick(SPRUCH.gut), 2.6); }
-    else { this.punkte(g, 50, s.p, 'Naja.', true); const f = fenster[1] ?? fenster[0]; if (f) { this.blase(g, { position: new THREE.Vector3(f.x, f.y - 1.6, f.z) }, pick(SPRUCH.schlecht), 2.6); s.wurf = { t: 0, a: f, b: { x: s.p.x + (Math.random() - .5), y: s.p.y + 1.7, z: s.p.z + (Math.random() - .5) } }; s.latsche.visible = true; g.sound('whoosh', { vol: .5 }); } }
+    else { this.punkte(g, 50, s.p, 'Na ja.', true); const f = fenster[1] ?? fenster[0]; if (f) { this.blase(g, { position: new THREE.Vector3(f.x, f.y - 1.6, f.z) }, pick(SPRUCH.schlecht), 2.6); s.wurf = { t: 0, a: f, b: { x: s.p.x + (Math.random() - .5), y: s.p.y + 1.7, z: s.p.z + (Math.random() - .5) } }; s.latsche.visible = true; g.sound('whoosh', { vol: .5 }); } }
   },
   /** Punkte an Hauswänden (Fensterhöhe) nahe (x,z), nächste zuerst */
   fassaden(g, x, z, R) { const l = []; for (const c of g.world.near(x, z, R)) { if (c.kind !== 'building') continue; const p = c.pts; let fl = 0; for (let k = 0, j = p.length - 2; k < p.length; j = k, k += 2) fl += p[j] * p[k + 1] - p[k] * p[j + 1]; for (let k = 0, j = p.length - 2; k < p.length; j = k, k += 2) { const dx = p[k] - p[j], dz = p[k + 1] - p[j + 1], n = hyp(dx, dz); if (n < 2.5) continue; const s = fl > 0 ? 1 : -1, nx = dz / n * s, nz = -dx / n * s; if ((x - p[j]) * nx + (z - p[j + 1]) * nz < 1) continue; for (let u = 1.4; u < n - .8; u += 2.7) { const X = p[j] + dx * u / n + nx * .22, Z = p[j + 1] + dz * u / n + nz * .22, d = hyp(X - x, Z - z); if (d < R && !g.world.buildingAt(X + nx * .5, Z + nz * .5)) for (const h of [1.9, 5]) if (g.world.height(X, Z) + h < c.data.h - .6) l.push({ x: X, z: Z, y: g.world.height(X, Z) + h, d: d + h * .6 + Math.random() * 8 }); } } } return l.sort((a, b) => a.d - b.d); },

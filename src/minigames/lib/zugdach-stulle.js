@@ -23,7 +23,7 @@ export class Stulle {
     const b = new Bau(), brot = (y, oben) => { b.box(.3, .05, .26, 0, y, .01, ['#b87d3e', '#d9a765']); b.rohr(.13, .13, .05, -.02, y, -.12, ['#b87d3e', '#d9a765'], { seg: 16 }); if (oben) for (let i = 0; i < 14; i++) b.kugel(.009, Math.sin(i * 2.4) * .11, y + .052, Math.cos(i * 1.7) * .1, '#fff0cf', { sy: .5, seg: 5 }); };
     const t = new Bau(); t.rohr(.24, .2, .014, 0, -.02, 0, '#e8e3d8', { seg: 22 }); t.ring(.235, .008, 0, -.006, 0, '#3f6fa8', { achse: 'y', seg: 24 }); this.o = new THREE.Group(); this.o.name = 'stulle'; this.o.add(t.netz(mat)); brot(0); this.o.add(b.netz(mat));
     const c = new Bau(); { const q = b; q.l.length = 0; brot(0, true); c.l.push(...q.l); q.l = []; } c.rohr(.004, .004, .2, 0, .05, 0, '#e9d3a2', { seg: 5 }); c.box(.11, .06, .004, .056, .185, 0, '#c8402f'); this.deckel = c.netz(mat); this.o.add(this.deckel);
-    this.lagen = []; this.kx = this.kz = this.vx = this.vz = 0; this.hub = 0; this.ordnen();
+    this.lagen = []; this.kx = this.kz = this.vx = this.vz = 0; this.hub = 0; this.neig = 0; this.ordnen();
   }
   /** Scheibe auflegen */
   drauf(art, wert) { const m = new THREE.Mesh(this.geo[art], art === 'gold' ? this.matGold : this.mat); m.castShadow = true; m.rotation.y = Math.random() * 6; this.o.add(m); this.lagen.push({ art, wert, m }); this.hub = .12; this.vx += (Math.random() - .5) * 1.5; this.ordnen(); }
@@ -31,9 +31,9 @@ export class Stulle {
   runter() { const l = this.lagen.pop(); if (!l) return null; l.m.updateWorldMatrix(true, false); l.welt = new THREE.Vector3().setFromMatrixPosition(l.m.matrixWorld); l.m.removeFromParent(); this.ordnen(); return l; }
   ordnen() { let y = .052; for (const l of this.lagen) { l.y = y; y += F[l.art].h * 1.2; } this.hoehe = y; }
   get wert() { let w = 0; for (const l of this.lagen) w += l.wert; return w; }
-  /** ax, az: Beschleunigung in Körperrichtung; der Turm hinkt hinterher */
+  /** ax, az: Beschleunigung in Körperrichtung; der Turm hinkt hinterher. neig: Schieflage durch Wind (+ = nach rechts) */
   update(dt, ax, az) {
     const n = Math.min(1, this.lagen.length / 16), k = 95 - 55 * n, d = 7 - 3 * n; this.vx += (-this.kx * k - this.vx * d - ax * .55) * dt; this.vz += (-this.kz * k - this.vz * d - az * .3) * dt; this.kx = Math.max(-.7, Math.min(.7, this.kx + this.vx * dt)); this.kz = Math.max(-.7, Math.min(.7, this.kz + this.vz * dt)); this.hub *= Math.exp(-dt * 9);
-    const H = this.hoehe, leg = (m, y) => { const f = y / Math.max(.4, H); m.position.set(this.kx * y * (.25 + .75 * f), y + this.hub * f, this.kz * y * (.25 + .75 * f)); m.rotation.z = -this.kx * f * .9; m.rotation.x = this.kz * f * .9; }; for (const l of this.lagen) leg(l.m, l.y); leg(this.deckel, H);
+    const H = this.hoehe, X = this.kx + this.neig, leg = (m, y) => { const f = y / Math.max(.4, H); m.position.set(X * y * (.25 + .75 * f), y * (1 - Math.min(.3, X * X * .35) * f) + this.hub * f, this.kz * y * (.25 + .75 * f)); m.rotation.z = -X * f * .9; m.rotation.x = this.kz * f * .9; }; for (const l of this.lagen) leg(l.m, l.y); leg(this.deckel, H);
   }
 }

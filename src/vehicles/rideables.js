@@ -46,18 +46,19 @@ function tuch(B, z0, z1, w1, d, c, o = {}) {
 }
 const GESCHIRR = new Map();
 function geschirr(roh, decke) {
-  if (GESCHIRR.has(decke)) return GESCHIRR.get(decke); const B = new TierBau(), L = '#6b4024', D = '#38251b', E = '#b4b7bb', starr = (fn) => { const n = B.bone.length; fn(); for (let i = n; i < B.bone.length; i += 4) { B.bone[i] = 0; B.bone[i + 1] = 1; B.bone[i + 2] = Math.round(GW * 255); B.bone[i + 3] = 0; } };
+  if (GESCHIRR.has(decke)) return GESCHIRR.get(decke); let gross = 0; const B = new TierBau(), L = '#6b4024', D = '#38251b', E = '#b4b7bb', starr = (fn) => { const n = B.bone.length; fn(); for (let i = n; i < B.bone.length; i += 4) { B.bone[i] = 0; B.bone[i + 1] = 1; B.bone[i + 2] = Math.round(GW * 255); B.bone[i + 3] = 0; } };
   tuch(B, -.4, .3, 1.62, .013, decke, { rand: '#efe4cb', nz: 8, na: 18, rund: .1 }); tuch(B, -.27, .07, 1.5, .03, L, { rand: D, starr: true, rund: .3, nz: 7 }); tuch(B, -.27, -.2, PI, .01, D, { nz: 1, na: 22, starr: true });
   starr(() => {
     B.rohr([{ p: [0, 1.5, -.27], r: [.07, .05], c: D }, { p: [0, 1.495, -.1], r: [.135, .062] }, { p: [0, 1.495, .06], r: [.16, .066] }, { p: [0, 1.52, .19], r: [.13, .06], c: D }], { seg: 12, sub: 3 }); // Kissen zwischen Sitz und Rücken
-    B.rohr([{ p: [0, 1.585, -.31], r: [.05, .03], c: D }, { p: [0, 1.6, -.26], r: [.095, .045], c: L }, { p: [0, 1.555, -.08], r: [.135, .05] }, { p: [0, 1.555, .06], r: [.165, .052] }, { p: [0, 1.6, .18], r: [.165, .05] }, { p: [0, 1.625, .23], r: [.12, .03], c: D }], { seg: 12, sub: 3 });
+    B.rohr([{ p: [0, 1.585, -.31], r: [.05, .03], c: D }, { p: [0, 1.6, -.26], r: [.095, .045], c: L }, { p: [0, 1.555, -.08], r: [.135, .05] }, { p: [0, 1.555, .06], r: [.165, .052] }, { p: [0, 1.6, .18], r: [.165, .05] }, { p: [0, 1.625, .23], r: [.12, .03], c: D }], { seg: 12, sub: 3 }); gross = B.idx.length;
     B.paar((s) => { B.rohr([{ p: [s * .3, 1.38, -.13], r: [.018, .005], c: D }, { p: [s * .315, 1.12, -.13], r: [.018, .005] }], { seg: 6, sub: 1, seite: [0, 0, 1] }); const n = 9; B.rohr(Array.from({ length: n + 1 }, (_, i) => { const a = i / n * 2 * PI; return { p: [s * .315 + sin(a) * .062, 1.045 + cos(a) * .07, -.13], r: i > 3 && i < 6 ? [.028, .009] : .009, c: E }; }), { seg: 6, sub: 1, seite: [0, 0, 1] }); });
   });
   // Zaum am Kopf (Knochen 3)
   const h = [0, -.59, -.807], n = [0, .807, -.59], ring = (y, z, rx, ry, c = D, r = .011) => B.rohr(Array.from({ length: 13 }, (_, i) => { const a = i / 12 * 2 * PI; return { p: [cos(a) * rx, y + n[1] * sin(a) * ry, z + n[2] * sin(a) * ry], r: [r * 1.4, r * .5], b: 3, c }; }), { seg: 5, sub: 1, seite: h });
   ring(1.755, -1.315, .077, .083); ring(1.885, -1.135, .106, .12); B.paar((s) => { B.rohr([{ p: [s * .075, 1.695, -1.39], r: [.012, .005], b: 3, c: D }, { p: [s * .083, 1.77, -1.3], r: [.012, .005] }, { p: [s * .106, 1.9, -1.1], r: [.012, .005] }, { p: [s * .06, 2.0, -1.02], r: [.012, .005] }], { seg: 5, sub: 2, seite: [0, .5, -1] }); B.kugel([s * .073, 1.69, -1.395], [.008, .026, .026], { b: 3, c: E, w: 8, h: 5 }); });
-  const z = B.geometrie(), g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'color', 'aBone']) { const a = roh.attributes[k], b = z.attributes[k], v = new a.array.constructor(a.array.length + b.array.length); v.set(a.array); v.set(b.array, a.array.length); g.setAttribute(k, new THREE.BufferAttribute(v, a.itemSize, a.normalized)); }
-  const na = roh.attributes.position.count, ia = roh.index.array, ib = z.index.array, ix = new Uint32Array(ia.length + ib.length); ix.set(ia); for (let i = 0; i < ib.length; i++) ix[ia.length + i] = ib[i] + na; g.setIndex(new THREE.BufferAttribute(ix, 1)); g.boundingSphere = roh.boundingSphere.clone(); g.boundingSphere.radius *= 1.25; GESCHIRR.set(decke, g); return g;
+  B.plan.length = 0; const z = B.geometrie(), g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'color', 'aBone']) { const a = roh.attributes[k], b = z.attributes[k], v = new a.array.constructor(a.array.length + b.array.length); v.set(a.array); v.set(b.array, a.array.length); g.setAttribute(k, new THREE.BufferAttribute(v, a.itemSize, a.normalized)); }
+  // Reihenfolge im Index: Fell fein, Riemen und Schnallen, Decke mit Sattel, Fell grob. Fein sind die ersten drei, grob die letzten zwei.
+  const na = roh.attributes.position.count, ia = roh.index.array, ib = z.index.array, F = roh.userData.stufen[1], T = ib.length, ix = new Uint32Array(ia.length + T); ix.set(ia.subarray(0, F)); ix.set(ia.subarray(F), F + T); for (let i = 0; i < T; i++) ix[F + i] = ib[(i + gross) % T] + na; g.setIndex(new THREE.BufferAttribute(ix, 1)); g.userData.stufen = [0, F + T, F + T - gross, ix.length - F - T + gross]; g.setDrawRange(0, F + T); g.boundingSphere = roh.boundingSphere.clone(); g.boundingSphere.radius *= 1.25; GESCHIRR.set(decke, g); return g;
 }
 let RIEMEN;
 const riemen = () => RIEMEN ??= new THREE.MeshStandardMaterial({ color: '#2c1d15', roughness: .7, side: THREE.DoubleSide });
@@ -156,7 +157,7 @@ export class Pferd extends Gefaehrt {
   // --- Bild ---
   haltung() { const c = this._hc ??= {}; c.phase = this.tier.phase * 2 * PI; return { anim: 'ride', o: { seat: SITZ, w: .31 * this.gr }, ctl: c }; }
   fahrerBild(dt) { this.figur()?.setSpeed?.(this.schwimmt ? .4 : abs(this.v_ ?? 0)); super.fahrerBild(dt); }
-  stufen() { const n = this.camD > 430 ? 2 : this.camD > 45 ? 1 : 0; if (n === this.stufe) return; this.stufe = n; this.fell.mesh.visible = n < 2; this.zuegel.visible = n < 1; }
+  stufen() { const n = this.camD > 430 ? 2 : this.camD > 45 ? 1 : 0; if (n === this.stufe) return; this.stufe = n; this.fell.mesh.visible = n < 2; this.fell.mesh.userData.grob = n > 0; this.zuegel.visible = n < 1; }
   bild(r, dt) {
     if (this.stufe < 0) this.stufen(); const t = this.tier, E = t.E, s = this.s; if (this.kinematic) { this.v_ = this.speed; this.hangH = r.nick; this.s.m = 0; } const v = this.v_ ?? 0, av = abs(v), luft = s.m === 2; this.fu++; this.tdt = (this.tdt ?? 0) + dt; const teil = this.camD > 150 ? 6 : this.camD > 60 ? 2 : 1;
     if (this.stufe < 2 && this.tdt > 0 && this.fu % teil === 0) {

@@ -1,6 +1,7 @@
 // Führt Minispiele aus: Orte in der Welt, Startkarte, Countdown, HUD, Wertung, Medaillen, Aufräumen. Ein Spiel je Datei in games/, Vertrag in docs/ARCHITEKTUR.md.
 import { t } from '../core/i18n.js';
 import { Ball } from '../core/ball.js';
+import { anleitung, geraet } from '../ui/anleitung.js';
 const files = import.meta.glob('./games/*.js'), MEDAL = ['', '🥉', '🥈', '🥇'];
 export default {
   id: 'minigames', active: null, list: [], byId: {},
@@ -8,7 +9,13 @@ export default {
     this.ctx = ctx; const one = ctx.query.get('games')?.split(',');
     await Promise.all(Object.entries(files).map(async ([p, f]) => { if (one && !one.some((o) => p.endsWith(`/${o}.js`))) return; try { const d = (await f()).default; for (const s of Array.isArray(d) ? d : [d]) { this.list.push(s); this.byId[s.id] = s; } } catch (e) { console.error('[minispiel]', p, e); } }));
     this.list.sort((a, b) => a.id < b.id ? -1 : 1);
-    for (const s of this.list) if (s.place) ctx.interact.add({ x: s.place.x, z: s.place.z, r: s.radius ?? 3, prio: 1, label: () => ({ de: s.name.de + ' spielen', en: 'Play ' + s.name.en }), enabled: () => !this.active && (!s.enabled || s.enabled(ctx)), action: () => this.start(s.id) });
+    for (const s of this.list) if (s.place) ctx.interact.add({ x: s.place.x, z: s.place.z, r: s.radius ?? 3, prio: 1, label: () => ({ de: s.name.de + ' · Mitspielen', en: 'Play ' + s.name.en }), enabled: () => !this.active && !this.vorrang() && (!s.enabled || s.enabled(ctx)), action: () => this.start(s.id) });
+  },
+  /** Geschichte geht vor: Startplätze bieten sich nicht an, solange ein Kapitel läuft und die Szene hier etwas will. Das heißt: eine goldene Marke der Geschichte steht näher als 40 m,
+   *  oder es gibt gerade gar keine (Gespräch, Zwischenbild, Auftrag ohne festen Ort). Unterwegs zum fernen Ziel sind Spiele erlaubt. ctx.story.vorrang = true/false übersteuert das. */
+  vorrang() {
+    const { story: S, ui, player } = this.ctx; if (!S?.active) return false; if (typeof S.vorrang === 'boolean') return S.vorrang; const p = player.vehicle?.pos ?? player.pos; let fern = false;
+    for (const [id, m] of ui.markers ?? []) if (id.startsWith('story:') && id !== 'story:next') { const o = m.object3d?.position ?? m.pos ?? m; if (Math.hypot(o.x - p.x, o.z - p.z) < 40) return true; fern = true; } return !fern;
   },
   best(id) { return this.ctx.save.get('best', {})[id] ?? null; },
   medal(s, v) { if (v == null) return 0; const m = s.score?.medals; if (!m) return 1; const hi = s.score.better !== 'low'; let r = 0; m.forEach((x, i) => { if (hi ? v >= x : v <= x) r = i + 1; }); return r; },
@@ -37,8 +44,9 @@ export default {
     return again ? this.start(id, opt) : res;
   },
   quit() { this.active?.quit(); },
-  update(dt) { const g = this.active; if (!g?.running) return; g.time += dt; try { g.spec.update?.(g, dt); for (const f of g.ticks) f(dt); if (g.left != null && g.running) { g.left = Math.max(0, g.left - dt); g.hud('time', { de: 'Zeit', en: 'Time' }, g.left.toFixed(g.left < 10 ? 1 : 0)); if (g.left <= 0) { g.left = null; g.onTime?.(); } } } catch (e) { console.error('[minispiel]', g.spec.id, e); if (++g.errors > 5) g.fail({ de: 'Fehler im Spiel', en: 'Game error' }); } },
-  frame() { if (this.active?.running && this.ctx.input.pressed('pause') && !this.asking) { this.asking = true; this.ctx.input.unlock(); this.ctx.pause(true); this.ctx.ui.confirm({ title: { de: 'Spiel abbrechen?', en: 'Quit this game?' }, yes: { de: 'Abbrechen', en: 'Quit' }, no: { de: 'Weiterspielen', en: 'Keep playing' } }).then((y) => { this.asking = false; this.ctx.pause(false); if (y) this.active?.quit(); }); } },
+  update(dt) { const g = this.active; if (!g?.running) return; g.time += dt; try { g.spec.update?.(g, dt); for (const f of g.ticks) f(dt); if (g.left != null && g.running) { g.left = Math.max(0, g.left - dt); g.hud('time', { de: 'Zeit', en: 'Time' }, g.left.toFixed(g.left < 10 ? 1 : 0)); if (g.left <= 0) { g.left = null; g.onTime?.(); } } } catch (e) { console.error('[minispiel]', g.spec.id, e); if (++g.errors > 5) g.fail({ de: 'Hier klemmt gerade was. Das lag nicht an dir.', en: 'Game error' }); } },
+  /** Pause und Abbruch während des Spiels macht das Pausenmenü (ui/menu.js). Hier nur: Startkarte neu beschriften, wenn das Gerät wechselt */
+  frame() { if (this.karte && this.karte.geraet !== geraet(this.ctx)) this.karte.neu(); },
 };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -92,5 +100,6 @@ class Game {
 }
 // Karten vor und nach dem Spiel. Gestaltung in ui/ui.css (Klassen mg-card ...), hier nur Aufbau.
 function show(ctx, html) { return new Promise((res) => { const d = document.createElement('div'); d.className = 'mg-card'; d.innerHTML = html; const close = ctx.ui.panel(d, { modal: true }), end = (v) => { removeEventListener('keydown', key); close(); res(v); }, key = (e) => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); end('ok'); } if (e.code === 'Escape') end('no'); if (e.code === 'KeyR') end('again'); }; addEventListener('keydown', key); d.addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) end(b.dataset.v); }); setTimeout(() => d.querySelector('[data-v=ok]')?.focus(), 50); }); }
-async function card(ctx, R, s) { const m = s.score?.medals, b = R.best(s.id); return await show(ctx, `<h2>${t(s.name)}</h2><p>${t(s.desc)}</p>${s.how?.length ? `<ul class="mg-how">${s.how.map((h) => `<li><kbd>${typeof h.keys === 'object' ? t(h.keys) : h.keys}</kbd><span>${t(h)}</span></li>`).join('')}</ul>` : ''}${m ? `<div class="mg-medals">${m.map((v, i) => `<span>${MEDAL[i + 1]} ${R.fmt(s, v)}</span>`).join('')}</div>` : ''}${b != null ? `<p class="mg-best">${t({ de: 'Dein Rekord', en: 'Your best' })}: <b>${R.fmt(s, b)}</b></p>` : ''}<div class="mg-btns"><button data-v="ok">${t({ de: 'Los geht’s', en: 'Let’s go' })}</button><button data-v="no">${t({ de: 'Lieber nicht', en: 'Not now' })}</button></div>`) === 'ok'; }
+const tasten = (ctx, s) => anleitung(ctx, s).map((h) => `<li><kbd>${h.k}</kbd><span>${h.s}</span></li>`).join('');
+async function card(ctx, R, s) { const m = s.score?.medals, b = R.best(s.id), K = R.karte = { geraet: geraet(ctx), neu() { K.geraet = geraet(ctx); const l = document.querySelector('.mg-card .mg-how'); if (l) { l.innerHTML = tasten(ctx, s); ctx.ui.passend?.(l.closest('.mg-card')); } } }; try { return await show(ctx, `<h2>${t(s.name)}</h2><p>${t(s.desc)}</p>${s.how?.length ? `<ul class="mg-how">${tasten(ctx, s)}</ul>` : ''}${m ? `<div class="mg-medals">${m.map((v, i) => `<span>${MEDAL[i + 1]} ${R.fmt(s, v)}</span>`).join('')}</div>` : ''}${b != null ? `<p class="mg-best">${t({ de: 'Dein Rekord', en: 'Your best' })}: <b>${R.fmt(s, b)}</b></p>` : ''}<div class="mg-btns"><button data-v="ok">${t({ de: 'Los geht’s', en: 'Let’s go' })}</button><button data-v="no">${t({ de: 'Lieber nicht', en: 'Not now' })}</button></div>`) === 'ok'; } finally { R.karte = null; } }
 async function result(ctx, R, s, r, pay, old) { return await show(ctx, `<h2>${r.failed ? t({ de: 'Daneben!', en: 'So close!' }) : [t({ de: 'Geschafft', en: 'Done' }), 'Bronze!', t({ de: 'Silber!', en: 'Silver!' }), 'Gold!'][r.medal] + ' ' + MEDAL[r.medal]}</h2>${r.score != null ? `<p class="mg-score">${R.fmt(s, r.score)}</p>` : ''}${r.text ? `<p>${t(r.text)}</p>` : ''}${r.record ? `<p class="mg-best">${t({ de: 'Neuer Rekord', en: 'New record' })}</p>` : old != null ? `<p class="mg-best">${t({ de: 'Rekord', en: 'Best' })}: ${R.fmt(s, old)}</p>` : ''}${pay ? `<p class="mg-pay">+ ${pay} €</p>` : ''}<div class="mg-btns"><button data-v="again">${t({ de: 'Noch mal (R)', en: 'Again (R)' })}</button><button data-v="ok">${t({ de: 'Weiter', en: 'Continue' })}</button></div>`) === 'again'; }

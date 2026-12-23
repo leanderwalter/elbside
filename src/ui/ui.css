@@ -35,6 +35,7 @@ span.zeichen { display: inline-grid; place-items: center; font-style: normal; li
 
 .taste { display: inline-grid; place-items: center; min-width: 1.75em; height: 1.75em; padding: 0 .45em; font: 800 .95em/1 var(--schrift-plakat); letter-spacing: .02em; color: var(--tinte); background: linear-gradient(#fff8e8, var(--papier-2)); border-radius: .22em; box-shadow: 0 .16em 0 #8f8263, 0 .22em .3em rgb(0 0 0 / .4), inset 0 0 0 .06em rgb(20 17 15 / .22); transform: translateY(-.06em); white-space: nowrap; }
 .taste.pad { border-radius: 2em; background: var(--tinte); color: var(--papier); box-shadow: inset 0 0 0 .13em currentColor, 0 .14em .25em rgb(0 0 0 / .4); }
+.taste-zusatz { font: 700 .82em/1 var(--schrift-plakat); margin-left: -.3em; }
 .taste.pad-A { color: #8fc46b; } .taste.pad-B { color: #e5705c; } .taste.pad-X { color: #7fb4d8; } .taste.pad-Y { color: #edc04f; }
 
 .knopf, .mg-btns button { appearance: none; position: relative; border: 0; cursor: pointer; pointer-events: auto; font: 800 1.1em/1 var(--schrift-plakat); font-stretch: condensed; letter-spacing: .035em; text-transform: uppercase; color: var(--papier); background: var(--korn), var(--gruen); padding: .72em 1.15em .66em; border-radius: .14em; box-shadow: 0 .22em 0 var(--gruen-3), inset 0 0 0 .07em rgb(243 234 214 / .28); transition: transform .09s, box-shadow .09s, background-color .12s; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: .5em; }
@@ -53,6 +54,7 @@ span.zeichen { display: inline-grid; place-items: center; font-style: normal; li
 /* --- Anzeigen im Spiel --- */
 .els-hud { position: absolute; inset: 0; transition: opacity .25s; }
 .els-hud.weg { opacity: 0; visibility: hidden; transition: opacity .2s, visibility 0s .2s; }
+.els-hud.nur-ut > :not(.els-unten), .els-hud.nur-ut .els-unten > :not(.els-ut) { visibility: hidden; }
 .els-hud.still .els-ziel, .els-hud.still .els-unten .els-prompts, .els-hud.still .els-marken, .els-hud.still .els-tacho, .els-hud.still .els-ort { opacity: 0; }
 .els-hud.karte-an .els-mitte { opacity: 0; }
 
@@ -185,13 +187,14 @@ span.zeichen { display: inline-grid; place-items: center; font-style: normal; li
 .mg-card .mg-bild { width: calc(100% + 2.1em); height: 5.5em; margin: 0 -1.05em .1em; color: var(--tinte); fill: currentColor; overflow: hidden; --ritz: var(--papier); }
 .mg-bild .messing { fill: var(--messing); } .mg-bild .rot { fill: var(--siegel); } .mg-bild .krot { fill: #e4684f; } .mg-bild text { font-family: var(--schrift-buch); font-weight: 700; }
 .mg-card .mg-kopf { display: flex; align-items: center; gap: .8em; margin: .55em 0 .75em; color: var(--siegel); white-space: nowrap; } .mg-card .mg-kopf::before, .mg-card .mg-kopf::after { content: ""; flex: 1; height: .28em; border: solid var(--tinte); border-width: .13em 0 .05em; opacity: .8; }
-.mg-card h2 { margin: 0; font: 800 2.9em/.93 var(--schrift-plakat); font-stretch: condensed; text-transform: uppercase; letter-spacing: -.003em; color: var(--gruen); text-shadow: .026em .021em 0 rgb(181 57 43 / .62); text-wrap: balance; overflow-wrap: break-word; }
-.mg-card h2.lang { font-size: 2.3em; }
+.mg-card h2 { margin: 0; font: 800 calc(2.9em * var(--gr, 1))/.93 var(--schrift-plakat); font-stretch: condensed; text-transform: uppercase; letter-spacing: -.003em; color: var(--gruen); text-shadow: .026em .021em 0 rgb(181 57 43 / .62); text-wrap: balance; }
+.mg-card h2.lang { font-size: calc(2.3em * var(--gr, 1)); }
 .mg-card p { margin: .65em 0 0; } .mg-card > p:not([class]) { font: 500 1.1em/1.42 var(--schrift-buch); text-wrap: pretty; }
 .mg-how { list-style: none; margin: 1em 0 0; padding: .75em 0; border: solid rgb(20 17 15 / .55); border-width: .08em 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(12em, 1fr)); gap: .5em 1.1em; text-align: left; }
 .mg-how li { display: flex; align-items: center; gap: .65em; line-height: 1.2; font-weight: 600; font-size: .95em; }
 .mg-how kbd { flex: none; display: inline-grid; place-items: center; min-width: 1.85em; min-height: 1.75em; max-width: 9em; padding: .2em .5em; font: 800 .95em/1 var(--schrift-plakat); background: linear-gradient(#fffaf0, #efe3c8); border-radius: .22em; box-shadow: 0 .16em 0 #9c8d6a, inset 0 0 0 .07em rgb(20 17 15 / .4); text-align: center; }
 .mg-how.ein { grid-template-columns: max-content 1fr; gap: .5em .9em; align-items: center; } .mg-how.ein li { display: contents; } .mg-how.ein kbd { justify-self: end; } .mg-how.ein span { font-size: .95em; line-height: 1.25; font-weight: 600; }
+.mg-card.breit { width: 54em; } .mg-card.breit .mg-bild { width: 29em; margin: 0 auto .1em; } .mg-card.breit .mg-how.ein { grid-template-columns: max-content 1fr max-content 1fr; column-gap: .8em; }
 .mg-medals { display: flex; justify-content: center; gap: 1.5em; margin-top: 1em; }
 .mg-medals span { position: relative; display: flex; flex-direction: column; align-items: center; gap: .2em; font: 800 1.08em/1 var(--schrift-plakat); min-width: 4.2em; font-variant-numeric: tabular-nums; }
 .mg-medals .siegel { width: 3.5em; filter: drop-shadow(0 .1em .14em rgb(20 17 15 / .45)); } .mg-medals span.offen .siegel { opacity: .92; } .mg-medals span.hat::after { content: ""; position: absolute; right: .2em; top: -.1em; width: 1.25em; height: 1.25em; background: var(--gruen); -webkit-mask: var(--haken) center / contain no-repeat; mask: var(--haken) center / contain no-repeat; }
@@ -205,7 +208,7 @@ span.zeichen { display: inline-grid; place-items: center; font-style: normal; li
 .mg-card .mg-stempel { position: absolute; left: 50%; top: -2.7em; width: 10.6em; margin-left: -5.3em; filter: drop-shadow(0 .3em .4em rgb(20 10 5 / .5)); animation: mg-stempel .42s .18s cubic-bezier(.3, .1, .2, 1) backwards; }
 @keyframes mg-stempel { from { opacity: 0; transform: scale(2.3) rotate(-24deg); } 62% { opacity: 1; transform: scale(.93) rotate(3deg); } to { transform: none; } }
 .mg-card.ergebnis .mg-best.neu { display: table; margin: .5em auto 0; padding: .3em .8em .24em; background: var(--siegel); color: #fff3e0; text-transform: uppercase; letter-spacing: .06em; transform: rotate(-1.5deg); }
-.mg-card.els-frage { width: min(26em, 94vw); padding: 2.4em 2.2em 1.9em; } .mg-card.els-frage h2 { font-size: 2.2em; }
+.mg-card.els-frage { width: min(26em, 94vw); padding: 2.4em 2.2em 1.9em; } .mg-card.els-frage h2 { font-size: calc(2.2em * var(--gr, 1)); }
 .mg-card.els-frage .schmuck { width: 9em; margin: .7em auto 0; color: var(--siegel); }
 
 /* --- Telefon --- */
@@ -221,6 +224,7 @@ span.zeichen { display: inline-grid; place-items: center; font-style: normal; li
 .els-fon .start .schmuck-skyline { color: var(--messing); --ritz: var(--gruen); margin-top: .8em; }
 /* Startbildschirm als Setzkasten */
 .els-kasten { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: minmax(6.1em, auto); gap: .34em; padding: .5em; background: linear-gradient(#6d4a2b, #4c3019); box-shadow: inset 0 .25em .5em rgb(0 0 0 / .5); align-content: start; overflow: auto; scrollbar-width: none; }
+.els-kasten.viel { grid-auto-rows: minmax(5.3em, auto); } .els-kasten.viel .lettern { min-height: 3.1em; } .els-kasten.viel .lettern .zeichen { width: 2.8em; height: 2.8em; }
 .els-kasten button { appearance: none; border: 0; cursor: pointer; position: relative; background: #2c1b0e; box-shadow: inset 0 .25em .5em rgb(0 0 0 / .75); padding: .42em; display: flex; flex-direction: column; align-items: stretch; gap: .28em; color: #f0dfc0; font: 700 .84em/1 var(--schrift-plakat); letter-spacing: .03em; }
 .els-kasten .lettern { flex: 1; min-height: 3.9em; display: grid; place-items: center; background: linear-gradient(135deg, #fbf4e3, var(--papier-2) 70%, #cdbd97); color: var(--tinte); --ritz: #f3ead6; box-shadow: inset 0 0 0 .09em rgb(20 17 15 / .35), .12em .16em .3em rgb(0 0 0 / .6); transition: transform .12s; }
 .els-kasten .lettern .zeichen { width: 3.3em; height: 3.3em; filter: drop-shadow(.05em .04em 0 rgb(181 57 43 / .55)); }
@@ -247,8 +251,8 @@ span.zeichen { display: inline-grid; place-items: center; font-style: normal; li
 
 /* Handy, kleine Fenster */
 .els.beruehrt .els-karte { left: .8em; bottom: auto; top: .8em; width: 8.4em; height: 8.4em; } .els.beruehrt .els-ort { left: .9em; bottom: auto; top: 9.2em; max-width: 12em; font-size: .86em; } .els.beruehrt .els-ziel { left: 10.6em; max-width: 17em; font-size: .92em; } .els.beruehrt .els-tacho { right: 50%; transform: translateX(50%) scale(.72); transform-origin: 50% 100%; bottom: .4em; } .els.beruehrt .els-rechts { top: .8em; right: .8em; }
-.mg-card.eng { max-width: 98vw; }
+.mg-card.eng { max-width: 98vw; } .mg-card.karg .mg-bild { display: none; }
 @media (max-width: 900px) { .els.fon .els-rechts { right: 1.2em; } }
 @media (max-width: 700px) { .els-ziel { max-width: 15em; } .els-banner .titel { font-size: 3em; } .els-gespraech { grid-template-columns: 1fr; padding-left: 1.3em; } .els-marke-post { width: 6em; position: absolute; right: 1em; top: -5.3em; margin: 0; } .els-marke-siegel { position: absolute; right: .8em; top: -2.4em; width: 5em; margin: 0; } .els-fon { left: 50%; right: auto; margin-left: -10.75em; } .els-karte { width: 8.4em; height: 8.4em; } .els-ort { left: 9em; } .els.beruehrt .els-rechts { width: 13em; } .els.beruehrt .els-ziel { top: 12em; left: 1.2em; } .els-lage .wetter { display: none; } .mg-card { padding: 1.15em 1.5em 1.5em; } .mg-medals { gap: .5em; } }
-@media (max-height: 560px) { .els-fon .uhrgross { padding: .15em 0 0; } .els-fon .uhrgross b { font-size: 2.5em; } .els-fon .uhrgross span { font-size: .86em; } .els-fon .start .schmuck-skyline { margin-top: .1em; } .els-kasten { grid-auto-rows: minmax(5.1em, auto); } .els-kasten .lettern { min-height: 2.9em; } .els-kasten .lettern .zeichen { width: 2.6em; height: 2.6em; } .els.beruehrt .els-hud.still .els-lage { opacity: 0; } .mg-card { width: 46em; } .mg-card .mg-bild { height: 3.4em; } .mg-card .mg-kopf { margin: .3em 0 .4em; } .mg-card h2, .mg-card h2.lang { font-size: 1.9em; } .mg-medals .siegel { width: 2.5em; } .mg-medals, .mg-btns { margin-top: .6em; } .mg-how { margin-top: .5em; padding: .45em 0; } .els-banner { top: 14%; } .mg-card.ergebnis.mit-siegel { padding-top: 5em; margin-top: 1em; } .mg-card .mg-stempel { width: 7em; margin-left: -3.5em; top: -2.2em; } .mg-score { font-size: 3.2em; } }
+@media (max-height: 560px) { .els-fon .uhrgross { padding: .15em 0 0; } .els-fon .uhrgross b { font-size: 2.5em; } .els-fon .uhrgross span { font-size: .86em; } .els-fon .start .schmuck-skyline { margin-top: .1em; } .els-kasten { grid-auto-rows: minmax(5.1em, auto); } .els-kasten .lettern { min-height: 2.9em; } .els-kasten .lettern .zeichen { width: 2.6em; height: 2.6em; } .els.beruehrt .els-hud.still .els-lage { opacity: 0; } .mg-card { width: 46em; } .mg-card .mg-bild, .mg-card.breit .mg-bild { width: 18em; height: 3.4em; margin: 0 auto .1em; } .mg-card .mg-kopf { margin: .3em 0 .4em; } .mg-card h2, .mg-card h2.lang { font-size: calc(1.9em * var(--gr, 1)); } .mg-medals .siegel { width: 2.5em; } .mg-medals, .mg-btns { margin-top: .6em; } .mg-how { margin-top: .5em; padding: .45em 0; } .els-banner { top: 14%; } .mg-card.ergebnis.mit-siegel { padding-top: 5em; margin-top: 1em; } .mg-card .mg-stempel { width: 7em; margin-left: -3.5em; top: -2.2em; } .mg-score { font-size: 3.2em; } }
 @media (prefers-reduced-motion: reduce) { .els *, .els *::before, .els *::after { animation-duration: .01s !important; transition-duration: .01s !important; } }

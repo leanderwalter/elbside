@@ -14,6 +14,7 @@ const kreisP = (x, z, r, n) => Array.from({ length: n }, (_, i) => [x + cos(i / 
 const decke = (b, pts, loch, y0, y1) => { const v = (p) => p.map(([x, z]) => new THREE.Vector2(x, z)), all = [pts, ...loch].flat(); for (const t of THREE.ShapeUtils.triangulateShape(v(pts), loch.map(v))) { const q = t.map((i) => all[i]), f = (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[1][1] - q[0][1]) * (q[2][0] - q[0][0]); if (abs(f) > 1e-4) b.poly3(f > 0 ? q : q.reverse(), y0, y1, { walkable: true }); } };
 
 export const stadion = { id: 'stadion', name: { de: 'Arthur-Lambert-Stadion' }, x: 124, z: 227.65, radius: 98, build(ctx) {
+  ctx.innen?.daecher([[133.47, 180.67, 5, 20.5, 1.379, 4, 10.3]]); // Tribüne
   const b = new Bau(ctx, { x: 124, z: 227.65, rot: -.2181, seed: 71 }), H = (x, z) => b.h(x, z), S0 = 39, R0 = 37.5, BB = 8.1, n = 14; b.atlas(1024, 768); ersetze(ctx, [[134, 177.6], [115, 279.4]], true); b.def('linie', mat('paint', { color: '#ffffff', vertexColors: true, roughness: .8 }), { maxDist: 420, noShadow: true });
   const flut = mat('glow', { color: '#f3f7ff' }).clone(); flut.name = 'flutlicht'; b.def('flut', flut, { noShadow: true, flood: 1 });
   // Laufbahn: zwei Geraden, zwei Bögen, sechs Bahnen

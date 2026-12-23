@@ -4,13 +4,13 @@ import { Schar, Zeichen, figur, badge, bodenring, decal, tint, join, zu, resampl
 import { baueBuehne, baueKrug, baueDackel, glaette, CSS, TANZ } from '../lib/hochzeit-bau.js';
 
 const C = { x: -466, z: 8 }, DAUER = 90, MAXK = 15, KH = .24, LIM = .46, FU = 11, FV = 12, ZAUN = [-20.5, -20.5, 21.5, 20.5], TV = 1.39, TS = -.3, TF = .27, ZU = -13.4, ZV = -6.9; // u = Ost (Blick), v = Süd; Tablett: Höhe, seitlich, vorn; ZU/ZV Platz am Zapfstand
-export const TISCHE = [{ u: 15.6, v: -9.5, n: 'Stammtisch' }, { u: 17.2, v: .5, n: 'Brauttisch', f: 2 }, { u: 15.4, v: 10.5, n: 'Skatrunde' }, { u: 3, v: -16.4, n: 'Kirchenchor', q: 1 }, { u: 2, v: 16.4, n: 'Gemeinderat', q: 1 }, { u: -9.5, v: 16, n: 'Katzentisch', q: 1 }];
-const HOPPLA = ['Hoppla!', 'Ich tanze hier!', 'Vorsicht, Kunst!', 'Prost!', 'Schöner Turm!', 'Oh! Bier!'], BRUCH = ['Klirr! Die Menge jubelt. Natürlich.', 'Scherben bringen Glück. Dir nicht.', 'Das war Kruggut, schlecht.', 'Der Turm hatte Fundamentprobleme.', '„Zugabe!“, ruft jemand.'], HORST = ['Kennste den schon?', 'Weeßte, was mir passiert is?', 'Früher waren die Krüge größer!', 'Halt mal kurz, du.'];
+export const TISCHE = [{ u: 15.6, v: -9.5, n: 'Stammtisch' }, { u: 17.2, v: .5, n: 'Brauttisch', f: 2 }, { u: 15.4, v: 10.5, n: 'Skatrunde' }, { u: 3, v: -16.4, n: 'Kirchenchor', q: 1 }, { u: 2, v: 16.4, n: 'Stadtrat', q: 1 }, { u: -9.5, v: 16, n: 'Katzentisch', q: 1 }];
+const HOPPLA = ['Hoppla!', 'Ich tanze hier!', 'Vorsicht, Kunst!', 'Prost!', 'Schöner Turm!', 'Oh! Bier!'], BRUCH = ['Klirr! Die Menge jubelt. Natürlich.', 'Scherben bringen Glück. Dir nicht.', 'Der Krug ging tanzen, bis er brach.', 'Der Turm hatte Fundamentprobleme.', '„Zugabe!“, ruft jemand.'], HORST = ['Kennste den schon?', 'Weeßte, was mir passiert is?', 'Früher waren die Krüge größer!', 'Halt mal kurz, du.'];
 const { sin, cos, PI, hypot, min, max, abs } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, pick = (g, a) => a[min(a.length - 1, g.rnd() * a.length | 0)];
 const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), M1 = new THREE.Matrix4(), M2 = new THREE.Matrix4(), E1 = new THREE.Euler(), C1 = new THREE.Color(), F1 = { u: 0, v: 0, h: 0, anim: 'dance', v0: 4 };
 
 export default {
-  id: 'hochzeit', cat: 'geschick', name: { de: 'Bitte nicht anstoßen!' }, desc: { de: 'Luthers Hochzeit, alle haben Durst, keiner schaut nach vorn. Trag Bierkrüge durch die Tanzenden zu den Tischen. Jeder Krug zahlt so viel Groschen, wie der Turm gerade hoch ist. Das ist ein schlechter Rat.' },
+  id: 'hochzeit', cat: 'geschick', name: { de: 'Bitte nicht anstoßen!' }, desc: { de: 'Luthers Hochzeit, alle haben Durst, keiner schaut nach vorn. Trag Bierkrüge durch die Tanzenden zu den Tischen. Jeder Krug bringt so viele Groschen, wie der Turm gerade hoch ist. Das ist eine Falle.' },
   how: [{ keys: 'WASD', de: 'Laufen. Kippt der Turm, lauf ihm hinterher' }, { keys: 'Leertaste', de: 'Mit der zweiten Hand festhalten (langsam, kurz)' }, { keys: 'Shift', de: 'Rennen. Mit Turm keine gute Idee' }, { keys: 'Fass', de: 'Stehen bleiben stapelt Krüge. Aufhören musst du selbst' }],
   place: { x: C.x + 25, z: C.z - 2, heading: PI / 2 }, radius: 3, hour: 19.2, weather: 'clear',
   score: { unit: { de: 'Groschen' }, label: { de: 'Trinkgeld' }, better: 'high', medals: [200, 340, 440] },

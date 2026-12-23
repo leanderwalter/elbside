@@ -2,10 +2,11 @@
 // k:     Knöpfe [Aktion oder Tastencode, Beschriftung, 'links' für den linken Daumen]. Hat ein Spiel ein eigenes Feld touch, gilt dessen Liste. Bindestrich = erlaubter Umbruch.
 // stick: 'voll' (beide Achsen), 'lenk' (nur links/rechts), false (kein Stick)
 // bild:  was ein Finger auf dem Bild tut: 'maus' = Maus mit gedrückter Taste, 'zeig' = nur zeigen, 'blick' = umsehen (Voreinstellung)
+// zahl:  das Spiel fragt einzelne Richtungen ab (pressed('left')): der Stick meldet sie zusätzlich als Tasten
 // gas:   am Gamepad sind W und S hier RT und LT. klick: „Maus" in der Anleitung meint die Taste, nicht das Zeigen
 // tast, pad, finger: Text der Anleitung -> Ersatz für dieses Gerät, null = Zeile weglassen
 export const SPIELE = {
-  angeln: { k: [['jump', 'Wurf, Kurbel'], ['back', 'Schnur geben'], ['camera', 'Fang-buch'], ['talk', 'Köder']], stick: 'voll', bild: 'zeig' },
+  angeln: { k: [['jump', 'Wurf, Kurbel'], ['back', 'Schnur geben'], ['camera', 'Fang-buch'], ['talk', 'Köder']], stick: 'voll', zahl: 1, bild: 'zeig' },
   apfelernte: { k: [['jump', 'Rütteln'], ['talk', 'Korb werfen']], stick: 'voll', klick: 1 },
   armbrust: { stick: 'voll', bild: 'maus', pad: { Maus: 'Stick' }, finger: { Maus: 'Finger ziehen' } },
   ausfahrt: { k: [['gas', 'Gas'], ['rueck', 'Bremse'], ['jump', 'Heck rum'], ['sprint', 'Klein machen'], ['horn', 'Hupe']], stick: 'lenk', gas: 1, pad: { 'W A S D': 'Stick, RT, LT' }, finger: { 'W A S D': 'Stick, Gas, Bremse' } },
@@ -13,7 +14,7 @@ export const SPIELE = {
   basketball: { k: [['jump', 'Wurf']], stick: 'voll', klick: 1 },
   biber: { k: [['use', 'Nagen'], ['sprint', 'Tauchen'], ['jump', 'Klatscher']], stick: 'voll', klick: 1 },
   bootsrennen: { stick: 'voll', gas: 1 },
-  boule: { k: [['jump', 'Wurf'], ['sprint', 'Schießen']], stick: 'voll', bild: 'zeig', pad: { 'Maus / ← →': 'Stick rechts' }, finger: { 'Maus / ← →': 'Finger ziehen' } },
+  boule: { k: [['jump', 'Wurf'], ['sprint', 'Schießen']], stick: 'voll', zahl: 1, bild: 'zeig', pad: { 'Maus / ← →': 'Stick rechts' }, finger: { 'Maus / ← →': 'Finger ziehen' } },
   broetchen: { k: [['talk', 'Klatschen']], stick: false, bild: 'maus', pad: { Maus: 'Stick + A', Halten: 'A halten', 'WASD + Leertaste': null }, finger: { Maus: 'Antippen', 'WASD + Leertaste': null } },
   dosen: { k: [], stick: false, bild: 'maus', finger: { 'Maus · Stick · WASD': 'Finger ziehen', 'Maus links · Leertaste': 'Finger halten' } },
   draisine: { k: [['right', 'Ziehen'], ['left', 'Drücken', 'links'], ['jump', 'Kohle'], ['fwd', 'Weiche'], ['back', 'Bremse', 'links'], ['talk', 'Pfeifen']], stick: false },
@@ -37,8 +38,8 @@ export const SPIELE = {
   seifenkiste: { k: [['right', 'Rechts'], ['left', 'Links', 'links'], ['jump', 'Auf-springen'], ['fwd', 'Ducken'], ['back', 'Bremse', 'links']], stick: false },
   simsontrial: { k: [['fwd', 'Gas'], ['back', 'Bremse'], ['jump', 'Hüpfer'], ['use', 'Zur Fahne'], ['horn', 'Hupe']], stick: 'lenk', gas: 1 },
   skat: { k: [['talk', 'Prost'], ['horn', 'Tipps']], stick: false, bild: 'maus', pad: { 'Maus / ← →': 'Stick ←→', 'Klick / Leertaste': 'A' }, finger: { 'Maus / ← →': 'Antippen', 'Klick / Leertaste': 'Noch mal tippen' } },
-  steine: { k: [['jump', 'Kraft, Hopp!'], ['talk', 'Anderer Stein']], stick: 'voll', bild: 'maus', pad: { Maus: null }, finger: { Maus: 'Finger' } },
-  strassenrennen: { k: [['fwd', 'Gas'], ['back', 'Bremse'], ['jump', 'Drift'], ['sprint', 'Schub'], ['use', 'Zurück'], ['horn', 'Hupe'], ['camera', 'Kamera'], ['yawL', 'Rück-blick']], stick: 'lenk', gas: 1 },
+  steine: { k: [['jump', 'Kraft, Hopp!'], ['talk', 'Anderer Stein']], stick: 'voll', zahl: 1, bild: 'maus', pad: { Maus: null }, finger: { Maus: 'Finger' } },
+  strassenrennen: { k: [['fwd', 'Gas'], ['back', 'Bremse'], ['jump', 'Drift'], ['sprint', 'Schub'], ['use', 'Zurück'], ['horn', 'Hupe'], ['camera', 'Kamera'], ['yawL', 'Rück-blick']], stick: 'lenk', zahl: 1, gas: 1 },
   stunt: { k: [['fwd', 'Gas'], ['jump', 'Sprung, Türen'], ['sprint', 'Zündung']], stick: 'voll', gas: 1, pad: { 'W A D': 'RT, Stick' }, finger: { 'W A D': 'Gas, Stick', 'W S A D': 'Stick' } },
   thesen: { k: [], stick: false, bild: 'maus', finger: { 'Maus / WASD': 'Finger ziehen', 'Maus links / Leertaste': 'Finger halten' } },
   tintenfass: { k: [['sprint', 'Ruhige Hand']], stick: false, bild: 'maus', finger: { 'Maus · Stick · WASD': 'Finger ziehen', 'Maus links · Leertaste': 'Finger halten' } },

@@ -14,6 +14,7 @@ const PI = Math.PI;
 export default {
   id: 'hundertwasserschule', name: { de: 'Hundertwasserschule' }, x: 949.8, z: -1117.4, radius: 46,
   build(ctx) {
+    ctx.innen?.daecher([[953.75, -1084.5, 5.5, 4, 0, 11.6, 15.1], [947.5, -1150.5, 5, 4, 0, 11.4, 15.2]]); // Vordächer an den Eingängen
     const b = new Bau(ctx, { x: 949.76, z: -1117.43, rot: 5.14 * PI / 180, seed: 19 }), glut = mat('glow', { color: '#ffe7b8' }).clone(); glut.name = 'schullampen';
     b.def('metall', M.metall(), { far: false }); b.def('kariert', karo()); b.def('lampe', glut, { noShadow: true, far: false }); b.def('laub', M.laub());
 

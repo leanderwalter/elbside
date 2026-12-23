@@ -36,7 +36,7 @@ export const ZEILEN = [
   // --- Wetter ---
   ...G({ wetter: ['rain', 'storm'] }, [
     'Schönes Wetter. Für Enten.', 'Der Schirm ist geliehen. Die nassen Füße gehören mir.', 'Bei Regen läuft hier das Wasser wieder in der Rinne wie früher. Nur überall.',
-    'Ich steh hier nicht unter. Ich denke nach.', 'Das ist kein Regen, das ist hohe Luftfeuchtigkeit mit Ehrgeiz.', 'Der Garten freut sich. Der Garten muss ja auch nicht raus.',
+    'Ich steh hier nicht unter. Ich denke nach.', 'Das bisschen Regen. Das ist nur Luftfeuchtigkeit mit Ehrgeiz.', 'Der Garten freut sich. Der Garten muss ja auch nicht raus.',
   ]),
   ...G({ wetter: 'storm' }, [
     'Donner! In der Gegend überlegt man sich da zweimal, ob man was gelobt.', ['Wenn das so weitergeht, brauchen die am Fluss wieder Leute für die Sandsäcke.', { spiel: 'sandsaecke' }], 'Mein Schirm wohnt jetzt in Pratau.',
@@ -68,12 +68,12 @@ export const ZEILEN = [
     'Drei Bäcker auf hundert Meter. Wittenberg nimmt das mit dem täglich Brot ernst.',
   ]),
   ...G({ ort: 'schlosskirche' }, [
-    'Die Tür ist aus Bronze. Da nagelt keiner mehr was dran. Wurde alles versucht.', 'Der Turm hat 289 Stufen. Ich hab bei 40 beschlossen, dass die Aussicht unten auch gut ist.', '„Ein feste Burg ist unser Gott“ steht da oben rum. Man muss nur ziemlich lange im Kreis laufen.',
+    'Die Tür ist aus Bronze. Da nagelt keiner mehr was dran. Wurde alles versucht.', 'Der Turm hat knapp 300 Stufen. Ich hab bei 40 beschlossen, dass die Aussicht unten auch gut ist.', '„Ein feste Burg ist unser Gott“ steht da oben rundherum. Man muss nur ziemlich lange im Kreis laufen.',
     'Kein Foto mit Hammer, bitte. Das machen alle.', ['Wer oben auf dem Turm steht, kommt auf dumme Ideen. Sehr dumme. Sehr hohe.', { spiel: 'turmsprung' }], 'Ob er die Thesen nun selber angeschlagen hat oder nicht: Der Mann hatte ein Händchen für Orte.',
     ['Wer schnell hämmern kann, ist hier goldrichtig.', { spiel: 'thesen' }],
   ]),
   ...G({ ort: 'lutherhaus' }, [
-    'Eigentlich hat hier Katharina den Laden geschmissen. Er hat geredet, sie hat gebraut.', 'Zehn Zimmer, zwanzig Studenten, ein Hausherr mit Meinung. Die arme Frau.', 'Das Lutherhaus wird gerade saniert. Der Luther ist umgezogen. Ein Haus weiter.', 'Der Zar Peter hat hier mal was an die Wand gekritzelt. Heute ist das Denkmalschutz. Bei mir war’s Taschengeld.', 'Unter dem Haus haben sie Luthers Klo ausgegraben. Weltgeschichte beginnt im Kleinen.', 'Früher Kloster, dann Familie. Der Garten hat beides überlebt.',
+    'Eigentlich hat hier Katharina den Laden geschmissen. Er hat geredet, sie hat gebraut.', 'Kinder, Studenten, Gäste und ein Hausherr mit Meinung. Die arme Frau.', 'Das Lutherhaus wird gerade saniert. Der Luther ist umgezogen. Ein Haus weiter.', 'Der Zar Peter hat hier mal was an die Wand gekritzelt. Heute ist das Denkmalschutz. Bei mir war’s Taschengeld.', 'Unter dem Haus haben sie Luthers Klo ausgegraben. Weltgeschichte beginnt im Kleinen.', 'Früher Kloster, dann Familie. Der Garten hat beides überlebt.',
   ]),
   ...G({ ort: 'wall' }, [
     'Wo jetzt der Park ist, war früher die Festung. Heute verteidigen ihn die Hundebesitzer.', 'Einmal um den Wall ist genau ein Eis weg.', ['Am Schwanenteich fehlt wieder was. Bestimmt Papier. Frag nicht mich, frag den Schwan.', { ort: 'schwanenteich' }], 'Hier im Grünen vergisst man glatt, dass man eigentlich zum Amt wollte.',
@@ -83,8 +83,8 @@ export const ZEILEN = [
     'Der eine Schwan heißt Martin. Protestiert gegen alles.', 'Halt dein Papier fest. Ernsthaft. Fahrschein, Stadtplan, Butterbrot, egal.', 'Füttern verboten. Er nimmt sich’s eh selber.', 'Letzte Woche hat er meine Einkaufsliste gefressen. War auch nicht viel drauf.', 'Er guckt schon wieder. Nicht hinschauen. Und nicht rascheln.',
   ]),
   ...G({ ort: 'elbe' }, [
-    'Die Elbe hat Zeit. Nimm dir ein Beispiel.', 'Am Pegel sagen sie: Unter einem Meter schimpfen die Schiffer. Über sechs Meter schimpfen alle.', ['Der da am Ufer angelt seit Stunden. Er sagt, es geht nicht um den Fisch. Das sagen alle ohne Fisch.', { spiel: 'angeln' }], 'Elberadweg: links Hamburg, rechts Dresden. Dazwischen Gegenwind, in beide Richtungen.',
-    'Auf dem Deich ist der höchste Punkt weit und breit. Nicht runterfallen.', ['Am Wasser machen sie wieder Rennen. Mit Booten. Der Letzte paddelt nach Hause.', { spiel: 'bootsrennen' }], 'Wenn du eine Flaschenpost findest: Die ist von mir. Bitte ungelesen zurück.',
+    'Die Elbe hat Zeit. Nimm dir ein Beispiel.', 'Am Pegel sagen sie: Unter einem Meter schimpfen die Schiffer. Über sechs Meter schimpfen alle.', ['Der da am Ufer angelt seit Stunden. Er sagt, es geht nicht um den Fisch. Das sagen alle ohne Fisch.', { spiel: 'angeln' }], 'Elberadweg: rechts Hamburg, links Dresden. Dazwischen Gegenwind, in beide Richtungen.',
+    'Der Deich ist der höchste Punkt weit und breit. Nicht runterfallen.', ['Am Wasser machen sie wieder Rennen. Mit Booten. Der Letzte paddelt nach Hause.', { spiel: 'bootsrennen' }], 'Wenn du eine Flaschenpost findest: Die ist von mir. Bitte ungelesen zurück.',
   ]),
   ...G({ ort: 'bahnhof' }, [
     'Der Zug ist pünktlich. Nur halt nicht heute.', 'Gleis 2, Gleis 3 … am Ende stehst du sowieso am falschen.', 'Mit dem ICE ist man in einer halben Stunde in Leipzig. Wenn er hält. Er hält meistens.', 'Ich hol nur wen ab. Seit vorhin. Vorhin war gestern.', 'Hier steigen sie aus und fragen nach Luther. Als ob der sie abholt.',
@@ -123,7 +123,7 @@ export const ZEILEN = [
     ['Unten am Markt hab ich gestern Pfandflaschen für drei Euro gefunden. Größter Tag des Semesters.', { ort: 'markt' }],
   ]),
   ...G({ typ: 'arbeiter' }, [
-    'Wir reißen das nur kurz auf. Kurz ist ein Fachbegriff.', 'Unter jedem Stein hier liegt ein älterer Stein. Und dann kommt der Archäologe.', 'Frühstück um neun. Das ist keine Pause, das ist Statik.', 'Das alte Röhrwasser läuft seit dem 16. Jahrhundert. Aus Holz. Und mein Wasserhahn tropft nach zwei Jahren.', 'Nicht treten, das ist frisch. … Na, jetzt hat’s Charakter.',
+    'Wir reißen das nur kurz auf. Kurz ist ein Fachbegriff.', 'Unter jedem Stein hier liegt ein älterer Stein. Und dann kommt der Archäologe.', 'Frühstück um neun. Sonst stimmt die Statik nicht.', 'Das alte Röhrwasser läuft seit dem 16. Jahrhundert. Aus Holz. Und mein Wasserhahn tropft nach zwei Jahren.', 'Nicht treten, das ist frisch. … Na, jetzt hat’s Charakter.',
   ]),
   ...G({ typ: 'anzug' }, [
     'Ich hab gleich einen Termin. Ich hab immer gleich einen Termin.', 'Können wir das bilateral klären? Also: Tach.', 'Ich arbeite in Berlin und wohne hier. Oder umgekehrt, ich seh das nur im Kalender.', 'Diese App mit den Parksünden? Da hab ich schon eine Zehnerkarte.', 'Mein Schuh steckt im Pflaster. Tun Sie, als wäre nichts.',
@@ -159,7 +159,7 @@ export const ZEILEN = [
     'Luther steht hier in Bronze. 2010 stand er achthundertmal da. In Plastik. In vier Farben. Mein Nachbar hat den grünen.', 'Die Schildbürger sollen von hier kommen. Beweisen kann ich nichts. Aber hast du die Ampelschaltung gesehen?', '172 Häuser haben hier mal selber Bier gebraut. Das waren noch Nachbarschaften.', 'Nudeln mit Luther drauf, Socken mit Luther drauf. Nur Luther mit Socken, das gibt’s nicht.', 'Unsere Kennzeichen fangen mit WB an. Weltbekannt. Oder wohl beinahe.',
     'Der Bus kommt einmal die Stunde. Dafür dann richtig.',
   ]),
-  ...G({ ort: 'bahnhof' }, ['Im Warteraum sind 24 Sitzplätze. Ich kenn sie alle.', 'Bus kommt Minute 58, Zug fährt Minute 48. Das ist kein Fahrplan, das ist eine Charakterprüfung.', 'Der ICE hat 95 Minuten Verspätung. Wir bitten um Ablass.', 'Das Klo spült hier mit Regenwasser. Bei Trockenheit bitte beten.']),
+  ...G({ ort: 'bahnhof' }, ['Im Warteraum sind 24 Sitzplätze. Ich kenn sie alle.', 'Bus kommt Minute 58, Zug fährt Minute 48. Wer das geplant hat, fährt Auto.', 'Der ICE hat 95 Minuten Verspätung. Wir bitten um Ablass.', 'Das Klo spült hier mit Regenwasser. Bei Trockenheit bitte beten.']),
   ...G({ ort: 'piesteritz' }, ['Größte autofreie Siedlung Deutschlands. Und trotzdem find ich nie einen Parkplatz. Ach so. Deshalb.', 'Grün-Weiß spielt am Wochenende. Ich brüll schon mal warm.']),
   ...G({ ort: 'elbe' }, ['Im Stadtwappen schwimmt ein Lachs. Gesehen hat den lange keiner. Der weiß, warum.', 'Ein Biber wohnt hier irgendwo. Fleißiger Kerl. Alles ohne Baugenehmigung.', 'E-e-e-elberadweg, h-h-haben sie gesagt. K-k-kein Wort von Kopfstein.']),
   ...G({ ort: 'hafen' }, ['Früher fuhr hier die Fähre. Der Fährmann hat nebenbei Bier verkauft. Oder umgekehrt.', 'Ich warte uffs Schiff. Wann das kommt? Das weiß mer nich.']),
@@ -201,7 +201,7 @@ export const REMPELN = ['Na, na, na.', 'Entschuldigung. Also du dich bei mir.', 
 /** wenn gehupt wird */
 export const HUPE = ['Selber!', 'Ich hör noch gut, danke!', 'Hupen macht auch keinen Parkplatz.', 'Ja, ja. Tröt.', 'Musik! Endlich!', 'Die Glocken sind schöner.'];
 /** schaut dem Spieler beim Springen, Fallen, Schwimmen zu */
-export const STAUNEN = ['Hast du das gesehen?!', 'Der ist doch nicht ganz dicht.', 'Das filmt mir keiner. Das glaubt mir keiner.', 'Applaus! Und jetzt zum Arzt.', 'So was hätten wir früher auch gemacht. Haben wir aber nicht.'];
+export const STAUNEN = ['Hast du das gesehen?!', 'Das ist doch nicht mehr normal.', 'Das filmt mir keiner. Das glaubt mir keiner.', 'Applaus! Und jetzt zum Arzt.', 'So was hätten wir früher auch gemacht. Haben wir aber nicht.'];
 /** Kinderfragen beim Schaufenster, vor sich hin gesagt */
 export const SCHAUFENSTER = ['Brauch ich das? Nein. Will ich das? Ja. Mist.', 'Luther-Socken. Luther-Nudeln. Luther-Quietscheente. Fehlt nur Luther-Ruhe.', 'Das hatte ich doch schon. In Größe jung.', 'Im Schaufenster seh ich aus wie mein Vater.', '„Sonderposten“. So fühl ich mich auch.', 'Zu teuer. Aber gucken ist gratis.'];
 export const FOTO = ['Und jetzt alle mal protestantisch gucken!', 'Noch eins. Du hast geblinzelt.', 'Die Tür ein Stück nach links, bitte.', 'Ist die Kappe noch drauf? Die Kappe ist noch drauf.', 'Bitte recht freundlich. Bitte überhaupt freundlich.', 'Das wird mein Profilbild. Für immer.'];
@@ -216,7 +216,7 @@ export const PLAUSCH = [
   ['Gehen wir noch ein Eis essen?', 'Es sind acht Grad.', 'Zwei Kugeln.'],
   ['Weißt du, was ein Brötchen jetzt kostet?', 'Sag’s nicht.', 'Ich sag’s.', 'Sag’s nicht!'],
   ['Ich hab jetzt so eine Uhr, die sagt mir, wann ich schlafen soll.', 'Das macht bei mir die Tagesschau.'],
-  ['Kommst du mit auf den Turm?', 'Wie viele Stufen?', '289.', 'Ich winke dir.'],
+  ['Kommst du mit auf den Turm?', 'Wie viele Stufen?', 'Knapp dreihundert.','Ich winke dir.'],
   ['Stell dir vor, die haben ein Blatt gefunden. Die 96.', 'Die 96. was?', 'These!', 'Bestimmt was mit Parken.'],
   ['Meine Zucchini sind explodiert.', 'Die Ernte?', 'Nein. Explodiert.'],
   ['Zum Stadtfest geh ich als Melanchthon.', 'Du bist eins neunzig.', 'Dann eben als sein Denkmal.'],
@@ -237,7 +237,7 @@ export const FUEHRUNG = [
 export const APPLAUS = ['Zugabe!', 'Schön! Kennt keiner, aber schön.', 'Der spielt besser als mein Radio.', 'Lauter! Meine Schwiegermutter wohnt da oben!'];
 /** ganz kurze Antworten, wenn man dieselbe Person noch mal anspricht */
 /** im Vorbeigehen, ungefragt */
-export const GRUSS = { morgen: ['Morjen!', 'Moin.', 'Guten Morgen. Also, Morgen jedenfalls.', 'Na, ooch schon wach?'], tag: ['Tach.', 'Na?', 'Tachchen!', 'Hallöchen.', 'Und? Muss, ne?', 'Schönes Wetter. Noch.'], abend: ['’n Abend.', 'Na, ooch noch unterwegs?', 'Schön’ Feierabend!', 'Nabend!'], nacht: ['Pst.', 'Du ooch nich im Bett?', 'Nacht.'], regen: ['Sauwetter!', 'Von oben nass, von unten auch.', 'Heute wächst der Rasen.'] };
+export const GRUSS = { morgen: ['Morjen!', 'Moin.', 'Guten Morgen. Also, Morgen jedenfalls.', 'Na, ooch schon wach?'], tag: ['Tach.', 'Na?', 'Tachchen!', 'Hallöchen.', 'Und? Muss, ne?', 'Schönes Wetter. Noch.'], abend: ['’n Abend.', 'Na, ooch noch unterwegs?', 'Schön’n Feierabend!', 'Nabend!'], nacht: ['Pst.', 'Du ooch nich im Bett?', 'Nacht.'], regen: ['Sauwetter!', 'Von oben nass, von unten auch.', 'Heute wächst der Rasen.'] };
 export const NOCHMAL = ['Wir hatten doch gerade.', 'Schon wieder du? Na gut: Tach.', 'Mehr weiß ich nicht. Das war schon viel.', 'Ich hab jetzt alles gesagt, was ich sagen wollte. Heute.', 'Du bist hartnäckig. Politik wäre was für dich.', 'Frag den Nächsten, ich hab Pause.', 'Okay, ein Geheimnis: Ich hab keins.'];
 /** allgemeine Tipps, {name} = Minispiel, {weg} = "400 m Richtung Westen" */
 export const SPIELTIPPS = [
@@ -284,11 +284,11 @@ export const BEWOHNER = [
       a: { text: 'Mein Zug hat fünf Minuten Verspätung. Seit Donnerstag.', wahl: [{ t: '„Wo wollen Sie denn hin?“', zu: 'hin' }, { t: '„Nehmen Sie doch den nächsten.“', zu: 'naechster' }, { t: 'Mitfühlend nicken', zu: 'nick' }] },
       hin: { text: 'Leipzig. Zu meiner Schwester. Inzwischen hat sie geheiratet, glaube ich.', wahl: [{ t: '„Es gibt doch auch den Bus.“', zu: 'bus' }, { t: '„Haben Sie Hunger?“', zu: 'hunger' }] },
       naechster: { text: 'Das IST der nächste. Der übernächste kommt pünktlich, aber von gestern.', wahl: [{ t: '„Und wenn Sie laufen?“', zu: 'laufen' }, { t: '„Haben Sie Hunger?“', zu: 'hunger' }] },
-      nick: { text: 'Danke. Sie sind der Erste, der nicht „Da kann man nichts machen“ sagt.', wahl: [{ t: '„Da kann man nichts machen.“', zu: 'aua' }, { t: '„Haben Sie Hunger?“', zu: 'hunger' }] },
+      nick: { text: 'Danke. Endlich sagt mal jemand nicht „Da kann man nichts machen“.', wahl: [{ t: '„Da kann man nichts machen.“', zu: 'aua' }, { t: '„Haben Sie Hunger?“', zu: 'hunger' }] },
       aua: { text: '… Gehen Sie. Bitte. Gehen Sie einfach.' },
       bus: { text: 'Der Bus kommt. Der Bus kommt immer. Das ist mir unheimlich.', wahl: [{ t: '„Haben Sie Hunger?“', zu: 'hunger' }, { t: 'Alles Gute wünschen' }] },
       laufen: { text: 'Siebzig Kilometer? Hm. Dann wäre ich vor dem Zug da. Verlockend.', wahl: [{ t: '„Haben Sie Hunger?“', zu: 'hunger' }, { t: 'Alles Gute wünschen' }] },
-      hunger: { text: 'Ich lebe vom Snackautomaten. Wir duzen uns. Aber wenn du ein frisches Brötchen siehst, denk an mich. Der Bäcker sucht übrigens Leute zum Austragen.', wahl: [{ t: '„Wo ist das?“', tipp: { spiel: 'broetchen' } }, { t: '„Ich denk an Sie.“', geld: 1 }] },
+      hunger: { text: 'Ich lebe vom Snackautomaten. Wir duzen uns. Aber wenn Sie ein frisches Brötchen sehen, denken Sie an mich. Der Bäcker sucht übrigens Leute zum Austragen.', wahl: [{ t: '„Wo ist das?“', tipp: { spiel: 'broetchen' } }, { t: '„Ich denk an Sie.“', geld: 1 }] },
       wieder: { text: 'Noch da. Ich hab jetzt eine Postadresse. „Gleis 3, Bank links“.', wahl: [{ t: '„Haben Sie Hunger?“', zu: 'hunger' }, { t: '„Halten Sie durch!“' }] } } },
 
   { id: 'manne', name: 'Manne', rolle: 'Elbangler', ruf: ['Pssst. Er denkt nach. Der Fisch.', 'Heute beißen sie. Gestern hieß es auch heute.'],
@@ -307,13 +307,13 @@ export const BEWOHNER = [
     start: (s) => s.kluger ? 'danach' : 'a', knoten: {
       a: { text: 'Willkommen in Wittenberg! An dieser Tür hat Martin Luther 1517 seine 59 Thesen angeschraubt. Mit einem Akkuschrauber.', wahl: [{ t: '„Es waren 95. Und ein Hammer.“', zu: 'b1' }, { t: '„Faszinierend. Weiter!“', zu: 'b0' }] },
       b0: { text: 'Nicht wahr? Und der Turm ist 88 Kilometer hoch. Bei gutem Wetter sieht man von oben die Unterseite vom Mond.', wahl: [{ t: '„88 Meter, Herr Fehling.“', zu: 'c1' }, { t: '„Und Melanchthon?“', zu: 'c0' }] },
-      b1: { text: '95? Dann hing das Blatt bei mir verkehrt rum. Aber der Turm, der hat 289 Stockwerke, das weiß ich genau!', wahl: [{ t: '„289 Stufen.“', zu: 'c1' }, { t: '„Mit Aufzug?“', zu: 'c0' }] },
+      b1: { text: '95? Dann hing das Blatt bei mir verkehrt rum. Aber der Turm, der hat 300 Stockwerke, das weiß ich genau!', wahl: [{ t: '„Knapp 300 Stufen.“', zu: 'c1' }, { t: '„Mit Aufzug?“', zu: 'c0' }] },
       c0: { text: 'Melanchthon war Luthers Hund. Ein sehr belesener Hund. Deshalb steht er auch auf dem Markt.', wahl: [{ t: '„Luthers Hund hieß Tölpel.“', zu: 'd1' }, { t: '„Guter Junge.“', zu: 'd0' }] },
       c1: { text: 'Stufen, Stockwerke, Meter, Meilen … Sie sind ja schlimmer als die Prüfungskommission. Und Melanchthon war kein Hund?', wahl: [{ t: '„Professor für Griechisch.“', zu: 'd1' }, { t: '„Doch, ein Dackel.“', zu: 'd0' }] },
       d1: { text: 'Darf ich mir das aufschreiben? … Auf Papier? Lieber nicht, der Schwan. Hier, fünf Euro. Mein Trinkgeld von heute. Sie haben es verdient, ich nicht.', wahl: [{ t: 'Trinkgeld annehmen', geld: 5, merke: 'kluger' }, { t: '„Behalten Sie’s. Für ein Buch.“', zu: 'buch', merke: 'kluger' }] },
       d0: { text: 'Sehen Sie! Endlich jemand mit Allgemeinbildung. Sie sollten auch Führungen machen. Wirklich.', wahl: [{ t: '„Wo fängt man da an?“', tipp: { spiel: 'reisegruppe' } }, { t: '„Lieber nicht.“' }] },
       buch: { text: 'Ein Buch! Dass da noch keiner drauf gekommen ist. In dieser Stadt!' },
-      danach: { text: 'Ich hab geübt: 95 Thesen, 88 Meter, 289 Stufen. Und Luther war verheiratet mit … Katharina der Großen!', wahl: [{ t: '„… von Bora.“', zu: 'bora' }, { t: 'Es einfach gut sein lassen' }] },
+      danach: { text: 'Ich hab geübt: 95 Thesen, 88 Meter, knapp 300 Stufen. Und Luther war verheiratet mit … Katharina der Großen!', wahl: [{ t: '„… von Bora.“', zu: 'bora' }, { t: 'Es einfach gut sein lassen' }] },
       bora: { text: 'Bora Bora! Natürlich! Südsee! Deshalb das Bier!' } } },
 
   { id: 'emil', name: 'Emil', rolle: 'sucht seinen Fußball', ruf: ['Hast du meinen Ball gesehen?', 'Er ist rund. Falls das hilft.'],
@@ -329,7 +329,7 @@ export const BEWOHNER = [
     start: (s) => s.gezaehlt ? 'danach' : 'a', knoten: {
       a: { text: 'Drei, vier, fünf … Mensch, jetzt bin ich raus. Du kannst doch zählen: Ein Schwan am Ufer, drei auf dem Wasser, zwei streiten sich, und einer klaut. Macht?', wahl: [{ t: '„Sechs.“', zu: 'sechs' }, { t: '„Sieben.“', zu: 'sieben' }, { t: '„Acht.“', zu: 'acht' }] },
       sechs: { text: 'Den Dieb vergisst man leicht. Damit rechnet er ja. Noch mal!', wahl: [{ t: '„Dann sieben.“', zu: 'sieben' }, { t: '„Ich geb auf.“' }] },
-      acht: { text: 'Acht? Danke, mein Lieber, aber ich hab mich noch nicht als Schwan gemeldet.', wahl: [{ t: '„Dann sieben.“', zu: 'sieben' }, { t: '„Ich geb auf.“' }] },
+      acht: { text: 'Acht? Danke, sehr schmeichelhaft, aber ich hab mich noch nicht als Schwan gemeldet.', wahl: [{ t: '„Dann sieben.“', zu: 'sieben' }, { t: '„Ich geb auf.“' }] },
       sieben: { text: 'Sieben! Und gestern waren es auch sieben. Aber einer hatte da noch einen Kassenbon im Schnabel. Einen von meinen.', wahl: [{ t: '„Wo bringt er das alles hin?“', zu: 'nest' }, { t: '„Wer zahlt Sie dafür?“', zu: 'lohn' }] },
       nest: { text: 'Übers Wasser. Richtung Elbe, immer abends. Ich sag dir: Der baut da was. Und zwar kein Vogelhaus. Hier, fürs Zählen. Und gib’s keinem Vogel!', wahl: [{ t: 'Geldstück gut verstecken', geld: 3, merke: 'gezaehlt' }] },
       lohn: { text: 'Zahlen? Das ist ein Ehrenamt! Man wird nicht reich, aber man weiß Bescheid.', wahl: [{ t: '„Wo bringt er das alles hin?“', zu: 'nest' }, { t: '„Respekt.“', merke: 'gezaehlt' }] },
@@ -414,7 +414,7 @@ export const BEWOHNER = [
       mela: { text: 'Der Philipp? Der rechnet. Seit hundertfuffzig Jahren rechnet der, ob sich das Kilo lohnt.', wahl: [{ t: 'Gurke entgegennehmen', zu: 'gurke' }] },
       schatten: { text: 'Den hab ich unterm Schirm. Fünf Minuten zwei Gurken. Geschäft ist Geschäft.', wahl: [{ t: 'Gurke entgegennehmen', zu: 'gurke' }, { t: '„Zu teuer.“' }] },
       melone: { text: 'Kommt drauf an. Vor dem Kullern vier Euro. Danach musst du die Straße mitbezahlen.', wahl: [{ t: '„Vor dem Kullern?“', zu: 'kuller' }, { t: 'Gurke entgegennehmen', zu: 'gurke' }] },
-      kuller: { text: 'Mein Wagen hat keine Bremse. Nur eine Meinung. Wenn hier was mit Melonen den Berg runterrollt: festhalten! Gibt Finderlohn.', wahl: [{ t: '„Ich halt die Augen offen.“', geld: 1 }] },
+      kuller: { text: 'Mein Wagen hat keine Bremse. Nur eine Meinung. Wenn hier was mit Melonen die Straße runterrollt: festhalten! Gibt Finderlohn.', wahl: [{ t: '„Ich halt die Augen offen.“', geld: 1 }] },
       gurke: { text: 'Und? … Siehste. Da zieht’s einem die Socken aus, was? Selbst eingelegt. In was, verrat ich nicht.', wahl: [{ t: 'Tapfer lächeln', geld: 1 }] },
-      wieder: { text: 'Na, du Feinschmecker? Heute sind sie noch saurer. Wie ich.', wahl: [{ t: 'Gurke entgegennehmen', zu: 'gurke' }, { t: '„Lieber nicht.“' }] } } },
+      wieder: { text: 'Na, wieder Appetit? Heute sind sie noch saurer. Wie ich.', wahl: [{ t: 'Gurke entgegennehmen', zu: 'gurke' }, { t: '„Lieber nicht.“' }] } } },
 ];

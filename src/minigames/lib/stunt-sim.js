@@ -6,6 +6,17 @@ export const GUETE = [
   { id: 'butter', name: 'Butterweich!', max: .2, mal: 1.5 }, { id: 'sauber', name: 'Sauber gelandet', max: .44, mal: 1.25 }, { id: 'holprig', name: 'Holprig, aber heil', max: .8, mal: 1 },
   { id: 'schrott', name: 'Bruchlandung', max: 1.45, mal: .6 }, { id: 'dach', name: 'Aufs Dach', max: 9, mal: .4 },
 ];
+/** Innenkante von Strohballen, Reifenstapeln und Geländer: Abstand zur Mitte bei x. Bau und Physik benutzen dieselbe Linie */
+export const kante = (x) => { const u = (x - BAHN.lip + BAHN.L + 46) / 46; return u >= 1 ? BAHN.half + .15 : u > 0 ? 8.07 + (BAHN.half - 7.92) * u : Math.min(9.2, 8.07 - u * 3.4); };
+/** Wünsche der Jury: je Versuch einer, erfüllt gibt er BONUS Punkte. ok(S) gilt schon in der Luft, bei `ende` erst nach dem Aufsetzen */
+export const BONUS = { wunsch: 500, lack: 300 };
+export const WUENSCHE = {
+  salto: { wer: 'Käthe', will: 'will einen Salto sehen', kurz: 'Salto', ok: (S) => (S.flips ?? 0) > 0 }, rolle: { wer: 'Bolle', will: 'will eine Schraube sehen', kurz: 'Schraube', ok: (S) => (S.rollen ?? 0) > 0 },
+  weit: { wer: 'Bolle', will: 'will {m} Meter', kurz: '{m} Meter', ende: 1, ok: (S) => S.weite >= S.wunschM && S.heil }, fluegel: { wer: 'Martin', will: 'will Flügel sehen', kurz: 'Türen auf', ok: (S) => S.tuerZeit > .55 },
+  weich: { wer: 'Käthe', will: 'hält ein Tablett Kaffee: sauber landen', kurz: 'Sauber landen', ende: 1, ok: (S) => S.heil && S.guete < 2 },
+};
+/** drei verschiedene Wünsche für eine Runde; der erste ist immer leicht zu verstehen */
+export function wunschzettel(rnd = Math.random) { const nimm = (l) => l.splice(Math.floor(rnd() * l.length) % l.length, 1)[0], a = ['salto', 'rolle', 'weit'], eins = nimm(a), b = [...a, 'fluegel', 'weich'], zwei = nimm(b); return [eins, zwei, nimm(b)]; }
 const G = 10, MASS = 1100, I = [1450, 1500, 760], DT = 1 / 240, TAU = Math.PI * 2;
 const WHEEL = [[-.86, -.02, -1.2], [.86, -.02, -1.2], [-.86, -.02, 1.18], [.86, -.02, 1.18]], WL = .56, WR = .62, KS = 40000;
 const HULL = [[-.74, -.12, -1.78], [.74, -.12, -1.78], [-.74, -.12, 1.74], [.74, -.12, 1.74], [-.7, .62, -1.7], [.7, .62, -1.7], [-.7, .66, 1.72], [.7, .66, 1.72], [-.56, 1.2, -.42], [.56, 1.2, -.42], [-.56, 1.2, .92], [.56, 1.2, .92]];
@@ -14,10 +25,11 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export class StuntSim {
   /** nr: 0..2, rnd: () => 0..1 */
   constructor(nr, rnd = Math.random) {
-    Object.assign(this, { nr, ...VERSUCHE[nr], t: 0, phase: 'lauf', p: [BAHN.x0, 0, BAHN.z], v: [0, 0, 0], w: [0, 0, 0], q: [0, -Math.SQRT1_2, 0, Math.SQRT1_2], tank: 100, hitze: 0, qualm: 0, boost: false, tuer: 0, tuerSoll: false, tuerZeit: 0, pop: null, flug: 0, dreh: 0, rolle: 0, hoehe: 0, komp: [0, 0, 0, 0], kontakt: [false, false, false, false], rad: [0, 0, 0, 0], lenk: 0, gas: 0, ev: [], landT: 0, still: 0, weite: 0, dose: 0, aufBus: false, rest: 0 });
+    Object.assign(this, { nr, ...VERSUCHE[nr], t: 0, phase: 'lauf', p: [BAHN.x0, 0, BAHN.z], v: [0, 0, 0], w: [0, 0, 0], q: [0, -Math.SQRT1_2, 0, Math.SQRT1_2], tank: 100, hitze: 0, qualm: 0, boost: false, tuer: 0, tuerSoll: false, tuerZeit: 0, pop: null, flug: 0, dreh: 0, rolle: 0, hoehe: 0, komp: [0, 0, 0, 0], kontakt: [false, false, false, false], rad: [0, 0, 0, 0], lenk: 0, gas: 0, ev: [], landT: 0, still: 0, weite: 0, dose: 0, aufBus: false, rest: 0, druck: false, wandT: -9, wunsch: null, wunschM: [60, 65, 75][nr], wunschDa: false, alles: false, knapp: 0 });
     this.a = this.winkel * Math.PI / 180; this.R = BAHN.L / Math.sin(this.a); this.lipY = this.R * (1 - Math.cos(this.a)); this.row = [BAHN.lip + BAHN.bus.gap, BAHN.lip + BAHN.bus.gap + this.busse * BAHN.bus.pitch];
     this.p[1] = BAHN.y + .98; this.dinge = []; const lanes = [-5.4, -2.7, 0, 2.7, 5.4]; let last = 2; // Kanister und Maulwurfshügel, abwechselnd auf Spuren
-    for (let i = 0; i < 6; i++) { let l = Math.floor(rnd() * 5); if (l === last) l = (l + 2) % 5; const x = BAHN.x0 + 42 + i * 25; this.dinge.push({ x, z: BAHN.z + lanes[l], art: 'kanister', weg: false }); for (const m of [last, (l + 1 + Math.floor(rnd() * 3)) % 5]) if (m !== l) this.dinge.push({ x: x - 7 + rnd() * 5, z: BAHN.z + lanes[m] + rnd() - .5, art: 'huegel', weg: false }); last = l; }
+    for (let i = 0; i < 6; i++) { let l = Math.floor(rnd() * 5); if (l === last) l = (l + 2) % 5; if (i === 5) l = Math.max(1, Math.min(3, l)); // der letzte steht schon zwischen den Reifen: nie am Rand
+      const x = BAHN.x0 + 42 + i * 25; this.dinge.push({ x, z: BAHN.z + lanes[l], art: 'kanister', weg: false }); for (const m of [last, (l + 1 + Math.floor(rnd() * 3)) % 5]) if (m !== l) this.dinge.push({ x: x - 7 + rnd() * 5, z: BAHN.z + lanes[m] + rnd() - .5, art: 'huegel', weg: false }); last = l; }
   }
   emit(n, d) { this.ev.push({ n, ...d }); }
   rampe(x) { const u = x - (BAHN.lip - BAHN.L); return u <= 0 ? 0 : u >= BAHN.L ? null : this.R - Math.sqrt(this.R * this.R - u * u); }
@@ -43,7 +55,7 @@ export class StuntSim {
   impulse(n, r, dv) { const c = this.inv([r[1] * n[2] - r[2] * n[1], r[2] * n[0] - r[0] * n[2], r[0] * n[1] - r[1] * n[0]]), k = 1 / MASS + c[0] * c[0] / I[0] + c[1] * c[1] / I[1] + c[2] * c[2] / I[2], j = dv / k; this.push([n[0] * j, n[1] * j, n[2] * j], r, 1); return j; }
 
   /** ein: {gas 0..1, brems 0..1, lenk -1..1 (rechts +), nick -1..1 (Nase hoch +), boost, sprung (Flanke), sprungHalt} */
-  step(dt, ein) { this.rest = Math.min(.1, this.rest + dt); let first = true; while (this.rest >= DT) { this.rest -= DT; this.sub(DT, ein, first); first = false; } }
+  step(dt, ein) { this.rest = Math.min(.1, this.rest + dt); if (ein.sprung) this.druck = true; while (this.rest >= DT) { this.rest -= DT; const first = this.druck; this.druck = false; this.sub(DT, ein, first); } } // der Druck wartet, bis ihn ein Teilschritt gesehen hat (Zeitlupe, 120 Hz)
   sub(h, e, first) {
     const { p, v, w } = this; this.t += h; if (this.phase === 'ende') return; const flug = this.phase === 'flug', lauf = this.phase === 'lauf' || this.phase === 'rampe', land = this.phase === 'landung';
     v[1] -= G * h; const f = this.fwd, up = this.up, right = this.rot([1, 0, 0]), sp = this.speed;
@@ -78,15 +90,16 @@ export class StuntSim {
       W[2] += clamp(tr - W[2], -rate * h, rate * h); const gier = -(f[2] * v[0] - f[0] * v[2]) / (sp + 1); W[1] += clamp(clamp(up[1] > .3 ? -gier * 2 : 0, -1, 1) - W[1], -6 * h, 6 * h); this.rot(W, w);
       this.dreh += W[0] * h; this.rolle -= W[2] * h; for (const [k, a] of [['flips', this.dreh], ['rollen', this.rolle]]) { const c = Math.floor((Math.abs(a) + .7) / TAU); if (c > (this[k] ?? 0)) { this[k] = c; this.emit('trick', { art: k, zahl: c, sinn: Math.sign(a) }); } }
       if (this.boost) for (let i = 0; i < 3; i++) v[i] += f[i] * 6 * h; this.hoehe = Math.max(this.hoehe, p[1] - BAHN.y - 1);
-      if (e.sprung && first) { if (this.flug < .13 && !this.pop) this.absprung(p[0] - BAHN.lip); else if (this.flug > .13 && !this.tuerSoll) { this.tuerSoll = true; this.emit('tuer', { auf: true }); } } if (this.tuerSoll && !e.sprungHalt) { this.tuerSoll = false; this.emit('tuer', { auf: false }); }
+      if (!this.vorbei && p[0] > this.row[1] - .4) { this.vorbei = true; const l = p[1] - 1.2 - BAHN.y - BAHN.bus.h; if (l > -.35 && l < 1.1) { this.knapp = Math.max(.02, l); this.emit('knapp', { luft: this.knapp }); } } this.pruefe();
+      if (first) { if (this.flug < .13 && !this.pop) this.absprung(p[0] - BAHN.lip); else if (this.flug > .13 && !this.tuerSoll) { this.tuerSoll = true; this.emit('tuer', { auf: true }); } } if (this.tuerSoll && !e.sprungHalt) { this.tuerSoll = false; this.emit('tuer', { auf: false }); }
       if (offen) { this.tuerZeit += h; if (v[1] < 0 && up[1] > .4) v[1] += 4.6 * h; }
     } else this.tuerSoll = false; this.tuer = clamp(this.tuer + (this.tuerSoll ? h : -h) / .28, 0, 1);
     const drag = Math.exp(-(flug ? .00025 : .0007) * sp * h); for (let i = 0; i < 3; i++) v[i] *= drag; // Luft
     if (!flug) { const d = Math.exp(-h * (n ? 1.6 : .25)); for (let i = 0; i < 3; i++) w[i] *= d; }
-    // Führung: Trichter vor der Rampe, Geländer
-    if (lauf) { const s = BAHN.lip - BAHN.L, m = p[0] < s - 46 ? 13 : p[0] < s ? BAHN.strip - (BAHN.strip - BAHN.half + .95) * (p[0] - s + 46) / 46 : BAHN.half - .95, o = p[2] - BAHN.z; if (Math.abs(o) > m) { p[2] = BAHN.z + Math.sign(o) * m; if (v[2] * o > 0) { if (Math.abs(v[2]) > .8) this.emit('streif', { side: Math.sign(o) }); v[2] *= -.35; v[0] *= .985; w[1] *= .3; } }
+    // Führung: Ballen, Reifentrichter, Geländer. Einmal anecken kostet einmal ein paar Prozent, danach rutscht der Wagen daran entlang
+    if (lauf) { const s = BAHN.lip - BAHN.L, o = p[2] - BAHN.z, t = Math.sign(o), m = kante(p[0]) - 1.08 - Math.abs(f[2]) * 1.5; if (o * t > m) { p[2] = BAHN.z + t * m; const vz = v[2] * t; if (vz > .5 && this.t - this.wandT > .4) { this.wandT = this.t; const weg = clamp(.02 + vz * .014, .03, .1); v[0] *= 1 - weg; v[2] = -t * clamp(vz * .5, .8, 2.6); this.emit('streif', { side: t, weg }); } else if (vz > 0) v[2] = 0; if (f[2] * t > 0) { const W = this.inv(w); W[1] = clamp(f[2] * 12, -2.6, 2.6); this.rot(W, w); } }
       for (const d of this.dinge) if (!d.weg && Math.abs(d.x - p[0]) < 1.9 && Math.abs(d.z - p[2]) < (d.art === 'kanister' ? 1.7 : 1.15)) { d.weg = true; if (d.art === 'kanister') { this.dose++; this.tank = Math.min(100, this.tank + 22); this.hitze = Math.max(0, this.hitze - 18); } else { v[0] *= .955; this.hits = (this.hits ?? 0) + 1; } this.emit(d.art, { x: d.x, z: d.z }); }
-      if (p[0] > s && this.phase === 'lauf') { this.phase = 'rampe'; this.emit('rampe'); } if (this.phase === 'rampe' && e.sprung && first && !this.pop) this.absprung(p[0] - BAHN.lip);
+      if (p[0] > s && this.phase === 'lauf') { this.phase = 'rampe'; this.emit('rampe'); } if (this.phase === 'rampe' && first && !this.pop) this.absprung(p[0] - BAHN.lip);
       if (p[0] > BAHN.lip && n < 3) { this.phase = 'flug'; const W = this.inv(w); W[0] *= .22; W[1] *= .2; W[2] *= .2; this.rot(W, w); this.v0 = sp; this.w0 = Math.atan2(v[1], v[0]); this.emit('abflug', { v: sp }); }
     }
     for (let i = 0; i < 3; i++) p[i] += v[i] * h; const [x, y, z, q3] = this.q, [a, b, c] = w; this.q[0] += .5 * h * (a * q3 + b * z - c * y); this.q[1] += .5 * h * (b * q3 + c * x - a * z); this.q[2] += .5 * h * (c * q3 + a * y - b * x); this.q[3] += .5 * h * (-a * x - b * y - c * z); const L = Math.hypot(...this.q); for (let i = 0; i < 4; i++) this.q[i] /= L;
@@ -97,16 +110,21 @@ export class StuntSim {
   absprung(d) { const q = clamp(1 - (Math.abs(d) - 1.3) / 8, 0, 1); this.pop = q; if (q > 0) this.v[1] += 0.5 + 1.8 * q; this.emit('absprung', { q }); }
   aufsetzen(up, f, n) {
     this.phase = 'landung'; const { v, p } = this, a = Math.acos(clamp(up[1], -1, 1)), L = Math.hypot(v[0], v[2]) || 1, FL = Math.hypot(f[0], f[2]) || 1, quer = Math.acos(clamp((f[0] * v[0] + f[2] * v[2]) / L / FL, -1, 1)), spin = Math.hypot(...this.w); this.fehler = a + (a < 1.2 ? quer * .5 : 0) + Math.max(0, spin - 2) * .07 + (this.tuer > .5 ? .3 : 0); this.offen = this.tuer > .5; this.landV = v[1];
-    this.aufBus = p[0] < this.row[1] + .5 && p[1] > BAHN.y + 2.2; this.weite = Math.max(0, p[0] - BAHN.lip); let g = GUETE.findIndex((q) => this.fehler <= q.max); if (this.aufBus) g = Math.max(3, g); this.guete = g; if (g >= 3) { this.w[2] += (this.rolle >= 0 ? -1 : 1) * 1.4; }
+    this.aufBus = p[0] < this.row[1] + .5 && p[1] > BAHN.y + 2.2; this.weite = Math.max(0, p[0] - BAHN.lip); let g = GUETE.findIndex((q) => this.fehler <= q.max); if (this.aufBus) g = Math.max(3, g); this.guete = g; this.heil = g < 3; this.pruefe(true); if (g >= 3) { this.w[2] += (this.rolle >= 0 ? -1 : 1) * 1.4; }
     else { const W = this.inv(this.w); W[0] *= .25; W[2] *= .2; this.rot(W, this.w); if (v[1] < -7) v[1] = -7 + (v[1] + 7) * .35; }
     this.emit('landung', { guete: g, bus: this.aufBus, weite: this.weite, force: -v[1] });
   }
+  /** Wunsch der Jury erfüllt? */
+  pruefe(ende) { const q = WUENSCHE[this.wunsch]; if (!q || this.wunschDa || q.ende && !ende || !q.ok(this)) return; this.wunschDa = true; this.emit('wunsch', { id: this.wunsch }); }
+  /** Was gerade auf dem Spiel steht: Weite bis hier plus Tricks, noch ohne Landung */
+  topf(alt) { const w = this.weite, k = this.kennung; this.weite = Math.max(0, this.p[0] - BAHN.lip); const q = this.wertung(alt); this.weite = w; this.kennung = k; return q.weite + q.stil; }
   /** Punkte: {weite, stil, mal, summe, zeilen} */
   wertung(alt = []) {
     const F = this.flips ?? 0, R = this.rollen ?? 0, z = [], d = Math.round(this.weite * 10); let s = 0; const add = (t, n) => { n = Math.round(n / 10) * 10; if (n > 0) { z.push([t, n]); s += n; } };
     const N = ['', 'Einfacher', 'Doppelter', 'Dreifacher', 'Vierfacher', 'Fünffacher']; if (F) add(`${N[Math.min(5, F)]} ${this.dreh > 0 ? 'Rückwärtssalto' : 'Vorwärtssalto'}`, [0, 400, 1000, 1800, 2800, 4000][Math.min(5, F)] * (this.dreh > 0 ? 1 : 1.1)); if (R) add(`${N[Math.min(5, R)]} Schraube`.replace('acher', 'ache'), [0, 300, 700, 1250, 2000, 2800][Math.min(5, R)]); if (F && R) add('Kombination', (F + R) * 120);
+    this.kennung = F || R ? `${F ? this.dreh > 0 ? 'r' : 'v' : ''}${F}|${R}` : ''; this.kopie = !!this.kennung && alt.includes(this.kennung); if (this.kopie) { s = Math.round(s * .6 / 10) * 10; z.push(['Trick kennt die Jury schon', '× 0,6']); }
     if (this.tuerZeit > .3) add('Flügeltüren', this.tuerZeit * 170); if (this.pop > .88) add('Perfekter Absprung', 150); if (Math.abs(this.weite - 95) < .75 && !this.aufBus) add('Punktlandung auf der 95', 950);
-    this.kennung = F || R ? `${this.dreh > 0 ? 'r' : 'v'}${F}|${R}` : ''; this.kopie = !!this.kennung && alt.includes(this.kennung); if (this.kopie) { s = Math.round(s * .6 / 10) * 10; z.push(['Kennt die Jury schon', '× 0,6']); }
-    const mal = GUETE[this.guete ?? 4].mal; return { weite: d, stil: s, mal, summe: Math.round((d + s) * mal / 10) * 10, zeilen: z };
+    if (this.wunschDa) add('Wunsch der Jury', BONUS.wunsch); if (this.knapp && this.heil) add('Lack gestreift', BONUS.lack);
+    const mal = GUETE[this.guete ?? 4].mal * (this.alles ? this.heil ? 2 : 0 : 1); return { weite: d, stil: s, mal, summe: Math.round((d + s) * mal / 10) * 10, zeilen: z };
   }
 }

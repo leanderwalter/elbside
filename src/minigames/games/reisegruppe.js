@@ -178,7 +178,7 @@ export default {
       const a = r.w[i], b = r.w[i + 1], t = r.s - i; r.x = a.x + (b.x - a.x) * t; r.z = a.z + (b.z - a.z) * t; r.y = a.y + (b.y - a.y) * t; const c = r.w[Math.min(i + 3, r.w.length - 1)]; r.h = zu(r.h || Math.atan2(-(c.x - a.x), -(c.z - a.z)), Math.atan2(-(c.x - a.x), -(c.z - a.z)), 4 * dt); const d = hyp(r.x - G.x, r.z - G.z);
       r.ring -= dt; if (d < 34 && r.ring < 0 && !r.hit) { r.ring = r.halt > 0 ? .5 : 1.3; g.sound('rg-klingel', { vol: .8, pos: P1.set(r.x, r.y + 1, r.z) }); } if (s.wr && !r.halt0 && d < s.wr) { r.halt = 3.4; r.halt0 = true; this.pop(g, 'Na gut …', r.x, r.y + 2.6, r.z, 'ruf'); g.sound('squeak', { vol: .5 }); }
       if (!r.hit && r.v0 > 2) for (let j = 0; j < s.kette.length; j++) { const l = s.kette[j]; if (l.st === 'in' && (l.x - r.x) ** 2 + (l.z - r.z) ** 2 < .8) { r.hit = true; this.schnitt(g, j & ~1, 'rad'); break; } }
-      if (r.hit) for (const l of s.leute) if (l.hop <= 0 && (l.x - r.x) ** 2 + (l.z - r.z) ** 2 < 3) l.hop = .3; if (d < .95 && !r.g && r.v0 > 2) { r.g = true; G.stun = .8; g.sound('hit'); g.ctx.cam.shake?.(.4); this.pop(g, 'Tschulldigung!', r.x, r.y + 2.6, r.z, 'ruf'); }
+      if (r.hit) for (const l of s.leute) if (l.hop <= 0 && (l.x - r.x) ** 2 + (l.z - r.z) ** 2 < 3) l.hop = .3; if (d < .95 && !r.g && r.v0 > 2) { r.g = true; G.stun = .8; g.sound('hit'); g.ctx.cam.shake?.(.4); this.pop(g, 'Tschuldigung!', r.x, r.y + 2.6, r.z, 'ruf'); }
     }
   },
 
@@ -204,7 +204,7 @@ export default {
   /** durchzählen: einer nach dem anderen hüpft */
   finale(g, dt) {
     const s = g.s, e = s.ende; e.t += dt; s.guide.v = 0; this.gruppe(g, dt); const n = Math.min(e.ziel, Math.floor(e.ziel * clamp((e.t - .5) / clamp(e.ziel * .045, .6, 2.6), 0, 1))); while (e.n < n) { const l = s.kette[e.n++]; l.hop = .45; if (e.n % (e.ziel > 40 ? 3 : 1) === 0) g.sound('coin', { vol: .3, rate: .8 + e.n / Math.max(20, e.ziel) * .9 }); }
-    g.hud('points', this.score.label, e.n); for (const l of s.kette) if (l.st === 'in') l.v = 0; this.zeichne(g, dt); if (e.t > 1.5 + clamp(e.ziel * .045, .6, 2.6)) { const b = e.ziel; if (b >= 60) g.sound('applause', { vol: .7 }); g.finish(b, { text: { de: b < 8 ? 'Das ist keine Reisegruppe, das ist ein Spaziergang.' : `${s.fotos} Fotos, ${s.schnitte ? s.schnitte + '-mal zerteilt' : 'nie zerteilt'}, längste Gruppe ${s.max}. Bolle hat den Strafzettel schon geschrieben.` } }); }
+    g.hud('points', this.score.label, e.n); for (const l of s.kette) if (l.st === 'in') l.v = 0; this.zeichne(g, dt); if (e.t > 1.5 + clamp(e.ziel * .045, .6, 2.6)) { const b = e.ziel; if (b >= 60) g.sound('applause', { vol: .7 }); g.finish(b, { text: { de: b < 8 ? 'Das ist keine Reisegruppe, das ist ein Spaziergang.' : `${s.fotos} Fotos, ${s.schnitte ? s.schnitte + '-mal zerteilt' : 'nie zerteilt'}, größte Gruppe ${s.max}. Bolle hat den Strafzettel schon geschrieben.` } }); }
   },
 
   /** alles in die Szene schreiben */

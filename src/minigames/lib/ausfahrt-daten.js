@@ -9,7 +9,7 @@
 // konvoi     [{name, farbe, bei: [x, z] | s, platz: Meter vor (+) oder hinter (-) dir, gruss}]
 export const STRECKEN = [
   {
-    id: 'altstadt', name: 'Altstadtrunde', kurz: 'Vom Markt zur Schlosskirche, zur Luthereiche und zurück. Kopfsteinpflaster ist inklusive.', farbe: '#c8553d', stunde: 9.6, wetter: 'clear', meide: [[-204.8, -32.5], [-157.1, -38.1], [429.5, 141.0], [622.5, 194.5], [624.5, 194.4], [106.5, 46.9, 2.3], [104.6, 46.5, 2.3], [88.9, 43.3, 2.3], [86, 42.7, 2.3]],
+    id: 'altstadt', name: 'Altstadtrunde', kurz: 'Vom Markt zur Schlosskirche, zur Luthereiche und zurück. Kopfsteinpflaster inklusive.', farbe: '#c8553d', stunde: 9.6, wetter: 'clear', meide: [[-204.8, -32.5], [-157.1, -38.1], [429.5, 141.0], [622.5, 194.5], [624.5, 194.4], [106.5, 46.9, 2.3], [104.6, 46.5, 2.3], [88.9, 43.3, 2.3], [86, 42.7, 2.3]],
     punkte: [[10, 24], [-120, 8], [-280, 2], [-370, -15], [-200, -30], [-50, -52], [100, -70], [235, -92], [420, 120], [600, 190], [812, 284], [560, 185], [300, 95], [140, 45], [20, 24]],
     abschnitte: [['Schlossstraße', [-366, -18]], ['Stadtbach', [330, -80]], ['Luthereiche', [812, 290]], ['Heimweg', null]],
     funk: [
@@ -37,7 +37,7 @@ export const STRECKEN = [
     abschnitte: [['Luthergarten', [-80, 125]], ['Stadtgraben', [806, 302]], ['Unter den Bäumen', [385, -135]], ['Schwanenteich', null]],
     funk: [
       [[-296, 148], 'Käthe hier. Heute im Grünen. Eigentlich gehört der Weg den Spaziergängern. Also schön weich fahren und nett gucken.'],
-      [[-243, 168], 'Der Luthergarten. 500 Bäume, gestiftet von Kirchen aus aller Welt. Über der Mitte schwebt ein Kreuz aus Stahl.'],
+      [[-243, 168], 'Der Luthergarten. 500 Bäume, gestiftet von Kirchen aus aller Welt. Über der Mitte schwebt das Himmelskreuz.'],
       [[-76, 128], 'Hier in der Elbstraße hängt eine Kugel an der Wand. So hoch stand die Elbe im März 1432. Fast bis zum Markt.'],
       [[134, 178], '{L} das Stadion. Die Bahn hat 400 Meter. Du fährst heute acht Runden, nur geradeaus.'],
       [[330, 222], 'Ringsum war früher Festung, mit Graben. Ab 1873 kam alles weg und es wurde grün. Bester Abriss der Stadtgeschichte.'],
@@ -48,7 +48,7 @@ export const STRECKEN = [
       [[210, -325], 'Der Schwanenteich. Wenn einer zischt, ist das Martin. Nicht grüßen, nicht füttern, weiterfahren.'],
       [[33, -330], 'Hinterm Kreisel steht die Exerzierhalle. Früher im Gleichschritt, heute mit Kapelle. Die Leute klatschen jetzt freiwillig.'],
       [[-186, -290], '{L} der Tierpark, seit 1928. Einer der kleinsten im Land. Das Aquarium wohnt in einer alten Kasematte.'],
-      [[-262, -205], 'Riechst du das? Linde und Zweitakt. Wenn es das als Kerze gäbe, ich hätte drei.'],
+      [[-262, -205], 'Riechst du das? Linde und Zweitakt. Wenn’s das als Kerze gäbe, ich hätte drei.'],
       [[-342, -152], 'Gleich bist du rum. {L} hinter den Bäumen steht die Schlosskirche, 88 Meter. Verfahren kann man sich hier nicht.', 0, [-400, 2]],
     ],
     foto: { bei: [205, -335], ziel: [158, 5, -318] }, ziel: 'Einmal um fünfhundert Jahre Stadt herum, und die Lunge hat es kaum gemerkt.',
@@ -58,7 +58,7 @@ export const STRECKEN = [
     punkte: [[790, 322], [540, 960], [430, 1500], [300, 1500], [225, 1750], [235, 2150], [-20, 2620]],
     abschnitte: [['Zum Bahnhof', [1235, 50]], ['Auf die Brücke', [583, 704]], ['Über den Fluss', [420, 1545]], ['Elbwiesen', null]],
     funk: [
-      [[815, 330], 'Käthe hier. Heute geht es raus. Jacke zu, auf der Brücke zieht es immer. Auch im Juni.', 1],
+      [[815, 330], 'Käthe hier. Heute geht’s raus. Jacke zu, auf der Brücke zieht’s immer. Auch im Juni.', 1],
       [[1090, -45], '{L} der Hauptbahnhof von 2016. Spült mit Regenwasser und hat 24 Sitzplätze. Wer zuerst kommt, sitzt.', 1],
       [[1182, 31], '{L} der alte Wasserturm, gelber Klinker, sechzehn Meter. Steht da, als hätte er noch Dienst.', 1],
       [[1120, 190], 'Jetzt rollen lassen. Da unten glänzt sie schon. Die Elbe, Kilometer 214.'],
@@ -90,7 +90,7 @@ export const STRECKEN = [
       [[-3338, -472], 'Am Dreieck. Die Läden haben ein Kreuz drin, am Schillerplatz sind es Herzen. Da hat sich einer Mühe gegeben.'],
       [[-3255, -585], 'Vorn das Torhaus. Heute ist da eine Ausstellung drin, von den Leuten, die hier wohnen. Wir müssen rechts vorbei.'],
       [[-3236, -640], 'Bahnübergang. Wenn die Schranke zu ist, ist sie zu. Dann guckst du Güterwagen. Kostet nichts.'],
-      [[-3460, -1000], '{L} fängt das Werk an. Kein anderes in Deutschland macht mehr Ammoniak. Deine Tomaten wissen Bescheid.'],
+      [[-3460, -1000], '{L} fängt das Werk an. Kaum eins in Deutschland macht mehr Ammoniak. Deine Tomaten wissen Bescheid.'],
       [[-3470, -1500], '{L} das Freibad. In den Sechzigern haben sie da die Schwimmmeister der DDR gekürt. Ich war auch mal auf dem Fünfer. Einmal.'],
       [[-3770, -1390], 'Die zwei Hallen {l}: jede dreihundert Meter lang, voll mit Harnstoff. Da könntest du drin Rennen fahren. Darfst du aber nicht.'],
       [[-3870, -1490], 'Und da steht die silberne Kuppel. Sieht aus wie gelandet. Ist aber von hier.'],
@@ -110,7 +110,7 @@ export const STRECKEN = [
       [[905, -1190], 'Den Umbau hat er aus Neuseeland gelenkt. Fertig gesehen hat er ihn nie. Guck du für ihn mit.'],
       [[866, -1400], 'Alles Platte, Siebzigerjahre, gebaut für die Leute aus der Chemie. Innen warm, außen ehrlich.'],
       [[610, -1560], 'Über die große Kreuzung. Links gucken, rechts gucken, dann noch mal links. Ich guck mit.'],
-      [[500, -2050], 'Merkst du es? Es geht hoch. Zweiter Gang, nicht drängeln. Sie ist älter als du.'],
+      [[500, -2050], 'Merkst du’s? Es geht hoch. Zweiter Gang, nicht drängeln. Sie ist älter als du.'],
       [[330, -2485], 'Teuchel. Gehört seit 1938 zu Wittenberg. 2002 zog hier ein Tornado durch, 2007 noch einer, fast auf derselben Spur.'],
       [[60, -2430], 'Winzerweg, Küferweg, Weinbergstraße. Die Straßen tragen alle noch Wein. Getrunken wird Bier.'],
       [[32, -2540], 'Höchster Punkt. Gut dreißig Meter über dem Markt. Für uns ist das Hochgebirge.'],
@@ -131,7 +131,7 @@ export const STRECKEN = [
       [[-1200, -480], 'Da drüben {l} steht der Alte Bahnhof von 1841. Die Gleise sind längst weg, das Haus wartet noch.'],
       [[-1650, -640], 'Jetzt kommt lange nichts. Das ist das Schöne daran.'],
       [[-2250, -1000], 'Rothemark. Links Gärten, rechts Gärten, und vorn wird der Himmel hell. Das ist nicht die Sonne.'],
-      [[-2756, -1200], 'Hier gab es eine Tropenhalle mit siebenhundert Schmetterlingen. Nachts hörte man nichts. Tags auch nicht.'],
+      [[-2756, -1200], 'Da steht eine Tropenhalle für siebenhundert Schmetterlinge. Nachts hört man nichts. Tags auch nicht.'],
       [[-3300, -1420], '{L} das Stadion. Den Verein haben 1919 Arbeiter aus dem Werk gegründet. Erst Schicht, dann Elfmeter.'],
       [[-3700, -1390], 'Und jetzt guck {l}. Tausend Lichter, und auf dem Schornstein ein rotes. 119 Meter. Unser Leuchtturm.'],
       [[-3890, -1480], 'Die silberne Kuppel. Fünfundsechzig Meter breit. Nachts sieht sie aus wie ein Mond in der Garage.'],
@@ -148,9 +148,9 @@ export const STRECKEN = [
       [[300, 85], 'Hamlet hat in Wittenberg studiert. Sagt Shakespeare. Fertig geworden ist er nicht. Das kommt in den besten Familien vor.'],
       [[619, 200], '{L} das Lutherhaus. In der Stube hat sogar Zar Peter an die Wand geschrieben. Mach das heute mal.'],
       [[829, 258], 'Die Luthereiche. 1520 hat Luther hier Post vom Papst verbrannt. Der Baum ist von 1830, der war nicht dabei.'],
-      [[1165, -100], '{L} der Hauptbahnhof. Alle halbe Stunde kommt einer an und sucht die Altstadt. Winken, dann weiß er: hier ist es richtig.'],
+      [[1165, -100], '{L} der Hauptbahnhof. Alle halbe Stunde kommt einer an und sucht die Altstadt. Winken, dann weiß er: Hier ist er richtig.'],
       [[1240, -640], 'Kette zusammenhalten! Wer vorn fährt, guckt nach hinten. Wer hinten fährt, hat die bessere Aussicht.'],
-      [[1150, -1080], 'Da drüben ist die Friedrichstadt, Siebzigerjahre. Von da kommen die besten Grillabende. Ich weiß, wovon ich rede.'],
+      [[1150, -1080], 'Da drüben ist die Friedrichstadt, Siebzigerjahre. Da gibt es die besten Grillabende. Ich weiß, wovon ich rede.'],
       [[953, -1080], '{L} die Hundertwasserschule. Goldene Rippen, blaue Zwiebel, kein Fenster wie das andere. Mathe ist trotzdem Mathe.'],
       [[380, -960], 'Berliner Straße, runter in die Stadt. Alle mal hupen! Die Leute sollen sich ja freuen.'],
       [[60, -500], 'Vorn die zwei Türme der Stadtkirche. Bis 1945 wohnte da oben wer. 192 Stufen, wenn man die Milch vergessen hat.'],
@@ -177,10 +177,10 @@ export const BONUS = { flasche: .5, stilJe: .02, stilMax: 15 };
 export const PUNKTE = [1, 824, 1000];
 
 export const UNTERWEGS = {
-  ab: ['Hallo? Du bist falsch abgebogen. Macht nichts, die Stadt ist überall schön. Der Pfeil bringt dich zurück.', 'Neue Strecke? Kenn ich gar nicht. Dreh in Ruhe um, ich warte.', 'Abkürzung? Nee, nu. Folg mal dem Pfeil, Kindchen.', 'Da geht es zum Baumarkt. Du wolltest doch zur Aussicht.'],
-  da: ['Na siehste. Weiter geht es.', 'Da bist du ja wieder. Ich hab Kaffee geholt.', 'Wieder auf Kurs. Keiner hat was gesehen.'],
+  ab: ['Hallo? Du bist falsch abgebogen. Macht nichts, die Stadt ist überall schön. Der Pfeil bringt dich zurück.', 'Neue Strecke? Kenn ich gar nicht. Dreh in Ruhe um, ich warte.', 'Abkürzung? Nee. Nu folg mal dem Pfeil, Kindchen.', 'Da geht’s zum Baumarkt. Du wolltest doch zur Aussicht.'],
+  da: ['Na siehste. Weiter geht’s.', 'Da bist du ja wieder. Ich hab Kaffee geholt.', 'Wieder auf Kurs. Keiner hat was gesehen.'],
   sturz: ['Alles noch dran? Dann hoch mit dir. Die Schwalbe hat schon Schlimmeres überlebt.', 'Hingelegt? Passiert. Mir auch, 1974. Und 1975.', 'Kurz sitzen bleiben, Knie zählen, weiterfahren.'],
-  steht: ['Pause? Recht hast du. Die Uhr läuft, aber die läuft immer.', 'Schön da, ne? Sag Bescheid, wenn du weiter willst.'],
+  steht: ['Pause? Recht hast du. Die Uhr läuft, aber die läuft immer.', 'Schön da, ne? Sag Bescheid, wenn du weiterwillst.'],
   milch: ['Alle Flaschen! Der Milchreis ist gerettet.', 'Halbzeit bei der Milch. Bitte nicht schütteln, das wird Butter.'],
-  geist: ['Der Blasse da neben dir, das bist du. Von neulich.'],
+  geist: ['Das Blasse da neben dir, das bist du. Von neulich.'],
 };

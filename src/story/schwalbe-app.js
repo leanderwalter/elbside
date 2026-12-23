@@ -65,7 +65,7 @@ export function app(sys) {
     };
     const klick = (e) => {
       const b = e.target.closest('button'); if (!b) return; const D = b.dataset, oben = el.scrollTop, eltern = el.parentElement?.scrollTop;
-      if ('ruf' in D) { phone.close(); setTimeout(() => sys.call(), 120); return; } if (D.ort) { const o = sys.orte.hin(D.ort); ui.toast({ de: `Weg gelegt: ${o.name}.` }, { icon: 'weg' }); phone.close(); return; }
+      if ('ruf' in D) { phone.close(); setTimeout(() => sys.call(), 120); return; } if (D.ort) { const o = sys.orte.hin(D.ort); ui.toast({ de: `Weg eingezeichnet: ${o.name}.` }, { icon: 'weg' }); phone.close(); return; }
       if (D.farbe) { sys.setColor(D.farbe); ui.sound?.('spray', .4); } else if (D.kauf) { if (sys.zubehoer.kaufe(D.kauf)) ui.sound?.('coin', .6); } else if (D.an) { sys.zubehoer.setze(D.an, D.w === '1'); ui.sound?.('metal', .35); } else return; mal(); el.scrollTop = oben; if (el.parentElement) el.parentElement.scrollTop = eltern;
     };
     el.addEventListener('click', klick); mal(); return () => el.removeEventListener('click', klick);

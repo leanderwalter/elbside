@@ -12,11 +12,12 @@ import { THESEN_ORTE, TAFELN, ZWERGE, SCHANZEN, BLICKE } from './collectibles-or
 import { ding, stoff, pflockGeo, blattGeo, blattBild, scheinMat, tafelGeo, tafelFlaeche, tafelBild, zwergGeo, rampenGeo, rampe, RL, RB, RH, mastGeo, mastFlaeche, mastBild, fernrohrFuss, fernrohrKopf } from './collectibles-bau.js';
 import { Fernrohr } from './collectibles-fernrohr.js';
 import { album } from './collectibles-album.js';
+import { obj, liste, zahlen } from './shop-stand.js';
+import { FUND } from './jobs-lohn.js';
 import './jobs-shop.css';
 const { abs, min, max, hypot, sin, cos, atan2, PI, round, random, floor } = Math, wrap = (a) => a - 2 * PI * round(a / (2 * PI));
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), NAH = 280, VIELE = 28;
 export const GRUPPEN = { these: 'Thesen', tafel: 'Tafeln', zwerg: 'Zwerge', schanze: 'Schanzen', blick: 'Fernrohre' };
-const LOHN = { 10: 15, 25: 40, 50: 80, 75: 120, 95: 300 }, GANZ = { tafel: 150, zwerg: 120, schanze: 150, blick: 60 };
 
 export default {
   id: 'collectibles', list: [], found: new Set(), weiten: {}, byId: {},
@@ -32,9 +33,9 @@ export default {
     for (const o of this.arten.tafel) { o.y = ctx.world.ground(o.x, o.z, ctx.world.height(o.x, o.z) + .5).y; o.weg = ctx.interact.add({ x: o.x - sin(o.h) * .5, z: o.z - cos(o.h) * .5, r: 2.3, key: 'talk', prio: -.05, label: { de: 'Tafel lesen' }, action: () => this.lies(o) }); }
     for (const o of this.arten.zwerg) ctx.interact.add({ x: o.x, z: o.z, r: 2.4, key: 'talk', prio: .1, label: { de: 'Zwerg begrüßen' }, action: () => this.gruss(o) });
     for (const o of this.arten.blick) ctx.interact.add({ x: o.x + sin(o.h) * .6, z: o.z + cos(o.h) * .6, r: 1.9, label: { de: 'Durchs Fernrohr schauen' }, action: () => this.rohr.auf(o) });
-    this.schilder(); ctx.bus.on('ready', () => ctx.ui.phone?.register?.(album(this)));
+    this.schilder(); ctx.bus.on('ready', () => { ctx.ui.phone?.register?.(album(this)); this.raeumen(); });
   },
-  lade() { const s = this.ctx.save.get('funde', { ids: [], weiten: {} }); this.found = new Set(s.ids.filter((i) => this.byId[i])); this.weiten = { ...s.weiten }; },
+  lade() { const s = obj(this.ctx.save.get('funde', {})); this.found = new Set(liste(s.ids).filter((i) => Object.hasOwn(this.byId, i))); this.weiten = zahlen(s.weiten, (i) => Object.hasOwn(this.byId, i)); },
   merke() { this.ctx.save.set('funde', { ids: [...this.found], weiten: this.weiten }); },
   anzahl(art) { const l = art ? this.arten[art] ?? [] : this.list; let n = 0; for (const o of l) if (this.found.has(o.id)) n++; return { n, von: l.length }; },
   ort() { const p = this.ctx.player; return p?.vehicle?.pos ?? p?.pos ?? _p.set(0, 0, 0); },
@@ -47,6 +48,8 @@ export default {
     this.tafeln = inst(tafelGeo(), stoff(), 14); this.tafeln.castShadow = this.tafeln.receiveShadow = true; const F = tafelFlaeche(); this.flaechen = Array.from({ length: 5 }, () => { const m = new THREE.Mesh(F, new THREE.MeshStandardMaterial({ roughness: .8 })); m.visible = false; m.receiveShadow = true; m.o = null; this.grp.add(m); return m; }); this.bilder = new Map();
     this.fliegt = new THREE.Mesh(this.blatt.geometry, this.blatt.material); this.fliegt.visible = false; this.grp.add(this.fliegt); this.gross = new Map();
   },
+  /** Halme, Büsche und Bänke weg von den Schanzen: zwei Kreise decken Rampe und das flache Ende ab, daneben wächst die Wiese weiter */
+  raeumen() { for (const o of this.arten.schanze) for (const k of [-2.5, 2.4]) for (const q of [this.ctx.vegetation, this.ctx.furniture]) q?.clear?.(o.x + o.fx * k, o.z + o.fz * k, 3.4); },
   /** Körper für Tafeln und Schanzen stehen immer, die Modelle nur in der Nähe */
   schilder() {
     const w = this.ctx.world; for (const o of this.arten.tafel) { const c = cos(o.h), s = sin(o.h); w.addCollider({ type: 'box', x: o.x, z: o.z, w: 1.2, d: .12, rot: o.h, y0: o.y - 1, y1: o.y + 2.1, kind: 'tafel' }); void c; void s; }
@@ -92,19 +95,20 @@ export default {
   finde(id) { const o = this.byId[id]; if (o) this.melde(o); return !!o; },
   melde(o) {
     if (this.found.has(o.id)) return false; this.found.add(o.id); this.merke(); const { n, von } = this.anzahl(o.art), { bus, save, ui, audio } = this.ctx; bus.emit('collect', { id: o.id, art: o.art, n, von, ernst: !!o.ernst });
-    const geld = o.art === 'these' ? LOHN[n] : n === von ? GANZ[o.art] : 0; if (geld) setTimeout(() => { save.addMoney(geld, 'fund'); ui.toast({ de: `${n === von ? 'Alle' : n} ${o.group}. Philine legt ${geld} Euro dazu.` }, { icon: 'muenze', ms: 6000 }); audio?.play?.('coin', { vol: .6 }); }, 1500); return true;
+    // Finderlohn je Stück; für das Lesen einer ernsten Tafel gibt es kein Geld, und danach ist es erst einmal still
+    if (!o.ernst && FUND[o.art]) save.addMoney(FUND[o.art], o.art); const geld = o.art === 'these' ? FUND.stufe[n] : n === von ? FUND.ganz[o.art] : 0; if (geld) setTimeout(() => { save.addMoney(geld, 'fund'); ui.toast({ de: `${n === von ? 'Alle' : n} ${o.group}. Philine legt ${geld} Euro dazu.` }, { icon: 'muenze', ms: 6000 }); audio?.play?.('coin', { vol: .6 }); }, o.ernst ? 40000 : 1500); return true;
   },
   nimm(o) {
-    const i = this.nahe.indexOf(o); if (i >= 0) this.nahe.splice(i, 1); this.takt = 0; this.flug = { t: 0, x: o.x, y: o.y, z: o.z, h: o.dreh ?? 0 }; this.fliegt.visible = true; this.ctx.audio?.play?.('paper', { vol: .7 }); this.ctx.audio?.play?.('success', { vol: .32 }); if (this.melde(o)) { this.zettel.push(o); this.ctx.save.addMoney(1, 'these'); }
+    const i = this.nahe.indexOf(o); if (i >= 0) this.nahe.splice(i, 1); this.takt = 0; this.flug = { t: 0, x: o.x, y: o.y, z: o.z, h: o.dreh ?? 0 }; this.fliegt.visible = true; this.ctx.audio?.play?.('paper', { vol: .7 }); this.ctx.audio?.play?.('success', { vol: .32 }); if (this.melde(o)) this.zettel.push(o);
   },
   slipZeigen(o) { const { n, von } = this.anzahl('these'), d = document.createElement('div'); d.className = 'jsh-zettel papier'; d.innerHTML = `<div class="nr druck">${o.nr}</div><p></p><small>${n} von ${von} <i></i></small>`; d.querySelector('p').textContent = this.ctx.t(o.text); d.querySelector('i').textContent = o.wo; (this.ctx.ui.root ?? document.body).append(d); this.slip = { d, t: this.zettel.length ? 3.4 : 3.2 + this.ctx.t(o.text).length * .05 }; },
   slipWeg() { const d = this.slip.d; this.slip = null; d.classList.add('weg'); setTimeout(() => d.remove(), 420); },
   lies(o) {
     const { ui, audio, ctx } = { ...this.ctx, ctx: this.ctx }; if (this.liest) return; const f = o.fakt, d = document.createElement('div'); d.className = 'jsh-tafel papier' + (o.ernst ? ' ernst' : ''); d.innerHTML = `<span class="kapital"></span><h2 class="druck"></h2>${o.ernst ? '<hr>' : ui.ornament?.('leiste') ?? ''}<p></p><footer><small></small><button class="knopf ${o.ernst ? 'leise' : ''}">Weiter</button></footer>`;
     d.querySelector('.kapital').textContent = f.ort; d.querySelector('h2').textContent = f.titel; d.querySelector('p').textContent = f.text; d.querySelector('small').textContent = `Quelle: ${f.quelle}`; if (!o.ernst) audio?.play?.('page', { vol: .5 }); this.liest = true;
-    const zu = ui.panel(d, { modal: true, eigen: true, onEsc: () => ende(), fokus: d.querySelector('button') }), ende = () => { if (!this.liest) return; this.liest = false; zu(); if (this.melde(o) && !o.ernst) { const { n, von } = this.anzahl('tafel'); ctx.ui.toast({ de: `Tafel ${n} von ${von} gelesen.` }, { icon: 'info' }); } }; d.querySelector('button').onclick = ende;
+    const zu = ui.panel(d, { modal: true, eigen: true, onEsc: () => ende(), fokus: d.querySelector('button') }), ende = () => { if (!this.liest) return; this.liest = false; zu(); if (this.melde(o) && !o.ernst) { const { n, von } = this.anzahl('tafel'); ctx.ui.toast({ de: `Tafel ${n} von ${von} gelesen. ${FUND.tafel} Euro von der Stadt, fürs Interesse.` }, { icon: 'info' }); } }; d.querySelector('button').onclick = ende;
   },
-  gruss(o) { const neu = this.melde(o), { ui, audio, player } = this.ctx; player?.anim?.('wave', { once: true }); audio?.play?.(neu ? 'success' : 'chime', { vol: .4 }); ui.subtitle?.(o.name, { de: neu ? o.text.de.slice(1, -1) : o.zweit }, 5200); if (neu) { const { n, von } = this.anzahl('zwerg'); setTimeout(() => ui.toast({ de: `Zwerg ${n} von ${von}. Er tut so, als wäre nichts.` }, { icon: 'person' }), 1200); } },
+  gruss(o) { const neu = this.melde(o), { ui, audio, player } = this.ctx; player?.anim?.('wave', { once: true }); audio?.play?.(neu ? 'success' : 'chime', { vol: .4 }); ui.subtitle?.(o.name, { de: neu ? o.text.de.slice(1, -1) : o.zweit }, 5200); if (neu) { const { n, von } = this.anzahl('zwerg'); setTimeout(() => ui.toast({ de: `Zwerg ${n} von ${von}. Er tut so, als wäre nichts. In deiner Tasche sind ${FUND.zwerg} Euro mehr.` }, { icon: 'person' }), 1200); } },
   /** Zwerge drehen sich zu dir, aber nur wenn du wegsiehst */
   drehen(o, dt, P) { const g = this.gross.get(o.id); if (!g?.visible) return; const c = this.ctx.camera; _p.set(o.x, o.y + .4, o.z).project(c); const sicht = _p.z < 1 && abs(_p.x) < 1.15 && abs(_p.y) < 1.2; if (!sicht && o.d < 40) { o.blickt = atan2(-(P.x - o.x), -(P.z - o.z)); g.rotation.y = o.blickt; } if (o.pfeif > 0) { o.pfeif -= dt; g.rotation.z = sin(o.pfeif * 14) * .07 * min(1, o.pfeif); } },
 
@@ -117,7 +121,7 @@ export default {
   gelandet(o, weite, S) {
     weite = round(weite * 10) / 10; if (weite < 3) return; const alt = this.weiten[o.id] ?? 0, rekord = weite > alt, { ui, audio, bus, save } = this.ctx, z = weite.toFixed(1).replace('.', ','); if (rekord) { this.weiten[o.id] = weite; this.merke(); this.malen(o); }
     const spruch = weite > 45 ? 'Die Flugsicherung hat angerufen.' : weite > 30 ? 'Das war kein Sprung, das war eine Durchsage.' : weite > 18 ? 'Sauber. Die Stoßdämpfer sehen das anders.' : 'Klein, aber gelandet.'; ui.banner?.({ de: `${z} m` }, { de: rekord && alt ? `Neue Bestweite. Vorher ${alt.toFixed(1).replace('.', ',')} m.` : spruch }, { ms: 2600 }); audio?.play?.(rekord ? 'success' : 'thud', { vol: .5 });
-    const geld = rekord ? round(max(1, (weite - alt) / 2)) : 0; if (geld) save.addMoney(geld, 'schanze'); bus.emit('schanze:weite', { id: o.id, name: o.name, weite, rekord, tempo: S.tempo }); this.melde(o);
+    const geld = rekord ? round(max(1, (weite - alt) * FUND.weite)) : 0; if (geld) save.addMoney(geld, 'schanze'); bus.emit('schanze:weite', { id: o.id, name: o.name, weite, rekord, tempo: S.tempo }); this.melde(o);
   },
 
   // --- Hilfen aus dem Laden ---

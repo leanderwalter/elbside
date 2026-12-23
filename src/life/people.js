@@ -1,7 +1,8 @@
 // Figuren: ctx.people.make(opts) baut eine Person (ein SkinnedMesh, ein Zeichenaufruf), ctx.people.crowd(n) eine instanzierte Menge.
 //
 // make({ seed, outfit, color, height, hat, female, age,   // wie im Bauplan
-//        hair, hairColor, skin, beard, glasses, fat, bag, items, lod })
+//        hair, hairColor, skin, beard, glasses, fat, bag, items, lod, fern })
+//   lod: false = immer die feine Fassung · fern: true = entsteht mit der groben Fassung, die feine wird erst in der Nähe und in Häppchen gebaut (Passanten)
 //   hair: kurz scheitel strubbel tolle locken bob pony lang wellig zopf dutt knoten zoepfe kranz tonsur stoppel · beard: voll lang gabel spitz schnauz stoppel | false
 //   hat: cap muetze stroh hut trachten zylinder schieber helm feuerwehr fahrrad polizei schaffner kapitaen koch pilot doktor barett haube kopftuch gugel eisenhut regen kapuze schleier band hoerer krone party bade | {k, c} | false
 //   items/bag: rucksack ranzen tasche kamera schal tuch umhang kette flasche schwert …
@@ -18,7 +19,7 @@
 import * as THREE from 'three';
 import { NB, B, Rig, Pose, makeBody } from './people-rig.js';
 import { ANIM, ALIAS, idle, gait, gaitOf } from './people-anim.js';
-import { buildPerson } from './people-build.js';
+import { buildPerson, personTeile } from './people-build.js';
 import { makeLook, rng, OUTFITS } from './people-look.js';
 import { Bubble } from './people-bubble.js';
 import { Crowd } from './people-crowd.js';
@@ -47,11 +48,13 @@ class Person {
     this.ent = geometry(key, m.look, body); this.ent.n++; this.scale = m.height / 1.755; this.legs = this.scale; // Kinder haben denselben Bauplan, nur kleiner
     this.object3d = new THREE.Group(); this.object3d.name = 'figur:' + m.outfit; this.object3d.userData.person = this; this.in = new THREE.Group(); this.in.scale.setScalar(this.scale); this.object3d.add(this.in);
     this.bones = new Float32Array(NB * 16); const tex = new THREE.DataTexture(this.bones, TW, 1, THREE.RGBAFormat, THREE.FloatType); tex.needsUpdate = true; this.skeleton = { boneTexture: tex, boneMatrices: this.bones, bones: [], frame: -1, update() {}, computeBoneTexture() { return this; }, calculateInverses() {}, pose() {}, dispose() {} };
-    this.lod = 0; const mesh = this.mesh = new THREE.SkinnedMesh(this.geo(0), S.mat); mesh.bindMode = THREE.DetachedBindMode; mesh.skeleton = this.skeleton; mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .95, 0), 1.45); mesh.boundingBox = new THREE.Box3(new THREE.Vector3(-1, -.3, -1), new THREE.Vector3(1, 2.2, 1)); mesh.raycast = () => {}; mesh.castShadow = mesh.receiveShadow = true; this.in.add(mesh);
+    this.lod = o.fern ? 1 : 0; const mesh = this.mesh = new THREE.SkinnedMesh(this.geo(this.lod), S.mat); mesh.bindMode = THREE.DetachedBindMode; mesh.skeleton = this.skeleton; mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .95, 0), 1.45); mesh.boundingBox = new THREE.Box3(new THREE.Vector3(-1, -.3, -1), new THREE.Vector3(1, 2.2, 1)); mesh.raycast = () => {}; mesh.castShadow = mesh.receiveShadow = true; this.in.add(mesh);
     this.hands = { right: new THREE.Group(), left: new THREE.Group(), both: new THREE.Group() }; this.in.add(this.hands.right, this.hands.left, this.hands.both); this.held = { right: null, left: null, both: null };
     this.v = this.vAlt = 0; this.auto = null; this.ph = this.sd; this.t = this.r() * 20; this.now = this.t; this.cur = null; this.back = this.base = null; this.pose = new Pose(); this.from = new Pose(); this.fade = 1; this.fadeDur = .2; this.fadeLow = true; this.ctl = {}; this.since = 9; this.look = m.look; this.target = null; this.yaw = this.pitch = this.gx = this.gy = this.lw = 0; this.nextBlink = 1 + this.r() * 4; this.blink = 0; this.nextGlance = 1; this.gl = { y: 0, p: 0, gx: 0, gy: 0 }; this.talkT = 0; this.mood = null; this.dyn = { x: 0, z: 0, vx: 0, vz: 0, cx: 0, cz: 0 }; this.lastH = null; this.bank = 0; this.lastV = 0; this.acc = 0; this.skip = 0; this.since2 = 0; this.fern = false; this.fresh = true; this.eval(0);
   }
   geo(l) { return this.ent.g[l] ??= buildPerson(this.ent.look, this.ent.body, l); }
+  /** Fassung l, falls fertig; sonst bestellen (S.frame baut sie in Häppchen) und so lange bei der jetzigen bleiben */
+  geoBald(l) { const e = this.ent; if (!e.g[l] && !e.will) { e.will = true; S.bau.push({ e, l, it: personTeile(e.look, e.body, l) }); } return e.g[l]; }
   /** Bewegung starten, siehe Kopf der Datei */
   play(name, o = {}) {
     name = ALIAS[name ?? 'idle'] ?? name ?? 'idle'; let d = ANIM[name]; if (!d) { if (!warned.has(name)) { warned.add(name); console.warn('[figur] unbekannte Bewegung:', name); } d = ANIM.idle; name = 'idle'; }
@@ -81,7 +84,7 @@ class Person {
     if (abs(v) > .02) { this.ph += gaitOf(v, this.style).f * dt; this.ph -= Math.floor(this.ph); } if (this.fade < 1) this.fade = min(1, this.fade + dt / this.fadeDur);
     if (this.talkT > 0) this.talkT -= dt; const vh = S.vh; if (this.bubble && !this.bubble.update(dt || .0001, cam, vh, this.scale * (this.worldScale ?? 1))) { this.bubble.free(); this.bubble = null; }
     if (!o.visible) return; if (this.since2-- <= 0) { this.since2 = 30; let r = o; while (r.parent) r = r.parent; this.fern = r !== S.ctx.scene; } const dx = e[12] - cam.position.x, dy = e[13] + 1 - cam.position.y, dz = e[14] - cam.position.z, z = Math.tan(cam.fov * PI / 360) * 1.732, d = Math.sqrt(dx * dx + dy * dy + dz * dz) * z;
-    const nah = this.opt.lod === false || this.fern; if (nah) { if (this.lod) { this.lod = 0; this.mesh.geometry = this.geo(0); } } else { const L = this.lod, lim = [11, 17, 30][S.ctx.quality] ?? 17, n = d > lim * (L ? .92 : 1.08) ? 1 : 0; if (n !== L) { this.lod = n; this.mesh.geometry = this.geo(n); } this.mesh.castShadow = d < 75; }
+    const nah = this.opt.lod === false || this.fern; if (nah) { if (this.lod) { this.lod = 0; this.mesh.geometry = this.geo(0); } } else { const L = this.lod, lim = [11, 17, 30][S.ctx.quality] ?? 17, n = d > lim * (L ? .92 : 1.08) ? 1 : 0; if (n !== L) { const g = this.geoBald(n); if (g) { this.lod = n; this.mesh.geometry = g; } } this.mesh.castShadow = d < 75; }
     this.acc += dt; if (!this.fresh && !nah) { const f = S.fwd, back = dx * f.x + dy * f.y + dz * f.z; if (back < -3 && d > 9 && this.skip++ < 20 || d > 45 && ++this.skip % (d > 100 ? 4 : 2)) return; } this.skip = 0; const q = this.acc; this.acc = 0; this.fresh = false; this.eval(min(.1, q));
   }
   eval(dt) {
@@ -112,12 +115,14 @@ class Person {
 
 export default {
   id: 'people', material, OUTFITS, ANIMS: Object.keys(ANIM), SEAT: Object.fromEntries(Object.entries(ANIM).filter(([, a]) => a.seat).map(([k, a]) => [k, a.seat])), SWIM: 1.32, all: new Set(),
-  init(ctx) { this.ctx = ctx; S = this; this.mat = material(); this.fwd = new THREE.Vector3(0, 0, -1); this.vh = innerHeight; this.crowds = new Set(); },
+  init(ctx) { this.ctx = ctx; S = this; this.mat = material(); this.fwd = new THREE.Vector3(0, 0, -1); this.vh = innerHeight; this.crowds = new Set(); this.bau = []; },
   /** Person bauen, siehe Kopf der Datei */
   make(o) { const p = new Person(o); this.all.add(p); return p; },
+  /** bestellte Fassungen bauen, rund 1 ms je Bild */
+  _bauen(ms = 1) { const t = performance.now(); while (this.bau.length) { const j = this.bau[0]; let r = { done: true }; if (j.e.n > 0 && !j.e.g[j.l]) { r = j.it.next(); if (r.done) j.e.g[j.l] = r.value; } if (r.done) { j.e.will = false; this.bau.shift(); } if (performance.now() - t > ms) return; } },
   /** Menge aus n Figuren in wenigen Zeichenaufrufen: { object3d, count, set(i, {x,y,z,heading,anim,seed,scale}), excite(0..1), dispose() } */
   crowd(n, o) { const c = new Crowd(this, n, o); this.crowds.add(c); return c; },
   update(dt) { for (const c of this.crowds) c.update(dt); },
-  frame() { this.ctx.camera.getWorldDirection(this.fwd); this.vh = this.ctx.canvas.clientHeight || innerHeight; Bubble.hell = this.ctx.render && this.ctx.quality > 0 ? 2.3 / (this.ctx.renderer.toneMappingExposure || 1) : 1; },
+  frame() { this._bauen(); this.ctx.camera.getWorldDirection(this.fwd); this.vh = this.ctx.canvas.clientHeight || innerHeight; Bubble.hell = this.ctx.render && this.ctx.quality > 0 ? 2.3 / (this.ctx.renderer.toneMappingExposure || 1) : 1; },
 };
 export { Person };

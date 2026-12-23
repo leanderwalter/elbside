@@ -14,8 +14,8 @@ const federn = (a, zug) => zug ? 0 : clamp(Math.min((a - .05) / .16, (1.02 - a) 
 
 export default {
   id: 'rudern', cat: 'elbe', name: { de: 'Achter mit Gebrüll' },
-  desc: { de: 'Die große Regatta vorm Ruderclub. Du gibst als Schlagmann den Takt vor, sieben Leute machen dir alles nach, und Steuerfrau Fritzi ist 14 und lauter als der Güterzug.' },
-  how: [{ keys: 'Leertaste', de: 'halten = durchziehen, am Ende loslassen (geht auch mit der Maus)' }, { keys: 'A / D', de: 'steuern: Stromstrich und Heckwellen suchen' }, { keys: 'W / S', de: 'Schlagzahl rauf und runter (kostet Puste)' }, { keys: 'Shift', de: 'Zehn harte Schläge, wenn der Schwung stimmt' }],
+  desc: { de: 'Die große Regatta vorm Ruderclub. Du sitzt am Schlag: Du gibst den Takt vor, sieben Leute machen dir alles nach. Steuerfrau Fritzi ist 14 und lauter als der Güterzug.' },
+  how: [{ keys: 'Leertaste', de: 'Halten und durchziehen, am Ende loslassen (geht auch mit der Maus)' }, { keys: 'A / D', de: 'Steuern: Stromstrich und Heckwellen suchen' }, { keys: 'W / S', de: 'Schlagzahl rauf und runter (kostet Puste)' }, { keys: 'Shift', de: 'Zehn harte Schläge, wenn der Schwung stimmt' }],
   place: { x: 1652, z: 341, heading: 2.7 }, radius: 3, hour: 17.2, weather: 'clear', countdown: false,
   score: { unit: 's', better: 'low', medals: [108, 94, 87.5] },
 

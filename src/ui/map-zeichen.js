@@ -6,7 +6,7 @@ export const MEDAILLE = ['', '#b0703f', '#aeb4b3', '#d9a441'];
 /** Aussehen je Art: Fläche, Ring, Zeichenfarbe, Größe (CSS-px bei 1280×720) */
 export const ARTEN = {
   wahr: { f: P, r: T, c: T, g: 38 }, spiel: { f: R, r: P, c: P, g: 30 }, laden: { f: G, r: M, c: P, g: 25 }, leih: { f: M, r: T, c: T, g: 25 }, halt: { f: '#1d5b45', r: M, c: M, g: 21, icon: 'H' },
-  fund: { f: P, r: R, c: R, g: 21, icon: 'feder' }, auftrag: { f: M, r: T, c: T, g: 28, icon: 'aufgaben' }, notiz: { f: P, r: T, c: T, g: 19, icon: 'feder' }, ziel: { f: R, r: P, c: P, g: 34, icon: 'ziel' }, haus: { f: P, r: '#6d5230', c: '#6d5230', g: 16, icon: 'laden' }, auto: { f: P, r: G, c: G, g: 25, icon: 'auto' }, hinweis: { f: G, r: P, c: P, g: 24, icon: 'ziel' },
+  fund: { f: P, r: R, c: R, g: 21, icon: 'feder' }, ritt: { f: '#2f5d7c', r: P, c: P, g: 24, icon: 'moped' }, auftrag: { f: M, r: T, c: T, g: 28, icon: 'aufgaben' }, notiz: { f: P, r: T, c: T, g: 19, icon: 'feder' }, ziel: { f: R, r: P, c: P, g: 34, icon: 'ziel' }, haus: { f: P, r: '#6d5230', c: '#6d5230', g: 16, icon: 'laden' }, auto: { f: P, r: G, c: G, g: 25, icon: 'auto' }, hinweis: { f: G, r: P, c: P, g: 24, icon: 'ziel' },
 };
 const mittel = (n, c, k) => n === 'H' ? `<path d="M10 7h4v7h4V7h4v18h-4v-7h-4v7h-4z" fill="${c}"/>` : `<g fill="${c}" color="${c}"><style>.r{fill:none;stroke:${k};stroke-linecap:round;stroke-linejoin:round}.l{fill:none;stroke:${c};stroke-linecap:round;stroke-linejoin:round}.k{fill:${k}}</style>${ICONS[iconName(n) ?? 'ziel'] ?? ICONS.ziel}</g>`;
 /** Marke als SVG. o: {art, icon, bild (Holzschnitt), medal 0..3, blass, form} */

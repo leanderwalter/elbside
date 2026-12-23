@@ -1,7 +1,7 @@
 // Bewegung: Haltung (gedämpfte Zielwerte), Gangarten mit Beinen, die am Boden bleiben (Zwei-Knochen-IK), Flügelschlag; dazu Material (Skinning aus einer Textur) und Sammelzeichner je Art.
 import * as THREE from 'three';
 import { art as holArt, fell } from './animals-arten.js';
-import { rgb } from './animals-bau.js';
+import { rgb, stufen } from './animals-bau.js';
 
 export const BREITE = 50, ZAHLEN = BREITE * 4; // 16 Knochen x 3 Texel + 2 Texel Fellfarbe
 const { sin, cos, PI, abs, min, max, hypot, atan2, acos, exp, floor, random } = Math, TAU = PI * 2, klemm = (v, a, b) => v < a ? a : v > b ? b : v, glatt = (a, b, x) => { const t = klemm((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -165,13 +165,14 @@ function stoff(zeilen) {
 const E = new THREE.Euler(0, 0, 0, 'YXZ'), QU = new THREE.Quaternion(), PO = new THREE.Vector3(), SK = new THREE.Vector3(), MA = new THREE.Matrix4();
 /** Sammelzeichner: alle Tiere einer Art in einem Aufruf */
 export class Herde {
-  constructor(id, platz, scene) { const a = mass(holArt(id)); Object.assign(this, stoff(platz)); this.platz = platz; this.n = 0; const m = this.mesh = new THREE.InstancedMesh(a.geo, this.mat, platz); m.name = 'tiere:' + id; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.customDepthMaterial = this.tiefe; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.visible = false; scene.add(m); }
-  start() { this.n = 0; }
-  dazu(t) { if (this.n >= this.platz) return; this.daten.set(t.out, this.n * ZAHLEN); E.set(t.pitch, t.heading, t.roll); this.mesh.setMatrixAt(this.n++, MA.compose(PO.set(t.x, t.y, t.zz), QU.setFromEuler(E), SK.setScalar(t.s))); }
-  ende() { const m = this.mesh; m.count = this.n; m.visible = this.n > 0; if (this.n) { m.instanceMatrix.needsUpdate = true; this.t.needsUpdate = true; } }
+  constructor(id, platz, scene) { const a = mass(holArt(id)); Object.assign(this, stoff(platz)); this.platz = platz; this.n = 0; const m = this.mesh = new THREE.InstancedMesh(a.geo, this.mat, platz); m.name = 'tiere:' + id; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.customDepthMaterial = this.tiefe; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.visible = false; stufen(m); this.fern = 14 + 30 * a.mass.r; scene.add(m); }
+  start() { this.n = 0; this.nah = 1e9; }
+  /** d = Entfernung zur Kamera: ist kein Tier der Art näher als „fern“, nimmt die ganze Herde die grobe Stufe */
+  dazu(t, d = 0) { if (this.n >= this.platz) return; if (d < this.nah) this.nah = d; this.daten.set(t.out, this.n * ZAHLEN); E.set(t.pitch, t.heading, t.roll); this.mesh.setMatrixAt(this.n++, MA.compose(PO.set(t.x, t.y, t.zz), QU.setFromEuler(E), SK.setScalar(t.s))); }
+  ende() { const m = this.mesh; m.count = this.n; m.visible = this.n > 0; m.userData.grob = this.nah > this.fern; if (this.n) { m.instanceMatrix.needsUpdate = true; this.t.needsUpdate = true; } }
 }
-/** einzelnes Netz für ein Tier (Geschichte, Minispiele). aktuell() überträgt die Haltung. */
-export function einzel(t) { const s = stoff(1), m = new THREE.Mesh(t.art.geo, s.mat); m.customDepthMaterial = s.tiefe; m.castShadow = m.receiveShadow = true; m.scale.setScalar(t.s); const akt = () => { s.daten.set(t.out); s.t.needsUpdate = true; m.scale.setScalar(t.s); }; akt(); return { mesh: m, aktuell: akt, weg() { m.removeFromParent(); s.t.dispose(); s.mat.dispose(); s.tiefe.dispose(); } }; }
+/** einzelnes Netz für ein Tier (Geschichte, Minispiele). aktuell() überträgt die Haltung; mesh.userData.grob = true nimmt die grobe Stufe. */
+export function einzel(t) { const s = stoff(1), m = stufen(new THREE.Mesh(t.art.geo, s.mat)); m.customDepthMaterial = s.tiefe; m.castShadow = m.receiveShadow = true; m.scale.setScalar(t.s); const akt = () => { s.daten.set(t.out); s.t.needsUpdate = true; m.scale.setScalar(t.s); }; akt(); return { mesh: m, aktuell: akt, weg() { m.removeFromParent(); s.t.dispose(); s.mat.dispose(); s.tiefe.dispose(); } }; }
 /** weicher Fleck unter kleinen Tieren am Boden: die Schattenkarte ist für Tauben zu grob, ohne Fleck schweben sie. Ein Aufruf für alle. */
 export class Flecken {
   constructor(platz, scene) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 2, 32, 32, 31); r.addColorStop(0, 'rgba(0,0,0,1)'); r.addColorStop(.45, 'rgba(0,0,0,.55)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); this.platz = platz; this.n = 0; this.mat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: '#0c0a08', transparent: true, depthWrite: false, opacity: .5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); const m = this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2), this.mat, platz); m.name = 'tiere:flecken'; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.renderOrder = 1; m.count = 0; m.visible = false; scene.add(m); }
