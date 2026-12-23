@@ -1,5 +1,6 @@
 // Weltwissen ohne Grafik: Höhen, Boden, Wasser, Kollision, Straßennetz, Orte. Alle anderen Systeme fragen hier.
 import { X0, X1, Z0, Z1, TILE, NTX, NTZ, tileOf } from '../core/geo.js';
+import { waterAt } from '../player/water.js';
 const W = 2561, H = 1921, STEP = 4, CELL = 16, GW = 5120, GH = 3840;
 export const SURFACES = ['grass', 'field', 'forest', 'garden', 'gravel', 'sand', 'paving', 'asphalt', 'water', 'pitch', 'park', 'cobble', 'ballast', 'meadow'];
 const url = (p) => new URL('data/' + p, document.baseURI).href;
@@ -38,7 +39,7 @@ export default {
   /** Belag: Name aus SURFACES, Straßen gehen vor */
   surface(x, z) { const r = this.roads.nearest(x, z, 12); if (r && r.dist < r.edge.w / 2 + .2) return ['asphalt', 'cobble', 'paving', 'gravel'][r.edge.s ?? 0]; return SURFACES[this.classAt(x, z)] ?? 'grass'; },
   /** Wasserspiegel (y) an der Stelle oder null */
-  waterLevel(x, z) { for (const b of this.wgrid.get(key(Math.floor(x / 64), Math.floor(z / 64))) ?? []) if (x >= b.bb[0] && x <= b.bb[2] && z >= b.bb[1] && z <= b.bb[3] && pip(b.o, x, z) && !b.h?.some((h) => pip(h, x, z))) return b.y; return null; },
+  waterLevel(x, z) { return waterAt(this, x, z); },
   waterDepth(x, z) { const l = this.waterLevel(x, z); return l == null ? 0 : Math.max(0, l - this.height(x, z)); },
 
   // --- Kollision ---

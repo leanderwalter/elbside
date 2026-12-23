@@ -67,7 +67,7 @@ export function schlossturm(k, B) {
     k.platte([-.24, 0, .24, 0, .24, .3, 0, .5, -.24, .3], .22, cx, 0, zG - .27, SAND, { loecher: [spitzbogen(.13, .27, 0, .001)] }).platte([-.29, .27, .29, .27, 0, .53], .28, cx, .015, zG - .27, DACH).kiste(.24, .2, .02, cx, 0, zG - .2, '#15181b', { roh: true });
   }
   for (const s of [-1, 1]) B.wand({ x0: cx + s * .2, z0: zG - .2, x1: cx + s * .2, z1: zG - .34, a0: -.2, b0: .4, t: .05 });
-  k.hoch.push({ x: cx, z: cz, r: .62, h: 3.6 }, { x: cx, z: cz, r: 1.12, h: .95 }, { x: gx + tx * .13, z: gz + tz * .13, hx: .32, hz: .25, u: yE + .1, h: yE + .8 });
+  k.hoch.push({ x: cx, z: cz, r: .62, h: 3.6 }, { x: cx, z: cz, r: 1.12, h: .95 }, { x: cx + .52, z: cz + .66, hx: .53, hz: .39, u: .4, h: .95 }, { x: gx + tx * .13, z: gz + tz * .13, hx: .32, hz: .25, u: yE + .1, h: yE + .8 });
   return { name: 'Turmaufstieg', par: 3, tipp: 'Mit Schwung die Rampe hoch, oben fällt der Ball durch den Turm. Links geht es gemütlich außen herum.', blick: [-.8, 1.1, -3.7] };
 }
 

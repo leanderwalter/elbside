@@ -597,6 +597,7 @@ function klaenge(audio) {
 export default function register(ctx, vehicles) {
   for (const [t, def] of Object.entries(TYPEN)) {
     def.seat = [0, 0, def.sz ?? 0]; def.create = (c, o = {}) => new Zweirad(c ?? ctx, t, def, o); def.model = (c, o = {}) => { const f = o.color ?? def.farben[0], m = new THREE.Mesh(geo(t, o.far ? 1 : 0), Array.isArray(f) ? lack(...f) : lack(f)); m.castShadow = m.receiveShadow = true; m.rotation.z = def.stand; return m; }; vehicles.register(t, def);
+    if (t === 'moped') vehicles.register('spatzl', { ...def }); // 'moped' gehört im Spiel der Schwalbe
   }
   klaenge(ctx.audio); const D = Dienst.von(ctx); ctx.zweiraeder = { dienst: D, platz: (p) => D.platz(p), Zweirad, Gefaehrt, TYPEN }; ctx.bus.once('ready', () => plaetze(ctx, D).catch((e) => console.warn('[zweirad] Plätze', e)));
 }
@@ -606,7 +607,7 @@ const abs4 = (w, x, z) => { const y = w.height(x, z); let m = 0; for (const [a, 
 async function gleisraster(rail) { const m = new Set(); let k_ = 0; for (const l of rail?.lines ?? []) { if (++k_ % 20 === 0) await new Promise((f) => setTimeout(f, 0)); const p = l.p; for (let i = 3; i < p.length; i += 3) { const n = Math.ceil(Math.hypot(p[i] - p[i - 3], p[i + 2] - p[i - 1]) / 2); for (let k = 0; k <= n; k++) { const x = misch(p[i - 3], p[i], k / n), z = misch(p[i - 1], p[i + 2], k / n); for (const [a, b] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]]) m.add(Math.floor((x + a) / 4) * 65536 + Math.floor((z + b) / 4)); } } } return m; }
 /** Was in der Stadt herumsteht: Räder an Bahnhöfen, Schulen, Läden, E-Scooter rund um Altstadt und Hauptbahnhof, dazu ein paar Lastenräder, Mopeds und Motorräder */
 async function plaetze(ctx, D) {
-  const F = 'fahrrad', E = 'escooter', L = 'lastenrad', M_ = 'moped', K = 'motorrad', r = (x, z, ...typen) => D.reihe({ x, z, typen }); D.gleise = await gleisraster(ctx.world.rail);
+  const F = 'fahrrad', E = 'escooter', L = 'lastenrad', M_ = 'spatzl', K = 'motorrad', r = (x, z, ...typen) => D.reihe({ x, z, typen }); D.gleise = await gleisraster(ctx.world.rail);
   r(1238, -146, F, F, F, F, F); r(1255, -228, F, F, E, E); r(1212, -96, E, E, E); r(1396, -126, K, M_); // Hauptbahnhof, Busbahnhof, P+R
   r(-190, 268, F, F, F, E); r(-575, 2606, F, F, F); r(-3222, -596, F, F, F); r(3462, -556, F, F); // Haltepunkte
   r(28, -26, F, F, L); r(-14, 24, E, E); r(-352, 22, E, E, F); r(-385, -36, F, F, E); r(212, 88, F, F, F); r(318, 104, F, F, F, F); r(478, 122, F, F, E); r(232, -84, F, L); r(-76, 178, F, E); r(36, -206, F, F, L, E, E); // Altstadt

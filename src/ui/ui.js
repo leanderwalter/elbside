@@ -66,9 +66,9 @@ export default {
 
   // --- Meldungen ---
   toast(text, { icon: ic = 'info', ms } = {}) {
-    text = t(text); if (!text) return; const B = this.e.toasts, alt = [...B.children].find((c) => c.dataset.t === text && !c.classList.contains('raus')); ms ??= 2600 + text.length * 38;
+    text = t(text); if (!text) return; const weg = (x) => { x.classList.add('raus'); setTimeout(() => x.remove(), 260); }, B = this.e.toasts, alt = [...B.children].find((c) => c.dataset.t === text && !c.classList.contains('raus')); ms ??= 2600 + text.length * 38;
     if (alt) { alt.n = (alt.n ?? 1) + 1; let m = alt.querySelector('.mal'); if (!m) { m = el('<span class="mal"></span>'); alt.append(m); } m.textContent = '×' + alt.n; clearTimeout(alt.z); alt.z = setTimeout(() => weg(alt), ms); return; }
-    const d = el(`<div class="els-toast platte">${icon(ic)}<span>${esc(text)}</span></div>`), weg = (x) => { x.classList.add('raus'); setTimeout(() => x.remove(), 260); }; d.dataset.t = text; B.append(d); while (B.children.length > 4) B.firstElementChild.remove(); d.z = setTimeout(() => weg(d), ms); this.sound('pop', .3);
+    const d = el(`<div class="els-toast platte">${icon(ic)}<span>${esc(text)}</span></div>`); d.dataset.t = text; B.append(d); while (B.children.length > 4) B.firstElementChild.remove(); d.z = setTimeout(() => weg(d), ms); this.sound('pop', .3);
   },
   banner(titel, unter = '', { big = false, ms = 2600, art = '' } = {}) {
     const b = this.e.banner; clearTimeout(b.z); titel = t(titel); unter = t(unter); b.className = 'els-banner' + (big ? ' gross' : '') + (art ? ' ' + art : '');

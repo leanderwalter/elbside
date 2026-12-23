@@ -24,7 +24,7 @@ export default {
   desc: { de: 'Sechzehn Kilometer, dreißig Tore, ein Doppeldecker von 1934. Der Motor bekommt Lachgas aus dem Stickstoffwerk. Der Pilot auch, wenn er nicht aufpasst.' },
   how: [{ keys: 'A D', de: 'Kurven' }, { keys: 'Leertaste', de: 'Hoch' }, { keys: 'Shift', de: 'Runter' }, { keys: 'Q E', de: 'Hochkant durch rote Tore' }, { keys: 'W', de: 'Lachgas!' }, { keys: 'S', de: 'Bremsen' }, { keys: '↑ ↓', de: 'Auch hoch und runter' }, { keys: 'C', de: 'Kamera' }],
   place: { x: -8, z: 676, heading: 1.1 }, radius: 3.5, hour: 16.4, weather: 'clear', countdown: true,
-  score: { unit: 's', better: 'low', medals: [118, 94, 78], fmt: (v) => zeit(v) },
+  score: { unit: 's', better: 'low', medals: [118, 92, 75], fmt: (v) => zeit(v) },
 
   async load(g) {
     const { ctx, world: w } = g, s = g.s, B = s.B = strecke(); s.phase = 'intro'; s.t = 0; s.konto = 0; s.i = 0; s.kette = 0; s.zt = 0; s.rot = 0; s.fehlt = 0; s.platt = 0; s.perf = 0; s.sagT = 0; s.letzte = 0; s.sicht = 0; s.rec = []; s.splits = []; s.aus = false; s.weit = 0; s.stumm = {}; s.dt = 0;

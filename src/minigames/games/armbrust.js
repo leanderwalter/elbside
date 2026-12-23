@@ -165,7 +165,7 @@ class Schuetzenfest {
 
   schuss() {
     const t = this.ballistik(), m = M.bolzenNetz(this.k), b = { mesh: m, p: B.clone(), v: A.clone().sub(B).divideScalar(t), fliegt: true, t: 0, spur: this.spuren[this.spurI = (this.spurI + 1) % 3], runde: this.runde }; b.v.y += .5 * G * t; m.position.copy(b.p); this.feld.add(m); this.bolzen.push(b); b.spur.aktiv = false; b.spur.start(); b.spur.punkt(b.p.x, b.p.y, b.p.z);
-    this.rest--; this.schuesse++; this.laden = 0; this.waffe.spannT = 0; this.waffe.zitter = 1; this.ruckV += 7; this.luft = Math.max(.02, this.luft - .06); this.g.sound('ab-schuss'); this.ctx.cam.shake?.(.1); this.bolzenAnzeige(); this.a.hilfe.style.opacity = 0;
+    this.rest--; this.schuesse++; this.laden = 0; this.waffe.spannT = 0; this.waffe.zitter = 1; this.ruckV += 7; this.luft = Math.max(.02, this.luft - .06); this.g.sound('ab-schuss', { vol: .72 }); this.ctx.cam.shake?.(.1); this.bolzenAnzeige(); this.a.hilfe.style.opacity = 0;
     this.g.input.gamepad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: 90, strongMagnitude: .6, weakMagnitude: .3 }).catch?.(() => {});
   }
 

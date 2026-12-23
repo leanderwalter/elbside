@@ -23,7 +23,7 @@ function giebel(b, F) {
 }
 
 export default {
-  id: 'melanchthonhaus', x: 510.6, z: 187, radius: 16,
+  id: 'melanchthonhaus', x: 510.6, z: 187, radius: 16, spots: { front: { x: 512.6, z: 168, heading: Math.PI, y: 7.9 }, tor: { x: 508.7, z: 174.2, heading: 2.9, y: 8.06 }, garten: { x: 501.5, z: 201, heading: -.535, y: 8.2 } },
   build(ctx) {
     const b = new Bau(ctx, 'melanchthonhaus'), N = fl(NO, NW), W = fl(NW, SW), S = fl(SW, SO), O = fl(SO, NO); b.flut = .5;
     const fe = (u, y, w = 1.12, h = 1.75, o = {}) => ({ u, y, w, h, g: .2, p: .035, t: .3, gf: STEIN, sf: SPROSSE, sp: 2, re: 2, kreuz: .5, glas: '#2f4038', licht: .45, ...o });

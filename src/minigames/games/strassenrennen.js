@@ -22,7 +22,7 @@ export default {
   id: 'strassenrennen', cat: 'strasse', name: { de: 'Großer Preis vom Wall' },
   desc: { de: 'Zwei Runden um die Altstadt gegen Tetzlaff, eine Lieferfahrerin und einen Rentner, der um vier zum Kaffee muss. Die Straße ist gesperrt, das Tempolimit auch.' },
   how: [{ keys: 'W / S', de: 'Gas und Bremse' }, { keys: 'A / D', de: 'Lenken' }, { keys: 'Leertaste', de: 'In der Kurve halten: Drift. Loslassen: Schub' }, { keys: 'Shift', de: 'Schubleiste zünden. Füllt sich durch Windschatten, Drift und knappes Vorbeifahren' }, { keys: 'F', de: 'Zurück auf die Straße' }, { keys: 'C / Q / H', de: 'Kamera, Rückblick, Hupe' }],
-  place: { x: -292.8, z: 204, heading: 2.8 }, radius: 3.2,
+  place: { x: -326.2, z: 196.2, heading: 2.81 }, radius: 3.2,
   score: { unit: 's', better: 'low', medals: [174, 157, 147], fmt: zeit },
   hour: 17.6, weather: 'clear', countdown: false,
 
@@ -156,12 +156,13 @@ function martin(g, dt) {
 const fx = (g) => g.ctx.vehicles?.fx;
 function effekte(g, dt, F) {
   const s = g.s, R = s.R, p = R.p, c = Math.cos(p.h), n = Math.sin(p.h); s.blitz = Math.max(0, (s.blitz ?? 0) - dt); if (!F?.puff) return;
-  for (let k = 0; k < 6; k++) { const w = R.alle[k], b = s.bilder[k], v = Math.abs(w.v), nah = w.ich || Math.hypot(w.x - p.x, w.z - p.z) < 60; if (!nah) { b.spurweg(F); continue; } const quer = w.ich ? w.drift ? 1 : clamp(Math.abs(w.quer ?? 0) / 3 - .35, 0, 1) + (w.brems > .5 && v > 14 ? .4 : 0) + (w.fest > 0 ? 1 : 0) : w.dreh ? 1 : clamp(Math.abs(w.beta) * 4 - .75, 0, 1) + (w.brems && v > 25 ? .3 : 0) + (R.t < 1.3 && w.wach <= 0 ? .5 : 0), rad = b.reifen(w);
+  for (let k = 0; k < 6; k++) { const w = R.alle[k], b = s.bilder[k], v = Math.abs(w.v), nah = w.ich || Math.hypot(w.x - p.x, w.z - p.z) < 60; if (!nah) { b.spurweg(F); b.flamme(0); continue; } const quer = w.ich ? w.drift ? 1 : clamp(Math.abs(w.quer ?? 0) / 3 - .35, 0, 1) + (w.brems > .5 && v > 14 ? .4 : 0) + (w.fest > 0 ? 1 : 0) : w.dreh ? 1 : clamp(Math.abs(w.beta) * 4 - .75, 0, 1) + (w.brems && v > 25 ? .3 : 0) + (R.t < 1.3 && w.wach <= 0 ? .5 : 0), rad = b.reifen(w);
     rad.forEach((q, j) => { if (quer > .12 && v > 3 || w.ich && w.fest > 0) { F.skid?.(b.spur[j], q.x, q.y, q.z, clamp(quer, .25, 1), .19, false); if (Math.random() < dt * 34 * quer) F.smoke?.(q.x, q.y + .12, q.z, w.vx, w.vz, .45 + quer * .5, w.f?.id === 'herbert' ? '#c3cbd6' : undefined); } else F.skid?.(b.spur[j], 0, 0, 0, 0); });
     // eigener Drift: Funken in der Farbe der Ladestufe
     if (w.ich && w.drift) { const col = STUFE[w.stufe]; for (const q of rad) for (let i = 0; i < 2; i++) if (Math.random() < dt * (18 + w.stufe * 26)) F.puff({ x: q.x + rnd(.15, -.15), y: q.y + .06, z: q.z + rnd(.15, -.15), vx: w.vx * .55 + rnd(3, -3), vy: rnd(3.6, .8), vz: w.vz * .55 + rnd(3, -3), life: rnd(.42, .16), s0: .06 + w.stufe * .025, s1: .015, color: col, a: 1, g: 9, drag: .8, add: true, glow: 4 + w.stufe }); if (s.blitz > 0) for (const q of rad) F.puff({ x: q.x, y: q.y + .2, z: q.z, vx: w.vx * .9, vy: .5, vz: w.vz * .9, life: .16, s0: .5, s1: 1.3, color: col, a: .7, drag: .2, add: true, glow: 2 }); }
     // Schub: Flammen aus dem Auspuff
-    const feuer = w.ich ? w.kick > 0 || w.brennt : w.schub > 0; if (feuer) { const sh = Math.sin(w.h), ch = Math.cos(w.h), l = b.dims.l / 2, N = Math.min(5, Math.round(dt * 110 + Math.random() * .6)); for (const sd of [-.5, .5]) for (let i = 0; i < N; i++) { const q = l + Math.random() * dt * (5 + v * .25); F.puff({ x: w.x + sh * q + ch * sd, y: b.y + .33, z: w.z + ch * q - sh * sd, vx: w.vx * .75 + sh * 5 + rnd(.5, -.5), vy: rnd(.5, -.2), vz: w.vz * .75 + ch * 5 + rnd(.5, -.5), life: rnd(.17, .07), s0: rnd(.3, .2), s1: .03, color: !w.ich ? '#ffd45a' : w.brennt ? '#5ec8ff' : i % 2 ? '#ff7a2a' : '#ffc04a', a: .85, drag: .3, add: true, glow: 3.2 }); } }
+    const feuer = w.ich ? w.kick > 0 || w.brennt : w.schub > 0; b.flamme(feuer ? w.ich ? w.brennt ? 2 : 1 : 3 : 0, dt);
+    if (feuer && Math.random() < dt * 46) { const sh = Math.sin(w.h), ch = Math.cos(w.h), l = b.dims.l / 2 + .5, sd = Math.random() < .5 ? -.5 : .5; F.puff({ x: w.x + sh * l + ch * sd, y: b.y + .33, z: w.z + ch * l - sh * sd, vx: w.vx * .6 + rnd(1.5, -1.5), vy: rnd(2, .2), vz: w.vz * .6 + rnd(1.5, -1.5), life: rnd(.4, .15), s0: .06, s1: .02, color: w.ich && w.brennt ? '#9fe0ff' : '#ffc04a', a: 1, g: 5, drag: .6, add: true, glow: 4 }); }
     if (w.ich && w.streif > 0 && v > 6) { const sg = Math.sign(w.d), x = w.x + Math.cos(w.h) * sg * .95, z = w.z - Math.sin(w.h) * sg * .95; if (Math.random() < dt * 55) F.sparks?.(x + rnd(1.4, -1.4) * n, b.y + rnd(.7, .3), z + rnd(1.4, -1.4) * c, 0, 0, 2, 4); }
     if (Math.abs(w.d) > s.S.bahn[w.i] + 1.1 && v > 12 && Math.random() < dt * v * .5) { const q = rad[w.d > 0 ? 1 : 0]; F.dust?.(q.x, q.y + .1, q.z, w.vx, w.vz, .7); } }
   if (s.ablass) { const a = s.ablass; a.t -= dt; if (a.t <= 0) s.ablass = null; else if (Math.random() < dt * 40) { const b = s.bilder[0]; F.puff({ x: a.c.x + rnd(.8, -.8), y: b.y + rnd(1.2, .5), z: a.c.z + rnd(.8, -.8), vx: a.c.vx * .4 + rnd(2, -2), vy: rnd(4, 2), vz: a.c.vz * .4 + rnd(2, -2), life: 1.2, s0: .13, s1: .13, color: '#ffcf4a', a: 1, g: 8, drag: .5, add: true, glow: 1.6 }); } }
@@ -204,7 +205,13 @@ class Wagenbild {
     if (v?.object3d) { this.dims = { ...this.dims, ...v.dims }; v.kinematic = true; v.enterable = v.exitable = false; v.solid = false; v.canSleep = false; const kin = v.kin; if (typeof kin === 'function') { v.kin = () => {}; this.kin = kin.bind(v); } this.o = v.object3d; }
     else { this.v = null; this.o = notwagen(g, farbe, typ); g.add(this.o); }
   }
-  weg() { const { g, v } = this; if (v) g.ctx.vehicles.remove(v); else { this.o.removeFromParent(); this.o.traverse((q) => q.geometry?.dispose()); } }
+  /** Auspuffflammen als Körper am Wagen, damit sie auch bei wenig Bildern je Sekunde am Rohr bleiben. art: 0 aus, 1 Drift, 2 Schub, 3 Gegner */
+  flamme(art, dt) {
+    let f = this.fl; if (!art) { if (f) { f.visible = false; this.fk = 0; } return; }
+    const { geo, mat } = flammen(this.g); if (!f) { f = this.fl = new THREE.Mesh(geo, mat[0]); f.renderOrder = 6; f.frustumCulled = false; this.g.add(f); }
+    const c = this.c, w = rnd(1.12, .88); this.fk = Math.min(1, (this.fk ?? 0) + dt * 9); f.visible = true; f.material = mat[art - 1]; f.position.set(c.x, this.y + .32, c.z); f.rotation.set(this.sp, c.h, 0, 'YXZ'); f.translateZ(this.dims.l / 2 - .02); f.scale.set(1, w * (art === 2 ? 1.25 : 1), (art === 2 ? 1.5 : .95) * rnd(1.15, .75) * (.3 + .7 * this.fk));
+  }
+  weg() { const { g, v } = this; this.fl?.removeFromParent(); if (v) g.ctx.vehicles.remove(v); else { this.o.removeFromParent(); this.o.traverse((q) => q.geometry?.dispose()); } }
   setz(dt, hoehe) {
     const c = this.c, s = Math.sin(c.h), k = Math.cos(c.h), a = 1.35, yv = hoehe(c.x - s * a, c.z - k * a), yh = hoehe(c.x + s * a, c.z + k * a), hop = c.ich && c.hop > 0 ? Math.sin(Math.min(1, c.hop) * Math.PI) * .13 : 0, Y = (yv + yh) / 2; this.ys = this.ys == null || dt === 0 || Math.abs(this.ys - Y) > 1 ? Y : lerp(this.ys, Y, 1 - Math.exp(-22 * dt)); this.y = this.ys + hop; this.sp += (Math.atan2(yv - yh, 2 * a) - this.sp) * (dt ? 1 - Math.exp(-14 * dt) : 1); const pitch = this.sp + (c.nick ?? (c.brems ? -.012 : 0)), roll = -(c.wank ?? 0), v = this.v;
     if (v) { v.pos.set(c.x, this.y, c.z); v.heading = c.h; v.pitch = pitch; v.roll = -roll; const q = v.controls; q.steer = c.ich ? c.drift ? c.drift * .8 : c.st : clamp(-(c.beta ?? 0) * 2.5, -1, 1); q.throttle = c.gas ?? 0; q.brake = c.brems ?? 0; q.handbrake = 0; q.horn = false; v.braking = (c.brems ?? 0) > .3; if (this.kin) this.kin(dt); else { v.object3d.position.copy(v.pos); v.object3d.rotation.set(pitch, c.h, -roll, 'YXZ'); } v.vel?.set?.(c.vx, 0, c.vz); v.speed = c.v; for (const w of v.wheels ?? []) w.spin = ((w.spin ?? 0) + c.v / (w.r || .3) * dt) % 6.28319;
@@ -214,6 +221,13 @@ class Wagenbild {
   /** Standpunkte der Hinterräder */
   reifen(c) { const s = Math.sin(c.h), k = Math.cos(c.h), l = this.dims.l * .31, w = this.dims.w * .42; return [-1, 1].map((q) => ({ x: c.x + s * l + k * w * q, y: this.y + .02, z: c.z + k * l - s * w * q })); }
   spurweg(F) { for (const q of this.spur) F.skid?.(q, 0, 0, 0, 0); }
+}
+/** Gemeinsame Form und Farben der Flammen: heller Kern, farbiger Mantel, nach hinten ins Nichts */
+function flammen(g) {
+  if (g.s.flammen) return g.s.flammen; const T = [], kegel = (r, l, c) => { const q = new THREE.LatheGeometry([[.4, 0], [.9, .12], [1, .26], [.72, .5], [.36, .78], [0, 1]].map(([a, b]) => new THREE.Vector2(a * r, b * l)), 9).rotateX(Math.PI / 2), P = q.attributes.position, C = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { const k = Math.max(0, 1 - P.getZ(i) / l) ** 1.3; C[i * 3] = c[0] * k; C[i * 3 + 1] = c[1] * k; C[i * 3 + 2] = c[2] * k; } q.setAttribute('color', new THREE.BufferAttribute(C, 3)); return q; };
+  for (const x of [-.5, .5]) T.push(kegel(.13, 1, [.8, .8, .8]).translate(x, 0, 0), kegel(.065, .6, [1.4, 1.9, 2.2]).translate(x, 0, 0));
+  const geo = mergeGeometries(T), mat = [[2.6, .95, .22], [.5, 1.5, 3], [2.4, 1.6, .4]].map((c) => { const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }); m.color.setRGB(...c); return m; });
+  g.off.push(() => { geo.dispose(); for (const m of mat) m.dispose(); }); return g.s.flammen = { geo, mat };
 }
 function notwagen(g, farbe, typ) {
   const o = new THREE.Group(), sport = typ === 'sportwagen', h = sport ? .95 : 1.2, lack = new THREE.MeshStandardMaterial({ color: farbe, roughness: .3, metalness: .15 }), dunkel = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5 }), rot = new THREE.MeshStandardMaterial({ color: '#8c1410', emissive: '#ff2a10', emissiveIntensity: .3 }), glas = new THREE.MeshStandardMaterial({ color: '#1d2a31', roughness: .12 }); g.off.push(() => { lack.dispose(); dunkel.dispose(); rot.dispose(); glas.dispose(); });

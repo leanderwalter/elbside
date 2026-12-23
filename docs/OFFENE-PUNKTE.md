@@ -1,0 +1,58 @@
+# Offene Punkte an den Nahtstellen
+
+Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen Punkt erledigt, trägt ihn mit einem Satz unter „Erledigt" ein. Wer neue Fehler in fremden Dateien findet, ergänzt sie hier.
+
+## Fahrbahn und Gelände (wichtig, weil die Schwalbe überall durchkommen muss)
+- 13 Hauskollisionen stehen quer auf befahrbaren Straßen, z. B. Scharrenstraße (9, -151) und Lilienthalstraße (582, -1026). Vermutlich Durchfahrten.
+- B2 bei (-1119, 3152): Brückendaten springen um 3,5 bis 6,3 m.
+- Unterführung Pratau bei (-407, 2453): Gelände gezackt, Autos stehen bis 1,7 m über dem Boden.
+- Viele Brückenenden liegen 0,2 bis 2,3 m über dem Gelände. `rampen-modell.js` baut dort 44 graue Rampen ohne Markierung.
+- `trains.js` findet 7 Bahnübergänge, `roads.js` 6. Einer hat wohl keine Schranken.
+- Treppenstufe am Auslauf des Wendel-Sees (2256, 339): rund 1,1 m über der Elbe.
+
+## Bild und Wetter
+- Es regnet und schneit auch in Innenräumen (Schlosskirche, Druckerstube), solange deren Material nicht `dry: true` hat. Es gibt noch keine Innenraum-Abfrage für `himmel-wetter.js`.
+- Auf „medium" waren die ersten Bilder nach dem Laden mehrfach stark überbelichtet.
+- Ferne Hausblöcke werfen bei tiefer Sonne keinen Schatten, bis die Nahkacheln geladen sind.
+- Flimmern in der Ferne (Nahebene 0,2 m): `reversedDepthBuffer: true` in `main.js` prüfen.
+- Ferne Wasserflächen unter weißen Wolken fast weiß.
+- Schwarze Punkte in fernen Blumenwiesen, schwache Schattenstreifen auf weißen Flächen.
+- Spielfigur wirkt auf der Wiese leicht über ihrem Schatten.
+- `sky.js` wirft einen Fehler, wenn `scene.fog` null ist.
+
+## Leistung (auf ruhigem Rechner messen)
+- Ziel 60 Bilder/s auf M1 bei „medium". Bisher nie auf ruhigem Rechner gemessen.
+- Gelände rund ein Drittel, Wasser rund ein Viertel der Bildzeit in der Uferansicht. Stellschrauben: `GUETE` in `terrain.js`, `UFERSPIEGEL` in `water.js`.
+- Abgestellte Mopeds nutzen bis 80 m das volle Modell (Schwelle in `bikes.js`).
+- Pferde haben zwischen 80 und 430 m kein gröberes Modell.
+- Zwei Luftbilder belegen rund 170 MB Grafikspeicher.
+- Einmal meldete `roads.js` „Worker undefined", im nächsten Lauf nicht mehr.
+
+## Figuren, Tiere, Verkehr
+- `story-schwan.js` baut einen eigenen Schwan. Übergabe an `animals.martin` in laufender Geschichte ungetestet.
+- Autos halten an geschlossenen Schranken: gebaut, aber nie mit echten Zügen getestet. Ebenso Fußgänger und Tiere vor Autos.
+- Busse und Lkw streifen in engen Straßen geparkte Reihen, am häufigsten in Pratau.
+- Fußgänger laufen durch Geländer und Stühle.
+
+## Wahrzeichen und Spiele
+- Druckerei: In zwei Läufen mit allen Wahrzeichen war `cranachhof` auch nach 90 s nicht angemeldet.
+- Hafenkran-Spiel nutzt eine eigene Kulisse bei (-2352, 381) statt des echten Krans (`landmarks.byId.hafen.result.crane`).
+- Minigolfplatz: ungeprüft, ob das Wahrzeichen verschwindet, während das Spiel läuft.
+- Ein Teil der Medaillen verfehlt „Bronze für jeden": Druckerei (Anfänger 837, Bronze 1500), Brötchen (68 zu 75), Thesen knapp.
+- `home/index.html` nennt feste Zahlen (40.922 Gebäude, 684 km, „gut 30 MB").
+
+## Noch nie geprüft
+- Kein Klang wurde gehört. Zuerst anhören: Menü, Tag, Nacht, `radio_elbe`.
+- Gamepad am echten Gerät, Touch am echten Telefon, Safari, Firefox.
+- Kein Mensch hat gespielt. Alle Medaillen beruhen auf Bots.
+
+## Erledigt
+- Gleise lagen im Westen bis 0,7 m unter dem Gelände, zwei Erdbuckel über den Schienen: `tools/geo/gleise_frei.py`.
+- Zacken an Röcken in Menschenmengen (`people-crowd.js`, Knochengewichte unter 0,01 fielen weg).
+- Wiederholte Meldung im HUD warf einen Fehler (`ui.js`, `toast`).
+- Wasserabfrage merkte sich Gewässer, bevor das Freibad gebaut war (`player/water.js`).
+- `world.waterLevel` nutzt jetzt die schnelle, vorsortierte Abfrage.
+- `moped` ist immer die Schwalbe, das andere Moped heißt jetzt `spatzl`.
+- Negativer Zeitschritt im ersten Bild (`main.js`).
+- 404 in jedem Lauf: Es fehlte ein Seitensymbol in `index.html`.
+- `rideables.js` fehlte im laufenden Testserver, dadurch gab es keine Pferde und Draisinen.

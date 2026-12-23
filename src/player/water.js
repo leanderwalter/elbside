@@ -1,8 +1,9 @@
 // Schnelle Wasserabfrage: gleiche Antwort wie world.waterLevel, aber je 32-m-Feld vorsortiert. (Der Umriss der Elbe hat sehr viele Punkte, und ihr Rahmen deckt die halbe Karte ab.)
 import { pip } from '../world/world.js';
-const C = 32, cells = new Map(), NONE = [];
+const C = 32, cells = new Map(), NONE = []; let zahl = -1;
 /** Wasserspiegel (y) an (x,z) oder null */
 export function waterAt(world, x, z) {
+  const n = world.water?.bodies?.length ?? 0; if (n !== zahl) { cells.clear(); zahl = n; } // neue Gewässer (Freibad) kommen erst später dazu
   const i = Math.floor(x / C), j = Math.floor(z / C), k = i * 4096 + j; let l = cells.get(k); if (l === undefined) cells.set(k, l = build(world, i * C, j * C));
   for (const b of l) if ((b.full || pip(b.b.o, x, z)) && !b.b.h?.some((h) => pip(h, x, z))) return b.b.y; return null;
 }

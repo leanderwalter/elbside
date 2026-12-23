@@ -55,7 +55,7 @@ export default {
   },
 };
 void min; void abs;
-const siegel = (ctx, ic, farbe) => { const { ui } = ctx; try { return ui.seal?.(ui.icon?.(ic) ?? '', { size: '4.6em', farbe }) ?? ''; } catch { return ''; } };
+const siegel = (ctx, ic, farbe) => { const { ui } = ctx; try { return ui.seal?.(ic, farbe ? { farbe } : {}) ?? ''; } catch { return ''; } };
 const app = (S) => ({
   id: 'erfolge', title: 'Erfolge', icon: 'pokal', order: 4.5, badge: () => '', render(el, { ctx }) {
     el.classList.add('jsh-app', 'jsh-erfolge'); let i = 0; const L = S.list, z = (n) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 }).format(n), esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
