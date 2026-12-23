@@ -10,33 +10,36 @@ const FLUSS = () => new Pfad([[1078, 606], [1030, 676], [950, 758], [850, 838], 
 export default {
   id: 'k7', title: { de: 'Das Nest' }, unter: { de: 'Wasser, Wind und ein Wurstbrot' },
   teaser: { de: 'Zehntausend Leute in Kostümen, ein Blatt Papier und eine Frau, die um acht immer geht.' },
-  start: { x: HUETTE.x - 6, z: HUETTE.z - 8, heading: .1, hour: 19, weather: 'storm' },
+  start: { x: HUETTE.x - 6, z: HUETTE.z - 8, heading: .1, hour: 19.95, weather: 'storm' },
 
   async run(s) {
     const w = werk(s), { ctx } = s, { THREE } = w, spiel = ctx.minigames?.byId?.sandsaecke?.place, D = spiel ? { x: spiel.x, z: spiel.z, h: spiel.heading ?? .39 } : { x: -47, z: 2320, h: .39 }, dx = Math.cos(D.h), dz = -Math.sin(D.h), am = (r, v) => ({ x: D.x + dx * r - Math.sin(D.h) * v, z: D.z + dz * r - Math.cos(D.h) * v }); // r Meter rechts, v Meter vor dem Platz am Deich
+    const steht = () => { const { sky } = ctx, v = sky.speed; sky.speed = 0; return s.merke(() => { sky.speed = v; }); }; // um acht bleibt die Uhr stehen, bis die Säcke liegen: Das Spiel am Deich beginnt um 20.1, sonst liefe die Zeit dort rückwärts
+    const abUhr = async (h) => { const j = ctx.sky.hour; if (j > 12 && j < h) await s.hour(h); }; // nur vorwärts: Wer lange braucht, für den ist es eben schon später (auch nach Mitternacht)
 
     await s.step('alarm', async () => {
       w.npc('kaethe', { x: HUETTE.x - 7.5, z: HUETTE.z - 11, heading: .1 }); w.npc('philine', { x: HUETTE.x - 1.6, z: HUETTE.z - 10, heading: .5 }); w.npc('tetzlaff', { x: HUETTE.x - 3.2, z: HUETTE.z - 11.6, heading: .3, anim: 'phone' }); s.swan({ x: HUETTE.x - 30, z: HUETTE.z - 40, heading: 2.8, paper: true });
-      w.ton('siren', { vol: .35 }); await s.cut([
-        { pos: [-505, 16, 1700], look: [-420, 3, 1240], bis: { pos: [-495, 10, 1735], look: [-430, 5, 1260] }, ms: 4600, fov: 52, name: '', text: 'Neunzehn Uhr. Der Himmel hat schlechte Laune, und die Elbe macht mit.' },
+      const laeuft = steht(), schlaege = (async () => { await s.wait(1.4); ctx.sky.setHour?.(20); for (let i = 0; i < 8; i++) { w.ton('churchbell', { vol: .45 }); await s.wait(i === 2 ? .8 : 1.5); if (i === 2) { w.ton('siren', { vol: .35 }); await s.wait(.7); } } })(); schlaege.catch(() => {}); // erst die Glocke, dann die Sirene. Wie damals
+      await s.cut([
+        { pos: [-505, 16, 1700], look: [-420, 3, 1240], bis: { pos: [-495, 10, 1735], look: [-430, 5, 1260] }, ms: 4600, fov: 52, name: '', text: 'Kurz vor acht. Der Himmel hat schlechte Laune, und die Elbe macht mit.' },
         { pos: s.p(HUETTE.x - 11, 1.7, HUETTE.z - 5), look: s.p(HUETTE.x - 5, 1.4, HUETTE.z - 10), ms: 3200, name: 'bolle', text: 'Hier Bolle, an alle. Am Deich bei Pratau drückt das Wasser durch. Wer Arme hat, kommt. Wer zwei hat, sofort.' }]);
       await s.approach('kaethe', 'Käthe steht schon halb im Auto.', { ruf: 'Einsteigen!' });
-      await s.talk('kaethe', ['Hast du’s gehört? Zum Deich. Gerda steht drüben an der Bahn. Die ist dicht. Fast.', 'philine: Und das Blatt? Das liegt auf der Buhne! Im Nest!', 'Erst die Leute, dann das Papier. Sogar bei uns.'], { options: [
+      await s.talk('kaethe', ['Acht Uhr. Natürlich. Wann denn sonst.', 'du: Was ist um acht?', 'Nichts. Zum Deich. Gerda steht drüben an der Bahn. Die ist dicht. Fast.', 'philine: Und das Blatt? Das liegt auf der Buhne! Im Nest!', 'Erst die Leute, dann das Papier. Sogar bei uns.'], { options: [
         { text: 'Bleib du lieber hier.', antwort: ['Kind. Ich hab schon Säcke gelegt, da warst du noch nicht mal eine schlechte Idee.'] },
         { text: 'Weißt du, wie man Säcke legt?', antwort: ['Versetzt. Wie Ziegel. Und nie den Rücken fragen, der sagt immer nein.'] }] });
       const v = await s.vehicle('trabant', { x: HUETTE.x - 20, z: HUETTE.z - 2, heading: -2.3, label: 'Gerda', text: 'Steig in Gerda ein.', color: '#9fc3c0', key: 'gerda' }); if (v) s.figuren.get('kaethe').mitfahren(v, w.sitz(v));
       const ab = w.abschlepp(v, [['kaethe', 'Noch nicht ins Wasser! Das kommt schon von alleine!'], ['kaethe', 'Gerda ist wieder trocken. Ich nicht.']]), aus = w.rufe(D, [[640, 'kaethe', 'Der Scheibenwischer geht nur links. Guck halt links.'], [480, 'tetzlaff', 'Ich fahre hinter Ihnen. Mein Wagen erkennt keine Straße. Er zeigt „Meer“ an.'], [300, 'kaethe', 'Hörst du den Regen? Früher hab ich das gemocht. Bis zu einem bestimmten Abend.'], [130, 'bolle', 'Ich seh euch! Fahrt auf das Blaulicht zu, das wackelt. Das wackelt, weil ich winke.']]);
-      const tr = w.trail([[-486, 1803], [-472, 1810], [-444, 1814], [-430, 1834], [-420, 1872], [-380, 1916], [-320, 1976], [-260, 2036], [-200, 2072], [-152, 2132], [-128, 2192], [-92, 2252], [-66, 2296]], { art: 'fackel', alle: 26 }); await s.goto({ ...am(-16, -9), r: 24, vehicle: v ? true : undefined, label: 'Deich Pratau', text: 'Fahr mit Käthe zum Deich bei Pratau. Die Fackeln zeigen den trockenen Weg.' }); aus(); ab(); tr(); w.stille();
+      const tr = w.trail([[-486, 1803], [-472, 1810], [-444, 1814], [-430, 1834], [-420, 1872], [-380, 1916], [-320, 1976], [-260, 2036], [-200, 2072], [-152, 2132], [-128, 2192], [-92, 2252], [-66, 2296]], { art: 'fackel', alle: 26 }); await s.goto({ ...am(-16, -9), r: 24, vehicle: v ? true : undefined, label: 'Deich Pratau', text: 'Fahr mit Käthe zum Deich bei Pratau. Die Fackeln zeigen den trockenen Weg.' }); aus(); ab(); tr(); w.stille(); laeuft();
     });
 
     await s.step('kette', async () => {
-      await s.fade(true); ctx.player.exit?.(true); const p = am(-1, -5); if (w.weit(p.x, p.z) > 9) await s.teleport(p.x, p.z, D.h, { hart: true }); for (const f of ['philine', 'tetzlaff']) s.weg(f);
+      await s.fade(true); ctx.player.exit?.(true); const laeuft = steht(), p = am(-1, -5); await s.hour(20.1); if (w.weit(p.x, p.z) > 9) await s.teleport(p.x, p.z, D.h, { hart: true }); for (const f of ['philine', 'tetzlaff']) s.weg(f);
       const b = w.npc('bolle', { ...am(.6, -1.6), heading: D.h + Math.PI }), k = w.npc('kaethe', { ...am(-3.4, -2.4), heading: D.h + 2.6 }), r = w.npc('rike', { ...am(3.6, -2.6), heading: D.h + 3.4 }), j = w.npc('jona', { ...am(5, -4.4), heading: D.h + 3.9, anim: 'dig' }); s.swan({ ...am(17, 1), heading: D.h, paper: true }); await s.fade(false); void k; void r; void j;
       await s.approach('bolle', 'Melde dich bei Bolle.', { ruf: 'Hierher! Zwei Arme, sehr gut!' });
-      await s.talk('bolle', ['Lage: Sand ist da. Säcke sind da. Leute sind da. Es fehlt jemand, der das zusammenbringt.', 'du: Und du?', 'Ich sichere die Versorgung. Käsebrötchen. Das ist auch Hochwasserschutz.', ['jona', 'Ich hab vierhundert Säcke gefüllt, und auf dreihundert steht noch „Stadtfest“, weil ich die Farbe nicht … also die sind gestempelt.']], { options: [
+      await s.talk('bolle', ['Lage: Sand ist da. Säcke sind da. Leute sind da. Es fehlt jemand, der das zusammenbringt.', 'du: Und Sie?', 'Ich sichere die Versorgung. Käsebrötchen. Das ist auch Hochwasserschutz.', ['jona', 'Ich hab vierhundert Säcke gefüllt, und auf dreihundert steht noch „Stadtfest“, weil ich die Farbe nicht … also die sind gestempelt.']], { options: [
         { text: 'Wie viel Zeit haben wir?', antwort: [['rike', 'Der Scheitel kommt in einer Stunde. Er ist pünktlicher als mein Fahrplan.']] },
         { text: 'Versetzt legen, wie Ziegel.', antwort: [['kaethe', 'Hört auf das Kind. Das hat’s von mir.']] }] });
-      await s.game('sandsaecke', { medal: 1, wer: 'bolle', verloren: 'Noch steht der Deich. Er steht nur schief. Noch mal, ich hab frische Brötchen.', geschafft: 'Er hält! Der Deich hält! Ich hab nicht geweint, das war der Käse.' });
+      await s.game('sandsaecke', { medal: 1, wer: 'bolle', verloren: 'Noch steht der Deich. Er steht nur schief. Noch mal, ich hab frische Brötchen.', geschafft: 'Er hält! Der Deich hält! Ich hab nicht geweint, das war der Käse.' }); laeuft();
     });
 
     await s.step('pause', async () => {
@@ -59,7 +62,7 @@ export default {
     await s.step('pfiff', async () => {
       const CLUB = { x: 1088, z: 516 }, g = am(-16, -9), pl = ctx.player; let k = null, m = null;
       if (!s.data.gepfiffen) {
-        await s.fade(true); pl.exit?.(true); const p = am(-12.5, -10.5); await s.teleport(p.x, p.z, D.h + 1.2, { hart: true }); await s.hour(22.4); s.weather('storm'); const f = s.frei(g.x, g.z, 1.4, 8), auto = await s.vehicle('trabant', { x: f.x, z: f.z, heading: D.h - 1.3, genau: true, warten: false, color: '#9fc3c0', key: 'gerda' }); k = w.npc('kaethe', { ...am(-13.6, -8.4), heading: D.h + 2.6 }); if (auto) { auto.enterable = false; s.merke(() => { auto.enterable = true; }); } await s.fade(false);
+        await s.fade(true); pl.exit?.(true); const p = am(-12.5, -10.5); await s.teleport(p.x, p.z, D.h + 1.2, { hart: true }); await abUhr(22.4); s.weather('storm'); const f = s.frei(g.x, g.z, 1.4, 8), auto = await s.vehicle('trabant', { x: f.x, z: f.z, heading: D.h - 1.3, genau: true, warten: false, color: '#9fc3c0', key: 'gerda' }); k = w.npc('kaethe', { ...am(-13.6, -8.4), heading: D.h + 2.6 }); if (auto) { auto.enterable = false; s.merke(() => { auto.enterable = true; }); } await s.fade(false);
         for (const r of [.7, .6]) { w.ton('engine', { pos: f, rate: r, vol: .5 }); await s.wait(.7); } w.ton('clank', { vol: .5 }); await s.approach('kaethe', 'Käthe steht an Gerda und redet ihr gut zu.');
         await s.talk('kaethe', ['Gerda will nicht. Die ist nass bis auf die Pappe.', 'du: Bis zum Bootsclub sind es vier Kilometer. Und das Wasser ist schon an der Zufahrt.', { text: 'Dann pfeif.', ms: 1700, anim: 'point' }]);
         await pfeifen(s, { text: `Pfeif nach der Schwalbe (${ctx.t(ctx.input.label('schwalbe'))}).` }); m = meine(s) ?? await moped(s, { ...s.frei(p.x + 3, p.z, 1.2, 8) }); if (m) m.lichtModus = 'an'; w.funk('kaethe', 'Siehste. Auf die ist Verlass. Auf die und auf Kalle.');
@@ -81,7 +84,7 @@ export default {
     const vorBuhne = (P) => P.naechster(120, 1043).d;
 
     await s.step('nachtfahrt', async () => {
-      const P = FLUSS(), E = vorBuhne(P); s.weather('storm'); await s.hour(22.8); const { v } = await insBoot(P, 6); if (!v) return; const m = s.swan({ x: -330, z: 990, heading: 1, paper: true }); void m;
+      const P = FLUSS(), E = vorBuhne(P); s.weather('storm'); await abUhr(22.8); const { v } = await insBoot(P, 6); if (!v) return; const m = s.swan({ x: -330, z: 990, heading: 1, paper: true }); void m;
       const ding = { stamm: () => stamm(4.6), tonne: () => { const g = netz([[new THREE.CylinderGeometry(.42, .42, 1.1, 14).rotateZ(1.5), '#2f5f8f'], [new THREE.CylinderGeometry(.435, .435, .07, 14).rotateZ(1.5).translate(.3, 0, 0), '#24486c'], [new THREE.CylinderGeometry(.435, .435, .07, 14).rotateZ(1.5).translate(-.3, 0, 0), '#24486c']]); return g; }, tor: () => netz([[new THREE.BoxGeometry(2.2, .08, 1.3), '#8a6a45'], [new THREE.BoxGeometry(.12, .12, 1.5).translate(-.9, .06, 0), '#6c5134'], [new THREE.BoxGeometry(.12, .12, 1.5).translate(.9, .06, 0), '#6c5134']]) }, ARTEN = ['stamm', 'tonne', 'stamm', 'tor', 'stamm', 'tonne'], q = {}, treib = [];
       const ring = new THREE.RingGeometry(.62, 1, 22).rotateX(-Math.PI / 2), gischt = new THREE.MeshBasicMaterial({ color: '#a9bdbd', transparent: true, opacity: .26, depthWrite: false }); s.merke(() => { ring.dispose(); gischt.dispose(); }); // heller Saum, damit man das Treibgut im Dunkeln früh genug sieht
       for (let i = 0; i < 26; i++) { const d = 120 + i * (E - 150) / 26 + (i * 37 % 20), art = ARTEN[i % 6], quer = ((i * 53 % 71) / 71 - .5) * 44, o = ding[art](), sch = new THREE.Mesh(ring, gischt); sch.scale.set(...{ stamm: [3, 1, 1.25], tonne: [1.2, 1, 1.2], tor: [1.9, 1, 1.5] }[art]); sch.position.y = .1; o.add(sch); P.at(d, q); w.stell(o, q.x + Math.cos(q.h) * quer, q.z - Math.sin(q.h) * quer, i * 1.3, w.wasser(q.x, q.z)); treib.push({ o, d, quer, art, r: art === 'stamm' ? 2.5 : 1.7, v: 1.6 + i % 4 * .5 }); }
@@ -135,7 +138,7 @@ export default {
     const daheim = async () => { if (w.weit(UFER.x, UFER.z) > 90 || ctx.player.vehicle) { if (!s.dunkel) await s.fade(true); ctx.player.exit?.(true); await s.teleport(UFER.x, UFER.z, -1.3, { hart: true }); } if (s.dunkel) await s.fade(false); };
 
     await s.step('anschleichen', async () => {
-      s.dunkel || await s.fade(true); ctx.player.exit?.(true); await s.teleport(UFER.x, UFER.z, -1.25, { hart: true }); await s.hour(23.4); const { m } = insel(); await s.fade(false);
+      s.dunkel || await s.fade(true); ctx.player.exit?.(true); await s.teleport(UFER.x, UFER.z, -1.25, { hart: true }); await abUhr(23.4); const { m } = insel(); await s.fade(false);
       await s.cut([{ pos: [N.x - 34, 9, N.z - 26], look: [N.x, 5, N.z], bis: { pos: [N.x - 8, 6.6, N.z - 6], look: [N.x, 5.2, N.z] }, ms: 5200, fov: 44, name: 'du', text: 'Er hat sich eine Villa gebaut. Aus Akten.' }]);
       await s.talk('kaethe', ['Hier geht’s hoch. Links Wasser, rechts Wasser, in der Mitte ein Schwan.', 'Geh du. Mein Knie und der Vogel, das ist einer zu viel.'], { options: [
         { text: 'Wie geht man auf einen Schwan zu?', antwort: ['Wie auf einen Beamten. Langsam, freundlich, und nie, wenn er guckt.'] }, { text: 'Beißt der?', antwort: ['Der hat Bolles Strafzettel gefressen. Du bist weicher.'] }] });

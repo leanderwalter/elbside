@@ -30,13 +30,13 @@ export function baueKurs() {
   b.fahne('Amtstreppe', 'Barrierefrei ist was anderes.').flach(3.5); { const x = b.x, y = b.y; for (let i = 0; i < 6; i++) { b.zu(.03, .15, 'holz').zu(.03, .03, 'holz').zu(.56, 0, 'holz'); } b.ding('treppe', x, { y, n: 6, h: .18, t: .62 }); const px = b.x; b.zu(5.2, 0, 'holz'); b.ding('podest', px, { y, l: 5.2, h: 6 * .18 }); const qx = b.x; b.schanze(3.2, .55); b.ding('rampe', qx, { y, y0: 6 * .18, y1: 6 * .18 + .55, l: 3.2 }); b.erde(x - .02, b.x, y); b.zu(0, -.5, 'erde').zu(.9, -.08, 'erde').zu(5.2, -.55 - 6 * .18 + .58, 'erde'); } b.flach(7);
   // 4 Wippe
   b.fahne('Wippe', 'Drüber, warten, runter. In dieser Reihenfolge.').flach(6.5); { const x = b.x, h = .62, l = 2.7; b.wippen.push({ x, y: b.y + h, l, max: Math.asin((h + .03) / l) }); b.ding('wippe', x, { h, l }); } b.flach(3.4).fahne('Stammtisch', 'Fünf Stämme. Reserviert seit 1983.').flach(5.1); { const r = .24, y = b.y + .02; b.kreis(b.x, y, r, 'stamm', 'holz').kreis(b.x + .5, y, r, 'stamm', 'holz').kreis(b.x + 1.0, y, r, 'stamm', 'holz').kreis(b.x + .25, y + .33, r, 'stamm', 'holz').kreis(b.x + .75, y + .33, r, 'stamm', 'holz').ding('stapel', b.x + .5); } b.flach(5.9);
-  // 5 Modder
+  // 5 Stammtisch steht oben hinter der Wippe; 6 Modder
   b.fahne('Modderloch', 'Schwung holen. Hose egal.').flach(4).hang(3.4, .85, 'erde').flach(1.4, 'erde').hang(2.6, -.8, 'erde'); { const x = b.x; b.flach(3.6, 'modder').kreis(b.x, b.y - .12, .3, 'stein', 'stein').flach(3.6, 'modder').huegel(2.4, .3, 'modder').flach(2.2, 'modder'); b.ding('modder', x, { l: b.x - x }); } b.hang(2.5, 1.1, 'erde').flach(1.2, 'erde').hang(4, -1.15, 'erde').flach(5);
-  // 6 Trabis
+  // 7 Trabis
   b.fahne('Trabi-Parade', 'Drei Trabis, ein Sprung. Die Besitzer wissen Bescheid. Einer.').flach(9); { const x = b.x, y = b.y; b.schanze(4.6, 1.5); b.ding('rampe', x, { y, y0: 0, y1: 1.5, l: 4.6 }); b.zu(0, -.5, 'holz').zu(.28, 0, 'gras'); for (let i = 0; i < 3; i++) { b.ding('trabi', b.x + .8, { y, nr: i }); b.zu(.06, .1, 'blech').zu(.1, .39, 'blech').zu(.08, .05, 'blech').zu(1.16, 0, 'blech').zu(.08, -.05, 'blech').zu(.1, -.39, 'blech').zu(.06, -.1, 'blech').zu(.12, 0, 'gras'); } const rx = b.x; b.zu(0, .45, 'holz').zu(5.4, -1.45, 'holz'); b.ding('rampe', rx, { y, y0: 1.45, y1: 0, l: 5.4 }); b.erde(x, b.x, y); } b.flach(9);
-  // 7 Hängebrücke
+  // 8 Hängebrücke
   b.fahne('Hängebrücke', 'Wackelt nur, wenn man drauf ist.').flach(4).hang(3.4, .9, 'erde').flach(1.2, 'holz'); { const x0 = b.x, y = b.y; b.zu(.15, -2.1, 'erde').zu(9.7, 0, 'erde').zu(.15, 2.1, 'erde'); b.bruecken.push({ x0, x1: b.x, y0: y, y1: y, n: 14, hang: .4 }); b.wasser.push({ x0: x0 + .1, x1: b.x - .1, y: y - 1.0 }); b.ding('bruecke', x0, { l: b.x - x0, y, wasser: y - 1.0 }); } b.flach(1.2, 'holz').hang(3.6, -.9, 'erde').flach(6.5);
-  // 8 Strohballen
+  // 9 Strohballen
   b.fahne('Strohballen', 'Bitte nicht rauchen. Du auch nicht, Simson.').flach(4.5); { const x = b.x, y = b.y; for (const [h, l] of [[.38, 2.4], [.42, 2.4], [.44, 4.6], [.36, 2.6]]) { b.zu(.17, h * .62, 'stroh').zu(.2, h * .38, 'stroh').zu(l - .2, 0, 'stroh'); } b.ding('stroh', x, { y, stufen: [[.38, 2.57], [.42, 2.57], [.44, 4.77], [.36, 2.77]] }); b.zu(.12, -.12, 'stroh').zu(.04, -.5, 'stroh'); b.erde(x, b.x, y); b.zu(5.2, y - b.y, 'erde'); } b.flach(7.5);
   // 10 Waschbrett
   b.fahne('Waschbrett', 'Drei Wellen. Wer bremst, wird geschleudert.').flach(2.2); for (let i = 0; i < 3; i++) b.huegel(3.6, .55 + i * .08); b.flach(2.4);

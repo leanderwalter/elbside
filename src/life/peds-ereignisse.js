@@ -86,7 +86,7 @@ class Hund extends Szene {
 
 /** 3 – Taschendieb: einholen, Tasche zurückbringen */
 class Dieb extends Szene {
-  static id = 'dieb'; static titel = 'Haltet den Dieb'; static text = 'Hol ihn ein (Umschalt zum Rennen) und bring die Handtasche zurück.'; static dauer = 50; static icon = 'warnung';
+  static id = 'dieb'; static titel = 'Haltet den Dieb'; static text = 'Hol ihn ein (Shift zum Rennen) und bring die Handtasche zurück.'; static dauer = 50; static icon = 'warnung';
   start(s) {
     const o = this.E.stelle(s, 8, 16, { frei: .6 }); if (!o) return false; const h = hin(o, { x: 2 * o.x - s.x, z: 2 * o.z - s.z }); this.oma = this.mensch({ outfit: 'oma', female: true, age: 78, color: '#8a5a8f', seed: 905, x: o.x, z: o.z, h }); const q = this.ctx.world.collideCircle(o.x - Math.sin(h) * 2, o.z - Math.cos(h) * 2, .35, o.y, 1.6, .45);
     this.er = this.mensch({ outfit: 'student', female: false, age: 26, color: '#2b2d33', hat: 'muetze', seed: 906, x: q.x, z: q.z, h, y: o.y + .5 }); this.er.fest = false; this.er.dinge.handtasche = '#c0392b'; this.er.schimpfText = 'Is ja gut! Da is eh nur Wolle drin!'; this.phase = 'flucht'; this.puste = 5; this.kurs = 0; this.oma.spiel('point'); this.oma.sage('Meine Handtasche! Da ist mein Kreuzworträtsel drin!', 4); this.er.sage('Schönen Tag noch!', 2); this.ton('gasp', o, .7); return true;

@@ -41,12 +41,14 @@ export default {
   gib(id) {
     const g = WAREN.find((q) => q.id === id), w = g?.w, { collectibles: c, ui } = this.ctx; if (!g) return false; const v = this.meins();
     if (w.art === 'plan') return c?.tafelkarte?.() ?? false; if (w.art === 'pfeife') return c?.pfeife?.() ?? false; if (w.art === 'reparatur') { v?.repair?.(); this.ctx.audio?.play?.('hammer', { vol: .6 }); return true; } if (w.art === 'lupe') c?.lupe?.(w.dauer);
+    if (w.art === 'motor') { const s = this.ctx.schwalbe; s?.setTuning?.(w.wert); s?._schreib?.(); this.ctx.audio?.play?.('hammer', { vol: .6 }); return true; } // gleich mitschreiben: das Geld ist es auch schon
     this.w.an(w.art, w.dauer, w.wert, w.art === 'schub' ? { v } : null); void ui; return true;
   },
   /** das Fahrzeug, mit dem man gerade gekommen ist */
   meins() { const p = this.ctx.player, v = p?.vehicle ?? this.letztes; return v && !v.removed && hypot(v.pos.x - p.pos.x, v.pos.z - p.pos.z) < 45 ? v : null; },
   nehmen(g) {
     const v = this.meins(), { ui, player, audio } = this.ctx; if ((g.w.art === 'schub' || g.w.art === 'reparatur') && !v) { ui.toast({ de: 'Dafür müsstest du mit einem Fahrzeug hier sein. Fußgänger beult Uwe nicht aus.' }, { icon: 'auto' }); return false; } if (g.w.art === 'plan' && !this.ctx.collectibles?.naechste?.('tafel') || g.w.art === 'lupe' && !this.ctx.collectibles?.naechste?.('these')) { ui.toast({ de: 'Brauchst du nicht mehr. Du hast ja schon alles gefunden.' }, { icon: 'haken' }); return false; }
+    if (g.w.art === 'motor') { const s = this.ctx.schwalbe, da = s?.st?.tuning ?? 0, n = !s?.besitzt ? 'Dafür müsste Uwe erst mal eine Schwalbe sehen.' : g.w.wert <= da ? 'Ist schon drin. Uwe schraubt nichts zweimal fest.' : g.w.wert > da + 1 ? 'Eins nach dem anderen, sagt Uwe. Erst die Schraube, dann der Vergaser.' : ''; if (n) { ui.toast({ de: n }, { icon: 'hammer' }); return false; } }
     if (!this.bezahle(g.preis, 'laden')) return false; this.zahl++; this.merke(); this.gib(g.id); this.ctx.bus.emit('laden:kauf', { id: g.id, preis: g.preis }); if (g.mund) { audio?.play?.(g.mund === 'eat' ? 'bite' : 'gulp', { vol: .7 }); this.kaut = g.mund; } void player; return true;
   },
 
@@ -96,7 +98,7 @@ export default {
     };
     const ende = () => { if (!this.offen) return; this.offen = null; zu(); this.schau.leer(); this.schauKey = null; if (this.kaut) { ctx.player?.anim?.(this.kaut, { once: true }); this.kaut = null; } if (schrank) this.heim(); }; d.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return; if ('zu' in b.dataset) return ende(); if (b.dataset.w != null) { w = +b.dataset.w; farbe = null; ui.sound?.('click', .3); mal(`[data-w="${w}"]`); const r = innen.querySelector('.regal'), a = r?.querySelector('.an'); if (a) r.scrollTop = a.offsetTop - r.clientHeight / 2; } else if (b.dataset.f != null) { farbe = this.farben(L[w].typ)[+b.dataset.f]; mal(`[data-f="${b.dataset.f}"]`); }
-      else if (b.dataset.k != null) { const g = L[+b.dataset.k]; if (this.nehmen(g)) { spruch(wahl(['Bitte sehr. Wer kommt dran?', 'Stimmt so? Nee, ne?', 'Guter Griff.', 'Hab ich dir das Letzte gegeben? Egal.', 'Lass es dir schmecken. Oder was man damit halt macht.'])); b.classList.add('weg'); setTimeout(() => mal(`[data-k="${b.dataset.k}"]`), 260); } else spruch('Tja.'); }
+      else if (b.dataset.k != null) { const g = L[+b.dataset.k]; if (this.nehmen(g)) { spruch(g.w.art === 'motor' ? 'Die ersten fünf Minuten nicht bremsen. Sonst denkt sie, du meinst das nicht so.' : wahl(['Bitte sehr. Wer kommt dran?', 'Stimmt so? Nee, ne?', 'Guter Griff.', 'Hab ich dir das Letzte gegeben? Egal.', 'Lass es dir schmecken. Oder was man damit halt macht.'])); b.classList.add('weg'); setTimeout(() => mal(`[data-k="${b.dataset.k}"]`), 260); } else spruch('Tja.'); }
       else if ('kauf' in b.dataset) { const o = L[w]; if (art === 'outfit') { if (this.outfitKauf(o)) { spruch(schrank ? 'Passt noch. Gerade so.' : 'Steht dir. Und das sag ich nicht nur, weil bezahlt ist.'); mal('[data-kauf]'); } } else { const e2 = this.kaufe(o.typ, farbe, s); if (e2) { spruch(s.art === 'boot' ? 'Liegt am Steg. Festhalten, dann loslassen, in der Reihenfolge.' : 'Steht vor der Tür. Schlüssel steckt, so machen wir das hier.'); mal('[data-kauf]'); } } } });
     this.offen = s ?? { id: 'schrank' }; mal(); const zu = ui.panel(d, { modal: true, eigen: true, onEsc: ende, fokus: d.querySelector(art === 'ware' ? '[data-k]' : '[data-w].an') ?? d.querySelector('[data-w]') }); requestAnimationFrame(() => { const r = innen.querySelector('.regal'), a = r?.querySelector('.an'); if (a) r.scrollTop = a.offsetTop - r.clientHeight / 2; });
   },

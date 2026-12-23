@@ -29,5 +29,5 @@ export const SYSTEMS = [
   { id: 'ui', text: 'Schilder werden gemalt', last: .4, load: () => import('./ui/ui.js') },
   { id: 'map', text: 'Stadtplan wird gedruckt', last: .3, load: () => import('./ui/map.js') },
   { id: 'touch', last: .2, load: () => import('./ui/touch.js') },
-  { id: 'menu', text: 'Der Anschlag kommt an die Tür', last: .5, load: () => import('./ui/menu.js') },
+  { id: 'menu', text: 'Der Aushang kommt an die Tür', last: .5, load: () => import('./ui/menu.js') },
 ];

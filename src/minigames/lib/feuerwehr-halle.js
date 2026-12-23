@@ -82,8 +82,8 @@ export class Halle {
     // Innenraum: Schacht mit Feuerschein
     const sh = new THREE.Shape([[-.08, .04], [-.08, H - .04], [-RZ, RY - .1], [-2 * RZ + .1, H - .04], [-2 * RZ + .1, .04]].map(([z, y]) => new THREE.Vector2(-z, y))), ig = new THREE.ExtrudeGeometry(sh, { depth: 33.8, bevelEnabled: false }); ig.rotateY(Math.PI / 2); ig.translate(-16.9, 0, 0); // z der Form -> -z der Welt
     const inM = this.keep(new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: this.U, vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: `uniform sampler2D uGrid, uNoise; uniform float uTime; uniform vec4 uSeats[6]; uniform vec3 uAmb; varying vec3 vP;
-        void main() { float s = vP.y < 7. ? vP.y : 7. + (vP.y - 7.) * 2.31; vec2 q = vec2((vP.x + 17.) / 34., s / 15.); float g = max(texture2D(uGrid, q).g, texture2D(uGrid, q - vec2(0., .08)).g * .9);
+      fragmentShader: `uniform sampler2D uGrid, uNoise; uniform float uTime; uniform vec4 uSeats[6]; uniform vec3 uAmb; uniform float uSack; varying vec3 vP;
+        void main() { if (vP.y > 6.97 && vP.y - 7. > uSack * min(-vP.z, vP.z + ${(2 * RZ).toFixed(3)}) - .02) discard; float s = vP.y < 7. ? vP.y : 7. + (vP.y - 7.) * 2.31; vec2 q = vec2((vP.x + 17.) / 34., s / 15.); float g = max(texture2D(uGrid, q).g, texture2D(uGrid, q - vec2(0., .08)).g * .9);
           float n = texture2D(uNoise, vec2(vP.x * .09, (vP.y - vP.z) * .07 - uTime * .22)).r, m = texture2D(uNoise, vec2(vP.x * .22, vP.y * .16 - uTime * .5)).g; float glow = g * .9;
           for (int i = 0; i < 6; i++) { vec2 d = vec2(vP.x - uSeats[i].x, (s - uSeats[i].y) * .8); glow += uSeats[i].z * exp(-dot(d, d) * .11) * 1.15; }
           float f = glow * (.35 + smoothstep(.3, .8, n * .6 + m * .5) * 1.1); vec3 col = uAmb * vec3(.030, .027, .024) * (.6 + step(.92, fract(vP.x / 4.25)) * 1.4); col += vec3(1.9, .36, .03) * f + vec3(1.6, 1., .3) * pow(max(0., f - .55), 2.) * 2.2; gl_FragColor = vec4(col, 1.);
@@ -109,7 +109,7 @@ export class Halle {
     const pal = []; for (const [x, z] of [[-1.45, -2.6], [0, -3.6], [1.45, -2.7], [-15.4, 1.2], [16, .95]]) { for (let i = -2; i <= 2; i++) pal.push(box(1.7, .03, .2, '#a07a4c', x, .145, z + i * .34)); for (let i = -1; i <= 1; i++) pal.push(box(.12, .12, 1.55, '#8a6640', x + i * .75, .07, z)); } this.mesh(pal, this.vc);
   }
   /** Dach um die Traufen kippen: 0 steht, positiv sackt es am First nach innen */
-  sack(a) { this.dachV.rotation.x = -a; this.dachH.rotation.x = a; }
+  sack(a) { this.dachV.rotation.x = -a; this.dachH.rotation.x = a; this.U.uSack.value = Math.tan(PITCH - a); }
   setPane(i, on) { this.pane[i] = on; const w = WIN[i]; for (const k of [0, 1]) { M4.makeScale(on ? 1 : 0, on ? 1 : 0, 1); M4.setPosition(w.x + (k ? .53 : -.53), (w.y0 + w.y1) / 2, -.03); this.panes.setMatrixAt(i * 2 + k, M4); } this.panes.instanceMatrix.needsUpdate = true; }
 
   #ground() {

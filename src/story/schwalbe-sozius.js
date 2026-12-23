@@ -14,21 +14,23 @@ export class Sozius {
     bus.on('schwalbe:stil', (e) => { if (e.v !== this.sys.faehrt) return; if (this.mit) this.mit.stil += e.punkte; this.meint(e.art, e.punkte); }); bus.on('schwalbe:sattel', () => this.meint('sturz', 99)); bus.on('schwalbe:sturz', () => this.gast && this._martinAb('sturz'));
     for (const n of ['story:start', 'minigame:start', 'player:teleport']) bus.on(n, () => { if (n !== 'player:teleport' || !this.ctx.player?.vehicle) this.weg(true); }); bus.on('save:reset', () => this.weg(true));
   }
-  get ruhig() { const c = this.ctx; return !!c.story?.active || !!c.minigames?.active || !!c.player?.locked; }
+  get ruhig() { const c = this.ctx; return !!c.story?.active || !!c.minigames?.active || !!c.jobs?.active || !!c.player?.locked; }
 
   // ---------------------------------------------------------------- Wer steht wo
   _abends() { const h = this.ctx.sky?.hour ?? 12; return h >= 18 || h < 6; }
+  /** kann gerade winken: Uhrzeit passt, und Figuren der Geschichte kennt man schon */
+  _da(l) { return (!l.abends || this._abends()) && (!l.kap || !!this.ctx.story?.byId?.(l.kap)?.done); }
   _platz(l) { return this.sys.cache[l.id] ??= randplatz(this.ctx, ...l.von) ?? 0; }
   _ziel(l) { return this.sys.cache['>' + l.id] ??= randplatz(this.ctx, ...l.nach) ?? { x: l.nach[0], z: l.nach[1], y: this.ctx.world.height(...l.nach), sx: l.nach[0], sz: l.nach[1], h: 0 }; }
   /** sucht jemanden, der in Fahrtrichtung steht; sonst wartet irgendwer am Straßenrand vor dir */
   _suche() {
     const v = this.sys.faehrt, p = v.pos, fx = -sin(v.heading), fz = -cos(v.heading), st = this.sys.st.mit; let b = null, bs = 1e9;
     for (const l of LEUTE) {
-      if (l.abends && !this._abends() || this.warten.some((w) => w.l === l) || this.zuletzt.includes(l.id)) continue; const d = hypot(l.von[0] - p.x, l.von[1] - p.z); if (d > 340 || d < 75) continue; const q = this._platz(l); if (!q) continue;
+      if (!this._da(l) || this.warten.some((w) => w.l === l) || this.zuletzt.includes(l.id)) continue; const d = hypot(l.von[0] - p.x, l.von[1] - p.z); if (d > 340 || d < 75) continue; const q = this._platz(l); if (!q) continue;
       const vor = ((q.x - p.x) * fx + (q.z - p.z) * fz) / d; if (d < 130 && vor > .3 && this._sieht(q)) continue; const s = d * (vor > 0 ? 1 : 1.8) + (st[l.id] ?? 0) * 260 + random() * 60; if (s < bs) { bs = s; b = { l, q }; }
     }
     if (b || (this.leer = (this.leer ?? 0) + 1) < 5) return b; this.leer = 0; // eine Weile niemand Passendes: jemand, der von hier aus los will
-    const l = LEUTE.filter((q) => (!q.abends || this._abends()) && !this.zuletzt.includes(q.id)).map((q) => ({ q, d: hypot(q.nach[0] - p.x, q.nach[1] - p.z), n: st[q.id] ?? 0 })).filter((q) => q.d > 420 && q.d < 2400).sort((a, c) => a.n - c.n || random() - .5)[0]?.q; if (!l) return null;
+    const l = LEUTE.filter((q) => this._da(q) && !this.zuletzt.includes(q.id)).map((q) => ({ q, d: hypot(q.nach[0] - p.x, q.nach[1] - p.z), n: st[q.id] ?? 0 })).filter((q) => q.d > 420 && q.d < 2400).sort((a, c) => a.n - c.n || random() - .5)[0]?.q; if (!l) return null;
     for (const m of [150, 200, 115]) { const q = randplatz(this.ctx, p.x + fx * m, p.z + fz * m, { max: 60 }); if (q && hypot(q.x - p.x, q.z - p.z) > 85 && !(hypot(q.x - p.x, q.z - p.z) < 120 && this._sieht(q))) return { l, q, frei: true }; } return null;
   }
   _sieht(q) { const c = this.ctx.camera, v = this.v ??= c.position.clone(), d = this.d ??= c.position.clone(); v.set(q.x, q.y + 1, q.z); if (!this._imBild(v)) return false; d.copy(v).sub(c.position); const L = d.length(); d.divideScalar(L || 1); return !this.ctx.world.raycast(c.position, d, L - 1); }

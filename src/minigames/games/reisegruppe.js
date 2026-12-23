@@ -9,7 +9,7 @@ const ORTE = [
   { id: 'rathaus', name: 'Altes Rathaus', x: -4, z: -15, tx: -2, ty: 9, tz: -35, text: '1524 war Sintflut angesagt. Der Bürgermeister ging mit Bier auf den Dachboden.' },
   { id: 'luther', name: 'Lutherdenkmal', x: -25, z: 5, tx: -25, ty: 4, tz: -7, text: 'Drei Kellen Mörtel kamen vom König persönlich. Den Rest machten die Maurer.' },
   { id: 'kirche', name: 'Stadtkirche', x: 53, z: -21, tx: 62, ty: 16, tz: -21, text: 'Oben im Turm wohnten bis 1945 Leute. Bitte keine Fragen zum Aufzug.' },
-  { id: 'bugenhagen', name: 'Bugenhagenhaus', x: 114, z: -56, tx: 134, ty: 5, tz: -47, text: 'Ältestes evangelisches Pfarrhaus der Welt. Klingeln verboten.' },
+  { id: 'bugenhagen', name: 'Bugenhagenhaus', x: 114, z: -56, tx: 134, ty: 5, tz: -47, text: 'Ältestes evangelisches Pfarrhaus der Welt, sagt man. Klingeln verboten.' },
   { id: 'kapelle', name: 'Fronleichnamskapelle', x: 78, z: 7, tx: 97, ty: 5, tz: 12, text: 'Klein genug, dass sie ganz aufs Bild passt. Endlich.' },
   { id: 'weber', name: 'Geburtshaus Weber', x: -192, z: -1, tx: -200, ty: 6, tz: 13, text: 'Wilhelm Weber, Einheit Wb. Die Autos hier sagen es bis heute weiter.' },
   { id: 'brauhaus', name: 'Kuckucksbier, Markt 6', x: 20, z: 26, tx: 23, ty: 6, tz: 46, text: '1524 brauten 172 Hausbesitzer selbst. Heute: Bitte weitergehen.' },

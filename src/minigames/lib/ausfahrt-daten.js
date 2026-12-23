@@ -41,7 +41,7 @@ export const STRECKEN = [
       [[-76, 128], 'Hier in der Elbstraße hängt eine Kugel an der Wand. So hoch stand die Elbe im März 1432. Fast bis zum Markt.'],
       [[134, 178], '{L} das Stadion. Die Bahn hat 400 Meter. Du fährst heute acht Runden, nur geradeaus.'],
       [[330, 222], 'Ringsum war früher Festung, mit Graben. Ab 1873 kam alles weg und es wurde grün. Bester Abriss der Stadtgeschichte.'],
-      [[614, 330], '{L} guckt das Lutherhaus von hinten raus. Katharina führte Haus, Vieh und Brauerei. Luther nannte sie Herrin. Klug von ihm.'],
+      [[614, 330], '{L} guckt das Lutherhaus von hinten raus. Katharina führte Haus, Vieh und Brauerei. Luther nannte sie „Herr Käthe“. Klug von ihm.'],
       [[767, 293], 'Der Hügel {l} ist ein gesprengter Bunker mit Erde drauf. Oben zwei Stege, die sich nie treffen. Wie meine Nachbarn.'],
       [[731, 60], 'Der rote runde Bau: drinnen steht man mitten im Wittenberg von 1517. Draußen steht man in der Kurve. Aufpassen.'],
       [[520, -45], 'Hier stand mal die Festungsmauer. Jetzt stehen da Bänke. Find ich freundlicher.'],

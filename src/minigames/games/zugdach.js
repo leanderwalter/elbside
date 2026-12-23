@@ -87,7 +87,7 @@ export default {
 function gerade(ctx) { const p = []; for (let i = 0; i < 1200; i++) { const x = 460 + i * .8, z = 3400 - i * 4; p.push(x, ctx.world.height(x, z) + .6, z); } return p; }
 
 function neu(g) {
-  const { s } = g; Object.assign(s, { t: 0, P: 1.6, u: 0, y: 3.7, vy: 0, vu: 0, v: 0, drift: 0, amBoden: true, luft: 0, puffer: 0, tief: false, rutsch: 0, duckT: 9, zust: "lauf", zt: 0, boden: null, wt: 0, fahrt: 1, stil: 0, frei: 0, w: s.W[0], kette: 0, boe: 0, boeT: 6, sog: 0, gz: null, gzN: 0, stuerze: 0, bonks: 0, ende: null, corr: new THREE.Vector3(), alt: new THREE.Vector3(), figPos: new THREE.Vector3(), kopf: new THREE.Vector3(), au: 0, av: 0, ruhe: 0, haltJ: false, schritt: 0, hinweis: new Set(), letzteAnim: '', bild: null, warnT: 0, serie: 0, kipp: 0, gegen: 0, kippt: 0, duell: null, ohneW: 0, wurstT: 0, knarzt: false, los: g.rnd() * 9 | 0 }); s.fahrer?.hold?.(null, 'right'); s.el?.wurst.classList.remove('da', 'haps'); if (s.el?.serie) serieBild(s);
+  const { s } = g; Object.assign(s, { t: 0, P: 1.6, u: 0, y: 3.7, vy: 0, vu: 0, v: 0, drift: 0, amBoden: true, luft: 0, puffer: 0, tief: false, rutsch: 0, duckT: 9, zust: "lauf", zt: 0, boden: null, wt: 0, fahrt: 1, stil: 0, frei: 0, w: s.W[0], kette: 0, boe: 0, boeT: 6, sog: 0, gz: null, gzN: 0, stuerze: 0, bonks: 0, ende: null, corr: new THREE.Vector3(), alt: new THREE.Vector3(), figPos: new THREE.Vector3(), kopf: new THREE.Vector3(), au: 0, av: 0, ruhe: 0, haltJ: false, schritt: 0, hinweis: new Set(), letzteAnim: '', bild: null, warnT: 0, serie: 0, kipp: 0, halt: 0, kippt: 0, duell: null, ohneW: 0, wurstT: 0, knarzt: false, los: g.rnd() * 9 | 0 }); s.fahrer?.hold?.(null, 'right'); s.el?.wurst.classList.remove('da', 'haps'); if (s.el?.serie) serieBild(s);
   while (s.brot.lagen.length) s.brot.runter(); for (const q of s.dinge) { q.da = true; q.o.visible = true; } s.lok.s0 = s.lokS0; s.riss = null; for (const b of s.balken) { b.q = 1e9; b.gewarnt = false; tor(s, b, 0); } for (const w of s.W) for (const h of w.huerden) h.weg = false; s.kochDa = true; if (s.gegen) s.gegen.o.visible = false; wertung(g);
 }
 
@@ -129,9 +129,9 @@ function tor(s, b, weg) { b.frei = weg; const k = Math.min(1, weg); s.gl.at(b.s,
 /** Hoher Turm: Wind legt ihn schief. Gegenlenken oder ducken richtet ihn auf, sonst fliegen die obersten drei Scheiben */
 function turm(g, dt) {
   const { s } = g, n = s.brot.lagen.length, w = s.boe + s.sog, hoch = klemm((n - TURM[0]) / TURM[1], 0, 1), gut = s.tief || Math.abs(s.ix) > .3 && Math.sign(s.ix) === -Math.sign(w);
-  s.gegen = daempf(s.gegen, gut ? 1 : 0, 5, dt); const ziel = Math.abs(w) < .35 || s.ende || s.zust !== 'lauf' ? 0 : Math.sign(w) * hoch * lerp(1.5, .15, klemm(s.gegen * 1.5, 0, 1)); s.kipp = daempf(s.kipp, ziel, Math.abs(ziel) > Math.abs(s.kipp) ? 1.15 : 3.4, dt); s.brot.neig = s.kipp * .62 * (1 + Math.sin(s.t * 11) * .06);
+  s.halt = daempf(s.halt, gut ? 1 : 0, 5, dt); const ziel = Math.abs(w) < .35 || s.ende || s.zust !== 'lauf' ? 0 : Math.sign(w) * hoch * lerp(1.5, .15, klemm(s.halt * 1.5, 0, 1)); s.kipp = daempf(s.kipp, ziel, Math.abs(ziel) > Math.abs(s.kipp) ? 1.15 : 3.4, dt); s.brot.neig = s.kipp * .62 * (1 + Math.sin(s.t * 11) * .06);
   const a = Math.abs(s.kipp); if (a > .5 && !s.knarzt) { s.knarzt = true; g.sound('squeak', { vol: .5, rate: .7 }); hinweis(g, 'turm', 'Der Turm kippt! Gegen den Wind lenken oder ducken.'); } else if (a < .3) s.knarzt = false;
-  if (a > 1) { s.kippt++; s.kipp *= .2; s.gegen = 1; g.sound('crash', { vol: .35, rate: 1.5 }); g.sound('whoosh', { vol: .7, rate: 1.3 }); s.wucht.wackel(.35); reisst(g); verlier(g, 3, 'Turm gekippt!', true); }
+  if (a > 1) { s.kippt++; s.kipp *= .2; s.halt = 1; g.sound('crash', { vol: .35, rate: 1.5 }); g.sound('whoosh', { vol: .7, rate: 1.3 }); s.wucht.wackel(.35); reisst(g); verlier(g, 3, 'Turm gekippt!', true); }
 }
 /** Schluss: Der Lokführer packt eine Bockwurst aus, sobald du auf den letzten drei Wagen bist */
 function duell(g, dt) {

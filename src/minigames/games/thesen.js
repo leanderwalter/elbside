@@ -21,6 +21,7 @@ export default {
 
   async load(g) {
     const s = g.s, { ctx, THREE } = g; toene(ctx.audio); s.story = !!g.opt.story; s.V = new THREE.Vector3(); s.V2 = new THREE.Vector3(); s.blick = new THREE.Vector3();
+    if (s.story) ctx.sky.setHour?.(17.8); // Kapitel 8: kurz vor sechs, nicht acht Uhr morgens. Danach stellt der Ablauf die alte Zeit zurück
     let y = -1e9; for (const [u, n] of [[-2.5, -1], [2.5, -1], [-2.5, 1.6], [2.5, 1.6], [0, 0]]) y = max(y, g.world.height(ORT.x + u * CA + n * SA, ORT.z - u * SA + n * CA)); s.y0 = y + .36;
     const b = s.b = baueBuehne(); b.st.position.set(ORT.x, s.y0, ORT.z); b.st.rotation.y = A; g.add(b.st); g.collider({ type: 'box', x: ORT.x + .3 * SA, z: ORT.z + .3 * CA, w: 4.9, d: 2.8, rot: A, y0: y - 1, y1: s.y0 });
     Object.assign(s, { t: 0, plaetze: PLAETZE.map((p) => ({ ...p, ding: null })), luft: [], hand: null, kombo: 0, komboT: 0, laune: .72, cu: 0, cv: 1.4, hu: 0, hv: 1.4, ruck: 0, wind: 0, boe: null, boeT: 5, richt: 1, tempo: 1, stun: 0, klebt: null, dreh: null, stufe: 1, genagelt: 0, meister: 0, daumen: 0, krumme: 0, meisterTuer: true, tut: 0, spawnT: .1, ts: 1, tsT: 0, phase: 'vor', anf: 0, halt: true, blau: 0, hammer: { sw: .5, zu: .5 }, hn: .1, gesehen: new Set(), goldT: 13, rivT: 15, schwT: 34, letzterRuf: 0 });
@@ -140,7 +141,7 @@ function treffer(g, h) {
 function fest(g, b, p, q) {
   const s = g.s, u = p.u, v = p.v + (p.ny ?? BLATT.nagel), alt = mal(s); b.fest = true; b.tiefe = 1; b.q = q; s.genagelt++; if (q === 3) { s.meister++; s.kombo++; } else { s.meisterTuer = false; s.kombo = max(0, s.kombo + [-2, -1, .5][q]); } s.komboT = 6.5; launeAuf(s, [.05, .075, .09, .115][q] * (b.gold ? 1.5 : 1));
   if (b.i != null) s.gelesen.add(b.i); klang(g, q >= 2 ? 'volltreffer' : 'schlag', { vol: q === 3 ? 1 : .8, rate: 1 + min(.5, s.kombo * .035) }); s.ruck = [.3, .35, .5, .75][q]; if (q === 3) { zeitlupe(s, .12, .085); s.teil.funken(u, v, .14, 22, 1.1); } else s.teil.funken(u, v, .12, 8, .7);
-  if (b.gross) { g.hud('thesen', { de: 'These' }, '96'); return finale(g, b); }
+  if (b.gross) { g.hud('thesen', { de: 'These' }, '96'); return finale(g); }
   const schluss = !s.story && g.left != null && g.left < 10, n = Math.round([60, 100, 120, 150][q] * mal(s) * (b.gold ? 3 : 1) * (schluss ? 2 : 1) / 10) * 10; if (!s.story) g.score(n); else { g.hud('thesen', { de: 'These' }, String(83 + s.genagelt)); }
   zahl(g, u, v - .1, s.story ? ['Hängt.', 'Sitzt.', 'Ein Hieb!', 'Meisterschlag!'][q] : '+' + n, b.gold ? '#ffd24a' : q === 3 ? '#c9ff7d' : '#fff', q === 3 ? 1.35 : 1.05, s.story ? '' : ['geklopft ist auch genagelt', 'sitzt', 'ein Hieb!', 'MEISTERSCHLAG'][q]); if (b.gold) { s.teil.konfetti(u, v, .2, 26, .7); g.sound('coin', { vol: .7 }); }
   s.anz.lies(b.nr, b.text, b.gold); vorlesen(g, b.text); g.ctx.audio.heat?.(min(1, .25 + s.kombo / 14)); reagiere(g, q === 3 ? 'meister' : 'gut'); if (b.ruf && random() < .8) ruf(g, b.ruf, .75, true); else if (random() < .45) ruf(g, q === 3 ? 'meister' : 'gut', .4);
@@ -268,7 +269,7 @@ function tippe(g) {
 
 // --- Menge ---
 function menge(g, dt) {
-  const s = g.s, z = s.hand ?? s.luft.find((b) => !b.junk); const [bu, bv, bn] = s.stun > 0 ? [s.hu, s.hv, .4] : s.schwan.st !== 'aus' ? [s.schwan.u, s.schwan.v, .8] : z ? [z.u, z.v, z.n] : [s.hu, s.hv, .3]; welt(s, bu, bv, bn, s.V); s.blick.lerp(s.V, min(1, dt * 6)); s.blickT = (s.blickT ?? 0) - dt; const neu = s.blickT <= 0; if (neu) s.blickT = .12;
+  const s = g.s, z = s.hand ?? s.luft.find((b) => !b.junk); const [bu, bv, bn] = s.stun > 0 ? [s.hu, s.hv, .4] : s.finT != null ? [0, 1.42, .1] : s.schwan.st !== 'aus' ? [s.schwan.u, s.schwan.v, .8] : z ? [z.u, z.v, z.n] : [s.hu, s.hv, .3]; welt(s, bu, bv, bn, s.V); s.blick.lerp(s.V, min(1, dt * 6)); s.blickT = (s.blickT ?? 0) - dt; const neu = s.blickT <= 0; if (neu) s.blickT = .12;
   for (const L of s.leute) { L.t -= dt; if (L.geht) { const o = L.p.object3d; L.u += Math.sign(L.u) * dt * L.geht; L.n += dt * .5; const v = welt(s, L.u, 0, L.n, s.V); v.y = g.world.height(v.x, v.z); o.position.copy(v); o.rotation.y += Math.atan2(sin(L.zielG - o.rotation.y), cos(L.zielG - o.rotation.y)) * min(1, dt * 5); L.p.update(dt); continue; }
     if (L.warte > 0) { L.warte -= dt; if (L.warte <= 0) { L.p.play?.(L.was, { once: true, speed: L.tempo ?? 1 }); L.t = 1.3; L.was = null; } } else if (L.t <= 0 && s.phase !== 'ende') { L.t = zuf(2, 4.5); const m = mal(s), a = s.laune < .3 ? (L.p.face?.('muede', 4), 'idle') : m >= 3 ? wahl(['cheer', 'dance', 'clap']) : m >= 2 ? wahl(['clap', 'idle', 'talk']) : wahl(['idle', 'talk', 'idle', 'point']); L.p.play?.(a); }
     if (neu) L.p.lookAt?.(s.phase !== 'ende' && s.laune < .25 && L.i % 2 ? null : s.blick); L.p.update(dt); }
@@ -285,12 +286,12 @@ function ende(g, art) {
   else { g.sound('churchbell', { vol: .9 }); g.sound('applause', { vol: .7 }); klang(g, 'jubel'); s.anz.gross(s.genagelt === 1 ? '1 These!' : s.genagelt + ' Thesen!', s.genagelt > 24 ? 'Die Tür ist jetzt schwerer als vorher' : s.genagelt > 10 ? 'Und keine einzige über Kirchensteuer' : 'Der Rest kommt per Post', 2700); s.leute.forEach((L) => { L.p.play?.(wahl(['cheer', 'clap', 'dance'])); L.p.face?.('froh', 5); L.t = 9; }); ruf(g, 'ende', 1); for (const u of [-1.7, 1.7]) s.teil.konfetti(u, 2.4, .5, 50, 1.2); }
 }
 function ausklang(g, dt) {
-  const s = g.s; if (s.et == null) return; s.et += dt; if (s.art !== 'laune' && s.et < 1.6 && random() < dt * 5) s.teil.konfetti(zuf(-1.9, 1.9), 2.6, .5, 12); if (s.et > 2.75 && !s.fertig) { s.fertig = true; s.anz.an(false); const p = g.points ?? 0, buch = `${s.genagelt} Thesen hängen, ${s.meister} davon mit einem Schlag. Daumen: ${s.daumen ? s.daumen + '× blau' : 'heil'}. Thesenbuch: ${s.gelesen.size} von ${THESEN.length} gelesen.`;
-    if (s.story) g.finish(max(p, MEDAILLEN[0]), { text: 'Die 96. hängt. Und alle haben sie gelesen.' }); else if (s.art === 'laune' && p < MEDAILLEN[0]) g.fail('Die Menge hat es sich anders überlegt und ist Eis essen gegangen. ' + buch); else g.finish(p, { text: s.art === 'laune' ? 'Die Menge ist Eis essen, aber was hängt, das hängt. ' + buch : buch }); }
+  const s = g.s; if (s.et == null) return; s.et += dt; if (s.art === 'zeit' && s.et < 1.6 && random() < dt * 5) s.teil.konfetti(zuf(-1.9, 1.9), 2.6, .5, 12); if (s.et > 2.75 && !s.fertig) { s.fertig = true; s.anz.an(false); const p = g.points ?? 0, buch = `${s.genagelt} Thesen hängen, ${s.meister} davon mit einem Schlag. Daumen: ${s.daumen ? s.daumen + '× blau' : 'heil'}. Thesenbuch: ${s.gelesen.size} von ${THESEN.length} gelesen.`;
+    if (s.story) g.finish(max(p, MEDAILLEN[0]), { text: 'Die 96. hängt. Gelesen hat sie noch keiner.' }); else if (s.art === 'laune' && p < MEDAILLEN[0]) g.fail('Die Menge hat es sich anders überlegt und ist Eis essen gegangen. ' + buch); else g.finish(p, { text: s.art === 'laune' ? 'Die Menge ist Eis essen, aber was hängt, das hängt. ' + buch : buch }); }
 }
-/** Story: die 96. hängt, der ganze Platz liest mit */
-function finale(g, b) {
-  const s = g.s; s.phase = 'gelesen'; s.finT = 0; s.kombo = 12; zeitlupe(s, .15, .3); s.ruck = 1; g.sound('churchbell', { vol: 1 }); s.anz.lies(96, LETZTE, true, 5200, true); vorlesen(g, '96. ' + LETZTE); const dran = (ms, f) => setTimeout(() => g.running && f(), ms);
-  dran(1700, () => { s.anz.gross('Man soll auch mal feiern!', '', 2600, '#ffe9b0'); klang(g, 'jubel'); g.sound('cheer', { vol: 1 }); g.sound('applause', { vol: .9 }); g.ctx.audio.music('festival'); for (const L of s.leute) { L.p.say?.(L.i === 0 || L.i === 3 ? RUF.chor[0] : 'Feiern!', 2.8); L.p.play?.(wahl(['cheer', 'dance', 'clap'])); L.t = 12; } for (const u of [-1.7, 0, 1.7]) s.teil.konfetti(u, 2.4, .5, 45, 1.3); });
-  g.tick((dt) => { if (s.finT != null) s.finT += dt; }); dran(4300, () => { s.genagelt = max(1, s.genagelt); s.art = 'story'; s.phase = 'ende'; s.et = 0; g.ctx.save.set('thesen:gelesen', [...s.gelesen]); });
+/** Story: die 96. hängt und bleibt zu. Glocke, dann Stille; gelesen und gejubelt wird erst danach in Kapitel 8 */
+function finale(g) {
+  const s = g.s; s.phase = 'haengt'; s.finT = 0; s.kombo = 0; zeitlupe(s, .15, .3); s.ruck = 1; g.sound('churchbell', { vol: 1 }); s.menge?.setVolume?.(.05); const dran = (ms, f) => setTimeout(() => g.running && f(), ms);
+  for (const L of s.leute) { L.warte = 0; L.was = null; L.t = 12; L.p.play?.('idle'); } [[700, 1], [1500, 2]].forEach(([ms, i], k) => dran(ms, () => { s.leute[i].p.say?.(RUF.zu[k], 1.9); s.leute[i].p.face?.('staunen', 3); })); // die Oma, dann das Kind
+  g.tick((dt) => { if (s.finT != null) s.finT += dt; }); dran(2600, () => { s.genagelt = max(1, s.genagelt); s.art = 'story'; s.phase = 'ende'; s.et = 0; g.ctx.save.set('thesen:gelesen', [...s.gelesen]); });
 }

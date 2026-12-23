@@ -13,7 +13,7 @@ const SPRUCH = {
   butter: ['Käthe: „Da ist nicht mal der Kaffee übergeschwappt.“', 'Bolle: „Schöner parkt bei uns keiner.“'], sauber: ['Bolle: „Ich schreib nichts auf. Ausnahmsweise.“', 'Käthe: „Nu guck. Fahren kannste also.“'],
   holprig: ['Käthe: „Der Stoßdämpfer war eh von 1987.“', 'Bolle: „Das hört man bis Kemberg.“'], schrott: ['Bolle: „Das Rad da drüben, gehört das dir?“', 'Käthe: „Pappe ist geduldig.“'],
   dach: ['Käthe: „So rum kommt man besser an den Unterboden.“', 'Bolle: „Der TÜV sagt: nein.“'], bus: ['Bolle: „Der Bus war erst nächstes Jahr mit Verschrotten dran.“', 'Käthe: „Einmal Markt, bitte.“'],
-  punkt: ['Philine: „Fünfundneunzig. Historisch korrekt.“'], sechs: ['These 96: Man soll auch mal fliegen.'], gewonnen: ['Bolle: „Ich hab die Augen zugehabt. War’s schön?“', 'Käthe: „Durch den Ring! Und die Wimpern sind noch dran.“'], verloren: ['Käthe: „Null ist auch eine Zahl.“', 'Bolle: „Alles hatten wir. Nichts haben wir auch.“'], nix: ['Bolle: „Und jetzt noch mal mit Schwung, ja?“'],
+  punkt: ['Philine: „Fünfundneunzig. Historisch korrekt.“'], sechs: ['Philine: „Sechsundneunzig. Dafür fehlt mir die Quelle.“'], gewonnen: ['Bolle: „Ich hab die Augen zugehabt. War’s schön?“', 'Käthe: „Durch den Ring! Und die Wimpern sind noch dran.“'], verloren: ['Käthe: „Null ist auch eine Zahl.“', 'Bolle: „Alles hatten wir. Nichts haben wir auch.“'], nix: ['Bolle: „Und jetzt noch mal mit Schwung, ja?“'],
 };
 /** Beschriftung einer Taste für das Gerät, das gerade benutzt wird */
 const KNOPF = { fwd: ['RT', 'Gas'], sprint: ['X', 'Zündung'], jump: ['A', 'Sprung'], back: ['Stick ↓', 'Stick ↓'], left: ['Stick ←', 'Stick ←'], right: ['Stick →', 'Stick →'], hoch: ['Stick ↑', 'Stick ↑'] };

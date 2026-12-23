@@ -29,7 +29,7 @@ export default {
       await s.talk('kaethe', ['Na, Schlafmütze. Kaffee steht da. Der Löffel steht auch. Von alleine.', 'Dein Schnösel mit der App war heute schon auf. Um sechs. Mit Koffer.', 'Kein Mensch mit gutem Gewissen ist um sechs auf.'], { options: [
         { text: 'Du bist auch um sechs auf.', antwort: 'Ich hab Brötchen. Das ist was anderes. Brötchen sind ein Alibi.' },
         { text: 'Vielleicht joggt er nur?', antwort: 'Mit Koffer? Dann joggt er nach Hamburg.' }] });
-      ctx.audio.play('chime', { rate: 1.4 }); s.objective('Dein Telefon klingelt.'); await s.wait(.6);
+      ctx.audio.play('chime', { rate: 1.4 }); s.objective('Dein Handy klingelt.'); await s.wait(.6);
       await w.rede([['rike', 'Rike Anker, MS Katharina. Bist du der Mensch, der das Papier sucht?'], ['rike', 'Hier unten in Kleinwittenberg lädt einer im Anzug einen Koffer in ein Motorboot.'], ['rike', 'Er trägt eine Schwimmweste. Über der Krawatte.']]);
       await s.talk('kaethe', ['KW. Kleinwittenberg! Und ich war bei Knackwurst.', 'Nimm die Schwalbe. Und fahr anständig. Also schnell. Aber anständig.']);
     });
@@ -43,7 +43,7 @@ export default {
       const ab = w.abschlepp(m, [['rike', 'Da treibt eine Schwalbe an mir vorbei. Ich hab sie dir wieder hingestellt.'], ['kaethe', 'Die Schwalbe kann nicht schwimmen. Ich hab’s auch mal probiert.']]), aus = w.rufe(KAI, [
         [620, 'rike', 'Er fragt mich, ob das hier der Weg nach Hamburg ist. Ich hab gesagt: grundsätzlich ja.'],
         [250, 'rike', 'Er hat den Zündschlüssel gefunden. Jetzt hast du keine Zeit mehr.']]), uhr = s.frist(105, 'Weg ist er. Er hat noch gewinkt. Rike sagt: mit beiden Händen.');
-      await s.goto({ x: KAI.x + 6, z: KAI.z - 5, r: 13, label: 'Schiffsanleger', text: 'Zum Schiffsanleger, bevor er den Motor findet. Umschalt: flach machen.' }); uhr(); aus(); ab(); b?.wegdamit?.();
+      await s.goto({ x: KAI.x + 6, z: KAI.z - 5, r: 13, label: 'Schiffsanleger', text: 'Zum Schiffsanleger, bevor er den Motor findet. Shift: flach machen.' }); uhr(); aus(); ab(); b?.wegdamit?.();
     });
 
     await s.step('ablegen', async () => {

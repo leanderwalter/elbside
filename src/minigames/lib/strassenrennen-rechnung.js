@@ -8,6 +8,8 @@ export const WAGEN = [
   { id: 'dienstwagen', name: 'Der Dienstwagen', typ: 'limousine', farbe: '#24405f', v: 60.5, a: 13, q: 23.5, drift: .85, m: 1.7, text: 'Schwer, schnell, unbeeindruckt. Bremst wie eine Behörde.', werte: [5, 2, 3, 2] },
   { id: 'zweitakter', name: 'Die Zweitakt-Rakete', typ: 'wartburg', farbe: '#3f9aa6', v: 56, a: 16.5, q: 22, drift: 1.5, m: .85, text: 'Heck lebt, Auspuff auch. Wer driftet, fliegt.', werte: [2, 5, 2, 5] },
 ];
+/** Käthes Trabant: fährt nur in der Geschichte und steht deshalb nicht in der Auswahl */
+export const GERDA = { id: 'gerda', name: 'Gerda', typ: 'trabant', farbe: '#9fc3c0', v: 57, a: 16.5, q: 24, drift: 1.3, m: .85, text: 'Sechsundzwanzig PS und eine Seele.', werte: [3, 5, 3, 4] };
 export const WERTE = ['Tempo', 'Antritt', 'Haftung', 'Drift'];
 
 /** Gegner. q/b/v = Kurventempo, Bremse, Spitze; ziel = Meter, um die er gern vor dir läge; start = Reaktionszeit */

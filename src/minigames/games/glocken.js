@@ -40,14 +40,14 @@ const CSS = `
 
 export default {
   id: 'glocken', cat: 'geschick', name: { de: 'Das Glockenspiel' },
-  desc: { de: 'Drei Lieder für den ganzen Schlossplatz, gespielt an echten Seilen. Und in der Ecke hängt Auguste. Bitte nicht wecken. Oder doch.' },
+  desc: { de: 'Lieder für den ganzen Schlossplatz, gespielt an echten Seilen. Und in der Ecke hängt Auguste. Bitte nicht wecken. Oder doch.' },
   how: [{ keys: 'A S D F, später J K', de: 'Seil ziehen, wenn die Perle im Ring ist. Lange Noten halten' }, { keys: 'Leertaste', de: 'Auf dem Taktstrich: Auguste wecken. Dann zählt alles mehr, aber sie will jeden Takt gezogen werden' }, globalThis.matchMedia?.('(pointer: coarse)').matches ? { keys: 'Finger', de: 'Seil antippen und halten. Auguste: Glocke oder Bildrand antippen' } : { keys: 'Gamepad', de: '← ↑ → X Y B, Auguste mit A oder einer Schultertaste' }],
   place: { x: -384, z: -28.5, heading: 2.21 }, radius: 3,
   score: { label: { de: 'Punkte' }, better: 'high', medals: [90000, 150000, 195000], fmt: (v) => zahl(v) + ' Punkte' },
   hour: STUNDEN[0], weather: 'clear', countdown: false,
 
   async load(g) {
-    const s = g.s = { lieder: lieder(), stand: neuerStand(), li: 0, phase: 'laden', partie: null, gehalten: new Map(), stimm: [], padAlt: [], warteT: 0, bild: 0, tip: { auguste: 0 }, rolle: [] }, { ctx } = g;
+    const s = g.s = { lieder: lieder(), stand: neuerStand(), li: 0, phase: 'laden', partie: null, gehalten: new Map(), stimm: [], padAlt: [], warteT: 0, bild: 0, tip: { auguste: 0 }, rolle: [] }, { ctx } = g; s.letztes = g.opt.story ? 0 : 2; // in der Geschichte reicht ein Lied, mit dem großen Schluss
     ctx.player.setVisible?.(false); ctx.audio.music('aus');
     const boden = g.y(ORT.x, ORT.z), si = Math.sin(ORT.h), co = Math.cos(ORT.h); s.stelle = (x, z) => [ORT.x + x * co + z * si, ORT.z - x * si + z * co]; s.fuss = boden; s.auge = new THREE.Vector3(ORT.x, boden + 6, ORT.z);
     s.klang = await Klang.hole(g); g.off.push(() => s.klang.ende()); await s.klang.lade();
@@ -66,12 +66,12 @@ export default {
   lied(g, i) {
     const s = g.s, L = s.L = s.lieder[i]; s.li = i; s.phase = 'lied'; s.partie = new Partie(L, s.stand); s.zeile = -1; s.tAlt = -9; s.tremolo = -1; s.taktAlt = -99; s.klick = -5; s.el.d.classList.remove('pause'); s.platz.schau = false; s.letzt = performance.now(); s.gehalten.clear(); s.kam.art = 'stube'; s.kam.t = 0; s.stube.root.visible = true; s.stube.augusteAus();
     if (s.stube.n !== L.spuren) s.stube.seile(L.spuren, this.tasten(g)); s.geraet = null; if (g.ctx.sky && i) g.ctx.sky.setHour(STUNDEN[i]);
-    const vor = L.s * 4 + (i ? 1.1 : 2.6); s.klang.starte(L, vor); g.hud('lied', { de: 'Lied' }, `${i + 1} von 3`);
-    s.el.titel.innerHTML = `<em>${i ? 'Eine Glocke mehr: Taste ' + this.tasten(g)[L.spuren - 1] : 'Lied 1 von 3'}</em><h3>${L.name}</h3><p>${L.von}</p>`; s.el.titel.classList.add('an'); s.titelBis = -L.s * 4 + (i ? .3 : .1); this.anzeige(g, true);
+    const vor = L.s * 4 + (i ? 1.1 : 2.6); s.klang.starte(L, vor); g.hud('lied', { de: 'Lied' }, `${i + 1} von ${s.letztes + 1}`);
+    s.el.titel.innerHTML = `<em>${i ? 'Eine Glocke mehr: Taste ' + this.tasten(g)[L.spuren - 1] : s.letztes ? 'Lied 1 von 3' : 'Für den ganzen Schlossplatz'}</em><h3>${L.name}</h3><p>${L.von}</p>`; s.el.titel.classList.add('an'); s.titelBis = -L.s * 4 + (i ? .3 : .1); this.anzeige(g, true);
   },
   /** zwischen den Liedern: hinunter auf den Platz */
   umgriff(g) {
-    const s = g.s, r = s.partie.schluss(), letztes = s.li === 2; s.phase = letztes ? 'ende' : 'umgriff'; s.warteT = letztes ? 4.4 : 3; s.klang.endeLied(); for (const v of s.stimm) v?.daempfe?.(.5); s.stimm.length = 0; s.stube.stim = 0; s.kam.art = 'platz'; s.kam.t = 0; s.stube.root.visible = false; if (s.kuester) s.kuester.object3d.visible = false; s.el.text.style.opacity = 0; s.el.aug.className = 'gl-aug'; s.el.d.classList.add('pause'); s.platz.schau = true;
+    const s = g.s, r = s.partie.schluss(), letztes = s.li === s.letztes; s.phase = letztes ? 'ende' : 'umgriff'; s.warteT = letztes ? 4.4 : 3; s.klang.endeLied(); for (const v of s.stimm) v?.daempfe?.(.5); s.stimm.length = 0; s.stube.stim = 0; s.kam.art = 'platz'; s.kam.t = 0; s.stube.root.visible = false; if (s.kuester) s.kuester.object3d.visible = false; s.el.text.style.opacity = 0; s.el.aug.className = 'gl-aug'; s.el.d.classList.add('pause'); s.platz.schau = true;
     const st = s.stand.stimmung; s.platz.juble(letztes ? 6 : 2.6); g.sound(st > .4 ? 'applause' : 'crowd', { vol: .7 }); if (st > .55) g.sound('cheer', { vol: .7 }); s.platz.konfetti(0, 5, -13, letztes ? 150 : 50, 5);
     const lob = st > .8 ? 'Der Platz tobt' : st > .5 ? 'Applaus, sogar vom Ordnungsamt' : st > .2 ? 'Höflicher Beifall' : 'Einer klatscht. Es war eine Mücke.'; s.el.titel.innerHTML = `<em>${s.L.name}</em><h3>${lob}</h3><p>${r.praemie ? `${r.zuege} Züge Auguste bis zum Schluss: +${zahl(r.praemie)}` : s.stand.zuege ? 'Auguste schläft wieder.' : 'Auguste hat durchgeschlafen. Leertaste auf dem Taktstrich weckt sie.'}</p>`; s.el.titel.classList.add('an'); this.anzeige(g, true);
     if (letztes) for (let i = 0; i < 26; i++) s.klang.glocke([64, 68, 71, 76, 80, 83][i * 5 % 6], { liedT: s.klang.lied() + .35 + i * .13, vol: .55 - i * .012, pan: (i % 5 - 2) * .2 });
@@ -90,7 +90,7 @@ export default {
     const vt = Math.floor(schlag * 4); if (vt !== s.tremolo) { s.tremolo = vt; P.haelt.forEach((n, i) => { if (n && vt / 4 * L.s > n.t + .1) { klang.glocke(n.m, { liedT: (vt + 1) / 4 * L.s, vol: .34 + .1 * (vt % 2), pan: this.pan(g, i) }); stube.glueh[i] = Math.max(stube.glueh[i], .7); stube.ampl[i] = .02; stube.spritz(stube.S[i], FARBEN[i], 2, 1.2); } }); }
     // schwerer Schlag: Tauben, Kamera
     const tk = Math.floor(takt); if (tk !== s.taktAlt) { s.taktAlt = tk; if (t > 0 && s.stand.stimmung > .4) stube.scheuche(P.auguste.an ? .4 : .12 + .2 * (s.stand.mal - 2)); }
-    const st = s.stand.stimmung, mal = s.stand.mal, finale = s.li === 2 && t > L.len - 11; klang.setzeLagen([1, mal > 1 ? 1 : 0, mal > 2 ? 1 : 0, mal > 3 ? 1 : P.auguste.an ? .5 : 0]); stube.stim = st; stube.frame(dt, takt); const hin = this.hinweis(g, P, t); stube.zeichne(P, t, P.auguste.an, hin); platz.frame(dt, finale ? Math.max(st, .5) : st, schlag, L.bpm, s.auge, g.ctx.sky.night ?? 0);
+    const st = s.stand.stimmung, mal = s.stand.mal, finale = s.li === s.letztes && t > L.len - 11; klang.setzeLagen([1, mal > 1 ? 1 : 0, mal > 2 ? 1 : 0, mal > 3 ? 1 : P.auguste.an ? .5 : 0]); stube.stim = st; stube.frame(dt, takt); const hin = this.hinweis(g, P, t); stube.zeichne(P, t, P.auguste.an, hin); platz.frame(dt, finale ? Math.max(st, .5) : st, schlag, L.bpm, s.auge, g.ctx.sky.night ?? 0);
     if (finale) { s.funkT = (s.funkT ?? 0) - dt; if (s.funkT < 0) { s.funkT = L.s * 2; platz.konfetti(g.rnd(-6, 6), 2, -12, 14, 5.5); } }
     s.kuester?.update?.(dt); this.anzeige(g); if (s.stand.reihe >= 36) return g.fail({ de: '36 Noten ohne einen Ton. Der Küster hat auf Band umgestellt.' }); if (s.stand.reihe === 14) { s.stand.reihe++; this.sagt(g, 'leer', 1); }
     if (t > L.len + .5) this.umgriff(g);
@@ -159,7 +159,7 @@ export default {
   },
   kamera(g, c, dt) {
     const s = g.s, k = s.kam, st = s.stube.root, w = s.stube.wackel; k.t += dt || .016; const T = performance.now() / 1000; let fov = 58;
-    if (k.art === 'stube') { const f = s.li === 2 && s.partie && s.klang.t0 != null ? THREE.MathUtils.smoothstep(s.klang.lied(), s.L.len - 13, s.L.len - 2) : 0, t0 = Math.max(0, 1 - k.t / 1.1) ** 3, puls = s.L && s.phase === 'lied' ? Math.exp(-(((s.klang.lied() / s.L.s) % 1 + 1) % 1) * 5) * s.stand.stimmung : 0;
+    if (k.art === 'stube') { const f = s.li === s.letztes && s.partie && s.klang.t0 != null ? THREE.MathUtils.smoothstep(s.klang.lied(), s.L.len - 13, s.L.len - 2) : 0, t0 = Math.max(0, 1 - k.t / 1.1) ** 3, puls = s.L && s.phase === 'lied' ? Math.exp(-(((s.klang.lied() / s.L.s) % 1 + 1) % 1) * 5) * s.stand.stimmung : 0;
       k.pos.copy(AUGE).add(V1.set(Math.sin(T * .5) * .03 + Math.sin(T * 41) * w * .05, Math.sin(T * .7) * .015 + Math.sin(T * 53) * w * .045 + t0 * .5 - puls * .006, t0 * .8 - f * .12)); k.look.copy(BLICK).add(V1.set(Math.sin(T * .4) * .04, Math.sin(T * 37) * w * .03 + t0 * 1.2, 0)); st.localToWorld(k.pos); st.localToWorld(k.look); fov = 58 - f * 3; }
     else { const u = k.t / 4, [px, pz] = s.stelle(-1.8 + u * 2.6, -2.6 - u * 1.8), [lx, lz] = s.stelle(.4 - u * .6, -15); k.pos.set(px, s.fuss + 2.5 + u * .5, pz); k.look.set(lx, s.fuss + 1.5, lz); fov = 58; } // vom Fuß des Turms in die Gesichter
     c.position.copy(k.pos); c.lookAt(k.look); const breit = c.aspect < 1.25 ? 2 * Math.atan(Math.tan(.6) / c.aspect) * 57.3 : 0; fov = Math.max(fov, breit); if (Math.abs(c.fov - fov) > .01) { c.fov = fov; c.updateProjectionMatrix(); } s.auge = k.art === 'stube' ? k.pos : (V3.set(ORT.x, s.fuss + 6, ORT.z));

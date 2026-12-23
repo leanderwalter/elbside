@@ -61,17 +61,17 @@ export const THESEN = [
   ['Wer „ist doch nur ein Schnupfen“ sagt, putzt die Klinken.'],
   ['Eine Baustelle ohne Zuschauer kommt nicht voran.', 'Deshalb stehen wir ja hier!'],
 ];
-/** nur im Story-Modus */
-export const LETZTE = 'Man soll auch mal feiern.';
+/** nur im Story-Modus: Hier hängt das Blatt nur. Den ganzen Satz liest erst Kapitel 8 vor (Schritt „tuer“), also nirgends im Spiel verraten */
+export const LETZTE = 'Man soll …';
 
 /** fremde Plakate: [Zeile groß, Zeile klein, Grund, Schrift] */
 export const PLAKATE = [
-  ['ABLASS 2.0', 'Falsch geparkt? Vergeben! Ab 9,99 €', '#f2c230', '#1c1c1c'],
+  ['ABLASS 2.0', 'Falsch geparkt? Vergeben! Ab 4,80 €', '#f2c230', '#1c1c1c'],
   ['KATZE WEG', 'Hört auf „Nein!“. Meistens.', '#f4f1e6', '#b02a20'],
   ['Ü30-PARTY', 'Ende 22 Uhr. Wir haben Kinder.', '#d6308a', '#ffffff'],
   ['WG-ZIMMER', '9 m², 790 € kalt, Blick auf Wand', '#5bc0be', '#0f2a2e'],
   ['FITNESS!', '2 Jahre zahlen, 1 Woche hingehen', '#ff6b2c', '#ffffff'],
-  ['FLOHMARKT', 'Alles muss raus. Auch Onkel Rolf.', '#7bbf4a', '#13240c'],
+  ['FLOHMARKT', 'Alles muss raus. Auch Onkel Horst.', '#7bbf4a', '#13240c'],
   ['COACHING', 'Werde Coach! Coachen lernen vom Coach', '#5a3fa0', '#ffe9a8'],
   ['HÜPFBURG', 'zu vermieten, leicht undicht', '#2f7de0', '#fff6d0'],
 ];
@@ -94,5 +94,5 @@ export const RUF = {
   voll: ['Tür voll! Umdrehen!', 'Nächste Seite!', 'Weiterblättern!'],
   klopf: ['Herein!', 'Ist offen!', 'Keiner da!'],
   ende: ['Zugabe!', 'Bravo!', 'Das häng ich mir auf!', 'Hurra!'],
-  chor: ['Man soll auch mal feiern!'],
+  zu: ['Pssst.', 'Was steht drauf?'], // die 96. hängt und ist noch zu
 };

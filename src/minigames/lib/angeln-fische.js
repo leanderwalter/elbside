@@ -84,7 +84,7 @@ const SPRUECHE = {
   hindernis: ['Der will nach Hause! Halt gegen!', 'Nicht in den Kram lassen, da kommt der nie wieder raus!'],
   klein: ['Den nimmt nicht mal die Katze.', 'Für die Suppe zu klein, fürs Herz genau richtig.', 'Der ist noch in der Ausbildung.'],
   gut: ['Nu, das ist ein Fisch.', 'Sauber. Hätt ich genauso gemacht. Nur schneller.', 'Schönes Tier. Der Fisch auch.', 'Weitermachen. Nicht grinsen, das merken die.'],
-  gross: ['Mensch, Kinder! Das ist kein Fisch, das ist ein Mitbewohner.', 'Den erzählst du noch deinen Enkeln. Mit zehn Zentimetern extra.', 'Mach mal ein Foto. Mir glaubt ja keiner mehr.', 'Meiner war so jroß. Nee, warte. So.'],
+  gross: ['Mensch, Kinder! Das ist kein Fisch, das ist ein Mitbewohner.', 'Den erzählst du noch deinen Enkeln. Mit zehn Zentimetern extra.', 'Mach mal ein Foto. Mir glaubt ja keiner mehr.', 'Meiner war größer. Hat bloß keiner gesehen.'],
   muell: ['Auch ein Fang. Die Elbe sagt danke.', 'Kein Fisch, aber wehrt sich weniger.', 'Leg’s zu den anderen. Wir machen ein Museum auf.'],
   neu: ['Kommt ins Fangbuch. Ordentlich schreiben.'],
   koeder: ['Toter Köderfisch an den Haken. Jetzt kommen die mit Zähnen.', 'Klein gegen groß tauschen. So fing die Hanse auch an.'],

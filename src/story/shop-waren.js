@@ -14,6 +14,10 @@ export const WAREN = [
   { id: 'super', name: 'Super Plus Plus', text: 'Für das Fahrzeug, mit dem du gekommen bist. Eine Minute lang Rückenwind von innen.', preis: 8, wo: ['tanke'], bild: 'kanister', w: { art: 'schub', dauer: 60, wert: 2.6 } },
   { id: 'reparatur', name: 'Einmal ausbeulen', text: 'Uwe hat einen Gummihammer und zu allem eine Meinung. Danach ist dein Fahrzeug wieder heil.', preis: 10, wo: ['tanke'], bild: 'hammer', w: { art: 'reparatur' } },
   { id: 'duftbaum', name: 'Duftbaum „Elbluft“', text: 'Zehn Minuten lang mehr Trinkgeld. Riecht nach Schilf und Zuversicht.', preis: 3, wo: ['tanke'], bild: 'baum', w: { art: 'trinkgeld', dauer: 600, wert: 1.5 } },
+  // Motor der Schwalbe, bleibt für immer. wert = Stufe für ctx.schwalbe.setTuning, der Reihe nach zu kaufen (shop.js, nehmen)
+  { id: 'motor1', name: 'Fein eingestellt', text: 'Uwe dreht eine Schraube um eine Viertelumdrehung. Er sagt, das ist der ganze Trick. 88 km/h.', preis: 80, wo: ['tanke'], bild: 'hammer', w: { art: 'motor', wert: 1 } },
+  { id: 'motor2', name: 'Großer Vergaser', text: 'Passt nicht. Passt doch. 97 km/h, und der Nachbar weiß, wann du kommst.', preis: 160, wo: ['tanke'], bild: 'hammer', w: { art: 'motor', wert: 2 } },
+  { id: 'motor3', name: 'Fragt lieber nicht', text: 'Käthe sagt: Frag Uwe. Uwe sagt: Frag nicht. 110 km/h.', preis: 320, wo: ['tanke'], bild: 'hammer', w: { art: 'motor', wert: 3 } },
 ];
 /** Outfits für ctx.player.restyle. ab = {these: 25} heißt: erst zu haben, wenn so viele Thesen gefunden sind */
 export const OUTFITS = [

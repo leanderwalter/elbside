@@ -29,7 +29,7 @@ export default {
     const std = (o) => new THREE.MeshStandardMaterial(o), dt = dachMuster(); dt.repeat.set(1 / 2.4, 1 / 2.4);
     const bild = flut(std({ map: B.tex, roughness: .85, vertexColors: true }), F), glas = std({ map: B.tex, emissiveMap: B.tex, emissive: '#ffb469', emissiveIntensity: 0, roughness: .35, metalness: .1, vertexColors: true });
     const tuer = flut(std({ map: thesenTuer(), roughness: .5, metalness: .45 }), { ...F, k: .8 });
-    const add = (k, m, o) => { const q = b.mesh(k, m, o); if (q) huelle.add(q); return q; };
+    const oben = [], add = (k, m, o) => { const q = b.mesh(k, m, o); if (q) { huelle.add(q); if (/kupfer|dach|bild|glas|tuer/.test(k)) oben.push(q); } return q; }; // oben: von keiner Stelle im Raum zu sehen, auch nicht durch die offene Nordtür
     add('putz', flut(['plaster', { color: '#ffffff', vertexColors: true }], { ...F, fleck: .5 }), { flood: .5, uv: false }); add('stein', flut(['sandstone', { color: '#ffffff', vertexColors: true, joint: '#6f6350' }], F), { flood: .5, uv: false });
     add('zier', flut(['sandstone', { color: '#ffffff', vertexColors: true, strength: .2, joint: '#51473a', scale: 1.4 }], F), { flood: .5, uv: false });
     add('kupfer', flut(['copper', { color: '#ffffff', vertexColors: true }], { ...F, color: '#ffa336', k: .95 }), { flood: .35, uv: false }); add('dach', flut(std({ map: dt, roughness: .55, vertexColors: true }), { ...F, k: .35 }), { flood: .15 });
@@ -57,13 +57,13 @@ export default {
     // immer, wenn der Innenraum zu sehen ist: die Hülle selbst wirft nur mit ihren Rückseiten, deshalb schien die Sonne bisher durch Südwand und Dach auf Boden und Nordwand.
     const N0 = E0 + .3, N1 = E1 - .3, CH = [[54.2, N1], [59.2, 13.5], [59.2, 6.43], [54.2, N0]], GR = [[.3, N0], [.3, N1], ...CH], bug = [[.3, MITTE], [54.2, MITTE]], sb = new Bau(M); sb.to('schatten').prism(GR, UNTEN, TRAUFE, { top: false }).lathe([[6.9, UNTEN], [6.9, 62], [.3, 85.5]], 14, { flat: true });
     for (const [a, c] of [[[.3, N0], [54.2, N0]], [[54.2, N1], [.3, N1]]]) sb.quad([a[0], TRAUFE, a[1]], [c[0], TRAUFE, c[1]], [c[0], FIRST - .3, MITTE], [a[0], FIRST - .3, MITTE]); for (let i = 0; i < 3; i++) sb.tri([CH[i][0], TRAUFE, CH[i][1]], [CH[i + 1][0], TRAUFE, CH[i + 1][1]], [bug[1][0], FIRST - .3, MITTE]); sb.tri([.3, TRAUFE, N0], [.3, TRAUFE, N1], [.3, FIRST - .3, MITTE]);
-    const wurf = sb.mesh('schatten', new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide }), { cast: true, uv: false }); wurf.userData.far = false; wurf.visible = false; root.add(wurf); let fern = false; // erst ausblenden, wenn die Fern-Fassung aus der Hülle gebaut ist
+    const wurf = sb.mesh('schatten', new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide }), { cast: true, uv: false }); wurf.userData.far = false; wurf.visible = false; root.add(wurf); let fern = false, imRaum = false; // erst ausblenden, wenn die Fern-Fassung aus der Hülle gebaut ist
     return {
       object3d: root, colliders, lodDist: 1000, maxDist: 14000,
       update(dt, c, d) {
         const s = ctx.sky, nacht = s?.night ?? 0; uF.value = nacht * F.voll; glas.emissiveIntensity = nacht * 3.6; uG.value = nacht;
         const h = s?.hour ?? 14; if (Math.abs(h - uhrZeit) > .008) { uhrZeit = h; for (let i = 0; i < 8; i++) zeiger.setMatrixAt(i, zm.copy(ZA[i][0]).multiply(zr.makeRotationZ(-(i % 2 ? h % 1 : h % 12 / 12) * TAU)).multiply(ZA[i][1])); zeiger.instanceMatrix.needsUpdate = true; }
-        const [u, v] = lokal(cam.position.x, cam.position.z), y = cam.position.y, drin = u > -1 && u < 61 && v > E0 - .4 && v < 19 && y < 27; innen.group.visible = drin || y < 16 && Math.hypot(u - 9.8, v - 1) < 22 && v < 1.6; if (innen.group.visible) innen.update(dt, nacht, s, u, v); fern ||= !!ctx.landmarks?.list?.find((q) => q.object3d === root)?.far; const tief = fern && drin && v > 3.6 && y > 7.6 && Math.hypot(u - 9.8, v - 1) > 6; huelle.visible = !tief; wurf.visible = innen.group.visible;
+        const [u, v] = lokal(cam.position.x, cam.position.z), y = cam.position.y, drin = u > -1 && u < 61 && v > E0 - .4 && v < 19 && y < 27; innen.group.visible = drin || y < 16 && Math.hypot(u - 9.8, v - 1) < 22 && v < 1.6; if (innen.group.visible) innen.update(dt, nacht, s, u, v); fern ||= !!ctx.landmarks?.list?.find((q) => q.object3d === root)?.far; const tief = fern && drin && v > 3.6 && y > 7.6 && Math.hypot(u - 9.8, v - 1) > 6; huelle.visible = !tief; wurf.visible = innen.group.visible; const raum = fern && drin; if (raum !== imRaum) { imRaum = raum; zeiger.count = raum ? 0 : 8; for (const q of oben) q.visible = !raum; for (const q of huelle.children) { const w = q.userData.wirft ??= q.castShadow; q.castShadow = w && !raum; } }
         steigen.update(dt);
       },
     };

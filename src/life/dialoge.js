@@ -97,7 +97,7 @@ export const ZEILEN = [
     'Hecke: ein Meter fünfundzwanzig. Ich hab einen Zollstock dabei.', 'Zucchini? Nimm. Bitte. Nimm viele.', 'Mittagsruhe ist von eins bis drei. Atmen ist erlaubt.', 'Mein Gartenzwerg ist weg. Der Nachbar grinst. Ich schreib alles auf.', 'Radieschen brauchen vier Wochen. Mein Rasenmäher braucht seit März.',
   ]),
   ...G({ ort: 'siedlung' }, [
-    'Bei uns in der Straße passiert nüscht. Und alle gucken zu.', 'Die Post war schon da. Bei allen. Ich hab’s gesehen.', 'Wenn du hier parkst, kennt um fünf jeder dein Kennzeichen.', 'Dienstag ist Papiertonne. Gib’s weiter.', 'Der Bus kommt gleich. Gleich ist hier eine Himmelsrichtung.', 'Hier draußen ist es ruhig. Bis einer den Laubbläser findet.',
+    'Bei uns in der Straße passiert nischt. Und alle gucken zu.', 'Die Post war schon da. Bei allen. Ich hab’s gesehen.', 'Wenn du hier parkst, kennt um fünf jeder dein Kennzeichen.', 'Dienstag ist Papiertonne. Gib’s weiter.', 'Der Bus kommt gleich. Gleich ist hier eine Himmelsrichtung.', 'Hier draußen ist es ruhig. Bis einer den Laubbläser findet.',
   ]),
   ...G({ ort: 'land' }, [
     'Wenn du hier wen triffst, dann mit Absicht.', 'Da hinten: Kraniche. Davor: ich. Dazwischen: Feld.', 'Netz gibt’s hier keins. Dafür Rehe.', 'Zur Stadt? Immer auf die zwei Türme zu. Hat vor fünfhundert Jahren auch schon geklappt.',
@@ -272,7 +272,7 @@ export const BEWOHNER = [
       a: { text: 'Halt. Zollstock. Deine Schuhe stehen vier Zentimeter auf meiner Parzelle.', wahl: [{ t: 'Einen Schritt zurücktreten', zu: 'brav' }, { t: '„Ihre Hecke ist aber auch zu hoch.“', zu: 'hecke' }, { t: '„Was wächst denn hier Schönes?“', zu: 'samen' }] },
       brav: { text: 'Siehste. Geht doch. So einen Nachbarn hätte ich gern. Meiner hat einen Laubbläser und keine Seele.', wahl: [{ t: '„Haben Sie Ärger?“', zu: 'samen' }, { t: 'Leise weitergehen' }] },
       hecke: { text: 'Eins-fünfundzwanzig! Auf den Millimeter! Ich hab sie heute früh gekämmt!', wahl: [{ t: '„Respekt. Wirklich.“', zu: 'samen' }, { t: '„Eins-sechsundzwanzig.“', zu: 'messen' }] },
-      messen: { text: '… Eins-sechsundzwanzig. Wegen dem Regen. Du hast ein Auge, Mensch. Hier, zwei Euro, und du hast nüscht gesehen.', wahl: [{ t: 'Nichts gesehen haben', geld: 2, merke: 'samen' }] },
+      messen: { text: '… Eins-sechsundzwanzig. Wegen dem Regen. Du hast ein Auge, Mensch. Hier, zwei Euro, und du hast nischt gesehen.', wahl: [{ t: 'Nichts gesehen haben', geld: 2, merke: 'samen' }] },
       samen: { text: 'Mir klaut einer die Samentüten. Nur die aus Papier. Möhre, Dill, alles weg. Und überall so große, weiße Federn.', wahl: [{ t: '„Ich kenn da einen Schwan …“', zu: 'schwan' }, { t: '„Vielleicht der Laubbläser.“', zu: 'blaeser' }] },
       schwan: { text: 'Martin?! Der sitzt am Schwanenteich und tut, als könnte er kein Wässerchen trüben. Guck mal nach dem Rechten. Und nimm kein Papier mit.', wahl: [{ t: '„Zeigen Sie mir den Weg.“', tipp: { ort: 'schwanenteich' }, merke: 'samen' }, { t: '„Ich seh, was ich tun kann.“', merke: 'samen' }] },
       blaeser: { text: 'Ha! Der ist gut. Dem trau ich alles zu. Hier, eine Zucchini. Nein? Dann eben zwei Euro. Aber die Zucchini bleibt ein Angebot.', wahl: [{ t: 'Geld nehmen, Zucchini nicht', geld: 2, merke: 'samen' }] },
@@ -379,7 +379,7 @@ export const BEWOHNER = [
       a: { text: 'Hallo! Ich folge dem Fluss seit Dresden. Er ist sehr nett, er geht immer bergab. Ist das hier schon Hamburg?', wahl: [{ t: '„Wittenberg. Noch 400 Kilometer.“', zu: 'weit' }, { t: '„Ja, herzlich willkommen!“', zu: 'hh' }] },
       weit: { text: '400! Mooi. Dann esse ich zuerst einen Kuchen. Was muss ich hier sehen, wenn ich nur zwanzig Minuten habe?', wahl: [{ t: '„Die Schlosskirche.“', zu: 'kirche' }, { t: '„Den Schwanenteich.“', zu: 'teich' }, { t: '„Die Rinne in der Straße.“', zu: 'rinne' }] },
       hh: { text: 'Fantastisch! Der Hafen ist kleiner als gedacht. Und wo ist die Elbphilharmonie?', wahl: [{ t: 'Auf einen Schuppen zeigen', zu: 'schuppen' }, { t: '„War ein Witz. Wittenberg.“', zu: 'weit' }] },
-      schuppen: { text: 'Aha! Sehr … Akustik. Danke! Hier, zwei Euro, für den Führer. Mein Freund sagt immer, ich glaube alles.', wahl: [{ t: 'Schlechtes Gewissen einstecken', geld: 2 }] },
+      schuppen: { text: 'Aha! Sehr … Akustik. Danke! Hier, zwei Euro, für die Führung. Mein Freund sagt immer, ich glaube alles.', wahl: [{ t: 'Schlechtes Gewissen einstecken', geld: 2 }] },
       kirche: { text: 'Mit der Tür! Ja! Meine Oma hat die auf einem Teller.', wahl: [{ t: '„Gute Fahrt!“', geld: 1 }] },
       teich: { text: 'Ein Schwan, der Papier stiehlt? Dann verstecke ich die Karte. Ach nein. Ich habe keine. Deshalb bin ich hier.' },
       rinne: { text: 'Ein Kanal! Mitten in der Straße! Ich bin zu Hause!', wahl: [{ t: '„Gute Fahrt!“', geld: 1 }] },
@@ -410,7 +410,7 @@ export const BEWOHNER = [
   { id: 'gitti', name: 'Gurken-Gitti', rolle: 'Marktfrau', ruf: ['Gurken! Saure Gurken! Süßer wird’s heute nicht!', 'Melonen! So rund, die rollen von selber!'],
     start: (s) => s.male ? 'wieder' : 'a', knoten: {
       a: { text: 'Komm ran, junges Gemüse! Eine Gurke gibt’s, wenn du mir sagst, was die alle hier so gucken.', wahl: [{ t: '„Die suchen Luther.“', zu: 'luther' }, { t: '„Die suchen Schatten.“', zu: 'schatten' }, { t: '„Was kostet eine Melone?“', zu: 'melone' }] },
-      luther: { text: 'Steht doch da. Aus Bronze. Kauft nüscht, meckert nüscht. Mein liebster Kunde.', wahl: [{ t: 'Gurke entgegennehmen', zu: 'gurke' }, { t: '„Und der andere?“', zu: 'mela' }] },
+      luther: { text: 'Steht doch da. Aus Bronze. Kauft nischt, meckert nischt. Mein liebster Kunde.', wahl: [{ t: 'Gurke entgegennehmen', zu: 'gurke' }, { t: '„Und der andere?“', zu: 'mela' }] },
       mela: { text: 'Der Philipp? Der rechnet. Seit hundertfuffzig Jahren rechnet der, ob sich das Kilo lohnt.', wahl: [{ t: 'Gurke entgegennehmen', zu: 'gurke' }] },
       schatten: { text: 'Den hab ich unterm Schirm. Fünf Minuten zwei Gurken. Geschäft ist Geschäft.', wahl: [{ t: 'Gurke entgegennehmen', zu: 'gurke' }, { t: '„Zu teuer.“' }] },
       melone: { text: 'Kommt drauf an. Vor dem Kullern vier Euro. Danach musst du die Straße mitbezahlen.', wahl: [{ t: '„Vor dem Kullern?“', zu: 'kuller' }, { t: 'Gurke entgegennehmen', zu: 'gurke' }] },

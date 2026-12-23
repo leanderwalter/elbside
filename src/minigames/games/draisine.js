@@ -20,7 +20,7 @@ const OPAS = { start: ['Horst', 'Vierzig Jahre bei der Bahn, junges Gemüse!'], 
 
 export default {
   id: 'draisine', cat: 'geschick', name: { de: 'Handhebel-Derby' },
-  desc: { de: 'Du und Käthe gegen Horst und Günter. Die zwei sind zusammen 152, davon 40 Jahre Reichsbahn. Es gibt zwei Gleise, neun Kühe und leider auch einen Fahrplan. Der Sieger bekommt fünf Sekunden geschenkt.' },
+  desc: { de: 'Du und Käthe gegen Horst und Günter. Die zwei sind zusammen 152, davon 40 Jahre Reichsbahn. Es gibt zwei Gleise, neun Kühe und leider auch einen Fahrplan. Wer gewinnt, bekommt fünf Sekunden geschenkt.' },
   how: [{ keys: 'A / D', de: 'Im Takt pumpen: drücken, ziehen' }, { keys: 'W', de: 'Nächste Weiche stellen' }, { keys: 'Leertaste', de: 'Kohle nachlegen' }, { keys: 'E', de: 'Kühe wegpfeifen' }, { keys: 'S', de: 'Bremsen. Kommt ein Zug: anhalten, mit A / D runterheben' }],
   place: { x: -1193, z: -130, heading: -2.0 }, radius: 3,
   score: { unit: 's', better: 'low', medals: [140, 112, 95] }, hour: 17.4, weather: 'clear',

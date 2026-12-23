@@ -31,7 +31,7 @@ export const THESEN_ORTE = [
   [-132.2, 191.2, "Spielplatz am Luthergarten"],
   [538.1, 680, "Nordufer an der Elbbrücke"],
   [625.1, 204.6, "Augusteum"],
-  [-12.7, 53.1, "Cranachhof"],
+  [-12.7, 53.1, "Cranach-Hof"],
   [103, -236, "Kirche Unbefleckte Empfängnis"],
   [488.7, 155.9, "Mittelstraße"],
   [-314.1, -16.6, "Schlossstraße"],

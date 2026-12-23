@@ -26,6 +26,10 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 ## Leistung (auf ruhigem Rechner messen)
 - Ziel 60 Bilder/s auf M1 bei „medium". Bisher nie auf ruhigem Rechner gemessen.
 - Gelände rund ein Drittel, Wasser rund ein Viertel der Bildzeit in der Uferansicht. Stellschrauben: `GUETE` in `terrain.js`, `UFERSPIEGEL` in `water.js`.
+- Ruckler auf 1 km mit 80 km/h (reine Rechenzeit, Skript `.shots/naht-bild/fahrt.mjs`): `car-models.js` baut jedes Automodell erst beim ersten Zeichnen, 4 bis 6 Spitzen von 9 bis 30 ms. Alle Typen beim Laden bauen, wie es `bikes.js` jetzt macht.
+- Ruckler: `ui.frame` rechnet rund eine Sekunde nach dem Start einmal 157 bis 229 ms und im Bild danach 82 ms.
+- Ruckler: Einrichten von Wahrzeichen unterwegs (`landmarks/index.js`) 10 bis 36 ms, `collectibles.update` 11 ms, `shop.update` 8 ms, das erste Zeichnen neuer Kacheln und Programme bis 48 ms.
+- Wahrzeichen sind der größte Posten bei den Zeichenaufrufen: Markt 105 im Bild und 69 im Schatten, Collegienstraße 112, Elbufer 95, aus dem Innenraum der Schlosskirche bis 285, obwohl die Mauern alles verdecken. Gleiche Materialien der groben Fassungen (`grob|…`) zusammenlegen, kleine Teile ohne Schatten.
 
 ## Figuren, Tiere, Verkehr
 - Spielfigur stand auf Gehwegen 4 bis 16 cm zu tief: `player.ground` rechnet jetzt `ctx.roads.height` mit (Fahrzeuge und Passanten taten es schon). `world.ground` selbst kennt den Straßenaufbau weiterhin nicht: wer Dinge auf Straßen stellt, muss `ctx.roads.height` dazurechnen.

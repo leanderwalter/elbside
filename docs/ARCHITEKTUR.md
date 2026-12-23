@@ -85,6 +85,10 @@ Weitere Ereignisse: `play, pause, ready, minigame:start {id}, minigame:end {id, 
 
 `export default { id, x, z, radius, build(ctx) -> { object3d, colliders?, update?(dt) } }`. `object3d` steht schon in Weltkoordinaten. Kollision über `ctx.world.addCollider` (Mauern als Kästen/Polygone mit y0/y1, begehbare Böden/Treppen mit `walkable`, Rampen mit `top(x,z)`), damit man hineingehen und hinaufsteigen kann, wo es vorgesehen ist. Geometrie nach Material zusammenfassen (`mergeGeometries`), höchstens ~15 Zeichenaufrufe und 60 000 Dreiecke je Wahrzeichen, Fern-Fassung ab 900 m. `src/landmarks/index.js` lädt alles per Glob, blendet nach Entfernung.
 
+- `await ctx.landmarks.whenBuilt(id)` hängt und wirft nie: Es liefert den Eintrag. Gebaut ist er nur mit `built`; sonst steht `failed`/`fehler` darin oder nach 60 s `haengt`. Unbekannte Kennung: `null`. Also immer `if (e?.built)` prüfen.
+- Steht ein Minispiel mit eigener Kulisse an derselben Stelle: `ctx.landmarks.beiSpiel((id) => id === 'minigolf', (weg) => …)` räumt beim Start und stellt nach Ende oder Abbruch zurück, bevor der Spieler wieder laufen darf. `ctx.landmarks.verbirg(object3d, ja)` blendet Wahrzeichen samt Fern-Fassung aus. Für Wahrzeichen aus dem Bausatz macht `kulisse()` in `lib-hundert.js` beides samt Kollision.
+- `ctx.landmarks.bericht()` nennt offene Dateien, Fehlschläge und was gerade gebaut wird (für Tests).
+
 ## Minispiele (`src/minigames/games/<id>.js`)
 
 ```js

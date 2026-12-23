@@ -5,7 +5,7 @@ const W = 2561, H = 1921, STEP = 4, CELL = 16, GW = 5120, GH = 3840;
 export const SURFACES = ['grass', 'field', 'forest', 'garden', 'gravel', 'sand', 'paving', 'asphalt', 'water', 'pitch', 'park', 'cobble', 'ballast', 'meadow'];
 const url = (p) => new URL('data/' + p, document.baseURI).href;
 async function get(p, kind) { try { const r = await fetch(url(p)); if (!r.ok || /html/.test(r.headers.get('content-type') ?? '')) throw new Error(r.status); return await r[kind](); } catch (e) { console.warn('[welt] fehlt:', p, e.message); return null; } }
-const key = (i, j) => i * 73856093 ^ j * 19349663;
+const key = (i, j) => i * 73856093 ^ j * 19349663, LEER = [], STRASSE = ['asphalt', 'cobble', 'paving', 'gravel'];
 
 export default {
   id: 'world',
