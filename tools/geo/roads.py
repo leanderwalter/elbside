@@ -117,6 +117,8 @@ def attribute(t):
     if c is None or t.get("area") == "yes" or t.get("indoor") == "yes" or t.get("access") == "no" and c > 7: return None
     if h == "path" and (t.get("bicycle") == "designated" or t.get("segregated")): c = 8
     if h == "footway" and t.get("bicycle") == "designated": c = 8
+    pier = t.get("man_made") == "pier"
+    if pier: c = 9                                                     # Stege sind keine Fahrstraßen, sondern kleine Brücken
     ow = 1 if t.get("oneway") in ("yes", "1", "true") or t.get("junction") in ("roundabout", "circular") or h.startswith("motorway") else -1 if t.get("oneway") in ("-1", "reverse") else 0
     if c > 7: ow = 0
     ln = zahl(t.get("lanes", "")) or (1 if ow or c >= 6 else 2)
@@ -147,7 +149,7 @@ def attribute(t):
     elif g in ("no", "none", "separate"): sw = 0
     if beide: sw = 3 if beide == "yes" else 0
     elif re or li: sw = (1 if re == "yes" else 0) + (2 if li == "yes" else 0)
-    br = int(t.get("bridge", "no") not in ("no", "boardwalk")); tu = int(t.get("tunnel", "no") not in ("no",) or t.get("covered") == "yes" and c <= 9)
+    br = int(pier or t.get("bridge", "no") not in ("no", "boardwalk")); tu = int(t.get("tunnel", "no") not in ("no",) or t.get("covered") == "yes" and c <= 9)
     lay = int(zahl(t.get("layer", "")) or (1 if br else -1 if tu else 0))
     if not br and not tu: lay = 0
     return dict(c=c, w=round(b, 1), wf=fest, n=t.get("name") or (t.get("ref", "").split(";")[0] if c <= 2 else "") or "", ln=ln, ow=ow, v=v, s=s, br=br, tu=tu,
@@ -562,7 +564,9 @@ def bruecken(E, X):
     def innen(k): return all(E[j]["br"] for j in an[k]) and len(an[k]) > 1
     for i, e in enumerate(E):
         for k in ("a", "b"):
-            if e["br"] and e[k] not in Y and not innen(e[k]): Y[e[k]] = float(gelaende(*X[e[k]])[0])
+            if e["br"] and e[k] not in Y and not innen(e[k]):
+                Y[e[k]] = float(gelaende(*X[e[k]])[0])
+                if len(an[e[k]]) == 1 and k in "ab": Y[e[k]] = float(max(Y[e[k]], np.percentile(deck_dom(e["P"], [0 if k == "a" else 1e9], e["w"]), 30)))   # freies Ende: Steg
     offen = {i for i, e in enumerate(E) if e["br"]}
     for e in (E[i] for i in offen):                                    # genug Stützpunkte für einen runden Verlauf
         s = bogen(e["P"]); L = s[-1]
@@ -675,14 +679,15 @@ def pruefen():
     linien = [("Straße %s c%d" % (R["names"][e["n"]] if e["n"] >= 0 else "", e["c"]), e["P"], e.get("y")) for e in E if e["c"] <= 8 and (not e.get("tu") or "y" in e)]
     if (OUT / "rail.json").exists():
         for l in json.loads((OUT / "rail.json").read_text())["lines"]: q = np.array(l["p"]).reshape(-1, 3); linien.append(("Gleis " + l["n"], q[:, [0, 2]], q[:, 1].tolist()))
-    G = [LineString(p) for _, p, _ in linien]; T = STRtree(G); h = lambda i, q: np.interp(G[i].project(q), bogen(linien[i][1]), linien[i][2]) if linien[i][2] else float(gelaende(q.x, q.y)[0]); eng = []
+    G = [LineString(p) for _, p, _ in linien]; T = STRtree(G); h = lambda i, q: np.interp(G[i].project(q), bogen(linien[i][1]), linien[i][2]) if linien[i][2] else float(gelaende(q.x, q.y)[0]); eng = []; alle = []
     A, B = T.query(G, predicate="crosses")
     for i, j in zip(A, B):
         if i < j:
             for q in shapely.get_parts(G[i].intersection(G[j])):
                 if q.geom_type == "Point":
-                    a, b = h(i, q), h(j, q)
+                    a, b = h(i, q), h(j, q); alle.append(abs(a - b))
                     if .6 < abs(a - b) < 4.6: eng.append((round(abs(a - b), 1), linien[i][0], linien[j][0], round(q.x), round(q.y)))
+    alle = np.array(alle); print("Kreuzungen ohne Knoten:", len(alle), "höhengleich (Bahnübergang, unter 0,6 m)", int((alle <= .6).sum()), "mit Durchfahrt ab 4,6 m", int((alle >= 4.6).sum()))
     print("Kreuzungen mit lichter Höhe unter 4,6 m:"); [print("  ", e) for e in sorted(eng)]
 
 if __name__ == "__main__": pruefen() if sys.argv[1:] == ["pruefe"] else main()

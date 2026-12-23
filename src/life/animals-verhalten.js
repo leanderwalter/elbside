@@ -2,7 +2,7 @@
 import { Tier } from './animals-rig.js';
 const { sin, cos, PI, abs, min, max, hypot, atan2, exp, floor, random } = Math, TAU = PI * 2, klemm = (v, a, b) => v < a ? a : v > b ? b : v, zuf = (a, b) => a + random() * (b - a), wahl = (l) => l[floor(random() * l.length)], wk = (a) => atan2(sin(a), cos(a));
 /** Fluchtabstand: [Spieler ruhig, Spieler rennt, Fahrzeug fest, Fahrzeug je m/s, Anteil am Lärmradius] */
-const SCHEU = { taube: [1.0, 4.8, 2.6, .38, .8], spatz: [1.8, 5, 3, .4, .9], ente: [1.3, 4.5, 3, .3, .7], entin: [1.3, 4.5, 3, .3, .7], schwan: [0, 0, 2.5, .25, .3], storch: [7, 13, 12, .5, .9], schaf: [1.7, 6, 4, .5, 1], katze: [0, 2.6, 3, .4, .7], hund: [0, 0, 1.6, .3, 0], huhn: [1.1, 4, 3, .4, .9], kuh: [0, 0, 2.4, .35, 0], pferd: [0, 0, 2.6, .35, .5], reh: [15, 34, 30, 1, 2], biber: [7, 13, 14, .4, 1], frosch: [1.5, 3.4, 4, .3, .4] };
+const SCHEU = { taube: [1.0, 4.8, 2.6, .38, .8], spatz: [1.8, 5, 3, .4, .9], ente: [1.3, 4.5, 3, .3, .7], entin: [1.3, 4.5, 3, .3, .7], schwan: [0, 0, 2.5, .25, .3], storch: [7, 13, 12, .5, .9], schaf: [1.2, 6, 4, .5, 1], katze: [0, 2.6, 3, .4, .7], hund: [0, 0, 1.6, .3, 0], huhn: [1.1, 4, 3, .4, .9], kuh: [0, 0, 2.4, .35, 0], pferd: [0, 0, 2.6, .35, .5], reh: [15, 34, 30, 1, 2], biber: [7, 13, 14, .4, 1], frosch: [1.5, 3.4, 4, .3, .4] };
 let nr = 0;
 
 /** Umwelt: gemeinsamer Zustand für alle Hirne (füllt animals.js) */
@@ -46,7 +46,7 @@ export function steh(w, dt) { const t = w.t; t.v += (0 - t.v) * (1 - exp(-9 * dt
 export function schau(w, x, z, dt, k = 4) { const t = w.t, a = wk(atan2(-(x - t.x), -(z - t.zz)) - t.heading); t.heading += a * (1 - exp(-k * dt)); return a; }
 /** Flug zum Punkt; landen: bremst, richtet sich auf, setzt auf. true bei Ankunft */
 export function fliege(w, dt, x, y, z, v, landen) {
-  const t = w.t, U = w.U, dx = x - t.x, dz = z - t.zz, hd = hypot(dx, dz); let dy = y - t.y; const B = max(1.6, v * (t.art.mass.gleit ? 1.1 : .42)); if (landen && hd > B) dy += min(5, hd * .22); const d = hypot(dx, dy, dz) || .001; let g = v; t.landet = false; if (landen && d < B) { g = max(.5, v * d / B * .8); t.landet = true; }
+  const t = w.t, U = w.U, dx = x - t.x, dz = z - t.zz, hd = hypot(dx, dz); let dy = y - t.y; const B = max(1.6, v * (t.art.mass.gleit ? 1.1 : .42)); if (landen && hd > B) dy += min(5, hd * .22); const d = hypot(dx, dy, dz) || .001; let g = v; t.landet = false; if (landen && d < B) { g = max(.9, v * d / B * .9); t.landet = true; }
   const k = 1 - exp(-w.wendig * (t.landet ? 3 : 1) * dt), ax = w.vx, az = w.vz; w.vx += (dx / d * g - w.vx) * k; w.vy += (dy / d * g - w.vy) * k * 1.2; w.vz += (dz / d * g - w.vz) * k; t.x += w.vx * dt; t.y += w.vy * dt; t.zz += w.vz * dt; const h = hypot(w.vx, w.vz);
   if (h > .5) { const a = wk(atan2(-w.vx, -w.vz) - t.heading); t.heading += a * (1 - exp(-7 * dt)); const q = dt ? wk(atan2(-w.vx, -w.vz) - atan2(-ax, -az)) / dt : 0; t.kurve += (klemm(q * .8, -1.4, 1.4) - t.kurve) * (1 - exp(-4 * dt)); } t.v = h; t.steig = w.vy; if (t.pitch) t.pitch *= exp(-5 * dt);
   if (!landen && (w.i + U.ctx.time.frame) % 4 === 0) { const b = U.world.height(t.x, t.zz) + .8; if (t.y < b) { t.y = b; w.vy = max(w.vy, 1.5); } }

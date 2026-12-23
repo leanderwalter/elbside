@@ -37,24 +37,24 @@ export function flight(b, maxT = 3.2, maxEv = 99) {
 /** Anfangsgeschwindigkeit, damit der Ball nach tf Sekunden bei (tx,tz) aufkommt. o: {x,y,z, tx,tz, s, q, tf, clear, tfMax}. Hebt den Bogen an, bis das Netz frei ist. -> {b, tf, clear} */
 export function shoot(o) {
   let tf = o.tf, r = null; const want = o.clear ?? .035, lim = o.tfMax ?? 1.1;
-  for (let k = 0; k < 16; k++) { r = aim(o, tf, r); if (r.clear >= want || tf >= lim) break; tf = Math.min(lim, tf * 1.07); }
-  return r;
+  for (let k = 0; k < 16; k++) { r = aim(o, tf, r, H * 4); if (r.clear >= want + .004 || tf >= lim) break; tf = Math.min(lim, tf * 1.07); }
+  return aim(o, tf, r, H); // grob suchen, fein nachziehen
 }
 const T = {};
-function aim(o, tf, warm) {
+function aim(o, tf, warm, h = H) {
   const g = G + (o.s ?? 0) * MAG * 5; let vx = (o.tx - o.x) / tf, vz = (o.tz - o.z) / tf, vy = (TY + R - o.y) / tf + .5 * g * tf, clear = 9; if (warm) { const q = warm.tf / tf, w = warm.b; vx = w.vx * q; vz = w.vz * q; vy += w.vy - ((TY + R - o.y) / warm.tf + .5 * g * warm.tf); }
   for (let it = 0; it < 7; it++) {
     Object.assign(T, { x: o.x, y: o.y, z: o.z, vx, vy, vz, s: o.s ?? 0, q: o.q ?? 0 }); let t = 0; clear = 9;
-    for (; t < 1.6; t += H) { const oz = T.z, oy = T.y; free(T); if (oz * T.z <= 0 && oz !== T.z) clear = oy + (T.y - oy) * (oz / (oz - T.z || 1e-6)) - NET - R; if (T.y <= TY + R && T.vy < 0) break; }
-    const ex = o.tx - T.x, ez = o.tz - T.z, et = tf - t; if (Math.abs(ex) + Math.abs(ez) < .008 && Math.abs(et) < H * 1.5) break;
+    for (; t < 1.6; t += h) { const oz = T.z, oy = T.y; free(T, h); if (oz * T.z <= 0 && oz !== T.z) clear = oy + (T.y - oy) * (oz / (oz - T.z || 1e-6)) - NET - R; if (T.y <= TY + R && T.vy < 0) { const u = (oy - TY - R) / (oy - T.y || 1e-6); if (h > H) { T.x += (u - 1) * T.vx * h; T.z += (u - 1) * T.vz * h; t += (u - 1) * h; } break; } }
+    const ex = o.tx - T.x, ez = o.tz - T.z, et = tf - t; if (Math.abs(ex) + Math.abs(ez) < .008 && Math.abs(et) < H * 2) break;
     vx += ex / tf; vz += ez / tf; vy += et * g * .52;
   }
   return { b: { x: o.x, y: o.y, z: o.z, vx, vy, vz, s: o.s ?? 0, q: o.q ?? 0 }, tf, clear };
 }
-function free(b) { // Flug ohne Hindernisse
+function free(b, h) { // Flug ohne Hindernisse
   const v = Math.hypot(b.vx, b.vy, b.vz), hv = Math.hypot(b.vx, b.vz) || 1e-6, dx = b.vx / hv, dz = b.vz / hv, k = DRAG * v, wx = b.s * dz, wz = -b.s * dx, wy = b.q;
   const ax = MAG * (wy * b.vz - wz * b.vy) - k * b.vx, ay = -G + MAG * (wz * b.vx - wx * b.vz) - k * b.vy, az = MAG * (wx * b.vy - wy * b.vx) - k * b.vz;
-  b.vx += ax * H; b.vy += ay * H; b.vz += az * H; b.x += b.vx * H; b.y += b.vy * H; b.z += b.vz * H;
+  b.vx += ax * h; b.vy += ay * h; b.vz += az * h; b.x += b.vx * h; b.y += b.vy * h; b.z += b.vz * h;
 }
 
 /** Aufschlag: erst eigene Hälfte (bei z = side·own), dann Ziel. o: {x,y,z,tx,tz,s,q,own} */

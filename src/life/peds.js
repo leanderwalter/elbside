@@ -127,7 +127,7 @@ export default {
   ansprechen(p) {
     if (!p || this.offen) return; const { player } = this.ctx; this.zaehler.geredet++; this.letztesGespraech = this.zeit; player.person?.play?.('wave', { once: true }); if (player.object3d) { player.heading = Math.atan2(-(p.pos.x - player.pos.x), -(p.pos.z - player.pos.z)); }
     if (p.bewohner) return this.bewohner.gespraech(p); if (p.beiTalk) return p.beiTalk(p);
-    const sauer = p.stimmung === 'sauer'; if (p.zustand !== 'reden') { if (p.fremd) p.danach = 'fremd'; p.partnerStand = p.zustand; if (!p.sitz) this.verhalten.freigeben(p); p.zustand = 'reden'; } p.t = 0; this.ctx.bus.emit('ped:talk', { ped: p }); p.angesprochen++;
+    const sauer = p.stimmung === 'sauer'; if (p.zustand !== 'reden') { if (p.zustand === 'fremd') p.danach = 'fremd'; p.partnerStand = p.zustand; if (!p.sitz) this.verhalten.freigeben(p); p.zustand = 'reden'; } p.t = 0; this.ctx.bus.emit('ped:talk', { ped: p }); p.angesprochen++;
     if (sauer) { p.stimmung = null; const t = aus(['Na gut. Vergeben. Ganz ohne Zettel.', 'Entschuldigung angenommen. Aber ich guck dich noch eine Weile streng an.', 'Schon gut. Luther hätte jetzt was Gröberes gesagt.', 'Schwamm drüber. Aber geh mal zum Optiker.'], this.rnd); p.spiel('nod', { once: true }); p.sage(t); p.dauer = 3; return; }
     if (p.angesprochen > 2) { p.sage(aus(NOCHMAL)); p.spiel('shrug', { once: true }); p.dauer = 2.6; return; }
     const L = this.lage(p.pos.x, p.pos.z); L.typ = p.art; const tipp = this.ctx.map?.setRoute && this.rnd() < .2 ? this.spieltipp(p) : null, z = tipp ?? zeile(L, this.rnd); if (!p.sitz && !p.dinge.rad) p.spiel('talk', {}); p.sage(z.de, 2.2 + z.de.length * .06); p.dauer = 2.6 + z.de.length * .06; if (z.tipp) this.anbieten(p, z.tipp);

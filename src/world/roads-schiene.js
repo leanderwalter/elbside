@@ -6,7 +6,7 @@ const id = (x, z) => { const i = Math.floor((x - X0) / TILE), j = Math.floor((z 
 
 export class Gleise {
   constructor(rail) {
-    this.rail = rail; this.l = (rail.lines ?? []).filter((l) => l.p.length > 5).map((l) => {
+    this.rail = rail; this.kreise = []; this.l = (rail.lines ?? []).filter((l) => l.p.length > 5).map((l) => {
       const p = l.p, n = p.length / 3, f = { n, x: new Float64Array(n), y: new Float64Array(n), z: new Float64Array(n), s: new Float64Array(n), nx: new Float64Array(n), nz: new Float64Array(n), e: l.e, br: l.br, k: l.k, halle: l.halle, name: l.n };
       for (let i = 0; i < n; i++) { f.x[i] = p[i * 3]; f.y[i] = p[i * 3 + 1]; f.z[i] = p[i * 3 + 2]; if (i) f.s[i] = f.s[i - 1] + Math.hypot(f.x[i] - f.x[i - 1], f.z[i] - f.z[i - 1]); }
       for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = f.x[b] - f.x[a], dz = f.z[b] - f.z[a], q = Math.hypot(dx, dz) || 1; f.nx[i] = -dz / q; f.nz[i] = dx / q; } f.len = f.s[n - 1]; return f;
@@ -43,7 +43,7 @@ export class Gleise {
       // Prellbock am stumpfen Ende
       for (const s of [0, f.len]) { const p = this.at(f, s); if (id(p[0], p[2]) !== T || f.br || Math.abs(p[0]) > 5105 || p[2] < -4080 || p[2] > 3570) continue; const nb = this.nah(p[0], p[2], 2.2, i); if (nb) continue; prellbock(S, p, s ? 1 : -1); }
     }
-    if (draht) for (const m of this.masten()) if (id(m.x, m.z) === T) mast(S, m, draht);
+    if (draht) for (const m of this.masten()) if (id(m.x, m.z) === T) { mast(S, m, draht); if (m.art === 'mast') this.kreise.push(m.x, m.z, .2, m.y - 2, m.y + 7); }
   }
   /** Fahrleitung: Maste, Ausleger, Joche; einmal für das ganze Netz geplant */
   masten() {
@@ -67,7 +67,7 @@ export class Gleise {
       M.art(B.PLATTE, 0, 0, 134, 0, 0, 0, w); const I = ohren(P); for (const t of I) bau.platte(M, t.map((k) => [P[k][0], P[k][1], ...uv(P[k][0], P[k][1]), y]));
       for (let i = 0; i < n; i++) { const a = P[i], c = P[(i + 1) % n], d = Math.hypot(c[0] - a[0], c[1] - a[1]); if (d < .05) continue; const dx = (c[0] - a[0]) / d, dz = (c[1] - a[1]) / d, ix = -dz, iz = dx, gleis = this.nah((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, 2.4), g0 = Math.min(bau.g.y(a[0], a[1]), bau.g.y(c[0], c[1]), b.y - .6) - .3;
         M.art(B.BORD, 0, 0, 118, 0, 0, 0, w); bau.wand(M, [c[0], c[1], d, y, g0], [a[0], a[1], 0, y, g0], true);
-        if (gleis && d > 6) { const st = (u0, u1, belag, stil, ton, h, x = 0) => { M.art(belag, stil, 0, ton, 0, x, 0, Math.atan2(dz, dx)); const q = (o, u, s) => [o[0] + ix * u + dx * (s ? -Math.min(2, u) * 0 : 0), o[1] + iz * u, u, s, y + h]; bau.platte(M, [q(a, u0, 0), q(a, u1, 0), q(c, u1, d), q(c, u0, d)]); }; st(0, .34, B.BORD, 0, 142, .004); st(.72, .84, B.FARBE, 0, 128, .006); st(.9, 1.2, B.KLEIN, 0, 176, .004); } }
+        if (gleis && d > 6) { const st = (u0, u1, belag, stil, ton, h, x = 0) => { M.art(belag, stil, 0, ton, 0, x, 0, Math.atan2(dz, dx)); const q = (o, u, s) => [o[0] + ix * u, o[1] + iz * u, u, s, y + h]; bau.platte(M, [q(a, u0, 0), q(a, u1, 0), q(c, u1, d), q(c, u0, d)]); }; st(0, .34, B.BORD, 0, 142, .004); st(.72, .84, B.FARBE, 0, 128, .006); st(.9, 1.2, B.KLEIN, 0, 176, .004); } }
       moebel?.({ b, nr, cx, cz, ex, ez, L, y, P });
     });
   }

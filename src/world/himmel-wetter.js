@@ -10,13 +10,13 @@ void main() {
 	vec3 p = zufall.xyz * kasten + uWeg * tempo; if ( schnee ) p.xz += vec2( sin( uP.w * .9 + zufall.w * 40. ), cos( uP.w * .7 + zufall.w * 70. ) ) * .35;
 	p = mod( p - uKam, kasten ) - kasten * .5; float L = length( p ); vec3 w = p + uKam;
 	vec3 zu = normalize( - p ), lang = schnee ? ( vec4( 0., 1., 0., 0. ) * viewMatrix ).xyz : normalize( uWind ), quer = normalize( cross( lang, zu ) );
-	vec2 g = schnee ? vec2( .018 + .016 * zufall.w ) : vec2( .0055 + L * .00055, .30 + .22 * zufall.w );
+	vec2 g = schnee ? vec2( .018 + .016 * zufall.w ) : vec2( .0028 + L * .0007, .26 + .2 * zufall.w );
 	w += quer * position.x * g.x + lang * position.y * g.y; vQ = position.xy; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1. );
-	vA = smoothstep( .5, 1.6, L ) * smoothstep( kasten.x * .5, kasten.x * .3, L ) * smoothstep( uP.z - .5, uP.z + 1.5, L + .6 ) * step( zufall.w * .98, uP.y );
+	vA = smoothstep( .9, 3.2, L ) * smoothstep( kasten.x * .5, kasten.x * .3, L ) * smoothstep( uP.z - .5, uP.z + 1.5, L + .6 ) * step( zufall.w * .98, uP.y );
 	if ( vA < .01 ) gl_Position = vec4( 2., 2., 2., 1. );
 }`, TROPFEN_F = /* glsl */`
 uniform vec3 uFarbe; uniform vec4 uP; varying vec2 vQ; varying float vA;
-void main() { float a = uP.x > .5 ? smoothstep( 1., .25, length( vQ ) ) * .92 : ( 1. - abs( vQ.x ) ) * ( 1. - vQ.y * vQ.y ) * .34; gl_FragColor = vec4( uFarbe, a * vA );
+void main() { float a = uP.x > .5 ? smoothstep( 1., .25, length( vQ ) ) * .92 : ( 1. - abs( vQ.x ) ) * ( 1. - vQ.y * vQ.y ) * .3; gl_FragColor = vec4( uFarbe, a * vA );
 	#include <tonemapping_fragment>
 	#include <colorspace_fragment>
 }`;
@@ -35,7 +35,7 @@ const N_RING = 180, v = new THREE.Vector3();
 
 export class Niederschlag {
   constructor(ctx, quality) {
-    this.ctx = ctx; const n = this.n = [900, 1700, 2600][quality], z = new Float32Array(n * 4); for (let i = 0; i < z.length; i++) z[i] = Math.random();
+    this.ctx = ctx; const n = this.n = [1200, 2800, 4200][quality], z = new Float32Array(n * 4); for (let i = 0; i < z.length; i++) z[i] = Math.random();
     const quad = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(quad, 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('zufall', new THREE.InstancedBufferAttribute(z, 4)); g.instanceCount = 0;
     const o = { transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false };
     this.uP = new THREE.Vector4(); this.farbe = new THREE.Color(); this.weg = new THREE.Vector3(); this.wind = new THREE.Vector3(0, -1, 0);

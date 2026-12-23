@@ -1,4 +1,5 @@
 // Freier Fall und Fallschirm. Modus 'fall': Lage und Richtung steuern, Leertaste über 25 m öffnet. Modus 'chute': A/D lenken, W schneller, S bremsen, Leertaste abfangen (Flare), F abwerfen.
+import { waterAt } from './water.js';
 const TAU = Math.PI * 2, wrap = (a) => a - TAU * Math.round(a / TAU), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const OPEN_MIN = 25;
 const RATE = [{ de: 'Butterweich. Der Storch nickt anerkennend.' }, { de: 'Saubere Landung. Fast wie geplant.' }, { de: 'Steht. Wackelt, aber steht.' }, { de: 'Landung nach Art des Kartoffelsacks.' }];
@@ -18,7 +19,7 @@ export class Chute {
   cut() { if (!this.open) return; const m = this.mesh; if (m?.visible) { m.visible = false; const g = m.clone(); g.visible = true; this.ctx.scene.add(g); this.dead.push({ g, t: 2.6, vx: this.pl.vel.x * .5, vz: this.pl.vel.z * .5 }); } this.open = 0; }
   reset() { if (this.mesh) this.mesh.visible = false; this.open = 0; this.top = -1e9; this.bank = this.tilt = this.turn = 0; this.wind?.stop?.(); this.wind = null; }
   height() { const p = this.pl.pos; return p.y - this.#floor(p.x, p.z, p.y); }
-  #floor(x, z, y) { const g = this.ctx.world.ground(x, z, y, .3).y, w = this.ctx.world.waterLevel(x, z); return w != null && w > g ? w : g; }
+  #floor(x, z, y) { const g = this.ctx.world.ground(x, z, y, .3).y, w = waterAt(this.ctx.world, x, z); return w != null && w > g ? w : g; }
 
   update(dt, free) {
     const { input, cam, world, sky, ui } = this.ctx, p = this.pl, v = p.vel; if (this.tick++ % 3 === 0) this.above = this.height();
@@ -44,7 +45,7 @@ export class Chute {
     const oy = p.pos.y, n = Math.max(1, Math.ceil(Math.hypot(v.x, v.z) * dt / .3)); let hit = null; for (let i = 0; i < n; i++) { const nx = p.pos.x + v.x * dt / n, nz = p.pos.z + v.z * dt / n, q = world.collideCircle(nx, nz, .42, p.pos.y, 1.8, .25); if (q.hit && Math.hypot(q.x - nx, q.z - nz) < 2.5) { hit = q; p.pos.x = q.x; p.pos.z = q.z; } else { p.pos.x = nx; p.pos.z = nz; } }
     p.pos.y += v.y * dt;
     if (hit) { const k = v.x * hit.nx + v.z * hit.nz; if (k < 0) { v.x -= k * hit.nx * 1.25; v.z -= k * hit.nz * 1.25; this.fwd *= .5; if (k < -5.5 && p.mode === 'chute' && this.open > .4) { this.ctx.audio.play('thud', { pos: p.pos }); this.ctx.cam.shake?.(.5); p.say({ de: 'Uff. Hauswand.' }); if (this.above > 7) { this.cut(); this.fall(); } } } }
-    const lv = world.waterLevel(p.pos.x, p.pos.z), g = p.ground(p.pos.x, p.pos.z, oy, .3);
+    const lv = waterAt(world, p.pos.x, p.pos.z), g = p.ground(p.pos.x, p.pos.z, oy, .3);
     if (lv != null && lv > g.y + .9 && p.pos.y < lv - .3) { const ch = p.mode === 'chute', sp = -v.y; this.cut(); this.#end(); p.land({ y: lv, kind: 'water' }, sp, { chute: ch, water: true }); return; }
     if (p.pos.y <= g.y) { const ch = p.mode === 'chute', sp = Math.max(0, -v.y), hs = Math.hypot(v.x, v.z); p.pos.y = g.y; this.cut(); this.#end(); p.land(g, sp, { chute: ch, hSpeed: hs, height: this.top - g.y }); if (ch && !this.ctx.minigames?.active && this.top - g.y > 50) ui.toast(RATE[sp < 1.6 ? 0 : sp < 3 ? 1 : sp < 5.2 ? 2 : 3]); this.top = -1e9; return; }
     this.#sound(dt);

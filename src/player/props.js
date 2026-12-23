@@ -1,5 +1,6 @@
 // Lose Kleinteile: Bälle auf Bolz- und Spielplätzen und alles, was andere mit add() anmelden. Man kann dagegenlaufen, schießen und mit dem Auto drüberbrettern.
 import { Ball } from '../core/ball.js';
+import { waterAt } from './water.js';
 export class Props {
   constructor(ctx, player) { this.ctx = ctx; this.pl = player; this.list = []; this.kickables = new Set(); this.next = 1; this.auto = new Map(); }
   /** {x,y?,z, r, mesh?, bounce, roll, mass (1 = Ball, größer = träger), temp} -> {ball, mesh, remove()}; ohne mesh: Fußball */
@@ -17,7 +18,7 @@ export class Props {
       const b = p.ball, dx = b.x - P.pos.x, dz = b.z - P.pos.z, d2 = dx * dx + dz * dz; p.quiet -= dt; if (d2 > 160 * 160) continue;
       if (foot && d2 < (b.r + .34) ** 2 && b.y > P.pos.y - .1 && b.y - b.r < P.pos.y + 1.6) { const d = Math.sqrt(d2) || .01, nx = dx / d, nz = dz / d, k = Math.max(0, P.vel.x * nx + P.vel.z * nz), v = b.vx * nx + b.vz * nz, f = 1 / p.mass; if (k > .2 && v < k * 1.25) { b.vx += (k * 1.3 - v) * nx * f; b.vz += (k * 1.3 - v) * nz * f; b.vy += k * .12 * f; p.sleep = 0; if (k > 2 && p.quiet < 0) { p.quiet = .3; audio.play('ball', { pos: b, vol: Math.min(.5, k * .06) }); } } b.x = P.pos.x + nx * (b.r + .34); b.z = P.pos.z + nz * (b.r + .34); }
       if (pv && d2 < 90) hitBy(pv, b, p); else if (vehicles?.list && d2 < 60 * 60 && p.sleep < 9) for (const v of vehicles.list) if (v !== pv && Math.abs(v.speed) > 1 && Math.abs(v.pos.x - b.x) + Math.abs(v.pos.z - b.z) < 7) hitBy(v, b, p);
-      if (p.sleep > .5) continue; const ox = b.x, oz = b.z, hit = b.step(dt), lv = world.waterLevel(b.x, b.z);
+      if (p.sleep > .5) continue; const ox = b.x, oz = b.z, hit = b.step(dt), lv = waterAt(world, b.x, b.z);
       if (lv != null && b.y < lv + b.r * .3) { b.y = lv + b.r * .3; const k = Math.exp(-1.4 * dt); b.vx *= k; b.vz *= k; if (b.vy < -2) this.pl.fx.splash(b.x, lv, b.z, .15); b.vy = Math.max(0, b.vy * -.2); }
       if (hit && p.quiet < 0 && Math.abs(b.vy) + Math.hypot(b.vx, b.vz) * .15 > 1) { p.quiet = .12; audio.play('ball', { pos: b, vol: Math.min(.7, .1 + Math.abs(b.vy) * .1) }); }
       if (Math.hypot(b.vx, b.vz) < .12 && Math.abs(b.vy) < .3) p.sleep += dt; else p.sleep = 0;
@@ -27,7 +28,7 @@ export class Props {
   /** Bälle dort hinlegen, wo man sie erwartet */
   #balls() {
     const { world } = this.ctx, P = this.pl.pos, near = new Set(); if (this.ctx.minigames?.active) return;
-    for (const k of ['pitch', 'playground']) for (const q of world.pois(k)) { const d = Math.hypot(q.x - P.x, q.z - P.z); if (d < 110) near.add(q); }
+    this.spots ??= [...world.pois('pitch'), ...world.pois('playground')]; for (const q of this.spots) { const d = Math.hypot(q.x - P.x, q.z - P.z); if (d < 110) near.add(q); }
     for (const q of near) if (!this.auto.has(q) && this.auto.size < 6 && Math.hypot(q.x - P.x, q.z - P.z) > 12) { const c = world.collideCircle(q.x + 1.5, q.z + 1, .4, world.height(q.x, q.z), 1, .2); this.auto.set(q, this.add({ x: c.x, z: c.z })); }
     for (const [q, p] of this.auto) if (Math.hypot(p.ball.x - P.x, p.ball.z - P.z) > 170) { p.remove(); this.auto.delete(q); }
   }

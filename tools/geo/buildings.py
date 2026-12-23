@@ -28,6 +28,8 @@ WERKSIEDLUNG = Polygon([(-3660, -420), (-3600, -140), (-3330, -140), (-3215, -29
 WERK_STRASSEN = {"Krummer Weg", "Kurzer Hagen", "Lange Zeile", "Am Tore", "Karl-Liebknecht-Platz", "Stiller Winkel", "Schillerplatz", "Am Dreieck"}
 GRUENDERZEIT = Polygon([(-1000, -900), (1150, -900), (1150, 300), (700, 260), (500, 20), (190, -190), (70, -345), (-140, -330), (-330, -130), (-1000, -60)])
 
+for _p in (ALTSTADT, WERKSIEDLUNG, GRUENDERZEIT): shapely.prepare(_p)
+
 F_ALT = "e9dcc0 e6cfa4 dfc2a0 d9b08c e8d8c8 cfd6c4 c9d3d6 e3c7b5 d8c3a5 f0e6d2 d6cdb8 c7b299 dcb9a9 c3ccb8 e5d5a8 cfa98a efe3c2 e2d2b0".split()
 F_GRU = "d9c7a8 cdb894 d8cdb9 c9b9a0 bfae93 dccfae c2a98b d3c0b0 cfc6b4 e0d3b6 9c5a44 a8654c a5644e b07a5a".split()
 F_PLA = "d6d4cc cfcdc5 dcd8cc d3d6d4 dad3c4 e2c9a0 d9b7a0 bcc9cf c8d0b8 e0d0b0 d8c4b4".split()
@@ -264,9 +266,9 @@ def ringd(k, coords, ccw):
     q = Polygon(list(zip(r[::2], r[1::2])))
     if q.is_valid: return r
     g = G.polys(q.buffer(0.6, join_style=2).buffer(-1.2, join_style=2).buffer(0.6, join_style=2))
-    if not g: return None
+    if not g: return False
     r = _ringd(k, [(x / 10 + k.ox, -(z / 10 + k.oz)) for x, z in max(g, key=lambda v: v.area).exterior.coords], ccw)
-    return r if r and Polygon(list(zip(r[::2], r[1::2]))).is_valid else None
+    return r if r and Polygon(list(zip(r[::2], r[1::2]))).is_valid else False
 
 
 def _ringd(k, coords, ccw):
@@ -357,7 +359,8 @@ def main():
         for n, p in enumerate(d["parts"]):
             c = p["poly"].centroid; ka = Kachel(c.x, c.y)
             r = ringd(ka, p["poly"].exterior.coords, True)
-            if not r: continue
+            if not r:
+                nr += r is False; continue                     # Nummern bleiben ueber Neulaeufe hinweg gleich
             g0 = p["g"]; g = g0
             if T is not None:
                 b = boden(p["poly"].exterior.coords)
@@ -433,6 +436,7 @@ def main():
         rest = p.difference(unary_union([belegt[j] for j in nah]).buffer(0.1)) if len(nah) else p
         for q in G.clean(rest):
             if q.area > max(6, 0.6 * p.area): neu.append((q, t, oid))
+    neu.sort(key=lambda q: (int(q[0].centroid.x // 1000), int(q[0].centroid.y // 1000), str(q[2])))
     for x, z, b, l, H, t in EXTRA:
         neu.append((shapely.box(x - b / 2, -z - l / 2, x + b / 2, -z + l / 2), t | {"height": str(H)}, None))
     for q, t, oid in neu:

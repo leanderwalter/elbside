@@ -116,7 +116,7 @@ export class Netz {
   hoehe(x, z, kanten) {
     let geh = 0, rand = 0; const nah = new Set();
     for (const i of kanten) { const e = this.edges[i]; if (unterirdisch(e)) continue; const f = this.frame(i), q = this.lage(f, x, z), hw = e.w / 2; if (q.d > hw + 2.4 && q.s > 0 && q.s < f.len) { if (Math.min(q.s, f.len - q.s) > 16) continue; } if (q.d < 22) { if (q.s < 16) nah.add(e.a); if (q.s > f.len - 16) nah.add(e.b); }
-      if (q.d <= hw && e.c <= 5) return HUB; if (q.d <= hw) { rand = Math.max(rand, HUB); continue; }
+      if (q.d <= hw) { const h = HUB + (this.huebe?.[i] ? this.hub(i, q.s, this.grund(x, z)) : 0); if (e.c <= 5) return h; rand = Math.max(rand, h); continue; }
       const re = q.u > 0, w = e.sw & (re ? 1 : 2) ? gehbreite(e.c) : 0; if (w && q.d < hw + w && q.s > 0 && q.s < f.len) { const en = this.enden(i); if (q.s >= (re ? en.r0 : en.l0) && q.s <= f.len - (re ? en.r1 : en.l1)) { const t = (q.d - hw) / w; geh = Math.max(geh, this.bord(en, f.len, q.s, re) * (1 - t) + (AUSSEN) * t); } } }
     for (const n of nah) { const k = this.node(n); if (Math.hypot(k.x - x, k.z - z) > 24) continue;
       for (const e of k.ecken) if (!e.A.zufahrt && !e.B.zufahrt && imFaecher(k.x, k.z, e.I, x, z)) return HUB;

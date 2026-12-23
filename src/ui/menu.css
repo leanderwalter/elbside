@@ -69,11 +69,11 @@
 .em-kasse{display:flex;justify-content:space-between;font:700 15px/1 var(--em-fc);padding:12px 0 34px}
 .em-pause .em-liste{justify-content:flex-start;gap:6px;padding-top:20px!important}
 .em-pause .em-kz{white-space:normal;line-height:1.15}
-.em-tag{position:absolute!important;right:34px;top:30px;width:252px;padding:14px 16px 15px!important;background:var(--em-pap) var(--em-paper)!important;clip-path:polygon(0 1%,98% 0,100% 97%,1.5% 100%);transform:rotate(1deg);transition:transform .15s}
+.em-tag{color:var(--em-schw)!important;position:absolute!important;right:34px;top:30px;width:252px;padding:14px 16px 15px!important;background:var(--em-pap) var(--em-paper)!important;clip-path:polygon(0 1%,98% 0,100% 97%,1.5% 100%);transform:rotate(1deg);transition:transform .15s}
 .em-tag em{display:block;font:700 12.5px/1 var(--em-fc);color:var(--em-rot);margin-bottom:7px}
 .em-tag b{display:block;font:800 21px/1.08 var(--em-fc);hyphens:auto;overflow-wrap:break-word}
 .em-tag span{display:block;margin-top:6px;font:400 14.5px/1.32 var(--em-fs)}
-.em-tag:focus{background:var(--em-rot)!important;color:var(--em-pap);transform:rotate(0) scale(1.02)}.em-tag:focus em{color:var(--em-pap)}
+.em-tag:focus{background:var(--em-rot)!important;color:var(--em-pap);transform:rotate(0) scale(1.02);color:var(--em-pap)!important}.em-tag:focus em{color:var(--em-pap)}
 .em-handy{position:absolute;right:34px;top:176px;width:252px;font:italic 400 14.5px/1.35 var(--em-fs);color:var(--em-pap);text-shadow:0 1px 3px #000a}
 .em-huelle>.em-fuss{position:absolute;right:34px;bottom:20px;color:var(--em-pap);text-shadow:0 1px 3px #000a}
 .em-fuss{display:flex;gap:18px;font:600 13.5px/1 var(--em-fc);align-items:center;white-space:nowrap;min-height:24px}
@@ -149,15 +149,16 @@
 .em-let.an{box-shadow:inset 0 0 0 3px var(--em-pap)}.em-let:focus,.em-let.huepf{background:var(--em-rot)!important;box-shadow:inset 0 0 0 3px var(--em-pap)}
 .em-let:focus .em-typ,.em-let.huepf .em-typ{transform:none!important;opacity:1!important}
 .em-nix{font:italic 400 18px/1.4 var(--em-fs);padding:40px 10px!important}
-.em-karte{position:relative;display:flex;flex-direction:column;padding:18px 20px 20px;background:var(--em-pap) var(--em-paper);color:var(--em-schw);min-height:0;overflow:auto;scrollbar-width:thin}
+.em-karte{position:relative;display:flex;flex-direction:column;padding:18px 20px 20px;background:var(--em-pap) var(--em-paper);color:var(--em-schw);min-height:0;overflow:hidden}
+.em-ki{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;margin-right:-10px;padding-right:10px}
 .em-karte h3{font:800 28px/1.03 var(--em-fc);margin:10px 0 8px!important;hyphens:auto;overflow-wrap:break-word}
-.em-karte>p{font:400 15.5px/1.4 var(--em-fs)}
+.em-ki>p{font:400 15.5px/1.4 var(--em-fs)}
 .em-kk{display:flex;align-items:center;gap:8px;font:700 14px/1.1 var(--em-fc);color:var(--em-rot)}
 .em-how{margin:14px 0 0!important;display:grid;gap:7px}.em-how li{display:grid;grid-template-columns:minmax(74px,auto) 1fr;gap:10px;align-items:baseline;font:500 14px/1.3 var(--em-f)}
 #elb-menu .em-how kbd{white-space:normal;justify-self:start;max-width:128px}
 .em-ziele{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:16px 0 0}.em-ziele span{display:grid;justify-items:center;gap:3px;opacity:.5}.em-ziele .da{opacity:1}.em-ziele .em-sieg{width:36px;height:36px}.em-ziele b{font:800 14px/1.1 var(--em-fc);text-align:center}
-.em-rek{margin-top:12px!important;font:500 14.5px/1.4 var(--em-f)!important;margin-bottom:14px!important}
-.em-karte .em-kn{margin-top:auto!important;flex:none}
+.em-rek{margin-top:12px!important;font:500 14.5px/1.4 var(--em-f)!important;margin-bottom:4px!important}
+.em-karte .em-kn{margin-top:12px!important;flex:none}
 .em-x{display:none!important}
 
 /* Freie Stadt */
@@ -272,3 +273,23 @@
 .em-hoch .em-steu .em-feld{grid-template-columns:1fr}.em-hoch .em-zeile{flex-wrap:wrap;gap:8px 16px}.em-hoch .em-tasten{grid-template-columns:1fr}
 .em-hoch .em-imp{grid-template-columns:1fr;gap:0;padding:22px}
 @media (prefers-reduced-motion:reduce){#elb-menu *,.em-hin *,.em-boot *{animation:none!important;transition-duration:.01s!important}}
+
+/* Finger: Stick und Knöpfe (touch.js). Liegt unter #ui, damit Fenster und Gespräche Vorrang haben. */
+#elb-touch{position:fixed;inset:0;z-index:9;zoom:var(--et-z,1);pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font:800 15px/1 var(--em-fc)}
+#elb-touch[hidden]{display:none}
+#elb-touch button{position:absolute;padding:0;margin:0;border:0;background:none;color:var(--em-pap);font:inherit;pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent}
+.et-stick{position:absolute;left:96px;top:calc(100% - 96px);width:0;height:0;opacity:.62}.et-stick[hidden]{display:none}
+.et-stick::before{content:"";position:absolute;left:-62px;top:-62px;width:124px;height:124px;box-sizing:border-box;border-radius:50%;border:3px solid var(--em-pap);background:#0f2f2e66;box-shadow:inset 0 0 0 4px #0f2f2e88,inset 0 0 0 5px #f3ead655}
+.et-stick i{position:absolute;left:-29px;top:-29px;width:58px;height:58px;border-radius:50%;background:var(--em-pap);box-shadow:inset 0 0 0 3px var(--em-pap),inset 0 0 0 5px var(--em-schw);transform:translate(var(--x,0),var(--y,0))}
+.et-stick.an{opacity:1}.et-stick.weit::before{border-color:var(--em-rot)}.et-stick.weit i{background:var(--em-rot)}
+#elb-touch .et-kn button{border-radius:50%;background:#0f2f2eb8;border:2.5px solid var(--em-pap);line-height:1.02;overflow:hidden;hyphens:manual;overflow-wrap:break-word}
+#elb-touch .et-kn button.gross{font-size:20px;background:#b5392bd9}
+#elb-touch .et-kn button.an,#elb-touch .et-ruf button.an{background:var(--em-pap);color:var(--em-schw)}
+.et-ruf{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;align-items:center}
+#elb-touch .et-ruf button{position:static;min-height:48px;padding:8px 22px;max-width:300px;font-size:18px;background:var(--em-mess);color:var(--em-schw);clip-path:polygon(0 3%,99% 0,100% 96%,1% 100%)}
+.et-oben{position:absolute;right:8px;top:8px;width:46px;display:grid;gap:6px}
+#elb-touch .et-oben button{position:static;width:46px;height:44px;display:grid;place-items:center;background:#0f2f2eb8}.et-oben svg{width:24px;fill:currentColor}
+#elb-touch .et-karte{left:0;top:0;width:124px;height:124px}
+#elb-touch.spiel .et-karte,#elb-touch.spiel .et-oben [data-t=handy],#elb-touch.spiel .et-oben [data-t=camera]{display:none}
+.em-finger .els-prompts{display:none!important}
+.em-finger .els .els-rechts{right:calc(58px*var(--et-z,1) + .3em)}

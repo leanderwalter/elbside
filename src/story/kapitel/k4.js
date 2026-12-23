@@ -10,19 +10,19 @@ const FLUCHT = () => new Pfad([[-2178, 397], [-2120, 416], [-2040, 432], [-1900,
 export default {
   id: 'k4', title: { de: 'Auf der Elbe' }, unter: { de: 'Ein Anzug, ein Koffer, viel Wasser' },
   teaser: { de: 'Tetzlaff will das Stadtfest kaufen. Käthe hat 26 PS und keine Lust auf Investoren.' },
-  start: { x: ORTE.eck.x - 5, z: ORTE.eck.z + 3, heading: -1.2, hour: 6.7, weather: 'fog' },
+  start: { x: ORTE.eck.x, z: ORTE.eck.z, heading: 0, hour: 6.7, weather: 'fog' },
 
   async run(s) {
-    const w = werk(s), { ctx } = s, E = ORTE.eck;
+    const w = werk(s), { ctx } = s, E = w.eck();
 
     /** Die echte MS Katharina liegt still am Anleger, solange die Geschichte sie braucht; weg = sie macht Platz für die Fahrt mit dir */
     const dampfer = (da) => { const { cruise: C, barge: B } = ctx.boats ?? {}; try { if (B?.ship) { B.paused = true; s.merke(() => { B.paused = false; }); } if (!C?.ship) { if (da) w.wagen('fahrgastschiff', DAMPFER.x, DAMPFER.z, DAMPFER.h); return; } const i = Math.max(0, C.stops.findIndex((q) => q.x < -1500)); C.goto(da ? i : 1 - i); C.paused = true; s.merke(() => { C.paused = false; }); } catch (e) { console.warn('[k4] Dampfer', e.message); } };
 
     await s.step('anruf', async () => {
-      w.npc('kaethe', { x: E.x, z: E.z, heading: E.heading }); s.swan({ x: E.x - 13, z: E.z + 9, heading: 2, paper: true });
+      w.npc('kaethe', { ...E.o(0, 0, 1.2) }); s.swan({ ...E.o(-13, 9, 2), paper: true });
       await s.cut([
         { pos: [-1980, 14, 520], look: [-2150, 3, 400], bis: { pos: [-2060, 9, 500], look: [-2230, 3, 385] }, ms: 4600, name: '', text: 'Sechs Uhr vierzig. Die Elbe dampft. Irgendwo schwitzt ein Anzug.' },
-        { pos: s.p(E.x - 7, 1.7, E.z + 5), look: s.p(E.x, 1.3, E.z), ms: 2400 },
+        { pos: E.p(-7, 1.7, 5), look: E.p(0, 1.3, 0), ms: 2400 },
       ]);
       await s.approach('kaethe', 'Geh zu Käthe. Es riecht nach Kaffee.');
       await s.talk('kaethe', ['Na, Schlafmütze. Kaffee steht da. Der Löffel steht auch. Von alleine.', 'Dein Schnösel mit der App war heute schon auf. Um sechs. Mit Koffer.', 'Kein Mensch mit gutem Gewissen ist um sechs auf.'], { options: [
@@ -34,8 +34,8 @@ export default {
     });
 
     await s.step('zum_anleger', async () => {
-      await w.hin(E.x - 4, E.z + 3, 1.5);
-      await s.vehicle('moped', { x: E.x - 8, z: E.z + 6, heading: 1.5, label: 'Käthes Simson' });
+      await w.hin(...E.l(-4, 3, 1.5));
+      await s.vehicle('moped', { ...E.o(-8, 6, 1.5), label: 'Käthes Simson' });
       const aus = w.rufe(KAI, [
         [1900, 'rike', 'Er pumpt gerade seinen Fender auf. Mit dem Mund. Du hast noch Zeit.'],
         [1300, 'rike', 'Fender ist drauf. Jetzt sucht er am Boot die Handbremse.'],
@@ -47,7 +47,7 @@ export default {
     await s.step('ablegen', async () => {
       await w.hin(KAI.x + 4, KAI.z - 3, Math.PI); dampfer(true);
       w.npc('rike', { x: KAI.x, z: KAI.z, heading: .4 }); const b = w.wagen('motorboot', -2166, 401, -1.24, { color: '#b5392b' }), t = w.npc('tetzlaff', { x: -2166, z: 401, y: 1.2, genau: true, heading: 1.4 });
-      if (b) t.mitfahren(b, b.seat && { x: b.seat.x, y: b.seat.y, z: b.seat.z }); const P = FLUCHT(), q = {}; let d = 16, v = 0; const aus = w.takt((dt) => { v = Math.min(17, v + dt * 5); d += v * dt; P.at(d, q); q.y = 0; if (b) w.fuehren(b, q, v, dt); if (d > 420) { aus(); b?.wegdamit?.(); } });
+      if (b) t.mitfahren(b, w.sitz(b, b.seat?.x)); const P = FLUCHT(), q = {}; let d = 16, v = 0; const aus = w.takt((dt) => { v = Math.min(17, v + dt * 5); d += v * dt; P.at(d, q); q.y = 0; if (b) w.fuehren(b, q, v, dt); if (d > 420) { aus(); b?.wegdamit?.(); } });
       w.ton('engine', { pos: { x: -2166, y: 1, z: 401 } });
       await s.cut([
         { pos: [-2181, 5.4, 377], look: [-2160, 1.4, 402], bis: { pos: [-2178, 5.2, 376], look: [-2060, 1.6, 430] }, ms: 3600, name: 'tetzlaff', text: 'Ich lege nicht ab! Ich verlagere den Firmensitz!' },
@@ -134,8 +134,8 @@ export default {
     await s.step('steuer', async () => {
       await w.rede([['rike', 'Hier Rike! Ich leg gleich da drüben an und nehm dich mit zurück.'], ['rike', 'Du steuerst. Ich mach Kaffee.']]);
       await s.fade(true); dampfer(false); s.weg('bolle'); s.weg('tetzlaff'); ctx.player.exit?.(true); const S = { x: -1620, z: 556, h: 1.2 }, schiff = await s.vehicle('fahrgastschiff', { x: S.x, z: S.z, heading: S.h, genau: true, warten: false, key: 'katharina' });
-      await ctx.world.loadAround?.(S.x, S.z, 700); if (schiff) { w.setze(schiff, S); ctx.player.teleport(S.x, S.z, S.h, 3); ctx.player.enter(schiff); const r = w.npc('rike', { x: S.x, z: S.z, y: 3, genau: true }); r.mitfahren(schiff, schiff.seat && { x: schiff.seat.x + 1.1, y: schiff.seat.y, z: schiff.seat.z + .2 }); r.person.play('idle'); } else ctx.player.teleport(KAI.x + 120, KAI.z - 4, 1.4);
-      await s.fade(false); w.musik('calm'); s.toast('Schwer, breit, gutmütig. Früh bremsen. Früher.');
+      await ctx.world.loadAround?.(S.x, S.z, 700); if (schiff) { w.setze(schiff, S); ctx.player.teleport(S.x, S.z, S.h, 3); ctx.player.enter(schiff); const r = w.npc('rike', { x: S.x, z: S.z, y: 3, genau: true }); r.mitfahren(schiff, w.sitz(schiff, (schiff.seat?.x ?? 0) + 1.1, -.2)); r.person.play('idle'); } else ctx.player.teleport(KAI.x + 120, KAI.z - 4, 1.4);
+      await s.fade(false); w.musik('river'); s.toast('Schwer, breit, gutmütig. Früh bremsen. Früher.');
       const ziel = { x: -2236, z: 420 }, aus = w.rufe(ziel, [
         [600, 'rike', 'Siehst du, geht doch. Sie macht alles, was du willst. Nur später.'],
         [510, 'rike', 'Samstag ist Stadtfest. Luthers Hochzeit. Ganz Wittenberg in Verkleidung, und die Hälfte davon fährt auf meinem Schiff.'],
@@ -149,7 +149,7 @@ export default {
     });
 
     await s.step('abend', async () => {
-      w.musik(null); await s.fade(true); ctx.player.exit?.(true); await s.teleport(E.x - 4, E.z + 3, -1.3, { hart: true }); await s.hour(18.4); w.npc('kaethe', { x: E.x, z: E.z, heading: E.heading }); w.npc('philine', { x: E.x - 2.4, z: E.z - 1.6, heading: E.heading }); s.swan({ x: E.x - 15, z: E.z + 6, heading: -1.4, paper: true }); await s.fade(false);
+      w.musik(null); await s.fade(true); ctx.player.exit?.(true); await s.teleport(...E.l(-4, 3, -1.3), { hart: true }); await s.hour(18.4); w.npc('kaethe', { ...E.o(0, 0, 1.2) }); w.npc('philine', { ...E.o(-2.4, -1.6, 1.2) }); s.swan({ ...E.o(-15, 6, -1.4), paper: true }); await s.fade(false);
       await s.approach('kaethe', 'Berichte Käthe.');
       await s.talk('kaethe', ['Parkscheine. Der Mann hat Parkscheine beerdigt.', 'philine: Dann hat jemand anders das Blatt. Und bis Samstag sind es noch fünf Tage.', 'philine: Die Stadt hat die 96. These schon auf die Plakate gedruckt. „Erstmals verlesen“. Ohne Blatt kein Höhepunkt.', 'Dann suchen wir weiter. Morgen.'], { options: [
         { text: 'Du hast „morgen“ gesagt, als täte es weh.', antwort: 'Mir tut das Knie weh. Iss dein Brötchen.' },

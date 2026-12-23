@@ -16,7 +16,8 @@ export class Werk {
   texturen() { return beläge(); }
   bilder() { return { atlas: this.at.bild, fahrbahn: fahrbahnbilder() }; }
   /** Dinge, die immer da sind: Ampellampen, große Brücken, Übergangsdaten */
-  global() { const L = new Lampen(); this.de.ampeln(-1, null, L); for (let t = 0; t < NTX * NTZ; t++) if (this.b.kach[t].e.size) this._schrankenLampen(t); return { lampen: L.fertig(), bruecken: this.br.grosse(), huebe: this.b.net.huebe && Object.fromEntries(Object.entries(this.b.net.huebe).map(([k, l]) => [k, l.map((u) => ({ s: u.s, p: u.p, pt: u.pt }))])), schranken: this.de.ueb.map((o) => ({ x: o.x, z: o.z, i: o.i, schranke: o.schranke, baeume: o.baeume, lampen: o.lampen })) }; }
+  global() { const L = new Lampen(); this.de.ampeln(-1, null, L); for (let t = 0; t < NTX * NTZ; t++) if (this.b.kach[t].e.size) this._schrankenLampen(t); const nr = new Map(this.am.anlagen.map((A, i) => [A, i])), schalt = [...this.am.an].map(([k, [A, g]]) => { const [n, i] = k.split(':').map(Number); return [n * 65536 + i, nr.get(A), g]; }), bruecken = this.br.grosse(); for (const a of this.br.a) if (!a.gross) this.br.bauen(a, new Bau(64));
+    return { lampen: L.fertig(), bruecken, koerper: this.br.koerper, schalt, anlagen: this.am.anlagen.map((A) => ({ x: A.x, z: A.z, Z: A.Z, versatz: A.versatz, gruppen: A.gruppen })), huebe: this.b.net.huebe && Object.fromEntries(Object.entries(this.b.net.huebe).map(([k, l]) => [k, l.map((u) => ({ s: u.s, p: u.p, pt: u.pt }))])), schranken: this.de.ueb.map((o) => ({ x: o.x, z: o.z, i: o.i, schranke: o.schranke, baeume: o.baeume, lampen: o.lampen })) }; }
   _schrankenLampen(t) { this.de.schrankenBau(t, new Bau(16), new Tafel()); }
   /** Fernbild aller Straßen und Gleise in 2048-m-Stücken */
   fern() {
@@ -24,6 +25,7 @@ export class Werk {
     for (const i of E) { const e = b.net.edges[i], m = e.p.length >> 2 << 1; if (b.net.frame(i).len > 500) { for (let k = 2; k < e.p.length; k += 2) zu(e.p[k], e.p[k + 1]); } b.band(zu(e.p[m], e.p[m + 1]), i, -1, 26); } this.g.fern(b, zu); return [...K].map(([k, m]) => m.fertig(X0 + (k >> 4) * 2048 + 1024, Z0 + (k & 15) * 2048 + 1024)).filter(Boolean);
   }
   kachel(T) {
+    this.de.kreise.length = this.g.kreise.length = 0;
     const b = this.b, net = b.net, k = b.kach[T], M = new Flaeche(), H = new Flaeche(), S = new Bau(), Ta = new Tafel(), schw = [], draht = [], rang = (c) => c === 10 ? 11 : c; if (!k) return null;
     const E = [...k.e].sort((p, q) => rang(net.edges[q].c) - rang(net.edges[p].c) || net.edges[p].w - net.edges[q].w), kn = k.n.map((n) => net.node(n)), stufe = (n) => Math.max(...n.ecken.map((c) => Math.max(c.A.c, c.B.c)), ...n.fuss.map((a) => a.c), 0);
     const eck = kn.filter((n) => n.ecken.length || n.fuss.length > 1).map((n) => [stufe(n), n]).sort((p, q) => q[0] - p[0]); let j = 0;
@@ -31,7 +33,7 @@ export class Werk {
     this.de.malen(M, T); for (const i of k.e) b.gehwege(H, i, T); for (const n of kn) if (n.geh.length) b.gehecken(H, n);
     this.g.kachel(T, b, H, S, schw, draht); this.g.bahnsteige(T, b, H, S, Ta, this.at, (p) => this.de.bahnsteig(S, Ta, p)); this.br.kleine(T, S); this.de.ampeln(T, S, null); this.de.schrankenBau(T, S, Ta); this.sch.kachel(T, S, Ta);
     const ox = X0 + (T % NTX) * TILE + 256, oz = Z0 + (T / NTX | 0) * TILE + 256, d = draht.length ? Float32Array.from(draht) : null; if (d) for (let i = 0; i < d.length; i += 3) { d[i] -= ox; d[i + 2] -= oz; }
-    return { T, ox, oz, flach: M.fertig(ox, oz), hoch: H.fertig(ox, oz), bau: S.fertig(ox, oz), tafel: Ta.fertig(ox, oz), draht: d, schwellen: schw.length ? Float32Array.from(schw) : null };
+    return { T, ox, oz, flach: M.fertig(ox, oz), hoch: H.fertig(ox, oz), bau: S.fertig(ox, oz), tafel: Ta.fertig(ox, oz), draht: d, schwellen: schw.length ? Float32Array.from(schw) : null, kreise: Float32Array.from([...this.de.kreise.splice(0), ...this.g.kreise.splice(0)]) };
   }
 }
 /** übertragbare Puffer einsammeln */

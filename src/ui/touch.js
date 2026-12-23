@@ -1,1 +1,84 @@
-export default { stub: true };
+// Bedienung mit den Fingern: Stick links, Umsehen rechts, Knöpfe nach Lage. Erscheint erst, wenn wirklich jemand tippt (oder mit ?touch), verschwindet bei Tastatur und Gamepad.
+// ctx.touch: { on, show(bool), layout() }. Alles läuft über input.virtual(aktion, wert) und input.mouse, andere Systeme merken nichts davon.
+// Spiele mit Maus: Finger auf dem Bild wirken wie die linke Maustaste (mousedown/mousemove/mouseup werden nachgebildet, Zeigerereignisse kommen von selbst).
+// Knöpfe im Minispiel entstehen aus spec.how: „Leertaste", „F", „Shift", „Maus" … werden erkannt. Eigene Knöpfe: spec.touch = [['jump', 'Hüpfen'], …].
+import './menu.css';
+import { t } from '../core/i18n.js';
+
+const Q = new URLSearchParams(location.search), clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+// Plätze der runden Knöpfe: rechts, unten, Durchmesser
+const PLATZ = [[20, 24, 92], [124, 18, 74], [110, 104, 70], [22, 130, 74], [210, 22, 66], [104, 186, 62], [26, 216, 62], [194, 98, 62]];
+const DOPPEL = { jump: ['jump', 'handbrake'], hoch: ['up', 'jump'], runter: ['downw', 'sprint'], gas: ['fwd'], rueck: ['back'] }; // ein Knopf, mehrere Aktionen
+const FAHR = [['gas', 'Gas'], ['rueck', 'Bremse'], ['use', 'Raus'], ['jump', 'Hand-bremse'], ['horn', 'Hupe']];
+const LAGE = {
+  foot: [['jump', 'Hüpfen'], ['fire', 'Treten']], swim: [['jump', 'Raus']], free: [], fall: [['jump', 'Schirm']], chute: [['jump', 'Sanft'], ['use', 'Abwerfen']],
+  car: FAHR, truck: FAHR, bus: FAHR, moto: FAHR, bike: [['gas', 'Treten'], ['rueck', 'Bremse'], ['use', 'Runter'], ['sprint', 'Spurt'], ['horn', 'Klingel']], other: [['gas', 'Los'], ['rueck', 'Brr'], ['use', 'Runter'], ['jump', 'Sprung'], ['sprint', 'Galopp']],
+  boat: [['gas', 'Kraft'], ['rueck', 'Zurück'], ['use', 'Raus'], ['sprint', 'Mehr'], ['horn', 'Tuten']], plane: [['hoch', 'Hoch'], ['runter', 'Runter'], ['gas', 'Gas'], ['rueck', 'Drosseln'], ['use', 'Raus']], heli: [['hoch', 'Hoch'], ['runter', 'Runter'], ['yawL', 'Links'], ['yawR', 'Rechts'], ['use', 'Raus'], ['fire', 'Haken']],
+};
+const TASTE = [[/leertaste/i, 'jump'], [/shift|umschalt/i, 'sprint'], [/(^|[\s/·,])F($|[\s/·,])/, 'use'], [/(^|[\s/·,])E($|[\s/·,])/, 'talk'], [/(^|[\s/·,])Q($|[\s/·,])/, 'yawL'], [/(^|[\s/·,])X($|[\s/·,])/, 'fire'], [/(^|[\s/·,])C($|[\s/·,])/, 'camera'], [/(^|[\s/·,])H($|[\s/·,])/, 'horn'], [/(^|[\s/·,])R($|[\s/·,])/, 'radio'], [/enter/i, 'enter']];
+const KURZ = { jump: 'Los', sprint: 'Tempo', use: 'F', talk: 'E', yawL: 'Q', fire: 'X', camera: 'Blick', horn: 'Hupe', radio: 'R', enter: 'Ok' };
+const wort = (s) => { const w = s.replace(/[„“"].*/, '').split(/[\s,:.;(=]+/).filter((x) => x && !/^(halten|und|dann|am|an|in|der|die|das|im|den|auf|bei|genau|zum|zur)$/i.test(x))[0] ?? ''; return w.length > 11 ? w.slice(0, 10) + '.' : w ? w[0].toUpperCase() + w.slice(1) : ''; };
+
+export default {
+  id: 'touch', on: false,
+  init(ctx) {
+    this.ctx = ctx; this.finger = new Map(); this.aus = []; this.hinw = new Map(); const { canvas, input } = ctx, r = this.root = document.createElement('div'); r.id = 'elb-touch'; r.hidden = true;
+    r.innerHTML = '<div class="et-stick"><i></i></div><button class="et-karte" data-t="karte" aria-label="Karte"></button><div class="et-oben"><button data-t="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M6 4H10V20H6ZM14 4H18V20H14Z"/></svg></button><button data-t="handy" aria-label="Handy"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M7 2H17Q18.5 2 18.5 3.5V20.5Q18.5 22 17 22H7Q5.5 22 5.5 20.5V3.5Q5.5 2 7 2ZM7.5 4.5V18H16.5V4.5ZM12 19A1 1 0 1 0 12.1 19Z"/></svg></button><button data-t="camera" aria-label="Kamera"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3 7H7L9 4H15L17 7H21V19H3ZM12 9A4 4 0 1 0 12.1 9Z"/></svg></button></div><div class="et-ruf"></div><div class="et-kn"></div>';
+    document.body.append(r); this.stickEl = r.querySelector('.et-stick'); this.kn = r.querySelector('.et-kn'); this.ruf = r.querySelector('.et-ruf');
+    addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && !this.on) this.show(true); }, true); addEventListener('keydown', (e) => { if (e.isTrusted && this.on && !['Unidentified', ''].includes(e.code) && !e.target?.matches?.('input')) this.show(false); });
+    canvas.addEventListener('touchstart', (e) => { if (this.on) e.preventDefault(); }, { passive: false }); canvas.addEventListener('pointerdown', (e) => this._ab(e)); addEventListener('pointermove', (e) => this._zieh(e)); addEventListener('pointerup', (e) => this._auf(e)); addEventListener('pointercancel', (e) => this._auf(e)); addEventListener('blur', () => this._alles());
+    r.addEventListener('pointerdown', (e) => this._knopf(e)); r.addEventListener('contextmenu', (e) => e.preventDefault()); r.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+    // Aufforderungen („Einsteigen", „Reden") mitlesen und als Knopf anbieten
+    const { ui } = ctx, alt = ui?.prompt; if (alt) ui.prompt = (id, text, o) => { if (text) this.hinw.set(id, { key: o?.key ?? 'use', text: t(o?.label ?? text).replace(/^\[[^\]]*\]\s*/, '') }); else this.hinw.delete(id); return alt.call(ui, id, text, o); };
+    addEventListener('resize', () => this.layout()); this.layout(); this.kannMaus = false; this.input = input; if (Q.has('touch') || matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0) this.show(true);
+  },
+  show(v) { this.on = !!v; document.documentElement.classList.toggle('em-finger', this.on); this.ctx.canvas.style.touchAction = this.on ? 'none' : ''; if (!v) { this._alles(); this.root.hidden = true; } this.sig = null; },
+  layout() { const w = innerWidth, h = innerHeight; this.z = clamp(Math.min(w, h) / 390, .82, 1.7); document.documentElement.style.setProperty('--et-z', this.z.toFixed(3)); if (this.on && h > w && !this.quer) { this.quer = true; this.ctx.bus.once('play', () => setTimeout(() => this.on && innerHeight > innerWidth && this.ctx.ui?.toast?.('Quer halten hilft. Dann passt mehr Stadt drauf.'), 4000)); } },
+  /** Ruhelage des Sticks in Bildpunkten */
+  _mitte() { return [96 * this.z, innerHeight - 96 * this.z]; },
+
+  // --- Finger auf dem Bild ---
+  _ab(e) {
+    if (e.pointerType !== 'touch' || !this.on || this.root.hidden) return; this.ctx.audio?.resume?.(); const x = e.clientX, y = e.clientY, [mx, my] = this._mitte(), stick = !this.ohneStick && ![...this.finger.values()].some((f) => f.art === 'stick') && (this.maus ? Math.hypot(x - mx, y - my) < 92 * this.z : x < innerWidth * .42 && y > innerHeight * .3);
+    if (stick) { this.finger.set(e.pointerId, { art: 'stick', x: this.maus ? mx : clamp(x, 66 * this.z, innerWidth), y: this.maus ? my : clamp(y, 0, innerHeight - 66 * this.z) }); this._stick(e); return; }
+    if (this.maus) { this.finger.set(e.pointerId, { art: 'maus' }); this._maus('mousemove', e); this._maus('mousedown', e); } else this.finger.set(e.pointerId, { art: 'blick', x, y });
+  },
+  _zieh(e) { const f = this.finger.get(e.pointerId); if (!f) return; if (f.art === 'stick') this._stick(e); else if (f.art === 'maus') this._maus('mousemove', e); else if (f.art === 'blick') { const m = this.ctx.input.mouse; m.dx += (e.clientX - f.x) * 1.7; m.dy += (e.clientY - f.y) * 1.5; f.x = e.clientX; f.y = e.clientY; } },
+  _auf(e) { const f = this.finger.get(e.pointerId); if (!f) return; this.finger.delete(e.pointerId); if (f.art === 'stick') this._stickAus(); else if (f.art === 'maus') this._maus('mouseup', e); else if (f.art === 'knopf') { f.el.classList.remove('an'); for (const a of f.akt) this.aus.push([a, this.ctx.time.frame + 2]); } },
+  _alles() { for (const f of this.finger.values()) if (f.art === 'knopf') { f.el.classList.remove('an'); for (const a of f.akt) this.ctx.input.virtual(a, 0); } this.finger.clear(); this._stickAus(); },
+  /** Mausereignis nachbilden */
+  _maus(art, e) { const ziel = art === 'mousedown' ? this.ctx.canvas : window; const x = e.clientX, y = e.clientY, m = this.ctx.input.mouse, a = this.mx ?? x, b = this.my ?? y; this.mx = x; this.my = y; ziel.dispatchEvent(new MouseEvent(art, { clientX: x, clientY: y, button: 0, buttons: art === 'mouseup' ? 0 : 1, movementX: art === 'mousemove' ? x - a : 0, movementY: art === 'mousemove' ? y - b : 0, bubbles: true, cancelable: true, view: window })); m.x = x; m.y = y; },
+  _stick(e) {
+    const f = this.finger.get(e.pointerId), R = 52 * this.z; let dx = e.clientX - f.x, dy = e.clientY - f.y; const d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / R), I = this.ctx.input; dx = dx / d * k; dy = dy / d * k; this.weit = d > R * 1.35; const tot = k < .14, x = tot ? 0 : dx, y = tot ? 0 : -dy, art = this.stickArt;
+    const s = this.stickEl.style; s.setProperty('--x', `${dx * 52}px`); s.setProperty('--y', `${dy * 52}px`); s.left = `${f.x / this.z}px`; s.top = `${f.y / this.z}px`; this.stickEl.classList.add('an'); this.stickEl.classList.toggle('weit', this.weit && art === 'fuss');
+    if (art === 'zahl') { I.virtual('right', x > .38 ? 1 : 0); I.virtual('left', x < -.38 ? 1 : 0); I.virtual('fwd', y > .38 ? 1 : 0); I.virtual('back', y < -.38 ? 1 : 0); } else { I.virtual('axisX', x); I.virtual('axisY', art === 'lenk' ? 0 : y); }
+    if (art === 'fuss') { I.virtual('walk', !tot && k < .55 ? 1 : 0); I.virtual('sprint', this.weit ? 1 : 0); }
+  },
+  _stickAus() { const I = this.ctx.input; for (const a of ['axisX', 'axisY', 'left', 'right', 'fwd', 'back', 'walk', 'sprint']) I.virtual(a, 0); const s = this.stickEl.style; s.left = s.top = ''; s.setProperty('--x', '0px'); s.setProperty('--y', '0px'); this.stickEl.classList.remove('an', 'weit'); },
+
+  // --- Knöpfe ---
+  _knopf(e) {
+    const b = e.target.closest('[data-t]'); if (!b) return; e.preventDefault(); this.ctx.audio?.resume?.(); const a = b.dataset.t, { ctx } = this; navigator.vibrate?.(8);
+    if (a === 'pause') { ctx.menu?.pause?.(); return; } if (a === 'karte') { ctx.map?.open?.(); return; } if (a === 'handy') { ctx.ui?.phone?.open?.(); return; }
+    const akt = DOPPEL[a] ?? [a]; b.classList.add('an'); this.aus = this.aus.filter(([x]) => !akt.includes(x)); for (const x of akt) ctx.input.virtual(x, 1); this.finger.set(e.pointerId, { art: 'knopf', akt, el: b });
+  },
+  /** welche Knöpfe jetzt sinnvoll sind */
+  _wahl() {
+    const { player: p, minigames, vehicles } = this.ctx, g = minigames?.active, v = p?.vehicle, art = v ? v.type === 'ballon' ? 'heli' : LAGE[v.kind] ? v.kind : 'car' : LAGE[p?.mode] ? p.mode : 'foot'; let l = [], maus = false, stick = true;
+    if (g) {
+      const how = g.spec.how ?? [], alle = how.map((h) => t(h.keys)).join(' '); maus = /maus|klick|antippen|ziehen|wischen/i.test(alle); stick = !!v || /wasd|w ?a ?s ?d|\bw\b|\ba\b|\bd\b|stick|pfeil|[←→↑↓]/i.test(alle); if (g.spec.touch) l = g.spec.touch.map((x) => [...x]);
+      else for (const h of how) { const k = t(h.keys), tr = TASTE.filter(([re]) => re.test(k)); for (const [, a] of tr) if (!l.some((x) => x[0] === a)) l.push([a, tr.length > 1 ? KURZ[a] : wort(t(h)) || KURZ[a]]); }
+      if (v) for (const x of LAGE[art] ?? []) if (['gas', 'rueck', 'hoch', 'runter'].includes(x[0])) l.unshift(x);
+    } else l = [...LAGE[art]];
+    if (!g && v?.type === 'ballon') l = [['hoch', 'Brenner'], ['runter', 'Ventil'], ['use', 'Raus']];
+    return { l: l.slice(0, PLATZ.length), maus, stick, stickArt: v ? ['heli'].includes(art) ? 'voll' : 'lenk' : g ? 'zahl' : 'fuss' };
+  },
+  frame() {
+    const { ctx } = this, I = ctx.input; if (this.aus.length) this.aus = this.aus.filter(([a, n]) => { if (ctx.time.frame < n) return true; if (![...this.finger.values()].some((f) => f.akt?.includes(a))) I.virtual(a, 0); return false; }); if (!this.on) return; if (I.lastDevice === 'gamepad') return this.show(false);
+    const zu = !ctx.playing || ctx.menu?.open || ctx.map?.isOpen || ctx.ui?.isOpen?.() || !!document.querySelector('.mg-card'); if (zu !== this.root.hidden) { this.root.hidden = zu; if (zu) this._alles(); } if (zu) return;
+    const w = this._wahl(), g = ctx.minigames?.active, rufe = g ? [] : [...new Map([...this.hinw.values()].map((h) => [h.key, h])).values()].slice(0, 2), sig = JSON.stringify([w, rufe, !!g]); if (sig === this.sig) return; if ([...this.finger.values()].some((f) => f.art === 'knopf')) return; if (this.stickArt !== w.stickArt) this._stickAus();
+    this.sig = sig; this.maus = w.maus; this.ohneStick = !w.stick; this.stickArt = w.stickArt; this.stickEl.hidden = !w.stick; this.root.classList.toggle('spiel', !!g);
+    this.kn.innerHTML = w.l.map(([a, s], i) => `<button data-t="${a}" style="right:${PLATZ[i][0]}px;bottom:${PLATZ[i][1]}px;width:${PLATZ[i][2]}px;height:${PLATZ[i][2]}px" class="${i ? '' : 'gross'}">${s}</button>`).join('');
+    this.ruf.innerHTML = rufe.map((h) => `<button data-t="${h.key}"></button>`).join(''); this.ruf.querySelectorAll('button').forEach((b, i) => { b.textContent = rufe[i].text; });
+  },
+};

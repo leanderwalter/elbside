@@ -42,32 +42,32 @@ export function thesentuer(k, B) {
 
 // ---------------------------------------------------------------- 2 Turm der Schlosskirche
 export function schlossturm(k, B) {
-  B.boden = -.16; const cx = -.78, cz = -4.6, ri = .55, ro = 1, st = .72, WE = PI / 2, hw = (w) => st / TAU * (w - .35 * (1 - exp(-w / .35))), wink = (x, z) => { const a = atan2(-(z - cz), x - cx); return a < -1e-9 ? a + TAU : max(0, a); }, hg = (x, z) => -.05 * (x + .78) * smooth(-2.2, -6, z), F = '#3f8a78';
-  k.filz([.75, .8, .75, -1.7, .225, -2.7, .225, -4.6, -.225, -4.6, -.225, -2.7, -.55, -2.05, -2.1, -2.05, -2.75, -2.05, -2.75, .8], { offen: [3, 7], farbe: F, kante: false });
-  k.filz([-2.1, -2.05, -2.1, -6.15, -2.75, -6.15, -2.75, -2.05], { offen: [1, 3], h: hg, farbe: F, kante: false, res: .2 });
-  k.filz([-2.1, -6.15, 1.1, -6.15, 1.1, -9.1, .6, -9.6, -2.2, -9.6, -2.75, -9, -2.75, -6.15], { offen: [6], h: hg, farbe: F, kante: false, res: .16 });
-  for (const [i, bis] of [[0, TAU], [1, WE + .3]]) { const h0 = i * st; B.flaeche({ art: 'holz', in: (x, z) => { const r = hypot(x - cx, z - cz); return r > ri - .07 && r < ro + .06 && wink(x, z) <= bis; }, h: (x, z) => h0 + hw(wink(x, z)), bb: [cx - 1.1, cz - 1.1, cx + 1.1, cz + 1.1] }); B.bogen({ cx, cz, r: ro + .05, w0: 0, w1: i ? WE + .3 : TAU, a0: h0 - .06, a1: h0 + hw(bis) - .06, b0: h0 + .2, b1: h0 + hw(bis) + .22, t: .05, e: .3 }); }
-  B.pfost({ x: cx, z: cz, r: ri, y0: -1, y1: 3, e: .3 });
-  riegel(k, B, -2.75, -3.3, -2.44, -3.3, undefined, { y: .02 }); riegel(k, B, -2.1, -4.7, -2.41, -4.7, undefined, { y: .06 });
-  const yE = st + hw(WE), zE = cz - .775; B.rohr({ pts: [[cx, yE + R, zE], [cx - .2, yE + R, zE + .06], [cx - .22, yE, cz - .4], [cx, yE - .2, cz], [cx, .2, cz], [cx, -.16, cz - .3], [cx, -.16, cz - 1.2], [cx, -.04, -6.25], [cx, R + .01, -6.5], [cx, R + .01, -6.62]], w: .24, v: (u, v) => u < .2 ? max(1, v) : u > .8 ? mix(2.4, .95 + .5 * v, (u - .8) / .2) : 2.4 });
-  matte(k); k.loch(-.6, -8.75); B.loch.y = hg(-.6, -8.75);
+  B.boden = -.16; const cx = -.85, cz = -3.7, ri = .55, ro = 1, rm = .85, st = .6, WE = TAU - .32, hw = (w) => st / TAU * (w - .3 * (1 - exp(-w / .3))), wink = (x, z) => { const a = atan2(-(z - cz), x - cx); return a < -1e-9 ? a + TAU : max(0, a); }, hg = (x, z) => -.05 * (x + .85) * smooth(-1.6, -5, z), F = '#3f8a78', zG = -5.25;
+  k.filz([.75, .8, .75, -1, .15, -1.9, .15, cz, -.15, cz, -.15, -1.9, -.6, -1.45, -2.15, -1.45, -2.8, -1.45, -2.8, .8], { offen: [3, 7], farbe: F, kante: false });
+  k.filz([-2.15, -1.45, -2.15, zG, -2.8, zG, -2.8, -1.45], { offen: [1, 3], h: hg, farbe: F, kante: false, res: .2 });
+  k.filz([-2.15, zG, 1.05, zG, 1.05, -8.2, .55, -8.7, -2.25, -8.7, -2.8, -8.1, -2.8, zG], { offen: [6], h: hg, farbe: F, kante: false, res: .16 });
+  B.flaeche({ art: 'holz', fr: .6, in: (x, z) => { const r = hypot(x - cx, z - cz); return r > ri - .07 && r < ro + .06 && wink(x, z) <= WE + .1; }, h: (x, z) => hw(wink(x, z)), bb: [cx - 1.1, cz - 1.1, cx + 1.1, cz + 1.1] });
+  B.bogen({ cx, cz, r: ro + .05, w0: 0, w1: WE + .1, a0: -.06, a1: hw(WE) - .06, b0: .2, b1: hw(WE) + .22, t: .05, e: .3 }); B.pfost({ x: cx, z: cz, r: ri, y0: -1, y1: 3, e: .3 });
+  riegel(k, B, -2.8, -2.6, -2.47, -2.6, undefined, { y: .02 }); riegel(k, B, -2.15, -3.9, -2.48, -3.9, undefined, { y: .05 });
+  const yE = hw(WE), gx = cx + rm * cos(WE), gz = cz - rm * sin(WE), tx = -sin(WE), tz = -cos(WE); B.rohr({ pts: [[gx, yE + R, gz], [gx + tx * .16, yE + R, gz + tz * .16], [cx + .35, yE - .02, cz - .1], [cx, yE - .2, cz], [cx, .1, cz], [cx, -.16, cz - .3], [cx, -.16, zG + .4], [cx, -.04, zG - .1], [cx, R + .01, zG - .35], [cx, R + .01, zG - .47]], w: .24, v: (u, v) => u < .15 ? max(1, v) : u > .8 ? mix(2.2, .95 + .5 * v, (u - .8) / .2) : 2.2 });
+  matte(k); k.loch(-.6, -7.75); B.loch.y = hg(-.6, -7.75);
   if (!k.kopflos) {
-    for (const [i, bis] of [[0, TAU], [1, WE + .3]]) { const n = i ? 14 : 56, h0 = i * st, P = (u, r, dy) => { const w = u * bis; return [cx + r * cos(w), h0 + hw(w) + dy, cz - r * sin(w)]; };
-      k.gitter((u, v) => P(u, ri + (ro - ri) * v, .001), n, 3, (x, y, z) => { const s = Math.floor(wink(x, z) * 12) & 1; return farbe(s ? '#b98a55' : '#a67846', .72 + .28 * smooth(0, .16, min(hypot(x - cx, z - cz) - ri, ro - hypot(x - cx, z - cz)))); }, { roh: true, um: false }).gitter((u, v) => P(u, ri + (ro - ri) * v, -.05), n, 1, '#5f4a33', { um: true });
-      k.gitter((u, v) => P(u, ro, .17 * v - .02), n, 1, SAND, { um: true, roh: true }).gitter((u, v) => P(u, ro + .1 * v, .15), n, 1, WEISS, { roh: true, um: false }).gitter((u, v) => P(u, ro + .1, .15 - .22 * v), n, 1, SAND, { um: true, roh: true }).gitter((u, v) => P(u, ri + .5 * v, -.05), n, 1, '#5f4a33', { um: true }); }
-    for (let i = 0; i < 9; i++) { const w = .75 + i * .68; if (w > TAU + .3) break; const h = hw(min(w, TAU)) - .05; if (h > .1 && !(w > 4.4 && w < 6.6)) k.kiste(.09, h + .16, .09, cx + (ro + .03) * cos(w), -.16, cz - (ro + .03) * sin(w), STEIN, { ry: w }); }
+    const n = 52, P = (u, r, dy) => { const w = u * (WE + .1); return [cx + r * cos(w), hw(w) + dy, cz - r * sin(w)]; };
+    k.gitter((u, v) => P(u, ri + (ro - ri) * v, .001), n, 3, (x, y, z) => { const s = Math.floor(wink(x, z) * 12) & 1, r = hypot(x - cx, z - cz); return farbe(s ? '#b98a55' : '#a67846', .72 + .28 * smooth(0, .16, min(r - ri, ro - r))); }, { roh: true, um: false }).gitter((u, v) => P(u, ri + (ro - ri) * v, -.05), n, 1, '#5f4a33', { um: true });
+    k.gitter((u, v) => P(u, ro, .17 * v - .02), n, 1, SAND, { um: true, roh: true }).gitter((u, v) => P(u, ro + .1 * v, .15), n, 1, WEISS, { roh: true, um: false }).gitter((u, v) => P(u, ro + .1, .15 - .22 * v), n, 1, SAND, { um: true, roh: true });
+    for (let i = 0; i < 6; i++) { const w = .8 + i * .72, h = hw(w) - .05; k.kiste(.09, h + .16, .09, cx + (ro + .03) * cos(w), -.16, cz - (ro + .03) * sin(w), STEIN, { ry: w }); }
     // Turm: glatter Schaft, Schriftband, Kronenhaube
     k.zyl(ri, ri + .01, 2.25, cx, 0, cz, SAND, { seg: 28 }).zyl(ri + .03, ri + .03, .06, cx, 2.25, cz, STEIN, { seg: 28 }).zyl(ri + .012, ri + .012, .2, cx, 1.98, cz, '#2f4f73', { seg: 28 });
     for (let i = 0; i < 40; i++) { const w = i / 40 * TAU, b = [.07, .1, .05, .085][i % 4]; k.kiste(.05, b, .01, cx + (ri + .014) * cos(w), 2.03, cz - (ri + .014) * sin(w), GOLD, { ry: w + PI / 2, s: 'glanz', roh: true }); }
     for (let i = 0; i < 8; i++) { const w = i / 8 * TAU; k.platte(spitzbogen(.06, .34), .02, cx + (ri + .005) * sin(w), 1.5, cz + (ri + .005) * cos(w), SCHIEFER, { ry: w }); k.platte(spitzbogen(.05, .24), .02, cx + (ri - .05) * sin(w), 2.36, cz + (ri - .05) * cos(w), '#20262b', { ry: w }); zinne(k, cx + ri * .98 * sin(w + .39), 2.31, cz + ri * .98 * cos(w + .39), .28, SAND, KUPFER); }
     k.zyl(ri - .06, ri - .06, .36, cx, 2.3, cz, SAND, { seg: 16 }).dreh([[ri - .02, 0], [ri + .02, .1], [ri - .02, .26], [.36, .45], [.2, .6], [.13, .72], [.12, .8], [.17, .84], [.16, .92], [.07, 1.05], [.02, 1.3], [0, 1.32]], cx, 2.64, cz, KUPFER, { seg: 16 }).kugel(.035, cx, 3.98, cz, GOLD, { s: 'glanz' }).stab([cx, 4, cz], [cx, 4.2, cz], .009, GOLD, { s: 'glanz' });
-    // Stübchen am Ende der Rampe und Ausgang unten
-    k.platte([-.31, 0, .31, 0, .31, .42, 0, .68, -.31, .42], .16, cx - .06, yE - .03, zE, SAND, { ry: PI / 2, loecher: [spitzbogen(.2, .36, 0, .001)] }).kiste(.3, .42, .62, cx - .3, yE - .03, zE, SAND).platte([-.36, .38, .36, .38, 0, .72], .36, cx - .26, yE - .01, zE, DACH, { ry: PI / 2 }).kiste(.02, .34, .4, cx - .14, yE - .02, zE, '#15181b', { roh: true });
-    k.platte([-.24, 0, .24, 0, .24, .3, 0, .5, -.24, .3], .22, cx, 0, -6.42, SAND, { loecher: [spitzbogen(.13, .27, 0, .001)] }).platte([-.29, .27, .29, .27, 0, .53], .28, cx, .015, -6.42, DACH).kiste(.24, .2, .02, cx, 0, -6.35, '#15181b', { roh: true });
+    // Törchen am Ende der Rampe (zeigt zum Abschlag) und Ausgang unten
+    const ry = atan2(-tx, -tz); k.platte([-.27, 0, .27, 0, .27, .36, 0, .6, -.27, .36], .1, gx, yE - .03, gz, SAND, { ry, loecher: [spitzbogen(.19, .34, 0, .001)] }).kiste(.5, .38, .26, gx + tx * .19, yE - .03, gz + tz * .19, SAND, { ry }).platte([-.32, .33, .32, .33, 0, .63], .4, gx + tx * .13, yE - .01, gz + tz * .13, DACH, { ry }).kiste(.4, .32, .02, gx + tx * .055, yE - .02, gz + tz * .055, '#15181b', { ry, roh: true });
+    k.platte([-.24, 0, .24, 0, .24, .3, 0, .5, -.24, .3], .22, cx, 0, zG - .27, SAND, { loecher: [spitzbogen(.13, .27, 0, .001)] }).platte([-.29, .27, .29, .27, 0, .53], .28, cx, .015, zG - .27, DACH).kiste(.24, .2, .02, cx, 0, zG - .2, '#15181b', { roh: true });
   }
-  B.wand({ x0: cx - .2, z0: -6.42, x1: cx - .2, z1: -6.42, a0: -.2, b0: .4, t: .06 }); B.wand({ x0: cx + .2, z0: -6.42, x1: cx + .2, z1: -6.42, a0: -.2, b0: .4, t: .06 });
+  for (const s of [-1, 1]) B.wand({ x0: cx + s * .2, z0: zG - .2, x1: cx + s * .2, z1: zG - .34, a0: -.2, b0: .4, t: .05 });
   k.hoch.push({ x: cx, z: cz, r: 1.1, h: 3 });
-  return { name: 'Turmaufstieg', par: 3, tipp: 'Mit Schwung die Rampe hoch, oben fällt der Ball durch den Turm. Links geht es gemütlich außen herum.', blick: [-.8, 1.1, -4.6] };
+  return { name: 'Turmaufstieg', par: 3, tipp: 'Mit Schwung die Rampe hoch, oben fällt der Ball durch den Turm. Links geht es gemütlich außen herum.', blick: [-.8, 1.1, -3.7] };
 }
 
 // ---------------------------------------------------------------- 3 Elbbrücke

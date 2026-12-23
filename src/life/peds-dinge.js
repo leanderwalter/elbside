@@ -93,6 +93,8 @@ export class Dinge {
   frei(art, x, y, z, rx = 0, ry = 0, rz = 0, farbe = null, sx = 1, sy = sx, sz = sx) { E.set(rx, ry, rz); this.m.compose(V.set(x, y, z), Q.setFromEuler(E), S.set(sx, sy, sz)); this.#setz(art, farbe); }
   /** Stiel: örtliches +y zeigt entlang (dx,dy,dz), Ursprung bei (x,y,z). Für Angel, Besen, Pinsel */
   stab(art, x, y, z, dx, dy, dz, farbe = null, s = 1) { const l = Math.hypot(dx, dy, dz) || 1; this.m.compose(V.set(x, y, z), Q.setFromUnitVectors(this.oben ??= new THREE.Vector3(0, 1, 0), S.set(dx / l, dy / l, dz / l)), S.set(s, s, s)); this.#setz(art, farbe); }
+  /** mit fertiger Drehung (THREE.Quaternion) */
+  rollend(art, x, y, z, q, s = 1, farbe = null) { this.m.compose(V.set(x, y, z), q, S.set(s, s, s)); this.#setz(art, farbe); }
   /** durchhängende Leine zwischen zwei Weltpunkten */
   leine(ax, ay, az, bx, by, bz, durch = .12) { if (this.ln >= 14) return; let k = this.ln++ * 48; const p = this.lp; for (let i = 0; i < 8; i++) for (const u of [i / 8, (i + 1) / 8]) { p[k++] = ax + (bx - ax) * u; p[k++] = ay + (by - ay) * u - durch * 4 * u * (1 - u); p[k++] = az + (bz - az) * u; } }
   ende() { for (const n of this.netze.values()) { n.visible = n.count > 0; if (n.count) { n.instanceMatrix.clearUpdateRanges(); n.instanceMatrix.addUpdateRange(0, n.count * 16); n.instanceMatrix.needsUpdate = true; n.instanceColor.clearUpdateRanges(); n.instanceColor.addUpdateRange(0, n.count * 3); n.instanceColor.needsUpdate = true; } } this.leinen.visible = this.ln > 0; if (this.ln) { this.leinen.geometry.setDrawRange(0, this.ln * 16); this.leinen.geometry.attributes.position.needsUpdate = true; } }

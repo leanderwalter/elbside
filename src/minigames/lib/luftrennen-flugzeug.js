@@ -20,7 +20,7 @@ function rumpf(S, n = 20) {
 /** Tragfläche: halbe Spannweite b, Tiefe t, Dicke d, V-Form v; runde Enden */
 const PROFIL = [[1, 0], [.8, .32], [.55, .75], [.3, 1], [.12, .82], [.03, .42], [0, 0], [.05, -.25], [.2, -.38], [.5, -.3], [.8, -.12]];
 export function flaeche(b, t, d, v = 0, n = 32, rund = .95) {
-  const p = [], ix = [], m = PROFIL.length; for (let i = 0; i <= n; i++) { const u = i / n * 2 - 1, x = u * b, r = Math.max(0, (ab(x) - (b - rund)) / rund), k = Math.max(.04, Math.sqrt(1 - r * r)), c = t * (.35 + .65 * k) * (r > .98 ? .55 : 1); for (const [q, y] of PROFIL) p.push(x, y * d * (.25 + .75 * k) + ab(x) * v, -t * .35 + (t - c) * .45 + q * c); }
+  const p = [], ix = [], m = PROFIL.length; for (let i = 0; i <= n; i++) { const u = i / n * 2 - 1, x = u * b, r = Math.max(0, (ab(x) - (b - rund)) / rund), k = Math.max(.04, Math.sqrt(Math.max(0, 1 - r * r))), c = t * (.35 + .65 * k) * (r > .98 ? .55 : 1); for (const [q, y] of PROFIL) p.push(x, y * d * (.25 + .75 * k) + ab(x) * v, -t * .35 + (t - c) * .45 + q * c); }
   for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = i * m + j, c = i * m + (j + 1) % m; ix.push(a, a + m, c, c, a + m, c + m); }
   for (const [i, s] of [[0, 1], [n, 0]]) for (let j = 1; j < m - 1; j++) { const o = i * m; s ? ix.push(o, o + j, o + j + 1) : ix.push(o, o + j + 1, o + j); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(p.length / 3 * 2), 2)); return g;

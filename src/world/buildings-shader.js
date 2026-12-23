@@ -37,18 +37,19 @@ float h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.3
 float ln(float x, float w, float p) { return clamp((w - abs(x)) / p + .5, 0., 1.) * min(1., 2. * w / p); }   // Strich |x|<w, sauber gefiltert
 float ins(float d, float p) { return clamp(.5 - d / p, 0., 1.); }                                           // innen bei d<0
 vec3 pick(float r, vec3 a, vec3 b, vec3 c, vec3 d) { return r < .25 ? a : r < .5 ? b : r < .75 ? c : d; }
-vec3 bSky(vec3 r, float k) { // gespiegelter Himmel mit Häuser-/Baumkante gegenüber
-  vec3 s = mix(uHor, uZen, clamp(sqrt(max(r.y, 0.)) * 1.15, 0., 1.)); float a = atan(r.z, r.x), h = .08 + .30 * texture2D(uNoise, vec2(a * .31 + k * .07, .37)).r;
-  return mix(s, uHor * vec3(.26, .27, .23), smoothstep(h + .05, h - .05, r.y));
+vec3 bSky(vec3 r, float k) { // gespiegelter Himmel, darunter die Häuserzeile gegenüber
+  vec3 s = mix(uHor, uZen, clamp(sqrt(max(r.y, 0.)) * 1.15, 0., 1.)); float a = atan(r.z, r.x) * 5.1 + k * 1.7, i = floor(a), h = .15 + .24 * h1(i + 11.) + .07 * (1. - 2. * abs(a - i - .5)) * step(.4, h1(i + 5.));
+  vec3 g = uHor * pick(h1(i + 3.), vec3(.24, .205, .165), vec3(.19, .19, .175), vec3(.27, .235, .19), vec3(.125, .15, .10)); g *= .82 + .18 * smoothstep(-.3, h, r.y); return mix(g, s, smoothstep(h - .025, h + .025, r.y));
 }
 #ifndef FAR
 vec3 bRoom(vec2 p, vec2 c, vec3 d, float r, float lit, float shop) { // Zimmer hinter dem Fenster: Strahl gegen Kasten
   vec3 b = vec3(c.x * .5, c.y * .5 - .12, shop > .5 ? 5. : 3.4), o = vec3(p.x, p.y - c.y * .5, 0.); d = mix(vec3(1e-4), d, step(1e-4, abs(d)));
   vec3 t = vec3((sign(d.xy) * b.xy - o.xy) / d.xy, b.z / d.z); float m = min(t.x, min(t.y, t.z)); vec3 q = o + d * m, a;
   vec3 wa = pick(r, vec3(.72, .66, .54), vec3(.62, .66, .62), vec3(.70, .56, .46), vec3(.74, .73, .70));
-  if (m == t.z) { a = wa; float g = h1(floor(r * 97.)); if (shop > .5) { float f = fract(q.y * 1.7), w = floor(q.x * 3.1); a = mix(vec3(.25, .19, .14), .25 + .7 * vec3(h2(vec2(w, floor(q.y * 1.7))), h2(vec2(w, 3.)), h2(vec2(w + 7., 9.))), step(.18, f) * .6); } else { a = mix(a, vec3(.22, .16, .12), step(abs(q.x - (g - .5) * b.x), .42) * step(q.y, b.y - .55)); a = mix(a, vec3(g, .4, .35) * .7, step(abs(q.x + (g - .3) * b.x), .3) * step(abs(q.y - .15), .22)); } }
+  if (shop > .5 && m != t.y) { float X = m == t.z ? q.x : q.z + 7., y = q.y + b.y, f = fract(y * 2.1), w = floor(X * 3.7), j = floor(y * 2.1); vec3 g = .22 + .6 * vec3(h2(vec2(w, j)), h2(vec2(w + 31., j)), h2(vec2(w + 7., j + 9.))); a = mix(wa * .8, mix(vec3(.20, .15, .10), mix(vec3(dot(g, vec3(.33))), g, .55), step(.14, f) * step(fract(X * 3.7), .9) * step(f, .5 + .4 * h2(vec2(w, j + 3.)))), step(y, 2.1) * step(.12, r)); }
+  else if (m == t.z) { a = wa; float g = h1(floor(r * 97.)); { a = mix(a, vec3(.22, .16, .12), step(abs(q.x - (g - .5) * b.x), .42) * step(q.y, b.y - .55)); a = mix(a, vec3(g, .4, .35) * .7, step(abs(q.x + (g - .3) * b.x), .3) * step(abs(q.y - .15), .22)); } }
   else if (m == t.x) a = wa * .82; else a = q.y > 0. ? vec3(.8) : vec3(.36, .26, .18);
-  float z = q.z / b.z; vec3 day = a * uHor * uAmb * (.34 * exp(-z * 1.9) + .03);
+  float z = q.z / b.z; vec3 day = a * uHor * uAmb * (.24 * exp(-z * 2.2) + .025);
   vec3 lamp = vec3(0., b.y - .35, b.z * .5); float dl = length(q - lamp); vec3 warm = shop > .5 ? vec3(1., .86, .66) : h1(r * 53.) < .12 ? vec3(.55, .7, 1.) : mix(vec3(1., .66, .34), vec3(1., .82, .58), h1(r * 31.));
   return day + a * warm * lit * (.35 + 1.5 / (1. + dl * dl * .9));
 }
@@ -84,7 +85,7 @@ const BODY = /* glsl */`
         if (id == 1. && fin < .5) { float q = ln(mod(v, .42) - .02, .018, px.y) * step(v, sh - .15) * step(.55, v); c *= 1. - .3 * q; bG.y -= q * .4; } }
       if (id == 2.) { // Platte: Fugen und farbige Tafeln
         float cw = nc > .5 ? (L - .6) / nc : 3.; vec3 ac = pick(s1, vec3(.62, .30, .16), vec3(.72, .52, .20), vec3(.26, .40, .50), vec3(.40, .48, .34)); float ci = floor((u - .3) / cw), band = s2 < .4 ? step(.68, h1(ci + s * 300.)) : s2 < .75 ? step(v, sh) : step(H - sh, v); c = mix(c, mix(c, ac, .62), band * step(0., v)); float j = max(ln(mod(u - .3 + cw * .5, cw) - cw * .5, .018, px.x), ln(mod(v + sh * .5, sh) - sh * .5, .018, px.y)); c *= 1. - .42 * j; }
-      if (fach > .5 && v > sh) { float cw = max(1., (L - .6) / max(nc, 1.)) * .5, m = mod(u - .3 + cw * .5, cw) - cw * .5, y = mod(v, sh); vec2 q = vec2(mod(u - .3, cw * 2.) - cw, y); float b = max(ln(m, .09, px.x), max(ln(y - .1, .1, px.y), max(ln(y - sh * .5, .07, px.y), ln(y - sh + .08, .09, px.y)))); b = max(b, ln(abs(q.x) - q.y * .55, .09, pm) * step(q.y, sh * .5)); c = mix(c, vec3(.075, .045, .028) * (.8 + .5 * n1.g), b); }
+      if (fach > .5 && v > sh) { float cw = max(1., (L - .6) / max(nc, 1.)) * .5, m = mod(u - .3 + cw * .5, cw) - cw * .5, y = mod(v, sh); vec2 q = vec2(mod(u - .3, cw * 2.) - cw, y); float b = max(ln(m, .07, px.x), max(ln(y - .08, .08, px.y), max(ln(y - sh * .5, .055, px.y), ln(y - sh + .07, .07, px.y)))); b = max(b, ln(abs(q.x) - q.y * .55, .07, pm) * step(q.y, sh * .5)); c = mix(c, vec3(.115, .078, .052) * (.75 + .5 * n1.g), b); }
     }
     // ---------- Fenster, Türen, Tore, Läden
     float cw = nc > .5 ? (L - .6) / nc : L, ci = floor((u - .3) / cw), sj = floor(v / sh); vec2 p = vec2(u - .3 - (ci + .5) * cw, v - sj * sh); vec4 W = bW, X = bX; bool open = nc > .5 && ci >= 0. && ci < nc && v > 0. && sj < n;
@@ -102,9 +103,9 @@ const BODY = /* glsl */`
       if (id == 4. || id == 9.) { float y = H - v, k = ins(abs(y - 1.35) - .42, px.y) * ins(abs(u - L * .5) - L * .5 + .8, px.x); float m = ln(mod(u, 1.25) - .625, .04, px.x); vec3 R = reflect(-V, N); float F = .12 + .7 * pow(1. - vt.z, 4.); bE += k * (1. - m) * (bSky(R, floor(u / 1.25) * .13) * F + uHor * uAmb * .05 + vec3(1., .85, .6) * warm * step(h1(s * 77.), litP * .6) * .5); c = mix(c, mix(vec3(.02), vec3(.4), m), k); bR = mix(bR, .1, k * (1. - m)); }
     } else if (shop > .5 && v < sh && v > -.1 && nc > .5) {
       // Ladenfront: Pfeiler, Schaufenster, Tür, Blende für die Schrift
-      float bn = max(1., floor((L - .3) / 2.7)), bw = (L - .3) / bn, bi = floor((u - .15) / bw), x = u - .15 - (bi + .5) * bw, y = v, ht = min(2.72, sh - .55); vec3 fc = id == 8. ? vec3(.20, .21, .22) : pick(s4, vec3(.055, .11, .085), vec3(.17, .045, .045), vec3(.07, .075, .085), vec3(.42, .36, .27)); bool dr = bi == floor(bn * .5) && bn > 1. || bn < 1.5 && x > bw * .5 - 1.25; float dx = bn < 1.5 ? x - bw * .5 + .72 : x, r = h1(bi + s * 91.);
+      float bn = max(1., floor((L - .3) / 2.7)), bw = (L - .3) / bn, bi = floor((u - .15) / bw), x = u - .15 - (bi + .5) * bw, y = v, ht = min(2.72, sh - .55); vec3 fc = id == 8. ? vec3(.20, .21, .22) : pick(s4, vec3(.050, .085, .068), vec3(.105, .036, .034), vec3(.055, .060, .068), vec3(.36, .31, .24)); bool dr = bi == floor(bn * .5) && bn > 1. || bn < 1.5 && x > bw * .5 - 1.25; float dx = bn < 1.5 ? x - bw * .5 + .72 : x, r = h1(bi + s * 91.);
       float gl = ins(max(abs(x) - bw * .5 + .16, max(.42 - y, y - ht)), pm), dd = ins(max(abs(dx) - .52, y - 2.25), pm); if (!dr) dd = 0.; float pil = 1. - ins(abs(x) - bw * .5 + .13, px.x);
-      vec3 wc = mix(fc, c, pil * (id == 3. ? 1. : .3)); wc = mix(wc, fc * 1.25, ins(-(y - ht - .06), px.y) * ins(y - ht - .62, px.y)); wc *= 1. - .35 * ln(y - ht - .06, .03, px.y);
+      vec3 wc = mix(fc, c, max(pil * (id == 3. ? 1. : .3), ins(-(y - ht - .66), px.y))); wc = mix(wc, fc * 1.25, ins(-(y - ht - .06), px.y) * ins(y - ht - .62, px.y)); wc *= 1. - .3 * clamp(1. - abs(y - ht - .04) / .1, 0., 1.); wc *= 1. - .35 * ln(y - ht - .06, .03, px.y);
       float m = max(ln(x, .025, px.x), ln(y - ht + .5, .022, px.y)); m = mix(m, max(1. - ins(abs(dx) - .43, px.x), max(ln(y - 1., .03, px.y), 1. - ins(abs(y - 1.15) - 1.03, px.y))), dd); float g = max(gl * (1. - dd), dd) * (1. - m); c = mix(c, wc, ins(y - sh + .15, px.y)); c = mix(c, fc, max(gl, dd));
       vec3 R = reflect(-V, normalize(N + bT * (r - .5) * .05)); float F = .08 + .8 * pow(1. - vt.z, 4.), lt = warm * uShop * step(r, .93); vec3 inn = uHor * uAmb * .09 + vec3(1., .82, .58) * lt * .8;
 #ifndef FAR
@@ -161,12 +162,17 @@ const BODY = /* glsl */`
     if (id == 30.) { float m = 1. - ins(max(abs(u - L * .5) - L * .5, abs(v - H * .5) - H * .5) + .07, pm); float lit = smoothstep(.12, .55, uNight) * step(h2(bP.xz * .3 + s), uLit * .7); bE += (1. - m) * mix(uHor * uAmb * .05 + vec3(1., .7, .4) * lit, bSky(R, s), F + .06); c = mix(vec3(.015), c * .5, m); bR = mix(.05, .5, m); }
     else if (id == 31.) { vec2 q = vec2(u / L * bM.z, v / H * bM.y), f = fract(q), pf = px * vec2(bM.z / L, bM.y / H); float m = max(ln(abs(f.x - .5) - .5, .025, pf.x), ln(abs(f.y - .5) - .5, .016, pf.y)), g = max(ln(fract(f.x * 6.) - .5, .03, pf.x * 6.), ln(fract(f.y * 10.) - .5, .03, pf.y * 10.)); c = mix(c * .55, vec3(.45), m); c += .02 * g; bE += (1. - m) * bSky(R, s) * F * .6; bR = .12; }
     else if (id == 32.) { float nr = floor(bM.y + .5) + floor(bM.z + .5) * 250., let_ = floor(bM.w + .5), dg = nr > 99.5 ? 3. : nr > 9.5 ? 2. : 1., tot = dg + (let_ > .5 ? 1. : 0.); float gw = min(.075, .26 / tot), x = (u - L * .5) / gw + tot * .5, y = (v - .03) / .16, i = floor(x); bool wh = c.b > .5; if (x > 0. && x < tot && y > 0. && y < 1.) { float d = i < dg ? mod(floor(nr / pow(10., dg - 1. - i) + .001), 10.) : 9. + let_; float a = textureGrad(uGlyph, (vec2(mod(d, 8.) + .06 + (x - i) * .88, 1. + floor(d / 8.) - y) ) / vec2(8., 4.), vec2(px.x / gw / 8., 0.), vec2(0., px.y / .16 / 4.)).r; c = mix(c, wh ? vec3(.03) : vec3(.85), a); } c = mix(c, wh ? vec3(.1) : vec3(.8), ln(max(abs(u - L * .5) - L * .5, abs(v - H * .5) - H * .5) + .012, .006, pm)); bR = .35; }
-    else if (id == 36.) { float k = step(.5, fract(u / .36)); k = mix(k, .5, smoothstep(.1, .3, px.x)); c = mix(vec3(.72, .69, .62), c, k); c *= .92 + .12 * n1.g; if (N.y < 0.) c *= .6; }
+    else if (id == 36.) { float k = step(.5, fract(u / .36)); k = mix(k, .5, smoothstep(.1, .3, px.x)); c = mix(vec3(.56, .53, .46), c, k); c *= .92 + .12 * n1.g; if (N.y < 0.) c *= .6; }
     else { bMt = .55; bR = .45; c *= .9 + .15 * n1.g; }
   }
   // Wetter
+#ifdef WELT
+  if (N.y > .25) bE *= 1. - .95 * welt[5].y;
+#else
   if (N.y > .25) { float k = uSnow * smoothstep(.3, .62, N.y) * smoothstep(-.1, .25, uSnow * 1.2 - .35 + n0.r * .5 + n1.g * .15); c = mix(c, vec3(.80, .84, .90), k); bG *= 1. - k; bR = mix(bR, .9, k); bMt *= 1. - k; bE *= 1. - k * .9; bR *= 1. - .5 * uWet; }
-  c *= 1. - .16 * uWet; diffuseColor.rgb = c;
+  c *= 1. - .16 * uWet;
+#endif
+  diffuseColor.rgb = c;
 }
 `;
 

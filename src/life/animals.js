@@ -32,7 +32,7 @@ export default {
     this.ctx = ctx; this.fx = new Effekte(ctx.scene); stimmen(ctx.audio); const U = this.U = new Umwelt(ctx, this.fx); U.daecher = daecher; for (const a of ARTEN) art(a); this.herden = {}; this.herde = (id) => this.herden[id] ??= new Herde(id, PLATZ[id] ?? 16, ctx.scene); this.gruppen = new Map(); this.zellen = new Map(); this.figuren = new Set(); this.klein = new Kleine(U, this.herde); this.V = new THREE.Vector3(); this.K = new THREE.Sphere(); this.F = new THREE.Frustum(); this.M = new THREE.Matrix4(); this.takt = 0; this.eile = 2; this.laerm = []; this.pool = []; this.lp = new THREE.Vector3(1e9, 0, 0); this.da = new Set(); this.weg = false; this.nah = null; this.zaehl = 0;
     this.martin = new Martin(this); ctx.scene.add(this.martin.object3d); this.figuren.add(this.martin);
     ctx.bus.on('player:teleport', () => { this.eile = 2; this.lp.x = 1e9; }); for (const e of ['horn', 'vehicle:horn', 'traffic:horn']) ctx.bus.on(e, (d) => { const p = d?.pos ?? d?.v?.pos ?? d; if (p?.x != null) this.scare(p.x, p.z, 24, p.y); }); ctx.bus.on('vehicle:crash', ({ v, force = 1 } = {}) => v?.pos && this.scare(v.pos.x, v.pos.z, 16 + Math.min(20, force * 3), v.pos.y));
-    this.ab = [ctx.interact.add({ get x() { return U.ziel?.x ?? 1e7; }, get z() { return U.ziel?.z ?? 1e7; }, get y() { return U.ziel?.y; }, r: 9, key: 'talk', prio: -.25, label: () => ({ de: U.ziel?.text ?? '' }), enabled: () => !!U.ziel, action: () => this.#benutze() })];
+    this.ab = [ctx.interact.add({ get x() { return U.ziel?.x ?? 1e7; }, get z() { return U.ziel?.z ?? 1e7; }, get y() { return U.ziel?.y; }, r: 9, key: 'talk', prio: -.25, label: () => ({ de: U.ziel?.text ?? '' }), enabled: () => !!U.ziel, action: () => this._benutze() })];
   },
 
   // ---------------------------------------------------------------- für andere
@@ -46,12 +46,12 @@ export default {
 
   // ---------------------------------------------------------------- Ablauf
   update(dt) {
-    const { ctx, U, fx } = this, T = ctx.time; this.#umwelt(dt); if ((this.takt -= dt) < 0) { this.takt = this.eile > 0 ? .06 : .3; this.#strom(); }
+    const { ctx, U, fx } = this, T = ctx.time; this._umwelt(dt); if ((this.takt -= dt) < 0) { this.takt = this.eile > 0 ? .06 : .3; this._strom(); }
     if (this.eile > 0) this.eile -= dt; for (const f of this.figuren) f.update(dt); for (const h of Object.values(this.herden)) h.start(); this.klein.update(dt); let n = 0;
     if (!this.weg) { const cam = ctx.camera; this.F.setFromProjectionMatrix(this.M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const c = cam.position, K = this.K;
       for (const g of this.gruppen.values()) { if (!g) continue; g.update(dt); for (const w of g.l) { const t = w.t, d = Math.hypot(t.x - c.x, t.y - c.y, t.zz - c.z), weit = 60 + w.r * 260; K.center.set(t.x, t.y + .5, t.zz); K.radius = 3 + w.r; const sicht = d < 14 || d < weit && this.F.intersectsSphere(K); w.sicht = sicht; w.akk += dt; const teil = sicht ? d < 55 ? 1 : 2 : d < 40 ? 2 : 4; if ((T.frame + w.i) % teil === 0) { g.denke(w, w.akk); if (sicht) t.schritt(w.akk); w.akk = 0; } if (sicht && !w.aus) { this.herde(t.id).dazu(t); n++; } } }
-      this.#menschen(dt); }
-    this.zaehl = n; for (const h of Object.values(this.herden)) h.ende(); fx.update(dt, U.nacht); if (T.frame % 6 === 0) this.#suche();
+      this._menschen(dt); }
+    this.zaehl = n; for (const h of Object.values(this.herden)) h.ende(); fx.update(dt, U.nacht); if (T.frame % 6 === 0) this._suche();
   },
   _umwelt(dt) {
     const { ctx, U } = this, { player: P, sky } = ctx, s = U.s, p = P.vehicle?.pos ?? P.pos, d = this.lp.x > 1e8 ? 0 : p.distanceTo(this.lp) / dt; this.lp.copy(p); s.v += ((d > 90 ? 0 : d) - s.v) * (1 - Math.exp(-14 * dt)); s.x = p.x; s.y = p.y; s.z = p.z; s.fuss = !P.vehicle && P.mode !== 'free'; s.frei = !P.locked && !ctx.minigames?.active; s.sicht = P.object3d?.visible !== false; U.stunde = sky.hour ?? 12; U.nacht = sky.night ?? 0; U.wetter = sky.weather ?? 'clear'; U.nachtruhe = U.nacht > .6;
@@ -65,9 +65,9 @@ export default {
   _bereit(x, z) { const [a, b] = tileOf(x, z), k = a + ',' + b; if (this.da.has(k)) return true; const w = this.ctx.world; w.tileBuildings?.(a, b).then(() => this.da.add(k)); return false; },
   _strom() {
     const { U } = this, s = U.s; if (s.v > 45) { this.eile = 0; } const Z = Math.floor(s.x / ZELLE), W = Math.floor(s.z / ZELLE); let neu = 0; const max = this.eile > 0 ? 4 : 1;
-    const pruef = (o) => { const T = TYP[o.typ], d = Math.hypot(o.x - s.x, o.z - s.z), da = this.gruppen.get(o.id); if (da === undefined) { if (d < T.r && neu < max && s.v < 60 && (!T.wach || T.wach(U)) && this.#bereit(o.x, o.z)) { if (o.typ !== 'stoerche' && this.eile <= 0 && d < 38 && !this.#verdeckt(o)) return; neu++; const g = baue(U, o); this.gruppen.set(o.id, g ?? null); if (g?.o.karren) this.#hirte(g); } } else if (d > T.r + 45 || da && T.wach && !T.wach(U) && d > 30 && !da.l.some((w) => w.sicht && !w.aus)) this.#raus(o.id, da); };
+    const pruef = (o) => { const T = TYP[o.typ], d = Math.hypot(o.x - s.x, o.z - s.z), da = this.gruppen.get(o.id); if (da === undefined) { if (d < T.r && neu < max && s.v < 60 && (!T.wach || T.wach(U)) && this._bereit(o.x, o.z)) { if (o.typ !== 'stoerche' && this.eile <= 0 && d < 38 && !this._verdeckt(o)) return; neu++; const g = baue(U, o); this.gruppen.set(o.id, g ?? null); if (g?.o.karren) this._hirte(g); } } else if (d > T.r + 45 || da && T.wach && !T.wach(U) && d > 30 && !da.l.some((w) => w.sicht && !w.aus)) this._raus(o.id, da); };
     for (const o of ORTE) pruef(o); for (let i = Z - 2; i <= Z + 2; i++) for (let j = W - 2; j <= W + 2; j++) { const k = i + ',' + j; let c = this.zellen.get(k); if (!c) { if (this.zellen.size > 400) this.zellen.clear(); this.zellen.set(k, c = lebensraum(U, i, j)); } for (const o of c) pruef(o); }
-    for (const [id, g] of this.gruppen) { if (g) { if (g.l.some((w) => w.weg)) g.l = g.l.filter((w) => !w.weg); if (Math.hypot(g.x - s.x, g.z - s.z) > TYP[g.typ].r + 90) this.#raus(id, g); } else if (this.gruppen.size > 300) this.gruppen.delete(id); }
+    for (const [id, g] of this.gruppen) { if (g) { if (g.l.some((w) => w.weg)) g.l = g.l.filter((w) => !w.weg); if (Math.hypot(g.x - s.x, g.z - s.z) > TYP[g.typ].r + 90) this._raus(id, g); } else if (this.gruppen.size > 300) this.gruppen.delete(id); }
   },
   /** nah am Spieler nur dort auftauchen, wo er nicht hinschaut */
   _verdeckt(o) { this.K.center.set(o.x, this.ctx.world.height(o.x, o.z) + 1, o.z); this.K.radius = 9; return !this.F.intersectsSphere(this.K); },
@@ -77,7 +77,7 @@ export default {
 
   // ---------------------------------------------------------------- Streicheln und Füttern
   _suche() {
-    const { U, ctx } = this, s = U.s; U.ziel = null; if (this.weg || !s.fuss || ctx.player.mode !== 'foot') return; let m = 9, f = 0, fw = null; const mit = (w, name) => { const t = w.t, d = Math.hypot(t.x - s.x, t.zz - s.z) - w.r * .55; if (d < 1.55 && d < m && Math.abs(t.y - s.y) < 2.4 && !w.aus && t.lage !== 'luft' && w.zust !== 'jagen' && w.zust !== 'flucht') { m = d; U.ziel = { x: t.x, y: s.y, z: t.zz, w, text: `${w.name ?? name ?? t.art.name} streicheln` }; } };
+    const { U, ctx } = this, s = U.s; U.ziel = null; if (this.weg || !s.fuss || ctx.player.mode !== 'foot') return; let m = 9, f = 0, fw = null; const mit = (w, name) => { const t = w.t, d = Math.hypot(t.x - s.x, t.zz - s.z) - w.r * .55; if (d < 1.75 && d < m && Math.abs(t.y - s.y) < 2.4 && !w.aus && t.lage !== 'luft' && w.zust !== 'jagen' && w.zust !== 'flucht') { m = d; U.ziel = { x: t.x, y: s.y, z: t.zz, w, text: `${w.name ?? name ?? t.art.name} streicheln` }; } };
     for (const g of this.gruppen.values()) { if (!g) continue; if (Math.hypot(g.x - s.x, g.z - s.z) > g.r + 60) continue; for (const w of g.l) { if (STREICHEL[w.t.id]) mit(w); else if (FUTTER[w.t.id] && w.zust === 'ruhe' && !w.folgt) { const d = Math.hypot(w.t.x - s.x, w.t.zz - s.z); if (d < 7.5 && Math.abs(w.t.y - s.y) < 4.5) { f++; if (!fw || d < fw.d) fw = { d, w }; } } } } if (!this.martin.aus && !this.doppelt) mit(this.martin.w);
     if (!U.ziel && f > 1 && fw.w.g.futter == null) { const t = fw.w.t; U.ziel = { x: s.x, y: s.y, z: s.z, futter: fw.w, text: `${FUTTER[t.id]} füttern` }; }
     if (ctx.time.frame % 60 === 0) { const st = ctx.scene.children.find((o) => o.name === 'story'), sw = st?.children.find((o) => o.name === 'figur:martin'); this.doppelt = !!sw?.visible; }

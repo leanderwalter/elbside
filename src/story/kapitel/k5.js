@@ -1,7 +1,7 @@
 // Kapitel 5: Ablass 2.0. Tetzlaff will das Fest kaufen, Käthe wettet dagegen. Er verliert und hilft, widerwillig und ziemlich gut.
 import { werk, merk, ORTE } from '../kapitel-werkzeug.js';
 
-const STAND = { x: -8, z: 8, h: 0 };          // Tetzlaffs Aktionsstand auf dem Markt
+const STAND = { x: 12, z: -4.5, h: 0 };       // Tetzlaffs Aktionsstand vor dem Rathaus, zwischen Lutherdenkmal und Marktständen
 const BOLLE = { x: -318, z: -12 };            // Bank am Schlossplatz
 const GARAGE = { x: -22, z: 128, h: 1.62 };   // Parkplatz an der Wallstraße
 const JONA = { x: -59, z: 66 };               // Elbstraße, Rückseite Cranach-Hof
@@ -10,19 +10,19 @@ const PHILINE = { x: 436, z: 262 };           // Wallstraße hinter der Leucorea
 export default {
   id: 'k5', title: { de: 'Ablass 2.0' }, unter: { de: '612 PS gegen 26 und eine Seele' },
   teaser: { de: 'Knapp 300 Stufen, ein Fernrohr und eine sehr schlechte Idee mit Fallschirm.' },
-  start: { x: ORTE.eck.x - 6, z: ORTE.eck.z + 2, heading: 1.4, hour: 11, weather: 'clear' },
+  start: { x: ORTE.eck.x, z: ORTE.eck.z, heading: .6, hour: 11, weather: 'clear' },
 
   async run(s) {
-    const w = werk(s), { ctx } = s, E = ORTE.eck;
+    const w = werk(s), { ctx } = s, E = w.eck();
     const stand = () => { const g = s.spawn(new w.THREE.Group(), { x: STAND.x, z: STAND.z, heading: 0 }), a = s.prop('tafel', { text: ['ABLASS 2.0', 'Falsch geparkt?', 'Einmal zahlen,', 'gut schlafen.', 'Jetzt mit Jahresabo'] }), b = s.prop('tisch'), c = s.prop('schirm'); a.position.set(-1.5, 0, -.4); a.scale.setScalar(1.5); b.position.set(1.2, 0, 0); c.position.set(1.2, 0, .2); g.add(a, b, c); return g; };
     const leute = (n = 16) => w.menge({ x: STAND.x, z: STAND.z, r0: 4.5, r: 9, n, von: -2.7, bis: -.4, blick: STAND, outfits: ['alltag', 'tourist', 'oma', 'alltag', 'student', 'opa', 'arbeiter', 'kind'] });
 
     await s.step('angebot', async () => {
-      stand(); const M = leute(); w.npc('kaethe', { x: E.x - 26, z: E.z - 1.5, heading: 1.2 }); w.npc('philine', { x: E.x - 27.5, z: E.z - 3, heading: 1.1 }); const T = w.npc('tetzlaff', { x: STAND.x, z: STAND.z - 1.6, heading: 0, genau: true }); s.swan({ x: STAND.x + 17, z: STAND.z + 11, heading: .6, paper: true });
+      stand(); const M = leute(); w.npc('kaethe', { x: STAND.x + 5.4, z: STAND.z - 3.4, heading: .9 }); w.npc('philine', { x: STAND.x + 6.8, z: STAND.z - 4.8, heading: .9 }); const T = w.npc('tetzlaff', { x: STAND.x, z: STAND.z - 1.6, heading: 0, genau: true }); s.swan({ x: STAND.x - 10, z: STAND.z - 6.6, heading: -.6, paper: true });
       await s.cut([
-        { pos: s.p(STAND.x + 9, 5.5, STAND.z - 14), look: s.p(STAND.x, 1.2, STAND.z), bis: { pos: s.p(STAND.x + 4, 2.6, STAND.z - 8), look: s.p(STAND.x, 1.5, STAND.z - 1) }, ms: 4200, name: 'tetzlaff', text: 'Liebe Wittenbergerinnen und Wittenberger! Fehler passieren. Mir zum Beispiel: gestern. Einmalig.', anim: 'talk' },
+        { pos: s.p(STAND.x + 11, 5.2, STAND.z - 10.5), look: s.p(STAND.x, 1.2, STAND.z), bis: { pos: s.p(STAND.x + 4, 2.6, STAND.z - 8), look: s.p(STAND.x, 1.5, STAND.z - 1) }, ms: 4200, name: 'tetzlaff', text: 'Liebe Wittenbergerinnen und Wittenberger! Fehler passieren. Mir zum Beispiel: gestern. Einmalig.', anim: 'talk' },
         { pos: s.p(STAND.x - 2.4, 1.9, STAND.z - 4.6), look: s.p(STAND.x, 1.6, STAND.z - 1.6), ms: 4000, name: 'tetzlaff', text: 'Mit Ablass 2.0 parken Sie falsch, zahlen einmal und schlafen gut. Seelenheil im Jahresabo.', anim: 'point' },
-        { pos: s.p(STAND.x + 2, 1.8, STAND.z - 11.5), look: s.p(STAND.x - 1, 1.4, STAND.z - 6), ms: 2600, name: 'Frau mit Einkaufsbeutel', text: 'Gibt’s das auch für Schwiegersöhne?' },
+        { pos: s.p(STAND.x + 3.2, 1.8, STAND.z - 10.2), look: s.p(STAND.x - 1, 1.4, STAND.z - 6), ms: 2600, name: 'Frau mit Einkaufsbeutel', text: 'Gibt’s das auch für Schwiegersöhne?' },
         { pos: s.p(STAND.x - 1.6, 1.75, STAND.z - 3.6), look: s.p(STAND.x, 1.6, STAND.z - 1.6), ms: 4600, name: 'tetzlaff', text: 'Und weil die 96. These leider fehlt, rette ich das Stadtfest. Ich kaufe es. „Luthers Hochzeit, präsentiert von Ablass 2.0.“', anim: 'cheer' }]);
       M.anim('talk'); await s.approach('kaethe', 'Käthe hat dazu eine Meinung. Hör sie dir an.');
       await s.talk('kaethe', ['Er kauft das Fest. Und die Braut?', 'philine: Wird gescannt, steht im Kleingedruckten. Ich hab’s gelesen. Es war sehr klein.', 'philine: Der Vertrag ist echt. Taucht das Blatt bis heute Abend nicht auf, gehört ihm der Samstag.', 'Achtundsiebzig Jahre bin ich jetzt. Ich hab Hochwasser gesehen und Karottendiät. Aber das nicht.'], { options: [
@@ -84,10 +84,10 @@ export default {
     });
 
     await s.step('verlierer', async () => {
-      await s.fade(true); ctx.player.exit?.(true); await s.teleport(E.x - 7, E.z + 3, -1.4, { hart: true }); await s.hour(17.2); w.npc('kaethe', { x: E.x, z: E.z, heading: E.heading }); const b = w.npc('bolle', { x: E.x - 12.5, z: E.z + 8.5, heading: .2 }); w.npc('philine', { x: E.x - 2, z: E.z - 2, heading: 1.2 });
-      const wagen = await s.vehicle('sportwagen', { x: E.x - 15, z: E.z + 10, heading: 1.4, warten: false, key: 'flunder', color: '#b5392b' }), T = w.npc('tetzlaff', { x: E.x - 11, z: E.z + 6.6, heading: 2.6 }); s.swan({ x: E.x - 22, z: E.z + 2, heading: -1, paper: true }); await s.fade(false);
-      await s.cut([{ pos: s.p(E.x - 8, 1.7, E.z + 12.5), look: s.p(E.x - 12, 1.2, E.z + 7.6), ms: 3600, name: 'bolle', text: 'Halteverbot, Feuerwehrzufahrt, und die Reifen stehen auf einem Denkmal. Macht fünfundfünfzig Euro.' }, { pos: s.p(E.x - 8.6, 1.7, E.z + 5), look: s.p(E.x - 11, 1.6, E.z + 6.6), ms: 3400, name: 'tetzlaff', text: 'Ich habe noch nie falsch geparkt. Ich habe auch noch nie verloren. Was macht man da?' }]);
-      await s.move('tetzlaff', { x: E.x - 2.6, z: E.z + 2.2 }, { speed: 1.5, direkt: true }); await s.approach('tetzlaff', 'Sieh nach Tetzlaff. Er sieht aus wie ein nasses Prospekt.');
+      await s.fade(true); ctx.player.exit?.(true); await s.teleport(...E.l(-7, 3, -1.4), { hart: true }); await s.hour(17.2); w.npc('kaethe', { ...E.o(0, 0, 1.2) }); const b = w.npc('bolle', { ...E.o(-12.5, 8.5, .2) }); w.npc('philine', { ...E.o(-2, -2, 1.2) });
+      const wagen = await s.vehicle('sportwagen', { ...E.o(-15, 10, 1.4), warten: false, key: 'flunder', color: '#b5392b' }), T = w.npc('tetzlaff', { ...E.o(-11, 6.6, 2.6) }); s.swan({ ...E.o(-22, 2, -1), paper: true }); await s.fade(false);
+      await s.cut([{ pos: E.p(-8, 1.7, 12.5), look: E.p(-12, 1.2, 7.6), ms: 3600, name: 'bolle', text: 'Halteverbot, Feuerwehrzufahrt, und die Reifen stehen auf einem Denkmal. Macht fünfundfünfzig Euro.' }, { pos: E.p(-8.6, 1.7, 5), look: E.p(-11, 1.6, 6.6), ms: 3400, name: 'tetzlaff', text: 'Ich habe noch nie falsch geparkt. Ich habe auch noch nie verloren. Was macht man da?' }]);
+      await s.move('tetzlaff', { ...E.o(-2.6, 2.2) }, { speed: 1.5, direkt: true }); await s.approach('tetzlaff', 'Sieh nach Tetzlaff. Er sieht aus wie ein nasses Prospekt.');
       await s.talk('tetzlaff', [['kaethe', 'Hinsetzen. Bratwurst. Geht vorbei.'], 'Ich esse kein … ', ['kaethe', 'Bratwurst.'], 'Danke.', '…', 'Die ist ja gut.', ['kaethe', 'Siehste. Verlieren macht Hunger. Gewinnen macht nur Fotos.']], { options: [
         { text: 'Eine Wette ist eine Wette.', antwort: 'Ich weiß. Ich halte Verträge ein. Das ist mein peinlichstes Geheimnis nach den Parkscheinen.' },
         { text: 'Du darfst auch einfach mitmachen.', antwort: 'Mitmachen. Ohne Beteiligung? … Interessantes Modell.' }] });
@@ -105,7 +105,7 @@ export default {
         was = 'ABLASS 2.0 · KAMERA 31 · SCHLOSSPLATZ'; m = s.swan({ x: -330, z: -14, paper: true, heading: 1.3, path: [{ x: -330, z: -14 }, { x: -338, z: -16 }], speed: 1.6 }); const flug = s.wait(3.4).then(() => m.fliege([{ x: -350, y: 12, z: -22 }, { x: -392, y: 34, z: -30 }, { x: -430, y: 60, z: -6 }], { speed: 10, weg: true })).catch(() => {});
         await s.cut([{ pos: s.p(-318, 5.6, -8), look: s.p(-336, 1.5, -15), ms: 3400, fov: 56, name: 'tetzlaff', text: 'Jetzt geht es zur Kirche. Und dann …' }, { pos: s.p(-318, 5.6, -8), look: [-372, 22, -26], hart: false, ms: 3400, fov: 56, name: 'bolle', text: '… nach oben.' }, { pos: s.p(-318, 5.6, -8), look: [-404, 40, -16], hart: false, ms: 3200, fov: 60, name: 'philine', text: 'Niemand geht nach oben weg.' }]); void flug;
       } finally { uhr(); el.weg(); ctx.player.setVisible?.(true); }
-      await s.fade(true); await s.hour(Math.max(alt, 18.6)); for (const f of steht) s.figuren.get(f)?.setVisible(true); s.swan({ x: E.x - 14, z: E.z + 4, heading: -1.3, paper: true }); await s.fade(false); if (w.weit(E.x, E.z) > 25) await s.teleport(E.x - 5, E.z + 3, -1.4);
+      await s.fade(true); await s.hour(Math.max(alt, 18.6)); for (const f of steht) s.figuren.get(f)?.setVisible(true); s.swan({ ...E.o(-14, 4, -1.3), paper: true }); await s.fade(false); if (w.weit(E.x, E.z) > 25) await s.teleport(...E.l(-5, 3, -1.4));
       const f = await s.talk('philine', ['Fassen wir zusammen. Weiß. Klein. Watschelt. Kann fliegen. Interessiert sich für Papier.', 'Was ist das?'], { options: [
         { text: 'Ein Schwan.', antwort: ['bolle: Hahaha. Ein Schwan. Mit was denn, mit den Händen?', 'philine: Das wäre ja albern.', ['kaethe', 'Ich sag nichts. Aber ich hab’s gehört.']] },
         { text: 'Eine Drohne.', antwort: ['tetzlaff: Endlich. Technik. Weiß, klein, fliegt, instabiler Gang. Das ist eine Drohne vom Vorjahr.'] },
@@ -115,13 +115,13 @@ export default {
 
     await s.step('feierabend', async () => {
       await s.hour(19.95, { ms: 2600 }); for (const [id, x, z] of [['philine', -30, 20], ['bolle', -46, -6], ['tetzlaff', 20, 34]]) { if (s.figuren.has(id)) s.move(id, { x, z }, { speed: 1.4, direkt: true }).then(() => s.weg(id), () => {}); }
-      const k = w.npc('kaethe', { x: E.x, z: E.z, heading: E.heading }); for (let i = 0; i < 3; i++) { w.ton('churchbell', { vol: .7 }); await s.wait(1.5); }
+      const k = w.npc('kaethe', { ...E.o(0, 0, 1.2) }); for (let i = 0; i < 3; i++) { w.ton('churchbell', { vol: .7 }); await s.wait(1.5); }
       await s.say('kaethe', 'Acht. Feierabend.'); await s.approach('kaethe', 'Hilf Käthe beim Zumachen.');
       await s.talk('kaethe', ['Lass. Die Stühle kenn ich. Die lassen sich nur von mir zusammenklappen.'], { options: [
         { text: 'Rike sagt, du gehst auch beim Fest um acht.', antwort: ['Rike redet viel für jemanden, der allein auf einem Schiff wohnt.', '…', 'Ja. Um acht. Seit fünfzig Jahren.'] },
         { text: 'Bleib doch noch auf ein Bier.', antwort: ['Ich hab das Bier gebraut, als du noch ein Gerücht warst.', '…', 'Heute nicht.'] }] });
       await s.talk('kaethe', ['Weißt du, früher hat hier einer immer gesagt: Morgen, Käthe. Morgen feiern wir richtig.', 'du: Und?', 'Und dann war morgen Montag.', 'Geh schlafen. Knapp dreihundert Stufen warten. Die gehen nicht weg.']);
-      k.play('wave', { once: true }); s.move('kaethe', { x: E.x + 6, z: E.z + 26 }, { speed: 1.1 }).catch(() => {}); await s.wait(2.2); s.reward({ money: 60, vehicle: 'trabant', text: 'Käthe leiht dir Gerda. Dauerhaft. Sagt aber „leiht“' });
+      k.play('wave', { once: true }); s.move('kaethe', { ...E.o(6, 26) }, { speed: 1.1 }).catch(() => {}); await s.wait(2.2); s.reward({ money: 60, vehicle: 'trabant', text: 'Käthe leiht dir Gerda. Dauerhaft. Sagt aber „leiht“' });
     });
   },
 };

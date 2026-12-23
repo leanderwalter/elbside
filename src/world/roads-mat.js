@@ -71,9 +71,14 @@ export function belag(art) {
 /** Kunstbauten: Vertexfarbe, A = Glanz (über .6 Metall) */
 export function bau() {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, vertexColors: true }); m.name = 'strassenbau';
-  m.onBeforeCompile = (p) => { Object.assign(p.uniforms, { uNor: uni.uNor }); p.vertexShader = p.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <project_vertex>', '#include <project_vertex>\nvW = (modelMatrix * vec4(transformed, 1.)).xyz;');
+  m.onBeforeCompile = (p) => { Object.assign(p.uniforms, { uNor: uni.uNor }); p.vertexShader = p.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <project_vertex>', `#include <project_vertex>
+#ifdef USE_INSTANCING
+vW = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz;
+#else
+vW = (modelMatrix * vec4(transformed, 1.)).xyz;
+#endif`);
     p.fragmentShader = p.fragmentShader.replace('#include <common>', '#include <common>\nuniform highp sampler2DArray uNor; varying vec3 vW;')
-      .replace('#include <color_fragment>', 'float glanz = vColor.a; vec4 fl = texture(uNor, vec3(vec2(vW.x + vW.z, vW.y * .6 + (vW.x - vW.z) * .25) * .17, 9.)); diffuseColor.rgb = vColor.rgb * mix(.8 + .34 * fl.g * mix(.85, 1.15, fl.a), 1., glanz * .7);')
+      .replace('#include <color_fragment>', 'float glanz = vColor.a; vec4 fl = texture(uNor, vec3(vec2(vW.x + vW.z, vW.y * .6 + (vW.x - vW.z) * .25) * .17, 9.)); diffuseColor.rgb = pow(vColor.rgb, vec3(2.2)) * mix(.8 + .34 * fl.g * mix(.85, 1.15, fl.a), 1., glanz * .7);')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(.93, .28, glanz);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = smoothstep(.55, .8, glanz) * .85;'); };
   m.customProgramCacheKey = () => 'strassenbau'; return m;
 }

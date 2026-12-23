@@ -53,7 +53,7 @@ export class Flames extends Pool {
           float edge = smoothstep(0., .12, vUv.x) * smoothstep(1., .88, vUv.x) * smoothstep(0., .1, vUv.y) * smoothstep(1., .85, vUv.y);
           float d = body * 1.25 + (m - .5) * 1.05, th = mix(.10, 1.0, age * age * .9 + age * .1), a = smoothstep(th, th + .22, d) * edge;
           float h = clamp((d - th) * 1.15 * vB.z * (1. - age * .45), 0., 1.);
-          vec3 col = mix(vec3(.55, .045, .004), vec3(1.6, .34, .02), smoothstep(.0, .28, h)); col = mix(col, vec3(2.6, 1.15, .14), smoothstep(.25, .62, h)); col = mix(col, vec3(3.6, 2.7, 1.15), smoothstep(.62, 1., h));
+          vec3 col = mix(vec3(.5, .03, .002), vec3(1.5, .22, .008), smoothstep(.0, .3, h)); col = mix(col, vec3(2.5, .82, .05), smoothstep(.28, .66, h)); col = mix(col, vec3(3.5, 2.2, .62), smoothstep(.66, 1., h));
           if (a < .004) discard; gl_FragColor = vec4(col, 1.);
           ${END} gl_FragColor = vec4(gl_FragColor.rgb * a, a * .62);
         }`,
@@ -127,7 +127,7 @@ export class Streaks extends Pool {
       d[k] += d[k + 3] * dt; d[k + 1] += d[k + 4] * dt; d[k + 2] += d[k + 5] * dt; if (hit && hit(d, k, ox, oy, oz)) this.kill(i);
     }
     const [A, B, C] = this.a.map((b) => b.array);
-    for (let i = 0; i < this.n; i++) { const k = i * S, t = d[k + 6], kind = d[k + 10]; const g = spark ? 1 : kind === 0 || kind === 3 ? 1 + t * 3.2 : kind === 1 ? 1 + t * 4.5 : kind === 4 ? 1 + t * 5 : 1; A[i * 4] = d[k]; A[i * 4 + 1] = d[k + 1]; A[i * 4 + 2] = d[k + 2]; A[i * 4 + 3] = d[k + 8] * g; B[i * 4] = d[k + 3]; B[i * 4 + 1] = d[k + 4]; B[i * 4 + 2] = d[k + 5]; B[i * 4 + 3] = spark ? 1 - t : kind === 4 ? .22 * (1 - t) : (kind === 1 ? .42 : .8) * (1 - t * t * .7); C[i * 2] = t; C[i * 2 + 1] = d[k + 11]; }
+    for (let i = 0; i < this.n; i++) { const k = i * S, t = d[k + 6], kind = d[k + 10]; const g = spark ? 1 : kind === 0 || kind === 3 ? 1 + t * 4.4 : kind === 1 ? 1 + t * 4.5 : kind === 4 ? 1 + t * 5 : 1; A[i * 4] = d[k]; A[i * 4 + 1] = d[k + 1]; A[i * 4 + 2] = d[k + 2]; A[i * 4 + 3] = d[k + 8] * g; B[i * 4] = d[k + 3]; B[i * 4 + 1] = d[k + 4]; B[i * 4 + 2] = d[k + 5]; B[i * 4 + 3] = spark ? 1 - t : kind === 4 ? .22 * (1 - t) : (kind === 1 ? .42 : .8) * (1 - t * t * .7); C[i * 2] = t; C[i * 2 + 1] = d[k + 11]; }
     this.flush();
   }
 }

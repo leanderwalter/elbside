@@ -4,12 +4,13 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { t } from '../core/i18n.js';
 import { mat } from '../gfx/materials.js';
+import { eck } from './story-orte.js';
 
 const SCHRIFT = `'Avenir Next Condensed','Arial Narrow','Roboto Condensed',Impact,sans-serif`;
 export const TINTE = '#14110f', PERGAMENT = '#f3ead6', SIEGEL = '#b5392b', MESSING = '#d9a441', FLUSS = '#0f2f2e';
-/** Feste Orte der Kapitel 4 bis 8 (Weltmeter). eck = Käthes Eck am Markt, wie in Kapitel 1 */
+/** Feste Orte der Kapitel 4 bis 8 (Weltmeter). eck = Startplatz vor Käthes Eck; der Stand selbst kommt aus w.eck() */
 export const ORTE = {
-  eck: { x: 34, z: 5, heading: 1.2 }, markt: { x: 0, z: 4 }, schlossplatz: { x: -352, z: -16 }, tuer: { x: -375.3, z: -2, heading: 0 }, turm: { x: -407.9, z: -10.9, boden: 6.9, plattform: 57.9 },
+  eck: { x: 20, z: 8.4, heading: 0 }, markt: { x: 0, z: 4 }, schlossplatz: { x: -352, z: -16 }, tuer: { x: -375.3, z: -2, heading: 0 }, turm: { x: -407.9, z: -10.9, boden: 6.9, plattform: 57.9 },
   wiese: { x: 60, z: 530, heading: Math.PI / 2 }, nest: { x: -264, z: 1038 }, schlosswiese: { x: -474, z: 34 },
 };
 /** kleine Erinnerungen über Kapitelgrenzen hinweg: merk(ctx, 'schwan', true) schreibt, merk(ctx, 'schwan') liest */
@@ -102,6 +103,8 @@ export function werk(s) {
   /** f(dt) in jedem Bild, überlebt einzelne Fehler; gibt die Abmeldung zurück */
   w.takt = (f) => { let n = 0; const aus = s.tick((dt) => { try { f(dt); } catch (e) { if (++n < 3) console.error('[kapitel]', e); if (n > 90) aus(); } }); return aus; };
   w.frei = (f) => s.merke(f);
+  /** Käthes Eck, wie in Kapitel 1. Die Szenen sind für Käthes Platz mit Blick 1.2 geschrieben, hier werden sie auf den echten Stand gedreht: o(dx, dz, h) -> {x, z, heading}, l(…) -> [x, z, h], p(dx, hoch, dz) -> Kamerapunkt */
+  w.eck = () => { if (w.E) return w.E; const e = eck(s), k = e.p(2.4, -2.1), d = e.heading - 1.2, c = Math.cos(d), i = Math.sin(d), o = (x, z, h) => ({ x: k.x + x * c + z * i, z: k.z - x * i + z * c, ...(h == null ? {} : { heading: dreh(h + d) }) }); return w.E = { x: k.x, z: k.z, heading: e.heading, o, l: (x, z, h = 0) => { const q = o(x, z, h); return [q.x, q.z, q.heading]; }, p: (x, y, z) => { const q = o(x, z); return s.p(q.x, y, q.z); } }; };
   w.hud = (z) => ctx.ui.hud('kapitel', z);
   s.merke(() => ctx.ui.hud('kapitel', null)); s.merke(() => ctx.audio.music?.(null));
   w.marke = (id, m) => ctx.ui.marker('kap:' + id, m);
@@ -133,10 +136,12 @@ export function werk(s) {
 
   /** Fahrzeug einer Szene (null, wenn der Fuhrpark es nicht kennt) */
   w.wagen = (typ, x, z, h = 0, o = {}) => { let v = null; try { v = ctx.vehicles.spawn?.(typ, x, z, h, { temp: true, ...o }) ?? null; } catch (e) { console.warn('[kapitel]', typ, e.message); } if (v) v.wegdamit = s.merke(() => { if (ctx.player.vehicle === v) ctx.player.exit(true); ctx.vehicles.remove(v); }); return v; };
+  /** Sitzplatz neben dem Fahrer (oder dx, dz von dort): für figur.mitfahren(v, w.sitz(v)) */
+  w.sitz = (v, dx, dz = 0) => { const q = v?.seat ?? { x: -.4, y: .5, z: 0 }; return { x: dx ?? -q.x, y: q.y - (['idle', 'stand'].includes(v?.pose) ? 0 : .44), z: q.z + dz }; };
   /** Fahrzeug weich auf einen Punkt der Linie ziehen (Mitspieler, die nie im Schilf landen) */
   w.fuehren = (v, q, tempo, dt) => { if (!v) return; const p = v.pos, k = Math.min(1, dt * 5); p.x += (q.x - p.x) * k; p.z += (q.z - p.z) * k; if (q.y) p.y += (q.y - p.y) * k; v.heading += dreh(q.h - v.heading) * k; try { v.speed = tempo; } catch { /* nur lesbar */ } v.vel?.set(-Math.sin(v.heading) * tempo, v.vel.y, -Math.cos(v.heading) * tempo); if (v.controls) Object.assign(v.controls, { throttle: .7, steer: 0, brake: 0 }); v.object3d.position.copy(p); v.object3d.rotation.y = v.heading; };
   /** Fahrzeug hart versetzen */
-  w.setze = (v, q) => { v.pos.set(q.x, q.y ?? v.pos.y, q.z); v.heading = q.h ?? v.heading; v.vel?.set(0, 0, 0); try { v.speed = 0; } catch { /* nur lesbar */ } v.object3d.position.copy(v.pos); v.object3d.rotation.y = v.heading; };
+  w.setze = (v, q) => { if (v.place) { v.place(q.x, q.z, q.h ?? v.heading, v.kind === 'boat' ? undefined : q.y); return; } v.pos.set(q.x, q.y ?? v.pos.y, q.z); v.heading = q.h ?? v.heading; v.vel?.set(0, 0, 0); try { v.speed = 0; } catch { /* nur lesbar */ } v.object3d.position.copy(v.pos); v.object3d.rotation.y = v.heading; };
   /** Spieler soll in diesem Fahrzeug sitzen; verliert er es, holt ihn nach einer Weile jemand zurück. platz() -> {x,y,z,h} */
   w.anBord = (v, platz, spruch, danach) => { let raus = 0, dabei = false; return w.takt((dt) => { const p = ctx.player; if (!v || p.vehicle === v || dabei) { raus = 0; return; } raus += dt; if (raus < 6) return; dabei = true; (async () => { await s.fade(true); p.exit?.(true); w.setze(v, platz()); p.enter(v); danach?.(v); if (spruch?.length) w.funk(...spruch[Math.random() * spruch.length | 0]); await s.fade(false); })().catch(() => {}).finally(() => { dabei = false; raus = 0; }); }); };
 
@@ -172,7 +177,7 @@ export function werk(s) {
   w.jagd = (o) => {
     const P = o.pfad, q = {}, boot = o.boot, st = { u: (o.start ?? 0) + (o.vorsprung ?? 60), v: 0, ich: o.start ?? 0, naehe: 0, treffer: 0, fern: 0, zeit: 0, aus: false };
     const g = w.wagen(o.gegnerTyp ?? 'motorboot', P.at(st.u, q).x, q.z, q.h, { driver: 'npc', color: o.farbe ?? '#b5392b' }), ruf = [...(o.rufe ?? [])], kisten = [], holz = [], vorlage = aktenkiste(); st.gegner = g;
-    if (g) { g.driver = 'npc'; const f = s.npc(o.fahrer ?? 'tetzlaff', { x: q.x, z: q.z, y: 1, genau: true }); f.mitfahren(g, g.seat ? { x: g.seat.x, y: g.seat.y, z: g.seat.z } : undefined); st.fahrer = f; }
+    if (g) { g.driver = 'npc'; const f = s.npc(o.fahrer ?? 'tetzlaff', { x: q.x, z: q.z, y: 1, genau: true }); f.mitfahren(g, w.sitz(g, g.seat?.x)); st.fahrer = f; }
     for (const [d, quer] of o.treib ?? []) { const m = stamm(4 + Math.abs(quer) % 3); P.at(d, q); w.stell(m, q.x + Math.cos(q.h) * quer, q.z - Math.sin(q.h) * quer, q.h + quer, w.wasser(q.x, q.z)); holz.push(m); }
     let naechste = o.wurf ? P.laenge * o.wurf.ab : 1e9, tipp = 0; const am = (d) => { const x = P.at(Math.max(0, d), {}); x.y = w.wasser(x.x, x.z) + .3; return x; };
     const treffen = (m, i, l) => { st.treffer++; boot.vel?.multiplyScalar(.3); try { boot.speed *= .3; } catch { /* nur lesbar */ } ctx.cam.shake?.(.7); w.ton('wood', { pos: m.position }); w.ton('splash', { pos: m.position }); if (l === kisten) { w.papier(m.position.x, m.position.y + .6, m.position.z, 26, 4); m.userData.weg(); l.splice(i, 1); } const T = l === kisten ? o.kisteText : o.holzText; if (T) ctx.ui.toast(T[(st.treffer - 1) % T.length]); };

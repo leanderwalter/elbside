@@ -60,7 +60,7 @@ const C2 = new THREE.Vector3();
 
 /** Hochspringende Zahlen und Rufe über Weltpunkten, als HTML */
 export class Rufe {
-  constructor(g, n = 14) { this.g = g; this.v = new THREE.Vector3(); this.box = g.html('', 'overflow:hidden'); this.l = Array.from({ length: n }, () => { const e = document.createElement('div'); e.style.cssText = 'position:absolute;left:0;top:0;opacity:0;white-space:nowrap;font:800 1.5em/1 var(--schrift-plakat,sans-serif);text-shadow:0 .08em 0 #14110f,0 0 .35em #14110fcc;will-change:transform'; this.box.append(e); return { e, t: 9 }; }); this.i = 0; }
+  constructor(g, n = 14) { this.g = g; this.v = new THREE.Vector3(); this.box = g.html('', 'overflow:hidden'); this.l = Array.from({ length: n }, () => { const e = document.createElement('div'); e.style.cssText = 'position:absolute;left:0;top:0;opacity:0;white-space:nowrap;font:800 1.5em/1 var(--schrift-plakat,sans-serif);text-shadow:0 .08em 0 #14110f,0 0 .35em #14110fcc;will-change:transform'; this.box.append(e); return { e, t: 9, d: 0 }; }); this.i = 0; }
   /** p: {x,y,z} in der Welt, oder {sx, sy} in Bildanteilen */
   ruf(text, p, o = {}) { const q = this.l[this.i++ % this.l.length]; q.t = 0; q.d = o.dauer ?? 1.1; q.p = { ...p }; q.s = o.gross ?? 1; q.e.textContent = text; q.e.style.color = o.farbe ?? '#fff6dc'; q.dx = (Math.random() - .5) * 40; }
   update(dt) {

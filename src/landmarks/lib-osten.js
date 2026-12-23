@@ -10,7 +10,8 @@ export function zufall(s) { let a = s >>> 0 || 1; return () => { a = a + 0x6D2B7
 
 export class Bau {
   /** Ursprung des Ergebnisses in der Welt (für Genauigkeit und Kugelhülle) */
-  constructor(x = 0, z = 0) { this.O = [x, 0, z]; this.teile = new Map(); this.F = { x: 0, y: 0, z: 0, c: 1, s: 0 }; this.use('weiss'); }
+  /** ry gesetzt: alles wird im gedrehten örtlichen Rahmen gebaut (Ursprung x,z), Muster mit local:true liegen dann an den Fluchten */
+  constructor(x = 0, z = 0, ry = null) { this.R = ry == null ? null : rahmenWelt(x, z, ry); this.P0 = [x, 0, z]; this.ry = ry ?? 0; this.O = ry == null ? [x, 0, z] : [0, 0, 0]; this.teile = new Map(); this.F = { x: 0, y: 0, z: 0, c: 1, s: 0 }; this.use('weiss'); }
   use(name, farbe = '#ffffff') { let t = this.teile.get(name); if (!t) this.teile.set(name, t = { p: [], n: [], c: [], u: [] }); this.t = t; C.set(farbe); this.r = C.r; this.g = C.g; this.b = C.b; return this; }
   /** Rahmen verschieben/drehen, fn ausführen, zurück */
   in(x, y, z, ry, fn) { const f = this.F, c = Math.cos(ry), s = Math.sin(ry); this.F = { x: f.x + x * f.c + z * f.s, y: f.y + y, z: f.z - x * f.s + z * f.c, c: f.c * c - f.s * s, s: f.s * c + f.c * s }; fn(this); this.F = f; return this; }
@@ -85,14 +86,15 @@ export class Bau {
   bild(f, x, y, z, w, h, hinten = 0) { const [u0, v0, u1, v1] = f, a = x - w / 2, b = x + w / 2, U = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]; this.quad([a, y, z], [b, y, z], [b, y + h, z], [a, y + h, z], null, U); if (hinten) this.quad([b, y, z - hinten], [a, y, z - hinten], [a, y + h, z - hinten], [b, y + h, z - hinten], null, U); return this; }
   /** Fläche auf dem Gelände (Welt-Vieleck [[x,z],...]), genau auf den Geländedreiecken, um `ab` angehoben */
   decke(pts, hoehe, ab = .04, X0 = -5120, Z0 = -4096, G = 4) {
+    const R = this.R; if (R) pts = pts.map((p) => R.w(...p));
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const [x, z] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-    const F = this.F; this.F = { x: 0, y: 0, z: 0, c: 1, s: 0 }; const Y = (x, z) => hoehe(x, z) + ab;
-    for (let i = Math.floor((x0 - X0) / G); X0 + i * G < x1; i++) for (let j = Math.floor((z0 - Z0) / G); Z0 + j * G < z1; j++) { const a = X0 + i * G, b = Z0 + j * G; for (const T of [[[a, b], [a + G, b], [a, b + G]], [[a + G, b], [a + G, b + G], [a, b + G]]]) { const q = kappen(pts, T); if (q.length > 2) this.flaeche(q, Y); } }
+    const F = this.F; this.F = { x: 0, y: 0, z: 0, c: 1, s: 0 }; const Y = R ? (x, z) => hoehe(...R.w(x, z)) + ab : (x, z) => hoehe(x, z) + ab;
+    for (let i = Math.floor((x0 - X0) / G); X0 + i * G < x1; i++) for (let j = Math.floor((z0 - Z0) / G); Z0 + j * G < z1; j++) { const a = X0 + i * G, b = Z0 + j * G; for (const T of [[[a, b], [a + G, b], [a, b + G]], [[a + G, b], [a + G, b + G], [a, b + G]]]) { const q = kappen(pts, T); if (q.length > 2) this.flaeche(R ? q.map((p) => R.l(...p)) : q, Y); } }
     this.F = F; return this;
   }
   /** Meshes: {name: Material}. opt: {name: {maxDist, far, noShadow}} */
   fertig(M, opt = {}) {
-    const g = new THREE.Group(); g.position.set(...this.O);
+    const g = new THREE.Group(); g.position.set(...this.P0); g.rotation.y = this.ry;
     for (const [k, t] of this.teile) { if (!t.p.length) continue; const m = M[k]; if (!m) { console.warn('[bau] kein Material', k); continue; } const B = new THREE.BufferGeometry(); B.setAttribute('position', new THREE.Float32BufferAttribute(t.p, 3)); B.setAttribute('normal', new THREE.Float32BufferAttribute(t.n, 3)); if (m.vertexColors) B.setAttribute('color', new THREE.Float32BufferAttribute(t.c, 3)); if (m.map || m.userData?.uv) B.setAttribute('uv', new THREE.Float32BufferAttribute(t.u, 2)); const q = new THREE.Mesh(B, m); q.name = k; Object.assign(q.userData, opt[k] ?? {}); g.add(q); }
     this.teile.clear(); return g;
   }

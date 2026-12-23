@@ -29,7 +29,7 @@ export class Stulle {
   drauf(art, wert) { const m = new THREE.Mesh(this.geo[art], art === 'gold' ? this.matGold : this.mat); m.castShadow = true; m.rotation.y = Math.random() * 6; this.o.add(m); this.lagen.push({ art, wert, m }); this.hub = .12; this.vx += (Math.random() - .5) * 1.5; this.ordnen(); }
   /** oberste Scheibe abnehmen; gibt {art, wert, m} oder null (m hängt danach an keiner Szene) */
   runter() { const l = this.lagen.pop(); if (!l) return null; l.m.updateWorldMatrix(true, false); l.welt = new THREE.Vector3().setFromMatrixPosition(l.m.matrixWorld); l.m.removeFromParent(); this.ordnen(); return l; }
-  ordnen() { let y = .052; for (const l of this.lagen) { l.y = y; y += F[l.art].h * 1.5; } this.hoehe = y; }
+  ordnen() { let y = .052; for (const l of this.lagen) { l.y = y; y += F[l.art].h * 1.2; } this.hoehe = y; }
   get wert() { let w = 0; for (const l of this.lagen) w += l.wert; return w; }
   /** ax, az: Beschleunigung in Körperrichtung; der Turm hinkt hinterher */
   update(dt, ax, az) {

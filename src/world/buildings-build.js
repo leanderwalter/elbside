@@ -126,7 +126,7 @@ function faces(b) {
 }
 function newell(q) { let a = 0, b = 0, c = 0; for (let i = 0, j = q.length - 1; i < q.length; j = i++) { const u = q[j], v = q[i]; a += (u[1] - v[1]) * (u[2] + v[2]); b += (u[2] - v[2]) * (u[0] + v[0]); c += (u[0] - v[0]) * (u[1] + v[1]); } return [a, b, c]; }
 
-const RED = [[158, 78, 56], [147, 70, 52], [168, 90, 64], [138, 68, 54], [172, 98, 70]], DARK = [[74, 74, 78], [88, 84, 82], [66, 70, 76], [98, 92, 88]], TRIM = [[236, 233, 226], [226, 220, 208], [240, 238, 234], [120, 86, 60], [92, 70, 54]];
+const RED = [[126, 70, 54], [114, 64, 51], [134, 80, 62], [106, 60, 50], [138, 88, 68], [120, 76, 62]], DARK = [[74, 74, 78], [88, 84, 82], [66, 70, 76], [98, 92, 88]], TRIM = [[236, 233, 226], [226, 220, 208], [240, 238, 234], [120, 86, 60], [92, 70, 54]];
 const BALK = [[196, 120, 84], [214, 178, 104], [126, 150, 168], [150, 168, 132], [206, 202, 192], [178, 92, 82]];
 const SHOPKIND = new Set(['shop', 'food', 'pub', 'pharmacy', 'bakery', 'hotel', 'museum', 'atm']);
 
@@ -164,7 +164,7 @@ function house(b, o, B, D, signs, doors, seenNr) {
   let wc = b.wall; if (id === STYLE.INDUSTRIE && !red) wc = mix(wc, [150, 82, 62], .75); if (fin === FL.WOOD) wc = mix(wc, [[122, 88, 58], [92, 72, 54], [140, 112, 80]][Math.floor(R(7) * 3)], .7);
   if (id === STYLE.EFH && rnd(hs, 9) < .1 && b.r - b.h > 1) fin = FL.BRICK, wc = mix(wc, [156, 84, 64], .7);
   wc = mul(wc, .97 + R(8) * .06);
-  const fach = id === STYLE.ALT && rnd(hs, 11) < .07 && Hg > 5 ? FL.FACHWERK : 0;
+  const fach = id === STYLE.ALT && rnd(hs, 11) < .05 && Hg > 5 ? FL.FACHWERK : 0;
   // --- Erdgeschosshöhe über Gelände
   let fl = 0; if (front) { const mx = (front.x0 + front.x1) / 2 + front.nx * .6, mz = (front.z0 + front.z1) / 2 + front.nz * .6; fl = clamp(o.H(mx, mz) - b.g, 0, Math.min(1.6, Hg * .3)); }
   if (b.k === 0 && b.s && Hg > 3.2) fl += .15 + rnd(hs, 12) * .4; if (id === STYLE.PLATTE && b.s) fl += .5; const F = b.g + fl;
@@ -202,7 +202,7 @@ function house(b, o, B, D, signs, doors, seenNr) {
   // --- Dach
   const steep = b.r - b.h > .5; let rid, rc = b.roof; const rr = rc[0] > rc[1] * 1.13;
   if (id === STYLE.HALLE || id === STYLE.LADEN || id === STYLE.INDUSTRIE && !rr) rid = STYLE.BLECH; else if (b.k === 7 && A < 60 && !rr && R(30) < .5) rid = STYLE.WELLE; else if (rr) { rid = b.k === 3 || b.k === 6 || b.k === 5 && R(31) < .5 ? STYLE.BIBER : STYLE.ZIEGEL; } else rid = R(32) < .22 && b.k !== 7 ? STYLE.SCHIEFER : STYLE.ZIEGEL;
-  if (rid <= STYLE.SCHIEFER) { const t = rr ? RED[Math.floor(rnd(hs, 33) * RED.length)] : DARK[Math.floor(rnd(hs, 33) * DARK.length)]; rc = mix(rc, t, .55); }
+  if (rid <= STYLE.SCHIEFER) { const t = rr ? RED[Math.floor(rnd(hs, 33) * RED.length)] : DARK[Math.floor(rnd(hs, 33) * DARK.length)]; rc = mix(rc, t, rr ? .68 : .55); }
   const tr = TRIM[Math.floor(rnd(hs, 34) * (b.k === 0 || b.k === 7 ? 5 : 3))], ov = { 0: [.45, .28], 1: [.42, .2], 2: [.15, .1], 3: [.34, .12], 4: [.14, .1], 5: [.38, .18], 6: [.3, .1], 7: [.22, .16], 8: [.3, .2], 9: [.16, .1], 11: [.45, .25] }[id] ?? [.3, .15], F3 = [];
   for (const q of roofs) roofFace(q, b, B, near, { rid, rc, ov, tr, hs, big, par, zinc: mix([150, 154, 156], [120, 92, 70], rnd(hs, 35) < .2 ? 1 : 0) }, F3);
   if (id === STYLE.PLATTE || id === STYLE.MFH && Hg > 8 && R(40) < .75) balconies(b, B, near, E, front, F, sh0, hs, id);

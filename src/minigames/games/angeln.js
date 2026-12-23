@@ -32,7 +32,7 @@ export default {
     s.sprich = sprecher(); g.kam = (c, dt) => this.kamera(g, c, dt); g.camera(g.kam); this.schatten(g, 0); sz.update(.016);
   },
   start(g) {
-    const { ctx } = g, s = g.s; g.score(0); g.timer(DAUER, () => { s.um = true; }); g.hud('faenge', { de: 'Fänge' }, '0'); g.loop('river', { vol: .16 }); g.loop('birds', { vol: .32 }); ctx.audio.music?.('ruhig'); this.phase(g, 'zielen'); this.sag(g, 'start', 1); s.bald = 4.6;
+    const { ctx } = g, s = g.s; g.score(0); g.timer(DAUER, () => { s.um = true; }); g.hud('faenge', { de: 'Fänge' }, '0'); g.loop('river', { vol: .16 }); g.loop('birds', { vol: .32 }); ctx.audio.music?.('river'); this.phase(g, 'zielen'); this.sag(g, 'start', 1); s.bald = 4.6;
   },
   stop(g) { const { ctx } = g; g.ui?.weg(); ctx.audio.music?.(null); const p = ctx.player.person; if (g.warAnim) { if (p?.ctl) p.ctl.pull = p.ctl.reel = 0; p?.play?.('idle'); } ctx.player.object3d && (ctx.player.object3d.rotation.y = 0); if (g.running !== undefined) ctx.save.set('angeln.runden', ctx.save.get('angeln.runden', 0) + 1); },
 
@@ -161,7 +161,7 @@ export default {
     let Z = .13 + zug * .6 + (kurbel ? .29 + .1 * zug : 0) + (gegen > 0 ? .1 * gegen * u : .12 * gegen * u) - (gib ? .46 : 0) + D.ruck * .3 * D.F; D.ruck = Math.max(0, D.ruck - dt * 1.9); if (D.zust === 'sprung') Z = gib ? .16 : .3 + (kurbel ? .5 : .12); if (D.d < 4 && muede) Z = Math.min(Z, .6);
     D.T = Math.max(0, folge(D.T, Z, 5.2, dt) + (u > .5 ? Math.sin(g.time * 31) * .006 * u : 0));
     // Schnur: zu straff scheuert sie durch, zu locker rutscht der Haken
-    D.riss = klemm(D.riss + (D.T > .92 ? (D.T - .885) * 4.6 * dt : -.13 * dt), 0, 1.01); const hL = D.w <= D.wL + .005, hR = D.w >= D.wR - .005; if ((hL || hR) && !muede && !D.muell) { D.riss += .34 * dt; if (!D.hin) { D.hin = true; this.ruf(g, hL ? 'Er will ins Schilf! Rute nach rechts!' : 'Er will ins Gerümpel! Rute nach links!', 'rot', 1.5); this.sag(g, 'hindernis'); } if ((s.surr -= dt) < 0) { s.surr = .16; g.sound('leaves', { vol: .4 }); } } else D.hin = false;
+    D.riss = klemm(D.riss + (D.T > .92 ? (D.T - .885) * 6.4 * dt : -.13 * dt), 0, 1.01); const hL = D.w <= D.wL + .005, hR = D.w >= D.wR - .005; if ((hL || hR) && !muede && !D.muell) { D.riss += .34 * dt; if (!D.hin) { D.hin = true; this.ruf(g, hL ? 'Er will ins Schilf! Rute nach rechts!' : 'Er will ins Gerümpel! Rute nach links!', 'rot', 1.5); this.sag(g, 'hindernis'); } if ((s.surr -= dt) < 0) { s.surr = .16; g.sound('leaves', { vol: .4 }); } } else D.hin = false;
     if (D.T > .84 && (D.knarz = (D.knarz ?? 0) - dt) < 0) { D.knarz = .42; g.sound('creak', { vol: .4 + (D.T - .84), rate: 1.3 + D.T * .5 }); this.brumm(g, .4, 120); }
     D.locker = D.T < .115 && !muede && D.zust !== 'sprung' ? D.locker + dt : Math.max(0, D.locker - dt * 2); if (D.locker > .35 && D.locker - dt <= .35) this.ruf(g, 'Zu locker! Kurbeln!', 'rot', .9);
     if (D.riss >= 1) return this.verloren(g, 'riss'); if (D.locker > 1.15 && !D.muell) return this.verloren(g, 'schlupf');
@@ -181,7 +181,7 @@ export default {
   flucht(g, D) { const m = Math.random(); D.dir = m < .22 && D.d < 24 ? 0 : Math.random() < .5 + D.w * -.28 ? 1 : -1; if (D.w < D.wL + .2) D.dir = 1; if (D.w > D.wR - .2) D.dir = -1; D.zust = 'flucht'; D.ruck = 1; D.zt = zufall(1.1, 2.1) * (.75 + D.E * .4); g.sz.platsch(D.u, D.v, .2 + D.F * .5); g.sound('splash', { pos: g.sz.welt(D.u, D.v), vol: .25 + D.F * .5, rate: 1.3 - D.F * .4 }); g.ctx.cam.shake?.(D.F * .18); this.brumm(g, D.F * .7, 180); if (!D.dir) this.ruf(g, 'Er zieht ab! Nicht kurbeln!', '', 1.1); },
   verloren(g, art) {
     const s = g.s, D = s.D, sz = g.sz; g.ctx.time.scale = 1; s.lupe = 0; g.sound(art === 'riss' ? 'snip' : 'boing', { vol: .8 }); if (art === 'riss') g.sound('whoosh', { vol: .5, rate: 1.8 }); sz.platsch(D.u, D.v, .9); this.ruf(g, { riss: 'Schnur gerissen!', schlupf: 'Vom Haken gerutscht!', sprungweg: 'Abgeschüttelt!' }[art], 'rot', 1.7); this.sag(g, D.f.sel === 6 ? 'kfweg' : art, 1); g.ctx.cam.shake?.(.5); this.brumm(g, 1, 250);
-    if (D.mesh) { D.mesh.removeFromParent(); D.mesh.geometry.dispose(); s.meshes.pop(); } if (D.a) { if (D.f.sel === 6) { s.kf = 2; s.fische = s.fische.filter((a) => a !== D.a); g.ctx.audio.music?.('ruhig'); s.nach = [...(s.nach ?? []), { ort: 'kolk', t: 3 }, { ort: 'kolk', t: 5 }]; } else { Object.assign(D.a, { u: D.u, v: D.v, zust: 'weg', alpha: .6, flucht: Math.atan2(D.u, D.v) }); } }
+    if (D.mesh) { D.mesh.removeFromParent(); D.mesh.geometry.dispose(); s.meshes.pop(); } if (D.a) { if (D.f.sel === 6) { s.kf = 2; s.fische = s.fische.filter((a) => a !== D.a); g.ctx.audio.music?.('river'); s.nach = [...(s.nach ?? []), { ort: 'kolk', t: 3 }, { ort: 'kolk', t: 5 }]; } else { Object.assign(D.a, { u: D.u, v: D.v, zust: 'weg', alpha: .6, flucht: Math.atan2(D.u, D.v) }); } }
     if (s.serie > 1) g.hud('serie', null, null); s.serie = 0; Object.assign(s.pose, { u: D.u * .8, v: D.v * .8, y: .1, kipp: 1, welt: null }); s.D = null; this.phase(g, 'einholen');
   },
   gelandet(g) {
@@ -196,7 +196,7 @@ export default {
   karte(g, dt) {
     const s = g.s, K = s.K; if (g.input.pressed('talk') && K.koeder && !K.genommen && s.t > .25) { K.genommen = true; s.koeder = true; this.sag(g, 'koeder', 1); g.sound('pop', { vol: .6 }); return this.karteZu(g); } if ((s.klick && s.t > .45) || s.t > 9) this.karteZu(g);
   },
-  karteZu(g) { const s = g.s, K = s.K; g.ui.karte(null); if (!K.genommen) { g.score(s.punkteOffen); s.punkte = g.points; g.sound('coin', { vol: .7 }); } if (K.mesh) K.mesh.visible = false; s.kam.schnitt = true; if (K.f.sel === 6) g.ctx.audio.music?.('ruhig'); if (g.erwin.play && K.f.sel >= 4) g.erwin.play('sit', { seat: .46, pose: 0 }); this.anim(g, 'fish'); this.phase(g, 'zielen'); g.sz.platsch(1.2, 2.2, K.gross ? 1.2 : .35); if (!K.genommen) g.ui.pop('+' + K.p, g.sz.welt(.2, 1.6, 2.1), '#ffe2a0', 1.1); s.K = null; if (s.um) this.schluss(g); },
+  karteZu(g) { const s = g.s, K = s.K; g.ui.karte(null); if (!K.genommen) { g.score(s.punkteOffen); s.punkte = g.points; g.sound('coin', { vol: .7 }); } if (K.mesh) K.mesh.visible = false; s.kam.schnitt = true; if (K.f.sel === 6) g.ctx.audio.music?.('river'); if (g.erwin.play && K.f.sel >= 4) g.erwin.play('sit', { seat: .46, pose: 0 }); this.anim(g, 'fish'); this.phase(g, 'zielen'); g.sz.platsch(1.2, 2.2, K.gross ? 1.2 : .35); if (!K.genommen) g.ui.pop('+' + K.p, g.sz.welt(.2, 1.6, 2.1), '#ffe2a0', 1.1); s.K = null; if (s.um) this.schluss(g); },
 
   // --- Feierabend: der Fang liegt auf dem Steg ---
   schluss(g) {

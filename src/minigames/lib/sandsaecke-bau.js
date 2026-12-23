@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const ORT = { x: -44.12, z: 2307.87, a: 22.5 * Math.PI / 180 };   // Deich am Sportplatz Pratau, gerades Stück ohne Straße
-export const C = 6.9, HALB = 17, KRONE = 4.2, FUSS = 14.2;               // Kronenhöhe, halbe Länge, Kronenkante landseits, Böschungsfuß
+export const C = 6.9, HALB = 14, KRONE = 4.2, FUSS = 14.2;               // Kronenhöhe, halbe Länge, Kronenkante landseits, Böschungsfuß
 const ca = Math.cos(ORT.a), sa = Math.sin(ORT.a);
 export const wx = (u, v) => ORT.x + u * ca - v * sa, wz = (u, v) => ORT.z + u * sa + v * ca;
 /** Drehung der Kulissengruppe um y */
@@ -83,7 +83,7 @@ export function deichNetz(world) {
   for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++) {
     const u = -26 + 52 * i / U, v = -16 + 34 * j / V, rand = Math.min(st(26, 22, Math.abs(u)), st(-16, -13, v), st(18, 15.6, v)), y = boden(world, u, v) + .05 * rand - .3 * (1 - rand);
     p.push(u, y, v); uv.push(u / 2.2, v / 2.2);
-    const n = zufall(i * 3.1 + j * 17.7), w = Math.sin(u * .7 + v * .4) * .5 + .5, weg = st(-.7, .2, v) * (1 - st(3.4, 4.4, v)) * (.78 + n * .3); col.copy(a).lerp(d, n * .55).lerp(e, w * .35); if (v > 0) col.lerp(b, Math.max(weg, .5 * st(12.2, 14, v) * (1 - st(15, 17, v)) * n)); if (v < -1) col.lerp(b, .3); c.push(col.r, col.g, col.b);
+    const n = zufall(i * 3.1 + j * 17.7), w = Math.sin(u * .7 + v * .4) * .5 + .5, weg = st(-.7, .2, v) * (1 - st(3.4, 4.4, v)) * (.78 + n * .3); col.copy(a).lerp(d, n * .55).lerp(e, w * .35); if (v > 0) { const mi = Math.sin(v * .55) * .7, pf = Math.max(1 - Math.abs(u + .6 - mi) / 1.5, 1 - Math.abs(u + 8.4 - v * .1 + mi) / 1.1, .8 - Math.abs(u - 6 + v * .18) / 1.2, 0), zone = 1 - Math.hypot((u + 1) / 6.5, (v - 16) / 4); col.lerp(b, Math.min(.92, Math.max(weg, pf * (.6 + n * .5), zone * 1.4 * (.5 + n * .6), .5 * st(12.2, 14, v) * (1 - st(15, 17, v)) * n))); if (v > KRONE && v < FUSS) col.multiplyScalar(.8 + .1 * Math.sin(v * 1.9 + Math.sin(u * .8) * .6)); } if (v < -1) col.lerp(b, .3); c.push(col.r, col.g, col.b);
   }
   for (let j = 0; j < V; j++) for (let i = 0; i < U; i++) { const k = j * (U + 1) + i; idx.push(k, k + U + 1, k + 1, k + 1, k + U + 1, k + U + 2); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
@@ -170,7 +170,7 @@ export function strahler() { const l = []; for (const x of [-.7, -.24, .24, .7])
 export function kleinkram(y) {
   const l = [], pf = (u, v, h, f = '#8a6440') => l.push(box(.09, h, .09, f, u, y(u, v) + h / 2, v)), la = (u0, v0, u1, v1, h, f) => { const L = Math.hypot(u1 - u0, v1 - v0), a = y(u0, v0), b = y(u1, v1); l.push(box(L, .09, .035, f, (u0 + u1) / 2, (a + b) / 2 + h, (v0 + v1) / 2, 0, -Math.atan2(v1 - v0, u1 - u0), Math.atan2(b - a, L))); };
   const koppel = [[-20.5, 15.2], [-16, 15.2], [-16, 20], [-20.5, 20]]; koppel.forEach(([u, v], i) => { const [U, V] = koppel[(i + 1) % 4]; if (i !== 1) { la(u, v, U, V, .45, '#9a7850'); la(u, v, U, V, .85, '#9a7850'); } pf(u, v, 1.05); pf((u + U) / 2, (v + V) / 2, 1.05); });
-  for (let u = 8.4; u <= 14.8; u += .32) if (u < 11 || u > 12.4) l.push(box(.12, .5, .03, '#f1eee4', u, y(u, 19.6) + .27, 19.6), teil(new THREE.ConeGeometry(.085, .1, 4), '#f1eee4', u, y(u, 19.6) + .57, 19.6, 0, .78)); la(8.3, 19.62, 11, 19.62, .3, '#e6e1d2'); la(12.4, 19.62, 14.9, 19.62, .3, '#e6e1d2');
-  for (let i = 0; i < 26; i++) { const u = 8.5 + zufall(i) * 6.2, v = 18.75 + zufall(i + .5) * .55, f = ['#e8c23a', '#d8517a', '#e8e4da', '#8a63b8', '#d8552f'][i % 5]; l.push(zyl(.015, .015, .3, '#4d7a35', u, y(u, v) + .15, v, 0, 0, 0, 4), kug(.065, f, u, y(u, v) + .32, v, 1, 5)); }
+  for (let u = 7.9; u <= 13.8; u += .32) if (u < 10.3 || u > 11.5) l.push(box(.12, .5, .03, '#f1eee4', u, y(u, 19.6) + .27, 19.6), teil(new THREE.ConeGeometry(.085, .1, 4), '#f1eee4', u, y(u, 19.6) + .57, 19.6, 0, .78)); la(7.8, 19.62, 10.3, 19.62, .3, '#e6e1d2'); la(11.5, 19.62, 13.9, 19.62, .3, '#e6e1d2');
+  for (let i = 0; i < 26; i++) { const u = 8 + zufall(i) * 5.6, v = 18.75 + zufall(i + .5) * .55, f = ['#e8c23a', '#d8517a', '#e8e4da', '#8a63b8', '#d8552f'][i % 5]; l.push(zyl(.015, .015, .3, '#4d7a35', u, y(u, v) + .15, v, 0, 0, 0, 4), kug(.065, f, u, y(u, v) + .32, v, 1, 5)); }
   for (let k = 0; k < 2; k++) for (let i = 0; i < 5; i++) l.push(box(1.2, .03, .16, '#a58660', -3.2 + k * 1.5, y(-3, 20.4) + .13, 19.9 + i * .24)); return eins(l);
 }

@@ -101,6 +101,6 @@ export function lotse(f, B, u, k = 1, z = { n: 0, x: 0 }) {
   const n = naechste(B, f.x, f.z, f.s, 80, 20); f.s = n.s; z.n -= u.dt; if (z.n <= 0) { z.n = .5; z.x = (Math.random() - .5) * (1 - k) * .5; z.y = (Math.random() - .5) * (1 - k) * .3; }
   beiS(B, Math.min(B.L - 1, f.s + f.v * .62), T); const t = u.tor; let X = T.x, Y = T.y, Z = T.z; if (t && t.s - f.s > 10 && t.s - f.s < f.v * .8) { X = t.x; Y = t.y; Z = t.z; }
   const l = Math.hypot(X - f.x, Z - f.z), e = dreh(Math.atan2(f.x - X, f.z - Z) - f.h) + z.x, eh = Math.atan2(Y - f.y, l) - f.p + (z.y ?? 0); st.x = klemm(-e * 3.4, -1, 1); st.y = klemm(eh * 5, -1, 1); beiS(B, Math.min(B.L - 1, f.s + f.v * .45), T); const eng = Math.abs(T.k) > .0062;
-  if (t?.art === 'r' && t.s - f.s < f.v * .42 && t.s - f.s > -8) { st.messer = st.x < -.15 ? -1 : 1; st.x *= .4; } else if (eng && Math.abs(e) > .3 && k > .5) { st.messer = -Math.sign(e); st.x = -Math.sign(e); }
-  st.lach = !eng && Math.abs(e) < .25 && f.gas > (f.lach ? .02 : 1.05 - .75 * k); if (f.agl < 4 && f.vy < 4) st.y = Math.max(st.y, .3); return st;
+  if (t?.art === 'r' && t.s - f.s < f.v * .42 && t.s - f.s > -8) { st.messer = z.sd ||= st.x < -.1 ? -1 : 1; st.x = klemm(st.x, -.6, .6); } else if (eng && Math.abs(e) > .3 && k > .5) { st.messer = -Math.sign(e); st.x = -Math.sign(e); }
+  if (!st.messer) z.sd = 0; st.lach = !eng && Math.abs(e) < .25 && f.gas > (f.lach ? .02 : 1.05 - .75 * k); if (f.agl < 4 && f.vy < 4) st.y = Math.max(st.y, .3); return st;
 }

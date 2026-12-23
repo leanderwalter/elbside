@@ -108,7 +108,7 @@ class Person {
 }
 
 export default {
-  id: 'people', OUTFITS, ANIMS: Object.keys(ANIM), SEAT: Object.fromEntries(Object.entries(ANIM).filter(([, a]) => a.seat).map(([k, a]) => [k, a.seat])), SWIM: 1.32, all: new Set(),
+  id: 'people', material, OUTFITS, ANIMS: Object.keys(ANIM), SEAT: Object.fromEntries(Object.entries(ANIM).filter(([, a]) => a.seat).map(([k, a]) => [k, a.seat])), SWIM: 1.32, all: new Set(),
   init(ctx) { this.ctx = ctx; S = this; this.mat = material(); this.fwd = new THREE.Vector3(0, 0, -1); this.vh = innerHeight; this.crowds = new Set(); },
   /** Person bauen, siehe Kopf der Datei */
   make(o) { const p = new Person(o); this.all.add(p); return p; },

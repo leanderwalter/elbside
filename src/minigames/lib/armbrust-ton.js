@@ -2,11 +2,11 @@
 let R = null, AC = null;
 const rausch = (ac) => { if (R && AC === ac) return R; const b = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; AC = ac; return R = b; };
 /** Baukasten: jeder Aufruf hängt einen Klang an out, beginnt nach t Sekunden */
-function kasten(ac, out) {
+function kasten(ac, out, rate = 1) {
   const T = ac.currentTime + .004, teile = [];
   const huelle = (v, t, an, ab) => { const g = ac.createGain(); g.gain.setValueAtTime(0, T + t); g.gain.linearRampToValueAtTime(v, T + t + an); g.gain.exponentialRampToValueAtTime(.0004, T + t + an + ab); g.connect(out); return g; };
   return {
-    ton(f0, f1, v, ab, { t = 0, an = .002, art = 'sine', gleit = ab * .5 } = {}) { const o = ac.createOscillator(); o.type = art; o.frequency.setValueAtTime(f0, T + t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), T + t + gleit); o.connect(huelle(v, t, an, ab)); o.start(T + t); o.stop(T + t + an + ab + .05); teile.push(o); return this; },
+    ton(f0, f1, v, ab, { t = 0, an = .002, art = 'sine', gleit = ab * .5 } = {}) { const o = ac.createOscillator(); o.type = art; o.frequency.setValueAtTime(f0 * rate, T + t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1 * rate), T + t + gleit); o.connect(huelle(v, t, an, ab)); o.start(T + t); o.stop(T + t + an + ab + .05); teile.push(o); return this; },
     zisch(art, f0, f1, q, v, ab, { t = 0, an = .001 } = {}) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(); s.buffer = rausch(ac); f.type = art; f.Q.value = q; f.frequency.setValueAtTime(f0, T + t); f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), T + t + ab); s.connect(f).connect(huelle(v, t, an, ab)); s.start(T + t, Math.random() * 1.2); s.stop(T + t + an + ab + .05); teile.push(s); return this; },
     /** nachschwingender Bolzen: Brummen, dessen Lautstärke flattert */
     zitter(f, v, ab, { t = 0, takt = 27 } = {}) { const o = ac.createOscillator(), a = ac.createGain(), l = ac.createOscillator(), lg = ac.createGain(), tp = ac.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, T + t); o.frequency.linearRampToValueAtTime(f * .86, T + t + ab); l.frequency.setValueAtTime(takt, T + t); l.frequency.linearRampToValueAtTime(takt * .72, T + t + ab); a.gain.value = .5; lg.gain.value = .5; l.connect(lg).connect(a.gain); tp.type = 'lowpass'; tp.frequency.value = 900; o.connect(tp).connect(a).connect(huelle(v, t, .003, ab)); for (const x of [o, l]) { x.start(T + t); x.stop(T + t + ab + .06); teile.push(x); } return this; },
@@ -28,4 +28,4 @@ const KLANG = {
   'ab-trommel': (k) => k.ton(118, 72, 1, .22).zisch('lowpass', 700, 200, .8, .5, .1).zisch('bandpass', 2300, 1800, .8, .12, .07),
 };
 export { KLANG, kasten, rausch };
-export function anmelden(ctx, liste = KLANG) { for (const [n, f] of Object.entries(liste)) ctx.audio.register?.(n, (ac, out) => f(kasten(ac, out), ac, out)?.ende?.() ?? {}); }
+export function anmelden(ctx, liste = KLANG) { for (const [n, f] of Object.entries(liste)) ctx.audio.register?.(n, (ac, out, o) => f(kasten(ac, out, o?.rate ?? 1), ac, out)?.ende?.() ?? {}); }

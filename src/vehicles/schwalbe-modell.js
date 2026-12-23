@@ -1,0 +1,371 @@
+// Die Schwalbe, Modell: DDR-Kleinroller der Sechziger, nach Fotos vermessen (Radstand 1,23 m, Räder 16 Zoll). Kein Herstellerlogo, eigenes Schwalbenabzeichen.
+//
+// const m = baueSchwalbe(lod = 0, farbe = 'olivgruen' | '#hex' | ['#lack', '#sitzbank'], { zubehoer: { korb: true } });  scene.add(m.object3d)
+//   lod 0: alle Stufen (nah mit Knochen, still ohne, fern grob), lod 1: nur die ferne Fassung
+//   Ursprung am Boden zwischen den Rädern, Blick nach -z, +x = rechts. Zeichenaufrufe: 2 (Lack und Schilder), 3 mit Windschild, fern 1.
+//
+// In ein Zweirad einbauen (statt Zweirad._modell):
+//   _neuesModell() { this.mo = baueSchwalbe(0, this.farbe, { zubehoer: this.zubehoer }); this.mo.anbauen(this); }   // setzt haut, still_, fern, bn, lack, licht
+//   bild(r, dt)  -> this.mo.bild(this, r, dt, zit)   // r: len (+ links), rF, rR, cF, cR; liest v.speed, v.kickT, v.gangT, v.schalt, v.bremst, v.schl, v.km
+//   def aus MASSE übernehmen: wb, rR, rF, lenk, griff, raste, sitz, sz, sozius, sozRaste, traeger, auspuff, lampe, auge
+//
+// Einzeln stellen: lenke(w, + links) rollen(vorn, hinten) federn(vorn, hinten in m, + eingefedert) tacho(kmh) setKm(km) kick(0..1) staender(0..1, 1 = hochgeklappt)
+//   schalten(-1..1) hebel(bremse, kupplung 0..1) fussbremse(0..1) traegerAuf(0..1) schwingen(dt, wind) lichter({vorn, hinten, links, rechts})
+//   setColor(lack, sitzbank?) setZubehoer(name, an): korb, windschild, fuchsschwanz, fahne, kennzeichen (von Haus aus dran)
+//   stufe(0 nah | 1 still | 2 fern | 3 nichts)   dispose()
+//   m.teile.<name>: Knochen (siehe NAMEN)   m.haken.<name>: Punkte zum Anhängen (THREE.Object3D): traeger, korb, lenker, sozius, fahrer, auspuff
+import * as THREE from 'three';
+import { Bau, lack, klemm, misch, glatt, oval, PI } from './bikes.js';
+
+const { sin, cos, abs, min, max, sign, hypot } = Math, V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+// ---------------------------------------------------------------- Maße und Farben
+const R = .273, HB = .615, KOPF = [0, .8, -.223], RAKE = .48, HOCH = .62; // Rad, halber Radstand, Punkt der Lenkachse, Neigung, Klappwinkel des Trägers
+/** Zahlen für die Fahrphysik und den Fahrer (Meter, Bogenmaß; [x, y, z] im Modellraum) */
+export const MASSE = {
+  wb: HB * 2, rR: R, rF: R, dims: { l: 1.8, w: .72, h: 1.16 }, lenk: [KOPF, RAKE], griff: [.262, 1.072, -.052], raste: [.19, .245, -.03], sitz: .86, sz: .33, sozius: [0, .875, .62], sozRaste: [.19, .285, .49],
+  traeger: [0, .735, .93], traegerZu: [0, .65, .93], korb: [0, .775, .945], auspuff: [.166, .232, .92], lampe: [.888, -.47, .52, .97], fuss: [0, .19, .115], auge: [0, 1.5, .24], kick: [-.19, .385, .345], federweg: [.07, .075],
+};
+/** Die acht Farben: Lack, Sitzbank, matt */
+export const FARBEN = [
+  { id: 'olivgruen', name: { de: 'Olivgrün' }, lack: '#5f6638', sitz: '#2a2520' }, { id: 'billardgruen', name: { de: 'Billardgrün' }, lack: '#17694a', sitz: '#d8cdb4' },
+  { id: 'tundragrau', name: { de: 'Tundragrau' }, lack: '#9da08f', sitz: '#6b3a2c' }, { id: 'himmelblau', name: { de: 'Himmelblau' }, lack: '#4f9fd0', sitz: '#d9d6cc' },
+  { id: 'saharabraun', name: { de: 'Saharabraun' }, lack: '#b07c48', sitz: '#33261d' }, { id: 'safrangelb', name: { de: 'Safrangelb' }, lack: '#e3a01c', sitz: '#222120' },
+  { id: 'bordeaux', name: { de: 'Bordeaux' }, lack: '#6d1524', sitz: '#d3c3a4' }, { id: 'mattschwarz', name: { de: 'Mattschwarz' }, lack: '#232427', sitz: '#7b4a2b', matt: true },
+];
+export const farbeVon = (f) => { if (Array.isArray(f)) return { lack: f[0], sitz: f[1] ?? '#2a2520', matt: FARBEN.some((q) => q.matt && q.lack === f[0]) || f[0] === '#26272a' }; return FARBEN.find((q) => q.id === f || q.name.de === f || q.lack === String(f).toLowerCase()) ?? { lack: f, sitz: '#2a2520' }; };
+/** Knochen in dieser Reihenfolge; 0 bis 3 und 7 wie bei allen Zweirädern in bikes.js */
+export const NAMEN = ['wurzel', 'lenkung', 'vorderrad', 'hinterrad', 'nadel', 'kickstarter', 'schalthebel', 'staender', 'schwingeVorn', 'schwingeHinten', 'traeger', 'fuchs1', 'fuchs2', 'fuchs3', 'rute', 'fahne1', 'fahne2', 'handbremse', 'kupplung', 'fussbremse', 'peitsche'];
+const K = Object.fromEntries(NAMEN.map((n, i) => [n, i]));
+
+// ---------------------------------------------------------------- Werkzeug für gewölbtes Blech
+/** weiche Kurve durch Stützzeilen [u, a, b, …], u steigend */
+function spur(Z) {
+  const n = Z.length, m = Z[0].length - 1;
+  return (u) => {
+    let i = 0; while (i < n - 2 && u > Z[i + 1][0]) i++; const a = Z[i], b = Z[i + 1], p = Z[i - 1], q = Z[i + 2], h = b[0] - a[0] || 1e-6, t = klemm((u - a[0]) / h, 0, 1), t2 = t * t, t3 = t2 * t, o = [];
+    for (let j = 1; j <= m; j++) { const s = (b[j] - a[j]) / h, m0 = p ? (b[j] - p[j]) / (b[0] - p[0]) : s, m1 = q ? (q[j] - a[j]) / (q[0] - a[0]) : s; o.push((2 * t3 - 3 * t2 + 1) * a[j] + (t3 - 2 * t2 + t) * h * m0 + (3 * t2 - 2 * t3) * b[j] + (t3 - t2) * h * m1); } return o;
+  };
+}
+/** dasselbe, u = Weglänge der ersten d Werte (0..1) */
+function weg(P, d = P[0].length) { let s = 0; const Z = P.map((p, i) => { if (i) { let q = 0; for (let k = 0; k < d; k++) q += (p[k] - P[i - 1][k]) ** 2; s += Math.sqrt(q); } return [s, ...p]; }); for (const z of Z) z[0] /= s; return spur(Z); }
+/** Punktgitter G[i][j] = [x, y, z] als glatte Haut. o.zu: j geschlossen, o.hin: Richtung der Außenseite (sonst weg vom Schwerpunkt), o.innen: Farbe der Rückseite, o.t: Blechstärke, o.ab: nur Versatz entlang der Normalen */
+function haut(b, G, o = {}) {
+  const m = G.length, n = G[0].length, v = [], ix = [], c = V(0, 0, 0), N = V(0, 0, 0), P = V(0, 0, 0); for (const r of G) for (const p of r) { v.push(...p); c.x += p[0]; c.y += p[1]; c.z += p[2]; } c.divideScalar(m * n);
+  for (let i = 0; i < m - 1; i++) for (let j = 0; j < (o.zu ? n : n - 1); j++) { const a = i * n + j, d = i * n + (j + 1) % n, e = a + n, f = d + n; ix.push(a, d, e, d, f, e); }
+  let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix); g.computeVertexNormals(); const p = g.attributes.position, q = g.attributes.normal; let s = 0;
+  for (let i = 0; i < p.count; i++) { N.fromBufferAttribute(q, i); s += o.hin ? N.x * o.hin[0] + N.y * o.hin[1] + N.z * o.hin[2] : N.dot(P.fromBufferAttribute(p, i).sub(c)); }
+  if (s < 0) { for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } g.setIndex(ix); for (let i = 0; i < q.count; i++) q.setXYZ(i, -q.getX(i), -q.getY(i), -q.getZ(i)); }
+  if (o.ab) for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + q.getX(i) * o.ab, p.getY(i) + q.getY(i) * o.ab, p.getZ(i) + q.getZ(i) * o.ab);
+  if (o.innen) { const r = g.clone(), a = r.attributes.position, d = r.attributes.normal, t = o.t ?? .005, w = [...ix]; for (let i = 0; i < a.count; i++) { a.setXYZ(i, a.getX(i) - d.getX(i) * t, a.getY(i) - d.getY(i) * t, a.getZ(i) - d.getZ(i) * t); d.setXYZ(i, -d.getX(i), -d.getY(i), -d.getZ(i)); } for (let i = 0; i < w.length; i += 3) { const k = w[i + 1]; w[i + 1] = w[i + 2]; w[i + 2] = k; } r.setIndex(w); const fc = b.c.clone(), fm = b.m; b.c.set(o.innen); b.m = [.7, 0, 0, fm[3]]; b.add(r); b.c.copy(fc); b.m = fm; }
+  b.add(g); return b;
+}
+/** Ringe zu einem geschlossenen Körper; Enden als Fächer */
+function koerper(b, G, o = {}) { haut(b, G, { ...o, zu: true }); if (o.offen) return b; for (const k of [0, G.length - 1]) { const r = G[k], n = r.length, m = [0, 1, 2].map((a) => r.reduce((s, p) => s + p[a], 0) / n), w = G[k ? k - 1 : 1], u = [0, 1, 2].map((a) => m[a] - w.reduce((s, p) => s + p[a], 0) / n); haut(b, [r, r.map(() => m)], { zu: true, hin: u }); } return b; }
+/** Drehkörper um die x-Achse: Profil [[x, r], …] */
+const dreh = (b, prof, y, z, n, o = {}) => haut(b, Array.from({ length: n }, (_, i) => { const a = i / n * 2 * PI; return prof.map(([x, r]) => [x, y + sin(a) * r, z + cos(a) * r]); }).concat([prof.map(([x, r]) => [x, y, z + r])]), o);
+/** Drehkörper um eine beliebige Achse durch p (Richtung d): Profil [[h, r], …] */
+function topf(b, p, d, prof, n = 16, o = {}) { const D = V(...d).normalize(), q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), D), t = V(0, 0, 0), c = b.lod ? 6 : n; return haut(b, prof.map(([h, r]) => Array.from({ length: c }, (_, i) => { const a = i / c * 2 * PI; t.set(cos(a) * r, h, sin(a) * r).applyQuaternion(q); return [p[0] + t.x, p[1] + t.y, p[2] + t.z]; })), { zu: true, ...o }); }
+/** Querschnitt einer spiegelgleichen Schale: r = [Sy, Sz, Ey, Ez, w, e]: Mittellinie S, Rand E, halbe Breite w, Eckigkeit e; v -1..1 */
+const schnitt = (r, v) => { const a = abs(v) * PI / 2, k = 2 / r[5], g = sin(a) ** k, h = 1 - max(0, cos(a)) ** k; return [sign(v) * r[4] * g, r[0] + (r[2] - r[0]) * h, r[1] + (r[3] - r[1]) * h]; };
+const schale = (T, nu, nv, u0 = 0, u1 = 1) => Array.from({ length: nu + 1 }, (_, i) => { const r = T(u0 + (u1 - u0) * i / nu); return Array.from({ length: 2 * nv + 1 }, (_, j) => schnitt(r, (j - nv) / nv)); });
+/** Punkt auf der rechten Flanke einer Schale bei (y, z): [x, Normale] */
+function flanke(T) {
+  const n = 160, L = Array.from({ length: n + 1 }, (_, i) => T(i / n)), x = (y, z) => { let best = 1e9, X = 0; for (const r of L) { const ay = r[2] - r[0], az = r[3] - r[1], l = ay * ay + az * az || 1e-9, h = klemm(((y - r[0]) * ay + (z - r[1]) * az) / l, 0, 1), d = (r[0] + ay * h - y) ** 2 + (r[1] + az * h - z) ** 2; if (d < best) { best = d; const c = (1 - h) ** (r[5] / 2); X = r[4] * sin(Math.acos(min(1, c))) ** (2 / r[5]); } } return X; };
+  return (y, z) => { const e = .012, X = x(y, z), N = V(1, -(x(y + e, z) - x(y - e, z)) / e / 2, -(x(y, z + e) - x(y, z - e)) / e / 2).normalize(); return [X, N]; };
+}
+
+// ---------------------------------------------------------------- Formen (aus Fotos abgegriffen)
+// Heckhaube: Mittellinie [y, z] vom Hals über die Sitzbank bis zur Heckkante, dazu der Punkt auf der Unterkante mit Radausschnitt, halbe Breite, Eckigkeit
+const HAUBE = weg([
+  [.575, .222, .272, .228, .118, 2.3], [.64, .236, .272, .262, .122, 2.4], [.70, .25, .272, .31, .128, 2.6], [.726, .285, .272, .37, .136, 2.9], [.728, .37, .272, .425, .147, 3.1], [.727, .47, .278, .465, .154, 3.2], [.722, .565, .318, .498, .157, 3.1], [.712, .65, .346, .56, .156, 3], [.69, .735, .35, .64, .152, 2.8],
+  [.65, .803, .338, .715, .143, 2.6], [.59, .85, .32, .77, .128, 2.5], [.52, .88, .305, .815, .108, 2.4], [.445, .897, .298, .85, .082, 2.3], [.37, .904, .297, .878, .052, 2.2], [.315, .905, .3, .897, .02, 2.1]], 4);
+const TUNNEL = weg([[.612, .262, .278, .262, .117, 2.25], [.578, .19, .278, .19, .1175, 2.25], [.562, .125, .278, .13, .117, 2.2], [.558, .07, .278, .075, .116, 2.2], [.567, .01, .278, .02, .114, 2.2], [.592, -.045, .278, -.03, .112, 2.2], [.632, -.09, .278, -.075, .109, 2.2], [.685, -.12, .278, -.115, .104, 2.2], [.74, -.135, .278, -.16, .096, 2.2]], 4);
+const FENDER = weg([[.588, -.803, .584, -.8, .01, 2], [.612, -.788, .578, -.786, .034, 2], [.643, -.752, .574, -.75, .056, 2.1], [.668, -.695, .573, -.70, .072, 2.2], [.684, -.62, .57, -.635, .082, 2.3], [.687, -.54, .556, -.565, .088, 2.4], [.672, -.46, .522, -.503, .092, 2.5], [.63, -.395, .462, -.457, .094, 2.6], [.56, -.35, .39, -.428, .095, 2.7], [.475, -.318, .32, -.402, .094, 2.7], [.385, -.294, .262, -.372, .092, 2.7], [.295, -.274, .222, -.335, .088, 2.6], [.22, -.256, .205, -.275, .082, 2.4]], 4);
+// Beinschild: Zeilen nach Höhe: y, halbe Breite, z am Außenrand, z am Keder (|x| ≈ ,155), z der Mittelsäule hinten
+const SCHILD = spur([[.205, .226, -.14, -.205, -.13], [.3, .24, -.155, -.23, -.135], [.42, .25, -.176, -.252, -.135], [.54, .255, -.19, -.266, -.13], [.66, .256, -.19, -.262, -.122], [.76, .252, -.176, -.238, -.112], [.84, .24, -.155, -.204, -.1], [.886, .218, -.138, -.177, -.092], [.914, .188, -.128, -.156, -.087], [.93, .15, -.122, -.142, -.084], [.936, .118, -.118, -.134, -.083]]);
+/** Zeile des Beinschilds bei Höhe y: t 0 = Außenrand, 1 = Mitte -> [x, z] (rechte Hälfte) */
+function schildZeile(y) { const [w, zo, zi, zb] = SCHILD(y), k = min(1, w / .235), q = min(1, w / .2); return weg([[w, zo + .014], [w - .007, zo + .001], [misch(.155 * k, w, .55), misch(zi, zo, .42)], [.155 * k, zi + .004], [.13 * q, zi + .008], [.108 * q, misch(zi, zb, .42)], [.09 * q, misch(zi, zb, .84)], [.055 * q, zb - .004], [0, zb]]); }
+const schildPunkt = (y, t, s = 1) => { const [x, z] = schildZeile(y)(t); return [s * x, y, z]; };
+// Lampenmaske: Außenrand (rechte Hälfte, t 0 = oben Mitte, 1 = unten Mitte)
+const MASKE = spur([[0, 0, .948, -.166], [.1, .07, .944, -.166], [.19, .122, .928, -.167], [.27, .149, .894, -.173], [.37, .157, .83, -.198], [.49, .159, .745, -.238], [.6, .159, .655, -.264], [.7, .158, .575, -.27], [.76, .15, .536, -.276], [.83, .122, .582, -.308], [.91, .068, .656, -.366], [1, 0, .706, -.41]]);
+const lampe = (t, k = 1) => { const a = PI / 2 - PI * t, c = cos(a), s = sin(a), e = 2 / 4.2, y = sign(s) * abs(s) ** e; return [.09 * k * abs(c) ** e, .888 + .101 * k * y, -.45 + .012 * (1 - y)]; };
+/** Lampenmaske zwischen Scheinwerferrahmen (r = 0) und Außenrand (r = 1) */
+const maske = (t, r) => { const a = lampe(t), b = MASKE(t), o = glatt(.12, .3, t) * (1 - glatt(.8, 1, t)); return [a[0] + (b[0] - a[0]) * r ** misch(1.1, 1.9, o), a[1] + (b[1] - a[1]) * r ** misch(1.9, 1.25, o), a[2] + (b[2] - a[2]) * r ** misch(.95, .82, o)]; };
+/** Deckfläche der Maske oben: Höhe bei z */
+const deck = (z) => { const r = klemm((z + .45) / .284, 0, 1) ** (1 / .95); return .989 + (.948 - .989) * r ** 1.9; };
+const TACHO = { p: [.036, deck(-.335) + .013, -.335], a: .3, r: .043 }, ZUEND = { p: [-.052, deck(-.33) + .002, -.33], r: .025 };
+
+const CHROM = '#e2e5e8', ALU = '#aeb3b6', GUMMI = '#1a1b1d', SCHWARZ = '#26282b', GUSS = '#8b8f92', CREME = '#ece5d2', ORANGE = '#ff8a14', KEDER = '#e4dfcf';
+const chrom = (b, r = .1) => b.mat(CHROM, r, .92), alu = (b) => b.mat(ALU, .38, .6), gummi = (b) => b.mat(GUMMI, .88), dunkel = (b) => b.mat(SCHWARZ, .42, .25), lackiert = (b, c = '#ffffff', r = .24) => b.mat(c, r, .06, 0, 1), INNEN = '#5a5a58';
+
+function rad(b, z, hinten) {
+  const f = b.lod, n = f ? 12 : 34, y = R, sp = (P) => [...P, ...P.slice(0, -1).reverse().map(([x, r]) => [-x, r])];
+  gummi(b); dreh(b, f ? [[-.03, .215], [-.036, .245], [0, R], [.036, .245], [.03, .215]] : sp([[-.021, .211], [-.033, .226], [-.0365, .243], [-.031, .259], [-.018, .27], [0, .2735]]), y, z, n);
+  chrom(b, .16); dreh(b, f ? [[-.026, .215], [0, .185], [.026, .215]] : sp([[-.023, .216], [-.0265, .205], [-.02, .1965], [0, .191]]), y, z, f ? 12 : 30);
+  alu(b); const h = hinten ? .072 : .067; if (f) { b.welle(h, .1, 0, y, z); return; }
+  dreh(b, sp([[-.049, .014], [-.052, h * .62], [-.05, h * .92], [-.043, h], [-.02, h + .002], [-.02, h - .004], [0, h - .004]]), y, z, 20); b.mat('#777b7e', .5, .5).welle(.016, .15, 0, y, z, 8);
+  b.mat('#d4d8db', .28, .75); for (let i = 0; i < 28; i++) { const a = i / 28 * 2 * PI, q = i % 2 ? .036 : -.036, d = (i >> 1) % 2 ? .3 : -.3, c = cos(a + d), s = sin(a + d); b.stab([q, y + s * h * .95, z + c * h * .95], [q * .25, y + sin(a) * .194, z + cos(a) * .194], .0019, .0019, 3); }
+  gummi(b).stab([.004, y + .192, z], [.012, y + .162, z], .0045, .0045, 5);
+}
+
+/** Aufbau, Räder, Lenkung: alles, was Lack-Material trägt */
+function baueLack(lod, zu) {
+  const b = new Bau(lod), f = !lod, W = (x, y) => f ? x : y, auf = lod ? null : 1; b.bone(0);
+  // ---- Heckhaube, innen dunkel, Rollkante unten, Sicke und zwei Rippen je Seite
+  lackiert(b); haut(b, schale(HAUBE, W(26, 9), W(8, 3)), { }); if (f) { b.mat('#33352f', .9); haut(b, schale((u) => { const r = HAUBE(u); return [r[0] - .008, r[1] - .006, r[2] + .004, r[3], r[4] - .006, r[5]]; }, 12, 3), { hin: [0, -1, -.4] }); }
+  if (auf) {
+    const F = flanke(HAUBE), an = (y, z, d) => { const [x, n] = F(y, z); return [x + n.x * d, y + n.y * d, z + n.z * d]; }, rand = Array.from({ length: 15 }, (_, i) => { const r = HAUBE(i / 14); return [r[4], r[2], r[3]]; });
+    b.beide(() => {
+      lackiert(b, '#e8e8e8').rohr(rand, .0055, 34, 5);
+      const O = weg([[.285, .352], [.37, .356], [.46, .366], [.53, .392], [.565, .442], [.573, .50], [.572, .62], [.562, .705], [.527, .775], [.458, .824], [.38, .847], [.316, .857]]), U = weg([[.284, .366], [.284, .395], [.285, .42], [.287, .44], [.296, .474], [.334, .51], [.36, .56], [.364, .625], [.354, .695], [.334, .76], [.317, .812], [.309, .845]]), n = 24;
+      haut(b, [0, .05, .11, .4, .72, 1].map((s, k) => Array.from({ length: n + 1 }, (_, i) => { const p = O(i / n), q = U(i / n); return an(misch(p[0], q[0], s), misch(p[1], q[1], s), k ? k > 1 ? .0065 : .0055 : -.0015); })), { hin: [1, 0, 0] });
+      for (const [y, z0, z1] of [[.468, .435, .79], [.408, .44, .815]]) haut(b, Array.from({ length: 13 }, (_, i) => { const t = i / 12, z = misch(z0, z1, t), h = .0085 * sin(PI * klemm(t * 1.06, 0, 1) ** .55) + .0006, yy = y - (t - .3) * .012; return [-1, -.55, 0, .55, 1].map((q) => an(yy + q * h, z, .0055 + .0085 * (1 - q * q) * min(1, h / .005))); }), { hin: [1, 0, 0] });
+      chrom(b); { const [x, n] = F(.672, .535); topf(b, [x, .672, .535], [n.x, n.y, n.z], [[-.002, .013], [.004, .013], [.005, .009], [.003, .006]], 12); }
+    });
+    lackiert(b, '#4c4c4c'); { const r = HAUBE(.012); b.rohr(Array.from({ length: 13 }, (_, i) => { const p = schnitt(r, (i - 6) / 6); return [p[0] * 1.006, p[1] + .002, p[2] - .004]; }), .0035, 26, 4); } // Fuge zum Tunnel
+  }
+  // ---- Tunnel, Beinschild (vorn und hinten sichtbar), Lampenmaske
+  lackiert(b); haut(b, schale(TUNNEL, W(14, 4), W(8, 3)));
+  { const Y = f ? [.205, .25, .32, .4, .48, .56, .64, .715, .78, .835, .875, .902, .92, .931, .936] : [.205, .4, .62, .8, .9, .936], n = W(13, 4), G = Y.map((y) => { const z = schildZeile(y), q = Array.from({ length: n + 1 }, (_, i) => { const [x, zz] = z((i / n) ** .92); return [x, y, zz]; }); return [...q, ...q.slice(0, -1).reverse().map(([x, a, c]) => [-x, a, c])]; });
+    lackiert(b); haut(b, G, { hin: [0, 0, 1], innen: f ? '#d8d8d8' : '#ffffff', t: .005 }); if (f) lackiert(b, '#f2f2f2').rohr([...Y.map((y) => schildPunkt(y, 0)), [0, .938, -.09], ...Y.map((y) => schildPunkt(y, 0, -1)).reverse()].filter((_, i, a) => i % 2 === 0 || i === a.length - 1), .0052, 60, 5); }
+  { const n = W(18, 5), m = W(7, 2), Rg = Array.from({ length: m + 1 }, (_, i) => { const r = (i / m) ** 1.15, q = Array.from({ length: n + 1 }, (_, j) => maske(j / n, r)); return [...q, ...q.slice(1, -1).reverse().map(([x, y, z]) => [-x, y, z])]; }); lackiert(b); haut(b, Rg, { zu: true });
+    if (f) { b.mat('#3b3c3a', .9); haut(b, Rg.slice(3).map((r) => r.map(([x, y, z]) => [x * .985, y - .004, z + .004])), { zu: true, hin: [0, -.3, 1] }); }
+    // Rahmen und Glas des Scheinwerfers
+    const L = (k, z) => { const q = Array.from({ length: n + 1 }, (_, j) => { const p = lampe(j / n, k); return [p[0], p[1], p[2] + z]; }); return [...q, ...q.slice(1, -1).reverse().map(([x, y, a]) => [-x, y, a])]; };
+    b.mat('#d9d6cb', .22, .35); haut(b, f ? [L(1.02, .008), L(1.045, -.006), L(1.02, -.016), L(.94, -.012), L(.86, .004)] : [L(1.03, .004), L(.88, -.012)], { zu: true, hin: [0, 0, -1] }); b.mat('#b9b9b2', .3, .5); haut(b, [L(.87, .002), L(.5, .004)], { zu: true, hin: [0, 0, -1] });
+    b.mat('#fff4dc', .06, 0, 1); topf(b, [0, .888, -.451], [0, -.03, -1], [[-.004, .076], [.006, .074], [.012, .058], [.016, .036], [.018, .001]], 20, { hin: [0, 0, -1] }); if (f) { chrom(b).add(new THREE.TorusGeometry(.0765, .0042, 6, 28), new THREE.Matrix4().makeTranslation(0, .888, -.4535)); } }
+  if (f) {
+    b.mat(KEDER, .5); b.beide(() => b.rohr([.14, .2, .27, .37, .49, .6, .7, .755].map((t) => { const p = MASKE(t); return [p[0] + .001, p[1], p[2] + .002]; }), .0042, 26, 5)); // Keder
+    chrom(b); b.beide(() => { for (const t of [.29, .74]) { const p = maske(t, .965); topf(b, [p[0] - .002, p[1], p[2] - .003], [.75, .1, -.65], [[0, .0085], [.0035, .0075], [.005, .003]], 8); } });
+    // Hupe unter dem Scheinwerfer
+    { const p = [0, .748, -.428], d = [0, -.16, -1]; topf(b, p, d, [[-.004, .031], [.006, .031], [.009, .027], [.0075, .024]], 18); b.mat('#6e7275', .35, .6); topf(b, p, d, [[.006, .025], [.008, .001]], 14); chrom(b, .2); for (let i = -2; i <= 2; i++) b.kasten(.004, .04 - abs(i) * .006, .004, i * .0088, .7475, -.4365, { rx: .16, f: 0 }); }
+    // Abdeckplatte über dem Lenkkopf, Zündschloss, Tachogehäuse
+    b.mat('#b8bab8', .4, .3); koerper(b, [.94, .946].map((y) => Array.from({ length: 18 }, (_, i) => { const a = i / 18 * 2 * PI; return [cos(a) * .082, y - sin(a) * .008, -.122 + sin(a) * .052]; })));
+    chrom(b); topf(b, ZUEND.p, [0, 1, .1], [[-.004, .027], [.003, .027], [.006, .023], [.007, .001]], 18); dunkel(b).kasten(.011, .018, .034, ZUEND.p[0], ZUEND.p[1] + .013, ZUEND.p[2], { ry: .5, rx: .1, f: .004 });
+    const [tx, ty, tz] = TACHO.p, ta = [0, cos(TACHO.a), sin(TACHO.a)]; dunkel(b); topf(b, [tx, ty, tz], ta, [[-.034, TACHO.r + .002], [-.004, TACHO.r + .003]], 22); chrom(b); topf(b, [tx, ty, tz], ta, [[-.006, TACHO.r + .003], [.002, TACHO.r + .006], [.0055, TACHO.r + .003], [.0045, TACHO.r - .001], [.0005, TACHO.r - .002]], 26);
+    b.bone(K.nadel).mat('#d8261a', .4, 0, 1); { const mx = new THREE.Matrix4().makeTranslation(tx, ty, tz).multiply(new THREE.Matrix4().makeRotationX(TACHO.a)).multiply(new THREE.Matrix4().makeRotationY(NULL)), alt = b.mx; b.mx = mx; b.mat('#d8261a', .4).kasten(.0032, .0014, .042, 0, .0042, -.0125, { f: 0 }); b.kasten(.0055, .0014, .012, 0, .0042, .009, { f: 0 }); dunkel(b); topf(b, [0, .003, 0], [0, 1, 0], [[0, .006], [.0028, .0055], [.0034, .001]], 10); b.mx = alt; } b.bone(0);
+  }
+  // ---- Trittbretter mit Gummi und Alukante, Zierleiste am Tunnel
+  b.beide(() => {
+    const n = W(18, 6), T = (k, y) => Array.from({ length: n }, (_, i) => { const a = i / n * 2 * PI, e = 2 / 5, c = cos(a), s = sin(a); return [.183 + sign(c) * abs(c) ** e * (.069 + k), y + (sign(s) * abs(s) ** e < -.5 ? .0 : 0), .012 + sign(s) * abs(s) ** e * (.178 + k)]; });
+    b.mat('#c9cdd0', .25, .7); koerper(b, f ? [T(-.004, .212), T(.004, .217), T(.004, .229), T(0, .233)] : [T(0, .212), T(0, .233)]); if (f) { gummi(b); koerper(b, [T(-.007, .231), T(-.008, .2365)]); b.mat('#2b2c2f', .85); for (let i = 0; i < 6; i++) b.kasten(.0045, .003, .31, .134 + i * .0195, .2375, .012, { f: 0 }); b.mat('#cfd2d4', .24, .75).kasten(.004, .032, .31, .1165, .303, .02, { f: .0015 }); b.mat('#4a4c4e', .6).kasten(.0045, .008, .2, .1175, .303, .05, { f: 0 }); }
+  });
+  // ---- Sitzbank: Keder, Alukante unten, Riemen, Griffbügel
+  { const S = weg([[.17, .802, .06, .022, 2.4], [.18, .806, .087, .04, 2.6], [.205, .808, .108, .054, 2.9], [.26, .807, .124, .063, 3.1], [.36, .805, .132, .0655, 3.3], [.47, .805, .136, .0645, 3.3], [.58, .81, .138, .0665, 3.3], [.69, .814, .136, .068, 3.3], [.745, .812, .129, .0625, 3.1], [.773, .806, .114, .051, 2.8], [.786, .801, .088, .034, 2.5]], 1), n = W(18, 8);
+    b.mat('#ffffff', .52, 0, 0, 2); koerper(b, Array.from({ length: W(16, 5) + 1 }, (_, i) => { const [z, y, a, h, e] = S(i / W(16, 5)); return oval(z, y, a, h, e, n); }));
+    if (f) {
+      const saum = (dy, k, zz = 0) => [.05, .1, .2, .35, .5, .65, .8, .9, .96].map((u) => { const [z, y, a, h] = S(u); return [a * k, y + h * dy, z + zz]; }), ring = (P) => [...P, ...P.map(([x, y, z]) => [-x, y, z]).reverse()];
+      b.mat('#c8c4ba', .6); b.rohr(ring(saum(.72, .945)), .0034, 64, 4, true); b.mat('#cdd1d4', .22, .75); b.rohr(ring(saum(-.8, .93)), .0062, 64, 5, true);
+      b.mat('#ffffff', .6, 0, 0, 2); { const [, y, a, h, e] = S(.52), z = S(.52)[0]; haut(b, [-.013, -.012, .012, .013].map((d, i) => oval(z + d, y, a + (i % 3 ? .0045 : 0), h + (i % 3 ? .0045 : 0), e, 24)), { zu: true }); }
+      chrom(b).rohr([[.072, .69, .772], [.075, .76, .795], [.072, .80, .815], [.055, .822, .83], [0, .826, .834], [-.055, .822, .83], [-.072, .80, .815], [-.075, .76, .795], [-.072, .69, .772]], .0065, 34, 7);
+      dunkel(b); topf(b, [.0, .5625, .055], [0, 1, .05], [[-.004, .009], [.006, .009], [.007, .014], [.014, .0135], [.0155, .009], [.0155, .001]], 10); // Benzinhahn
+    } else { chrom(b).stab([-.07, .8, .83], [.07, .8, .83], .009); }
+  }
+  // ---- Triebwerk: Block, Zylinder mit Rippen, Krümmer, Auspuff rechts
+  b.mat(GUSS, .5, .45).kasten(.17, .14, .26, 0, .245, .14, { f: .035 }); if (f) {
+    b.mat('#7d8184', .55, .4); b.welle(.066, .2, 0, .25, .175, 18); for (let i = 0; i < 5; i++) b.kasten(.115, .105 - (i === 4 ? .02 : 0), .008, 0, .325 + i * .005, -.03 - i * .02, { rx: .2, f: .003 }); b.kasten(.055, .07, .13, 0, .315, -.06, { rx: .2, f: .01 });
+  }
+  if (f) b.mat('#8d6b4c', .4, .6).rohr([[.03, .30, -.1], [.075, .25, -.135], [.12, .205, -.11], [.148, .19, -.05], [.152, .189, -.01]], .0145, 18, 8);
+  chrom(b, .12); { const p = [.152, .189, -.02], q = [.166, .232, .905], d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], l = hypot(...d); topf(b, p, d, f ? [[0, .0165], [.12, .021], [.27, .0325], [.31, .0345], [l - .03, .0355], [l - .012, .034], [l, .026], [l + .002, .012]] : [[0, .017], [.3, .034], [l, .034], [l, .001]], 16); if (f) { for (const s of [.32, .56, .72]) topf(b, [p[0] + d[0] / l * s, p[1] + d[1] / l * s, p[2] + d[2] / l * s], d, [[-.008, .035], [-.006, .038], [.006, .038], [.008, .035]], 16); b.mat('#111', .9); topf(b, [q[0], q[1], q[2]], d, [[-.02, .0115], [.012, .0115], [.0125, .008], [-.01, .007]], 10); } }
+  // ---- Hinten: Federbeine, Halter, Soziusrasten, Kettenkasten, Rücklicht, Kennzeichenhalter
+  if (f) b.beide((s) => {
+    dunkel(b).stab([.088, .43, .575], [.086, .56, .55], .021, .021, 10); b.mat('#50555a', .4, .5).kasten(.012, .05, .13, .112, .262, .5, { rx: -.12, f: .004 });
+    if (s > 0) chrom(b).kasten(.02, .045, .02, .15, .235, .515, { f: .004 }); alu(b).stab([.118, .262, .52], [.168, .262, .52], .009, .009, 6);
+    gummi(b); topf(b, [.168, .245, .535], [.12, .55, -.3], [[-.004, .009], [0, .0145], [.075, .0145], [.079, .019], [.088, .019], [.091, .012]], 10); for (let i = 0; i < 5; i++) topf(b, [.168 + .0021 * (i + 1) * 1.55, .245 + .0132 * (i + 1) * .86, .535 - .0132 * (i + 1) * .47], [.12, .55, -.3], [[-.002, .0145], [0, .0165], [.002, .0145]], 8);
+  });
+  dunkel(b); if (f) { b.kasten(.05, .06, .03, 0, .515, .9, { f: .008 }); topf(b, [0, .52, .905], [0, 0, 1], [[0, .036], [.004, .046], [.03, .05], [.034, .05]], 22); }
+  b.mat('#e0180f', .16, 0, 2); topf(b, [0, .52, .938], [0, 0, 1], [[0, .049], [.012, .05], [.024, .046], [.033, .036], [.038, .02], [.039, .001]], 22, { hin: [0, 0, 1] }); if (f) { chrom(b).add(new THREE.TorusGeometry(.0495, .0035, 6, 26), new THREE.Matrix4().makeTranslation(0, .52, .9395)); }
+  if (zu.kennzeichen) { dunkel(b).kasten(.112, .138, .006, 0, .388, .926, { rx: -.1, f: .003 }); if (f) b.kasten(.03, .05, .02, 0, .45, .912, { f: .004 }); else b.mat('#f3f1ea', .6).kasten(.1, .125, .004, 0, .388, .932, { rx: -.1 }); }
+  // ---- Hauptständer (Knochen 7, unten = in Ruhe), Kickstarter, Schaltwippe links, Fußbremse rechts
+  b.bone(K.staender).mat('#6d7174', .45, .5); b.beide(() => b.rohr([[.045, .19, .115], [.062, .13, .108], [.085, .05, .078], [.1, .013, .066], [.118, .009, .06]], .0095, 10, 6)); if (f) b.stab([-.06, .13, .108], [.06, .13, .108], .007, .007, 6).stab([-.1, .19, .115], [.1, .19, .115], .009, .009, 6);
+  if (f) {
+    b.bone(K.kickstarter); chrom(b).rohr([[-.112, .3, .19], [-.135, .3, .19], [-.142, .33, .195], [-.143, .375, .225], [-.143, .386, .27], [-.143, .386, .335], [-.15, .386, .347], [-.165, .386, .349]], .0078, 26, 7); topf(b, [-.108, .3, .19], [-1, 0, 0], [[0, .017], [.03, .017], [.034, .012], [.034, .001]], 12); gummi(b); topf(b, [-.158, .386, .349], [-1, 0, 0], [[0, .01], [.002, .0145], [.052, .0145], [.055, .01], [.055, .001]], 10); for (let i = 0; i < 4; i++) topf(b, [-.168 - i * .011, .386, .349], [-1, 0, 0], [[-.0025, .0145], [0, .0165], [.0025, .0145]], 10);
+    b.bone(K.schalthebel); chrom(b).rohr([[-.13, .272, .16], [-.15, .285, .1], [-.155, .315, .03], [-.158, .335, -.01], [-.175, .338, -.018]], .0062, 16, 6).rohr([[-.13, .272, .16], [-.15, .268, .19], [-.165, .272, .215], [-.185, .274, .218]], .0062, 10, 6); gummi(b).stab([-.165, .338, -.018], [-.2, .338, -.018], .0095, .0095, 8).stab([-.175, .274, .218], [-.205, .274, .218], .0095, .0095, 8);
+    b.bone(K.fussbremse); chrom(b).rohr([[.128, .255, .1], [.15, .262, .04], [.158, .29, -.04], [.17, .298, -.075]], .0068, 14, 6).kasten(.045, .008, .03, .182, .3, -.082, { rx: .3, f: .003 }); b.bone(0);
+  }
+  // ---- Hinterradschwinge und Räder
+  b.bone(K.schwingeHinten); if (f) { b.beide(() => { dunkel(b).stab([.066, .25, .25], [.068, R, HB], .0145, .013, 8); chrom(b).stab([.086, .315, .592], [.088, .45, .572], .0125, .0125, 8); dunkel(b).kasten(.02, .05, .035, .082, .29, HB - .015, { f: .005 }); }); b.mat('#6a6f73', .45, .6).welle(.012, .19, 0, R, HB, 8); b.mat('#2f3134', .55).kasten(.022, .062, .34, -.062, .268, .43, { rx: -.03, f: .009 }); b.welle(.062, .02, -.062, R, HB, 16); }
+  rad(b.bone(K.hinterrad), HB, true);
+  // ---- Gepäckträger: zusammengeklappt schräg am Heck, mit Korb waagerecht
+  { const alt = b.mx; b.bone(K.traeger); if (!zu.korb) b.mx = klapp(HOCH); chrom(b);
+    if (f) { b.beide(() => b.rohr([[.062, .728, .8], [.063, .728, .86], [.063, .728, 1.03], [.056, .735, 1.062], [.036, .742, 1.075], [0, .743, 1.078]], .0062, 22, 7)); b.rohr([[-.062, .728, .81], [0, .73, .812], [.062, .728, .81]], .0062, 8, 6).stab([-.062, .728, .93], [.062, .728, .93], .0055, .0055, 6).stab([-.062, .728, 1.02], [.062, .728, 1.02], .0055, .0055, 6); gummi(b); for (const x of [-.03, 0, .03]) b.kasten(.012, .009, .2, x, .733, .915, { f: .003 }); chrom(b).beide(() => b.kasten(.02, .02, .018, .062, .726, .812, { f: .004 })); }
+    else b.beide(() => b.stab([.062, .728, .8], [.062, .728, 1.07], .009)).stab([-.062, .728, 1.07], [.062, .728, 1.07], .009);
+    if (zu.korb) korb(b); b.mx = alt; b.bone(0); }
+  // ---- Lenkung (Knochen 1): Gabel, Kotflügel, Lenker, Verkleidung, Griffe, Blinker, Spiegel
+  b.bone(K.lenkung); lackiert(b); haut(b, schale(FENDER, W(22, 7), W(6, 2)), f ? { innen: INNEN, t: .004 } : {}); if (f) {
+    lackiert(b, '#f4f4f4'); b.beide(() => b.rohr(Array.from({ length: 14 }, (_, i) => { const r = FENDER(i / 13); return [r[4], r[2], r[3]]; }), .0048, 34, 5)); b.rohr(Array.from({ length: 9 }, (_, i) => { const r = FENDER(i / 13); return [0, r[0] + .001, r[1] - .001]; }), .0034, 20, 4); { const r = FENDER(1); b.rohr(Array.from({ length: 9 }, (_, i) => schnitt(r, (i - 4) / 4)), .0048, 14, 5); }
+    chrom(b); b.beide(() => { for (const [y, z, x] of [[.573, -.43, .0955], [.272, -.335, .0915]]) topf(b, [x - .002, y, z], [1, .1, 0], [[0, .011], [.005, .0105], [.0055, .006], [.0105, .0055], [.011, .001]], 8); });
+    dunkel(b).stab([0, .97, -.134], [0, .56, -.348], .021, .021, 12); b.beide(() => { b.rohr([[.02, .6, -.33], [.062, .575, -.36], [.072, .45, -.37], [.072, .262, -.36]], .0145, 12, 7); b.stab([.074, .515, -.468], [.074, .39, -.512], .0185, .0185, 10); chrom(b).stab([.074, .55, -.455], [.074, .505, -.471], .0205, .0205, 10); dunkel(b); });
+    b.bone(K.schwingeVorn); b.beide(() => { dunkel(b).stab([.07, .262, -.36], [.073, R, -HB], .0125, .0115, 8); b.kasten(.016, .035, .04, .074, .288, -.55, { f: .005 }); chrom(b).stab([.074, .3, -.545], [.074, .42, -.501], .011, .011, 8); b.mat('#caced1', .3, .7).welle(.013, .012, .083, R, -HB, 6); }); b.mat('#6a6f73', .45, .6).welle(.009, .175, 0, R, -HB, 8); b.bone(K.lenkung);
+  }
+  // Rohr, Verkleidung in Wagenfarbe, Klemmung
+  if (f) { b.mat('#54585b', .45, .5).stab([0, .94, -.15], [0, 1.02, -.108], .0165, .0165, 12); topf(b, [0, .955, -.142], [0, cos(RAKE), sin(RAKE)], [[0, .023], [.016, .023], [.018, .018]], 12); }
+  chrom(b, .16).rohr([[-.33, 1.072, -.018], [-.262, 1.072, -.052], [-.19, 1.066, -.088], [-.11, 1.05, -.116], [0, 1.042, -.122], [.11, 1.05, -.116], [.19, 1.066, -.088], [.262, 1.072, -.052], [.33, 1.072, -.018]], .0112, 30, 8);
+  { const T = spur([[-1, 1.0605, -.1, .0135, .0135, 2], [-.8, 1.056, -.107, .017, .02, 2.3], [-.55, 1.048, -.115, .0215, .0265, 2.6], [-.28, 1.038, -.121, .0285, .032, 2.8], [0, 1.03, -.123, .0345, .034, 2.9], [.28, 1.038, -.121, .0285, .032, 2.8], [.55, 1.048, -.115, .0215, .0265, 2.6], [.8, 1.056, -.107, .017, .02, 2.3], [1, 1.0605, -.1, .0135, .0135, 2]]), n = W(16, 4), m = W(14, 5); lackiert(b); koerper(b, Array.from({ length: n + 1 }, (_, i) => { const u = i / n * 2 - 1, [y, z, h, t, e] = T(u); return Array.from({ length: m }, (_, j) => { const a = j / m * 2 * PI, k = 2 / e, c = cos(a), s = sin(a); return [u * .158, y + sign(s) * abs(s) ** k * h, z + sign(c) * abs(c) ** k * t]; }); })); }
+  for (const s of [1, -1]) {
+    const G = (t) => [s * misch(.2, .33, t), misch(1.0665, 1.072, min(1, t * 2)), misch(-.083, -.018, t)], g0 = G(.06), g1 = G(.86), d = [g1[0] - g0[0], g1[1] - g0[1], g1[2] - g0[2]], l = hypot(...d);
+    gummi(b); topf(b, g0, d, f ? [[-.002, .012], [0, .024], [.006, .024], [.008, .0168], [.05, .0172], [l, .0165], [l + .001, .012]] : [[0, .019], [l, .018]], 14); if (f) for (let i = 0; i < 6; i++) topf(b, [g0[0] + d[0] * (.16 + i * .14), g0[1] + d[1] * (.16 + i * .14), g0[2] + d[2] * (.16 + i * .14)], d, [[-.003, .0165], [0, .0186], [.003, .0165]], 12);
+    // Blinker am Lenkerende: helles Gehäuse, orange Gläser vorn und hinten
+    const bx = s * .343, by = 1.072, bz = -.012; b.mat(CREME, .35); topf(b, [bx, by, bz], [0, 0, 1], [[-.021, .0285], [-.016, .0315], [0, .033], [.016, .0315], [.021, .0285]], 20); b.mat(ORANGE, .14, 0, s > 0 ? 4 : 3); for (const q of [1, -1]) topf(b, [bx, by, bz], [0, 0, q], [[.018, .029], [.024, .027], [.030, .0185], [.0325, .001]], 18, { hin: [0, 0, q] });
+    // Spiegel: Arm von der Klemmung, runde Schale, Glas schaut zum Fahrer
+    const mz = -.085, mp = [s * .295, 1.248, mz]; if (f) { chrom(b).rohr([[s * .197, 1.075, -.086], [s * .203, 1.12, -.094], [s * .235, 1.19, -.1], [s * .278, 1.236, mz - .012]], .0048, 14, 6).kasten(.022, .026, .026, s * .194, 1.066, -.086, { ry: s * .46, f: .005 }); } else dunkel(b).stab([s * .2, 1.07, -.09], [s * .28, 1.24, mz], .006);
+    { const di = V(-s * .3, .17, 1).normalize(), q = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), di), M = (h, k) => Array.from({ length: W(20, 6) }, (_, i) => { const a = i / W(20, 6) * 2 * PI, p = V(cos(a) * .056 * k, sin(a) * .047 * k, h).applyQuaternion(q); return [mp[0] + p.x, mp[1] + p.y, mp[2] + p.z]; }), dv = [di.x, di.y, di.z]; chrom(b, .14); haut(b, f ? [M(-.02, .2), M(-.0165, .62), M(-.006, .95), M(.002, 1.02), M(.0035, .96)] : [M(-.01, .5), M(.002, 1)], { zu: true, hin: [-dv[0], -dv[1], -dv[2]] }); b.mat('#cfe0ea', .03, .98); haut(b, [M(.002, .965), M(.0028, .5), M(.003, .01)], { zu: true, hin: dv }); }
+    // Hebel und Züge
+    if (f) { b.bone(s > 0 ? K.handbremse : K.kupplung); b.mat('#c5c9cc', .24, .8).rohr([[s * .19, 1.052, -.104], [s * .21, 1.05, -.128], [s * .255, 1.05, -.112], [s * .3, 1.052, -.082], [s * .315, 1.054, -.08]], .0052, 16, 6); b.kugel(.0085, s * .317, 1.054, -.08, 1, 1, 1, 8); b.bone(K.lenkung); gummi(b).rohr([[s * .178, 1.05, -.112], [s * .13, 1.02, -.17], [s * .075, .985, -.172], [s * .038, .95, -.14]], .0033, 14, 5); }
+  }
+  if (f) { b.mat('#b02218', .2, 0, 0).kasten(.026, .02, .022, 0, 1.07, -.118, { f: .006, tx: .8, tz: .8 }); if (zu.windschild) { chrom(b); b.beide(() => b.stab([.075, 1.035, -.15], [.1, 1.2, -.222], .0055, .0055, 6).kasten(.02, .024, .012, .1, 1.2, -.224, { f: .003 })); } }
+  rad(b.bone(K.vorderrad), -HB, false); b.bone(0);
+  // ---- Zubehör am Heck
+  if (zu.fuchsschwanz) fuchs(b); if (zu.fahne) { chrom(b); topf(b, [-.095, .69, .79], [0, 1, .06], [[0, .012], [.02, .011], [.05, .005], [.052, .001]], 10); b.bone(K.rute); b.mat('#d9dcda', .5).stab([-.095, .72, .792], [-.095, 1.5, .84], .0036, .0022, 5); b.mat('#e03a26', .4).kugel(.0085, -.095, 1.503, .84, 1, 1, 1, 8); b.bone(0); }
+  return b.geo();
+}
+const NULL = .75 * PI, klapp = (w) => new THREE.Matrix4().makeTranslation(0, .728, .8).multiply(new THREE.Matrix4().makeRotationX(w)).multiply(new THREE.Matrix4().makeTranslation(0, -.728, -.8));
+
+/** Weidenkorb auf dem Träger */
+function korb(b) {
+  const f = !b.lod, n = f ? 28 : 8, z = .945, P = (k, y, d = 0, w = 0) => Array.from({ length: n }, (_, i) => { const a = i / n * 2 * PI, e = 2 / 4, c = cos(a), s = sin(a), r = 1 + (w ? (i % 2 ? w : -w) : 0); return [sign(c) * abs(c) ** e * (.125 + .035 * k + d) * r, y, z + sign(s) * abs(s) ** e * (.105 + .03 * k + d) * r]; });
+  b.mat('#b58a50', .92); const Y = f ? [0, .16, .32, .48, .64, .8, 1] : [0, 1]; koerper(b, Y.map((k, i) => P(k, .742 + k * .17, 0, f ? (i % 2 ? .012 : -.012) : 0)), { offen: true }); b.mat('#7d5a32', .95); haut(b, Y.map((k) => P(k, .744 + k * .168, -.006)), { zu: true, hin: [0, 1, 0] }); koerper(b, [P(-.1, .74), P(-.1, .746)]);
+  if (f) { b.mat('#9b7340', .9); for (const k of [.02, .5, 1.02]) b.rohr(P(k, .742 + min(1, k) * .17, .003).filter((_, i) => i % 2 === 0), k > 1 ? .0085 : .006, 48, 5, true); b.beide(() => b.rohr([[.158, .905, .985], [.162, .945, .965], [.162, .952, .945], [.162, .945, .925], [.158, .905, .905]], .006, 12, 5)); }
+}
+/** Fuchsschwanz an einer kurzen Federrute, drei Knochen */
+const FUCHS = { p: [.108, 1.04, .925], l: .12 };
+function fuchs(b) {
+  const [x, y, z] = FUCHS.p, f = !b.lod; chrom(b); topf(b, [.092, .69, .79], [0, 1, .06], [[0, .012], [.02, .011], [.05, .005], [.052, .001]], 10); b.bone(K.peitsche); b.mat('#4a4d50', .4, .5).rohr([[.092, .72, .792], [.094, .88, .81], [.1, 1.01, .86], [x, y + .012, z - .012], [x, y, z]], .0034, 16, 5);
+  const L = FUCHS.l * 3 + .02, S = [[0, .007], [.05, .017], [.12, .029], [.22, .040], [.36, .049], [.5, .052], [.64, .050], [.76, .043], [.86, .031], [.94, .017], [1, .003]], n = f ? 10 : 4;
+  b.gew = (px, py) => { const t = klemm((y - py) / FUCHS.l, 0, 2.999), i = t | 0, r = t - i; return i < 2 && r > .5 ? [K.fuchs1 + i, K.fuchs1 + i + 1, (r - .5)] : i > 0 && r < .5 ? [K.fuchs1 + i, K.fuchs1 + i - 1, .5 - r] : [K.fuchs1 + i, K.fuchs1 + i, 0]; };
+  const Zs = f ? S : S.filter((_, i) => i % 3 === 0 || i === 10), G = Zs.map(([t, r], i) => Array.from({ length: n }, (_, j) => { const a = (j + (i % 2) * .5) / n * 2 * PI, q = r * (f ? (j % 2 ? 1.16 : .84) : 1); return [x + cos(a) * q, y - t * L - (f && j % 2 ? .012 * sin(PI * t) : 0), z + sin(a) * q]; }));
+  const teil = (a, e, c) => { b.mat(c, .95); haut(b, G.slice(a, e), { zu: true }); }; if (f) { teil(0, 8, '#b4561e'); teil(7, 9, '#d08a4a'); teil(8, 11, '#f0e6d4'); } else teil(0, G.length, '#b4561e'); b.gew = null; b.bone(0);
+}
+
+// ---------------------------------------------------------------- Schilder: Tacho, Kennzeichen, Schriftzug, Fahne (ein Zeichenaufruf, eine Leinwand)
+const BLATT = { w: 1024, h: 512, tacho: [0, 0, 400, 400], schild: [404, 4, 292, 362], schrift: [404, 372, 420, 104], fahne: [702, 4, 318, 206], vogel: [702, 214, 150, 150], karo: [858, 214, 64, 64] };
+let TEX = null, ZKM = '';
+function schwalbeZeichnen(g, x, y, s) { // eigenes Abzeichen: fliegende Schwalbe
+  g.save(); g.translate(x, y); g.scale(s, s); g.beginPath(); g.moveTo(-46, -20); g.bezierCurveTo(-20, -26, -2, -18, 8, -4); g.bezierCurveTo(14, -20, 28, -38, 50, -44); g.bezierCurveTo(38, -28, 32, -10, 26, 6); g.bezierCurveTo(32, 8, 38, 10, 46, 10); g.bezierCurveTo(36, 18, 24, 20, 14, 18); g.bezierCurveTo(4, 26, -14, 34, -44, 40); g.bezierCurveTo(-30, 30, -22, 24, -16, 16); g.bezierCurveTo(-26, 18, -38, 18, -52, 12); g.bezierCurveTo(-32, 10, -14, 6, -4, 2); g.bezierCurveTo(-14, -10, -28, -18, -46, -20); g.fill(); g.restore();
+}
+function blatt() {
+  if (TEX) return TEX; const c = document.createElement('canvas'); c.width = BLATT.w; c.height = BLATT.h; const g = c.getContext('2d'); let [x, y, w, h] = BLATT.tacho;
+  // Zifferblatt 0 bis 120, Zeiger dreht über 270 Grad
+  const m = w / 2; g.fillStyle = '#efe8d3'; g.beginPath(); g.arc(m, m, m - 1, 0, 7); g.fill(); g.lineWidth = 5; g.strokeStyle = '#2a2a28'; g.beginPath(); g.arc(m, m, m - 14, .75 * PI, 2.25 * PI); g.stroke(); g.strokeStyle = '#c8372a'; g.lineWidth = 10; g.beginPath(); g.arc(m, m, m - 24, (.75 + 1.5 * 80 / 120) * PI, 2.25 * PI); g.stroke(); g.fillStyle = '#1e1e1c'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 48px "Helvetica Neue", Arial, sans-serif';
+  for (let k = 0; k <= 120; k += 5) { const a = (.75 + 1.5 * k / 120) * PI, gr = k % 20 === 0, l = gr ? 36 : k % 10 === 0 ? 26 : 14; g.lineWidth = gr ? 8 : 5; g.strokeStyle = '#1e1e1c'; g.beginPath(); g.moveTo(m + cos(a) * (m - 14), m + sin(a) * (m - 14)); g.lineTo(m + cos(a) * (m - 14 - l), m + sin(a) * (m - 14 - l)); g.stroke(); if (gr) g.fillText(k, m + cos(a) * (m - 82), m + sin(a) * (m - 78)); }
+  g.font = '600 26px "Helvetica Neue", Arial, sans-serif'; g.fillText('km/h', m, m - 52); schwalbeZeichnen(g, m, m + 150, .62);
+  // Versicherungskennzeichen: schwarz auf weiß
+  [x, y, w, h] = BLATT.schild; g.fillStyle = '#f4f2ea'; g.fillRect(x, y, w, h); g.strokeStyle = '#17181a'; g.lineWidth = 9; g.beginPath(); g.roundRect(x + 10, y + 10, w - 20, h - 20, 22); g.stroke(); g.fillStyle = '#17181a'; const schrift = (t, yy, px, br) => { g.save(); g.font = `700 ${px}px "DIN Alternate", "Arial Narrow", "Helvetica Neue", Arial, sans-serif`; const b0 = g.measureText(t).width; g.translate(x + w / 2, yy); g.scale(min(1.15, br / b0), 1); g.fillText(t, 0, 0); g.restore(); }; schrift('517', y + 112, 150, 210); schrift('WB', y + 240, 150, 180); schrift('Lutherstadt Wittenberg', y + 326, 24, 214);
+  // Schriftzug
+  [x, y, w, h] = BLATT.schrift; g.save(); g.translate(x + w / 2, y + h / 2 + 2); g.transform(1, 0, -.12, 1, 0, 0); g.font = 'italic 700 82px "Snell Roundhand", "Brush Script MT", "Segoe Script", Georgia, serif'; g.lineJoin = 'round'; const br = g.measureText('Schwalbe').width; g.scale(min(1.25, (w - 40) / br), 1); g.strokeStyle = '#8b8f92'; g.lineWidth = 9; g.strokeText('Schwalbe', 0, 0); g.fillStyle = '#f7f8f8'; g.lineWidth = 3; g.strokeStyle = '#f7f8f8'; g.strokeText('Schwalbe', 0, 0); g.fillText('Schwalbe', 0, 0); g.restore();
+  // Wimpel: rot-weiß mit Schwalbe
+  [x, y, w, h] = BLATT.fahne; g.save(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y + h / 2); g.lineTo(x, y + h); g.closePath(); g.clip(); g.fillStyle = '#c62f25'; g.fillRect(x, y, w, h); g.fillStyle = '#f5efe0'; g.beginPath(); g.moveTo(x, y + h * .2); g.lineTo(x + w, y + h * .47); g.lineTo(x + w, y + h * .53); g.lineTo(x, y + h * .8); g.closePath(); g.fill(); g.fillStyle = '#20304a'; schwalbeZeichnen(g, x + 84, y + h / 2, 1.05); g.restore();
+  // Abzeichen: Schwalbe auf Chromscheibe
+  [x, y, w, h] = BLATT.vogel; g.fillStyle = '#d9dcde'; g.beginPath(); g.arc(x + w / 2, y + h / 2, w / 2 - 2, 0, 7); g.fill(); g.fillStyle = '#1f3350'; g.beginPath(); g.arc(x + w / 2, y + h / 2, w / 2 - 12, 0, 7); g.fill(); g.fillStyle = '#f2efe6'; schwalbeZeichnen(g, x + w / 2, y + h / 2, 1.02);
+  TEX = new THREE.CanvasTexture(c); TEX.colorSpace = THREE.SRGBColorSpace; TEX.anisotropy = 8; TEX.userData.g = g; zaehler(0); return TEX;
+}
+/** Kilometerzähler im Zifferblatt */
+function zaehler(km) { const t = Math.floor(max(0, km) * 10), s = String(t % 1e6).padStart(6, '0'); if (s === ZKM || !TEX) return; ZKM = s; const g = TEX.userData.g, m = 200, b = 24, x0 = m - 3 * b, y0 = m + 62; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 30px "Helvetica Neue", Arial, sans-serif'; for (let i = 0; i < 6; i++) { g.fillStyle = i === 5 ? '#c8372a' : '#1d1e20'; g.fillRect(x0 + i * b, y0, b - 2, 36); g.fillStyle = '#f4f0e4'; g.fillText(s[i], x0 + i * b + b / 2 - 1, y0 + 19); } TEX.needsUpdate = true; }
+
+/** Schilder als eigene kleine Haut mit denselben Knochen; aL = leuchtet nachts mit */
+function baueSchilder(zu) {
+  const P = [], N = [], T = [], S = [], G = [], L = [], I = [], uv = (k, a, b) => { const [x, y, w, h] = BLATT[k]; return [(x + a * w) / BLATT.w, 1 - (y + b * h) / BLATT.h]; };
+  const gitter = (k, n, m, f, gew, licht = 0) => { const o = P.length / 3, g = new THREE.BufferGeometry(), v = [], ix = []; for (let i = 0; i <= m; i++) for (let j = 0; j <= n; j++) { const p = f(j / n, i / m); v.push(...p); P.push(...p); T.push(...uv(k, j / n, i / m)); const [a, b, w] = typeof gew === 'number' ? [gew, 0, 0] : gew(j / n); S.push(a, b, 0, 0); G.push(1 - w, w, 0, 0); L.push(licht); } for (let i = 0; i < m; i++) for (let j = 0; j < n; j++) { const a = i * (n + 1) + j; ix.push(a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2); } g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix); g.computeVertexNormals(); N.push(...g.attributes.normal.array); I.push(...ix.map((q) => q + o)); };
+  { const [x, y, z] = TACHO.p, c = cos(TACHO.a), s = sin(TACHO.a), q = TACHO.r - .001; gitter('tacho', 1, 1, (a, b) => { const u = (a * 2 - 1) * q, w = (b * 2 - 1) * q, h = .0012; return [x + u, y + h * c - w * s, z + h * s + w * c]; }, 0, 1); }
+  if (zu.kennzeichen) gitter('schild', 1, 1, (a, b) => { const u = (a - .5) * .105, w = (.5 - b) * .13, t = .1; return [u, .388 + w * cos(t) + .0036 * sin(t), .926 + .0036 * cos(t) - w * sin(t)]; }, 0, .55);
+  // Schriftzug auf dem linken Beinschild vorn, leicht steigend
+  gitter('schrift', 6, 1, (a, b) => { const x = -(.158 + a * .088), y = .735 + (b - .5) * -.024 + a * .012, Z = schildZeile(y); let t = 0; for (let i = 0; i <= 40; i++) if (Z(i / 40)[0] >= -x) t = i / 40; return [x, y, Z(t)[1] - .0085]; }, 0);
+  gitter('vogel', 1, 1, (a, b) => [(.5 - a) * .038, 1.03 + (.5 - b) * .038, -.1585], K.lenkung);
+  if (zu.fahne) gitter('fahne', 6, 2, (a, b) => [-.095, 1.488 + (.5 - b) * .15 - .075, .842 + a * .235], (a) => a < .45 ? [K.fahne1, K.fahne2, klemm((a - .2) / .5, 0, 1)] : [K.fahne2, K.fahne1, klemm((.7 - a) / .5, 0, 1)]);
+  const g = new THREE.BufferGeometry(), A = (a, n) => new THREE.Float32BufferAttribute(a, n); g.setAttribute('position', A(P, 3)); g.setAttribute('normal', A(N, 3)); g.setAttribute('uv', A(T, 2)); g.setAttribute('aL', A(L, 1)); g.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(S, 4)); g.setAttribute('skinWeight', A(G, 4)); g.setIndex(I); g.computeBoundingSphere(); g.boundingSphere.radius *= 1.2; return g;
+}
+/** Windschild: gewölbtes Klarglas am Lenker */
+function baueGlas() {
+  const n = 14, m = 8, v = [], ix = [], si = [], sw = []; for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const t = j / m, u = i / n * 2 - 1, w = t < .3 ? misch(.13, .205, sin(t / .3 * PI / 2)) : .205 * Math.sqrt(max(.0, 1 - ((t - .3) / .72) ** 3.2)) + .004; v.push(u * w, 1.03 + t * .4, -.232 + t * .115 + .075 * (u * w / .205) ** 2); si.push(K.lenkung, 0, 0, 0); sw.push(1, 0, 0, 0); }
+  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i; ix.push(a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4)); g.setIndex(ix); g.computeVertexNormals(); g.computeBoundingSphere(); return g;
+}
+
+// ---------------------------------------------------------------- Material
+const SPIEGEL = `float zeile = .055 + .03 * sin(atan(rW.x, rW.z) * 9.) * sin(atan(rW.x, rW.z) * 23. + 1.3); vec3 env = rW.y > 0. ? mix(uHor * 1.12, uSky, smoothstep(0., .62, rW.y)) : mix(uHor * .42, uGnd * .8, min(1., -rW.y * 3.)); env = mix(env, uGnd * .34, smoothstep(-.03, .0, rW.y) * (1. - smoothstep(zeile, zeile + .035, rW.y))); env *= uEnv;`;
+/** Lack aus bikes.js, dazu matte Farben und ein Horizont, der sich im Chrom spiegelt */
+function schwalbenlack(f) {
+  const m = lack(f.lack, f.sitz), alt = m.onBeforeCompile; m.userData.u.uMatt = { value: f.matt ? .58 : 0 };
+  m.onBeforeCompile = function (sh, r) { alt.call(this, sh, r); sh.fragmentShader = sh.fragmentShader.replace('uniform float uEnv;', 'uniform float uEnv, uMatt;').replace('float roughnessFactor = vM.x;', 'float rauh = abs(vM.w - 1.) < .5 ? max(vM.x, uMatt) : vM.x; float roughnessFactor = rauh;').replace('smoothstep(.62, .2, vM.x)', 'smoothstep(.62, .2, rauh)').replace(/vec3 env = \(rW\.y > 0\.[^;]*;/, SPIEGEL); };
+  m.customProgramCacheKey = () => 'schwalbe1'; return m;
+}
+function schildmaterial(licht) {
+  const m = new THREE.MeshStandardMaterial({ map: blatt(), alphaTest: .45, roughness: .55, side: THREE.DoubleSide }); m.userData.u = { uLicht: { value: licht } };
+  m.onBeforeCompile = function (sh) { Object.assign(sh.uniforms, this.userData.u); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aL; varying float vL;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvL = aL;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vL; uniform vec4 uLicht;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .86, .6) * vL * uLicht.x * .3;'); };
+  m.customProgramCacheKey = () => 'schwalbe-schild'; return m;
+}
+let GLASMAT = null; const glasmat = () => GLASMAT ??= new THREE.MeshStandardMaterial({ color: '#cfe0e4', roughness: .06, metalness: 0, transparent: true, opacity: .2, side: THREE.DoubleSide, depthWrite: false });
+
+// ---------------------------------------------------------------- Zwischenspeicher: gleiche Ausstattung = gleiche Geometrie
+const GEO = new Map(), ZUB = ['korb', 'windschild', 'fuchsschwanz', 'fahne', 'kennzeichen'], hol = (art, zu, fn) => { const k = art + ZUB.map((z) => zu[z] ? 1 : 0).join(''); if (!GEO.has(k)) GEO.set(k, fn()); return GEO.get(k); };
+/** nur die Geometrie (Lack), z. B. für Vorschaubilder; passt zu lack() aus bikes.js */
+export const schwalbeGeo = (lod = 0, zubehoer = {}) => { const z = { kennzeichen: true, ...zubehoer }; return hol(lod ? 'fern' : 'nah', z, () => baueLack(lod ? 1 : 0, z)); };
+
+// ---------------------------------------------------------------- Das Modell
+const A = V(0, 0, 0), B = V(0, 0, 0), C = V(0, 0, 0), D = V(0, 0, 0), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), UNTEN = V(0, -1, 0), MI = new THREE.Matrix4();
+export class SchwalbeModell {
+  constructor(lod, farbe, o) {
+    this.lod = lod; const f = this.farbe = farbeVon(farbe); this.zubehoer = { korb: false, windschild: false, fuchsschwanz: false, fahne: false, kennzeichen: true, ...o.zubehoer }; this.object3d = new THREE.Group(); this.object3d.name = 'schwalbe'; this.material = this.lack = schwalbenlack(f); this.licht = this.lack.userData.u.uLicht.value; this.t = Math.random() * 100; this.auf = 0; this.fern = new THREE.Mesh(schwalbeGeo(1, this.zubehoer), this.lack); this.object3d.add(this.fern);
+    if (lod) return; this._knochen(); const nah = schwalbeGeo(0, this.zubehoer), sch = hol('schild', this.zubehoer, () => baueSchilder(this.zubehoer)); this.schildMat = schildmaterial(this.licht);
+    const m = this.haut = new THREE.SkinnedMesh(nah, this.lack); m.add(this.knochen[0]); m.updateMatrixWorld(true); const sk = this.skelett = new THREE.Skeleton(this.knochen); m.bind(sk); m.castShadow = m.receiveShadow = true; m.boundingSphere = nah.boundingSphere.clone();
+    const s = this.schilder = new THREE.SkinnedMesh(sch, this.schildMat); s.bind(sk, new THREE.Matrix4()); s.boundingSphere = m.boundingSphere; m.add(s); this.still = new THREE.Mesh(nah, this.lack); this.still.castShadow = this.still.receiveShadow = true; this.still.add(this.stillSchilder = new THREE.Mesh(sch, this.schildMat)); this.object3d.add(m, this.still); this._glas(); this._haken(); this.stufe(0); this.staender(0); this.tacho(0);
+  }
+  _knochen() {
+    const Bn = [], neu = (i, par, x, y, z, rx = 0) => { const b = new THREE.Bone(); b.name = NAMEN[i]; b.rotation.order = 'XYZ'; if (par) { par.updateWorldMatrix(true, false); par.add(b); par.worldToLocal(b.position.set(x, y, z)); b.rotation.x = rx - (par.wx ?? 0); } b.wx = rx; b.r0 = b.rotation.x; b.p0 = b.position.clone(); Bn[i] = b; return b; }, w = neu(0, null, 0, 0, 0), l = neu(K.lenkung, w, ...KOPF, RAKE);
+    neu(K.vorderrad, l, 0, R, -HB); neu(K.hinterrad, w, 0, R, HB); neu(K.nadel, w, ...TACHO.p, TACHO.a).rotation.y = NULL; neu(K.kickstarter, w, -.12, .3, .19); neu(K.schalthebel, w, -.13, .272, .16); neu(K.staender, w, ...MASSE.fuss); neu(K.schwingeVorn, l, 0, .262, -.36); neu(K.schwingeHinten, w, 0, .25, .25); neu(K.traeger, w, 0, .728, .8);
+    const p = neu(K.peitsche, w, .092, .72, .792), f1 = neu(K.fuchs1, p, ...FUCHS.p), f2 = neu(K.fuchs2, f1, FUCHS.p[0], FUCHS.p[1] - FUCHS.l, FUCHS.p[2]); neu(K.fuchs3, f2, FUCHS.p[0], FUCHS.p[1] - FUCHS.l * 2, FUCHS.p[2]); const r = neu(K.rute, w, -.095, .72, .792), a = neu(K.fahne1, r, -.095, 1.488, .842); neu(K.fahne2, a, -.095, 1.413, .94);
+    neu(K.handbremse, l, .19, 1.052, -.104); neu(K.kupplung, l, -.19, 1.052, -.104); neu(K.fussbremse, w, .128, .255, .1); this.knochen = Bn; this.teile = Object.fromEntries(NAMEN.map((n, i) => [n, Bn[i]]));
+  }
+  _glas() { if (this.zubehoer.windschild && !this.glas) { const g = hol('glas', {}, baueGlas), m = this.glas = new THREE.SkinnedMesh(g, glasmat()); m.bind(this.skelett, new THREE.Matrix4()); m.boundingSphere = this.haut.boundingSphere; m.renderOrder = 3; this.haut.add(m); this.still.add(this.stillGlas = new THREE.Mesh(g, glasmat())); } else if (!this.zubehoer.windschild && this.glas) { this.glas.removeFromParent(); this.stillGlas.removeFromParent(); this.glas = this.stillGlas = null; } }
+  _haken() { this.haken = {}; const T = this.teile, h = (n, par, p) => { const o = this.haken[n] ??= new THREE.Object3D(); o.name = 'haken:' + n; this.object3d.updateWorldMatrix(true, true); par.add(o); o.position.copy(par.worldToLocal(this.object3d.localToWorld(A.set(...p)))); }; h('traeger', T.traeger, this.zubehoer.korb ? MASSE.traeger : MASSE.traegerZu); h('korb', T.traeger, MASSE.korb); h('lenker', T.lenkung, [0, 1.05, -.12]); h('fahrer', T.wurzel, [0, MASSE.sitz, MASSE.sz]); h('sozius', T.wurzel, MASSE.sozius); h('auspuff', T.wurzel, MASSE.auspuff); }
+  /** an ein Zweirad aus bikes.js hängen: dessen stufen(), bild() und Licht laufen dann über dieses Modell */
+  anbauen(v) { v.lack?.dispose?.(); v.mo = this; v.haut = this.haut; v.still_ = this.still; v.fern = this.fern; v.bn = this.knochen; v.lack = this.lack; v.licht = this.licht; v.object3d.add(this.object3d); v.lampe = MASSE.lampe; v.stufe = -1; this.haut.visible = this.still.visible = this.fern.visible = false; return this; }
+  stufe(n) { this.fern.visible = n === 2 || !!this.lod && n < 3; if (this.lod) return this; this.haut.visible = n === 0; this.still.visible = n === 1; return this; }
+
+  // --- Farbe und Zubehör
+  setColor(a, b) { const f = this.farbe = farbeVon(b ? [a, b] : a), u = this.lack.userData.u; u.uLack.value.set(f.lack); u.uLack2.value.set(f.sitz); u.uMatt.value = f.matt ? .58 : 0; return this; }
+  setZubehoer(name, an = true) { const z = this.zubehoer; if (!!z[name] === !!an) return this; z[name] = !!an; this.fern.geometry = schwalbeGeo(1, z); if (this.lod) return this; const s = hol('schild', z, () => baueSchilder(z)); this.haut.geometry = this.still.geometry = schwalbeGeo(0, z); this.schilder.geometry = this.stillSchilder.geometry = s; this._glas(); this.traegerAuf(z.korb ? 0 : this.auf); this._haken(); this.kette = null; return this; }
+
+  // --- Bewegliches
+  lenke(w) { const b = this.teile.lenkung; b.rotation.set(b.r0, 0, 0); b.rotateY(w); return this; }
+  rollen(vorn, hinten) { const { vorderrad: a, hinterrad: b } = this.teile; a.rotation.x = a.r0 + vorn; b.rotation.x = hinten; return this; }
+  federn(vorn, hinten) { const { vorderrad: a, hinterrad: b, schwingeVorn: c, schwingeHinten: d } = this.teile; a.position.y = a.p0.y + vorn * cos(RAKE); a.position.z = a.p0.z - vorn * sin(RAKE); c.rotation.x = c.r0 + Math.asin(klemm(vorn / .255, -.7, .7)); b.position.y = b.p0.y + hinten; d.rotation.x = -Math.asin(klemm(hinten / .365, -.7, .7)); return this; }
+  tacho(kmh) { this.teile.nadel.rotation.y = NULL - klemm(kmh, 0, 128) / 120 * 1.5 * PI; return this; }
+  setKm(km) { zaehler(km); return this; }
+  /** Kickstarter: 0 oben, 1 durchgetreten */
+  kick(k) { this.teile.kickstarter.rotation.x = k * 1.25; return this; }
+  staender(k) { this.teile.staender.rotation.x = -1.5 * glatt(0, 1, k); return this; }
+  schalten(k) { this.teile.schalthebel.rotation.x = k * .22; return this; }
+  hebel(bremse, kupplung) { this.teile.handbremse.rotation.y = -bremse * .2; this.teile.kupplung.rotation.y = kupplung * .2; return this; }
+  fussbremse(k) { this.teile.fussbremse.rotation.x = k * .16; return this; }
+  /** Gepäckträger hochklappen (Schwan, Paket); mit Korb ist er immer oben */
+  traegerAuf(k) { this.auf = k; this.teile.traeger.rotation.x = this.zubehoer.korb ? 0 : -HOCH * k; return this; }
+  lichter({ vorn, hinten, links, rechts }) { const L = this.licht; if (vorn != null) L.x = vorn; if (hinten != null) L.y = hinten; if (links != null) L.z = links; if (rechts != null) L.w = rechts; return this; }
+
+  /** ein Bild für das Fahrzeug v mit den geglätteten Werten r (Schwalbe aus schwalbe.js) */
+  bild(v, r, dt, zit = 0) {
+    if (v.stufe !== 0) return; const T = this.teile, kopf = v.surface === 'cobble' && v.wheelsOnGround ? klemm(abs(v.speed) / 8, 0, 1) * .003 : 0, e = (n, z, t) => this[n] = (this[n] ?? 0) + (z - (this[n] ?? 0)) * (1 - Math.exp(-dt / t)); this.t += dt;
+    this.lenke((r.len ?? 0) + zit * 2.5); this.rollen(r.rF ?? 0, r.rR ?? 0); this.federn((r.cF ?? 0) + kopf * sin(this.t * 121), (r.cR ?? 0) + kopf * sin(this.t * 113 + 2)); T.wurzel.position.y = zit; T.wurzel.rotation.z = zit * .8;
+    this.staender(v.schl ?? (v.driver ? 1 : 0)); const k = v.kickT >= 0 ? v.kickT / .6 : -1; this.kick(k < 0 ? e('_ki', 0, .06) : this._ki = k < .3 ? 0 : k < .7 ? glatt(.3, .7, k) : 1 - glatt(.72, 1, k)); this.schalten(v.gangT > 0 ? sin(min(1, v.gangT / .22) * PI) : 0); this.hebel(e('_br', v.bremst && abs(v.speed) > .3 ? 1 : 0, .05), e('_ku', v.schalt > .03 ? 1 : 0, .035)); this.fussbremse(e('_fb', v.controls?.handbrake || v.bremst && abs(v.speed) > .3 ? 1 : 0, .05));
+    this.tacho(e('_ta', abs(v.speed) * 3.6, .12) + (abs(v.speed) > .5 ? sin(this.t * 31) * .5 : 0)); if (v.driver === 'player') this.setKm(v.km ?? 0); this.schwingen(dt, v.ctx?.sky?.wind);
+  }
+  /** Fuchsschwanz und Fahne: hängen, wehen, schlagen aus. wind {x, z} in m/s */
+  schwingen(dt, wind) {
+    const z = this.zubehoer; if (!(dt > 0) || !z.fuchsschwanz && !z.fahne) return this; const T = this.teile, o = this.object3d, wx = wind?.x ?? 0, wz = wind?.z ?? 0; o.updateWorldMatrix(true, false); A.set(0, 1, .9).applyMatrix4(o.matrixWorld); const vor = this._vor ??= { p: A.clone(), v: V(0, 0, 0), q: 0, qv: 0, s: 0, sv: 0 }; C.subVectors(A, vor.p).divideScalar(dt); if (C.lengthSq() > 3600) { C.set(0, 0, 0); this.kette = null; } vor.p.copy(A); D.subVectors(C, vor.v).divideScalar(dt).clampLength(0, 40); vor.v.lerp(C, min(1, dt * 14)); this.tw = (this.tw ?? 0) + dt;
+    MI.copy(o.matrixWorld).invert(); B.set(wx - vor.v.x, -vor.v.y, wz - vor.v.z).transformDirection(MI).multiplyScalar(hypot(wx - vor.v.x, vor.v.y, wz - vor.v.z)); const wehen = B.length(), t = this.tw; D.transformDirection(MI).multiplyScalar(min(30, D.length())); // B: Fahrtwind im Modellraum
+    { const h = min(dt, .05), ziel = klemm(B.z * .011, -.2, .26), zs = klemm(-B.x * .012, -.2, .2); for (let i = 0; i < 3; i++) { vor.qv += ((ziel - vor.q) * 260 - vor.qv * 5 + D.y * .5) * h / 3; vor.q = klemm(vor.q + vor.qv * h / 3, -.4, .5); vor.sv += ((zs - vor.s) * 260 - vor.sv * 5) * h / 3; vor.s = klemm(vor.s + vor.sv * h / 3, -.4, .4); } T.rute.rotation.set(vor.q, 0, vor.s + sin(t * 23) * min(.012, wehen * .001)); T.peitsche.rotation.set(vor.q * .7, 0, vor.s * .7); }
+    if (z.fahne) { const l = klemm(wehen / 7, 0, 1), a = Math.atan2(B.x, max(.001, B.z)), g = klemm(wehen * .035, 0, .4), w = 9 + min(16, wehen * 1.1); this._fw = (this._fw ?? 0) + Math.atan2(sin(a - (this._fw ?? 0)), cos(a - (this._fw ?? 0))) * min(1, dt * 7); this._ph = (this._ph ?? 0) + dt * w; T.fahne1.rotation.set(1.42 * (1 - glatt(0, 1, l)) + sin(this._ph * .6) * .05, l * this._fw + sin(this._ph) * g * .55, 0, 'YXZ'); T.fahne2.rotation.set(0, sin(this._ph - 1.5) * g * 1.5 + (1 - l) * .25, 0); }
+    if (z.fuchsschwanz) this._fuchs(dt, wx, wz); return this;
+  }
+  _fuchs(dt, wx, wz) {
+    const T = this.teile, L = FUCHS.l, o = this.object3d; T.peitsche.updateWorldMatrix(true, false); T.fuchs1.getWorldPosition(A); let k = this.kette; if (!k || k[0].distanceTo(A) > 3) k = this.kette = [0, 1, 2, 3].map((i) => A.clone().add(V(0, -L * i, 0))), this.ketteV = [0, 1, 2, 3].map(() => V(0, 0, 0));
+    const n = min(4, Math.ceil(dt / .012)), h = min(dt, .06) / n, U = this.ketteV, a0 = this._ka ??= A.clone(); if (a0.distanceTo(A) > 3) a0.copy(A); for (let s = 1; s <= n; s++) { k[0].lerpVectors(a0, A, s / n); for (let i = 1; i < 4; i++) { const p = k[i], u = U[i]; B.set(wx - u.x, -u.y, wz - u.z); const w = B.length(); u.addScaledVector(B, min(.6, h * (1.1 + .13 * w))); u.y -= 9.81 * h; const b = min(1, w / 9) * 16 * h; u.x += sin(this.tw * 13 + i * 1.9) * b; u.z += cos(this.tw * 11.3 + i * 1.7) * b; u.y += sin(this.tw * 17 + i * 2.3) * b * .7; C.copy(p); p.addScaledVector(u, h); for (let q = 0; q < 2; q++) { D.subVectors(p, k[i - 1]); const l = D.length() || 1; p.addScaledVector(D, (L - l) / l); } u.subVectors(p, C).divideScalar(h).clampLength(0, 60); } } a0.copy(A);
+    o.getWorldQuaternion(Q2).invert(); let par = null; T.peitsche.getWorldQuaternion(Q); Q.premultiply(Q2); for (let i = 0; i < 3; i++) { const b = T['fuchs' + (i + 1)]; D.subVectors(k[i + 1], k[i]).applyQuaternion(Q2).normalize(); const q = this['_q' + i] ??= new THREE.Quaternion(); q.setFromUnitVectors(UNTEN, D); b.quaternion.copy(par ?? Q).invert().multiply(q); par = q; }
+  }
+  /** Kennzahlen für Proben */
+  get zahlen() { const n = (g) => g ? g.index.count / 3 : 0; return { nah: n(this.haut?.geometry), schilder: n(this.schilder?.geometry), glas: n(this.glas?.geometry), fern: n(this.fern.geometry), aufrufe: 2 + (this.glas ? 1 : 0) }; }
+  dispose() { this.object3d.removeFromParent(); this.lack.dispose(); this.schildMat?.dispose(); this.skelett?.dispose(); }
+}
+/** @param {0|1} lod @param {string|string[]} farbe id, Name, Hex oder [Lack, Sitzbank] @param {{zubehoer?: object}} o */
+export function baueSchwalbe(lod = 0, farbe = 'olivgruen', o = {}) { return new SchwalbeModell(lod, farbe, o); }
+export default baueSchwalbe;

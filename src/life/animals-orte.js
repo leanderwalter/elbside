@@ -63,10 +63,10 @@ function wuerfel(i, j) { let s = (i * 73856093 ^ j * 19349663) >>> 0 || 1; retur
 export function lebensraum(U, i, j) {
   const R = wuerfel(i, j), n = new Array(14).fill(0), ort = {}, X = i * ZELLE, Z = j * ZELLE, out = []; for (let a = 0; a < 6; a++) for (let b = 0; b < 6; b++) { const x = X + (a + .5) * 16, z = Z + (b + .5) * 16, c = U.world.classAt(x, z); n[c]++; (ort[c] ??= []).push([x, z]); }
   const p = (c) => (ort[c] ?? [[X + 48, Z + 48]])[floor(R() * (ort[c]?.length ?? 1))], neu = (typ, c, o) => { const [x, z] = p(c), nah = ORTE.some((q) => hypot(q.x - x, q.z - z) < 55 && (q.typ === typ || typ === 'katze' && q.typ === 'tauben')); if (!nah) out.push({ id: `${typ}:${i}:${j}`, typ, x, z, ...o }); }, st = n[6] + n[11], gr = n[0] + n[13], F = (a, b) => a + floor(R() * (b - a + 1));
-  if (st > 5) { if (R() < .55) neu('tauben', R() < .5 && n[6] ? 6 : n[11] ? 11 : 6, { n: F(5, 11), r: 5 }); if (R() < .45) neu('spatzen', n[11] ? 11 : 6, { n: F(4, 7), r: 4 }); if (R() < .32) neu('katze', n[11] ? 11 : 6); }
+  if (st > 5) { if (R() < .34) neu('tauben', R() < .5 && n[6] ? 6 : n[11] ? 11 : 6, { n: F(5, 11), r: 5 }); if (R() < .36) neu('spatzen', n[11] ? 11 : 6, { n: F(4, 7), r: 4 }); if (R() < .32) neu('katze', n[11] ? 11 : 6); }
   if (n[3] > 12) { if (R() < .3) neu('katze', 3); if (R() < .16) neu('hund', 3); if (R() < .1) neu('huehner', 3, { n: F(4, 6) }); if (R() < .3) neu('spatzen', 3, { n: F(4, 8), r: 4 }); }
   if (n[10] > 8) { if (R() < .4) neu('tauben', 10, { n: F(4, 8), r: 5 }); if (R() < .35) neu('spatzen', 10, { n: F(4, 7), r: 4 }); if (R() < .25) neu('hund', 10); }
-  if (n[8] > 3) { if (R() < .55) neu('enten', 8, { n: F(2, 6), r: 34, kueken: R() < .2 ? 4 : 0 }); if (R() < .22) neu('schwaene', 8, { n: 2, r: 30 }); if (n[8] < 26 && R() < .3) neu('froesche', 8, { n: F(3, 5), r: 34 }); if (n[2] + n[13] > 4 && R() < .4) neu('biber', 8, { n: 2, r: 34 }); }
+  if (n[8] > 3) { if (R() < .55) neu('enten', 8, { n: F(2, 6), r: 34, kueken: R() < .2 ? 4 : 0 }); if (R() < .22 && Math.hypot((i + .5) * ZELLE - TEICH.x, (j + .5) * ZELLE - TEICH.z) > 170) neu('schwaene', 8, { n: 2, r: 30 }); if (n[8] < 26 && R() < .3) neu('froesche', 8, { n: F(3, 5), r: 34 }); if (n[2] + n[13] > 4 && R() < .4) neu('biber', 8, { n: 2, r: 34 }); }
   if (n[2] > 4 && gr + n[1] > 8 && R() < .5) neu('rehe', gr ? (n[0] ? 0 : 13) : 1, { n: F(2, 5), r: 6 }); if (n[0] > 33 && R() < .035) neu('kuehe', 0, { n: F(5, 8), r: 14 });
   return out;
 }

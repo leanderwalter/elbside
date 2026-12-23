@@ -11,7 +11,8 @@ import { CL, CH, CD, LH, stoffe, container, fluegel, lutherFracht, schwan, sprea
 import { Pult, toene } from '../lib/hafenkran-pult.js';
 
 const ORT = { x: -2352, z: 381, dreh: .18 }, KAI = { x0: -26, x1: 27, z0: -6, z1: 8 }, FELD = { x0: 12, x1: 20.6, z0: -4.8, z1: 6.4 }, MITTE = { x: 16, z: .8 };
-const G = 16, H = 15, R0 = 8, R1 = 23.5, PHI0 = -1.15, PHI1 = 2.25, LMIN = 1.35, SP = .5, K = 1100, D = 34, DECK = .55, LEICHTER = { x: 3.4, z: 14.9 };
+const G = 16, H = 15, R0 = 8, R1 = 23.5, PHI0 = -1.15, PHI1 = 2.25, LMIN = 1.35, SP = .5, K = 1100, D = 34, DECK = .55, LEICHTER = { x: 7.4, z: 14.9 };
+const STEIF = 2.4, ZETA = .14, STEIF0 = 5.5, ZETA0 = .3; // Pendel: Zusatzrückstellung (1/s²), Dämpfungsgrad; …0 = leerer Rahmen, der zappelt weniger
 const TEILUNG = CD + .5, TOL = 1, SCHICHT = 105, FINALE = 36;
 const PLAENE = [
   { name: 'Pyramide', s: [[0, 0], [-1, 0], [1, 0], [-.5, 1], [.5, 1], [0, 2]] },
@@ -143,8 +144,8 @@ const lage = {}, qa = { x: 0, y: 0, z: 0, w: 1 }, I = { x: 0, y: 0, z: 0 }, PT =
 function physik(g, h) {
   const s = g.s, k = s.k, e = k.ein, w = s.w, last = k.last, b = last?.body ?? k.leer;
   // Antriebe mit Rampe
-  const sm = Math.min(.52, 7.6 / k.r), rampe = (v, z, a, br) => zu(v, z, (z === 0 || v * z < 0 ? br : a) * h);
-  k.sv = rampe(k.sv, e.dreh * sm, .5, .8); k.tv = rampe(k.tv, e.katze * 5.4, 4.6, 7); let ho = last ? 5 : 6.6, ru = last ? 4.9 : 6.6; const luft = Math.max(0, k.luft ?? 9); if (e.hub < 0) ru = Math.min(ru, (last ? 1.9 : 2.2) + luft * 1.6); k.hv = rampe(k.hv, e.hub > 0 ? -e.hub * ho : -e.hub * ru, 10, 16); if (k.hv > 0 && k.hv > ru) k.hv = Math.max(ru, k.hv - 22 * h);
+  const sm = Math.min(.62, 9 / k.r), rampe = (v, z, a, br) => zu(v, z, (z === 0 || v * z < 0 ? br : a) * h);
+  k.sv = rampe(k.sv, e.dreh * sm, .8, 1.1); k.tv = rampe(k.tv, e.katze * 6, 6, 8); let ho = last ? 5 : 6.6, ru = last ? 4.9 : 6.6; const luft = Math.max(0, k.luft ?? 9); if (e.hub < 0) ru = Math.min(ru, (last ? 1.9 : 2.2) + luft * 1.6); k.hv = rampe(k.hv, e.hub > 0 ? -e.hub * ho : -e.hub * ru, 10, 16); if (k.hv > 0 && k.hv > ru) k.hv = Math.max(ru, k.hv - 22 * h);
   k.phi += k.sv * h; if (k.phi < PHI0 || k.phi > PHI1) { k.phi = klemm(k.phi, PHI0, PHI1); k.sv = 0; } k.r += k.tv * h; if (k.r < R0 || k.r > R1) { k.r = klemm(k.r, R0, R1); k.tv = 0; } k.L += k.hv * h; const Lm = k.schlaff ? k.Lmax : 18.2; if (k.L > Lm) { k.L = Lm; k.hv = Math.min(0, k.hv); } if (k.L < LMIN) { k.L = LMIN; k.hv = Math.max(0, k.hv); }
   const ax = Math.sin(k.phi) * k.r, az = Math.cos(k.phi) * k.r; k.vax = (ax - k.ax) / h; k.vaz = (az - k.az) / h; k.ax = ax; k.az = az;
   // Leichter
@@ -157,8 +158,8 @@ function physik(g, h) {
     const nx = ex / d, ny = ey / d, nz = ez / d, vr = (v.x + o.y * rz - o.z * ry - k.vax) * nx + (v.y + o.z * rx - o.x * rz) * ny + (v.z + o.x * ry - o.y * rx - k.vaz) * nz - dl, f = Math.max(0, K / 4 * deh + D / 4 * vr) * m * h; if (!f) continue; zug += f / m / h; I.x = -nx * f; I.y = -ny * f; I.z = -nz * f; PT.x = t.x + rx; PT.y = t.y + ry; PT.z = t.z + rz; b.applyImpulseAtPoint(I, PT, true);
   }
   k.zug = zug; k.schlaff = dm < l0 - .03; k.Lmax = Math.sqrt(Math.max(1, dm * dm - dx * dx)) + .1; if (k.schlaff && k.hv > 0 && k.L > k.Lmax) { k.L = Math.max(k.Lmax, k.L - 6 * h); k.hv = 0; }
-  // Wind und Pendeldämpfung (die Elektrik hilft ein bisschen)
-  const om = Math.sqrt(G / Math.max(2, k.L)), c = .22 * om, wf = last ? 1 : .35; I.x = m * h * (s.wind.x * wf - c * (v.x - k.vax)); I.y = 0; I.z = m * h * (s.wind.z * wf - c * (v.z - k.vaz)); if (!k.schlaff) b.applyImpulse(I, true);
+  // Wind; dazu Rückstellung und Dämpfung über die reine Physik hinaus: das Pendeln bleibt spürbar, aber fangbar (Schwingdauer ~3 s statt 6 s)
+  const st = last ? STEIF : STEIF0, om = Math.sqrt(G / Math.max(2, k.L) + st), c = 2 * (last ? ZETA : ZETA0) * om, wf = last ? 1 : .35; I.x = m * h * (s.wind.x * wf - c * (v.x - k.vax) - st * (t.x - ax)); I.y = 0; I.z = m * h * (s.wind.z * wf - c * (v.z - k.vaz) - st * (t.z - az)); if (!k.schlaff) b.applyImpulse(I, true);
   // Führungsklauen: ziehen den leeren Rahmen kurz vor dem Greifen zur Kiste
   if (!last && k.zieh) { I.x = m * h * klemm(k.zieh.x * 9, -5, 5); I.z = m * h * klemm(k.zieh.z * 9, -5, 5); b.applyImpulse(I, true); }
   if (last && t.y - last.h / 2 < s.wasser && t.z > KAI.z1) nass(g, last, b, h, t, v, m);
@@ -235,6 +236,7 @@ function abflug(g, p, wuetend) { const s = g.s; p.flog = true; const m = p.marti
 
 function werten(g, p) {
   const s = g.s, q = p.body.translation(), r = p.body.rotation(), auf = 1 - 2 * (r.x * r.x + r.z * r.z); let z = null, d = 1e9; for (const o of s.plaetze) if (erlaubt(s, o, p)) { const e = Math.hypot(q.x - o.x, q.z - o.z); if (e < d && Math.abs(q.y - p.h / 2 - o.y) < .5) { d = e; z = o; } }
+  if (!z && auf > .97 && Math.abs(q.z - LEICHTER.z) < 3.3 && Math.abs(q.x - LEICHTER.x + 2.6) < 13 && q.y - p.h / 2 < s.schiff.g.position.y + DECK + .6) return zurueck(g, p);
   if (!z || d > TOL || auf < .97) { if (p.art === 'luther') return finaleDaneben(g, p, auf > .9); p.zust = 'raeumen'; p.t = 0; return verloren(g, p, 'daneben'); }
   p.zust = 'fest'; p.platz = z; z.last = p; p.von = { x: q.x, y: q.y, z: q.z }; p.vq = { x: r.x, y: r.y, z: r.z, w: r.w }; p.ruck = 0; p.body.setBodyType(s.R.RigidBodyType.KinematicPositionBased, true); s.fertig++; s.verluste ??= 0;
   const stufe = d < .22 ? 0 : d < .48 ? 1 : d < .75 ? 2 : 3; s.serie = stufe < 2 ? s.serie + 1 : 0; const f = faktor(s), roh = 50 + 150 * (1 - Math.max(0, d - .06) / (TOL - .06)) ** 1.3 + z.l * 25, kunst = p.art === 'fluegel' ? Math.round(p.heil * 100) : p.art === 'schwan' ? p.flog ? 0 : 100 : p.art === 'luther' ? p.heil === 1 ? 250 : 80 : 0, pkt = Math.round((roh * (p.art === 'luther' ? 2 : 1) * f + kunst) / 5) * 5;
@@ -244,6 +246,11 @@ function werten(g, p) {
   if (p.art === 'fluegel' && p.heil === 1) g.sound('hk-akkord', { vol: .8 }); if (p.martin && !p.flog) setTimeout(() => g.running && p.zust === 'fest' && abflug(g, p, false), 900); const jubel = stufe < 2 ? 'cheer' : 'clap'; for (const l of [s.horst, s.gast, s.kaethe]) einmal(l, jubel);
   if (p.art === 'luther') { s.schluss = p.heil === 1 ? 'Hier steht er. Er kann nicht anders. Die Nase auch nicht.' : 'Hier steht er. Die Nase liegt in Kiste drei.'; return ende(g, 'gut'); }
   if (g.time - s.funkT > 3) funk(g, wahl(SPRUCH[['perfekt', 'sauber', 'passt', 'schief'][stufe]]), 2600); if (s.phase === 'schicht' && !s.dran && !s.k.last) naechstes(g);
+}
+/** auf dem Leichter abgesetzt: gilt als nicht abgeholt */
+function zurueck(g, p) {
+  const s = g.s; s.w.removeRigidBody(p.body); p.body = null; p.zust = 'schiff'; s.schiff.g.updateMatrixWorld(true); s.schiff.g.attach(p.o); p.rel = { x: p.o.position.x, y: DECK + .1 + p.h / 2, z: p.o.position.z }; p.o.position.y = p.rel.y; p.o.rotation.set(0, 0, 0); p.kol = s.w.createCollider(s.R.ColliderDesc.cuboid(p.hx, p.h / 2, p.hz).setTranslation(p.rel.x, p.rel.y, p.rel.z).setFriction(.6), s.leib); p.liege = { x: p.rel.x, z: p.rel.z, last: p }; s.raus = s.raus.filter((o) => o !== p);
+  g.toast({ de: 'Zurück auf dem Schiff. Der Kapitän ist verwirrt.' }); if (p.art === 'luther') s.dran = p; else { s.reihe.unshift(p); if (!s.k.last) s.dran = p; }
 }
 function einmal(p, a) { p.play(a, { once: true }); p.zurueck = 1.8; }
 function verloren(g, p, art) {

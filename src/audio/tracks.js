@@ -9,8 +9,8 @@ const T = {};
 const M = { A: prog('D69:2 F#m7:2 | Bm7:2 Gmaj9:2 | A9:2 Bm7:2 | Em7:1 A7:1 D69:2'), A2: prog('Dadd9:2 F#m7:2 | Bm9:2 Gmaj9:2 | A9:2 Bm7:2 | Gmaj7:1 Gm6:1 D69:2'), B: prog('Gmaj9 | F#m7 | Em7 | A13 | Gmaj9 | F#m7:2 B7b9:2 | Em7 | A9sus:2 A7:2'), I: prog('Dmaj9 | Gmaj9 | Dmaj9 | A9sus') };
 const BURG = ['D5/1 D5/1 A4/.5 B4/.5 C#5/1', 'D5/1 C#5/.5 B4/.5 A4/1 D5/1', 'C#5/1 B4/1 A4/1 B4/1', 'G4/.5 F#4/.5 E4/1 D4/2'], AUF = 'D5/1';
 const MB = ['B4/1.5 D5/.5 F#5/1 E5/.5 D5/.5', 'C#5/2 A4/1 -/1', 'G4/1 B4/.5 D5/.5 E5/1.5 D5/.5', 'F#5/1 E5/1 C#5/1 -/1', 'B4/1.5 D5/.5 F#5/1 A5/1', 'A5/.5 F#5/.5 E5/1 D#5/1 C5/1', 'B4/1 E5/1 G5/1.5 F#5/.5', 'E5/2 -/2'];
-T.menu = { id: 'menu', name: 'Feste Burg, lockere Schuhe', bpm: 74, sw16: .2, hum: .009, bed: { name: 'knistern', g: .5 },
-  mix: { tasten: { g: .62, p: -.12, r: .25 }, bass: { g: .8, p: 0, r: .02 }, laute: { g: .82, p: .16, r: .3 }, flöte: { g: .7, p: -.2, r: .4 }, fläche: { g: .42, p: 0, r: .4 }, glock: { g: .3, p: .4, r: .5 }, kickweich: { g: .85, r: 0 }, besen: { g: .75, p: .08, r: .1 }, wisch: { g: .8, p: -.2, r: .1 }, hat: { g: .55, p: .22 }, rim: { g: .4, p: -.3, r: .2 } },
+T.menu = { id: 'menu', name: 'Feste Burg, lockere Schuhe', g: 1.12, bpm: 74, sw16: .2, hum: .009, bed: { name: 'knistern', g: .5 },
+  mix: { tasten: { g: 0.69, p: -.12, r: .25 }, bass: { g: 0.47, p: 0, r: .02 }, laute: { g: 0.76, p: .16, r: .3 }, flöte: { g: 1.29, p: -.2, r: .4 }, fläche: { g: 0.91, p: 0, r: .4 }, glock: { g: .3, p: .4, r: .5 }, kickweich: { g: 0.5, r: 0 }, besen: { g: 0.83, p: .08, r: .1 }, wisch: { g: 0.88, p: -.2, r: .1 }, hat: { g: 1.06, p: .22 }, rim: { g: 2.5, p: -.3, r: .2 } },
   form: (l) => [...(l ? [] : [['intro', 4]]), ['A1', 4], ['A2', 4], ['B', 8], ['A3', 4], ['A4', 4], ['aus', 4]],
   bar(m) {
     const { sec, i } = m, P = sec === 'B' ? M.B : sec === 'A1' || sec === 'A3' ? M.A : sec === 'A2' || sec === 'A4' ? M.A2 : M.I, A = sec[0] === 'A', still = sec === 'intro' && i < 2;
@@ -25,8 +25,8 @@ T.menu = { id: 'menu', name: 'Feste Burg, lockere Schuhe', bpm: 74, sw16: .2, hu
 // ---------- Erkunden am Tag ----------
 const D = { A: prog('G | D/F# | Em7 | Cadd9 | G/B | Am7 | Cadd9 | Dsus4:2 D:2'), B: prog('Em7 | Bm7 | Cmaj7 | G | Am7 | Em7 | Cmaj7 | Dsus4:2 D:2'), I: prog('G | Cadd9 | Em7 | Dsus4:2 D:2') };
 const DA = ['D5/1 B4/.5 C5/.5 D5/1 G5/1', 'F#5/1.5 E5/.5 D5/2', 'E5/1 D5/.5 B4/.5 G4/1 B4/1', 'E5/2 D5/1 -/1', 'D5/1 B4/.5 C5/.5 D5/1 G5/1', 'A5/1 G5/.5 E5/.5 C5/2', 'E5/1 D5/.5 C5/.5 B4/1 G4/1', 'A4/2 -/2'], DE = ['E5/.5 D5/.5 C5/.5 B4/.5 C5/1 E5/1', 'D5/1 A4/1 B4/2'];
-T.day = { id: 'day', name: 'Runde um den Markt', bpm: 96, sw8: .1, hum: .008,
-  mix: { laute: { g: .7, p: -.22, r: .22 }, gitarre: { g: .5, p: .26, r: .2 }, flöte: { g: .62, p: .12, r: .35 }, akkordeon: { g: .42, p: .2, r: .3 }, bass: { g: .72, r: .03 }, fläche: { g: .36, r: .4 }, glock: { g: .28, p: -.4, r: .5 }, shaker: { g: .6, p: .3 }, kickweich: { g: .6 }, rute: { g: .4, p: -.2, r: .1 } },
+T.day = { id: 'day', name: 'Runde um den Markt', g: 1.06, bpm: 96, sw8: .1, hum: .008,
+  mix: { laute: { g: 0.7, p: -.22, r: .22 }, gitarre: { g: 0.87, p: .26, r: .2 }, flöte: { g: 1.32, p: .12, r: .35 }, akkordeon: { g: 1.91, p: .2, r: .3 }, bass: { g: 0.72, r: .03 }, fläche: { g: 1.06, r: .4 }, glock: { g: 1.33, p: -.4, r: .5 }, shaker: { g: 1, p: .3 }, kickweich: { g: 0.86 }, rute: { g: 0.96, p: -.2, r: .1 } },
   form: (l, r) => [...(l ? [] : [['I', 4]]), ['A', 8], ['I', 4], [r() < .5 ? 'B' : 'S', 8], ['I2', 4], ['A2', 8], ['luft', 4]],
   bar(m) {
     const { sec, i } = m, P = sec[0] === 'A' ? D.A : sec === 'B' || sec === 'S' ? D.B : D.I, voll = sec === 'A2' || sec === 'S' || sec === 'I2';
@@ -40,8 +40,8 @@ T.day = { id: 'day', name: 'Runde um den Markt', bpm: 96, sw8: .1, hum: .008,
 
 // ---------- Nacht ----------
 const N = { A: prog('Am9 | Am9 | Fmaj7#11 | Fmaj7 | Cmaj9 | G6 | Dm9 | E7#9'), B: prog('Dm9 | G13 | Cmaj9 | Am9 | Bm7b5 | E7b9 | Am9 | Am9') };
-T.night = { id: 'night', name: 'Laternen zählen', bpm: 68, sw16: .24, hum: .012, bed: { name: 'knistern', g: .55 },
-  mix: { tasten: { g: .66, p: -.1, r: .3 }, bass: { g: .8, r: .03 }, fläche: { g: .5, r: .5 }, flöte: { g: .5, p: .2, r: .55 }, laute: { g: .55, p: -.25, r: .4 }, chor: { g: .22, r: .5 }, kickweich: { g: .8 }, besen: { g: .6, p: .1, r: .15 }, hat: { g: .4, p: .25 }, glock: { g: .24, p: .35, r: .6 } },
+T.night = { id: 'night', name: 'Laternen zählen', g: 1.03, bpm: 68, sw16: .24, hum: .012, bed: { name: 'knistern', g: .55 },
+  mix: { tasten: { g: 0.8, p: -.1, r: .3 }, bass: { g: 0.54, r: .03 }, fläche: { g: 0.93, r: .5 }, flöte: { g: .5, p: .2, r: .55 }, laute: { g: 2.49, p: -.25, r: .4 }, chor: { g: 0.87, r: .5 }, kickweich: { g: 0.57 }, besen: { g: 1.03, p: .1, r: .15 }, hat: { g: 1.46, p: .25 }, glock: { g: 1.89, p: .35, r: .6 } },
   form: (l, r) => [['still', 4], ['A', 8], [r() < .6 ? 'B' : 'A', 8], ['still', 4], ['A', 8]],
   bar(m) {
     const { sec, i } = m, P = sec === 'B' ? N.B : N.A, ch = P(i), still = sec === 'still';
@@ -55,8 +55,8 @@ T.night = { id: 'night', name: 'Laternen zählen', bpm: 68, sw16: .24, hum: .012
 // ---------- Elbe: Barkarole im 6/8 ----------
 const R = { A: prog('Fmaj7 | C/E | Dm7 | Am7 | Bbmaj7 | F/A | Gm7 | C7sus:3 C7:3', 6), B: prog('Dm9 | Am7 | Bbmaj9 | F/A | Gm9 | Dm7 | Bbmaj7 | C7sus:3 C7:3', 6) };
 const RA = ['C5/3 D5/1 C5/1 A4/1', 'G4/4 A4/1 Bb4/1', 'A4/3 F4/2 G4/1', 'E4/5 -/1', 'D5/3 F5/2 E5/1', 'C5/4 A4/1 C5/1', 'Bb4/3 A4/1 G4/1 F4/1', 'G4/6'], RE = ['Bb4/3 D5/1 C5/1 Bb4/1', 'G4/3 E4/3'];
-T.river = { id: 'river', name: 'Treibgut', bpm: 162, beats: 6, hum: .01,
-  mix: { laute: { g: .58, p: -.25, r: .35 }, akkordeon: { g: .5, p: .15, r: .35 }, flöte: { g: .5, p: .28, r: .45 }, bass: { g: .72, r: .03 }, fläche: { g: .5, r: .5 }, glock: { g: .22, p: -.35, r: .6 }, shaker: { g: .4, p: .3 }, becken: { g: .12, r: .3 } },
+T.river = { id: 'river', name: 'Treibgut', g: 1.33, bpm: 162, beats: 6, hum: .01,
+  mix: { laute: { g: 1.08, p: -.25, r: .35 }, akkordeon: { g: 1.6, p: .15, r: .35 }, flöte: { g: 1.77, p: .28, r: .45 }, bass: { g: 0.68, r: .03 }, fläche: { g: 0.94, r: .5 }, glock: { g: 1.41, p: -.35, r: .6 }, shaker: { g: 1.91, p: .3 }, becken: { g: 1.06, r: .3 } },
   form: (l) => [...(l ? [] : [['ein', 4]]), ['A', 8], ['A2', 8], ['B', 8], ['ein', 4]],
   bar(m) {
     const { sec, i } = m, P = sec === 'B' ? R.B : R.A; for (const { ch, b, l } of P.bar(i)) { m.note('bass', b, m.bn(ch.bass, 28), l * .5, .62); if (l === 6) m.note('bass', 3, m.bn((ch.root + 7) % 12, 28), 2.4, .42); m.chd('fläche', b, ch, l, .42, { c: 65, n: 3 }); m.arp('laute', ch, l === 6 ? (i % 2 ? '3 2 1 0 1 2' : '0 1 2 3 2 1') : '0 1 2', 1, { b, c: 62, v: .44, l: 2 }); }
@@ -67,8 +67,8 @@ T.river = { id: 'river', name: 'Treibgut', bpm: 162, beats: 6, hum: .01,
 // ---------- Rennen ----------
 const Z = { A: prog('Dm | Bb | F | C | Dm | Bb | Gm | A7'), B: prog('Bb | C | Dm | Dm | Bb | C | F | A7'), R: prog('Dm | Dm | C | Bb') };
 const ZA = ['D5/.75 E5/.75 F5/.5 A5/1 G5/1', 'F5/.75 E5/.75 D5/.5 F5/2', 'C5/.75 D5/.75 F5/.5 A5/1 C6/1', 'G5/.75 E5/.75 C5/.5 E5/2', 'A5/.75 G5/.75 F5/.5 D5/1 F5/1', 'Bb5/.75 A5/.75 G5/.5 F5/1 D5/1', 'G5/.75 A5/.75 Bb5/.5 G5/1 D5/1', 'A5/.75 G5/.75 E5/.5 C#5/2'], ZB = ['D5/1.5 F5/.5 Bb5/1 A5/.5 F5/.5', 'G5/1.5 E5/.5 C5/2', 'F5/.5 E5/.5 D5/1 A5/2', 'D5/.5 E5/.5 F5/.5 G5/.5 A5/2', 'Bb5/1.5 A5/.5 F5/1 D5/1', 'C6/1.5 Bb5/.5 G5/1 E5/1', 'A5/1 F5/.5 G5/.5 A5/1 C6/1', 'A5/.5 G5/.5 E5/.5 D5/.5 C#5/2'];
-T.race = { id: 'race', name: 'Vollgas um den Wall', bpm: 138, hum: .003,
-  mix: { synthbass: { g: .78 }, laute: { g: .56, p: -.3, r: .12 }, schalmei: { g: .55, p: .1, r: .22 }, lead: { g: .34, p: -.1, r: .25 }, synth: { g: .4, p: .32, r: .2 }, streicher: { g: .4, r: .3 }, kick: { g: .92 }, clap: { g: .6, p: .05, r: .15 }, snare: { g: .5, r: .1 }, hat: { g: .7, p: .2 }, hatauf: { g: .55, p: .2 }, tom: { g: .7, p: -.2, r: .12 }, becken: { g: .4, r: .2 } },
+T.race = { id: 'race', name: 'Vollgas um den Wall', g: 0.88, bpm: 138, hum: .003,
+  mix: { synthbass: { g: 0.77 }, laute: { g: 0.89, p: -.3, r: .12 }, schalmei: { g: 1.54, p: .1, r: .22 }, lead: { g: 1.45, p: -.1, r: .25 }, synth: { g: 1.89, p: .32, r: .2 }, streicher: { g: 0.69, r: .3 }, kick: { g: 0.59 }, clap: { g: 0.64, p: .05, r: .15 }, snare: { g: 1.14, r: .1 }, hat: { g: 2.04, p: .2 }, hatauf: { g: 1.13, p: .2 }, tom: { g: 0.56, p: -.2, r: .12 }, becken: { g: 0.61, r: .2 } },
   form: (l) => [...(l ? [] : [['R', 4]]), ['A', 8], ['R', 4], ['B', 8], ['luft', 4], ['A', 8]],
   bar(m) {
     const { sec, i } = m, P = sec === 'A' ? Z.A : sec === 'B' ? Z.B : Z.R, ch = P(i), luft = sec === 'luft', h = m.heat, r = m.bn(ch.bass, 28);
@@ -81,8 +81,8 @@ T.race = { id: 'race', name: 'Vollgas um den Wall', bpm: 138, hum: .003,
 
 // ---------- Spannung ----------
 const G = prog('Cm | Cm | Abmaj7 | G7 | Cm | Fm6 | Db | G7b9');
-T.tense = { id: 'tense', name: 'Fußspuren aus Tinte', bpm: 104, hum: .004,
-  mix: { staccato: { g: .6, p: -.2, r: .25 }, pizz: { g: .7, p: .25, r: .3 }, streicher: { g: .5, r: .45 }, bass: { g: .6, r: .05 }, pauke: { g: .6, p: -.1, r: .3 }, uhr: { g: .7, p: .35, r: .2 }, flöte: { g: .4, p: .3, r: .5 }, tom: { g: .5, p: .1, r: .2 }, chor: { g: .3, r: .5 } },
+T.tense = { id: 'tense', name: 'Fußspuren aus Tinte', g: 1.10, bpm: 104, hum: .004,
+  mix: { staccato: { g: 0.63, p: -.2, r: .25 }, pizz: { g: 1.09, p: .25, r: .3 }, streicher: { g: 1.28, r: .45 }, bass: { g: 0.71, r: .05 }, pauke: { g: 0.6, p: -.1, r: .3 }, uhr: { g: 0.99, p: .35, r: .2 }, flöte: { g: 2.5, p: .3, r: .5 }, tom: { g: 1.32, p: .1, r: .2 }, chor: { g: 0.52, r: .5 } },
   form: () => [['leise', 8], ['A', 8], ['A', 8]],
   bar(m) {
     const { sec, i } = m, ch = G(i), r = m.bn(ch.bass, 36), A = sec === 'A', h = m.heat; m.pat('uhr', 'x.o.x.o.x.o.x.o.', .6); m.chd('streicher', 0, ch, 4, .36, { c: 58, n: 3 });
@@ -94,8 +94,8 @@ T.tense = { id: 'tense', name: 'Fußspuren aus Tinte', bpm: 104, hum: .004,
 // ---------- Stadtfest: Tanz im 6/8 ----------
 const F = { A: prog('D | D | C | C:3 Am:3 | D | G | Am | D', 6), B: prog('G | D | C | Am | G | D | C:3 Am:3 | D', 6) };
 const FA = ['D5/2 E5/1 F#5/2 G5/1', 'A5/3 F#5/2 D5/1', 'G5/2 F#5/1 E5/2 D5/1', 'E5/3 C5/2 E5/1', 'D5/2 E5/1 F#5/2 G5/1', 'B5/2 A5/1 G5/2 F#5/1', 'E5/2 F#5/1 G5/1 F#5/1 E5/1', 'D5/3 D5/3'], FB = ['B5/2 B5/1 B5/2 A5/1', 'A5/2 F#5/1 D5/3', 'G5/2 G5/1 G5/2 F#5/1', 'E5/3 A4/3', 'B5/2 B5/1 B5/1 A5/1 G5/1', 'A5/2 F#5/1 A5/2 F#5/1', 'E5/1 F#5/1 G5/1 E5/2 C5/1', 'D5/3 D5/3'];
-T.festival = { id: 'festival', name: 'Hochzeit auf dem Markt', bpm: 348, beats: 6, hum: .006,
-  mix: { schalmei: { g: .52, p: .16, r: .25 }, geige: { g: .5, p: -.2, r: .28 }, akkordeon: { g: .4, p: -.1, r: .2 }, laute: { g: .6, p: .3, r: .15 }, bass: { g: .7, r: .04 }, davul: { g: .85, p: 0, r: .12 }, schellen: { g: .62, p: -.3, r: .12 }, rute: { g: .5, p: .22, r: .1 }, clap: { g: .42, p: .1, r: .3 }, flöte: { g: .5, p: .3, r: .3 }, tom: { g: .5, r: .1 } },
+T.festival = { id: 'festival', name: 'Hochzeit auf dem Markt', g: 1.07, bpm: 348, beats: 6, hum: .006,
+  mix: { schalmei: { g: 1.85, p: .16, r: .25 }, geige: { g: 1.64, p: -.2, r: .28 }, akkordeon: { g: 1.03, p: -.1, r: .2 }, laute: { g: 0.56, p: .3, r: .15 }, bass: { g: 0.6, r: .04 }, davul: { g: 0.59, p: 0, r: .12 }, schellen: { g: 1.04, p: -.3, r: .12 }, rute: { g: 0.96, p: .22, r: .1 }, clap: { g: 0.53, p: .1, r: .3 }, flöte: { g: .5, p: .3, r: .3 }, tom: { g: 0.52, r: .1 } },
   form: (l, r) => [...(l ? [] : [['trommel', 4]]), ['A', 8], ['A2', 8], ['B', 8], ['B2', 8], ['A3', 8], [r() < .6 ? 'trommel' : 'B', r() < .6 ? 4 : 8]],
   bar(m) {
     const { sec, i } = m, tr = sec === 'trommel', P = sec[0] === 'B' ? F.B : F.A, voll = /[23]/.test(sec);
@@ -107,36 +107,36 @@ T.festival = { id: 'festival', name: 'Hochzeit auf dem Markt', bpm: 348, beats: 
 // ---------- Sieg (einmal) ----------
 const V = prog('D | G:1 A:1 D:2 | G | A | D | Bm:2 G:2 | Em7:2 A7:2 | D | D');
 const VM = ['A4/.5 A4/.25 A4/.25 D5/1 F#5/1 A5/1', 'G5/.75 F#5/.25 E5/1 F#5/2', 'D5/.5 D5/.25 D5/.25 G5/1 B5/1 A5/1', 'A5/.75 G5/.25 F#5/.5 E5/.5 E5/2', 'F#5/1 F#5/.5 G5/.5 A5/1 D6/1', 'B5/1 A5/.5 G5/.5 F#5/1 G5/1', 'E5/.5 F#5/.5 G5/.5 B5/.5 A5/1 C#5/1', 'D5/4', '-/4'];
-T.victory = { id: 'victory', name: 'Gold!', bpm: 124, once: true, hum: .004,
-  mix: { blech: { g: .62, p: .1, r: .3 }, geige: { g: .36, p: -.25, r: .3 }, tuba: { g: .6, r: .1 }, laute: { g: .5, p: -.3, r: .15 }, streicher: { g: .5, r: .35 }, pauke: { g: .7, r: .2 }, snare: { g: .5, p: .1, r: .15 }, becken: { g: .55, r: .25 }, glock: { g: .4, p: .3, r: .4 }, kick: { g: .6 } },
+T.victory = { id: 'victory', name: 'Gold!', g: 1.04, bpm: 124, once: true, hum: .004,
+  mix: { blech: { g: 1.46, p: .1, r: .3 }, geige: { g: 1.69, p: -.25, r: .3 }, tuba: { g: 0.8, r: .1 }, laute: { g: 0.64, p: -.3, r: .15 }, streicher: { g: 0.65, r: .35 }, pauke: { g: 0.6, r: .2 }, snare: { g: 1.06, p: .1, r: .15 }, becken: { g: 0.8, r: .25 }, glock: { g: 0.81, p: .3, r: .4 }, kick: { g: 0.68 } },
   form: () => [['A', 9]],
   bar(m) { const { i } = m, P = V; if (i === 8) return; for (const { ch, b, l } of P.bar(i)) { m.note('tuba', b, m.bn(ch.bass, 33), l * .7, .6); m.chd('streicher', b, ch, l, .5, { c: 62, n: 3 }); if (i < 7) m.chd('laute', b, ch, l, .45, { c: 62, strum: .02 }); } m.mel('blech', VM[i], .66); if (i > 3) m.second('blech', VM[i], (b) => P(i, b), .42, 3); if (i > 3) m.mel('geige', VM[i], .5, { up: i === 4 ? 0 : 0 }); if (i === 0 || i === 4 || i === 7) { m.drum('becken', 0, .8); m.drum('pauke', 0, .8); } if (i < 7) { m.pat('snare', 'x..xx.x.x..xx.xx', .4); m.pat('kick', 'x.......x.......', .6); } else m.arp('glock', C('D'), '0 1 2 3 4 5', .25, { c: 76, v: .5, l: 5 }); } };
 
 // ---------- Melancholie ----------
 const L = prog('Dm9 | Bbmaj7 | Fmaj7 | C/E | Gm7 | Dm/F | Bb6 | A7sus:2 A7:2');
 const LA = ['A4/2 D5/1 E5/1', 'F5/2.5 E5/.5 D5/1', 'C5/2 A4/2', 'G4/3 -/1', 'Bb4/2 D5/1 G5/1', 'F5/2 E5/1 D5/1', 'D5/1 C5/1 Bb4/1 A4/1', 'A4/2 C#5/2'];
-T.melancholy = { id: 'melancholy', name: 'Regen auf dem Schwanenteich', bpm: 63, hum: .012,
-  mix: { tasten: { g: .7, p: -.08, r: .4 }, streicher: { g: .5, r: .55 }, flöte: { g: .5, p: .15, r: .6 }, geige: { g: .44, p: -.15, r: .55 }, bass: { g: .6, r: .05 }, fläche: { g: .4, r: .5 }, glock: { g: .2, p: .35, r: .6 } },
+T.melancholy = { id: 'melancholy', name: 'Regen auf dem Schwanenteich', g: 1.16, bpm: 63, hum: .012,
+  mix: { tasten: { g: 0.97, p: -.08, r: .4 }, streicher: { g: 1, r: .55 }, flöte: { g: 1.71, p: .15, r: .6 }, geige: { g: .44, p: -.15, r: .55 }, bass: { g: 0.85, r: .05 }, fläche: { g: 0.96, r: .5 }, glock: { g: 2.18, p: .35, r: .6 } },
   form: (l) => [...(l ? [] : [['ein', 4]]), ['A', 8], ['Z', 8], ['A2', 8], ['ein', 4]],
   bar(m) { const { sec, i } = m; for (const { ch, b, l } of L.bar(i)) { m.arp('tasten', ch, l === 4 ? '0 1 2 3 2 1 2 1' : '0 1 2 3', .5, { b, c: 61, v: .42, l: 2.4 }); m.note('bass', b, m.bn(ch.bass, 29), l * .9, .55); m.chd(sec === 'ein' ? 'fläche' : 'streicher', b, ch, l, .42, { c: 62, n: 3 }); } if (sec === 'A') m.mel('flöte', LA[i], .5); if (sec === 'A2') { m.mel('geige', LA[i], .5); m.second('flöte', LA[i], (b) => L(i, b), .3, 3); } if (sec === 'Z') m.solo('tasten', (b) => L(i, b), { key: 5, scale: 'penta', lo: 69, hi: 86, dens: .5, v: .44 }); if (i % 4 === 3) m.note('glock', 2, L(i, 2).pcs[0] + 84, 2, .3); } };
 
 // ---------- Autoradio ----------
 const H = { A: prog('Am | Am | F | G | Am | Am | F | E7'), B: prog('F | G | Am | Am | F | G | E7 | E7') }, HA = ['A4/.5 C5/.5 E5/1 D5/.5 C5/.5 B4/1', 'A4/.5 C5/.5 E5/1 A5/1 G5/1', 'F5/.5 E5/.5 C5/1 A4/1 C5/1', 'B4/.5 C5/.5 D5/1 B4/1 G4/1', 'A4/.5 C5/.5 E5/1 D5/.5 C5/.5 B4/1', 'C5/.5 D5/.5 E5/1 G5/1 E5/1', 'F5/.5 E5/.5 D5/.5 C5/.5 A4/2', 'B4/1 G#4/1 E4/2'];
-T.radio_hammer = { id: 'radio_hammer', name: 'Laute, aber laut', bpm: 142, hum: .003,
-  mix: { sub: { g: .9 }, laute: { g: .7, p: -.12, r: .2 }, schalmei: { g: .5, p: .15, r: .25 }, chor: { g: .4, r: .4 }, kick: { g: .8 }, clap: { g: .75, r: .15 }, hat: { g: .8, p: .15 }, davul: { g: .5, r: .2 } }, form: (l) => [...(l ? [] : [['ein', 4]]), ['A', 8], ['A2', 8], ['B', 8]],
+T.radio_hammer = { id: 'radio_hammer', name: 'Laute, aber laut', g: 0.78, bpm: 142, hum: .003,
+  mix: { sub: { g: 0.59 }, laute: { g: 0.91, p: -.12, r: .2 }, schalmei: { g: 2.28, p: .15, r: .25 }, chor: { g: 0.9, r: .4 }, kick: { g: 0.59 }, clap: { g: 0.51, r: .15 }, hat: { g: 0.95, p: .15 }, davul: { g: 0.57, r: .2 } }, form: (l) => [...(l ? [] : [['ein', 4]]), ['A', 8], ['A2', 8], ['B', 8]],
   bar(m) { const { sec, i } = m, P = sec === 'B' ? H.B : H.A, ch = P(i), r = m.bn(ch.bass, 28); if (sec !== 'B') m.mel('laute', HA[i % 8], .7); else m.arp('laute', ch, '0 2 1 3 2 1 2 0', .5, { c: 66, v: .55 }); if (sec === 'A2' || sec === 'B') { if (sec === 'A2') m.mel('schalmei', HA[i], .5, { up: 12 }); else m.solo('schalmei', ch, { key: 9, scale: 'harm', lo: 69, hi: 84, dens: .8, v: .5 }); m.chd('chor', 0, ch, 4, .5, { c: 62, n: 3 }); } if (sec === 'ein') return; m.note('sub', 0, r, 1.4, .85); m.note('sub', 1.75, r, .7, .7); if (i % 2) m.note('sub', 3.25, r + 7, .6, .6); m.pat('kick', i % 2 ? 'x......x.....x..' : 'x......x..x.....', .9); m.pat('clap', '........x.......', .9); m.pat('hat', m.pick(['x.x.x.x.x.x.x.x.', 'x.x.x.xxx.x.xxxx', 'x.xxx.x.x.x.x.xx']), .55); if (m.chance(.35)) for (let q = 0; q < 6; q++) m.drum('hat', 3 + q / 6, .3 + q * .05); if (i % 4 === 3) m.pat('davul', '............x.xx', .7); } };
 const E = { A: prog('Dm9 | G13 | Cmaj9 | A7b9 | Dm9 | G13 | Cmaj9 | Cmaj9'), B: prog('Fmaj9 | Em7 | Dm9 | Cmaj9 | Fmaj9 | Em7:2 A7b9:2 | Dm9 | G13') };
-T.radio_elbe = { id: 'radio_elbe', name: 'Weich wie Auenschlamm', bpm: 112, sw16: .12, hum: .008,
-  mix: { tasten: { g: .62, p: -.15, r: .25 }, bass: { g: .82, r: .02 }, flöte: { g: .62, p: .15, r: .4 }, gitarre: { g: .5, p: .3, r: .2 }, streicher: { g: .3, r: .4 }, kickweich: { g: .7 }, rim: { g: .6, p: -.15, r: .2 }, shaker: { g: .7, p: .25 }, }, form: () => [['A', 8], ['A', 8], ['B', 8], ['A', 8]],
+T.radio_elbe = { id: 'radio_elbe', name: 'Weich wie Auenschlamm', g: 1.11, bpm: 112, sw16: .12, hum: .008,
+  mix: { tasten: { g: 0.69, p: -.15, r: .25 }, bass: { g: 0.49, r: .02 }, flöte: { g: 2.04, p: .15, r: .4 }, gitarre: { g: 0.75, p: .3, r: .2 }, streicher: { g: 1.28, r: .4 }, kickweich: { g: 0.8 }, rim: { g: 0.69, p: -.15, r: .2 }, shaker: { g: 1.26, p: .25 }, }, form: () => [['A', 8], ['A', 8], ['B', 8], ['A', 8]],
   bar(m) { const { sec, i } = m, P = sec === 'B' ? E.B : E.A; for (const { ch, b, l } of P.bar(i)) { for (const [q, d, v] of l === 4 ? [[0, .9, .5], [1.5, .4, .36], [2.5, 1.2, .44]] : [[0, .9, .5], [1.5, .4, .36]]) m.chd('tasten', b + q, ch, d, v, { c: 62 }); m.note('bass', b, m.bn(ch.root, 28), 1.3, .74); m.note('bass', b + 1.5, m.bn((ch.root + 7) % 12, 28), .45, .5); if (l === 4) { m.note('bass', 2, m.bn((ch.root + 7) % 12, 28), 1.3, .64); m.note('bass', 3.5, m.bn(ch.root, 28), .45, .46); } m.chd('streicher', b, ch, l, .34, { c: 66, n: 3 }); if (sec === 'B') m.chd('gitarre', b + 1, ch, .5, .4, { c: 67, n: 3, strum: .012 }); } m.solo('flöte', (b) => P(i, b), { key: 0, lo: 70, hi: 88, dens: .6, v: .52 }); m.pat('kickweich', 'x..x....x..x....', .62); m.pat('rim', i % 2 ? '..x..x..x...x...' : 'x..x..x...x..x..', .5); m.pat('shaker', 'xgogxgogxgogxgog', .5); } };
 const K = { A: prog('C | C | G7 | G7 | G7 | G7 | C | C | C | C7 | F | F | C | G7 | C:1 G7:1 | C', 2), B: prog('F | F | C | C | G7 | G7 | C | C7 | F | F | C | A7 | Dm | G7 | C:1 G7:1 | C', 2) };
 const KA = ['E5/.5 G5/.5 E5/.5 C5/.5', 'E5/1 C5/1', 'D5/.5 F5/.5 D5/.5 B4/.5', 'D5/1 B4/1', 'G4/.5 B4/.5 D5/.5 F5/.5', 'A5/.5 G5/.5 F5/.5 D5/.5', 'E5/.5 G5/.5 C5/1', 'E5/2', 'E5/.5 G5/.5 E5/.5 C5/.5', 'E5/1 Bb4/1', 'A4/.5 C5/.5 F5/.5 A5/.5', 'A5/1 F5/1', 'G5/.5 E5/.5 C5/.5 E5/.5', 'D5/.5 F5/.5 B4/1', 'C5/.5 E5/.5 D5/.5 B4/.5', 'C5/1 -/1'], KB = ['A5/1.5 G5/.5', 'F5/1 A5/1', 'G5/1.5 F5/.5', 'E5/2', 'F5/1.5 E5/.5', 'D5/1 F5/1', 'E5/1 G5/1', 'G5/.5 F5/.5 E5/.5 Bb4/.5', 'A5/1.5 G5/.5', 'F5/1 A5/1', 'G5/.5 A5/.5 G5/.5 E5/.5', 'C#5/2', 'D5/.5 E5/.5 F5/.5 A5/.5', 'G5/1 B4/1', 'C5/.5 E5/.5 D5/.5 B4/.5', 'C5/1 -/1'];
-T.radio_trabi = { id: 'radio_trabi', name: 'Mit dir im dritten Gang', bpm: 122, beats: 2, hum: .006,
-  mix: { akkordeon: { g: .66, p: .1, r: .15 }, tuba: { g: .72, r: .05 }, gitarre: { g: .6, p: -.25, r: .1 }, blech: { g: .4, p: .28, r: .2 }, snare: { g: .42, p: .08, r: .08 }, kick: { g: .6 }, hat: { g: .5, p: .2 }, flöte: { g: .4, p: -.2, r: .2 } }, form: () => [['A', 16], ['A2', 16], ['B', 16], ['A2', 16]],
+T.radio_trabi = { id: 'radio_trabi', name: 'Mit dir im dritten Gang', g: 1.31, bpm: 122, beats: 2, hum: .006,
+  mix: { akkordeon: { g: 1.64, p: .1, r: .15 }, tuba: { g: 0.77, r: .05 }, gitarre: { g: 0.48, p: -.25, r: .1 }, blech: { g: 1.44, p: .28, r: .2 }, snare: { g: 0.79, p: .08, r: .08 }, kick: { g: 0.6 }, hat: { g: 2.01, p: .2 }, flöte: { g: 1.14, p: -.2, r: .2 } }, form: () => [['A', 16], ['A2', 16], ['B', 16], ['A2', 16]],
   bar(m) { const { sec, i } = m, P = sec === 'B' ? K.B : K.A; for (const { ch, b, l } of P.bar(i)) { m.note('tuba', b, m.bn(i % 2 && l === 2 ? (ch.root + 7) % 12 : ch.bass, 31), .55, .7); if (l === 2) m.note('tuba', 1, m.bn((ch.root + 7) % 12, 26), .5, .56); for (let q = b; q < b + l; q++) m.chd('gitarre', q + .5, ch, .22, .55, { c: 64, n: 3, strum: .005 }); } const s = (sec === 'B' ? KB : KA)[i]; m.mel('akkordeon', s, .6, { leg: .82 }); if (sec !== 'A') m.second(sec === 'B' ? 'blech' : 'akkordeon', s, (b) => P(i, b), .42, 3); if (sec === 'A2' && i % 4 === 3) m.arp('flöte', P(i), '0 1 2 3', .25, { b: 1, c: 79, v: .5, l: .8 }); m.pat('kick', 'x...x...', .6); m.pat('snare', i % 8 === 7 ? '..x.x.xx' : '..x...x.', .5); m.pat('hat', 'x.x.x.x.', .4); } };
 const W = prog('Am | Am | F | G'), Wa = '0 3 1 2 0 2 3 1 2 0 3 2 1 3 2 1';
-T.radio_schwan = { id: 'radio_schwan', name: 'Quak on Beat', bpm: 128, hum: .001,
-  mix: { kick: { g: 1 }, synthbass: { g: .72 }, synth: { g: .52, p: .15, r: .3 }, lead: { g: .3, p: -.1, r: .3 }, fläche: { g: .5, r: .4 }, clap: { g: .55, r: .15 }, hatauf: { g: .6, p: .1 }, hat: { g: .6, p: -.15 }, quak: { g: .7, p: .1, r: .25 }, becken: { g: .35, r: .2 } }, form: () => [['ein', 8], ['A', 16], ['luft', 8], ['A2', 16]],
+T.radio_schwan = { id: 'radio_schwan', name: 'Quak on Beat', g: 1.03, bpm: 128, hum: .001,
+  mix: { kick: { g: 0.49 }, synthbass: { g: 0.76 }, synth: { g: 1.29, p: .15, r: .3 }, lead: { g: 1.43, p: -.1, r: .3 }, fläche: { g: 0.53, r: .4 }, clap: { g: 0.73, r: .15 }, hatauf: { g: 0.85, p: .1 }, hat: { g: 2.5, p: -.15 }, quak: { g: 0.71, p: .1, r: .25 }, becken: { g: 0.61, r: .2 } }, form: () => [['ein', 8], ['A', 16], ['luft', 8], ['A2', 16]],
   bar(m) { const { sec, i } = m, ch = W(i), r = m.bn(ch.bass, 28), luft = sec === 'luft'; if (!luft) { m.pat('kick', 'x...x...x...x...', 1); for (const q of [.5, 1.5, 2.5, 3.5]) m.note('synthbass', q, r, .3, .8, { cut: .9 }); if (sec[0] === 'A') for (const q of [.75, 1.75, 2.75, 3.75]) m.note('synthbass', q, r + 12, .16, .5); m.pat('hatauf', '..x...x...x...x.', .7); } m.pat('hat', 'xgogxgogxgogxgog', .4); if (sec !== 'ein') m.arp('synth', ch, Wa, .25, { c: 69, v: .5, l: .9 }); m.chd('fläche', 0, ch, 4, luft ? .7 : .4, { c: 64, n: 3 }); if (sec[0] === 'A') m.pat('clap', '....x.......x...', .7); if (sec === 'A2' || luft && i > 3) m.mel('lead', ['E5/1.5 D5/.5 C5/1 A4/1', 'C5/1.5 D5/.5 E5/2', 'F5/1.5 E5/.5 C5/1 A4/1', 'B4/1 D5/1 G5/2'][i % 4], .55); if (i % 4 === 3 && sec !== 'ein') m.pat('quak', m.pick(['x..x..x.x.......', '......x.x.x.x...', 'x...x...x.x.x...']), .8); if (i === 0) m.drum('becken', 0, .8); if (luft && m.last) for (let q = 0; q < 16; q++) m.drum('clap', q / 4, .2 + q * .04); } };
 export const TRACKS = T;
 export const MUSIKNAME = { menü: 'menu', titel: 'menu', theme: 'menu', tag: 'day', explore: 'day', erkunden: 'day', town: 'day', stadt: 'day', nacht: 'night', fluss: 'river', elbe: 'river', boat: 'river', rennen: 'race', chase: 'race', verfolgung: 'race', action: 'race', spannung: 'tense', suspense: 'tense', sneak: 'tense', schleichen: 'tense', fest: 'festival', party: 'festival', markt: 'festival', sieg: 'victory', win: 'victory', traurig: 'melancholy', sad: 'melancholy', melancholie: 'melancholy', rain: 'melancholy', credits: 'menu', abspann: 'menu' };

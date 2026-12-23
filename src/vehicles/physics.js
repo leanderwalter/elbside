@@ -24,7 +24,7 @@ export function wetGrip(weather) { return { rain: .78, storm: .7, snow: .5, fog:
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 const _e = new THREE.Euler(0, 0, 0, 'YXZ'), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _w = new THREE.Vector3();
-let ids = 0;
+let ids = 0; const TOUCH = []; TOUCH.n = 0;
 function pip(p, x, z) { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > z) !== (p[j + 1] > z) && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; }
 
 export class Vehicle {
@@ -39,7 +39,7 @@ export class Vehicle {
     const k = def.inertia ?? [1, 1, 1]; this.I = { x: m / 12 * (l * l + h * h) * k[0], y: m / 12 * (l * l + w * w) * k[1], z: m / 12 * (w * w + h * h) * 1.3 * k[2] };
     this.p = new THREE.Vector3(); this.p0 = new THREE.Vector3(); this.q = new THREE.Quaternion(); this.q0 = new THREE.Quaternion(); this.w = new THREE.Vector3();
     this.R = new THREE.Vector3(1, 0, 0); this.U = new THREE.Vector3(0, 1, 0); this.B = new THREE.Vector3(0, 0, 1); this.N = new THREE.Vector3(0, 1, 0);
-    this._pub = { x: 0, y: 0, z: 0, h: 0 }; this.near = []; this.walk = []; this.rad = Math.hypot(l, w) / 2; this.contacts = 0; this.age = 0; this.still = 0; this.water = 0; this.sunk = 0; this.sinking = 0; this.good = null; this.goodT = 0; this.stuckT = 0; this.flipT = 0; this.righting = 0; this.crashT = 0; this.airT = 0; this.surface = 'asphalt'; this.grip = 1; this.collider = null;
+    this._pub = { x: 0, y: 0, z: 0, h: 0 }; this.near = []; this.walk = []; this.rad = Math.hypot(l, w) / 2; this.contacts = 0; this.age = 0; this.still = 0; this.water = 0; this.sunk = 0; this.sinking = 0; this.good = null; this.goodT = 0; this.stuckT = 0; this.flipT = 0; this.righting = 0; this.crashT = 0; this.airT = 0; this.surface = 'asphalt'; this.grip = 1; this.collider = null; this._bs = null; this._bn = 0;
     // Prüfpunkte rundum für Mauern: Ecken und Seitenmitten, leicht eingerückt
     const r = this.hr = Math.min(.24, w * .22), a = w / 2 - r, b = l / 2 - r, n = Math.max(1, Math.round(l / 2.2)); this.hull = []; for (const s of [-1, 1]) { for (let i = 0; i <= n; i++) this.hull.push([s * a, -b + 2 * b * i / n]); } this.hull.push([0, -b], [0, b]);
   }
@@ -123,8 +123,8 @@ export class Vehicle {
 
   // --- Boden gegen Aufbau (Überschlag, Aufsetzen) ---
   _ground(h) {
-    const { l, w, h: H0 } = this.dims, { R, U, B, p, com } = this, up = U.y, clr = this.def.clear ?? .16; let n = 0;
-    for (let i = 0; i < 8; i++) {
+    const { l, w, h: H0 } = this.dims, { R, U, B, p, com } = this, up = U.y, clr = this.def.clear ?? .16; let n = 0; const calm = this.wheelsOnGround === this.wheels.length && this.wheels.length > 2 && up > .96 && !this.bodyContacts && (this._cg = (this._cg ?? 0) + 1) % 4;
+    for (let i = calm ? 8 : 0; i < 8; i++) {
       const top = i > 3; if (top && up > .75) break; const lx = (i & 1 ? 1 : -1) * w * (top ? .36 : .46), ly = (top ? H0 * .97 : clr) - com.y, lz = (i & 2 ? 1 : -1) * l * (top ? .3 : .47) - com.z;
       const x = p.x + R.x * lx + U.x * ly + B.x * lz, y = p.y + R.y * lx + U.y * ly + B.y * lz, z = p.z + R.z * lx + U.z * ly + B.z * lz, g = this.groundY(x, z, y, .6), pen = g - y; if (pen <= 0) continue; n++;
       const v = this.velAt(x, y, z), N = this.N; const nx = N.x * .7, nz = N.z * .7, ny = Math.sqrt(1 - nx * nx - nz * nz), vn = v.x * nx + v.y * ny + v.z * nz, m = this.mass * .28; let j = 0; if (vn < 0) j = -vn * 1.1 * m; j += Math.min(pen, .2) * m * 6 * (h * 120) * .5; const tx = v.x - nx * vn, ty = v.y - ny * vn, tz = v.z - nz * vn, t = Math.hypot(tx, ty, tz) || 1, f = Math.min(t * m, .45 * j + .2 * m * G * h) / t;
@@ -150,7 +150,7 @@ export class Vehicle {
     const R = this.rad + .3, px = this.p.x, pz = this.p.z, lo = this.p.y - this.com.y, hi = lo + this.dims.h;
     for (let i = this.near.length - 1; i >= 0; i--) {
       const c = this.near[i]; if (c.bb[0] > px + R || c.bb[2] < px - R || c.bb[1] > pz + R || c.bb[3] < pz - R || c.y0 > hi || c.gone) continue;
-      if (!c.top && c.y1 < lo + .32) continue; if (c.type === 'circle') this._post(c, lo, hi); else this._wall(c, lo, hi);
+      if (!c.top && c.y1 < lo + .32) continue; if (c.kind === 'bridge' && c === this._bs && (this._bn = (this._bn + 1) % 5)) continue; if (c.kind === 'bridge') { const t = c.top(px, pz); if (t != null && (t < lo + .6 || t - 1.2 > hi)) { this._bs = c; this._bn = 0; continue; } this._bs = null; } if (c.type === 'circle') this._post(c, lo, hi); else this._wall(c, lo, hi);
     }
   }
   _axis2() { let fx = this.B.x, fz = this.B.z; const l = Math.hypot(fx, fz) || 1; fx /= l; fz /= l; return [fx, fz]; } // hinten in der Ebene; rechts = (fz, -fx)
@@ -174,17 +174,20 @@ export class Vehicle {
         const ex = p[i] - p[j], ez = p[i + 1] - p[j + 1], L = Math.hypot(ex, ez); if (L < 1e-4) continue; const ox = ez / L * c._s, oz = -ex / L * c._s; if (!cin && (this.p.x - p[j]) * ox + (this.p.z - p[j + 1]) * oz < 0) continue; // nur Kanten, die zum Auto zeigen
         const t = clamp(((x - p[j]) * ex + (z - p[j + 1]) * ez) / L / L, 0, 1), X = p[j] + ex * t, Z = p[j + 1] + ez * t, d = Math.hypot(x - X, z - Z); if (d < bd) { bd = d; qx = X; qz = Z; if (inn || d < 1e-4) { nx = ox; nz = oz; } else { nx = (x - X) / d; nz = (z - Z) / d; } }
       }
-      if (bd > 1e8 || !inn && bd >= r) continue; this._hit(c, x - nx * r, z - nz * r, nx, nz, inn ? bd + r : r - bd);
+      if (bd > 1e8 || !inn && bd >= r) continue; this._touch(x - nx * r, z - nz * r, nx, nz, inn ? bd + r : r - bd);
     }
     // Hausecken, die in die Seite ragen
-    const a = this.dims.w / 2, b = this.dims.l / 2; if (!cin && !c.top) for (let i = 0; i < p.length; i += 2) { const o = this.pos0(), dx = p[i] - o.x, dz = p[i + 1] - o.z, lx = dx * bz - dz * bx, lz = dx * bx + dz * bz, ex = a - Math.abs(lx), ez = b - Math.abs(lz); if (ex <= .01 || ez <= .01) continue; let nx, nz, pen; if (ex < ez) { nx = -Math.sign(lx); nz = 0; pen = ex; } else { nx = 0; nz = -Math.sign(lz); pen = ez; } this._hit(c, p[i], p[i + 1], bz * nx + bx * nz, -bx * nx + bz * nz, pen); }
+    const a = this.dims.w / 2, b = this.dims.l / 2; if (!cin && !c.top) for (let i = 0; i < p.length; i += 2) { const o = this.pos0(), dx = p[i] - o.x, dz = p[i + 1] - o.z, lx = dx * bz - dz * bx, lz = dx * bx + dz * bz, ex = a - Math.abs(lx), ez = b - Math.abs(lz); if (ex <= .01 || ez <= .01) continue; let nx, nz, pen; if (ex < ez) { nx = -Math.sign(lx); nz = 0; pen = ex; } else { nx = 0; nz = -Math.sign(lz); pen = ez; } this._touch(p[i], p[i + 1], bz * nx + bx * nz, -bx * nx + bz * nz, pen); }
+    // Berührungen mit gleicher Richtung zu einer zusammenfassen: das Auto legt sich ruhig an die Wand
+    const T = TOUCH; for (let i = 0; i < T.n; i++) { const t = T[i]; if (t.w) this._hit(c, t.x / t.w, t.z / t.w, t.nx, t.nz, t.pen); } T.n = 0;
   }
+  _touch(x, z, nx, nz, pen) { const T = TOUCH; for (let i = 0; i < T.n; i++) { const t = T[i]; if (t.nx * nx + t.nz * nz > .985) { const w = pen + .002; t.x += x * w; t.z += z * w; t.w += w; if (pen > t.pen) t.pen = pen; return; } } const t = T[T.n] ??= {}; T.n++; t.w = pen + .002; t.x = x * t.w; t.z = z * t.w; t.nx = nx; t.nz = nz; t.pen = pen; }
   /** Stoß gegen etwas Festes: Punkt (x,z), Normale zum Auto, Eindringtiefe */
   _hit(c, x, z, nx, nz, pen) {
     const m = this.mass, I = this.I.y, rx = x - this.p.x, rz = z - this.p.z, rn = rz * nx - rx * nz, K = 1 / m + rn * rn / I, v = this.vel, w = this.w; let vx = v.x + w.y * rz, vz = v.z - w.y * rx; const vn = vx * nx + vz * nz;
     const soft = c.onHit ?? c.data?.onHit; if (vn < -1.5 && typeof soft === 'function') { try { if (soft.call(c.data ?? c, this, -vn, { x, z, nx, nz }) === true) { c.gone = true; const i = this.near.indexOf(c); if (i >= 0) this.near.splice(i, 1); v.multiplyScalar(Math.max(.6, 1 - 60 / m)); this._crash(-vn * .25, x, this.p.y, z, c, null, true); return; } } catch (e) { console.error('[fahrzeug] onHit', e); } }
     const l = Math.min(pen, .5) / K * .8; this.p.x += nx * l / m; this.p.z += nz * l / m; const da = l * rn / I; if (Math.abs(da) > 1e-6) { _q.setFromAxisAngle(_v.set(0, 1, 0), da); this.q.premultiply(_q); this._axes(); }
-    if (vn >= 0) return; const e = vn < -2 ? (c.bounce ?? this.def.bounce ?? .22) : 0, j = -(1 + e) * vn / K, tx = -nz, tz = nx, vt = vx * tx + vz * tz, rt = rz * tx - rx * tz, Kt = 1 / m + rt * rt / I, jt = clamp(-vt / Kt, -.22 * j, .22 * j), y = this.p.y - this.com.y * .3;
+    if (vn >= 0) return; const e = vn < -2 ? (c.bounce ?? this.def.bounce ?? .16) : 0, j = -(1 + e) * vn / K, tx = -nz, tz = nx, vt = vx * tx + vz * tz, rt = rz * tx - rx * tz, Kt = 1 / m + rt * rt / I, jt = clamp(-vt / Kt, -.22 * j, .22 * j), y = this.p.y - this.com.y * .3;
     this.impulse(nx * j + tx * jt, 0, nz * j + tz * jt, x, y, z); this._crash(j / m, x, this.p.y, z, c, null); this.wallT = .2; if (Math.abs(vt) > 3) { this.scrape = 1; this.scrapeAt = { x, y: this.p.y, z, v: Math.abs(vt) }; }
   }
   /** meldet einen Aufprall; force = Tempoänderung in m/s */
@@ -216,7 +219,7 @@ export function collidePair(a, b) {
 /** ein von außen geführtes Fahrzeug wird durch einen Stoß wieder zum freien Körper */
 function free(v) { v.kinematic = false; v.knocked = 4; if (v._kv) v.vel.copy(v._kv); v._sync(); v.ctx.bus.emit('vehicle:knocked', { v }); }
 
-const PH = { acc: 5.5, pow: 60, vmax: 160, vrev: 28, brk: 10, mu: 1.12, muR: 1.0, slide: .74, peak: .13, freq: 1.75, damp: .42, travel: .16, arb: .35, rollInf: .5, pitchInf: .55, steer: .6, steerRate: 5.5, counter: .55, yawDamp: .9, stab: 3.2, drive: 'f', coast: .7, hb: .42, gears: 5, shift: .18, air: 1 };
+const PH = { acc: 5.5, pow: 60, vmax: 160, vrev: 28, brk: 10, mu: 1.12, muR: 1.0, slide: .74, peak: .13, freq: 1.75, damp: .42, travel: .16, arb: .35, rollInf: .8, pitchInf: 1.15, steer: .6, steerRate: 5.5, counter: .55, yawDamp: .9, stab: 3.2, drive: 'f', coast: .7, hb: .42, gears: 5, shift: .18, air: 1 };
 export class WheelVehicle extends Vehicle {
   constructor(ctx, type, def, o) {
     super(ctx, type, def, o); const P = this.P = { ...PH, ...def.phys }, ws = def.wheels; this.wb = 1;
@@ -279,16 +282,17 @@ export class WheelVehicle extends Vehicle {
       if (brk) jl -= clamp(vl * w.m, -P.brk * brk * w.m * h, P.brk * brk * w.m * h); if (hold) jl -= clamp(vl * w.m, -4 * w.m * h, 4 * w.m * h); let muL = 1; if (hb && w.hb) { lock = av > .8; jl = -clamp(vl * w.m, -lim2 * .62, lim2 * .62); }
       if (w.hb) muL = 1 - (1 - P.hb) * this.hb; let wsp = 0; if (Math.abs(jl) > lim2) { wsp = Math.min(1, Math.abs(jl) / lim2 - 1 + .25) * (thr ? 1 : .6); jl = Math.sign(jl) * lim2 * .93; }
       // quer: Schräglaufkurve mit Abfall hinter dem Höhepunkt
-      const al = Math.atan2(Math.abs(vs), Math.abs(vl) + .6), xx = al / P.peak, sh0 = xx < 1 ? Math.sin(xx * 1.5708) : 1 - (1 - P.slide) * clamp((xx - 1) / 2.4, 0, 1), lo = clamp((spd - 1.5) / 4, 0, 1), sh = lerp(1, sh0, lo), room = Math.sqrt(Math.max(.16, 1 - (jl / lim2) ** 2 * .85)); let js = Math.min(Math.abs(vs) * w.m * .85, lim2 * sh * muL * room) * -Math.sign(vs);
+      const al = Math.atan2(Math.abs(vs), Math.abs(vl) + .6), xx = al / P.peak, sh0 = xx < 1 ? Math.sin(xx * 1.5708) : 1 - (1 - P.slide) * clamp((xx - 1) / 2.4, 0, 1), lo = clamp((spd - 1.5) / 4, 0, 1), sh = lerp(1, sh0, lo), room = Math.sqrt(Math.max(.2, 1 - (jl / lim2) ** 2 * (lock ? .85 : .62))); let js = Math.min(Math.abs(vs) * w.m * .85, lim2 * sh * muL * room) * -Math.sign(vs);
       w.jx = fx * jl + sx * js; w.jy = fyy * jl + sy * js; w.jz = fz * jl + sz * js; w.fj = jl; w.sj = js; w.lock = lock;
       const sk = Math.max(xx > 1.25 ? clamp((xx - 1.25) / 2, 0, 1) * clamp(Math.abs(vs) / 3, 0, 1) : 0, lock ? clamp(av / 6, 0, 1) : 0, wsp * (av < 14 ? 1 : .4)); w.slip += (sk - w.slip) * Math.min(1, h * 25); slide = Math.max(slide, sk); spinS = Math.max(spinS, wsp);
       const om = lock ? 0 : vl / w.r * (1 + wsp * (thr ? .8 : -.6)) + (wsp && av < 3 ? Math.sign(a) * wsp * 22 : 0); w.omega += (om - w.omega) * Math.min(1, h * 40);
     }
-    for (const w of ws) if (w.jx || w.jz || w.jy) { const hS = com.y * (1 - P.rollInf), hL = com.y * (1 - P.pitchInf), t = Math.abs(w.sj) / (Math.abs(w.sj) + Math.abs(w.fj) + 1e-6), hh = lerp(hL, hS, t); this.impulse(w.jx, w.jy, w.jz, w.px + U.x * hh, w.py + U.y * hh, w.pz + U.z * hh); }
+    const rg = clamp(1.6 - Math.abs(R.x * N.x + R.y * N.y + R.z * N.z) * 7, 0, 1); // je schräger, desto weniger kippt die Reifenkraft: nur Bordsteine und Stöße werfen um
+    for (const w of ws) if (w.jx || w.jz || w.jy) { const hS = com.y * (1 - P.rollInf * rg), hL = com.y * (1 - P.pitchInf), t = Math.abs(w.sj) / (Math.abs(w.sj) + Math.abs(w.fj) + 1e-6), hh = lerp(hL, hS, t); this.impulse(w.jx, w.jy, w.jz, w.px + U.x * hh, w.py + U.y * hh, w.pz + U.z * hh); }
     this.slide += (slide - this.slide) * Math.min(1, h * 20); this.spinning = spinS;
     // Luftwiderstand, Gierdämpfung, sanfte Stabilisierung
     const df = this.ca * av * h * (boost > 1 ? .7 : 1); this.vel.x -= this.vel.x * df; this.vel.z -= this.vel.z * df; const wy = this.w.x * U.x + this.w.y * U.y + this.w.z * U.z;
-    if (on) { const k = P.yawDamp * h * (this.hb > .3 ? .5 : 1); let yaw = -wy * k; if (av > 4) yaw += -beta * P.stab * h * (1 - this.hb * .85) * clamp(on / ws.length, 0, 1) * (vf > 0 ? 1 : 0); this.w.x += U.x * yaw; this.w.y += U.y * yaw; this.w.z += U.z * yaw; const wr = this.w.x * B.x + this.w.y * B.y + this.w.z * B.z, dr = -wr * h * .8; this.w.x += B.x * dr; this.w.y += B.y * dr; this.w.z += B.z * dr; }
+    if (on) { const k = P.yawDamp * h * (this.hb > .3 ? .5 : 1); let yaw = -wy * k; if (av > 4 && vf > 0) yaw += -beta * h * clamp(on / ws.length, 0, 1) * (P.stab * (1 - this.hb * .85) + Math.max(0, Math.abs(beta) - .55) * 9 * (1 - this.hb * .4)); this.w.x += U.x * yaw; this.w.y += U.y * yaw; this.w.z += U.z * yaw; const wr = this.w.x * B.x + this.w.y * B.y + this.w.z * B.z, dr = -wr * h * .8; this.w.x += B.x * dr; this.w.y += B.y * dr; this.w.z += B.z * dr; }
     else if (this.airT > .12) { const k = P.air * h; const st = c.steer, th = c.throttle, dy = -st * .9 * k, dp = -th * .7 * k; this.w.x += U.x * dy + R.x * dp; this.w.y += U.y * dy + R.y * dp; this.w.z += U.z * dy + R.z * dp; this.w.multiplyScalar(1 - h * .5); }
     // Zweirad: legt sich in die Kurve
     if (two && U.y > .2) { const al = on && av > .6 ? clamp(Math.atan(-wy * vf / G) * (P.leanK ?? 1), -P.lean, P.lean) : 0, ro = Math.asin(clamp(R.y, -1, 1)), wr = this.w.x * B.x + this.w.y * B.y + this.w.z * B.z, tq = ((-al - ro) * 130 - wr * 20) * h; this.w.x += B.x * tq; this.w.y += B.y * tq; this.w.z += B.z * tq; }

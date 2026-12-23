@@ -4,13 +4,14 @@ const F = { gruen: '#0f2f2e', gruen2: '#18443f', papier: '#f3ead6', tinte: '#141
 export const FARBE = F;
 export class Anzeige {
   constructor(g, boote) {
-    this.g = g; this.boote = boote; const k = this.k = clamp(innerHeight / 720, .72, 1.7), W = this.W = 620, H = this.H = 178; this.px = Math.min(2, devicePixelRatio) * k;
+    this.g = g; this.boote = boote; const k = this.k = clamp(Math.min(innerHeight / 720, innerWidth / 900), .6, 1.7) * .92, W = this.W = 620, H = this.H = 178; this.px = Math.min(2, devicePixelRatio) * k;
     this.root = g.html(`<style>
 .rd{position:absolute;font-family:var(--schrift-text,"Avenir Next",Arial,sans-serif);color:#f3ead6}
 .rd-b{position:absolute;left:0;top:0;max-width:min(21em,34vw);background:#fffaf0;color:#14110f;font-weight:800;font-size:${17 * k}px;line-height:1.14;padding:.55em .8em .5em;border-radius:1.1em;box-shadow:0 .18em 0 #0003,0 .4em 1em #0005;transition:opacity .16s;opacity:0;will-change:transform;text-wrap:balance}
 .rd-b small{display:block;font-size:.62em;letter-spacing:.08em;text-transform:uppercase;color:#b5392b;margin-bottom:.15em}
-.rd-b::after{content:"";position:absolute;right:1.6em;bottom:-.62em;border:.7em solid transparent;border-top-color:#fffaf0;border-bottom:0;border-right-width:.1em}
-.rd-b.li::after{right:auto;left:1.6em;border-right-width:.7em;border-left-width:.1em}
+.rd-b::after{content:"";position:absolute;right:-.85em;top:58%;border:.45em solid transparent;border-left:1em solid #fffaf0;border-right:0}
+.rd-b.laut::after{border-left-color:#ffe9a8}
+.rd-b.li::after{right:auto;left:1.6em;top:auto;bottom:-.62em;border:.7em solid transparent;border-top-color:#fffaf0;border-bottom:0;border-left-width:.1em}
 .rd-b.an{opacity:1}.rd-b.laut{font-size:${23 * k}px;background:#ffe9a8}
 .rd-n{position:absolute;left:0;top:0;font:800 ${11.5 * k}px/1 var(--schrift-plakat,"Arial Narrow",Arial);letter-spacing:.05em;text-transform:uppercase;padding:.36em .6em .3em;border-radius:.3em;white-space:nowrap;opacity:0;transition:opacity .25s;will-change:transform;box-shadow:0 .1em .4em #0006}
 .rd-w{position:absolute;left:50%;top:33%;transform:translate(-50%,-50%);font:900 ${44 * k}px/1 var(--schrift-plakat,"Arial Narrow",Impact);text-transform:uppercase;letter-spacing:.01em;text-shadow:0 .05em 0 #14110f,0 0 .5em #0009;opacity:0;white-space:nowrap;text-align:center}
@@ -19,7 +20,7 @@ export class Anzeige {
 .rd-blitz{position:absolute;inset:0;background:#fff;opacity:0}
 .rd-karte{position:absolute;left:7vw;bottom:15vh;opacity:0;transform:translateX(-2em);transition:.3s;max-width:30em}.rd-karte.an{opacity:1;transform:none}.rd-karte h3{margin:0;font:900 ${46 * k}px/.95 var(--schrift-plakat,"Arial Narrow",Impact);text-transform:uppercase;text-shadow:0 .05em 0 #14110f,0 0 .6em #0008}.rd-karte p{margin:.5em 0 0;font-size:${17 * k}px;font-weight:600;background:#0f2f2ed9;padding:.5em .8em;border-radius:.3em}
 .rd-tipp{position:absolute;left:50%;bottom:${10 * k}px;transform:translateX(-50%);font-size:${12.5 * k}px;font-weight:700;opacity:.9;text-shadow:0 1px 3px #000}
-</style><div class="rd rd-blitz"></div><canvas class="rd" style="left:50%;bottom:${16 * k}px;width:${W * k}px;height:${H * k}px;margin-left:${-W * k / 2}px"></canvas>${boote.map((b, i) => `<div class="rd rd-n" data-i="${i}" style="background:${b.farbe};color:${b.schrift ?? '#fff'}">${b.kurz ?? b.name}</div>`).join('')}<div class="rd rd-b" data-b="0"></div><div class="rd rd-b li" data-b="1"></div><div class="rd rd-w"></div><div class="rd rd-karte"><h3></h3><p></p></div><div class="rd rd-tipp"></div><div class="rd rd-foto"><canvas width="960" height="330"></canvas><div><b></b><span></span></div></div>`);
+</style><div class="rd rd-blitz"></div><canvas class="rd" style="left:50%;bottom:${12 * k}px;width:${W * k}px;height:${H * k}px;margin-left:${-W * k / 2}px"></canvas>${boote.map((b, i) => `<div class="rd rd-n" data-i="${i}" style="background:${b.farbe};color:${b.schrift ?? '#fff'}">${b.kurz ?? b.name}</div>`).join('')}<div class="rd rd-b" data-b="0"></div><div class="rd rd-b li" data-b="1"></div><div class="rd rd-w"></div><div class="rd rd-karte"><h3></h3><p></p></div><div class="rd rd-tipp"></div><div class="rd rd-foto"><canvas width="960" height="330"></canvas><div><b></b><span></span></div></div>`);
     const $ = (s) => this.root.querySelector(s); this.c = this.root.querySelector('canvas'); this.c.width = W * this.px; this.c.height = H * this.px; this.x = this.c.getContext('2d'); this.namen = [...this.root.querySelectorAll('.rd-n')]; this.bl = [...this.root.querySelectorAll('.rd-b')].map((e) => ({ e, bis: 0 })); this.wort = $('.rd-w'); this.karte = $('.rd-karte'); this.tipp = $('.rd-tipp'); this.foto = $('.rd-foto'); this.blitzE = $('.rd-blitz'); this.fotoC = this.foto.querySelector('canvas');
     this.font = getComputedStyle(document.documentElement).getPropertyValue('--schrift-plakat').trim() || '"Arial Narrow",Arial'; this.urteil = [{ t: 9 }, { t: 9 }]; this.v = new g.THREE.Vector3(); this.zeit = 0; this.puls = 0; this.pusteA = 1; this.zeig = 0;
   }
@@ -32,14 +33,14 @@ export class Anzeige {
   /** Weltpunkt -> Bildpunkt oder null */
   bild(x, y, z) { const v = this.v.set(x, y, z).project(this.g.ctx.camera); return v.z > 1 || v.z < -1 ? null : { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }
   frame(real, z) {
-    this.zeit += real; for (const u of this.urteil) u.t += real; for (const [i, b] of this.bl.entries()) { b.t = (b.t ?? 0) + real; const an = this.zeit < b.bis; b.e.classList.toggle('an', an); if (!an && b.t > .4 && b.bis === 0) continue; const p = i ? z.blase2 : z.blase; if (!p) { b.e.classList.remove('an'); continue; } const w = b.e.offsetWidth, h = b.e.offsetHeight, r = b.laut ? Math.sin(this.zeit * 47) * 1.4 : 0, q = clamp(b.t / .14, .4, 1); b.e.style.transform = `translate(${clamp(i ? p.x - w * .15 : p.x - w * .86, 8, innerWidth - w - 8) + r}px,${clamp(p.y - h - 22 * this.k, 74 * this.k, innerHeight - h - 8)}px) scale(${q})`; }
+    this.zeit += real; for (const u of this.urteil) u.t += real; for (const [i, b] of this.bl.entries()) { b.t = (b.t ?? 0) + real; const an = this.zeit < b.bis; b.e.classList.toggle('an', an); if (!an && b.t > .4 && b.bis === 0) continue; const p = i ? z.blase2 : z.blase; if (!p) { b.e.classList.remove('an'); continue; } const w = b.e.offsetWidth, h = b.e.offsetHeight, r = b.laut ? Math.sin(this.zeit * 47) * 1.4 : 0, q = clamp(b.t / .14, .4, 1); b.e.style.transform = `translate(${clamp(i ? p.x - w * .15 : p.x - w - 46 * this.k, 8, innerWidth - w - 8) + r}px,${clamp(i ? p.y - h - 22 * this.k : p.y - h * .62, 74 * this.k, innerHeight - h - 8)}px) scale(${q})`; }
     z.namen?.forEach((p, i) => { const e = this.namen[i]; if (!p) { e.style.opacity = 0; return; } e.style.opacity = p.a ?? .9; e.style.transform = `translate(${Math.round(p.x - e.offsetWidth / 2)}px,${Math.round(p.y)}px)`; });
-    this.zeig += ((z.zeig ? 1 : 0) - this.zeig) * Math.min(1, real * 6); this.c.style.opacity = this.zeig; if (this.zeig > .01) this.#male(z, real);
+    this.zeig += (+z.zeig - this.zeig) * Math.min(1, real * 6); this.c.style.opacity = this.zeig; if (this.zeig > .01) this.#male(z, real);
   }
   #male(z, real) {
     const c = this.x, S = z.schlag, W = this.W, H = this.H, t = this.zeit; c.setTransform(this.px, 0, 0, this.px, 0, 0); c.clearRect(0, 0, W, H); const cx = W / 2, cy = 82, A = 128, B = 33, txt = (s, x, y, g, f = F.papier, al = 'center', w = 800) => { c.font = `${w} ${g}px ${this.font}`; c.textAlign = al; c.textBaseline = 'middle'; c.fillStyle = f; c.fillText(s, x, y); };
     // Grundplatte
-    c.fillStyle = 'rgba(12,36,36,.82)'; c.beginPath(); c.roundRect(2, 18, W - 4, H - 20, 14); c.fill(); c.strokeStyle = 'rgba(243,234,214,.22)'; c.lineWidth = 1.5; c.stroke();
+    c.fillStyle = 'rgba(12,36,36,.74)'; c.beginPath(); c.roundRect(2, 18, W - 4, H - 20, 14); c.fill(); c.strokeStyle = 'rgba(243,234,214,.22)'; c.lineWidth = 1.5; c.stroke();
     // Streckenband
     const x0 = 26, x1 = W - 40; c.strokeStyle = 'rgba(243,234,214,.35)'; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath(); c.moveTo(x0, 32); c.lineTo(x1, 32); c.stroke(); for (let i = 0; i < 8; i++) { c.fillStyle = (i + (i >> 2)) % 2 ? F.tinte : F.papier; c.fillRect(x1 + 2 + (i % 2) * 5, 23 + (i >> 1) * 5, 5, 5); } for (const b of [...z.boote].reverse()) { const x = x0 + (x1 - x0) * clamp(b.q, 0, 1); c.fillStyle = b.farbe; c.strokeStyle = b.ich ? '#fff' : 'rgba(255,255,255,.75)'; c.lineWidth = b.ich ? 2.4 : 1.4; c.beginPath(); c.ellipse(x, 32, b.ich ? 11 : 8.5, b.ich ? 5.6 : 4.4, 0, 0, TAU); c.fill(); c.stroke(); }
     // Schlagzahl links

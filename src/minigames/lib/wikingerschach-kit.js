@@ -1,9 +1,13 @@
 // Werkzeug für Wikingerschach und Boule: weiche Kamera, Partikel, hochspringende Zahlen, Sprechblasen, Kraftbogen, Zeitlupe. const K = makeKit(g); K.frame(dt) einmal je Bild nach der Physik.
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mat } from '../../gfx/materials.js';
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, damp = (a, b, k, dt) => b + (a - b) * Math.exp(-k * dt);
 export const ease = (t) => (t = clamp(t, 0, 1), t * t * (3 - 2 * t)), out3 = (t) => 1 - (1 - clamp(t, 0, 1)) ** 3, TAU = Math.PI * 2;
 /** Beutel ohne Wiederholung: const f = bag(rnd, [a, b, c]); f() */
 export function bag(rnd, list) { let l = []; return () => { if (!l.length) { l = [...list]; for (let i = l.length - 1; i > 0; i--) { const j = rnd() * (i + 1) | 0; [l[i], l[j]] = [l[j], l[i]]; } } return l.pop(); }; }
 
+const ICON = { klotz: 'M-4.500-8h9v16h-9z', hut: 'M-12 1c0-7 6-9 12-9s12 2 12 7c0 3-4 3.500-4 3.500v4.500h-16v-4.500s-4 0-4-1.500z', sau: 'M0-7a7 7 0 1 0 .01 0z', ziel: 'M0-9a9 9 0 1 0 .01 0zM0-4.500a4.500 4.500 0 1 1-.01 0z' };
 const CSS = `
 .kb{position:absolute;inset:0;overflow:hidden;pointer-events:none;color:var(--papier,#f3ead6);font:600 16px/1.25 var(--schrift-text,"Avenir Next",sans-serif)}
 .kb>*{position:absolute}
@@ -11,7 +15,7 @@ const CSS = `
 .kb-bub{left:0;top:0;max-width:19em;background:var(--papier,#f3ead6);color:var(--tinte,#14110f);padding:.5em .85em .6em;border-radius:.3em;font-size:17px;line-height:1.27;font-weight:600;box-shadow:0 .3em 1.1em #14110f66,inset 0 0 0 .06em #14110f33;opacity:0;transition:opacity .14s;will-change:transform}
 .kb-bub b{display:block;font:800 .72em/1.2 var(--schrift-plakat,sans-serif);letter-spacing:.08em;text-transform:uppercase;color:var(--siegel,#b5392b)}
 .kb-bub i{position:absolute;left:50%;bottom:-6px;width:14px;height:14px;margin-left:-7px;background:var(--papier,#f3ead6);transform:rotate(45deg)}
-.kb-hint{left:50%;bottom:24px;transform:translateX(-50%);background:rgb(12 38 37/.88);box-shadow:inset 0 0 0 .07em rgb(243 234 214/.2);padding:.5em 1em;border-radius:.2em;font-size:16px;white-space:nowrap;opacity:0;transition:opacity .2s}
+.kb-hint{left:50%;bottom:12px;transform:translateX(-50%);background:rgb(12 38 37/.88);box-shadow:inset 0 0 0 .07em rgb(243 234 214/.2);padding:.5em 1em;border-radius:.2em;font-size:16px;white-space:nowrap;opacity:0;transition:opacity .2s}
 .kb-hint kbd{display:inline-block;background:var(--papier,#f3ead6);color:var(--tinte,#14110f);border-radius:.18em;padding:0 .5em;margin:0 .25em;font:800 .92em/1.5 var(--schrift-plakat,sans-serif)}
 .kb-big{left:50%;top:27%;transform:translate(-50%,-50%);text-align:center;font:800 58px/1.02 var(--schrift-plakat,sans-serif);text-shadow:0 .05em 0 #14110faa,0 .06em .5em #14110fcc;opacity:0;white-space:nowrap}
 .kb-big small{display:block;font:600 21px/1.3 var(--schrift-text,sans-serif);margin-top:.4em;text-shadow:0 1px 3px #14110f,0 0 14px #14110faa}
@@ -77,6 +81,14 @@ export function makeKit(g, extra = '') {
   };
   g.off.push(() => { soft.dispose(); pm.dispose(); chipM.dispose(); chips.dispose(); });
 
+  // --- Arm der Spielfigur (hängt an der Kamera): {arm, fist}. Ursprung = Schulter, Faust bei y -0.67; in der Faust liegt der Griff entlang z ---
+  K.arm = (color, rad = .036) => {
+    const arm = new THREE.Group(), fist = new THREE.Group(), F = (geo) => { const q = geo.index ? geo.toNonIndexed() : geo; for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k); return q; }, join = (l) => mergeGeometries(l.map(F)), T = rad + .009, skin = mat('skin');
+    const fing = [new RoundedBoxGeometry(.066, .026, .082, 3, .0125).rotateZ(-.18).translate(.004, T + .006, .004)]; for (let i = 0; i < 4; i++) { const q = .0102 - Math.abs(i - 1.3) * .0005; fing.push(new THREE.TorusGeometry(T, q, 8, 16, 3.9).rotateZ(2.35).translate(0, 0, -.031 + i * .0208), new THREE.SphereGeometry(q * 1.18, 8, 6).translate(-T * .7, T * .72, -.031 + i * .0208)); } fing.push(new THREE.TorusGeometry(T + .003, .0112, 8, 12, 1.9).rotateZ(-.75).rotateX(-.3).translate(0, .003, -.044)); // Handrücken, vier Finger mit Knöcheln, Daumen
+    const hand = new THREE.Mesh(join(fing), skin), low = new THREE.Mesh(join([new THREE.CylinderGeometry(.052, .031, .36, 16, 1).translate(0, -.42, 0), new THREE.SphereGeometry(.0325, 12, 10).translate(0, -.602, 0)]), skin), sleeve = new THREE.Mesh(join([new THREE.CylinderGeometry(.088, .068, .26, 18).translate(0, -.15, 0), new THREE.TorusGeometry(.066, .008, 6, 20).rotateX(Math.PI / 2).translate(0, -.278, 0)]), mat('fabric', { color }));
+    fist.position.set(-.012, -.655 - rad * .4, -.012); fist.rotation.x = -.85; fist.add(hand); arm.add(low, sleeve, fist); arm.visible = false; ctx.camera.add(arm); g.off.push(() => { arm.removeFromParent(); for (const m of [hand, low, sleeve]) m.geometry.dispose(); }); return { arm, fist };
+  };
+
   // --- Leinwand-Textur ---
   K.canvas = (w, h, draw, { srgb = true, repeat } = {}) => { const e = document.createElement('canvas'); e.width = w; e.height = h; draw(e.getContext('2d'), w, h); const x = new THREE.CanvasTexture(e); if (srgb) x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 8; if (repeat) { x.wrapS = x.wrapT = THREE.RepeatWrapping; x.repeat.set(...repeat); } g.off.push(() => x.dispose()); return x; };
   /** eigenes Material, wird am Ende entsorgt */
@@ -84,11 +96,11 @@ export function makeKit(g, extra = '') {
 
   // --- Kraftbogen unten: K.gauge.set({p, marks:[{p, icon, on}], label}), K.gauge.show(bool) ---
   K.gauge = (() => {
-    const W = 420, H = 118, R = 330, A = .62, d = mk('', `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="display:block;overflow:visible"></svg>`); d.style.cssText = `left:50%;bottom:64px;margin-left:${-W / 2}px;opacity:0;transition:opacity .15s;filter:drop-shadow(0 3px 5px #0006)`; const svg = d.firstChild, NS = 'http://www.w3.org/2000/svg', el = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); svg.append(e); return e; };
+    const W = 380, H = 104, R = 300, A = .6, d = mk('', `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="display:block;overflow:visible"></svg>`); d.style.cssText = `left:50%;bottom:50px;margin-left:${-W / 2}px;opacity:0;transition:opacity .15s;filter:drop-shadow(0 3px 5px #0006)`; const svg = d.firstChild, NS = 'http://www.w3.org/2000/svg', el = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); svg.append(e); return e; };
     const at = (p, r = R) => { const a = -A + 2 * A * p; return [W / 2 + Math.sin(a) * r, 24 + R - Math.cos(a) * r]; }, arc = (a, b) => { const [x, y] = at(a), [X, Y] = at(b); return `M${x} ${y}A${R} ${R} 0 0 1 ${X} ${Y}`; };
     el('path', { d: arc(0, 1), stroke: '#17140fcc', 'stroke-width': 20, fill: 'none', 'stroke-linecap': 'round' }); const zone = el('path', { stroke: '#8fd06a', 'stroke-width': 12, fill: 'none', opacity: .9 }), fill = el('path', { stroke: '#f3b53f', 'stroke-width': 8, fill: 'none', 'stroke-linecap': 'round' }), mk2 = el('g', {}), nd = el('circle', { r: 11, fill: '#fff', stroke: '#17140f', 'stroke-width': 3 }); let key = '';
     return { el: d, show(v) { d.style.opacity = v ? 1 : 0; }, set({ p, marks, zone: z }) {
-      const k = JSON.stringify([marks, z]); if (k !== key) { key = k; mk2.innerHTML = ''; for (const m of marks) { const [x, y] = at(m.p, R - 13), [X, Y] = at(m.p, R + 13), [u, v] = at(m.p, R + 26); const l = document.createElementNS(NS, 'path'); l.setAttribute('d', `M${x} ${y}L${X} ${Y}`); l.setAttribute('stroke', m.color ?? '#fff'); l.setAttribute('stroke-width', m.on ? 4 : 2); mk2.append(l); const t = document.createElementNS(NS, 'text'); t.textContent = m.icon; t.setAttribute('x', u); t.setAttribute('y', v + 5); t.setAttribute('text-anchor', 'middle'); t.setAttribute('font-size', m.size ?? 15); t.setAttribute('font-weight', 800); t.setAttribute('fill', m.color ?? '#fff'); mk2.append(t); } if (z) { zone.setAttribute('d', arc(clamp(z[0], 0, 1), clamp(z[1], 0, 1))); zone.style.display = ''; } else zone.style.display = 'none'; }
+      const k = JSON.stringify([marks, z]); if (k !== key) { key = k; mk2.innerHTML = ''; for (const m of marks) { const [x, y] = at(m.p, R - 13), [X, Y] = at(m.p, R + 13), [u, v] = at(m.p, R + 26); const l = document.createElementNS(NS, 'path'); l.setAttribute('d', `M${x} ${y}L${X} ${Y}`); l.setAttribute('stroke', m.color ?? '#fff'); l.setAttribute('stroke-width', m.on ? 4 : 2); mk2.append(l); const t = document.createElementNS(NS, 'path'); t.setAttribute('d', ICON[m.icon] ?? ICON.klotz); t.setAttribute('transform', `translate(${u} ${v - 1}) scale(${m.size ?? 1})`); t.setAttribute('fill', m.color ?? '#fff'); t.setAttribute('stroke', '#14110f'); t.setAttribute('stroke-width', 1.5); mk2.append(t); } if (z) { zone.setAttribute('d', arc(clamp(z[0], 0, 1), clamp(z[1], 0, 1))); zone.style.display = ''; } else zone.style.display = 'none'; }
       const [x, y] = at(clamp(p, 0, 1)); nd.setAttribute('cx', x.toFixed(1)); nd.setAttribute('cy', y.toFixed(1)); fill.setAttribute('d', arc(0, Math.max(.001, clamp(p, 0, 1)))); } };
   })();
   return K;

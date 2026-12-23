@@ -88,11 +88,9 @@ export class Wucht {
   ende() { this.ctx.time.scale = 1; }
 }
 
-/** Echte Züge in der Nähe ausblenden, solange gespielt wird. Gibt eine Funktion zum Wiederherstellen zurück. */
-export function zuegeWeg(ctx) {
-  const T = ctx.trains, weg = new Map(); if (!T) return { update() {}, ende() {} };
-  return {
-    update() { for (const z of T.list ?? []) { const o = z.object3d ?? z.group ?? z.root; if (o?.isObject3D && !weg.has(o)) { weg.set(o, o.visible); } if (o?.isObject3D) o.visible = false; } },
-    ende() { for (const [o, v] of weg) o.visible = v; },
+/** Echte Züge von den Spielgleisen nehmen, solange gespielt wird (linien: Nummern aus rail.main). Neue schickt der Fahrplan danach von selbst. */
+export function zuegeWeg(ctx, linien) {
+  let n = 0; return {
+    update() { const T = ctx.trains; if (n++ % 30 || !T?.entferne) return; for (const z of [...(T.list ?? [])]) if (linien.includes(z.line) && z !== T.fahrt?.an?.zug) try { T.entferne(z); } catch { /* fremdes System */ } },
   };
 }

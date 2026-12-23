@@ -90,7 +90,7 @@ void RE_Direct_Lambert( const in IncidentLight directLight, const in vec3 geomet
   vec3 c = material.diffuseColor, thru = c * vec3( 1.25, 1.25, .55 ) * ( back * 1.1 + .22 * saturate( .5 - nl ) ) * vegLeaf;
   reflectedLight.directDiffuse += directLight.color * RECIPROCAL_PI * ( c * wrap + thru );
 }
-void RE_IndirectDiffuse_Lambert( const in vec3 irradiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight ) { reflectedLight.indirectDiffuse += irradiance * BRDF_Lambert( material.diffuseColor ); }
+void RE_IndirectDiffuse_Lambert( const in vec3 irradiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight ) { reflectedLight.indirectDiffuse += irradiance * BRDF_Lambert( material.diffuseColor ) * mix( vec3( 1. ), vec3( 1.5, 1.5, 1.15 ), vegLeaf ); } // Laub streut viel Licht weiter
 #define RE_Direct RE_Direct_Lambert
 #define RE_IndirectDiffuse RE_IndirectDiffuse_Lambert
 `;
@@ -115,7 +115,7 @@ export function plantMaterial(kind, { fade = [55, 72], a2c = true, side = THREE.
       #ifdef VEG_MID
         if (vIg <= 1. - vVeg.x || vIg > vVeg.y) discard;
       #endif
-      vec4 vTx = texture(uLeaf, vLeaf); vegLeaf = vVeg.w; diffuseColor.a = vegLeaf > .5 ? vegLodA(vLeaf.xy * 256., vTx.a) : 1.; diffuseColor.rgb = vegTint(vTx.rgb, vTint.x, vTint.y, vegLeaf) * vVeg.z;`);
+      vec4 vTx = texture(uLeaf, vLeaf); vegLeaf = vVeg.w; diffuseColor.a = vegLeaf > .5 ? vegLodA(vLeaf.xy * float(textureSize(uLeaf, 0).x), vTx.a) : 1.; diffuseColor.rgb = vegTint(vTx.rgb, vTint.x, vTint.y, vegLeaf) * vVeg.z;`);
     f = rep(f, '#include <lights_lambert_pars_fragment>', LAMBERT); f = rep(f, '#include <normal_fragment_begin>', NORMAL_F); s.vertexShader = v; s.fragmentShader = f;
   };
   m.customProgramCacheKey = () => 'veg-' + kind + fade.join(); return m;

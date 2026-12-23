@@ -13,7 +13,7 @@ h1, h2, h3, p, ul, dl, dd, figure { margin: 0; padding: 0; }
 a { color: inherit; text-decoration-thickness: .09em; text-underline-offset: .2em; }
 a:hover { text-decoration-thickness: .16em; }
 :focus-visible { outline: 3px solid var(--messing); outline-offset: 4px; }
-.papier :focus-visible { outline-color: var(--rot); }
+.papier :focus-visible, .messing :focus-visible { outline-color: var(--rot); }
 .i { fill: var(--schwarz); } .p { fill: var(--papier); } .r { fill: var(--rot); } .b { fill: var(--messing); } .g { fill: var(--gruen); } .h, .g2 { fill: var(--gruen-hell); } .g1 { fill: #1b4a46; }
 .sp { fill: none; stroke: var(--papier); stroke-width: 1.4; } .ip { fill: var(--schwarz); stroke: var(--papier); stroke-width: 2.4; paint-order: stroke; }
 .lager { position: absolute; }
@@ -28,8 +28,8 @@ a:hover { text-decoration-thickness: .16em; }
 .leiste nav { display: flex; gap: 1.6em; } .leiste a { text-decoration: none; padding: .3em 0; margin: -.3em 0; } .leiste a:hover { text-decoration: underline; }
 .sonne { width: calc(200 * var(--e)); height: calc(200 * var(--e)); left: calc(50% + (var(--sx) - 100) * var(--e)); top: calc(var(--ufer) - (var(--sy) + 100) * var(--e)); overflow: visible; }
 .titel { left: calc(var(--rand) - .02em); top: calc(var(--H) * .095); font: 400 min(27vw, var(--H) * .46)/.72 var(--plakat); text-transform: uppercase; white-space: nowrap; will-change: transform; }
-.titel span { position: relative; display: inline-block; background: repeating-linear-gradient(91.5deg, var(--papier) 0 .034em, #e9ddc2 .036em .04em, var(--papier) .043em .071em, #ece1c9 .073em .076em); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.titel span::before { content: attr(data-t); position: absolute; left: .022em; top: .02em; z-index: -1; color: var(--rot); }
+.titel span { position: relative; left: .022em; top: .02em; display: inline-block; color: var(--rot); }
+.titel span::before { content: attr(data-t); position: absolute; left: -.022em; top: -.02em; background: repeating-linear-gradient(91.5deg, var(--papier) 0 .034em, #e9ddc2 .036em .04em, var(--papier) .043em .071em, #ece1c9 .073em .076em); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .szene { width: calc(1600 * var(--e)); height: calc(620 * var(--e)); left: calc(50% - 800 * var(--e)); top: calc(var(--ufer) - 400 * var(--e)); overflow: visible; }
 .fluss { inset: var(--ufer) 0 0; background: linear-gradient(#17443f, #0c2625 70%); overflow: hidden; }
 .fluss i { position: absolute; inset: 0 -900px 0 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='260'%3E%3Cpath fill='%236f9a7f' fill-opacity='.55' d='M40 20l60-2 50 2-60 3zM330 34l80-3 60 3-70 3zM620 16l50-2 60 2-60 3zM760 48l70-3 60 3-70 3zM180 66l90-3 70 4-90 3zM520 78l100-4 70 4-90 4zM60 104l90-3 90 4-100 3zM740 112l80-3 60 3-60 4zM380 128l110-4 90 5-110 3zM140 158l80-4 90 4-90 4zM640 168l110-4 80 4-90 5zM420 200l100-4 100 5-110 4zM70 216l100-4 70 4-80 4zM700 230l90-3 90 3-90 5z'/%3E%3C/svg%3E") 0 6px repeat-x; -webkit-mask: linear-gradient(90deg, #0000 24%, #000 60%); mask: linear-gradient(90deg, #0000 24%, #000 60%); }
@@ -52,13 +52,17 @@ a:hover { text-decoration-thickness: .16em; }
 /* Abschnitte */
 section, footer { position: relative; }
 .papier { background: var(--papier); color: var(--schwarz); } .rot { background: var(--rot); } .gruen { background: var(--gruen); } .schwarz { background: var(--schwarz); }
-.kante { position: absolute; left: 0; bottom: calc(100% - 1px); width: 100%; height: 14px; display: block; fill: var(--papier); } .rot > .kante { fill: var(--rot); } .gruen > .kante { fill: var(--gruen); } .schwarz > .kante { fill: var(--schwarz); }
+.messing { background: var(--messing); color: var(--schwarz); --schnabel: var(--rot); } .kante { position: absolute; left: 0; bottom: calc(100% - 1px); width: 100%; height: 14px; display: block; fill: var(--papier); } .messing > .kante { fill: var(--messing); } .rot > .kante { fill: var(--rot); } .gruen > .kante { fill: var(--gruen); } .schwarz > .kante { fill: var(--schwarz); }
 .satz { max-width: 1300px; margin: 0 auto; padding: clamp(56px, 8vw, 112px) var(--rand); }
 h2 { font: 400 clamp(2.4rem, 1.3rem + 4.4vw, 5rem)/1.06 var(--plakat); text-transform: uppercase; letter-spacing: .006em; text-wrap: balance; margin-bottom: .42em; }
-.papier h2 { text-shadow: .035em .03em 0 color-mix(in srgb, var(--rot) 62%, var(--papier)); } .rot h2 { text-shadow: .035em .03em 0 #7d2319; } .gruen h2 { text-shadow: .035em .03em 0 var(--rot); } .schwarz h2 { font-size: clamp(2rem, 1.3rem + 2vw, 3.2rem); }
+.messing h2 { text-shadow: .035em .03em 0 var(--papier); } .papier h2 { text-shadow: .035em .03em 0 color-mix(in srgb, var(--rot) 62%, var(--papier)); } .rot h2 { text-shadow: .035em .03em 0 #7d2319; } .gruen h2 { text-shadow: .035em .03em 0 var(--rot); } .schwarz h2 { font-size: clamp(2rem, 1.3rem + 2vw, 3.2rem); }
 h3 { font: 400 1.5em/1.1 var(--plakat); text-transform: uppercase; letter-spacing: .015em; margin-bottom: .3em; }
 p + p { margin-top: .8em; } p { hyphens: auto; text-wrap: pretty; } .auftakt p { hyphens: manual; }
-.vor { max-width: 38em; margin-bottom: 2.2em; }
+.vor { max-width: 38em; margin-bottom: 2.2em; } .mehr { max-width: 44em; margin-top: 1.8em; }
+
+#schwalbe { overflow-x: clip; } #schwalbe .satz { padding-block: clamp(48px, 6vw, 90px) 0; grid-template-columns: 6fr 5fr; align-items: end; } #schwalbe .text { padding-bottom: clamp(28px, 5vw, 72px); } #schwalbe h2 { font-size: clamp(3.2rem, 1.6rem + 6vw, 6.6rem); }
+.moped { display: block; width: 100%; overflow: visible; margin-bottom: -2px; }
+.pflaster { height: clamp(46px, 6vw, 78px); background: var(--schwarz) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='78'%3E%3Cpath fill='%23f3ead6' d='M12 16l34-1.500v3zM74 13l26-1.500v3zM130 17l40-1.500v3zM204 14l30-1.500v3zM262 17l36-1.500v3zM330 13l28-1.500v3zM384 17l26-1.500v3zM30 34l44-2v4zM108 37l36-2v4zM180 33l48-2v4zM262 37l40-2v4zM336 34l46-2v4zM4 56l52-2.500v5zM92 53l56-2.500v5zM190 57l50-2.500v5zM280 53l54-2.500v5zM366 57l44-2.500v5z'/%3E%3C/svg%3E") 0 0 repeat-x; }
 
 .bogen { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; background: var(--schwarz); border: 3px solid var(--schwarz); }
 .bogen li { background: var(--papier); min-width: 0; padding-bottom: 1.1em; }
@@ -67,7 +71,7 @@ p + p { margin-top: .8em; } p { hyphens: auto; text-wrap: pretty; } .auftakt p {
 .bg-g { background: var(--gruen); } .bg-b { background: var(--messing); } .bg-r { background: var(--rot); } .bg-i { background: var(--schwarz); } .bg-p { background: var(--papier-tief); }
 
 .zwei { display: grid; grid-template-columns: 5fr 6fr; gap: clamp(28px, 6vw, 96px); align-items: center; } .gleich { grid-template-columns: 1fr 1fr; align-items: start; }
-#geschichte .satz { padding-top: clamp(110px, 12vw, 170px); }
+#geschichte { overflow-x: clip; } #geschichte .satz { padding-top: clamp(110px, 12vw, 170px); }
 .flug { position: absolute; left: 0; top: clamp(-150px, -9vw, -70px); width: clamp(190px, 25vw, 360px); transform: translateX(68vw); pointer-events: none; z-index: 2; } .flug svg { display: block; width: 100%; overflow: visible; }
 .fluegel { transform-origin: 134px 114px; }
 .blatt { position: relative; color: var(--schwarz); background: linear-gradient(100deg, #eadcbd, var(--papier) 30% 74%, #e6d6b2); padding: 11% 10% 6%; rotate: -2.5deg; max-width: 440px; justify-self: center; width: 100%; font-family: var(--plakat); text-transform: uppercase; line-height: .8;
@@ -93,12 +97,12 @@ kbd { font: 400 1.05em/1 var(--plakat); letter-spacing: .03em; text-transform: u
 @media (hover: none) and (pointer: coarse) { .nur-maus { display: none; } .nur-finger { display: inline; } }
 @media (max-width: 1000px) { .bogen { grid-template-columns: repeat(3, 1fr); } .zahlen { grid-template-columns: 1.4fr 1fr; } .gleich { grid-template-columns: 1fr; } }
 @media (max-width: 760px) {
-  .drei, .machart, .zwei { grid-template-columns: 1fr; } .bogen { grid-template-columns: repeat(2, 1fr); } .bogen h3 { font-size: 1.22em; } .bogen p { font-size: .84em; line-height: 1.38; } .bogen h3, .bogen p { padding-inline: .6em; }
+  .drei, .machart, .zwei, #schwalbe .satz { grid-template-columns: 1fr; } #schwalbe .text { order: -1; padding-bottom: 0; } .bogen { grid-template-columns: repeat(2, 1fr); } .bogen h3 { font-size: 1.22em; } .bogen p { font-size: .84em; line-height: 1.38; } .bogen h3, .bogen p { padding-inline: .6em; }
   .leiste nav { display: none; } .abzug { grid-template-columns: 1fr; } .blatt { max-width: 330px; } .blatt b { font-size: 9.5rem; } .blatt i { font-size: 3.1rem; } .tasten div { grid-template-columns: 9.6em 1fr; }
 }
 @media (max-aspect-ratio: 4/5) {
-  .auftakt { --H: clamp(690px, 100svh, 1200px); --ufer: calc(var(--H) * .6); --sx: -6; --sy: 128; }
-  .titel { font-size: min(52vw, var(--H) * .225); top: calc(var(--H) * .078); } .titel span { display: table; } .titel span + span { margin-top: .075em; }
+  .auftakt { --H: clamp(690px, 100svh, 1200px); --ufer: max(var(--H) * .6, var(--H) - 300px); --sx: -6; --sy: 128; }
+  .titel { font-size: min(52vw, var(--H) * .225); top: calc(var(--H) * .078); } .titel span { display: block; width: fit-content; } .titel span + span { margin-top: .075em; }
   .fluss i { -webkit-mask: linear-gradient(#000 8%, #0004 34%); mask: linear-gradient(#000 8%, #0004 34%); } .halt { bottom: 8px; }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -107,11 +111,14 @@ kbd { font: 400 1.05em/1 var(--plakat); letter-spacing: .03em; text-transform: u
   .fluss .w1 { animation: stroemen 46s linear infinite; } .fluss .w2 { animation: stroemen 30s linear infinite; }
   .sonne { animation: aufgang 2.6s cubic-bezier(.2, .7, .2, 1) both; }
   .vorn { animation: schlag .84s steps(1) infinite; } .hinten { animation: schlag .84s steps(1) infinite; }
+  .tuckern { animation: tuckern .22s steps(1) infinite; } .wolken circle { animation: puff 1.5s linear infinite; transform-box: fill-box; transform-origin: center; } .wolken circle:nth-child(2) { animation-delay: -.5s; } .wolken circle:nth-child(3) { animation-delay: -1s; }
   .steht :is(.martin, .martin svg, .fluss i, .sonne) { animation-play-state: paused; }
 }
 @keyframes quer { from { transform: translateX(calc(-100% - 20px)); } to { transform: translateX(calc(100vw + 20px)); } }
 @keyframes wiegen { from { transform: rotate(-1.6deg); } to { transform: rotate(1.6deg) translateY(2px); } }
 @keyframes stroemen { to { transform: translateX(-900px); } }
 @keyframes aufgang { from { translate: 0 28%; } }
+@keyframes tuckern { 50% { transform: translateY(-1.1px); } }
+@keyframes puff { from { transform: translate(14px, 4px) scale(.5); } to { transform: translate(-22px, -12px) scale(1.25); opacity: 0; } }
 @keyframes schlag { 0% { transform: none; } 25% { transform: scaleY(.45) skewX(-8deg); } 50% { transform: scaleY(-.62) skewX(-6deg); } 75% { transform: scaleY(-.1) skewX(6deg); } }
-@media (forced-colors: active) { .titel span { color: CanvasText; background: none; } .titel span::before { content: none; } .knopf { border: 2px solid; } }
+@media (forced-colors: active) { .titel span { color: CanvasText; } .titel span::before { content: none; } .knopf { border: 2px solid; } }

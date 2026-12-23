@@ -428,7 +428,7 @@ export class Zweirad extends Gefaehrt {
     const zeig = klemm(Math.atan(this.wb * -w.y / Math.max(1.2, av)) * 1.1 * Math.sign(v || 1) + s.st * .5 * klemm(1 - av / 2, 0, 1) - wob * 5 * Math.sin(this.tt * 7.3 + .9), -.62, .62); s.len += (zeig - s.len) * Math.min(1, h * 20); this.steerAngle = s.len;
     const vR = hb && av > 1 ? 0 : v; s.rR -= vR / D.rR * h; s.rF -= (s.m === 1 || s.m === 2 ? this.vF ??= v : (this.vF = v)) / D.rF * h; if (s.m === 1 || s.m === 2) this.vF *= 1 - h * .4;
     if (D.muskel && wer) { const tr = c.throttle > .05 && v > -.2, f = Math.max(tr ? .55 : 0, Math.min(1.75, av / (D.gang * (c.boost ? 1.22 : 1)))); this.tritt = misch(this.tritt ?? 0, tr ? f : 0, Math.min(1, h * 9)); s.ku -= this.tritt * 2 * PI * h; if (!tr && av > .3) { const z = Math.round(s.ku / PI) * PI + .0; s.ku += (z - PI / 2 * 0 - s.ku) * Math.min(1, h * 1.5); } }
-    this.wheelsOnGround = s.m === 0 ? 2 : s.m === 2 ? 0 : 1; if (boden) vel.y = s.vbR;
+    this.wheelsOnGround = s.m === 0 ? 2 : s.m === 2 ? 0 : 1; if (s.m !== 2) vel.y = s.vbR;
   }
   /** Hinterrad (s.y) und Nickwinkel gegen den Boden: 0 beide Räder unten, 1 nur hinten, 2 in der Luft, 3 nur vorn */
   _senkrecht(h, v, gR, gF, hang) {
@@ -445,10 +445,11 @@ export class Zweirad extends Gefaehrt {
     let d = gR - s.y; if (Math.abs(d) > kante) { if (d > 0) { this._kante(d, 1); s.vbR *= .5; } else if (-d > .16 && av > 1.5) return this._ab(Math.max(0, s.vbR), 0); else { s.cRv += d * 9; s.vbR = 0; } } else { const r = d / h; if (s.vbR - r > 1.05 && av > 3) return this._ab(s.vbR * 1.04, s.pv); s.vbR += (r - s.vbR) * bl; } s.y = gR;
     const a = s.nick - hang;
     if (s.m === 1) { // Hinterradfahren: Gleichgewicht bei ab, darüber kippt es nach hinten
-      const ab = D.kind === 'moto' ? .92 : .8, g0 = 10, rueck = g0 * Math.sin(ab - a) / Math.sin(ab), zieh = c.pitch && wer && av > .4 ? g0 * (a < ab * .62 ? 2.1 : misch(1.35, .12, glatt(ab * .62, ab * (c.boost ? 1.12 : .97), a))) : 0; s.pv += (zieh - rueck - (c.throttle < 0 || c.brake || c.handbrake && !D.huepf ? 16 : 0)) * h; s.pv *= 1 - Math.min(1, h * (c.pitch ? 5 : 1.2)); s.nick += s.pv * h; this.trick.rad += av * h;
+      const ab = D.kind === 'moto' ? .92 : .8, g0 = 10, ab_ = c.throttle < 0 || c.brake || c.handbrake && !D.huepf; if (c.pitch && wer && av > .8 && !ab_) { this.zieh = c.boost ? (this.zieh ?? 0) + h * .16 : 0; const ziel = ab * (.62 + .2 * klemm(av / 5, 0, 1)) + this.zieh; s.pv += klemm((ziel - a) * 46 - s.pv * 9, -30, 24) * h; } // Shift dazu: immer steiler, bis es kippt
+      else { this.zieh = 0; s.pv += (-g0 * Math.sin(ab - a) / Math.sin(ab) - (ab_ ? 16 : 0)) * h; s.pv *= 1 - h; } s.nick += s.pv * h; this.trick.rad += av * h;
       if (a > 1.3) return this.sturz(4, 'ueberschlag'); const y1 = s.y + W * Math.sin(s.nick); if (y1 <= gF) { s.cFv += klemm(-s.pv * W * .6, 0, 2.2); if (s.pv < -1.5) this.ton('thud', { vol: .25, rate: 1.5 }); s.m = 0; s.pv = 0; s.vbF = s.vbR; } else return;
     }
-    if (c.pitch && wer && v > .9 && !this.radSperre) { s.m = 1; s.pv = 1.1; this.trick.rad = 0; this.radSperre = true; this.ton('whoosh', { vol: .15, rate: 1.4 }); return; } if (!c.pitch) this.radSperre = false;
+    if (c.pitch && wer && v > .9 && !this.radSperre) { s.m = 1; s.pv = 1.1; this.zieh = 0; this.trick.rad = 0; this.radSperre = true; this.ton('whoosh', { vol: .15, rate: 1.4 }); return; } if (!c.pitch) this.radSperre = false;
     d = gF - yF; if (Math.abs(d) > kante) { if (d > 0) { this._kante(d, 0); s.vbF *= .5; } else if (-d > .12) { s.m = 1; s.pv = klemm((s.vbF - s.vbR) / W, -1, 1.5); return; } else { s.cFv += d * 9; s.vbF = 0; } } else { const r = d / h; if (s.vbF - r > 1.05 && av > 3) { s.m = 1; s.pv = klemm((s.vbF - s.vbR) / W, 0, 1.6); return; } s.vbF += (r - s.vbF) * bl; } s.nick = Math.asin(klemm((gF - s.y) / W, -.95, .95));
   }
   _kante(d, hinten) { const s = this.s, av = Math.hypot(this.vel.x, this.vel.z), k = klemm(1 - d * (this.def.kind === 'moto' ? .3 : .5) - (this.def.rF < .2 ? d * 1.6 : 0), .3, 1); this.vel.x *= k; this.vel.z *= k; if (hinten) { s.cR = Math.min(s.cR + d * .8, .3); } else { s.cF = Math.min(s.cF + d * .8, .3); } if (d > .05 && av > 1.5) { this.ton('thud', { vol: klemm(d * 1.6 + av * .02, .1, .5), rate: 1.3 }); if (this.def.rF < .2 && d > .1 && av > 4.4 && !hinten) this.stolper = 1; } }

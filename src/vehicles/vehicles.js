@@ -6,8 +6,8 @@
 // vehicles.model(type, {color, far}) -> Object3D ohne Fahrverhalten (Autozug, Schaufenster, Kulisse)
 // vehicles.fx                    Partikel, Spuren, Scheinwerferflecken (effects.js)
 // vehicles.own                   eigenes Auto; ownCar({type, color, x, z, heading}) setzt es (Laden, Geschichte)
-// v.driveTo(points, {speed, loop, onDone}), v.kinematic (Lage von außen + v.snap()), v.place(x, z, h, y?), v.repair(), v.radio, v.siren, v.lightMode 'auto'|'on'|'off', v.blink -1|0|1|2
-// Ereignisse: vehicle:crash {v, force (m/s Tempoänderung), x, y, z, collider, other}, vehicle:horn {v, x, z}, vehicle:radio {v, station}, vehicle:siren {v, on}, vehicle:sunk {v}, vehicle:knocked {v}, vehicle:rescue {v}, vehicle:land {v, air}
+// v.driveTo(points, {speed, loop, onDone}), v.kinematic (Lage von außen + v.snap()), v.place(x, z, h, y?), v.repair(), v.siren, v.lightMode 'auto'|'on'|'off', v.blink -1|0|1|2
+// Ereignisse: vehicle:crash {v, force (m/s Tempoänderung), x, y, z, collider, other}, vehicle:horn {v, x, z}, vehicle:radio {v}, vehicle:siren {v, on}, vehicle:sunk {v}, vehicle:knocked {v}, vehicle:rescue {v}, vehicle:land {v, air}
 // Kollisionskörper der Welt dürfen onHit(v, kraft, {x,z,nx,nz}) haben (am Körper oder in data): true = umgefahren, das Auto fährt weiter.
 import * as THREE from 'three';
 import { Vehicle, WheelVehicle, collidePair, H, LOOSE } from './physics.js';
@@ -17,7 +17,7 @@ import { Parking } from './parking.js';
 
 const files = import.meta.glob(['./*.js', '!./vehicles.js', '!./physics.js', '!./effects.js', '!./parking.js', '!./*-mod*.js']);
 const FAR = 240, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, _a = new THREE.Vector3();
-const STATIONS = ['radio1', 'radio2', 'radio3', null], DUST = { gravel: '#b9ab90', ballast: '#a59d90', grass: '#a59b72', meadow: '#a1986f', field: '#9a7f5c', forest: '#7d6b50', sand: '#dccb9e', park: '#ada386', garden: '#a59b72', pitch: '#a59b72' };
+const DUST = { gravel: '#b9ab90', ballast: '#a59d90', grass: '#a59b72', meadow: '#a1986f', field: '#9a7f5c', forest: '#7d6b50', sand: '#dccb9e', park: '#ada386', garden: '#a59b72', pitch: '#a59b72' };
 
 export default {
   id: 'vehicles', list: [], types: {}, Vehicle, WheelVehicle, own: null,
@@ -37,7 +37,8 @@ export default {
     if (v.core) { v._road = this._road ??= this._roadFn(); if (!v.placed) v.place(x, z, heading, o.y); } else if (!v.placed) { v.pos?.set(x, o.y ?? ctx.world.ground(x, z).y, z); v.heading = heading; } if (v.object3d && !v.object3d.parent) ctx.scene.add(v.object3d);
     if (def.parts) for (const p of def.parts) { const m = partMesh(p.build); m.position.set(...p.pos); m.userData.part = p; v.object3d.add(m); (v.partMeshes ??= []).push(m); } this.list.push(v); return v;
   },
-  _roadFn() { const r = this.ctx.roads; return typeof r?.height === 'function' ? (x, z, g) => { const h = r.height(x, z, g); return h == null || !Number.isFinite(h) ? g : Math.abs(h) < 1.2 && g > 1.5 ? g + Math.max(0, h) : h > g - .5 && h < g + 1.2 ? h : g; } : null; },
+  /** Straßenaufbau über dem Gelände (ctx.roads.height), kurz gemerkt je Viertelmeter */
+  _roadFn() { const r = this.ctx.roads; return typeof r?.height === 'function' ? (x, z, g) => { const h = r.height(x, z); return h > 0 ? g + h : g; } : null; },
   remove(v) { if (!v || v.removed) return; const i = this.list.indexOf(v); if (i >= 0) this.list.splice(i, 1); if (this.ctx.player?.vehicle === v) this.ctx.player.exit?.(true); v.removed = v.disposed = true; this._silence(v); for (const m of v.partMeshes ?? []) m.geometry.dispose(); try { v.dispose?.(); } catch (e) { console.error(e); } v.object3d?.removeFromParent(); for (const w of v.wheels ?? []) this.fx.drop(w); if (this.own === v) this.own = null; },
   /** Abstand zur Karosserie */
   gap(v, x, z) { const s = Math.sin(v.heading), c = Math.cos(v.heading), dx = x - v.pos.x, dz = z - v.pos.z, u = Math.abs(dx * c - dz * s) - (v.dims?.w ?? 1) / 2, w = Math.abs(dx * s + dz * c) - (v.dims?.l ?? 1) / 2; return Math.hypot(Math.max(0, u), Math.max(0, w)); },
@@ -75,12 +76,12 @@ export default {
     if (t > 0) { if (s > -1.2) c.throttle = t; else c.brake = t; } else if (t < 0) { if (s > 1.2) c.brake = -t; else c.throttle = t; } c.boost = I.down('sprint') && !!v.def.phys?.boost; c.up = (I.down('up') ? 1 : 0) - (I.down('downw') ? 1 : 0); c.yaw = (I.down('yawR') ? 1 : 0) - (I.down('yawL') ? 1 : 0); c.pitch = t; c.roll = c.steer; c.horn = I.down('horn');
     if (I.pressed('horn') && v.def.siren) { v.siren = !v.siren; bus.emit('vehicle:siren', { v, on: v.siren }); } if (I.pressed('horn')) { bus.emit('vehicle:horn', { v, x: v.pos.x, z: v.pos.z }); }
     if (I.pressed('lights') && v.kind !== 'boat') { v.lightMode = v.lit ? 'off' : 'on'; audio.play('click', { vol: .4 }); }
-    if (I.pressed('radio') && ['car', 'truck', 'bus'].includes(v.kind) && v.def.radio !== false) { v.radioI = ((v.radioI ?? -1) + 1) % STATIONS.length; v.radio = STATIONS[v.radioI]; bus.emit('vehicle:radio', { v, station: v.radio }); audio.play('click', { vol: .3 }); audio.radio ? audio.radio(v.radio) : audio.music?.(v.radio); ui.toast({ de: v.radio ? ['Radio Elbwelle', 'Turmbläser FM', 'Kassette ohne Hülle'][v.radioI] : 'Radio aus' }); }
+    if (I.pressed('radio') && ['car', 'truck', 'bus'].includes(v.kind) && v.def.radio !== false) this.ctx.bus.emit('vehicle:radio', { v }); // Sender schaltet audio.js selbst
     // Blinker von selbst beim Abbiegen
     if (Math.abs(c.steer) > .6 && Math.abs(s) < 13 && Math.abs(s) > .8) { v._bt = Math.min(1, (v._bt ?? 0) + dt * 2.6); if (v._bt >= 1) v._bl = Math.sign(c.steer); } else { v._bt = Math.max(0, (v._bt ?? 0) - dt * 1.4); if (v._bt <= 0) v._bl = 0; }
   },
   _entered(v) { if (!v) return; if (v.core) v.wake(); this.last = v; this.parking.taken(v); if (v.path) v.path.stop(); this.wheelMesh ??= partMesh((k) => { const R = .185; k.set('#1b1c1e', { rough: .6 }); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, b = (i + 1) / 16 * 6.283; k.pipe([[Math.cos(a) * R, Math.sin(a) * R, 0], [Math.cos(b) * R, Math.sin(b) * R, 0]], .014, 6); } k.box(R * 1.9, .035, .02, 0, 0, .01, { b: .01 }); k.box(.03, R, .02, 0, -R / 2, .01, { b: .01 }); k.box(.09, .08, .04, 0, 0, 0, { b: .02 }); }, false); if (v.def.wheelAt) { this.wheelMesh.position.set(...v.def.wheelAt); this.wheelMesh.rotation.set(v.def.wheelAt[3] ?? -.42, 0, 0, 'XYZ'); v.object3d.add(this.wheelMesh); } else this.wheelMesh.removeFromParent(); },
-  _left(v) { this.wheelMesh?.removeFromParent(); if (!v) return; v._bl = 0; if (v.core) Object.assign(v.controls, { throttle: 0, steer: 0, brake: 0, handbrake: 1, horn: false }); if (v.radio) { v.radio = null; v.radioI = -1; this.ctx.audio.radio ? this.ctx.audio.radio(null) : this.ctx.audio.music?.(null); this.ctx.bus.emit('vehicle:radio', { v, station: null }); } if (v === this.own) { v._save = 1.5; } },
+  _left(v) { this.wheelMesh?.removeFromParent(); if (!v) return; v._bl = 0; if (v.core) Object.assign(v.controls, { throttle: 0, steer: 0, brake: 0, handbrake: 1, horn: false }); if (v === this.own) { v._save = 1.5; } },
 
   // --- Reifen, Rauch, Staub, Spuren, Aufprall ---
   _wheels(v, dt) {
@@ -110,8 +111,8 @@ export default {
   _sounds(dt) {
     const { audio, player } = this.ctx, C = this.ctx.camera.position, pv = player?.vehicle; if ((this._st = (this._st ?? 0) - dt) <= 0) { this._st = .3; const l = this.list.filter((v) => v.core && v.def.sound && v.driver && !v.asleep && (v === pv || !v.motor)).map((v) => [v === pv ? -1 : Math.hypot(v.pos.x - C.x, v.pos.z - C.z), v]).filter((q) => q[0] < 70).sort((a, b) => a[0] - b[0]).slice(0, 4).map((q) => q[1]); for (const v of this.engines.keys()) if (!l.includes(v)) this._silence(v); for (const v of l) if (!this.engines.has(v)) this.engines.set(v, audio.engine?.(v.def.sound) ?? {}); }
     for (const [v, e] of this.engines) { e.setRpm?.(clamp(v.rpm, 0, 1)); e.setLoad?.(clamp(Math.abs(v.load ?? 0), 0, 1)); e.setPos?.(v.pos); e.setVolume?.(v === pv ? .8 : .6); }
-    for (const v of this.active) { if (v.dist > 80 && !v._sq && !v._hn && !v._sr) continue; const q = clamp(((v.squeal ?? 0) - .22) * 1.5, 0, 1); if (q > .02 && !v._sq && v.dist < 70) v._sq = audio.play('squeal', { pos: v.pos, vol: 0, loop: true }); if (v._sq) { v._sq.setVolume?.(q * .5); v._sq.setRate?.(.85 + Math.min(.4, Math.abs(v.speed) * .012)); v._sq.setPos?.(v.pos); if (q <= .01 && (v._sqt = (v._sqt ?? 0) + dt) > .4) { v._sq.stop?.(); v._sq = null; } else if (q > .01) v._sqt = 0; }
-      const h = v.controls.horn && !v.def.siren && !v.motor; if (h && !v._hn) v._hn = audio.play('horn', { pos: v.pos, vol: .8, loop: true, rate: v.def.hornRate ?? 1 }); else if (!h && v._hn) { v._hn.stop?.(); v._hn = null; } v._hn?.setPos?.(v.pos); if (v.siren && !v._sr) v._sr = audio.play('siren', { pos: v.pos, vol: .7, loop: true }); else if (!v.siren && v._sr) { v._sr.stop?.(); v._sr = null; } v._sr?.setPos?.(v.pos); if (v.shifted) { v.shifted = false; } }
+    for (const v of this.active) { if (v.dist > 80 && !v._sq && !v._hn && !v._sr) continue; const q = clamp(((v.squeal ?? 0) - .22) * 1.5, 0, 1); if (q > .02 && !v._sq && v.dist < 70) v._sq = audio.play('skid', { pos: v.pos, vol: 0, loop: true }); if (v._sq) { v._sq.setVolume?.(q * .5); v._sq.setRate?.(.85 + Math.min(.4, Math.abs(v.speed) * .012)); v._sq.setPos?.(v.pos); if (q <= .01 && (v._sqt = (v._sqt ?? 0) + dt) > .4) { v._sq.stop?.(); v._sq = null; } else if (q > .01) v._sqt = 0; }
+      const h = v.controls.horn && !v.def.siren && !v.motor; if (h && !v._hn) v._hn = audio.play(v.def.horn ?? 'horn', { pos: v.pos, vol: .8, loop: true, rate: v.def.hornRate ?? 1 }); else if (!h && v._hn) { v._hn.stop?.(); v._hn = null; } v._hn?.setPos?.(v.pos); if (v.siren && !v._sr) v._sr = audio.play('siren', { pos: v.pos, vol: .7, loop: true }); else if (!v.siren && v._sr) { v._sr.stop?.(); v._sr = null; } v._sr?.setPos?.(v.pos); if (v.shifted) { v.shifted = false; } }
   },
   _silence(v) { this.engines.get(v)?.stop?.(); this.engines.delete(v); for (const k of ['_sq', '_hn', '_sr']) { v[k]?.stop?.(); v[k] = null; } },
 

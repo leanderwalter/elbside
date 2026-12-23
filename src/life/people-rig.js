@@ -3,16 +3,16 @@
 export const B = { hips: 0, spine: 1, chest: 2, neck: 3, head: 4, uaR: 5, laR: 6, haR: 7, fiR: 8, ixR: 9, uaL: 10, laL: 11, haL: 12, fiL: 13, ixL: 14, thR: 15, shR: 16, ftR: 17, thL: 18, shL: 19, ftL: 20, iris: 21, lids: 22, brR: 23, brL: 24, mUp: 25, mLo: 26, mCo: 27, dyn: 28, cape: 29, toR: 30, toL: 31 };
 export const NB = 32, NQ = 21, PARENT = [-1, 0, 1, 2, 3, 2, 5, 6, 7, 7, 2, 10, 11, 12, 12, 0, 15, 16, 0, 18, 19, 4, 4, 4, 4, 4, 4, 4, 4, 2, 17, 20];
 /** Kopfmitte (y), Augenhöhe, Mundhöhe in der Bindehaltung */
-export const HC = 1.612, HP = 1.49, UA = .255, LA = .225, TH = .4, SH = .395, AN = .085, HIP = .92;
+export const HC = 1.612, HP = 1.49, UA = .255, LA = .225, TH = .4, SH = .395, AN = .085, HIP = .92, SY = 1.348;
 /** Gesicht und Hände einer Haltung */
 export const F = { smile: 0, open: 1, brow: 2, tilt: 3, lid: 4, gripR: 5, gripL: 6, ixR: 7, ixL: 8, look: 9, blink: 10 }, NF = 11;
 const LOWER = new Uint8Array(NQ); for (const i of [0, 15, 16, 17, 18, 19, 20]) LOWER[i] = 1;
 
 /** Körpermaße: sh Schulter, hp Hüfte, fat -0.5..1.5, hs Kopfgröße */
-export function makeBody({ female = false, fat = 0, hs = 1, sh = female ? .15 : .168 } = {}) {
+export function makeBody({ female = false, fat = 0, hs = 1, sh = female ? .144 : .16 } = {}) {
   sh += .012 * Math.max(0, fat); const hp = female ? .09 : .086, bind = new Float32Array(NB * 3), S = (i, x, y, z) => { bind[i * 3] = x; bind[i * 3 + 1] = y; bind[i * 3 + 2] = z; }, H = (i, x, y, z) => S(i, x * hs, HP + (y - HP) * hs, z * hs);
   S(0, 0, HIP, 0); S(1, 0, 1.04, 0); S(2, 0, 1.19, 0); S(3, 0, 1.43, .012); S(4, 0, HP, 0);
-  for (const [k, s] of [[5, 1], [10, -1]]) { S(k, s * sh, 1.365, .005); S(k + 1, s * sh, 1.365 - UA, .005); S(k + 2, s * sh, 1.365 - UA - LA, .005); S(k + 3, s * sh, .802, .012); S(k + 4, s * sh, .802, -.024); }
+  for (const [k, s] of [[5, 1], [10, -1]]) { S(k, s * sh, SY, .005); S(k + 1, s * sh, SY - UA, .005); S(k + 2, s * sh, SY - UA - LA, .005); S(k + 3, s * sh, .785, .012); S(k + 4, s * sh, .785, -.024); }
   for (const [k, s] of [[15, 1], [18, -1]]) { S(k, s * hp, .88, 0); S(k + 1, s * hp, .88 - TH, 0); S(k + 2, s * hp, AN, 0); S(s > 0 ? 30 : 31, s * hp, .024, -.1); }
   H(21, 0, HC - .004, -.11); H(22, 0, HC + .0215, -.105); H(23, .046, HC + .038, -.115); H(24, -.046, HC + .038, -.115); H(25, 0, HC - .078, -.118); H(26, 0, HC - .078, -.118); H(27, 0, HC - .078, -.118); H(28, 0, HC + .03, .12); S(29, 0, 1.38, .1);
   return { female, fat, hs, sh, hp, bind };
@@ -90,10 +90,10 @@ export class Rig {
     if (e.bank || e.leanX) add(0, e.leanX, 0, e.bank); if (yw || pt) { add(2, pt * .1, yw * .18, 0); add(3, pt * .35, yw * .32, 0); add(4, pt * .55, yw * .5, 0); }
     add(2, e.breath * .012, 0, 0); add(B.uaR, 0, 0, e.breath * .012); add(B.uaL, 0, 0, -e.breath * .012);
     for (let i = 0; i < NQ; i++) if (i !== 8 && i !== 9 && i !== 13 && i !== 14) this._fk(i);
-    for (const [h, s, g, x] of FI) { const c = -s * (f[g] * 1.75 + .06); euler(t, (h + 1) * 4, 0, 0, c); euler(t, (h + 2) * 4, 0, 0, c + (-s * .04 - c) * f[x]); this._fk(h + 1); this._fk(h + 2); }
+    for (const [h, s, g, x] of FI) { const c = -s * (f[g] * 2.4 + .04); euler(t, (h + 1) * 4, 0, 0, c); euler(t, (h + 2) * 4, 0, 0, c + (-s * .04 - c) * f[x]); this._fk(h + 1); this._fk(h + 2); }
     for (let i = 0; i < NQ; i++) mat(out, i, mq, i * 4, mp[i * 3], mp[i * 3 + 1], mp[i * 3 + 2], bd, i === 2 ? 1 + e.breath * .006 : 1, i === 2 ? 1 + e.breath * .02 : 1);
     const hs = body.hs, op = Math.min(1, f[F.open] + e.mouth), sm = f[F.smile], lid = clamp(Math.max(f[F.lid], e.blink * f[F.blink]), 0, 1), fb = (i, x, y, z, rzz, sy) => { rot(mq, 16, bd[i * 3] - bd[12] + x * hs, bd[i * 3 + 1] - bd[13] + y * hs, bd[i * 3 + 2] - bd[14] + z * hs); const X = mp[12] + rx, Y = mp[13] + ry, Z = mp[14] + rz; if (rzz) { euler(E, 0, 0, 0, rzz); qm(E, 0, mq, 16, E, 0); mat(out, i, E, 0, X, Y, Z, bd, 1, 1, sy); } else mat(out, i, mq, 16, X, Y, Z, bd, 1, 1, sy); };
-    fb(21, e.gx * .006, e.gy * .005, 0, 0, 1); fb(22, 0, 0, 0, 0, .3 + lid * .75); fb(23, 0, f[2] * .009, 0, -f[3] * .32, 1); fb(24, 0, f[2] * .009, 0, f[3] * .32, 1);
+    fb(21, e.gx * .006, e.gy * .005, 0, 0, 1); fb(22, 0, 0, 0, 0, .13 + lid * .92); fb(23, 0, f[2] * .009, 0, -f[3] * .32, 1); fb(24, 0, f[2] * .009, 0, f[3] * .32, 1);
     fb(25, 0, op * .006 - sm * .002, 0, 0, 1); fb(26, 0, -op * .021 - sm * .004, op * .004, 0, 1); fb(27, 0, sm * .0085 - op * .004, .001 * sm, 0, 1);
     for (const [i, par, x, z] of [[28, 4, e.dynX, e.dynZ], [29, 2, e.capeX, e.capeZ]]) { rot(mq, par * 4, bd[i * 3] - bd[par * 3], bd[i * 3 + 1] - bd[par * 3 + 1], bd[i * 3 + 2] - bd[par * 3 + 2]); const X = mp[par * 3] + rx, Y = mp[par * 3 + 1] + ry, Z = mp[par * 3 + 2] + rz; euler(E, 0, x, 0, z); qm(E, 0, mq, par * 4, E, 0); mat(out, i, E, 0, X, Y, Z, bd, 1, 1); }
     for (const [i, par] of TO) { const j = par * 4; rot(mq, j, 0, 0, -1); const toe = clamp(-Math.asin(clamp(ry, -1, 1)), 0, 1.1) * clamp(1 - (mp[par * 3 + 1] - .2) * 6, 0, 1); rot(mq, j, bd[i * 3] - bd[par * 3], bd[i * 3 + 1] - bd[par * 3 + 1], bd[i * 3 + 2] - bd[par * 3 + 2]); const X = mp[par * 3] + rx, Y = mp[par * 3 + 1] + ry, Z = mp[par * 3 + 2] + rz; euler(E, 0, toe, 0, 0); qm(E, 0, mq, j, E, 0); mat(out, i, E, 0, X, Y, Z, bd); }

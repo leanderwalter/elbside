@@ -1,6 +1,5 @@
 // Aufgemaltes und Ausstattung je Kachel: Haltlinien, Überwege, Pfeile, Schachtdeckel; Ampelmaste, Schranken, Bahnsteigmöbel. Läuft im Worker.
 import { B, zufall } from './roads-bau.js';
-import { HUB } from './roads-net.js';
 import { FURT, SCHRANKE } from './roads-osm.js';
 
 /** Lampenscheiben aller Ampeln, ein Netz für die ganze Stadt */
@@ -9,15 +8,14 @@ export class Lampen {
   scheibe(x, y, z, nx, nz, r, an, farbe, ab, bis) { const n = this.p.length / 3, k = 10; for (let i = 0; i < k; i++) { const w = i / k * 2 * Math.PI, c = Math.cos(w) * r, s = Math.sin(w) * r; this.p.push(x + nz * c, y + s, z - nx * c); this.s.push(an.versatz, farbe, ab, bis); this.z.push(an.Z); } for (let i = 2; i < k; i++) this.ix.push(n, n + i - 1, n + i); }
   fertig() { return { p: Float32Array.from(this.p), s: Float32Array.from(this.s), z: Float32Array.from(this.z), ix: Uint32Array.from(this.ix) }; }
 }
-const spurZahl = (e) => e.ow ? e.ln : e.ln >= 4 ? 2 : 0;
 /** Fahrstreifen der Zufahrt auf Knoten n: [u0, u1, Anzahl, vor] in Kantenkoordinaten */
 function zufahrt(a) { const e = a.e, h = a.hw; if (!a.vor) return [e.ow ? -h : e.ln === 3 ? -h / 3 : 0, h, e.ow ? e.ln : e.ln === 3 ? 2 : Math.max(1, e.ln >> 1), true]; return [-h, e.ln === 3 ? -h / 3 : 0, e.ln === 3 ? 1 : Math.max(1, e.ln >> 1), false]; }
 
 export class Dekor {
-  constructor(bau, am, sch, at) { this.b = bau; this.am = am; this.sch = sch; this.at = at; this.furt = []; const net = bau.net; for (let k = 0; k < FURT.length; k += 2) { const q = this._kante(FURT[k], FURT[k + 1]); if (q) this.furt.push(q); } for (const A of am.anlagen) for (const f of A.fuss) { const q = this._kante(f[0], f[1], f[3]); if (q) this.furt.push(q); } this.furt = this.furt.filter((q, i) => { const p = net.punkt(net.frame(q.i), q.s, 0); q.x = p[0]; q.z = p[1]; return !this.furt.slice(0, i).some((o) => Math.hypot(o.x - q.x, o.z - q.z) < 3); }); this.anf = new Map(); for (const A of am.anlagen) for (const a of A.anfahrt) { const t = bau.id(net.nodes[a.n * 2], net.nodes[a.n * 2 + 1]); if (!this.anf.has(t)) this.anf.set(t, []); this.anf.get(t).push([A, a]); } }
+  constructor(bau, am, sch, at) { this.b = bau; this.am = am; this.sch = sch; this.at = at; this.kreise = []; this.furt = []; const net = bau.net; for (let k = 0; k < FURT.length; k += 2) { const q = this._kante(FURT[k], FURT[k + 1]); if (q) this.furt.push(q); } for (const A of am.anlagen) for (const f of A.fuss) { const q = this._kante(f[0], f[1], f[3]); if (q) this.furt.push(q); } this.furt = this.furt.filter((q, i) => { const p = net.punkt(net.frame(q.i), q.s, 0); q.x = p[0]; q.z = p[1]; return !this.furt.slice(0, i).some((o) => Math.hypot(o.x - q.x, o.z - q.z) < 3); }); this.anf = new Map(); for (const A of am.anlagen) for (const a of A.anfahrt) { const t = bau.id(net.nodes[a.n * 2], net.nodes[a.n * 2 + 1]); if (!this.anf.has(t)) this.anf.set(t, []); this.anf.get(t).push([A, a]); } }
   _kante(x, z, nur) { const net = this.b.net; let b = null; for (const i of this.b.kach[this.b.id(x, z)]?.e ?? []) { const e = net.edges[i]; if (nur != null ? i !== nur : e.c > 5) continue; if (e.br || e.s && e.s !== 2) continue; const f = net.frame(i), q = net.lage(f, x, z); if (q.d < 5 && (!b || q.d < b.d)) b = { d: q.d, i, s: q.s, len: f.len }; } return b; }
   linie(M, i, u0, u1, s0, s1, muster = 0) { M.art(B.FARBE, muster, 0, 128, 0, 0, 0, 0); this.b.fleck(M, i, u0, u1, s0, s1); }
-  haltT(a) { return Math.max(a.arm.trim + .8, this.b.net.arms(a.n).some((q) => !q.fahr) || a.arm.trim < .5 ? 3 : 1); }
+  haltT(a) { this.b.net.node(a.n); return Math.max(a.arm.trim + .8, this.b.net.arms(a.n).some((q) => !q.fahr) || a.arm.trim < .5 ? 3 : 1); }
 
   malen(M, T) {
     const b = this.b, net = b.net, k = b.kach[T], inT = (i, s) => { const p = net.punkt(net.frame(i), s, 0); return b.id(p[0], p[1]) === T; };
@@ -33,7 +31,6 @@ export class Dekor {
     for (const q of this.furt) if (inT(q.i, q.s)) { const hw = net.edges[q.i].w / 2, s = Math.max(1.9, Math.min(q.len - 1.9, q.s)); if (q.len > 4) for (const d of [-1.75, 1.65]) this.linie(M, q.i, -hw + .15, hw - .15, s + d, s + d + .14, 2); }
     // Haltlinien und Pfeile an Ampeln
     for (const [, a] of this.anf.get(T) ?? []) { const e = a.arm.e, f = net.frame(a.i), t = this.haltT(a), [u0, u1, n, vor] = zufahrt(a.arm); if (e.s || e.br || t + 2 > f.len) continue; const S = (d, l) => vor ? f.len - t - d - l : t + d; this.linie(M, a.i, u0 + (u0 === 0 ? .1 : .15), u1 - (u1 === 0 ? .1 : .15), S(0, .5), S(0, .5) + .5); if (n > 1) for (const d of [7, 24]) if (t + d + 6 < f.len) for (let j = 0; j < n; j++) { const w = (u1 - u0) / n, u = vor ? u0 + w * (j + .5) : u1 - w * (j + .5); M.art(B.BILD, 0, 0, 128, 0, 0); b.bild(M, a.i, u, S(d, 0), 1.15, 4.6, vor, j === 0 ? 1 : j === n - 1 ? 3 : 0); } }
-    void spurZahl;
   }
 
   /** Masten, Signalgeber, Blenden; Lampen kommen in L (alle Kacheln auf einmal bauen: T = -1) */
@@ -43,7 +40,7 @@ export class Dekor {
       if (L) { const [ab, bis] = A.gruppen[g]; for (let k = 0; k < (fuss ? 2 : 3); k++) L.scheibe(x + nx * .235, y + (fuss ? .62 : .95) - .16 - k * .31, z + nz * .235, nx, nz, .1, A, fuss ? 3 + k : k, ab, bis); } };
     for (const A of this.am.anlagen) {
       for (const a of A.anfahrt) { const e = a.arm.e, t = Math.max(.6, this.haltT(a) - .6), f = net.frame(a.i); if (t > f.len) continue; const lat = -(a.arm.hw + .62), p = net.aussen(a.arm, t, lat, [0, 0, 0]); if (T >= 0 && b.id(p[0], p[1]) !== T) continue; const q0 = net.aussen(a.arm, Math.max(0, t - 1), 0, [0, 0, 0]), q1 = net.aussen(a.arm, t + 1.5, 0, [0, 0, 0]), d = Math.hypot(q1[0] - q0[0], q1[1] - q0[1]) || 1, nx = (q1[0] - q0[0]) / d, nz = (q1[1] - q0[1]) / d, y = hoehe(a.i, p[0], p[1], p[2]), n = zufahrt(a.arm)[2], gross = n > 1 || a.arm.c === 0;
-        if (S) S.farbe('#8b9296', .45).stab([p[0], y - .4, p[1]], [p[0], y + (gross ? 5.9 : 3.5), p[1]], gross ? .1 : .07, gross ? .075 : .06, 8, true); kopf(p[0] + nx * .08, y + 2.35, p[1] + nz * .08, nx, nz, A, a.g);
+        if (S) S.farbe('#8b9296', .45).stab([p[0], y - .4, p[1]], [p[0], y + (gross ? 5.9 : 3.5), p[1]], gross ? .1 : .07, gross ? .075 : .06, 8, true), this.kreise.push(p[0], p[1], gross ? .11 : .08, y - 1, y + 4); kopf(p[0] + nx * .08, y + 2.35, p[1] + nz * .08, nx, nz, A, a.g);
         if (gross) { const m = net.aussen(a.arm, t, -(a.arm.hw * (n > 1 ? .52 : .55)), [0, 0, 0]); if (S) S.farbe('#8b9296', .45).stab([p[0], y + 5.7, p[1]], [m[0], y + 6, m[1]], .06, .045, 6).stab([m[0], y + 6.02, m[1]], [m[0], y + 5.5, m[1]], .03, .03, 5); kopf(m[0] + nx * .05, y + 4.85, m[1] + nz * .05, nx, nz, A, a.g); }
         if (S) { S.farbe('#c9b13a', .2).kasten(p[0] + nx * .1, y + 1.05, p[1] + nz * .1, .1, .2, .08, Math.atan2(nx, nz)); } }
       for (const [x, z, g, i] of A.fuss) { if (T >= 0 && b.id(x, z) !== T) continue; const f = net.frame(i), q = net.lage(f, x, z), hw = net.edges[i].w / 2, c = net.punkt(f, q.s, 0), r = net.punkt(f, q.s, 1), nx = r[0] - c[0], nz = r[1] - c[1], l = Math.hypot(nx, nz) || 1, ux = nx / l, uz = nz / l, gg = A.nur ? 1 : 1 - g; for (const s of [1, -1]) { const px = c[0] + ux * s * (hw + .75) - uz * 1.5, pz = c[1] + uz * s * (hw + .75) + ux * 1.5, y = hoehe(i, px, pz, c[2]); if (S) S.farbe('#8b9296', .45).stab([px, y - .4, pz], [px, y + 2.95, pz], .055, .05, 7, true).farbe('#e4c22e', .2).kasten(px - ux * s * .09, y + .98, pz - uz * s * .09, .1, .18, .07, Math.atan2(ux, uz)); kopf(px - ux * s * .03, y + 2.25, pz - uz * s * .03, -ux * s, -uz * s, A, gg, true); } }
@@ -56,7 +53,7 @@ export class Dekor {
     const net = this.b.net, g = this.b.g, out = []; for (const u of gruppen) { let s = null; for (let k = 0; k < SCHRANKE.length; k += 3) if (Math.hypot(SCHRANKE[k] - u.x, SCHRANKE[k + 1] - u.z) < 14) { s = SCHRANKE[k + 2]; if (s) break; } const haupt = u.t.some((t) => t.f.k === 'main'); if (s == null && !haupt) continue; let o = out.find((q) => Math.hypot(q.x - u.x, q.z - u.z) < 22); if (!o) out.push(o = { x: u.x, z: u.z, i: [], schranke: s != null, baeume: [], lampen: [], kreuz: [], u: [] }); o.i.push(u.i); o.u.push(u); if (s == null) continue; o.schranke = true;
       const e = u.e, f = net.frame(u.i), hw = e.w / 2, auto = e.c <= 6; for (const v of [-1, 1]) { const d = u.p + (auto ? 1.6 : 1.1), sb = u.s + v * d; if (sb < .5 || sb > f.len - .5) continue; const c = net.punkt(f, sb, 0), r = net.punkt(f, sb, 1), rx = r[0] - c[0], rz = r[1] - c[1], rechts = -v; // rechte Seite in Fahrtrichtung auf das Gleis zu
           const baum = (seite, l) => { const x = c[0] + rx * seite * (hw + .7), z = c[1] + rz * seite * (hw + .7), y = g.y(x, z), ex = -rx * seite, ez = -rz * seite; o.baeume.push([x, y, z, Math.atan2(-ez, ex), l]); }; if (!auto) baum(rechts, e.w + .9); else { baum(rechts, hw + .45); if (s) baum(-rechts, hw + .45); }
-          if (auto || e.c >= 8) { const x = c[0] + rx * rechts * (hw + (auto ? 1.15 : 1)) + (-rz) * -v * .4 * 0, z = c[1] + rz * rechts * (hw + (auto ? 1.15 : 1)), nx = -(-rz) * -v, nz = -(rx) * -v; o.kreuz.push([x, g.y(x, z), z, rz * -v, -rx * -v]); void nx; void nz; } } }
+          if (auto || e.c >= 8) { const x = c[0] + rx * rechts * (hw + (auto ? 1.15 : 1)), z = c[1] + rz * rechts * (hw + (auto ? 1.15 : 1)); o.kreuz.push([x, g.y(x, z), z, rz * -v, -rx * -v]); } } }
     this.ueb = out; return out;
   }
   schrankenBau(T, S, Ta) { for (const o of this.ueb ?? []) { if (this.b.id(o.x, o.z) !== T) continue; for (const [x, y, z, w] of o.baeume) { S.farbe('#d8d6ce').kasten(x, y - .3, z, .42, 1.35, .5, w); S.farbe('#a33027', .1).kasten(x, y + 1.05, z, .44, .1, .52, w); } for (const k of o.kreuz) { const [x, y, z] = k; let nx = k[3], nz = k[4]; const u = o.u[0], p = (x - u.x) * nx + (z - u.z) * nz; if (p < 0) { nx = -nx; nz = -nz; } S.farbe('#9ea3a5', .5).stab([x, y - .3, z], [x, y + 3.1, z], .045, .045, 7, true); this.sch.tafel(Ta, x + nx * .06, y + 2.65, z + nz * .06, nx, nz, 1.25, 1.25, 'z201', 'rkreuz'); S.farbe('#16181a', .2).kasten(x + nx * .1, y + 1.45, z + nz * .1, .34, .66, .16, Math.atan2(nx, nz), true); o.lampen.push([x + nx * .19, y + 1.94, z + nz * .19, nx, nz, 0], [x + nx * .19, y + 1.62, z + nz * .19, nx, nz, 1]); } } }
@@ -76,6 +73,5 @@ export class Dekor {
     // Unterstand bzw. Dach auf langen Mittelbahnsteigen
     const q = quer(0); if (q && q[1] > 6 && L > 150) { const [m] = q, D = 58, H = 3.6; S.farbe('#5b676d', .4); for (let t = -D / 2 + 3; t <= D / 2 - 3; t += 7.4) { const [x, z] = at(t + 5, m); S.stab([x, y, z], [x, y + H, z], .13, .11, 8); S.balken([x - rx * 2.5, y + H + .12, z - rz * 2.5], [x + rx * 2.5, y + H + .12, z + rz * 2.5], .14, .24, ''); } const a = at(-D / 2 + 5, m), c = at(D / 2 + 5, m); S.farbe('#c9cbc6').balken([a[0], y + H + .32, a[1]], [c[0], y + H + .32, c[1]], 5.6, .16, ''); S.farbe('#8f3a2e', .1); for (const u of [-2.8, 2.8]) { const e0 = at(-D / 2 + 5, m + u), e1 = at(D / 2 + 5, m + u); S.balken([e0[0], y + H + .32, e0[1]], [e1[0], y + H + .32, e1[1]], .06, .3, ''); } }
     else if (q) { const [m, br] = q, h = br > 5 ? m : this.gl?.nah(...at(5, m + br / 2), 3) ? m - br / 2 + .75 : m + br / 2 - .75, s = h <= m ? 1 : -1, [x, z] = at(5, h); S.farbe('#4d585e', .4).kasten(x - rx * s * .55, y, z - rz * s * .55, 3.6, 2.35, .06, w0); for (const v of [-1.78, 1.78]) S.kasten(x + ex * v, y, z + ez * v, .05, 2.35, 1.15, w0); S.farbe('#c4c7c2').kasten(x + rx * s * .1, y + 2.35, z + rz * s * .1, 4, .1, 1.7, w0, true); S.farbe('#a97c4f').kasten(x - rx * s * .25, y + .44, z - rz * s * .25, 2.8, .05, .4, w0, true); }
-    void HUB;
   }
 }

@@ -1,9 +1,9 @@
 // Druckerei: Plakatmotive (Holzschnitt-Art, im Code gezeichnet), Druckform und Papierbogen als Materialien. Was der Spieler färbt, ist genau das, was auf dem Bogen steht.
 export const W = 384, H = 480, GX = 12, GY = 15, VOLL = 1.7; // VOLL: höchster Farbwert, der in die Textur passt
 export const FARBEN = [
-  { id: 'schwarz', name: { de: 'Schwarz' }, hex: '#16130f', css: '#1d1a16', trocken: 7 },
-  { id: 'rot', name: { de: 'Rot' }, hex: '#a51509', css: '#b3261a', trocken: 8.5 },
-  { id: 'blau', name: { de: 'Blau' }, hex: '#0b3478', css: '#1f4f9c', trocken: 10 },
+  { id: 'schwarz', name: { de: 'Schwarz' }, hex: '#16130f', css: '#1d1a16', trocken: 5 },
+  { id: 'rot', name: { de: 'Rot' }, hex: '#a51509', css: '#b3261a', trocken: 6 },
+  { id: 'blau', name: { de: 'Blau' }, hex: '#0b3478', css: '#1f4f9c', trocken: 7 },
 ];
 const F = '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif';
 

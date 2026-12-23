@@ -15,7 +15,7 @@ import { Bild } from './trains-bild.js';
 import { Fahrt } from './trains-fahrt.js';
 import { toene, TEXTE } from './trains-ton.js';
 
-const HBF = [1230, -110], ZIEL = { regio: [['Halle (Saale)', 3], ['Lutherstadt Wittenberg', 0]], triebwagen: [['Falkenberg (Elster)', 5], ['Dessau über Coswig', 4]], express: [['München', 7], ['Hamburg', 6]], gueter: [['', 8], ['', 8]] }, LINIEN = { halle: 0, leipzig: 0, 'süd': 0, sued: 0, berlin: 1, nord: 1, falkenberg: 2, ost: 2, dessau: 3, west: 3 };
+const HBF = [1230, -110], ZIEL = { regio: [['Halle (Saale)', 3], ['Berlin', 1]], triebwagen: [['Falkenberg (Elster)', 5], ['Dessau', 4]], express: [['München', 7], ['Hamburg', 6]], gueter: [['', 8], ['', 8]] }, LINIEN = { halle: 0, leipzig: 0, 'süd': 0, sued: 0, berlin: 1, nord: 1, falkenberg: 2, ost: 2, dessau: 3, west: 3 };
 const TAKT = [[0, 'regio'], [2, 'gueter'], [1, 'express'], [3, 'triebwagen'], [1, 'regio'], [0, 'express'], [2, 'triebwagen'], [3, 'gueter']];
 const pick = (l) => l[Math.random() * l.length | 0], V = new THREE.Vector3();
 
@@ -34,7 +34,7 @@ export default {
 
   // --- Fahrplan ---
   /** Fahrzeit vom Kartenrand bis zum Hauptbahnhof (einmal je Art und Strecke durchgerechnet) */
-  dauer(line, kind) { const k = line + kind; this.dauern ??= {}; if (this.dauern[k]) return this.dauern[k]; const T = this.tracks[line], K = ARTEN[kind]; let t = T.uH / K.v; if (K.halte) for (const S of T.stops) if ((S.s0 + S.s1) / 2 <= T.fromMain(T.uH) + 200) t += K.v / 2 / K.a * 1.5 + K.v / 2 / (K.b * .82) + (S.kurz === 'Hbf' ? 0 : 34); return this.dauern[k] = t; },
+  dauer(line, kind) { const k = line + kind; this.dauern ??= {}; if (this.dauern[k]) return this.dauern[k]; const l = this.list; this.list = []; const z = new Zug(this, { kind, line, s: 0, seed: 5 }), H = this.tracks[line].uH; let t = 0; while (z.u < H && t < 1200) { z.fahre(.2); t += .2; } for (const c of z.cars) c.object3d.removeFromParent(); this.list = l; return this.dauern[k] = t; },
   plane() { const jetzt = this.zeit; while (this.plan.length < 9) { let [line, kind] = TAKT[this.takt++ % TAKT.length]; line %= this.tracks.length; this.plan.push({ line, kind, tH: this.tH, t: this.tH - this.dauer(line, kind) }); this.tH += (62 + Math.random() * 42) / this.dichte; } this.plan.sort((a, b) => a.t - b.t); while (this.plan[0]?.t <= jetzt) { const p = this.plan[0]; if (this.list.some((z) => z.line === p.line && z.uEnde < 90)) { p.t += 6; p.tH += 6; this.plan.sort((a, b) => a.t - b.t); if (this.plan[0] === p || this.plan[0].t > jetzt) break; continue; } this.plan.shift(); if (p.t < jetzt - 60) continue; const z = new Zug(this, { kind: p.kind, line: p.line, s: 0 }); z.tH = p.tH; this.list.push(z); } },
   spawn(o = {}) {
     let line = typeof o.line === 'string' && isNaN(o.line) ? LINIEN[o.line.toLowerCase()] ?? 0 : (o.line ?? 0) | 0; if (!this.tracks[line]) line = 0; if (!this.tracks.length) return null; const kind = artVon(o.kind), s = o.s ?? 300, halte = !!o.halte, z = new Zug(this, { ...o, kind, line, s, halte, fest: !halte, temp: true, v: o.v ?? o.speed });

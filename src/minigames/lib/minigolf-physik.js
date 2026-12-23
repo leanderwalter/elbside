@@ -93,7 +93,7 @@ export function schritt(B, b, T, melde = nix) {
 /** Stoß an Normale n mit Eindringtiefe t; Wand bewegt sich mit u. Gibt die Aufprallstärke zurück. */
 function stoss(b, nx, ny, nz, t, e, mu, ux, uy, uz, schub = 0) {
   b.x += nx * t; b.y += ny * t; b.z += nz * t; const vx = b.vx - ux, vy = b.vy - uy, vz = b.vz - uz, vn = vx * nx + vy * ny + vz * nz; if (vn >= 0) return 0;
-  const j = -(1 + (vn < -.22 ? e : 0)) * vn + (vn < -.12 ? schub : 0), tx = vx - vn * nx, ty = vy - vn * ny, tz = vz - vn * nz, s = hypot(tx, ty, tz), k = s > 1e-6 ? min(1, mu * j / s) : 0; b.vx += j * nx - k * tx; b.vy += j * ny - k * ty; b.vz += j * nz - k * tz; b.still = 0; return -vn;
+  const j = -(1 + (vn < -.22 ? e : 0)) * vn + (vn < -.12 ? schub : 0), tx = vx - vn * nx, ty = vy - vn * ny, tz = vz - vn * nz, s = hypot(tx, ty, tz), k = s > 1e-6 ? min(1, mu * j / s) : 0; b.vx += j * nx - k * tx; b.vy += j * ny - k * ty; b.vz += j * nz - k * tz; if (vn < -.04 || ux || uz) b.still = 0; return -vn;
 }
 /** Schlag: Winkel a (0 = nach -z, positiv = nach links wie überall), Stärke p 0..1 */
 export function schlag(b, a, p) { const v = tempo(p); b.vx = -sin(a) * v; b.vz = -cos(a) * v; b.vy = 0; b.still = 0; b.lauf = 0; b.gras = 0; b.ende = null; }

@@ -1,0 +1,41 @@
+// Alles, was Leute am Steuer sagen. Jede Liste läuft wie ein Kartenstapel durch, damit sich nichts sofort wiederholt.
+const stapel = new Map();
+export function aus(l) { let b = stapel.get(l); if (!b?.length) { b = l.map((_, i) => i); for (let i = b.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [b[i], b[j]] = [b[j], b[i]]; } stapel.set(l, b); } return l[b.pop()]; }
+/** Du stehst zu Fuß im Weg */
+export const IM_WEG = ['Ist das jetzt ein Sitzstreik?', 'Hallo? Grüner wird’s nicht.', 'Zebra seh ich hier keins.', 'Ich hab Feierabend. Du anscheinend auch.', 'Schön, dass wir uns mal unterhalten. Und jetzt weg da.', 'Junge Dame, junger Mann, irgendwer: Straße!', 'Ich fahr hier seit dreißig Jahren. Noch nie stand da einer.', 'Beweg dich, meine Bockwurst wird kalt!', 'Die Straße ist zum Fahren da. Steht so nirgends, ist aber so.', 'Ich kann warten. Ich will nur nicht.'];
+/** Dein Auto steht im Weg */
+export const PARKT_DOOF = ['Parken kann ja jeder. Fast jeder.', 'Ist das Kunst oder kann das weg?', 'Zweite Reihe, erste Sahne.', 'Falschparker! Ich schreib mir das auf!', 'Fährst du, oder sammelst du Aussicht?', 'Warnblinker ist kein Parkschein.', 'Super Stelle. Wirklich. Super.'];
+/** nach einem Zusammenstoß */
+export const GERAMMT = ['Mein Kotflügel! Der war noch von Oma!', 'Hast du deinen Führerschein im Lotto gewonnen?', 'Das war’s, ich fahr nur noch Bus!', 'Ich hab das gesehen! Ich hab das genau gesehen!', 'Autoscooter ist auf dem Rummel!', 'Hilfe! Ein Bekloppter!', 'Weg hier, weg hier, weg hier!', 'Das kriegt meine Versicherung zu hören! Und deine Mutter!', 'Nicht schon wieder dienstags!'];
+export const LEICHT = ['He! Lack kostet Geld!', 'Man grüßt auch anders.', 'Abstand! Schon mal gehört?', 'Na, na, na!'];
+/** Fahrer wird höflich hinausgebeten */
+export const AUSGESTIEGEN = ['Na gut. Aber vollgetankt zurück, ja?', 'Ich wollte eh zu Fuß. Sagt mein Arzt.', 'Der zweite Gang klemmt. Viel Spaß.', 'Unterm Sitz liegt noch ein Brötchen. Von wann, weiß ich nicht.', 'Nimm ihn. Der TÜV ist nächste Woche.', 'Ach, das ist jetzt so üblich? Na dann.', 'Radio nur links drehen. Rechts explodiert’s.', 'Bring ihn heil wieder. Oder gar nicht, je nachdem.', 'Mensch, frag doch einfach! Ach, hast du ja.', 'Ich steh auch gern mal am Straßenrand. Schöne Luft.'];
+export const AUSGESTIEGEN_ART = {
+  trabant: ['Vorsicht, zwölf Jahre hab ich auf den gewartet!', 'Erst anschieben, dann beten. Nicht andersrum.'], wartburg: ['Drei Zylinder, ein Gebet. Viel Erfolg.'], traktor: ['Der kann vierzig. Bergab.', 'Hinten hängt noch der halbe Acker dran.'], lkw: ['Zwölf Tonnen Dünger. Bitte nicht wackeln.'],
+  polizei: ['Das … das meld ich! Sobald ich mein Funkgerät wiederhabe. Das liegt da drin.'], muellwagen: ['Dann bring du doch den Müll raus!'], taxi: ['Die Uhr läuft aber weiter!'], krankenwagen: ['Hinten ist zum Glück gerade keiner drin.'], feuerwehr: ['Finger weg von der Drehleiter!'], sportwagen: ['Kratzer sind extra. Und du siehst nach Kratzern aus.'],
+};
+/** Bus */
+export const BUS_GRUSS = ['Tach. Hinten durchgehen, vorne ist auch schön.', 'Einmal festhalten. Ich hab heute Schwung.', 'Moin. Nicht mit dem Fahrer sprechen. Ich red zu gern.', 'Rein in die gute Stube.', 'Der Sitz über dem Rad ist geheizt. Kostet nichts extra.'];
+export const BUS_SCHWARZ = ['Kein Geld? Setz dich. Ich hab nichts gesehen, ich fahr ja.', 'Zahlst du nächstes Mal. Sagen alle.'];
+export const BUS_NOT = ['Mitten auf der Strecke? Na gut. Hast du nicht von mir.', 'Ausnahmsweise. Und nur, weil heute heute ist.', 'Tür auf, Tür zu, zack zack.'];
+export const BUS_ENDE = ['Tschüss! Tasche nicht vergessen!', 'Schönen Tag noch. Oder was davon übrig ist.', 'Bis zum nächsten Halt!'];
+/** Taxi */
+export const TAXI_GRUSS = ['Wo soll’s hingehen? Ich kenn alle Wege. Auch die falschen.', 'Steig ein, der Sitz ist noch warm vom Bürgermeister.', 'Na, Füße platt?', 'Ziel nennen, anschnallen, Meinung zum Verkehr anhören.'];
+export const TAXI_FAHRT = ['Die Baustelle hier? Die war schon, da hieß das noch gar nicht Baustelle.', 'Wissen Sie, wen ich mal gefahren hab? Darf ich nicht sagen. Martin, den Schwan.', 'Früher war hier alles Straße. Heute ist hier auch noch Straße.', 'Ich fahr nicht schnell, ich fahr zielstrebig.', 'Luther ist ja gelaufen. Kein Wunder, dass der so geschimpft hat.'];
+export const TAXI_ENDE = ['So. Macht {n} Euro. Stimmt so, sag ich mal.', 'Da wären wir. {n} Euro, und nicht an die Tür knallen.', '{n} Euro. Quittung? Nee, ne?'];
+export const TAXI_PLEITE = ['Leere Taschen? Dann putzt du nächstes Mal die Scheiben.'];
+/** Bolle */
+export const BOLLE_START = ['Polizeihauptmeister Bolle hier! Rechts ran, sonst wird mein Kaffee kalt!', 'Halt! Im Namen des Gesetzes und meiner Bandscheibe!', 'Anhalten! Ich hab gerade erst abgebissen!', 'Rechts ranfahren! Das ist kein Vorschlag, das ist ein Megafon!'];
+export const BOLLE_LAUF = ['Nu mach langsam, ich hab Kartoffelsalat im Auto!', 'Das wird teurer mit jeder Kurve!', 'Ich weiß, wo deine Tante wohnt!', 'Mensch, Kinder, wir sind doch keine Rennstrecke!', 'Meine Thermoskanne ist umgekippt! DAS AUCH NOCH!'];
+export const BOLLE_AUF = ['Ach, was soll’s. Pause ist Pause.', 'Der kriegt Post. Ich krieg Kuchen.', 'Verloren. Sag ich halt, es war Nebel.', 'Bolle hat die Verfolgung wegen Bratwurst eingestellt.'];
+export const BOLLE_GRUND = {
+  tempo: ['Du warst so schnell, mir ist das Radarfoto verwackelt.', 'Hundert in der Stadt! Luther hätt’s in seinem Leben nicht auf hundert gebracht. Zusammengerechnet!'], unfall: ['Autofahren ist, wenn man sich NICHT berührt.', 'Das sah aus wie Kegeln. Mit dir als Kugel.'], rot: ['Rot heißt stehen. Grün heißt gucken. Gelb heißt nicht Luther-Gelb.'], fussgaenger: ['Leute umschubsen geht nur beim Kegelverein und da auch nur aus Versehen.'], polizei: ['Du hast MEIN Auto angefahren. Da war ein Mettbrötchen drin!'], klau: ['Das ist ein Streifenwagen. Das Blaulicht oben hätte dir ein Hinweis sein können.'],
+};
+export const BOLLE_AUSREDE = [
+  { frage: '„Meine Oma hat Geburtstag!“', gut: 'Welche Oma? … Käthe? Mensch, sag das doch. Halber Preis und ein Gruß.', schlecht: 'Deine Oma hatte letzte Woche schon Geburtstag. Und davor die Woche auch.' },
+  { frage: '„Ein Schwan hat mein Lenkrad geklaut.“', gut: 'Der Martin? Schon wieder? Na dann … halber Preis. Der hat mir den Strafzettelblock gefressen.', schlecht: 'Und womit lenkst du dann gerade?' },
+  { frage: '„Ich wollte zum Luther-Tempo aufschließen.“', gut: 'Ha! Den merk ich mir fürs Revier. Halber Preis.', schlecht: 'Der ist mit dem Pferd gefahren. Mit EINER Pferdestärke.' },
+  { frage: '„Riechst du auch Bratwurst?“', gut: 'Wo?! … Halber Preis, aber schnell, ich muss los.', schlecht: 'Das bin ich. Das ist meine Dienstjacke.' },
+];
+/** „Liebe Gemeinde …": Post nach geglückter Flucht */
+export const BOLLE_POST = ['Post von Bolle: {n} Euro. Mit Fettfleck.', 'Im Briefkasten: ein Foto von dir am Steuer. Du hast geblinzelt. {n} Euro.', 'Bolle hat sich dein Kennzeichen gemerkt. Auf einer Serviette. {n} Euro.'];

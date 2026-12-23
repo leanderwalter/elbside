@@ -94,13 +94,13 @@ function fahre(g, dt, I) {
   if ((s.tB -= dt) <= 0) { s.tB = .12; const b = world.surface(r.x, r.z); s.belagName = b; s.belag = b === 'asphalt' || b === 'paving' ? 0 : b === 'cobble' ? 1 : .7; s.weich = ['grass', 'garden', 'park', 'meadow'].includes(b); }
   const vmax = (voll ? 13.2 : 9.2) * (kugelAn ? .94 : 1) * (s.weich ? .7 : 1) * (r.hund > 0 ? .5 : 1);
   if (tritt > 0) r.v += r.v < vmax ? (voll ? 7.5 : 6) * tritt * (1.05 - r.v / vmax * .75) * dt : -min(r.v - vmax, 4.5 * dt); else if (tritt < 0) r.v = r.v > .2 ? max(0, r.v - 12 * dt) : max(-2.4, r.v - 5 * dt); else r.v -= klemm(r.v, -1.2 * dt, 1.2 * dt);
-  r.st += (lenk - r.st) * zu(11, dt); const a = abs(r.v), rate = a < 3 ? .85 + a * .5 : 2.35 - (a - 3) * .098; let w = -r.st * rate * (a < .15 && !tritt ? 0 : 1) * (r.v < -.1 ? -1 : 1);
+  r.st += (lenk - r.st) * zu(11, dt); const a = abs(r.v), rate = a < 3 ? 1.5 + a * .28 : 2.35 - (a - 3) * .098; let w = -r.st * rate * (a < .15 && !tritt ? 0 : 1) * (r.v < -.1 ? -1 : 1);
   // Bowlingkugel: rollt nach außen und zieht dorthin
   if (kugelAn) { s.kv += (w * r.v * .55 - s.kx * 2.4 + sin(g.time * 7.3) * s.belag * a * .12) * dt; s.kv *= exp(-.9 * dt); s.kx += s.kv * dt; if (abs(s.kx) > 1) { s.kx = Math.sign(s.kx); if (abs(s.kv) > .7) { ton(g, 'thud', .5, .8); s.wackel += .025 * abs(s.kv); g.ctx.cam.shake?.(.1); } s.kv *= -.3; } w -= s.kx * .5 * min(1, a / 7); }
   r.w = w; r.h = dreh(r.h + w * dt); r.x -= sin(r.h) * r.v * dt; r.z -= cos(r.h) * r.v * dt;
   // Wände: vorn, Mitte, hinten
   for (const [off, R] of [[1.25, .36], [.2, .4], [-.85, .36]]) {
-    const fx = -sin(r.h), fz = -cos(r.h), px = r.x + fx * off, pz = r.z + fz * off, c = world.collideCircle(px, pz, R, r.y + .1, 1.2, .4); if (!c.hit) continue; const dx = c.x - px, dz = c.z - pz, q = (dx * cos(r.h) - dz * sin(r.h)); r.x += dx; r.z += dz; if (off !== .2) r.h = dreh(r.h - klemm(q / off, -.25, .25));
+    const fx = -sin(r.h), fz = -cos(r.h), px = r.x + fx * off, pz = r.z + fz * off, c = world.collideCircle(px, pz, R, r.y + .1, 1.2, .4); if (!c.hit) continue; const dx = c.x - px, dz = c.z - pz, q = (dx * cos(r.h) - dz * sin(r.h)); r.x += dx; r.z += dz; if (off !== .2) r.h = dreh(r.h - klemm(q / off, -.25, .25)); if (off > 1 && r.v > .5) { const k = -fx * c.nz + fz * c.nx < 0 ? -1 : 1, th = atan2(k * c.nz, -k * c.nx), ab = dreh(th - r.h); r.h = dreh(r.h + ab * zu(abs(ab) < 1.25 ? 7 : 2.5, dt)); }
     const an = -(fx * c.nx + fz * c.nz) * r.v; if (an > .4) { r.v *= 1 - .8 * min(1, an / max(.5, abs(r.v))); if (r.stoss <= 0 && an > 2.2) { r.stoss = .45; rums(g, an); } }
   }
   r.stoss -= dt; r.hund -= dt; const y = world.ground(r.x, r.z, r.y + .5, .5).y; r.y += (y - r.y) * zu(15, dt); const f = world.height(r.x - sin(r.h), r.z - cos(r.h)), b = world.height(r.x + sin(r.h), r.z + cos(r.h)); r.nick += (klemm(atan2(f - b, 2), -.3, .3) - r.nick) * zu(8, dt); r.neig += (klemm(w * r.v * .038, -.42, .42) - r.neig) * zu(9, dt); r.ph += r.v * dt;
@@ -148,14 +148,16 @@ function los(g, z) {
   const R = p.art === 'kugel' ? .17 : p.art === 'huhn' ? .2 : p.art === 'prospekt' ? .06 : .14; p.b = g.ball({ x: w.x, y: w.y, z: w.z, vx: w.vx, vy: w.vy, vz: w.vz, g: w.gr, r: R, bounce: p.art === 'kugel' ? .16 : .3, friction: .7, roll: p.art === 'kugel' ? .3 : 3, drag: 0 }); p.b.extra = (b) => pruefe(g, p, b);
   ton(g, 'whoosh', .8, p.art === 'kugel' ? .6 : 1.1); if (p.art === 'huhn') { gack(g, p.b, 1.2); s.hud.pop(p.b, 'Gaaack!', ''); } for (const h of s.hunde) if (h.art === 'jagt' && hypot(h.x - s.rad.x, h.z - s.rad.z) < 16) { h.art = 'holt'; h.t = 0; h.beute = p; }
 }
+/** Abprall an einer senkrechten Fläche (Ball.bounce ist als Zahl belegt, daher selbst) */
+function prall(b, nx, nz, art) { const k = b.vx * nx + b.vz * nz; if (k < 0) { b.vx -= 1.3 * k * nx; b.vz -= 1.3 * k * nz; } b.hits++; b.last = art; }
 /** im Flug, je Teilschritt: Geländer, Zielzone, Hunde, Leute. true = Aufprall */
 function pruefe(g, p, b) {
   const s = g.s, z = p.z; if (p.ort !== 'luft') return false;
   if (z) {
     const ax = b.x - z.x, az = b.z - z.z, u = ax * z.tx + az * z.tz, q = ax * z.nx + az * z.nz;
-    if (z.balkon) { if (abs(u) < BALKON.w / 2 && q > 0 && q < BALKON.d + .1 && b.y - b.r < z.my + .1 && b.y > z.my - .25 && b.vy <= .2) { treffer(g, p); return false; } const vn = b.vx * z.nx + b.vz * z.nz; if (abs(u) < BALKON.w / 2 && vn < 0 && q < BALKON.d + b.r && q > BALKON.d - .12 && b.y > z.my - .1 && b.y < z.my + .84) { b.x += z.nx * (BALKON.d + b.r - q); b.z += z.nz * (BALKON.d + b.r - q); b.bounce({ x: z.nx, y: 0, z: z.nz }); b.last = 'gelaender'; return true; } } else if (hypot(b.x - z.mx, b.z - z.mz) < (p.art === 'kugel' ? 1.55 : 1.22) && b.y - b.r < z.my + (p.art === 'kugel' ? .16 : .06) && b.vy <= .5) { treffer(g, p); return false; }
+    if (z.balkon) { if (abs(u) < BALKON.w / 2 && q > 0 && q < BALKON.d + .1 && b.y - b.r < z.my + .1 && b.y > z.my - .25 && b.vy <= .2) { treffer(g, p); return false; } const vn = b.vx * z.nx + b.vz * z.nz; if (abs(u) < BALKON.w / 2 && vn < 0 && q < BALKON.d + b.r && q > BALKON.d - .12 && b.y > z.my - .1 && b.y < z.my + .84) { b.x += z.nx * (BALKON.d + b.r - q); b.z += z.nz * (BALKON.d + b.r - q); prall(b, z.nx, z.nz, 'gelaender'); return true; } } else if (hypot(b.x - z.mx, b.z - z.mz) < (p.art === 'kugel' ? 1.55 : 1.22) && b.y - b.r < z.my + (p.art === 'kugel' ? .16 : .06) && b.vy <= .5) { treffer(g, p); return false; }
   }
-  for (const l of s.leute) if (l.art !== 'lieg' && p.getroffen !== l && hypot(l.x - b.x, l.z - b.z) < .42 && b.y > l.y && b.y < l.y + 1.75) { p.getroffen = l; if (p.art === 'kugel') { umwerfen(g, l, b.vx * .3, b.vz * .3); punkte(g, 50, l, 'Strike! +50'); ton(g, 'crash', .7); return false; } const n = hypot(b.x - l.x, b.z - l.z) || 1; l.p.say(aus(SPRUECHE.getroffen), 2.2); l.p.play('hit', { once: true }); ton(g, 'thud', .6); b.bounce({ x: (b.x - l.x) / n, y: 0, z: (b.z - l.z) / n }); return true; }
+  for (const l of s.leute) if (l.art !== 'lieg' && p.getroffen !== l && hypot(l.x - b.x, l.z - b.z) < .42 && b.y > l.y && b.y < l.y + 1.75) { p.getroffen = l; if (p.art === 'kugel') { umwerfen(g, l, b.vx * .3, b.vz * .3); punkte(g, 50, l, 'Strike! +50'); ton(g, 'crash', .7); return false; } const n = hypot(b.x - l.x, b.z - l.z) || 1; l.p.say(aus(SPRUECHE.getroffen), 2.2); l.p.play('hit', { once: true }); ton(g, 'thud', .6); prall(b, (b.x - l.x) / n, (b.z - l.z) / n, 'mensch'); return true; }
   return false;
 }
 function fluege(g, dt) {

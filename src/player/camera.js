@@ -3,6 +3,7 @@
 //   override(fn(camera, dt) | null, {blend: s})  fremde Führung; fn sieht immer ihre eigene letzte Lage. Weit entfernte Bilder werden hart geschnitten.
 //   Fahrzeuge dürfen mitgeben: camRange (Abstand), camY (Drehpunkt über pos), camPitch, eye {x,y,z} (Ich-Ansicht)
 //   shake(0..1), setFov(grad|null), snap() (ohne Übergang hinter die Figur), lookTo(yaw, pitch), zoom (Mausrad), follow (bool: folgt Fahrzeugen von selbst), photo (Fotomodus an)
+import { waterAt } from './water.js';
 const TAU = Math.PI * 2, wrap = (a) => a - TAU * Math.round(a / TAU), clamp = (v, a, b) => v < a ? a : v > b ? b : v, K = (k, dt) => 1 - Math.exp(-k * dt), ease = (t) => t * t * (3 - 2 * t);
 const MODES = ['third', 'far', 'first'];
 const EYE = { drive: .74, bike: 1.6, moped: 1.55, scooter: 1.68, idle: 1.63, row: 1.05, paddle: 1.05, sit: 1.2, ride: 2.05 }; // Augenhöhe über v.seat je Haltung; v.eye {x,y,z} geht vor
@@ -12,7 +13,7 @@ export default {
   id: 'cam', yaw: 0, pitch: .2, mode: 'third', zoom: 1, follow: true, photo: null, fn: null,
   init(ctx) {
     const { THREE, bus, canvas, input, query } = ctx, V = THREE.Vector3; this.ctx = ctx; this.f = new V(); this.t = new V(); this.o = new V(); this.d = new V(); this.p = new V(); this.r = new V(); this.off = new V(); this.la = new V(); this.e = new THREE.Euler(0, 0, 0, 'YXZ'); this.q = new THREE.Quaternion(); this.q2 = new THREE.Quaternion(); this.raw = { p: new V(), q: new THREE.Quaternion(), fov: 60 }; this.from = { p: new V(), q: new THREE.Quaternion(), fov: 60 }; this.blend = 0; this.blendT = 1;
-    Object.assign(this, { dist: 4, len: 4, trauma: 0, fov: ctx.settings.fov, fovSet: null, quiet: 9, turn: 0, kick: 0, eyeY: 0, bob: 0, tick: 0, holdC: 0, lvl: null, sh: .34, need: true, roll: 0 });
+    Object.assign(this, { dist: 4, len: 4, trauma: 0, fov: ctx.settings.fov, fovSet: null, quiet: 9, turn: 0, kick: 0, eyeY: 0, bob: 0, tick: 0, holdC: 0, lvl: null, wh: [1e9, 1e9, 1e9, 1e9, 1e9], sh: .34, need: true, roll: 0 });
     canvas.addEventListener('click', () => { if (ctx.playing && !ctx.paused && !ctx.ui.isOpen?.() && !this.photo && !this.busy()) input.lock(); });
     bus.on('play', () => { if (!query.has('test') && !this.busy()) input.lock(); }); bus.on('player:teleport', () => this.snap());
     for (const n of ['player:enter', 'player:exit']) bus.on(n, () => { if (!this.fn) { this.off.copy(this.f).sub(this.target()); this.f.copy(this.t); if (this.off.lengthSq() > 900) this.off.set(0, 0, 0); this.quiet = Math.max(this.quiet, .6); this.vh = ctx.player.heading; } });
@@ -76,8 +77,8 @@ export default {
     const la = this.la, m = v ? Math.min(3, sp * .055) : p.mode === 'fall' ? 0 : Math.min(.45, sp * .06), u = K(2.2, dt); la.x += ((sp > .5 ? vel.x / sp * m : 0) - la.x) * u; la.z += ((sp > .5 ? vel.z / sp * m : 0) - la.z) * u;
     // Drehpunkt mit Schulterversatz, nicht in die Wand
     const sh = foot && !p.seat ? this.aim ? .55 : .32 : 0; this.sh += (sh - this.sh) * K(6, dt); const o = this.o.set(f.x + la.x + this.off.x, f.y + this.off.y, f.z + la.z + this.off.z), base = this.r.set(p.pos.x, f.y, p.pos.z);
-    if (foot) { const s = this.sh, d = this.d.set(cy, 0, -sy), h = s > .02 ? this.cast(base, d, s + .3) : null; const q = h != null ? Math.max(0, h - .3) : s; o.x += cy * q; o.z -= sy * q; }
-    const d = this.d.set(sy * cp, spi, cy * cp); let L = this.dist + .001, soft = L; for (let i = 0; i < OFF.length; i++) { const [a, b] = OFF[i], q = this.p.set(o.x + cy * a, o.y + b, o.z - sy * a), h = this.cast(q, d, L + .3); if (h != null) { const k = Math.max(.12, h - .3); if (i === 0) L = Math.min(L, k); soft = Math.min(soft, k); } }
+    if (foot || !v && p.mode === 'swim') { o.x += cy * this.sh; o.z -= sy * this.sh; const x = o.x - base.x, z = o.z - base.z, l = Math.hypot(x, z); if (l > .02) { const h = this.cast(base, this.d.set(x / l, 0, z / l), l + .28); if (h != null) { const q = Math.max(0, h - .28) / l; o.x = base.x + x * q; o.z = base.z + z * q; } } }
+    const d = this.d.set(sy * cp, spi, cy * cp); let L = this.dist + .001, soft = L; const W = this.wh; for (let i = 0; i < 5; i++) { if (i && !this.hard && (i - 1 >> 1) !== (this.tick & 1)) { soft = Math.min(soft, W[i]); continue; } const [a, b] = OFF[i], q = this.p.set(o.x + cy * a, o.y + b, o.z - sy * a), h = this.cast(q, d, this.dist + .3), k = W[i] = h != null ? Math.max(.03, h - .3) : 1e9; if (i === 0) L = Math.min(L, k); soft = Math.min(soft, k); } // Mitte in jedem Bild, Ränder abwechselnd
     const solid = this.solid(o, d, L); if (solid < L) { L = solid; soft = Math.min(soft, L); }
     if (this.hard) this.len = soft; else if (soft < this.len) this.len += (soft - this.len) * K(22, dt); else this.len += (soft - this.len) * K(3.4, dt); if (this.len > L) this.len = L; this.hard = false;
     c.position.copy(o).addScaledVector(d, this.len); this.floor(c, world);
@@ -101,12 +102,12 @@ export default {
   },
   near(c, n) { if (c.near !== n) { c.near = n; c.updateProjectionMatrix(); } },
   /** nie unter Gelände oder Wasserspiegel */
-  floor(c, world) { const p = c.position, h = world.height(p.x, p.z) + .3; if (p.y < h) p.y = h; if (this.tick % 4 === 0 || this.lx == null || Math.abs(this.lx - p.x) + Math.abs(this.lz - p.z) > 3) { this.lx = p.x; this.lz = p.z; this.lvl = world.waterLevel(p.x, p.z); } if (this.lvl != null && p.y < this.lvl + .28) p.y = this.lvl + .28; },
+  floor(c, world) { const p = c.position, h = world.height(p.x, p.z) + .3; if (p.y < h) p.y = h; if (this.tick % 4 === 0 || this.lx == null || Math.abs(this.lx - p.x) + Math.abs(this.lz - p.z) > 3) { this.lx = p.x; this.lz = p.z; this.lvl = waterAt(world, p.x, p.z); } if (this.lvl != null && p.y < this.lvl + .28) p.y = this.lvl + .28; },
   /** Strahl gegen Welt; dünne Pfosten und Fahrzeuge zählen nicht. -> Abstand oder null */
   cast(o, d, max) { const { world, player } = this.ctx; let skip, r; for (let i = 0; i < 4; i++) { r = world.raycast(o, d, max, { skip }); const c = r?.collider; if (!c) return r ? r.dist : null; if (!thin(c) && c.kind !== 'vehicle' && c.data !== player.vehicle) return r.dist; if (skip) return null; skip = c; } return null; },
   /** steckt der Strahl in einem Körper (Dach, Brückendeck von unten)? -> freie Länge */
   solid(o, d, L) {
-    const { world } = this.ctx, n = Math.min(10, Math.ceil(L / .8)); for (let i = 1; i <= n; i++) { const s = L * i / n; if (this.inside(world, o, d, s)) { let a = L * (i - 1) / n, b = s; for (let k = 0; k < 4; k++) { const m = (a + b) / 2; if (this.inside(world, o, d, m)) b = m; else a = m; } return Math.max(.12, a - .25); } } return L;
+    const { world } = this.ctx, n = Math.min(10, Math.ceil(L / .8)); for (let i = 1; i <= n; i++) { const s = L * i / n; if (this.inside(world, o, d, s)) { let a = L * (i - 1) / n, b = s; for (let k = 0; k < 4; k++) { const m = (a + b) / 2; if (this.inside(world, o, d, m)) b = m; else a = m; } return Math.max(.03, a - .25); } } return L;
   },
   inside(world, o, d, s) { const x = o.x + d.x * s, y = o.y + d.y * s, z = o.z + d.z * s, g = world.ground(x, z, y + 12, 0), c = g.collider; return !!c && c.kind !== 'vehicle' && y < g.y + .15 && y > c.y0; },
 

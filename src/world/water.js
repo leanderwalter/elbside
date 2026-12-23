@@ -26,13 +26,14 @@ vec2 h2(vec2 p){ vec3 q = fract(vec3(p.xyx)*vec3(.1031, .1030, .0973)); q += dot
 vec2 ringe(vec2 p, float t){ vec2 c = floor(p), s = vec2(0.); for (int j = 0; j <= 1; j++) for (int i = 0; i <= 1; i++) { vec2 g = c + vec2(i, j) - .5; g = floor(p - .5) + vec2(i, j); vec2 h = h2(g); float z = t + h.x*3.; h = h2(g + floor(z)*17.); float a = fract(z); vec2 d = p - g - .25 - h*.5; float l = length(d), q = (l - a*.62)*19.; s += d/max(l, .02)*sin(q*1.4)*exp(-q*q*.5)*(1. - a)*(1. - a)*step(.25, h.y + uRegen*.5); } return s; }
 `;
 const WASSER_MAP = /* glsl */`
-vec2 P = vW.xz; vec3 zK = cameraPosition - vW; float D = length(zK); zK /= D; int art = int(vF.z + .5); const vec2 G = vec2(10240., 7680.);
+vec2 P = vW.xz, dPx = dFdx(P), dPy = dFdy(P); vec3 zK = cameraPosition - vW; float D = length(zK); zK /= D; int art = int(vF.z + .5); const vec2 G = vec2(10240., 7680.);
 float tief = max(0., 3. - texture2D(uBoden, ((P - WELT0)*.25 + .5)/vec2(2561., 1921.)).b*6.); vec4 fl = texture2D(uFluss, (P - WELT0)/G);
 vec2 F = art == 0 ? (fl.xy*2. - 1.)*1.25 : art == 3 ? vF.xy*.45 : uWind*.03; float still = art == 0 ? 1. : art == 3 ? .5 : .42;
 vec4 r0 = wl(P*.0031);
 // zwei Phasen, damit die Wellen mit der Strömung wandern, ohne sich zu verziehen
 float ph = uZeit*.13, p0 = fract(ph), p1 = fract(ph + .5), w0 = 1. - abs(1. - 2.*p0), w1 = 1. - w0, wn = inversesqrt(w0*w0 + w1*w1); vec2 o0 = P - F*(p0 - .5)/.13, o1 = P - F*(p1 - .5)/.13 + vec2(17.3, 9.1);
-vec4 a0 = wl(o0*.083), a1 = wl(o1*.083), b0 = wl(o0.yx*.31 + uZeit*vec2(.021, .013)), b1 = wl(o1.yx*.31 + uZeit*vec2(.021, .013)), wi = wl(P*.027 - uWind*uZeit*.009 + r0.xy*.02);
+vec4 a0 = wl(o0*.083), a1 = wl(o1*.083), b0 = vec4(0.), b1 = vec4(0.), wi = wl(P*.027 - uWind*uZeit*.009 + r0.xy*.02);
+if (D < 160.) { vec2 bx = dPx.yx*.31, by = dPy.yx*.31, bt = uZeit*vec2(.021, .013); b0 = textureGrad(uWellen, o0.yx*.31 + bt, bx, by)*2. - 1.; b1 = textureGrad(uWellen, o1.yx*.31 + bt, bx, by)*2. - 1.; }
 vec2 s0 = ((a0.xy*w0 + a1.xy*w1)*.5 + (b0.zw*w0 + b1.zw*w1).yx*.62*(1. - smoothstep(20., 160., D)))*wn + wi.xy*.5*(.6 + .25*length(uWind));
 float boe = smoothstep(-.25, .5, r0.x + r0.w*.6); vec2 hangW = s0*.105*still*mix(.55, 1.25, boe)*smoothstep(0., .35, tief + .06);
 float schaum = 0.; if (uStoerB.w > .5) { vec2 q = (P - uStoerB.xy)/uStoerB.z + .5; if (q.x > 0. && q.y > 0. && q.x < 1. && q.y < 1.) { vec2 e = min(q, 1. - q); vec4 st = texture2D(uStoer, q)*smoothstep(0., .06, min(e.x, e.y)); hangW += clamp(st.xy, -.7, .7); schaum = st.z; } }
@@ -40,10 +41,10 @@ if (uRegen > .02) { float nr = 1. - smoothstep(14., 55., D); if (nr > 0.) hangW 
 vec3 Nw = normalize(vec3(-hangW.x, 1., -hangW.y));
 // Farbe: Elbe schlammig grünbraun, Teiche dunkel und klar
 vec3 flach = art == 0 ? vec3(.215, .18, .098) : art == 3 ? vec3(.15, .135, .08) : vec3(.115, .12, .068), grund = art == 0 ? vec3(.062, .064, .034) : art == 3 ? vec3(.05, .054, .032) : vec3(.022, .032, .022);
-float triib = art == 0 ? 2.3 : art == 3 ? 2.6 : 1.5, sicht = tief*(1. + .8*(1. - zK.y)); vec3 wf = mix(flach, grund, 1. - exp(-tief*1.05)); wf *= 1. + .16*r0.z + .1*wi.x; float al = 1. - exp(-sicht*triib); al *= smoothstep(.0, .07, tief);
+float triib = art == 0 ? 2.3 : art == 3 ? 2.6 : 1.5, sicht = tief*(1. + .8*(1. - zK.y)); vec3 wf = mix(flach, grund, 1. - exp(-tief*1.05)); wf *= 1. + .16*r0.z + .1*wi.x; float al = 1. - exp(-sicht*triib); if (tief < .3) { float ukn = D < 90. ? textureLod(uDetail, vec3(P*.19, 8.), 0.).x*.6 + textureLod(uDetail, vec3(P*.61, 8.), 0.).y*.4 : 0.; al *= smoothstep(.0, .09, tief - .16*smoothstep(.35, .8, ukn)*smoothstep(90., 30., D)); }
 // Schaum: Uferkante, Buhnenköpfe, Kielwasser
-{ vec4 fa = textureLod(uDetail, vec3(o0*.35, 8.), 0.), fb = textureLod(uDetail, vec3(o1*.35, 8.), 0.); float fn = mix(fa.x, fb.y, w1), v = length(F); float kante = smoothstep(.17, .05, tief)*smoothstep(.015, .05, tief)*(.35 + .65*smoothstep(.45, .7, fn)); float bu = smoothstep(.9, .25, tief)*smoothstep(.35, .9, v)*smoothstep(.58, .74, fn); float ks = schaum*smoothstep(.62 - .5*min(1., schaum), .78, fn + .12*schaum);
-  float sf = clamp(kante*(art == 0 ? .42 : .16) + bu*.35*smoothstep(0., .08, tief) + ks*1.15, 0., 1.)*(1. - smoothstep(180., 420., D)); wf = mix(wf, vec3(.62, .61, .54), sf); al = max(al, sf*.85); schaum = sf; }
+if ((tief < .95 || schaum > .01) && D < 420.) { vec4 fa = textureLod(uDetail, vec3(o0*.35, 8.), 0.), fb = textureLod(uDetail, vec3(o1*.35, 8.), 0.); float fn = mix(fa.x, fb.y, w1), v = length(F); float kante = smoothstep(.17, .05, tief)*smoothstep(.015, .05, tief)*(.35 + .65*smoothstep(.45, .7, fn)); float bu = smoothstep(.9, .25, tief)*smoothstep(.35, .9, v)*smoothstep(.58, .74, fn); float ks = schaum*smoothstep(.62 - .5*min(1., schaum), .78, fn + .12*schaum);
+  float sf = clamp(kante*(art == 0 ? .42 : .16) + bu*.35*smoothstep(0., .08, tief) + ks*1.15, 0., 1.)*(1. - smoothstep(180., 420., D)); wf = mix(wf, vec3(.62, .61, .54), sf); al = max(al, sf*.85); schaum = sf; } else schaum = 0.;
 float rauW = mix(.075, .27, smoothstep(12., 420., D)) + uRegen*.08 + schaum*.6; diffuseColor = vec4(wf, al);
 `;
 // Himmel spiegelt sich über die Himmelskarte; flache Blicke treffen erst das andere Ufer: Strecke bis dorthin aus dem Abstandsfeld, Farbe aus dem Luftbild

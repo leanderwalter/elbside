@@ -150,9 +150,8 @@ const FARBE = `{ vec3 q = vRuh.xyz * vTA.w, A = vTA.rgb; float m = vTB.w, n = 0.
 function flicken(m, tex, farbe) {
   m.onBeforeCompile = (s) => {
     s.uniforms.tBones = tex; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + PARS);
-    if (s.vertexShader.includes('#include <beginnormal_vertex>')) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + NORMAL + '\nobjectNormal = mat3(tierM) * objectNormal;');
-    else s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', NORMAL + '\n#include <begin_vertex>');
-    if (!/beginnormal_vertex/.test(s.vertexShader) || !s.vertexShader.includes('mat4 tierM')) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', NORMAL + '\n#include <begin_vertex>');
+    // im Schattenmaterial steht beginnormal_vertex in einem #ifdef, deshalb dort vor begin_vertex
+    s.vertexShader = farbe ? s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + NORMAL + '\nobjectNormal = mat3(tierM) * objectNormal;') : s.vertexShader.replace('#include <begin_vertex>', NORMAL + '\n#include <begin_vertex>');
     s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = (tierM * vec4(transformed, 1.)).xyz;');
     if (farbe) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG).replace('#include <color_fragment>', '#include <color_fragment>\n' + FARBE);
   };

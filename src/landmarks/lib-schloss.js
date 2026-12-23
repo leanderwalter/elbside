@@ -96,7 +96,7 @@ export class Bau {
 
   // --- Zierat ---
   /** Krabbe: kleiner Haken bei p, Richtung d (aus der Kante heraus), Größe s */
-  crab(p, d, s) { const u = [p[0] + d[0] * s, p[1] + s * .55, p[2] + d[2] * s], a = [p[0], p[1] - s * .35, p[2]], b = [p[0], p[1] + s * .45, p[2]], q = [-d[2] * s * .35, 0, d[0] * s * .35], l = [p[0] + q[0] + d[0] * s * .3, p[1] + s * .12, p[2] + q[2] + d[2] * s * .3], r = [p[0] - q[0] + d[0] * s * .3, p[1] + s * .12, p[2] - q[2] + d[2] * s * .3]; const f = (x, y, z) => { this.tri(x, y, z); }; f(a, l, u); f(l, b, u); f(b, r, u); f(r, a, u); return this; }
+  crab(p, d, s) { const u = [p[0] + d[0] * s, p[1] + s * .55, p[2] + d[2] * s], a = [p[0], p[1] - s * .35, p[2]], b = [p[0], p[1] + s * .45, p[2]], q = [-d[2] * s * .35, 0, d[0] * s * .35], l = [p[0] + q[0] + d[0] * s * .3, p[1] + s * .12, p[2] + q[2] + d[2] * s * .3], r = [p[0] - q[0] + d[0] * s * .3, p[1] + s * .12, p[2] - q[2] + d[2] * s * .3]; const f = (x, y, z) => { this.tri(x, z, y); }; f(a, l, u); f(l, b, u); f(b, r, u); f(r, a, u); return this; }
   /** Kreuzblume */
   finial(x, y, z, s) { this.lathe([[s * .1, y], [s * .1, y + s * .5], [s * .42, y + s * .62], [s * .16, y + s * .8], [s * .26, y + s * 1.05], [0, y + s * 1.25]], 5, { x, z, flat: true }); return this; }
   /** Fiale: Schaft w breit ab y, Schaft hs hoch, Helm hh hoch, n Krabbenreihen */

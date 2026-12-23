@@ -5,7 +5,7 @@ import { makeKit, clamp, lerp, damp, ease, bag } from '../lib/wikingerschach-kit
 import { makeStage, DIM } from '../lib/wikingerschach-buehne.js';
 import { SAY, RUFE, ENDE } from '../lib/wikingerschach-sprueche.js';
 const C = { x: -368, z: 163 }, HW = 2.2, HL = 3.6, NK = 5, NS = 5, G = 9.81, SWING = 1.15, LATE = 6, { kh, kw, qh, sl } = DIM;
-const CSS = `.kb-st{left:50%;bottom:38px;transform:translateX(-50%);display:flex;gap:7px;opacity:0;transition:opacity .2s}.kb-st i{display:block;width:26px;height:7px;border-radius:4px;background:#e0b26a;box-shadow:inset 6px 0 0 #2f6fa8,0 2px 4px #0007;transition:.2s}.kb-st i.weg{background:#0005;box-shadow:none}.kb-st i.klotz{width:12px;height:20px;border-radius:3px;box-shadow:inset 0 5px 0 #c8402f,0 2px 4px #0007}.kb-st i.klotz.weg{box-shadow:none}`;
+const CSS = `.kb-st{left:50%;bottom:92px;transform:translateX(-50%);display:flex;gap:7px;opacity:0;transition:opacity .2s}.kb-st i{display:block;width:26px;height:7px;border-radius:4px;background:#e0b26a;box-shadow:inset 6px 0 0 #2f6fa8,0 2px 4px #0007;transition:.2s}.kb-st i.weg{background:#0005;box-shadow:none}.kb-st i.klotz{width:12px;height:20px;border-radius:3px;box-shadow:inset 0 5px 0 #c8402f,0 2px 4px #0007}.kb-st i.klotz.weg{box-shadow:none}`;
 const upY = (q) => 1 - 2 * (q.x * q.x + q.z * q.z);
 
 export default {
@@ -29,13 +29,13 @@ export default {
     s.kubbs.forEach((k, i) => { k.side = i < NK ? 'N' : 'S'; k.base = true; this.stand(g, k, k.home, (i < NK ? -1 : 1) * (HL - .04)); }); this.stand(g, s.king, 0, 0);
     // Figuren
     const A = await import('../../life/people-anim.js').catch(() => null); if (A?.ANIM && A.ANIM.idle) A.ANIM.kubbwurf ??= { up: 1, dur: 1, loop: 2, f(R, t, c) { swing(R, t, c, A); } };
-    s.ai = [{ name: 'Jule', x: -1.5, o: { seed: 417, outfit: 'student', female: true, age: 23, height: 1.7 }, flat: true }, { name: 'Malte', x: 1.6, o: { seed: 902, outfit: 'student', age: 24, height: 1.86, hat: false }, flat: false }];
+    s.ai = [{ name: 'Jule', x: -1.5, o: { seed: 417, outfit: 'student', female: true, age: 23, height: 1.7, hair: 'zopf', hairColor: '#b5652f', hat: false }, flat: true }, { name: 'Malte', x: 1.6, o: { seed: 902, outfit: 'student', age: 24, height: 1.86, hair: 'strubbel', beard: 'stoppel', glasses: true, hat: false }, flat: false }];
     for (const p of s.ai) { p.fig = g.person(p.o); p.obj = p.fig.object3d; p.h = p.name === 'Malte' ? 2.05 : 1.92; p.z = -HL - 1.35; p.hx = p.x; p.head = Math.PI; p.sw = { a: 0 }; p.stick = S.stick(); p.stick.visible = false; this.seat(g, p); }
     s.you = { name: 'Du', obj: ctx.player.object3d, h: 1.95 };
     for (const [k, l] of Object.entries(SAY)) (s.say ??= {})[k] = bag(() => g.rnd(), l); s.ruf = bag(() => g.rnd(), RUFE);
     // Räder am Rand, falls es Fahrzeuge gibt
     for (const [x, z, h, c] of [[HW + 2.6, 2.1, .5, '#c8402f'], [HW + 3.1, 2.9, .62, '#2f6fa8']]) try { g.vehicle('fahrrad', C.x + x, C.z + z, h, { color: c }); } catch { /* ohne Rad geht es auch */ }
-    s.held = { stock: S.stick(), klotz: S.kubb() }; for (const [k, m] of Object.entries(s.held)) { m.visible = false; m.castShadow = false; S.grip.add(m); m.position.set(0, k === 'stock' ? -.02 : -.03, k === 'stock' ? -.17 : -.1); m.rotation.x = -Math.PI / 2; }
+    s.held = { stock: S.stick(), klotz: S.kubb() }; for (const [k, m] of Object.entries(s.held)) { m.visible = false; m.castShadow = false; S.grip.add(m); m.position.set(0, 0, k === 'stock' ? -.15 : -.09); m.rotation.x = -Math.PI / 2; }
     s.stEl = K.mk('kb-st'); g.tick((dt) => this.tick(g, dt)); this.parkPlayer(g, true); K.view(this.v(3.4, 1.9, 5.6), this.v(-1, .7, -2), { cut: true, fov: 42 }); K.useCam(); this.hudAll(g);
   },
   start(g) { g.ctx.audio.music('festival'); g.s.co = this.match(g); g.s.co.next(); },
@@ -141,11 +141,11 @@ export default {
   },
   /** ein eigener Wurf: zielen, schwingen, loslassen */
   *yourThrow(g, type, k) {
-    const s = g.s, { K, S } = s, I = g.input, { THREE, ctx } = g, stock = type === 'stock', z0 = s.line, fin = s.show?.[0] === s.king, arm = S.arm; let p = 0, hold = 0, on = false, age = 0, st = 0, mode = s.mode ?? 'maus', mx = I.mouse.x;
+    const s = g.s, { K, S } = s, I = g.input, { THREE, ctx } = g, stock = type === 'stock', z0 = s.line, fin = s.show?.[0] === s.king, arm = S.arm; let p = 0, hold = 0, on = false, age = 0, st = 0, mode = s.mode ?? 'taste', mx = I.mouse.x;
     for (const [n, m] of Object.entries(s.held)) m.visible = n === type; arm.visible = true; arm.position.set(.3, -.6, .1); if (k) { k.m.visible = false; k.b.setEnabled(false); }
     const D0 = .9, D1 = z0 + HL + 2.4, P = (d) => (d - D0) / (D1 - D0), from = new THREE.Vector3(), ray = new THREE.Vector3(), hx = .17, hz = .3;
-    const marks = stock ? [{ p: P(z0 - hz), icon: '♚', on: fin, color: fin ? '#ffe08a' : '#ff9c86', size: 19 }, ...(fin ? [] : [...new Set((s.show ?? []).map((q) => Math.round((z0 - q.p1.z + C.z - hz) * 2) / 2))].map((d) => ({ p: P(d), icon: '▮', on: true, color: '#ffe08a' })))] : [{ p: P(z0 - hz), icon: '♚', color: '#ff9c86', size: 19 }], zone = stock ? null : [P(z0 - hz + .55), P(z0 + HL - hz - .25)];
-    K.gauge.show(true); K.gauge.set({ p: 0, marks, zone }); K.hint(s.stats.throws < 2 ? (stock ? '<kbd>Leertaste</kbd> halten und beim Zeichen ▮ loslassen' : '<kbd>Leertaste</kbd> halten, im grünen Bereich loslassen') : '');
+    const marks = stock ? [{ p: P(z0 - hz), icon: 'hut', on: fin, color: fin ? '#ffe08a' : '#ff8a70' }, ...(fin ? [] : [...new Set((s.show ?? []).map((q) => Math.round((z0 - q.p1.z + C.z - hz) * 2) / 2))].map((d) => ({ p: P(d), icon: 'klotz', on: true, color: '#ffe08a' })))] : [{ p: P(z0 - hz), icon: 'hut', color: '#ff8a70' }], zone = stock ? null : [P(z0 - hz + .55), P(z0 + HL - hz - .25)];
+    K.gauge.show(true); K.gauge.set({ p: 0, marks, zone }); K.hint(s.stats.throws < 2 ? (stock ? '<kbd>Leertaste</kbd> halten und beim gelben Klotz-Zeichen loslassen' : '<kbd>Leertaste</kbd> halten, im grünen Bereich loslassen') : '');
     let psi = 0; const amp = (fin ? .017 : .0065) * (s.late ? 1.2 : 1);
     for (;;) {
       const dt = yield; age += dt; // Gehen
@@ -158,7 +158,7 @@ export default {
       if (!on && age > .12 && (I.pressed('jump') || I.pressed('fire'))) { on = true; hold = 0; g.sound('whoosh', { vol: .22, rate: .6 }); }
       if (on) { hold += dt; const q = p; p = .5 - .5 * Math.cos(Math.PI * hold / SWING); if (fin && Math.floor(hold * 3) !== Math.floor((hold - dt) * 3)) g.sound('thud', { vol: .3, rate: .5 }); if (!I.down('jump') && !I.down('fire')) { if (hold < .1) { on = false; p = 0; } else { p = Math.max(p, .02); break; } } }
       // Bild: Arm, Bogen, Linie, Kamera
-      const back = on ? p * 1.5 : Math.sin(s.t * 1.6) * .05; arm.rotation.set(damp(arm.rotation.x, 1.12 - back * 1.15, 16, dt), 0, .06); arm.position.y = damp(arm.position.y, -.02 - back * .06, 9, dt); arm.position.x = .27; arm.position.z = .05 + back * .06;
+      const back = on ? p * 1.5 : Math.sin(s.t * 1.6) * .05; arm.rotation.set(damp(arm.rotation.x, 1.3 - back * 1.2, 16, dt), 0, .05); arm.position.y = damp(arm.position.y, -.04 - back * .05, 9, dt); arm.position.x = .25; arm.position.z = back * .06;
       const dist = lerp(D0, D1, on ? p : P(z0 + (stock ? fin ? 0 : HL : 1.5) - hz)); this.preview(g, from, psi, s.loft, dist, on); K.gauge.set({ p, marks, zone });
       const cx = s.px * .97, cy = psi * .32, yy = this._g; K.view({ x: C.x + cx - .02, y: yy + 1.58, z: C.z + z0 + .75 }, { x: C.x + cx + Math.sin(cy) * 6, y: yy + (z0 < 2.4 ? .3 : .52), z: C.z + z0 + .75 - Math.cos(cy) * 6 }, { fov: fin ? 34 : z0 < 2.4 ? 46 : 40, k: age < .9 ? 6 : 12 });
     }

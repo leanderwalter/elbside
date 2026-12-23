@@ -27,7 +27,7 @@ let ids = 0;
 export class Wagen {
   constructor(zug, i, id) {
     this.zug = this.train = zug; this.index = i; this.dreh = id.endsWith('!'); this.typ = id.replace('!', ''); const m = this.m = modell(this.typ); this.object3d = new THREE.Object3D(); this.object3d.name = `wagen:${this.typ}`; this.object3d.rotation.order = 'YXZ'; this.object3d.matrixAutoUpdate = false; this.object3d.userData.car = this;
-    this.length = m.L; this.width = m.breite; this.roofY = m.dachY; this.roofWidth = m.dachB; this.velocity = new THREE.Vector3(); this.heading = 0; this.vorher = new THREE.Matrix4(); this.inv = new THREE.Matrix4(); this.dg = [0, 1].map(() => ({ x: 0, y: 0, z: 0, h: 0 })); this.saat = zug.saat * 7 + i * 13 % 97; this.licht = [0, 0, 0, 0]; this.extra = [0, 0, this.saat, zug.zielNr]; this.phase = Math.random() * 9;
+    this.length = m.L; this.width = m.breite; this.roofY = m.dachY; this.roofWidth = m.dachB; this.velocity = new THREE.Vector3(); this.heading = 0; this.inv = new THREE.Matrix4(); this.dg = [0, 1].map(() => ({ x: 0, y: 0, z: 0, h: 0 })); this.saat = zug.saat * 7 + i * 13 % 97; this.licht = [0, 0, 0, 0]; this.extra = [0, 0, this.saat, zug.zielNr]; this.phase = Math.random() * 9;
     this.dims = { l: m.L, w: m.breite, h: m.dachY }; const halb = m.L / 2;
     /** fertige Mitfahrgelegenheiten für player.platform: aufDach, innen */
     this.aufDach = { object3d: this.object3d, velocity: this.velocity, car: this, dach: true, top: (x, z) => Math.abs(x) > m.breite / 2 + .15 || Math.abs(z) > halb ? null : m.daecher ? (m.daecher.some(([a, b]) => z > a - .2 && z < b + .2) ? m.dachY : 1.22) : Math.abs(z) > halb - (m.lampen || m.innen ? 0 : .7) && zug.kind === 'gueter' ? 1.2 : m.dachY };
@@ -64,15 +64,16 @@ export class Zug {
   kurve(d, b) { return d <= 0 ? 0 : Math.sqrt(2 * b * d); }
 
   fahre(dt) {
-    if (this.disposed) return; this.t += dt; const K = this.K; let soll = this.vmax, b = K.b;
+    if (this.disposed) return; this.t += dt; const K = this.K; let soll = this.vmax, b = K.b, ziel = 0;
     if (this.fest) { this.a = 0; this.v = this.vmax; } else {
       const h = this.stops[0];
       if (this.state === 'halt') { this.halten(dt); soll = 0; }
-      else if (h && !this.notbremse) { const d = h.s - this.s; soll = Math.min(soll, this.kurve(d + .02, K.b * .82)); if (d < 1.2) soll = Math.min(soll, Math.max(.1, d * .9)); if (d < .06 || d < .4 && this.v < .06) { this.s = Math.min(this.s, h.s); this.v = 0; this.a = 0; this.halt(h); } }
+      else if (h && !this.notbremse) { const d = h.s - this.s, n = d > .001 ? this.v * this.v / 2 / d : 9; soll = Math.min(soll, this.kurve(d + .02, K.b * .8)); if (n > K.b * .74 && d < 900) ziel = n; if (d < .03 || d < .5 && this.v < .12) { this.v = 0; this.a = 0; this.halt(h); } }
       if (this.state !== 'halt') { const g = this.sys.signal(this); if (g < 1e6) soll = Math.min(soll, this.kurve(g - 8, b * .7)); }
       if (this.not > 0) { this.not -= dt; soll = Math.min(soll, this.v * .3); b = 1.5; }
-      if (this.notbremse) { soll = 0; b = 2.4; if (this.v < .02 && this.state !== 'halt') { this.state = 'halt'; this.t = 0; this.dwell = 14; this.offen = 'beide'; this.tuerSoll = 1; } }
-      const w = clamp((soll - this.v) * 2.5, -b * 1.25, K.a * (1 - .55 * Math.min(1, this.v / K.v)) + .02); this.a += (w - this.a) * Math.min(1, dt * (w < this.a ? 5 : 2)); if (this.state === 'halt') { this.v = 0; this.a = 0; } this.v = Math.max(0, this.v + this.a * dt);
+      if (this.notbremse) { soll = 0; b = 2.4; if (this.v < .02 && this.state !== 'halt') { this.state = 'halt'; this.t = 0; this.dwell = 14; this.offen = 'beide'; this.tuerSoll = 1; this.sys.ereignis('auf', this, null); } }
+      let w = clamp((soll - this.v) * 2.5, -b * 1.25, K.a * (1 - .55 * Math.min(1, this.v / K.v)) + .02); if (ziel) w = Math.min(w, -Math.min(ziel, 2)); // Zielbremsung: genau so stark, dass es am Haltepunkt aufgeht
+ this.a += (w - this.a) * Math.min(1, dt * (w < this.a ? 5 : 2)); if (this.state === 'halt') { this.v = 0; this.a = 0; } this.v = Math.max(0, this.v + this.a * dt);
     }
     this.s += this.v * dt; const z = this.tuerSoll - this.tuer; if (z) this.tuer += clamp(z, -dt / 1.7, dt / 1.5);
   }
@@ -87,7 +88,7 @@ export class Zug {
     const T = this.weg, v = this.v, k = Math.min(1, v / 22), now = this.sys.zeit;
     for (const c of this.cars) {
       const s = this.s - c.ab, m = c.m, o = c.object3d, z = m.drehz; T.at(s + z, A); T.at(s - z, B); const dx = A.x - B.x, dy = A.y - B.y, dz = A.z - B.z, l = Math.hypot(dx, dz); let h = Math.atan2(-dx, -dz), p = Math.atan2(dy, l), r = 0;
-      if (c.nah) { const kr = wrap(T.heading(s + z) - T.heading(s - z)) / (2 * z); r = clamp(kr * v * v * .025, -.05, .05) + k * (Math.sin(now * 5.3 + c.phase) * .0035 + Math.sin(now * 2.1 + c.phase * 1.7) * .005); c.vorher.copy(o.matrix); const [f, q] = c.dreh ? [c.dg[1], c.dg[0]] : c.dg; T.at(s + z, f); f.h = T.heading(s + z); T.at(s - z, q); q.h = T.heading(s - z); }
+      if (c.nah) { const kr = wrap(T.heading(s + z) - T.heading(s - z)) / (2 * z); r = clamp(kr * v * v * .025, -.05, .05) + k * (Math.sin(now * 5.3 + c.phase) * .0035 + Math.sin(now * 2.1 + c.phase * 1.7) * .005); const [f, q] = c.dreh ? [c.dg[1], c.dg[0]] : c.dg; T.at(s + z, f); f.h = T.heading(s + z); T.at(s - z, q); q.h = T.heading(s - z); }
       const w = this.fest || v ? v : 0; c.velocity.set(-Math.sin(h) * Math.cos(p) * w, Math.sin(p) * w, -Math.cos(h) * Math.cos(p) * w); if (c.dreh) { h = wrap(h + Math.PI); p = -p; r = -r; } c.heading = h; o.position.set((A.x + B.x) / 2, (A.y + B.y) / 2 + (c.nah ? k * Math.sin(now * 7.1 + c.phase) * .006 : 0), (A.z + B.z) / 2); o.rotation.set(p, h, r); o.updateMatrix(); o.matrixWorld.copy(o.matrix);
       const L = c.licht, n = this.cars.length - 1; L[0] = c.index === 0 && !c.dreh ? 1 : c.index === n && c.dreh ? -1 : 0; L[1] = 0; L[2] = this.passenger ? 1 : 0; L[3] = this.warnung && Math.sin(now * 16) > 0 ? 1 : 0;
       const X = c.extra, t = this.tuer, rechts = (this.seite > 0) !== c.dreh; X[0] = this.offen === 'beide' || !rechts ? t : 0; X[1] = this.offen === 'beide' || rechts ? t : 0;

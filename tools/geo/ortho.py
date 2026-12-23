@@ -186,8 +186,8 @@ def saeubern(rgb, x0, z0, res):
     haus = [g for t, g in formen if "building" in t and ist_flaeche(g)]
     aussen = ras([g.buffer(max(1.3, .8 * res)) for g in haus])
     kern = binary_erosion(ras(haus), iterations=max(1, round(1 / res)))       # als Raster: Brandmauern zwischen Haeusern bleiben Dach
-    bruecke = ras(bruecken_flaechen(formen, 6)) & ~aussen                      # samt Schlagschatten
-    bruecke_weit = ras(bruecken_flaechen(formen, 14))
+    bruecke = ras(bruecken_flaechen(formen, 10)) & ~aussen                      # samt Schlagschatten
+    bruecke_weit = ras(bruecken_flaechen(formen, 18))
     markt = ras([g for t, g in formen if t.get("name") in ("Marktplatz", "Markt") and "building" not in t and ist_flaeche(g) and g.area < 12000]) & ~aussen
     f = rgb.astype(np.float32)
     hell = f @ np.float32([.3, .59, .11]) > 76

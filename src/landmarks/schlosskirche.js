@@ -15,7 +15,7 @@ export const lokal = (x, z) => [(x - TX) * CO + (z - TZ) * SI, -(x - TX) * SI + 
 /** Blickrichtung (heading) für Bau-Richtung (du, dv) */
 export const blick = (du, dv) => Math.atan2(-(du * CO - dv * SI), -(du * SI + dv * CO));
 
-const PUTZ = '#e4dfd4', PUTZN = '#d5ccbb', DUNKEL = '#5d5348', DUNKEL2 = '#4a4239', MITTEL = '#8d7e69', QUADER = '#d6cebf', KUPFER = '#7fae97', KUPFER2 = '#5d8f7e', KUPFERD = '#4b4a44', R0 = 7.15, UNTEN = 4.6;
+const PUTZ = '#e4dfd4', PUTZN = '#cfc5b1', DUNKEL = '#756c5e', DUNKEL2 = '#5f574b', SCHAFT = '#857d6f', MITTEL = '#9f917a', QUADER = '#d6cebf', KUPFER = '#9dbcab', KUPFER2 = '#76998a', KUPFERD = '#4b4a44', R0 = 7.15, UNTEN = 4.6;
 const E0 = 1.38, E1 = 18.55, MITTE = (E0 + E1) / 2, FIRST = 38.4, TRAUFE = 27.25, CHOR = [[54.3, E1], [59.5, 13.6], [59.5, 6.33], [54.3, E0]];
 export const TUERM = -42 * RAD, GALERIE = 57.9; // Turmtür (Winkel im Bau), Boden der Türmerstube
 
@@ -32,7 +32,7 @@ export default {
     const add = (k, m, o) => { const q = b.mesh(k, m, o); if (q) root.add(q); return q; };
     add('putz', flut(['plaster', { color: '#ffffff', vertexColors: true }], F), { flood: .5, uv: false }); add('stein', flut(['sandstone', { color: '#ffffff', vertexColors: true, joint: '#6f6350' }], F), { flood: .5, uv: false });
     add('zier', flut(['sandstone', { color: '#ffffff', vertexColors: true, strength: .2, joint: '#51473a', scale: 1.4 }], F), { flood: .5, uv: false });
-    add('kupfer', flut(['copper', { color: '#ffffff', vertexColors: true }], { ...F, k: .7 }), { flood: .35, uv: false }); add('dach', flut(std({ map: dt, roughness: .42, metalness: .05 }), { ...F, k: .35 }), { flood: .15 });
+    add('kupfer', flut(['copper', { color: '#ffffff', vertexColors: true }], { ...F, k: .7 }), { flood: .35, uv: false }); add('dach', flut(std({ map: dt, roughness: .6 }), { ...F, k: .35 }), { flood: .15 });
     add('bild', bild, { flood: .5 }); add('glas', glas); add('tuer', tuer, { cast: false }); add('eisen', mat('black', { vertexColors: true, color: '#ffffff', roughness: .6 }), { uv: false });
 
     const innen = innenraum(Object.assign(b, { welt, lokal }), B, ctx); root.add(innen.group);
@@ -72,13 +72,15 @@ function turm(b, B) {
   b.lathe([[7.42, 6.5], [7.42, 6.6], [7.3, 7.2]].reverse().map(([r, y]) => [r, y]).reverse(), 48); // Sockelkante
   // dunkler Schaft
   const D = [[180, 1.5, 41.5, 43.9], [134, 1.5, 46.4, 48.8], [134, 1.4, 28.6, 31], [-137, .7, 35.6, 38], [-62, 1.5, 46.2, 48.6], [-24, 1.5, 40.4, 42.8], [48, 1.4, 45.8, 48.2], [-100, .8, 33, 35]].map(([a, w, y0, y1]) => ({ a: a * RAD, w, y0, y1 }));
-  b.col(DUNKEL).cyl(R0, 27.75, 52.6, D, { seg: 64, d: .5 });
+  b.col(SCHAFT).cyl(R0, 27.75, 52.6, D, { seg: 64, d: .5 });
   for (let k = 0; k < 8; k++) b.col(DUNKEL2).ring(R0 * .994, (22.5 + 45 * k) * RAD, () => b.box(-.44, 27.7, -.1, .44, 52.5, .13, 'uoh')); // Lisenen
   for (const o of [...F, ...D, ...S]) b.ring(o.y0 > 27 ? R0 : 7.24, o.a, () => { const w = o.w, h = o.y1 - o.y0, z = -.05, k = w > 1 ? 2 : 1;
     if (h < 1.3) { b.to('glas', '#5a5f66').quad([-w / 2, o.y0, -.42], [w / 2, o.y0, -.42], [w / 2, o.y1, -.42], [-w / 2, o.y1, -.42], B.glas); return; }
     const A = vorhang(0, w - .24, o.y0 + .14, o.y1 - .62, .5, k), out = [[-w / 2 - .16, o.y0 - .12], [w / 2 + .16, o.y0 - .12], [w / 2 + .16, o.y1 + .02], [w / 4, o.y1 + .2], [0, o.y1 + .02], [-w / 4, o.y1 + .2], [-w / 2 - .16, o.y1 + .02]];
     b.to('stein', o.y0 > 27 ? MITTEL : DUNKEL).poly(out, z + .16, [A]).loft(out, out, z + .16, z - .1, { out: true }).loft(A, A, z + .16, -.3); if (k === 2) b.box(-.07, o.y0, -.3, .07, o.y1 - .5, .05, 'uoh');
     b.to('glas', '#8b949c').poly(A, -.3, [], { rect: [B.glas[0], B.glas[1], B.glas[2], B.glas[1] + (B.glas[3] - B.glas[1]) * .4] }); });
+  // rundes Treppentürmchen an der Ostseite über dem Kirchendach
+  { const a = 14 * RAD, o = { x: 7.55 * Math.cos(a), z: 7.55 * Math.sin(a) }; b.to('stein', SCHAFT).lathe([[.95, 27], [.95, 36.6]], 14, o); b.to('zier', DUNKEL).lathe([[.95, 36.4], [1.12, 36.65], [1.12, 36.9], [1.05, 36.95], [.06, 40.4]], 14, o).lathe([[.95, 32.2], [1.05, 32.35], [.95, 32.6]], 14, o); b.finial(o.x, 40.2, o.z, .7); for (const y of [30.4, 34.2]) for (const w of [-.5, .9]) b.at(o.x, 0, o.z, 0, () => b.ring(.96, a + w, () => b.to('eisen', '#17181a').quad([-.13, y, .01], [.13, y, .01], [.13, y + .8, .01], [-.13, y + .8, .01]))); }
   // Turmtür
   b.ring(7.3, TUERM, () => { const A = bogen(0, 1.45, 6.6, 8.75, .8), o = bogen(0, 1.95, 6.4, 8.75, 1.15); b.to('stein', MITTEL).poly(o, .1, [A]).loft(o, o, .1, -.06, { out: true }).loft(A, A, .1, -.42); b.to('eisen', '#4b3422').poly(A, -.42); for (let i = -3; i <= 3; i++) b.col('#3a281a').box(i * .2 - .015, 6.6, -.42, i * .2 + .015, 9.3, -.4, 'uoh'); b.col('#1b1b1c').box(-.7, 7.2, -.42, .5, 7.28, -.38, 'uh').box(-.7, 8.4, -.42, .5, 8.48, -.38, 'uh').box(.45, 7.75, -.42, .6, 7.95, -.34, 'h'); b.to('stein', MITTEL).box(-1.1, 6.2, 0, 1.1, 7.02, .75, 'uh'); });
   // Schriftband: Lesen von links nach rechts = Winkel nimmt ab; „FESTE“ steht zum Marktplatz hin (Osten)
@@ -138,10 +140,10 @@ function fenster(b, B, x, o, farbe = MITTEL) {
   b.to('zier', farbe).loft(L, I, .05, z); b.bar(bogen(x, o.w + .22, o.sohle + .2, o.ys, o.h + .12, 7).slice(1), .1, -.34, -.24);
   const G = B.glas, y0 = o.sohle + .35, top = o.ys + o.h, uv = (y) => G[1] + (G[3] - G[1]) * (y - y0) / (top - y0), b2 = o.w / 2, n = o.n ?? 3, step = o.w / n;
   if (o.m0) { // untere Lichter mit Vorhangbogen, Blendfeld mit Kielbogen, obere Lichter
-    b.to('glas', '#aab2b8').quad([x - b2, y0, z], [x + b2, y0, z], [x + b2, o.m0, z], [x - b2, o.m0, z], [G[0], uv(y0), G[2], uv(o.m0)]); b.poly([[x - b2, o.m1], [x + b2, o.m1], ...arc(x, o.w, o.ys, o.h, 7)], z, [], { rect: [G[0], uv(o.m1), G[2], G[3]] });
-    b.to('stein', farbe); const V = vorhang(x, o.w, y0, o.m0 - 1.15, 1, 1), F = [[x - b2, o.m0 - 1.4], [x + b2, o.m0 - 1.4], [x + b2, o.m1], [x - b2, o.m1]]; b.poly([[x - b2, o.m0 - 1.15], ...V.slice(2).reverse(), [x + b2, o.m0 - 1.15], [x + b2, o.m1], [x - b2, o.m1]], z + .1);
-    b.to('zier', farbe).bar(V.slice(2), .14, z, z + .24); b.box(x - b2, o.m1 - .16, z, x + b2, o.m1 + .1, z + .34, 'h'); b.bar([[x - b2 * .5, o.m1 - .1], [x - b2 * .2, o.m1 - .8], [x, o.m0 - .1]], .1, z + .1, z + .2).bar([[x + b2 * .5, o.m1 - .1], [x + b2 * .2, o.m1 - .8], [x, o.m0 - .1]], .1, z + .1, z + .2);
-  } else b.to('glas', '#aab2b8').poly(I, z, [], { rect: G });
+    b.to('glas', '#a9a9a6').quad([x - b2, y0, z], [x + b2, y0, z], [x + b2, o.m0, z], [x - b2, o.m0, z], [G[0], uv(y0), G[2], uv(o.m0)]); b.poly([[x - b2, o.m1], [x + b2, o.m1], ...arc(x, o.w, o.ys, o.h, 7)], z, [], { rect: [G[0], uv(o.m1), G[2], G[3]] });
+    b.to('stein', farbe); const V = vorhang(x, o.w, y0, o.m0 - 1.15, 1, 1), e = b2 + .22; b.poly([[x + b2, o.m0 - 1.15], [x + e, o.m0 - 1.15], [x + e, o.m1], [x - e, o.m1], [x - e, o.m0 - 1.15], ...V.slice(2).reverse()], z + .1);
+    b.to('zier', farbe).bar(V.slice(2), .14, z, z + .24); b.box(x - b2, o.m1 - .16, z, x + b2, o.m1 + .1, z + .34, 'h'); b.bar([[x - b2 * .5, o.m1 - .1], [x - b2 * .2, o.m1 - .8], [x, o.m0 - .1]], .15, z + .1, z + .22).bar([[x + b2 * .5, o.m1 - .1], [x + b2 * .2, o.m1 - .8], [x, o.m0 - .1]], .15, z + .1, z + .22);
+  } else b.to('glas', '#a9a9a6').poly(I, z, [], { rect: G });
   b.to('zier', farbe); for (let i = 1; i < n; i++) { const X = x - b2 + i * step; b.bar([[X, y0], [X, o.ys + .1]], .13, z, T + .2); }
   for (let i = 0; i < n; i++) b.bar(arc(x - b2 + (i + .5) * step, step, o.ys - .55, step * .72, 3), .1, z, T + .16);
   // Fischblasen und Kreis im Couronnement
@@ -153,7 +155,7 @@ export const FENSTER = { N: [[50.9, FN], [42.75, FN], [33.7, { ...FN, sohle: 12.
 function langhaus(b, B) {
   const N0 = [54.3, E0], N1 = [6.6, E0]; // Nordwand, von außen links = Osten
   b.wall(N0, N1, (l) => { const X = (u) => 54.3 - u, H = FENSTER.N.map(([u, o]) => loch(X(u), o)), T = bogen(X(33.7), 4.3, UNTEN + .05, 9.6, 2.3, 7), K = bogen(X(9.8), 1.75, 6.5, 9.35, .95, 5), Z = [[21.6, 11.2], [21.9, 14.8], [21.9, 19.8]].map(([u, y]) => [[X(u) - .22, y], [X(u) + .22, y], [X(u) + .22, y + .8], [X(u) - .22, y + .8]]);
-    b.to('putz', PUTZN).poly([[0, UNTEN], [l, UNTEN], [l, 26.4], [0, 26.4]], 0, [...H, T, K, ...Z]); FENSTER.N.forEach(([u, o]) => fenster(b, B, X(u), o, DUNKEL)); for (const z of Z) { b.to('stein', MITTEL).loft(z, z, 0, -.4); b.to('eisen', '#0d0f12').poly(z, -.4); }
+    b.to('putz', PUTZN).poly([[0, UNTEN], [l, UNTEN], [l, 26.4], [0, 26.4]], 0, [...H, T, K, ...Z]); FENSTER.N.forEach(([u, o]) => fenster(b, B, X(u), o, MITTEL)); for (const z of Z) { b.to('stein', MITTEL).loft(z, z, 0, -.4); b.to('eisen', '#0d0f12').poly(z, -.4); }
     const k = bogen(X(9.8), 2.35, 6.3, 9.35, 1.3, 5); b.to('stein', MITTEL).poly(k, .08, [K]).loft(k, k, .08, 0, { out: true }).loft(K, K, .08, -1.95); }); // kleine Nordtür (offen)
   b.wall([31.2, E1], CHOR[0], (l) => { const X = (u) => u - 31.2; b.to('putz', PUTZN).poly([[0, UNTEN], [l, UNTEN], [l, 26.4], [0, 26.4]], 0, FENSTER.S.map(([u, o]) => loch(X(u), o))); FENSTER.S.forEach(([u, o]) => fenster(b, B, X(u), o)); }); b.wall([1.1, E1], [31.2, E1], (l) => b.to('putz', PUTZN).quad([0, UNTEN, 0], [l, UNTEN, 0], [l, 26.4, 0], [0, 26.4, 0]));
   for (let i = 0; i < 3; i++) b.wall(CHOR[i], CHOR[i + 1], (l) => { b.to('putz', PUTZN).poly([[0, UNTEN], [l, UNTEN], [l, 26.4], [0, 26.4]], 0, [loch(l / 2, FC)]); fenster(b, B, l / 2, FC); });

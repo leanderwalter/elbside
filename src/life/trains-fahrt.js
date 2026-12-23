@@ -23,7 +23,7 @@ export class Fahrt {
   }
   /** Zug verschwindet: niemand bleibt darin zurück */
   weg(z) { if (this.an?.zug === z) this.steigAus(true); this.bereit.delete(z); }
-  setzen(sitz) { const { player: p } = this.ctx, a = this.an; if (!a) return; a.sitz = sitz; p.lock?.('zug'); p.vel?.set(0, 0, 0); p.person?.play?.('sit'); this.ctx.cam.yaw = wrap(a.car.heading + (sitz[3] > 0 ? Math.PI : 0) + (sitz[0] > 0 ? -.75 : .75)); this.ctx.cam.pitch = .02; }
+  setzen(sitz) { const { player: p } = this.ctx, a = this.an; if (!a) return; a.sitz = sitz; p.lock?.('zug'); p.platform = null; p.pObj = null; p.vel?.set(0, 0, 0); p.person?.play?.('sit'); this.ctx.cam.yaw = wrap(a.car.heading + (sitz[3] > 0 ? Math.PI : 0) + (sitz[0] > 0 ? -.75 : .75)); this.ctx.cam.pitch = .02; }
   aufstehen() { const a = this.an, p = this.ctx.player; if (!a?.sitz) return; const [x, , z] = a.sitz; a.sitz = null; a.car.ly = a.L.y; const f = a.car.flaeche(x * .1, a.L.y, z); a.L.set(f.x, f.y, f.z); p.pos.copy(a.car.toWorld(V.copy(a.L))); p.unlock?.('zug'); p.platform = a.car.innen; p.pObj = null; p.grounded = true; p.deckY = p.pos.y; a.frisch = true; }
 
   // --- Kamera innen ---
@@ -62,7 +62,7 @@ export class Fahrt {
   }
   /** Durchsagen und Schaffner während der Fahrt */
   reise(a) { const z = a.zug, t = this.sys.zeit; if (this.naechst && t > this.naechst && z.state !== 'halt') { this.naechst = 0; this.naechsterHalt(z); } if (z.v > 15 && t - a.seit > 28 && !a.kontrolle) { a.kontrolle = true; this.ctx.ui.subtitle?.({ de: 'Zugbegleiterin' }, pick(TEXTE.schaffner), 3600); this.ctx.audio.play('door', { vol: .3 }); } }
-  naechsterHalt(z) { this.naechst = 0; const h = z.next; if (this.an?.zug !== z || this.an.art !== 'innen') return; this.sys.redet = 0; this.sys.ansage(h ? TEXTE.halte[h.kurz] ?? TEXTE.halt[0] : TEXTE.letzte, null, { h: h?.name ?? '' }); }
+  naechsterHalt(z) { this.naechst = 0; const h = z.next; if (this.an?.zug !== z || this.an.art !== 'innen') return; this.sys.redet = 0; this.sys.ansage(h ? TEXTE.halte[h.kurz] ?? TEXTE.halt[0] : TEXTE.letzte, null, { h: h?.name ?? '', r: h?.side < 0 ? 'links' : 'rechts' }); }
   bruecke(p, a) { // im Sprung unter einer Brücke durch: keine gute Idee
     if (a.zug.v < 6) return; const y = p.pos.y; if (p.grounded) { if (!a.gemeckert && this.sys.zeit - a.seit > 6) { a.gemeckert = true; this.ctx.ui.subtitle?.({ de: 'Lokführer' }, pick(TEXTE.dach), 3200); this.sys.hupe(a.zug, .9); } return; } for (const c of this.ctx.world.near(p.pos.x, p.pos.z, .4)) if (c.kind === 'bridge') { const o = (c.top?.(p.pos.x, p.pos.z) ?? c.y1) - 1.2; if (o > y + .4 && o < y + 1.75) { const v = a.car.velocity; this.steigAus(true, true); p.launch?.(v.x * .3, 2, v.z * .3); p.ragdoll?.(2); this.ctx.cam.shake?.(.8); this.ctx.audio.play('thud', { pos: p.pos, vol: 1 }); this.ctx.ui.toast?.({ de: 'Brücke. Immer diese Brücken.' }); return; } }
   }
@@ -84,7 +84,7 @@ export class Fahrt {
     const c = n.car, L = c.toLocal(V.copy(p.pos)); if (Math.abs(L.x) < c.width / 2 + 1.5 && Math.abs(L.z) < c.length / 2 && L.y < 1.6 && !z.fest) { const zz = L.z; set(this.it, p.pos.x, 0, p.pos.z); this.wahl = { label: { de: 'Aufs Dach klettern' }, tu: () => { const o = c.m.daecher, q = o ? clamp(zz, o[0][0] + .5, o.at(-1)[1] - .5) : clamp(zz, -c.length / 2 + 1.6, c.length / 2 - 1.6); this.ctx.audio.play('metal', { pos: p.pos, vol: .4 }); this.steigEin(c, 'dach'); this.an.L.set(0, c.roofY, q); this.an.frisch = true; } }; }
   }
   tasten() { const a = this.an, { input, ui } = this.ctx; if (!a || a.art !== 'innen' || ui.isOpen?.()) { if (this.hin) { this.hin = false; ui.prompt?.('zug', null); } return; } if (input.pressed('camera')) { this.blick = this.blick === 'innen' ? 'aussen' : 'innen'; this.kamera(true); input.eat('camera'); } if (a.sitz) { if (!this.hin) { this.hin = true; ui.prompt?.('zug', { de: `[${this.ctx.t(input.label('use'))}] Aufstehen` }, { key: 'use', label: { de: 'Aufstehen' } }); } if (input.pressed('use') || input.pressed('jump')) { input.eat('use'); this.aufstehen(); } } else if (this.hin) { this.hin = false; ui.prompt?.('zug', null); } }
-  inTuer(z) { const a = this.an; if (a?.zug !== z || a.art !== 'innen' || a.sitz) return false; return a.car.m.tueren.some((t) => Math.abs(t.z - a.L.z) < .5) && Math.abs(a.L.x) > .95; }
+  inTuer(z) { const a = this.an; if (a?.zug !== z || a.art !== 'innen' || a.sitz || z.t > 75) return false; return a.car.m.tueren.some((t) => Math.abs(t.z - a.L.z) < .5) && Math.abs(a.L.x) > .95; }
 
   // --- Körper naher Wagen in der Welt ---
   koerperWeg(c) { const k = this.koerper.get(c); if (!k) return; for (const q of k.l) this.ctx.world.removeCollider(q); this.koerper.delete(c); }

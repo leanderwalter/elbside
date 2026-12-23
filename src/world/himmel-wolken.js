@@ -79,9 +79,9 @@ void main() {
 	vec3 d = normalize( vD ), rand = weltRand( d ), g = blau( d, rand ); float hoch = smoothstep( - .01, .12, d.y );
 	if ( hA.x > .01 && d.y > - .02 ) { // Sterne, Milchstraße
 		float c = cos( hDreh ), s = sin( hDreh ); vec3 q = d; q.xy = vec2( c * d.x - s * d.y, s * d.x + c * d.y ); float st = 0.;
-		for ( int i = 0; i < 2; i ++ ) { vec3 p = q * ( i == 0 ? 62. : 118. ), n = floor( p ), f = p - n - .5; float h = weltHash( n.xy + n.z * 37.7 ), h2 = fract( h * 71.3 ); if ( h > ( i == 0 ? .974 : .955 ) ) { vec3 o = f - ( vec3( h2, fract( h2 * 13.7 ), fract( h2 * 51.1 ) ) - .5 ) * .55; st += smoothstep( i == 0 ? .1 : .13, .0, length( o ) ) * ( .3 + 1.5 * h2 * h2 * h2 ) * ( i == 0 ? 1. : .4 ) * ( .8 + .2 * sin( welt[ 5 ].w * ( 2. + 4. * h2 ) + h * 90. ) ); } }
+		for ( int i = 0; i < 2; i ++ ) { vec3 p = q * ( i == 0 ? 62. : 118. ), n = floor( p ), f = p - n - .5; float h = weltHash( n.xy + n.z * 37.7 ), h2 = fract( h * 71.3 ); if ( h > ( i == 0 ? .974 : .955 ) ) { vec3 o = f - ( vec3( h2, fract( h2 * 13.7 ), fract( h2 * 51.1 ) ) - .5 ) * .55; st += smoothstep( i == 0 ? .11 : .15, .0, length( o ) ) * ( .3 + 1.5 * h2 * h2 * h2 ) * ( i == 0 ? 1. : .4 ) * ( .8 + .2 * sin( welt[ 5 ].w * ( 2. + 4. * h2 ) + h * 90. ) ); } }
 		float b = dot( q, normalize( vec3( .45, .35, .82 ) ) ), mw = exp( - b * b * 22. ) * ( .4 + .8 * weltRausch( q.xy * 7. + q.z * 3. ) * weltRausch( q.zy * 17. ) );
-		g += ( vec3( .85, .92, 1. ) * st * 1.3 + vec3( .16, .18, .27 ) * mw * .16 ) * hA.x * hoch;
+		g += ( vec3( .85, .92, 1. ) * st * 2.2 + vec3( .16, .18, .27 ) * mw * .3 ) * hA.x * hoch;
 	}
 	float cs = dot( d, hSonnenR ); vec3 schein = vec3( 0. );
 	if ( cs > 0. ) { float c2 = cs * cs, c4 = c2 * c2, c16 = c4 * c4 * c4 * c4, c64 = c16 * c16 * c16 * c16; schein = hSonne * ( c4 * .02 + c16 * .035 + c64 * .09 + pow( c64, 9. ) * .3 ) * smoothstep( - .06, .05, d.y ); g += schein; }

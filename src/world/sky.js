@@ -16,8 +16,8 @@ function richtung(dek, t, out) { const sd = Math.sin(dek), cd = Math.cos(dek), c
 
 // Farbstützen nach Sonnenhöhe in Grad: Zenit, Mitte, Horizont, Gegenlicht (Farbe, Stärke), Sonnenlicht, Wolkenlicht, Himmelslicht, Bodenlicht
 const F = [
-  [-16, ['#0c1530', .30], ['#17223f', .36], ['#2a3857', .40], ['#33466f', .44], ['#ffffff', 0], ['#7f95cf', .10], ['#7b93d8', .52], ['#46506a', .30]],
-  [-10, ['#0d1a3c', .38], ['#1c2d58', .46], ['#3a4a74', .55], ['#5a5f86', .7], ['#ffffff', 0], ['#7f95cf', .12], ['#7f97da', .60], ['#4b5570', .34]],
+  [-16, ['#121a30', .30], ['#1f2a42', .38], ['#36435c', .44], ['#42526f', .5], ['#ffffff', 0], ['#93a3c8', .11], ['#93a4cf', .5], ['#565d6c', .32]],
+  [-10, ['#14213f', .38], ['#27375a', .48], ['#46536f', .58], ['#686b86', .74], ['#ffffff', 0], ['#93a3c8', .13], ['#93a6d4', .58], ['#575f70', .36]],
   [-5, ['#1b3164', .55], ['#3c507f', .66], ['#7f7a94', .85], ['#e08a5e', 1.05], ['#ff6a30', 0], ['#c9707a', .5], ['#8ea0d8', .82], ['#655f6e', .42]],
   [-1.5, ['#2b4d86', .72], ['#66789e', .85], ['#c39a92', 1.0], ['#ff9c58', 1.55], ['#ff7438', .1], ['#ff8a62', 1.15], ['#a3b1dc', .98], ['#80726f', .5]],
   [2, ['#35609d', .86], ['#7f93b4', .98], ['#e0b697', 1.12], ['#ffb163', 1.9], ['#ff8748', 1.5], ['#ffae78', 1.9], ['#aebcdf', 1.1], ['#94826f', .62]],
@@ -35,7 +35,7 @@ const WETTER = {
   rain: { cov: 1.02, dens: .9, cir: 0, dick: 1700, dunst: 3.4, sonne: .13, amb: .88, grau: .86, dunkel: .42, regen: .75, schnee: 0, wind: 6, boden: .12, ws: 0 },
   storm: { cov: 1.12, dens: 1.5, cir: 0, dick: 2600, dunst: 4.2, sonne: .07, amb: .62, grau: .93, dunkel: .68, regen: 1, schnee: 0, wind: 13, boden: 0, ws: 0 },
   fog: { cov: .8, dens: .6, cir: 0, dick: 900, dunst: 42, sonne: .28, amb: 1.0, grau: .72, dunkel: .08, regen: 0, schnee: 0, wind: .8, boden: 1, ws: 0 },
-  snow: { cov: 1.0, dens: .7, cir: 0, dick: 1400, dunst: 7, sonne: .16, amb: 1.12, grau: .85, dunkel: .15, regen: 0, schnee: .8, wind: 2.2, boden: 0, ws: 0 },
+  snow: { cov: 1.0, dens: .7, cir: 0, dick: 1400, dunst: 7, sonne: .16, amb: 1.12, grau: .85, dunkel: .04, regen: 0, schnee: .8, wind: 2.2, boden: 0, ws: 0 },
 };
 /** zufälliges Wetter: von -> [[nach, Gewicht], ...] */
 const WECHSEL = { clear: [['cloudy', 5], ['clear', 4]], cloudy: [['clear', 6], ['rain', 3], ['cloudy', 2], ['storm', .5]], rain: [['cloudy', 6], ['clear', 2], ['storm', 1]], storm: [['rain', 4], ['cloudy', 3]], fog: [['clear', 5], ['cloudy', 2]], snow: [['cloudy', 1]] };
@@ -121,7 +121,7 @@ export default {
     for (const n of ['zen', 'mitte', 'rand', 'gegen']) { const f = n === 'zen' ? .74 : n === 'mitte' ? .86 : 1; c1.setRGB(hell * .97 * f, hell * 1.0 * f, hell * 1.06 * f); if (n === 'gegen') c1.lerp(k.gegen, .28); k[n].lerp(c1, g).multiplyScalar(mix(1, dk, g) * (n === 'rand' || n === 'gegen' ? 1 : mix(1, .92, g))); }
     const ha = lum(k.himmel); c1.setRGB(ha * .96, ha, ha * 1.07); k.himmel.lerp(c1, g * .85).multiplyScalar(w.amb * (1 + bl * 5)); const hb = lum(k.boden); c1.setRGB(hb, hb, hb * 1.02); k.boden.lerp(c1, g * .6).multiplyScalar(mix(w.amb, w.amb * .8, g) * (1 + bl * 2.5)); if (this.snow > .01) k.boden.lerp(c1.setRGB(ha * .9, ha * .95, ha), this.snow * .6);
     // Sonne oder Mond
-    const m = this.mond ? glatt(-3.2, -8, el) * glatt(-.05, .25, this.moonDir.y) * .82 : 0; if (this.mond) this.sunColor.setRGB(.56 * m, .7 * m, 1.05 * m); else this.sunColor.copy(k.sonne); this.sunColor.multiplyScalar(w.sonne);
+    const m = this.mond ? glatt(-3.2, -8, el) * glatt(-.05, .25, this.moonDir.y) * .82 : 0; if (this.mond) this.sunColor.setRGB(.68 * m, .8 * m, 1.02 * m); else this.sunColor.copy(k.sonne); this.sunColor.multiplyScalar(w.sonne);
     this.hemi.color.copy(k.himmel); this.hemi.groundColor.copy(k.boden); this.sun.color.copy(this.sunColor); this.sun.intensity = 1;
     // Kuppel
     H.hZen.value.copy(k.zen); H.hMitte.value.copy(k.mitte); H.hSonne.value.copy(k.gegen).multiplyScalar(glatt(-9, 0, el) * (1 - g * .92)); H.hSonnenR.value.copy(this.sunDir); H.hMondR.value.copy(this.moonDir); H.hBoden.value.copy(k.boden).multiplyScalar(.2).add(c1.copy(this.sunColor).multiplyScalar(this.lightDir.y * .06));

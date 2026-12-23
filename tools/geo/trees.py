@@ -1,7 +1,7 @@
 """Bäume aus DOM1 minus DGM1 (nDSM) plus OSM -> public/data/trees.bin, trees.json. Siehe docs/DATEN.md.
 
 Aufruf:  python trees.py fetch     nur Rohdaten laden (DOM1 1 m, DGM1 2 m, je km²-Kachel)
-         python trees.py detect    Kandidaten je km²-Kachel suchen (Zwischenspeicher)
+         python trees.py detect    Kandidaten je km²-Kachel suchen (Zwischenspeicher); detect:750_5752,... nur einzelne
          python trees.py build     Auswahl, Arten, Ausgabe
          python trees.py           alles nacheinander
 """
@@ -327,7 +327,9 @@ def detect_one(t, sp):
     # Gipfel: geglättet, größer als alle Nachbarn (Gebäude zählen mit, damit Traufkanten keine Gipfel sind)
     g1 = gaussian_filter(h, .9); g = np.where(h > 9, .5 * g1 + .5 * gaussian_filter(h, 1.6), g1)
     gipfel = (g >= maximum_filter(g, 3)) & (h > 1.2) & ~M["geb"] & ~M["bruecke"]
-    veg = np.where(h < 3.5, gruen > .035, (gruen > .03) | ((ru > .45) & (gruen > -.005) & (h > 5)) | ((ru > .9) & (gruen > -.025) & (h > 8)))
+    # grün, oder rau und nicht hell (graue und dürre Kronen; Denkmäler, Zelte und Lkw sind hell), oder sehr dunkel (Blutbuche, Blutahorn)
+    veg = np.where(h < 3.5, gruen > .035, (gruen > .03) | ((ru > .45) & (gruen > -.005) & (h > 5) & (hell < 125)) | ((ru > .9) & (gruen > -.025) & (h > 8) & (hell < 125))
+                   | ((ru > .15) & (gruen > -.035) & (h > 6) & (hell < 80)))
     iy, ix = np.nonzero(gipfel & veg)
     H = maximum_filter(h, 3)[iy, ix]; G = g[iy, ix]
     ord_ = np.argsort(-G); iy, ix, H, G = iy[ord_], ix[ord_], H[ord_], G[ord_]
@@ -526,6 +528,7 @@ def build():
     weg |= n["acker"] & ((h < 3.2) | ((h < 5) & (kr < 1.4)))
     weg |= (h < 4.5) & (gr < .045) & ~n["wald"]
     weg |= n["wasser"] & (h < 3)
+    weg |= (gr < .03) & (hell > 125)                        # hell und nicht grün: Denkmal, Zelt, Lkw
     print("  verworfen:", int(weg.sum()), flush=True)
     # OSM-Bäume: Art an den nächsten erkannten Baum, fehlende ergänzen
     B = osm_baeume(o); art = np.full(len(K), -1)
@@ -542,8 +545,8 @@ def build():
         fest = np.zeros(len(K), bool)
     # --- Arten
     zufall = rng.random(len(K)); schlank = kr / np.maximum(h, 1)
-    aue = (bei(abstand(N["elbe"]), x, z) < 900) & (K[:, 8] < 69.5) | n["nass"] & (K[:, 8] < 69.5)       # Elbaue: tief und elbnah
     siedl = n["wohnen"] | n["garten"] | n["park"]
+    aue = ((d_elbe < 900) | n["nass"]) & (K[:, 8] < 68.8) & ~siedl & ~((np.abs(x) < 1500) & (z < 300))   # Elbaue: tief, elbnah, nicht Altstadt
     silber = (gr < .062) & (h > 5)                          # graugrüne Kronen: Silberweide in der Aue, Kiefer/Fichte sonst
     a = np.where((schlank < .16) | (zufall < .28), HOCH, RUND)
     a = np.where(~siedl & n["wald"] & (h > 16) & (zufall < .6), HOCH, a)
@@ -552,7 +555,7 @@ def build():
     kiefer = n["wald"] & ~n["laub"] & ~aue & (.6 * gm + .4 * gr + .012 * (zufall - .5) < .152)
     a = np.where(n["nadel"] | kiefer | (~aue & ~n["wald"] & silber & (hell < 95) & (schlank < .24) & (zufall < .7)), NADEL, a)
     a = np.where(aue & (silber | (d_was < 30) & (h < 15) & (zufall < .55)), WEIDE, a)
-    a = np.where(aue & (h > 23) & ~silber & (zufall < .6) | (h > 17) & (schlank < .115) & (a != NADEL), PAPPEL, a)
+    a = np.where(aue & (h > 23) & ~silber & (zufall < np.where(n["wald"], .22, .6)) | (h > 18) & (schlank < .11) & ~n["wald"] & ~n["park"] & (a != NADEL), PAPPEL, a)
     a = np.where((h < 6.5) & (h >= 2.6) & (n["obst"] | n["garten"] & (zufall < .8) | n["wohnen"] & (d_str > 14) & (zufall < .45)), OBST, a)
     a = np.where((h < 3.5) & (a != OBST), BUSCH, a)
     a = np.where(art >= 0, art, a)
@@ -608,6 +611,6 @@ def build():
 
 
 if __name__ == "__main__":
-    was = sys.argv[1:] or ["fetch", "detect", "build"]
-    for w in was:
-        globals()[w]()
+    for w in sys.argv[1:] or ["fetch", "detect", "build"]:
+        w, _, nur = w.partition(":")            # detect:750_5752,751_5752 = nur diese Kacheln
+        globals()[w](*([[tuple(int(v) * 1000 for v in k.split("_")) for k in nur.split(",")]] if nur else []))

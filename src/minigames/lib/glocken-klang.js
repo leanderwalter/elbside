@@ -16,7 +16,7 @@ export class Klang {
   /** holt AudioContext und Ausgang aus dem Tonsystem des Spiels; ohne Tonsystem ein eigener */
   static async hole(g) {
     let da = null; const A = g.ctx.audio;
-    try { A.register?.('glocken-strom', (ac, out) => { da = { ac, out }; return { stop() {} }; }); const h = A.play('glocken-strom', { loop: true, vol: 1 }); g.off.push(() => h?.stop?.()); for (let i = 0; i < 12 && !da; i++) await warte(25); } catch (e) { console.warn('[glocken] Tonsystem', e); }
+    try { A.resume?.(); A.register?.('glocken-strom', (ac, out) => { da = { ac, out }; return { stop() {} }; }); const h = A.play('glocken-strom', { loop: true, vol: 1 }); g.off.push(() => h?.stop?.()); for (let i = 0; i < 12 && !da; i++) await warte(25); } catch (e) { console.warn('[glocken] Tonsystem', e); }
     if (da?.ac?.createGain && da.out?.context === da.ac) return new Klang(da.ac, da.out);
     const ac = new AudioContext({ latencyHint: 'interactive' }), v = ac.createGain(); v.gain.value = g.ctx.settings?.volume ?? .8; v.connect(ac.destination); return new Klang(ac, v, true);
   }
@@ -49,31 +49,32 @@ export class Klang {
   setzeLagen(v, tau = .25) { v.forEach((x, i) => { if (Math.abs(x - this.lage[i]) > .004) { this.lage[i] = x; this.lagen[i].gain.setTargetAtTime(x, this.ac.currentTime, tau); } }); }
 
   // --- Uhr: ref() ist die Zeit des AudioContext, die man gerade HÖRT (Ausgabeverzögerung eingerechnet). Steht der Ton, läuft die Rechneruhr weiter. ---
-  #ref(perf) {
+  #ref(perf, hart = false) {
     const { ac } = this, laeuft = ac.state === 'running'; let v;
     if (laeuft) { const ts = ac.getOutputTimestamp?.(), hw = ts && ts.contextTime > 0 && ts.performanceTime > 0 ? ts.contextTime - ts.performanceTime / 1000 : null, sw = ac.currentTime - performance.now() / 1000 - (ac.outputLatency || ac.baseLatency || .01); v = hw != null && Math.abs(hw - sw) < .35 ? hw : sw; } else v = 0;
     if (laeuft !== this.lief) { const alt = this.versatz; this.versatz = v; if (this.t0 != null && alt != null) this.t0 += v - alt; this.lief = laeuft; } // Uhrwechsel ohne Sprung im Lied
-    else if (Math.abs(v - this.versatz) > .06) { if ((this.sprung = (this.sprung ?? 0) + 1) > 4) { this.versatz = v; this.sprung = 0; } } else { this.sprung = 0; this.versatz += (v - this.versatz) * .04; }
+    else if (hart) this.versatz = v; else if (Math.abs(v - this.versatz) > .06) { if ((this.sprung = (this.sprung ?? 0) + 1) > 4) { this.versatz = v; this.sprung = 0; } } else { this.sprung = 0; this.versatz += (v - this.versatz) * .04; }
     return perf / 1000 + this.versatz;
   }
+  hand = null; // Prüfstand: feste Liedzeit statt Uhr
   /** Liedzeit, die um perf (performance.now, auch e.timeStamp) zu hören war */
-  lied(perf = performance.now()) { return this.t0 == null ? -9 : this.#ref(perf) - this.t0; }
+  lied(perf = performance.now()) { if (this.hand != null) return this.hand; return this.t0 == null ? -9 : this.#ref(perf) - this.t0; }
   /** Lied so starten, dass in `vor` Sekunden Liedzeit 0 ist */
-  starte(lied, vor) { this.L = lied; this.zeiger = 0; this.t0 = this.#ref(performance.now()) + vor; }
-  /** anhalten: Begleitung weg, Zeit merken */
-  halt() { if (this.t0 == null || this.pauseT != null) return; this.pauseT = this.lied(); this.#strom(); while (this.zeiger > 0 && this.L.begleitung[this.zeiger - 1].t > this.pauseT) this.zeiger--; }
+  starte(lied, vor) { this.L = lied; this.zeiger = 0; this.pauseT = null; this.t0 = this.#ref(performance.now(), true) + vor; }
+  /** anhalten: Begleitung weg, Zeit merken (T: zuletzt sicher gehörte Liedzeit) */
+  halt(T) { if (this.t0 == null || this.pauseT != null) return; this.pauseT = T ?? this.lied(); this.#strom(); while (this.zeiger > 0 && this.L.begleitung[this.zeiger - 1].t > this.pauseT) this.zeiger--; }
   /** weiter, `rueck` Sekunden vorher einsetzen */
-  weiter(rueck = 1.2) { if (this.pauseT == null) return; const T = this.pauseT - rueck; this.pauseT = null; this.t0 = this.#ref(performance.now()) - T; for (let i = 0; i < 3; i++) this.schlag('zapfen', this.t0 + T + (i + .15) * rueck / 3, .5); }
+  weiter(rueck = 1.2) { if (this.pauseT == null) return; const T = this.pauseT - rueck; this.pauseT = null; this.t0 = this.#ref(performance.now(), true) - T; for (let i = 0; i < 3; i++) this.schlag('zapfen', this.t0 + T + (i + .15) * rueck / 3, .5); }
   /** Begleitung bis kurz voraus einreihen; jedes Bild aufrufen */
   plane() { if (!this.L || this.pauseT != null || this.t0 == null || !this.lief) return; const ac = this.ac, bis = ac.currentTime + .22 - this.t0, B = this.L.begleitung; while (this.zeiger < B.length && B[this.zeiger].t < bis) { const e = B[this.zeiger++], T = this.t0 + e.t; if (T < ac.currentTime - .12) continue; this.#ton(e, Math.max(T, ac.currentTime)); } }
   endeLied() { this.L = null; }
 
   #quelle(b, rate, loop) { const s = this.ac.createBufferSource(); s.buffer = b; s.playbackRate.value = rate; s.loop = !!loop; return s; }
   #ton(e, T) {
-    const ziel = this.lagen[e.lage], G = { orgel: .17, tuba: .3, akko: .11, floete: .12, klatsch: .34, schelle: .22, trommel: .2, pauke: .6, becken: .16 }[e.inst] ?? .3;
+    const ziel = this.lagen[e.lage], G = { orgel: .16, tuba: .3, akko: .34, floete: .2, klatsch: .46, schelle: .5, trommel: .42, pauke: .42, becken: .32 }[e.inst] ?? .3;
     if (this.puffer[e.inst] && !Array.isArray(this.puffer[e.inst])) return this.schlag(e.inst, T, e.v * G / .5, ziel, .97 + Math.abs(zuf()) * .06);
     const l = this.puffer[e.inst]; let p = l[0]; for (const x of l) if (Math.abs(x.m - e.m) < Math.abs(p.m - e.m)) p = x; const s = this.#quelle(p.b, mtof(e.m) / p.f, true), g = this.ac.createGain(), a = { orgel: .045, tuba: .018, akko: .012, floete: .03 }[e.inst], r = { orgel: .16, tuba: .07, akko: .05, floete: .08 }[e.inst], v = e.v * G; s.loopStart = 0; s.loopEnd = p.b.duration;
-    g.gain.setValueAtTime(0, T); g.gain.linearRampToValueAtTime(v, T + a); const E = T + Math.max(a + .01, e.d); if (e.inst === 'tuba' || e.inst === 'akko') g.gain.linearRampToValueAtTime(v * .62, E); else g.gain.setValueAtTime(v, E); g.gain.linearRampToValueAtTime(0, E + r); s.connect(g); g.connect(ziel); s.start(T, (zuf() + 1) * .4); s.stop(E + r + .02);
+    g.gain.value = 0; g.gain.setValueAtTime(0, T); g.gain.linearRampToValueAtTime(v, T + a); const E = T + Math.max(a + .01, e.d); if (e.inst === 'tuba' || e.inst === 'akko') g.gain.linearRampToValueAtTime(v * .62, E); else g.gain.setValueAtTime(v, E); g.gain.linearRampToValueAtTime(0, E + r); s.connect(g); g.connect(ziel); s.start(T, (zuf() + 1) * .4); s.stop(E + r + .02);
   }
   /** einzelner Schlag; t in Zeit des AudioContext (null = sofort) */
   schlag(name, t = null, vol = .5, ziel = this.haupt, rate = 1) { const b = this.puffer?.[name]; if (!b || this.ac.state !== 'running') return; const s = this.#quelle(b, rate), g = this.ac.createGain(); g.gain.value = vol * .5; s.connect(g); g.connect(ziel); s.start(Math.max(this.ac.currentTime, t ?? 0)); }
@@ -81,7 +82,7 @@ export class Klang {
   glocke(m, { liedT = null, vol = 1, pan = 0, auguste = false } = {}) {
     const { ac } = this; if (!this.puffer || ac.state !== 'running') return null; const jetzt = ac.currentTime + .001; let T = liedT == null || this.t0 == null ? jetzt : Math.max(jetzt, Math.min(jetzt + .06, this.t0 + liedT)); if (liedT != null && this.t0 != null && this.t0 + liedT > jetzt + .2) T = this.t0 + liedT; // weit voraus geplante Töne (Nachläufer, Wirbel)
     let s; if (auguste) s = this.#quelle(this.puffer.auguste, 2 ** ((m - 48) / 12)); else { let p = this.puffer.glocke[0]; for (const x of this.puffer.glocke) if (Math.abs(x.m - m) < Math.abs(p.m - m)) p = x; s = this.#quelle(p.b, 2 ** ((m - p.m) / 12)); }
-    const g = ac.createGain(), P = ac.createStereoPanner(); g.gain.value = vol * (auguste ? .9 : .62 * 2 ** (-(m - 60) / 40)); P.pan.value = pan; s.connect(g); g.connect(P); P.connect(this.gl); s.start(T); return { daempfe: (tau = .06) => g.gain.setTargetAtTime(0, Math.max(T, ac.currentTime), tau) };
+    const g = ac.createGain(), P = ac.createStereoPanner(); g.gain.value = vol * (auguste ? .5 : .64 * 2 ** (-(m - 60) / 40)); P.pan.value = pan; s.connect(g); g.connect(P); P.connect(this.gl); s.start(T); return { daempfe: (tau = .06) => g.gain.setTargetAtTime(0, Math.max(T, ac.currentTime), tau) };
   }
   ende() { const { ac } = this; if (this.haupt) { this.haupt.gain.setTargetAtTime(0, ac.currentTime, .15); setTimeout(() => { this.komp.disconnect(); this.haupt.disconnect(); if (this.eigen) ac.close().catch(() => {}); }, 900); } else if (this.eigen) ac.close().catch(() => {}); this.L = null; this.t0 = null; }
 }

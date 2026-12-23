@@ -22,7 +22,7 @@ const K_CRASH = { wand: ['Das Haus stand da schon länger.', 'Denkmalschutz gilt
 export default {
   id: 'luftrennen', cat: 'luft', name: { de: 'Luftrennen Wittenberg' },
   desc: { de: 'Sechzehn Kilometer, dreißig Tore, ein Doppeldecker von 1934. Der Motor bekommt Lachgas aus dem Stickstoffwerk. Der Pilot auch, wenn er nicht aufpasst.' },
-  how: [{ keys: 'A D', de: 'Kurven' }, { keys: 'S W', de: 'S hoch, W runter' }, { keys: 'Q E', de: 'Messerflug: hochkant durch rote Tore' }, { keys: 'Leertaste', de: 'Lachgas' }, { keys: 'Shift', de: 'Gas weg für enge Kurven' }, { keys: 'C', de: 'Kamera' }],
+  how: [{ keys: 'A D', de: 'Kurven' }, { keys: 'Leertaste', de: 'Hoch' }, { keys: 'Shift', de: 'Runter' }, { keys: 'Q E', de: 'Hochkant durch rote Tore' }, { keys: 'W', de: 'Lachgas!' }, { keys: 'S', de: 'Bremsen' }, { keys: '↑ ↓', de: 'Auch hoch und runter' }, { keys: 'C', de: 'Kamera' }],
   place: { x: -8, z: 676, heading: 1.1 }, radius: 3.5, hour: 16.4, weather: 'clear', countdown: true,
   score: { unit: 's', better: 'low', medals: [115, 96, 82], fmt: (v) => zeit(v) },
 
@@ -60,11 +60,11 @@ export default {
     this.stelle(g); g.camera((c, dt) => this.bild(g, c, dt));
   },
 
-  start(g) { const { ctx } = g, s = g.s; s.phase = 'flug'; s.K.t = 0; s.hud.an(); s.hud.tor(-1, 'x'); ctx.audio.music('race'); g.sound('go', { vol: .5 }); g.sound('cheer', { vol: .8 }); s.volk.jubel = .95; const [n, t] = wahl(g, S_START); s.sagT = 2; setTimeout(() => { if (!s.aus) ctx.ui.subtitle?.(n, t, 3200); }, 900); const l = ctx.input; s.hud.tipp(`<kbd>${ctx.t(l.label('left'))}</kbd><kbd>${ctx.t(l.label('right'))}</kbd> lenken <kbd>${ctx.t(l.label('back'))}</kbd> hoch <kbd>${ctx.t(l.label('fwd'))}</kbd> runter`, 5.5); s.hud.taste(ctx.t(l.label('jump'))); if (s.gm) s.gm.o.visible = true; for (const p of s.leute) p.m.play?.('cheer'); },
+  start(g) { const { ctx } = g, s = g.s; s.phase = 'flug'; s.K.t = 0; s.hud.an(); s.hud.tor(-1, 'x'); ctx.audio.music('race'); g.sound('go', { vol: .5 }); g.sound('cheer', { vol: .8 }); s.volk.jubel = .95; const [n, t] = wahl(g, S_START); s.sagT = 2; setTimeout(() => { if (!s.aus) ctx.ui.subtitle?.(n, t, 3200); }, 900); const l = ctx.input, pad = l.lastDevice === 'gamepad'; s.hud.tipp(`<kbd>${ctx.t(l.label('left'))}</kbd><kbd>${ctx.t(l.label('right'))}</kbd> lenken <kbd>${pad ? 'Stick' : ctx.t(l.label('jump'))}</kbd> hoch${pad ? '' : ` <kbd>${ctx.t(l.label('sprint'))}</kbd> runter`}`, 5.5); s.hud.taste(pad ? 'RT' : ctx.t(l.label('fwd'))); if (s.gm) s.gm.o.visible = true; for (const p of s.leute) p.m.play?.('cheer'); },
 
   update(g, dt) {
     const { ctx, input: I } = g, s = g.s, f = s.f, B = s.B; if (s.phase === 'ziel') { s.zielT += dt; if (s.zielT > 3.8) g.finish(s.end, { text: s.text }); return; }
-    s.t += dt; const inv = ctx.settings.invertY ? -1 : 1, st = s.auto != null ? lotse(f, B, { dt, tor: B.tore[s.i] }, s.auto, s.az ??= { n: 0, x: 0 }) : { x: I.axis('x'), y: -I.axis('y') * inv, messer: I.down('yawL') ? -1 : I.down('yawR') ? 1 : 0, lach: I.down('jump') || I.down('fire'), brems: I.down('sprint') || I.down('aim') }; s.st = st;
+    s.t += dt; const inv = ctx.settings.invertY ? -1 : 1, st = s.auto != null ? lotse(f, B, { dt, tor: B.tore[s.i] }, s.auto, s.az ??= { n: 0, x: 0 }) : this.eingabe(I, inv); s.st = st;
     if (I.pressed('camera')) { s.sicht = (s.sicht + 1) % 3; g.sound('click', { vol: .4 }); }
     wind(B, f.s, s.t, s.W); const tor = B.tore[s.i], zielt = this.nadelnah(s) ? NADEL : tor, u = s.u ??= { frei: (k, x, y, z) => f.messer > .5 && x > 50 && x < 82 && Math.abs(z - NADEL.z) < 3.7 && y > 46 }; u.t = s.t; u.dt = dt; u.tor = zielt; u.wind = s.W; u.sog = this.sog(s);
     const ax = f.x, ay = f.y, az = f.z, voll = f.gas, war = f.lach, ev = f.update(dt, st, u); if (f.lach && !war) this.lachgas(g); if (!f.lach && war && f.gas <= .001) s.hud.leer();
@@ -78,6 +78,9 @@ export default {
     s.pl = pl; if (s.t * HZ >= s.rec.length / 6) s.rec.push(Math.round(f.x * 10), Math.round(f.y * 10), Math.round(f.z * 10), Math.round(dreh(f.h) * 500), Math.round(f.p * 500), Math.round(f.b * 500));
     this.tipps(g); g.ctx.player.pos.set(f.x, f.y, f.z); g.ctx.player.heading = f.h;
   },
+
+  /** wie bei den Flugzeugen der Welt: A/D Kurve, Leertaste hoch, Shift runter, W Gas (hier Lachgas), S bremsen, Q/E Rolle. Pfeile und Knüppel: ziehen = hoch */
+  eingabe(I, inv) { const pf = (I.keys?.has('ArrowDown') ? 1 : 0) - (I.keys?.has('ArrowUp') ? 1 : 0), v = (a) => Math.abs(I.virt?.get(a) ?? 0) > .5, st = I.gamepad?.axes?.[1] ?? 0, kn = Math.abs(st) > .16 ? st : 0, rt = I.gamepad?.buttons?.[7]?.value ?? 0, lt = I.gamepad?.buttons?.[6]?.value ?? 0; return { x: I.axis('x'), y: klemm((I.down('jump') || v('up') ? 1 : 0) - (I.down('sprint') || v('downw') ? 1 : 0) + (pf + kn - (I.virt?.get('axisY') ?? 0)) * inv, -1, 1), messer: I.down('yawL') ? -1 : I.down('yawR') ? 1 : 0, lach: I.down('fwd') && !I.keys?.has('ArrowUp') || I.keys?.has('KeyW') || I.down('fire') || rt > .4, brems: I.down('back') && !I.keys?.has('ArrowDown') || I.keys?.has('KeyS') || I.down('aim') || lt > .4 }; },
 
   // --- Regeln ---
   konto(g, d) { g.s.konto += d; },
@@ -109,11 +112,11 @@ export default {
   sag(g, q, l) { const s = g.s; if (s.t < s.sagT) return; s.sagT = s.t + 6.5; let t; do t = wahl(g, l); while (l.length > 1 && t === q.alt); q.alt = t; g.ctx.ui.subtitle?.(q.name, t, 2600); },
   tipps(g) {
     const s = g.s, f = s.f, t = s.B.tore[s.i], I = g.input, L = (a) => `<kbd>${g.ctx.t(I.label(a))}</kbd>`, ein = (k, h, n) => { if (!s.stumm[k]) { s.stumm[k] = 1; s.hud.tipp(h, n); } }; if (!t) return;
-    if (t.art === 'r' && t.s - f.s < 460 && s.rot < 2) ein('m' + s.i, `Rotes Tor: ${L('yawL')} oder ${L('yawR')} gedrückt halten, hochkant durch`, 3); if (s.i === 3 && !s.nadelT) ein('n', 'Mutig? Zwischen den Kirchtürmen glänzt ein Ring.', 2.6); if (s.i === 4 && f.gas > .3) ein('l', `${L('jump')} halten: Lachgas`, 3.5); if (f.s > 2500 && s.i === 5) ein('k', `Enge Kurve: ${L('yawR')} + ${L('right')} oder ${L('sprint')} bremst`, 3.4); if (f.s > 5050 && s.i >= 9) ein('t', 'Knapp überm Wasser bist du schneller und tankst Lachgas', 4); if (s.W.boe > .3 && f.s < 7e3) ein('b', 'Böe! Gegenlenken.', 1.8);
+    if (t.art === 'r' && t.s - f.s < 460 && s.rot < 2) ein('m' + s.i, `Rotes Tor: ${L('yawL')} oder ${L('yawR')} gedrückt halten, hochkant durch`, 3); if (s.i === 3 && !s.nadelT) ein('n', 'Mutig? Zwischen den Kirchtürmen glänzt ein Ring.', 2.6); if (s.i === 4 && f.gas > .3) ein('l', `${I.lastDevice === 'gamepad' ? '<kbd>RT</kbd>' : L('fwd')} halten: Lachgas`, 3.5); if (f.s > 2500 && s.i === 5) ein('k', `Enge Kurve: ${L('yawR')} + ${L('right')} oder ${I.lastDevice === 'gamepad' ? '<kbd>LT</kbd>' : L('back')} bremst`, 3.4); if (f.s > 5050 && s.i >= 9) ein('t', 'Knapp überm Wasser bist du schneller und tankst Lachgas', 4); if (s.W.boe > .3 && f.s < 7e3) ein('b', 'Böe! Gegenlenken.', 1.8);
     if (!s.martin && f.s > 7080 && f.s < 7300) { s.martin = { s: f.s + 330, q: -34, t: 0 }; s.schwan.o.visible = true; }
   },
   ziel(g, d) {
-    const { ctx } = g, s = g.s, f = s.f, B = s.B; s.hud.tor(s.i - 1, d?.drin ? 'top' : 'weg'); s.end = +(s.t + s.konto).toFixed(2); s.splits.push(s.end); s.phase = 'ziel'; s.zielT = 0; s.kuer = { w: 0, h: f.h }; const pl = s.platz = s.geg.filter((q) => q.e.fertig != null).length + 1, alt = s.geist; f.lach = false; s.lupe = .55; ctx.cam.shake(.3); s.hud.blitz(.4);
+    const { ctx } = g, s = g.s, f = s.f, B = s.B; s.hud.tor(s.i - 1, d?.drin ? 'top' : 'weg'); s.end = +(s.t + s.konto).toFixed(2); s.splits.push(s.end); s.phase = 'ziel'; s.zielT = 0; s.kuer = { w: 0, h: f.h }; const pl = s.rang = s.geg.filter((q) => q.e.fertig != null).length + 1, alt = s.geist; f.lach = false; s.lupe = .55; ctx.cam.shake(.3); s.hud.blitz(.4);
     const m = this.score.medals, sp = [null, ['Käthe zahlt dir ein Bier. Du bekommst Limo.', 'Tetzlaff prüft, ob man Siege stornieren kann.'], ['Fast. Einer war schneller, aber keiner lauter.', 'Zweiter. Das ist der erste Sieger der Herzen.'], ['Dritter von drei. Bolle nennt es Podium.', 'Die anderen sitzen schon beim Kuchen.']][pl];
     s.text = { de: `Platz ${pl} von 3. ${s.rot} von 10 roten Toren hochkant, ${s.perf} blaue mittig${s.nadelT ? ', einmal durchs Nadelöhr' : ''}. Flugzeit ${zeit(s.t)}, Konto ${zahl(s.konto)} s. ${wahl(g, sp)}` };
     s.hud.ruf(pl === 1 ? 'Erster!' : pl === 2 ? 'Zweiter!' : 'Im Ziel!', zeit(s.end), s.end <= m[2] ? 'gold' : 'gut'); g.sound('fanfare', { vol: .8 }); g.sound('crowd', { vol: 1 }); g.sound('applause', { vol: 1 }); s.volk.jubel = 1; ctx.audio.music(null); const F = ['#d23a2c', '#1f6fb4', '#ffc53d', '#fbf3e0', '#35d3a4'], t = B.tore.at(-1); for (const q of [-30, 30]) for (let i = 0; i < 3; i++) s.rauch.stoss(t.x + Math.cos(t.h) * q, 6 + i * 6, t.z - Math.sin(t.h) * q, 60, { f: F, art: 3, v: 17, l: 4.5, s0: .55, s1: .55, fall: 3.2, brems: .9, vy: 9 });

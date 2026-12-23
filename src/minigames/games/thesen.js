@@ -112,7 +112,7 @@ function druck(g) {
   if (f.k === 'plakat') return reisse(g, f.p);
   if (f.k === 'platz') { const b = s.hand, p = f.p; s.hand = null; p.ding = b; b.p = p; b.tiefe = 0; b.schlaege = 0; b.fest = false; b.t0 = s.t; b.schief = zuf(-.05, .05); s.b.tuer.add(b.blatt.mesh); b.von = [s.hu, s.hv - b.blatt.ny]; b.an = 0; klang(g, 'papier', { vol: .7 }); nagelAn(s, b); }
   if (f.k === 'krumm') { const b = f.p.ding; b.krumm = false; b.tiefe = 0; s.kn.visible = false; b.kn?.removeFromParent(); b.kn = null; nagelAn(s, b); klang(g, 'zieh'); s.teil.neu(f.p.u, f.p.v + .31, .2, zuf(-1, 1), 2.4, 1.5, { c: '#b9bec3', s: .05, h: 3, l: .8, g: 7 }); zahl(g, f.p.u, f.p.v + .4, 'Neuer Nagel', '#e9dfc8', .75); }
-  const b = f.p.ding, auf = s.story ? .15 : klemm(g.time / DAUER), gross = b.gross; s.ch = { b, p: f.p, t: f.k === 'krumm' ? -.18 : 0, T: gross ? 1.35 : misch(1.02, .66, auf) * (1 - .03 * mal(s)) * (s.genagelt < 2 && !s.krumme ? 1.18 : 1), c: gross ? .74 : zuf(.62, .81), w: gross ? .12 : misch(.088, .052, auf) }; s.fokus = { k: 'nagel', p: f.p };
+  const b = f.p.ding, auf = s.story ? .15 : klemm(g.time / DAUER), gross = b.gross; s.ch = { b, p: f.p, t: f.k === 'krumm' ? -.18 : 0, T: gross ? 1.35 : misch(1.06, .7, auf) * (1 - .03 * mal(s)) * (s.genagelt < 2 && !s.krumme ? 1.18 : 1), c: gross ? .74 : zuf(.62, .81), w: gross ? .12 : misch(.088, .052, auf) }; s.fokus = { k: 'nagel', p: f.p };
 }
 function nagelAn(s, b) { b.nagel ??= nagel(); b.nagel.visible = true; s.b.tuer.add(b.nagel); const ny = b.p.ny ?? BLATT.nagel; b.nagel.position.set(b.p.u, b.p.v + ny, TUER.dick / 2 + .01 - b.tiefe * .15); b.nagel.rotation.set(0, 0, 0); }
 
@@ -137,13 +137,13 @@ function treffer(g, h) {
 
 /** Blatt hängt. q: 3 Meisterschlag, 2 ein Hieb, 1 zwei Hiebe, 0 geklopft */
 function fest(g, b, p, q) {
-  const s = g.s, u = p.u, v = p.v + (p.ny ?? BLATT.nagel); b.fest = true; b.tiefe = 1; b.q = q; s.genagelt++; if (q === 3) { s.meister++; s.kombo++; } else { s.meisterTuer = false; if (q === 2) s.kombo += .5; } s.komboT = 6.5; launeAuf(s, [.06, .085, .1, .125][q] * (b.gold ? 1.5 : 1));
+  const s = g.s, u = p.u, v = p.v + (p.ny ?? BLATT.nagel), alt = mal(s); b.fest = true; b.tiefe = 1; b.q = q; s.genagelt++; if (q === 3) { s.meister++; s.kombo++; } else { s.meisterTuer = false; s.kombo = max(0, s.kombo + [-2, -1, .5][q]); } s.komboT = 6.5; launeAuf(s, [.05, .075, .09, .115][q] * (b.gold ? 1.5 : 1));
   if (b.i != null) s.gelesen.add(b.i); klang(g, q >= 2 ? 'volltreffer' : 'schlag', { vol: q === 3 ? 1 : .8, rate: 1 + min(.5, s.kombo * .035) }); s.ruck = [.3, .35, .5, .75][q]; if (q === 3) { zeitlupe(s, .12, .085); s.teil.funken(u, v, .14, 22, 1.1); } else s.teil.funken(u, v, .12, 8, .7);
   if (b.gross) return finale(g, b);
   const schluss = !s.story && g.left != null && g.left < 10, n = Math.round([60, 100, 120, 150][q] * mal(s) * (b.gold ? 3 : 1) * (schluss ? 2 : 1) / 10) * 10; g.score(n); if (s.story) { g.hud('points', null, null); g.hud('thesen', { de: 'These' }, String(b.nr)); }
   zahl(g, u, v - .1, '+' + n, b.gold ? '#ffd24a' : q === 3 ? '#c9ff7d' : '#fff', q === 3 ? 1.35 : 1.05, ['geklopft ist auch genagelt', 'sitzt', 'ein Hieb!', 'MEISTERSCHLAG'][q]); if (b.gold) { s.teil.konfetti(u, v, .2, 26, .7); g.sound('coin', { vol: .7 }); }
   s.anz.lies(b.nr, b.text, b.gold); reagiere(g, q === 3 ? 'meister' : 'gut'); if (b.ruf && random() < .8) ruf(g, b.ruf, .75, true); else if (random() < .45) ruf(g, q === 3 ? 'meister' : 'gut', .4);
-  if (s.kombo && s.kombo % 3 === 0 && q === 3 && mal(s) > 1) { s.anz.gross('×' + mal(s), s.kombo >= 12 ? 'Die Menge klatscht im Takt' : s.kombo >= 6 ? 'Das hört man bis zum Markt' : 'Im Takt!', 850, '#ffd87a'); klang(g, 'jubel', { vol: .5 }); g.sound('applause', { vol: .4 }); }
+  if (q === 3 && mal(s) > alt) { s.anz.gross('×' + mal(s), s.kombo >= 12 ? 'Die Menge klatscht im Takt' : s.kombo >= 6 ? 'Das hört man bis zum Markt' : 'Im Takt!', 850, '#ffd87a'); klang(g, 'jubel', { vol: .5 }); g.sound('applause', { vol: .4 }); }
   if (s.plaetze.every((o) => o.ding?.fest)) umdrehen(g);
 }
 const launeAuf = (s, d) => { s.laune = klemm(s.laune + d, s.story ? .3 : 0, 1); };
@@ -174,7 +174,7 @@ function papier(g, dt) {
     if (los && s.boe && !s.boe.durch && s.ch?.b !== b && s.schlag?.b !== b && s.boe.t > s.boe.d * .35) { b.zerr = (b.zerr ?? 0) + dt * max(0, abs(W) - (b.krumm ? .1 : b.tiefe * .7)) * 3.4; if (b.zerr > 1) { b.zerr = 0; const q = p; zurueck(g, b, Math.sign(W)); klang(g, 'reissen', { vol: .8 }); zahl(g, q.u, q.v, 'Weggeweht!', '#ffb8a0', .95); s.teil.fetzen(q.u, q.v + .3, .15, '#e9dcba', 5); launeAuf(s, -.04); s.kombo = max(0, s.kombo - 1); ruf(g, 'weg', .8); reagiere(g, 'aua', .5); s.gesehen.add('weg'); } } }
 }
 function nachschub(g, dt, auf) {
-  const s = g.s, gut = s.luft.filter((b) => !b.junk && b.alter < b.leben).length, soll = s.story ? 3 : 2 + (auf > .22) + (auf > .55) + (auf > .85); s.spawnT -= dt; s.goldT -= dt;
+  const s = g.s, gut = s.luft.filter((b) => !b.junk && b.alter < b.leben).length, soll = s.story ? 2 : 1 + (s.genagelt > 1) + (auf > .4) + (auf > .8); s.spawnT -= dt; s.goldT -= dt;
   if (gut < soll && s.spawnT <= 0) { s.spawnT = gut === 0 ? .25 : zuf(.8, 1.5); neuesBlatt(g, s.goldT <= 0 && s.genagelt >= 3 && !s.rueck.length ? (s.goldT = zuf(10, 15), { gold: true }) : {}); }
   if (!s.story && auf > .3 && !s.luft.some((b) => b.junk) && (s.junkT = (s.junkT ?? 1) - dt) <= 0) { s.junkT = zuf(6, 10) - auf * 3; neuesBlatt(g, { junk: true }); }
 }
@@ -187,7 +187,7 @@ function wetter(g, dt, auf, schluss) {
   else { s.wind = misch(s.wind, s.sturm ? s.richt * .22 : 0, dt * 3); s.boeT -= dt; if (s.boeT <= 0) { if (random() < .5) s.richt *= -1; s.boe = { t: -.85, d: zuf(1.5, 2.3), st: misch(.5, 1, auf) * zuf(.9, 1.05), dir: s.richt }; s.anz.boe(s.richt, s.sturm ? 'STURM!' : 'BÖE!'); g.sound('wind', { vol: .55 + auf * .3 }); if (random() < .5) ruf(g, 'wind', .4); reagiere(g, 'wind', .35); } }
 }
 function stimmung(g, dt, auf, schluss) {
-  const s = g.s; if (s.genagelt || g.time > 14) launeAuf(s, -dt * (s.story ? .008 : misch(.014, .031, auf)) * (schluss ? .5 : 1)); s.anz.laune(s.laune); if (s.kombo) { s.komboT -= dt; if (s.komboT <= 0) { s.kombo = max(0, s.kombo - 3); s.komboT = 3; } }
+  const s = g.s; if (s.genagelt || g.time > 14) launeAuf(s, -dt * (s.story ? .008 : misch(.016, .044, auf)) * (schluss ? .5 : 1)); s.anz.laune(s.laune); if (s.kombo) { s.komboT -= dt; if (s.komboT <= 0) { s.kombo = max(0, s.kombo - 3); s.komboT = 3; } }
   s.menge?.setVolume?.(.12 + s.laune * .25); if (s.laune < .3 && s.t - s.letzterRuf > 3) ruf(g, 'lau');
   if (s.laune <= 0) ende(g, 'laune');
   if (s.story && g.time > 150 && !s.dreh) { ruf(g, 'voll'); umdrehen(g); } // die Menge hilft nach, niemand bleibt hier hängen

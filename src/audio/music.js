@@ -33,7 +33,7 @@ export class Stück {
 export class Musik {
   constructor(ac, g, bank, to = g.music) { Object.assign(this, { ac, g, bank, to, send: g.plate.in, heat: .7, cur: null, old: [], n: 0 }); this.since = 0; }
   /** wechselt das Stück; null = Stille */
-  play(id, { fade = 1.8, seed } = {}) { const now = this.ac.currentTime; if (this.cur?.def.id === id && !this.cur.finished) return; if (this.cur) { this.cur.fade(this.cur.next == null ? .05 : fade); this.old.push(this.cur); this.cur = null; } const d = TRACKS[id]; if (!d) return; const s = this.cur = new Stück(this, d, seed ?? ++this.n, this.to); s.wann = now + (this.old.length ? fade * .55 : .05); s.fadeIn = this.old.length ? fade * .6 : .4; s.not = now + 9; this.since = now; }
+  play(id, { fade = 1.8, seed } = {}) { const now = this.ac.currentTime; if (this.cur?.def.id === id && (this.cur.def.once || !this.cur.finished)) return; if (this.cur) { this.cur.fade(this.cur.next == null ? .05 : fade); this.old.push(this.cur); this.cur = null; } const d = TRACKS[id]; if (!d) return; const s = this.cur = new Stück(this, d, seed ?? ++this.n, this.to); s.wann = now + (this.old.length ? fade * .55 : .05); s.fadeIn = this.old.length ? fade * .6 : .4; s.not = now + 9; this.since = now; }
   get id() { return this.cur?.def.id ?? null; }
   tick() {
     const now = this.ac.currentTime, c = this.cur; if (c) { if (c.next == null) { if (now >= c.wann && (c.ready || now > c.not)) { c.start(now + .08, d3(c.fadeIn)); this.since = now; } } else c.tick(now, now + .9); if (c.finished && now > c.next + 1.2) { const id = c.def.id; c.fade(.4); this.old.push(c); this.cur = null; this.onend?.(id); } }

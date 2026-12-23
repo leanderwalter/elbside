@@ -59,10 +59,10 @@ const CSS = `<style>
 
 export default {
   id: 'laternen', cat: 'stadt', name: { de: 'Der Nachtwächter' },
-  desc: { de: 'Heute Nacht leuchtet in der Altstadt nur Gas. Und nur, wenn du es anzündest. Sechzehn Laternen, eine Flamme am Stock und ein Lausbub mit sehr guter Lunge.' },
+  desc: { de: 'Stromausfall in der Altstadt. Nur die alten Gaslaternen gehen noch, und nur, wenn du sie anzündest. Sechzehn Laternen, eine Flamme am Stock und ein Lausbub mit sehr guter Lunge.' },
   how: [{ keys: 'WASD + Maus', de: 'Laufen und umsehen' }, { keys: 'Shift', de: 'Rennen. Der Fahrtwind frisst deine Flamme!' }, { keys: 'F / Leertaste', de: 'An der Laterne halten, im goldenen Bereich loslassen' }, { keys: 'Leertaste', de: 'An Glockenecken im Takt die Stunde singen: Singen schützt vor Wind' }, { keys: 'Lichtkegel', de: 'Bäcker, Liebespaare und den Lausbub anleuchten' }],
-  place: { x: 31, z: 9, heading: Math.PI / 2 }, radius: 3, hour: 20.6, weather: 'clear', countdown: true,
-  score: { unit: { de: 'Punkte' }, better: 'high', medals: [3000, 5500, 7500] },
+  place: { x: 31, z: 9, heading: Math.PI / 2 }, radius: 3, hour: 21.15, weather: 'clear', countdown: true,
+  score: { unit: { de: 'Punkte' }, better: 'high', medals: [5000, 8500, 11500] },
 
   async load(g) {
     const { ctx } = g, w = g.world; klaenge(ctx); await w.loadAround(30, -25, 260);
@@ -91,6 +91,8 @@ export default {
     s.latsche = pantoffel(); s.latsche.visible = false; g.add(s.latsche);
     // --- Bild am Schirm ---
     const d = s.d = g.html(CSS + `<div class="lw"><div class="ke"><span></span><b></b><u></u></div><div class="hi"></div><div class="fl"><i></i><b><u></u></b><s></s></div><canvas width="528" height="340"></canvas><div class="ri"></div><div class="rg"><svg viewBox="0 0 76 76"><circle cx="38" cy="38" r="31.5" fill="none" stroke="#fff3c4" stroke-width="13" stroke-dasharray="${(2 * Math.PI * 31.5 * .27).toFixed(1)} 999" transform="rotate(${(.6 * 360 - 90).toFixed(1)} 38 38)" opacity=".85"/></svg></div><div class="so"><h4></h4><em></em></div></div>`), q = (k) => d.querySelector('.lw ' + k); s.ui = { wurzel: d.querySelector('.lw'), ke: q('.ke'), hi: q('.hi'), fl: q('.fl'), cv: q('canvas'), ri: q('.ri'), rg: q('.rg'), so: q('.so'), ziel: q('.so em') }; s.ui.keT = s.ui.ke.querySelector('span'); s.ui.keB = s.ui.ke.querySelector('b'); s.ui.keU = s.ui.ke.querySelector('u'); s.ui.flU = s.ui.fl.querySelector('u'); s.ui.flS = s.ui.fl.querySelector('s'); s.ui.flI = s.ui.fl.querySelector('i'); s.ui.x = s.ui.cv.getContext('2d'); this.karteGrund(s);
+    // --- Stromausfall: elektrische Laternen und Fensterlicht der Stadt bleiben aus, solange das Spiel läuft ---
+    try { s.moebel = (await import('../../world/furniture-kit.js')).U; } catch { /* ohne Möbel */ } try { s.haus = (await import('../../world/buildings-shader.js')).U; } catch { /* ohne Häuser */ } const li = ctx.furniture?.licht; if (li?.frame) { const alt = li.frame; li.frame = (a, b, c, d) => alt.call(li, a, b, c, d, 0); s.stromAn = () => { delete li.frame; }; }
     // --- Umgebung ruhig stellen ---
     ctx.player.setVisible?.(false); s.dichte = ctx.peds?.density; ctx.peds?.setDensity?.(0); ctx.audio.music?.(null); s.wind = g.loop('wind', { vol: .12 }); g.loop('crickets', { vol: .14 });
     g.listen(ctx.canvas, 'mousedown', () => { if (g.running && !ctx.input.locked) ctx.input.lock(); });
@@ -103,7 +105,7 @@ export default {
 
   update(g, dt) {
     const { s } = g; for (let r = Math.min(dt, .25); r > 1e-5; r -= 1 / 45) this.takt(g, Math.min(r, 1 / 45)); this.anzeigen(g, dt); this.licht(g, dt);
-    if ((s.himmel = (s.himmel ?? 0) - dt) <= 0) { s.himmel = .25; const k = klemm(s.zeit / DAUER); g.ctx.sky.setHour(20.6 + 2.2 * Math.pow(k, .8)); }
+    if ((s.himmel = (s.himmel ?? 0) - dt) <= 0) { s.himmel = .25; const k = klemm(s.zeit / DAUER); g.ctx.sky.setHour(21.15 + 1.6 * Math.pow(k, .8)); }
   },
 
   takt(g, dt) {
@@ -147,9 +149,11 @@ export default {
       if (tun) { s.halt += dt / .92; if (Math.random() < dt * 20) s.f.neu({ x: h.x, y: h.y + KOPF + .3, z: h.z, vx: (Math.random() - .5) * .3, vy: .5, s: .3, s1: .7, a: .12 + s.halt * .1, add: .3, c: '#9fd0c8', bild: BILD.rauch, t: .7 }); if (s.halt >= 1.08) { const r = h; this.gasZu(s); this.brenne(g, r, 'wumms'); } return; }
       const v = s.halt; this.gasZu(s); if (v < .3) { this.pop(g, h.x, h.y + 4.3, h.z, 'Gas halten!', '#9cc8e8'); g.sound('auspusten', { vol: .25 }); } else this.brenne(g, h, v >= .6 && v <= .87 ? 'perfekt' : v < .6 ? 'frueh' : 'spaet'); return; }
     if (!l) { if (druck && s.hinweisT <= 0) { s.hinweisT = 1.2; g.sound('whoosh', { vol: .2 }); } s.hinweisT -= dt; return; }
-    if (druck) { if (!l.an && s.flamme <= 0) { g.sound('fail', { vol: .25 }); this.blase(g, p.o, 'Ohne Feuer kein Licht.', 1.4); return; } s.halteLampe = l; s.halt = 0; s.gas?.stop?.(); s.gas = l.an ? null : g.sound('gaszischen', { vol: .8, loop: true }); p.fig.play?.('point', { once: false }); s.pose = 'point'; }
+    if (druck) { if (!l.an && s.flamme <= 0) { g.sound('fail', { vol: .25 }); this.blase(g, p.o, 'Ohne Feuer kein Licht.', 1.4); return; } s.halteLampe = l; s.halt = 0; s.gas?.stop?.(); s.gas = l.an ? null : g.sound('gaszischen', { vol: .8, loop: true }); p.fig.play?.('point', { once: false }); s.pose = 'point'; this.stangeFrei(g, true); }
   },
-  gasZu(s) { s.halteLampe = null; s.halt = 0; s.gas?.stop?.(); s.gas = null; s.pose = null; },
+  /** beim Zünden zielt die Stange von der Hand zur Flamme, sonst hängt sie an der Hand */
+  stangeFrei(g, frei) { const { s } = g, st = s.stange; if (frei) { s.griff ??= { o: st.parent, p: st.position.clone(), q: st.quaternion.clone() }; g.root.attach(st); s.stFrei = true; } else if (s.stFrei) { s.griff.o.add(st); st.position.copy(s.griff.p); st.quaternion.copy(s.griff.q); s.stFrei = false; } },
+  gasZu(s) { s.zurueck = true; s.halteLampe = null; s.halt = 0; s.gas?.stop?.(); s.gas = null; s.pose = null; },
   brenne(g, l, wie) {
     const { s } = g, neu = !l.je; l.an = true; l.je = true; l.flacker = 0; l.puls = 1; l.sturm = wie === 'perfekt'; const pf = wie === 'perfekt'; s.flamme = Math.min(1, s.flamme + (pf ? .5 : .22));
     this.kette(s); const basis = neu ? 100 : 50; this.punkte(g, basis + (pf ? 50 : 0), l, pf ? 'Perfekt!' : wie === 'wumms' ? 'WUMMS!' : wie === 'frueh' ? 'Etwas zaghaft' : 'Etwas üppig'); if (pf) s.sauber++;
@@ -169,7 +173,7 @@ export default {
     const { s } = g; for (const l of s.lampen) { l.puls = Math.max(0, l.puls - dt * 1.6); const fl = l.an && l.flacker > 0; l.hell = zu(l.hell, l.an ? fl ? .18 + .5 * Math.abs(Math.sin(s.zeit * 21 + l.i) * Math.sin(s.zeit * 7.3)) : 1 : 0, l.an ? 7 : 12, dt);
       if (fl) { l.flacker -= dt; if (l.flacker <= 0) this.aus(g, l); } }
   },
-  aus(g, l) { const { s } = g; l.an = false; l.flacker = 0; l.sturm = false; if (s.halteLampe === l) this.gasZu(s); g.sound('auspusten', { vol: .9, pos: { x: l.x, y: l.y + KOPF, z: l.z } }); this.rauch(s, { x: l.x, y: l.y + KOPF, z: l.z }, 10); this.pop(g, l.x, l.y + 4.4, l.z, 'Aus!', '#8fb6d6'); s.gassen[l.gasse].aus = true; g.hud('laternen', { de: 'Laternen' }, `${s.lampen.filter((q) => q.an).length}/16`); },
+  aus(g, l) { const { s } = g; s.nAus = (s.nAus ?? 0) + 1; l.an = false; l.flacker = 0; l.sturm = false; if (s.halteLampe === l) this.gasZu(s); g.sound('auspusten', { vol: .9, pos: { x: l.x, y: l.y + KOPF, z: l.z } }); this.rauch(s, { x: l.x, y: l.y + KOPF, z: l.z }, 10); this.pop(g, l.x, l.y + 4.4, l.z, 'Aus!', '#8fb6d6'); s.gassen[l.gasse].aus = true; g.hud('laternen', { de: 'Laternen' }, `${s.lampen.filter((q) => q.an).length}/16`); },
 
   // --- Spieluhr: jede brennende Laterne ist ein Ton ---
   spieluhr(g, dt) { const { s } = g, rest = DAUER - s.zeit; if ((s.takt -= dt) > 0) return; s.takt += rest < 12 ? .22 : rest < 30 ? .27 : .32; const l = s.lampen[s.schritt = (s.schritt + 1) % 16]; if (s.sing) return; if (l.an) { l.puls = Math.max(l.puls, .45); g.sound('laternenton', { ton: ht(MELODIE[l.i]) / 2, vol: l.flacker > 0 ? .12 : .32 }); } if (rest < 12 && s.schritt % 4 === 0) g.sound('laternenton', { ton: .25, vol: .6 }); },
@@ -272,8 +276,10 @@ export default {
   },
 
   // --- Kamera ---
+  /** je mehr Laternen brennen, desto mehr Fenster trauen sich */
+  dunkel(s) { const an = s.lampen.reduce((a, l) => a + l.hell, 0) / 16; if (s.moebel?.uNight) s.moebel.uNight.value = 0; if (s.haus?.uLit) s.haus.uLit.value = .03 + .42 * an; if (s.haus?.uShop) s.haus.uShop.value *= .12 + .5 * an; },
   kamera(g, c, dt) {
-    const { s } = g, k = s.cam, p = s.p, inp = g.input, V = s.k1 ??= new THREE.Vector3(), L = s.k2 ??= new THREE.Vector3(), se = g.ctx.settings; if (g.ctx.paused) dt = 0; s.wackel = Math.max(0, (s.wackel ?? 0) - dt * .9);
+    this.dunkel(g.s); const { s } = g, k = s.cam, p = s.p, inp = g.input, V = s.k1 ??= new THREE.Vector3(), L = s.k2 ??= new THREE.Vector3(), se = g.ctx.settings; if (g.ctx.paused) dt = 0; s.wackel = Math.max(0, (s.wackel ?? 0) - dt * .9);
     if (s.phase === 'finale') { const f = s.f0, e = klemm(f.t / 2.2), q = e * e * (3 - 2 * e), a = f.t * .05; V.set(34 + Math.sin(a) * 50, p.y + 92, 92 - f.t * 3); L.set(34, p.y - 6, -22); if (!f.von) f.von = [k.pos.clone(), k.blick.clone()]; k.p2 ??= new THREE.Vector3(); c.position.lerpVectors(f.von[0], V, q); c.lookAt(k.p2.lerpVectors(f.von[1], L, Math.min(1, q * 1.3))); this.fov(c, 62); return; }
     if (inp.look && (inp.look.x || inp.look.y) && g.running) { k.yaw = wrap(k.yaw - inp.look.x * .0026 * (se.sens ?? 1)); k.pitch = klemm(k.pitch + inp.look.y * .0022 * (se.sens ?? 1) * (se.invertY ? -1 : 1), -.12, .85); k.mausT = 0; }
     if (k.mausT > 1.1 && p.v > .8 && !s.sing) { const d = wrap(p.h - k.yaw), r = Math.abs(d) > 2.2 ? .25 : 1; k.yaw = wrap(k.yaw + d * r * (1 - Math.exp(-(p.renn ? 2.1 : 1.7) * dt))); k.pitch = zu(k.pitch, .2, 1, dt); }
@@ -296,7 +302,9 @@ export default {
     // Figur, Stange, Handlaterne
     const f = p.fig; if (!s.pose) f.setSpeed?.(p.v); f.update?.(dt); if (s.kopfTeil && !s.hutFest) { const o = s.kopfTeil; o.updateWorldMatrix(true, false); s.hut.position.setFromMatrixPosition(o.matrixWorld); p.o.worldToLocal(s.hut.position); s.hut.position.y += .17; }
     s.umhang.rotation.x = zu(s.umhang.rotation.x, klemm(p.v * .035, 0, .3), 6, dt); s.umhang.position.z = p.v * .012; s.umhang.scale.x = 1 + Math.sin(z * 9) * .012 * p.v; if (s.frei) { const h = s.halteLampe, a = h ? -.35 : -.12 - Math.min(.3, p.v * .03); s.stange.rotation.x = zu(s.stange.rotation.x, a, 9, dt); s.stange.position.y = zu(s.stange.position.y, h ? 1.75 : .95 + Math.abs(Math.sin(z * p.v * 1.4)) * .05, 9, dt); }
-    p.o.updateWorldMatrix(true, true); const q = this.spitze(s), fl = s.flamme; if (s.halteLampe && !s.halteLampe.an) q.lerp((s.k6 ??= new THREE.Vector3()).set(s.halteLampe.x, s.halteLampe.y + KOPF - .25, s.halteLampe.z), Math.min(1, s.halt * 3)); s.docht.x = s.dochtS.x = q.x; s.docht.y = q.y + .05; s.dochtS.y = q.y; s.docht.z = s.dochtS.z = q.z; s.docht.a = fl > 0 ? 1 : 0; s.docht.s = .16 + fl * .3 + Math.sin(z * 23) * .02; s.dochtS.a = fl > 0 ? .15 + fl * .35 : 0; s.dochtS.s = .8 + fl * 1.3; if (fl > 0 && Math.random() < dt * (p.renn ? 34 : 14)) s.f.neu({ x: q.x, y: q.y + .05, z: q.z, vx: -p.vx * .12, vz: -p.vz * .12, vy: .8, s: .2 * (.4 + fl), s1: .04, a: .8, c: Math.random() < .5 ? '#ff9a3c' : '#ffd27a', t: .35 });
+    if (s.zurueck && !s.halteLampe) { s.zurueck = false; this.stangeFrei(g, false); }
+    p.o.updateWorldMatrix(true, true); if (s.stFrei && s.halteLampe) { const h = s.halteLampe, z1 = (s.k6 ??= new THREE.Vector3()).set(h.x, h.y + KOPF - .12, h.z), a = (s.k9 ??= new THREE.Vector3()).set(p.x - Math.sin(p.h - .5) * .45, p.y + 1.25, p.z - Math.cos(p.h - .5) * .45), r = z1.clone().sub(a).normalize(); s.sq ??= new THREE.Quaternion(); s.sq.setFromUnitVectors(s.hoch ??= new THREE.Vector3(0, 1, 0), r); s.stange.quaternion.slerp(s.sq, 1 - Math.exp(-16 * dt)); s.stange.position.lerp(z1.addScaledVector(r, -1.86), 1 - Math.exp(-16 * dt)); s.stange.updateMatrixWorld(true); }
+    const q = this.spitze(s), fl = s.flamme; s.docht.x = s.dochtS.x = q.x; s.docht.y = q.y + .05; s.dochtS.y = q.y; s.docht.z = s.dochtS.z = q.z; s.docht.a = fl > 0 ? 1 : 0; s.docht.s = .16 + fl * .3 + Math.sin(z * 23) * .02; s.dochtS.a = fl > 0 ? .15 + fl * .35 : 0; s.dochtS.s = .8 + fl * 1.3; if (fl > 0 && Math.random() < dt * (p.renn ? 34 : 14)) s.f.neu({ x: q.x, y: q.y + .05, z: q.z, vx: -p.vx * .12, vz: -p.vz * .12, vy: .8, s: .2 * (.4 + fl), s1: .04, a: .8, c: Math.random() < .5 ? '#ff9a3c' : '#ffd27a', t: .35 });
     const fx = -Math.sin(p.h), fz = -Math.cos(p.h), hw = s.hand.getWorldPosition(s.k7 ??= new THREE.Vector3()); if (s.sing || s.phase === 'finale') s.hell = zu(s.hell ?? 1, .3, 5, dt); else s.hell = zu(s.hell ?? 1, 1, 5, dt); s.handS.x = hw.x; s.handS.y = hw.y - .25; s.handS.z = hw.z; s.spot.position.set(hw.x, hw.y + .15, hw.z); s.spot.target.position.set(p.x + fx * 9, p.y + .5, p.z + fz * 9); s.spot.intensity = 130 * s.hell; s.kegel.position.set(hw.x, hw.y - .2, hw.z); s.kegel.rotation.set(-.09, p.h, 0, 'YXZ'); s.kegel.material.uniforms.uA.value = .16 * s.hell; s.nah.position.set(q.x, q.y, q.z); s.nah.intensity = (3 + fl * 13) * (.93 + .07 * Math.sin(z * 19));
     for (const e of s.kerzen ?? []) { e.t += dt; const a = klemm(e.t * 2) * klemm((30 - e.t) / 3); e.o.a = a * (.42 + .06 * Math.sin(z * 8 + e.i * 3)); e.d.a = a; } if (s.kerzen?.[0]?.t > 34) { const weg = new Set(s.kerzen.splice(0, s.kerzen.length).flatMap((e) => [e.o, e.d])); s.f.fest = s.f.fest.filter((o) => !weg.has(o)); }
     if (s.wurf) { const w = s.wurf, l = s.latsche; w.t += dt / .8; const t = Math.min(1, w.t), a = w.a, b = w.b; l.position.set(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t + Math.sin(t * Math.PI) * 1.6, a.z + (b.z - a.z) * t); l.rotation.set(w.t * 9, w.t * 5, 0); if (w.t >= 1 && !w.da) { w.da = true; g.sound('thud', { vol: .7 }); s.wackel = .3; s.stumm = .4; s.f.schwall(8, { x: b.x, y: b.y + .2, z: b.z, s: .25, a: 1, c: '#ffd27a', bild: BILD.stern, t: .8, dreh: 6, g: 3 }, 1.6, 2); w.b = { x: b.x + .6, y: g.world.height(b.x, b.z) + .06, z: b.z + .4 }; w.a = { ...b }; w.t = .5; w.zu = true; } if (w.zu && w.t >= 1) { s.wurf = null; l.rotation.set(0, 1, 0); } }
@@ -337,5 +345,5 @@ export default {
     const [a, c] = k(s.p.x, s.p.z); x.save(); x.translate(a, c); x.rotate(-s.p.h); const q = x.createLinearGradient(0, 0, 0, -46); q.addColorStop(0, 'rgba(255,240,190,.75)'); q.addColorStop(1, 'rgba(255,240,190,0)'); x.fillStyle = q; x.beginPath(); x.moveTo(0, 0); x.lineTo(-20, -46); x.lineTo(20, -46); x.fill(); x.beginPath(); x.moveTo(0, -13); x.lineTo(9, 10); x.lineTo(0, 5); x.lineTo(-9, 10); x.closePath(); x.fillStyle = '#1c5b3a'; x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 2.5; x.stroke(); x.restore();
   },
 
-  stop(g) { const { s } = g, { ctx } = g; s.gas?.stop?.(); s.boeTon?.stop?.(); ctx.player.setVisible?.(true); if (s.dichte != null) ctx.peds?.setDensity?.(s.dichte); else ctx.peds?.setDensity?.(1); ctx.audio.music?.(null); this.fov(ctx.camera, ctx.settings.fov ?? 60); s.f?.dispose(); s.f2?.dispose(); s.teppich?.mat.dispose(); for (const m of s.mats ?? []) m.dispose(); ctx.input.unlock?.(); },
+  stop(g) { const { s } = g, { ctx } = g; s.stromAn?.(); s.gas?.stop?.(); s.boeTon?.stop?.(); ctx.player.setVisible?.(true); if (s.dichte != null) ctx.peds?.setDensity?.(s.dichte); else ctx.peds?.setDensity?.(1); ctx.audio.music?.(null); this.fov(ctx.camera, ctx.settings.fov ?? 60); s.f?.dispose(); s.f2?.dispose(); s.teppich?.mat.dispose(); for (const m of s.mats ?? []) m.dispose(); ctx.input.unlock?.(); },
 };

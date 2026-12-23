@@ -11,7 +11,7 @@ import { GroundPlants } from './vegetation-ground.js';
 import { TreeFx } from './vegetation-fx.js';
 
 const CELL = 64, NX = 160, NZ = 120, EXTRA = 1024, SPECIES = ['Laubbaum', 'Laubbaum', 'Nadelbaum', 'Pappel', 'Weide', 'Busch', 'Obstbaum'];
-const LOD = [[42, 48, 160, 174], [68, 76, 250, 266], [96, 106, 345, 365]], BUDGET = [[110, 480], [210, 1050], [420, 2200]];
+const LOD = [[42, 48, 160, 174], [74, 82, 300, 318], [100, 110, 370, 390]], BUDGET = [[110, 480], [210, 1050], [420, 2200]];
 const NEAR_SHADOW = 155; // bis zu dieser halben Kantenlänge der Schattenkarte werfen die Blattmodelle Schatten, darüber die Fernbilder
 const cellOf = (x, z) => Math.min(NZ - 1, Math.max(0, Math.floor((z - Z0) / CELL))) * NX + Math.min(NX - 1, Math.max(0, Math.floor((x - X0) / CELL)));
 const hash = (x, z, k = 0) => { let h = Math.imul(Math.round(x * 10) + k * 7919, 374761393) ^ Math.imul(Math.round(z * 10), 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
@@ -30,7 +30,7 @@ export default {
   async init(ctx) {
     this.ctx = ctx; const t0 = performance.now(), breathe = () => new Promise((r) => setTimeout(r)), [bin, meta] = await Promise.all([fetch(url('trees.bin')).then((r) => r.ok && !/html/.test(r.headers.get('content-type') ?? '') ? r.arrayBuffer() : null).catch(() => null), Promise.resolve()]);
     if (!bin) console.warn('[pflanzen] trees.bin fehlt'); const aniso = Math.min([1, 2, 4][ctx.quality], ctx.renderer.capabilities.getMaxAnisotropy());
-    const tex = this.tex = await buildTextures(breathe, aniso); U.uLeaf.value = tex;
+    const tex = this.tex = await buildTextures(breathe, aniso, ctx.quality > 1 ? 2 : 1); U.uLeaf.value = tex;
     const models = this.models = []; for (const [i, m] of MODELS.entries()) { const b = buildModel(m, 1000 + i * 77), d = b.near.attributes.aDat, c = new Map(); for (let k = 0; k < d.count; k++) { const l = d.getX(k); if (l > 3) c.set(l, (c.get(l) ?? 0) + 1); } b.leafLayer = [...c].sort((p, q) => q[1] - p[1])[0][0]; models.push(b); if (i % 4 === 3) await breathe(); }
     this.atlas = await bakeAtlas(ctx.renderer, models, tex.avg, [64, 96, 128][ctx.quality], breathe);
     this.trees(bin ? new Int16Array(bin) : new Int16Array(0)); await breathe();
@@ -57,7 +57,7 @@ export default {
   set(i, x, z, h, kind, w, name, y) {
     const T = this.T, r = hash(x, z), cls = w.classAt?.(x, z) ?? 0, forest = cls === 2 || cls === 13; T.x[i] = x; T.z[i] = z; T.y[i] = (y ?? w.height(x, z)) - .06; T.h[i] = h = Math.max(1, h); T.kind[i] = kind; T.rnd[i] = hash(x, z, 1); T.rot[i] = r * Math.PI * 2;
     // Modell: passende Art, deren natürliche Höhe nahe liegt, mit etwas Zufall
-    let best = 0, bs = -1e9; MODELS.forEach((m, k) => { if (name ? m.id !== name : m.art !== kind) return; const s = -Math.abs(Math.log(h / m.h)) * 2.6 + hash(x, z, 5 + k) * 1.25 + Math.log(forest ? m.wald : m.w) * .8; if (s > bs) { bs = s; best = k; } });
+    let best = 0, bs = -1e9; MODELS.forEach((m, k) => { if (name ? m.id !== name : m.art !== kind) return; const s = -Math.abs(Math.log(h / m.h)) * 3 + hash(x, z, 5 + k) * 1.25 + Math.log(forest ? m.wald : m.w) * .8; if (s > bs) { bs = s; best = k; } });
     const s = h / this.models[best].H, wd = (forest ? .84 : 1.02) + (hash(x, z, 2) - .5) * .26; T.v[i] = best; T.sy[i] = s; T.sx[i] = Math.min(s * wd * (s > 1.4 ? .9 : 1), 2.4);
     // Farbe: großflächig wechselnd plus eigener Ton
     T.tint[i] = Math.max(-1, Math.min(1, Math.sin(x * .011 + Math.sin(z * .007) * 2) * Math.cos(z * .013 + 1) * .3 + (hash(x, z, 3) - .5) * .95));
@@ -66,7 +66,7 @@ export default {
   frame(real, ctx) {
     const cam = ctx.camera, sky = ctx.sky, q = ctx.quality; U.uTime.value = ctx.time.now % 7200; const wx = sky?.wind?.x ?? .8, wz = sky?.wind?.z ?? .35, wl = Math.hypot(wx, wz) || 1, str = Math.min(2.6, sky?.wind ? .35 + wl * .16 : .7), W = U.uWind.value; W.x += (wx / wl - W.x) * .02; W.y += (wz / wl - W.y) * .02; W.z += (str - W.z) * .02;
     cam.getWorldDirection(this.d2); const e = cam.position, moved = this.eye.distanceToSquared(e), turned = this.d2.dot(this.dir); U.uEye.value.copy(e);
-    if (this.dirty || moved > 4 || turned < .9988) { this.eye.copy(e); this.dir.copy(this.d2); this.lists(cam, q, real); }
+    if (this.dirty || moved > 4 || turned < .9988 || ctx.time.frame % 90 === 0) { this.eye.copy(e); this.dir.copy(this.d2); this.lists(cam, q, real); }
     if (ctx.time.frame % 20 === 0) this.far.update(e);
     if (ctx.time.frame % 10 === 0) this.colliders(); this.ground.update(e, q); this.fx.update(real);
   },
@@ -117,7 +117,7 @@ export default {
     this.ctx.audio?.play?.('whoosh', { pos: { x: t.x, y: t.y + 3, z: t.z }, vol: .35, rate: .7 }); this.ctx.bus.emit('tree:shake', t); return t;
   },
 
-  /** Zusätzliche Bäume. name = Modell (linde, ahorn, eiche, birke, esche, buche, fichte, kiefer, kiefer2, saeulenpappel, schwarzpappel, trauerweide, kopfweide, holunder, hasel, apfel, kirsche) */
+  /** Zusätzliche Bäume. name = Modell (linde, ahorn, eiche, birke, esche, buche, fichte, kiefer, kiefer2, saeulenpappel, schwarzpappel, trauerweide, kopfweide, silberweide, holunder, hasel, apfel, kirsche) */
   plant(list) {
     const ids = []; for (const t of list) { if (!this.free.length) break; const i = this.free.pop(), m = t.name && MODELS.find((k) => k.id === t.name); this.set(i, t.x, t.z, t.h ?? m?.h ?? 10, t.kind ?? m?.art ?? 0, this.ctx.world, m ? t.name : undefined, t.y); const c = cellOf(t.x, t.z); if (!this.extra.has(c)) this.extra.set(c, []); this.extra.get(c).push(i); ids.push(i); } this.dynFar(); this.dirty = this.colDirty = true;
     return () => { for (const i of ids) { const l = this.extra.get(cellOf(this.T.x[i], this.T.z[i])); l?.splice(l.indexOf(i), 1); this.T.h[i] = 0; this.free.push(i); } ids.length = 0; this.dynFar(); this.dirty = this.colDirty = true; };

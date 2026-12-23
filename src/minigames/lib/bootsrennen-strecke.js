@@ -1,13 +1,13 @@
 // Strecke des Bootsrennens unter der Elbbrücke: Ideallinie, Tore, Sandbank, stehende Wellen, Dampferweg. Reine Rechnung ohne Grafik, damit man sie auch in Node prüfen kann.
-const P = [[262, 1069], [330, 1070], [400, 1065], [466, 1054], [524, 1037], [580, 1014], [634, 991], [684, 968], [722, 944], [741, 914], [733, 887], [706, 880], [668, 902], [618, 936], [562, 964], [500, 987], [455, 992], [414, 1009], [388, 999], [364, 985], [344, 993], [324, 1010], [300, 1009], [270, 999], [238, 997], [209, 1009], [195, 1034], [213, 1059]];
+const P = [[262, 1069], [330, 1070], [400, 1065], [466, 1054], [524, 1037], [580, 1014], [634, 991], [684, 968], [722, 944], [741, 914], [733, 887], [706, 880], [668, 902], [618, 936], [562, 963], [510, 983], [478, 981], [451, 976], [430, 985], [410, 999], [389, 999], [366, 991], [346, 1000], [325, 1015], [298, 1013], [268, 1001], [238, 997], [209, 1009], [195, 1034], [213, 1059]];
 /** Tore: s wird aus dem nächsten Punkt der Linie bestimmt; w = lichte Weite */
-const TORE = [[400, 1065, 17], [524, 1037, 17], [634, 991, 17], [741, 913, 18], [618, 936, 16], [500, 987, 15], [413, 1009, 15], [365, 985, 15], [240, 997, 16], [195, 1034, 18]];
+const TORE = [[400, 1065, 17], [524, 1037, 17], [634, 991, 17], [741, 913, 18], [618, 936, 16], [510, 983, 15], [451, 976, 15], [366, 991, 17], [240, 997, 16], [195, 1034, 18]];
 /** Sandbank innen in der Ostkurve: Mitte, Halbachsen, Drehung; flach genug, dass nur Gleitfahrt trägt */
 export const BANK = { x: 693, z: 943, a: 17, b: 9, r: -.72, tiefe: .42 };
 /** stehende Wellen: Mitte, Richtung (Fahrtrichtung), halbe Breite quer, Höhe, Länge */
 export const WELLEN = [
   { x: 556, z: 1025, b: 5.5, l: 3.4, a: .78, k: 'bruecke' }, { x: 569, z: 1019.5, b: 5.5, l: 3.2, a: .55, k: 'bruecke' },
-  { x: 337, z: 985, b: 4.4, l: 3.6, a: 1.1, k: 'buhne' },
+  { x: 427, z: 976.5, b: 3.1, l: 3.5, a: 1.08, k: 'buhne' },
 ];
 /** Fahrt des Dampfers: flussaufwärts zwischen Hin- und Rückweg */
 export const DAMPFER = { p: [[60, 1036], [180, 1042], [300, 1044], [420, 1037], [520, 1016], [600, 986], [660, 962], [720, 925], [800, 862], [880, 790], [980, 700]], v: 5.6, s0: 98, l: 34, b: 6.4 };
@@ -33,7 +33,7 @@ export class Strecke {
     // Ziellinie = letztes Tor der Runde
     const z = this.bei(0); this.tore.push({ i: TORE.length, x: z.x, z: z.z, w: 24, s: this.len, h: z.h, ziel: true, fx: -Math.sin(z.h), fz: -Math.cos(z.h), rx: Math.cos(z.h), rz: -Math.sin(z.h) });
     const w = linie(DAMPFER.p, false, 2); this.dampfer = w;
-    for (const v of WELLEN) { v.a0 = this.suche(v.x, v.z); v.dir = v.k === 'buhne' ? Math.PI / 2 + .04 : this.bei(v.a0).h; v.fx = -Math.sin(v.dir); v.fz = -Math.cos(v.dir); }
+    for (const v of WELLEN) { v.a0 = this.suche(v.x, v.z); v.dir = v.k === 'buhne' ? Math.PI / 2 + .1 : this.bei(v.a0).h; v.fx = -Math.sin(v.dir); v.fz = -Math.cos(v.dir); }
   }
   /** nächster Punkt der Linie, s in m. nah = bisheriges s (dann nur Umgebung, schneller und eindeutig) */
   suche(x, z, nah, weit = 40) { let b = 0, m = 1e12; const i0 = nah == null ? 0 : Math.round((nah - weit) / this.d), i1 = nah == null ? this.n : Math.round((nah + weit) / this.d); for (let i = i0; i < i1; i++) { const k = ((i % this.n) + this.n) % this.n, d = (this.p[k * 2] - x) ** 2 + (this.p[k * 2 + 1] - z) ** 2; if (d < m) { m = d; b = k; } } this.abst = Math.sqrt(m); return b * this.d; }

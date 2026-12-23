@@ -73,7 +73,7 @@ export class Teilchen {
 
 /** Zahlen und Wörter, die am Ort des Geschehens hochspringen. */
 export class Zahlen {
-  constructor(g, n = 14) { this.g = g; this.el = g.html(''); this.l = Array.from({ length: n }, () => { const d = document.createElement('div'); d.style.cssText = 'position:absolute;left:0;top:0;opacity:0;font-weight:800;white-space:nowrap;text-align:center;line-height:1.05;text-shadow:0 2px 0 #0007,0 0 10px #0008;will-change:transform'; this.el.append(d); return { d, t: 0, T: 1, p: new THREE.Vector3() }; }); this.i = 0; }
+  constructor(g, n = 14) { this.g = g; this.el = g.html(''); this.l = Array.from({ length: n }, () => { const d = document.createElement('div'); d.style.cssText = 'position:absolute;left:0;top:0;opacity:0;font-family:var(--schrift-plakat,inherit);font-weight:800;white-space:nowrap;text-align:center;line-height:1.05;text-shadow:0 2px 0 #0007,0 0 10px #0008;will-change:transform'; this.el.append(d); return { d, t: 0, T: 1, p: new THREE.Vector3() }; }); this.i = 0; }
   /** pos in Weltkoordinaten */
   zeig(pos, text, { farbe = '#fff', px = 30, dauer = 1.1, hub = 60, unter } = {}) { const z = this.l[this.i]; this.i = (this.i + 1) % this.l.length; z.p.copy(pos); z.t = z.T = dauer; z.hub = hub; z.d.style.color = farbe; z.d.style.fontSize = px + 'px'; z.d.textContent = text; if (unter) { const u = document.createElement('div'); u.style.cssText = `font-size:${Math.max(13, px * .45)}px;font-weight:600;opacity:.95`; u.textContent = unter; z.d.append(u); } }
   update(real, cam) {

@@ -12,7 +12,7 @@ import { Stube, FARBEN, TASTEN, PAD, AUGE, BLICK } from '../lib/glocken-stube.js
 import { Platz } from '../lib/glocken-platz.js';
 
 const ORT = { x: -398, z: -21, h: -1.75, hoch: 4.6 }, CODES = { KeyA: 0, KeyS: 1, KeyD: 2, KeyF: 3, KeyJ: 4, KeyK: 5, Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4, Digit6: 5 }, KNOPF = { 14: 0, 12: 1, 13: 1, 15: 2, 2: 3, 3: 4, 1: 5 }, ZIEHER = [0, 4, 5, 6, 7];
-const STUNDEN = [18.4, 20, 21.45], URTEIL = ['Glockenrein!', 'Sauber', 'Na ja'], zahl = (n) => Math.round(n).toLocaleString('de-DE');
+const STUNDEN = [18.4, 20, 21.1], URTEIL = ['Glockenrein!', 'Sauber', 'Na ja'], zahl = (n) => Math.round(n).toLocaleString('de-DE');
 const KUESTER = {
   start: ['Nicht am Seil schaukeln. Hat schon mal einer.', 'Ich steh hier nur wegen der Versicherung.'],
   fehl: ['Das war jetzt modern.', 'Der Ton ist noch in der Post.', 'Unten hat’s keiner gemerkt. Doch. Alle.', 'Knapp daneben ist auch laut.', 'Das Seil war’s. Bestimmt.'],
@@ -23,9 +23,9 @@ const CSS = `
 .gl { font: 600 var(--ui, 16px)/1.2 var(--schrift-text, sans-serif); color: #f3ead6; user-select: none; -webkit-user-select: none; }
 .gl-pop { position: absolute; left: 0; top: 0; font: 800 1.5em/1 var(--schrift-plakat, sans-serif); text-transform: uppercase; letter-spacing: .02em; white-space: nowrap; text-shadow: 0 .08em 0 #14110f, 0 0 .35em #14110f, 0 0 .1em #14110f; opacity: 0; will-change: transform, opacity; }
 .gl-pop small { display: block; font-size: .62em; text-align: center; opacity: .95; margin-top: .1em; }
-.gl-text { position: absolute; left: 50%; bottom: 1.1em; transform: translateX(-50%); padding: .3em 1.1em .36em; font: 600 1.55em/1.15 var(--schrift-buch, serif); background: rgb(12 22 22 / .74); border-radius: .3em; white-space: nowrap; text-align: center; transition: opacity .2s; }
+.gl-text { position: absolute; left: 50%; bottom: .55em; transform: translateX(-50%); padding: .22em 1em .28em; font: 600 1.45em/1.15 var(--schrift-buch, serif); background: rgb(12 22 22 / .74); border-radius: .3em; white-space: nowrap; text-align: center; transition: opacity .2s; }
 .gl-text i { font-style: normal; color: #a49a86; transition: color .12s; } .gl-text i.da { color: #ffe3a0; } .gl-text i.weg { color: #c2543f; } .gl-text i.jetzt { color: #fff; }
-.gl-links { position: absolute; bottom: 21%; width: 8.4em; text-align: center; padding: .55em .5em .6em; background: rgb(12 22 22 / .7); border-radius: .5em; }
+.gl-links { position: absolute; bottom: 21%; width: 7.6em; text-align: center; padding: .55em .5em .6em; background: rgb(12 22 22 / .7); border-radius: .5em; }
 .gl-mal { font: 800 3.3em/.9 var(--schrift-plakat, sans-serif); color: #ffd27a; text-shadow: 0 .05em 0 #14110f; } .gl-mal b { font-size: .5em; color: #ffb02e; margin-left: .12em; vertical-align: .28em; }
 .gl-laune { height: .5em; margin: .45em .35em .3em; border-radius: .3em; background: #0008; overflow: hidden; position: relative; } .gl-laune u { position: absolute; inset: 0; transform-origin: 0 0; background: linear-gradient(90deg, #c8433a, #ffb02e 55%, #8fd14a); } .gl-laune s { position: absolute; top: 0; bottom: 0; width: .12em; background: #0c1616; }
 .gl-links span { font-size: .74em; letter-spacing: .08em; text-transform: uppercase; opacity: .85; font-family: var(--schrift-plakat, sans-serif); font-weight: 700; } .gl-serie { font: 800 2.3em/1 var(--schrift-plakat, sans-serif); }
@@ -46,23 +46,23 @@ export default {
 
   async load(g) {
     const s = g.s = { lieder: lieder(), stand: neuerStand(), li: 0, phase: 'laden', partie: null, gehalten: new Map(), stimm: [], padAlt: [], warteT: 0, bild: 0, tip: { auguste: 0 }, rolle: [] }, { ctx } = g;
-    ctx.player.setVisible?.(false); ctx.audio.music(null);
+    ctx.player.setVisible?.(false); ctx.audio.music('aus');
     const boden = g.y(ORT.x, ORT.z), si = Math.sin(ORT.h), co = Math.cos(ORT.h); s.stelle = (x, z) => [ORT.x + x * co + z * si, ORT.z - x * si + z * co]; s.fuss = boden; s.auge = new THREE.Vector3(ORT.x, boden + 6, ORT.z);
     s.klang = await Klang.hole(g); g.off.push(() => s.klang.ende()); await s.klang.lade();
     s.stube = new Stube(g); s.stube.root.position.set(ORT.x, boden + ORT.hoch, ORT.z); s.stube.root.rotation.y = ORT.h; g.add(s.stube.root); s.stube.seile(s.lieder[0].spuren); s.stube.root.updateMatrixWorld(true);
     s.platz = new Platz(g, s.stelle, ORT.hoch);
-    try { s.kuester = g.person({ outfit: 'opa', seed: 1517, color: '#3d4a52' }); const [kx, kz] = s.stelle(-3.95, -.35); s.kuester.object3d.position.set(kx, boden + ORT.hoch, kz); s.kuester.object3d.rotation.y = ORT.h - .9; s.kuester.play?.('idle'); } catch (e) { console.warn('[glocken] Küster', e); }
+    try { s.kuester = g.person({ outfit: 'opa', seed: 1517, color: '#3d4a52' }); const [kx, kz] = s.stelle(-3.5, -.45); s.kuester.object3d.position.set(kx, boden + ORT.hoch, kz); s.kuester.object3d.rotation.y = ORT.h - .9; s.kuester.play?.('idle'); } catch (e) { console.warn('[glocken] Küster', e); }
     // Kamera: in der Stube, zwischen den Liedern unten auf dem Platz
     s.kam = { art: 'stube', pos: new THREE.Vector3(), look: new THREE.Vector3(), t: 0 }; g.camera((c, dt) => this.kamera(g, c, dt)); g.off.push(() => { ctx.camera.fov = s.fovAlt ?? 60; ctx.camera.updateProjectionMatrix(); }); s.fovAlt = ctx.camera.fov;
     this.ui(g); this.eingabe(g); s.vorschau = new Partie(s.lieder[0], neuerStand());
     // Für Prüfungen in der Konsole: E.minigames.active.s
-    s.zieh = (spur, t) => this.zieh(g, spur, t ?? s.klang.lied()); s.lass = (spur, t) => this.lass(g, spur, t ?? s.klang.lied()); s.zug = (t) => this.zug(g, t ?? s.klang.lied()); s.starteLied = (i) => this.lied(g, i); s.springe = (sek) => { s.klang.t0 -= sek; const B = s.klang.L?.begleitung ?? []; while (B[s.klang.zeiger] && B[s.klang.zeiger].t < s.klang.lied()) s.klang.zeiger++; };
+    s.zieh = (spur, t) => this.zieh(g, spur, t ?? s.klang.lied()); s.lass = (spur, t) => this.lass(g, spur, t ?? s.klang.lied()); s.zug = (t) => this.zug(g, t ?? s.klang.lied()); s.starteLied = (i) => this.lied(g, i); s.stelleUhr = (T) => { const P = s.partie; for (const n of [...P.noten]) if (n.t < T && n.urteil === null) { P.weiter(n.t); P.zieh(n.spur, n.t); } P.weiter(T); P.ereignisse = []; s.klang.hand = T; };
   },
   start(g) { g.hud('points', { de: 'Punkte' }, '0'); this.lied(g, 0); this.sagt(g, 'start', 1); },
 
   // --- Ablauf ---
   lied(g, i) {
-    const s = g.s, L = s.L = s.lieder[i]; s.li = i; s.phase = 'lied'; s.partie = new Partie(L, s.stand); s.zeile = -1; s.tremolo = -1; s.taktAlt = -99; s.klick = -5; s.fertig = false; s.letzt = performance.now(); s.gehalten.clear(); s.kam.art = 'stube'; s.kam.t = 0; s.stube.root.visible = true; s.stube.augusteAus();
+    const s = g.s, L = s.L = s.lieder[i]; s.li = i; s.phase = 'lied'; s.partie = new Partie(L, s.stand); s.zeile = -1; s.tAlt = -9; s.tremolo = -1; s.taktAlt = -99; s.klick = -5; s.fertig = false; s.letzt = performance.now(); s.gehalten.clear(); s.kam.art = 'stube'; s.kam.t = 0; s.stube.root.visible = true; s.stube.augusteAus();
     if (s.stube.n !== L.spuren) s.stube.seile(L.spuren, this.tasten(g)); s.geraet = null; if (g.ctx.sky && i) g.ctx.sky.setHour(STUNDEN[i]);
     const vor = L.s * 4 + (i ? 1.1 : 2.6); s.klang.starte(L, vor); g.hud('lied', { de: 'Lied' }, `${i + 1} von 3`);
     s.el.titel.innerHTML = `<em>${i ? 'Eine Glocke mehr: Taste ' + this.tasten(g)[L.spuren - 1] : 'Lied 1 von 3'}</em><h3>${L.name}</h3><p>${L.von}</p>`; s.el.titel.classList.add('an'); s.titelBis = -L.s * 4 + (i ? .3 : .1); this.anzeige(g, true);
@@ -77,10 +77,10 @@ export default {
   schluss(g) { const s = g.s.stand, n = s.urteil[0] + s.urteil[1] + s.urteil[2]; g.finish(s.punkte, { text: { de: `${Math.round(n / (n + s.fehl || 1) * 100)} % der Töne getroffen, ${s.urteil[0]} davon glockenrein. Längste Serie: ${s.max}. ${s.zuege ? `Auguste kam ${s.zuege}-mal.` : 'Auguste schläft. Schade eigentlich.'}` } }); },
 
   update(g, dt) {
-    const s = g.s, jetzt = performance.now(), { klang, stube, platz } = s; this.geraet(g);
+    const s = g.s, jetzt = performance.now(), { klang, stube, platz } = s; this.geraet(g); if (klang.hand != null) klang.hand += dt;
     if (s.phase === 'umgriff' || s.phase === 'ende') { s.warteT -= dt; platz.frame(dt, Math.max(.35, s.stand.stimmung), g.time * 2, 120, s.auge, g.ctx.sky.night ?? 0); if (s.warteT < 0) { if (s.phase === 'ende') this.schluss(g); else { if (s.kuester) s.kuester.object3d.visible = true; this.lied(g, s.li + 1); } } return; }
-    if (jetzt - s.letzt > 600 && klang.pauseT == null) { klang.halt(); klang.weiter(.6); } s.letzt = jetzt; // Bild hing (Fenster im Hintergrund, Ruckler): Lied ein Stück zurück statt Noten verlieren
-    const t = klang.lied(jetzt), P = s.partie, L = s.L, takt = (t / L.s - L.auftakt) / 4, schlag = t / L.s; klang.plane(); this.gamepad(g, t); P.weiter(t - .0); this.ereignisse(g);
+    if (jetzt - s.letzt > 600 && klang.pauseT == null && klang.hand == null) { klang.halt(s.tAlt); klang.weiter(.6); } s.letzt = jetzt; // Bild hing (Fenster im Hintergrund, Ruckler): Lied ein Stück zurück statt Noten verlieren
+    const t = s.tAlt = klang.lied(jetzt), P = s.partie, L = s.L, takt = (t / L.s - L.auftakt) / 4, schlag = t / L.s; klang.plane(); this.gamepad(g, t); P.weiter(t); this.ereignisse(g);
     // Vorzähler
     const vz = Math.floor(schlag + 4.0001); if (vz > s.klick && vz >= 0 && vz < 4 && t < 0) { s.klick = vz; this.zaehle(g, vz + 1); } else if (s.klick < -1 && t > -L.s * 4 - .2) { s.klick = -1; for (let i = 0; i < 4; i++) klang.schlag('zapfen', klang.t0 - (4 - i) * L.s, i ? .5 : .8); }
     if (t > s.titelBis) s.el.titel.classList.remove('an');
@@ -141,7 +141,7 @@ export default {
   schirm(g, ortLokal) { const c = g.ctx.camera, v = V1.copy(ortLokal); g.s.stube.root.localToWorld(v).project(c); return [(v.x * .5 + .5) * innerWidth, (.5 - v.y * .5) * innerHeight]; },
   pop(g, p, text, farbe, klein, platz) { if (!g.s.stube.root.visible) return; const [x, y] = this.schirm(g, V2.copy(p)); this.popAn(g, x, y - innerHeight * .075, text, farbe, klein, platz, .62); },
   popXY(g, x, y, text, farbe, klein, platz) { this.popAn(g, x * innerWidth, y * innerHeight, text, farbe, klein, platz, 1.35); },
-  popAn(g, x, y, text, farbe, klein, platz, dauer) { const e = g.s.el, el = e.je[platz] ??= e.pops[e.pi++ % e.pops.length], gross = dauer > 1 ? 1.35 : .82; el.innerHTML = text + (klein ? `<small>${klein}</small>` : ''); el.style.color = farbe; el.getAnimations().forEach((a) => a.cancel()); const T = (dy, sc) => `translate(${x}px, ${y + dy}px) translate(-50%, -50%) scale(${sc * gross})`; el.animate([{ transform: T(6, .6), opacity: 0 }, { transform: T(0, 1.14), opacity: 1, offset: .12 }, { transform: T(-4, 1), opacity: 1, offset: .55 }, { transform: T(-26, .94), opacity: 0 }], { duration: dauer * 1000, easing: 'ease-out' }); },
+  popAn(g, x, y, text, farbe, klein, platz, dauer) { const e = g.s.el, el = e.je[platz] ??= e.pops[e.pi++ % e.pops.length], gross = dauer > 1 ? 1.3 : .72; el.innerHTML = text + (klein ? `<small>${klein}</small>` : ''); el.style.color = farbe; el.getAnimations().forEach((a) => a.cancel()); const T = (dy, sc) => `translate(${x}px, ${y + dy}px) translate(-50%, -50%) scale(${sc * gross})`; el.animate([{ transform: T(6, .6), opacity: 0 }, { transform: T(0, 1.14), opacity: 1, offset: .12 }, { transform: T(-4, 1), opacity: 1, offset: .55 }, { transform: T(-26, .94), opacity: 0 }], { duration: dauer * 1000, easing: 'ease-out' }); },
   stoss(el) { el.classList.remove('gl-stoss'); void el.offsetWidth; el.classList.add('gl-stoss'); },
   zaehle(g, n) { const el = g.s.el.zahl; el.textContent = n; el.getAnimations().forEach((a) => a.cancel()); el.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(1.5)' }, { opacity: .95, transform: 'translate(-50%,-50%) scale(1)', offset: .25 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(.9)' }], { duration: g.s.L.s * 950, easing: 'ease-out' }); },
   silbe(g, si, art) { si.stand = art; const s = g.s; if (si.el && si.zeile === s.zeile) { si.el.className = art; if (art === 'weg') si.el.textContent = '…'; } },

@@ -10,7 +10,7 @@ const RANK = [4, 4, 3, 2, 0, 0, 0];
 export class Net {
   /** @param world  world-System (roads, height, rail) */
   constructor(world) {
-    this.w = world; this.r = world.roads; const E = this.E = this.r.edges, n = E.length; this.lanes = new Map(); this.turns = new Map(); this.ctl = new Map(); this.trims = new Map(); this.conf = new Map();
+    this.w = world; /** sichtbare Fahrbahnhöhe; der Verkehr setzt hier den Straßenaufbau dazu */ this.hoehe = (x, z) => world.height(x, z); this.r = world.roads; const E = this.E = this.r.edges, n = E.length; this.lanes = new Map(); this.turns = new Map(); this.ctl = new Map(); this.trims = new Map(); this.conf = new Map();
     this.ok = new Uint8Array(n * 2); this.ring = new Uint8Array(n); this.crossings = []; this.gates = new Map();
     this._rings(); this._connect(); this._rails();
   }
@@ -89,7 +89,7 @@ export class Net {
   _smooth(L, it) { const { x, z, n } = L; for (let k = 0; k < it; k++) { let px = x[0], pz = z[0]; for (let i = 1; i < n - 1; i++) { const cx = x[i], cz = z[i]; x[i] = cx * .5 + (px + x[i + 1]) * .25; z[i] = cz * .5 + (pz + z[i + 1]) * .25; px = cx; pz = cz; } } }
   /** Höhen, Länge, Kurvengeschwindigkeit */
   _finish(L, vmax) {
-    const { x, y, z, v, n } = L; let len = 0; for (let i = 1; i < n; i++) len += Math.hypot(x[i] - x[i - 1], z[i] - z[i - 1]); L.len = len; L.ds = len / (n - 1); for (let i = 0; i < n; i++) if (y[i] !== y[i]) y[i] = this.w.height(x[i], z[i]);
+    const { x, y, z, v, n } = L; let len = 0; for (let i = 1; i < n; i++) len += Math.hypot(x[i] - x[i - 1], z[i] - z[i - 1]); L.len = len; L.ds = len / (n - 1); for (let i = 0; i < n; i++) if (y[i] !== y[i]) y[i] = this.hoehe(x[i], z[i]);
     for (let k = 0; k < 2; k++) { let p = y[0]; for (let i = 1; i < n - 1; i++) { const c = y[i]; y[i] = c * .5 + (p + y[i + 1]) * .25; p = c; } }
     const q = Math.max(1, Math.round(2.6 / L.ds)), hd = (i) => { const j = clamp(i, 0, n - 2); return Math.atan2(x[j] - x[j + 1], z[j] - z[j + 1]); }; // Krümmung über ~5 m gemittelt, damit kein Knick durchrutscht
     for (let i = 0; i < n; i++) { const a = Math.max(0, i - q), b = Math.min(n - 1, i + q), c = b - a > 1 ? Math.abs(wrap(hd(b - 1) - hd(a))) / ((b - a) * L.ds) : 0; v[i] = Math.min(vmax, Math.max(2.2, Math.sqrt(ALAT / Math.max(c, 1e-4)))); }

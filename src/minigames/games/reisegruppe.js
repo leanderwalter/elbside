@@ -76,7 +76,7 @@ export default {
   },
 
   reset(g) {
-    const s = g.s, G = s.guide; Object.assign(s, { t: 0, D: 0, k: 0, tr: new Float32Array(CAP * 3), leute: [], kette: [], ziele: [], fotos: 0, serie: 0, letztes: -99, puste: 1, leer: false, pfiff: 1, schutz: 0, wr: 0, radler: [], radT: 9, band: null, schnitte: 0, verloren: 0, langsam: 0, ende: null, frei: Array.from({ length: MAX }, (_, i) => MAX - 1 - i), zoom: 0, hopp: 0, max: 0, dran: 1, cam: null, hup: false });
+    const s = g.s, G = s.guide; Object.assign(s, { t: 0, D: 0, k: 0, tr: new Float32Array(CAP * 3), leute: [], kette: [], ziele: [], fotos: 0, serie: 0, letztes: -99, puste: 1, leer: false, pfiff: 1, schutz: 0, wr: 0, radler: [], radT: 9, band: null, schnitte: 0, art: { rad: 0, selbst: 0, band: 0 }, verloren: 0, langsam: 0, ende: null, frei: Array.from({ length: MAX }, (_, i) => MAX - 1 - i), zoom: 0, hopp: 0, max: 0, dran: 1, cam: null, hup: false });
     for (let i = 0; i < MAX; i++) s.schar.hide(i); for (let i = 0; i < 14; i++) s.trupp.hide(i);
     const n = 200; for (let k = 0; k <= n; k++) { const d = (n - k) * SCHRITT; this.spur(s, k, START.x + Math.sin(START.h) * Math.min(d, 6), G.y, START.z + Math.cos(START.h) * Math.min(d, 6) + (d > 6 ? d - 6 : 0) * .6); } s.k = n; s.D = n * SCHRITT;
     const gr = GRUPPEN[0]; for (let i = 0; i < 6; i++) { const l = this.neu(g, gr, G.x, G.z); if (!l) break; l.st = 'in'; s.kette.push(l); l.lag = VORNE + (i >> 1) * ABSTAND; l.sd = i & 1 ? 1 : -1; } g.points = s.kette.length;
@@ -95,7 +95,7 @@ export default {
   /** neue Wartegruppe an einem Motiv; Laufweg vom Führer zwischen a und b Metern */
   ziel(g, slot, a, b) {
     const s = g.s, G = s.guide, frei = s.orte.filter((o) => !s.ziele.some((z) => z?.o === o) && o !== s.letzterOrt).map((o) => ({ o, d: s.R.dist(o.f, G.x, G.z) })).filter((q) => q.d < 500); if (!frei.length) return;
-    let q = frei.filter((q) => q.d >= a && q.d <= b); if (!q.length) q = frei.sort((u, v) => Math.abs(u.d - (a + b) / 2) - Math.abs(v.d - (a + b) / 2)).slice(0, 2); const { o, d } = pick(g, q), gr = GRUPPEN[1 + s.dran++ % (GRUPPEN.length - 1)], n = Math.min(clamp(Math.round(4 + d / 17 + s.fotos * .3), 5, 20), Math.max(1, s.frei.length - 8)), leute = [];
+    let q = frei.filter((q) => q.d >= a && q.d <= b); if (!q.length) q = frei.sort((u, v) => Math.abs(u.d - (a + b) / 2) - Math.abs(v.d - (a + b) / 2)).slice(0, 2); const { o, d } = pick(g, q), gr = GRUPPEN[1 + s.dran++ % (GRUPPEN.length - 1)], n = Math.min(clamp(Math.round(4 + d / 24 + s.fotos * .25), 5, 16), Math.max(1, s.frei.length - 8)), leute = [];
     for (let i = 0; i < n; i++) { const r = .75 * Math.sqrt(i + .4), w = i * 2.4, c = g.world.collideCircle(o.x + Math.cos(w) * r, o.z + Math.sin(w) * r, .4, o.y); const l = this.neu(g, gr, c.x, c.z); if (l) { leute.push(l); l.ziel = o; } }
     const m = decal(ZIELFARBE[slot], .95), y = (x, z) => g.world.height(x, z), ring = new THREE.Mesh(bodenring(y, o.x, o.z, 6.6, 7.1, 60, .14), decal(ZIELFARBE[slot], .5)), voll = new THREE.Mesh(bodenring(y, o.x, o.z, 5.2, 7.1, 60, .16), m); voll.geometry.setDrawRange(0, 0); ring.renderOrder = voll.renderOrder = 4; g.add(ring); g.add(voll);
     s.ziele[slot] = { o, gr, n: leute.length, leute, ring, voll, p: 0, slot, neu: 1 }; g.marker('z' + slot, { x: o.x, y: o.y + 3, z: o.z, label: { de: o.name }, color: ZIELFARBE[slot] });
@@ -136,7 +136,7 @@ export default {
     for (let i = s.leute.length - 1; i >= 0; i--) {
       const l = s.leute[i]; if (l.st === 'in' || l.st === 'join') continue; l.cool -= dt; l.v = 0;
       if (l.st === 'wait') { l.h = zu(l.h, Math.atan2(-(G.x - l.x), -(G.z - l.z)), 4 * dt); continue; }
-      l.T -= dt; const d2 = (l.x - G.x) ** 2 + (l.z - G.z) ** 2, ruf = s.wr && d2 < s.wr * s.wr && d2 < 484;
+      l.T -= dt; const d2 = (l.x - G.x) ** 2 + (l.z - G.z) ** 2, ruf = s.wr && d2 < s.wr * s.wr && d2 < 256;
       if (l.st !== 'heim' && l.cool <= 0 && (d2 < 11 || ruf)) { l.st = 'join'; l.wo = null; s.kette.push(l); r++; l.hop = .3; continue; }
       let tx = l.tx, tz = l.tz, v = 1.3;
       if (l.st === 'lost') { if (hyp(tx - l.x, tz - l.z) < .5 || l.T > 90) { const w = g.rnd() * 6.28, q = 1 + g.rnd() * 2; l.tx = l.x + Math.cos(w) * q; l.tz = l.z + Math.sin(w) * q; } if (l.T < 0) { l.st = 'heim'; l.T = 5; s.verloren++; const e = s.eis.reduce((a, b) => hyp(a.x - l.x, a.z - l.z) < hyp(b.x - l.x, b.z - l.z) ? a : b); l.tx = e.x; l.tz = e.z; } }
@@ -153,7 +153,7 @@ export default {
     for (const z of s.ziele) { if (!z) continue; const d = hyp(G.x - z.o.x, G.z - z.o.z), drin = d < 7; z.neu = Math.max(0, z.neu - dt); if (drin && !z.drin) { g.sound('hover', { vol: .8 }); for (const l of z.leute) l.hop = .25 + g.rnd() * .2; } z.drin = drin; z.p = clamp(z.p + (drin ? dt / 1.15 : -dt * .5), 0, 1); z.voll.geometry.setDrawRange(0, Math.round(z.p * 60) * 6); z.ring.material.opacity = .4 + .25 * Math.sin(s.t * 5); if (z.p >= 1) this.foto(g, z); }
   },
   foto(g, z) {
-    const s = g.s, G = s.guide, extra = s.t - s.letztes < 16 ? Math.min(6, ++s.serie) : (s.serie = 0); s.letztes = s.t; s.fotos++; z.leute.sort((a, b) => hyp(a.x - G.x, a.z - G.z) - hyp(b.x - G.x, b.z - G.z));
+    const s = g.s, G = s.guide, extra = s.t - s.letztes < 13 ? Math.min(4, ++s.serie) : (s.serie = 0); s.letztes = s.t; s.fotos++; z.leute.sort((a, b) => hyp(a.x - G.x, a.z - G.z) - hyp(b.x - G.x, b.z - G.z));
     g.sound('rg-klick', { vol: 1 }); g.sound('cheer', { vol: .55 }); s.el.blitz.classList.remove('an'); void s.el.blitz.offsetWidth; s.el.blitz.classList.add('an'); polaroid(g, s, z.o); s.schar.group.visible = true;
     for (const l of z.leute) { l.st = 'join'; l.hop = .35; s.kette.push(l); } for (let i = 0; i < extra; i++) { const l = this.neu(g, GRUPPEN[g.rnd() * GRUPPEN.length | 0], z.o.x + (g.rnd() - .5) * 8, z.o.z + (g.rnd() - .5) * 8); if (l) { l.st = 'join'; s.kette.push(l); } }
     this.pop(g, '+' + z.n, G.x, G.y + 4, G.z, 'gross', ZIELFARBE[z.slot]); this.pop(g, z.gr.n, G.x, G.y + 2.2, G.z, 'ruf'); if (extra) this.pop(g, `Serie ×${s.serie}: +${extra} Mitläufer`, G.x, G.y + 6.5, G.z, 'plus'); g.hud('fotos', { de: 'Fotos' }, s.fotos); g.ctx.cam.shake?.(.12); this.zeitlupe(g, .5, .18);
@@ -163,8 +163,8 @@ export default {
 
   /** Gruppe ab Reihe trennen */
   schnitt(g, i, art) {
-    const s = g.s, ab = s.kette.splice(i); if (!ab.length) return; s.schnitte++; let platz = s.leute.filter((l) => l.st === 'band').length; const m = ab[0];
-    for (const l of ab) { l.st = art === 'band' ? 'band' : 'lost'; l.platz = platz++; l.T = (art === 'band' ? 15 : 14) + g.rnd() * 3; l.cool = art === 'selbst' ? 1.3 : .7; l.hop = .2 + g.rnd() * .3; const w = g.rnd() * 6.28, q = art === 'rad' && l === m ? 2 : .6 + g.rnd() * 1.6; l.tx = l.x + Math.cos(w) * q; l.tz = l.z + Math.sin(w) * q; }
+    const s = g.s, ab = s.kette.splice(i); if (!ab.length) return; s.schnitte++; s.art[art]++; let platz = s.leute.filter((l) => l.st === 'band').length; const m = ab[0];
+    for (const l of ab) { l.st = art === 'band' ? 'band' : 'lost'; l.platz = platz++; l.T = (art === 'band' ? 13 : 9) + g.rnd() * 4; l.cool = art === 'selbst' ? 1.3 : .7; l.hop = .2 + g.rnd() * .3; const w = g.rnd() * 6.28, q = art === 'rad' && l === m ? 2 : .6 + g.rnd() * 1.6; l.tx = l.x + Math.cos(w) * q; l.tz = l.z + Math.sin(w) * q; }
     this.pop(g, '−' + ab.length, m.x, m.y + 3, m.z, 'minus'); g.toast({ de: pick(g, WITZ[art]) }); g.ctx.cam.shake?.(.35); g.sound(art === 'band' ? 'rg-tusch' : 'crash', { vol: .55 }); g.sound(art === 'band' ? 'laugh' : 'crowd', { vol: .5 }); this.zeitlupe(g, .3, .3); if (s.kette.length !== g.points) { g.points = s.kette.length; g.hud('points', this.score.label, g.points); }
   },
 

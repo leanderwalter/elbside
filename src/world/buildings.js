@@ -82,8 +82,8 @@ export default {
   _light(dt) {
     const { sky, scene } = this.ctx, h = sky.hour ?? 14, n = sky.night ?? 0, step = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }; U.uNight.value = n;
     const eve = h > 12 ? 1 - step(21.3, 24.2, h) : step(5, 6.6, h) * .75 + (1 - step(0, 1.5, h)) * .04; U.uLit.value = .05 + .5 * eve; U.uShop.value = h > 12 ? 1 - step(21.8, 22.6, h) * .85 : .15 + .85 * step(6, 7.5, h);
-    const f = scene.fog?.color; if (f) { U.uHor.value.copy(f); const l = Math.max(f.r, f.g, f.b, .02); U.uZen.value.setRGB(f.r * .48, f.g * .62, Math.min(f.b * .92, l)); } U.uAmb.value = 1;
-    const w = sky.weather, k = Math.min(1, dt * .4); this.wet += ((w === 'rain' || w === 'storm' ? 1 : 0) - this.wet) * k; this.snow += ((w === 'snow' ? 1 : 0) - this.snow) * k * .5; U.uWet.value = sky.wet ?? this.wet; U.uSnow.value = sky.snow ?? this.snow;
+    const f = scene.fog?.color, su = sky.uniforms; if (su?.skyColor) { U.uHor.value.copy(su.horizonColor.value); U.uZen.value.copy(su.skyColor.value); } else if (f) { U.uHor.value.copy(f); const l = Math.max(f.r, f.g, f.b, .02); U.uZen.value.setRGB(f.r * .48, f.g * .62, Math.min(f.b * .92, l)); } U.uAmb.value = 1;
+    const w = sky.weather, k = Math.min(1, dt * .4); this.wet += ((w === 'rain' || w === 'storm' ? 1 : 0) - this.wet) * k; this.snow += ((w === 'snow' ? 1 : 0) - this.snow) * k * .5; U.uWet.value = this.wet; U.uSnow.value = this.snow; // nur ohne gfx/welt.js wirksam
     for (const t of this.tiles.values()) if (t.sign) t.sign.material.emissiveIntensity = n * .55 * U.uShop.value;
   },
 };

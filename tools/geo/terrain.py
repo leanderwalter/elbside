@@ -106,6 +106,36 @@ def lokal():
     return np.load(LOKAL, mmap_mode="r")
 
 
+def wege_eben(h, L):
+    """Schmale Einschnitte und Daemme (Unterfuehrungen, Rampen, Deichkronen) gehen im 4-m-Raster halb verloren:
+    Knoten dicht an einer Wegachse bekommen dort die DGM-Hoehe der Achse, wenn sie mehr als 0,35 m abweichen."""
+    from scipy.spatial import cKDTree
+    from shapely.geometry import LineString
+    from water import auszug, weg_breite
+    P, R = [], []
+    for w in auszug()["wege"]:
+        if w["br"] or w["tu"] or w["fl"] or len(w["p"]) < 2 or w["h"] in ("steps", "proposed", "construction", "corridor") or w["r"] in ("abandoned", "razed", "proposed", "platform"):
+            continue
+        l = LineString(w["p"]); n = max(1, int(l.length // 2))
+        P.append(np.array([l.interpolate(k / n, normalized=True).coords[0] for k in range(n + 1)]))
+        R.append(np.full(n + 1, np.clip(weg_breite(w) / 2, 2.9, 5.0), np.float32))
+    P, R = np.concatenate(P), np.concatenate(R)
+    d = (P[:, 0] > X0) & (P[:, 0] < X1) & (P[:, 1] > Z0) & (P[:, 1] < Z1); P, R = P[d], R[d]
+    i, j = np.floor(P[:, 0] - X0 + M).astype(int), np.floor(P[:, 1] - Z0 + M).astype(int)
+    v = np.mean([L[j + a, i + b] for a in (-1, 0, 1) for b in (-1, 0, 1)], axis=0) / 100 - Y0
+    # nur Knoten im Umfeld der Achsen anfassen
+    nah = np.zeros(h.shape, bool); gi, gj = np.round((P[:, 0] - X0) / 4).astype(int), np.round((P[:, 1] - Z0) / 4).astype(int)
+    for a in (-1, 0, 1):
+        for b in (-1, 0, 1):
+            nah[np.clip(gj + a, 0, NZ - 1), np.clip(gi + b, 0, NX - 1)] = True
+    J, I = np.nonzero(nah)
+    ab, k = cKDTree(P).query(np.stack([X0 + 4.0 * I, Z0 + 4.0 * J], 1), distance_upper_bound=5.0)
+    ok = np.isfinite(ab); J, I, ab, k = J[ok], I[ok], ab[ok], k[ok]
+    ok = (ab <= R[k]) & (np.abs(h[J, I] - v[k]) > 0.35)
+    h[J[ok], I[ok]] = v[k][ok]
+    return int(ok.sum())
+
+
 def daemme(h, knoten):
     """Unter Bruecken: hat das DGM dort noch einen Damm, wird laengs des unterfuehrten Weges von Ausfahrt zu Ausfahrt interpoliert."""
     from shapely import STRtree
@@ -225,6 +255,7 @@ def main():
         h[j:j + n] = (b[:, M - 1:M - 1 + 4 * NX:4] + b[:, M:M + 4 * NX:4]) / 200 - Y0
     from scipy.ndimage import map_coordinates
     knoten = lambda g, x, z: map_coordinates(g, [(z - Z0) / 4, (x - X0) / 4], order=1, mode="nearest")
+    print("Knoten auf Wegachsen gesetzt:", wege_eben(h, L))
     print("Daemme unter Bruecken entfernt:", daemme(h, knoten))
     h += np.load(HIER / "elbe_delta.npy")
     nass, elbe_y = betten(h)

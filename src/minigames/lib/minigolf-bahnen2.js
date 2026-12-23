@@ -1,8 +1,8 @@
 // Die Bahnen 6 bis 9, gleiche Spielregeln wie in minigolf-bahnen.js.
 import { DT, R, glatt, smooth } from './minigolf-physik.js';
-import { farbe, kreis } from './minigolf-bau.js';
-import { BLAU, DACH, DUNKELHOLZ, GOLD, HOLZ, KUPFER, ROT, SAND, SCHIEFER, STEIN, WEISS, ZIEGEL, klotz, matte, mix, phase, riegel, spitzbogen, zinne } from './minigolf-bahnen.js';
-const { sin, cos, PI, max, min, abs, hypot, exp } = Math, TAU = PI * 2;
+import { kreis } from './minigolf-bau.js';
+import { BLAU, DACH, DUNKELHOLZ, GOLD, HOLZ, ROT, SAND, SCHIEFER, STEIN, WEISS, ZIEGEL, klotz, matte, mix, phase, riegel, spitzbogen, zinne } from './minigolf-bahnen.js';
+const { sin, cos, PI, max, min, abs, hypot } = Math, TAU = PI * 2;
 /** Glasrohr mit farbigen Ringen */
 function glasrohr(k, P, r, f, o = {}) { if (k.kopflos) return; k.schlauch(P, r, '#dfeef2', { s: 'glas', seg: 12, roh: true }); const Q = glatt(P, o.ab ?? .42), n = Q.length; for (let i = 0; i < n; i++) { const a = Q[max(0, i - 1)], b = Q[min(n - 1, i + 1)], l = hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1, d = [(b[0] - a[0]) / l * .035, (b[1] - a[1]) / l * .035, (b[2] - a[2]) / l * .035], q = Q[i]; k.stab([q[0] - d[0], q[1] - d[1], q[2] - d[2]], [q[0] + d[0], q[1] + d[1], q[2] + d[2]], r + .014, f, { seg: 14, s: 'glanz' }); } }
 
@@ -117,4 +117,3 @@ export function stadtkirche(k, B) {
   k.hoch.push({ x: -.87, z: Z, r: .55, h: 3 }, { x: .87, z: Z, r: .55, h: 3 });
   return { name: 'Stadtkirche', par: 3, tipp: 'Unter der Glocke durch oder zur vollen Stunde in den Turm.', blick: [0, 1, -5.8], ton: 'kirche' };
 }
-export const _farben = { KUPFER, exp, farbe };

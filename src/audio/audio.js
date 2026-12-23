@@ -19,11 +19,11 @@ const num = (v, d) => Number.isFinite(v) ? v : d;
 
 /** Griff auf einen Klang. Schleifen außer Hörweite schlafen und wachen von selbst wieder auf. */
 class Griff {
-  constructor(A, name, d, o) { this.A = A; this.name = name; this.d = d; this.o = o; this.vol = num(o.vol, 1); this.rate = num(o.rate, 1); this.loop = !!o.loop; this.pos = o.pos ? { x: o.pos.x, y: o.pos.y ?? 0, z: o.pos.z } : null; this.follow = o.follow?.position ?? o.follow ?? null; if (this.follow) { this.pos = { x: 0, y: 0, z: 0 }; this.#folge(); } this.ref = o.ref ?? d.ref ?? 6; this.max = o.max ?? d.max ?? 90; this.tot = false; this.n = null; this.dist = 0; }
+  constructor(A, name, d, o) { this.A = A; this.name = name; this.d = d; this.o = o; this.vol = num(o.vol, 1); this.rate = num(o.rate, 1); this.loop = !!o.loop; this.pos = o.pos && Number.isFinite(o.pos.x + o.pos.z + (o.pos.y ?? 0)) ? { x: o.pos.x, y: o.pos.y ?? 0, z: o.pos.z } : null; this.follow = o.follow?.position ?? o.follow ?? null; if (this.follow) { this.pos = { x: 0, y: 0, z: 0 }; this.#folge(); } this.ref = o.ref ?? d.ref ?? 6; this.max = o.max ?? d.max ?? 90; this.tot = false; this.n = null; this.dist = 0; }
   #folge() { const f = this.follow; this.pos.x = f.x; this.pos.y = f.y; this.pos.z = f.z; }
   get playing() { return !this.tot && !!this.n; }
   /** Pegel am Ohr aus Abstand */
-  hör() { if (this.follow) this.#folge(); if (!this.pos) { this.dist = 0; return this.vol; } const { L } = this.A, d = this.dist = Math.hypot(this.pos.x - L.x, this.pos.y - L.y, this.pos.z - L.z), x = d / this.max; return x >= 1 ? 0 : this.vol * this.ref / (this.ref + Math.max(0, d - this.ref)) * (1 - x * x); }
+  hör() { if (this.follow) this.#folge(); if (!this.pos) { this.dist = 0; return this.vol; } const { L } = this.A, d = this.dist = Math.hypot(this.pos.x - L.x, this.pos.y - L.y, this.pos.z - L.z), x = d / this.max; return !(x < 1) ? 0 : this.vol * this.ref / (this.ref + Math.max(0, d - this.ref)) * (1 - x * x); }
   stop(s = .06) { if (this.tot) return; this.tot = true; this.A.griffe.delete(this); this.#aus(Math.max(.012, s)); }
   setVolume(v) { this.vol = Math.max(0, num(v, 0)); if (this.n) ease(this.n.g.gain, this.hör(), this.A.ac, .03); return this; }
   setRate(r) { this.rate = Math.max(.05, num(r, 1)); this.n?.s?.playbackRate?.setTargetAtTime(this.rate * this.n.r0, this.A.ac.currentTime, .03); this.n?.c?.setRate?.(r); return this; }
@@ -129,7 +129,7 @@ export default {
   },
   frame(real) {
     if (!this.live) return; const c = this.ctx, { ac, g, L } = this, C = c.camera; this.now = ac.currentTime; if (ac.state !== 'running') return;
-    const m = C.matrixWorld.elements, p = c.player?.pos, dx = p ? p.x - C.position.x : 0, dy = p ? p.y + 1.5 - C.position.y : 0, dz = p ? p.z - C.position.z : 0, k = p && dx * dx + dy * dy + dz * dz < 400 ? .55 : 0; L.x = C.position.x + dx * k; L.y = C.position.y + dy * k; L.z = C.position.z + dz * k; let r = Math.hypot(m[0], m[2]) || 1; L.rx = m[0] / r; L.rz = m[2] / r; r = Math.hypot(m[8], m[10]) || 1; L.fx = -m[8] / r; L.fz = -m[10] / r;
+    const m = C.matrixWorld.elements, p = Number.isFinite(c.player?.pos?.x + c.player?.pos?.y + c.player?.pos?.z) ? c.player.pos : null, L0 = Number.isFinite(C.position.x + C.position.y + C.position.z + m[0] + m[8]); if (L0) { const dx = p ? p.x - C.position.x : 0, dy = p ? p.y + 1.5 - C.position.y : 0, dz = p ? p.z - C.position.z : 0, k = p && dx * dx + dy * dy + dz * dz < 400 ? .55 : 0; L.x = C.position.x + dx * k; L.y = C.position.y + dy * k; L.z = C.position.z + dz * k; let r = Math.hypot(m[0], m[2]) || 1; L.rx = m[0] / r; L.rz = m[2] / r; r = Math.hypot(m[8], m[10]) || 1; L.fx = -m[8] / r; L.fz = -m[10] / r; }
     const zu = c.paused; if (zu !== this.weltzu || c.playing !== this.spielt) { this.weltzu = zu; this.spielt = c.playing; ease(g.world.gain, zu ? 0 : c.playing ? 1 : .3, ac, .06); ease(g.amb.gain, zu ? .12 : c.playing ? 1 : .55, ac, .2); }
     ease(g.duck.gain, (this.now < this.duckBis ? this.duckTief ?? .4 : 1) * (zu ? .55 : 1), ac, this.now < this.duckBis ? .12 : .5); this.motoren.tick(real, L, zu);
     this.t10 += real; if (this.t10 > .1) { this.t10 = 0; for (const q of this.griffe) q.pflege(); this._regie(.1); } this.umwelt.tick(real); this.funk.tick(real);

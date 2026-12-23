@@ -23,20 +23,22 @@ export const ZEICHEN = {
   frage: svg('<circle cx="20" cy="20" r="15" fill="none" stroke="#b59d74" stroke-width="2.500" stroke-dasharray="5 5"/><path d="M15 16c0-7 10-7 10-.5 0 4-5 4-5 8.500" stroke="#7a6240" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="20" cy="29" r="2" fill="#7a6240"/>'),
 };
 const CSS = `
+.els-karte,.els-ort,.els-ziel{display:none!important}
 .bk{position:absolute;inset:0;pointer-events:none;overflow:hidden;font-family:"Avenir Next","Helvetica Neue",Arial,sans-serif;color:#2b2118;--k:1px;user-select:none;-webkit-user-select:none}
 .bk>*{position:absolute;left:0;top:0;will-change:transform}
 .bk-b{width:0;height:0;transition:opacity .16s}
 .bk-b.aus{opacity:0}
-.bk-i{position:absolute;left:0;bottom:0;transform:translateX(-50%);transform-origin:50% 100%;background:#fffaf0;border-radius:calc(var(--k)*15);padding:calc(var(--k)*7) calc(var(--k)*9) calc(var(--k)*8);box-shadow:0 calc(var(--k)*3) calc(var(--k)*12) #0005;width:max-content;max-width:calc(var(--k)*216);text-align:center;outline:calc(var(--k)*3) solid transparent;transition:outline-color .1s,scale .12s}
+.bk-i{position:absolute;left:0;bottom:0;transform:translateX(-50%);transform-origin:50% 100%;background:#fffaf0;border-radius:calc(var(--k)*15);padding:calc(var(--k)*7) calc(var(--k)*9) calc(var(--k)*8);box-shadow:0 calc(var(--k)*3) calc(var(--k)*12) #0005;width:max-content;max-width:calc(var(--k)*222);text-align:center;outline:calc(var(--k)*3) solid transparent;transition:outline-color .1s,scale .12s}
 .bk-i:after{content:"";position:absolute;left:50%;bottom:calc(var(--k)*-9);margin-left:calc(var(--k)*-9);border:calc(var(--k)*9) solid transparent;border-bottom:0;border-top-color:#fffaf0}
 .bk-b.neu .bk-i{animation:bk-auf .28s cubic-bezier(.2,1.7,.4,1)}
 .bk-b.wahl .bk-i{outline-color:#ffce4a;scale:1.05}
 .bk-b.passt .bk-i{background:#fff0b8}.bk-b.passt .bk-i:after{border-top-color:#fff0b8}
 .bk-b.eilig .bk-i{animation:bk-zitter .32s infinite}
 .bk-b.nein .bk-i{animation:bk-nein .4s}
+.bk.tasten .bk-b:not(.gut) .bk-i:before{content:attr(data-n);position:absolute;left:calc(var(--k)*-7);top:calc(var(--k)*-8);width:calc(var(--k)*20);height:calc(var(--k)*20);border-radius:50%;background:#2f5d4c;color:#fff6df;font-size:calc(var(--k)*13);font-weight:800;line-height:calc(var(--k)*20)}
 .bk-z{display:flex;align-items:center;justify-content:center;gap:calc(var(--k)*1)}
 .bk-z+.bk-z{margin-top:calc(var(--k)*3);padding-top:calc(var(--k)*3);border-top:1px dashed #d9c7a3}
-.bk-z svg{width:calc(var(--k)*37);height:calc(var(--k)*37);display:block;transition:opacity .2s,scale .2s}
+.bk-z svg{width:calc(var(--k)*42);height:calc(var(--k)*42);display:block;transition:opacity .2s,scale .2s}
 .bk-z u{text-decoration:none;font-size:calc(var(--k)*15);color:#b59d74;font-weight:800;margin:0 calc(var(--k)*-1)}
 .bk-z s{text-decoration:none;width:1px;height:calc(var(--k)*28);background:#d9c7a3;margin:0 calc(var(--k)*5)}
 .bk-z span{position:relative;border-radius:calc(var(--k)*9)}
@@ -47,8 +49,10 @@ const CSS = `
 .bk-t:empty{display:none}
 .bk-g{height:calc(var(--k)*6);border-radius:9px;background:#e4d6b8;margin-top:calc(var(--k)*6);overflow:hidden;min-width:calc(var(--k)*74)}
 .bk-g i{display:block;height:100%;width:100%;border-radius:9px;transform-origin:0 50%;background:#4c9b52}
-.bk-k .bk-i{background:#2f5d4c;color:#fff6df;max-width:calc(var(--k)*230);padding:calc(var(--k)*8) calc(var(--k)*12);font-size:calc(var(--k)*15);line-height:1.25;font-weight:600}.bk-k .bk-i:after{border-top-color:#2f5d4c;margin-left:0;left:70%}
-.bk-k b{display:block;font-size:calc(var(--k)*11);letter-spacing:.09em;text-transform:uppercase;color:#ffd76a}
+.bk-k{top:auto!important;bottom:calc(var(--k)*12);left:50%!important;transform:translateX(-50%);background:#2f5d4cf2;color:#fff6df;padding:calc(var(--k)*6) calc(var(--k)*18);border-radius:99px;font-size:calc(var(--k)*17);font-weight:600;white-space:nowrap;box-shadow:0 calc(var(--k)*3) calc(var(--k)*12) #0006;transition:opacity .2s}
+.bk-k.aus{opacity:0}.bk-k.neu{animation:bk-hop .3s cubic-bezier(.2,1.7,.4,1)}
+.bk-k b{font-size:calc(var(--k)*12);letter-spacing:.09em;text-transform:uppercase;color:#ffd76a;margin-right:calc(var(--k)*9)}
+.bk-pf{transition:opacity .15s}.bk-pf.aus{opacity:0}.bk-pf svg{position:absolute;width:calc(var(--k)*38);height:calc(var(--k)*38);left:calc(var(--k)*-19);bottom:0;animation:bk-pfeil .45s infinite alternate ease-in;filter:drop-shadow(0 calc(var(--k)*2) calc(var(--k)*3) #0008)}
 .bk-p{font-weight:900;white-space:nowrap;text-shadow:0 calc(var(--k)*2) 0 #0008,0 0 calc(var(--k)*8) #000a;color:#fff}
 .bk-p span{display:block;transform:translate(-50%,-50%);animation:bk-hoch 1.15s cubic-bezier(.15,.8,.3,1) forwards}
 .bk-tat{width:0;height:0}.bk-tat div{position:absolute;transform:translateX(-50%);background:#1a1714e0;color:#fff6df;font-weight:700;font-size:calc(var(--k)*13.5);padding:calc(var(--k)*3) calc(var(--k)*9);border-radius:99px;white-space:nowrap}
@@ -58,6 +62,8 @@ const CSS = `
 .bk-r{width:100%;height:100%;box-shadow:inset 0 0 calc(var(--k)*130) #d8301c;opacity:0}
 .bk-r.an{animation:bk-rot 1s infinite}
 .bk-m{width:100%;top:44%!important;text-align:center;font-weight:900;font-size:calc(var(--k)*46);color:#fff;text-shadow:0 calc(var(--k)*3) 0 #0009,0 0 calc(var(--k)*24) #000c;animation:bk-gross 1.5s forwards}
+@keyframes bk-hop{from{scale:.7;opacity:0}}
+@keyframes bk-pfeil{to{translate:0 calc(var(--k)*-13)}}
 @keyframes bk-auf{from{scale:.3;opacity:0}}
 @keyframes bk-zitter{0%,100%{rotate:-1.4deg}50%{rotate:1.6deg}}
 @keyframes bk-nein{0%,100%{translate:0}20%,60%{translate:calc(var(--k)*-9)}40%,80%{translate:calc(var(--k)*9)}}
@@ -67,11 +73,11 @@ const CSS = `
 @keyframes bk-gross{0%{scale:2.2;opacity:0}14%{scale:1;opacity:1}78%{opacity:1}100%{scale:.94;opacity:0}}
 `;
 export class Tafel {
-  constructor(g) { this.d = g.html(`<style>${CSS}</style><div class="bk"></div>`).lastElementChild; this.rot = this._neu('bk-r'); this.wahl = this._neu('bk-tat'); this.wahl.innerHTML = '<div></div>'; this.warn = this._neu('bk-s'); this.kaethe = this._neu('bk-b bk-k aus'); this.kaethe.innerHTML = '<div class="bk-i"><b>Käthe</b><span></span></div>'; this.k = 1; }
+  constructor(g) { this.d = g.html(`<style>${CSS}</style><div class="bk"></div>`).lastElementChild; this.rot = this._neu('bk-r'); this.wahl = this._neu('bk-tat'); this.wahl.innerHTML = '<div></div>'; this.warn = this._neu('bk-s'); this.pfeil = this._neu('bk-pf aus'); this.pfeil.innerHTML = '<svg viewBox="0 0 40 40"><path d="M13 4h14v14h9L20 37 4 18h9z" fill="#ffce4a" stroke="#3a2a12" stroke-width="2.5" stroke-linejoin="round"/></svg>'; this.kaethe = this._neu('bk-k aus'); this.kaethe.innerHTML = '<b>Käthe</b><span></span>'; this.k = 1; }
   _neu(c) { const d = document.createElement('div'); d.className = c; this.d.append(d); return d; }
   mass(k) { if (k !== this.k) { this.k = k; this.d.style.setProperty('--k', k + 'px'); } }
   /** Blase einer Kundin. b: { zeilen: [{was:[..zeichen], getraenk}] } */
-  blase() { const d = this._neu('bk-b neu aus'); d.innerHTML = '<div class="bk-i"><div class="bk-t"></div><div class="bk-l"></div><div class="bk-g"><i></i></div></div>'; const [i] = d.children; return { d, t: i.children[0], l: i.children[1], g: i.children[2].firstChild, key: '' }; }
+  blase(n = 0) { const d = this._neu('bk-b neu aus'); d.innerHTML = '<div class="bk-i" data-n="' + (n + 1) + '"><div class="bk-t"></div><div class="bk-l"></div><div class="bk-g"><i></i></div></div>'; const [i] = d.children; return { d, t: i.children[0], l: i.children[1], g: i.children[2].firstChild, key: '' }; }
   /** liste: [[{z, cls, pfeil?, strich?}]] */
   fuelle(b, liste) { const h = liste.map((r) => `<div class="bk-z">${r.map((q) => (q.strich ? '<s></s>' : q.pfeil ? '<u>›</u>' : '') + `<span class="${q.cls ?? ''}">${ZEICHEN[q.z]}</span>`).join('')}</div>`).join(''); if (h !== b.key) { b.key = h; b.l.innerHTML = h; } }
   text(b, t) { if (b.tx !== t) { b.tx = t; b.t.textContent = t; } }
@@ -82,5 +88,6 @@ export class Tafel {
   gross(t, farbe = '#fff') { this._gross?.remove(); const d = this._gross = this._neu('bk-m'); d.textContent = t; d.style.color = farbe; setTimeout(() => d.remove(), 1550); }
   tat(x, y, t) { const e = this.wahl.firstChild; if (this._t !== t) { this._t = t; e.innerHTML = t; e.style.display = t ? '' : 'none'; } if (t) this.setze(this.wahl, x, y); }
   warnung(x, y, t) { if (this._w !== t) { this._w = t; this.warn.innerHTML = t ? `<div>${t}</div>` : ''; } if (t) this.setze(this.warn, x, y); }
-  sagt(t) { const s = this.kaethe.querySelector('span'); s.textContent = t; this.kaethe._an = false; this.kaethe.classList.remove('neu'); void this.kaethe.offsetWidth; this.kaethe.classList.add('neu'); }
+  still() { this.kaethe.classList.add('aus'); }
+  sagt(t) { const s = this.kaethe.querySelector('span'); s.textContent = t; this.kaethe.classList.remove('neu', 'aus'); void this.kaethe.offsetWidth; this.kaethe.classList.add('neu'); }
 }

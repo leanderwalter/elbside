@@ -9,15 +9,15 @@ const RAUSCH = 8, SCHICHTEN = 9; // Schicht 8 des Textur-Feldes = vier Rauschfel
 // Reichweite je Stufe in m (nächster Punkt der Kachel), Belag-Sichtweite, Halme
 const GUETE = [
   { r: [200, 600, 1500, 3600], nah: [25, 150], aniso: 2, halme: 0, ring: 0 },
-  { r: [320, 900, 2200, 4600], nah: [45, 260], aniso: 4, halme: 170, ring: 9 },
-  { r: [420, 1200, 2800, 5200], nah: [70, 380], aniso: 8, halme: 230, ring: 11 },
+  { r: [320, 900, 2200, 4600], nah: [45, 260], aniso: 4, halme: 84, ring: 11 },
+  { r: [420, 1200, 2800, 5200], nah: [70, 380], aniso: 8, halme: 110, ring: 13 },
 ];
 // Bodenklassen: Schicht, Kachelgröße (m), Farbe A, Farbe B, Fotoanteil nah, Rauheit, Normale, gegen Wiederholung drehen, Kontrast, Farbwechsel, Halmhöhe (m)
 const KL = [
-  [0, 2.6, '#74874a', '#a0965a', .42, 1, .75, 1, .8, 1, .3],       // 0 Wiese
-  [1, 4.4, '#93795a', '#a99468', .62, 1, 1, 0, .9, .8, 0],          // 1 Acker
-  [2, 2.8, '#6b5a3e', '#5b6238', .3, 1, .8, 1, .9, 1, .2],          // 2 Wald
-  [0, 2.2, '#748a4b', '#988f5c', .36, 1, .65, 1, .75, .9, .13],     // 3 Garten
+  [0, 2.6, '#74874a', '#a0965a', .42, 1, .6, 1, .7, 1, .22],       // 0 Wiese
+  [1, 3.1, '#8d7354', '#a48e62', .62, 1, 1, 0, .9, .8, 0],          // 1 Acker
+  [2, 2.8, '#6b5a3e', '#5b6238', .3, 1, .8, 1, .9, 1, .22],          // 2 Wald
+  [0, 2.2, '#748a4b', '#988f5c', .36, 1, .55, 1, .65, .9, .12],     // 3 Garten
   [3, 1.7, '#a79c89', '#8d8577', .3, .95, .8, 1, .75, .8, 0],       // 4 Schotter
   [4, 3.1, '#d2c096', '#bda980', .35, 1, .7, 1, .8, .7, 0],         // 5 Sand
   [5, 4.0, '#b1a593', '#a0958a', .1, .88, .7, 0, .85, .55, 0],      // 6 Pflaster
@@ -25,9 +25,9 @@ const KL = [
   [4, 3.1, '#6e6549', '#565338', .1, .9, .7, 1, .8, .7, 0],         // 8 Gewässergrund
   [0, 2.0, '#68944a', '#7a9e55', .25, 1, .5, 1, .6, .5, .06],       // 9 Sportrasen
   [0, 2.4, '#6f8847', '#918d56', .36, 1, .7, 1, .8, .9, .13],       // 10 Park
-  [7, 2.4, '#988e80', '#837a70', .08, .82, .9, 0, .95, .6, 0],      // 11 Kopfstein
+  [7, 2.4, '#90887c', '#7b746b', .08, .82, .9, 0, .95, .6, 0],      // 11 Kopfstein
   [3, 2.9, '#8c8174', '#74695e', .2, .95, .9, 1, .85, .6, 0],       // 12 Gleisschotter
-  [0, 2.9, '#66823f', '#8c9153', .42, 1, .8, 1, .85, 1, .45],       // 13 Auwiese
+  [0, 2.9, '#66823f', '#8c9153', .42, 1, .62, 1, .75, 1, .27],       // 13 Auwiese
 ];
 
 const url = (p) => new URL('data/' + p, document.baseURI).href;
@@ -54,10 +54,10 @@ vec3 striche(vec2 uv, float per, float len, float br, float bieg, float s, vec3 
 // Ergebnis: x Höhe (m), y Helligkeit (Mittel um .5), z Maske
 vec3 belag(vec2 uv){
   if (uL == 0) { // kurzes Gras
-    vec3 a = vec3(0., .2 + .16*fbm(uv, 40., 2, 1.), .4); a = striche(uv, 24., .95, .085, .5, 11., a, .0); a = striche(uv, 31., .98, .08, .5, 21., a, .22); a = striche(uv, 38., .98, .085, .4, 31., a, .42); a = striche(uv, 27., .9, .06, .6, 41., a, .5);
-    return vec3(a.x*.022, a.y*1.02, mix(a.z, fbm(uv, 5., 3, 5.), .6)); }
+    vec3 a = vec3(0., .2 + .16*fbm(uv, 40., 2, 1.), .4); a = striche(uv, 30., .97, .07, .5, 11., a, .0); a = striche(uv, 37., .98, .07, .5, 21., a, .2); a = striche(uv, 45., .98, .075, .4, 31., a, .36); a = striche(uv, 41., .98, .07, .6, 41., a, .46);
+    return vec3(a.x*.016, a.y*1.02, mix(a.z, fbm(uv, 5., 3, 5.), .6)); }
   if (uL == 1) { // Acker: Furchen längs v
-    float w = (vn(uv*vec2(4., 6.), vec2(4., 6.), 2.) - .5)*.022, u = (uv.x + w)*9., f = abs(fract(u) - .5)*2., d = smoothstep(.08, .92, f); vec4 z = zelle(uv*vec2(62.), vec2(62.), .95, 4.), y = zelle(uv*vec2(23.), vec2(23.), .95, 9.);
+    float w = (vn(uv*vec2(4., 6.), vec2(4., 6.), 2.) - .5)*.022, u = (uv.x + w)*6., f = abs(fract(u) - .5)*2., d = smoothstep(.08, .92, f); vec4 z = zelle(uv*vec2(62.), vec2(62.), .95, 4.), y = zelle(uv*vec2(23.), vec2(23.), .95, 9.);
     float kl = max(0., 1. - z.x*1.25)*(.4 + z.z), gr = max(0., 1. - y.x*1.5)*step(.62, y.z); vec3 st = striche(uv, 34., .95, .045, .3, 61., vec3(0.), .2);
     float hh = d*.05 + kl*.014 + gr*.028; float pf = smoothstep(.5, .9, d + (fbm(uv, 30., 2, 8.) - .5)*.7);
     return vec3(hh, .3 + .24*d + .16*kl + .1*gr + (st.x > 0. ? .13*st.y : 0.), pf*.75 + .25*step(.01, st.x)); }
@@ -85,7 +85,7 @@ void main(){
   if (uL == ${RAUSCH}) { gl_FragColor = clamp((vec4(fbm(vUv, 5., 6, 1.), fbm(vUv, 7., 6, 11.), fbm(vUv, 9., 5, 21.), fbm(vUv, 4., 6, 31.)) - .5)*1.9 + .5, 0., 1.); return; }
   float m[8] = float[8](${KL_KACHEL()}); float e = 1./512.; vec3 a = belag(vUv), b = belag(vUv + vec2(e, 0.)), c = belag(vUv + vec2(0., e)); vec2 g = vec2(a.x - b.x, a.x - c.x)/(e*m[uL]);
   g = g/sqrt(1. + dot(g, g)); gl_FragColor = vec4(clamp(a.y, 0., 1.), g*.5 + .5, clamp(a.z, 0., 1.)); }`;
-function KL_KACHEL() { return [2.4, 4.4, 2.8, 1.7, 3.1, 4, 3.4, 2.4].map((v) => v.toFixed(2)).join(','); }
+function KL_KACHEL() { return [2.4, 3.1, 2.8, 1.7, 3.1, 4, 3.4, 2.4].map((v) => v.toFixed(2)).join(','); }
 
 /** Alle Beläge in ein Textur-Feld zeichnen */
 function belaege(THREE, renderer, aniso) {
@@ -102,7 +102,7 @@ export const BODEN_GLSL = /* glsl */`
 uniform sampler2D uOrtho, uMitte, uBoden, uKlasse; uniform highp sampler2DArray uDetail; uniform vec4 uK[14], uM[14]; uniform vec3 uA[14], uB[14]; uniform vec3 uFoto; uniform vec2 uNah;
 #define WELT0 vec2(-5120., -4096.)
 #define WELT1 vec2(5120., 3584.)
-vec3 tonung(vec3 c){ float y = dot(c, vec3(.2126, .7152, .0722)); c = max(vec3(0.), mix(vec3(y), c, uFoto.x)); return c*(uFoto.z*pow(max(y, .02)/.28, uFoto.y)); }
+vec3 tonung(vec3 c){ float y = dot(c, vec3(.2126, .7152, .0722)); c = max(vec3(0.), mix(vec3(y), c, uFoto.x)); return c*(uFoto.z*pow(max(y, .02)/.28, y < .28 ? uFoto.y : uFoto.y*.2)); }
 int klasseBei(ivec2 i){ ivec2 g = textureSize(uKlasse, 0); if (g.x < 2) return 0; i = abs(i); i = g - 1 - abs(g - 1 - i); return int(texelFetch(uKlasse, clamp(i, ivec2(0), g - 1), 0).r*255. + .5); }`;
 
 const TERRAIN_FS = /* glsl */`
@@ -113,19 +113,19 @@ vec3 fotoAn(vec2 P, vec2 gx, vec2 gy, float weich, float D){
   vec3 c = textureGrad(uOrtho, (P - WELT0)/G, gx/G, gy/G).rgb; vec2 e = M*.5 - abs(P); float w = smoothstep(0., 50., min(e.x, e.y))*(1. - smoothstep(900., 1700., D));
   if (w > 0.) c = mix(c, textureGrad(uMitte, P/M + .5, gx/M, gy/M).rgb, w); return tonung(c); }
 const mat2 DREH = mat2(.7986, .6018, -.6018, .7986);
-void lage(int k, vec2 P, vec2 gx, vec2 gy, vec3 foto, vec4 r0, vec4 r1, out vec3 c, out vec2 n, out float h){
+void lage(int k, vec2 P, vec2 gx, vec2 gy, vec3 foto, vec4 r0, vec4 r1, float fern, out vec3 c, out vec2 n, out float h){
   vec4 K = uK[k], M = uM[k]; float s = K.y; vec2 q = P*s; vec4 t;
-  if (k == 1) { q = DREH*P; q.x += (r1.y - .5)*9.; q *= s; t = textureGrad(uDetail, vec3(q, K.x), DREH*gx*s, DREH*gy*s); t.yz = (transpose(DREH)*(t.yz*2. - 1.))*.5 + .5; }
+  if (k == 1) { q = DREH*P; q.x += (r1.y - .5)*2.2; q *= s; t = textureGrad(uDetail, vec3(q, K.x), DREH*gx*s, DREH*gy*s); t.yz = (transpose(DREH)*(t.yz*2. - 1.))*.5 + .5; }
   else t = textureGrad(uDetail, vec3(q, K.x), gx*s, gy*s);
   vec2 tn = t.yz*2. - 1.;
-  if (M.y > .5) { vec2 q2 = DREH*q*1.17 + .37; vec4 u = textureGrad(uDetail, vec3(q2, K.x), DREH*gx*s*1.17, DREH*gy*s*1.17); float w = smoothstep(.4, .6, r0.w + (u.x - t.x)*.3); t = mix(t, u, w); tn = mix(tn, transpose(DREH)*(u.yz*2. - 1.), w); }
+  if (M.y > .5 && fern < .98) { vec2 q2 = DREH*q*1.17 + .37; vec4 u = textureGrad(uDetail, vec3(q2, K.x), DREH*gx*s*1.17, DREH*gy*s*1.17); float w = smoothstep(.4, .6, r0.w + (u.x - t.x)*.3); t = mix(t, u, w); tn = mix(tn, transpose(DREH)*(u.yz*2. - 1.), w); }
   float grob = textureGrad(uDetail, vec3(P*s*.143 + .21, K.x), gx*s*.143, gy*s*.143).x;
   float v = clamp(.5 + M.w*((r1.x - .5)*1.1 + (r0.z - .5)*.8) + (t.w - .5)*.8, 0., 1.);
   c = mix(uA[k], uB[k], v); float fa = K.z;
   if (k == 1) { float gr = smoothstep(-.01, .05, foto.g - max(foto.r, foto.b)*.97); c = mix(c, foto*vec3(1.05, 1.02, .98), mix(fa, .92, gr*t.w)); c = mix(c, c*vec3(.8, .72, .62), gr*(1. - t.w)*.6); }
   else c = mix(c, foto, fa);
   if (k == 9) c *= 1. + .07*sign(sin(P.x*.5236 + P.y*.11)); // Mähstreifen
-  c *= mix(1., .42 + 1.16*t.x, M.z)*(.84 + .32*grob)*(.9 + .2*r1.z); n = tn*M.x; h = t.x*.6 + t.w*.4; }
+  c *= mix(1., .42 + 1.16*t.x, M.z)*mix(.84 + .32*grob, .7 + .6*grob, fern)*(.9 + .2*r1.z); n = tn*M.x; h = t.x*.6 + t.w*.4; }
 `;
 
 const TERRAIN_MAP = /* glsl */`
@@ -133,7 +133,7 @@ vec2 P = vW.xz; float D = length(vViewPosition); vec2 gx = dFdx(P), gy = dFdy(P)
 vec4 bd = texture2D(uBoden, ((P - WELT0)*.25 + .5)/vec2(2561., 1921.)); vec2 nn = bd.xy*2. - 1.; nn *= abs(nn); nn *= mix(vec2(-1.), vec2(1.), inn);
 float ueber = bd.z*6. - 3., mulde = (bd.w - .5)*2., Ny = sqrt(max(.05, 1. - dot(nn, nn)));
 vec4 r0 = textureGrad(uDetail, vec3(P*.019, ${RAUSCH}.), gx*.019, gy*.019), r1 = textureGrad(uDetail, vec3(P*.0041 + .3, ${RAUSCH}.), gx*.0041, gy*.0041);
-float nah = 1. - smoothstep(uNah.x, uNah.y, D + (r0.x - .5)*40.); vec3 foto = fotoAn(P, gx, gy, nah*11., D), col = foto; float rau = 1., hart = 0.; vec2 dn = vec2(0.);
+float nah = 1. - smoothstep(uNah.x, uNah.y, D + (r0.x - .5)*40.); vec3 foto = fotoAn(P, gx, gy, 9.*(1. - smoothstep(14., 75., D)), D), col = foto; float rau = 1., hart = 0.; vec2 dn = vec2(0.);
 if (nah > .003) {
   vec4 rf = textureGrad(uDetail, vec3(P*.13, ${RAUSCH}.), gx*.13, gy*.13); vec2 cp = (P - WELT0)*.5 - .5 + (r0.xy - .5)*1.5 + (rf.xy - .5)*1.3; ivec2 ci = ivec2(floor(cp)); vec2 cf = cp - vec2(ci);
   ivec4 k = ivec4(klasseBei(ci), klasseBei(ci + ivec2(1, 0)), klasseBei(ci + ivec2(0, 1)), klasseBei(ci + ivec2(1, 1))); vec4 w = vec4((1. - cf.x)*(1. - cf.y), cf.x*(1. - cf.y), (1. - cf.x)*cf.y, cf.x*cf.y);
@@ -141,10 +141,11 @@ if (nah > .003) {
   int a = k.x, b = k.x; float wa = 1., wb = 0.;
   if (k.y != a || k.z != a || k.w != a) { vec4 s = vec4(dot(w, vec4(equal(k, ivec4(k.x)))), dot(w, vec4(equal(k, ivec4(k.y)))), dot(w, vec4(equal(k, ivec4(k.z)))), dot(w, vec4(equal(k, ivec4(k.w))))); wa = s.x; if (s.y > wa) { wa = s.y; a = k.y; } if (s.z > wa) { wa = s.z; a = k.z; } if (s.w > wa) { wa = s.w; a = k.w; }
     if (k.x != a && s.x > wb) { wb = s.x; b = k.x; } if (k.y != a && s.y > wb) { wb = s.y; b = k.y; } if (k.z != a && s.z > wb) { wb = s.z; b = k.z; } if (k.w != a && s.w > wb) { wb = s.w; b = k.w; } }
-  vec3 ca; vec2 na; float ha; lage(a, P, gx, gy, foto, r0, r1, ca, na, ha); rau = uK[a].w; hart = step(.5, float(uK[a].x > 4.5));
-  if (wb > .06) { vec3 cb; vec2 nb; float hb; lage(b, P, gx, gy, foto, r0, r1, cb, nb, hb); float t = smoothstep(-.13, .13, (wb - wa) + (hb - ha)*.55 + .02); t *= smoothstep(.06, .2, wb); ca = mix(ca, cb, t); na = mix(na, nb, t); rau = mix(rau, uK[b].w, t); hart = mix(hart, step(.5, float(uK[b].x > 4.5)), t); }
+  float fern = smoothstep(20., 90., D); vec3 ca; vec2 na; float ha; lage(a, P, gx, gy, foto, r0, r1, fern, ca, na, ha); rau = uK[a].w; hart = step(.5, float(uK[a].x > 4.5));
+  if (wb > .06) { vec3 cb; vec2 nb; float hb; lage(b, P, gx, gy, foto, r0, r1, fern, cb, nb, hb); float br = .13 + .5*smoothstep(25., 140., D), t = smoothstep(-br, br, (wb - wa) + (hb - ha)*.55 + .02); t *= smoothstep(.06, .2, wb); ca = mix(ca, cb, t); na = mix(na, nb, t); rau = mix(rau, uK[b].w, t); hart = mix(hart, step(.5, float(uK[b].x > 4.5)), t); }
   col = mix(foto, ca, nah); dn = na*nah; rau = mix(1., rau, nah); hart *= nah;
 }
+float mw = 1. - smoothstep(350., 1100., D); if (mw > 0.) { float r2 = textureGrad(uDetail, vec3(P.yx*.071 + .4, 8.), gx.yx*.071, gy.yx*.071).x; col *= 1. + ((r0.y - .5)*.32 + (r0.w - .5)*.16 + (r2 - .5)*.3)*smoothstep(8., 50., D)*mw*(1. - hart*.7); }
 float hang = smoothstep(.035, .2, 1. - Ny)*(1. - hart); col *= mix(vec3(1.), vec3(1.04, .93, .78), hang*.7); col *= 1. - clamp(mulde, -.4, 1.)*.22;
 if (drin > .5) { float rd = ueber + (r0.y - .5)*.35; float ufer = 1. - smoothstep(.02, .5, rd); col = mix(col, mix(col, vec3(.13, .112, .072), .45), ufer); col *= mix(1., .62, ufer); rau = mix(rau, .55, ufer*(1. - smoothstep(-.1, .0, -ueber))*.8); dn *= 1. - .5*ufer; col *= mix(1., .55, smoothstep(0., -1.6, ueber)); }
 else if (ueber < .3) { col = foto*.8; rau = .25; }
@@ -217,7 +218,7 @@ export default {
         .replace('#include <begin_vertex>', `vec3 transformed = position; { float d = distance(cameraPosition, position), r = uR[int(aM.y + .5)]; transformed.y += aM.x*smoothstep(r*.7, r*.97, d) - max(0., d - 350.)*.0005; } vW = transformed;`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + TERRAIN_FS).replace('#include <map_fragment>', TERRAIN_MAP).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rau;')
         .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize((viewMatrix*vec4(Nw, 0.)).xyz), nonPerturbedNormal = normalize((viewMatrix*vec4(Ng, 0.)).xyz);'); };
-    const m = this.mesh = new THREE.BatchedMesh(nT + rand.length, nv, ni, mat); m.name = 'gelaende'; m.receiveShadow = true; m.castShadow = false; m.frustumCulled = false; m.raycast = () => {}; m.matrixAutoUpdate = false;
+    const m = this.mesh = new THREE.BatchedMesh(nT + rand.length, nv, ni, mat); m.name = 'gelaende'; m.receiveShadow = true; m.castShadow = false; m.frustumCulled = false; m.renderOrder = .5; m.raycast = () => {}; m.matrixAutoUpdate = false; // nach Häusern (spart Füllrate), vor den Straßenbelägen (1, 2)
     // Vorlage je Stufe: Dreiecke gleich, nur die Punkte wechseln
     const vorl = []; for (let k = 0; k < STUFEN; k++) { const n = N0 >> k, z = n + 1, idx = [], e = z * z; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * z + i; idx.push(a, a + z, a + 1, a + 1, a + z, a + z + 1); }
       for (let i = 0; i < n; i++) { const kant = (a, b, A, B, f) => (f ? idx.push(a, b, A, b, B, A) : idx.push(a, A, b, b, A, B)); kant(i, i + 1, e + i, e + i + 1, true); kant(n * z + i, n * z + i + 1, e + z + i, e + z + i + 1, false); kant(i * z, (i + 1) * z, e + 2 * z + i, e + 2 * z + i + 1, false); kant(i * z + n, (i + 1) * z + n, e + 3 * z + i, e + 3 * z + i + 1, true); }
@@ -264,29 +265,29 @@ export default {
     return fehlt.length > 0 && this.kachel.some((q) => q.soll < 2 && q.geo[q.soll] < 0);
   },
 
-  /* ---- Halme: Zellen von 8 m wandern mit der Kamera, ein Zeichenaufruf */
+  /* ---- Halme: Zellen von 5 m wandern mit der Kamera, ein Zeichenaufruf */
   _halme(THREE) {
-    const { halme: M, ring: R } = this.guete, n = R * R * M, B = 4, pos = [], nor = [], idx = []; let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    for (let b = 0; b < B; b++) { const w = rnd() * 6.283, r = .04 + rnd() * .17, a = rnd() * 6.283, x = Math.cos(a) * r, z = Math.sin(a) * r, br = .011 + rnd() * .007, k = .35 + rnd() * .5, hh = .6 + rnd() * .5, cx = Math.cos(w), cz = Math.sin(w), v = pos.length / 3; for (const [t, q] of [[0, 1], [0, -1], [.55, .8], [.55, -.8], [1, 0]]) { const u = k * t * t * .5; pos.push(x + cx * u - cz * br * q, t * hh, z + cz * u + cx * br * q); nor.push(-cz * .0 + cx * .25 * t, t, cz * .25 * t); } idx.push(v, v + 1, v + 2, v + 2, v + 1, v + 3, v + 2, v + 3, v + 4); }
+    const { halme: M, ring: R } = this.guete, n = R * R * M, B = 9, pos = [], nor = [], idx = []; let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let b = 0; b < B; b++) { const w = rnd() * 6.283, r = .02 + rnd() * .2, a = rnd() * 6.283, x = Math.cos(a) * r, z = Math.sin(a) * r, br = .0045 + rnd() * .003, k = .1 + rnd() * .3, hh = .45 + rnd() * .55, v = pos.length / 3; for (const [t, q] of [[0, 1], [0, -1], [1, 0]]) { pos.push(x + Math.cos(a) * k * t + Math.cos(w) * br * q, t * hh, z + Math.sin(a) * k * t + Math.sin(w) * br * q); nor.push(0, t, 0); } idx.push(v, v + 1, v + 2); }
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); this.halmD = new THREE.InstancedBufferAttribute(new Float32Array(n * 4).fill(-9999), 4); this.halmD.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aI', this.halmD); g.instanceCount = n;
-    const u = this.hu = { uZeit: { value: 0 }, uWind: { value: new THREE.Vector2(1, .4) }, uSpieler: { value: new THREE.Vector3() }, uHH: { value: KL.map((k) => k[10]) }, uWeit: { value: R * 4 - 3 } };
+    const u = this.hu = { uZeit: { value: 0 }, uWind: { value: new THREE.Vector2(1, .4) }, uSpieler: { value: new THREE.Vector3() }, uHH: { value: KL.map((k) => k[10]) }, uWeit: { value: R * 2.5 - 2 } };
     const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     mat.onBeforeCompile = (q) => { Object.assign(q.uniforms, this.u, u); const kopf = 'varying vec3 vF;\n';
       q.vertexShader = q.vertexShader.replace('#include <common>', `#include <common>\n${kopf}attribute vec4 aI; uniform float uZeit, uHH[14], uWeit; uniform vec2 uWind; uniform vec3 uSpieler;\n${BODEN_GLSL}`)
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0., 1., 0.);')
-        .replace('#include <begin_vertex>', /* glsl */`int kl = int(floor(aI.w)); float zu = fract(aI.w), D = distance(cameraPosition.xz, aI.xz), an = 1. - smoothstep(uWeit*.55, uWeit, D + zu*uWeit*.35); float t = normal.y, hh = uHH[clamp(kl, 0, 13)]*(.6 + .9*fract(zu*37.3))*an; if (aI.y < -500. || kl > 13) hh = 0.;
+        .replace('#include <begin_vertex>', /* glsl */`int kl = int(floor(aI.w)); float hor = textureLod(uDetail, vec3(aI.xz*.043, 8.), 0.).z; float zu = fract(aI.w), D = distance(cameraPosition.xz, aI.xz), an = 1. - smoothstep(uWeit*.55, uWeit, D + zu*uWeit*.35); float t = normal.y, hh = uHH[clamp(kl, 0, 13)]*(.45 + 1.1*smoothstep(.3, .75, hor))*(.55 + .75*fract(zu*37.3))*an; if (aI.y < -500. || kl > 13) hh = 0.;
           float w = zu*6.2832*13., cw = cos(w), sw = sin(w); vec3 p = position; float sp = min(1., hh*7.); p.xz = mat2(cw, sw, -sw, cw)*p.xz*(sp*vec2(.7 + .5*zu)); p.xz *= mix(1., min(1., hh*3.2), t); p.y *= hh; vec3 transformed = p + aI.xyz;
           float bo = sin(dot(aI.xz, uWind)*.35 - uZeit*2.1)*.5 + .5, zi = sin(uZeit*5.3 + zu*40. + aI.x)*.25; transformed.xz += uWind*(bo + zi)*t*t*hh*.42; vec2 v = aI.xz - uSpieler.xz; float dr = max(0., 1. - length(v)/.75)*step(abs(uSpieler.y - aI.y), 1.); transformed.xz += normalize(v + 1e-3)*dr*t*hh*.9; transformed.y -= dr*t*hh*.7;
           if (hh < .004) transformed = vec3(0., -9999., 0.);
-          { const vec2 G = vec2(10240., 7680.); vec3 f = tonung(textureLod(uOrtho, (aI.xz - WELT0)/G, 2.6).rgb); vec4 a = textureLod(uDetail, vec3(aI.xz*.019, ${RAUSCH}.), 0.), b = textureLod(uDetail, vec3(aI.xz*.0041 + .3, ${RAUSCH}.), 0.); int k = clamp(kl, 0, 13); float vv = clamp(.5 + uM[k].w*((b.x - .5)*1.1 + (a.z - .5)*.8) + (fract(zu*91.7) - .5)*.7, 0., 1.); vF = mix(mix(uA[k], uB[k], vv), f, uK[k].z)*(.9 + .2*b.z)*mix(.55, 1.32 + .3*fract(zu*53.1), t); }`);
+          { const vec2 G = vec2(10240., 7680.); vec3 f = tonung(textureLod(uOrtho, (aI.xz - WELT0)/G, 2.6).rgb); vec4 a = textureLod(uDetail, vec3(aI.xz*.019, ${RAUSCH}.), 0.), b = textureLod(uDetail, vec3(aI.xz*.0041 + .3, ${RAUSCH}.), 0.); int k = clamp(kl, 0, 13); float vv = clamp(.5 + uM[k].w*((b.x - .5)*1.1 + (a.z - .5)*.8) + (fract(zu*91.7) - .5)*.7, 0., 1.); vF = mix(k == 2 ? mix(uA[13], uB[2], vv) : mix(uA[k], uB[k], vv), f, uK[k].z)*(.9 + .2*b.z)*mix(.62, 1.16 + .3*fract(zu*53.1), t); }`);
       q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\n' + kopf).replace('#include <map_fragment>', 'diffuseColor.rgb = vF;').replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;'); };
     const m = this.halme = new THREE.Mesh(g, mat); m.name = 'halme'; m.frustumCulled = false; m.receiveShadow = true; m.raycast = () => {}; this.ctx.scene.add(m);
     this.halmZ = new Array(R * R).fill(null); this.halmM = M; this.halmR = R; this.halmAlt = false;
   },
-  /** Eine 8-m-Zelle neu bepflanzen: nur Grasklassen, nicht auf Straßen, Gebäuden, Wasser */
+  /** Eine 5-m-Zelle neu bepflanzen: nur Grasklassen, nicht auf Straßen, Gebäuden, Wasser */
   _pflanze(slot, cx, cz) {
-    const w = this.ctx.world, M = this.halmM, d = this.halmD.array, S = 8, x0 = cx * S, z0 = cz * S, kanten = []; let s = ((cx * 73856093 ^ cz * 19349663) & 0x7fffffff) % 2147483646 + 1; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    w.roads?.nearest(x0 + 4, z0 + 4, 14, (e) => { if (!e.br && !e.tu) kanten.push(e); return false; });
+    const w = this.ctx.world, M = this.halmM, d = this.halmD.array, S = 5, x0 = cx * S, z0 = cz * S, kanten = []; let s = ((cx * 73856093 ^ cz * 19349663) & 0x7fffffff) % 2147483646 + 1; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    w.roads?.nearest(x0 + 2.5, z0 + 2.5, 12, (e) => { if (!e.br && !e.tu) kanten.push(e); return false; });
     const seg = []; for (const e of kanten) { const r = e.w / 2 + (e.sw ? 2.1 : .25), p = e.p; for (let k = 2; k < p.length; k += 2) if (Math.max(p[k], p[k - 2]) > x0 - r && Math.min(p[k], p[k - 2]) < x0 + S + r && Math.max(p[k + 1], p[k - 1]) > z0 - r && Math.min(p[k + 1], p[k - 1]) < z0 + S + r) seg.push(p[k - 2], p[k - 1], p[k] - p[k - 2], p[k + 1] - p[k - 1], r * r); }
     for (let i = 0, q = slot * M * 4; i < M; i++, q += 4) {
       const x = x0 + rnd() * S, z = z0 + rnd() * S, z1 = rnd(), k = w.classAt(x, z); d[q + 1] = -9999; if (!KL[k]?.[10] || k === 2 && z1 > .4) continue;
@@ -299,8 +300,8 @@ export default {
   _wiese(c, ctx) {
     const m = this.halme; if (!m || !this.guete.halme) return; const R = this.halmR, hoch = c.y - ctx.world.height(c.x, c.z); m.visible = hoch < 45; if (!m.visible) return;
     if (this.halmAlt) { this.halmAlt = false; this.halmZ.fill(null); this.halmLeise = true; }
-    const ci = Math.floor(c.x / 8 - R / 2 + .5), cj = Math.floor(c.z / 8 - R / 2 + .5), offen = [];
-    for (let j = 0; j < R; j++) for (let i = 0; i < R; i++) { const x = ci + i, z = cj + j, s = ((z % R) + R) % R * R + ((x % R) + R) % R, k = x + ':' + z; if (this.halmZ[s] !== k) offen.push([(x * 8 + 4 - c.x) ** 2 + (z * 8 + 4 - c.z) ** 2, s, x, z, k]); }
+    const ci = Math.floor(c.x / 5 - R / 2 + .5), cj = Math.floor(c.z / 5 - R / 2 + .5), offen = [];
+    for (let j = 0; j < R; j++) for (let i = 0; i < R; i++) { const x = ci + i, z = cj + j, s = ((z % R) + R) % R * R + ((x % R) + R) % R, k = x + ':' + z; if (this.halmZ[s] !== k) offen.push([(x * 5 + 2.5 - c.x) ** 2 + (z * 5 + 2.5 - c.z) ** 2, s, x, z, k]); }
     if (offen.length) { offen.sort((a, b) => a[0] - b[0]); const t0 = performance.now(); for (const [, s, x, z, k] of offen) { this._pflanze(s, x, z); this.halmZ[s] = k; if (performance.now() - t0 > 1.5) break; } }
     const u = this.hu, w = ctx.sky?.wind ?? { x: U.wind.value.x, z: U.wind.value.y }, p = ctx.player?.pos; u.uZeit.value = ctx.time.now; const wx = w.x ?? .8, wz = w.z ?? .4, l = Math.hypot(wx, wz) || 1, st = Math.min(1.5, .55 + l * .12); u.uWind.value.set(wx / l * st, wz / l * st); if (p) u.uSpieler.value.copy(p);
   },
