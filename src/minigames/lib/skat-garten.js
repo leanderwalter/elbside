@@ -1,32 +1,38 @@
-// Biergarten am Schwanenteich: Opa Herbert mit Händen, Krug und Schaumbart, Nachbartische, Lichterkette, Kellnerin, Spatz. Koordinaten wie skat-tisch.js (Tischmitte = Ursprung, Boden y = 0).
+// Biergarten am Schwanenteich: Opa Wolfgang mit Händen, Krug und Schaumbart, Nachbartische, Lichterkette, Kellnerin, Spatz. Koordinaten wie skat-tisch.js (Tischmitte = Ursprung, Boden y = 0).
 import * as THREE from 'three';
 import { Satz, kasten, TH } from './skat-tisch.js';
 import { werkzeug } from './skat-karten.js';
 const B = { spine: 1, chest: 2, neck: 3, head: 4 }; // Knochennummern aus people-rig.js
 const { sin, cos, max, min, PI } = Math, sanft = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
-export const HZ = -.8; // Herberts Platz
+export const HZ = -.8; // Wolfgangs Platz
 
 // --- Haltung am Tisch: alle Werte kommen laufend aus dem Steuerobjekt c.o -------------------------------------------------
 const SITZ = { dur: 1, hold: 1, loop: 8, seat: .45, f(R, t, c) {
   const o = c.o, y = o.sitz ?? .45, a = o.atem ?? 1; R.hips(0, y + .105 - .92, 0, 0, (o.dreh ?? 0) * .25); R.foot(1, .12, 0, -.38, 0, .1, .2); R.foot(-1, .12, 0, -.34, 0, .12, .2);
   const l = o.beuge ?? 0, d = o.dreh ?? 0, h = o.lach > 0 ? Math.abs(sin(t * PI * 3.4)) * min(1, o.lach * 2) : 0; R.rot(B.spine, -.06 - l * .5 + h * .03, d * .3, sin(t * .5) * .012 * a); R.rot(B.chest, -.04 - l * .5 + sin(t * 1.5) * .012 + h * .06, d * .45, 0); R.rot(B.neck, l * .45, -d * .3); R.rot(B.head, l * .3 + (o.nacken ?? 0) + h * .07, -d * .3, (o.neig ?? 0) + sin(t * .7) * .015);
   for (const [s, k] of [[1, o.r], [-1, o.l]]) { R.arm(s, k.x * s, k.y, k.z, .9, -.55, .35, k.tw, -1); R.wrist(s, k.wx, k.wy, k.wz); R.hand(s, k.griff, k.zeig ?? 0); }
-  R.face((o.froh ?? .4) + h * .6, (o.offen ?? 0) + h * .5, o.braue ?? 0, o.zorn ?? 0, max(o.lid ?? 0, h * .5));
+  R.face((o.froh ?? .4) + h * .6, (o.offen ?? 0) + h * .5, o.braue ?? 0, o.zorn ?? 0, max(o.lid ?? 0, h * .5, o.schmal ?? 0));
 } };
 const hand = (x, y, z) => ({ x, y, z, tw: 1, wx: 0, wy: 0, wz: 0, griff: .2, zeig: 0 });
 async function sitzen(p, o) { try { const { ANIM } = await import('../../life/people-anim.js'); ANIM.skat ??= SITZ; p.play('skat', o); } catch { p.play('sit'); } }
 
-export class Herbert {
+/** Opa Wolfgang: weißes, oben lichtes Haar, kariertes Sakko, hellblaues Hemd, rote Krawatte, Einstecktuch. Auch im Winter ohne Mantel */
+const WOLFGANG = { seed: 1944, outfit: 'anzug', age: 70, female: false, height: 1.755, hat: false, beard: false, glasses: false, fat: .92, hair: 'licht', hairColor: '#f4f1e8', skin: '#e59d7c', winter: false, lod: false, aussehen: {
+  eye: '#5c4630', brow: '#cbb996', browW: 1.3, browH: -.006, jaw: 1, blush: .55, falten: true, items: [],
+  kopf: { grinst: true, breit: [1.55, 1.3, 1.12, 1.01, .955, .935, .93, .95, .98, 1], tief: [1.1, 1.05, 1.02, 1, 1, 1, 1, 1, 1, 1], runter: [.028, .023, .014, .005, 0, 0, 0, 0, 0, 0] },
+  top: { k: 'suit', c: '#d6c9a0', karo: ['#50586e', '#93704a'], shirt: '#9dbdf0', kragen: '#a9c8f7', tie: '#c21f3c', breit: 1.45, tuch: '#cf2333', cuff: '#cbbd93', sleeve: 'long', fit: .013, hem: .83, open: 1.1 }, legs: { k: 'pants', c: '#4a4f5c' } } };
+
+export class Wolfgang {
   constructor(g, root, tisch) {
-    this.g = g; this.root = root; this.t = tisch; this.p = g.person({ seed: 1944, outfit: 'opa', age: 79, height: 1.755, hat: { k: 'schieber', c: '#5b6750' }, beard: 'schnauz', glasses: true, fat: .75, hair: 'kranz', hairColor: '#e8e3d8', lod: false }); const f = this.p.object3d; root.add(f); f.position.set(0, 0, HZ); f.rotation.y = PI;
-    this.o = { sitz: .47, r: hand(.25, .81, -.19), l: hand(-.25, .81, -.19), lach: 0, froh: .4 }; this.ziel = { r: hand(.25, .81, -.19), l: hand(-.25, .81, -.19) }; this.folge = { r: null, l: null }; this.beuge = this.dreh = 0; this.trinkt = null; this.laune = null; this.blick = new THREE.Vector3(0, 1.45, 1); this.W = new THREE.Vector3(); this.Q = new THREE.Quaternion(); this.Q2 = new THREE.Quaternion(); this.X = new THREE.Vector3(1, 0, 0); this.Y = new THREE.Vector3(0, 1, 0); this.bart = 0; this.denkt = false; this.faust = 0; this.pegel = 0;
+    this.g = g; this.root = root; this.t = tisch; this.p = g.person({ ...WOLFGANG }); const f = this.p.object3d; root.add(f); f.position.set(0, 0, HZ); f.rotation.y = PI;
+    this.o = { sitz: .47, r: hand(.25, .81, -.19), l: hand(-.25, .81, -.19), lach: 0, froh: .4, schmal: .34 }; this.ziel = { r: hand(.25, .81, -.19), l: hand(-.25, .81, -.19) }; this.folge = { r: null, l: null }; this.beuge = this.dreh = 0; this.trinkt = null; this.laune = null; this.blick = new THREE.Vector3(0, 1.45, 1); this.W = new THREE.Vector3(); this.Q = new THREE.Quaternion(); this.Q2 = new THREE.Quaternion(); this.X = new THREE.Vector3(1, 0, 0); this.Y = new THREE.Vector3(0, 1, 0); this.bart = 0; this.denkt = false; this.faust = 0; this.pegel = 0;
     // Schaumbart in der Bindehaltung des Kopfes, folgt dem Kopfknochen
-    const S = new Satz(), W = werkzeug({}, 3); for (let i = 0; i < 17; i++) { const k = i / 16 * 2 - 1; S.add(new THREE.SphereGeometry(W.r(.008, .0135), 8, 6), '#ffffff', [k * .041, 1.612 - .058 - k * k * .012 + W.r(-.004, .004), -.142 + k * k * .022]); } S.add(new THREE.SphereGeometry(.011, 8, 6), '#fff', [0, 1.588, -.158]); this.schaum = S.netz(tisch.schaumM, false); this.schaum.matrixAutoUpdate = false; this.schaumH = new THREE.Group(); (this.p.in ?? f).add(this.schaum); this.schaum.visible = false;
+    const S = new Satz(), W = werkzeug({}, 3); for (let i = 0; i < 17; i++) { const k = i / 16 * 2 - 1; S.add(new THREE.SphereGeometry(W.r(.008, .0135), 8, 6), '#ffffff', [k * .041, 1.604 - .058 - k * k * .012 + W.r(-.004, .004), -.144 + k * k * .022]); } S.add(new THREE.SphereGeometry(.011, 8, 6), '#fff', [0, 1.588, -.158]); this.schaum = S.netz(tisch.schaumM, false); this.schaum.matrixAutoUpdate = false; this.schaumH = new THREE.Group(); (this.p.in ?? f).add(this.schaum); this.schaum.visible = false;
   }
   bereit() { return sitzen(this.p, this.o); }
   /** Tischkoordinate -> Figurenraum */
   #f(z, x, y, zz) { z.x = -x; z.y = y; z.z = -(zz - HZ); }
-  /** Blick auf den Tisch, aber nicht so tief, dass die Mütze das Gesicht verdeckt */
+  /** Blick auf den Tisch, aber nicht so tief, dass die Stirn das Gesicht verdeckt */
   schau(x, y, z) { this.blick.set(x * .8, y + .4, z + .48); }
   schauDich() { this.blick.set(0, 1.62, 1.1); }
   /** greift nach einer Karte und führt sie, bis los() */

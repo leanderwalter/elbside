@@ -1,4 +1,4 @@
-// Herberts Seniorenblatt: 32 Karten und Rückseite als Holzschnitt auf Canvas gezeichnet, ein Bogen (Atlas) 2048 x 2048, dazu Bierdeckel.
+// Wolfgangs Seniorenblatt: 32 Karten und Rückseite als Holzschnitt auf Canvas gezeichnet, ein Bogen (Atlas) 2048 x 2048, dazu Bierdeckel.
 export const KW = 256, KH = 400, SPALTEN = 8, BOGEN = 2048;
 const TINTE = '#1d1713', ROT = '#a5261b', PAPIER = '#f3e8cf', OCKER = '#d09a35', BLAU = '#3f6272', GRUEN = '#5d7044', HAUT = '#eec9a0', DUNKELROT = '#7d2219';
 /** Farbzeichen als SVG-Pfade im Einheitsquadrat, Mitte (0,0) */
@@ -148,7 +148,7 @@ export function deckel(s, px = 256) {
 /** handgeschriebener Anschreibedeckel. zeilen: [[du, er, 'K'?], ...] */
 export function anschreiben(c, zeilen, siege) {
   const g = c.getContext('2d'), n = c.width, k = n / 256; g.save(); g.setTransform(k, 0, 0, k, 0, 0); const W = werkzeug(g, 31), S = '#35363c', F = '"Bradley Hand", "Segoe Print", "Comic Sans MS", cursive'; g.clearRect(0, 0, 256, 256); W.kreis(128, 128, 127, 127, '#efe3c8', 0).kreis(128, 128, 121, 121, null, 2);
-  W.text('DU', 82, 42, 26, S, { font: F, fett: 700 }).text('HERBERT', 174, 43, 19, S, { font: F, fett: 700 }).schnitt([128, 30, 127, 120, 129, 222], 3, S, .5).schnitt([30, 60, 128, 57, 226, 61], 3, S, .5);
+  W.text('DU', 82, 42, 26, S, { font: F, fett: 700 }).text('WOLFGANG', 174, 43, 16.5, S, { font: F, fett: 700 }).schnitt([128, 30, 127, 120, 129, 222], 3, S, .5).schnitt([30, 60, 128, 57, 226, 61], 3, S, .5);
   zeilen.forEach(([a, b, x], i) => { const y = 84 + i * 36; W.text(String(a), 80, y, 32, a > b ? '#1e5a34' : S, { font: F, fett: 700 }).text(String(b), 174, y, 32, b > a ? '#8a2a1f' : S, { font: F, fett: 700 }); if (x) W.text('×2', 128, y, 17, '#8a2a1f', { font: F, fett: 700 }); });
   for (let q = 0; q < 2; q++) for (let i = 0; i < siege[q]; i++) W.schnitt([(q ? 160 : 68) + i * 13, 194, (q ? 163 : 71) + i * 13, 208, (q ? 158 : 66) + i * 13, 222], 4.4, S, .5); g.restore();
 }

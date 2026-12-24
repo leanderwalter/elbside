@@ -1,9 +1,9 @@
-// Alles auf dem Tisch: Holzplatte, 32 Karten als Körper, Schatten, Leuchtrahmen, Bierdeckel, Krüge mit Schaum, Krümel. Koordinaten: Tischmitte = Ursprung, Spieler bei +z, Herbert bei -z, Platte auf TH.
+// Alles auf dem Tisch: Holzplatte, 32 Karten als Körper, Schatten, Leuchtrahmen, Bierdeckel, Krüge mit Schaum, Krümel. Koordinaten: Tischmitte = Ursprung, Spieler bei +z, Wolfgang bei -z, Platte auf TH.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { bogen, deckel, werkzeug, KW, KH, BOGEN, SPALTEN } from './skat-karten.js';
 export const TH = .76, CW = .15, CH = .234, REIHE = .362, ABSTAND = .163; // Platte, Kartenmaß (Seniorenblatt), Lage der Reihen
-/** Lage eines Stapels: p 0 Spieler, 1 Herbert; i 0..7 von links */
+/** Lage eines Stapels: p 0 Spieler, 1 Wolfgang; i 0..7 von links */
 export const platz = (p, i) => ({ x: (i - 3.5) * ABSTAND, z: p ? -REIHE : REIHE });
 
 /** Sammelt eingefärbte Geometrie und macht ein Netz daraus */

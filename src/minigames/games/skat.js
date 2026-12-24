@@ -1,10 +1,10 @@
-// Offiziersskat gegen Opa Herbert im Biergarten am Schwanenteich. Zwei von drei Runden. Punkte: eigene Augen, 50 je gewonnener Runde, 60 für ein 2:0; bei Kontra zählt der Sieger doppelt, der Verlierer halb.
-// Idee: Unter jeder offenen Karte liegt eine verdeckte, die nach dem Stich aufgeht. Dazu „Prost!": Solange Herbert trinkt, darf man unter eine Karte spicken, bis er ein Auge aufmacht. Jedes Bier macht ihn leichtsinniger. Und er schummelt zurück: „Guck mal, ein Schwan!“
-// Regeln und Herberts Kopf: lib/skat-regeln.js · Karten: skat-karten.js · Tisch: skat-tisch.js · Garten, Herbert: skat-garten.js · Anzeigen: skat-anzeige.js · Sprüche: skat-worte.js
+// Offiziersskat gegen Opa Wolfgang im Biergarten am Schwanenteich. Zwei von drei Runden. Punkte: eigene Augen, 50 je gewonnener Runde, 60 für ein 2:0; bei Kontra zählt der Sieger doppelt, der Verlierer halb.
+// Idee: Unter jeder offenen Karte liegt eine verdeckte, die nach dem Stich aufgeht. Dazu „Prost!": Solange Wolfgang trinkt, darf man unter eine Karte spicken, bis er ein Auge aufmacht. Jedes Bier macht ihn leichtsinniger. Und er schummelt zurück: „Guck mal, ein Schwan!“
+// Regeln und Wolfgangs Kopf: lib/skat-regeln.js · Karten: skat-karten.js · Tisch: skat-tisch.js · Garten, Wolfgang: skat-garten.js · Anzeigen: skat-anzeige.js · Sprüche: skat-worte.js
 import * as THREE from 'three';
 import { geben, erlaubt, sticht, klasse, augen, rang, farbe, FARBEN, RANGNAMEN, GRAND, LEER, VERDECKT, Kopf, schaetze, ansage } from '../lib/skat-regeln.js';
 import { Tisch, TH, CW, CH, REIHE, platz } from '../lib/skat-tisch.js';
-import { Garten, Herbert, HZ } from '../lib/skat-garten.js';
+import { Garten, Wolfgang, HZ } from '../lib/skat-garten.js';
 import { Anzeige } from '../lib/skat-anzeige.js';
 import { WORTE, TIPPS } from '../lib/skat-worte.js';
 import { anschreiben, svg } from '../lib/skat-karten.js';
@@ -14,7 +14,7 @@ const RUNDE = 50, ZUNULL = 60, PEGEL = 5; // Punkte je Rundensieg und für ein 2
 const { sin, cos, abs, max, min, PI } = Math, klemm = (v, a, b) => max(a, min(b, v)), wahl = (l) => l[Math.random() * l.length | 0];
 const ANSAGEPLATZ = { x: .84, z: -.08, tx: 0, gr: 1.12 }, STAPEL = .6, HAUFEN = [{ x: -.85, z: .405 }, { x: -.85, z: -.1 }], KNALL = ['Zack!', 'Rumms!', 'Batz!', 'Da!'];
 const KAM = { // Kameralagen in Tischkoordinaten: Ort, Blick, Winkel, Tempo
-  tisch: [[0, 1.9, 1.2], [0, .934, -.13], 53, 5], ansage: [[0, 1.86, 1.14], [0, 1, .02], 51, 5], prost: [[0, 1.66, 1.32], [0, .92, -.13], 50, 4], herbert: [[.2, 1.44, .5], [.06, 1.09, -.8], 44, 5], zettel: [[-.6, 1.42, .52], [-.8, .76, .06], 38, 6], weit: [[2.2, 2.05, 3.3], [-.25, .98, -.9], 46, 2.4], anflug: [[2.4, 2, 3.2], [1.84, 1.35, -.8], 46, 1.5], karte: [[1.9, 1.75, 2.4], [1.5, 1.3, -.8], 46, 2.4], // links von der Start- und der Ergebniskarte sitzt Herbert
+  tisch: [[0, 1.9, 1.2], [0, .934, -.13], 53, 5], ansage: [[0, 1.86, 1.14], [0, 1, .02], 51, 5], prost: [[0, 1.66, 1.32], [0, .92, -.13], 50, 4], wolfgang: [[.2, 1.44, .5], [.06, 1.09, -.8], 44, 5], zettel: [[-.6, 1.42, .52], [-.8, .76, .06], 38, 6], weit: [[2.2, 2.05, 3.3], [-.25, .98, -.9], 46, 2.4], anflug: [[2.4, 2, 3.2], [1.84, 1.35, -.8], 46, 1.5], karte: [[1.9, 1.75, 2.4], [1.5, 1.3, -.8], 46, 2.4], // links von der Start- und der Ergebniskarte sitzt Wolfgang
 };
 
 class Partie {
@@ -25,10 +25,10 @@ class Partie {
     const { g, ctx } = this, y0 = Math.max(g.y(ORT.x, ORT.z), g.y(ORT.x + .6, ORT.z + .6), g.y(ORT.x - .6, ORT.z - .6)) + .02, R = this.root = new THREE.Group(); R.position.set(ORT.x, y0, ORT.z); R.rotation.y = ORT.h; g.add(R); R.updateMatrixWorld(true);
     // Gras unter dem Kies weg, der große Baum links hinten bleibt stehen und gibt Schatten
     try { const frei = [[0, 0, 3.6]]; for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2; frei.push([cos(a) * 4, sin(a) * 3.8 - .6, 2.4]); } for (const [x, z, r] of frei) { const p = R.localToWorld(this.v.set(x, 0, z)); if ((p.x - BAUM.x) ** 2 + (p.z - BAUM.z) ** 2 < (r + .25) ** 2) continue; const w = ctx.vegetation?.clear?.(p.x, p.z, r); if (typeof w === 'function') g.off.push(w); } } catch { /* ohne Bewuchs */ }
-    { const frei = ctx.innen?.add?.({ x: ORT.x, z: ORT.z, w: 3.5, d: 2.7, rot: ORT.h, y0: y0 + .32, y1: y0 + 3, offen: true }); if (typeof frei === 'function') g.off.push(frei); } // im Winter fegt Herbert den Tisch: weiße Karten auf Schnee sieht keiner
+    { const frei = ctx.innen?.add?.({ x: ORT.x, z: ORT.z, w: 3.5, d: 2.7, rot: ORT.h, y0: y0 + .32, y1: y0 + 3, offen: true }); if (typeof frei === 'function') g.off.push(frei); } // im Winter fegt Wolfgang den Tisch: weiße Karten auf Schnee sieht keiner
     // Die feinen Halme des Geländes meiden alles Begehbare: Der Kiesplatz meldet sich als solches an
     { const p = R.localToWorld(this.v.set(0, 0, -.6)), hx = p.x, hz = p.z, neu = () => ctx.terrain?._halmeNeu?.(hx - 7, hz - 7, 14); g.off.push(neu); g.collider({ type: 'circle', x: p.x, z: p.z, r: 5.7, y0: y0 - 2, y1: y0 + 1, top: (x, z) => ctx.world.height(x, z) + .02, walkable: true, kind: 'kies' }); neu(); }
-    this.t = new Tisch(this.frei, ctx.quality); R.add(this.t.root); this.garten = new Garten(g, R, this.t, y0); this.h = new Herbert(g, R, this.t); await this.h.bereit(); await this.garten.leute(); this.h.beiHieb = () => this.knall(1, .25, -.3, false);
+    this.t = new Tisch(this.frei, ctx.quality); R.add(this.t.root); this.garten = new Garten(g, R, this.t, y0); this.h = new Wolfgang(g, R, this.t); await this.h.bereit(); await this.garten.leute(); this.h.beiHieb = () => this.knall(1, .25, -.3, false);
     this.t.oben = (i) => this.offen[0][i] >= 0 ? this.t.karten[this.offen[0][i]] : null; this.a = new Anzeige(g, this.t.blatt.image); this.schreib(); ctx.player.setVisible?.(false); g.off.push(() => ctx.player.setVisible?.(true)); this.skyTempo = ctx.sky.speed;
     const C = ctx.canvas; C.style.cursor = 'default'; g.off.push(() => { C.style.cursor = ''; }); g.listen(C, 'pointerdown', (e) => { if (e.button) return; this.maus.x = e.clientX; this.maus.y = e.clientY; this.maus.da = true; this.klick = this.halt = true; this.tippt = e.pointerType !== 'mouse'; }); g.listen(window, 'pointerup', () => { this.halt = false; }); g.listen(window, 'pointercancel', () => { this.halt = false; }); g.listen(window, 'pointermove', (e) => { if (abs(e.clientX - this.maus.x) + abs(e.clientY - this.maus.y) > 1) { this.maus.x = e.clientX; this.maus.y = e.clientY; this.maus.da = true; } });
     this.a.e.prost.addEventListener('click', () => { this.willProst = true; }); this.kam('anflug', true); g.camera((c, dt) => this.kamera(c, dt)); for (let c = 0; c < 32; c++) this.stapelLage(c); ctx.audio.music('river');
@@ -40,7 +40,7 @@ class Partie {
   // --- Zeit, Ton, Reden ---
   warte(sek) { return new Promise((res) => this.warter.push({ t: sek, res })); }
   ton(n, o) { return this.g.sound(n, o); }
-  /** Herbert sagt etwas aus dem Vorrat; p = Wahrscheinlichkeit */
+  /** Wolfgang sagt etwas aus dem Vorrat; p = Wahrscheinlichkeit */
   sag(art, p = 1, v = {}, o = {}) {
     if (Math.random() > p || this.redet > .6 && !o.wichtig) return; const l = Array.isArray(art) ? art : WORTE[art]; let s = l.filter((x) => !this.zuletzt.includes(x)); if (!s.length) s = l; s = wahl(s); this.zuletzt.push(s); if (this.zuletzt.length > 24) this.zuletzt.shift(); s = s.replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m); const sek = 1.3 + s.length * .052; this.a.blase(s, sek); this.redet = sek; this.h.p.speak?.(sek * .7); if (!o.ohneBlick) { this.h.schauDich(); this.blickT = sek; }
     try { this.stimme?.stop?.(); this.stimme = this.ctx.audio.voice?.(1944, s, { pos: this.h.mund(new THREE.Vector3()), vol: .9 }); } catch { /* stumm */ }
@@ -65,7 +65,7 @@ class Partie {
 
   // --- Ablauf ---
   async spiele() {
-    const { g } = this; this.a.zeig(); this.a.e.zettel.classList.add('sk-aus'); this.a.e.prost.classList.add('sk-aus'); this.a.augen([0, 0], false); this.a.frage(''); this.kam('herbert'); const alt = g.runner.best?.('skat') != null; await this.warte(.35); const pech = this.ctx.save.get('skat.pech', 0); this.h.pegel = min(3, pech); // nach Niederlagen trinkt er schon mal vor und spielt lockerer
+    const { g } = this; this.a.zeig(); this.a.e.zettel.classList.add('sk-aus'); this.a.e.prost.classList.add('sk-aus'); this.a.augen([0, 0], false); this.a.frage(''); this.kam('wolfgang'); const alt = g.runner.best?.('skat') != null; await this.warte(.35); const pech = this.ctx.save.get('skat.pech', 0); this.h.pegel = min(3, pech); // nach Niederlagen trinkt er schon mal vor und spielt lockerer
     this.sag(pech > 1 ? 'vorgetrunken' : alt ? 'noch' : this.ctx.edition?.winter ? 'winter' : 'gruss'); await this.warte(1.7);
     for (let r = 0; r < 3 && max(...this.siege) < 2; r++) await this.runde(r);
     await this.schluss();
@@ -92,7 +92,7 @@ class Partie {
     const w2 = []; T.deckel.forEach((m, i) => { if (i === t) w2.push(T.weg(m, { ...ANSAGEPLATZ, y: TH + .003, ry: PI * 2 - .2, dauer: .45, bogen: .16 }).then(() => this.knall(.3, ANSAGEPLATZ.x, ANSAGEPLATZ.z, false))); else T.weg(m, { x: m.userData.x + (i < t ? -1.4 : 1.4), y: TH + .3, dauer: .4, art: 'rein' }).then(() => { m.visible = false; }); }); this.alterTrumpf = t; for (const m of T.karten) m.userData.zielton = 1; T.glanzZiel.fill(0); this.zeile(); this.kam('tisch'); this.sag(WORTE.deins[t], .8, {}, { wichtig: true }); await Promise.all(w2);
   }
   async ansageEr() {
-    const { t: T, a: A, h: H } = this; A.frage('Herbert sagt an …'); H.denkt = true; H.schau(0, TH, -.36); await this.warte(1.1); const { t } = ansage(this.sicht(1).offen, 1, this.rnd, 90); H.denkt = false; this.trumpf = this.alterTrumpf = t; const m = T.deckel[t]; m.visible = true; T.setze(m, { x: .25, y: TH + .25, z: -.6, ry: 2, tx: .3, gr: 1.12 }); H.greif(m); await T.weg(m, { x: .1, y: TH + .003, z: -.02, ry: 0, tx: 0, dauer: .34, bogen: .08, art: 'knall' }); H.los(); this.knall(.72, .1, 0, false); this.sag(WORTE.meins[t], 1, {}, { wichtig: true }); A.frage(''); this.zeile(); await this.warte(1.0); await T.weg(m, { ...ANSAGEPLATZ, y: TH + .003, ry: -.2, dauer: .4, bogen: .08 });
+    const { t: T, a: A, h: H } = this; A.frage('Wolfgang sagt an …'); H.denkt = true; H.schau(0, TH, -.36); await this.warte(1.1); const { t } = ansage(this.sicht(1).offen, 1, this.rnd, 90); H.denkt = false; this.trumpf = this.alterTrumpf = t; const m = T.deckel[t]; m.visible = true; T.setze(m, { x: .25, y: TH + .25, z: -.6, ry: 2, tx: .3, gr: 1.12 }); H.greif(m); await T.weg(m, { x: .1, y: TH + .003, z: -.02, ry: 0, tx: 0, dauer: .34, bogen: .08, art: 'knall' }); H.los(); this.knall(.72, .1, 0, false); this.sag(WORTE.meins[t], 1, {}, { wichtig: true }); A.frage(''); this.zeile(); await this.warte(1.0); await T.weg(m, { ...ANSAGEPLATZ, y: TH + .003, ry: -.2, dauer: .4, bogen: .08 });
   }
   async kontraFrage(geber) {
     const A = this.a; if (geber === 1) { const v = schaetze(this.sicht(1).offen, this.trumpf, 0, 1, this.rnd, 140); if (v > 7) { this.h.hauen(); await this.warte(.34); this.sag('kontra', 1, {}, { wichtig: true }); await this.kontraAn(); } return; }
@@ -141,10 +141,10 @@ class Partie {
   }
   zurueckZumZug() { this.kam('tisch'); this.ok = this.ok2; this.phase = 'zug'; this.wahl.p = 0; if (!this.ok.includes(this.wahl.i)) this.wahl.i = this.ok[0]; this.frisch(); }
   async erwischt() {
-    const H = this.h; this.phase = 'erwischt'; this.kam('herbert'); H.hauen(); H.miene(-.9, { zorn: 1, braue: -.6, t: 3 }); this.ton('whistle', { vol: .25 }); await this.warte(.33); this.sag('erwischt', 1, {}, { wichtig: true }); this.a.flug('Erwischt!', this.welt(0, TH + .2, 0), 'knall'); await this.warte(1.15); this.kam('prost');
+    const H = this.h; this.phase = 'erwischt'; this.kam('wolfgang'); H.hauen(); H.miene(-.9, { zorn: 1, braue: -.6, t: 3 }); this.ton('whistle', { vol: .25 }); await this.warte(.33); this.sag('erwischt', 1, {}, { wichtig: true }); this.a.flug('Erwischt!', this.welt(0, TH + .2, 0), 'knall'); await this.warte(1.15); this.kam('prost');
     const l = []; for (const p of [0, 1]) for (let i = 0; i < 8; i++) if (this.unter[p][i] >= 0 && !this.kennt[1].has(this.unter[p][i])) l.push([p, i]); if (l.length) { const m = l.filter((x) => !x[0]), [p, i] = wahl(m.length ? m : l); this.erHebt = { p, i, k: 0, t: 0 }; H.schau(platz(p, i).x, TH, platz(p, i).z); H.nah = true; this.ton('card', { vol: .5 }); await this.warte(1.15); this.kennt[1].add(this.unter[p][i]); H.nah = false; H.miene(1, { braue: .8 }); H.lachen(.8); await this.warte(.35); } this.zurueckZumZug();
   }
-  /** Herbert lenkt ab und spickt selbst. Wer rechtzeitig „Finger weg!" ruft, darf bei ihm nachsehen. */
+  /** Wolfgang lenkt ab und spickt selbst. Wer rechtzeitig „Finger weg!" ruft, darf bei ihm nachsehen. */
   async schwan() {
     const H = this.h, A = this.a, l = []; this.schwanNr = 99; for (let i = 0; i < 8; i++) if (this.unter[0][i] >= 0 && !this.kennt[1].has(this.unter[0][i])) l.push(i); if (!l.length) return;
     this.ok2 = this.ok; this.phase = 'schwan'; this.greift = false; this.t.glanzZiel.fill(0); for (const m of this.t.karten) m.userData.zielton = 1; A.lupe(null); A.frage(''); A.tipp(0); this.sag(this.ctx.edition?.winter && Math.random() < .5 ? 'schwan_eis' : 'schwan', 1, {}, { wichtig: true, ohneBlick: true }); H.denkt = false; H.schau(2.4, 1.3, -1.6); this.ton('notify', { vol: .3 }); await this.warte(.9 + Math.random() * .5);
@@ -167,11 +167,11 @@ class Partie {
   // --- Runden- und Spielende ---
   async rundenEnde(geber) {
     const [d, e] = this.pts, A = this.a, H = this.h, du = d > 60 || d === 60 && geber === 0, k = this.kontra, plus = du ? (d + RUNDE) * k : k > 1 ? Math.round(d / 2) : d; this.siege[du ? 0 : 1]++; this.summe += plus; this.tempo = 1; this.zeilen.push([d, e, this.kontra > 1]); this.a.e.prost.classList.add('sk-aus'); A.tipp(0); A.zettel(null); await this.warte(.3); this.kam('zettel'); await this.warte(.45); this.schreib(); this.ton('cut', { vol: .25, rate: 1.6 }); A.siege(this.siege); await this.warte(.55); this.schwips = 0;
-    this.zeile(); A.flug(`+${plus} Punkte`, this.welt(-.56, TH + .02, .2), du ? 'du' : 'er'); this.ton(du ? 'success' : 'fail', { vol: .6 }); await this.warte(.35); if (du || k > 1) A.flug(du ? `${k > 1 ? 'Kontra doppelt! ' : ''}Runde +${RUNDE}` : 'Kontra: nur halb', this.welt(-.56, TH + .02, .34), du ? 'du klein' : 'er klein'); await this.warte(.8); this.kam('herbert'); this.ctx.audio.music('river'); this.drang = 0; if (du) { H.miene(-.6, { braue: .6, t: 3 }); this.sag(!this.stiche[1] ? 'schwarz' : e < 30 ? 'du_schneider' : 'du_runde', 1, {}, { wichtig: true }); } else { H.miene(1, { braue: .4, t: 3 }); H.lachen(1.4); this.sag(!this.stiche[0] ? 'schwarz' : d < 30 ? 'er_schneider' : 'er_runde', 1, {}, { wichtig: true }); } await this.warte(2.3);
+    this.zeile(); A.flug(`+${plus} Punkte`, this.welt(-.56, TH + .02, .2), du ? 'du' : 'er'); this.ton(du ? 'success' : 'fail', { vol: .6 }); await this.warte(.35); if (du || k > 1) A.flug(du ? `${k > 1 ? 'Kontra doppelt! ' : ''}Runde +${RUNDE}` : 'Kontra: nur halb', this.welt(-.56, TH + .02, .34), du ? 'du klein' : 'er klein'); await this.warte(.8); this.kam('wolfgang'); this.ctx.audio.music('river'); this.drang = 0; if (du) { H.miene(-.6, { braue: .6, t: 3 }); this.sag(!this.stiche[1] ? 'schwarz' : e < 30 ? 'du_schneider' : 'du_runde', 1, {}, { wichtig: true }); } else { H.miene(1, { braue: .4, t: 3 }); H.lachen(1.4); this.sag(!this.stiche[0] ? 'schwarz' : d < 30 ? 'er_schneider' : 'er_runde', 1, {}, { wichtig: true }); } await this.warte(2.3);
   }
   async schluss() {
     const du = this.siege[0] > this.siege[1], H = this.h, null2 = du && !this.siege[1]; if (null2) this.summe += ZUNULL; this.kam('weit'); this.a.e.oben.classList.add('sk-aus'); if (du) { this.ton('applause', { vol: .5 }); this.garten.jubel?.(); for (let i = 0; i < 54; i++) this.warte(i * .02).then(() => this.t.krume((Math.random() - .5) * 1.5, TH + .05, (Math.random() - .5) * .8, 2.6, wahl(['#d9a441', '#b5392b', '#2b7049', '#f3ead6', '#3f7fa0']), .017)); H.miene(.2, { braue: .9, t: 6 }); } else { H.miene(1, { t: 6 }); H.lachen(2); if (H.t.kruege[1].voll > .2) H.trink({ dauer: 1.2, schluck: .5 }); } this.sag(du ? 'du_partie' : 'er_partie', 1, {}, { wichtig: true }); this.ctx.save.set('skat.tipps', this.tippAn && !this.gelernt()); this.ctx.save.set('skat.pech', du ? 0 : this.ctx.save.get('skat.pech', 0) + 1); await this.warte(2.6);
-    const [a, b] = this.siege, s = this.summe, z = `${a}:${b} nach Runden${null2 ? `, dafür ${ZUNULL} Punkte extra` : ''}.`; this.phase = 'aus'; this.kam('karte'); this.a.e.blase.classList.remove('an'); this.g.finish(s, { text: { de: `${z} ${du ? null2 ? 'Herbert sucht seine Brille und eine Ausrede.' : 'Herbert will Revanche. Und seine Brille.' : b === 2 && a ? 'Knapp. Herbert nennt das Erfahrung.' : 'Herbert erzählt es schon der Kellnerin.'}` }, siege: [a, b] });
+    const [a, b] = this.siege, s = this.summe, z = `${a}:${b} nach Runden${null2 ? `, dafür ${ZUNULL} Punkte extra` : ''}.`; this.phase = 'aus'; this.kam('karte'); this.a.e.blase.classList.remove('an'); this.g.finish(s, { text: { de: `${z} ${du ? null2 ? 'Wolfgang sucht seine Brille und eine Ausrede.' : 'Wolfgang will Revanche. Und seine Brille.' : b === 2 && a ? 'Knapp. Wolfgang nennt das Erfahrung.' : 'Wolfgang erzählt es schon der Kellnerin.'}` }, siege: [a, b] });
   }
   gelernt() { return this.getippt.size >= 4; }
 
@@ -184,7 +184,7 @@ class Partie {
   eingabe(dt) {
     const I = this.g.input, A = this.a, an = (a) => I.pressed(a); if (I.locked) I.unlock(); const ph = this.phase, tr = this.maus.da && ph ? this.treffer() : null, bewegt = this.maus.x !== this.maus.ax || this.maus.y !== this.maus.ay || this.klick; this.maus.ax = this.maus.x; this.maus.ay = this.maus.y; const klick = this.klick; this.klick = false; if (klick) this.klickT = .2; this.klickT = max(0, (this.klickT ?? 0) - dt);
     let sx = 0, sy = 0; const x = I.axis('x'), y = I.axis('y'), r = abs(x) > .55 ? Math.sign(x) : 0, ry = abs(y) > .55 ? Math.sign(y) : 0; if (r) { if (r !== this.rx) { sx = r; this.rt = .3; } else if ((this.rt -= dt) < 0) { sx = r; this.rt = .11; } } this.rx = r; if (ry && ry !== this.ry) sy = ry; this.ry = ry; if (sx || sy) this.maus.da = false;
-    const ok = an('jump') || an('enter') || an('use') || an('fire') && !this.klickT, haelt = I.down('jump') || I.down('enter') || I.down('use') || this.halt && (tr || this.hebt); this.halt2 = haelt; if (an('horn')) { this.tippAn = !this.tippAn; this.ctx.save.set('skat.tipps', this.tippAn); this.getippt.clear(); if (!this.tippAn) A.tipp(0); this.g.toast(this.tippAn ? 'Tipps sind an.' : 'Tipps sind aus. Herbert nickt anerkennend.'); this.ton('click'); }
+    const ok = an('jump') || an('enter') || an('use') || an('fire') && !this.klickT, haelt = I.down('jump') || I.down('enter') || I.down('use') || this.halt && (tr || this.hebt); this.halt2 = haelt; if (an('horn')) { this.tippAn = !this.tippAn; this.ctx.save.set('skat.tipps', this.tippAn); this.getippt.clear(); if (!this.tippAn) A.tipp(0); this.g.toast(this.tippAn ? 'Tipps sind an.' : 'Tipps sind aus. Wolfgang nickt anerkennend.'); this.ton('click'); }
     if (ph === 'schwan') { const E = this.erHebt; this.zeiger(this.greift); if (this.greift && (an('talk') || this.willProst || klick && (this.tippt || !tr || tr.p === 0 && tr.i === E?.i))) this.stopp?.(true); } else if (ph === 'ansage') {
       let n = this.wahlT; const vor = n; if (sx) n = (n + sx + 5) % 5; if (tr && bewegt) n = tr.t; if (n !== this.wahlT) { this.wahlT = n; this.ton('hover', { vol: .5 }); this.frisch(); } if (ok || klick && tr && !(this.tippt && vor !== tr.t)) { this.ton('click'); this.entscheid(this.wahlT); } this.zeiger(!!tr);
     } else if (ph === 'kontra') { this.zeiger(false); if (an('talk')) this.entscheid(true); else if (ok) this.entscheid(false); }
@@ -228,7 +228,7 @@ class Partie {
 
 export default {
   id: 'skat', cat: 'stadt',
-  name: { de: 'Skat mit Opa Herbert', en: 'Skat with Grandpa Herbert' }, desc: { de: 'Offiziersskat zu zweit im Biergarten. Herbert ist seit 1971 ungeschlagen, behauptet er. Zwei Rundensiege reichen. Deine Augen sind deine Punkte, jeder Rundensieg bringt 50 dazu.', en: 'Two-player Skat in the beer garden. Best of three rounds, every card point counts.' },
+  name: { de: 'Skat mit Opa Wolfgang', en: 'Skat with Grandpa Wolfgang' }, desc: { de: 'Offiziersskat zu zweit im Biergarten. Wolfgang ist seit 1971 ungeschlagen, behauptet er. Zwei Rundensiege reichen. Deine Augen sind deine Punkte, jeder Rundensieg bringt 50 dazu.', en: 'Two-player Skat in the beer garden. Best of three rounds, every card point counts.' },
   how: [{ keys: 'Maus / ← →', de: 'Karte wählen', en: 'Choose a card' }, { keys: 'Klick / Leertaste', de: 'Ausspielen', en: 'Play it' }, { keys: 'E', de: 'Prost! Er trinkt, du spickst. Sonst: Finger weg!', en: 'Cheers! He drinks, you peek' }, { keys: 'H', de: 'Tipps an und aus', en: 'Hints on and off' }],
   place: { x: +(ORT.x + sin(ORT.h) * 2.6).toFixed(1), z: +(ORT.z + cos(ORT.h) * 2.6).toFixed(1), heading: ORT.h }, radius: 3, hour: STUNDE[0], weather: 'clear', countdown: false,
   score: { unit: { de: 'Punkte', en: 'points' }, better: 'high', medals: [80, 250, 305] },

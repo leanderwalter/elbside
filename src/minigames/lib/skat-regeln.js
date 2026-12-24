@@ -1,4 +1,4 @@
-// Offiziersskat: Regeln und Herberts Kopf. Reine Rechnung ohne Grafik, läuft auch in Node (Test).
+// Offiziersskat: Regeln und Wolfgangs Kopf. Reine Rechnung ohne Grafik, läuft auch in Node (Test).
 // Karte 0..31 = Farbe * 8 + Rang. Farbe 0 Kreuz, 1 Pik, 2 Herz, 3 Karo. Rang 0 Sieben, 1 Acht, 2 Neun, 3 Dame, 4 König, 5 Zehn, 6 Ass, 7 Bube.
 export const FARBEN = ['Kreuz', 'Pik', 'Herz', 'Karo', 'Grand'], RAENGE = ['7', '8', '9', 'D', 'K', '10', 'A', 'B'];
 export const RANGNAMEN = ['Sieben', 'Acht', 'Neun', 'Dame', 'König', 'Zehn', 'Ass', 'Bube'], AUGEN = [0, 0, 0, 3, 4, 10, 11, 2];
@@ -27,7 +27,7 @@ export function geben(rnd) {
 }
 
 // ---------------------------------------------------------------- Rechenkern
-// Ein Zustand sind flache Felder, damit tausende Verläufe je Bild durchlaufen. Werte sind Augendifferenzen aus Sicht von Spieler 1 (Herbert).
+// Ein Zustand sind flache Felder, damit tausende Verläufe je Bild durchlaufen. Werte sind Augendifferenzen aus Sicht von Spieler 1 (Wolfgang).
 const K = new Int8Array(32 * 5), P = new Int8Array(32), A = new Int8Array(32); // Klasse je Trumpf, Kraft, Augen
 for (let c = 0; c < 32; c++) { P[c] = kraft(c, 0); A[c] = AUGEN[c & 7]; for (let t = 0; t < 5; t++) K[t * 32 + c] = klasse(c, t); }
 const O = new Int8Array(16), U = new Int8Array(16), RO = new Int8Array(16), RU = new Int8Array(16); let T = 0;
@@ -71,7 +71,7 @@ function antwort(p, i, c, stiche, al, be) {
 }
 
 /**
- * Herbert denkt. Er sieht nur, was auf dem Tisch liegt: sicht = { t, offen: [[8],[8]], unter: [[8],[8]] mit VERDECKT für Unbekanntes, weg: Menge gespielter Karten, dran: 0|1, liegt: Karte|-1, slot }.
+ * Wolfgang denkt. Er sieht nur, was auf dem Tisch liegt: sicht = { t, offen: [[8],[8]], unter: [[8],[8]] mit VERDECKT für Unbekanntes, weg: Menge gespielter Karten, dran: 0|1, liegt: Karte|-1, slot }.
  * schritt(ms) rechnet in Häppchen weiter, wahl() nennt den besten Stapel.
  */
 export class Kopf {
