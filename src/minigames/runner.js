@@ -1,6 +1,7 @@
 // Führt Minispiele aus: Orte in der Welt, Startkarte, Countdown, HUD, Wertung, Medaillen, Aufräumen. Ein Spiel je Datei in games/, Vertrag in docs/ARCHITEKTUR.md.
 import { t } from '../core/i18n.js';
 import { Ball } from '../core/ball.js';
+import { Aufbau } from '../core/aufbau.js';
 import { anders, anleitung, geraet, spielText } from '../ui/anleitung.js';
 /** Zahl mit Dezimalkomma */
 const komma = (v, n) => v.toFixed(n).replace('.', ',');
@@ -8,8 +9,10 @@ const komma = (v, n) => v.toFixed(n).replace('.', ',');
 const EINZAHL = { Punkte: 'Punkt', Schläge: 'Schlag', Sterne: 'Stern', Flaschen: 'Flasche' };
 const glatt = (s) => String(s).replace(/(?<![\d.,])\d{4,}/g, (z) => (+z).toLocaleString('de-DE')).replace(/^1 (\p{L}+)$/u, (g, w) => EINZAHL[w] ? '1 ' + EINZAHL[w] : g);
 const files = import.meta.glob('./games/*.js'), MEDAL = ['', '🥉', '🥈', '🥇'];
+/** Spiele, die beim Laden selbst etwas fragen (Streckenwahl): Sie bekommen keine Startkarte vor dem Aufbau */
+const FRAGT_SELBST = new Set(['ausfahrt']);
 export default {
-  id: 'minigames', active: null, list: [], byId: {},
+  id: 'minigames', active: null, list: [], byId: {}, gebaut: new Set(),
   /** Quelltexte holen, während Gelände und Straßen entstehen; init bekommt sie dann aus dem Modulspeicher */
   async vorab(ctx) { await ctx.nach('world'); if (!ctx.query.has('games')) for (const f of Object.values(files)) f().catch(() => {}); },
   async init(ctx) {
@@ -31,29 +34,32 @@ export default {
   async start(id, opt = {}) {
     const s = this.byId[id], { ctx } = this; if (!s || this.active) return null; const L = this.letzt; if (L?.id === id && performance.now() - L.t < 1500) opt = { nochmal: true, ...opt }; this.letzt = null; /* „Neustart“ im Pausenmenü: abbrechen und gleich wieder starten */ const g = new Game(ctx, s, opt, this); this.active = g; ctx.bus.emit('minigame:start', { id }); ctx.input.unlock();
     const back = { x: ctx.player.pos.x, z: ctx.player.pos.z, y: ctx.player.pos.y, h: ctx.player.heading }; g.back = opt.heim ?? back; let res = null;
+    const bau = this.bau = new Aufbau(ctx, s.name, !this.gebaut.has(id)), raus = () => { if (g.result) throw 'quit'; }; g.raus = () => bau.nein(); // hinter der Blende wird gebaut; so lange liegt die Startkarte oder ein Zettel darüber (core/aufbau.js)
     try {
-      ctx.player.lock?.('minigame'); await ctx.ui.fade(true, 250);
+      ctx.player.lock?.('minigame'); await ctx.ui.fade(true, 250); raus();
+      const ja = opt.story || opt.nochmal || FRAGT_SELBST.has(id) || ctx.query.has('test') ? null : card(ctx, this, s, bau).then((ok) => { if (!ok && !bau.ende && !g.result) { g.result = { score: null, failed: true, quit: true }; bau.nein(); } });
       if (!opt.heim && s.place && Math.hypot(back.x - s.place.x, back.z - s.place.z) > 60) { g.back = { x: s.place.x, z: s.place.z, h: s.place.heading ?? 0 }; }
-      if (s.place) { ctx.player.teleport(s.place.x, s.place.z, s.place.heading ?? 0); await ctx.world.loadAround(s.place.x, s.place.z, 700); }
+      if (s.place) { ctx.player.teleport(s.place.x, s.place.z, s.place.heading ?? 0); await ctx.world.loadAround(s.place.x, s.place.z, 700); raus(); }
       if (s.hour != null) { g.oldHour = ctx.sky.hour; ctx.sky.setHour(ctx.sky.tagstunde?.(s.hour) ?? s.hour); } if (s.weather) { g.oldWeather = ctx.sky.weather; ctx.sky.setWeather(s.weather); }
-      await s.load?.(g); g.loaded = true; await ctx.programme?.fertig(ctx.lichter?.frisch ? 15000 : 5000); /* Grafikprogramme noch hinter der Blende übersetzen; bringt das Spiel eigene Lichter mit, die core/lichter.js nicht tauschen kann, sind es beim ersten Mal viele */ await ctx.ui.fade(false, 250);
-      if (!opt.story && !opt.nochmal && !ctx.query.has('test')) { const ok = await card(ctx, this, s); if (!ok) { g.result = { score: null, failed: true, quit: true }; throw 'quit'; } }
+      bau.weiter(1); g.gebaut = true; await s.load?.(g); g.loaded = true; raus(); bau.weiter(2);
+      await Promise.race([ctx.programme?.fertig(ctx.lichter?.frisch ? 15000 : 5000), bau.aus]); raus(); this.gebaut.add(id); /* Grafikprogramme noch hinter der Blende übersetzen; bringt das Spiel eigene Lichter mit, die core/lichter.js nicht tauschen kann, sind es beim ersten Mal viele */
+      bau.voll(); await ctx.ui.fade(false, 250); bau.offen(); await ja; raus();
       if (s.countdown !== false && !ctx.query.has('test')) for (const n of ['3', '2', '1', { de: 'Los!', en: 'Go!' }]) { ctx.ui.banner(n, '', { big: true, ms: 650 }); ctx.audio.play(n === '3' || n === '2' || n === '1' ? 'count' : 'go'); await wait(700); }
       ctx.input.update(); g.running = g.lief = true; s.start?.(g); res = await g.done;
-    } catch (e) { if (e !== 'quit') { console.error('[minispiel]', id, e); ctx.ui.toast({ de: 'Das Spiel ist leider gestolpert.', en: 'Sorry, that game tripped over itself.' }); } res = g.result ?? { score: null, failed: true }; }
+    } catch (e) { if (e !== 'quit') { console.error('[minispiel]', id, e); ctx.ui.toast({ de: 'Das Spiel ist leider gestolpert.', en: 'Sorry, that game tripped over itself.' }); } res = g.result ?? { score: null, failed: true, quit: !g.lief }; } // beim Laden gestolpert: Die Blende ist noch zu, eine Ergebniskarte sähe niemand
     if (res.quit && g.lief) this.letzt = { id, t: performance.now() }; g.running = false; let again = false;
     if (!res.quit) { const m = res.failed ? 0 : this.medal(s, res.score), old = this.best(id), hi = s.score?.better !== 'low', rec = !res.failed && res.score != null && (old == null || (hi ? res.score > old : res.score < old)); res.medal = m; res.record = rec;
       if (rec) ctx.save.set('best', { ...ctx.save.get('best', {}), [id]: res.score }); const pay = res.failed ? 0 : [2, 5, 10, 20][m]; if (pay) ctx.save.addMoney(pay, 'minigame'); ctx.bus.emit('minigame:end', { id, ...res });
       ctx.audio.play(res.failed ? 'fail' : m >= 2 ? 'fanfare' : 'success'); if (!opt.story && !ctx.query.has('test')) again = await result(ctx, this, s, res, pay, old); } else ctx.bus.emit('minigame:end', { id, ...res });
-    await ctx.ui.fade(true, 200); try { s.stop?.(g); } catch (e) { console.error(e); } g.dispose(); this.active = null;
+    await ctx.ui.fade(true, 200); if (g.gebaut) try { s.stop?.(g); } catch (e) { console.error(e); } g.dispose(); this.active = null;
     if (g.oldHour != null) ctx.sky.setHour(g.oldHour); if (g.oldWeather) ctx.sky.setWeather(g.oldWeather);
-    if (this.letzt) this.letzt.t = performance.now(); if (!opt.stay) ctx.player.teleport(g.back.x, g.back.z, g.back.h, g.back.y); ctx.cam.override(null); if (again) return this.start(id, { ...opt, nochmal: true, heim: g.back }); // die Blende bleibt zu, der Rückweg ist der vom ersten Versuch
+    if (this.letzt) this.letzt.t = performance.now(); if (!opt.stay) ctx.player.teleport(g.back.x, g.back.z, g.back.h, g.back.y); ctx.cam.override(null); bau.weg(); this.bau = null; if (again) return this.start(id, { ...opt, nochmal: true, heim: g.back }); // die Blende bleibt zu, der Rückweg ist der vom ersten Versuch
     ctx.player.unlock?.('minigame'); await ctx.ui.fade(false, 250); return res;
   },
   quit() { this.active?.quit(); },
   update(dt) { const g = this.active; if (!g?.running) return; g.time += dt; try { g.spec.update?.(g, dt); for (const f of g.ticks) f(dt); if (g.left != null && g.running) { g.left = Math.max(0, g.left - dt); g.hud('time', { de: 'Zeit', en: 'Time' }, komma(g.left, g.left < 10 ? 1 : 0)); if (g.left <= 0) { g.left = null; g.onTime?.(); } } } catch (e) { console.error('[minispiel]', g.spec.id, e); if (++g.errors > 5) g.fail({ de: 'Hier klemmt gerade was. Das lag nicht an dir.', en: 'Game error' }); } },
   /** Pause und Abbruch während des Spiels macht das Pausenmenü (ui/menu.js). Hier nur: Startkarte neu beschriften, wenn das Gerät wechselt */
-  frame() { if (this.karte && this.karte.geraet !== geraet(this.ctx)) this.karte.neu(); this.riegel?.bild(this.ctx.input.gamepad); },
+  frame() { if (this.karte && this.karte.geraet !== geraet(this.ctx)) this.karte.neu(); this.riegel?.bild(this.ctx.input.gamepad); this.bau?.bild(); },
 };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -75,7 +81,7 @@ class Game {
   fail(text) { if (!this.running) return; this.running = false; this.result = { score: null, failed: true, text }; this.resolve(this.result); }
   /** offene Wette (Betrag in s.wette, das Rennen läuft schon): Wer abbricht, neu startet oder die Seite schließt, verliert den Einsatz. Im Ziel rechnet das Spiel selbst ab (strassenrennen.js, abschluss) */
   einsatzWeg() { const { s, opt, ctx } = this, w = this.running && !opt.story && !['laden', 'wahl'].includes(s.phase) && !(s.phase === 'ziel' && s.geschlagen) ? s.wette : 0; if (!(w > 0)) return; s.wette = 0; ctx.save.addMoney(-w, 'wette'); ctx.ui.toast({ de: `Aufgegeben. Der Einsatz bleibt beim Gegner: −${w} €.` }, { icon: 'muenze' }); }
-  quit() { this.einsatzWeg(); this.running = false; this.result = { score: null, failed: true, quit: true }; this.resolve(this.result); }
+  quit() { this.einsatzWeg(); this.running = false; this.result = { score: null, failed: true, quit: true }; this.resolve(this.result); this.raus?.(); }
   tick(f) { this.ticks.push(f); return () => { this.ticks = this.ticks.filter((x) => x !== f); }; }
   collider(c) { const k = this.world.addCollider(c); this.off.push(() => this.world.removeCollider(k)); return k; }
   on(ev, f) { this.off.push(this.ctx.bus.on(ev, f)); }
@@ -120,13 +126,14 @@ class Riegel {
   bild(pad) { const p = !!pad?.buttons[0]?.pressed; if (this.da && !p) this.los = performance.now(); this.da = p; if (this.i) this.i.style.transform = `scaleX(${this.rest.toFixed(3)})`; }
   weg() { removeEventListener('keyup', this.hoch, true); this.i?.remove(); this.i = null; }
 }
-function show(ctx, html, ergebnis = false) {
+/** bau: die Karte liegt über der Blende, dahinter wird noch gebaut. „Los geht’s“ gilt erst, wenn alles steht, wird aber schon angenommen */
+function show(ctx, html, ergebnis = false, bau = null) {
   return new Promise((res) => {
-    const R = ctx.minigames, d = document.createElement('div'); d.className = 'mg-card'; d.innerHTML = html; const riegel = ergebnis ? R.riegel = new Riegel(d) : null, close = ctx.ui.panel(d, { modal: true });
-    const end = (v) => { removeEventListener('keydown', key); if (riegel) { riegel.weg(); R.riegel = null; } close(); res(v); }, key = (e) => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); if (!e.repeat && !riegel?.rest) end('ok'); } if (e.code === 'Escape') end('no'); if (e.code === 'KeyR' && ergebnis) end('again'); }; addEventListener('keydown', key);
+    const R = ctx.minigames, d = document.createElement('div'); d.className = bau ? 'mg-card bau' : 'mg-card'; d.innerHTML = html + (bau?.fuss() ?? ''); const riegel = ergebnis ? R.riegel = new Riegel(d) : null, close = ctx.ui.panel(d, { modal: true });
+    const end = (v) => { if (v === 'ok' && bau && !bau.steht) return bau.merken(() => end('ok')); bau?.karteZu(); removeEventListener('keydown', key); if (riegel) { riegel.weg(); R.riegel = null; } close(); res(v); }, key = (e) => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); if (!e.repeat && !riegel?.rest) end('ok'); } if (e.code === 'Escape') end('no'); if (e.code === 'KeyR' && ergebnis) end('again'); }; addEventListener('keydown', key); bau?.karte(d, end);
     d.addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b && !(e.detail === 0 && riegel?.rest)) end(b.dataset.v); }); setTimeout(() => d.querySelector('[data-v=ok]')?.focus(), 50); // detail 0: Klick kam von Taste oder Gamepad (ui.js)
   });
 }
 const tasten = (ctx, s) => anleitung(ctx, s).map((h) => `<li><kbd>${h.k}</kbd><span>${h.s}</span></li>`).join('');
-async function card(ctx, R, s) { const m = s.score?.medals, b = R.best(s.id), K = R.karte = { geraet: geraet(ctx), neu() { K.geraet = geraet(ctx); const l = document.querySelector('.mg-card .mg-how'); if (l) { l.innerHTML = tasten(ctx, s); ctx.ui.passend?.(l.closest('.mg-card')); } } }; try { return await show(ctx, `<h2>${t(s.name)}</h2><p>${t(s.desc)}</p>${s.how?.length ? `<ul class="mg-how">${tasten(ctx, s)}</ul>` : ''}${m ? `<div class="mg-medals">${m.map((v, i) => `<span>${MEDAL[i + 1]} ${R.fmt(s, v)}</span>`).join('')}</div>` : ''}${b != null ? `<p class="mg-best">${t({ de: 'Dein Rekord', en: 'Your best' })}: <b>${R.fmt(s, b)}</b></p>` : ''}<div class="mg-btns"><button data-v="ok">${t({ de: 'Los geht’s', en: 'Let’s go' })}</button><button data-v="no">${t({ de: 'Lieber nicht', en: 'Not now' })}</button></div>`) === 'ok'; } finally { R.karte = null; } }
+async function card(ctx, R, s, bau) { const m = s.score?.medals, b = R.best(s.id), K = R.karte = { geraet: geraet(ctx), neu() { K.geraet = geraet(ctx); const l = document.querySelector('.mg-card .mg-how'); if (l) { l.innerHTML = tasten(ctx, s); ctx.ui.passend?.(l.closest('.mg-card')); } } }; try { return await show(ctx, `<h2>${t(s.name)}</h2><p>${t(s.desc)}</p>${s.how?.length ? `<ul class="mg-how">${tasten(ctx, s)}</ul>` : ''}${m ? `<div class="mg-medals">${m.map((v, i) => `<span>${MEDAL[i + 1]} ${R.fmt(s, v)}</span>`).join('')}</div>` : ''}${b != null ? `<p class="mg-best">${t({ de: 'Dein Rekord', en: 'Your best' })}: <b>${R.fmt(s, b)}</b></p>` : ''}<div class="mg-btns"><button data-v="ok">${t({ de: 'Los geht’s', en: 'Let’s go' })}</button><button data-v="no">${t({ de: 'Lieber nicht', en: 'Not now' })}</button></div>`, false, bau) === 'ok'; } finally { R.karte = null; } }
 async function result(ctx, R, s, r, pay, old) { return await show(ctx, `<h2>${r.failed ? t({ de: 'Daneben!', en: 'So close!' }) : [t({ de: 'Geschafft', en: 'Done' }), 'Bronze!', t({ de: 'Silber!', en: 'Silver!' }), 'Gold!'][r.medal] + ' ' + MEDAL[r.medal]}</h2>${r.score != null ? `<p class="mg-score">${R.fmt(s, r.score)}</p>` : ''}${r.text ? `<p>${t(r.text)}</p>` : ''}${r.record ? `<p class="mg-best">${t({ de: 'Neuer Rekord', en: 'New record' })}</p>` : old != null ? `<p class="mg-best">${t({ de: 'Rekord', en: 'Best' })}: ${R.fmt(s, old)}</p>` : ''}${pay ? `<p class="mg-pay">+ ${pay} €</p>` : ''}<div class="mg-btns"><button data-v="again">${t({ de: 'Noch mal (R)', en: 'Again (R)' })}</button><button data-v="ok">${t({ de: 'Weiter', en: 'Continue' })}</button></div>`, true) === 'again'; }

@@ -11,14 +11,15 @@ const VOR = 5, GEDULD = 14, HOECHSTENS = 300; // Sekunden bis zum ersten Wort, b
 export function ersteFahrt(ctx) {
   const { ui, bus, save, map, missionen: Auftraege, schwalbe } = ctx, S = schwalbe?.sozius, los = []; let stufe = 'anfang', uhr = 0, wer = null, ziel = null, text = null, aus = false;
   const wo = () => ctx.player?.vehicle?.pos ?? ctx.player?.pos, name = (l) => t(l.name).split(',')[0];
-  const aufgabe = (s) => { text = s; ui.objective(s); }, sagt = (s) => { ui.subtitle('kaethe', s); save.set('erstefahrt', 1); };
+  // Weggeräumt wird nur der eigene Auftrag, und zwar immer: Hat inzwischen ein Spiel, ein Kapitel oder eine Schicht etwas hingeschrieben, bleibt das stehen.
+  const aufgabe = (s) => { if (s || text && ui._ziel?.[0] === text) ui.objective(s); text = s; }, sagt = (s) => { ui.subtitle('kaethe', s); save.set('erstefahrt', 1); };
   // Der neue Auftrag meldet sich sonst im selben Augenblick und nennt ein zweites Ziel: Er ist gleich danach dran.
   const zurueck = !!Auftraege && !Auftraege.gerufen; if (zurueck) Auftraege.gerufen = true;
   if (S) S.naechst = Math.min(S.naechst, 0); // jetzt gleich darf jemand winken, nicht erst nach 40 s
   ui.nurMarken = (id) => /^(erste:|sozius:ziel|schwalbe$|karte:ziel)/.test(id);
 
   const ende = () => {
-    if (aus) return; aus = true; for (const f of los) f(); ui.nurMarken = null; ui.marker('erste:ziel', null); if (text && ui.aufgabe && !ctx.story?.active && !ctx.missionen?.lauf && !ctx.jobs?.active && !ctx.minigames?.active) ui.objective(null);
+    if (aus) return; aus = true; for (const f of los) f(); ui.nurMarken = null; ui.marker('erste:ziel', null); aufgabe(null);
     if (ziel && map?.ziel === ziel.weg) map.clearRoute(); if (zurueck && !Auftraege.lauf) { Auftraege.gerufen = false; Auftraege.seit = null; }
   };
   const hin = (p, label, icon) => { ui.marker('erste:ziel', { x: p.x, y: p.y != null ? p.y + 2.35 : undefined, z: p.z, label, icon, color: '#d9a441' }); map?.setRoute?.(p.x, p.z, { label }); ziel = { x: p.x, z: p.z, weg: map?.ziel }; };

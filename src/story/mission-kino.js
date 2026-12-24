@@ -178,7 +178,7 @@ export function kino(s, { linie, fahrt } = {}) {
   // ------------------------------------------------------------------ Fahrblicke
   const BLICK = {
     zurueck: ({ ziel }) => { const p = ziel?.v?.pos ?? ziel?.pos ?? ziel, b = bezug(), a = p ? klemm(dreh(atan2(p.x - b.x, p.z - b.z) - b.h), -.7, .7) : 0; return { az: a + PI - .36, neig: .06, dist: p ? 4.3 : 3.4, vor: -1.6, quer: 0, auf: -.05, fov: p ? 40 : 52, sek: 1.5 }; }, // gegenüber dem Verfolger: Er steht im Bild immer neben den beiden, auch in der Kurve
-    lauer: () => ({ az: PI - .3, neig: .15, dist: 6.6, vor: -3, quer: 0, auf: .05, fov: 27, sek: 4 }),
+    lauer: ({ ziel: p }) => { const b = bezug(), a = p ? dreh(atan2(p.x - b.x, p.z - b.z) - b.h) : 0; return { az: a + PI - .3, neig: .15, dist: 6.6, vor: -3 * cos(a), quer: 3 * sin(a), auf: .05, fov: 27, sek: 4 }; }, // gegenüber der Stelle, an der er sucht, egal wie herum man angehalten hat
     passage: () => ({ az: .1, neig: -.05, dist: 2.7, vor: 3, quer: 0, auf: -.05, fov: 80, sek: 1.9, decke: 3.3 }),
     seite: ({ ziel }) => { const p = ziel?.pos ?? ziel, b = bezug(); let r = fahrt?.art === 'auto' ? -1 : 1; if (p) r = (p.x - b.x) * cos(b.h) - (p.z - b.z) * sin(b.h) > 0 ? -1 : 1; return { az: r * .6, neig: .13, dist: 4.3, vor: 2.2, quer: -r * .9, auf: -.15, fov: 58, sek: 1.9 }; }, // von der freien Seite, aber über der Fahrbahn: am Rand stehen Bäume und Hecken, über den Spieler auf den Wagen
     polonaise: () => ({ az: PI + .42, neig: .36, dist: 10.5, vor: -12, quer: 0, auf: -2.1, fov: 48, sek: 2.2 }), // von vorn oben die ganze Reihe: ihr zwei, Bolle, Rettungswagen, Kranz
@@ -189,7 +189,7 @@ export function kino(s, { linie, fahrt } = {}) {
   /** Ist die Linie auf den nächsten m Metern gerade genug? */
   const gerade = (m) => { if (!linie || !fahrt) return true; const h = linie.an(fahrt.s).h; for (let d = 5; d <= m; d += 5) if (abs(dreh(linie.an(fahrt.s + d).h - h)) > .24) return false; return abs(fahrt.seit ?? 0) < 9; };
   /** fährt niemand vor ihm her? Sonst sieht er beim Blick nach hinten den Vordermann nicht bremsen */
-  const freieFahrt = (v, m) => { const fx = -sin(v.heading), fz = -cos(v.heading); for (const w of vehicles.list) { if (w === v || !w.pos || w.kinematic && abs(w.speed ?? 0) > max(3, abs(v.speed ?? 0) * .8)) continue; const dx = w.pos.x - v.pos.x, dz = w.pos.z - v.pos.z, a = dx * fx + dz * fz; if (a > 0 && a < m && abs(dx * fz - dz * fx) < 2.2) return false; } return true; };
+  const freieFahrt = (v, m) => { const fx = -sin(v.heading), fz = -cos(v.heading); for (const w of vehicles.list) { if (w === v || !w.pos || w.kinematic && abs(w.speed ?? 0) > max(3, abs(v.speed ?? 0) * .8)) continue; const dx = w.pos.x - v.pos.x, dz = w.pos.z - v.pos.z, a = dx * fx + dz * fz, zu = max(0, sin(w.heading ?? 0) * fx + cos(w.heading ?? 0) * fz) * abs(w.speed ?? 0); if (a > 0 && a < m + zu * 2.4 && abs(dx * fz - dz * fx) < (zu > 2 ? 3.4 : 2.2)) return false; /* Gegenverkehr ist doppelt so schnell da */ } return true; };
   /** Steht der Verfolger gerade wirklich hinter ihnen und nicht noch hinter der Hausecke? Sonst zeigt der Blick zurück nur Hecke */
   const dahinter = (v, ziel) => { const p = ziel?.v?.pos; if (!p) return true; const dx = p.x - v.pos.x, dz = p.z - v.pos.z; return hypot(dx, dz) < 45 && abs(dreh(atan2(dx, dz) - v.heading)) < .55 && sicht(vA.set(v.pos.x, v.pos.y + 1.6, v.pos.z), p.x, p.y + 1.6, p.z) > .8; };
   C.blick = (name, o = {}) => {

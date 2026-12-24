@@ -4,6 +4,7 @@ Verbindliche Vorgabe für fünf Leute, die gleichzeitig bauen (A bis E, Abschnit
 
 > **Stand nach dem Zusammenbau**: Die Mission läuft komplett, Notfassungen sind raus. Wo Text und Code abweichen, gilt der Code (`src/story/missionen/m1.js`): Der Auftakt ist gekürzt, in Schritt 4 steht ein Blitzer (s 1212, ab 38 km/h, Puls +16), Bolle kommt spätestens bei s 1440, im Versteck schaut die Kamera von vorn auf die beiden (`C.blick('lauer')`), Durchsage und Funk nennen das Fahrzeug, das wirklich fährt. Sie läuft in Sommer und Weihnachts-Edition. Wer aus einem Film losrollt, hat rund 140 m freie Straße. Solange sie läuft, schweigen fremde Meldungen und Marken; der Spielstand bleibt der von vor dem Start.
 > **Nach der zweiten Prüfrunde** (Spannung, Neuling, Haltbarkeit): Bolle schießt aus Seitenstraßen (`F.schiesst`: vor dem Markt und in dem Augenblick, in dem er wieder da ist). Jeder Kniff bekommt eine Zeile von Käthe und einen Funkspruch von Kranz (`PROTOKOLL`), sie steht dafür am Straßenrand (`nische`). Vor dem Kreisel nur Fahrtwind, dann Satz, Musik, Auftrag und Marke zugleich. Nach der Rampe rennen alle vier zu Fuß hinterher (`rennen`, `C.blick('verfolgt')`), am Ziel geht der Hausmeister zuschließen. Ohne Käthe zählt kein Meter und kein Ziel („Hol Käthe ab.“). Wer überspringt, kommt an, bekommt aber Fleiß „befreit“, 5 € und keine Bestleistung.
+> **Nach der dritten Runde** (Verfolger sichtbar): Ein Rückspiegel über dem Tacho, Blaulicht auf Wänden und Pflaster und Passanten, die nach hinten zeigen, halten Bolle im Bild (`src/story/mission-spiegel.js`, Abschnitt 6). „Lass Bolle herankommen.“ dauert nur noch wenige Sekunden. Fahrblicke beginnen nur, wenn die Kamera hinter dem Fahrer steht und vorn kein langsameres Fahrzeug im Weg ist.
 > **Nachfahren**: `await E.missionen.probe('schlosskirche-schule', { sek: 75, raffer: 9 })`, dazu `art: 'tapsig'`, `wagen: 'trabant'`, `halt: 'start' | 'kloster' | 'wende' | 'stern' | 'linden'`, `filme: true`.
 
 - **Kennung**: `schlosskirche-schule` · **Titel**: „Reife Leistung“ · **Unterzeile**: „Käthe, 78, hat heute einen Termin.“
@@ -126,9 +127,9 @@ Uhrzeit im Spiel 9:04 (`hour: 9.07`), Wetter klar. Spannung von 0 bis 10.
 
 **3 `versteck`.** Ziel ist ein Ring um (152, -246), Radius 8 m. Drinnen anhalten, B spielt `versteckt()`: Bolle rollt von (67.5, -268) die Mauerstraße bis (124, -273) heran, schaut drei Sekunden, dreht ab. Gas, Hupe oder Fernlicht verraten dich: Er kommt fünf Meter näher und die Zeit beginnt neu, höchstens zweimal, danach gilt es als geschafft. Dann Film `wende` mit einer Antwort zur Wahl. Kamera nach Westen und Norden, nie nach Osten (Gedenkboot).
 
-**4 `verdaechtig`.** Start rollend. Puls 71, Ziel 150. Punkte siehe Abschnitt 6. Nach 35 s steigt der Puls von allein um 3 je Sekunde; bei s 1560 springt er auf jeden Fall auf 150. Dann biegt Bolle hinter dir ein (Blaulicht im Rücken), Gespräch über den Ausweis bis zum Kreisel.
+**4 `verdaechtig`.** Start rollend. Puls 71, Ziel 150. Punkte siehe Abschnitt 6. Nach 35 s steigt der Puls von allein um 3 je Sekunde; bei s 1560 springt er auf jeden Fall auf 150. Bei Puls 150, spätestens s 1440, meldet sich Bolle sofort über Funk und schießt aus der nächsten Seitenstraße (Fenster 2,4 bis 5 s Fahrt voraus) oder setzt sich 26 m hinter dich in den Spiegel. Danach Gespräch über den Ausweis bis zum Kreisel.
 
-**5 `staffel`.** Sternstraße ist für den Verkehr gesperrt. Bolle fährt links neben dir (im Auto rechts), passt sich deinem Tempo an und kommt auf etwa 2 m heran, wenn du die Spur hältst. Griff 1 ab s 1830 (Mettbrötchen, spätestens s 1930), Griff 2 ab dem Ende der Zeilen (Ausweis gegen Bratwurst, spätestens s 2060). Klappt ein Griff nicht rechtzeitig, wird geworfen und gefangen: kostet nur Note. Bei s 2009 kommt der Rettungswagen aus der Wichernstraße und folgt Bolle; Kranz folgt seit dem Kreisel und biegt bei s 2110 blinkend rechts ab, damit sie vorn wieder auftauchen kann. Kamerablick `polonaise` nach vorn auf die ganze Schlange, sobald alle hintereinander fahren.
+**5 `staffel`.** Sternstraße ist für den Verkehr gesperrt. Bolle fährt links neben dir (im Auto rechts), passt sich deinem Tempo an und kommt auf etwa 2 m heran, wenn du die Spur hältst. Griff 1 ab s 1830 (Mettbrötchen, spätestens s 1930), Griff 2 ab dem Ende der Zeilen (Ausweis gegen Bratwurst, spätestens s 2060). Klappt ein Griff nicht rechtzeitig, wird geworfen und gefangen: kostet nur Note. Bei s 2009 kommt der Rettungswagen aus der Wichernstraße und folgt Bolle; Kranz folgt seit dem Kreisel und biegt bei s 2110 blinkend rechts ab, damit sie vorn wieder auftauchen kann. Kamerablick `polonaise` von vorn oben auf die ganze Schlange, sobald alle hintereinander fahren: Bolle und Rettungswagen in der Bildmitte, frei von der Pulsanzeige.
 
 **6 `rechts`.** Ab s 2215 Musik aus. Am Straßenrand ein echtes Hinweisschild: links „Ostsee 300 km“, rechts „Hundertwasserschule 300 m“. Käthe muss es selbst sagen. **Links ist erlaubt**: Wer nach Westen auf die Schillerstraße fährt, hört „Das ist links. Ich sag nichts. Ich war da schon mal.“ und nach 150 m „Diesmal dreh ich um.“, bekommt `links = true` (Sonderlob im Zeugnis) und das Ziel zeigt zurück. Rechts steht Kranz quer. Bolle überholt, hält neben ihr, sie setzt zurück, die Lücke ist spätestens offen, wenn du 14 m entfernt bist. Dann die Baustelle: Rampe in der Mitte, links und rechts je 2 m Platz zum Vorbeifahren. Ab der Kante Zeitlupe, Martin fliegt mit dem Spickzettel neben dir her, in der Luft hängt Karte 5. Die Verfolger halten vor den Rohren, alle steigen aus und rennen. Ziel: im Umkreis von 9 m um (957, -1059) langsamer als 1,5 m/s.
 
@@ -190,7 +191,7 @@ Uhrzeit im Spiel 9:04 (`hour: 9.07`), Wetter klar. Spannung von 0 bis 10.
 | verraten, beim zweiten Mal | 1 | kaethe | Leise! Du atmest nach Zweitakt! / Noch mal? Das hört der bis Dessau! |
 | knapp neben dem Ring gehalten | 1 | kaethe | Noch ein Stück. Der sieht ja deinen Auspuff. |
 | Licht im Versteck ausgemacht (L) | 1 | kaethe | Brav. |
-| nach 3 s Stille | 2 | uhr | Ihr Puls ist 71. Gut gemacht. |
+| nach 2 s Stille, erst wenn die Anzeige 71 zeigt | 2 | uhr | Ihr Puls ist 71. Gut gemacht. |
 | nach 6 s Stille | 1 | bolle (Funk) | Weg sind sie. Ich ess jetzt was. |
 
 Film `wende`:
@@ -247,7 +248,8 @@ Wahl, Frage „Was sagst du?“:
 | Karte 3 | 2 | kaethe | Zweiundzwanzig. Elf Wochen Wartburg, und er übersetzt das halbe Buch. Ich schaff im Urlaub kein Kreuzworträtsel. |
 | Puls 120 | 1 | bolle (Funk) | Wie, verdächtig? … Wie sehr verdächtig? … Ich leg jetzt die Gabel weg. |
 | Karte 4 | 2 | kaethe | Fünfundzwanzig. Er heiratet eine Käthe. Kluger Mann. |
-| Puls 150, spätestens s 1440, sobald Bolle im Bild ist | 1 | kaethe | Da ist er! Dass ich mich mal so über Blaulicht freue! |
+| Puls 150, spätestens s 1440 | 1 | bolle (Funk) | Ich komme! … Moment. Erst anschnallen. … Jetzt komm ich! |
+| ┗ sobald Bolle im Bild oder im Spiegel ist, höchstens 5 s später | 1 | kaethe | Da ist er! Dass ich mich mal so über Blaulicht freue! |
 | danach: Bolle näher als 13 m, spätestens s 1610 | 1 | bolle | Ihr AUSWEIS! Das Megafon hat einen Wackelkontakt! |
 | ┗ | 1 | du | Soll ich anhalten? |
 | ┗ | 1 | kaethe | Bloß nicht! Der braucht zum Aussteigen zwei Minuten! |
@@ -267,7 +269,6 @@ Wahl, Frage „Was sagst du?“:
 | ┗ nach beidem | 1 | uhr | Ihr Puls ist 181. Der Rettungsdienst wurde verständigt. |
 | ┗ | 1 | bolle | Warum fährt der Krankenwagen denn hinter MIR her? |
 | ┗ | 2 | kranz (Funk) | Chef, Sie fahren neben den Flüchtigen her! Das steht so nicht in der Vorschrift! Ich verfolge jetzt alle! |
-| ┗ | 2 | bolle | Vierunddreißig Dienstjahre, und jetzt werd ich verfolgt. Mensch, ist das anstrengend! |
 
 ### Schritt 6 `rechts`
 
@@ -318,6 +319,7 @@ Film `mauer` (Zeitraffer 9:10 bis 11:00):
 | Einstellung | wer | Text |
 |---|---|---|
 | `reihe` | bolle | Die Wurst ist gut. Sagt ihr das nicht. |
+| `reihe` | bolle | Vierunddreißig Dienstjahre, und heute werd ich verfolgt. Mensch, war das anstrengend! |
 | `reihe` | kranz | Chef, ich habe alle verfolgt. Wem gebe ich jetzt den Zettel? |
 | `heraus` | kaethe | Die wollten wissen, was so ein Zettel an einer Tür ausrichtet. |
 | `heraus` | du | Und was hast du gesagt? |
@@ -392,13 +394,15 @@ Ein Wert von 62 bis 190. Zeichen: eine **Armbanduhr mit Herzkurve**, darunter f�
 | 4 | 140 bis 159 | schwitzt | 16 m | Kranz (fährt nie über 50 km/h, blinkt immer, ist also abhängbar) |
 | 5 | ab 160 | braucht Hilfe | 11 m | Rettungswagen, Sperre |
 
-**Betriebsart `abhaengen`** (Schritt 2, 3), je Sekunde: gesehen unter 40 m +3 · gesehen 40 bis 90 m +1,5 · länger als 2 s ungesehen −4 · Bolle kann nicht folgen (Passage) −6. Einmalig: Kunststück +4, Rempler +6. Grenzen gibt A je Abschnitt vor, damit der Bogen immer stimmt: Schlossstraße 95 bis 139, Markt und Gasse 110 bis 159, ab Passage 62 bis 159, im Versteck am Ende genau 71.
+**Betriebsart `abhaengen`** (Schritt 2, 3), je Sekunde: gesehen unter 40 m +3 · gesehen 40 bis 90 m +1,5 · länger als 2 s ungesehen −4 · Bolle kann nicht folgen (Passage) −6. Einmalig: Kunststück +4, Rempler +6. Grenzen gibt A je Abschnitt vor, damit der Bogen immer stimmt: Schlossstraße 95 bis 139, Markt und Gasse 110 bis 159, ab Passage 62 bis 159, im Versteck am Ende genau 71 (dort nach 3 s Suche erreicht).
 
 **Betriebsart `anlocken`** (Schritt 4), Start 71, Ziel 150: Hinterrad +6 je Sekunde · Drift +8 je Sekunde · Hupen +4 (höchstens dreimal, danach 20 s Pause) · knapp vorbei +6 · rote Ampel +12 · über 70 km/h +3 je Sekunde · Sprung +8 · Gehweg oder Wiese mit Tempo +2 je Sekunde. Dasselbe Kunststück zweimal hintereinander zählt halb. Sinkt nie. Nach 35 s +3 je Sekunde von allein. Jede Gutschrift zeigt kurz Wort und Zahl.
 
 **Sicht**: Strahl vom Wagen (1,4 m über Boden) zum Spieler, viermal je Sekunde, bis 120 m, Gelände zählt nicht als Deckung für den Strahl (`noTerrain`), Fahrzeuge verdecken nicht. **Abgehängt** ist Stufe 0.
 
 **Schnellstart aus der Gasse** (`F.schiesst`): Der Wagen wartet außer Sicht in der nächsten Seitenstraße und fährt so los, dass er knapp vor dem Spieler quer ins Bild kommt, überholt wird und dann folgt. Gibt es keine passende Straße, kommt `false` zurück und er setzt sich hinten an.
+
+**Sichtbar bleiben** (`src/story/mission-spiegel.js`, ohne Einfluss auf das Fahren): 1. **Rückspiegel** über dem Tacho mit echtem Bild nach hinten und Abstand in Metern, rot unter 13 m. Geht auf, sobald ein Verfolger näher als 62 m ist und nicht im Hauptbild steht; zu bei Fahrblick, Film und Sperre. 2. **Blaulicht** und Fernlicht als ein Fächer aus 41 Strahlen auf Pflaster und Hauswänden, mit eurem Schatten; auch von dem Wagen, der noch in der Seitenstraße lauert. Unter drei Blitzen je Sekunde. 3. **Passanten** vor euch drehen sich zu ihm um, jeder zweite zeigt mit dem Finger.
 
 **Fairness**: Verfolger rammen nie, bleiben mindestens 7 m weg, halten bei einem Sturz 14 m Abstand und warten 3 s. Gummiband nach oben gedeckelt: Bolle höchstens 28 m/s. Höchstens drei Wagen gleichzeitig. Mit jedem Anlauf 10 % träger. Kirchplatz und Jüdenstraße bleiben ohne Sirene und Slapstick.
 
@@ -506,6 +510,7 @@ const q = LINIE.an(1806), v = E.schwalbe.hol(q.x, q.z, q.h) ?? E.schwalbe.mine; 
 | **A** Ablauf | `src/story/missionen.js`, `src/story/missionen/m1.js`, `src/story/missionen/strecke-m1.js`, dazu genau eine Zeile in `src/systems.js` |
 | **B** Fahndung | `src/story/mission-fahndung.js` |
 | **C** Kino | `src/story/mission-kino.js` |
+| Spiegel und Blaulicht | `src/story/mission-spiegel.js` (Rahmen des Spiegels in `mission-anzeige.css`, `.ma-spiegel`) |
 | **D** Kulisse | `src/story/mission-kulisse.js` |
 | **E** Anzeige | `src/ui/mission-anzeige.js`, `src/ui/mission-anzeige.css` |
 
@@ -608,11 +613,21 @@ C.weg()
 ```
 
 - Filme: Balken über `s.karten.balken`, Spieler gesperrt (`player.lock('mission')`), Leertaste, E oder Tippen = nächste Zeile, Esc = ganzer Film. Übersprungen heißt: Endzustand genau wie nach dem Zuschauen (Figuren, Uhrzeit), höchstens 0,4 s Blende. `wende1` geht bis zur Wahl, `wende2` danach.
-- Fahrblicke höchstens 2 s, nie in Kurven (Krümmung der Linie prüfen), nie häufiger als alle 12 s, Übergang .4 s hin und .6 s zurück, Rückkehr genau hinter das Fahrzeug (`cam.yaw = v.heading`, `cam.snap(true)`). In der Fahrersicht (`cam.mode === 'first'`) entfallen sie bis auf `sprung`.
+- Fahrblicke höchstens 2 s, nie in Kurven (Krümmung der Linie prüfen), nie häufiger als alle 12 s, Übergang .4 s hin und .6 s zurück, Beginn nur mit der Kamera hinter dem Fahrer (sonst führe der Bogen in engen Gassen durch sein Gesicht) und ohne stehendes oder langsameres Fahrzeug voraus, Rückkehr genau hinter das Fahrzeug (`cam.yaw = v.heading`, `cam.snap(true)`). In der Fahrersicht (`cam.mode === 'first'`) entfallen sie bis auf `sprung`.
 - „Kamera wackelt“: `ctx.settings.wackeln === false` oder `prefers-reduced-motion` heißt kein Wackeln, keine Fahrblicke, Zeitlupe nur mit .6 statt .35. Den Schalter im Menü gibt es noch nicht; Vorgabe ist an.
 - In der Passage bleibt die Kamera unter 3,6 m (Decke gut 4 m).
 - Einstellungen, x / Höhe über Boden / z. **auftakt**: `turm` von (-384, 62, -52) auf die Turmspitze (-407.9, 58, -10.9), fällt in 5,5 s auf (-370, 2.2, -21) mit Blick auf Käthe (-376, 1.2, -14.5) · `tuer` (-373.2, 1.5, -17) auf Käthe, dahinter die Tür · `einladung` Großaufnahme, Daumen auf der Uhrzeit, im Hintergrund unscharf Bolle, der etwas aufhebt · `gespraech` über deine Schulter · `bolle` (-372, 1.1, -19) auf Bolle, winkend · `start` tief neben dem Vorderrad (-386.5, .6, -18), Schwalbe rollt aus dem Bild. **wende1/2**: `still`, `kaethe`, `zettel`, `martin`, `telefon`, `tasche`, `groschen` rund um (152, -246), Blick nach Westen und Norden. **ankunft**: `tuer` (958, 1.6, -1074) auf den Südeingang (953.8, 1.5, -1084), `alle` vom Eingang zurück auf den Vorplatz, `kaethe` nah. **mauer**: `reihe` (972, 1.3, -1059) auf die Bank (972, .9, -1066), Schatten wandern (Uhr 9,17 → 11,0 in 4 s), `heraus`, `fenster` auf einen Baummieter der Südseite mit Martin, `zettel` Großaufnahme. **abfahrt**: `sattel` nah, `weg` von (944, 3, -1046) nach Westen, ihr fahrt vom Betrachter weg, Kamera steigt auf 25 m.
   Das sind Vorschläge; C prüft freie Sicht mit `world.raycast` und mit Standbildern und darf Kamerapunkte ändern, nicht die Namen.
+
+### Spiegel: `src/story/mission-spiegel.js`
+
+```js
+W.spiegel = spiegel(s, { W })   // räumt sich mit der Szene weg und gibt ctx.render zurück
+W.spiegel.stat                  // { ms: Kosten eines Spiegelbilds, je: umgelegt auf jedes Bild des Spiels, n: Zeichenaufrufe, an, seite: Pixel, bilder }
+```
+
+- Kosten: Zielwert 1 ms je Bild des Spiels, Grenze 1,5 ms. Der Takt richtet sich nach der gemessenen Zeit (jedes 3. bis 12. Bild), 96 bis 208 Pixel, Sicht 95 m, keine neuen Schatten, kein Rauch vor der Linse.
+- Messen mit Grafikkarte: `.shots/mission/kosten.js` rechnet je 24 Bilder mit und ohne Spiegel hintereinander (`W.spiegel.vorher` ist das Bild ohne ihn).
 
 ### D: `src/story/mission-kulisse.js`
 
@@ -704,8 +719,9 @@ Zählung für das Zeugnis (A): Rempler = `ped:hit` mit `player`, `vehicle:crash`
 2. `await E.missionen.probe('schlosskirche-schule')` gibt `ok: true`, danach: keine Reste in `ctx.scene` (Gruppe `story` weg), `ctx.time.scale === 1`, `story.active === false`, Verkehrsdichte wie vorher, Marke wieder da.
 3. Jeder Halt einzeln startbar: `start(id, { halt })`.
 4. Zweimal hintereinander spielbar, Abbruch mitten in jedem Schritt und in jedem Film sauber. In jedem Abschnitt einmal überspringen und danach bis zum Zeugnis kommen (`node .shots/mission/pr.mjs springe --datei .shots/mission/sz5.mjs` und `… ende …`, mit `SHOT_LOCK=mission` über `dran.mjs`).
-5. Standbilder: Auftakt, Passage, Wendepunkt, Staffellauf, Rampe, Zeugnis (1280×720 und 390×844).
-6. Einmal wirklich gefahren: mit Tastatur von Hand über die ganze Strecke, Uhr zwischen 9:08 und 9:10 bei normaler Fahrt. Sonst Uhr und Noten in `m1.js` nachstellen.
+5. Verfolger sichtbar: `node .shots/mission/ne.mjs --name a --halt start --takt 1500 --sek 150 --rede nein` (mit `SHOT_LOCK=mission` über `dran.mjs`), in „im Bild“ zählt `zusammen` (Hauptbild oder Spiegel) von `n` Bildern. Gemessen im Schritt `flucht`: 78 bis 93 % bis zum Markt, 70 % einschließlich Passage, wo Bolle nicht folgen kann (vorher 35 %).
+6. Standbilder: Auftakt, Passage, Wendepunkt, Staffellauf, Rampe, Zeugnis (1280×720 und 390×844).
+7. Einmal wirklich gefahren: mit Tastatur von Hand über die ganze Strecke, Uhr zwischen 9:08 und 9:10 bei normaler Fahrt. Sonst Uhr und Noten in `m1.js` nachstellen.
 
 ## 14. Noch zu belegen
 

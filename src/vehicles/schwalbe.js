@@ -385,7 +385,7 @@ class Reiter {
   static von(ctx) { if (!ctx._schwalbeReiter) { ctx._schwalbeReiter = new Reiter(ctx); ctx.systems?.push?.(ctx._schwalbeReiter); } return ctx._schwalbeReiter; }
   constructor(ctx) { this.id = 'schwalbe-reiter'; this.ctx = ctx; }
   late(dt) {
-    const { player: p, cam, camera: c } = this.ctx, v = p?.vehicle, w = this.ab; if (w && (w !== v || !(w.sturzT > 0))) { this.ab = null; w._sturzSicht(false); }
+    const { player: p, cam, camera: c } = this.ctx, v = p?.vehicle, w = this.ab; if (w && (w !== v || !(w.sturzT > 0))) { this.ab = null; w._sturzSicht(false); if (cam?.mode === 'first') return; } // die Kamera steht in diesem Bild noch draußen: Arme allein erst ab dem nächsten
     if (!(v instanceof Schwalbe)) return; if (v.ichAb) this.ab = v; if (dt && v.sturzT > 0) v.sturzBild(dt);
     if (cam?.mode !== 'first' || cam.fn || cam.photo || v.sturzT > 0) return; const h = v.heading; Q.setFromAxisAngle(A.set(-sin(h), 0, -cos(h)), v.r.neig * .56); c.quaternion.premultiply(Q); // roll > 0 = links: Kopf bleibt aufrechter als das Moped
     if (p.visible && p.person?.bones) { p.object3d.visible = true; if (dt) arme(p.person); }
