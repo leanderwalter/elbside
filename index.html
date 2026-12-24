@@ -32,7 +32,7 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block;outline:
 <!--plan-->
 <script>
 // Lader: läuft vor dem Spiel. Fortschritt, ein zweiter Versuch für Datendateien und Worker, Meldungen, wenn etwas fehlt. Benutzt von src/main.js.
-// In der gebauten Fassung steht im Element #plan, was der Start braucht (vite.config.js); im Entwicklungsserver gibt es keinen Plan, dann zählt nur der Aufbau.
+// In der gebauten Fassung steht im Element #plan, was der Start braucht (tools/ausliefern.mjs); im Entwicklungsserver gibt es keinen Plan, dann zählt nur der Aufbau.
 (() => {
   'use strict';
   const $ = (s) => document.querySelector(s), warte = (ms) => new Promise((r) => setTimeout(r, ms)), basis = document.baseURI, DATEN = new URL('data/', basis).href;

@@ -67,7 +67,10 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - `src/minigames/lib/skat-worte.js:23`: Opa Herbert sagt beim Skat „Ich bin 79“, beim Boule und im Straßenrennen ist er 81. Er berlinert beim Boule stark und spricht beim Skat fast Hochdeutsch.
 - `src/minigames/games/strassenrennen.js:153`: Abbruch, Neustart und Neuladen kosten den Einsatz jetzt (`einsatzWeg` in `runner.js`). Offen ist die Obergrenze, zum Beispiel eine 100-€-Wette pro Spieltag.
 
-- Ladenschilder tragen echte Namen aus OpenStreetMap, darunter Ketten wie „New Yorker". Vor einer Veröffentlichung entscheiden: lassen oder durch erfundene Namen ersetzen.
+- Ladenschilder tragen echte Namen aus OpenStreetMap, darunter Ketten wie „New Yorker". Vor einer Veröffentlichung entscheiden: lassen oder durch erfundene Namen ersetzen. Liste, Bahnzeichen und Hundertwasserschule: `docs/VEROEFFENTLICHEN.md`, „Rechte und Namen“.
+- `src/ui/menu.js` („Mitwirkende“) und `home/index.html` (Quellen): Link „Lizenztexte“ auf `lizenzen.txt` (von `home/` aus `../lizenzen.txt`) fehlt. Die Datei gibt es nur in der gebauten Fassung, bisher findet man sie nur über die Adresse.
+- `tools/geo/ortho.py`: Die feinen Luftbilder sind mit 9,8 MB das größte vermeidbare Gewicht. WebP-Güte 80 ergäbe rund 5,6 MB. Aus den Originalen rechnen, danach Boden und Blick aus dem Flugzeug vergleichen.
+- `tools/geo/terrain.py:272`: In der Quellenangabe fehlt ALKIS (steckt in den Straßenbreiten). In `public/data/meta.json` ist es von Hand ergänzt, ein neuer Lauf überschreibt das.
 - Ausfahrt: Die Große Runde dauert rund 6 Minuten (Ziel 5), der Konvoi hat keine Kollision.
 - Ballon: Eine Runde dauert 140 bis 155 s, Gold hat noch kein Bot erreicht.
 - `src/landmarks/hafen.js` (`portal`, Zeile 126): Der untere Treppenlauf am Hafenkran sperrt als voller Block bis zum Boden (`kRampe`, z 372,2 bis 376,2), und der gelbe Pfosten bei (−2098,65, 371,55) hat keinen Körper. Der Radweg führt seit 24.12. nördlich daran vorbei (z 370); sauber wäre `y0` der Treppe knapp unter den Stufen und ein Kasten für den Pfosten.

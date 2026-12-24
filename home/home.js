@@ -2,8 +2,8 @@
 const $ = (s, w = document) => w.querySelector(s), $$ = (s, w = document) => [...w.querySelectorAll(s)];
 const ruhig = matchMedia('(prefers-reduced-motion: reduce)'), auftakt = $('.auftakt');
 
-// Adresse des Spiels: data-spiel am <body>
-for (const a of $$('[data-spiel-start]')) a.href = document.body.dataset.spiel || '../';
+// Adresse des Spiels: data-spiel am <body>, Zusätze wie ?edition=weihnachten stehen in data-spiel-start
+for (const a of $$('[data-spiel-start]')) a.href = (document.body.dataset.spiel || '../') + a.dataset.spielStart;
 
 // Himmel: keilförmige Schnitte in Ringen um die Sonne. Nah an der Sonne dicht und hell, oben selten und dunkel.
 const himmel = $('.himmel'), sonne = $('.sonne');
@@ -45,10 +45,8 @@ halt.addEventListener('click', () => { const v = auftakt.classList.toggle('steht
 const spruch = ['„96. Man soll …“ Mehr lässt er dich nicht lesen.', 'Er hat das Blatt fester gepackt.', 'Im Spiel kannst du ihm nachfliegen. Hier nicht.', 'Schwäne beißen. Nur als Hinweis.'], zettel = $('.zettelwurf'); let nr = 0, uhr;
 $('.martin').addEventListener('click', () => { zettel.textContent = spruch[nr++ % spruch.length]; zettel.classList.add('da'); clearTimeout(uhr); uhr = setTimeout(() => zettel.classList.remove('da'), 5000); });
 
-// Bilder aus dem Spiel: nur zeigen, was es gibt
-Promise.all($$('[data-bild]').map((f) => new Promise((fertig) => {
-  const b = new Image(1600, 900); b.alt = f.dataset.alt ?? ''; b.onload = () => { f.prepend(b); fertig(1); }; b.onerror = () => { f.remove(); fertig(0); }; b.src = f.dataset.bild;
-}))).then((da) => { if (da.some(Boolean)) $('#bilder').hidden = false; });
+// Bilder aus dem Spiel: Was fehlt, fliegt raus
+for (const f of $$('[data-bild]')) { const b = $('img', f), weg = () => { f.remove(); if (!$('[data-bild]')) $('#bilder').hidden = true; }; if (b.complete && !b.naturalWidth && b.currentSrc) weg(); else b.addEventListener('error', weg); }
 
 // Gamepad: A startet das Spiel, Steuerkreuz oder linker Stick rollt
 addEventListener('gamepadconnected', () => {
