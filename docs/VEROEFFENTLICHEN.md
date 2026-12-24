@@ -1,6 +1,13 @@
 # Veröffentlichen
 
-**Noch nichts ist veröffentlicht, und nichts geht von allein ins Netz.** Diese Seite erklärt, wie man die fertige Fassung baut, ansieht und auf einen Webserver oder auf GitHub Pages bringt.
+**Online seit 24.12.2026: https://elbside.vercel.app** (Vercel, Projekt `elbside`, ohne Anmeldung spielbar, für Suchmaschinen gesperrt). Von allein geht nichts ins Netz: Eine neue Fassung erscheint erst nach dem Hochladen.
+
+```
+node tools/netz.mjs                                                        # baut nach ../elbside-netz
+cd ../elbside-netz && vercel deploy --prod --yes --project elbside         # lädt hoch
+```
+
+`netz.mjs` legt Vorschaubild, Vorschautexte und Kopfzeilen dazu. Zurück zur vorigen Fassung: `vercel rollback`. Der Rest dieser Seite erklärt den Bau und andere Wege, etwa GitHub Pages.
 
 ## Bauen und ansehen
 

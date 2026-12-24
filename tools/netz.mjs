@@ -1,6 +1,6 @@
 // Fassung für das Netz (Vercel): baut in einen eigenen Ordner neben dem Projekt, legt Vorschaubild, Vorschautexte und Kopfzeilen dazu.
 //   node tools/netz.mjs                 bauen nach ../elbside-netz
-//   dann: cd ../elbside-netz && vercel deploy --prod --yes
+//   dann: cd ../elbside-netz && vercel deploy --prod --yes --project elbside
 // Suchmaschinen bleiben draußen (noindex): Hin kommt, wer den Link hat.
 import { spawnSync } from 'node:child_process'; import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'; import { dirname, join, resolve } from 'node:path'; import { fileURLToPath } from 'node:url';
 const WURZEL = resolve(dirname(fileURLToPath(import.meta.url)), '..'), ZIEL = resolve(WURZEL, '../elbside-netz'), BAU = join(WURZEL, 'dist'), ADRESSE = process.env.ADRESSE ?? 'https://elbside.vercel.app';
