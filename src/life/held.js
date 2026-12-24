@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { B, HC, makeBody as rigBody } from './people-rig.js';
 import { Geo, C } from './people-geo.js';
 import { ITEM, hat, headRings, foot, gewand } from './people-build.js';
-import { YE, SH, kx, ky, kz, treffer, TX, textur } from './held-feld.js';
+import { YE, SH, kx, ky, kz, ss, treffer, TX, textur } from './held-feld.js';
 import { Netz, WR } from './held-netz.js';
 import { kopfNetz } from './held-kopf.js';
 import { schnitt, oberteil, hosen, arme, schuhe, kette, eigenes, EIGEN } from './held-kleider.js';
@@ -14,6 +14,14 @@ import { schnitt, oberteil, hosen, arme, schuhe, kette, eigenes, EIGEN } from '.
 export function makeBody(o = {}) {
   const b = rigBody({ ...o, female: false, fat: 0, hs: .74, sh: SH }), S = (i, X, Y, F) => { b.bind[i * 3] = kx(X); b.bind[i * 3 + 1] = ky(Y); b.bind[i * 3 + 2] = kz(F); };
   S(B.iris, 0, 0, 82); S(B.lids, 0, 8, 80); S(B.brR, 28, 22, 92); S(B.brL, -28, 22, 92); for (const k of [B.mUp, B.mLo, B.mCo]) S(k, 0, -71, 100); S(B.dyn, 0, 30, -90); b.held = 'b'; return b;
+}
+
+/** Beim Laufen Oberarme etwas abspreizen und Unterarme auswärts drehen, sonst fahren die Hände durch die Jacke. q Haltung (Quaternionen), v Tempo */
+export function laufarme(q, v) {
+  const r = ss(1.8, 3.2, Math.abs(v)); if (r) for (const s of [1, -1]) {
+    const i = (s > 0 ? B.uaR : B.uaL) * 4, a = -s * .17 * r, b = s * .04 * r, c = Math.cos(a), n = Math.sin(a), C = Math.cos(b), N = Math.sin(b), [x, y, z, w] = q.subarray(i, i + 4);
+    const X = x * c - z * n, Y = y * c + w * n, Z = z * c + x * n, W = w * c - y * n; q[i] = C * X - N * Y; q[i + 1] = C * Y + N * X; q[i + 2] = C * Z + N * W; q[i + 3] = C * W - N * Z;
+  }
 }
 
 /** Teile aus dem Baukasten der übrigen Figuren (people-build.js): Hüte, Taschen, Schals, lange Gewänder, Sandalen. O Schnitt des Oberteils oder null */
