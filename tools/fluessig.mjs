@@ -21,6 +21,7 @@ await p.addInitScript(() => {
 const t0 = Date.now(); await p.goto(`http://localhost:${o.port ?? 5180}${o.pfad ?? '/'}?${q}`, { waitUntil: 'domcontentloaded' }); const last = loadavg()[0].toFixed(1);
 await p.waitForFunction(() => window.E?.booted, null, { timeout: 80e3, polling: 50 }).catch(() => err.push('nicht gestartet')); const zeit = { bereit: +((Date.now() - t0) / 1000).toFixed(1) };
 const WEGE = { altstadt: [[-366, -18], [-120, 8], [10, 24], [235, 92], [420, 120], [600, 190], [812, 284]], west: [[-861, -79], [-1500, -520], [-2225, -992], [-2600, -1172], [-3150, -1290], [-3450, -1350], [-3450, -790], [-3240, -600]], sued: [[790, 322], [540, 960], [430, 1500], [300, 1500], [225, 1750], [235, 2150], [-20, 2620]], nord: [[640, -400], [660, -900], [935, -1058], [900, -1200], [862, -1500], [740, -1505], [560, -1800], [440, -2300], [30, -2400]] };
+if (o.skala) await p.evaluate((k) => { const post = E.systems.find((s) => s.post)?.post ?? E.sky.post; post._regeln = function () { const g = this.uhr.ms(); if (g !== null) this.gpu = g; this.scale = k; }; }, +o.skala); if (o.eval) await p.evaluate(o.eval); // --skala .8: fester Bildmaßstab
 const auf = () => p.evaluate(() => MESS.auf()), aus = () => p.evaluate(() => MESS.aus());
 /** auf der Schwalbe eine Strecke entlang, Tempo in km/h, ohne Physik der Räder (die kostet 0,05 ms) */
 const fahre = (weg, kmh = 60) => p.evaluate(async ([S, kmh]) => {
@@ -35,7 +36,7 @@ if (menue) { await sleep(800); await auf(); await p.keyboard.press('Enter'); con
 else {
   await sleep(3000); if (WEGE[art]) await fahre(art); else if (art === 'regennacht') { await p.evaluate(() => { E.sky.setHour(22.5); E.sky.setWeather('rain', 0); }); await fahre('altstadt', 45); }
   else if (art === 'mission') { await p.evaluate(() => { E.missionen.start('schlosskirche-schule', { halt: 'start' }); }); await sleep(9000); await p.keyboard.down('KeyW'); }
-  else if (art.startsWith('spiel:')) { await p.evaluate((g) => { E.minigames.start(g); }, art.slice(6)); await p.waitForFunction(() => E.minigames.active?.running, null, { timeout: 40e3 }).catch(() => err.push('Spiel startet nicht')); zeit.spiel = +((Date.now() - t0) / 1000 - zeit.bereit - 3).toFixed(1); await sleep(1500); }
+  else if (art.startsWith('spiel:')) { await p.evaluate((g) => { MESS.auf(); E.minigames.start(g, { nochmal: true }); }, art.slice(6)); for (let i = 0; i < 40 && !await p.evaluate(() => !!E.minigames.active?.running && !/laden|wahl/.test(E.minigames.active.s.phase ?? '')); i++) { await sleep(700); if (i > 4 && i % 3 === 2) await p.keyboard.press('Enter'); if (i === 39) err.push('Spiel startet nicht'); } zeit.laden = await p.evaluate(() => { const r = MESS.aus(); return `max ${r.max} ms, über 50: ${r.ueber50}`; }); zeit.spiel = +((Date.now() - t0) / 1000 - zeit.bereit - 3).toFixed(1); await sleep(1500); }
   else await sleep(4000);
   await auf(); if (art === 'karte') { for (let i = 0; i < 3; i++) { await p.keyboard.press('KeyM'); await sleep(3000); await p.keyboard.press('KeyM'); await sleep(2000); } } else await sleep(sek * 1000); r = await aus();
 }
