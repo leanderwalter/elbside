@@ -176,12 +176,12 @@ const REGLER = {
     { k: 'renderScale', n: 'Schärfe', art: 'zahl', a: .5, b: 1.5, st: .1, d: 1, f: pct, h: 'Die Obergrenze. Kommt die Grafikkarte nicht mit, zeichnet das Spiel von selbst gröber.' },
     { k: 'fov', n: 'Sichtfeld', art: 'zahl', a: 45, b: 95, st: 5, d: 60, f: (v) => v + '°' },
     { k: 'schrift', n: 'Textgröße', art: 'wahl', opt: Object.keys(SCHRIFT).map((k) => [k, SCHRIFT[k].n]), d: 'normal', h: 'Für Menü, Karten und alles, was beim Spielen im Bild steht.' },
-    { k: 'minimap', n: 'Minikarte', art: 'schalter', d: true }, { k: 'subtitles', n: 'Untertitel', art: 'schalter', d: true, h: 'Hier wird viel genuschelt. Besser an.' },
+    { k: 'minimap', n: 'Minikarte', art: 'schalter', d: true }, { k: 'subtitles', n: 'Untertitel', art: 'schalter', d: true, h: 'Was die Leute sagen, steht nur hier. Besser an.' },
     { k: 'vollbild', n: 'Vollbild', art: 'schalter', eigen: true },
   ],
   ton: [
     { k: 'volume', n: 'Gesamt', art: 'zahl', a: 0, b: 1, st: .05, d: .8, f: pct, kanal: 'master' }, { k: 'music', n: 'Musik', art: 'zahl', a: 0, b: 1, st: .05, d: .5, f: pct, kanal: 'music' },
-    { k: 'effects', n: 'Geräusche', art: 'zahl', a: 0, b: 1, st: .05, d: 1, f: pct, kanal: 'effects' }, { k: 'voices', n: 'Stimmen', art: 'zahl', a: 0, b: 1, st: .05, d: 1, f: pct, kanal: 'voices', h: 'Gemurmel in vier Dialekten.' },
+    { k: 'effects', n: 'Geräusche', art: 'zahl', a: 0, b: 1, st: .05, d: 1, f: pct, kanal: 'effects' }, { k: 'sprechen', n: 'Stimmen', art: 'schalter', d: false, h: 'Gemurmel in vier Dialekten. Aus: Alles steht nur im Untertitel.' },
     { k: 'ambience', n: 'Umgebung', art: 'zahl', a: 0, b: 1, st: .05, d: 1, f: pct, kanal: 'ambience', h: 'Vögel, Wind, Elbe, Touristen.' },
   ],
   maus: [

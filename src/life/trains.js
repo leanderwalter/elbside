@@ -65,9 +65,9 @@ export default {
   },
   /** Untertitel, der niemandem ins Wort fällt; stimme = false: ohne Brabbelstimme (die Lautsprecher haben eine eigene) */
   untertitel(wer, text, ms, stimme = true) { const { ui } = this.ctx; if (ui.isOpen?.() || ui._sub && ui._sub !== this.meinText) return; ui.subtitle?.(wer, text, ms, stimme ? {} : { voice: false }); this.meinText = ui._sub ?? null; },
-  /** Lautsprecher am Bahnsteig: Gong, Gemurmel, Untertitel */
+  /** Lautsprecher am Bahnsteig: Gong, Untertitel, Gemurmel nur mit der Einstellung sprechen */
   ansage(text, S, v, gong = true) {
-    const { audio, t } = this.ctx, s = t(text, { g: S?.gleis ?? '', ...v }); if (this.redet > this.zeit) return false; const d = Math.min(9, 1.2 + s.length * .052); this.redet = this.zeit + d + (gong ? 2.6 : .4); const P = S && { x: S.platform.x, y: S.platform.y + 4, z: S.platform.z }, los = () => { audio.play('zug-ansage', { pos: P ?? undefined, vol: .5, dauer: d, tief: S?.gleis === '4' }); this.untertitel({ de: S ? 'Lautsprecher' : 'Ansage' }, s, d * 1000 + 900, false); };
+    const { audio, t } = this.ctx, s = t(text, { g: S?.gleis ?? '', ...v }); if (this.redet > this.zeit) return false; const d = Math.min(9, 1.2 + s.length * .052); this.redet = this.zeit + d + (gong ? 2.6 : .4); const P = S && { x: S.platform.x, y: S.platform.y + 4, z: S.platform.z }, los = () => { if (this.ctx.settings?.sprechen) audio.play('zug-ansage', { pos: P ?? undefined, vol: .5, dauer: d, tief: S?.gleis === '4' }); this.untertitel({ de: S ? 'Lautsprecher' : 'Ansage' }, s, d * 1000 + 900, false); };
     if (gong) { audio.play(S ? 'zug-gong' : 'chime', { pos: P ?? undefined, vol: S ? .6 : .35 }); this.spaeter = [this.zeit + (S ? 2.4 : .9), los]; } else los(); return true;
   },
   fahrplan(S, T) { const l = this.departures(S.kurz).filter((d) => d.line === T.i).slice(0, 3), f = l[0]; const text = l.length ? l.map((d) => `${d.name} nach ${d.ziel}: ${d.min < 1 ? 'jetzt' : 'in ' + d.min + ' min'}`).join('\n') : 'Heute kommt hier nichts mehr. Statistisch gesehen.'; this.ctx.ui.dialog?.({ name: { de: `${S.name}, Gleis ${S.gleis}` }, text: { de: text }, options: f && f.min >= 1 ? [{ de: 'Auf den nächsten Zug warten' }, { de: 'Danke, ich hab Zeit' }] : [{ de: 'Alles klar' }] })?.then?.((i) => { if (f && f.min >= 1 && i === 0) this.waitFor(S.kurz, T.i); }); },
