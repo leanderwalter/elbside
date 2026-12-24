@@ -27,7 +27,7 @@ export class Umfaller {
   bruch(s, v, hart, x, z) {
     const B = TYPEN[s.t].bruch, m = v.mass ?? 1200; if (s.weg || m < 140) return null; const zwei = v.kind === 'moto', M = zwei ? 1.4 : Math.max(.35, Math.min(2, 1200 / m)), ab = B.ab * Math.sqrt(M), V = v.vel, t = Math.hypot(V.x, V.z) || 1, dx = V.x / t, dz = V.z / t;
     if (hart < ab) { if (hart > 2.5) this._schief(s, dx, dz, .05 + .2 * hart / ab); return null; }
-    this.fort(s); const rest = Math.min(Math.max(hart * .3, Math.sqrt(hart * hart - ab * ab)), hart * (1 - (1 - B.rest) * Math.sqrt(M))), k = .45 + .5 * rest / hart, u = (s.x - v.pos.x) * -dz + (s.z - v.pos.z) * dx, q = (Math.sign(u) || 1) * Math.min(2.5, .8 + t * .08), { ctx } = this.f; // seitlich aus der Bahn
+    this.fort(s); const rest = zwei ? hart * B.rest * B.rest * .9 /* Zweiräder bleiben an einer Laterne fast stehen */ : Math.min(Math.max(hart * .2, Math.sqrt(hart * hart - ab * ab)), hart * (1 - (1 - B.rest) * Math.min(1.15, Math.sqrt(M)))), k = .45 + .5 * rest / hart, u = (s.x - v.pos.x) * -dz + (s.z - v.pos.z) * dx, q = (Math.sign(u) || 1) * Math.min(2.5, .8 + t * .08), { ctx } = this.f; // seitlich aus der Bahn
     const b = this.los_(s, dx * t * k - dz * q, 1.2 + Math.min(2.6, t * .09), dz * t * k + dx * q, Math.min(.5, 2.4 / (t * k + 1))); if (!b) return null; if (s.koerper) ctx.world.removeCollider(s.koerper);
     const L = this._lampe(s); if (L) { this.f.licht.schalte(L, false); this.f.nahLampen = null; } if (B.glas) { ctx.audio?.play('glass', { pos: b.p, vol: .7 }); ctx.vehicles?.fx?.debris?.(s.x, s.y + 2.6, s.z, 9, '#ffe2ae', 3); } return rest;
   }
