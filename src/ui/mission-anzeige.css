@@ -25,7 +25,7 @@
 .ma-rechts { display: flex; flex-direction: column; align-items: flex-end; gap: .5em; transition: opacity .2s; }
 .ma-uhr { display: flex; align-items: center; gap: .5em; height: 2.6em; padding: 0 .85em 0 .7em; white-space: nowrap; }
 .ma-uhr .zeichen { color: var(--messing); width: 1.3em; height: 1.3em; } .ma-uhr > b { font: 800 1.55em/1 var(--schrift-plakat); letter-spacing: .01em; min-width: 3.35em; }
-.ma-uhr .ma-soll { display: grid; gap: .16em; padding-left: .65em; border-left: .07em solid rgb(243 234 214 / .3); line-height: 1; } .ma-uhr .ma-soll i { font-style: normal; font-size: .6em; opacity: .8; } .ma-uhr em { font: 800 1em/1 var(--schrift-plakat); color: var(--messing); }
+.ma-uhr .ma-soll { display: grid; gap: .16em; padding-left: .65em; border-left: .07em solid rgb(243 234 214 / .3); line-height: 1; } .ma-uhr .ma-soll i { font-style: normal; font-size: max(.6em, 10.8px); opacity: .8; } .ma-uhr em { font: 800 1em/1 var(--schrift-plakat); color: var(--messing); }
 .ma-uhr.eilig { animation: ma-eilig 1s infinite; } .ma-uhr.spaet { background: var(--korn), var(--siegel); } .ma-uhr.spaet em, .ma-uhr.spaet .zeichen { color: var(--papier); }
 .ma-uhr.zoegert { animation: ma-eilig .7s infinite; } .ma-uhr.zoegert em { font-size: 1.25em; }
 @keyframes ma-eilig { 0%, 60%, 100% { box-shadow: inset 0 0 0 .07em rgb(243 234 214 / .2); } 25% { box-shadow: inset 0 0 0 .22em var(--siegel); } }

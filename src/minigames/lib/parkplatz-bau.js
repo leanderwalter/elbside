@@ -72,7 +72,7 @@ export class Wolke {
   }
   teil(o) { const q = this.d[this.i], i = this.i; this.i = (i + 1) % this.n; Object.assign(q, { vx: 0, vy: 0, vz: 0, r: .2, T: .8, a: .5, g: 0, wachs: 1.4, zug: 2 }, o); q.t = q.T; this.f.set(o.farbe ?? '#cfcac0'); this.c.setXYZW(i, this.f.r, this.f.g, this.f.b, 0); }
   update(dt) {
-    this.u.h.value = this.ctx.renderer.domElement.height * .5; this.u.hell.value = 1 - .75 * (this.ctx.sky?.night ?? 0);
+    this.u.h.value = this.ctx.renderer.bildHoehe * .5; this.u.hell.value = 1 - .75 * (this.ctx.sky?.night ?? 0);
     for (let i = 0; i < this.n; i++) { const q = this.d[i]; if (q.t <= 0) { this.c.setW(i, 0); continue; } q.t -= dt; const k = Math.max(0, q.t / q.T), f = Math.exp(-q.zug * dt); q.vx *= f; q.vz *= f; q.vy = q.vy * (q.g ? Math.exp(-q.zug * .3 * dt) : f) - q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; if (q.boden != null && q.y < q.boden) { q.y = q.boden; q.vx = q.vz = q.vy = 0; } this.p.setXYZW(i, q.x, q.y, q.z, q.r * (1 + (1 - k) * q.wachs)); this.c.setW(i, q.a > 1 ? (k > .02 ? 1.5 : 0) : q.a * Math.min(1, k * 1.7)); }
     this.p.needsUpdate = this.c.needsUpdate = true;
   }

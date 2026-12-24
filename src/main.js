@@ -9,6 +9,7 @@ import { SYSTEMS } from './systems.js';
 import { Programme } from './gfx/programme.js';
 import { Lichter } from './core/lichter.js';
 import { takt } from './core/takt.js';
+import { hoch } from './world/terrain-bild.js';
 
 const nix = () => {}, Lader = window.Lader ?? { schritt: nix, fertig: () => document.getElementById('boot')?.remove(), zeig: nix, meldung: nix, stopp: nix, ohneGrafik: nix, nochmal: nix, fehlt: [], merk: { get: () => null, set: nix } };
 const q = new URLSearchParams(location.search), canvas = document.getElementById('game'), warte = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -16,9 +17,9 @@ Lader.lebt = true; if (!Lader.aus) start().catch((e) => { console.error('[start]
 
 async function start() {
   await import('./ui/menu.js').catch((e) => console.error('[start] Ladebild', e)); // baut beim Laden das große Ladebild, solange es window.E noch nicht gibt
-  let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: q.has('test') }); } catch (e) { return Lader.ohneGrafik(e.message); }
-  renderer.debug.checkShaderErrors = q.has('test'); /* die Fehlersuche fragt den Treiber dreimal je Programm und wartet jedes Mal */ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.1;
   const bus = new Bus(), save = new Save(bus);
+  let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: (q.get('q') ?? save.get('settings', {})?.quality) === 'low' /* nur Niedrig zeichnet die Szene direkt auf die Leinwand; sonst glättet gfx/post.js, und vierfache Punkte in voller Bildschirmauflösung kosten nur Zeit */, powerPreference: 'high-performance', preserveDrawingBuffer: q.has('test') }); } catch (e) { return Lader.ohneGrafik(e.message); }
+  renderer.debug.checkShaderErrors = q.has('test'); /* die Fehlersuche fragt den Treiber dreimal je Programm und wartet jedes Mal */ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.1;
   const SET = { lang: getLang(), quality: 'auto', volume: .8, music: .5, sens: 1, invertY: false, units: 'kmh', fov: 60, blood: false, minimap: true, subtitles: true };
   const settings = { ...SET, ...save.get('settings', {}), set(k, v) { this[k] = v; const { set, ...rest } = this; save.set('settings', rest); if (k === 'lang') setLang(v); bus.emit('settings', { k, v }); } };
   if (q.get('q')) settings.quality = q.get('q');
@@ -38,9 +39,9 @@ async function start() {
 
   // ---- Bildgröße: Fenster, Zoom, anderer Bildschirm. Mehrere Meldungen in einem Bild zählen einmal.
   let gross = '', messen = false;
-  function size() {
-    messen = false; const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), p = Math.min(devicePixelRatio || 1, [1, 1.25, 2][ctx.quality]) * (settings.renderScale ?? 1), neu = `${w} ${h} ${p}`; if (neu === gross) return; gross = neu;
-    renderer.setPixelRatio(p); renderer.setSize(w, h, false); ctx.camera.aspect = w / h; ctx.camera.updateProjectionMatrix(); bus.emit('resize', { w, h });
+  function size() { // Mittel und Hoch: Die Leinwand hat die volle Auflösung des Bildschirms (höchstens doppelt, höchstens 6 Mio. Punkte), wie fein die Szene darin gezeichnet wird, regelt gfx/post.js. Niedrig zeichnet direkt darauf, darum dort nur einfach
+    messen = false; const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), d = devicePixelRatio || 1, p = ctx.quality ? Math.min(d, 2, Math.max(1.25, Math.sqrt(6e6 / w / h))) : Math.min(d, 1) * (settings.renderScale ?? 1), neu = `${w} ${h} ${p}`; if (neu === gross) return; gross = neu;
+    renderer.setPixelRatio(p); renderer.setSize(w, h, false); renderer.bildHoehe = canvas.height; ctx.camera.aspect = w / h; ctx.camera.updateProjectionMatrix(); bus.emit('resize', { w, h });
   }
   const spaeter = () => { messen = true; };
   addEventListener('resize', spaeter); addEventListener('orientationchange', spaeter); bus.on('settings', ({ k }) => { if (k === 'quality' || k === 'renderScale') size(); }); size();
@@ -80,9 +81,9 @@ async function start() {
     ctx.nach(s.id); steht[s.id].da(); getan += teil; timing[s.id] = Math.round(performance.now() - a); Lader.schritt(getan / ganz * BAU); bus.emit('boot', getan / ganz); if (s.id === 'vehicles') lichtDa = true; /* das war das letzte System mit eigenen Lichtern: ab hier stehen die Programme fest */ if (lichtDa) ctx.programme.sichtbar(); if (performance.now() - a > 60) await atem();
   }
   kriech = { von: BAU, um: .94 - BAU, t: performance.now(), sek: 1500 }; ctx.lichter.fest(); ctx.programme.vor(); zeichne(0); ctx.programme.nach(); // leeres erstes Bild: stößt auch die Schattenprogramme an, das Übersetzen läuft neben allem, was jetzt noch kommt
-  // Was fürs erste Bild niemand braucht (Boote, Flugzeuge, weit weg vom Markt), kommt danach Stück für Stück. Startet vorher ein Spiel, kommt alles auf einmal. Mit ?test wie bisher sofort.
-  const rest = [], stueck = () => { try { rest.shift()(); } catch (e) { console.error('[start] später', e); } }; ctx.spaeter = (f) => { if (q.has('test') && !q.has('spaeter')) f(); else rest.push(f); }; bus.on('minigame:start', () => { while (rest.length) stueck(); });
-  bus.emit('ready');
+  // Was fürs erste Bild niemand braucht (Boote, Flugzeuge, weit weg vom Markt), kommt danach Stück für Stück. Startet vorher ein Minispiel, wartet es hinter seiner Blende auf ctx.nachgeholt() (alles am Stück stand 330 ms). Mit ?test wie bisher sofort.
+  let eilt = null; const rest = [], stueck = () => { try { rest.shift()(); } catch (e) { console.error('[start] später', e); } }; ctx.spaeter = (f) => { if (q.has('test') && !q.has('spaeter')) f(); else rest.push(f); }; ctx.nachgeholt = () => { if (!ctx.booted) while (rest.length) stueck(); return rest.length ? new Promise((r) => { eilt = r; }) : Promise.resolve(); };
+  bus.emit('ready'); ctx.programme.vorrat();
   if (q.has('auto') || !ctx.menu?.open) { // Teststart ohne Menü: ?auto&x=&z=&h=&hour=&weather=&game=
     ctx.play(); const f = (k, d) => q.has(k) ? +q.get(k) : d;
     if (q.has('x')) ctx.player?.teleport?.(f('x', 0), f('z', 0), f('h', 0)); if (q.has('hour')) ctx.sky.setHour(f('hour', 14)); if (q.has('weather')) ctx.sky.setWeather(q.get('weather'));
@@ -103,18 +104,19 @@ async function start() {
   }
   function frame(now) {
     requestAnimationFrame(frame); if (weg) { last = now; return; } if (messen) size(); const an = performance.now();
-    const real = Math.min(.1, Math.max(0, now - last) / 1000); last = now; ctx.input.update(real);
+    const real = Math.min(.1, Math.max(0, now - last) / 1000); last = now; ctx.programme.anfang(); ctx.input.update(real);
     const dt = ctx.paused ? 0 : Math.min(.05, real) * ctx.time.scale; ctx.time.dt = dt; ctx.time.now += dt; ctx.time.real = real; ctx.time.frame++;
     for (const s of ctx.systems) { if (dt && s.update) call(s, 'update', dt); if (s.frame) call(s, 'frame', real); }
     for (const s of ctx.systems) if (s.late) call(s, 'late', dt); // Kamera, Himmel: nach allen Bewegungen
     ctx.lichter.bild(); ctx.programme.vor(); zeichne(real); ctx.programme.nach(); bilder++; erstes ??= now; if (rest.length && ctx.booted) nachholen();
-    ruhig = performance.now() - an < 40 ? ruhig + 1 : 0; const tor = !ctx.booted && bilder > 2 && !ctx.programme.wartend && !ctx.landmarks?.nahOffen?.() && !ctx.systems.some((s) => s.startet); if (tor) fertigSeit ??= now; // das Tor geht erst auf, wenn vier Bilder nacheinander leicht waren (auf langsamen Rechnern nach 1,5 s trotzdem)
-    if (!ctx.booted && bilder > 2 && (now - erstes > 12e3 || tor && (ruhig > 3 || now - fertigSeit > 1500))) { ctx.booted = true; timing.bild = Math.round(now - erstes); Lader.fertig(q.has('test')); danach().catch((e) => console.warn('[start] nachladen', e)); warte(1500).then(() => ctx.programme.vorrat()); }
+    ruhig = performance.now() - an < 40 ? ruhig + 1 : 0; const tor = !ctx.booted && bilder > 2 && !(ctx.programme.rueckstand && now - erstes < VORRAT) && !ctx.programme.wartend && !ctx.landmarks?.nahOffen?.() && !ctx.systems.some((s) => s.startet); if (tor) fertigSeit ??= now; // das Tor geht erst auf, wenn vier Bilder nacheinander leicht waren (auf langsamen Rechnern nach 1,5 s trotzdem)
+    if (!ctx.booted && bilder > 2 && (now - erstes > 12e3 || tor && (ruhig > 3 || now - fertigSeit > 1500))) { ctx.booted = true; timing.bild = Math.round(now - erstes); Lader.fertig(q.has('test')); danach().catch((e) => console.warn('[start] nachladen', e)); warte(1500).then(() => ctx.programme.vorrat()); /* was seitdem dazukam */ }
   }
-  let ruhig = 0, fertigSeit = null, los = 0; bus.on('play', () => { los = performance.now(); });
-  /** Aufgeschobenes: im Menü zügig (8 ms je Bild), im Spiel ein Stück alle paar Bilder und nur, wenn das Zeitkonto fürs Nachladen es hergibt. In den ersten zehn Sekunden nach dem Losgehen lädt ohnehin viel, da halb so oft */
+  const VORRAT = 1800; /* ms: so lange wartet das Ladebild höchstens auf Grafikprogramme, die erst nach dem Losfahren gebraucht werden */ let ruhig = 0, fertigSeit = null, los = 0; bus.on('play', () => { los = performance.now(); });
+  /** Aufgeschobenes: im Menü zügig (was vom Zeitkonto übrig ist), im Spiel ein Stück alle paar Bilder und nur, wenn das Zeitkonto fürs Nachladen es hergibt. In den ersten zehn Sekunden nach dem Losgehen lädt ohnehin viel, da halb so oft */
   function nachholen() {
-    if (takt.frei(ctx)) { const bis = performance.now() + 8; do stueck(); while (rest.length && performance.now() < bis); return; }
+    if (eilt) { const t = performance.now(); do stueck(); while (rest.length && performance.now() - t < 10); if (!rest.length) { eilt(); eilt = null; } return; }
+    if (takt.frei(ctx)) { const ms = takt.zeit(ctx, 'spaeter', 4), t = performance.now(); if (ms) { do stueck(); while (rest.length && performance.now() - t < ms); takt.nimm(ctx, performance.now() - t); } return; }
     if (bilder % (performance.now() - los < 10e3 ? 10 : 5) || !takt.darf(ctx, 'spaeter', 3)) return; const t = performance.now(); stueck(); takt.nimm(ctx, performance.now() - t);
   }
   let erstes = null; // Zeit des ersten Bildes. Unter dem Ladebild laufen schon Bilder, bis alles, was man gleich sieht, übersetzt (gfx/programme.js) und gebaut ist. Ein System, das dafür noch auf seinen Worker wartet, hält das Tor mit startet = true zu
@@ -130,13 +132,13 @@ async function start() {
     else if (f.length) ctx.ui.toast({ de: 'Ein paar Kleinigkeiten sind unterwegs verloren gegangen. Einmal neu laden holt sie zurück.' });
     if (Lader.plan) { await warte(2500); await schaerfen(); }
   }
-  /** Die gebaute Fassung startet mit halb so feinen Luftbildern (Plan in vite.config.js). Hier kommen die vollen, erst die Altstadt, dann das Umland. */
+  /** Die gebaute Fassung startet mit halb so feinen Luftbildern (Plan in vite.config.js). Hier kommen die vollen, erst die Altstadt, dann das Umland, in Streifen und nie in den ersten Sekunden nach dem Losfahren. */
   async function schaerfen() {
     const u = ctx.terrain?.u, G = renderer.capabilities.maxTextureSize; if (!u) return;
     for (const [n, k, b] of [['data/ortho_center.webp', 'uMitte', 4096], ['data/ortho.webp', 'uOrtho', 5120]]) {
       if (!Lader.plan.fassung[n] || !u[k]?.value || b > G || ctx.quality === 0 && k === 'uOrtho') continue; const r = await fetch(new URL(n, document.baseURI), { priority: 'low' }); if (!r.ok) continue;
-      const bild = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), alt = u[k].value, neu = new THREE.Texture(bild); for (const e of ['colorSpace', 'flipY', 'wrapS', 'wrapT', 'generateMipmaps', 'minFilter', 'magFilter', 'anisotropy', 'premultiplyAlpha', 'unpackAlignment']) neu[e] = alt[e];
-      while (weg || document.hidden) await warte(1000); neu.needsUpdate = true; renderer.initTexture(neu); u[k].value = neu; bild.close(); alt.dispose(); await warte(400);
+      const pack = await r.blob(), jung = () => ctx.playing && performance.now() - los < 9e3; while (weg || document.hidden || jung()) await warte(500);
+      const bild = await createImageBitmap(pack, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), alt = u[k].value, neu = await hoch(ctx, bild, alt); bild.close(); if (weg) return; u[k].value = neu; alt.dispose(); await warte(400);
     }
   }
 }

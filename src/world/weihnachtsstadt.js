@@ -58,7 +58,7 @@ export default {
   frame(real, ctx) {
     this.schwalbe.frame(real); if (!this.an) return; this.pos.copy(ctx.camera.position); const n = ctx.sky?.night ?? 0, h = ctx.sky?.hour ?? 12, w = ctx.sky?.weather;
     // An ab der Dämmerung; am Tag glimmt es nur, bei Schneefall und Nebel etwas mehr. Tief in der Nacht bleiben die Lichter an: Es ist Dezember.
-    const soll = max(.1 + (w === 'snow' || w === 'fog' ? .16 : 0), glatt(.02, .34, n)); this.licht += (soll - this.licht) * min(1, real * 1.5); U.uAn.value = this.licht; U.uZeit.value = (U.uZeit.value + (ctx.paused ? 0 : real)) % 3600; U.uAuge.value.copy(this.pos); U.uPx.value = ctx.renderer.domElement.height / (2 * Math.tan(ctx.camera.fov * Math.PI / 360)); U.uNebel.value += ((w === 'fog' ? 1 : w === 'snow' ? .16 : 0) - U.uNebel.value) * min(1, real);
+    const soll = max(.1 + (w === 'snow' || w === 'fog' ? .16 : 0), glatt(.02, .34, n)); this.licht += (soll - this.licht) * min(1, real * 1.5); U.uAn.value = this.licht; U.uZeit.value = (U.uZeit.value + (ctx.paused ? 0 : real)) % 3600; U.uAuge.value.copy(this.pos); U.uPx.value = ctx.renderer.bildHoehe / (2 * Math.tan(ctx.camera.fov * Math.PI / 360)); U.uNebel.value += ((w === 'fog' ? 1 : w === 'snow' ? .16 : 0) - U.uNebel.value) * min(1, real);
     FASSADE.uAdvent.value = .05 + .95 * glatt(0, .22, n) * (h > .6 && h < 5 ? .25 : 1); // Fenster: nach halb eins gehen die Bögen nach und nach aus
     if (ctx.booted) this._baue(); if ((this.uhr -= real) < 0) { this.uhr = .35; this._zeige(); }
   },

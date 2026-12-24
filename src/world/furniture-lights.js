@@ -42,7 +42,7 @@ export class Lichter {
   /** nah: Laternen in der Umgebung */
   frame(real, auge, spieler, nah, night) {
     const { ctx, u } = this, an = night > .02; u.uNacht.value = THREE.MathUtils.smoothstep(night, .12, .55); u.uAuge.value.copy(auge); u.uZeit.value += real; const w = ctx.sky?.weather; u.uNebel.value += ((w === 'fog' ? 1 : w === 'storm' || w === 'rain' ? .25 : w === 'snow' ? .3 : 0) - u.uNebel.value) * Math.min(1, real);
-    this.kreise.visible = an; if (this.halo) { this.halo.visible = an; u.uPx.value = ctx.renderer.domElement.height / (2 * Math.tan(ctx.camera.fov * Math.PI / 360)); }
+    this.kreise.visible = an; if (this.halo) { this.halo.visible = an; u.uPx.value = ctx.renderer.bildHoehe / (2 * Math.tan(ctx.camera.fov * Math.PI / 360)); }
     if (!this.echt.length) return; if (an && (this.t = (this.t ?? 0) - real) < 0) { // nächste Laternen suchen
       this.t = .25; const p = spieler, D = []; for (const L of nah) { if (L.t === 'girlande') continue; const d = (L.x - p.x) ** 2 + (L.z - p.z) ** 2; if (d < 900) D.push([d, L]); } D.sort((a, b) => a[0] - b[0]); const soll = D.slice(0, this.echt.length).map((q) => q[1]), rest = new Set(soll); for (const l of this.echt) if (l.userData.an) { rest.has(l.userData.an) ? rest.delete(l.userData.an) : l.userData.geht = true; } this.warte = [...rest];
     }

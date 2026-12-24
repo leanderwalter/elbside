@@ -90,7 +90,7 @@ class Karte {
     const { v, W, H, dpr, u } = this, S = this.setzung, neu = () => { this.schmutz = true; }; // jedes Zeichen kostet beim Laden gut 1 ms am Block (der Browser liest das SVG gleich nach dem Bild), darum eins nach dem anderen
     for (const o of S.bilder) { const q = o.gr ?? 26 * u; if (Math.abs(o.x - v.x) * v.s < W / 2 + q && Math.abs(o.z - v.z) * v.s < H / 2 + q && !bild(o, Math.round(q * 1.16 * dpr), neu)) yield; }
     yield* this.schrift.setzen(v, W, H, u, { belegt: S.belegt, punkte: S.namen, ortsteile: ORTSTEILE, zeichen: S.zeichen }); yield;
-    this.g.setTransform(dpr, 0, 0, dpr, 0, 0); this.#gitter(this.g, (x) => (x - v.x) * v.s + W / 2, (z) => (z - v.z) * v.s + H / 2); yield; this.schrift.zeichne(this.g, v, W, H, u, .016); yield; this.#zeige(.016); yield; this.#zeige(.016); this.setzung = null; this.schrift.stand = null;
+    this.g.setTransform(dpr, 0, 0, dpr, 0, 0); this.#gitter(this.g, (x) => (x - v.x) * v.s + W / 2, (z) => (z - v.z) * v.s + H / 2); yield; this.#zeige(.016); yield; this.#zeige(.016); yield; this.#hilfe(); this.root.offsetWidth; this.setzung = null; this.schrift.stand = null; this.schrift.weg();
   }
   #vorbereiten(real) {
     const { ctx } = this, P = ctx.player, ruhe = ctx.booted && !ctx.minigames?.active && !ctx.story?.active && (ctx.menu?.open ? ctx.menu.fliegt && !ctx.menu.busy : ctx.playing && !ctx.paused && !ctx.missionen?.lauf && Math.abs(P?.vehicle?.speed ?? 0) + hyp(P?.vel?.x ?? 0, P?.vel?.z ?? 0) < .2);
@@ -107,7 +107,7 @@ class Karte {
   }
   close() {
     if (!this.isOpen) return; const { ctx } = this; this.isOpen = false; clearTimeout(this._still); if (ctx.render === this._stumm && this._stumm) ctx.render = this._render; this.letzte = this.z.s; this.root.classList.remove('auf', 'legende'); this.root.setAttribute('aria-hidden', 'true'); this.tasten.clear(); this.zettel.className = 'karte-zettel papier'; this.zettelFuer = null; ctx.input.enabled = this.anAlt !== false; ctx.input.update(); ctx.input.frisch(); if (this.pausiert) ctx.pause(false); ctx.player?.unlock?.('karte'); if (document.activeElement && this.root.contains(document.activeElement)) document.activeElement.blur();
-    if (this.fing && ctx.playing) ctx.input.lock(); this.druck.gleichzeitig = 1; this.druck.liste = []; this.druck.aufraeumen(60); this.#ton('page', .4); ctx.bus.emit('map:close');
+    if (this.fing && ctx.playing) ctx.input.lock(); this.schrift.weg(); this.druck.gleichzeitig = 1; this.druck.liste = []; this.druck.aufraeumen(60); this.#ton('page', .4); ctx.bus.emit('map:close');
   }
   toggle() { this.isOpen ? this.close() : this.open(); }
 
@@ -192,7 +192,7 @@ class Karte {
   }
   #zeige(real) {
     if (!this.schmutz) return; this.schmutz = false; const { g, v, W, H, dpr, u } = this, X = (x) => (x - v.x) * v.s + W / 2, Y = (z) => (z - v.z) * v.s + H / 2; g.setTransform(1, 0, 0, 1, 0, 0); const r = this.#lager().zeichne(g, v.x, v.z, v.s * dpr, this.c.width, this.c.height); if (r.blende) this.schmutz = true; g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this.#gitter(g, X, Y); this.#setze(); const S = this.setzung; this.schrift.setze(v, W, H, u, { belegt: S.belegt, punkte: S.namen, ortsteile: ORTSTEILE, zeichen: S.zeichen }); this.#fadenMalen(g, X, Y); if (this.schrift.zeichne(g, v, W, H, u, real)) this.schmutz = true;
+    this.#gitter(g, X, Y); this.#setze(); const S = this.setzung; if (this.schrift.setze(v, W, H, u, { belegt: S.belegt, punkte: S.namen, ortsteile: ORTSTEILE, zeichen: S.zeichen }, 5)) this.schmutz = true; this.#fadenMalen(g, X, Y); if (this.schrift.blatt(g, v, W, H, u, real, dpr, () => { this.schmutz = true; })) this.schmutz = true;
     for (const o of S.punkte) { const x = X(o.x), y = Y(o.z); if (x < -9 || y < -9 || x > W + 9 || y > H + 9) continue; g.beginPath(); g.arc(x, y, (o.art === 'wahr' ? 4.2 : 3.3) * u, 0, 7); g.fillStyle = o.medal ? MEDAILLE[o.medal] : o.farbe ?? { wahr: '#14110f', spiel: '#b5392b', halt: '#1d5b45', fund: '#b5392b' }[o.art] ?? '#0f2f2e'; g.fill(); g.lineWidth = 1.4 * u; g.strokeStyle = '#f8f0de'; g.stroke(); }
     const neu = () => { this.schmutz = true; }; let oben = null; const mal = (o, gross = 1) => { const x = X(o.x), y = Y(o.z), q = (o.gr ?? 26 * u) * gross; if (x < -q || y < -q || x > W + q || y > H + q) return; const b = bild(o, Math.round((o.gr ?? 26 * u) * 1.16 * dpr), neu); if (b) { const h = q * 66 / 64; g.drawImage(b, x - q / 2, y - q / 2, q, h); } }; for (const o of S.bilder) { if (o === this.wahl || o === this.ueber) { oben = o; continue; } mal(o); }
     if (this.wahl && this.#an(this.wahl) && this.wahl !== oben) mal(this.wahl, 1.22); if (oben) { mal(oben, 1.22); } if (this.wahl) { const o = this.wahl; g.beginPath(); g.arc(X(o.x), Y(o.z), ((o.gr ?? 26 * u) * .72 + 2) * 1.02, 0, 7); g.setLineDash([5 * u, 4 * u]); g.lineWidth = 2 * u; g.strokeStyle = '#b5392b'; g.stroke(); g.setLineDash([]); }

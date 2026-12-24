@@ -172,8 +172,8 @@ const SCHRIFT = { normal: { n: 'Normal', m: 1, i: 1 }, gross: { n: 'Groß', m: 1
 const ruhig = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
 const REGLER = {
   bild: [
-    { k: 'quality', n: 'Grafik', art: 'wahl', opt: [['auto', 'Auto'], ['low', 'Niedrig'], ['medium', 'Mittel'], ['high', 'Hoch']], h: 'Wirkt sofort, ganz sauber erst nach einem Neustart.' },
-    { k: 'renderScale', n: 'Schärfe', art: 'zahl', a: .5, b: 1.5, st: .1, d: 1, f: pct, h: 'Ruckelt es, dann hier runter.' },
+    { k: 'quality', n: 'Grafik', art: 'wahl', opt: [['auto', 'Auto'], ['low', 'Niedrig'], ['medium', 'Mittel'], ['high', 'Hoch']], h: 'Mittel und Hoch achten selbst darauf, dass nichts ruckelt. Hoch zeigt mehr Einzelheiten und zeichnet dafür auf manchem Rechner etwas weicher. Ganz sauber erst nach einem Neustart.' },
+    { k: 'renderScale', n: 'Schärfe', art: 'zahl', a: .5, b: 1.5, st: .1, d: 1, f: pct, h: 'Die Obergrenze. Kommt die Grafikkarte nicht mit, zeichnet das Spiel von selbst gröber.' },
     { k: 'fov', n: 'Sichtfeld', art: 'zahl', a: 45, b: 95, st: 5, d: 60, f: (v) => v + '°' },
     { k: 'schrift', n: 'Textgröße', art: 'wahl', opt: Object.keys(SCHRIFT).map((k) => [k, SCHRIFT[k].n]), d: 'normal', h: 'Für Menü, Karten und alles, was beim Spielen im Bild steht.' },
     { k: 'minimap', n: 'Minikarte', art: 'schalter', d: true }, { k: 'subtitles', n: 'Untertitel', art: 'schalter', d: true, h: 'Hier wird viel genuschelt. Besser an.' },
@@ -538,7 +538,7 @@ ${d ? `<button class="em-tag" data-f data-a="spiellos:${d.spiel.id}"><em>${d.fer
       const p = (o) => `left:${((o.x - PLAN.x0) / (PLAN.x1 - PLAN.x0) * 100).toFixed(2)}%;top:${((o.z - PLAN.z0) / (PLAN.z1 - PLAN.z0) * 100).toFixed(2)}%`;
       return bogen('em-stadtw', 'Freie Stadt', `<div class="em-plan"><div class="em-planr"><canvas width="1240" height="868"></canvas>${ORTE.map((o, i) => `<button class="em-pin" tabindex="-1" data-pin="${i}" data-a="ort:${i}" style="${p(o)}" aria-label="${esc(o.n)}"><span>${i + 1}</span></button>`).join('')}</div><div class="em-ziel"></div></div><div class="em-orte"><ol>${ORTE.map((o, i) => `<li><button data-f data-a="ort:${i}" data-ort="${i}" ${i === (m.ortNr ?? 0) ? 'data-first' : ''}><b>${i + 1}</b><span>${esc(o.n)}</span><small>${esc(o.s)}</small></button></li>`).join('')}</ol>${wahl('zeit', 'Tageszeit', zeiten(), m.zeit ?? 2)}${wahl('wetter', 'Wetter', wetter(), m.wetter ?? 0)}${knopf('ortlos', 'Hinstellen', { cls: 'rot gross' })}</div>`, '<span class="em-stand">Kein Auftrag, keine Eile</span>');
     },
-    da(m) { const c = m.el.querySelector('canvas'); if (m.planBild) c.getContext('2d').drawImage(m.planBild, 0, 0); else { plan(c, m.ctx.world); m.planBild = c.cloneNode(); m.planBild.getContext('2d').drawImage(c, 0, 0); } m._ortZeigen(m.ortNr ?? 0); m.el.addEventListener('pointerover', (e) => { const b = e.target.closest('[data-pin]'); if (b) m._ortZeigen(+b.dataset.pin); }); },
+    da(m) { const c = m.el.querySelector('canvas'), b = clamp(Math.ceil(c.getBoundingClientRect().width * (devicePixelRatio || 1) / 40) * 40, 1240, 2480); /* so fein wie der Bildschirm */ if (c.width !== b) { c.width = b; c.height = Math.round(b * .7); } if (m.planBild?.width === b) c.getContext('2d').drawImage(m.planBild, 0, 0); else { plan(c, m.ctx.world); m.planBild = c.cloneNode(); m.planBild.getContext('2d').drawImage(c, 0, 0); } m._ortZeigen(m.ortNr ?? 0); m.el.addEventListener('pointerover', (e) => { const b = e.target.closest('[data-pin]'); if (b) m._ortZeigen(+b.dataset.pin); }); },
   },
   einstellungen: {
     html(m) {

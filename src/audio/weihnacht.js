@@ -23,17 +23,17 @@ const TIEF = 'step_tiefschnee', FEST = 'step_schneestein', TAUSCH = { step_grass
 /** eine Spielstelle in Hörweite: eigene kleine Musikmaschine, die in den verorteten Ausgang eines Griffs spielt */
 class Stelle {
   constructor(W, art, ac, out) {
-    const { A } = W; this.W = W; this.art = art; this.tor = ac.createGain(); this.tor.connect(out); this.hall = ac.createConvolver(); this.hin = ac.createGain(); this.hin.gain.value = art === 'turm' || art === 'chor' ? .8 : .45; try { this.hall.buffer = A.g.plate.in.buffer; } catch { /* Hall noch nicht gerechnet: dann trocken */ }
+    const { A } = W; this.W = W; this.art = art; this.tor = ac.createGain(); this.tor.connect(out); this.hall = W.halle.pop() ?? ac.createConvolver(); this.hin = ac.createGain(); this.hin.gain.value = art === 'turm' || art === 'chor' ? .8 : .45; try { this.hall.buffer ??= A.g.plate.in.buffer; } catch { /* Hall noch nicht gerechnet: dann trocken */ }
     this.punkt = ac.createGain(); this.punkt.channelCount = 1; this.punkt.channelCountMode = 'explicit'; this.punkt.gain.value = 1.3; this.punkt.connect(this.tor); // direkt: ein Punkt im Raum, nur der Hall ist breit
     this.hin.connect(this.hall); this.hall.connect(this.tor); this.M = new Musik(ac, A.g, A.bank, this.punkt); this.M.send = this.hin; this.M.heat = .6; W.stellen.add(this);
   }
   get spielt() { return !!this.M.cur; }
-  stop(s = .3) { this.W.stellen.delete(this); this.M.play(null, { fade: s }); setTimeout(() => { for (const o of this.M.old) o.kill(); this.M.old.length = 0; for (const n of [this.hin, this.hall, this.punkt, this.tor]) n.disconnect(); }, s * 1000 + 250); }
+  stop(s = .3) { this.W.stellen.delete(this); this.M.play(null, { fade: s }); setTimeout(() => { for (const o of this.M.old) o.kill(); this.M.old.length = 0; for (const n of [this.hin, this.hall, this.punkt, this.tor]) n.disconnect(); if (this.hall.buffer) this.W.halle.push(this.hall); }, s * 1000 + 250); }
 }
 
 export class Weihnacht {
   constructor(A) {
-    this.A = A; const { ctx } = A; this.stellen = new Set(); this.griffe = new Map(); this.zaehler = {}; this.i = 0; this.t = 0; this.pause = 5; this.jetzt = null; this.stunde = true; this.fern = 1e4; this.fahrt = 0; this.gr = null; this.lied1 = {}; this.dach = 30;
+    this.A = A; const { ctx } = A; this.halle = []; /* gebrauchte Hallräume: ein neuer kostet 20 ms */ this.stellen = new Set(); this.griffe = new Map(); this.zaehler = {}; this.i = 0; this.t = 0; this.pause = 5; this.jetzt = null; this.stunde = true; this.fern = 1e4; this.fahrt = 0; this.gr = null; this.lied1 = {}; this.dach = 30;
     for (const [art, S] of Object.entries(STELLEN)) A.register(S.name, (ac, out) => { const q = new Stelle(this, art, ac, out); return { stop: (s) => q.stop(s) }; }, { ref: S.ref, max: S.max, send: 0, dur: 3600 });
     ctx.bus.on('edition', () => this.wechsel()); ctx.bus.on('sky:hour', () => { this.stunde = true; });
     ctx.bus.on('player:enter', () => { if (this.an && this.moped(ctx.player?.vehicle)) A.play('schellenband', { pos: ctx.player.pos, vol: .35 }); }); // im Winter hängt eine Schelle am Lenker

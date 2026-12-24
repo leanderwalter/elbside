@@ -327,7 +327,7 @@ const Betrieb = {
   /** Boote an ihre Plätze (nach dem Registrieren der Typen) */
   populate() {
     // jedes Boot einzeln über ctx.spaeter, seine Geometrie in Scheiben, erst danach das Hinstellen. So passt jedes Stück in ein Bild
-    const { ctx, vehicles, stege } = this, spaeter = ctx.spaeter ?? ((f) => f()), bau = (type, farbe, stell) => spaeter(() => { if (vorbau(type, farbe ?? undefined, takt.frei(ctx) ? 8 : 3)) stell(); else bau(type, farbe, stell); });
+    const { ctx, vehicles, stege } = this, spaeter = ctx.spaeter ?? ((f) => f()), bau = (type, farbe, stell) => spaeter(() => { if (vorbau(type, farbe ?? undefined, ctx.booted ? 3 : 8)) stell(); else bau(type, farbe, stell); });
     for (const g of stege) for (const b of g.o.boats) { const T = TYPES[b[0]], color = T.colors[b[3] % T.colors.length]; bau(b[0], color, () => { const q = g.berth(b); if (ctx.world.waterDepth(q.x, q.z) < T.draft + .1) return console.warn('[boote] zu flach:', g.id, b[0]); const v = vehicles.spawn(b[0], q.x, q.z, q.h, { color }); if (!v) return; v.home = { x: q.x, z: q.z, h: q.h }; v.berthAt?.(v.home); }); }
     const st = stege.filter((g) => g.o.stop).map((g) => g.stop()); if (this.fluss.ok && st.length === 2) bau('fahrgastschiff', TYPES.fahrgastschiff.colors[0], () => { const v = vehicles.spawn('fahrgastschiff', st[0].x, st[0].z, st[0].heading, {}); if (v) { v.railOn(); v.enterable = false; v.persistent = true; v.npc = true; spaeter(() => { this.cruise = new Linie(ctx, v, st); this._service(); }); } });
     if (this.fluss.ok) bau('frachtschiff', TYPES.frachtschiff.colors[0], () => { const q = this.fluss.at(this.fluss.len / 2), v = vehicles.spawn('frachtschiff', q.x, q.z, q.heading, {}); if (v) { v.railOn(); v.enterable = false; v.persistent = true; v.npc = true; spaeter(() => { const f = new Fracht(ctx, v); if (f.ok) this.barge = f; else vehicles.remove(v); }); } });
@@ -393,7 +393,7 @@ function horn(ac, out, o = {}) { const t = ac.currentTime + .02, n = o.n ?? 1, g
 /** Typen anmelden, Stege bauen, Boote verteilen */
 export default function register(ctx, vehicles) {
   Betrieb.setup(ctx, vehicles);
-  for (const [type, T] of Object.entries(TYPES)) { const C = type === 'fahrgastschiff' || type === 'frachtschiff' ? Schiff : type === 'floss' ? Floss : Boot, def = { kind: 'boat', name: { de: T.name }, dims: T.dims, seat: T.seat, mass: T.mass, colors: T.colors, tough: T.dims.l > 12, sound: T.motor, phys: { boost: 1 }, bounce: T.dims.l > 12 ? .1 : .35, inertia: [1.15, 1.1, 1.2], upright: 1, traffic: false, water: true }; def.create = (c, o = {}) => new C(c, type, def, o); def.make = def.create; def.class = C; vehicles.register(type, def); }
+  for (const [type, T] of Object.entries(TYPES)) { const C = type === 'fahrgastschiff' || type === 'frachtschiff' ? Schiff : type === 'floss' ? Floss : Boot, def = { kind: 'boat', name: { de: T.name }, dims: T.dims, seat: T.seat, mass: T.mass, colors: T.colors, tough: T.dims.l > 12, sound: T.motor, phys: { boost: 1 }, bounce: T.dims.l > 12 ? .1 : .35, inertia: [1.15, 1.1, 1.2], upright: 1, traffic: false, water: true }; def.create = (c, o = {}) => new C(c, type, def, o); def.make = def.create; def.class = C; def.model = (c, o = {}) => build(type, o.color ?? undefined).object3d; /* Schaufenster */ vehicles.register(type, def); }
   ctx.bus.once('ready', () => { try { Betrieb.populate(); } catch (e) { console.error('[boote]', e); } });
   return Betrieb;
 }

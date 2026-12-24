@@ -225,7 +225,7 @@ function zeigen(g, dt) {
   if (s.schirmAb) { s.schirmAb = false; }
   // Grillrauch
   if ((s.rT = (s.rT ?? 0) + dt) > .09) { s.rT = 0; for (const q of K.grills) if (Math.abs(q.x - f.x) < 130) s.T.eins(q.sx + q.m.nx * .1 + (Math.random() - .5) * .5, q.y + 1.2, q.sz + (Math.random() - .5) * .5, (Math.random() - .5) * .8, 3.4 + Math.random() * 2, (Math.random() - .5) * .8, { farbe: '#e8ddcf', a: .22, gr: .6, wachs: 3, g: -.6, luft: .3, dauer: 2.6 }); }
-  s.T.schritt(dt); s.T.m.uniforms.px.value = innerHeight / 2 / Math.tan((s.fov ?? 60) * Math.PI / 360) * (ctx.renderer?.getPixelRatio?.() ?? 1);
+  s.T.schritt(dt); s.T.m.uniforms.px.value = innerHeight / 2 / Math.tan((s.fov ?? 60) * Math.PI / 360) * (ctx.renderer.bildHoehe / innerHeight);
   const V = s.v2.set(f.vx ?? 0, f.vy ?? 0, f.vz ?? 0), tempo = V.length(); s.W.schritt(ctx.camera, tempo > 1 ? V : V.set(0, 0, 1), flug ? cl((tempo - 15) / 16, 0, 1) : 0); s.wind?.setVolume?.(flug ? cl((tempo - 5) / 30, 0, .9) : am ? .18 : .1); s.wind?.setRate?.(.8 + tempo / 50);
   s.A.schritt(dt); s.A.finger(); s.A.hoehe(ph === 'jury' ? 0 : Math.max(0, s.h ?? f.y - g.world.height(f.x, f.z))); s.A.kombo(ph === 'flug' ? faktor(s) : 1, s.ketteT / s.plan.kette); s.A.rand.style.opacity = flug && s.h < 13 && f.x > -45 ? .5 + Math.sin(z * 18) * .3 : 0;
   const p = ctx.player; if (p.pos) { p.pos.set(f.x, f.y - .9, f.z); p.vel?.set?.(0, 0, 0); p.heading = f.psi; } s.beben = (s.beben ?? 0) * Math.exp(-5 * dt); s.stoss = Math.max(0, (s.stoss ?? 0) - dt);

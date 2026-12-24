@@ -75,7 +75,7 @@ export class Effects {
   glow(x, y, z, size, r, g, b) { const i = this.gn; if (i >= MAXG) return; this.gp.setXYZW(i, x, y, z, size); this.gc.setXYZ(i, r, g, b); this.gn++; }
 
   update(dt) {
-    this.t += dt; const u = this.pu, sky = this.ctx.sky; u.uT.value = this.t; u.uH.value = this.ctx.renderer.domElement.height * .5; this.po.visible = (this.last ?? -1) > this.t; if (this.po.visible || this.so.visible) this.#licht(sky, dt);
+    this.t += dt; const u = this.pu, sky = this.ctx.sky; u.uT.value = this.t; u.uH.value = this.ctx.renderer.bildHoehe * .5; this.po.visible = (this.last ?? -1) > this.t; if (this.po.visible || this.so.visible) this.#licht(sky, dt);
     if (this._hi != null) { const A = this.pa; for (const k in A) { const a = A[k], n = a.itemSize; a.addUpdateRange(this._lo * n, (this._hi - this._lo + 1) * n); a.needsUpdate = true; } this._lo = this._hi = null; }
     if (this.trails.size > 200) for (const [k, t] of this.trails) if (!t.on) this.trails.delete(k);
   }

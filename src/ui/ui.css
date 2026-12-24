@@ -73,9 +73,9 @@ span.zeichen { display: inline-grid; place-items: center; font-style: normal; li
 .els-lage .zeichen { color: var(--messing); width: 1.15em; height: 1.15em; }
 .els-lage .uhr span { min-width: 2.5em; text-align: center; }
 .els-geld-plus { position: absolute; right: calc(100% + .5em); top: .6em; font: 800 1.08em/1 var(--schrift-plakat); color: #bfe08a; text-shadow: 0 .06em .2em rgb(0 0 0 / .8), 0 0 .4em rgb(0 0 0 / .4); white-space: nowrap; pointer-events: none; }
-.els-geld-plus.minus { color: #ff9d8c; }
+.els-geld-plus.minus { color: #ff9d8c; } .els-geld-plus + .els-geld-plus { top: 1.85em; } .els-geld-plus + .els-geld-plus + .els-geld-plus { top: 3.1em; }
 
-.els-toasts { display: flex; flex-direction: column; align-items: flex-end; gap: .4em; }
+.els-toasts { display: flex; flex-direction: column; align-items: flex-end; gap: .4em; margin-top: .9em; } /* tiefer als die Tafel in der Mitte: eine breite reicht bis hierher */
 .els-toast { display: flex; align-items: center; gap: .6em; padding: .5em .85em .5em .6em; max-width: 21em; font-size: .97em; line-height: 1.25; font-weight: 600; border-left: .28em solid var(--messing); animation: els-toast .28s cubic-bezier(.2, .9, .3, 1.15); transition: opacity .25s, transform .25s; text-wrap: pretty; }
 .els-toast .zeichen { color: var(--messing); width: 1.5em; height: 1.5em; }
 .els-toast .mal { font: 800 .9em var(--schrift-plakat); color: var(--messing); }
@@ -86,7 +86,7 @@ span.zeichen { display: inline-grid; place-items: center; font-style: normal; li
 .els-mitte { position: absolute; left: 50%; top: 1.1em; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: .4em; transition: opacity .2s; }
 .els-reihe { display: flex; gap: .22em; padding: .26em; background: linear-gradient(#e0b25a, var(--messing-2)); border-radius: .16em; box-shadow: 0 .2em .8em rgb(5 15 15 / .45), inset 0 .06em 0 rgb(255 240 200 / .5); animation: els-fall .3s cubic-bezier(.2, .9, .3, 1.2); }
 .els-letter { position: relative; min-width: 4.6em; padding: .3em .8em .34em; text-align: center; background: var(--korn), var(--gruen); --ritz: var(--gruen); box-shadow: inset 0 0 0 .06em rgb(243 234 214 / .16); transition: background-color .3s; }
-.els-letter .kapital { display: block; font-size: .66em; opacity: .78; white-space: nowrap; }
+.els-letter .kapital { display: block; font-size: max(.66em, 10.8px); opacity: .78; white-space: nowrap; }
 .els-letter .wert { display: inline-block; font: 800 1.62em/1.02 var(--schrift-plakat); white-space: nowrap; }
 .els-letter .plus { position: absolute; left: 50%; top: 100%; font: 800 1.2em var(--schrift-plakat); color: var(--messing); text-shadow: 0 .06em .2em #000a; pointer-events: none; }
 .els-letter .balken { height: .28em; margin: .18em 0 .05em; background: rgb(243 234 214 / .18); } .els-letter .balken i { display: block; height: 100%; background: var(--messing); }
@@ -96,7 +96,7 @@ span.zeichen { display: inline-grid; place-items: center; font-style: normal; li
 
 /* Schlagzeile */
 .els-banner { position: absolute; left: 50%; top: 21%; transform: translate(-50%, 0); text-align: center; width: min(92vw, 60em); pointer-events: none; }
-.els-banner .titel { display: inline-block; font-size: 4.5em; color: var(--papier); letter-spacing: .005em; text-shadow: .035em .028em 0 var(--siegel), -.012em -.01em 0 rgb(15 47 46 / .8), 0 .05em .3em rgb(9 20 20 / .55); }
+.els-banner .titel { display: inline-block; font-size: min(4.5em, max(2.4em, calc((100vw - 46em) / (var(--l, 12) * .55)))); /* --l: Zeichen; bleibt zwischen den Meldungen rechts und dem Zettel links */ color: var(--papier); letter-spacing: .005em; text-shadow: .035em .028em 0 var(--siegel), -.012em -.01em 0 rgb(15 47 46 / .8), 0 .05em .3em rgb(9 20 20 / .55); }
 .els-banner .unter { margin-top: .5em; font: 600 1.18em/1.3 var(--schrift-buch); font-style: italic; text-shadow: 0 .06em .16em rgb(9 20 20 / .95), 0 0 .8em rgb(9 20 20 / .8); }
 .els-banner .schmuck { width: 15em; margin: .5em auto 0; color: var(--messing); filter: drop-shadow(0 .06em .1em rgb(9 20 20 / .8)); }
 .els-banner.ort .schmuck-skyline { width: 21em; margin: 0 auto -.35em; color: var(--papier); --ritz: var(--gruen); opacity: .95; }

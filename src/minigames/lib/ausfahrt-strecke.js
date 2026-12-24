@@ -62,12 +62,14 @@ export class Strecke {
 /** Boden der Fahrbahn: unter Brücken das Gelände, auf Brücken das Deck, dazu der Straßenaufbau (ctx.roads.height, Zentimeter über dem Gelände) */
 export function boden(world, x, z, deck) { if (deck != null) return deck; const h = world.height(x, z), g = world.ground?.(x, z, h, .7).y ?? h, r = world.ctx?.roads?.height?.(x, z); return Number.isFinite(r) && r > 0 && r < 1.2 ? Math.max(g, h + r) : g; }
 
-export function plane(world, def) {
+/** am Block, wenn es gleich gebraucht wird; planen() gibt dasselbe in kleinen Teilen (je unter 3 ms), damit ein Bild dazwischen passt */
+export function plane(world, def) { const l = planen(world, def); let q; while (!(q = l.next()).done); return q.value; }
+export function* planen(world, def) {
   const roads = world.roads, klassen = def.preis ?? {}, ok = (e) => e.c !== 10 && !(e.tu && e.c >= 8) && (e.c !== 9 || !!def.fuss && e.len > 0) && !(def.ohne?.includes(e.i)), preis = (e) => (klassen[e.c] ?? PREIS[e.c]) * (e.s === 3 && e.c > 7 ? 1.05 : 1);
   const roh = [], stuecke = []; let kam = 0, alt = null, luecke = 0;
   for (const p of def.punkte) {
     const q = rast(roads, p[0], p[1], (e) => ok(e) && (!p[2]?.c || p[2].c.includes(e.c))); if (!q) { luecke++; continue; }
-    if (alt) { const w = weg(roads, alt, q, ok, preis, kam); if (!w) { luecke++; console.warn('[ausfahrt] kein Weg', def.id, p); continue; } for (const t of w) stuecke.push(t); kam = w[w.length - 1].d; } alt = q;
+    if (alt) { const w = weg(roads, alt, q, ok, preis, kam); if (!w) { luecke++; console.warn('[ausfahrt] kein Weg', def.id, p); continue; } for (const t of w) stuecke.push(t); kam = w[w.length - 1].d; } alt = q; yield;
   }
   stutze(stuecke); for (const t of stuecke) stueck(t.e, t.s0, t.s1, roh);
   if (roh.length < 2) return null;
@@ -86,14 +88,14 @@ export function plane(world, def) {
   const gx = Float64Array.from(X), gz = Float64Array.from(Z); weich(gx, 14); weich(gz, 14);
   for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = gx[b] - gx[a], dz = gz[b] - gz[a], q = hyp(dx, dz) || 1; X[i] = mittelX[i] - dz / q * O[i]; Z[i] = mittelZ[i] + dx / q * O[i]; }
   // Linie glätten; sie darf die Fahrbahn nicht verlassen (Abstand zur Mitte)
-  const zx = Float64Array.from(X), zz = Float64Array.from(Z); for (let it = 0; it < 90; it++) for (let i = 1; i < n - 1; i++) { let x = X[i] + ((X[i - 1] + X[i + 1]) / 2 - X[i]) * .55 + (zx[i] - X[i]) * .012, z = Z[i] + ((Z[i - 1] + Z[i + 1]) / 2 - Z[i]) * .55 + (zz[i] - Z[i]) * .012; const [ax, az] = naechst(mittelX, mittelZ, i, x, z, n), dx = x - ax, dz = z - az, d = hyp(dx, dz), m = schmal[i] ? .3 : Math.max(.9, B[i] + .15); if (d > m) { x = ax + dx / d * m; z = az + dz / d * m; } for (const q of def.meide ?? []) { const ex = x - q[0], ez = z - q[1], e = hyp(ex, ez), a = q[2] ?? 1.7; if (e < a) { x = q[0] + ex / (e || 1) * a; z = q[1] + ez / (e || 1) * a; } } X[i] = x; Z[i] = z; }
+  const zx = Float64Array.from(X), zz = Float64Array.from(Z); for (let it = 0; it < 90; it++) { yield; for (let i = 1; i < n - 1; i++) { let x = X[i] + ((X[i - 1] + X[i + 1]) / 2 - X[i]) * .55 + (zx[i] - X[i]) * .012, z = Z[i] + ((Z[i - 1] + Z[i + 1]) / 2 - Z[i]) * .55 + (zz[i] - Z[i]) * .012; const [ax, az] = naechst(mittelX, mittelZ, i, x, z, n), dx = x - ax, dz = z - az, d = hyp(dx, dz), m = schmal[i] ? .3 : Math.max(.9, B[i] + .15); if (d > m) { x = ax + dx / d * m; z = az + dz / d * m; } for (const q of def.meide ?? []) { const ex = x - q[0], ez = z - q[1], e = hyp(ex, ez), a = q[2] ?? 1.7; if (e < a) { x = q[0] + ex / (e || 1) * a; z = q[1] + ez / (e || 1) * a; } } X[i] = x; Z[i] = z; } } yield;
   // neu abtasten (gleicher Abstand)
   const x2 = [X[0]], z2 = [Z[0]], e2 = [E[0]], b2 = [B[0]]; let offen = DS; for (let i = 1; i < n; i++) { let ax = X[i - 1], az = Z[i - 1], q = hyp(X[i] - ax, Z[i] - az); while (q >= offen) { const t = offen / q; ax += (X[i] - ax) * t; az += (Z[i] - az) * t; x2.push(ax); z2.push(az); e2.push(E[i]); b2.push(B[i]); q = hyp(X[i] - ax, Z[i] - az); offen = DS; } offen -= q; }
   n = x2.length; const f = () => new Float32Array(n), S = { id: def.id, def, n, L: (n - 1) * DS, x: Float32Array.from(x2), z: Float32Array.from(z2), y: f(), h: f(), k: f(), b: Float32Array.from(b2), v: f(), t: f(), kante: e2, luecke, wege: stuecke };
   for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1); S.h[i] = Math.atan2(-(S.x[b] - S.x[a]), -(S.z[b] - S.z[a])); }
   for (let i = 0; i < n; i++) { const a = Math.max(0, i - 2), b = Math.min(n - 1, i + 2); let d = S.h[b] - S.h[a]; d -= Math.PI * 2 * Math.round(d / Math.PI / 2); S.k[i] = d / ((b - a) * DS || 1); }
-  for (let i = 0; i < n; i++) { const e = e2[i]; let deck = null; if (e.br && e.y) { const q = roads.at(e, laenge(e, S.x[i], S.z[i])); deck = q.y; } S.y[i] = boden(world, S.x[i], S.z[i], deck); }
-  richt(S); S.strassen = []; let name = null; for (let i = 0; i < n; i++) { const q = roads.name(e2[i]); if (q && q !== name) { name = q; S.strassen.push({ s: i * DS, name }); } }
+  yield; for (let i = 0; i < n; i++) { if (i % 400 === 399) yield; const e = e2[i]; let deck = null; if (e.br && e.y) { const q = roads.at(e, laenge(e, S.x[i], S.z[i])); deck = q.y; } S.y[i] = boden(world, S.x[i], S.z[i], deck); }
+  yield; richt(S); S.strassen = []; let name = null; for (let i = 0; i < n; i++) { const q = roads.name(e2[i]); if (q && q !== name) { name = q; S.strassen.push({ s: i * DS, name }); } }
   let sum = 5381; for (let i = 0; i < n; i += 25) sum = (sum * 33 ^ Math.round(S.x[i]) * 7 ^ Math.round(S.z[i])) >>> 0; S.kennung = sum.toString(36); return new Strecke(S);
 }
 function naechst(mx, mz, i, x, z, n) { let b = 1e9, bx = mx[i], bz = mz[i]; for (let j = Math.max(1, i - 5); j <= Math.min(n - 1, i + 5); j++) { const ex = mx[j] - mx[j - 1], ez = mz[j] - mz[j - 1], t = klemm(((x - mx[j - 1]) * ex + (z - mz[j - 1]) * ez) / (ex * ex + ez * ez || 1), 0, 1), X = mx[j - 1] + ex * t, Z = mz[j - 1] + ez * t, d = (x - X) ** 2 + (z - Z) ** 2; if (d < b) { b = d; bx = X; bz = Z; } } return [bx, bz]; }

@@ -1,4 +1,5 @@
 // Anzeigen und Töne für das Minispiel "hafenkran": Kranmonitor (Ladeplan + Blick von oben), Zurufe im Bild, Zustandsbalken, Tastenleiste, eigene Klänge.
+const Q = devicePixelRatio > 1.4 ? 1.5 : 1; // auf feinen Schirmen malt der Monitor feiner, sonst ist die Schrift weich
 const CSS = `
 .hk{font:500 var(--ui,14px)/1.35 var(--schrift-text,system-ui,"Segoe UI",sans-serif);color:var(--papier,#f6efdc)}
 .hk-mon{position:absolute;right:1.2em;bottom:1.1em;width:16.4em;box-sizing:border-box;padding:.6em .6em .45em;border-radius:.5em;background:var(--korn,none),linear-gradient(180deg,rgb(24 62 58/.96),rgb(12 38 37/.96));box-shadow:0 .4em 1.4em rgb(5 15 15/.45),inset 0 0 0 .08em rgb(243 234 214/.24)}
@@ -17,7 +18,7 @@ const CSS = `
 
 export class Pult {
   constructor(g) {
-    this.g = g; const d = this.el = g.html(`<style>${CSS}</style><div class="hk"><div class="hk-rand"></div><div class="hk-boe"></div><div class="hk-titel"></div><div class="hk-zust"><span></span><i><b></b></i></div><div class="hk-mon"><canvas width="436" height="584"></canvas><small><span>KRAN 2 VON OBEN</span><span class="hk-fuss"></span></small></div></div>`);
+    this.g = g; const d = this.el = g.html(`<style>${CSS}</style><div class="hk"><div class="hk-rand"></div><div class="hk-boe"></div><div class="hk-titel"></div><div class="hk-zust"><span></span><i><b></b></i></div><div class="hk-mon"><canvas width="${436 * Q}" height="${584 * Q}"></canvas><small><span>KRAN 2 VON OBEN</span><span class="hk-fuss"></span></small></div></div>`);
     const q = (s) => d.querySelector(s); this.rand = q('.hk-rand'); this.boe = q('.hk-boe'); this.ti = q('.hk-titel'); this.fu = q('.hk-fuss'); this.zust = q('.hk-zust'); this.zt = q('.hk-zust span'); this.zb = q('.hk-zust b'); this.box = q('.hk'); this.mon = q('.hk-mon'); this.c = q('canvas').getContext('2d'); this.rufe = []; this.spur = []; this.v = new g.THREE.Vector3(); this.takt = 0; d.style.display = 'none';
   }
   zeigen(v) { this.el.style.display = v ? '' : 'none'; }
@@ -33,7 +34,7 @@ export class Pult {
 
   /** m: { plan:[{z,l,voll,frei,luther}], name, vor(x,z)->[rechts,oben], last:{x,z,w,d}|null, haken:{x,z}, lot:{x,z}, ziele:[{x,z,w,d,hell,farbe,text}], hoehe, grund, hmax, zielH, farbe, wind:{x,z}, quer } */
   monitor(m) {
-    const c = this.c, W = 436, H = 584; c.fillStyle = '#0d1a17'; c.fillRect(0, 0, W, H); const G = '#7fe0b0', D = '#2c5a49';
+    const c = this.c, W = 436, H = 584; c.setTransform(Q, 0, 0, Q, 0, 0); c.fillStyle = '#0d1a17'; c.fillRect(0, 0, W, H); const G = '#7fe0b0', D = '#2c5a49';
     // Ladeplan
     c.fillStyle = '#12251f'; c.fillRect(0, 0, W, 152); c.textBaseline = 'alphabetic'; c.fillStyle = G; c.font = '700 22px ui-monospace,Menlo,monospace'; c.textAlign = 'left'; c.fillText('PLAN', 14, 30); c.textAlign = 'right'; c.fillText(m.name.toUpperCase(), W - 14, 30);
     for (const s of m.plan) { const w = 62, h = 27, x = W / 2 + s.z * 72 - w / 2, y = 114 - s.l * 30; if (s.voll) { c.fillStyle = s.farbe; c.fillRect(x, y, w, h); } else { c.strokeStyle = s.frei ? '#ffd86b' : D; c.lineWidth = s.frei ? 3 : 2; c.setLineDash(s.frei ? [] : [6, 5]); c.strokeRect(x + 1, y + 1, w - 2, h - 2); c.setLineDash([]); } if (s.luther) { c.fillStyle = s.voll ? '#fff' : s.frei ? '#ffd86b' : D; c.font = '700 20px ui-monospace,Menlo,monospace'; c.textAlign = 'center'; c.fillText('L', x + w / 2, y + 21); } }

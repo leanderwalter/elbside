@@ -28,7 +28,7 @@ float weltInnen( vec3 P ) {
   float r = 0.; int n = int( weltI[ 0 ].x );
   for ( int i = 0; i < 8; i ++ ) {
     if ( i >= n ) break; vec4 a = weltI[ i * 2 + 1 ], b = weltI[ i * 2 + 2 ]; if ( P.y < b.z || P.y > b.w ) continue;
-    vec2 q = P.xz - a.xy; float st = length( a.zw ); a.zw /= st; q = vec2( q.x * a.z - q.y * a.w, q.x * a.w + q.y * a.z ); float k = b.x < 0. ? ( b.y > 0. ? clamp( b.y * .25, .05, .6 ) : .6 ) : .12, d = b.y > 0. ? max( abs( q.x ) - abs( b.x ), abs( q.y ) - b.y ) : length( q ) - abs( b.x );
+    vec2 q = P.xz - a.xy; float weg = abs( b.x ) + b.y + 1.2; if ( dot( q, q ) > weg * weg ) continue; /* weit daneben: spart fast immer alles Weitere */ float st = length( a.zw ); a.zw /= st; q = vec2( q.x * a.z - q.y * a.w, q.x * a.w + q.y * a.z ); float k = b.x < 0. ? ( b.y > 0. ? clamp( b.y * .25, .05, .6 ) : .6 ) : .12, d = b.y > 0. ? max( abs( q.x ) - abs( b.x ), abs( q.y ) - b.y ) : length( q ) - abs( b.x );
     r = max( r, st - st * smoothstep( - k, k, d ) );
   }
   return r;
@@ -65,9 +65,10 @@ void weltWetter( inout vec3 alb, inout float ro, inout vec3 N, vec3 P, mat4 vm )
   #ifdef BEWEGT
     s = max( 0., s - win );
   #endif
+  float oben = dot( N, vm[ 1 ].xyz ); if ( oben < .15 ) s = 0.; // an Wänden bleibt kein Schnee liegen (alle Schwellen unten beginnen höher)
   if ( w + s > .003 ) {
     if ( weltI[ 0 ].x > .5 ) { float i = 1. - weltInnen( P ); w *= i; s *= i; }
-    vec3 n = ( vec4( N, 0. ) * vm ).xyz; float g = weltRausch( P.xz * .37 ) * .62 + weltRausch( P.xz * 1.31 ) * .28 + weltRausch( P.xz * 5.7 ) * .1;
+    vec3 n = ( vec4( N, 0. ) * vm ).xyz; float g = oben < .15 ? .5 : weltRausch( P.xz * .37 ) * .62 + weltRausch( P.xz * 1.31 ) * .28 + weltRausch( P.xz * 5.7 ) * .1;
     if ( w > .003 ) {
       float up = smoothstep( .15, .9, n.y ), k = w * mix( .42, 1., up ), weich = smoothstep( .94, .995, ro );
       float pf = smoothstep( .66 - .16 * w, .72 - .1 * w, g ) * smoothstep( .965, .99, n.y ) * smoothstep( .35, .9, w ) * ( 1. - weich );

@@ -292,7 +292,7 @@ class Betrieb {
   /** Ein Muster zu bauen dauert bis zu 100 ms am Stück. Darum in Scheiben, je eine auf ctx.spaeter, die nächstgelegene Maschine zuerst; danach kostet das Hinstellen fast nichts. */
   #nachbauen(spaeter, offen = Object.keys(PLAETZE)) {
     const p = this.ctx.player?.pos, weg = (k) => p ? Math.hypot(PLAETZE[k].x - p.x, PLAETZE[k].z - p.z) : 0; offen = offen.filter((k) => !this.fleet[k]).sort((a, b) => weg(a) - weg(b)); if (!offen.length) return;
-    const da = vorbau(offen[0], takt.frei(this.ctx) ? 8 : 3), type = da ? offen.shift() : null; spaeter(() => this.#nachbauen(spaeter, offen)); if (type && !this.fleet[type]) this.reset(type);
+    const da = vorbau(offen[0], this.ctx.booted ? 3 : 8), type = da ? offen.shift() : null; spaeter(() => this.#nachbauen(spaeter, offen)); if (type && !this.fleet[type]) this.reset(type);
   }
   /** Maschine an ihren Platz stellen (oder neu anlegen) */
   reset(type) { const h = PLAETZE[type], v = this.fleet[type]; if (v && !v.removed) { v.repair(); v.home = { x: h.x, z: h.z, h: h.h }; v.place(h.x, h.z, h.h); return v; } return this.fleet[type] = this.vehicles.spawn(type, h.x, h.z, h.h); }

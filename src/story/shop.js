@@ -33,7 +33,7 @@ export default {
   },
   lade() {
     const { save } = this.ctx, s = obj(save.get('laden', {})); if (!Number.isFinite(save.money)) save.set('money', 50);
-    this.garage = liste(s.garage).filter((e) => typeof e?.type === 'string').map((e, i) => ({ id: typeof e.id === 'string' ? e.id : 'g' + i, type: e.type, name: typeof e.name === 'string' ? e.name : this.titel(e.type), color: e.color ?? null, tuning: Math.max(0, Math.min(3, zahl(e.tuning) | 0)), ...(e.gabe ? { gabe: 1 } : null) })); this.outfits = [...new Set(['alltag', ...liste(s.outfits).filter((id) => OUTFITS.some((o) => o.id === id))])]; this.zahl = zahl(s.zahl);
+    this.garage = liste(s.garage).filter((e) => typeof e?.type === 'string').map((e, i) => ({ id: typeof e.id === 'string' ? e.id : 'g' + i, type: e.type, name: typeof e.name === 'string' ? e.name : this.titel(e.type), color: e.color ?? null, tuning: Math.max(0, Math.min(3, zahl(e.tuning) | 0)), ...(e.gabe ? { gabe: 1 } : null) })); this.outfits = [...new Set(['held', ...liste(s.outfits).filter((id) => OUTFITS.some((o) => o.id === id))])]; this.zahl = zahl(s.zahl);
   },
   merke() { this.ctx.save.set('laden', { garage: this.garage, outfits: this.outfits, zahl: this.zahl }); },
   schutz() { if (!this.w.nimm('schutz')) return false; this.ctx.ui.toast({ de: 'Der Keks hat’s abgefangen. Krümel im Handschuhfach.' }, { icon: 'herz' }); return true; }, lohnfaktor() { return this.w.hat('lohn') || 1; }, trinkgeldfaktor() { return this.w.hat('trinkgeld') || 1; },

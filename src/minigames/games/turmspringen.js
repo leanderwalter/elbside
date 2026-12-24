@@ -86,7 +86,7 @@ export default {
     else if (s.phase === 'lauf') this.anlauf(g, d); else if (s.phase === 'feder') this.feder(g, d); else if (s.phase === 'flug') this.flug(g, d, dt); else if (s.phase === 'tauch') this.tauchen(g, d); else if (s.phase === 'jury') this.jury(g, dt); else if (s.phase === 'ende') this.ende(g, dt);
     s.d.update(d); for (const j of s.jury) { j.p.update(dt); if (j.nass > .15 && random() < j.nass * .5) s.tropfen.eins(j.x + (random() - .5) * .4, .9 + random() * .7, j.z + (random() - .5) * .45, 0, -.2, 0, '#dff2fa', .016, .5, 9.8, 0); }
     if (edition.winter && s.gischt && (s.dampfT = (s.dampfT ?? 0) - d) < 0) { s.dampfT = .11; s.gischt.eins((random() - .5) * L * .9, WASSER + .15, (random() - .5) * W * .9, .15, .28, .05, .7 + random() * .6, 2.6, .07); } // geheiztes Becken im Frost dampft
-    s.menge?.excite?.(s.stimm = damp(s.stimm, s.phase === 'flug' ? .5 : .2, .6, dt)); s.tropfen.update(d); s.blasen.update(d); s.gischt.update(d, g.ctx.renderer.getPixelRatio()); s.rufe.update(dt); this.anzeigen(g, dt);
+    s.menge?.excite?.(s.stimm = damp(s.stimm, s.phase === 'flug' ? .5 : .2, .6, dt)); s.tropfen.update(d); s.blasen.update(d); s.gischt.update(d, g.ctx.renderer.bildHoehe / innerHeight); s.rufe.update(dt); this.anzeigen(g, dt);
   },
   /** Wasser und Kamera laufen je Bild, nicht je Spielschritt */
   anlauf(g, dt) {

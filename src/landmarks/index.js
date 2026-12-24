@@ -126,7 +126,7 @@ export default {
     const t0 = performance.now(); let j = this.fernJob;
     try {
       if (!j) { const e = this.lodQueue.shift(), o = e.object3d, v0 = o.visible; j = this.fernJob = { e, ms: 0, it: vereinfacht(o, this.night) }; o.visible = true; for (const m of e.small ?? []) m.visible = true; try { j.it.next(); } finally { o.visible = v0; e.state = -1; this._show(e); } } // der erste Schritt sammelt nur ein, was zu sehen ist
-      let r; do r = j.it.next(); while (!r.done && performance.now() - t0 < ms); j.ms += performance.now() - t0; if (!r.done) return;
+      if (j.wartet) return; let r; do { r = j.it.next(j.wert); j.wert = r.value === 'klein'; if (typeof r.value?.then === 'function' && !r.done) { j.wartet = true; r.value.then(() => { j.wartet = false; }); break; } } while (!r.done && performance.now() - t0 < ms); j.ms += performance.now() - t0; if (!r.done) return;
       const e = j.e; this.fernJob = null; if (e.far = r.value) { e.far.visible = false; this.ctx.scene.add(e.far); } e.state = -1; e.fernMs = Math.round(j.ms); this._show(e);
     } catch (err) { this.fernJob = null; console.warn(`[wahrzeichen] Fern-Fassung ${j?.e.id}`, err); }
   },
@@ -139,8 +139,8 @@ export default {
       const q = naechster(this.queue, (e) => e); let { b: j, m } = naechster(this.jobs.filter((g) => !g.wartet), (g) => g.e); if (this.dran && !this.dran.wartet && m >= 120) { j = this.dran; m = fern(j.e); } // Angefangenes erst fertig, außer etwas anderes ist nah
       if (q.b && (!j ? this.jobs.length < 4 : q.m < 120 && m >= 120)) { if (!ctx.booted && q.m >= 120 || !frei && !test && q.m >= 1500 && Math.abs(ctx.player?.vehicle?.speed ?? 0) > 3) { if (!j) break; } else { m = q.m; j = this._build(q.b); } } // hinter dem Ladebild nur, was gleich zu sehen ist; darauf wartet der Start (nahOffen)
       if (!j) break; this.dran = j;
-      // hinter dem Ladebild lange Scheiben, im Menü mittlere, unterwegs nach dem Zeitkonto; wer nach einem Ortswechsel mittendrin steht oder darauf wartet, bekommt es sofort ganz
-      if (!k) zeit = !ctx.booted ? 60 : frei ? 20 : test || j.e.prio || m < 0 && takt.eil > 0 ? Infinity : m < 120 && takt.eil > 0 ? 12 : takt.zeit(ctx, 'wahrzeichen-bau', m < 120 ? 6 : 2.5) || (m < 120 ? 1 : 0); if (!zeit) break; if (m < 0) zeit = Math.max(zeit, 6); // schon mittendrin: rasch fertig werden, aber ohne Ruck
+      // hinter dem Ladebild lange Scheiben, im Menü kurze, unterwegs nach dem Zeitkonto; wer nach einem Ortswechsel mittendrin steht oder darauf wartet, bekommt es sofort ganz
+      if (!k) zeit = !ctx.booted ? 60 : frei && !test ? takt.zeit(ctx, 'wahrzeichen-bau', 5) : test || j.e.prio || m < 0 && takt.eil > 0 ? Infinity : m < 120 && takt.eil > 0 ? 12 : takt.zeit(ctx, 'wahrzeichen-bau', m < 120 ? 6 : 2.5) || (m < 120 ? 1 : 0); if (!zeit) break; if (m < 0) zeit = Math.max(zeit, 6); // schon mittendrin: rasch fertig werden, aber ohne Ruck
       this._weiter(j, zeit - (performance.now() - t0)); if (zeit === Infinity || performance.now() - t0 >= zeit) break;
     }
     takt.nimm(ctx, performance.now() - t0);
@@ -149,7 +149,7 @@ export default {
   frame() {
     const { ctx } = this; this.night.value = ctx.sky?.night ?? 0; this._zurueck();
     if (this.queue.length || this.jobs.length) this._baue();
-    if (this.lodQueue.length || this.fernJob) { const ms = takt.zeit(ctx, 'wahrzeichen', takt.frei(ctx) ? 10 : 2), t0 = performance.now(); if (ms) { this._fern(ms); takt.nimm(ctx, performance.now() - t0); } }
+    if (this.lodQueue.length || this.fernJob) { const ms = takt.zeit(ctx, 'wahrzeichen', !ctx.booted ? 10 : 2), t0 = performance.now(); if (ms) { this._fern(ms); takt.nimm(ctx, performance.now() - t0); } }
     if (ctx.time.frame % 6 === 0) for (const e of this.list) if (e.built) this._show(e);
     // was sich an einem Wahrzeichen dreht oder bewegt, wirft seinen Schatten wieder in jedem Bild (gfx/sicht.js)
     if (ctx.time.frame % 20 === 9) for (const e of this.list) if (e.starr?.length && e.state === 0 && e.d < 160) e.starr = e.starr.filter(({ m, w, n }) => { if (w.equals(m.matrixWorld) && n === m.instanceMatrix?.version) return true; m.layers.disable(5); return false; });
@@ -159,11 +159,19 @@ export default {
 
 // --- Fern-Fassung: Eckpunkte auf ein Raster ziehen, entartete und doppelte Dreiecke fallen weg, Farbe je Ecke aus Material und Textur ---
 const maps = new WeakMap();
+const linear = (tex, d) => { const c = new THREE.Color(), n = d.length / 4, r = new Float32Array(n * 3); for (let i = 0; i < n; i++) { c.setRGB(d[i * 4] / 255, d[i * 4 + 1] / 255, d[i * 4 + 2] / 255, tex.colorSpace || THREE.NoColorSpace); r[i * 3] = c.r; r[i * 3 + 1] = c.g; r[i * 3 + 2] = c.b; } return r; };
 /** 64 x 64 verkleinerte Fassung einer Textur (linear), null wenn nicht lesbar */
 function klein(tex) {
   if (maps.has(tex)) return maps.get(tex); let r = null; const img = tex.image, N = 64;
-  try { if (img && (img.width || img.videoWidth)) { const k = new OffscreenCanvas(N, N), g = k.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, N, N); const d = g.getImageData(0, 0, N, N).data, c = new THREE.Color(); r = new Float32Array(N * N * 3); for (let i = 0; i < N * N; i++) { c.setRGB(d[i * 4] / 255, d[i * 4 + 1] / 255, d[i * 4 + 2] / 255, tex.colorSpace || THREE.NoColorSpace); r[i * 3] = c.r; r[i * 3 + 1] = c.g; r[i * 3 + 2] = c.b; } } } catch { /* fremde oder komprimierte Textur */ }
+  try { if (img && (img.width || img.videoWidth)) { const k = new OffscreenCanvas(N, N), g = k.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, N, N); r = linear(tex, g.getImageData(0, 0, N, N).data); } } catch { /* fremde oder komprimierte Textur */ }
   maps.set(tex, r); return r;
+}
+/** dasselbe im Worker: Promise, danach kennt klein() die Antwort. Am Block wartete der Hauptfaden je Textur 10 bis 30 ms auf die Grafikkarte. null, wenn es keinen Worker gibt */
+let leser = null, nr = 0; const post = new Map();
+function kleinVorab(tex) {
+  const img = tex.image; if (leser === 0 || !(img instanceof HTMLCanvasElement || img instanceof OffscreenCanvas) || !img.width) return null; const aus = () => { leser?.terminate?.(); leser = 0; for (const f of post.values()) f(null); post.clear(); };
+  try { if (!leser) { leser = new Worker(new URL('./lib-klein-worker.js', import.meta.url), { type: 'module', name: 'klein' }); leser.onerror = aus; leser.onmessage = ({ data }) => { post.get(data.nr)?.(data.d); post.delete(data.nr); }; } } catch { leser = 0; return null; }
+  return createImageBitmap(img).then((bild) => new Promise((ok) => { if (!leser) return ok(null); post.set(++nr, ok); leser.postMessage({ nr, bild }, [bild]); })).then((d) => { if (d && !maps.has(tex)) maps.set(tex, linear(tex, d)); }, () => {});
 }
 const fl = (q) => Math.min(63, Math.floor((q - Math.floor(q)) * 64));
 /** Farbe der Textur in der Mitte des Dreiecks (gekachelte Karten: Mittel aus drei Stellen) */
@@ -180,7 +188,7 @@ export function* vereinfacht(root, night, cell = 0) {
   const pos = [], col = [], glow = [], seen = new Set(), seen2 = new Set(), M = new THREE.Matrix4(), q = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], K = [0, 0, 0], c = new THREE.Color(), vc = new THREE.Color(), nr = new Map(), sums = [], meshes = []; let takte = 0;
   root.traverseVisible((m) => { if (m.isMesh && m.userData.far !== false && !(m.userData.maxDist < 400)) meshes.push(m); });
   if (!meshes.length) return null; yield;
-  for (const m of meshes) { for (const mt of [m.material].flat()) if (mt?.map && !maps.has(mt.map)) { klein(mt.map); yield; }
+  for (const m of meshes) { for (const mt of [m.material].flat()) if (mt?.map && !maps.has(mt.map)) { const w = yield 'klein'; if (w) { const p = kleinVorab(mt.map); if (p) yield p; } klein(mt.map); yield; }
     const mats = [m.material].flat(), g = m.geometry, P = g.attributes.position, C = g.attributes.color, I = g.index, n = I ? I.count : P.count, fl = m.userData.flood ?? 0;
     const groups = Array.isArray(m.material) && g.groups.length ? g.groups : [{ start: 0, count: n, materialIndex: 0 }];
     for (let k = 0, N = m.isInstancedMesh ? m.count : 1; k < N; k++) {

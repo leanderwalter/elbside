@@ -26,6 +26,7 @@ export default {
   score: { unit: { de: 'Punkte' }, better: 'high', medals: [6000, 42000, 76000], fmt: (v) => TAUSEND.format(v) + ' Punkte' },
 
   async load(g) {
+    let uhr = performance.now(); const luft = async () => { if (performance.now() - uhr < 14) return; await new Promise((r) => setTimeout(r, 17)); uhr = performance.now(); }; // nach jedem längeren Stück ein Bild durchlassen, am Block stand es 180 ms
     const s = g.s, { ctx, world } = g, S = s.S = plane(world, STRECKE); if (!S) throw new Error('Strecke fehlt'); const A = stelle(world, S); if (ctx.edition?.winter) ctx.sky?.setHour?.(16.62); /* blaue Stunde: um sechs ist es dunkel */ s.mats = []; s.tex = []; s.ziele = A.ziele; s.maenner = A.maenner;
     // --- Weg frei ---
     const weg = []; for (let m = 0; m < S.L; m += 2.6) { const p = S.an(m); weg.push({ x: p.x, z: p.z, r: 2.9 }); } for (const z of A.ziele) if (z.bx != null) weg.push({ x: z.bx + z.nx * 1.1, z: z.bz + z.nz * 1.1, r: z.huette ? 2.6 : 1.9 }); { const z = ctx.furniture?.frei?.(weg); if (z) g.off.push(z); }
@@ -35,15 +36,16 @@ export default {
     const licht = (o = {}) => { const m = new THREE.MeshBasicMaterial({ ...o }); s.mats.push(m); return m; }, lm = licht({ vertexColors: true }); lm.color.setScalar(1.55); s.stuecke = [];
     const fach = new Map(), hol = (m) => { const k = floor(m / 90); let f = fach.get(k); if (!f) fach.set(k, f = { b: new Bau(), l: new Bau(), s: k * 90 + 45 }); return f; };
     for (const z of A.ziele) {
-      if (z.art === 'bolle') continue; const { b, l } = hol(z.s), basis = new THREE.Matrix4().makeRotationY(atan2(z.nx, z.nz)).setPosition(z.bx, z.by, z.bz);
+      await luft(); if (z.art === 'bolle') continue; const { b, l } = hol(z.s), basis = new THREE.Matrix4().makeRotationY(atan2(z.nx, z.nz)).setPosition(z.bx, z.by, z.bz);
       if (z.art === 'tuer') tuer(b, l, basis, z.i); else if (z.art === 'balkon') balkon(b, l, basis, z.i);
       else if (z.huette) { huette(b, l, basis, z.i); g.collider({ type: 'box', x: z.bx - z.nx * 1.05, z: z.bz - z.nz * 1.05, w: 2.8, d: 2.2, rot: atan2(z.nx, z.nz), y0: z.by - 1, y1: z.by + 2.9, kind: 'huette' }); }
       else { b.basis = l.basis = new THREE.Matrix4().makeRotationY(atan2(z.nx, z.nz)).setPosition(z.x, z.y - SCHLOT_DACH, z.z); b.box(.6, SCHLOT_DACH + .2, .6, 0, SCHLOT_DACH / 2 - .1, 0, '#8c4b39').box(.74, .13, .74, 0, SCHLOT_DACH - .08, 0, '#a65c46').box(.8, .08, .3, 0, SCHLOT_DACH + .02, -.24, '#f3f7fb').box(1.3, .12, 1.3, 0, .03, 0, '#f3f7fb'); l.box(.38, .02, .38, 0, SCHLOT_DACH, 0, '#ff8a3c'); b.basis = l.basis = null; }
     }
     { const p = S.an(S.L - 8), { b, l } = hol(S.L - 8); bogen(b, l, new THREE.Matrix4().makeRotationY(p.h).setPosition(p.x, p.y, p.z), 8.6); }
-    for (const f of fach.values()) { const n = [f.b.netz(MATT()), new THREE.Mesh(f.l.geo(), lm)]; for (const m of n) g.add(m); s.stuecke.push({ s: f.s, n }); }
+    for (const f of fach.values()) { await luft(); const n = [f.b.netz(MATT()), new THREE.Mesh(f.l.geo(), lm)]; for (const m of n) g.add(m); s.stuecke.push({ s: f.s, n }); }
 
     // --- Ringe, Stern, Wegpfeile, Lichtflecken, Teilchen ---
+    await luft();
     const inst = (geo, mat, n, order = 3) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.renderOrder = order; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < n; i++) { m.setMatrixAt(i, NULL); m.setColorAt(i, WEISS); } g.off.push(() => m.dispose()); return g.add(m); }, klar = (o) => licht({ transparent: true, depthWrite: false, toneMapped: false, ...o });
     s.ringe = inst(new THREE.RingGeometry(.86, 1, 40), klar({ depthTest: false, side: THREE.DoubleSide, opacity: .95 }), A.ziele.length, 8);
     { const b = new Bau(); b.add(sternGeo(.56, .02), '#ffffff'); b.add(new THREE.RingGeometry(.66, .71, 40), '#ffffff'); s.stern = new THREE.Mesh(b.geo(), klar({ depthTest: false, side: THREE.DoubleSide, opacity: .95 })); s.stern.renderOrder = 9; s.stern.frustumCulled = false; s.stern.visible = false; g.add(s.stern); }

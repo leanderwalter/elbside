@@ -17,12 +17,12 @@
 .karte-feld { position: absolute; right: 0; bottom: 0; height: 1.75em; max-width: 9.5em; text-align: right; overflow: hidden; } .karte-feld b { display: block; font: 800 .95em/1 var(--schrift-plakat); letter-spacing: .06em; color: var(--siegel); } .karte-feld small { display: block; font: 600 .68em/1.15 var(--schrift-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .8; }
 
 .karte-legende { position: absolute; right: 1.2em; top: 1.1em; width: 14.6em; padding: .95em 1.05em .9em; }
-.karte-legende h3 { margin: 0 .25em .4em; font-size: 1.12em; display: flex; justify-content: space-between; align-items: baseline; } .karte-legende h3 small { font: 600 .62em/1 var(--schrift-text); text-transform: none; letter-spacing: 0; text-shadow: none; opacity: .75; }
+.karte-legende h3 { margin: 0 .25em .4em; font-size: 1.12em; display: flex; justify-content: space-between; align-items: baseline; } .karte-legende h3 small { font: 600 max(.62em, 10.8px)/1 var(--schrift-text); text-transform: none; letter-spacing: 0; text-shadow: none; opacity: .75; }
 .karte-legende button { position: relative; z-index: 1; appearance: none; border: 0; background: none; width: 100%; display: grid; grid-template-columns: 1.7em 1fr auto auto; align-items: center; gap: .5em; padding: .22em .3em; font: 600 .84em/1.15 var(--schrift-text); color: var(--tinte); text-align: left; cursor: pointer; border-radius: .15em; }
 .karte-legende button[hidden] { display: none; } .karte-legende button:hover { background: rgb(20 17 15 / .08); } .karte-legende button.fokus { outline-offset: 0; }
 .karte-legende button[aria-checked=false] { color: rgb(20 17 15 / .5); } .karte-legende button[aria-checked=false] .z { filter: grayscale(1); opacity: .4; } .karte-legende button[aria-checked=false] .n { text-decoration: line-through; text-decoration-thickness: .1em; }
 .karte-legende .z svg { width: 1.7em; height: 1.7em; } .karte-legende .m { font: 700 .92em/1 var(--schrift-plakat); letter-spacing: .02em; opacity: .75; }
-.karte-legende .t { font: 800 .78em/1 var(--schrift-plakat); min-width: 1.35em; padding: .22em 0 .18em; text-align: center; border: .1em solid currentColor; border-radius: .2em; opacity: .55; }
+.karte-legende .t { font: 800 max(.78em, 10.8px)/1 var(--schrift-plakat); min-width: 1.35em; padding: .22em 0 .18em; text-align: center; border: .1em solid currentColor; border-radius: .2em; opacity: .55; }
 .karte.beruehrt .karte-legende .t { display: none; }
 
 .karte-zettel { position: absolute; left: 0; top: 0; width: 20.5em; padding: 1em 1.15em 1.05em; pointer-events: none; opacity: 0; transition: opacity .1s; z-index: 3; will-change: transform; }
@@ -35,7 +35,7 @@
 .karte-zettel .knoepfe { display: none; gap: .55em; margin-top: .85em; } .karte-zettel.fest .knoepfe { display: flex; } .karte-zettel .knopf { flex: 1; font-size: .95em; padding: .68em .6em .6em; } .karte-zettel .knopf .taste { font-size: .72em; }
 .karte.beruehrt .karte-zettel .taste { display: none; }
 
-.karte-hilfe { position: absolute; left: 50%; bottom: 1.1em; transform: translateX(-50%); display: flex; gap: 1.1em; padding: .5em 1.1em; white-space: nowrap; font: 600 .8em/1 var(--schrift-text); align-items: center; } .karte-hilfe span { display: inline-flex; gap: .42em; align-items: center; } .karte-hilfe .taste { font-size: .84em; }
+.karte-hilfe { position: absolute; left: 50%; bottom: 1.1em; transform: translateX(-50%); display: flex; gap: 1.1em; padding: .5em 1.1em; white-space: nowrap; font: 600 .8em/1 var(--schrift-text); align-items: center; } .karte-hilfe span { display: inline-flex; gap: .42em; align-items: center; } .karte-hilfe .taste { font-size: max(.84em, 10.8px); }
 .karte.beruehrt .karte-hilfe { display: none; }
 .karte-melde { position: absolute; left: 50%; bottom: 4.6em; transform: translate(-50%, .4em); padding: .7em 1.3em; font: 600 .95em/1.3 var(--schrift-text); opacity: 0; transition: opacity .15s, transform .15s; pointer-events: none; max-width: 30em; text-align: center; } .karte-melde.da { opacity: 1; transform: translate(-50%, 0); }
 .karte-rose { position: absolute; right: 1.2em; bottom: 2.6em; width: 6.4em; height: 6.4em; pointer-events: none; } .karte-rose svg { width: 100%; height: 100%; }

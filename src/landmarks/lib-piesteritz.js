@@ -244,7 +244,7 @@ export function lichterMesh(L, ox, oz, name = 'lichter') {
   });
   g.boundingSphere = new THREE.Sphere(); const bx = new THREE.Box3(); for (let i = 0; i < n; i++) bx.expandByPoint(new THREE.Vector3(a[i * 4], a[i * 4 + 1], a[i * 4 + 2])); bx.getBoundingSphere(g.boundingSphere); g.boundingSphere.radius += 4;
   const m = new THREE.InstancedMesh(g, lichtMat, n); m.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), 16, false, n); m.boundingSphere = g.boundingSphere; m.name = name; m.position.set(ox, 0, oz); m.renderOrder = 6; m.userData.noShadow = true; m.userData.far = false; m.raycast = () => {};
-  m.onBeforeRender = (r) => { holeNacht(); const t = r.getRenderTarget(); if (t) lichtMat.uniforms.uPx.value.set(t.width, t.height); else lichtMat.uniforms.uPx.value.copy(r.getDrawingBufferSize(vp)); lichtMat.uniforms.uZeit.value = (ctx0?.time.now ?? 0) % 3600; lichtMat.uniformsNeedUpdate = true; };
+  m.onBeforeRender = (r) => { holeNacht(); const t = r.getRenderTarget(); if (t) lichtMat.uniforms.uPx.value.set(t.viewport.z, t.viewport.w); else lichtMat.uniforms.uPx.value.copy(r.getDrawingBufferSize(vp)); lichtMat.uniforms.uZeit.value = (ctx0?.time.now ?? 0) % 3600; lichtMat.uniformsNeedUpdate = true; };
   return m;
 }
 

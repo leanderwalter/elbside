@@ -250,7 +250,7 @@ class Imbiss {
   }
   /** alles Sichtbare in Standkoordinaten */
   bild(dt) {
-    const t = this.zeit = (this.zeit ?? 0) + dt, S = this.S; this.stand.kohle(t, 1 + .25 * this.stufe); this.W.uni.uT.value = this.anz.uni.uT.value = t; this.P.uni.uH.value = this.ctx.renderer.domElement.height;
+    const t = this.zeit = (this.zeit ?? 0) + dt, S = this.S; this.stand.kohle(t, 1 + .25 * this.stufe); this.W.uni.uT.value = this.anz.uni.uT.value = t; this.P.uni.uH.value = this.ctx.renderer.bildHoehe;
     // Rauch, Flammen
     for (const w of this.wuerste) { if (w.ort !== 'grill' || w.t < 1) continue; const v = w[w.unten], q = v > GUT1 ? 9 : v > .5 ? 3.2 : 1.6; if (Math.random() < dt * q) { const d = klemm((v - GUT1) / .4); this.P.neu({ x: w.x + (Math.random() - .5) * .22, y: ROST + .04, z: w.z + (Math.random() - .5) * .05, vx: .04 + (Math.random() - .5) * .06, vy: .34 + Math.random() * .2, vz: -.05, zieh: .4, l: 1.5 + Math.random() * .8, s: .05, s2: .26 + d * .14, r: .92 - d * .7, gr: .9 - d * .7, b: .88 - d * .69, a: .17 + d * .38, ein: .15, dreh: .4 }); } if (w.flamme || v > KOHLE) { const n = dt * 48; for (let i = 0; i < n; i++) if (Math.random() < n) this.P.neu({ x: w.x + (Math.random() - .5) * .25, y: ROST - .01, z: w.z + (Math.random() - .5) * .07, vy: .5 + Math.random() * .4, l: .3 + Math.random() * .2, s: .085, s2: .02, r: 2.3, gr: .75 + Math.random() * .5, b: .12, a: .7, add: 1, zieh: .5 }); } }
     if (Math.random() < dt * 5) this.P.neu({ x: -.81 + (Math.random() - .5) * .6, y: TRESEN + .05, z: (Math.random() - .5) * .6, vy: .5 + Math.random() * .5, vx: (Math.random() - .5) * .2, l: .8, s: .006, s2: .002, r: 2.8, gr: 1, b: .2, art: 1, add: 1 }); this.P.update(dt);

@@ -1,5 +1,6 @@
 // Beschriftung des Stadtplans: Straßennamen laufen auf der Straße, Fluss kursiv auf dem Wasser, Ortsteile gesperrt. Was sich in die Quere kommt, bleibt weg.
-const PAPIER = '#f3ead6', TINTE = '#14110f';
+import { male } from './map-schrift-maler.js';
+const TINTE = '#14110f';
 export const ENG = '"Avenir Next Condensed","HelveticaNeue-CondensedBold","Roboto Condensed","Arial Narrow",sans-serif', BUCH = '"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif';
 //            0     1     2    3    4    5   6   7    8   9   10    ab welchem Maßstab (px je m) die Klasse beschriftet wird
 const AB = [.085, .11, .16, .42, .55, .5, .9, .9, 1.1, 1.1, 1.6], GR = [13.5, 13, 12.5, 12, 11.5, 12, 11, 11, 10.5, 10.5, 10.5];
@@ -14,8 +15,8 @@ export class Schrift {
   }
   /** Punkt bei Strecke t (m) */
   #bei(p, t, o) { let i = o.i ?? 2, a = o.a ?? 0; if (t < a) { i = 2; a = 0; } for (; i < p.length; i += 2) { const l = Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); if (t <= a + l || i === p.length - 2) { const f = l ? Math.min(1, Math.max(0, (t - a) / l)) : 0; o.i = i; o.a = a; o.x = p[i - 2] + (p[i] - p[i - 2]) * f; o.z = p[i - 1] + (p[i + 1] - p[i - 1]) * f; return o; } a += l; } return o; }
-  /** Verteilt Namen neu, wenn Maßstab oder Ausschnitt es verlangen. belegt: [[x0,y0,x1,y1] in px bei Maßstab s um (0,0)=Weltursprung] schon vergebene Flächen; punkte: [{id,x,z,text,dy,gr,fett,farbe}] Ortsnamen unter Zeichen */
-  setze(v, W, H, u, was) { const s = this.setzen(v, W, H, u, was); let r; do r = s.next(); while (!r.done); return r.value; }
+  /** höchstens ms je Aufruf, dann beim nächsten weiter -> true, solange noch etwas fehlt. Verteilt Namen neu, wenn Maßstab oder Ausschnitt es verlangen. belegt: [[x0,y0,x1,y1] in px bei Maßstab s um (0,0)=Weltursprung] schon vergebene Flächen; punkte: [{id,x,z,text,dy,gr,fett,farbe}] Ortsnamen unter Zeichen */
+  setze(v, W, H, u, was, ms = 1e9) { const s = this.lauf ??= this.setzen(v, W, H, u, was), t = performance.now(); let r; do r = s.next(); while (!r.done && performance.now() - t < ms); if (r.done) this.lauf = null; return !r.done; }
   /** dasselbe in Scheiben (das erste Ausmessen der Buchstaben dauert), für den Vorrat in map.js */
   *setzen(v, W, H, u, { belegt = [], punkte = [], ortsteile = [], zeichen = '' }) {
     const s = 2 ** (Math.round(Math.log2(v.s) * 3) / 3), rx = W / v.s * .8, rz = H / v.s * .8, st = this.stand;
@@ -47,23 +48,37 @@ export class Schrift {
     }
   }
   /** Zeichnet alles; g steht in CSS-Pixeln. -> true, solange etwas ein- oder ausblendet */
-  zeichne(g, v, W, H, u, dt) {
-    let regt = false; const X = (x) => (x - v.x) * v.s + W / 2, Y = (z) => (z - v.z) * v.s + H / 2, f = Math.min(1, dt * 7); g.textBaseline = 'alphabetic'; g.lineJoin = 'round'; g.textAlign = 'left'; const o = {};
+  zeichne(g, v, W, H, u, dt) { const { L, regt } = this.#liste(v, W, H, u, dt); male(g, L, u, g.getTransform().a); return regt; }
+  /** Dasselbe, aber ein Worker malt auf ein eigenes Blatt (map-schrift-worker.js). Bis das neue da ist, wandert das alte mit. neu(): ein Blatt ist fertig, bitte noch einmal zeichnen */
+  blatt(g, v, W, H, u, dt, dpr, neu) {
+    if (this.arbeiter === undefined) this.#anstellen(); if (!this.arbeiter) return this.zeichne(g, v, W, H, u, dt); this.neu = neu; this.zu = false; this.dt = Math.min(.1, (this.dt ?? 0) + dt);
+    const key = `${v.x} ${v.z} ${v.s} ${W} ${H} ${u} ${dpr}`; if (!this.bestellt && (key !== this.blattKey || this.da !== this.blattDa || this.regt)) { const { L, regt } = this.#liste(v, W, H, u, this.dt); this.dt = 0; this.regt = regt; this.blattKey = key; this.blattDa = this.da; this.bestellt = { x: v.x, z: v.z, s: v.s, W, H }; this.arbeiter.postMessage({ L, u, dpr, w: Math.round(W * dpr), h: Math.round(H * dpr) }); }
+    const q = this.bl; if (q) { const k = v.s / q.s; g.drawImage(q.b, (q.x - v.x) * v.s + (W - q.W * k) / 2, (q.z - v.z) * v.s + (H - q.H * k) / 2, q.W * k, q.H * k); } return false; // weiter geht es, wenn das Blatt kommt
+  }
+  #anstellen() {
+    this.arbeiter = null; if (typeof Worker !== 'function' || typeof OffscreenCanvas !== 'function') return; try {
+      const w = this.arbeiter = new Worker(new URL('./map-schrift-worker.js', import.meta.url), { type: 'module' }); w.onmessage = ({ data: b }) => { this.bl?.b.close(); this.bl = this.zu ? b.close() : { ...this.bestellt, b }; this.bestellt = null; this.neu?.(); };
+      w.onerror = (e) => { console.warn('[karte] Beschriftung ohne Worker', e.message); w.terminate(); this.arbeiter = this.bestellt = this.bl = null; this.neu?.(); };
+    } catch { this.arbeiter = null; }
+  }
+  /** Karte zu: das Blatt (18 MB) freigeben */
+  weg() { this.zu = true; this.bl?.b.close(); this.bl = null; this.blattKey = ''; }
+  /** Was gerade zu sehen ist, als Liste für map-schrift-maler.js. Schreibt auch das Ein- und Ausblenden fort */
+  #liste(v, W, H, u, dt) {
+    let regt = false; const L = [], X = (x) => (x - v.x) * v.s + W / 2, Y = (z) => (z - v.z) * v.s + H / 2, f = Math.min(1, dt * 7), o = {};
     for (const [id, e] of this.da) {
       if (e.a !== e.soll) { e.a += (e.soll - e.a) * f; if (Math.abs(e.soll - e.a) < .03) e.a = e.soll; else regt = true; if (!e.a && !e.soll) { this.da.delete(id); continue; } }
-      g.globalAlpha = e.a; g.font = e.font;
       if (e.art === 'weg') {
         const p = e.z.p, hm = e.w / 2 / v.s, a = p.length, fl = e.z.fluss; if (X(e.z.bb[2]) < -20 || X(e.z.bb[0]) > W + 20 || Y(e.z.bb[3]) < -20 || Y(e.z.bb[1]) > H + 20 || !a) continue; let t = e.t - hm * (e.um ? -1 : 1); const d = e.um ? -1 : 1, G = []; o.i = 2; o.a = 0; let sicht = false;
         for (const c of e.z.n) { const cw = this.#breite(e.font, c) + e.sp, m = t + d * cw / 2 / v.s, h = Math.max(cw * .7, e.gr * .6) / v.s, q = this.#bei(p, Math.max(0, m - h), o), x = q.x, z = q.z; const r = this.#bei(p, Math.min(e.z.l, m + h), o), w = Math.atan2((r.z - z) * d, (r.x - x) * d), k = this.#bei(p, Math.min(e.z.l, Math.max(0, m)), o), sx = X((k.x * 2 + x + r.x) / 4), sy = Y((k.z * 2 + z + r.z) / 4); G.push(c, sx, sy, w, cw); if (sx > -30 && sx < W + 30 && sy > -30 && sy < H + 30) sicht = true; t += d * cw / v.s; }
-        if (!sicht) continue; const M = g.getTransform(); for (const lauf of fl ? [1] : [0, 1]) for (let k = 0; k < G.length; k += 5) { const c = Math.cos(G[k + 3]), si = Math.sin(G[k + 3]); g.setTransform(M.a * c, M.a * si, -M.a * si, M.a * c, G[k + 1] * M.a, G[k + 2] * M.a); if (!lauf) { g.strokeStyle = 'rgba(250,244,228,.92)'; g.lineWidth = e.gr * .26; g.strokeText(G[k], -G[k + 4] / 2, e.gr * .34); } else { g.fillStyle = fl ? 'rgba(226,234,212,.82)' : TINTE; g.fillText(G[k], -G[k + 4] / 2, e.gr * .34); } } g.setTransform(M); continue;
+        if (sicht) L.push(['w', e.a, e.font, e.gr, !!fl, G]); continue;
       }
       const x = X(e.x), y = Y(e.z); if (x < -200 || x > W + 200 || y < -60 || y > H + 60) continue;
-      if (e.art === 'schild') { g.fillStyle = '#d9a441'; g.strokeStyle = TINTE; g.lineWidth = 1.3 * u; g.beginPath(); g.roundRect(x - e.w / 2, y - e.h / 2, e.w, e.h, 2.5 * u); g.fill(); g.stroke(); g.fillStyle = TINTE; g.fillText(e.n, x - e.w / 2 + 4.5 * u, y + 3.8 * u); continue; }
-      if (e.art === 'teil') { let q = x - e.w / 2; const yy = y + e.dy + parseFloat(e.font.slice(4)) * .34; for (const lauf of [0, 1]) { q = x - e.w / 2 + e.sp / 2; for (const c of e.n) { if (lauf) { g.fillStyle = '#8f2a1f'; g.fillText(c, q, yy); } else { g.strokeStyle = 'rgba(248,241,224,.9)'; g.lineWidth = 4.5 * u; g.strokeText(c, q, yy); } q += this.#breite(e.font, c) + e.sp; } } continue; }
-      if (e.art === 'see' && e.innen) { g.fillStyle = 'rgba(226,234,212,.92)'; g.fillText(e.n, x - e.w / 2, y + e.dy); continue; }
-      g.strokeStyle = 'rgba(248,241,224,.95)'; g.lineWidth = 3.6 * u; g.strokeText(e.n, x - e.w / 2, y + e.dy); g.fillStyle = e.art === 'see' ? '#17413d' : e.farbe; g.fillText(e.n, x - e.w / 2, y + e.dy);
+      if (e.art === 'schild') L.push(['s', e.a, e.font, x, y, e.w, e.h, e.n]);
+      else if (e.art === 'teil') { let q = x - e.w / 2 + e.sp / 2; const O = []; for (const c of e.n) { O.push(q); q += this.#breite(e.font, c) + e.sp; } L.push(['t', e.a, e.font, y + e.dy + parseFloat(e.font.slice(4)) * .34, e.n, O]); }
+      else { const innen = e.art === 'see' && e.innen; L.push(['p', e.a, e.font, x - e.w / 2, y + e.dy, e.n, innen ? 'rgba(226,234,212,.92)' : e.art === 'see' ? '#17413d' : e.farbe, innen]); }
     }
-    g.globalAlpha = 1; return regt;
+    return { L, regt };
   }
 }
 /** belegte Rechtecke in einem 96er-Raster */

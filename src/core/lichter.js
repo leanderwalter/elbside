@@ -37,7 +37,7 @@ export class Lichter {
   _zurueck(e) { this.leih.splice(this.leih.indexOf(e), 1); e.l.layers.mask = 1; if (e.echt) { e.l.intensity = 0; e.l.userData = { an: null, k: 0 }; e.echt.push(e.l); } }
   _wechsel(neu) {
     const P = this.ctx.programme, alt = this.lage; this.lage = neu; this.lagen = true; if (!P?.kann) return; this.kennen.set(alt, P.kenne); if (!this.kennen.has(neu)) { this.kennen.set(neu, new Set()); this.neuAb = performance.now(); } P.kenne = this.kennen.get(neu);
-    for (const k of ['offen', 'neu']) P[k] = P[k].filter((e) => { if (e.pass) return true; e.m.glWart &= ~e.b; return false; }); // was für die alte Lage unterwegs war, fragt neu an, sobald es wieder gebraucht wird
+    for (const k of ['offen', 'neu', 'reihe']) P[k] = P[k].filter((e) => { if (e.pass) return true; e.m.glWart &= ~e.b; return false; }); // was für die alte Lage unterwegs war, fragt neu an, sobald es wieder gebraucht wird
   }
   /** Fertig-Zeichen eines Materials gehören zu einer Lage. Das gilt auch für unbeleuchtete und Schattenmaterialien: three.js führt die Lichterzahl bei jedem im Schlüssel und übersetzt neu, sobald sich sonst etwas ändert */
   _tausche(m) { const alt = m.glLage ?? this.erste; if (alt === this.lage) return; (m.glVon ??= {})[alt] = m.glDa; m.glDa = m.glVon[this.lage] ?? 0; m.glWart = 0; m.glLage = this.lage; }

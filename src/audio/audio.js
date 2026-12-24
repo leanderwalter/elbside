@@ -63,23 +63,27 @@ export default {
     const s = ctx.settings ?? {}; this.vol.master = s.volume ?? .8; this.vol.music = s.music ?? .5; for (const [k, alt] of [['effects', 'sfx'], ['ambience', 'ambient'], ['voices', 'voice']]) this.vol[k] = s[k] ?? s[alt] ?? 1;
     // Ohr: zwischen Kamera und Figur, Blickrichtung der Kamera
     const L = this.L = { x: 0, y: 60, z: 120, rx: 1, rz: 0, fx: 0, fz: -1, pan(p, d) { if (!p) return NULL; const dx = p.x - L.x, dz = p.z - L.z, h = Math.hypot(dx, dz) || 1, r = (dx * L.rx + dz * L.rz) / h, f = (dx * L.fx + dz * L.fz) / h; PAN.pan = Math.max(-.9, Math.min(.9, r * .9 * Math.min(1, h / 3.5))); PAN.back = f < -.35 && d > 4; return PAN; } }, NULL = { pan: 0, back: false }, PAN = { pan: 0, back: false };
-    const auf = () => { if (!this.ac) this.resume(); else if (this.ac.state !== 'running' && !document.hidden) this.ac.resume().catch(() => {}); }; for (const e of ['pointerdown', 'mousedown', 'keydown', 'touchend', 'click']) addEventListener(e, auf, { capture: true, passive: true });
+    const auf = () => { if (!this.live) this.resume(); else if (this.ac.state !== 'running' && !document.hidden) this.ac.resume().catch(() => {}); }; for (const e of ['pointerdown', 'mousedown', 'keydown', 'touchend', 'click']) addEventListener(e, auf, { capture: true, passive: true });
     document.addEventListener('visibilitychange', () => this._sicht()); addEventListener('pageshow', () => this._sicht());
     ctx.bus.on('settings', ({ k, v }) => { if (KANAL[k] && typeof v === 'number') this.setVolume(k, v); });
     ctx.bus.on('minigame:start', ({ id }) => { const c = ctx.minigames?.byId?.[id]?.cat; this.mg = MG[c] ?? 'day'; this.vorher = this.wunsch; this.wunsch = undefined; this.radioVor = this.funk?.an; this.funk?.aus(); }); ctx.bus.on('minigame:end', () => { this.mg = null; this.heat(.7); this.wunsch = this.vorher; this.vorher = undefined; this.mgEnde = performance.now(); if (this.radioVor && this._hatRadio()) this.funk.einschalten(); });
     ctx.bus.on('player:enter', () => { this.umwelt && (this.radioT = 1.1); }); ctx.bus.on('player:exit', () => { this.radioT = null; this.funk?.aus(); }); ctx.bus.on('play', () => { this.pause = { t: 0, bis: 0 }; });
     for (const n of VORRAT.slice(0, 12)) this.bank.load(`f:${n}:0`, 'fx', [n, 0]).catch(() => {}); // Vorrat rechnet schon vor der ersten Geste
-    this.advent = new Weihnacht(this); setInterval(() => { if (this.live) { this.musik?.tick(); this.advent.noten(); } }, 120);
+    this.advent = new Weihnacht(this); this._anlegen(); setInterval(() => { if (this.live) { this.musik?.tick(); this.advent.noten(); } }, 120);
   },
-  /** Tonausgabe anlegen. Passiert bei der ersten Geste von selbst. */
+  /** Tonausgabe hinter dem Ladebild anlegen, noch angehalten: Das kostet bis zu 190 ms, die sonst im ersten Tastendruck steckten. Ebenso die Hallräume, 10 bis 20 ms je Stück */
+  _anlegen() {
+    if (this.ac) return true; const AC = globalThis.AudioContext ?? globalThis.webkitAudioContext; if (!AC) return false;
+    try { this.ac = new AC({ latencyHint: 'interactive' }); } catch (e) { console.warn('[klang] kein Ton:', e.message); return false; } const { ac } = this, g = this.g = buildGraph(ac); g.master.gain.value = 0;
+    for (const [n, art] of [['street', 'strasse'], ['plate', 'platte'], ['church', 'kirche']]) this.bank.load('ir:' + art, 'ir', [art, ac.sampleRate]).then((e) => { g[n].in.buffer = e.buf; if (n === 'plate' && this.advent.an) for (let i = 0; i < 3; i++) { const h = ac.createConvolver(); h.buffer = e.buf; this.advent.halle.push(h); } }).catch((e) => console.warn('[klang] Hall', art, e.message)); return true;
+  },
+  /** Ton an. Passiert bei der ersten Geste von selbst. */
   resume() {
-    if (this.ac) { this.ac.resume?.().catch(() => {}); return this.ac; } const AC = globalThis.AudioContext ?? globalThis.webkitAudioContext; if (!AC) return null;
-    try { this.ac = new AC({ latencyHint: 'interactive' }); } catch (e) { console.warn('[klang] kein Ton:', e.message); return null; } const { ac } = this, g = this.g = buildGraph(ac); g.master.gain.value = 0; this._pegel(.4); ac.resume?.().catch(() => {});
-    for (const [n, art] of [['street', 'strasse'], ['plate', 'platte'], ['church', 'kirche']]) this.bank.load('ir:' + art, 'ir', [art, ac.sampleRate]).then((e) => { g[n].in.buffer = e.buf; }).catch((e) => console.warn('[klang] Hall', art, e.message));
+    if (this.live) { this.ac.resume?.().catch(() => {}); return this.ac; } if (!this._anlegen()) return null; const { ac, g } = this; this._pegel(.4); ac.resume?.().catch(() => {});
     this.musik = new Musik(ac, g, this.bank); this.musik.heat = this.hitze; this.musik.onend = (id) => { if (this.wunsch === id) this.wunsch = this.davor; this.pause = { t: 0, bis: id === 'victory' ? 0 : 30 }; }; this.motoren.attach(ac, g, this.bank, [4, 7, 9][this.ctx.quality] ?? 7); this.umwelt = new Umwelt(this); this.funk = new Radio(this); this.live = true;
     const rest = [...VORRAT, ...Object.keys(FX).filter((n) => !FX[n].loop && (this.advent.an || !FX[n].winter) && !/^(churchbell|cheer|boo|firework|thunder|gong|vogel)/.test(n))]; let i = 0; const nach = () => { if (i < rest.length) { if (this.bank.bytes < this.bank.limit * .55) this.bank.load(`f:${rest[i]}:0`, 'fx', [rest[i], 0]).catch(() => {}); i++; setTimeout(nach, 90); } }; setTimeout(nach, 1500); return ac;
   },
-  _sicht() { const { ac } = this; if (!ac) return; clearTimeout(this.zu); if (document.hidden) { ease(this.g.gate.gain, 0, ac, .03); this.zu = setTimeout(() => { if (document.hidden) ac.suspend().catch(() => {}); }, 200); } else { ac.resume().then(() => ease(this.g.gate.gain, 1, ac, .15)).catch(() => {}); ease(this.g.gate.gain, 1, ac, .15); } },
+  _sicht() { const { ac } = this; if (!this.live) return; clearTimeout(this.zu); if (document.hidden) { ease(this.g.gate.gain, 0, ac, .03); this.zu = setTimeout(() => { if (document.hidden) ac.suspend().catch(() => {}); }, 200); } else { ac.resume().then(() => ease(this.g.gate.gain, 1, ac, .15)).catch(() => {}); ease(this.g.gate.gain, 1, ac, .15); } },
   _pegel(tc = .06) { if (!this.g) return; const { g, vol, ac } = this; ease(g.master.gain, lauf(vol.master) * .84, ac, tc); for (const k in g.ch) ease(g.ch[k].gain, k === 'music' ? musikPegel(vol.music) : lauf(vol[k]), ac, tc); },
   setVolume(k, v) { const n = KANAL[k]; if (!n) return; this.vol[n] = Math.max(0, Math.min(1, num(v, 1))); this._pegel(); },
   getVolume(k) { return this.vol[KANAL[k]] ?? 1; },
@@ -88,7 +92,7 @@ export default {
   _such(name, o) { let n = String(name); const e = this.eigen.get(n); if (e) return { name: n, d: e }; n = n.trim(); if (!FX[n]) n = n.toLowerCase(); if (!FX[n]) n = n.replace(/[ -]/g, '_'); n = ALIAS[n] ?? n; if (n === 'step') n = this._schritt(o); else if (n.startsWith('step_') && !FX[n]) n = 'step_' + (SURF[n.slice(5)] ?? 'stone'); if (n === 'horn' && o.kind) n = { truck: 'horn_truck', bus: 'horn_truck', boat: 'horn_ship', moto: 'horn_moped', trabant: 'horn_trabant', moped: 'horn_moped' }[o.kind] ?? n; if (!FX[n]) { if (!this.stat.unbekannt.has(n)) { this.stat.unbekannt.add(n); } o.vol = .5 * num(o.vol, 1); n = 'click'; } n = this.advent?.name(n, o.pos) ?? n; return { name: n, d: FX[n] }; },
   _schritt(o) { let s = o.surface ?? o.kind; const p = o.pos ?? this.ctx.player?.pos, w = this.ctx.world; if (!s && p && w?.ground) { const g = w.ground(p.x, p.z, (p.y ?? 0) + .2); s = g.kind === 'terrain' ? w.surface(p.x, p.z) : g.kind; if (s === 'bridge' && g.collider?.data?.s === 1) s = 'cobble'; if (g.kind === 'terrain' && w.waterLevel?.(p.x, p.z) > (p.y ?? 0) + .03) s = 'water'; if (this.ctx.sky?.weather === 'snow' && (g.kind === 'terrain')) s = 'snow'; } return FX['step_' + s] ? 'step_' + s : 'step_' + (SURF[s] ?? 'stone'); },
   play(name, o = {}) {
-    o = { ...o }; const { name: n, d } = this._such(name, o); if (!this.ac && !o.loop) return STUMM; if (d.ch && !o.ch) o.ch = d.ch; const h = new Griff(this, n, d, o); if (o.loop) this.griffe.add(h); if (!this.live) return h; this.stat.gespielt++;
+    o = { ...o }; const { name: n, d } = this._such(name, o); if (!this.live && !o.loop) return STUMM; if (d.ch && !o.ch) o.ch = d.ch; const h = new Griff(this, n, d, o); if (o.loop) this.griffe.add(h); if (!this.live) return h; this.stat.gespielt++;
     const v = h.hör(); if (o.loop) { if (v > .002 || !h.pos) this._start(h, Math.max(v, 0)); return h; } if (v < .003) return STUMM;
     if (this.ac.state !== 'running' && !o.force) return STUMM; const t = this.ac.currentTime, l = this.zuletzt.get(n) ?? -9; if (t - l < .022 && !o.delay && !o.bell) return STUMM; this.zuletzt.set(n, t); // derselbe Klang im selben Bild zählt einmal
     this._start(h, v); return h;

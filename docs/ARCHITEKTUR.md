@@ -33,7 +33,7 @@ Start ohne Warten (alles freiwillig):
 
 - `vorab(ctx)` im System läuft, sobald die Quelle da ist, lange vor `init`: Bilder holen, Worker starten. `await ctx.nach('world')` wartet auf den Aufbau eines anderen Systems. `init` darf das Ergebnis dann abholen.
 - `startet = true` am System: Es wartet noch auf seinen Worker. Das erste Bild kommt erst, wenn es wieder `false` ist (höchstens 12 s). Der weitere Aufbau läuft derweil.
-- `ctx.spaeter(fn)`: Arbeit, die niemand fürs erste Bild braucht (ab dem Ereignis `ready`). Kommt nach dem Start Stück für Stück, vor einem Minispiel sofort, mit `?test` sofort.
+- `ctx.spaeter(fn)`: Arbeit, die niemand fürs erste Bild braucht (ab dem Ereignis `ready`). Kommt nach dem Start Stück für Stück, mit `?test` sofort. Ein Minispiel wartet hinter seiner Blende mit `await ctx.nachgeholt()`, bis alles da ist.
 - `ctx.programme` (`gfx/programme.js`): Grafikprogramme werden nebenher übersetzt. Was in der Spielszene zum ersten Mal gezeichnet wird, fehlt für einige Bilder, statt das Bild anzuhalten. `await ctx.programme.fertig(ms)` hinter einer Blende wartet, bis alles Sichtbare fertig ist; `vorrat(objekt)` übersetzt auch noch Unsichtbares vorab. `?ohneprogramme` schaltet es zum Vergleich ab.
 
 ### world (Datei lesen: `src/world/world.js`)
@@ -95,7 +95,9 @@ Hausgrundrisse ergeben rund um die Kamera einen Horizont. Jedes `Mesh` mit `frus
 - `fest(object3d)` für alles, was sich nie bewegt und Schatten wirft: wird nur in die Schattenkarte gezeichnet, wenn sie weiterrückt oder die Sonne wandert (spätestens nach 1,5 s). `ctx.sicht.neu()` erzwingt es sofort. Bewegtes nie als fest melden.
 - `stueckeln(mesh, ordnen(punkte, weite, idx, feld))` für große feste Netze: ein Zeichenaufruf, aber nur die sichtbaren Teile (`src/gfx/stuecke.js`, läuft auch im Worker).
 - Vergleich beim Testen: `?ohnesicht`, `?ohnespeicher` oder zur Laufzeit `E.sicht.an = false`, `E.sky.speicher.aus = true`. `E.sicht.stat.weg` = so viele Netze fielen im letzten Bild weg.
-- Bildmaßstab (`src/gfx/post.js`): regelt sich bei „auto" und „mittel" nach der Rechenzeit der Grafikkarte, im Test nur mit `?skala`. `E.sky.post.{scale, gpu, fps, spar}` zeigt den Stand.
+- Schlussbild (`src/gfx/post.js`): Die Szene wird in einem Ausschnitt fester Ziele gezeichnet, danach Tonwertkurve, Treppen glätten, schärfen, und zuletzt an den Kanten entlang auf die volle Auflösung des Bildschirms hochgerechnet. Die Leinwand ist dabei immer so fein wie der Bildschirm (höchstens doppelt), nur auf „Niedrig" zeichnet die Szene direkt darauf.
+- Bildmaßstab (ebenda, `_regeln`): folgt auf allen Güten außer „Niedrig" der Rechenzeit der Grafikkarte, im Test nur mit `?skala`. `E.sky.post.{scale, gpu, fps, fein, knapp}` zeigt den Stand, 1 heißt 1,25 Bildpunkte je Seitenpunkt (Hoch: 1,6).
+- Punkte (`gl_PointSize`): Wer ihre Größe in Bildpunkten rechnet, nimmt `renderer.bildHoehe` statt `renderer.domElement.height`. `PointsMaterial` stimmt von selbst.
 ### Winteredition: Natur und Leute
 `ctx.edition.winter` (siehe `src/core/edition.js`) schaltet alles selbst um, auch im laufenden Spiel:
 - `vegetation.jahreszeit(winter)`: kahle Bäume mit Schnee (`vegetation-winter.js`, Bilder in `vegetation-winter-malen.js`), Stroh statt Blumen. `water.eis(x, z)` -> 0..1.
@@ -140,7 +142,7 @@ Dazu 10 € je Erfolg. Beste durch schwächste Tätigkeit: 1,46 (Ziel höchstens
 Alles zusammen (Fahrzeuge und Kleider) kostet 9.144 €, dazu 560 € für drei Motorstufen der Schwalbe.
 
 ### takt: gemeinsames Zeitkonto fürs Nachladen (`src/core/takt.js`)
-Wer unterwegs etwas baut, einhängt oder hochlädt (Kachel, Modell, Schild, Textur), fragt vorher: zusammen höchstens 4 ms und 2,5 MB neue Puffer je Bild, reihum. Im Ladebild und im Menü gibt es keine Grenze, kurz nach einem Ortswechsel 9 ms.
+Wer unterwegs etwas baut, einhängt oder hochlädt (Kachel, Modell, Schild, Textur), fragt vorher: zusammen höchstens 4 ms und 2,5 MB neue Puffer je Bild, reihum. Im Ladebild gibt es keine Grenze, im Menü 6 ms, in den ersten 24 Bildern nach dem Losfahren 2 ms, kurz nach einem Ortswechsel 9 ms.
 ```js
 import { takt } from '../core/takt.js';
 if (takt.darf(ctx, 'schilder', 4)) { const t0 = performance.now(); baue(); takt.nimm(ctx, performance.now() - t0); } // ein Stück am Block; bei Nein im nächsten Bild wieder fragen

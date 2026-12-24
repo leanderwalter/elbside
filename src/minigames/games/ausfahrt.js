@@ -8,7 +8,7 @@
 // Adresse: ?game=ausfahrt&strecke=nacht[&bot]                   bot = fährt selbst
 // Ergebnis: {score (1000 = Goldzeit), medal, strecke, zeit, milch, stil}; Spielstand 'ausfahrt': {[id]: {zeit, wertung, medaille, ab, geist, mal}}
 import { STRECKEN, STUFEN, BONUS, PUNKTE, UNTERWEGS } from '../lib/ausfahrt-daten.js';
-import { plane } from '../lib/ausfahrt-strecke.js';
+import { plane, planen } from '../lib/ausfahrt-strecke.js';
 import { Schmuck, MILCH } from '../lib/ausfahrt-tore.js';
 import { Schreiber, Geist, lies, lage } from '../lib/ausfahrt-geist.js';
 import { Funk } from '../lib/ausfahrt-funk.js';
@@ -25,6 +25,8 @@ const satz = (A, l) => aus(A.mit ? l.filter((q) => !NUR_FUNK.test(q)) : l);
 const ART = { knapp: 'Haaresbreite', schraeglage: 'Schräglage', sprung: 'Sprung', drift: 'Drift', hinterrad: 'Hinterrad', fluss: 'Freie Fahrt' };
 /** Strecke rechnen, einmal je Sitzung */
 const plan = (ctx, D) => { let S = plaene.get(D.id); if (!S) { S = plane(ctx.world, D); if (S) plaene.set(D.id, S); } return S; };
+/** dasselbe auf Vorrat in Scheiben von ms Millisekunden je Bild: Am Block sind es 60 bis 130 ms je Strecke */
+const planeLeise = async (ctx, D, ms) => { const l = planen(ctx.world, D); while (!plaene.has(D.id)) { const t = performance.now(); let q; do q = l.next(); while (!q.done && performance.now() - t < ms); if (q.done) { if (q.value && !plaene.has(D.id)) plaene.set(D.id, q.value); return; } await new Promise((r) => requestAnimationFrame(r)); } };
 
 /** aufsitzen, Motor läuft schon */
 function aufsitzen(ctx, v) { const P = ctx.player; v.auto = false; v.schonAn = true; P.pos.set(v.pos.x, v.pos.y, v.pos.z); P.object3d.position.copy(P.pos); P.enter(v); v.starten?.(true); setTimeout(() => { v.schonAn = false; }, 1500); }
@@ -56,7 +58,7 @@ export default {
   async load(g) {
     const { ctx } = g, { ui, player: P, world, sky, vehicles, schwalbe } = ctx, o = g.opt, A = g.s, test = ctx.query.has('test'); A.fremd = !!o.story || test; const save = ctx.save.get('ausfahrt', {});
     let id = o.strecke ?? (o.wahl ? null : ctx.query.get('strecke')); if (!STRECKEN.some((s) => s.id === id)) id = null;
-    if (!id && !A.fremd) { await ui.fade(false, 250); id = await waehle(ctx, { hole: (D) => plan(ctx, D), zuletzt: ctx.save.get('ausfahrt:zuletzt', 'altstadt') }); if (!id) { o.stay = true; o.story = true; g.result = { score: null, failed: true, quit: true }; throw 'quit'; } ctx.save.set('ausfahrt:zuletzt', id); await ui.fade(true, 250); }
+    if (!id && !A.fremd) { const zuletzt = ctx.save.get('ausfahrt:zuletzt', 'altstadt'), erste = STRECKEN.find((s) => s.id === zuletzt) ?? STRECKEN[0]; await planeLeise(ctx, erste, 9); await ui.fade(false, 250); id = await waehle(ctx, { hole: (D) => plan(ctx, D), vorab: (D) => planeLeise(ctx, D, 4), zuletzt }); if (!id) { o.stay = true; o.story = true; g.result = { score: null, failed: true, quit: true }; throw 'quit'; } ctx.save.set('ausfahrt:zuletzt', id); await ui.fade(true, 250); }
     const D = A.D = STRECKEN.find((s) => s.id === (id ?? 'altstadt')), S = A.S = plan(ctx, D); if (!S) throw new Error('Strecke fehlt: ' + D.id); o.story = true; A.bewegt = true; const m = schwalbe?.mine;
     const U = A.U = o.ursprung ?? { ...g.back, hour: sky.hour, weather: sky.weather, ritt: !!m && P.vehicle === m, schwalbe: m && !m.removed ? { x: m.pos.x, z: m.pos.z, y: m.pos.y, h: m.heading } : null };
     // Start: erst die Welt, dann aufsitzen

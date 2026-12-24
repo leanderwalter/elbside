@@ -58,7 +58,7 @@ export default {
     for (const k of ctx.world?.tiles?.values?.() ?? []) k.then?.(merkeHaeuser).catch(() => {}); bus.on('tile:buildings', ({ list }) => merkeHaeuser(list));
     bus.on('ready', () => { ctx.ui?.phone?.register?.(app(this));
       // Muster, das nie zu sehen ist: Seine Grafikprogramme sind übersetzt, bevor die echte zum ersten Mal im Bild steht. Sonst sitzt man die ersten Augenblicke auf Luft
-      if (ctx.programme?.vorrat) import('../vehicles/schwalbe-modell.js').then((m) => { const f = this.farbe; this.muster = m.baueSchwalbe(0, [f.lack, f.sitz], { zubehoer: { ...this.st.an } }); ctx.programme.vorrat(this.muster.object3d); }).catch((e) => console.warn('[schwalbe] Muster', e));
+      if (ctx.programme?.vorrat) import('../vehicles/schwalbe-modell.js').then((m) => { const f = this.farbe; this.muster = m.baueSchwalbe(0, [f.lack, f.sitz], { zubehoer: { ...this.st.an } }); this.muster.setZubehoer(ctx.weihnachtsstadt?.schwalbe?.teile?.() ?? {}); /* beide Ausstattungen liegen dann fertig gerechnet bereit, sonst 30 ms beim Aufsteigen */ ctx.programme.vorrat(this.muster.object3d); }).catch((e) => console.warn('[schwalbe] Muster', e));
     });
     bus.on('play', () => { this.spielt = true; const q = ctx.query; if (q.has('auto') || q.has('x') || q.has('game')) return; if (ctx.menu?.modus === 'frei') this.wartet = { t: 0, stand: ctx.save.get('stand') }; });
     bus.on('save:reset', () => { this._ab(); this.st = LEER(); this.cache = {}; });

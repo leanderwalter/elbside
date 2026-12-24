@@ -41,7 +41,7 @@ export default {
       if (!opt.heim && s.place && Math.hypot(back.x - s.place.x, back.z - s.place.z) > 60) { g.back = { x: s.place.x, z: s.place.z, h: s.place.heading ?? 0 }; }
       if (s.place) { ctx.player.teleport(s.place.x, s.place.z, s.place.heading ?? 0); await ctx.world.loadAround(s.place.x, s.place.z, 700); raus(); }
       if (s.hour != null) { g.oldHour = ctx.sky.hour; ctx.sky.setHour(ctx.sky.tagstunde?.(s.hour) ?? s.hour); } if (s.weather) { g.oldWeather = ctx.sky.weather; ctx.sky.setWeather(s.weather); }
-      bau.weiter(1); g.gebaut = true; await s.load?.(g); g.loaded = true; raus(); bau.weiter(2);
+      bau.weiter(1); g.gebaut = true; await ctx.nachgeholt?.(); await s.load?.(g); g.loaded = true; raus(); bau.weiter(2);
       await Promise.race([ctx.programme?.fertig(ctx.lichter?.frisch ? 15000 : 5000), bau.aus]); raus(); this.gebaut.add(id); /* Grafikprogramme noch hinter der Blende übersetzen; bringt das Spiel eigene Lichter mit, die core/lichter.js nicht tauschen kann, sind es beim ersten Mal viele */
       bau.voll(); await ctx.ui.fade(false, 250); bau.offen(); await ja; raus();
       if (s.countdown !== false && !ctx.query.has('test')) for (const n of ['3', '2', '1', { de: 'Los!', en: 'Go!' }]) { ctx.ui.banner(n, '', { big: true, ms: 650 }); ctx.audio.play(n === '3' || n === '2' || n === '1' ? 'count' : 'go'); await wait(700); }

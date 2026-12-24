@@ -4,18 +4,18 @@
 //   takt.zeit(ctx, wer, wunsch) -> ms           Arbeit in Scheiben: so lange darf in diesem Bild gearbeitet werden (0 = gar nicht), danach nimm()
 //   takt.nimm(ctx, ms, kb = 0)                  verbrauchte Zeit buchen, auch von Arbeit, die nicht warten kann (dann ohne darf/zeit)
 //   takt.gross(objekt) -> kB                    Größe aller Zahlenfelder darin
-//   takt.frei(ctx) -> bool                      niemand schaut hin: Ladebild oder Menü. Dann gibt es keine Grenze
+//   takt.frei(ctx) -> bool                      niemand fährt: Ladebild (keine Grenze) oder Menü (MENUE ms je Bild, damit Kameraflug und Knöpfe flüssig bleiben)
 // Niemand verhungert: Wer sechs Bilder (darf: dreizehn) vergeblich gefragt hat, bekommt sein Stück auch bei vollem Konto.
 // Wer etwas braucht, bevor der Spieler dort ankommt (Kollisionskörper), fragt nicht, sondern bucht nur.
-const MS = 4, KB = 2500, EILE = 9; // EILE: kurz nach einem Ortswechsel mehr je Bild, damit die Stadt schnell steht
+const MS = 4, KB = 2500, EILE = 9, MENUE = 6, JUNG = 24; // JUNG: so viele Bilder nach dem Losfahren gibt es nur die Hälfte, da stellen sich Schwalbe, Anzeigen und Ton gerade auf. EILE: kurz nach einem Ortswechsel mehr je Bild, damit die Stadt schnell steht
 
 export const takt = {
-  f: -1, t: -1e9, ms: 0, kb: 0, grenze: MS, eil: 0, x: NaN, z: NaN, wart: new Map(),
+  f: -1, t: -1e9, ms: 0, kb: 0, grenze: MS, eil: 0, jung: 0, spielt: false, x: NaN, z: NaN, wart: new Map(),
   /** neues Bild? Dann Konto leeren (auch nach 40 ms ohne neue Bildnummer, etwa in Prüfskripten) */
   _bild(ctx) {
     const f = ctx.time?.frame ?? 0, t = performance.now(); if (f === this.f && t - this.t < 40) return; const p = ctx.camera?.position;
-    if (p) { if (Math.abs(p.x - this.x) + Math.abs(p.z - this.z) > 60) this.eil = 90; this.x = p.x; this.z = p.z; } if (this.eil > 0) this.eil--;
-    this.f = f; this.t = t; this.ms = this.kb = 0; this.grenze = this.frei(ctx) ? 1e6 : this.eil ? EILE : MS;
+    if (p) { if (Math.abs(p.x - this.x) + Math.abs(p.z - this.z) > 60) this.eil = 90; this.x = p.x; this.z = p.z; } if (this.spielt !== !!ctx.playing) { this.spielt = !!ctx.playing; if (ctx.booted && ctx.playing) this.jung = JUNG; } if (this.jung > 0) this.jung--; else if (this.eil > 0) this.eil--;
+    this.f = f; this.t = t; this.ms = this.kb = 0; this.grenze = !ctx.booted ? 1e6 : this.jung ? MS / 2 : this.eil ? EILE : ctx.playing === false ? MENUE : MS;
     for (const [k, w] of this.wart) if (f - w.zu > 3 || w.zu > f) this.wart.delete(k);
   },
   frei(ctx) { return !ctx.booted || ctx.playing === false; },
