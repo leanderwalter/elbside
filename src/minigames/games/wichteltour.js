@@ -20,7 +20,7 @@ const offen = () => { const e = globalThis.E; return !e?.booted || !!e.edition?.
 
 export default {
   id: 'wichteltour', cat: 'strasse', name: { de: 'Wichteltour' },
-  desc: { de: 'Käthes Schlitten ist voll, um sechs läuten die Glocken. Fahr durch die Altstadt und wirf die Päckchen im Vorbeifahren: vor Türen, auf Balkone, in Schornsteine und Bolle durchs Autofenster. Martin fährt auch mit. Ungefragt.' },
+  desc: { de: 'Käthes Schlitten ist voll, um sechs läuten die Glocken. Fahr durch die Altstadt und wirf die Päckchen im Vorbeifahren: vor Türen, auf Balkone, in Schornsteine und Bolle durchs Autofenster. Martin kommt auch mit. Ungefragt.' },
   how: [{ keys: 'WASD', de: 'Fahren' }, { keys: 'Maus links / X', de: 'Werfen, wenn der Stern im Ring sitzt' }, { keys: 'Shift', de: 'Klein machen, schneller sein' }, { keys: 'Leertaste', de: 'Heck herumwerfen' }],
   get place() { return offen() ? ORT : null; }, get hidden() { return !offen(); }, enabled: (ctx) => !!ctx.edition?.winter, radius: 3, hour: 17.3, weather: 'snow',
   score: { unit: { de: 'Punkte' }, better: 'high', medals: [6000, 32000, 62000], fmt: (v) => TAUSEND.format(v) + ' Punkte' },

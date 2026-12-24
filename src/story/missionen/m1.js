@@ -84,7 +84,7 @@ export default {
     /** Zeile bei s; wer daran vorbeigesprungen ist, hört sie nicht mehr */
     const bei = (m, z, o) => fahrt.bei(m, () => { if (fahrt.s - m < 45) sag(o ? { ...z, ...o } : z).catch(still); });
     const ruhig = (sek = 14) => s.until(() => !M.redet, { timeout: sek }), warte = (ms) => s.wait(ms / 1000), auftrag = (x, neben) => M.auftrag(x, neben ? { neben } : undefined);
-    const film = async (name, zeilen, tun = {}, mehr = []) => { auftrag(null); M.puls(null); return C.zeige(name, { zeilen: [...mehr, ...zeilen].map(([b, wer, text, o = {}]) => { const { art, ...rest } = o, w = Object.keys(rest).find((k) => tun[k]); return { bei: b, wer, text, art, rang: 1, tun: w && tun[w] }; }), sag: (z) => M.sag(z), wer: Object.fromEntries(s.figuren), ding: Object.fromEntries(['einladung', 'ausweis', 'spickzettel', 'handtasche', 'bratwurst', 'megafon'].map((n) => [n, K.ding(n)])) }); };
+    const film = async (name, zeilen, tun = {}, mehr = []) => { auftrag(null); M.puls(null); const p = C.zeige(name, { zeilen: [...mehr, ...zeilen].map(([b, wer, text, o = {}]) => { const { art, ...rest } = o, w = Object.keys(rest).find((k) => tun[k]); return { bei: b, wer, text, art, rang: 1, tun: w && tun[w] }; }), sag: (z) => M.sag(z), wer: Object.fromEntries(s.figuren), ding: Object.fromEntries(['einladung', 'ausweis', 'spickzettel', 'handtasche', 'bratwurst', 'megafon'].map((n) => [n, K.ding(n)])) }); if (s.dunkel) { p.catch(still); if (!s.auto) await s.until(() => ctx.cam.fn || !C.film, { timeout: .8 }); await s.fade(false, 300); } return p; }; // erst steht das erste Bild, dann geht der Vorhang auf
     const stell = (id, p, o = {}) => { const q = typeof p === 'string' ? K.punkt(p) : p; return s.npc(id, { ...ROLLEN[id], x: q.x, z: q.z, heading: q.h, genau: true, ...o }); }, kaethe = () => s.figuren.get('kaethe') ?? stell('kaethe', 'kaethe');
     W.ruf = (art) => { if (RUF[art]) sag(Z(2, 'kaethe', RUF[art])).catch(still); };
 
@@ -92,7 +92,7 @@ export default {
     s.tick((dt) => {
       const frei = !player.locked && !C.film, aus = F.art === 'aus'; M.uhr(uhr.frei || C.film || s.schritt === 'schule' ? null : uhr.jetzt); M.puls(aus || C.film ? null : F); M.griff(F.griffStand); audio.heat?.(hitze ?? (F.puls - 62) / 118);
       const v = fahrt.v; stand = faehrt && frei && v && abs(v.speed ?? 0) < .6 && !W.stopp ? stand + dt : 0; if (stand > 8) { stand = -20; W.ruf('steht'); } if (faehrt && fahrt.fern > 6 && !D.links) W.ruf('fern');
-      if (uhr.jetzt >= 780 && !uhr.frei && faehrt && !scheitert && frei) { scheitert = true; scheitern().catch((e) => { if (!(e instanceof Stopp)) console.error('[mission] scheitern', e); }); }
+      if (uhr.jetzt >= 780 && !uhr.frei && faehrt && !scheitert && frei && fahrt.s < 2335) /* wer schon rechts abgebogen ist, kommt auch an */ { scheitert = true; scheitern().catch((e) => { if (!(e instanceof Stopp)) console.error('[mission] scheitern', e); }); }
     });
     for (const [ev, fn] of [
       ['mission:karte', ({ nr }) => { D.karten.add(nr); M.karten(K.karten); ton('pickup', { vol: .7 }); if (nr === 5) D.fuenf = true; if (KARTE[nr]) sag(KARTE[nr]).catch(still); }],
@@ -102,7 +102,7 @@ export default {
 
     /** 9:13 Uhr: Käthe verlässt der Mut. Einziges Scheitern der Mission */
     const scheitern = async () => {
-      uhr.an(false); faehrt = false; auftrag(null); await sag(T.mut); runde.mal++; const w = await M.nochmal({ grund: 'Käthe hat der Mut verlassen.', halt: halt.name, mal: runde.mal, ohneUhr: runde.mal >= 2 });
+      uhr.an(false); faehrt = false; auftrag(null); await sag(T.mut); if (!scheitert || s.schritt === 'schule') return; runde.mal++; const w = await M.nochmal({ grund: 'Käthe hat der Mut verlassen.', halt: halt.name, mal: runde.mal, ohneUhr: runde.mal >= 2 });
       if (w === 'stadt') return W.ende(); if (w === 'vorn') return W.vonVorn('start'); if (w === 'ohneUhr') uhr.frei = runde.frei = true; s.fail().catch(still);
     };
     /** Beginn eines Fahrabschnitts: Fortschritt, Uhr, Sitzordnung. Wiederholung, Einstieg am Halt und nach dem Wendepunkt: man rollt schon */
@@ -112,15 +112,16 @@ export default {
       if (erst || versuch || rollen) { await wagen.rolle({ ...LINIE.an(h.s) }, { blende: !versuch && !erst, tempo: id === 'start' ? 5 : 8 }); if (s.dunkel) await s.fade(false, 300); } else if (fahrt.v) wagen.kaethe(fahrt.v);
       fahrt.von(h.s, h.bis); W.weg.bis = h.weg ?? null; player.unlock('mission'); uhr.an(true); faehrt = true; M.karten(K.karten); if (!erst && !versuch && id !== 'start') M.halt(h.name); bus.emit('mission:halt', { id: W.m.id, halt: id, s: h.s });
     };
+    const platzDa = (x, z, r) => { const auf = ctx.peds?.sperre?.({ x, z, r }); if (auf) s.merke(auf); }; // Passanten laufen nicht durch den Film
     const auto = () => fahrt.art === 'auto', seite = () => auto() ? 1 : -1, marke = (id, p, label, icon = 'ziel') => s.marker(id, p && { x: p.x, z: p.z, label, icon });
     K.kartenNeu([]); ctx.sky.setHour?.(9.07); ctx.sky.setWeather?.('clear'); s.merke(() => audio.heat?.(.7));
 
     // ================================================================ 1 Auftakt an der Thesentür
     await s.step('auftakt', async () => {
-      const S = this.start, fremd = W.start && wagen.sitz(W.start); uhr.an(false); uhr.jetzt = 260; if (player.vehicle) player.exit(true); await ctx.world.loadAround?.(S.x, S.z, 700); s.check(); K.akt('start');
+      const S = this.start, fremd = W.start && wagen.sitz(W.start); uhr.an(false); uhr.jetzt = 260; if (player.vehicle) player.exit(true); await ctx.world.loadAround?.(S.x, S.z, 700); s.check(); K.akt('start'); platzDa(-375.4, -9, 7);
       if (W.start && fremd?.art) wagen.nimm(W.start); const v = wagen.hol(/schwalbe|moped/.test(wagen.v?.type ?? 'schwalbe') ? START : FREMD); if (fremd?.rad) uhr.jetzt = 200; v.motorAn = false;
       const du = K.punkt('du'); player.teleport(du.x, du.z, du.h ?? S.heading); player.vel?.set?.(0, 0, 0); const k = stell('kaethe', 'kaethe', { anim: 'idle' }); k.hold(K.ding('handtasche'), 'left'); stell('bolle', 'bolle'); audio.music('aus');
-      const aufsitzen = () => { k.hold(null, 'left'); K.ding('handtasche').removeFromParent(); wagen.auf(v, false); }; if (s.dunkel) await s.fade(false, 500);
+      const aufsitzen = () => { k.hold(null, 'left'); K.ding('handtasche').removeFromParent(); wagen.auf(v, false); };
       const zeilen = AUFTAKT.map((z) => z[0] === 'start' ? [...z, { auf: true }] : z); if (fremd?.zeile) zeilen.push(['start', 'kaethe', fremd.zeile]); const titel = () => { if (gezeigt) return; gezeigt = true; M.titel({ titel: this.titel, unter: this.unter }).catch(still); }, ab = s.merke(bus.on('schwalbe:start', () => { if (player.vehicle === v) titel(); }));
       await film('auftakt', zeilen, { auf: aufsitzen }); ab(); titel(); if (player.vehicle !== v) aufsitzen();
     });
@@ -129,7 +130,7 @@ export default {
     await s.step('flucht', async (_, { versuch }) => {
       if (!versuch && !W.halt && (!player.vehicle || abs(player.vehicle.speed ?? 0) < 1)) { const q = LINIE.an(0), v = wagen.hol({ ...q }); wagen.auf(v, false); if (ctx.cam) { ctx.cam.yaw = q.h; ctx.cam.snap?.(true); } v.starten?.(); } // sonst rollt sie nach dem Film schon
       await los('start', versuch); K.akt('altstadt'); audio.music('race'); F.starte('abhaengen', { puls: 95, min: 95, max: 139, zuVon: 456, zuBis: 700 }); auftrag('Bring Käthe zur Hundertwasserschule.'); tasten(s, [['fwd', 'Gas'], ['sprint', 'Ducken, schneller']]);
-      fahrt.bei(6, () => F.zufuss(true)); fahrt.bei(60, () => F.zufuss(false)); fahrt.bei(150, () => { auftrag('Häng Bolle ab.'); C.blick('zurueck', { sek: 1.7 }).catch(still); }); fahrt.bei(296, () => F.grenzen(110, 159)); fahrt.bei(480, () => K.akt('passage')); fahrt.bei(505, () => F.grenzen(62, 159)); fahrt.bei(524, () => C.blick('passage', { sek: 1.6 }).catch(still));
+      fahrt.bei(6, () => F.zufuss(true)); fahrt.bei(60, () => F.zufuss(false)); fahrt.bei(150, () => { auftrag('Häng Bolle ab.'); s.until(() => F.sieht && F.abstand < 34, { timeout: 5 }).then((ja) => ja && C.blick('zurueck', { sek: 1.7, ziel: F.wagen('bolle') })).catch(still); }); fahrt.bei(296, () => F.grenzen(110, 159)); fahrt.bei(480, () => K.akt('passage')); fahrt.bei(505, () => F.grenzen(62, 159)); fahrt.bei(524, () => C.blick('passage', { sek: 1.6 }).catch(still));
       fahrt.bei(190, () => { stell('jona', 'jona', { anim: 'stir' }); F.stelle('kranz', { x: 41, z: -69, h: 0, licht: true }); stell('kranz', { x: 37.2, z: -70.6, h: PI / 2 }, { anim: 'point' }); }); fahrt.bei(640, () => { s.weg('jona'); s.weg('kranz'); });
       bei(45, T.sitze); bei(80, T.weiss); bei(236, T.lernkarte, { gilt: () => fahrt.s < 270 }); bei(370, T.lineal); bei(430, T.juedenstr); if (auto()) bei(505, T.spiegel); fahrt.bei(536, () => ton('ding', { vol: .6 })); bei(540, T.socken);
       let steht = 0, einmal = false; s.tick((dt) => { const v = fahrt.v, sp = abs(v?.speed ?? 0); if (!einmal && !player.locked && fahrt.s < 450 && fahrt.s > 25) { steht = sp < 1 && F.abstand < 14 ? steht + dt : 0; if (steht > 2.5) { einmal = true; sag(T.halten).catch(still); } } if (fahrt.s > 330 && fahrt.s < 424 && sp > 7 && !gehoert.has(T.gast.text) && nah(ctx, s, 2.6)) sag(T.gast).catch(still); });
@@ -138,9 +139,9 @@ export default {
 
     // ================================================================ 3 Versteck und Wendepunkt
     await s.step('versteck', async (_, { versuch }) => {
-      const frisch = versuch || W.halt; await los('kloster', versuch); if (frisch) F.starte('abhaengen', { puls: 100, min: 62, max: 159 }); K.akt('versteck'); audio.music('tense'); hitze = .3; auftrag('Unter die Bäume.', 'Anhalten und keinen Mucks.'); s.weg('bolle');
+      const frisch = versuch || W.halt; await los('kloster', versuch); if (frisch) F.starte('abhaengen', { puls: 100, min: 62, max: 159 }); K.akt('versteck'); platzDa(NEST.x, NEST.z, 9); audio.music('tense'); hitze = .3; auftrag('Unter die Bäume.', 'Anhalten und keinen Mucks.'); s.weg('bolle');
       bei(690, auto() ? T.dienstwagen : T.verloren); bei(745, T.baeume); marke('ziel', NEST, 'Unter die Bäume'); const ring = kreis(s, NEST); W.stopp = NEST;
-      let ruhe = 0, war = false; const auf = [s.merke(bus.on('mission:verraten', ({ mal }) => { ruhe = 0; sag(mal > 1 ? T.leise2 : T.leise).catch(still); })), s.tick((dt) => { const v = fahrt.v; if (s.weit(NEST) < NEST.r && v && abs(v.speed) < .6) { if (ruhe === 0 && v.motorAn && !(v.controls.throttle > .1)) { v.motorAn = false; ton('clank', { vol: .2, pos: v.pos }); } ruhe += dt; if (ruhe > .8 && !war) { war = true; auftrag('Still sein.'); } if (ruhe > 3) sag(T.puls71).catch(still); } else ruhe = 0; })];
+      let ruhe = 0, war = false; const auf = [s.merke(bus.on('mission:verraten', ({ mal }) => { ruhe = 0; sag(mal > 1 ? T.leise2 : T.leise).catch(still); })), s.tick((dt) => { const v = fahrt.v; if (s.weit(NEST) < NEST.r && v && abs(v.speed) < .6) { if (ruhe === 0 && v.motorAn && !(v.controls.throttle > .1)) { v.motorAn = false; ton('clank', { vol: .2, pos: v.pos }); } ruhe += dt; if (ruhe > .8 && !war) { war = true; auftrag('Still sein.'); C.blick('lauer', { sek: 4.6 }).catch(still); } if (ruhe > 3) sag(T.puls71).catch(still); } else ruhe = 0; })];
       const r = await F.versteckt({ ...NEST, sek: 6 }); for (const f of auf) f(); ring(); marke('ziel', null); W.stopp = null; D.versteck = !r?.entdeckt; F.setze(71); uhr.an(false); faehrt = false; player.lock('mission'); if (fahrt.v?.controls) Object.assign(fahrt.v.controls, { throttle: 0, brake: 1, steer: 0 }); hitze = .15;
       await sag(T.essen); F.halt(); auftrag(null);
       if (!player.vehicle && wagen.v) wagen.auf(wagen.v, false); if (fahrt.v) { wagen.nimm(fahrt.v); wagen.hol({ x: NEST.x, z: NEST.z, h: -2.36 }); wagen.kaethe(); wagen.v.motorAn = false; }
@@ -152,7 +153,7 @@ export default {
     await s.step('verdaechtig', async (_, { versuch }) => {
       await los('wende', versuch, true); K.akt('verdacht'); audio.music('festival'); F.starte('anlocken', { puls: 71, ziel: 150, sek: 35 }); auftrag('Fahr verdächtig.', auto() ? 'Hupen, querstellen, rote Ampel, Blitzer.' : 'Hupen, driften, Hinterrad, rote Ampel, Blitzer.'); tasten(s, [['horn', 'Hupe'], ...auto() ? [] : [['yawL', 'Hinterrad']], ['handbrake', 'Querstellen']], 9); let hupen = 0, funk = false, gabel = false, da = false, ruft = false;
       const gehupt = () => { if (!funk) { funk = true; sag(T.hupt).catch(still); } }; s.merke(bus.on('vehicle:horn', ({ v }) => { if (v !== fahrt.v || s.schritt !== 'verdaechtig' || da) return; if (++hupen === 3) sag(T.hupe3).catch(still); gehupt(); })); bei(850, T.dreissig); fahrt.bei(1075, () => marke('blitzer', K.blitzOrt, 'Blitzer', 'blitz')); bei(1140, T.blitzer, { gilt: () => fahrt.s < 1192 }); s.merke(bus.on('mission:blitz', ({ zuSchnell }) => { marke('blitzer', null); if (!da) sag(zuSchnell ? T.blitz : T.brav).catch(still); })); fahrt.bei(930, () => { if (fahrt.s < 1200) gehupt(); });
-      const kommt = () => { if (da) return; da = true; if (F.puls < 150) F.setze(150); F.starte('kolonne', {}); F.folge('bolle', { s: max(835, fahrt.s - 65), abstand: 11 }); audio.music('race'); hitze = .9; ton('cheer', { vol: .25 }); auftrag('Lass Bolle herankommen.'); s.until(() => F.sieht && F.abstand < 48, { timeout: 7 }).then((ja) => { sag(T.da).catch(still); return ja && C.blick('zurueck', { sek: 1.8 }); }).catch(still); }; // erst wenn das Blaulicht wirklich hinter ihnen um die Ecke kommt fahrt.bei(1500, kommt); fahrt.bei(1850, () => F.folge('kranz', { s: 1795, abstand: 26 }));
+      const kommt = () => { if (da) return; da = true; if (F.puls < 150) F.setze(150); F.starte('kolonne', {}); F.folge('bolle', { s: max(835, fahrt.s - 65), abstand: 11 }); audio.music('race'); hitze = .9; ton('cheer', { vol: .25 }); auftrag('Lass Bolle herankommen.'); s.until(() => F.sieht && F.abstand < 25, { timeout: 7 }).then((ja) => { sag(T.da).catch(still); return ja && C.blick('zurueck', { sek: 1.8, ziel: F.wagen('bolle') }); }).catch(still); }; // erst wenn das Blaulicht wirklich hinter ihnen um die Ecke kommt fahrt.bei(1500, kommt); fahrt.bei(1850, () => F.folge('kranz', { s: 1795, abstand: 26 }));
       const rufe = () => { if (ruft) return; ruft = true; sag(T.ausweis).catch(still); }; fahrt.bei(1550, rufe); bei(1625, T.plausch, { gilt: () => fahrt.s < 1690 }); let t = 0; s.tick((dt) => { if (!da) { if (!gabel && F.puls >= 120) { gabel = true; sag(T.gabel).catch(still); } if (F.puls >= 150) kommt(); } else if (!ruft && (t += dt) > 3 && F.abstand < 12) rufe(); });
       await fahrt.bis(1799);
     });
@@ -171,7 +172,7 @@ export default {
 
     // ================================================================ 6 Rechts, Kind
     await s.step('rechts', async (_, { versuch }) => {
-      const frisch = versuch || W.halt; await los('linden', versuch); K.akt('lindenfeld'); audio.music('aus'); hitze = 0; M.schweig(true); if (frisch) { F.setze(170); F.starte('kolonne', {}); F.folge('bolle', { s: 2195, abstand: 12 }); F.folge('rettung', { s: 2170, abstand: 34 }); } D.links = !!D.links; D.rampe = false; const p0 = KREISEL; let offen = false, gesagt = false, weit = false, wen = false;
+      const frisch = versuch || W.halt; await los('linden', versuch); K.akt('lindenfeld'); platzDa(957, -1069, 13); audio.music('aus'); hitze = 0; M.schweig(true); if (frisch) { F.setze(170); F.starte('kolonne', {}); F.folge('bolle', { s: 2195, abstand: 12 }); F.folge('rettung', { s: 2170, abstand: 34 }); } D.links = !!D.links; D.rampe = false; const p0 = KREISEL; let offen = false, gesagt = false, weit = false, wen = false;
       auftrag('Rechts oder links?'); marke('ziel', null); F.fort('kranz'); fahrt.bei(2222, () => F.sperre({ x: 684, z: -1002, h: PI })); // der Weg wird erst gezeigt, wenn sie sich entschieden hat
       const reden = async () => { M.schweig(false); await sag(T.links); await warte(1200); if (s.schritt !== 'rechts') return; await sag(T.rechts); if (s.schritt !== 'rechts') return; audio.music('race'); hitze = 1; auftrag('Zur Schule!'); W.weg.bis = LINIE.L; marke('ziel', ZIEL, 'Hundertwasserschule'); }; fahrt.bei(2225, () => reden().catch(still)); // steht das Schild im Bild, sagt sie es selbst
       const oeffne = () => { if (offen) return; offen = true; F.oeffne().catch(still); }; fahrt.bei(2335, () => { if (fahrt.s < 2420) sag(T.sperre).catch(still); }); fahrt.bei(2352, oeffne);
@@ -195,7 +196,7 @@ export default {
       // Die Plätze sucht sich der Film selbst, hier stehen alle nur bereit
       if (player.vehicle) player.exit(true); if (wagen.v) { wagen.hol({ x: ZIEL.x, z: ZIEL.z, h: .2 }); wagen.v.motorAn = false; } player.teleport(956.6, -1074.4, .3); const k = stell('kaethe', { x: 955, z: -1078.9, h: PI }); k.setVisible(true); k.hold(K.ding('ausweis'), 'right'); stell('hausmeister', 'hausmeister').setVisible(true);
       for (const [id, x, z, o] of [['bolle', 958.7, -1073.6], ['kranz', 960.3, -1072.4], ['sani1', 957.9, -1071.4, { name: 'Sanitäterin', outfit: 'warnweste', female: true, seed: 311, age: 34 }], ['sani2', 961.6, -1074.2, { name: 'Sanitäter', outfit: 'warnweste', seed: 312, age: 41 }]]) stell(id, { x, z, h: .4 }, o).setVisible(true);
-      await s.fade(false, 220); await film('ankunft', ANKUNFT); k.hold(null, 'right'); player.unlock('mission');
+      await film('ankunft', ANKUNFT); k.hold(null, 'right'); player.unlock('mission');
       const da = s.approach('kaethe', '', { r: 3.4, label: 'Mit Käthe reden' }); s.objective(null); auftrag('Geh zu Käthe.'); await da; auftrag(null);
       player.lock('mission'); player.heading = Math.atan2(-(k.x - player.pos.x), -(k.z - player.pos.z)); k.dreh(player.pos); const frage = 'Und wenn ich gleich wieder rauskomme?'; await sag(Z(1, 'kaethe', frage)); const n = await s.frage(frage, WAHL2.map((w) => w[0]), 'kaethe'); await sag(Z(1, 'kaethe', (WAHL2[n] ?? WAHL2[0])[1]));
       k.fest = undefined; await s.move('kaethe', [{ x: 953.8, z: -1080.4 }], { speed: 1.5, direkt: true }); s.weg('kaethe'); ton('door', { vol: .6 }); await warte(400);
@@ -203,13 +204,13 @@ export default {
       // Zeitraffer auf elf Uhr: die ganze Verfolgung auf einer Bank
       await s.fade(true, 300); K.akt('mauer'); hitze = .1; s.weg('hausmeister'); ['bolle', 'kranz', 'sani1', 'sani2'].forEach((id, i) => { const f = stell(id, 'bank' + (i + 1), { anim: 'sit' }); f.setVisible(true); if (id === 'bolle') f.hold(K.ding('bratwurst'), 'right'); });
       const platz = K.punkt('bank5'); player.teleport(platz.x, platz.z, platz.h, platz.y); player.sit?.({ x: platz.x, z: platz.z, y: platz.y, heading: platz.h }); F.stelle('bolle', { x: 958, z: -1044, h: 1.2 }); F.stelle('rettung', { x: 948, z: -1043, h: 1.2 }); F.stelle('kranz', { x: 968, z: -1041, h: 1.2 }); K.martin('fenster');
-      await s.fade(false, 300); await film('mauer', MAUER, { heraus: () => k.setVisible(true), faellt: () => { K.martin('laesstfallen'); ton('paper', { vol: .6 }); } });
+      await film('mauer', MAUER, { heraus: () => k.setVisible(true), faellt: () => { K.martin('laesstfallen'); ton('paper', { vol: .6 }); } });
       ctx.sky.setHour?.(11);
 
       // Zu zweit davon, darüber das Zeugnis
       await s.fade(true, 250); player.stand?.(); k.hold(null, 'left'); K.ding('handtasche').removeFromParent(); if (!wagen.v || wagen.v.removed) wagen.hol({ x: ZIEL.x, z: ZIEL.z, h: 1.25 }); wagen.auf(); const q = [[z.rempler, [1, 3, 6, 9]], [z.uhr, [500, 530, 565, 600]], [z.stuerze, [0, 1, 2, 4]]], punkte = z.karten.length + z.versteck + z.griffe + z.rampe;
       z.noten = { betragen: note(...q[0]), fleiss: z.frei ? null : note(...q[1]), ordnung: note(...q[2]), mitarbeit: punkte >= 7 ? 1 : punkte >= 5 ? 2 : punkte >= 3 ? 3 : punkte >= 2 ? 4 : 5 }; const N = Object.values(z.noten).filter((x) => x != null); z.schnitt = Math.round(N.reduce((a, b) => a + b, 0) / N.length * 100) / 100; z.praedikat = z.schnitt <= 1.25 ? 'mit Auszeichnung' : z.schnitt <= 2.25 ? 'gut' : 'bestanden'; W.fertig(z);
-      audio.music('victory'); hitze = .5; if (s.dunkel) await s.fade(false, 250); await film('abfahrt', ABFAHRT);
+      audio.music('victory'); hitze = .5; await film('abfahrt', ABFAHRT);
       player.lock('mission'); const w = await M.zeugnis(z); if (w === 'nochmal') W.weiter = 'ganz'; await s.fade(true, 250); C.aus(); const da_ = LINIE.an(2648, -1.6); wagen.hol({ x: da_.x, z: da_.z, h: da_.h + PI }); ctx.sky.setHour?.(11); if (ctx.cam) { ctx.cam.yaw = da_.h + PI; ctx.cam.snap?.(true); } /* am Straßenrand vor der Schule, Blick zurück in die Stadt */ if (w !== 'nochmal') ctx.ui.toast('Käthe sitzt schon bei Bolle im Streifenwagen. Zur Elbe. Mit Blaulicht.', { icon: 'auto', ms: 6000 });
     });
     return z;

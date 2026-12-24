@@ -1,7 +1,7 @@
 """Letzter Schritt nach fahrbahn_frei.py: macht auch Feld-, Rad- und Fußwege (Klassen 7 bis 9) fahrbar und ebnet schiefe Fahrbahnen ein.
 Grundlage ist die Prüfung im echten Spielzustand mit allen festen Körpern (Wahrzeichen, Pfeiler, Bänke), nicht nur die Geodaten:
   node tools/schwalbe-netz.mjs --teil netz,wege      schreibt .shots/schwalbe-netz/netz.json (Funde) und wege.json (Umwege)
-  tools/geo/.venv/bin/python tools/geo/wege_frei.py [--nur wege,engen,stege,ufer,haeuser,gelaende] [--probe]
+  tools/geo/.venv/bin/python tools/geo/wege_frei.py [--nur wege,engen,stege,ufer,haeuser,wellen,gelaende] [--probe]
 Danach noch einmal prüfen; zwei Runden genügen in der Regel. --probe rechnet nur und schreibt nichts.
 
 1. wege      Achsen, die durch einen Körper oder über eine Kante laufen, bekommen die gefundene Linie daneben.
@@ -9,7 +9,7 @@ Danach noch einmal prüfen; zwei Runden genügen in der Regel. --probe rechnet n
 2. stege     Bunkerberg: Deckhöhen wie im Wahrzeichen.
    ufer      Stichwege, die in Elbe oder Teich enden, hören an der Wasserkante auf (0,1 m tief, wie eine Slipanlage).
 3. haeuser   Torfahrten, die in OSM fehlen, bekommen eine Öffnung; die vorhandenen folgen den neuen Achsen. Stützmauern bleiben auch an Fußwegen offen.
-4. gelaende  Stufen, Löcher, Steilstellen, Querneigung und Bachquerungen: Fahrbahnprofil wie in fahrbahn_frei.gelaende. Über Bächen liegt der Weg als Durchlass knapp über dem Wasserspiegel."""
+4. gelaende  Stufen, Löcher, Steilstellen, Querneigung und Bachquerungen: Fahrbahnprofil wie in fahrbahn_frei.gelaende. Dazu Wellen in den Fahrspuren (wellen), die man beim Fahren als Hüpfen spürt. Über Bächen liegt der Weg als Durchlass knapp über dem Wasserspiegel."""
 import argparse, json, math, os, re, sys, time
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -120,8 +120,22 @@ def stellen(R, G, funde, spiegel, info):
     return aus, soll
 
 
+def wellen(R, G, info, klassen=6, ab=.09):
+    """Orte, an denen man in der Fahrspur auf- und abschaukelt: mehr als 9 cm neben der Sehne von 7 m, in Straßenmitte und in beiden Spuren. Kommt vom 4-m-Raster an Dammkanten"""
+    O, m = [], 0
+    for i, e in enumerate(R["edges"]):
+        k = FP.Kante(i, e)
+        if e["c"] > klassen or k.br or e.get("tu") or k.L < 9: continue
+        t = np.arange(0, k.L, .5); q, n = k.lage(t); v = min(e["w"] / 4, 1.7); d = np.zeros(max(len(t) - 14, 0))
+        for s in (-v, 0, v): y = G(*(q + n * s).T); d = np.maximum(d, np.abs(y[7:-7] - (y[:-14] + y[14:]) / 2))
+        j = np.flatnonzero(d > ab) + 7; m += len(j) / 2; letzt = -99
+        for a in j:
+            if t[a] - letzt >= 7: O.append((*map(float, q[a]), 13)); letzt = t[a]
+    info(f"Wellen in der Fahrspur: {m:.0f} m, {len(O)} Stellen"); return O
+
+
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--nur", default="wege,stege,ufer,haeuser,gelaende"); ap.add_argument("--probe", action="store_true"); ap.add_argument("--netz", default=NETZ); ap.add_argument("--ein", default=FP.STANDARD); ap.add_argument("--funde", help="weitere netz.json früherer Runden, mit Komma"); ap.add_argument("--gelaende", help="terrain.bin, von dem das Gelände ausgeht (sonst das aktuelle)"); a = ap.parse_args(); nur = a.nur.split(","); t0 = time.time(); info = lambda *t: print(*t, flush=True)
+    ap = argparse.ArgumentParser(); ap.add_argument("--nur", default="wege,stege,ufer,haeuser,wellen,gelaende"); ap.add_argument("--probe", action="store_true"); ap.add_argument("--netz", default=NETZ); ap.add_argument("--ein", default=FP.STANDARD); ap.add_argument("--funde", help="weitere netz.json früherer Runden, mit Komma"); ap.add_argument("--gelaende", help="terrain.bin, von dem das Gelände ausgeht (sonst das aktuelle)"); a = ap.parse_args(); nur = a.nur.split(","); t0 = time.time(); info = lambda *t: print(*t, flush=True)
     stand = lambda: [os.stat(f"{a.ein}/{f}").st_mtime_ns for f in ("roads.json", "terrain.bin", "buildings/index.json")]; erst = stand()
     lade = lambda f: json.load(open(f)); R, RL, W = (lade(f"{a.ein}/{n}.json") for n in ("roads", "rail", "water")); G = FP.Gelaende(a.gelaende or f"{a.ein}/terrain.bin"); F = [q for n in [f"{a.netz}/netz.json", *(a.funde or "").split(",")] if n for q in lade(n)["funde"]]; spiegel = wasser(W); vor = G.h.copy()
     if "wege" in nur: wege(R, lade(f"{a.netz}/wege.json"), info)
@@ -130,10 +144,10 @@ def main():
     if "ufer" in nur: ufer(R, G, spiegel, F, info)
     B = haeuser(R, G, a.ein, info) if "haeuser" in nur else {}
     if "gelaende" in nur:
-        tot = {k for k, l in FF.knoten(R).items() if len(l) == 1}; O, soll = stellen(R, G, [f for f in F if f["art"] != "wasser" or not ({R["edges"][f["kante"]]["a"], R["edges"][f["kante"]]["b"]} & tot and f["kante"] != 6650)], spiegel, info); O += eng; info("Gelände:", len(O), "Stellen,", len(soll), "Proben über Wasser")
+        tot = {k for k, l in FF.knoten(R).items() if len(l) == 1}; O, soll = stellen(R, G, [f for f in F if f["art"] != "wasser" or not ({R["edges"][f["kante"]]["a"], R["edges"][f["kante"]]["b"]} & tot and f["kante"] != 6650)], spiegel, info); O += eng + (wellen(R, G, info) if "wellen" in nur else []); O = [o for o in O if FP.X0 + 16 + o[2] < o[0] < -FP.X0 - 16 - o[2] and FP.Z0 + 16 + o[2] < o[1] < FP.Z0 + 4 * (FP.NZ - 1) - 16 - o[2]]; info("Gelände:", len(O), "Stellen,", len(soll), "Proben über Wasser")
         if O: FF.gelaende(R, G, RL, FF.rohhoehe(), O, info, soll)
         for x, z, y in FF.SCHWELLE: j, i = int((z - FP.Z0) / 4), int((x - FP.X0) / 4); G.h[j, i] = max(G.h[j, i], y)
-        info(FF.unter_decks(R, G))
+        info(FF.unter_decks(R, G)); wellen(R, G, info)
     d = np.abs(G.h - vor); info(f"{int((d > .005).sum())} Geländeknoten geändert, höchstens {d.max():.2f} m, {time.time() - t0:.0f} s")
     if a.probe: return
     if stand() != erst: info("Die Daten hat inzwischen jemand geändert (haus_frei.py läuft auch): noch einmal von vorn"); return main()

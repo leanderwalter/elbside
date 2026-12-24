@@ -11,6 +11,16 @@ const hatCol = { cap: '#3f6fa8', muetze: '#b84a3e', stroh: '#e3c987', hut: '#5b4
 export const rng = (seed) => { let a = (Math.imul((seed * 4096 | 0) ^ 0x9e3779b9, 0x85ebca6b) ^ seed * 7919) >>> 0; return () => { a = a + 0x6d2b79f5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
 const hex = (c) => typeof c === 'number' ? '#' + c.toString(16).padStart(6, '0') : c?.getHexString ? '#' + c.getHexString() : c;
 
+/** Kleidung der Spielfigur: feste, zueinander passende Farben statt Würfelglück */
+function heldenfarben(L, fit, main, kalt) {
+  const t = L.top; if (fit === 'sport' && !kalt) { Object.assign(t, { c: main ?? '#1f4e5a', sleeve: 'short', logo: '#efe9da', hem: .86 }); L.legs.c = '#1d2026'; L.feet.c = '#e2582f'; L.hat = { k: 'band', c: '#efe9da' }; }
+  if (fit === 'alltag') { L.top = { k: 'tee', c: main ?? '#2c3138', sleeve: 'short', logo: '#c9a877', hem: .85 }; L.legs = { k: 'pants', c: '#56657a' }; L.feet = { k: 'sneaker', c: '#efece4' }; L.items = []; L.hat = null; }
+  if (fit === 'anzug') { Object.assign(t, { c: main ?? '#262d3a', shirt: '#f1eee5', tie: '#8e2f33' }); if (!kalt) L.legs.c = t.c; L.feet = { k: 'shoe', c: '#3a2418', gloss: .65 }; L.items = L.items.filter((i) => i.k !== 'tasche'); }
+  if (fit === 'regen') { L.legs.c = '#2f3b4e'; L.feet.c = '#2f5a48'; } if (fit === 'arbeiter') { t.c = '#c4b79a'; L.legs.c = main ?? '#3a4654'; for (const i of L.items) if (i.k === 'latz') i.c = L.legs.c; }
+  if (fit === 'tourist') { Object.assign(t, { k: 'shirt', c: main ?? '#dfd3b6' }); L.legs.c = '#8b8f76'; for (const i of L.items) if (i.k === 'rucksack') i.c = '#3f5f6a'; }
+  if (fit === 'student' && !kalt) { L.top = { k: 'hoodie', c: main ?? '#6b2f35', sleeve: 'long', fit: .012, hood: true, hem: .87 }; L.legs = { k: 'pants', c: '#4a586c' }; L.feet = { k: 'sneaker', c: '#efece4' }; for (const i of L.items) if (i.k === 'rucksack') i.c = '#3b4a3c'; }
+  if (fit === 'winter' && !kalt) { Object.assign(t, { c: main ?? '#24344a', fur: 1, collar3: '#cdbfa4' }); L.legs.c = '#2a2d33'; L.feet = { k: 'boot', c: '#6b4a33', h: .22, trim: '#cdbfa4' }; L.hat = { k: 'muetze', c: '#8e2f2b', c2: '#ece6d8' }; L.gloves = '#2a2b30'; L.items = [{ k: 'schal', c: '#8e2f2b', c2: '#ece6d8', dick: 1 }]; }
+}
 /** -> { look, body: {female, fat, hs}, height, style (Gangart), old, kid } */
 export function makeLook(o = {}) {
   const seed = o.seed ?? Math.floor(Math.random() * 1e6), r = rng(seed), P = (l) => l[r() * l.length | 0], W = (l) => { let s = 0; for (const e of l) s += e[1]; let x = r() * s; for (const e of l) if ((x -= e[1]) < 0) return e[0]; return l[0][0]; }, ch = (p) => r() < p;
@@ -80,7 +90,7 @@ export function makeLook(o = {}) {
   if (o.bag === false) L.items = L.items.filter((i) => !['rucksack', 'tasche', 'ranzen'].includes(i.k)); if (o.legColor) L.legs.c = hex(o.legColor);
   if (L.hat) { const k = L.hat.k; L.hat.c ??= hatCol[k]; if (k === 'stroh') L.hat.c2 ??= P(['#b84a3e', '#3f6fa8', '#3b2f2a']); if (k !== 'hoerer' && k !== 'band' && k !== 'schleier' && k !== 'muff' && k !== 'geweih') { L.hatLine = .04; if (['haube', 'kopftuch', 'gugel', 'kapuze', 'pilot', 'taucher', 'bade', 'ohrenmuetze'].includes(k)) { if (['lang', 'bob', 'pony', 'wellig', 'zoepfe', 'zopf', 'locken', 'dutt', 'knoten'].includes(L.hair.k)) L.hair.k = 'geheim'; L.hideEars = true; } } }
   const height = o.height ? (o.height > 3 ? o.height / 100 : o.height) : kid ? .82 + (age - 3) * .062 + r() * .06 : (female ? 1.66 : 1.78) + (r() - .5) * .14 - (old ? .06 : 0) + (fit === 'melanchthon' ? -.1 : 0);
-  const held = (fit === 'held' || o.figur === 'held') && !D.female && !kid; if (held) { L.held = fit; D.fat = 0; } // die Spielfigur: eigener Körper und eigenes Gesicht in jeder Kleidung (held.js)
+  const held = (fit === 'held' || o.figur === 'held') && !D.female && !kid; if (held) { L.held = fit; D.fat = 0; if (o.glasses === undefined && fit !== 'held') L.glasses = ['alltag', 'sport', 'tourist', 'pilot'].includes(fit) && !(o.winter ?? edition.winter) ? 'sun' : null; heldenfarben(L, fit, main, o.winter ?? edition.winter); } // die Spielfigur: eigener Körper und eigenes Gesicht in jeder Kleidung (held.js)
   const stoop = age > 66 ? .1 + (age - 66) * .009 : 0, style = { crouch: old ? .012 : 0, stoop: Math.min(.3, stoop), wide: Math.max(0, D.fat) * .02 + (['gown'].includes(L.top.k) ? .008 : 0), arms: Math.max(0, D.fat) * .1 + (L.top.fit ?? 0) * 3 + (L.top.hem < .5 ? .04 : 0) + (L.items.some((i) => ['guertel', 'koppel', 'schwert'].includes(i.k)) ? .1 : 0), sway: (D.female ? 1.35 : .9) + r() * .3, bounce: (kid ? 1.4 : old ? .6 : .85) + r() * .3, swing: (old ? .65 : .85) + r() * .35, lift: old ? .65 : 1, tempo: old ? 1.12 : .97 + r() * .06, toes: .03 + r() * .1 }; if (held) Object.assign(style, { laessig: 1, arms: style.arms * .8, sway: .85, bounce: .95, swing: 1, lift: 1, tempo: 1, toes: .06 });
   return { look: L, body: D, height, style, old, kid, female, age, seed, outfit: fit };
 }

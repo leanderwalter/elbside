@@ -24,7 +24,7 @@ const ART = {
 const SATZ = { hinterrad: 6, drift: 8, tempo: 3, wiese: 2 }, EINMAL = { hupe: 4, knapp: 6, rot: 12, sprung: 8, blitz: 16 }; // Pulspunkte je Sekunde, je Stück
 const GRUEN = new Set(['grass', 'meadow', 'park', 'garden', 'forest', 'field', 'sand', 'water', 'pitch', 'ballast']);
 const BANK = [[-318, -7.6], [-314, -7.4], [-310, -6.6], [-306, -5.8], [-326, -9]]; // freie Flecken an Bolles Bank, neben der Fahrlinie
-const SUCHT = [67.5, -268], SCHAUT = [124, -273], STILLE = [2205, 2335], ROHRE = 2480, HAND = '#e2b08c', JACKE = '#26406b';
+const SUCHT = [67.5, -268], SCHAUT = [131.5, -267], STILLE = [2205, 2335], ROHRE = 2480, HAND = '#e2b08c', JACKE = '#26406b';
 /** Kirchplatz und Jüdenstraße bleiben ohne Sirene */
 const leise = (x, z) => hypot(x - 112, z + 20) < 60 || x > -40 && x < 200 && abs(z + 66 + (x - 20) * .06) < 22;
 

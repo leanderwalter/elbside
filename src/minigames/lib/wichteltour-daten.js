@@ -1,7 +1,8 @@
 // Wichteltour: Strecke, Ziele, Schneemänner, Texte. Orte in Weltmetern (x Ost, z Süd), an echten Hauswänden der Altstadt.
 /** Wegpunkte für plane() aus ausfahrt-strecke.js: Markt, Schlossstraße, Schlossplatz, Coswiger und Jüdenstraße, am Chor der Stadtkirche vorbei, Collegienstraße, Markt */
 export const STRECKE = { id: 'wichteltour', punkte: [[-8, 24], [-57, 14], [-190, 5], [-325, -1], [-335, -14], [-325, -26], [-190, -40], [-75, -50.5], [-45, -55], [-20, -59.5], [5, -63.5], [22, -66.5], [50, -70], [75, -73], [122, -77], [122.5, -40], [122, 0], [146, 30], [148, 50], [90, 45], [20, 30.5], [3, 27]], fuss: true, preis: { 9: 1.2, 8: 1.2 } };
-export const ORT = { x: -4.5, z: 23.4, heading: 1.37 };
+/** Startplatz am Rand der Straße, rechts neben dem Tor zum Weihnachtsmarkt (das bleibt frei); dahinter steht Käthes Schlitten */
+export const ORT = { x: 2.6, z: 23.3, heading: 1.37 };
 /** [Art, x, z] ungefähr an der Wand, das Spiel sucht die Wand selbst. bolle: Standplatz des Streifenwagens [.., heading]. huette: Bretterhütte mit Schornstein, dazu Blickrichtung (Front) */
 export const ZIELE = [
   ['tuer', -38.81, 25.78], ['tuer', -79.64, 2.68], ['balkon', -105.64, 15.09], ['tuer', -123.6, -2.8], ['tuer', -141.23, 11.87], ['balkon', -157.5, -6.2], ['tuer', -176.9, 9.4], ['tuer', -191.74, -8.35],

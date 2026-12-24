@@ -186,7 +186,7 @@ const REGLER = {
 const TASTEN = [ // was man umlegen darf
   ['fwd', 'Vor, Gas'], ['back', 'Zurück, Bremse'], ['left', 'Links'], ['right', 'Rechts'], ['jump', 'Springen'], ['sprint', 'Rennen'], ['use', 'Benutzen, einsteigen'], ['talk', 'Reden'], ['schwalbe', 'Schwalbe rufen'], ['fire', 'Werfen, zuschlagen'], ['handbrake', 'Handbremse'], ['horn', 'Hupe'], ['lights', 'Licht'], ['radio', 'Radio'], ['camera', 'Kamera'], ['up', 'Steigen'], ['downw', 'Sinken'], ['yawL', 'Nase links'], ['yawR', 'Nase rechts'], ['map', 'Karte'], ['phone', 'Handy'], ['photo', 'Foto'],
 ];
-const taste = (c) => EIN.name(c);
+const taste = (c) => t(EIN.name(c)); // die Leertaste heißt je nach Sprache anders
 const PADTRITT = [[[], 'Treten', 'b', 'RT']]; // mit Maus steht das neben dem Mausbild
 /** Steuerung je Lage: [Aktionen, Text, Farbe a (rot) | b (Messing) | c (grün), Zusatz am Gamepad] */
 const LAGE = {

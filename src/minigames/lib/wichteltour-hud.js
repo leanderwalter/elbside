@@ -2,7 +2,7 @@
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]), klemm = (v, a, b) => v < a ? a : v > b ? b : v, TAUSEND = new Intl.NumberFormat('de-DE');
 const CSS = `
 .wt{position:absolute;inset:0;overflow:hidden;font:600 var(--ui,16px)/1.2 var(--schrift-text,"Avenir Next",Arial,sans-serif);color:var(--papier,#f3ead6);--pl:var(--schrift-plakat,"Avenir Next Condensed","Arial Narrow",sans-serif)}
-.els-ort{display:none!important}
+.els-ort{display:none!important}.els-lage{visibility:hidden}
 .wt-kopf{position:absolute;left:50%;top:.9em;transform:translateX(-50%);display:grid;justify-items:center;gap:.4em}
 .wt-uhr{display:flex;align-items:center;gap:.75em;padding:.35em 1.1em .35em .5em;background:linear-gradient(180deg,rgb(24 40 62/.95),rgb(12 24 40/.95));box-shadow:inset 0 0 0 .07em rgb(243 234 214/.25),0 .2em .7em rgb(5 10 20/.5);border-radius:2.4em}
 .wt-uhr svg{width:3.1em;height:3.1em;display:block}.wt-uhr b{display:block;font:800 1.75em/1 var(--pl);font-variant-numeric:tabular-nums;letter-spacing:.01em}.wt-uhr small{display:block;font:700 .74em/1.2 var(--pl);letter-spacing:.07em;text-transform:uppercase;opacity:.8}

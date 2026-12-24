@@ -9,7 +9,7 @@ import { ITEM, hat, headRings, foot, gewand } from './people-build.js';
 import { YE, SH, kx, ky, kz, treffer, TX, textur } from './held-feld.js';
 import { Netz, WR } from './held-netz.js';
 import { kopfNetz } from './held-kopf.js';
-import { schnitt, oberteil, hosen, arme, schuhe, kette } from './held-kleider.js';
+import { schnitt, oberteil, hosen, arme, schuhe, kette, eigenes, EIGEN } from './held-kleider.js';
 
 export function makeBody(o = {}) {
   const b = rigBody({ ...o, female: false, fat: 0, hs: .74, sh: SH }), S = (i, X, Y, F) => { b.bind[i * 3] = kx(X); b.bind[i * 3 + 1] = ky(Y); b.bind[i * 3 + 2] = kz(F); };
@@ -19,8 +19,8 @@ export function makeBody(o = {}) {
 /** Teile aus dem Baukasten der übrigen Figuren (people-build.js): Hüte, Taschen, Schals, lange Gewänder, Sandalen. O Schnitt des Oberteils oder null */
 function fremdes(b, L, D, O) {
   const sandale = !SCHUH.includes(L.feet.k), beine = !O || ['skirt', 'none', 'hose'].includes(L.legs.k); if (!L.hat && !L.items?.length && O && !sandale && !beine) return; const g = new Geo(b.lod), f = O?.f, S = Array.from({ length: 15 }, (_, i) => { const h = .88 + i * .042, r = (x, z) => f ? treffer(f, 0, h, 0, x, 0, z, .36) + .003 : 0; return { h, x: r(1, 0), f: r(0, -1), b: r(0, 1) }; }), wr = (x, y) => WR(y), c = (h, s, m = 0) => C(h, m), o = { b: g, L: { ...L, held: 1 }, D: { ...D, hs: 1, fat: 0 }, hs: 1, H: headRings(1), y_: (h) => HC + h, T: S, S, col: c, hair: C(L.hair.c, .1), skin: C(L.skin, .12), top: C(L.top.c), F: (q, off, f2, x) => g.strip(S, q, off, f2, { w: wr, ...x }), dot() {} };
-  hat(o); for (let i = 0; i < g.p.length; i += 3) { g.p[i] *= .7; g.p[i + 1] = YE + (g.p[i + 1] - HC + .004) * .8; g.p[i + 2] = .008 + g.p[i + 2] * .8; }
-  if (!O) gewand(g, L, D); else if (beine) gewand(g, L, D, true); else if (sandale) for (const s of [1, -1]) foot(g, s, s * D.hp, L, C(L.feet.c, .25), o.skin, o.skin, 1); for (const i of L.items ?? []) ITEM[i.k]?.(O ? o : { ...o, S: g.S ?? S }, i);
+  hat(o); for (let i = 0; i < g.p.length; i += 3) { const eng = L.hat?.k === 'band' ? 1.06 : 1, hoch = L.hat?.k === 'regen' ? .014 : 0; g.p[i] *= .7 * eng; g.p[i + 1] = YE + hoch + (g.p[i + 1] - HC + .004) * .8; g.p[i + 2] = .008 + g.p[i + 2] * .8 * eng; }
+  if (!O) gewand(g, L, D); else if (beine) gewand(g, L, D, true); else if (sandale) for (const s of [1, -1]) foot(g, s, s * D.hp, L, C(L.feet.c, .25), o.skin, o.skin, 1); for (const i of L.items ?? []) if (!O || !EIGEN.includes(i.k)) ITEM[i.k]?.(O ? o : { ...o, S: g.S ?? S }, i); else if (i.k === 'guertel') for (const s of [1, -1]) g.box(s * (S[2].x + .034), .915, s * -.015, .02, .048, .04, { col: C('#6b4a2c'), w: 0, r: .4 });
   const k = b.p.length / 3; for (let i = 0; i < g.p.length / 3; i++) { for (let e = 0; e < 3; e++) { b.p.push(g.p[i * 3 + e]); b.n.push(g.n[i * 3 + e]); } for (let e = 0; e < 4; e++) { const v = g.c[i * 4 + e]; b.c.push(e < 3 ? v * v : .24 + .68 * v); b.j.push(g.si[i * 4 + e]); b.g.push(g.sw[i * 4 + e]); } b.u.push((TX - 6) / TX, (TX - 6) / TX); b.m.push(0, 0, 0); } for (const i of g.i) b.i.push(k + i);
 }
 const SCHUH = ['sneaker', 'shoe', 'boot'];
@@ -60,6 +60,6 @@ function malen(k) {
 
 /** Bauen in Häppchen; lod 0 nah, 1 mittel, 2 fern */
 export function* personTeile(L, D, lod = 0, nur) {
-  const b = new Netz(lod), ja = (k) => !nur || nur.includes(k), O = schnitt(L), ab = !O ? L.top.sleeve === 'short' ? .15 : .43 : O.leder ? .288 : O.bis < .25 ? .15 : .43; if (ja('k')) yield* kopfNetz(b, L, O); yield; if (O && ja('o')) yield* oberteil(b, L, O); yield; if (O && ['pants', 'shorts'].includes(L.legs.k) && ja('h')) yield* hosen(b, L); yield; if (ja('a')) yield* arme(b, L, ab); yield; if (SCHUH.includes(L.feet.k) && ja('s')) yield* schuhe(b, L); yield; if (O?.leder && ja('o') && !L.items.some((i) => i.k === 'schal')) kette(b); fremdes(b, L, D, O); yield; const g = b.bauen(); if (!lod) { merke(schluessel(L), b.bilder); if (typeof document === 'undefined') Object.assign(g.userData, { bilder: b.bilder, zahl: b.zahl }); } return g;
+  const b = new Netz(lod), ja = (k) => !nur || nur.includes(k), O = schnitt(L), ab = !O ? L.top.sleeve === 'short' ? .15 : .43 : O.leder ? .288 : O.bis < .25 ? .15 : .43; if (ja('k')) yield* kopfNetz(b, L, O); yield; if (O && ja('o')) yield* oberteil(b, L, O); yield; if (O && ['pants', 'shorts'].includes(L.legs.k) && ja('h')) yield* hosen(b, L, O); yield; if (ja('a')) yield* arme(b, L, ab); yield; if (SCHUH.includes(L.feet.k) && ja('s')) yield* schuhe(b, L); yield; if (O?.leder && ja('o') && !L.items.some((i) => i.k === 'schal')) kette(b); if (O && ja('o')) eigenes(b, L, O); fremdes(b, L, D, O); yield; const g = b.bauen(); if (!lod) { merke(schluessel(L), b.bilder); if (typeof document === 'undefined') Object.assign(g.userData, { bilder: b.bilder, zahl: b.zahl }); } return g;
 }
 export function buildPerson(L, D, lod = 0, nur) { const it = personTeile(L, D, lod, nur); let r; while (!(r = it.next()).done); return r.value; }

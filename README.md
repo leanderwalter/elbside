@@ -30,14 +30,14 @@ npm run dev
 | Reden | E | X |
 | Steigen, sinken (Fluggeräte) | R oder Leertaste, Shift oder C | RB, LB |
 | Werfen, schießen | Maus links oder X | RT |
-| Hupen | H | L3 |
+| Hupen | H | B |
 | Licht, Radio | L, R | ↓, ← |
 | Kamera wechseln | C | R3 |
 | Schwalbe rufen | B | → |
 | Karte | M | View |
-| Handy | Tab | Menü |
+| Handy | Tab | View halten |
 | Foto | P | |
-| Pause | Esc | Menü |
+| Pause | Esc | Menu |
 
 Maßgeblich ist `ACTIONS` in `src/core/input.js`. Minispiele zeigen ihre eigenen Tasten vor dem Start.
 

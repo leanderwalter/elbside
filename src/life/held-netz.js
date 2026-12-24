@@ -9,7 +9,7 @@ const farbe = (h) => { const n = parseInt(h.slice(1), 16), l = (v) => (v /= 255)
 class Netz {
   constructor(lod = 0) { this.lod = lod; this.p = []; this.n = []; this.c = []; this.u = []; this.m = []; this.i = []; this.j = []; this.g = []; this.bilder = []; this.zahl = {}; }
   /** Gitter nz × ns: ort(i, j) → [x, y, z] (A-Haltung, m). normal(p) aus einem Feld oder aus dem Netz. s, t: Texturlage je Spalte und Zeile 0..1. farbe(p, i, j) → [r, g, b, matt], gew(p, i, j) → [Knochen, Gewicht, …], weg(i, j): Feld auslassen */
-  gitter({ nz, ns, ort, feld, s, t, raum, farbe: f, matt = 1, stoff = [0, 0], gew, weg, roh = false, rund = false, um = false, mal, art, spiegel = false, uv }) {
+  gitter({ nz, ns, ort, feld, s, t, raum, farbe: f, matt = 1, stoff = [0, 0], gew, weg, roh = false, rund = false, um = false, mal, art, nach, spiegel = false, uv }) {
     const i0 = this.i.length / 3, P = [], N = [], k0 = this.p.length / 3, w = ns, R = RAUM[raum] ?? [TX - 8, TX - 8, 4, 4], S = (j) => s ? s[j] : j / (ns - 1), T = (i) => t ? t[i] : i / (nz - 1);
     for (let i = 0; i < nz; i++) for (let j = 0; j < w; j++) P.push(rund && j === w - 1 ? P[i * w] : ort(i, j));
     if (feld) for (const q of P) N.push(feld(q)); else {
@@ -17,6 +17,7 @@ class Netz {
       for (let i = 0; i < nz - 1; i++) for (let j = 0; j < ns - 1; j++) { const a = i * w + j, b = a + 1, c = a + w, d = c + 1; if (um) { add(a, b, c); add(b, d, c); } else { add(a, c, b); add(b, c, d); } }
       if (rund) for (let i = 0; i < nz; i++) { const a = N[i * w], b = N[i * w + w - 1]; for (let k = 0; k < 3; k++) a[k] = b[k] = a[k] + b[k]; }
       for (const q of N) { const l = hypot(q[0], q[1], q[2]) || 1; q[0] /= l; q[1] /= l; q[2] /= l; }
+      if (nach) { let d = 0; for (let k = 0; k < P.length; k += 1 + (P.length >> 5)) { const n = nach(P[k]); d += n[0] * N[k][0] + n[1] * N[k][1] + n[2] * N[k][2]; } if (d < 0) { um = !um; for (const q of N) { q[0] = -q[0]; q[1] = -q[1]; q[2] = -q[2]; } } } // nach: ungefähre Außenrichtung, dreht das Gitter bei Bedarf um
     }
     for (let i = 0; i < nz; i++) for (let j = 0; j < w; j++) { const k = i * w + j, p = P[k], n = N[k], c = f(p, i, j, n), W = gew(p, i, j); this.punkt(p, n, c, c[3] ?? matt, typeof stoff === 'function' ? stoff(i) : stoff, W, (R[0] + 2 + (uv ? uv(p)[0] : spiegel ? 1 - S(j) : S(j)) * (R[2] - 4)) / TX, (R[1] + 2 + (uv ? uv(p)[1] : T(i)) * (R[3] - 4)) / TX, roh); }
     const fl = (a, b, c) => { const p = P[a - k0], q = P[b - k0], r = P[c - k0], ux = q[0] - p[0], uy = q[1] - p[1], uz = q[2] - p[2], vx = r[0] - p[0], vy = r[1] - p[1], vz = r[2] - p[2]; if (abs(uy * vz - uz * vy) + abs(uz * vx - ux * vz) + abs(ux * vy - uy * vx) > 2e-9) this.i.push(a, b, c); };
