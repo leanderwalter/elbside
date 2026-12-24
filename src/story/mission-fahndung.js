@@ -385,7 +385,7 @@ class Fahndung {
     if (da && d > S.r && d < S.r + 14 && sp < .6) { S.knapp += dt; if (S.knapp > 2.6 && !S.gesagt) { S.gesagt = true; this.ctx.bus.emit('mission:daneben', { d }); } if (S.knapp > 9) S.r = d + 1; } else if (sp > 2) { S.gesagt = false; S.knapp = 0; } // wer knapp danebensteht, erfährt es, und wer dort bleibt, darf bleiben
     if (d > S.r || !da) { S.ruhe = 0; if (d > S.r + 30) S.t = 0; } else if (sp < .6) S.ruhe += dt; const laut = c.horn || (S.ruhe > .9 || S.t > .3) && (sp > 1.3 || v && (abs(c.throttle ?? 0) > .3 && c.brake !== 1));
     if (d <= S.r && laut && S.t > .3 && S.sperre <= 0 && S.mal < 2 && !this.ctx.player.locked) { S.mal++; this.entdeckt = S.mal; S.t = 0; S.ruhe = 0; S.blick = 0; S.sperre = 1.8; if (w && (w.art === 'rollt' || w.art === 'schaut')) { w.stopp = min(w.len - .5, (w.stopp ?? w.l) + 5); w.art = 'rollt'; } this.ctx.audio.play('gasp', { vol: .3 }); this.ctx.bus.emit('mission:verraten', { mal: S.mal }); }
-    if (da && d <= S.r + 2 && (S.ruhe > .25 || S.mal >= 2)) S.t += dt; this.puls = max(RUHE, misch(max(71, S.p0), 71, klemm(S.t / S.sek, 0, 1))); if (S.mal && S.t < 1) this.puls = min(110, this.puls + 12 * (1 - S.t)); if (w?.art === 'schaut') S.blick += dt; if (S.t >= S.sek && (S.blick > 1.6 || !w || S.t > S.sek + 4)) S.ok({ entdeckt: S.mal });
+    if (da && d <= S.r + 2 && (S.ruhe > .25 || S.mal >= 2)) S.t += dt; this.puls = max(RUHE, misch(max(71, S.p0), 71, klemm(S.t / (S.sek * .5), 0, 1))); if (S.mal && S.t < 1) this.puls = min(110, this.puls + 12 * (1 - S.t)); if (w?.art === 'schaut') S.blick += dt; if (S.t >= S.sek && (S.blick > 1.6 || !w || S.t > S.sek + 4)) S.ok({ entdeckt: S.mal });
   }
   /** Bolle rollt die Mauerstraße heran */
   _suchwagen() {

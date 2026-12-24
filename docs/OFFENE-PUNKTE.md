@@ -21,6 +21,7 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - Autos, Züge und andere Weltgeräusche klingen in Räumen nicht dumpfer, nur Umgebung und Regen: `worldLP` in `audio/graph.js` ist für alle gemeinsam, `ctx.innen.an` (0..1) stünde bereit.
 - Ohne Eintrag in `ctx.innen` sind noch: Rohrbrücken im Stickstoffwerk, kleine Pavillons bei (-14,5, -192,5) und (246, -205), Dachüberstände unter etwa 1 m. Die Exerzierhalle hat kein begehbares Foyer.
 - Die Kamera duckt sich nur unter Sonnenschirmen aus `furniture` (Typ `schirm`). Schirme, die Wahrzeichen selbst bauen (`lib-hundert.js`, `lib-osten-arsenal.js`, `lutherhaus.js`, `lib-hundert-dienste.js`), und Ladenmarkisen (`buildings-build.js`) kennt sie nicht. Nötig: in `ctx.furniture` oder als Körper eintragen.
+- `src/player/camera.js` und `sicht.js`: Zwischen den Marktbuden bei (−14,3, 3,0) springt die Kamera beim Fahren dicht heran oder in eine steile Draufsicht. Vorschlag: den Abstand nur weich verkürzen und Buden wie Sonnenschirme behandeln (`unterSchirm`).
 
 ## Leistung (auf ruhigem Rechner messen)
 - `src/gfx/sicht.js` und `src/world/sky.js`: Am Ostrand (1238, 55) → (1147, 38) kostet ein ruhiges Bild 339 Aufrufe und 1,25 Mio. Dreiecke, das Nachzeichnen des nahen Schattenspeichers nur 23 Aufrufe mehr. Die Spitze (495 Aufrufe, 1,76 Mio.) ist die ferne Schattenkarte, die alle 4 s in einem Bild entsteht. Verteilen ginge nur mit einer zweiten Karte, die über mehrere Bilder gefüllt und dann getauscht wird.
@@ -50,6 +51,9 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - Einbahndreieck Lutherstraße/Collegienstraße bei (810, 265), nur 3 m breit: Autos rollen dort mit einem Rad über den Grünstreifen.
 - `src/life/traffic.js`, `hindernisse`: Fußgänger bekommen nur im Zustand `quer` ihre echte Geschwindigkeit, sonst 0. Wer auf einer Straße ohne Gehweg läuft (`geh`), gilt für Autos als stehend. Nötig: `vx`/`vz` auch bei `geh` übergeben.
 - `src/core/input.js`, `lock()`: Zentral fehlt `if (this.finger) return`. `ui.js`, `map.js` und mehrere Spiele fangen die Maus auch bei Fingerbedienung, `camera.js` gibt sie zurzeit ein Bild später wieder frei.
+- `src/life/traffic-sim.js`: Ein Auto bleibt etwa 20 s Nase an Nase mit der stehenden Schwalbe, z. B. bei (−475, 2712). Vorschlag: nach etwa 3 s 4 bis 6 m zurücksetzen und rechts vorbeifahren.
+- `src/life/peds-schneemann.js:84`: Die Kinder am Schneemann bei (198, −226) erscheinen beim Heranfahren vor den Augen. Vorschlag: schon unter 110 m ohne Wartezeit anlegen, aber nur über 60 m Abstand oder außerhalb des Blicks; `pauseK` erst nach dem Abräumen.
+- `src/ui/ui.js`: Zielmarken liegen beim Fahren auf Sprechblasen. Vorschlag: Marke ausblenden oder verschieben, solange an ihrer Stelle eine Blase steht.
 
 ## Wahrzeichen und Spiele
 - Hauptbahnhof: Bahnsteige 2/3 und 4 sowie Gleis 2 und 4 liegen etwa 0,8 m zu hoch (`rail.json`).
@@ -62,6 +66,8 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - Ladenschilder tragen echte Namen aus OpenStreetMap, darunter Ketten wie „New Yorker". Vor einer Veröffentlichung entscheiden: lassen oder durch erfundene Namen ersetzen.
 - Ausfahrt: Die Große Runde dauert rund 6 Minuten (Ziel 5), der Konvoi hat keine Kollision.
 - Ballon: Eine Runde dauert 140 bis 155 s, Gold hat noch kein Bot erreicht.
+- `src/landmarks/hafen.js` (`portal`, Zeile 126): Der untere Treppenlauf am Hafenkran sperrt als voller Block bis zum Boden (`kRampe`, z 372,2 bis 376,2), und der gelbe Pfosten bei (−2098,65, 371,55) hat keinen Körper. Der Radweg führt seit 24.12. nördlich daran vorbei (z 370); sauber wäre `y0` der Treppe knapp unter den Stufen und ein Kasten für den Pfosten.
+- `src/landmarks/hafen.js:30`: Die Rampe auf den Kai ist 3 m breit und hat kein Geländer, zwei Bäume stehen bei (−2031, 367) dicht daneben. Vorschlag: 4 m breit, `kRail` an beiden Seiten, Bäume weglassen.
 
 ## Bildrate (feste Anteile je Bild statt mit `dt`, bei 144 Hz 2,4-mal so schnell wie bei 60)
 - Spürbar: `minigames/games/steine.js:104` (`e.v *= .8` in der Wurfgeste), `minigames/games/minigolf.js:139` (Kamera `* .11`), `minigames/runner.js:83` (feste Kamera mit `snap: false`, `.08`), `minigames/games/ausfahrt.js:90` (`c.steer *= .9`). Muster: `1 - Math.exp(-k * dt)`.
@@ -81,6 +87,7 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - Kein Klang wurde gehört. Zuerst anhören: Menü, Tag, Nacht, `radio_elbe`.
 - Gamepad am echten Gerät, Touch am echten Telefon, Safari, Firefox.
 - Kein Mensch hat gespielt. Alle Medaillen beruhen auf Bots.
+- `tools/schwalbe-test.mjs --echt`: Die Strecke Markt–Piesteritz (5 km) endet an der Zeitgrenze von 420 s, 251 m vor dem Ziel und ohne Sturz. Vorschlag: Grenze an die Länge koppeln, etwa 100 s je km.
 
 ## Geschichte und Nebenaufgaben
 - `docs/recherche/alltag-humor.md:221` und `docs/recherche/fakten.json` (id `klo`) führen noch „Luther schrieb, er arbeite in cloaca“. Belegt ist die Tischrede „auf dieser Cloaca“ (Ort umstritten), so steht es jetzt in `story/fakten.js` und bei Dr. Voss (`schwalbe-leute.js`).

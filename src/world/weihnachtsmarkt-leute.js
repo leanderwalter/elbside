@@ -22,7 +22,7 @@ export function saaten(c, nur, ausser) { const n = c.v.length, v = (s) => floor(
 export class Leute {
   constructor(ctx, wurzel, UM) {
     this.ctx = ctx; this.UM = UM; this.w = wurzel; this.warm = { value: 0 }; const q = ctx.quality, P = ctx.people, n = [44, 96, 130][q], nl = [8, 24, 32][q]; this.offen = true; this.t = 0; this.lauf = 0; if (!P?.crowd) return;
-    const g = this.g = gaeste().slice(0, n); this.n = g.length; const A = this.A = this.menge(g.length + nl, ['winter', 'alltag', 'kind', 'winter', 'opa', 'alltag', 'oma'], 7), kinder = saaten(A, 2), gross = saaten(A, null, 2);
+    const g = this.g = gaeste().slice(0, n); this.n = g.length; const A = this.A = this.menge(g.length + nl, ['winter', 'alltag', 'kind', 'opa', 'alltag', 'oma'], 6), kinder = saaten(A, 2), gross = saaten(A, null, 2);
     g.forEach((p, i) => { const k = p.kind; p.y = ground(ctx, p.x, p.z); p.seed = k ? kinder(i) : gross(i); A.set(i, { x: p.x, y: p.y, z: p.z, heading: p.h, anim: p.anim, seed: p.seed }); p.ox = p.oz = 0; p.i = i; });
     this._bummler(nl, kinder, gross); this.alle = [...g, ...this.l];
     // Verkäufer und Chor stehen erhöht und bleiben, wo sie sind
@@ -35,7 +35,7 @@ export class Leute {
     // zwei echte Figuren
     const sh = HUETTEN.find((h) => h.ware === 'santa'), [sx, sz] = lokal(sh, 0, .28); this.santa = this.figur({ outfit: 'opa', winter: false, seed: 6124, age: 71, female: false, color: '#b8272c', hat: { k: 'zipfel', c: '#b8272c' }, beard: 'lang', hairColor: '#f3efe6', fat: .95, height: 1.84, fern: true }, sx, ground(ctx, sh.x, sh.z) + .12, sz, sh.rot); this.santa?.play('sit', { seat: .52 }); const [lx, lz] = lokal(BUEHNE, 0, -1.0); this.leiterin = this.figur({ outfit: 'winter', seed: 4417, female: true, age: 46, color: '#6e1f22', fern: true }, lx, yb + .62, lz, BUEHNE.rot + PI); this.leiterin?.play('idle'); const K = KAETHE; this.kaethe = this.figur({ outfit: 'oma', seed: 11, female: true, age: 78, fern: true }, K.x - .3, Math.max(ground(ctx, K.x - 1.6, K.z), ground(ctx, K.x + 1.6, K.z), ground(ctx, K.x, K.z - .8)) + .27, K.z - .98, PI); this.kaethe?.play('stir'); // hinter ihrem Tresen, auf einer Kiste, sonst sieht man nur den Hut
   }
-  figur(o, x, y, z, h) { try { const p = this.ctx.people.make(o); p.object3d.position.set(x, y, z); p.object3d.rotation.y = h; this.w.add(p.object3d); return p; } catch (e) { console.warn('[weihnachtsmarkt] Figur', e); return null; } }
+  figur(o, x, y, z, h) { try { const p = this.ctx.people.make({ ...o, schatten: false }); /* stehen in Bude, Stand und Bühne ohnehin im Dunkeln */ p.object3d.position.set(x, y, z); p.object3d.rotation.y = h; this.w.add(p.object3d); return p; } catch (e) { console.warn('[weihnachtsmarkt] Figur', e); return null; } }
   menge(n, outfits, variants) { const c = warmeMenge(this.ctx, this.warm, n, outfits, variants); this.w.add(c.object3d); return c; }
 
   // --- Bummler: dieselbe Menge A, Nummern ab n. s = Weg auf der Runde, r = Richtung, q = Versatz nach rechts, paar = geht neben dem davor ---

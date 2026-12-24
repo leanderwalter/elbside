@@ -17,7 +17,7 @@ import fahrbahn_frei as FF, fahrbahn_pruefen as FP
 NETZ = os.path.join(FP.STANDARD, "..", "..", ".shots", "schwalbe-netz")
 WEIT, HOECHST = {7505, 7506, 9530}, 6.0                       # Hafenkai: der Weg führt über die Rampe und die Kaimauer; sonst weicht keine Achse weiter aus
 # Von Hand: der Feldweg unter der Elbbrücke führt westlich an zwei Pfeilern vorbei statt durch sie hindurch; am Hafen geht es über die Rampe auf den Kai (landmarks/hafen.js) und am Kran vorbei
-HAND = {7506: [-2012.2, 362, -2034, 372.1, -2040, 373, -2082.8, 373.4, -2088.4, 372.4, -2098.8, 371.6, -2104.7, 372.5, -2131.7, 370.8, -2159.8, 368.3, -2163.9, 367.6, -2168.1, 366.3, -2179.9, 353.3],
+HAND = {7505: [-2002.3, 360, -2007.5, 360, -2012.2, 362], 7506: [-2012.2, 362, -2034, 372.1, -2040, 373, -2070, 373.2, -2079, 371.6, -2086, 370.1, -2106, 369.9, -2118, 370.2, -2131.7, 370.8, -2159.8, 368.3, -2163.9, 367.6, -2168.1, 366.3, -2179.9, 353.3],
         8769: [17.2, 38, 18.05, 36.4, 18.3, 34.5, 18.7, 30.5],                       # Markt 6: neben dem Fass vor der Tordurchfahrt vorbei
         9530: [-2012.2, 362, -2016, 361.2, -2020.5, 361.6, -2024.6, 362.5], 6548: [583.4, 725.1, 577, 735, 572.3, 744, 571.2, 752, 567.5, 778, 565, 790, 564.4, 798, 566.6, 805.5, 570.8, 811.6]}
 # Fußwege durch Torfahrten und Verbindungsbauten, in OSM ohne tunnel=building_passage: Mittelstraße 16, Kreuzstraße 37, Lerchenbergstraße 104, Berliner Straße
@@ -196,7 +196,8 @@ def schonen(R, RL, G, alt, ein, spiegel, info, straßen=6):
     for _ in range(5):
         w = weich(); G.h[:] = alt + (neu - alt) * w; n0 = int(halt.sum())
         for k in KS:
-            q, n = k.lage(np.arange(0, k.L, .5)); v = min(k.e["w"] / 4, 1.7); mehr, ab, was = (.01, .05, "Straße") if k.c <= straßen else (.05, .1, "Weg")
+            q, n = k.lage(np.arange(0, k.L, .5)); v = min(k.e["w"] / 4, 1.7); mehr, ab, was = (.02, .07, "Straße") if k.c <= straßen else (.05, .1, "Weg")
+            if k.c > straßen and welle(G, q).mean() < .8 * welle(A, q).mean(): continue        # im Ganzen deutlich ruhiger: einzelne Stellen zählen dann nicht
             for o in (-v, 0, v): p = q + n * o; b = welle(G, p); m = b > np.maximum(welle(A, p) + mehr, ab); m.any() and fest(np.concatenate([p[7:-7][m], p[:-14][m], p[14:][m]]), .005, was)
         if int(halt.sum()) == n0: break
     G.h[:] = alt + (neu - alt) * weich(); j, i = np.nonzero(G.h > alt + .02); q = np.stack([FP.X0 + 4. * i, FP.Z0 + 4. * j], 1); w = spiegel(q); m = (w > -50) & (alt[j, i] < w - .02) & (G.h[j, i] > w - .1); j, i, q = j[m], i[m], q[m]

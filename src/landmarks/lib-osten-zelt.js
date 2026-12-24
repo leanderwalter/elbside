@@ -26,7 +26,7 @@ export default {
   id: 'hbf_vorplatz', x: R.w(95, -8)[0], z: R.w(95, -8)[1], radius: 75,
   *build(ctx) {
     const M = { ...(yield* stoffeS()) }, f = M.feld, { world } = ctx, b = new Bau(...A, RY), K = [], loch = [], H = (s, v) => world.height(...R.w(s, v)), hw = (x, z) => world.height(x, z), wand = (a, c, d, e, y0, y1, kind = 'wall') => K.push({ type: 'poly', pts: R.box(a, c, d, e), y0, y1, kind }), pfosten = (s, v, r, h = 6) => { const [x, z] = R.w(s, v); K.push({ type: 'circle', x, z, r, y0: H(s, v) - 1, y1: H(s, v) + h, kind: 'post' }); };
-    const frost = () => ctx.edition?.winter ? M.gruen.color.setRGB(.86, 1, .36) : M.gruen.color.setRGB(1, 1, 1); frost(); ctx.bus.on('edition', frost); // im Winter steht der Lavendel trocken und graubraun
+    const frost = () => ctx.edition?.winter ? M.gruen.color.setRGB(.9, .92, .36) : M.gruen.color.setRGB(1, 1, 1); frost(); ctx.bus.on('edition', frost); // im Winter steht der Lavendel trocken und graubraun
     ctx.innen?.add({ pts: R.box(50.5, -27, 111, 12.5), y0: 7, y1: 13.2, offen: true }); // Zeltdach
     const wald = [], baum = (s, v, h, y) => wald.push([s, v, h, y]);
     // --- Pflaster unter dem Zelt (das Luftbild hat dort nur Dach) ---

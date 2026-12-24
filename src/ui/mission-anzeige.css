@@ -45,6 +45,14 @@
 .ma-stueck { display: flex; align-items: center; gap: .5em; padding: .3em .35em .26em .6em; background: var(--korn), var(--papier); color: var(--tinte); font: 800 1.02em/1 var(--schrift-plakat); white-space: nowrap; box-shadow: .12em .12em 0 rgb(20 17 15 / .75); transform: rotate(-1.2deg); animation: ma-rein .2s cubic-bezier(.2, .9, .3, 1.3); transition: opacity .22s, transform .22s; } .ma-stueck b { padding: .16em .32em .12em; background: var(--siegel); color: var(--papier); } .ma-stueck.raus { opacity: 0; transform: translateX(1.5em); }
 @keyframes ma-rein { from { opacity: 0; transform: translateX(1.4em) rotate(3deg); } }
 
+/* --- Rückspiegel: Rahmen über dem Tacho. Das Glas ist leer, das Bild dahinter zeichnet mission-spiegel.js auf die Leinwand --- */
+.ma-spiegel { position: absolute; right: 1.7em; bottom: 11.9em; width: 11.2em; height: 14em; transform-origin: 50% 40%; transition: none; } .ma-spiegel[hidden] { display: none; } .els-hud.still .ma-spiegel { opacity: 0 !important; }
+.ma-spiegel svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 .16em .3em rgb(5 15 15 / .55)); } .ma-spiegel svg * { fill: none; stroke-linecap: butt; }
+.ma-spiegel .k1 { stroke: var(--tinte); stroke-width: 9; } .ma-spiegel .k2 { stroke: url(#ma-chrom); stroke-width: 5.5; } .ma-spiegel .r1 { stroke: var(--tinte); stroke-width: 10; } .ma-spiegel .r2 { stroke: url(#ma-chrom); stroke-width: 7; } .ma-spiegel .r3 { stroke: rgb(20 17 15 / .8); stroke-width: 2; }
+.ma-spiegel .glas { position: absolute; left: 7.4%; width: 85.2%; aspect-ratio: 1; top: 5.9%; border-radius: 50%; }
+.ma-spiegel b { position: absolute; left: 50%; top: 68%; transform: translateX(-50%) rotate(-1.5deg); padding: .2em .55em .16em; background: var(--tinte); color: var(--papier); font: 800 1.15em/1 var(--schrift-plakat); white-space: nowrap; box-shadow: 0 0 0 .1em rgb(243 234 214 / .55); } .ma-spiegel.nah b { background: var(--siegel); }
+.els.beruehrt .ma-spiegel { right: auto; left: 13.2em; bottom: 1em; font-size: .8em; } @media (orientation: portrait) and (max-width: 700px) { .els.beruehrt .ma-spiegel { left: auto; right: 1em; bottom: 27em; } }
+
 /* --- Staffelbalken --- */
 .ma-griff { position: absolute; left: 50%; top: 1.2em; transform: translateX(-50%); width: 19em; padding: .5em .7em .6em; background: var(--korn), linear-gradient(170deg, #f8f0de, var(--papier-2)); color: var(--tinte); box-shadow: .16em .16em 0 rgb(20 17 15 / .8); animation: els-fall .25s; }
 .ma-griff > b { display: block; text-align: center; font: 800 1.1em/1.1 var(--schrift-plakat); margin-bottom: .3em; }
