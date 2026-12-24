@@ -6,6 +6,7 @@ Verbindliche Vorgabe für fünf Leute, die gleichzeitig bauen (A bis E, Abschnit
 > **Nach der zweiten Prüfrunde** (Spannung, Neuling, Haltbarkeit): Bolle schießt aus Seitenstraßen (`F.schiesst`: vor dem Markt und in dem Augenblick, in dem er wieder da ist). Jeder Kniff bekommt eine Zeile von Käthe und einen Funkspruch von Kranz (`PROTOKOLL`), sie steht dafür am Straßenrand (`nische`). Vor dem Kreisel nur Fahrtwind, dann Satz, Musik, Auftrag und Marke zugleich. Nach der Rampe rennen alle vier zu Fuß hinterher (`rennen`, `C.blick('verfolgt')`), am Ziel geht der Hausmeister zuschließen. Ohne Käthe zählt kein Meter und kein Ziel („Hol Käthe ab.“). Wer überspringt, kommt an, bekommt aber Fleiß „befreit“, 5 € und keine Bestleistung.
 > **Nach der dritten Runde** (Verfolger sichtbar): Ein Rückspiegel über dem Tacho, Blaulicht auf Wänden und Pflaster und Passanten, die nach hinten zeigen, halten Bolle im Bild (`src/story/mission-spiegel.js`, Abschnitt 6). „Lass Bolle herankommen.“ dauert nur noch wenige Sekunden. Fahrblicke beginnen nur, wenn die Kamera hinter dem Fahrer steht und vorn kein langsameres Fahrzeug im Weg ist.
 > **Nach der Testfahrt** (Sommer und Weihnachten in Echtzeit mit Tasten gefahren): Im Versteck steht die Kamera gegenüber von Bolles Suchplatz, egal wie die Schwalbe parkt. Ein Sturz zählt nur einmal. „Ladenpassage“ bleibt als Marke stehen, bis man drin ist (Weg 526). Die Zeile zum Blitzer kommt sofort, die mit der Gabel nur, solange Bolle noch nicht da ist. Fahrblicke warten auch auf Gegenverkehr. Beim Wurf steht oben „Er wirft!“. Südlich von Kranz’ Wagen in der Jüdenstraße steht keine Bake mehr, dort klemmte man rückwärts fest. Mast und Kasten innen in der Kurve zur Geschwister-Scholl-Straße und die Laterne an der Ausfahrt zur Sternstraße sind während der Mission weg. Sobald Bolle „Ihr AUSWEIS!“ ruft, heißt der Auftrag „Weiter zur Sternstraße.“ Wer außen um die Rampe fährt und über den Sandhaufen hopst, gilt nicht als gesprungen. Nachstellen: `SHOT_LOCK=mission node tools/dran.mjs -- node .shots/mission/td.mjs --name x --ed sommer` (dazu `--halt wende` für die zweite Hälfte), dann `python3 .shots/mission/td-sicht.py x`.
+> **Nach der Eckenrunde**: Eingang der Ladenpassage: goldene Pfeile auf dem Pflaster ab s 462, Leuchtschild „DURCHGANG“, Lichtteppich, eine Frau winkt neben der Tür, die Marke steht an der Tür. `einfaedeln()` in `m1.js` (nur Zweiräder, s 478 bis 520) bremst weich, dreht die Nase sanft zur Tür, verhindert Stürze und dreht frei, wer an der Wand hängt; Gegenlenken schaltet es fast ab. Der unsichtbare Pfosten in der Türöffnung und die Laterne daneben sind während der Mission weg. „Zurück auf die Strecke“ kommt nach 4 s, wenn man an einer Wand oder an einer Engstelle (`eng`) steht, sonst nach 14 s. Neue Zeilen: Socken (s 784, Kranz und Bolle) und Käthes Arm (Beginn Sternstraße). `platzImBild()` rückt die Fahrkamera von nahen Hauswänden weg. Nachstellen: `SHOT_LOCK=mission node tools/dran.mjs -- node .shots/mission/ek-fahrt.mjs --n 20 --saat 777` (20 schräge Anfahrten, echte Physik).
 > **Nachfahren**: `await E.missionen.probe('schlosskirche-schule', { sek: 75, raffer: 9 })`, dazu `art: 'tapsig'`, `wagen: 'trabant'`, `halt: 'start' | 'kloster' | 'wende' | 'stern' | 'linden'`, `filme: true`.
 
 - **Kennung**: `schlosskirche-schule` · **Titel**: „Reife Leistung“ · **Unterzeile**: „Käthe, 78, hat heute einen Termin.“
@@ -189,6 +190,8 @@ Uhrzeit im Spiel 9:04 (`hour: 9.07`), Wetter klar. Spannung von 0 bis 10.
 |---|---|---|---|
 | s 690 | 1 | bolle (Funk) | Zentrale, ich hab sie verloren. Die sind einkaufen. |
 | s 745 | 1 | kaethe | Da, unter die Bäume! Motor aus, Licht aus. Und nicht atmen, das hört der. |
+| s 784 | 2 | kranz (Funk) | Chef, bei den Socken sind sie nicht. Ich hab jetzt aber welche. |
+| ┗ | 2 | bolle (Funk) | Welche Größe? |
 | verraten, beim zweiten Mal | 1 | kaethe | Leise! Du atmest nach Zweitakt! / Noch mal? Das hört der bis Dessau! |
 | knapp neben dem Ring gehalten | 1 | kaethe | Noch ein Stück. Der sieht ja deinen Auspuff. |
 | Licht im Versteck ausgemacht (L) | 1 | kaethe | Brav. |
@@ -261,6 +264,9 @@ Wahl, Frage „Was sagst du?“:
 
 | Auslöser | Rang | wer | Text |
 |---|---|---|---|
+| Beginn Sternstraße | 2 | kaethe | Näher! Mein Arm war früher länger. |
+| ┗ | 2 | du | Arme schrumpfen nicht. |
+| ┗ | 2 | kaethe | Dann ist die Straße breiter geworden. |
 | Griff 1 da | 1 | kaethe | Das ist ein Mettbrötchen! |
 | ┗ | 1 | bolle | Falsche Hand! |
 | schneller als 65 km/h | 3 | bolle | Nicht so schnell! Der Wagen ist älter als die Kollegin! |

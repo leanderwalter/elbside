@@ -96,6 +96,7 @@ export default {
     const rufe_ = (art) => sag(Z(2, 'kaethe', RUF[art])).catch(still); W.ruf = (art) => { if (!RUF[art] || stumm || W.alleine) return; if (art === 'fuss') s.wait(.7).then(() => { if (!player.vehicle && faehrt && !stumm && !W.alleine) rufe_(art); }).catch(still); else rufe_(art); };
 
     // --- läuft immer mit ---
+    const rueck = platzImBild(ctx); s.tick((dt) => rueck(faehrt && !C.film ? fahrt.v : null, dt)); s.merke(() => rueck(null, 1));
     s.tick((dt) => {
       const frei = !player.locked && !C.film, aus = F.art === 'aus'; M.uhr(uhr.frei || C.film || s.schritt === 'schule' ? null : uhr.jetzt); M.puls(aus || C.film ? null : F); M.griff(F.griffStand); audio.heat?.(hitze ?? (F.puls - 62) / 118);
       const v = fahrt.v; stand = faehrt && frei && v && abs(v.speed ?? 0) < .6 && !W.stopp ? stand + dt : 0; if (stand > 8) { stand = -20; W.ruf('steht'); } if (faehrt && fahrt.fern > 6 && !D.links) W.ruf('fern');
@@ -257,6 +258,13 @@ function einfaedeln(ctx, fahrt, dt) {
   const e = Math.atan2(Math.sin(Math.atan2(-(a.x - x), -(a.z - z)) - q.h), Math.cos(Math.atan2(-(a.x - x), -(a.z - z)) - q.h)), st = c.steer ?? 0, gegen = abs(st) > .3 && Math.sign(st) === Math.sign(e) && abs(e) > .12; /* links lenken = -1, links drehen = + */
   v.hilft = n < 1.3 && c.throttle > .1 ? (v.hilft ?? 0) + dt : max(0, (v.hilft ?? 0) - dt * 3); const fest = v.hilft > .45; if (fest) { v.wand = v.wandS = v.blockT = v.blockS = 0; v.wandF = false; } // hängt sie an der Wand, stellt man die Füße auf den Boden und dreht sie um
   const r = max(-1, min(1, e * 2.2)) * (fest ? 2.6 : gegen ? .3 : drin ? .8 : 1.5) * dt; if (abs(e) < .03) return; q.h += r; if (!fest && n > .5) { const S = Math.sin(r), C = Math.cos(r), vx = V.x; V.x = vx * C + V.z * S; V.z = V.z * C - vx * S; } else if (fest && abs(e) < .7 && n < 2.2) { V.x += (a.x - x) / (hypot(a.x - x, a.z - z) || 1) * 4 * dt; V.z += (a.z - z) / (hypot(a.x - x, a.z - z) || 1) * 4 * dt; }
+}
+/** An engen Ecken füllte eine Hauswand das halbe Bild: Steht sie der Kamera auf einer Seite näher als 2,8 m und ist drüben mehr Platz, rückt der Drehpunkt weich bis zu 1,1 m hinüber. Zwei Strahlen alle drei Bilder, die Kamera selbst prüft wie immer, dass sie nicht in der Wand landet */
+function platzImBild(ctx) {
+  let n = 0, soll = 0, ist = 0; const o = new ctx.THREE.Vector3(), d = new ctx.THREE.Vector3(); return (v, dt) => {
+    const cam = ctx.cam; if (!cam?.cast || !cam.off) return; if (!v || cam.fn || cam.mode === 'first' || v.liegt) soll = 0; else if (++n % 3 === 0) { const c = ctx.camera.position, x = Math.cos(cam.yaw), z = -Math.sin(cam.yaw), frei = (k) => { const r = cam.cast(o.set((c.x + v.pos.x) / 2 - x * ist, c.y, (c.z + v.pos.z) / 2 - z * ist), d.set(x * k, 0, z * k), 4); return r ?? 4; }, re = frei(1), li = frei(-1), eng = min(re, li); soll = eng < 2.8 && abs(re - li) > .4 ? max(-1.1, min(1.1, (re - li) * .5)) : 0; }
+    const alt = ist; ist += (soll - ist) * (1 - Math.exp(-(abs(soll) > abs(ist) ? 7 : 2.5) * min(dt, .1))); if (abs(ist) < .01 && !soll) { ist = 0; if (!alt) return; } cam.off.set(Math.cos(cam.yaw) * ist, 0, -Math.sin(cam.yaw) * ist);
+  };
 }
 /** goldener Ring am Boden */
 function kreis(s, { x, z, r }) {

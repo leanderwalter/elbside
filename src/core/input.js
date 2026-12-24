@@ -39,7 +39,7 @@ export class Input {
     navigator.keyboard?.getLayoutMap?.().then((m) => { this.plan = m; this.stand++; }).catch(() => {});
     this.dragLook = true;
   }
-  lock() { if (!this.locked) try { this.el.requestPointerLock()?.catch?.(() => {}); } catch { /* egal */ } }
+  lock() { if (this.finger) return; /* sonst kommen Fingertipps nur noch mit 0,0 an */ if (!this.locked) try { this.el.requestPointerLock()?.catch?.(() => {}); } catch { /* egal */ } }
   unlock() { this.frei = performance.now(); if (document.pointerLockElement) document.exitPointerLock(); }
   /** war die Maus gerade noch gefangen? (dann fängt „Weiter" sie wieder ein) */
   warFest() { return this.locked || performance.now() - this.losUm < 600; }
@@ -52,13 +52,14 @@ export class Input {
   #pad(a, b, g, t) { if (!g) return false; const i = this.knopf(a); if (i == null || this.stumm.has(i)) return false; if (b.kurz) return this.kurz.has(i); return !!g.buttons[i]?.pressed && (!b.lang || t - (this.seit[i] ?? t) >= LANG); }
   /** für Touch-Oberfläche und Tests: virtual('fwd', 1) */
   virtual(a, v) { if (v) this.virt.set(a, v); else this.virt.delete(a); }
-  update() {
+  /** dt = echte Bildzeit in s: Der Blick mit dem Stick zählt nach Zeit, nicht nach Bildern (Maße gelten je 1/60 s) */
+  update(dt = 1 / 60) {
     this.prev = this.now; this.now = new Set(); const g = this.gamepad = [...(navigator.getGamepads?.() ?? [])].find(Boolean) ?? null;
     if (g && (g.buttons.some((b) => b.pressed) || g.axes.some((v) => Math.abs(v) > .4))) this.lastDevice = 'gamepad';
     const t = performance.now(); this.kurz.clear(); g?.buttons.forEach((b, i) => { if (b.pressed) this.seit[i] ??= t; else { if (this.seit[i] != null && t - this.seit[i] < LANG && !this.stumm.has(i)) this.kurz.add(i); this.seit[i] = null; this.stumm.delete(i); } });
     for (const [a, b] of Object.entries(this.bind)) if (b.k?.some((k) => this.keys.has(k) || this.hit.has(k)) || b.m != null && (this.mouse.buttons >> b.m & 1 || this.hit.has('M' + b.m)) || this.#pad(a, b, g, t) || Math.abs(this.virt.get(a) ?? 0) > .5) this.now.add(a);
     this.hit.clear(); this.look = { x: this.mouse.dx, y: this.mouse.dy };
-    if (g) { const d = (v) => Math.abs(v) < .14 ? 0 : v; this.look.x += d(g.axes[2] ?? 0) * 16; this.look.y += d(g.axes[3] ?? 0) * 12; }
+    if (g) { const d = (v) => Math.abs(v) < .14 ? 0 : v, f = Math.min(.05, dt) * 60; this.look.x += d(g.axes[2] ?? 0) * 16 * f; this.look.y += d(g.axes[3] ?? 0) * 12 * f; }
     this.mouse.dx = this.mouse.dy = 0; this.wheel = this.mouse.wheel; this.mouse.wheel = 0; this.keysTyped = this.typed; this.typed = [];
   }
   down(a) { return this.enabled && this.now.has(a); }

@@ -1,0 +1,42 @@
+// Misst, wie flüssig das Spiel unter echten Bedingungen läuft (Fenster 1440x790, doppelte Pixeldichte wie am MacBook, Güte wie ab Werk). Nur auf ruhigem Rechner aussagekräftig.
+//   node tools/fluessig.mjs <szene> [--port 5180] [--pfad /] [--edition sommer|weihnachten] [--q medium] [--size 1440x790] [--dpr 2] [--kalt] [--sek 30]
+// Szenen: start (Menü, sofort Losfahren, Gas) | markt | altstadt | west | sued | nord | regennacht | mission | spiel:<id> | karte
+// Ausgabe: eine Zeile JSON je Lauf. fps, Median, 95 und 99 %, längste Bilder mit Ort, Grafikzeit, Bildmaßstab, Zeichenaufrufe, Dreiecke, Speicher.
+import { createRequire } from 'node:module'; import { mkdirSync, appendFileSync } from 'node:fs'; import { resolve } from 'node:path'; import { loadavg } from 'node:os';
+const o = {}, art = process.argv[2] ?? 'markt'; for (let i = 3; i < process.argv.length; i++) if (process.argv[i].startsWith('--')) { const k = process.argv[i].slice(2), n = process.argv[i + 1]; o[k] = n && !n.startsWith('--') ? (i++, n) : '1'; }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), [w, h] = (o.size ?? '1440x790').split('x').map(Number), sek = +(o.sek ?? 30);
+const slot = await createRequire(import.meta.url)('./browser-sperre.cjs').platz({ hoechstens: 540e3 }); if (!slot) { console.log('Warteschlange zu lang, noch einmal starten.'); process.exit(75); }
+const { chromium } = await import('playwright-core'), args = ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'], vp = { viewport: { width: w, height: h }, deviceScaleFactor: +(o.dpr ?? 2) };
+let zu; const c = o.kalt ? await chromium.launch({ channel: 'chrome', headless: true, args }).then((b) => { zu = b; return b.newContext(vp); }) : await chromium.launchPersistentContext(resolve('.shots/profil-lead'), { ...vp, channel: 'chrome', headless: true, args });
+const ende = async (x = 0) => { await (zu ?? c).close().catch(() => {}); process.exit(x); }; setTimeout(() => { console.log('Zeit abgelaufen'); ende(3); }, 115e3).unref(); for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => ende(1));
+const p = c.pages()[0] ?? await c.newPage(), err = []; p.on('pageerror', (e) => err.push(e.message.slice(0, 200))); p.on('console', (m) => m.type() === 'error' && err.push(m.text().slice(0, 200)));
+const menue = art === 'start', q = new URLSearchParams({ edition: o.edition ?? 'weihnachten' }); if (!menue) q.set('auto', '1'); if (o.q) q.set('q', o.q);
+await p.addInitScript(() => {
+  try { if (!sessionStorage.getItem('t')) { localStorage.clear(); sessionStorage.setItem('t', '1'); } } catch { /* egal */ }
+  const M = window.MESS = { l: [], an: false }; let v = performance.now(); const f = () => { requestAnimationFrame(f); const t = performance.now(); if (M.an) { const P = window.E?.player?.pos; M.l.push([t - v, t, P ? P.x | 0 : 0, P ? P.z | 0 : 0]); } v = t; }; requestAnimationFrame(f);
+  M.auf = () => { M.l.length = 0; M.an = true; M.t0 = performance.now(); };
+  M.aus = () => { M.an = false; const L = M.l.slice(1), a = L.map((e) => e[0]).sort((x, y) => x - y), n = a.length, z = (s) => +a[Math.min(n - 1, Math.floor(n * s))].toFixed(1), sum = a.reduce((x, y) => x + y, 0), post = E.systems.find((s) => s.post)?.post ?? E.sky?.post, i = E.renderer.info;
+    return { fps: +(1000 * n / sum).toFixed(1), median: z(.5), p95: z(.95), p99: z(.99), max: +a[n - 1].toFixed(0), ueber25: a.filter((x) => x > 25).length, ueber33: a.filter((x) => x > 34).length, ueber50: a.filter((x) => x > 50).length, bilder: n, gpu: post?.gpu ? +post.gpu.toFixed(1) : null, masstab: post?.scale ?? null, puffer: [E.renderer.domElement.width, E.renderer.domElement.height], aufrufe: i.render.calls, mio: +(i.render.triangles / 1e6).toFixed(2), tex: i.memory.textures, geo: i.memory.geometries, heapMB: Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1e6), lang: L.filter((e) => e[0] > 34).sort((x, y) => y[0] - x[0]).slice(0, 8).map((e) => `${Math.round(e[0])} ms nach ${((e[1] - M.t0) / 1000).toFixed(1)} s bei ${e[2]},${e[3]}`) }; };
+});
+const t0 = Date.now(); await p.goto(`http://localhost:${o.port ?? 5180}${o.pfad ?? '/'}?${q}`, { waitUntil: 'domcontentloaded' }); const last = loadavg()[0].toFixed(1);
+await p.waitForFunction(() => window.E?.booted, null, { timeout: 80e3, polling: 50 }).catch(() => err.push('nicht gestartet')); const zeit = { bereit: +((Date.now() - t0) / 1000).toFixed(1) };
+const WEGE = { altstadt: [[-366, -18], [-120, 8], [10, 24], [235, 92], [420, 120], [600, 190], [812, 284]], west: [[-861, -79], [-1500, -520], [-2225, -992], [-2600, -1172], [-3150, -1290], [-3450, -1350], [-3450, -790], [-3240, -600]], sued: [[790, 322], [540, 960], [430, 1500], [300, 1500], [225, 1750], [235, 2150], [-20, 2620]], nord: [[640, -400], [660, -900], [935, -1058], [900, -1200], [862, -1500], [740, -1505], [560, -1800], [440, -2300], [30, -2400]] };
+const auf = () => p.evaluate(() => MESS.auf()), aus = () => p.evaluate(() => MESS.aus());
+/** auf der Schwalbe eine Strecke entlang, Tempo in km/h, ohne Physik der Räder (die kostet 0,05 ms) */
+const fahre = (weg, kmh = 60) => p.evaluate(async ([S, kmh]) => {
+  const P = []; for (let i = 1; i < S.length; i++) { const r = E.world.roads.route(...S[i - 1], ...S[i], 'car'); if (r?.length > 2) P.push(...r.map((e) => [e.x, e.z])); else P.push(S[i - 1], S[i]); }
+  for (let i = P.length - 1; i > 0; i--) if (Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]) < 1.5) P.splice(i, 1);
+  const L = [0]; for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const at = (s) => { let j = 1; while (j < L.length - 1 && L[j] < s) j++; const t = Math.min(1, Math.max(0, (s - L[j - 1]) / (L[j] - L[j - 1] || 1))); return [P[j - 1][0] + (P[j][0] - P[j - 1][0]) * t, P[j - 1][1] + (P[j][1] - P[j - 1][1]) * t]; };
+  let h = Math.atan2(-(at(6)[0] - at(0)[0]), -(at(6)[1] - at(0)[1])), s = 0; E.player.teleport?.(...at(0), h); await E.world.loadAround?.(...at(0), 200); const v = E.schwalbe.hol(...at(0), h); if (E.player.vehicle !== v) { E.player.exit?.(true, true); E.player.enter(v); } await new Promise((r) => setTimeout(r, 5000)); v.kinematic = true;
+  E.systems.unshift({ id: 'messfahrt', update(dt) { s = Math.min(L.at(-1) - 1, s + kmh / 3.6 * dt); const [a, c] = at(s + 5), [x, z] = at(s); if (Math.hypot(a - x, c - z) > .5) { let q = Math.atan2(-(a - x), -(c - z)) - h; q -= Math.PI * 2 * Math.round(q / Math.PI / 2); h += q * Math.min(1, dt * 9); } const y = E.world.height(x, z) + (E.roads?.height?.(x, z) ?? 0); v.pos.set(x, y, z); v.heading = h; if (v.vel) v.vel.set(-Math.sin(h) * kmh / 3.6, 0, -Math.cos(h) * kmh / 3.6); v.speed = kmh / 3.6; v.sync?.(); } });
+}, [WEGE[weg], kmh]);
+let r;
+if (menue) { await sleep(800); await auf(); await p.keyboard.press('Enter'); const t1 = Date.now(); await p.waitForFunction(() => E.playing && !E.menu?.open, null, { timeout: 30e3, polling: 30 }).catch(() => err.push('Menü geht nicht zu')); zeit.losfahren = +((Date.now() - t1) / 1000).toFixed(1); await p.keyboard.down('KeyW'); await sleep(sek * 1000); await p.keyboard.up('KeyW'); r = await aus(); }
+else {
+  await sleep(3000); if (WEGE[art]) await fahre(art); else if (art === 'regennacht') { await p.evaluate(() => { E.sky.setHour(22.5); E.sky.setWeather('rain', 0); }); await fahre('altstadt', 45); }
+  else if (art === 'mission') { await p.evaluate(() => { E.missionen.start('schlosskirche-schule', { halt: 'start' }); }); await sleep(9000); await p.keyboard.down('KeyW'); }
+  else if (art.startsWith('spiel:')) { await p.evaluate((g) => { E.minigames.start(g); }, art.slice(6)); await p.waitForFunction(() => E.minigames.active?.running, null, { timeout: 40e3 }).catch(() => err.push('Spiel startet nicht')); zeit.spiel = +((Date.now() - t0) / 1000 - zeit.bereit - 3).toFixed(1); await sleep(1500); }
+  else await sleep(4000);
+  await auf(); if (art === 'karte') { for (let i = 0; i < 3; i++) { await p.keyboard.press('KeyM'); await sleep(3000); await p.keyboard.press('KeyM'); await sleep(2000); } } else await sleep(sek * 1000); r = await aus();
+}
+const zeile = JSON.stringify({ art, edition: q.get('edition'), kalt: !!o.kalt, last: +last, zeit, ...r, err }); console.log(zeile); mkdirSync('.shots/flink', { recursive: true }); appendFileSync('.shots/flink/ergebnis.jsonl', zeile + '\n'); await p.screenshot({ path: `.shots/flink/${art.replace(':', '-')}.jpg`, type: 'jpeg', quality: 70 }).catch(() => {}); await ende();
