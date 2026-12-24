@@ -79,7 +79,7 @@ const AB = new Int32Array(4096), ZAHL = new Int32Array(4096), EB = new Float32Ar
 /** Ebenen eines Blickfelds aus Projektion mal Sicht: außerhalb, wenn a x + b y + c z + d < 0 */
 function ebenen(m, E) { const e = m.elements; for (let i = 0; i < 6; i++) { const z = i >> 1, v = i & 1 ? -1 : 1; for (let j = 0; j < 4; j++) E[i * 4 + j] = e[j * 4 + 3] + v * e[j * 4 + z]; } }
 function haken(R) { // ein einzelner Aufruf wird zu vielen Teilstücken, ohne dass das Material davon weiß
-  if (zieh) return; const gl = R.getContext(), alt = gl.drawElements.bind(gl), X = gl.getExtension('WEBGL_multi_draw'); zieh = X; gl.drawElements = (art, n, typ, ab) => { if (plan < 0) return alt(art, n, typ, ab); gemalt = true; if (X) { if (plan) X.multiDrawElementsWEBGL(art, ZAHL, 0, typ, AB, 0, plan); } else for (let i = 0; i < plan; i++) alt(art, ZAHL[i], typ, AB[i]); };
+  if (zieh) return; const gl = R.getContext(), alt = gl.drawElements.bind(gl), X = gl.getExtension('WEBGL_multi_draw'); zieh = X ?? true; /* Firefox kennt die Erweiterung nicht: trotzdem nur einmal umhüllen, sonst verschachtelt sich der Ersatz je Bild */ gl.drawElements = (art, n, typ, ab) => { if (plan < 0) return alt(art, n, typ, ab); gemalt = true; if (X) { if (plan) X.multiDrawElementsWEBGL(art, ZAHL, 0, typ, AB, 0, plan); } else for (let i = 0; i < plan; i++) alt(art, ZAHL[i], typ, AB[i]); };
 }
 function planen(d, E, bild) {
   const { n, ab, zahl, k } = d; let m = 0, ende = -1, summe = 0;
