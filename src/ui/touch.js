@@ -85,12 +85,14 @@ export default {
   /** welche Knöpfe jetzt sinnvoll sind */
   _wahl() {
     const { player: p, minigames } = this.ctx, g = minigames?.active, v = p?.vehicle, art = v ? v.type === 'ballon' ? 'heli' : LAGE[v.kind] ? v.kind : 'car' : LAGE[p?.mode] ? p.mode : 'foot'; if (g) return this._wahlSpiel(g.spec, v && art);
+    const M = this.ctx.weihnachtsmarkt?.spiel?.tasten; if (M) return { l: M, bild: 'blick', stick: false, film: true }; // Karussell und Mitsingen auf dem Weihnachtsmarkt bringen ihre Knöpfe selbst mit
     const k = document.documentElement.classList; if (!k.contains('ma-an')) { // Filmszenen und Gespräche der Kapitel: kein Stick im Bild, nur Weiter und, wo es geht, Überspringen. Missionen regeln das selbst (mission-anzeige.css)
       const film = this.ctx.ui?.imFilm?.(), szene = this.ctx.story?.szene; if (szene && document.querySelector('.st-kick')) return { l: [['jump', 'Treten']], bild: 'blick', stick: false, film: true };
       if (film || szene && p?.locked) return { l: [['jump', 'Weiter'], ...film && (!k.contains('st-kino') || k.contains('st-esc')) ? [['cancel', 'Über-springen', 'links']] : []], bild: 'blick', stick: false, film: true };
     }
     const S = this.ctx.schwalbe, ruf = art === 'foot' && S?.besitzt && !(S.mine && !S.mine.removed && Math.hypot(S.mine.pos.x - p.pos.x, S.mine.pos.z - p.pos.z) < 9); // zu Fuß immer dabei: der Pfiff nach der Schwalbe
-    return { l: v?.type === 'ballon' ? [['hoch', 'Brenner'], ['runter', 'Ventil'], ['use', 'Raus']] : ruf ? [...LAGE.foot, ['schwalbe', 'Pfeifen']] : LAGE[art], bild: 'blick', stick: v ? art === 'heli' ? 'voll' : 'lenk' : 'fuss' };
+    const wi = this.ctx.edition?.winter, fuss = wi && !p?.props?.target?.(p.pos.x, p.pos.y, p.pos.z, -Math.sin(p.heading), -Math.cos(p.heading), 1.6) ? [LAGE.foot[0], ['fire', 'Werfen']] : LAGE.foot, zwei = wi && (art === 'moto' || art === 'bike') ? [...LAGE[art].filter(([a]) => a !== 'yawL'), ['fire', 'Werfen']] : LAGE[art]; // im Winter: Schneebälle
+    return { l: v?.type === 'ballon' ? [['hoch', 'Brenner'], ['runter', 'Ventil'], ['use', 'Raus']] : ruf ? [...fuss, ['schwalbe', 'Pfeifen']] : art === 'foot' ? fuss : zwei, bild: 'blick', stick: v ? art === 'heli' ? 'voll' : 'lenk' : 'fuss' };
   },
   _wahlSpiel(spec, art) {
     const D = SPIELE[spec.id], k = knoepfe(spec); let l = k?.map((x) => [...x]), bild = D?.bild ?? 'blick', stick = D?.stick ?? 'voll';

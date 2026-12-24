@@ -1,6 +1,7 @@
 // Baukasten für Piesteritz, Stickstoffwerk und Hafen: sammelt Geometrie nach Stoff (ein Zeichenaufruf je Stoff), backt das Nachtlicht der
 // Strahler in die Ecken, dazu Lichterketten (eine Instanzgruppe), Dampf und Laufstege mit Geländern.
 import * as THREE from 'three';
+import { amStueck } from './lib-stueck.js';
 import { mat } from '../gfx/materials.js';
 import { GLSL_WELT, W, U } from '../gfx/welt.js';
 
@@ -86,6 +87,9 @@ export function stoff(n) {
   else throw new Error('Stoff ' + n);
   m.name = 'bau-' + n; stoffe.set(n, m); return m;
 }
+
+/** größter Abstand (Quadrat) der Ecken von..bis zur Mitte */
+function weite(F, m, von, bis) { const { P } = F; let r = F.r2; for (let i = von * 3; i < bis * 3; i += 3) { const x = P[i] - m.x, y = P[i + 1] - m.y, z = P[i + 2] - m.z, q = x * x + y * y + z * z; if (q > r) r = q; } F.r2 = r; }
 
 /** Sammler. Koordinaten immer in Weltmetern, intern relativ zu (ox, oz). lod 1 = Fern-Fassung (alles in einem Stoff, Kleinkram fehlt). */
 export class Bau {
@@ -183,20 +187,30 @@ export class Bau {
   /** Geländerkörper von a nach b (y = Bodenhöhe) */
   kRail(a, b, h = 1.02) { const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz); if (l < .1) return; const n = Math.abs(b[1] - a[1]) > .7 ? 2 : 1; for (let i = 0; i < n; i++) { const t = (i + .5) / n, y = a[1] + (b[1] - a[1]) * i / n, Y = a[1] + (b[1] - a[1]) * (i + 1) / n; this.k({ type: 'box', x: a[0] + dx * t, z: a[2] + dz * t, w: l / n, d: .06, rot: -Math.atan2(dz, dx), y0: Math.min(y, Y) - .05, y1: Math.max(y, Y) + h, kind: 'rail' }); } }
 
+  /** Ecken von..bis in die fertigen Felder schreiben, dabei Hülle messen und Nachtlicht einbacken */
+  _fuelle({ P, N, K, e, box }, g, key, grid, zell, von, bis) {
+    const { min, max } = box, { ox, oz } = this;
+    for (let i = von * 3; i < bis * 3; i++) { P[i] = g.p[i]; const v = g.n[i]; N[i] = Math.round((v < -1 ? -1 : v > 1 ? 1 : v) * 127); if (K) K[i] = Math.round(Math.min(1, g.c[i]) * 255); }
+    for (let i = von * 3; i < bis * 3; i += 3) { const x = P[i], y = P[i + 1], z = P[i + 2]; if (x < min.x) min.x = x; if (x > max.x) max.x = x; if (y < min.y) min.y = y; if (y > max.y) max.y = y; if (z < min.z) min.z = z; if (z > max.z) max.z = z; }
+    if (K) for (let i = von; i < bis; i++) {
+      const x = g.p[i * 3], y = g.p[i * 3 + 1], z = g.p[i * 3 + 2], nx = g.n[i * 3], ny = g.n[i * 3 + 1], nz = g.n[i * 3 + 2]; let r = key === 'fenster' ? 0 : g.e[i], q = r, b = r; const nah = grid.get(Math.floor(x / zell) * 4096 + Math.floor(z / zell));
+      if (nah) for (const L of nah) { const dx = L[0] - ox - x, dy = L[1] - y, dz = L[2] - oz - z, d = Math.hypot(dx, dy, dz); if (d > L[4]) continue; const w = Math.max(0, (dx * nx + dy * ny + dz * nz) / (d + .3)) * .75 + .25, f = 1 - d / L[4], k = L[3] * w * f * f; r += L[5] * k; q += L[6] * k; b += L[7] * k; }
+      e[i * 4] = Math.min(255, Math.sqrt(r) * 180); e[i * 4 + 1] = Math.min(255, Math.sqrt(q) * 180); e[i * 4 + 2] = Math.min(255, Math.sqrt(b) * 180); if (key === 'fenster') e[i * 4 + 3] = Math.min(255, g.e[i] * 255);
+    }
+  }
   /** Netze anlegen, Nachtlicht einbacken, Körper anmelden. -> THREE.Group */
-  fertig(name, o = {}) {
+  fertig(name, o) { return amStueck(this.fertigS(name, o)); }
+  *fertigS(name, o = {}) {
     const G = new THREE.Group(); G.name = name; const zell = 32, grid = new Map(); G.position.set(this.ox, 0, this.oz);
     for (const L of o.lampen ?? this.lampen) { const r = L[4], X = L[0] - this.ox, Z = L[2] - this.oz; for (let i = Math.floor((X - r) / zell); i <= Math.floor((X + r) / zell); i++) for (let j = Math.floor((Z - r) / zell); j <= Math.floor((Z + r) / zell); j++) { const k = i * 4096 + j; let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(L); } }
     this.dreiecke = 0;
     for (const [key, g] of this.gr) {
       if (!g.i.length) continue; const n = g.p.length / 3, geo = new THREE.BufferGeometry(), e = new Uint8Array(n * 4);
-      if (key !== 'glas') for (let i = 0; i < n; i++) {
-        const x = g.p[i * 3], y = g.p[i * 3 + 1], z = g.p[i * 3 + 2], nx = g.n[i * 3], ny = g.n[i * 3 + 1], nz = g.n[i * 3 + 2]; let r = key === 'fenster' ? 0 : g.e[i], q = r, b = r;
-        for (const L of grid.get(Math.floor(x / zell) * 4096 + Math.floor(z / zell)) ?? []) { const dx = L[0] - this.ox - x, dy = L[1] - y, dz = L[2] - this.oz - z, d = Math.hypot(dx, dy, dz); if (d > L[4]) continue; const w = Math.max(0, (dx * nx + dy * ny + dz * nz) / (d + .3)) * .75 + .25, f = 1 - d / L[4], k = L[3] * w * f * f; r += L[5] * k; q += L[6] * k; b += L[7] * k; }
-        e[i * 4] = Math.min(255, Math.sqrt(r) * 180); e[i * 4 + 1] = Math.min(255, Math.sqrt(q) * 180); e[i * 4 + 2] = Math.min(255, Math.sqrt(b) * 180); if (key === 'fenster') e[i * 4 + 3] = Math.min(255, g.e[i] * 255);
-      }
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(g.p, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(g.n, (v) => Math.round(Math.max(-1, Math.min(1, v)) * 127)), 3, true)); if (key !== 'glas') { geo.setAttribute('color', new THREE.BufferAttribute(Uint8Array.from(g.c, (v) => Math.round(Math.min(1, v) * 255)), 3, true)); geo.setAttribute('glut', new THREE.BufferAttribute(e, 4, true)); } if (g.uv) geo.setAttribute('uv', new THREE.Float32BufferAttribute(g.u, 2));
-      geo.setIndex(n > 65535 ? new THREE.Uint32BufferAttribute(g.i, 1) : new THREE.Uint16BufferAttribute(g.i, 1)); geo.computeBoundingSphere();
+      const F = { P: new Float32Array(n * 3), N: new Int8Array(n * 3), K: key === 'glas' ? null : new Uint8Array(n * 3), e, box: new THREE.Box3(), r2: 0 }; yield;
+      for (let i = 0; i < n; i += 500) { this._fuelle(F, g, key, grid, zell, i, Math.min(n, i + 500)); yield; }
+      geo.setAttribute('position', new THREE.BufferAttribute(F.P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(F.N, 3, true)); if (F.K) { geo.setAttribute('color', new THREE.BufferAttribute(F.K, 3, true)); geo.setAttribute('glut', new THREE.BufferAttribute(e, 4, true)); } if (g.uv) geo.setAttribute('uv', new THREE.Float32BufferAttribute(g.u, 2)); yield;
+      geo.setIndex(n > 65535 ? new THREE.Uint32BufferAttribute(g.i, 1) : new THREE.Uint16BufferAttribute(g.i, 1)); const mitte = F.box.getCenter(new THREE.Vector3()); yield;
+      for (let i = 0; i < n; i += 20000) { weite(F, mitte, i, Math.min(n, i + 20000)); yield; } geo.boundingBox = F.box; geo.boundingSphere = new THREE.Sphere(mitte, Math.sqrt(F.r2));
       const m = new THREE.Mesh(geo, stoff(key)); m.name = name + ':' + key; m.castShadow = key !== 'gitter' && key !== 'glas' && !this.lod; m.receiveShadow = true; if (key === 'gitter') { m.renderOrder = 2; m.userData.noShadow = true; } if (key === 'glas') m.castShadow = false;
       m.onBeforeRender = holeNacht; m.matrixAutoUpdate = false; G.add(m); this.dreiecke += g.i.length / 3;
     }
@@ -278,10 +292,10 @@ export function schild(x, y, z, b, h, rot, zeichnen, { px = 512, leucht = .8, ta
 }
 export function schrift(g, text, x, y, gr, farbe = '#fff', o = {}) { g.fillStyle = farbe; g.font = `${o.fett ?? 'bold'} ${gr}px ${o.art ?? '"Helvetica Neue", Arial, sans-serif'}`; g.textAlign = o.aus ?? 'center'; g.textBaseline = 'middle'; g.fillText(text, x, y, o.max); }
 
-/** Viele Schilder in einem Netz. L: [x, y, z, b, h, rot, malen(g, w, h), px = 256] wie bei schild() */
-export function schilder(L, ox, oz, { breite = 1024, leucht = .8, tag = 0, name = 'schilder' } = {}) {
+/** Viele Schilder in einem Netz, in Stücken (yield* schilderS(…)). L: [x, y, z, b, h, rot, malen(g, w, h), px = 256] wie bei schild() */
+export function* schilderS(L, ox, oz, { breite = 1024, leucht = .8, tag = 0, name = 'schilder' } = {}) {
   if (!L.length) return null; const Q = L.map((s, i) => ({ s, i, w: s[7] ?? 256, h: Math.max(16, Math.round((s[7] ?? 256) * s[4] / s[3])) })).sort((a, b) => b.h - a.h); let x = 0, y = 0, zh = 0; for (const q of Q) { if (x + q.w > breite) { x = 0; y += zh + 2; zh = 0; } q.x = x; q.y = y; x += q.w + 2; zh = Math.max(zh, q.h); } const H = 2 ** Math.ceil(Math.log2(y + zh)), k = document.createElement('canvas'); k.width = breite; k.height = H; const g = k.getContext('2d'), p = [], n = [], u = [], I = [];
-  for (const q of Q) { const [X, Y, Z, b, h, rot, malen] = q.s; g.save(); g.beginPath(); g.rect(q.x, q.y, q.w, q.h); g.clip(); g.translate(q.x, q.y); malen(g, q.w, q.h); g.restore(); const rx = -Math.cos(rot) * b / 2, rz = Math.sin(rot) * b / 2, m = p.length / 3, u0 = (q.x + .5) / breite, u1 = (q.x + q.w - .5) / breite, v0 = 1 - (q.y + q.h - .5) / H, v1 = 1 - (q.y + .5) / H; for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { p.push(X - ox + rx * s, Y + t * h / 2, Z - oz + rz * s); n.push(-Math.sin(rot), 0, -Math.cos(rot)); u.push(s < 0 ? u0 : u1, t < 0 ? v0 : v1); } I.push(m, m + 1, m + 2, m, m + 2, m + 3); }
+  for (const q of Q) { const [X, Y, Z, b, h, rot, malen] = q.s; g.save(); g.beginPath(); g.rect(q.x, q.y, q.w, q.h); g.clip(); g.translate(q.x, q.y); malen(g, q.w, q.h); g.restore(); const rx = -Math.cos(rot) * b / 2, rz = Math.sin(rot) * b / 2, m = p.length / 3, u0 = (q.x + .5) / breite, u1 = (q.x + q.w - .5) / breite, v0 = 1 - (q.y + q.h - .5) / H, v1 = 1 - (q.y + .5) / H; for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { p.push(X - ox + rx * s, Y + t * h / 2, Z - oz + rz * s); n.push(-Math.sin(rot), 0, -Math.cos(rot)); u.push(s < 0 ? u0 : u1, t < 0 ? v0 : v1); } I.push(m, m + 1, m + 2, m, m + 2, m + 3); yield; }
   const t = new THREE.CanvasTexture(k); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); G.setIndex(I);
   const M = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: '#ffffff', emissiveIntensity: tag, roughness: .7 }), m = new THREE.Mesh(G, M); m.name = name; m.userData.noShadow = true; m.onBeforeRender = () => { M.emissiveIntensity = tag + leucht * (ctx0?.sky?.night ?? 0); }; return m;
 }
@@ -303,10 +317,11 @@ export function fassade(B, a, b, y0, y1, O = [], o = {}) {
   return P;
 }
 
-/** Alltagsgebäude ausblenden, wo dieses Modell sie ersetzt. test(b) entscheidet. ohneKoerper: auch Kollision entfernen */
+/** Alltagsgebäude suchen, die dieses Modell ersetzt. test(b) entscheidet. Ausgeblendet werden sie erst mit blendeAus(), wenn das Modell steht, sonst klafft so lange eine Lücke. ohneKoerper: auch Kollision entfernen */
 export async function verstecke(ctx, x0, z0, x1, z1, test, ohneKoerper = () => false) {
   const { world } = ctx, out = [], P = []; for (let i = Math.floor((x0 + 5120) / 512); i <= Math.floor((x1 + 5120) / 512); i++) for (let j = Math.floor((z0 + 4096) / 512); j <= Math.floor((z1 + 4096) / 512); j++) P.push(world.tileBuildings(i, j));
   for (const l of await Promise.all(P)) for (const b of l) { let cx = 0, cz = 0; const n = b.pts.length / 2; for (let i = 0; i < b.pts.length; i += 2) { cx += b.pts[i] / n; cz += b.pts[i + 1] / n; } if (cx < x0 || cx > x1 || cz < z0 || cz > z1 || !test(b, cx, cz)) continue; if (ohneKoerper(b, cx, cz) && b.collider) { world.removeCollider(b.collider); b.collider = null; } b.mitte = [cx, cz]; out.push(b); }
-  for (const b of out) ctx.buildings?.setHidden?.(b.i, true); return out;
+  return out;
 }
+export const blendeAus = (ctx, liste) => { for (const b of liste) ctx.buildings?.setHidden?.(b.i, true); };
 export { THREE, TAU };

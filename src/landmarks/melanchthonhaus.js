@@ -24,7 +24,7 @@ function giebel(b, F) {
 
 export default {
   id: 'melanchthonhaus', x: 510.6, z: 187, radius: 16, spots: { front: { x: 512.6, z: 168, heading: Math.PI, y: 8.07 }, tor: { x: 508.7, z: 174.2, heading: 2.9, y: 8.07 }, garten: { x: 501.5, z: 201, heading: -.535, y: 8.14 } },
-  build(ctx) {
+  *build(ctx) {
     ctx.innen?.daecher([[507.2, 179.66, 9.2, 2.9, 1.292, 7.4, 11.1]]); // Durchgang
     const b = new Bau(ctx, 'melanchthonhaus'), N = fl(NO, NW), W = fl(NW, SW), S = fl(SW, SO), O = fl(SO, NO); b.flut = .5;
     const fe = (u, y, w = 1.12, h = 1.75, o = {}) => ({ u, y, w, h, g: .2, p: .035, t: .3, gf: STEIN, sf: SPROSSE, sp: 2, re: 2, kreuz: .5, glas: '#2f4038', licht: .45, ...o });
@@ -36,16 +36,16 @@ export default {
       for (let i = 1; i < I.length; i++) { const j = (i + 1) % I.length; b.flaeche('stein', [N.p(...A[i], .1), N.p(...A[j], .1), N.p(...M[j], .1), N.p(...M[i], .1)], f); b.flaeche('stein', [N.p(...M[i], .1), N.p(...M[j], .1), N.p(...I[j], .015), N.p(...I[i], .015)], '#eee3cb'); } b.mantel('stein', N, A, 0, .1, f, { offen: true });
       for (const s of [-1, 1]) { const q = N.p(6.62 + s * .72, G + .3, .12); b.dreh('stein', q[0], q[1], q[2], [[.02, 0], [.12, .15], [.2, .38], [.26, .48], [.27, .55], [0, .55]], 9, '#e2d6bd'); const t = N.p(6.62 + s * .7, G + 1.95, .08); b.dreh('stein', t[0], t[1], t[2], [[.05, -.1], [.2, 0], [.22, .1], [.1, .3], [.02, .42]], 8, '#e2d6bd'); }
       b.fein(() => { for (const s of [-1, 1]) for (const R of [.62, .72]) { const p = reihe(0, 1, 9).map((k) => { const a = .1 + k * .19, c = 6.62 - s * .18; return N.p(c + s * Math.cos(a) * (R + .12), G + 2.1 + Math.sin(a) * R, .11); }); for (let k = 0; k < 8; k++) b.stab('stein', p[k], p[k + 1], .025, '#f0e6d0', 4); } for (const y of [.55, 1.15, 1.75]) b.kasten('metall', N, 6.15, 6.95, G + .3 + y, G + .37 + y, -.58, -.54, '#2e2b28', 'hou'); });
-    }
-    b.fein(() => { b.kasten('metall', N, 3.75, 5.0, G + 7.42, G + 8.35, 0, .06, '#2f2b26'); }); b.text(N, 4.375, G + 7.5, .07, 1.14, .76, ['Hier wohnte, lehrte', 'und starb Philipp', 'Melanchthon'], { fg: '#d8b45c', bg: '#26231f' });
-    giebel(b, N); giebel(b, S);
+    } yield;
+    b.fein(() => { b.kasten('metall', N, 3.75, 5.0, G + 7.42, G + 8.35, 0, .06, '#2f2b26'); }); b.text(N, 4.375, G + 7.5, .07, 1.14, .76, ['Hier wohnte, lehrte', 'und starb Philipp', 'Melanchthon'], { fg: '#d8b45c', bg: '#26231f' }); yield;
+    giebel(b, N); yield; giebel(b, S); yield;
     // Garten- und Seitenwände
     b.wand(S, [0, S.l, G - 2.5, T], [...[1.9, 4.3, 6.7].flatMap((u) => [fe(u, G + 5.25, 1.1, 1.7), fe(u, G + 8.8, 1.1, 1.6)]), fe(1.7, G + 1.5, 1.1, 1.5), fe(6.7, G + 1.5, 1.1, 1.5), { u: 4.2, y: G, w: 1.15, h: 2.3, tuer: 'holz', tf: '#6e5a48', g: .18, t: .3, gf: STEIN }], PUTZ, 'rau');
     b.wand(W, [0, W.l, G - 2.5, T], [fe(9.8, G + 1.5, .95, 1.3), fe(13.5, G + 1.5, .95, 1.3), fe(17.5, G + 1.5, .95, 1.3), ...[9.6, 13.4, 17.6].flatMap((u) => [fe(u, G + 5.3, .95, 1.5), fe(u, G + 8.9, .95, 1.4)])], '#d8c9b2', 'rau');
     b.wand(O, [0, O.l, G - 2.5, T], [fe(3.2, G + 5.3, .95, 1.5), fe(7, G + 5.3, .95, 1.5), fe(3.2, G + 8.9, .95, 1.4), fe(7, G + 8.9, .95, 1.4), fe(15, G + 9.2, .9, 1.3), fe(4.5, G + 1.6, .95, 1.3)], '#d8c9b2', 'rau');
     // Dach zwischen den Giebeln
     const tr = .02, a = mix(NO, SO, tr), c = mix(NW, SW, tr), d = mix(SW, NW, tr), e = mix(SO, NO, tr), m1 = mix(a, c, .5), m2 = mix(d, e, .5), P = (q, y) => [q[0], y, q[1]], dO = b.dach([P(e, T + .05), P(a, T + .05), P(m1, FI), P(m2, FI)], { f: DACH, ov: .32, fang: true }), dW = b.dach([P(c, T + .05), P(d, T + .05), P(m2, FI), P(m1, FI)], { f: DACH, ov: .32 }); b.first(P(m1, FI), P(m2, FI));
-    b.schornstein(...mix(m1, m2, .55), 23.6, 26.2, .8, .6, -.28); b.massiv([...NO, ...NW, ...SW, ...SO], G - 3, FI, (x, z) => Math.min(dO(x, z), dW(x, z)));
+    b.schornstein(...mix(m1, m2, .55), 23.6, 26.2, .8, .6, -.28); b.massiv([...NO, ...NW, ...SW, ...SO], G - 3, FI, (x, z) => Math.min(dO(x, z), dW(x, z))); yield;
     b.fein(() => { for (const [F, u] of [[N, .1], [N, N.l - .12]]) { const p = F.p(u, G + .2, .1), q = F.p(u, T - .1, .1); b.stab('metall', p, q, .055, '#4c4038', 6); } });
 
     // Torbau: weiß, Korbbogentor offen
@@ -61,11 +61,11 @@ export default {
     const y = (x, z) => ctx.world.height(x, z);
     b.boden('platten', [504.2, 183.2, 507.2, 184.0, 503.4, 196.9, 500.6, 196.0], '#b5a995'); b.boden('platten', [500.6, 196.0, 512.2, 199.6, 511.0, 204, 499.3, 200.4], '#b5a995');
     const kf = ['#6f8f4a', '#87a05b', '#5d7d45', '#9aa36a', '#7f8d5e'], S1 = (u, v) => { const p = S.p(u, 0, v); return [p[0], p[2]]; };
-    b.fein(() => { for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const [x, z] = S1(-1.5 + i * 3.1, 7.2 + j * 3.2), r = Math.atan2(-S.dz, S.dx); b.box('holz', x, y(x, z) - .4, z, 2.4, .62, 2.2, '#6e5238', r); b.box('erde', x, y(x, z) + .2, z, 2.2, .05, 2, '#5b4532', r); for (let k = 0; k < 6; k++) { const q = S1(-1.5 + i * 3.1 - .7 + (k % 3) * .7, 7.2 + j * 3.2 - .5 + (k > 2) * 1); b.busch(q[0], y(...q) + .2, q[1], .3, .35 + (i * 7 + k) % 3 * .12, kf[(i + j + k) % 5], i * 31 + j * 7 + k, 6); } } });
+    b.fein(() => { for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const [x, z] = S1(-1.5 + i * 3.1, 7.2 + j * 3.2), r = Math.atan2(-S.dz, S.dx); b.box('holz', x, y(x, z) - .4, z, 2.4, .62, 2.2, '#6e5238', r); b.box('erde', x, y(x, z) + .2, z, 2.2, .05, 2, '#5b4532', r); for (let k = 0; k < 6; k++) { const q = S1(-1.5 + i * 3.1 - .7 + (k % 3) * .7, 7.2 + j * 3.2 - .5 + (k > 2) * 1); b.busch(q[0], y(...q) + .2, q[1], .3, .35 + (i * 7 + k) % 3 * .12, kf[(i + j + k) % 5], i * 31 + j * 7 + k, 6); } } }); yield;
     for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const [x, z] = S1(-1.5 + i * 3.1, 7.2 + j * 3.2); b.fest({ type: 'box', x, z, w: 2.4, d: 2.2, rot: Math.atan2(-S.dz, S.dx), y0: 0, y1: y(x, z) + .3, walkable: true, kind: 'garden' }); }
     { const [x, z] = S1(8.4, 4), h = y(x, z), r = Math.atan2(-S.dz, S.dx); b.dreh('stein', x, h - .3, z, [[.34, 0], [.3, .35], [.22, .5], [.28, .95]], 10, '#a79c88'); b.box('stein', x, h + .66, z, 2.1, .14, 1.05, '#b8ad98', r, ''); b.fest({ type: 'box', x, z, w: 2.1, d: 1.05, rot: r, y0: h - 1, y1: h + .8, walkable: true }); for (const s of [-1, 1]) { const q = S1(8.4, 4 + s * 1.15); b.box('stein', q[0], y(...q) - .3, q[1], 1.8, .72, .36, '#a79c88', r); b.fest({ type: 'box', x: q[0], z: q[1], w: 1.8, d: .36, rot: r, y0: 0, y1: y(...q) + .42, walkable: true }); } }
-    b.efeu(W, 16.6, W.l - .1, G - .3, G + 9, '#46632f', .5, 5);
+    b.efeu(W, 16.6, W.l - .1, G - .3, G + 9, '#46632f', .5, 5); yield;
     b.fluter(N, .1, N.l - .1, G + .2, 26, .3, '#ffc98a', .17);
-    return b.fertig(this.x, this.z);
+    return yield* b.fertigS(this.x, this.z);
   },
 };

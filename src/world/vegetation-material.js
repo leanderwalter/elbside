@@ -6,12 +6,14 @@ import { LAYER } from './vegetation-textures.js';
 export const U = {
   uLeaf: { value: null }, uTime: { value: 0 }, uWind: { value: new THREE.Vector4(1, 0, .6, 0) }, uEye: { value: new THREE.Vector3() },
   uLod: { value: new THREE.Vector4(68, 82, 250, 290) },
+  uAuge0: { value: new THREE.Vector4(0, 0, 0, 250) }, uAuge1: { value: new THREE.Vector4(0, 0, 0, 250) }, uAugeM: { value: 0 }, // zwei Augenpunkte (w = Wechselentfernung zum Fernbild), zwischen denen über die Zeit geblendet wird, siehe vegetation.js fernwechsel()
   uShake: { value: [new THREE.Vector4(0, 0, -99, 0), new THREE.Vector4(0, 0, -99, 0), new THREE.Vector4(0, 0, -99, 0)] },
   uWinter: { value: 0 }, // 1: kahle Zweige lassen kein Licht durch und werden nicht grün getönt
   uImpC: { value: null }, uImpN: { value: null }, uImpG: { value: new THREE.Vector4(16, 17, 96, 0) },
 };
 const HEAD = /* glsl */`
-uniform float uTime; uniform vec4 uWind; uniform vec4 uLod; uniform vec3 uEye; uniform vec4 uShake[3];
+uniform float uTime; uniform vec4 uWind; uniform vec4 uLod; uniform vec3 uEye; uniform vec4 uShake[3]; uniform vec4 uAuge0; uniform vec4 uAuge1; uniform float uAugeM;
+float vegFern(vec3 p, float z){ float j = (z - .5) * 10.; return mix(step(uAuge0.w, distance(uAuge0.xyz, p) + j), step(uAuge1.w, distance(uAuge1.xyz, p) + j), uAugeM); } // 0 = Baum aus Karten, 1 = Fernbild; im Stand immer genau eins von beiden
 `;
 const DITHER = /* glsl */`float vegIgn(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
 `;
@@ -71,7 +73,7 @@ vVeg = vec4(1., 1., aDat.w, step(${(LAYER.linden - .5).toFixed(1)}, vLay));
   vVeg.x = iFade; // zeitlich überblendet, siehe lists()
 #endif
 #ifdef VEG_MID
-  vVeg.x = iFade; vVeg.y = 1. - smoothstep(uLod.z, uLod.w, vDist + (iPar.w - .5) * 10.);
+  vVeg.x = iFade; vVeg.y = 1. - vegFern(iPos.xyz, iPar.w);
 #endif
 #ifdef SMALL
   vTint = vec2((iPar.z - vLy) * 2.6, fract(iPar.w * 7.13));
@@ -159,7 +161,7 @@ const IMP_POS = /* glsl */`
   #ifdef VEG_DEPTH
     float vIn = 1.; vec3 vTo = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
   #else
-    float vIn = smoothstep(uLod.z, uLod.w, vDist + (iPar.w - .5) * 10.); vec3 vTo = cameraPosition - vCt;
+    float vIn = vegFern(iPos.xyz, iPar.w); vec3 vTo = cameraPosition - vCt;
   #endif
   vTo.y = max(vTo.y, 0.); vTo = normalize(vTo + vec3(1e-4, 0., 0.)); vec3 vR = normalize(vec3(vTo.z, 0., -vTo.x)), vU = cross(vTo, vR); float vEl = asin(clamp(vTo.y, 0., 1.)), vSe = sin(vEl), vCe = cos(vEl);
   // Ansichten bei 0, 20, 46, 77 Grad

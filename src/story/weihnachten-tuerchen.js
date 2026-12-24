@@ -8,7 +8,7 @@ const { sin, cos, hypot, atan2, min, max, random, PI } = Math, HOCH = 1.36, B = 
 /** [Nr., x, z, nx, nz (von der Wand weg), Wegweiser, Titel, Text, {geld, tun}] */
 const T = [
   [1, 24.81, 38.41, .2526, -.9676, 'Am Markt, Südseite. Beim Brauhaus, gleich neben der Tür.', 'Ein Taler aus Schokolade', 'Außen Gold, innen fünf Euro. Käthe verpackt gern praktisch.', { geld: 5 }],
-  [2, -62.99, 4.45, -.102, .995, 'Westseite vom Markt, gleich wo die Schlossstraße losgeht.', 'Eine gebrannte Mandel', 'Eine. Der Rest der Tüte ist auf dem Weg hierher verschwunden.', { tun: 'knusper' }],
+  [2, -63.33, 4.42, -.102, .995, 'Westseite vom Markt, gleich wo die Schlossstraße losgeht.', 'Eine gebrannte Mandel', 'Eine. Der Rest der Tüte ist auf dem Weg hierher verschwunden.', { tun: 'knusper' }],
   [3, -9.43, -66.46, .125, .992, 'Das Rathaus hat auch eine Rückseite. Gegenüber.', 'Amtliche Mitteilung', 'Es wird hiermit frohe Weihnachten gewünscht. Formlos, in dreifacher Ausfertigung.', { tun: 'stempel' }],
   [4, 32.67, -15.96, -.995, .105, 'Ostseite vom Markt, Richtung Kirchtürme.', 'Eine Schneeflocke', 'Keine ist wie die andere. Nachgezählt hat das keiner.', { tun: 'schnee' }],
   [5, 45.95, -23.04, .999, .047, 'Am Kirchplatz, den Türmen genau gegenüber.', 'Acht Töne', 'Die erste Zeile von einem Lied. Wie es weitergeht, steckt hinter der 24.', { tun: 'zeile' }],
@@ -20,7 +20,7 @@ const T = [
   [11, -245.0, -8.41, .13, .992, 'Schlossstraße, Nordseite, fast schon am Schloss.', 'Ein Nagel', 'Für Thesen zu kurz. Für einen Strohstern genau richtig.', { tun: 'hammer' }],
   [12, -276.12, -5.99, -.036, .999, 'Schlossstraße, Nordseite, kurz bevor der Schlossplatz aufgeht.', 'Ein sehr kleiner Adventskranz', 'Den ersten hängte Johann Hinrich Wichern 1839 in Hamburg auf: ein Wagenrad mit einer Kerze für jeden Tag. Hier sind es nur vier. Brandschutz.', { tun: 'licht' }],
   [13, -303.01, -19.25, .038, -.999, 'Am flachen Haus beim Schlossplatz. Außen herum.', 'Nichts', 'Martin war schneller. Er hat eine Feder dagelassen, das ist bei ihm fast ein Dankeschön.', { tun: 'feder' }],
-  [14, -281.62, -31.59, .082, .997, 'Coswiger Straße, wo sie anfängt.', 'Eine Kerze', 'Für jemanden, an den du gerade denkst.', { tun: 'licht' }],
+  [14, -281.75, -31.58, .082, .997, 'Coswiger Straße, wo sie anfängt.', 'Eine Kerze', 'Für jemanden, an den du gerade denkst.', { tun: 'licht' }],
   [15, -199.25, -39.75, .092, .996, 'Coswiger Straße, Nordseite, mit Blick auf den Stadtbach.', 'Ein halber Keks', 'Philine hat die andere Hälfte. Sie nennt das Quellenkritik.', { tun: 'knusper' }],
   [16, -74.71, -105.17, .993, -.122, 'Juristenstraße. Bitte das Kleingedruckte lesen.', 'Wunschzettel mit Fußnoten', 'In der Juristenstraße geht das nicht anders. Fußnote drei: acht Euro.', { geld: 8 }],
   [17, 67.87, -128.79, .997, -.078, 'Bürgermeisterstraße, vom Markt weg nach Norden.', 'Ein alter Wunschzettel', '„Liebes Christkind, ich wünsche mir ein Pony. Eine Schwalbe geht auch.“', { tun: 'moped' }],
@@ -29,7 +29,7 @@ const T = [
   [20, 584.14, 183.78, -.265, .964, 'Collegienstraße, fast beim Lutherhaus.', 'Das Christkind', 'Dass es die Geschenke bringt und nicht mehr der Nikolaus, soll auf Luther zurückgehen. Der Nikolaus nahm es sportlich und kommt seitdem früher.', { tun: 'sterne' }],
   [21, 1078.54, -115.13, .575, -.818, 'Auf dem Weg zum Bahnhof, ein Stück abseits.', 'Eine Fahrkarte', 'Einmal nach Hause. Gilt immer, Zuschlag entfällt.', { tun: 'zug' }],
   [22, -64.7, 70.09, -.965, -.263, 'Elbstraße, gleich hinter dem Markt bergab.', 'Ein Löffel Elbe', 'Gefroren. Rike sagt, nur so kriegt man sie mit nach Hause.', { tun: 'schnee' }],
-  [23, 944.18, -1000.46, .995, -.095, 'Ganz im Norden, in der Nähe der bunten Schule mit den Zwiebeltürmen.', 'Ein krummes Fensterchen', 'Von der Hundertwasserschule um die Ecke. Gerade Linien haben heute frei.', { tun: 'konfetti' }],
+  [23, 944.22, -1000.04, .995, -.095, 'Ganz im Norden, in der Nähe der bunten Schule mit den Zwiebeltürmen.', 'Ein krummes Fensterchen', 'Von der Hundertwasserschule um die Ecke. Gerade Linien haben heute frei.', { tun: 'konfetti' }],
   [24, 127.71, -3.99, -1, -.022, 'Am Kirchplatz, mit Blick auf die Stadtkirche.', 'Vom Himmel hoch, da komm ich her', 'Das Lied hat Martin Luther um 1535 geschrieben, für seine Kinder, zur Bescherung. Bleib kurz stehen und hör zu.', { tun: 'lied' }],
 ];
 const LACK = ['#a8322a', '#2f6b48', '#2c4f86', '#b8862c'];

@@ -4,9 +4,10 @@
 // bild:  was ein Finger auf dem Bild tut: 'maus' = Maus mit gedrückter Taste, 'zeig' = nur zeigen, 'blick' = umsehen (Voreinstellung)
 // zahl:  das Spiel fragt einzelne Richtungen ab (pressed('left')): der Stick meldet sie zusätzlich als Tasten
 // gas:   am Gamepad sind W und S hier RT und LT. klick: „Maus" in der Anleitung meint die Taste, nicht das Zeigen
+// satz: [Stelle im Satz, { pad, finger }]: was für diese Geräte anders heißen muss
 // tast, pad, finger: Text der Anleitung -> Ersatz für dieses Gerät, null = Zeile weglassen
 export const SPIELE = {
-  angeln: { k: [['jump', 'Wurf, Kurbel'], ['back', 'Schnur geben'], ['camera', 'Fang-buch'], ['talk', 'Köder']], stick: 'voll', zahl: 1, bild: 'zeig' },
+  angeln: { k: [['jump', 'Wurf, Kurbel'], ['back', 'Schnur geben'], ['camera', 'Fang-buch'], ['talk', 'Köder']], stick: 'voll', zahl: 1, bild: 'zeig', satz: [['Am Fisch gibt S Schnur', { pad: 'Am Fisch gibt Stick ↓ Schnur', finger: 'Am Fisch lockert „Schnur geben“ den Zug' }]] },
   apfelernte: { k: [['jump', 'Rütteln'], ['talk', 'Korb werfen']], stick: 'voll', klick: 1 },
   armbrust: { stick: 'voll', bild: 'maus', pad: { Maus: 'Stick' }, finger: { Maus: 'Finger ziehen' } },
   ausfahrt: { k: [['gas', 'Gas'], ['rueck', 'Bremse'], ['jump', 'Heck rum'], ['sprint', 'Klein machen'], ['horn', 'Hupe']], stick: 'lenk', gas: 1, pad: { 'W A S D': 'Stick, RT, LT' }, finger: { 'W A S D': 'Stick, Gas, Bremse' } },

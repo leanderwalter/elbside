@@ -21,6 +21,8 @@ export const PLAETZE = [
 ];
 /** Leute je 100 m bei vollem Betrieb */
 const DICHTE = { 0: .5, 1: .6, 2: .8, 3: .55, 4: .7, 5: 4, 6: .16, 7: .05, 8: .35, 9: .4, 10: .3 };
+/** Vielfaches außerhalb der Altstadt: Wohnstraßen und ihre Wege, damit auch dort immer jemand unterwegs ist */
+const WOHNEN = { 2: 2.6, 3: 3.2, 6: 2.6, 8: 2, 9: 2.4 };
 export const altstadt = (x, z) => x > -430 && x < 720 && z > -300 && z < 270 && z < 150 + x * .2;
 export const wallring = (x, z) => !altstadt(x, z) && x > -560 && x < 860 && z > -470 && z < 420;
 /** Betrieb nach Uhrzeit 0..1 */
@@ -38,7 +40,7 @@ export class Gehnetz {
     let g = this.gew[e.i]; if (g >= 0) return g; if (!this.ok(e)) return this.gew[e.i] = 0;
     const x = (e.p[0] + e.p[e.p.length - 2]) / 2, z = (e.p[1] + e.p[e.p.length - 1]) / 2, n = this.r.name(e); g = DICHTE[e.c] ?? .2;
     if (altstadt(x, z)) { g *= e.c === 5 ? 1.6 : e.c === 9 ? 3.4 : e.c === 6 ? 1.4 : 2.6; if (/Collegien|Schlossstr|Schloßstr|^Markt/.test(n)) g = e.c === 5 ? 11 : 4; else if (/Coswiger|Jüden/.test(n)) g = 6.5; }
-    else if (wallring(x, z) && e.c >= 8) g = 1.8; if (Math.hypot(x - ORTE.bahnhof.x, z - ORTE.bahnhof.z) < 170) g *= 3.2; if (e.br && e.c >= 8) g *= .8; if (e.c === 3 && !e.sw) g *= .55; if (e.len < 5) g *= .3;
+    else if (wallring(x, z)) { if (e.c >= 8) g = 1.8; } else g *= WOHNEN[e.c] ?? 1; if (Math.hypot(x - ORTE.bahnhof.x, z - ORTE.bahnhof.z) < 170) g *= 3.2; if (e.br && e.c >= 8) g *= .8; if (e.c === 3 && !e.sw) g *= .55; if (e.len < 5) g *= .3;
     return this.gew[e.i] = g / 100;
   }
   /** mögliche Seitenversätze: { fest: [off, …] } am Gehweg oder { min, max } auf Wegen */

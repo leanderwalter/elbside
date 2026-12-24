@@ -7,7 +7,7 @@
 //   ready: Promise (erste Kacheln stehen), level(q) setzt die Sichtweite neu
 import { fest, stueckeln } from '../gfx/sicht.js';
 import * as THREE from 'three';
-import { Netz } from './roads-net.js';
+import { Netz, ebneStege } from './roads-net.js';
 import { hub } from './roads-schiene.js';
 import { EBENEN, N } from './roads-tex.js';
 import { uni, belag, bau, tafel, lampen, draht } from './roads-mat.js';
@@ -37,7 +37,7 @@ export default {
   _start() { const { ctx } = this, q = ctx.query, x = +(q?.get('x') ?? ctx.player?.pos?.x ?? 0), z = +(q?.get('z') ?? ctx.player?.pos?.z ?? 0); this._waehle(new THREE.Vector3(x, ctx.world.height(x, z) + 10, z)); },
   async init(ctx) {
     this.ctx = ctx; await this.vorab(ctx); const w = ctx.world, { scene } = ctx; this.gruppe = new THREE.Group(); this.gruppe.name = 'strassen'; scene.add(this.gruppe); this.kacheln ??= new Map(); this.offen ??= new Set(); this.zellen = new Map(); this.schalt = new Map(); this.anlagen = [];
-    this.net = new Netz({ edges: w.roads.edges, nodes: w.roads.nodes, names: w.roads.names }); this.net.grund = (x, z) => w.height(x, z); this.net.hub = (i, s, y) => hub(this.net, i, s, y);
+    this.net = new Netz(ebneStege({ edges: w.roads.edges, nodes: w.roads.nodes, names: w.roads.names }, { y: (x, z) => w.height(x, z) })); /* gleiche Kanten wie im Worker */ this.net.grund = (x, z) => w.height(x, z); this.net.hub = (i, s, y) => hub(this.net, i, s, y);
     this.mat = { flach: belag('flach'), hoch: belag('hoch'), fern: belag('fern'), bau: bau(), draht: draht(), lampen: lampen(), tafel: null };
     this.maske = new THREE.DataTexture(new Uint8Array(NTX * NTZ), NTX, NTZ, THREE.RedFormat); this.maske.needsUpdate = true; uni.uMaske.value = this.maske;
     this.auf = {}; const warte = (a) => new Promise((r) => { this.auf[a] = r; }); this._schwellen(); const netzDa = warte('global'), fertig = Promise.all([warte('texturen'), warte('bilder'), netzDa]), spaetestens = () => new Promise((r) => setTimeout(r, 9000));

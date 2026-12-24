@@ -2,6 +2,7 @@
 //   const b = new Bau(x0, z0);  b.in(x, y, z, ry, () => { b.use('metall', '#444'); b.box(...); });  const g = b.fertig({ metall: mat(...), ... });
 // Örtliches System: x rechts, y hoch, z nach vorn (zum Betrachter); ry wie Object3D.rotation.y. kante(ax,az,bx,bz) legt x auf die Kante, z zeigt nach außen (Grundriss gegen den Uhrzeigersinn, Norden oben).
 import * as THREE from 'three';
+import { amStueck } from './lib-stueck.js';
 
 const C = new THREE.Color();
 export const TAU = Math.PI * 2, lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
@@ -93,9 +94,10 @@ export class Bau {
     this.F = F; return this;
   }
   /** Meshes: {name: Material}. opt: {name: {maxDist, far, noShadow}} */
-  fertig(M, opt = {}) {
+  fertig(M, opt) { return amStueck(this.fertigS(M, opt)); }
+  *fertigS(M, opt = {}) {
     const g = new THREE.Group(); g.position.set(...this.P0); g.rotation.y = this.ry;
-    for (const [k, t] of this.teile) { if (!t.p.length) continue; const m = M[k]; if (!m) { console.warn('[bau] kein Material', k); continue; } const B = new THREE.BufferGeometry(); B.setAttribute('position', new THREE.Float32BufferAttribute(t.p, 3)); B.setAttribute('normal', new THREE.Float32BufferAttribute(t.n, 3)); if (m.vertexColors) B.setAttribute('color', new THREE.Float32BufferAttribute(t.c, 3)); if (m.map || m.userData?.uv) B.setAttribute('uv', new THREE.Float32BufferAttribute(t.u, 2)); const q = new THREE.Mesh(B, m); q.name = k; Object.assign(q.userData, opt[k] ?? {}); g.add(q); }
+    for (const [k, t] of this.teile) { if (!t.p.length) continue; const m = M[k]; if (!m) { console.warn('[bau] kein Material', k); continue; } const B = new THREE.BufferGeometry(); B.setAttribute('position', new THREE.Float32BufferAttribute(t.p, 3)); B.setAttribute('normal', new THREE.Float32BufferAttribute(t.n, 3)); if (m.vertexColors) B.setAttribute('color', new THREE.Float32BufferAttribute(t.c, 3)); if (m.map || m.userData?.uv) B.setAttribute('uv', new THREE.Float32BufferAttribute(t.u, 2)); const q = new THREE.Mesh(B, m); q.name = k; Object.assign(q.userData, opt[k] ?? {}); g.add(q); yield; }
     this.teile.clear(); return g;
   }
 }

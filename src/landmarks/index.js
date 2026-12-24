@@ -1,6 +1,8 @@
 // Lader für alle Wahrzeichen dieses Ordners (außer index.js und lib-*.js).
 //
-// Ein Wahrzeichen: export default { id, x, z, radius, build(ctx) -> { object3d, colliders?, update?(dt, ctx, abstand), far?, lod?, maxDist? } }  (build darf auch async sein)
+// Ein Wahrzeichen: export default { id, x, z, radius, build(ctx) -> { object3d, colliders?, update?(dt, ctx, abstand), far?, lod?, maxDist? } }  
+//   build       am besten ein Generator (*build(ctx), siehe lib-stueck.js): yield heißt „hier darf das Bild weiterlaufen", yield <Versprechen> wartet auf Daten. Stücke möglichst unter 3 ms.
+//               Unterwegs baut der Lader nur im Rahmen des Zeitkontos (core/takt.js). Eine gewöhnliche oder async-Funktion geht auch, läuft aber in einem Stück und ruckelt dann.
 //   object3d    in Weltkoordinaten. Schatten: wo castShadow/receiveShadow nicht gesetzt ist, setzt der Lader sie (nicht bei Glas und glow).
 //   colliders   fertige Körper (von world.addCollider) oder nur die Beschreibungen, die trägt der Lader dann ein.
 //   update      läuft nur, solange die Nahfassung zu sehen ist.
@@ -20,7 +22,8 @@ import { takt } from '../core/takt.js';
 const files = import.meta.glob(['./*.js', '!./index.js', '!./lib-*.js']);
 const v = new THREE.Vector3(), w = new THREE.Vector3(), box = new THREE.Box3();
 let farMat = null;
-const ENG = 10000, AUS = 60000, IMPORT = 45000; // ms: ab hier bauen die anderen weiter / gibt whenBuilt auf / gilt eine Datei als nicht geladen (kommt sie doch noch, wird sie angemeldet)
+const AUS = 60000, IMPORT = 45000; // ms: ab hier gibt whenBuilt auf, wenn ein Bau auf Daten wartet / gilt eine Datei als nicht geladen (kommt sie doch noch, wird sie angemeldet)
+const LOS = { x: -2, z: 14 }; // Startplatz auf dem Markt (ui/menu.js, ORTE)
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export default {
@@ -28,7 +31,7 @@ export default {
   list: [], byId: {}, night: { value: 0 }, ladefehler: {},
 
   init(ctx) {
-    this.ctx = ctx; this.queue = []; this.lodQueue = []; this.busy = null; this.wachen = []; this.gesucht = []; this.versteckt = new Set(); this.offen = new Set();
+    this.ctx = ctx; this.queue = []; this.lodQueue = []; this.jobs = []; this.dran = null; this.wachen = []; this.gesucht = []; this.versteckt = new Set(); this.offen = new Set();
     const only = ctx.query.get('landmark')?.split(','); // ?landmark=schlosskirche: nur dieses bauen (Test)
     const jobs = Object.entries(files).map(([path, load]) => {
       const file = path.slice(2, -3); if (only && !only.includes(file)) return null; this.offen.add(file);
@@ -57,37 +60,51 @@ export default {
     if (e.built || e.failed || e.haengt) return e; e.prio = true; setTimeout(() => this.buildNow(id), 2500); // falls gerade keine Bilder laufen
     return new Promise((r) => { e.warten.push(r); });
   },
-  buildNow(id) { const e = this.byId[id]; if (e && !e.started) this._build(e); return e; },
+  /** sofort und in einem Zug bauen (wartet der Bau auf Daten, gleich danach) */
+  buildNow(id) { const e = this.byId[id]; if (!e) return e; if (!e.started) this._build(e); const j = this.jobs.find((q) => q.e === e); if (j) { j.sofort = true; this._weiter(j, Infinity); } return e; },
   nearest(x, z, max = 1e9) { let b = null, m = max; for (const e of this.list) { const d = Math.hypot(e.x - x, e.z - z) - e.radius; if (d < m) { m = d; b = e; } } return b; },
   /** Kurzfassung für Tests und Fehlersuche */
-  bericht() { const n = (f) => this.list.filter(f).map((e) => e.id); return { angemeldet: this.list.length, gebaut: n((e) => e.built).length, offen: n((e) => !e.built && !e.failed), gescheitert: n((e) => e.failed), dateien: [...this.offen], ladefehler: { ...this.ladefehler }, baut: this.busy?.id ?? null }; },
+  bericht() { const n = (f) => this.list.filter(f).map((e) => e.id); return { angemeldet: this.list.length, gebaut: n((e) => e.built).length, offen: n((e) => !e.built && !e.failed), gescheitert: n((e) => e.failed), dateien: [...this.offen], ladefehler: { ...this.ladefehler }, baut: this.dran?.e.id ?? this.jobs[0]?.e.id ?? null }; },
 
-  /** Beim Start: gibt es in unmittelbarer Nähe noch etwas zu bauen? */
-  nahOffen() { const p = this.ctx.player?.pos, c = this.ctx.camera.position; return !!this.busy && this._dist(this.busy) < 120 || this.queue.some((e) => Math.min(p ? Math.hypot(e.x - p.x, e.z - p.z) : 1e9, Math.hypot(e.x - c.x, e.z - c.z)) - e.radius < 120); },
+  /** Beim Start: gibt es in unmittelbarer Nähe noch etwas zu bauen? Solange Dateien unterwegs sind, weiß das niemand, darum bis zu 4 s auf sie warten */
+  nahOffen() { if (this.offen.size && performance.now() < (this.bis ??= performance.now() + 4000)) return true; return [...this.queue, ...this.jobs.map((j) => j.e)].some((e) => this._nahe(e) < 120); },
+  /** Abstand (m, ohne Radius) zu Spieler oder Kamera; vor dem Losfahren zählt auch der Ort, an dem es gleich losgeht (Startplatz oder letzter Stand), damit dort beim ersten Gasgeben nichts mehr gebaut wird */
+  _nahe(e) {
+    const { ctx } = this, p = ctx.player?.pos, c = ctx.camera.position; let m = Math.hypot(e.x - c.x, e.z - c.z); if (p && p.x === p.x) m = Math.min(m, Math.hypot(e.x - p.x, e.z - p.z));
+    if (takt.frei(ctx)) { const s = ctx.save?.get?.('stand'); for (const q of [LOS, s]) if (Number.isFinite(q?.x) && Number.isFinite(q.z)) m = Math.min(m, Math.hypot(e.x - q.x, e.z - q.z)); } return m - e.radius;
+  },
 
   _melde(e) { for (const f of e.warten.splice(0)) f(e); },
-  _build(e) {
-    e.started = true; const i = this.queue.indexOf(e); if (i >= 0) this.queue.splice(i, 1);
-    const a = performance.now(), fail = (err) => { console.error(`[wahrzeichen] ${e.id}`, err); if (e.built) return; e.failed = true; e.fehler = err; if (e.object3d) this.ctx.scene.remove(e.object3d); this._melde(e); };
+  /** Bau beginnen; das erste Stück läuft beim nächsten _weiter() */
+  _build(e) { e.started = true; const i = this.queue.indexOf(e); if (i >= 0) this.queue.splice(i, 1); const j = { e, ms: 0, it: this._ablauf(e), wartet: false }; this.jobs.push(j); return j; },
+  *_ablauf(e) { let r = e.spec.build(this.ctx); r = typeof r?.next === 'function' ? yield* r : r?.then ? yield r : r; yield; yield* this._done(e, r); },
+  /** an einem Bau weiterarbeiten: mindestens ein Stück, dann bis ms verbraucht sind, er auf Daten wartet oder fertig ist */
+  _weiter(j, ms) {
+    const t0 = performance.now(), ende = () => { this.jobs.splice(this.jobs.indexOf(j), 1); if (this.dran === j) this.dran = null; };
     try {
-      const r = e.spec.build(this.ctx); if (!r?.then) return this._done(e, r, a);
-      // Ein Bau, der wartet (Modell, Textur), hält die anderen höchstens ENG ms auf; wer nah oder gewünscht ist, baut ohnehin daneben
-      this.busy = e; const frei = () => { if (this.busy === e) this.busy = null; };
-      const t1 = setTimeout(() => { console.warn(`[wahrzeichen] ${e.id} baut seit ${ENG / 1000} s, die anderen machen weiter`); frei(); }, ENG), t2 = setTimeout(() => { e.haengt = true; console.warn(`[wahrzeichen] ${e.id} ist nach ${AUS / 1000} s nicht fertig`); this._melde(e); }, AUS);
-      r.then((q) => this._done(e, q, a)).catch(fail).finally(() => { clearTimeout(t1); clearTimeout(t2); e.haengt = false; frei(); });
-    } catch (err) { fail(err); }
+      while (!j.wartet) {
+        const f = j.fehler, w = j.wert; j.fehler = j.wert = undefined; const r = f ? j.it.throw(f) : j.it.next(w); if (r.done) { ende(); break; }
+        if (typeof r.value?.then === 'function') { // auf Daten warten hält die anderen nicht auf
+          j.wartet = true; const e = j.e, uhr = setTimeout(() => { e.haengt = true; console.warn(`[wahrzeichen] ${e.id} wartet seit ${AUS / 1000} s auf Daten`); this._melde(e); }, AUS);
+          Promise.resolve(r.value).then((q) => { j.wert = q; }, (q) => { j.fehler = q ?? new Error('Daten fehlen'); }).then(() => { clearTimeout(uhr); e.haengt = false; j.wartet = false; if (j.sofort) this._weiter(j, Infinity); });
+        } else if (performance.now() - t0 >= ms) break;
+      }
+    } catch (err) { ende(); const e = j.e; console.error(`[wahrzeichen] ${e.id}`, err); if (!e.built) { e.failed = true; e.fehler = err; if (e.object3d) this.ctx.scene.remove(e.object3d); this._melde(e); } }
+    j.ms += performance.now() - t0; j.e.ms = Math.round(j.ms);
   },
-  _done(e, r, a) {
+  /** Fertiges einhängen, auch das in Stücken */
+  *_done(e, r) {
     if (r?.isObject3D) r = { object3d: r }; if (!r?.object3d) throw new Error('build() liefert kein object3d');
     const o = r.object3d; e.result = r; e.object3d = o; o.name ||= e.id; let n = 0, calls = 0;
-    o.traverse((m) => { if (!m.isMesh) return; const M = Array.isArray(m.material) ? m.material[0] : m.material, solid = !(M.transparent || M.emissiveIntensity > 0 && M.emissive?.getHex?.() > 0x808080); if (!m.castShadow && !m.receiveShadow && !m.userData.noShadow) { m.castShadow = solid; m.receiveShadow = solid; } const g = m.geometry; n += (g.index?.count ?? g.attributes.position?.count ?? 0) / 3 * (m.isInstancedMesh ? m.count : 1); calls += Array.isArray(m.material) ? g.groups.length : 1; if (m.userData.maxDist) (e.small ??= []).push(m); });
-    for (const c of r.colliders ?? []) if (c && !c.cells) this.ctx.world.addCollider(c);
+    o.traverse((m) => { if (!m.isMesh) return; const M = Array.isArray(m.material) ? m.material[0] : m.material, solid = !(M.transparent || M.emissiveIntensity > 0 && M.emissive?.getHex?.() > 0x808080); if (!m.castShadow && !m.receiveShadow && !m.userData.noShadow) { m.castShadow = solid; m.receiveShadow = solid; } const g = m.geometry; n += (g.index?.count ?? g.attributes.position?.count ?? 0) / 3 * (m.isInstancedMesh ? m.count : 1); calls += Array.isArray(m.material) ? g.groups.length : 1; if (m.userData.maxDist) (e.small ??= []).push(m); }); yield;
+    let k = 0; for (const c of r.colliders ?? []) if (c && !c.cells) { this.ctx.world.addCollider(c); if (++k % 40 === 0) yield; } yield;
+    o.updateMatrixWorld(true); for (const q of [o, r.far]) if (q) { const N = []; q.traverse((m) => { if (m.isMesh) N.push(m.geometry); }); for (const g of N) { if (!g.boundingBox) { g.computeBoundingBox(); yield; } if (!g.boundingSphere) { g.computeBoundingSphere(); yield; } } }
     this.ctx.scene.add(o); o.updateMatrixWorld(true); fest(o); this.ctx.sicht?.neu(); if (r.update) { e.starr = []; o.traverse((m) => { if (m.isMesh && m.castShadow && !m.isSkinnedMesh) e.starr.push({ m, w: m.matrixWorld.clone(), n: m.instanceMatrix?.version }); }); } box.setFromObject(o); e.top = box.max.y; e.size = box.getSize(new THREE.Vector3());
     const big = Math.max(e.size.y, e.size.x * .5, e.size.z * .5);
     e.lodDist = r.lodDist ?? Math.min(900, Math.max(180, big * 22)); e.maxDist = r.maxDist ?? Math.max(900, big * 260);
     if (r.far) { e.far = r.far; e.far.visible = false; this.ctx.scene.add(e.far); } else if (r.lod !== false && n > 400) this.lodQueue.push(e);
-    e.tris = Math.round(n); e.calls = calls; e.built = true; e.ms = Math.round(performance.now() - a); this._show(e);
-    this._melde(e); this.ctx.bus.emit('landmark:built', { id: e.id });
+    e.tris = Math.round(n); e.calls = calls; e.built = true; this._show(e);
+    this._melde(e); yield; this.ctx.bus.emit('landmark:built', { id: e.id });
   },
 
   // --- Minispiele, die ihre eigene Fassung desselben Ortes mitbringen ---
@@ -114,16 +131,24 @@ export default {
     } catch (err) { this.fernJob = null; console.warn(`[wahrzeichen] Fern-Fassung ${j?.e.id}`, err); }
   },
 
-  frame() {
-    const { ctx } = this, p = ctx.player?.pos, c = ctx.camera.position; this.night.value = ctx.sky?.night ?? 0; this._zurueck();
-    // Bauen: Gewünschtes und das Nächste zuerst. Vor dem Start und in unmittelbarer Nähe sofort, sonst in Ruhepausen, weit Entferntes nicht während schneller Fahrt.
-    let b = null, m = Infinity; for (const e of this.queue) { const d = e.prio ? -1e6 : Math.min(p ? Math.hypot(e.x - p.x, e.z - p.z) : 1e9, Math.hypot(e.x - c.x, e.z - c.z)) - e.radius; if (!b || d < m) { m = d; b = e; } }
-    if (!ctx.booted && m >= 120) b = null; // hinter dem Ladebild nur, was gleich zu sehen ist; darauf wartet der Start (nahOffen)
-    if (b && (!this.busy || m < 120)) {
-      // Im Ladebild und im Menü ohne Pause hintereinander (höchstens 12 ms je Bild, mindestens eins): Beim Losfahren steht alles, und nichts ruckelt mehr
-      if (m < 120 || takt.frei(ctx) || ctx.query.has('test')) { const t0 = performance.now(); this._build(b); while (!this.busy && this.queue.length && takt.frei(ctx) && performance.now() - t0 < 12) this._build(this.queue[0]); takt.nimm(ctx, performance.now() - t0); }
-      else if (!this.idle && (m < 1500 || !(Math.abs(ctx.player?.vehicle?.speed ?? 0) > 3))) { this.idle = true; const go = () => { this.idle = false; if (!b.started && !this.busy) this._build(b); }; window.requestIdleCallback ? requestIdleCallback(go, { timeout: 900 }) : setTimeout(go, 60); }
+  /** Bauen: Gewünschtes und das Nächste zuerst, einer nach dem anderen, unterwegs in Scheiben. Weit Entferntes fängt nicht während schneller Fahrt an. */
+  _baue() {
+    const { ctx } = this, fern = (e) => e.prio ? -1e6 : this._nahe(e), naechster = (L, f) => { let b = null, m = Infinity; for (const q of L) { const d = fern(f(q)); if (d < m) { m = d; b = q; } } return { b, m }; };
+    const frei = takt.frei(ctx), test = ctx.query.has('test'), t0 = performance.now(); let zeit = 0;
+    for (let k = 0; k < 50; k++) {
+      const q = naechster(this.queue, (e) => e); let { b: j, m } = naechster(this.jobs.filter((g) => !g.wartet), (g) => g.e); if (this.dran && !this.dran.wartet && m >= 120) { j = this.dran; m = fern(j.e); } // Angefangenes erst fertig, außer etwas anderes ist nah
+      if (q.b && (!j ? this.jobs.length < 4 : q.m < 120 && m >= 120)) { if (!ctx.booted && q.m >= 120 || !frei && !test && q.m >= 1500 && Math.abs(ctx.player?.vehicle?.speed ?? 0) > 3) { if (!j) break; } else { m = q.m; j = this._build(q.b); } } // hinter dem Ladebild nur, was gleich zu sehen ist; darauf wartet der Start (nahOffen)
+      if (!j) break; this.dran = j;
+      // hinter dem Ladebild lange Scheiben, im Menü mittlere, unterwegs nach dem Zeitkonto; wer nach einem Ortswechsel mittendrin steht oder darauf wartet, bekommt es sofort ganz
+      if (!k) zeit = !ctx.booted ? 60 : frei ? 20 : test || j.e.prio || m < 0 && takt.eil > 0 ? Infinity : m < 120 && takt.eil > 0 ? 12 : takt.zeit(ctx, 'wahrzeichen-bau', m < 120 ? 6 : 2.5) || (m < 120 ? 1 : 0); if (!zeit) break; if (m < 0) zeit = Math.max(zeit, 6); // schon mittendrin: rasch fertig werden, aber ohne Ruck
+      this._weiter(j, zeit - (performance.now() - t0)); if (zeit === Infinity || performance.now() - t0 >= zeit) break;
     }
+    takt.nimm(ctx, performance.now() - t0);
+  },
+
+  frame() {
+    const { ctx } = this; this.night.value = ctx.sky?.night ?? 0; this._zurueck();
+    if (this.queue.length || this.jobs.length) this._baue();
     if (this.lodQueue.length || this.fernJob) { const ms = takt.zeit(ctx, 'wahrzeichen', takt.frei(ctx) ? 10 : 2), t0 = performance.now(); if (ms) { this._fern(ms); takt.nimm(ctx, performance.now() - t0); } }
     if (ctx.time.frame % 6 === 0) for (const e of this.list) if (e.built) this._show(e);
     // was sich an einem Wahrzeichen dreht oder bewegt, wirft seinen Schatten wieder in jedem Bild (gfx/sicht.js)

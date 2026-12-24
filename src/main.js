@@ -7,6 +7,8 @@ import { t, getLang, setLang } from './core/i18n.js';
 import { defaults } from './core/defaults.js';
 import { SYSTEMS } from './systems.js';
 import { Programme } from './gfx/programme.js';
+import { Lichter } from './core/lichter.js';
+import { takt } from './core/takt.js';
 
 const nix = () => {}, Lader = window.Lader ?? { schritt: nix, fertig: () => document.getElementById('boot')?.remove(), zeig: nix, meldung: nix, stopp: nix, ohneGrafik: nix, nochmal: nix, fehlt: [], merk: { get: () => null, set: nix } };
 const q = new URLSearchParams(location.search), canvas = document.getElementById('game'), warte = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -32,7 +34,7 @@ async function start() {
   /** Spiel beginnt (Menü zu) */
   ctx.play = () => { ctx.playing = true; ctx.paused = false; bus.emit('play'); };
   ctx.pause = (v = true) => { ctx.paused = v; bus.emit('pause', v); };
-  window.E = ctx; const fallback = defaults(ctx); Object.assign(ctx, fallback); ctx.scene.add(ctx.camera); ctx.camera.position.set(0, 60, 120); ctx.programme = new Programme(ctx);
+  window.E = ctx; const fallback = defaults(ctx); Object.assign(ctx, fallback); ctx.scene.add(ctx.camera); ctx.camera.position.set(0, 60, 120); ctx.programme = new Programme(ctx); ctx.lichter = new Lichter(ctx);
 
   // ---- Bildgröße: Fenster, Zoom, anderer Bildschirm. Mehrere Meldungen in einem Bild zählen einmal.
   let gross = '', messen = false;
@@ -48,17 +50,23 @@ async function start() {
   let weg = false; const jetzt = () => Date.now();
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault(); if (weg) return; weg = true; const p = ctx.player, v = p?.vehicle; try { ctx.menu?.merke?.(); } catch { /* egal */ }
-    if (ctx.booted && ctx.playing && p?.pos) Lader.merk.set('weiter', JSON.stringify({ x: p.pos.x, y: p.pos.y, z: p.pos.z, h: v?.heading ?? p.heading, hour: ctx.sky?.hour, weather: ctx.sky?.weather, v: v?.type }));
+    const g = ctx.minigames?.active, b = g?.back; // im Minispiel sind Ort, Uhrzeit und Wetter geliehen: gemerkt wird, wohin man danach zurückkäme
+    if (ctx.booted && ctx.playing && p?.pos) Lader.merk.set('weiter', JSON.stringify(b ? { x: b.x, y: b.y, z: b.z, h: b.h, hour: g.oldHour ?? ctx.sky?.hour, weather: g.oldWeather ?? ctx.sky?.weather } : { x: p.pos.x, y: p.pos.y, z: p.pos.z, h: v?.heading ?? p.heading, hour: ctx.sky?.hour, weather: ctx.sky?.weather, v: v?.type }));
     const oft = jetzt() - +(Lader.merk.get('grafik') ?? 0) < 90e3; Lader.merk.set('grafik', String(jetzt())); const neu = () => { location.reload(); return false; };
     Lader.meldung(oft ? { titel: 'Die Grafik setzt immer wieder aus', text: 'Meist hilft es, andere Fenster und Tabs zu schließen oder die Grafik in den Einstellungen auf „Niedrig“ zu stellen.', knoepfe: [['Neu laden', neu], ['Mit niedriger Grafik', () => { settings.set('quality', 'low'); return neu(); }]] } : { titel: 'Kurz den Faden verloren', text: 'Die Grafikkarte hat das Bild losgelassen. Die Stadt wird neu gedruckt, gleich geht es an derselben Stelle weiter.', knoepfe: [['Jetzt neu laden', neu]] });
     if (!oft) { const los = () => document.hidden ? document.addEventListener('visibilitychange', los, { once: true }) : neu(); canvas.addEventListener('webglcontextrestored', () => setTimeout(los, 600), { once: true }); setTimeout(los, 6000); }
   });
+
+  // ---- Gamepad fällt mitten im Spiel aus (Akku, Kabel): anhalten und Bescheid sagen. Nur wenn man damit gerade gespielt hat
+  addEventListener('gamepaddisconnected', () => { if (ctx.input.lastDevice !== 'gamepad') return; ctx.input.lastDevice = 'keyboard'; if (!ctx.booted || !ctx.playing) return; if (!ctx.paused) ctx.menu?.pause?.(); ctx.ui?.toast?.({ de: 'Gamepad ist weg. Weiter mit der Tastatur oder neu verbinden.' }, { icon: 'warnung', ms: 7000 }); });
 
   let bildFehler = 0;
   // ---- Systeme: Quelltexte alle zugleich holen, dann der Reihe nach aufbauen. Fällt eins aus, läuft der Rest mit der Notfall-Fassung weiter.
   const only = q.get('only')?.split(','), skip = q.get('skip')?.split(',') ?? [], timing = ctx.timing = {}, failed = ctx.failed = [];
   const dran = SYSTEMS.filter((s) => !(only && !s.core && !only.includes(s.id) || skip.includes(s.id))), ganz = dran.reduce((a, s) => a + (s.last ?? 1), 0);
   const hole = async (s) => { try { return await s.load(); } catch (e) { if (!/fetch|import|load/i.test(e.message) || e instanceof SyntaxError) throw e; await warte(500); console.warn(`[system] ${s.id}, zweiter Versuch:`, e.message); const c = /preload CSS for (\S+)/.exec(e.message)?.[1], u = /https?:\S+/.exec(e.message)?.[0]; if (c) document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: c + '?neu=1' })); return u && !c && s.id !== 'menu' ? import(/* @vite-ignore */ u + (u.includes('?') ? '&' : '?') + 'neu=1').catch(() => s.load()) : s.load(); } };
+  // Die Anzeige steht nie still: In langen Schritten kriecht sie ihrem Ende entgegen, ohne es zu erreichen. Der Aufbau füllt sie bis BAU, das Übersetzen vor dem ersten Bild den Rest; das letzte Türchen geht erst auf, wenn das Menü da ist.
+  const BAU = .86; let kriech = null; const uhr = setInterval(() => { if (ctx.booted) return clearInterval(uhr); if (!kriech || Lader.bereit) return; const { von, um, t, sek } = kriech; Lader.bau = von + um * .92 * (1 - Math.exp(-(performance.now() - t) / sek)); Lader.zeig(); }, 120);
   const quellen = new Map(dran.map((s) => { const p = hole(s); p.catch(nix); return [s, p]; })); let getan = 0, lichtDa = false;
   // Vorarbeit: vorab(ctx) läuft, sobald die Quelle da ist, lange vor init. Dort gehören Bilder und Worker hin, auf die init sonst warten müsste. await ctx.nach('world') wartet auf den Aufbau eines anderen Systems.
   const steht = {}; ctx.nach = (id) => { const e = steht[id] ??= {}; return e.p ??= new Promise((r) => { e.da = r; }); };
@@ -66,12 +74,12 @@ async function start() {
   /** gibt auf, wenn ein Aufbau 60 s lang nichts tut und auch keine Daten mehr kommen; Kernsysteme bekommen Zeit ohne Ende */
   const hoechstens = (p, s) => s.core ? p : new Promise((ok, no) => { const t0 = performance.now(), u = setInterval(() => { if (performance.now() - Math.max(t0, Lader.zuletzt ?? 0) > (q.has('test') ? 120e3 : 60e3)) { clearInterval(u); no(new Error('antwortet nicht')); } }, 1000); Promise.resolve(p).then((r) => { clearInterval(u); ok(r); }, (e) => { clearInterval(u); no(e); }); });
   for (const s of dran) {
-    const a = performance.now(); Lader.schritt(getan / ganz, s.text); let m = null;
+    const a = performance.now(), teil = s.last ?? 1; Lader.schritt(getan / ganz * BAU, s.text); kriech = { von: getan / ganz * BAU, um: teil / ganz * BAU, t: a, sek: teil * 700 }; let m = null;
     try { m = (await quellen.get(s)).default; if (m.stub) m = null; else { const d = fallback[s.id] ?? {}; for (const k of Object.keys(d)) if (!(k in m)) m[k] = d[k]; ctx[s.id] = m; await hoechstens(m.init?.(ctx), s); ctx.systems.push(m); } }
     catch (e) { failed.push(s.id); console.error(`[system] ${s.id}`, e); if (fallback[s.id]) ctx[s.id] = fallback[s.id]; else if (m && ctx[s.id] === m) delete ctx[s.id]; }
-    ctx.nach(s.id); steht[s.id].da(); getan += s.last ?? 1; timing[s.id] = Math.round(performance.now() - a); Lader.schritt(getan / ganz); bus.emit('boot', getan / ganz); if (s.id === 'vehicles') lichtDa = true; /* das war das letzte System mit eigenen Lichtern: ab hier stehen die Programme fest */ if (lichtDa) ctx.programme.sichtbar(); if (performance.now() - a > 60) await atem();
+    ctx.nach(s.id); steht[s.id].da(); getan += teil; timing[s.id] = Math.round(performance.now() - a); Lader.schritt(getan / ganz * BAU); bus.emit('boot', getan / ganz); if (s.id === 'vehicles') lichtDa = true; /* das war das letzte System mit eigenen Lichtern: ab hier stehen die Programme fest */ if (lichtDa) ctx.programme.sichtbar(); if (performance.now() - a > 60) await atem();
   }
-  ctx.programme.vor(); zeichne(0); ctx.programme.nach(); // leeres erstes Bild: stößt auch die Schattenprogramme an, das Übersetzen läuft neben allem, was jetzt noch kommt
+  kriech = { von: BAU, um: .94 - BAU, t: performance.now(), sek: 1500 }; ctx.lichter.fest(); ctx.programme.vor(); zeichne(0); ctx.programme.nach(); // leeres erstes Bild: stößt auch die Schattenprogramme an, das Übersetzen läuft neben allem, was jetzt noch kommt
   // Was fürs erste Bild niemand braucht (Boote, Flugzeuge, weit weg vom Markt), kommt danach Stück für Stück. Startet vorher ein Spiel, kommt alles auf einmal. Mit ?test wie bisher sofort.
   const rest = [], stueck = () => { try { rest.shift()(); } catch (e) { console.error('[start] später', e); } }; ctx.spaeter = (f) => { if (q.has('test') && !q.has('spaeter')) f(); else rest.push(f); }; bus.on('minigame:start', () => { while (rest.length) stueck(); });
   bus.emit('ready');
@@ -94,13 +102,20 @@ async function start() {
     try { renderer.render(ctx.scene, ctx.camera); } catch (e) { if (++bildFehler < 8) console.error('[bild]', e); }
   }
   function frame(now) {
-    requestAnimationFrame(frame); if (weg) { last = now; return; } if (messen) size();
+    requestAnimationFrame(frame); if (weg) { last = now; return; } if (messen) size(); const an = performance.now();
     const real = Math.min(.1, Math.max(0, now - last) / 1000); last = now; ctx.input.update();
     const dt = ctx.paused ? 0 : Math.min(.05, real) * ctx.time.scale; ctx.time.dt = dt; ctx.time.now += dt; ctx.time.real = real; ctx.time.frame++;
     for (const s of ctx.systems) { if (dt && s.update) call(s, 'update', dt); if (s.frame) call(s, 'frame', real); }
     for (const s of ctx.systems) if (s.late) call(s, 'late', dt); // Kamera, Himmel: nach allen Bewegungen
-    ctx.programme.vor(); zeichne(real); ctx.programme.nach(); bilder++; erstes ??= now; if (rest.length && ctx.booted && bilder % 5 === 0) stueck();
-    if (!ctx.booted && bilder > 2 && (now - erstes > 12e3 || !ctx.programme.wartend && !ctx.landmarks?.nahOffen?.() && !ctx.systems.some((s) => s.startet))) { ctx.booted = true; timing.bild = Math.round(now - erstes); Lader.fertig(q.has('test')); danach().catch((e) => console.warn('[start] nachladen', e)); warte(1500).then(() => ctx.programme.vorrat()); }
+    ctx.lichter.bild(); ctx.programme.vor(); zeichne(real); ctx.programme.nach(); bilder++; erstes ??= now; if (rest.length && ctx.booted) nachholen();
+    ruhig = performance.now() - an < 40 ? ruhig + 1 : 0; const tor = !ctx.booted && bilder > 2 && !ctx.programme.wartend && !ctx.landmarks?.nahOffen?.() && !ctx.systems.some((s) => s.startet); if (tor) fertigSeit ??= now; // das Tor geht erst auf, wenn vier Bilder nacheinander leicht waren (auf langsamen Rechnern nach 1,5 s trotzdem)
+    if (!ctx.booted && bilder > 2 && (now - erstes > 12e3 || tor && (ruhig > 3 || now - fertigSeit > 1500))) { ctx.booted = true; timing.bild = Math.round(now - erstes); Lader.fertig(q.has('test')); danach().catch((e) => console.warn('[start] nachladen', e)); warte(1500).then(() => ctx.programme.vorrat()); }
+  }
+  let ruhig = 0, fertigSeit = null, los = 0; bus.on('play', () => { los = performance.now(); });
+  /** Aufgeschobenes: im Menü zügig (8 ms je Bild), im Spiel ein Stück alle paar Bilder und nur, wenn das Zeitkonto fürs Nachladen es hergibt. In den ersten zehn Sekunden nach dem Losgehen lädt ohnehin viel, da halb so oft */
+  function nachholen() {
+    if (takt.frei(ctx)) { const bis = performance.now() + 8; do stueck(); while (rest.length && performance.now() < bis); return; }
+    if (bilder % (performance.now() - los < 10e3 ? 10 : 5) || !takt.darf(ctx, 'spaeter', 3)) return; const t = performance.now(); stueck(); takt.nimm(ctx, performance.now() - t);
   }
   let erstes = null; // Zeit des ersten Bildes. Unter dem Ladebild laufen schon Bilder, bis alles, was man gleich sieht, übersetzt (gfx/programme.js) und gebaut ist. Ein System, das dafür noch auf seinen Worker wartet, hält das Tor mit startet = true zu
   document.addEventListener('visibilitychange', () => { last = performance.now(); }); // zurück im Tab: kein Zeitsprung

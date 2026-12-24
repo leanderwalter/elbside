@@ -9,7 +9,7 @@ Danach noch einmal prüfen; zwei Runden genügen in der Regel. --probe rechnet n
 2. stege     Bunkerberg: Deckhöhen wie im Wahrzeichen.
    ufer      Stichwege, die in Elbe oder Teich enden, hören an der Wasserkante auf (0,1 m tief, wie eine Slipanlage).
 3. haeuser   Torfahrten, die in OSM fehlen, bekommen eine Öffnung; die vorhandenen folgen den neuen Achsen. Stützmauern bleiben auch an Fußwegen offen.
-4. gelaende  Stufen, Löcher, Steilstellen, Querneigung und Bachquerungen: Fahrbahnprofil wie in fahrbahn_frei.gelaende. Dazu Wellen in den Fahrspuren (wellen), die man beim Fahren als Hüpfen spürt, danach nass (nichts liegt unter einem Wasserspiegel) und bett (Gräben und Bäche daneben bleiben offen). Über Bächen liegt der Weg als Durchlass knapp über dem Wasserspiegel."""
+4. gelaende  Stufen, Löcher, Steilstellen, Querneigung und Bachquerungen: Fahrbahnprofil wie in fahrbahn_frei.gelaende. Dazu Wellen in den Fahrspuren (wellen), die man beim Fahren als Hüpfen spürt, auch auf Feld- und Radwegen (nur das: --nur wellen,nass,bett, zweimal), danach nass (nichts liegt unter einem Wasserspiegel) und bett (Gräben und Bäche daneben bleiben offen). Über Bächen liegt der Weg als Durchlass knapp über dem Wasserspiegel."""
 import argparse, json, math, os, re, sys, time
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -121,18 +121,28 @@ def stellen(R, G, funde, spiegel, info):
     return aus, soll
 
 
-def wellen(R, G, info, klassen=6, ab=.09):
-    """Orte, an denen man in der Fahrspur auf- und abschaukelt: mehr als 9 cm neben der Sehne von 7 m, in Straßenmitte und in beiden Spuren. Kommt vom 4-m-Raster an Dammkanten"""
+def wellen(R, G, info, klassen=6, ab=.09, von=0):
+    """Orte, an denen man in der Fahrspur auf- und abschaukelt: mehr als ab (9 cm) neben der Sehne von 7 m, in Straßenmitte und in beiden Spuren. Kommt vom 4-m-Raster an Dammkanten"""
     O, m = [], 0
     for i, e in enumerate(R["edges"]):
         k = FP.Kante(i, e)
-        if e["c"] > klassen or k.br or e.get("tu") or k.L < 9: continue
+        if not von <= e["c"] <= klassen or k.br or e.get("tu") or k.L < 9: continue
         t = np.arange(0, k.L, .5); q, n = k.lage(t); v = min(e["w"] / 4, 1.7); d = np.zeros(max(len(t) - 14, 0))
         for s in (-v, 0, v): y = G(*(q + n * s).T); d = np.maximum(d, np.abs(y[7:-7] - (y[:-14] + y[14:]) / 2))
         j = np.flatnonzero(d > ab) + 7; m += len(j) / 2; letzt = -99
         for a in j:
             if t[a] - letzt >= 7: O.append((*map(float, q[a]), 13)); letzt = t[a]
-    info(f"Wellen in der Fahrspur: {m:.0f} m, {len(O)} Stellen"); return O
+    info(f"Wellen in der Fahrspur (Klassen {von} bis {klassen}, ab {ab * 100:.0f} cm): {m:.0f} m, {len(O)} Stellen"); return O
+
+
+def deiche(R, G, info, breit=5.):
+    """Netz fürs Glätten: Wege auf Dammkronen (im Mittel mindestens 60 cm höher als das Land 12 m links und rechts) gelten als 5 m breit. Man fährt dort selten genau auf der Achse, und daneben kippte das 4-m-Raster schon ab"""
+    E = [dict(e) for e in R["edges"]]; n = 0; m = 0.
+    for i, e in enumerate(E):
+        if e["c"] not in (7, 8) or e.get("br") or e.get("tu") or e["w"] >= breit: continue
+        k = FP.Kante(i, e); q, nn = k.lage(k.tritte(6.)); y = G(*q.T)
+        if min(np.median(y - G(*(q + nn * s).T)) for s in (-12, 12)) > .6: e["w"] = breit; n += 1; m += k.L
+    info(f"Dammkronen: {n} Wege, {m / 1000:.1f} km"); return {**R, "edges": E}
 
 
 def nass(R, G, spiegel, info, klassen=8):
@@ -161,8 +171,40 @@ def bachbett(R, G, alt, spiegel, info, luft=2.4):
     info(f"Bachbett: {len(m)} Knoten über dem Wasserspiegel, {int((~zu).sum())} wieder abgesenkt")
 
 
+# Orte, an denen etwas auf fester Höhe steht (Wahrzeichen, Spielorte): (x, z, r). Die Altstadt samt Schloss, Stadion und Luthergarten als Ganzes
+FEST = [(x, z, 90) for x in range(-600, 1240, 120) for z in range(-250, 480, 120)] + [(-2165, 366, 150), (950, -1117, 60), (-3668, -1000, 50), (900, -428, 66), (411, 425, 30), (579, -883, 52), (543, -672, 44), (-3482, -1575, 60), (1178, 29, 60), (1230, -160, 200), (2989, -1018, 24), (-1564, 190, 44), (-3400, -245, 200), (-3420, -410, 235), (-4120, -1000, 410), (-3930, -1340, 340), (-4480, -1560, 340)]
+
+
+def schonen(R, RL, G, alt, ein, spiegel, info, straßen=6):
+    """Das Glätten der Feld- und Radwege darf nichts anfassen, was auf fester Höhe steht oder schon gut war: Wo sich unter Hauswänden, Gleisen, Deckenden oder Wahrzeichen etwas bewegt hat oder eine Straße (Klassen 0 bis straßen) oder deutlich auch ein anderer Weg welliger wurde, gilt dort das alte Gelände, 8 bis 28 m daneben geht es weich über. Bäche und Gräben, die mehr als 5,7 m neben der Achse liegen, behalten ihr Bett"""
+    import shapely; from scipy import ndimage
+    A = FP.Gelaende.__new__(FP.Gelaende); A.h = alt; halt = np.zeros(alt.shape, bool); zahl = {}
+    def dicht(p, ab=2.): p = np.asarray(p, float); l = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))]); t = np.arange(0, l[-1] + ab, ab); return np.stack([np.interp(t, l, p[:, 0]), np.interp(t, l, p[:, 1])], 1)
+    def fest(q, ab, was):
+        q = q[np.abs(G(*q.T) - A(*q.T)) > ab]; zahl[was] = zahl.get(was, 0) + len(q); i, j = np.round((q[:, 0] - FP.X0) / 4).astype(int), np.round((q[:, 1] - FP.Z0) / 4).astype(int); m = (i >= 0) & (j >= 0) & (i < FP.NX) & (j < FP.NZ); halt[j[m], i[m]] = True
+    def weich(): w = np.clip((ndimage.distance_transform_edt(~halt) * 4 - 8) / 20, 0, 1); return w * w * (3 - 2 * w)
+    for b, ox, oz, _ in FF.haeuser_laden(ein)[0].values(): p = FP.ring(b["p"], ox, oz, .1); fest(dicht(np.vstack([p, p[:1]])), .06, "Haus")
+    for l in RL["lines"]:
+        if not l.get("br") and not l.get("tu"): p = np.array(l["p"], float).reshape(-1, 3)[:, [0, 2]]; fest(dicht(p), .02, "Gleis")
+    for i, e in enumerate(R["edges"]):
+        k = FP.Kante(i, e)
+        if k.br: fest(np.array([k.P[0], k.P[-1]]), .03, "Deck")
+    j, i = np.nonzero(np.abs(G.h - alt) > .005); q = np.stack([FP.X0 + 4. * i, FP.Z0 + 4. * j], 1)
+    for x, z, r in FEST: m = np.hypot(*(q - [x, z]).T) < r; halt[j[m], i[m]] = True; zahl["Ort"] = zahl.get("Ort", 0) + int(m.sum())
+    KS = [k for i, e in enumerate(R["edges"]) if e["c"] <= 9 and not e.get("tu") and not (k := FP.Kante(i, e)).br and k.L > 8]; neu = G.h.copy()
+    def welle(H, q): y = H(*q.T); return np.abs(y[7:-7] - (y[:-14] + y[14:]) / 2)
+    for _ in range(5):
+        w = weich(); G.h[:] = alt + (neu - alt) * w; n0 = int(halt.sum())
+        for k in KS:
+            q, n = k.lage(np.arange(0, k.L, .5)); v = min(k.e["w"] / 4, 1.7); mehr, ab, was = (.01, .05, "Straße") if k.c <= straßen else (.05, .1, "Weg")
+            for o in (-v, 0, v): p = q + n * o; b = welle(G, p); m = b > np.maximum(welle(A, p) + mehr, ab); m.any() and fest(np.concatenate([p[7:-7][m], p[:-14][m], p[14:][m]]), .005, was)
+        if int(halt.sum()) == n0: break
+    G.h[:] = alt + (neu - alt) * weich(); j, i = np.nonzero(G.h > alt + .02); q = np.stack([FP.X0 + 4. * i, FP.Z0 + 4. * j], 1); w = spiegel(q); m = (w > -50) & (alt[j, i] < w - .02) & (G.h[j, i] > w - .1); j, i, q = j[m], i[m], q[m]
+    T = shapely.STRtree([shapely.LineString(e["p"] if isinstance(e["p"][0], list) else np.reshape(e["p"], (-1, 2))) for e in R["edges"] if e["c"] <= 9]); m = np.ones(len(q), bool); m[T.query(shapely.points(q), predicate="dwithin", distance=5.7)[0]] = False; G.h[j[m], i[m]] = alt[j[m], i[m]]; zahl["Bach"] = f"{int(m.sum())} von {len(m)}"; info(f"Geschont: {zahl}, danach {int((np.abs(G.h - alt) > .005).sum())} Knoten anders")
+
+
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--nur", default="wege,stege,ufer,haeuser,wellen,nass,bett,gelaende"); ap.add_argument("--probe", action="store_true"); ap.add_argument("--netz", default=NETZ); ap.add_argument("--ein", default=FP.STANDARD); ap.add_argument("--funde", help="weitere netz.json früherer Runden, mit Komma"); ap.add_argument("--gelaende", help="terrain.bin, von dem das Gelände ausgeht (sonst das aktuelle)"); ap.add_argument("--vorher", help="terrain.bin vor dem Glätten, für bett (sonst der Stand zu Beginn)"); a = ap.parse_args(); nur = a.nur.split(","); t0 = time.time(); info = lambda *t: print(*t, flush=True)
+    ap = argparse.ArgumentParser(); ap.add_argument("--nur", default="wege,stege,ufer,haeuser,wellen,nass,bett,gelaende"); ap.add_argument("--probe", action="store_true"); ap.add_argument("--feld", type=float, default=.04, help="Wellen auf Feld- und Radwegen (Klassen 7 und 8) ab so vielen Metern neben der Sehne: auf Deichkronen hebt die Schwalbe sonst bei 50 km/h ständig ab"); ap.add_argument("--netz", default=NETZ); ap.add_argument("--ein", default=FP.STANDARD); ap.add_argument("--funde", help="weitere netz.json früherer Runden, mit Komma"); ap.add_argument("--gelaende", help="terrain.bin, von dem das Gelände ausgeht (sonst das aktuelle)"); ap.add_argument("--vorher", help="terrain.bin vor dem Glätten, für bett (sonst der Stand zu Beginn)"); a = ap.parse_args(); nur = a.nur.split(","); t0 = time.time(); info = lambda *t: print(*t, flush=True)
     stand = lambda: [os.stat(f"{a.ein}/{f}").st_mtime_ns for f in ("roads.json", "terrain.bin", "buildings/index.json")]; erst = stand()
     lade = lambda f: json.load(open(f)); R, RL, W = (lade(f"{a.ein}/{n}.json") for n in ("roads", "rail", "water")); G = FP.Gelaende(a.gelaende or f"{a.ein}/terrain.bin"); F = [q for n in [f"{a.netz}/netz.json", *(a.funde or "").split(",")] if n for q in lade(n)["funde"]]; spiegel = wasser(W); vor = G.h.copy()
     if "wege" in nur: wege(R, lade(f"{a.netz}/wege.json"), info)
@@ -171,12 +213,13 @@ def main():
     if "ufer" in nur: ufer(R, G, spiegel, F, info)
     B = haeuser(R, G, a.ein, info) if "haeuser" in nur else {}
     if {"gelaende", "nass", "bett"} & set(nur):
-        tot = {k for k, l in FF.knoten(R).items() if len(l) == 1}; O, soll = ([], []) if "gelaende" not in nur else stellen(R, G, [f for f in F if f["art"] != "wasser" or not ({R["edges"][f["kante"]]["a"], R["edges"][f["kante"]]["b"]} & tot and f["kante"] != 6650)], spiegel, info); O += eng + (wellen(R, G, info) if "wellen" in nur else []); O = [o for o in O if FP.X0 + 16 + o[2] < o[0] < -FP.X0 - 16 - o[2] and FP.Z0 + 16 + o[2] < o[1] < FP.Z0 + 4 * (FP.NZ - 1) - 16 - o[2]]; info("Gelände:", len(O), "Stellen,", len(soll), "Proben über Wasser")
-        if O: FF.gelaende(R, G, RL, FF.rohhoehe(), O, info, soll)
+        tot = {k for k, l in FF.knoten(R).items() if len(l) == 1}; O, soll = ([], []) if "gelaende" not in nur else stellen(R, G, [f for f in F if f["art"] != "wasser" or not ({R["edges"][f["kante"]]["a"], R["edges"][f["kante"]]["b"]} & tot and f["kante"] != 6650)], spiegel, info); RB = deiche(R, G, info) if "wellen" in nur else R; O += eng + (wellen(R, G, info) + wellen(RB, G, info, 8, a.feld, 7) if "wellen" in nur else []); O = [o for o in O if FP.X0 + 16 + o[2] < o[0] < -FP.X0 - 16 - o[2] and FP.Z0 + 16 + o[2] < o[1] < FP.Z0 + 4 * (FP.NZ - 1) - 16 - o[2]]; info("Gelände:", len(O), "Stellen,", len(soll), "Proben über Wasser")
+        if O: FF.gelaende(RB, G, RL, FF.rohhoehe(), O, info, soll)
         if "nass" in nur and (N := nass(R, G, spiegel, info))[0]: FF.gelaende(R, G, RL, FF.rohhoehe(), N[0], info, N[1])
         if "bett" in nur: bachbett(R, G, FP.Gelaende(a.vorher).h if a.vorher else vor, spiegel, info)
+        if "wellen" in nur: schonen(R, RL, G, vor, a.ein, spiegel, info)
         for x, z, y in FF.SCHWELLE: j, i = int((z - FP.Z0) / 4), int((x - FP.X0) / 4); G.h[j, i] = max(G.h[j, i], y)
-        info(FF.unter_decks(R, G)); wellen(R, G, info)
+        info(FF.unter_decks(R, G)); wellen(R, G, info); wellen(R, G, info, 8, a.feld, 7)
     d = np.abs(G.h - vor); info(f"{int((d > .005).sum())} Geländeknoten geändert, höchstens {d.max():.2f} m, {time.time() - t0:.0f} s")
     if a.probe: return
     if stand() != erst: info("Die Daten hat inzwischen jemand geändert (haus_frei.py läuft auch): noch einmal von vorn"); return main()

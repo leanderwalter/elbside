@@ -83,7 +83,7 @@ export default {
   tagstunde(h) { return edition.winter && h >= 5 && h <= 21.5 ? 8.4 + (h - 5) / 16.5 * 7.8 : h; },
   /** w: clear | cloudy | rain | fog | storm | snow | auto; sek = Dauer des Übergangs (0 = sofort). Bleibt mindestens zehn Minuten, danach wechselt es wieder von selbst. */
   setWeather(w, sek) {
-    if (w === 'auto') { this.frei = 0; return; } if (!WETTER[w]) return; w = imWinter(w); this.frei = 600; this._wechsel(w, sek ?? (this.ctx?.time.now < 4 ? 0 : 7));
+    if (w === 'auto') { this.frei = 0; return; } if (!WETTER[w]) return; w = imWinter(w); if (w === 'snow' && !edition.winter && this.ctx?.query.get('weather') !== 'snow') w = 'cloudy'; /* ein im Winter gemerktes Wetter schneit den Sommer nicht ein (nur ?weather=snow darf das) */ this.frei = 600; this._wechsel(w, sek ?? (this.ctx?.time.now < 4 ? 0 : 7));
   },
   /** Blitz mit Donner, optional an einem Ort */
   flash(x, z) {
@@ -98,7 +98,7 @@ export default {
 
   // --- Ablauf ---
   update(dt, ctx) {
-    this.hour = (this.hour + dt / 150 * this.speed * (edition.winter && this.speed === 1 && this.hour > 15.8 && this.hour < 20 ? .5 : 1)) % 24; /* der Winterabend darf doppelt so lange dauern */ const std = Math.floor(this.hour); if (std !== this.std) { this.std = std; ctx.bus.emit('sky:hour', { hour: std }); }
+    this.hour = (this.hour + dt / 150 * this.speed * (edition.winter && this.speed === 1 && this.hour > 15.8 && this.hour < 20 ? .5 * (ctx.weihnachtsmarkt?.zeitlupe ?? 1) : 1)) % 24; /* der Winterabend darf doppelt so lange dauern, auf dem offenen Weihnachtsmarkt noch länger */ const std = Math.floor(this.hour); if (std !== this.std) { this.std = std; ctx.bus.emit('sky:hour', { hour: std }); }
     if (!ctx.query.has('test')) { if (this.frei > 0) this.frei -= dt; else if (!ctx.minigames?.active && (this.naechstes -= dt) < 0) this._zufall(); if ((this.merk = (this.merk ?? 0) + dt) > 20) { this.merk = 0; ctx.save.set('sky', { hour: +this.hour.toFixed(2) }); } }
     U.time.value += dt;
     if (this.nach) { this.ueber = Math.min(1, this.ueber + dt / this.dauer); const t = this.ueber * this.ueber * (3 - 2 * this.ueber); for (const k in this.nach) this.w[k] = k === 'dunst' ? Math.exp(mix(Math.log(this.von[k]), Math.log(this.nach[k]), t)) : mix(this.von[k], this.nach[k], t); if (this.ueber >= 1) this.nach = null; }

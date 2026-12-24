@@ -9,7 +9,7 @@ const A = new THREE.Vector3(), B = new THREE.Vector3(), UM = 135, ALLE = 20;
 /** Platz und Auftreten. ort(w): {x, z, h, y?, sitz?}; spiel: [Bewegung, Sekunden, Angaben?]…; zeit: [von, bis]; zeichne: Mitbringsel je Bild */
 const PLATZ = {
   egon: { outfit: 'bauer', female: false, age: 68, hat: 'stroh', seed: 4401, ort: (w, b) => b.amWeg(314, 340, 2.2, 60), spiel: [['hips', 9], ['arms', 7], ['scan', 5], ['angry', 3]], zeit: [6, 21], zeichne: (D, p) => { D.an(p.m, 'gieskanne', .62, 0, -.1, 0, .6, 0, '#5b8f6a'); } },
-  lindner: { outfit: 'anzug', female: true, age: 52, color: '#5b6f8f', seed: 4402, dinge: { koffer: 1 }, ort: (w) => { const q = { x: 1232, z: -152 }, y = w.ground(q.x, q.z, 12, 3).y; return { ...q, h: PI * .4, y }; }, spiel: [['arms', 8], ['phone', 6, { call: false }], ['sad', 4], ['scan', 6], ['no', 2]], zeit: [5, 23.5] },
+  lindner: { outfit: 'anzug', female: true, age: 52, color: '#5b6f8f', seed: 4402, dinge: { koffer: 1 }, ort: () => ({ x: 1234, z: -151.5, h: PI * .4, y: 9.1 }) /* Bahnsteig, zwei Meter neben dem Treppengeländer */, spiel: [['arms', 8], ['phone', 6, { call: false }], ['sad', 4], ['scan', 6], ['no', 2]], zeit: [5, 23.5] },
   manne: { outfit: 'regen', female: false, age: 58, hat: 'cap', color: '#4d5f3a', seed: 4403, ort: (w, b) => b.amWasser(405, 925), spiel: [['fish', 30]], zeit: [4.5, 22], zeichne: (D, p, b) => { D.an(p.m, 'klappstuhl', .15, 0, .75); D.an(p.m, 'eimer', -.55, 0, .1, 0, .4, 0, '#d9c24a'); b.angeln(D, p); } },
   fehling: { outfit: 'anzug', female: false, age: 61, hat: 'zylinder', color: '#5a2f3d', seed: 4404, dinge: { buch: 1 }, ort: () => ({ x: -391.5, z: -9.5, h: PI * .72 }), spiel: [['talk', 7], ['point', 4], ['read', 7], ['nod', 2]], zeit: [8, 20] },
   emil: { outfit: 'kind', female: false, age: 9, height: 1.32, color: '#d9583b', seed: 4405, ort: (w, b) => b.amWeg(-152, 189, 1.3, 50), spiel: [['sad', 6], ['scan', 6], ['think', 4], ['shrug', 2]], zeit: [7, 20.5] },
@@ -61,7 +61,7 @@ export class Bewohner {
     if (L.sitz) this.sitzen(b); if (a.koerper) b.koerper = P.ctx.world.addCollider(a.koerper(p));
   }
   sitzen(b) { const p = b.ped, L = b.lage; if (L.sitz.besetzt && L.sitz.besetzt !== p && L.sitz.besetzt.aktiv) this.p.entlassen(L.sitz.besetzt); L.sitz.besetzt = p; p.sitz = L.sitz; p.pos.x = L.x; p.pos.z = L.z; p.h = p.hz = L.h; p.vx = p.vz = 0; b.takt = 0; }
-  geht(b) { const p = b.ped; b.ped = null; this.p.ctx.ui?.marker?.('bewohner:' + b.id, null); if (b.koerper) { this.p.ctx.world.removeCollider(b.koerper); b.koerper = null; } if (b.lage.sitz?.besetzt === p) b.lage.sitz.besetzt = null; if (p.aktiv) this.p.entlassen(p); b.lage = b.platz.ort === PLATZ.lindner.ort ? null : b.lage; }
+  geht(b) { const p = b.ped; b.ped = null; this.p.ctx.ui?.marker?.('bewohner:' + b.id, null); if (b.koerper) { this.p.ctx.world.removeCollider(b.koerper); b.koerper = null; } if (b.lage.sitz?.besetzt === p) b.lage.sitz.besetzt = null; if (p.aktiv) this.p.entlassen(p); }
   lebt(b, dt, s, d) {
     const p = b.ped, L = b.lage, P = this.p, { ctx } = P; if (!p.aktiv) { b.ped = null; return; }
     if (p.zustand === 'fremd' && !p.auftrag && !p.sitz) { // nach einem Schreck wieder an den Platz

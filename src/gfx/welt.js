@@ -81,7 +81,7 @@ void weltWetter( inout vec3 alb, inout float ro, inout vec3 N, vec3 P, mat4 vm )
     if ( s > .003 ) {
       float q = smoothstep( .42, .72, n.y + ( g - .5 ) * .5 ) * smoothstep( 0., .25 + .35 * g, s ); vec3 sn = vec3( .82, .86, .92 );
       if ( win > .01 ) { // liegt schon länger: Wehen, weiche Kanten, nah glitzert es
-        if ( weltDecke >= 0. ) q = smoothstep( .3, .6, n.y ) * clamp( weltDecke, 0., 1. ) * min( 1., s * 1.1 );
+        q = max( q, smoothstep( .27, .5, n.y + ( g - .5 ) * .24 ) * smoothstep( 0., .3, s ) ); /* auch steile Dächer sind weiß, nicht fleckig */ if ( weltDecke >= 0. ) q = smoothstep( .3, .6, n.y ) * clamp( weltDecke, 0., 1. ) * min( 1., s * 1.1 );
         float nah = clamp( 1.3 - length( P - cameraPosition ) * .06, 0., 1. ), fl = nah > 0. ? step( .982, weltHash( floor( P.xz * 46. ) + floor( P.y * 23. ) ) ) * nah * q : 0.;
         sn *= .9 + .2 * g; N = normalize( mix( N, ( vm * vec4( 0., 1., 0., 0. ) ).xyz, q * .4 * smoothstep( .8, .98, n.y ) ) ); alb = mix( alb, sn, q * .97 ); ro = mix( ro, .86 - .6 * fl, q );
       } else { alb = mix( alb, sn, q * .96 ); ro = mix( ro, .82, q ); }

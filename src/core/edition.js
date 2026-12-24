@@ -11,6 +11,8 @@ const IDS = ['sommer', 'weihnachten'], SCHLUESSEL = 'elbside.edition';
 const Q = new URLSearchParams(globalThis.location?.search ?? '');
 /** Jahr, in dem die Weihnachtszeit begonnen hat, oder 0 außerhalb */
 export function saison(d = new Date()) { const m = d.getMonth(), t = d.getDate(); return m === 11 || m === 10 && t >= 23 ? d.getFullYear() : m === 0 && t <= 6 ? d.getFullYear() - 1 : 0; }
+/** Wo im Fest wir gerade sind: 'advent' (bis 22.12.), 'vorabend' (23.12., gilt auch außerhalb der Saison), 'heiligabend', 'fest' (25. und 26.12.), 'danach' (bis 6.1.). Für alles, was „morgen ist Heiligabend“ sagt */
+export function festtag(d = new Date()) { const t = d.getDate(); if (!saison(d)) return 'vorabend'; if (d.getMonth() !== 11) return d.getMonth() ? 'advent' : 'danach'; return t < 23 ? 'advent' : t < 24 ? 'vorabend' : t < 25 ? 'heiligabend' : t < 27 ? 'fest' : 'danach'; }
 /** gemerkt: { id, jahr } (jahr = Saison der Wahl, 0 = außerhalb) */
 export function waehle(url, test, gemerkt, d = new Date()) {
   if (IDS.includes(url)) return url; if (test || !globalThis.location) return 'sommer'; /* auch in Prüfskripten ohne Browser */ const s = saison(d), g = IDS.includes(gemerkt?.id) ? gemerkt : null;

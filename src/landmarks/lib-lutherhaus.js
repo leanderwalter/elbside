@@ -2,13 +2,14 @@
 // Alles wird direkt in wenige große Netze geschrieben (je Stoff eines, Farben als Eckfarben). Zwei Gruppen: 'grob' (immer) und 'fein' (Sprossen, Zierrat, nur nah).
 // Wandkoordinaten (Flucht): von außen gesehen u nach rechts, y hoch (absolut), n nach außen. Grundrisse gegen den Uhrzeigersinn (Norden oben), jede Kante a->b ist dann von außen gesehen links->rechts.
 import * as THREE from 'three';
+import { amStueck } from './lib-stueck.js';
 import { mat } from '../gfx/materials.js';
 
 const C = new THREE.Color(), V2 = THREE.Vector2, TAU = Math.PI * 2;
 const W = { vertexColors: true, color: '#ffffff' }, L = { ...W, local: false };
 const STOFF = {
   putz: ['plaster', W], rau: ['plaster', { ...W, strength: 2.6, scale: 1.5 }], stein: ['concrete', { ...W, strength: .8 }], quader: ['sandstone', W], bruch: ['stone', W], dach: ['rooftile', W], schiefer: ['slate', W], ziegel: ['brick', W],
-  holz: ['wood', L], balken: ['darkwood', L], metall: ['metal', L], bronze: ['bronze', L], weiss: ['white', L], pflaster: ['cobble', W], platten: ['paving', W], laub: ['leaf', { ...W, side: THREE.DoubleSide }], gras: ['grass', W], erde: ['dirt', W], stoff: ['fabric', L], glas: ['darkglass', W], borke: ['bark', L],
+  holz: ['wood', L], balken: ['darkwood', L], metall: ['metal', L], bronze: ['bronze', L], weiss: ['white', L], pflaster: ['cobble', W], platten: ['paving', W], laub: ['leaf', { ...W, side: THREE.DoubleSide }], gras: ['grass', W], erde: ['dirt', W], stoff: ['fabric', L], schirm: ['fabric', L], glas: ['darkglass', W], borke: ['bark', L],
   innenputz: ['plaster', { ...W, dry: true }], innenziegel: ['brick', { ...W, dry: true }], innenholz: ['wood', { ...L, dry: true }], innenmetall: ['metal', { ...L, dry: true }], papier: ['white', { ...L, dry: true, side: THREE.DoubleSide }],
 };
 /** Material um warmes Lampenlicht im Innenraum erweitern (Schattierung im Shader, keine echten Lichter); L: zwei Lampen, I: Stärke */
@@ -61,8 +62,11 @@ export class Bau {
   constructor(ctx, name) { this.ctx = ctx; this.world = ctx.world; this.name = name; this.sets = new Map(); this.teil = 'grob'; this.col = []; this.fl = []; this.nr = 1; this.schild = null; this.weg = []; }
   set(k) { k = this.teil + '|' + k; let s = this.sets.get(k); if (!s) this.sets.set(k, s = { p: [], n: [], c: [], uv: null, i: [] }); return s; }
   /** nur nah sichtbar */
+  /** dasselbe für Inhalte in Stücken (f, zu: Generatoren) */
+  *feinS(f) { const t = this.teil; if (t !== 'raum' && t !== 'zu') this.teil = 'fein'; yield* f(); this.teil = t; }
   fein(f) { const t = this.teil; if (t !== 'raum' && t !== 'zu') this.teil = 'fein'; f(); this.teil = t; }
   /** Innenraum: nur gezeichnet, wenn die Kamera näher als r an (x,z) ist; zu(): Ersatz (dunkle Scheiben, Tür), wenn nicht */
+  *raumS(x, z, r, f, zu) { const t = this.teil; this.nah = [x, z, r]; this.teil = 'raum'; yield* f(); if (zu) { this.teil = 'zu'; zu(); } this.teil = t; }
   raum(x, z, r, f, zu) { const t = this.teil; this.nah = [x, z, r]; this.teil = 'raum'; f(); if (zu) { this.teil = 'zu'; zu(); } this.teil = t; }
   rgb(f) { if (Array.isArray(f)) return f; const c = (this.cc ??= new Map()).get(f); if (c) return c; C.set(f); const r = [C.r, C.g, C.b]; this.cc.set(f, r); return r; }
   /** Farbe leicht verändert (k = 1 gleich) */
@@ -227,20 +231,21 @@ export class Bau {
   kreis(x, z, r, y0, y1, o = {}) { return this.fest({ type: 'circle', x, z, r, y0, y1, ...o }); }
 
   /** Netze bauen. -> { object3d, colliders, update } */
-  fertig(x, z, { weit = 260, zusammen = {} } = {}) {
+  fertig(x, z, o) { return amStueck(this.fertigS(x, z, o)); }
+  *fertigS(x, z, { weit = 260, zusammen = {} } = {}) {
     const g = new THREE.Group(), fein = new THREE.Group(), raum = new THREE.Group(), zu = new THREE.Group(), wohin = { grob: g, fein, raum, zu }; g.name = this.name; fein.name = this.name + ':fein'; raum.name = this.name + ':raum'; zu.name = this.name + ':zu'; raum.visible = false; g.add(fein, raum, zu); let tri = 0, n = 0; const night = [], rl = { value: (this.lampen ?? []).map((p) => new THREE.Vector3(...p)) }, ri = { value: 0 }; if (this.lampen) night.push((v) => { ri.value = .18 + v * .95; });
     const klein = { fein: [700, 'stoff papier bronze balken holz dach schiefer innenholz innenmetall innenputz ziegel quader borke'], grob: [220, 'stoff papier bronze metall balken innenmetall innenholz'], raum: [900, 'innenputz stoff bronze holz weiss'], zu: [0, ''] };
     // Kleine Mengen zusammenlegen: weniger Zeichenaufrufe
     const nach = (key, ziel) => { const s = this.sets.get(key), z = this.sets.get(ziel) ?? { p: [], n: [], c: [], uv: null, i: [] }, o = z.p.length / 3; this.sets.set(ziel, z); for (const q of 'pnc') for (const v of s[q]) z[q].push(v); for (const v of s.i) z.i.push(v + o); this.sets.delete(key); };
     for (const [a, z] of Object.entries(zusammen)) if (this.sets.has(a)) nach(a, z);
     for (const k of ['glas', 'glasAn', 'glut', 'laub']) if (this.sets.has('fein|' + k)) nach('fein|' + k, 'grob|' + k); for (const [a, m, z] of [['fein|metall', 1500, 'fein|weiss'], ['fein|stein', 1000, 'grob|stein'], ['grob|bruch', 130, 'grob|stein']]) if (this.sets.has(a) && this.sets.get(a).i.length / 3 < m) nach(a, z);
-    for (const [key, s] of [...this.sets]) { const [t, k] = key.split('|'), [m, l] = klein[t]; if (s.i.length / 3 >= m || !l.split(' ').includes(k)) continue; nach(key, t === 'raum' ? 'raum|papier' : t + '|weiss'); }
+    for (const [key, s] of [...this.sets]) { const [t, k] = key.split('|'), [m, l] = klein[t]; if (s.i.length / 3 >= m || !l.split(' ').includes(k)) continue; nach(key, t === 'raum' ? 'raum|papier' : t + '|weiss'); yield; }
     for (const [key, s] of this.sets) { const [t, k] = key.split('|'); if (!s.i.length) continue; const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(s.p, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(s.n, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(s.c, 3)); if (s.uv) G.setAttribute('uv', new THREE.Float32BufferAttribute(s.uv, 2)); G.setIndex(s.i); G.computeBoundingSphere();
       let M; if (k === 'glasAn') { M = new THREE.MeshStandardMaterial({ color: '#2b3033', roughness: .14, metalness: .1, emissive: '#ffb25c', emissiveIntensity: 0, vertexColors: true }); night.push((v) => { M.emissiveIntensity = v * 1.05; }); } else if (k === 'glut') { M = new THREE.MeshStandardMaterial({ color: '#fff2d8', roughness: .5, emissive: '#ffcf8a', emissiveIntensity: .25, vertexColors: true }); night.push((v) => { M.emissiveIntensity = .25 + v * 1.9; }); } else if (k === 'glutimmer') M = new THREE.MeshStandardMaterial({ color: '#fff2d8', emissive: '#ffcf8a', emissiveIntensity: 1.5, vertexColors: true });
       else if (k === 'scheibe') M = new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: .1, metalness: 0, transparent: true, opacity: .28, depthWrite: false, side: THREE.DoubleSide });
       else if (k === 'schrift') { const T = this.schild.t ??= new THREE.CanvasTexture(this.schild.c); T.colorSpace = THREE.SRGBColorSpace; T.anisotropy = 8; M = new THREE.MeshStandardMaterial({ map: T, transparent: true, alphaTest: .35, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); } else { const d = STOFF[k]; if (!d) throw new Error('Stoff ' + k); M = mat(...d); }
       if (t === 'raum' && !/glut|scheibe/.test(k)) { if (k === 'schrift') { M.emissiveMap = M.map; M.emissive.set('#ffb469'); night.push((v) => { M.emissiveIntensity = .05 + v * .3; }); } else if (this.lampen) M = mitLampen(M, rl, ri); }
-      const m = new THREE.Mesh(G, M); m.name = key; m.castShadow = t === 'grob' && !/glas|scheibe|schrift|glut|pflaster|platten|erde/.test(k); m.receiveShadow = !/glas|scheibe|schrift|glut/.test(k); m.matrixAutoUpdate = false; if (!m.castShadow && !m.receiveShadow) m.userData.noShadow = true; if (t === 'fein' || t === 'raum') m.userData.far = false; else if (/putz|rau|stein|quader|ziegel/.test(k)) m.userData.flood = this.flut ?? .35; wohin[t].add(m); tri += s.i.length / 3; n++; }
+      const m = new THREE.Mesh(G, M); m.name = key; m.castShadow = t === 'grob' && !/glas|scheibe|schrift|glut|pflaster|platten|erde/.test(k); m.receiveShadow = !/glas|scheibe|schrift|glut/.test(k); m.matrixAutoUpdate = false; if (!m.castShadow && !m.receiveShadow) m.userData.noShadow = true; if (t === 'fein' || t === 'raum') m.userData.far = false; else if (/putz|rau|stein|quader|ziegel/.test(k)) m.userData.flood = this.flut ?? .35; wohin[t].add(m); tri += s.i.length / 3; n++; yield; }
     if (this.fl.length) { const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(this.fl.flatMap((q) => q.slice(0, 3)), 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(this.fl.flatMap((q) => q.slice(3)), 3)); const M = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, side: THREE.DoubleSide, fog: false }), m = new THREE.Mesh(G, M); m.name = 'fluter'; m.userData.far = false; m.userData.noShadow = true; m.visible = false; m.renderOrder = 2; g.add(m); night.push((v) => { m.visible = v > .02; M.opacity = v * .8; }); tri += this.fl.length / 3; n++; }
     this.sets.clear(); const { camera, sky } = this.ctx; let last = -1; g.userData = { dreiecke: tri, netze: n };
     const update = (dt) => { const d = Math.hypot(camera.position.x - x, camera.position.z - z); fein.visible = d < weit * (this.ctx.quality ? 1 : .6); if (this.nah) { const [a, b, r] = this.nah; raum.visible = Math.hypot(camera.position.x - a, camera.position.z - b) < r; zu.visible = !raum.visible; } const v = this.ctx.sky?.night ?? sky?.night ?? 0; if (Math.abs(v - last) > .004) { last = v; for (const f of night) f(v); } this.jedesBild?.(dt, d); };

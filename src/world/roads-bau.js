@@ -1,5 +1,5 @@
 // Baut Straßenflächen je Kachel als fertige Puffer (Worker). Flächen folgen exakt den Dreiecken des 4-m-Geländes, darum taucht nie Boden durch.
-import { Netz, HUB, AUSSEN, RAMPE, gehbreite, unterirdisch } from './roads-net.js';
+import { Netz, HUB, AUSSEN, RAMPE, AUFFAHRT, gehbreite, unterirdisch } from './roads-net.js';
 export const X0 = -5120, Z0 = -4096, TILE = 512, NTX = 20, NTZ = 15;
 export const B = { ASPHALT: 0, KOPF: 1, PLATTE: 2, BETON: 3, KLEIN: 4, BORD: 5, KIES: 6, ERDE: 7, SCHOTTER: 8, FARBE: 20, BILD: 22, ROT: 23 };
 /** Merker (Byte 0 von aI1): Rinne/Bord rechts, links, weicher Rand, Feldweg mit Grasnarbe, Stufen, rot, Randstein rechts, links */
@@ -54,7 +54,7 @@ function teilen(P, a, b, c) { const L = [], R = []; for (let i = 0, n = P.length
 function schneiden(P, a, b, raus) { let lo = 1e9, hi = -1e9; for (const p of P) { const v = a * p[0] + b * p[1]; if (v < lo) lo = v; if (v > hi) hi = v; } for (let c = (Math.floor(lo / 4 + 1e-5) + 1) * 4; c < hi - 1e-4; c += 4) { const [L, R] = teilen(P, a, b, c); if (L.length > 2) raus.push(L); P = R; if (P.length < 3) return; } raus.push(P); }
 
 export class Bauer {
-  constructor(roads, hoehen, klassen) { this.net = new Netz(roads); this.g = new Gelaende(hoehen); this.kl = klassen; this.tol = .012; this._kacheln(); }
+  constructor(roads, hoehen, klassen) { this.net = new Netz(roads); this.g = new Gelaende(hoehen); this.net.grund = (x, z) => this.g.y(x, z); this.kl = klassen; this.tol = .012; this._kacheln(); }
   klasse(x, z) { if (!this.kl) return 0; const i = (x - X0) / 2 | 0, j = (z - Z0) / 2 | 0; return i < 0 || j < 0 || i >= 5120 || j >= 3840 ? 0 : this.kl[j * 5120 + i]; }
   _kacheln() {
     const T = this.kach = Array.from({ length: NTX * NTZ }, () => ({ e: new Set(), n: [] })), { edges, nodes } = this.net, id = (x, z) => { const i = Math.floor((x - X0) / TILE), j = Math.floor((z - Z0) / TILE); return i < 0 || j < 0 || i >= NTX || j >= NTZ ? -1 : j * NTX + i; };
@@ -65,16 +65,16 @@ export class Bauer {
     for (const e of edges) if (e.c === 8 && !unterirdisch(e)) { let j = 0, m = 0; for (let q = 0; q < e.p.length; q += 2) { m++; const a = Math.round(e.p[q] / 12) + 600, b = Math.round(e.p[q + 1] / 12) + 600; if (gr.has(k(a, b)) || gr.has(k(a + 1, b)) || gr.has(k(a - 1, b)) || gr.has(k(a, b + 1)) || gr.has(k(a, b - 1))) j++; } e.rot = j / m > .6; }
   }
   normal(x, z) { const g = this.g, e = 3, a = g.y(x - e, z) - g.y(x + e, z), b = g.y(x, z - e) - g.y(x, z + e), l = 1 / Math.hypot(a, 2 * e, b); this._n = [a * l, 2 * e * l, b * l]; return this._n; }
-  /** Vieleck auf das Gelände legen. P: [[x, z, u, s, lift], ...] konvex */
-  decke(M, P, tol = this.tol) {
+  /** Vieleck auf das Gelände legen. P: [[x, z, u, s, lift], ...] konvex. hub(s, y): zusätzliche Höhe über dem Gelände y, an jeder Schnittecke neu gerechnet */
+  decke(M, P, tol = this.tol, hub = null) {
     let A = 0; for (let i = 0, n = P.length; i < n; i++) { const p = P[i], q = P[(i + 1) % n]; A += p[0] * q[1] - q[0] * p[1]; } if (Math.abs(A) < 1e-4) return; if (A > 0) P = P.slice().reverse();
     const s1 = [], s2 = [], s3 = []; schneiden(P, 1, 0, s1); for (const q of s1) schneiden(q, 0, 1, s2); for (const q of s2) schneiden(q, 1, 1, s3); const g = this.g;
-    if (s3.length > 1) { // eben genug? dann ungeteilt
+    if (s3.length > 1 && !hub) { // eben genug? dann ungeteilt
       const [a, b] = P; let c = P[2]; const ya = g.y(a[0], a[1]) + a[4], yb = g.y(b[0], b[1]) + b[4], yc = g.y(c[0], c[1]) + c[4], bx = b[0] - a[0], bz = b[1] - a[1], cx = c[0] - a[0], cz = c[1] - a[1], d = bx * cz - bz * cx; let eben = Math.abs(d) > .02;
       if (eben) { const mx = ((yb - ya) * cz - (yc - ya) * bz) / d, mz = ((yc - ya) * bx - (yb - ya) * cx) / d; aus: for (const q of s3) for (const p of q) if (Math.abs(ya + mx * (p[0] - a[0]) + mz * (p[1] - a[1]) - g.y(p[0], p[1]) - p[4]) > tol) { eben = false; break aus; } }
       if (eben) { s3.length = 0; s3.push(P); }
     }
-    for (const q of s3) { const i = []; for (const p of q) { const n = this.normal(p[0], p[1]); i.push(M.v(p[0], g.y(p[0], p[1]) + p[4], p[1], n[0], n[1], n[2], p[2], p[3])); } for (let k = 2; k < i.length; k++) M.t(i[0], i[k - 1], i[k]); }
+    for (const q of s3) { const i = []; for (const p of q) { const n = this.normal(p[0], p[1]); const y = g.y(p[0], p[1]); i.push(M.v(p[0], y + p[4] + (hub ? hub(p[3], y) : 0), p[1], n[0], n[1], n[2], p[2], p[3])); } for (let k = 2; k < i.length; k++) M.t(i[0], i[k - 1], i[k]); }
   }
   /** Vieleck in fester Höhe (Brücken): P: [[x, z, u, s, y], ...] */
   platte(M, P) { let A = 0; for (let i = 0, n = P.length; i < n; i++) { const p = P[i], q = P[(i + 1) % n]; A += p[0] * q[1] - q[0] * p[1]; } if (A > 0) P = P.slice().reverse(); const i = P.map((p) => M.v(p[0], p[4], p[1], 0, 1, 0, p[2], p[3])); for (let k = 2; k < i.length; k++) M.t(i[0], i[k - 1], i[k]); }
@@ -98,12 +98,19 @@ export class Bauer {
   }
   /** Fußwege auf Plätzen und Pflasterflächen nicht noch einmal zeichnen */
   aufPlatz(i) { const e = this.net.edges[i]; if (e.pl != null) return e.pl; if (e.c < 5 || e.c === 7 || e.c === 6 || e.br) return e.pl = false; const f = this.net.frame(i), p = [0, 0, 0]; let n = 0, m = 0; for (let s = Math.min(1, f.len / 2); s < f.len; s += 3) for (const u of [-1, 1]) { this.net.punkt(f, s, u * (e.w / 2 + 1.2), p); const k = this.klasse(p[0], p[1]); n++; if (k === 6 || k === 11 && e.c >= 8 || k === 7 && e.c >= 8) m++; } return e.pl = n > 0 && m / n > .72; }
+  /** Wie weit an den vier Enden einer Kante (Anfang rechts/links, Ende rechts/links) die Kreuzungsecke reicht: Dort weicht der Bordstein zurück, der Schneesaum läuft aus */
+  saum(i) {
+    const e = this.net.edges[i]; if (e.sm !== undefined) return e.sm; const r = [0, 0, 0, 0]; for (const [n, vor] of [[e.a, true], [e.b, false]]) for (const c of this.net.node(n).ecken) { if (c.A.zufahrt || c.B.zufahrt || c.A.part === c.B) continue; if (c.A.i === i && !c.A.vor === !vor) r[vor ? 0 : 3] = c.ea; if (c.B.i === i && !c.B.vor === !vor) r[vor ? 1 : 2] = c.eb; }
+    return e.sm = r.some((v) => v > .5) ? r : null;
+  }
   /** Fahrbahnband einer Kante in Kachel T (-1 = alles) */
   band(M, i, T, fern = 0) {
     const net = this.net, e = net.edges[i], f = net.frame(i), st = this.stil(i), hw = e.w / 2, en = e.c <= 7 && !fern ? net.enden(i) : null; let t0 = 0, t1 = 0, m0 = 0, m1 = 0;
     if (en) { const A = net.node(e.a), Z = net.node(e.b); if (en.a && !en.a.zufahrt && (A.echt || A.f.filter((q) => !q.zufahrt).length > 2)) { t0 = en.a.trim; m0 = en.a.vorrang && !this.ampelKnoten?.has(e.a) ? 0 : t0 + (this.ampelKnoten?.has(e.a) ? 4.2 : 0); } if (en.b && !en.b.zufahrt && (Z.echt || Z.f.filter((q) => !q.zufahrt).length > 2)) { t1 = en.b.trim; m1 = en.b.vorrang && !this.ampelKnoten?.has(e.b) ? 0 : t1 + (this.ampelKnoten?.has(e.b) ? 4.2 : 0); } }
     const ex = [t0, f.len - t1, m0, f.len - m1], w0 = m0 ? 18 : 0, w1 = m1 ? 18 : 0; if (st.m & 1 && !(st.m & 48) && f.len > 60) { if (w0) ex.push(m0 + w0); if (w1) ex.push(f.len - m1 - w1); }
-    const hb = !fern && net.huebe?.[i]; if (hb) for (const u of hb) for (let q = -u.p - 9; q <= u.p + 9; q += q > -u.p - .5 && q < u.p + .5 ? .8 : 1.5) ex.push(u.s + q); const S = fern ? this.fernStationen(f, fern) : this.stationen(f, 4, ex), p = [0, 0, 0], ort = e.v <= 60 && e.c <= 4 && e.s === 0; let ax, az, bx, bz, ya; const rinne = ort ? (e.sw & 1 ? F.RINNE_R : F.STEIN_R) | (e.sw & 2 ? F.RINNE_L : F.STEIN_L) : 0;
+    const hb = !fern && net.huebe?.[i]; if (hb) for (const u of hb) for (let q = -u.p - 9; q <= u.p + 9; q += q > -u.p - .5 && q < u.p + .5 ? .8 : 1.5) ex.push(u.s + q); const ad = fern ? null : net.auf(i), L = Math.min(AUFFAHRT, f.len * .5), naht = (s) => ad && (ad[0] != null && s < L - .01 || ad[1] != null && f.len - s < L - .01); if (ad) for (let q = 1; q <= L; q += 1.5) ex.push(ad[0] != null ? q : -1, ad[1] != null ? f.len - q : -1); if (ad) ex.push(ad[0] != null ? L : -1, ad[1] != null ? f.len - L : -1);
+    const sm = !en || e.br || (st.m & 48) === 16 || st.b > B.KLEIN ? null : this.saum(i), aus = (v, q) => Math.max(0, Math.min(1.6, (Math.max(sm[v] - q, q - f.len + sm[v + 2])) * .42)); if (sm) sm.forEach((v, k) => { for (let q = v; q > 0 && q > v - 4; q -= 1.3) ex.push(k < 2 ? q : f.len - q); });
+    const S = fern ? this.fernStationen(f, fern) : this.stationen(f, 4, ex), p = [0, 0, 0], ort = e.v <= 60 && e.c <= 4 && e.s === 0; let ax, az, bx, bz, ya; const rinne = ort ? (e.sw & 1 ? F.RINNE_R : F.STEIN_R) | (e.sw & 2 ? F.RINNE_L : F.STEIN_L) : 0;
     for (let k = 0; k < S.length; k++) {
       const s = S[k]; net.punkt(f, s, hw, p); const cx = p[0], cz = p[1], yc = p[2]; net.punkt(f, s, -hw, p); const dx = p[0], dz = p[1];
       if (k && (T < 0 || this.id((ax + bx + cx + dx) / 4, (az + bz + cz + dz) / 4) === T)) {
@@ -111,35 +118,39 @@ export class Bauer {
         M.art(st.b, m, hw, st.ton, st.merk | (mR ? rinne : 0), st.x, st.alter, Math.atan2(cz - az + dz - bz, cx - ax + dx - bx));
         if (e.br) { if (fern) this.platte(M, [[ax, az, hw, v, ya + .1], [bx, bz, -hw, v, ya + .1], [dx, dz, -hw, s, yc + .1], [cx, cz, hw, s, yc + .1]]); else this.platte(M, [[ax, az, hw, v, ya + HUB], [bx, bz, -hw, v, ya + HUB], [dx, dz, -hw, s, yc + HUB], [cx, cz, hw, s, yc + HUB]]); }
         else if (fern) { const g = this.g, y0 = Math.max(g.y(ax, az), g.y(bx, bz), g.y((ax + bx) / 2, (az + bz) / 2)) + .1, y1 = Math.max(g.y(cx, cz), g.y(dx, dz), g.y((cx + dx) / 2, (cz + dz) / 2)) + .1; this.platte(M, [[ax, az, hw, v, y0], [bx, bz, -hw, v, y0], [dx, dz, -hw, s, y1], [cx, cz, hw, s, y1]]); }
-        else if (hb && (this.amHub(hb, v) || this.amHub(hb, s))) this.rampe(M, i, [ax, az], [bx, bz], [cx, cz], [dx, dz], v, s, hw);
+        else if (hb && (this.amHub(hb, v) || this.amHub(hb, s)) || naht((v + s) / 2)) this.rampe(M, i, [ax, az], [bx, bz], [cx, cz], [dx, dz], v, s, hw);
+        else if (sm && (aus(0, q) || aus(1, q))) for (const [w, a, b] of [[aus(0, q), hw, 0], [aus(1, q), 0, -hw]]) { // Kreuzungsbereich: jede Seite für sich, der Schneesaum wandert zum Rand hinaus
+          M.ib[1] = w ? Math.round(w * 100) : st.x; M.ia[1] = w ? m | 64 : m; const P = (x0, z0, x1, z1, u, t) => { const k = (hw - u) / (2 * hw); return [x0 + (x1 - x0) * k, z0 + (z1 - z0) * k, u, t, HUB]; }; this.decke(M, [P(ax, az, bx, bz, a, v), P(ax, az, bx, bz, b, v), P(cx, cz, dx, dz, b, s), P(cx, cz, dx, dz, a, s)]); }
         else this.decke(M, [[ax, az, hw, v, HUB], [bx, bz, -hw, v, HUB], [dx, dz, -hw, s, HUB], [cx, cz, hw, s, HUB]]);
       }
       ax = cx; az = cz; bx = dx; bz = dz; ya = yc;
     }
   }
   amHub(l, s) { return l.some((u) => Math.abs(s - u.s) < u.p + 9); }
-  /** Stück einer Fahrbahn an einem Bahnübergang: quer zweigeteilt, Höhe = Gelände + Hub, nie unter dem Gelände */
-  rampe(M, i, a, b, c, d, v, s, hw) { const g = this.g, H = (x, z, q) => { const y = g.y(x, z), h = this.hub(i, q, y); return y + HUB + (h < 0 ? h * .0 : h); }, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], n = [(c[0] + d[0]) / 2, (c[1] + d[1]) / 2], P = (p, u, q) => [p[0], p[1], u, q, H(p[0], p[1], q)]; this.platte(M, [P(a, hw, v), P(m, 0, v), P(n, 0, s), P(c, hw, s)]); this.platte(M, [P(m, 0, v), P(b, -hw, v), P(d, -hw, s), P(n, 0, s)]); }
+  /** Stück einer Fahrbahn an einem Bahnübergang oder vor einem Brückendeck: quer zweigeteilt, Höhe = Gelände + Hub, nie unter dem Gelände */
+  rampe(M, i, a, b, c, d, v, s, hw) { const g = this.g, H = (q, y) => Math.max(0, this.hub?.(i, q, y) ?? 0, this.net.steig(i, q, y)), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], n = [(c[0] + d[0]) / 2, (c[1] + d[1]) / 2], P = (p, u, q) => [p[0], p[1], u, q, HUB]; this.decke(M, [P(a, hw, v), P(m, 0, v), P(n, 0, s), P(c, hw, s)], 0, H); this.decke(M, [P(m, 0, v), P(b, -hw, v), P(d, -hw, s), P(n, 0, s)], 0, H);
+    const W = (p, q, sp, sq) => { const hp = this.net.steig(i, sp, g.y(p[0], p[1])), hq = this.net.steig(i, sq, g.y(q[0], q[1])); if (Math.max(hp, hq) > .03) this.wand(M, [p[0], p[1], sp, HUB + hp, -.05], [q[0], q[1], sq, HUB + hq, -.05]); }; W(a, c, v, s); W(d, b, s, v); } // Flanken der Auffahrt vor einem Brückendeck
   fernStationen(f, max) { const r = [0]; let l = 0; for (let k = 1; k < f.n; k++) { const last = k === f.n - 1; if (!last && f.s[k] - f.s[l] < max && f.nx[k] * f.nx[l] + f.nz[k] * f.nz[l] > .992 && f.nx[k + 1] * f.nx[l] + f.nz[k + 1] * f.nz[l] > .985) continue; const a = r[r.length - 1], n = Math.ceil((f.s[k] - a) / max); for (let q = 1; q <= n; q++) r.push(a + (f.s[k] - a) * q / n); l = k; } return r; }
   /** Fahrbahnecken eines Knotens (Fächer vom Knoten aus) */
   ecken(M, kn) {
-    const u = (x, z) => [x, z, x, z, HUB]; for (const c of kn.ecken) { const m = c.A.c > c.B.c || c.A.c === c.B.c && c.A.hw < c.B.hw ? c.A : c.B; if ((c.A.zufahrt || c.B.zufahrt) && kn.geh.length) { const h = c.A.zufahrt ? c.B.wl : c.A.wr; if (h && !(c.A.zufahrt && c.B.zufahrt)) continue; } const st = this.stil(m.i); M.art(st.b, 0, 0, st.ton, st.merk & F.ROT, 0, st.alter, 0);
-      for (let k = 2; k < c.I.length; k += 2) { const P = [u(kn.x, kn.z), u(c.I[k - 2], c.I[k - 1]), u(c.I[k], c.I[k + 1])]; if (kn.y != null) { for (const q of P) q[4] = kn.y + HUB; this.platte(M, P); } else this.decke(M, P); } }
+    const u = (x, z) => [x, z, x, z, HUB]; for (const c of kn.ecken) { const da = c.A.c === c.B.c && c.A.e.s !== c.B.e.s && c.A.part !== c.B && kn.f.length > 2, m = da ? !c.A.part !== !c.B.part ? c.A.part ? c.A : c.B : c.A.hw < c.B.hw ? c.B : c.A : c.A.c > c.B.c || c.A.c === c.B.c && c.A.hw < c.B.hw ? c.A : c.B; /* gleicher Rang, zweierlei Belag: Die Ecke gehört zur durchgehenden, sonst breiteren Straße, sonst läge ein Keil aus dem Belag der Seitengasse quer in ihr */ if ((c.A.zufahrt || c.B.zufahrt) && kn.geh.length) { const h = c.A.zufahrt ? c.B.wl : c.A.wr; if (h && !(c.A.zufahrt && c.B.zufahrt)) continue; } const st = this.stil(m.i); let R = 0; // Asphaltecken: u = Weite vom Knoten zum Bordstein, damit der Schneesaum (Winter) der Ecke folgt
+      if (st.b === B.ASPHALT) { R = 25; for (let k = 0; k < c.I.length; k += 2) R = Math.min(R, Math.hypot(c.I[k] - kn.x, c.I[k + 1] - kn.z)); R = Math.round(R * 10) / 10; if (R < 1.5) R = 0; } const o = (x, z) => [x, z, R, 0, HUB]; M.art(st.b, R ? 64 : 0, 0, st.ton, st.merk & F.ROT, R * 10, st.alter, 0);
+      for (let k = 2; k < c.I.length; k += 2) { const P = R ? [[kn.x, kn.z, 0, 0, HUB], o(c.I[k - 2], c.I[k - 1]), o(c.I[k], c.I[k + 1])] : [u(kn.x, kn.z), u(c.I[k - 2], c.I[k - 1]), u(c.I[k], c.I[k + 1])]; if (kn.y != null) { for (const q of P) q[4] = kn.y + HUB; this.platte(M, P); } else this.decke(M, P); } }
     if (kn.fuss.length > 1 && kn.fuss.some((a) => !a.part)) { const a = kn.fuss.reduce((p, q) => q.hw < p.hw ? q : p), st = this.stil(a.i), r = a.hw, P = []; if (this.aufPlatz(a.i)) return; M.art(st.b, 0, 0, st.ton, st.merk & F.ROT, 0, st.alter, 0); for (let k = 0; k < 8; k++) P.push([kn.x + Math.cos(k * Math.PI / 4) * r, kn.z + Math.sin(k * Math.PI / 4) * r, kn.x + Math.cos(k * Math.PI / 4) * r, kn.z + Math.sin(k * Math.PI / 4) * r, kn.y != null ? kn.y + HUB : HUB]); if (kn.y != null) this.platte(M, P); else this.decke(M, P); }
   }
   /** Bordstein + Gehweg eines Stücks: innere und äußere Linie (je [x,z]), s, Bordhöhe. fest = absolute Grundhöhe je Ende */
-  gehstueck(M, i0, o0, s0, h0, i1, o1, s1, h1, w, fest, ton = 128) {
-    const q = .15 / Math.max(.3, w), m0 = [i0[0] + (o0[0] - i0[0]) * q, i0[1] + (o0[1] - i0[1]) * q], m1 = [i1[0] + (o1[0] - i1[0]) * q, i1[1] + (o1[1] - i1[1]) * q], a = Math.atan2(i1[1] - i0[1], i1[0] - i0[0]) - Math.PI / 2, k0 = h0 + (AUSSEN - h0) * q, k1 = h1 + (AUSSEN - h1) * q, y0 = fest ? fest[0] : 0, y1 = fest ? fest[1] : 0, D = (P) => fest ? this.platte(M, P) : this.decke(M, P);
+  gehstueck(M, i0, o0, s0, h0, i1, o1, s1, h1, w, fest, ton = 128, auf = null) {
+    const q = .15 / Math.max(.3, w), m0 = [i0[0] + (o0[0] - i0[0]) * q, i0[1] + (o0[1] - i0[1]) * q], m1 = [i1[0] + (o1[0] - i1[0]) * q, i1[1] + (o1[1] - i1[1]) * q], a = Math.atan2(i1[1] - i0[1], i1[0] - i0[0]) - Math.PI / 2, k0 = h0 + (AUSSEN - h0) * q, k1 = h1 + (AUSSEN - h1) * q, y0 = fest ? fest[0] : 0, y1 = fest ? fest[1] : 0, [a0, b0, a1, b1] = auf ?? [0, 0, 0, 0] /* Auffahrt zum Brückendeck: Bord und Außenkante, vorn und hinten */, c0 = a0 + (b0 - a0) * q, c1 = a1 + (b1 - a1) * q, D = (P) => fest ? this.platte(M, P) : this.decke(M, P);
     // Umlauf prüfen: Vorderseite der Bordwand zeigt von der Gehwegseite weg
     const kreuz = (i1[0] - i0[0]) * (o0[1] - i0[1]) - (i1[1] - i0[1]) * (o0[0] - i0[0]) + (i1[0] - i0[0]) * (o1[1] - i1[1]) - (i1[1] - i0[1]) * (o1[0] - i1[0]), W = (a, b) => kreuz > 0 ? this.wand(M, b, a, !!fest) : this.wand(M, a, b, !!fest);
-    M.art(B.BORD, 0, 0, ton, 0, 0, 0, a); W([i0[0], i0[1], s0, y0 + h0, y0 + HUB - .03], [i1[0], i1[1], s1, y1 + h1, y1 + HUB - .03]); D([[i0[0], i0[1], 0, s0, y0 + h0], [m0[0], m0[1], .15, s0, y0 + k0], [m1[0], m1[1], .15, s1, y1 + k1], [i1[0], i1[1], 0, s1, y1 + h1]]);
-    if (w > .3) { M.art(B.PLATTE, 0, 0, ton, 0, 0, 0, a); D([[m0[0], m0[1], .15, s0, y0 + k0], [o0[0], o0[1], w, s0, y0 + AUSSEN], [o1[0], o1[1], w, s1, y1 + AUSSEN], [m1[0], m1[1], .15, s1, y1 + k1]]); if (!fest) { M.art(B.BORD, 0, 0, ton - 10, 0, 0, 0, a); if (kreuz > 0) this.wand(M, [o0[0], o0[1], s0, AUSSEN, -.12], [o1[0], o1[1], s1, AUSSEN, -.12]); else this.wand(M, [o1[0], o1[1], s1, AUSSEN, -.12], [o0[0], o0[1], s0, AUSSEN, -.12]); } }
+    M.art(B.BORD, 0, 0, ton, 0, 0, 0, a); W([i0[0], i0[1], s0, y0 + h0 + a0, y0 + HUB - .03], [i1[0], i1[1], s1, y1 + h1 + a1, y1 + HUB - .03]); D([[i0[0], i0[1], 0, s0, y0 + h0 + a0], [m0[0], m0[1], .15, s0, y0 + k0 + c0], [m1[0], m1[1], .15, s1, y1 + k1 + c1], [i1[0], i1[1], 0, s1, y1 + h1 + a1]]);
+    if (w > .3) { M.art(B.PLATTE, 0, 0, ton, 0, 0, 0, a); D([[m0[0], m0[1], .15, s0, y0 + k0 + c0], [o0[0], o0[1], w, s0, y0 + AUSSEN + b0], [o1[0], o1[1], w, s1, y1 + AUSSEN + b1], [m1[0], m1[1], .15, s1, y1 + k1 + c1]]); if (!fest) { M.art(B.BORD, 0, 0, ton - 10, 0, 0, 0, a); if (kreuz > 0) this.wand(M, [o0[0], o0[1], s0, AUSSEN + b0, -.12], [o1[0], o1[1], s1, AUSSEN + b1, -.12]); else this.wand(M, [o1[0], o1[1], s1, AUSSEN + b1, -.12], [o0[0], o0[1], s0, AUSSEN + b0, -.12]); } }
   }
   gehwege(M, i, T) {
     const net = this.net, e = net.edges[i]; if (!e.sw || e.c > 5) return; const f = net.frame(i), en = net.enden(i), w = gehbreite(e.c), hw = e.w / 2, ton = 128 + (zufall(e.n + 9, 3) - .5) * 30;
     for (const re of [true, false]) { if (!(e.sw & (re ? 1 : 2))) continue; const g = re ? 1 : -1, a = re ? en.r0 : en.l0, b = f.len - (re ? en.r1 : en.l1), t0 = re ? en.tr0 : en.tl0, t1 = re ? en.tr1 : en.tl1; if (b - a < .2) continue;
-      const S = this.stationen(f, 4, [a, b, t0, t0 + (t0 ? RAMPE : 0), f.len - t1, f.len - t1 - (t1 ? RAMPE : 0)]).filter((s) => s >= a - .06 && s <= b + .06); let v = null;
-      for (const s of S) { const p = net.punkt(f, s, g * hw), q = net.punkt(f, s, g * (hw + w)), h = net.bord(en, f.len, s, re), c = { p, q, s, h }; if (v && this.id((v.p[0] + q[0]) / 2, (v.p[1] + q[1]) / 2) === T) this.gehstueck(M, v.p, v.q, v.s, v.h, p, q, s, h, w, e.br && e.y ? [v.p[2], p[2]] : null, ton); v = c; }
+      const ad = net.auf(i), L = Math.min(AUFFAHRT, f.len * .5), st = (p, s) => net.steig(i, s, this.g.y(p[0], p[1])), S = this.stationen(f, 4, [...(ad ? [L, L / 2, f.len - L, f.len - L / 2] : []), a, b, t0, t0 + (t0 ? RAMPE : 0), f.len - t1, f.len - t1 - (t1 ? RAMPE : 0)]).filter((s) => s >= a - .06 && s <= b + .06); let v = null;
+      for (const s of S) { const p = net.punkt(f, s, g * hw), q = net.punkt(f, s, g * (hw + w)), h = net.bord(en, f.len, s, re), c = { p, q, s, h }; if (v && this.id((v.p[0] + q[0]) / 2, (v.p[1] + q[1]) / 2) === T) this.gehstueck(M, v.p, v.q, v.s, v.h, p, q, s, h, w, e.br && e.y ? [v.p[2], p[2]] : null, ton, ad ? [st(v.p, v.s), st(v.q, v.s), st(p, s), st(q, s)] : null); v = c; }
       // offene Enden schließen, wenn dort keine Ecke anschließt
     }
   }

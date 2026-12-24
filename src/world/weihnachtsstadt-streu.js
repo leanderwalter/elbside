@@ -34,6 +34,7 @@ export class Streu {
   }
   _suche(p) {
     if (!this.kanten) this._kanten(); const nah = []; let neu = 0, offen = false; for (const k of this.kanten) { if (k.x0 > p.x + WEIT || k.x1 < p.x - WEIT || k.z0 > p.z + WEIT || k.z1 < p.z - WEIT) continue; let l = this.listen.get(k.e); if (!l) { if (neu++ > 4) { offen = true; continue; } this.listen.set(k.e, l = this._liste(k.e)); } for (const h of l) { const d = hypot(h.x - p.x, h.z - p.z); if (d < WEIT) { h.d = d; nah.push(h); } } }
+    const spiele = (this.ctx.minigames?.list ?? []).map((g) => g.place).filter((o) => o && hypot(o.x - p.x, o.z - p.z) < WEIT + 9); if (spiele.length) for (let i = nah.length - 1; i >= 0; i--) if (spiele.some((o) => hypot(o.x - nah[i].x, o.z - nah[i].z) < 7)) nah.splice(i, 1); // wo ein Spiel losgeht, ist geräumt
     nah.sort((a, b) => a.d - b.d); nah.length = min(nah.length, MAX); this.nah = nah; this.lx = offen ? 1e9 : p.x; this.lz = p.z; this._lege();
   }
   _lege() { const m = this.haufen; this.nah.forEach((h, i) => { const k = min(1, max(0, (WEIT - h.d) / 14)), f = 1 - h.platt * .74; m.setMatrixAt(i, M.compose(P.set(h.x, h.y, h.z), Q.setFromAxisAngle(OBEN, h.rot), S.set(h.t * (1 + h.platt * .35), h.h * f * k, h.b * (1 + h.platt * .2)))); }); m.count = this.nah.length; m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; }

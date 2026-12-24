@@ -1,6 +1,7 @@
 // Straßennetz als Fläche, ohne three.js: geglättete Bänder, Kreuzungsecken, Bordsteine. Läuft im Worker (Netzbau) und im Hauptfaden (ctx.roads.height).
 // Blick "nach außen" = vom Knoten weg. rechts von (dx,dz) ist (-dz,dx), weil z nach Süden zeigt.
-export const HUB = .04, BORD = .12, AUSSEN = .055, TIEF = .03, RAMPE = 1.1;
+import { AMPEL, SCHRANKE } from './roads-osm.js';
+export const HUB = .04, BORD = .12, AUSSEN = .055, TIEF = .03, RAMPE = 1.1, AUFFAHRT = 7;
 const D = Math.PI / 180;
 export const gehbreite = (c) => c <= 2 ? 2 : 1.7;
 
@@ -22,7 +23,7 @@ function runden(p, y) {
 export class Netz {
   /** roads = Inhalt von roads.json (names, nodes, edges) */
   constructor(roads) {
-    this.edges = roads.edges; this.nodes = roads.nodes; this.names = roads.names; this.fr = []; this.kn = []; this.ar = []; this.bg = new Map();
+    this.edges = richten(roads); this.nodes = roads.nodes; this.names = roads.names; this.fr = []; this.kn = []; this.ar = []; this.bg = new Map(); this.af = new Map();
     this.adj = Array.from({ length: roads.nodes.length / 2 }, () => []);
     this.edges.forEach((e, i) => { if (unterirdisch(e)) return; this.adj[e.a].push([i, 1]); this.adj[e.b].push([i, 0]); }); this.ringe = this._ringe();
   }
@@ -68,7 +69,7 @@ export class Netz {
     }
     // Breitenwechsel ohne Kreuzung: das breitere Band läuft auf die Breite des schmaleren zu
     const h = e.w / 2, len = s[m - 1], enge = (n, vor) => { const F = this.arms(n).filter((a) => a.fahr), a = F.find((q) => q.i === i && q.vor === vor); return a && a.part && F.length === 2 && a.part.hw < h - .08 ? [a.part.hw, Math.min(len * .45, 3 + 8 * (h - a.part.hw))] : null; };
-    return this.fr[i] = { i, e, n: m, x, z, y, s, nx, nz, len, h, enge0: e.c <= 7 ? enge(e.a, 1) : null, enge1: e.c <= 7 ? enge(e.b, 0) : null };
+    return this.fr[i] = { i, e, n: m, x, z, y, s, nx, nz, len, h, enge0: e.za ? [e.za[0], Math.min(len * .45, e.za[1])] : e.c <= 7 ? enge(e.a, 1) : null, enge1: e.zb ? [e.zb[0], Math.min(len * .45, e.zb[1])] : e.c <= 7 ? enge(e.b, 0) : null };
   }
   /** halbe Fahrbahnbreite bei s */
   halb(f, s) { let h = f.h; const a = f.enge0, b = f.enge1; if (a && s < a[1]) h = a[0] + (h - a[0]) * Math.max(0, s) / a[1]; if (b && f.len - s < b[1]) h = Math.min(h, b[0] + (f.h - b[0]) * Math.max(0, f.len - s) / b[1]); return h; }
@@ -130,6 +131,13 @@ export class Netz {
     const e = this.edges[i], a = this.node(e.a).arms.find((q) => q.i === i && q.vor), b = this.node(e.b).arms.find((q) => q.i === i && !q.vor);
     return { a, b, r0: a?.trimR ?? 0, l0: a?.trimL ?? 0, r1: b?.trimL ?? 0, l1: b?.trimR ?? 0, tr0: a?.tiefR ?? 0, tl0: a?.tiefL ?? 0, tr1: b?.tiefL ?? 0, tl1: b?.tiefR ?? 0 };
   }
+  /** Brückendecks liegen an den Enden einige Zentimeter (bis 44) über dem Gelände. Schließt hier eins an: [Deckhöhe am Anfang | null, am Ende | null], sonst null */
+  auf(i) {
+    if (this.af.has(i)) return this.af.get(i); const e = this.edges[i], d = (n) => { for (const a of this.arms(n)) if (a.i !== i && a.e.br && a.e.y && a.fahr === (e.c <= 7)) return a.vor ? a.e.y[0] : a.e.y[a.e.y.length - 1]; return null; };
+    const r = e.br || e.tu || e.c > 9 ? null : [d(e.a), d(e.b)], o = r && (r[0] != null || r[1] != null) ? r : null; this.af.set(i, o); return o;
+  }
+  /** Wie viel die Fahrbahn bei s vor einem Brückendeck über dem Gelände (grund) liegt: läuft auf den letzten Metern bündig hinauf */
+  steig(i, s, grund) { const A = this.auf(i); if (!A) return 0; const len = this.frame(i).len, L = Math.min(AUFFAHRT, len * .5), t0 = 1 - s / L, t1 = 1 - (len - s) / L; return Math.max(0, A[0] != null && t0 > 0 ? (A[0] - grund) * t0 : 0, A[1] != null && t1 > 0 ? (A[1] - grund) * t1 : 0); }
   /** Höhe der Bordsteinoberkante über dem Gelände bei s auf einer Seite */
   bord(en, len, s, rechts) { const a = rechts ? en.tr0 : en.tl0, b = rechts ? en.tr1 : en.tl1; let k = 1; if (a) k = Math.min(k, Math.max(0, (s - a) / RAMPE)); if (b) k = Math.min(k, Math.max(0, (len - s - b) / RAMPE)); return HUB + TIEF + (BORD - TIEF) * k; }
 
@@ -137,8 +145,8 @@ export class Netz {
   hoehe(x, z, kanten) {
     let geh = 0, rand = 0; const nah = new Set();
     for (const i of kanten) { const e = this.edges[i]; if (unterirdisch(e)) continue; const f = this.frame(i), q = this.lage(f, x, z), hw = this.halb(f, q.s); if (q.d > hw + 2.4 && q.s > 0 && q.s < f.len) { if (Math.min(q.s, f.len - q.s) > 16) continue; } if (q.d < 22) { if (q.s < 16) nah.add(e.a); if (q.s > f.len - 16) nah.add(e.b); }
-      if (q.d <= hw) { const h = HUB + (this.huebe?.[i] ? this.hub(i, q.s, this.grund(x, z)) : 0); if (e.c <= 5) return h; rand = Math.max(rand, h); continue; }
-      const re = q.u > 0, w = e.sw & (re ? 1 : 2) ? gehbreite(e.c) : 0; if (w && q.d < hw + w && q.s > 0 && q.s < f.len) { const en = this.enden(i); if (q.s >= (re ? en.r0 : en.l0) && q.s <= f.len - (re ? en.r1 : en.l1)) { const t = (q.d - hw) / w; geh = Math.max(geh, this.bord(en, f.len, q.s, re) * (1 - t) + (AUSSEN) * t); } } }
+      if (q.d <= hw) { if (e.br && e.y && (q.s <= 0 || q.s >= f.len)) { rand = Math.max(rand, HUB); continue; } const g = this.huebe?.[i] || this.auf(i) ? this.grund(x, z) : 0, h = HUB + Math.max(this.huebe?.[i] ? this.hub(i, q.s, g) : 0, q.s > 0 && q.s < f.len ? this.steig(i, q.s, g) : 0); if (e.c <= 5) return h; rand = Math.max(rand, h); continue; }
+      const re = q.u > 0, w = e.sw & (re ? 1 : 2) ? gehbreite(e.c) : 0; if (w && q.d < hw + w && q.s > 0 && q.s < f.len) { const en = this.enden(i); if (q.s >= (re ? en.r0 : en.l0) && q.s <= f.len - (re ? en.r1 : en.l1)) { const t = (q.d - hw) / w; geh = Math.max(geh, this.bord(en, f.len, q.s, re) * (1 - t) + (AUSSEN) * t + (this.auf(i) ? this.steig(i, q.s, this.grund(x, z)) : 0)); } } }
     for (const n of nah) { const k = this.node(n); if (Math.hypot(k.x - x, k.z - z) > 24) continue;
       for (const e of k.ecken) if (!e.A.zufahrt && !e.B.zufahrt && imFaecher(k.x, k.z, e.I, x, z)) return HUB;
       for (const e of k.geh) if (e.O.length && imBand(e.I, e.O, x, z)) geh = Math.max(geh, HUB + (e.tief ? TIEF : BORD) * .8); }
@@ -150,8 +158,22 @@ export function ebneStege(roads, g) {
   return { ...roads, edges: roads.edges.map((e) => {
     if (!e.br || !e.y) return e; const p = e.p, n = e.y.length; let len = 0; for (let k = 2; k < p.length; k += 2) len += Math.hypot(p[k] - p[k - 2], p[k + 1] - p[k - 1]); if (len > (e.c < 7 ? 3 : 10)) return e;
     for (let k = 0; k < n; k++) { const d = e.y[k] - g.y(p[k * 2], p[k * 2 + 1]); if (Math.abs(d) > .7 || (k === 0 || k === n - 1) && d >= .2) return e; if (k) { const x = (p[k * 2] + p[k * 2 - 2]) / 2, z = (p[k * 2 + 1] + p[k * 2 - 1]) / 2; if (Math.abs((e.y[k] + e.y[k - 1]) / 2 - g.y(x, z)) > .7) return e; } }
-    const o = { ...e }; delete o.br; delete o.y; return o;
+    const o = { ...e, steg: 1 }; delete o.br; delete o.y; return o;
   }) };
+}
+/** Kurze Zwischenstücke vor einer Kreuzung (Bachquerung am Markt, Breitenwechsel) gehen im Nachbarn auf, sonst haben Bogen und Gehweg der Ecke keinen Platz und falten sich. Nummern bleiben, die aufgegangene Kante bekommt aus = 1. za/zb = [halbe Breite, Länge] am schmaleren Ende. */
+export function richten({ edges, nodes }) {
+  const E = edges.slice(), adj = Array.from({ length: nodes.length / 2 }, () => []), fahr = (e) => e.c <= 7 && !unterirdisch(e), lang = (e) => { let l = 0; for (let k = 2; k < e.p.length; k += 2) l += Math.hypot(e.p[k] - e.p[k - 2], e.p[k + 1] - e.p[k - 1]); return l; }, nah = (L, d, n) => { for (let k = 0; k < L.length; k += d) if (Math.hypot(L[k] - nodes[n * 2], L[k + 1] - nodes[n * 2 + 1]) < 32) return true; return false; }, fest = (n) => nah(AMPEL, 2, n) || nah(SCHRANKE, 3, n); // Ampeln und Schranken nennen dem Verkehr ihre Kantennummern
+  E.forEach((e, i) => { if (fahr(e)) { adj[e.a].push(i); adj[e.b].push(i); } });
+  for (let n = 0; n < adj.length; n++) { if (adj[n].length < 3 || adj[n].filter((i) => E[i].c <= 5).length < 2) continue; for (const i0 of [...adj[n]]) for (let i = i0, runde = 0; runde < 4; runde++) {
+    const e = E[i], le = lang(e); if (e.c > 5 || e.br || e.tu || e.a === e.b || le > 9) break; const m = e.a === n ? e.b : e.a; if (adj[m].length !== 2) break; const j = adj[m][0] === i ? adj[m][1] : adj[m][0], f = E[j]; if (j === i || f.c !== e.c || f.s !== e.s || f.br || f.tu || f.a === f.b || (f.a === m ? f.b : f.a) === n || e.ow || f.ow || fest(n) || fest(m)) break;
+    const lf = lang(f), weg = lf >= le ? i : j, bleibt = lf >= le ? j : i, o = { ...E[bleibt] }, w = E[weg], amA = o.a === m, q = (amA ? w.b === m : w.a === m) ? w.p : w.p.reduce((r, _, k) => (k % 2 ? r : [w.p[k], w.p[k + 1], ...r]), []); // q läuft in Richtung von o
+    { const u = amA ? [q[q.length - 4], q[q.length - 3], o.p[2], o.p[3]] : [o.p[o.p.length - 4], o.p[o.p.length - 3], q[2], q[3]], x = nodes[m * 2], z = nodes[m * 2 + 1], ax = x - u[0], az = z - u[1], bx = u[2] - x, bz = u[3] - z; if (ax * bx + az * bz < .8 * Math.hypot(ax, az) * Math.hypot(bx, bz)) break; } // geknickt: Knoten bleibt
+    o.p = amA ? [...q, ...o.p.slice(2)] : [...o.p, ...q.slice(2)]; const fern = w.a === m ? w.b : w.a; if (amA) o.a = fern; else o.b = fern; const l = le + lf; if (o.len != null) o.len = l;
+    const alt = (amA ? w.za : w.zb) ?? (amA ? w.zb : w.za), hw = Math.min(w.steg ? 99 : w.w / 2, alt?.[0] ?? 99), vor = amA ? o.za : o.zb, h = Math.min(hw, vor?.[0] ?? 99); if (h < o.w / 2 - .08) o[amA ? 'za' : 'zb'] = [h, lang(w) + (vor?.[1] ?? 3)];
+    E[bleibt] = o; E[weg] = { ...w, aus: 1 }; adj[m] = []; adj[fern] = adj[fern].map((k) => k === weg ? bleibt : k); i = bleibt;
+  } }
+  return E;
 }
 /** Tunnel mit eigener Sohle liegen unter dem Gelände und werden nicht gezeichnet */
 export const unterirdisch = (e) => !!(e.tu && e.y || e.aus);

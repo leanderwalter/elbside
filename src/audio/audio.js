@@ -37,13 +37,15 @@ class Griff {
   #ab(n) { for (const k of [n.s, n.g, n.pan, n.lp, n.send]) k?.disconnect(); }
   /** Knoten aufbauen; b = Lagereintrag oder null (eigener Klang) */
   an(b, v) {
-    const { A, o, d } = this, { ac, g } = A, n = { r0: 1 }, t = ac.currentTime, gain = n.g = ac.createGain(), kanal = o.ch ?? d.ch, ziel = o.radio ? g.radio : kanal === 'voices' ? g.ch.voices : o.amb || kanal === 'ambience' ? g.amb : o.ui || !this.pos && !this.loop ? g.ch.effects : g.world; let raus = gain;
+    const { A, o, d } = this, { ac, g } = A, n = { r0: 1 }, t = ac.currentTime, gain = n.g = ac.createGain(), kanal = o.ch ?? d.ch, ziel = o.radio ? g.radio : kanal === 'voices' ? g.rede : o.amb || kanal === 'ambience' ? g.amb : o.ui || !this.pos && !this.loop ? g.ch.effects : g.world; let raus = gain;
     if (this.pos) { const a = A.L.pan(this.pos, this.dist); n.pan = ac.createStereoPanner(); n.pan.pan.value = a.pan; raus.connect(n.pan); raus = n.pan; if (this.dist > 14 || this.loop || a.back) { n.lp = ac.createBiquadFilter(); n.lp.type = 'lowpass'; n.lp.Q.value = .3; n.lp.frequency.value = this.dumpf(a); raus.connect(n.lp); raus = n.lp; } }
     raus.connect(ziel); n.aus = raus; const send = o.send ?? (this.pos ? d.send ?? .12 : 0); if (send && !o.ui) { n.send = ac.createGain(); n.send.gain.value = send; raus.connect(n.send); n.send.connect(g.street.in); if (A.umwelt?.innen > .05) n.send.connect(g.church.in); }
     const delay = Math.max(0, num(o.delay, 0)) + (this.pos && d.far && this.dist > 60 ? this.dist / 343 : 0); if (b) { const s = n.s = ac.createBufferSource(); s.buffer = b.buf; n.r0 = this.loop ? 1 : 1 + (Math.random() - .5) * 2 * (d.var ?? 0); s.playbackRate.value = this.rate * n.r0; s.connect(gain); if (this.loop) { s.loop = true; gain.gain.setValueAtTime(0, t); gain.gain.setTargetAtTime(v, t, .04); s.start(t + delay, b.loop ? Math.random() * b.buf.duration : 0); } else { gain.gain.value = v; s.start(t + delay); if (b.loop) { const D = o.dur ?? (d.one || 2); gain.gain.setValueAtTime(0, t + delay); gain.gain.linearRampToValueAtTime(v, t + delay + Math.min(.12, D * .2)); gain.gain.setTargetAtTime(0, t + delay + D * .7, D * .12); s.stop(t + delay + D * 1.3); } } s.onended = () => { if (this.n === n) { this.n = null; this.tot = true; A.griffe.delete(this); } this.#ab(n); }; }
     else { gain.gain.value = v; const [c0, Q] = belausche(ac, () => d.fn(ac, gain, { ...o, t: t + delay, rate: this.rate, loop: this.loop })), c = c0 ?? {}, D = c.dur ?? o.dur ?? o.dauer ?? d.dur; n.c = c; if (!this.loop) { setTimeout(() => this.stop(.05), (num(D, 9) + delay + .3) * 1000); let offen = Q.length; if (D == null) for (const q of Q) q.addEventListener?.('ended', () => { if (!--offen) setTimeout(() => this.stop(.05), 400); }); } } // ohne Dauer: fertig, wenn alle Quellen verklungen sind (sonst sammeln sich etwa Freilaufklicks 9 s lang an)
-    n.v = v; n.t = t; this.n = n;
+    n.v = v; n.t = t; this.n = n; if (A.weltzu) this.halt(true);
   }
+  /** Pause: eine gerechnete Stimme bleibt mitten im Wort stehen und redet danach weiter */
+  halt(an, s) { const { n } = this, { ac } = this.A; if (!n?.s?.playbackRate || (this.o.ch ?? this.d.ch) !== 'voices' || this.o.radio || this.loop) return; const r = n.s.playbackRate, t = ac.currentTime; r.cancelScheduledValues(t); r.setValueAtTime(an ? 0 : this.rate * n.r0, an ? t + .15 : t); if (!an) n.t += s; }
   dumpf(a) { return Math.max(320, 19000 * Math.exp(-this.dist / Math.max(26, this.max * .3)) * (a.back ? .6 : 1)); }
   /** 10-mal je Sekunde */
   pflege() {
@@ -73,7 +75,7 @@ export default {
   resume() {
     if (this.ac) { this.ac.resume?.().catch(() => {}); return this.ac; } const AC = globalThis.AudioContext ?? globalThis.webkitAudioContext; if (!AC) return null;
     try { this.ac = new AC({ latencyHint: 'interactive' }); } catch (e) { console.warn('[klang] kein Ton:', e.message); return null; } const { ac } = this, g = this.g = buildGraph(ac); g.master.gain.value = 0; this._pegel(.4); ac.resume?.().catch(() => {});
-    for (const [n, art] of [['street', 'strasse'], ['plate', 'platte'], ['church', 'kirche']]) this.bank.load('ir:' + art, 'ir', [art]).then((e) => { g[n].in.buffer = e.buf; }).catch(() => {});
+    for (const [n, art] of [['street', 'strasse'], ['plate', 'platte'], ['church', 'kirche']]) this.bank.load('ir:' + art, 'ir', [art, ac.sampleRate]).then((e) => { g[n].in.buffer = e.buf; }).catch((e) => console.warn('[klang] Hall', art, e.message));
     this.musik = new Musik(ac, g, this.bank); this.musik.heat = this.hitze; this.musik.onend = (id) => { if (this.wunsch === id) this.wunsch = this.davor; this.pause = { t: 0, bis: id === 'victory' ? 0 : 30 }; }; this.motoren.attach(ac, g, this.bank, [4, 7, 9][this.ctx.quality] ?? 7); this.umwelt = new Umwelt(this); this.funk = new Radio(this); this.live = true;
     const rest = [...VORRAT, ...Object.keys(FX).filter((n) => !FX[n].loop && (this.advent.an || !FX[n].winter) && !/^(churchbell|cheer|boo|firework|thunder|gong|vogel)/.test(n))]; let i = 0; const nach = () => { if (i < rest.length) { if (this.bank.bytes < this.bank.limit * .55) this.bank.load(`f:${rest[i]}:0`, 'fx', [rest[i], 0]).catch(() => {}); i++; setTimeout(nach, 90); } }; setTimeout(nach, 1500); return ac;
   },
@@ -107,9 +109,16 @@ export default {
 
   /** Brabbelstimme. seed: Zahl, Figurenname oder {seed, outfit, female, age} */
   voice(seed, text, o = {}) {
-    const T = typeof text === 'string' ? text : text?.de ?? '', v = stimme(seed, o), max = o.max ?? 5.5, dur = plan(T, v, max).dur, h = new Griff(this, 'voice', { ref: 5, max: 45, send: .1, ch: 'voices' }, { ...o, ch: 'voices', loop: false }); h.duration = dur; h.level = () => { const n = h.n; if (!n || !h.syl) return 0; const t = this.ac.currentTime - n.t; for (const s of h.syl) if (t >= s.t && t < s.t + s.d) return Math.sin((t - s.t) / s.d * Math.PI) * s.g; return 0; }; h.syl = plan(T, v, max).syl; let fertig; h.done = new Promise((r) => { fertig = r; }); setTimeout(fertig, dur * 1000 + 120); const stop = h.stop.bind(h); h.stop = (s) => { stop(s); fertig(); if (this.spricht === h) { this.redetBis = this.now; this.duckBis = Math.min(this.duckBis, this.now + .2); } };
+    const T = typeof text === 'string' ? text : text?.de ?? '', v = stimme(seed, o), max = o.max ?? 5.5, dur = plan(T, v, max).dur, h = new Griff(this, 'voice', { ref: 5, max: 45, send: .1, ch: 'voices' }, { ...o, ch: 'voices', loop: false }); h.duration = dur; h.level = () => { const n = h.n; if (!n || !h.syl || this.weltzu) return 0; const t = this.ac.currentTime - n.t; for (const s of h.syl) if (t >= s.t && t < s.t + s.d) return Math.sin((t - s.t) / s.d * Math.PI) * s.g; return 0; }; h.syl = plan(T, v, max).syl; let fertig; h.done = new Promise((r) => { fertig = r; }); const bis = performance.now() + dur * 1000 + 120 - this._stand(), uhr = () => { const r = bis + this._stand() - performance.now(); if (r > 4) setTimeout(uhr, this.weltzu ? 150 : r); else fertig(); }; uhr(); const stop = h.stop.bind(h); h.stop = (s) => { stop(s); fertig(); if (this.spricht === h) { this.redetBis = this.now; this.duckBis = Math.min(this.duckBis, this.now + .2); } };
     if (!this.live || this.ac.state !== 'running' || !T.trim()) return h; const w = h.hör(); if (!h.pos || w > .15) { if (!o.radio) { if (!h.pos || o.dialog) this.spricht?.stop(.05); this.spricht = h; this.redetBis = this.now + dur; } this.duck(dur + .5, o.radio ? .55 : .42); }
     this.bank.load(`v:${v.k}:${T}`, 'voice', [T, v, max], true).then((e) => { if (h.tot) return; const x = h.hör(); if (x < .003) return; h.an(e, x * (o.radio ? 1.3 : 1.05)); this.griffe.add(h); }).catch(() => {}); return h;
+  },
+  /** wie viele Millisekunden das Spiel bisher in Pause stand */
+  _stand() { return (this.standMs ?? 0) + (this.weltzu ? performance.now() - this.standAb : 0); },
+  /** Pause an oder aus: Welt, Raumhall und alles Gesprochene schweigen, Stimmen reden danach weiter */
+  _halt(zu) {
+    const { ac, g } = this; if (!zu === !this.weltzu) return; if (zu) { this.standAb = performance.now(); this.haltAb = ac.currentTime; } else this.standMs = this._stand(); this.weltzu = zu; const s = zu ? 0 : ac.currentTime - this.haltAb;
+    ease(g.rede.gain, zu ? 0 : 1, ac, .04); if (zu) for (const k of ['street', 'church']) ease(g[k].out.gain, 0, ac, .08); else { this.weltauf = true; this.umwelt.t = 1; if (this.redetBis > this.haltAb) this.redetBis += s; if (this.duckBis > this.haltAb) this.duckBis += s; } for (const q of this.griffe) q.halt(zu, s);
   },
   /** Musik für s Sekunden auf tiefe (0..1) absenken */
   duck(s = 1, tiefe = .4) { this.duckBis = Math.max(this.duckBis, this.now + s); this.duckTief = tiefe; },
@@ -135,7 +144,7 @@ export default {
   frame(real) {
     if (!this.live) return; const c = this.ctx, { ac, g, L } = this, C = c.camera; this.now = ac.currentTime; if (ac.state !== 'running') return;
     const m = C.matrixWorld.elements, p = Number.isFinite(c.player?.pos?.x + c.player?.pos?.y + c.player?.pos?.z) ? c.player.pos : null, L0 = Number.isFinite(C.position.x + C.position.y + C.position.z + m[0] + m[8]); if (L0) { const dx = p ? p.x - C.position.x : 0, dy = p ? p.y + 1.5 - C.position.y : 0, dz = p ? p.z - C.position.z : 0, k = p && dx * dx + dy * dy + dz * dz < 400 ? .55 : 0; L.x = C.position.x + dx * k; L.y = C.position.y + dy * k; L.z = C.position.z + dz * k; let r = Math.hypot(m[0], m[2]) || 1; L.rx = m[0] / r; L.rz = m[2] / r; r = Math.hypot(m[8], m[10]) || 1; L.fx = -m[8] / r; L.fz = -m[10] / r; }
-    const zu = c.paused; if (zu !== this.weltzu || c.playing !== this.spielt) { this.weltzu = zu; this.spielt = c.playing; ease(g.world.gain, zu ? 0 : c.playing ? 1 : .3, ac, .06); ease(g.amb.gain, zu ? .12 : c.playing ? 1 : .55, ac, .2); }
+    const zu = !!c.paused; if (zu !== !!this.weltzu || c.playing !== this.spielt) { this._halt(zu); this.spielt = c.playing; ease(g.world.gain, zu ? 0 : c.playing ? 1 : .3, ac, .06); ease(g.amb.gain, zu ? .12 : c.playing ? 1 : .55, ac, .2); }
     ease(g.duck.gain, (this.now < this.duckBis ? this.duckTief ?? .4 : 1) * (zu ? .55 : 1), ac, this.now < this.duckBis ? .12 : .5); this.motoren.tick(real, L, zu);
     this.t10 += real; if (this.t10 > .1) { this.t10 = 0; for (const q of this.griffe) q.pflege(); this._regie(.1); } this.umwelt.tick(real); this.advent.tick(real); this.funk.tick(real);
     if (this.radioT != null && (this.radioT -= real) < 0) { this.radioT = null; const s = c.save?.get?.('radio', null); if (this._hatRadio() && !c.minigames?.active && !c.story?.active && s !== -1) this.funk.einschalten(s ?? (this.advent.an ? 4 : /trabant|wartburg/.test(c.player.vehicle.type) ? 2 : c.player.vehicle.type === 'sportwagen' ? 3 : 1)); }

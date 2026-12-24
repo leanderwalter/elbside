@@ -11,7 +11,7 @@ const VERT = /* glsl */`
 {
   bP = vec4((modelMatrix * vec4(transformed, 1.)).xyz, aP.w * .01); bN = vec4(mat3(modelMatrix) * aN.xyz, aN.w * 31.75); bF = aU * .01; bM = aM;
   vec3 k = aC.rgb; bC = vec4(k * (k * (k * .305306011 + .682171111) + .012522878), aC.a);
-  float s = aC.a, s1 = fract(s * 7.13 + .17), s2 = fract(s * 13.7 + .41), s3 = fract(s * 29.3 + .77), id = aM.x, L = bF.z, H = bF.w, sh = H / max(1., aM.y), nc = max(1., aM.z);
+  float s = aC.a, s1 = fract(s * 7.13 + .17), s2 = fract(s * 13.7 + .41), s3 = fract(s * 29.3 + .77), id = aM.x, L = bF.z, H = bF.w, sh = H / max(1., mod(aM.w, 2.) > .5 ? mod(aM.y, 32.) : aM.y), nc = max(1., aM.z);
   // Fensterbreite, -höhe, Brüstung, Fasche | Bogen, Sprossen quer, Sprossen hoch, Rahmen
   vec4 w = vec4(1.1, 1.3, .95, 0.), x = vec4(0., 1., 0., .055);
   if (id < .5) { w = vec4(1. + .55 * s1, 1.25 + .15 * s2, .9, s3 < .35 ? .1 : 0.); x.y = s1 > .3 ? 1. : 0.; }
@@ -49,16 +49,32 @@ vec3 bAdvent(vec2 p, vec2 w, float s, float r, float pm, inout float dunkel) { /
   if (a < .6) { vec2 d = p - vec2(0., w.y * .6); float l = length(d), z = abs(fract(atan(d.y, d.x) * 1.27324 + .5) - .5) * 2., R = .22; vec3 c = pick(fract(a * 91.), vec3(1., .74, .34), vec3(1., .82, .5), vec3(1., .26, .12), vec3(1., .74, .34)); return c * uAdvent * (ins(l - mix(R, R * .4, z), pm) * (1. + 1.7 * max(0., 1. - l / R)) + .24 * exp(-l * l * 14.)); }
   return vec3(0.);
 }
+vec3 bunt(float t) { return .40 + .20 * cos(6.2832 * (t + vec3(0., .33, .67))); }
 vec3 bRoom(vec2 p, vec2 c, vec3 d, float r, float lit, float shop) { // Zimmer hinter dem Fenster: Strahl gegen Kasten
   vec3 b = vec3(c.x * .5, c.y * .5 - .12, shop > .5 ? 5. : 3.4), o = vec3(p.x, p.y - c.y * .5, 0.); d = mix(vec3(1e-4), d, step(1e-4, abs(d)));
   vec3 t = vec3((sign(d.xy) * b.xy - o.xy) / d.xy, b.z / d.z); float m = min(t.x, min(t.y, t.z)); vec3 q = o + d * m, a;
   vec3 wa = pick(r, vec3(.72, .66, .54), vec3(.62, .66, .62), vec3(.70, .56, .46), vec3(.74, .73, .70));
-  if (shop > .5 && m != t.y) { float X = m == t.z ? q.x : q.z + 7., y = q.y + b.y, f = fract(y * 2.1), w = floor(X * 3.7), j = floor(y * 2.1); vec3 g = .16 + .42 * vec3(h2(vec2(w, j)), h2(vec2(w + 31., j)), h2(vec2(w + 7., j + 9.))); a = mix(wa * .8, mix(vec3(.20, .15, .10), mix(vec3(dot(g, vec3(.37, .34, .27))), g, .4), step(.14, f) * step(fract(X * 3.7), .9) * step(f, .5 + .4 * h2(vec2(w, j + 3.)))), step(y, r < .3 ? .95 : r < .65 ? 1.45 : 1.9) * step(m == t.z ? .0 : .45, h1(r * 77.))); }
+  if (shop > 1.5 && m != t.y) { float X = m == t.z ? q.x : q.z + 7., y = q.y + b.y; a = wa; // Kleiderstangen, Bilder, Regale nur für Waren und Backwaren
+    if (shop < 2.5) { float w = floor(X * 11.), h = h1(w + r * 53.); a = mix(a * .85, bunt(h1(w * 1.7 + r * 9.)) * (.7 + .3 * abs(sin(X * 34.6))), step(.75 + .35 * h, y) * step(y, 1.55)); a = mix(a, vec3(.12), step(abs(y - 1.6), .025)); }
+    else if (shop < 3.5) { float f = fract(y * 2.4), w = floor(X * 4.3), e = h2(vec2(w, floor(y * 2.4))); vec2 z = vec2((fract(X * 4.3) - .5) / 4.3, (f - .3) / 2.4); a = mix(vec3(.42, .30, .19) * mix(.6, 1., step(.1, f)), vec3(.62, .38, .16) * (.6 + .6 * e), step(length(z * vec2(1., 1.5)), .1)); a = mix(a, wa, step(2.1, y)); }
+    else if (shop < 4.5) { vec2 z = vec2((fract(X * .62) - .5) / .62, y - 1.55); float e = h1(floor(X * .62) + r * 31.); a = mix(a, vec3(.16, .11, .07), step(abs(z.x), .36) * step(abs(z.y), .27)); a = mix(a, bunt(e) * .8, step(abs(z.x), .31) * step(abs(z.y), .22)); a = mix(a * vec3(.55, .42, .32), a, step(.95, y)); }
+    else { a = mix(vec3(.24, .36, .2), a, step(.9 + .5 * h1(floor(X * 6.) + r * 17.), y)); } }
+  else if (shop > .5 && m != t.y) { float X = m == t.z ? q.x : q.z + 7., y = q.y + b.y, f = fract(y * 2.1), w = floor(X * 3.7), j = floor(y * 2.1); vec3 g = .16 + .42 * vec3(h2(vec2(w, j)), h2(vec2(w + 31., j)), h2(vec2(w + 7., j + 9.))); a = mix(wa * .8, mix(vec3(.20, .15, .10), mix(vec3(dot(g, vec3(.37, .34, .27))), g, .4), step(.14, f) * step(fract(X * 3.7), .9) * step(f, .5 + .4 * h2(vec2(w, j + 3.)))), step(y, r < .3 ? .95 : r < .65 ? 1.45 : 1.9) * step(m == t.z ? .0 : .45, h1(r * 77.))); }
   else if (m == t.z) { a = wa; float g = h1(floor(r * 97.)); { a = mix(a, vec3(.22, .16, .12), step(abs(q.x - (g - .5) * b.x), .42) * step(q.y, b.y - .55)); a = mix(a, vec3(g, .4, .35) * .7, step(abs(q.x + (g - .3) * b.x), .3) * step(abs(q.y - .15), .22)); } }
   else if (m == t.x) a = wa * .82; else a = q.y > 0. ? vec3(.8) : vec3(.36, .26, .18);
   float z = q.z / b.z; vec3 day = a * uHor * uAmb * (.24 * exp(-z * 2.2) + .025);
   vec3 lamp = vec3(0., b.y - .35, b.z * .5); float dl = length(q - lamp); vec3 warm = shop > .5 ? vec3(1., .88, .72) : h1(r * 53.) < .12 ? vec3(.55, .7, 1.) : mix(vec3(1., .73, .44), vec3(1., .86, .66), h1(r * 31.));
   return day + a * warm * lit * (.35 + 1.5 / (1. + dl * dl * .9));
+}
+/** Auslage dicht hinter dem Glas (flache Bilder auf einer Ebene 60 cm dahinter): q ab Mitte des Fensterfelds, y ab Boden; w = Deckung */
+vec3 bAuslage(vec2 q, float art, float r, float pm, out float w) {
+  vec3 c = vec3(0.); w = 0.; float o = ins(q.y - .62, pm); vec3 pod = mix(vec3(.50, .44, .36), vec3(.62, .61, .58), step(.5, fract(r * 7.7))) * mix(.45, 1., ins(.585 - q.y, pm));
+  if (art < 1.5) { float i = floor(q.x / .42), e = h1(i * 3.1 + r * 91.), f = (fract(q.x / .42) - .5) * .42, h = .16 + .42 * e; w = ins(max(abs(f) - .13 - .05 * fract(e * 13.), q.y - .62 - h), pm); c = bunt(e * 5.3) * (.8 + .4 * step(fract((q.y - .62) / h * 2.), .5)); c = mix(c, vec3(.72, .70, .64), ins(max(abs(f) - .07, abs(q.y - .62 - h * .5) - .05), pm)); }
+  else if (art < 2.5) { float i = floor(q.x / .92), e = h1(i * 5.7 + r * 73.), f = abs((fract(q.x / .92) - .5) * .92), y = q.y; o = 0.; float k = ins(max(f - mix(.13, .21, smoothstep(1.05, 1.46, y)), max(y - 1.53, 1.02 - y)), pm), b = ins(max(e < .5 ? f - mix(.27, .13, smoothstep(.5, 1.05, y)) : abs(f - .08) - .065, max(y - 1.04, .1 - y)), pm), kopf = ins(length(vec2(f, (y - 1.72) * .8)) - .085, pm), hals = ins(max(f - .04, max(y - 1.65, 1.5 - y)), pm); w = max(max(k, b), max(kopf, hals)); c = mix(vec3(.66, .62, .56), bunt(e * 7.1), k); c = mix(c, bunt(e * 3.3 + .4) * .8, b * (1. - k)); }
+  else if (art < 3.5) { float y = q.y - .62, z = floor(y / .3), i = floor(q.x / .27 + z * .5), e = h2(vec2(i, z + r * 31.)); vec2 f = vec2((fract(q.x / .27 + z * .5) - .5) * .27, y - z * .3 - .075); float in3 = step(0., y) * step(y, .9); w = in3 * max(ins(length(f * vec2(1., 1.5)) - .085 - .025 * e, pm), ln(f.y + .075, .012, pm)); c = mix(vec3(.70, .44, .17), vec3(.40, .20, .08), e) * (1.05 - 2. * abs(f.y)); c = mix(c, vec3(.55), ln(f.y + .075, .012, pm)); }
+  else if (art < 4.5) { float i = floor(q.x / 1.5), e = h1(i + r * 13.), f = (fract(q.x / 1.5) - .5) * 1.5, y = q.y; o = 0.; float ti = max(ins(max(abs(f) - .38, abs(y - .75) - .02), pm), ins(max(abs(f) - .025, y - .75), pm)), st = max(ins(max(abs(abs(f) - .6) - .02, max(y - .92, .1 - y)), pm), ins(max(abs(abs(f) - .5) - .12, abs(y - .47) - .02), pm)), la = ins(max(abs(f) - .17 + max(0., y - 2.02) * .9, abs(y - 2.1) - .09), pm), va = ins(length(vec2(f - .08, (y - .87))) - .06, pm); w = max(max(ti, st), max(la, va)); c = mix(vec3(.26, .16, .09), bunt(e), va); c = mix(c, vec3(.85, .62, .34), la); }
+  else { float i = floor(q.x / .34), e = h1(i * 2.3 + r * 57.), f = (fract(q.x / .34) - .5) * .34, y = q.y - .62, h = .30 + .16 * e, ko = ins(length(vec2(f, y - h)) - .15, pm), bl = step(.45, h2(floor(vec2(q.x, q.y) * 26.) + r)), topf = ins(max(abs(f) - .08 - y * .15, max(y - .2, -y)), pm); w = max(ko, topf); c = mix(vec3(.12, .24, .08), mix(bunt(e * 9.), vec3(.8, .72, .62), step(.8, e)) * 1.25, bl); c = mix(c, vec3(.36, .37, .38), topf * (1. - ko)); }
+  c = mix(c, pod, o); w = max(w, o); return c;
 }
 #endif
 `;
@@ -76,8 +92,9 @@ const BODY = /* glsl */`
   vec4 n0 = texture2D(uNoise, vec2(u + L * 3.7 + s * 91., v) * .083), n1 = texture2D(uNoise, vec2(u + s * 17., v) * .71);
   if (id < 19.5) {
     // ---------- Wand
-    bool plain = id > 9.5 && id < 10.5; float n = max(1., floor(bM.y + .5)), nc = floor(bM.z + .5), sh = H / n, shop = mod(fl, 2.), stuck = mod(floor(fl / 16.), 2.), fach = mod(floor(fl / 32.), 2.), gate = mod(floor(fl / 8.), 2.), face = plain ? 0. : 1.; vec3 base = c;
-    if (fin < .5) { c *= .93 + .14 * n0.r; c *= mix(1., .955 + .09 * n1.g, micro); bG += (n1.ba - .5) * .2 * micro; }
+    bool plain = id > 9.5 && id < 10.5; float shop = mod(fl, 2.), art = shop > .5 ? floor((bM.y + .5) / 32.) : 0., n = max(1., floor(bM.y + .5) - 32. * art), nc = floor(bM.z + .5), sh = H / n, stuck = mod(floor(fl / 16.), 2.), fach = mod(floor(fl / 32.), 2.), gate = mod(floor(fl / 8.), 2.), face = plain ? 0. : 1.; vec3 base = c;
+    // Putzkorn aus g und a: b sind senkrechte Fahnen, als Relief sähe Putz im Streiflicht wie Holz aus
+    if (fin < .5) { c *= .93 + .14 * n0.r; c *= mix(1., .955 + .09 * n1.g, micro); bG += (n1.ga - .5) * .2 * micro; }
     else if (fin < 1.5) { // Ziegel 25 x 7,7 cm
       float row = floor(v / .077), x = u / .25 + mod(row, 2.) * .5, k = 1. - smoothstep(.12, .42, pm / .077), r = h2(vec2(floor(x), row)); float mo = max(ln(fract(x) - .5 - sign(fract(x) - .5) * .5, .022, px.x / .25), ln(fract(v / .077) - .5 - sign(fract(v / .077) - .5) * .5, .075, px.y / .077));
       c *= mix(.94, .78 + .42 * r, k) * (.88 + .24 * n0.r); c = mix(c, vec3(.52, .48, .42), mix(.16, mo * .75, k)); bG.y += k * micro * (fract(v / .077) - .5) * .25;
@@ -116,7 +133,9 @@ const BODY = /* glsl */`
       float m = max(ln(x, .025, px.x), ln(y - ht + .5, .022, px.y)); m = mix(m, max(1. - ins(abs(dx) - .43, px.x), max(ln(y - 1., .03, px.y), 1. - ins(abs(y - 1.15) - 1.03, px.y))), dd); float g = max(gl * (1. - dd), dd) * (1. - m); c = mix(c, wc, ins(y - sh + .15, px.y)); c = mix(c, fc, max(gl, dd));
       vec3 R = reflect(-V, normalize(N + bT * (r - .5) * .05)); float F = .2 + .72 * pow(1. - vt.z, 4.), lt = warm * uShop * step(r, .93); vec3 inn = uHor * uAmb * .09 + vec3(1., .86, .68) * lt * .8;
 #ifndef FAR
-      if (dist < 70.) inn = mix(bRoom(vec2(x, y), vec2(bw, sh), vec3(-vt.xy, vt.z), h1(bi + s * 37.), lt * .9 + uShop * (1. - uNight) * .10 * uAmb, 1.), inn, smoothstep(45., 70., dist));
+      if (dist < 70.) { // Laden nach Art des Geschäfts: Raum dahinter und Auslage hinter dem Glas
+        if (art < .5) art = id == 8. ? 1. : 1. + floor(h1(s * 211. + 5.) * 2.99); float li = lt * .9 + uShop * (1. - uNight) * .10 * uAmb, da; vec2 qa = vec2(x, y) - vt.xy / vt.z * .6; vec3 rm = bRoom(vec2(x, y), vec2(bw, sh), vec3(-vt.xy, vt.z), h1(s * 37.), li, art), au = bAuslage(qa + vec2(bi * bw, 0.), art, h1(s * 59. + 1.), pm, da);
+        da *= step(abs(qa.x), bw * .5) * step(qa.y, ht) * (dr ? 0. : 1.); rm = mix(rm, au * (uHor * uAmb * .30 + vec3(1., .88, .72) * li * 1.1), da); inn = mix(rm, inn, smoothstep(45., 70., dist)); }
 #endif
       bE += g * mix(inn, bSky(R, r), F); c = mix(c, vec3(.012), g); bR = mix(bR, .06, g); bG *= 1. - max(g, .7 * max(gl, dd)); bE += (1. - g) * c * lt * vec3(1., .75, .45) * .5 * smoothstep(sh, ht, y) * step(ht, y);
       if (uAdvent > .001 && h1(s * 83. + 2.) < .72) { vec2 z = vec2((fract(u / .23) - .5) * .23, y - ht - .10 + .11 * abs(sin(u * 1.35))); float q = dot(z, z), na = 1. - smoothstep(.05, .15, px.x); bE += vec3(1., .66, .32) * uAdvent * (na * (3. * exp(-q * 2400.) + .3 * exp(-q * 110.)) + (1. - na) * .22 * exp(-z.y * z.y * 120.)); } // Lichterkette über dem Schaufenster
@@ -167,7 +186,7 @@ const BODY = /* glsl */`
       if (id < 20.5) { bG.x -= cos(f.x * 6.2832) * .42 * ku; c *= 1. - .26 * ku * smoothstep(.62, 1., abs(f.x - .5) * 2.); } else c *= 1. - .35 * ku * kv * ln(abs(f.x - .5) - .5, .04, px.x / ts.x);
       c = mix(c, vec3(.13, .15, .07), moss * .38); bR = id > 21.5 ? .62 : .82;
     } else if (id < 23.5) { float k = 1. - smoothstep(.1, .35, px.x), m = fract(u / .5) - .5; bG.x += k * sign(m) * smoothstep(.12, .02, abs(m)) * .8; c *= 1. - .22 * k * ln(m, .05, px.x / .5); c *= 1. - .16 * ln(fract(v / 6.) - .5, .004, px.y / 6.); float sl = step(.86, h1(floor(u / 5.) + s * 60.)) * step(8., H) * ins(abs(mod(u, 5.) - 2.5) - .55, px.x) * ins(abs(v - H * .5) - H * .34, px.y); c = mix(c, vec3(.60, .64, .62), sl); bE += sl * vec3(1., .85, .6) * smoothstep(.12, .55, uNight) * uLit * .25; bR = .5; bMt = .3; }
-    else if (id < 24.5) { c = mix(c, c * .72, smoothstep(.45, .75, n2.r) * .7); c *= .86 + .28 * n1.g; c *= 1. - .22 * (1. - smoothstep(.05, .2, px.x)) * ln(fract(u) - .5, .02, px.x); float pf = smoothstep(.66, .72, n2.b); c *= 1. - .25 * pf; bR = mix(.95, .45, pf); bG += (n1.ba - .5) * .3 * micro; }
+    else if (id < 24.5) { c = mix(c, c * .72, smoothstep(.45, .75, n2.r) * .7); c *= .86 + .28 * n1.g; c *= 1. - .22 * (1. - smoothstep(.05, .2, px.x)) * ln(fract(u) - .5, .02, px.x); float pf = smoothstep(.66, .72, n2.b); c *= 1. - .25 * pf; bR = mix(.95, .45, pf); bG += (n1.ga - .5) * .3 * micro; }
     else { float k = 1. - smoothstep(.05, .14, px.x); bG.x += k * sin(u * 35.5) * .6; c *= 1. - .16 * k * (.5 + .5 * cos(u * 35.5)); c = mix(c, vec3(.16, .17, .10), moss * .5); }
   } else {
     // ---------- Kleinteile

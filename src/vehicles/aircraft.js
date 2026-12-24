@@ -1,7 +1,8 @@
 // Alles, was fliegt: sportflugzeug, doppeldecker, gleiter, hubschrauber, ballon. Flugmodell mit Fluglehrer im Hintergrund: losgelassen fliegt jede Maschine von selbst waagerecht weiter.
 //
 // Tasten   Flugzeuge: W/S Gas, A/D Kurve, Leertaste hoch, Shift runter, Q/E Seitenruder (Doppeldecker: Rolle), X Rauch (Doppeldecker)
-//          Gleiter: W Seilstart und schneller, S Bremsklappen; Hubschrauber: Leertaste/Shift steigen/sinken, W/S vor/zurück, A/D drehen, Q/E seitwärts, X Haken; Ballon: Leertaste Brenner, Shift Ventil, A/D drehen
+//          X und H sind die Aktionen fire und horn: umlegbar, am Gamepad X und B. Ein Mausklick zählt nicht, damit wird umgesehen.
+//          Gleiter: W Seilstart und schneller, S Bremsklappen; Hubschrauber: Leertaste/Shift steigen/sinken, W/S vor/zurück, A/D drehen, Q/E seitwärts, X Haken, H Schwebehilfe; Ballon: Leertaste Brenner, Shift Ventil, A/D drehen
 // v.controls {throttle 0..1 (Hubschrauber -1..1), steer +1 rechts, pitch/up +1 hoch, yaw, roll, brake} gilt auch für Mitspieler. v.flyTo([{x,y,z}], {speed, loop}) fliegt eine Punktliste ab.
 // v.place(x, z, heading, y) hoch über dem Boden stellt die Maschine gleich in den Reiseflug. v.eject = false: beim Absturz bleibt man sitzen, die Maschine steht wieder am Start. v.assist (Hubschrauber): Schwebehilfe.
 // v.agl Höhe über Grund, v.stalled, v.airborne, v.flying (s in der Luft), v.crashed; Hubschrauber: v.hook (aircraft-haken.js)
@@ -10,7 +11,8 @@
 // Ereignisse: stunt {id, name, points, combo, v}, aircraft:takeoff {v}, aircraft:land {v, sink, grade 0..3, onStrip}, aircraft:crash {v, force, reason}, aircraft:respawn {v}, heli:attach/release/landed/bump
 import * as THREE from 'three';
 import { Vehicle, H, G } from './physics.js';
-import { modell } from './aircraft-modelle.js';
+import { modell, vorbau, gebaut } from './aircraft-modelle.js';
+import { takt } from '../core/takt.js';
 import { Haken, fallen } from './aircraft-haken.js';
 import { BAHN, PLAETZE, Platz, Stoerche, maehen, ort, windAt, thermalAt, tore, durch } from './aircraft-platz.js';
 import { X0, X1, Z0, Z1 } from '../core/geo.js';
@@ -30,7 +32,7 @@ const HILFE = {
   sportflugzeug: { de: 'W Gas, S bremsen. Ab 90 km/h Leertaste: hoch. Shift: runter, kurz vorm Boden fängt sie sich selbst. A/D Kurve. Loslassen: Sie fliegt geradeaus.' },
   doppeldecker: { de: 'W Gas, Leertaste ziehen (halten: Looping), Shift drücken, A/D Kurve, Q/E Rolle, X Rauch. Loslassen richtet sie auf.' },
   gleiter: { de: 'W halten: Seilstart. Dann Leertaste langsam und hoch, Shift schnell und runter, S Bremsklappen. Wo Störche kreisen, geht es aufwärts.' },
-  hubschrauber: { de: 'Leertaste hoch, Shift runter, W/S vor und zurück, A/D drehen, Q/E seitwärts, X Lasthaken. Loslassen: Er schwebt.' },
+  hubschrauber: { de: 'Leertaste hoch, Shift runter, W/S vor und zurück, A/D drehen, Q/E seitwärts, X Lasthaken, H Schwebehilfe. Loslassen: Er schwebt.' },
   ballon: { de: 'Leertaste: Brenner. Shift: Ventil. A/D dreht den Korb. Lenken tut der Wind, und der weht in jeder Höhe woandershin.' },
 };
 const LANDUNG = [[{ de: 'Butterweich. Nicht mal der Kaffee hat gewackelt.' }, { de: 'So landet sonst nur Staub.' }], [{ de: 'Saubere Landung.' }, { de: 'Aufgesetzt, ausgerollt, fertig.' }], [{ de: 'Unten. Das ist die Hauptsache.' }, { de: 'Fest, aber herzlich.' }], [{ de: 'Kängurulandung. Die Bandscheibe schickt eine Rechnung.' }, { de: 'Das war weniger eine Landung als eine Ankunft.' }]];
@@ -47,6 +49,8 @@ class Flieger extends Vehicle {
     const [fx, fy, fz] = D.fluegel, k = type === 'hubschrauber' || type === 'ballon' ? 1 : .62; this.pts = [[...D.nase, 1], [...D.heck, 1], [...D.kiel, 1], [0, D.bauch, 0, 1]]; this.tips = type === 'ballon' ? [] : [[-fx, fy, fz], [fx, fy, fz]]; if (type === 'hubschrauber') this.tips.push([0, fy, -4.7], [0, fy, 4.9]); if (D.unten) this.tips.push([-D.unten[0], D.unten[1], D.unten[2]], D.unten); this.knapp = this.tips.map(([x, y, z]) => [x * k, y, z]);
     if (type === 'hubschrauber') this.hook = new Haken(this, ctx.aircraft); if (type === 'ballon') { this.heat = .5; this.huv = { x: 0, z: 0, vx: 0, vz: 0 }; this.flamme = 0; } this.kunst = new Kunst(this);
   }
+  /** noch in der Luft: der Fuhrpark rechnet auch weit weg und ohne Pilot weiter, bis sie unten ist */
+  get weiter() { return this.airborne && !this.wrack; }
   // --- Hinstellen ---
   place(x, z, heading = this.heading, y) {
     const T = this.type, hoch = y != null && y - Math.max(this.world.height(x, z), this.world.waterLevel(x, z) ?? -99) > 5 && T !== 'ballon', g = hoch ? 0 : 1; this.vel.set(0, 0, 0); this.w.set(0, 0, 0); this.wake(); this.p.set(x, y ?? this.world.height(x, z), z); this._broad(); let Y = y; if (y == null) { const q = this.world.ground(x, z), t = this.world.height(x, z); Y = q.kind === 'bridge' || q.kind === 'paving' ? q.y : this.groundY(x, z, t, .6); } else Y = Math.max(y, this.groundY(x, z, y, .8));
@@ -61,13 +65,18 @@ class Flieger extends Vehicle {
 
   // --- Eingaben ---
   input(I, dt, free = true) {
-    const c = this.controls, T = this.type; c.horn = false; if (!free) { c.steer = c.pitch = c.yaw = c.up = c.roll = 0; if (this.kind === 'heli') c.throttle = 0; return; } const g = I.axis('throttle'), pad = I.gamepad?.axes, hoch = (I.down('jump') ? 1 : 0) - (I.down('sprint') ? 1 : 0) + (I.virt?.get('up') ? 1 : 0) - (I.virt?.get('downw') ? 1 : 0), q = (I.down('yawR') ? 1 : 0) - (I.down('yawL') ? 1 : 0), x = I.keys?.has('KeyX') || !!I.virt?.get('fire'), xp = x && !this._x; this._x = x;
+    const c = this.controls, T = this.type; c.horn = false; if (!free) { c.steer = c.pitch = c.yaw = c.up = c.roll = 0; if (this.kind === 'heli') c.throttle = 0; return; } const g = I.axis('throttle'), pad = I.gamepad?.axes, hoch = (I.down('jump') ? 1 : 0) - (I.down('sprint') ? 1 : 0) + (I.virt?.get('up') ? 1 : 0) - (I.virt?.get('downw') ? 1 : 0), q = (I.down('yawR') ? 1 : 0) - (I.down('yawL') ? 1 : 0), xp = this.#taste(I, 'fire');
     c.steer = I.axis('x'); c.yaw = q; c.brake = g < -.2 ? 1 : 0; c.handbrake = 0; const stick = pad && Math.abs(pad[1] ?? 0) > .16 ? pad[1] : 0;
     if (T === 'ballon') { c.up = clamp(hoch + (g > .3 ? 1 : 0) - (g < -.3 ? 1 : 0), -1, 1); c.throttle = 0; return; }
-    if (T === 'hubschrauber') { c.up = clamp(hoch, -1, 1); c.throttle = clamp(g - stick, -1, 1); if (xp) this.#haken(); if (I.keysTyped?.includes('KeyB')) { this.assist = !this.assist; this.ctx.ui.toast(this.assist ? { de: 'Schwebehilfe an' } : { de: 'Schwebehilfe aus. Viel Glück.' }, { icon: 'heli' }); } return; }
+    if (T === 'hubschrauber') { c.up = clamp(hoch, -1, 1); c.throttle = clamp(g - stick, -1, 1); if (xp) this.#haken(); if (this.#taste(I, 'horn')) { this.assist = !this.assist; this.ctx.ui.toast(this.assist ? { de: 'Schwebehilfe an' } : { de: 'Schwebehilfe aus. Viel Glück.' }, { icon: 'heli' }); } return; }
     c.pitch = clamp(hoch + stick, -1, 1); c.roll = this.def.acro ? q : 0; if (this.def.segel) { c.throttle = g > 0 ? g : 0; return; } c.throttle = clamp(c.throttle + g * dt * (this.airborne ? .75 : 1.5), 0, 1); if (xp && this.def.acro) { this.rauch = !this.rauch; this.ctx.audio.play('click', { vol: .4 }); }
   }
-  #haken() { const h = this.hook, api = this.ctx.aircraft; if (h.load) { h.release(); return; } if (!h.soll) { h.out(true); this.ctx.audio.play('clank', { pos: this.pos, vol: .5 }); return; } const l = api.naechste(h.pos, 4.2); if (l) { h.attach(l.object3d, l.mass, l); this.ctx.ui.toast({ de: `${l.name?.de ?? 'Last'} hängt am Haken. X klinkt aus.` }, { icon: 'heli' }); } else h.out(false); }
+  /** in diesem Bild gedrückt: Taste, Bildschirmknopf oder am Gamepad der Knopf fürs Fahren (X statt RT, denn RT ist hier Vortrieb). Die Maus zählt nicht, mit ihr sieht man sich um */
+  #taste(I, a) {
+    const g = I.gamepad?.buttons, i = I.knopf(a, true), da = !!g?.[i]?.pressed && !I.stumm.has(i), war = this[a + 'Da'] ?? da; this[a + 'Da'] = da;
+    return da && !war || I.pressed(a) && !(I.mouse.buttons & 1) && !g?.[I.knopf(a)]?.pressed || !!I.keysTyped?.includes(I.bind[a].k[0]);
+  }
+  #haken() { const h = this.hook, api = this.ctx.aircraft; if (h.load) { h.release(); return; } if (!h.soll) { h.out(true); this.ctx.audio.play('clank', { pos: this.pos, vol: .5 }); return; } const l = api.naechste(h.pos, 4.2); if (l) { h.attach(l.object3d, l.mass, l); this.ctx.ui.toast({ de: `${l.name?.de ?? 'Last'} hängt am Haken. ${t(this.ctx.input.label('fire'))} klinkt aus.` }, { icon: 'heli' }); } else h.out(false); }
 
   // --- je Bild vor den Teilschritten ---
   prepare(dt) {
@@ -225,7 +234,7 @@ class Flieger extends Vehicle {
     if (pl && this.gefahr) { K.gt = (K.gt ?? 0) - dt; if (K.gt <= 0) { K.gt = .34; au.play('flieger:piep', { vol: .35, rate: .8 }); } } if (pl && this.def.segel && this.airborne && !this.zug) { const s = this.vel.y; K.vt = (K.vt ?? 0) - dt; if (K.vt <= 0 && s > .3) { K.vt = clamp(.62 - s * .1, .12, .6); au.play('flieger:piep', { vol: .16, rate: .9 + Math.min(1.2, s * .16) }); } }
   }
   #anzeige(dt) {
-    if ((this._hud = (this._hud ?? 0) - dt) > 0) return; this._hud = .14; const { ui } = this.ctx, T = this.type, c = this.controls, L = []; if (this.ctx.minigames?.active) { if (this._hudAn) { ui.hud?.('flieger', null); this._hudAn = false; } } else { const vs = this.vel.y, st = { label: { de: 'Steigen' }, value: `${vs > .05 ? '+' : vs < -.05 ? '−' : ''}${Math.abs(vs).toFixed(1).replace('.', ',')} m/s` }; if (T === 'ballon') { const w = windAt(this.ctx, this.pos.y, W2), W = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'][Math.round(((Math.atan2(w.x, -w.z) + TAU) % TAU) / (PI / 4)) % 8]; L.push({ label: { de: 'Hitze' }, value: Math.round(this.heat / 1.35 * 100) + ' %' }, st, { label: { de: 'Wind nach' }, value: `${W}, ${Math.round(Math.hypot(w.x, w.z) * 3.6)} km/h` }); } else if (this.def.segel) L.push(st, { label: { de: 'Seil' }, value: this.zug ? 'zieht' : this.airborne ? 'ab' : 'W halten' }); else if (this.kind === 'heli') { L.push(st); if (this.hook.soll) L.push({ label: { de: 'Haken' }, value: this.hook.load ? Math.round(this.hook.load.mass) + ' kg' : this.ctx.aircraft.naechste(this.hook.pos, 4.2) ? 'X: anhängen' : 'leer' }); } else L.push({ label: { de: 'Gas' }, value: Math.round(c.throttle * 100) + ' %' }, st); if (this.stall > .5) L.push({ label: { de: 'Achtung' }, value: 'zu langsam!' }); else if (this.gefahr) L.push({ label: { de: 'Achtung' }, value: 'hochziehen!' }); ui.hud?.('flieger', L); this._hudAn = true; }
+    if ((this._hud = (this._hud ?? 0) - dt) > 0) return; this._hud = .14; const { ui } = this.ctx, T = this.type, c = this.controls, L = []; if (this.ctx.minigames?.active) { if (this._hudAn) { ui.hud?.('flieger', null); this._hudAn = false; } } else { const vs = this.vel.y, st = { label: { de: 'Steigen' }, value: `${vs > .05 ? '+' : vs < -.05 ? '−' : ''}${Math.abs(vs).toFixed(1).replace('.', ',')} m/s` }; if (T === 'ballon') { const w = windAt(this.ctx, this.pos.y, W2), W = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'][Math.round(((Math.atan2(w.x, -w.z) + TAU) % TAU) / (PI / 4)) % 8]; L.push({ label: { de: 'Hitze' }, value: Math.round(this.heat / 1.35 * 100) + ' %' }, st, { label: { de: 'Wind nach' }, value: `${W}, ${Math.round(Math.hypot(w.x, w.z) * 3.6)} km/h` }); } else if (this.def.segel) L.push(st, { label: { de: 'Seil' }, value: this.zug ? 'zieht' : this.airborne ? 'ab' : 'W halten' }); else if (this.kind === 'heli') { L.push(st); if (this.hook.soll) L.push({ label: { de: 'Haken' }, value: this.hook.load ? Math.round(this.hook.load.mass) + ' kg' : this.ctx.aircraft.naechste(this.hook.pos, 4.2) ? `${t(this.ctx.input.label('fire'))}: anhängen` : 'leer' }); } else L.push({ label: { de: 'Gas' }, value: Math.round(c.throttle * 100) + ' %' }, st); if (this.stall > .5) L.push({ label: { de: 'Achtung' }, value: 'zu langsam!' }); else if (this.gefahr) L.push({ label: { de: 'Achtung' }, value: 'hochziehen!' }); ui.hud?.('flieger', L); this._hudAn = true; }
     // Starthinweis
     let h = null, k = 'jump'; if (!this.airborne && !this.wrack) { if (T === 'ballon') h = this.heat < .66 ? { de: 'Brenner an' } : null; else if (T === 'hubschrauber') h = this.rpm < .9 ? { de: 'Rotor läuft an …' } : { de: 'Abheben' }; else if (this.def.segel) { h = this.zug ? null : { de: 'Seilstart' }; k = 'fwd'; } else if (this.va > 24) h = { de: 'Abheben' }; else if (c.throttle < .5) { h = { de: 'Gas geben' }; k = 'fwd'; } } ui.prompt?.('flieger', h, { key: k, label: h });
   }
@@ -274,9 +283,16 @@ class Betrieb {
   naechste(p, r = 4) { let b = null, m = r; for (const l of this.loads) { const o = l.object3d.position, d = Math.hypot(o.x - p.x, o.z - p.z, Math.max(0, Math.abs(o.y + (l.h ?? 1) - p.y) - 1.5)); if (d < m) { m = d; b = l; } } return b; }
   start() {
     if (this.bereit) return; this.bereit = true; const { ctx } = this; try { this.platz = new Platz(ctx, this); this.pad = this.platz.pad; } catch (e) { console.error('[flugplatz]', e); } this.stoerche = new Stoerche(ctx);
-    if (!ctx.query?.has('noflug')) for (const type of Object.keys(PLAETZE)) (ctx.spaeter ?? ((f) => f()))(() => { if (!this.fleet[type]) this.reset(type); });
+    if (!ctx.query?.has('noflug')) this.#nachbauen(ctx.spaeter ?? ((f) => f()));
     ctx.bus.on('player:enter', ({ v }) => { if (!(v instanceof Flieger)) return; v.kunst.weg(); const f = ctx.save.get('flughilfe', {}); if (!v.temp || !ctx.minigames?.active) { ctx.ui.toast(HILFE[v.type], { icon: { hubschrauber: 'heli', ballon: 'ballon' }[v.type] ?? 'flugzeug', ms: f[v.type] > 2 ? 4500 : 9000 }); ctx.save.set('flughilfe', { ...f, [v.type]: (f[v.type] ?? 0) + 1 }); } });
     ctx.bus.on('player:exit', ({ v }) => { if (!(v instanceof Flieger)) return; ctx.ui.prompt?.('flieger', null); ctx.ui.hud?.('flieger', null); v._hudAn = false; v.rauch = false; v.gefahr = false; v.controls.pitch = v.controls.yaw = v.controls.roll = 0; v._weg = ctx.time.now; });
+  }
+  /** steht sie so da, dass man ihr Verschwinden sähe? */
+  #imBild(v) { const c = this.ctx.camera, d = _a.copy(v.pos).sub(c.position), n = d.length(); return n < 1200 && d.dot(c.getWorldDirection(_b)) > n * .45; }
+  /** Ein Muster zu bauen dauert bis zu 100 ms am Stück. Darum in Scheiben, je eine auf ctx.spaeter, die nächstgelegene Maschine zuerst; danach kostet das Hinstellen fast nichts. */
+  #nachbauen(spaeter, offen = Object.keys(PLAETZE)) {
+    const p = this.ctx.player?.pos, weg = (k) => p ? Math.hypot(PLAETZE[k].x - p.x, PLAETZE[k].z - p.z) : 0; offen = offen.filter((k) => !this.fleet[k]).sort((a, b) => weg(a) - weg(b)); if (!offen.length) return;
+    const da = vorbau(offen[0], takt.frei(this.ctx) ? 8 : 3), type = da ? offen.shift() : null; spaeter(() => this.#nachbauen(spaeter, offen)); if (type && !this.fleet[type]) this.reset(type);
   }
   /** Maschine an ihren Platz stellen (oder neu anlegen) */
   reset(type) { const h = PLAETZE[type], v = this.fleet[type]; if (v && !v.removed) { v.repair(); v.home = { x: h.x, z: h.z, h: h.h }; v.place(h.x, h.z, h.h); return v; } return this.fleet[type] = this.vehicles.spawn(type, h.x, h.z, h.h); }
@@ -285,7 +301,7 @@ class Betrieb {
     // Gleiter: W startet das Seil
     for (const v of this.vehicles.list) { if (!(v instanceof Flieger)) continue; if (v.wrack && (v.asleep || v.dist > 240)) { v.wrackRuhe(dt); continue; } if (v.def.segel && v.driver && !v.zug && !v.airborne && v.wheelsOnGround && v.controls.throttle > .5 && Math.abs(v.speed) < 14) v.seilstart(); if (v.asleep) { const d = v.object3d.position.distanceTo(ctx.camera.position); v.model.lod(d); v.object3d.visible = d < 5200; if (v.type === 'ballon' && d < 2500) { v.age += dt; v.camD = d; v.luftRuhe(dt, ctx); } } else if (v.driver === 'npc' && v.dist > (v.temp ? 700 : 240)) v.update(dt); else if (!v.driver && !v.temp && !v.wrack && v.dist > 245 && v.agl < 1.5) v.sleep(); }
     if ((this._t -= dt) > 0) return; this._t = 1; const p = ctx.player?.pos; if (!p || ctx.query?.has('noflug')) return;
-    for (const [type, h] of Object.entries(PLAETZE)) { const v = this.fleet[type]; if (!v && ctx.time.frame < 600 && Math.hypot(p.x - h.x, p.z - h.z) > 80) continue; /* kommt noch, siehe start() */ if (!v || v.removed) { if (Math.hypot(p.x - h.x, p.z - h.z) > 80) this.reset(type); continue; } if (v.driver || v.wrack || ctx.minigames?.active) continue; const weg = Math.hypot(v.pos.x - h.x, v.pos.z - h.z); if (weg > 30 && Math.hypot(v.pos.x - p.x, v.pos.z - p.z) > 235 && Math.hypot(p.x - h.x, p.z - h.z) > 90 || weg > 30 && ctx.time.now - (v._weg ?? 0) > 420 && Math.hypot(v.pos.x - p.x, v.pos.z - p.z) > 60) this.reset(type); }
+    for (const [type, h] of Object.entries(PLAETZE)) { const v = this.fleet[type]; if (!v && !gebaut(type)) continue; /* wird noch gebaut, siehe #nachbauen */ if (!v || v.removed) { if (Math.hypot(p.x - h.x, p.z - h.z) > 80) this.reset(type); continue; } if (v.driver || v.wrack || v.airborne || ctx.minigames?.active) continue; const weg = Math.hypot(v.pos.x - h.x, v.pos.z - h.z); if (weg > 30 && this.#imBild(v)) continue; if (weg > 30 && Math.hypot(v.pos.x - p.x, v.pos.z - p.z) > 235 && Math.hypot(p.x - h.x, p.z - h.z) > 90 || weg > 30 && ctx.time.now - (v._weg ?? 0) > 420 && Math.hypot(v.pos.x - p.x, v.pos.z - p.z) > 60) this.reset(type); }
   }
 }
 Flieger.prototype.luftRuhe = function (dt, ctx) { const M = this.model, t = this.age, w = ctx.sky?.wind ?? { x: 0, z: 0 }, s = Math.sin(this.heading), k = Math.cos(this.heading), bx = clamp(w.x * .006, -.07, .07) + Math.sin(t * .5) * .012, bz = clamp(w.z * .006, -.07, .07) + Math.sin(t * .37 + 1) * .012, n = ctx.sky?.night ?? 0; M.huelle.rotation.set(bx * s + bz * k, 0, -(bx * k - bz * s)); M.h0.visible = this.camD < 400; M.h1.visible = !M.h0.visible; const gl = n > .3 && (t % 9) < 1.4 ? 1 : 0; this.flamme = zieh(this.flamme, gl, dt * 6); M.flamme.visible = this.flamme > .05; M.hm.emissiveIntensity = n * .06 + this.flamme * n * 1.4; };

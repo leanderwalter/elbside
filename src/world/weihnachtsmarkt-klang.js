@@ -12,7 +12,8 @@ const SATZ = [
   ['c3 g3+ f#3- g3- f3- e3 f3- e3- d3 c3', 'c3- d3- e3 e3- f3- g3 g3- f3- e3- d3- c3- b2- c3', 'c3 c#3 d3- c3- b2- a2- g2 d3- c3- c3- d3- g3', 'g3- f#3- g3- e3- c3- d3- b2- c3- f3- g3- a3- f3- g3- g2- c3'],
 ].map((v) => v.map(lies));
 export const STROPHEN = [['Vom Him-mel hoch, da komm ich her.', 'Ich bring euch gu-te neu-e Mär,', 'der gu-ten Mär bring ich so viel,', 'da-von ich singn und sa-gen will.'], ['Euch ist ein Kind-lein heut ge-born', 'von ei-ner Jung-frau aus-er-korn,', 'ein Kin-de-lein so zart und fein,', 'das soll eur Freud und Won-ne sein.']];
-const LAUTE = [['oieoaoie', 'iiouoeeä', 'eueäiioi', 'aoiiuaei'], ['oieiaoeo', 'oaeouaeo', 'aieeoaua', 'aooouoea']];
+/** Vokale je Zeile, einer pro Schlag */
+export const LAUTE = [['oieoaoie', 'iiouoeeä', 'eueäiioi', 'aoiiuaei'], ['oieiaoeo', 'oaeouaeo', 'aieeoaua', 'aooouoea']];
 export const SCHLAG = .78, ATEM = 1.15;
 /** Beginn (s) und Länge einer Zeile z (0..7, zwei Strophen) */
 export const zeile = (z) => { const v = z >> 2, i = z % 4; return { t: v * (4 * (8 + ATEM) * SCHLAG + 1.6) + i * (8 + ATEM) * SCHLAG, d: 8 * SCHLAG }; };

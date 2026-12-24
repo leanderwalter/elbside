@@ -9,7 +9,8 @@
 // Vehicle-Zusätze: v.takt (0..1 Ruderrhythmus), v.schlag (Zähler), v.gleitet (0..1), v.wet, v.airborne (s), v.moorAt, v.home. Ereignisse: boat:jump {v, air, height}, boat:stroke {v, bonus}, cruise:dock {stop}, cruise:sail {from,to}, cruise:board, cruise:leave.
 import * as THREE from 'three';
 import { Vehicle, collidePair, H, G } from './physics.js';
-import { build, atZ, SHIP, BARGE, GATE, jettyGeo, mats, sign, gischt, gischtLauf } from './boats-modelle.js';
+import { takt } from '../core/takt.js';
+import { build, vorbau, atZ, SHIP, BARGE, GATE, jettyGeo, mats, sign, gischt, gischtLauf } from './boats-modelle.js';
 
 const PI = Math.PI, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, wrap = (a) => a - 2 * PI * Math.round(a / (2 * PI)), smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), rnd = (a, b) => a + Math.random() * (b - a);
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _f = { x: 0, z: 0 };
@@ -56,7 +57,7 @@ export class Boot extends Vehicle {
     const d = -this.draft; this.pts = [[0, d * .75, -.44 * l, .7], [-.34 * w, d, -.14 * l, 1.05], [.34 * w, d, -.14 * l, 1.05], [-.36 * w, d, .36 * l, 1.1], [.36 * w, d, .36 * l, 1.1]].map(([x, y, z, k]) => ({ x, y, z, w: k / 5, on: 0 })); let zc = 0, zz = 0, xx = 0; for (const p of this.pts) zc += p.w * p.z; this.com.z = zc; this.com.y = type === 'kanu' || type === 'ruderboot' ? .12 : this.dims.h * .2; for (const p of this.pts) { zz += p.w * (p.z - zc) ** 2; xx += p.w * p.x * p.x; }
     this.kp = this.mass * G / this.draft * zz / this.I.x; this.kr = this.mass * G / this.draft * xx / this.I.z; this.cb = 2 * .42 * Math.sqrt(G / this.draft); // Rückstellung Nicken/Rollen (1/s²), Dämpfung
     Object.assign(this, { lvl: null, wet: 1, aft: 1, airborne: 0, airTop: 0, gleitet: 0, takt: 0, schlag: 0, rpm: 0, steerS: 0, thr: 0, cur: { x: 0, z: 0, i: 0 }, oars: [{ ph: 0, run: false, q: 1, k: 1, f: 0 }, { ph: 0, run: false, q: 1, k: 1, f: 0 }], side: 1, pedal: 0, moorAt: null, home: null, idleT: 0, dryT: 0, wetGood: null, wetT: 0, hopT: 0, phase: Math.random() * 9, _lt: 0, _drv: null, far: 0, landed: 0, grounded: 0, strand: 0, stand: 0, solid: true });
-    this.motor = true; // Hupe macht dieses Modul selbst
+    this.eigeneHupe = true; // siehe _horn; den Motor macht der Fuhrpark (vehicles._sounds)
   }
   get boat() { return true; }
   place(x, z, heading = this.heading, y) {
@@ -325,9 +326,11 @@ const Betrieb = {
   },
   /** Boote an ihre Plätze (nach dem Registrieren der Typen) */
   populate() {
-    const { ctx, vehicles, stege } = this, spaeter = ctx.spaeter ?? ((f) => f()); for (const g of stege) spaeter(() => { for (const b of g.o.boats) { const q = g.berth(b); if (ctx.world.waterDepth(q.x, q.z) < TYPES[b[0]].draft + .1) { console.warn('[boote] zu flach:', g.id, b[0]); continue; } const v = vehicles.spawn(b[0], q.x, q.z, q.h, { color: TYPES[b[0]].colors[b[3] % TYPES[b[0]].colors.length] }); if (!v) continue; v.home = { x: q.x, z: q.z, h: q.h }; v.berthAt?.(v.home); } });
-    const st = stege.filter((g) => g.o.stop).map((g) => g.stop()); if (this.fluss.ok && st.length === 2) spaeter(() => { const v = vehicles.spawn('fahrgastschiff', st[0].x, st[0].z, st[0].heading, {}); if (v) { v.railOn(); v.enterable = false; v.persistent = true; v.npc = true; this.cruise = new Linie(ctx, v, st); this._service(); } });
-    if (this.fluss.ok) spaeter(() => { const q = this.fluss.at(this.fluss.len / 2), v = vehicles.spawn('frachtschiff', q.x, q.z, q.heading, {}); if (v) { v.railOn(); v.enterable = false; v.persistent = true; v.npc = true; const f = new Fracht(ctx, v); if (f.ok) this.barge = f; else vehicles.remove(v); } });
+    // jedes Boot einzeln über ctx.spaeter, seine Geometrie in Scheiben, erst danach das Hinstellen. So passt jedes Stück in ein Bild
+    const { ctx, vehicles, stege } = this, spaeter = ctx.spaeter ?? ((f) => f()), bau = (type, farbe, stell) => spaeter(() => { if (vorbau(type, farbe ?? undefined, takt.frei(ctx) ? 8 : 3)) stell(); else bau(type, farbe, stell); });
+    for (const g of stege) for (const b of g.o.boats) { const T = TYPES[b[0]], color = T.colors[b[3] % T.colors.length]; bau(b[0], color, () => { const q = g.berth(b); if (ctx.world.waterDepth(q.x, q.z) < T.draft + .1) return console.warn('[boote] zu flach:', g.id, b[0]); const v = vehicles.spawn(b[0], q.x, q.z, q.h, { color }); if (!v) return; v.home = { x: q.x, z: q.z, h: q.h }; v.berthAt?.(v.home); }); }
+    const st = stege.filter((g) => g.o.stop).map((g) => g.stop()); if (this.fluss.ok && st.length === 2) bau('fahrgastschiff', TYPES.fahrgastschiff.colors[0], () => { const v = vehicles.spawn('fahrgastschiff', st[0].x, st[0].z, st[0].heading, {}); if (v) { v.railOn(); v.enterable = false; v.persistent = true; v.npc = true; spaeter(() => { this.cruise = new Linie(ctx, v, st); this._service(); }); } });
+    if (this.fluss.ok) bau('frachtschiff', TYPES.frachtschiff.colors[0], () => { const q = this.fluss.at(this.fluss.len / 2), v = vehicles.spawn('frachtschiff', q.x, q.z, q.heading, {}); if (v) { v.railOn(); v.enterable = false; v.persistent = true; v.npc = true; spaeter(() => { const f = new Fracht(ctx, v); if (f.ok) this.barge = f; else vehicles.remove(v); }); } });
   },
   /** Fahrpläne an den Stegen, Rike an Bord */
   _service() {

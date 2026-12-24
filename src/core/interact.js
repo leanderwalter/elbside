@@ -6,7 +6,8 @@ export default {
   id: 'interact',
   init(ctx) {
     this.ctx = ctx; this.items = new Set(); this.cur = {};
-    ctx.bus?.on?.('save:voll', () => ctx.ui.toast?.({ de: 'Der Browser hat keinen Platz mehr für den Spielstand. Lösch ein paar Fotos im Telefon, sonst vergisst Wittenberg dich beim nächsten Mal.' }, { icon: 'warnung', ms: 9000 }));
+    const voll = () => ctx.ui.toast?.({ de: 'Der Browser hat keinen Platz mehr für den Spielstand. Lösch ein paar Fotos im Telefon, sonst vergisst Wittenberg dich beim nächsten Mal.' }, { icon: 'warnung', ms: 9000 }); ctx.bus?.on?.('save:voll', voll);
+    ctx.bus?.once?.('play', () => setTimeout(() => { const s = ctx.save?.taugt?.() ?? 'ok'; if (s === 'voll') voll(); else if (s === 'gesperrt') ctx.ui.toast?.({ de: 'Dieser Browser merkt sich nichts. Heute spielst du ohne Spielstand. Im privaten Fenster ist das normal.' }, { icon: 'warnung', ms: 9000 }); }, 2500)); // wer nichts speichern kann, soll es gleich wissen, nicht erst morgen
   },
   add(it) { it.r ??= 2; it.key ??= 'use'; this.items.add(it); return () => this.items.delete(it); },
   /** bestes Ding für eine Taste. Wirft eins, fällt nur dieses aus. */

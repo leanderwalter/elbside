@@ -24,7 +24,7 @@ const ART = {
   rettung: { typ: 'krankenwagen', vmax: 21, acc: 3.6, kurve: 4.6, abst: 34, sirene: .3 },
 };
 /** In der Altstadt hängt Bolle wie am Gummiband: Er soll zu sehen und zu hören sein, nicht gewinnen */
-const HETZ = { vmax: 36, acc: 9, kurve: 9 };
+const HETZ = { vmax: 36, acc: 9, kurve: 22 };
 const SATZ = { hinterrad: 6, drift: 8, tempo: 3, wiese: 2 }, EINMAL = { hupe: 4, knapp: 6, rot: 12, sprung: 8, blitz: 16 }; // Pulspunkte je Sekunde, je Stück
 const GRUEN = new Set(['grass', 'meadow', 'park', 'garden', 'forest', 'field', 'sand', 'water', 'pitch', 'ballast']);
 const BANK = [[-318, -7.6], [-314, -7.4], [-310, -6.6], [-306, -5.8], [-326, -9]]; // freie Flecken an Bolles Bank, neben der Fahrlinie
@@ -141,7 +141,7 @@ class Fahndung {
     return this.s.pending((ok) => { w.schuss.ok = ok; const t = this.s.tick(() => { if (w.art !== 'lauert' && w.art !== 'schiesst' || this.W.get(wer) !== w) ok(false); }); return () => { t(); hin(); }; }, (ok) => ok(false));
   }
   /** wartet hinter der Hausecke, bis der Spieler so nah ist, dass sie sich fast treffen, und kommt dann heraus */
-  _lauert(w) { const S = w.schuss, p = this.spieler(), d = S.s - p.s; if (p.d > 40 || d < 8) { w.schuss = null; w.art = 'kommt'; S.ok?.(false); if (w.art === 'kommt') this.einsetzen(w, null, 26); return; } if (d < max(20, this.vp * (S.weg / 11 + 1.35))) { w.art = 'schiesst'; w.u = 9; } }
+  _lauert(w) { const S = w.schuss, p = this.spieler(), d = S.s - p.s; if (p.d > 40 || d < 8) { w.schuss = null; w.art = 'kommt'; S.ok?.(false); if (w.art === 'kommt') this.einsetzen(w, null, 26); return; } if (d < max(22, max(this.vp, min(11, this.vm)) * (S.weg / 11 + 1.8))) { w.art = 'schiesst'; w.u = 9; } }
   _schiesst(w, dt) {
     const S = w.schuss, p = this.spieler(); if (!S) { w.art = 'wartet'; w.wt = 0; return; } S.t += dt; if (!S.ton && w.l > S.weg - 7) { S.ton = true; this.ctx.audio.play('skid', { pos: w.v.pos, vol: .9 }); } if (S.ton && w.l < S.weg + 12) this.ctx.vehicles?.fx?.dust?.(w.rx, w.yr + .1, w.rz, -sin(w.h) * 2, -cos(w.h) * 2, .7);
     if (S.ok && w.l > S.weg - 3 && (this.sichtbar(w.x, w.v.pos.y + 1, w.z) || w.l > S.weg + 9)) { const f = S.ok; S.ok = null; f(true); }
@@ -228,7 +228,7 @@ class Fahndung {
     if (this.sieht || w.kSeh == null || !(w.kSeh >= (this.spurA ?? 0))) w.kSeh = this.K.n; // hier hat er dich zuletzt gesehen
     const muede = jagd && B && !eng ? this.muede : 0; want += muede * 22;
     let vmax = A.vmax * (1 - this.trage) * (1 - muede * .4); if (jagd && !eng) { if (this.blind > 9) vmax = min(vmax, 5); else if (this.blind > 3) vmax = min(vmax, 8.5); if (this.gibtAuf) vmax = 0; } if (w.umweg > w.l) vmax = min(vmax, 19);
-    let soll = this.vp + (g - want) * (g < want ? .9 : .55); if (this.vp < .9 && g < want + 1.5 || this.sturz > 0) soll = 0; soll = klemm(soll, 0, vmax); soll = min(soll, sqrt(max(0, this.vp - .5) ** 2 + 2 * BREMS * max(0, g - NAH - .3))); soll = this.schutz(w, this.kurve(w, soll, jagd ? A.kurve * (1 - muede * .3) : A.kurve * 1.4)); if (w.zu || w.kn >= 0) soll = min(soll, sqrt(2 * BREMS * max(0, w.len - w.l - (w.zu ? .6 : 0))) + (w.zu ? 0 : this.vp * .6)); if (jagd && !eng && this.blind > 1.5) soll = min(soll, sqrt(2 * BREMS * max(0, w.len - max(0, w.kn - w.kSeh - 22) - w.l))); soll = this.hindernis(w, soll, dt); this.gib(w, soll, dt, (g > want + 25 ? 1.35 : 1) * A.acc / w.A.acc); this.rolle(w, dt);
+    let soll = this.vp + (g - want) * (g < want ? .9 : .55); if (this.vp < .9 && g < want + 1.5 || this.sturz > 0) soll = 0; soll = klemm(soll, 0, vmax); soll = min(soll, sqrt(max(0, this.vp - .5) ** 2 + 2 * BREMS * max(0, g - NAH - .3))); soll = this.schutz(w, this.kurve(w, soll, jagd ? A.kurve * (1 - muede * .3) : A.kurve * 2.6)); if (w.zu || w.kn >= 0) soll = min(soll, sqrt(2 * BREMS * max(0, w.len - w.l - (w.zu ? .6 : 0))) + (w.zu ? 0 : this.vp * .6)); if (jagd && !eng && this.blind > 1.5) soll = min(soll, sqrt(2 * BREMS * max(0, w.len - max(0, w.kn - w.kSeh - 22) - w.l))); soll = this.hindernis(w, soll, dt); this.gib(w, soll, dt, (g > want + 25 ? 1.35 : 1) * A.acc / w.A.acc); this.rolle(w, dt);
     // Wer nicht mehr hinterherkommt: außer Sicht wieder heran, damit die Leine nie ganz reißt. Beim Abhängen nur, solange der Abschnitt eine hohe Untergrenze hat
     const weit = g > (w.wer === 'kranz' ? 150 : B && !jagd ? 48 : 95), fest = soll > 1.5 && w.u < .4 || w.dicht && w.u < .4, blind = !this.sichtbar2(w); w.klemmt = fest ? w.klemmt + dt : max(0, w.klemmt - dt * 2); if (w.geist > 0) w.geist -= dt; w.neuT = (w.neuT ?? 0) + dt;
     if (eng && blind && w.neuT > 1.2 && g > 40 || B && !jagd && blind && w.neuT > 2.5 && weit) { w.neuT = 0; this.einsetzen(w, null, eng ? 23 : 28); }
@@ -262,8 +262,9 @@ class Fahndung {
   _hinter(w) { if (w.art === 'neben' || w.art === 'vor') { w.art = 'hinter'; w.vorfahrt = null; } }
   /** lässt sich zurückfallen und reiht sich wieder ein */
   hinter(w, dt) {
-    const p = this.spieler(), d = p.s - w.ls - w.nase, luft = w.halb + p.halb; if (p.d > 9 || d > NAH + 3.5) { if (this._anschluss(w)) return; } let ziel = w.lq; if (d < 2) ziel = p.seit + (sign(w.lq - p.seit) || this.seite || -1) * max(abs(w.lq - p.seit), luft + 1.2); else if (d > 5) ziel = p.seit; const rd = this.rand(w, w.ls); ziel = klemm(ziel, rd[0] - .4, rd[1] + .4);
-    this.quer(w, this.hindernis(w, this.schutz2(w, p, klemm(this.vp - (d < 6 ? 5.5 : 3), 0, 24)), dt), ziel, dt);
+    const p = this.spieler(), d = p.s - w.ls - w.nase, luft = w.halb + p.halb; if (p.d > 9 || d > NAH + 3.5) { if (this._anschluss(w)) return; } let ziel = w.lq; const rd = this.rand(w, w.ls), q = w.lq - p.seit; if (rd[1] - rd[0] < 1.5) for (const k of [0, 1]) { let m = 0; for (const x of [1.3, 2.4, 3.5]) { if ([-2, 2, 6, 11].some((l) => { const a = this.linie.an(w.ls + l, k ? x : -x); return this.ctx.world.collideCircle(a.x, a.z, 1.05, this.hoehe(a.x, a.z) + .1, 1.5, .45).hit; })) break; m = x; } rd[k] = k ? m : -m; } /* Fußgängerzone und Markt: Platz ist, wo nichts steht */ if (d < 2) ziel = p.seit + (abs(q) > .8 ? sign(q) : rd[1] - p.seit > p.seit - rd[0] ? 1 : -1) * max(abs(q), luft + 1.2); else if (d > 5) ziel = p.seit; ziel = klemm(ziel, rd[0] - .4, rd[1] + .4);
+    let soll = klemm(this.vp - (d < 6 ? 5.5 : 3), 0, 24); const voraus = w.ls + w.nase - w.lang - p.s - 1; w.vorT = voraus > -2 ? (w.vorT ?? 0) + dt : 0; if (voraus > -2 && abs(q) - luft < .9 && w.vorT < 7) soll = max(soll, this.vp + klemm((10 - voraus) * .8, -5.5, 6)); // fährt er noch vor ihm her: erst zur Seite, dann vorbeilassen, nie ausbremsen
+    this.quer(w, this.hindernis(w, this.schutz2(w, p, soll), dt), ziel, dt);
   }
   schutz2(w, p, soll) { const d = p.s - w.ls - w.nase, frei = abs(w.lq - p.seit) - w.halb - p.halb; if (d > 0 && frei < .5) soll = min(soll, sqrt(max(0, this.vp - .5) ** 2 + 2 * BREMS * max(0, d - NAH + 1))); return soll; }
   /** überholt links und hält vor der Sperre */

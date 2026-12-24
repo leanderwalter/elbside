@@ -2,6 +2,7 @@
 // Rahmen: x rechts, y hoch, z zum Betrachter. Grundrisse [[x,z], ...] gegen den Uhrzeigersinn von oben (Norden oben, z = Süd).
 import * as THREE from 'three';
 import { mat } from '../gfx/materials.js';
+import { amStueck } from './lib-stueck.js';
 
 const { ShapeUtils, Vector2, Vector3, Matrix4 } = THREE;
 const A = new Vector3(), B = new Vector3(), C = new Vector3(), D = new Vector3(), N = new Vector3(), U = new Vector3(), W = new Vector3();
@@ -13,6 +14,9 @@ export class Bau {
   constructor(grund = {}) { this.t = new Map(); this.m = new Matrix4(); this.grund = grund; }
   /** Rahmen verschieben und drehen (ry wie object3d.rotation.y) */
   bei(x, y, z, ry, fn, s = 1) { const alt = this.m.clone(); this.m.multiply(M4.makeTranslation(x, y, z)).multiply(new Matrix4().makeRotationY(ry)); if (s !== 1) this.m.multiply(new Matrix4().makeScale(s, s, s)); fn(this); this.m.copy(alt); return this; }
+  /** bei und wandbei für Inhalte in Stücken (fn ist ein Generator, siehe lib-stueck.js) */
+  *beiS(x, y, z, ry, fn, s = 1) { const alt = this.m.clone(); this.m.multiply(M4.makeTranslation(x, y, z)).multiply(new Matrix4().makeRotationY(ry)); if (s !== 1) this.m.multiply(new Matrix4().makeScale(s, s, s)); yield* fn(this); this.m.copy(alt); return this; }
+  wandbeiS(ax, az, bx, bz, y, fn) { return this.beiS(ax, y, az, Math.atan2(az - bz, bx - ax), () => fn(this, Math.hypot(bx - ax, bz - az))); }
   /** Rahmen mit beliebiger Matrix */
   mit(M, fn) { const alt = this.m.clone(); this.m.multiply(M); fn(this); this.m.copy(alt); return this; }
   /** Wandrahmen: x läuft von (ax,az) nach (bx,bz), z zeigt nach außen (Grundriss gegen den Uhrzeigersinn). fn(b, länge) */
@@ -126,9 +130,10 @@ export class Bau {
   }
 
   /** Netze erzeugen. M: Name -> Material | { m, maxDist, flood, schatten:false, fern:false, nurEmpfang } */
-  gruppe(M, name = '') {
+  gruppe(M, name) { return amStueck(this.gruppeS(M, name)); }
+  *gruppeS(M, name = '') {
     const g = new THREE.Group(); g.name = name; for (const [k, s] of this.t) {
-      if (!s.i.length) continue; const e = M[k] ?? mat('white'), o = e.isMaterial ? { m: e } : e, q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(s.p, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(s.n, 3)); if (o.m.map || o.m.emissiveMap || o.m.alphaTest || o.uv) q.setAttribute('uv', new THREE.Float32BufferAttribute(s.u, 2)); if (o.m.vertexColors) q.setAttribute('color', new THREE.Float32BufferAttribute(s.c, 3)); q.setIndex(s.i.length > 65535 * 3 || s.p.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(s.i, 1) : new THREE.Uint16BufferAttribute(s.i, 1)); q.computeBoundingSphere();
+      if (!s.i.length) continue; const e = M[k] ?? mat('white'), o = e.isMaterial ? { m: e } : e, q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(s.p, 3)); yield; q.setAttribute('normal', new THREE.Float32BufferAttribute(s.n, 3)); yield; if (o.m.map || o.m.emissiveMap || o.m.alphaTest || o.uv) q.setAttribute('uv', new THREE.Float32BufferAttribute(s.u, 2)); if (o.m.vertexColors) q.setAttribute('color', new THREE.Float32BufferAttribute(s.c, 3)); yield; q.setIndex(s.i.length > 65535 * 3 || s.p.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(s.i, 1) : new THREE.Uint16BufferAttribute(s.i, 1)); yield; q.computeBoundingSphere(); yield;
       const m = new THREE.Mesh(q, o.m); m.name = name + ':' + k; m.matrixAutoUpdate = false; if (o.maxDist) m.userData.maxDist = o.maxDist; if (o.flood) m.userData.flood = o.flood; if (o.fern === false) m.userData.far = false; if (o.schatten === false) { m.castShadow = false; m.receiveShadow = true; m.userData.noShadow = true; } else { m.castShadow = true; m.receiveShadow = true; } if (o.ordnung) m.renderOrder = o.ordnung; g.add(m);
     } this.t.clear(); return g;
   }

@@ -2,7 +2,8 @@
 
 Verbindliche Vorgabe für fünf Leute, die gleichzeitig bauen (A bis E, Abschnitt 11). Wer etwas anders braucht, ändert nicht die Schnittstelle, sondern schreibt es in seinen Schlussbericht. Bei Widerspruch gilt: Spielbarkeit vor Schönheit, Schlüsselzeilen vor Gags, fertig vor perfekt.
 
-> **Stand nach dem Zusammenbau**: Die Mission läuft komplett, Notfassungen sind raus. Wo Text und Code abweichen, gilt der Code (`src/story/missionen/m1.js`): Der Auftakt ist gekürzt, in Schritt 4 steht ein Blitzer (s 1212, ab 38 km/h, Puls +16), Bolle kommt spätestens bei s 1500, im Versteck schaut die Kamera von vorn auf die beiden (`C.blick('lauer')`), Durchsage und Funk nennen das Fahrzeug, das wirklich fährt. Sie läuft in Sommer und Weihnachts-Edition. Wer aus einem Film losrollt, hat rund 140 m freie Straße. Solange sie läuft, schweigen fremde Meldungen und Marken; der Spielstand bleibt der von vor dem Start.
+> **Stand nach dem Zusammenbau**: Die Mission läuft komplett, Notfassungen sind raus. Wo Text und Code abweichen, gilt der Code (`src/story/missionen/m1.js`): Der Auftakt ist gekürzt, in Schritt 4 steht ein Blitzer (s 1212, ab 38 km/h, Puls +16), Bolle kommt spätestens bei s 1440, im Versteck schaut die Kamera von vorn auf die beiden (`C.blick('lauer')`), Durchsage und Funk nennen das Fahrzeug, das wirklich fährt. Sie läuft in Sommer und Weihnachts-Edition. Wer aus einem Film losrollt, hat rund 140 m freie Straße. Solange sie läuft, schweigen fremde Meldungen und Marken; der Spielstand bleibt der von vor dem Start.
+> **Nach der zweiten Prüfrunde** (Spannung, Neuling, Haltbarkeit): Bolle schießt aus Seitenstraßen (`F.schiesst`: vor dem Markt und in dem Augenblick, in dem er wieder da ist). Jeder Kniff bekommt eine Zeile von Käthe und einen Funkspruch von Kranz (`PROTOKOLL`), sie steht dafür am Straßenrand (`nische`). Vor dem Kreisel nur Fahrtwind, dann Satz, Musik, Auftrag und Marke zugleich. Nach der Rampe rennen alle vier zu Fuß hinterher (`rennen`, `C.blick('verfolgt')`), am Ziel geht der Hausmeister zuschließen. Ohne Käthe zählt kein Meter und kein Ziel („Hol Käthe ab.“). Wer überspringt, kommt an, bekommt aber Fleiß „befreit“, 5 € und keine Bestleistung.
 > **Nachfahren**: `await E.missionen.probe('schlosskirche-schule', { sek: 75, raffer: 9 })`, dazu `art: 'tapsig'`, `wagen: 'trabant'`, `halt: 'start' | 'kloster' | 'wende' | 'stern' | 'linden'`, `filme: true`.
 
 - **Kennung**: `schlosskirche-schule` · **Titel**: „Reife Leistung“ · **Unterzeile**: „Käthe, 78, hat heute einen Termin.“
@@ -164,6 +165,7 @@ Uhrzeit im Spiel 9:04 (`hour: 9.07`), Wetter klar. Spannung von 0 bis 10.
 | ┗ | 1 | kaethe | Er ruft, er weiß was. |
 | ┗ | 1 | du | Und was weiß er? |
 | ┗ | 1 | kaethe | Keine Ahnung. Das wär das erste Mal. |
+| Bolle schießt aus der Seitenstraße, s 300 bis 350 | 1 | bolle (Megafon) | Ich kenn hier jede Gasse, Frau Bornemann! |
 | 255 | 2 | kaethe | Da, meine Lernkarte! Die häng ich überall hin. Fahr mal dicht ran! |
 | Karte 1 | 2 | kaethe | Fünfzehnhundertsiebzehn. Zettel an die Tür. An einem Sonnabend, da hat doch keiner Zeit zum Lesen. |
 | 370 | 2 | kaethe | Guck dir das an. Jona wendet meine Wurst mit dem Lineal! |
@@ -185,7 +187,9 @@ Uhrzeit im Spiel 9:04 (`hour: 9.07`), Wetter klar. Spannung von 0 bis 10.
 |---|---|---|---|
 | s 690 | 1 | bolle (Funk) | Zentrale, ich hab sie verloren. Die sind einkaufen. |
 | s 745 | 1 | kaethe | Da, unter die Bäume! Motor aus, Licht aus. Und nicht atmen, das hört der. |
-| verraten | 1 | kaethe | Leise! Du atmest nach Zweitakt! |
+| verraten, beim zweiten Mal | 1 | kaethe | Leise! Du atmest nach Zweitakt! / Noch mal? Das hört der bis Dessau! |
+| knapp neben dem Ring gehalten | 1 | kaethe | Noch ein Stück. Der sieht ja deinen Auspuff. |
+| Licht im Versteck ausgemacht (L) | 1 | kaethe | Brav. |
 | nach 3 s Stille | 2 | uhr | Ihr Puls ist 71. Gut gemacht. |
 | nach 6 s Stille | 1 | bolle (Funk) | Weg sind sie. Ich ess jetzt was. |
 
@@ -237,15 +241,18 @@ Wahl, Frage „Was sagst du?“:
 | über 70 km/h | 3 | kaethe | Nu ruf doch einer die Polizei! |
 | knapp vorbei | 3 | kaethe | Den hätt ich am Ohr ziehen können! |
 | dritte Hupe | 3 | kaethe | Hör auf zu hupen. Das ist hier ein Gruß. |
+| s 1090 | 1 | kaethe | Da vorn, ein Blitzer! Gib Gas! Und lächeln! |
+| geblitzt / zu langsam | 1 / 2 | kaethe | Das wird mein Passbild! Fehlt nur noch der Ausweis. / Zu langsam! Nicht mal der Blitzer will uns haben! |
+| ┗ nach jedem Kniff | wie die Zeile davor | kranz (Funk) | je Kniff ein Satz aus `PROTOKOLL`, zum Beispiel: Chef, das war Rot. Dunkelrot. Fast Bordeaux. |
 | Karte 3 | 2 | kaethe | Zweiundzwanzig. Elf Wochen Wartburg, und er übersetzt das halbe Buch. Ich schaff im Urlaub kein Kreuzworträtsel. |
 | Puls 120 | 1 | bolle (Funk) | Wie, verdächtig? … Wie sehr verdächtig? … Ich leg jetzt die Gabel weg. |
 | Karte 4 | 2 | kaethe | Fünfundzwanzig. Er heiratet eine Käthe. Kluger Mann. |
-| Puls 150, spätestens s 1560 | 1 | kaethe | Da ist er! Dass ich mich mal so über Blaulicht freue! |
-| Bolle näher als 12 m, spätestens s 1610 | 1 | bolle | Ihr AUSWEIS! Das Megafon hat einen Wackelkontakt! |
+| Puls 150, spätestens s 1440, sobald Bolle im Bild ist | 1 | kaethe | Da ist er! Dass ich mich mal so über Blaulicht freue! |
+| danach: Bolle näher als 13 m, spätestens s 1610 | 1 | bolle | Ihr AUSWEIS! Das Megafon hat einen Wackelkontakt! |
 | ┗ | 1 | du | Soll ich anhalten? |
 | ┗ | 1 | kaethe | Bloß nicht! Der braucht zum Aussteigen zwei Minuten! |
 | ┗ | 1 | kaethe | Arm raus, Bolle! Du warst doch mal Staffelläufer! |
-| ┗ | 1 | bolle | Das war 1979! Da war ich elf! Und ich hab den Stab fallen lassen! |
+| ┗ | 1 | bolle | Das war 1979! Und ich hab den Stab fallen lassen! |
 
 ### Schritt 5 `staffel`
 
@@ -267,17 +274,16 @@ Wahl, Frage „Was sagst du?“:
 | Auslöser | Rang | wer | Text |
 |---|---|---|---|
 | s 2215 | | | *alles schweigt, bis s 2225* |
-| s 2225 | 1 | kaethe | Links geht’s zur Ostsee. |
+| s 2225, nur Fahrtwind | 1 | kaethe | Links geht’s zur Ostsee. |
 | ┗ | 1 | du | Und rechts? |
-| ┗ nach 1,2 s Pause | 1 | kaethe | … Rechts, Kind. Fahr rechts. |
+| ┗ nach 0,9 s Pause, spätestens s 2288 | 1 | kaethe | … Rechts, Kind. Fahr rechts. *Im selben Augenblick: Musik, Auftrag „Zur Schule!“, Marke.* |
 | links gefahren | 1 | kaethe | Das ist links. Ich sag nichts. Ich war da schon mal. |
 | 150 m weiter | 1 | kaethe | Diesmal dreh ich um. |
-| s 2335 | 1 | kranz | Halt! Gesperrt! Vorschriftsmäßig! |
-| ┗ | 1 | bolle | Allgemeine Verkehrskontrolle, Kollegin! Einmal zurücksetzen! |
+| s 2335 | 1 | kranz | Halt! Gesperrt! |
+| ┗ | 1 | bolle | Allgemeine Verkehrskontrolle! Einmal zurücksetzen! |
 | ┗ | 2 | kranz | Chef, das ist ein POLIZEIAUTO! |
 | ┗ | 2 | bolle | Eben. Da guck ich doppelt hin. |
-| s 2435, gilt nur bis s 2490 | 1 | du | Alles aufgerissen! Kalle, wo lang? |
-| ┗ | 1 | kalle | Drüber. |
+| s 2442, gilt nur bis s 2490 | 1 | kalle | Straße ist weg. Drüber. |
 | ┗ | 1 | kaethe | GAS! |
 | Karte 5, in der Luft, sofort | 1 | kaethe | Vierunddreißig, ganze Bibel fertig! Er hat zwölf Jahre gebraucht! ICH SECHZIG! |
 | in der Luft ohne Karte, sofort | 1 | kaethe | Jetzt weiß ich, was der Schwan hat! |
@@ -285,6 +291,7 @@ Wahl, Frage „Was sagst du?“:
 | vorbeigefahren statt gesprungen | 2 | kaethe | Außen rum. Sehr vernünftig. Sag das keinem. |
 | s 2590 | 2 | kaethe | Wie seh ich aus? |
 | ┗ | 2 | du | Wie frisch geföhnt. Von der Bundesstraße. |
+| der Hausmeister geht zur Tür | 1 | kaethe | Der macht zu! HALT! Ich komm ja schon! |
 
 ### Schritt 7, Film `ankunft`
 
@@ -338,7 +345,7 @@ Film `abfahrt`:
 | Rempler Person | Entschuldigung! Wir haben Prüfung! |
 | Rempler Auto | Der stand da schon. Hoffentlich. |
 | Wand gestreift | Die Frisur! |
-| Sturz | Ich sitz noch! Du auch? |
+| Sturz | Ich lieg gut. Und du? |
 | Wasser | Abitur, nicht Seepferdchen! |
 | abgestiegen | Ich steig hier nicht ab. Ich hab Hüfte. |
 | 8 s Stillstand | Schön hier. Weiter! |
@@ -351,7 +358,7 @@ Film `abfahrt`:
 
 **Uhr**: Sekunden seit 9:00:00. Start 260 (9:04:20), Prüfung 600 (9:10:00), Schluss 780 (9:13:00). Läuft nur, wenn der Spieler steuern darf; steht in Filmen, Gesprächen, Menü und Telefon; in der Zeitlupe läuft sie langsam. Nach 9:10 wird die Anzeige rot, sonst ändert sich nichts.
 
-**Scheitern gibt es nur einmal**: 9:13:00. Nicht die Tür ist zu, sondern Käthe verlässt der Mut: „Dann eben nicht. Fahr mich nach Hause.“ Danach der Wiederholungsbildschirm. Stürze, Wasser, Absteigen, Gesehenwerden, falsche Straße, langsames Fahren lassen nie scheitern.
+**Scheitern gibt es nur einmal**: 9:13:00. Nicht die Tür ist zu, sondern Käthe verlässt der Mut: „Dann eben nicht. Fahr mich nach Hause.“ Die letzte Minute zählt sichtbar herunter („Käthe zögert, noch 59 s“), der Bildschirm danach nennt den Grund („9:13 Uhr. Zu spät, Käthe hat der Mut verlassen.“). Stürze, Wasser, Absteigen, Gesehenwerden, falsche Straße, langsames Fahren lassen nie scheitern.
 
 | Halt | Beginn von | s | Ort, Blick | Uhr beim Wiederholen höchstens |
 |---|---|---|---|---|
@@ -365,7 +372,10 @@ Film `abfahrt`:
 - Wiederholen: höchstens 2,5 s bis zum Weiterfahren, man sitzt schon und **rollt mit 8 m/s** (`weiter()` aus `story-fahrten.js`), Käthe sitzt hinten, Karten bleiben gesammelt, gehörte Zeilen vom Rang 2 und 3 kommen nicht noch einmal.
 - Wiederholungsbildschirm: „Ab letztem Halt“ (Vorgabe), „Von vorn“, „Ohne Uhr fahren“, „In die Stadt“. „Ohne Uhr fahren“ steht ab dem zweiten Mal an erster Stelle; im Zeugnis heißt Fleiß dann „befreit“.
 - Ab dem dritten Anlauf desselben Halts bietet `s.step` von selbst das Überspringen an.
-- Mehr als 350 m neben der Linie oder 45 s ohne Fortschritt: vorhandene Abkürzung `[N]` (`s.wacht`), setzt auf die Linie an der weitesten erreichten Stelle zurück.
+- Mehr als 350 m neben der Linie oder 14 s ohne Fortschritt: vorhandene Abkürzung `[N]` (`s.wacht`), setzt auf die Linie an der weitesten erreichten Stelle zurück. Nach einem Wandtreffer steht dort „Zurücksetzen“.
+- **Überspringen** (Pausenmenü, `[N]`, `story.skip()`): `fahrt.bis` vergisst alles, was bis dorthin noch angemeldet war (`fahrt.leer(s)`), und setzt `fahrt.gesprungen`; der nächste Abschnitt stellt seine Verfolger dann selbst auf (`frisch`). Was über einen Schritt hinaus weiterläuft (Takte, Versprechen), muss `s.schritt` prüfen, sonst redet es in die Schule hinein.
+- **Käthe fehlt** (anderes Fahrzeug genommen, abgestiegen und weggefahren): `W.alleine`, Auftrag „Hol Käthe ab.“, Marke bei ihr, kein Fortschritt, kein Ziel.
+- **Abbruch**: Uhrzeit und Wetter stehen danach wieder wie vor dem Start.
 - Fahrzeug weg, kaputt oder im Wasser: Taste B bringt die Schwalbe wie immer, Käthe sitzt nach dem Aufsteigen wieder hinten.
 - Beim Neuladen der Seite beginnt die Mission von vorn (gespeichert werden nur Ergebnisse).
 
@@ -387,6 +397,8 @@ Ein Wert von 62 bis 190. Zeichen: eine **Armbanduhr mit Herzkurve**, darunter f�
 **Betriebsart `anlocken`** (Schritt 4), Start 71, Ziel 150: Hinterrad +6 je Sekunde · Drift +8 je Sekunde · Hupen +4 (höchstens dreimal, danach 20 s Pause) · knapp vorbei +6 · rote Ampel +12 · über 70 km/h +3 je Sekunde · Sprung +8 · Gehweg oder Wiese mit Tempo +2 je Sekunde. Dasselbe Kunststück zweimal hintereinander zählt halb. Sinkt nie. Nach 35 s +3 je Sekunde von allein. Jede Gutschrift zeigt kurz Wort und Zahl.
 
 **Sicht**: Strahl vom Wagen (1,4 m über Boden) zum Spieler, viermal je Sekunde, bis 120 m, Gelände zählt nicht als Deckung für den Strahl (`noTerrain`), Fahrzeuge verdecken nicht. **Abgehängt** ist Stufe 0.
+
+**Schnellstart aus der Gasse** (`F.schiesst`): Der Wagen wartet außer Sicht in der nächsten Seitenstraße und fährt so los, dass er knapp vor dem Spieler quer ins Bild kommt, überholt wird und dann folgt. Gibt es keine passende Straße, kommt `false` zurück und er setzt sich hinten an.
 
 **Fairness**: Verfolger rammen nie, bleiben mindestens 7 m weg, halten bei einem Sturz 14 m Abstand und warten 3 s. Gummiband nach oben gedeckelt: Bolle höchstens 28 m/s. Höchstens drei Wagen gleichzeitig. Mit jedem Anlauf 10 % träger. Kirchplatz und Jüdenstraße bleiben ohne Sirene und Slapstick.
 
@@ -425,7 +437,7 @@ Sätze unter den Noten (je Fach einer, nach Note 1 / 2 bis 3 / 4 bis 5):
 - Gesamteinschätzung (immer): „Das Kind fährt zügig und hört auf die Polizei, wenn es muss. Gezeichnet K. Bornemann, Mitfahrerin.“
 - Sonderlob, nur wenn links gefahren: „Einmal falsch abgebogen. Trotzdem angekommen. Kenn ich.“
 
-**Belohnung**: beim ersten Mal 96 €, danach je 15 €, bei besserem Schnitt 10 € extra. Dazu beim ersten Mal „Post von Bolle“: 10 € für das Fahren in einem Einkaufszentrum, mit Fettfleck, auf der Rückseite „Glückwunsch“. Bestwert (Schnitt, Uhr, Karten) steht an der Startmarke und in der Telefon-App.
+**Belohnung**: beim ersten Mal 96 €, danach je 15 €, bei besserem Schnitt 10 € extra. Wer einen Abschnitt übersprungen hat (`geblaettert`): 5 €, keine Bestleistung, keine Post, Unterzeile „Mit Vorblättern“, Fleiß „befreit“. Dazu beim ersten Mal „Post von Bolle“: 10 € für das Fahren in einem Einkaufszentrum, mit Fettfleck, auf der Rückseite „Glückwunsch“. Bestwert (Schnitt, Uhr, Karten) steht an der Startmarke und in der Telefon-App.
 
 ## 8. Andere Fahrzeuge
 
@@ -522,10 +534,15 @@ W.fahrt.art                            // 'zweirad' | 'auto' | 'fuss'
 W.fahrt.von(s)                         // Fortschritt für einen Schritt neu setzen
 W.fahrt.bei(s, fn)                     // -> abmelden(); fn() einmal, sobald der Spieler s erreicht
 W.fahrt.bis(s)                         // -> Promise, sobald der Spieler s erreicht (Überspringen setzt ihn dorthin)
+W.fahrt.leer(s = alles)                // vergisst, was bis s noch angemeldet ist;  W.fahrt.gesprungen: der Abschnitt davor wurde übersprungen
+W.unterwegs, W.alleine                 // es wird gefahren (setzt das Drehbuch) · der Spieler ist ohne Käthe unterwegs (setzt A): kein Fortschritt
+W.runde                                // lebt über alle Anläufe: mal, frei, gehoert, begonnen, gefahren, geblaettert
 W.uhr.jetzt                            // Sekunden seit 9:00:00, setzbar
 W.uhr.an(ja)                           // laufen lassen, anhalten
 // Zeugnis: { id, uhr, frei: bool, rempler, stuerze, karten: [Nr], versteck: bool, griffe: 0..2, rampe: bool, links: bool, noten: { betragen, fleiss, ordnung, mitarbeit }, schnitt, praedikat, geld, post, neu: bool }
 ```
+
+Fremde Oberflächen fasst A nur zur Laufzeit an und stellt sie danach zurück: `menue()` (Startmenü „Reife Leistung“, Pausenmenü mit Überspringen, Halt und Abbrechen), `knoepfe()` (goldene Knöpfe am Telefon), `mitKaethe()` (Hol Käthe ab), dazu Schnellreise, Taxi und Sprechblasen, solange die Mission läuft.
 
 Ereignisse von A auf `ctx.bus`: `mission:start { id }`, `mission:halt { id, halt, s }`, `mission:ende { id, geschafft, zeugnis }`. **Nicht** `story:start` oder `story:end` senden (die Schwalbe und die Erfolge hören darauf).
 
@@ -555,7 +572,9 @@ F.stelle(wer, { x, z, h, licht })      // Wagen hinstellen (parkt), legt ihn bei
 F.folge(wer, { s, abstand })           // Wagen reiht sich hinter dem Spieler ein, s = Ort des Einsetzens (außer Sicht)
 F.fort(wer)                            // Wagen biegt ab und verschwindet außer Sicht
 F.zufuss(an)                           // Bolle rennt zu Fuß neben dem Spieler (nur Schritt 2 am Anfang)
-F.versteckt({ x, z, r = 8, sek = 6 })  // -> Promise<{ entdeckt: 0..2 }>   Suchspiel, wartet auf Stillstand im Kreis
+F.versteckt({ x, z, r = 8, sek = 6, gilt }) // -> Promise<{ entdeckt: 0..2 }>   Suchspiel, wartet auf Stillstand im Kreis (m1 nimmt r 12)
+F.schiesst(wer, { von, bis, hinten })  // -> Promise<bool>   aus der nächsten Seitenstraße knapp vor den Spieler, erfüllt, sobald er im Bild steht
+F.schlange()                           // zieht Rettungswagen und Kranz außer Sicht dicht hinter Bolle zusammen
 F.griff({ ding, zurueck, bis })        // -> Promise<'gepackt' | 'geworfen'>   ding, zurueck: Object3D | null; bis: s, ab dem geworfen wird
 F.griffStand                           // { anteil: 0..1, spalt: m, gut: bool } | null, solange ein Griff läuft
 F.sperre({ x, z, h })                  // Kranz stellt sich quer
@@ -565,7 +584,7 @@ F.weg()
 
 Griff: Fenster 1,0 bis 2,4 m zwischen Fahrer und Wagenseite, 30 bis 60 km/h, 2 s am Stück (sonst fällt der Balken langsam zurück). Bolle rückt selbst auf 2 m heran, wenn der Spieler die Spur auf ±1,5 m hält. Kein Knopf nötig. Arm am Fenster baut B.
 
-Ereignisse von B: `mission:stufe { stufe, vorher, puls }`, `mission:sicht { sieht }`, `mission:stueck { art, punkte }` mit `art`: `hinterrad | drift | hupe | knapp | rot | tempo | sprung | wiese`.
+Ereignisse von B: `mission:verraten { mal }`, `mission:daneben { d }`, `mission:licht` (alle nur im Versteck), `mission:stufe { stufe, vorher, puls }`, `mission:sicht { sieht }`, `mission:stueck { art, punkte }` mit `art`: `hinterrad | drift | hupe | knapp | rot | tempo | sprung | wiese`.
 
 Bauweise: Verfolger sind eigene Fahrzeuge (`vehicles.spawn('polizei' | 'krankenwagen', …, { temp: true, driver: 'npc' })`, `v.kinematic = true`) auf der **Krumenspur des Spielers** (ein Punkt je Meter), am Boden gehalten, Hinterachse nachgezogen. So fahren sie nur, wo der Spieler fuhr. Außer Sicht dürfen sie auf der Linie neu einsetzen. `s.chase` und die Klasse `Bolle` nicht verwenden, `traffic*.js` nicht ändern. Verkehr über `traffic.setDensity` und `traffic.sperre`: Dichte 0,5 in Schritt 2 bis 4, 0,3 ab Schritt 5, Sternstraße und Schillerstraße gesperrt; alten Wert merken.
 
@@ -579,8 +598,10 @@ C.zeige(name, { zeilen = [], sag, wer = {}, ding = {} }) // -> Promise<'fertig' 
    // name: 'auftakt' | 'wende1' | 'wende2' | 'ankunft' | 'mauer' | 'abfahrt'
    // zeilen: [{ bei, wer, text, art? }] in Reihenfolge, bei = Name der Einstellung; C zeigt eine Einstellung mindestens, bis ihre Zeilen durch sind
    // sag(zeile) -> Promise: spricht die Zeile (ist anzeige.sag);  wer: { kaethe: Figur, bolle: Figur, … };  ding: { einladung: Object3D, … }
-C.blick(name, { ziel, sek } = {})      // -> Promise   kurzer Fahrblick, der Spieler lenkt weiter
-   // name: 'zurueck' (Verfolger im Rücken) | 'passage' (tief und eng) | 'seite' (Staffel) | 'polonaise' (von vorn auf die Schlange) | 'sprung' | 'kuppeln' (Schule taucht auf)
+C.senk(k)                              // schiebt das Bild um k der Bildhöhe nach oben, Platz für die Antworten; 0 = normal
+C.platz(sek)                           // bool, ist gerade Zeit und gerade Strecke für einen Blick?
+C.blick(name, { ziel, sek, beginn } = {}) // -> Promise<bool>   kurzer Fahrblick, der Spieler lenkt weiter; false = ausgelassen, beginn() beim ersten Bild
+   // name: 'zurueck' (Verfolger im Rücken) | 'passage' (tief und eng) | 'seite' (Staffel) | 'polonaise' (von vorn auf die Schlange) | 'sprung' | 'kuppeln' (Schule taucht auf) | 'lauer' (im Versteck, von vorn) | 'verfolgt' (alle rennen hinterher)
 C.zeitlupe(faktor, sek, { fov } = {})  // -> Promise   sek in echter Zeit, weiche Rampen von .15 s, danach genau 1
 C.aus()                                // sofort zurück zur Spielkamera
 C.weg()
@@ -637,7 +658,10 @@ export function anzeige(s, { rollen = {} }) -> M        // rollen: Name, Aussehe
 M.bereit                               // Promise
 M.titel({ titel, unter, ms = 2600 })   // -> Promise   Titelwort knallt ins laufende Bild, kein Vollbild, hält das Spiel nicht an
 M.auftrag(text | null, { neben } = {}) // Zielzeile, gleich bleibender Text blinkt nicht neu
-M.uhr(sek | null, { ziel = 600 } = {}) // Anzeige „9:04:20“ und „Prüfung 9:10“; null = weg. Aufruf je Bild erlaubt
+M.zwischen(text | null, { neben } = {}) // drängt sich vor den Auftrag („Hol Käthe ab.“), null = der alte steht wieder da
+M.leer()                               // bricht alles Gesprochene ab und vergisst, was wartet
+M.wahl(texte, { frage, wer })          // -> Promise<Nr>   Antworten als flacher Streifen, das Gesicht bleibt frei
+M.uhr(sek | null, { ziel = 600, ende = 780 } = {}) // Anzeige „9:04:20“ und „Prüfung 9:10“; null = weg. Aufruf je Bild erlaubt
 M.puls(f | null)                       // f: { puls, stufe, art, ziel } (F von B passt direkt). Aufruf je Bild erlaubt
 M.stueck(wort, punkte)                 // Gutschrift neben der Pulsuhr
 M.griff(g | null, { text } = {})       // Balken für den Staffellauf, g: { anteil, spalt, gut }
@@ -672,14 +696,14 @@ await s.step('flucht', async () => { K.akt('altstadt'); F.starte('abhaengen', {}
 
 Abmeldungen von `bus.on` gehören in `s.merke`. `K.akt('passage')` lässt die Kulisse der Altstadt stehen, bis sie außer Sicht ist.
 
-Zählung für das Zeugnis (A): Rempler = `ped:hit` mit `player`, `vehicle:crash` des Spielers gegen Fahrzeuge ab Kraft 2,4 (höchstens einer je 1,5 s) · Frisur = `schwalbe:sturz` (sonst Aufprall ab 9) und `vehicle:crash` ohne `other` ab Kraft 4,5 · Rampe = `mission:rampe` mit `was: 'sprung'`.
+Zählung für das Zeugnis (A): Rempler = `ped:hit` mit `player`, `vehicle:crash` des Spielers gegen Fahrzeuge ab Kraft 2,4 (höchstens einer je 1,5 s) · Frisur = `schwalbe:sturz` (sonst Aufprall ab 9) und `vehicle:crash` ohne `other` ab Kraft 4,5 · Rampe = `mission:rampe` mit `was: 'sprung'` · übersprungen = `runde.geblaettert` oder ein begonnener, nicht gefahrener Abschnitt.
 
 ## 13. Fertig heißt
 
 1. `node tools/pruefe-code.mjs` ohne Fehler; eigene Datei ohne Konsolenfehler in einem Lauf mit `SHOT_LOCK=mission node tools/shot.mjs`.
 2. `await E.missionen.probe('schlosskirche-schule')` gibt `ok: true`, danach: keine Reste in `ctx.scene` (Gruppe `story` weg), `ctx.time.scale === 1`, `story.active === false`, Verkehrsdichte wie vorher, Marke wieder da.
 3. Jeder Halt einzeln startbar: `start(id, { halt })`.
-4. Zweimal hintereinander spielbar, Abbruch mitten in jedem Schritt und in jedem Film sauber.
+4. Zweimal hintereinander spielbar, Abbruch mitten in jedem Schritt und in jedem Film sauber. In jedem Abschnitt einmal überspringen und danach bis zum Zeugnis kommen (`node .shots/mission/pr.mjs springe --datei .shots/mission/sz5.mjs` und `… ende …`, mit `SHOT_LOCK=mission` über `dran.mjs`).
 5. Standbilder: Auftakt, Passage, Wendepunkt, Staffellauf, Rampe, Zeugnis (1280×720 und 390×844).
 6. Einmal wirklich gefahren: mit Tastatur von Hand über die ganze Strecke, Uhr zwischen 9:08 und 9:10 bei normaler Fahrt. Sonst Uhr und Noten in `m1.js` nachstellen.
 

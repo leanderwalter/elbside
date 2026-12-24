@@ -78,7 +78,7 @@ export default {
       w.npc('philine', { x: PHILINE.x, z: PHILINE.z, heading: 1.5 }).hold(s.prop('buch'), 'left');
       const ab = w.abschlepp(s.fahrzeuge.get('trabant')?.v, [['kaethe', 'Gerda ist aus Pappe. Pappe und Wasser, das hast du doch in der Schule gehabt.'], ['kaethe', 'Ich hab sie abgetrocknet. Mit dem guten Handtuch.']]), aus = w.rufe(PHILINE, [[330, 'kaethe', 'Käthe hier. Hörst du das Klappern? Wenn’s aufhört, halt an. Dann fehlt was.'], [130, 'kaethe', 'Der Tacho geht bis hundertzwanzig. Gerda nicht.']]);
       await s.goto({ x: PHILINE.x, z: PHILINE.z, r: 13, vehicle: true, label: 'Leucorea', text: 'Fahr mit Gerda zu Philine an die Leucorea.' }); aus(); ab(); await s.approach('philine', 'Frag Philine nach der Zeitnahme.');
-      await s.talk('philine', ['Ich habe eine Sanduhr von 1560. Original. Sie geht ungefähr.', 'du: Wie ungefähr?', 'Auf eine Reformation genau.'], { options: [
+      await s.talk('philine', ['Wer für Käthe Rennen fährt, muss mich nicht siezen. Philine. Das biete ich etwa einmal pro Jahrhundert an.', 'du: Dann nehm ich’s, bevor es abläuft.', 'Zur Sache. Ich habe eine Sanduhr von 1560. Original. Sie geht ungefähr.', 'du: Wie ungefähr?', 'Auf eine Reformation genau.'], { options: [
         { text: 'Reicht dein Telefon nicht?', antwort: 'Mein Telefon hat vier Prozent. Seit Ostern. Ich lebe gefährlich.' },
         { text: 'Hauptsache, wir gewinnen.', antwort: 'Historisch betrachtet gewinnen die Kleinen selten. Aber wenn, dann schreibt man fünfhundert Jahre darüber.' }] });
       await s.talk('philine', ['Übrigens: Wenn Tetzlaff gewinnt, sagt Käthe nichts. Das ist das Schlimme. Sonst sagt sie immer was.', 'Ihr liegt an diesem Fest mehr, als sie zugibt. Frag mich nicht, warum. Ich bin nur Historikerin.']);

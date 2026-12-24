@@ -2,7 +2,8 @@
 // Zeile: { de, typ?, ort?, zeit?, wetter?, tipp? }. Filter sind Text oder Liste; je genauer eine Zeile passt, desto lieber wird sie genommen.
 // typ = Art des Passanten (peds-typen.js), ort = Gegend (peds-netz.js, zone()), zeit = frueh|tag|abend|nacht, wetter = wie sky.weather.
 // tipp: { spiel: 'angeln' } oder { ort: 'schwanenteich' } -> Angebot, den Weg auf der Karte zu zeigen.
-import { WINTERZEILEN, SOMMERLICH } from './dialoge-winter.js';
+import { WINTERZEILEN, SOMMERLICH, winterlich } from './dialoge-winter.js';
+import { edition } from '../core/edition.js';
 const G = (filter, zeilen) => zeilen.map((z) => typeof z === 'string' ? { de: z, ...filter } : { de: z[0], ...filter, tipp: z[1] });
 
 export const ZEILEN = [
@@ -254,7 +255,7 @@ const zuletzt = [];
 export function zeile(lage, rnd = Math.random) {
   let summe = 0; const L = [];
   for (const z of ZEILEN) {
-    if (z.tipp && lage.ohneTipp || z.edition && z.edition !== lage.edition || lage.edition === 'winter' && !z.edition && SOMMERLICH.test(z.de)) continue; let n = z.edition ? .8 : 0, ok = true;
+    if (z.tipp && lage.ohneTipp || z.edition && z.edition !== lage.edition || lage.edition === 'winter' && !z.edition && SOMMERLICH.test(z.de) || z.wenn && !z.wenn()) continue; let n = z.edition ? z.frisch ? 1.7 : .8 : 0, ok = true;
     for (const k of ['typ', 'ort', 'zeit', 'wetter']) { const p = passt(z[k], lage[k]); if (p < 0) { ok = false; break; } n += p; }
     if (!ok) continue; const i = zuletzt.lastIndexOf(z), g = (1 + n * n * 2.2) * (i < 0 ? 1 : .002 * (zuletzt.length - i)); L.push([z, g]); summe += g;
   }
@@ -263,7 +264,7 @@ export function zeile(lage, rnd = Math.random) {
 function merken(z) { zuletzt.push(z); if (zuletzt.length > 90) zuletzt.shift(); }
 const beutel = new Map();
 /** Zufallszeile aus einer Liste, ohne Wiederholung, bis alle dran waren */
-export function aus(liste, rnd = Math.random) { let b = beutel.get(liste); if (!b?.length) { b = liste.map((_, i) => i); for (let i = b.length - 1; i > 0; i--) { const j = rnd() * (i + 1) | 0; [b[i], b[j]] = [b[j], b[i]]; } beutel.set(liste, b); } return liste[b.pop()]; }
+export function aus(liste, rnd = Math.random) { if (edition.winter) liste = winterlich(liste); let b = beutel.get(liste); if (!b?.length) { b = liste.map((_, i) => i); for (let i = b.length - 1; i > 0; i--) { const j = rnd() * (i + 1) | 0; [b[i], b[j]] = [b[j], b[i]]; } beutel.set(liste, b); } return liste[b.pop()]; }
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Die 14 Bewohner. ort: Schlüssel in peds-bewohner.js. Knoten: { text, wahl: [{ t, zu?, geld?, tipp?, merke?, tat? }] }, ohne wahl = Ende.
@@ -281,7 +282,7 @@ export const BEWOHNER = [
       wieder: { text: 'Du wieder. Schuhe gut, Abstand gut. Was willste?', wahl: [{ t: '„Was gibt’s Neues im Garten?“', zu: 'samen' }, { t: '„Nur mal gucken.“' }] },
       danach: { text: 'Der Dill ist wieder da. Mit Bissspuren. Ich hab jetzt Tüten aus Plastik, da guckt er aber, der Herr Schwan.' } } },
 
-  { id: 'lindner', name: 'Frau Lindner', rolle: 'wartet auf den ICE', ruf: ['Sehr geehrte Fahrgäste, ich warte.', 'Heute umgekehrte Wagenreihung. Bei mir auch.'],
+  { id: 'lindner', name: 'Frau Siebert', rolle: 'wartet auf den ICE', ruf: ['Sehr geehrte Fahrgäste, ich warte.', 'Heute umgekehrte Wagenreihung. Bei mir auch.'],
     start: (s) => s.male ? 'wieder' : 'a', knoten: {
       a: { text: 'Mein Zug hat fünf Minuten Verspätung. Seit Donnerstag.', wahl: [{ t: '„Wo wollen Sie denn hin?“', zu: 'hin' }, { t: '„Nehmen Sie doch den nächsten.“', zu: 'naechster' }, { t: 'Mitfühlend nicken', zu: 'nick' }] },
       hin: { text: 'Leipzig. Zu meiner Schwester. Inzwischen hat sie geheiratet, glaube ich.', wahl: [{ t: '„Es gibt doch auch den Bus.“', zu: 'bus' }, { t: '„Haben Sie Hunger?“', zu: 'hunger' }] },
@@ -345,7 +346,8 @@ export const BEWOHNER = [
       geist: { text: 'Endlich! Seit elf Jahren mach ich das, und nie kommt eins. Hier, ein Taler. Na ja, zwei Euro. Spuk schön.', wahl: [{ t: '„Buh.“', geld: 2 }] },
       verdacht: { text: 'Einen mit weißem Mantel, langem Hals und Papier im Mund. Ist watschelnd Richtung Wallanlagen entkommen.', wahl: [{ t: '„Ich geh dem nach.“', tipp: { ort: 'schwanenteich' } }, { t: '„Das glaubt Ihnen keiner.“', zu: 'keiner' }] },
       keiner: { text: 'Deshalb schreib ich’s auf. Auf Pergament. Das ist ihm zu zäh.' },
-      wieder: { text: 'Alles ruhig. Zwei Katzen, ein Igel, du. Die Katzen haben sich besser benommen.', wahl: [{ t: '„Schon was Verdächtiges gesehen?“', zu: 'verdacht' }, { t: '„Gute Wacht.“' }] } } },
+      heino: { text: 'Der Heino? Kollege von mir. Er läuft die Straßen ab, ich bewache den Markt. Wenn ihm die Füße wehtun, hält er Mopeds an.', wahl: [{ t: '„Gute Wacht.“' }] },
+      wieder: { text: 'Alles ruhig. Zwei Katzen, ein Igel, du. Die Katzen haben sich besser benommen.', wahl: [{ t: '„Machen Sie das ganz allein?“', zu: 'heino' }, { t: '„Schon was Verdächtiges gesehen?“', zu: 'verdacht' }, { t: '„Gute Wacht.“' }] } } },
 
   { id: 'kalle', name: 'Kehr-Kalle', rolle: 'Straßenreiniger und Philosoph', ruf: ['Man fegt nie zweimal dieselbe Straße.', 'Konfetti! Wer hat hier 2019 mit Konfetti …'],
     start: (s) => s.male ? 'wieder' : 'a', knoten: {
@@ -356,7 +358,7 @@ export const BEWOHNER = [
       wieder: { text: 'Pass auf, wo du hintrittst. Nicht wegen dir. Wegen meinem Haufen.', wahl: [{ t: '„Was Neues gefunden?“', zu: 'fund' }, { t: 'Einen Bogen machen', zu: 'bogen' }] },
       bogen: { text: 'So einen Bogen hat hier noch keiner gemacht. Ich bin gerührt.' } } },
 
-  { id: 'mandy', name: 'Mandy', rolle: 'Bäckereiverkäuferin in der Pause', ruf: ['Pause! Ich verkaufe gerade NICHTS.', 'Wer noch einmal „zwei Schrippen“ sagt, kriegt Knäcke.'],
+  { id: 'mandy', name: 'Peggy', rolle: 'Bäckereiverkäuferin in der Pause', ruf: ['Pause! Ich verkaufe gerade NICHTS.', 'Wer noch einmal „zwei Schrippen“ sagt, kriegt Knäcke.'],
     start: (s) => s.male ? 'wieder' : 'a', knoten: {
       a: { text: 'Drei Minuten Pause noch. Wenn du jetzt was bestellst, wein ich.', wahl: [{ t: '„Ich wollte nur Tach sagen.“', zu: 'nett' }, { t: '„Zwei Schrippen, bitte.“', zu: 'schrippe' }, { t: '„Langer Tag?“', zu: 'tag' }] },
       nett: { text: 'Tach. Mensch, bist du nett. Hier, ein Euro Wechselgeld, der war über. Die Kasse und ich reden da nicht drüber.', wahl: [{ t: '„Unter uns.“', geld: 1 }, { t: '„Braucht ihr Hilfe?“', zu: 'hilfe' }] },
@@ -372,7 +374,7 @@ export const BEWOHNER = [
       hat: { text: 'Leberwurst. Eindeutig. Der bremst so weich.', wahl: [{ t: '„Kann man hier auch selbst fahren?“', zu: 'selbst' }, { t: '„Beeindruckend.“' }] },
       vermiss: { text: 'Die Züge nicht, die kommen ja noch. Die Durchsagen. Zu Hause sag ich jetzt immer den Kaffee an. Sieben Minuten später.', wahl: [{ t: '„Kann man hier auch selbst fahren?“', zu: 'selbst' }, { t: '„Und Ihre Frau?“', zu: 'frau' }] },
       frau: { text: 'Die sagt dann: „Dieser Kaffee endet hier.“ Seit vierundvierzig Jahren verheiratet. Kein einziger Signalausfall.' },
-      selbst: { text: 'Mit der Draisine, wenn eine rumsteht. Muskelkraft. Aber horch vorher! Der ICE diskutiert nicht.', wahl: [{ t: '„Ich horche.“', geld: 1 }, { t: '„Zum Bahnhof geht’s wo lang?“', tipp: { ort: 'bahnhof' } }] },
+      selbst: { text: 'Mit der Draisine, wenn eine rumsteht. Günter und ich fahren da gegen jeden, der sich traut. Aber horch vorher! Der ICE diskutiert nicht.', wahl: [{ t: '„Ich horche.“', geld: 1 }, { t: '„Zum Bahnhof geht’s wo lang?“', tipp: { ort: 'bahnhof' } }] },
       wieder: { text: 'Wink mal, wenn einer kommt. Die Hälfte winkt zurück. Die andere Hälfte lenkt.', wahl: [{ t: '„Kann man hier auch selbst fahren?“', zu: 'selbst' }, { t: 'Schon mal üben: winken', zu: 'wink' }] },
       wink: { text: 'Mehr Handgelenk. Ja. So hält dir jeder an.' } } },
 

@@ -104,9 +104,16 @@ export default {
   frame(real, ctx) {
     const cam = ctx.camera, sky = ctx.sky, q = ctx.quality, t0 = performance.now(); U.uTime.value = ctx.time.now % 7200; const wx = sky?.wind?.x ?? .8, wz = sky?.wind?.z ?? .35, wl = Math.hypot(wx, wz) || 1, str = Math.min(2.6, sky?.wind ? .35 + wl * .16 : .7), W = U.uWind.value; W.x += (wx / wl - W.x) * .02; W.y += (wz / wl - W.y) * .02; W.z += (str - W.z) * .02;
     cam.getWorldDirection(this.d2); const e = cam.position, moved = this.eye.distanceToSquared(e), turned = this.d2.dot(this.dir); U.uEye.value.copy(e);
+    this.fernwechsel(e, real);
     if (this.dirty || moved > 4 || turned < .9988 || ctx.time.frame % 90 === 0) { this.eye.copy(e); this.dir.copy(this.d2); this.lists(cam, q, real); }
     if (ctx.time.frame % 20 === 0) this.far.update(e);
     if (ctx.time.frame % 10 === 0) this.colliders(); takt.nimm(ctx, performance.now() - t0); this.ground.update(e, q); this.fx.update(real);
+  },
+
+  /** Wechsel zum Fernbild über die Zeit (0,4 s) statt über die Entfernung: im Stand ist jeder Baum ganz da, kein stehendes Rastermuster. Nach Sprüngen (Teleport, Schnitt) sofort */
+  fernwechsel(e, real) {
+    const A = U.uAuge0.value, B = U.uAuge1.value, L = U.uLod.value, w = L.z + (L.w - L.z) * .3; if ((B.x - e.x) ** 2 + (B.y - e.y) ** 2 + (B.z - e.z) ** 2 > 900) { B.set(e.x, e.y, e.z, w); A.copy(B); U.uAugeM.value = 0; return; }
+    const m = U.uAugeM.value + real / .4; if (m < 1) { U.uAugeM.value = m; return; } A.copy(B); B.set(e.x, e.y, e.z, w); U.uAugeM.value = 0;
   },
 
   /** Bereich der nahen Schattenkarte im Lichtraum; gibt die größte Entfernung zurück, in der noch ein Baum Schatten hineinwirft */
@@ -119,7 +126,7 @@ export default {
   /** nahe und mittlere Instanzlisten neu füllen */
   lists(cam, q, real) {
     const T = this.T, L = LOD[q], B = BUDGET[q], k = this.fixK ?? this.k, lod = U.uLod.value.set(L[0] * k, L[1] * k, L[2] * k, L[3] * k), sr = this.shadowArea(cam);
-    const e = cam.position, rM = lod.w + 8, f = this.frustum, s = this.sph, w = this.wide; w.copy(cam, false); w.fov = Math.min(150, cam.fov + 14); w.aspect = cam.aspect * 1.12; w.near = .1; w.far = rM + 60; w.updateProjectionMatrix(); this.m4.multiplyMatrices(w.projectionMatrix, cam.matrixWorldInverse.copy(cam.matrixWorld).invert()); f.setFromProjectionMatrix(this.m4);
+    const e = cam.position, rM = Math.max(U.uAuge0.value.w, U.uAuge1.value.w) + 8, f = this.frustum, s = this.sph, w = this.wide; w.copy(cam, false); w.fov = Math.min(150, cam.fov + 14); w.aspect = cam.aspect * 1.12; w.near = .1; w.far = rM + 60; w.updateProjectionMatrix(); this.m4.multiplyMatrices(w.projectionMatrix, cam.matrixWorldInverse.copy(cam.matrixWorld).invert()); f.setFromProjectionMatrix(this.m4);
     for (const p of this.near) p.n = p.all = 0; for (const p of this.mid) p.n = p.all = 0; const back = this.back ??= []; back.length = 0; let nN = 0, nM = 0, busy = false; const st = this.stamp = (this.stamp ?? 0) + 1, dF = Math.min(.25, real / .45);
     const one = (i, vis) => { const h = T.h[i]; if (h <= 0) return; const dx = T.x[i] - e.x, dy = T.y[i] - e.y, dz = T.z[i] - e.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d > rM && (vis = false, d > sr)) return; if (vis) { s.center.set(T.x[i], T.y[i] + h * .5, T.z[i]); s.radius = h * .62 + 2; vis = f.intersectsSphere(s); }
       if (!vis) { if (this.casts(i)) back.push(i); return; }

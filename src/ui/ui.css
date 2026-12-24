@@ -4,7 +4,7 @@
   --gruen: #0f2f2e; --gruen-2: #18443f; --gruen-3: #091f1f; --papier: #f3ead6; --papier-2: #e7dabd; --papier-3: #cfbf9b;
   --tinte: #14110f; --tinte-2: #4c4238; --siegel: #b5392b; --siegel-2: #842619; --messing: #d9a441; --messing-2: #9c6d1e;
   --ritz: var(--papier);
-  --ui: clamp(13px, calc(6px + .3vw + .85vh), 42px);
+  --ui: calc(clamp(13px, calc(6px + .3vw + .85vh), 42px) * var(--schrift, 1)); /* --schrift: Textgröße aus den Einstellungen (menu.js) */
   --schrift-plakat: "Avenir Next Condensed", "HelveticaNeue-CondensedBlack", "Roboto Condensed", "Bahnschrift", "Arial Narrow", "Franklin Gothic Medium", Impact, sans-serif;
   --schrift-text: "Avenir Next", "Segoe UI", "Helvetica Neue", Roboto, Arial, sans-serif;
   --schrift-buch: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
@@ -66,7 +66,7 @@ span.zeichen { display: inline-grid; place-items: center; font-style: normal; li
 .els-ziel .fort { height: .3em; margin-top: .45em; background: rgb(20 17 15 / .18); } .els-ziel .fort i { display: block; height: 100%; background: var(--siegel); transition: width .3s; }
 
 .els-rechts { position: absolute; right: 1.2em; top: 1.2em; display: flex; flex-direction: column; align-items: flex-end; gap: .55em; width: 21em; }
-.els.fon .els-rechts { right: 24.4em; } .els-rechts { transition: right .25s cubic-bezier(.2, .9, .3, 1); }
+.els.fon .els-rechts { right: 24.4em; } @media (max-aspect-ratio: 21/10) { .els.fon .els-mitte { opacity: 0; } } /* neben dem Handy ist nur auf breiten Bildschirmen Platz für Uhr, Meldungen und die Tafel der Schicht */ .els-rechts { transition: right .25s cubic-bezier(.2, .9, .3, 1); }
 .els-lage { display: flex; align-items: stretch; height: 2.3em; position: relative; }
 .els-lage > div { display: flex; align-items: center; gap: .42em; padding: 0 .75em; font: 800 1.08em/1 var(--schrift-plakat); letter-spacing: .02em; position: relative; }
 .els-lage > div + div::before { content: ""; position: absolute; left: 0; top: 22%; bottom: 22%; width: .07em; background: rgb(243 234 214 / .28); }
@@ -141,7 +141,7 @@ span.zeichen { display: inline-grid; place-items: center; font-style: normal; li
 .els-marke .pin { width: 2.5em; filter: drop-shadow(0 .12em .18em rgb(9 20 20 / .6)); }
 .els-marke .bild { position: absolute; left: .55em; top: .47em; width: 1.4em; height: 1.4em; color: var(--papier); }
 .els-marke .bild .zeichen { width: 100%; height: 100%; --ritz: var(--farbe); }
-.els-marke .info { position: absolute; left: 50%; bottom: 3.15em; transform: translateX(-50%); white-space: nowrap; display: flex; align-items: baseline; gap: .45em; padding: .22em .55em .2em; background: rgb(15 38 37 / .88); font: 700 .86em/1.1 var(--schrift-plakat); letter-spacing: .02em; }
+.els-marke .info { position: absolute; left: 50%; bottom: 3.15em; transform: translateX(-50%); white-space: nowrap; display: flex; align-items: baseline; gap: .45em; padding: .22em .55em .2em; background: rgb(15 38 37 / .88); font: 700 .92em/1.1 var(--schrift-plakat); letter-spacing: .02em; }
 .els-marke .info i { font-style: normal; color: var(--messing); }
 .els-marke .zeiger { position: absolute; left: 50%; top: 50%; width: 0; height: 0; display: none; } .els-marke .zeiger::after { content: ""; position: absolute; left: -.5em; top: -2.35em; border: .5em solid transparent; border-top: 0; border-bottom: .75em solid var(--farbe); filter: drop-shadow(0 0 .1em #000a); }
 .els-marke.rand .zeiger { display: block; } .els-marke.rand .kern { bottom: -1.25em; height: 2.5em; } .els-marke .rund, .els-marke.rand .tropfen { display: none; } .els-marke.rand .rund { display: block; } .els-marke.rand .pin { height: 2.5em; } .els-marke.rand .bild { top: .54em; } .els-marke.rand .info { bottom: auto; top: 2.75em; background: none; text-shadow: 0 .06em .16em #000, 0 0 .4em #000a; padding: 0; } .els-marke.rand .info b { display: none; } .els-marke.rand.tief .info { top: auto; bottom: 2.75em; }
@@ -214,6 +214,7 @@ span.zeichen { display: inline-grid; place-items: center; font-style: normal; li
 /* --- Telefon --- */
 .els-fon { position: absolute; right: 1.6em; bottom: 1.3em; width: 21.5em; height: min(38em, calc(100% - 2.6em)); padding: .62em; border-radius: 1.9em; background: linear-gradient(100deg, #2a2521, #0f0d0b 30%, #1d1916); box-shadow: 0 0 0 .09em #5d5043, inset 0 0 0 .09em #000, 0 1.4em 3em rgb(0 0 0 / .5); pointer-events: auto; animation: els-fon .3s cubic-bezier(.2, .9, .3, 1.06); display: flex; }
 .els-fon.zu { transform: translateY(105%); transition: transform .2s ease-in; }
+.els-fon-weg { display: none; } .els.beruehrt .els-fon { height: min(39em, calc(100% - 2.6em)); padding-bottom: 44px; } .els.beruehrt .els-fon-weg { all: unset; display: grid; place-content: end center; box-sizing: border-box; position: absolute; left: 0; right: 0; bottom: 0; height: 44px; padding-bottom: 9px; font: 700 12px/1 var(--schrift-text); color: rgb(243 234 214 / .82); text-align: center; cursor: pointer; touch-action: none; } .els-fon-weg::before { content: ""; justify-self: center; width: 7.5em; height: .34em; margin-bottom: .6em; border-radius: 1em; background: var(--papier); }
 @keyframes els-fon { from { transform: translateY(105%); } }
 .els-fon .glas { position: relative; flex: 1; min-width: 0; border-radius: 1.35em; overflow: hidden; background: var(--korn), var(--papier); color: var(--tinte); display: flex; flex-direction: column; --ritz: var(--papier); }
 .els-fon .oben { flex: none; display: flex; justify-content: space-between; align-items: center; padding: .5em 1.1em .3em; font: 700 .78em/1 var(--schrift-plakat); letter-spacing: .04em; } .els-fon .oben span { display: flex; align-items: center; gap: .35em; }

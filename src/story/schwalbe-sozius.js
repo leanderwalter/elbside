@@ -4,7 +4,7 @@
 // new Sozius(sys): mit {l, p, …} | null (sitzt hinten), warten [] (höchstens 2), gast (Martin) | null, update(dt), weg(still), rufe(id) (für Proben), martin() (für Proben)
 // Ereignisse: 'schwalbe:sozius' {id, name, was: 'auf' | 'ab' | 'weg', euro?}, 'schwalbe:martin' {was: 'auf' | 'ab'}
 import { LEUTE, SPRUECHE, MARTIN } from './schwalbe-leute.js';
-import { randplatz } from './schwalbe-platz.js';
+import { gleise, randplatz } from './schwalbe-platz.js';
 const { abs, min, max, hypot, sin, cos, atan2, random, round } = Math, aus = (l) => l[random() * l.length | 0], dreh = (a) => atan2(sin(a), cos(a));
 const GELB = '#d9a441', TIEF = .24; // so weit sinkt Martin in die Hocke, Bauch auf dem Träger
 
@@ -13,6 +13,7 @@ export class Sozius {
     this.sys = sys; this.ctx = sys.ctx; this.warten = []; this.gehen = []; this.mit = null; this.gast = null; this.naechst = 40; this.gefahren = 0; this.martinT = 200 + random() * 120; this.schweigen = 0; this.sperre = {}; this.zuletzt = []; const { bus } = this.ctx;
     bus.on('schwalbe:stil', (e) => { if (e.v !== this.sys.faehrt) return; if (this.mit) this.mit.stil += e.punkte; this.meint(e.art, e.punkte); }); bus.on('schwalbe:sattel', () => this.meint('sturz', 99)); bus.on('schwalbe:sturz', () => this.gast && this._martinAb('sturz'));
     for (const n of ['story:start', 'minigame:start', 'player:teleport']) bus.on(n, () => { if (n !== 'player:teleport' || !this.ctx.player?.vehicle) this.weg(true); }); bus.on('save:reset', () => this.weg(true));
+    bus.on('ready', () => (this.ctx.spaeter ?? ((f) => f()))(() => gleise(this.ctx.world))); // sonst rechnet es die erste Suche mitten in der Fahrt
   }
   get ruhig() { const c = this.ctx; return !!c.story?.active || !!c.minigames?.active || !!c.jobs?.active || !!c.player?.locked; }
 
@@ -22,11 +23,11 @@ export class Sozius {
   _da(l) { return (!l.abends || this._abends()) && (!l.kap || !!this.ctx.story?.byId?.(l.kap)?.done); }
   _platz(l) { return this.sys.cache[l.id] ??= randplatz(this.ctx, ...l.von) ?? 0; }
   _ziel(l) { return this.sys.cache['>' + l.id] ??= randplatz(this.ctx, ...l.nach) ?? { x: l.nach[0], z: l.nach[1], y: this.ctx.world.height(...l.nach), sx: l.nach[0], sz: l.nach[1], h: 0 }; }
-  /** sucht jemanden, der in Fahrtrichtung steht; sonst wartet irgendwer am Straßenrand vor dir */
+  /** sucht jemanden, der in Fahrtrichtung steht; sonst wartet irgendwer am Straßenrand vor dir. Je Bild wird höchstens ein neuer Platz gesucht: undefined heißt, im nächsten Bild noch mal fragen */
   _suche() {
-    const v = this.sys.faehrt, p = v.pos, fx = -sin(v.heading), fz = -cos(v.heading), st = this.sys.st.mit; let b = null, bs = 1e9;
+    const v = this.sys.faehrt, p = v.pos, fx = -sin(v.heading), fz = -cos(v.heading), st = this.sys.st.mit; let b = null, bs = 1e9, neu = 0;
     for (const l of LEUTE) {
-      if (!this._da(l) || this.warten.some((w) => w.l === l) || this.zuletzt.includes(l.id)) continue; const d = hypot(l.von[0] - p.x, l.von[1] - p.z); if (d > 340 || d < 75) continue; const q = this._platz(l); if (!q) continue;
+      if (!this._da(l) || this.warten.some((w) => w.l === l) || this.zuletzt.includes(l.id)) continue; const d = hypot(l.von[0] - p.x, l.von[1] - p.z); if (d > 340 || d < 75) continue; if (this.sys.cache[l.id] === undefined && neu++) return undefined; const q = this._platz(l); if (!q) continue;
       const vor = ((q.x - p.x) * fx + (q.z - p.z) * fz) / d; if (d < 130 && vor > .3 && this._sieht(q)) continue; const s = d * (vor > 0 ? 1 : 1.8) + (st[l.id] ?? 0) * 260 + random() * 60; if (s < bs) { bs = s; b = { l, q }; }
     }
     if (b || (this.leer = (this.leer ?? 0) + 1) < 5) return b; this.leer = 0; // eine Weile niemand Passendes: jemand, der von hier aus los will
@@ -44,7 +45,7 @@ export class Sozius {
   // ---------------------------------------------------------------- Ablauf
   update(dt) {
     const v = this.sys.faehrt, P = this.ctx.player, pos = P?.vehicle?.pos ?? P?.pos; if (!pos) return; this.schweigen -= dt; for (const k in this.sperre) this.sperre[k] -= dt; if (v) this.gefahren += dt * min(1, abs(v.speed) / 4);
-    if (v?.pillion && !this.ruhig) { this.naechst -= dt * (abs(v.speed) > 2 ? 1 : .25); if (!this.mit && !this.gast && this.warten.length < 2 && this.naechst <= 0) { this.naechst = 4; const s = this._suche(); if (s) { this.stelle(s.l, s.q, s.frei); this.naechst = this.warten.length > 1 ? 150 : 70; } } }
+    if (v?.pillion && !this.ruhig) { this.naechst -= dt * (abs(v.speed) > 2 ? 1 : .25); if (!this.mit && !this.gast && this.warten.length < 2 && this.naechst <= 0) { const s = this._suche(); if (s !== undefined) this.naechst = 4; if (s) { this.stelle(s.l, s.q, s.frei); this.naechst = this.warten.length > 1 ? 150 : 70; } } }
     let hin = null; for (const w of [...this.warten]) this._wartet(w, dt, v, pos) && (hin = w); this._frage(hin, v);
     for (const w of [...this.gehen]) this._geht(w, dt, pos); if (this.mit) this._faehrtMit(dt, v, pos); this._martin(dt, v);
   }

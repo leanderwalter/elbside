@@ -11,16 +11,17 @@ export class Effects {
   // --- Partikel: Bahn rechnet die Grafikkarte, nur neue Teilchen werden hochgeladen ---
   #particles() {
     const g = new THREE.BufferGeometry(), A = this.pa = {}; for (const [k, n] of [['position', 3], ['aV', 4], ['aT', 4], ['aC', 4], ['aP', 4]]) { A[k] = new THREE.BufferAttribute(new Float32Array(N * n), n).setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, A[k]); } A.aT.array.fill(-1e3); this.pi = 0;
-    this.pu = { uT: { value: 0 }, uH: { value: 720 }, uL: { value: 1 } };
+    this.pu = { uT: { value: 0 }, uH: { value: 720 }, uL: { value: new THREE.Color(1, 1, 1) } }; this.hell = this.frei = 1; this.hT = 0;
     const m = new THREE.ShaderMaterial({ uniforms: this.pu, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, premultipliedAlpha: true,
-      vertexShader: `attribute vec4 aV, aT, aC, aP; uniform float uT, uH; varying vec4 vC; varying float vA, vS;
+      vertexShader: `attribute vec4 aV, aT, aC, aP; uniform float uT, uH; varying vec4 vC; varying float vA, vS, vR;
         void main() { float t = uT - aT.x, k = t / aT.y; if (k >= 1. || k < 0.) { gl_Position = vec4(2., 2., 2., 1.); gl_PointSize = 0.; return; }
           float d = max(.01, aV.w), e = (1. - exp(-d * t)) / d; vec3 p = position + aV.xyz * e + vec3(0., -.5 * aP.x * t * t, 0.);
           vec4 v = viewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * v; gl_PointSize = clamp(mix(aT.z, aT.w, sqrt(k)) * uH * projectionMatrix[1][1] / max(.3, -v.z), 1., 320.);
-          vC = aC; vA = aC.a * (1. - k) * smoothstep(0., .06, k + aP.z) * smoothstep(.2, 1.6, -v.z); vS = aP.y; }`,
-      fragmentShader: `varying vec4 vC; varying float vA, vS; uniform float uL;
-        void main() { vec2 q = gl_PointCoord * 2. - 1.; float d = dot(q, q); if (d > 1.) discard; float a = vA * (1. - d) * (vS > .5 ? 1. : 1. - d * .4);
-          vec3 c = vC.rgb * (vS > .5 ? 1. : uL * (1. - .22 * q.y)); gl_FragColor = vec4(c, 1.);
+          vC = aC; vA = aC.a * (1. - k) * smoothstep(0., .06, k + aP.z) * smoothstep(.2, 1.6, -v.z); vS = aP.y; vR = aP.w; }`,
+      fragmentShader: `varying vec4 vC; varying float vA, vS, vR; uniform vec3 uL;
+        void main() { vec2 q = gl_PointCoord * 2. - 1.; float d = dot(q, q); if (d > 1.) discard; float a = 1. - d;
+          if (vS < .5) { vec2 r = mat2(cos(vR), -sin(vR), sin(vR), cos(vR)) * q * 2.7 + vR; float n = sin(r.x + 1.7 * sin(r.y * 1.3)) * sin(r.y + 1.4 * sin(r.x * 1.1 + 2.)); a = clamp(1. - d * (1.2 + .55 * n), 0., 1.) * (1. - .22 * n) * (1. - d * .4) * smoothstep(1., .75, d); } // ausgefranst statt kreisrund, jedes Wölkchen anders gedreht
+          a *= vA; vec3 c = vC.rgb * (vS > .5 ? vec3(1.) : uL * (1. - .22 * q.y)); gl_FragColor = vec4(c, 1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
           gl_FragColor = vec4(gl_FragColor.rgb * a, vS > .5 ? a * .1 : a); }` });
@@ -28,7 +29,7 @@ export class Effects {
   }
   /** {x,y,z, vx,vy,vz, life, s0, s1, color, a, g (Schwerkraft), drag, add (leuchtet)} */
   puff(o) {
-    const i = this.pi, A = this.pa; this.pi = (i + 1) % N; _c.set(o.color ?? '#ccc'); A.position.setXYZ(i, o.x, o.y, o.z); A.aV.setXYZW(i, o.vx ?? 0, o.vy ?? 0, o.vz ?? 0, o.drag ?? 1.5); A.aT.setXYZW(i, this.t, o.life ?? 1, o.s0 ?? .2, o.s1 ?? 1); const b = o.add ? o.glow ?? 3 : 1; A.aC.setXYZW(i, _c.r * b, _c.g * b, _c.b * b, o.a ?? .5); A.aP.setXYZW(i, o.g ?? 0, o.add ? 1 : 0, o.add ? 1 : 0, 0);
+    const i = this.pi, A = this.pa; this.pi = (i + 1) % N; _c.set(o.color ?? '#ccc'); A.position.setXYZ(i, o.x, o.y, o.z); A.aV.setXYZW(i, o.vx ?? 0, o.vy ?? 0, o.vz ?? 0, o.drag ?? 1.5); A.aT.setXYZW(i, this.t, o.life ?? 1, o.s0 ?? .2, o.s1 ?? 1); const b = o.add ? o.glow ?? 3 : 1; A.aC.setXYZW(i, _c.r * b, _c.g * b, _c.b * b, o.a ?? .5); A.aP.setXYZW(i, o.g ?? 0, o.add ? 1 : 0, o.add ? 1 : 0, rnd(6.28));
     this._lo = Math.min(this._lo ?? i, i); this._hi = Math.max(this._hi ?? i, i); this.last = this.t + (o.life ?? 1);
   }
   smoke(x, y, z, vx = 0, vz = 0, k = 1, color = '#e4e2de') { this.puff({ x: x + rnd(.1, -.1), y, z: z + rnd(.1, -.1), vx: vx * .3 + rnd(.6, -.6), vy: rnd(1.1, .5), vz: vz * .3 + rnd(.6, -.6), life: rnd(1.7, .9), s0: .3, s1: rnd(2.6, 1.6) * k, color, a: .34 * k, drag: 1.4 }); }
@@ -74,9 +75,16 @@ export class Effects {
   glow(x, y, z, size, r, g, b) { const i = this.gn; if (i >= MAXG) return; this.gp.setXYZW(i, x, y, z, size); this.gc.setXYZ(i, r, g, b); this.gn++; }
 
   update(dt) {
-    this.t += dt; const u = this.pu, sky = this.ctx.sky; u.uT.value = this.t; u.uH.value = this.ctx.renderer.domElement.height * .5; u.uL.value = .16 + .84 * (1 - (sky?.night ?? 0)); this.po.visible = (this.last ?? -1) > this.t;
+    this.t += dt; const u = this.pu, sky = this.ctx.sky; u.uT.value = this.t; u.uH.value = this.ctx.renderer.domElement.height * .5; this.po.visible = (this.last ?? -1) > this.t; if (this.po.visible || this.so.visible) this.#licht(sky, dt);
     if (this._hi != null) { const A = this.pa; for (const k in A) { const a = A[k], n = a.itemSize; a.addUpdateRange(this._lo * n, (this._hi - this._lo + 1) * n); a.needsUpdate = true; } this._lo = this._hi = null; }
     if (this.trails.size > 200) for (const [k, t] of this.trails) if (!t.on) this.trails.delete(k);
+  }
+  /** Licht auf Rauch, Staub, Gischt und Reifenspuren: Himmel und Sonne (oder Mond) von sky.js, 1 = klarer Nachmittag. Steht zwischen uns und der Sonne ein Haus, bleibt nur der Himmel */
+  #licht(sky, dt) {
+    const h = sky?.hemi, s = sky?.sunColor, u = this.pu.uL.value, sp = this.so.material.color; if (!h || !s) return sp.copy(u.setScalar(.16 + .84 * (1 - (sky?.night ?? 0)))); const F = this.ctx.vehicles?.focus ?? this.ctx.camera.position;
+    if (this.po.visible && (this.hT -= dt) <= 0) { this.hT = .25; this.frei = sky.lightDir && this.ctx.world.raycast?.(_x.set(F.x, F.y + 1.6, F.z), sky.lightDir, 90) ? 0 : 1; } this.hell += (this.frei - this.hell) * Math.min(1, dt * 5);
+    const tief = Math.min(1, .25 + (sky.lightDir?.y ?? 1) * 1.6) * .08, m = s.r * .21 + s.g * .72 + s.b * .07; // steht die Sonne tief, liegt fast alles im Schatten von Bäumen, die der Strahl nicht kennt; ihr Ton halb entsättigt, sonst glüht Staub abends orange
+    for (const k of ['r', 'g', 'b']) { const hi = h.color[k] * .19 + h.groundColor[k] * .13, so = (s[k] + m) * tief; u[k] = Math.min(1.15, Math.max(.05, hi + so * this.hell)); sp[k] = Math.min(1, Math.max(.05, hi + so)); } // Spuren liegen weit verstreut: ohne den Schatten, in dem wir selbst gerade stehen
   }
   /** nach dem Einsammeln aller Flecken und Lichter */
   flush() { for (const m of [this.blob, this.pool]) { m.visible = m.count > 0; if (m.count) { m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, m.count * 16); m.instanceMatrix.needsUpdate = m.a.needsUpdate = true; } } this.go.visible = this.gn > 0; this.go.geometry.setDrawRange(0, this.gn); if (this.gn) for (const [a, n] of [[this.gp, 4], [this.gc, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.gn * n); a.needsUpdate = true; } }

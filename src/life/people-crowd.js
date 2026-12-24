@@ -5,8 +5,9 @@
 //   c.block(start, { x, z, heading, rows, cols, gap, stufe, anim, seed })   Tribünenblock; gibt den nächsten freien Index zurück
 //   c.excite(0..1)   Stimmung: 'publikum'-Figuren wechseln zwischen Zuschauen, Klatschen und Jubeln, alles wird lebhafter
 //   Option fern: 22   ab dieser Entfernung zur Kamera (m) grobe Körper mit rund einem Drittel der Dreiecke; kostet je Variante höchstens einen Zeichenaufruf mehr
+//   Option ruhig: true   Fassungen nicht sofort bauen, sondern über den Generator c.bauen() (je Schritt eine, 1 bis 5 ms); vorher kein set()
 //   c.hide(i), c.count, c.object3d (hängt sich selbst in die Szene, falls niemand es tut), c.dispose()
-// anim: idle, publikum, cheer, clap, dance, wave, talk, sit, sitclap, walk, run, laugh, drink, sad, arms, point, photo
+// anim: idle, publikum, cheer, clap, dance, wave, talk, sit, sitclap, walk, run, laugh, drink, sad, arms, point, photo, sing
 import * as THREE from 'three';
 import { NB, Rig, Pose, makeBody } from './people-rig.js';
 import { ANIM, idle, gait, gaitOf } from './people-anim.js';
@@ -15,7 +16,7 @@ import { makeLook } from './people-look.js';
 
 const FR = 24, W = NB * 3, ST = { crouch: 0, stoop: 0, wide: 0, arms: .03, sway: 1, bounce: 1, swing: 1, lift: 1, tempo: 1, toes: .05 }, hash = (a, b = 0) => { const s = Math.sin(a * 91.7 + b * 47.3 + 3.1) * 43758.5; return s - Math.floor(s); };
 // Name -> [Bewegung, Saatwerte (Varianten), Schleife in s, Optionen]
-const CLIPS = { idle: ['idle', [.05, .4, .75], 8], cheer: ['cheer', [.1, .5, .9], 1.2], clap: ['clap', [.2, .8], .9], dance: ['dance', [.05, .3, .55, .8], 4], wave: ['wave', [.3], 1.4], talk: ['talk', [.2, .6], 6], sit: ['sit', [.05, .4, .75], 8], sitclap: ['sit', [.3], .9], walk: ['walk', [.3], 0, { v: 1.35 }], run: ['run', [.3], 0, { v: 3.6 }], laugh: ['laugh', [.3], 1.8], drink: ['drink', [.3], 4], sad: ['sad', [.3], 6], arms: ['arms', [.3], 6], point: ['point', [.3], 4], photo: ['photo', [.3], 5] };
+const CLIPS = { idle: ['idle', [.05, .4, .75], 8], cheer: ['cheer', [.1, .5, .9], 1.2], clap: ['clap', [.2, .8], .9], dance: ['dance', [.05, .3, .55, .8], 4], wave: ['wave', [.3], 1.4], talk: ['talk', [.2, .6], 6], sit: ['sit', [.05, .4, .75], 8], sitclap: ['sit', [.3], .9], walk: ['walk', [.3], 0, { v: 1.35 }], run: ['run', [.3], 0, { v: 3.6 }], laugh: ['laugh', [.3], 1.8], drink: ['drink', [.3], 4], sad: ['sad', [.3], 6], arms: ['arms', [.3], 6], point: ['point', [.3], 4], photo: ['photo', [.3], 5], sing: ['sing', [.15, .4, .7], 3.12] };
 let bake = null;
 /** alle Schleifen in eine Fließkommatextur: Zeile = Bild, 3 Texel je Knochen */
 function clips() {
@@ -56,11 +57,11 @@ export class Crowd {
     this.sys = sys; this.count = n; this.o = o; this.mood = o.mood ?? .15; this.object3d = new THREE.Group(); this.object3d.name = 'menge'; this.object3d.userData.crowd = this; const { tex, map } = clips(); this.map = map; const fits = o.outfits ?? ['alltag', 'alltag', 'kind', 'alltag', 'oma', 'alltag', 'student'], K = Math.max(fits.length, o.variants ?? 6), alt = fits.every((f) => MITTEL.includes(f)); this.pal = palette(alt);
     const u = this.u = { uBones: { value: tex }, uPal: { value: this.pal }, uT: { value: 10 } }; this.t = 10;
     const mat = this.mat = sys.material(function menge(s) { patch(s, u, true); }), dep = this.dep = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); dep.onBeforeCompile = (s) => patch(s, u, false); dep.customProgramCacheKey = () => 'mengeTiefe';
-    this.v = []; for (let k = 0; k < K; k++) {
+    this.v = []; const fassung = (k) => {
       const fit = fits[k % fits.length], m = makeLook({ outfit: fit, seed: 100 + k * 13 + (o.seed ?? 0), fat: (hash(k, 5) - .35) * .5 }), free = FREE.includes(fit); if (fit !== 'kind') delete m.look.top.stripe2; if (!free) { m.look.top.fix = m.look.legs.fix = 1; } const body = { ...makeBody({ ...m.body, sh: .155 }), fat: m.body.fat, female: m.body.female }, src = buildPerson(m.look, body, 2, true), netz = (src) => { const g = new THREE.InstancedBufferGeometry(); g.index = src.index; for (const a of Object.keys(src.attributes)) g.setAttribute(a, src.attributes[a]);
       const at = ['iPos', 'iAn', 'iSe'].map((q) => { const b = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(q, b); return b; }); g.instanceCount = 0; g.boundingSphere = new THREE.Sphere(); g.userData.shared = true;
       const mesh = new THREE.Mesh(g, mat); mesh.customDepthMaterial = dep; mesh.castShadow = o.shadow !== false; mesh.receiveShadow = true; mesh.raycast = () => {}; mesh.visible = false; this.object3d.add(mesh); return { mesh, g, at, h: m.height / 1.755, kid: m.kid, n: 0 }; }; this.v.push(netz(src)); if (o.fern) (this.w ??= []).push(netz(vergroebert(src)));
-    }
+    }; if (o.ruhig) this.bauen = function* () { for (let k = 0; k < K && !this.gone; k++) { fassung(k); yield k; } }; else for (let k = 0; k < K; k++) fassung(k);
     this.p = new Array(n).fill(null); this.dirty = false; this.moodAt = -1;
   }
   clip(p) { let a = p.anim; if (a === 'publikum' || a === 'auto') { const q = hash(p.seed, 9), w = Math.floor(this.t / (2.5 + q * 3) + q * 7), z = hash(p.seed, w); a = z < this.mood * .75 ? 'cheer' : z < this.mood * 1.3 ? 'clap' : z > .93 && this.mood > .1 ? 'wave' : 'idle'; if (p.sitzt) a = a === 'idle' ? 'sit' : 'sitclap'; } const c = this.map[a] ?? this.map.idle; return c; }
@@ -72,6 +73,8 @@ export class Crowd {
   pick(p) { const c = this.clip(p), row = c.row + Math.floor(hash(p.seed, 2) * c.n) % c.n * FR; if (row !== p.row) { p.old = p.row < 0 ? row : p.row; p.row = row; p.t0 = p.neu ? -9 : this.t; p.rate = (.92 + hash(p.seed, 3) * .16) / c.dur; p.ph = hash(p.seed, 4) * 20 - this.t * p.rate * 0; this.dirty = true; } }
   hide(i) { if (this.p[i]) { this.p[i] = null; this.dirty = true; } }
   block(i, { x = 0, z = 0, y, heading = 0, rows = 4, cols = 10, gap = .75, tiefe = .9, stufe = 0, anim = 'publikum', seed = 1, sitzt } = {}) { const s = Math.sin(heading), c = Math.cos(heading); for (let r = 0; r < rows; r++) for (let k = 0; k < cols && i < this.count; k++, i++) { const u = (k - (cols - 1) / 2 + (r % 2) * .5 + (hash(i, seed) - .5) * .35) * gap, v = (r + (hash(i, seed + 7) - .5) * .25) * tiefe, X = x + u * c + v * s, Z = z - u * s + v * c; this.set(i, { x: X, z: Z, y: y == null && !stufe ? undefined : (y ?? this.sys.ctx.world?.ground?.(x, z).y ?? 0) + r * stufe, heading: heading + (hash(i, seed + 3) - .5) * .4, anim, seed: seed * 1000 + i, sitzt }); } return i; }
+  /** Punkt v (Ruhelage, wird überschrieben) am Knochen k der Figur i, in Weltkoordinaten; für kleine Anbauten wie die Münder des Chors. null, wenn es die Figur gerade nicht gibt */
+  punkt(i, k, v) { const p = this.p[i]; if (!p) return null; const D = this.u.uBones.value.image.data, t = this.t * p.rate + p.ph, q = (t - Math.floor(t)) * FR, f = q - Math.floor(q), a = ((p.row + Math.floor(q)) * W + k * 3) * 4, b = ((p.row + (Math.floor(q) + 1) % FR) * W + k * 3) * 4, z = (r) => { const m = (n) => D[a + r * 4 + n] * (1 - f) + D[b + r * 4 + n] * f; return m(0) * v.x + m(1) * v.y + m(2) * v.z + m(3); }, V = this.v[p.v], h = V.h * p.scale * (V.kid ? 1 : .96 + hash(p.seed, 6) * .08), x = z(0) * h, y = z(1) * h, w = z(2) * h, s = Math.sin(p.heading), c = Math.cos(p.heading); v.x = p.x + x * c + w * s; v.y = p.y + y; v.z = p.z - x * s + w * c; return v; }
   /** Stimmung 0..1 */
   excite(e) { this.mood = Math.max(0, Math.min(1, e)); this.moodAt = -1; }
   update(dt) {

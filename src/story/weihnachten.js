@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { edition } from '../core/edition.js';
+import { LAGE } from '../life/dialoge-winter.js';
 import { fest } from '../gfx/sicht.js';
 import { BAUM, HUETTEN } from '../world/weihnachtsmarkt-plan.js';
 import { stimme } from '../audio/weihnacht-lieder.js';
@@ -41,14 +42,17 @@ class Lockschlitten {
   weg() { this.tot = true; if (!this.g) return; this.g.traverse((o) => o.geometry?.dispose()); this.licht.dispose(); this.g.removeFromParent(); this.ctx.world.removeCollider(this.k); }
 }
 
+/** runder Lichtpunkt mit Hof, sonst wären die Funken Quadrate */
+let FUNKE = null; const funke = () => { if (FUNKE) return FUNKE; const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, '#fff'); g.addColorStop(.22, 'rgba(255,255,255,.85)'); g.addColorStop(.5, 'rgba(255,255,255,.2)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); return FUNKE = new THREE.CanvasTexture(c); };
+
 class Stern {
-  constructor(sys) { this.sys = sys; this.ctx = sys.ctx; this.stufe = this.ctx.save.get('weihnacht.stern', { stufe: 0 }).stufe; this.netz = sternNetz(); this.traeger = null; this.takt = 0; this.beschaeftigt = false; this.zeit = 0; this.seit = 0; this.glitzer = []; this.ab = []; this.g = new THREE.Group(); this.g.name = 'weihnachtsstern'; this.ctx.scene.add(this.g); if (this.stufe > 0 && this.stufe < 5) this.ctx.weihnachtsmarkt?.stern?.(false); this._funkeln(); }
+  constructor(sys) { this.sys = sys; this.ctx = sys.ctx; const st = this.ctx.save.get('weihnacht.stern', { stufe: 0 })?.stufe; this.stufe = LAGE.stern = Number.isInteger(st) && st >= 0 && st <= 5 ? st : 0; this.netz = sternNetz(); this.traeger = null; this.takt = 0; this.beschaeftigt = false; this.zeit = 0; this.seit = 0; this.glitzer = []; this.ab = []; this.g = new THREE.Group(); this.g.name = 'weihnachtsstern'; this.ctx.scene.add(this.g); if (this.stufe > 0 && this.stufe < 5) this.ctx.weihnachtsmarkt?.stern?.(false); this._funkeln(); }
   get martin() { return this.ctx.animals?.martin; }
   get boden() { return this.ctx.world.height(BAUM.x, BAUM.z); }
   /** Zeile für die App „Advent“; weiter() holt den Auftrag zurück */
   get notiz() { return this.stufe === 0 ? 'Am großen Baum auf dem Markt sitzt ein Stern. Noch.' : this.stufe <= 3 ? SPUR[this.stufe - 1].rat + '. Er hat den Stern vom großen Baum.' : this.stufe === 4 ? 'Du hast den Stern. Der große Baum wartet.' : 'Der Stern sitzt wieder oben. Martin putzt jetzt woanders.'; }
   weiter() { this.seit = 0; this.takt = 0; this.anzeige = null; }
-  _setze(n) { this.stufe = n; this.seit = 0; this.ctx.save.set('weihnacht.stern', { stufe: n }); this.anzeige = null; }
+  _setze(n) { this.stufe = LAGE.stern = n; this.seit = 0; this.ctx.save.set('weihnacht.stern', { stufe: n }); this.anzeige = null; }
   /** von vorn (Tests, Neugier) */
   neu() { this._ruhe(); this.martin?.carry?.(true); this.netz.removeFromParent(); this.ctx.weihnachtsmarkt?.stern?.(true); this._setze(0); this.gewartet = 9; }
   weg() { this.tot = true; this._ruhe(); this.f?.geometry.dispose(); this.f?.material.dispose(); this.netz.removeFromParent(); this.netz.geometry.dispose(); this.netz.material.dispose(); this.g.removeFromParent(); for (const f of this.ab) f(); if (this.netzBei === 'martin') this.martin?.carry?.(true); this.martin?.frei?.(); this.ctx.weihnachtsmarkt?.stern?.(true); }
@@ -57,7 +61,7 @@ class Stern {
   _auftrag(text) { if (this.anzeige === text) return; this.anzeige = text; this.auftrag = true; this.ctx.ui.objective?.({ de: text }, { title: { de: 'Der Stern' } }); }
   _sag(wer, text, ms) { return this.ctx.ui.subtitle(wer, { de: text }, ms ?? 1500 + text.length * 48); }
   _ton(n, p, o = {}) { this.ctx.audio?.play?.(n, { ...(p ? { pos: { x: p.x, y: p.y, z: p.z } } : {}), ...o }); }
-  _funkeln() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(36 * 3), 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(36 * 3), 3)); this.f = new THREE.Points(g, new THREE.PointsMaterial({ size: .09, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); this.f.frustumCulled = false; this.f.visible = false; this.g.add(this.f); }
+  _funkeln() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(36 * 3), 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(36 * 3), 3)); this.f = new THREE.Points(g, new THREE.PointsMaterial({ map: funke(), size: .17, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); this.f.frustumCulled = false; this.f.visible = false; this.g.add(this.f); }
   /** Stern im Schnabel, in der Hand, auf dem Gepäckträger oder nirgends */
   _haengt(an) {
     if (this.netzBei === an) return; const alt = this.netzBei, P = this.ctx.player, s = this.netz; if (alt === 'hand') P.person?.hold?.(null, 'left'); if (alt === 'martin') this.martin?.carry?.(false); s.removeFromParent(); s.position.set(0, 0, 0); s.rotation.set(0, 0, 0); s.scale.setScalar(1); this.netzBei = an;
@@ -67,7 +71,7 @@ class Stern {
   update(dt) {
     if (this.stufe >= 5 && !this.beschaeftigt) { this._glitzer(dt, null); return; } const { ctx } = this, P = ctx.player, p = P.vehicle?.pos ?? P.pos, m = this.martin; if (!m || !ctx.weihnachtsmarkt || this.beschaeftigt) { this._glitzer(dt, this.netzBei ? this.netz : null); return; } this.zeit += dt; this.seit += dt;
     const ruhig = ctx.playing && !ctx.story?.active && !ctx.minigames?.active && !ctx.jobs?.active && !P.locked; if (!ruhig) { if (!this.still) { this.still = true; this._ruhe(); } return; } this.still = false; if ((this.takt -= dt) > 0) { this._glitzer(dt, this.netzBei ? this.netz : null); return; } this.takt = .25;
-    if (this.stufe === 0) { const d = hypot(p.x - BAUM.x, p.z - BAUM.z); this.gewartet = d < 30 && !ctx.ui.isOpen?.() ? (this.gewartet ?? 0) + .25 : 0; if (this.gewartet > 4 && Math.hypot(P.vehicle?.vel?.x ?? 0, P.vehicle?.vel?.z ?? 0) < 2 && !ctx.cam?.fn && !ctx.cam?.photo) this._raub(); }
+    if (this.stufe === 0) { const d = hypot(p.x - BAUM.x, p.z - BAUM.z); this.gewartet = d < 30 && !ctx.ui.isOpen?.() && !ctx.menu?.erste ? /* erst zeigt Käthe den Markt, dann kommt Martin */ (this.gewartet ?? 0) + .25 : 0; if (this.gewartet > 4 && Math.hypot(P.vehicle?.vel?.x ?? 0, P.vehicle?.vel?.z ?? 0) < 2 && !ctx.cam?.fn && !ctx.cam?.photo) this._raub(); }
     else if (this.stufe <= 3) { const s = SPUR[this.stufe - 1], o = m.object3d.position, y = ctx.world.height(s.x, s.z), d = hypot(p.x - s.x, p.z - s.z); this._haengt('martin'); if (hypot(o.x - s.x, o.z - s.z) > 2.5 && !m.auftrag) m.place(s.x, y, s.z, s.h); m.lookAt?.(d < 30 ? { x: p.x, y: p.y + 1.5, z: p.z } : null); if (this.seit > 240 && d > 80) { this._ruhe(); return; } /* wer gerade etwas anderes vorhat, wird nicht genervt; im Telefon geht es weiter */ this._auftrag(s.rat); // die Marke hilft erst, wenn man eine Weile sucht oder schon nah dran ist
       if (this.seit > 45 || d < 60) ctx.ui.marker('weihnacht:stern', { x: s.x, y: y + 1.6, z: s.z, label: { de: s.name }, icon: 'stern', color: '#d9a441' }); if (d < s.nah && Math.abs(p.y - y) < 4) this.stufe < 3 ? this._auf(s) : this._bescherung(s); }
     else if (this.stufe === 4) { this._haengt(P.vehicle ? 'moped' : 'hand'); if (P.vehicle && this.vz !== P.vehicle) { this.netzBei = null; this._haengt('moped'); } this._auftrag('Bring den Stern zurück zum großen Baum'); ctx.ui.marker('weihnacht:stern', { x: BAUM.x, y: this.boden + 4, z: BAUM.z, label: { de: 'Der große Baum' }, icon: 'stern', color: '#d9a441' }); if (!this.halt) this.ab.push(this.halt = ctx.interact.add({ x: BAUM.x, z: BAUM.z, r: 6.5, prio: 2, label: { de: 'Stern aufsetzen' }, enabled: () => this.stufe === 4 && !this.beschaeftigt, action: () => this._finale() })); }
@@ -99,12 +103,19 @@ class Stern {
   }); }
   /** Am Teich: Martin gibt den Stern nicht für Papier her, aber für Luthers Lied */
   _bescherung() { return this._szene(async () => {
-    const { ctx, martin: m } = this, P = ctx.player, bild = 'martin'; ctx.ui.marker('weihnacht:stern', null); if (P.vehicle) P.vehicle.controls.brake = 1; P.lock('weihnacht'); let text = 'Martin sitzt am Ufer, den Stern vor den Füßen. Er schaut dich an. Er schaut immer so.'; const opt = ['Zeitung anbieten', 'Streng gucken', '„Vom Himmel hoch“ singen'];
+    const { ctx, martin: m } = this, P = ctx.player, bild = 'martin'; ctx.ui.marker('weihnacht:stern', null); if (P.vehicle) P.vehicle.controls.brake = 1; P.lock('weihnacht'); let text = 'Martin steht am Ufer, den Stern im Schnabel. Er schaut dich an. Er schaut immer so.'; const opt = ['Zeitung anbieten', 'Streng gucken', '„Vom Himmel hoch“ singen'];
+    const K = this._teich(m.object3d.position, P.vehicle?.pos ?? P.pos); let t = 0; ctx.cam.override((c, dt) => { t += dt; const k = min(1, t / 16); c.position.set(K.x + K.sx * k, K.y, K.z + K.sz * k); c.lookAt(K.zx, K.zy, K.zz); if (c.fov !== 44) { c.fov = 44; c.updateProjectionMatrix(); } }, { blend: .7 });
     try { for (;;) { const i = await ctx.ui.dialog({ name: 'Martin', text: { de: text }, options: opt.map((x) => ({ de: x })), portrait: bild }); if (this.tot) return; const w = opt[i] ?? opt[opt.length - 1]; if (w.startsWith('Zeitung')) { text = 'Er nimmt die Zeitung. Er prüft den Lokalteil. Den Stern behält er auch.'; opt.splice(i, 1); m.ruf?.(.6); } else if (w.startsWith('Streng')) { text = 'Er guckt strenger. Das hat noch nie jemand gewonnen.'; opt.splice(i, 1); this._ton('quack', m.object3d.position, { vol: .7, rate: .6 }); } else break; }
       const L = stimme('himmel', 0).slice(0, 16), t0 = L[0].t; P.anim?.('talk'); L.forEach((e) => setTimeout(() => !this.tot && this._ton('bell', null, { vol: .36, rate: 2 ** ((e.m - 65) / 12) }), 300 + (e.t - t0) * 500)); m.play?.('wachsam'); await this._sag('Du', 'Vom Himmel hoch, da komm ich her, ich bring euch gute neue Mär …', 5600); if (this.tot) return; await warte(2.2); P.anim?.('idle');
       this._haengt('hand'); m.carry?.(false); this._ton('sparkle', m.object3d.position, { vol: .8 }); ctx.animals?.heart?.({ x: m.object3d.position.x, y: m.object3d.position.y + 1, z: m.object3d.position.z }, 4); await this._sag('Philine', 'Er mag Luther. Der Schwan ist ja auch sein Zeichen. Jan Hus soll gesagt haben: Nach der Gans kommt ein Schwan, und den werdet ihr nicht braten.', 6800); this._setze(4); ctx.bus.emit('weihnacht:stern', { was: 'da', n: 4 });
-    } finally { P.unlock('weihnacht'); if (P.vehicle) P.vehicle.controls.brake = 0; }
+    } finally { ctx.cam.override(null); P.unlock('weihnacht'); if (P.vehicle) P.vehicle.controls.brake = 0; }
   }); }
+  /** Kamera am Teich: tief und nah, Martin und der Stern groß im Bild, du dahinter; am liebsten vom Wasser aus */
+  _teich(m, p) {
+    const w = this.ctx.world, h = atan2(p.x - m.x, p.z - m.z); let best = null, n = -1e9;
+    for (let i = 0; i < 24; i++) for (const r of [2.7, 3.3]) { const a = i / 24 * PI * 2, x = m.x + sin(a) * r, z = m.z + cos(a) * r, wa = w.waterLevel(x, z), g = w.height(x, z), y = Math.max(g + .6, (wa ?? -99) + .6, m.y + .72), d = Math.abs(atan2(sin(a - h), cos(a - h))); if (y - m.y > 1.5 || w.collideCircle(x, z, .4, y - .6, 1.2, 0).hit) continue; V.set(m.x - x, m.y + .8 - y, m.z - z); const l = V.length(), q = w.raycast(new THREE.Vector3(x, y, z), V.divideScalar(l), l); const v = (wa != null && wa > g ? .4 : 0) - Math.abs(d - 1.75) * 1.4 - (q && q.dist < l - .8 ? 6 : 0); if (v > n) { n = v; best = { x, y, z, a }; } }
+    best ??= { x: m.x + sin(h + 1.75) * 3, y: m.y + .9, z: m.z + cos(h + 1.75) * 3, a: h + 1.75 }; const l = min(2.4, hypot(p.x - m.x, p.z - m.z) * .3); return { ...best, sx: cos(best.a) * .5, sz: -sin(best.a) * .5, zx: m.x + sin(h) * l * .5, zy: m.y + .95, zz: m.z + cos(h) * l * .5 };
+  }
   /** freier Blick auf den ganzen Baum, möglichst mit dir im Bild */
   _kamera(p, y) {
     const w = this.ctx.world, seite = atan2(p.x - BAUM.x, p.z - BAUM.z), frei = (C, x, h, z, rest) => { V.set(x - C.x, h - C.y, z - C.z); const l = V.length(); V.divideScalar(l); const q = w.raycast(C, V, l); return !q || q.dist > l - rest; }; let best = { x: BAUM.x + sin(seite) * 11, y: y + 2.2, z: BAUM.z + cos(seite) * 11 }, m = -1e9;

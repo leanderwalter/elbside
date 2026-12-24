@@ -303,11 +303,13 @@ const e1 = new V(), e2 = new V(), pv = new V(), tv = new V(), qv = new V();
 /** Strahl gegen Dreieck (nur Vorderseite), -1 = daneben */
 function tri(o, d, a, b, c) { e1.subVectors(b, a); e2.subVectors(c, a); pv.crossVectors(d, e2); const det = e1.dot(pv); if (det < 1e-7) return -1; tv.subVectors(o, a); const u = tv.dot(pv) / det; if (u < 0 || u > 1) return -1; qv.crossVectors(tv, e1); const v = d.dot(qv) / det; if (v < 0 || u + v > 1) return -1; return e2.dot(qv) / det; }
 
+const PLATZ = { x: ORT.x + sin(PHI) * RHO, z: ORT.z + cos(PHI) * RHO, heading: PHI };
 export default {
   id: 'kaercher', cat: 'stadt', name: { de: '95 bar' }, desc: { de: 'Der Schwanenbrunnen lag dreißig Jahre im Bauhof und sieht auch so aus. Morgen ist Einweihung. Moos runter, Kaugummi weg, Korken aus den Speiern. Und unter dem Dreck steht manchmal was.' },
   touch: [['yawR', 'Düse'], ['use', 'Schmutz-brille'], ['jump', 'Wasser']],
   how: [{ keys: 'Maus + links', de: 'Zielen und spritzen (oder Pfeiltasten + Leertaste)' }, { keys: 'A / D, W / S', de: 'Um den Brunnen laufen, näher ran oder weiter weg' }, { keys: '1 2 3 / Mausrad', de: 'Düse: breit für Dreck, Nadel für Kaugummi und Korken, Wirbel für Moos und Kritzelei' }, { keys: 'Rechte Maustaste', de: 'Schmutzbrille: zeigt die letzten Ecken' }],
-  place: { x: ORT.x + sin(PHI) * RHO, z: ORT.z + cos(PHI) * RHO, heading: PHI }, radius: 3, score: { unit: { de: 'Punkte' }, better: 'high', medals: [300, 730, 1040] }, hour: 15.5, weather: 'clear',
+  /** Im Winter steht dort das Publikum des Adventssingens: kein Startplatz in der Stadt, in der Arcade bleibt das Spiel. Bis booted immer da, damit der runner ihn anmeldet */
+  get place() { const e = globalThis.E; return e?.booted && e.edition?.winter && e.minigames?.active?.spec !== this ? null : PLATZ; }, radius: 3, score: { unit: { de: 'Punkte' }, better: 'high', medals: [300, 730, 1040] }, hour: 15.5, weather: 'clear',
   async load(g) { g.s.fov = g.ctx.camera.fov; g.s.f = new Putzkolonne(g); g.camera((c) => g.s.f.kamera(c)); },
   start(g) { g.s.f.start(); }, update(g, dt) { g.s.f.update(dt); },
   stop(g) { const { ctx } = g; ctx.time.scale = 1; ctx.audio.music?.(null); ctx.player.setVisible?.(true); if (ctx.player.anim) ctx.player.anim('idle'); else ctx.player.person?.play?.('idle'); ctx.input.unlock?.(); ctx.camera.fov = g.s.fov ?? 60; ctx.camera.updateProjectionMatrix(); g.s.f = null; },

@@ -97,9 +97,16 @@ export class Szene {
   /** läuft jedes Bild mit, bis zum Kapitelende oder bis zum Aufruf der Rückgabe */
   tick(f) { this.ticks.add(f); return this.merke(() => this.ticks.delete(f)); }
   update(dt) {
-    this.zeit += dt; for (const f of [...this.ticks]) if (this.ticks.has(f)) try { f(dt); } catch (e) { console.error('[story] tick', e); this.ticks.delete(f); }
+    if (this.#ruht()) return; this.zeit += dt; for (const f of [...this.ticks]) if (this.ticks.has(f)) try { f(dt); } catch (e) { console.error('[story] tick', e); this.ticks.delete(f); }
     for (const f of this.figuren.values()) f.tick(dt); this.martin?.update(dt);
     if (this.auto) for (const e of [...this.offen]) { e.alter += dt; if (e.hilf && e.alter > .35) { e.alter = -2; e.hilf(); } }
+  }
+  /** Spielt jemand unterwegs ein Minispiel, das nicht zur Geschichte gehört, hält sie den Atem an: keine Uhr, keine Verfolgung, kein Satz läuft weiter. Auftrag, Anzeige und Sprechzeile machen Platz und kommen danach wieder */
+  #ruht() {
+    const g = this.ctx.minigames?.active, an = !!g && g !== this.spiel; if (an === !!this.ruht) return an; const { ui, map } = this.ctx, H = document.documentElement.classList;
+    if (an) { this.ruht = { ziel: !!ui.aufgabe, redet: H.contains('st-redet') }; ui.objective(null); ui.hud('story', null); ui.prompt('story', null); ui.prompt('story:skip', null); map.clearRoute?.(); this.karten.el.style.visibility = 'hidden'; H.remove('st-redet'); }
+    else { const r = this.ruht; this.ruht = null; this.karten.el.style.visibility = ''; if (r.redet && this.spricht > 0) H.add('st-redet'); if (r.ziel) ui.objective(this.ziel ?? null); if (this.hudz?.size) ui.hud('story', [...this.hudz.values()]); }
+    return an;
   }
   // --- Schritte ------------------------------------------------------------------------------------------------
   async step(id, fn, o = {}) {
@@ -201,6 +208,8 @@ export class Szene {
   toast(text, o) { this.ctx.ui.toast(text, o); } banner(a, b, o) { this.ctx.ui.banner(a, b, o); }
   hud(label, value) { this.hudz ??= new Map(); if (label == null) this.hudz.clear(); else if (value == null) this.hudz.delete(label); else this.hudz.set(label, { label, value }); this.ctx.ui.hud('story', this.hudz.size ? [...this.hudz.values()] : null); }
   sound(n, o) { return this.ctx.audio.play(n, o); } loop(n, o) { const h = this.ctx.audio.play(n, { ...o, loop: true }); return { ...h, stop: this.merke(() => h?.stop?.()), setPos: h?.setPos?.bind(h) ?? still, setVolume: h?.setVolume?.bind(h) ?? still }; }
+  /** Musik für eine Szene, 'race' | 'tense' | …; Rückgabe (spätestens das Aufräumen) gibt die Regie zurück, sofern inzwischen niemand etwas anderes gewünscht hat */
+  musik(name) { const { audio } = this.ctx, davor = audio.wunsch, mein = audio.music?.(name); return this.merke(() => { if (audio.wunsch === mein) audio.music?.(davor ?? null); }); }
   marker(id, m) { const k = 'story:' + id; this.ctx.ui.marker(k, m && { color: GOLD, icon: 'feder', y: this.y(m.x, m.z) + 2.3, ...m }); if (m) this.merke(() => this.ctx.ui.marker(k, null)); }
   /** Marke, die einem Punkt oder einer Figur folgt, dazu Route bei weiten Zielen */
   #marke(id, wo, label, o = {}) {
@@ -265,7 +274,7 @@ export class Szene {
     this.check(); const { minigames: M } = this.ctx, spec = M.byId?.[id], soll = o.medal ?? 0; if (!spec) { this.sys.log?.('Minispiel fehlt: ' + id); await this.say('du', 'Das machen wir ein andermal. Der Aufbau ist noch nicht da.'); return { score: null, medal: soll, fehlt: true }; }
     let v = 0; for (;;) {
       if (this.player.mode === 'vehicle') this.player.exit?.(true); this.objective(null); if (!this.auto && !this.ctx.query.has('test')) { const ja = await this.pending((ok) => { this.ctx.input.unlock?.(); return this.karten.spiel(spec, soll, v, ok, M); }); if (!ja && v) return { score: null, medal: 0, skipped: true }; }
-      await this.until(() => !M.active, { timeout: 30 }); const her = this.#raeumBuehne(); try { const lauf = M.start(id, { story: true, stay: o.stay }); if (this.auto) this.#spieleSelbst(M, spec); let res = await this.pending((ok) => { let zu = false; Promise.resolve(lauf).then((r) => { if (!zu) ok(r); }); return () => { zu = true; if (M.active?.spec?.id === id) M.quit?.(); }; });
+      await this.until(() => !M.active, { timeout: 30 }); const her = this.#raeumBuehne(); try { const lauf = M.start(id, { story: true, stay: o.stay }); this.spiel = M.active; if (this.auto) this.#spieleSelbst(M, spec); let res = await this.pending((ok) => { let zu = false; Promise.resolve(lauf).then((r) => { if (!zu) ok(r); }); return () => { zu = true; if (M.active?.spec?.id === id) M.quit?.(); }; });
       this.check(); her(); res ??= { failed: true, medal: 0 }; const m = res.failed ? 0 : res.medal ?? 1; if (!res.failed && m >= soll) { if (o.geschafft) await this.say(o.wer ?? 'du', o.geschafft); return res; }
       v++; const n = await this.#frage(res.quit ? 'Kurz durchatmen?' : t(o.verloren ?? (res.failed ? 'Das war nichts. Kommt vor. Martin hat es auch gesehen.' : 'Schon gut. Aber noch nicht gut genug.')), ['Noch mal', v > 1 || res.quit ? 'Überspringen, ich habe ein Leben' : 'Lieber überspringen'], o.wer); if (n === 1) return { ...res, medal: 0, skipped: true }; } finally { her(); }
     }
@@ -288,8 +297,8 @@ export class Szene {
   wait(sek) { let n = this.auto ? Math.min(sek, .05) : sek; return this.pending((ok) => this.tick((dt) => { if ((n -= dt) <= 0) ok(); })); }
   /** Frist mit Anzeige; ruft bei 0 auf (Voreinstellung: Schritt neu). Rückgabe hält sie an. */
   frist(sek, text, bei) { const bolle = this.#ohneBolle(); let n = sek; const off = this.tick((dt) => { if (this.player.locked) return; n -= dt; this.hud('Zeit', n > 0 ? Math.ceil(n) + ' s' : '0 s'); if (n <= 0) { aus(); (bei ?? (() => this.fail(text)))(); } }), aus = () => { off(); bolle(); this.hud('Zeit', null); }; return aus; }
-  /** Solange eine Uhr läuft oder jemand verfolgt wird, hält Bolle niemanden an. Rückgabe hebt es auf */
-  #ohneBolle() { const { story: S, traffic: V } = this.ctx; if (!S) return still; if (!(this.uhren > 0)) { this.uhren = 0; this.bolleAlt = S.ohnePolizei; } this.uhren++; S.ohnePolizei = true; if (V?.police?.phase !== 'gespraech') V?.police?.stop?.(); return this.merke(() => { if (--this.uhren === 0) S.ohnePolizei = this.bolleAlt; }); }
+  /** Solange eine Uhr läuft oder jemand verfolgt wird, hält Bolle niemanden an und kein Minispiel bietet sich an. Rückgabe hebt es auf */
+  #ohneBolle() { const { story: S, traffic: V } = this.ctx; if (!S) return still; if (!(this.uhren > 0)) { this.uhren = 0; this.bolleAlt = S.ohnePolizei; this.vorrangAlt = S.vorrang; } this.uhren++; S.ohnePolizei = S.vorrang = true; if (V?.police?.phase !== 'gespraech') V?.police?.stop?.(); return this.merke(() => { if (--this.uhren === 0) { S.ohnePolizei = this.bolleAlt; S.vorrang = this.vorrangAlt; } }); }
   #gegenDieUhr(p) { const los = this.#ohneBolle(); p.then(los, los); return p; }
   /** Auf diesem Weg [{x,z}…] parkt niemand mehr in der Fahrspur, in schmalen Straßen auf keiner Seite, bis zum Aufräumen. jetzt: sofort alles (hinter einer Blende), sonst nach und nach */
   freieSpur(pts, jetzt = false) {

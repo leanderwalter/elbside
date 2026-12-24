@@ -2,12 +2,12 @@
 //
 // const C = kino(s, { linie, fahrt })
 //   C.film                                        null | Name des laufenden Films (auch, solange ein Schlussbild auf den nächsten Film wartet)
-//   C.zeige(name, { zeilen, sag, wer, ding })     -> Promise<'fertig' | 'uebersprungen'>   name: auftakt wende1 wende2 ankunft mauer abfahrt
+//   C.zeige(name, { zeilen, sag, wer, ding })     -> Promise<'fertig' | 'uebersprungen'>   name: auftakt wende1 wende2 ankunft frage mauer abfahrt
 //        zeilen: [{ bei, wer, text, art?, tun? }]; Leertaste, E oder Tippen = nächste Zeile (macht die Anzeige) oder nächste Einstellung, Esc = ganzer Film
 //        auftakt endet im Rollen: Beide sitzen, der Motor läuft, die Kamera schwenkt hinter das Fahrzeug, wer steuert, übernimmt mitten in der Bewegung
-//        wende1 und mauer lassen ihr letztes Bild stehen, bis der nächste Film oder aus() kommt; abfahrt fährt weiter, bis das Zeugnis zugeht
+//        wende1, frage und mauer lassen ihr letztes Bild stehen, bis der nächste Film oder aus() kommt; abfahrt fährt weiter, bis das Zeugnis zugeht
 //   C.senk(k)                                     schiebt das Bild um k der Bildhöhe nach oben, damit unten Platz für die Antworten ist; 0 = wieder normal
-//   C.blick(name, { ziel, sek, beginn })          -> Promise<bool>   zurueck passage seite polonaise verfolgt sprung kuppeln lauer (im Stand: die beiden vorn, der Verfolger hinten; Gas beendet ihn); false = ausgelassen (Kurve, Fahrersicht, zu oft, Bewegung reduziert)
+//   C.blick(name, { ziel, sek, beginn, warte })   -> Promise<bool>   zurueck passage seite polonaise verfolgt sprung kuppeln lauer (im Stand: die beiden vorn, der Verfolger hinten; Gas beendet ihn); false = ausgelassen (Kurve, Fahrersicht, zu oft, Bewegung reduziert)
 //   C.zeitlupe(faktor, sek, { fov })              -> Promise   Bildwinkel geht auf, der Ton wird dumpf, danach genau 1
 //   C.aus()                                       zurück zur Spielkamera; schwenkt sie gerade schon hinter den Spieler, darf sie ankommen
 //   C.weg()
@@ -164,7 +164,7 @@ export function kino(s, { linie, fahrt } = {}) {
   };
   const mischBogen = (a, b, k) => { const q = {}; for (const n of ['neig', 'dist', 'vor', 'quer', 'auf', 'fov', 'roll']) q[n] = misch(a[n] ?? 0, b[n] ?? 0, k); q.az = a.az + dreh(b.az - a.az) * k; if (abs(abs(dreh(b.az - a.az)) - PI) < .02) q.az = a.az + PI * k; q.decke = b.decke ?? a.decke; return q; };
   /** Kamera gehört wieder dem Spiel, genau hinter dem Spieler */
-  const zurueckgeben = (blend = .2) => { gleit = null; lage = null; schaerfe(null); if (!fuehrt()) return; const v = player.vehicle; cam.yaw = v?.heading ?? player.heading; cam.pitch = v ? cam.basePitch(v) : .2; cam.quiet = 9; cam.override(null, { blend }); };
+  const zurueckgeben = (blend = .2) => { gleit = null; senk = senkt = 0; lage = null; schaerfe(null); if (!fuehrt()) return; const v = player.vehicle; cam.yaw = v?.heading ?? player.heading; cam.pitch = v ? cam.basePitch(v) : .2; cam.quiet = 9; cam.override(null, { blend }); };
   /** Bogen zurück hinter den Spieler; er darf dabei schon steuern */
   const heim = (sek = 1) => {
     const b = bezug(), d = hypot(camera.position.x - b.x, camera.position.y - b.y, camera.position.z - b.z); if (cam.mode === 'first' || ruhig() || d > 26 || !fuehrt()) return zurueckgeben(0);
@@ -177,12 +177,12 @@ export function kino(s, { linie, fahrt } = {}) {
 
   // ------------------------------------------------------------------ Fahrblicke
   const BLICK = {
-    zurueck: ({ ziel }) => { const p = ziel?.pos ?? ziel, b = bezug(), a = p ? klemm(dreh(atan2(p.x - b.x, p.z - b.z) - b.h), -.7, .7) : 0; return { az: a + PI - .36, neig: .06, dist: p ? 4.3 : 3.4, vor: -1.6, quer: 0, auf: -.05, fov: p ? 40 : 52, sek: 1.5 }; }, // gegenüber dem Verfolger: Er steht im Bild immer neben den beiden, auch in der Kurve
+    zurueck: ({ ziel }) => { const p = ziel?.v?.pos ?? ziel?.pos ?? ziel, b = bezug(), a = p ? klemm(dreh(atan2(p.x - b.x, p.z - b.z) - b.h), -.7, .7) : 0; return { az: a + PI - .36, neig: .06, dist: p ? 4.3 : 3.4, vor: -1.6, quer: 0, auf: -.05, fov: p ? 40 : 52, sek: 1.5 }; }, // gegenüber dem Verfolger: Er steht im Bild immer neben den beiden, auch in der Kurve
     lauer: () => ({ az: PI - .3, neig: .15, dist: 6.6, vor: -3, quer: 0, auf: .05, fov: 27, sek: 4 }),
     passage: () => ({ az: .1, neig: -.05, dist: 2.7, vor: 3, quer: 0, auf: -.05, fov: 80, sek: 1.9, decke: 3.3 }),
     seite: ({ ziel }) => { const p = ziel?.pos ?? ziel, b = bezug(); let r = fahrt?.art === 'auto' ? -1 : 1; if (p) r = (p.x - b.x) * cos(b.h) - (p.z - b.z) * sin(b.h) > 0 ? -1 : 1; return { az: r * .6, neig: .13, dist: 4.3, vor: 2.2, quer: -r * .9, auf: -.15, fov: 58, sek: 1.9 }; }, // von der freien Seite, aber über der Fahrbahn: am Rand stehen Bäume und Hecken, über den Spieler auf den Wagen
-    polonaise: () => ({ az: PI - .3, neig: .24, dist: 11, vor: -13, quer: 0, auf: -.6, fov: 34, sek: 2 }), // von vorn oben die ganze Reihe: ihr zwei, Bolle, Rettungswagen, Kranz
-    verfolgt: () => ({ az: PI - .34, neig: .1, dist: 6.4, vor: -5, quer: 0, auf: -.1, fov: 48, sek: 1.7 }), // von vorn: Wer keinen Wagen mehr hat, rennt
+    polonaise: () => ({ az: PI + .26, neig: .24, dist: 11, vor: -13, quer: 0, auf: -1.9, fov: 34, sek: 2 }), // von vorn oben die ganze Reihe: ihr zwei, Bolle, Rettungswagen, Kranz
+    verfolgt: () => ({ az: PI + .34, neig: .1, dist: 6.4, vor: -5, quer: 0, auf: -.1, fov: 48, sek: 1.7 }), // von vorn: Wer keinen Wagen mehr hat, rennt. Beide Male links, über der Fahrbahn: Rechts am Rand stehen Bäume
     sprung: () => { const m = s.martin?.pos, b = bezug(); let r = -1; if (m) r = (m.x - b.x) * cos(b.h) - (m.z - b.z) * sin(b.h) > 0 ? -1 : 1; return { az: r * .84, neig: -.14, dist: 4.7, vor: 1, quer: 0, auf: .15, fov: 60, sek: 1.6 }; },
     kuppeln: ({ ziel }) => { const z = ziel?.pos ?? ziel ?? { x: 950, y: 28, z: -1110 }, b = bezug(), w = klemm(dreh(atan2(-(z.x - b.x), -(z.z - b.z)) - b.h), -.75, .75), d = hypot(z.x - b.x, z.z - b.z); return { az: w, neig: -.06, dist: 4.4, vor: cos(w) * 30, quer: -sin(w) * 30, auf: klemm(((z.y ?? 28) - b.y) / d * 30 * .55, 1, 9), fov: 50, sek: 1.9 }; },
   };
@@ -190,6 +190,8 @@ export function kino(s, { linie, fahrt } = {}) {
   const gerade = (m) => { if (!linie || !fahrt) return true; const h = linie.an(fahrt.s).h; for (let d = 5; d <= m; d += 5) if (abs(dreh(linie.an(fahrt.s + d).h - h)) > .24) return false; return abs(fahrt.seit ?? 0) < 9; };
   /** fährt niemand vor ihm her? Sonst sieht er beim Blick nach hinten den Vordermann nicht bremsen */
   const freieFahrt = (v, m) => { const fx = -sin(v.heading), fz = -cos(v.heading); for (const w of vehicles.list) { if (w === v || !w.pos || w.kinematic) continue; const dx = w.pos.x - v.pos.x, dz = w.pos.z - v.pos.z, a = dx * fx + dz * fz; if (a > 0 && a < m && abs(dx * fz - dz * fx) < 2.2) return false; } return true; };
+  /** Steht der Verfolger gerade wirklich hinter ihnen und nicht noch hinter der Hausecke? Sonst zeigt der Blick zurück nur Hecke */
+  const dahinter = (v, ziel) => { const p = ziel?.v?.pos; if (!p) return true; const dx = p.x - v.pos.x, dz = p.z - v.pos.z; return hypot(dx, dz) < 45 && abs(dreh(atan2(dx, dz) - v.heading)) < .55 && sicht(vA.set(v.pos.x, v.pos.y + 1.6, v.pos.z), p.x, p.y + 1.6, p.z) > .8; };
   C.blick = (name, o = {}) => {
     const bild = BLICK[name], v0 = player.vehicle, sprung = name === 'sprung', lauer = name === 'lauer'; if (tot || s.auto || C.film || lupe && !sprung || gleit || ruhig() || !bild || !v0 || cam.mode === 'first' && !sprung || cam.fn && !fuehrt() || !sprung && !lauer && uhrzeit() - letzterBlick < 12) return Promise.resolve(false);
     return s.pending((ok) => {
@@ -197,9 +199,9 @@ export function kino(s, { linie, fahrt } = {}) {
       const beginne = () => { soll = bild(o); sek = min(lauer ? 6 : 2, o.sek ?? soll.sek); von = zerlege(); g = gleit = { art: 'blick', eng: null }; if (!sprung) letzterBlick = uhrzeit(); try { o.beginn?.(); } catch (e) { console.error('[kino] beginn', e); } hand = 0; schaerfe(null); lage = (_, dt) => { if (gleit !== g) return; t += dt; let q; if (zurueck) { const k = sanft((t - zurueck) / HER); q = mischBogen(ab, spielbild(), k); if (k >= 1) return void queueMicrotask(() => { if (gleit === g) zurueckgeben(.12); ok(true); }); } else { q = mischBogen(von, soll, sanft(t / HIN)); if (t > HIN) { q.az += (t - HIN) * .05 * (soll.az < 0 ? -1 : 1); if (t > HIN + sek) stopp(); } } stelleBogen(q, dt); }; zeit = 0; nimm(0); };
       const los = s.tick((dt) => {
         const v = player.vehicle; if (gleit && gleit !== g || C.film || !v || v !== v0) { if (gleit === g) zurueckgeben(0); return ok(false); }
-        if (!g) { warte += dt; if (sprung || lauer || gerade(8 + abs(v.speed ?? 0) * ((o.sek ?? 2) + .7)) && abs(v.speed ?? 0) > 3 && freieFahrt(v, 10 + abs(v.speed ?? 0) * 2.4)) beginne(); else if (warte > 2) ok(false); x = v.pos.x; z = v.pos.z; return; }
+        if (!g) { warte += dt; if (sprung || lauer || gerade(8 + abs(v.speed ?? 0) * ((o.sek ?? 2) + .7)) && abs(v.speed ?? 0) > 3 && freieFahrt(v, 10 + abs(v.speed ?? 0) * 2.4) && (name !== 'zurueck' || dahinter(v, o.ziel))) beginne(); else if (warte > (o.warte ?? 2)) ok(false); x = v.pos.x; z = v.pos.z; return; }
         if (hypot(v.pos.x - x, v.pos.z - z) > 6) { zurueckgeben(0); return ok(false); } x = v.pos.x; z = v.pos.z; // versetzt
-        lenkt = abs(v.controls?.steer ?? 0) > .75 && !sprung ? lenkt + dt : 0; if (lenkt > .35 || v.sturzT > 0 || v.liegt || (lauer ? (v.controls?.throttle ?? 0) > .2 || o.bis?.() : (v.controls?.brake ?? 0) > .6 && abs(v.speed) < 2)) stopp(); // er braucht die Straße
+        lenkt = abs(v.controls?.steer ?? 0) > .75 && !sprung ? lenkt + dt : 0; if (lenkt > .6 || v.sturzT > 0 || v.liegt || (lauer ? (v.controls?.throttle ?? 0) > .2 || o.bis?.() : (v.controls?.brake ?? 0) > .6 && abs(v.speed) < 2)) stopp(); // er braucht die Straße
       });
       return [los, bus.on('vehicle:crash', (e) => { if (e.v === v0 && (e.force ?? 9) > 2) stopp(); }), () => { if (g && gleit === g) zurueckgeben(0); }];
     }, (ok) => ok(false));
@@ -278,7 +280,7 @@ export function kino(s, { linie, fahrt } = {}) {
         const fx = -sin(q.h), fz = -cos(q.h), rx = -fz, rz = fx, y = s.y(q.x, q.z); mensch('kaethe').ctl ??= {}; mensch('kaethe').ctl.blick = -.9; schau('du', null);
         // erst die beiden, dann tief am Vorderrad: Tritt, Rauch, los
         schnitt(fahre([q.x + fx * 1.35 - rx * 2.05, y + 1.45, q.z + fz * 1.35 - rz * 2.05], [q.x - fx * .3, y + 1.38, q.z - fz * .3], [q.x + fx * 1.2 - rx * 1.8, y + 1.44, q.z + fz * 1.2 - rz * 1.8], [q.x - fx * .28, y + 1.4, q.z - fz * .28], 5), 40, { scharf: { auf: () => kopf('kaethe', h3), r: 42, weich: 2.4 } });
-        const tief = () => schnitt((t, dt) => { const b = v.pos, k = glatt((t - .9) / .8); P.set(q.x + fx * 2 + rx * (1 + k * .5), y + .34 + k * .3, q.z + fz * 2 + rz * (1 + k * .5)); o3.set(misch(q.x + fx * .35, b.x, k), misch(y + .74, b.y + .85, k), misch(q.z + fz * .35, b.z, k)); if (t) L.lerp(o3, zu(dt, 9)); else L.copy(o3); }, 52, { hand: .6 });
+        const tief = () => schnitt((t, dt) => { const b = v.pos, k = glatt((t - .9) / .8); P.set(q.x + fx * 2 + rx * (1 + k * .5), y + .34 + k * .3, q.z + fz * 2 + rz * (1 + k * .5)); o3.set(misch(q.x + fx * .35, b.x, k), misch(y + .93, b.y + .95, k), misch(q.z + fz * .35, b.z, k)); if (t) L.lerp(o3, zu(dt, 9)); else L.copy(o3); }, 58, { hand: .6 }); // so weit, dass auch die Köpfe unter dem Balken bleiben
         return { async nach(bis) { mensch('kaethe').ctl.blick = undefined; tief(); await bis((t) => t > .3); ruht = null; v.starten?.(); ton('whoosh', { vol: .2, rate: .7 }); await bis((t) => t > .95); w.gas = true; w.frei = true; await bis((t) => t > 3.4 || abs(v.speed ?? 0) > 4.8); } };
       } },
       ende(fertig) {
@@ -289,7 +291,7 @@ export function kino(s, { linie, fahrt } = {}) {
       heim: 1.15,
     },
 
-    wende1: {
+    wende1: { schlussbild: true, /* auch wer vorspringt, sieht Käthe an, wenn sie die Frage stellt */
       folge: ['still', 'kaethe'], musik: 'melancholy', haelt: 120,
       still: { ms: 2600, an() {
         const m = mitteVon('du', 'kaethe'), h = richtung('du'), q = rund(m.setY(m.y - .25), h, [.65, -.65, .95, -.95, .35, -.35, 1.3, -1.3, 2.4, -2.4, PI], { abst: 5.2, hoch: -.15, hoehe: 2.5 }), nx = misch(q.x, m.x, .16), nz = misch(q.z, m.z, .16); ton('clank', { vol: .12, rate: .8 }); schau('kaethe', null); schau('du', null);
@@ -346,7 +348,7 @@ export function kino(s, { linie, fahrt } = {}) {
       tuer: { ms: 2600, an() {
         const S = SCHULE; ton('schoolbell', { vol: .6 }); ton('skid', { vol: .25 }); kommt('kaethe', S.kaethe[0], S.kaethe[1], 3.7, (f) => { f.dreh({ x: S.hausmeister[0], z: S.hausmeister[1] }); mensch('kaethe')?.play?.('wave', { once: true }); }); O.duGeht = [...S.du]; const a = G(958.4, 1.35, -1072.6); let auf_ = false;
         schnitt((t, dt) => { const e = glatt(t / 5); P.set(misch(a[0], a[0] - .8, e), a[1], misch(a[2], a[2] - 1.6, e)); kopf('kaethe', kA); o3.set(misch(S.tuer[0], kA.x, .55), misch(s.y(953.8, -1079) + 1.7, kA.y, .5), misch(S.tuer[1] - 1, kA.z, .55)); if (t) L.lerp(o3, zu(dt, 5)); else L.copy(o3); }, 46, { hand: 1.5 });
-        return { tick() { if (!auf_ && zeit > 1.5) { auf_ = true; ton('door', { pos: { x: 953.8, y: 11, z: -1083 }, vol: .8 }); spiel('hausmeister', 'idle'); schau('hausmeister', 'kaethe'); } }, zeile(z) { if (z.wer === 'hausmeister') { wendet('hausmeister', ...SCHULE.kaethe); schau('kaethe', 'hausmeister'); schulter('hausmeister', 'kaethe', { hoehe: 1.05 }); } } };
+        return { tick() { if (!auf_ && zeit > 1.5) { auf_ = true; ton('door', { pos: { x: 953.8, y: 11, z: -1083 }, vol: .8 }); spiel('hausmeister', 'idle'); schau('hausmeister', 'kaethe'); } }, zeile(z) { if (z.wer === 'hausmeister') { figur('kaethe')?.halt?.(); setzHin('kaethe', S.kaethe[0], S.kaethe[1], atan2(-(S.hausmeister[0] - S.kaethe[0]), -(S.hausmeister[1] - S.kaethe[1]))); /* sonst läuft sie dem Hausmeister ins Bild */ wendet('hausmeister', ...SCHULE.kaethe); schau('kaethe', 'hausmeister'); schulter('hausmeister', 'kaethe', { hoehe: 1.05 }); } } };
       } },
       alle: { ms: 2200, an() {
         const S = SCHULE; if (!O.versammelt) { O.versammelt = true; setzHin('du', S.du[0], S.du[1], atan2(-(S.kaethe[0] - S.du[0]), -(S.kaethe[1] - S.du[1]))); setzHin('kaethe', S.kaethe[0], S.kaethe[1], .6); mensch('kaethe')?.play?.('idle'); let i = 0; for (const id of verfolger()) { const [x, z] = S[id] ?? S.sani[i++ % 2]; setzHin(id, x + 2.5, z + 6.5 + i, .3); kommt(id, x, z, id === 'kranz' ? 3.6 : 2.9, () => { spiel(id, id === 'kranz' ? 'salute' : 'japst'); if (id === 'kranz') setTimeout(() => !tot && spiel(id, 'idle'), 900); }); } wendet('kaethe', ...S.du); }
@@ -360,6 +362,12 @@ export function kino(s, { linie, fahrt } = {}) {
         for (const id of ['du', 'kaethe', 'hausmeister', ...verfolger()]) { schau(id, null); const f = figur(id); if (f) f.ruhig = false; } mensch('du')?.play?.('idle');
       },
       heim: 1,
+    },
+
+    frage: { schlussbild: true, // „Und wenn ich gleich wieder rauskomme?“: über seine Schulter auf sie, sonst steht er vor ihr
+      folge: ['kaethe'], haelt: 120,
+      kaethe: { ms: 200, an() { wendet('du', koerper('kaethe').position.x, koerper('kaethe').position.z); schau('kaethe', 'du'); schau('du', 'kaethe'); mensch('kaethe')?.face?.('muede', 8); schulter('kaethe', 'du', { hoehe: .95, schub: .16 }); return {}; } },
+      ende() { schau('kaethe', null); schau('du', null); },
     },
 
     mauer: {
@@ -435,7 +443,7 @@ export function kino(s, { linie, fahrt } = {}) {
         for (const w of [...f.warten]) if (w.fn(zeit)) { f.warten.splice(f.warten.indexOf(w), 1); w.ok(); }
       });
       const schluss = (ausgang) => { f.zu = true; melde({ name, was: 'ende', ausgang }); if (F !== f) return ok(ausgang); if (def.haelt && !s.auto) { f.griff = ausgang === 'fertig' ? f.griff : null; f.haelt = true; wache(f, def.haelt); } else beende(ausgang === 'fertig' && def.heim && !s.auto ? def.heim : 0); ok(ausgang); };
-      const ueberspringe = async () => { if (f.vorbei) return; f.vorbei = true; const dunkel = !s.auto && !s.tot; if (dunkel) { f.blende = true; await Promise.race([ctx.ui.fade?.(true, 170) ?? 0, new Promise((r) => setTimeout(r, 260))]); } if (F !== f || s.tot) return; f.aus = true; f.wecke(); try { f.griff?.aus?.(); def.ende?.(false); } catch (e) { console.error('[kino] Endstand', name, e); } O.duGeht = null; for (const z of zeilen) if (z.tun && !z.getan) { z.getan = true; try { z.tun(s); } catch (e) { console.error('[kino] tun', e); } } schluss('uebersprungen'); if (dunkel) { f.blende = false; void ctx.ui.fade?.(false, 200); } };
+      const ueberspringe = async () => { if (f.vorbei) return; f.vorbei = true; const dunkel = !s.auto && !s.tot; if (dunkel) { f.blende = true; await Promise.race([ctx.ui.fade?.(true, 170) ?? 0, new Promise((r) => setTimeout(r, 260))]); } if (F !== f || s.tot) return; f.aus = true; f.wecke(); try { f.griff?.aus?.(); def.ende?.(false); } catch (e) { console.error('[kino] Endstand', name, e); } if (def.schlussbild && dunkel) try { f.griff = def[plan.at(-1).n].an(O) ?? {}; nimm(0); } catch (e) { console.error('[kino] Schlussbild', name, e); } O.duGeht = null; for (const z of zeilen) if (z.tun && !z.getan) { z.getan = true; try { z.tun(s); } catch (e) { console.error('[kino] tun', e); } } schluss('uebersprungen'); if (dunkel) { f.blende = false; void ctx.ui.fade?.(false, 200); } };
       f.ueberspringe = ueberspringe; if (s.auto) { queueMicrotask(() => { if (F === f && !f.vorbei) { try { def.vor?.(); } catch (e) { console.error('[kino]', e); } void ueberspringe(); } }); return [uhr_]; }
       const spiele = async () => {
         for (const q of s.figuren.values()) aufrecht(q); try { def.vor?.(); } catch (e) { console.error('[kino] vor', name, e); } if (def.setzt) { const n0 = f.takt; await bis(() => f.takt > n0 + 3); if (f.aus || f.vorbei) return; } // versetzte Fahrer sitzen erst nach ein paar Bildern richtig

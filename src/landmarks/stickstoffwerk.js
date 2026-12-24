@@ -1,7 +1,7 @@
 // Das Stickstoffwerk Piesteritz: Lage und Höhen aus Kataster und Oberflächenmodell (120-m-Kamin, zwei Prilltürme, Harnstoffkuppel, Parabelhallen, Kühlturm,
 // zwei Ammoniakanlagen, Tanks, Rohrbrückennetz). Kein Firmenzeichen. Nachts tausende Lämpchen.
 // Drei Teile: `stickstoffwerk` (Süd, hier kann man hinein und hinauf), `stickstoffwerk_ost` (Harnstofflager, Verladung), `stickstoffwerk_nord` (Ammoniakanlagen, Großtanks).
-import { THREE, Bau, TAU, lichterMesh, dampfMesh, schild, schrift, verstecke, zufall, scheinMesh } from './lib-piesteritz.js';
+import { THREE, Bau, TAU, lichterMesh, dampfMesh, schild, schrift, verstecke, blendeAus, zufall, scheinMesh } from './lib-piesteritz.js';
 
 const A = .1763, CA = Math.cos(A), SA = Math.sin(A), ROT = -A;
 /** Werksraster (u Ost, v Süd) um (x,z) -> Welt */
@@ -78,7 +78,7 @@ function rohrbruecke(B, pts, { y = STEG, b = 5.4, rohre = 8, abstand = 19, seed 
   }
 }
 /** begehbare Stege: Boden, Geländer (Lücken an Kreuzungen und bei offen) */
-function stege(B, linien, offen = []) {
+function* stege(B, linien, offen = []) {
   if (B.lod) return; const seg = []; for (const l of linien) for (let i = 0; i + 1 < l.length; i++) seg.push([l[i], l[i + 1], l]);
   for (const s of seg) {
     const [a, c] = s, dx = c[0] - a[0], dz = c[1] - a[1], l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l, nx = -uz, nz = ux, w = .78; B.kRampe([a[0] - ux * .4, STEG, a[1] - uz * .4], [c[0] + ux * .4, STEG, c[1] + uz * .4], w * 2);
@@ -87,7 +87,7 @@ function stege(B, linien, offen = []) {
       for (const o of offen) { const t = (o[0] - a[0]) * ux + (o[1] - a[1]) * uz, d = Math.abs((o[0] - a[0]) * nx + (o[1] - a[1]) * nz); if (d < 1.6 && t > -1.5 && t < l + 1.5) frei.push([t - (o[2] ?? .9), t + (o[2] ?? .9)]); }
       frei.sort((m, n) => m[0] - n[0]); let t = 0; for (const [m, n] of [...frei, [l, l]]) { const e = Math.min(l, m); if (e - t > .15) { const P = (k) => [a[0] + ux * k + nx * q * w, STEG, a[1] + uz * k + nz * q * w]; B.strip('rail', P(t), P(e), 1.1, F.gelb); B.kRail(P(t), P(e)); } t = Math.max(t, n); }
     }
-  }
+  yield; }
 }
 /** freies Stegende mit Gitter schließen */
 function stegEnde(B, x, z, ux, uz) { const nx = -uz, nz = ux, a = [x + nx * .8, STEG, z + nz * .8], b = [x - nx * .8, STEG, z - nz * .8]; B.strip('zaun', a, b, 2.2, F.gelb); B.kRail(a, b, 2.2); }
@@ -112,10 +112,10 @@ function luftkuehler(B, a, b, y, w, blau, seed = 1) {
   for (let t = 4; t < l; t += 8) for (const q of [-w / 2, w / 2]) for (const h of [y - 1.4, g + 9.3]) { const p = P(t, q * 1.01, h); if (rnd() < .82) { B.licht(p[0], p[1], p[2], rnd() < .75 ? WARM : WEISS, 1); if (rnd() < .5) B.flut(p[0] - uz * q * .2, p[1], p[2] + ux * q * .2, .9, 14, WARM); } }
 }
 /** Parabelhalle mit Rippen (die beiden Harnstofflager an der Möllensdorfer Straße) */
-function parabelhalle(B, p, q, w, h) { // p, q: Mitte der Giebel [x,z]
+function* parabelhalle(B, p, q, w, h) { // p, q: Mitte der Giebel [x,z]
   const dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l, nx = -uz, nz = ux, y = Math.min(B.world.height(...p), B.world.height(...q)) - .2, n = B.lod ? 8 : 16, K = [...Array(n + 1).keys()].map((i) => { const s = -1 + 2 * i / n, a = Math.sign(s) * Math.abs(s) ** .82; return [a * w / 2, h * (1 - a * a)]; }), P = (t, i, o = 0) => { const [v, H] = K[i], m = 2 * v * h / (w / 2) ** 2, e = Math.hypot(1, m); return [p[0] + ux * t + nx * (v + o * m / e), y + H + o / e, p[1] + uz * t + nz * (v + o * m / e)]; };
   const felder = B.lod ? 1 : 16; for (let f = 0; f < felder; f++) { const t0 = l * f / felder, t1 = l * (f + 1) / felder; B.m('stahl', f % 2 ? '#cfd2c9' : '#c7cbc3'); for (let i = 0; i < n; i++) B.quad(P(t1, i), P(t0, i), P(t0, i + 1), P(t1, i + 1)); }
-  if (!B.lod) for (let f = 0; f <= 16; f++) { const t = Math.max(.4, Math.min(l - .4, l * f / 16)); B.m('stahl', '#5d8b74'); for (let i = 0; i < n; i++) { B.quad(P(t + .4, i, .35), P(t - .4, i, .35), P(t - .4, i + 1, .35), P(t + .4, i + 1, .35)); B.quad(P(t - .4, i, .35), P(t - .4, i, 0), P(t - .4, i + 1, 0), P(t - .4, i + 1, .35)); B.quad(P(t + .4, i, 0), P(t + .4, i, .35), P(t + .4, i + 1, .35), P(t + .4, i + 1, 0)); } }
+  if (!B.lod) for (let f = 0; f <= 16; f++) { const t = Math.max(.4, Math.min(l - .4, l * f / 16)); B.m('stahl', '#5d8b74'); for (let i = 0; i < n; i++) { B.quad(P(t + .4, i, .35), P(t - .4, i, .35), P(t - .4, i + 1, .35), P(t + .4, i + 1, .35)); B.quad(P(t - .4, i, .35), P(t - .4, i, 0), P(t - .4, i + 1, 0), P(t - .4, i + 1, .35)); B.quad(P(t + .4, i, 0), P(t + .4, i, .35), P(t + .4, i + 1, .35), P(t + .4, i + 1, 0)); } } yield;
   for (const [t, s] of [[0, 1], [l, -1]]) { // Giebel: Betonraster, weisse Kante, rote Tore
     const o = -s * .05, R = [...Array(n + 1).keys()].map((i) => P(t - s * .0 + o, i)); B.m('beton', '#b9af98'); const Q = s > 0 ? R : R.slice().reverse(); for (let i = 1; i < n; i++) B.tri(Q[0], Q[i], Q[i + 1]); if (B.lod) continue; B.m('beton', '#e3e0d6'); for (let i = 0; i < n; i++) B.beam(P(t - s * .3, i), P(t - s * .3, i + 1), .7, .7); const E = (v, H) => [p[0] + ux * (t - s * .12) + nx * v, y + H, p[1] + uz * (t - s * .12) + nz * v];
     B.m('stahl', '#857c69'); for (let v = -w / 2 + 3; v < w / 2 - 2; v += 3) B.beam(E(v, 0), E(v, h * (1 - (v / (w / 2)) ** 2) - .3), .14); for (let H = 3; H < h - 2; H += 3) { const v = w / 2 * Math.sqrt(1 - H / h) - .3; B.beam(E(-v, H), E(v, H), .14); } for (const v of [-4.6, 1.2]) { const [a, b] = [E(v - 2, 0), E(v + 2, 0)]; const c = [a[0] - ux * s * .1, y, a[2] - uz * s * .1], d = [b[0] - ux * s * .1, y, b[2] - uz * s * .1], z = [[...c], [...d], [d[0], y + 5.4, d[2]], [c[0], y + 5.4, c[2]]]; B.m('ziegel', '#c2583f'); s < 0 ? B.quad(z[1], z[0], z[3], z[2]) : B.quad(...z); B.quad(z[1], z[0], z[3], z[2]); }
@@ -129,8 +129,8 @@ function wagen(B, x, y, z, h, art) { // steht auf dem Gleis, h = Richtung (rad u
   else { const f = art === 'blau' ? '#3d6f9f' : '#7a4436'; B.m('stahl', f); const o = [[-6, -1.4], [6, -1.4], [6, 1.4], [-6, 1.4]], u = [[-4.6, -.7], [4.6, -.7], [4.6, .7], [-4.6, .7]]; for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; B.quad(P(...o[j], 2.3), P(...o[i], 2.3), P(...u[i], 1.2), P(...u[j], 1.2)); B.quad(P(...o[i], 2.3), P(...o[j], 2.3), P(...o[j], 3.8), P(...o[i], 3.8)); } B.quad(P(-6, 1.4, 3.8), P(6, 1.4, 3.8), P(6, 0, 4.25), P(-6, 0, 4.25)); B.quad(P(6, -1.4, 3.8), P(-6, -1.4, 3.8), P(-6, 0, 4.25), P(6, 0, 4.25)); B.poly([P(6, 1.4, 3.8), P(6, -1.4, 3.8), P(6, 0, 4.25)]); B.poly([P(-6, -1.4, 3.8), P(-6, 1.4, 3.8), P(-6, 0, 4.25)]); if (!B.lod) for (let q = -5; q <= 5; q += 2) for (const v of [-1.44, 1.44]) B.beam(P(q, v, 2.3), P(q, v, 3.8), .1); }
 }
 /** Wagenreihe auf dem nächsten Gleis bei (x,z), n Stück */
-function wagenreihe(B, x, z, n, art) {
-  let best = null, m = 30; for (const l of B.world.rail.lines ?? []) { const p = l.p; let s = 0; for (let i = 3; i < p.length; i += 3) { const ex = p[i] - p[i - 3], ez = p[i + 2] - p[i - 1], L2 = Math.hypot(ex, ez) || 1, t = Math.max(0, Math.min(1, ((x - p[i - 3]) * ex + (z - p[i - 1]) * ez) / L2 / L2)), d = Math.hypot(x - p[i - 3] - ex * t, z - p[i - 1] - ez * t); if (d < m) { m = d; best = { p, s: s + t * L2 }; } s += L2; } }
+function* wagenreihe(B, x, z, n, art) {
+  let best = null, m = 30; for (const l of B.world.rail.lines ?? []) { const p = l.p; let s = 0; for (let i = 3; i < p.length; i += 3) { const ex = p[i] - p[i - 3], ez = p[i + 2] - p[i - 1], L2 = Math.hypot(ex, ez) || 1, t = Math.max(0, Math.min(1, ((x - p[i - 3]) * ex + (z - p[i - 1]) * ez) / L2 / L2)), d = Math.hypot(x - p[i - 3] - ex * t, z - p[i - 1] - ez * t); if (d < m) { m = d; best = { p, s: s + t * L2 }; } s += L2; } yield; } yield;
   if (!best) return; const { p } = best, at = (q) => { for (let i = 3; i < p.length; i += 3) { const ex = p[i] - p[i - 3], ey = p[i + 1] - p[i - 2], ez = p[i + 2] - p[i - 1], l = Math.hypot(ex, ez) || 1; if (q <= l) return [p[i - 3] + ex * q / l, p[i - 2] + ey * q / l, p[i - 1] + ez * q / l, -Math.atan2(ez, ex)]; q -= l; } return null; };
   for (let i = 0; i < n; i++) { const q = at(best.s + i * 14.1); if (!q) break; const y = Math.max(q[1], B.world.height(q[0], q[2])) + .16; wagen(B, q[0], y, q[2], q[3], art); B.kKasten(q[0], q[2], 13, 2.8, q[3], y - .5, y + 3.9); }
 }
@@ -140,8 +140,8 @@ function lichtmast(B, x, z, h = 14, n = 3) { const y = B.world.height(x, z); B.m
 const ZAUN = [[-3594, -1392], [-3800, -1468], [-3935, -1520], [-4010, -1570], [-4200, -1644], [-4450, -1730], [-4600, -1787], [-4730, -1830], [-4748, -1700], [-4752, -1590], [-4753, -1440], [-4759, -1362], [-4781, -1235], [-4796, -1152], [-4804, -1118], [-4814, -1096], [-4841, -1060], [-4860, -1036], [-4880, -1006], [-4720, -958], [-4560, -915], [-4440, -862], [-4370, -846], [-4250, -836], [-4150, -826], [-4105, -812], [-3985, -800], [-3952, -797], [-3800, -772], [-3696, -752], [-3682, -850], [-3690, -945], [-3708, -1000], [-3712, -1070], [-3714, -1096], [-3688, -1262], [-3604, -1248], [-3594, -1392]];
 export const LOCH = { x: -3696.5, z: -965 }; // hier fehlt ein Zaunfeld
 // Wo eine Fahrstraße (Klasse 0 bis 6) durch den Zaun führt, steht das Schiebetor offen: Verkehr und Schwalbe kommen durch.
-function zaun(B) {
-  if (B.lod) return; const { world } = B, gleis = []; for (const l of world.rail.lines ?? []) for (let i = 3; i < l.p.length; i += 3) gleis.push([l.p[i - 3], l.p[i - 1], l.p[i], l.p[i + 2]]);
+function* zaun(B) {
+  if (B.lod) return; const { world } = B, gleis = []; for (const l of world.rail.lines ?? []) { for (let i = 3; i < l.p.length; i += 3) gleis.push([l.p[i - 3], l.p[i - 1], l.p[i], l.p[i + 2]]); yield; }
   const nah = (x, z) => { for (const [a, b, c, d] of gleis) { if (Math.min(a, c) > x + 5 || Math.max(a, c) < x - 5 || Math.min(b, d) > z + 5 || Math.max(b, d) < z - 5) continue; const ex = c - a, ez = d - b, l = ex * ex + ez * ez || 1, t = Math.max(0, Math.min(1, ((x - a) * ex + (z - b) * ez) / l)); if (Math.hypot(x - a - ex * t, z - b - ez * t) < 2.6) return true; } return false; };
   let lauf = null; const ende = () => { if (!lauf) return; const [a, b, lo, hi] = lauf, dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); if (l > .3) B.k({ type: 'box', x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, w: l, d: .12, rot: -Math.atan2(dz, dx), y0: lo - 1, y1: hi + 2.4, kind: 'zaun' }); lauf = null; };
   const bahn = (p, q) => { for (const t of [0, .25, .5, .75, 1]) { const r = world.roads.nearest(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, 8, (e) => e.c <= 6 && !e.br); if (r && r.dist < r.edge.w / 2 + .35) return true; } return false; };
@@ -158,9 +158,9 @@ function zaun(B) {
       B.strip('zaun', [p[0], y0 - .05, p[1]], [q[0], y1 - .05, q[1]], 2.4, F.blau);
       if (!lauf) lauf = [p, q, Math.min(y0, y1), Math.max(y0, y1), s]; else if (lauf[4] !== s || Math.hypot(q[0] - lauf[0][0], q[1] - lauf[0][1]) > 14) { ende(); lauf = [p, q, Math.min(y0, y1), Math.max(y0, y1), s]; } else { lauf[1] = q; lauf[2] = Math.min(lauf[2], y0, y1); lauf[3] = Math.max(lauf[3], y0, y1); }
       if (i % 9 === 4 && !bahn([m[0] + uz * 1.5, m[1] - ux * 1.5], [m[0] + uz * 1.5, m[1] - ux * 1.5])) { const nx = uz, nz = -ux; B.m('stahl', F.grau).rohr([m[0] + nx * 1.5, y0 - 1, m[1] + nz * 1.5], [m[0] + nx * 1.5, y0 + 6, m[1] + nz * 1.5], .08, 5); B.lampe(m[0] + nx * 1.5, y0 + 6, m[1] + nz * 1.5, WARM, 1.4, 1, 16); }
-    } // ein Tor darf über die Ecke gehen: Pfosten nur dort, wo die Fahrbahn endet
+    if (i % 7 === 6) yield; } yield; // ein Tor darf über die Ecke gehen: Pfosten nur dort, wo die Fahrbahn endet
     if (s + 2 === ZAUN.length) schiebetor(ux, uz);
-  }
+  yield; } yield;
   ende();
 }
 
@@ -176,7 +176,7 @@ function prillturm(B, x, z, r, h, { farbe, rippen, kamine, kr = 1.1, kh = 12, ko
   return y;
 }
 /** Treppenturm: 4 Läufe bis zum Steg, 12 bis 40 m, Bühne, Brücke zum Prillturm, Ringgalerie, Geheimplatz */
-function aufstieg(B) {
+function* aufstieg(B) {
   const [ox, oz] = TURM, P = (u, v, y) => { const q = L(ox, oz, u, v); return [q[0], y, q[1]]; }, hoch = (k) => k <= 4 ? G0 + (STEG - G0) * k / 4 : STEG + (OBEN - STEG) * (k - 4) / 12, N = 16;
   const platte = (u0, v0, u1, v1, y) => { const [x, z] = L(ox, oz, (u0 + u1) / 2, (v0 + v1) / 2); B.rost(x, y, z, u1 - u0, v1 - v0, ROT); B.kKasten(x, z, u1 - u0, v1 - v0, ROT, y - .15, y, { walkable: true, kind: 'steg' }); }, reling = (u0, v0, u1, v1, y) => { B.strip('rail', P(u0, v0, y), P(u1, v1, y), 1.1, F.gelb); B.kRail(P(u0, v0, y), P(u1, v1, y)); };
   for (let k = 0; k < N; k++) {
@@ -185,7 +185,7 @@ function aufstieg(B) {
     for (const w of [v - .65, v + .65]) { B.strip('rail', P(ost ? -3 : 3, w, y0), P(ost ? 3 : -3, w, y1), 1.05, F.gelb); B.kRail(P(ost ? -3 : 3, w, y0), P(ost ? 3 : -3, w, y1)); }
     if (k < N - 1) { if (ost) { platte(3, 4.3, 4.9, 7, y1); reling(4.9, 4.3, 4.9, 7, y1); reling(3, 4.35, 4.9, 4.35, y1); reling(3, 6.95, 4.9, 6.95, y1); } else if (k !== 3) { platte(-4.9, 4.3, -3, 7, y1); reling(-4.9, 4.3, -4.9, 7, y1); reling(-4.9, 4.35, -3, 4.35, y1); reling(-4.9, 6.95, -3, 6.95, y1); } }
     const l = P(ost ? 3.6 : -3.6, 6.9, y1 + 2.2); B.lampe(l[0], l[1], l[2], WARM, 1.1, .9, 11);
-  }
+  } yield;
   platte(-8, 4.3, -3, 7, STEG); reling(-8, 4.35, -3, 4.35, STEG); reling(-8, 6.95, -3, 6.95, STEG); reling(-8, 4.3, -8, 4.95, STEG); reling(-8, 6.4, -8, 7, STEG); // Anschluss Rohrbrücke
   platte(-8, -7, 8, 4.3, OBEN); platte(-8, 4.3, -3, 7, OBEN); platte(3, 4.3, 8, 7, OBEN); // Bühne 40 m
   reling(-8, -7, 8, -7, OBEN); reling(-8, -7, -8, 7, OBEN); reling(-8, 7, -3, 7, OBEN); reling(3, 7, 8, 7, OBEN); reling(8, -7, 8, 5.2, OBEN); reling(8, 6.6, 8, 7, OBEN); reling(-3, 4.3, 3, 4.3, OBEN); reling(3, 4.3, 3, 7, OBEN); reling(-3, 6.95, 3, 6.95, OBEN); reling(-3, 5.65, -3, 7, OBEN);
@@ -207,64 +207,64 @@ function aufstieg(B) {
 
 const MASTEN = [[-3760, -1290], [-3850, -1300], [-3950, -940], [-4060, -960], [-4150, -900], [-4200, -1020], [-4290, -1060], [-4300, -930], [-4400, -1060], [-4430, -1130], [-4360, -1150], [-4110, -1240], [-4240, -1250], [-4030, -1130], [-3870, -1130], [-3800, -960], [-3860, -900], [-4330, -1330], [-4180, -1310], [-3960, -1400], [-4120, -780], [-3780, -1100]];
 const istOst = (x, z) => z < -1170 && x > -4110 || z < -1330;
-function behaelter(B, weg, wo) {
-  for (const b of weg) { const [x, z] = b.mitte, r = b.radius, h = b.r - b.g; if (!wo(x, z) || h > 36 || r > 30 || h < 3) continue; if (r > 14 && h < 60) tank(B, x, z, r + .1, h, { band: r > 20 ? F.orange : null, kuppel: r > 19 ? .22 : .14, y: b.g }); else if (Math.hypot(x + 4133.5, z + 890) < 12) kugeltank(B, x, z, 5.4); else if (h > 25) { const g = b.g; B.m('stahl', '#d4d8d4').lathe(x, z, [[r + .1, g - 1], [r + .1, g + h * .5], [r + .1, g + h - 2.4], [r * .3, g + h], [.01, g + h]], 14); B.licht(x, g + h + .6, z, WARM, 1.1); B.flut(x, g + h + 3, z, .8, 14); } else tank(B, x, z, r + .1, h, { farbe: r < 3.2 ? '#d9dcda' : F.weiss, treppe: r > 5, kuppel: .35, y: b.g }); }
+function* behaelter(B, weg, wo) {
+  for (const b of weg) { const [x, z] = b.mitte, r = b.radius, h = b.r - b.g; if (!wo(x, z) || h > 36 || r > 30 || h < 3) continue; if (r > 14 && h < 60) tank(B, x, z, r + .1, h, { band: r > 20 ? F.orange : null, kuppel: r > 19 ? .22 : .14, y: b.g }); else if (Math.hypot(x + 4133.5, z + 890) < 12) kugeltank(B, x, z, 5.4); else if (h > 25) { const g = b.g; B.m('stahl', '#d4d8d4').lathe(x, z, [[r + .1, g - 1], [r + .1, g + h * .5], [r + .1, g + h - 2.4], [r * .3, g + h], [.01, g + h]], 14); B.licht(x, g + h + .6, z, WARM, 1.1); B.flut(x, g + h + 3, z, .8, 14); } else tank(B, x, z, r + .1, h, { farbe: r < 3.2 ? '#d9dcda' : F.weiss, treppe: r > 5, kuppel: .35, y: b.g }); yield; }
 }
 /** Ostteil: Prillturm Nord, Harnstoffkuppel, Parabelhallen, Förderbrücken, Verladung mit Leuchtschrift */
-function ost(B, weg) {
+function* ost(B, weg) {
   const R = (x, z) => B.world.height(x, z);
   // Prillturm Nord (Beton) mit Apparategerüst
   prillturm(B, -4012.4, -1193.4, 9.2, 58.4, { farbe: '#b4afa3', rippen: 12, kamine: 6, kh: 11 });
-  { const [x, z] = L(-4012.4, -1193.4, -20, 1), g = R(x, z); geruest(B, x, z, 17, 12, g, [6, 12, 18, 24, 30, 36, 42, 48, 54, 60].map((v) => g + v), { nu: 2, nv: 2, seed: 3, licht: 1 }); const [a, b] = L(-4012.4, -1193.4, -31, -13); geruest(B, a, b, 17, 13, R(a, b), [5, 10, 15, 21, 27].map((v) => R(a, b) + v), { nu: 2, nv: 2, seed: 5 }); kolonne(B, ...L(x, z, 3, -9), 46, 1.5, { n: 5 }); kolonne(B, ...L(x, z, -4, -10), 38, 1.2, { n: 4, farbe: '#cfd3d0' }); }
-  { const [x, z] = [-3978, -1231], g = R(x, z); geruest(B, ...L(x, z, -9, 0), 10, 22, g, [6, 12, 18, 24].map((v) => g + v), { nu: 1, nv: 2, seed: 27 }); kamin(B, -3956.2, -1228.7, 39.5, 2.7, 2.5, { farbe: '#c9cfce', ringe: [30], rauch: { n: 5, h: 26, s0: 2, s1: 11, v: .06, a: .4 } }); }
+  yield; { const [x, z] = L(-4012.4, -1193.4, -20, 1), g = R(x, z); geruest(B, x, z, 17, 12, g, [6, 12, 18, 24, 30, 36, 42, 48, 54, 60].map((v) => g + v), { nu: 2, nv: 2, seed: 3, licht: 1 }); yield; const [a, b] = L(-4012.4, -1193.4, -31, -13); geruest(B, a, b, 17, 13, R(a, b), [5, 10, 15, 21, 27].map((v) => R(a, b) + v), { nu: 2, nv: 2, seed: 5 }); kolonne(B, ...L(x, z, 3, -9), 46, 1.5, { n: 5 }); kolonne(B, ...L(x, z, -4, -10), 38, 1.2, { n: 4, farbe: '#cfd3d0' }); } yield;
+  { const [x, z] = [-3978, -1231], g = R(x, z); geruest(B, ...L(x, z, -9, 0), 10, 22, g, [6, 12, 18, 24].map((v) => g + v), { nu: 1, nv: 2, seed: 27 }); kamin(B, -3956.2, -1228.7, 39.5, 2.7, 2.5, { farbe: '#c9cfce', ringe: [30], rauch: { n: 5, h: 26, s0: 2, s1: 11, v: .06, a: .4 } }); } yield;
   // Harnstoffkuppel, Parabelhallen, Förderbrücken
   { const [x, z] = [-3886.6, -1470.3], g = R(x, z), r = 32.6; B.m('beton', '#c4bfb2').lathe(x, z, [[r + 2.6, g - 2], [r + 2.6, g + .6], [r - 1, g + .6]], 40); B.m('beton', '#4c4f50').lathe(x, z, [[r - 1.2, g], [r - 1.2, g + 10]], 40); for (let i = 0; i < 28; i++) { const a = TAU * i / 28; if (B.lod && i % 2) continue; B.m('beton', '#d2cec2').beam([x + Math.cos(a) * (r + 2), g - 1, z - Math.sin(a) * (r + 2)], [x + Math.cos(a) * r * .985, g + 10.4, z - Math.sin(a) * r * .985], 1.1, .9); } B.m('beton', '#d9d5ca').lathe(x, z, [[r - .8, g + 10], [r + .7, g + 10], [r + .7, g + 11.6], [r, g + 11.8]], 40); const D = []; for (let i = 0; i <= 8; i++) { const a = i / 8 * 1.03, Rk = r / Math.sin(1.03); D.unshift([Math.max(.01, Rk * Math.sin(a)), g + 11.8 + Rk * (Math.cos(a) - Math.cos(1.03))]); } B.m('blech', '#9fa6a9').lathe(x, z, D, 40, { weich: true }); const t = D[D.length - 1][1]; if (!B.lod) { B.m('stahl', '#7d868a'); for (let i = 0; i < 20; i++) { const a = TAU * i / 20; for (let k = 0; k < 7; k++) { const [r0, y0] = D[k], [r1, y1] = D[k + 1]; B.beam([x + Math.cos(a) * r0, y0 + .05, z - Math.sin(a) * r0], [x + Math.cos(a) * r1, y1 + .05, z - Math.sin(a) * r1], .22, .12); } } } B.m('stahl', '#6d777b').lathe(x, z, [[3, t - 1], [3, t + 2.4], [2, t + 3.4], [.01, t + 3.6]], 14); B.licht(x, t + 4.2, z, ROT_L, 2.2, 2.4); for (let i = 0; i < 14; i++) { const a = TAU * i / 14; B.lampe(x + Math.cos(a) * (r + 5), g + 3, z - Math.sin(a) * (r + 5), WARM, 1.3, 1.6, 30); B.licht(x + Math.cos(a) * (r + .8), g + 12.4, z - Math.sin(a) * (r + .8), WARM, 1); } }
-  parabelhalle(B, [-3616.2, -1363.2], [-3899.5, -1413.7], 36, 25.5); parabelhalle(B, [-3624.5, -1314.9], [-3907.7, -1365.4], 36, 26.5);
+  yield; yield* parabelhalle(B, [-3616.2, -1363.2], [-3899.5, -1413.7], 36, 25.5); yield; yield* parabelhalle(B, [-3624.5, -1314.9], [-3907.7, -1365.4], 36, 26.5); yield;
   { const t = (x, z, w, d, h, f = F.weiss) => { const g = R(x, z); B.m('stahl', f).box(x, g - 2, z, w, h + 2, d, ROT); B.m('stahl', '#9aa3a5').box(x, g + h, z, w + .5, .35, d + .5, ROT); for (const s of [-1, 1]) { const [a, b] = L(x, z, w / 2 + .3, s * d / 3); B.lampe(a, g + h - 1.5, b, WARM, 1.2, 1, 16); } B.kKasten(x, z, w, d, ROT, g - 2, g + h); return g + h; };
-    t(-3902, -1415.5, 9, 9, 28); t(-3914.5, -1366.5, 11, 9, 28.4); t(-3949.5, -1180, 13, 13, 19.5); t(-3931, -1169, 9, 11, 21); t(-3973, -1041, 8, 12, 17); foerderer(B, [-3896, R(-3896, -1440) + 21, -1440], [-3901, R(-3901, -1420) + 23, -1420]); foerderer(B, [-3904, R(-3904, -1410) + 22.5, -1410], [-3913, R(-3913, -1372) + 23, -1372], { w: 6 }); foerderer(B, [-3916, R(-3916, -1360) + 22.5, -1360], [-3931, R(-3931, -1312) + 25, -1312], { w: 6.5, h: 4 }); foerderer(B, [-3932, R(-3932, -1296) + 24, -1296], [-3947.5, R(-3947, -1187) + 15.5, -1187], { w: 7, h: 3.8 }); foerderer(B, [-3952, R(-3952, -1173) + 14.5, -1173], [-3972, R(-3972, -1047) + 12.5, -1047], { w: 6, h: 3.6 }); foerderer(B, [-4001, R(-4001, -1190) + 8, -1190], [-3956, R(-3956, -1181) + 12, -1181], { w: 5 }); foerderer(B, [-3904, R(-3904, -1288) + 18, -1288], [-3914, R(-3914, -1224) + 13, -1224], { w: 5 }); foerderer(B, [-3911.5, R(-3911, -1180) + 11, -1180], [-3906.5, R(-3906, -1114) + 13, -1114], { w: 4 }); foerderer(B, [-3984, R(-3984, -1366) + 20, -1366], [-3990, R(-3990, -1330) + 27, -1330], { w: 7, h: 4 }); }
+    t(-3902, -1415.5, 9, 9, 28); t(-3914.5, -1366.5, 11, 9, 28.4); t(-3949.5, -1180, 13, 13, 19.5); t(-3931, -1169, 9, 11, 21); t(-3973, -1041, 8, 12, 17); foerderer(B, [-3896, R(-3896, -1440) + 21, -1440], [-3901, R(-3901, -1420) + 23, -1420]); foerderer(B, [-3904, R(-3904, -1410) + 22.5, -1410], [-3913, R(-3913, -1372) + 23, -1372], { w: 6 }); foerderer(B, [-3916, R(-3916, -1360) + 22.5, -1360], [-3931, R(-3931, -1312) + 25, -1312], { w: 6.5, h: 4 }); foerderer(B, [-3932, R(-3932, -1296) + 24, -1296], [-3947.5, R(-3947, -1187) + 15.5, -1187], { w: 7, h: 3.8 }); foerderer(B, [-3952, R(-3952, -1173) + 14.5, -1173], [-3972, R(-3972, -1047) + 12.5, -1047], { w: 6, h: 3.6 }); foerderer(B, [-4001, R(-4001, -1190) + 8, -1190], [-3956, R(-3956, -1181) + 12, -1181], { w: 5 }); foerderer(B, [-3904, R(-3904, -1288) + 18, -1288], [-3914, R(-3914, -1224) + 13, -1224], { w: 5 }); foerderer(B, [-3911.5, R(-3911, -1180) + 11, -1180], [-3906.5, R(-3906, -1114) + 13, -1114], { w: 4 }); foerderer(B, [-3984, R(-3984, -1366) + 20, -1366], [-3990, R(-3990, -1330) + 27, -1330], { w: 7, h: 4 }); } yield;
   // Hauptgebäude der Verladung: hoher Turm mit Leuchtschrift (nach Süden zur Elbe)
   { const g = R(-3998, -1316), [x, z] = [-3998.2, -1316.3]; B.m('stahl', '#e4e6e2').box(x, g - 2, z, 22.8, 42, 15.2, ROT); B.m('stahl', '#54707f').box(x, g + 36.5, z, 23.1, 1.4, 15.5, ROT); B.m('stahl', '#9aa3a5').box(x, g + 40, z, 23.2, .5, 15.6, ROT); for (const u of [-7, 0, 7]) { const [a, b] = L(x, z, u, -2); B.m('stahl', '#7f8a90').lathe(a, b, [[.9, g + 40], [.9, g + 45], [.7, g + 45]], 10); } const [sx, sz] = L(x, z, 0, 7.72); B.schilder.push([sx, g + 32.4, sz, 21, 4.4, ROT + Math.PI, (c, w, h) => { c.fillStyle = '#e4e6e2'; c.fillRect(0, 0, w, h); schrift(c, 'Stickstoffwerk', w / 2, h * .54, h * .66, '#1c5f94', { max: w * .95 }); }, { px: 1024, leucht: 1.5 }]); for (const u of [-9, -3, 3, 9]) { const [a, b] = L(x, z, u, 9.6); B.lampe(a, g + 29.3, b, WEISS, 1.2, 2, 14, '#fff'); } for (const s of [-11.4, 11.4]) for (const v of [-7.6, 7.6]) { const [a, b] = L(x, z, s, v); B.licht(a, g + 41, b, ROT_L, 2, 2.4); } }
   // Verladung: Dach über den Gleisen, Bühne, Rüssel
   { const [x, z] = [-4084, -1337], g = R(x, z), W2 = 46, D2 = 25; for (let i = 0; i <= 4; i++) for (const v of [-D2 / 2, D2 / 2]) { const [a, b] = L(x, z, -W2 / 2 + i * W2 / 4, v); B.m('stahl', F.stahl).beam([a, g - 1.5, b], [a, g + 9.4, b], .4); if (i < 4) { const [c, d] = L(x, z, -W2 / 2 + (i + 1) * W2 / 4, v); B.beam([a, g + 9, b], [c, g + 9, d], .3, .5); } } for (let i = 0; i <= 4; i++) { const [a, b] = L(x, z, -W2 / 2 + i * W2 / 4, -D2 / 2), [c, d] = L(x, z, -W2 / 2 + i * W2 / 4, D2 / 2); B.beam([a, g + 9.2, b], [c, g + 9.2, d], .35, .7); } const e = (u, v, h) => { const q = L(x, z, u, v); return [q[0], g + h, q[1]]; }; B.m('stahl', '#c6cbc8'); for (const s of [-1, 1]) { const q = [e(-W2 / 2 - 1.5, s * (D2 / 2 + 1.5), 9.6), e(W2 / 2 + 1.5, s * (D2 / 2 + 1.5), 9.6), e(W2 / 2 + 1.5, 0, 11.6), e(-W2 / 2 - 1.5, 0, 11.6)]; s > 0 ? B.quad(...q) : B.quad(q[1], q[0], q[3], q[2]); s > 0 ? B.quad(q[1], q[0], q[3], q[2]) : B.quad(...q); } B.m('stahl', '#8b9297').box(...((p) => [p[0], p[1], p[2]])(e(0, 0, 5.6)), W2, .2, 1.6, ROT, { boden: true }); for (const v of [-.8, .8]) B.strip('rail', e(-W2 / 2, v, 5.8), e(W2 / 2, v, 5.8), 1.1, F.gelb); for (let i = 0; i < 6; i++) for (const s of [-1, 1]) { const u = -W2 / 2 + 4 + i * 7.6; B.m('stahl', '#6b767b').rohr(e(u, s * 1.2, 8.9), e(u, s * 4.6, 5.2), .34, 8); B.kegel(e(u, s * 4.6, 5.2), e(u, s * 4.6, 4.5), .34, .6, 8); B.lampe(...e(u, s * 6, 8.6), WEISS, 1.4, 1.6, 14, '#fff'); } for (const [u, w] of [[-W2 / 2, 1], [W2 / 2, -1]]) for (let i = 0; i < 2; i++) B.leiter(...L(x, z, u, .9 * w), g, g + 5.8, CA * -w, SA * -w); }
-  wagenreihe(B, -4170, -1352, 8, 'blau'); wagenreihe(B, -4205, -1345, 6, 'braun');
+  yield; yield* wagenreihe(B, -4170, -1352, 8, 'blau'); yield; yield* wagenreihe(B, -4205, -1345, 6, 'braun'); yield;
   // Kühlzellen
   kuehlzelle(B, -4206.7, -1437, 31, 14, 12, 2, 4.6); kuehlzelle(B, -4178, -1431.5, 17, 14, 12, 1, 4.6); kuehlzelle(B, -4146.5, -1426.5, 36, 14, 12, 2, 4.6); kuehlzelle(B, -4105, -1418.5, 36, 14, 12, 2, 4.6);
   rohrbruecke(B, [[-4268, -1385], [-4052, -1348], [-4008, -1340]], { seed: 15, rohre: 9 }); rohrbruecke(B, [[-4062, -1160], [-4047, -1199]], { seed: 12, rohre: 6, b: 4, steg: false });
-  behaelter(B, weg, (x, z) => x >= -4480 && z >= -1330 && istOst(x, z));
+  yield* behaelter(B, weg, (x, z) => x >= -4480 && z >= -1330 && istOst(x, z)); yield;
   for (const [x, z] of MASTEN) if (istOst(x, z)) lichtmast(B, x, z, 13.5);
 }
 
-function sued(B, weg) {
+function* sued(B, weg) {
   const { world } = B, R = (x, z) => world.height(x, z);
   // Schornsteine
   kamin(B, -4397.8, -898.3, 121, 4.7, 4.1, { baender: 7, bh: 6, ringe: [44, 79, 114], rauch: { n: 14, h: 130, s0: 4, s1: 48, v: .026, a: .6 } });
-  kamin(B, -4256, -1113.2, 70, 3.45, 3.1, { baender: 5, bh: 6, ringe: [34, 64], rauch: { n: 8, h: 55, s0: 3, s1: 22, v: .045, a: .55 } });
+  kamin(B, -4256, -1113.2, 70, 3.45, 3.1, { baender: 5, bh: 6, ringe: [34, 64], rauch: { n: 8, h: 55, s0: 3, s1: 22, v: .045, a: .55 } }); yield;
   kuehlturm(B, -4469.6, -1008.6);
   // Prillturm Süd (dunkle Blechhaut), Treppenturm, Schrägkanal zur Entstaubung
-  const y = prillturm(B, ...PRILL, PR, 58.6, { farbe: '#55636c', rippen: 18, kamine: 7, kh: 11.5, kr: 1.25, kopf: '#46525a' });
-  { const [x, z] = TURM; geruest(B, x, z, 16, 14, G0, [4.7, STEG - G0, 14.6, 19.7, 24.8, 29.9, 35, 40, 45, 50, 55, 61, 66].map((v) => G0 + v), { nu: 2, nv: 2, seed: 9, einbau: 0, buehnen: () => false, dicke: .46 }); aufstieg(B);
+  const y = prillturm(B, ...PRILL, PR, 58.6, { farbe: '#55636c', rippen: 18, kamine: 7, kh: 11.5, kr: 1.25, kopf: '#46525a' }); yield;
+  { const [x, z] = TURM; geruest(B, x, z, 16, 14, G0, [4.7, STEG - G0, 14.6, 19.7, 24.8, 29.9, 35, 40, 45, 50, 55, 61, 66].map((v) => G0 + v), { nu: 2, nv: 2, seed: 9, einbau: 0, buehnen: () => false, dicke: .46 }); yield; yield* aufstieg(B); yield;
     const [ux, uz] = L(x, z, 10.7, .2), g = R(ux, uz); B.m('stahl', '#7b878d').box(ux, g - 2, uz, 7.5, 65.2, 9, ROT); if (!B.lod) { B.m('glas'); for (let k = 0; k < 12; k++) { const [a, b] = L(ux, uz, 0, 4.56); B.box(a, g + 3 + k * 5, b, 1.4, 1.8, .1, ROT); const [c, d] = L(ux, uz, 0, -4.56); B.box(c, g + 3 + k * 5, d, 1.4, 1.8, .1, ROT); } }
     for (const [u, v, h, r] of [[-5, -4.5, 58, 1.5], [0, -4, 64, 1.3], [5, -4.6, 50, 1.7]]) { const [a, b] = L(x, z, u, v); B.m('blech', F.silber).lathe(a, b, [[r, G0 + 1], [r, G0 + h - 22 > OBEN - G0 ? G0 + h : Math.min(G0 + h, OBEN - .6)], [r * .3, Math.min(G0 + h + 1, OBEN - .3)]], 14); }
     for (const [u, v, r] of [[-5.5, -1.5, 1.3], [4.5, 1, 1.1]]) { const [a, b] = L(x, z, u, v); B.m('blech', '#d5d9d6').lathe(a, b, [[r, OBEN], [r, OBEN + 8], [r * .4, OBEN + 9]], 12); B.k({ type: 'circle', x: a, z: b, r: r + .1, y0: OBEN - .1, y1: OBEN + 9, kind: 'landmark' }); }
-    const [a, b] = L(x, z, -13, -2), ga = R(a, b); geruest(B, a, b, 8, 12, ga, [6, 14, 21, 28, 35].map((v) => ga + v), { nu: 1, nv: 2, seed: 12 }); const [c, d] = L(x, z, -4, -21), gc = R(c, d); geruest(B, c, d, 24, 17, gc, [5, 9.5, 14, 19, 24].map((v) => gc + v), { nu: 3, nv: 2, seed: 14 }); kolonne(B, ...L(x, z, 14, -17), 30, 1.9, { n: 3 });
-    B.m('stahl', '#8f999d').rohr([PRILL[0], y + 63, PRILL[1] + 9], [-3989.5, y + 33, -1014], 1.35, 10, true); const [e, f] = [-3985.6, -1012.6], ge = R(e, f); B.m('stahl', '#c9cfce').box(e, ge - 2, f, 12.4, 36.9, 12.6, ROT); for (const [i, u] of [-3.5, 0, 3.5].entries()) { const [q, w] = L(e, f, u, 3); B.m('stahl', '#8a9499').lathe(q, w, [[1, ge + 34.9], [1, ge + 44 + i * 4], [.8, ge + 44 + i * 4]], 10); B.dampf(q, ge + 44 + i * 4, w, { n: 4, h: 30, s0: 2, s1: 12, v: .055, a: .45 }); } }
+    const [a, b] = L(x, z, -13, -2), ga = R(a, b); geruest(B, a, b, 8, 12, ga, [6, 14, 21, 28, 35].map((v) => ga + v), { nu: 1, nv: 2, seed: 12 }); const [c, d] = L(x, z, -4, -21), gc = R(c, d); geruest(B, c, d, 24, 17, gc, [5, 9.5, 14, 19, 24].map((v) => gc + v), { nu: 3, nv: 2, seed: 14 }); yield; kolonne(B, ...L(x, z, 14, -17), 30, 1.9, { n: 3 });
+    B.m('stahl', '#8f999d').rohr([PRILL[0], y + 63, PRILL[1] + 9], [-3989.5, y + 33, -1014], 1.35, 10, true); const [e, f] = [-3985.6, -1012.6], ge = R(e, f); B.m('stahl', '#c9cfce').box(e, ge - 2, f, 12.4, 36.9, 12.6, ROT); for (const [i, u] of [-3.5, 0, 3.5].entries()) { const [q, w] = L(e, f, u, 3); B.m('stahl', '#8a9499').lathe(q, w, [[1, ge + 34.9], [1, ge + 44 + i * 4], [.8, ge + 44 + i * 4]], 10); B.dampf(q, ge + 44 + i * 4, w, { n: 4, h: 30, s0: 2, s1: 12, v: .055, a: .45 }); } } yield;
   // Apparateblöcke
-  { const [x, z] = [-4212, -1146], g = R(x, z); geruest(B, x, z, 13, 26, g, [6, 12, 18, 24, 30, 36].map((v) => g + v), { nu: 2, nv: 3, seed: 21 }); kolonne(B, -4208.5, -1149, 47, 1.7, { n: 6, spitze: 3 }); kolonne(B, -4217, -1129, 40, 1.4, { n: 5 }); kolonne(B, -4204, -1131, 39, 1.3, { n: 5 }); }
-  { const [x, z] = [-4220, -948], g = R(x, z); geruest(B, x, z, 20, 26, g, [5, 10, 15, 20, 25, 29].map((v) => g + v), { nu: 2, nv: 3, seed: 23 }); kolonne(B, -4226, -962, 31, 1.6, { n: 4 }); kolonne(B, -4262.5, -961, 31, 1.2, { n: 4 }); kolonne(B, -4258, -955, 22, 1.5, { n: 3 }); }
+  { const [x, z] = [-4212, -1146], g = R(x, z); geruest(B, x, z, 13, 26, g, [6, 12, 18, 24, 30, 36].map((v) => g + v), { nu: 2, nv: 3, seed: 21 }); kolonne(B, -4208.5, -1149, 47, 1.7, { n: 6, spitze: 3 }); kolonne(B, -4217, -1129, 40, 1.4, { n: 5 }); kolonne(B, -4204, -1131, 39, 1.3, { n: 5 }); } yield;
+  { const [x, z] = [-4220, -948], g = R(x, z); geruest(B, x, z, 20, 26, g, [5, 10, 15, 20, 25, 29].map((v) => g + v), { nu: 2, nv: 3, seed: 23 }); kolonne(B, -4226, -962, 31, 1.6, { n: 4 }); kolonne(B, -4262.5, -961, 31, 1.2, { n: 4 }); kolonne(B, -4258, -955, 22, 1.5, { n: 3 }); } yield;
   { const [x, z] = [-4072.5, -1034], g = R(x, z); geruest(B, x, z, 19, 15, g, [5, 10, 15, 20, 25, 30].map((v) => g + v), { nu: 2, nv: 2, seed: 25 }); kolonne(B, -4078, -1038, 35, 1.4, { n: 4 }); }
   // Kraftwerk: Aufsätze und Kohleband
-  { const g = R(-4410, -956); for (let i = 0; i < 4; i++) { const [x, z] = L(-4410, -957, -30 + i * 20, 0); B.m('stahl', '#aab2b3').box(x, g + 28.4, z, 9, 3.4, 9, ROT); B.m('stahl', '#6b767b').lathe(...L(x, z, 0, -2), [[1, g + 31.8], [1, g + 38], [.8, g + 38]], 10); B.licht(...((q) => [q[0], g + 32.6, q[1]])(L(x, z, 4.6, 4.6)), WARM, 1.2); } foerderer(B, [-4500, R(-4500, -960) + 2, -960], [-4448, g + 26, -957], { w: 3.4, farbe: '#b9bdb8' }); foerderer(B, [-4402, g + 11, -936], [-4398, g + 9, -905], { w: 4, h: 4, farbe: '#9aa3a5' }); for (let i = 0; i < 9; i++) { const [x, z] = L(-4410, -957, -38 + i * 9.5, 15.5); B.lampe(x, g + 12 + (i % 3) * 6, z, WARM, 1.2, 1.6, 22); } }
-  wagenreihe(B, -4350, -1268, 5, 'kessel'); wagenreihe(B, -4330, -868, 7, 'kessel');
+  { const g = R(-4410, -956); for (let i = 0; i < 4; i++) { const [x, z] = L(-4410, -957, -30 + i * 20, 0); B.m('stahl', '#aab2b3').box(x, g + 28.4, z, 9, 3.4, 9, ROT); B.m('stahl', '#6b767b').lathe(...L(x, z, 0, -2), [[1, g + 31.8], [1, g + 38], [.8, g + 38]], 10); B.licht(...((q) => [q[0], g + 32.6, q[1]])(L(x, z, 4.6, 4.6)), WARM, 1.2); } foerderer(B, [-4500, R(-4500, -960) + 2, -960], [-4448, g + 26, -957], { w: 3.4, farbe: '#b9bdb8' }); foerderer(B, [-4402, g + 11, -936], [-4398, g + 9, -905], { w: 4, h: 4, farbe: '#9aa3a5' }); for (let i = 0; i < 9; i++) { const [x, z] = L(-4410, -957, -38 + i * 9.5, 15.5); B.lampe(x, g + 12 + (i % 3) * 6, z, WARM, 1.2, 1.6, 22); } } yield;
+  yield* wagenreihe(B, -4350, -1268, 5, 'kessel'); yield; yield* wagenreihe(B, -4330, -868, 7, 'kessel'); yield;
   // Kühlzellen
   kuehlzelle(B, -4154, -1041.5, 30, 14, 12, 2, 5);
   // Tanks nach Kataster
-  behaelter(B, weg, (x, z) => x >= -4480 && z >= -1330 && !istOst(x, z));
+  yield* behaelter(B, weg, (x, z) => x >= -4480 && z >= -1330 && !istOst(x, z)); yield;
   { const [x, z] = [-4191.7, -903.4], g = R(x, z); B.rost(x, g + 32.2, z, 22, 14, ROT); B.umrandung(x, g + 32.2, z, 22, 14, ROT); foerderer(B, [-4210, g + 20, -925], [-4196, g + 33, -908], { w: 2.6, h: 2.4 }); }
   // Rohrbrücken
   const L1 = [[-4392, -745], [-4380, -780], [-4330, -1035], [-4301, -1203], [-4268, -1385]], L2 = [[-4164, -745], [-4147, -872], [-4143, -905], [-4118, -993], [-4112, -1053], [-4092, -1165], [-4066, -1283], [-4052, -1348]], M3 = [[-4345, -1211], [-4301, -1203], [-4092, -1165], [-4041, -1155.5], [-3985, -1145], [-3920, -1133]], M4 = [[-4535, -1068], [-4330, -1035], [-4118, -993], [-3905, -955]], S1 = [[-4380, -780], [-4164, -745], [-4005, -713]], e = L(...TURM, -7.6, 5.68), BQ = [[-4112, -1053], [-4063, -1046], e], BN = [[-4063, -1046], [-4041, -1155.5]];
-  [L1, L2, M3, M4, S1].forEach((l, i) => rohrbruecke(B, l, { seed: i + 1, rohre: 9 })); rohrbruecke(B, BQ, { seed: 8, rohre: 6, b: 4.2, abstand: 12 }); rohrbruecke(B, BN, { seed: 9, rohre: 6, b: 4 }); rohrbruecke(B, [[-4262, -862], [-4250, -960], [-4243, -1018]], { seed: 10, y: 21, rohre: 8, steg: false }); rohrbruecke(B, [[-4412, -943], [-4422, -870], [-4368, -856]], { seed: 11, y: 21, rohre: 6, steg: false }); rohrbruecke(B, [[-4405, -1262], [-4283, -1240]], { seed: 13, y: 19.5, rohre: 5, b: 4, steg: false }); rohrbruecke(B, [[-3966, -1042], [-3948, -1136]], { seed: 14, y: 18, rohre: 5, b: 3.6, steg: false });
+  for (const [i, l] of [L1, L2, M3, M4, S1].entries()) { rohrbruecke(B, l, { seed: i + 1, rohre: 9 }); yield; } yield; rohrbruecke(B, BQ, { seed: 8, rohre: 6, b: 4.2, abstand: 12 }); rohrbruecke(B, BN, { seed: 9, rohre: 6, b: 4 }); rohrbruecke(B, [[-4262, -862], [-4250, -960], [-4243, -1018]], { seed: 10, y: 21, rohre: 8, steg: false }); rohrbruecke(B, [[-4412, -943], [-4422, -870], [-4368, -856]], { seed: 11, y: 21, rohre: 6, steg: false }); rohrbruecke(B, [[-4405, -1262], [-4283, -1240]], { seed: 13, y: 19.5, rohre: 5, b: 4, steg: false }); yield; rohrbruecke(B, [[-3966, -1042], [-3948, -1136]], { seed: 14, y: 18, rohre: 5, b: 3.6, steg: false });
   // Einstieg: Treppenturm am Ostende der Rohrbrücke
-  const fuss = [-3903.4, -954.7]; stege(B, [L1, L2, M3, M4, S1, BQ, BN, [[-4268, -1385], [-4052, -1348], [-4008, -1340]]], []);
+  const fuss = [-3903.4, -954.7]; yield* stege(B, [L1, L2, M3, M4, S1, BQ, BN, [[-4268, -1385], [-4052, -1348], [-4008, -1340]]], []); yield;
   stegEnde(B, L1[0][0], L1[0][1], .1, -1); stegEnde(B, S1[2][0], S1[2][1], 1, .2); stegEnde(B, M4[0][0], M4[0][1], 1, .15); stegEnde(B, M3[0][0], M3[0][1], 1, .15); stegEnde(B, M3[5][0], M3[5][1], 1, .15); stegEnde(B, -4008, -1340, 1, .15);
   { const g = R(-3896, -953), n = 4, P = (u, v, y) => { const q = L(fuss[0], fuss[1], u, v); return [q[0], y, q[1]]; }, H = (k) => g + (STEG - g) * k / n, S = (a, b, y) => { B.strip('rail', P(...a, y), P(...b, y), 1.1, F.gelb); B.kRail(P(...a, y), P(...b, y)); }, D = (u0, v0, u1, v1, y) => { const [x, z] = L(fuss[0], fuss[1], (u0 + u1) / 2, (v0 + v1) / 2); B.rost(x, y, z, u1 - u0, v1 - v0, ROT); B.kKasten(x, z, u1 - u0, v1 - v0, ROT, y - .15, y, { walkable: true, kind: 'steg' }); };
     // Läufe: 0 und 2 nach Osten (v = 1,35), 1 und 3 nach Westen (v = 0)
@@ -274,33 +274,33 @@ function sued(B, weg) {
   // Lichtmasten, Werktor
   for (const [x, z] of MASTEN) if (!istOst(x, z)) lichtmast(B, x, z, 13 + (x + z) % 4 * .5);
   for (const [x, z] of [[-4500, -905], [-4350, -815], [-4240, -800], [-4080, -790], [-4000, -775], [-3860, -760], [-4430, -835]]) lichtmast(B, x, z, 18);
-  { const x = -3708, z = -1069.3, g = R(x, z), P = (u, v, y) => { const q = L(x, z, u, v); return [q[0], g + y, q[1]]; }; B.m('stahl', '#e4e6e2'); B.box(...((p) => [p[0], p[1], p[2]])(P(3, 0, 5)), 9, .7, 20, ROT, { boden: true }); B.m('stahl', '#3b79b5').box(...P(3, 0, 5.7), 9.2, .35, 20.2, ROT); for (const v of [-9, 9]) for (const u of [-.5, 6.5]) { B.m('stahl', F.hell).beam([P(u, v, 0)[0], g - 1.5, P(u, v, 0)[2]], P(u, v, 5), .35); } const [hx, , hz] = P(3, -6.6, 0); B.m('putz', '#e9e4d6').box(hx, g - 2, hz, 5, 4.9, 3.4, ROT); B.m('glas').box(hx, g + 1, hz, 5.1, 1.3, 3.5, ROT); B.m('stahl', '#8b9297').box(hx, g + 2.9, hz, 5.6, .2, 4, ROT); B.kKasten(hx, hz, 5.1, 3.5, ROT, g - 2, g + 3); B.lampe(...P(3, 0, 4.7), WEISS, 1.8, 2.4, 16); B.lampe(...P(3, 6, 4.7), WEISS, 1.8, 1.6, 14); const [a, , b] = P(7.65, 2, 0); B.schilder.push([a, g + 4.35 + 1, b, 9, 1.05, ROT + Math.PI / 2 + Math.PI, (c, w, h) => { c.fillStyle = '#e4e6e2'; c.fillRect(0, 0, w, h); schrift(c, 'Stickstoffwerk', w / 2, h * .54, h * .8, '#1c5f94', { max: w * .9 }); }, { px: 1024, leucht: 1.3 }]); B.m('stahl', '#dfe2de'); for (let i = 0; i < 9; i++) { B.m('stahl', i % 2 ? '#e8e6df' : F.rot).beam(P(1.2, -4.4 + i * 1.05, 1), P(1.2, -3.35 + i * 1.05, 1), .12, .16, true); } B.m('stahl', F.gelb).box(...P(1.2, -4.7, 0), .5, 1.2, .5, ROT); }
+  { const x = -3708, z = -1069.3, g = R(x, z), P = (u, v, y) => { const q = L(x, z, u, v); return [q[0], g + y, q[1]]; }; B.m('stahl', '#e4e6e2'); B.box(...((p) => [p[0], p[1], p[2]])(P(3, 0, 5)), 9, .7, 20, ROT, { boden: true }); B.m('stahl', '#3b79b5').box(...P(3, 0, 5.7), 9.2, .35, 20.2, ROT); for (const v of [-9, 9]) for (const u of [-.5, 6.5]) { B.m('stahl', F.hell).beam([P(u, v, 0)[0], g - 1.5, P(u, v, 0)[2]], P(u, v, 5), .35); } const [hx, , hz] = P(3, -6.6, 0); B.m('putz', '#e9e4d6').box(hx, g - 2, hz, 5, 4.9, 3.4, ROT); B.m('glas').box(hx, g + 1, hz, 5.1, 1.3, 3.5, ROT); B.m('stahl', '#8b9297').box(hx, g + 2.9, hz, 5.6, .2, 4, ROT); B.kKasten(hx, hz, 5.1, 3.5, ROT, g - 2, g + 3); B.lampe(...P(3, 0, 4.7), WEISS, 1.8, 2.4, 16); B.lampe(...P(3, 6, 4.7), WEISS, 1.8, 1.6, 14); const [a, , b] = P(7.65, 2, 0); B.schilder.push([a, g + 4.35 + 1, b, 9, 1.05, ROT + Math.PI / 2 + Math.PI, (c, w, h) => { c.fillStyle = '#e4e6e2'; c.fillRect(0, 0, w, h); schrift(c, 'Stickstoffwerk', w / 2, h * .54, h * .8, '#1c5f94', { max: w * .9 }); }, { px: 1024, leucht: 1.3 }]); B.m('stahl', '#dfe2de'); for (let i = 0; i < 9; i++) { B.m('stahl', i % 2 ? '#e8e6df' : F.rot).beam(P(1.2, -4.4 + i * 1.05, 1), P(1.2, -3.35 + i * 1.05, 1), .12, .16, true); } B.m('stahl', F.gelb).box(...P(1.2, -4.7, 0), .5, 1.2, .5, ROT); } yield;
   // Schild am Loch
   { const [x, z] = [LOCH.x + 1.9, LOCH.z + 3.2], g = R(x, z); B.m('stahl', F.grau).rohr([x, g - .6, z], [x, g + 2, z], .04, 5); B.schilder.push([x + .06, g + 1.62, z, .95, .72, Math.PI / 2 + Math.PI, (c, w, h) => { c.fillStyle = '#f3f1ea'; c.fillRect(0, 0, w, h); c.strokeStyle = '#b8392c'; c.lineWidth = 18; c.strokeRect(0, 0, w, h); schrift(c, 'Werksgelände', w / 2, h * .22, h * .13, '#222'); schrift(c, 'Betreten verboten', w / 2, h * .42, h * .14, '#b8392c'); schrift(c, 'Aussicht oben trotzdem 1A', w / 2, h * .72, h * .1, '#2b55a8', { art: '"Bradley Hand", "Comic Sans MS", cursive' }); }, { leucht: .15 }]); B.flut(x + 1, g + 2.5, z, 1, 6); }
-  zaun(B);
+  yield* zaun(B);
 }
 
 // --- Nordteil: zwei baugleiche Ammoniakanlagen, Kugeln, Großtanks ------------------------------------------------------------------------
 /** Fackelmast: rot-weißes Dreibein-Fachwerk mit Flamme */
 function fackel(B, x, z, h) { const y = B.world.height(x, z), n = B.lod ? 4 : 11, w = (t) => 3.1 * (1 - t) ** 1.1 + .55, P = (t, i) => [x + Math.cos(i * TAU / 3) * w(t), y + h * t, z - Math.sin(i * TAU / 3) * w(t)]; for (let k = 0; k < n; k++) for (let i = 0; i < 3; i++) { const a = k / n, b = (k + 1) / n; B.m('stahl', k % 2 ? '#e8e6df' : '#c0382b').beam(P(a, i), P(b, i), .24); B.beam(P(a, i), P(b, i + 1), .13); if (!B.lod) B.beam(P(b, i), P(b, i + 1), .11); } B.m('stahl', '#8b9297').rohr([x, y, z], [x, y + h + 3, z], .38, 8); B.licht(x, y + h + 4.6, z, '#ff8a2a', 5.5); B.licht(x, y + h + 3.6, z, '#ffd080', 3); B.flut(x, y + h + 3, z, 2.4, 30, '#ff9a4a'); for (const t of [.35, .68, .97]) for (let i = 0; i < 3; i++) { const p = P(t, i); B.licht(p[0], p[1], p[2], ROT_L, 1.8, 2.4); } B.k({ type: 'circle', x, z, r: 3.2, y0: y - 1, y1: y + h, kind: 'landmark' }); }
-function ammoniak(B, ox, oz, seed) { // Bezugspunkt: Westende der Luftkühlerreihe
+function* ammoniak(B, ox, oz, seed) { // Bezugspunkt: Westende der Luftkühlerreihe
   const R = B.world.height.bind(B.world), g = R(ox + 70, oz + 10), W2 = (dx, dz) => [ox + dx, oz + dz];
-  luftkuehler(B, [ox, oz], W2(151, 27), g + 20.4, 14, [[1, 14], [41, 52], [80, 141]], seed);
+  luftkuehler(B, [ox, oz], W2(151, 27), g + 20.4, 14, [[1, 14], [41, 52], [80, 141]], seed); yield;
   for (const [dx, dz, h, r, b] of [[29, -9, 60.5, 1.5, 0], [37.5, -7.5, 60.5, 1.5, 0]]) kamin(B, ...W2(dx, dz), h, r + .2, r, { farbe: '#a9aeb0', ringe: [22, 41, 56] }); // zwei schlanke Kamine
   for (const [dx, dz] of [[64.5, -6], [79.5, -4]]) { // Kamine der Spaltöfen in Gerüsten, mit rot-weißem Kopf
-    const [x, z] = W2(dx, dz), y = R(x, z); kamin(B, x, z, 67, 1.9, 1.6, { farbe: '#b7b9b6', rauch: { n: 7, h: 52, s0: 2, s1: 19, v: .048, a: .56 } }); geruest(B, x, z, 6.4, 6.4, y, [8, 16, 24, 32, 40, 48, 56, 63].map((v) => y + v), { nu: 1, nv: 1, seed: seed + dx | 0, einbau: 0, dicke: .34, deck: true }); B.licht(x, y + 68.5, z, ROT_L, 2.2, 2.4); }
+    const [x, z] = W2(dx, dz), y = R(x, z); kamin(B, x, z, 67, 1.9, 1.6, { farbe: '#b7b9b6', rauch: { n: 7, h: 52, s0: 2, s1: 19, v: .048, a: .56 } }); geruest(B, x, z, 6.4, 6.4, y, [8, 16, 24, 32, 40, 48, 56, 63].map((v) => y + v), { nu: 1, nv: 1, seed: seed + dx | 0, einbau: 0, dicke: .34, deck: true }); B.licht(x, y + 68.5, z, ROT_L, 2.2, 2.4); } yield;
   { const [x, z] = W2(41, 58), y = R(x, z); B.m('stahl', '#c9cdc9').box(...L(x, z, -4, 6).flatMap((v, i) => i ? [y - 2, v] : [v]), 24, 25, 18, ROT); geruest(B, ...L(x, z, 0, -7), 17, 14, y, [6, 12, 19, 26, 32, 37].map((v) => y + v), { nu: 2, nv: 2, seed: seed + 1 }); B.m('stahl', '#8f999d'); for (let i = 0; i < 6; i++) { const [a, b] = L(x, z, -13.5 + i * 4, 15.2); B.rohr([a, y, b], [a, y + 22, b], .32, 6); } for (let i = 0; i < 5; i++) { const [a, b] = L(x, z, -14 + i * 5, 16); B.lampe(a, y + 8 + (i % 2) * 9, b, WARM, 1.2, 1.4, 18); } B.dampf(...L(x, z, 0, 0).flatMap((v, i) => i ? [y + 38, v] : [v]), { n: 5, h: 28, s0: 3, s1: 13, v: .06, a: .4 }); }
   const rnd = zufall(seed); // Kolonnenwald nördlich der Kühler
-  for (const [dx, dz, h, r] of [[88, -4, 26, 1.8], [96, 2, 31, 1.5], [104, -2, 24, 2.2], [112, 4, 34, 1.3], [120, 1, 22, 2], [128, 6, 28, 1.6], [136, 8, 25, 1.4], [145, 11, 36, 1.2], [52, -8, 25, 1.7], [16, -10, 22, 1.4], [8, -8, 18, 1.8]]) kolonne(B, ...W2(dx, dz), h, r, { n: 2 + (h / 12 | 0), farbe: rnd() < .5 ? F.silber : '#d5d8d3', spitze: rnd() < .3 ? 2.5 : 0 });
+  for (const [dx, dz, h, r] of [[88, -4, 26, 1.8], [96, 2, 31, 1.5], [104, -2, 24, 2.2], [112, 4, 34, 1.3], [120, 1, 22, 2], [128, 6, 28, 1.6], [136, 8, 25, 1.4], [145, 11, 36, 1.2], [52, -8, 25, 1.7], [16, -10, 22, 1.4], [8, -8, 18, 1.8]]) kolonne(B, ...W2(dx, dz), h, r, { n: 2 + (h / 12 | 0), farbe: rnd() < .5 ? F.silber : '#d5d8d3', spitze: rnd() < .3 ? 2.5 : 0 }); yield;
   for (const [dx, dz] of [[84, -14], [100, -11], [116, -6]]) { const [x, z] = W2(dx, dz), y = R(x, z); geruest(B, x, z, 12, 7, y, [5, 10, 15].map((v) => y + v), { nu: 2, nv: 1, seed: seed + dx }); }
   B.m('blech', F.silber); for (let i = 0; i < 5; i++) { const [x, z] = W2(100 + i * 8, 70 + i * 1.4), y = R(x, z); B.kessel([x - SA * -4, y + 6, z - 8], [x, y + 6, z + 8], 1.6, 10); }
 }
-function nord(B, weg) {
-  const { world } = B, R = (x, z) => world.height(x, z); ammoniak(B, -4699, -1680, 31); ammoniak(B, -4427, -1631, 57); fackel(B, -4325, -1652, 80); kolonne(B, -4736, -1300, 57, 1.1, { n: 5, spitze: 2 });
-  for (const b of weg) { const [x, z] = b.mitte, r = b.radius, h = b.r - b.g; if (!(x < -4480 || z < -1330) || r > 30) continue; if (h > 36 && r < 6) { kamin(B, x, z, h, r + .15, r, { farbe: '#c3c7c5', ringe: [h * .5, h - 3], baender: h > 40 ? 3 : 0, bh: 4 }); continue; } if (Math.abs(z + 1357) < 6 && r < 6) { kugeltank(B, x, z, 5.3); continue; } tank(B, x, z, r + .1, h, { band: r > 12 ? F.orange : null, kuppel: r > 13 && h > 25 ? .3 : .16, y: b.g }); }
+function* nord(B, weg) {
+  const { world } = B, R = (x, z) => world.height(x, z); yield* ammoniak(B, -4699, -1680, 31); yield; yield* ammoniak(B, -4427, -1631, 57); yield; fackel(B, -4325, -1652, 80); kolonne(B, -4736, -1300, 57, 1.1, { n: 5, spitze: 2 });
+  yield; for (const b of weg) { const [x, z] = b.mitte, r = b.radius, h = b.r - b.g; if (!(x < -4480 || z < -1330) || r > 30) continue; if (h > 36 && r < 6) { kamin(B, x, z, h, r + .15, r, { farbe: '#c3c7c5', ringe: [h * .5, h - 3], baender: h > 40 ? 3 : 0, bh: 4 }); continue; } if (Math.abs(z + 1357) < 6 && r < 6) { kugeltank(B, x, z, 5.3); continue; } tank(B, x, z, r + .1, h, { band: r > 12 ? F.orange : null, kuppel: r > 13 && h > 25 ? .3 : .16, y: b.g }); yield; } yield;
   for (const [x, z, w, n] of [[-4684, -1511, 34, 2], [-4642, -1504, 34, 2], [-4600, -1496, 36, 2], [-4549, -1490, 30, 2]]) kuehlzelle(B, x, z, w, 15, 12, n, 4.8);
-  const M1 = [[-4745, -1467, 31.5], [-4680, -1456, 28.5], [-4600, -1443, 27], [-4478, -1420, 22.5], [-4268, -1385, 22]]; rohrbruecke(B, M1, { seed: 20 }); rohrbruecke(B, [[-4478, -1420, 22.5], [-4467, -1480, 30], [-4460, -1525, 35], [-4438, -1650, 35]], { seed: 21 }); rohrbruecke(B, [[-4590, -1546, 35], [-4460, -1525, 35], [-4247, -1490, 35], [-4120, -1467, 32], [-4035, -1452, 26.5]], { seed: 22 }); rohrbruecke(B, [[-4268, -1385, 22], [-4259, -1430, 26], [-4247, -1490, 35], [-4214, -1668, 35.5]], { seed: 23 }); rohrbruecke(B, [[-4052, -1348, 21.5], [-4035, -1452, 26.5], [-4012, -1600, 32]], { seed: 24 }); rohrbruecke(B, [[-4552, -1652, 35], [-4445, -1633, 35]], { seed: 25, rohre: 9 }); rohrbruecke(B, [[-4640, -1455, 27.6], [-4660, -1360, 26], [-4650, -1330, 25]], { seed: 26, b: 4, rohre: 5 });
-  wagenreihe(B, -4600, -1310, 7, 'kessel'); wagenreihe(B, -4470, -1385, 8, 'blau');
+  const M1 = [[-4745, -1467, 31.5], [-4680, -1456, 28.5], [-4600, -1443, 27], [-4478, -1420, 22.5], [-4268, -1385, 22]]; rohrbruecke(B, M1, { seed: 20 }); yield; rohrbruecke(B, [[-4478, -1420, 22.5], [-4467, -1480, 30], [-4460, -1525, 35], [-4438, -1650, 35]], { seed: 21 }); rohrbruecke(B, [[-4590, -1546, 35], [-4460, -1525, 35], [-4247, -1490, 35], [-4120, -1467, 32], [-4035, -1452, 26.5]], { seed: 22 }); yield; rohrbruecke(B, [[-4268, -1385, 22], [-4259, -1430, 26], [-4247, -1490, 35], [-4214, -1668, 35.5]], { seed: 23 }); rohrbruecke(B, [[-4052, -1348, 21.5], [-4035, -1452, 26.5], [-4012, -1600, 32]], { seed: 24 }); rohrbruecke(B, [[-4552, -1652, 35], [-4445, -1633, 35]], { seed: 25, rohre: 9 }); yield; rohrbruecke(B, [[-4640, -1455, 27.6], [-4660, -1360, 26], [-4650, -1330, 25]], { seed: 26, b: 4, rohre: 5 });
+  yield* wagenreihe(B, -4600, -1310, 7, 'kessel'); yield; yield* wagenreihe(B, -4470, -1385, 8, 'blau'); yield;
   for (const [x, z] of [[-4680, -1560], [-4560, -1570], [-4500, -1620], [-4490, -1500], [-4390, -1480], [-4290, -1560], [-4250, -1610], [-4440, -1700], [-4560, -1720], [-4660, -1740], [-4700, -1380], [-4600, -1340], [-4560, -1420], [-4140, -1540], [-4080, -1500], [-4350, -1690]]) lichtmast(B, x, z, 14);
 }
 
@@ -308,22 +308,24 @@ const kreis = (b) => { const n = b.pts.length / 2; if (n < 12) return 0; let x0 
 let suche = null; // runde Behälter, Kuppel, Kühlturm, Parabelhallen, Türme: hier übernimmt dieses Modell
 const finde = (ctx) => suche ??= verstecke(ctx, -4760, -1850, -3560, -700, (b, x, z) => { b.radius = kreis(b); return b.radius || Math.hypot(x + 3758, z + 1389) < 12 || Math.hypot(x + 3764, z + 1337) < 22 || [[-4007.5, -1046.8], [-3998.2, -1316.3], [-3985.3, -1016.2], [-3913.9, -1367.1]].some(([a, c]) => Math.hypot(x - a, z - c) < 2.5) || b.k === 9 && [[-4206.7, -1437], [-4178, -1431.5], [-4146.5, -1426.5], [-4105, -1418.5]].some(([a, c]) => Math.hypot(x - a, z - c) < 6); });
 
-async function bauen(ctx, id, ox, oz, plan) {
-  const weg = await finde(ctx), nah = new Bau(ctx, ox, oz), fern = new Bau(ctx, ox, oz, 1); nah.schilder = []; fern.schilder = [];
-  const luft = () => new Promise((r) => setTimeout(r)); // in Häppchen, damit das Bild nicht stockt
-  plan(nah, weg); await luft(); const g = nah.fertig(id); await luft(); plan(fern, weg); await luft(); const f = fern.fertig(id + ':fern', { lampen: nah.lampen });
-  for (const s of nah.schilder) g.add(Object.assign(schild(s[0] - ox, s[1], s[2] - oz, ...s.slice(3)), { name: 'schild' })); for (const s of nah.schilder) if (s[3] > 15) f.add(schild(s[0] - ox, s[1], s[2] - oz, ...s.slice(3)));
-  for (const m of [lichterMesh(nah.lichter, 0, 0), dampfMesh(nah.puffs, 0, 0)]) if (m) { const v = m.clone(); v.onBeforeRender = m.onBeforeRender; for (const q of [m, v]) q.position.set(0, 0, 0); g.add(m); f.add(v); }
+const ORTE = [['stickstoffwerk', -4120, -1000], ['stickstoffwerk_ost', -3930, -1340], ['stickstoffwerk_nord', -4480, -1560]];
+function* bauen(ctx, id, ox, oz, plan) {
+  const weg = yield finde(ctx), nah = new Bau(ctx, ox, oz), fern = new Bau(ctx, ox, oz, 1); yield; nah.schilder = []; fern.schilder = [];
+  yield* plan(nah, weg); yield; const g = yield* nah.fertigS(id); yield; yield* plan(fern, weg); yield; const f = yield* fern.fertigS(id + ':fern', { lampen: nah.lampen }); yield;
+  for (const s of nah.schilder) { g.add(Object.assign(schild(s[0] - ox, s[1], s[2] - oz, ...s.slice(3)), { name: 'schild' })); yield; } for (const s of nah.schilder) if (s[3] > 15) { f.add(schild(s[0] - ox, s[1], s[2] - oz, ...s.slice(3))); yield; }
+  for (const mache of [() => lichterMesh(nah.lichter, 0, 0), () => dampfMesh(nah.puffs, 0, 0)]) { const m = mache(); yield; if (!m) continue; const v = m.clone(); v.onBeforeRender = m.onBeforeRender; for (const q of [m, v]) q.position.set(0, 0, 0); g.add(m); f.add(v); } yield;
   // Lichter und Dampf stehen in Weltkoordinaten: Gruppenversatz ausgleichen
   for (const G of [g, f]) for (const c of G.children) if (c.name === 'lichter' || c.name === 'dampf') { c.position.set(-ox, 0, -oz); }
-  const S = { stickstoffwerk: [1500, 420, 1], stickstoffwerk_nord: [1100, 300, .6] }[id]; if (S) for (const G of [g, f]) G.add(scheinMesh(0, ctx.world.height(ox, oz), 0, ...S)); // Lichtglocke, von der Elbe aus zu sehen
-  for (const c of nah.koerper) ctx.world.addCollider(c); return { nah, g, f };
+  const S = { stickstoffwerk: [1500, 420, 1], stickstoffwerk_nord: [1100, 300, .6] }[id]; if (S) for (const G of [g, f]) { yield; G.add(scheinMesh(0, ctx.world.height(ox, oz), 0, ...S)); } // Lichtglocke, von der Elbe aus zu sehen
+  let n = 0; for (const c of nah.koerper) { ctx.world.addCollider(c); if (++n % 40 === 0) yield; }
+  const nahe = ([x, z]) => ORTE.reduce((a, q) => Math.hypot(q[1] - x, q[2] - z) < Math.hypot(a[1] - x, a[2] - z) ? q : a)[0]; blendeAus(ctx, weg.filter((b) => nahe(b.mitte) === id)); // jeder Teil nimmt die Häuser weg, die er selbst ersetzt
+  return { nah, g, f };
 }
 
 export default [{
   id: 'stickstoffwerk', name: { de: 'Stickstoffwerk' }, x: -4120, z: -1000, radius: 400,
-  async build(ctx) {
-    const { nah, g, f } = await bauen(ctx, 'stickstoffwerk', -4120, -1000, sued);
+  *build(ctx) {
+    const { nah, g, f } = yield* bauen(ctx, 'stickstoffwerk', -4120, -1000, sued); yield;
     ctx.interact?.add?.({ x: AUSGUCK.x, y: AUSGUCK.y, z: AUSGUCK.z, r: 2, key: 'use', label: { de: 'Feierabend machen' }, action: () => {
       const neu = !ctx.save.get('ausguck', false); if (neu) { ctx.save.set('ausguck', true); ctx.save.addMoney?.(96, 'ausguck'); ctx.bus.emit('collect', { id: 'stickstoff-ausguck' }); }
       ctx.audio?.play?.(neu ? 'fanfare' : 'bubble', { vol: .6 }); ctx.ui?.banner?.({ de: neu ? 'Geheimplatz der Nachtschicht' : 'Schönen Feierabend' }, { de: neu ? '40 Meter hoch, die Brause steht kalt. Der Zwerg verpetzt dich nicht. In der Kaffeekasse waren 96 €.' : 'Der Zwerg passt weiter auf.' });
@@ -332,8 +334,8 @@ export default [{
   },
 }, {
   id: 'stickstoffwerk_ost', name: { de: 'Stickstoffwerk, Harnstofflager' }, x: -3930, z: -1340, radius: 330,
-  async build(ctx) { const { nah, g, f } = await bauen(ctx, 'stickstoffwerk_ost', -3930, -1340, ost); return { object3d: g, far: f, lodDist: 600, maxDist: 14000, lichter: nah.lichter.length / 8 }; },
+  *build(ctx) { const { nah, g, f } = yield* bauen(ctx, 'stickstoffwerk_ost', -3930, -1340, ost); return { object3d: g, far: f, lodDist: 600, maxDist: 14000, lichter: nah.lichter.length / 8 }; },
 }, {
   id: 'stickstoffwerk_nord', name: { de: 'Stickstoffwerk, Ammoniakanlagen' }, x: -4480, z: -1560, radius: 330,
-  async build(ctx) { const { nah, g, f } = await bauen(ctx, 'stickstoffwerk_nord', -4480, -1560, nord); return { object3d: g, far: f, lodDist: 600, maxDist: 14000, lichter: nah.lichter.length / 8 }; },
+  *build(ctx) { const { nah, g, f } = yield* bauen(ctx, 'stickstoffwerk_nord', -4480, -1560, nord); return { object3d: g, far: f, lodDist: 600, maxDist: 14000, lichter: nah.lichter.length / 8 }; },
 }];

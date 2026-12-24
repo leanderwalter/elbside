@@ -110,12 +110,13 @@ export default {
     const selbst = async () => { const b = await createImageBitmap(blob, { colorSpaceConversion: 'none' }), out = new Uint8Array(GW * GH), n = 480, c = new OffscreenCanvas(GW, n), g = c.getContext('2d', { willReadFrequently: true }); for (let y = 0; y < GH; y += n) { g.drawImage(b, 0, -y); const d = g.getImageData(0, 0, GW, n).data; for (let i = 0, k = y * GW; i < d.length; i += 4) out[k++] = d[i]; } b.close(); return out; };
     return await oderSelbst(new Promise((ok, no) => { const w = new Worker(new URL('./world-worker.js', import.meta.url), { type: 'module', name: 'boden' }); w.onmessage = ({ data }) => { w.terminate(); ok(data); }; w.onerror = (e) => { w.terminate(); no(new Error(e.message ?? 'Worker')); }; w.postMessage({ blob, W: GW, H: GH }); }), 900, selbst); } catch (e) { console.warn('[welt] ground.png', e); return null; } },
   _water(w) { this.water = w; this.wgrid = new Map(); for (const b of w.bodies) { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < b.o.length; i += 2) { x0 = Math.min(x0, b.o[i]); x1 = Math.max(x1, b.o[i]); z0 = Math.min(z0, b.o[i + 1]); z1 = Math.max(z1, b.o[i + 1]); } b.bb = [x0, z0, x1, z1]; for (let i = Math.floor(x0 / 64); i <= Math.floor(x1 / 64); i++) for (let j = Math.floor(z0 / 64); j <= Math.floor(z1 / 64); j++) { const k = key(i, j); if (!this.wgrid.has(k)) this.wgrid.set(k, []); this.wgrid.get(k).push(b); } } },
-  _roads(r) { this.roads = new Roads(r); for (const e of this.roads.edges) if (e.br && e.y) this.addCollider({ type: 'poly', pts: ribbon(e.p, e.w / 2 + 1.2), y0: Math.min(...e.y) - 1.2, y1: Math.max(...e.y), top: (x, z) => { const q = along(e, x, z); return q.d < e.w / 2 + 1.2 ? q.y : null; }, walkable: true, kind: 'bridge', data: e }); },
+  _roads(r) { this.roads = new Roads(r); /** führt die gerade Linie über mehr als 16 m Wasser? */ this.roads.nass = (ax, az, bx, bz) => { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 8); let m = 0; for (let k = 1; k < n; k++) { if (this.waterLevel(ax + (bx - ax) * k / n, az + (bz - az) * k / n) == null) m = 0; else if (++m > 2) return true; } return false; }; for (const e of this.roads.edges) if (e.br && e.y) this.addCollider({ type: 'poly', pts: ribbon(e.p, e.w / 2 + 1.2), y0: Math.min(...e.y) - 1.2, y1: Math.max(...e.y), top: (x, z) => { const q = along(e, x, z); return q.d < e.w / 2 + 1.2 ? q.y : null; }, walkable: true, kind: 'bridge', data: e }); },
 };
 
 /** Straßennetz. Kante: {a, b, p:[x,z,...], w, c, n, ln, ow, v, s, br, y, tu, sw, len, i} */
 class Roads {
   constructor({ names, nodes, edges }) {
+    const kein = new Set(names.flatMap((n, i) => /^(Notfalltreppe|Garagenein- und Ausfahrt|Kiesgrube Fa\. Lehmann|Single Trail)$/.test(n) ? [i] : [])); for (const e of edges) if (kein.has(e.n)) e.n = -1; // Beschreibungen aus OpenStreetMap, keine Straßennamen
     this.names = names; this.nodes = nodes; this.edges = edges; this.grid = new Map(); this.adj = Array.from({ length: nodes.length / 2 }, () => []);
     edges.forEach((e, i) => { e.i = i; e.len = 0; for (let k = 2; k < e.p.length; k += 2) { const x = e.p[k - 2], z = e.p[k - 1], X = e.p[k], Z = e.p[k + 1]; e.len += Math.hypot(X - x, Z - z); for (let a = Math.floor(Math.min(x, X) / 32); a <= Math.floor(Math.max(x, X) / 32); a++) for (let b = Math.floor(Math.min(z, Z) / 32); b <= Math.floor(Math.max(z, Z) / 32); b++) { const q = key(a, b); if (!this.grid.has(q)) this.grid.set(q, new Set()); this.grid.get(q).add(e); } } this.adj[e.a]?.push({ e, to: e.b, dir: 1 }); this.adj[e.b]?.push({ e, to: e.a, dir: -1 }); });
   }
@@ -140,12 +141,29 @@ class Roads {
     });
     out.push({ x: bx, z: bz }); return out;
   }
+  /** Kanten des Wegs als [{e, dir}, ...] mit A, B = nächste Punkte am Netz. Erste und letzte Kante sind die, auf denen Start und Ziel liegen (route() schneidet sie zu) */
   path(ax, az, bx, bz, mode = 'car') {
-    const ok = mode === 'car' ? (e) => e.c <= 6 : (e) => e.c > 0 || e.sw, A = this.nearest(ax, az, 400, ok), B = this.nearest(bx, bz, 400, ok); if (!A || !B) return null;
-    const goal = B.s < B.edge.len / 2 ? B.edge.a : B.edge.b, start = A.s < A.edge.len / 2 ? A.edge.a : A.edge.b, G = this.node(goal), g = new Map([[start, 0]]), from = new Map(), heap = [[0, start]], done = new Set();
+    const auto = mode === 'car', geht = auto ? (e) => e.c <= 6 : (e) => e.c > 0 || e.sw, T = this._teile(mode, geht), A0 = this.nearest(ax, az, 400, geht), B0 = this.nearest(bx, bz, 400, geht); if (!A0 || !B0) return null;
+    const teil = T.nr[A0.edge.a] === T.nr[B0.edge.a] ? T.nr[A0.edge.a] : T.haupt, ok = (e) => geht(e) && T.nr[e.a] === teil, A = ok(A0.edge) ? A0 : this.nearest(ax, az, 800, ok); if (!A) return null;
+    // Bis zu vier Wege in Zielnähe: Es zählt Weg plus Rest querfeldein, über Wasser geht es nicht
+    const Z = [], weite = Math.min(800, B0.dist * 1.8 + 60); for (let k = 0; k < 4; k++) { const B = this.nearest(bx, bz, Z.length ? weite : 800, (e) => ok(e) && !Z.some((q) => q.B.edge === e)); if (!B) break; Z.push({ B, rest: B.dist * (auto ? 1.5 : 2.5) + (B.dist > 20 && this.nass?.(B.x, B.z, bx, bz) ? 4000 : 0) }); if (B.dist < 25) break; } if (!Z.length) return null;
+    const F = (e) => auto ? 50 / (e.v || 30) : 1, g = new Map(), from = new Map(), heap = [], done = new Set(), an = new Map(); Z.forEach((q, i) => { const e = q.B.edge; for (const [n, c] of [[e.a, q.B.s], [e.b, auto && e.ow ? Infinity : e.len - q.B.s]]) if (c < Infinity) { if (!an.has(n)) an.set(n, []); an.get(n).push([c * F(e) + q.rest, i]); } });
     const push = (v) => { heap.push(v); let i = heap.length - 1; while (i) { const p = i - 1 >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } }, pop = () => { const r = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[i][0] <= heap[c][0]) break; [heap[c], heap[i]] = [heap[i], heap[c]]; i = c; } } return r; };
-    while (heap.length) { const [, u] = pop(); if (u === goal) { const r = []; for (let k = u; from.has(k);) { const f = from.get(k); r.push(f); k = f.dir > 0 ? f.e.a : f.e.b; } r.reverse(); return Object.assign(r, { A, B }); } if (done.has(u)) continue; done.add(u); for (const l of this.adj[u]) { if (!ok(l.e) || mode === 'car' && l.e.ow && l.dir < 0 || done.has(l.to)) continue; const c = g.get(u) + l.e.len / (mode === 'car' ? (l.e.v || 30) / 50 : 1); if (c < (g.get(l.to) ?? Infinity)) { g.set(l.to, c); from.set(l.to, l); const n = this.node(l.to); push([c + Math.hypot(n.x - G.x, n.z - G.z) * .5, l.to]); } } }
+    const zu = (n, c, l) => { if (c >= (g.get(n) ?? Infinity)) return; g.set(n, c); from.set(n, l); const q = this.node(n); push([c + Math.hypot(q.x - bx, q.z - bz) * .5, n]); }, a = A.edge;
+    Z.forEach((q, i) => { const d = q.B.s - A.s; if (q.B.edge === a && !(auto && a.ow && d < 0)) push([Math.abs(d) * F(a) + q.rest, -1 - i, { e: a, dir: d < 0 ? -1 : 1 }]); });
+    zu(a.b, (a.len - A.s) * F(a), { e: a, dir: 1, los: 1 }); if (!(auto && a.ow)) zu(a.a, A.s * F(a), { e: a, dir: -1, los: 1 });
+    while (heap.length) { const [, u, l0] = pop();
+      if (u < 0) { const B = Z[-1 - u].B, r = [l0]; if (l0.von != null) for (let k = l0.von; ;) { const f = from.get(k); r.push(f); if (f.los) break; k = f.dir > 0 ? f.e.a : f.e.b; } r.reverse(); return Object.assign(r, { A, B }); }
+      if (done.has(u)) continue; done.add(u); const c0 = g.get(u);
+      for (const [c, i] of an.get(u) ?? []) push([c0 + c, -1 - i, { e: Z[i].B.edge, dir: u === Z[i].B.edge.a ? 1 : -1, von: u }]);
+      for (const l of this.adj[u]) if (ok(l.e) && !(auto && l.e.ow && l.dir < 0) && !done.has(l.to)) zu(l.to, c0 + l.e.len * F(l.e), l); }
     return null;
+  }
+  /** zusammenhängende Netzteile je Fortbewegung: nr je Knoten, haupt = der größte */
+  _teile(mode, geht) {
+    const alt = (this.teile ??= {})[mode]; if (alt) return alt; const n = this.adj.length, nr = new Int32Array(n).fill(-1); let haupt = 0, best = 0, k = 0;
+    for (let i = 0; i < n; i++) { if (nr[i] >= 0) continue; const l = [i]; nr[i] = k; for (let q = 0; q < l.length; q++) for (const { e, to } of this.adj[l[q]]) if (nr[to] < 0 && geht(e)) { nr[to] = k; l.push(to); } if (l.length > best) { best = l.length; haupt = k; } k++; }
+    return this.teile[mode] = { nr, haupt };
   }
 }
 export function pip(p, x, z) { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > z) !== (p[j + 1] > z) && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; }

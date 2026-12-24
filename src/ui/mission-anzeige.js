@@ -4,7 +4,8 @@
 // const M = anzeige(s, { rollen })       s = Szene aus story-szene.js; rollen = { kranz: { name, ton, tempo, … }, … } ergänzt FIGUREN. Räumt sich mit der Szene selbst weg.
 // M.titel({ titel, unter, ms })          Titelwort knallt ins laufende Bild -> Promise (nach ms)
 // M.auftrag(text | null, { neben })      Zielzeile oben links, neben = kleine zweite Zeile. Setzt jemand ui.objective, hat das Vorrang
-// M.uhr(sek | null, { ziel = 600 })      Sekunden seit 9:00:00; je Bild erlaubt
+// M.zwischen(text | null, { neben })     drängt sich vor den Auftrag („Hol Käthe ab.“), null = der alte steht wieder da
+// M.uhr(sek | null, { ziel = 600, ende = 780 })   Sekunden seit 9:00:00; je Bild erlaubt. In der letzten Minute vor ende zählt sie sichtbar herunter
 // M.puls({ puls, stufe, art, ziel } | null)   Armbanduhr mit Herzkurve; je Bild erlaubt
 // M.stueck(wort, punkte)                 Gutschrift neben der Pulsuhr; dasselbe Wort kurz hintereinander zählt zusammen
 // M.griff({ anteil, spalt, gut, daneben? } | null, { text })   Balken für den Staffellauf; je Bild erlaubt. Ohne text steht dort, was zu tun ist („Näher ran!“)
@@ -12,7 +13,8 @@
 // M.halt(name)                           „Halt: Klosterstraße“, 2 s
 // M.sag(zeile) -> Promise<bool>          { wer, text, rang = 2, art = 'da', ms, pos, tun, gilt, sofort, kette, pause }   true = gesprochen (mit Kette: die ganze Kette ist durch), false = verworfen
 //    pause = Sekunden Stille vor dieser Zeile. In Filmen (Kinobalken an) gilt ohne Angabe Rang 1, Leertaste, E oder Tippen blättert weiter; endet der Film, enden seine Zeilen.
-// M.schweig(an) · M.redet                M.schweig gilt nicht für Filmzeilen
+// M.schweig(an) · M.redet · M.leer()     M.schweig gilt nicht für Filmzeilen; leer() bricht alles Gesprochene ab und vergisst, was wartet
+// M.wahl(texte, { frage, wer }) -> Nr    Antworten als flacher Streifen über dem unteren Balken, damit das Gesicht frei bleibt
 // M.nochmal({ grund, halt, mal, ohneUhr }) -> 'halt' | 'vorn' | 'ohneUhr' | 'stadt'      halt = Name oder Kennung des letzten Halts, ohneUhr = „Ohne Uhr fahren“ steht zuerst (sonst ab mal = 2)
 // M.zeugnis(z) -> 'nochmal' | 'stadt'    z = Zeugnis aus missionen.js
 import './mission-anzeige.css';
@@ -73,7 +75,7 @@ const ZAHL = ['null', 'eine', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben'
 /** Vorsprung vor der wirklichen Prüfung um 10:10 in Worten */
 function vorsprung(uhr) { const m = Math.max(0, Math.round((4200 - uhr) / 60)), n = m - 60; return m < 60 ? `${m} Minuten` : 'eine Stunde' + (n ? ` und ${ZAHL[n] ?? n} ${n === 1 ? 'Minute' : 'Minuten'}` : ''); }
 function satz(fach, note, z) {
-  if (fach !== 'fleiss') return SATZ[fach][note <= 1 ? 0 : note <= 3 ? 1 : 2]; const v = vorsprung(z.uhr ?? 600);
+  if (fach === 'fleiss' && z.geblaettert) return 'Hat vorgeblättert. Kenn ich.'; if (fach !== 'fleiss') return SATZ[fach][note <= 1 ? 0 : note <= 3 ? 1 : 2]; const v = vorsprung(z.uhr ?? 600);
   return z.frei || note === 4 ? 'Fleiß ist auch, wenn man ankommt.' : note >= 5 ? `Zu spät, aber ${v} zu früh.` : `${v[0].toUpperCase()}${v.slice(1)} zu früh.`;
 }
 const komma = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
@@ -86,13 +88,13 @@ export function anzeige(s, { rollen = {} } = {}) {
   const rechts = el(`<div class="ma-rechts"><div class="ma-uhr platte ziffern" hidden>${icon('uhr')}<b></b><span class="ma-soll"><i class="kapital">Prüfung</i><em></em></span></div>
     <div class="ma-puls" hidden><div class="ma-stuecke"></div><div class="ma-watch">${ARMBAND}<span class="ma-gravur l">Bolles</span><span class="ma-gravur r">Puls</span><div class="ma-glas"><div class="ma-ekg">${EKG}</div><i class="ma-herz">${icon('herz')}</i><b class="ziffern"></b></div></div>
     <div class="ma-holz platte"><span class="ma-kerben">${KERBE.repeat(5)}</span><b></b><span class="ma-soll"></span></div></div></div>`);
-  const lage = el(`<div class="ma"><div class="ma-griff" hidden><b></b><div class="bahn"><i class="zone"></i><span class="hand du">${HAND}</span><span class="hand er">${HAND}</span></div><div class="fuell"><i></i></div></div>
+  const lage = el(`<div class="ma"><div class="ma-griff" hidden><b></b><small>Bleib neben Bolle, 30 bis 60 km/h</small><div class="bahn"><i class="zone"></i><span class="hand du">${HAND}</span><span class="hand er">${HAND}</span></div><div class="fuell"><i></i></div></div>
     <div class="ma-halt" hidden>${icon('flagge')}<span></span></div>
     <div class="ma-rede" aria-live="polite"><div class="ma-kopf"></div><div class="ma-wort"><div class="ma-name"><span></span><i></i></div><div class="ma-text"></div></div></div></div>`);
   links.querySelector('.ma-auftrag').prepend(el(seal('moped')));
   hud.append(links); rechtsAlt.insertBefore(rechts, rechtsAlt.querySelector('.els-toasts')); ui.root.insertBefore(lage, ui.e?.blende ?? null); html.classList.add('ma-an');
   const $ = (w, q) => w.querySelector(q), A = $(links, '.ma-auftrag'), U = $(rechts, '.ma-uhr'), P = $(rechts, '.ma-puls'), G = $(lage, '.ma-griff'), R = $(lage, '.ma-rede'), H = $(lage, '.ma-halt'), KA = $(links, '.ma-karten');
-  const e = { ab: $(A, 'b'), an: $(A, '.neben'), ub: $(U, 'b'), ue: $(U, 'em'), pz: $(P, '.ma-glas b'), pe: $(P, '.ma-ekg svg'), ph: $(P, '.ma-herz'), pw: $(P, '.ma-holz b'), ps: $(P, '.ma-holz .ma-soll'), pk: [...P.querySelectorAll('.ma-kerben svg')], st: $(P, '.ma-stuecke'), gt: $(G, 'b'), ger: $(G, '.er'), gf: $(G, '.fuell i'), kopf: $(R, '.ma-kopf'), name: $(R, '.ma-name span'), weg: $(R, '.ma-name i'), text: $(R, '.ma-text') };
+  const e = { ab: $(A, 'b'), an: $(A, '.neben'), ub: $(U, 'b'), ue: $(U, 'em'), ui: $(U, '.ma-soll i'), pz: $(P, '.ma-glas b'), pe: $(P, '.ma-ekg svg'), ph: $(P, '.ma-herz'), pw: $(P, '.ma-holz b'), ps: $(P, '.ma-holz .ma-soll'), pk: [...P.querySelectorAll('.ma-kerben svg')], st: $(P, '.ma-stuecke'), gt: $(G, 'b'), ger: $(G, '.er'), gf: $(G, '.fuell i'), kopf: $(R, '.ma-kopf'), name: $(R, '.ma-name span'), weg: $(R, '.ma-name i'), text: $(R, '.ma-text') };
   const uhren = new Set(); let tot = false, letzt = performance.now(), jetzt = 0; // jetzt = echte Sekunden, steht in der Pause
   /** nach sek echter Spielzeit (steht in der Pause) */
   const nach = (sek, f) => { const u = { t: jetzt + sek, f }; uhren.add(u); return () => uhren.delete(u); };
@@ -159,22 +161,24 @@ export function anzeige(s, { rollen = {} } = {}) {
   /** verkleinert die Schrift, bis das Fenster ins Bild passt; darunter lässt es sich schieben */
   function passe(n) { n.style.fontSize = ''; for (let i = 0, f = 1; i < 5; i++) { const k = Math.min((innerHeight * .985 - 6) / n.offsetHeight, (innerWidth - 8) / n.scrollWidth); if (k >= 1) break; f = Math.max(.74, f * k - .005); n.style.fontSize = f.toFixed(3) + 'em'; if (f === .74) break; } }
 
-  let auftragText = '', kartenSig = '', ausKarten = null, ausHalt = null;
+  let auftragText = '', wunsch0 = [null, {}], dazwischen = false, kartenSig = '', ausKarten = null, ausHalt = null;
   const M = {
     bereit: Promise.resolve(), get redet() { return L ? L.z.wer : null; },
     titel({ titel, unter, ms = 2600 } = {}) {
       const w = t(titel).trim().split(/\s+/), breit = Math.max(...w.map((x) => x.length), 4); let i = 0; const d = el(`<div class="ma-titel" role="img" aria-label="${esc(w.join(' '))}" style="--n:${breit}">${w.map((x, z) => `<div class="z" style="--z:${z}">${[...x].map((b) => `<span style="--i:${i}; --d:${[-1.6, .9, -.5, 1.4, -1, .6][i++ % 6]}deg">${esc(b)}</span>`).join('')}</div>`).join('')}${unter ? `<p><span>${esc(t(unter))}</span></p>` : ''}</div>`);
       const p = s.pending((ok) => { lage.append(d); w.forEach((_, z) => nach(z * .16, () => ton('press', .8 - z * .1))); const ab = nach(ms / 1000, ok); return () => { ab(); d.classList.add('raus'); setTimeout(() => d.remove(), 320); }; }, (ok) => ok()); return p;
     },
-    auftrag(text, { neben } = {}) {
+    auftrag(text, o = {}) { wunsch0 = [text, o]; if (!dazwischen) this._zeig(text, o); },
+    zwischen(text, o = {}) { if (text) { dazwischen = true; this._zeig(text, o); } else if (dazwischen) { dazwischen = false; this._zeig(...wunsch0); } },
+    _zeig(text, { neben } = {}) {
       text = text == null ? '' : t(text); const n = t(neben), sig = text + '|' + n; if (sig === auftragText) return; const war = auftragText.split('|')[0]; auftragText = sig; A.a?.cancel(); A.a = null;
       if (!text) { A.a = A.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateX(-2em)' }], 200); A.a.onfinish = () => { A.a = null; if (auftragText === '|') A.hidden = true; }; return; }
       const neu = A.hidden; A.hidden = false; e.ab.textContent = text; schmal(e.ab); e.an.textContent = n; e.an.hidden = !n; if (text === war && !neu) return; ton('paper', .35);
       if (!wenigBewegung()) { A.animate(neu ? [{ opacity: 0, transform: 'translateX(-3em)' }, { opacity: 1, transform: 'none' }] : [{ transform: 'scale(1.06) rotate(-1deg)' }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2,.9,.3,1.1)' }); $(A, '.siegel').animate([{ transform: 'scale(1.7) rotate(-20deg)', opacity: 0 }, { transform: 'scale(.94)', opacity: 1, offset: .7 }, { transform: 'none' }], 380); }
     },
-    uhr(sek, { ziel = 600 } = {}) {
+    uhr(sek, { ziel = 600, ende = 780 } = {}) {
       if (sek == null) { if (!U.hidden) { U.hidden = true; U.n = null; } return; } const n = Math.floor(sek); if (n === U.n && ziel === U.ziel) return; const alt = U.n; U.n = n; U.hidden = false; e.ub.textContent = zeit(n);
-      if (ziel !== U.ziel) { U.ziel = ziel; e.ue.textContent = zeit(ziel).replace(/:00$/, ''); } const rest = ziel - n; U.classList.toggle('spaet', rest <= 0); U.classList.toggle('eilig', rest > 0 && rest <= 30); if (alt != null && n === alt + 1 && rest > 0 && rest <= 10) ton('count', .35);
+      const knapp = ende - n; if (knapp <= 60 && knapp >= 0) { e.ui.textContent = 'Käthe zögert'; e.ue.textContent = `noch ${knapp} s`; U.ziel = null; if (knapp <= 10 && knapp !== ende - alt) ton('count', .45); } else if (ziel !== U.ziel) { U.ziel = ziel; e.ui.textContent = 'Prüfung'; e.ue.textContent = zeit(ziel).replace(/:00$/, ''); } U.classList.toggle('zoegert', knapp <= 60); const rest = ziel - n; U.classList.toggle('spaet', rest <= 0); U.classList.toggle('eilig', rest > 0 && rest <= 30); if (alt != null && n === alt + 1 && rest > 0 && rest <= 10) ton('count', .35);
     },
     puls(f) {
       if (!f) { if (p) { p = null; P.hidden = true; e.st.replaceChildren(); } return; } const neu = !p; p ??= {}; p.puls = klemm(f.puls ?? 62, 30, 220); if (neu) { P.hidden = false; p.st = p.n = p.sig = null; }
@@ -187,7 +191,7 @@ export function anzeige(s, { rollen = {} } = {}) {
       const zahl = d.querySelector('b'); zahl.textContent = (d.n < 0 ? '−' : '+') + Math.abs(Math.round(d.n * 10) / 10).toString().replace('.', ','); if (!wenigBewegung()) zahl.animate([{ transform: 'scale(1.5)' }, { transform: 'none' }], 200); d.zu = nach(2, () => { d.classList.add('raus'); setTimeout(() => d.remove(), 260); });
     },
     griff(g, { text } = {}) {
-      if (!g) { if (!G.hidden) { G.hidden = true; G.g = null; links.classList.remove('griff'); } return; } if (G.hidden) { G.hidden = false; G.q = null; links.classList.add('griff'); if (L) platz(); } const sp = g.spalt ?? 4, w = t(text) || (g.daneben === false ? 'Bolle kommt.' : g.gut ? 'Halten!' : sp > 2.4 ? 'Näher ran!' : sp < 1 ? 'Nicht so dicht!' : 'Tempo: 30 bis 60'); if (w !== G.w) { G.w = w; e.gt.textContent = w; }
+      if (!g) { if (!G.hidden) { G.hidden = true; G.g = null; links.classList.remove('griff'); } return; } if (G.hidden) { G.hidden = false; G.q = null; links.classList.add('griff'); if (L) platz(); } const sp = g.spalt ?? 4, kmh = Math.abs(ctx.player.vehicle?.speed ?? 10) * 3.6, w = t(text) || (g.daneben === false ? kmh > 61 ? 'Langsamer!' : kmh < 28 ? 'Schneller!' : 'Bolle kommt.' : g.gut ? 'Halten!' : sp > 2.4 ? 'Näher ran!' : sp < 1 ? 'Nicht so dicht!' : 'Tempo: 30 bis 60'); if (w !== G.w) { G.w = w; e.gt.textContent = w; }
       const x = klemm(sp / 4.4, 0, 1), q = Math.round(x * 200) + '|' + Math.round((g.anteil ?? 0) * 100) + g.gut; if (q === G.q) return; G.q = q; e.ger.style.setProperty('--x', x.toFixed(3)); e.gf.style.transform = `scaleX(${klemm(g.anteil ?? 0, 0, 1).toFixed(2)})`; if (G.g !== !!g.gut) { G.g = !!g.gut; G.classList.toggle('gut', G.g); }
     },
     karten(liste) {
@@ -200,6 +204,10 @@ export function anzeige(s, { rollen = {} } = {}) {
       const F = film(), q = { glieder: flach(z), i: 0, rang: klemm(z.rang ?? (F ? 1 : 2), 1, 3), alter: 0, film: F, gesagt: false }; // kein hilf: Zeilen enden im Selbsttest von allein, und die Abkürzung [N] soll das Ziel treffen, nicht den Satz
       return s.pending((ok, w) => { w.neben = true; q.ok = ok; if (ruhe && !F && q.rang > 1) { ok(false); return; } if (z.sofort) { if (L) beende(true); if (K) { const k = K; K = null; k.ok(true); } luft = 0; Q.unshift(q); } else Q.push(q); return () => { const i = Q.indexOf(q); if (i >= 0) Q.splice(i, 1); if (K === q) { K = null; if (L) beende(true); } }; });
     },
+    leer() { for (const q of Q.splice(0)) q.ok(false); if (K) { const k = K; K = null; if (L) beende(true); k.ok(true); } },
+    async wahl(texte, { frage = 'Was sagst du?', wer = 'kaethe' } = {}) {
+      html.classList.add('ma-wahl'); try { const p = s.frage('', texte, wer), d = ui._gespraech?.d; if (d && !s.auto) { const g = ui.root.classList.contains('beruehrt'), h = el(`<p class="ma-wtip"><b>${esc(t(frage))}</b><span>${g ? 'antippen' : input.lastDevice === 'gamepad' ? 'Steuerkreuz, dann A' : `1 bis ${texte.length} wählen`}</span></p>`); d.setAttribute('aria-label', t(frage)); d.prepend(h); } return await p; } finally { html.classList.remove('ma-wahl'); }
+    },
     schweig(an) { ruhe = !!an; if (ruhe) for (const q of [...Q]) if (q.rang > 1 && !q.film) { const i = Q.indexOf(q); if (i >= 0) Q.splice(i, 1); q.ok(false); } },
     nochmal({ grund, halt, mal = 1, ohneUhr } = {}) {
       const h = t(halt?.name ?? HALTE[halt] ?? halt), k = [['halt', 'Ab letztem Halt', h], ['vorn', 'Von vorn', HALTE.start]], o = ['ohneUhr', 'Ohne Uhr fahren', 'Fleiß: befreit']; k.splice(ohneUhr ?? mal >= 2 ? 0 : 2, 0, o); k.push(['stadt', 'In die Stadt', '']);
@@ -208,8 +216,8 @@ export function anzeige(s, { rollen = {} } = {}) {
     },
     zeugnis(z = {}) {
       const noten = z.noten ?? {}, K5 = [[1, 1517], [2, 1521], [3, 1522], [4, 1525], [5, 1534]], da = new Set(z.karten ?? []), ja = (v, x, y) => `<li class="${v ? 'ja' : ''}">${v ? icon('haken') : '<i class="leer"></i>'}<span>${esc(x)}</span>${y ? `<b class="ziffern">${esc(y)}</b>` : ''}</li>`;
-      const d = el(`<div class="ma-zeugnis"><div class="blatt"><header><h2 class="druck">Zeugnis</h2><p>Schlosskirche bis Hundertwasserschule<br><b class="ziffern">${z.frei || z.uhr == null ? 'Ohne Uhr gefahren' : `Ankunft ${zeit(z.uhr)}`}</b>${z.neu ? '<em>Neuer Bestwert</em>' : ''}</p></header>
-        <table><tbody>${Object.entries(FACH).map(([f, n]) => { const frei = f === 'fleiss' && z.frei, w = noten[f]; return `<tr><th>${n}</th><td>${esc(satz(f, w ?? 4, z))}</td><td class="note"><b class="warte ${frei ? 'frei' : ''}">${frei ? 'befreit' : esc(w ?? '–')}</b></td></tr>`; }).join('')}</tbody></table>
+      const d = el(`<div class="ma-zeugnis"><div class="blatt"><header><h2 class="druck">Zeugnis</h2><p>Schlosskirche bis Hundertwasserschule<br><b class="ziffern">${z.geblaettert ? 'Mit Vorblättern' : z.frei || z.uhr == null ? 'Ohne Uhr gefahren' : `Ankunft ${zeit(z.uhr)}`}</b>${z.neu ? '<em>Neuer Bestwert</em>' : ''}</p></header>
+        <table><tbody>${Object.entries(FACH).map(([f, n]) => { const frei = f === 'fleiss' && (z.frei || z.geblaettert), w = noten[f]; return `<tr><th>${n}</th><td>${esc(satz(f, w ?? 4, z))}</td><td class="note"><b class="warte ${frei ? 'frei' : ''}">${frei ? 'befreit' : esc(w ?? '–')}</b></td></tr>`; }).join('')}</tbody></table>
         <div class="extra"><ul>${ja(da.size === 5, 'Lernkarten', `${da.size}/5`)}${ja(z.versteck, 'Versteck, unentdeckt')}${ja((z.griffe ?? 0) >= 2, 'Staffel, gegriffen', `${z.griffe ?? 0}/2`)}${ja(z.rampe, 'Über die Rampe')}</ul><div class="ma-karten zeig">${K5.map(([n, j]) => `<i class="${da.has(n) ? 'da' : ''}">${da.has(n) ? j : ''}</i>`).join('')}</div></div>
         <div class="wort"><p>Das Kind fährt zügig und hört auf die Polizei, wenn es muss.</p><small>Gezeichnet K. Bornemann, Mitfahrerin.</small>${z.links ? '<p class="lob"><b class="kapital">Sonderlob</b> Einmal falsch abgebogen. Trotzdem angekommen. Kenn ich.</p>' : ''}</div>
         <div class="summe"><span class="kapital">Gesamt</span><b class="warte ziffern">${z.schnitt == null ? '–' : komma(z.schnitt)}</b></div>
@@ -224,7 +232,7 @@ export function anzeige(s, { rollen = {} } = {}) {
         auf: () => { setTimeout(() => stadt.focus({ preventScroll: true }), 60); const T = []; let ms = 420; W.forEach((w, i) => { T.push(setTimeout(() => { if (!fertig) { zeig(w, true); if (i === W.length - 1) ende(); } }, ms)); ms += w.matches('.summe b') ? 520 : w.matches('.ma-stempel') ? 620 : 360; }); if (wenigBewegung() || s.auto) ende(); return () => T.forEach(clearTimeout); } });
     },
     weg() {
-      if (tot) return; tot = true; abPause(); removeEventListener('pointerdown', finger, { capture: true }); try { L?.ton?.stop?.(); } catch { /* egal */ } L = K = null; Q.length = 0; uhren.clear(); links.remove(); rechts.remove(); lage.remove(); html.classList.remove('ma-an', 'ma-redet');
+      if (tot) return; tot = true; abPause(); removeEventListener('pointerdown', finger, { capture: true }); try { L?.ton?.stop?.(); } catch { /* egal */ } L = K = null; Q.length = 0; uhren.clear(); links.remove(); rechts.remove(); lage.remove(); html.classList.remove('ma-an', 'ma-redet', 'ma-wahl', 'ma-kniff');
     },
   };
   s.merke(() => M.weg()); return M;

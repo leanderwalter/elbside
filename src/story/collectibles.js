@@ -9,19 +9,19 @@ import * as THREE from 'three';
 import THESEN from './collectibles-thesen.js';
 import FAKTEN from './fakten.js';
 import { THESEN_ORTE, TAFELN, ZWERGE, SCHANZEN, BLICKE } from './collectibles-orte.js';
-import { ding, stoff, pflockGeo, blattGeo, blattBild, scheinMat, tafelGeo, tafelFlaeche, tafelBild, zwergGeo, rampenGeo, rampe, RL, RB, RH, mastGeo, mastFlaeche, mastBild, fernrohrFuss, fernrohrKopf } from './collectibles-bau.js';
+import { ding, stoff, pflockGeo, blattGeo, blattBild, scheinMat, tafelGeo, tafelFlaeche, tafelBild, zwergBau, rampenBau, rampe, RL, RB, RH, mastGeo, mastFlaeche, mastBild, fernrohrFuss, kopfBau } from './collectibles-bau.js';
 import { Fernrohr } from './collectibles-fernrohr.js';
 import { album } from './collectibles-album.js';
-import { obj, liste, zahlen } from './shop-stand.js';
+import { obj, liste, zahl, zahlen } from './shop-stand.js';
 import { FUND } from './jobs-lohn.js';
 import { takt } from '../core/takt.js';
 import './jobs-shop.css';
 const { abs, min, max, hypot, sin, cos, atan2, PI, round, random, floor } = Math, wrap = (a) => a - 2 * PI * round(a / (2 * PI));
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), NAH = 280, VIELE = 28;
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), NAH = 280, VIELE = 28, WEIT = { schanze: 420, blick: 220, zwerg: 130 }, VORLAUF = 130; // WEIT: ab hier zu sehen (m), gebaut wird VORLAUF Meter früher
 export const GRUPPEN = { these: 'Thesen', tafel: 'Tafeln', zwerg: 'Zwerge', schanze: 'Schanzen', blick: 'Fernrohre' };
 
 export default {
-  id: 'collectibles', list: [], found: new Set(), weiten: {}, byId: {},
+  id: 'collectibles', list: [], found: new Set(), weiten: {}, byId: {}, offen: 0,
 
   init(ctx) {
     this.ctx = ctx; const f = Object.fromEntries(FAKTEN.map((q) => [q.id, q])), L = this.list = [];
@@ -34,10 +34,10 @@ export default {
     for (const o of this.arten.tafel) { o.y = ctx.world.ground(o.x, o.z, ctx.world.height(o.x, o.z) + .5).y; o.weg = ctx.interact.add({ x: o.x - sin(o.h) * .5, z: o.z - cos(o.h) * .5, r: 2.3, key: 'talk', prio: -.05, label: { de: 'Tafel lesen' }, action: () => this.lies(o) }); }
     for (const o of this.arten.zwerg) ctx.interact.add({ x: o.x, z: o.z, r: 2.4, key: 'talk', prio: .1, label: { de: 'Zwerg begrüßen' }, action: () => this.gruss(o) });
     for (const o of this.arten.blick) ctx.interact.add({ x: o.x + sin(o.h) * .6, z: o.z + cos(o.h) * .6, r: 1.9, label: { de: 'Durchs Fernrohr schauen' }, action: () => this.rohr.auf(o) });
-    this.schilder(); ctx.bus.on('ready', () => { ctx.ui.phone?.register?.(album(this)); this.raeumen(); });
+    this.schilder(); ctx.bus.on('ready', () => { ctx.ui.phone?.register?.(album(this)); this.raeumen(); this.auszahlen(); });
   },
-  lade() { const s = obj(this.ctx.save.get('funde', {})); this.found = new Set(liste(s.ids).filter((i) => Object.hasOwn(this.byId, i))); this.weiten = zahlen(s.weiten, (i) => Object.hasOwn(this.byId, i)); },
-  merke() { this.ctx.save.set('funde', { ids: [...this.found], weiten: this.weiten }); },
+  lade() { const s = obj(this.ctx.save.get('funde', {})); this.found = new Set(liste(s.ids).filter((i) => Object.hasOwn(this.byId, i))); this.offen = max(0, zahl(s.offen)); this.weiten = zahlen(s.weiten, (i) => Object.hasOwn(this.byId, i)); },
+  merke() { this.ctx.save.set('funde', { ids: [...this.found], weiten: this.weiten, ...(this.offen ? { offen: this.offen } : null) }); },
   anzahl(art) { const l = art ? this.arten[art] ?? [] : this.list; let n = 0; for (const o of l) if (this.found.has(o.id)) n++; return { n, von: l.length }; },
   ort() { const p = this.ctx.player; return p?.vehicle?.pos ?? p?.pos ?? _p.set(0, 0, 0); },
   naechste(art = 'these', k = 1) { const p = this.ort(), l = (this.arten[art] ?? []).filter((o) => !this.found.has(o.id)).map((o) => ({ o, d: hypot(o.x - p.x, o.z - p.z) })).sort((a, b) => a.d - b.d); return k === 1 ? l[0]?.o ?? null : l.slice(0, k).map((q) => q.o); },
@@ -47,7 +47,7 @@ export default {
     const inst = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.count = 0; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.grp.add(m); return m; };
     this.pflock = inst(pflockGeo(), stoff(), VIELE); this.pflock.castShadow = true; this.blatt = inst(blattGeo(), new THREE.MeshStandardMaterial({ map: blattBild(), side: THREE.DoubleSide, roughness: .9 }), VIELE); this.blatt.castShadow = true; this.schein = inst(new THREE.PlaneGeometry(1, 1), scheinMat(), VIELE); this.schein.renderOrder = 5;
     this.tafeln = inst(tafelGeo(), stoff(), 14); this.tafeln.castShadow = this.tafeln.receiveShadow = true; const F = tafelFlaeche(); this.flaechen = Array.from({ length: 5 }, () => { const m = new THREE.Mesh(F, new THREE.MeshStandardMaterial({ roughness: .8 })); m.visible = false; m.receiveShadow = true; m.o = null; this.grp.add(m); return m; }); this.bilder = new Map();
-    this.fliegt = new THREE.Mesh(this.blatt.geometry, this.blatt.material); this.fliegt.visible = false; this.grp.add(this.fliegt); this.gross = new Map();
+    this.fliegt = new THREE.Mesh(this.blatt.geometry, this.blatt.material); this.fliegt.visible = false; this.grp.add(this.fliegt); this.gross = new Map(); this.werk = new Map();
   },
   /** Halme, Büsche und Bänke weg von den Schanzen: zwei Kreise decken Rampe und das flache Ende ab, daneben wächst die Wiese weiter */
   raeumen() { for (const o of this.arten.schanze) for (const k of [-2.5, 2.4]) for (const q of [this.ctx.vegetation, this.ctx.furniture]) q?.clear?.(o.x + o.fx * k, o.z + o.fz * k, 3.4); },
@@ -62,11 +62,17 @@ export default {
     for (const o of this.arten.blick) { o.y = w.ground(o.x, o.z, w.height(o.x, o.z) + .5).y; w.addCollider({ type: 'circle', x: o.x, z: o.z, r: .24, y0: o.y - 1, y1: o.y + 1.4, kind: 'fernrohr' }); }
     for (const o of this.arten.zwerg) { o.y = w.ground(o.x, o.z, w.height(o.x, o.z) + .5).y; o.blickt = o.h ?? 0; w.addCollider({ type: 'circle', x: o.x, z: o.z, r: .17, y0: o.y - 1, y1: o.y + .6, kind: 'zwerg' }); }
   },
-  modell(o) {
-    let g = this.gross.get(o.id); if (g) return g; g = new THREE.Group();
-    if (o.art === 'zwerg') g.add(ding(zwergGeo(o.muetze, o.jacke, o.ding))); else if (o.art === 'blick') { g.add(ding(fernrohrFuss())); g.kopf = ding(fernrohrKopf()); g.kopf.position.y = 1.18; g.add(g.kopf); }
-    else { const r = ding(this.rampeG ??= rampenGeo()), m = ding(this.mastG ??= mastGeo()), t = new THREE.Mesh(this.mastF ??= mastFlaeche(), new THREE.MeshStandardMaterial({ map: mastBild(o.name.de, this.weiten[o.id]), roughness: .7 })); r.position.y = o.kipp * RL / 2; r.rotation.x = atan2(o.kipp, 1); const q = RB / 2 + 2.1, x = o.x - o.fz * -q, z = o.z + o.fx * -q; void x; void z; const mast = new THREE.Group(); mast.add(m, t); mast.position.set(-q, this.ctx.world.height(o.x + o.fz * q, o.z - o.fx * q) - o.y, RL / 2 - 1); g.add(r, mast); g.tafel = t; }
-    g.position.set(o.x, o.y, o.z); g.rotation.y = o.h ?? 0; g.visible = false; this.grp.add(g); this.gross.set(o.id, g); return g;
+  /** Zwerg, Fernrohr oder Schanze. Am Stück kostet so ein Modell 5 bis 20 ms, darum hält der Bau nach jedem kleinen Teil an */
+  *modell(o) {
+    const g = new THREE.Group();
+    if (o.art === 'zwerg') g.add(ding(yield* zwergBau(o.muetze, o.jacke, o.ding))); else if (o.art === 'blick') { g.add(ding(this.fussG ??= fernrohrFuss())); yield; g.kopf = ding(this.kopfG ??= yield* kopfBau()); g.kopf.position.y = 1.18; g.add(g.kopf); }
+    else { const r = ding(this.rampeG ??= yield* rampenBau()); yield; const m = ding(this.mastG ??= mastGeo()); this.mastF ??= mastFlaeche(); yield; const bild = mastBild(o.name.de, this.weiten[o.id]); yield; const t = new THREE.Mesh(this.mastF, new THREE.MeshStandardMaterial({ map: bild, roughness: .7 })); r.position.y = o.kipp * RL / 2; r.rotation.x = atan2(o.kipp, 1); const q = RB / 2 + 2.1, x = o.x - o.fz * -q, z = o.z + o.fx * -q; void x; void z; const mast = new THREE.Group(); mast.add(m, t); mast.position.set(-q, this.ctx.world.height(o.x + o.fz * q, o.z - o.fx * q) - o.y, RL / 2 - 1); g.add(r, mast); g.tafel = t; }
+    g.position.set(o.x, o.y, o.z); g.rotation.y = o.h ?? 0; g.visible = o.d < WEIT[o.art]; this.grp.add(g); this.gross.set(o.id, g);
+  },
+  /** baut am nächsten bestellten Modell weiter, höchstens 1,5 ms je Bild und nur, was das gemeinsame Konto hergibt */
+  bauen() {
+    if (!this.werk.size) return; const ms = takt.zeit(this.ctx, 'fundstuecke', 1.5); if (!ms) return; const t0 = performance.now(); let b = null; for (const w of this.werk.values()) if (!b || w.o.d < b.o.d) b = w;
+    do if (b.gen.next().done) { this.werk.delete(b.o.id); break; } while (performance.now() - t0 < ms); takt.nimm(this.ctx, performance.now() - t0);
   },
   frisch() { this.takt = 0; for (const [id, g] of this.gross) if (g.tafel) this.malen(this.byId[id]); },
   malen(o) { const t = this.gross.get(o.id)?.tafel; if (t) { t.material.map?.dispose(); t.material.map = mastBild(o.name.de, this.weiten[o.id]); t.material.needsUpdate = true; } },
@@ -76,11 +82,11 @@ export default {
     for (const m of [this.pflock, this.blatt, this.schein]) { m.count = N.length; m.visible = N.length > 0; m.instanceMatrix.needsUpdate = true; }
     const T = this.arten.tafel; let n = 0; for (const o of T) o.d = hypot(o.x - P.x, o.z - P.z); const nah = T.filter((o) => o.d < 180).sort((a, b) => a.d - b.d).slice(0, 14); for (const o of nah) { _q.setFromEuler(_e.set(0, o.h, 0)); _m.compose(_p.set(o.x, o.y, o.z), _q, _s); this.tafeln.setMatrixAt(n++, _m); } this.tafeln.count = n; this.tafeln.visible = n > 0; this.tafeln.instanceMatrix.needsUpdate = true;
     const soll = nah.filter((o) => o.d < 70).slice(0, 5); for (const m of this.flaechen) if (m.o && !soll.includes(m.o)) { m.o = null; m.visible = false; } for (const o of soll) if (!this.flaechen.some((m) => m.o === o)) { const m = this.flaechen.find((q) => !q.o); if (!m) break; let t = this.bilder.get(o.id); if (!t) { if (!takt.darf(this.ctx, 'schilder', 4)) { this.takt = .04; break; } const t0 = performance.now(); t = tafelBild(o.fakt); takt.nimm(this.ctx, performance.now() - t0); this.bilder.set(o.id, t); if (this.bilder.size > 9) { const [k, alt] = this.bilder.entries().next().value; if (!this.flaechen.some((q) => q.material.map === alt)) { alt.dispose(); this.bilder.delete(k); } } } const leer = !m.material.map; m.material.map = t; if (leer) m.material.needsUpdate = true; m.o = o; m.position.set(o.x, o.y, o.z); m.rotation.y = o.h; m.visible = true; }
-    for (const art of ['zwerg', 'schanze', 'blick']) for (const o of this.arten[art]) { o.d = hypot(o.x - P.x, o.z - P.z); const an = o.d < (art === 'schanze' ? 420 : art === 'blick' ? 220 : 130), g = this.gross.get(o.id); if (g) g.visible = an; else if (an) { if (takt.darf(this.ctx, 'schilder', 4)) { const t0 = performance.now(); this.modell(o).visible = true; takt.nimm(this.ctx, performance.now() - t0); } else this.takt = .04; } }
+    for (const art of ['zwerg', 'schanze', 'blick']) for (const o of this.arten[art]) { o.d = hypot(o.x - P.x, o.z - P.z); const g = this.gross.get(o.id); if (g) g.visible = o.d < WEIT[art]; else if (o.d < WEIT[art] + VORLAUF) { if (!this.werk.has(o.id)) this.werk.set(o.id, { o, gen: this.modell(o) }); } else this.werk.delete(o.id); }
   },
 
   update(dt, ctx) {
-    this.uhr += dt; const pl = ctx.player, P = this.ort(), v = pl?.vehicle; if (!pl?.pos) return; if ((this.takt -= dt) <= 0) { this.takt = .4; this.auswahl(P); }
+    this.uhr += dt; const pl = ctx.player, P = this.ort(), v = pl?.vehicle; if (!pl?.pos) return; if ((this.takt -= dt) <= 0) { this.takt = .4; this.auswahl(P); } this.bauen();
     // Zettel: einsammeln und leises Klingeln
     const spielt = ctx.minigames?.active; let nah = null, m = 1e9; for (const o of this.nahe) { const d = hypot(o.x - P.x, o.z - P.z); if (d < m) { m = d; nah = o; } }
     if (nah && !spielt) { if (m < (v ? max(1.7, v.dims.w / 2 + 1.1) : 1.45) && abs(P.y - nah.y) < 3) this.nimm(nah); else if (m < 38 && abs(P.y - nah.y) < 14) { this.klang = (this.klang ?? .4) - dt; this.lang = this.letzter === nah ? this.lang + dt : 0; this.letzter = nah; if (this.klang <= 0) { const k = 1 - m / 38; this.klang = (3.1 - 2.2 * k) * (this.lang > 25 ? 2.4 : 1); ctx.audio?.play?.('chime', { pos: { x: nah.x, y: nah.y + 1, z: nah.z }, vol: .14 + .34 * k, rate: 1.12 + k * .34 }); } } }
@@ -95,10 +101,13 @@ export default {
   // --- Finden ---
   finde(id) { const o = this.byId[id]; if (o) this.melde(o); return !!o; },
   melde(o) {
-    if (this.found.has(o.id)) return false; this.found.add(o.id); this.merke(); const { n, von } = this.anzahl(o.art), { bus, save, ui, audio } = this.ctx; bus.emit('collect', { id: o.id, art: o.art, n, von, ernst: !!o.ernst });
+    if (this.found.has(o.id)) return false; this.found.add(o.id); const { n, von } = this.anzahl(o.art), { bus, save, ui, audio } = this.ctx, geld = (o.art === 'these' ? FUND.stufe[n] : n === von ? FUND.ganz[o.art] : 0) || 0; if (o.ernst) this.offen += geld; this.merke(); bus.emit('collect', { id: o.id, art: o.art, n, von, ernst: !!o.ernst });
     // Finderlohn je Stück; für das Lesen einer ernsten Tafel gibt es kein Geld, und danach ist es erst einmal still
-    if (!o.ernst && FUND[o.art]) save.addMoney(FUND[o.art], o.art); const geld = o.art === 'these' ? FUND.stufe[n] : n === von ? FUND.ganz[o.art] : 0; if (geld) setTimeout(() => { save.addMoney(geld, 'fund'); ui.toast({ de: `${n === von ? 'Alle' : n} ${o.group}. Philine legt ${geld} Euro dazu.` }, { icon: 'muenze', ms: 6000 }); audio?.play?.('coin', { vol: .6 }); }, o.ernst ? 40000 : 1500); return true;
+    if (!o.ernst) { if (FUND[o.art]) save.addMoney(FUND[o.art], o.art); if (geld) save.addMoney(geld, 'fund'); } // die Zugabe sofort: wer gleich danach schließt, soll sie haben
+    if (geld) setTimeout(() => { if (o.ernst && !this.auszahlen()) return; ui.toast({ de: `${n === von ? 'Alle' : n} ${o.group}. Philine legt ${geld} Euro dazu.` }, { icon: 'muenze', ms: 6000 }); audio?.play?.('coin', { vol: .6 }); }, o.ernst ? 40000 : 1500); return true;
   },
+  /** Zugabe nach einer ernsten Tafel: steht im Spielstand und kommt erst nach der stillen Zeit, spätestens beim nächsten Start */
+  auszahlen() { const n = this.offen; if (!n) return false; this.offen = 0; this.merke(); this.ctx.save.addMoney(n, 'fund'); return true; },
   nimm(o) {
     const i = this.nahe.indexOf(o); if (i >= 0) this.nahe.splice(i, 1); this.takt = 0; this.flug = { t: 0, x: o.x, y: o.y, z: o.z, h: o.dreh ?? 0 }; this.fliegt.visible = true; this.ctx.audio?.play?.('paper', { vol: .7 }); this.ctx.audio?.play?.('success', { vol: .32 }); if (this.melde(o)) this.zettel.push(o);
   },

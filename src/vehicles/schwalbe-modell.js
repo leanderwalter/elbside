@@ -190,7 +190,7 @@ function baueLack(lod, zu) {
   b.bone(K.schwingeHinten); if (f) { b.beide(() => { dunkel(b).stab([.066, .25, .25], [.068, R, HB], .0145, .013, 6); chrom(b).stab([.086, .315, .592], [.088, .45, .572], .0125, .0125, 7); dunkel(b).kasten(.02, .05, .035, .082, .29, HB - .015, { f: 0 }); }); b.mat('#6a6f73', .45, .6).welle(.0115, .19, 0, R, HB, 6); b.mat('#2f3134', .55).kasten(.022, .062, .34, -.062, .268, .43, { rx: -.03, f: .009 }).welle(.062, .02, -.062, R, HB, 14); }
   rad(b.bone(K.hinterrad), HB, true);
   // ---- Gepäckträger: zusammengeklappt schräg am Heck, mit Korb waagerecht
-  if (f) { chrom(b); b.beide(() => { b.stab([.062, .729, .802], [.058, .672, .762], .0055, .0055, 5).stab([.0605, .7, .86], [.052, .6, .815], .005, .005, 5).kasten(.017, .03, .006, .058, .672, .757, { rx: -.5, f: 0 }); }); } // Halter: Scharnier und Stütze am Heck
+  if (f) { chrom(b.bone(0)); b.beide(() => { b.stab([.062, .729, .802], [.058, .672, .762], .0055, .0055, 5).stab([.0605, .7, .86], [.052, .6, .815], .005, .005, 5).kasten(.017, .03, .006, .058, .672, .757, { rx: -.5, f: 0 }); }); } // Halter: Scharnier und Stütze am Heck
   { const alt = b.mx; b.bone(K.traeger); if (!zu.korb && !zu.geschenke) b.mx = klapp(HOCH); chrom(b);
     if (f) { zug(b, spiegeln([[.062, .728, .8], [.063, .728, .92], [.063, .728, 1.03], [.056, .735, 1.062], [.036, .742, 1.075], [0, .743, 1.078]]), .0062, 1, 5); for (const [y, z] of [[.729, .812], [.728, .93], [.728, 1.02]]) b.stab([-.062, y, z], [.062, y, z], .0055, .0055, 4); gummi(b); for (const x of [-.03, 0, .03]) b.kasten(.012, .009, .2, x, .733, .915, { f: 0 }); chrom(b).beide(() => b.kasten(.02, .02, .018, .062, .726, .812, { f: 0 })); }
     else b.beide(() => b.stab([.062, .728, .8], [.062, .728, 1.07], .009)).stab([-.062, .728, 1.07], [.062, .728, 1.07], .009);
@@ -307,15 +307,21 @@ function baueGlas() {
 }
 
 // ---------------------------------------------------------------- Material
-const SPIEGEL = `float um = atan(rW.x, rW.z), zeile = .055 + .03 * sin(um * 9.) * sin(um * 23. + 1.3), chrom = smoothstep(.3, .7, vM.y); vec3 himmel = mix(uHor * 1.1, uSky, smoothstep(0., .62, rW.y)), boden = mix(uHor * .5, uGnd * .85, min(1., -rW.y * 3.)), env = mix(boden, himmel, smoothstep(-.3 * (1. - chrom) - .012, .22 * (1. - chrom) + .012, rW.y)); env = mix(env, uGnd * .34, chrom * smoothstep(-.03, .0, rW.y) * (1. - smoothstep(zeile, zeile + .035, rW.y))); env *= uEnv * mix(.3 + .7 * smoothstep(.04, .5, rW.y), 1., chrom);`;
+/** Umgebung im Lack und im Chrom. In den Rückspiegeln zwischen Häusern: Straßenflucht nach hinten, links und rechts Fassaden (uStrasse) */
+const SPIEGEL = `float um = atan(rW.x, rW.z), zeile = .055 + .03 * sin(um * 9.) * sin(um * 23. + 1.3), chrom = smoothstep(.3, .7, vM.y); vec3 himmel = mix(uHor * 1.1, uSky, smoothstep(0., .62, rW.y)), boden = mix(uHor * .5, uGnd * .85, min(1., -rW.y * 3.)), env = mix(boden, himmel, smoothstep(-.3 * (1. - chrom) - .012, .22 * (1. - chrom) + .012, rW.y)); env = mix(env, uGnd * .34, chrom * smoothstep(-.03, .0, rW.y) * (1. - smoothstep(zeile, zeile + .035, rW.y)));
+  if (vM.x < .04 && chrom > .99 && uStrasse.x + uStrasse.y > .01) { float th = um - uStrasse.z; th -= 6.28319 * floor(th / 6.28319 + .5); float sd = th > 0. ? uStrasse.y : uStrasse.x, d = 5.5 / max(abs(sin(th)), .03), lang = d * cos(th), hN = fract(sin(floor(lang / 9.) * 12.99 + (th > 0. ? 17. : 3.)) * 43758.5), hoch = 7. + 4.5 * hN, yH = 1.3 + d * rW.y / max(length(rW.xz), .01), weich = .02 * d;
+    vec3 putz = uHor * mix(vec3(.72, .64, .5), vec3(.6, .47, .38), fract(hN * 7.3)) * (.75 + .4 * fract(hN * 3.7)); float fx = fract(lang / 2.6), fy = fract((yH - .6) / 2.9); putz *= 1. - .5 * step(.3, fx) * step(fx, .72) * step(.3, fy) * step(fy, .75) * smoothstep(60., 12., lang); putz = mix(putz, uHor * vec3(.42, .2, .14), smoothstep(hoch - 2.2, hoch - 2.2 + weich, yH));
+    env = mix(env, uGnd * .8, max(sd, smoothstep(30., 6., lang)) * smoothstep(weich, 0., yH)); env = mix(env, putz, sd * smoothstep(-weich, 0., yH) * smoothstep(hoch + weich, hoch, yH)); }
+  env *= uEnv * mix(.3 + .7 * smoothstep(.04, .5, rW.y), 1., chrom);`;
+/** Rückspiegel: uStrasse = (Häuser links 0..1, rechts 0..1, Fahrtrichtung); ohne Häuser offenes Land. Setzt schwalbe.js in der Ich-Ansicht */
 /** Lichterkette aller Schwalben: Helligkeit, Zeit (setzt weihnachtsstadt-schwalbe.js) */
 export const KETTE = { value: new THREE.Vector2(1.6, 0) };
 /** Lack aus bikes.js, dazu matte Farben und ein Horizont, der sich im Chrom spiegelt; im Lack stehen auf Augenhöhe Häuser statt Himmel */
 function schwalbenlack(f) {
-  const m = lack(f.lack, f.sitz), alt = m.onBeforeCompile; m.userData.u.uMatt = { value: f.matt ? .58 : 0 }; m.userData.u.uKette = KETTE;
+  const m = lack(f.lack, f.sitz), alt = m.onBeforeCompile; m.userData.u.uMatt = { value: f.matt ? .58 : 0 }; m.userData.u.uKette = KETTE; m.userData.u.uStrasse = { value: new THREE.Vector3() };
   m.onBeforeCompile = function (sh, r) { alt.call(this, sh, r); sh.fragmentShader = sh.fragmentShader.replace('uniform float uEnv;', 'uniform float uEnv, uMatt;').replace('float roughnessFactor = vM.x;', 'float rauh = abs(vM.w - 1.) < .5 ? max(vM.x, uMatt) : vM.x; float roughnessFactor = rauh;').replace('smoothstep(.62, .2, vM.x)', 'smoothstep(.62, .2, rauh)').replace(/vec3 env = \(rW\.y > 0\.[^;]*;/, SPIEGEL)
-    .replace('uniform float uEnv, uMatt;', 'uniform float uEnv, uMatt; uniform vec2 uKette;').replace('vM.z < 3.5 ? uLicht.z : uLicht.w', 'vM.z < 3.5 ? uLicht.z : vM.z < 4.5 ? uLicht.w : uKette.x * (.68 + .32 * sin(uKette.y * 2.6 + fract(vM.z) * 50.))'); };
-  m.customProgramCacheKey = () => 'schwalbe2'; return m;
+    .replace('uniform float uEnv, uMatt;', 'uniform float uEnv, uMatt; uniform vec2 uKette; uniform vec3 uStrasse;').replace('vM.z < 3.5 ? uLicht.z : uLicht.w', 'vM.z < 3.5 ? uLicht.z : vM.z < 4.5 ? uLicht.w : uKette.x * (.68 + .32 * sin(uKette.y * 2.6 + fract(vM.z) * 50.))'); };
+  m.customProgramCacheKey = () => 'schwalbe3'; return m;
 }
 function schildmaterial(licht) {
   const m = new THREE.MeshStandardMaterial({ map: blatt(), alphaTest: .45, roughness: .55, side: THREE.DoubleSide }); m.defines = { ...m.defines, BEWEGT: '' }; m.userData.u = { uLicht: { value: licht } };

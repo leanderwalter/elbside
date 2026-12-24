@@ -17,7 +17,7 @@ export function material() {
     s.uniforms.uAn = U.uAn; s.uniforms.uZeit = U.uZeit;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aG; varying vec4 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = aG;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vG; uniform float uAn, uZeit;\n' + GLSL_FLACKER)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vG.z;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vG.w;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vG.z; if ( vG.z > 1.5 ) { roughnessFactor -= 2.; weltDecke = 0.; }').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vG.w;')
       .replace('#include <emissivemap_fragment>', 'if ( vG.x > .001 ) totalEmissiveRadiance += diffuseColor.rgb * vG.x * uAn * flacker( vG.y, uZeit );');
   };
   m.customProgramCacheKey = () => 'weihnachtsschmuck'; return m;
@@ -49,7 +49,9 @@ const ZACKEN = (() => { const l = [], N = (a) => { const q = hypot(...a); return
 export class Werk {
   constructor() { this.P = []; this.N = []; this.F = []; this.G = []; this.I = []; this.L = []; this.K = []; this.m = null; this.c = [1, 1, 1]; this.g = [0, -1, .8, 0]; this.r = zufall(7); }
   /** Farbe, Rauheit, Metall, Glühen (1 = Papier von innen, 3 = Lämpchen), Phase */
-  farbe(h, rauh = .85, metall = 0, glut = 0, phase = -1) { this.c = Array.isArray(h) ? h : rgb(h); this.g = [glut, phase, rauh, metall]; return this; }
+  farbe(h, rauh = .85, metall = 0, glut = 0, phase = -1) { this.c = Array.isArray(h) ? h : rgb(h); this.g = [glut, phase, rauh + (this.dach ? 2 : 0), metall]; return this; }
+  /** Was fn baut, steht unter einem Dach: Darauf bleibt kein Schnee liegen */
+  trocken(fn) { this.dach = true; fn(); this.dach = false; return this; }
   hell(k) { const c = this.c; this.c = [c[0] * k, c[1] * k, c[2] * k]; return this; }
   /** Untergruppe: verschoben, um y gedreht, geneigt (rx, rz), vergrößert */
   an(x, y, z, ry, fn, s = 1, rx = 0, rz = 0) { const alt = this.m, m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(s, s, s)); this.m = alt ? alt.clone().multiply(m) : m; this.s = (this.s ?? 1) * s; fn(this); this.m = alt; this.s /= s; return this; }

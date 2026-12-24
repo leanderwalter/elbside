@@ -33,6 +33,13 @@ export class Net {
   usable(e) { return e.a !== e.b && e.c <= 4 && !(e.c === 4 && e.w < 4); }
   /** erlaubte Folgekanten (ohne Wenden) */
   next(d) { const c = this._next ??= new Map(); let l = c.get(d); if (l) return l; l = []; const h = this.headEnd(d); for (const a of this.r.adj[this.to(d)]) { const q = a.e.i * 2 + (a.dir < 0 ? 1 : 0); if (q === (d ^ 1) || !this.ok[q] || Math.abs(wrap(this.headStart(q) - h)) > 2.75) continue; l.push(q); } c.set(d, l); return l; }
+  /** Welche Spuren der Kante a führen auf die Folgekante d? -> [von, bis]. Geradeaus dürfen alle, rechts herum nur die rechte, links herum nur die linke; gabelt es sich ohne Geradeaus, teilen sich die Spuren auf. So kreuzt an keinem Knoten jemand den Weg des Nachbarn. */
+  spuren(a, d) {
+    const c = this._spuren ??= new Map(), id = a * 65536 + d; let r = c.get(id); if (r) return r; const n = this.count(a), h = this.headEnd(a), w = (q) => wrap(this.headStart(q) - h), l = this.next(a).slice().sort((p, q) => w(p) - w(q)), i = l.indexOf(d); let g = -1; l.forEach((q, k) => { if (Math.abs(w(q)) <= .5 && (g < 0 || Math.abs(w(q)) < Math.abs(w(l[g])))) g = k; });
+    if (n < 2 || i < 0) r = [0, n - 1]; else if (g < 0) r = [Math.floor(i * n / l.length), Math.ceil((i + 1) * n / l.length) - 1]; else if (i === g) r = [0, Math.min(n, this.count(d)) - 1]; else r = i < g ? [0, 0] : [n - 1, n - 1]; c.set(id, r); return r;
+  }
+  /** Spur auf der Folgekante d, wenn man auf Spur k der Kante a ankommt; ziel = gewünschte Spur, falls es breiter wird. Die Reihenfolge der Spuren bleibt immer erhalten, wird es schmaler, läuft die linke aus. */
+  folge(a, k, d, ziel = 0) { const m = this.count(d), [u, o] = this.next(a).length > 1 ? this.spuren(a, d) : [0, this.count(a) - 1], n = o - u + 1, q = clamp(k - u, 0, n - 1); return m > n ? clamp(ziel, Math.floor(q * m / n), Math.floor((q + 1) * m / n) - 1) : Math.min(q + (k > o ? k - o : 0), m - 1); }
   border(i) { const { x, z } = this.r.node(i); return x < X0 + 45 || x > X1 - 45 || z < Z0 + 45 || z > Z1 - 45; }
 
   /** Größter Teil des Netzes, in dem man von überall überallhin kommt (Sackgassen fallen heraus, Kartenrand zählt als verbunden) */
@@ -68,7 +75,7 @@ export class Net {
     // auf die Spur versetzen (Gehrung)
     const n = X.length, ox = [], oz = [], cu = [0]; for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1); let ux = X[i] - X[a], uz = Z[i] - Z[a], vx = X[b] - X[i], vz = Z[b] - Z[i]; let l = Math.hypot(ux, uz), q = Math.hypot(vx, vz); if (!l) { ux = vx; uz = vz; l = q; } if (!q) { vx = ux; vz = uz; q = l; } ux /= l; uz /= l; vx /= q; vz /= q; let nx = -(uz + vz), nz = ux + vx; const nl = Math.hypot(nx, nz) || 1; nx /= nl; nz /= nl; const c = Math.max(.6, nx * -uz + nz * ux); ox.push(X[i] + nx * off / c); oz.push(Z[i] + nz * off / c); if (i) cu.push(cu[i - 1] + Math.hypot(ox[i] - ox[i - 1], oz[i] - oz[i - 1])); }
     const T = cu[n - 1], q0 = this.trim(this.from(d), e), q1 = this.trim(this.to(d), e), qk = Math.min(1, T * .94 / (q0 + q1 || 1)), s0 = q0 * qk, s1 = T - q1 * qk, len = Math.max(.5, s1 - s0), N = Math.max(2, Math.ceil(len / STEP) + 1);
-    L = this._seg(N); L.d = d; L.k = k; L.turn = false; L.edge = e; for (let i = 0, j = 1; i < N; i++) { const s = s0 + len * i / (N - 1); while (j < n - 1 && cu[j] < s) j++; const t = clamp((s - cu[j - 1]) / (cu[j] - cu[j - 1] || 1), 0, 1); L.x[i] = ox[j - 1] + (ox[j] - ox[j - 1]) * t; L.z[i] = oz[j - 1] + (oz[j] - oz[j - 1]) * t; L.y[i] = e.y ? Y[j - 1] + (Y[j] - Y[j - 1]) * t : NaN; }
+    L = this._seg(N); L.d = d; L.k = k; L.turn = false; L.edge = e; { const x = this.degree(this.to(d)) > 2 ? Math.min(9, this._need(this.to(d), e) - q1 * qk) : 0; L.fehl = x > 1.5 ? x : 0; } /* so viel fehlt der kurzen Kante bis zur richtigen Haltlinie */ for (let i = 0, j = 1; i < N; i++) { const s = s0 + len * i / (N - 1); while (j < n - 1 && cu[j] < s) j++; const t = clamp((s - cu[j - 1]) / (cu[j] - cu[j - 1] || 1), 0, 1); L.x[i] = ox[j - 1] + (ox[j] - ox[j - 1]) * t; L.z[i] = oz[j - 1] + (oz[j] - oz[j - 1]) * t; L.y[i] = e.y ? Y[j - 1] + (Y[j] - Y[j - 1]) * t : NaN; }
     this._smooth(L, 5); this._finish(L, this.limit(e)); /* s: gehalten wird 5 m davor, also 1 m vor dem Schrankenbaum; z: letztes Gleis */ L.gates = (this.gates.get(e.i) ?? []).map((g) => { const f = T / (e.len || 1), a = (rev ? e.len - g.s1 : g.s0) * f - s0, b = (rev ? e.len - g.s0 : g.s1) * f - s0; return { g, s: a - g.m + 2.4, z: b }; }).sort((a, b) => a.s - b.s); this.lanes.set(id, L); return L;
   }
   /** zulässige Geschwindigkeit m/s */
@@ -82,7 +89,7 @@ export class Net {
     const len = Math.max(.3, cu[M]), N = Math.max(2, Math.ceil(len / 1) + 1), br = A.edge.y || B.edge.y; T = this._seg(N); T.turn = true; T.d = B.d; T.k = B.k; T.a = A; T.b = B; T.node = this.to(A.d); T.edge = B.edge; T.gates = [];
     for (let i = 0, j = 1; i < N; i++) { const s = len * i / (N - 1); while (j < M && cu[j] < s) j++; const t = clamp((s - cu[j - 1]) / (cu[j] - cu[j - 1] || 1), 0, 1); T.x[i] = qx[j - 1] + (qx[j] - qx[j - 1]) * t; T.z[i] = qz[j - 1] + (qz[j] - qz[j - 1]) * t; T.y[i] = br ? A.y[a] + (B.y[0] - A.y[a]) * i / (N - 1) : NaN; }
     this._finish(T, Math.max(Math.min(this.limit(A.edge), this.limit(B.edge)), 5)); T.angle = wrap(h2 - h1); { const k0 = Math.abs(wrap(this.angle(T, 0) - h1)), k1 = Math.abs(wrap(this.angle(T, T.len) - h2)), f = (k) => k > .08 ? Math.max(2.2, Math.sqrt(ALAT * 1.6 / k)) : 99; T.v[0] = Math.min(T.v[0], f(k0)); T.v[N - 1] = Math.min(T.v[N - 1], f(k1)); for (let i = N - 2; i >= 0; i--) T.v[i] = Math.min(T.v[i], Math.sqrt(T.v[i + 1] ** 2 + 2 * BRAKE * T.ds)); } const deg = this.degree(T.node); T.free = deg <= 2; // Blinker: +1 links, -1 rechts
-    T.blink = deg > 2 && !this.ring[B.d >> 1] ? (this.ring[A.d >> 1] ? -1 : Math.abs(T.angle) > .5 ? Math.sign(T.angle) : 0) : 0; this.turns.set(id, T); return T;
+    T.blink = deg > 2 && !this.ring[B.d >> 1] ? (this.ring[A.d >> 1] ? -1 : Math.abs(T.angle) > .5 ? Math.sign(T.angle) : 0) : 0; (B.von ??= []).push(T); this.turns.set(id, T); return T;
   }
   degree(i) { let n = 0; for (const a of this.r.adj[i]) if (a.e.c <= 4 && (this.ok[a.e.i * 2] || this.ok[a.e.i * 2 + 1])) n++; return n; }
   _seg(n) { return { n, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), v: new Float32Array(n), occ: [], len: 0, ds: 1 }; }
@@ -119,7 +126,7 @@ export class Net {
   }
   /** Schneiden sich zwei Kurven desselben Knotens? */
   conflict(A, B) {
-    if (A === B || A.a === B.a) return false; if (A.b === B.b) return true; if (A.a.d === B.a.d && A.b.d === B.b.d) return false; const lim = A.a.d === (B.b.d ^ 1) && B.a.d === (A.b.d ^ 1) ? 4 : 6.8, k = A.a.d < B.a.d ? A : B, l = k === A ? B : A; let m = this.conf.get(k); if (!m) this.conf.set(k, m = new Map()); let r = m.get(l); if (r != null) return r; r = false;
+    if (A === B || A.a === B.a) return false; if (A.b === B.b) return true; if (A.a.d === B.a.d && A.b.d === B.b.d) return (A.a.k - B.a.k) * (A.b.k - B.b.k) < 0; /* nebeneinander abbiegen geht, solange sich die Spuren nicht kreuzen */ const lim = A.a.d === (B.b.d ^ 1) && B.a.d === (A.b.d ^ 1) ? 4 : 6.8, k = A.a.d < B.a.d ? A : B, l = k === A ? B : A; let m = this.conf.get(k); if (!m) this.conf.set(k, m = new Map()); let r = m.get(l); if (r != null) return r; r = false;
     for (let i = 0; i < k.n && !r; i++) for (let j = 0; j < l.n; j++) if ((k.x[i] - l.x[j]) ** 2 + (k.z[i] - l.z[j]) ** 2 < lim) { r = true; break; } m.set(l, r); return r;
   }
 

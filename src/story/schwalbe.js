@@ -50,7 +50,7 @@ export default {
   id: 'schwalbe', mine: null, cache: {}, farben: FARBEN,
 
   init(ctx) {
-    this.ctx = ctx; { const roh = obj(ctx.save.get('schwalbe', {})); this.st = passend(LEER(), roh); if (Array.isArray(roh.farbe) && roh.farbe.every((f) => typeof f === 'string') && roh.farbe.length) this.st.farbe = roh.farbe; } this.uhr = 0; this.ruht = 0; this.zuletzt = -99; this.gut = null; this.fahrt = 0; this.tippT = 16; this.auftritt = null; this.wartet = null; const { bus } = ctx;
+    this.ctx = ctx; { const roh = obj(ctx.save.get('schwalbe', {})); this.st = passend(LEER(), roh); if (Array.isArray(roh.farbe) && roh.farbe.every((f) => typeof f === 'string') && roh.farbe.length) this.st.farbe = roh.farbe; } this.uhr = 0; this.ruht = 0; this.zuletzt = -99; this.gut = null; this.fahrt = 0; this.tippT = 9; this.auftritt = null; this.wartet = null; const { bus } = ctx;
     this.fahrtwind = new Fahrtwind(this); this.sozius = new Sozius(this); this.orte = new Orte(this); this.zubehoer = new Zubehoer(this);
     import('./schwalbe-ueberraschungen.js').then((m) => m.start(this)).catch((e) => console.error('[überraschungen]', e)); // Szenen und Schilder am Wegrand
     import('../vehicles/schwalbe-modell.js').then((m) => { if (m.FARBEN?.length) this.farben = FARBEN = m.FARBEN.map((f) => ({ ...f })); }).catch(() => {});
@@ -172,7 +172,7 @@ export default {
   _start(dt) {
     const W = this.wartet, { ctx } = this, { menu, player: P, sky, cam } = ctx; if (!W) return; W.t += dt; if (menu?.busy && W.t < 14) return; this.wartet = null; if (ctx.story?.active || ctx.minigames?.active || menu?.modus !== 'frei') return;
     const p = P.pos, S = W.stand, weiter = S && hypot((P.vehicle?.pos ?? p).x - S.x, (P.vehicle?.pos ?? p).z - S.z) < 1.5; this.st.hat = true; const auf = (v) => { v.schonAn = true; P.pos.set(v.pos.x, v.pos.y, v.pos.z); P.object3d.position.copy(P.pos); P.enter(v); v.starten?.(true); cam && (cam.yaw = v.heading, cam.pitch = .17); cam?.snap?.(true); setTimeout(() => { v.schonAn = false; }, 1500); };
-    if (weiter) { const s = this.st; if (s.x != null && s.sitzt && hypot(s.x - S.x, s.z - S.z) < 30) { const v = this.hol(S.x, S.z, S.h, S.y); if (v) auf(v); } else if (s.x != null) this.hol(s.x, s.z, s.h, s.y); else this._daneben(); this._schreib(); return; }
+    if (weiter) { const s = this.st; if (s.x != null && (s.sitzt || /^(schwalbe|moped)$/.test(S.v?.typ ?? '')) && hypot(s.x - S.x, s.z - S.z) < 30) { /* der Weg ins Startmenü setzt ab, das Blatt weiß noch, dass man fuhr */ const v = this.hol(S.x, S.z, S.h, S.y); if (v) auf(v); } else if (s.x != null) this.hol(s.x, s.z, s.h, s.y); else this._daneben(); this._schreib(); return; }
     const leih = P.vehicle; if (leih?.type === 'schwalbe' && leih !== this.mine) { const { x, y, z } = leih.pos, h = leih.heading; P.exit(true, true); ctx.vehicles.remove(leih); const v = this.hol(x, z, h, y); if (v) auf(v); }
     else if (!leih && hypot(p.x + 2, p.z - 14) < 30) { const S = ctx.edition?.winter ? START_W : START, q = passt(ctx, S.x, S.z, S.h, ctx.world.height(S.x, S.z) + .3) ? S : this._platz({ ...S, y: ctx.world.height(S.x, S.z), blick: S.h }) ?? S; if (menu?.zeit === undefined) sky?.setHour?.(ctx.edition?.winter ? 16.5 : GOLD); const v = this.hol(q.x, q.z, S.h); if (v) { auf(v); this._schwenk(v); } }
     else if (leih) { const s = this.st.x != null && this._trocken(this.st) ? this.st : START; this.hol(s.x, s.z, s.h, s.y ?? undefined); } // fährt gerade etwas anderes: sie bleibt, wo sie war
@@ -189,13 +189,17 @@ export default {
   },
   _daneben() { const P = this.ctx.player, p = P.vehicle?.pos ?? P.pos, q = this._platz({ x: p.x, y: p.y, z: p.z, blick: P.heading }) ?? this.gut; if (q) this.hol(q.x, q.z, q.h, q.y); },
 
-  // ---------------------------------------------------------------- Hinweise auf der ersten Fahrt, einer nach dem anderen
-  tipp(id, text) { const s = this.st.tipps; if (s[id]) return false; s[id] = 1; this.merken(); if (text || TIPPS[id]) this.ctx.ui.toast({ de: text ?? TIPPS[id](this) }, { icon: 'moped', ms: 6200 }); this.tippT = 17; return true; },
+  // ---------------------------------------------------------------- Hinweise auf der ersten Fahrt, einer nach dem anderen und immer nur eine Taste
+  tipp(id, text) { const s = this.st.tipps; if (s[id]) return false; s[id] = 1; this.merken(); if (text || TIPPS[id]) this.ctx.ui.toast({ de: text ?? TIPPS[id](this) }, { icon: 'moped', ms: 6200 }); this.tippT = 22; return true; },
+  /** Gerade liest oder hört man schon etwas anderes: Lernkarte, Fenster, Gespräch, eine andere Meldung */
+  _beschaeftigt() { const { ctx } = this, k = document.documentElement.classList; return !!(ctx.minigames?.active || ctx.player.locked || ctx.menu?.hwAkt || ctx.ui?.isOpen?.() || ctx.ui?.e?.toasts?.childElementCount || k.contains('st-redet') || k.contains('ma-redet')); },
+  /** Jeder Hinweis kommt dann, wenn man ihn gerade brauchen kann, und nur, wenn man die Taste noch nicht von selbst gefunden hat. Die Lernkarten (menu.js) gehen vor: Zwischen zweien liegen 3,5 s, darum erst nach 5 ruhigen Sekunden */
   _tipps(dt) {
-    const { ctx } = this, s = this.st.tipps, v = this.faehrt, c = v?.controls; if (ctx.minigames?.active || ctx.player.locked) return; if (this.fahrtwind.kette?.n > 1 && !s.kette) this.nachKette = true;
-    if (v) { if (c.boost && v.speed > 9) s.ducken = 1; if (c.pitch && v.speed > 3) s.rad = 1; if (c.handbrake && abs(c.steer) > .3 && v.speed > 5) s.quer = 1; } if (ctx.touch?.on || (this.tippT -= dt) > 0) return;
+    const { ctx } = this, s = this.st.tipps, v = this.faehrt, c = v?.controls; if (this.fahrtwind.kette?.n > 1 && !s.kette) this.nachKette = true;
+    if (v) { if (c.boost && v.speed > 9) s.ducken = 1; if (c.pitch && v.speed > 3) s.rad = 1; if (c.handbrake && abs(c.steer) > .3 && v.speed > 5) s.quer = 1; if (c.horn) s.hupe = 1; }
+    this.stille = this._beschaeftigt() ? 0 : (this.stille ?? 0) + dt; if (ctx.touch?.on /* dort steht es auf den Knöpfen */ || (this.tippT -= dt) > 0 || this.stille < 5) return;
     if (!v) { if (this.mine && !ctx.player.vehicle && ctx.player.mode === 'foot' && this.fahrt > 8 && hypot(ctx.player.pos.x - this.mine.pos.x, ctx.player.pos.z - this.mine.pos.z) > 9) this.tipp('ruf'); return; }
-    if (v.speed > 14.5 && this.fahrt > 20) return void (this.tipp('ducken')); if (v.speed > 6 && v.speed < 14 && this.fahrt > 45 && !s.quer) return void (this.tipp('quer')); if (v.speed > 4 && v.speed < 12 && this.fahrt > 70 && !s.rad) return void (this.tipp('rad')); if (this.nachKette && !this.fahrtwind.kette) this.tipp('kette');
+    const u = v.speed, L = abs(c.steer), f = this.fahrt; for (const [id, jetzt] of [['quer', f > 8 && u > 6 && u < 15 && L > .3], ['ducken', f > 18 && u > 12.5 && L < .2], ['rad', f > 50 && u > 4 && u < 12 && L < .2], ['hupe', f > 80 && u > 3], ['kette', this.nachKette && !this.fahrtwind.kette]]) if (jetzt && !s[id]) return void this.tipp(id);
   },
 
   // ---------------------------------------------------------------- Takt
@@ -209,7 +213,7 @@ export default {
   frame(real) { this._start(real); if (this.schwenkt && this.ctx.cam.fn !== this.schwenkt) { this.schwenkt = null; this.ctx.ui?.show?.('schwenk'); } }, // jemand anders hat die Kamera genommen: Anzeigen zurück
   /** nie verloren: verschwunden, versunken oder umgefallen wird leise geheilt; Fahrzeuge der Geschichte werden zur eigenen */
   _huete() {
-    const { ctx } = this, { player: P, world: w, story } = ctx; if (this.spielt && !this.st.hat && !story?.active && !this.wartet && !ctx.minigames?.active && !ctx.query.has('test') && !ctx.menu?.open) { this.give({ still: true }); this._marke(true); ctx.ui.toast({ de: `Käthe leiht dir ihre Schwalbe. ${this._taste('schwalbe')} ruft sie, egal wo du bist.` }, { icon: 'moped', ms: 6000 }); }
+    const { ctx } = this, { player: P, world: w, story } = ctx; if (ctx.save.get('schwalbe.hilfe') === 0) { ctx.save.set('schwalbe.hilfe', 1); this.st.tipps = {}; this.merken(); } // im Menü „Hinweise noch mal zeigen“ gewählt if (this.spielt && !this.st.hat && !story?.active && !this.wartet && !ctx.minigames?.active && !ctx.query.has('test') && !ctx.menu?.open) { this.give({ still: true }); this._marke(true); ctx.ui.toast({ de: `Käthe leiht dir ihre Schwalbe. ${this._taste('schwalbe')} ruft sie, egal, wo du bist.` }, { icon: 'moped', ms: 6000 }); }
     if (!this.besitzt || ctx.minigames?.active) return;
     if (story?.active) { const e = this._ausGeschichte(); if (e && e !== this.mine) { const m = this.faehrt; if (!m) this._nimm(e); else if (hypot(m.pos.x - e.pos.x, m.pos.z - e.pos.z) < 25) { const { x, y, z } = m.pos, h = m.heading, a = m.vel.clone(); P.exit(true, true); e.place(x, z, h, y); e.schonAn = true; e.vel.copy(a); this._nimm(e); P.enter(e); setTimeout(() => { e.schonAn = false; }, 1500); } return; } }
     const v = this.mine; if (!v || v.removed) { this.mine = null; if (this.auftritt) return; const s = this.st, p = P.vehicle?.pos ?? P.pos; if (s.x == null) this._daneben(); else if (hypot(s.x - p.x, s.z - p.z) > 3 && this._trocken(s)) this.hol(s.x, s.z, s.h, s.y); else this._daneben(); return; }
@@ -221,8 +225,9 @@ export default {
 const TIPPS = {
   ducken: (s) => `${s._taste('sprint')} halten: flach machen. Sieht albern aus, ist aber schneller.`,
   quer: (s) => `${s._taste('handbrake')} in der Kurve: Dann darf das Heck auch mal zuerst.`,
+  hupe: (s) => `${s._taste('horn')} hupt, ${s._taste('lights')} schaltet das Licht. Mehr Schalter hat sie nicht.`,
   rad: (s) => `${s._taste('yawL')} halten: Vorderrad hoch. Gas weg, und es kommt wieder runter.`,
-  ruf: (s) => `Geh ruhig. ${s._taste('schwalbe')} pfeift sie wieder her, egal wo du bist.`,
+  ruf: (s) => `Geh ruhig. ${s._taste('schwalbe')} pfeift sie wieder her, egal, wo du bist.`,
   kette: () => 'Mehrere Kunststücke hintereinander zählen mehr. Das heißt hier Fahrtwind.',
   sozius: (s) => `Da will jemand mit. Daneben anhalten und ${s._taste('talk')} drücken.`,
 };

@@ -4,13 +4,14 @@
 // anlauf(ctx, platz, p) -> {x, y, z, m} | null        freie Gerade, auf der sie heranrollen kann
 // randplatz(ctx, x, z, {max, seite}) -> {x, y, z, h, sx, sz, weg} | null   Platz am Straßenrand; h schaut zur Straße, (sx, sz) = Haltepunkt auf der Straße
 // merkeHaeuser(liste), drin(x, z)                     Umrisse der Wahrzeichen (aus 'tile:buildings')
+// gleise(world)                       Suchnetz der Gleise, entsteht beim ersten Fragen (einige ms) oder vorab
 // gleisNah(world, x, z) -> Abstand zum nächsten Gleis in Metern (höchstens 32)
 const { sin, cos, abs, max, min, hypot, atan2, PI } = Math, TAU = PI * 2;
 const dreh = (a) => atan2(sin(a), cos(a));
 
 // ---------------------------------------------------------------- Gleise
 const GLEIS = new WeakMap(), zk = (i, j) => i * 73856093 ^ j * 19349663;
-function gleise(w) {
+export function gleise(w) {
   let g = GLEIS.get(w); if (g) return g; g = new Map(); GLEIS.set(w, g);
   for (const l of w.rail?.lines ?? []) { const p = l.p; for (let k = 3; k + 2 < p.length; k += 3) { const s = [p[k - 3], p[k - 1], p[k], p[k + 2]]; for (let i = Math.floor(min(s[0], s[2]) / 32); i <= Math.floor(max(s[0], s[2]) / 32); i++) for (let j = Math.floor(min(s[1], s[3]) / 32); j <= Math.floor(max(s[1], s[3]) / 32); j++) { const q = zk(i, j); if (!g.has(q)) g.set(q, []); g.get(q).push(s); } } }
   return g;
@@ -36,9 +37,9 @@ export function frei(ctx, ax, ay, az, bx, bz, r = .3) {
   const w = ctx.world, L = hypot(bx - ax, bz - az), n = max(1, Math.ceil(L / .4)); let y = ay;
   for (let i = 1; i <= n; i++) { const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n, g = w.ground(x, z, y, .6).y; if (y - g > 1.2) return false; y = g; if (nass(w, x, z, y) || w.collideCircle(x, z, r, y, 1.4, .5).hit) return false; } return true;
 }
-/** Steht etwas auf Hüfthöhe dazwischen (Leitplanke, Geländer, Zaun)? Dünne Körper schlüpfen sonst zwischen den Messpunkten von frei() durch */
+/** Steht etwas auf Hüfthöhe dazwischen (Leitplanke, Geländer, Zaun; tief: auch die niedrige Leitplanke auf dem Mittelstreifen der Brücke)? Dünne Körper schlüpfen sonst zwischen den Messpunkten von frei() durch */
 const VON = { x: 0, y: 0, z: 0 }, HIN = { x: 0, y: 0, z: 0 };
-function zaun(w, ax, ay, az, bx, bz) { const L = hypot(bx - ax, bz - az); if (L < .8) return false; HIN.x = (bx - ax) / L; HIN.z = (bz - az) / L; VON.x = ax; VON.z = az; for (const h of [.6, .9]) { VON.y = ay + h; const t = w.raycast(VON, HIN, L, { noTerrain: true }); if (t && t.dist < L - .5) return true; } return false; }
+function zaun(w, ax, ay, az, bx, bz, tief = false) { const L = hypot(bx - ax, bz - az); if (L < .8) return false; HIN.x = (bx - ax) / L; HIN.z = (bz - az) / L; VON.x = ax; VON.z = az; for (const h of tief ? [.28, .6, .9] : [.6, .9]) { VON.y = ay + h; const t = w.raycast(VON, HIN, L, { noTerrain: true }); if (t && t.dist < L - (tief ? .1 : .5)) return true; } return false; }
 /** so viele Meter kann man von hier in Richtung h losfahren, ohne anzuecken, abzustürzen oder nass zu werden (höchstens weit) */
 export function auslauf(ctx, x, y, z, h, weit = 12) {
   const w = ctx.world, fx = -sin(h), fz = -cos(h); let m = 0; for (let s = .4; s <= weit; s += .4) { const X = x + fx * (s + .6), Z = z + fz * (s + .6), g = w.ground(X, Z, y, .4).y; if (abs(g - y) > .4 || nass(w, X, Z, g) || w.collideCircle(X, Z, .35, g, 1.3, .32).hit) break; y = g; m = s; } return m;
@@ -58,8 +59,8 @@ export const drin = (x, z, r = 0) => WAHR.some((q) => x > q.x0 - r && x < q.x1 +
 // ---------------------------------------------------------------- Neben dem Spieler
 const RINGE = [2.8, 3.4, 4.2, 5.4, 7, 9, 12, 16, 21, 28, 38, 50];
 export function stellplatz(ctx, { x, y, z, blick = 0, belegt = null }) {
-  const w = ctx.world, boden = w.ground(x, z, y + .3, .6).y, oben = y - w.height(x, z) > 6 && !(abs(y - boden) < .8 && w.ground(x, z, y + .3, .6).kind === 'bridge'); // auf dem Turm, am Schirm: unten suchen
-  const innen = !oben && drin(x, z), y0 = oben ? w.height(x, z) : boden, steg = (e) => !!e && e.c >= 7, bruecke = !oben && w.ground(x, z, y + .3, .6).kind === 'bridge' ? w.roads?.nearest(x, z, 9, (q) => q.br && q.y)?.edge : null; let best = null, bis = 1e9;
+  const w = ctx.world, G = w.ground(x, z, y + .3, .6), boden = G.y, deck = G.kind === 'bridge' && y - boden < 3, oben = y - w.height(x, z) > 6 && !deck; // auf dem Turm, am Schirm: unten suchen. Wer auf der Brücke gerade hüpft oder hochgestoßen wurde, bleibt auf der Brücke
+  const innen = !oben && drin(x, z), y0 = oben ? w.height(x, z) : boden, steg = (e) => !!e && e.c >= 7, bruecke = deck ? w.roads?.nearest(x, z, 9, (q) => q.br && q.y)?.edge : null; let best = null, bis = 1e9;
   for (const r of RINGE) {
     if (r > bis) break; const L = []; for (let i = 0; i < 16; i++) { const a = i / 16 * TAU + r, X = x + cos(a) * r, Z = z + sin(a) * r; L.push([r * .5 - cos(abs(dreh(atan2(-(X - x), -(Z - z)) - blick)) - .95) * 1.3 - 1.4, X, Z]); } L.sort((a, b) => a[0] - b[0]); // beste Richtung zuerst, das spart fast alle teuren Prüfungen
     for (const [grob, X, Z] of L) {
@@ -68,7 +69,7 @@ export function stellplatz(ctx, { x, y, z, blick = 0, belegt = null }) {
       const e = w.roads?.nearest(X, Z, 9, (q) => q.c !== 10 && !(q.br && !q.y)), auf = !!e && e.dist < e.edge.w / 2 + .6, breit = auf && e.edge.c <= 3 ? max(0, e.edge.w / 2 - e.dist - 1.4) : 0; // nicht mitten auf die Hauptstraße
       const s = grob + 1.4 - (auf ? 1.4 : 0) + breit * .8 + (auf && e.edge.c <= 1 ? 2 : 0) + (bruecke && e && steg(e.edge) !== steg(bruecke) ? 5 : 0); if (best && s >= best.s) continue; // auf der Brücke dieselbe Seite der Leitplanke: Fahrbahn und Radweg sind getrennte Überbauten
       let h = auf ? e.heading : blick; if (abs(dreh(h - blick)) > PI / 2) h += PI; // am Weg ausrichten, Blick wie der Spieler
-      const p = passt(ctx, X, Z, h, yv, oben ? .8 : .6); if (!p || r < 13 && !oben && !innen && (!frei(ctx, x, y0, z, X, Z) || zaun(w, x, y0, z, X, Z))) continue;
+      const p = passt(ctx, X, Z, h, yv, oben ? .8 : .6); if (!p || r < 13 && !oben && !innen && (!frei(ctx, x, y0, z, X, Z) || zaun(w, x, y0, z, X, Z, deck))) continue;
       const N = richte(ctx, X, p.y, Z, h, blick, auf, yv, oben ? .8 : .6), note = s + max(0, 6 - N.m) * .45; if (best && note >= best.s) continue; // lieber zwei Meter weiter als mit der Nase an der Bank
       best = { x: X, y: p.y, z: Z, h: dreh(N.h), m: N.m, s: note, d: r, art: oben ? 'unten' : innen ? 'draussen' : 'neben', auf }; bis = min(bis, r * 1.5 + 1);
     }

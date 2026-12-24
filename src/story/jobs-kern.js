@@ -43,6 +43,8 @@ export class Schicht {
     const { save, ui, audio, shop, bus } = this.ctx, L = round(lohn * this.kombo * (shop?.lohnfaktor?.() ?? 1) * 10) / 10, T = round(trink * (shop?.trinkgeldfaktor?.() ?? 1) * 10) / 10, k = round(this.kombo * 100) / 100; this.runde++; this.lohn += L; this.trink += T; save.addMoney(L + T, 'job:' + this.job.id); audio?.play?.('cash', { vol: .5 }); if (this.rummsN === 0) this.kombo = min(KOMBO, round((this.kombo + (this.job.schritt ?? .25)) * 100) / 100); this.beste = max(this.beste, this.kombo); bus.emit('job:kombo', { mal: this.kombo }); const g = ui.geld ?? ((n) => n + ' €'); ui.toast({ de: `${titel ?? 'Erledigt'}: ${g(L)}${k > 1 ? ` (Kombo ×${String(k).replace('.', ',')})` : ''}${T ? `, Trinkgeld ${g(T)}` : ''}.${text ? ' ' + text : ''}` }, { icon: 'muenze', ms: 5200 }); this.neu(); bus.emit('job:auftrag', { id: this.job.id, runde: this.runde, lohn: L + T });
   }
   patzer(text) { this.fehler++; this.kombo = 1; this.ctx.audio?.play?.('fail', { vol: .4 }); this.ctx.ui.toast({ de: `${text} Patzer ${this.fehler} von 3.` }, { icon: 'warnung', ms: 5200 }); this.neu(); if (this.fehler >= 3) { this.ende('patzer'); throw this.schluss; } }
+  /** Lohn und Trinkgeld dieser Schicht */
+  get verdient() { return round((this.lohn + this.trink) * 10) / 10; }
   /** 0 am Anfang, nähert sich 1: Schwierigkeit */
   get schwer() { return 1 - 1 / (1 + this.runde * .16); }
 

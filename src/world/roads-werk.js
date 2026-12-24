@@ -13,7 +13,7 @@ const stuecke = (d, feld, lagen) => { if (d) d.st = ordnen(d.p, 3, d.ix, feld, l
 
 export class Werk {
   constructor({ roads, rail, hoehen, klassen }) {
-    const g = this.g = new Gleise(rail ?? { lines: [] }); roads = bahnsteigWege(ebneStege(roads, new Gelaende(hoehen)), g); const b = this.b = new Bauer(roads, hoehen, klassen); this.ueb = uebergaenge(b.net, g); b.hub = (i, s, y) => hub(b.net, i, s, y);
+    const g = this.g = new Gleise(rail ?? { lines: [] }); roads = bahnsteigWege(ebneStege(roads, new Gelaende(hoehen)), g); const b = this.b = new Bauer(roads, hoehen, klassen); this.ueb = uebergaenge(b.net, g); b.hub = b.net.hub = (i, s, y) => hub(b.net, i, s, y);
     this.am = ampeln(b.net); b.ampelKnoten = this.am.knoten; this.br = new Bruecken(b, g); this.at = atlas(b.net.names); this.sch = new Schilder(b, this.at, this.am, g); this.de = new Dekor(b, this.am, this.sch, this.at); this.de.gl = g; g.sperre = (x, z) => this.sch.belag(x, z) || imHaus(x, z); this.de.schranken(this.ueb);
   }
   texturen() { return beläge(); }

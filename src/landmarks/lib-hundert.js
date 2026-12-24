@@ -2,6 +2,7 @@
 // Wände mit beliebigen Fensterformen und Leibungen, Drehkörper, Geländer, Treppen, Laub, passende Kollisionskörper.
 //   const b = new Bau(ctx, { x, z, rot }); b.def('putz', mat('plaster', { color: '#ffffff', vertexColors: true })); b.box('putz', 0, 0, 0, 4, 3, 2, '#eee'); const group = b.fertig('name');
 import * as THREE from 'three';
+import { amStueck } from './lib-stueck.js';
 import { mat } from '../gfx/materials.js';
 import { tileOf } from '../core/geo.js';
 import { pip } from '../world/world.js';
@@ -252,9 +253,10 @@ export class Bau {
   /** anderen Bau (anderes örtliches System) in diesen aufnehmen, spart Zeichenaufrufe */
   nimm(o) { const d = o.rot - this.rot, C = Math.cos(d), S = Math.sin(d); for (const [k, q] of o.T) { if (!q.i.length) continue; if (!this.T.has(k)) this.def(k, q.m, q.data); const t = this.t(k), n0 = t.p.length / 3; for (let i = 0; i < q.p.length; i += 3) { const [x, z] = this.l(...o.w(q.p[i], q.p[i + 2])); t.p.push(x, q.p[i + 1], z); t.n.push(q.n[i] * C + q.n[i + 2] * S, q.n[i + 1], -q.n[i] * S + q.n[i + 2] * C); } for (const v of q.c) t.c.push(v); for (const v of q.u) t.u.push(v); for (const v of q.i) t.i.push(v + n0); } o.T.clear(); return this; }
   dreiecke() { let n = 0; for (const b of this.T.values()) n += b.i.length / 3; return n; }
-  fertig(name) {
+  fertig(name) { return amStueck(this.fertigS(name)); }
+  *fertigS(name) {
     const g = new THREE.Group(); g.name = name; g.position.set(this.x, 0, this.z); g.rotation.y = this.rot; this.lichter ??= [];
-    for (const [k, b] of this.T) { if (!b.i.length) continue; const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); q.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3)); if (b.m.map || b.uv || b.data?.uv) q.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2)); q.setIndex(b.p.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(b.i, 1) : new THREE.Uint16BufferAttribute(b.i, 1)); q.computeBoundingSphere(); const m = new THREE.Mesh(q, b.m); m.name = name + ':' + k; Object.assign(m.userData, b.data); if (b.m.userData?.nacht && !this.lichter.includes(b.m)) this.lichter.push(b.m); if (k === 'lampe') m.userData.noShadow = true; if (k === 'laub') m.castShadow = m.receiveShadow = true; g.add(m); }
+    for (const [k, b] of this.T) { if (!b.i.length) continue; const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); q.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3)); if (b.m.map || b.uv || b.data?.uv) q.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2)); q.setIndex(b.p.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(b.i, 1) : new THREE.Uint16BufferAttribute(b.i, 1)); q.computeBoundingSphere(); const m = new THREE.Mesh(q, b.m); m.name = name + ':' + k; Object.assign(m.userData, b.data); if (b.m.userData?.nacht && !this.lichter.includes(b.m)) this.lichter.push(b.m); if (k === 'lampe') m.userData.noShadow = true; if (k === 'laub') m.castShadow = m.receiveShadow = true; g.add(m); yield; }
     for (const o of this.extra) g.add(o); this.T.clear(); return g;
   }
 }

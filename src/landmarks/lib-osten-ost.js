@@ -1,20 +1,22 @@
 // Osten: zweite Schildertafel, Spiegelblech, Gitterrost, Stege, Laternen, Infotafeln. Baut auf lib-osten-stoff.js auf.
+import { amStueck } from './lib-stueck.js';
 import { Tafel, schrift, rund, lerp, clamp, zufall, TAU } from './lib-osten.js';
-import { stoffe, nachtLicht, mat, THREE } from './lib-osten-stoff.js';
+import { stoffeS, nachtLicht, mat, THREE } from './lib-osten-stoff.js';
 
 let S = null;
 export const F = () => S.feld2;
 /** alle Materialien des Ostens; schild2 = eigene Tafel */
-export function stoffeOst() {
+export const stoffeOst = () => amStueck(stoffeOstS());
+export function* stoffeOstS() {
   if (S) return S; const v = { vertexColors: true, color: '#ffffff' };
   const g = document.createElement('canvas'); g.width = g.height = 128; const c = g.getContext('2d'); c.fillStyle = '#2f3335'; c.fillRect(0, 0, 128, 128); c.fillStyle = '#8c9497'; for (let i = 0; i < 4; i++) c.fillRect(i * 32, 0, 6, 128); c.fillStyle = '#a3abae'; for (let i = 0; i < 4; i++) c.fillRect(0, i * 32, 128, 9);
   const t = new THREE.CanvasTexture(g); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
-  S = { ...stoffe(), spiegel: new THREE.MeshStandardMaterial({ color: '#dfe6e8', metalness: 1, roughness: .07, envMapIntensity: 1.15 }), rost: new THREE.MeshStandardMaterial({ map: t, metalness: .35, roughness: .6 }), schiefer: mat('slate', v), backstein: mat('brick', { ...v, joint: '#9c9486' }), stein: mat('sandstone', { ...v }), tuch: mat('fabric', { ...v, side: THREE.DoubleSide }), rinde: mat('darkwood', v) };
-  S.spiegel.name = 'spiegel'; S.rost.name = 'rost'; const T = tafel(); S.feld2 = T.f; S.schild2 = T.material({ alphaTest: .4 }); S.schild2.name = 'schild2'; return S;
+  const N = { ...(yield* stoffeS()), spiegel: new THREE.MeshStandardMaterial({ color: '#dfe6e8', metalness: 1, roughness: .07, envMapIntensity: 1.15 }), rost: new THREE.MeshStandardMaterial({ map: t, metalness: .35, roughness: .6 }), schiefer: mat('slate', v), backstein: mat('brick', { ...v, joint: '#9c9486' }), stein: mat('sandstone', { ...v }), tuch: mat('fabric', { ...v, side: THREE.DoubleSide }), rinde: mat('darkwood', v) };
+  N.spiegel.name = 'spiegel'; N.rost.name = 'rost'; const T = yield* tafel(); N.feld2 = T.f; N.schild2 = T.material({ alphaTest: .4 }); N.schild2.name = 'schild2'; return S ??= N;
 }
 export function nachtOst(n) { nachtLicht(n); if (S && S.m !== n) { S.m = n; S.schild2.emissiveIntensity = lerp(.1, 1.1, n); } }
 
-function tafel() {
+function* tafel() {
   const T = new Tafel(1536, 1280), Q = [], neu = (...a) => { Q.push(a); }, leer = (g, w, h, c) => { g.fillStyle = c; g.fillRect(0, 0, w, h); }, r = zufall(11);
   // Rotunde: Schrift ohne Grund, waagerecht gemalt, senkrecht angebracht
   neu('luther', 560, 92, (g, w, h) => schrift(g, 'LUTHER 1517', w / 2, h / 2 + 4, 88, '#f7f3ea', 'bold', w - 6), .8);
@@ -43,7 +45,7 @@ function tafel() {
   neu('plakat1', 150, 210, (g, w, h) => { leer(g, w, h, '#1f2b4a'); schrift(g, '1517', w / 2, 62, 58, '#e9c46a', '900'); schrift(g, 'Ein Mönch.', w / 2, 116, 20, '#fff', '500'); schrift(g, 'Ein Hammer.', w / 2, 142, 20, '#fff', '500'); schrift(g, 'Eine Tür.', w / 2, 168, 20, '#fff', '500'); }, .7);
   neu('plakat2', 150, 210, (g, w, h) => { leer(g, w, h, '#b9472f'); g.fillStyle = '#f3e3c2'; g.beginPath(); g.arc(75, 76, 42, 0, TAU); g.fill(); g.fillStyle = '#3a221a'; g.fillRect(33, 48, 84, 18); g.fillRect(48, 34, 54, 18); g.beginPath(); g.arc(60, 82, 4, 0, TAU); g.arc(90, 82, 4, 0, TAU); g.fill(); schrift(g, 'Er ist wieder', w / 2, 146, 20, '#fff'); schrift(g, 'an der Wand.', w / 2, 172, 20, '#fff'); }, .7);
   neu('karten', 256, 150, (g, w, h) => { leer(g, w, h, '#4a4238'); for (let j = 0; j < 4; j++) for (let i = 0; i < 9; i++) { g.fillStyle = `hsl(${r() * 60 + (r() < .4 ? 190 : 10)},${30 + r() * 40}%,${45 + r() * 30}%)`; g.fillRect(6 + i * 28, 6 + j * 36, 22, 30); g.fillStyle = '#ffffff50'; g.fillRect(8 + i * 28, 8 + j * 36, 18, 9); } }, .6);
-  Q.sort((a, b) => b[2] - a[2]).forEach((a) => T.neu(...a)); return T; // hohe Felder zuerst, so passt alles
+  for (const a of Q.sort((a, b) => b[2] - a[2])) { T.neu(...a); yield; } yield; return T; // hohe Felder zuerst, so passt alles
 }
 
 /** senkrechte Schrift (liest sich von unten nach oben), Mitte (x, y), Länge l, Höhe h, Ebene z */

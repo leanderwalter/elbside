@@ -1,6 +1,7 @@
 // Baukasten für Schlosskirche und Schloss: Flächen nach Material sammeln, Wände mit Öffnungen, Gesimse, Maßwerk, Fialen, Figuren, Bilderbogen, Flutlicht.
 // Punkte sind Felder [x, y, z]. Grundriss-Wege laufen so, dass links -> rechts von außen gesehen gilt (außen = (-tz, tx)).
 import * as THREE from 'three';
+import { amStueck } from './lib-stueck.js';
 import { mat } from '../gfx/materials.js';
 
 const TAU = Math.PI * 2, lin = new Map(), C = new THREE.Color();
@@ -16,6 +17,10 @@ export class Bau {
   in(M, fn) { const T = this.T, id = this.id; this.T = T.clone().multiply(M); this.id = false; fn(); this.T = T; this.id = id; return this; }
   /** Ursprung (x,y,z), Drehung um y (rad, wie rotation.y) */
   at(x, y, z, ry, fn) { return this.in(new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z), fn); }
+  /** in, at und wall für Inhalte in Stücken (fn ist ein Generator, siehe lib-stueck.js) */
+  *inS(M, fn) { const T = this.T, id = this.id; this.T = T.clone().multiply(M); this.id = false; yield* fn(); this.T = T; this.id = id; return this; }
+  atS(x, y, z, ry, fn) { return this.inS(new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z), fn); }
+  wallS(p0, p1, fn) { const dx = p1[0] - p0[0], dz = p1[1] - p0[1], l = Math.hypot(dx, dz), t = [dx / l, dz / l]; return this.inS(new THREE.Matrix4().set(t[0], 0, -t[1], p0[0], 0, 1, 0, 0, t[1], 0, t[0], p0[1], 0, 0, 0, 1), () => fn(l)); }
   /** Wandrahmen: x läuft von p0 nach p1, y hoch, z nach außen. fn(Länge) */
   wall(p0, p1, fn) { const dx = p1[0] - p0[0], dz = p1[1] - p0[1], l = Math.hypot(dx, dz), t = [dx / l, dz / l]; return this.in(new THREE.Matrix4().set(t[0], 0, -t[1], p0[0], 0, 1, 0, 0, t[1], 0, t[0], p0[1], 0, 0, 0, 1), () => fn(l)); }
   /** Rahmen auf einem Kreis (Radius r, Winkel a: cos = x, sin = z): x nach rechts von außen, z nach außen */
@@ -114,9 +119,10 @@ export class Bau {
       for (const k of [-1, 1]) { this.at(k * .24 * s, 1.36 * s, .02 * s, 0, () => this.in(new THREE.Matrix4().makeRotationX(k === 1 && arm ? -arm : -.75), () => this.frustum(0, 0, -.62 * s, .04 * s, .055 * s, .085 * s, ''))); } if (book) this.box(-.12 * s, .92 * s, .2 * s, .14 * s, 1.12 * s, .27 * s, ''); });
   }
   /** Mesh je Material-Schlüssel */
-  mesh(k, m, { flood = 0, cast, name, uv = true } = {}) {
+  mesh(k, m, o) { return amStueck(this.meshS(k, m, o)); }
+  *meshS(k, m, { flood = 0, cast, name, uv = true } = {}) {
     const g = this.b[k]; if (!g?.p.length) return null; const n = g.p.length / 3, P = new Float32Array(g.p), N = new Int8Array(n * 4), K = new Uint16Array(n * 4), e = this.M.elements;
-    for (let i = 0; i < n; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; P[i * 3] = e[0] * x + e[4] * y + e[8] * z + e[12]; P[i * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; P[i * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]; const a = g.n[i * 3], b = g.n[i * 3 + 1], c = g.n[i * 3 + 2]; N[i * 4] = (e[0] * a + e[4] * b + e[8] * c) * 127; N[i * 4 + 1] = (e[1] * a + e[5] * b + e[9] * c) * 127; N[i * 4 + 2] = (e[2] * a + e[6] * b + e[10] * c) * 127; for (let j = 0; j < 3; j++) K[i * 4 + j] = Math.min(65535, g.c[i * 3 + j] * 65535); K[i * 4 + 3] = 65535; }
+    for (let i = 0; i < n; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; P[i * 3] = e[0] * x + e[4] * y + e[8] * z + e[12]; P[i * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; P[i * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]; const a = g.n[i * 3], b = g.n[i * 3 + 1], c = g.n[i * 3 + 2]; N[i * 4] = (e[0] * a + e[4] * b + e[8] * c) * 127; N[i * 4 + 1] = (e[1] * a + e[5] * b + e[9] * c) * 127; N[i * 4 + 2] = (e[2] * a + e[6] * b + e[10] * c) * 127; for (let j = 0; j < 3; j++) K[i * 4 + j] = Math.min(65535, g.c[i * 3 + j] * 65535); K[i * 4 + 3] = 65535; if (i % 4000 === 3999) yield; } yield;
     const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); G.setAttribute('color', new THREE.BufferAttribute(K, 4, true)); if (uv && g.u.length === n * 2) G.setAttribute('uv', new THREE.Float32BufferAttribute(g.u, 2)); G.computeBoundingSphere();
     const q = new THREE.Mesh(G, m); q.name = name ?? k; q.matrixAutoUpdate = false; if (flood) q.userData.flood = flood; if (cast !== undefined) { q.castShadow = cast; q.receiveShadow = true; if (!cast) q.userData.noShadow = true; } g.p = g.n = g.c = g.u = []; return q;
   }
@@ -137,6 +143,8 @@ export class Bogen {
   constructor(size = 2048) { this.s = size; const c = this.c = document.createElement('canvas'); c.width = c.height = size; this.g = c.getContext('2d'); this.x = this.y = this.h = 0; }
   /** Feld w×h belegen; draw(g, w, h). Gibt [u0, v0, u1, v1] (v nach oben) */
   add(w, h, draw) { if (this.x + w > this.s) { this.x = 0; this.y += this.h + 4; this.h = 0; } if (this.y + h > this.s) console.warn('[schloss] Bilderbogen voll'); const x = this.x, y = this.y, g = this.g; g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, w, h); g.clip(); draw(g, w, h); g.restore(); this.x += w + 4; this.h = Math.max(this.h, h); const s = this.s, e = .6; return [(x + e) / s, 1 - (y + h - e) / s, (x + w - e) / s, 1 - (y + e) / s]; }
+  /** add in Stücken: draw ist ein Generator */
+  *addS(w, h, draw) { if (this.x + w > this.s) { this.x = 0; this.y += this.h + 4; this.h = 0; } if (this.y + h > this.s) console.warn('[schloss] Bilderbogen voll'); const x = this.x, y = this.y, g = this.g; g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, w, h); g.clip(); yield* draw(g, w, h); g.restore(); this.x += w + 4; this.h = Math.max(this.h, h); const s = this.s, e = .6; return [(x + e) / s, 1 - (y + h - e) / s, (x + w - e) / s, 1 - (y + e) / s]; }
   texture() { return tex(this.c); }
 }
 export function tex(c, repeat = false) { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }

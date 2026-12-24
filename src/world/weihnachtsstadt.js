@@ -1,6 +1,6 @@
 // Die geschmückte Stadt der Winteredition (den Markt selbst macht weihnachtsmarkt.js): Girlanden und Lichtfiguren über Schlossstraße, Coswiger Straße und Collegienstraße, Christbäume am Schlossplatz,
 // am Hauptbahnhof und an der Hundertwasserschule, Adventshof im Cranach-Hof, Sternenhimmel im Lutherhof, der große Stern am Turm der Schlosskirche, Schneehaufen, Kränze, Rodelhang, dazu die Schwalbe im Winterkleid.
-// Dateien: -bau (Werkbank, Materialien), -orte (was wo hängt), -streu (Schneehaufen, Kränze, Rentierautos), -rodel (Bunkerberg), -schwalbe (Anbauten, Mütze, Abschnitt in der App). Sterne und Lichterbögen
+// Dateien: -bau (Werkbank, Materialien), -orte (was wo hängt), -streu (Schneehaufen, Kränze, Rentierautos), -rodel (Bunkerberg), -hofleute (Menge im Adventshof), -schwalbe (Anbauten, Mütze, Abschnitt in der App). Sterne und Lichterbögen
 // in den Fenstern malt der Fassadenshader (buildings-shader.js, U.uAdvent). Im Sommer ist alles davon weg: keine Netze, keine Körper, kein Aufwand.
 //
 // ctx.weihnachtsstadt: an (bool), orte (Map id -> { fertig }), schwalbe (SchwalbenSchmuck), rodel, streu, bereit(id) -> bool, licht 0..1
@@ -32,9 +32,9 @@ export default {
   /** Helfer für die Orte; alles darüber Angemeldete verschwindet mit dem Ort */
   _helfer(e) {
     const { ctx } = this, w = ctx.world, D = new THREE.Vector3(), O = new THREE.Vector3(), boden = (x, z) => { const h = w.height(x, z), r = ctx.roads?.height?.(x, z) ?? 0; return r > 0 && r < .5 ? h + r : w.ground(x, z, h + .3, .5).y; };
-    const leer = (x, z, r) => { const y = w.height(x, z); for (const c of w.near(x, z, r + .1)) { if (c.y1 < y + .3 || c.y0 > y + 2 || c.walkable && c.y1 < y + .5) continue; if (c.type === 'circle') { if (hypot(c.x - x, c.z - z) < c.r + r) return false; } else { const p = c.pts; let drin = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) { const ex = p[i] - p[j], ez = p[i + 1] - p[j + 1], t = max(0, min(1, ((x - p[j]) * ex + (z - p[j + 1]) * ez) / (ex * ex + ez * ez || 1))); if (hypot(p[j] + ex * t - x, p[j + 1] + ez * t - z) < r) return false; if ((p[i + 1] > z) !== (p[j + 1] > z) && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) drin = !drin; } if (drin) return false; } } return true; };
+    const leer = (x, z, r) => { const y = w.height(x, z); for (const c of w.near(x, z, r + .1)) { if (c.y1 < y + .3 || c.y0 > y + 2 || c.walkable && (c.kind === 'paving' || c.y1 < y + .5)) continue; /* Pflaster der Höfe reicht als Körper weit hinauf, gemeint ist nur seine Oberfläche */ if (c.type === 'circle') { if (hypot(c.x - x, c.z - z) < c.r + r) return false; } else { const p = c.pts; let drin = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) { const ex = p[i] - p[j], ez = p[i + 1] - p[j + 1], t = max(0, min(1, ((x - p[j]) * ex + (z - p[j + 1]) * ez) / (ex * ex + ez * ez || 1))); if (hypot(p[j] + ex * t - x, p[j + 1] + ez * t - z) < r) return false; if ((p[i + 1] > z) !== (p[j + 1] > z) && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) drin = !drin; } if (drin) return false; } } return true; };
     return { ctx, system: this, boden, leer, weg: (f) => { if (typeof f === 'function') e.weg.push(f); },
-      koerper: (c) => { w.addCollider(c); e.weg.push(() => w.removeCollider(c)); return c; }, tun: (it) => { const f = ctx.interact?.add?.(it) ?? (() => {}); e.weg.push(f); return f; },
+      koerper: (c) => { w.addCollider(c); e.weg.push(() => w.removeCollider(c)); return c; }, lebt: (f) => { e.leben = f; e.weg.push(() => { f.dispose(); e.leben = null; }); }, tun: (it) => { const f = ctx.interact?.add?.(it) ?? (() => {}); e.weg.push(f); return f; },
       frei(x, z, r) { const gut = (X, Z) => { if (!leer(X, Z, r)) return false; const q = w.roads.nearest(X, Z, 14, (k) => k.c <= 6 && !k.tu); return !q || q.dist > q.edge.w / 2 + min(r, 1.6); }; if (gut(x, z)) return [x, z]; for (let d = .6; d < 9; d += .6) for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + d, X = x + cos(a) * d, Z = z + sin(a) * d; if (gut(X, Z)) return [X, Z]; } return [x, z]; },
       spanne(x, z, h, y, hoehen = [7.1, 6.3, 5.5, 4.9], weit = 18) { const nx = cos(h), nz = -sin(h); for (const H of hoehen) { const t = [-1, 1].map((q) => { const k = w.raycast(O.set(x, y + H, z), D.set(nx * q, 0, nz * q), weit, { noTerrain: true }); return k && k.dist > 1.8 && !['tree', 'post', 'furniture'].includes(k.kind) ? [k.x + nx * q * .04, y + H, k.z + nz * q * .04] : null; }); if (t[0] && t[1]) return t; } return null; },
     };
@@ -62,5 +62,5 @@ export default {
     FASSADE.uAdvent.value = .05 + .95 * glatt(0, .22, n) * (h > .6 && h < 5 ? .25 : 1); // Fenster: nach halb eins gehen die Bögen nach und nach aus
     if (ctx.booted) this._baue(); if ((this.uhr -= real) < 0) { this.uhr = .35; this._zeige(); }
   },
-  update(dt) { if (!this.an || !dt) return; this.streu.update(dt); this.rodel.update(dt); },
+  update(dt) { if (!this.an || !dt) return; this.streu.update(dt); this.rodel.update(dt); for (const e of this.orte.values()) e.leben?.update(dt); },
 };
