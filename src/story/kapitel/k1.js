@@ -86,9 +86,9 @@ export default {
         { pos: P(-1.45, .55, 2.75), look: P(.05, .52, .3), bis: { pos: P(-2.75, .85, -.6), look: P(0, .52, -.1) }, ms: 4200, fov: 42, name: 'bolle', text: `Eine Schwalbe. Baujahr 83. ${lack}. Da kriegen Leute feuchte Augen, die nicht mal bei Zwiebeln weinen.`, tun: () => s.sound('fanfare', { vol: .45 }) },
         { pos: P(-.3, 1.42, -.5), look: P(-.02, .96, .4), ms: 3600, fov: 36, name: 'du', text: '„Nur geliehen. Treten, nicht bitten. Käthe.“' }]);
       s.reward({ vehicle: 'moped', text: 'Geliehen. Bis heute Abend.', titel: 'Käthes Schwalbe' });
-      s.say('bolle', 'Dreimal Ostsee und zweimal zurück. Einmal hat Käthe den Zug genommen. Da war sie beleidigt. Also die Schwalbe.').catch(() => {});
+      const ostsee = s.say('bolle', 'Dreimal Ostsee und zweimal zurück. Einmal hat Käthe den Zug genommen. Da war sie beleidigt. Also die Schwalbe.'); ostsee.catch(() => {});
       const ab = s.tick(() => { if (s.player.vehicle) { zettel.removeFromParent(); ab(); } });
-      await antreten(s, v, { wer: 'bolle', spruch: (n, gut, fehl) => gut ? ['', 'Sie hustet. Das ist ein gutes Zeichen.', 'Jetzt überlegt sie.', ''][n] : ['Das war die Fußraste.', 'Nich streicheln. Treten.', 'Red ihr gut zu. Aber leise, ich steh hier in Uniform.', 'Käthes Neffe Manfred hat neun gebraucht. Kein Druck.'][Math.min(3, fehl - 1)] });
+      await antreten(s, v, { wer: 'bolle', vor: () => ostsee, spruch: (n, gut, fehl) => gut ? ['', 'Sie hustet. Das ist ein gutes Zeichen.', 'Jetzt überlegt sie.', ''][n] : ['Das war die Fußraste.', 'Nich streicheln. Treten.', 'Red ihr gut zu. Aber leise, ich steh hier in Uniform.', 'Käthes Neffe Manfred hat neun gebraucht. Kein Druck.'][Math.min(3, fehl - 1)] });
       s.say('bolle', 'Läuft! Hörst du? Zweitakt. Andere zahlen dafür Eintritt.').catch(() => {}); const n = legt(s, v);
       await s.gates([[2.1, 9], [-2.2, 18], [2.1, 27]].map(([r, w]) => seit(r, w)), { breite: 4.6, text: 'W ist Gas, S ist Bremse. Mit A und D reinlegen, einmal durch die Kegel.', erinnerung: `Gas ist ${s.ctx.t(s.ctx.input.label('fwd'))}. Sie beißt nicht. Sie ruckelt.`, bei: (i) => { if (i === 1) s.say('bolle', 'Reinlegen! Nicht lenken, reinlegen!').catch(() => {}); } }); n.aus();
       const grad = Math.round(Math.max(n.links, n.rechts)); s.say('bolle', grad > 24 ? `${grad} Grad! Da schleift ja gleich die Fußraste. Ich hab nichts gesehen.` : grad > 11 ? 'Geht doch. Noch zehn Grad mehr, dann mag sie dich.' : 'Das war jetzt eher Rollator. Aber sicher. Ich notiere: sicher.').catch(() => {});
@@ -138,7 +138,7 @@ export default {
         { text: 'Der kommt nach. In Teilen.', antwort: ['Der hat den Balaton überlebt, den Zoll und deinen Onkel Manfred. Und dann kommst du.'] },
         { text: 'Welcher Koffer?', antwort: ['Aha. So eine Sorte bist du. Gut. Ich mag Leute, die schnell denken. Abgewaschen wird trotzdem.'] },
         { text: 'Ich hab dir einen Kochlöffel mitgebracht.', antwort: ['Einen Kochlöffel. Andere bringen Blumen.', { text: 'Der ist gut. Der liegt gut in der Hand. Der bleibt.', ms: 2800 }] }] }); s.data.koffer = n;
-      if ((s.data.schnipsel ?? 0) >= 5) { await s.talk('kaethe', ['Was hast’n da für Schnipsel?', 'du: Meine Platzkarte. Wagen 9, Platz 96.', { text: 'Sechsundneunzig.', ms: 2200 }, 'du: Fenster.', 'Na dann. Hier, für die Mühe.']); s.reward({ money: 10, titel: 'Puzzeln lohnt sich', text: 'Platzkarte fast vollständig' }); }
+      if ((s.data.schnipsel ?? 0) >= 5) { await s.talk('kaethe', ['Was hast’n da für Schnipsel?', 'du: Meine Platzkarte. Wagen 9, Platz 96.', { text: 'Sechsundneunzig.', ms: 2200 }, 'du: Fenster.', 'Na dann. Hier, für die Mühe.']); s.reward({ money: 10, titel: 'Puzzeln lohnt sich', text: s.data.schnipsel >= 7 ? 'Platzkarte vollständig' : 'Platzkarte fast vollständig' }); }
       await s.talk('kaethe', ['Also. Dein Zimmer ist oben, das Klo auf halber Treppe, und die Arbeit steht hier.', 'du: Jetzt gleich?', { text: 'Nee. Vorhin.', ms: 1900 }]); void z;
     });
 
@@ -193,7 +193,7 @@ export default {
 
     // ------------------------------------------------------------------ Brötchen
     await s.step('broetchen', async () => {
-      const E = eck(s); s.npc('kaethe', { ...E.p(2.6, -1.9) }); if (s.player.vehicle) s.player.exit?.(true); await s.approach('kaethe', 'Käthe winkt mit einer Zange.', { ruf: 'Mittagsansturm!' });
+      const E = eck(s); s.npc('kaethe', { ...E.p(2.6, -1.9) }); if (s.player.vehicle) s.player.exit?.(true); await s.approach('kaethe', 'Käthe winkt mit einer Zange.', { ruf: 'Ansturm!' });
       await s.talk('kaethe', ['Jetzt kommt der Reisebus. Vierzig Leute, alle Hunger, keiner Kleingeld.', 'du: Was soll ich machen?', { text: 'Brötchen. Bis es aufhört.', ms: 2200 }, 'Und lass den Schwan nicht an die Wurst.']);
       const r = await s.game('broetchen', { medal: 0, wer: 'kaethe', verloren: 'Der Bus ist noch da. Die Leute auch. Und jetzt sind sie hungrig und enttäuscht.' }); // jeder zu Ende gespielte Lauf zählt, Gold hat den besten Satz
       if (!r.skipped && !r.fehlt) await s.say('kaethe', ['Die Hälfte ist satt. Die andere Hälfte kommt morgen wieder. Das nennt man Stammkundschaft.', 'Alle versorgt, keiner verletzt. Das hatten wir auch schon anders.', 'Nu guck an. Vierzig Leute, und keiner hat gemeckert. Ich mach mir Sorgen.', 'Kind. Das war schneller als ich. Sag das keinem.'][r.medal ?? 0]);

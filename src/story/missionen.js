@@ -10,7 +10,7 @@
 //                                      filme: true zeigt die Filme in voller Länge; sprung: true springt statt zu fahren (schneller Durchlauf wie story.probe); bis: hält beim Beginn dieses Schritts an und lässt die Mission weiterlaufen
 // Ereignisse: mission:start {id}, mission:halt {id, halt, s}, mission:ende {id, geschafft, zeugnis}
 //
-// DREHBUCH  export default { id, titel, unter, kurz, marke: {x, z}, start: {x, z, heading, hour, weather}, linie, weg: [[s, Name], …], breit: [[von, bis, m], …] (dort parkt niemand so nah an der Linie), rollen, schritte: [Kennungen in Reihenfolge], halte: [{ id, schritt, s, name, uhr, x?, z?, h? }], async run(s, W) { return Zeugnis; } }
+// DREHBUCH  export default { id, titel, unter, kurz, marke: {x, z}, start: {x, z, heading, hour, weather}, linie, weg: [[s, Name], …], breit: [[von, bis, m], …] (dort parkt niemand so nah an der Linie), weit: [[von, bis, m rechts], …] (hier holt der Probefahrer mit dem Auto aus), rollen, schritte: [Kennungen in Reihenfolge], halte: [{ id, schritt, s, name, uhr, x?, z?, h? }], async run(s, W) { return Zeugnis; } }
 //   s ist die Szene aus story-szene.js (npc, step, pending, tick, merke …). Gesprochen wird nur über W.anzeige.sag.
 //   W.fahrt    s, seit, d (Abstand zur Linie), v, art 'zweirad'|'auto'|'fuss', von(s, bis) neu setzen, bei(s, fn) -> abmelden, bis(s) -> Promise
 //   W.uhr      jetzt, frei (ohne Uhr), an(ja), bei(sek, fn) -> abmelden
@@ -92,19 +92,22 @@ const TEMPO = { schlossstr: 13, markt: 12, gasse: 9.5, passage: 11, kloster: 9.5
 class Bot {
   constructor(sys, raffer) { this.sys = sys; this.raffer = max(1, raffer | 0); this.fest = 0; this.rueck = 0; this.mal = 0; this.P = null; this.lauf = true; this.stoesse = 0; this.vmax = 0; const { ctx } = sys; this.uhr = 0; this.laune = null; const rAF = () => { if (!this.lauf) return; requestAnimationFrame(rAF); const L = sys.lauf; if (!L || ctx.paused || ctx.player.locked || L.s.W?.kino?.film) return; for (let i = 1; i < this.raffer; i++) { const dt = min(.034, max(.016, ctx.time.dt || .016)); ctx.time.now += dt; for (const n of ['vehicles', 'player', 'traffic', 'peds', 'story', 'missionen']) try { ctx[n]?.update?.(dt, ctx); } catch (e) { console.error('[probe]', n, e); } } }; requestAnimationFrame(rAF); }
   weg() { this.lauf = false; if (this.v) this.v.auto = this.alt ?? false; this.v = null; }
-  #linie(l) {
-    const P = [], D = 1.5, T = Object.entries(l.teile); for (let m = 0; m <= l.L; m += D) { const q = l.an(m); P.push({ x: q.x, z: q.z, V: TEMPO[(T.find(([, a]) => m < a.bis) ?? T.at(-1))[0]] ?? 10 }); } const n = P.length;
+  #linie(l, breit, weit = []) {
+    const P = [], D = 1.5, T = Object.entries(l.teile); for (let m = 0; m <= l.L; m += D) { const q = l.an(m, breit ? weit.find((a) => m > a[0] && m < a[1])?.[2] ?? 0 : 0); P.push({ x: q.x, z: q.z, V: TEMPO[(T.find(([, a]) => m < a.bis) ?? T.at(-1))[0]] ?? 10 }); } const n = P.length;
     for (let k = 0; k < 3; k++) { let vx = P[0].x, vz = P[0].z; for (let i = 1; i < n - 1; i++) { const { x, z } = P[i]; P[i].x = (vx + 2 * x + P[i + 1].x) / 4; P[i].z = (vz + 2 * z + P[i + 1].z) / 4; vx = x; vz = z; } }
     P.forEach((b, i) => { const a = P[max(0, i - 3)], c = P[min(n - 1, i + 3)], w = abs(dreh(atan2(c.x - b.x, c.z - b.z) - atan2(b.x - a.x, b.z - a.z))), d = hypot(c.x - a.x, c.z - a.z) / 2 || 1; b.v = i < 3 || i > n - 4 ? b.V : max(2.4, min(b.V, sqrt(5.4 * max(1.4, d / max(w, 1e-3))))); }); for (let i = n - 2; i >= 0; i--) P[i].v = min(P[i].v, sqrt(P[i + 1].v ** 2 + 2 * 3.8 * D)); return P;
   }
   update(dt) {
-    const { ctx, lauf: L } = this.sys, { player } = ctx, v = player.vehicle; if (!L || !v || !L.s.W) return; const { fahrt, wagen } = L.s.W; if (this.v !== v) { if (this.v) this.v.auto = this.alt ?? false; this.v = v; this.alt = v.auto; } v.auto = true; const c = v.controls, P = this.P ??= this.#linie(fahrt.linie), D = 1.5, x = v.pos.x, z = v.pos.z, V = max(.1, abs(v.speed ?? 0)); Object.assign(c, { boost: 0, pitch: 0, handbrake: 0, horn: false });
+    const { ctx, lauf: L } = this.sys, { player } = ctx, v = player.vehicle; if (!L || !v || !L.s.W) return; const { fahrt, wagen } = L.s.W; if (this.v !== v) { if (this.v) this.v.auto = this.alt ?? false; this.v = v; this.alt = v.auto; } v.auto = true; const c = v.controls, P = this.P ??= this.#linie(fahrt.linie, fahrt.art === 'auto', L.m.weit), D = 1.5, x = v.pos.x, z = v.pos.z, V = max(.1, abs(v.speed ?? 0)); Object.assign(c, { boost: 0, pitch: 0, handbrake: 0, horn: false });
     if (player.locked || L.s.W.kino.film) { Object.assign(c, { throttle: 0, steer: 0, brake: 1 }); this.fest = 0; return; } this.vmax = max(this.vmax, V);
     if (this.rueck > 0) { this.rueck -= dt; c.throttle = v.core && !v.input ? -1 : -1; c.brake = 0; c.steer = this.seite; return; }
     const bi = min(P.length - 1, Math.round(fahrt.s / D)), grenze = min(P.length - 1, Math.round(fahrt.ende / D)), k = min(grenze, bi + Math.ceil(max(2.6, V * .45) / D)), h = L.s.W.stopp; let tx = P[k].x, tz = P[k].z, soll = min(P[bi].v, P[min(P.length - 1, bi + 2)].v);
     if (h) { const d = hypot(h.x - x, h.z - z); if (d < max(6, h.r)) { tx = h.x; tz = h.z; } soll = d < min(3, h.r * .5) ? 0 : min(soll, sqrt(2 * 2.4 * max(.2, d - 2))); } else if (fahrt.ende - fahrt.s < 1 && fahrt.ende < fahrt.linie.L - 5 && !h) soll = 2;
     if (this.tapsig) { const r = this.launig(dt, v, fahrt); if (!r) return; const q = fahrt.linie.an(min(fahrt.ende, fahrt.s + max(4, V * .5)), r.seit); if (!h || hypot(h.x - x, h.z - z) > 14) { tx = q.x; tz = q.z; soll = min(soll * r.eile, soll + 5); } }
-    else if (soll > 0) { const fx = -sin(v.heading), fz = -cos(v.heading); for (const o of ctx.vehicles.list) { if (o === v || !o.pos) continue; const dx = o.pos.x - x, dz = o.pos.z - z, a = dx * fx + dz * fz; if (a < 1 || a > 6 + V * 1.3 || abs(dx * fz - dz * fx) > 1.7) continue; soll = min(soll, max(0, (o.vel ? o.vel.x * fx + o.vel.z * fz : 0) + (a - 7) * .7)); } } // hinter anderen bremsen
+    else if (soll > 0) { // hinter anderen bremsen; steht einer im Weg, nach kurzem Warten außen herum
+      const fx = -sin(v.heading), fz = -cos(v.heading); if (this.um > 0) this.um -= dt; let vor = null, war = soll; for (const o of ctx.vehicles.list) { if (o === v || !o.pos) continue; const dx = o.pos.x - x, dz = o.pos.z - z, a = dx * fx + dz * fz, q = dz * fx - dx * fz; if (a < 1 || a > 6 + V * 1.3 || abs(q) > (this.um > 0 ? 1.1 : 1.7)) continue; const w = max(0, (o.vel ? o.vel.x * fx + o.vel.z * fz : 0) + (a - 7) * .7); if (w < soll) { soll = w; vor = q; } }
+      if (soll < 1 && war > 1.5 && V < 1) { if ((this.warte = (this.warte ?? 0) + dt) > 1.6) { this.warte = 0; this.um = 3.5; this.seite = vor > 0 ? 1 : -1; this.seit = vor > 0 ? -2.6 : 2.6; } } else this.warte = 0; if (this.um > 0) { const q = fahrt.linie.an(min(fahrt.ende, fahrt.s + 6), this.seit); tx = q.x; tz = q.z; soll = min(war, max(soll, 2.6)); }
+    }
     const e = dreh(atan2(-(tx - x), -(tz - z)) - v.heading), zwei = v.kind === 'moto' || v.kind === 'bike'; c.steer = soll === 0 ? 0 : zwei ? klemm(-(e * 4.6 - (v.w?.y ?? 0) * .25) / (V / hypot(1.95, V * V / 9.15)), -1, 1) : klemm(-e * 2.4, -1, 1); if (abs(e) > .9) soll *= .4; const f = soll - V;
     c.throttle = f > 0 ? klemm(f * .6 + .25, 0, 1) : zwei && f < -.6 ? klemm(f * .35, -1, 0) : 0; c.brake = soll === 0 ? 1 : f < -.6 && !zwei ? klemm(-f * .3, 0, 1) : 0; if (soll === 0) c.throttle = 0;
     if (V < .6 && soll > 1.5 && !(v.sturzT > 0) && !v.liegt) { if ((this.fest += dt) > 2.6) { this.fest = 0; this.mal++; this.seite = Math.random() < .5 ? -1 : 1; this.sys.log(`  hängt bei s ${Math.round(fahrt.s)} (${x.toFixed(1)}, ${z.toFixed(1)})`); if (this.mal > 2) { this.mal = 0; const q = fahrt.linie.an(min(fahrt.ende, fahrt.s + 5)); wagen.rolle(q, { tempo: 5 }).catch(still); this.sys.log('  umgesetzt'); } else this.rueck = 1.2; } } else if (V > 3) this.fest = 0;
@@ -191,7 +194,7 @@ export default {
     const { ui } = this.ctx, { marker, toast } = ui, rest = new Map(), mein = (id) => /^(mission|story):/.test(id), nur = ({ x, y, z, label, color, icon, edge, max, minor, object3d, pos }) => ({ x, y, z, label, color, icon, edge, max, minor, object3d, pos });
     for (const [id, m] of [...ui.markers]) if (!mein(id)) { rest.set(id, nur(m)); marker.call(ui, id, null); }
     ui.marker = function (id, m) { if (mein(id)) return marker.call(ui, id, m); if (!m) { rest.delete(id); return; } const n = rest.get(id) ?? {}; Object.assign(n, m); rest.set(id, n); return n; };
-    ui.toast = function (x, o) { if (o?.icon === 'karte' || o?.icon === 'moped' || o?.icon === 'stern' || /^\S+: W Gas/.test(t(x) ?? '')) return; return toast.call(ui, x, o); };
+    for (const d of document.querySelectorAll(".els-toast")) d.remove(); ui.toast = function (x, o) { if (o?.mission || /Controller|Gamepad|speicher|Fehler/i.test(t(x) ?? '')) return toast.call(ui, x, o); };
     s.tick(() => { if (W.kino.film) for (const q of this.ctx.peds?.list ?? []) if (q.sagt > 0) q.stumm?.(); }); // im Film reden nur die Darsteller
     s.merke(() => { ui.marker = marker; ui.toast = toast; for (const [id, m] of rest) ui.marker(id, m); });
   },
@@ -202,7 +205,7 @@ export default {
   },
   /** Verfahren oder festgefahren: nach 45 s ohne Fortschritt oder 350 m neben der Strecke hilft eine Taste zurück auf die Linie */
   wache(s, W) {
-    const { ui, input, player } = this.ctx; let an = false, taste = false; s.tick(() => { const F = W.fahrt, soll = !player.locked && !W.kino.film && W.wachsam !== false && (F.stand > 45 || F.d > 350 || F.stand > 8 && player.mode === 'swim'); if (soll !== an) { an = soll; ui.prompt('mission', soll ? '[N] Zurück auf die Strecke' : null, { label: 'Zurück auf die Strecke' }); } if (an && !taste && input.keysTyped?.includes('KeyN')) { taste = true; W.wagen.rolle(F.linie.an(F.s), { blende: true, tempo: 6 }).catch(still).finally(() => { taste = false; F.stand = 0; }); } });
+    const { ui, input, player } = this.ctx; let an = false, taste = false; s.tick(() => { const F = W.fahrt, soll = !player.locked && !W.kino.film && W.wachsam !== false && (F.stand > 45 || F.d > 350 || F.stand > 8 && player.mode === 'swim'); if (soll !== an) { an = soll; ui.prompt('mission', soll ? '[N] Zurück auf die Strecke' : null, { key: 'skip', label: 'Zurück auf die Strecke' }); } if (an && !taste && input.pressed('skip')) { taste = true; W.wagen.rolle(F.linie.an(F.s), { blende: true, tempo: 6 }).catch(still).finally(() => { taste = false; F.stand = 0; }); } });
   },
   /** Ergebnis speichern, Lohn auszahlen. Ergänzt das Zeugnis um geld, post, neu */
   fertig(m, z) {
@@ -211,6 +214,11 @@ export default {
   },
 
   // ---------------------------------------------------------------- Marke am Start und Telefon
+  /** sagt einmal je Sitzung, dass ein Auftrag wartet, sobald der Spieler ein paar Sekunden frei in der Stadt steht. Wer ihn schon gefahren hat, hört nichts mehr */
+  ruf() {
+    if (this.gerufen) return; const { ctx } = this, l = this.liste.find((q) => !q.mal); if (!l || /[?&]test\b/.test(globalThis.location?.search ?? '')) { this.gerufen = true; return; } if (!this.frei() || ctx.paused || ctx.player?.locked || ctx.ui.isOpen?.() || ctx.ui.imFilm?.()) { this.seit = null; return; }
+    this.seit ??= ctx.time.now; if (ctx.time.now - this.seit < 5) return; this.gerufen = true; ctx.ui.toast(`Neuer Auftrag: „${t(l.titel)}“. Käthe wartet an der Schlosskirche. Goldene Marke, oder im Telefon (${t(ctx.input.label('phone'))}) unter „Aufträge“.`, { icon: 'feder', ms: 9000 });
+  },
   schild(l) { const b = l.beste; return b ? `${t(l.titel)} · Bestes Zeugnis ${komma(b.schnitt)}` : `Auftrag: ${t(l.titel)}`; },
   marke() {
     const { ctx } = this, an = this.frei(), p = ctx.player?.vehicle?.pos ?? ctx.player?.pos; for (const l of this.liste) {
@@ -231,7 +239,7 @@ export default {
 
   update(dt, ctx) {
     const L = this.lauf; if (L) { if (L.zeit === L.s.zeit) L.s.update(dt); L.zeit = L.s.zeit; this.bot?.update(dt); } // sonst läuft die Szene schon über story.update
-    if ((this.takt -= dt) <= 0) { this.takt = .4; this.marke(); }
+    if ((this.takt -= dt) <= 0) { this.takt = .4; this.marke(); this.ruf(); }
     const p = ctx.player, v = p?.vehicle; let nah = null; if (v && !L && abs(v.speed ?? 0) < 4) for (const l of this.liste) if (hypot(v.pos.x - l.start.x, v.pos.z - l.start.z) < 6 && this.frei()) nah = l; // auch vom Sattel aus
     if (nah !== this.nah) { this.nah = nah; ctx.ui.prompt('mission:marke', nah ? `[${t(ctx.input.label('talk'))}] ${this.schild(nah)}` : null, { key: 'talk', label: nah && this.schild(nah) }); } if (nah && ctx.input.pressed('talk') && !p.locked && !ctx.ui.isOpen?.()) { ctx.input.eat('talk'); this.start(nah.id); }
   },

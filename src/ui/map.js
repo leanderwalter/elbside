@@ -72,7 +72,7 @@ class Karte {
   // ------------------------------------------------------------------ Spielablauf
   update(dt) {
     if (this.weg.ziel) { if (this.weg.update(dt)) { const z = this.weg.ziel; this.ctx.bus.emit('map:arrive', { ziel: z }); if (z.art === 'nutzer') { this.clearRoute({ eigen: true }); this.ctx.ui.toast({ de: z.label ? `Da wärst du: ${t(z.label)}.` : 'Da wärst du.' }, { icon: 'nadel' }); this.#ton('success', .4); } } } else this.weg.update(dt);
-    if ((this.uhr -= dt) > 0) return; this.uhr = .5; const p = this.wo, hoch = this.ctx.player?.mode === 'vehicle' && p.y - (this.ctx.world?.height?.(p.x, p.z) ?? p.y) > 40; if (hoch || this.ctx.minigames?.active) return;
+    if ((this.uhr -= dt) > 0) return; this.uhr = .5; const p = this.wo, hoch = this.ctx.player?.mode === 'vehicle' && p.y - (this.ctx.world?.height?.(p.x, p.z) ?? p.y) > 40; if (hoch || !this.ctx.playing || this.ctx.minigames?.active) return; // im Startmenü fliegt nur die Kamera durch die Stadt, das zählt nicht als Besuch
     for (const o of ORTE) if (!this.gefunden['o:' + o.id] && hyp(o.x - p.x, o.z - p.z) < o.r) { this.entdecke('o:' + o.id); break; }
     for (const o of this.halte) if (!this.gefunden[o.id] && o.orte.some((q) => hyp(q.x - p.x, q.z - p.z) < 28)) { this.entdecke(o.id); break; }
     if (!this.warm && this.ctx.time.now > 6 && this.ctx.playing) { this.warm = true; this.#lager().liste.push([1, 1, 0], [1, 0, 0], [1, 2, 0], [1, 1, 1], [1, 0, 1], [1, 2, 1]); this.drawBase(document.createElement('canvas'), { x: p.x, z: p.z, m: 4 }); } // Übersicht vorwärmen

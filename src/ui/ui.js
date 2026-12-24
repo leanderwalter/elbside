@@ -4,7 +4,7 @@ import './ui.css';
 import { t } from '../core/i18n.js';
 import { X0, X1, Z0, Z1, TILE, NTX } from '../core/geo.js';
 import { takt } from '../core/takt.js';
-import { anders, spielText, tastenText } from './anleitung.js';
+import { anders, einzeln, spielText, tastenText } from './anleitung.js';
 import { icon, iconName, seal, medal, ornament, vignette, feder, ICONS } from './icons.js';
 
 const el = (html) => { const d = document.createElement('template'); d.innerHTML = html.trim(); return d.content.firstElementChild; };
@@ -80,7 +80,7 @@ export default {
     b.z = setTimeout(() => { b.classList.replace('rein', 'raus'); b.z = setTimeout(() => { b.innerHTML = ''; }, 380); }, ms); this._bannerBis = performance.now() + ms;
   },
   subtitle(name, text, ms, o = {}) {
-    text = t(text); this._sub?.ende(); if (!text) return Promise.resolve(); const spiel = this.ctx.minigames?.active; if (spiel && anders(this.ctx)) text = spielText(this.ctx, spiel.spec, text); const n = name ? wer(name) : '', e = this.e.ut; ms ??= Math.max(1700, 1000 + text.length * 56);
+    text = t(text); this._sub?.ende(); if (!text) return Promise.resolve(); const spiel = this.ctx.minigames?.active; text = spiel && anders(this.ctx) ? spielText(this.ctx, spiel.spec, text) : einzeln(this.ctx, text); const n = name ? wer(name) : '', e = this.e.ut; ms ??= Math.max(1700, 1000 + text.length * 56);
     return new Promise((res) => { const s = this._sub = { text, t: 0, ms, n: 0, tempo: Math.max(38, text.length / (ms / 1000) * 1.7), ende: () => { if (this._sub !== s) return; this._sub = null; e.hidden = true; try { s.ton?.stop?.(); } catch { /* egal */ } res(); } };
       const w = e.querySelector('.wer'); w.hidden = !n; w.textContent = n; s.a = e.querySelector('.tipp'); s.b = e.querySelector('.tipp-rest'); s.a.textContent = ''; s.b.textContent = text; e.hidden = this.ctx.settings.subtitles === false && !o.force; schmal(e, s.b); s.ton = this.stimme(name, text, { ms, ...o }); });
   },
@@ -227,7 +227,7 @@ export default {
     const s = this._sub, i = this.ctx.input; if (s) { s.t += real * 1000; const n = Math.min(s.text.length, Math.floor(s.t / 1000 * s.tempo)); if (n !== s.n) { s.n = n; s.a.textContent = s.text.slice(0, n); s.b.textContent = s.text.slice(n); } if (s.t >= s.ms) s.ende(); else if (s.t > 250 && (i.pressed('talk') || i.pressed('enter') && i.lastDevice !== 'gamepad')) { if (s.n < s.text.length) s.t = Math.max(s.t, s.text.length / s.tempo * 1000 + 1); else s.ende(); } }
     const g = this._gespraech; if (g && !g.fertig) { g.n += real * 52; const z = g.zeilen[g.i] ?? '', n = Math.floor(g.n); if (n >= z.length) g.voll(); else if (n !== g.k) { g.k = n; g.a.textContent = z.slice(0, n); g.b.textContent = z.slice(n); } }
   },
-  _geldNeu(d, total) { const G = this._geld; G.ziel = total; if (!d) return; const p = el(`<div class="els-geld-plus${d < 0 ? ' minus' : ''}">${d > 0 ? '+' : '−'} ${geld(Math.abs(d))}</div>`); this.e.geld.append(p); p.animate([{ opacity: 0, transform: 'translateY(-.6em)' }, { opacity: 1, transform: 'none', offset: .15 }, { opacity: 1, offset: .75 }, { opacity: 0, transform: 'translateY(.4em)' }], 1900).onfinish = () => p.remove(); this.sound(d > 0 ? 'coin' : 'card', .6); },
+  _geldNeu(d, total) { const G = this._geld; G.ziel = total; if (!d) return; const p = el(`<span class="els-geld-plus${d < 0 ? ' minus' : ''}">${d > 0 ? '+' : '−'} ${geld(Math.abs(d))}</span>`); this.e.geld.parentElement.append(p); /* links neben der Tafel, darunter stehen die Meldungen */ p.animate([{ opacity: 0, transform: 'translateY(-.6em)' }, { opacity: 1, transform: 'none', offset: .15 }, { opacity: 1, offset: .75 }, { opacity: 0, transform: 'translateY(.4em)' }], 1900).onfinish = () => p.remove(); this.sound(d > 0 ? 'coin' : 'card', .6); },
   _lage(real) {
     const G = this._geld, { sky } = this.ctx; if (G.ist !== G.ziel) { const d = G.ziel - G.ist; G.ist = Math.abs(d) < .6 ? G.ziel : G.ist + d * Math.min(1, real * 7); } set(this.e.geld.querySelector('span'), geld(G.ist === G.ziel ? G.ist : Math.round(G.ist)));
     set(this.e.uhr, uhr(sky?.hour ?? 12)); const w = (sky?.weather ?? 'clear') === 'clear' && (sky?.night ?? 0) > .55 ? 'mond' : WETTER[sky?.weather] ?? 'sonne'; if (this._wetter !== w) { this._wetter = w; this.e.wetter.innerHTML = icon(w); }
@@ -404,7 +404,7 @@ class Telefon {
   oben() { return `<div class="oben ziffern"><span class="z">${uhr(this.ctx.sky?.hour ?? 12)}</span><span>Tintenfunk<i class="akku"></i>96 %</span></div>`; }
   home() {
     const vor = this.app; this.aufraeumen(); this.app = null; const { sky } = this.ctx, w = { clear: 'klar', cloudy: 'bewölkt', rain: 'Regen', fog: 'Nebel', storm: 'Gewitter', snow: 'Schnee' }[sky?.weather] ?? 'klar', h = sky?.hour ?? 12, gr = h < 5 ? 'Schlaf ist auch schön' : h < 10 ? 'Morgen' : h < 14 ? 'Mahlzeit' : h < 18 ? 'Tach' : h < 22 ? 'Abend' : 'Immer noch wach';
-    this.glas.innerHTML = `<div class="start">${this.oben()}<div class="uhrgross"><b class="druck ziffern">${uhr(h)}</b><span>${gr}. Wittenberg, ${w}.</span></div>${ornament('skyline')}<div class="els-kasten${this.apps.size > 9 ? ' viel' : ''}">${[...this.apps.values()].sort((a, b) => a.order - b.order).map((a) => { let z = ''; try { z = a.badge?.(this.ctx) || ''; } catch { /* egal */ } return `<button data-app="${esc(a.id)}">${z ? `<span class="zahl ziffern">${esc(z)}</span>` : ''}<span class="lettern">${icon(a.icon ?? 'stern')}</span><span>${T(a.title)}</span></button>`; }).join('')}</div></div>`;
+    this.glas.innerHTML = `<div class="start">${this.oben()}<div class="uhrgross"><b class="druck ziffern">${uhr(h)}</b><span>${gr}. Wittenberg, ${w}.</span></div>${ornament('skyline')}<div class="els-kasten${this.apps.size > 12 ? ' viel mehr' : this.apps.size > 9 ? ' viel' : ''}">${[...this.apps.values()].sort((a, b) => a.order - b.order).map((a) => { let z = ''; try { z = a.badge?.(this.ctx) || ''; } catch { /* egal */ } return `<button data-app="${esc(a.id)}">${z ? `<span class="zahl ziffern">${esc(z)}</span>` : ''}<span class="lettern">${icon(a.icon ?? 'stern')}</span><span>${T(a.title)}</span></button>`; }).join('')}</div></div>`;
     const k = this.glas.querySelector('.els-kasten'); k.addEventListener('click', (e) => { const b = e.target.closest('[data-app]'); if (b) this.zeige(b.dataset.app); }); (k.querySelector(`[data-app="${vor}"]`) ?? k.firstElementChild)?.focus({ preventScroll: true }); this.takt = setInterval(() => { const u = uhr(this.ctx.sky?.hour ?? 12); set(this.glas.querySelector('.uhrgross b'), u); set(this.glas.querySelector('.z'), u); }, 500);
   }
   zeige(id) {

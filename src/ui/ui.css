@@ -67,12 +67,12 @@ span.zeichen { display: inline-grid; place-items: center; font-style: normal; li
 
 .els-rechts { position: absolute; right: 1.2em; top: 1.2em; display: flex; flex-direction: column; align-items: flex-end; gap: .55em; width: 21em; }
 .els.fon .els-rechts { right: 24.4em; } .els-rechts { transition: right .25s cubic-bezier(.2, .9, .3, 1); }
-.els-lage { display: flex; align-items: stretch; height: 2.3em; }
+.els-lage { display: flex; align-items: stretch; height: 2.3em; position: relative; }
 .els-lage > div { display: flex; align-items: center; gap: .42em; padding: 0 .75em; font: 800 1.08em/1 var(--schrift-plakat); letter-spacing: .02em; position: relative; }
 .els-lage > div + div::before { content: ""; position: absolute; left: 0; top: 22%; bottom: 22%; width: .07em; background: rgb(243 234 214 / .28); }
 .els-lage .zeichen { color: var(--messing); width: 1.15em; height: 1.15em; }
 .els-lage .uhr span { min-width: 2.5em; text-align: center; }
-.els-geld-plus { position: absolute; right: .7em; top: 2.2em; font-weight: 800; color: #bfe08a; text-shadow: 0 .06em .2em rgb(0 0 0 / .8), 0 0 .4em rgb(0 0 0 / .4); white-space: nowrap; pointer-events: none; }
+.els-geld-plus { position: absolute; right: calc(100% + .5em); top: .6em; font: 800 1.08em/1 var(--schrift-plakat); color: #bfe08a; text-shadow: 0 .06em .2em rgb(0 0 0 / .8), 0 0 .4em rgb(0 0 0 / .4); white-space: nowrap; pointer-events: none; }
 .els-geld-plus.minus { color: #ff9d8c; }
 
 .els-toasts { display: flex; flex-direction: column; align-items: flex-end; gap: .4em; }
@@ -224,7 +224,7 @@ span.zeichen { display: inline-grid; place-items: center; font-style: normal; li
 .els-fon .start .schmuck-skyline { color: var(--messing); --ritz: var(--gruen); margin-top: .8em; }
 /* Startbildschirm als Setzkasten */
 .els-kasten { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: minmax(6.1em, auto); gap: .34em; padding: .5em; background: linear-gradient(#6d4a2b, #4c3019); box-shadow: inset 0 .25em .5em rgb(0 0 0 / .5); align-content: start; overflow: auto; scrollbar-width: none; }
-.els-kasten.viel { grid-auto-rows: minmax(5.3em, auto); } .els-kasten.viel .lettern { min-height: 3.1em; } .els-kasten.viel .lettern .zeichen { width: 2.8em; height: 2.8em; }
+.els-kasten.viel { grid-auto-rows: minmax(5.3em, auto); } .els-kasten.viel .lettern { min-height: 3.1em; } .els-kasten.viel .lettern .zeichen { width: 2.8em; height: 2.8em; } .els-kasten.mehr { grid-auto-rows: minmax(4.4em, auto); } .els-kasten.mehr .lettern { min-height: 2.4em; } .els-kasten.mehr .lettern .zeichen { width: 2.3em; height: 2.3em; } /* fünf Reihen ohne Blättern */
 .els-kasten button { appearance: none; border: 0; cursor: pointer; position: relative; background: #2c1b0e; box-shadow: inset 0 .25em .5em rgb(0 0 0 / .75); padding: .42em; display: flex; flex-direction: column; align-items: stretch; gap: .28em; color: #f0dfc0; font: 700 .84em/1 var(--schrift-plakat); letter-spacing: .03em; }
 .els-kasten .lettern { flex: 1; min-height: 3.9em; display: grid; place-items: center; background: linear-gradient(135deg, #fbf4e3, var(--papier-2) 70%, #cdbd97); color: var(--tinte); --ritz: #f3ead6; box-shadow: inset 0 0 0 .09em rgb(20 17 15 / .35), .12em .16em .3em rgb(0 0 0 / .6); transition: transform .12s; }
 .els-kasten .lettern .zeichen { width: 3.3em; height: 3.3em; filter: drop-shadow(.05em .04em 0 rgb(181 57 43 / .55)); }

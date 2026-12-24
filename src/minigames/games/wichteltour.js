@@ -5,7 +5,7 @@ import { plane } from '../lib/ausfahrt-strecke.js';
 import { STRECKE, ORT, SPRUCH, WER } from '../lib/wichteltour-daten.js';
 import { Regeln } from '../lib/wichteltour-regeln.js';
 import { stelle, HOCH, SCHLOT_DACH } from '../lib/wichteltour-aufbau.js';
-import { Bau, MATT, tuer, balkon, huette, bogen, sternGeo, schneemannGeo, paketGeos, PAPIER, schlitten, SCHLITTEN, stapel, fleckBild } from '../lib/wichteltour-bau.js';
+import { Bau, MATT, tuer, balkon, huette, bogen, sternGeo, schneemannGeo, paketGeos, PAPIER, schlitten, SCHLITTEN, stapel, fleckBild, pulverBild } from '../lib/wichteltour-bau.js';
 import { Hud } from '../lib/wichteltour-hud.js';
 import { BAUM } from '../../world/weihnachtsmarkt-plan.js';
 import { Wichtel, STUFEN } from '../lib/wichteltour-bot.js';
@@ -23,7 +23,7 @@ export default {
   desc: { de: 'Käthes Schlitten ist voll, um sechs läuten die Glocken. Fahr durch die Altstadt und wirf die Päckchen im Vorbeifahren: vor Türen, auf Balkone, in Schornsteine und Bolle durchs Autofenster. Martin kommt auch mit. Ungefragt.' },
   how: [{ keys: 'WASD', de: 'Fahren' }, { keys: 'Maus links / X', de: 'Werfen, wenn der Stern im Ring sitzt' }, { keys: 'Shift', de: 'Klein machen, schneller sein' }, { keys: 'Leertaste', de: 'Heck herumwerfen' }],
   get place() { return offen() ? ORT : null; }, get hidden() { return !offen(); }, enabled: (ctx) => !!ctx.edition?.winter, radius: 3, hour: 17.3, weather: 'snow',
-  score: { unit: { de: 'Punkte' }, better: 'high', medals: [6000, 32000, 62000], fmt: (v) => TAUSEND.format(v) + ' Punkte' },
+  score: { unit: { de: 'Punkte' }, better: 'high', medals: [6000, 42000, 76000], fmt: (v) => TAUSEND.format(v) + ' Punkte' },
 
   async load(g) {
     const s = g.s, { ctx, world } = g, S = s.S = plane(world, STRECKE); if (!S) throw new Error('Strecke fehlt'); const A = stelle(world, S); if (ctx.edition?.winter) ctx.sky?.setHour?.(16.62); /* blaue Stunde: um sechs ist es dunkel */ s.mats = []; s.tex = []; s.ziele = A.ziele; s.maenner = A.maenner;
@@ -48,8 +48,8 @@ export default {
     s.ringe = inst(new THREE.RingGeometry(.86, 1, 40), klar({ depthTest: false, side: THREE.DoubleSide, opacity: .95 }), A.ziele.length, 8);
     { const b = new Bau(); b.add(sternGeo(.56, .02), '#ffffff'); b.add(new THREE.RingGeometry(.66, .71, 40), '#ffffff'); s.stern = new THREE.Mesh(b.geo(), klar({ depthTest: false, side: THREE.DoubleSide, opacity: .95 })); s.stern.renderOrder = 9; s.stern.frustumCulled = false; s.stern.visible = false; g.add(s.stern); }
     { const f = new THREE.Shape([[-.62, .28], [0, -.34], [.62, .28], [.62, .66], [0, .06], [-.62, .66]].map((p) => new THREE.Vector2(...p))), q = new THREE.ShapeGeometry(f); q.rotateX(PI / 2); q.scale(1.05, 1, 2.1); s.pfeile = inst(q, klar({ side: THREE.DoubleSide, opacity: .8, polygonOffset: true, polygonOffsetFactor: -4 }), PFEILE, 2); }
-    const fb = fleckBild(); s.tex.push(fb); s.schein = inst(new THREE.PlaneGeometry(1, 1), klar({ map: fb, blending: THREE.AdditiveBlending }), A.ziele.length, 5);
-    s.flocken = inst(new THREE.PlaneGeometry(2.6, 2.6), klar({ map: fb, opacity: .75, toneMapped: true }), FLOCKEN, 6); s.sterne = inst(sternGeo(1, .02), klar({ opacity: 1 }), STERNE, 7); s.fl = Array.from({ length: FLOCKEN }, () => ({ t: 0 })); s.sl = Array.from({ length: STERNE }, () => ({ t: 0 })); s.fi = s.si = 0;
+    const fb = fleckBild(), pb = pulverBild(); s.tex.push(fb, pb); s.schein = inst(new THREE.PlaneGeometry(1, 1), klar({ map: fb, blending: THREE.AdditiveBlending }), A.ziele.length, 5);
+    s.flocken = inst(new THREE.PlaneGeometry(3.4, 3.4), klar({ map: pb, opacity: .9, toneMapped: true }), FLOCKEN, 6); s.sterne = inst(sternGeo(1, .02), klar({ opacity: 1 }), STERNE, 7); s.fl = Array.from({ length: FLOCKEN }, () => ({ t: 0 })); s.sl = Array.from({ length: STERNE }, () => ({ t: 0 })); s.fi = s.si = 0;
 
     // --- Päckchen ---
     const [pa, sch] = paketGeos(), pm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55 }), sm = new THREE.MeshStandardMaterial({ color: '#efc65e', roughness: .4, emissive: '#6b4710' }); s.mats.push(pm, sm); s.papier = inst(pa, pm, MAXP, 0); s.schleife = inst(sch, sm, MAXP, 0); s.papier.castShadow = true;
@@ -111,7 +111,7 @@ function zieh(s, dt, ctx) {
   const o = s.schlitten, v = s.v, h = v.heading, hx = v.pos.x + sin(h) * .82, hz = v.pos.z + cos(h) * .82, L = SCHLITTEN.deichsel; let dx = o.x - hx, dz = o.z - hz; const l = hypot(dx, dz) || 1; if (l > 9) { dx = sin(h) * L; dz = cos(h) * L; o.x = hx + dx; o.z = hz + dz; } else { o.x = hx + dx / l * L; o.z = hz + dz / l * L; }
   const h0 = o.h; o.h = atan2(o.x - hx, o.z - hz); const w = ctx.world, fx = -sin(o.h), fz = -cos(o.h), y1 = w.ground(o.x + fx * .8, o.z + fz * .8, v.pos.y + .4, .5).y, y2 = w.ground(o.x - fx * .8, o.z - fz * .8, v.pos.y + .4, .5).y, u = abs(v.speed), ziel = (y1 + y2) / 2 + max(0, sin(s.zeit * 31)) * .016 * min(1, u / 6); o.y += (ziel - o.y) * zu(18, dt || 1); o.nick += (atan2(y1 - y2, 1.6) - o.nick) * zu(10, dt); if (dt) o.roll += (klemm(wickel(o.h - h0) / dt * u * .016, -.2, .2) - o.roll) * zu(7, dt);
   o.g.position.set(o.x, o.y, o.z); o.g.rotation.set(o.nick, o.h, o.roll + sin(s.zeit * 17) * .006 * min(1, u / 8)); o.g.updateMatrixWorld(true);
-  if (dt && u > 5) for (const k of [-1, 1]) if (random() < dt * u * .9) flocke(s, o.x - fx * .9 + fz * k * .42, o.y + .06, o.z - fz * .9 - fx * k * .42, zuf(-.5, .5) - fx * u * .1, zuf(.5, 1.6), zuf(-.5, .5) - fz * u * .1, zuf(.05, .12), zuf(.3, .6), PULVER, 5);
+  if (dt && u > 5) for (const k of [-1, 1]) if (random() < dt * u * 1.5) flocke(s, o.x - fx * .9 + fz * k * .42, o.y + .06, o.z - fz * .9 - fx * k * .42, zuf(-.5, .5) - fx * u * .1, zuf(.5, 1.6), zuf(-.5, .5) - fz * u * .1, zuf(.05, .12), zuf(.3, .6), PULVER, 5);
 }
 /** Wurfarm: über die Fahrhaltung gelegt, bis die Hand wieder am Lenker ist */
 function fahrer(g) {
@@ -151,7 +151,7 @@ function lege(k, x, y, z, ry) { Object.assign(k, { art: 'liegt', x, y: y + k.h /
 function ende(g, d) {
   const s = g.s, { hud, v } = s, ziel = d.wie === 'ziel'; s.nach = 6.2; schluss(g); g.ctx.audio.music?.(null); s.heim?.setVolume?.(0);
   for (let i = 0; i < 5; i++) setTimeout(() => g.ctx.minigames.active === g && ton(g, 'churchbell', .75, i % 2 ? .84 : 1), 200 + i * 1150);
-  if (ziel) { hud.ruf(d.bonus ? `Vor sechs! +${TAUSEND.format(d.bonus)}` : 'Punkt sechs!', 'Käthe: „Pünktlich. Jetzt Punsch. Keine Widerrede.“', 4600); s.kaethe.play('cheer'); ton(g, 'applause', .5); for (let i = 0; i < 40; i++) stern(s, v.pos.x + zuf(-5, 5), v.pos.y + zuf(3, 7), v.pos.z + zuf(-5, 5), zuf(-.4, .4), zuf(-1, 0), zuf(-.4, .4), zuf(.05, .13), zuf(2, 4.5), i % 3 ? GOLD : WEISS, .5); }
+  if (ziel) { hud.ruf(d.bonus ? `Vor sechs! +${TAUSEND.format(d.bonus)}` : d.rest > 2 ? 'Vor sechs!' : 'Punkt sechs!', s.r.zahl.treffer < 10 ? 'Käthe: „Pünktlich. Aber der Schlitten ist ja noch voll.“' : 'Käthe: „Pünktlich. Jetzt Punsch. Keine Widerrede.“', 4600); s.kaethe.play('cheer'); ton(g, 'applause', .5); for (let i = 0; i < 40; i++) stern(s, v.pos.x + zuf(-5, 5), v.pos.y + zuf(3, 7), v.pos.z + zuf(-5, 5), zuf(-.4, .4), zuf(-1, 0), zuf(-.4, .4), zuf(.05, .13), zuf(2, 4.5), i % 3 ? GOLD : WEISS, .5); }
   else hud.ruf('Sechs Uhr!', 'Die Glocken läuten. Der Rest kommt morgen, sagen alle Zusteller.', 4600);
   // die erste Zeile von Luthers Weihnachtslied, mit Glöckchen
   [12, 11, 9, 11, 7, 9, 11, 12].forEach((n, i) => setTimeout(() => g.ctx.minigames.active === g && ton(g, 'bell', .34, 2 ** ((n - 5) / 12)), 900 + i * 500));
@@ -190,14 +190,14 @@ function leute(g, dt) {
 }
 
 // ---------------------------------------------------------------- Teilchen
-function flocke(s, x, y, z, vx, vy, vz, r, dauer, farbe, g = 3) { const f = s.fl[s.fi++ % FLOCKEN]; Object.assign(f, { x, y, z, vx, vy, vz, r, t: dauer, d: dauer, g, neu: true }); f.c = farbe; }
+function flocke(s, x, y, z, vx, vy, vz, r, dauer, farbe, g = 3) { const f = s.fl[s.fi++ % FLOCKEN]; Object.assign(f, { x, y, z, vx, vy, vz, r, t: dauer, d: dauer, g, w: random() * 6 }); f.c = farbe; }
 function stern(s, x, y, z, vx, vy, vz, r, dauer, farbe, g = 3) { const f = s.sl[s.si++ % STERNE]; Object.assign(f, { x, y, z, vx, vy, vz, r, t: dauer, d: dauer, g, w: random() * 6 }); f.c = farbe; }
 function puff(s, x, y, z, n) { for (let i = 0; i < n; i++) flocke(s, x + zuf(-.2, .2), y + zuf(0, .3), z + zuf(-.2, .2), zuf(-2, 2), zuf(1, 3.4), zuf(-2, 2), zuf(.1, .3), zuf(.35, .75), PULVER, 6); }
 function funkel(s, x, y, z, n, nx, nz) { for (let i = 0; i < n; i++) stern(s, x, y, z, zuf(-2.2, 2.2) + nx * 1.4, zuf(1, 4.4), zuf(-2.2, 2.2) + nz * 1.4, zuf(.06, .15), zuf(.5, 1.1), i % 3 ? GOLD : WEISS, 5); }
 function umfahren(s, m, v) { const i = s.pins.indexOf(m), u = max(4, v.speed), fx = -sin(v.heading), fz = -cos(v.heading), q = klemm((m.x - v.pos.x) * -fz + (m.z - v.pos.z) * fx, -1, 1); [[.4, .36], [.3, .92], [.21, 1.33]].forEach(([r, h], k) => { s.kg[i * 3 + k] = { x: m.x, y: m.y + h, z: m.z, r: r * m.gr, vx: fx * u * zuf(.5, .95) - fz * (q * 3 + zuf(-1.4, 1.4)), vy: zuf(1.4, 3.2) + k * 1.1, vz: fz * u * zuf(.5, .95) + fx * (q * 3 + zuf(-1.4, 1.4)), y0: m.y, t: 2.6 }; }); }
 function teilchen(g, dt) {
   const s = g.s; if (!dt) return; const c = g.ctx.camera.quaternion;
-  const lauf = (L, mesh, dreht) => { for (let i = 0; i < L.length; i++) { const f = L[i]; if (!(f.t > 0)) { if (f.an) { f.an = false; mesh.setMatrixAt(i, NULL); } continue; } f.t -= dt; f.vy -= f.g * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; f.an = true; const k = f.t / f.d, r = f.r * (dreht ? min(1, k * 2.5) : f.g < 0 ? 1.9 - k : .5 + k * .6); if (dreht) Q.copy(c).multiply(Q2.setFromAxisAngle(V.set(0, 0, 1), f.w + f.t * 4)); else Q.copy(c); if (f.t <= 0) M.copy(NULL); else M.compose(V.set(f.x, f.y, f.z), Q, W.setScalar(max(.001, r))); mesh.setMatrixAt(i, M); mesh.setColorAt(i, f.c); } mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; };
+  const lauf = (L, mesh, dreht) => { for (let i = 0; i < L.length; i++) { const f = L[i]; if (!(f.t > 0)) { if (f.an) { f.an = false; mesh.setMatrixAt(i, NULL); } continue; } f.t -= dt; f.vy -= f.g * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; f.an = true; const k = f.t / f.d, r = f.r * (dreht ? min(1, k * 2.5) : f.g < 0 ? 1.9 - k : .5 + k * .6); if (dreht) Q.copy(c).multiply(Q2.setFromAxisAngle(V.set(0, 0, 1), f.w + f.t * 4)); else Q.copy(c).multiply(Q2.setFromAxisAngle(V.set(0, 0, 1), f.w)); if (f.t <= 0) M.copy(NULL); else M.compose(V.set(f.x, f.y, f.z), Q, W.setScalar(max(.001, r))); mesh.setMatrixAt(i, M); mesh.setColorAt(i, f.c); } mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; };
   if ((s.rauch -= dt) < 0) { s.rauch = .16; for (const z of s.ziele) if (z.art === 'schlot' && abs(z.s - s.s) < 60) { const h = z.husten > 0; flocke(s, z.x + zuf(-.1, .1), z.y + .1, z.z + zuf(-.1, .1), zuf(-.15, .15) + .25, h ? 2.6 : zuf(.7, 1), zuf(-.15, .15), h ? .3 : .17, h ? 1.6 : 2, h ? GRAU2 : GRAU, -.05); if (h) { z.husten -= .16; stern(s, z.x, z.y + .2, z.z, zuf(-1, 1), zuf(2, 4), zuf(-1, 1), .07, .8, GOLD, 4); } } }
   lauf(s.fl, s.flocken, false); lauf(s.sl, s.sterne, true); let da = false; for (let i = 0; i < s.kg.length; i++) { const b = s.kg[i]; if (!b) continue; da = true; b.t -= dt; b.vy -= 11 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.y < b.y0 + b.r && b.vy < 0) { b.y = b.y0 + b.r; b.vy *= -.32; b.vx *= .72; b.vz *= .72; } const k = klemm(b.t / .5, 0, 1); if (b.t <= 0) { s.kg[i] = null; s.kugeln.setMatrixAt(i, NULL); } else s.kugeln.setMatrixAt(i, M.makeScale(b.r * k, b.r * k, b.r * k).setPosition(b.x, b.y, b.z)); } if (da) s.kugeln.instanceMatrix.needsUpdate = true;
 }

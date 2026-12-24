@@ -2,6 +2,9 @@
 
 Verbindliche Vorgabe für fünf Leute, die gleichzeitig bauen (A bis E, Abschnitt 11). Wer etwas anders braucht, ändert nicht die Schnittstelle, sondern schreibt es in seinen Schlussbericht. Bei Widerspruch gilt: Spielbarkeit vor Schönheit, Schlüsselzeilen vor Gags, fertig vor perfekt.
 
+> **Stand nach dem Zusammenbau**: Die Mission läuft komplett, Notfassungen sind raus. Wo Text und Code abweichen, gilt der Code (`src/story/missionen/m1.js`): Der Auftakt ist gekürzt, in Schritt 4 steht ein Blitzer (s 1212, ab 38 km/h, Puls +16), Bolle kommt spätestens bei s 1500, im Versteck schaut die Kamera von vorn auf die beiden (`C.blick('lauer')`), Durchsage und Funk nennen das Fahrzeug, das wirklich fährt. Sie läuft in Sommer und Weihnachts-Edition. Wer aus einem Film losrollt, hat rund 140 m freie Straße. Solange sie läuft, schweigen fremde Meldungen und Marken; der Spielstand bleibt der von vor dem Start.
+> **Nachfahren**: `await E.missionen.probe('schlosskirche-schule', { sek: 75, raffer: 9 })`, dazu `art: 'tapsig'`, `wagen: 'trabant'`, `halt: 'start' | 'kloster' | 'wende' | 'stern' | 'linden'`, `filme: true`.
+
 - **Kennung**: `schlosskirche-schule` · **Titel**: „Reife Leistung“ · **Unterzeile**: „Käthe, 78, hat heute einen Termin.“
 - **In einem Satz**: Käthe macht heute heimlich ihr Abitur, ihr rast quer durch Wittenberg vor Bolle davon, und kaum habt ihr ihn perfekt abgehängt, begreift ihr: Er wollte euch nur ihren **Ausweis** nachtragen. Ab jetzt müsst ihr so schnell wie möglich erwischt werden.
 - **Dauer**: 6 bis 7 Minuten, davon rund 4½ gefahren. **Spielbar ab der ersten Minute** der freien Stadt, unabhängig von der Geschichte, beliebig oft.

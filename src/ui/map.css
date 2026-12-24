@@ -52,5 +52,5 @@
   .karte-hilfe { display: none; } .karte-rose { width: 4.4em; height: 4.4em; right: .7em; } .karte-zoom { left: .7em; bottom: .8em; } .karte-zoom .knopf { font-size: 1.25em; } .karte-quelle { top: 1em; bottom: auto; right: .9em; } .karte-rose { bottom: 1em; }
   .karte-zettel { left: 50%; top: auto; bottom: 4.6em; transform: translateX(-50%) !important; width: min(24em, calc(100% - 1.4em)); }
 }
-@media (max-height: 480px) { .karte-zettel { left: .7em; bottom: .8em; transform: none !important; max-height: calc(100% - 1.6em); overflow: auto; } .karte-zettel.da ~ .karte-zoom, .karte:has(.karte-zettel.da) .karte-kopf { visibility: hidden; } }
+@media (max-height: 480px) { .karte-zettel { left: .7em; bottom: .8em; transform: none !important; max-height: calc(100% - 1.6em); overflow: auto; } .karte-zettel.da ~ .karte-zoom, .karte:has(.karte-zettel.da) .karte-kopf { visibility: hidden; } .karte:has(.karte-zettel.da) .karte-zoom [data-t=zu] { visibility: visible; position: fixed; left: .56em; top: .56em; } }
 @media (prefers-reduced-motion: reduce) { .karte.auf > canvas, .karte-ich i { animation: none; } }

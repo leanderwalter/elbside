@@ -67,6 +67,10 @@ export default {
   /** welche Knöpfe jetzt sinnvoll sind */
   _wahl() {
     const { player: p, minigames } = this.ctx, g = minigames?.active, v = p?.vehicle, art = v ? v.type === 'ballon' ? 'heli' : LAGE[v.kind] ? v.kind : 'car' : LAGE[p?.mode] ? p.mode : 'foot'; if (g) return this._wahlSpiel(g.spec, v && art);
+    const k = document.documentElement.classList; if (!k.contains('ma-an')) { // Filmszenen und Gespräche der Kapitel: kein Stick im Bild, nur Weiter und, wo es geht, Überspringen. Missionen regeln das selbst (mission-anzeige.css)
+      const film = this.ctx.ui?.imFilm?.(), szene = this.ctx.story?.szene; if (szene && document.querySelector('.st-kick')) return { l: [['jump', 'Treten']], bild: 'blick', stick: false, film: true };
+      if (film || szene && p?.locked) return { l: [['jump', 'Weiter'], ...film && (!k.contains('st-kino') || k.contains('st-esc')) ? [['cancel', 'Über-springen', 'links']] : []], bild: 'blick', stick: false, film: true };
+    }
     const S = this.ctx.schwalbe, ruf = art === 'foot' && S?.besitzt && !(S.mine && !S.mine.removed && Math.hypot(S.mine.pos.x - p.pos.x, S.mine.pos.z - p.pos.z) < 9); // zu Fuß immer dabei: der Pfiff nach der Schwalbe
     return { l: v?.type === 'ballon' ? [['hoch', 'Brenner'], ['runter', 'Ventil'], ['use', 'Raus']] : ruf ? [...LAGE.foot, ['schwalbe', 'Pfeifen']] : LAGE[art], bild: 'blick', stick: v ? art === 'heli' ? 'voll' : 'lenk' : 'fuss' };
   },
@@ -82,8 +86,8 @@ export default {
   frame() {
     const { ctx } = this, I = ctx.input; if (this.aus.length) this.aus = this.aus.filter(([a, n]) => { if (ctx.time.frame < n) return true; if (![...this.finger.values()].some((f) => f.akt?.includes(a))) I.virtual(a, 0); return false; }); if (!this.on) return; if (I.lastDevice === 'gamepad') return this.show(false);
     const zu = !ctx.playing || ctx.menu?.open || ctx.map?.isOpen || ctx.ui?.isOpen?.() || !!document.querySelector('.mg-card'); if (zu !== this.root.hidden) { this.root.hidden = zu; if (zu) this._alles(); } if (zu) return;
-    const w = this._wahl(), g = ctx.minigames?.active, rufe = g ? [] : [...new Map((ctx.ui?.aufforderungen?.() ?? []).map((h) => [h.key ?? h.id, h])).values()].slice(0, 3), sig = JSON.stringify([w, rufe, !!g]); if (sig === this.sig) return; if ([...this.finger.values()].some((f) => f.art === 'knopf')) return; if (this.stickArt !== w.stick || this.stickZahl !== !!w.zahl) this._stickAus();
-    this.sig = sig; this.bild = w.bild; this.ohneStick = !w.stick; this.stickArt = w.stick; this.stickZahl = !!w.zahl; this.stickEl.hidden = !w.stick; this.root.classList.toggle('spiel', !!g); document.documentElement.classList.toggle('em-spiel', !!g);
+    const w = this._wahl(), g = ctx.minigames?.active, rufe = g || w.film ? [] : [...new Map((ctx.ui?.aufforderungen?.() ?? []).map((h) => [h.key ?? h.id, h])).values()].slice(0, 3), sig = JSON.stringify([w, rufe, !!g]); if (sig === this.sig) return; if ([...this.finger.values()].some((f) => f.art === 'knopf')) return; if (this.stickArt !== w.stick || this.stickZahl !== !!w.zahl) this._stickAus();
+    this.sig = sig; this.bild = w.bild; this.ohneStick = !w.stick; this.stickArt = w.stick; this.stickZahl = !!w.zahl; this.stickEl.hidden = !w.stick; this.root.classList.toggle('spiel', !!g); this.root.classList.toggle('film', !!w.film); this.ruf.classList.toggle('steuer', !!ctx.player?.vehicle); document.documentElement.classList.toggle('em-spiel', !!g);
     I.finger = Object.fromEntries([...rufe.filter((h) => h.key).map((h) => [[h.key], h.text]), ...w.l.map(([a, s]) => [DOPPEL[a] ?? [a], s])].flatMap(([A, s]) => A.map((a) => [a, `„${s.replace(/-(?=\p{Ll})/gu, '')}“`])));
     let r = 0, li = 0; this.kn.innerHTML = w.l.map(([a, s, seite]) => { const l = seite === 'links', [x, y, d] = l ? LINKS[li++] : PLATZ[!g && r === 6 ? (r++, 7) : r++] ?? PLATZ[7]; return `<button data-t="${a}" style="${l ? 'left' : 'right'}:${x}px;bottom:${y}px;width:${d}px;height:${d}px" class="${!l && r === 1 ? 'gross' : ''}">${s.replace(/-(?=\p{Ll})/gu, '\u00ad')}</button>`; }).join('');
     this.ruf.innerHTML = rufe.map((h) => h.key ? `<button data-t="${h.key}"></button>` : '<b></b>').join(''); [...this.ruf.children].forEach((b, i) => { b.textContent = rufe[i].text; });

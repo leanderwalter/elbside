@@ -118,10 +118,12 @@ export function werk(s) {
   /** HTML über dem Bild */
   w.html = (html, css = '') => { const d = document.createElement('div'); d.style.cssText = 'position:absolute;inset:0;pointer-events:none;' + css; d.innerHTML = html; ctx.uiRoot.append(d); d.weg = s.merke(() => d.remove()); return d; };
 
-  /** Zwischenrufe über Funk oder Telefon: blockieren nichts und fallen sich nicht ins Wort */
-  w.funk = (wer, text, o) => { funk.push([wer, text, o]); };
+  /** Zwischenrufe über Funk oder Telefon: blockieren nichts und fallen niemandem ins Wort */
+  w.funk = (wer, text, o) => { funk.push([wer, text, o, s.zeit]); };
   w.stille = () => { funk.length = 0; };
-  w.takt(() => { if (redet || !funk.length || ctx.ui.isOpen?.() || ctx.minigames?.active) return; const [wer, text, o] = funk.shift(); redet = true; const aus = () => { redet = false; }; s.say(wer, text, o).then(aus, aus); });
+  /** warten, bis alle Zwischenrufe gesagt sind (vor dem nächsten Gespräch, wenn sie zusammengehören) */
+  w.ausgeredet = (sek = 9) => s.until(() => !redet && !funk.length && !(s.spricht > 0), { timeout: sek });
+  let ruhig = 0; w.takt((dt) => { ruhig = s.spricht > 0 || s.redet > 0 ? 0 : ruhig + dt; while (funk.length && s.zeit - funk[0][3] > 20) funk.shift(); /* zu alt, passt nicht mehr */ if (redet || !funk.length || ruhig < .25 || ctx.ui.isOpen?.() || ctx.minigames?.active) return; const [wer, text, o] = funk.shift(); redet = true; const aus = () => { redet = false; }; s.say(wer, text, o).then(aus, aus); });
   /** Rufe nach Entfernung zum Ziel: [[600, 'rike', 'Text'], …]; gibt die Abmeldung zurück */
   w.rufe = (ziel, liste) => { const l = [...liste].sort((a, b) => b[0] - a[0]); return w.takt(() => { const d = w.weit(ziel.x, ziel.z); let r = null; while (l.length && d < l[0][0]) r = l.shift(); if (r) w.funk(r[1], r[2]); }); };
   /** Zeilen ohne Klick hintereinander: [['kaethe', 'Text'], …] */

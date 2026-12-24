@@ -13,6 +13,7 @@ import { TreeFx } from './vegetation-fx.js';
 import { winterModell } from './vegetation-winter.js';
 import { edition } from '../core/edition.js';
 import { takt } from '../core/takt.js';
+import { FEST } from '../gfx/sicht.js';
 
 const CELL = 64, NX = 160, NZ = 120, EXTRA = 1024, SPECIES = ['Laubbaum', 'Laubbaum', 'Nadelbaum', 'Pappel', 'Weide', 'Busch', 'Obstbaum'];
 const LOD = [[42, 48, 160, 174], [80, 88, 320, 338], [100, 110, 370, 390]], BUDGET = [[90, 420], [190, 1000], [400, 2200]];
@@ -45,10 +46,12 @@ export default {
     try {
       const aniso = this.tex.anisotropy, neu = await buildTextures(breathe, aniso, k, malenLassen(k, breathe, winter)), M = await this.modelle(winter, breathe), alt = this.models, tex = this.tex, atlas = this.atlas; this.winter = winter; U.uWinter.value = +winter; U.uLeaf.value = this.tex = neu; this.models = this.far.models = M;
       const f = alt.map((m, i) => m.H / M[i].H); for (let i = 0; i < T.cap; i++) { const q = f[T.v[i]]; T.sy[i] *= q; T.sx[i] *= q; }
-      this.atlas = await bakeAtlas(ctx.renderer, M, neu.avg, this.px); M.forEach((m, i) => { this.near[i].tausche(m.near); this.mid[i].tausche(m.mid); this.near[i].g.setDrawRange(...m.range); }); { const F = this.far; for (let i = 0; i < T.cap; i++) { const e = F.fields[F.fieldOf[i]]; if (e && F.slot[i] >= 0) F.put(e, i, F.slot[i]); } for (const e of F.fields) e.P.needsUpdate = e.Q.needsUpdate = true; }
+      this.atlas = await bakeAtlas(ctx.renderer, M, neu.avg, this.px); M.forEach((m, i) => { this.near[i].tausche(m.near); this.mid[i].tausche(m.mid); this.near[i].g.setDrawRange(...m.range); }); this.starr(); { const F = this.far; for (let i = 0; i < T.cap; i++) { const e = F.fields[F.fieldOf[i]]; if (e && F.slot[i] >= 0) F.put(e, i, F.slot[i]); } for (const e of F.fields) e.P.needsUpdate = e.Q.needsUpdate = true; }
       tex.dispose(); atlas.dispose(); this.ground.neu(); this.dirty = this.jump = this.colDirty = true;
     } finally { this.tauscht = false; } if (this.will !== this.winter) return this.jahreszeit(this.will);
   },
+  /** Kahle Bäume wiegen sich kaum: Ihre Schatten kommen im Winter aus dem Speicher der festen Dinge (gfx/sicht.js). Bei tiefer Sonne sind das am Markt 75.000 Dreiecke je Bild weniger. */
+  starr() { for (const a of this.near) this.winter ? a.mesh.layers.enable(FEST) : a.mesh.layers.disable(FEST); },
   async init(ctx) {
     this.ctx = ctx; const t0 = performance.now(), breathe = () => new Promise((r) => setTimeout(r)), frueh = this.vorab(ctx), bin = await frueh.bin; this.frueh = null;
     if (!bin) console.warn('[pflanzen] trees.bin fehlt'); const aniso = Math.min([1, 2, 4][ctx.quality], ctx.renderer.capabilities.getMaxAnisotropy());
@@ -62,7 +65,7 @@ export default {
       // Schatten: einfachere Dreiecke, dafür auch Bäume hinter der Kamera
       a.mesh.onBeforeShadow = (r, o, c, sc) => { a.g.setDrawRange(...this.models[i].shadowRange); a.g.instanceCount = sc.right > NEAR_SHADOW ? 0 : a.all; }; a.mesh.onAfterShadow = () => { a.g.setDrawRange(...this.models[i].range); a.g.instanceCount = a.n; };
       this.root.add(a.mesh, b.mesh); this.near.push(a); this.mid.push(b);
-    }
+    } this.starr();
     this.far = new FarForest(this.root, this.T, models, NEAR_SHADOW); await breathe();
     this.k = 1; this.lod = [...LOD[ctx.quality]]; this.cols = new Map(); this.frustum = new THREE.Frustum(); this.m4 = new THREE.Matrix4(); this.sph = new THREE.Sphere(); this.eye = new THREE.Vector3(1e9, 0, 0); this.dir = new THREE.Vector3(); this.d2 = new THREE.Vector3(); this.wide = new THREE.PerspectiveCamera(); this.last = { x: 1e9, z: 1e9 }; this.shakes = [0, 0, 0]; this.fled = new Map();
     this.ground = new GroundPlants(ctx, this.root, this); this.fx = new TreeFx(ctx, this.root); ctx.bus.on('edition', () => this.jahreszeit(edition.winter)); if (edition.winter !== this.winter) this.jahreszeit(edition.winter);

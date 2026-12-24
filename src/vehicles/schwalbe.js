@@ -84,7 +84,7 @@ ANIM.sozius ??= { loop: 7, seat: .86, f(R, t, c) {
 } };
 
 let ERKLAERT = false, NR = 0;
-const HILFE = { de: 'Schwalbe: W Gas, S Bremse, Leertaste querstellen, Shift ducken, Q aufs Hinterrad, H Hupe, L Licht' };
+const HILFE = { de: 'Schwalbe: Leertaste querstellen, Shift ducken, Q aufs Hinterrad, H Hupe, L Licht' }; // Gas und Lenken erklärt schon die Karte unten links (menu.js)
 
 export class Schwalbe extends Zweirad {
   constructor(ctx, type, def, o = {}) {
@@ -261,7 +261,7 @@ export class Schwalbe extends Zweirad {
   // --- Ein- und Aussteigen, Eingabe ---
   wechsel(neu, alt) {
     Object.getPrototypeOf(Zweirad.prototype).wechsel.call(this, neu, alt); this.stufe = -1; this.stufen(); if (neu) { this.aufrichten(); this.s.nv = 0; }
-    if (neu === 'player' && !ERKLAERT && !this.auto && !this.ctx.minigames?.active) { ERKLAERT = true; this.dienst.spaeter(2.5, () => { if (this.driver === 'player') this.ctx.ui.toast(HILFE); }); }
+    if (neu === 'player' && !ERKLAERT && !this.auto && !this.ctx.minigames?.active) { ERKLAERT = true; if (!this.ctx.save?.get('schwalbe.hilfe') && !this.ctx.touch?.on /* dort steht es auf den Knöpfen */) this.dienst.spaeter(14, () => { if (this.driver === 'player') { this.ctx.ui.toast(HILFE); this.ctx.save?.set('schwalbe.hilfe', 1); } else ERKLAERT = false; }); }
     this.sturzT = 0; this.wurfP = null; this.exitable = undefined; if (neu === 'player') { this.starten(this.schonAn || !!this.ctx.minigames?.active); Reiter.von(this.ctx); this.fokus = true; } else if (neu) this.motorAn = true; else { this.motorAn = false; this.kickT = -1; this._stumm(); this.stil = null; if (this.fokus) { this.fokus = false; this.ctx.cam?.setFov?.(null); } }
   }
   input(i, dt, frei) { super.input(i, dt, frei); if (this.auto || this._ein !== this.ctx.time.frame) return; if (this.sturzT > 0) { const c = this.controls; c.throttle = c.steer = c.pitch = c.handbrake = c.boost = 0; } if (frei !== false && this._lF !== this.ctx.time.frame && i.pressed?.('lights')) { this._lF = this.ctx.time.frame; const n = this.ctx.sky?.night ?? 0, an = this.lichtModus === 'auto' ? n > .1 : this.lichtModus === 'an'; this.lichtModus = an ? 'aus' : 'an'; this.ctx.audio.play('click', { vol: .4 }); } }
@@ -347,7 +347,7 @@ export class Schwalbe extends Zweirad {
   /** Schneefahne: hinter dem Hinterrad, im Drift ein Fächer zur Außenseite, bei Tempo auch vorn ein wenig */
   _gestoeber(dt, av, sp, x, y, z, f, g) {
     const fx = this.ctx.vehicles.fx, spieler = this.driver === 'player', quer = klemm(this.beta ?? 0, -1, 1), t = klemm(av / 18, 0, 1); this.snT = (this.snT ?? 0) + dt * (spieler ? 16 + av * 5 + sp * 110 : 5 + av * .8); let n = min(8, this.snT | 0); this.snT -= this.snT | 0;
-    while (n-- > 0) { const vorn = av > 9 && Math.random() < .22, k = vorn ? .4 : 1, s = quer * (3.2 + av * .22) * min(1, sp * 1.6 + .25), b = vorn ? this.wb : 0, korn = Math.random() < .62; fx?.puff?.({ x: x + f * b + zuf(-.07, .07), y: y + .05, z: z + g * b + zuf(-.07, .07), vx: this.vel.x * .32 - f * (.8 + av * .1) * k - g * s + zuf(-.6, .6), vy: (.55 + t * 1.5 + sp * 1.3) * zuf(.5, 1.25) * k, vz: this.vel.z * .32 - g * (.8 + av * .1) * k + f * s + zuf(-.6, .6), color: korn ? '#ffffff' : '#e6edf8', s0: korn ? zuf(.035, .09) : .08, s1: korn ? .04 : (zuf(.28, .6) + t * .5 + sp * .3) * k, life: korn ? zuf(.35, .8) : zuf(.35, .75) * (1 + sp * .4), a: korn ? .95 : (.2 + t * .16 + sp * .02) * k, g: korn ? 6 : 2, drag: korn ? .8 : 2.1 }); }
+    while (n-- > 0) { const vorn = av > 9 && Math.random() < .22, k = vorn ? .4 : 1, s = quer * (3.2 + av * .22) * min(1, sp * 1.6 + .25), b = vorn ? this.wb : 0, korn = Math.random() < .62; fx?.puff?.({ x: x + f * b + zuf(-.07, .07), y: y + .05, z: z + g * b + zuf(-.07, .07), vx: this.vel.x * .32 - f * (.8 + av * .1) * k - g * s + zuf(-.6, .6), vy: (.55 + t * 1.5 + sp * 1.3) * zuf(.5, 1.25) * k, vz: this.vel.z * .32 - g * (.8 + av * .1) * k + f * s + zuf(-.6, .6), color: korn ? '#ffffff' : '#e6edf8', s0: korn ? zuf(.014, .036) : .08, s1: korn ? .016 : (zuf(.28, .6) + t * .5 + sp * .3) * k, life: korn ? zuf(.35, .8) : zuf(.35, .75) * (1 + sp * .4), a: korn ? .95 : (.2 + t * .16 + sp * .02) * k, g: korn ? 6 : 2, drag: korn ? .8 : 2.1 }); }
   }
   _staub(n, r) { if (!this.schnee) super._staub(n, r); } // unter Schnee staubt nichts Braunes
 

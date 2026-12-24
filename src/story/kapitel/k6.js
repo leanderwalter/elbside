@@ -22,7 +22,7 @@ export default {
     const stube = async () => { const L = ctx.landmarks?.byId?.schlosskirche; if (L && !L.built) await Promise.race([ctx.landmarks.whenBuilt('schlosskirche'), new Promise((r) => setTimeout(r, s.auto ? 300 : 6000))]); const g = ctx.world.ground(T.x + 4, T.z, T.plattform + 1.5, .3); if (g.kind === 'terrain' || Math.abs(g.y - T.plattform) > 3) s.collider({ type: 'circle', x: T.x, z: T.z, r: 6.2, y0: T.plattform - 1, y1: T.plattform, walkable: true, kind: 'turm' }); };
 
     /** Doppeldecker in die Luft setzen, mit Fahrt */
-    const heben = (v, x, z, y, h = BAHN.h) => { w.setze(v, { x, y, z, h }); if (!v.place) { v.vel?.set(-Math.sin(h) * 36, 0, -Math.cos(h) * 36); v.object3d.rotation.set(0, h, 0); } if (v.controls) v.controls.throttle = .8; };
+    let imFlug = false; const heben = (v, x, z, y, h = BAHN.h) => { w.setze(v, { x, y, z, h }); if (!v.place) { v.vel?.set(-Math.sin(h) * 36, 0, -Math.cos(h) * 36); v.object3d.rotation.set(0, h, 0); } if (v.controls) v.controls.throttle = .8; };
     /** Käthes Doppeldecker ist der, der ohnehin am Platz steht */
     const rolf = () => { const v = ctx.aircraft?.fleet?.doppeldecker; if (!v || v.removed || s.fahrzeuge.has('rolf')) return; s.fahrzeuge.set('rolf', { v, type: 'doppeldecker', o: {} }); v.eject = false; s.merke(() => { s.fahrzeuge.delete('rolf'); v.eject = true; v.home = { x: -518.2, z: 1851.9, h: BAHN.h }; }); };
 
@@ -35,8 +35,8 @@ export default {
       await s.talk('philine', ['Guten Morgen. 88 Meter, knapp 300 Stufen, kein Fahrstuhl.', 'du: Warum kein Fahrstuhl?', 'Weil 1892 noch niemand gefragt hat. Und ein Drehkreuz, das nur Wertmünzen nimmt.', 'tetzlaff: Ich biete ihm gerade eine Partnerschaft an.', ['bolle', 'Ich hab noch eine Einkaufswagenmünze.']], { options: [
         { text: 'Geht die denn?', antwort: [['bolle', 'Die geht überall. Damit hab ich schon mal ein Ruderboot gemietet.']] },
         { text: 'Ist das nicht Betrug?', antwort: [['bolle', 'Das ist Amtshilfe. Betrug ist, wenn’s einer merkt.']] }] });
-      const wort = ['Klemmt.', 'Klemmt anders.', 'Klonk.']; await s.use({ x: VOR.x - 2, z: VOR.z + 1.2, r: 3.4, label: 'Münze einwerfen', mal: 3, text: 'Überzeuge das Drehkreuz.', bei: (n) => { w.ton('metal', { rate: .8 + n * .15 }); w.funk('du', wort[n - 1]); } });
-      te.play('sad'); await w.rede([['tetzlaff', 'Eine Blechmünze. Und ich habe dreißig Leute in der Entwicklung.'], ['bolle', 'Ich bleib unten. Einer muss ja hochgucken.'], ['philine', 'Nach dir. Ich bin direkt hinter dir. Also emotional.']]);
+      const wort = ['Klemmt.', 'Klemmt anders.', 'Klonk.']; await s.use({ x: VOR.x - 2, z: VOR.z + 1.2, r: 3.4, label: 'Münze einwerfen', mal: 3, text: 'Überzeuge das Drehkreuz.', bei: (n) => { w.ton('metal', { rate: .8 + n * .15 }); w.funk('du', wort[n - 1], { ms: 1000 }); } });
+      await w.ausgeredet(4); te.play('sad'); await w.rede([['tetzlaff', 'Eine Blechmünze. Und ich habe dreißig Leute in der Entwicklung.'], ['bolle', 'Ich bleib unten. Einer muss ja hochgucken.'], ['philine', 'Nach dir. Ich bin direkt hinter dir. Also emotional.']]);
     });
 
     await s.step('aufstieg', async () => {
@@ -90,13 +90,13 @@ export default {
       const KOPF = { x: 136, z: 1449 }, WIESE = [[136, 1449], [60, 1484], [36, 1540], [-24, 1546], [-84, 1534], [-144, 1543], [-204, 1534], [-264, 1592], [-324, 1652], [-384, 1712], [-444, 1772], [HUETTE.x, HUETTE.z]], start = E.o(-8, 5, 1.3); let m = null, t = null;
       const martin = () => s.swan({ x: -480, z: 1700, y: 46, mode: 'fliegen', paper: true }).fliege(kreis(-480, 1690, 46, 60), { speed: 12, loop: true });
       if (!s.data.bruecke) {
-        await s.fade(true); ctx.player.exit?.(true); await s.teleport(start.x, start.z, start.heading, { hart: true }); await s.hour(16.3); s.weather('cloudy'); s.weg('philine'); s.weg('bolle'); t = w.npc('tetzlaff', { ...E.o(-12, 6.4, -1.2) }); await s.vehicle('sportwagen', { ...w.abseits(E.o(-15, 10, 1.4)), warten: false, key: 'flunder', color: '#b5392b' }); m = await moped(s, { ...w.abseits(E.o(-6, 8, 1.5)) }); martin(); await s.fade(false);
+        await s.fade(true); ctx.player.exit?.(true); await s.teleport(start.x, start.z, start.heading, { hart: true }); await s.hour(15.4); s.weather('cloudy'); s.weg('philine'); s.weg('bolle'); t = w.npc('tetzlaff', { ...E.o(-12, 6.4, -1.2) }); await s.vehicle('sportwagen', { ...w.abseits(E.o(-15, 10, 1.4)), warten: false, key: 'flunder', color: '#b5392b' }); m = await moped(s, { ...w.abseits(E.o(-6, 8, 1.5)) }); martin(); await s.fade(false);
         await s.approach('tetzlaff', 'Tetzlaff steht neben seinem Wagen und hält dir die Tür auf. Freiwillig.');
-        await s.talk('tetzlaff', ['Sie sind gerade an meinem Büro vorbeigeflogen. In einem Tischtuch.', 'Der Schwan kreist über dem Flugplatz. Meine Kamera 38 hat ihn. Und Frau Bornemann, die ein Flugzeug mit dem Fuß tritt.', 'Mein Wagen steht bereit. Er installiert gerade ein Update. Noch vierzig Minuten.', 'du: Meine Schwalbe hat kein Update.', 'Das ist ein Mofa.'], { options: [
+        await s.talk('tetzlaff', ['Sie sind heute Vormittag an meinem Büro vorbeigeflogen. In einem Tischtuch.', 'Seitdem suche ich den Schwan. Jetzt hat ihn Kamera 38: Er kreist über dem Flugplatz. Darunter Frau Bornemann, die ein Flugzeug mit dem Fuß tritt.', 'Mein Wagen steht bereit. Er installiert gerade ein Update. Noch vierzig Minuten.', 'du: Meine Schwalbe hat kein Update.', 'Das ist ein Mofa.'], { options: [
           { text: 'Das ist eine Schwalbe. Rauf da.', antwort: ['Und wo schnalle ich mich an?', 'du: An mir.'] },
           { text: 'Dann warte hier. Vierzig Minuten.', antwort: ['… Ich setze mich hinten drauf. Das bleibt unter uns. Und meinem Anwalt.'] }] }); t.lookAt(null);
         await moped(s, { warten: true, text: 'Auf die Schwalbe (F). Tetzlaff will mit.' }); if (m) t.mitfahren(m); w.funk('tetzlaff', 'Es gibt keine Rückenlehne. Wo ist die Rückenlehne?'); s.objective('Fahr los, zur Elbbrücke.'); await s.until(() => s.player.vehicle === m && w.weit(start.x, start.z) > 52, { timeout: 75 }); s.data.bruecke = true; s.sichern();
-      } else { m = await moped(s); t = w.npc('tetzlaff', { x: s.pos.x + 1.4, z: s.pos.z + 1 }); martin(); }
+      } else { await s.hour(Math.max(15.7, ctx.sky.hour)); s.weather('cloudy'); /* nach einem Fehlversuch stünde sonst der Vormittag am Himmel */ m = await moped(s); t = w.npc('tetzlaff', { x: s.pos.x + 1.4, z: s.pos.z + 1 }); martin(); }
       const tr = w.trail(WIESE); w.stille(); await weiter(s, m, vorZiel(s, start, KOPF, 1180), { tempo: 15, schnitt: [{ pos: [505, 24, 700], look: [560, 14, 860], bis: { pos: [520, 19, 760], look: [545, 13, 960] }, ms: 4000, fov: 50, name: 'tetzlaff', text: 'Ich habe eine Fliege verschluckt. Sie war regional.' }] }); if (m) t.mitfahren(m); w.musik('race');
       const ab = w.abschlepp(m, [['tetzlaff', 'Wir waren kurz ein U-Boot. Ich habe das nicht gebucht.'], ['tetzlaff', 'Mein Anzug hat jetzt Fische.']]), aus = w.rufe(HUETTE, [[1250, 'tetzlaff', 'Schneller! Nein! Langsamer! Nein! Was sagt man da?'], [960, 'tetzlaff', 'Ist das normal, dass das Wasser so nah an der Wiese steht?'], [430, 'tetzlaff', 'Das ist keine Straße. Das ist Gras. Mein Rücken kennt kein Gras.'], [190, 'tetzlaff', 'Er kennt es jetzt.']]), uhr = s.frist(150, 'Martin hat noch eine Ehrenrunde gedreht. Dann war ihm langweilig.');
       await s.goto({ ...KOPF, r: 24, vehicle: true, label: 'Brückenkopf', text: 'Über die Elbbrücke, dann am Brückenkopf rechts ab. Martin kreist nicht ewig.' }); w.funk('tetzlaff', 'Da stecken rote Fähnchen in der Wiese. Frau Bornemann hat ausgeflaggt. Für uns. Ich bin gerührt und besorgt.');
@@ -104,7 +104,7 @@ export default {
     });
 
     await s.step('doppeldecker', async () => {
-      s.dunkel || await s.fade(true); ctx.player.exit?.(true); await s.teleport(BAHN.x + 9, BAHN.z + 1, 1.3, { hart: true }); await s.hour(16.6); w.npc('tetzlaff', { x: BAHN.x + 14, z: BAHN.z - 4, heading: 1.2 }); rolf();
+      s.dunkel || await s.fade(true); ctx.player.exit?.(true); await s.teleport(BAHN.x + 9, BAHN.z + 1, 1.3, { hart: true }); await s.hour(Math.max(16.6, ctx.sky.hour)); w.npc('tetzlaff', { x: BAHN.x + 14, z: BAHN.z - 4, heading: 1.2 }); rolf();
       const v = await s.vehicle('doppeldecker', { x: BAHN.x, z: BAHN.z, heading: BAHN.h, genau: true, warten: false, key: 'rolf', color: '#b5392b' }), k = w.npc('kaethe', { x: BAHN.x + 4.6, z: BAHN.z - 2.4, heading: -1.2, hat: 'pilot' });
       const m = s.swan({ x: -470, z: 1720, y: 38, mode: 'fliegen', paper: true }); m.fliege(kreis(-500, 1700, 40, 52), { speed: 12, loop: true }); await s.fade(false);
       await s.cut([{ pos: s.p(BAHN.x + 11, 1.5, BAHN.z - 9), look: s.p(BAHN.x + 1, 1.7, BAHN.z), bis: { pos: s.p(BAHN.x + 8, 1.6, BAHN.z - 6), look: s.p(BAHN.x + 2, 1.7, BAHN.z - 1) }, ms: 3600, name: 'kaethe', text: 'Anspringen sollst du, nicht nachdenken!', tun: () => k.play('kick', { once: true }) }]);
@@ -128,25 +128,26 @@ export default {
         [.05, 'kaethe', 'Hinterher! Und nicht so zappeln, ich hab Kaffee dabei!'],
         [.16, 'kaethe', 'Da unten ist die Elbe. Die ist breiter als heute Morgen. Das gefällt mir nicht.'],
         [.28, 'kaethe', 'Turm! TURM! … Danke.'],
-        [.38, 'bolle', 'Luftraum, hier Bolle. Ihr fliegt über mein Mittagessen.'],
+        [.38, 'bolle', 'Luftraum, hier Bolle. Ihr fliegt über mein Abendbrot.'],
         [.47, 'kaethe', 'Guck, mein Stand. Da steht einer an. Der soll warten.'],
         [.58, 'philine', 'Philine hier! Ich bin auf Stufe hundertvierzig! Abwärts! Seht ihr das Blatt?'],
         [.68, 'kaethe', 'Von hier oben sieht die Stadt aus wie aufgeräumt. Wenn man’s nicht besser wüsste.'],
         [.78, 'kaethe', 'Er dreht zur Elbe. Er geht runter. Ich glaub, der wohnt da.'],
         [.9, 'kaethe', 'Langsam jetzt. Langsam. Auch Schwäne parken.']] }); bord(); an(); w.musik(null);
       s.data.federn = r.federn; const m = r.martin; m.fliege([{ x: ORTE.nest.x - 6, y: 9, z: ORTE.nest.z - 8 }, { x: ORTE.nest.x + 1, y: 5.6, z: ORTE.nest.z }], { speed: 12, danach: 'gehen' });
-      await w.rede([['du', 'Da! Auf der Buhne! Ein Nest!'], ['kaethe', 'Und was für eins. Da ist ja das halbe Rathaus drin verbaut.']]); if (r.federn >= r.von * .7) s.reward({ money: 30, titel: 'Federführend', text: `${r.federn} Federn aus der Luft gesammelt` });
+      await w.rede([['du', 'Da! Auf der Buhne! Ein Nest!'], ['kaethe', 'Und was für eins. Da ist ja das halbe Rathaus drin verbaut.']]); if (r.federn >= r.von * .7) s.reward({ money: 30, titel: 'Federführend', text: `${r.federn} Federn aus der Luft gesammelt` }); imFlug = true;
     });
 
-    await s.step('landung', async () => {
-      rolf(); const v = ctx.player.vehicle; if (!ctx.scene.getObjectByName?.('nest6')) { const N = nest(); N.name = 'nest6'; w.stell(N, ORTE.nest.x, ORTE.nest.z, .4); } s.weather('rain'); w.ton('thunder', { vol: .5 });
+    await s.step('landung', async (_, { versuch } = {}) => {
+      rolf(); let v = ctx.player.vehicle; if (!imFlug || versuch || v?.type !== 'doppeldecker') { /* fortgesetzt: der gespeicherte Platz liegt über der Elbe, ohne Fahrt fiele Rolf ins Wasser */ v = await s.vehicle('doppeldecker', { x: BAHN.x, z: BAHN.z, heading: BAHN.h, genau: true, warten: false, key: 'rolf', color: '#b5392b' }); if (v) { await s.fade(true); heben(v, -300, 900, 70, 2.86); if (ctx.player.vehicle !== v) { ctx.player.exit?.(true); ctx.player.enter(v); } const k = s.figuren.get('kaethe') ?? w.npc('kaethe', { x: v.pos.x, z: v.pos.z, hat: 'pilot' }); if (!k.sitz) k.mitfahren(v, w.sitz(v, 0, -1.15)); await s.fade(false); } }
+      if (!ctx.scene.getObjectByName?.('nest6')) { const N = nest(); N.name = 'nest6'; w.stell(N, ORTE.nest.x, ORTE.nest.z, .4); } s.weather('rain'); w.ton('thunder', { vol: .5 });
       await w.rede([['kaethe', 'Mit dem Flugzeug kommen wir da nicht ran. Und guck mal nach Westen.'], ['kaethe', 'Die Wolke da meint uns persönlich. Runter mit uns.']]);
       if (v?.type === 'doppeldecker') {
         s.objective('Lande auf der Grasbahn am Flugplatz. Oder auf irgendwas mit Gras.'); w.marke('platz', { x: -510, y: 6, z: 1640, label: 'Flugplatz', color: '#d9a441' }); ctx.map?.setRoute?.(-510, 1640, { label: 'Flugplatz' }); let raus = 0, bruch = false; v.eject = false; v.home = { x: BAHN.x, z: BAHN.z, h: BAHN.h }; const ohr = s.merke(ctx.bus.on('aircraft:crash', (e) => { if (e.v === v) bruch = true; })); const lv = w.rufe({ x: -510, z: 1640 }, [[560, 'kaethe', 'Gas raus. Noch mehr raus. Und jetzt so tun, als wär’s Absicht.'], [240, 'kaethe', 'Nase ein bisschen hoch. Wie eine Dame beim Umsteigen.']]);
         const gut = await w.flug(v, (a, h) => { const p = ctx.player; raus = p.vehicle === a ? 0 : raus + 1; return p.vehicle === a ? !a.airborne && !a.wrack && h < 3.4 && Math.abs(a.speed ?? 0) < 5 && !(ctx.world.waterDepth(a.pos.x, a.pos.z) > .4) : raus > 240; }, { sek: 170 }); lv(); w.marke('platz', null); ohr(); ctx.map?.clearRoute?.();
         w.stille(); if (ctx.player.vehicle === v && gut && !bruch) await w.rede([['kaethe', 'Alle Räder dran. Rolf ist stolz auf dich. Ich auch, aber leiser.']]); else await w.rede([['kaethe', gut ? 'Unten ist unten. Den Rest machen wir mit Leim.' : 'So. Jetzt lande ich. Augen zu, hab ich auch.']]);
       }
-      await s.fade(true); ctx.player.exit?.(true); await s.teleport(HUETTE.x - 6, HUETTE.z - 8, .1, { hart: true }); await s.hour(18.7); s.weather('storm'); const vv = s.fahrzeuge.get('rolf')?.v; if (vv) { w.setze(vv, { x: -490, z: 1816, h: 1.2 }); if (vv.controls) vv.controls.throttle = 0; }
+      await s.fade(true); ctx.player.exit?.(true); await s.teleport(HUETTE.x - 6, HUETTE.z - 8, .1, { hart: true }); await s.hour(Math.min(19.4, Math.max(18.7, ctx.sky.hour))); s.weather('storm'); const vv = s.fahrzeuge.get('rolf')?.v; if (vv) { w.setze(vv, { x: -490, z: 1816, h: 1.2 }); if (vv.controls) vv.controls.throttle = 0; }
       const k = w.npc('kaethe', { x: HUETTE.x - 7.5, z: HUETTE.z - 11, heading: .1 }); w.npc('tetzlaff', { x: HUETTE.x - 3, z: HUETTE.z - 11.6, heading: .3 }); w.npc('philine', { x: HUETTE.x - 1.6, z: HUETTE.z - 10, heading: .5, anim: 'lean' }); await s.fade(false);
       await s.approach('kaethe', 'Käthe steht im Regen und schaut zur Elbe.');
       await s.talk('kaethe', ['philine: Pegel plus sechzig seit heute früh. Und in Böhmen regnet es seit gestern. Das kommt alles hier vorbei.', 'tetzlaff: Meine App sagt: Überflutungswahrscheinlichkeit „spannend“.', 'du: Käthe?', '…', 'So hat das damals auch ausgesehen.', 'du: Wann damals?', 'Vor dem Fest.'], { options: [

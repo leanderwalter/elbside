@@ -35,7 +35,7 @@ Nebenrolle durch alle Kapitel: Martin der Schwan ist in jeder Szene irgendwo im 
 | 1 Ankunft | Unter der Plane steht eine Schwalbe; am Ende fällt nachts ein Stein aus der Wand | Bolle erklärt die Stühle zum Beweismittel | Suppe ausfahren, ehe sie kalt ist | erste Fahrt (nach gut zwei Minuten), Suppe, Abendrunde |
 | 2 Der Fund | Käthe hört „Sechsundneunzig“ und verstummt; nachts ist das Blatt weg | Jona schläft mitten im Satz ein | Papier in der Papiertüte, in anderthalb Minuten regnet es | zu Philine, mit Jona hintendrauf |
 | 3 Spur der Tinte | Tetzlaff telefoniert: „Alles im Koffer“ | Du bist ein Laternenpfahl | Beschatten, danach Verfolgung | Tintenspur, Zeugen, Tetzlaffs Sportwagen hinterher |
-| 4 Auf der Elbe | Im Koffer sind Parkscheine | „Ich fliehe nicht! Das ist eine Dienstreise!“ | 105 Sekunden bis zum Anleger, dann die Bootsjagd | die letzten 1.100 m bis Kleinwittenberg |
+| 4 Auf der Elbe | Im Koffer sind Parkscheine | „Ich fliehe nicht! Das ist eine Dienstreise!“ | 120 Sekunden bis zum Anleger, dann die Bootsjagd | die letzten 1.100 m bis Kleinwittenberg |
 | 5 Ablass 2.0 | Die Kamera zeigt einen Dieb, der watschelt | Um zwölf isst Bolle, dann gibt es bis zwei kein Gesetz | Genehmigung vor zwölf, danach das Rennen | zu Bolle am Schlossplatz |
 | 6 Von oben | Im Fernrohr steht Martin mit dem Blatt im Schnabel | Die Einkaufswagenmünze am Drehkreuz, Tetzlaff als Sozius | Martin kreist nicht ewig: über die Elbbrücke zum Flugplatz | Tetzlaffs Wagen lädt ein Update |
 | 7 Das Nest | „Das große M“: Käthe kennt die Handschrift | Martin prüft die Zeitung und bleibt am Lokalteil hängen | Deich, 88 Sekunden bis zur überfluteten Zufahrt, Anschleichen | Gerda streikt, also pfeifen |

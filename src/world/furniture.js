@@ -33,6 +33,7 @@ export default {
     this.licht = new Lichter(ctx, g); this.wasser = bachwasser(U.uTime, BACH_B); this.umf = new Umfaller(this);
     // Betonplatte auf dem Pausenhof: solange dort Tischtennis gespielt wird, steht da die Platte des Spiels
     ctx.bus.on('minigame:start', (d) => { if (d?.id === 'tischtennis') this.platteWeg ??= this.clear(...PLATTE, 1.6); });
+    ctx.bus.on('edition', () => this._neuPlanen([{ x: 0, z: 0, r: 1e6 }], false)); // Winter: Sonnenschirme eingemottet, Grün statt Blumen
     ctx.bus.on('tile:buildings', ({ tx, tz, list }) => this._kachel(tx, tz, list)); ctx.bus.on('landmark:built', ({ id }) => this._wahrzeichen(ctx.landmarks?.byId?.[id]));
     this.sitzItem = { x: 0, z: 1e9, r: 1.5, label: { de: 'Hinsetzen' }, enabled: () => !!this.sitzNah && !ctx.player?.seat, action: () => this._setzen() }; this.ruheItem = { x: 0, z: 1e9, r: 1.6, key: 'talk', label: { de: 'Eine Stunde dösen' }, enabled: () => !!ctx.player?.seat && !!this.sitzt, action: () => this._doesen() };
     ctx.bus.once?.('ready', () => { ctx.interact?.add(this.sitzItem); ctx.interact?.add(this.ruheItem); });
@@ -153,6 +154,6 @@ export default {
     const N = r.value; yield* this._nahBau(N); if (this.zellen.get(k) !== Z) { this._nahWeg(N); this.p.vergiss(N); return; } N.neu = Z.neu; this._nahWeg(Z); for (const l of Z.lampen) this.licht.weg(l.k); this.zellen.set(k, N); this._geplant(N);
   },
   knock(x, z, r = 2, vx = 0, vz = 0) { return this.umf.stoss(x, z, r, vx, vz); },
-  lamps(x, z, r = 40) { const l = []; for (const Z of this.zellen.values()) for (const L of Z.lampen) if (Math.hypot(L.x - x, L.z - z) < r) l.push({ x: L.x, y: L.y, z: L.z, t: L.t }); return l; },
+  lamps(x, z, r = 40) { const l = []; for (const Z of this.zellen.values()) for (const L of Z.lampen) if (!L.fremd && Math.hypot(L.x - x, L.z - z) < r) l.push({ x: L.x, y: L.y, z: L.z, t: L.t }); return l; },
   ready(x, z, r = 100) { for (let i = Math.floor((x - r) / ZELLE); i <= Math.floor((x + r) / ZELLE); i++) for (let j = Math.floor((z - r) / ZELLE); j <= Math.floor((z + r) / ZELLE); j++) if (!this.zellen.has(zk(i, j))) return false; return true; },
 };

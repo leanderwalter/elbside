@@ -13,7 +13,7 @@ const ZIEL = { x: -326.2, z: 196.2, h: 2.81 }; // Start und Ziel des Rennens (pl
 export default {
   id: 'k5', title: { de: 'Ablass 2.0' }, unter: { de: '612 PS gegen 26 und eine Seele' },
   teaser: { de: 'Knapp 300 Stufen, ein Fernrohr und eine sehr schlechte Idee mit Fallschirm.' },
-  start: { x: ORTE.eck.x, z: ORTE.eck.z, heading: .6, hour: 11, weather: 'clear' },
+  start: { x: ORTE.eck.x, z: ORTE.eck.z, heading: .6, hour: 10.7, weather: 'clear' },
 
   async run(s) {
     const w = werk(s), { ctx } = s, E = w.eck(); let feier = null; // räumt die Siegesfeier ab, sobald das Bild dunkel ist
@@ -47,8 +47,8 @@ export default {
     await s.step('genehmigung', async () => {
       const b = w.npc('bolle', { x: BOLLE.x, z: BOLLE.z, heading: -1.5 }); b.hold(s.prop('teller'), 'right'); s.swan({ x: BOLLE.x - 16, z: BOLLE.z - 8, heading: -1.2, paper: true });
       const q = w.abseits(E.o(-8, 6, 1.5)); if (w.weit(BOLLE.x, BOLLE.z) > 60) {
-        await moped(s, { ...q }); const rest = await fahrt(s, { x: BOLLE.x + 9, z: BOLLE.z + 4, r: 12, sek: 72, auf: 'Auf die Schwalbe (F). Bolle packt schon den Teller aus.', label: 'Bolle', text: 'Vor zwölf bei Bolle am Schlossplatz sein.', verloren: 'Zwölf Uhr. Bolle isst. Bis zwei gibt es in Wittenberg kein Gesetz.', knapp: ['bolle', 'Ich hab die Gabel schon in der Hand!'], zeilen: [{ x: -120, z: 7, r: 22, wer: 'bolle', text: 'Hier Bolle. Auf der Schlossstraße ist jemand sehr zügig. Ich guck da jetzt nicht hin, ich hab Klöße.' }] });
-        s.data.puenktlich = Math.round(rest); } await s.approach('bolle', 'Hol dir bei Bolle eine Genehmigung.', { ruf: 'Mahlzeit!' });
+        await moped(s, { ...q }); const rest = await fahrt(s, { x: BOLLE.x + 9, z: BOLLE.z + 4, r: 12, sek: 72, auf: 'Auf die Schwalbe (F). Bolle packt schon den Teller aus.', label: 'Bolle', text: 'Vor zwölf bei Bolle am Schlossplatz sein.', verloren: 'Zwölf Uhr. Bolle isst. Bis zwei gibt es in Wittenberg kein Gesetz.', knapp: ['bolle', 'Ich hab die Gabel schon in der Hand!'], zeilen: [{ x: BOLLE.x, z: BOLLE.z, r: 230, wer: 'bolle', text: 'Hier Bolle. In der Altstadt ist jemand sehr zügig. Ich guck da jetzt nicht hin, ich hab Klöße.' }] });
+        s.data.puenktlich = Math.round(rest); } await s.approach('bolle', 'Hol dir bei Bolle eine Genehmigung.', { ruf: 'Mahlzeit!' }); await s.hour(11.98); // „Elf Uhr neunundfünfzig“
       const n = await w.knobeln('bolle', ['Elf Uhr neunundfünfzig. Ich bin beeindruckt. Und ich hab Hunger.', 'So. Was willst du auf meinen Straßen?'], [
         { text: 'Ein Rennen fahren.', antwort: ['Nein. Nächste Frage.', 'Sag noch mal, was du willst. Und diesmal so, dass ich es abheften kann.'] },
         { text: 'Einen kulturhistorischen Umzug mit Motor.', antwort: ['Umzüge brauchen eine Kapelle, zwei Toiletten und mich zu Pferd. Ich fall da immer runter.', 'Was hast du noch?'] },
@@ -61,7 +61,7 @@ export default {
       w.npc('kaethe', { x: GARAGE.x + 3, z: GARAGE.z - 2.4, heading: 1 }); const v = await s.vehicle('trabant', { x: GARAGE.x, z: GARAGE.z, heading: GARAGE.h, label: 'Gerda', text: 'Hol Gerda ab. Käthe wartet an der Wallstraße.', color: '#9fc3c0' });
       await w.rede([['kaethe', 'Das ist Gerda. Erst Benzinhahn auf, dann Choke, dann gut zureden.'], ['kaethe', 'Nicht schimpfen. Sie merkt sich das.']]);
       await s.kick({ mal: 3, titel: 'Zündschlüssel mit Gefühl', wer: 'kaethe', spruch: (n, gut, f) => gut ? ['Sie hustet. Das ist ein Ja.', 'Hörst du? Zweitakt. Klingt wie Omas Nähmaschine, nur zuversichtlicher.', 'Da ist sie. Guten Morgen, meine Alte.'][n - 1] : ['Nicht so. Du drehst ja wie am Kaugummiautomaten.', 'Mit Gefühl. Du hast doch eins.', 'Gerda schämt sich gerade für dich.'][Math.min(2, f - 1)] });
-      w.ton('engine', { pos: v?.pos }); w.papier(GARAGE.x, 2, GARAGE.z + 2, 4, 1);
+      w.ton('engine', { pos: v?.pos }); w.papier(GARAGE.x, 2, GARAGE.z + 2, 4, 1); await w.ausgeredet(4);
       await s.say('kaethe', 'Und jetzt zu Jona. Der steht hinten am Cranach-Hof und redet mit einer Druckmaschine.');
     });
 

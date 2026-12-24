@@ -80,7 +80,8 @@ export class Regeln {
     if (M.zust !== 'flieht') return; const vor = M.s - R.s, soll = vor < 8 ? 13.6 : vor > 36 ? 8.5 : 11.8; M.v += (soll - M.v) * min(1, dt * (M.t < 1.6 ? .8 : 1.6)); M.s = min(this.L - 4, M.s + M.v * dt); M.seit = sin(M.t * 1.1) * 1.3; const q = this.an(M.s, M.seit); M.x = q.x; M.y = q.y + 2.1 + sin(M.t * 2.3) * .3; M.z = q.z; M.h = q.h;
     if (M.t > 1.4 && hypot(M.x - R.x, M.z - R.z) < 3.1) { M.zust = 'weg'; this._weiter(3); this.sag('martin', { was: 'gefangen', punkte: this._plus(500) }); this.zahl.martin = 1; } else if (M.t > 19 || M.s >= this.L - 5) { M.zust = 'weg'; this.sag('martin', { was: 'entwischt' }); }
   }
-  _schluss(wie) { const rest = wie === 'ziel' ? this.rest : 0, bonus = round(rest * 150); this.punkte += bonus; this.ende = { wie, rest, bonus }; for (const z of this.ziele) z.vorbei ||= !z.unterwegs; this.sag('ende', this.ende); }
+  /** Zeit zählt nur, wenn auch zugestellt wurde: vollen Bonus gibt es ab zwei von fünf Päckchen */
+  _schluss(wie) { const rest = wie === 'ziel' ? this.rest : 0, bonus = round(rest * 150 * min(1, this.zahl.treffer / (this.ziele.length * .4))); this.punkte += bonus; this.ende = { wie, rest, bonus }; for (const z of this.ziele) z.vorbei ||= !z.unterwegs; this.sag('ende', this.ende); }
 }
 
 /** Kegelaufstellung: n Reihen, Spitze zum Fahrer. q = Punkt der Strecke {x, z, h} */

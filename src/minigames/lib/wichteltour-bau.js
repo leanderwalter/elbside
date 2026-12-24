@@ -63,9 +63,9 @@ export function schneemannGeo() {
   for (const y of [.8, .94, 1.06]) b.kugel(.028, 0, y, -.305 + Math.abs(y - .92) * .12, '#1b1a19', 1, 1, 1, 6); b.zyl(.21, .21, .03, 0, 1.5, 0, '#23211f', 0, 0, 0, 14).zyl(.135, .145, .24, 0, 1.62, 0, '#23211f', 0, 0, 0, 14).zyl(.149, .149, .05, 0, 1.54, 0, ROT, 0, 0, 0, 14).zyl(.13, .13, .03, 0, 1.75, 0, SCHNEE, 0, 0, 0, 12);
   b.ring(.2, .055, 0, 1.13, 0, ROT, PI / 2, 0, 16).box(.1, .32, .05, .12, .98, -.24, ROT, .1, 0, .1); return b.geo();
 }
-/** Päckchen als Einheitswürfel: Papier (Farbe je Stück) und Schleife (golden) getrennt */
+/** Päckchen als Einheitswürfel: Papier (Farbe je Stück), Schleife (golden) und nur das Band ohne Schlaufen, für Päckchen unter anderen */
 export function paketGeos() {
-  const p = new Bau(), s = new Bau(); p.box(1, 1, 1, 0, 0, 0, '#ffffff'); s.box(1.02, 1.02, .15, 0, 0, 0, '#ffffff').box(.15, 1.02, 1.02, 0, 0, 0, '#ffffff'); for (const a of [.5, -.5]) s.ring(.17, .05, sin(a) * .17, .62, 0, '#ffffff', 0, 0, 9, TAU, 0).box(.09, .03, .34, a * .35, .53, .12, '#ffffff', 0, a, 0); s.kugel(.07, 0, .56, 0, '#ffffff', 1, 1, 1, 6); return [p.geo(), s.geo()];
+  const p = new Bau(), s = new Bau(); p.box(1, 1, 1, 0, 0, 0, '#ffffff'); s.box(1.02, 1.02, .15, 0, 0, 0, '#ffffff').box(.15, 1.02, 1.02, 0, 0, 0, '#ffffff'); for (const a of [.5, -.5]) s.ring(.17, .05, sin(a) * .17, .62, 0, '#ffffff', 0, 0, 9, TAU, 0).box(.09, .03, .34, a * .35, .53, .12, '#ffffff', 0, a, 0); s.kugel(.07, 0, .56, 0, '#ffffff', 1, 1, 1, 6); const u = new Bau(); u.box(1.02, 1.02, .15, 0, 0, 0, '#ffffff').box(.15, 1.02, 1.02, 0, 0, 0, '#ffffff'); return [p.geo(), s.geo(), u.geo()];
 }
 export const PAPIER = ['#c2382d', '#2f7a4d', '#2d5aa0', '#d9a02e', '#7d3f8c', '#e6e0d2', '#c95f86', '#2f8f95'];
 
@@ -80,6 +80,8 @@ export function schlitten() {
   return { matt: b.geo(), licht: l.geo() };
 }
 /** weicher runder Lichtfleck als Bild */
+/** aufgewirbelter Pulverschnee: viele kleine weiche Tupfen statt einer runden Scheibe */
+export function pulverBild() { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); let q = 11; const z = () => (q = (q * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 74; i++) { const w = z() * 6.283, d = z() ** .8 * 46, r = i < 16 ? 11 + z() * 9 : 1.5 + z() * 4.5, x = 64 + Math.cos(w) * d * (i < 16 ? .6 : 1), y = 64 + Math.sin(w) * d * (i < 16 ? .6 : 1), a = i < 16 ? .2 : .35 + z() * .4, v = g.createRadialGradient(x, y, 0, x, y, r); v.addColorStop(0, `rgba(255,255,255,${a.toFixed(2)})`); v.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = v; g.fillRect(x - r, y - r, r * 2, r * 2); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
 export function fleckBild() { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), v = g.createRadialGradient(32, 32, 0, 32, 32, 32); v.addColorStop(0, '#fff'); v.addColorStop(.35, 'rgba(255,255,255,.55)'); v.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = v; g.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
 /** Ladung auf dem Schlitten: n Päckchen in Lagen gestapelt -> [{x, y, z, w, h, d, r}] (Mitte) */
 export function stapel(n, rnd) { const L = []; let y = SCHLITTEN.y + .02; for (let lage = 0; L.length < n && lage < 5; lage++) { const k = 1 - lage * .13, H = .25 + rnd() * .04; for (let z = SCHLITTEN.z0 + .18 + lage * .07; z < SCHLITTEN.z1 - .1 - lage * .07 && L.length < n;) { const d = .27 + rnd() * .1; for (const x of lage > 3 ? [0] : [-.21 * k, .21 * k]) if (L.length < n) L.push({ x: x + (rnd() - .5) * .02, y: y + H / 2, z, w: .31 + rnd() * .06, h: H * (.86 + rnd() * .14), d: d * .92, r: (rnd() - .5) * .1 }); z += d + .03; } y += H; } return L; }

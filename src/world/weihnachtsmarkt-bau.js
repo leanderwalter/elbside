@@ -6,12 +6,12 @@ import * as THREE from 'three';
 import { Kit, rng } from './furniture-kit.js';
 import { fest } from '../gfx/sicht.js';
 
-/** gemeinsame Uniforms: uAn Licht an 0..1, uDunkel 0..1, uZu Läden zu 0..1, uDreh je Achse (x, z, Winkel, Zeit), uZeit */
-export const UM = { uAn: { value: 1 }, uDunkel: { value: 0 }, uZu: { value: 0 }, uZeit: { value: 0 }, uDreh: { value: Array.from({ length: 3 }, () => new THREE.Vector4()) } };
+/** gemeinsame Uniforms: uAn Licht an 0..1, uBaum Lichter am großen Baum 0..1, uDunkel 0..1, uZu Läden zu 0..1, uDreh je Achse (x, z, Winkel, Zeit), uZeit */
+export const UM = { uAn: { value: 1 }, uBaum: { value: 1 }, uDunkel: { value: 0 }, uZu: { value: 0 }, uZeit: { value: 0 }, uDreh: { value: Array.from({ length: 3 }, () => new THREE.Vector4()) } };
 export const ATLAS = 2048;
 
 const VK = /* glsl */`
-attribute vec4 aBew; attribute vec3 aDel; uniform float uZu, uZeit, uAn; uniform vec4 uDreh[ 3 ];
+attribute vec4 aBew; attribute vec3 aDel; uniform float uZu, uZeit, uAn, uBaum; uniform vec4 uDreh[ 3 ];
 #ifndef NUR_TIEFE
 attribute vec3 aCol; attribute vec4 aMat; varying vec3 vCol; varying vec4 vMatz;
 #endif
@@ -21,7 +21,7 @@ vec3 marktNormale( vec3 n ) { int k = int( aBew.x + .5 ); if ( k > 0 ) { float w
 function patch(sh, tiefe) {
   Object.assign(sh.uniforms, UM); let v = sh.vertexShader.replace('#include <common>', '#include <common>' + VK).replace('#include <begin_vertex>', 'vec3 transformed = marktLage( position );');
   if (!tiefe) v = v.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = marktNormale( normal );').replace('#include <uv_vertex>', `#include <uv_vertex>
-    vCol = aCol * ( aCol * ( aCol * .305306011 + .682171111 ) + .012522878 ); vMatz = aMat; if ( aMat.y > .02 ) vMatz.y *= ( .84 + .16 * sin( uZeit * 2.3 + dot( position, vec3( 7.1, 13.3, 11.7 ) ) ) ) * ( aMat.y > .97 ? 1. : uAn );`);
+    vCol = aCol * ( aCol * ( aCol * .305306011 + .682171111 ) + .012522878 ); vMatz = aMat; if ( aMat.y > .02 ) vMatz.y *= ( .84 + .16 * sin( uZeit * 2.3 + dot( position, vec3( 7.1, 13.3, 11.7 ) ) ) ) * ( aMat.y > .995 ? 1. : aMat.y > .97 ? uBaum : uAn );`);
   sh.vertexShader = v; if (tiefe) return;
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCol; varying vec4 vMatz; uniform float uAn, uDunkel;')
     .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= vCol * mix( .34, 1., vMatz.w );')

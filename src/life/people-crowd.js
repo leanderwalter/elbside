@@ -4,6 +4,7 @@
 //   c.set(i, { x, y, z, heading, anim, seed, scale })   nur geänderte Angaben nötig; y weggelassen = Boden; anim wechselt weich
 //   c.block(start, { x, z, heading, rows, cols, gap, stufe, anim, seed })   Tribünenblock; gibt den nächsten freien Index zurück
 //   c.excite(0..1)   Stimmung: 'publikum'-Figuren wechseln zwischen Zuschauen, Klatschen und Jubeln, alles wird lebhafter
+//   Option fern: 22   ab dieser Entfernung zur Kamera (m) grobe Körper mit rund einem Drittel der Dreiecke; kostet je Variante höchstens einen Zeichenaufruf mehr
 //   c.hide(i), c.count, c.object3d (hängt sich selbst in die Szene, falls niemand es tut), c.dispose()
 // anim: idle, publikum, cheer, clap, dance, wave, talk, sit, sitclap, walk, run, laugh, drink, sad, arms, point, photo
 import * as THREE from 'three';
@@ -39,15 +40,26 @@ void figur() { float t = uT * iSe.y + iAn.z, e = smoothstep( 0., .4, uT - iAn.w 
 `;
 function patch(s, u, color) { Object.assign(s.uniforms, u); s.vertexShader = PARS + s.vertexShader.replace('vColor.rgb *= vColor.rgb;', '').replace('void main() {', 'void main() { figur();').replace('#include <begin_vertex>', 'vec3 transformed = ( gM * vec4( position, 1. ) ).xyz;'); if (color) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize( mat3( gM ) * normal );').replace('#include <color_vertex>', 'vColor = vec4( color.rgb * color.rgb, color.a ); if ( slot > .5 ) vColor.rgb *= texelFetch( uPal, ivec2( int( fract( iSe.x * ( slot * 7.31 + 1.7 ) ) * 16. ), int( slot ) - 1 ), 0 ).rgb;'); }
 
+/** grober Körper: Ecken auf ein Raster zusammengezogen (je Farbe getrennt, damit Mantel, Schal und Mütze ihre Form behalten), Kleinteile unter 9 cm fallen weg */
+export function vergroebert(g, zelle = .11) {
+  const A = g.attributes, n = A.position.count, neu = new Map(), wo = new Uint16Array(n), sum = [], erst = [], P = A.position.array, N = A.normal.array, K = A.color.array, B = A.skinIndex.array, S = A.slot?.array, I = g.index.array, v = new Uint16Array(n).map((_, i) => i), wurzel = (i) => { while (v[i] !== i) i = v[i] = v[v[i]]; return i; }, ort = new Map();
+  for (let i = 0; i < n; i++) { const k = `${Math.round(P[i * 3] * 2e3)},${Math.round(P[i * 3 + 1] * 2e3)},${Math.round(P[i * 3 + 2] * 2e3)}`, q = ort.get(k); if (q == null) ort.set(k, i); else v[wurzel(i)] = wurzel(q); } for (let i = 0; i < I.length; i += 3) { v[wurzel(I[i])] = wurzel(I[i + 1]); v[wurzel(I[i + 2])] = wurzel(I[i + 1]); }
+  const box = new Map(); for (let i = 0; i < n; i++) { const w = wurzel(i), b = box.get(w) ?? [9, 9, 9, -9, -9, -9]; for (let c = 0; c < 3; c++) { b[c] = Math.min(b[c], P[i * 3 + c]); b[c + 3] = Math.max(b[c + 3], P[i * 3 + c]); } box.set(w, b); } const klein = (i) => { const b = box.get(wurzel(i)); return Math.max(b[3] - b[0], b[4] - b[1], b[5] - b[2]) < .09; };
+  for (let i = 0; i < n; i++) { const y = P[i * 3 + 1], z = y > 1.4 ? zelle * .8 : zelle, k = `${Math.round(P[i * 3] / z)},${Math.round(y / (z * 1.5))},${Math.round(P[i * 3 + 2] / z)},${K[i * 4] >> 5},${K[i * 4 + 1] >> 5},${K[i * 4 + 2] >> 5},${S?.[i] ?? 0}`; let q = neu.get(k); if (q == null) { neu.set(k, q = sum.length); sum.push([0, 0, 0, 0, 0, 0, 0]); erst.push(i); } wo[i] = q; const s = sum[q]; for (let c = 0; c < 3; c++) { s[c] += P[i * 3 + c]; s[c + 3] += N[i * 4 + c]; } s[6]++; }
+  const m = sum.length, aus = new THREE.BufferGeometry(); for (const k of Object.keys(A)) { const a = A[k], w = a.itemSize, d = new a.array.constructor(m * w); for (let i = 0; i < m; i++) for (let c = 0; c < w; c++) d[i * w + c] = k === 'position' ? sum[i][c] / sum[i][6] : k === 'normal' ? c < 3 ? Math.round(sum[i][3 + c] / (Math.hypot(sum[i][3], sum[i][4], sum[i][5]) || 1) * 127) : 0 : a.array[erst[i] * w + c]; aus.setAttribute(k, new THREE.BufferAttribute(d, w, a.normalized)); }
+  const ix = [], da = new Set(); for (let i = 0; i < I.length; i += 3) { const a = wo[I[i]], b = wo[I[i + 1]], c = wo[I[i + 2]]; if (a === b || b === c || a === c || klein(I[i])) continue; const t = a < b && a < c ? `${a},${b},${c}` : b < c ? `${b},${c},${a}` : `${c},${a},${b}`; if (!da.has(t)) { da.add(t); ix.push(a, b, c); } }
+  aus.setIndex(new THREE.BufferAttribute(new Uint16Array(ix), 1)); return aus;
+}
+
 export class Crowd {
   constructor(sys, n, o = {}) {
     this.sys = sys; this.count = n; this.o = o; this.mood = o.mood ?? .15; this.object3d = new THREE.Group(); this.object3d.name = 'menge'; this.object3d.userData.crowd = this; const { tex, map } = clips(); this.map = map; const fits = o.outfits ?? ['alltag', 'alltag', 'kind', 'alltag', 'oma', 'alltag', 'student'], K = Math.max(fits.length, o.variants ?? 6), alt = fits.every((f) => MITTEL.includes(f)); this.pal = palette(alt);
     const u = this.u = { uBones: { value: tex }, uPal: { value: this.pal }, uT: { value: 10 } }; this.t = 10;
     const mat = this.mat = sys.material(function menge(s) { patch(s, u, true); }), dep = this.dep = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); dep.onBeforeCompile = (s) => patch(s, u, false); dep.customProgramCacheKey = () => 'mengeTiefe';
     this.v = []; for (let k = 0; k < K; k++) {
-      const fit = fits[k % fits.length], m = makeLook({ outfit: fit, seed: 100 + k * 13 + (o.seed ?? 0), fat: (hash(k, 5) - .35) * .5 }), free = FREE.includes(fit); if (fit !== 'kind') delete m.look.top.stripe2; if (!free) { m.look.top.fix = m.look.legs.fix = 1; } const body = { ...makeBody({ ...m.body, sh: .155 }), fat: m.body.fat, female: m.body.female }, src = buildPerson(m.look, body, 2, true), g = new THREE.InstancedBufferGeometry(); g.index = src.index; for (const a of Object.keys(src.attributes)) g.setAttribute(a, src.attributes[a]);
+      const fit = fits[k % fits.length], m = makeLook({ outfit: fit, seed: 100 + k * 13 + (o.seed ?? 0), fat: (hash(k, 5) - .35) * .5 }), free = FREE.includes(fit); if (fit !== 'kind') delete m.look.top.stripe2; if (!free) { m.look.top.fix = m.look.legs.fix = 1; } const body = { ...makeBody({ ...m.body, sh: .155 }), fat: m.body.fat, female: m.body.female }, src = buildPerson(m.look, body, 2, true), netz = (src) => { const g = new THREE.InstancedBufferGeometry(); g.index = src.index; for (const a of Object.keys(src.attributes)) g.setAttribute(a, src.attributes[a]);
       const at = ['iPos', 'iAn', 'iSe'].map((q) => { const b = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(q, b); return b; }); g.instanceCount = 0; g.boundingSphere = new THREE.Sphere(); g.userData.shared = true;
-      const mesh = new THREE.Mesh(g, mat); mesh.customDepthMaterial = dep; mesh.castShadow = o.shadow !== false; mesh.receiveShadow = true; mesh.raycast = () => {}; mesh.visible = false; this.object3d.add(mesh); this.v.push({ mesh, g, at, h: m.height / 1.755, kid: m.kid, n: 0 });
+      const mesh = new THREE.Mesh(g, mat); mesh.customDepthMaterial = dep; mesh.castShadow = o.shadow !== false; mesh.receiveShadow = true; mesh.raycast = () => {}; mesh.visible = false; this.object3d.add(mesh); return { mesh, g, at, h: m.height / 1.755, kid: m.kid, n: 0 }; }; this.v.push(netz(src)); if (o.fern) (this.w ??= []).push(netz(vergroebert(src)));
     }
     this.p = new Array(n).fill(null); this.dirty = false; this.moodAt = -1;
   }
@@ -64,12 +76,13 @@ export class Crowd {
   excite(e) { this.mood = Math.max(0, Math.min(1, e)); this.moodAt = -1; }
   update(dt) {
     if (this.gone) return; if (!this.object3d.parent) { if (this.war) return; this.sys.ctx.scene.add(this.object3d); } this.war = true; this.t += dt; this.u.uT.value = this.t; if (this.t > this.moodAt) { this.moodAt = this.t + .4; for (const p of this.p) if (p && (p.anim === 'publikum' || p.anim === 'auto')) this.pick(p); }
+    if (this.w && (this.fernIn = (this.fernIn ?? 0) - dt) < 0) { this.fernIn = .25; const c = this.sys.ctx.camera.position, r = this.o.fern; for (const p of this.p) if (p) { const d = (p.x - c.x) ** 2 + (p.z - c.z) ** 2, f = d > (p.fern ? (r - 2) ** 2 : r * r); if (f !== !!p.fern) { p.fern = f; this.dirty = true; } } }
     if (this.dirty) this.rebuild();
   }
   rebuild() {
-    this.dirty = false; for (const v of this.v) { v.n = 0; v.x0 = v.y0 = v.z0 = 1e9; v.x1 = v.y1 = v.z1 = -1e9; }
-    for (const p of this.p) if (p) { const v = this.v[p.v], k = v.n++ * 4, [A, N, S] = v.at, h = v.h * p.scale * (v.kid ? 1 : .96 + hash(p.seed, 6) * .08); A.array[k] = p.x; A.array[k + 1] = p.y; A.array[k + 2] = p.z; A.array[k + 3] = p.heading; N.array[k] = p.row; N.array[k + 1] = p.old; N.array[k + 2] = p.ph; N.array[k + 3] = p.t0; S.array[k] = hash(p.seed, 8) * 10 + 1; S.array[k + 1] = p.rate; S.array[k + 2] = h; if (p.x < v.x0) v.x0 = p.x; if (p.x > v.x1) v.x1 = p.x; if (p.y < v.y0) v.y0 = p.y; if (p.y > v.y1) v.y1 = p.y; if (p.z < v.z0) v.z0 = p.z; if (p.z > v.z1) v.z1 = p.z; }
-    for (const v of this.v) { v.mesh.visible = v.n > 0; v.g.instanceCount = v.n; if (!v.n) continue; for (const a of v.at) { a.clearUpdateRanges(); a.addUpdateRange(0, v.n * 4); a.needsUpdate = true; } const b = v.g.boundingSphere; b.center.set((v.x0 + v.x1) / 2, (v.y0 + v.y1) / 2 + 1, (v.z0 + v.z1) / 2); b.radius = Math.hypot(v.x1 - v.x0, v.y1 - v.y0, v.z1 - v.z0) / 2 + 1.6; }
+    this.dirty = false; const alle = this.w ? [...this.v, ...this.w] : this.v; for (const v of alle) { v.n = 0; v.x0 = v.y0 = v.z0 = 1e9; v.x1 = v.y1 = v.z1 = -1e9; }
+    for (const p of this.p) if (p) { const v = (p.fern ? this.w : this.v)[p.v], k = v.n++ * 4, [A, N, S] = v.at, h = v.h * p.scale * (v.kid ? 1 : .96 + hash(p.seed, 6) * .08); A.array[k] = p.x; A.array[k + 1] = p.y; A.array[k + 2] = p.z; A.array[k + 3] = p.heading; N.array[k] = p.row; N.array[k + 1] = p.old; N.array[k + 2] = p.ph; N.array[k + 3] = p.t0; S.array[k] = hash(p.seed, 8) * 10 + 1; S.array[k + 1] = p.rate; S.array[k + 2] = h; if (p.x < v.x0) v.x0 = p.x; if (p.x > v.x1) v.x1 = p.x; if (p.y < v.y0) v.y0 = p.y; if (p.y > v.y1) v.y1 = p.y; if (p.z < v.z0) v.z0 = p.z; if (p.z > v.z1) v.z1 = p.z; }
+    for (const v of alle) { v.mesh.visible = v.n > 0; v.g.instanceCount = v.n; if (!v.n) continue; for (const a of v.at) { a.clearUpdateRanges(); a.addUpdateRange(0, v.n * 4); a.needsUpdate = true; } const b = v.g.boundingSphere; b.center.set((v.x0 + v.x1) / 2, (v.y0 + v.y1) / 2 + 1, (v.z0 + v.z1) / 2); b.radius = Math.hypot(v.x1 - v.x0, v.y1 - v.y0, v.z1 - v.z0) / 2 + 1.6; }
   }
-  dispose() { if (this.gone) return; this.gone = true; this.object3d.removeFromParent(); for (const v of this.v) v.g.dispose(); this.mat.dispose(); this.dep.dispose(); this.pal.dispose(); this.sys.crowds.delete(this); }
+  dispose() { if (this.gone) return; this.gone = true; this.object3d.removeFromParent(); for (const v of [...this.v, ...this.w ?? []]) v.g.dispose(); this.mat.dispose(); this.dep.dispose(); this.pal.dispose(); this.sys.crowds.delete(this); }
 }

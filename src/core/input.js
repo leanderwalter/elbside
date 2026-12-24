@@ -8,7 +8,7 @@ export const ACTIONS = {
   use: { k: ['KeyF'], p: 3 }, talk: { k: ['KeyE'], p: 2 }, enter: { k: ['Enter'], p: 0, pf: null }, cancel: { k: ['Escape'], p: 1 },
   job: { k: ['KeyT'], p: 12 }, map: { k: ['KeyM'], p: 8, kurz: 1 }, camera: { k: ['KeyC'], p: 11 }, horn: { k: ['KeyH'], p: 1 }, lights: { k: ['KeyL'], p: 13 }, radio: { k: ['KeyR'], p: 14 },
   handbrake: { k: ['Space'], p: 0 }, up: { k: ['Space', 'KeyR'], p: 5 }, downw: { k: ['ShiftLeft', 'KeyC'], p: 4 }, yawL: { k: ['KeyQ'], p: 4 }, yawR: { k: ['KeyE'], p: 5 },
-  schwalbe: { k: ['KeyB'], p: 15 }, fire: { m: 0, k: ['KeyX'], p: 7, pf: 2 }, aim: { m: 2, p: 6, pf: null }, phone: { k: ['Tab'], p: 8, lang: 1 }, photo: { k: ['KeyP'] }, pause: { k: ['Escape'], p: 9 },
+  schwalbe: { k: ['KeyB'], p: 15 }, fire: { m: 0, k: ['KeyX'], p: 7, pf: 2 }, aim: { m: 2, p: 6, pf: null }, phone: { k: ['Tab'], p: 8, lang: 1 }, photo: { k: ['KeyP'] }, skip: { k: ['KeyN'], p: 13 }, /* Abkürzung in der Geschichte, zurück auf die Strecke */ pause: { k: ['Escape'], p: 9 },
 };
 const NAME = { Space: { de: 'Leertaste', en: 'Space' }, ShiftLeft: 'Shift', ShiftRight: 'Shift rechts', ControlLeft: 'Strg', ControlRight: 'Strg rechts', AltLeft: 'Alt', AltRight: 'AltGr', MetaLeft: 'Cmd', MetaRight: 'Cmd rechts', CapsLock: 'Feststell', Enter: 'Enter', Escape: 'Esc', Tab: 'Tab', Backspace: 'Zurück', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Comma: ',', Period: '.', Minus: '-', IntlBackslash: '<' };
 /** Knöpfe am Gamepad nach Nummer */
@@ -16,7 +16,7 @@ export const PAD = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 
 /** Richtungen am Gamepad [zu Fuß, am Steuer] */
 const STICK = { fwd: ['Stick ↑', 'RT'], back: ['Stick ↓', 'LT'], left: ['Stick ←', 'Stick ←'], right: ['Stick →', 'Stick →'] };
 /** am Bildschirm, wenn gerade kein Knopf dafür da ist (Angebote stehen unten in der Mitte) */
-const FINGER = { fwd: 'Stick ↑', back: 'Stick ↓', left: 'Stick ←', right: 'Stick →', use: 'Knopf unten', talk: 'Knopf unten', phone: 'Handy oben rechts', map: 'Karte antippen' };
+const FINGER = { fwd: 'Stick ↑', back: 'Stick ↓', left: 'Stick ←', right: 'Stick →', sprint: 'Stick ganz raus', use: 'Knopf unten', talk: 'Knopf unten', phone: 'Handy oben rechts', map: 'Karte antippen' };
 const gross = (s) => s === 'ß' ? s : s?.toUpperCase(), LANG = 380; // ms, ab dann gilt ein Knopf als gehalten
 export class Input {
   constructor(el) {

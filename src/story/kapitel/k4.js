@@ -42,7 +42,7 @@ export default {
       await weiter(s, m, q, { tempo: 12, schnitt: [{ pos: [-2181, 4.6, 380], look: [-2166, 1.6, 400], bis: { pos: [-2178.5, 3.6, 384], look: [-2166, 1.4, 400] }, ms: 4200, fov: 40, name: 'rike', text: versuch ? 'Er hat den Schlüssel wieder fallen lassen. Ins Wasser. Du hast noch mal Zeit.' : 'Fender ist drauf. Jetzt sucht er am Boot die Handbremse.' }] }); s.weg('tetzlaff'); void t;
       const ab = w.abschlepp(m, [['rike', 'Da treibt eine Schwalbe an mir vorbei. Ich hab sie dir wieder hingestellt.'], ['kaethe', 'Die Schwalbe kann nicht schwimmen. Ich hab’s auch mal probiert.']]), aus = w.rufe(KAI, [
         [620, 'rike', versuch ? 'Er angelt jetzt nach dem Schlüssel. Mit der Krawatte.' : 'Er fragt mich, ob das hier der Weg nach Hamburg ist. Ich hab gesagt: grundsätzlich ja.'],
-        [250, 'rike', 'Er hat den Zündschlüssel gefunden. Jetzt hast du keine Zeit mehr.']]), uhr = s.frist(105 + 25 * versuch, 'Weg ist er. Er hat noch gewinkt. Rike sagt: mit beiden Händen.');
+        [250, 'rike', 'Er hat den Zündschlüssel gefunden. Jetzt hast du keine Zeit mehr.']]), uhr = s.frist(120 + 25 * versuch, 'Weg ist er. Er hat noch gewinkt. Rike sagt: mit beiden Händen.');
       await s.goto({ x: KAI.x + 6, z: KAI.z - 5, r: 13, label: 'Schiffsanleger', text: 'Zum Schiffsanleger, bevor er den Motor findet. Shift: flach machen.' }); uhr(); aus(); ab(); b?.wegdamit?.();
     });
 
@@ -84,7 +84,7 @@ export default {
       w.musik(null); s.data.naehe = r.naehe; if (r.gegner) r.gegner.wegdamit?.(); s.weg('tetzlaff');
       await w.rede([['rike', 'Er versteckt sich im Starterfeld. In einer Regatta. Im Anzug.'], ['rike', 'Quer durch fährt da keiner, da fährt man mit. Regel ist Regel.'], ['rike', 'Der Letzte muss dem Ersten das Boot tragen. Mir reicht es, wenn du vor dem Anzug ankommst.']]);
       if (r.naehe > .75) s.reward({ money: 15, titel: 'Klette', text: 'Rike hat fürs Dranbleiben Trinkgeld gegeben' });
-      if (ctx.player.vehicle) { await s.fade(true); ctx.player.exit?.(true); await s.fade(false); }
+      await s.fade(true); await ctx.world.loadAround?.(BUHNE.x, BUHNE.z, 600); s.check(); if (ctx.player.vehicle) ctx.player.exit?.(true); ctx.player.teleport(BUHNE.x - 7, BUHNE.z - 3, -1.5); await s.fade(false); // an Land in der Bucht: mitten auf der Elbe ausgestiegen läge man im Wasser
     });
 
     await s.step('regatta', async () => { await s.game('bootsrennen', { medal: 0, wer: 'rike', verloren: 'Er war vor dir im Ziel. Im Anzug. Noch mal, das lassen wir so nicht stehen.', geschafft: 'Sauber durchs Ziel. Und der Anzug? Guck mal nach links.' }); });

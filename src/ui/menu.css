@@ -302,11 +302,13 @@
 #elb-touch .et-kn button.gross{font-size:20px;background:#b5392bd9}
 #elb-touch .et-kn button.an,#elb-touch .et-ruf button.an{background:var(--em-pap);color:var(--em-schw)}
 .et-ruf{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;align-items:center}
+.et-ruf.steuer{bottom:calc(var(--ui,16px)*9.8/var(--et-z,1))} /* im Fahrzeug steht unten in der Mitte der Tacho */
 #elb-touch .et-ruf button{position:static;min-height:48px;padding:8px 22px;max-width:300px;font-size:18px;background:var(--em-mess);color:var(--em-schw);clip-path:polygon(0 3%,99% 0,100% 96%,1% 100%)}
 .et-oben{position:absolute;right:8px;top:8px;width:46px;display:grid;gap:6px}
 #elb-touch .et-oben button{position:static;width:46px;height:44px;display:grid;place-items:center;background:#0f2f2eb8}.et-oben svg{width:24px;fill:currentColor}
 #elb-touch .et-karte{left:0;top:0;width:124px;height:124px}
-#elb-touch.spiel .et-karte,#elb-touch.spiel .et-oben [data-t=handy],#elb-touch.spiel .et-oben [data-t=camera]{display:none}
+#elb-touch.film .et-karte,#elb-touch.film .et-oben :is([data-t=handy],[data-t=camera]),#elb-touch.spiel .et-karte,#elb-touch.spiel .et-oben [data-t=handy],#elb-touch.spiel .et-oben [data-t=camera]{display:none}
+.st-kino #elb-touch.film .et-kn button{translate:0 -9vh}.st-kino #elb-touch.film .et-oben{translate:0 9vh} /* die Kinobalken liegen darüber */
 .em-finger:not(.em-spiel) .els-prompts,.em-finger .els-prompt .taste,.em-finger .els-prompt .taste-zusatz,.em-finger .tt-tasten{display:none!important}
 .em-finger .els-prompt{padding-left:.95em}
 #elb-touch .et-ruf b{font-size:17px;padding:10px 18px;background:#0f2f2eb8}

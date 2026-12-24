@@ -35,9 +35,15 @@ function satz(s, spec, ctx, g) {
 // Hinweise der Fahrzeuge und Aufträge nennen Tasten im Satz („W Gas, S Bremse, Leertaste querstellen"). Übersetzt wird nur, was mindestens zwei Tasten nennt und wenn das Gerät oder die Belegung es verlangt.
 const IMSATZ = { W: 'fwd', S: 'back', A: 'left', D: 'right', Leertaste: 'jump', Shift: 'sprint', Alt: 'walk', Q: 'yawL', E: 'talk', F: 'use', X: 'fire', H: 'horn', L: 'lights', C: 'camera', R: 'radio', B: 'schwalbe', T: 'job', M: 'map' };
 const WO = /(?<![\p{L}\d-])(Leertaste|Shift|Alt|[A-FHLMQ-TWX])(?![\p{L}\d-]|\s?\d)/gu;
+/** Einzelne Tasten, die auch ohne zweite im Satz sicher gemeint sind: „Steig auf (F).", „Shift: rennen.", „Laufen: WASD. Umsehen: Maus." */
+export function einzeln(ctx, s) {
+  if (!/\([A-Z]\)|Shift|Leertaste|WASD/.test(s) || !anders(ctx)) return s; const I = ctx.input, finger = !!ctx.touch?.on, pad = !finger && I.lastDevice === 'gamepad', L = (a) => t(I.label(a));
+  if (finger || pad) s = s.replace(/(?<!\p{L})WASD(?!\p{L})/gu, pad ? 'linker Stick' : 'links wischen').replace(/Umsehen: Maus(?!\p{L})/gu, pad ? 'Umsehen: rechter Stick' : 'Umsehen: rechts wischen'); else s = s.replace(/(?<!\p{L})WASD(?!\p{L})/gu, ['fwd', 'left', 'back', 'right'].map(L).join(' '));
+  return s.replace(/\(([A-Z])\)/g, (m, k) => IMSATZ[k] ? `(${L(IMSATZ[k])})` : m).replace(/(?<!\p{L})(Shift|Leertaste)(?!\p{L})/gu, (m) => L(IMSATZ[m]));
+}
 /** Satz mit Tastennamen fürs benutzte Gerät. kurz: am Bildschirm null (die Knöpfe sind dort beschriftet) */
 export function tastenText(ctx, s, kurz = false) {
-  const T = s.match(WO); if (!T || new Set(T).size < 2) return s; const I = ctx.input, finger = !!ctx.touch?.on, pad = !finger && I.lastDevice === 'gamepad'; if (finger && kurz) return null;
+  const T = s.match(WO); if (!T || new Set(T).size < 2) return einzeln(ctx, s); const I = ctx.input, finger = !!ctx.touch?.on, pad = !finger && I.lastDevice === 'gamepad'; if (finger && kurz) return null;
   if (!finger && !pad && !Object.values(IMSATZ).some((a) => I.bind[a].k[0] !== ACTIONS[a].k[0])) return s; const L = (a) => t(I.label(a));
   if (finger || pad) s = s.replace(/(?<!\p{L})([Mm]it) A und D(?!\p{L})/gu, '$1 dem Stick').replace(/(?<!\p{L})A(?:\/| und | oder )D(?!\p{L})/gu, 'Stick ←→');
   return s.replace(/(?<!\p{L})Q(\/| und )E(?!\p{L})/gu, (_, z) => L('yawL') + z + L('yawR')).replace(WO, (m) => L(IMSATZ[m]));
