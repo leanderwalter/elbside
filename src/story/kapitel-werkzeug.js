@@ -75,6 +75,12 @@ export function stamm(l = 5) {
 export function zettel(c = '#f6f1e2') {
   const g = new THREE.Group(), m = netz([[kasten(.3, .01, .42, 0, 0, 0), c], [kasten(.22, .012, .03, 0, .002, -.12), '#6a6256'], [kasten(.22, .012, .03, 0, .002, -.04), '#6a6256'], [kasten(.14, .012, .03, -.04, .002, .04), '#6a6256']]); m.rotation.x = .9; m.position.y = .35; g.add(m); return g;
 }
+let wurstBild = null;
+/** Bratwurstpapier mit Fettfleck und Senf, für Martins Schnabel */
+export function wurstpapier() {
+  if (!wurstBild) { const c = document.createElement('canvas'); c.width = 128; c.height = 96; const g = c.getContext('2d'); g.fillStyle = '#fbf8ef'; g.fillRect(0, 0, 128, 96); g.fillStyle = '#c33a2c'; for (let i = 0; i < 128; i += 16) g.fillRect(i, 0, 7, 12); for (let i = 0; i < 128; i += 16) g.fillRect(i, 84, 7, 12); g.fillStyle = 'rgba(176,132,62,.45)'; g.beginPath(); g.ellipse(56, 50, 34, 19, .2, 0, 7); g.fill(); g.strokeStyle = '#d99a1c'; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(32, 54); g.quadraticCurveTo(48, 36, 60, 52); g.quadraticCurveTo(72, 66, 90, 46); g.stroke(); wurstBild = new THREE.CanvasTexture(c); wurstBild.colorSpace = THREE.SRGBColorSpace; }
+  const g = new THREE.PlaneGeometry(.24, .18, 6, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 26) * .02 + Math.abs(p.getX(i)) * .25); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: wurstBild, side: THREE.DoubleSide, roughness: .8 })); m.castShadow = true; m.name = 'wurstpapier'; return m;
+}
 /** Sturmlaterne; mit echtem Licht: w.laterne(stärke) */
 export function laterne() {
   const g = new THREE.Group(); g.add(netz([[walze(.09, .11, .05, 0, .03), '#2c2a28'], [walze(.03, .09, .07, 0, .32), '#2c2a28'], [new THREE.TorusGeometry(.09, .008, 6, 16).translate(0, .42, 0), '#2c2a28']]));
@@ -203,13 +209,13 @@ export function werk(s) {
   };
 
   // ---------------------------------------------------------------- Bootsjagd
-  /** Verfolgung auf einer Linie. o: { pfad, boot, start, vorsprung, gegnerTyp, fahrer, gegnerName, tempo, rufe:[[anteil, wer, text]], wurf:{ab, bis, alle}, treib:[[d, quer]], kisteText, holzText, zurueck, abschleppen } -> { naehe 0..1, treffer, gegner } */
+  /** Verfolgung auf einer Linie. o: { pfad, boot, start, vorsprung, gegnerTyp, fahrer, gegnerName, tempo, rufe:[[anteil, wer, text]], wurf:{ab, bis, alle}, treib:[[d, quer]], kisteText, holzText, zurueck, abschleppen: [wer, text] | [[wer, text], …] } -> { naehe 0..1, treffer, gegner } */
   w.jagd = (o) => {
     const P = o.pfad, q = {}, boot = o.boot, st = { u: (o.start ?? 0) + (o.vorsprung ?? 60), v: 0, ich: o.start ?? 0, naehe: 0, treffer: 0, fern: 0, zeit: 0, aus: false };
     const g = w.wagen(o.gegnerTyp ?? 'motorboot', P.at(st.u, q).x, q.z, q.h, { driver: 'npc', color: o.farbe ?? '#b5392b' }), ruf = [...(o.rufe ?? [])], kisten = [], holz = [], vorlage = aktenkiste(); st.gegner = g;
     if (g) { g.driver = 'npc'; const f = s.npc(o.fahrer ?? 'tetzlaff', { x: q.x, z: q.z, y: 1, genau: true }); f.mitfahren(g, w.sitz(g, g.seat?.x)); st.fahrer = f; }
     for (const [d, quer] of o.treib ?? []) { const m = stamm(4 + Math.abs(quer) % 3); P.at(d, q); w.stell(m, q.x + Math.cos(q.h) * quer, q.z - Math.sin(q.h) * quer, q.h + quer, w.wasser(q.x, q.z)); holz.push(m); }
-    let naechste = o.wurf ? P.laenge * o.wurf.ab : 1e9, tipp = 0; const am = (d) => { const x = P.at(Math.max(0, d), {}); x.y = w.wasser(x.x, x.z) + .3; return x; };
+    let naechste = o.wurf ? P.laenge * o.wurf.ab : 1e9, tipp = 0, gezogen = 0; const am = (d) => { const x = P.at(Math.max(0, d), {}); x.y = w.wasser(x.x, x.z) + .3; return x; };
     const treffen = (m, i, l) => { st.treffer++; boot.vel?.multiplyScalar(.3); try { boot.speed *= .3; } catch { /* nur lesbar */ } ctx.cam.shake?.(.7); w.ton('wood', { pos: m.position }); w.ton('splash', { pos: m.position }); if (l === kisten) { w.papier(m.position.x, m.position.y + .6, m.position.z, 26, 4); m.userData.weg(); l.splice(i, 1); } const T = l === kisten ? o.kisteText : o.holzText; if (T) ctx.ui.toast(T[(st.treffer - 1) % T.length]); };
     return s.pending((ok) => { const bord = w.anBord(boot, () => am(Math.min(st.ich, st.u - 40)), o.zurueck), lauf = w.takt((dt) => {
       st.zeit += dt; const p = w.ort(), n = P.naechster(p.x, p.z, st.ich, 220); if (n.d > st.ich) st.ich = n.d; const L = st.u - n.d, D = g ? Math.hypot(p.x - g.pos.x, p.z - g.pos.z) : L;
@@ -217,7 +223,7 @@ export function werk(s) {
       if (L < 110) st.naehe = klemm(st.naehe + dt / 55); while (ruf.length && st.u / P.laenge > ruf[0][0]) { const [, wer, text] = ruf.shift(); w.funk(wer, text); }
       if (st.u > naechste && st.u < P.laenge * (o.wurf?.bis ?? 1)) { naechste = st.u + (o.wurf.alle ?? 130) * (.75 + Math.random() * .5); const m = vorlage.clone(); w.stell(m, q.x, q.z, q.h, w.wasser(q.x, q.z)); kisten.push(m); w.papier(q.x, m.position.y + 1.2, q.z, 9, 3); w.ton('splash', { pos: m.position, vol: .6 }); if (!tipp++) ctx.ui.toast('Er wirft Akten ab. Drumherum fahren, nicht lesen.'); }
       const wt = ctx.time.now; for (const l of [kisten, holz]) for (let i = l.length - 1; i >= 0; i--) { const m = l[i], dx = m.position.x - p.x, dz = m.position.z - p.z; m.position.y = w.wasser(m.position.x, m.position.z) + Math.sin(wt * 1.6 + i) * .07 - (l === holz ? .1 : 0); m.rotation.z = Math.sin(wt * 1.2 + i * 2) * .06; if ((m.userData.ruhe ?? 0) < wt && dx * dx + dz * dz < (l === holz ? 7.5 : 6.2)) { m.userData.ruhe = wt + 2.5; treffen(m, i, l); } }
-      if (L > (o.verlust ?? 380) && !st.aus) { st.fern += dt; if (st.fern > 9) { st.fern = 0; st.aus = true; (async () => { await s.fade(true); w.setze(boot, am(st.u - 90)); st.ich = Math.max(0, st.u - 90); await s.fade(false); if (o.abschleppen) w.funk(...o.abschleppen); })().catch(() => {}).finally(() => { st.aus = false; }); } } else st.fern = 0;
+      if (L > (o.verlust ?? 380) && !st.aus) { st.fern += dt; if (st.fern > 9) { st.fern = 0; st.aus = true; (async () => { await s.fade(true); w.setze(boot, am(st.u - 90)); st.ich = Math.max(0, st.u - 90); await s.fade(false); const A = o.abschleppen; /* eine Zeile oder mehrere, dann der Reihe nach */ if (A) w.funk(...(Array.isArray(A[0]) ? A[gezogen++ % A.length] : A)); })().catch(() => {}).finally(() => { st.aus = false; }); } } else st.fern = 0;
       if (ctx.time.frame % 6 === 0) { w.hud([{ label: 'Abstand', value: Math.max(0, Math.round(D)) + ' m' }, { label: 'Dranbleiben', value: balken(st.naehe) }]); w.marke('gegner', { x: g?.pos.x ?? q.x, y: (g?.pos.y ?? 1) + 3.2, z: g?.pos.z ?? q.z, label: o.gegnerName ?? 'Tetzlaff', color: SIEGEL }); }
       if (st.u >= P.laenge && P.laenge - n.d < (o.nah ?? 45)) ok(st);
     }); return [bord, lauf, () => { w.hud(null); w.marke('gegner', null); }]; }, (ok) => { w.setze(boot, am(P.laenge - 30)); if (g) w.setze(g, am(P.laenge)); st.naehe = Math.max(st.naehe, .5); ok(st); });

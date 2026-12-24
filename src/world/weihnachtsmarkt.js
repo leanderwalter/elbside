@@ -1,6 +1,6 @@
 // Weihnachtsmarkt auf dem Marktplatz, nur in der Winter-Edition (ctx.edition.winter). 26 Hütten, Baum, Pyramide, Karussell, Chorbühne, Krippe, Lichterketten, Stehtische, Feuerkörbe, Gäste.
 // Echt daran: Markt vor dem Alten Rathaus, Holzhäuschen, Pyramide, Karussell, Bühne, 11 bis 19 Uhr. Alle Namen und Sprüche sind erfunden. Licht brennt bis 22 Uhr, der Baum die ganze Nacht.
-// Dateien: -plan (was wo), -bau (Werkbank, Stoffe, Atlas), -huetten und -dinge (Formen), -leute (Menge), -dunst (Dampf, Feuer, Lichter), -klang (Chor zum Mitsingen; alles Übrige klingt aus audio/weihnacht.js), -spiel (was man tun kann), -boden (Höhe).
+// Dateien: -plan (was wo), -bau (Werkbank, Stoffe, Atlas), -huetten und -dinge (Formen), -leute (Menge), -dunst (Dampf, Feuer, Lichter), -klang (Chor zum Mitsingen; alles Übrige klingt aus audio/weihnacht.js), -spiel (was man tun kann), -boden (Höhe), -pfade (zertretener Schnee).
 // Schnittstelle ctx.weihnachtsmarkt:
 //   an, offen (Läden auf), licht (0..1), baumlicht (0..1, Lichter am großen Baum ohne den Stern), sichtbar
 //   weiche([{x, z, r}]) -> zurück()   Hütten, Leute und Körper in den Kreisen verschwinden, bis zurück() kommt. furniture.frei() ruft das mit, Fahrten und Szenen brauchen also nichts Eigenes.
@@ -11,13 +11,14 @@
 import * as THREE from 'three';
 import { atlas, Bau, stoffe, UM, zeigen } from './weihnachtsmarkt-bau.js';
 import { baue, PODEST, TIERE } from './weihnachtsmarkt-dinge.js';
-import { BAUM, BUEHNE, HAUFEN, HUETTEN, KAETHE, KARUSSELL, KETTEN, KOERBE, KRIPPE, MASTEN, PYRAMIDE, TANNEN, TISCHE, TOR, WEICHT } from './weihnachtsmarkt-plan.js';
+import { BAUM, BUEHNE, HAUFEN, HUETTEN, KAETHE, KARUSSELL, KETTEN, KOERBE, KRIPPE, MASTEN, PFADE, PYRAMIDE, TANNEN, TISCHE, TOR, WEICHT } from './weihnachtsmarkt-plan.js';
 import { ground } from './weihnachtsmarkt-boden.js';
 import { Dunst, flecken, punkte } from './weihnachtsmarkt-dunst.js';
 import { Leute } from './weihnachtsmarkt-leute.js';
 import { klaenge } from './weihnachtsmarkt-klang.js';
 import { Spiel } from './weihnachtsmarkt-spiel.js';
 import { edition } from '../core/edition.js';
+import { pfade } from './weihnachtsmarkt-pfade.js';
 const { sin, cos, PI } = Math, MITTE = { x: -9, z: 0 }, klemm = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, glatt = (a, b, x) => { x = klemm((x - a) / (b - a)); return x * x * (3 - 2 * x); }, lokal = (o, x, z) => { const c = cos(o.rot ?? 0), s = sin(o.rot ?? 0); return { x: o.x + x * c + z * s, z: o.z - x * s + z * c }; };
 
 export default {
@@ -34,11 +35,12 @@ export default {
     const b = new Bau(F, 11); b.THREE = THREE; for (const _ of baue(b, H)) { void _; await luft(); if (!this.will) return tex.dispose(); } const it = b.netze(S, ctx.quality > 0); let r; for (;;) { r = it.next(); if (r.done) break; await luft(); } const { netze, ort } = r.value; this.ort = ort; this.stuecke = b.stuecke; await luft(0);
     const W = this.wurzel = new THREE.Group(); W.name = 'weihnachtsmarkt'; for (const m of netze) W.add(m); this.fein = netze.filter((m) => m.userData.art === 'fein'); this.netze = netze; this._auslagen(); this._koerper(H);
     this.birnen = b.birnen; this.flecken = b.kreise; this.dunst = new Dunst(b.dampf, ctx.quality); W.add(this.dunst.netz); this.karussell = this._karussell(H); UM.uDreh.value[0].set(KARUSSELL.x, KARUSSELL.z, 0, 0); UM.uDreh.value[1].set(PYRAMIDE.x, PYRAMIDE.z, 0, 0); this.dreh = 0;
+    pfade(PFADE, [-48, -20, 24, 25]); // zertretener Schnee vor den Buden
     ctx.scene.add(W); this.an = true; this._zustand(true); await luft(0); this.leute = new Leute(ctx, W, UM); this.spiel = new Spiel(this); this.weg = [this._platz()]; this._weiche(); this.leute.stand(this.offen, this.licht > .5);
     ctx.bus.emit('weihnachtsmarkt:auf'); this.dauer = Math.round(performance.now() - t0);
   },
   _ab() {
-    const { ctx } = this; this.an = false; this.spiel?.dispose(); this.leute?.dispose(); this.dunst?.dispose(); for (const f of this.weg ?? []) f?.(); for (const c of this.koerper) ctx.world.removeCollider(c); for (const m of this.netze) m.geometry.dispose(); for (const m of [this.pkt, this.pktBaum, this.pktRing, this.fleck]) m?.geometry.dispose(); this.wurzel.removeFromParent(); this.tex.dispose(); this.stoff.fest.map = this.stoff.cut.map = null;
+    const { ctx } = this; this.an = false; pfade(null); this.spiel?.dispose(); this.leute?.dispose(); this.dunst?.dispose(); for (const f of this.weg ?? []) f?.(); for (const c of this.koerper) ctx.world.removeCollider(c); for (const m of this.netze) m.geometry.dispose(); for (const m of [this.pkt, this.pktBaum, this.pktRing, this.fleck]) m?.geometry.dispose(); this.wurzel.removeFromParent(); this.tex.dispose(); this.stoff.fest.map = this.stoff.cut.map = null;
     Object.assign(this, { spiel: null, leute: null, dunst: null, weg: null, koerper: [], netze: [], fein: [], waren: [], stuecke: [], ort: null, pkt: null, pktBaum: null, pktRing: null, fleck: null, wurzel: null, tex: null, birnen: null, flecken: null, offen: false, licht: 0 }); ctx.sicht?.neu?.(); ctx.bus.emit('weihnachtsmarkt:zu');
   },
   /** Was niemand sieht, wird nicht gezeichnet: Waren einer Hütte nur, wenn die Kamera vor ihr steht und nah genug ist, der Schmuck an der Rückwand nur von hinten. Spart am Markt rund 50.000 Dreiecke. */

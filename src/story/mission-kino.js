@@ -6,7 +6,8 @@
 //        zeilen: [{ bei, wer, text, art?, tun? }]; Leertaste, E oder Tippen = nächste Zeile (macht die Anzeige) oder nächste Einstellung, Esc = ganzer Film
 //        auftakt endet im Rollen: Beide sitzen, der Motor läuft, die Kamera schwenkt hinter das Fahrzeug, wer steuert, übernimmt mitten in der Bewegung
 //        wende1 und mauer lassen ihr letztes Bild stehen, bis der nächste Film oder aus() kommt; abfahrt fährt weiter, bis das Zeugnis zugeht
-//   C.blick(name, { ziel, sek })                  -> Promise<bool>   zurueck passage seite polonaise sprung kuppeln lauer (im Stand: die beiden vorn, der Verfolger hinten; Gas beendet ihn); false = ausgelassen (Kurve, Fahrersicht, zu oft, Bewegung reduziert)
+//   C.senk(k)                                     schiebt das Bild um k der Bildhöhe nach oben, damit unten Platz für die Antworten ist; 0 = wieder normal
+//   C.blick(name, { ziel, sek, beginn })          -> Promise<bool>   zurueck passage seite polonaise verfolgt sprung kuppeln lauer (im Stand: die beiden vorn, der Verfolger hinten; Gas beendet ihn); false = ausgelassen (Kurve, Fahrersicht, zu oft, Bewegung reduziert)
 //   C.zeitlupe(faktor, sek, { fov })              -> Promise   Bildwinkel geht auf, der Ton wird dumpf, danach genau 1
 //   C.aus()                                       zurück zur Spielkamera; schwenkt sie gerade schon hinter den Spieler, darf sie ankommen
 //   C.weg()
@@ -32,7 +33,7 @@ const CSS = `.mk-tiefe{position:absolute;inset:0;z-index:0;pointer-events:none;o
 export function kino(s, { linie, fahrt } = {}) {
   const { ctx, T } = s, { cam, player, input, world, time, audio, camera, bus, vehicles } = ctx, V = () => new T.Vector3();
   const P = V(), L = V(), kA = V(), kB = V(), o3 = V(), d3 = V(), h3 = V(), k3 = V(), vA = V(), vB = V(), M4 = new T.Matrix4(), buehne = new T.Group(); buehne.name = 'mission-kino'; s.wurzel.add(buehne);
-  let lage = null, zeit = 0, uhr = 0, fov = 50, fovPlus = 0, roll = 0, hand = 0, scharf = null, F = null, gleit = null, lupe = null, letzterBlick = -99, tot = false, tp = null, sperre = false;
+  let lage = null, zeit = 0, uhr = 0, fov = 50, fovPlus = 0, roll = 0, hand = 0, scharf = null, F = null, gleit = null, lupe = null, letzterBlick = -99, senk = 0, senkt = 0, tot = false, tp = null, sperre = false;
   const C = { bereit: null, film: null };
 
   // ------------------------------------------------------------------ Einstellungen: Bewegung reduziert?
@@ -53,7 +54,7 @@ export function kino(s, { linie, fahrt } = {}) {
     const real = dt > 0 ? min(.05, time.real || dt) : 0; zeit += real; uhr += real; try { lage?.(zeit, real); } catch (e) { console.error('[kino] Einstellung', e); lage = null; }
     const u = world.height(P.x, P.z) + .16; if (P.y < u) P.y = u; c.position.copy(P); o3.copy(L); c.up.set(0, 1, 0);
     if (hand && !ruhig()) { const d = P.distanceTo(L) * .0045 * hand; o3.x += (sin(uhr * .83) + .5 * sin(uhr * 1.9 + 1)) * d; o3.y += (sin(uhr * 1.07 + 2) + .4 * sin(uhr * 2.3)) * d; c.position.y += sin(uhr * .7) * .006 * hand; } // ruhige Hand, kein Stativ
-    c.lookAt(o3); if (roll) c.rotateZ(roll);
+    c.lookAt(o3); if (roll) c.rotateZ(roll); if (senkt !== senk) senkt = abs(senkt - senk) < .002 ? senk : misch(senkt, senk, zu(real, 7)); if (senkt) c.rotateX(-senkt * c.fov * PI / 180);
     const f = gleit ? fov + fovPlus : 2 * atan(tan((fov + fovPlus) * PI / 360) * klemm(1.45 / c.aspect, 1, 1.75)) * 180 / PI; if (abs(c.fov - f) > .01) { c.fov = f; c.updateProjectionMatrix(); } // Hochformat: weiter aufmachen, damit zwei Leute ins Bild passen
     if (scharf?.auf) { h3.copy(scharf.auf()).project(c); tiefe.style.setProperty('--x', ((h3.x * .5 + .5) * 100).toFixed(1) + '%'); tiefe.style.setProperty('--y', ((.5 - h3.y * .5) * 100).toFixed(1) + '%'); }
   };
@@ -62,6 +63,7 @@ export function kino(s, { linie, fahrt } = {}) {
   const schnitt = (fn, grad = 40, o = {}) => { lage = fn; zeit = 0; fov = grad; roll = 0; hand = o.hand ?? 1; schaerfe(o.scharf ?? null); fn(0, 0); };
   /** Fahrt von p, l nach p2, l2 in sek; Punkte [x, y, z] (Welt) */
   const fahre = (p, l, p2 = p, l2 = l, sek = 6, art = (x) => x) => (t) => { const k = art(klemm(t / sek)); P.set(misch(p[0], p2[0], k), misch(p[1], p2[1], k), misch(p[2], p2[2], k)); L.set(misch(l[0], l2[0], k), misch(l[1], l2[1], k), misch(l[2], l2[2], k)); };
+  C.senk = (k = 0) => { senk = k; };
   const G = (x, h, z) => [x, s.y(x, z) + h, z];
 
   // ------------------------------------------------------------------ Figuren
@@ -116,11 +118,13 @@ export function kino(s, { linie, fahrt } = {}) {
   const mitteVon = (...ids) => { const v = V(); let n = 0; for (const id of ids) if (koerper(id)) { v.add(kopf(id, kB)); n++; } return n ? v.divideScalar(n) : v.copy(player.pos).setY(player.pos.y + 1.4); };
 
   // ------------------------------------------------------------------ Requisiten des Kinos (nur Großaufnahmen und Slapstick)
+  const trocken = (m) => { m.defines = { ...m.defines, BEWEGT: '' }; return m; }; let kram = null; // im Winter bleibt auf Zetteln und Kram kein Schnee liegen (gfx/welt.js)
+  const baue = (teile) => { const m = bau(T, teile); m.material = kram ??= trocken(m.material.clone()); return m; };
   const reste = new Set(), leg = (o) => { buehne.add(o); reste.add(o); return o; }, raeumeBuehne = () => { for (const o of reste) { o.removeFromParent(); } reste.clear(); wurf.length = 0; };
   const HAND = '"Bradley Hand","Segoe Script","Comic Sans MS",cursive', DRUCK = '"Avenir Next Condensed","Arial Narrow",Impact,sans-serif', TEXT = '"Avenir Next","Helvetica Neue",Arial,sans-serif';
   const blatt = (b, h, mal, o = {}) => {
     const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * h / b); mal(c.getContext('2d'), c.width, c.height); const x = new T.CanvasTexture(c); x.colorSpace = T.SRGBColorSpace; x.anisotropy = 8; const g = new T.PlaneGeometry(b, h, 14, 14), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i) / b, w = p.getY(i) / h; p.setZ(i, (o.knick ?? .012) * (abs(w) < .02 ? 0 : abs(w) * .9) + sin(u * 5 + 1) * (o.welle ?? .003) + (o.ecke ?? 0) * max(0, u + w - .55) ** 2); } g.computeVertexNormals();
-    const m = new T.Mesh(g, new T.MeshStandardMaterial({ map: x, roughness: .94, side: T.DoubleSide, alphaTest: .5 })); m.castShadow = m.receiveShadow = true; return m;
+    const m = new T.Mesh(g, trocken(new T.MeshStandardMaterial({ map: x, roughness: .94, side: T.DoubleSide, alphaTest: .5 }))); m.castShadow = m.receiveShadow = true; return m;
   };
   const einmal = (n, f) => vorrat[n] ??= f(), vorrat = {}, einladung = () => einmal('einladung', () => blatt(.21, .297, (g, w, h) => {
     g.fillStyle = '#f7f3e8'; g.fillRect(0, 0, w, h); g.fillStyle = '#0003'; g.fillRect(0, h * .5 - 1, w, 2); g.textAlign = 'center'; const farben = ['#4a5fb0', '#e8ae35', '#c43c34', '#3f7f4c']; for (let i = 0; i < 26; i++) { g.fillStyle = farben[i % 4]; g.beginPath(); g.ellipse(w * .08 + i * w * .034, h * .055 + sin(i * .8) * 9, 17, 24 + (i % 3) * 5, .3 * sin(i), 0, 7); g.fill(); }
@@ -137,14 +141,14 @@ export function kino(s, { linie, fahrt } = {}) {
   /** Käthes Hand hält das Blatt am rechten Rand, der Daumen liegt auf der Uhrzeit */
   const daumen = () => {
     const haut = mensch('kaethe')?.look?.skin ?? '#e9c7a5', stoff = mensch('kaethe')?.look?.top?.c ?? '#e3cfca', glied = (x0, y0, x1, y1, r, z, f = .8) => { const l = hypot(x1 - x0, y1 - y0); return new T.CapsuleGeometry(r, l, 8, 18).scale(1, 1, f).rotateZ(atan2(y1 - y0, x1 - x0) - PI / 2).translate((x0 + x1) / 2, (y0 + y1) / 2, z); };
-    return bau(T, [[glied(.128, -.044, .09, -.026, .0135, .012), haut], [glied(.09, -.026, .056, -.019, .0118, .012), haut], [new T.SphereGeometry(.0085, 16, 10).scale(1.25, .92, .3).rotateZ(-.2).translate(.052, -.0185, .0212), '#f6ddcc'], [new T.SphereGeometry(.036, 20, 14).scale(1, 1.3, .62).rotateZ(.5).translate(.143, -.062, -.002), haut], [glied(.15, -.075, .185, -.15, .023, -.004), haut], [glied(.18, -.14, .25, -.3, .036, -.006, .9), stoff], [new T.TorusGeometry(.036, .006, 8, 22).scale(1, 1, 1).rotateX(PI / 2).rotateZ(.42).translate(.18, -.138, -.006), '#f6f2e9']]);
+    return baue([[glied(.128, -.044, .09, -.026, .0135, .012), haut], [glied(.09, -.026, .056, -.019, .0118, .012), haut], [new T.SphereGeometry(.0085, 16, 10).scale(1.25, .92, .3).rotateZ(-.2).translate(.052, -.0185, .0212), '#f6ddcc'], [new T.SphereGeometry(.036, 20, 14).scale(1, 1.3, .62).rotateZ(.5).translate(.143, -.062, -.002), haut], [glied(.15, -.075, .185, -.15, .023, -.004), haut], [glied(.18, -.14, .25, -.3, .036, -.006, .9), stoff], [new T.TorusGeometry(.036, .006, 8, 22).scale(1, 1, 1).rotateX(PI / 2).rotateZ(.42).translate(.18, -.138, -.006), '#f6f2e9']]);
   };
   const KRAM = {
-    brille: () => bau(T, [[new T.TorusGeometry(.028, .004, 6, 20).translate(-.034, 0, 0), '#3a3330'], [new T.TorusGeometry(.028, .004, 6, 20).translate(.034, 0, 0), '#3a3330'], [new T.BoxGeometry(.014, .005, .005), '#3a3330'], [new T.BoxGeometry(.005, .005, .11).translate(.063, 0, .05), '#3a3330'], [new T.BoxGeometry(.005, .005, .11).translate(-.063, 0, .05), '#3a3330']]),
-    bonbon: (f) => bau(T, [[new T.SphereGeometry(.02, 12, 9), f], [new T.ConeGeometry(.016, .024, 8).rotateZ(PI / 2).translate(.027, 0, 0), '#f6f2e9'], [new T.ConeGeometry(.016, .024, 8).rotateZ(-PI / 2).translate(-.027, 0, 0), '#f6f2e9']]),
-    zange: () => bau(T, [[new T.BoxGeometry(.016, .16, .014).rotateZ(.16).translate(.022, -.06, 0), '#b5392b'], [new T.BoxGeometry(.016, .16, .014).rotateZ(-.16).translate(-.022, -.06, 0), '#b5392b'], [new T.BoxGeometry(.03, .07, .016).translate(0, .045, 0), '#8d9296'], [new T.CylinderGeometry(.012, .012, .02, 10).rotateX(PI / 2), '#5d6266']]),
-    tasche: () => bau(T, [[new T.BoxGeometry(.3, .2, .13).translate(0, .1, 0), '#5a2f2a'], [new T.BoxGeometry(.31, .05, .14).translate(0, .19, 0), '#6d3b33'], [new T.TorusGeometry(.085, .009, 7, 18, PI).translate(0, .21, 0), '#3d1f1b'], [new T.SphereGeometry(.014, 10, 8).translate(0, .19, .076), '#d9a441']]),
-    karte: () => bau(T, [[new T.BoxGeometry(.13, .083, .004), '#dfe7e4'], [new T.BoxGeometry(.034, .046, .0052).translate(-.038, -.004, 0), '#7a9a8e'], [new T.BoxGeometry(.055, .006, .0052).translate(.02, .014, 0), '#51595f'], [new T.BoxGeometry(.055, .006, .0052).translate(.02, -.003, 0), '#51595f']]),
+    brille: () => baue([[new T.TorusGeometry(.028, .004, 6, 20).translate(-.034, 0, 0), '#3a3330'], [new T.TorusGeometry(.028, .004, 6, 20).translate(.034, 0, 0), '#3a3330'], [new T.BoxGeometry(.014, .005, .005), '#3a3330'], [new T.BoxGeometry(.005, .005, .11).translate(.063, 0, .05), '#3a3330'], [new T.BoxGeometry(.005, .005, .11).translate(-.063, 0, .05), '#3a3330']]),
+    bonbon: (f) => baue([[new T.SphereGeometry(.02, 12, 9), f], [new T.ConeGeometry(.016, .024, 8).rotateZ(PI / 2).translate(.027, 0, 0), '#f6f2e9'], [new T.ConeGeometry(.016, .024, 8).rotateZ(-PI / 2).translate(-.027, 0, 0), '#f6f2e9']]),
+    zange: () => baue([[new T.BoxGeometry(.016, .16, .014).rotateZ(.16).translate(.022, -.06, 0), '#b5392b'], [new T.BoxGeometry(.016, .16, .014).rotateZ(-.16).translate(-.022, -.06, 0), '#b5392b'], [new T.BoxGeometry(.03, .07, .016).translate(0, .045, 0), '#8d9296'], [new T.CylinderGeometry(.012, .012, .02, 10).rotateX(PI / 2), '#5d6266']]),
+    tasche: () => baue([[new T.BoxGeometry(.3, .2, .13).translate(0, .1, 0), '#5a2f2a'], [new T.BoxGeometry(.31, .05, .14).translate(0, .19, 0), '#6d3b33'], [new T.TorusGeometry(.085, .009, 7, 18, PI).translate(0, .21, 0), '#3d1f1b'], [new T.SphereGeometry(.014, 10, 8).translate(0, .19, .076), '#d9a441']]),
+    karte: () => baue([[new T.BoxGeometry(.13, .083, .004), '#dfe7e4'], [new T.BoxGeometry(.034, .046, .0052).translate(-.038, -.004, 0), '#7a9a8e'], [new T.BoxGeometry(.055, .006, .0052).translate(.02, .014, 0), '#51595f'], [new T.BoxGeometry(.055, .006, .0052).translate(.02, -.003, 0), '#51595f']]),
   };
   const wurf = [], wirf = (o, von, vx, vy, vz) => { leg(o); o.position.copy(von); wurf.push({ o, v: V().set(vx, vy, vz), d: V().set(4 + Math.random() * 5, 3, 5 - Math.random() * 9), n: 0 }); };
   s.tick((dt) => { for (const w of wurf) { if (w.n > 2) continue; w.v.y -= 9.81 * dt; w.o.position.addScaledVector(w.v, dt); w.o.rotation.x += w.d.x * dt; w.o.rotation.y += w.d.y * dt; w.o.rotation.z += w.d.z * dt; const y = s.y(w.o.position.x, w.o.position.z) + .02; if (w.o.position.y < y) { w.o.position.y = y; w.n++; w.v.multiplyScalar(.42); w.v.y = abs(w.v.y) * (w.n > 2 ? 0 : .8); w.d.multiplyScalar(.5); if (w.n === 1) ton('clank', { pos: w.o.position, vol: .25 }); } } });
@@ -177,7 +181,8 @@ export function kino(s, { linie, fahrt } = {}) {
     lauer: () => ({ az: PI - .3, neig: .15, dist: 6.6, vor: -3, quer: 0, auf: .05, fov: 27, sek: 4 }),
     passage: () => ({ az: .1, neig: -.05, dist: 2.7, vor: 3, quer: 0, auf: -.05, fov: 80, sek: 1.9, decke: 3.3 }),
     seite: ({ ziel }) => { const p = ziel?.pos ?? ziel, b = bezug(); let r = fahrt?.art === 'auto' ? -1 : 1; if (p) r = (p.x - b.x) * cos(b.h) - (p.z - b.z) * sin(b.h) > 0 ? -1 : 1; return { az: r * .6, neig: .13, dist: 4.3, vor: 2.2, quer: -r * .9, auf: -.15, fov: 58, sek: 1.9 }; }, // von der freien Seite, aber über der Fahrbahn: am Rand stehen Bäume und Hecken, über den Spieler auf den Wagen
-    polonaise: () => ({ az: PI - .24, neig: .2, dist: 9.5, vor: -7, quer: 0, auf: -.4, fov: 34, sek: 1.8 }),
+    polonaise: () => ({ az: PI - .3, neig: .24, dist: 11, vor: -13, quer: 0, auf: -.6, fov: 34, sek: 2 }), // von vorn oben die ganze Reihe: ihr zwei, Bolle, Rettungswagen, Kranz
+    verfolgt: () => ({ az: PI - .34, neig: .1, dist: 6.4, vor: -5, quer: 0, auf: -.1, fov: 48, sek: 1.7 }), // von vorn: Wer keinen Wagen mehr hat, rennt
     sprung: () => { const m = s.martin?.pos, b = bezug(); let r = -1; if (m) r = (m.x - b.x) * cos(b.h) - (m.z - b.z) * sin(b.h) > 0 ? -1 : 1; return { az: r * .84, neig: -.14, dist: 4.7, vor: 1, quer: 0, auf: .15, fov: 60, sek: 1.6 }; },
     kuppeln: ({ ziel }) => { const z = ziel?.pos ?? ziel ?? { x: 950, y: 28, z: -1110 }, b = bezug(), w = klemm(dreh(atan2(-(z.x - b.x), -(z.z - b.z)) - b.h), -.75, .75), d = hypot(z.x - b.x, z.z - b.z); return { az: w, neig: -.06, dist: 4.4, vor: cos(w) * 30, quer: -sin(w) * 30, auf: klemm(((z.y ?? 28) - b.y) / d * 30 * .55, 1, 9), fov: 50, sek: 1.9 }; },
   };
@@ -189,7 +194,7 @@ export function kino(s, { linie, fahrt } = {}) {
     const bild = BLICK[name], v0 = player.vehicle, sprung = name === 'sprung', lauer = name === 'lauer'; if (tot || s.auto || C.film || lupe && !sprung || gleit || ruhig() || !bild || !v0 || cam.mode === 'first' && !sprung || cam.fn && !fuehrt() || !sprung && !lauer && uhrzeit() - letzterBlick < 12) return Promise.resolve(false);
     return s.pending((ok) => {
       let t = 0, warte = 0, g = null, von = null, soll = null, sek = 0, lenkt = 0, x = 0, z = 0, zurueck = 0, ab = null; const HIN = sprung ? .28 : lauer ? .9 : .4, HER = .6, stopp = () => { if (g && !zurueck) { zurueck = max(t, .001); ab = zerlege(); } };
-      const beginne = () => { soll = bild(o); sek = min(lauer ? 6 : 2, o.sek ?? soll.sek); von = zerlege(); g = gleit = { art: 'blick', eng: null }; if (!sprung) letzterBlick = uhrzeit(); hand = 0; schaerfe(null); lage = (_, dt) => { if (gleit !== g) return; t += dt; let q; if (zurueck) { const k = sanft((t - zurueck) / HER); q = mischBogen(ab, spielbild(), k); if (k >= 1) return void queueMicrotask(() => { if (gleit === g) zurueckgeben(.12); ok(true); }); } else { q = mischBogen(von, soll, sanft(t / HIN)); if (t > HIN) { q.az += (t - HIN) * .05 * (soll.az < 0 ? -1 : 1); if (t > HIN + sek) stopp(); } } stelleBogen(q, dt); }; zeit = 0; nimm(0); };
+      const beginne = () => { soll = bild(o); sek = min(lauer ? 6 : 2, o.sek ?? soll.sek); von = zerlege(); g = gleit = { art: 'blick', eng: null }; if (!sprung) letzterBlick = uhrzeit(); try { o.beginn?.(); } catch (e) { console.error('[kino] beginn', e); } hand = 0; schaerfe(null); lage = (_, dt) => { if (gleit !== g) return; t += dt; let q; if (zurueck) { const k = sanft((t - zurueck) / HER); q = mischBogen(ab, spielbild(), k); if (k >= 1) return void queueMicrotask(() => { if (gleit === g) zurueckgeben(.12); ok(true); }); } else { q = mischBogen(von, soll, sanft(t / HIN)); if (t > HIN) { q.az += (t - HIN) * .05 * (soll.az < 0 ? -1 : 1); if (t > HIN + sek) stopp(); } } stelleBogen(q, dt); }; zeit = 0; nimm(0); };
       const los = s.tick((dt) => {
         const v = player.vehicle; if (gleit && gleit !== g || C.film || !v || v !== v0) { if (gleit === g) zurueckgeben(0); return ok(false); }
         if (!g) { warte += dt; if (sprung || lauer || gerade(8 + abs(v.speed ?? 0) * ((o.sek ?? 2) + .7)) && abs(v.speed ?? 0) > 3 && freieFahrt(v, 10 + abs(v.speed ?? 0) * 2.4)) beginne(); else if (warte > 2) ok(false); x = v.pos.x; z = v.pos.z; return; }
@@ -199,6 +204,8 @@ export function kino(s, { linie, fahrt } = {}) {
       return [los, bus.on('vehicle:crash', (e) => { if (e.v === v0 && (e.force ?? 9) > 2) stopp(); }), () => { if (g && gleit === g) zurueckgeben(0); }];
     }, (ok) => ok(false));
   };
+  /** hätte ein Blick jetzt Platz? (gerade Strecke, niemand davor, der letzte lange genug her) */
+  C.platz = (sek = 1.8) => { const v = player.vehicle; return !!v && !C.film && !gleit && uhrzeit() - letzterBlick > 12 && abs(v.speed ?? 0) > 3 && gerade(8 + abs(v.speed) * (sek + .7)) && freieFahrt(v, 10 + abs(v.speed) * 2.4); };
   const uhrzeit = () => performance.now() / 1000;
 
   // ------------------------------------------------------------------ Zeitlupe
@@ -305,10 +312,10 @@ export function kino(s, { linie, fahrt } = {}) {
         schnitt(fahre([q.x, q.y, q.z], [k.x, k.y - .12, k.z], [misch(q.x, k.x, .1), q.y, misch(q.z, k.z, .1)], [k.x, k.y - .1, k.z], 5), q.fov, { scharf: { auf: () => kopf('kaethe', h3), r: 40, weich: 2.2 } }); return {};
       } },
       martin: { ms: 2600, an() {
-        const M = () => figur('martin')?.pos ?? (s.martin && !s.martin.aus ? s.martin.pos : null), m = mitteVon('du', 'kaethe'), h = richtung('du'), q = rund(m, h, [.8, -.8, 1.1, -1.1, .4, 2.2, -2.2], { abst: 3.4, hoch: -.35, hoehe: 2.3 }); ton('hiss', { vol: .7 }); mensch('kaethe')?.face?.('wuetend', 3); if (mensch('kaethe')?.ctl) mensch('kaethe').ctl.wink = 1; const c = V(); c.copy(m); let weg = 0;
+        const M = () => figur('martin')?.pos ?? (s.martin && !s.martin.aus ? s.martin.pos : null), m = mitteVon('du', 'kaethe'), h = richtung('du'), w0 = (s.W?.kulisse?.klauOrt?.().seit ?? 1) > 0 ? -1 : 1, q = rund(m, h, [.95, .7, 1.25, 1.6, .45, 2.2, -.8, -1.1].map((a) => a * w0), { abst: 3.4, hoch: -.35, hoehe: 2.3 }); /* von der Seite, auf der Martin landet: sonst steht das Beinschild vor ihm */ ton('hiss', { vol: .7 }); mensch('kaethe')?.face?.('wuetend', 3); if (mensch('kaethe')?.ctl) mensch('kaethe').ctl.wink = 1; const c = V(); c.copy(m); let weg = 0;
         const folgt = (nurOben) => { return (t, dt) => { P.set(q.x, max(q.y, 0), q.z); const p = M(); if (p && p.distanceTo(P) < 70 && schicklich(P.x, P.z, p.x, p.z, fov)) { const n = p.distanceTo(P), k = klemm(1 - (n - 6) / 26, .35, 1); o3.set(misch(m.x, p.x, k), misch(m.y, p.y + .5, k * .8), misch(m.z, p.z, k)); } else o3.set(m.x, m.y + (nurOben ? .5 : 0), m.z); if (t) c.lerp(o3, zu(dt, t < .4 ? 14 : 5)); else c.copy(m); L.copy(c); fov = misch(fov, p && p.distanceTo(P) > 9 ? 36 : 44, zu(dt, 2)); }; };
         schnitt(folgt(false), 44, { hand: 1.6 });
-        return { tick(dt) { const p = M(); if (p) { schau('kaethe', p); schau('du', p); } weg += dt; }, async zeile(z, i, bis) { if (z.wer === 'du') { await bis((t) => t > 2.1); if (mensch('kaethe')?.ctl) mensch('kaethe').ctl.wink = 0; const g = rund(m, h, [.8, -.8, 1, -1, .6, -.6, 1.3, -1.3], { abst: 2.6, hoch: -.12, hoehe: 1.15, zwei: true }); schnitt(fahre([g.x, g.y, g.z], [m.x, m.y + .02, m.z], [misch(g.x, m.x, .07), g.y, misch(g.z, m.z, .07)], [m.x, m.y + .02, m.z], 5), g.fov); } }, aus() { schau('kaethe', null); schau('du', null); if (mensch('kaethe')?.ctl) mensch('kaethe').ctl.wink = 0; if (O.hielt) { mensch('kaethe')?.hold?.(null, 'right'); O.hielt = false; } } };
+        return { tick(dt) { const p = M(); if (p) { schau('kaethe', p); schau('du', p); } weg += dt; }, async zeile(z, i, bis) { if (z.wer === 'du') { await bis((t) => t > 3.1); if (mensch('kaethe')?.ctl) mensch('kaethe').ctl.wink = 0; const g = rund(m, h, [.8, -.8, 1, -1, .6, -.6, 1.3, -1.3], { abst: 2.6, hoch: -.12, hoehe: 1.15, zwei: true }); schnitt(fahre([g.x, g.y, g.z], [m.x, m.y + .02, m.z], [misch(g.x, m.x, .07), g.y, misch(g.z, m.z, .07)], [m.x, m.y + .02, m.z], 5), g.fov); } }, aus() { schau('kaethe', null); schau('du', null); if (mensch('kaethe')?.ctl) mensch('kaethe').ctl.wink = 0; if (O.hielt) { mensch('kaethe')?.hold?.(null, 'right'); O.hielt = false; } } };
       } },
       telefon: { ms: 1600, an() {
         ton('phone', { vol: .5 }); const m = mitteVon('du', 'kaethe'), g = rund(m, richtung('du'), [-.7, .7, -.95, .95, -1.2, 1.2], { abst: 2.4, hoch: .05, hoehe: 1, zwei: true }); schau('kaethe', 'du'); schnitt(fahre([g.x, g.y, g.z], [m.x, m.y - .05, m.z], [misch(g.x, m.x, .16), g.y, misch(g.z, m.z, .16)], [m.x, m.y - .03, m.z], 6, glatt), g.fov, { scharf: { auf: () => kopf('du', h3), r: 36, weich: 2.4 } }); return { aus() { schau('kaethe', null); } };
@@ -450,7 +457,7 @@ export function kino(s, { linie, fahrt } = {}) {
   // ------------------------------------------------------------------ Schluss
   C.aus = () => { const f = F; lupe?.(); if (f) { f.vorbei = true; if (f.haelt) { f.beiEnde?.(); f.uhr?.(); } beende(0); } if (gleit?.art === 'heim' && !tot) return; if (gleit || fuehrt()) zurueckgeben(0); losgelassen(); }; // der Rückweg hinter den Spieler läuft zu Ende, er ist ja schon unterwegs
   const versetzt = bus.on('player:teleport', () => { if (gleit && !C.film) zurueckgeben(0); });
-  C.weg = () => { if (tot) return; tot = true; C.aus(); versetzt?.(); removeEventListener('pointerdown', tippt); klar(); time.scale = 1; fovPlus = 0; cam.setFov?.(null); raeumeBuehne(); for (const m of Object.values(vorrat)) { m.removeFromParent(); m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); } buehne.removeFromParent(); tiefe.remove(); if (sperre) { sperre = false; player.unlock?.('mission-film'); } };
+  C.weg = () => { if (tot) return; tot = true; C.aus(); versetzt?.(); removeEventListener('pointerdown', tippt); klar(); time.scale = 1; fovPlus = 0; cam.setFov?.(null); raeumeBuehne(); kram?.dispose(); for (const m of Object.values(vorrat)) { m.removeFromParent(); m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); } buehne.removeFromParent(); tiefe.remove(); if (sperre) { sperre = false; player.unlock?.('mission-film'); } };
   /** nur für Proben: Zustand von innen */
   C._ = { P, L, FILME, zerlege, spielbild, get gleit() { return gleit; }, get lenker() { return lenker; } };
   s.merke(() => C.weg()); C.bereit = (async () => { // Blätter und Kram vorab malen und übersetzen, sonst fehlen sie im ersten Bild ihrer Einstellung

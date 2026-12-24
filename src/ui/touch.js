@@ -9,6 +9,7 @@ import { SPIELE, knoepfe } from './touch-spiele.js';
 const Q = new URLSearchParams(location.search), clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 // Plätze der runden Knöpfe: rechts, unten, Durchmesser
 const PLATZ = [[20, 24, 92], [124, 18, 74], [110, 104, 70], [22, 130, 74], [210, 22, 66], [104, 186, 62], [26, 216, 62], [194, 98, 62]], LINKS = [[20, 24, 92], [124, 18, 74]]; // LINKS: für den linken Daumen, vom linken Rand
+const HOCH = [[16, 24, 92], [116, 20, 76], [112, 104, 70], [18, 126, 74], [102, 182, 66], [20, 208, 66], [104, 256, 62], [22, 282, 62]], HOCHLINKS = [[16, 24, 92], [111, 18, 74]]; // hochkant: zwei Spalten ganz rechts. Links stehen der Stick, darüber der Tacho und die Angebote (menu.css, ui.css)
 const DOPPEL = { jump: ['jump', 'handbrake'], hoch: ['up', 'jump'], runter: ['downw', 'sprint'], gas: ['fwd'], rueck: ['back'] }; // ein Knopf, mehrere Aktionen
 const FAHR = [['gas', 'Gas'], ['rueck', 'Bremse'], ['use', 'Raus'], ['jump', 'Hand-bremse'], ['horn', 'Hupe']];
 const LAGE = {
@@ -32,8 +33,25 @@ export default {
     r.addEventListener('pointerdown', (e) => this._knopf(e)); r.addEventListener('contextmenu', (e) => e.preventDefault()); r.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
     addEventListener('resize', () => this.layout()); this.layout(); if (Q.has('touch') || matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0) this.show(true);
   },
-  show(v) { this.on = !!v; if (v && this.ctx.input.lastDevice === 'gamepad') this.ctx.input.lastDevice = 'keyboard'; document.documentElement.classList.toggle('em-finger', this.on); this.ctx.canvas.style.touchAction = this.on ? 'none' : ''; if (!v) { this._alles(); this.root.hidden = true; } this.ctx.input.finger = v ? {} : null; this.sig = null; },
-  layout() { const w = innerWidth, h = innerHeight; this.z = clamp(Math.min(w, h) / 390, .82, 1.7); document.documentElement.style.setProperty('--et-z', this.z.toFixed(3)); if (this.on && h > w && !this.quer) { this.quer = true; this.ctx.bus.once('play', () => setTimeout(() => this.on && innerHeight > innerWidth && this.ctx.ui?.toast?.('Quer halten hilft. Dann passt mehr Stadt drauf.'), 4000)); } },
+  show(v) { this.on = !!v; if (v && this.ctx.input.lastDevice === 'gamepad') this.ctx.input.lastDevice = 'keyboard'; document.documentElement.classList.toggle('em-finger', this.on); this.ctx.canvas.style.touchAction = this.on ? 'none' : ''; if (!v) { this._alles(); this.root.hidden = true; for (const n of ['--et-oben', '--et-unten']) document.documentElement.style.removeProperty(n); this.oben = this.unten = null; } this.ctx.input.finger = v ? {} : null; this.sig = null; },
+  layout() { const w = innerWidth, h = innerHeight; this.z = clamp(Math.min(w, h) / 390, .82, 1.7); this.hoch = h > w; this.sig = null; this.massT = 0; this.weg?.forEach((_, e) => { e.style.translate = e.style.zoom = ''; }); this.weg?.clear(); document.documentElement.style.setProperty('--et-z', this.z.toFixed(3)); if (this.on && h > w && !this.quer) { this.quer = true; this.ctx.bus.once('play', () => setTimeout(() => this.on && innerHeight > innerWidth && this.ctx.ui?.toast?.('Quer halten hilft. Dann passt mehr Stadt drauf.'), 4000)); } },
+  /** Wie weit reichen die Anzeigen oben und die Knöpfe unten ins Bild? --et-oben und --et-unten halten Untertitel, Hinweise und Schlagzeilen davon frei (quer zählt unten nur, was in der Mitte steht) */
+  _masse() {
+    const jetzt = performance.now(); if (jetzt < (this.massT ?? 0)) return; this.massT = jetzt + 180; const H = this.ctx.ui?.e; if (!H) return; const S = document.documentElement.style, kasten = (e) => e?.checkVisibility?.({ visibilityProperty: true }) ? e.getBoundingClientRect() : null; let o = 0, u = 0;
+    for (const e of [H.karte, H.strasse.parentElement, H.ziel, H.mitte, H.geld.parentElement]) { const r = kasten(e); if (r?.height) o = Math.max(o, r.bottom); } for (const e of [H.tacho, ...this.ruf.children, ...this.hoch ? [...this.kn.children] : []]) { const r = kasten(e); if (r?.height) u = Math.max(u, innerHeight - r.top); } if (this.hoch && !this.ohneStick) u = Math.max(u, 160 * this.z);
+    o = Math.round(o / 2) * 2; u = Math.round(u / 2) * 2; if (o !== this.oben) S.setProperty('--et-oben', (this.oben = o) + 'px'); if (u !== this.unten) S.setProperty('--et-unten', (this.unten = u) + 'px');
+    if (this.hoch && this.ctx.minigames?.active) this._raeumen(kasten(H.tacho)); else this.weg?.clear();
+  },
+  /** Hochkant im Spiel: Viele Spiele stellen eigene Leisten unten hin, genau unter die Daumen. Was dort Stick, Knopf oder Tacho trifft, rückt darüber (nur, was am unteren Rand festgemacht ist; das Spiel merkt nichts) */
+  _raeumen(tacho) {
+    const z = this.z, da = [...this.kn.children].map((e) => e.getBoundingClientRect()); if (tacho?.height) da.push(tacho); if (!this.ohneStick) da.push({ left: 30 * z, right: 162 * z, top: innerHeight - 162 * z }); if (!da.length) return; const weg = this.weg ??= new Map();
+    const geh = (e, tief) => {
+      const r = e.getBoundingClientRect(), v = weg.get(e) ?? 0, unten = r.bottom + v, am = r.height && r.height < innerHeight * .4 && unten > innerHeight * .6 ? e.computedStyleMap?.().get('bottom') : null, fest = am && typeof am.value !== 'string'; /* 'auto' ist ein Wort */ if (!fest) { if (tief < 4) for (const k of e.children) geh(k, tief + 1); return; }
+      if (!weg.has(e) && r.width > innerWidth - 8 && r.width < innerWidth * 1.6) { weg.set(e, 0); e.style.zoom = ((innerWidth - 12) / r.width).toFixed(3); return; } // zu breit: kleiner, der Rest beim nächsten Mal
+      let o = innerHeight; for (const k of da) if (k.left < r.right - 2 && k.right > r.left + 2 && k.top < unten - 2) o = Math.min(o, k.top); const n = o < innerHeight ? Math.round(unten - o + 6) : 0; if (n !== v) { weg.set(e, n); e.style.translate = n ? `0 ${-n}px` : ''; }
+    };
+    for (const e of this.ctx.uiRoot.children) if (!e.matches('.els,.karte,#elb-menu,style')) geh(e, 0);
+  },
   /** Ruhelage des Sticks in Bildpunkten */
   _mitte() { return [96 * this.z, innerHeight - 96 * this.z]; },
 
@@ -85,11 +103,11 @@ export default {
   },
   frame() {
     const { ctx } = this, I = ctx.input; if (this.aus.length) this.aus = this.aus.filter(([a, n]) => { if (ctx.time.frame < n) return true; if (![...this.finger.values()].some((f) => f.akt?.includes(a))) I.virtual(a, 0); return false; }); if (!this.on) return; if (I.lastDevice === 'gamepad') return this.show(false);
-    const zu = !ctx.playing || ctx.menu?.open || ctx.map?.isOpen || ctx.ui?.isOpen?.() || !!document.querySelector('.mg-card'); if (zu !== this.root.hidden) { this.root.hidden = zu; if (zu) this._alles(); } if (zu) return;
+    const zu = !ctx.playing || ctx.menu?.open || ctx.map?.isOpen || ctx.ui?.isOpen?.() || !!document.querySelector('.mg-card'); if (zu !== this.root.hidden) { this.root.hidden = zu; if (zu) this._alles(); } if (zu) return; this._masse();
     const w = this._wahl(), g = ctx.minigames?.active, rufe = g || w.film ? [] : [...new Map((ctx.ui?.aufforderungen?.() ?? []).map((h) => [h.key ?? h.id, h])).values()].slice(0, 3), sig = JSON.stringify([w, rufe, !!g]); if (sig === this.sig) return; if ([...this.finger.values()].some((f) => f.art === 'knopf')) return; if (this.stickArt !== w.stick || this.stickZahl !== !!w.zahl) this._stickAus();
     this.sig = sig; this.bild = w.bild; this.ohneStick = !w.stick; this.stickArt = w.stick; this.stickZahl = !!w.zahl; this.stickEl.hidden = !w.stick; this.root.classList.toggle('spiel', !!g); this.root.classList.toggle('film', !!w.film); this.ruf.classList.toggle('steuer', !!ctx.player?.vehicle); document.documentElement.classList.toggle('em-spiel', !!g);
     I.finger = Object.fromEntries([...rufe.filter((h) => h.key).map((h) => [[h.key], h.text]), ...w.l.map(([a, s]) => [DOPPEL[a] ?? [a], s])].flatMap(([A, s]) => A.map((a) => [a, `„${s.replace(/-(?=\p{Ll})/gu, '')}“`])));
-    let r = 0, li = 0; this.kn.innerHTML = w.l.map(([a, s, seite]) => { const l = seite === 'links', [x, y, d] = l ? LINKS[li++] : PLATZ[!g && r === 6 ? (r++, 7) : r++] ?? PLATZ[7]; return `<button data-t="${a}" style="${l ? 'left' : 'right'}:${x}px;bottom:${y}px;width:${d}px;height:${d}px" class="${!l && r === 1 ? 'gross' : ''}">${s.replace(/-(?=\p{Ll})/gu, '\u00ad')}</button>`; }).join('');
+    let r = 0, li = 0; this.kn.innerHTML = w.l.map(([a, s, seite]) => { const l = seite === 'links', [x, y, d] = l ? (this.hoch ? HOCHLINKS : LINKS)[li++] : this.hoch ? HOCH[r++] ?? HOCH[7] : PLATZ[!g && r === 6 ? (r++, 7) : r++] ?? PLATZ[7]; return `<button data-t="${a}" style="${l ? 'left' : 'right'}:${x}px;bottom:${y}px;width:${d}px;height:${d}px" class="${!l && r === 1 ? 'gross' : ''}">${s.replace(/-(?=\p{Ll})/gu, '\u00ad')}</button>`; }).join('');
     this.ruf.innerHTML = rufe.map((h) => h.key ? `<button data-t="${h.key}"></button>` : '<b></b>').join(''); [...this.ruf.children].forEach((b, i) => { b.textContent = rufe[i].text; });
   },
 };

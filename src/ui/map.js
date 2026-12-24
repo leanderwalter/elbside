@@ -75,7 +75,7 @@ class Karte {
     if ((this.uhr -= dt) > 0) return; this.uhr = .5; const p = this.wo, hoch = this.ctx.player?.mode === 'vehicle' && p.y - (this.ctx.world?.height?.(p.x, p.z) ?? p.y) > 40; if (hoch || !this.ctx.playing || this.ctx.minigames?.active) return; // im Startmenü fliegt nur die Kamera durch die Stadt, das zählt nicht als Besuch
     for (const o of ORTE) if (!this.gefunden['o:' + o.id] && hyp(o.x - p.x, o.z - p.z) < o.r) { this.entdecke('o:' + o.id); break; }
     for (const o of this.halte) if (!this.gefunden[o.id] && o.orte.some((q) => hyp(q.x - p.x, q.z - p.z) < 28)) { this.entdecke(o.id); break; }
-    if (!this.warm && this.ctx.time.now > 6 && this.ctx.playing) { this.warm = true; this.#lager().liste.push([1, 1, 0], [1, 0, 0], [1, 2, 0], [1, 1, 1], [1, 0, 1], [1, 2, 1]); this.drawBase(document.createElement('canvas'), { x: p.x, z: p.z, m: 4 }); } // Übersicht vorwärmen
+    if (!this.warm && this.ctx.time.now > 6 && this.ctx.playing) { this.warm = true; const d = Math.min(2, devicePixelRatio || 1); this.drawBase(document.createElement('canvas'), { x: p.x, z: p.z, m: 1 / .62 / d, breite: innerWidth * d, hoehe: innerHeight * d }); } // den Ausschnitt vormalen, mit dem die Karte zum ersten Mal aufgeht; den Überblick gibt der grobe Abzug (map-druck.js)
   }
   frame(real) {
     const { ctx } = this, i = ctx.input; if (!this.isOpen) { if (i.pressed('map') && this.#darf()) { i.eat('map'); this.open(); } return; }

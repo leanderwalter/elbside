@@ -131,12 +131,20 @@ class Roads {
   /** Punkt auf Kante bei s Metern: {x, z, y?, heading}; heading = Winkel um y, 0 = nach Norden (-z), positiv = nach links (Westen), wie Object3D.rotation.y eines nach -z schauenden Modells */
   at(e, s) { let k = 2, l; for (; k < e.p.length; k += 2) { l = Math.hypot(e.p[k] - e.p[k - 2], e.p[k + 1] - e.p[k - 1]); if (s <= l || k === e.p.length - 2) break; s -= l; } const t = l ? Math.max(0, Math.min(1, s / l)) : 0, dx = e.p[k] - e.p[k - 2], dz = e.p[k + 1] - e.p[k - 1]; return { x: e.p[k - 2] + dx * t, z: e.p[k - 1] + dz * t, y: e.y ? e.y[k / 2 - 1] + (e.y[k / 2] - e.y[k / 2 - 1]) * t : undefined, heading: Math.atan2(-dx, -dz) }; }
   /** Weg über das Netz: [{x,z}, ...] oder null. mode 'car' (Klasse <= 6, Einbahn beachtet) oder 'foot' */
-  route(ax, az, bx, bz, mode = 'car') { const p = this.path(ax, az, bx, bz, mode); if (!p) return null; const out = [{ x: ax, z: az }]; for (const { e, dir } of p) for (let k = 0; k < e.p.length; k += 2) { const j = dir > 0 ? k : e.p.length - 2 - k; out.push({ x: e.p[j], z: e.p[j + 1] }); } out.push({ x: bx, z: bz }); return out; }
+  route(ax, az, bx, bz, mode = 'car') {
+    const p = this.path(ax, az, bx, bz, mode); if (!p) return null; const out = [{ x: ax, z: az }], { A, B } = p;
+    p.forEach(({ e, dir }, i) => { // Geht es über die Kante, an der man steht, beginnt der Weg dort und nicht erst am Knoten im Rücken; am Ziel ebenso
+      const n = e.p.length, von = !i && e === A.edge ? A : null, bis = i === p.length - 1 && e === B.edge ? B : null; let s = dir > 0 ? 0 : e.len; if (von?.dist > 6) out.push({ x: von.x, z: von.z });
+      for (let k = 0; k < n; k += 2) { const j = dir > 0 ? k : n - 2 - k, q = j - 2 * dir; if (k) s += dir * Math.hypot(e.p[j] - e.p[q], e.p[j + 1] - e.p[q + 1]); if (von && (s - von.s) * dir <= 0 || bis && (s - bis.s) * dir >= 0) continue; out.push({ x: e.p[j], z: e.p[j + 1] }); }
+      if (bis?.dist > 6) out.push({ x: bis.x, z: bis.z });
+    });
+    out.push({ x: bx, z: bz }); return out;
+  }
   path(ax, az, bx, bz, mode = 'car') {
     const ok = mode === 'car' ? (e) => e.c <= 6 : (e) => e.c > 0 || e.sw, A = this.nearest(ax, az, 400, ok), B = this.nearest(bx, bz, 400, ok); if (!A || !B) return null;
     const goal = B.s < B.edge.len / 2 ? B.edge.a : B.edge.b, start = A.s < A.edge.len / 2 ? A.edge.a : A.edge.b, G = this.node(goal), g = new Map([[start, 0]]), from = new Map(), heap = [[0, start]], done = new Set();
     const push = (v) => { heap.push(v); let i = heap.length - 1; while (i) { const p = i - 1 >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } }, pop = () => { const r = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[i][0] <= heap[c][0]) break; [heap[c], heap[i]] = [heap[i], heap[c]]; i = c; } } return r; };
-    while (heap.length) { const [, u] = pop(); if (u === goal) { const r = []; for (let k = u; from.has(k);) { const f = from.get(k); r.push(f); k = f.dir > 0 ? f.e.a : f.e.b; } return r.reverse(); } if (done.has(u)) continue; done.add(u); for (const l of this.adj[u]) { if (!ok(l.e) || mode === 'car' && l.e.ow && l.dir < 0 || done.has(l.to)) continue; const c = g.get(u) + l.e.len / (mode === 'car' ? (l.e.v || 30) / 50 : 1); if (c < (g.get(l.to) ?? Infinity)) { g.set(l.to, c); from.set(l.to, l); const n = this.node(l.to); push([c + Math.hypot(n.x - G.x, n.z - G.z) * .5, l.to]); } } }
+    while (heap.length) { const [, u] = pop(); if (u === goal) { const r = []; for (let k = u; from.has(k);) { const f = from.get(k); r.push(f); k = f.dir > 0 ? f.e.a : f.e.b; } r.reverse(); return Object.assign(r, { A, B }); } if (done.has(u)) continue; done.add(u); for (const l of this.adj[u]) { if (!ok(l.e) || mode === 'car' && l.e.ow && l.dir < 0 || done.has(l.to)) continue; const c = g.get(u) + l.e.len / (mode === 'car' ? (l.e.v || 30) / 50 : 1); if (c < (g.get(l.to) ?? Infinity)) { g.set(l.to, c); from.set(l.to, l); const n = this.node(l.to); push([c + Math.hypot(n.x - G.x, n.z - G.z) * .5, l.to]); } } }
     return null;
   }
 }

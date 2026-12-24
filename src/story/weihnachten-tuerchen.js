@@ -7,10 +7,10 @@ import { stimme } from '../audio/weihnacht-lieder.js';
 const { sin, cos, hypot, atan2, min, max, random, PI } = Math, HOCH = 1.36, B = .62, H = .82, NAH = 120, zuf = (a, b) => a + random() * (b - a);
 /** [Nr., x, z, nx, nz (von der Wand weg), Wegweiser, Titel, Text, {geld, tun}] */
 const T = [
-  [1, 15.86, 38.03, .977, .214, 'Am Markt, Südseite. In die schmale Gasse gucken.', 'Ein Taler aus Schokolade', 'Außen Gold, innen fünf Euro. Käthe verpackt gern praktisch.', { geld: 5 }],
+  [1, 24.81, 38.41, .2526, -.9676, 'Am Markt, Südseite. Beim Brauhaus, gleich neben der Tür.', 'Ein Taler aus Schokolade', 'Außen Gold, innen fünf Euro. Käthe verpackt gern praktisch.', { geld: 5 }],
   [2, -62.99, 4.45, -.102, .995, 'Westseite vom Markt, gleich wo die Schlossstraße losgeht.', 'Eine gebrannte Mandel', 'Eine. Der Rest der Tüte ist auf dem Weg hierher verschwunden.', { tun: 'knusper' }],
   [3, -9.43, -66.46, .125, .992, 'Das Rathaus hat auch eine Rückseite. Gegenüber.', 'Amtliche Mitteilung', 'Es wird hiermit frohe Weihnachten gewünscht. Formlos, in dreifacher Ausfertigung.', { tun: 'stempel' }],
-  [4, 30.81, -22.66, -.99, .139, 'Ostseite vom Markt, Richtung Kirchtürme.', 'Eine Schneeflocke', 'Keine ist wie die andere. Nachgezählt hat das keiner.', { tun: 'schnee' }],
+  [4, 32.67, -15.96, -.995, .105, 'Ostseite vom Markt, Richtung Kirchtürme.', 'Eine Schneeflocke', 'Keine ist wie die andere. Nachgezählt hat das keiner.', { tun: 'schnee' }],
   [5, 45.95, -23.04, .999, .047, 'Am Kirchplatz, den Türmen genau gegenüber.', 'Acht Töne', 'Die erste Zeile von einem Lied. Wie es weitergeht, steckt hinter der 24.', { tun: 'zeile' }],
   [6, 124.04, 17.8, .377, -.926, 'Hinter dem Chor der Stadtkirche, wo die Gasse schräg wird.', 'Ein Stiefel', 'Geputzt. Das war das Schwierige. Drin stecken zehn Euro vom Nikolaus.', { geld: 10 }],
   [7, 140.11, 44.93, -.082, .997, 'Collegienstraße, das spitze Haus am Holzmarkt.', 'Ein Zettel von Bolle', '„Dieses Türchen steht im Halteverbot. Ich drück ein Auge zu. Mit dem anderen guck ich auf den Stollen.“', { tun: 'hupe' }],

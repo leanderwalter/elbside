@@ -4,8 +4,10 @@
 //   F.puls, F.stufe, F.art, F.ziel, F.sieht, F.abstand, F.griffStand, F.entdeckt      Zustand, je Bild lesbar
 //   F.starte('abhaengen' | 'anlocken' | 'staffel' | 'kolonne', o), F.grenzen(min, max), F.setze(puls), F.halt(), F.weg()
 //   F.stelle(wer, {x, z, h, licht}), F.folge(wer, {s, abstand}), F.fort(wer), F.wagen(wer), F.zufuss(an), F.sperre({x, z, h})
-//   await F.versteckt({x, z, r, sek}), await F.griff({ding, zurueck, bis}), await F.oeffne()
-// Ereignisse: mission:stufe {stufe, vorher, puls}, mission:sicht {sieht}, mission:stueck {art, punkte}, dazu mission:verraten {mal} im Versteck
+//   await F.versteckt({x, z, r, sek, gilt}), await F.griff({ding, zurueck, bis}), await F.oeffne()
+//   await F.schiesst(wer, { von, bis, hinten }) -> bool   kommt mit Blaulicht und quietschenden Reifen aus der nächsten Seitenstraße zwischen von und bis, knapp vor dem Spieler; erfüllt sich in dem Augenblick, in dem er im Bild steht. false = hier geht das nicht, er setzt sich dann hinten an
+//   F.schlange()                                          zieht Rettungswagen und Kranz außer Sicht dicht hinter Bolle zusammen, für das Bild von vorn
+// Ereignisse: mission:stufe {stufe, vorher, puls}, mission:sicht {sieht}, mission:stueck {art, punkte}, dazu mission:verraten {mal}, mission:daneben {d} und mission:licht im Versteck
 //
 // So fahren die Wagen: Sie sind geführte Fahrzeuge (v.kinematic). Die Vorderachse läuft auf einer Bahn, die Hinterachse wird nachgezogen. Die Bahn ist die Krumenspur des Spielers
 // (ein Punkt je Meter, von Wänden abgerückt, geglättet). Kommt ein Wagen dort nicht durch (zu eng, Wiese, Wasser, Ladenpassage), wartet er und fährt außen herum über das Straßennetz.
@@ -21,6 +23,8 @@ const ART = {
   kranz: { typ: 'polizei', vmax: 13.8, acc: 2.8, kurve: 4.2, abst: 24, sirene: 0 }, // nie über 50, blinkt immer
   rettung: { typ: 'krankenwagen', vmax: 21, acc: 3.6, kurve: 4.6, abst: 34, sirene: .3 },
 };
+/** In der Altstadt hängt Bolle wie am Gummiband: Er soll zu sehen und zu hören sein, nicht gewinnen */
+const HETZ = { vmax: 36, acc: 9, kurve: 9 };
 const SATZ = { hinterrad: 6, drift: 8, tempo: 3, wiese: 2 }, EINMAL = { hupe: 4, knapp: 6, rot: 12, sprung: 8, blitz: 16 }; // Pulspunkte je Sekunde, je Stück
 const GRUEN = new Set(['grass', 'meadow', 'park', 'garden', 'forest', 'field', 'sand', 'water', 'pitch', 'ballast']);
 const BANK = [[-318, -7.6], [-314, -7.4], [-310, -6.6], [-306, -5.8], [-326, -9]]; // freie Flecken an Bolles Bank, neben der Fahrlinie
@@ -82,7 +86,7 @@ class Fahndung {
   setze(p) { this.puls = klemm(p, RUHE, HOCH); this.gmin = min(this.gmin, this.puls); this.gmax = max(this.gmax, this.puls); this._stufe(); }
   /** alles bleibt stehen; wer gerade abbiegt, verschwindet noch */
   halt() { this.art = 'aus'; this.ziel = null; for (const w of [...this.W.values()]) if (w.art !== 'fort' && w.art !== 'rueck') this.stoppe(w); this.laeufer = null; this._sicht(false); }
-  stoppe(w) { if (w.art === 'parkt' || w.art === 'sperrt') return; if (w.art === 'neu' || w.art === 'kommt') return this.wegWagen(w); w.art = 'steht'; w.vorfahrt = null; }
+  stoppe(w) { if (w.art === 'parkt' || w.art === 'sperrt') return; if (w.art === 'neu' || w.art === 'kommt' || w.art === 'lauert') return this.wegWagen(w); w.schuss = null; w.art = 'steht'; w.vorfahrt = null; }
 
   // ================================================================ Wagen
   /** Wagen anlegen, wenn es ihn noch nicht gibt */
@@ -91,7 +95,7 @@ class Fahndung {
     v.kinematic = true; v.driver = 'npc'; v.enterable = false; v.takeable = false; v.canSleep = false; w = new Wagen(this, wer, v); w.art = 'neu'; this.W.set(wer, w); return w;
   }
   wegWagen(w) { this.W.delete(w.wer); this._ton(w, 0); const f = this.s.figuren?.get(w.wer); if (f?.sitz?.v === w.v) { f.mitfahren(null); f.setVisible(false); } w.v.person = null; this.ctx.vehicles.remove?.(w.v); }
-  wagen(wer) { const w = this.W.get(wer); if (!w || w.art === 'neu' || w.art === 'kommt') return null; return { v: w.v, x: w.x, z: w.z, h: w.h }; }
+  wagen(wer) { const w = this.W.get(wer); if (!w || w.art === 'neu' || w.art === 'kommt' || w.art === 'lauert') return null; return { v: w.v, x: w.x, z: w.z, h: w.h }; }
   stelle(wer, { x, z, h = 0, licht = false }) { const w = this.hol(wer); if (!w) return; w.leeren(); w.setze(x, z, h); w.art = 'parkt'; w.licht = licht; w.stoss = 0; w.v.kinematic = true; this.zeige(w, 0); }
   /** reiht sich hinter dem Spieler ein. s = Ort des Einsetzens (rückt weiter nach hinten, falls er im Bild wäre). Steht der Wagen schon dort, fährt er einfach los */
   folge(wer, { s: ort, abstand } = {}) {
@@ -104,7 +108,7 @@ class Fahndung {
     const { K } = this, p = this.pos; if (this.neu || this.kx == null || hypot(p.x - this.kx, p.z - this.kz) > 16) this.spurNeu(); const letzt = K.n - 1, erst = max(this.spurA ?? 0, K.n - N + 8); let k = letzt - round(hinten); if (ort != null) { k = letzt; while (k > erst && K.s[k % N] > ort) k--; } for (const o of this.W.values()) if (o !== w && o.art === 'folgt' && w.wer !== 'bolle' && o.kn > 0) k = min(k, round(o.kn - o.len + o.l) - 13); k = klemm(k, erst, max(erst, letzt - 16)); let best = -1;
     for (let i = k, v = 0; i >= erst && v < 18; i -= 6, v++) { const j = i % N; if (!K.ok[j] || this._zone(i)) continue; const d = hypot(K.x[j] - p.x, K.z[j] - p.z); if (d < 15 || this._besetzt(w, K.x[j], K.z[j])) continue; if (!this.sichtbar(K.x[j], K.y[j] + 1, K.z[j])) { best = i; break; } const seit = this.ctx.time.now - (w.warteSeit ?? 1e9); if (seit > 3 && d > 125 || seit > 10 && d > 70) best = i; }
     if (best < 0) { w.warteSeit ??= this.ctx.time.now; w.art = w.art === 'neu' || w.art === 'kommt' ? 'kommt' : 'wartet'; w.wt = 0; w.plan = [ort, hinten]; return false; } // noch kein Platz außer Sicht: gleich noch einmal
-    const a = best % N, b = min(best + 3, letzt) % N, h = atan2(-(K.x[b] - K.x[a]), -(K.z[b] - K.z[a])); w.leeren(); w.setze(K.x[a] + sin(h) * w.zf, K.z[a] + cos(h) * w.zf, h); w.dazu(w.fx, w.fz); w.kn = best + 1; w.art = 'folgt'; w.u = min(this.vp, 13, w.A.vmax); w.neuT = 0; w.warteSeit = null; this.zeige(w, 0); return true;
+    const a = best % N, b = min(best + 3, letzt) % N, h = atan2(-(K.x[b] - K.x[a]), -(K.z[b] - K.z[a])); w.leeren(); w.setze(K.x[a] + sin(h) * w.zf, K.z[a] + cos(h) * w.zf, h); w.dazu(w.fx, w.fz); w.kn = best + 1; w.art = 'folgt'; w.u = min(this.vp, w.wer === 'bolle' ? 22 : 15); w.neuT = 0; w.warteSeit = null; this.zeige(w, 0); return true;
   }
   _besetzt(w, x, z) { for (const v of this.ctx.vehicles.list) if (v !== w.v && v.pos && hypot(v.pos.x - x, v.pos.z - z) < 6.5) return true; return false; }
   /** biegt an der nächsten Straße ab und verschwindet, sobald ihn niemand mehr sieht */
@@ -119,6 +123,32 @@ class Fahndung {
     if (!best) return null; const p = []; for (let m = 2; m < best.m - 7; m += 2) { const q = ort(m); p.push(q.x, q.z); } let l = best.l, weit = 0; for (let n = 0; l && weit < 150 && n < 9; n++) { const e = l.e.p, m = e.length; for (let i = 0; i < m; i += 2) { const j = l.dir > 0 ? i : m - 2 - i; if (!n && i === 0) continue; p.push(e[j], e[j + 1]); } weit += l.e.len; const h = atan2(-(p[p.length - 2] - p[p.length - 4]), -(p[p.length - 1] - p[p.length - 3])); let b = null; for (const o of R.adj[l.to]) { if (o.e === l.e || o.e.c > 6) continue; const g = this._kante(o, 8), k = R.node(l.to), a = abs(wk(atan2(-(g[0] - k.x), -(g[1] - k.z)) - h)); if (a < 1 && (!b || a < b.a)) b = { a, o }; } l = b?.o; }
     w.blinkt = best.a < 0 ? 1 : -1; return this.rund(p);
   }
+  /** erste Seitenstraße zwischen von und bis auf der Linie, aus der ein Wagen ungesehen kommen kann -> { s, p: [x, z, …] von innen bis auf die Linie, weg: Meter bis zur Mündung } */
+  _gasse(w, von, bis, tief = 28) {
+    const R = this.ctx.world.roads, L = this.linie, war = new Set(); for (let m = von; m < bis; m += 4) { const q = L.an(m), e = R.nearest(q.x, q.z, 9, (e) => e.c <= 6)?.edge; if (!e) continue;
+      for (const n of [e.a, e.b]) { if (war.has(n)) continue; const k = R.node(n), S = L.suche(k.x, k.z, m, 24); if (S.d > 9 || S.s < von || S.s > bis) continue; war.add(n); const h0 = L.an(S.s + 12).h; /* Richtung hinter der Kreuzung */
+        for (const l of R.adj[n]) {
+          if (l.e.c > 6 || l.e.len < 7) continue; const g = this._kante(l, 9), a = wk(atan2(-(g[0] - k.x), -(g[1] - k.z)) - h0); if (abs(a) < .75 || abs(a) > 2.5) continue; { const x = this._kante(l, 12); if (L.suche(x[0], x[1], S.s, 30).d < 6) continue; } const K = [l]; let weit = l.e.len; // schräg oder quer zur Linie; kurze Stücke geradeaus verlängern
+          while (weit < tief + 2 && K.length < 5) { const o = K.at(-1), z = this._kante(o, max(1, o.e.len - 6)), y = R.node(o.to), h = atan2(-(y.x - z[0]), -(y.z - z[1])); let b = null; for (const t of R.adj[o.to]) { if (t.e === o.e || t.e.c > 6) continue; const f = this._kante(t, 6), d = abs(wk(atan2(-(f[0] - y.x), -(f[1] - y.z)) - h)); if (d < .9 && (!b || d < b.d)) b = { d, t }; } if (!b) break; K.push(b.t); weit += b.t.e.len; }
+          const t = min(tief, weit - 1); if (t < 14) continue; const p = [], seite = a < 0 ? 1 : -1; for (let j = t; j > 5; j -= 2) { let r = j, i = 0; while (i < K.length - 1 && r > K[i].e.len) r -= K[i++].e.len; const x = this._kante(K[i], r); p.push(x[0], x[1]); } for (const [d, q] of [[5, 3], [9, 2.6], [13, 2.4], [18, 2.4]]) { const x = L.an(S.s + d, seite * q); p.push(x.x, x.z); }
+          const P = this.rund(p), y = this.hoehe(P[0], P[1]); if (!this._frei([P[0], P[1], ...P]) || this._besetzt(w, P[0], P[1]) || hypot(P[0] - this.pos.x, P[1] - this.pos.z) < 95 && this.sichtbar(P[0], y + 1.2, P[1])) continue; return { s: S.s, p: P, weg: t, seite };
+        } } }
+    return null;
+  }
+  schiesst(wer, { von = this.fahrt.s + max(35, this.vp * 3), bis = von + 125, hinten = 40 } = {}) {
+    const w = this.hol(wer), hin = () => { if (!w || this.tot || this.W.get(wer) !== w) return; if (['neu', 'kommt', 'lauert'].includes(w.art)) this.einsetzen(w, null, hinten); }; if (!w || w.art !== 'neu' && w.art !== 'kommt' && this.sichtbar2(w)) return Promise.resolve(false); const g = this._gasse(w, von, bis); if (!g) { if (w.art !== 'folgt') this.folge(wer, { s: this.fahrt.s - hinten }); return Promise.resolve(false); }
+    w.leeren(); w.setze(g.p[0], g.p[1], atan2(-(g.p[2] - g.p[0]), -(g.p[3] - g.p[1]))); w.dazu(w.fx, w.fz); { let i = 0; while (i < g.p.length - 4 && hypot(g.p[i] - g.p[0], g.p[i + 1] - g.p[1]) < w.zf + .5) i += 2; for (; i < g.p.length; i += 2) w.dazu(g.p[i], g.p[i + 1]); } w.art = 'lauert'; w.licht = true; w.stoss = 0; w.vorfahrt = null; w.abst = w.A.abst; w.schuss = { s: g.s, weg: g.weg - w.zf, t: 0, ton: false }; w.v.kinematic = true; if (this.art === 'aus') this.art = 'kolonne'; this.zeige(w, 0);
+    return this.s.pending((ok) => { w.schuss.ok = ok; const t = this.s.tick(() => { if (w.art !== 'lauert' && w.art !== 'schiesst' || this.W.get(wer) !== w) ok(false); }); return () => { t(); hin(); }; }, (ok) => ok(false));
+  }
+  /** wartet hinter der Hausecke, bis der Spieler so nah ist, dass sie sich fast treffen, und kommt dann heraus */
+  _lauert(w) { const S = w.schuss, p = this.spieler(), d = S.s - p.s; if (p.d > 40 || d < 8) { w.schuss = null; w.art = 'kommt'; S.ok?.(false); if (w.art === 'kommt') this.einsetzen(w, null, 26); return; } if (d < max(20, this.vp * (S.weg / 11 + 1.35))) { w.art = 'schiesst'; w.u = 9; } }
+  _schiesst(w, dt) {
+    const S = w.schuss, p = this.spieler(); if (!S) { w.art = 'wartet'; w.wt = 0; return; } S.t += dt; if (!S.ton && w.l > S.weg - 7) { S.ton = true; this.ctx.audio.play('skid', { pos: w.v.pos, vol: .9 }); } if (S.ton && w.l < S.weg + 12) this.ctx.vehicles?.fx?.dust?.(w.rx, w.yr + .1, w.rz, -sin(w.h) * 2, -cos(w.h) * 2, .7);
+    if (S.ok && w.l > S.weg - 3 && (this.sichtbar(w.x, w.v.pos.y + 1, w.z) || w.l > S.weg + 9)) { const f = S.ok; S.ok = null; f(true); }
+    this.gib(w, this.hindernis(w, this.schutz(w, this.kurve(w, 15, 11), true), dt), dt, 2); this.rolle(w, dt); if (p.s > S.s + 12) { S.ok?.(true); w.schuss = null; w.art = 'wartet'; w.wt = 0; } else if (w.len - w.l < 1.2) { w.schuss = null; S.ok?.(true); this._linie(w); w.art = 'hinter'; }
+  }
+  /** Rettungswagen und Kranz außer Sicht dicht hinter Bolle holen, 15 und 28 m */
+  schlange() { const L = []; for (const [wer, d] of [['rettung', 15], ['kranz', 28]]) { const w = this.hol(wer); if (!w || w.art === 'sperrt') continue; w.licht = true; w.vorfahrt = null; w.stoss = 0; w.abst = 13 + d; if (!L.length && w.art === 'folgt' && this.gap(w) < 18 + d || w.art !== 'neu' && w.art !== 'kommt' && this.sichtbar2(w)) continue; if (w.art !== 'neu') w.art = 'kommt'; L.push([w, d]); } for (const [w, d] of L) this.einsetzen(w, null, 10 + d); }
   /** Punkt m Meter hinter dem Anfang einer Kante des Knotens */
   _kante({ e, dir }, m) { const p = e.p, n = p.length; let x = p[dir > 0 ? 0 : n - 2], z = p[dir > 0 ? 1 : n - 1]; for (let i = 2; i < n; i += 2) { const j = dir > 0 ? i : n - 2 - i, d = hypot(p[j] - x, p[j + 1] - z); if (d >= m) return [x + (p[j] - x) * m / d, z + (p[j + 1] - z) * m / d]; m -= d; x = p[j]; z = p[j + 1]; } return [x, z]; }
   /** Ecken abrunden */
@@ -170,15 +200,15 @@ class Fahndung {
   /** Meter auf der Bahn bis zum Spieler, von der Stoßstange an */
   gap(w) { const n = w.X.length, p = this.pos; if (w.art !== 'folgt' || !n) return hypot(p.x - w.fx, p.z - w.fz) - w.nase; const { K } = this; return w.len - w.l + max(0, w.kn >= 0 && !w.zu ? K.n - 1 - w.kn : 0) + (w.kn < 0 ? 0 : w.zu ? hypot(p.x - w.X[n - 1], p.z - w.Z[n - 1]) : 1.2) - w.nase; }
   /** höchstes Tempo, mit dem er dem Spieler nicht zu nahe kommt, und Tempo in der nächsten Kurve */
-  schutz(w, soll) {
-    const p = this.pos, dx = p.x - w.fx, dz = p.z - w.fz, r = hypot(dx, dz) || 1, vor = (-sin(w.h) * dx - cos(w.h) * dz) / r, weg = (this.vx * dx + this.vz * dz) / r, d = r - w.nase; if (vor > .3) soll = min(soll, sqrt(max(0, weg) ** 2 + 2 * BREMS * max(0, d - NAH - .4 + min(0, weg) * 1.4))); if (d < 5.5 && vor > -.1) soll = min(soll, max(0, weg - 1)); if (d < 3.4 && vor > -.5) soll = 0;
+  schutz(w, soll, frech = false) {
+    const p = this.pos, dx = p.x - w.fx, dz = p.z - w.fz, r = hypot(dx, dz) || 1, vor = (-sin(w.h) * dx - cos(w.h) * dz) / r, weg = (this.vx * dx + this.vz * dz) / r, d = r - w.nase; if (vor > .3 && !frech) soll = min(soll, sqrt(max(0, weg) ** 2 + 2 * BREMS * max(0, d - NAH - .4 + min(0, weg) * 1.4))); if (d < 5.5 && vor > -.1) soll = min(soll, max(0, weg - 1)); if (d < 3.4 && vor > -.5) soll = 0;
     w.not = false; if (r < 24 && w.u > .3) for (const t of [.2, .45, .75, 1.1, 1.5]) { let x, z; if (w.X.length > 1 && w.kn !== -1) { const q = w.punkt(min(w.len, w.l + w.u * t), this.P2); x = q.x; z = q.z; } else { x = w.fx - sin(w.h) * w.u * t; z = w.fz - cos(w.h) * w.u * t; } if (hypot(p.x + this.vx * t - x, p.z + this.vz * t - z) < w.nase + 2.3) { w.not = true; return 0; } } // käme es gleich zur Berührung: Vollbremsung
     return soll;
   }
   kurve(w, soll, a) { let q = w.punkt(w.l, this.P1), x = q.x, z = q.z, h = null, l0 = 0; for (const m of [2.5, 5, 8, 12, 17, 23, 30, 38]) { if (w.l + m > w.len) break; q = w.punkt(w.l + m, this.P2); const n = atan2(-(q.x - x), -(q.z - z)); if (h != null) { const k = abs(wk(n - h)) / max(1.5, (m - l0) * .8); if (k > .008) soll = min(soll, max(2.4, sqrt(min(900, a / k) + 2 * 4.2 * max(0, l0 - 2)))); } h = n; x = q.x; z = q.z; l0 = m; } return soll; }
   /** Hindernis auf der Bahn: andere Fahrzeuge. Setzt w.qz (seitlich ausweichen), gibt erlaubtes Tempo zurück */
   hindernis(w, soll, dt) {
-    if ((w.ht = (w.ht ?? 0) - dt) > 0) return min(soll, w.hv ?? 99); w.ht = .1; w.hv = 99; let qz = 0; const pv = this.ctx.player.vehicle, sicht = 12 + w.u * 1.5, bahn = w.art === 'folgt' || w.art === 'fort'; w.dicht = false; if (w.geist > 0) return soll;
+    if ((w.ht = (w.ht ?? 0) - dt) > 0) return min(soll, w.hv ?? 99); w.ht = .1; w.hv = 99; let qz = 0; const pv = this.ctx.player.vehicle, sicht = 12 + w.u * 1.5, bahn = w.art === 'folgt' || w.art === 'fort' || w.art === 'schiesst'; w.dicht = false; if (w.geist > 0) return soll;
     for (const v of this.ctx.vehicles.list) {
       if (v === w.v || v === pv || !v.pos || !v.dims || v.kind === 'boat' || abs(v.pos.y - w.v.pos.y) > 3) continue; const ex = v.pos.x - w.fx, ez = v.pos.z - w.fz, E = hypot(ex, ez); if (E > sicht + 6 || -sin(w.h) * ex - cos(w.h) * ez < -.5) continue; let dm = 1e9, lm = 0, hm = w.h, sm = 0;
       for (let m = 0; m <= sicht; m += 2) { let x, z, h; if (bahn) { if (w.l + m > w.len + 2) break; const q = w.punkt(w.l + m, this.P2); x = q.x; z = q.z; h = q.h; } else { x = w.fx - sin(w.h) * m; z = w.fz - cos(w.h) * m; h = w.h; } const ux = v.pos.x - x, uz = v.pos.z - z, d = hypot(ux, uz); if (d < dm) { dm = d; lm = m; hm = h; sm = ux * cos(h) - uz * sin(h); } }
@@ -194,14 +224,15 @@ class Fahndung {
   gib(w, soll, dt, kraft = 1) { const a = klemm((soll - w.u) * (w.not ? 12 : 3.2), w.not ? -15 : -9.5, w.A.acc * kraft); w.not = false; w.a = a; w.u = max(0, w.u + a * dt); if (soll < .05 && w.u < .25) w.u = 0; }
   /** auf der Bahn der Spur nach */
   folgen(w, dt) {
-    this.ziehen(w, dt); if (w.art !== 'folgt') return; const g = this.gap(w), B = w.wer === 'bolle', jagd = this.art === 'abhaengen'; let want = w.abst; if (jagd && B) want = (LEINE[this.stufe] ?? 40) + klemm((9 - this.vm) * 2.5, 0, 14); /* wer langsam fährt, bekommt mehr Luft */ if (this.sturz > 0 || this.sturzNach > 0) want = max(want, 14);
+    this.ziehen(w, dt); if (w.art !== 'folgt') return; const g = this.gap(w), B = w.wer === 'bolle', jagd = this.art === 'abhaengen', eng = jagd && B && this.fahrt.s < this.von && this.muede < 1 && !this.gibtAuf, A = eng ? HETZ : w.A; let want = w.abst; if (eng) want = 19 - this.stufe * 1.4 + klemm((9 - this.vm) * .8, 0, 4); else if (jagd && B) want = (LEINE[this.stufe] ?? 40) + klemm((9 - this.vm) * 2.5, 0, 14); /* wer langsam fährt, bekommt mehr Luft */ if (this.sturz > 0 || this.sturzNach > 0) want = max(want, 14);
     if (this.sieht || w.kSeh == null || !(w.kSeh >= (this.spurA ?? 0))) w.kSeh = this.K.n; // hier hat er dich zuletzt gesehen
-    const muede = jagd && B ? this.muede : 0; want += muede * 22;
-    let vmax = w.A.vmax * (1 - this.trage) * (1 - muede * .4); if (jagd) { if (this.blind > 9) vmax = min(vmax, 5); else if (this.blind > 3) vmax = min(vmax, 8.5); if (this.gibtAuf) vmax = 0; } if (w.umweg > w.l) vmax = min(vmax, 19);
-    let soll = this.vp + (g - want) * (g < want ? .9 : .55); if (this.vp < .9 && g < want + 1.5 || this.sturz > 0) soll = 0; soll = klemm(soll, 0, vmax); soll = min(soll, sqrt(max(0, this.vp - .5) ** 2 + 2 * BREMS * max(0, g - NAH - .3))); soll = this.schutz(w, this.kurve(w, soll, jagd ? w.A.kurve * (1 - muede * .3) : w.A.kurve * 1.4)); if (w.zu || w.kn >= 0) soll = min(soll, sqrt(2 * BREMS * max(0, w.len - w.l - (w.zu ? .6 : 0))) + (w.zu ? 0 : this.vp * .6)); if (jagd && this.blind > 1.5) soll = min(soll, sqrt(2 * BREMS * max(0, w.len - max(0, w.kn - w.kSeh - 22) - w.l))); soll = this.hindernis(w, soll, dt); this.gib(w, soll, dt, g > want + 25 ? 1.35 : 1); this.rolle(w, dt);
+    const muede = jagd && B && !eng ? this.muede : 0; want += muede * 22;
+    let vmax = A.vmax * (1 - this.trage) * (1 - muede * .4); if (jagd && !eng) { if (this.blind > 9) vmax = min(vmax, 5); else if (this.blind > 3) vmax = min(vmax, 8.5); if (this.gibtAuf) vmax = 0; } if (w.umweg > w.l) vmax = min(vmax, 19);
+    let soll = this.vp + (g - want) * (g < want ? .9 : .55); if (this.vp < .9 && g < want + 1.5 || this.sturz > 0) soll = 0; soll = klemm(soll, 0, vmax); soll = min(soll, sqrt(max(0, this.vp - .5) ** 2 + 2 * BREMS * max(0, g - NAH - .3))); soll = this.schutz(w, this.kurve(w, soll, jagd ? A.kurve * (1 - muede * .3) : A.kurve * 1.4)); if (w.zu || w.kn >= 0) soll = min(soll, sqrt(2 * BREMS * max(0, w.len - w.l - (w.zu ? .6 : 0))) + (w.zu ? 0 : this.vp * .6)); if (jagd && !eng && this.blind > 1.5) soll = min(soll, sqrt(2 * BREMS * max(0, w.len - max(0, w.kn - w.kSeh - 22) - w.l))); soll = this.hindernis(w, soll, dt); this.gib(w, soll, dt, (g > want + 25 ? 1.35 : 1) * A.acc / w.A.acc); this.rolle(w, dt);
     // Wer nicht mehr hinterherkommt: außer Sicht wieder heran, damit die Leine nie ganz reißt. Beim Abhängen nur, solange der Abschnitt eine hohe Untergrenze hat
-    const weit = g > (w.wer === 'kranz' ? 150 : 95), fest = soll > 1.5 && w.u < .4 || w.dicht && w.u < .4, blind = !this.sichtbar2(w); w.klemmt = fest ? w.klemmt + dt : max(0, w.klemmt - dt * 2); if (w.geist > 0) w.geist -= dt; w.neuT = (w.neuT ?? 0) + dt;
-    if (blind && w.neuT > 4 && !(jagd && this.gibtAuf)) { if (weit && (w.wer !== 'kranz' || !jagd) && (!jagd || this.min >= 80 && this.blind > 5) || w.klemmt > 4 || w.zu && !this._zone(w.kn) && g > 60 && (!jagd || this.min >= 80)) { if (!jagd || this.fahrt.s < this.von - 25 || this.fahrt.s > this.bis) this.einsetzen(w, null, jagd ? 60 : 45); else w.neuT = 0; } }
+    const weit = g > (w.wer === 'kranz' ? 150 : B && !jagd ? 48 : 95), fest = soll > 1.5 && w.u < .4 || w.dicht && w.u < .4, blind = !this.sichtbar2(w); w.klemmt = fest ? w.klemmt + dt : max(0, w.klemmt - dt * 2); if (w.geist > 0) w.geist -= dt; w.neuT = (w.neuT ?? 0) + dt;
+    if (eng && blind && w.neuT > 1.2 && g > 40 || B && !jagd && blind && w.neuT > 2.5 && weit) { w.neuT = 0; this.einsetzen(w, null, eng ? 23 : 28); }
+    else if (blind && w.neuT > 4 && !(jagd && this.gibtAuf)) { if (weit && (w.wer !== 'kranz' || !jagd) && (!jagd || this.min >= 80 && this.blind > 5) || w.klemmt > 4 || w.zu && !this._zone(w.kn) && g > 60 && (!jagd || this.min >= 80)) { if (!jagd || this.fahrt.s < this.von - 25 || this.fahrt.s > this.bis) this.einsetzen(w, null, jagd ? 60 : 45); else w.neuT = 0; } }
     else if (w.klemmt > 5 && w.dicht) { const c = this.ctx.traffic?.carOf?.(w.dicht); if (c && !this.sichtbar(w.dicht.pos.x, w.dicht.pos.y + 1, w.dicht.pos.z)) this.ctx.traffic.remove?.(c); else if (w.klemmt > 9) { w.geist = 2.4; w.klemmt = 0; } }
   }
   /** ein Bild auf der Bahn weiter */
@@ -252,10 +283,10 @@ class Fahndung {
     } catch (e) { if (!this._err2) console.error('[fahndung] tick', e); this._err2 = true; }
   }
   /** Spieler wurde versetzt: wer folgte, setzt außer Sicht neu ein */
-  _gesprungen() { this.sm = null; for (const w of this.W.values()) if (['folgt', 'neben', 'hinter', 'vor', 'wartet'].includes(w.art) && !(w.art === 'wartet' && this.fahrt.s < 60)) { if (this.art === 'abhaengen' && this.fahrt.s > this.von) { if (w.wer === 'bolle') w.art = 'steht'; } else this.einsetzen(w); } }
+  _gesprungen() { this.sm = null; for (const w of this.W.values()) { if (w.art === 'lauert' || w.art === 'schiesst') { const f = w.schuss?.ok; w.schuss = null; w.art = 'wartet'; w.wt = 0; f?.(false); } if (['folgt', 'neben', 'hinter', 'vor', 'wartet'].includes(w.art) && !(w.art === 'wartet' && this.fahrt.s < 60)) { if (this.art === 'abhaengen' && this.fahrt.s > this.von) { if (w.wer === 'bolle') w.art = 'steht'; } else this.einsetzen(w); } } }
   fahre(w, dt) {
     const p = this.pos; if (w.stoss > 0) { // angefahren: kurz den Kräften überlassen, dann wieder führen
-      w.stoss -= dt; Object.assign(w.v.controls, { throttle: 0, brake: 1, handbrake: 1, steer: 0 }); if (w.stoss > 0 && !w.v.kinematic) return; const { x, z } = w.v.pos, h = w.v.heading; w.v.kinematic = true; w.v.controls.handbrake = 0; const alt = w.art; w.leeren(); w.setze(x, z, h); if (['folgt', 'neben', 'hinter', 'vor'].includes(alt)) { w.art = 'wartet'; w.wt = 0; } }
+      w.stoss -= dt; Object.assign(w.v.controls, { throttle: 0, brake: 1, handbrake: 1, steer: 0 }); if (w.stoss > 0 && !w.v.kinematic) return; const { x, z } = w.v.pos, h = w.v.heading; w.v.kinematic = true; w.v.controls.handbrake = 0; const alt = w.art; w.leeren(); w.setze(x, z, h); if (['folgt', 'neben', 'hinter', 'vor', 'schiesst'].includes(alt)) { const f = w.schuss?.ok; w.schuss = null; w.art = 'wartet'; w.wt = 0; f?.(true); } }
     if (!w.v.kinematic) w.v.kinematic = true;
     switch (w.art) {
       case 'folgt': this.folgen(w, dt); break;
@@ -263,6 +294,7 @@ class Fahndung {
       case 'wartet': { this.gib(w, 0, dt); w.wt = (w.wt ?? 0) + dt; const d = hypot(p.x - w.fx, p.z - w.fz); if (w.X.length > 1) this.rolle(w, dt); if (this.laeufer || !this._faehrtLos(w)) break; if (d > 9 && this._anschluss(w)) break; if (w.wt > 4 && d > 40 && !this.sichtbar2(w)) this.einsetzen(w); break; }
       case 'kommt': if ((w.wt = (w.wt ?? 0) + dt) > .3) this.einsetzen(w, ...(w.plan ?? [])); if (w.art === 'kommt') return; break;
       case 'fort': { w.fortT += dt; if (!this.sichtbar2(w) && w.fortT > .4 || w.fortT > 14 && hypot(p.x - w.x, p.z - w.z) > 60) return this.wegWagen(w); let soll = this.kurve(w, min(w.A.vmax, 12), w.A.kurve); if (w.X.length < 3) soll = 0; soll = min(soll, sqrt(2 * 4 * max(0, w.len - w.l))); if (this.art === 'aus' && w.fortT > 6) return this.wegWagen(w); this.gib(w, this.hindernis(w, this.schutz(w, soll), dt), dt); if (w.X.length > 1) this.rolle(w, dt); break; }
+      case 'lauert': this._lauert(w); if (w.art === 'kommt') return; break; case 'schiesst': this._schiesst(w, dt); break;
       case 'rollt': this._heran(w, dt); break;
       case 'rueck': this._rueckwaerts(w, dt); break;
       default: if (w.u > 0) { this.gib(w, 0, dt); if (w.X.length > 1) { w.qz = w.q; this.rolle(w, dt); } else if (w.ls != null && w.art === 'steht') this.quer(w, 0, w.lq, dt); else w.u = 0; } if (w.art === 'sperrt') this._sperrwache(w); if (w.kontrolle) this._nachKontrolle(w);
@@ -278,10 +310,10 @@ class Fahndung {
     const v = w.v, k = dt ? min(1, dt * 14) : 1, yf = this.boden(w.fx, w.fz, w.yf), yr = this.boden(w.rx, w.rz, w.yr); w.yf += (yf - w.yf) * k; w.yr += (yr - w.yr) * k; w.nick += (klemm(-w.a * .0045, -.03, .02) * -1 - w.nick) * min(1, dt * 6); if (w.u < .2) w.a = 0;
     v.pos.set(w.x, w.yr + (w.yf - w.yr) * w.zr / w.wb, w.z); v.heading = w.h; v.pitch = atan2(w.yf - w.yr, w.wb) + w.nick; v.roll = klemm((w.lenk ?? 0) * w.u * .004, -.03, .03); v.object3d.position.copy(v.pos); v.object3d.quaternion.setFromEuler(this.E.set(v.pitch, v.heading, v.roll)); const c = v.controls; c.steer = klemm((w.lenk ?? 0) / ((v.P?.steer ?? .58) * .7), -1.5, 1.5); c.brake = 0; c.handbrake = 0; c.throttle = w.art === 'rueck' ? -1 : w.a > .3 ? .5 : 0; v.braking = w.a < -1.2 || w.u < .2 && w.art !== 'parkt'; if (!dt) v.kin?.(0);
     { const p = this.pos, dx = p.x - w.x, dz = p.z - w.z, a = abs(dx * cos(w.h) - dz * sin(w.h)) - w.halb, b = abs(dx * sin(w.h) + dz * cos(w.h)) - w.lang / 2, zu = w.u * (-sin(w.h) * dx - cos(w.h) * dz) / (hypot(dx, dz) || 1); v.solid = !(w.u > .4 && zu > .4 && hypot(max(0, a), max(0, b)) < 1.3); } // rollt er beim Bremsen doch noch auf dich zu, gibt es keinen Stoß: Verfolger rammen nie
-    const faehrt = ['folgt', 'neben', 'hinter', 'vor', 'rollt', 'rueck', 'fort', 'wartet'].includes(w.art), B = w.wer === 'bolle'; if (this.art === 'abhaengen' && B && (faehrt || w.art === 'steht')) v.blueOn = this.stufe >= 3 && !this.gibtAuf || w.art === 'rollt'; else v.blueOn = w.licht && w.art !== 'fort' || w.art === 'sperrt';
+    const faehrt = ['folgt', 'neben', 'hinter', 'vor', 'rollt', 'rueck', 'fort', 'wartet', 'schiesst', 'lauert'].includes(w.art), B = w.wer === 'bolle'; if (this.art === 'abhaengen' && B && (faehrt || w.art === 'steht')) v.blueOn = this.stufe >= 3 && !this.gibtAuf || w.art === 'rollt' || w.art === 'schiesst' || w.art === 'lauert'; else v.blueOn = w.licht && w.art !== 'fort' || w.art === 'sperrt';
     v.blink = w.wer === 'kranz' && w.art !== 'parkt' ? w.art === 'sperrt' || w.art === 'rueck' ? 2 : w.blinkt ?? ((w.lenk ?? 0) < -.05 ? -1 : 1) : w.art === 'fort' ? w.blinkt ?? 0 : 0;
     const f = this.s.figuren?.get(w.wer), drin = f?.sitz?.v === v; if (f && faehrt && !drin && !this.laeufer && w.art !== 'wartet') { f.mitfahren(v, { x: v.seat?.x ?? -.38, y: (v.seat?.y ?? .48) - .3, z: v.seat?.z ?? 0 }); f.person?.play?.('drive', { seat: .3 }); f.setVisible(true); v.person = f.person ?? true; } else if (!f || !drin || f.aus) v.person = null; v.showDriver = drin || faehrt && w.art !== 'wartet' && w.art !== 'kommt' && !(B && this.laeufer) || !f && w.art !== 'parkt';
-    const m = this.fahrt.s, stumm = !v.blueOn || !w.A.sirene || w.art === 'steht' && w.u < .3 || w.art === 'rollt' || w.art === 'rueck' || this.art === 'aus' || m > STILLE[0] && m < STILLE[1] || leise(w.x, w.z); this._ton(w, stumm ? 0 : w.A.sirene * (this.art === 'staffel' ? .55 : 1));
+    const m = this.fahrt.s, stumm = !v.blueOn || !w.A.sirene || (w.art === 'steht' || w.art === 'lauert') && w.u < .3 || w.art === 'rollt' || w.art === 'rueck' || this.art === 'aus' || m > STILLE[0] && m < STILLE[1] || leise(w.x, w.z); this._ton(w, stumm ? 0 : w.A.sirene * (this.art === 'staffel' ? .55 : 1));
   }
   _ton(w, laut) { let t = this.ton.get(w.wer); if (!laut) { if (t) { t.stop?.(); this.ton.delete(w.wer); } return; } if (!t) { t = this.ctx.audio.play('siren', { pos: w.v.pos, vol: laut, loop: true, rate: w.wer === 'rettung' ? .88 : 1 }) ?? {}; this.ton.set(w.wer, t); t._v = laut; } t.setPos?.(w.v.pos); if (abs((t._v ?? laut) - laut) > .02) { t._v = laut; t.setVolume?.(laut); } }
 
@@ -296,8 +328,8 @@ class Fahndung {
   }
   _sicht(an) { if (an === this.sieht) return; this.sieht = an; this.ctx.bus.emit('mission:sicht', { sieht: an }); }
   _sehen(dt) {
-    const p = this.pos; let d = 999; for (const w of this.W.values()) if (['folgt', 'neben', 'hinter', 'vor', 'rollt', 'wartet'].includes(w.art) || w.art === 'steht' && this.art !== 'aus') d = min(d, max(0, hypot(p.x - w.fx, p.z - w.fz) - w.nase)); if (this.laeufer) d = min(d, hypot(p.x - this.laeufer.x, p.z - this.laeufer.z)); this.abstand = d; if (this.art === 'aus') return;
-    if ((this.sichtT -= dt) <= 0) { this.sichtT = .25; let s = false; if (!this.such) { for (const w of this.W.values()) if (w.art !== 'parkt' && w.art !== 'fort' && w.art !== 'neu' && w.art !== 'kommt' && w.art !== 'rueck' && this.blick(w.x, w.v.pos.y + 1.4, w.z)) { s = true; break; } if (!s && this.laeufer) s = this.blick(this.laeufer.x, this.laeufer.y + 1.6, this.laeufer.z); } this._sicht(s); }
+    const p = this.pos; let d = 999; for (const w of this.W.values()) if (['folgt', 'neben', 'hinter', 'vor', 'rollt', 'wartet', 'schiesst'].includes(w.art) || w.art === 'steht' && this.art !== 'aus') d = min(d, max(0, hypot(p.x - w.fx, p.z - w.fz) - w.nase)); if (this.laeufer) d = min(d, hypot(p.x - this.laeufer.x, p.z - this.laeufer.z)); this.abstand = d; if (this.art === 'aus') return;
+    if ((this.sichtT -= dt) <= 0) { this.sichtT = .25; let s = false; if (!this.such) { for (const w of this.W.values()) if (w.art !== 'parkt' && w.art !== 'lauert' && w.art !== 'fort' && w.art !== 'neu' && w.art !== 'kommt' && w.art !== 'rueck' && this.blick(w.x, w.v.pos.y + 1.4, w.z)) { s = true; break; } if (!s && this.laeufer) s = this.blick(this.laeufer.x, this.laeufer.y + 1.6, this.laeufer.z); } this._sicht(s); }
     this.blind = this.sieht ? 0 : this.blind + dt;
   }
 
@@ -344,13 +376,15 @@ class Fahndung {
   }
 
   // ================================================================ Versteck
-  versteckt({ x, z, r = 8, sek = 6 }) { if (this.art === 'aus') this.starte('abhaengen', { puls: this.puls, min: RUHE, max: 159 }); this.entdeckt = 0; return this.s.pending((ok) => { const S = this.such = { x, z, r, sek, t: 0, ruhe: 0, sperre: 0, mal: 0, p0: null, blick: 0, ok }; this._sicht(false); return () => { if (this.such === S) this.such = null; this.setze(71); this.gibtAuf = this.still = true; const w = this.W.get('bolle'); if (w && (w.art === 'rollt' || w.art === 'schaut')) this._zurueck(w); }; }, (ok) => ok({ entdeckt: 0 })); }
+  versteckt({ x, z, r = 8, sek = 6, gilt }) { if (this.art === 'aus') this.starte('abhaengen', { puls: this.puls, min: RUHE, max: 159 }); this.entdeckt = 0; return this.s.pending((ok) => { const S = this.such = { x, z, r, sek, gilt, t: 0, ruhe: 0, sperre: 0, mal: 0, p0: null, blick: 0, knapp: 0, ok }; this._sicht(false); return () => { if (this.such === S) this.such = null; this.setze(71); this.gibtAuf = this.still = true; const w = this.W.get('bolle'); if (w && (w.art === 'rollt' || w.art === 'schaut')) this._zurueck(w); }; }, (ok) => ok(this.s.auto ? { entdeckt: 0 } : { entdeckt: 1, geblaettert: true })); }
   _suchen(dt) {
-    const S = this.such; if (!S) return; const p = this.pos, v = this.ctx.player.vehicle, d = hypot(p.x - S.x, p.z - S.z), c = v?.controls ?? {}, I = this.ctx.input, sp = v ? abs(v.speed ?? 0) : hypot(this.vx, this.vz), licht = !!I.pressed?.('lights'); S.sperre -= dt; let w = this.W.get('bolle');
+    const S = this.such; if (!S) return; const p = this.pos, v = this.ctx.player.vehicle, d = hypot(p.x - S.x, p.z - S.z), c = v?.controls ?? {}, I = this.ctx.input, sp = v ? abs(v.speed ?? 0) : hypot(this.vx, this.vz), da = !S.gilt || S.gilt(); S.sperre -= dt; let w = this.W.get('bolle');
     if (!S.da) { if (d < S.r + 14) S.nah = (S.nah ?? 0) + dt; if (S.nah > 0 && (!this.sichtbar(SUCHT[0], this.hoehe(...SUCHT) + 1, SUCHT[1]) || S.nah > 4)) { S.da = true; w = this._suchwagen(S); } } if (S.p0 == null) S.p0 = this.puls;
-    if (d > S.r) { S.ruhe = 0; if (d > S.r + 30) S.t = 0; } else if (sp < .6) S.ruhe += dt; const laut = licht || c.horn || (S.ruhe > .9 || S.t > .3) && (sp > 1.3 || v && (abs(c.throttle ?? 0) > .3 && c.brake !== 1));
+    if (da && I.pressed?.('lights') && d < S.r + 10) this.ctx.bus.emit('mission:licht', {}); /* Käthe hat „Licht aus“ gesagt: Der Schalter verrät niemanden */
+    if (da && d > S.r && d < S.r + 14 && sp < .6) { S.knapp += dt; if (S.knapp > 2.6 && !S.gesagt) { S.gesagt = true; this.ctx.bus.emit('mission:daneben', { d }); } if (S.knapp > 9) S.r = d + 1; } else if (sp > 2) { S.gesagt = false; S.knapp = 0; } // wer knapp danebensteht, erfährt es, und wer dort bleibt, darf bleiben
+    if (d > S.r || !da) { S.ruhe = 0; if (d > S.r + 30) S.t = 0; } else if (sp < .6) S.ruhe += dt; const laut = c.horn || (S.ruhe > .9 || S.t > .3) && (sp > 1.3 || v && (abs(c.throttle ?? 0) > .3 && c.brake !== 1));
     if (d <= S.r && laut && S.t > .3 && S.sperre <= 0 && S.mal < 2 && !this.ctx.player.locked) { S.mal++; this.entdeckt = S.mal; S.t = 0; S.ruhe = 0; S.blick = 0; S.sperre = 1.8; if (w && (w.art === 'rollt' || w.art === 'schaut')) { w.stopp = min(w.len - .5, (w.stopp ?? w.l) + 5); w.art = 'rollt'; } this.ctx.audio.play('gasp', { vol: .3 }); this.ctx.bus.emit('mission:verraten', { mal: S.mal }); }
-    if (d <= S.r + 2 && (S.ruhe > .25 || S.mal >= 2)) S.t += dt; this.puls = max(RUHE, misch(max(71, S.p0), 71, klemm(S.t / S.sek, 0, 1))); if (S.mal && S.t < 1) this.puls = min(110, this.puls + 12 * (1 - S.t)); if (w?.art === 'schaut') S.blick += dt; if (S.t >= S.sek && (S.blick > 1.6 || !w || S.t > S.sek + 4)) S.ok({ entdeckt: S.mal });
+    if (da && d <= S.r + 2 && (S.ruhe > .25 || S.mal >= 2)) S.t += dt; this.puls = max(RUHE, misch(max(71, S.p0), 71, klemm(S.t / S.sek, 0, 1))); if (S.mal && S.t < 1) this.puls = min(110, this.puls + 12 * (1 - S.t)); if (w?.art === 'schaut') S.blick += dt; if (S.t >= S.sek && (S.blick > 1.6 || !w || S.t > S.sek + 4)) S.ok({ entdeckt: S.mal });
   }
   /** Bolle rollt die Mauerstraße heran */
   _suchwagen() {
@@ -362,7 +396,7 @@ class Fahndung {
   _zurueck(w) { w.art = 'rueck'; w.u = 0; w.rw = null; w.danach = 'fort'; w.rl = 0; }
   /** rückwärts: entweder die gemerkte Spur zurück oder gerade nach hinten (Sperre) */
   _rueckwaerts(w, dt) {
-    if (w.rw) { const R = w.rw, p = this.pos, hx = w.rx + sin(w.h) * 1.4, hz = w.rz + cos(w.h) * 1.4, frei = hypot(p.x - hx, p.z - hz) > 2.4 || (R.t = (R.t ?? 0) + dt) > 3, soll = frei ? min(3.4, sqrt(2 * 3.6 * max(0, R.m - R.l))) : 0; w.a = soll > w.u ? 1 : -1; w.u = max(0, w.u + klemm(soll - w.u, -9 * dt, 4.5 * dt)); const d = min(R.m - R.l, w.u * dt), x = sin(w.h) * d, z = cos(w.h) * d; R.l += d; w.fx += x; w.fz += z; w.rx += x; w.rz += z; w.lenk = 0; if (R.m - R.l < .06 || soll > 0 && R.l > R.m - .3 && w.u < .2) { w.u = 0; w.art = w.danach === 'fort' ? 'steht' : 'parkt'; w.rw = null; w.licht = true; R.ok?.(); } return; }
+    if (w.rw) { const R = w.rw, p = this.pos, hx = w.rx + sin(w.h) * 1.4, hz = w.rz + cos(w.h) * 1.4, frei = hypot(p.x - hx, p.z - hz) > 2.4 || (R.t = (R.t ?? 0) + dt) > 3, soll = frei ? min(6, sqrt(2 * 8 * max(0, R.m - R.l))) : 0; w.a = soll > w.u ? 1 : -1; w.u = max(0, w.u + klemm(soll - w.u, -12 * dt, 10 * dt)); const d = min(R.m - R.l, w.u * dt), x = sin(w.h) * d, z = cos(w.h) * d; R.l += d; w.fx += x; w.fz += z; w.rx += x; w.rz += z; w.lenk = 0; if (R.m - R.l < .06 || soll > 0 && R.l > R.m - .3 && w.u < .2) { w.u = 0; w.art = w.danach === 'fort' ? 'steht' : 'parkt'; w.rw = null; w.licht = true; R.ok?.(); } return; }
     const S = w.spur; w.u = min(4.6, w.u + 2.5 * dt); w.a = 1; w.rl += w.u * dt; while (w.rl > .4 && S.length >= 4) { w.rl -= .4; w.rz2 = S.pop(); w.rx2 = S.pop(); w.fz2 = S.pop(); w.fx2 = S.pop(); } if (w.fx2 != null) { const k = min(1, dt * 12); w.fx += (w.fx2 - w.fx) * k; w.fz += (w.fz2 - w.fz) * k; w.rx += (w.rx2 - w.rx) * k; w.rz += (w.rz2 - w.rz) * k; w.h = atan2(w.rx - w.fx, w.rz - w.fz); } w.lenk = 0; w.fortT = (w.fortT ?? 0) + dt; if (!this.sichtbar2(w) && w.fortT > .5 || this.art === 'anlocken') return this.wegWagen(w); if (S.length < 4) { w.u = 0; w.art = 'fort'; w.fortT = 0; w.leeren(); }
   }
 
@@ -371,7 +405,7 @@ class Fahndung {
     const w = this.hol('kranz'); if (!w) return; w.leeren(); w.setze(x, z, h); w.art = 'sperrt'; w.licht = true; w.stoss = 0; this.tor = { x, z, h, auf: false }; this.zeige(w, 0); if (!bolle) return; const b = this.W.get('bolle'), q = this.linie.suche(x, z, this.fahrt.s + 150, 230), p = this.spieler(); if (!b || !['folgt', 'neben', 'hinter'].includes(b.art) || !q || q.d > 9 || q.s - p.s < 60) return; const hinten = sign(sin(h) * cos(this.linie.an(q.s).h) - cos(h) * sin(this.linie.an(q.s).h)) || 1; // auf der Seite halten, nach der Kranz zurücksetzt: vorn bleibt frei
     b.vorfahrt = { s: q.s - 7.6, seit: q.seit + hinten * 2.4 }; if (b.art === 'neben' || b.art === 'hinter') b.art = 'vor';
   }
-  _sperrwache(w) { const p = this.pos, T = this.tor; if (T && !T.auf && hypot(p.x - T.x, p.z - T.z) < max(24, this.vp * 2.7)) this._auf(w); }
+  _sperrwache(w) { const p = this.pos, T = this.tor; if (T && !T.auf && hypot(p.x - T.x, p.z - T.z) < klemm(this.vp * 1.75, 11, 25)) this._auf(w); }
   _auf(w, ok) { const T = this.tor; if (T) { if (T.auf) { if (w.rw && ok) w.rw.ok = ok; else ok?.(); return; } T.auf = true; } let m = 3; const W = this.ctx.world; for (; m < 4.6; m += .4) { const x = w.rx + sin(w.h) * (m + 1.9), z = w.rz + cos(w.h) * (m + 1.9); if (W.collideCircle(x, z, .9, w.yr + .1, 1.5, .45).hit) break; } w.art = 'rueck'; w.danach = 'parkt'; w.u = 0; w.rw = { l: 0, m: max(3, m - .4), ok }; }
   oeffne() { const w = this.W.get('kranz'); if (!w || !this.tor) return Promise.resolve(); return this.s.pending((ok) => { this._auf(w, ok); }, (ok) => ok()); }
   /** nach der Kontrolle fahren beide wieder hinterher */
@@ -379,7 +413,7 @@ class Fahndung {
 
   // ================================================================ Staffellauf: der Griff
   get griffStand() { if (!this.g) return null; const S = this.stand; return S; }
-  griff({ ding = null, zurueck = null, bis = 1e9 } = {}) { if (this.art !== 'staffel') this.starte('staffel', { seite: this.seite }); return this.s.pending((ok) => { const g = this.g = { ding, zurueck, bis, t: 0, da: 0, phase: 'reicht', ok }; Object.assign(this.stand, { anteil: 0, spalt: 9, gut: false, daneben: false }); this._arm(true, ding); return () => { if (this.g === g) this.g = null; for (const f of this.fluege) if (f.g === g) f.o.removeFromParent(); this.fluege = this.fluege.filter((f) => f.g !== g); ding?.removeFromParent(); zurueck?.removeFromParent(); this._arm(false); }; }, (ok) => ok('gepackt')); }
+  griff({ ding = null, zurueck = null, bis = 1e9 } = {}) { if (this.art !== 'staffel') this.starte('staffel', { seite: this.seite }); return this.s.pending((ok) => { const g = this.g = { ding, zurueck, bis, t: 0, da: 0, phase: 'reicht', ok }; Object.assign(this.stand, { anteil: 0, spalt: 9, gut: false, daneben: false }); this._arm(true, ding); return () => { if (this.g === g) this.g = null; for (const f of this.fluege) if (f.g === g) f.o.removeFromParent(); this.fluege = this.fluege.filter((f) => f.g !== g); ding?.removeFromParent(); zurueck?.removeFromParent(); this._arm(false); }; }, (ok) => ok(this.s.auto ? 'gepackt' : 'geblaettert')); }
   _greifen(dt) {
     const g = this.g, w = this.W.get('bolle'), S = this.stand; if (this.arm) { this.armK = klemm((this.armK ?? 0) + (this.armAn ? dt * 3 : -dt * 3), 0, 1); const t = this.ctx.time.now; this.arm.visible = this.armK > .02; this.arm.scale.set(1, 1, max(.02, glatt(this.armK))); this.arm.rotation.x = sin(t * 5) * .05 * this.armK; if (!this.arm.visible && !g) this.arm.removeFromParent(); }
     if (!g || g.phase !== 'reicht') return; g.t += dt; const km = this.vp * 3.6, neben = w?.art === 'neben' && S.daneben; S.gut = !!neben && S.spalt >= 1 && S.spalt <= 2.4 && km >= 28 && km <= 62; S.anteil = klemm(S.anteil + (S.gut ? dt / 2 : -dt * .22), 0, 1); if (!neben) S.spalt = 9; if (S.anteil >= 1) { g.phase = 'gibt'; S.gut = true; this._tausch(g, .32, .15, 'gepackt'); } else if (this.fahrt.s >= g.bis) this._wurf(g);

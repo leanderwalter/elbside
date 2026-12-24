@@ -5,7 +5,9 @@ const DUNKEL = '#10302e', PAPIER = '#f3ead6';
 
 export class Druck {
   /** neu(): wird gerufen, wenn eine Kachel fertig ist */
-  constructor({ k = 1, neu = () => {} } = {}) { this.neu = neu; this.lager = new Map(); this.liste = []; this.unterwegs = new Set(); this.gleichzeitig = 2; this.stand = 0; this.start(k); }
+  constructor({ k = 1, neu = () => {} } = {}) { this.neu = neu; this.lager = new Map(); this.liste = []; this.unterwegs = new Set(); this.gleichzeitig = 2; this.stand = 0; this.start(k); this.#abzug(); }
+  /** Grober Abzug der ganzen Karte (tools/karte-grob.mjs): sofort etwas zu sehen, auch wenn der Maler auf einem vollen Rechner lange braucht. Fehlt er, geht es ohne */
+  async #abzug() { try { const r = await fetch(new URL('data/karte-grob.webp', document.baseURI)); if (!r.ok || !/image/.test(r.headers.get('content-type') ?? '')) return; this.grob = await createImageBitmap(await r.blob()); this.neu('grob', true); } catch { /* ohne */ } }
   start(k) {
     this.k = k; this.lager.forEach((e) => e.b.close?.()); this.lager.clear(); this.unterwegs.clear(); this.liste = []; this.arbeiter?.terminate(); this.arbeiter = null; const n = ++this.stand;
     if (typeof Worker === 'function' && typeof OffscreenCanvas === 'function' && !Druck.ohneWorker) try {
@@ -36,10 +38,10 @@ export class Druck {
     for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) {
       const key = `${l}/${i}/${j}`, e = this.#nimm(key), X = Math.round(px(X0 + i * S)), Y = Math.round(pz(Z0 + j * S)), w = Math.round(px(X0 + (i + 1) * S)) - X, h = Math.round(pz(Z0 + (j + 1) * S)) - Y, alt = e ? jetzt - e.seit : 0;
       if (!e?.fertig) { offen++; will.push([l, i, j, Math.hypot(X + w / 2 - W / 2, Y + h / 2 - H / 2)]); }
-      if (!e || alt < blende) for (let q = 1; q <= l; q++) { const p = this.#nimm(`${l - q}/${i >> q}/${j >> q}`); if (!p) continue; const n = KACHEL >> q, m = (1 << q) - 1; g.drawImage(p.b, (i & m) * n, (j & m) * n, n, n, X, Y, w, h); break; }
+      if (!e || alt < blende) { let da = false; for (let q = 1; q <= (this.grob ? l - 2 : l) && !da; q++) { const p = this.#nimm(`${l - q}/${i >> q}/${j >> q}`); if (!p) continue; const n = KACHEL >> q, m = (1 << q) - 1; g.drawImage(p.b, (i & m) * n, (j & m) * n, n, n, X, Y, w, h); da = true; } if (!da && this.grob) { const n = S / (X1 - X0) * this.grob.width; g.drawImage(this.grob, i * n, j * n, n, n, X, Y, w, h); } }
       if (e) { if (alt < blende) { bl = true; g.globalAlpha = Math.max(.05, alt / blende); } g.drawImage(e.b, X, Y, w, h); g.globalAlpha = 1; }
     }
-    if (will.length) { will.sort((u, v) => u[3] - v[3]); if (eigen) this.liste = will; else { const da = new Set(this.liste.map((q) => q.slice(0, 3).join('/'))); for (const q of will) if (!da.has(q.slice(0, 3).join('/'))) this.liste.push(q); if (this.liste.length > 60) this.liste.splice(0, this.liste.length - 60); } if (!this.lager.has('1/1/1')) this.liste.unshift([1, 1, 0], [1, 1, 1], [1, 0, 0], [1, 0, 1], [1, 2, 0], [1, 2, 1]); this.#weiter(); }
+    if (will.length) { will.sort((u, v) => u[3] - v[3]); if (eigen) this.liste = will; else { const da = new Set(this.liste.map((q) => q.slice(0, 3).join('/'))); for (const q of will) if (!da.has(q.slice(0, 3).join('/'))) this.liste.push(q); if (this.liste.length > 60) this.liste.splice(0, this.liste.length - 60); } if (!this.grob && !this.lager.has('1/1/1')) this.liste.unshift([1, 1, 0], [1, 1, 1], [1, 0, 0], [1, 0, 1], [1, 2, 0], [1, 2, 1]); this.#weiter(); }
     return { offen, blende: bl };
   }
 }

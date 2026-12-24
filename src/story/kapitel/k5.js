@@ -84,9 +84,9 @@ export default {
       await s.talk('philine', ['Übrigens: Wenn Tetzlaff gewinnt, sagt Käthe nichts. Das ist das Schlimme. Sonst sagt sie immer was.', 'Ihr liegt an diesem Fest mehr, als sie zugibt. Frag mich nicht, warum. Ich bin nur Historikerin.']);
     });
 
-    await s.step('rennen', async () => {
+    await s.step('rennen', async (_, { versuch = 0 } = {}) => {
       if (!s.data.sieg) { // Gewonnen ist gewonnen: Wer in der Siegesfeier aufhört, muss nicht noch einmal fahren
-        w.musik('race'); await w.rede([['bolle', 'Achtung, Achtung. Der Verkehrsversuch hat sich herumgesprochen. Es sind jetzt sechs Teilnehmer.'], ['tetzlaff', 'Sechs? Ich hatte exklusiv gebucht.'], ['kaethe', 'Zählt nur, wer von euch zweien vorn ist. Zwei Runden. Und wenn du in der Kurve Angst kriegst: Gerda hat auch welche. Die geht trotzdem rum.']]);
+        const kurz = versuch > 0 || s.data.angesagt; s.data.angesagt = true; w.musik('race'); await w.rede(kurz ? [['kaethe', 'Alles wie vorhin. Zwei Runden, und zählen tut nur, wer von euch zweien vorn ist.']] : [['bolle', 'Achtung, Achtung. Der Verkehrsversuch hat sich herumgesprochen. Es sind jetzt sechs Teilnehmer.'], ['tetzlaff', 'Sechs? Ich hatte exklusiv gebucht.'], ['kaethe', 'Zählt nur, wer von euch zweien vorn ist. Zwei Runden. Und wenn du in der Kurve Angst kriegst: Gerda hat auch welche. Die geht trotzdem rum.']]);
         const r = await s.game('strassenrennen', { medal: 0, wer: 'kaethe', verloren: 'Er war vor dir da. Er hat schon ein Foto davon. Gerda sagt, sie kann noch.' }); w.musik(null); if (r.skipped || r.fehlt) return; s.data.sieg = true; s.sichern();
       }
       // Siegesfeier: Gerda steht mit ihrer Startnummer auf der Ziellinie, der Halbkreis davor bleibt für die Kamera frei

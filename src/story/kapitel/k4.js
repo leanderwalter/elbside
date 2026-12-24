@@ -39,11 +39,13 @@ export default {
       if (!s.data.nebel) { await w.hin(...E.l(-4, 3, 1.5)); await moped(s, { warten: true, text: 'Auf die Schwalbe (F).' }); w.funk('rike', 'Er pumpt gerade seinen Fender auf. Mit dem Mund. Du hast noch Zeit.'); s.objective('Fahr los, Richtung Kleinwittenberg.'); await s.until(() => s.player.vehicle === m && w.weit(start.x, start.z) > 48, { timeout: 75 }); s.data.nebel = true; s.sichern(); }
       // Die drei Kilometer Landstraße dazwischen erzählt ein Schnitt, die letzten elfhundert Meter gehören dir
       const q = vorZiel(s, start, KAI, 1100), b = w.wagen('motorboot', -2166, 401, -1.24, { color: '#b5392b' }), t = w.npc('tetzlaff', { x: -2168.4, z: 397.6, heading: -2.2, genau: true, y: s.y(-2168.4, 397.6), anim: 'kneel' }); w.stille(); await ctx.world.loadAround?.(KAI.x, KAI.z, 500);
+      // Gegen die Uhr: In der Pflasterstraße hinunter zur Elbe parkten Autos genau in der Fahrspur, und an der Engstelle stand der Gegenverkehr. Heute früh nicht
+      const V = ctx.traffic, dicht = V?.density, ruhe = [s.freieSpur(s.route(q, KAI, 'car'), true)]; if (V?.setDensity) { V.setDensity(.35); ruhe.push(s.merke(() => V.setDensity(dicht))); } if (V?.sperre) ruhe.push(s.merke(V.sperre({ x: -2390, z: 165, r: 80, sofort: true })));
       await weiter(s, m, q, { tempo: 12, schnitt: [{ pos: [-2181, 4.6, 380], look: [-2166, 1.6, 400], bis: { pos: [-2178.5, 3.6, 384], look: [-2166, 1.4, 400] }, ms: 4200, fov: 40, name: 'rike', text: versuch ? 'Er hat den Schlüssel wieder fallen lassen. Ins Wasser. Du hast noch mal Zeit.' : 'Fender ist drauf. Jetzt sucht er am Boot die Handbremse.' }] }); s.weg('tetzlaff'); void t;
       const ab = w.abschlepp(m, [['rike', 'Da treibt eine Schwalbe an mir vorbei. Ich hab sie dir wieder hingestellt.'], ['kaethe', 'Die Schwalbe kann nicht schwimmen. Ich hab’s auch mal probiert.']]), aus = w.rufe(KAI, [
         [620, 'rike', versuch ? 'Er angelt jetzt nach dem Schlüssel. Mit der Krawatte.' : 'Er fragt mich, ob das hier der Weg nach Hamburg ist. Ich hab gesagt: grundsätzlich ja.'],
         [250, 'rike', 'Er hat den Zündschlüssel gefunden. Jetzt hast du keine Zeit mehr.']]), uhr = s.frist(120 + 25 * versuch, 'Weg ist er. Er hat noch gewinkt. Rike sagt: mit beiden Händen.');
-      await s.goto({ x: KAI.x + 6, z: KAI.z - 5, r: 13, label: 'Schiffsanleger', text: 'Zum Schiffsanleger, bevor er den Motor findet. Shift: flach machen.' }); uhr(); aus(); ab(); b?.wegdamit?.();
+      await s.goto({ x: KAI.x + 6, z: KAI.z - 5, r: 13, label: 'Schiffsanleger', text: 'Zum Schiffsanleger, bevor er den Motor findet. Shift: flach machen.' }); uhr(); aus(); ab(); for (const f of ruhe) f(); b?.wegdamit?.();
     });
 
     await s.step('ablegen', async () => {
@@ -80,7 +82,7 @@ export default {
         kisteText: ['Akte „Widerspruch, dritte Mahnung“ gerammt.', 'Das war ein Aktenordner. Buchstabe K.', 'Vorsicht, Umlaufmappe.', 'Volltreffer in die Ablage.'],
         holzText: ['Baumstamm. Er war zuerst da.', 'Treibholz. Rike hat es im Funk gehört.', 'Das war Politik.'],
         zurueck: [['rike', 'Boot ist das Trockene. Wasser ist das andere.'], ['rike', 'Ich hab dich rausgefischt. Das kostet dich einen Abwasch.']],
-        abschleppen: ['rike', 'Ich hab dir eine Abkürzung gezeigt. Sprich nicht drüber, die steht in keiner Karte.'] });
+        abschleppen: [['rike', 'Ich hab dir eine Abkürzung gezeigt. Sprich nicht drüber, die steht in keiner Karte.'], ['rike', 'Schon wieder ein Stück geschenkt. Gas ist übrigens vorn. Da, wo du nicht drückst.'], ['rike', 'Ich zieh dich noch mal ran. Treiben ist auch eine Art zu reisen. Nur keine Verfolgung.'], ['rike', 'Er hat angehalten und nach dir gefragt. Mir war das unangenehm. Jetzt fahr.']] });
       w.musik(null); s.data.naehe = r.naehe; if (r.gegner) r.gegner.wegdamit?.(); s.weg('tetzlaff');
       await w.rede([['rike', 'Er versteckt sich im Starterfeld. In einer Regatta. Im Anzug.'], ['rike', 'Quer durch fährt da keiner, da fährt man mit. Regel ist Regel.'], ['rike', 'Der Letzte muss dem Ersten das Boot tragen. Mir reicht es, wenn du vor dem Anzug ankommst.']]);
       if (r.naehe > .75) s.reward({ money: 15, titel: 'Klette', text: 'Rike hat fürs Dranbleiben Trinkgeld gegeben' });

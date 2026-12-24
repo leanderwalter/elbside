@@ -9,8 +9,8 @@ const HUTTE = [.72, 3.5, -.9]; // Schornsteinkopf der Bretterhütte im Wandrahme
 
 /** Hauswand bei (x, z), von der Strecke aus gesehen: {x, z, nx, nz, b} */
 function wand(world, S, x, z) {
-  const q = S.suche(x, z), p = { ...S.an(q.s) }, dx = x - p.x, dz = z - p.z, l = hypot(dx, dz) || 1, d = { x: dx / l, y: 0, z: dz / l }, o = { x: p.x, y: p.y + 2.4, z: p.z }; let h = null; for (let k = 0, m = 0; k < 6 && m < l + 5; k++) { h = world.raycast(o, d, l + 5 - m, { noTerrain: true }); if (!h || h.kind === 'building') break; o.x = h.x + d.x * .35; o.z = h.z + d.z * .35; m += h.dist + .35; }
-  if (h?.kind !== 'building') return null; const c = world.collideCircle(h.x - d.x * .12, h.z - d.z * .12, .35, p.y + 1, 1.2), n = hypot(c.nx, c.nz) > .5 ? c : { nx: -d.x, nz: -d.z }; return { x: h.x, z: h.z, nx: n.nx, nz: n.nz, b: h.collider?.data };
+  const q = S.suche(x, z), p = { ...S.an(q.s) }, dx = x - p.x, dz = z - p.z, l = hypot(dx, dz) || 1, d = { x: dx / l, y: 0, z: dz / l }, o = { x: p.x, y: p.y + 2.4, z: p.z }; let h = null, bau = null; for (let k = 0, m = 0; k < 28 && m < l + 5; k++) { h = world.raycast(o, d, l + 5 - m, { noTerrain: true }); if (!h || h.kind === 'building') break; if (h.kind === 'solid' && h.collider?.type === 'poly' && Math.abs(m + h.dist - l) < 1) { bau = { ...h }; break; } /* Wahrzeichen: feste Mauer statt Haus */ o.x = h.x + d.x * .35; o.z = h.z + d.z * .35; m += h.dist + .35; }
+  h = bau ?? h; if (!bau && h?.kind !== 'building') return null; const c = world.collideCircle(h.x - d.x * .12, h.z - d.z * .12, .35, p.y + 1, 1.2), n = hypot(c.nx, c.nz) > .5 ? c : { nx: -d.x, nz: -d.z }; return { x: h.x, z: h.z, nx: n.nx, nz: n.nz, b: h.collider?.data };
 }
 export function stelle(world, S) {
   const ziele = []; let bolle = 0;

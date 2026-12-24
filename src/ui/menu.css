@@ -247,6 +247,7 @@
 .em-hk.kreuz:not(:empty){display:grid!important;grid-template-columns:repeat(3,auto);gap:3px;flex:none}.em-hk.kreuz kbd:first-child{grid-column:2}.em-hk.kreuz kbd:nth-child(2){grid-column:1}
 .em-auf .em-hin{visibility:hidden}.em-hin.weg .em-hz{opacity:0}
 .em-hin.finger .em-hz{left:14px;bottom:auto;top:178px;max-width:300px}
+.em-hin.finger .em-hz{top:calc(var(--et-oben,150px)/var(--em-z,1) + 8px)}@media (orientation:portrait){.em-hin.finger .em-hz{max-width:calc(100% - 28px)}} /* unter Karte, Straße und Aufgabe */
 
 /* Ladebild */
 #boot.em-boot{background:var(--em-gruen);color:var(--em-pap);display:grid;place-items:center;font-family:var(--em-f)}
@@ -290,6 +291,9 @@
 .em-hoch .em-imp{grid-template-columns:1fr;gap:0;padding:22px;align-content:start}
 @media (prefers-reduced-motion:reduce){#elb-menu *,.em-hin *,.em-boot *{animation:none!important;transition-duration:.01s!important}}
 
+/* Finger: was man im Menü tippt, ist auch verkleinert mindestens 44 Bildpunkte hoch */
+.em-finger #elb-menu :is(.em-karte .em-kn,.em-filt,.em-tag,.em-reiter button,.em-wahl button){min-height:calc(44px/var(--em-z,1))}.em-finger #elb-menu .em-filt{height:auto}@media (orientation:portrait){.em-finger #elb-menu .em-kn{min-height:calc(44px/var(--em-z,1))}}.em-finger #elb-menu .em-x,.em-finger #elb-menu .em-zur{min-width:calc(44px/var(--em-z,1));min-height:calc(44px/var(--em-z,1))}
+
 /* Finger: Stick und Knöpfe (touch.js). Liegt unter #ui, damit Fenster und Gespräche Vorrang haben. */
 #elb-touch{position:fixed;inset:0;z-index:9;zoom:var(--et-z,1);pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font:800 15px/1 var(--em-fc)}
 #elb-touch[hidden]{display:none}
@@ -303,6 +307,10 @@
 #elb-touch .et-kn button.an,#elb-touch .et-ruf button.an{background:var(--em-pap);color:var(--em-schw)}
 .et-ruf{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;align-items:center}
 .et-ruf.steuer{bottom:calc(var(--ui,16px)*9.8/var(--et-z,1))} /* im Fahrzeug steht unten in der Mitte der Tacho */
+@media (orientation:landscape){.et-ruf{left:calc(50% - 59px)}} /* genau zwischen Stick und Knöpfe */
+@media (orientation:portrait){ /* links über dem Stick, im Fahrzeug über dem Tacho; rechts stehen die Knöpfe in zwei Spalten */
+#elb-touch .et-ruf{left:14px;bottom:176px;transform:none;align-items:flex-start}#elb-touch .et-ruf.steuer{bottom:calc(178px + var(--ui,16px)*8.8/var(--et-z,1))}#elb-touch .et-ruf :is(button,b){max-width:184px;padding-inline:16px;line-height:1.1;text-align:left}
+}
 #elb-touch .et-ruf button{position:static;min-height:48px;padding:8px 22px;max-width:300px;font-size:18px;background:var(--em-mess);color:var(--em-schw);clip-path:polygon(0 3%,99% 0,100% 96%,1% 100%)}
 .et-oben{position:absolute;right:8px;top:8px;width:46px;display:grid;gap:6px}
 #elb-touch .et-oben button{position:static;width:46px;height:44px;display:grid;place-items:center;background:#0f2f2eb8}.et-oben svg{width:24px;fill:currentColor}
@@ -327,5 +335,5 @@
 /* Spiel mit dem Finger: Uhr und Geld weichen der Anzeigetafel, damit Aufgabe, Tafel und Pause nebeneinander passen */
 .em-finger.em-spiel .els .els-lage,.em-finger.em-spiel .els .els-ort{display:none}
 .em-finger.em-spiel .els .els-mitte{left:auto;right:calc(58px*var(--et-z,1) + .8em);top:.6em;transform:none;align-items:flex-end}.em-finger.em-spiel .els .els-rechts{top:4.6em}
-@media (orientation:landscape){.em-finger.em-spiel .els .els-unten{left:calc(50% - 58px*var(--et-z,1));width:min(31em,46vw)}} /* zwischen Stick und Knöpfe */
-@media (orientation:portrait){.em-finger.em-spiel .els .els-mitte{right:50%;top:10em;transform:translateX(50%);align-items:center}.em-finger.em-spiel .els .els-rechts{top:14em}}
+@media (orientation:portrait){.em-finger.em-spiel .els .els-mitte{right:auto;top:auto;grid-area:1/2/2/3;justify-self:end}.em-finger.em-spiel .els .els-ziel{grid-area:2/1/3/-1}.em-finger.em-spiel:not(.ma-an) .els .els-rechts{position:absolute;inset:15em calc(58px*var(--et-z,1) + .8em) auto auto;width:17em;margin:0}} /* Raster: ui.css */
+@media (orientation:portrait){.em-finger #ui :is(.sr-tacho,.sr-schub){right:auto;left:.9em;bottom:calc(168px*var(--et-z,1));transform:scale(.6);transform-origin:0 100%}.em-finger #ui .sr-zeit{left:auto;right:calc(58px*var(--et-z,1) + .8em);transform:none;min-width:0;font-size:.9em}.em-finger #ui .sr-platz{width:9.6em}.em-finger #ui .sr-plan{left:auto;right:.6em;top:5.6em}.em-finger #ui .sr-ruf{top:34%}.em-finger #ui .br .kk{left:auto!important;right:.4em!important;top:8.8em!important;bottom:auto!important}}

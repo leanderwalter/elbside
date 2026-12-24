@@ -2,6 +2,7 @@
 // Weltkoordinaten: x Ost, z Süd. Der Stand liegt in ctx.landmarks.byId.markt.spots.kaethe {x, z, heading}; vorn (Kundschaft) ist lokal -z.
 import * as THREE from 'three';
 import { mat } from '../gfx/materials.js';
+import { zertreten } from '../world/weihnachtsmarkt-pfade.js';
 import { Bau, Koerper, bogen, kreis, leinwand, pass, recht, standbild, versatz, zufall } from './lib-skm.js';
 
 const PI = Math.PI, LU = [-5.86, -7.78], ME = [-29.1, -8.42], BR = [-35.18, -25.8], MO = [31.25, 23.27], KA = { x: 21, z: 1.5, heading: PI };
@@ -110,7 +111,7 @@ export default {
   id: 'markt', x: -8, z: -2, radius: 42, spots,
   build(ctx) {
     const { world } = ctx, g = new THREE.Group(), vc = { vertexColors: true, color: '#ffffff' }; g.name = 'markt'; const H = (x, z) => world.height(x, z), y = (p) => H(p[0], p[1]);
-    const boden = (m, s) => { const q = m.clone(); q.polygonOffset = true; q.polygonOffsetFactor = -s; q.polygonOffsetUnits = -s * 2; return q; };
+    const boden = (m, s) => { const q = zertreten(m.clone()); /* Winter: Trampelpfade */ q.polygonOffset = true; q.polygonOffsetFactor = -s; q.polygonOffsetUnits = -s * 2; return q; };
     const schild = new THREE.MeshStandardMaterial({ map: leinwand(1024, 512, schilder), roughness: .6, emissive: '#ffffff', emissiveIntensity: 0 }); schild.emissiveMap = leinwand(1024, 512, (x) => { schilder(x); x.fillStyle = 'rgba(0,0,0,.88)'; x.fillRect(256, 160, 768, 352); x.fillRect(768, 0, 256, 160); }); const matt = mat('white', { ...vc, roughness: .62 });
     const M = {
       pflaster: { m: boden(mat('cobble', { ...vc, joint: '#584a40' }), 1), schatten: false, fern: false, maxDist: 420 }, platten: { m: boden(mat('paving', { ...vc }), 2), schatten: false, fern: false, maxDist: 420 }, stein: mat('sandstone', { ...vc, strength: .35, joint: '#3b3431' }), erz: mat('white', { ...vc, roughness: .5, metalness: .5 }), matt, schild: { m: schild, fern: false },

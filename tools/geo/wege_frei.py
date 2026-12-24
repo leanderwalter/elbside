@@ -70,6 +70,7 @@ def stege(R, info):
     E, N = R["edges"], R["nodes"]
     for i, y in STEGE.items():
         if E[i].get("br"): E[i]["y"] = [y] * (len(E[i]["p"]) // 2)
+    if len(E[6199].get("y") or []) == 5: E[6199]["y"] = [3.0, 3.05, 3.0, 2.91, 2.68]      # Feldsteg bei (3353, 2737): ein Ende hing 1,2 m über der Wiese
     if E[8681]["b"] == E[8569]["b"]: k = E[8681]["b"]; E[8681]["b"] = E[8682]["a"] = len(N) // 2; N += N[2 * k:2 * k + 2]
     info(f"Bunkerberg: {len(STEGE)} Stege auf der Höhe des Wahrzeichens")
 

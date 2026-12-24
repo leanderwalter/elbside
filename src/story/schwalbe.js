@@ -22,6 +22,7 @@ const { sin, cos, abs, min, max, hypot, sqrt, random } = Math, aus = (l) => l[ra
 
 let STRAHL = null;
 const START = { x: 4.6, z: 27.1, h: -1.774 }, GOLD = 19.1; // Markt, Blick die Collegienstraße hinunter
+const START_W = { x: -57, z: 17.2, h: -1.748 }; // Winter: von der Schlossstraße her, der Weihnachtsmarkt liegt links voraus
 const LEER = () => ({ hat: false, farbe: 'himmelblau', km: 0, tuning: 0, x: null, z: null, y: null, h: 0, sitzt: false, rek: {}, mit: {}, orte: {}, fahrten: 0, martin: 0, frei: {}, an: {}, tipps: {} });
 let FARBEN = [['olivgruen', 'Olivgrün', '#5f6638', '#2a2520'], ['billardgruen', 'Billardgrün', '#17694a', '#d8cdb4'], ['tundragrau', 'Tundragrau', '#9da08f', '#6b3a2c'], ['himmelblau', 'Himmelblau', '#4f9fd0', '#d9d6cc'], ['saharabraun', 'Saharabraun', '#b07c48', '#33261d'], ['safrangelb', 'Safrangelb', '#e3a01c', '#222120'], ['bordeaux', 'Bordeaux', '#6d1524', '#d3c3a4'], ['mattschwarz', 'Mattschwarz', '#232427', '#7b4a2b']].map(([id, de, lack, sitz]) => ({ id, name: { de }, lack, sitz }));
 
@@ -173,7 +174,7 @@ export default {
     const p = P.pos, S = W.stand, weiter = S && hypot((P.vehicle?.pos ?? p).x - S.x, (P.vehicle?.pos ?? p).z - S.z) < 1.5; this.st.hat = true; const auf = (v) => { v.schonAn = true; P.pos.set(v.pos.x, v.pos.y, v.pos.z); P.object3d.position.copy(P.pos); P.enter(v); v.starten?.(true); cam && (cam.yaw = v.heading, cam.pitch = .17); cam?.snap?.(true); setTimeout(() => { v.schonAn = false; }, 1500); };
     if (weiter) { const s = this.st; if (s.x != null && s.sitzt && hypot(s.x - S.x, s.z - S.z) < 30) { const v = this.hol(S.x, S.z, S.h, S.y); if (v) auf(v); } else if (s.x != null) this.hol(s.x, s.z, s.h, s.y); else this._daneben(); this._schreib(); return; }
     const leih = P.vehicle; if (leih?.type === 'schwalbe' && leih !== this.mine) { const { x, y, z } = leih.pos, h = leih.heading; P.exit(true, true); ctx.vehicles.remove(leih); const v = this.hol(x, z, h, y); if (v) auf(v); }
-    else if (!leih && hypot(p.x + 2, p.z - 14) < 30) { const q = passt(ctx, START.x, START.z, START.h, ctx.world.height(START.x, START.z) + .3) ? START : this._platz({ ...START, y: ctx.world.height(START.x, START.z), blick: START.h }) ?? START; if (menu?.zeit === undefined) sky?.setHour?.(ctx.edition?.winter ? 16.5 : GOLD); const v = this.hol(q.x, q.z, START.h); if (v) { auf(v); this._schwenk(v); } }
+    else if (!leih && hypot(p.x + 2, p.z - 14) < 30) { const S = ctx.edition?.winter ? START_W : START, q = passt(ctx, S.x, S.z, S.h, ctx.world.height(S.x, S.z) + .3) ? S : this._platz({ ...S, y: ctx.world.height(S.x, S.z), blick: S.h }) ?? S; if (menu?.zeit === undefined) sky?.setHour?.(ctx.edition?.winter ? 16.5 : GOLD); const v = this.hol(q.x, q.z, S.h); if (v) { auf(v); this._schwenk(v); } }
     else if (leih) { const s = this.st.x != null && this._trocken(this.st) ? this.st : START; this.hol(s.x, s.z, s.h, s.y ?? undefined); } // fährt gerade etwas anderes: sie bleibt, wo sie war
     else this._daneben(); this._merkeOrt(); this._schreib();
   },
