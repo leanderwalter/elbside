@@ -12,6 +12,7 @@ import './ui.css';
 import './map.css';
 import { t } from '../core/i18n.js';
 import { X0, X1, Z0, Z1, inWorld } from '../core/geo.js';
+import { takt } from '../core/takt.js';
 import { Druck } from './map-druck.js';
 import { Schrift, ENG } from './map-schrift.js';
 import { Weg } from './map-weg.js';
@@ -81,17 +82,26 @@ class Karte {
     const { ctx } = this, i = ctx.input; if (!this.isOpen) { if (this.vorrat) this.#vorbereiten(real); if (i.pressed('map') && this.#darf()) { i.eat('map'); this.open(); } return; }
     i.enabled = false; this.#pad(real); if (!this.isOpen) return; this.#bewege(real); this.#zeige(real);
   }
-  /** Damit die Karte beim ersten Öffnen nicht stockt: Rahmen, Zeichen, Beschriftung und Bilder entstehen einmal auf Vorrat, je Schritt ein Bild. Im Startmenü, wo nur die Kamera fliegt; wer schneller losfährt, bei Stillstand */
-  vorrat = [() => { if (!this.root) this.#bau(); this.#mass(); }, () => { const s = this.ctx.save.get('stand') ?? { x: -2, z: 14 }; this.v = { x: s.x, z: s.z, s: klemm(.62, this.min, MAX) }; this.z = { ...this.v, anker: null }; this.#sammle(); }, () => this.#setze(), () => this.#zeige(.016), () => this.#zeige(.016), () => { this.setzung = null; this.schrift.stand = null; }];
+  /** Damit die Karte beim ersten Öffnen nicht stockt: Rahmen, Zeichen, Beschriftung und Bilder entstehen einmal auf Vorrat, in kleinen Schritten (core/takt.js), höchstens einer je Bild. Im Startmenü, wo nur die Kamera fliegt; wer schneller losfährt, bei Stillstand */
+  vorrat = this.#vorraete();
+  *#vorraete() {
+    if (!this.root) this.#bau(); yield; this.#mass(); yield; this.#lager(); yield;
+    const s = this.ctx.save.get('stand') ?? { x: -2, z: 14 }; this.v = { x: s.x, z: s.z, s: klemm(.62, this.min, MAX) }; this.z = { ...this.v, anker: null }; yield* this.#sammeln(); yield; this.#setze(); yield;
+    const { v, W, H, dpr, u } = this, S = this.setzung, neu = () => { this.schmutz = true; }; // jedes Zeichen kostet beim Laden gut 1 ms am Block (der Browser liest das SVG gleich nach dem Bild), darum eins nach dem anderen
+    for (const o of S.bilder) { const q = o.gr ?? 26 * u; if (Math.abs(o.x - v.x) * v.s < W / 2 + q && Math.abs(o.z - v.z) * v.s < H / 2 + q && !bild(o, Math.round(q * 1.16 * dpr), neu)) yield; }
+    yield* this.schrift.setzen(v, W, H, u, { belegt: S.belegt, punkte: S.namen, ortsteile: ORTSTEILE, zeichen: S.zeichen }); yield;
+    this.g.setTransform(dpr, 0, 0, dpr, 0, 0); this.#gitter(this.g, (x) => (x - v.x) * v.s + W / 2, (z) => (z - v.z) * v.s + H / 2); yield; this.schrift.zeichne(this.g, v, W, H, u, .016); yield; this.#zeige(.016); yield; this.#zeige(.016); this.setzung = null; this.schrift.stand = null;
+  }
   #vorbereiten(real) {
     const { ctx } = this, P = ctx.player, ruhe = ctx.booted && !ctx.minigames?.active && !ctx.story?.active && (ctx.menu?.open ? ctx.menu.fliegt && !ctx.menu.busy : ctx.playing && !ctx.paused && !ctx.missionen?.lauf && Math.abs(P?.vehicle?.speed ?? 0) + hyp(P?.vel?.x ?? 0, P?.vel?.z ?? 0) < .2);
-    this.vorUhr = ruhe ? (this.vorUhr ?? 0) + real : Math.min(this.vorUhr ?? 0, 1.6); if (this.vorUhr < 2) return; this.vorUhr = 1.75; const f = this.vorrat.shift(); if (!this.vorrat.length) this.vorrat = null; try { this.schmutz = true; f(); } catch (e) { console.error('[karte] Vorrat', e); this.vorrat = null; }
+    this.vorUhr = ruhe ? (this.vorUhr ?? 0) + real : Math.min(this.vorUhr ?? 0, 1.6); if (this.vorUhr < 2 || !takt.darf(ctx, 'karte', 3)) return; const t = performance.now();
+    try { this.schmutz = true; if (this.vorrat.next().done) this.vorrat = null; } catch (e) { console.error('[karte] Vorrat', e); this.vorrat = null; } takt.nimm(ctx, performance.now() - t);
   }
   #darf() { const { ctx } = this; if (!ctx.playing || ctx.ui.isOpen?.()) return false; if (ctx.minigames?.active) { ctx.ui.toast({ de: 'Erst das Spiel, dann der Stadtplan.' }, { icon: 'karte' }); return false; } return !ctx.ui.imFilm() && ctx.menu?.open !== true; }
 
   // ------------------------------------------------------------------ Auf und zu
   open({ x, z, s, wahl } = {}) {
-    if (this.isOpen) return; const { ctx } = this, p = this.wo; if (!this.root) this.#bau(); this.isOpen = true; this.#mass(); this.#lager().gleichzeitig = 2; ctx.input.keys?.clear(); ctx.input.hit?.clear(); this.anAlt = ctx.input.enabled; ctx.input.enabled = false; this.fing = ctx.input.locked; ctx.input.unlock(); ctx.player?.lock?.('karte'); this.pausiert = !ctx.paused; if (this.pausiert) ctx.pause(true);
+    if (this.isOpen) return; const { ctx } = this, p = this.wo; if (!this.root) this.#bau(); this.isOpen = true; this.vorrat = null; this.#mass(); this.#lager().gleichzeitig = 2; ctx.input.keys?.clear(); ctx.input.hit?.clear(); this.anAlt = ctx.input.enabled; ctx.input.enabled = false; this.fing = ctx.input.locked; ctx.input.unlock(); ctx.player?.lock?.('karte'); this.pausiert = !ctx.paused; if (this.pausiert) ctx.pause(true);
     const S = klemm(s ?? this.letzte ?? .62, this.min, MAX); this.v = { x: x ?? p.x, z: z ?? p.z, s: S * .82 }; this.z = { x: this.v.x, z: this.v.z, s: S, anker: null }; this.#grenzen(this.z); this.schwung = null; this.wahl = null; this.ueber = null; this.#sammle(); this.root.classList.add('auf'); this.root.removeAttribute('aria-hidden'); this.schmutz = true; this.#hilfe(); this.#kreuz(ctx.input.lastDevice === 'gamepad'); this.#ton('page', .5); ctx.bus.emit('map:open');
     if (wahl) { const o = this.objekte.find((q) => q.id === wahl); if (o) this.#waehle(o, true); } this.c.focus({ preventScroll: true }); clearTimeout(this._still); this._still = setTimeout(() => { if (this.isOpen) { this._render = ctx.render; ctx.render = this._stumm ??= () => {}; } }, 260); // die 3D-Welt ist jetzt verdeckt
   }
@@ -125,14 +135,16 @@ class Karte {
   #kreuz(an) { this.mitKreuz = an; this.e.kreuz.classList.toggle('da', !!an); }
 
   // ------------------------------------------------------------------ Was es zu sehen gibt
-  #sammle() {
+  #sammle() { const s = this.#sammeln(); while (!s.next().done); }
+  /** in Teilen, damit #vorraete() dazwischen Bilder durchlassen kann */
+  *#sammeln() {
     const { ctx } = this, L = [], G = this.gefunden, sp = ctx.minigames, p = this.wo, put = (o) => { if (o.x == null || !inWorld(o.x, o.z)) return; L.push(o); };
     for (const o of ORTE) { const da = !!G['o:' + o.id]; put({ id: 'o:' + o.id, art: 'wahr', x: o.x, z: o.z, name: o.name, kurz: o.kurz, bild: o.bild, blass: !da, da, rang: 2 + o.rang * .1, ab: [0, 0, .1, .26, .5][o.rang], ort: o, reise: da }); }
     for (const s of sp?.list ?? []) if (s.place) { const b = sp.best?.(s.id) ?? null; put({ id: 'm:' + s.id, art: 'spiel', x: s.place.x, z: s.place.z, name: t(s.name), text: s.desc, icon: KAT[s.cat] ?? 'spiel', medal: sp.medal?.(s, b) ?? 0, best: b, spiel: s }); }
     for (const h of this.halte) { const da = !!G[h.id]; put({ id: h.id, art: 'halt', x: h.x, z: h.z, name: h.name, da, blass: !da, reise: da, orte: h.orte, farbe: da ? undefined : '#8f8a78' }); }
     for (const q of ctx.shop?.shops ?? []) put({ id: 'laden:' + q.id, art: 'laden', was: q.art === 'heim' ? 'Zuhause' : undefined, x: q.x, z: q.z, name: t(q.name), text: q.desc, icon: q.icon });
     for (const q of ctx.jobs?.list ?? []) put({ id: 'auftrag:' + q.id, art: 'auftrag', x: q.place.x, z: q.place.z, name: t(q.title), text: q.teaser, icon: q.icon });
-    { // was herumsteht und mitgenommen werden darf: Stege, Radreihen, Pferde, Draisinen, Flugplatz
+    yield; { // was herumsteht und mitgenommen werden darf: Stege, Radreihen, Pferde, Draisinen, Flugplatz
       const V = ctx.vehicles, D = ctx.zweiraeder?.dienst, tn = (k) => t(V?.types?.[k]?.name) || k, zahl = (A) => { const c = new Map(); for (const k of A) c.set(k, (c.get(k) ?? 0) + 1); return [...c].map(([k, n]) => (n > 1 ? n + ' × ' : '') + tn(k)).join(', '); }, leih = (id, o, name, icon, text, ab) => put({ id: 'l:' + id, art: 'leih', x: o.x, z: o.z, name, icon, text: { de: text }, ab });
       const halt = ctx.boats?.cruise?.stops ?? []; for (const g of ctx.boats?.stege ?? []) leih(g.id, g, g.name, 'boot', (g.o?.boats?.length ? `Am Steg: ${zahl(g.o.boats.map((b) => b[0]))}.` : 'Ein Steg, viel Elbe.') + (halt.some((h) => hyp(h.x - g.x, h.z - g.z) < 45) ? ' Hier legt auch die MS Katharina an.' : ''));
       (D?.reihen ?? []).forEach((g, i) => { // Wo die Reihe wirklich steht, entscheidet sich erst in der Nähe (bikes.js): bis dahin steht das Zeichen an der Straße statt im Haus, und wo keine Lücke war, gar nicht
@@ -143,14 +155,14 @@ class Karte {
       for (const [k, h] of Object.entries(ctx.aircraft?.homes ?? {})) leih(k, h, tn(k), k === 'ballon' ? 'ballon' : k === 'hubschrauber' ? 'heli' : 'flugzeug', { sportflugzeug: 'Kleines Sportflugzeug am Flugplatz. Der Schlüssel steckt.', doppeldecker: 'Doppeldecker, offen. Kopftuch empfohlen.', gleiter: 'Segelflugzeug. Hoch zieht die Winde, runter kommst du allein.', hubschrauber: 'Hubschrauber mit Haken. Der Haken an der Sache ist also echt.', ballon: 'Heißluftballon. Wohin, entscheidet der Wind.' }[k] ?? 'Steht bereit.');
       for (const v of V?.list ?? []) if ((v.mine || v.owned) && ctx.player?.vehicle !== v) put({ id: 'v:' + v.id, art: 'auto', x: v.pos.x, z: v.pos.z, name: v === V.own ? 'Dein Auto' : t(v.def?.name ?? v.name ?? v.type), icon: { bike: 'fahrrad', moto: 'moped', boat: 'boot', plane: 'flugzeug', heli: 'heli' }[v.kind ?? v.def?.kind] ?? 'auto', text: { de: 'Steht noch da, wo du es gelassen hast.' } });
     }
-    for (const c of ctx.collectibles?.list ?? []) if (c.found) put({ id: 'c:' + c.id, art: 'fund', was: c.group, x: c.x, z: c.z, name: t(c.name), text: c.text, icon: c.icon });
+    yield; for (const c of ctx.collectibles?.list ?? []) if (c.found) put({ id: 'c:' + c.id, art: 'fund', was: c.group, x: c.x, z: c.z, name: t(c.name), text: c.text, icon: c.icon });
     const belegt = new Set(ORTE.flatMap((o) => o.fakten ?? [])); for (const [id, n] of Object.entries(NOTIZEN)) if (!belegt.has(id)) put({ id: 'n:' + id, art: 'notiz', x: n.x, z: n.z, name: n.ort, notiz: n });
-    for (const q of ctx.world?.pois?.() ?? []) if (q.n && ['shop', 'food', 'pub', 'bakery', 'museum', 'hotel', 'pharmacy'].includes(q.k)) put({ id: 'p:' + q.x + q.z, art: 'haus', x: q.x, z: q.z, name: q.n, icon: { food: 'brot', bakery: 'brot', pub: 'bier', museum: 'buch', hotel: 'mond', pharmacy: 'kreuz' }[q.k] ?? 'geschenk' });
-    for (const o of this.extra.values()) if (!o.da || o.da()) put({ ...o, name: t(o.name), da: true, ...o.id.startsWith('schwalbe:') && { art: 'ritt', icon: 'moped', ...ctx.schwalbe?.st.orte[o.id.slice(9)] ? { was: 'Mit der Schwalbe, gefunden' } : { farbe: '#8f8a78' } } });
+    yield; for (const q of ctx.world?.pois?.() ?? []) if (q.n && ['shop', 'food', 'pub', 'bakery', 'museum', 'hotel', 'pharmacy'].includes(q.k)) put({ id: 'p:' + q.x + q.z, art: 'haus', x: q.x, z: q.z, name: q.n, icon: { food: 'brot', bakery: 'brot', pub: 'bier', museum: 'buch', hotel: 'mond', pharmacy: 'kreuz' }[q.k] ?? 'geschenk' });
+    yield; for (const o of this.extra.values()) if (!o.da || o.da()) put({ ...o, name: t(o.name), da: true, ...o.id.startsWith('schwalbe:') && { art: 'ritt', icon: 'moped', ...ctx.schwalbe?.st.orte[o.id.slice(9)] ? { was: 'Mit der Schwalbe, gefunden' } : { farbe: '#8f8a78' } } });
     const doppelt = (id) => /^(karte|mg):/.test(id) || this.extra.has(id) || id === 'auto' && ctx.vehicles?.own || id === 'schwalbe' && ctx.schwalbe?.mine; // steht schon als Fahrzeug oder Ort da
     for (const [id, m] of ctx.ui.markers) { if (doppelt(id)) continue; const o = m.object3d?.position ?? m.pos ?? m; put({ id: 'z:' + id, art: m.minor || m.max && m.max < 1000 ? 'hinweis' : 'ziel', x: o.x, z: o.z, name: t(m.label) || 'Hier geht es weiter', farbe: typeof m.color === 'string' && m.color.startsWith('#') ? m.color : undefined, icon: m.icon ?? 'ziel' }); }
     for (const o of L) { o.rang ??= RANG[o.art] ?? 6; o.ab ??= AB[o.art] ?? .2; o.weit = hyp(o.x - p.x, o.z - p.z); } this.objekte = L.sort((a, b) => a.rang - b.rang || a.weit - b.weit); this.setzung = null;
-    const zahl = { wahr: [ORTE.filter((o) => G['o:' + o.id]).length, ORTE.length], spiel: [L.filter((o) => o.medal).length, L.filter((o) => o.spiel).length], halt: [this.halte.filter((h) => G[h.id]).length, this.halte.length], fund: ((c) => c ? [c.n, c.von] : [0, 0])(ctx.collectibles?.anzahl?.()), ritt: [ctx.schwalbe?.orte?.zahl ?? 0, [...this.extra.keys()].filter((id) => id.startsWith('schwalbe:')).length] }; for (const b of this.e.leg.querySelectorAll('[data-f]')) { const k = b.dataset.f, z = zahl[k], n = L.filter((o) => FILTER.find((f) => f.id === k).arten.includes(o.art)).length, nn = L.filter((o) => o.art !== 'haus' && FILTER.find((f) => f.id === k).arten.includes(o.art)).length; b.querySelector('.m').textContent = z?.[1] ? `${z[0]}/${z[1]}` : nn || ''; b.setAttribute('aria-checked', String(!!this.filter[k])); b.hidden = !n && !(z?.[1]); }
+    yield; const zahl = { wahr: [ORTE.filter((o) => G['o:' + o.id]).length, ORTE.length], spiel: [L.filter((o) => o.medal).length, L.filter((o) => o.spiel).length], halt: [this.halte.filter((h) => G[h.id]).length, this.halte.length], fund: ((c) => c ? [c.n, c.von] : [0, 0])(ctx.collectibles?.anzahl?.()), ritt: [ctx.schwalbe?.orte?.zahl ?? 0, [...this.extra.keys()].filter((id) => id.startsWith('schwalbe:')).length] }; for (const b of this.e.leg.querySelectorAll('[data-f]')) { const k = b.dataset.f, z = zahl[k], n = L.filter((o) => FILTER.find((f) => f.id === k).arten.includes(o.art)).length, nn = L.filter((o) => o.art !== 'haus' && FILTER.find((f) => f.id === k).arten.includes(o.art)).length; b.querySelector('.m').textContent = z?.[1] ? `${z[0]}/${z[1]}` : nn || ''; b.setAttribute('aria-checked', String(!!this.filter[k])); b.hidden = !n && !(z?.[1]); }
     this.e.anz.textContent = `${sp?.list?.reduce((n, s) => n + (sp.medal?.(s, sp.best?.(s.id) ?? null) === 3 ? 1 : 0), 0) ?? 0} × Gold`; this.schmutz = true;
   }
   #an(o) { if (o.art === 'ziel') return true; const f = FILTER.find((q) => q.arten.includes(o.art)); return !f || this.filter[f.id]; }

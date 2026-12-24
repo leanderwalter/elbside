@@ -26,7 +26,7 @@ const CSS = `
 .afh-meld b { margin-left: .55em; font-variant-numeric: tabular-nums; } .afh-meld .vorn { color: #bfe08a; } .afh-meld .hinten { color: #ffab95; } .afh-meld .stil { background: none; box-shadow: none; color: #f4cf7f; text-shadow: 0 .05em .1em rgb(5 15 15 / .9), 0 0 .6em rgb(5 15 15 / .7); padding: .1em; }
 .afh-foto { position: absolute; right: 2.2em; top: 5.2em; width: 13em; padding: .5em .5em 1.7em; background: #fdf8ea; box-shadow: 0 .4em 1.2em rgb(5 15 15 / .55); transform: rotate(3deg); animation: afh-foto 3.6s both; pointer-events: none; } .afh-foto img { display: block; width: 100%; } .afh-foto span { position: absolute; left: 0; right: 0; bottom: .28em; text-align: center; color: #3b332b; font: italic 600 .92em/1 var(--schrift-buch); }
 @keyframes afh-foto { 0% { opacity: 0; transform: translateX(6em) rotate(14deg); } 9%, 82% { opacity: 1; transform: rotate(3deg); } 100% { opacity: 0; transform: translateY(-2em) rotate(1deg); } }
-.els.beruehrt .afh { top: .6em; font-size: .82em; } .els.beruehrt .afh .band { width: 10em; } .els.beruehrt .afh-meld { top: 4.6em; }
+.els.beruehrt .afh { top: .6em; font-size: .82em; } .els.beruehrt .afh .band { width: 10em; } .els.beruehrt .afh-meld { top: 4.6em; } @media (orientation: portrait) { .els.beruehrt .afh { left: auto; right: calc(58px * var(--et-z, 1) + .6em); transform: none; font-size: .68em; } }
 .els-hud.ausfahrt .els-marke:not(.afh-m) { display: none; }
 @media (max-width: 1000px) { .afh .band { width: 11em; } } @media (max-width: 760px) { .afh .band, .afh .stil { display: none !important; } }
 @media (prefers-reduced-motion: reduce) { .afh, .afh-meld > div { animation: none; } .afh-foto { animation-duration: 3.6s; } }`;

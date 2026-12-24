@@ -13,7 +13,7 @@ const CSS = `
 .els-karte,.els-ort{display:none!important}.em-finger .hk-mon small{display:none}
 .hk-rand{position:absolute;inset:0;box-shadow:inset 0 0 9em #b5392b;opacity:0;transition:opacity .15s}
 @keyframes hkr{0%{transform:scale(.3) translateY(.5em);opacity:0}16%{transform:scale(1.18);opacity:1}28%{transform:scale(1)}72%{opacity:1}100%{transform:translateY(-1.5em);opacity:0}}
-@media (max-width:900px){.hk-mon,.hk-zust{width:12em}.hk-zust{bottom:20em}}`;
+@media (max-width:900px){.hk-mon,.hk-zust{width:12em}.hk-zust{bottom:20em}}@media (orientation:portrait){.em-finger .hk-mon{bottom:calc(var(--et-unten,12em) + 5.6em)}.em-finger .hk-zust{bottom:calc(var(--et-unten,12em) + 20em)}}`;
 
 export class Pult {
   constructor(g) {

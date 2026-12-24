@@ -5,6 +5,7 @@ import { t } from '../core/i18n.js';
 import { X0, X1, Z0, Z1, TILE, NTX } from '../core/geo.js';
 import { takt } from '../core/takt.js';
 import { anders, einzeln, spielText, tastenText } from './anleitung.js';
+import { Bubble } from '../life/people-bubble.js';
 import { icon, iconName, seal, medal, ornament, vignette, feder, ICONS } from './icons.js';
 
 const el = (html) => { const d = document.createElement('template'); d.innerHTML = html.trim(); return d.content.firstElementChild; };
@@ -246,23 +247,27 @@ export default {
     const { camera: c, world, player } = this.ctx, W = innerWidth, H = innerHeight, u = this._u && this._uw === W ? this._u : (this._uw = W, this._u = parseFloat(getComputedStyle(this.root).fontSize)), p = player?.vehicle?.pos ?? player?.pos; if (!this.markers.size) return; const v = this._v ??= new this.ctx.THREE.Vector3(); c.updateMatrixWorld();
     const rx = W / 2 - 4.4 * u, ry = H / 2 - 4.6 * u, L = this._ml ??= [], R = this._mr ??= []; L.length = R.length = 0; const spiel = !!this.ctx.minigames?.active, an = (m, ja) => { if (m.an !== ja) { m.an = ja; m.e.style.display = ja ? '' : 'none'; } }; // im Minispiel nur dessen eigene Marken
     const setze = (m, x, y, rand) => { if (m.rand !== rand) { m.rand = rand; m.e.classList.toggle('rand', rand); } const nah = m.pd < 7; if (m.nah !== nah) { m.nah = nah; m.e.classList.toggle('nah', nah && !rand); } m.e.style.transform = `translate3d(${(W / 2 + x).toFixed(1)}px,${(H / 2 + y).toFixed(1)}px,0) scale(${rand ? .9 : clamp(1.05 - m.pd / 900, .86, 1).toFixed(2)})`; set(m.fern, weit(m.pd)); };
+    const B = this._blasen(c, W, H), weich = 1 - Math.exp(-9 * Math.min(.1, this.real ?? .016));
     for (const m of this.markers.values()) {
       const o = m.object3d?.position ?? m.pos ?? m; if (m.y == null && m.boden == null) m.boden = world.height(o.x, o.z) + 2.3; const y = m.object3d || m.pos ? o.y + (m.dy ?? 2.3) : m.y ?? m.boden, d = m.pd = p ? Math.hypot(o.x - p.x, o.z - p.z) : 0; v.set(o.x, y, o.z).project(c); const hinten = v.z > 1; let x = v.x * W / 2, Y = -v.y * H / 2; if (hinten) { x = -x; Y = Math.abs(Y) + H; }
       const rand = hinten || Math.abs(x) > rx || Math.abs(Y) > ry; if (spiel && !m.id.startsWith('mg:') || !spiel && this.nurMarken && !this.nurMarken(m.id) || m.id === 'auto' && this.ctx.story?.active || m.max && d > m.max || rand && (m.edge === false || d < 6)) { an(m, false); continue; }
-      if (rand) { m.wx = x; m.wy = Y; R.push(m); continue; } an(m, true); setze(m, x, Y, false); if (!m.nah) { m.px = x; m.py = Y; L.push(m); }
+      if (rand) { m.wx = x; m.wy = Y; m.hub = 0; R.push(m); continue; } let hub = 0; if (B.length) { const b = (m.nah || m.eng ? 1.4 : Math.max(1.4, m.breit ?? 0)) * u; for (let i = 0; i < 3; i++) for (const q of B) if (Math.abs(q.x - x) < q.w + b && Y + hub > q.o && Y + hub - 4.6 * u < q.u) hub = q.o - Y - .3 * u; } const eng = Y + hub - 4.6 * u < -H / 2; /* über der Blase kein Platz mehr: so lange blass */ if (eng) hub = 0; this._blass(m, eng); m.hub = m.an ? (m.hub ?? 0) + (hub - (m.hub ?? 0)) * weich : hub; Y += m.hub; an(m, true); setze(m, x, Y, false); if (!m.nah) { m.px = x; m.py = Y; L.push(m); }
     }
-    this._randmarken(R, rx, ry, u, an, setze);
+    this._randmarken(R, rx, ry, u, an, setze); for (const m of R) if (m.an) this._blass(m, B.some((q) => Math.abs(q.x - m.sx) < q.w + 1.4 * u && m.sy + 1.4 * u > q.o && m.sy - 1.4 * u < q.u));
     if (L.length > 1) L.sort((a, b) => a.pd - b.pd); // Schilder, die sich überdecken: das nähere gewinnt
     for (let i = 0; i < L.length; i++) { const m = L[i], b = m.breit ??= (t(m.label).length * .5 + 3.4) / 2; let eng = false; for (let j = 0; j < i && !eng; j++) { const o = L[j]; eng = !o.eng && Math.abs(o.py - m.py) < 1.7 * u && Math.abs(o.px - m.px) < (o.breit + b + (m.eng ? .6 : 0)) * u; } if (m.eng !== eng) { m.eng = eng; m.e.classList.toggle('eng', eng); } if (m.lage !== i) { m.lage = i; m.e.style.zIndex = 99 - Math.min(i, 98); } }
   },
 
+  /** Sprechblasen im Bild: { x, w: halbe Breite, o, u: oben und unten } in Bildpunkten ab der Mitte. Zielmarken rücken darüber, sonst liest man beides nicht. */
+  _blasen(c, W, H) { const B = this._bl ??= [], v = this._v, jetzt = performance.now(); B.length = 0; for (const b of Bubble.offen) { if (!b.wo || !b.sprite.visible || jetzt - b.seit > 200) continue; v.copy(b.wo).project(c); if (v.z > 1 || Math.abs(v.x) > 1.3 || Math.abs(v.y) > 1.3) continue; const y = -v.y * H / 2; B.push({ x: v.x * W / 2, w: b.W * b.f / 2, o: y - b.H * b.f, u: y }); } return B; },
+  _blass(m, ja) { if (!!m.blass === ja) return; m.blass = ja; m.e.style.transition = 'opacity .2s'; m.e.style.opacity = ja ? .12 : ''; },
   /** Marken am Bildrand ohne Überdeckung: wichtige zuerst (Geschichte, Spiel, dann die nächsten), die übrigen rücken auf der Ellipse zur Seite. Mehr als acht zeigt nur noch die Minikarte. */
   _randmarken(R, rx, ry, u, an, setze) {
     const P = this._mp ??= [], finger = this.root.classList.contains('beruehrt'), g = finger ? 1.3 : 1.95, rang = (m) => /^(story|mg):/.test(m.id) ? 0 : 1; P.length = 0; if (R.length > 1) R.sort((a, b) => rang(a) - rang(b) || a.pd - b.pd); // unten in der Mitte stehen Figur, Heck und Lenker (am Finger auch die Daumen): dort nie
     for (const m of R) {
       let roh = Math.atan2(m.wx / rx, -m.wy / (m.wy > 0 ? ry - 5 * u : ry)); if (Math.abs(roh) > 2.3 && m.halb) roh = Math.abs(roh) * m.halb; else m.halb = Math.sign(roh) || 1; /* genau hinter dir: nicht zwischen links und rechts springen */ const ziel = clamp(roh, -g, g); let x = 0, y = 0, frei = false;
       if (P.length < 16) for (let i = 0; i < 96 && !frei; i++) { const seite = (i % 2 ? 1 : -1) * (m.dreh ?? 1), w = ziel + seite * (i + 1 >> 1) * .035; if (Math.abs(w) > g) continue; x = Math.sin(w) * (finger ? rx + u : rx); y = -Math.cos(w) * (Math.cos(w) < 0 ? ry - 5 * u : ry); frei = true; for (let j = 0; j < P.length; j += 2) if (Math.abs(P[j] - x) < 2.9 * u && Math.abs(P[j + 1] - y) < 4.7 * u) frei = false; if (frei && i) m.dreh = seite; }
-      an(m, frei); if (!frei) continue; P.push(x, y); setze(m, x, y, true); m.zg.style.transform = `rotate(${Math.atan2(m.wx, -m.wy).toFixed(2)}rad)`; const tief = y > Math.abs(x) * .6; if (m.tief !== tief) { m.tief = tief; m.e.classList.toggle('tief', tief); }
+      an(m, frei); if (!frei) continue; P.push(x, y); m.sx = x; m.sy = y; setze(m, x, y, true); m.zg.style.transform = `rotate(${Math.atan2(m.wx, -m.wy).toFixed(2)}rad)`; const tief = y > Math.abs(x) * .6; if (m.tief !== tief) { m.tief = tief; m.e.classList.toggle('tief', tief); }
     }
   },
 

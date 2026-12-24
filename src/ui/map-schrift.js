@@ -15,16 +15,18 @@ export class Schrift {
   /** Punkt bei Strecke t (m) */
   #bei(p, t, o) { let i = o.i ?? 2, a = o.a ?? 0; if (t < a) { i = 2; a = 0; } for (; i < p.length; i += 2) { const l = Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); if (t <= a + l || i === p.length - 2) { const f = l ? Math.min(1, Math.max(0, (t - a) / l)) : 0; o.i = i; o.a = a; o.x = p[i - 2] + (p[i] - p[i - 2]) * f; o.z = p[i - 1] + (p[i + 1] - p[i - 1]) * f; return o; } a += l; } return o; }
   /** Verteilt Namen neu, wenn Maßstab oder Ausschnitt es verlangen. belegt: [[x0,y0,x1,y1] in px bei Maßstab s um (0,0)=Weltursprung] schon vergebene Flächen; punkte: [{id,x,z,text,dy,gr,fett,farbe}] Ortsnamen unter Zeichen */
-  setze(v, W, H, u, { belegt = [], punkte = [], ortsteile = [], zeichen = '' }) {
+  setze(v, W, H, u, was) { const s = this.setzen(v, W, H, u, was); let r; do r = s.next(); while (!r.done); return r.value; }
+  /** dasselbe in Scheiben (das erste Ausmessen der Buchstaben dauert), für den Vorrat in map.js */
+  *setzen(v, W, H, u, { belegt = [], punkte = [], ortsteile = [], zeichen = '' }) {
     const s = 2 ** (Math.round(Math.log2(v.s) * 3) / 3), rx = W / v.s * .8, rz = H / v.s * .8, st = this.stand;
     if (st && st.s === s && st.u === u && st.zeichen === zeichen && Math.abs(st.x - v.x) < rx * .35 && Math.abs(st.z - v.z) < rz * .35) return false;
-    this.stand = { s, u, zeichen, x: v.x, z: v.z }; const R = [v.x - rx, v.z - rz, v.x + rx, v.z + rz], K = new Feld(belegt), neu = new Map(), frei = (b) => K.frei(b);
+    this.stand = { s, u, zeichen, x: v.x, z: v.z }; const R = [v.x - rx, v.z - rz, v.x + rx, v.z + rz], K = new Feld(belegt), neu = new Map(), frei = (b) => K.frei(b); let n = 0;
     const drin = (x, z) => x > R[0] && x < R[2] && z > R[1] && z < R[3], put = (id, o) => { o.a = this.da.get(id)?.a ?? 0; o.soll = 1; neu.set(id, o); };
-    if (this.fluss && s > .06) this.#weg(this.fluss, s, u, R, K, frei, put);
+    if (this.fluss && s > .06) this.#weg(this.fluss, s, u, R, K, frei, put); yield;
     for (const o of ortsteile) { if (!drin(o.x, o.z) || s > [0, 1.1, .9, .75][o.g] || s < [0, .13, .085, 0][o.g]) continue; const gr = [0, 12, 14.5, 18][o.g] * u, font = `800 ${gr}px ${ENG}`, sp = gr * .2, n = o.name.toUpperCase(), w = this.weite(font, n, sp); for (const dy of [0, -1.6, 1.6, 3, -3, 4.4]) { const b = [o.x * s - w / 2, o.z * s + (dy - .6) * gr, o.x * s + w / 2, o.z * s + (dy + .6) * gr]; if (frei(b)) { K.push(b); put('t' + o.name, { art: 'teil', x: o.x, z: o.z, dy: dy * gr, n, font, sp, w }); break; } } }
-    for (const o of punkte) { if (!drin(o.x, o.z)) continue; const gr = (o.gr ?? 12) * u, font = `${o.fett ?? 700} ${gr}px ${ENG}`, w = this.weite(font, o.text); for (const y of [o.dy, -o.dy - gr * 1.25]) { const b = [o.x * s - w / 2 - 2, o.z * s + y, o.x * s + w / 2 + 2, o.z * s + y + gr * 1.15]; if (frei(b)) { K.push(b); put('p' + o.id, { art: 'punkt', x: o.x, z: o.z, dy: y + gr * .92, n: o.text, font, w, farbe: o.farbe ?? TINTE }); break; } } }
-    for (const o of this.seen ?? []) { if (!drin(o.x, o.z)) continue; const gr = 12 * u, font = `italic 600 ${gr}px ${BUCH}`, w = this.weite(font, o.n, .4); if (o.w * s < w * .55 || s < .2) continue; const b = [o.x * s - w / 2, o.z * s - gr * .6, o.x * s + w / 2, o.z * s + gr * .6], innen = o.w * s > w * 1.1; if (!frei(b)) continue; K.push(b); put('s' + o.n + (o.x | 0), { art: 'see', x: o.x, z: o.z, dy: gr * .3, n: o.n, font, w, innen }); }
-    for (const z of this.zuege) { if (s < AB[z.c]) continue; if (z.bb[0] > R[2] || z.bb[2] < R[0] || z.bb[1] > R[3] || z.bb[3] < R[1]) continue; this.#weg(z, s, u, R, K, frei, put); }
+    yield; for (const o of punkte) { if (!drin(o.x, o.z)) continue; if (++n % 12 === 0) yield; const gr = (o.gr ?? 12) * u, font = `${o.fett ?? 700} ${gr}px ${ENG}`, w = this.weite(font, o.text); for (const y of [o.dy, -o.dy - gr * 1.25]) { const b = [o.x * s - w / 2 - 2, o.z * s + y, o.x * s + w / 2 + 2, o.z * s + y + gr * 1.15]; if (frei(b)) { K.push(b); put('p' + o.id, { art: 'punkt', x: o.x, z: o.z, dy: y + gr * .92, n: o.text, font, w, farbe: o.farbe ?? TINTE }); break; } } }
+    yield; for (const o of this.seen ?? []) { if (!drin(o.x, o.z)) continue; const gr = 12 * u, font = `italic 600 ${gr}px ${BUCH}`, w = this.weite(font, o.n, .4); if (o.w * s < w * .55 || s < .2) continue; const b = [o.x * s - w / 2, o.z * s - gr * .6, o.x * s + w / 2, o.z * s + gr * .6], innen = o.w * s > w * 1.1; if (!frei(b)) continue; K.push(b); put('s' + o.n + (o.x | 0), { art: 'see', x: o.x, z: o.z, dy: gr * .3, n: o.n, font, w, innen }); }
+    for (const z of this.zuege) { if (s < AB[z.c]) continue; if (z.bb[0] > R[2] || z.bb[2] < R[0] || z.bb[1] > R[3] || z.bb[3] < R[1]) continue; if (++n % 12 === 0) yield; this.#weg(z, s, u, R, K, frei, put); }
     for (const [id, o] of this.da) if (!neu.has(id) && o.a > .02) { o.soll = 0; neu.set(id, o); } this.da = neu; return true;
   }
   #weg(z, s, u, R, K, frei, put) {

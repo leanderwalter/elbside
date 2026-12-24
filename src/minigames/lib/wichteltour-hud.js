@@ -20,6 +20,7 @@ const CSS = `
 .wt-rand{position:absolute;inset:0;opacity:0;box-shadow:inset 0 0 8em 1.6em rgb(255 190 90/.5)}
 @media(max-width:900px){.wt-weg{width:19em}.wt-kopf{font-size:.86em}.wt-hin{font-size:1em}}
 .em-finger .wt-hin{bottom:auto;top:8.8em}.em-finger .wt-kette{top:5.9em}
+/* Handy hochkant: alles rechts neben die Karte */@media(max-width:700px) and (orientation:portrait){.wt-kopf{left:auto;right:calc(58px*var(--et-z,1) + .6em);transform:none;font-size:min(.78em,3.2vw)}.wt-uhr{gap:.5em;padding:.35em .8em .35em .4em}.wt-uhr svg{width:2.3em;height:2.3em}.wt-weg{width:100%}.wt-kette{left:calc(100% - 58px*var(--et-z,1) - 6.4em)}.wt-pop.sag span{white-space:normal;width:max-content;max-width:82vw;text-align:center}}
 `;
 const punktAuf = (r, w) => `${(20 + Math.sin(w) * r).toFixed(2)} ${(20 - Math.cos(w) * r).toFixed(2)}`;
 export class Hud {
@@ -33,7 +34,7 @@ export class Hud {
   setze(k, v, f) { if (this.alt[k] !== v) { this.alt[k] = v; f(v); } }
   ziel(z, wie) { if (z.dom) z.dom.className = wie; }
   ruf(a, b = '', ms = 1900) { const e = this.rufEl; e.firstChild.textContent = a; e.lastChild.textContent = b; e.style.opacity = 1; e.classList.remove('neu'); void e.offsetWidth; e.classList.add('neu'); this.rufT = ms / 1000; }
-  pop(p, text, cls = '') { const d = document.createElement('div'); d.className = 'wt-pop ' + cls; d.innerHTML = `<span>${esc(text)}</span>`; this.wurzel.append(d); this.pops.push({ d, x: p.x, y: p.y, z: p.z, t: cls === 'sag' ? 2.8 : 1.35, neu: true }); if (this.pops.length > 10) this.pops.shift().d.remove(); }
+  pop(p, text, cls = '') { const d = document.createElement('div'); d.className = 'wt-pop ' + cls; d.innerHTML = `<span>${esc(text)}</span>`; this.wurzel.append(d); this.pops.push({ d, x: p.x, y: p.y, z: p.z, t: cls === 'sag' ? 2.8 : 1.35, neu: true, b: d.firstChild.offsetWidth / 2 + 6 }); if (this.pops.length > 10) this.pops.shift().d.remove(); }
   sag(p, text) { this.pop(p, text, 'sag'); }
   puls() { this.kette.classList.remove('puls'); void this.kette.offsetWidth; this.kette.classList.add('puls'); }
   hinweis(taste, text, jetzt = false) { this.setze('hin', text ? taste + text + jetzt : '', () => { this.hin.style.opacity = text ? 1 : 0; if (text) { this.hin.firstChild.textContent = taste; this.hin.lastChild.textContent = text; } this.hin.classList.toggle('jetzt', jetzt); }); }
@@ -45,6 +46,6 @@ export class Hud {
     const w = klemm(s / this.L * 100, 0, 100).toFixed(1); this.setze('weg', w, () => { this.voll.style.width = w + '%'; this.ich.style.left = w + '%'; });
     this.setze('kette', r.ende ? 0 : r.kette, (n) => { this.kette.style.opacity = n > 1 ? 1 : 0; if (n > 1) this.kb.innerHTML = `Kette ${n}<i>×${r.mal}</i>`; }); if (r.kette > 1) this.ki.style.transform = `scaleX(${klemm(r.ketteT / 7, 0, 1).toFixed(3)})`;
     if (this.rufT > 0 && (this.rufT -= dt) <= 0) this.rufEl.style.opacity = 0;
-    const c = this.g.ctx.camera, W = innerWidth, H = innerHeight; for (let i = this.pops.length - 1; i >= 0; i--) { const p = this.pops[i]; if ((p.t -= dt) <= 0) { p.d.remove(); this.pops.splice(i, 1); continue; } const v = this.V.set(p.x, p.y, p.z).project(c), da = v.z < 1, x = da ? klemm((v.x + 1) / 2 * W, W * .14, W * .86) : p.px ?? W / 2, y = da ? klemm((1 - v.y) / 2 * H, H * .24, H * .8) : p.py ?? H * .4; p.px = x; p.py = y; p.d.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }
+    const c = this.g.ctx.camera, W = innerWidth, H = innerHeight; for (let i = this.pops.length - 1; i >= 0; i--) { const p = this.pops[i]; if ((p.t -= dt) <= 0) { p.d.remove(); this.pops.splice(i, 1); continue; } const v = this.V.set(p.x, p.y, p.z).project(c), da = v.z < 1, rand = Math.min(W / 2, Math.max(W * .14, p.b)) /* der ganze Satz bleibt im Bild */, x = da ? klemm((v.x + 1) / 2 * W, rand, W - rand) : p.px ?? W / 2, y = da ? klemm((1 - v.y) / 2 * H, H * .24, H * (W < H ? .6 : .8)) : p.py ?? H * .4; p.px = x; p.py = y; p.d.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }
   }
 }

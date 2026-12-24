@@ -93,7 +93,7 @@ class Game {
   sound(n, o) { return this.ctx.audio.play(n, o); }
   loop(n, o) { const h = this.ctx.audio.play(n, { ...o, loop: true }); this.off.push(() => h?.stop?.()); return h; }
   /** Kamera selbst führen: camera((cam, dt) => { cam.position.set(..); cam.lookAt(..) }) oder camera({pos:[x,y,z], look:[x,y,z], fov}); null gibt sie zurück */
-  camera(f) { if (f && typeof f !== 'function') { const o = f, P = new this.THREE.Vector3(...o.pos), L = new this.THREE.Vector3(...o.look); f = (c) => { c.position.lerp(P, o.snap === false ? .08 : 1); c.lookAt(L); if (o.fov && c.fov !== o.fov) { c.fov = o.fov; c.updateProjectionMatrix(); } }; } this.ctx.cam.override(f); }
+  camera(f) { if (f && typeof f !== 'function') { const o = f, P = new this.THREE.Vector3(...o.pos), L = new this.THREE.Vector3(...o.look); f = (c, dt) => { c.position.lerp(P, o.snap === false ? 1 - Math.exp(-5 * dt) : 1); c.lookAt(L); if (o.fov && c.fov !== o.fov) { c.fov = o.fov; c.updateProjectionMatrix(); } }; } this.ctx.cam.override(f); }
   /** Spieler frei laufen lassen (Voreinstellung: gesperrt) */
   free(v = true) { if (v) this.ctx.player.unlock('minigame'); else this.ctx.player.lock('minigame'); }
   marker(id, m) { this.ctx.ui.marker('mg:' + id, m); this.marks ??= new Set(); this.marks.add('mg:' + id); }

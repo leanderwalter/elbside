@@ -87,7 +87,7 @@ export default {
 
   update(g, dt) {
     const A = g.s, { S, v, D, anz, funk } = A, { ctx } = g, p = v.pos, u = abs(v.speed ?? 0); if (!v || v.removed) return g.quit();
-    if (A.fertig) { A.nach -= dt; const c = v.controls; c.throttle = 0; c.brake = .8; c.steer *= .9; A.schmuck.update(dt, p, A.s, A.s); A.konvoi?.update(dt, S.L + 4, 0, false); if (A.nach <= 0) g.finish(A.erg.score, { strecke: D.id, zeit: A.erg.zeit, milch: A.erg.milch, stil: round(A.stil) }); return; }
+    if (A.fertig) { A.nach -= dt; const c = v.controls; c.throttle = 0; c.brake = .8; c.steer *= Math.exp(-6.32 * dt); A.schmuck.update(dt, p, A.s, A.s); A.konvoi?.update(dt, S.L + 4, 0, false); if (A.nach <= 0) g.finish(A.erg.score, { strecke: D.id, zeit: A.erg.zeit, milch: A.erg.milch, stil: round(A.stil) }); return; }
     if (A.halt) A.haltG = (A.haltG ?? 0) + dt; else { A.t += dt; A.schreib.takt(dt, p.x, p.z); }
     if (A.raum && A.t > 4) A.raum();
     // Wo bin ich?

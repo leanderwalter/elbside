@@ -103,7 +103,7 @@ async function start() {
   }
   function frame(now) {
     requestAnimationFrame(frame); if (weg) { last = now; return; } if (messen) size(); const an = performance.now();
-    const real = Math.min(.1, Math.max(0, now - last) / 1000); last = now; ctx.input.update();
+    const real = Math.min(.1, Math.max(0, now - last) / 1000); last = now; ctx.input.update(real);
     const dt = ctx.paused ? 0 : Math.min(.05, real) * ctx.time.scale; ctx.time.dt = dt; ctx.time.now += dt; ctx.time.real = real; ctx.time.frame++;
     for (const s of ctx.systems) { if (dt && s.update) call(s, 'update', dt); if (s.frame) call(s, 'frame', real); }
     for (const s of ctx.systems) if (s.late) call(s, 'late', dt); // Kamera, Himmel: nach allen Bewegungen

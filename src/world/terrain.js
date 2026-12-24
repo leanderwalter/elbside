@@ -335,12 +335,12 @@ export default {
   /** Eine 5-m-Zelle neu bepflanzen: nur Grasklassen, nicht auf Straßen, Gebäuden, Wasser und nicht in die Büschel und Blumen aus vegetation-ground.js. false = die stehen dort noch nicht */
   _pflanze(slot, cx, cz) {
     const w = this.ctx.world, M = this.halmM, d = this.halmV, S = 5, x0 = cx * S, z0 = cz * S, kanten = [], bu = this.ctx.vegetation?.ground?.bueschel?.(x0, z0, S); if (bu === null) return false; let q = slot * M * 4; let s = ((cx * 73856093 ^ cz * 19349663) & 0x7fffffff) % 2147483646 + 1; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    w.roads?.nearest(x0 + 2.5, z0 + 2.5, 12, (e) => { if (!e.br && !e.tu) kanten.push(e); return false; });
+    w.roads?.nearest(x0 + 2.5, z0 + 2.5, 12, (e) => { if (!e.br && !(e.tu && e.y)) kanten.push(e); return false; });
     const seg = []; for (const e of kanten) { const r = e.w / 2 + (e.sw ? 2.1 : .25), p = e.p; for (let k = 2; k < p.length; k += 2) if (Math.max(p[k], p[k - 2]) > x0 - r && Math.min(p[k], p[k - 2]) < x0 + S + r && Math.max(p[k + 1], p[k - 1]) > z0 - r && Math.min(p[k + 1], p[k - 1]) < z0 + S + r) seg.push(p[k - 2], p[k - 1], p[k] - p[k - 2], p[k + 1] - p[k - 1], r * r); }
     for (let i = 0; i < M; i++) {
       const x = x0 + rnd() * S, z = z0 + rnd() * S, z1 = rnd(), zu = rnd(), k = w.classAt(x, z); if (!KL[k]?.[10] || k === 2 && z1 > .4) continue; let frei = true; if (bu) for (let e = 0; e < bu.length && frei; e += 3) frei = (x - bu[e]) ** 2 + (z - bu[e + 1]) ** 2 > bu[e + 2]; if (!frei) continue;
       for (let e = 0; e < seg.length && frei; e += 5) { const a = seg[e + 2], b = seg[e + 3], t = Math.max(0, Math.min(1, ((x - seg[e]) * a + (z - seg[e + 1]) * b) / (a * a + b * b || 1))), dx = x - seg[e] - a * t, dz = z - seg[e + 1] - b * t; frei = dx * dx + dz * dz > seg[e + 4]; } if (!frei) continue;
-      const g = w.ground(x, z); if (g.collider && !['bridge'].includes(g.kind)) continue; const y = w.height(x, z), l = this.lv[Math.round((z - Z0) / STEP) * W + Math.round((x - X0) / STEP)]; if (l !== 32767 && y < l / 100 + .12) continue;
+      const g = w.ground(x, z); if (g.collider && !['bridge'].includes(g.kind)) continue; const y = w.height(x, z); if (g.kind === 'bridge' && g.y - y < .7) continue; /* flache Brückendecks */ const l = this.lv[Math.round((z - Z0) / STEP) * W + Math.round((x - X0) / STEP)]; if (l !== 32767 && y < l / 100 + .12) continue;
       d[q] = x; d[q + 1] = y - .01; d[q + 2] = z; d[q + 3] = k + Math.min(.999, zu); q += 4;
     }
     this.halmN[slot] = q / 4 - slot * M; this.halmO[slot * 2] = x0 + 2.5; this.halmO[slot * 2 + 1] = z0 + 2.5; return true;

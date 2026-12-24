@@ -36,6 +36,8 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - `closePath()` in einem großen gemeinsamen Pfad kostet in Chrome jedes Mal die ganze Pfadlänge (1000 Häuser: 200 ms). In `ui.js` ersetzt durch `lineTo` zum Anfang; `map-maler.js` (Worker, Zeilen 178, 179, 216) macht es noch so und braucht 145 bis 170 ms je Kachel.
 - Innenräume von Wahrzeichen zeichnen die Stadt dahinter mit (Schlosskirche innen rund 200 Aufrufe): Wahrzeichen verdecken in `gfx/sicht.js` nichts, weil man durch offene Türen sieht. Mauern könnten sich dort einzeln anmelden.
 - Startzeit: seit `vorab`, Workern und `gfx/programme.js` nur auf überlastetem Rechner gemessen. Ruhig nachmessen: `node .shots/fluessig-start/mess.mjs <name> --profil --schritte=ruhe,fahren,regen,nacht,spiel`, danach `zeitband.mjs` auf die Profildatei. Vergleich ohne Vorübersetzen: `?ohneprogramme`. Größte Posten im Hauptfaden danach: Bäume verteilen (`vegetation.trees`, `FarForest`), Zugmodelle, Fahrräder, Autos vorbauen, Wahrzeichen am Markt.
+- Erster Start, sofort losgefahren (Weihnachts-Edition, 1440×790 bei doppelter Pixeldichte, ruhiger Rechner): in den ersten 5,5 s rund 30 Bilder über 50 ms (längstes 100 bis 125 ms), danach ruhig. Mit dem Stand davor genauso (34 und 35 Bilder). Messung: `node .shots/reste/G/s.mjs neu` und `alt`.
+- Kartenvorrat (`ui/map.js`, `#vorraete`): Der einzelne Schritt braucht höchstens 5 ms, trotzdem sind in den rund 4 s beim ersten Stillstand 22 bis 25 Bilder länger als 34 ms (längstes 119 bis 255 ms), ohne Vorrat 11 (längstes 84 ms). Vermutlich das Malen der großen Zeichenfläche auf der Grafikkarte, nicht bewiesen. Messung: `node .shots/reste/G/v.mjs` und `v.mjs '&ohne=1'`.
 
 ## Figuren, Tiere, Verkehr
 - `src/life/people-bubble.js` (`Bubble.update`): Sprechblasen überdecken sich gegenseitig, und Namensschilder liegen auf Blasen (Bilder `.shots/gesamt-bild/k11-schirm-fahrt.png`, `c01-markt-regen.png`). Die Blasen sind Sprites in der Szene, nicht Teil von `src/ui`. Nötig: vor dem Zeichnen auf dem Bildschirm vergleichen, die fernere nach oben schieben oder verzögern, das Namensschild während der eigenen Blase ausblenden.
@@ -60,7 +62,6 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - Hauptbahnhof: Bahnsteige 2/3 und 4 sowie Gleis 2 und 4 liegen etwa 0,8 m zu hoch (`rail.json`).
 - Hafenkran-Spiel nutzt eine eigene Kulisse bei (-2352, 381) statt des echten Krans (`landmarks.byId.hafen.result.crane`).
 - Medaillen: neuer Maßstab in `docs/PRUEFUNG.md`. Bei vielen Spielen verfehlt der Anfänger-Bot Bronze (Druckerei, Angeln, Steinhüpfen, Tischtennis, Brötchen, Rudern).
-- `src/minigames/lib/ausfahrt-karten.js:47`: Auf der Streckenwahl steht „Sieben Strecken“, es sind acht. Besser die Zahl aus `STRECKEN.length` nehmen.
 - `src/minigames/lib/skat-worte.js:23`: Opa Herbert sagt beim Skat „Ich bin 79“, beim Boule und im Straßenrennen ist er 81. Er berlinert beim Boule stark und spricht beim Skat fast Hochdeutsch.
 - `src/minigames/games/strassenrennen.js:153`: Abbruch, Neustart und Neuladen kosten den Einsatz jetzt (`einsatzWeg` in `runner.js`). Offen ist die Obergrenze, zum Beispiel eine 100-€-Wette pro Spieltag.
 
@@ -102,6 +103,12 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - Gas nach einem Fenster: Wer W hält und dabei Handy oder Stellenanzeigen öffnet und schließt, muss W neu drücken. `ui.js` (`_schlucken`) leert die Tasten, `core/input.js:29` überhört die Wiederholung der gehaltenen Taste.
 
 ## Erledigt
+- Gegenprobe der letzten Runde (24.12., 10:40 bis 11:15): Beide Editionen vom Menü aus gefahren, Karte, Handy, Laden, Auftrag, 13 Spiele, Kapitel 1 bis zur ersten Fahrt, erste Minute der Mission, Konsole sauber. Schärfe auf ruhigem Rechner mit voller Szene (Markt, 1440×790 doppelt): Maßstab 0,63 → 0,88 bei 60 Bildern/s.
+- Skat auf dem Handy hochkant (`skat-anzeige.js`): Bei „Grand“ lag der Knopf „Ansagen“ zur Hälfte außerhalb, jetzt steht er in einer zweiten Zeile über den runden Knöpfen (390×844 und 360×640 geprüft).
+- Armbrust hochkant: Der erste Hinweis war links und rechts abgeschnitten, jetzt bricht er um und steht über den Bolzen. Minigolf hochkant: Die Kraftanzeige verdeckt Horsts Untertitel nicht mehr.
+- Wichteltour (`wichteltour-hud.js`): Schwebende Texte bleiben ganz im Bild und hochkant über dem Tacho.
+- Blick aus dem Zugfenster mit Gamepad (`trains-fahrt.js`, `schau`): rechnet mit der Zeit, bei 60 und 144 Bildern/s gleich weit.
+- Ausfahrt: Auf der Streckenwahl stehen jetzt acht Strecken.
 - Schärfe (`gfx/post.js` `_regeln`): Hat die Grafikkarte gemessen Luft, wächst der Bildmaßstab auch dann wieder, wenn der Prozessor unter 57,5 Bilder/s bremst.
 - Ruckler beim ersten Start der Feuerwehr (`gfx/programme.js` `_werfer`): Jede Spielart des gemeinsamen Schattenmaterials hat ein eigenes Fertig-Zeichen und wird nebenher übersetzt, nicht mehr am Block.
 - Ruckler beim ersten Stillstand (`ui/map.js` `#vorraete`, `ui/map-schrift.js` `setzen`): Die Karte entsteht in rund 65 kleinen Schritten nach `takt`, höchstens einer je Bild. Die Hälfte der Zeit war das Einlesen von 34 SVG-Zeichen auf einmal.
@@ -112,7 +119,7 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - Zielmarken rücken weich über eine Sprechblase und werden blass, wenn darüber kein Platz ist (`_marken`, `_blasen` in `ui.js`, `Bubble.offen` in `people-bubble.js`).
 - Schrankenmast und Andreaskreuz stehen nie näher als 2,2 m an einem Gleis (`schranken` in `roads-dekor.js`); bei (3580, −522) fährt kein Zug mehr durch den Mast.
 - Gras wächst weder durch flache Brückendecks (925, 383) noch auf der Fahrbahn der Pratauer Unterführung (`_pflanze` in `terrain.js`).
-- Bildrate in Spielen: Gamepad-Blick (`core/input.js`, `update(dt)`; der Ausgleich in `laternen` ist raus), Wurfgeste `steine`, feste Kamera in `runner.js`, Auslenken nach dem Ziel in `ausfahrt` und `wichteltour` rechnen mit der Zeit. Bei 60 Bildern/s unverändert. Die Kamera in `minigolf` tat es schon. Rest: Der Blick aus dem Zugfenster (`life/trains-fahrt.js`, `schau`) legt noch einen festen Anteil je Bild dazu.
+- Bildrate in Spielen: Gamepad-Blick (`core/input.js`, `update(dt)`; der Ausgleich in `laternen` ist raus), Wurfgeste `steine`, feste Kamera in `runner.js`, Auslenken nach dem Ziel in `ausfahrt` und `wichteltour` rechnen mit der Zeit. Bei 60 Bildern/s unverändert. Die Kamera in `minigolf` tat es schon.
 - Reisegruppe im Winter: nachgemessen, die 91 Punkte waren Streuung. Guter Bot 147 Punkte im Mittel (8 Läufe) gegen 125 im Sommer (24 Läufe), mittlerer 105 gegen 106; nur der Anfänger ist schwächer (25 gegen 46, Bronze ab 20). Medaillen bleiben gemeinsam. Messung: `node .shots/reste/rg.mjs weihnachten gut,mit,anf 8 4`.
 - Wichteltour ganz durchgespielt (Bot mit Tastenereignissen, `node .shots/reste/wichtel2.mjs gut|neu <name>`): Gold mit 76.276 Punkten und einmal ohne Medaille mit 5.900; Ergebniskarte, Geld, Rückweg in die Stadt und zweiter Start stimmen.
 - Handy hochkant (390×844): alle 45 Spiele im Bild geprüft, Überdeckungen behoben in Skat, Minigolf, Wichteltour, Armbrust, Ausfahrt, Ballon, Glocken, Hafenkran, Draisine, Feuerwehr, Kärcher, Laternen, Luftrennen, Sandsäcke, Schwan, Seifenkiste, Steinhüpfen, Stunt, Thesen, Torwand, dazu der Filmbalken quer im Bild bei Boule und Wikingerschach. Bilder: `node .shots/reste/hoch.mjs <ordner> <id,id>`.

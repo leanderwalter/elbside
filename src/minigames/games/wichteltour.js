@@ -85,7 +85,7 @@ export default {
     const q = S.suche(p.x, p.z, s.s, 42); s.s = q.s; s.seit = q.seit; if (q.d > 22) { if ((s.abT += dt) > 1.2) { const z = S.an(s.s + 5); g.marker('zurueck', { x: z.x, y: z.y + 1.4, z: z.z, label: 'Zurück auf Tour', icon: 'moped' }); } } else if (s.abT) { s.abT = 0; g.marker('zurueck', null); }
     let wurf = !r.ende && (I.pressed('fire') || I.pressed('talk')); if (s.bot && !r.ende) wurf = s.bot.update(dt, s.s, s.seit) || wurf; const R = s.R ??= {}; R.x = p.x; R.y = p.y; R.z = p.z; R.h = v.heading; R.v = v.speed; R.s = s.s; r.tick(dt, R, wurf);
     if (!r.ende && r.rest < s.tick - 1 && r.rest < 12) { s.tick = Math.ceil(r.rest); ton(g, 'count', .55, 1.1); }
-    if (r.ende) { const c = v.controls; v.auto = true; c.throttle = 0; c.brake = v.speed > .4 ? .55 : 1; c.steer *= .9; c.boost = 0; s.nach -= dt; if (s.nach <= 0) { const z = r.zahl, n = s.ziele.length; g.finish(r.punkte, { text: { de: `${z.treffer} von ${n} Päckchen zugestellt, ${z.voll} mitten in den Ring. ${z.martin ? 'Käthes Stollen ist gerettet.' : 'Den goldenen Stollen hat Martin.'}` } }); } }
+    if (r.ende) { const c = v.controls; v.auto = true; c.throttle = 0; c.brake = v.speed > .4 ? .55 : 1; c.steer *= exp(-6.32 * dt); c.boost = 0; s.nach -= dt; if (s.nach <= 0) { const z = r.zahl, n = s.ziele.length; g.finish(r.punkte, { text: { de: `${z.treffer} von ${n} Päckchen zugestellt, ${z.voll} mitten in den Ring. ${z.martin ? 'Käthes Stollen ist gerettet.' : 'Den goldenen Stollen hat Martin.'}` } }); } }
     zieh(s, dt, ctx); fahrer(g); leute(g, dt); martin(g, dt); teilchen(g, dt); zeige(g, dt); s.hud.zeige(dt, r, s.s); hinweis(g); s.heim?.setPos?.(p); s.heim?.setVolume?.(klemm(abs(v.speed) / 12, 0, 1) * .4);
   },
 

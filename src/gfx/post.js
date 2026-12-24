@@ -71,14 +71,14 @@ export class Nachbearbeitung {
   }
   /** Spielszene zeichnen, ohne das, was Häuser verdecken (gfx/sicht.js) */
   _szene(r, scene, c) { const s = this.ctx.sicht; s.offen = true; try { r.render(scene, c); } finally { s.offen = false; } }
-  /** Bildmaßstab: runter, wenn die Grafikkarte das Bild nicht in der Zeit schafft, wieder hoch, wenn Luft ist. Liegt es am Prozessor (Bildrate niedrig, Grafikkarte schnell), hilft ein kleineres Bild nicht und er bleibt.
+  /** Bildmaßstab: runter, wenn die Grafikkarte das Bild nicht in der Zeit schafft, wieder hoch, wenn Luft ist. Liegt es am Prozessor (Bildrate niedrig, Grafikkarte schnell), hilft ein kleineres Bild nicht: Er bleibt, und bei gemessener Luft der Grafikkarte wächst er trotzdem.
    *  Der erste Schritt nach unten halbiert nur die Kantenglättung (4 auf 2 Punkte, rund ein Sechstel der Zeit). Hoch ohne sichere Luft (die Karte taktet bei wenig Last herunter und wirkt dann langsamer) nur als Versuch; misslingt er, dauert es bis zum nächsten doppelt so lange. */
   _regeln(real) {
     if (document.hidden || this.warte > 0) { this.warte -= real; this.zeit = this.bilder = 0; return; } this.zeit += real; this.bilder++; if (this.zeit < .8) return;
     const fps = this.fps = this.bilder / this.zeit, t = this.zeit, g = this.uhr.ms(), s = this.scale, p = this.ctx.renderer.domElement.height, min = Math.min(.66, Math.max(.45, 450 / p)); this.gpu = g; this.zeit = this.bilder = 0;
     if (g !== null ? g > 16 || fps < 56 && g > 11 : fps < 52) {
       if (this.versuch > 0) this.sperre = Math.min(160, this.sperre * 2); this.versuch = this.gut = 0; if (!this.spar) { this.spar = true; this.neu(); this.warte = .5; this.uhr.leer(); } else if (s > min + .01) this._mass(Math.max(min, s * (g !== null ? Math.min(.95, Math.max(.8, Math.sqrt(13 / g))) : .92)));
-    } else if (s < 1 && fps > 57.5 && (g === null || g < 15.5)) { const n = Math.min(1, s + .06), luft = g !== null && g * (n / s) ** 2 < 12.4; this.gut += t; if (this.versuch > 0 && (this.versuch -= t) <= 0) this.sperre = 10; if (this.gut > (luft ? 2.4 : this.sperre)) { this.gut = 0; this.versuch = luft ? 0 : 6; this._mass(n); } }
+    } else if (s < 1 && (g === null ? fps > 57.5 : fps > 57.5 && g < 15.5 || g * (Math.min(1, s + .06) / s) ** 2 < 10.8)) { const n = Math.min(1, s + .06), luft = g !== null && g * (n / s) ** 2 < (fps > 57.5 ? 12.4 : 10.8); this.gut += t; if (this.versuch > 0 && (this.versuch -= t) <= 0) this.sperre = 10; if (this.gut > (luft ? 2.4 : this.sperre)) { this.gut = 0; this.versuch = luft ? 0 : 6; this._mass(n); } }
     else { this.gut = 0; if (this.spar && s === 1 && g !== null && g < 9.5) { this.spar = false; this.neu(); this.warte = 1; this.uhr.leer(); } }
   }
   _mass(s) { this.scale = Math.round(s * 32) / 32; this.warte = .5; this.uhr.leer(); this.ctx.save?.set?.('bildmass', this.scale); }

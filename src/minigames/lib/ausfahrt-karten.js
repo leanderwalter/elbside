@@ -1,4 +1,4 @@
-// Ausfahrt: die Streckenwahl (Straßenkarte mit den sieben Strecken) und die Ansichtskarte am Ende.
+// Ausfahrt: die Streckenwahl (Straßenkarte mit den acht Strecken) und die Ansichtskarte am Ende.
 import { STRECKEN, STUFEN } from './ausfahrt-daten.js';
 import { zeit, abstand, vogel, flasche, stil } from './ausfahrt-anzeige.js';
 import { VOGEL } from './ausfahrt-tore.js';
@@ -44,7 +44,7 @@ function spur(S) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0;
 export function waehle(ctx, { hole, merk, zuletzt }) {
   stil('ausfahrt-karten', CSS); const { ui } = ctx, best = ctx.save.get('ausfahrt', {}), start = Math.max(0, STRECKEN.findIndex((s) => s.id === zuletzt));
   return new Promise((fertig) => {
-    const d = document.createElement('div'); d.className = 'afk'; d.innerHTML = `<header><div><span class="kapital">Ausfahrt mit der Schwalbe</span><h2>Wohin heute?</h2></div><p>Sieben Strecken, alle wirklich da. Die gemalten Schwalben auf der Straße zeigen den Weg, Käthe erzählt den Rest.</p></header><div class="liste">${STRECKEN.map((s, i) => { const b = best[s.id]; return `<button class="zeile" data-i="${i}" style="--farbe:${s.farbe}"><svg class="spur" viewBox="0 0 40 40"></svg><span><b>${esc(s.name)}</b><i class="ziffern">&nbsp;</i></span><span class="hat ziffern">${b ? (ui.medal?.(b.medaille) ?? '') + zeit(b.zeit) : '<span class="neu">neu</span>'}</span></button>`; }).join('')}</div>
+    const d = document.createElement('div'); d.className = 'afk'; d.innerHTML = `<header><div><span class="kapital">Ausfahrt mit der Schwalbe</span><h2>Wohin heute?</h2></div><p>Acht Strecken, alle wirklich da. Die gemalten Schwalben auf der Straße zeigen den Weg, Käthe erzählt den Rest.</p></header><div class="liste">${STRECKEN.map((s, i) => { const b = best[s.id]; return `<button class="zeile" data-i="${i}" style="--farbe:${s.farbe}"><svg class="spur" viewBox="0 0 40 40"></svg><span><b>${esc(s.name)}</b><i class="ziffern">&nbsp;</i></span><span class="hat ziffern">${b ? (ui.medal?.(b.medaille) ?? '') + zeit(b.zeit) : '<span class="neu">neu</span>'}</span></button>`; }).join('')}</div>
       <div class="blatt"><canvas class="g"></canvas><canvas class="l"></canvas><div class="titel"></div></div><footer><div><p></p><div class="werte ziffern"></div></div><div class="btns"><button class="knopf rot" data-v="ok">Losfahren</button><button class="knopf leise" data-v="no">Lieber nicht</button></div></footer>`;
     const $ = (s) => d.querySelector(s), zeilen = [...d.querySelectorAll('.zeile')], grund = $('.g'), linie = $('.l'); let i = -1, S = null, sicht = null, t0 = 0, lebt = true, scharf = false; const zu = ui.panel(d, { modal: true, eigen: true, onEsc: () => ende(null), fokus: zeilen[start] });
     const ende = (id) => { if (!lebt) return; lebt = false; ab(); zu(); fertig(id); }, ab = ctx.bus.on('map:tiles', () => { if (!scharf) malGrund(); });

@@ -32,8 +32,8 @@ export class Fahrt {
     cam.override?.((c) => { const a = this.an; if (!a) return; const k = a.car.object3d; if (this.blick === 'innen') { V.copy(p.pos); V.y += a.sitz ? 1.18 : 1.56; if (a.sitz) { U.copy(a.L); U.x *= .92; U.y += 1.14; V.copy(a.car.toWorld(U)); } c.position.copy(V); Eu.set(-cam.pitch, cam.yaw, (a.car.dreh ? -1 : 1) * k.rotation.z * Math.cos(cam.yaw - a.car.heading) * .8); c.quaternion.setFromEuler(Eu); if (c.fov !== 68) { c.fov = 68; c.updateProjectionMatrix(); } if (c.near !== .06) { c.near = .06; c.updateProjectionMatrix(); } }
       else { const d = 17, q = clamp(cam.pitch, -.15, 1.3), h = Math.cos(q) * d; V.copy(k.position); c.position.set(V.x + Math.sin(cam.yaw) * h, V.y + 3 + Math.sin(q) * d, V.z + Math.cos(cam.yaw) * h); const g = this.ctx.world.height(c.position.x, c.position.z) + .6; if (c.position.y < g) c.position.y = g; c.lookAt(V.x, V.y + 2.4, V.z); } }, { blend: .3 });
   }
-  schau() {
-    const a = this.an, ctx = this.ctx, { input, cam, ui } = ctx; if (a?.art !== 'innen' || ctx.paused || ui.isOpen?.() || !cam.fn) return; const s = .0024 * ctx.settings.sens, g = input.gamepad, d = (v) => Math.abs(v ?? 0) < .14 ? 0 : v; cam.yaw = wrap(cam.yaw - input.look.x * s); cam.pitch = clamp(cam.pitch + input.look.y * s * (ctx.settings.invertY ? -1 : 1), -1.2, 1.2); if (g) { cam.yaw = wrap(cam.yaw - d(g.axes[2]) * .035); cam.pitch = clamp(cam.pitch + d(g.axes[3]) * .025, -1.2, 1.2); }
+  schau(dt = 1 / 60) {
+    const a = this.an, ctx = this.ctx, { input, cam, ui } = ctx; if (a?.art !== 'innen' || ctx.paused || ui.isOpen?.() || !cam.fn) return; const s = .0024 * ctx.settings.sens, g = input.gamepad, d = (v) => Math.abs(v ?? 0) < .14 ? 0 : v; cam.yaw = wrap(cam.yaw - input.look.x * s); cam.pitch = clamp(cam.pitch + input.look.y * s * (ctx.settings.invertY ? -1 : 1), -1.2, 1.2); if (g) { cam.yaw = wrap(cam.yaw - d(g.axes[2]) * 2.1 * dt); cam.pitch = clamp(cam.pitch + d(g.axes[3]) * 1.5 * dt, -1.2, 1.2); }
   }
 
   // --- vor der Zugbewegung: Figur im Bezug zum Wagen führen ---

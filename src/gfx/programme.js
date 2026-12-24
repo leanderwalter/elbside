@@ -16,12 +16,12 @@ const brief = (m, g, b, tief) => `${m.type} ${b} ${tief} ${m.name} ${m.side} ${m
 
 export class Programme {
   constructor(ctx) {
-    const r = this.r = ctx.renderer, malen = r.renderBufferDirect, ich = this; this.ctx = ctx; this.neu = []; this.offen = []; this.lager = []; this.kenne = new Set(); this.hoerer = []; this.zahl = { eilig: 0, vorrat: 0, geteilt: 0 }; this.scharf = false;
+    const r = this.r = ctx.renderer, malen = r.renderBufferDirect, ich = this; this.ctx = ctx; this.neu = []; this.offen = []; this.lager = []; this.kenne = new Set(); this.hoerer = []; this.zahl = { eilig: 0, vorrat: 0, geteilt: 0 }; this.scharf = false; this.werfer = new Map();
     this.kann = r.extensions.has('KHR_parallel_shader_compile') && !ctx.query.has('ohneprogramme'); this.ziel = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
     this.tiefe = { isScene: true, fog: null, environment: null, traverseVisible: (f) => ctx.scene.traverseVisible(f) }; // Schattenbilder kennen weder Nebel noch Umgebung
     if (this.kann) ctx.bus.on('landmark:built', ({ id }) => { const e = ctx.landmarks?.byId?.[id]; if (e?.object3d) this.vorrat(e.object3d); });
     if (this.kann) r.renderBufferDirect = (kamera, szene, geometrie, material, objekt, gruppe) => {
-      if (ich.scharf && (szene === null || szene === ctx.scene)) { const b = art(objekt, geometrie); if (!(material.glDa & b) && !ich._bereit(material, objekt, geometrie, b, szene === null)) return; }
+      if (ich.scharf && (szene === null || szene === ctx.scene)) { const b = art(objekt, geometrie), m = szene === null && material.type === 'MeshDepthMaterial' && material !== objekt.customDepthMaterial && !material.displacementMap ? ich._werfer(material, geometrie) : material; if (!(m.glDa & b) && !ich._bereit(m, objekt, geometrie, b, szene === null)) return; }
       malen(kamera, szene, geometrie, material, objekt, gruppe);
     };
   }
@@ -37,6 +37,13 @@ export class Programme {
     if (wurzel === this.ctx.scene) for (const m of PAESSE) if (!m.glDa) this.lager.push({ m, o: BUEHNE.mesh, b: 1, pass: true });
   }
 
+  /** Schatten: three.js zeichnet alle einfachen Werfer mit einem einzigen MeshDepthMaterial und stellt je Werfer Seite, Bild und Alphatest um. Jede Spielart ist ein eigenes Programm, das Fertig-Zeichen steht darum
+   *  an einem Stellvertreter je Spielart (und Lichtlage, siehe core/lichter.js), nicht am Material. Ohne Alphatest ändert das Bild am Schatten nichts: weg damit, halb so viele Spielarten */
+  _werfer(m, g) {
+    if (!(m.alphaTest > 0)) m.map = m.alphaMap = null; const L = this.ctx.lichter?.lage ?? '', k = m.side | (g.attributes.normal ? 4 : 0) | (m.alphaTest > 0 ? 8 : 0) | (m.map ? m.map.channel + 1 : 0) << 4 | (m.alphaMap ? m.alphaMap.channel + 1 : 0) << 7;
+    let W = this.werfer.get(L); if (!W) this.werfer.set(L, W = new Map()); let q = W.get(k); if (q) return q;
+    W.set(k, q = m.clone()); q.glLage = L || undefined; for (const n of ['map', 'alphaMap']) if (q[n]) { const c = q[n].channel; q[n] = new THREE.Texture(); q[n].channel = c; } return q; // leeres Bild: sonst hielte der Stellvertreter ein großes fest
+  }
   _bereit(m, o, g, b, tief) {
     if (m.glWart & b) return false; const s = brief(m, g, b, tief); if (this.kenne.has(s)) { m.glDa |= b; this.zahl.geteilt++; return true; }
     m.glWart |= b; this.neu.push({ m, o, b, tief, s, eilig: true }); return false;
