@@ -53,6 +53,7 @@ const CSS = `
 .bk-k{top:auto!important;bottom:calc(var(--k)*12);left:50%!important;transform:translateX(-50%);background:#2f5d4cf2;color:#fff6df;padding:calc(var(--k)*6) calc(var(--k)*18);border-radius:99px;font-size:calc(var(--k)*17);font-weight:600;white-space:nowrap;box-shadow:0 calc(var(--k)*3) calc(var(--k)*12) #0006;transition:opacity .2s}
 .bk-k.aus{opacity:0}.bk-k.neu{animation:bk-hop .3s cubic-bezier(.2,1.7,.4,1)}
 .bk-k b{font-size:calc(var(--k)*12);letter-spacing:.09em;text-transform:uppercase;color:#ffd76a;margin-right:calc(var(--k)*9)}
+.em-finger .bk-k{font-size:max(calc(var(--k)*17),13px)}.em-finger .bk-k b{font-size:max(calc(var(--k)*12),10.5px)}@media (orientation:portrait){.em-finger .bk-k{bottom:calc(var(--et-unten,118px) + 10px);width:max-content;max-width:94vw;padding:7px 14px;white-space:normal;text-align:center;border-radius:14px}} /* Handy: Käthes Ansage lesbar, hochkant über dem Knopf */
 .bk-pf{transition:opacity .15s}.bk-pf.aus{opacity:0}.bk-pf svg{position:absolute;width:calc(var(--k)*38);height:calc(var(--k)*38);left:calc(var(--k)*-19);bottom:0;animation:bk-pfeil .45s infinite alternate ease-in;filter:drop-shadow(0 calc(var(--k)*2) calc(var(--k)*3) #0008)}
 .bk-p{font-weight:900;white-space:nowrap;text-shadow:0 calc(var(--k)*2) 0 #0008,0 0 calc(var(--k)*8) #000a;color:#fff}
 .bk-p span{display:block;transform:translate(-50%,-50%);animation:bk-hoch 1.15s cubic-bezier(.15,.8,.3,1) forwards}

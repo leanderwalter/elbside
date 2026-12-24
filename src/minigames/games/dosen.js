@@ -32,7 +32,7 @@ const SPRUCH = { start: ['Drei Wurf, ein Schwan! Rein rechnerisch.', 'Kommse ran
 export default {
   id: 'dosen', cat: 'stadt', name: { de: 'Wittenberg aus Blech' },
   desc: { de: 'Detlef baut die Stadt aus Konservendosen nach, du wirfst sie um. Hauptgewinn ist ein Plüschschwan. Bisher hat ihn keiner gewonnen, sagt Detlef. Stolz.' },
-  how: [{ keys: 'Maus · Stick · WASD', de: 'Zielen: Das Kreuz ist der Einschlag' }, { keys: 'Maus links · Leertaste', de: 'Halten = Kraft. Viel Kraft rumst mehr, streut aber' }, { keys: 'Kunstwurf', de: 'Bande und Brezel geben Bonus, Glocke verdoppelt den nächsten Ball' }, { keys: 'Roter Ballon', de: 'Detlefs Wette: ein dicker Ball, alles dreifach. Bleibt was stehen, ist die Serie weg' }],
+  how: [{ keys: 'Maus · WASD', de: 'Zielen: Das Kreuz ist der Einschlag' }, { keys: 'Maus links · Leertaste', de: 'Halten = Kraft. Viel Kraft rumst mehr, streut aber' }, { keys: 'Kunstwurf', de: 'Bande und Brezel geben Bonus, Glocke verdoppelt den nächsten Ball' }, { keys: 'Roter Ballon', de: 'Detlefs Wette: ein dicker Ball, alles dreifach. Bleibt was stehen, ist die Serie weg' }],
   place: { x: B0.x, z: B0.z + 1.5, heading: 0 }, radius: 3, hour: 20.3, weather: 'clear',
   score: { unit: { de: 'Punkte' }, better: 'high', medals: [5000, 13000, 22500] },
 

@@ -43,16 +43,16 @@ export default {
       spanne(x, z, h, y, hoehen = [7.1, 6.3, 5.5, 4.9], weit = 18) { const nx = cos(h), nz = -sin(h); for (const H of hoehen) { const t = [-1, 1].map((q) => { const k = w.raycast(O.set(x, y + H, z), D.set(nx * q, 0, nz * q), weit, { noTerrain: true }); return k && k.dist > 1.8 && !['tree', 'post', 'furniture'].includes(k.kind) ? [k.x + nx * q * .04, y + H, k.z + nz * q * .04] : null; }); if (t[0] && t[1]) return t; } return null; },
     };
   },
-  /** nächsten Ort bauen, in Zeitscheiben; Hauswände müssen schon geladen sein */
+  /** nächsten Ort bauen, in Zeitscheiben; Hauswände müssen schon geladen sein. true = da geht gleich noch mehr */
   _baue() {
     const { ctx } = this; if (!this.job) {
       let best = null, m = 1e9; for (const e of this.orte.values()) { if (e.fertig || e.wart) continue; const d = this._weit(e); if (d < (ctx.booted ? e.o.nah : NAH) && d < m) { m = d; best = e; } } if (!best) return;
-      if (!best.da) { best.wart = true; ctx.world.loadAround(best.o.x, best.o.z, best.o.r + 20).then(() => { best.wart = false; best.da = true; }).catch(() => { best.wart = false; best.da = true; }); return; }
+      if (!best.da) { best.wart = true; ctx.world.loadAround(best.o.x, best.o.z, best.o.r + 20).then(() => { best.wart = false; best.da = true; }).catch(() => { best.wart = false; best.da = true; }); return true; }
       const w = new Werk(), H = this._helfer(best); if (best.o.id === 'rodelhang') this.rodel.H = H; this.job = { e: best, w, H, it: best.o.bau(w, H) };
     }
     const J = this.job, soll = takt.zeit(ctx, 'schmuck', ctx.booted ? 2.2 : 12); if (!soll) return; const t0 = performance.now(); let r; try { do r = J.it.next(); while (!r.done && performance.now() - t0 < soll); } catch (f) { console.error('[weihnachtsstadt]', J.e.o.id, f); r = { done: true }; }
     if (r.done) { const f = J.w.fertig(J.H.boden), N = [f.netz, f.punkte, f.flecken].filter(Boolean); J.e.netze = N; Object.assign(J.e, { netz: f.netz, punkte: f.punkte, flecken: f.flecken, fertig: true, dreiecke: f.dreiecke }); if (J.e.o.weitlauf) { const g = new Werk(); J.e.o.weitlauf(g, J.H); N.push(J.e.grob = g.fertig().netz); } ctx.programme?.ding([f.netz, f.punkte, f.flecken]); for (const m of N) { m.visible = false; m.updateMatrix(); this.wurzel.add(m); } this.job = null; this.uhr = 0; }
-    takt.nimm(ctx, performance.now() - t0);
+    takt.nimm(ctx, performance.now() - t0); return true;
   },
   /** Sichtbarkeit und Schatten nach Entfernung */
   _zeige() {
@@ -64,7 +64,7 @@ export default {
     // An ab der Dämmerung; am Tag glimmt es nur, bei Schneefall und Nebel etwas mehr. Tief in der Nacht bleiben die Lichter an: Es ist Dezember.
     const soll = max(.1 + (w === 'snow' || w === 'fog' ? .16 : 0), glatt(.02, .34, n)); this.licht += (soll - this.licht) * min(1, real * 1.5); U.uAn.value = this.licht; U.uZeit.value = (U.uZeit.value + (ctx.paused ? 0 : real)) % 3600; U.uAuge.value.copy(this.pos); U.uPx.value = ctx.renderer.bildHoehe / (2 * Math.tan(ctx.camera.fov * Math.PI / 360)); U.uNebel.value += ((w === 'fog' ? 1 : w === 'snow' ? .16 : 0) - U.uNebel.value) * min(1, real);
     FASSADE.uAdvent.value = .05 + .95 * glatt(0, .22, n) * (h > .6 && h < 5 ? .25 : 1); // Fenster: nach halb eins gehen die Bögen nach und nach aus
-    this._baue(); if ((this.uhr -= real) < 0) { this.uhr = .35; this._zeige(); }
+    const t = performance.now(); while (this._baue() && !ctx.booted && performance.now() - t < 24); if ((this.uhr -= real) < 0) { this.uhr = .35; this._zeige(); }
   },
   update(dt) { if (!this.an || !dt) return; this.streu.update(dt); this.rodel.update(dt); for (const e of this.orte.values()) e.leben?.update(dt); },
 };

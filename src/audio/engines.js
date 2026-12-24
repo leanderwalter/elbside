@@ -3,7 +3,7 @@ import { ease } from './graph.js';
 import { MOTOREN } from './engine-core.js';
 import kern from './engine-core.js?raw';
 import worklet from './engine-worklet.js?raw';
-const REACH = { car: [6, 170], sport: [8, 270], trabant: [7, 210], moped: [6, 210], moto: [7, 250], truck: [9, 260], bus: [8, 220], tractor: [9, 300], boat: [8, 260], ship: [22, 700], plane: [20, 1300], heli: [26, 1600], train: [20, 800], electric: [3.5, 45] };
+const REACH = { car: [6, 170], sport: [8, 270], hyper: [10, 340], trabant: [7, 210], moped: [6, 210], moto: [7, 250], truck: [9, 260], bus: [8, 220], tractor: [9, 300], boat: [8, 260], ship: [22, 700], plane: [20, 1300], heli: [26, 1600], train: [20, 800], electric: [3.5, 45] };
 const ART = { auto: 'car', van: 'car', transporter: 'car', pickup: 'car', kleinwagen: 'car', limousine: 'car', kombi: 'car', taxi: 'car', polizei: 'car', wartburg: 'trabant', sportwagen: 'sport', race: 'sport', trabi: 'trabant', twostroke: 'trabant', simson: 'moped', scooter: 'electric', escooter: 'electric', ebike: 'electric', golfcart: 'electric', lastenrad: 'electric', motorrad: 'moto', motorcycle: 'moto', motorbike: 'moto', bike: 'moto', lkw: 'truck', feuerwehr: 'truck', muellwagen: 'truck', diesel: 'truck', kehrmaschine: 'bus', traktor: 'tractor', motorboot: 'boat', jetski: 'moto', ferry: 'ship', fahrgastschiff: 'ship', schiff: 'ship', airplane: 'plane', propeller: 'plane', sportflugzeug: 'plane', doppeldecker: 'plane', helicopter: 'heli', hubschrauber: 'heli', rotor: 'heli', zug: 'train', tram: 'train', draisine: 'train', elektro: 'electric', other: 'car', moto: 'moto' };
 const num = (v, d = 0) => Number.isFinite(v) ? v : d;
 class Motor {

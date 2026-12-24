@@ -20,7 +20,7 @@ export default {
   _pech(it, e) { it.fehler = (it.fehler ?? 0) + 1; if (it.fehler === 1) console.error('[interact]', it.label, e); },
   _text(it) { try { return typeof it.label === 'function' ? it.label() : it.label; } catch (e) { this._pech(it, e); return null; } },
   /** steht die Figur direkt an einem freien Fahrzeug? */
-  _fahrzeug(p) { const { player, vehicles } = this.ctx, v = player.near; return !!v && !v.driver && v.enterable !== false && (vehicles?.gap?.(v, p.x, p.z) ?? Math.hypot(v.pos.x - p.x, v.pos.z - p.z) - 1) < (v === this.ctx.schwalbe?.mine ? 2.6 /* sie rollt beim Absteigen noch ein Stück */ : v.kind === 'moto' || v.kind === 'bike' ? 1.6 : .9); },
+  _fahrzeug(p) { const { player, vehicles } = this.ctx, v = player.near; return !!v && !v.driver && v.enterable !== false && (vehicles?.gap?.(v, p.x, p.z) ?? Math.hypot(v.pos.x - p.x, v.pos.z - p.z) - 1) < (v === this.ctx.schwalbe?.mine ? this.ctx.schwalbe.eben > this.ctx.time.now ? 7.5 /* gepfiffen oder gestürzt, wie in player.js */ : 2.6 /* sie rollt beim Absteigen noch ein Stück */ : v.kind === 'moto' || v.kind === 'bike' ? 1.6 : .9); },
   /** Enter und E als F. Nicht, solange Text, Film, Karte oder Spiel die Taste brauchen, und erst .35 s danach: Das Enter, das eine Karte schließt, soll nicht auch noch absteigen */
   _umweg() {
     const { input, player, ui, minigames, story, cam, playing } = this.ctx, n = performance.now(), html = document.documentElement.classList; if (!playing || player.locked || minigames?.active || ui._sub || ui.isOpen?.() || ui.imFilm?.() || cam?.photo || html.contains('st-redet') || html.contains('st-kino') || n - (this._zul ?? 0) > 300) this._laut = n; this._zul = n; if (n - this._laut < 350 || input.pressed('use')) return;

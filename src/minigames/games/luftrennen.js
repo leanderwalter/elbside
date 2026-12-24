@@ -23,7 +23,7 @@ const K_CRASH = { wand: ['Das Haus weicht nicht aus. Du schon.', 'Denkmalschutz 
 export default {
   id: 'luftrennen', cat: 'luft', name: { de: 'Luftrennen Wittenberg' },
   desc: { de: 'Sechzehn Kilometer, dreißig Tore, ein Doppeldecker von 1934. Der Motor bekommt Lachgas aus dem Stickstoffwerk. Du auch, wenn du nicht aufpasst.' },
-  how: [{ keys: 'A D', de: 'Kurven' }, { keys: 'Leertaste', de: 'Hoch' }, { keys: 'Shift', de: 'Runter' }, { keys: 'Q E', de: 'Hochkant durch rote Tore' }, { keys: 'W', de: 'Lachgas!' }, { keys: 'S', de: 'Bremsen' }, { keys: '↑ ↓', de: 'Auch hoch und runter' }, { keys: 'C', de: 'Kamera' }],
+  how: [{ keys: 'A D', de: 'Kurven' }, { keys: 'Leertaste', de: 'Hoch' }, { keys: 'Shift', de: 'Runter' }, { keys: 'Q E', de: 'Hochkant durch rote Tore' }, { keys: 'W', de: 'Lachgas!' }, { keys: 'S', de: 'Bremsen' }, { keys: '↑ ↓', de: 'Wie ein Steuerknüppel: ↓ zieht hoch, ↑ drückt runter' }, { keys: 'C', de: 'Kamera' }],
   place: { x: -8, z: 676, heading: 1.1 }, radius: 3.5, hour: 16.4, weather: 'clear', countdown: true,
   score: { unit: 's', better: 'low', medals: [155, 91, 73], fmt: (v) => zeit(v) },
 

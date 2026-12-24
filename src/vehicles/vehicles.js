@@ -40,7 +40,7 @@ export default {
     try { const mk = def.create ?? def.make; v = mk ? mk.call(def, ctx, opt) : new (def.wheels ? WheelVehicle : Vehicle)(ctx, type, def, opt); } catch (e) { console.error('[fahrzeug]', type, e); return null; } if (!v) return null;
     v.type ??= type; v.def ??= def; v.name ??= def.name; v.controls ??= {}; v.temp = !!o.temp; if (o.driver) v.driver = o.driver; v.core = v instanceof Vehicle; v.wheeled = v instanceof WheelVehicle; v.removed = v.disposed = false; v.instanced = !!def.build; if (v.instanced) { v.color ??= def.colors ? def.colors[(o.seed ?? Math.random() * 997 | 0) % def.colors.length] : null; v.plate = o.seed != null ? o.seed * .618 % 1 : Math.random(); }
     if (v.core) { v._road = this._road ??= this._roadFn(); if (!v.placed) v.place(x, z, heading, o.y); } else if (!v.placed) { v.pos?.set(x, o.y ?? ctx.world.ground(x, z).y, z); v.heading = heading; } ctx.programme?.ding(v.object3d, null, true); if (v.object3d && !v.object3d.parent) ctx.scene.add(v.object3d);
-    if (def.parts) for (const p of def.parts) { const m = partMesh(p.build); m.position.set(...p.pos); m.userData.part = p; v.object3d.add(m); (v.partMeshes ??= []).push(m); } this.list.push(v); return v;
+    if (def.parts) for (const p of def.parts) { const m = partMesh(p.build, true, def.schneefrei); m.position.set(...p.pos); m.userData.part = p; v.object3d.add(m); (v.partMeshes ??= []).push(m); } this.list.push(v); return v;
   },
   /** Straßenaufbau über dem Gelände (ctx.roads.height), kurz gemerkt je Viertelmeter */
   _roadFn() { const r = this.ctx.roads; return typeof r?.height === 'function' ? (x, z, g) => { const h = r.height(x, z); return h > 0 ? g + h : g; } : null; },

@@ -102,7 +102,7 @@ export const TAFELN = [
   ["thesentuer", -410.9, 0.3, 1.32],
   ["schlossturm", -395.6, -7.6, -0.21],
   ["lutherdenkmal", -10.8, -0.9, 2.95],
-  ["plastikluther", -0.5, 8.5, 2.95],
+  ["plastikluther", -4, 12, 2.95], // nicht näher an die Fahrlinie von „Reife Leistung“ (z = 4 bis 11): dort stand sie im Weg
   ["roehrwasser", 23.3, 60.5, 1.66],
   ["kuckucksbier", 18.3, 54.6, 1.7],
   ["weltuntergang", -2.3, -25.3, 1.87],

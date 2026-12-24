@@ -385,7 +385,14 @@ const menu = {
     const A = c.getBoundingClientRect(), ax = (A.left + A.right) / 2, ay = (A.top + A.bottom) / 2; let best = null, m = 1e9, um = null, mu = 1e9;
     for (const e of l) { if (e === c) continue; const B = e.getBoundingClientRect(), bx = (B.left + B.right) / 2, by = (B.top + B.bottom) / 2, v = dx ? (bx - ax) * dx : (by - ay) * dy, luecke = dx ? (dx > 0 ? B.left - A.right : A.left - B.right) : dy > 0 ? B.top - A.bottom : A.top - B.bottom, quer = dx ? Math.max(0, B.top - A.bottom + 2, A.top - B.bottom + 2) : Math.max(0, B.left - A.right + 2, A.left - B.right + 2), mitte = dx ? Math.abs(by - ay) : Math.abs(bx - ax);
       if (v > 3 && luecke > -Math.min(dx ? A.width : A.height, dx ? B.width : B.height) * .5) { const s = Math.max(0, luecke) + quer * 3 + mitte * .25; if (s < m) { m = s; best = e; } } else if (dy && v < 0) { const s = v + quer * 6 + mitte; if (s < mu) { mu = s; um = e; } } }
-    const n = best ?? (dy && querOk(c, um) ? um : null); if (n) { n.focus({ preventScroll: true }); n.scrollIntoView({ block: 'nearest' }); }
+    if (dy && this._rolle(dy, c, best)) return; const n = best ?? (dy && querOk(c, um) ? um : null); if (n) { n.focus({ preventScroll: true }); n.scrollIntoView({ block: 'nearest' }); }
+  },
+  /** Blatt länger als das Bild (Handy mit Controller): Steuerkreuz und Pfeiltasten rollen es, bevor es weiterspringt. n = wohin es sonst ginge */
+  _rolle(dy, c, n) {
+    const F = this.mod.hidden ? this.el?.querySelector('.em-feld') : null, rest = F ? dy > 0 ? F.scrollHeight - F.clientHeight - F.scrollTop : F.scrollTop : 0; if (rest < 3) return false;
+    const R = F.getBoundingClientRect(), S = R.height * .4, ueber = (e) => { const r = e.getBoundingClientRect(); return dy > 0 ? r.bottom - R.bottom : R.top - r.top; }; let w = S; // ueber: so weit steht es noch hinter dem Rand
+    if (n && F.contains(n)) { const u = F.contains(c) ? ueber(c) : 0; if (u > 3) w = Math.min(S, u + 3); else if (ueber(n) <= R.height) return false; } else if (n && dy > 0 && n.getBoundingClientRect().bottom <= R.top + 3) return false; // noch über dem Blatt: Reiter, Wahl
+    F.scrollTop += dy * w * F.clientHeight / R.height; return true;
   },
   _fokus(e) { if (!e?.matches?.('[data-f]') || e === this.zul) return; this.zul = e; if (!this.leise) this._ton('hover', .35); if (e.dataset.spiel) this._karteikarte(e.dataset.spiel); if (e.dataset.ort) this._ortZeigen(+e.dataset.ort); },
   _ton(n, vol = .7) { this.ctx.audio?.play?.(n, { vol }); },

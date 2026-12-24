@@ -38,14 +38,14 @@ export class Input {
     addEventListener('mousemove', (e) => { this.mouse.x = e.clientX; this.mouse.y = e.clientY; if (this.locked || this.mouse.buttons & 1 && this.dragLook) { this.mouse.dx += e.movementX; this.mouse.dy += e.movementY; } });
     el.addEventListener('wheel', (e) => { this.mouse.wheel += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
     document.addEventListener('pointerlockchange', () => {
-      const war = this.locked; this.locked = document.pointerLockElement === el; if (!war || this.locked) return; this.losUm = performance.now();
-      if (this.losUm - this.frei > 400) { const c = this.bind.pause.k[0]; this.hit.add(c); this.typed.push(c); } // Esc bei gefangener Maus schluckt der Browser. Hat das Programm den Zeiger nicht selbst freigegeben, war es Esc
+      const war = this.locked; this.locked = document.pointerLockElement === el; if (!war || this.locked) { if (!war) this.selbst = false; return; } this.losUm = performance.now();
+      if (!this.selbst && this.losUm - this.frei > 400) { const c = this.bind.pause.k[0]; this.hit.add(c); this.typed.push(c); } this.selbst = false; // Esc bei gefangener Maus schluckt der Browser. Hat das Programm den Zeiger nicht selbst freigegeben (selbst: Die Meldung kann bei einem langen Bild viel später kommen), war es Esc
     });
     navigator.keyboard?.getLayoutMap?.().then((m) => { this.plan = m; this.stand++; }).catch(() => {});
     this.dragLook = true;
   }
   lock() { if (this.finger) return; /* sonst kommen Fingertipps nur noch mit 0,0 an */ if (!this.locked) try { this.el.requestPointerLock()?.catch?.(() => {}); } catch { /* egal */ } }
-  unlock() { this.frei = performance.now(); if (document.pointerLockElement) document.exitPointerLock(); }
+  unlock() { this.frei = performance.now(); if (document.pointerLockElement) { this.selbst = true; document.exitPointerLock(); } }
   /** war die Maus gerade noch gefangen? (dann fängt „Weiter" sie wieder ein) */
   warFest() { return this.locked || performance.now() - this.losUm < 600; }
   /** eigene Belegung eintragen: {aktion: Tastencode}. stand zählt mit, danach zeichnen sich Hinweise neu */

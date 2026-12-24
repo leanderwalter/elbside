@@ -90,7 +90,7 @@ export class GroundPlants {
 
   /** Blumen und Grasbüschel in einem Quadrat [x, z, r², …], null = dort noch nicht gewachsen. Die kurzen Halme in terrain.js lassen ihnen den Platz, sonst stecken beide ineinander */
   bueschel(x0, z0, s) {
-    const m = this.meadow, S = m.s, o = []; for (let i = Math.floor((x0 - .4) / S); i <= Math.floor((x0 + s + .4) / S); i++) for (let j = Math.floor((z0 - .4) / S); j <= Math.floor((z0 + s + .4) / S); j++) { const c = m.map.get(i * 65536 + j); if (!c) return null; const a = c.a; if (a) for (let k = 0; k < a.length; k += 8) if (a[k] > x0 - .4 && a[k] < x0 + s + .4 && a[k + 2] > z0 - .4 && a[k + 2] < z0 + s + .4) o.push(a[k], a[k + 2], (a[k + 4] * .42) ** 2); } return o;
+    const m = this.meadow, S = m.s, o = []; for (let i = Math.floor((x0 - .4) / S); i <= Math.floor((x0 + s + .4) / S); i++) for (let j = Math.floor((z0 - .4) / S); j <= Math.floor((z0 + s + .4) / S); j++) { const c = m.map.get(i * 65536 + j); if (!c) return null; const a = c.a; if (a) for (let k = 0; k < a.length; k += 8) if (a[k] > x0 - .4 && a[k] < x0 + s + .4 && a[k + 2] > z0 - .4 && a[k + 2] < z0 + s + .4) o.push(a[k], a[k + 2], (a[k + 4] * .42) ** 2); } if (this.kahl) for (const [x, z, r] of this.kahl) if (x > x0 - r && x < x0 + s + r && z > z0 - r && z < z0 + s + r) o.push(x, z, r * r); /* kahl = [[x, z, r]]: Pflaster eines Wahrzeichens, hier wächst kein Halm */ return o;
   }
 
   /** Uferlinien in 48-m-Zellen einsortieren, höchstens 12 m je Stück */

@@ -70,7 +70,7 @@ export default {
     });
     bus.on('story:reward', (e) => { if (['moped', 'schwalbe', 'simson'].includes(e?.vehicle)) this.give({ v: this._ausGeschichte(), still: true }); });
     bus.on('story:end', ({ id, done }) => { if (id === 'k1' && done && !this.bekommen) this.give({ v: this._ausGeschichte(), still: true }); this.kapitel = null; });
-    bus.on('player:exit', ({ v }) => { if (v !== this.mine || !v) return; this.st.sitzt = false; this._merkeOrt(); this.merken(); this.ruht = 0; if (v.nachSturz) this._marke(true); /* nach dem Sturz zeigt sie, wo sie liegt */ else if (this.rufMarke) this._marke(false); });
+    bus.on('player:exit', ({ v }) => { if (v !== this.mine || !v) return; this.st.sitzt = false; this._merkeOrt(); this.merken(); this.ruht = 0; if (v.nachSturz) { this._marke(true); this.eben = ctx.time.now + 12; } /* nach dem Sturz zeigt sie, wo sie liegt, und F gehört ihr wie nach dem Pfiff: Wer fliegt, landet gut 4 m vor ihr, sie liegt dann hinter der Kamera */ else if (this.rufMarke) this._marke(false); });
     bus.on('player:enter', ({ v }) => { if (v !== this.mine || !v) return; this.st.sitzt = true; this.fahrt0 = this.fahrt; this._marke(false); this.merken(); this.neuGepfiffen = 0; });
     bus.on('minigame:start', () => { this.auftritt && this._fertig(true); this._marke(false); });
     addEventListener('pagehide', () => { if (this.mine) { this._merkeOrt(); this._schreib(); } });

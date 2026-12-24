@@ -4,6 +4,8 @@ import { rand, ragt, tuerNah, halteNah, stammNah, streckeBox } from '../world/fu
 const R_IN = 150, R_OUT = 185, MAX = 64;
 /** Luft zu fremden Fahrbahnen, zu Wegen und zur Fußgängerzone */
 const FREMD = rand(.3, .2, .3);
+/** Einfahrten, die immer frei bleiben, samt der Fahrbahn davor zum Herausfahren: [x, z, Radius] */
+const EINFAHRTEN = [[18, -917.3, 6.6]]; // Garage an der Lünette (src/landmarks/garage.js)
 /** stecken zwei Stellplätze ineinander? */
 const eng = (a, b) => { const dx = b.x - a.x, dz = b.z - a.z; if (Math.abs(dx) > 5.2 || Math.abs(dz) > 5.2) return false; const C = Math.cos(a.heading), S = Math.sin(a.heading), u = -Math.sin(b.heading) * 1.4, v = -Math.cos(b.heading) * 1.4, p = [[dx - u, dz - v], [dx + u, dz + v]].map(([x, z]) => [C * x - S * z, S * x + C * z]); return streckeBox(...p[0], ...p[1], .92, 2.3) < .92; };
 const hash = (a, b, c = 0) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 2147483647); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
@@ -28,7 +30,7 @@ export class Parking {
   constructor(ctx, fleet) { this.ctx = ctx; this.fleet = fleet; this.slots = new Map(); this.edges = new Map(); this.lots = new Map(); this.t = this.vor = this.rx = this.rz = 0; this.queue = []; this.on = !ctx.query.has('nopark'); this.density = 1; }
   /** Darf hier auf Dauer ein Auto stehen? Nicht auf fremden Fahrbahnen, Rad- und Fußwegen, nicht vor Haustüren (1,2 m), nicht 15 m vor und hinter einer Haltestelle. eigen: Kanten, an denen es parkt */
   taugt(x, z, h, eigen) {
-    const w = this.ctx.world, C = Math.cos(h), S = Math.sin(h); if (tuerNah(x, z, 1.2, h, 1.8, 4.5)) return false; for (const p of halteNah(w, x, z, 17)) { const dx = p.x - x, dz = p.z - z; if (Math.abs(C * dx - S * dz) < 10.5 && Math.abs(S * dx + C * dz) < 15) return false; }
+    const w = this.ctx.world, C = Math.cos(h), S = Math.sin(h); if (tuerNah(x, z, 1.2, h, 1.8, 4.5) || EINFAHRTEN.some((e) => Math.hypot(e[0] - x, e[1] - z) < e[2])) return false; for (const p of halteNah(w, x, z, 17)) { const dx = p.x - x, dz = p.z - z; if (Math.abs(C * dx - S * dz) < 10.5 && Math.abs(S * dx + C * dz) < 15) return false; }
     return !ragt(w, x, z, h, 1.8, 4.5, eigen ? (e) => eigen.has(e) ? 0 : FREMD(e) : FREMD);
   }
   /** feste Plätze dieser Kante */

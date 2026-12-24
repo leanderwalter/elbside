@@ -27,7 +27,7 @@ const kugel = (p, q, m, r) => { const dx = q.x - p.x, dy = q.y - p.y, dz = q.z -
 export default {
   id: 'tintenfass', cat: 'geschick', name: { de: 'Das Tintenfass' },
   desc: { de: 'Luther übersetzt, der Teufel stört. Die Geschichte gehört zwar auf die Wartburg, aber das hat ihm keiner gesagt. Also: Tintenfass nehmen und zielen.' },
-  how: [{ keys: 'Maus · Stick · WASD', de: 'Zielen (Shift: ruhige Hand)' }, { keys: 'Maus links · Leertaste', de: 'Halten = weiter und gerader. Bei Gold loslassen: Riesenklecks' }, { keys: 'Grüner Teufel', de: 'Klaut Luthers Seiten. Jede gerettete zählt am Ende 400' }, { keys: 'Kater Erasmus', de: 'Ist echt und kostet Punkte. Außer ihm wachsen Hörner' }],
+  how: [{ keys: 'Maus · WASD', de: 'Zielen (Shift: ruhige Hand)' }, { keys: 'Maus links · Leertaste', de: 'Halten = weiter und gerader. Bei Gold loslassen: Riesenklecks' }, { keys: 'Grüner Teufel', de: 'Klaut Luthers Seiten. Jede gerettete zählt am Ende 400' }, { keys: 'Kater Erasmus', de: 'Ist echt und kostet Punkte. Außer ihm wachsen Hörner' }],
   place: { x: 606, z: 250, heading: PI }, radius: 3, hour: 21, weather: 'clear',
   score: { unit: { de: 'Punkte' }, better: 'high', medals: [3300, 24000, 36000] },
 

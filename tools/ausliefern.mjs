@@ -56,13 +56,16 @@ function lizenzen() {
 }
 /** Häuserkacheln: Name (n) und OSM-Nummer (o) liest das Spiel nicht, unter den Namen sind auch Praxen und Inhaber. Schilder und Karte nehmen poi.json. */
 function schlank() { const O = join(DIST, 'data/buildings'); for (const n of readdirSync(O)) if (/^\d+_\d+\.json$/.test(n)) { const d = JSON.parse(readFileSync(join(O, n), 'utf8')); for (const b of d.b ?? []) { delete b.n; delete b.o; } writeFileSync(join(O, n), JSON.stringify(d)); } }
+/** Kleine Betriebe, die den vollen Namen einer Person tragen: In der veröffentlichten Fassung steht nur das Gewerbe auf Schild und Karte. */
+const OHNE_PERSON = [['Anja Geese', 'Nageldesign'], ['Wolfgang Quarg', 'Autolackierwerkstatt'], ['H. Gnauck', 'Elektrofachhandel & Einbauküchen'], ['Stephen Painter', 'Geigen- und Gitarrenbau'], ['Ralf Wunderlich', 'TV & Video'], ['Samuel Kopsch', 'Autowerkstatt'], ['Matthias Derda', 'Tabakbörse'], ['Olaf Klietsch', 'Apotheke im Ärztehaus an der Christuskirche'], ['Birgit Raffael', 'Bäckerei'], ['Steffen Ahrens', 'Landbäckerei']];
+function ohnePerson() { const f = join(DIST, 'data/poi.json'), d = JSON.parse(readFileSync(f, 'utf8')); for (const p of d.poi ?? []) { const q = p.n && OHNE_PERSON.find(([wer]) => p.n.includes(wer)); if (q) p.n = q[1]; } writeFileSync(f, JSON.stringify(d)); }
 async function bauen() {
   const bilder = startbilder(), M = join(DIST, '.vite/manifest.json'), seit = Date.now();
   await build({ root: WURZEL, logLevel: 'warn', build: { outDir: DIST, emptyOutDir: true, manifest: true, chunkSizeWarningLimit: 5000 } });
   // Welche Programmteile lädt der Start? Einstieg -> Systeme -> was Systeme beim Aufbau holen (Spiele, Kapitel, Wahrzeichen, Fahrzeuge). Tiefer Liegendes und die Ausweichteile kommen erst bei Bedarf.
   const man = JSON.parse(readFileSync(M, 'utf8')), fehler = bauFehler(man, seit), js = new Set(), tief = new Map(), SPAETER = /rapier|roads-werk\b|map-worker/;
   const geh = (k, t) => { if (SPAETER.test(k) || (tief.get(k) ?? 99) <= t) return; tief.set(k, t); const c = man[k]; if (!c) return; js.add(c.file); for (const i of c.imports ?? []) geh(i, t); if (t < 2) for (const i of c.dynamicImports ?? []) geh(i, t + 1); }; geh('index.html', 0);
-  rmSync(join(DIST, '.vite'), { recursive: true }); lizenzen(); schlank();
+  rmSync(join(DIST, '.vite'), { recursive: true }); lizenzen(); schlank(); ohnePerson();
   // Daten: gepackte Fassungen, Startbilder, die 16 Häuserkacheln rund um den Markt
   const D = (n) => join(DIST, 'data', n), fassung = {}; for (const [von, zu, art, w] of [['terrain.bin', 'terrain.pak', 'relief', 2561], ['trees.bin', 'trees.pak', 'spalten']]) { if (!existsSync(D(von))) continue; const b = readFileSync(D(von)), p = packen(b, art, w); if (!entpacken(p, art, w).equals(b)) throw new Error(zu + ' lässt sich nicht fehlerfrei auspacken'); writeFileSync(D(zu), p); fassung['data/' + von] = ['data/' + zu, art, ...(w ? [w] : [])]; }
   for (const [von, zu] of Object.entries(bilder)) fassung['data/' + von] = ['data/' + zu];

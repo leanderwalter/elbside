@@ -31,7 +31,7 @@ const BESETZT = [{ de: 'Besetzt. Und die Tür ist zu.' }, { de: 'Da sitzt schon 
 const DU = { seed: 1, figur: 'held', female: false, age: 29, height: 1.86, fat: -.12, hs: .98, skin: '#d9a178', hair: 'fade', hairColor: '#2a1c14', beard: 'stoppel', outfit: 'held' };
 export default {
   id: 'player', heading: 0, mode: 'foot', locked: false, vehicle: null, platform: null, visible: true, camHidden: false, grounded: true, chuteAllowed: true, canExit: null, fireHandler: null,
-  sprinting: false, tumble: null, climb: null, seat: null, entering: null, near: null, rollt: null, besetzt: null, runter: null, eben: null, ebenT: 0,
+  sprinting: false, tumble: null, climb: null, seat: null, entering: null, near: null, rollt: null, besetzt: null, runter: null, eben: null, ebenT: 0, frueh: 0,
 
   init(ctx) {
     const V = ctx.THREE.Vector3, M = ctx.THREE.Matrix4, Q = ctx.THREE.Quaternion; this.ctx = ctx; this.pos = new V(-40, 0, 20); this.vel = new V(); this.locks = new Set(); this.safe = new V(); this.last = new V(); this.lastO = new V();
@@ -238,7 +238,7 @@ export default {
   // --- Einsteigen, Aussteigen ---
   /** Was tut F gerade? Liegt auf F etwas anderes (Laden, Spiel, Geschichte, siehe interact.js), dann nichts von hier */
   angebot() {
-    const v = this.vehicle; if (!this.free) return null; if (v) return !this._darfAb(v) ? null : this.bremstAb ? { art: 'springen', text: { de: 'Abspringen' }, v } : { art: 'ab', text: runter(v), v };
+    const v = this.vehicle; if (!this.free) return null; if (v) return !this._darfAb(v) || v.sturzT > 0 /* fliegt gerade */ ? null : this.bremstAb ? { art: 'springen', text: { de: 'Abspringen' }, v } : { art: 'ab', text: runter(v), v };
     if (this.seat || this.entering || this.ctx.interact?.cur?.use) return null; const w = this.near ?? this.rollt; if (w) return { art: w === this.rollt ? 'winken' : w.driver || this._fremd(w) ? 'klauen' : 'auf', text: this._verb(w), v: w }; return this.besetzt ? { art: 'besetzt', text: { de: 'Anklopfen' }, v: this.besetzt } : null;
   },
   get bremstAb() { return !!this.runter?.v0; },
@@ -247,14 +247,14 @@ export default {
   _verb(v) { return this._fremd(v) ? { de: KLAU[v.type] ?? KLAU[v.kind] ?? 'Auto klauen' } : { bike: { de: 'Aufsteigen' }, moto: { de: 'Aufsteigen' }, boat: { de: 'An Bord gehen' } }[v.kind] ?? (v.type === 'pferd' ? { de: 'Aufsitzen' } : { de: 'Einsteigen' }); },
   _entry(dt) {
     const { input, ui } = this.ctx; if (!this.free || this.entering || this.tumble || this.climb || this.mode === 'chute' || this.mode === 'fall') { this.near = this.rollt = this.besetzt = null; this.prompt('use', null); return; }
-    const F = input.pressed('use'); if ((this.scan -= dt) < 0 || F && !this.near && this.scan < .13) { this.scan = .12; this._umschau(); } let a = this.angebot(); this.prompt('use', a?.text ?? null); const n = this.ctx.time.now; if (a?.art === 'winken') { this.eben = a; this.ebenT = n + .35; } else if (F && !a && n < this.ebenT && !this.eben.v.removed && this.eben.v.takeable && !this.ctx.interact?.cur?.use) a = this.eben; /* Das Auto war eben noch zu haben: Der Druck kam für das Auge rechtzeitig */ if (!a || !F) return;
+    let F = input.pressed('use'); if (F && this.scan > .13 && this.stumble > 0) this.frueh = this.ctx.time.now + .8; /* gleich nach dem Sturz gedrückt: gilt, sobald die Figur steht */ if ((this.scan -= dt) < 0 || F && !this.near && this.scan < .13) { this.scan = .12; this._umschau(); } let a = this.angebot(); this.prompt('use', a?.text ?? null); const n = this.ctx.time.now; if (a?.art === 'auf' && n < this.frueh) { F = true; this.frueh = 0; } if (a?.art === 'winken') { this.eben = a; this.ebenT = n + .35; } else if (F && !a && n < this.ebenT && !this.eben.v.removed && this.eben.v.takeable && !this.ctx.interact?.cur?.use) a = this.eben; /* Das Auto war eben noch zu haben: Der Druck kam für das Auge rechtzeitig */ if (!a || !F) return;
     input.eat('use'); if (a.art === 'besetzt') { ui.toast(pick(BESETZT)); this.anim('wave', { once: true }); } else this._greif(a.v);
   },
   _tempo(v) { return this.ctx.traffic?.tempo?.(v) ?? Math.abs(v.speed ?? 0); },
   /** Was steht oder fährt in Reichweite? near: darf man nehmen und steht (fast). rollt: fährt vorbei und hält an, wenn man will. besetzt: Der steigt nicht aus. Was vor einem liegt, geht vor */
   _umschau() {
     const { vehicles: V, minigames, story, missionen, schwalbe: S } = this.ctx, p = this.pos, spiel = !!minigames?.active, s = Math.sin(this.heading), c = Math.cos(this.heading); let m = 1e9, b = null, M = 1e9, z = null;
-    for (const v of V?.gap ? this.cars ?? [] : []) { if (v.enterable === false || v.driver === 'player' || v.sinking || this._tempo(v) >= 5 || Math.abs(v.pos.y - p.y) >= 4) continue; const g = V.gap(v, p.x, p.z), voll = v.driver === 'npc' && !v.takeable, ruf = v === S?.mine && S.eben > this.ctx.time.now && !spiel && !this.platform; /* eben hergepfiffen: F gehört ihr, auch auf ein paar Schritte und neben einem Auto */ if (g > (spiel || voll || this.platform ? NAH : ruf ? 7.5 : WEIT[v.kind] ?? NAH)) continue;
+    for (const v of V?.gap ? this.cars ?? [] : []) { if (v.enterable === false || v.driver === 'player' || v.sinking || this._tempo(v) >= 5 || Math.abs(v.pos.y - p.y) >= 4) continue; const g = V.gap(v, p.x, p.z), voll = v.driver === 'npc' && !v.takeable, ruf = v === S?.mine && S.eben > this.ctx.time.now && !spiel && !this.platform; /* eben hergepfiffen oder von ihr gestürzt: F gehört ihr, auch auf ein paar Schritte und neben einem Auto */ if (g > (spiel || voll || this.platform ? NAH : ruf || v.nachSturz /* wartet noch auf ihren Fahrer */ ? 7.5 : WEIT[v.kind] ?? NAH)) continue;
       const dx = v.pos.x - p.x, dz = v.pos.z - p.z, w = g + (v.driver ? 1 : 0) + Math.max(0, dx * s + dz * c) / (Math.hypot(dx, dz) || 1) * Math.min(2, g) - (ruf ? 12 : 0); if (w >= (voll ? M : m) || !this._dran(v)) continue; if (voll) { M = w; z = v; } else { m = w; b = v; } }
     this.near = b; this.rollt = b || spiel || this.platform || story?.active || missionen?.lauf || this.mode !== 'foot' ? null : this._rollend(s, c); this.besetzt = b || this.rollt ? null : z;
   },
@@ -280,7 +280,7 @@ export default {
   /** Laufen bis zur Tür, außen um den Wagen herum. Fährt er noch, geht es dorthin, wo er stehen wird. Klappt es nicht, bleibt alles, wie es war */
   _hinlauf(dt) {
     const E = this.entering, v = E.v, p = this.pos, { input, traffic, vehicles, world } = this.ctx, u = this._tempo(v), w = E.npc ? traffic?.bremsweg?.(u) ?? 0 : 0, s = Math.sin(v.heading), c = Math.cos(v.heading), W = v.dims.w / 2, l = v.dims.l / 2, X = v.pos.x - s * w, Z = v.pos.z - c * w, z = clamp(v.seat?.z ?? 0, .4 - l, l - .4); E.t += dt;
-    const ende = (rein) => { this.entering = null; this.vel.set(0, this.vel.y, 0); if (rein) this._startEnter(v); else if (E.npc) traffic?.weiterfahren?.(v); }, nah = () => u < 1.5 && vehicles.gap(v, p.x, p.z) <= NAH; if (v.removed || v.driver === 'player' || v.enterable === false || E.npc && v.driver !== 'npc' || input.pressed('back') || input.pressed('jump')) return ende(false); if (E.t > (E.npc ? 6 : 3.5)) return ende(nah());
+    const ende = (rein) => { this.entering = null; this.vel.set(0, this.vel.y, 0); if (rein) this._startEnter(v); else if (E.npc) traffic?.weiterfahren?.(v); }, nah = () => u < 1.5 && vehicles.gap(v, p.x, p.z) <= NAH; if (v.removed || v.driver === 'player' || v.enterable === false || E.npc && v.driver !== 'npc' || input.pressed('back') || input.pressed('jump')) return ende(false); if (E.t > (E.npc ? 6 : 3.5) || E.t > 1.4 && v.dims.w < 1.1 && nah()) return ende(nah()); /* Zweirad zwischen Tafel und Wagen: nicht lange davor zappeln */
     const dx = p.x - X, dz = p.z - Z, q = dx * c - dz * s, r = dx * s + dz * c, an = (k) => { const a = k * (W + .42), x = v.pos.x + c * a + s * z, y = v.pos.z - s * a + c * z; return !world.collideCircle(x, y, .22, p.y + .05, 1.6, .5).hit && !this._occupied(x, y, p.y, v); };
     if (!E.k) E.k = Math.abs(q) > (v.dims.w < 1.1 ? .05 : W * .6) ? Math.sign(q) : (v.seat?.x ?? -1) > .1 ? 1 : -1; if (!E.sah && u < 1.5) { E.sah = true; if (!an(E.k) && an(-E.k)) E.k = -E.k; } // Tür auf der eigenen Seite, außer dort ist zu
     const vorn = Math.abs(r) > l + .1 && q * E.k < W + .3, falsch = !vorn && Math.abs(r) <= l + .1 && q * E.k < 0, a = falsch ? -E.k * (W + .55) : E.k * (W + (vorn ? .75 : .42)), b = falsch ? (Math.sign(r) || 1) * (l + .6) : vorn ? Math.sign(r) * (l + .45) : z, zx = X + c * a + s * b, zz = Z - s * a + c * b; let tx = zx - p.x, tz = zz - p.z, d = Math.hypot(tx, tz); if (!vorn && !falsch && d < 1.15 && u < 1.2) return ende(true); const U = E.um; if (U) { tx = U.x - p.x; tz = U.z - p.z; d = Math.hypot(tx, tz); if (d < .4) E.um = null; }
@@ -308,7 +308,7 @@ export default {
     bus.emit('player:exit', { v, vehicle: v, type: v.type }); return true;
   },
   /** vom Moped geflogen: Die Figur steht dort auf, wo sie hingerollt ist, und muss selbst wieder aufsteigen */
-  abgeworfen(x, y, z, h) { if (!this.vehicle) return; this.exit(true, true); const o = this.object3d; this.pos.set(x, y, z); this.heading = h ?? this.heading; this.topY = y; this.last.copy(this.pos); o.position.copy(this.pos); o.rotation.set(0, this.heading, 0, 'YXZ'); this.stumble = .5; this.scan = .5; },
+  abgeworfen(x, y, z, h) { if (!this.vehicle) return; const F = this.runter && !this.runter.v0; /* im Flug gedrückt: will wieder rauf */ this.exit(true, true); this.frueh = F ? this.ctx.time.now + 1.3 : 0; const o = this.object3d; this.pos.set(x, y, z); this.heading = h ?? this.heading; this.topY = y; this.last.copy(this.pos); o.position.copy(this.pos); o.rotation.set(0, this.heading, 0, 'YXZ'); this.stumble = .5; this.scan = .5; },
   _occupied(x, z, y, self) { for (const v of this.ctx.vehicles?.list ?? []) if (v !== self && v.dims && Math.abs(v.pos.x - x) < 14 && Math.abs(v.pos.z - z) < 14 && Math.abs(v.pos.y - y) < 3 && this._over(v, x, z, .3)) return true; return false; },
   _riding(dt) {
     const v = this.vehicle, { vehicles } = this.ctx; this.pos.copy(v.pos); this.vel.copy(v.vel); this.heading = v.heading; this.vehT += dt; this.level = null; if (vehicles?.list && v.disposed) return void this.exit(true);

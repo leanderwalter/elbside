@@ -438,7 +438,7 @@ export function kino(s, { linie, fahrt } = {}) {
       C.film = name; if (!sperre) { sperre = true; player.lock?.('mission-film'); } if (!player.vehicle) player.vel?.set?.(0, 0, 0); s.karten.balken(true, 1, true); melde({ name, was: 'anfang' }); if (def.musik && !s.auto) musik(def.musik);
       const bis = (fn) => new Promise((r) => { if (f.aus) return r(); f.warten.push({ fn, ok: r }); }), sag = async (z) => { if (z.wer == null || !z.text) return; f.zeile = true; geste(z); try { await (o.sag ? o.sag({ rang: 1, ...z }) : s.say(z.wer, z.text)); } finally { f.zeile = false; } };
       const uhr_ = s.tick((dt) => {
-        if (F !== f) return; f.takt++; if (f.haelt) return void f.griff?.tick?.(dt); if (!f.skip && (input.pressed('pause') || input.pressed('cancel'))) { input.eat('pause'); input.eat('cancel'); f.skip = true; void ueberspringe(); return; }
+        if (F !== f) return; f.takt++; if (f.haelt) return void f.griff?.tick?.(dt); f.seit = (f.seit ?? 0) + dt; if (!f.skip && (input.pressed('pause') || f.seit > .8 && input.pressed('cancel') /* kleiner Controller: B ist auch die Bremse, wer am Ziel tippend bremst, will den Film sehen */)) { input.eat('pause'); input.eat('cancel'); f.skip = true; void ueberspringe(); return; }
         try { f.griff?.tick?.(dt); } catch (e) { console.error('[kino]', name, e); f.griff.tick = null; } if (O.duGeht) duLaeuft(dt); if (!f.zeile && zeit > .3 && weiterGedrueckt()) { for (const a of ['jump', 'talk', 'enter', 'fire']) input.eat(a); f.weiter = true; } else getippt = false;
         for (const w of [...f.warten]) if (w.fn(zeit)) { f.warten.splice(f.warten.indexOf(w), 1); w.ok(); }
       });

@@ -10,7 +10,7 @@ html.kurs-f:not(.em-finger) .els-prompt.haupt { display: none; } /* F steht scho
 .els-leiste > span { display: flex; align-items: center; gap: .24em; } .els-leiste .taste:last-of-type { margin-right: .22em; }
 .els-leiste .taste { min-width: 1.6em; height: 1.6em; padding: 0 .38em; font-size: .92em; box-shadow: 0 .13em 0 #8f8263, inset 0 0 0 .06em rgb(20 17 15 / .22); }
 /* Platz schaffen: lange Straßennamen brechen um, wer spricht, steht über den Tasten */
-.els:not(.beruehrt) .els-ort { max-width: 10.8em; }
+.els:not(.beruehrt) .els-ort { max-width: 10em; }
 html:not(.em-finger):not(.st-kino) .st-z { bottom: max(13.5vh, var(--ui) * 6.9); }
 html:not(.em-finger) .ma-rede:not(.kino) { bottom: 5.9em; }
 .ma-an .els-unten { gap: .35em; } .ma-an .els-prompt.haupt { font-size: 1.05em; padding: .28em .8em .32em .36em; } /* in Missionen sitzt darüber die Sprechzeile: enger */
