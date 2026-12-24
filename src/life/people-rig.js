@@ -73,6 +73,10 @@ export class Rig {
   }
   /** Handgelenk drehen: x beugen nach vorn (Daumenrichtung), y verdrehen, z zur Handfläche knicken */
   wrist(s, x, y = 0, z = 0) { this.rot(s > 0 ? B.haR : B.haL, x, s * y, -s * z); }
+  /** Hand so drehen, dass ein Gegenstand darin (-z) genau in die Richtung yaw/pitch zeigt (Figurenraum), roll kippt ihn. Nach arm() */
+  zeige(s, yaw, pitch, roll = 0) { const k = s > 0 ? B.haR : B.haL, j = (k - 1) * 4, mq = this.mq; euler(E, 0, pitch, yaw, roll); G[0] = Math.SQRT1_2; G[1] = G[2] = 0; G[3] = Math.SQRT1_2; qm(E, 0, E, 0, G, 0); R0[0] = -mq[j]; R0[1] = -mq[j + 1]; R0[2] = -mq[j + 2]; R0[3] = mq[j + 3]; qm(this.P.q, k * 4, R0, 0, E, 0); }
+  /** Kopf in eine Richtung (Figurenraum) drehen */
+  blicke(yaw, pitch, roll = 0) { if (this.dirty) this._chain(); const mq = this.mq, j = B.neck * 4; euler(E, 0, pitch, yaw, roll); R0[0] = -mq[j]; R0[1] = -mq[j + 1]; R0[2] = -mq[j + 2]; R0[3] = mq[j + 3]; qm(this.P.q, B.head * 4, R0, 0, E, 0); this.dirty = true; }
   /** Fuß auf Punkt (Sohle unter dem Knöchel). pitch > 0 Spitze hoch (Drehpunkt Ferse), < 0 Ferse hoch (Drehpunkt Ballen); yaw nach außen; out = Knie nach außen */
   foot(s, x, y, z, pitch = 0, yaw = 0, out = .08) {
     if (this.dirty) this._chain(); const k = s > 0 ? B.thR : B.thL, piv = pitch > 0 ? .05 : -.1, c = Math.cos(pitch), n = Math.sin(pitch), Y = -s * yaw, cy = Math.cos(Y), sy = Math.sin(Y);
@@ -89,6 +93,7 @@ export class Rig {
     const add = (i, x, y, z) => { euler(E, 0, x, y, z); qm(t, i * 4, t, i * 4, E, 0); }, w = f[F.look], yw = e.yaw * w, pt = e.pitch * w;
     if (e.bank || e.leanX) add(0, e.leanX, 0, e.bank); if (yw || pt) { add(2, pt * .1, yw * .18, 0); add(3, pt * .35, yw * .32, 0); add(4, pt * .55, yw * .5, 0); }
     add(2, e.breath * .012, 0, 0); add(B.uaR, 0, 0, e.breath * .012); add(B.uaL, 0, 0, -e.breath * .012);
+    if (body.zusatz) { P.f = f; this.dirty = true; body.zusatz(this, bd); } // letzte Hand an der Haltung: Pistole (player/waffe-bild.js)
     for (let i = 0; i < NQ; i++) if (i !== 8 && i !== 9 && i !== 13 && i !== 14) this._fk(i);
     for (const [h, s, g, x] of FI) { const c = -s * (f[g] * 2.4 + .04); euler(t, (h + 1) * 4, 0, 0, c); euler(t, (h + 2) * 4, 0, 0, c + (-s * .04 - c) * f[x]); this._fk(h + 1); this._fk(h + 2); }
     for (let i = 0; i < NQ; i++) mat(out, i, mq, i * 4, mp[i * 3], mp[i * 3 + 1], mp[i * 3 + 2], bd, i === 2 ? 1 + e.breath * .006 : 1, i === 2 ? 1 + e.breath * .02 : 1);

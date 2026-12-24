@@ -30,10 +30,13 @@ export default {
     for (const q of walls) { let a = 1e9, b = -1e9; for (let i = 0; i < q.p.length; i += 2) { const y = w.height(q.p[i], q.p[i + 1]); a = Math.min(a, y); b = Math.max(b, y); } w.addCollider({ type: 'poly', pts: q.p, y0: a - 1, y1: b + q.h, kind: 'wall' }); }
     for (const q of canopies) w.addCollider({ type: 'poly', pts: q.p, y0: q.h - .32, y1: q.h, walkable: true, kind: 'roof' });
     ctx.bus.on('player:teleport', () => { this.next = 0; });
-    const q = ctx.query, x = +(q?.get('x') ?? 0), z = +(q?.get('z') ?? 0), t = performance.now();
-    // Die Häuser rund um den Start kommen nebenher aus dem Worker, während der Rest aufbaut. Das erste Bild wartet darauf (startet, main.js)
-    this.startet = true; (async () => { while (performance.now() - t < 9000) { await new Promise((r) => setTimeout(r, 15)); this._take(4); this._ask(); if (this.blocks.filter((b) => b.want && b.d < 10).every((b) => this._ready(b))) break; } this._show(x, 20, z); })().catch((e) => console.error('[häuser]', e)).finally(() => { this.startet = false; });
+    const q = ctx.query, x = +(q?.get('x') ?? 0), z = +(q?.get('z') ?? 0);
+    // Die Häuser rund um den Start kommen nebenher aus dem Worker, während der Rest aufbaut. Das Ladebild wartet darauf (startet, main.js)
+    (async () => { while (!ctx.booted) { await new Promise((r) => setTimeout(r, 15)); this._take(4); this._ask(); if (this._nahDa()) break; } this._show(x, 20, z); })().catch((e) => console.error('[häuser]', e));
   },
+  _nahDa() { return this.blocks.every((b) => !b.want || b.d >= 10 || this._ready(b)); },
+  /** fehlen rund um die Kamera noch Häuser oder Ladenschilder? */
+  get startet() { return !!this.mats && !this.ctx.booted && (!this._nahDa() || (this.sq ?? []).some(([t]) => bd(this.px, this.pz, X0 + t.tx * TILE, Z0 + t.tz * TILE, TILE) < 150)); },
   /** Haus aus- oder einblenden (Nummer i aus den Gebäudedaten), z. B. wenn ein Wahrzeichen es ersetzt */
   setHidden(i, v = true) { if (v === this.hidden.has(i)) return; if (v) this.hidden.add(i); else this.hidden.delete(i); (this.hq ??= []).push([i, v]); },
   /** Haustür eines geladenen nahen Hauses: {x, y, z, heading (Blick nach außen)} | null */
@@ -45,6 +48,8 @@ export default {
   },
   _key: (t, a, b) => t + a + '_' + b,
   _tilesOf(b) { const r = []; for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) if (b.i * 2 + i < NTX && b.j * 2 + j < NTZ) r.push([b.i * 2 + i, b.j * 2 + j]); return r; },
+  /** Grafikprogramme der nahen Fassung fertig? Bis dahin bleibt die ferne stehen */
+  _stehen(b) { const P = this.ctx.programme; return !P || this._tilesOf(b).every(([x, z]) => P.steht(this.tiles.get(this._key('n', x, z))?.teile?.[0])); },
   _ready(b) { return this._tilesOf(b).every(([x, z]) => this.tiles.has(this._key('n', x, z))); },
 
   /** Bedarf und Reihenfolge festlegen */
@@ -64,7 +69,7 @@ export default {
   /** fertige Kacheln übernehmen, höchstens n je Bild */
   _take(n) {
     while (n-- > 0 && this.inbox.length) { const m = this.inbox.shift(), s = this.stats, near = m.t === 'near'; s.jobs++; s.ms += (m.ms - s.ms) / s.jobs;
-      if (near) { const k = this._key('n', m.tx, m.tz); this.busy.delete(k); this._drop(k); const t = { tx: m.tx, tz: m.tz, base: m.base && this._mesh(m.base, this.mats.near), det: (m.det ?? []).filter(Boolean).map((g) => this._mesh(g, this.mats.detail)), sign: null, full: m.full, dirty: m.hv < (this.need.get(k) ?? 0), count: m.count, doors: m.doors }; for (let i = 0; i < m.doors.length; i += 5) this.doors.set(m.doors[i], { x: m.doors[i + 1], y: m.doors[i + 2], z: m.doors[i + 3], heading: m.doors[i + 4] }); this.tiles.set(k, t);
+      if (near) { const k = this._key('n', m.tx, m.tz); this.busy.delete(k); this._drop(k); const t = { tx: m.tx, tz: m.tz, base: m.base && this._mesh(m.base, this.mats.near), det: (m.det ?? []).filter(Boolean).map((g) => this._mesh(g, this.mats.detail)), sign: null, full: m.full, dirty: m.hv < (this.need.get(k) ?? 0), count: m.count, doors: m.doors }; this.ctx.programme?.ding(t.teile = [t.base, ...t.det].filter(Boolean), () => { this.vis = true; }); for (let i = 0; i < m.doors.length; i += 5) this.doors.set(m.doors[i], { x: m.doors[i + 1], y: m.doors[i + 2], z: m.doors[i + 3], heading: m.doors[i + 4] }); this.tiles.set(k, t);
         if (m.signs.length) (this.sq ??= []).push([t, signJob(m.signs, this.ctx.world.poi, (o) => { if (t.gone) { this._free(o); return; } t.sign = o; o.visible = false; this.group.add(o); })]); }
       else { const b = this.blocks[m.tz / 2 * NBX + m.tx / 2]; this.busy.delete(this._key('f', b.i, b.j)); if (b.far?.mesh) this._free(b.far.mesh); b.far = { mesh: m.base && this._mesh(m.base, this.mats.far), count: m.count, dirty: m.hv < (this.need.get(this._key('f', b.i, b.j)) ?? 0) }; } }
   },
@@ -75,7 +80,7 @@ export default {
   /** Sichtbarkeit nach Entfernung */
   _show(x, y, z) {
     const q = this.ctx.quality, up = Math.max(0, y - 40), D = DET[q]; let nn = 0, nf = 0, h = 0; U.uFade.value.set(D * .84, D);
-    for (const b of this.blocks) { const nr = b.want && (this._ready(b) || !b.far) && up < 900; if (b.far) { nf++; h += b.far.count; if (b.far.mesh) b.far.mesh.visible = b.wf && !nr; }
+    for (const b of this.blocks) { const nr = b.want && (this._ready(b) && (!b.far || this._stehen(b)) || !b.far) && up < 900; if (b.far) { nf++; h += b.far.count; if (b.far.mesh) b.far.mesh.visible = b.wf && !nr; }
       for (const [tx, tz] of this._tilesOf(b)) { const t = this.tiles.get(this._key('n', tx, tz)); if (!t) continue; nn++; if (t.base) t.base.visible = nr;
         for (const d of t.det) { const s = d.geometry.boundingSphere, r = 1 / 100, X = d.position.x + s.center.x * r, Z = d.position.z + s.center.z * r, e = Math.hypot(Math.max(0, Math.abs(X - x) - 128), Math.max(0, Math.abs(Z - z) - 128), up); d.visible = nr && e < D; d.castShadow = e < 90; }
         if (t.sign) { const s = t.sign.geometry.boundingSphere; t.sign.visible = nr && Math.hypot(t.sign.position.x + s.center.x - x, t.sign.position.z + s.center.z - z, up) - s.radius < SIGN[q]; } } }
@@ -85,7 +90,8 @@ export default {
     const { ctx } = this, c = this.c.setFromMatrixPosition(ctx.camera.matrixWorld), now = performance.now();
     if (this.hq) { this.worker.postMessage({ t: 'hide', list: this.hq }); this.hq = null; }
     if (!(now < this.next)) { this.next = now + 250; this._plan(c.x, c.z); this.vis = true; }
-    const post = this.inbox[0], kb = post ? post.kb ??= takt.gross(post) : 0; if (post ? takt.darf(ctx, 'haeuser', 1, kb) : this.sq?.length && takt.darf(ctx, 'haeuser', 1.5)) { const t0 = performance.now(); if (post) { this._take(1); this.vis = true; } else if (this.sq[0][0].gone || this.sq[0][1]()) { this.sq.shift(); this.vis = true; } takt.nimm(ctx, performance.now() - t0, kb); }
+    const post = this.inbox[0], kb = post ? post.kb ??= takt.gross(post) : 0; if (!ctx.booted) { const t0 = performance.now(); while (performance.now() - t0 < 12) { if (this.inbox.length) this._take(1); else if (this.sq?.length) { if (this.sq[0][0].gone || this.sq[0][1]()) this.sq.shift(); } else break; this.vis = true; } } // hinter dem Ladebild zügig
+    else if (post ? takt.darf(ctx, 'haeuser', 1, kb) : this.sq?.length && takt.darf(ctx, 'haeuser', 1.5)) { const t0 = performance.now(); if (post) { this._take(1); this.vis = true; } else if (this.sq[0][0].gone || this.sq[0][1]()) { this.sq.shift(); this.vis = true; } takt.nimm(ctx, performance.now() - t0, kb); }
     this._ask(); if (this.vis) { this.vis = false; this._show(c.x, c.y - ctx.world.height(c.x, c.z), c.z); }
     this._light(real);
   },

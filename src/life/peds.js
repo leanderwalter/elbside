@@ -1,5 +1,5 @@
 // Passanten: hält die Stadt um den Spieler herum belebt. Bis zu 45 Leute (nach Güte), auf Gehwegen, Plätzen, Bänken und in Gruppen; dazu Bewohner und kleine Ereignisse.
-// Schnittstelle: list, count, near(x,z,r), nearest(x,z,r), setDensity(f), sperre({x,z,r}) -> aufheben(), schreck(x,z,r,text), akteur(opt) -> Ped, los(ped), ereignisse.start(id), bewohner, stats.
+// Schnittstelle: list, count, near(x,z,r), nearest(x,z,r), setDensity(f), sperre({x,z,r}) -> aufheben(), schreck(x,z,r,text), treffbar(ped), faellt(ped,fx,fz) (bleibt liegen, steht danach in tote statt in list), alarm(x,z,r) (alle rennen weg), akteur(opt) -> Ped, los(ped), ereignisse.start(id), bewohner, stats.
 // Ereignisse auf dem Bus: ped:talk {ped}, ped:hit {ped,v,speed,player}, ped:dodge {ped,v}, ped:bewohner {id}, ereignis:start {id}, ereignis:end {id, ok}.
 import * as THREE from 'three';
 import { Ped } from './peds-figur.js';
@@ -15,6 +15,7 @@ import { Gruppen } from './peds-gruppen.js';
 import { Winter } from './peds-winter.js';
 import { edition } from '../core/edition.js';
 import { WINTERGRUSS } from './dialoge-winter.js';
+const SCHREIE = ['Weg hier!', 'Kopf runter!', 'Das war kein Silvesterböller!', 'Mutti!', 'Lauf, Gisela, lauf!', 'Ich bin gar nicht da!', 'Ruft doch mal einer den Bolle!', 'Hilfe! Ein Bekloppter!', 'Ich wollt eh nach Hause!', 'Meine Bandscheibe! Egal, ich renne!'], TOTE = 14, FERN = 70;
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), BL = new THREE.Vector3(), S1 = { x: 0, z: 0, r: 0 }, T = { x: 0, z: 0, y: 0, h: 0 }, HIMMEL = ['Norden', 'Nordwesten', 'Westen', 'Südwesten', 'Süden', 'Südosten', 'Osten', 'Nordosten'];
 
 /** Dinge, an denen man stehen bleibt: Schaufenster, Bänke, Denkmäler. Raster 24 m */
@@ -34,7 +35,7 @@ export default {
   id: 'peds', list: [], stats: {}, zaehler: { sprung: 0, sturz: 0, rempler: 0, geredet: 0 }, faktor: 1, zeit: 0,
   async init(ctx) {
     this.ctx = ctx; this.root = new THREE.Group(); this.root.name = 'peds'; ctx.scene.add(this.root); let s = 7919; this.rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
-    this.netz = new Gehnetz(ctx.world); this.orte = new Orte(ctx.world); this.dinge = new Dinge(ctx); this.dinge.vorbereiten(); this.verhalten = new Verhalten(this); this.pool = []; this.list = []; this.querend = new Set(); this.sperren = new Set(); this.autos = []; this.teilchen = []; this.spielerKopf = new THREE.Vector3(); this.frischBis = 2.5; this.kandidaten = null; this.gebaut = 0; this.nass = false; this.dichteAlt = null; this.letztesGespraech = 0;
+    this.netz = new Gehnetz(ctx.world); this.orte = new Orte(ctx.world); this.dinge = new Dinge(ctx); this.dinge.vorbereiten(); this.verhalten = new Verhalten(this); this.pool = []; this.list = []; this.tote = []; this.querend = new Set(); this.sperren = new Set(); this.autos = []; this.teilchen = []; this.spielerKopf = new THREE.Vector3(); this.frischBis = 2.5; this.kandidaten = null; this.gebaut = 0; this.nass = false; this.dichteAlt = null; this.letztesGespraech = 0;
     klaenge(ctx); this.gruppen = new Gruppen(this); this.bewohner = new Bewohner(this); this.ereignisse = new Ereignisse(this); this.winter = new Winter(this); // Atem, Spuren, Schneeleute: nur in der Winteredition
     ctx.bus.on('player:teleport', () => { this.frischBis = this.zeit + 1.6; this.kandidaten = null; this.neuStreuen = true; });
     ctx.bus.on('minigame:start', () => { const m = ctx.minigames?.active?.spec?.place; this.spielSperre?.(); if (m) this.spielSperre = this.sperre({ x: m.x, z: m.z, r: 16 }); }); ctx.bus.on('minigame:end', () => { this.spielSperre?.(); this.spielSperre = null; });
@@ -70,7 +71,7 @@ export default {
 
   // --- Vorrat ---
   bauen(typ, opt) { const p = new Ped(this, typ, this.rnd, opt); this.gebaut++; if (!opt?.extra) this.pool.push(p); return p; },
-  holen(typ) { let b = null; for (const p of this.pool) if (!p.aktiv && !p.reserviert) { if (p.typ === typ) { b = p; break; } b ??= p; } if (b?.typ === typ) return b; if (this.pool.length < this.max + 4 && !this.gebautJetzt) { this.gebautJetzt = true; return this.bauen(typ); } return b; },
+  holen(typ) { let b = null; for (const p of this.pool) if (!p.aktiv && !p.reserviert) { if (p.typ === typ) { b = p; break; } b ??= p; } if (b?.typ === typ) return b; if (this.pool.length < this.max + 4 + this.tote.length && !this.gebautJetzt) { this.gebautJetzt = true; return this.bauen(typ); } return b; },
   entlassen(p) { this.verhalten.freigeben(p); const i = this.list.indexOf(p); if (i >= 0) { this.list[i] = this.list[this.list.length - 1]; this.list.pop(); } p.fuehrer = null; p.partner = null; p.gruppe = null; p.stimmung = null; p.weg(); if (this.naechster === p) this.naechster = null; if (p.extra) { p.entsorgen(); } },
   /** eigene Figur für Ereignisse/Bewohner: { typ?, outfit?, name?, x, z, h, anim? }; Zustand 'fremd', gehorcht p.auftrag. Freigeben mit los(p). */
   akteur(o) { const p = this.bauen(o.typ ?? 'akteur', { ...o, extra: true, dinge: o.dinge ?? {} }); p.extra = true; p.fremd = true; p.start(o.x, o.z, o.h ?? 0, o.y); p.fremd = true; p.zustand = 'fremd'; if (o.anim) p.spiel(o.anim, o.animo); this.list.push(p); return p; },
@@ -116,8 +117,9 @@ export default {
   kram(x, z, r, y) { let b = null; this.ctx.furniture?.nahe?.(x, z, r + .5, (a, c, q, h, hoch) => { if (hoch > .3 && Math.abs(h - y) < 1.2 && (a - x) ** 2 + (c - z) ** 2 < (q + r) ** 2) { b ??= S1; b.x = a; b.z = c; b.r = q; } }); return b; },
   /** Was steht auf den nächsten 2,4 m im Weg? Ergibt einen seitlichen Schub (p.sx, p.sz), alle paar Bilder neu. Geländer und lange Zäune: am nahen Ende vorbei, sonst gleitet man daran entlang. */
   voraus(p) {
-    p.sx = p.sz = 0; const v = Math.hypot(p.vx, p.vz); if (v < .25 || p.sitz || p.fest || p.luft || !['geh', 'quer', 'hin', 'fremd'].includes(p.zustand)) return; const fx = p.vx / v, fz = p.vz / v, x = p.pos.x, z = p.pos.z, y = p.pos.y, w = this.ctx.world, Z = p.zustand === 'hin' ? { x: p.ort?.sx ?? 1e9, z: p.ort?.sz ?? 1e9 } : p.auftrag ?? (p.platz ? p.ziel : null); let a = 0;
+    p.sx = p.sz = 0; const v = Math.hypot(p.vx, p.vz); if (v < .25 || p.sitz || p.fest || p.luft || !['geh', 'quer', 'hin', 'fremd', 'flieht'].includes(p.zustand)) return; const fx = p.vx / v, fz = p.vz / v, x = p.pos.x, z = p.pos.z, y = p.pos.y, w = this.ctx.world, Z = p.zustand === 'hin' ? { x: p.ort?.sx ?? 1e9, z: p.ort?.sz ?? 1e9 } : p.auftrag ?? (p.platz ? p.ziel : null); let a = 0;
     const kreis = (cx, cz, R) => { if (Z && Math.hypot(cx - Z.x, cz - Z.z) < R + .5) return; const dx = cx - x, dz = cz - z, t = dx * fx + dz * fz; if (t < -.15 || t > 2.4 + R) return; const q = dz * fx - dx * fz, eng = R + p.r + .14 - Math.abs(q); if (eng > 0) a += (q >= 0 ? -1 : 1) * Math.min(2.4, .5 + eng * 2) * (1 - Math.max(0, t - R) / 3); };
+    for (const q of this.tote) if (Math.abs(q.mx - x) < 4 && Math.abs(q.mz - z) < 4 && Math.abs(q.pos.y - y) < 1.5) kreis(q.mx, q.mz, .75); // um Liegende herum
     this.ctx.furniture?.nahe?.(x + fx * 1.2, z + fz * 1.2, 1.9, (cx, cz, R, h, hoch) => { if (hoch > .3 && Math.abs(h - y) < 1.2) kreis(cx, cz, R); });
     for (const c of w.near(x + fx * 1.2, z + fz * 1.2, 1.5)) { if (c.ghost || c.kind !== 'furniture' && c.kind !== 'fence' && c.kind !== 'bach' || c.y1 < y + .45 || c.y0 > y + 1.6) continue; if (c.type === 'circle') { kreis(c.x, c.z, c.r); continue; }
       if (Math.max(c.w, c.d) < 3.4) { kreis(c.x, c.z, Math.hypot(c.w, c.d) * .42); continue; }
@@ -140,6 +142,23 @@ export default {
   rempeln(p, nx, nz, v) { p.gemieden = 4; this.zaehler.rempler++; this.verhalten.freigeben(p); p.vx = -nx * 2.6; p.vz = -nz * 2.6; p.zustand = 'schimpf'; p.t = 0; p.dauer = 2; p.stimmung = 'sauer'; p.spiel('stumble', { once: true }); p.sage(aus(REMPELN), 2.4); this.ton('thud', p, .35, 1.4); this.ctx.bus.emit('ped:rempler', { ped: p, v }); },
   /** alle im Umkreis erschrecken/weglaufen lassen */
   schreck(x, z, r, text) { let n = 0; for (const p of this.near(x, z, r)) if (!p.fest && !p.luft) { const d = Math.hypot(p.pos.x - x, p.pos.z - z) || 1; this.verhalten.springen(p, (p.pos.x - x) / d, (p.pos.z - z) / d, 1.6, { w: 1, fx: 0, fz: 0, spieler: false, v0: null }); if (text && !n++) p.sage(text); } },
+  /** Kinder, Eltern mit Kind und alle mit einer Rolle im Spiel trifft man nicht */
+  treffbar(p) { return p.aktiv && !p.tot && !p.fremd && !p.extra && !p.bewohner && !p.beiTalk && !p.offen && p.typ !== 'kind' && p.alter >= 16 && !p.dinge.kinderwagen && !p.dinge.schlitten && !(p.fuehrer?.typ === 'kind') && !this.list.some((q) => q.fuehrer === p && q.typ === 'kind'); },
+  /** getroffen (Stoß in Richtung fx, fz): fällt um und bleibt liegen. Raus aus list, damit ihn niemand mehr anspricht, auffüllt oder umkurvt; tot() zeichnet ihn weiter, aufraeumen() holt ihn in den Vorrat zurück */
+  faellt(p, fx, fz) {
+    if (!this.treffbar(p)) return false; const o = p.sitz && p.ort; this.verhalten.freigeben(p); if (o) { p.pos.x = o.sx; p.pos.z = o.sz; } for (const q of this.list) { if (q.fuehrer === p) q.fuehrer = null; if (q.partner === p) q.partner = null; } const i = this.list.indexOf(p); if (i >= 0) { this.list[i] = this.list[this.list.length - 1]; this.list.pop(); } if (this.naechster === p) this.naechster = null; if (this.schnack && (this.schnack.p === p || this.schnack.f === p)) this.schnack = null;
+    Object.assign(p, { tot: true, fuehrer: null, partner: null, gruppe: null, auftrag: null, platz: null, via: null, stimmung: null, luft: false, vy: 0, ax: 0, az: 0, sterne: 0, tiltX: 0, tiltZ: 0, hoch: 0, mx: p.pos.x, mz: p.pos.z, liegen: { t: 0, ruht: false, lauf: 0, rest: 0, da: [], hund: p.dinge.hund ?? null } }); p.blick(null); p.stumm(); this.tote.push(p); this.verhalten.getroffen(p, fx, fz); return true;
+  },
+  /** Liegende: fallen, ablegen, was sie in der Hand hatten, dann reglos. Kostet danach fast nichts mehr */
+  tot(p, dt) {
+    const L = p.liegen, c = this.ctx.camera.position, D = this.dinge, d = Math.hypot(p.pos.x - c.x, p.pos.z - c.z); L.t += dt; if (!L.ruht) this.verhalten.liegenBleiben(p, dt); else if ((L.rest += dt) > .25 && d < 60) { p.figur.update?.(.01); L.rest = 0; }
+    const vis = d < 130; if (p.o3.visible !== vis) p.o3.visible = vis; const sch = d < 30; if (p.schatten !== sch) { p.schatten = sch; for (const m of p.meshes) m.castShadow = sch; } if (d < 42) D.fleck(p.mx, p.pos.y, p.mz, p.h, .46, 1, Math.abs(p.pos.y - this.ctx.world.height(p.mx, p.mz)) < .3 ? this.ctx.world.normal(p.mx, p.mz, V2) : null);
+    if (d < 80) for (const q of L.da) D.frei(...q); const h = L.hund; if (h && L.t < 9) { const v = 5.2; h.h = Math.atan2(-L.hx, -L.hz); h.x += L.hx * v * dt; h.z += L.hz * v * dt; h.f += v * dt * 7.5 / h.s; h.y = this.ctx.world.ground(h.x, h.z, (h.y || p.pos.y) + .4, .7).y; D.hund(h.x, h.y, h.z, h.h, h.f, 1, h, this.zeit, false); } // der Hund läuft nach Hause
+  },
+  /** erst wenn der Spieler weit weg ist und nicht hinsieht; über TOTE hinaus der älteste, sobald er außer Sicht ist */
+  aufraeumen(s) { for (let i = 0; i < this.tote.length; i++) { const p = this.tote[i], viel = this.tote.length > TOTE && i === 0; if (!viel && Math.hypot(p.pos.x - s.x, p.pos.z - s.z) < FERN || p.liegen.t < 2 || !this.sicht(p.pos.x, p.pos.y + .5, p.pos.z)) continue; this.tote.splice(i--, 1); p.tot = false; p.liegen = null; p.tiltX = 0; p.weg(); } },
+  /** Schuss gefallen: Alle ohne Rolle rennen weg (die mit Rolle duckt waffe.js). Höchstens zwei rufen etwas */
+  alarm(x, z, r = 25) { let n = this.zeit < (this.schreiAb ?? 0) ? 2 : 0; for (const p of this.near(x, z, r)) { if (p.fest || p.luft || p.offen || p.fremd || p.extra || p.bewohner || p.beiTalk || p.zustand === 'liegt' || p.zustand === 'flug') continue; const neu = p.zustand !== 'flieht'; this.verhalten.fliehen(p, x, z); if (neu && n < 2 && this.nahAmSpieler(p, 22) && !this.sicht(p.pos.x, p.pos.y + 1.4, p.pos.z)) { n++; this.schreiAb = this.zeit + 3.5; p.sage(aus(SCHREIE), 1.9); } } },
   staunen(x, z, r) { let n = 0; for (const p of this.near(x, z, r)) { if (p.fremd || p.luft || !['geh', 'steh'].includes(p.zustand)) continue; p.richte(x, z); if (p.zustand === 'geh') { this.verhalten.beginne(p, 'gucken', 2.4 + this.rnd() * 1.5); p.richte(x, z); } if (n++ < 2) p.sage(aus(STAUNEN)); } },
 
   // --- Reden ---
@@ -164,14 +183,15 @@ export default {
   update(dt, ctx) {
     this.zeit += dt; this.gebautJetzt = false; const s = this.spielerPunkt(); if (!s) return; const P = ctx.player; if (P.vehicle) this.spielerKopf.set(s.x, s.y + 1.1, s.z); else this.spielerKopf.set(s.x, s.y + 1.6, s.z);
     const w = ctx.sky?.weather, nass = w === 'rain' || w === 'storm'; if (nass !== this.nass || w !== this.wetterAlt) { this.nass = nass; this.wetterAlt = w; for (const p of this.list) { this.schirmen(p); p.eile = nass && this.rnd() < .6; } }
-    if (this.pool.length < Math.min(this.max, (this.stats.will ?? 20) + 4) && ctx.time.frame % 5 === 0) { this.gebautJetzt = true; this.bauen(waehle(this.lage(s.x, s.z), this.rnd)); }
+    if (this.pool.length < Math.min(this.max, (this.stats.will ?? 20) + 4) + this.tote.length && ctx.time.frame % 5 === 0) { this.gebautJetzt = true; this.bauen(waehle(this.lage(s.x, s.z), this.rnd)); }
     this.fahrzeuge(s); this.auffuellen(dt); this.gruppen.update(dt, s); this.bewohner.update(dt, s); this.ausweichen(dt); this.hupen(s);
     const D = this.dinge, cam = ctx.camera, blick = cam.getWorldDirection(BL); D.anfang(); let best = null, bd = 2.3;
     for (let i = this.list.length - 1; i >= 0; i--) {
       const p = this.list[i]; if (!p) continue; const dx = p.pos.x - cam.position.x, dz = p.pos.z - cam.position.z, dc = Math.hypot(dx, dz), sicht = dc < 26 ? 0 : dc < 50 ? 1 : dc < 85 ? 2 : 3; this.verhalten.gefahr(p, this.autos, dt); this.verhalten.lauf(p, dt, sicht); if (p.fuehrer && p.schwatz != null) this.schwatzen(p, dt); p.schritt(dt, sicht < 1 || p.luft || (p.takt + i) % (sicht + 1) === 0);
       const vis = dc < 130; if (p.o3.visible !== vis) p.o3.visible = vis; const sch = dc < 14 || dc < 38 && dx * blick.x + dz * blick.z > -2 && !ctx.sicht?.verdeckt(p.pos.x - 3, p.pos.y, p.pos.z - 3, p.pos.x + 3, p.pos.y + 2, p.pos.z + 3); if (p.schatten !== sch) { p.schatten = sch; for (const m of p.meshes) m.castShadow = sch; } p.zeichnen(dt, sicht); if (dc < 42) this.erden(p); if (p.sterne) this.sternchen(p); if (p.blitz > 0) { p.blitz -= dt; D.frei('blitz', p.pos.x - Math.sin(p.h) * .42, p.pos.y + p.groesse * .89, p.pos.z - Math.cos(p.h) * .42, 0, p.h, 0, null, 1.2); } if (p.dinge.rad) this.klingeln(p, s, dt);
-      if (!P.vehicle && !['flug', 'liegt', 'sprung'].includes(p.zustand) && !(p.dinge.rad && p.v > 1) && p.stummAuf !== true) { const d = Math.hypot(p.pos.x - s.x, p.pos.z - s.z) - (p.bewohner || p.beiTalk ? 1 : 0), vorn = -Math.sin(P.heading) * (p.pos.x - s.x) - Math.cos(P.heading) * (p.pos.z - s.z) > -.4 ? 0 : .8; if (d + vorn < bd && Math.abs(p.pos.y - s.y) < 1.8) { bd = d + vorn; best = p; } }
+      if (!P.vehicle && !['flug', 'liegt', 'sprung', 'flieht'].includes(p.zustand) && !(p.dinge.rad && p.v > 1) && p.stummAuf !== true) { const d = Math.hypot(p.pos.x - s.x, p.pos.z - s.z) - (p.bewohner || p.beiTalk ? 1 : 0), vorn = -Math.sin(P.heading) * (p.pos.x - s.x) - Math.cos(P.heading) * (p.pos.z - s.z) > -.4 ? 0 : .8; if (d + vorn < bd && Math.abs(p.pos.y - s.y) < 1.8) { bd = d + vorn; best = p; } }
     }
+    for (const p of this.tote) this.tot(p, dt); if (this.tote.length && ctx.time.frame % 20 === 0) this.aufraeumen(s);
     this.naechster = best; if (best) this.ansprech.set(best.pos.x, best.pos.y, best.pos.z); else this.ansprech.y = -999; if (best) { const d = Math.hypot(best.pos.x - s.x, best.pos.z - s.z); if (d > 2.6) this.ansprech.set(s.x + (best.pos.x - s.x) / d * 2.5, best.pos.y, s.z + (best.pos.z - s.z) / d * 2.5); }
     this.bewohner.zeichnen(); this.ereignisse.update(dt, s); this.winter.update(dt, s); this.fliegen(dt); this.spielerErden(P); D.ende();
   },

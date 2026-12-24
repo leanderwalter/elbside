@@ -5,7 +5,10 @@ import { t } from '../core/i18n.js';
 import { X0, X1, Z0, Z1, TILE, NTX } from '../core/geo.js';
 import { takt } from '../core/takt.js';
 import { anders, einzeln, spielText, tastenText } from './anleitung.js';
+import { kreuzZeichen } from './pad-karte.js';
+import { lesezeit, lesezeitKnapp } from './lesezeit.js';
 import { Bubble } from '../life/people-bubble.js';
+import { Tastenleiste } from './tastenleiste.js';
 import { icon, iconName, seal, medal, ornament, vignette, feder, ICONS } from './icons.js';
 
 const el = (html) => { const d = document.createElement('template'); d.innerHTML = html.trim(); return d.content.firstElementChild; };
@@ -46,7 +49,7 @@ export default {
         <div class="els-ziel papier" hidden>${seal('hand')}<span class="kapital">Aufgabe</span><b></b><div class="fort" hidden><i></i></div></div>
         <div class="els-rechts"><div class="els-lage platte"><div class="wetter"></div><div class="uhr ziffern"><span></span></div><div class="geld ziffern">${icon('muenze')}<span></span></div></div><div class="els-toasts" role="status"></div></div>
         <div class="els-mitte"></div><div class="els-tacho" hidden></div>
-        <div class="els-unten"><div class="els-ut" hidden><span class="wer"></span><span class="tipp"></span><span class="tipp-rest"></span></div><div class="els-werte"></div><div class="els-prompts"></div></div></div><div class="els-banner"></div>
+        <div class="els-unten"><div class="els-ut" hidden><span class="wer"></span><span class="tipp"></span><span class="tipp-rest"></span></div><div class="els-werte"></div><div class="els-prompts"></div><div class="els-leiste" hidden></div></div></div><div class="els-banner"></div>
       <div class="els-kino o"></div><div class="els-kino u"></div>
       <div class="els-blende"></div><div class="els-walze"><svg viewBox="0 0 400 24" preserveAspectRatio="none"><path d="M0 24V9l9-3 7 5 12-7 9 6 14-2 8-5 13 7 10-4 11 3 8-6 15 6 7-3 14 5 10-7 12 6 9-2 13-5 8 7 12-4 10 5 13-7 9 4 11 3 12-6 8 5 14-3 9-4 12 6 10-3 9 4 14-5 7 6 13-4 10 3 12-6l13-3 13 2V24z"/></svg><i></i><svg viewBox="0 0 400 24" preserveAspectRatio="none"><path d="M0 24V9l9-3 7 5 12-7 9 6 14-2 8-5 13 7 10-4 11 3 8-6 15 6 7-3 14 5 10-7 12 6 9-2 13-5 8 7 12-4 10 5 13-7 9 4 11 3 12-6 8 5 14-3 9-4 12 6 10-3 9 4 14-5 7 6 13-4 10 3 12-6l13-3 13 2V24z"/></svg></div></div>`);
     ctx.uiRoot.append(r); const $ = (s) => r.querySelector(s);
@@ -55,8 +58,8 @@ export default {
     ctx.input.faehrt = () => ctx.player?.mode === 'vehicle' && !ctx.cam?.photo; ctx.input.belege?.(ctx.settings.keys); addEventListener('keydown', (e) => this._taste(e), true);
     r.addEventListener('click', (e) => { if (e.target.closest('button,.knopf')) this.sound('click', .5); }); r.addEventListener('pointerover', (e) => { const b = e.target.closest('button'); if (b && b !== this._ueber) this.sound('hover', .25); this._ueber = b; });
     this._geld = { ist: ctx.save.money, ziel: ctx.save.money }; ctx.bus.on('money', ({ delta, total }) => this._geldNeu(delta, total)); ctx.bus.on('save:reset', () => this._geldNeu(0, ctx.save.money)); ctx.bus.on('play', () => this.show('start')); ctx.bus.on('story:cinema', (v) => v ? this.hide('story') : this.show('story')); ctx.bus.on('resize', () => { for (const f of this._fenster) if (f.node.classList.contains('mg-card')) this.passend(f.node); });
-    ctx.bus.on('minigame:start', () => { this._sub?.ende(); }); ctx.bus.on('player:teleport', () => { this._ortZeit = 0; });
-    this.kacheln = new Kacheln(ctx); this.karte = new Minikarte(ctx, this, this.e.karte); this.tacho = new Tacho(ctx, this.e.tacho); this.portrait = new Portrait(ctx); this.phone = new Telefon(ctx, this);
+    ctx.bus.on('minigame:start', () => { this._wartet?.weg(); this._sub?.ende(); }); ctx.bus.on('player:teleport', () => { this._ortZeit = 0; });
+    this.kacheln = new Kacheln(ctx); this.karte = new Minikarte(ctx, this, this.e.karte); this.tacho = new Tacho(ctx, this.e.tacho); this.portrait = new Portrait(ctx); this.phone = new Telefon(ctx, this); this.leiste = new Tastenleiste(ctx, this, $('.els-leiste'));
     ctx.bus.emit('ui:ready', this); if (ctx.playing) this.show('start');
   },
   sound(n, vol = .6) { try { this.ctx.audio?.play?.(n, { vol }); } catch { /* stumm */ } },
@@ -80,21 +83,24 @@ export default {
     b.innerHTML = `${art === 'ort' ? ornament('skyline') : ''}<div class="titel druck">${esc(titel)}</div>${unter ? `<div class="unter">${esc(unter)}</div>` : ''}${big || art === 'ort' ? '' : ornament('leiste')}`; void b.offsetWidth; b.classList.add('rein');
     b.z = setTimeout(() => { b.classList.replace('rein', 'raus'); b.z = setTimeout(() => { b.innerHTML = ''; }, 380); }, ms); this._bannerBis = performance.now() + ms;
   },
+  /** Untertitel. Ein neuer Satz wartet kurz, bis der alte gelesen ist (nur der jeweils letzte wartet). o.sofort und Minispiele warten nie. */
   subtitle(name, text, ms, o = {}) {
-    text = t(text); this._sub?.ende(); if (!text) return Promise.resolve(); const spiel = this.ctx.minigames?.active; text = spiel && anders(this.ctx) ? spielText(this.ctx, spiel.spec, text) : einzeln(this.ctx, text); const n = name ? wer(name) : '', e = this.e.ut; ms ??= Math.max(1700, 1000 + text.length * 56);
-    return new Promise((res) => { const s = this._sub = { text, t: 0, ms, n: 0, tempo: Math.max(38, text.length / (ms / 1000) * 1.7), ende: () => { if (this._sub !== s) return; this._sub = null; e.hidden = true; try { s.ton?.stop?.(); } catch { /* egal */ } res(); } };
-      const w = e.querySelector('.wer'); w.hidden = !n; w.textContent = n; s.a = e.querySelector('.tipp'); s.b = e.querySelector('.tipp-rest'); s.a.textContent = ''; s.b.textContent = text; e.hidden = this.ctx.settings.subtitles === false && !o.force; schmal(e, s.b); s.ton = this.stimme(name, text, { ms, ...o }); });
+    text = t(text); this._wartet?.weg(); const alt = this._sub, rest = alt && text && !o.sofort && !this.ctx.minigames?.active ? lesezeitKnapp(alt.text) - alt.t : 0;
+    if (rest > 60 && rest < 6000) return new Promise((res) => { const w = this._wartet = { los: () => { this._wartet = null; this.subtitle(name, text, ms, { ...o, sofort: true }).then(res); }, weg: () => { this._wartet = null; res(); } }; });
+    alt?.ende(); if (!text) return Promise.resolve(); const spiel = this.ctx.minigames?.active; text = spiel && anders(this.ctx) ? spielText(this.ctx, spiel.spec, text) : einzeln(this.ctx, text); const n = name ? wer(name) : '', e = this.e.ut; ms = spiel ? Math.max(ms ?? 0, lesezeitKnapp(text)) : Math.max(ms ?? 0, lesezeit(text));
+    return new Promise((res) => { const s = this._sub = { text, t: 0, ms, ende: () => { if (this._sub !== s) return; this._sub = null; e.hidden = true; try { s.ton?.stop?.(); } catch { /* egal */ } res(); } };
+      const w = e.querySelector('.wer'); w.hidden = !n; w.textContent = n; s.a = e.querySelector('.tipp'); s.b = e.querySelector('.tipp-rest'); s.a.textContent = text; s.b.textContent = ''; e.hidden = this.ctx.settings.subtitles === false && !o.force; schmal(e, s.a); s.ton = this.stimme(name, text, { ms, ...o }); });
   },
   prompt(id, text, o = {}) {
     let p = this._prompts.get(id); if (!text) { if (p) { p.e.remove(); this._prompts.delete(id); } return; }
     const i = this.ctx.input, m = /^\[([^\]]+)\]\s*(.*)$/.exec(t(text)); const frei = !(o.key && (!i.bind || i.bind[o.key])); let k = frei ? m?.[1] ?? '' : t(i.label(o.key)), l = o.label ? t(o.label) : m ? m[2] : t(text); const s = k + '|' + l; if (p?.s === s) return;
-    if (!p) { p = { e: el('<div class="els-prompt platte"></div>') }; p.e.addEventListener('click', () => { const i = this.ctx.input; if (p.key && i.bind?.[p.key]) { i.virtual(p.key, 1); setTimeout(() => i.virtual(p.key, 0), 90); } else if (/^\w$/.test(p.k)) for (const n of ['keydown', 'keyup']) setTimeout(() => dispatchEvent(new KeyboardEvent(n, { code: 'Key' + p.k.toUpperCase(), key: p.k, bubbles: true })), n === 'keyup' ? 90 : 0); }); this._prompts.set(id, p); this.e.prompts.append(p.e); }
-    p.s = s; p.key = o.key; p.k = k; p.l = l; p.roh = [text, o]; p.e.innerHTML = (k ? this.taste(k, frei) : '') + `<span>${esc(l)}</span>`;
+    if (!p) { p = { e: el('<div class="els-prompt platte"></div>') }; p.e.dataset.id = id; p.e.addEventListener('click', () => { const i = this.ctx.input; if (p.key && i.bind?.[p.key]) { i.virtual(p.key, 1); setTimeout(() => i.virtual(p.key, 0), 90); } else if (/^\w$/.test(p.k)) for (const n of ['keydown', 'keyup']) setTimeout(() => dispatchEvent(new KeyboardEvent(n, { code: 'Key' + p.k.toUpperCase(), key: p.k, bubbles: true })), n === 'keyup' ? 90 : 0); }); this._prompts.set(id, p); this.e.prompts.append(p.e); }
+    p.s = s; p.key = o.key; p.k = k; p.l = l; p.roh = [text, o]; p.e.classList.toggle('haupt', o.key === 'use'); p.e.innerHTML = (k ? this.taste(k, frei && !k.startsWith('Steuerkreuz')) : '') + `<span>${esc(l)}</span>`;
   },
-  /** was gerade angeboten wird: [{id, key: Aktion|undefined, text}] */
-  aufforderungen() { return [...this._prompts].map(([id, p]) => ({ id, key: p.key, text: p.l })); },
+  /** was gerade angeboten wird: [{id, key: Aktion|undefined, taste: Beschriftung, text}] */
+  aufforderungen() { return [...this._prompts].map(([id, p]) => ({ id, key: p.key, taste: p.k, text: p.l })); },
   /** Tastenkappe als HTML; Gamepadknöpfe rund ("View halten": nur View steht im Knopf) */
-  taste(k, tastatur) { k = String(k); const pad = !tastatur && this.ctx.input.lastDevice === 'gamepad', [a, ...b] = pad ? k.split(' ') : [k]; return `<span class="taste${pad ? ' pad pad-' + esc(a) : ''}">${esc(a)}</span>${b.length ? `<small class="taste-zusatz">${esc(b.join(' '))}</small>` : ''}`; },
+  taste(k, tastatur) { k = String(k); const pad = !tastatur && this.ctx.input.lastDevice === 'gamepad', [a, ...b] = pad ? k.split(' ') : [k]; if (pad && a === 'Steuerkreuz') return `<span class="taste pad kreuz" role="img" aria-label="${esc(k)}">${kreuzZeichen(b[0])}</span>`; return `<span class="taste${pad ? ' pad pad-' + esc(a) : ''}">${esc(a)}</span>${b.length ? `<small class="taste-zusatz">${esc(b.join(' '))}</small>` : ''}`; },
   objective(text, o = {}) {
     this._ziel = text ? [text, o] : null;
     const z = this.e.ziel, x = text && typeof text === 'object' && 'text' in text ? text : { text, ...o }, s = tastenText(this.ctx, t(x.text)), f = z.querySelector('.fort'); this.aufgabe = s || null;
@@ -126,7 +132,7 @@ export default {
   /** Marke in Welt und Minikarte: {x, z, y?, label, color, icon, edge = true, max?} */
   marker(id, m) {
     const a = this.markers.get(id); if (!m) { a?.e?.remove(); this.markers.delete(id); return; } const n = a ?? { id }; Object.assign(n, { y: undefined, label: undefined, color: undefined, icon: undefined, edge: true, max: 0 }, m); n.boden = null; const farbe = css(n.color) ?? '#b5392b', s = farbe + n.icon + t(n.label);
-    if (!n.e) { n.e = el('<div class="els-marke"><div class="kern"><div class="zeiger"></div><svg class="pin" viewBox="0 0 40 46"><path class="tropfen" d="M20 1.500C9 1.500 2 9 2 19.500 2 30 13 34 20 45c7-11 18-15 18-25.500C38 9 31 1.500 20 1.500z"/><circle class="rund" cx="20" cy="20" r="18.500"/><circle cx="20" cy="20" r="14.500" fill="none" stroke="#f3ead6" stroke-opacity=".55" stroke-width="1.300"/></svg><div class="bild"></div><div class="info"><b></b><i class="ziffern"></i></div></div></div>'); this.e.marken.append(n.e); n.fern = n.e.querySelector('i'); n.zg = n.e.querySelector('.zeiger'); this.markers.set(id, n); }
+    if (!n.e) { n.e = el('<div class="els-marke"><div class="kern"><div class="zeiger"></div><svg class="pin" viewBox="0 0 40 46"><path class="tropfen" d="M20 1.500C9 1.500 2 9 2 19.500 2 30 13 34 20 45c7-11 18-15 18-25.500C38 9 31 1.500 20 1.500z"/><circle class="rund" cx="20" cy="20" r="18.500"/><circle cx="20" cy="20" r="14.500" fill="none" stroke="#f3ead6" stroke-opacity=".55" stroke-width="1.300"/></svg><div class="bild"></div><div class="info"><b></b><i class="ziffern"></i></div></div></div>'); n.e.dataset.id = id; this.e.marken.append(n.e); n.fern = n.e.querySelector('i'); n.zg = n.e.querySelector('.zeiger'); this.markers.set(id, n); }
     if (n.s !== s) { n.s = s; n.e.style.setProperty('--farbe', farbe); n.e.querySelector('.pin').style.fill = farbe; n.e.querySelector('.bild').innerHTML = icon(n.icon ?? 'ziel'); n.e.querySelector('b').textContent = t(n.label); n.breit = null; }
     n.farbe = farbe; return n;
   },
@@ -179,7 +185,7 @@ export default {
       const ok = bild && typeof bild === 'object' && this.portrait.zeige(bild); if (ok) { const p = el('<div class="els-marke-post"><div class="kapital"><span>Elbside</span><span>96</span></div></div>'); p.prepend(this.portrait.canvas); kopf.append(p); } else if (typeof bild === 'string' && /^\s*<|^(data|blob|https?):|\.(png|webp|jpg)$/.test(bild)) { const p = el('<div class="els-marke-post"><div class="rahmen"></div><div class="kapital"><span>Elbside</span><span>96</span></div></div>'); p.firstElementChild.innerHTML = /^\s*</.test(bild) ? bild : `<img src="${esc(bild)}" alt="">`; kopf.append(p); } else if (n || typeof bild === 'string') kopf.append(el(`<div class="els-marke-siegel">${seal(typeof bild === 'string' && iconName(bild) ? bild : n === 'Martin' ? 'schwan' : n[0] ?? '?', { seed: n.length + 3 })}</div>`)); else d.style.gridTemplateColumns = '1fr';
       g.a = d.querySelector('.tipp'); g.b = d.querySelector('.tipp-rest'); g.ende = (v) => { if (this._gespraech !== g) return; this._gespraech = null; this.portrait.weg(); try { g.ton?.stop?.(); } catch { /* egal */ } d.classList.add('zu'); setTimeout(() => d.remove(), 150); this._fensterNeu(); res(v); };
       g.zeile = () => { g.n = 0; g.fertig = false; d.classList.remove('fertig'); const s = zeilen[g.i] ?? ''; g.a.textContent = ''; g.b.textContent = s; try { g.ton?.stop?.(); } catch { /* egal */ } g.ton = this.stimme(name, s, { voice }); this.portrait.rede(s); };
-      g.voll = () => { g.fertig = true; g.a.textContent = zeilen[g.i] ?? ''; g.b.textContent = ''; const letzte = g.i >= zeilen.length - 1; if (letzte && opt.length) { if (!g.w) { g.w = el(`<div class="wahl">${opt.map((o, i) => `<button data-i="${i}">${opt.length < 10 && !this.root.classList.contains('beruehrt') && this.ctx.input.lastDevice !== 'gamepad' ? this.taste(i + 1, true) : ''}<span>${esc(o)}</span></button>`).join('')}</div>`); d.append(g.w); g.w.firstElementChild.focus({ preventScroll: true }); } } else { d.classList.add('fertig'); d.querySelector('.weiter').innerHTML = `<span>${letzte ? 'Weiter' : 'Mehr'}</span>` + (this.root.classList.contains('beruehrt') ? '' : this.taste(this.ctx.input.lastDevice === 'gamepad' ? 'A' : t(this.ctx.input.label('talk')))); } };
+      g.voll = () => { g.fertig = true; g.a.textContent = zeilen[g.i] ?? ''; g.b.textContent = ''; const letzte = g.i >= zeilen.length - 1; if (letzte && opt.length) { if (!g.w) { g.w = el(`<div class="wahl">${opt.map((o, i) => `<button data-i="${i}">${opt.length < 10 && !this.root.classList.contains('beruehrt') && this.ctx.input.lastDevice !== 'gamepad' ? this.taste(i + 1, true) : ''}<span>${esc(o)}</span></button>`).join('')}</div>`); d.append(g.w); g.w.firstElementChild.focus({ preventScroll: true }); g.wSeit = performance.now(); } } else { d.classList.add('fertig'); d.querySelector('.weiter').innerHTML = `<span>${letzte ? 'Weiter' : 'Mehr'}</span>` + (this.root.classList.contains('beruehrt') ? '' : this.taste(this.ctx.input.lastDevice === 'gamepad' ? 'A' : t(this.ctx.input.label('talk')))); } };
       g.weiter = () => { if (!g.fertig) return g.voll(); if (g.i < zeilen.length - 1) { g.i++; g.zeile(); } else if (!opt.length) g.ende(-1); };
       d.addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) g.ende(+b.dataset.i); else g.weiter(); }); this.root.insertBefore(d, this.e.blende); this._fensterNeu(); g.zeile(); if (!zeilen.length) g.voll();
     });
@@ -206,7 +212,7 @@ export default {
   _pad(real) { // Gamepad in Fenstern
     const g = this.ctx.input.gamepad, m = this._fenster.at(-1), s = this._gespraech, P = this._padAlt ??= {}; if (!g || !m && !s) { this._padAlt = { 0: true, 1: true, 3: true, 8: true }; return; } const b = (i) => !!g.buttons[i]?.pressed, neu = (i) => { const v = b(i), r = v && !P[i]; P[i] = v; return r; }, ax = g.axes[0] ?? 0, ay = g.axes[1] ?? 0, r = b(12) || ay < -.55 ? 'up' : b(13) || ay > .55 ? 'down' : b(14) || ax < -.55 ? 'left' : b(15) || ax > .55 ? 'right' : null, A = neu(0), B = neu(1);
     if (r !== P.r) { P.r = r; P.w = .38; if (r) this._padRichtung(r, m, s); } else if (r && (P.w -= real) < 0) { P.w = .12; this._padRichtung(r, m, s); }
-    if (s && !m) { if (A) { if (s.w) s.ende(Math.max(0, [...s.w.children].indexOf(document.activeElement))); else s.weiter(); } return; } if (performance.now() - m.seit < 380) return;
+    if (s && !m) { if (A) { if (!s.w) s.weiter(); else if (!g.klein || performance.now() - s.wSeit > 300 /* wer eben noch weiterblättert, wählt nicht aus Versehen */) s.ende(Math.max(0, [...s.w.children].indexOf(document.activeElement))); } return; } if (performance.now() - m.seit < 380) return;
     if (A) { const a = document.activeElement; (m.node.contains(a) && a.matches(FOKUS) ? a : m.node.querySelector('[data-v=ok]'))?.click(); } else if (neu(3)) m.node.querySelector('[data-v=again]')?.click(); else if (B || m.tab && neu(8)) { if (m.onEsc) m.onEsc(); else { const n = m.node.querySelector('[data-v=no],[data-zu]'); if (n) n.click(); else for (const k of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(k, { code: 'Escape', key: 'Escape', bubbles: true })); this._schlucken(); } }
   },
   _padRichtung(r, m, s) { if (s && !m) return this._wahl(r === 'up' ? -1 : r === 'down' ? 1 : 0); const a = document.activeElement; if (a?.type === 'range' && (r === 'left' || r === 'right')) { r === 'right' ? a.stepUp() : a.stepDown(); a.dispatchEvent(new Event('input', { bubbles: true })); return; } this._richtung(m, r); },
@@ -223,11 +229,11 @@ export default {
     if (!ctx.paused || this._gespraech) this._teil('rede', () => this._reden(real)); if (takt.frei(ctx)) this._teil('vorab', () => this.kacheln?.vorab()); if (weg) return;
     for (const g of this._gruppen.values()) for (const z of g.z) if (z.t != null) { z.t += real / .38; const k = 1 - (1 - Math.min(1, z.t)) ** 3, v = lerp(z.von, z.zahl, k); if (z.t >= 1) { z.t = null; z.ist = z.zahl; z.w.textContent = z.v; } else { z.ist = v; const s = z.v.replace(/-?\d+([.,]\d+)?/, String(Math.round(v))); if (z.w.textContent !== s) z.w.textContent = s; } }
     this._teil('lage', () => this._lage(real)); if ((this._ortZeit = (this._ortZeit ?? 0) - real) < 0) { this._ortZeit = .4; this._teil('ort', () => this._ort()); }
-    this._teil('karte', () => { this.kacheln.tick(); this.karte.frame(real); }); this._teil('tacho', () => this.tacho.frame(real)); this._teil('rand', () => this._stimmung());
+    this._teil('karte', () => { this.kacheln.tick(); this.karte.frame(real); }); this._teil('tacho', () => this.tacho.frame(real)); this._teil('rand', () => this._stimmung()); this._teil('leiste', () => this.leiste.frame(real));
   },
   late() { if (this._gespraech) this._teil('portrait', () => this.portrait.frame(this.real)); if (this.e.hud.classList.contains('weg') || this._kino) return; this._teil('marken', () => this._marken()); },
   _reden(real) {
-    const s = this._sub, i = this.ctx.input; if (s) { s.t += real * 1000; const n = Math.min(s.text.length, Math.floor(s.t / 1000 * s.tempo)); if (n !== s.n) { s.n = n; s.a.textContent = s.text.slice(0, n); s.b.textContent = s.text.slice(n); } if (s.t >= s.ms) s.ende(); else if (s.t > 250 && (i.pressed('talk') || i.pressed('enter') && i.lastDevice !== 'gamepad')) { if (s.n < s.text.length) s.t = Math.max(s.t, s.text.length / s.tempo * 1000 + 1); else s.ende(); } }
+    const s = this._sub, i = this.ctx.input; if (s) { s.t += real * 1000; if (this._wartet && s.t >= lesezeitKnapp(s.text)) this._wartet.los(); else if (s.t >= s.ms) s.ende(); else if (s.t > 600 && (i.pressed('talk') || i.pressed('enter') && i.lastDevice !== 'gamepad')) s.ende(); } else this._wartet?.los();
     const g = this._gespraech; if (g && !g.fertig) { g.n += real * 52; const z = g.zeilen[g.i] ?? '', n = Math.floor(g.n); if (n >= z.length) g.voll(); else if (n !== g.k) { g.k = n; g.a.textContent = z.slice(0, n); g.b.textContent = z.slice(n); } }
   },
   _geldNeu(d, total) { const G = this._geld; G.ziel = total; if (!d) return; const p = el(`<span class="els-geld-plus${d < 0 ? ' minus' : ''}">${d > 0 ? '+' : '−'} ${geld(Math.abs(d))}</span>`); this.e.geld.parentElement.append(p); /* links neben der Tafel, darunter stehen die Meldungen */ p.animate([{ opacity: 0, transform: 'translateY(-.6em)' }, { opacity: 1, transform: 'none', offset: .15 }, { opacity: 1, offset: .75 }, { opacity: 0, transform: 'translateY(.4em)' }], 1900).onfinish = () => p.remove(); this.sound(d > 0 ? 'coin' : 'card', .6); },

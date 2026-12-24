@@ -1,4 +1,4 @@
-// Was ein Passant tut: dem Weg folgen, Straße queren, Schaufenster gucken, sitzen, knipsen, plaudern, zur Seite springen, umfallen, schimpfen.
+// Was ein Passant tut: dem Weg folgen, Straße queren, Schaufenster gucken, sitzen, knipsen, plaudern, zur Seite springen, umfallen, schimpfen, vor Schüssen wegrennen, getroffen liegen bleiben.
 import { along } from '../world/world.js';
 import { AUSWEICHEN, SCHIMPFEN, SCHAUFENSTER, FOTO, PLAUSCH, aus } from './dialoge.js';
 import { wrap, clamp, TAU, PI } from './peds-netz.js';
@@ -104,6 +104,33 @@ export class Verhalten {
   flug(p, dt) { p.t += dt; const u = Math.min(1, p.t * 1.6); p.tiltX = Math.sin(u * PI) * .9 * Math.sign(p.dreh); p.h = p.hz = wrap(p.h + p.dreh * dt * .6); if (!p.luft && p.t > .15) { p.zustand = 'liegt'; p.t = 0; p.tiltX = 0; p.spiel('dead', { once: true, speed: 2.4 }); this.p.staub(p.pos, 10); this.p.ton('thud', p, .7, .9); } }
   liegt(p, dt) { p.t += dt; const k = Math.exp(-5 * dt); p.vx *= k; p.vz *= k; if (p.t > .7) p.sterne = 1; if (p.t > 2.1 && !p.auf) { p.auf = 1; p.spiel('kneel', {}); p.sage('Uff …', 1); } if (p.t > 2.9) { p.auf = 0; p.sterne = 0; p.zustand = 'schimpf'; p.t = 0; p.dauer = 3.4; const s = this.p.spielerPunkt(); if (s && this.p.nahAmSpieler(p, 30)) p.richte(s.x, s.z); p.spiel('angry'); p.sage(p.schimpfText ?? aus(SCHIMPFEN), 3.4); p.stimmung = 'sauer'; } }
   schimpf(p, dt) { p.t += dt; p.halten(dt); const s = this.p.spielerPunkt(); if (s && this.p.nahAmSpieler(p, 25)) { p.richte(s.x, s.z); p.blick(this.p.spielerKopf); if (p.t > 1.5 && p.anim === 'angry') p.spiel('point'); } if (p.t > p.dauer) { p.blick(null); if (p.fremd || p.rueck) { p.rueck = null; p.zustand = 'fremd'; p.stille(); } else if (p.fuehrer) { p.zustand = 'geh'; p.stille(); } else this.zurueck(p); } }
+
+  // --- Schüsse (peds.js: alarm, faellt) ---
+  /** weg von (x,z), so schnell die Beine tragen */
+  fliehen(p, x, z) {
+    const r = this.p.rnd, neu = p.zustand !== 'flieht'; if (neu) { const o = p.sitz && p.ort; this.freigeben(p); if (o) { p.pos.x = o.sx; p.pos.z = o.sz; } p.rueck = null; p.blick(null); p.stille(); p.figur.face?.('staunen', 5); p.hast = (p.dinge.rad ? 6.5 : p.typ === 'kind' ? 4 : p.alter > 65 ? 3 : 4.6) * (.9 + r() * .25); p.seite = r() < .5 ? 1 : -1; p.bieg = (r() - .5) * .7; p.zustand = 'flieht'; }
+    if (neu || p.t > 1) { p.flucht = Math.atan2(p.pos.x - x, p.pos.z - z); p.t = 0; p.dauer = 6 + r() * 5; } p.von = { x, z };
+  }
+  flieht(p, dt) {
+    p.t += dt; const w = this.p.ctx.world, a0 = p.flucht + p.bieg; if (p.gestossen || w.waterDepth(p.pos.x + Math.sin(a0) * 2, p.pos.z + Math.cos(a0) * 2) > .15) p.bieg += p.seite * dt * 5; else p.bieg *= Math.exp(-.25 * dt); if (Math.abs(p.bieg) > 2.8) { p.seite *= -1; p.bieg *= -.5; } // an der Wand entlang, nicht dagegen
+    const a = p.flucht + p.bieg; p.steuern(p.pos.x + Math.sin(a) * 6, p.pos.z + Math.cos(a) * 6, p.hast * (p.t > p.dauer - 1.5 ? .6 : 1), dt); if (p.t > p.dauer || Math.hypot(p.pos.x - p.von.x, p.pos.z - p.von.z) > 75) { if (p.fuehrer?.aktiv && !p.fuehrer.tot) { p.zustand = 'geh'; p.t = 0; p.steckt = 0; } else { p.fuehrer = null; this.zurueck(p); } }
+  }
+  /** Treffer: auf der Fahrbahn taumelt er noch bis an den Rand, sonst sackt er gleich zusammen */
+  getroffen(p, fx, fz) {
+    const L = p.liegen, { world: w } = this.p.ctx, n = Math.hypot(fx, fz) || 1; L.fx = fx / n; L.fz = fz / n; L.hx = -L.fz; L.hz = L.fx; p.zustand = 'liegt'; p.schirm = false; const h = Math.atan2(L.fx, L.fz); if (Math.abs(wrap(h - p.h)) < 1.9) p.hz = h; else p.hz = p.h; // Gesicht zum Schuss: fällt nach hinten
+    const q = w.roads.nearest(p.pos.x, p.pos.z, 9, (e) => e.c <= 4 && !e.tu), rand = q ? q.edge.w / 2 + 1.1 : 0; if (q && q.dist < rand - .3) { const d = q.dist > .3 ? q.dist : 1, nx = q.dist > .3 ? (p.pos.x - q.x) / d : Math.cos(q.heading), nz = q.dist > .3 ? (p.pos.z - q.z) / d : -Math.sin(q.heading); L.nx = nx; L.nz = nz; L.lauf = Math.min(1.5, (rand - q.dist) / 3.4); p.hz = Math.atan2(-nx, -nz); p.spiel('stumble', { once: true }); } else this.sacken(p);
+    this.p.ton('peds-uff', p, .7, p.stimme);
+  }
+  sacken(p) {
+    const L = p.liegen, w = this.p.ctx.world; L.faellt = .001; p.vx = L.fx * 1.3; p.vz = L.fz * 1.3; p.spiel('dead', { once: true, speed: 1.15 }); let h = p.hz; for (const a of [0, .6, -.6, 1.2, -1.2, 1.9, -1.9, PI]) { const b = p.hz + a, x = p.pos.x + Math.sin(b) * 1.35, z = p.pos.z + Math.cos(b) * 1.35; if (!w.collideCircle(x, z, .25, p.pos.y, 1, .3).hit) { h = b; break; } } p.hz = h; // wo Platz zum Liegen ist
+    const D = p.dinge, s = Math.sin(p.hz), c = Math.cos(p.hz), ab = (art, q, v, hoch, rx, ry, rz, farbe = null, g = 1) => { const x = p.pos.x + c * q + s * v, z = p.pos.z - s * q + c * v, y = w.ground(x, z, p.pos.y + .3, .5).y + this.p.belag(x, z); L.da.push([art, x, y + hoch, z, rx, p.hz + ry, rz, farbe, g]); };
+    if (D.tuete) ab('tuete', -.95, .3, .46, 0, .4, 0, D.tuete); if (D.koffer) ab('koffer', -.8, .9, 0, 0, .7, 0, D.koffer); if (D.handtasche) ab('handtasche', .85, .5, .1, 0, 1.1, 0, D.handtasche); if (D.kamera) ab('kamera', .8, .2, .05, 0, .5, 0); if (D.paket) ab('paket', .2, -.75, .15, 0, .5, 0); if (D.geschenk) { ab('geschenk', .3, -.7, .13, 0, .4, 0, D.geschenk[0]); ab('geschenk', -.4, -.6, .09, 0, 1.2, 0, D.geschenk[1], .68); } if (D.baum) ab('tanne', 1.15, .3, .2, PI / 2, .2, 0, null, D.baum); if (D.rad) ab('rad', 1.25, .4, .09, 0, .15, PI / 2, D.rad);
+  }
+  liegenBleiben(p, dt) {
+    const L = p.liegen, w = this.p.ctx.world; if (L.lauf > 0) { L.lauf -= dt; p.vx = L.nx * 3.4; p.vz = L.nz * 3.4; if (L.lauf <= 0 || p.gestossen && L.t > .3) { L.lauf = 0; this.sacken(p); } } else { const k = Math.exp(-3.4 * dt); p.vx *= k; p.vz *= k; if ((L.faellt += dt) > .45 && !L.auf) { L.auf = true; this.p.staub(p.pos, 6); this.p.ton('thud', p, .6, .95); } }
+    p.schritt(dt, true); const s = Math.sin(p.h), c = Math.cos(p.h); p.mx = p.pos.x + s * (L.faellt ? .75 : 0); p.mz = p.pos.z + c * (L.faellt ? .75 : 0); if (L.faellt > .3) { const kopf = w.ground(p.pos.x + s * 1.4, p.pos.z + c * 1.4, p.pos.y + .5, .3).y + this.p.belag(p.pos.x + s * 1.4, p.pos.z + c * 1.4), t = -Math.atan(clamp((kopf - p.pos.y) / 1.4, -.6, .6)); p.tiltX += (t - p.tiltX) * (1 - Math.exp(-7 * dt)); } // liegt mit dem Hang
+    p.o3.position.set(p.pos.x, p.pos.y, p.pos.z); p.o3.rotation.set(p.tiltX, p.h, 0, 'YXZ'); p.figur.setSpeed?.(L.lauf > 0 ? 3 : 0); p.figur.update?.(dt); if (L.faellt > 2.4) { L.ruht = true; p.vx = p.vz = p.v = 0; }
+  }
   /** angefangene Beschäftigung sauber beenden */
   freigeben(p) { if (p.zustand === 'fremd') p.rueck = 'fremd'; if (p.ort?.besetzt === p) p.ort.besetzt = null; p.ort = null; p.sitz = null; p.spaeter = null; this.p.querend.delete(p); p.sterne = 0; p.auf = 0; p.gelandet = 0; if (p.gegen) { const q = p.gegen; p.gegen = null; if (q.zustand === 'steh') { q.dauer = 0; } } }
 
@@ -117,5 +144,5 @@ export class Verhalten {
     if ((p.hak = (p.hak ?? 0) + dt) > .7) { p.hak = 0; const m = Math.hypot(p.pos.x - (p.hx ?? 1e9), p.pos.z - (p.hz0 ?? 1e9)); p.hx = p.pos.x; p.hz0 = p.pos.z; if (m < .16 && !(p.seit > 0)) { p.links = p.links === 1 ? -1 : 1; p.seit = .9 + this.p.rnd() * .7; } }
     const d = p.steuern(x, z, a.v ?? p.tempo, dt); if (d < (a.nah ?? .5) && !(p.seit > 0)) { p.auftrag = null; a.dann?.(p); } }
 
-  lauf(p, dt, sicht) { switch (p.zustand) { case 'geh': return this.geh(p, dt, sicht); case 'warte': return this.warte(p, dt); case 'quer': return this.quer(p, dt); case 'hin': return this.hingehen(p, dt); case 'steh': return this.steh(p, dt); case 'reden': return this.reden(p, dt); case 'sprung': return this.sprung(p, dt); case 'flug': return this.flug(p, dt); case 'liegt': return this.liegt(p, dt); case 'schimpf': return this.schimpf(p, dt); case 'fremd': return this.fremd(p, dt); } }
+  lauf(p, dt, sicht) { switch (p.zustand) { case 'geh': return this.geh(p, dt, sicht); case 'warte': return this.warte(p, dt); case 'quer': return this.quer(p, dt); case 'hin': return this.hingehen(p, dt); case 'steh': return this.steh(p, dt); case 'reden': return this.reden(p, dt); case 'sprung': return this.sprung(p, dt); case 'flug': return this.flug(p, dt); case 'liegt': return this.liegt(p, dt); case 'schimpf': return this.schimpf(p, dt); case 'flieht': return this.flieht(p, dt); case 'fremd': return this.fremd(p, dt); } }
 }

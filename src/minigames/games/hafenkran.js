@@ -123,7 +123,7 @@ function start(g) {
   g.ctx.audio.music?.('race'); s.winde = g.loop('hk-winde', { vol: 0 }); s.winde?.setVolume?.(0); g.ctx.ui.objective?.({ de: `Ladeplan „${s.plan.name}“: gelb umrandete Kiste holen, auf gelben Umriss stellen` }); funk(g, 'Kran 2, hörst du mich? Kran 1 antwortet seit Dienstag nicht mehr. Der liegt in der Elbe.', 5200);
 }
 /** Beschriftung der beiden Achsen am benutzten Gerät */
-function achsen(g) { const i = g.input, L = (a) => i.label(a); return g.ctx.touch?.on || i.lastDevice === 'gamepad' ? ['Stick ←→', 'Stick ↑↓'] : [`${L('left')} ${L('right')}`, `${L('fwd')} ${L('back')}`]; }
+function achsen(g) { const i = g.input, L = (a) => i.label(a); return g.ctx.touch?.on || i.lastDevice === 'gamepad' ? [' ←→', ' ↑↓'].map((r) => (i.klein ? i.stickName() : 'Stick') + r) : [`${L('left')} ${L('right')}`, `${L('fwd')} ${L('back')}`]; }
 function funk(g, text, ms = 3600, wer = 'Jochen (Einweiser)') { g.ctx.ui.subtitle?.(wer, { de: text }, ms); g.s.funkT = g.time; }
 
 // ================================================================ Ablauf

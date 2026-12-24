@@ -8,13 +8,15 @@ export const KINDS = {
   krankenwagen: { l: 6, w: 2.1, a: 1.9, T: 1.3, v: 40 }, feuerwehr: { l: 8, w: 2.45, a: 1.2, T: 1.6, v: 28, big: 1 }, muellwagen: { l: 8.6, w: 2.5, a: 1, T: 1.7, v: 21, big: 1 }, lkw: { l: 9.5, w: 2.5, a: .95, T: 1.8, v: 23.5, big: 1 }, bus: { l: 12, w: 2.55, a: 1.15, T: 1.6, v: 22, big: 1 }, traktor: { l: 4.6, w: 2.2, a: 1, T: 1.6, v: 10.5, big: 1 }, kehrmaschine: { l: 4.6, w: 1.9, a: 1, T: 1.6, v: 6 },
 };
 const WAITY = { rot: 1, schranke: 1, halt: 1 };
+/** Vollbremsung (m/s²), wenn der Spieler einen Wagen anhält */
+export const BREMS = 10;
 let ids = 0;
 
 export class Car {
   constructor(kind, o = {}) {
     const k = this.k = KINDS[kind] ?? KINDS.limousine, q = o.rnd ?? Math.random; this.id = ++ids; this.kind = kind; this.l = o.l ?? k.l; this.w = o.w ?? k.w; this.fo = o.fo ?? this.l * .2; this.ro = o.ro ?? this.l * .21; this.wb = this.l - this.fo - this.ro; this.big = !!k.big;
     this.T = k.T * (.85 + q() * .35); this.vk = .92 + q() * .16; this.acc = k.a * (.88 + q() * .24); this.path = []; this.i = 0; this.tail = 0; this.s = 0; this.u = 0; this.a = 0; this.lat = 0; this.latT = 0; this.latV = 0; this.plan = []; this.route = null; this.res = new Set(); this.nxt = null; this.wait = 0; this.why = null;
-    this.F = { x: 0, y: 0, z: 0 }; this.R = { x: 0, y: 0, z: 0 }; this.heading = 0; this.pitch = 0; this.steer = 0; this.blink = 0; this.brake = false; this.mode = 'rail'; this.next = 0; this.seen = 0; this.panic = 0; this.honk = 0; this.hold = null; this.stop = false; this.gone = false; this.siren = false; this.blockT = 0; this.near = false; this.side = 0; this.limit = 0; this.lead = null; this.patience = 3.5 + q() * 3;
+    this.F = { x: 0, y: 0, z: 0 }; this.R = { x: 0, y: 0, z: 0 }; this.heading = 0; this.pitch = 0; this.steer = 0; this.blink = 0; this.brake = false; this.mode = 'rail'; this.next = 0; this.seen = 0; this.panic = 0; this.honk = 0; this.hold = null; this.stop = false; this.gone = false; this.siren = false; this.blockT = 0; this.near = false; this.side = 0; this.limit = 0; this.lead = null; /** s: hält an, weil der Spieler ihn anhält (traffic.js, anhalten) */ this.anhalt = 0; this.patience = 3.5 + q() * 3;
   }
   get seg() { return this.path[this.i]; }
 }
@@ -27,7 +29,7 @@ export class Sim {
   // --- Einsetzen, Entfernen ---
   /** Auto auf Spur (d, k) bei s stellen */
   place(car, d, k, s, u = 0) {
-    this.lift(car); const L = this.net.lane(d, k); car.path = [L]; car.i = car.tail = 0; car.s = clamp(s, 0, L.len); car.u = u; car.a = 0; car.lat = car.latT = car.latV = 0; car.plan.length = 0; car.wait = car.blockT = 0; car.why = null; car.gone = false; car.mode = 'rail'; car.hold = null; car.stop = false; car.side = car.quer = car.will = 0; if (car.route) { const i = car.route.list.indexOf(d); car.route.i = i < 0 ? 0 : i; }
+    this.lift(car); const L = this.net.lane(d, k); car.path = [L]; car.i = car.tail = 0; car.s = clamp(s, 0, L.len); car.u = u; car.a = 0; car.lat = car.latT = car.latV = 0; car.plan.length = 0; car.wait = car.blockT = 0; car.why = null; car.gone = false; car.mode = 'rail'; car.hold = null; car.stop = false; car.side = car.quer = car.will = car.anhalt = 0; if (car.route) { const i = car.route.list.indexOf(d); car.route.i = i < 0 ? 0 : i; }
     const h = this.net.angle(L, car.s); this.net.at(L, car.s, car.F); car.R.x = car.F.x + Math.sin(h) * car.wb; car.R.z = car.F.z + Math.cos(h) * car.wb; car.R.y = car.F.y; car.heading = h; L.occ.push(car); if (!this.cars.includes(car)) this.cars.push(car); this.extend(car); this.pose(car, 0); this.think(car, .1); car.a = Math.max(-1, car.a); return car;
   }
   /** aus allen Belegungen nehmen (bleibt in cars) */
@@ -137,6 +139,7 @@ export class Sim {
     // Hindernisse neben und vor dem Wagen
     if (c.near) { const w = c.durch > this.now ? 1e9 : this.quer(c, u * u / 7 + 3.5); if (w - .5 < stop) { stop = Math.max(0, w - .5); sw = 'innen'; } const o = this.scan(c, clamp(look, 42, 60), dt); if (o < stop) { stop = o; sw = 'hindernis'; } if (c.dyn < 0) a = Math.min(a, c.dyn); } else { c.latT = 0; c.blockT = 0; c.slow = 0; c.rev = undefined; }
     if (stop < 1e8) { const y = Math.sqrt(2 * (c.big ? 1.7 : 2.1) * Math.max(0, stop - .15)), q = stop < .1 && u > .5 ? -7.5 : clamp((y - u) / .3, -7.5, amax); if (q < a) { a = q; if (stop < 8 || u < 1) why = sw; } if (stop <= .15 && u < .3) a = -1; }
+    if (c.anhalt > 0) { c.anhalt -= dt; c.rev = undefined; a = u > .05 ? -BREMS : -1; why = 'halt'; }
     // Ruck begrenzen, außer in Not
     const up = 5 * dt + .05, dn = (a < -4 ? 60 : 9) * dt + .05; c.a = clamp(a, c.a - dn, Math.max(c.a, -.4) + up); if (u === 0 && a <= .05) c.a = Math.min(0, a);
     c.brake = c.a < -.5 || u < .15 && c.a <= 0; c.why = u < .4 ? why : null; c.wait = u < .25 && why ? c.wait + dt : u > 1 ? 0 : c.wait;

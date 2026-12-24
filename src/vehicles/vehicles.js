@@ -3,6 +3,7 @@
 // vehicles.register(type, def)   def siehe physics.js; def.create(ctx, {type, x, z, heading, ...opts}) -> Fahrzeug für eigene Klassen (sonst WheelVehicle, wenn def.wheels, sonst Vehicle)
 // vehicles.spawn(type, x, z, heading, {temp, driver, color, y, parked}) -> v     temp: räumt der Rufer weg, wird nie schlafen gelegt oder ausgeblendet
 // vehicles.remove(v), nearest(x, z, r, filter?) (Abstand zur Karosserie, freie zuerst), within(x, z, r) -> [v]
+// vehicles.naechstesAuto(x, z, r = 250) -> {v, d} | null     nächstes Auto, das man nehmen darf (parkend vor fahrend); nehmbar(v) -> bool
 // vehicles.model(type, {color, far}) -> Object3D ohne Fahrverhalten (Autozug, Schaufenster, Kulisse)
 // vehicles.fx                    Partikel, Spuren, Scheinwerferflecken (effects.js)
 // vehicles.own                   eigenes Auto; ownCar({type, color, x, z, heading}) setzt es (Laden, Geschichte)
@@ -15,6 +16,7 @@ import { CarRenderer, ENV, paintOf, staticModel, partMesh, vorbauen } from './ca
 import { Effects } from './effects.js';
 import { Parking } from './parking.js';
 import { rampMesh } from './rampen-modell.js';
+import { Automarke } from '../ui/automarke.js';
 
 const files = import.meta.glob(['./*.js', '!./vehicles.js', '!./physics.js', '!./effects.js', '!./parking.js', '!./*-mod*.js']);
 const FAR = 240, BLAU = 120, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, _a = new THREE.Vector3();
@@ -24,7 +26,7 @@ export default {
   id: 'vehicles', list: [], types: {}, Vehicle, WheelVehicle, own: null,
   async vorab(ctx) { await ctx.nach('world'); for (const f of Object.values(files)) f().catch(() => {}); }, // Quelltexte früh holen, init bekommt sie aus dem Modulspeicher
   async init(ctx) {
-    this.ctx = ctx; this.acc = 0; this.active = []; this.pairs = []; this.fx = new Effects(ctx); this.render = new CarRenderer(ctx); this.parking = new Parking(ctx, this); this.engines = new Map(); this.aus = []; this.focus = new THREE.Vector3(); this.ramps = bridgeRamps(ctx.world); { const m = ctx.roads && !ctx.roads.stub ? rampMesh(ctx.world, this.ramps) : null; if (m) ctx.scene.add(m); }
+    this.ctx = ctx; this.acc = 0; this.active = []; this.pairs = []; this.fx = new Effects(ctx); this.render = new CarRenderer(ctx); this.parking = new Parking(ctx, this); this.marke = new Automarke(ctx, this); this.engines = new Map(); this.aus = []; this.focus = new THREE.Vector3(); this.ramps = bridgeRamps(ctx.world); { const m = ctx.roads && !ctx.roads.stub ? rampMesh(ctx.world, this.ramps) : null; if (m) ctx.scene.add(m); }
     // Scheinwerfer des Spielerautos: ein echtes Licht, immer in der Szene (sonst würden alle Materialien neu gebaut)
     const s = this.spot = new THREE.SpotLight('#fff0d2', 0, 75, .52, .65, 1.1); s.target.position.set(0, 0, -1); ctx.scene.add(s, s.target);
     await Promise.all(Object.entries(files).map(async ([p, f]) => { try { const d = (await f()).default; if (typeof d === 'function') await d(ctx, this); } catch (e) { console.error('[fahrzeug]', p, e); } }));
@@ -37,7 +39,7 @@ export default {
     const def = this.types[type]; if (!def) { console.warn('[fahrzeug] unbekannt:', type); return null; } const { ctx } = this, opt = { type, x, z, heading, ...o }; let v;
     try { const mk = def.create ?? def.make; v = mk ? mk.call(def, ctx, opt) : new (def.wheels ? WheelVehicle : Vehicle)(ctx, type, def, opt); } catch (e) { console.error('[fahrzeug]', type, e); return null; } if (!v) return null;
     v.type ??= type; v.def ??= def; v.name ??= def.name; v.controls ??= {}; v.temp = !!o.temp; if (o.driver) v.driver = o.driver; v.core = v instanceof Vehicle; v.wheeled = v instanceof WheelVehicle; v.removed = v.disposed = false; v.instanced = !!def.build; if (v.instanced) { v.color ??= def.colors ? def.colors[(o.seed ?? Math.random() * 997 | 0) % def.colors.length] : null; v.plate = o.seed != null ? o.seed * .618 % 1 : Math.random(); }
-    if (v.core) { v._road = this._road ??= this._roadFn(); if (!v.placed) v.place(x, z, heading, o.y); } else if (!v.placed) { v.pos?.set(x, o.y ?? ctx.world.ground(x, z).y, z); v.heading = heading; } if (v.object3d && !v.object3d.parent) ctx.scene.add(v.object3d);
+    if (v.core) { v._road = this._road ??= this._roadFn(); if (!v.placed) v.place(x, z, heading, o.y); } else if (!v.placed) { v.pos?.set(x, o.y ?? ctx.world.ground(x, z).y, z); v.heading = heading; } ctx.programme?.ding(v.object3d, null, true); if (v.object3d && !v.object3d.parent) ctx.scene.add(v.object3d);
     if (def.parts) for (const p of def.parts) { const m = partMesh(p.build); m.position.set(...p.pos); m.userData.part = p; v.object3d.add(m); (v.partMeshes ??= []).push(m); } this.list.push(v); return v;
   },
   /** Straßenaufbau über dem Gelände (ctx.roads.height), kurz gemerkt je Viertelmeter */
@@ -46,6 +48,10 @@ export default {
   /** Abstand zur Karosserie */
   gap(v, x, z) { const s = Math.sin(v.heading), c = Math.cos(v.heading), dx = x - v.pos.x, dz = z - v.pos.z, u = Math.abs(dx * c - dz * s) - (v.dims?.w ?? 1) / 2, w = Math.abs(dx * s + dz * c) - (v.dims?.l ?? 1) / 2; return Math.hypot(Math.max(0, u), Math.max(0, w)); },
   nearest(x, z, r = 4, filter) { let b = null, m = 1e9; for (const v of this.list) { if (filter && !filter(v)) continue; if (Math.abs(v.pos.x - x) > r + 9 || Math.abs(v.pos.z - z) > r + 9) continue; const d = this.gap(v, x, z); if (d > r) continue; const s = d + (v.driver ? 100 : 0); if (s < m) { m = s; b = v; } } return b; },
+  /** Darf der Spieler es nehmen? Parkende, verlassene und eigene Autos, dazu fahrende, solange sie langsam sind (schnellere hält F an, siehe player.rollt). Kein Bus und nichts, was Geschichte, Aufträge oder Spiele hingestellt haben (temp und niemand am Steuer) */
+  nehmbar(v) { return (v.kind === 'car' || v.kind === 'truck') && v.enterable !== false && !v.sinking && !v.removed && v.driver !== 'player' && (v.driver ? v.driver === 'npc' && !!v.takeable && (this.ctx.traffic?.tempo?.(v) ?? 0) < 5 : !v.temp || v === this.ctx.menu?.leih); },
+  /** nächstes Auto zum Mitnehmen; ein fahrendes nur, wenn es deutlich näher ist als das nächste parkende */
+  naechstesAuto(x, z, r = 250) { let b = null, d = 0, m = 1e9; for (const v of this.list) { if (Math.abs(v.pos.x - x) > r || Math.abs(v.pos.z - z) > r || !this.nehmbar(v)) continue; const e = Math.hypot(v.pos.x - x, v.pos.z - z), s = e + (v.driver ? 12 : 0); if (e < r && s < m) { m = s; d = e; b = v; } } return b && { v: b, d }; },
   within(x, z, r) { return this.list.filter((v) => Math.hypot(v.pos.x - x, v.pos.z - z) < r); },
   model(type, o = {}) { const def = this.types[type]; return def?.build ? staticModel(type, def, o.color, o.far ? 1 : 0) : def?.model ? def.model(this.ctx, o) : null; },
 
@@ -64,7 +70,7 @@ export default {
     const P = this.pairs; P.length = 0; for (let i = 0; i < act.length; i++) { const a = act[i]; if (a.kind === 'plane' || a.kind === 'heli' && a.wheelsOnGround === 0 && a.pos.y > 30 || a.solid === false) continue; for (const b of list) { if (b === a || !b.core || b.solid === false || b.kinematic && b.dist > 300) continue; if (!b.asleep && !b.kinematic && b.id < a.id && act.includes(b)) continue; const r = a.rad + b.rad + 1.5; if (Math.abs(a.pos.x - b.pos.x) < r && Math.abs(a.pos.z - b.pos.z) < r) P.push(a, b); } }
     this.acc = Math.min(.06, this.acc + dt); let n = 0; while (this.acc >= H) { for (const v of act) v.step(H); for (let i = 0; i < P.length; i += 2) if (!P[i].removed && !P[i + 1].removed) collidePair(P[i], P[i + 1]); this.acc -= H; n++; }
     const al = this.acc / H; for (const v of act) { v.end(dt, al); if (v.wheeled && dt) this._wheels(v, dt); this._sink(v, dt); if (v.def.tick) v.def.tick(v, dt, this); }
-    if (this.own && dt) this._bergen(this.own, dt); this.fx.update(dt); this.parking.update(dt, F); this._sounds(dt); void n;
+    if (this.own && dt) this._bergen(this.own, dt); this.fx.update(dt); this.parking.update(dt, F); this.marke.update(dt); this._sounds(dt); void n;
   },
   _around(v) { const l = this._near ??= []; l.length = 0; for (const o of this.list) if (o !== v && Math.abs(o.pos.x - v.pos.x) < 45 && Math.abs(o.pos.z - v.pos.z) < 45) l.push(o); return l; },
   _walkers(v) { const l = this._walk ??= []; l.length = 0; const p = this.ctx.player; if (p?.pos && p.mode !== 'vehicle') l.push(p.pos); for (const q of this.ctx.peds?.list ?? []) { const o = q.pos ?? q.object3d?.position ?? q; if (Math.abs(o.x - v.pos.x) < 30 && Math.abs(o.z - v.pos.z) < 30) l.push(o); } return l; },
@@ -137,7 +143,9 @@ export default {
   /** setzt oder ersetzt das eigene Auto; ohne Ort: am nächsten freien Straßenrand */
   ownCar(o = {}) { const g = { type: 'trabant', color: '#9fc0ae', ...this.ctx.save.get('garage.auto', {}), ...o }; if (this.own) this.remove(this.own); this.own = null; if (o.x == null) { const p = this.ctx.player.pos, r = this.parking.spotNear(p.x, p.z, 140) ?? { x: p.x + 4, z: p.z, heading: 0 }; Object.assign(g, { x: r.x, z: r.z, heading: r.heading, y: undefined }); } this.own = this.spawn(g.type, g.x, g.z, g.heading, { color: g.color, y: g.y, seed: 3 }); if (this.own) { this.own.mine = true; this._remember(this.own); } return this.own; },
   _ownCar() { const { save, world } = this.ctx, g = save.get('garage.auto'); if (g?.x != null && world.waterLevel(g.x, g.z) == null) this.ownCar(g); else { const r = this.parking.spotNear(-95, 121, 160) ?? { x: -95, z: 121, heading: 0 }; this.ownCar({ x: r.x, z: r.z, heading: r.heading }); } },
-  _remember(v) { const g = { type: v.type, color: v.color, x: +v.pos.x.toFixed(2), y: +(v.pos.y + .1).toFixed(2), z: +v.pos.z.toFixed(2), heading: +v.heading.toFixed(3) }; this.ctx.save.set('garage.auto', g); this.ctx.ui.marker?.('auto', this.ctx.player?.vehicle === v ? null : { x: v.pos.x, y: v.pos.y + 1.8, z: v.pos.z, label: { de: 'Dein Auto' }, icon: 'auto', color: '#9fc0ae', minor: true, own: true }); },
+  _remember(v) { const g = { type: v.type, color: v.color, x: +v.pos.x.toFixed(2), y: +(v.pos.y + .1).toFixed(2), z: +v.pos.z.toFixed(2), heading: +v.heading.toFixed(3) }; this.ctx.save.set('garage.auto', g); this.zeigEigenes(); },
+  /** Marke „Dein Auto“ */
+  zeigEigenes() { const v = this.own; if (!v) return; this.ctx.ui.marker?.('auto', this.ctx.player?.vehicle === v ? null : { x: v.pos.x, y: v.pos.y + 1.8, z: v.pos.z, label: { de: 'Dein Auto' }, icon: 'auto', color: '#9fc0ae', minor: true, own: true }); },
 
   // --- Zeichnen: nach allen Bewegungen ---
   late(dt) {

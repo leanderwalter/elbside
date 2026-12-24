@@ -1,6 +1,6 @@
 // Bewegungen der Figuren, alle prozedural. Jede Funktion (R, t, c) schreibt eine vollständige Haltung in den Rig R.
 // c: { v Tempo (Beinlängen-bereinigt), ph Schrittphase 0..1, k Fortschritt bei once (0..1) sonst null, seed 0..1, st Gangart, o Optionen aus play(), ctl Steuerwerte {steer, phase, pull, aimYaw, aimPitch, lean} }
-import { B } from './people-rig.js';
+import { B, HIP } from './people-rig.js';
 const TAU = Math.PI * 2, { sin, cos, abs, max, min, PI } = Math, mix = (a, b, t) => a + (b - a) * t, sat = (v) => v < 0 ? 0 : v > 1 ? 1 : v, ss = (a, b, v) => { v = sat((v - a) / (b - a)); return v * v * (3 - 2 * v); };
 const bump = (a, b, c, v) => ss(a, b, v) * (1 - ss(b, c, v)); // 0→1→0
 const nz = (t, s = 0) => (sin(t * 1.3 + s * 7) + sin(t * 2.1 + s * 13) * .6 + sin(t * .7 + s * 3)) / 2.6;
@@ -47,6 +47,36 @@ const HIPS = (R, s) => { R.arm(s, .175, 1.0, .02, .9, .1, .5, -.8); R.wrist(s, .
 const gest = (R, t, s, seed) => { const e = ss(-.25, .5, nz(t * 1.1, seed + s * .31)), x = .17 + nz(t * 1.7, s + seed) * .09; R.arm(s, mix(.2, x + .06, e), mix(1.0, 1.2 + nz(t * 2.3, seed + s) * .09, e), mix(-.13, -.3, e), .7, -1, .25, mix(.2, -.9, e)); R.wrist(s, .15 * e, 0, -.3 * e); R.hand(s, mix(.25, .12, e)); };
 const seat = (R, y, footZ, footY = 0, w = .1, lean = 0) => { R.hips(0, y + .105 - .92, 0, lean); R.foot(1, w, footY, footZ, 0, .08, .15); R.foot(-1, w, footY, footZ - .02, 0, .1, .15); };
 const hop = (t, f, h) => { const p = (t * f) % 1, a = p < .6 ? sin(p / .6 * PI) : 0; return [a * h, p >= .6 ? sin((p - .6) / .4 * PI) : 0]; };
+
+// --- Pistole: liegt als letzte Schicht über jeder Haltung (Rig.solve ruft body.zusatz, siehe player/waffe-bild.js), darum passt sie im Stehen, Rennen und auf der Schwalbe ---
+const Q0 = new Float32Array(84), P0 = new Float32Array(3), misch = (q, i, w) => { i *= 4; const d = Q0[i] * q[i] + Q0[i + 1] * q[i + 1] + Q0[i + 2] * q[i + 2] + Q0[i + 3] * q[i + 3], u = 1 - w, v = d < 0 ? -w : w; let l = 0; for (let k = i; k < i + 4; k++) l += (q[k] = Q0[k] * u + q[k] * v) ** 2; l = 1 / Math.sqrt(l || 1); for (let k = i; k < i + 4; k++) q[k] *= l; };
+const OBEN = [B.spine, B.chest, B.neck, B.head, B.uaL, B.laL, B.haL], UNTEN = [B.hips, B.thR, B.shR, B.ftR, B.thL, B.shL, B.ftL];
+/** Griff im Holster (Bindehaltung); der Kopf der Waffe zeigt nach unten */
+export const HOLSTER = [.214, .842, .022];
+/** s: z 0 steckt weg … 1 in der Hand · hoch 0 gesenkt … 1 im Anschlag · yaw, pitch Ziel im Figurenraum · steh 0..1 ruhiger Stand · rueck Rückstoß 0..1 · laden 0..1 | null · fahrt (eine Hand am Lenker) · ph Schrittphase, lauf 0..1 */
+export function pistole(R, s) {
+  const q = R.P.q, h = s.hoch, y = max(-2.3, min(s.fahrt ? 1.7 : 1.5, s.yaw)), p = max(-1, min(1.1, s.pitch)), L = s.laden, a = ss(0, .42, s.z), e = ss(.42, 1, s.z); if (a <= 0) return; Q0.set(q); P0.set(R.P.p);
+  if (R.dirty) R._chain(); const mp = R.mp, mq = R.mq; let lx = 0, ly = 0, lz = 0; if (s.fahrt) { R._fk(B.uaL); R._fk(B.laL); R._fk(B.haL); lx = -mp[B.haL * 3]; ly = mp[B.haL * 3 + 1]; lz = mp[B.haL * 3 + 2]; }
+  // Stand: ein Fuß vor, Knie weich. Der Rumpf geht mit dem Ziel mit, der Kopf schaut darüber
+  const st = h * s.steh * (s.fahrt ? 0 : 1); if (st > .01) { R.hips(P0[0], P0[1] - HIP - .045, P0[2] - .01, -.04, y * .3); R.foot(-1, .125, 0, -.17, 0, .1, .12); R.foot(1, .135, 0, .13, 0, .4, .16); for (const i of UNTEN) misch(q, i, st); for (let i = 0; i < 3; i++) R.P.p[i] = mix(P0[i], R.P.p[i], st); R.dirty = true; }
+  if (h > .01) { const k = s.fahrt ? max(-.55, min(.45, y * .4)) : y; R.add(B.spine, 0, k * (s.fahrt ? .4 : .3) * h); R.add(B.chest, p * .22 * h - .03 * h + s.rueck * .05, k * (s.fahrt ? .6 : mix(.55, .32, st)) * h); }
+  R._chain(); if (h > .01) { const b = max(-1.25, min(1.25, y)); Q0.set(q.subarray(B.head * 4, B.head * 4 + 4), B.head * 4); R.blicke(b, p * .85, s.fahrt ? 0 : -.05); misch(q, B.head, h); R._chain(); }
+  // Schultermitte und Achsen des Ziels
+  const c = B.chest * 4, up = .158, cx = mq[c], cy = mq[c + 1], cz = mq[c + 2], cw = mq[c + 3], tx = -2 * cz * up, tz = 2 * cx * up, K = [mp[6] + cw * tx + cy * tz, mp[7] + up + cz * tx - cx * tz, mp[8] + cw * tz - cy * tx];
+  const cp = cos(p), d = [-sin(y) * cp, sin(p), -cos(y) * cp], u = [sin(y) * sin(p), cp, cos(y) * sin(p)], r = [cos(y), 0, -sin(y)], ort = (D, U, Rr) => [K[0] + d[0] * D + u[0] * U + r[0] * Rr, K[1] + d[1] * D + u[1] * U + r[1] * Rr, K[2] + d[2] * D + u[2] * U + r[2] * Rr];
+  // rechte Hand: Holster → gesenkt → Anschlag; Punkte im Figurenraum
+  const sw = sin(s.ph * TAU) * s.lauf, H = B.hips * 4, hx = HOLSTER[0], hy = HOLSTER[1] + .074 - .92, hz = HOLSTER[2], wx = 2 * (mq[H + 1] * hz - mq[H + 2] * hy), wy = 2 * (mq[H + 2] * hx - mq[H] * hz), wz = 2 * (mq[H] * hy - mq[H + 1] * hx), hol = [mp[0] + hx + .02 + mq[H + 3] * wx + mq[H + 1] * wz - mq[H + 2] * wy, mp[1] + hy + mq[H + 3] * wy + mq[H + 2] * wx - mq[H] * wz, mp[2] + hz + mq[H + 3] * wz + mq[H] * wy - mq[H + 1] * wx];
+  const tief = s.fahrt ? [K[0] + .275, K[1] - .03, K[2] - .2] : [K[0] + .215 - .02 * s.lauf, K[1] - .33 + .05 * s.lauf + abs(sw) * .012, K[2] - .2 - .05 * s.lauf + sw * .045], hochP = s.fahrt ? ort(.41 - s.rueck * .05, .1 + s.rueck * .05, .19) : ort(.355 - s.rueck * .045, .168 + s.rueck * .03, .15), tP = s.fahrt ? 1.25 : -.82 + sw * .06, tY = s.fahrt ? -.1 : .12;
+  const w = [0, 1, 2].map((i) => mix(hol[i], mix(tief[i], hochP[i], h), e)); let Y = mix(0, mix(tY, y, h), e), P = mix(-1.5, mix(tP, p, h), e) + s.rueck * mix(.12, .3, h), rl = 0;
+  if (L != null && !s.fahrt) { const l = bump(0, .14, 2, L) * (1 - ss(.86, 1, L)), g = [K[0] + r[0] * .09 + d[0] * .3, K[1] - .1, K[2] + r[2] * .09 + d[2] * .3]; for (let i = 0; i < 3; i++) w[i] = mix(w[i], g[i], l); Y = mix(Y, y + .45, l); P = mix(P, .5 - bump(.56, .62, .7, L) * -.12, l); rl = -.5 * l; }
+  else if (L != null) { const l = bump(0, .14, 2, L) * (1 - ss(.86, 1, L)); for (let i = 0; i < 3; i++) w[i] = mix(w[i], tief[i], l); P = mix(P, tP, l); Y = mix(Y, tY, l); }
+  R.arm(1, w[0], w[1], w[2], mix(.9, .55, h * e), mix(-.5, -1, e), mix(.9, .35, h * e), 0, -1); R.zeige(1, Y, P, rl); for (const i of [B.uaR, B.laR, B.haR]) misch(q, i, a * mix(1, .9, s.lauf * (1 - h) * e)); R._fk(B.uaR); R._fk(B.laR); R._fk(B.haR); R.hand(1, mix(.22, .8, a), .72 * a);
+  // linke Hand: stützt im Anschlag, wechselt das Magazin und zieht den Schlitten, bleibt auf der Schwalbe am Lenker
+  if (s.fahrt) { R.arm(-1, lx, ly, lz, 1, -.6, .4, 0, -1); misch(q, B.uaL, h); misch(q, B.laL, h); return; }
+  const l = L == null ? 0 : ss(0, .08, L) * (1 - ss(.9, 1, L)), b = max(h * e, l); if (b < .01) return; const j = B.haR * 3, stz = [mp[j] - r[0] * .092 + d[0] * .022 - u[0] * .012, mp[j + 1] - .018, mp[j + 2] - r[2] * .092 + d[2] * .022 - u[2] * .012]; let t = stz, lY = y - .62, lP = p - .12, lR = .1, gr = .72;
+  if (l) { const g = [mp[j] - r[0] * .05 + d[0] * .02, mp[j + 1] - .12, mp[j + 2] - r[2] * .05 + d[2] * .02], tasche = [mp[0] - .2, mp[1] + .06, mp[2] - .04], sch = [mp[j] - r[0] * .075 + d[0] * .05, mp[j + 1] + .075, mp[j + 2] - r[2] * .075 + d[2] * .05], z1 = ss(.06, .24, L), z2 = ss(.34, .54, L), z3 = ss(.64, .74, L), zieh = bump(.74, .82, .87, L) * .05, z4 = ss(.88, 1, L), v = (i) => mix(mix(mix(mix(stz[i], tasche[i], z1), g[i], z2), sch[i] - d[i] * zieh, z3), stz[i], z4); t = [v(0), v(1), v(2)]; lY = mix(y - .62, -.4, z1 * (1 - z4)); lP = mix(p - .12, mix(mix(-1.2, .9, z2), .1, z3), z1 * (1 - z4)); gr = .8; }
+  R.arm(-1, -t[0], t[1], t[2], .7, -1, .25, 0, -1); R.zeige(-1, lY, lP, lR); for (const i of OBEN.slice(4)) misch(q, i, b); R.hand(-1, mix(.3, gr, b), 0);
+}
 
 export const ANIM = {
   idle: { loco: 1, f: idle, loop: 8 }, walk: { loco: 1, v: 1.4, loop: 1 }, run: { loco: 1, v: 4.5, loop: 1 },

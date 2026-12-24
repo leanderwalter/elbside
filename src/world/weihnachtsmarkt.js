@@ -37,7 +37,7 @@ export default {
     const W = this.wurzel = new THREE.Group(); W.name = 'weihnachtsmarkt'; for (const m of netze) W.add(m); this.fein = netze.filter((m) => m.userData.art === 'fein'); this.netze = netze; this._auslagen(); this._koerper(H);
     this.birnen = b.birnen; this.flecken = b.kreise; this.dunst = new Dunst(b.dampf, ctx.quality); W.add(this.dunst.netz); this.karussell = this._karussell(H); UM.uDreh.value[0].set(KARUSSELL.x, KARUSSELL.z, 0, 0); UM.uDreh.value[1].set(PYRAMIDE.x, PYRAMIDE.z, 0, 0); this.dreh = 0;
     pfade(PFADE, [-48, -20, 24, 25]); // zertretener Schnee vor den Buden
-    ctx.scene.add(W); this.an = true; this._zustand(true); await luft(0); this.leute = new Leute(ctx, W, UM); this.spiel = new Spiel(this); this.weg = [this._platz()]; this._weiche(); this.leute.stand(this.offen, this.licht > .5);
+    ctx.programme?.ding(W); ctx.scene.add(W); this.an = true; this._zustand(true); await luft(0); this.leute = new Leute(ctx, W, UM); this.spiel = new Spiel(this); this.weg = [this._platz()]; this._weiche(); this.leute.stand(this.offen, this.licht > .5);
     ctx.bus.emit('weihnachtsmarkt:auf'); this.dauer = Math.round(performance.now() - t0);
   },
   _ab() {

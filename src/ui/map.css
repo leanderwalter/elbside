@@ -23,7 +23,7 @@
 .karte-legende button[aria-checked=false] { color: rgb(20 17 15 / .5); } .karte-legende button[aria-checked=false] .z { filter: grayscale(1); opacity: .4; } .karte-legende button[aria-checked=false] .n { text-decoration: line-through; text-decoration-thickness: .1em; }
 .karte-legende .z svg { width: 1.7em; height: 1.7em; } .karte-legende .m { font: 700 .92em/1 var(--schrift-plakat); letter-spacing: .02em; opacity: .75; }
 .karte-legende .t { font: 800 max(.78em, 10.8px)/1 var(--schrift-plakat); min-width: 1.35em; padding: .22em 0 .18em; text-align: center; border: .1em solid currentColor; border-radius: .2em; opacity: .55; }
-.karte.beruehrt .karte-legende .t { display: none; }
+.karte.beruehrt .karte-legende .t, .karte.klein .karte-legende .t { display: none; }
 
 .karte-zettel { position: absolute; left: 0; top: 0; width: 20.5em; padding: 1em 1.15em 1.05em; pointer-events: none; opacity: 0; transition: opacity .1s; z-index: 3; will-change: transform; }
 .karte-zettel.da { opacity: 1; } .karte-zettel.fest { pointer-events: auto; }

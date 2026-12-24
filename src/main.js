@@ -109,17 +109,29 @@ async function start() {
     for (const s of ctx.systems) { if (dt && s.update) call(s, 'update', dt); if (s.frame) call(s, 'frame', real); }
     for (const s of ctx.systems) if (s.late) call(s, 'late', dt); // Kamera, Himmel: nach allen Bewegungen
     ctx.lichter.bild(); ctx.programme.vor(); zeichne(real); ctx.programme.nach(); bilder++; erstes ??= now; if (rest.length && ctx.booted) nachholen();
-    ruhig = performance.now() - an < 40 ? ruhig + 1 : 0; const tor = !ctx.booted && bilder > 2 && !(ctx.programme.rueckstand && now - erstes < VORRAT) && !ctx.programme.wartend && !ctx.landmarks?.nahOffen?.() && !ctx.systems.some((s) => s.startet); if (tor) fertigSeit ??= now; // das Tor geht erst auf, wenn vier Bilder nacheinander leicht waren (auf langsamen Rechnern nach 1,5 s trotzdem)
-    if (!ctx.booted && bilder > 2 && (now - erstes > 12e3 || tor && (ruhig > 3 || now - fertigSeit > 1500))) { ctx.booted = true; timing.bild = Math.round(now - erstes); Lader.fertig(q.has('test')); danach().catch((e) => console.warn('[start] nachladen', e)); warte(1500).then(() => ctx.programme.vorrat()); /* was seitdem dazukam */ }
+    if (!ctx.booted && tor(now, an)) { ctx.booted = true; timing.bild = Math.round(now - erstes); Lader.fertig(q.has('test')); danach().catch((e) => console.warn('[start] nachladen', e)); warte(1500).then(() => ctx.programme.vorrat()); /* was seitdem dazukam */ }
   }
-  const VORRAT = 1800; /* ms: so lange wartet das Ladebild höchstens auf Grafikprogramme, die erst nach dem Losfahren gebraucht werden */ let ruhig = 0, fertigSeit = null, los = 0; bus.on('play', () => { los = performance.now(); });
+  // ---- Das Tor: Unter dem Ladebild laufen schon Bilder, bis im Umkreis von NAH m um den Start alles gebaut (nahOffen, startet), übersetzt (gfx/programme.js) und der Stadtplan gemalt ist. Ein System, das dafür noch arbeitet, hält das Tor mit startet = true zu.
+  // Wie lange das dauert, hängt am Rechner: warm eine Sekunde, mit leerem Programmspeicher und belegter Grafikkarte 20 bis 30. Geht es voran, wird gewartet, höchstens LAENGSTENS. Steht alles STILL ms lang, geht es so los. Ein Wecker, der stur nach 12 s klingelt, ließ das Rathaus ohne Wände stehen.
+  const VORRAT = 1800 /* so lange wartet das Ladebild höchstens auf Grafikprogramme, die erst nach dem Losfahren gebraucht werden */, NAH = 150, STILL = 8e3, LAENGSTENS = 40e3, TROST = ['Farben werden angerührt', 'Fenster werden geputzt', 'Laternen werden angezündet', 'Der Stadtplan trocknet noch', 'Die Schwalbe wird angetreten', 'Gleich geht es los'];
+  let ruhig = 0, fertigSeit = null, los = 0, zeichen = '', voran = { t: 0, bild: 0 }, trost = -1; bus.on('play', () => { los = performance.now(); });
+  /** fehlt auf der kleinen Karte noch ein Blatt? Dauern die Bilder lang, wird hier weitergemalt, sonst käme sie je Bild nur ein paar Millisekunden dran */
+  function karteOffen(an) { const K = ctx.ui?.kacheln; if (!K?.k) return false; for (let n = 0; n < 8 && (K.arbeit || K.q.length) && performance.now() - an < (n ? 30 : 60); n++) K.tick(); return !K.k.size || [...K.k.values()].some((k) => !k.c); }
+  function tor(now, an) {
+    const P = ctx.programme, zeit = now - erstes, karte = karteOffen(an), offen = [karte && 'karte', ctx.landmarks?.nahOffen?.() && 'landmarks', ...ctx.systems.map((s) => s.startet && s.id)].filter(Boolean); ruhig = performance.now() - an < 40 ? ruhig + 1 : 0;
+    const orte = [ctx.camera.position, ctx.player?.pos, save.get('stand')].filter((p) => Number.isFinite(p?.x) && Number.isFinite(p.z)), rund = P.wartend < 6 ? P.umkreis(orte, NAH) : 1; if (P.wartend || rund) offen.push('programme'); /* erst was im Bild ist, dann was hinter der Kamera steht */ for (const n of offen) (timing.tor ??= {})[n] = Math.round(zeit); // wer hielt wie lange auf? (E.timing.tor)
+    const jetzt = [offen, P.zahl.eilig + P.zahl.vorrat, P.kenne.size, P.offen.length, P.reihe.length, ctx.landmarks?.voran, ctx.ui?.kacheln?.q?.length, ctx.buildings?.stats?.jobs, ctx.buildings?.sq?.length, ctx.roads?.offen?.size, ctx.weihnachtsstadt?.fertige].join(); if (jetzt !== zeichen) { zeichen = jetzt; voran = { t: now, bild: bilder }; Lader.zuletzt = performance.now(); }
+    const n = Math.floor((zeit - 3e3) / 4e3); if (n > trost) { if (trost < 0) kriech = { von: Lader.bau, um: .99 - Lader.bau, t: performance.now(), sek: 15e3 }; trost = n; Lader.text = TROST[n % TROST.length]; }
+    if (bilder < 3) return false; if (!offen.length && !(P.rueckstand && zeit < VORRAT)) { fertigSeit ??= now; if (ruhig > 3 || now - fertigSeit > 1500) return true; } // erst wenn vier Bilder nacheinander leicht waren (auf langsamen Rechnern nach 1,5 s trotzdem)
+    if (zeit < LAENGSTENS && !(zeit > 12e3 && now - voran.t > STILL && bilder - voran.bild > 5)) return false; timing.unfertig = offen.join(); console.warn('[start] öffnet, obwohl noch etwas fehlt:', timing.unfertig, P.wartend); return true;
+  }
   /** Aufgeschobenes: im Menü zügig (was vom Zeitkonto übrig ist), im Spiel ein Stück alle paar Bilder und nur, wenn das Zeitkonto fürs Nachladen es hergibt. In den ersten zehn Sekunden nach dem Losgehen lädt ohnehin viel, da halb so oft */
   function nachholen() {
     if (eilt) { const t = performance.now(); do stueck(); while (rest.length && performance.now() - t < 10); if (!rest.length) { eilt(); eilt = null; } return; }
     if (takt.frei(ctx)) { const ms = takt.zeit(ctx, 'spaeter', 4), t = performance.now(); if (ms) { do stueck(); while (rest.length && performance.now() - t < ms); takt.nimm(ctx, performance.now() - t); } return; }
-    if (bilder % (performance.now() - los < 10e3 ? 10 : 5) || !takt.darf(ctx, 'spaeter', 3)) return; const t = performance.now(); stueck(); takt.nimm(ctx, performance.now() - t);
+    if (bilder % (performance.now() - los < 10e3 ? 10 : 5) === 0) faellig = true; if (!faellig || !takt.darf(ctx, 'spaeter', 3)) return; faellig = false; /* wer dran ist, fragt in jedem Bild, sonst verliert er seinen Platz in der Schlange und kommt nie dran */ const t = performance.now(); stueck(); takt.nimm(ctx, performance.now() - t);
   }
-  let erstes = null; // Zeit des ersten Bildes. Unter dem Ladebild laufen schon Bilder, bis alles, was man gleich sieht, übersetzt (gfx/programme.js) und gebaut ist. Ein System, das dafür noch auf seinen Worker wartet, hält das Tor mit startet = true zu
+  let erstes = null, faellig = false; // Zeit des ersten Bildes
   document.addEventListener('visibilitychange', () => { last = performance.now(); }); // zurück im Tab: kein Zeitsprung
   requestAnimationFrame(frame); if (document.hidden) warte(1500).then(() => { if (!bilder) Lader.fertig(); }); // im Hintergrund geladen: es gibt noch keine Bilder
 

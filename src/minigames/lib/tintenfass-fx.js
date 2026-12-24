@@ -17,7 +17,7 @@ export class Ziel {
     const i = this.g.input, m = i.mouse, p = i.gamepad?.axes, d = (v = 0) => Math.abs(v) < .15 ? 0 : v;
     if (i.locked) { this.x += i.look.x * .0019; this.y -= i.look.y * .0019 * innerWidth / innerHeight; } else if ((m.x !== this.mx || m.y !== this.my) && this.finger === false) { this.x = m.x / innerWidth * 2 - 1; this.y = 1 - m.y / innerHeight * 2; }
     this.mx = m.x; this.my = m.y;
-    const ax = klemm(i.axis('x') + d(p?.[2]), -1, 1), ay = klemm(i.axis('y') - d(p?.[3]), -1, 1), k = 1 - Math.exp(-dt * (ax || ay ? 7 : 16)), f = i.down('sprint') ? .4 : 1; // Shift/LB: fein zielen
+    const ax = klemm(i.axis('x') + d(p?.[2]), -1, 1), ay = klemm(i.axis('y') - d(p?.[3]), -1, 1), k = 1 - Math.exp(-dt * (ax || ay ? 7 : 16)), lauf = this.lauf = ax || ay ? Math.min(1, (this.lauf ?? 0) + dt / .5) : 0, f = (i.down('sprint') ? .4 : 1) * (i.klein ? .22 + .78 * lauf : 1); // Shift/LB: fein zielen. Steuerkreuz: antippen rückt ein Stück, halten wird schneller
     this.vx += (ax * this.v * f - this.vx) * k; this.vy += (ay * this.v * 1.25 * f - this.vy) * k; this.x = klemm(this.x + this.vx * dt, -this.rand, this.rand); this.y = klemm(this.y + this.vy * dt, -this.rand, this.rand);
     const h = i.down('fire') || i.down('jump') || this.finger !== false; this.gedrueckt = h && !this.halten; this.los = !h && this.halten; this.halten = h;
   }

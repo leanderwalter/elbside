@@ -1,6 +1,7 @@
 // „So geht’s“: erklärt Gas, Bremse, Lenken und den Rest für Laptop, Handy und Gamepad. Erster Reiter in den Einstellungen (menu.js).
 // Dazu das Zahnrad dorthin: am Laptop immer unten links in der Ecke, am Handy oben rechts (touch.js). Bei gefangener Maus kommt man mit Esc hin, das steht daneben.
 import { edition } from '../core/edition.js';
+import { beschriftet, padKappe } from './pad-karte.js';
 
 const RAD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M10.300 2H13.700L14.300 4.700L16.200 5.500L18.500 4L20.900 6.400L19.400 8.700L20.200 10.600L23 11.200V14.600L20.200 15.200L19.400 17.100L20.900 19.400L18.500 21.800L16.200 20.300L14.300 21.100L13.700 23.800H10.300L9.700 21.100L7.800 20.300L5.500 21.800L3.100 19.400L4.600 17.100L3.800 15.200L1 14.600V11.200L3.800 10.600L4.600 8.700L3.100 6.400L5.500 4L7.800 5.500L9.700 4.700ZM12 9A3.900 3.900 0 1 0 12.100 9Z"/></svg>';
 export const ZAHNRAD = RAD;
@@ -9,20 +10,21 @@ const rund = (s, rot) => `<i class="hi-k ${rot ? 'rot' : ''}">${s}</i>`, stick =
 /** [Überschrift, [Was, Farbe, Laptop [Aktionen, Text], Handy [Bild, Text], Gamepad [Knöpfe oder Aktionen, Text]]] */
 const blaetter = () => [
   ['Fahren', [
-    ['Gas geben', 'a', [['fwd'], 'Gedrückt halten. Loslassen, dann rollt sie aus.'], [rund('Gas', 1), 'Unten rechts. Gedrückt halten.'], ['RT', 'Durchziehen.']],
-    ['Bremsen', 'a', [['back'], 'Gedrückt halten. Im Stand geht es rückwärts.'], [rund('Bremse'), 'Links neben dem Gas. Im Stand geht es rückwärts.'], ['LT', 'Durchziehen. Im Stand geht es rückwärts.']],
-    ['Lenken', 'a', [['left', 'right'], 'Links und rechts. Kurz tippen reicht oft.'], [stick(1), 'Unten links den Kreis zur Seite ziehen.'], ['Stick links', 'Zur Seite drücken.']],
-    ['Auf- und absteigen', 'c', [['use'], 'Neben die Schwalbe stellen und drücken.'], [gelb('Aufsteigen'), 'Erscheint neben ihr. Absteigen: „Runter“.'], [['use'], 'Neben die Schwalbe stellen und drücken.']],
-    ['Schneller werden', 'b', [['sprint'], 'Klein machen, dann bremst der Wind weniger.'], [rund('Klein machen'), 'Beim Fahren halten, dann bremst der Wind weniger.'], [['sprint'], 'Klein machen, dann bremst der Wind weniger.']],
-    ['Enge Kurven', 'b', [['handbrake'], 'Beim Lenken dazu: Das Heck kommt herum.'], [rund('Heck rum'), 'Beim Lenken dazu, dann dreht sie enger.'], [['handbrake'], 'Beim Lenken dazu: Das Heck kommt herum.']],
+    ['Aufsteigen', 'c', [['use'], 'Neben die Schwalbe stellen und drücken.'], [gelb('Aufsteigen'), 'Erscheint, sobald du neben ihr stehst.'], [['use'], 'Neben die Schwalbe stellen und drücken.']],
+    ['Absteigen', 'c', [['use'], 'Dieselbe Taste. Gebremst wird von allein.'], [rund('Ab&shy;steigen'), 'Im Auto „Aussteigen“. Gebremst wird von allein.'], [['use'], 'Derselbe Knopf. Gebremst wird von allein.']],
+    ['Auto klauen', 'c', [['use'], 'Zu irgendeinem Auto gehen und drücken. Auch fahrende halten an.'], [gelb('Auto klauen'), 'Erscheint neben jedem Auto. Auch fahrende halten an.'], [['use'], 'Zu irgendeinem Auto gehen und drücken. Auch fahrende halten an.']],
     ['Schwalbe rufen', 'c', [['schwalbe'], 'Zu Fuß pfeifen. Sie kommt, egal wo du bist.'], [rund('Pfeifen'), 'Zu Fuß antippen. Sie kommt, egal wo du bist.'], [['schwalbe'], 'Zu Fuß pfeifen. Sie kommt, egal wo du bist.']],
-    ['Hupen', 'c', [['horn'], 'Hilft gegen Tauben und Touristen.'], [rund('Hupe'), 'Hilft gegen Tauben und Touristen.'], [['horn'], 'Hilft gegen Tauben und Touristen.']],
+    ['Gas geben', 'a', [['fwd'], 'Gedrückt halten. Loslassen, dann rollt sie aus.'], [rund('Gas', 1), 'Unten rechts. Gedrückt halten.'], ['RT', 'Durchziehen.']],
+    ['Bremsen', 'a', [['back'], 'Gedrückt halten. Im Stand geht es rückwärts.'], [rund('Bremse'), 'Neben dem Gas. Im Stand geht es rückwärts.'], ['LT', 'Durchziehen. Im Stand geht es rückwärts.']],
+    ['Lenken', 'a', [['left', 'right'], 'Links und rechts. Kurz tippen reicht oft.'], [stick(1), 'Unten links den Kreis zur Seite ziehen.'], ['Stick links', 'Zur Seite drücken.']],
+    ['Enge Kurven', 'b', [['handbrake'], 'Beim Lenken dazu: Das Heck kommt herum.'], [rund('Heck rum'), 'Beim Lenken dazu, dann dreht sie enger.'], [['handbrake'], 'Beim Lenken dazu: Das Heck kommt herum.']],
   ]],
   ['Zu Fuß', [
     ['Laufen', 'a', [['fwd', 'left', 'back', 'right'], 'Vor, zurück und zur Seite.'], [stick(0), 'Unten links den Kreis ziehen. Ganz raus: rennen.'], ['Stick links', 'In die Richtung drücken.']],
-    ['Rennen', 'b', [['sprint'], 'Beim Laufen dazu halten.'], null, [['sprint'], 'Beim Laufen dazu.']],
+    ['Schneller', 'b', [['sprint'], 'Beim Laufen dazu halten. Hilft auch auf der Schwalbe.'], [rund('Klein machen'), 'Auf der Schwalbe halten, dann bremst der Wind weniger.'], [['sprint'], 'Beim Laufen dazu. Hilft auch auf der Schwalbe.']],
     ['Springen', 'b', [['jump'], 'Auch zum Klettern.'], [rund('Hüpfen'), 'Auch zum Klettern.'], [['jump'], 'Auch zum Klettern.']],
     ['Reden, mitspielen', 'c', [['talk', 'use'], 'Unten im Bild steht, wann es geht.'], [gelb('Reden'), 'Unten in der Mitte erscheint, was gerade geht.'], [['talk', 'use'], 'Unten im Bild steht, wann es geht.']],
+    ['Pistole', 'b', [['waffe'], 'Zieht sie. Linke Maustaste schießt, rechte zielt.'], [rund('Pis&shy;tole'), 'Zieht sie. Dann kommt der Knopf „Schuss“, der zielt mit.'], [['aim', 'fire'], 'Der erste zieht sie und zielt, der zweite schießt. Sie steckt von allein weg.']],
   ]],
   ['Immer', [
     ['Umsehen', 'd', ['Maus', 'Ins Bild klicken, dann bewegen. Esc lässt die Maus frei.'], ['<i class="hi-w"><b>◂</b><b>▸</b></i>', 'Rechts über das Bild wischen.'], ['Stick rechts', 'In die Richtung drücken.']],
@@ -33,11 +35,30 @@ const blaetter = () => [
 ];
 export const GERAETE = [['tast', 'Laptop'], ['touch', 'Handy'], ['pad', 'Gamepad']];
 
+/** Kleiner Controller ohne Sticks: was neben der Zeichnung noch zu sagen ist. [Überschrift, [Was, Farbe, Kappen, Satz]] */
+const KLEIN = (ctx) => [
+  ['Fahren', [
+    ['Aufsteigen', 'c', ['X'], 'Neben die Schwalbe stellen und drücken.'], ['Absteigen', 'c', ['X'], 'Derselbe Knopf. Gebremst wird von allein.'], ['Auto klauen', 'c', ['X'], 'Zu irgendeinem Auto gehen und drücken. Auch fahrende halten an.'], ['Schwalbe rufen', 'c', ['X'], 'Zu Fuß, wenn nichts zum Einsteigen in der Nähe ist. Sie kommt, egal wo du bist.'],
+    ['Enge Kurven', 'b', ['R'], 'Beim Lenken dazu: Das Heck kommt herum. In der Luft geht es hoch.'], ['Schneller', 'b', ['L'], 'Halten, dann machst du dich klein. In der Luft geht es runter.'], ['Rückwärts', 'a', ['B'], 'Erst bremst es, im Stand geht es rückwärts.'], ['Licht, Radio', 'd', ['Select + ↓', '←'], 'Select festhalten, dazu das Steuerkreuz.'],
+  ]],
+  ['Zu Fuß', [
+    ['Reden, mitspielen', 'c', ['A'], 'Unten im Bild steht, wann es geht. Sonst springst du damit.'], ['Schneller', 'b', ['B halten'], 'Beim Laufen dazu.'], ['Zuschlagen, werfen', 'b', ['Y'], edition.winter ? 'Treten. Liegt Schnee, fliegt ein Schneeball.' : 'Treten oder werfen, was du in der Hand hast.'],
+    ...ctx.waffe ? [['Pistole', 'b', ['Y halten'], 'Ziehen und wegstecken. Mit L zielst du übers Steuerkreuz, R oder Y schießt.']] : [],
+  ]],
+  ['Immer', [
+    ['Umsehen', 'd', ['L', 'R'], 'Zu Fuß. Beim Laufen schwenkt die Kamera von allein mit.'], ['Karte', 'd', ['Select'], 'Ziele, Spiele, Läden. Mit L und R wird sie größer und kleiner.'], ['Handy im Spiel', 'd', ['Select halten'], `Hier starten Aufträge, auch „Reife Leistung“${edition.winter ? '. Und der Adventskalender' : ''}.`], ['Pause, Hilfe', 'd', ['Start'], 'Dort steht auch diese Hilfe.'],
+    ['Auftrag', 'd', ['Select + ↑'], 'Select festhalten, dazu das Steuerkreuz nach oben.'], ['Andere Sicht', 'd', ['Select + →'], 'Kamera näher, weiter oder von oben.'], ['Im Menü', 'c', ['Steuerkreuz', 'A', 'B'], 'Wählen, bestätigen, zurück. L und R blättern die Reiter durch.'],
+  ]],
+];
+/** Verbinden steht unten, ohne verbundenen Controller gleich unter der Zeichnung */
+const VERBINDEN = `<h3>Ver&shy;binden</h3><div class="hi-an"><div><p><b>So verbindest du ihn mit dem Mac</b></p><ol><li>A und Start zusammen drücken. Die Lampe blinkt dreimal je Runde.</li><li>Select drei Sekunden halten, bis sie schnell blinkt.</li><li>Am Mac unter Systemeinstellungen, Bluetooth „Wireless Controller“ verbinden.</li><li>Zurück ins Spiel und einen Knopf drücken.</li></ol><p>Beim nächsten Mal reicht Start.</p></div><div><p><b>Android:</b> mit B und Start einschalten, Select drei Sekunden halten, dann „8BitDo Zero 2 gamepad“ verbinden.</p><p><b>iPhone:</b> nicht versprochen. 8BitDo nennt es für dieses Modell nicht.</p><p><b>USB:</b> Laden geht damit, spielen nicht.</p><div class="em-reihe"><button class="em-kn grau" data-f data-a="padneu">Belegung stimmt nicht? Neu einrichten</button><button class="em-kn grau" data-f data-a="padtausch">A und B tauschen</button></div></div></div>`;
+const kleinBlatt = (ctx) => `<div class="hi-zwei"><figure data-f tabindex="0"><figcaption>Fahren</figcaption>${beschriftet('fahren')}</figure><figure data-f tabindex="0"><figcaption>Zu Fuß</figcaption>${beschriftet('fuss')}</figure></div><div class="hi hi-pad">${ctx.input.gamepad ? '' : VERBINDEN}${KLEIN(ctx).map(([n, l]) => `<h3>${n}</h3><ul data-f tabindex="0">${l.map(([was, f, K, s]) => `<li><span class="hi-b">${K.map((k) => padKappe(k, 'em-k-' + f)).join('')}</span><b>${was}</b><p>${s}</p></li>`).join('')}</ul>`).join('')}${ctx.input.gamepad ? VERBINDEN : ''}</div>`;
+
 /** Inhalt des Reiters. ger: tast | touch | pad */
-export function hilfe(ctx, ger, { kappe, PAD }) {
+export function hilfe(ctx, ger, { kappe, PAD, klein = false }) {
   const I = ctx.input, art = GERAETE.findIndex(([k]) => k === ger), taste = (f, s) => `<kbd class="em-k-${f}">${s}</kbd>`;
   const bild = (w, f, faehrt) => ger === 'touch' || typeof w === 'string' ? (ger === 'touch' ? w : taste(f, w)) : w.map((a) => ger === 'pad' ? (I.knopf(a, faehrt) == null ? '' : taste(f, PAD[I.knopf(a, faehrt)] + (I.bind[a].lang ? ' halten' : ''))) : kappe(I.bind[a]?.k?.[0], f)).join('');
-  return `<div class="hi-kopf"><p>Womit spielst du?</p><div class="em-wahl">${GERAETE.map(([k, n]) => `<button data-f data-a="geraet:${k}" class="${k === ger ? 'an' : ''}">${n}</button>`).join('')}</div></div><div class="hi hi-${ger}">${blaetter().map(([n, l], i) => `<h3>${n}</h3><ul>${l.map((z) => { const w = z[2 + art], b = w && bild(w[0], z[1], !i); return b ? `<li><span class="hi-b ${ger === 'tast' && w[0].length === 4 && Array.isArray(w[0]) ? 'kreuz' : ''}">${b}</span><b>${z[0]}</b><p>${typeof w[1] === 'function' ? w[1]() : w[1]}</p></li>` : ''; }).join('')}</ul>`).join('')}</div>`;
+  return `<div class="hi-kopf"><p>Womit spielst du?</p><div class="em-wahl">${GERAETE.map(([k, n]) => `<button data-f data-a="geraet:${k}" class="${k === ger ? 'an' : ''}">${n}</button>`).join('')}</div>${ger === 'pad' ? `<div class="em-wahl hi-wahl2">${[['klein', 'Kleiner ohne Sticks (8BitDo Zero 2)'], ['gross', 'Mit Sticks']].map(([k, n]) => `<button data-f data-a="padart:${k}" class="${(k === 'klein') === klein ? 'an' : ''}">${n}</button>`).join('')}</div>` : ''}</div>${ger === 'pad' && klein ? kleinBlatt(ctx) : `<div class="hi hi-${ger}">${blaetter().map(([n, l], i) => `<h3>${n}</h3><ul class="${l.length === 5 ? 'fuenf' : ''}">${l.map((z) => { const w = z[2 + art], b = w && bild(w[0], z[1], !i); return b ? `<li><span class="hi-b ${ger === 'tast' && w[0].length === 4 && Array.isArray(w[0]) ? 'kreuz' : ''}">${b}</span><b>${z[0]}</b><p>${typeof w[1] === 'function' ? w[1]() : w[1]}</p></li>` : ''; }).join('')}</ul>`).join('')}</div>`}`;
 }
 
 /** Zahnrad am Laptop. auf() öffnet die Hilfe */
@@ -48,6 +69,6 @@ export class Zahnrad {
   }
   frame() {
     if (this.n = (this.n ?? 0) + 1 & 7) return; const { ctx, e } = this, zu = !ctx.booted || !ctx.playing || !!ctx.menu?.open || !!ctx.touch?.on || !!ctx.map?.isOpen || !!document.querySelector('.mg-card,.els-modal'), film = !!ctx.ui?.imFilm?.();
-    if (zu !== e.hidden) e.hidden = zu; if (film !== this.film) e.classList.toggle('film', this.film = film);
+    if (!zu) { const s = ctx.t(ctx.input.label('pause')); if (s !== this.s) e.lastChild.textContent = this.s = s; } if (zu !== e.hidden) e.hidden = zu; if (film !== this.film) e.classList.toggle('film', this.film = film);
   }
 }

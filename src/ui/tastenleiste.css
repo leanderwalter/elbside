@@ -1,0 +1,19 @@
+/* Tastenleiste (tastenleiste.js): oben die Angebote mit F groß, darunter klein die übrigen Tasten. Steht in .els-unten, rechnet in em ab --ui. */
+.els-prompt.haupt { order: -1; font-size: 1.24em; padding: .42em .95em .44em .5em; box-shadow: inset 0 0 0 .1em var(--messing), 0 .2em .7em rgb(5 15 15 / .5); }
+.els-prompt.haupt .taste:not(.pad) { background: linear-gradient(#f7cf76, var(--messing)); box-shadow: 0 .16em 0 var(--messing-2), 0 .22em .3em rgb(0 0 0 / .4), inset 0 0 0 .06em rgb(20 17 15 / .22); }
+:is(html.kurs-an:not(.kurs-f):not(.em-finger) .els-prompts, .els-prompts:has(> [data-id='leiste:bremst'])) > .els-prompt.haupt { font-size: 1em; box-shadow: none; } :is(html.kurs-an:not(.kurs-f):not(.em-finger) .els-prompts, .els-prompts:has(> [data-id='leiste:bremst'])) > .els-prompt.haupt .taste:not(.pad) { background: linear-gradient(#fff8e8, var(--papier-2)); box-shadow: 0 .16em 0 #8f8263, 0 .22em .3em rgb(0 0 0 / .4), inset 0 0 0 .06em rgb(20 17 15 / .22); } /* Golden heißt: Diese Taste ist jetzt dran. Will der Schnellkurs gerade eine andere, oder bremst es schon von allein (noch ein Druck wäre ein Sprung), ist F so klein wie der Rest */
+html.kurs-f:not(.em-finger) .els-prompt.haupt { display: none; } /* F steht schon golden auf dem Schild */
+.els:not(.beruehrt) .els-marke.klau .info { display: flex; } .els:not(.beruehrt) .els-marke.klau .klau-an { display: none; } /* Über dem Auto steht „Auto klauen 18 m“ ohne Taste: F ginge von dort noch nicht oder hieße gerade etwas anderes. Ab 7 m übernimmt das große F unten */
+.els-prompts:has(> .haupt) { align-items: center; } .els-prompt[data-id='leiste:bremst'] { order: -2; padding-left: .95em; }
+.els-leiste { display: flex; flex-wrap: wrap; justify-content: center; gap: .3em 1.05em; margin-bottom: -.5em; padding: .4em .85em .46em; font-size: .82em; font-weight: 700; line-height: 1; white-space: nowrap; color: var(--papier); background: rgb(12 38 37 / .74); border-radius: .2em; transition: opacity .5s; }
+.els-leiste[hidden], .em-finger .els-leiste { display: none; } .els-leiste.blass, .els-hud.still .els-leiste { opacity: 0; }
+.els-leiste > span { display: flex; align-items: center; gap: .24em; } .els-leiste .taste:last-of-type { margin-right: .22em; }
+.els-leiste .taste { min-width: 1.6em; height: 1.6em; padding: 0 .38em; font-size: .92em; box-shadow: 0 .13em 0 #8f8263, inset 0 0 0 .06em rgb(20 17 15 / .22); }
+/* Platz schaffen: lange Straßennamen brechen um, wer spricht, steht über den Tasten */
+.els:not(.beruehrt) .els-ort { max-width: 10.8em; }
+html:not(.em-finger):not(.st-kino) .st-z { bottom: max(13.5vh, var(--ui) * 6.9); }
+html:not(.em-finger) .ma-rede:not(.kino) { bottom: 5.9em; }
+.ma-an .els-unten { gap: .35em; } .ma-an .els-prompt.haupt { font-size: 1.05em; padding: .28em .8em .32em .36em; } /* in Missionen sitzt darüber die Sprechzeile: enger */
+/* Finger: „Absteigen“ passte gerade so in den runden Knopf und stieß an den Rand, jetzt bricht es am Trennstrich um */
+#elb-touch:not(.spiel) .et-kn [data-t=use] { padding: 0 3px; }
+@media (max-width: 1100px) { .els-leiste { max-width: 27em; } }

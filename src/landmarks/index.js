@@ -23,7 +23,7 @@ const files = import.meta.glob(['./*.js', '!./index.js', '!./lib-*.js']);
 const v = new THREE.Vector3(), w = new THREE.Vector3(), box = new THREE.Box3();
 let farMat = null;
 const AUS = 60000, IMPORT = 45000; // ms: ab hier gibt whenBuilt auf, wenn ein Bau auf Daten wartet / gilt eine Datei als nicht geladen (kommt sie doch noch, wird sie angemeldet)
-const LOS = { x: -2, z: 14 }; // Startplatz auf dem Markt (ui/menu.js, ORTE)
+const LOS = { x: -2, z: 14 }, NAH = 150; // Startplatz auf dem Markt (ui/menu.js, ORTE); so weit darum herum (m) steht beim Öffnen des Ladebilds alles
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export default {
@@ -66,8 +66,10 @@ export default {
   /** Kurzfassung für Tests und Fehlersuche */
   bericht() { const n = (f) => this.list.filter(f).map((e) => e.id); return { angemeldet: this.list.length, gebaut: n((e) => e.built).length, offen: n((e) => !e.built && !e.failed), gescheitert: n((e) => e.failed), dateien: [...this.offen], ladefehler: { ...this.ladefehler }, baut: this.dran?.e.id ?? this.jobs[0]?.e.id ?? null }; },
 
-  /** Beim Start: gibt es in unmittelbarer Nähe noch etwas zu bauen? Solange Dateien unterwegs sind, weiß das niemand, darum bis zu 4 s auf sie warten */
-  nahOffen() { if (this.offen.size && performance.now() < (this.bis ??= performance.now() + 4000)) return true; return [...this.queue, ...this.jobs.map((j) => j.e)].some((e) => this._nahe(e) < 120); },
+  /** Beim Start: gibt es in der Nähe noch etwas zu bauen? Solange Dateien unterwegs sind, weiß das niemand. Wie lange das Ladebild darauf wartet, entscheidet main.js */
+  nahOffen() { return this.offen.size > 0 || [...this.queue, ...this.jobs.map((j) => j.e)].some((e) => this._nahe(e) < NAH); },
+  /** Zahl, die sich ändert, solange es vorangeht (main.js) */
+  get voran() { let n = this.list.length * 1e6 - this.queue.length * 1e4; for (const j of this.jobs) n += j.ms; return n; },
   /** Abstand (m, ohne Radius) zu Spieler oder Kamera; vor dem Losfahren zählt auch der Ort, an dem es gleich losgeht (Startplatz oder letzter Stand), damit dort beim ersten Gasgeben nichts mehr gebaut wird */
   _nahe(e) {
     const { ctx } = this, p = ctx.player?.pos, c = ctx.camera.position; let m = Math.hypot(e.x - c.x, e.z - c.z); if (p && p.x === p.x) m = Math.min(m, Math.hypot(e.x - p.x, e.z - p.z));
@@ -99,10 +101,10 @@ export default {
     o.traverse((m) => { if (!m.isMesh) return; const M = Array.isArray(m.material) ? m.material[0] : m.material, solid = !(M.transparent || M.emissiveIntensity > 0 && M.emissive?.getHex?.() > 0x808080); if (!m.castShadow && !m.receiveShadow && !m.userData.noShadow) { m.castShadow = solid; m.receiveShadow = solid; } const g = m.geometry; n += (g.index?.count ?? g.attributes.position?.count ?? 0) / 3 * (m.isInstancedMesh ? m.count : 1); calls += Array.isArray(m.material) ? g.groups.length : 1; if (m.userData.maxDist) (e.small ??= []).push(m); }); yield;
     let k = 0; for (const c of r.colliders ?? []) if (c && !c.cells) { this.ctx.world.addCollider(c); if (++k % 40 === 0) yield; } yield;
     o.updateMatrixWorld(true); for (const q of [o, r.far]) if (q) { const N = []; q.traverse((m) => { if (m.isMesh) N.push(m.geometry); }); for (const g of N) { if (!g.boundingBox) { g.computeBoundingBox(); yield; } if (!g.boundingSphere) { g.computeBoundingSphere(); yield; } } }
-    this.ctx.scene.add(o); o.updateMatrixWorld(true); fest(o); this.ctx.sicht?.neu(); if (r.update) { e.starr = []; o.traverse((m) => { if (m.isMesh && m.castShadow && !m.isSkinnedMesh) e.starr.push({ m, w: m.matrixWorld.clone(), n: m.instanceMatrix?.version }); }); } box.setFromObject(o); e.top = box.max.y; e.size = box.getSize(new THREE.Vector3());
+    this.ctx.programme?.ding(o, (da) => { if (da) this.ctx.sicht?.neu(); if (e.built) this._show(e); }); this.ctx.scene.add(o); o.updateMatrixWorld(true); fest(o); this.ctx.sicht?.neu(); if (r.update) { e.starr = []; o.traverse((m) => { if (m.isMesh && m.castShadow && !m.isSkinnedMesh) e.starr.push({ m, w: m.matrixWorld.clone(), n: m.instanceMatrix?.version }); }); } box.setFromObject(o); e.top = box.max.y; e.size = box.getSize(new THREE.Vector3());
     const big = Math.max(e.size.y, e.size.x * .5, e.size.z * .5);
     e.lodDist = r.lodDist ?? Math.min(900, Math.max(180, big * 22)); e.maxDist = r.maxDist ?? Math.max(900, big * 260);
-    if (r.far) { e.far = r.far; e.far.visible = false; this.ctx.scene.add(e.far); } else if (r.lod !== false && n > 400) this.lodQueue.push(e);
+    if (r.far) { e.far = r.far; e.far.visible = false; this.ctx.programme?.ding(e.far); this.ctx.scene.add(e.far); } else if (r.lod !== false && n > 400) this.lodQueue.push(e);
     e.tris = Math.round(n); e.calls = calls; e.built = true; this._show(e);
     this._melde(e); yield; this.ctx.bus.emit('landmark:built', { id: e.id });
   },
@@ -115,9 +117,9 @@ export default {
 
   /** Abstand Kamera-Wahrzeichen (m, ohne Radius) */
   _dist(e) { const c = this.ctx.camera.position; return Math.max(0, Math.hypot(e.x - c.x, e.z - c.z) - e.radius); },
-  /** state: 0 nah, 1 Fern-Fassung, 2 zu weit weg, 3 von einem Minispiel verdrängt */
+  /** state: 0 nah, 1 Fern-Fassung, 2 zu weit weg, 3 von einem Minispiel verdrängt. Sind die Grafikprogramme der Nahfassung noch nicht alle fertig, steht solange die Fern-Fassung da (gibt es noch keine, zeichnet gfx/programme.js gar nichts davon). Umgekehrt bleibt die Nahfassung, bis die ferne fertig ist */
   _show(e) {
-    const d = e.d = this._dist(e), k = e.state === 0 ? 1.04 : 1, s = this.versteckt.has(e.object3d) ? 3 : d > e.maxDist * (e.state === 2 ? 1 : 1.03) ? 2 : e.far && d > e.lodDist * k ? 1 : 0;
+    const P = this.ctx.programme, d = e.d = this._dist(e), k = e.state === 0 ? 1.04 : 1, s = this.versteckt.has(e.object3d) ? 3 : d > e.maxDist * (e.state === 2 ? 1 : 1.03) ? 2 : e.far && (d > e.lodDist * k && (e.state !== 0 || P.steht(e.far)) || (e.state === 1 ? !P.steht(e.object3d) : P.halb(e.object3d))) ? 1 : 0;
     if (s !== e.state || s === 3) { e.state = s; e.object3d.visible = s === 0; if (e.far) e.far.visible = s === 1; }
     if (s === 0 && e.small) for (const m of e.small) m.visible = d < m.userData.maxDist;
   },
@@ -127,7 +129,7 @@ export default {
     try {
       if (!j) { const e = this.lodQueue.shift(), o = e.object3d, v0 = o.visible; j = this.fernJob = { e, ms: 0, it: vereinfacht(o, this.night) }; o.visible = true; for (const m of e.small ?? []) m.visible = true; try { j.it.next(); } finally { o.visible = v0; e.state = -1; this._show(e); } } // der erste Schritt sammelt nur ein, was zu sehen ist
       if (j.wartet) return; let r; do { r = j.it.next(j.wert); j.wert = r.value === 'klein'; if (typeof r.value?.then === 'function' && !r.done) { j.wartet = true; r.value.then(() => { j.wartet = false; }); break; } } while (!r.done && performance.now() - t0 < ms); j.ms += performance.now() - t0; if (!r.done) return;
-      const e = j.e; this.fernJob = null; if (e.far = r.value) { e.far.visible = false; this.ctx.scene.add(e.far); } e.state = -1; e.fernMs = Math.round(j.ms); this._show(e);
+      const e = j.e; this.fernJob = null; if (e.far = r.value) { e.far.visible = false; this.ctx.programme?.ding(e.far); this.ctx.scene.add(e.far); } e.state = -1; e.fernMs = Math.round(j.ms); this._show(e);
     } catch (err) { this.fernJob = null; console.warn(`[wahrzeichen] Fern-Fassung ${j?.e.id}`, err); }
   },
 
@@ -137,7 +139,7 @@ export default {
     const frei = takt.frei(ctx), test = ctx.query.has('test'), t0 = performance.now(); let zeit = 0;
     for (let k = 0; k < 50; k++) {
       const q = naechster(this.queue, (e) => e); let { b: j, m } = naechster(this.jobs.filter((g) => !g.wartet), (g) => g.e); if (this.dran && !this.dran.wartet && m >= 120) { j = this.dran; m = fern(j.e); } // Angefangenes erst fertig, außer etwas anderes ist nah
-      if (q.b && (!j ? this.jobs.length < 4 : q.m < 120 && m >= 120)) { if (!ctx.booted && q.m >= 120 || !frei && !test && q.m >= 1500 && Math.abs(ctx.player?.vehicle?.speed ?? 0) > 3) { if (!j) break; } else { m = q.m; j = this._build(q.b); } } // hinter dem Ladebild nur, was gleich zu sehen ist; darauf wartet der Start (nahOffen)
+      if (q.b && (!j ? this.jobs.length < 4 : q.m < 120 && m >= 120)) { if (!ctx.booted && q.m >= NAH || !frei && !test && q.m >= 1500 && Math.abs(ctx.player?.vehicle?.speed ?? 0) > 3) { if (!j) break; } else { m = q.m; j = this._build(q.b); } } // hinter dem Ladebild nur, was gleich zu sehen ist; darauf wartet der Start (nahOffen)
       if (!j) break; this.dran = j;
       // hinter dem Ladebild lange Scheiben, im Menü kurze, unterwegs nach dem Zeitkonto; wer nach einem Ortswechsel mittendrin steht oder darauf wartet, bekommt es sofort ganz
       if (!k) zeit = !ctx.booted ? 60 : frei && !test ? takt.zeit(ctx, 'wahrzeichen-bau', 5) : test || j.e.prio || m < 0 && takt.eil > 0 ? Infinity : m < 120 && takt.eil > 0 ? 12 : takt.zeit(ctx, 'wahrzeichen-bau', m < 120 ? 6 : 2.5) || (m < 120 ? 1 : 0); if (!zeit) break; if (m < 0) zeit = Math.max(zeit, 6); // schon mittendrin: rasch fertig werden, aber ohne Ruck

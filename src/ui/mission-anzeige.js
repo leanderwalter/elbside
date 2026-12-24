@@ -12,6 +12,8 @@
 // M.karten([{ nr, jahr, da }])           fünf Lernkarten, da = gesammelt
 // M.halt(name)                           „Halt: Klosterstraße“, 2 s
 // M.sag(zeile) -> Promise<bool>          { wer, text, rang = 2, art = 'da', ms, pos, tun, gilt, sofort, kette, pause }   true = gesprochen (mit Kette: die ganze Kette ist durch), false = verworfen
+//    Der ganze Satz steht sofort da und bleibt mindestens bis zum Lesen (lesezeit.js); ms verlängert nur. In der Fahrt lässt Rang 2 und 3 Luft (STILL, NEBEN), Rang 1 kommt immer. geduld = Sekunden, die eine Zeile höchstens wartet.
+//    sofort = drängt sich vor und lässt den Rest der laufenden Kette weg; der Satz, der gerade steht, bleibt noch, bis er zu lesen war. Ein neues sofort ersetzt ein wartendes.
 //    pause = Sekunden Stille vor dieser Zeile. In Filmen (Kinobalken an) gilt ohne Angabe Rang 1, Leertaste, E oder Tippen blättert weiter; endet der Film, enden seine Zeilen.
 // M.schweig(an) · M.redet · M.leer()     M.schweig gilt nicht für Filmzeilen; leer() bricht alles Gesprochene ab und vergisst, was wartet
 // M.wahl(texte, { frage, wer }) -> Nr    Antworten als flacher Streifen über dem unteren Balken, damit das Gesicht frei bleibt
@@ -21,6 +23,8 @@ import './mission-anzeige.css';
 import { t } from '../core/i18n.js';
 import { FIGUREN, figur } from '../story/story-figuren.js';
 import { icon, seal } from './icons.js';
+import { lesezeit, lesezeitKnapp } from './lesezeit.js';
+import { Bubble } from '../life/people-bubble.js';
 
 const el = (html) => { const d = document.createElement('template'); d.innerHTML = html.trim(); return d.content.firstElementChild; };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -28,6 +32,8 @@ const klemm = (v, a, b) => v < a ? a : v > b ? b : v, still = () => {}, zwei = (
 const zeit = (sek) => { const n = Math.max(0, Math.floor(sek)); return `${9 + Math.floor(n / 3600)}:${zwei(Math.floor(n / 60) % 60)}:${zwei(n % 60)}`; };
 /** zieht einen Kasten auf die Breite seines umbrochenen Textes zusammen */
 const schmal = (e) => { e.style.width = ''; const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect().width, c = getComputedStyle(e); if (b) e.style.width = ((b + 1.5 + parseFloat(c.paddingLeft) + parseFloat(c.paddingRight)) / parseFloat(c.fontSize)).toFixed(2) + 'em'; };
+/** ms, nach denen auch ein drängender Satz den laufenden ablösen darf: höchstens 16 Zeichen je Sekunde */
+const gelesen = (text) => Math.max(900, text.length * 63);
 const wenigBewegung = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // --- Besetzung und Bilder ---------------------------------------------------------------------------------------
@@ -100,7 +106,9 @@ export function anzeige(s, { rollen = {} } = {}) {
   const nach = (sek, f) => { const u = { t: jetzt + sek, f }; uhren.add(u); return () => uhren.delete(u); };
 
   // --- Sprechzeile: Warteschlange nach Rang ---
-  const GEDULD = [1e9, 1e9, 6, 2], Q = []; let L = null, K = null, luft = 0, ruhe = false, warFilm = false, tipp = false, leer = 0; // L = laufende Zeile, K = laufende Kette
+  const GEDULD = [1e9, 1e9, 6, 2], STILL = [0, 0, 1.4, 3], NEBEN = [0, 0, 4.5, 9]; // Sekunden: so lange wartet eine Zeile, so lange ist es vor ihr still, so lange ist die letzte Nebensache her. Neben den wichtigen Sätzen also höchstens einer alle 7 bis 8 s
+  const Q = []; let L = null, K = null, zuletzt = -99, nebenbei = -99, luft = 0, ruhe = false, warFilm = false, tipp = false, leer = 0; // L = laufende Zeile, K = laufende Kette
+  const rollt = () => Math.abs(ctx.player.vehicle?.speed ?? 0) > 1, dran = (q) => q.film || s.auto || q.rang < 2 || q.sofort || jetzt - zuletzt >= STILL[q.rang] && jetzt - nebenbei >= NEBEN[q.rang];
   const film = () => !!s.karten?.kino, flach = (z) => [z, ...(z.kette ?? []).flatMap(flach)], gilt = (z) => { try { return z.gilt ? !!z.gilt() : true; } catch (x) { console.error('[mission] gilt', x); return false; } };
   const rolle = (id) => ({ ...(FIGUREN[id] ?? ROLLEN[id] ?? figur(id)), ...rollen[id] });
   const kopf = (id, d) => { if (BILD[id]) return BILD[id]; const b = s.karten.portrait(id, d); return HUT[id] ? b.replace('</svg>', HUT[id] + '</svg>') : b; };
@@ -108,16 +116,16 @@ export function anzeige(s, { rollen = {} } = {}) {
   /** Finger: Rede oben unter dem Auftrag (unten sitzen Stick, Tacho und Knöpfe), damit Straße und Fahrzeug frei bleiben */
   function platz() { if (film() || !ui.root.classList.contains('beruehrt')) { R.style.top = ''; return; } const o = [links, G].map((x) => x.getBoundingClientRect()).filter((q) => q.height), em = parseFloat(getComputedStyle(R).fontSize); R.style.top = Math.round(Math.max(em, ...o.map((q) => q.bottom)) + em * .95) + 'px'; }
   function beginne(z, rang, k) {
-    const text = t(z.text), d = rolle(z.wer), art = z.art ?? (z.wer === 'uhr' ? 'uhr' : z.wer === 'durchsage' ? 'durchsage' : d.telefon ? 'telefon' : 'da'), fern = art !== 'da' && art !== 'uhr', ms = s.auto ? 60 : z.ms ?? (k.film ? klemm(900 + text.length * 45, 1300, 5800) : klemm(1000 + text.length * 50, 1300, 6500)); if (s.sys.faehrt) s.sys.log?.(`  » ${z.wer}${art === 'da' ? '' : ' (' + art + ')'}: ${text}`);
-    L = { z, k, ms, t: 0, n: 0, film: k.film, worte: [], ton: null, art }; leer = 0; s.karten.letzte = text; html.classList.add('ma-redet');
-    R.dataset.art = art; R.classList.toggle('nurkopf', ctx.settings.subtitles === false && rang > 1); R.classList.toggle('kino', film());
-    const bild = z.wer + '|' + art; if (R.bild !== bild) { R.bild = bild; e.kopf.innerHTML = kopf(z.wer, d); e.name.textContent = t(d.name); const w = WEG[art]; e.weg.innerHTML = w ? w[1] + `<span>${w[0]}</span>` : ''; e.weg.hidden = !w; if (R.classList.contains('an') && !wenigBewegung()) R.animate([{ transform: 'translate(-50%, .35em)' }, { transform: 'translate(-50%, 0)' }], { duration: 160, easing: 'ease-out' }); }
-    let i = 0; e.text.replaceChildren(...text.split(/(\s+)/).filter(Boolean).map((w) => { if (!w.trim()) { i += w.length; return document.createTextNode(' '); } const o = document.createElement('span'); o.textContent = w; o.className = /^krrk/i.test(w) ? 'w matt' : 'w'; o.style.setProperty('--k', i % 5 - 2); L.worte.push({ o, i }); i += w.length; return o; }));
-    L.schnell = Math.max(34, text.length / (ms / 1000) * 1.7); R.classList.add('an'); platz(); schmal(e.text);
+    const text = t(z.text), d = rolle(z.wer), art = z.art ?? (z.wer === 'uhr' ? 'uhr' : z.wer === 'durchsage' ? 'durchsage' : d.telefon ? 'telefon' : 'da'), fern = art !== 'da' && art !== 'uhr', ms = s.auto ? 60 : Math.max(z.ms ?? 0, k.film ? lesezeitKnapp(text) * 1.1 : rollt() ? lesezeitKnapp(text) : lesezeit(text)); if (!text.trim()) { try { z.tun?.(s); } catch (x) { console.error('[mission] tun', x); } return; } /* nie ein leerer Kasten */ if (s.sys.faehrt) s.sys.log?.(`  » ${z.wer}${art === 'da' ? '' : ' (' + art + ')'}: ${text}`);
+    L = { z, k, ms, t: 0, rang, film: k.film, ton: null, brauch: Math.min(ms, gelesen(text)) }; leer = 0; s.karten.letzte = text; html.classList.add('ma-redet');
+    R.dataset.art = art; R.classList.toggle('nurkopf', ctx.settings.subtitles === false && !!ctx.settings.sprechen && rang > 1); R.classList.toggle('kino', film());
+    const bild = z.wer + '|' + art; if (R.bild !== bild) { R.bild = bild; e.kopf.innerHTML = kopf(z.wer, d); e.name.textContent = t(d.name); const w = WEG[art]; e.weg.innerHTML = w ? w[1] + `<span>${w[0]}</span>` : ''; e.weg.hidden = !w; if (R.classList.contains('an') && !wenigBewegung()) { const x = film() || !ui.root.classList.contains('beruehrt') ? '-50%' : '0'; /* am Finger sitzt die Rede links, nicht in der Mitte */ R.animate([{ transform: `translate(${x}, .35em)` }, { transform: `translate(${x}, 0)` }], { duration: 160, easing: 'ease-out' }); } }
+    let i = 0; e.text.replaceChildren(...text.split(/(\s+)/).filter(Boolean).map((w) => { if (!w.trim()) return document.createTextNode(' '); const o = document.createElement('span'); o.textContent = w; o.className = /^krrk/i.test(w) ? 'w matt' : 'w'; o.style.setProperty('--k', i++ % 5 - 2); return o; })); // der ganze Satz auf einmal, die Wörter einzeln nur für das wackelnde Megafon
+    if (art === 'megafon' && /krrk/i.test(text)) ton('static', .5); R.classList.add('an'); platz(); schmal(e.text); Bubble.tabu = $(R, '.ma-wort').getBoundingClientRect(); /* Passanten reden nicht unter dem Kasten weiter */
     if (!s.auto) L.ton = ton('blabla', .5, { pos: ortVon(z), silben: Math.round(text.length / 3.4), ton: d.ton, tempo: d.tempo, seed: d.seed, telefon: fern, frage: text.endsWith('?') });
     try { z.tun?.(s); } catch (x) { console.error('[mission] tun', x); }
   }
-  function beende(kurz) { try { if (kurz) L.ton?.stop?.(); } catch { /* egal */ } luft = s.auto ? 0 : kurz ? .06 : L.film ? .16 : .25; L = null; leer = .32; }
+  function beende(kurz) { try { if (kurz) L.ton?.stop?.(); } catch { /* egal */ } luft = s.auto ? 0 : kurz ? .06 : L.film ? .16 : .25; zuletzt = jetzt; if (L.rang > 1) nebenbei = jetzt; L = null; leer = .32; }
   /** nächstes Glied der laufenden Kette oder der ranghöchste Wartende */
   function naechste() {
     if (K) {
@@ -127,16 +135,16 @@ export function anzeige(s, { rollen = {} } = {}) {
       }
       const k = K; K = null; k.ok(k.gesagt); if (L || K) return;
     }
-    for (let r = 1; r < 4; r++) for (let i = 0; i < Q.length; i++) { const q = Q[i]; if (q.rang !== r || ruhe && !q.film) continue; Q.splice(i--, 1); if (!gilt(q.glieder[0])) { q.ok(false); continue; } K = q; q.gesagt = true; naechste(); return; }
+    for (let r = 1; r < 4; r++) for (let i = 0; i < Q.length; i++) { const q = Q[i]; if (q.rang !== r || ruhe && !q.film || !dran(q)) continue; Q.splice(i--, 1); if (!gilt(q.glieder[0])) { q.ok(false); continue; } K = q; q.gesagt = true; naechste(); return; }
   }
   function reden(real) {
     const F = film(); if (warFilm && !F) { for (const q of [...Q]) if (q.film) { Q.splice(Q.indexOf(q), 1); q.ok(false); } if (K?.film) { const k = K; K = null; if (L) beende(true); k.ok(true); } } warFilm = F; // mit dem Film enden seine Zeilen
     if (L) {
-      L.t += real * 1000; const bis = L.t / 1000 * L.schnell; while (L.n < L.worte.length && L.worte[L.n].i <= bis) { const w = L.worte[L.n++]; w.o.classList.add('da'); if (L.art === 'megafon' && w.o.classList.contains('matt')) ton('static', .5); }
+      L.t += real * 1000;
       let weiter = false; if (F && L.t > 260 && !ui.isOpen?.()) { weiter = tipp || ['jump', 'talk', 'use', 'enter', 'fire'].some((a) => input.pressed(a)); if (weiter) for (const a of ['jump', 'talk', 'use', 'enter', 'fire']) input.eat(a); } tipp = false;
       if (weiter || L.t >= L.ms || ui._gespraech) beende(weiter || !!ui._gespraech);
-    } else { luft -= real; tipp = false; if (leer > 0 && (leer -= real) <= 0) { R.classList.remove('an'); html.classList.remove('ma-redet'); } }
-    for (let i = 0; i < Q.length; i++) { const q = Q[i]; if ((q.alter += real) > GEDULD[q.rang]) { Q.splice(i--, 1); q.ok(false); } }
+    } else { luft -= real; tipp = false; if (leer > 0 && (leer -= real) <= 0) { Bubble.tabu = null; R.classList.remove('an'); html.classList.remove('ma-redet'); } }
+    for (let i = 0; i < Q.length; i++) { const q = Q[i]; if ((q.alter += real) > q.geduld) { Q.splice(i--, 1); q.ok(false); } }
     if (!L && luft <= 0 && (K || Q.length) && !ui._gespraech) naechste();
   }
 
@@ -201,8 +209,8 @@ export function anzeige(s, { rollen = {} } = {}) {
     },
     halt(name) { const n = t(name?.name ?? HALTE[name] ?? name); if (!n) return; ausHalt?.(); H.querySelector('span').textContent = 'Halt: ' + n; H.hidden = false; H.classList.remove('raus', 'rein'); void H.offsetWidth; H.classList.add('rein'); ton('stamp', .35); ausHalt = nach(2, () => { H.classList.add('raus'); ausHalt = nach(.3, () => { H.hidden = true; }); }); },
     sag(z) {
-      const F = film(), q = { glieder: flach(z), i: 0, rang: klemm(z.rang ?? (F ? 1 : 2), 1, 3), alter: 0, film: F, gesagt: false }; // kein hilf: Zeilen enden im Selbsttest von allein, und die Abkürzung [N] soll das Ziel treffen, nicht den Satz
-      return s.pending((ok, w) => { w.neben = true; q.ok = ok; if (ruhe && !F && q.rang > 1) { ok(false); return; } if (z.sofort) { if (L) beende(true); if (K) { const k = K; K = null; k.ok(true); } luft = 0; Q.unshift(q); } else Q.push(q); return () => { const i = Q.indexOf(q); if (i >= 0) Q.splice(i, 1); if (K === q) { K = null; if (L) beende(true); } }; });
+      const F = film(), q = { glieder: flach(z), i: 0, rang: klemm(z.rang ?? (F ? 1 : 2), 1, 3), alter: 0, film: F, sofort: !!z.sofort, gesagt: false }; q.geduld = z.geduld ?? GEDULD[q.rang]; // kein hilf: Zeilen enden im Selbsttest von allein, und die Abkürzung [N] soll das Ziel treffen, nicht den Satz
+      return s.pending((ok, w) => { w.neben = true; q.ok = ok; if (ruhe && !F && q.rang > 1) { ok(false); return; } if (z.sofort) { for (const x of [...Q]) if (x.sofort) { Q.splice(Q.indexOf(x), 1); x.ok(false); } if (K) K.i = K.glieder.length; /* der Rest der Kette entfällt, der laufende Satz bleibt, bis er zu lesen war */ if (L) L.ms = Math.min(L.ms, Math.max(L.t, L.brauch)); else luft = 0; Q.unshift(q); } else Q.push(q); return () => { const i = Q.indexOf(q); if (i >= 0) Q.splice(i, 1); if (K === q) { K = null; if (L) beende(true); } }; });
     },
     leer() { for (const q of Q.splice(0)) q.ok(false); if (K) { const k = K; K = null; if (L) beende(true); k.ok(true); } },
     async wahl(texte, { frage = 'Was sagst du?', wer = 'kaethe' } = {}) {
@@ -232,7 +240,7 @@ export function anzeige(s, { rollen = {} } = {}) {
         auf: () => { setTimeout(() => stadt.focus({ preventScroll: true }), 60); const T = []; let ms = 420; W.forEach((w, i) => { T.push(setTimeout(() => { if (!fertig) { zeig(w, true); if (i === W.length - 1) ende(); } }, ms)); ms += w.matches('.summe b') ? 520 : w.matches('.ma-stempel') ? 620 : 360; }); if (wenigBewegung() || s.auto) ende(); return () => T.forEach(clearTimeout); } });
     },
     weg() {
-      if (tot) return; tot = true; abPause(); removeEventListener('pointerdown', finger, { capture: true }); try { L?.ton?.stop?.(); } catch { /* egal */ } L = K = null; Q.length = 0; uhren.clear(); links.remove(); rechts.remove(); lage.remove(); html.classList.remove('ma-an', 'ma-redet', 'ma-wahl', 'ma-kniff');
+      if (tot) return; tot = true; Bubble.tabu = null; abPause(); removeEventListener('pointerdown', finger, { capture: true }); try { L?.ton?.stop?.(); } catch { /* egal */ } L = K = null; Q.length = 0; uhren.clear(); links.remove(); rechts.remove(); lage.remove(); html.classList.remove('ma-an', 'ma-redet', 'ma-wahl', 'ma-kniff');
     },
   };
   s.merke(() => M.weg()); return M;

@@ -14,7 +14,7 @@
 //   v.traeger                    Punkt auf dem Gepäckträger (lokal), für Martin den Schwan und Pakete (an v.object3d hängen oder v.gepaeck = true: der Träger klappt hoch)
 //   v.auto = true                Spielerfahrzeug wird von außen gesteuert (v.controls), z. B. in Proben und Filmszenen
 // Ereignisse: 'schwalbe:stil' {art, punkte, wert, einheit, v}  art: knapp | schraeglage | sprung | drift | hinterrad | fluss
-//             'schwalbe:start' {v}, 'schwalbe:sturz' {v, k, art}, 'schwalbe:sattel' {v} (nach dem Sturz wieder oben), 'schwalbe:gang' {v, gang}
+//             'schwalbe:start' {v}, 'schwalbe:sturz' {v, k, art}, 'schwalbe:sattel' {v} (nach dem Sturz wieder oben, in der Stadt erst nach dem Aufsteigen), 'schwalbe:gang' {v, gang}
 //             dazu wie alle Zweiräder: 'bike:trick', 'bike:sturz', 'vehicle:horn', 'vehicle:crash'
 //
 // Fahrphysik: Längs-, Quer- und Gierbewegung am Boden; Schräglage führt, Kurve folgt; Aufbau hochkant als zwei gefederte Massen (vorn, hinten) über
@@ -234,7 +234,7 @@ export class Schwalbe extends Zweirad {
     const z = 1.28 * this.liegS; s.nv += ((z - s.neig) * 70 - s.nv * 8) * h; s.neig += s.nv * h; if (abs(s.neig) > 1.34) { s.neig = 1.34 * sign(s.neig); s.nv *= -.25; } this.wheelsOnGround = 0; s.m = 0; this.lF = this.lR = 0; if (this.driver && !this.sturzT && this.liegt > .9) this.aufrichten();
   }
   aufrichten() { if (!this.liegt) return; const n = this.s.neig; super.aufrichten(); this.s.neig = n; this.frisch = .3; }
-  /** Der Spieler fliegt ein Stück, rollt ab und sitzt nach höchstens 1,5 s wieder oben. Er bleibt dabei Fahrer (kein Absteigen, Minispiele laufen weiter). */
+  /** Der Spieler fliegt ein Stück und rollt ab. In der Stadt steht er dann neben ihr und muss selbst wieder aufsteigen. In Minispielen und nach einem Bad bleibt er Fahrer und sitzt nach höchstens 1,5 s wieder oben. */
   abwurf(w) {
     if (this.driver !== 'player') return super.abwurf(w); const p = this.ctx.player, o = p.person?.object3d; if (!o) return; this.sturzT = 1e-4; this.exitable = false; Reiter.von(this.ctx); this._sturzSicht(true);
     const fx = -sin(this.s.h), fz = -cos(this.s.h), vor = max(1.6, (this.vel.x * fx + this.vel.z * fz) * 1.04 + 1.2), seit = (this.liegS || 1) * -zuf(.9, 1.7); w.vx = fx * vor - fz * seit; w.vz = fz * vor + fx * seit; w.vy = klemm(w.vy, 2.6, 4.6); // nach vorn und zur Seite weg, nie in die Kamera
@@ -251,6 +251,9 @@ export class Schwalbe extends Zweirad {
       const c = w.collideCircle(f.x, f.z, .3, f.y, 1, .4); if (c.hit) { f.x = c.x; f.z = c.z; f.vx *= .5; f.vz *= .5; } f.a += f.w * dt; const fertig = f.lag > .25; if (fertig) f.a += -dreh(f.a) * min(1, dt * 11);
       EU.set(f.a, f.h, 0); o.quaternion.setFromEuler(EU); const lieg = abs(sin(f.a)); A.set(0, .9, 0).applyQuaternion(o.quaternion); o.position.set(f.x - A.x, f.y + misch(.9, .28, lieg) - A.y, f.z - A.z); return;
     }
+    if (!f.ab && !f.nass && p.abgeworfen && !this.ctx.minigames?.active) { // selbst wieder aufsteigen
+      const g = w.ground(f.x, f.z, f.y + .3, .4).y; this.nachSturz = true; p.abgeworfen(f.x, max(g, f.y), f.z, f.h); if (this.sozius) this.aufrichten(); /* wer hinten saß, wartet auf ihr */ p.person.say?.(aus(SPRUCH), 2.4); return;
+    }
     if (!f.ab) { // aufspringen
       if (f.nass) { const g = this.good2 ?? this.good; if (g) { this.place(g.x, g.z, g.h, g.y + .3); this.ctx.cam?.snap?.(true); } this.liegt = 0; this.ctx.ui.toast(aus(NASS)); } else if (this.liegt) this.aufrichten();
       f.ab = { p: o.position.clone(), q: o.quaternion.clone() }; if (f.nass) f.ab.p.copy(this.pos); p.person.play('jump', { once: true, fade: .08 }); this.gesetzt = null; this.schon = 1.2; this.motorAn = true;
@@ -266,7 +269,7 @@ export class Schwalbe extends Zweirad {
   // --- Ein- und Aussteigen, Eingabe ---
   wechsel(neu, alt) {
     Object.getPrototypeOf(Zweirad.prototype).wechsel.call(this, neu, alt); this.stufe = -1; this.stufen(); if (neu) { this.aufrichten(); this.s.nv = 0; }
-    this.sturzT = 0; this.wurfP = null; this.exitable = undefined; if (neu === 'player') { this.starten(this.schonAn || !!this.ctx.minigames?.active); Reiter.von(this.ctx); this.fokus = true; } else if (neu) this.motorAn = true; else { this.motorAn = false; this.kickT = -1; this._stumm(); this.stil = null; if (this.fokus) { this.fokus = false; this.ctx.cam?.setFov?.(null); } }
+    this.sturzT = 0; this.wurfP = null; this.exitable = undefined; if (neu === 'player') { if (this.nachSturz) { this.nachSturz = false; this.ctx.bus.emit('schwalbe:sattel', { v: this }); } this.starten(this.schonAn || !!this.ctx.minigames?.active); Reiter.von(this.ctx); this.fokus = true; } else if (neu) this.motorAn = true; else { this.motorAn = false; this.kickT = -1; this._stumm(); this.stil = null; if (this.fokus) { this.fokus = false; this.ctx.cam?.setFov?.(null); } }
   }
   input(i, dt, frei) { super.input(i, dt, frei); if (this.auto || this._ein !== this.ctx.time.frame) return; if (this.sturzT > 0) { const c = this.controls; c.throttle = c.steer = c.pitch = c.handbrake = c.boost = 0; } if (frei !== false && this._lF !== this.ctx.time.frame && i.pressed?.('lights')) { this._lF = this.ctx.time.frame; const n = this.ctx.sky?.night ?? 0, an = this.lichtModus === 'auto' ? n > .1 : this.lichtModus === 'an'; this.lichtModus = an ? 'aus' : 'an'; this.ctx.audio.play('click', { vol: .4 }); } }
   begin(dt) { super.begin(dt); const w = this.ctx.sky?.weather; this.schlupf = .015 + min(1, this.lose) * .13 + ({ rain: .075, storm: .1, snow: this.ctx.edition?.winter ? .03 : .16 }[w] ?? 0) * (this.surface === 'cobble' ? 1.3 : 1); this.schon = max(0, (this.schon ?? 0) - dt); if (this.ctx.edition?.winter) this._schnee(); else this.schnee = false; if (this.kickT >= 0) this._kick(dt); if (this.driver === 'npc' && !this.motorAn) this.motorAn = true; }

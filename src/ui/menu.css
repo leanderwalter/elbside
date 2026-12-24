@@ -218,6 +218,7 @@
 .em-orte .em-wahl button{padding:6px 9px 7px!important;font-size:15px!important}
 .em-schalt{position:relative;width:58px;height:30px;border:2px solid currentColor}.em-schalt i{position:absolute;left:3px;top:3px;width:22px;height:20px;background:currentColor;opacity:.5;transition:transform .12s}.em-schalt.an{background:var(--em-mess);border-color:var(--em-schw)}.em-schalt.an i{transform:translateX(26px);opacity:1;background:var(--em-schw)}
 .em-einst .em-vor{max-width:none}.em-tasten{display:grid;grid-template-columns:repeat(3,1fr);gap:1px 14px;margin:8px 0 12px}
+.em-zeile:has(+.em-vor){min-height:50px;padding-block:3px}.em-zeile+.em-vor{margin:5px 0 0}.em-vor+.em-tasten{margin:4px 0 6px}.em-tasten+.em-kn{display:flex!important;margin:-44px 0 0 auto}.em-hoch .em-tasten+.em-kn{margin-top:0} /* neben „Abkürzen“ ist in der letzten Zeile Platz: so passt alles ohne Rollen */
 .em-tasten button{display:flex!important;align-items:center;justify-content:space-between;height:38px;padding:0 12px!important;font:700 16.5px/1 var(--em-fc)!important;border-bottom:1px solid #f3ead633!important}
 .em-tasten button:focus,.em-tasten .hoert{background:var(--em-pap)!important;color:var(--em-schw)}
 .em-bilanz{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px!important}.em-bilanz div{background:var(--em-pap) var(--em-paper);color:var(--em-schw);padding:16px 18px;display:flex;flex-direction:column;justify-content:space-between;gap:12px}.em-bilanz dt{font:400 16px/1.2 var(--em-fs)}.em-bilanz dd{font:800 30px/1 var(--em-fc)}
@@ -349,6 +350,7 @@
 .hi-kopf{display:flex;align-items:center;gap:16px;margin-bottom:12px}.hi-kopf p{font:800 19px/1 var(--em-fc)}
 .hi{display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px 14px}.hi h3{font:800 18px/1.05 var(--em-fc);padding-top:10px!important;border-top:2px solid var(--em-pap)}
 .hi ul{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 10px}.hi li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 10px;align-content:start;align-items:center;padding:8px 10px 9px;background:#f3ead612;border-top:2px solid #f3ead688}
+.hi ul.fuenf{grid-template-columns:repeat(5,minmax(0,1fr))}.hi ul.fuenf li{padding:6px 10px 5px}.hi ul.fuenf li b{font-size:16px}
 .hi li b{font:800 17px/1.05 var(--em-fc)}.hi li p{grid-column:1/-1;font:500 14px/1.28 var(--em-f)}.hi-b{display:flex;gap:3px;align-items:center;min-height:29px}
 #elb-menu .hi kbd{font-size:15px;min-width:28px;padding:3px 8px 4px}.hi-b.kreuz{display:grid;grid-template-columns:repeat(3,auto);gap:2px}.hi-b.kreuz kbd:first-child{grid-column:2}.hi-b.kreuz kbd:nth-child(2){grid-column:1}#elb-menu .hi .kreuz kbd{padding:0 7px 1px;min-width:25px;font-size:13px}
 .hi i{font-style:normal}.hi-k{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:#0b2322;border:2.5px solid var(--em-pap);font:800 12px/1 var(--em-fc);text-align:center;color:var(--em-pap)}.hi-k.rot{background:var(--em-rot);font-size:16px}
@@ -359,6 +361,26 @@
 .hi-touch li{grid-template-rows:auto 1fr;gap:3px 10px;padding:7px 10px 8px}.hi-touch li .hi-b{grid-row:1/3;align-self:start}.hi-touch li p{grid-column:2;align-self:start;font-size:13.5px;line-height:1.24}.hi-touch :is(.hi-k,.hi-s){width:50px;height:50px}.hi-touch .hi-g{padding:9px 7px;font-size:12.5px}.hi-touch .hi-w{width:52px}
 .hi-w{display:flex;justify-content:space-between;align-items:center;width:64px;height:34px;padding:0 6px;border:2px dashed var(--em-pap);border-radius:17px;color:var(--em-mess)}
 .em-schmal .hi ul,.em-hoch .hi ul{grid-template-columns:repeat(2,minmax(0,1fr))}.em-hoch .hi{grid-template-columns:minmax(0,1fr)}.em-hoch .hi h3{padding-top:8px!important}
+
+/* Schnellkurs (schnellkurs.js): ein Schild oben in der Mitte, ein Handgriff, große Kappen */
+.em-kurs{position:fixed;inset:0;z-index:12;zoom:var(--em-z);pointer-events:none;font:500 17px/1.32 var(--em-f);color:var(--em-schw);-webkit-font-smoothing:antialiased;text-align:left;user-select:none;-webkit-user-select:none;transition:opacity .22s}.em-kurs *{box-sizing:border-box}.em-kurs i{font-style:normal}
+.em-kurs.weg{opacity:0;visibility:hidden;transition:opacity .22s,visibility 0s .22s}.em-auf .em-kurs{display:none}
+.ks{position:absolute;left:50%;top:14px;width:max-content;min-width:400px;max-width:500px;padding:15px 24px 10px 20px;transform:translateX(-50%);background:var(--em-pap) var(--em-paper);clip-path:polygon(0 1.5%,99.5% 0,100% 98%,.5% 100%);animation:ks-rein .34s cubic-bezier(.2,.9,.3,1.1)}@keyframes ks-rein{from{opacity:0;transform:translate(-50%,-40px)}}
+.ks-o{position:relative;display:flex;align-items:center;gap:20px;min-height:66px}.ks-t{display:flex;gap:6px;flex:none;font-size:34px;transition:opacity .1s}.ks-t:empty,.ks-t:empty+.ks-h{display:none}.ks-t .taste:not(.pad){background:linear-gradient(#f7cf76,var(--messing));box-shadow:0 .16em 0 var(--messing-2),0 .22em .3em #0006,inset 0 0 0 .06em #14110f38}.ks-t>.taste{animation:ks-druck 1.5s ease-in-out infinite}@keyframes ks-druck{0%,60%,100%{translate:0 0}72%,84%{translate:0 .13em;box-shadow:0 .03em 0 var(--messing-2),inset 0 0 0 .06em #14110f38}}
+.ks-kreuz{display:grid;grid-template-columns:repeat(3,auto);gap:5px 4px;font-size:19px}.ks-kreuz .taste:first-child{grid-column:2}.ks-kreuz .taste:nth-child(2){grid-column:1}
+.ks-t .hi-k,.ks-t .hi-s{width:62px;height:62px;font-size:14px}.ks-t .hi-k.rot{font-size:20px}.ks-t .hi-g{font-size:19px;padding:12px 14px}
+.ks-w b{display:block;font:800 29px/1.02 var(--em-fc);letter-spacing:.005em}.ks-w p{margin:5px 0 0;max-width:330px;text-wrap:pretty}.ks-w p:empty{display:none}
+.ks-h{position:absolute;left:0;top:50%;width:58px;height:58px;margin-top:-29px;fill:none;stroke:#2f6d64;stroke-width:4.5;stroke-dasharray:30;stroke-dashoffset:30;opacity:0}.em-kurs.ok .ks-t{opacity:0}.em-kurs.ok .ks-h{opacity:1;stroke-dashoffset:0;transition:stroke-dashoffset .28s ease-out}
+.em-kurs.ruhig .ks-t{opacity:.35}.em-kurs.ruhig .ks-t>.taste{animation:none}
+.em-kurs.klar .ks{box-shadow:inset 0 0 0 4px var(--em-rot)}.em-kurs.klar .ks-w p{font-weight:700}
+.ks-f{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-top:9px;min-height:26px}.ks-p{display:flex;gap:7px}.ks-p i{width:12px;height:12px;border-radius:50%;border:2px solid var(--em-schw);opacity:.45}.ks-p i.da{background:#2f6d64;border-color:#2f6d64;opacity:1}.ks-p i.jetzt{border-color:var(--em-rot);background:var(--em-rot);opacity:1}
+.ks button{pointer-events:auto;cursor:pointer;margin:0;padding:3px 0;border:0;background:none;color:inherit;font:600 14px/1.2 var(--em-f);opacity:.8;-webkit-tap-highlight-color:transparent}.ks button[hidden]{display:none}.ks button:hover{opacity:1;text-decoration:underline}.ks kbd{display:inline-block;margin-right:6px;padding:1px 6px 2px;font:700 12px/1.2 var(--em-fc);border:1.5px solid var(--em-schw);border-bottom-width:2.5px;border-radius:3px}
+.kurs-an :is(.els-banner.ort,.els-mitte){visibility:hidden}.kurs-an .els-banner:not(.gross){top:31%} /* der große Ortsname kommt danach wieder, klein steht er unten links */
+.em-finger .em-kurs{font-size:16px}.em-finger .ks button{padding:9px 0 8px 14px;font-size:15px}.em-finger .ks-f{margin-top:4px}
+@media (orientation:landscape){.em-finger .ks{left:calc(var(--ui)*10.2/var(--em-z));top:8px;min-width:0;width:440px;padding:9px 18px 3px 16px;transform:none;animation:none}.em-finger .ks-o{min-height:62px;gap:14px}.em-finger .ks-w b{font-size:25px}.em-finger .ks-w p{margin-top:3px;line-height:1.24}} /* zwischen Karte und Uhr */
+@media (orientation:portrait){.em-kurs .ks{width:calc(100% - 28px);min-width:0;max-width:520px}.em-finger .ks{top:calc(var(--et-oben,150px)/var(--em-z) + 8px);padding:11px 18px 4px 16px}.em-finger .ks-o{gap:14px}}
+.em-kn.gold{min-height:38px;font-size:17px!important;background:var(--em-mess)!important;color:var(--em-schw);border-color:var(--em-mess)!important}.em-kn.gold:focus{background:var(--em-pap)!important;border-color:var(--em-pap)!important}
+@media (prefers-reduced-motion:reduce){.em-kurs *{animation:none!important;transition-duration:.01s!important}}
 
 /* Zahnrad: passt genau in die Ecke neben der runden Kleinkarte */
 .em-rad{position:fixed;left:7px;bottom:7px;z-index:13;zoom:var(--em-z);display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:2px solid var(--em-pap);border-radius:50%;background:var(--em-gruen);color:var(--em-pap);box-shadow:0 2px 8px #0008;cursor:pointer;-webkit-tap-highlight-color:transparent}

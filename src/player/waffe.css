@@ -1,0 +1,18 @@
+/* Fadenkreuz und Magazin (waffe-bild.js). Papierfarbe mit dunklem Rand: auf Schnee und Nachthimmel gleich gut zu sehen */
+.wf { position: fixed; inset: 0; pointer-events: none; font-size: var(--ui); font-family: var(--schrift-plakat); } .wf[hidden] { display: none; }
+.wf-kreuz { --weit: 0px; position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.wf-kreuz > i { position: absolute; width: 3px; height: .62em; margin: 0 0 0 -1.5px; border-radius: 1px; background: #fff6e2; box-shadow: 0 0 0 1px rgb(12 14 16 / .85), 0 0 .3em rgb(0 0 0 / .45); transform-origin: 50% 0; transition: height .12s; }
+.wf-kreuz > i:nth-child(1) { transform: rotate(0deg) translateY(calc(.3em + var(--weit))); } .wf-kreuz > i:nth-child(2) { transform: rotate(90deg) translateY(calc(.3em + var(--weit))); } .wf-kreuz > i:nth-child(3) { transform: rotate(180deg) translateY(calc(.3em + var(--weit))); } .wf-kreuz > i:nth-child(4) { transform: rotate(270deg) translateY(calc(.3em + var(--weit))); }
+.wf-kreuz > b { position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 50%; background: var(--messing, #d9a441); box-shadow: 0 0 0 1px rgb(12 14 16 / .85); }
+.wf-kreuz.zielt > i { height: .46em; }
+/* Treffer: vier kurze Striche über Eck */
+.wf-kreuz > u { position: absolute; left: -1em; top: -1em; width: 2em; height: 2em; opacity: 0; }
+.wf-kreuz > u::before, .wf-kreuz > u::after { content: ""; position: absolute; left: 50%; top: -.1em; width: 3px; height: 2.2em; margin-left: -1.5px; background: linear-gradient(#ffcf5a 0 .62em, transparent 0 1.58em, #ffcf5a 0); filter: drop-shadow(0 0 1px rgb(12 14 16)) drop-shadow(0 0 1px rgb(12 14 16)); transform: rotate(45deg); } .wf-kreuz > u::after { transform: rotate(-45deg); }
+.wf-kreuz.treffer > u { opacity: 1; animation: wf-treffer .22s ease-out; } @keyframes wf-treffer { from { transform: scale(1.45); } to { transform: scale(1); } }
+/* Magazin: zwölf Patronen, unten rechts; mit Tacho rückt es darüber */
+.wf-magazin { position: absolute; right: 1.35em; bottom: 1.25em; display: flex; flex-direction: column; align-items: flex-end; gap: .35em; } .wf.fahrt .wf-magazin { bottom: 14.2em; }
+.wf-magazin span { display: flex; gap: .2em; padding: .42em .5em; border-radius: .16em; background: rgb(12 38 37 / .78); box-shadow: inset 0 0 0 .07em rgb(243 234 214 / .2), 0 .2em .7em rgb(5 15 15 / .38); }
+.wf-magazin i { width: .36em; height: 1.25em; border-radius: .18em .18em .04em .04em; background: linear-gradient(90deg, #b9802a, #ffd77a 45%, #b9802a) 0 100% / 100% 66% no-repeat, linear-gradient(90deg, #a5583a, #e79a6b 45%, #a5583a); transition: opacity .12s, transform .12s; } .wf-magazin i.weg { opacity: .2; transform: translateY(.12em) scaleY(.9); filter: grayscale(1); }
+.wf-magazin em { padding: .2em .55em .24em; font: 800 .82em/1 var(--schrift-plakat); letter-spacing: .02em; color: var(--tinte); background: var(--messing); border-radius: .16em; opacity: 0; transition: opacity .12s; } .wf-magazin.laedt em { opacity: 1; } .wf-magazin.knapp span { box-shadow: inset 0 0 0 .1em var(--siegel), 0 .2em .7em rgb(5 15 15 / .38); }
+/* Finger: rechts unten sitzen die Knöpfe, also klein unter das Fadenkreuz */
+.em-finger .wf-magazin, .em-finger .wf.fahrt .wf-magazin { right: auto; left: 50%; bottom: auto; top: calc(50% + 2.3em); transform: translateX(-50%) scale(.72); transform-origin: 50% 0; align-items: center; }

@@ -16,6 +16,7 @@ export const SYSTEMS = [
   { id: 'vehicles', text: 'Motoren laufen warm', last: .8, load: () => import('./vehicles/vehicles.js') },
   { id: 'player', core: true, text: 'Schuhe werden gebunden', last: .5, load: () => import('./player/player.js') },
   { id: 'schwalbe', text: 'Die Schwalbe wird angetreten', last: .1, load: () => import('./story/schwalbe.js') },
+  { id: 'waffe', last: .05, load: () => import('./player/waffe.js') },
   { id: 'traffic', text: 'Ampeln gehen an', last: .2, load: () => import('./life/traffic.js') },
   { id: 'trains', text: 'Züge werden bereitgestellt', last: .4, load: () => import('./life/trains.js') },
   { id: 'peds', text: 'Leute gehen zum Markt', last: .2, load: () => import('./life/peds.js') },

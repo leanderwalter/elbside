@@ -115,8 +115,8 @@ export default {
     for (const ev of ['pointerup', 'pointercancel']) g.listen(T, ev, (e) => { if (e.pointerId === s.zugFinger) { s.zugFinger = null; s.partie?.zugLos(); return; } const k = s.gehalten.get('p' + e.pointerId); if (k != null) { s.gehalten.delete('p' + e.pointerId); this.lass(g, k, zeit(e)); } });
   },
   gamepad(g, t) { const s = g.s, p = g.input.gamepad; if (!p) return; const neu = p.buttons.map((b) => b.pressed || b.value > .5); neu.forEach((v, i) => { const war = s.padAlt[i]; if (v === !!war) return; const k = KNOPF[i]; if (ZIEHER.includes(i)) { if (v) this.zug(g, t); else s.partie?.zugLos(); } else if (k != null) { if (v) this.zieh(g, k, t); else this.lass(g, k, t); } }); s.padAlt = neu; },
-  tasten(g) { return g.s.touch ?? g.ctx.touch?.on ? KAPPE : g.input.lastDevice === 'gamepad' ? PAD : TASTEN; },
-  geraet(g) { const s = g.s; s.touch ??= !!g.ctx.touch?.on; const d = s.touch ? 'finger' : g.input.lastDevice; if (d !== s.geraet) { s.geraet = d; s.stube.beschrifte(this.tasten(g)); s.el.aug.dataset.k = d === 'gamepad' ? 'A' : s.touch ? 'Glocke antippen' : 'Leertaste'; } },
+  tasten(g) { return g.s.touch ?? g.ctx.touch?.on ? KAPPE : g.input.lastDevice === 'gamepad' ? PAD.map((n, i) => (i > 2 ? g.input.padName?.([2, 3, 1][i - 3]) : null) ?? n) : TASTEN; },
+  geraet(g) { const s = g.s; s.touch ??= !!g.ctx.touch?.on; const d = s.touch ? 'finger' : g.input.lastDevice, dd = d + g.input.stand; if (dd !== s.geraetS) { s.geraetS = dd; s.geraet = d; s.stube.beschrifte(this.tasten(g)); s.el.aug.dataset.k = d === 'gamepad' ? 'A' : s.touch ? 'Glocke antippen' : 'Leertaste'; } },
   pan(g, i) { return (i - (g.s.stube.n - 1) / 2) * .16; },
   zieh(g, k, t) { const s = g.s; if (s.phase !== 'lied' || k >= s.L.spuren) return; s.stube.druck(k, true); s.klang.schlag('klack', null, .16); s.partie.zieh(k, t); this.ereignisse(g); },
   lass(g, k, t) { const s = g.s; if (k >= s.stube.n || s.phase !== 'lied') return; for (const v of s.gehalten.values()) if (v === k) return; s.stube.druck(k, false); s.partie.lass(k, t); this.ereignisse(g); },

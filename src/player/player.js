@@ -4,6 +4,8 @@
 //   mode = 'free'                  Figur ganz selbst führen (pos, object3d, Animation); teleport() oder mode = 'foot' beendet das.
 //   platform = {object3d, velocity?, y?, bounds?, top?(lx,lz)}  Mitfahren: Figur bewegt sich im Bezug zum Objekt. Boden = top(lokal) | y (lokal, in bounds [x0,z0,x1,z1]) | sonst Strahl auf das Netz. Fällt man herunter: platform = null, Ereignis 'player:platform' {off}.
 //   sit({x,y,z,heading,anim?})/stand(), kick(), launch(vx,vy,vz), ragdoll(s), addProp({x,z,r,mesh,…}), restyle({outfit,…}), fireHandler = fn (statt Tritt), canExit (Aussteigen im Minispiel), chuteAllowed
+//   angebot() -> {art, text: {de}, v} | null   was F gerade tut: 'auf' (freies Fahrzeug), 'klauen' (Auto, das einem nicht gehört), 'winken' (fahrendes Auto: hält an, man steigt ein), 'besetzt' (Anklopfen), 'ab', 'springen' (bremst schon, noch mal F springt ab)
+//   near                           nehmbares Fahrzeug in Reichweite oder null;  bremstAb = bremst nach F von allein und steigt dann ab
 //   hof                            erkennt Höfe ohne Ausgang und bietet einen Weg hinaus an (hof.js)
 // Ereignisse: player:teleport, player:enter {v}, player:exit {v}, player:land {x,z,speed,chute,hSpeed,height,water}, player:splash {x,z,speed}, player:hit {v,speed}, player:jump, player:climb {h}, player:chute, player:kick {ball}, player:platform
 import { pip, X0, X1, Z0, Z1 } from '../world/world.js';
@@ -21,12 +23,15 @@ const AUA = [{ de: 'Aua.' }, { de: 'Aua! Das Knie!' }, { de: 'Nichts passiert. F
 const EDGE = [{ de: 'Hier endet Wittenberg. Dahinter kommt nur noch Landkarte.' }, { de: 'Weiter geht’s nicht. Käthe wartet mit dem Essen.' }, { de: 'Dort draußen liegt Dessau. Lieber umdrehen.' }];
 const COLD = [{ de: 'Kalt! Kalt! Kalt!' }, { de: 'Elbwasser. Schmeckt nach Hamburg, nur umgekehrt.' }, { de: 'Die Jacke war frisch gewaschen. Jetzt noch mal.' }];
 const FREE = new Set(['bike']); // Räder: dünn, stehen nicht im Weg
+const WEIT = { car: 4.5, truck: 4.5, bus: 4.5, moto: 3.5, bike: 3.5 }, NAH = 3; // so weit (m bis zur Karosserie) greift F, alles andere NAH. Mit Eintrag: Die Figur läuft hin, und beim Absteigen bremst es von allein
+const LANGSAM = 2, ANHALT = 15.5, RUFWEIT = 9; // m/s: darunter steigt man sofort ab | m/s, bis zu dem ein fahrendes Auto anhält (flotte Fahrer nehmen Tempo 50 mit 15) | m
+const BESETZT = [{ de: 'Besetzt. Und die Tür ist zu.' }, { de: 'Da sitzt schon wer. Freundlich winken hilft auch nicht.' }, { de: 'Trampen war in den Achtzigern leichter.' }];
 
 /** Die Spielfigur: ein Mann Ende zwanzig. Kleidung wechselt über restyle, Gesicht und Statur bleiben. */
 const DU = { seed: 1, figur: 'held', female: false, age: 29, height: 1.86, fat: -.12, hs: .98, skin: '#d9a178', hair: 'fade', hairColor: '#2a1c14', beard: 'stoppel', outfit: 'held' };
 export default {
   id: 'player', heading: 0, mode: 'foot', locked: false, vehicle: null, platform: null, visible: true, camHidden: false, grounded: true, chuteAllowed: true, canExit: null, fireHandler: null,
-  sprinting: false, tumble: null, climb: null, seat: null, entering: null,
+  sprinting: false, tumble: null, climb: null, seat: null, entering: null, near: null, rollt: null, besetzt: null, runter: null, eben: null, ebenT: 0,
 
   init(ctx) {
     const V = ctx.THREE.Vector3, M = ctx.THREE.Matrix4, Q = ctx.THREE.Quaternion; this.ctx = ctx; this.pos = new V(-40, 0, 20); this.vel = new V(); this.locks = new Set(); this.safe = new V(); this.last = new V(); this.lastO = new V();
@@ -67,12 +72,12 @@ export default {
   /** einmalige Bewegung aus der Luft heraus: erst die Sprungschleife beenden, sonst kehrt die Figur dorthin zurück */
   _once(n, o) { if (this.animName || this.loop) this.person.play?.('idle', { fade: .08 }); this.animName = ''; this.loop = null; this.moveV = null; this.person.play?.(n, { once: true, ...o }); },
   _speed(v) { if (this.animName || this.loop) { this.animName = ''; this.loop = null; this.person.play?.('idle'); this.moveV = null; } if (v < .12) v = 0; if (this.moveV == null || Math.abs(this.moveV - v) > .03 || !v && this.moveV) { this.moveV = v; this.person.setSpeed?.(v); } },
-  _clear() { this.tumble = this.climb = this.entering = null; if (this.seat) this.seat = null; this.platform = null; this.pObj = null; this.chute?.reset(); this.stumble = 0; this.jumpBuf = 0; this.coyote = 0; this.ballistic = false; this.animName = ''; this.moveV = null; this.prompt('chute', null); this.prompt('use', null); },
+  _clear() { this.tumble = this.climb = this.entering = this.runter = null; this.ctx.input.bremse = 0; if (this.seat) this.seat = null; this.platform = null; this.pObj = null; this.chute?.reset(); this.stumble = 0; this.jumpBuf = 0; this.coyote = 0; this.ballistic = false; this.animName = ''; this.moveV = null; this.prompt('chute', null); this.prompt('use', null); },
 
   // --- Ablauf ---
   update(dt, ctx) {
     if (!(dt > 0)) return; const { input } = ctx; if (!Number.isFinite(this.vel.x + this.vel.y + this.vel.z)) this.vel.set(0, 0, 0); // das allererste Bild kann rückwärts laufen (dt < 0)
-    this.free = !this.locked && ctx.playing && !ctx.ui.isOpen?.() && !ctx.cam?.photo; this.hitCd -= dt; this.stumble -= dt; this.since += dt; this.chilled -= dt; this.fx.update(dt); this.props.update(dt); if (this.shot && (this.shot.t -= dt) < 0) { const b = this.shot.b; this.shot = null; if (!this.vehicle) this._shoot(b); }
+    this.free = !this.locked && ctx.playing && !ctx.ui.isOpen?.() && !ctx.cam?.photo; this.hitCd -= dt; this.stumble -= dt; this.since += dt; this.chilled -= dt; if (!this.vehicle) input.bremse = 0; this.fx.update(dt); this.props.update(dt); if (this.shot && (this.shot.t -= dt) < 0) { const b = this.shot.b; this.shot = null; if (!this.vehicle) this._shoot(b); }
     if (this.mode === 'free') return;
     if (this.vehicle) return this._riding(dt);
     if (this.locked && !this.tumble && !this.climb) { if (this.last.distanceToSquared(this.pos) > 4e-4 || this.lastO.distanceToSquared(this.object3d.position) > 1e-6) { this.held = true; if (this.last.distanceToSquared(this.pos) <= 4e-4) this.off = true; } if (this.held) { this.vel.set(0, 0, 0); return; } }
@@ -84,7 +89,7 @@ export default {
     if ((this.scanS = (this.scanS ?? 0) + dt) > 1) { this.scanS = 0; const h = ctx.world.height(this.pos.x, this.pos.z); if (this.pos.y < h - 2.5) this._rescue(); else if (this.grounded && !this.platform && this.mode === 'foot' && !this.slide) { this.safe.copy(this.pos); } }
   },
   late(dt) {
-    if (!(dt > 0)) dt = 0; if (this.mode === 'free') { if (dt) this.person.update?.(dt); return; }
+    if (!(dt > 0)) { dt = 0; this.ctx.input.bremse = 0; /* angehalten: Karte und Fotokamera lesen die Achsen selbst, update() setzt es danach neu */ } if (this.mode === 'free') { if (dt) this.person.update?.(dt); return; }
     if (this.platform && !this.vehicle) this._carry(dt); else this.pObj = null;
     if (this.vehicle) this._seated(dt); else if (!this.off) this._place(dt); this.chute.late(dt);
     if (dt) this.person.update?.(dt); this.last.copy(this.pos); this.lastO.copy(this.object3d.position); const vis = this.visible && !this.camHidden && !(this.vehicle && this.vehicle.hideDriver); if (this.object3d.visible !== vis) this.object3d.visible = vis;
@@ -117,7 +122,7 @@ export default {
   // --- Laufen und Springen ---
   _foot(dt) {
     const { input, world, cam, audio, bus } = this.ctx, free = this.free, p = this.pos, v = this.vel; let ix = free ? input.axis('x') : 0, iy = free ? input.axis('y') : 0, m = Math.hypot(ix, iy); if (m > 1) { ix /= m; iy /= m; m = 1; }
-    const a = cam?.yaw ?? 0, s = Math.sin(a), c = Math.cos(a), dx = ix * c - iy * s, dz = -ix * s - iy * c, pad = input.lastDevice === 'gamepad';
+    const a = cam?.yaw ?? 0, s = Math.sin(a), c = Math.cos(a), dx = ix * c - iy * s, dz = -ix * s - iy * c, pad = input.lastDevice === 'gamepad' && !input.klein; // ohne Stick wie mit Tasten: halten heißt rennen
     if (pad && free && input.pressed('sprint')) this.latch = !this.latch; if (m < .3) this.latch = false; const sprint = this.sprinting = free && m > .5 && (pad ? this.latch : input.down('sprint')) && this.stumble < 0;
     const hv = Math.hypot(v.x, v.z), depth = this.level == null ? 0 : this.level - p.y; let sp = input.down('walk') && free ? WALK : sprint ? SPRINT : pad ? WALK + (RUN - WALK) * clamp((m - .35) / .5, 0, 1) : RUN; if (m < .1) sp = 0;
     if (this.stumble > 0) sp *= .3; if (depth > .2) sp *= 1 - Math.min(.6, depth * .55);
@@ -222,7 +227,7 @@ export default {
   _traffic() {
     const { vehicles, trains } = this.ctx, p = this.pos, l = this.cars ??= []; l.length = 0; for (const v of vehicles?.list ?? []) if (v.pos && v.dims) { const r = v.dims.l / 2 + 7; if (Math.abs(v.pos.x - p.x) < r && Math.abs(v.pos.z - p.z) < r && Math.abs(v.pos.y - p.y) < 9) l.push(v); }
     if (this.hitCd > 0 || this.mode === 'chute' || this.climb || this.platform || this.locked) return;
-    for (const v of l) { const V = v.vel, s = Math.hypot(V.x, V.z); if (s < 3.2 || p.y > v.pos.y + v.dims.h - .3 || p.y + H < v.pos.y) continue; const m = .32 + s * .012; if (!this._over(v, p.x, p.z, m)) continue; const dx = p.x - v.pos.x, dz = p.z - v.pos.z, q = Math.hypot(dx, dz) || 1, c = (V.x - this.vel.x) * dx / q + (V.z - this.vel.z) * dz / q; if (c < 2.6) continue; this._hit(V.x, V.z, s, dx / q, dz / q, v, FREE.has(v.kind) ? .45 : 1); return; }
+    for (const v of l) { const V = v.vel, s = Math.hypot(V.x, V.z); if (s < 3.2 || v === this.entering?.v || p.y > v.pos.y + v.dims.h - .3 || p.y + H < v.pos.y) continue; const m = .32 + s * .012; if (!this._over(v, p.x, p.z, m)) continue; const dx = p.x - v.pos.x, dz = p.z - v.pos.z, q = Math.hypot(dx, dz) || 1, c = (V.x - this.vel.x) * dx / q + (V.z - this.vel.z) * dz / q; if (c < 2.6) continue; this._hit(V.x, V.z, s, dx / q, dz / q, v, FREE.has(v.kind) ? .45 : 1); return; }
     for (const t of trains?.list ?? []) for (const w of t.cars ?? t.wagons ?? t.vehicles ?? [t]) { const o = w.object3d, q = w.pos ?? o?.position; if (!q || Math.abs(q.x - p.x) > 16 || Math.abs(q.z - p.z) > 16 || p.y > q.y + 3.2 || p.y < q.y - 1.5) continue; /* darunter: Unterführung */ const h = w.heading ?? o?.rotation?.y ?? 0, sp = Math.abs(w.speed ?? t.speed ?? 0); if (sp < 2) continue; const L = w.dims?.l ?? w.len ?? 24, c = Math.cos(h), s = Math.sin(h), dx = p.x - q.x, dz = p.z - q.z, u = dx * c - dz * s; if (Math.abs(u) > 1.9 || Math.abs(dx * s + dz * c) > L / 2 + .4) continue; const k = Math.sign(u) || 1, V = w.velocity; this._hit(V ? V.x * .4 : -s * sp * .4, V ? V.z * .4 : -c * sp * .4, sp * .6, c * k, -s * k, w, 1); return; }
   },
   _hit(vx, vz, s, nx, nz, v, k) { const { audio, cam, bus } = this.ctx; this.hitCd = 1.2; const f = Math.min(s, 22) * k; this._clearSoft(); this.vel.set(vx * .72 * k + nx * (1.5 + f * .16), 2.3 + f * .27, vz * .72 * k + nz * (1.5 + f * .16)); this.pos.y += .06; if (f > 4) this.ragdoll(clamp(.8 + f * .07, .9, 2.4)); else { this.stumble = .7; this.anim('stumble', { once: true }); } this.grounded = false; audio.play('thud', { pos: this.pos, vol: clamp(f * .08, .3, 1) }); cam.shake?.(clamp(f * .05, .15, .8)); this.say(pick(f > 4 ? HIT : AUA), 2.4); bus.emit('player:hit', { v, speed: s }); },
@@ -231,28 +236,65 @@ export default {
   _blocks(r) { const p = this.pos; if (this.platform && !this.platform.auto) return; for (const v of this.cars ?? []) { if (FREE.has(v.kind) || v === this.platform?.vehicle || p.y > v.pos.y + v.dims.h - .35 || p.y + H < v.pos.y + .1 || v.solid === false) continue; const s = Math.sin(v.heading), c = Math.cos(v.heading), dx = p.x - v.pos.x, dz = p.z - v.pos.z, u = dx * c - dz * s, w = dx * s + dz * c, a = v.dims.w / 2 + r - .06, b = v.dims.l / 2 + r - .06, ou = a - Math.abs(u), ow = b - Math.abs(w); if (ou <= 0 || ow <= 0) continue; let nx, nz, o; if (ou < ow) { const k = Math.sign(u) || 1; nx = c * k; nz = -s * k; o = ou; } else { const k = Math.sign(w) || 1; nx = s * k; nz = c * k; o = ow; } p.x += nx * Math.min(o, .5); p.z += nz * Math.min(o, .5); const q = this.vel.x * nx + this.vel.z * nz; if (q < 0) { this.vel.x -= q * nx; this.vel.z -= q * nz; } this.wall ??= { nx, nz, vehicle: v }; } },
 
   // --- Einsteigen, Aussteigen ---
-  _entry(dt) {
-    const { input, vehicles, interact, ui } = this.ctx; if (!this.free || this.entering || this.tumble || this.climb || this.mode === 'chute' || this.mode === 'fall') { if (this.near) { this.near = null; } this.prompt('use', null); return; }
-    if ((this.scan -= dt) < 0) { this.scan = .12; this.near = this._nearest(); }
-    const v = this.near && !interact?.cur?.use ? this.near : null, busy = v && v.driver === 'npc' && !v.takeable; this.prompt('use', v ? busy ? { de: 'Anklopfen' } : verb(v) : null);
-    if (v && input.pressed('use')) { input.eat('use'); if (busy) { ui.toast(pick([{ de: 'Besetzt. Und die Tür ist zu.' }, { de: 'Da sitzt schon wer. Freundlich winken hilft auch nicht.' }, { de: 'Trampen war in den Achtzigern leichter.' }])); this.anim('wave', { once: true }); return; } this._startEnter(v); }
+  /** Was tut F gerade? Liegt auf F etwas anderes (Laden, Spiel, Geschichte, siehe interact.js), dann nichts von hier */
+  angebot() {
+    const v = this.vehicle; if (!this.free) return null; if (v) return !this._darfAb(v) ? null : this.bremstAb ? { art: 'springen', text: { de: 'Abspringen' }, v } : { art: 'ab', text: runter(v), v };
+    if (this.seat || this.entering || this.ctx.interact?.cur?.use) return null; const w = this.near ?? this.rollt; if (w) return { art: w === this.rollt ? 'winken' : w.driver || this._fremd(w) ? 'klauen' : 'auf', text: this._verb(w), v: w }; return this.besetzt ? { art: 'besetzt', text: { de: 'Anklopfen' }, v: this.besetzt } : null;
   },
-  _nearest() { const p = this.pos, V = this.ctx.vehicles; return V?.nearest?.(p.x, p.z, 3, (v) => v.enterable !== false && v.driver !== 'player' && !v.sinking && Math.abs(v.speed ?? 0) < 5 && Math.abs(v.pos.y - p.y) < 4 && this._dran(v)) ?? null; },
+  get bremstAb() { return !!this.runter?.v0; },
+  /** gehört das Auto jemand anderem? Eigene, gekaufte, geliehene, die der Geschichte und schon einmal gefahrene nicht */
+  _fremd(v) { const { vehicles, minigames, story } = this.ctx; if (!['car', 'truck', 'bus'].includes(v.kind) || v.mine || v.owned || v.gefahren || v === vehicles.own || minigames?.active) return false; for (const e of story?.szene?.fahrzeuge?.values?.() ?? []) if (e?.v === v) return false; return true; },
+  _verb(v) { return this._fremd(v) ? { de: KLAU[v.type] ?? KLAU[v.kind] ?? 'Auto klauen' } : { bike: { de: 'Aufsteigen' }, moto: { de: 'Aufsteigen' }, boat: { de: 'An Bord gehen' } }[v.kind] ?? (v.type === 'pferd' ? { de: 'Aufsitzen' } : { de: 'Einsteigen' }); },
+  _entry(dt) {
+    const { input, ui } = this.ctx; if (!this.free || this.entering || this.tumble || this.climb || this.mode === 'chute' || this.mode === 'fall') { this.near = this.rollt = this.besetzt = null; this.prompt('use', null); return; }
+    const F = input.pressed('use'); if ((this.scan -= dt) < 0 || F && !this.near && this.scan < .13) { this.scan = .12; this._umschau(); } let a = this.angebot(); this.prompt('use', a?.text ?? null); const n = this.ctx.time.now; if (a?.art === 'winken') { this.eben = a; this.ebenT = n + .35; } else if (F && !a && n < this.ebenT && !this.eben.v.removed && this.eben.v.takeable && !this.ctx.interact?.cur?.use) a = this.eben; /* Das Auto war eben noch zu haben: Der Druck kam für das Auge rechtzeitig */ if (!a || !F) return;
+    input.eat('use'); if (a.art === 'besetzt') { ui.toast(pick(BESETZT)); this.anim('wave', { once: true }); } else this._greif(a.v);
+  },
+  _tempo(v) { return this.ctx.traffic?.tempo?.(v) ?? Math.abs(v.speed ?? 0); },
+  /** Was steht oder fährt in Reichweite? near: darf man nehmen und steht (fast). rollt: fährt vorbei und hält an, wenn man will. besetzt: Der steigt nicht aus. Was vor einem liegt, geht vor */
+  _umschau() {
+    const { vehicles: V, minigames, story, missionen, schwalbe: S } = this.ctx, p = this.pos, spiel = !!minigames?.active, s = Math.sin(this.heading), c = Math.cos(this.heading); let m = 1e9, b = null, M = 1e9, z = null;
+    for (const v of V?.gap ? this.cars ?? [] : []) { if (v.enterable === false || v.driver === 'player' || v.sinking || this._tempo(v) >= 5 || Math.abs(v.pos.y - p.y) >= 4) continue; const g = V.gap(v, p.x, p.z), voll = v.driver === 'npc' && !v.takeable, ruf = v === S?.mine && S.eben > this.ctx.time.now && !spiel && !this.platform; /* eben hergepfiffen: F gehört ihr, auch auf ein paar Schritte und neben einem Auto */ if (g > (spiel || voll || this.platform ? NAH : ruf ? 7.5 : WEIT[v.kind] ?? NAH)) continue;
+      const dx = v.pos.x - p.x, dz = v.pos.z - p.z, w = g + (v.driver ? 1 : 0) + Math.max(0, dx * s + dz * c) / (Math.hypot(dx, dz) || 1) * Math.min(2, g) - (ruf ? 12 : 0); if (w >= (voll ? M : m) || !this._dran(v)) continue; if (voll) { M = w; z = v; } else { m = w; b = v; } }
+    this.near = b; this.rollt = b || spiel || this.platform || story?.active || missionen?.lauf || this.mode !== 'foot' ? null : this._rollend(s, c); this.besetzt = b || this.rollt ? null : z;
+  },
+  /** fahrendes Auto, das man anhalten kann: nah genug, nicht zu schnell, vor oder neben einem (Figur oder Blick), und es kommt in Laufweite zum Stehen */
+  _rollend(s, c) {
+    const { traffic, vehicles: V, cam } = this.ctx, p = this.pos, S = Math.sin(cam?.yaw ?? this.heading), C = Math.cos(cam?.yaw ?? this.heading); let b = null, m = 1e9; for (const q of traffic?.bremsweg ? traffic.cars : []) {
+      const v = q.v, alt = v === this.rollt ? 1 : 0, u = this._tempo(v), dx = v.pos.x - p.x, dz = v.pos.z - p.z, d = Math.hypot(dx, dz) || 1; if (d > 18 || q.off || !v.takeable || v.enterable === false || u > ANHALT + alt || Math.abs(v.pos.y - p.y) > 2.5) continue; const g = V.gap(v, p.x, p.z); if (g > RUFWEIT + alt || g > 2.5 && Math.min(dx * s + dz * c, dx * S + dz * C) / d > .3 + alt * .3) continue;
+      const w = traffic.bremsweg(u), D = Math.hypot(dx - Math.sin(v.heading) * w, dz - Math.cos(v.heading) * w), k = D + g * .5 - alt * 3; if (D > 14 + alt || k >= m) continue; m = k; b = v; } return b && this._dran(b) ? b : null;
+  },
   /** kommt man heran, ohne durch eine Mauer zu greifen? Mitte, Bug oder Heck müssen in Brusthöhe frei liegen. Niedriges, Pfosten und Bäume stören nicht. */
   _dran(v) {
-    const p = this.pos, w = this.ctx.world, l = v.dims.l / 2, X = v.pos.x - p.x, Z = v.pos.z - p.z; if (Math.abs(X) + Math.abs(Z) > l * 1.5 + v.dims.w + 6) return false; if (v.kind === 'boat' || !w.raycast || (this.ctx.vehicles.gap?.(v, p.x, p.z) ?? 9) < .35) return true;
+    const p = this.pos, w = this.ctx.world, l = v.dims.l / 2, X = v.pos.x - p.x, Z = v.pos.z - p.z; if (Math.abs(X) + Math.abs(Z) > l * 1.5 + v.dims.w + 15) return false; if (v.kind === 'boat' || !w.raycast || (this.ctx.vehicles.gap?.(v, p.x, p.z) ?? 9) < .35) return true;
     const G = this.durch ??= []; for (const k of [0, -.8, .8]) {
       const x = X + Math.sin(v.heading) * l * k, z = Z + Math.cos(v.heading) * l * k, y = v.pos.y + 1 - p.y - 1.1, d = Math.hypot(x, y, z) || 1, o = this.v1.set(p.x, p.y + 1.1, p.z), D = this.v2.set(x / d, y / d, z / d); let zu = false;
       for (let i = 0; i < 6; i++) { const h = w.raycast(o, D, d, { noTerrain: true }), c = h?.collider; if (!c) break; if (c.kind !== 'vehicle' && !(c.type === 'circle' && c.r < .75) && c.y1 >= p.y + 1.45 && !drueber(h, D)) { zu = true; break; } c.ghost = true; G.push(c); }
       while (G.length) G.pop().ghost = false; if (!zu) return true;
     } return false;
   },
-  _startEnter(v) { const p = this.pos, s = Math.sin(v.heading), c = Math.cos(v.heading), u = (p.x - v.pos.x) * c - (p.z - v.pos.z) * s, narrow = v.dims.w < 1.1, k = narrow ? Math.sign(u) || -1 : (v.seat?.x ?? -1) > .1 ? 1 : -1, a = k * (v.dims.w / 2 + .32), z = v.seat?.z ?? 0; let x = v.pos.x + c * a + s * z, Z = v.pos.z - s * a + c * z; if (v.kind === 'boat' || Math.hypot(x - p.x, Z - p.z) > 3.4 || this.ctx.world.collideCircle(x, Z, .25, p.y, 1.6, .5).hit) { x = p.x; Z = p.z; } const d = Math.hypot(x - p.x, Z - p.z); this.entering = { v, t: 0, dur: clamp(d / 5.2, .06, .55), x0: p.x, z0: p.z, x, z: Z, h: narrow ? v.heading : v.heading - k * Math.PI / 2 * -1 }; this.vel.set(0, 0, 0); this.prompt('use', null); },
-  _approach(dt) { const E = this.entering, p = this.pos; if (Math.abs(E.v.speed) > 6 || Math.abs(E.v.pos.x - E.x) > E.v.dims.l + 3) { this.entering = null; return; } E.t += dt; const t = Math.min(1, E.t / E.dur), e = ease(t); p.x = E.x0 + (E.x - E.x0) * e; p.z = E.z0 + (E.z - E.z0) * e; if (this.mode === 'foot') { p.y = Math.max(p.y - 3 * dt, this.ctx.world.ground(p.x, p.z, p.y + .1).y); this._speed(t < .9 ? 4 : 0); } const h = t < .6 && E.dur > .15 ? Math.atan2(-(E.x - E.x0), -(E.z - E.z0)) : E.h; this.heading += wrap(h - this.heading) * (1 - Math.exp(-16 * dt)); if (t >= 1) { this.entering = null; this.enter(E.v); } },
+  /** F auf ein Fahrzeug: Ein Auto im Verkehr hält an, dann läuft die Figur hin und steigt ein */
+  _greif(v) {
+    const npc = v.driver === 'npc'; if (npc) { const u = this._tempo(v); this.ctx.traffic?.anhalten?.(v); if (u > 3 && this.mode === 'foot') this.anim('wave', { once: true }); } this.prompt('use', null); if (!WEIT[v.kind] || this.mode !== 'foot' || this.platform) return this._startEnter(v); this.near = this.rollt = null; this.entering = { v, lauf: true, npc, t: 0, fest: 0, k: 0 };
+  },
+  /** Laufen bis zur Tür, außen um den Wagen herum. Fährt er noch, geht es dorthin, wo er stehen wird. Klappt es nicht, bleibt alles, wie es war */
+  _hinlauf(dt) {
+    const E = this.entering, v = E.v, p = this.pos, { input, traffic, vehicles, world } = this.ctx, u = this._tempo(v), w = E.npc ? traffic?.bremsweg?.(u) ?? 0 : 0, s = Math.sin(v.heading), c = Math.cos(v.heading), W = v.dims.w / 2, l = v.dims.l / 2, X = v.pos.x - s * w, Z = v.pos.z - c * w, z = clamp(v.seat?.z ?? 0, .4 - l, l - .4); E.t += dt;
+    const ende = (rein) => { this.entering = null; this.vel.set(0, this.vel.y, 0); if (rein) this._startEnter(v); else if (E.npc) traffic?.weiterfahren?.(v); }, nah = () => u < 1.5 && vehicles.gap(v, p.x, p.z) <= NAH; if (v.removed || v.driver === 'player' || v.enterable === false || E.npc && v.driver !== 'npc' || input.pressed('back') || input.pressed('jump')) return ende(false); if (E.t > (E.npc ? 6 : 3.5)) return ende(nah());
+    const dx = p.x - X, dz = p.z - Z, q = dx * c - dz * s, r = dx * s + dz * c, an = (k) => { const a = k * (W + .42), x = v.pos.x + c * a + s * z, y = v.pos.z - s * a + c * z; return !world.collideCircle(x, y, .22, p.y + .05, 1.6, .5).hit && !this._occupied(x, y, p.y, v); };
+    if (!E.k) E.k = Math.abs(q) > (v.dims.w < 1.1 ? .05 : W * .6) ? Math.sign(q) : (v.seat?.x ?? -1) > .1 ? 1 : -1; if (!E.sah && u < 1.5) { E.sah = true; if (!an(E.k) && an(-E.k)) E.k = -E.k; } // Tür auf der eigenen Seite, außer dort ist zu
+    const vorn = Math.abs(r) > l + .1 && q * E.k < W + .3, falsch = !vorn && Math.abs(r) <= l + .1 && q * E.k < 0, a = falsch ? -E.k * (W + .55) : E.k * (W + (vorn ? .75 : .42)), b = falsch ? (Math.sign(r) || 1) * (l + .6) : vorn ? Math.sign(r) * (l + .45) : z, zx = X + c * a + s * b, zz = Z - s * a + c * b; let tx = zx - p.x, tz = zz - p.z, d = Math.hypot(tx, tz); if (!vorn && !falsch && d < 1.15 && u < 1.2) return ende(true); const U = E.um; if (U) { tx = U.x - p.x; tz = U.z - p.z; d = Math.hypot(tx, tz); if (d < .4) E.um = null; }
+    const sp = !U && !vorn && !falsch && d < .5 ? 0 : Math.min(6.6, 2 + E.t * 14), x0 = p.x, z0 = p.z; this.vel.x = sp && tx / d * sp; this.vel.z = sp && tz / d * sp; this._move(dt, STEP); if (this.entering !== E) return; if (this.mode !== 'foot') return ende(false); const h = this.wall?.vehicle; if (h && h !== v && !E.um && (E.umN = (E.umN ?? 0) + 1) < 5) this._drumherum(E, h, zx, zz); const weg = Math.hypot(p.x - x0, p.z - z0); E.fest = sp && weg < sp * dt * .3 ? E.fest + dt : Math.max(0, E.fest - dt); if (E.fest > .12 && this.grounded && (E.hops ?? 0) < 3) { const L = this._ledge(tx / d, tz / d, 1.9, .6); if (L && !(this.cars ?? []).some((o) => this._over(o, L.x, L.z, .1))) { E.hops = (E.hops ?? 0) + 1; E.fest = 0; return this._climbUp(L); } } /* Hecke, Zaun: drüber */ if (E.fest > .45 && nah()) return ende(true); if (E.fest > 1) return ende(false);
+    const fx = sp ? tx : -dx, fz = sp ? tz : -dz; this.heading += wrap(Math.atan2(-fx, -fz) - this.heading) * (1 - Math.exp(-14 * dt)); this._speed(Math.min(sp, weg / dt)); if ((this.stride += weg) > 1.4) { this.stride = 0; this._step(sp, false); }
+  },
+  /** Ein anderer Wagen steht im Weg: um das Ende herum, über das es kürzer ist */
+  _drumherum(E, h, zx, zz) { const p = this.pos, s = Math.sin(h.heading), c = Math.cos(h.heading), q = (p.x - h.pos.x) * c - (p.z - h.pos.z) * s, W = h.dims.w / 2 + .5, a = Math.abs(q) > h.dims.w / 2 ? Math.sign(q) * W : clamp(q, -W, W); let m = 1e9; for (const k of [-1, 1]) { const b = k * (h.dims.l / 2 + .55), x = h.pos.x + c * a + s * b, z = h.pos.z - s * a + c * b, w = Math.hypot(x - p.x, z - p.z) + Math.hypot(zx - x, zz - z) + (this._occupied(x, z, p.y, h) ? 6 : 0); if (w < m) { m = w; E.um = { x, z }; } } },
+  _startEnter(v) { const p = this.pos, s = Math.sin(v.heading), c = Math.cos(v.heading), u = (p.x - v.pos.x) * c - (p.z - v.pos.z) * s, narrow = v.dims.w < 1.1 || WEIT[v.kind] && Math.abs(u) > v.dims.w / 2 - .1, k = narrow ? Math.sign(u) || -1 : (v.seat?.x ?? -1) > .1 ? 1 : -1, a = k * (v.dims.w / 2 + .32), z = v.seat?.z ?? 0; let x = v.pos.x + c * a + s * z, Z = v.pos.z - s * a + c * z; if (v.kind === 'boat' || Math.hypot(x - p.x, Z - p.z) > 3.4 || this.ctx.world.collideCircle(x, Z, .25, p.y, 1.6, .5).hit) { x = p.x; Z = p.z; } const d = Math.hypot(x - p.x, Z - p.z); this.entering = { v, t: 0, dur: clamp(d / 5.2, .06, .55), x0: p.x, z0: p.z, x, z: Z, h: v.dims.w < 1.1 ? v.heading : v.heading - k * Math.PI / 2 * -1 }; this.vel.set(0, 0, 0); this.prompt('use', null); },
+  _approach(dt) { const E = this.entering, p = this.pos; if (E.lauf) return this.climb ? this._climbing(dt) : this._hinlauf(dt); if (this._tempo(E.v) > 6 || Math.abs(E.v.pos.x - E.x) > E.v.dims.l + 3) { this.entering = null; return; } E.t += dt; const t = Math.min(1, E.t / E.dur), e = ease(t); p.x = E.x0 + (E.x - E.x0) * e; p.z = E.z0 + (E.z - E.z0) * e; if (this.mode === 'foot') { p.y = Math.max(p.y - 3 * dt, this.ctx.world.ground(p.x, p.z, p.y + .1).y); this._speed(t < .9 ? 4 : 0); } const h = t < .6 && E.dur > .15 ? Math.atan2(-(E.x - E.x0), -(E.z - E.z0)) : E.h; this.heading += wrap(h - this.heading) * (1 - Math.exp(-16 * dt)); if (t >= 1) { this.entering = null; this.enter(E.v); } },
   /** sofort in ein Fahrzeug setzen (Figur gleitet in 0,35 s auf den Sitz) */
   enter(v) {
     if (!v || this.vehicle === v) return false; const { bus, audio } = this.ctx; if (this.vehicle) this.exit(true, true); this._clear(); this.held = this.off = false; this.from = (this.from ?? this.pos.clone()).copy(this.object3d.position); this.fromQ = (this.fromQ ?? this.object3d.quaternion.clone()).copy(this.object3d.quaternion); this.seatT = this.from.distanceTo(v.pos) < 9 + v.dims.l ? 0 : 1;
-    this.vehicle = v; this.mode = 'vehicle'; v.driver = 'player'; this.near = null; this.grounded = false; this.vehT = 0; this.object3d.scale.setScalar(1); this.anim(pose(v)); this.pos.copy(v.pos); this.vel.copy(v.vel); this.heading = v.heading; if (['car', 'truck', 'bus', 'plane', 'heli'].includes(v.kind)) audio.play('door', { pos: v.pos, vol: .6 }); else audio.play(v.kind === 'boat' ? 'wood' : 'metal', { pos: v.pos, vol: .3 }); bus.emit('player:enter', { v, vehicle: v, type: v.type }); return true;
+    this.vehicle = v; this.mode = 'vehicle'; v.driver = 'player'; v.gefahren ||= v.exitable !== false; /* als Fahrgast in Bus und Taxi nicht */ this.near = this.rollt = this.besetzt = null; this.grounded = false; this.vehT = 0; this.object3d.scale.setScalar(1); this.anim(pose(v)); this.pos.copy(v.pos); this.vel.copy(v.vel); this.heading = v.heading; if (['car', 'truck', 'bus', 'plane', 'heli'].includes(v.kind)) audio.play('door', { pos: v.pos, vol: .6 }); else audio.play(v.kind === 'boat' ? 'wood' : 'metal', { pos: v.pos, vol: .3 }); bus.emit('player:enter', { v, vehicle: v, type: v.type }); return true;
   },
   /** aussteigen; force = immer und ohne Schwung, auch ohne freie Seite */
   exit(force = false, quiet = false) {
@@ -261,14 +303,25 @@ export default {
       let wet = null; for (const [a, b] of T) { const x = v.pos.x + c * a + s * b, z = v.pos.z - s * a + c * b, g = world.ground(x, z, baseY + (boat ? 2.4 : .6), .6), y = g.y, lv = waterAt(world, x, z), water = lv != null && lv - y > 1.1; if (water) { wet ??= { x, y: lv - .9, z, water: true }; continue; } if (Math.abs(y - baseY) > (boat ? 3.2 : 2.2) || world.collideCircle(x, z, R, y + .02, H, .5).hit || (this.cars2 = this._occupied(x, z, y, v))) continue; best = { x, y, z }; break; } best ??= wet; }
     if (!best) { if (high) best = { x: v.pos.x + c * side * (w + .9), y: baseY, z: v.pos.z - s * side * (w + .9), air: true }; else best = { x: v.pos.x, y: baseY + v.dims.h + .05, z: v.pos.z }; }
     this.vehicle = null; if (v.driver === 'player') v.driver = null; if (v.controls && !quiet) Object.assign(v.controls, { throttle: 0, steer: 0, up: 0, boost: 0, horn: false }); this.mode = 'foot'; this._clear(); const y0 = this.object3d.position; this.exitFrom = quiet ? null : { x: y0.x - best.x, y: clamp(y0.y - best.y, -1.5, 1.5), z: y0.z - best.z, t: 1 }; if (force) this.exitFrom = null;
-    this.pos.set(best.x, best.y, best.z); this.heading = v.heading; this.object3d.rotation.order = 'YXZ'; this.object3d.scale.setScalar(1); this.vel.set(0, 0, 0); this.grounded = !best.air && !best.water; this.topY = this.pos.y; this.last.copy(this.pos); this.hitCd = 1; this.scan = .4; this.near = null; this.level = null; this.wx = null;
+    this.pos.set(best.x, best.y, best.z); this.heading = v.heading; this.object3d.rotation.order = 'YXZ'; this.object3d.scale.setScalar(1); this.vel.set(0, 0, 0); this.grounded = !best.air && !best.water; this.topY = this.pos.y; this.last.copy(this.pos); this.hitCd = 1; this.scan = .7; this.near = null; this.level = null; this.wx = null;
     if (!force) { if (best.air || sp > 6.5) { this.vel.copy(v.vel); if (best.air) { this.topY = baseY; if (baseY - world.height(best.x, best.z) > 14) { this.chute.top = baseY; this.chute.fall(); } else { this.grounded = false; this.ballistic = true; } } else { this.vel.multiplyScalar(.85); this.vel.y = 1.6; this.grounded = false; this.ragdoll(1 + sp * .04); this.say({ de: 'Im Film sieht das eleganter aus.' }); } } else if (['car', 'truck', 'bus', 'plane', 'heli'].includes(v.kind)) audio.play('door', { pos: v.pos, vol: .6 }); }
     bus.emit('player:exit', { v, vehicle: v, type: v.type }); return true;
   },
+  /** vom Moped geflogen: Die Figur steht dort auf, wo sie hingerollt ist, und muss selbst wieder aufsteigen */
+  abgeworfen(x, y, z, h) { if (!this.vehicle) return; this.exit(true, true); const o = this.object3d; this.pos.set(x, y, z); this.heading = h ?? this.heading; this.topY = y; this.last.copy(this.pos); o.position.copy(this.pos); o.rotation.set(0, this.heading, 0, 'YXZ'); this.stumble = .5; this.scan = .5; },
   _occupied(x, z, y, self) { for (const v of this.ctx.vehicles?.list ?? []) if (v !== self && v.dims && Math.abs(v.pos.x - x) < 14 && Math.abs(v.pos.z - z) < 14 && Math.abs(v.pos.y - y) < 3 && this._over(v, x, z, .3)) return true; return false; },
   _riding(dt) {
-    const v = this.vehicle, { input, minigames, vehicles } = this.ctx; this.pos.copy(v.pos); this.vel.copy(v.vel); this.heading = v.heading; this.vehT += dt; this.level = null; if (vehicles?.list && v.disposed) return void this.exit(true);
-    const may = this.free && this.vehT > .5 && (this.canExit ?? !minigames?.active) && v.exitable !== false; if (may && input.pressed('use')) { input.eat('use'); this.exit(); return; } this._bounds(v.pos, v);
+    const v = this.vehicle, { vehicles } = this.ctx; this.pos.copy(v.pos); this.vel.copy(v.vel); this.heading = v.heading; this.vehT += dt; this.level = null; if (vehicles?.list && v.disposed) return void this.exit(true);
+    if (this._absteigen(v, dt)) return; this._bounds(v.pos, v);
+  },
+  /** Darf man hier runter? Nach einem Sturz sitzt man erst wieder auf, F gilt so lange als gemerkt */
+  _darfAb(v) { return this.free && (this.canExit ?? !this.ctx.minigames?.active) && (v.exitable !== false || v.sturzT > 0); },
+  /** F im Sattel und am Steuer. Langsam: sofort runter. Schnell: bremst von allein (gut 2 s, Lenken geht weiter), dann runter; noch mal F springt ab, neues Gas fährt weiter. Boot, Flugzeug, Pferd: immer sofort */
+  _absteigen(v, dt) {
+    const { input } = this.ctx, darf = this._darfAb(v); let r = this.runter; if (!darf) { if (r) { this.runter = null; input.bremse = 0; } return false; } const u = Math.hypot(v.vel.x, v.vel.z), bereit = this.vehT > .5 && v.exitable !== false, gleich = u <= LANGSAM || !WEIT[v.kind] || v.auto || v.kinematic || v.sinking > 0;
+    if (input.pressed('use')) { input.eat('use'); if (this.vehT < .5 && v.exitable !== false) return false; /* Wer beim Einsteigen zweimal drückt, will nicht gleich wieder raus */ if (r?.v0) { this.exit(); return true; } r = this.runter ??= { t: 0, ges: 0, v0: 0, gas: true }; } if (!r || !bereit) return false; if (!r.v0) { if (gleich) { this.exit(); return true; } r.v0 = u; }
+    const g = Math.max(input.axis('throttle', true), input.axis('y', true)); if (g < .3) r.gas = false; else if (!r.gas && g > .5) { this.runter = null; input.bremse = 0; return false; } // Gas, das beim Drücken schon lag, zählt nicht
+    r.ges += dt; if (u < 1.2 || r.t > 2.5 || r.ges > 5) { this.exit(); return true; } input.bremse = v.speed < -.5 ? 1 : -1; if (v.wheelsOnGround === 0) { r.v0 = u; r.t = 0; return false; } r.t += dt; const soll = Math.max(1, r.v0 + (1 - r.v0) * r.t / 2.2); if (u > soll) { v.vel.x *= soll / u; v.vel.z *= soll / u; } return false;
   },
   /** Figur auf dem Sitz halten */
   _seated(dt) {
@@ -306,6 +359,8 @@ export default {
   },
   _rescue() { const s = this.safe; this.teleport(s.x, s.z, this.heading, Number.isFinite(s.y) ? s.y : undefined); this.ctx.ui.toast({ de: 'Hoppla, durch die Welt gefallen. Kommt vor. Weiter.' }); },
 };
-function verb(v) { return { bike: { de: 'Aufsteigen' }, moto: { de: 'Aufsteigen' }, boat: { de: 'An Bord gehen' } }[v.kind] ?? (v.type === 'pferd' ? { de: 'Aufsitzen' } : { de: 'Einsteigen' }); }
+const KLAU = { polizei: 'Streifenwagen klauen', traktor: 'Traktor klauen', truck: 'Laster klauen', bus: 'Bus klauen' };
+/** Beschriftung für F im Fahrzeug */
+function runter(v) { return { de: v.kind === 'moto' || v.kind === 'bike' || v.type === 'pferd' ? 'Absteigen' : v.kind === 'boat' ? 'Von Bord gehen' : 'Aussteigen' }; }
 /** Haltung auf dem Sitz; v.pose geht vor. Bei 'drive' ist v.seat die Hüfte, sonst der Punkt unter den Füßen (Ursprung der Figur). */
 function pose(v) { return v.pose ?? v.def?.pose ?? { bike: 'bike', moto: 'moped' }[v.kind] ?? (v.type === 'pferd' ? 'ride' : 'drive'); }

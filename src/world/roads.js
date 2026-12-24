@@ -44,14 +44,14 @@ export default {
     if (!this.werker) { const { Werk } = await import('./roads-werk.js'), k = new Werk(this.daten); this.sende = (m) => setTimeout(() => this._an({ art: m.art, nr: m.nr, d: m.art === 'fern' ? k.fern() : k.kachel(m.nr) })); for (const a of ['bilder', 'global', 'texturen']) setTimeout(() => this._an({ art: a, d: k[a]() })); }
     if (!this.werker) this._start(); this.fernDa = false; this.daten = null; const post = this.post; this.post = null; for (const m of post ?? []) this._an(m);
     this.ready = fertig.then(() => new Promise((r) => { this.erste = r; if (!this.offen.size) r(); })); await Promise.race([netzDa, spaetestens()]); // Brücken, Ampeln und Höhen braucht der weitere Aufbau. Kacheln und Bilder dürfen nebenher kommen, das erste Bild wartet darauf (startet, main.js)
-    this.startet = true; Promise.race([this.ready, spaetestens()]).then(() => { this.startet = false; });
+    this.startet = true; this.ready.then(() => { this.startet = false; });
     ctx.bus.on('settings', ({ k }) => { if (k === 'quality') this.letzte = null; });
   },
   level() { this.letzte = null; },
 
   // --- Post vom Worker ---
   _an({ art, d, nr, text }) {
-    if (art === 'fehler') { console.error('[strassen]', text); if (nr != null) this.offen.delete(nr); return; }
+    if (art === 'fehler') { console.error('[strassen]', text); if (nr != null) this.offen.delete(nr); if (this.erste && !this.offen.size) { this.erste(); this.erste = null; } return; }
     if (art === 'texturen') {
       const L = EBENEN.length, an = [2, 4, 8][this.ctx.quality], t = (a, srgb) => { const x = new THREE.DataArrayTexture(a, N, N, L); x.format = THREE.RGBAFormat; x.wrapS = x.wrapT = THREE.RepeatWrapping; x.minFilter = THREE.LinearMipmapLinearFilter; x.magFilter = THREE.LinearFilter; x.generateMipmaps = true; x.anisotropy = an; if (srgb) x.colorSpace = THREE.SRGBColorSpace; x.needsUpdate = true; return x; };
       uni.uFarbe.value = t(d.farbe, true); uni.uNor.value = t(d.nor, false); this.gruppe.visible = true;

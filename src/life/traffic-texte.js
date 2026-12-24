@@ -10,6 +10,8 @@ export const STEHT_DA = ['Na, Sprit alle?', 'Links ist Gas. Nee, rechts. Einfach
 /** nach einem Zusammenstoß */
 export const GERAMMT = ['Mein Kotflügel! Der war noch von Oma!', 'Hast du deinen Führerschein im Lotto gewonnen?', 'Das war’s, ich fahr nur noch Bus!', 'Ich hab das gesehen! Ich hab das genau gesehen!', 'Autoscooter ist auf dem Rummel!', 'Hilfe! Ein Bekloppter!', 'Weg hier, weg hier, weg hier!', 'Das kriegt meine Versicherung zu hören! Und deine Mutter!', 'Nicht schon wieder dienstags!'];
 export const LEICHT = ['He! Lack kostet Geld!', 'Man grüßt auch anders.', 'Abstand! Schon mal gehört?', 'Na, na, na!'];
+/** Du hältst ihn zu Fuß an: Vollbremsung */
+export const ANGEHALTEN = ['Huch! Wo kommst du denn her?', 'He! Hier fährt man!', 'Meine Bremsen! Mein Herz!', 'Bist du noch zu retten?', 'Ist das jetzt Trampen, oder was?', 'Na, das nenn ich eine Vollbremsung!', 'Der Kaffee! Jetzt ist er im Schoß!', 'Was soll das denn werden?'];
 /** Fahrer wird höflich hinausgebeten */
 export const AUSGESTIEGEN = ['Na gut. Aber vollgetankt zurück, ja?', 'Ich soll eh mehr laufen. Sagt mein Arzt.', 'Der zweite Gang klemmt. Viel Spaß.', 'Unterm Sitz liegt noch ein Brötchen. Von wann, weiß ich nicht.', 'Nimm ihn. Der TÜV ist nächste Woche.', 'Ach, das ist jetzt so üblich? Na dann.', 'Radio nur linksrum drehen. Rechtsrum explodiert’s.', 'Bring ihn heil wieder. Oder gar nicht, je nachdem.', 'Mensch, frag doch einfach! Ach, hast du ja.', 'Ich steh auch gern mal am Straßenrand. Schöne Luft.'];
 export const AUSGESTIEGEN_ART = {

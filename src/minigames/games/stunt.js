@@ -17,7 +17,7 @@ const SPRUCH = {
 };
 /** Beschriftung einer Taste für das Gerät, das gerade benutzt wird */
 const KNOPF = { fwd: ['RT', 'Gas'], sprint: ['X', 'Zündung'], jump: ['A', 'Sprung'], back: ['Stick ↓', 'Stick ↓'], left: ['Stick ←', 'Stick ←'], right: ['Stick →', 'Stick →'], hoch: ['Stick ↑', 'Stick ↑'] };
-const taste = (g, a) => g.ctx.touch?.on ? KNOPF[a][1] : g.input.lastDevice === 'gamepad' ? KNOPF[a][0] : txt(g.input.label(a === 'hoch' ? 'fwd' : a));
+const taste = (g, a) => g.ctx.touch?.on ? KNOPF[a][1] : g.input.lastDevice === 'gamepad' ? g.input.klein && (a === 'sprint' || a === 'jump') ? g.input.label(a) : KNOPF[a][0] : txt(g.input.label(a === 'hoch' ? 'fwd' : a));
 const punkte = (n) => String(Math.round(n / 10) * 10), komma = (n, k = 1) => n.toFixed(k).replace('.', ','), mal = (n) => '× ' + String(Math.round(n * 100) / 100).replace('.', ',');
 const VERS = (n) => ['', '', 'Doppelter ', 'Dreifacher ', 'Vierfacher ', 'Fünffacher '][Math.min(5, n)];
 

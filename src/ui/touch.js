@@ -9,16 +9,17 @@ import { ZAHNRAD } from './hilfe.js';
 
 const Q = new URLSearchParams(location.search), clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 // Plätze der runden Knöpfe: rechts, unten, Durchmesser
-const PLATZ = [[20, 24, 92], [124, 18, 74], [110, 104, 70], [22, 130, 74], [210, 22, 66], [104, 186, 62], [26, 216, 62], [194, 98, 62]], LINKS = [[20, 24, 92], [124, 18, 74]]; // LINKS: für den linken Daumen, vom linken Rand
+const PLATZ = [[20, 24, 92], [124, 18, 74], [110, 104, 70], [22, 130, 74], [210, 22, 66], [104, 186, 62], [26, 216, 62], [194, 98, 62]], LINKS = [[20, 24, 92], [124, 18, 74]], HUPE = [286, 26, 62]; // LINKS: für den linken Daumen, vom linken Rand. HUPE: im Sattel unten neben dem Tacho, oben liegen die Meldungen darüber
 const HOCH = [[16, 24, 92], [116, 20, 76], [112, 104, 70], [18, 126, 74], [102, 182, 66], [20, 208, 66], [104, 256, 62], [22, 282, 62]], HOCHLINKS = [[16, 24, 92], [111, 18, 74]]; // hochkant: zwei Spalten ganz rechts. Links stehen der Stick, darüber der Tacho und die Angebote (menu.css, ui.css)
 const DOPPEL = { jump: ['jump', 'handbrake'], hoch: ['up', 'jump'], runter: ['downw', 'sprint'], gas: ['fwd'], rueck: ['back'] }; // ein Knopf, mehrere Aktionen
-const FAHR = [['gas', 'Gas'], ['rueck', 'Bremse'], ['use', 'Raus'], ['jump', 'Hand-bremse'], ['horn', 'Hupe']];
+const FAHR = [['gas', 'Gas'], ['rueck', 'Bremse'], ['use', 'Aus-steigen'], ['jump', 'Hand-bremse'], ['horn', 'Hupe']];
 const LAGE = {
   foot: [['jump', 'Hüpfen'], ['fire', 'Treten']], swim: [['jump', 'Raus']], free: [], fall: [['jump', 'Schirm']], chute: [['jump', 'Sanft'], ['use', 'Abwerfen']],
-  car: FAHR, truck: FAHR, bus: FAHR, moto: [['gas', 'Gas'], ['rueck', 'Bremse'], ['use', 'Runter'], ['jump', 'Heck rum'], ['sprint', 'Klein machen'], ['horn', 'Hupe'], ['yawL', 'Vorder-rad']], bike: [['gas', 'Treten'], ['rueck', 'Bremse'], ['use', 'Runter'], ['sprint', 'Spurt'], ['horn', 'Klingel']], other: [['gas', 'Los'], ['rueck', 'Brr'], ['use', 'Runter'], ['jump', 'Sprung'], ['sprint', 'Galopp']],
-  boat: [['gas', 'Kraft'], ['rueck', 'Rück-wärts'], ['use', 'Raus'], ['sprint', 'Mehr'], ['horn', 'Tuten']], plane: [['hoch', 'Hoch'], ['runter', 'Runter'], ['gas', 'Gas'], ['rueck', 'Drosseln'], ['use', 'Raus']], heli: [['hoch', 'Hoch'], ['runter', 'Runter'], ['yawL', 'Links'], ['yawR', 'Rechts'], ['use', 'Raus'], ['fire', 'Haken']],
+  car: FAHR, truck: FAHR, bus: FAHR, moto: [['gas', 'Gas'], ['rueck', 'Bremse'], ['use', 'Ab-steigen'], ['jump', 'Heck rum'], ['sprint', 'Klein machen'], ['horn', 'Hupe'], ['yawL', 'Vorder-rad']], bike: [['gas', 'Treten'], ['rueck', 'Bremse'], ['use', 'Ab-steigen'], ['sprint', 'Spurt'], ['horn', 'Klingel']], other: [['gas', 'Los'], ['rueck', 'Brr'], ['use', 'Ab-steigen'], ['jump', 'Sprung'], ['sprint', 'Galopp']],
+  boat: [['gas', 'Kraft'], ['rueck', 'Rück-wärts'], ['use', 'Aus-steigen'], ['sprint', 'Mehr'], ['horn', 'Tuten']], plane: [['hoch', 'Hoch'], ['runter', 'Runter'], ['gas', 'Gas'], ['rueck', 'Drosseln'], ['use', 'Aus-steigen']], heli: [['hoch', 'Hoch'], ['runter', 'Runter'], ['yawL', 'Links'], ['yawR', 'Rechts'], ['use', 'Aus-steigen'], ['fire', 'Haken']],
 };
 const TASTE = [[/leertaste/i, 'jump'], [/shift|umschalt/i, 'sprint'], [/(^|[\s/·,])F($|[\s/·,])/, 'use'], [/(^|[\s/·,])E($|[\s/·,])/, 'talk'], [/(^|[\s/·,])Q($|[\s/·,])/, 'yawL'], [/(^|[\s/·,])X($|[\s/·,])/, 'fire'], [/(^|[\s/·,])C($|[\s/·,])/, 'camera'], [/(^|[\s/·,])H($|[\s/·,])/, 'horn'], [/(^|[\s/·,])R($|[\s/·,])/, 'radio'], [/enter/i, 'enter']];
+const weich = (s) => s.replace(/-(?=\p{Ll})/gu, '\u00ad'); // Bindestrich = erlaubter Umbruch
 const CODE = /^(Key|Digit|Arrow|Space|Enter)/;
 const KURZ = { jump: 'Los', sprint: 'Tempo', use: 'F', talk: 'E', yawL: 'Q', fire: 'X', camera: 'Blick', horn: 'Hupe', radio: 'R', enter: 'OK' };
 const wort = (s) => { const w = s.replace(/[„“"].*/, '').split(/[\s,:.;(=]+/).filter((x) => x && !/^(halten|und|dann|am|an|in|der|die|das|im|den|auf|bei|genau|zum|zur|mit|von|um|statt|beim|voller?|volle|geht|lädt|hoher|kurz|nur|mal|noch|es|sie|du|dich)$/i.test(x))[0] ?? ''; return w.length > 11 ? w.slice(0, 10) + '.' : w ? w[0].toUpperCase() + w.slice(1) : ''; };
@@ -58,13 +59,15 @@ export default {
 
   // --- Finger auf dem Bild ---
   _ab(e) {
-    if (e.pointerType !== 'touch' || !this.on || this.root.hidden) return; this.ctx.audio?.resume?.(); const x = e.clientX, y = e.clientY, [mx, my] = this._mitte(), stick = !this.ohneStick && ![...this.finger.values()].some((f) => f.art === 'stick') && (this.bild !== 'blick' ? Math.hypot(x - mx, y - my) < 92 * this.z : x < innerWidth * .42 && y > innerHeight * .3);
+    if (e.pointerType !== 'touch' || !this.on || this.root.hidden) return; this.ctx.audio?.resume?.(); const x = e.clientX, y = e.clientY, K = this._kursKnopf(x, y); if (K) return this._druck(e.pointerId, ...K); const [mx, my] = this._mitte(), stick = !this.ohneStick && ![...this.finger.values()].some((f) => f.art === 'stick') && (this.bild !== 'blick' ? Math.hypot(x - mx, y - my) < 92 * this.z : x < innerWidth * .42 && y > innerHeight * .3);
     if (stick) { this.finger.set(e.pointerId, { art: 'stick', x: this.bild !== 'blick' ? mx : clamp(x, 66 * this.z, innerWidth), y: this.bild !== 'blick' ? my : clamp(y, 0, innerHeight - 66 * this.z) }); this._stick(e); return; }
     if (this.bild === 'blick') { this.finger.set(e.pointerId, { art: 'blick', x, y }); return; } this.finger.set(e.pointerId, { art: this.bild }); this.mx = x; this.my = y; this._maus('mousemove', e); if (this.bild === 'maus') this._maus('mousedown', e);
   },
   _zieh(e) { const f = this.finger.get(e.pointerId); if (!f) return; if (f.art === 'stick') this._stick(e); else if (f.art === 'maus' || f.art === 'zeig') this._maus('mousemove', e); else if (f.art === 'blick') { const m = this.ctx.input.mouse; m.dx += (e.clientX - f.x) * 1.7; m.dy += (e.clientY - f.y) * 1.5; f.x = e.clientX; f.y = e.clientY; } },
   _auf(e) { const f = this.finger.get(e.pointerId); if (!f) return; this.finger.delete(e.pointerId); if (f.art === 'stick') this._stickAus(); else if (f.art === 'maus') this._maus('mouseup', e); else if (f.art === 'knopf') { f.el.classList.remove('an'); this._hoch(f); for (const a of f.akt) this.aus.push([a, this.ctx.time.frame + 2]); } },
-  _alles() { for (const f of this.finger.values()) if (f.art === 'knopf') { f.el.classList.remove('an'); this._hoch(f); for (const a of f.akt) this.ctx.input.virtual(a, 0); } this.finger.clear(); this._stickAus(); },
+  /** alle gedrückten Knöpfe loslassen */
+  _los() { for (const [id, f] of [...this.finger]) if (f.art === 'knopf') { this.finger.delete(id); f.el.classList.remove('an'); this._hoch(f); for (const a of f.akt) this.ctx.input.virtual(a, 0); } },
+  _alles() { this._los(); this.finger.clear(); this._stickAus(); },
   _hoch(f) { if (f.code) dispatchEvent(new KeyboardEvent('keyup', { code: f.code, key: f.code.replace(/^(Key|Digit)/, '').toLowerCase(), bubbles: true })); },
   /** Mausereignis nachbilden */
   _maus(art, e) { const ziel = art === 'mousedown' ? this.ctx.canvas : window, x = e.clientX, y = e.clientY, m = this.ctx.input.mouse, a = this.mx ?? x, b = this.my ?? y, zeig = this.bild === 'zeig'; this.mx = x; this.my = y; if (zeig) { m.dx += x - a; m.dy += y - b; } // ohne gedrückte Taste zählt input.js den Weg nicht
@@ -81,7 +84,13 @@ export default {
   _knopf(e) {
     const b = e.target.closest('[data-t]'); if (!b) return; e.preventDefault(); this.ctx.audio?.resume?.(); const a = b.dataset.t, { ctx } = this; navigator.vibrate?.(8);
     if (a === 'pause') { ctx.menu?.pause?.(); return; } if (a === 'hilfe') { ctx.menu?.hilfe?.(); return; } if (a === 'karte') { ctx.map?.open?.(); return; } if (a === 'handy') { ctx.ui?.phone?.open?.(); return; }
-    const akt = CODE.test(a) ? [] : DOPPEL[a] ?? [a], code = akt.length ? null : a; if (code) dispatchEvent(new KeyboardEvent('keydown', { code, key: code.replace(/^(Key|Digit)/, '').toLowerCase(), bubbles: true })); b.classList.add('an'); this.aus = this.aus.filter(([x]) => !akt.includes(x)); for (const x of akt) ctx.input.virtual(x, 1); this.finger.set(e.pointerId, { art: 'knopf', akt, code, el: b });
+    this._druck(e.pointerId, a, b);
+  },
+  /** Wer auf das Schild vom Schnellkurs tippt, meint den Knopf, der darauf abgebildet ist */
+  _kursKnopf(x, y) { const a = this.ctx.menu?.kursTaste, el = typeof a === 'string' && (a !== 'use' || this.ctx.player?.angebot?.()) /* liegt gerade ein Spiel auf dem Knopf, fängt es davon nicht an */ ? document.querySelector('.em-kurs:not(.weg) .ks-t') : null, r = el?.getBoundingClientRect(); if (!r || x < r.left - 10 || x > r.right + 10 || y < r.top - 10 || y > r.bottom + 10) return null; navigator.vibrate?.(8); return [a, el]; },
+  _druck(id, a, b) {
+    const { ctx } = this; if (a === 'use') { const n = performance.now(), alt = this.useT ?? 0; this.useT = n; if (ctx.player?.bremstAb && (n - alt < 700 || ctx.menu?.kursLaeuft)) return; } // „Absteigen“ hastig doppelt getippt ist kein Absprung, im Schnellkurs nie
+    const akt = CODE.test(a) ? [] : DOPPEL[a] ?? [a], code = akt.length ? null : a; if (code) dispatchEvent(new KeyboardEvent('keydown', { code, key: code.replace(/^(Key|Digit)/, '').toLowerCase(), bubbles: true })); b.classList.add('an'); this.aus = this.aus.filter(([x]) => !akt.includes(x)); for (const x of akt) ctx.input.virtual(x, 1); this.finger.set(id, { art: 'knopf', akt, code, el: b });
   },
   /** welche Knöpfe jetzt sinnvoll sind */
   _wahl() {
@@ -91,9 +100,10 @@ export default {
       const film = this.ctx.ui?.imFilm?.(), szene = this.ctx.story?.szene; if (szene && document.querySelector('.st-kick')) return { l: [['jump', 'Treten']], bild: 'blick', stick: false, film: true };
       if (film || szene && p?.locked) return { l: [['jump', 'Weiter'], ...film && (!k.contains('st-kino') || k.contains('st-esc')) ? [['cancel', 'Über-springen', 'links']] : []], bild: 'blick', stick: false, film: true };
     }
-    const S = this.ctx.schwalbe, ruf = art === 'foot' && S?.besitzt && !(S.mine && !S.mine.removed && Math.hypot(S.mine.pos.x - p.pos.x, S.mine.pos.z - p.pos.z) < 9); // zu Fuß immer dabei: der Pfiff nach der Schwalbe
-    const wi = this.ctx.edition?.winter, fuss = wi && !p?.props?.target?.(p.pos.x, p.pos.y, p.pos.z, -Math.sin(p.heading), -Math.cos(p.heading), 1.6) ? [LAGE.foot[0], ['fire', 'Werfen']] : LAGE.foot, zwei = wi && (art === 'moto' || art === 'bike') ? [...LAGE[art].filter(([a]) => a !== 'yawL'), ['fire', 'Werfen']] : LAGE[art]; // im Winter: Schneebälle
-    return { l: v?.type === 'ballon' ? [['hoch', 'Brenner'], ['runter', 'Ventil'], ['use', 'Raus']] : ruf ? [...fuss, ['schwalbe', 'Pfeifen']] : art === 'foot' ? fuss : zwei, bild: 'blick', stick: v ? art === 'heli' ? 'voll' : 'lenk' : 'fuss' };
+    const S = this.ctx.schwalbe, ruf = art === 'foot' && S?.besitzt && (this.ctx.menu?.kursTaste === 'schwalbe' || !(S.mine && !S.mine.removed && Math.hypot(S.mine.pos.x - p.pos.x, S.mine.pos.z - p.pos.z) < 9)); // zu Fuß immer dabei: der Pfiff nach der Schwalbe. Verlangt ihn der Schnellkurs, auch wenn sie daneben steht
+    const W = this.ctx.waffe; if (W?.an && (art === 'foot' || art === 'moto')) return { l: art === 'moto' ? [...LAGE.moto.slice(0, 3), ['fire', 'Schuss'], ['waffe', 'Weg-stecken']] : [['fire', 'Schuss'], ['jump', 'Hüpfen'], ['waffe', 'Weg-stecken']], bild: 'blick', stick: v ? 'lenk' : 'fuss' }; // Pistole in der Hand (player/waffe.js)
+    const wi = this.ctx.edition?.winter, runter = (l) => p?.bremstAb && !this.ctx.menu?.kursLaeuft ? l.map((k) => k[0] === 'use' ? ['use', 'Ab-springen'] : k) : l, fuss = wi && !p?.props?.target?.(p.pos.x, p.pos.y, p.pos.z, -Math.sin(p.heading), -Math.cos(p.heading), 1.6) ? [LAGE.foot[0], ['fire', 'Werfen']] : LAGE.foot, zwei = wi && (art === 'moto' || art === 'bike') ? [...LAGE[art].filter(([a]) => a !== 'yawL'), ['fire', 'Werfen']] : LAGE[art]; // im Winter: Schneebälle
+    return { l: v?.type === 'ballon' ? [['hoch', 'Brenner'], ['runter', 'Ventil'], ['use', 'Aus-steigen']] : art === 'foot' ? [...fuss, ...W?.darf?.() ? [['waffe', 'Pis-tole']] : [], ...ruf ? [['schwalbe', 'Pfeifen']] : []] : runter(zwei), bild: 'blick', stick: v ? art === 'heli' ? 'voll' : 'lenk' : 'fuss' };
   },
   _wahlSpiel(spec, art) {
     const D = SPIELE[spec.id], k = knoepfe(spec); let l = k?.map((x) => [...x]), bild = D?.bild ?? 'blick', stick = D?.stick ?? 'voll';
@@ -107,10 +117,15 @@ export default {
   frame() {
     const { ctx } = this, I = ctx.input; if (this.aus.length) this.aus = this.aus.filter(([a, n]) => { if (ctx.time.frame < n) return true; if (![...this.finger.values()].some((f) => f.akt?.includes(a))) I.virtual(a, 0); return false; }); if (!this.on) return; if (I.lastDevice === 'gamepad') return this.show(false);
     const zu = !ctx.playing || ctx.menu?.open || ctx.map?.isOpen || ctx.ui?.isOpen?.() || !!document.querySelector('.mg-card'); if (zu !== this.root.hidden) { this.root.hidden = zu; if (zu) this._alles(); } if (zu) return; this._masse();
-    const w = this._wahl(), g = ctx.minigames?.active, rufe = g || w.film ? [] : [...new Map((ctx.ui?.aufforderungen?.() ?? []).map((h) => [h.key ?? h.id, h])).values()].slice(0, 3), sig = JSON.stringify([w, rufe, !!g]); if (sig === this.sig) return; if ([...this.finger.values()].some((f) => f.art === 'knopf')) return; if (this.stickArt !== w.stick || this.stickZahl !== !!w.zahl) this._stickAus();
+    const w = this._wahl(), g = ctx.minigames?.active, an = g || w.film ? null : ctx.player?.angebot?.(), rufe = g || w.film ? [] : [...new Map((ctx.ui?.aufforderungen?.() ?? []).map((h) => [h.key ?? h.id, h.id === 'player:use' && an ? { ...h, text: t(an.text) } : h])).values()].slice(0, 3); if (!g && !w.film && ctx.player?.bremstAb && !ctx.menu?.kursLaeuft) rufe.unshift({ text: 'Bremst …' }); const sig = JSON.stringify([w, rufe, !!g]), sitzt = !!ctx.player?.vehicle; if (sitzt !== this.sitzt) { this.sitzt = sitzt; if (!g) this._los(); } /* auf- oder abgestiegen: Wer den Daumen noch auf „Gas“ hat, läuft sonst von allein weiter */ const haelt = [...this.finger.values()].filter((f) => f.art === 'knopf'); if (sig === this.sig) return;
+    if (haelt.length) { // Was gerade gedrückt ist, bleibt stehen. Worte und Angebote gehen trotzdem mit: Wer Gas hält, sieht sonst nie „Abspringen“ oder „Mitnehmen“
+      if (sig === this.sigH) return; this.sigH = sig; this.sig = null; const k = [...this.kn.children]; if (k.length === w.l.length && w.l.every(([a], i) => k[i].dataset.t === a)) { w.l.forEach(([, s], i) => { if (k[i].textContent !== weich(s)) k[i].textContent = weich(s); }); this._namen(w, rufe); } if (!haelt.some((f) => this.ruf.contains(f.el))) this._angebote(rufe); return;
+    } this.sigH = null; if (this.stickArt !== w.stick || this.stickZahl !== !!w.zahl) this._stickAus();
     this.sig = sig; this.bild = w.bild; this.ohneStick = !w.stick; this.stickArt = w.stick; this.stickZahl = !!w.zahl; this.stickEl.hidden = !w.stick; this.root.classList.toggle('spiel', !!g); this.root.classList.toggle('film', !!w.film); this.ruf.classList.toggle('steuer', !!ctx.player?.vehicle); document.documentElement.classList.toggle('em-spiel', !!g);
-    I.finger = Object.fromEntries([...rufe.filter((h) => h.key).map((h) => [[h.key], h.text]), ...w.l.map(([a, s]) => [DOPPEL[a] ?? [a], s])].flatMap(([A, s]) => A.map((a) => [a, `„${s.replace(/-(?=\p{Ll})/gu, '')}“`])));
-    let r = 0, li = 0; this.kn.innerHTML = w.l.map(([a, s, seite]) => { const l = seite === 'links', [x, y, d] = l ? (this.hoch ? HOCHLINKS : LINKS)[li++] : this.hoch ? HOCH[r++] ?? HOCH[7] : PLATZ[!g && r === 6 ? (r++, 7) : r++] ?? PLATZ[7]; return `<button data-t="${a}" style="${l ? 'left' : 'right'}:${x}px;bottom:${y}px;width:${d}px;height:${d}px" class="${!l && r === 1 ? 'gross' : ''}">${s.replace(/-(?=\p{Ll})/gu, '\u00ad')}</button>`; }).join('');
-    this.ruf.innerHTML = rufe.map((h) => h.key ? `<button data-t="${h.key}"></button>` : '<b></b>').join(''); [...this.ruf.children].forEach((b, i) => { b.textContent = rufe[i].text; });
+    this._namen(w, rufe);
+    let r = 0, li = 0; this.kn.innerHTML = w.l.map(([a, s, seite]) => { const l = seite === 'links', [x, y, d] = l ? (this.hoch ? HOCHLINKS : LINKS)[li++] : this.hoch ? HOCH[r++] ?? HOCH[7] : !g && r === 5 && a === 'horn' ? (r++, HUPE) : PLATZ[!g && r === 6 ? (r++, 7) : r++] ?? PLATZ[7]; return `<button data-t="${a}" style="${l ? 'left' : 'right'}:${x}px;bottom:${y}px;width:${d}px;height:${d}px" class="${!l && r === 1 ? 'gross' : ''}">${weich(s)}</button>`; }).join(''); this._angebote(rufe);
   },
+  /** wie die Knöpfe gerade heißen, für Hinweise und den Schnellkurs */
+  _namen(w, rufe) { this.ctx.input.finger = Object.fromEntries([...rufe.filter((h) => h.key).map((h) => [[h.key], h.text]), ...w.l.map(([a, s]) => [DOPPEL[a] ?? [a], s])].flatMap(([A, s]) => A.map((a) => [a, `„${s.replace(/-(?=\p{Ll})/gu, '')}“`]))); },
+  _angebote(rufe) { this.ruf.innerHTML = rufe.map((h) => h.key ? `<button data-t="${h.key}"></button>` : '<b></b>').join(''); [...this.ruf.children].forEach((b, i) => { b.textContent = rufe[i].text; }); },
 };

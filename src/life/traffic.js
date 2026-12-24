@@ -8,11 +8,13 @@
 //   goto(car, x, z) -> bool   Wagen fährt auf dem kürzesten Weg dorthin
 //   buses       [{ line, nr, ziel, next: Halt, vehicle|null, x, z, min(halt) }], lines, stops, busAt(halt)
 //   callTaxi() -> Promise<bool>, taxis;   police { anger 0..1, active, report(grund, gewicht), stop() };   riding: null | { art: 'bus'|'taxi', car }
+//   anhalten(v, sek = 6.5) -> bool   Vollbremsung für den Spieler, der einsteigen will;  weiterfahren(v);  bremsweg(u) Meter;  tempo(v) m/s
 //   net         Spurnetz (nearest, route, crossings [{x,z,closed}])
+// v.takeable = der Fahrer steigt aus, wenn der Spieler das Auto will (auch wenn es gerade fährt: erst anhalten).
 // Ereignisse: traffic:taken {vehicle, car}, traffic:crash {car, force}, bus:stop {bus, stop}, bus:board, bus:leave, taxi:start, taxi:end {ziel}, police:start {grund}, police:end {art: 'strafe'|'entkommen'|'abbruch', n}
 import * as THREE from 'three';
 import { Net, wrap, clamp } from './traffic-net.js';
-import { Sim, Car, KINDS } from './traffic-sim.js';
+import { Sim, Car, KINDS, BREMS } from './traffic-sim.js';
 import { Leute } from './traffic-leute.js';
 import { Busse } from './traffic-bus.js';
 import { Taxis } from './traffic-taxi.js';
@@ -110,7 +112,7 @@ export default {
   /** Lage der Simulation auf das Fahrzeug übertragen, mit etwas Nicken und Wanken */
   lage(c, dt) {
     const v = c.v, F = c.F, R = c.R, h = c.heading, s = Math.sin(h), k = Math.cos(h); if (dt) { const tn = clamp(c.a * .0055, -.034, .02), al = (c.yawRate ?? 0) * c.u, tw = clamp(-al * .0085, -.045, .045); c.nickV += ((tn - c.nick) * 70 - c.nickV * 9) * dt; c.nick += c.nickV * dt; c.wankV += ((tw - c.wank) * 60 - c.wankV * 8) * dt; c.wank += c.wankV * dt; const q = Math.exp(-dt * 3); c.dy *= q; c.dp *= q; c.dr *= q; if (!(Math.abs(c.nick) < .2)) c.nick = c.nickV = 0; if (!(Math.abs(c.wank) < .2)) c.wank = c.wankV = 0; }
-    v.pos.set(F.x + s * c.zf, R.y + (F.y - R.y) * c.zr / c.wb + c.dy, F.z + k * c.zf); v.heading = h; v.pitch = c.pitch + c.nick + c.dp; v.roll = c.wank + c.dr; v.controls.steer = clamp(c.steer / ((v.P?.steer ?? .6) * .7), -1.6, 1.6); v.controls.throttle = c.back ? -1 : c.a > .3 ? .5 : 0; v.controls.brake = 0; v.braking = c.brake; v.blink = c.blink === 2 ? 2 : -c.blink; v.blueOn = c.siren; v.takeable = c.u < 5 && !c.fest && c.kind !== 'bus';
+    v.pos.set(F.x + s * c.zf, R.y + (F.y - R.y) * c.zr / c.wb + c.dy, F.z + k * c.zf); v.heading = h; v.pitch = c.pitch + c.nick + c.dp; v.roll = c.wank + c.dr; v.controls.steer = clamp(c.steer / ((v.P?.steer ?? .6) * .7), -1.6, 1.6); v.controls.throttle = c.back ? -1 : c.a > .3 ? .5 : 0; v.controls.brake = 0; v.braking = c.brake; v.blink = c.blink === 2 ? 2 : -c.blink; v.blueOn = c.siren; v.takeable = !c.fest && c.kind !== 'bus';
     v.object3d.position.copy(v.pos); v.object3d.quaternion.setFromEuler(this.E.set(v.pitch, h, v.roll));
   },
   /** Alles, worauf Fahrer achten müssen */
@@ -136,7 +138,7 @@ export default {
   },
   /** freie Physik: Fahrer lenkt selbst und findet auf seine Spur zurück */
   lenken(c, dt) {
-    const v = c.v, k = v.controls, S = this.sim; if (v.removed) return this.remove(c); S.sync(c, v.pos.x, v.pos.z, v.heading, v.speed); c.F.y = c.R.y = v.pos.y; c.physT += dt; v.takeable = Math.abs(v.speed) < 5 && c.kind !== 'bus'; v.blueOn = c.siren; /* nur das Licht, den Ton macht traffic-police.js */ v.blink = c.warn || c.stun > 0 ? 2 : -c.blink; const tu = (t, b, s) => { k.throttle = t; k.brake = b; k.steer += (s - k.steer) * Math.min(1, dt * 9); k.handbrake = 0; };
+    const v = c.v, k = v.controls, S = this.sim; if (v.removed) return this.remove(c); S.sync(c, v.pos.x, v.pos.z, v.heading, v.speed); c.F.y = c.R.y = v.pos.y; c.physT += dt; v.takeable = c.kind !== 'bus' && (!c.fest || Math.abs(v.speed) < 5); v.blueOn = c.siren; /* nur das Licht, den Ton macht traffic-police.js */ v.blink = c.warn || c.stun > 0 ? 2 : -c.blink; const tu = (t, b, s) => { k.throttle = t; k.brake = b; k.steer += (s - k.steer) * Math.min(1, dt * 9); k.handbrake = 0; };
     if (c.stun > 0) { c.stun -= dt; tu(0, .7, 0); return; } if (v.health <= 0 || v.sinking > 0 || v.righting) { c.tot = v.righting ? 0 : (c.tot ?? 0) + dt; c.warn = !v.righting; tu(0, 1, 0); return; } if (c.jagd) return this.police.jagen(c, dt, tu); if (c.off2 > 9 && (c._nw = (c._nw ?? 0) - dt) < 0) { c._nw = 1; this.neuerWeg(c); }
     if ((c.next -= dt) <= 0) { c.next = .1; c.limit0 ??= c.limit; c.limit = c.off2 > 1.3 || Math.abs(c.herr) > .5 ? 5.5 : c.limit0; S.think(c, .1); } this.spurlenken(c, dt, tu);
     if (c.off2 < .8 && Math.abs(c.herr) < .22 && c.physT > 1.2 && v.speed > -.2 && Math.abs(v.roll) < .16 && v.wheelsOnGround >= Math.min(3, v.wheels.length)) this.anheften(c);
@@ -165,10 +167,19 @@ export default {
   hupe(c, warum) { const n = this.ctx.time.now; if (c.siren || warum !== 'player' && n < (this._ht ?? 0)) return; this._ht = n + 9 + Math.random() * 8; this.ton(c, .55); const b = c.blocker, pv = this.ctx.player?.vehicle; if (warum === 'player') this.rede(c, aus(T.IM_WEG)); else if (b?.gast) this.rede(c, aus(T.STEHT_DA)); else if (b && b.ref && (b.ref === pv || b.ref.warVerkehr || b.ref.mine)) this.rede(c, aus(T.PARKT_DOOF)); },
 
   // --- Spieler nimmt ein Auto ---
+  /** Tempo ohne Zittern: Auf der Schiene misst v.speed den Weg je Bild und springt, wenn die Bildzeit springt */
+  tempo(v) { const c = this.byV.get(v); return c && c.mode === 'rail' ? c.u : Math.abs(v.speed ?? 0); },
+  bremsweg(u) { return u * u / 2 / BREMS + u * .08; },
+  /** Der Spieler hält einen Wagen an: Vollbremsung, ein Wort durchs Fenster, dann einige Sekunden Stillstand. Danach fährt er weiter, wenn niemand einsteigt */
+  anhalten(v, sek = 6.5) {
+    const c = this.byV.get(v); if (!c || c.off || !v.takeable) return false; const neu = !(c.anhalt > 0), u = this.tempo(v); c.anhalt = sek; if (c.mode === 'phys') c.stun = Math.max(c.stun, sek); else { c.rev = undefined; c.back = 0; if (c.u > .5) c.a = -BREMS * .7; c.next = 0; }
+    if (neu) { if (u > 4) this.ctx.audio.play('skid', { pos: v.pos, vol: Math.min(.5, u * .05), rate: 1.05 }); if (u > 2 && Math.random() < .6) this.ton(c, .5); this.rede(c, aus(T.ANGEHALTEN), 2); } return true;
+  },
+  weiterfahren(v) { const c = this.byV.get(v); if (!c || !(c.anhalt > 0)) return; c.anhalt = 0; if (c.mode === 'phys') c.stun = Math.min(c.stun, .3); },
   uebernommen(v) {
-    const c = this.byV.get(v); if (!c || this.riding?.car === c) return; const { world } = this.ctx, h = v.heading, s = Math.sin(h), k = Math.cos(h), u = c.mode === 'rail' ? c.u : v.speed; this.sim.remove(c); this.cars.splice(this.cars.indexOf(c), 1); this.byV.delete(v); c.off = true; this.police.verloren(c); this.taxi.verloren(c); v.kinematic = false; v.temp = false; v.takeable = undefined; v.siren = v.blueOn = false; v.blink = undefined; v.braking = false; Object.assign(v.controls, { throttle: 0, brake: 0, steer: 0 }); v.vel.set(-s * u, 0, -k * u); this.waisen = this.waisen.filter((w) => w !== v);
+    const c = this.byV.get(v); if (!c || this.riding?.car === c) return; const { world } = this.ctx, h = v.heading, s = Math.sin(h), k = Math.cos(h), u = c.mode === 'rail' ? c.u : v.speed, draussen = v.showDriver === false; /* Bolle steht schon neben dem Wagen */ v.showDriver = undefined; this.sim.remove(c); this.cars.splice(this.cars.indexOf(c), 1); this.byV.delete(v); c.off = true; this.police.verloren(c); this.taxi.verloren(c); v.kinematic = false; v.temp = false; v.takeable = undefined; v.siren = v.blueOn = false; v.blink = undefined; v.braking = false; Object.assign(v.controls, { throttle: 0, brake: 0, steer: 0 }); v.vel.set(-s * u, 0, -k * u); this.waisen = this.waisen.filter((w) => w !== v);
     const links = -(v.dims.w / 2 + 1.1), x = v.pos.x + k * links, z = v.pos.z - s * links, frei = !world.collideCircle(x, z, .3, v.pos.y).hit, X = frei ? x : v.pos.x + k * -links, Z = frei ? z : v.pos.z - s * -links, ol = 1, q = { x: v.pos.x + k * (v.dims.w / 2 + 4.5) + s * 5 * ol, z: v.pos.z - s * (v.dims.w / 2 + 4.5) + k * 5 * ol }, art = c.kind; if (['motorrad', 'moped'].includes(art)) return;
-    this.leute.add({ x: X, z: Z, y: v.pos.y, h: h + Math.PI / 2, outfit: { polizei: 'polizei', feuerwehr: 'feuerwehr', muellwagen: 'warnweste', kehrmaschine: 'warnweste', lkw: 'arbeiter', traktor: 'bauer', krankenwagen: 'warnweste' }[art] ?? (Math.random() < .2 ? 'anzug' : Math.random() < .2 ? 'opa' : 'alltag'), text: aus(T.AUSGESTIEGEN_ART[art] && Math.random() < .75 ? T.AUSGESTIEGEN_ART[art] : T.AUSGESTIEGEN), warten: 2.6, weg: 12, ziel: { x: q.x + s * 14, z: q.z + k * 14 } }); this.ctx.bus.emit('traffic:taken', { vehicle: v, car: c }); if (art === 'polizei') this.police.report('klau', 1.2);
+    if (!draussen) this.leute.add({ x: X, z: Z, y: v.pos.y, h: h + Math.PI / 2, outfit: { polizei: 'polizei', feuerwehr: 'feuerwehr', muellwagen: 'warnweste', kehrmaschine: 'warnweste', lkw: 'arbeiter', traktor: 'bauer', krankenwagen: 'warnweste' }[art] ?? (Math.random() < .2 ? 'anzug' : Math.random() < .2 ? 'opa' : 'alltag'), text: aus(T.AUSGESTIEGEN_ART[art] && Math.random() < .75 ? T.AUSGESTIEGEN_ART[art] : T.AUSGESTIEGEN), warten: 2.6, weg: 12, weicht: true, ziel: { x: q.x + s * 14, z: q.z + k * 14 } }); this.ctx.bus.emit('traffic:taken', { vehicle: v, car: c }); if (art === 'polizei') this.police.geklaut();
   },
   /** verlassene Verkehrsautos: höchstens drei bleiben stehen, der Rest verschwindet ungesehen */
   aufraeumen() { const p = this.ctx.player; this.waisen = this.waisen.filter((v) => { if (v.removed || v === p.vehicle || v === this.ctx.vehicles.own) return false; const d = Math.hypot(v.pos.x - p.pos.x, v.pos.z - p.pos.z), alt = this.waisen.length > 3 && v === this.waisen[0]; if ((d > 330 || alt && d > 60) && this.verdeckt(v.pos.x, v.pos.y + 1, v.pos.z, 50)) { this.ctx.vehicles.remove(v); return false; } return true; }); },

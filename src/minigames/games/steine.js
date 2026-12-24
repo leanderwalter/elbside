@@ -205,13 +205,13 @@ export default {
     for (const q of [s.ringe, s.schaum, s.tr, s.federn]) q.step(dt);
     // Anzeige
     const finger = ctx.touch?.on, taste = !finger && ctx.input.lastDevice === 'gamepad', z = s.z ??= {}; z.geste = ['zielen', 'geste', 'kraft', 'gelenk'].includes(s.phase); if (s.phase === 'kraft' || s.phase === 'gelenk') z.maus = false; else if (s.phase === 'geste') z.maus = true; else z.maus = !taste && s.lern !== 2; z.pfad = s.phase === 'geste' ? s.pfad : null; z.kraft = s.phase === 'zielen' ? 0 : s.kraft; z.ring = s.phase === 'gelenk' ? SCHNIPP - s.t : null; z.winkel = s.winkel; z.taste = taste ? 'A' : finger ? '„Kraft“' : 'Leertaste'; z.hoch = finger || taste ? '▲' : 'W'; z.runter = finger || taste ? '▼' : 'S'; z.frei = s.frei?.some((v) => v != null) ? s.frei : null; z.schritt = 2; if (s.phase === 'kraft') s.lern = 2; if (s.phase === 'geste') s.lern = 1;
-    s.anz.tipp(this.hinweis(s, finger, taste)); s.anz.frame(echt, z);
+    s.anz.tipp(this.hinweis(s, finger, taste && (ctx.input.padName?.(2) ?? 'X'))); s.anz.frame(echt, z);
   },
   /** eine Zeile unten im Bild, für Finger, Gamepad oder Tastatur */
   hinweis(s, finger, pad) {
     const A = kbd('A'), L = kbd('Leertaste'), K = kbd('Kraft, Hopp!'), kn = finger ? K : pad ? A : L, li = finger || pad ? kbd('Stick') : kbd('A') + kbd('D');
     if (s.phase === 'wahl') return finger ? 'Stein antippen, noch mal tippen: nehmen' : pad ? `${kbd('← →')} Stein wählen · ${A} nehmen` : `${li} Stein wählen · ${kbd('Klick')} oder ${L} nehmen`;
-    if (s.phase === 'zielen') return finger ? `Finger im großen U ziehen, oder ${K} halten` : pad ? `${A} halten für Kraft · ${kbd('X')} anderer Stein` : s.lern === 2 ? `${L} halten für Kraft · ${kbd('E')} anderer Stein` : `${kbd('Maus')} drücken und im U ziehen, oder ${L} halten · ${kbd('E')} anderer Stein`;
+    if (s.phase === 'zielen') return finger ? `Finger im großen U ziehen, oder ${K} halten` : pad ? `${A} halten für Kraft · ${kbd(pad)} anderer Stein` : s.lern === 2 ? `${L} halten für Kraft · ${kbd('E')} anderer Stein` : `${kbd('Maus')} drücken und im U ziehen, oder ${L} halten · ${kbd('E')} anderer Stein`;
     if (s.phase === 'gelenk') return `${kn} tippen, wenn der Ring sitzt`; if (s.phase === 'flug' && s.nr < 2 && s.t > .5) return `${kn} beim Aufsetzen: Hopp! · ${li} lehnen`; if (s.phase === 'konter' && s.t > .4) return `${kn} weiter`; if (s.phase === 'ende' && s.abger && s.rat) return `Tipp: ${s.rat}`; return '';
   },
 
