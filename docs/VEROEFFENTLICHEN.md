@@ -23,11 +23,11 @@ Gemessen am 24.12.2026 an der gebauten Fassung mit leerem Speicher, Chrome ohne 
 | | Anfragen | roh | Leitung |
 |---|---|---|---|
 | Ladeplan (steht fest) | 223 | | 10,3 MB: Programm 3,5, Daten 6,8 |
-| bis zum Menü, dazu erste Häuser ringsum | 300 bis 350 | 23 bis 26 MB | 11,4 bis 12,2 MB |
+| bis zum Menü, dazu erste Häuser ringsum | 280 bis 350 | 23 bis 26 MB | 11,3 bis 12,2 MB |
 | bis alle Häuser und feinen Luftbilder da sind | 523 | 38,4 MB | 22,9 MB |
 | zweiter Besuch, solange der Browser alles noch hat | 1 | | 0 MB |
 
-Zeit bis zum Menü: 7 bis 15 s beim ersten Mal, 8 bis 15 s beim Neuladen. Bei 16 Mbit/s sind die Daten nach 5,5 s da, das Menü nach 16 s. Den größten Teil der Zeit braucht also der Aufbau der Stadt, nicht die Leitung.
+Zeit bis zum Menü: 5,5 bis 15 s beim ersten Mal, 5 bis 15 s beim Neuladen, je nachdem, was der Rechner sonst tat. Bei 16 Mbit/s waren die Daten nach 5,5 s da und das Menü nach 16 s (ohne Grenze im selben Zustand 13 s). Den größten Teil der Zeit braucht also der Aufbau der Stadt, nicht die Leitung.
 
 Reihenfolge: `index.html` (13 KB), dann alles aus dem Ladeplan zugleich (Gelände, Straßen, Wasser, Boden und Orte zuerst, danach Luftbilder, Bäume, 16 Häuserkacheln und 200 Programmteile), dann die Worker, dann weitere Häuserkacheln von innen nach außen. Einige Sekunden nach dem ersten Bild kommen die feinen Luftbilder.
 
