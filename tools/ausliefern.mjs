@@ -70,7 +70,7 @@ async function bauen() {
   const posten = (f) => { const b = readFileSync(join(DIST, f)); return [f, b.length, netz(f, b)]; }, plan = { fassung, daten: start.map((n) => fassung['data/' + n]?.[0] ?? 'data/' + n).filter((f) => existsSync(join(DIST, f))).map(posten), js: [...js].filter((f) => existsSync(join(DIST, f))).map(posten) };
   const H = join(DIST, 'index.html'), h = readFileSync(H, 'utf8'); if (!h.includes('<!--plan-->')) throw new Error('index.html: Platzhalter <!--plan--> fehlt'); writeFileSync(H, h.replace('<!--plan-->', () => `<link rel="license" href="lizenzen.txt">\n<script type="application/json" id="plan">${JSON.stringify(plan)}</script>`));
   cpSync(join(WURZEL, 'home'), join(DIST, 'home'), { recursive: true, filter: (f) => !/\.DS_Store$/.test(f) });
-  const S = join(DIST, 'home/index.html'); writeFileSync(S, readFileSync(S, 'utf8').replace(/^[ \t]*<figure data-bild="([^"]+)".*<\/figure>\n/gm, (z, b) => existsSync(join(DIST, 'home', b)) ? z : '')); /* Bilder, die es nicht gibt, gar nicht erst suchen (sonst vier 404 in der Konsole) */ return fehler;
+  const S = join(DIST, 'home/index.html'); writeFileSync(S, readFileSync(S, 'utf8').replace(/^[ \t]*<figure data-bild="([^"]+)".*<\/figure>\n/gm, (z, b) => existsSync(join(DIST, 'home', b)) ? z : '').replace('(Apache 2.0).</p>', '(Apache 2.0). <a href="../lizenzen.txt">Lizenztexte</a></p>')); /* Bilder, die es nicht gibt, gar nicht erst suchen (sonst 404 in der Konsole). Die Lizenztexte gibt es nur im Bau, darum kommt ihr Link erst hier dazu. */ return fehler;
 }
 
 // ---------------------------------------------------------------- Prüfen

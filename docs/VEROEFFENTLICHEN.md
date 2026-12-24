@@ -74,7 +74,7 @@ Die Versionsnummern der Actions sind Stand der Anleitung. Gibt es neuere Hauptve
 
 Soll unter der Hauptadresse zuerst die Startseite kommen und das Spiel unter `/spiel/`:
 
-1. In `home/index.html` den Wert `data-spiel="../"` am `<body>` auf `data-spiel="./spiel/"` ändern, dazu die beiden Links mit `data-spiel-start` (sie gelten, wenn JavaScript aus ist).
+1. In `home/index.html` den Wert `data-spiel="../"` am `<body>` auf `data-spiel="./spiel/"` ändern, dazu die vier Links mit `data-spiel-start` (sie gelten, wenn JavaScript aus ist).
 2. Im Ablauf nach `npm run build` diesen Schritt einfügen:
 
 ```yaml

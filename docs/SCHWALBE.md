@@ -22,7 +22,7 @@ DDR-Kleinroller der Sechziger, sofort erkennbar: großes geschwungenes Beinschil
 
 ## Etwas zu tun beim Fahren
 - **Fahrtwind**: Stilpunkte ohne Pause für knappes Vorbeifahren, Schräglage, Sprünge, Drift, Hinterrad, lange Fahrt ohne Bremsen. Kette, Anzeige dezent, Bestwerte.
-- **Ausfahrten** (Minispiel `ausfahrt`, sieben Strecken auf echten Straßen, je 2 bis 5 Minuten): Altstadtrunde, Wallanlagen, Über die Elbe, Piesteritz und Werk, Hundertwasser und Norden, Nachtfahrt, Große Wittenberg-Runde. Tore, Zeit, Geisterfahrer der eigenen Bestzeit, freundliche Erzählerin (Käthe über Funk) zu dem, woran man vorbeifährt.
+- **Ausfahrten** (Minispiel `ausfahrt`, acht Strecken auf echten Straßen, je 2 bis 5 Minuten): Altstadtrunde, Wallanlagen, Über die Elbe, Piesteritz und Werk, Hundertwasser und Norden, Nachtfahrt, Große Wittenberg-Runde. Tore, Zeit, Geisterfahrer der eigenen Bestzeit, freundliche Erzählerin (Käthe über Funk) zu dem, woran man vorbeifährt.
 - 12 Aussichtspunkte und Rampen, die man nur mit der Schwalbe sinnvoll erreicht.
 
 ## Technik
