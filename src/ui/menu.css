@@ -316,8 +316,8 @@
 #elb-touch .et-ruf{left:14px;bottom:176px;transform:none;align-items:flex-start}#elb-touch .et-ruf.steuer{bottom:calc(178px + var(--ui,16px)*8.8/var(--et-z,1))}#elb-touch .et-ruf :is(button,b){max-width:184px;padding-inline:16px;line-height:1.1;text-align:left}
 }
 #elb-touch .et-ruf button{position:static;min-height:48px;padding:8px 22px;max-width:300px;font-size:18px;background:var(--em-mess);color:var(--em-schw);clip-path:polygon(0 3%,99% 0,100% 96%,1% 100%)}
-.et-oben{position:absolute;right:8px;top:8px;width:46px;display:grid;gap:6px}
-#elb-touch .et-oben button{position:static;width:46px;height:44px;display:grid;place-items:center;background:#0f2f2eb8}.et-oben svg{width:24px;fill:currentColor}
+.et-oben{position:absolute;right:8px;top:8px;width:46px;display:grid;gap:4px} /* vier Knöpfe enden über dem obersten runden Knopf (touch.js, PLATZ) */
+#elb-touch .et-oben button{position:static;width:46px;height:40px;display:grid;place-items:center;background:#0f2f2eb8}.et-oben svg{width:24px;fill:currentColor}
 #elb-touch .et-karte{left:0;top:0;width:124px;height:124px}
 #elb-touch.film .et-karte,#elb-touch.film .et-oben :is([data-t=handy],[data-t=camera]),#elb-touch.spiel .et-karte,#elb-touch.spiel .et-oben [data-t=handy],#elb-touch.spiel .et-oben [data-t=camera]{display:none}
 .st-kino #elb-touch.film .et-kn button{translate:0 -9vh}.st-kino #elb-touch.film .et-oben{translate:0 9vh} /* die Kinobalken liegen darüber */
@@ -344,3 +344,25 @@
 .em-finger.em-spiel .els .els-mitte{left:auto;right:calc(58px*var(--et-z,1) + .8em);top:.6em;transform:none;align-items:flex-end}.em-finger.em-spiel .els .els-rechts{top:4.6em}
 @media (orientation:portrait){.em-finger.em-spiel .els .els-mitte{right:auto;top:auto;grid-area:1/2/2/3;justify-self:end}.em-finger.em-spiel .els .els-ziel{grid-area:2/1/3/-1}.em-finger.em-spiel:not(.ma-an) .els .els-rechts{position:absolute;inset:15em calc(58px*var(--et-z,1) + .8em) auto auto;width:17em;margin:0}} /* Raster: ui.css */
 @media (orientation:portrait){.em-finger #ui :is(.sr-tacho,.sr-schub){right:auto;left:.9em;bottom:calc(168px*var(--et-z,1));transform:scale(.6);transform-origin:0 100%}.em-finger #ui .sr-zeit{left:auto;right:calc(58px*var(--et-z,1) + .8em);transform:none;min-width:0;font-size:.9em}.em-finger #ui .sr-platz{width:9.6em}.em-finger #ui .sr-plan{left:auto;right:.6em;top:5.6em}.em-finger #ui .sr-ruf{top:34%}.em-finger #ui .br .kk{left:auto!important;right:.4em!important;top:8.8em!important;bottom:auto!important}}
+
+/* „So geht’s“ (hilfe.js): je Zeile Bild der Taste oder des Knopfs, was sie tut, ein Satz dazu */
+.hi-kopf{display:flex;align-items:center;gap:16px;margin-bottom:12px}.hi-kopf p{font:800 19px/1 var(--em-fc)}
+.hi{display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px 14px}.hi h3{font:800 18px/1.05 var(--em-fc);padding-top:10px!important;border-top:2px solid var(--em-pap)}
+.hi ul{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 10px}.hi li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 10px;align-content:start;align-items:center;padding:8px 10px 9px;background:#f3ead612;border-top:2px solid #f3ead688}
+.hi li b{font:800 17px/1.05 var(--em-fc)}.hi li p{grid-column:1/-1;font:500 14px/1.28 var(--em-f)}.hi-b{display:flex;gap:3px;align-items:center;min-height:29px}
+#elb-menu .hi kbd{font-size:15px;min-width:28px;padding:3px 8px 4px}.hi-b.kreuz{display:grid;grid-template-columns:repeat(3,auto);gap:2px}.hi-b.kreuz kbd:first-child{grid-column:2}.hi-b.kreuz kbd:nth-child(2){grid-column:1}#elb-menu .hi .kreuz kbd{padding:0 7px 1px;min-width:25px;font-size:13px}
+.hi i{font-style:normal}.hi-k{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:#0b2322;border:2.5px solid var(--em-pap);font:800 12px/1 var(--em-fc);text-align:center;color:var(--em-pap)}.hi-k.rot{background:var(--em-rot);font-size:16px}
+.hi-g{padding:9px 12px;background:var(--em-mess);color:var(--em-schw);font:800 14px/1 var(--em-fc);clip-path:polygon(0 3%,99% 0,100% 96%,1% 100%)}
+.hi-s{position:relative;display:flex;align-items:center;justify-content:space-between;width:52px;height:52px;border-radius:50%;border:2.5px solid var(--em-pap);background:#0b2322;color:var(--em-mess);padding:0 3px}.hi-s:has(b:first-child:not(:only-child)) u{width:20px;height:20px;border-radius:50%;background:var(--em-pap)}.hi li .hi-s b,.hi li .hi-w b{font:800 12px/1 var(--em-fc)}
+.hi-e{display:grid;place-items:center;min-width:42px;height:40px;padding:0 6px;background:#0b2322;border:2px solid var(--em-pap);font:800 13px/1 var(--em-fc)}.hi-e svg{width:22px;fill:currentColor}
+.hi-s.hoch{flex-direction:column;padding:1px 0}
+.hi-touch li{grid-template-rows:auto 1fr;gap:3px 10px;padding:7px 10px 8px}.hi-touch li .hi-b{grid-row:1/3;align-self:start}.hi-touch li p{grid-column:2;align-self:start;font-size:13.5px;line-height:1.24}.hi-touch :is(.hi-k,.hi-s){width:50px;height:50px}.hi-touch .hi-g{padding:9px 7px;font-size:12.5px}.hi-touch .hi-w{width:52px}
+.hi-w{display:flex;justify-content:space-between;align-items:center;width:64px;height:34px;padding:0 6px;border:2px dashed var(--em-pap);border-radius:17px;color:var(--em-mess)}
+.em-schmal .hi ul,.em-hoch .hi ul{grid-template-columns:repeat(2,minmax(0,1fr))}.em-hoch .hi{grid-template-columns:minmax(0,1fr)}.em-hoch .hi h3{padding-top:8px!important}
+
+/* Zahnrad: passt genau in die Ecke neben der runden Kleinkarte */
+.em-rad{position:fixed;left:7px;bottom:7px;z-index:13;zoom:var(--em-z);display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:2px solid var(--em-pap);border-radius:50%;background:var(--em-gruen);color:var(--em-pap);box-shadow:0 2px 8px #0008;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.em-rad[hidden],.em-auf .em-rad{display:none}.em-rad svg{width:22px;height:22px;fill:currentColor;transition:transform .25s}.em-rad:hover{background:var(--em-mess);color:var(--em-schw)}.em-rad:hover svg{transform:rotate(60deg)}
+.em-rad kbd{position:absolute;left:37px;bottom:-3px;padding:1px 5px 2px;font:700 10.5px/1.1 var(--em-fc);color:var(--em-schw);background:var(--em-pap);border:1px solid var(--em-schw);border-bottom-width:2px;border-radius:3px}
+.em-rad span{position:absolute;left:0;bottom:42px;padding:6px 11px 7px;white-space:nowrap;font:700 15px/1.1 var(--em-fc);color:var(--em-schw);background:var(--em-pap);opacity:0;pointer-events:none;transition:opacity .15s}.em-rad:hover span{opacity:1}.em-rad:hover kbd{opacity:0}
+.em-rad.film{opacity:.4}

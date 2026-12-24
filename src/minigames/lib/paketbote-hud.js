@@ -13,7 +13,7 @@ const CSS = `
 .pb-platte{position:absolute;background:linear-gradient(180deg,rgb(24 62 58/.94),rgb(12 38 37/.94));box-shadow:inset 0 0 0 .07em rgb(243 234 214/.22),0 .2em .7em rgb(5 15 15/.4);border-radius:.18em}
 .pb-karte{right:1.1em;bottom:1.1em;width:21.6em;padding:.35em .35em .3em}.pb-karte canvas{display:block;width:100%;border-radius:.1em}
 .pb-karte p{display:flex;justify-content:space-between;margin:.3em .35em .1em;font:800 .92em/1 var(--pl);letter-spacing:.04em;text-transform:uppercase}.pb-karte p i{font-style:normal;color:var(--messing,#d9a441)}
-.pb-lad{left:1.1em;bottom:1.1em;width:15em;padding:.6em .8em .7em}.pb-lad b,.pb-hand small{font:800 .82em/1 var(--pl);letter-spacing:.09em;text-transform:uppercase;opacity:.85}
+.pb-lad{left:1.1em;bottom:1.1em;width:15em;padding:.6em .8em .7em}body:has(.em-rad:not([hidden])) .pb-lad{bottom:2.9em}.pb-lad b,.pb-hand small{font:800 .82em/1 var(--pl);letter-spacing:.09em;text-transform:uppercase;opacity:.85}
 .pb-lad .bk{position:relative;height:.72em;margin-top:.4em;background:rgb(243 234 214/.16);border-radius:.1em;overflow:hidden}.pb-lad .bk i{position:absolute;inset:0;transform-origin:0 50%;background:#7fbf6a}
 .pb-lad.eng{animation:pb-zitter .11s infinite}.pb-lad ul{list-style:none;margin:.5em 0 0;padding:0;display:grid;gap:.28em}.pb-lad li{display:flex;align-items:center;gap:.5em;font-size:.88em;line-height:1.1}.pb-lad li.weg{opacity:.38;text-decoration:line-through}
 @keyframes pb-zitter{25%{transform:translate(.09em,-.06em)}50%{transform:translate(-.08em,.05em)}75%{transform:translate(.05em,.08em)}}

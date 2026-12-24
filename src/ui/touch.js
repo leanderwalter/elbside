@@ -5,6 +5,7 @@
 import './menu.css';
 import { t } from '../core/i18n.js';
 import { SPIELE, knoepfe } from './touch-spiele.js';
+import { ZAHNRAD } from './hilfe.js';
 
 const Q = new URLSearchParams(location.search), clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 // Plätze der runden Knöpfe: rechts, unten, Durchmesser
@@ -26,7 +27,7 @@ export default {
   id: 'touch', on: false,
   init(ctx) {
     this.ctx = ctx; this.finger = new Map(); this.aus = []; const { canvas } = ctx, r = this.root = document.createElement('div'); r.id = 'elb-touch'; r.hidden = true;
-    r.innerHTML = '<div class="et-stick"><i></i></div><button class="et-karte" data-t="karte" aria-label="Karte"></button><div class="et-oben"><button data-t="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M6 4H10V20H6ZM14 4H18V20H14Z"/></svg></button><button data-t="handy" aria-label="Handy"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M7 2H17Q18.5 2 18.5 3.5V20.5Q18.5 22 17 22H7Q5.5 22 5.5 20.5V3.5Q5.5 2 7 2ZM7.5 4.5V18H16.5V4.5ZM12 19A1 1 0 1 0 12.1 19Z"/></svg></button><button data-t="camera" aria-label="Kamera"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3 7H7L9 4H15L17 7H21V19H3ZM12 9A4 4 0 1 0 12.1 9Z"/></svg></button></div><div class="et-ruf"></div><div class="et-kn"></div>';
+    r.innerHTML = '<div class="et-stick"><i></i></div><button class="et-karte" data-t="karte" aria-label="Karte"></button><div class="et-oben"><button data-t="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M6 4H10V20H6ZM14 4H18V20H14Z"/></svg></button><button data-t="hilfe" aria-label="Hilfe und Einstellungen">' + ZAHNRAD + '</button><button data-t="handy" aria-label="Handy"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M7 2H17Q18.5 2 18.5 3.5V20.5Q18.5 22 17 22H7Q5.5 22 5.5 20.5V3.5Q5.5 2 7 2ZM7.5 4.5V18H16.5V4.5ZM12 19A1 1 0 1 0 12.1 19Z"/></svg></button><button data-t="camera" aria-label="Kamera"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3 7H7L9 4H15L17 7H21V19H3ZM12 9A4 4 0 1 0 12.1 9Z"/></svg></button></div><div class="et-ruf"></div><div class="et-kn"></div>';
     document.body.append(r); this.stickEl = r.querySelector('.et-stick'); this.kn = r.querySelector('.et-kn'); this.ruf = r.querySelector('.et-ruf');
     addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && !this.on) this.show(true); }, true); addEventListener('keydown', (e) => { if (e.isTrusted && this.on && !['Unidentified', ''].includes(e.code) && !e.target?.matches?.('input')) this.show(false); });
     canvas.addEventListener('touchstart', (e) => { if (this.on) e.preventDefault(); }, { passive: false }); canvas.addEventListener('pointerdown', (e) => this._ab(e)); addEventListener('pointermove', (e) => this._zieh(e)); addEventListener('pointerup', (e) => this._auf(e)); addEventListener('pointercancel', (e) => this._auf(e)); addEventListener('blur', () => this._alles());
@@ -79,7 +80,7 @@ export default {
   // --- Knöpfe ---
   _knopf(e) {
     const b = e.target.closest('[data-t]'); if (!b) return; e.preventDefault(); this.ctx.audio?.resume?.(); const a = b.dataset.t, { ctx } = this; navigator.vibrate?.(8);
-    if (a === 'pause') { ctx.menu?.pause?.(); return; } if (a === 'karte') { ctx.map?.open?.(); return; } if (a === 'handy') { ctx.ui?.phone?.open?.(); return; }
+    if (a === 'pause') { ctx.menu?.pause?.(); return; } if (a === 'hilfe') { ctx.menu?.hilfe?.(); return; } if (a === 'karte') { ctx.map?.open?.(); return; } if (a === 'handy') { ctx.ui?.phone?.open?.(); return; }
     const akt = CODE.test(a) ? [] : DOPPEL[a] ?? [a], code = akt.length ? null : a; if (code) dispatchEvent(new KeyboardEvent('keydown', { code, key: code.replace(/^(Key|Digit)/, '').toLowerCase(), bubbles: true })); b.classList.add('an'); this.aus = this.aus.filter(([x]) => !akt.includes(x)); for (const x of akt) ctx.input.virtual(x, 1); this.finger.set(e.pointerId, { art: 'knopf', akt, code, el: b });
   },
   /** welche Knöpfe jetzt sinnvoll sind */
