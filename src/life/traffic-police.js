@@ -1,6 +1,7 @@
 // „Bolle ist sauer": Polizeihauptmeister Bolle fährt dem Spieler nach, wenn er sich vor seinen Augen danebenbenimmt. Hält man an, gibt es eine Strafe mit Gespräch. Nie Gewalt, nie Rammen.
 import { wrap, clamp } from './traffic-net.js';
 import * as T from './traffic-texte.js';
+import { Wege } from '../story/story-wege.js';
 const { aus } = T, euro = (n) => n.toFixed(2).replace('.', ',').replace(',00', '');
 const STRAFE = { tempo: 20, unfall: 15, rot: 10, fussgaenger: 20, polizei: 25, klau: 30, waffe: 50 };
 /** Wer in der Stadt schießt */
@@ -38,12 +39,12 @@ export class Bolle {
   /** Der Streifenwagen selbst ist weg: Sieht es keine zweite Streife, ruft jemand an wie bei Schüssen */
   geklaut() { this.ruhe = 0; this.report('klau', 1.2); if (!this.active) { this.notruf = 2; this.anruf = 4; this.rufgrund = 'klau'; } }
   start(c) {
-    this.active = true; this.c = c; this.phase = 'jagd'; this.t = this.rt = 0; this.spur = null; this.fern = 0; this.still = 0; c.fest = true; c.siren = true; c.stop = false; c.hold = null; c.v.showDriver = true; const { ui, audio, bus } = this.ctx; const w = this.grund === 'waffe'; this.anruf = this.notruf = 0; ui.banner?.({ de: 'Bolle ist sauer' }, { de: w ? 'Stehen bleiben und Pistole weg' : 'Rechts ranfahren und anhalten' }, { ms: 3000 }); ui.subtitle?.('Bolle', aus(w ? WAFFE.start : T.BOLLE_START), 3600); this.heulen(true); bus.emit('police:start', { grund: this.grund }); this.wort = 9;
+    this.active = true; this.c = c; this.phase = 'jagd'; this.t = this.rt = 0; this.fuss = null; this.fern = 0; this.still = 0; c.fest = true; c.siren = true; c.stop = false; c.hold = null; c.v.showDriver = true; const { ui, audio, bus } = this.ctx; const w = this.grund === 'waffe'; this.anruf = this.notruf = 0; ui.banner?.({ de: 'Bolle ist sauer' }, { de: w ? 'Stehen bleiben und Pistole weg' : 'Rechts ranfahren und anhalten' }, { ms: 3000 }); ui.subtitle?.('Bolle', aus(w ? WAFFE.start : T.BOLLE_START), 3600); this.heulen(true); bus.emit('police:start', { grund: this.grund }); this.wort = 9;
   }
   /** Einzige Sirene des Streifenwagens: an in der Verfolgung, aus beim Anhalten (das Blaulicht läuft über c.siren weiter) */
   heulen(an) { if (an === !!this.sirene) return; if (an) this.sirene = this.ctx.audio.play('siren', { pos: this.c.v.pos, vol: .6, loop: true }); else { this.sirene.stop?.(); this.sirene = null; } }
   /** Der Spieler haut beim Anhalten wieder ab */
-  weiter(c) { this.phase = 'jagd'; c.stop = c.warn = false; c.jagd = c.mode === 'phys'; this.still = 0; this.summe += 5; this.heulen(true); }
+  weiter(c) { this.phase = 'jagd'; this.fuss = null; c.stop = c.warn = false; c.jagd = c.mode === 'phys'; this.still = 0; this.summe += 5; this.heulen(true); }
   /** Verfolgung ohne Strafe beenden */
   stop() { if (this.active) this.schluss('abbruch'); this.anger = 0; }
   schluss(art, n = 0) { const c = this.c; this.active = false; this.phase = null; this.c = null; this.anger = 0; this.grund = null; this.summe = 0; this.ruhe = 12; this.heulen(false); this.ctx.ui.vignette?.('bolle', null); this.ctx.ui.marker?.('bolle', null); if (c && !c.off) { c.siren = false; c.jagd = false; c.stop = false; c.fest = false; c.route = null; c.warn = false; c.v.showDriver = true; c.limit = 0; } if (this.mann && !this.mann.tot) { this.mann.fest = false; this.mann.weg = this.mann.t + 3; } this.mann = null; this.ctx.bus.emit('police:end', { art, n }); }
@@ -54,38 +55,67 @@ export class Bolle {
     if ((this.pt = (this.pt ?? 0) - dt) <= 0) { this.pt = .2; this.beobachten(); this.ctx.ui.marker?.('bolle', { x: c.v.pos.x, y: c.v.pos.y + 2.4, z: c.v.pos.z, label: { de: 'Bolle' }, icon: 'auto', color: '#3f7bff', minor: true }); }
     if ((this.wort -= dt) < 0 && d < 60) { this.wort = 9 + Math.random() * 5; this.ctx.ui.subtitle?.('Bolle (Megafon)', aus(this.grund === 'waffe' ? WAFFE.lauf : T.BOLLE_LAUF), 3200); }
     // Annäherung: weit weg über das Straßennetz, nah mit eigener Lenkung
-    if (c.mode === 'rail') { if (d < 42 && Math.abs(c.v.pos.y - p.y) < 3) { this.v.loesen(c); c.jagd = true; } else if ((this.qt = (this.qt ?? 0) - dt) <= 0 && (this.qt = .5, this.querhin(c, p, d))) { /* ab hier über die Gassen */ } else if ((this.rt = (this.rt ?? 0) - dt) <= 0) { this.rt = 2.2; this.v.goto(c, p.x, p.z); } } else if (d > (this.spur ? 260 : 85) || this.klemmt > 3) { this.klemmt = 0; c.jagd = false; this.spur = null; if (this.v.verdeckt(c.v.pos.x, c.v.pos.y + 1, c.v.pos.z, 30) || d > 110) { const q = this.v.net.nearest(c.v.pos.x, c.v.pos.z, 90); if (q && this.v.sim.free(this.v.net.lane(q.d, 0), q.s, c.l)) { this.v.sim.lift(c); this.v.stellen(c, q.d, 0, Math.min(q.s, this.v.net.lane(q.d, 0).len), 8); this.rt = 0; } } }
+    if (c.mode === 'rail') { if (d < 42 && Math.abs(c.v.pos.y - p.y) < 3) { this.v.loesen(c); c.jagd = true; } else if ((this.qt = (this.qt ?? 0) - dt) <= 0 && (this.qt = .5, this.absitzen(c, p, d, sp))) return; /* ab hier zu Fuß */ else if ((this.rt = (this.rt ?? 0) - dt) <= 0) { this.rt = 2.2; this.v.goto(c, p.x, p.z); } } else if (d > 85 || this.klemmt > 3) { this.klemmt = 0; c.jagd = false; if (this.v.verdeckt(c.v.pos.x, c.v.pos.y + 1, c.v.pos.z, 30) || d > 110) { const q = this.v.net.nearest(c.v.pos.x, c.v.pos.z, 90); if (q && this.v.sim.free(this.v.net.lane(q.d, 0), q.s, c.l)) { this.v.sim.lift(c); this.v.stellen(c, q.d, 0, Math.min(q.s, this.v.net.lane(q.d, 0).len), 8); this.rt = 0; } } }
     this.still = sp < 1.6 && d < 24 ? this.still + dt : 0; if (this.still > .9) { this.phase = 'halt'; this.ht = 0; c.jagd = false; this.heulen(false); c.stop = true; /* auch in freier Physik, sonst rollt der Wagen ohne Bolle weiter */ return; }
-    this.fern = this.spur ? 0 : d > 190 || d > 120 && !this.frei(c, p, d) ? this.fern + dt : Math.max(0, this.fern - dt * .5); if (this.fern > 9 || this.t > 95) this.entkommen();
+    this.fern = d > 190 || d > 120 && !this.frei(c, p, d) ? this.fern + dt : Math.max(0, this.fern - dt * .5); if (this.fern > 9 || this.t > 95) this.entkommen();
   }
   /** Tempo, rote Ampel */
   beobachten() {
     const { player, world, roads, time } = this.ctx, v = player.vehicle; if (!v || this.v.riding || !['car', 'truck', 'bus', 'moto', 'bike'].includes(v.kind)) return; const s = Math.abs(v.speed ?? 0), q = world.roads.nearest(v.pos.x, v.pos.z, 14, (e) => e.c <= 6); if (!q) return; if (s > 27.5 && (q.edge.v ?? 50) <= 60) { if (time.now > (this.nt ?? 0)) { this.nt = time.now + 6; this.report('tempo', 1.05); } }
     if (roads?.signal && s > 7) { const vor = Math.abs(wrap(q.heading - v.heading)) < 1.2, n = vor ? q.edge.b : q.edge.a, r = vor ? q.edge.len - q.s : q.s; if (r < 7 && this.rn !== n) { this.rn = n; if (roads.signal(n, q.edge.i) === 'red') this.report('rot', .5); } else if (r > 25) this.rn = null; }
   }
-  /** Pistole in der Fußgängerzone: Dorthin führt keine Fahrspur, also fährt er das letzte Stück über die Gassen. true = unterwegs */
-  querhin(c, p, d) {
-    if (this.grund !== 'waffe' || this.ctx.player.vehicle || d > 190) return false; const q = this.v.net.nearest(p.x, p.z, 300); if (q && q.dist < 34) return false; const R = this.ctx.world.roads, F = c.v.pos, W = R.path(F.x, F.z, p.x, p.z, 'foot'); if (!W || W.some(({ e }) => e.w < 3.4)) return false; const l = R.route(F.x, F.z, p.x, p.z, 'foot'); let n = 0; for (let i = 1; i < l.length; i++) n += Math.hypot(l[i].x - l[i - 1].x, l[i].z - l[i - 1].z); if (n > 320) return false;
-    this.spur = l; this.si = 1; this.klemmt = 0; this.v.loesen(c); c.jagd = true; return true;
+  /** Weg zu Fuß, n = Länge. Meidet Durchgänge, die in Wahrheit zugebaut sind (wie in der Geschichte, dazu dünne Mauern wie das aufgemalte Tor am Beyerhof) */
+  fussweg(a, p) {
+    const W = this.wege ??= new Wege(this.ctx); let l; for (let k = 0; k < 6; k++) { l = W.route(a, p, 'foot') ?? [{ x: a.x, z: a.z }, { x: p.x, z: p.z }]; const m = this.mauer(l), q = m && this.ctx.world.roads.nearest(m.x, m.z, 12, (e) => (e.c > 0 || e.sw) && !W.zu(e)); if (!q) break; W.gut.foot.set(q.edge.i, 9); q.edge.zuBei ??= [m.x, m.z]; }
+    l.n = 0; for (let i = 1; i < l.length; i++) l.n += Math.hypot(l[i].x - l[i - 1].x, l[i].z - l[i - 1].z); return l;
+  }
+  /** Stelle, an der etwas Festes quer über den ganzen Weg steht, oder null */
+  mauer(l) {
+    const w = this.ctx.world, V = this.v.V, D = this.v.D; for (let i = 2; i < l.length - 1; i++) { const a = l[i - 1], b = l[i], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), y = w.height(a.x, a.z) + 1.3; if (d < .3) continue; let m = null;
+      for (const s of [0, 1.1, -1.1]) { V.set(a.x - dz / d * s, y, a.z + dx / d * s); D.set(dx / d, (w.height(b.x, b.z) + 1.3 - y) / d, dz / d); const r = w.raycast(V, D, d, { noTerrain: true }); if (!r || r.dist > d || ['vehicle', 'person', 'tisch'].includes(r.kind)) { m = null; break; } m ??= { x: a.x + dx / d * r.dist, z: a.z + dz / d * r.dist }; } if (m) return m; } return null;
+  }
+  /** Fußgängerzone, zu der keine Fahrspur führt: Er fährt so nah heran, wie es geht, hält am Rand und rennt das letzte Stück. Zu Fuß passt er auch durch schmale Gassen. sp = Tempo des Spielers. true = er hält */
+  absitzen(c, p, d, sp) {
+    this.steh = Math.abs(c.v.speed) < .4 ? (this.steh ?? 0) + .5 : 0; const los = () => { this.phase = 'lauf'; this.ht = this.steh = 0; c.stop = true; c.hold = null; return true; }; if (this.steh > 5 && d < 130 && sp < 2) return los(); /* steckt im Stau: auch dann zu Fuß, selbst zu einem Wagen */ if (this.ctx.player.vehicle || d > 260) return false; const q = this.v.net.nearest(p.x, p.z, 300); if (q && q.dist < 34) return false; const { n } = this.fussweg(c.v.pos, p), b = this.fuss ?? 1e9; this.fuss = Math.min(b, n);
+    if (n > 900 || n > 120 && n < b + 5 && this.t < 16) return false; /* kommt er noch näher heran, fährt er weiter */ return los();
+  }
+  /** Bolle rennt zum Spieler: den Fußwegen nach, das letzte Stück geradewegs */
+  laufen(dt) {
+    const { player, ui } = this.ctx, c = this.c, w = player.vehicle, p = w?.pos ?? player.pos, u = w?.vel ?? player.vel, sp = Math.hypot(u.x, u.z); this.ht += dt; let m = this.mann;
+    if (!m) { if (Math.abs(c.v.speed) > .4 && this.ht < 4) return; this.heulen(false); this.aussteigen(); this.phase = 'lauf'; if (!(m = this.mann)) return this.entkommen(); m.v = 4.9; m.nah = .2; this.takt = this.stau = this.durch = this.fern = 0; this.rest = this.naechst = 1e9; this.wort = 1.5; this.mx = m.x; this.mz = m.z; this.gi = 1; this.abkuerzen(m, this.gasse = this.fussweg(m, p)); }
+    const D = Math.hypot(m.x - p.x, m.z - p.z), halt = () => { m.ziel = null; m.p.setSpeed?.(0); }; if (m.tot) return this.schluss('abbruch'); if (w && sp > 5) { halt(); m.fest = false; m.weg = m.t + 3; this.mann = null; c.v.showDriver = true; this.t = this.fern = 0; return this.weiter(c); }
+    if (D < (w?.dims.w ?? .6) / 2 + 1.5 && sp < 4.6) { halt(); m.ht = Math.atan2(-(p.x - m.x), -(p.z - m.z)); this.gespraech(); return; }
+    this.naechst = Math.min(this.naechst, D); this.fern = D > this.naechst + 40 ? this.fern + dt : 0; if (this.fern > 5 || this.ht > 85) { halt(); return this.entkommen(); } if (this.durch > 0 && (this.durch -= dt) <= 0) m.weicht = true;
+    if ((this.wort -= dt) < 0 && D < 45) { this.wort = 9 + Math.random() * 5; ui.subtitle?.('Bolle', aus(this.grund === 'waffe' ? WAFFE.lauf : T.BOLLE_LAUF), 3200); }
+    if ((this.takt -= dt) <= 0) {
+      this.takt = .25; ui.marker?.('bolle', { x: m.x, y: m.y + 2.2, z: m.z, label: { de: 'Bolle' }, icon: 'person', color: '#3f7bff', minor: true }); let g = this.gasse; const e = g[g.length - 1]; if (Math.hypot(e.x - p.x, e.z - p.z) > 9) { g = this.gasse = this.fussweg(m, p); this.gi = 1; }
+      this.direkt = D < 32 && this.sichtlinie(m, p, D); let n = this.direkt ? D : Math.hypot(g[this.gi].x - m.x, g[this.gi].z - m.z); if (!this.direkt) for (let i = this.gi + 1; i < g.length; i++) n += Math.hypot(g[i].x - g[i - 1].x, g[i].z - g[i - 1].z);
+      if (n < this.rest - .5 || n > this.rest + 12 || sp > 2 && Math.hypot(m.x - this.mx, m.z - this.mz) > .6) { this.rest = n; this.stau = 0; } else if ((this.stau += .25) > 2.5) this.befreien(m, g, p); this.mx = m.x; this.mz = m.z;
+    }
+    const g = this.gasse; while (this.gi < g.length - 1 && Math.hypot(g[this.gi].x - m.x, g[this.gi].z - m.z) < 1.6) this.gi++; const z = this.direkt || this.gi >= g.length - 1 ? p : g[this.gi]; m.ziel = { x: z.x, z: z.z }; m.t0 = 0; m.ut = Math.min(m.ut ?? 0, .07); // im Lauf öfter nach vorn schauen
+  }
+  sichtlinie(m, p, d) { const V = this.v.V.set(m.x, m.y + .9, m.z), D = this.v.D.set((p.x - m.x) / d, (p.y - m.y) / d, (p.z - m.z) / d), r = this.ctx.world.raycast(V, D, d, { noTerrain: true }); return !r || r.dist > d - .8; }
+  /** an eine freie Stelle des Wegs setzen, wenn weder hier noch dort jemand hinsieht */
+  setzen(m, x, z) { const W = this.ctx.world, y = W.ground(x, z, W.height(x, z) + .6, .6).y; if (W.waterLevel(x, z) != null || W.collideCircle(x, z, .35, y + .1, 1.5, .5).hit || !this.v.verdeckt(m.x, m.y + 1, m.z, 12) || !this.v.verdeckt(x, y + 1, z, 25)) return false; m.x = x; m.z = z; m.y = m.yt = y; this.rest = 1e9; this.stau = 0; return true; }
+  /** Was niemand sieht, muss er nicht laufen: entlang des Wegs so weit vor, dass noch gut 55 m bleiben */
+  abkuerzen(m, g) { let n = 0; for (let i = g.length - 1; i > 0; i--) { const a = g[i], b = g[i - 1], l = Math.hypot(a.x - b.x, a.z - b.z); for (let s = 0; s < l; s += 4) if (n + s > 55 && n + s < g.n - 6 && this.setzen(m, a.x + (b.x - a.x) * s / l, a.z + (b.z - a.z) * s / l)) { this.gi = i; return; } n += l; } }
+  /** Er kommt nicht weiter: neuer Weg, dann ungesehen ein Stück vor, zuletzt geradewegs durch die Enge */
+  befreien(m, g, p) {
+    if (this.stau < 3) { this.gasse = this.fussweg(m, p); this.gi = 1; m.seite = 0; return; } const z = this.direkt ? p : g[this.gi], l = Math.hypot(z.x - m.x, z.z - m.z) || 1; for (const s of [6, 10, 15, 3]) { const k = Math.min(1, s / l); if (this.setzen(m, m.x + (z.x - m.x) * k, m.z + (z.z - m.z) * k)) return; }
+    if (this.stau > 5) { m.weicht = false; m.um = 0; this.durch = 1.5; this.stau = 0; this.rest = 1e9; }
   }
   entkommen() { const n = Math.round(Math.min(this.summe, 60) * .6), post = this.grund === 'waffe' ? WAFFE.post : T.BOLLE_POST; const { ui, save } = this.ctx; ui.subtitle?.('Bolle', aus(T.BOLLE_AUF), 3600); setTimeout(() => { const m = Math.min(n, save.money ?? 0); save.addMoney(-m, { de: 'Post von Bolle' }); ui.toast?.({ de: aus(post).replace('{n}', euro(n)) }, { icon: 'auto' }); }, 5000); this.schluss('entkommen', n); }
   /** Lenkung in der Nähe: dranbleiben, nie auffahren */
   jagen(c, dt, tu) {
-    const { player } = this.ctx, z = player.vehicle ?? player, p = z.pos, v = c.v, h = v.heading, vs = Math.hypot(z.vel?.x ?? 0, z.vel?.z ?? 0), dx = p.x + (z.vel?.x ?? 0) * .35 - v.pos.x, dz = p.z + (z.vel?.z ?? 0) * .35 - v.pos.z, d = Math.hypot(p.x - v.pos.x, p.z - v.pos.z), lr = dx * Math.cos(h) - dz * Math.sin(h), lf = -dx * Math.sin(h) - dz * Math.cos(h); if (this.phase !== 'jagd') { tu(0, 1, 0); return; } if (this.spur) return this.spuren(c, dt, tu, d);
+    const { player } = this.ctx, z = player.vehicle ?? player, p = z.pos, v = c.v, h = v.heading, vs = Math.hypot(z.vel?.x ?? 0, z.vel?.z ?? 0), dx = p.x + (z.vel?.x ?? 0) * .35 - v.pos.x, dz = p.z + (z.vel?.z ?? 0) * .35 - v.pos.z, d = Math.hypot(p.x - v.pos.x, p.z - v.pos.z), lr = dx * Math.cos(h) - dz * Math.sin(h), lf = -dx * Math.sin(h) - dz * Math.cos(h); if (this.phase !== 'jagd') { tu(0, 1, 0); return; }
     if (c.revT > 0) { c.revT -= dt; tu(-.8, 0, -Math.sign(lr || 1)); return; } const soll = d < 9 ? Math.max(0, vs - 2) : Math.min(vs + clamp((d - 10) * .5, 0, 9), 31), e = soll - v.speed; let st = lf < 0 ? Math.sign(lr || 1) : clamp(Math.atan2(2 * c.wb * lr, dx * dx + dz * dz) * 2.1, -1, 1); // Wand voraus: ausweichen
     if ((this.wt2 = (this.wt2 ?? 0) - dt) < 0) { this.wt2 = .15; this.weich = 0; const V = this.v.V, D = this.v.D, r = 6 + v.speed * .5, test = (a) => { V.set(v.pos.x, v.pos.y + .7, v.pos.z); D.set(-Math.sin(h - a), 0, -Math.cos(h - a)); const q = this.ctx.world.raycast(V, D, r, { noTerrain: true }); return q && q.kind !== 'vehicle' ? q.dist : r; }, m = test(0); if (m < r - .1) this.weich = test(.5) > test(-.5) ? 1 : -1; } if (this.weich) st = clamp(st + this.weich * .8, -1, 1);
     tu(e > 0 ? clamp(e * .35 + .1, 0, 1) : 0, e < -1 ? clamp(-e * .2, 0, 1) : d < 8 && vs < 1 ? 1 : 0, st); if (e > 2 && Math.abs(v.speed) < .5) { if ((c.stuckT += dt) > 1.1) { c.stuckT = 0; c.revT = 1.1; this.klemmt = (this.klemmt ?? 0) + 1; } } else c.stuckT = 0;
   }
-  /** den Gassen nach, Punkt für Punkt */
-  spuren(c, dt, tu, d) {
-    const L = this.spur, v = c.v, h = v.heading; while (this.si < L.length && Math.hypot(L[this.si].x - v.pos.x, L[this.si].z - v.pos.z) < 6) this.si++; if (this.si >= L.length || d < 20) { this.spur = null; return; } const z = L[this.si], dx = z.x - v.pos.x, dz = z.z - v.pos.z, lr = dx * Math.cos(h) - dz * Math.sin(h), lf = -dx * Math.sin(h) - dz * Math.cos(h);
-    if (c.revT > 0) { c.revT -= dt; tu(-.8, 0, -Math.sign(lr || 1)); return; } const w = Math.abs(Math.atan2(lr, lf)), e = (w > .6 ? 4 : clamp(3 + lf * .35, 4, 11)) - v.speed; tu(e > 0 ? clamp(e * .35 + .1, 0, 1) : 0, e < -1 ? clamp(-e * .2, 0, 1) : 0, lf < 0 ? Math.sign(lr || 1) : clamp(Math.atan2(2 * c.wb * lr, dx * dx + dz * dz) * 2.1, -1, 1));
-    if (e > 2 && Math.abs(v.speed) < .5) { if ((c.stuckT += dt) > 1.1) { c.stuckT = 0; c.revT = 1.3; this.klemmt = (this.klemmt ?? 0) + 1; } } else c.stuckT = 0;
-  }
   /** Bolle steigt aus, kommt herüber, redet */
   kontrolle(dt, d) {
     const c = this.c, v = c.v, { player } = this.ctx; if (this.phase === 'halt') { this.ht += dt; const sp = Math.hypot(player.vehicle?.vel.x ?? player.vel.x, player.vehicle?.vel.z ?? player.vel.z); if (sp > 4) { return this.weiter(c); } if (this.ht > .5 && Math.abs(v.speed) < .4) this.aussteigen(); else if (this.ht > 4) this.aussteigen(); return; }
-    if (this.phase === 'kommt') { const p = player.vehicle?.pos ?? player.pos, m = this.mann, sp = Math.hypot(player.vehicle?.vel.x ?? player.vel.x, player.vehicle?.vel.z ?? player.vel.z); if (!m || m.tot) { this.gespraech(); return; } this.ht += dt; if (sp > 5) { this.v.leute.weg(m); this.mann = null; v.showDriver = true; return this.weiter(c); } const r = (player.vehicle?.dims.w ?? .6) / 2 + .9; m.ziel = m.ziel && { x: p.x, z: p.z }; m.nah = r; if (this.ht > 7 || Math.hypot(m.x - p.x, m.z - p.z) < r + .5) { m.ziel = null; m.p.setSpeed?.(0); m.ht = Math.atan2(-(p.x - m.x), -(p.z - m.z)); this.gespraech(); } } void d;
+    if (this.phase === 'lauf') return this.laufen(dt); if (this.phase === 'kommt') { const p = player.vehicle?.pos ?? player.pos, m = this.mann, sp = Math.hypot(player.vehicle?.vel.x ?? player.vel.x, player.vehicle?.vel.z ?? player.vel.z); if (!m || m.tot) { this.gespraech(); return; } this.ht += dt; if (sp > 5) { this.v.leute.weg(m); this.mann = null; v.showDriver = true; return this.weiter(c); } const r = (player.vehicle?.dims.w ?? .6) / 2 + .9; m.ziel = m.ziel && { x: p.x, z: p.z }; m.nah = r; if (this.ht > 7 || Math.hypot(m.x - p.x, m.z - p.z) < r + .5) { m.ziel = null; m.p.setSpeed?.(0); m.ht = Math.atan2(-(p.x - m.x), -(p.z - m.z)); this.gespraech(); } } void d;
   }
   aussteigen() { const c = this.c, v = c.v, s = Math.sin(v.heading), k = Math.cos(v.heading), a = -(v.dims.w / 2 + .7), p = this.ctx.player.vehicle?.pos ?? this.ctx.player.pos; v.showDriver = false; c.warn = true; this.ctx.audio.play('door', { pos: v.pos, vol: .5 }); this.mann = this.v.leute.add({ x: v.pos.x + k * a, z: v.pos.z - s * a, y: v.pos.y, h: v.heading, outfit: 'polizei', seed: 66, wie: { age: 58, height: 1.78 }, weg: 1e9, fest: true, weicht: true, v: 2, ziel: { x: p.x, z: p.z }, nah: 1.8 }); this.phase = 'kommt'; this.ht = 0; }
   async gespraech() {

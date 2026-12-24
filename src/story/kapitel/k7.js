@@ -133,7 +133,7 @@ export default {
     // ------------------------------------------------------------------ Die Insel
     /** Alles, was auf der Buhne steht; h = wie hoch das Nest schon liegt */
     const insel = (h = 0) => {
-      const g = nest(), m = s.swan({ x: N.x + 1.5, z: N.z + .7, heading: 1.2, paper: false, haltung: 'stolz' }); w.stell(g, N.x, N.z, .4); g.position.y += h; const k = w.npc('kaethe', { x: UFER.x + 3, z: UFER.z + 1.5, heading: -1.2 }); const la = w.laterne(26); w.stell(la, UFER.x + 1.4, UFER.z + .4, 0); const l2 = w.laterne(20); w.stell(l2, N.x - 2.3, N.z - 1.6, 0);
+      const g = nest(), m = s.swan({ x: N.x + 1.5, z: N.z + .7, heading: 1.2, paper: false, haltung: 'stolz' }); w.stell(g, N.x, N.z, .4); g.position.y += h; s.collider({ type: 'circle', x: N.x, z: N.z, r: 1.35, y0: s.y(N.x, N.z) - 1, y1: s.y(N.x, N.z) + 1.1, kind: 'nest' }); /* sonst steht man beim Anheben mitten in den Küken */ const k = w.npc('kaethe', { x: UFER.x + 3, z: UFER.z + 1.5, heading: -1.2 }); const la = w.laterne(26); w.stell(la, UFER.x + 1.4, UFER.z + .4, 0); const l2 = w.laterne(20); w.stell(l2, N.x - 2.3, N.z - 1.6, 0);
       const boot = ctx.boats && s.fahrzeuge.get('beiboot')?.v; if (boot) w.setze(boot, { x: -338, z: 1000, h: -1.9 }); return { g, m, k };
     };
     const daheim = async () => { if (w.weit(UFER.x, UFER.z) > 90 || ctx.player.vehicle) { if (!s.dunkel) await s.fade(true); ctx.player.exit?.(true); await s.teleport(UFER.x, UFER.z, -1.3, { hart: true }); } if (s.dunkel) await s.fade(false); };
