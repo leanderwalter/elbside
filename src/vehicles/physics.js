@@ -188,10 +188,13 @@ export class Vehicle {
   _hit(c, x, z, nx, nz, pen) {
     const m = this.mass, I = this.I.y, rx = x - this.p.x, rz = z - this.p.z, rn = rz * nx - rx * nz, K = 1 / m + rn * rn / I, v = this.vel, w = this.w; let vx = v.x + w.y * rz, vz = v.z - w.y * rx; const vn = vx * nx + vz * nz;
     const soft = c.onHit ?? c.data?.onHit; if (vn < -1.5 && typeof soft === 'function') { try { if (soft.call(c.data ?? c, this, -vn, { x, z, nx, nz }) === true) { c.gone = true; const i = this.near.indexOf(c); if (i >= 0) this.near.splice(i, 1); v.multiplyScalar(Math.max(.6, 1 - 60 / m)); this._crash(-vn * .25, x, this.p.y, z, c, null, true); return; } } catch (e) { console.error('[fahrzeug] onHit', e); } }
+    if (c.gone) return; if (c.bruch && vn < -2.5) { const r = c.bruch(this, -vn, x, z); if (r != null) { this._umgefahren(c); const d = -vn - r, k = d * (.7 + .3 / (K * m)); v.x += nx * k; v.z += nz * k; w.y += clamp(rn * d / (K * I) * .4, -1.6, 1.6); this._crash(d, x, this.p.y, z, c, null); return; } } // knickt ab: stark gebremst, aber weiter
     const l = Math.min(pen, .5) / K * .8; this.p.x += nx * l / m; this.p.z += nz * l / m; const da = l * rn / I; if (Math.abs(da) > 1e-6) { _q.setFromAxisAngle(_v.set(0, 1, 0), da); this.q.premultiply(_q); this._axes(); }
     if (vn >= 0) return; const e = vn < -2 ? (c.bounce ?? this.def.bounce ?? .16) : 0, j = -(1 + e) * vn / K, tx = -nz, tz = nx, vt = vx * tx + vz * tz, rt = rz * tx - rx * tz, Kt = 1 / m + rt * rt / I, jt = clamp(-vt / Kt, -.22 * j, .22 * j), y = this.p.y - this.com.y * .3;
     this.impulse(nx * j + tx * jt, 0, nz * j + tz * jt, x, y, z); this._crash(j / m, x, this.p.y, z, c, null); this.wallT = .2; if (Math.abs(vt) > 3) { this.scrape = 1; this.scrapeAt = { x, y: this.p.y, z, v: Math.abs(vt) }; }
   }
+  /** Körper c ist umgefahren und steht nicht mehr im Weg */
+  _umgefahren(c) { c.gone = true; for (const L of [this.near, this.walk]) { const i = L.indexOf(c); if (i >= 0) L.splice(i, 1); } }
   /** meldet einen Aufprall; force = Tempoänderung in m/s */
   _crash(force, x, y, z, collider, other, light) {
     if (force < 1.1 || this.crashT > 0 && force < (this.lastCrash ?? 0) * 1.5) return; this.crashT = .25; this.lastCrash = force; if (!light && !this.def.tough) this.health = Math.max(0, this.health - Math.max(0, force - 2.5) * (this.def.fragile ?? 1.3));

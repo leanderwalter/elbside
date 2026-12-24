@@ -32,6 +32,11 @@ export class Lichter {
       fragmentShader: `varying vec3 vC; varying float vA; void main() { float r = length(gl_PointCoord - .5) * 2.; if (r > 1.) discard; float k = pow(1. - r, 2.6) * .55 + exp(-r * r * 26.) * .8; gl_FragColor = vec4(vC * k * vA, 1.); }` });
     if (this.halo) { this.halo.geometry.dispose(); this.halo.removeFromParent(); } this.halo = new THREE.Points(g, m); this.halo.frustumCulled = false; this.halo.renderOrder = 20; this.halo.visible = false; this.halo.name = 'laternenschein'; this.g.add(this.halo);
   }
+  /** Laterne L umgefahren (an = false) oder wieder aufgestellt */
+  schalte(L, an) {
+    L.aus = !an; if (!an) { this.weg(L.k); L.k = -1; for (const l of this.echt) if (l.userData.an === L) { l.userData.an = null; l.userData.k = 0; l.intensity = 0; } if (this.warte) this.warte = this.warte.filter((q) => q !== L); }
+    const a = this.halo?.geometry.attributes.position; if (!a) return; const k = kopf(L, this.v), y = an ? 0 : -900; for (let i = 0; i < a.count; i++) if (Math.abs(a.getX(i) - k.x) < .3 && Math.abs(a.getZ(i) - k.z) < .3) { a.setY(i, an ? k.y : y); a.addUpdateRange(i * 3, 3); a.needsUpdate = true; }
+  }
   /** Lichtkreis für eine Laterne anlegen; gibt die Nummer zurück (für weg()) */
   kreis(L, boden) {
     const n = this.frei.pop(); if (n == null) return -1; const { Q } = this, k = kopf(L, this.v), kx = k.x, kz = k.z, art = L.t === 'girlande' ? 2 : TYPEN[L.t].licht.art, R = L.t === 'girlande' ? 7.6 : L.t === 'mast' ? 9.5 * L.s : L.t === 'pilz' ? 7 : 7.4, st = L.t === 'girlande' ? .6 : L.t === 'mast' ? .82 : 1;
