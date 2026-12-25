@@ -1,7 +1,7 @@
 // Was fliegt, statt sofort zu treffen: der Böller aus dem Dicken Heinrich und der Senf aus der Mittelscharf. waffe.js ruft wirf() und spritz(), update() läuft weiter, auch wenn die Waffe schon weggesteckt ist.
 //   wirf(von, nach, art)     Böller im Bogen nach nach; zündet am ersten Hindernis, spätestens nach 4 s. Im Wasser zischt er nur
 //   spritz(von, nach, art)   ein Klecks: Der Weg wird gleich ausgerechnet, der Treffer kommt, wenn er da ist
-//   knall(p, r)              Explosion: Leute, die man treffen darf, fallen um; alle anderen ducken sich; Autos und lose Dinge fliegen; wer selbst zu nah steht, auch
+//   knall(p, r, {auto})      Explosion: Leute, die man treffen darf, fallen um; alle anderen ducken sich; Autos und lose Dinge fliegen; wer selbst zu nah steht, auch
 //   stoss(v, dx, dy, dz, x, y, z)   Fahrzeug um dv (m/s) anschubsen, auch eines, das gerade am Verkehrsnetz hängt
 // Ereignisse: waffe:knall {x, y, z, r}, waffe:senf {ped | v, x, y, z}. Rund um die Schule zündet nichts.
 import * as THREE from 'three';
@@ -38,20 +38,25 @@ export class Flug {
   }
 
   // --- Bumm ---
-  knall(p, r) {
-    const { ctx, w } = this, { player: P, bus, peds, traffic, animals } = ctx, fx = ctx.vehicles?.fx, g = r / 6.5, k = (d) => max(0, 1 - d / r);
-    if (w._schule(p.x, p.z) || w._schule(p.x + r, p.z) || w._schule(p.x - r, p.z) || w._schule(p.x, p.z + r) || w._schule(p.x, p.z - r)) { for (let i = 0; i < 6; i++) fx?.smoke?.(p.x, p.y, p.z, 0, 0, .7); if (this.schulT <= 0) { this.schulT = 8; ctx.ui.toast?.({ de: 'Blindgänger. Rund um die Schule knallt nichts, und das ist gut so.' }); } return; }
+  /** nur Bild, Ton und Wackeln. -> Abstand des Spielers */
+  bumm(p, r, klang) {
+    const { ctx } = this, P = ctx.player, fx = ctx.vehicles?.fx, g = r / 6.5;
     if (fx) {
       for (let i = 0; i < 9; i++) fx.puff({ x: p.x + rr(-.7, .7) * g, y: p.y + rr(.1, 1) * g, z: p.z + rr(-.7, .7) * g, vx: rr(-5, 5) * g, vy: rr(1, 6) * g, vz: rr(-5, 5) * g, life: rr(.3, .6), s0: 1.2 * g, s1: rr(2.6, 4.4) * g, color: i % 3 ? '#ff8a2a' : '#ffe09a', a: .95, add: true, glow: 3.2, drag: 3 });
       for (let i = 0; i < 12; i++) fx.puff({ x: p.x + rr(-1, 1) * g, y: p.y + rr(.4, 1.6) * g, z: p.z + rr(-1, 1) * g, vx: rr(-3, 3) * g, vy: rr(1.2, 4.4) * g, vz: rr(-3, 3) * g, life: rr(1.5, 3), s0: .8 * g, s1: rr(3.4, 6) * g, color: i % 2 ? '#3a3634' : '#6a645d', a: .55, drag: 1.4 });
       for (let i = 0; i < 26; i++) { const a = rr(0, 2 * PI), v = rr(5, 12) * g; fx.puff({ x: p.x, y: p.y + .3, z: p.z, vx: cos(a) * v, vy: rr(2, 9) * g, vz: sin(a) * v, life: rr(.6, 1.3), s0: .16, s1: .05, color: ['#ff5a48', '#ffd34d', '#5ad1ff', '#8dff8a'][i & 3], a: 1, add: true, glow: 4, g: 7, drag: 1.2 }); } fx.debris?.(p.x, p.y + .3, p.z, 12, '#5a5148', 8 * g);
     }
-    ctx.audio?.play?.('boeller', { pos: p, vol: 1 }); const D0 = hypot(P.pos.x - p.x, P.pos.y - p.y, P.pos.z - p.z); if (D0 < 90) ctx.cam?.shake?.(Math.min(1, 1.2 * (1 - D0 / 90))); bus.emit('waffe:knall', { ...p, r });
+    ctx.audio?.play?.(klang, { pos: p, vol: 1 }); const D0 = hypot(P.pos.x - p.x, P.pos.y - p.y, P.pos.z - p.z); if (D0 < 90) ctx.cam?.shake?.(Math.min(1, 1.2 * (1 - D0 / 90))); return D0;
+  }
+  knall(p, r, { auto = false } = {}) { // auto: ein Wagen ist explodiert (vehicles/feuer.js), das ist keine Straftat mit der Waffe
+    const { ctx, w } = this, { player: P, bus, peds, traffic, animals } = ctx, fx = ctx.vehicles?.fx, g = r / 6.5, k = (d) => max(0, 1 - d / r);
+    if (w._schule(p.x, p.z) || w._schule(p.x + r, p.z) || w._schule(p.x - r, p.z) || w._schule(p.x, p.z + r) || w._schule(p.x, p.z - r)) { for (let i = 0; i < 6; i++) fx?.smoke?.(p.x, p.y, p.z, 0, 0, .7); if (this.schulT <= 0) { this.schulT = 8; ctx.ui.toast?.({ de: 'Blindgänger. Rund um die Schule knallt nichts, und das ist gut so.' }); } return; }
+    const D0 = this.bumm(p, r, auto ? 'boom' : 'boeller'); bus.emit('waffe:knall', { ...p, r });
     for (const q of [...w._ziele()]) { const dx = q.pos.x - p.x, dz = q.pos.z - p.z, d = hypot(dx, dz) || .01; if (d > r || Math.abs(q.pos.y - p.y) > 5 || !w._trifft(q)) continue; if (q.gast) { if (!ctx.coup) q.gast.getroffen?.({ x: dx / d, y: .4, z: dz / d }, { x: q.pos.x, y: q.pos.y + 1.1, z: q.pos.z }); continue; } /* Gäste des Weihnachtsmarkts */ if ((q.leute ? traffic.leute : peds).faellt(q, dx / d, dz / d)) bus.emit('waffe:treffer', { art: q.leute ? 'polizist' : 'ped', ped: q, x: q.pos.x, y: q.pos.y + 1, z: q.pos.z }); }
-    traffic?.police?.geschossen?.(1); peds?.alarm?.(p.x, p.z, 60); w._alle(p, r + 9); animals?.scare?.(p.x, p.z, 80, p.y); for (let i = 0; i < 6; i++) { const a = i * PI / 3; ctx.furniture?.knock?.(p.x + cos(a) * r * .38, p.z + sin(a) * r * .38, r * .36, cos(a) * 7, sin(a) * 7); }
+    if (!auto) traffic?.police?.geschossen?.(1); peds?.alarm?.(p.x, p.z, 60); w._alle(p, r + 9); animals?.scare?.(p.x, p.z, 80, p.y); for (let i = 0; i < 6; i++) { const a = i * PI / 3; ctx.furniture?.knock?.(p.x + cos(a) * r * .38, p.z + sin(a) * r * .38, r * .36, cos(a) * 7, sin(a) * 7); }
     for (const c of traffic?.cars ?? []) if (!c.off && !c.fest && c.kind !== 'polizei' && c.kind !== 'bus' && hypot(c.F.x - p.x, c.F.z - p.z) < 60) c.panic = max(c.panic, 7);
     for (const v of [...ctx.vehicles?.list ?? []]) { if (v.removed || !v.dims || !v.pos) continue; const dx = v.pos.x - p.x, dz = v.pos.z - p.z, d = hypot(dx, dz) || .01, R = r + v.dims.l * .4, q = 1 - d / R; if (q <= 0 || Math.abs(v.pos.y - p.y) > 5) continue; const s = 9 * sqrt(q) * min(1, 1500 / (v.mass || 1500)); if (!this.stoss(v, dx / d * s, s * .75, dz / d * s, p.x + dx * .55, v.pos.y + .15, p.z + dz * .55)) continue; if (!v.owned && !v.mine && v !== ctx.schwalbe?.mine && Number.isFinite(v.health)) v.health = max(0, v.health - 60 * q); }
-    if (D0 < r && P.mode === 'foot' && !P.locked && !P.vehicle) { const dx = P.pos.x - p.x, dz = P.pos.z - p.z, d = hypot(dx, dz) || .01, q = .35 + k(D0); P.vel.set(dx / d * 8 * q, 5.5 * q, dz / d * 8 * q); P.pos.y += .06; P.ragdoll?.(1.6); P.grounded = false; if (this.sagT <= 0) { this.sagT = 6; ctx.ui.toast?.({ de: aus(['Auf der Packung steht „Abstand halten“. In fünf Sprachen.', 'Flugstunde. Kostenlos.', 'Das war zu nah. Merk dir das Gefühl.']) }); } }
+    if (D0 < r && P.mode === 'foot' && !P.locked && !P.vehicle) { const dx = P.pos.x - p.x, dz = P.pos.z - p.z, d = hypot(dx, dz) || .01, q = .35 + k(D0); P.vel.set(dx / d * 8 * q, 5.5 * q, dz / d * 8 * q); P.pos.y += .06; P.ragdoll?.(1.6); P.grounded = false; if (!auto && this.sagT <= 0) { this.sagT = 6; ctx.ui.toast?.({ de: aus(['Auf der Packung steht „Abstand halten“. In fünf Sprachen.', 'Flugstunde. Kostenlos.', 'Das war zu nah. Merk dir das Gefühl.']) }); } }
   }
   stoss(v, dx, dy, dz, x, y, z) {
     if (v.removed || v.gast || typeof v.impulse !== 'function' || !(v.mass > 0) || v.solid === false) return false; if (v.kinematic) { v.kinematic = false; v.knocked = 4; if (v._kv) v.vel.copy(v._kv); v._sync?.(); this.ctx.bus.emit('vehicle:knocked', { v }); } v.wake?.(); const m = v.mass; v.impulse(dx * m, dy * m, dz * m, x ?? v.pos.x, y ?? v.pos.y + .5, z ?? v.pos.z); return true;

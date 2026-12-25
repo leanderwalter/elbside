@@ -1,7 +1,8 @@
+import { bahn } from './rennen-luft.js';
 // Rennstrecken für das Wettrennen (rennen.js): Wegpunkte auf echten Straßen, daraus eine Mittellinie. Reine Rechnung, ohne Grafik.
 // Strecke: n Punkte im Abstand ds, x/z/h je Punkt, len Meter je Runde, rund (Rundkurs?), ganz = Meter bis ins Ziel. s = Meter ab Start, bei Rundkursen über alle Runden weitergezählt.
 const { hypot, atan2, sin, cos, round, max, min, PI, floor, ceil, exp } = Math, wrap = (a) => a - 2 * PI * round(a / (2 * PI));
-/** weg: Wegpunkte [x, z]; runden: Rundkurs mit so vielen Runden, sonst von A nach B; wagen: Typ, den alle fahren; klasse: kleinste erlaubte Straße; wo: Name des Startplatzes; treff: [x, z, Richtung] = Startaufstellung, S.punkt(-9); ziel: Sekunden für Gold, Silber, Bronze */
+/** weg: Wegpunkte [x, z]; runden: Rundkurs mit so vielen Runden, sonst von A nach B; wagen: Typ, den alle fahren; klasse: kleinste erlaubte Straße; wo: Name des Startplatzes; treff: [x, z, Richtung] = Startaufstellung, S.punkt(-9); ziel: Sekunden für Gold, Silber, Bronze. Luftrennen: flug, bahn = Startbahn, tore = Ringe, je [x, z, Höhe] */
 export const STRECKEN = {
   wall: { name: 'Wallring', art: 'Rundkurs', wo: 'Wallstraße am Schloss', text: 'Einmal um die ganze Altstadt. Enge Kurven, eine lange Gerade.', wagen: 'sportwagen', runden: 1, start: [-296, 214], treff: [-305.3, 211.5, -1.905], ziel: [158, 180, 220], weg: [[-560, -55], [-80, 300], [140, 375], [800, 330], [790, 262], [640, 120], [470, -20], [320, -90], [80, -290], [-85, -300], [-170, -450], [-270, -400], [-500, -205]] },
   elbe: { name: 'Elbsprint', art: 'Sprint', wo: 'B 2 in Pratau', text: 'Von Pratau über die Elbbrücke bis nach Piesteritz. Kaum Kurven, der AMG darf mal alles.', wagen: 'amg', klasse: 3, treff: [-63.1, 2187.0, -0.921], ziel: [110, 125, 155], weg: [[-77, 2197], [315, 1816], [594, 704], [-427, 226], [-804, 91], [-1482, 88], [-2300, 80]] },
@@ -12,6 +13,7 @@ export const STRECKEN = {
   schwalbe: { name: 'Schwalben-Cup', art: 'Rundkurs', wo: 'Wichernstraße im Lindenfeld', text: 'Zwei Runden mit der Schwalbe durchs Lindenfeld. Wer stürzt, steigt wieder auf.', wagen: 'schwalbe', runden: 2, klasse: 3, start: [600, -634], treff: [592.4, -634.5, -1.513], ziel: [265, 290, 340], weg: [[364, -621], [883, -649], [1001, -521], [1057, -501], [931, -300], [699, -141], [692, -301], [524, -536]] },
   trecker: { name: 'Treckerrunde', art: 'Rundkurs', wo: 'Dabruner Straße in Pratau', text: 'Zwei Runden durchs Dorf, Höchsttempo 42. Der Traktor ist kein Witz.', wagen: 'traktor', runden: 2, klasse: 3, start: [200, 2492], treff: [191.4, 2493.9, -1.396], ziel: [252, 270, 310], weg: [[126, 2508], [452, 2476], [518, 2560], [457, 2818], [309, 2723], [120, 2531]] },
   luenette: { name: 'Reformator-Runde', art: 'Rundkurs', wo: 'An der Lünette', text: 'Im Reformator 1517 direkt vor der Garage los, Breitscheidstraße runter, über den Teucheler Weg und die Berliner Straße zurück. Bremsen nicht vergessen.', wagen: 'reformator', runden: 1, klasse: 3, start: [18, -914], treff: [18.4, -923.6, -2.980], ziel: [165, 188, 230], weg: [[40, -867], [193, -718], [162, -680], [-170, -454], [-280, -766], [-443, -1080], [-545, -1403], [-108, -1570], [601, -1540], [580, -1703], [601, -1377], [196, -997], [9, -983]] },
+  luft: { name: 'Düsenring', art: 'Luftrennen', wo: 'Düsenhof östlich der Stadt', text: 'Mit der F-17 von der Startbahn hoch und durch 14 Ringe: Elbe, Piesteritz, Altstadt und zurück. Ein verpasster Ring kostet 3 Sekunden.', wagen: 'f17', flug: true, treff: [3827.8, 1743.6, 1.082], ziel: [108, 125, 155], bahn: [[3861.2, 1731.9, 3.7], [3336.7, 1453.1, 3.7], [2983.5, 1265.3, 16]], tore: [[2277.2, 889.7, 75], [560, 1010, 72], [-330, 950, 48], [-1240, 430, 60], [-2060, 300, 60], [-3000, -250, 115], [-3150, -1350, 130], [-2150, -2000, 120], [-800, -950, 95], [-20, -120, 112], [930, -900, 85], [2200, -1050, 90], [3250, -100, 80], [3425, 1500, 38]] },
 };
 /** Was es im Spiel zu fahren gibt. Mit ?strecken=alle auch die, an denen noch gebaut wird */
 const FERTIG = Object.keys(STRECKEN);
@@ -41,11 +43,17 @@ function weich(p, rund, sigma) { const r = ceil(sigma * 3), n = p.length, w = Ar
 
 export class Strecke {
   constructor(world, id) {
-    const D = this.D = STRECKEN[id]; this.id = id; const rund = this.rund = !!D.runden, roh = linie(world.roads, D); if (!roh) throw new Error('Strecke ' + id + ': kein Weg'); let { o } = takt(roh, rund); o = weich(o, rund, 1.4); const q = takt(o, rund); let p = q.o;
+    const D = this.D = STRECKEN[id]; this.id = id; if (D.flug) return this._flug(D); const rund = this.rund = !!D.runden, roh = linie(world.roads, D); if (!roh) throw new Error('Strecke ' + id + ': kein Weg'); let { o } = takt(roh, rund); o = weich(o, rund, 1.4); const q = takt(o, rund); let p = q.o;
     if (rund && D.start) { let b = 0, m = 1e9; p.forEach(([x, z], i) => { const d = hypot(x - D.start[0], z - D.start[1]); if (d < m) { m = d; b = i; } }); p = [...p.slice(b), ...p.slice(0, b)]; }
     const n = this.n = p.length; this.len = q.len; this.ds = rund ? q.len / n : q.len / (n - 1); this.x = Float32Array.from(p, (a) => a[0]); this.z = Float32Array.from(p, (a) => a[1]);
     this.h = Float32Array.from(p, (_, i) => { const a = rund ? p[(i + n - 1) % n] : p[max(0, i - 1)], b = rund ? p[(i + 1) % n] : p[min(n - 1, i + 1)]; return atan2(-(b[0] - a[0]), -(b[1] - a[1])); }); this.runden = D.runden ?? 1; this.auslauf = rund ? 0 : 60; this.anlauf = rund ? 0 : 24; this.ganz = rund ? q.len * D.runden : q.len - this.auslauf - this.anlauf;
   }
+  _flug(D) {
+    const { o, len } = bahn([...D.bahn, ...D.tore, (([x, z, y], [a, b]) => { const l = hypot(x - a, z - b); return [x + (x - a) / l * 60, z + (z - b) / l * 60, y]; })(D.tore.at(-1), D.tore.at(-2))], DS), n = this.n = o.length; this.rund = false; this.flug = true; this.len = len; this.ds = len / (n - 1); this.x = Float32Array.from(o, (a) => a[0]); this.z = Float32Array.from(o, (a) => a[1]); this.y = Float32Array.from(o, (a) => a[2]);
+    this.h = Float32Array.from(o, (_, i) => { const a = o[max(0, i - 1)], b = o[min(n - 1, i + 1)]; return atan2(-(b[0] - a[0]), -(b[1] - a[1])); }); this.runden = 1; this.auslauf = 60; this.anlauf = 24; this.ganz = len - 84; let k = 0; this.tore = D.tore.map(([x, z, y]) => { let b = k, m = 1e9; for (let i = k; i < n; i++) { const d = hypot(this.x[i] - x, this.z[i] - z); if (d < m) { m = d; b = i; } } k = b; return { x, z, y, h: this.h[b], s: b * this.ds - this.anlauf }; }); this.tore.at(-1).s = this.ganz;
+  }
+  /** Höhe der Flugbahn */
+  hoehe(s) { const u = max(0, min(this.n - 1.001, (s + this.anlauf) / this.ds)), i = floor(u); return this.y[i] + (this.y[i + 1] - this.y[i]) * (u - i); }
   /** Weltpunkt bei s Metern, d Meter nach rechts */
   punkt(s, d = 0) { const { n, ds } = this, u = (s + this.anlauf) / ds, f = floor(u), t = u - f, i = this.rund ? ((f % n) + n) % n : max(0, min(n - 2, f)), j = this.rund ? (i + 1) % n : i + 1, h = this.h[i] + wrap(this.h[j] - this.h[i]) * t; return { x: this.x[i] + (this.x[j] - this.x[i]) * t + cos(h) * d, z: this.z[i] + (this.z[j] - this.z[i]) * t - sin(h) * d, h }; }
   /** nächste Stelle zu (x, z), gesucht nur zwischen s − zurück und s + vor: Abkürzen bringt nichts. -> { s, ab } */

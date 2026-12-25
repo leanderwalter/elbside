@@ -6,7 +6,7 @@ export const FASSUNG = 1, LAENGE = 52;
 /** Haltungen zu Fuß, Reihenfolge = Nummer im Paket: nur hinten anfügen */
 export const POSEN = ['geht', 'jump', 'fall', 'swim', 'skydive', 'chute', 'sit', 'climb', 'dead', 'stumble', 'taumel'];
 /** Schalter im Paket */
-export const F = { pause: 1, weg: 2, licht: 4, bremse: 8, hupe: 16, sirene: 32, boden: 64, links: 128, rechts: 256, waffe: 512, handbremse: 1024, liegt: 2048, rauch: 4096, auto: 8192 };
+export const F = { pause: 1, weg: 2, licht: 4, bremse: 8, hupe: 16, sirene: 32, boden: 64, links: 128, rechts: 256, waffe: 512, handbremse: 1024, liegt: 2048, rauch: 4096, auto: 8192, brennt: 16384 };
 const klemm = (v, a, b) => v < a ? a : v > b ? b : v, TAU = Math.PI * 2, wrap = (a) => a - TAU * Math.round(a / TAU), RAND = 900;
 
 // ---------------------------------------------------------------- Raumcode: 6 Zeichen, nichts Verwechselbares (kein 0/O, 1/I/L, 2/Z, 5/S, 8/B, U/V)

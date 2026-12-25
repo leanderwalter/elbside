@@ -251,7 +251,7 @@ export class WheelVehicle extends Vehicle {
   }
   forces(h) {
     const { P, controls: c, wheels: ws, R, U, B, p, N, com, mass: M } = this, ox = p.x - U.x * com.y - B.x * com.z, oy = p.y - U.y * com.y - B.y * com.z, oz = p.z - U.z * com.y - B.z * com.z, uy = Math.max(.35, U.y), two = !!P.lean;
-    const eng = this.def.engine !== false && this.health > 0 ? (this.health < 25 ? .55 : this.health < 50 ? .8 : 1) : this.def.engine === false ? 0 : .5, dead = this.sinking > 1.5;
+    const eng = this.def.engine !== false && this.health > 0 ? (this.health < 25 ? .55 : this.health < 50 ? .8 : 1) : this.def.engine === false ? 0 : .5, dead = this.sinking > 1.5 || !!this.wrack;
     // --- Federung ---
     let on = 0, fy = 0, ry = 0, ly = 0, riy = 0, nf = 0, nr = 0, nl = 0, nri = 0; const spd = this.vel.length();
     for (const w of ws) {
