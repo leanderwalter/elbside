@@ -48,7 +48,7 @@ export class Tastenleiste {
   _klein(p, v) {
     const W = this.ctx.waffe, P = this._pistole(); if (W?.an && W.darf()) return [[['fire'], 'Schießen'], [['aim'], 'Zielen'], ...P ? [[[P], 'Wegstecken']] : []];
     if (v) return (KLEIN[v.kind] ?? KLEIN.car)(v); if (p.mode === 'swim') return [[GEHEN, 'Schwimmen'], [['sprint'], 'Schneller']];
-    const S = this.ctx.schwalbe, m = S?.mine, ruf = S?.besitzt && !this.ctx.nurRaum && !this.ctx.missionen?.aktiv && !(m && !m.removed && Math.hypot(m.pos.x - p.pos.x, m.pos.z - p.pos.z) < 9); return [[GEHEN, 'Laufen'], [['sprint'], 'Rennen'], ...ruf ? [[['schwalbe'], 'Schwalbe rufen']] : [], ...W?.darf?.() ? [[[P ?? 'aim'], 'Pistole']] : [], [['map'], 'Karte']];
+    const S = this.ctx.schwalbe, m = S?.mine, ruf = S?.besitzt && !this.ctx.nurRaum && !this.ctx.missionen?.aktiv && !(m && !m.removed && Math.hypot(m.pos.x - p.pos.x, m.pos.z - p.pos.z) < 9); return [[GEHEN, 'Laufen'], [['sprint'], 'Rennen'], ...ruf ? [[['schwalbe'], 'Schwalbe rufen']] : [], ...W?.darf?.() ? [[[P ?? 'aim'], 'Pistole']] : [], ...this.ctx.settings.minimap === false ? [[['map'], 'Karte & Teleport']] : []]; // sonst steht M am Rand der kleinen Karte (ui.js, Minikarte)
   }
   /** kleine Zeile; was oben schon groß steht (Missionen, Kapitel, Spiele nennen ihre Tasten selbst), fehlt unten */
   _zeile(L) {

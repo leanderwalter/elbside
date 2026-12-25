@@ -95,13 +95,13 @@ span.zeichen { display: inline-grid; place-items: center; font-style: normal; li
 @keyframes els-fall { from { opacity: 0; transform: translateY(-1.2em); } }
 
 /* Schlagzeile */
-.els-banner { position: absolute; left: 50%; top: 21%; transform: translate(-50%, 0); text-align: center; width: min(92vw, 60em); pointer-events: none; }
-.els-banner .titel { display: inline-block; font-size: min(4.5em, max(2.4em, calc((100vw - 46em) / (var(--l, 12) * .55)))); /* --l: Zeichen; bleibt zwischen den Meldungen rechts und dem Zettel links */ color: var(--papier); letter-spacing: .005em; text-shadow: .035em .028em 0 var(--siegel), -.012em -.01em 0 rgb(15 47 46 / .8), 0 .05em .3em rgb(9 20 20 / .55); }
-.els-banner .unter { margin-top: .5em; font: 600 1.18em/1.3 var(--schrift-buch); font-style: italic; text-shadow: 0 .06em .16em rgb(9 20 20 / .95), 0 0 .8em rgb(9 20 20 / .8); }
-.els-banner .schmuck { width: 15em; margin: .5em auto 0; color: var(--messing); filter: drop-shadow(0 .06em .1em rgb(9 20 20 / .8)); }
-.els-banner.ort .schmuck-skyline { width: 21em; margin: 0 auto -.35em; color: var(--papier); --ritz: var(--gruen); opacity: .95; }
+.els-banner { position: absolute; left: 50%; top: 15%; transform: translate(-50%, 0); text-align: center; width: min(92vw, 60em); pointer-events: none; }
+.els-banner .titel { display: inline-block; font-size: min(3em, max(2em, calc((100vw - 46em) / (var(--l, 12) * .55)))); /* --l: Zeichen; bleibt zwischen den Meldungen rechts und dem Zettel links */ color: var(--papier); letter-spacing: .005em; text-shadow: .035em .028em 0 var(--siegel), -.012em -.01em 0 rgb(15 47 46 / .8), 0 .05em .3em rgb(9 20 20 / .55); }
+.els-banner .unter { margin-top: .4em; font: 600 1.06em/1.3 var(--schrift-buch); font-style: italic; text-shadow: 0 .06em .16em rgb(9 20 20 / .95), 0 0 .8em rgb(9 20 20 / .8); }
+.els-banner .schmuck { width: 10em; margin: .4em auto 0; color: var(--messing); filter: drop-shadow(0 .06em .1em rgb(9 20 20 / .8)); }
+.els-banner.ort .schmuck-skyline { width: 14em; margin: 0 auto .05em; color: var(--papier); --ritz: var(--gruen); opacity: .95; }
 .els-banner.rein { animation: els-stempel .34s cubic-bezier(.2, .8, .3, 1); } .els-banner.raus { opacity: 0; transition: opacity .35s; }
-.els-banner.gross { top: 24%; } .els-banner.gross .titel { font-size: 11em; line-height: .86; }
+.els-banner.gross { top: 24%; } .els-banner.gross .titel { font-size: 7em; line-height: .86; }
 .els-banner.gross.rein { animation: els-stempel .2s cubic-bezier(.2, .8, .3, 1); }
 @keyframes els-stempel { from { opacity: 0; transform: translate(-50%, 0) scale(1.22); } 60% { opacity: 1; } }
 
@@ -150,6 +150,8 @@ span.zeichen { display: inline-grid; place-items: center; font-style: normal; li
 /* Minikarte: rundes Siegel mit gewelltem Rand */
 .els-karte { position: absolute; left: 1.1em; bottom: 1.1em; width: 14.4em; height: 14.4em; }
 .els-karte[hidden] { display: none; }
+.els-karte-taste { position: absolute; left: 53%; bottom: .75em; transform: translateX(-50%); display: flex; align-items: center; gap: .4em; padding: .3em .7em .34em .4em; font-size: .86em; font-weight: 700; line-height: 1; white-space: nowrap; color: var(--papier); background: var(--gruen); border-radius: .25em; box-shadow: inset 0 0 0 .08em var(--messing), 0 .15em .4em rgb(5 15 15 / .5); }
+.els-karte-taste[hidden], .em-finger .els-karte-taste { display: none; } .els-karte-taste .taste { font-size: .95em; }
 .els-karte canvas { position: absolute; inset: 7.6%; width: 84.8%; height: 84.8%; border-radius: 50%; background: #ece1c8; }
 .els-karte > svg { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 .16em .35em rgb(5 15 15 / .5)); }
 .els-ort { transition: opacity .15s; position: absolute; left: 14.9em; bottom: 3.7em; /* darunter liegt die Tastenleiste */ display: flex; flex-direction: column; align-items: flex-start; max-width: 20em; }
@@ -265,7 +267,7 @@ span.zeichen { display: inline-grid; place-items: center; font-style: normal; li
   .els.beruehrt .els-hud > .ma-links { position: relative; inset: auto; grid-area: 4 / 1 / 5 / -1; justify-self: start; margin-left: .5em; } .els.beruehrt .ma .ma-griff { top: calc(var(--et-oben, 12em) + .3em); } /* Missionen: Auftrag unter der Straße, der Staffelbalken an derselben Stelle */
   .els.beruehrt .els-tacho { right: auto; left: .9em; bottom: calc(168px * var(--et-z, 1)); transform: scale(.72); transform-origin: 0 100%; }
   .els.beruehrt .els-unten { bottom: calc(var(--et-unten, 12em) + .6em); } .els.beruehrt.kino .els-unten { bottom: 1.6em; }
-  .els.beruehrt .els-banner:not(.gross) { top: calc(var(--et-oben, 15em) + 5em); } .els.beruehrt .els-banner:not(.gross) .titel { font-size: 2.6em; } .els.beruehrt .els-banner.gross { top: 40%; } .els.beruehrt .els-banner.gross .titel { font-size: 7em; }
+  .els.beruehrt .els-banner:not(.gross) { top: calc(var(--et-oben, 15em) + 5em); } .els.beruehrt .els-banner:not(.gross) .titel { font-size: 2em; } .els.beruehrt .els-banner.gross { top: 40%; } .els.beruehrt .els-banner.gross .titel { font-size: 5em; }
 }
 .els.beruehrt .els-ziel b { max-width: 100%; } .els.beruehrt .els-ort .viertel { font-size: max(.7em, 10.5px); } .els.beruehrt .uhrwerk > text:not(.zahl) { font-size: 18px; } /* auf dem Handy ist der Tacho klein: Ziffern größer */
 html:not(.em-finger) .els.beruehrt .els-tacho { left: auto; right: .9em; bottom: .7em; transform: scale(.72); transform-origin: 100% 100%; } /* Handy mit Controller: Die runden Knöpfe sind weg, der Tacho rückt in ihre Ecke. In der Mitte steht die Tastenleiste */
@@ -279,12 +281,12 @@ html:not(.em-finger) .els.beruehrt .els-tacho { left: auto; right: .9em; bottom:
   .els.beruehrt .els-unten { left: calc(50% - 59px * var(--et-z, 1)); width: min(31em, 46vw); bottom: calc(var(--et-unten, 0px) + .7em); } .els.beruehrt.kino .els-unten { left: 50%; width: min(44em, 94vw); bottom: 1.6em; } /* zwischen Stick und Knöpfen, über Tacho und Angeboten */
   .els.beruehrt .els-ort { top: 12.1em; } .els.beruehrt .els-hud:has(.els-reihe) .els-ziel { max-width: min(17em, calc(50vw - 15em)); } .els.beruehrt .els-toast { max-width: min(21em, calc(50vw - 58px * var(--et-z, 1) - 4.6em)); }
 }
-@media (orientation: landscape) and (max-height: 560px) { .els.beruehrt .els-toasts { margin-top: .45em; gap: .25em; } .els.beruehrt .els-toast { font-size: .8em; padding: .35em .7em .35em .5em; line-height: 1.2; } .els.beruehrt .els-banner:not(.gross) { top: 7.8em; } .els.beruehrt .els-banner:not(.gross) .titel { font-size: 2.9em; } .els.beruehrt .els-banner:not(.gross) :is(.schmuck, .schmuck-skyline) { display: none; } .els.beruehrt .els-banner .unter { margin-top: .2em; } }
+@media (orientation: landscape) and (max-height: 560px) { .els.beruehrt .els-toasts { margin-top: .45em; gap: .25em; } .els.beruehrt .els-toast { font-size: .8em; padding: .35em .7em .35em .5em; line-height: 1.2; } .els.beruehrt .els-banner:not(.gross) { top: 7.8em; } .els.beruehrt .els-banner:not(.gross) .titel { font-size: 2.1em; } .els.beruehrt .els-banner:not(.gross) :is(.schmuck, .schmuck-skyline) { display: none; } .els.beruehrt .els-banner .unter { margin-top: .2em; } }
 @media (orientation: landscape) and (max-width: 720px) { .els.beruehrt:not(.kino) .els-unten { width: calc(100vw - 446px * var(--et-z, 1)); } .els.beruehrt:has(.els-ut:not([hidden])) .els-ziel { opacity: 0; } }
 /* alles zum Tippen im Handy mindestens daumenbreit */
 .els.beruehrt .els-fon .knopf, .els.beruehrt .mg-btns button { min-height: 44px; } .els.beruehrt .els-fon .knopf.klein { font-size: 1em; padding-inline: 1em; } .els.beruehrt .els-app .reiter button, .els.beruehrt .els-app .schalter button { min-height: 44px; min-width: 40px; } .els.beruehrt .els-app > header button { min-width: 44px; min-height: 44px; } .els.beruehrt .els-app .zeile { min-height: 48px; } .els.beruehrt .els-app input[type=range] { height: 2.6em; } .els.beruehrt .els-fonkarte .zoom .knopf { min-width: 44px; justify-content: center; }
 .mg-card.eng { max-width: 98vw; } .mg-card.karg .mg-bild { display: none; }
 @media (max-width: 900px) { .els.fon .els-rechts { right: 1.2em; } }
-@media (max-width: 700px) { .els-ziel { max-width: 15em; } .els-banner .titel { font-size: 3em; } .els-gespraech { grid-template-columns: 1fr; padding-left: 1.3em; } .els-marke-post { width: 6em; position: absolute; right: 1em; top: -5.3em; margin: 0; } .els-marke-siegel { position: absolute; right: .8em; top: -2.4em; width: 5em; margin: 0; } .els-fon { left: 50%; right: auto; margin-left: -10.75em; } .els-karte { width: 8.4em; height: 8.4em; } .els-ort { left: 9em; } .els-lage .wetter { display: none; } .mg-card { padding: 1.15em 1.5em 1.5em; } .mg-medals { gap: .5em; } }
+@media (max-width: 700px) { .els-ziel { max-width: 15em; } .els-banner .titel { font-size: 2.3em; } .els-gespraech { grid-template-columns: 1fr; padding-left: 1.3em; } .els-marke-post { width: 6em; position: absolute; right: 1em; top: -5.3em; margin: 0; } .els-marke-siegel { position: absolute; right: .8em; top: -2.4em; width: 5em; margin: 0; } .els-fon { left: 50%; right: auto; margin-left: -10.75em; } .els-karte { width: 8.4em; height: 8.4em; } .els-ort { left: 9em; } .els-lage .wetter { display: none; } .mg-card { padding: 1.15em 1.5em 1.5em; } .mg-medals { gap: .5em; } }
 @media (max-height: 560px) { .els-fon .uhrgross { padding: .15em 0 0; } .els-fon .uhrgross b { font-size: 2.5em; } .els-fon .uhrgross span { font-size: .86em; } .els-fon .start .schmuck-skyline { margin-top: .1em; } .els-kasten { grid-auto-rows: minmax(5.1em, auto); } .els-kasten .lettern { min-height: 2.9em; } .els-kasten .lettern .zeichen { width: 2.6em; height: 2.6em; } .els.beruehrt .els-hud.still .els-lage { opacity: 0; } .mg-card { width: 46em; } .mg-card .mg-bild, .mg-card.breit .mg-bild { width: 18em; height: 3.4em; margin: 0 auto .1em; } .mg-card .mg-kopf { margin: .3em 0 .4em; } .mg-card h2, .mg-card h2.lang { font-size: calc(1.9em * var(--gr, 1)); } .mg-medals .siegel { width: 2.5em; } .mg-medals, .mg-btns { margin-top: .6em; } .mg-how { margin-top: .5em; padding: .45em 0; } .els-banner { top: 14%; } .mg-card.ergebnis.mit-siegel { padding-top: 5em; margin-top: 1em; } .mg-card .mg-stempel { width: 7em; margin-left: -3.5em; top: -2.2em; } .mg-score { font-size: 3.2em; } }
 @media (prefers-reduced-motion: reduce) { .els *, .els *::before, .els *::after { animation-duration: .01s !important; transition-duration: .01s !important; } }

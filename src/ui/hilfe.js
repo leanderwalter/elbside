@@ -28,7 +28,7 @@ const blaetter = () => [
   ]],
   ['Immer', [
     ['Umsehen', 'd', ['Maus', 'Ins Bild klicken, dann bewegen. Esc lässt die Maus frei.'], ['<i class="hi-w"><b>◂</b><b>▸</b></i>', 'Rechts über das Bild wischen.'], ['Stick rechts', 'In die Richtung drücken.']],
-    ['Karte', 'd', [['map'], 'Ziele, Spiele, Läden.'], [ecke('Karte'), 'Oben links antippen.'], [['map'], 'Ziele, Spiele, Läden.']],
+    ['Karte', 'd', [['map'], 'Ort auswählen, dann „Sofort hin“. Schon bist du da.'], [ecke('Karte'), 'Oben links antippen. Ort wählen, „Sofort hin“.'], [['map'], 'Ort auswählen, dann „Sofort hin“. Schon bist du da.']],
     ['Handy im Spiel', 'd', [['phone'], () => `Hier starten Aufträge, auch „Reife Leistung“${edition.winter ? '. Und der Adventskalender' : ''}.`], [ecke(HANDY), 'Oben rechts. Dort starten Aufträge, auch „Reife Leistung“.'], [['phone'], 'Hier starten Aufträge, auch „Reife Leistung“.']],
     ['Pause, Hilfe', 'd', ['Esc', 'Oder das Zahnrad unten links anklicken.'], [ecke(PAUSE) + ecke(RAD), 'Oben rechts. Das Zahnrad führt immer hierher.'], ['Menu', 'Dort steht auch diese Hilfe.']],
   ]],
