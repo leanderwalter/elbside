@@ -76,7 +76,7 @@ export const innen = {
   _liste(k) {
     this.neu = false; const M = new Set(), R = 110; for (let i = Math.floor((k.x - R) / ZELLE); i <= Math.floor((k.x + R) / ZELLE); i++) for (let j = Math.floor((k.z - R) / ZELLE); j <= Math.floor((k.z + R) / ZELLE); j++) for (const t of this.zellen.get(key(i, j)) ?? []) if (!M.has(t)) { const d = Math.max(0, abstand(t, k.x, k.z)); t.rang = d * (t.f.offen ? 1 : d > 8 ? 2.2 : 1) - Math.min(12, t.a * .3) + (t.f.klein ? 7 : 0); if (d < (t.f.klein ? 45 : R)) M.add(t); } // Räume sieht man von draußen kaum, kleine Dächer sind weniger wichtig
     const L = [...M].sort((p, q) => p.rang - q.rang); const grenze = Math.min(L[MAX]?.rang ?? 1e9, 50); let n = 0; // offene Dächer am Ende der Liste verblassen (Länge der Achse = Stärke), statt zu springen
-    for (let i = 0; i < Math.min(MAX, L.length); i++) { const t = L[i], o = t.f.offen, e = o ? .3 : 0, g = o && (t.f.klein || L[MAX]) ? klemm((grenze - t.rang) / 3) : 1; if (g < .02) continue; I.set([t.x, t.z, t.c * g, t.s * g, (t.a - e) * (o ? -1 : 1), t.b ? Math.max(.05, t.b - e) : 0, t.f.y0, t.f.y1], 4 + n++ * 8); } this.n = I[0] = n;
+    for (let i = 0; i < Math.min(MAX, L.length); i++) { const t = L[i], o = t.f.offen, e = o ? .3 : 0, g = o && (t.f.klein || L[MAX]) ? klemm((grenze - t.rang) / 3) : 1; if (g < .02) continue; I.set([t.x, t.z, t.c * g, t.s * g, (t.a - e) * (o ? -1 : 1), t.b ? Math.max(.05, t.b - e) : 0, t.f.y0, t.f.y1], 4 + n++ * 8); } this.n = I[0] = n; I[3] = (I[3] + 1) % 4096; // Fassung der Liste, siehe sparen() in gfx/sicht.js
   },
 };
 /** Abstand zum Rand, innen negativ */

@@ -8,7 +8,7 @@ const C = THREE.ShaderChunk;
  *  0 Lichtrichtung.xyz, an | 1 Horizontfarbe, Dunstdichte | 2 Gegenlichtfarbe, Bündelung | 3 Bodennebelfarbe, Dichte
  *  4 Bodennebel: Höhe, Abfall, Winter (so viel Schnee liegt schon, 0 im Sommer), Lichtstärke | 5 Nässe, Schnee, Regen, Zeit | 6 Wolkenschatten: Stärke, x, z, Bedeckung | 7 Nacht, Blitz, Wind x, Wind z */
 export const W = new Float32Array(32);
-/** Räume und Dächer (füllt gfx/innen.js): 0 Anzahl, Kamera im Raum 0..1 | je Kasten zwei vec4: Mitte x, z, cos, sin | halbe Länge (negativ: offenes Dach, weiche Kante), halbe Breite (0: Kreis), Boden, Decke */
+/** Räume und Dächer (füllt gfx/innen.js): 0 Anzahl, Kamera im Raum 0..1, Punktgröße (gfx/post.js), Fassung | je Kasten zwei vec4: Mitte x, z, cos, sin | halbe Länge (negativ: offenes Dach, weiche Kante), halbe Breite (0: Kreis), Boden, Decke */
 export const I = new Float32Array(4 + 8 * 8);
 /** Einzelwerte für eigene Shader anderer Systeme: material.uniforms.uZeit = U.time usw. (gleiche Objekte teilen, nicht kopieren) */
 export const U = {

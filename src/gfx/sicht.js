@@ -1,4 +1,5 @@
 // Was hinter Häusern steht, wird nicht gezeichnet, und was sich nicht bewegt, wirft seinen Schatten aus einem Speicher.
+// Dazu, ohne dass sich am Bild etwas ändert: Bewegtes, dessen Schatten nicht ins Blickfeld fallen kann, wirft keinen (_wurfWeg), und unter Unsichtbarem werden keine Matrizen gerechnet.
 //
 // 1. Verdeckung (Sicht): Rund um die Kamera wird aus den Hausgrundrissen ein Horizont berechnet, je Richtung die höchste Hauswand, gestaffelt nach Entfernung.
 //    Ein Netz, dessen Oberkante überall unter diesem Horizont liegt, fällt im Hauptbild weg (nicht im Schatten). Das gilt von selbst für jedes Mesh mit frustumCulled = true.
@@ -8,6 +9,7 @@
 // 3. Schattenspeicher: fest(mesh) meldet ein Netz, das sich nie bewegt (Häuser, Wahrzeichen, Möbel). Solche Netze werden nur neu in die Schattenkarte gezeichnet, wenn die Karte
 //    weiterrückt, die Sonne wandert oder ctx.sicht.neu() gerufen wird, sonst kommt ihre Tiefe aus der Kopie. Alles andere wird wie bisher in jedem Bild gezeichnet.
 import * as THREE from 'three';
+import { I } from './welt.js';
 
 const N = 2048, RINGE = [14, 28, 52, 90, 150], WEIT = 165, K = RINGE.length, PI = Math.PI, ZU = N / (2 * PI);
 const COS = new Float32Array(N), SIN = new Float32Array(N); for (let k = 0; k < N; k++) { const a = (k + .5) / ZU - PI; COS[k] = Math.cos(a); SIN[k] = Math.sin(a); }
@@ -16,13 +18,34 @@ export const FEST = 5; // Ebene der festen Schattenwerfer; sie bleiben zusätzli
 export function fest(o) { o.traverse((m) => { if (m.isMesh && !m.isSkinnedMesh) m.layers.enable(FEST); }); return o; }
 
 let S = null; const kasten = new THREE.Box3(), kugel = new THREE.Sphere(), v = new THREE.Vector3();
-THREE.Mesh.prototype.intersectsFrustum = function (f) { return f.intersectsObject(this) && !(S !== null && S.offen && S._weg(this)); };
+THREE.Mesh.prototype.intersectsFrustum = function (f) { return f.intersectsObject(this) && !(S !== null && (S.offen && S._weg(this) || S.wurf && S._wurfWeg(this))); };
 THREE.Layers.prototype.test = function (l) { return (this.mask & l.mask) !== 0 && (l.ohne === undefined || (this.mask & l.ohne) === 0); };
+
+// Was unter einem unsichtbaren Knoten hängt (Boote im Hafen, Leute im Auto, ferne Wahrzeichen), braucht keine Matrizen. Der Knoten selbst bekommt seine; wird er sichtbar, holen die Kinder es im selben Bild nach.
+// Gilt nur für den Durchlauf der Spielszene vor dem Zeichnen, jeder andere Aufruf rechnet wie gewohnt alles.
+let spart = false; const alleMatrizen = THREE.Object3D.prototype.updateMatrixWorld;
+function matrizen(force) {
+  if (!spart) return alleMatrizen.call(this, force); if (this.matrixAutoUpdate) this.updateMatrix();
+  if (this.matrixWorldNeedsUpdate || force) { if (this.matrixWorldAutoUpdate) { if (this.parent === null) this.matrixWorld.copy(this.matrix); else this.matrixWorld.multiplyMatrices(this.parent.matrixWorld, this.matrix); } this.matrixWorldNeedsUpdate = false; force = true; }
+  if (!this.visible) { this.nachzuholen = true; return; } if (this.nachzuholen) { this.nachzuholen = false; force = true; } const c = this.children; for (let i = 0, l = c.length; i < l; i++) c[i].updateMatrixWorld(force);
+}
+THREE.Object3D.prototype.updateMatrixWorld = matrizen;
 
 export class Sicht {
   constructor(ctx) {
     this.ctx = ctx; ctx.sicht = S = this; this.an = !ctx.query.has('ohnesicht'); this.offen = false; this.h = Array.from({ length: K }, () => new Float32Array(N).fill(-1e3)); this.e = new THREE.Vector3(1e9, 0, 0); this.q = { x: 1e9, z: 1e9, n: 0 };
-    this.kanten = new Float32Array(4096); this.nK = 0; this.stat = { weg: 0, ms: 0 }; this.bildNr = 0; this.lo = 0; this.hi = N - 1; this.alles = true; this.fx = this.fz = 0; this.E = new Float32Array(24); for (const n of ['tile:buildings', 'player:teleport', 'minigame:start', 'minigame:end']) ctx.bus.on(n, () => { this.q.x = 1e9; });
+    this.kanten = new Float32Array(4096); this.nK = 0; this.stat = { weg: 0, ms: 0 }; this.bildNr = 0; this.lo = 0; this.hi = N - 1; this.alles = true; this.fx = this.fz = 0; this.E = new Float32Array(24); this.wurf = false; this.L = new THREE.Vector3(); this.sparen(ctx); for (const n of ['tile:buildings', 'player:teleport', 'minigame:start', 'minigame:end']) ctx.bus.on(n, () => { this.q.x = 1e9; });
+  }
+  sparen({ scene, renderer }) {
+    scene.updateMatrixWorld = function (force) { spart = true; try { matrizen.call(this, force); } finally { spart = false; } };
+    // Die Liste der Dächer ändert sich selten, three.js schickt sie aber bei jedem Programmwechsel neu. Je Programm merken, welche Fassung es hat
+    const gl = renderer.getContext(), alt = gl.uniform4fv; gl.uniform4fv = function (ort, w, ...m) { if (w === I && ort !== null) { const d = ort.dach ??= [NaN, 0, 0, 0]; if (d[0] === I[0] && d[1] === I[1] && d[2] === I[2] && d[3] === I[3]) return; d[0] = I[0]; d[1] = I[1]; d[2] = I[2]; d[3] = I[3]; } alt.call(gl, ort, w, ...m); };
+  }
+  /** fällt der Schatten dieses Netzes sicher neben das Bild? Kugel um das Netz, entlang des Lichts bis 6 m unter den Boden gezogen */
+  _wurfWeg(o) {
+    if (o.userData.immer === true) return false; const s = o.boundingSphere ?? o.geometry.boundingSphere, w = this.ctx.world, L = this.L; if (!s || !w?.height || !(L.y > .02)) return false; kugel.copy(s).applyMatrix4(o.matrixWorld); const c = kugel.center, r = kugel.radius + .5; if (!(r < 40)) return false;
+    const t = Math.max(0, c.y + r - w.height(c.x, c.z) + 6) / L.y, x = c.x - L.x * t, y = c.y - L.y * t, z = c.z - L.z * t, E = this.E; for (let i = 0; i < 16; i += 4) { const a = E[i], b = E[i + 1], d = E[i + 2], e = E[i + 3], n = -r * Math.sqrt(a * a + b * b + d * d); if (a * c.x + b * c.y + d * c.z + e < n && a * x + b * y + d * z + e < n) { this.stat.wurf = (this.stat.wurf ?? 0) + 1; return true; } }
+    return false;
   }
   /** vor dem Zeichnen: Horizont für den Standort der Kamera */
   bild(c) {
@@ -106,7 +129,8 @@ export class Schattenspeicher {
     const l = this.sky.sun, s = l?.shadow; if (this.aus || !s || !s.needsUpdate || !lichter.includes(l)) return alt.call(m, lichter, szene, kamera); const E = s.camera.layers, G = s.mapSize.x; this.stat.bilder++; if (this.karte && this.karte.width !== G) this.neu();
     if (this.noetig || !this.karte) { const k = s.map, f = this.sky.fern.shadow, fn = f.needsUpdate; f.needsUpdate = false; s.map = this.karte; E.mask = 1 << FEST; E.ohne = undefined; try { alt.call(m, lichter, szene, kamera); } finally { this.karte = s.map; s.map = k; f.needsUpdate = fn; } this.noetig = false; this.stat.fest++; }
     s.needsUpdate = true; E.mask = -1; E.ohne = 1 << FEST; const leeren = R.clear, ich = this; R.clear = function (...a) { if (s.map && R.getRenderTarget() === s.map && ich.karte) ich._kopiere(R, s.map, G); else leeren.apply(R, a); };
-    try { alt.call(m, lichter, szene, kamera); } finally { R.clear = leeren; E.ohne = undefined; E.mask = 1; }
+    if (S && S.an && kamera === this.ctx.camera) { S.L.copy(l.position).sub(l.target.position).normalize(); S.wurf = true; }
+    try { alt.call(m, lichter, szene, kamera); } finally { if (S) S.wurf = false; R.clear = leeren; E.ohne = undefined; E.mask = 1; }
   }
   _kopiere(R, ziel, n) {
     const gl = R.getContext(), a = R.properties.get(this.karte).__webglFramebuffer, b = R.properties.get(ziel).__webglFramebuffer; R.state.buffers.depth.setMask(true);
