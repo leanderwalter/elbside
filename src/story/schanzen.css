@@ -1,0 +1,24 @@
+/* Schanzen: Baufeld, Tafel nach der Landung, App im Handy (story/schanzen*.js) */
+.sz-bau .els-prompts, .sz-bau #elb-touch .et-ruf { visibility: hidden; }
+.sz-feld { position: absolute; left: 50%; bottom: 3.6em; transform: translateX(-50%); min-width: 21em; max-width: 92vw; padding: .6em .95em .65em; text-align: center; border-bottom: .28em solid #d8432f; }
+.sz-feld.gut { border-bottom-color: #4fb863; } .sz-feld[hidden], .sz-tafel[hidden] { display: none; }
+.sz-kopf { display: flex; align-items: center; gap: .7em; } .sz-kopf b { font-size: 1.5em; } .sz-kopf small { margin-left: auto; opacity: .8; font-variant-numeric: tabular-nums; }
+.sz-punkte { display: inline-flex; gap: .3em; } .sz-punkte i { width: .5em; height: .5em; border-radius: 50%; background: currentColor; opacity: .3; } .sz-punkte i.an { opacity: 1; background: var(--messing); }
+.sz-urteil { margin: .25em 0 .1em; text-align: left; } .sz-feld:not(.gut) .sz-urteil { color: #ffb5a6; }
+.sz-tasten { display: flex; justify-content: center; gap: 1em; margin-top: .5em; font-size: .9em; white-space: nowrap; } .sz-tasten span { display: inline-flex; align-items: center; gap: .3em; }
+.sz-tafel { position: absolute; right: 1.6em; top: 32%; width: 15.5em; padding: .8em 1.1em .7em; opacity: 0; transform: translateX(2.5em) rotate(1.4deg); transition: opacity .25s, transform .3s cubic-bezier(.2, .9, .3, 1.15); }
+.sz-tafel.rein { opacity: 1; transform: rotate(-.8deg); } .sz-tafel .kapital { color: var(--siegel); } .sz-weite { font-size: 3.1em; } .sz-weite small { font-size: .5em; }
+.sz-tafel dl { display: grid; grid-template-columns: auto 1fr; gap: .1em .8em; margin: .5em 0 .4em; } .sz-tafel dt { color: var(--tinte-2); } .sz-tafel dd { margin: 0; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sz-tafel.sauber .wie { color: #2c6b3c; } .sz-tafel:is(.kaputt, .nass) .wie { color: var(--siegel); } .sz-tafel p { margin: 0; font: italic 500 .95em/1.3 var(--schrift-buch); } .sz-tafel p b { font-style: normal; white-space: nowrap; }
+.em-finger .sz-feld { bottom: auto; top: .7em; min-width: 17em; padding: .4em .8em; } .em-finger .sz-tafel { top: 4.2em; right: calc(58px * var(--et-z, 1) + 1.2em); font-size: .86em; }
+@media (orientation: portrait) { .em-finger .sz-feld { top: 12em; } .em-finger .sz-tafel { top: 15em; right: 1em; } }
+.sz-app p.klein { margin: .4em 0 .7em; font: italic 500 .96em/1.36 var(--schrift-buch); color: var(--tinte-2); }
+.sz-zeile { display: flex; align-items: center; gap: .5em; padding: .45em .1em; border-bottom: .06em solid rgb(20 17 15 / .22); } .sz-zeile > svg { width: 3.3em; flex: none; } .sz-zeile > span:not(.schalter) { flex: 1; min-width: 0; } .sz-zeile b { font: 800 1.05em/1.1 var(--schrift-plakat); } .sz-zeile small { display: block; font-size: .82em; line-height: 1.25; color: var(--tinte-2); } .sz-zeile .knopf { white-space: nowrap; }
+.sz-app .knopf.breit { width: 100%; }
+/* Pausenmenü quer am Handy: mit dem Punkt „Schanze bauen“ passen neun Zeilen nicht mehr untereinander, dann zweispaltig wie bei „Zusammen spielen“ */
+.em-flach:not(.em-hoch) .em-pause:has(.em-liste li:nth-child(9)) { width: 570px; }
+.em-flach:not(.em-hoch) .em-pause .em-liste:has(li:nth-child(9)) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: start; gap: 0 12px; zoom: 1 !important; }
+.em-flach:not(.em-hoch) .em-pause .em-liste:has(li:nth-child(9)) li:first-child { grid-column: 1 / -1; }
+.em-flach:not(.em-hoch) .em-pause .em-liste:has(li:nth-child(9)) li:not(:first-child) .em-th { height: 42px; padding-top: 12px !important; }
+.em-flach:not(.em-hoch) .em-pause .em-liste:has(li:nth-child(9)) li:not(:first-child) .em-th small { display: none; }
+.em-flach:not(.em-hoch) .em-pause .em-liste:has(li:nth-child(9)) li:not(:first-child) .em-th::before { left: -12px; right: -4px; }

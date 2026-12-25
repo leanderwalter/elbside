@@ -18,7 +18,7 @@ const GOLD = '#d9a441', ERINNERUNG = ['Geh ruhig weiter spazieren. Die Geschicht
 export class Figur {
   constructor(s, id, o) {
     const d = this.def = { ...figur(id), ...o, name: o.name ?? figur(id).name }; this.s = s; this.id = id; this.name = t(d.name); this.heading = 0; this.anim = o.anim ?? 'idle'; this.weg = null; this.folgt = null; this.sitz = null; this.aus = false;
-    this.person = s.ctx.people.make({ seed: d.seed, outfit: d.outfit, color: d.color, height: d.height, hat: d.hat, female: d.female, age: d.age }); this.object3d = this.person.object3d; this.object3d.name = 'figur:' + id; s.wurzel.add(this.object3d); this.krumen = [];
+    this.person = s.ctx.people.make({ seed: d.seed, outfit: d.outfit, color: d.color, height: d.height, hat: d.hat, female: d.female, age: d.age, ...(d.figur || d.fat != null || d.skin || d.hair != null || d.beard != null || d.glasses ? { figur: d.figur, fat: d.fat, skin: d.skin, hair: d.hair, hairColor: d.hairColor, beard: d.beard, glasses: d.glasses, aussehen: d.aussehen, winter: d.winter } : {}) }); this.object3d = this.person.object3d; this.object3d.name = 'figur:' + id; s.wurzel.add(this.object3d); this.krumen = [];
   }
   get pos() { return this.object3d.position; } get x() { return this.pos.x; } get z() { return this.pos.z; } get y() { return this.pos.y; }
   play(a, o) { if (!o?.once) this.anim = a; this.person.play(a, o); return this; }
@@ -59,7 +59,7 @@ export class Figur {
     o.y += (this.s.ctx.world.ground(o.x, o.z, o.y + .2, .7).y - o.y) * Math.min(1, dt * 12); const st = v < .1 ? 0 : v < 3 ? 1.6 : 5; if (st !== this.stufe) { this.stufe = st; this.person.setSpeed?.(st ? v : 0); }
   }
   #sitzen(dt) { const { v, o, soz } = this.sitz, b = this.object3d; if (soz) { if (v.removed || v.sozius !== this.person) { this.#absteigen(); this.sitz = null; this.person.play(this.anim); } return; } if (!v.object3d) return; (this.hv ??= new this.s.T.Vector3()).set(o?.x ?? v.seat?.x ?? 0, o?.y ?? (v.seat?.y ?? .8), o?.z ?? (v.seat?.z ?? 0) + .42); v.object3d.updateMatrixWorld(); b.position.copy(this.hv.applyMatrix4(v.object3d.matrixWorld)); v.object3d.getWorldQuaternion(b.quaternion); b.visible = !this.aus; this.person.update?.(dt); }
-  bild() { return { x: +this.x.toFixed(2), z: +this.z.toFixed(2), y: +this.y.toFixed(2), heading: +this.heading.toFixed(3), anim: this.anim, genau: true, sichtbar: !this.aus, folgt: !!this.folgt, def: { name: this.def.name, outfit: this.def.outfit, seed: this.def.seed, female: this.def.female, color: this.def.color, hat: this.def.hat, age: this.def.age, height: this.def.height, wach: this.def.wach } }; }
+  bild() { return { x: +this.x.toFixed(2), z: +this.z.toFixed(2), y: +this.y.toFixed(2), heading: +this.heading.toFixed(3), anim: this.anim, genau: true, sichtbar: !this.aus, folgt: !!this.folgt, def: { name: this.def.name, outfit: this.def.outfit, seed: this.def.seed, female: this.def.female, color: this.def.color, hat: this.def.hat, age: this.def.age, height: this.def.height, wach: this.def.wach, ...(this.def.figur || this.def.fat != null || this.def.glasses ? { figur: this.def.figur, fat: this.def.fat, skin: this.def.skin, hair: this.def.hair, hairColor: this.def.hairColor, beard: this.def.beard, glasses: this.def.glasses, aussehen: this.def.aussehen, winter: this.def.winter } : {}) } }; }
   dispose() { this.#absteigen(); this.weg = null; if (this.col) this.s.ctx.world.removeCollider(this.col); this.col = null; this.person.dispose?.(); this.object3d.removeFromParent(); }
 }
 
@@ -120,7 +120,7 @@ export class Szene {
         if (e instanceof Stopp && e.art === 'weiter') { this.raeume(marke); break; }
         if (!(e instanceof Stopp)) { console.error(`[story] ${this.kapitel.id}/${id}`, e); if (++kaputt > 1) { this.raeume(marke); ctx.ui.toast('Hier fehlt eine Seite im Buch. Die Geschichte geht auf der nächsten weiter.'); break; } }
         neu++; if (e.text) ctx.ui.banner('Noch mal', t(e.text), { ms: 2600 }); ctx.audio.play('fail', { vol: .6 }); await schlaf(e.text && !this.auto ? 1500 : 100); await this.#blende(true, 350); this.raeume(marke); await this.stelle(bild); await this.#blende(false, 350); if (this.stopp) throw this.stopp;
-        if (neu >= 3 && !this.auto && await this.#frage('Dritter Anlauf. Käthe würde sagen: Dreimal ist Bremer Recht. Überspringen wäre auch erlaubt.', ['Noch einmal', 'Diesen Schritt überspringen'])) break;
+        if (neu >= 3 && !this.auto && await this.#frage(this.kapitel.dritter ?? 'Dritter Anlauf. Käthe würde sagen: Dreimal ist Bremer Recht. Überspringen wäre auch erlaubt.', ['Noch einmal', 'Diesen Schritt überspringen'])) break;
       }
     }
     this.#schrittEnde(); this.lauf.schritte.push(id); this.lauf.zeit = this.zeit; this.lauf.bild = this.bild(); this.sys.speichere(); return hin;
@@ -170,7 +170,7 @@ export class Szene {
     return this.pending((ok) => {
       let zeit = 0; const nr = this.zeilenNr = (this.zeilenNr ?? 0) + 1; this.spricht = (this.spricht ?? 0) + 1; this.satz = { nr, ab: this.zeit, brauch: Math.min(ms, 500 + text.length * 42) / 1000 }; this.karten.zeile(l.wer, def, text, ms, fest); const n = Math.round(text.length / 3.4); if (!this.auto && def.name && !l.stumm) this.ctx.audio.play('blabla', { pos: def.telefon || ich || fern ? undefined : f?.pos, silben: n, ton: def.ton, tempo: def.tempo, seed: def.seed, telefon: def.telefon || fern, frage: text.endsWith('?'), vol: .5 });
       if (l.anim) wer?.play?.(l.anim, { once: l.einmal !== false }); else if (fest && !f?.weg && !f?.sitz) wer?.play?.('talk'); if (l.tun) l.tun(this);
-      const a = this.tick((dt) => { zeit += dt * 1000; const i = this.ctx.input; if (zeit > ms || zeit > 450 && !this.ctx.ui.isOpen?.() && (i.pressed('enter') || i.pressed('fire') || fest && (i.pressed('jump') || i.pressed('talk') || i.pressed('use')))) { i.eat('jump'); i.eat('talk'); i.eat('use'); i.eat('enter'); i.eat('fire'); ok(); } });
+      const a = this.tick((dt) => { zeit += dt * 1000; const i = this.ctx.input; if (zeit > ms || zeit > 450 && !this.ctx.ui.isOpen?.() && (i.pressed('enter') || i.pressed('fire') && !this.ctx.waffe?.an /* wer schießt, blättert nicht */ || fest && (i.pressed('jump') || i.pressed('talk') || i.pressed('use')))) { i.eat('jump'); i.eat('talk'); i.eat('use'); i.eat('enter'); i.eat('fire'); ok(); } });
       return [a, () => { this.spricht--; if (this.satz?.nr === nr) this.satz = null; if (this.zeilenNr === nr) this.karten.leer(); /* eine überholte Zeile nimmt der neuen nicht das Bild weg */ if (fest && !f?.weg && !f?.sitz) wer?.play?.(ich ? 'idle' : alt ?? 'idle'); }];
     });
   }

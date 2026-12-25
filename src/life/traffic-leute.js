@@ -11,7 +11,7 @@ export class Leute {
   gehe(f, ziel, an, v) { f.ziel = ziel; f.an = an; f.warten = 0; if (v) f.v = v; f.t0 = 0; }
   weg(f) { const i = this.l.indexOf(f); if (i >= 0) this.l.splice(i, 1); f.p.object3d.removeFromParent(); try { f.p.dispose?.(); } catch { /* egal */ } f.tot = true; }
   /** Polizisten kann man treffen, alle anderen hier ducken sich nur */
-  treffbar(f) { return f.outfit === 'polizei' && !f.tot && !f.liegt; }
+  treffbar(f) { return f.outfit === 'polizei' && !f.tot && !f.liegt && !this.ctx.peds?.schule?.(f.x, f.z); }
   /** getroffen (Schuss in Richtung fx, fz): kippt nach hinten um und bleibt liegen, bis der Spieler weit weg ist und nicht hinsieht */
   faellt(f, fx, fz) {
     if (!this.treffbar(f)) return false; const n = Math.hypot(fx, fz) || 1; Object.assign(f, { liegt: .001, ziel: null, an: null, fest: false, fx: fx / n * 1.5, fz: fz / n * 1.5, h0: Math.atan2(fx, fz) }); f.p.liegt = true; f.p.say?.(null); f.p.setSpeed?.(0); f.p.play?.('dead', { once: true, speed: 1.15 }); this.ctx.audio?.play?.('peds-uff', { pos: f.pos, vol: .7, rate: .9 }); return true;

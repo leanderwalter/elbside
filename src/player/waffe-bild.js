@@ -1,7 +1,10 @@
-// Die Pistole, wie man sie sieht und hört: Modell mit laufendem Schlitten, Holster an der Hüfte, Haltung, Mündungsfeuer, Leuchtspur, Hülsen, Einschüsse, Fadenkreuz und Magazinanzeige. Wer schießen darf und was getroffen wird, entscheidet waffe.js.
+// Die Waffe, wie man sie sieht und hört (Pistole hier, gekaufte in waffen-modelle.js, Kennwerte in waffen-arten.js): Modell mit laufendem Schlitten, Holster an der Hüfte, Haltung, Mündungsfeuer, Leuchtspur, Hülsen, Einschüsse, Fadenkreuz und Magazinanzeige. Wer schießen darf und was getroffen wird, entscheidet waffe.js.
 //   zeigen(an)                       ziehen oder wegstecken (das Holster bleibt an der Hüfte)
 //   update(dt, { an, zielt, laedt, richtung, fahrt })  jedes Bild, auch weggesteckt; richtung = Welt, normiert; fahrt = eine Hand bleibt am Lenker
 //   schuss(von, nach)                Feuer, Spur, Hülse, Rückstoß, Knall. Beginnt im nächsten Bild an der echten Mündung (die Figur hebt den Arm erst noch)
+//   waehle(art)                      andere Waffe in die Hand (Eintrag aus waffen-arten.js); die Pistole bleibt solange im Holster
+//   spur(nach)                       nur eine Leuchtspur mehr (Schrot)
+//   fernrohr(an)                     Waffe aus dem Bild, solange man durchs Zielfernrohr schaut
 //   muendung(out)                    Mündung in der Welt
 //   einschlag(punkt, normale, stoff, an)  Loch und Splitter; an = Object3D: das Loch fährt mit. stoff 'stoff' (Kleidung): nur Fussel, kein Loch
 //   fadenkreuz({ sichtbar, zielt, streuung (Radiant, halber Kegel), treffer })
@@ -11,23 +14,25 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pistole, HOLSTER } from '../life/people-anim.js';
 import { geometry as autoform } from '../vehicles/car-models.js';
+import { ARTEN } from './waffen-arten.js';
+import { baue } from './waffen-modelle.js';
 import './waffe.css';
 
 const { PI, sin, cos, min, max, abs, hypot, random } = Math, TAU = PI * 2, V = THREE.Vector3, rr = (a, b) => a + random() * (b - a), clamp = (v, a, b) => v < a ? a : v > b ? b : v, ss = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
-const GROSS = 1.14, LAUF = [0, .0565, -.187], AUSWURF = [.015, .066, -.075], NT = 260, NL = 120, NH = 24, BLEIBT = 60, LADEN = 1.2;
+const GROSS = 1.14, LAUF = [0, .0565, -.187], AUSWURF = [.015, .066, -.075], NT = 260, NL = 120, NH = 24, BLEIBT = 60;
 const _a = new V(), _b = new V(), _c = new V(), _d = new V(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _n = new THREE.Matrix4(), _e = new THREE.Euler(), _f = new THREE.Color(), VORN = new V(0, 0, 1), EINS = new V(1, 1, 1);
 
 // ---------- Modell ----------
 // Maße in mm: v nach vorn (zur Mündung), h nach oben, b Breite. Ursprung = Mitte der Griffschalen, wo die Faust sitzt.
-const FARBE = { stahl: ['#343538', .29], kante: ['#66645f', .27], rahmen: ['#3b3a37', .52], dunkel: ['#0b0c0e', .8], blank: ['#aab2ba', .2], nuss: ['#6b3a1c', .58], nussHell: ['#87502a', .5], messing: ['#d9a441', .22], tinte: ['#221a12', .6], punkt: ['#f4efe0', .5], rot: ['#d8442e', .45], leder: ['#54331d', .62], lederHell: ['#7a4e2c', .55], naht: ['#d8bd8a', .8] };
+export const FARBE = { stahl: ['#343538', .29], kante: ['#66645f', .27], rahmen: ['#3b3a37', .52], dunkel: ['#0b0c0e', .8], blank: ['#aab2ba', .2], nuss: ['#6b3a1c', .58], nussHell: ['#87502a', .5], messing: ['#d9a441', .22], tinte: ['#221a12', .6], punkt: ['#f4efe0', .5], rot: ['#d8442e', .45], leder: ['#54331d', .62], lederHell: ['#7a4e2c', .55], naht: ['#d8bd8a', .8] };
 const KIPP = new THREE.Matrix4().makeBasis(new V(0, 0, -1), new V(0, 1, 0), new V(1, 0, 0)); // Profil (v, h) steht hochkant in Laufrichtung
 /** Eckpunktfarbe, Alpha = Rauheit */
 const faerbe = (g, [f, r]) => { if (g.index) g = g.toNonIndexed(); g.deleteAttribute('uv'); const n = g.attributes.position.count, c = new Float32Array(n * 4); _f.set(f); for (let i = 0; i < n; i++) c.set([_f.r, _f.g, _f.b, r], i * 4); g.setAttribute('color', new THREE.BufferAttribute(c, 4)); return g; };
 const form = (p) => new THREE.Shape(p.map(([v, h]) => new THREE.Vector2(v, h)));
-const profil = (p, b, f, { fase = 1.2, loch, x = 0 } = {}) => { const s = form(p); if (loch) s.holes.push(form(loch)); return faerbe(new THREE.ExtrudeGeometry(s, { depth: b - 2 * fase, bevelThickness: fase, bevelSize: fase, bevelOffset: -fase, bevelSegments: 1, curveSegments: 4 }).translate(0, 0, fase - b / 2).applyMatrix4(KIPP).translate(x, 0, 0), f); };
-const klotz = (v, h, x, lv, lh, lx, f, kipp = 0) => faerbe(new THREE.BoxGeometry(lx, lh, lv).rotateX(kipp).translate(x, h, -v), f);
-const rolle = (v, h, x, r, l, f, n = 14, achse = 'v') => { const g = new THREE.CylinderGeometry(r, r, l, n); if (achse === 'v') g.rotateX(PI / 2); else if (achse === 'x') g.rotateZ(PI / 2); return faerbe(g.translate(x, h, -v), f); };
-const fertig = (l) => { const g = mergeGeometries(l); g.scale(.001, .001, .001); g.computeBoundingSphere(); return g; };
+export const profil = (p, b, f, { fase = 1.2, loch, x = 0 } = {}) => { const s = form(p); if (loch) s.holes.push(form(loch)); return faerbe(new THREE.ExtrudeGeometry(s, { depth: b - 2 * fase, bevelThickness: fase, bevelSize: fase, bevelOffset: -fase, bevelSegments: 1, curveSegments: 4 }).translate(0, 0, fase - b / 2).applyMatrix4(KIPP).translate(x, 0, 0), f); };
+export const klotz = (v, h, x, lv, lh, lx, f, kipp = 0) => faerbe(new THREE.BoxGeometry(lx, lh, lv).rotateX(kipp).translate(x, h, -v), f);
+export const rolle = (v, h, x, r, l, f, n = 14, achse = 'v') => { const g = new THREE.CylinderGeometry(r, r, l, n); if (achse === 'v') g.rotateX(PI / 2); else if (achse === 'x') g.rotateZ(PI / 2); return faerbe(g.translate(x, h, -v), f); };
+export const fertig = (l) => { const g = mergeGeometries(l); g.scale(.001, .001, .001); g.computeBoundingSphere(); return g; };
 
 function rahmen() {
   const F = FARBE, l = [
@@ -132,7 +137,7 @@ export class WaffenBild {
     this.ctx = ctx; this.an = false; this.s = { z: 0, hoch: 0, yaw: 0, pitch: 0, steh: 1, rueck: 0, laden: null, fahrt: false, ph: 0, lauf: 0 }; this.seit = 9; this.laedt = false; this.offen = []; this.streu = 0; this.zeichen = 0;
     const w = this.wurzel = new THREE.Group(); w.name = 'pistole:effekte'; ctx.scene.add(w); this.teile = new Teilchen(); w.add(this.teile.netz);
     // Pistole und Holster
-    const m = this.mat = stahl(), netz = (g, n) => { const o = new THREE.Mesh(g, m); o.name = 'pistole:' + n; o.castShadow = o.receiveShadow = true; o.raycast = () => {}; return o; }; this.gun = new THREE.Group(); this.gun.name = 'pistole'; this.gun.scale.setScalar(GROSS); this.schlitten = netz(schlitten(), 'schlitten'); this.magazin = netz(magazin(), 'magazin'); this.gun.add(netz(rahmen(), 'rahmen'), this.schlitten, this.magazin);
+    const m = this.mat = stahl(), netz = (g, n) => { const o = new THREE.Mesh(g, m); o.name = 'pistole:' + n; o.castShadow = o.receiveShadow = true; o.raycast = () => {}; return o; }; this.gun = new THREE.Group(); this.gun.name = 'pistole'; this.gun.scale.setScalar(GROSS); this.schlitten = netz(schlitten(), 'schlitten'); this.magazin = netz(magazin(), 'magazin'); this.gun.add(netz(rahmen(), 'rahmen'), this.schlitten, this.magazin); this.netz = netz; this.A = ARTEN.pistole; this.modelle = { pistole: this.M = { gun: this.gun, schlitten: this.schlitten, magazin: this.magazin, lauf: LAUF, auswurf: AUSWURF, hub: .036 } };
     this.holster = new THREE.Group(); this.holster.name = 'pistole:holster'; this.holster.matrixAutoUpdate = false; const h = netz(holster(), 'leder'); h.scale.setScalar(GROSS); this.holster.add(h, this.gun);
     // Einschusslöcher
     const e = new THREE.PlaneGeometry(1, 1), lo = this.loecher = new THREE.InstancedMesh(e, this._lochStoff(), NL); lo.name = 'pistole:loecher'; lo.frustumCulled = false; lo.castShadow = false; lo.receiveShadow = true; lo.renderOrder = 2; lo.raycast = () => {}; lo.count = 0; lo.visible = false; this.iD = new THREE.InstancedBufferAttribute(new Float32Array(NL * 3), 3); this.iD.setUsage(THREE.DynamicDrawUsage); e.setAttribute('iD', this.iD); lo.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.L = Array.from({ length: NL }, () => ({ t: -1, m: new THREE.Matrix4(), an: null })); this.li = 0; w.add(lo);
@@ -157,45 +162,53 @@ export class WaffenBild {
     this._wohin(true);
   }
   /** Pistole in die Hand, ins Holster oder (Ich-Ansicht) vor die Kamera */
-  _wohin(neu) { const c = this.ctx, ich = this.an && this.s.z > .42 && !!c.player?.camHidden && c.player.visible, wo = ich ? c.camera : this.s.z > .42 ? this.person.hand('right') : this.holster; if (this.gun.parent === wo && !neu) return; wo.add(this.gun); this.ich = ich; this.gun.rotation.set(0, 0, 0); this.gun.position.set(0, 0, 0); }
+  _wohin(neu) { const c = this.ctx, ich = this.an && this.s.z > .42 && !!c.player?.camHidden && c.player.visible, wo = ich ? c.camera : this.s.z > .42 ? this.person.hand('right') : this.A.id === 'pistole' ? this.holster : null /* wo die lange Flinte steckt? Frag nicht */; this.gun.visible = !(ich && this.rohr); if (this.gun.parent === wo && !neu) return; if (wo) wo.add(this.gun); else this.gun.removeFromParent(); this.ich = ich; this.gun.rotation.set(0, 0, 0); this.gun.position.set(0, 0, 0); }
+
+  waehle(art) {
+    if (art.id === this.A.id) return; const M = this.modelle[art.id] ??= this._modell(art.id); if (!M) return; const alt = this.gun; if (this.A.id === 'pistole') { this.holster.add(alt); alt.position.set(0, 0, 0); alt.rotation.set(0, 0, 0); alt.visible = true; this.schlitten.position.z = 0; this.magazin.visible = true; this.magazin.position.set(0, 0, 0); } else alt.removeFromParent();
+    this.A = art; this.M = M; this.gun = M.gun; this.schlitten = M.schlitten; this.magazin = M.magazin; const s = this.s; s.vor = art.stuetz[0]; s.nah = art.stuetz[1]; s.laden = null; this.laedt = this.leer = this.rohr = false; if (this.an) { s.z = min(s.z, .5); s.hoch *= .3; } this.seit = 9; this._wohin(true); this._magBau(art);
+  }
+  _modell(id) { const b = baue(id); if (!b) return null; const g = new THREE.Group(), leer = () => new THREE.Object3D(); g.name = 'waffe:' + id; g.scale.setScalar(GROSS); const schlitten = b.zug ? this.netz(b.zug, 'zug') : leer(), magazin = b.mag ? this.netz(b.mag, 'mag') : leer(); g.add(this.netz(b.fest, id), schlitten, magazin); return { gun: g, schlitten, magazin, lauf: b.lauf, auswurf: b.auswurf, hub: b.hub }; }
+  fernrohr(an) { this.rohr = !!an; }
 
   zeigen(an) { an = !!an; if (an === this.an) return; this.an = an; const p = this.ctx.player; this.ctx.audio?.play?.(an ? 'pistole_raus' : 'pistole_weg', { vol: .8, pos: p?.pos }); if (!an) { this.laedt = false; this.s.laden = null; } }
   update(dt, { an = false, zielt = false, laedt = false, richtung = null, fahrt = false } = {}) {
     const { ctx, s } = this, p = ctx.player, P = p?.person; if (!P) return; if (P !== this.person) this._anziehen(P); if (an !== this.an) this.zeigen(an); if (!(dt > 0)) return; this.seit += dt;
     if (an || s.z > 0) {
       const k = (r) => 1 - Math.exp(-dt * r); s.z = clamp(s.z + dt * (an ? 1 / .36 : -1 / .42), 0, 1); if (!an && (p.climb || p.tumble || p.mode !== 'foot' && !p.vehicle)) s.z = 0; // fällt, klettert, schwimmt: sofort weg
-      if (laedt && !this.laedt) { s.laden = 0; ctx.audio?.play?.('pistole_laden', { vol: .9, pos: p.pos }); } this.laedt = !!laedt; if (s.laden != null) { s.laden += dt / LADEN; if (s.laden >= 1 || !laedt && s.laden > .9) s.laden = null; }
+      if (laedt && !this.laedt) { s.laden = 0; ctx.audio?.play?.(this.A.ladeklang, { vol: .9, pos: p.pos }); } this.laedt = !!laedt; if (s.laden != null) { s.laden += dt / this.A.laden; if (s.laden >= 1 || !laedt && s.laden > .9) s.laden = null; }
       const hoch = an && s.laden == null && (zielt || this.seit < (fahrt ? 1.7 : 1.1)) ? 1 : 0; s.hoch += (hoch - s.hoch) * k(hoch ? 17 : 8); s.rueck *= Math.exp(-dt * 13); s.fahrt = !!fahrt;
       if (richtung) { _a.copy(richtung).applyQuaternion(_q.copy(P.object3d.quaternion).invert()); const y = Math.atan2(-_a.x, -_a.z), d = y - s.yaw; s.yaw += (d - TAU * Math.round(d / TAU)) * k(26); s.yaw -= TAU * Math.round(s.yaw / TAU); s.pitch += (Math.asin(clamp(_a.y, -1, 1)) - s.pitch) * k(26); }
       const v = abs(P.auto ?? P.v); s.steh = 1 - ss(.1, .7, v); s.lauf = ss(.6, 3.6, v); s.ph = P.ph; this._wohin();
       if (this.ich) { const g = this.gun, z = this.zoom = (this.zoom ?? 0) + ((zielt ? 1 : 0) - (this.zoom ?? 0)) * k(14), t = s.laden == null ? 0 : ss(0, .14, s.laden) * (1 - ss(.86, 1, s.laden)); g.position.set(.12 - .105 * z, -.155 + z * .035 - (1 - s.z) * .3 - t * .05, -.37 + z * .05 + s.rueck * .03); g.rotation.set(s.rueck * .16 + t * .5, t * .3, -t * .35); }
       // Schlitten: läuft beim Schuss zurück und wieder vor, bleibt nach dem letzten Schuss offen
-      const u = this.seit, L = s.laden; this.schlitten.position.z = .036 * (L != null && this.leer ? 1 - ss(.8, .84, L) : L != null ? ss(.74, .8, L) * (1 - ss(.82, .86, L)) : u < .022 ? 1 : 1 - ss(.022, .085, u)); if (L == null) this.leer = false;
+      const u = this.seit, L = s.laden; const langsam = this.A.nachklang ? this.A.nachklang[1] : 0, hu = u - langsam; this.schlitten.position.z = this.M.hub * (langsam && L == null ? ss(0, .12, hu) * (1 - ss(.2, .34, hu)) /* Vorderschaft, Riegel: von Hand, nach dem Schuss */ : L != null && this.leer ? 1 - ss(.8, .84, L) : L != null ? ss(.74, .8, L) * (1 - ss(.82, .86, L)) : u < .022 ? 1 : 1 - ss(.022, .085, u)); if (L == null) this.leer = false;
       const M = this.magazin, f = L == null ? 0 : L < .3 ? ((max(.09, L) - .09) / .14) ** 2 * .2 : L < .5 ? 9 : .12 * (1 - ss(.5, .61, L)); M.visible = f < .3; M.position.set(0, f > .3 ? 0 : -f * .966, f > .3 ? 0 : f * .26);
     }
     this.teile.schritt(dt); if (this.hLebt) this._huelsen(dt); if (this.lLebt) this._altern(dt); this._anzeigeBild(dt);
   }
 
-  muendung(out = new V()) { const g = this.gun; g.updateWorldMatrix(true, false); return out.set(...LAUF).applyMatrix4(g.matrixWorld); }
+  muendung(out = new V()) { const g = this.gun; g.updateWorldMatrix(true, false); return out.set(...this.M.lauf).applyMatrix4(g.matrixWorld); }
   schuss(von, nach) {
-    const s = this.s; if (s.z < 1) { s.z = 1; this._wohin(); } s.hoch = 1; s.rueck = min(1.25, s.rueck + 1); this.seit = 0; if (!s.laden) this.leer = (this.ctx.waffe?.magazin ?? 9) <= 0; this.offen.push(nach ? nach.clone() : null);
-    this.ctx.audio?.play?.('pistole', { pos: this.ctx.player.pos, vol: 1 });
+    const s = this.s; if (s.z < 1) { s.z = 1; this._wohin(); } s.hoch = 1; s.rueck = min(1.25, s.rueck + 1); this.seit = 0; if (!s.laden) this.leer = (this.ctx.waffe?.magazin ?? 9) <= 0; this.offen.push({ nach: nach ? nach.clone() : null });
+    this.ctx.audio?.play?.(this.A.klang, { pos: this.ctx.player.pos, vol: 1 });
   }
+  spur(nach) { this.offen.push({ nach: nach.clone(), nur: true }); }
   /** letzte Handgriffe vor dem Zeichnen, die Haltung dieses Bildes steht */
   _letzte() {
-    if (this.offen.length) { const g = this.gun; g.updateWorldMatrix(true, false); for (const nach of this.offen.splice(0)) this._feuer(nach); this.teile.neuMalen = true; /* das Feuer steht im selben Bild wie der Rückstoß */ }
+    if (this.offen.length) { const g = this.gun; g.updateWorldMatrix(true, false); for (const o of this.offen.splice(0)) this._feuer(o.nach, o.nur); this.teile.neuMalen = true; /* das Feuer steht im selben Bild wie der Rückstoß */ }
     if (this.lLebt) this._mitfahren(); this.teile.malen();
   }
-  _feuer(nach) {
-    const T = this.teile, M = this.gun.matrixWorld, a = _a.set(...LAUF).applyMatrix4(M), d = _b.set(0, 0, -1).transformDirection(M), v = this.ctx.player.vehicle?.velocity ?? this.ctx.player.vel, mx = v?.x ?? 0, mz = v?.z ?? 0, ich = this.ich ? .55 : 1; T.netz.visible = true;
-    T.neu({ x: a.x + d.x * .05, y: a.y + d.y * .05, z: a.z + d.z * .05, t: .042, gr: rr(.25, .34) * ich, bild: STERN, glut: 1, f: FEUER, a: .95 }); const l = rr(.3, .42) * ich;
-    T.neu({ x: a.x + d.x * l * .46, y: a.y + d.y * l * .46, z: a.z + d.z * l * .46, t: .036, gr: rr(.13, .17) * ich, ax: d.x * l, ay: d.y * l, az: d.z * l, bild: ZUNGE, glut: 1, f: FEUER, a: 1 });
-    for (let i = 0; i < 4; i++) T.neu({ x: a.x, y: a.y, z: a.z, vx: d.x * rr(5, 10) + rr(-1.4, 1.4), vy: d.y * 7 + rr(-.8, 1.6), vz: d.z * rr(5, 10) + rr(-1.4, 1.4), t: rr(.05, .11), gr: .006, zieh: .02, g: 6, bild: STRICH, glut: 1, f: GLUT });
-    for (let i = 0; i < 3; i++) T.neu({ x: a.x + d.x * .06 * i, y: a.y + d.y * .06 * i, z: a.z + d.z * .06 * i, vx: mx + d.x * rr(.6, 1.5) + rr(-.15, .15), vy: rr(.15, .5), vz: mz + d.z * rr(.6, 1.5) + rr(-.15, .15), zug: 3, t: rr(.35, .75), gr: .05 * ich, w: .3, a: .2, f: STAUB.rauch, vd: rr(-1, 1) });
+  _feuer(nach, nur) {
+    const T = this.teile, M = this.gun.matrixWorld, F = this.A.feuer, wucht = F.gr, a = _a.set(...this.M.lauf).applyMatrix4(M), d = _b.set(0, 0, -1).transformDirection(M), v = this.ctx.player.vehicle?.velocity ?? this.ctx.player.vel, mx = v?.x ?? 0, mz = v?.z ?? 0, ich = (this.ich ? .55 : 1) * (wucht || 1); T.netz.visible = true;
+    if (wucht && !nur) { T.neu({ x: a.x + d.x * .05, y: a.y + d.y * .05, z: a.z + d.z * .05, t: .042, gr: rr(.25, .34) * ich, bild: STERN, glut: 1, f: FEUER, a: .95 }); const l = rr(.3, .42) * ich;
+      T.neu({ x: a.x + d.x * l * .46, y: a.y + d.y * l * .46, z: a.z + d.z * l * .46, t: .036, gr: rr(.13, .17) * ich, ax: d.x * l, ay: d.y * l, az: d.z * l, bild: ZUNGE, glut: 1, f: FEUER, a: 1 });
+      for (let i = 0; i < 4 * wucht; i++) T.neu({ x: a.x, y: a.y, z: a.z, vx: d.x * rr(5, 10) + rr(-1.4, 1.4), vy: d.y * 7 + rr(-.8, 1.6), vz: d.z * rr(5, 10) + rr(-1.4, 1.4), t: rr(.05, .11), gr: .006, zieh: .02, g: 6, bild: STRICH, glut: 1, f: GLUT }); }
+    if (this.A.art !== 'senf' && !nur) for (let i = 0; i < (wucht > 1 || !wucht ? 5 : 3); i++) T.neu({ x: a.x + d.x * .06 * i, y: a.y + d.y * .06 * i, z: a.z + d.z * .06 * i, vx: mx + d.x * rr(.6, 1.5) + rr(-.15, .15), vy: rr(.15, .5), vz: mz + d.z * rr(.6, 1.5) + rr(-.15, .15), zug: 3, t: rr(.35, .75), gr: .05 * ich, w: .3, a: .2, f: STAUB.rauch, vd: rr(-1, 1) });
     // Leuchtspur: ein Strich, der hinausfliegt
-    if (nach) { const r = _c.copy(nach).sub(a), w = r.length(); if (w > 2.5) { r.divideScalar(w); const l = min(9, w * .45), sp = 300, x0 = .4 + l / 2; T.neu({ x: a.x + r.x * x0, y: a.y + r.y * x0, z: a.z + r.z * x0, vx: r.x * sp, vy: r.y * sp, vz: r.z * sp, t: max(.012, (w - l) / sp), gr: .013, ax: r.x * l, ay: r.y * l, az: r.z * l, bild: STRICH, glut: 1, f: [6, 4.2, 1.9], a: .75 }); } }
-    // Hülse nach rechts oben
-    const h = this.H[this.hi]; this.hi = (this.hi + 1) % NH; const re = _c.set(1, 0, 0).transformDirection(M), o = _d.set(0, 1, 0).transformDirection(M); h.p.set(...AUSWURF).applyMatrix4(M); h.v.set(mx, 0, mz).addScaledVector(re, rr(1.5, 2.3)).addScaledVector(o, rr(1.5, 2.2)).addScaledVector(d, -rr(.2, .7)); h.q.setFromRotationMatrix(M); h.w.set(rr(-26, 26), rr(-18, 18), rr(-26, 26)); h.t = 18; h.klang = h.liegt = false; const W = this.ctx.world, gr = this.ctx.player.vehicle ? W.ground(h.p.x, h.p.z, h.p.y, .3) : this.ctx.player.ground(h.p.x + re.x * .7, h.p.z + re.z * .7, h.p.y - .4); h.b = gr.y + .007; this.hLebt = true;
+    if (nach && F.spur) { const r = _c.copy(nach).sub(a), w = r.length(); if (w > 2.5) { r.divideScalar(w); const l = min(9, w * .45), sp = 300, x0 = .4 + l / 2; T.neu({ x: a.x + r.x * x0, y: a.y + r.y * x0, z: a.z + r.z * x0, vx: r.x * sp, vy: r.y * sp, vz: r.z * sp, t: max(.012, (w - l) / sp), gr: .013, ax: r.x * l, ay: r.y * l, az: r.z * l, bild: STRICH, glut: 1, f: [6, 4.2, 1.9], a: .75 }); } }
+    if (nur || !F.huelse) return; // Hülse nach rechts oben
+    const h = this.H[this.hi]; this.hi = (this.hi + 1) % NH; const re = _c.set(1, 0, 0).transformDirection(M), o = _d.set(0, 1, 0).transformDirection(M); h.p.set(...this.M.auswurf).applyMatrix4(M); h.v.set(mx, 0, mz).addScaledVector(re, rr(1.5, 2.3)).addScaledVector(o, rr(1.5, 2.2)).addScaledVector(d, -rr(.2, .7)); h.q.setFromRotationMatrix(M); h.w.set(rr(-26, 26), rr(-18, 18), rr(-26, 26)); h.t = 18; h.klang = h.liegt = false; const W = this.ctx.world, gr = this.ctx.player.vehicle ? W.ground(h.p.x, h.p.z, h.p.y, .3) : this.ctx.player.ground(h.p.x + re.x * .7, h.p.z + re.z * .7, h.p.y - .4); h.b = gr.y + .007; this.hLebt = true;
   }
   _huelsen(dt) {
     let n = 0; const N = this.huelsen; for (let i = 0; i < NH; i++) { const h = this.H[i]; if (h.t <= 0) continue; h.t -= dt; n++; const k = h.t > 0 ? min(1, h.t) * 1.35 : 0; if (h.liegt && k >= 1.35) continue;
@@ -229,14 +242,16 @@ export class WaffenBild {
   // --- Anzeige ---
   _anzeige() {
     const neu = (h) => { const d = document.createElement('div'); d.className = 'wf'; d.hidden = true; d.setAttribute('aria-hidden', 'true'); d.innerHTML = h; return d; }, d = this.dom = neu('<div class="wf-kreuz"><i></i><i></i><i></i><i></i><b></b><u></u></div>'), m = this.magDom = neu(`<div class="wf-magazin"><em>${this.ctx.t({ de: 'lädt nach' })}</em><span>${'<i></i>'.repeat(12)}</span></div>`); this.ctx.uiRoot.append(d); this.ctx.uiRoot.prepend(m); // das Magazin liegt unter allem anderen, die Sprechzeile geht vor
-    this.kreuz = d.firstChild; this.mag = m.firstChild; this.kugeln = [...this.mag.querySelectorAll('i')]; this.kz = {};
+    this.kreuz = d.firstChild; this.mag = m.firstChild; this.kugeln = [...this.mag.querySelectorAll('i')]; this.kz = {}; this.je = 1; this.rest = document.createElement('small'); this.rest.hidden = true; this.mag.append(this.rest);
   }
+  /** Magazin der gewählten Waffe: bis 32 Schuss einzeln, darüber in Zwölfteln */
+  _magBau(A) { const n = A.magazin, k = this.je = n > 32 ? Math.ceil(n / 12) : 1, z = Math.ceil(n / k), s = this.mag.querySelector('span'); s.innerHTML = '<i></i>'.repeat(z); this.kugeln = [...s.children]; this.mag.classList.toggle('viel', z > 12); this.mag.dataset.art = A.id; this.alt = {}; }
   fadenkreuz({ sichtbar = false, zielt = false, streuung = 0, treffer = false } = {}) { const z = this.kz; z.sichtbar = sichtbar; z.zielt = zielt; z.streuung = streuung; if (treffer && (typeof treffer !== 'number' || treffer > (z.treffer || 0)) && !(z.treffer === true)) this.zeichen = 1; z.treffer = treffer; if (this.dom.hidden !== !sichtbar) this.dom.hidden = this.magDom.hidden = !sichtbar; }
   _anzeigeBild(dt) {
     const z = this.kz, a = this.alt ??= {}, st = (k, v, f) => { if (a[k] !== v) { a[k] = v; f(v); } }; if (!z.sichtbar) return; const c = this.ctx.camera, h = innerHeight;
     const weit = clamp(Math.tan(z.streuung || 0) / Math.tan(c.fov * PI / 360) * h / 2, 0, h * .14) + this.s.rueck * h * .012; this.streu += (weit - this.streu) * (1 - Math.exp(-dt * 24)); st('weit', Math.round(this.streu * 2) / 2, (v) => this.kreuz.style.setProperty('--weit', v + 'px')); st('zielt', !!z.zielt, (v) => this.kreuz.classList.toggle('zielt', v));
-    if (this.zeichen > 0) this.zeichen = max(0, this.zeichen - dt / .22); st('treffer', this.zeichen > 0, (v) => this.kreuz.classList.toggle('treffer', v)); const W = this.ctx.waffe, n = W?.magazin ?? 12, L = this.s.laden; st('laedt', L != null, (v) => this.mag.classList.toggle('laedt', v)); st('voll', L != null ? Math.floor(ss(.5, .95, L) * 12) : n, (v) => this.kugeln.forEach((e, i) => e.classList.toggle('weg', i >= v))); st('knapp', L == null && n <= 3, (v) => this.mag.classList.toggle('knapp', v)); st('fahrt', !!this.ctx.player.vehicle, (v) => this.magDom.classList.toggle('fahrt', v));
+    if (this.zeichen > 0) this.zeichen = max(0, this.zeichen - dt / .22); st('treffer', this.zeichen > 0, (v) => this.kreuz.classList.toggle('treffer', v)); const W = this.ctx.waffe, A = this.A, S = W?.arsenal, voll = A.magazin, n = W?.magazin ?? 12, L = this.s.laden, kommt = A.ohneEnde ? voll : min(voll, n + (S?.vorrat(A.id) ?? 0)); st('laedt', L != null, (v) => this.mag.classList.toggle('laedt', v)); st('voll', L != null && !A.einzel ? max(A.ohneEnde ? 0 : n, Math.floor(ss(.5, .95, L) * kommt)) : n, (v) => this.kugeln.forEach((e, i) => e.classList.toggle('weg', i * this.je >= v))); st('rest', S?.mehrere ? A.name + (A.ohneEnde ? '' : ` · ${S.vorrat(A.id)}`) : '', (v) => { this.rest.hidden = !v; this.rest.textContent = v; }); st('knapp', L == null && n <= min(3, voll >> 2), (v) => this.mag.classList.toggle('knapp', v)); st('fahrt', !!this.ctx.player.vehicle, (v) => this.magDom.classList.toggle('fahrt', v));
   }
-  dispose() { if (this.person?.body) this.person.body.zusatz = null; this.wurzel.removeFromParent(); this.holster.removeFromParent(); this.gun.removeFromParent(); this.dom.remove(); this.magDom.remove(); for (const r of [this.wurzel, this.holster, this.gun]) r.traverse((o) => { o.geometry?.dispose(); o.isInstancedMesh && o.dispose(); }); for (const q of [this.mat, this.teile.m, this.teile.bild, this.lochMat, this.lochTex]) q.dispose(); this.probe?.material.dispose(); }
+  dispose() { if (this.person?.body) this.person.body.zusatz = null; this.wurzel.removeFromParent(); this.holster.removeFromParent(); this.gun.removeFromParent(); this.dom.remove(); this.magDom.remove(); for (const r of [this.wurzel, this.holster, ...Object.values(this.modelle).map((m) => m.gun)]) r.traverse((o) => { o.geometry?.dispose(); o.isInstancedMesh && o.dispose(); }); for (const q of [this.mat, this.teile.m, this.teile.bild, this.lochMat, this.lochTex]) q.dispose(); this.probe?.material.dispose(); }
 }
 const _p = new V(), _e2 = new V(), STRAHL = new THREE.Raycaster(), _qH = new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.5, 0, 0)), _qR = new THREE.Quaternion();

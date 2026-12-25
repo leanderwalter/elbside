@@ -114,6 +114,25 @@ Ereignisse: `weihnachtsmarkt:auf, :zu, :punsch {n}, :essen {was}, :geschenk {fue
 ### weihnachten (`src/story/weihnachten*.js`, nur im Winter): Dinge zu tun in der freien Stadt
 `ctx.weihnachten`: `an`, `stern` (Suche nach dem Baumstern: `stufe` 0..5, `neu()` von vorn), `tuerchen` (24 Türchen an Hauswänden, `zahl`, Telefon-App „Advent“), `schnee` (Schneebälle mit `fire`, Schlacht an der Stadtkirche: `start()`, `stand`), `schlitten` (Käthes Schlitten am Start der Wichteltour). Bei Kapitel, Mission, Job oder Minispiel ruht alles von selbst. Spielstand: `weihnacht.stern`, `weihnacht.tuerchen`, `weihnacht.schnee`.
 Ereignisse: `weihnacht:stern {was: 'weg'|'spur'|'da'|'fertig', n}`, `weihnacht:tuerchen {n, zahl}`, `weihnacht:alle24`, `weihnacht:schneeball {wen}`, `weihnacht:schlacht {du, sie}`. Minispiel dazu: `wichteltour` (nur im Winter sichtbar; Regeln ohne Grafik in `lib/wichteltour-regeln.js`, Probefahrer mit `?wichtel=neu|mittel|gut`).
+### blut (`src/life/blut.js`, `blut-bild.js`): Treffer im Comicstil
+- `ctx.blut.spritz(x, y, z, dx, dy, dz, stärke = 1)` für jeden, der Spritzer braucht (1 Schuss, 2 Aufprall). Dazu `fleck({…})`, `lache(wo, lebt)`, `ab(figur, 'kopf'|'armR'|'armL'|'beinR'|'beinL', vel, lebt)`, `haube(v, seite)`, `reifen(v)`, `leeren()`, `an`. Auf `waffe:treffer` hört es selbst, auch bei Gegnern mit Figur aus `waffe.gaeste`.
+- Fest begrenzt: 260 Flecken, 190 Tropfen (je ein Aufruf), 8 Körperteile. Ein Körperteil ist die Figur selbst noch einmal, alles andere auf das Gelenk zusammengezogen: Stoff und Farbe stimmen von allein. Weggeräumte Figuren sind danach wieder heil.
+- `settings.blut === false` (Einstellungen, Bild): Alle Aufrufe tun nichts, die Leute fallen nur um.
+- Umfahren (`peds-umfahren.js`, `ctx.peds.umfahren`): ab 25 km/h, nur der Spieler, nur im freien Spiel (`frei()`). `peds.faellt(p, fx, fz, stoss)` mit `stoss` = Flug, Rutschen, Liegen; danach wie nach einem Schuss (`peds.tote`). Ob einer rechtzeitig springt, wird je Anfahrt einmal gewürfelt. Körperteile ab 60 km/h. Ereignis `ped:hit {…, tot: true}`, Bolle kommt mit dem Grund `fussgaenger`.
+- **Nie zu treffen**: wer nicht durch `peds.treffbar` kommt (Kinder, Eltern mit Kind, Rollen, Schulgelände). Die springen bei jedem Tempo weg, ebenso alle auf dem Weihnachtsmarkt.
+- Marktgäste (`world/weihnachtsmarkt-panik.js`): Solange die Waffe gezogen ist, stehen erwachsene Gäste in `waffe.gaeste`. Getroffene kippen als Instanz um (Haltungen `kipp`, `tot`, `duck` in `people-crowd.js`), andere rennen oder ducken sich, außer Sicht füllt sich der Markt wieder.
+
+### waffe (`src/player/waffe.js`) und Waffenhandel (`src/story/waffenhandel.js`)
+- Kennwerte je Art in `player/waffen-arten.js` (`ARTEN`, `FOLGE`): neue Waffe = Eintrag dort, Modell in `waffen-modelle.js`, Umriss in `waffen-anzeige.js`, Klang in `audio/waffen-klang.js`. Besitz, Vorrat, Magazin: `ctx.waffe.arsenal` (`waffen-arsenal.js`, Spielstand `waffen`, fehlt er, gibt es nur die Pistole). Wurf, Knall, Senf: `waffen-knall.js`.
+- `ctx.waffe`: `an, zielt, magazin, laedt, darf(), zieh(id?), weg(), wechsle(id), art, visier` (Ped in der Bildmitte). In Geschichte, Missionen, Coups und Minispielen gibt es nur die Pistole, unverändert (`_nurPistole()`); `gaeste` und `ctx.coup.waffe` wie bisher.
+- Ereignisse dazu: `waffe:knall {x, y, z, r}`, `waffe:senf {…}`, `waffen:neu {id}`. Knall und Kugeln verschonen alles, was `peds.treffbar` ausschließt, und das Schulgelände.
+- Rudis Schuppen steht in `story/ganoven-daten.js` (`HOF`, `hof(u, v)` rechnet Hofmaße in Weltpunkte), Modell in `ganoven-bau.js`. `ctx.waffenhandel.oeffne()` öffnet die Theke. Leute und Modell gibt es nur in der Nähe.
+
+### ganoven (`src/story/ganoven*.js`): krumme Dinger
+- Vier Wege: `-schutz` (fünf Buden, täglich kassieren), `-foto` (Beweisfoto, Umschlag, manchmal Falle), `-beute` (Brieftasche per Waffe, nur `peds.treffbar`), `-hehler` (fremde Autos auf Rudis Hof). Zahlen und Texte in `ganoven-daten.js`, Handy-App „Krumme Dinger“ in `ganoven.js`. Schutzgeld und Foto erst nach dem ersten Besuch bei Rudi.
+- Ein Tag zählt nur mit mindestens acht gespielten Minuten. Alles ruht, solange `gestoert(ctx)` (Geschichte, Mission, Coup, Minispiel, Haus). Polizei immer über `traffic.police.report/gemeldet('klau')`.
+- Prüfen ohne Browser: `node .shots/waffenhandel/trocken.mjs` (Modelle und Abläufe mit falschem ctx), Orte suchen: `ort-node.mjs` lädt `world.js` in Node.
+
 ### zusammen (`src/net/*.js`): bis zu drei Leute in derselben Stadt
 `oeffne()`, `trittBei(code)`, `verlasse()`, `hin(id)`, `winke()`; `an`, `leute` (Map id -> Mitspieler mit `name, farbe, pos, heading, da, sicht, v, tut`), `liste()`, `link()`. Vor dem Tippen auf „Neues Spiel öffnen“ oder „Mitspielen“ gibt es keine Verbindung und keinen nachgeladenen Quelltext.
 - `transport.js` ist die Leitung (trystero: WebRTC direkt zwischen den Browsern, Vermittlung über Nostr-Relays; Test ohne Netz: `?test=1&netz=lokal`, dazu `&verzug=80`), `raum.js` führt die Liste (ein Wirt, höchstens drei), `paket.js` prüft alles, was von außen kommt, `mitspieler.js` zeigt die anderen, `zusammen-blatt.js` ist das Blatt im Menü. Ändert sich das Paket, `FASSUNG` hochzählen.
@@ -163,6 +182,20 @@ Kollisionskörper, die der Spieler gleich erreicht, warten nie: bauen und nur `n
 - `await ctx.landmarks.whenBuilt(id)` hängt und wirft nie: Es liefert den Eintrag. Gebaut ist er nur mit `built`; sonst steht `failed`/`fehler` darin oder nach 60 s `haengt`. Unbekannte Kennung: `null`. Also immer `if (e?.built)` prüfen.
 - Steht ein Minispiel mit eigener Kulisse an derselben Stelle: `ctx.landmarks.beiSpiel((id) => id === 'minigolf', (weg) => …)` räumt beim Start und stellt nach Ende oder Abbruch zurück, bevor der Spieler wieder laufen darf. `ctx.landmarks.verbirg(object3d, ja)` blendet Wahrzeichen samt Fern-Fassung aus. Für Wahrzeichen aus dem Bausatz macht `kulisse()` in `lib-hundert.js` beides samt Kollision.
 - `ctx.landmarks.bericht()` nennt offene Dateien, Fehlschläge und was gerade gebaut wird (für Tests).
+
+## Schanzen selbst bauen (`src/story/schanzen.js`)
+
+Baumodus zu Fuß oder aus dem stehenden Fahrzeug (Aktion `schanze`, Pausenmenü, Handy-App „Schanzen“, am Handy ein Knopf, sobald eine eigene in der Nähe steht). Höchstens 8, kostenlos, gespeichert unter `schanzen`, auf der Karte als `bau:<nr>`. Die zehn festen Schanzen zum Sammeln gehören weiter zu `collectibles.js`.
+
+- `schanzen-mass.js`: Größen, Profil, Körper, Kreise, Flughilfe. Ohne three.js, darum prüft `node .shots/schanze/physik.mjs [typen] [m/s,…] [größen]` die echte Fahrphysik in Sekunden ohne Browser (`QUER=1`: von hinten, von der Seite, schief). Wer am Profil dreht, lässt das laufen.
+- Fahrfläche = `ghost` + `walkable` mit `top(x, z)`: trägt Räder und Füße, hält nichts auf. Rückwand und Wangen sind eigene Körper mit niedriger Oberkante, sonst bliebe der Bug daran hängen (`physics.js`, `_wall`: Wand ist, was .32 m über der Wagenmitte endet).
+- `schanzen-modell.js`: ein Zeichenaufruf je Schanze, gezeichnet und angemeldet erst unter 240 m. Das Bild ist in den Hang geschert, genau wie der Körper.
+- Läuft Minispiel, Geschichte oder Auftrag, sind alle Schanzen samt Körpern weg und kommen danach wieder.
+- Verkehr: `schanzen.obst` in `traffic.js`, `hindernisse()`; Passanten: `schanzen.steine` in `peds.js`, `voraus()`.
+- Zusammen spielen: Nachricht `{ k: 'schanzen', l: [[x, z, h, größe], …] }` alle 4 s und nach Änderungen. Der Empfänger prüft alles neu (`_lies`, `_ort`), höchstens 8 je Person; wer geht, nimmt seine mit.
+- Das System steht vor `interact` und `player`: Im Baumodus sieht so niemand sonst dieselben Tasten. Nur Esc fängt es schon beim Tastendruck ab, weil `menu.js` dort sonst Pause machte.
+- Im Winter bleibt kein Schnee auf den Brettern (`BEWEGT`), sonst sähe man sie vom Anlauf aus nicht.
+- Ereignis `schanzen:sprung` {weite, hoehe, luft, drehungen, landung, rekord}. Zeitlupe über `ctx.time.scale`, nur wenn sie gerade 1 ist; Einstellung `settings.schanzenLupe`.
 
 ## Minispiele (`src/minigames/games/<id>.js`)
 

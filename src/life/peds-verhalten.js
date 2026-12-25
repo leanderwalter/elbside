@@ -83,13 +83,14 @@ export class Verhalten {
   // --- Schreck ---
   /** Autos: rechtzeitig zur Seite, im letzten Moment springen, sonst umfallen */
   gefahr(p, autos, dt) {
+    if (p.zustand === 'sprung' && p.luft && this.p.umfahren.imSprung(p, autos)) return true;
     if (p.luft || p.zustand === 'liegt' || p.zustand === 'flug' || p.fest) return false; let weich = false;
     for (const v of autos) {
       const dx = p.pos.x - v.x, dz = p.pos.z - v.z; if (dx * dx + dz * dz > v.r2 || Math.abs(p.pos.y - v.y) > 2.4) continue; const f = dx * v.fx + dz * v.fz, q = dx * v.fz * -1 + dz * v.fx, b = v.w / 2 + p.r, l = v.l / 2 + p.r, s = Math.abs(q), sg = q >= 0 ? 1 : -1, qx = -v.fz * sg, qz = v.fx * sg; // q = seitlich, (qx,qz) = weg von der Fahrspur
       if (Math.abs(f) < l && s < b) { // umgefahren wird man nur von vorn. An Seite und Heck läuft man höchstens dagegen: ein Schritt zurück, stehen bleiben, schimpfen
-        const schnell = v.v > 3.2; if (schnell && f > 0 && (s < b * .62 || f > l - Math.max(.6, v.v * dt * 1.5))) { this.umfallen(p, v, qx, qz); return true; } const heck = f < 0 && l + f < b - s, nx = heck ? -v.fx : qx, nz = heck ? -v.fz : qz, o = (heck ? l + f : b - s) + .02; p.pos.x += nx * o; p.pos.z += nz * o; if (schnell) this.abprallen(p, nx, nz); else { p.vx += nx; p.vz += nz; if (v.v < 1) { const g = (f >= 0 ? 1 : -1) * 1.7; p.ax = (p.ax ?? 0) + v.fx * g; p.az = (p.az ?? 0) + v.fz * g; } /* steht im Weg: am näheren Ende herum */ if (p.sagt <= 0 && v.spieler) p.sage(aus(AUSWEICHEN)); } weich = true; continue; }
+        const schnell = v.v > 3.2; if (schnell && f > 0 && (s < b * .62 || f > l - Math.max(.6, v.v * dt * 1.5))) { if (!this.p.umfahren.trifft(p, v, qx, qz)) this.umfallen(p, v, qx, qz); return true; } const heck = f < 0 && l + f < b - s, nx = heck ? -v.fx : qx, nz = heck ? -v.fz : qz, o = (heck ? l + f : b - s) + .02; p.pos.x += nx * o; p.pos.z += nz * o; if (schnell) this.abprallen(p, nx, nz); else { p.vx += nx; p.vz += nz; if (v.v < 1) { const g = (f >= 0 ? 1 : -1) * 1.7; p.ax = (p.ax ?? 0) + v.fx * g; p.az = (p.az ?? 0) + v.fz * g; } /* steht im Weg: am näheren Ende herum */ if (p.sagt <= 0 && v.spieler) p.sage(aus(AUSWEICHEN)); } weich = true; continue; }
       if (v.v > 1.2 && s < b + .6 && Math.abs(f) < l + .5) { const e = -(p.vx * qx + p.vz * qz); if (e > .1) { p.ax = (p.ax ?? 0) + qx * (1.2 + e * 1.5); p.az = (p.az ?? 0) + qz * (1.2 + e * 1.5); weich = true; } } // fährt gerade vorbei: nicht hineinlaufen
-      if (f < 0 || v.v < 1.2 || p.traeumt && v.spieler && v.v > 4) continue; const t = (f - l) / v.v; if (s < b + (v.spieler ? .55 : .12) && t < .72) { this.springen(p, qx, qz, b + 1.15 - s, v); return true; } if (s < b + (v.spieler ? .8 : .35) && t < (v.v > 6.5 ? 1.15 : 2.6)) { p.ax = (p.ax ?? 0) + qx * 1.5; p.az = (p.az ?? 0) + qz * 1.5; weich = true; if (p.zustand === 'steh' && !p.sitz && p.beschaeftigung !== 'plausch' && t < 1.8) { p.t = p.dauer; } if (v.spieler && t < 1.6) p.blick(v.kopf); }
+      if (f < 0 || v.v < 1.2 || p.traeumt && v.spieler && v.v > 4) continue; const t = (f - l) / v.v; if (v.spieler && t < 1.2 && s < b + .8 && this.p.umfahren.pennt(p, v)) continue; if (s < b + (v.spieler ? .55 : .12) && t < .72) { this.springen(p, qx, qz, b + 1.15 - s, v); return true; } if (s < b + (v.spieler ? .8 : .35) && t < (v.v > 6.5 ? 1.15 : 2.6)) { p.ax = (p.ax ?? 0) + qx * 1.5; p.az = (p.az ?? 0) + qz * 1.5; weich = true; if (p.zustand === 'steh' && !p.sitz && p.beschaeftigung !== 'plausch' && t < 1.8) { p.t = p.dauer; } if (v.spieler && t < 1.6) p.blick(v.kopf); }
     } return weich;
   }
   springen(p, qx, qz, weit, v) { // Wand im Weg: zur anderen Seite
@@ -122,8 +123,11 @@ export class Verhalten {
     this.p.ton('peds-uff', p, .7, p.stimme);
   }
   sacken(p) {
-    const L = p.liegen, w = this.p.ctx.world; L.faellt = .001; p.vx = L.fx * 1.3; p.vz = L.fz * 1.3; p.spiel('dead', { once: true, speed: 1.15 }); let h = p.hz; for (const a of [0, .6, -.6, 1.2, -1.2, 1.9, -1.9, PI]) { const b = p.hz + a, x = p.pos.x + Math.sin(b) * 1.35, z = p.pos.z + Math.cos(b) * 1.35; if (!w.collideCircle(x, z, .25, p.pos.y, 1, .3).hit) { h = b; break; } } p.hz = h; // wo Platz zum Liegen ist
-    const D = p.dinge, s = Math.sin(p.hz), c = Math.cos(p.hz), ab = (art, q, v, hoch, rx, ry, rz, farbe = null, g = 1) => { const x = p.pos.x + c * q + s * v, z = p.pos.z - s * q + c * v, y = w.ground(x, z, p.pos.y + .3, .5).y + this.p.belag(x, z); L.da.push([art, x, y + hoch, z, rx, p.hz + ry, rz, farbe, g]); };
+    const L = p.liegen, w = this.p.ctx.world; L.faellt = .001; p.vx = L.fx * 1.3; p.vz = L.fz * 1.3; p.spiel('dead', { once: true, speed: 1.15 }); let h = p.hz; for (const a of [0, .6, -.6, 1.2, -1.2, 1.9, -1.9, PI]) { const b = p.hz + a, x = p.pos.x + Math.sin(b) * 1.35, z = p.pos.z + Math.cos(b) * 1.35; if (!w.collideCircle(x, z, .25, p.pos.y, 1, .3).hit) { h = b; break; } } p.hz = h; this.ablegen(p); // wo Platz zum Liegen ist
+  }
+  /** was er bei sich hatte, liegt daneben */
+  ablegen(p) {
+    const L = p.liegen, w = this.p.ctx.world, D = p.dinge, s = Math.sin(p.hz), c = Math.cos(p.hz), ab = (art, q, v, hoch, rx, ry, rz, farbe = null, g = 1) => { const x = p.pos.x + c * q + s * v, z = p.pos.z - s * q + c * v, y = w.ground(x, z, p.pos.y + .3, .5).y + this.p.belag(x, z); L.da.push([art, x, y + hoch, z, rx, p.hz + ry, rz, farbe, g]); };
     if (D.tuete) ab('tuete', -.95, .3, .46, 0, .4, 0, D.tuete); if (D.koffer) ab('koffer', -.8, .9, 0, 0, .7, 0, D.koffer); if (D.handtasche) ab('handtasche', .85, .5, .1, 0, 1.1, 0, D.handtasche); if (D.kamera) ab('kamera', .8, .2, .05, 0, .5, 0); if (D.paket) ab('paket', .2, -.75, .15, 0, .5, 0); if (D.geschenk) { ab('geschenk', .3, -.7, .13, 0, .4, 0, D.geschenk[0]); ab('geschenk', -.4, -.6, .09, 0, 1.2, 0, D.geschenk[1], .68); } if (D.baum) ab('tanne', 1.15, .3, .2, PI / 2, .2, 0, null, D.baum); if (D.rad) ab('rad', 1.25, .4, .09, 0, .15, PI / 2, D.rad);
   }
   liegenBleiben(p, dt) {

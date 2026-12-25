@@ -1,0 +1,54 @@
+// Modelle für die krummen Dinger: Rudis Schuppen mit Hof, die fünf Buden, der Umschlag. Ein Netz je Modell (Eckpunktfarben) und ein gemaltes Schild. Vorn ist -z, Füße im Ursprung.
+// hofBau(winter) ist ein Generator und hält nach jedem kleinen Stück an; budeBau(b, winter) entsteht am Stück (rund 3 ms).
+import * as THREE from 'three';
+import { teil, kiste, rohr, kugel, fuege, ding, leinwand, passt, PLAKAT, BUCH } from './collectibles-bau.js';
+const { PI, sin, cos } = Math, HOLZ = '#7a5a3a', DUNKEL = '#3d2f24', ROST = '#8a4b2c', BLECH = '#6f7b7c', BLECH2 = '#5f6a6b', SCHNEE = '#eef3f6';
+const well = (l, n, breite, h, x, y, z, ry, a = BLECH, b = BLECH2) => { l.push(kiste(breite, h, .05, a, x, y, z, 0, ry)); for (let i = 0; i < n; i++) { const u = (i + .5) / n * breite - breite / 2; for (const s of [-1, 1]) l.push(kiste(.055, h, .025, i % 7 === 3 ? ROST : b, x + cos(ry) * u + sin(ry) * .035 * s, y, z - sin(ry) * u + cos(ry) * .035 * s, 0, ry)); } };
+const fass = (l, x, z, f, liegt) => { if (liegt) { l.push(teil(new THREE.CylinderGeometry(.29, .29, .88, 14), f, x, .29, z, 0, .4, PI / 2)); return; } l.push(rohr(.29, .29, .88, f, x, .44, z)); for (const y of [.02, .3, .6, .87]) l.push(rohr(.305, .305, .035, DUNKEL, x, y, z)); };
+const reifen = (l, x, y, z) => l.push(teil(new THREE.TorusGeometry(.24, .095, 7, 14), '#22211f', x, y, z, PI / 2));
+const palette = (l, x, z, ry, n = 1) => { for (let k = 0; k < n; k++) { const y = k * .15; for (let i = 0; i < 5; i++) l.push(kiste(.13, .025, .8, HOLZ, x + cos(ry) * (i - 2) * .24, y + .13, z - sin(ry) * (i - 2) * .24, 0, ry, 0, .3)); for (const s of [-1, 0, 1]) l.push(kiste(1.16, .1, .08, '#6b4e32', x + sin(ry) * s * .35, y + .06, z + cos(ry) * s * .35, 0, ry)); } };
+
+export function* hofBau(winter) {
+  const l = [], W = 8.6, T = 4.6, H = 2.75;
+  // Wände, hinten niedriger als vorn, Pultdach
+  well(l, 26, W, H - .35, 0, (H - .35) / 2, T / 2, 0); yield; well(l, 14, T, H - .1, -W / 2, (H - .1) / 2, 0, PI / 2); well(l, 14, T, H - .1, W / 2, (H - .1) / 2, 0, PI / 2); yield;
+  well(l, 7, 2.1, H, -W / 2 + 1.05, H / 2, -T / 2, 0); well(l, 7, 2.1, H, W / 2 - 1.05, H / 2, -T / 2, 0); l.push(kiste(4.4, .5, .06, BLECH, 0, H - .25, -T / 2)); yield;
+  const dach = .085; l.push(kiste(W + .5, .07, T + 1.3, '#59483a', 0, H + .06, -.25, dach)); for (let i = 0; i < 17; i++) l.push(kiste(.06, .035, T + 1.3, i % 5 === 2 ? ROST : BLECH2, (i - 8) * .53, H + .11, -.25, dach)); if (winter) l.push(kiste(W + .42, .15, T + 1.2, SCHNEE, 0, H + .19, -.25, dach)); yield;
+  for (const x of [-2.2, 2.2]) l.push(kiste(.14, H, .14, DUNKEL, x, H / 2, -T / 2 - .02)); l.push(kiste(.1, H + .2, .1, DUNKEL, -W / 2 - .1, H / 2, -T / 2 - .55), kiste(.1, H + .2, .1, DUNKEL, W / 2 + .1, H / 2, -T / 2 - .55));
+  // Tresen aus einer alten Tür auf Fässern
+  l.push(kiste(4.2, .08, .82, '#8d6b45', 0, 1, -T / 2 + .3, 0, 0, 0, .2), kiste(4.1, .9, .06, HOLZ, 0, .5, -T / 2 + .02)); for (let i = 0; i < 9; i++) l.push(kiste(.42, .86, .02, i % 2 ? '#6d4f33' : '#825f3d', (i - 4) * .455, .5, -T / 2 - .025)); yield;
+  // auf dem Tresen: Waage, Kasse aus Zigarrenkiste, Rohrstücke „zur Ansicht“, Thermoskanne
+  l.push(kiste(.34, .16, .26, '#a7432f', -1.5, 1.12, -2), kiste(.36, .03, .28, '#c9952f', -1.5, 1.215, -2), rohr(.055, .055, .3, '#2f7d74', 1.55, 1.19, -1.95), rohr(.06, .045, .06, '#e8dcc0', 1.55, 1.37, -1.95)); for (let i = 0; i < 4; i++) l.push(teil(new THREE.CylinderGeometry(.035, .035, .55 - i * .07, 9), i % 2 ? '#9b7a45' : '#7d8587', .35 + i * .13, 1.08, -1.95, PI / 2, .1 * i));
+  // Regal hinten mit Rohren in allen Dicken
+  for (const y of [.75, 1.3, 1.85]) { l.push(kiste(7.6, .05, .45, HOLZ, 0, y, 1.95)); for (let i = 0; i < 22; i++) { const r = .035 + ((i * 7 + y * 13) % 5) * .012, f = ['#7d8587', '#9b7a45', ROST, '#5a6b52', '#3b4650'][(i * 3 + y * 7 | 0) % 5]; l.push(teil(new THREE.CylinderGeometry(r, r, .42, 8), f, -3.6 + i * .34, y + r + .03, 1.93, PI / 2)); } yield; }
+  // verdächtig lange Kisten
+  for (const [x, z, ry] of [[-3.1, .6, .1], [3.1, .3, -.15]]) l.push(kiste(1.7, .34, .5, '#66784a', x, .17, z, 0, ry), kiste(1.72, .05, .52, '#55653d', x, .36, z, 0, ry), kiste(.3, .05, .53, '#d9c25a', x, .2, z, 0, ry)); l.push(kiste(1.5, .3, .45, '#7d6a3f', -3.1, .54, .62, 0, -.12)); yield;
+  // Hof: Fässer, Reifen, Paletten, Fallrohre an der Wand, Werkbank für Manni, Gummiente
+  fass(l, -5.1, -2.2, '#2f5f7a'); fass(l, -5.75, -1.75, ROST); fass(l, 5.3, -2.6, '#4f7a3c'); fass(l, 6.3, -3.4, '#a7432f', true); yield; for (let i = 0; i < 4; i++) reifen(l, 5.2 + (i % 2) * .05, .1 + i * .19, -1.55); reifen(l, 6, .1, -1.9); palette(l, -7.2, -.6, .2, 4); palette(l, 7.6, -.7, -.35, 2); yield;
+  for (let i = 0; i < 5; i++) l.push(teil(new THREE.CylinderGeometry(.05, .05, 2.5 - i * .22, 9), i % 2 ? '#8b9697' : ROST, W / 2 + .32 + i * .13, 1.18 - i * .1, -T / 2 + .35 + i * .22, .16, 0, -.05)); l.push(kiste(.9, .05, .55, HOLZ, -6.35, .86, -2.35, 0, .3)); for (const [a, b] of [[-.38, -.2], [.38, -.2], [-.38, .2], [.38, .2]]) l.push(kiste(.05, .84, .05, DUNKEL, -6.35 + a, .42, -2.35 + b));
+  l.push(kugel(.1, '#f0c02e', -6.2, .97, -2.3, 1.2, .85, 1), kugel(.065, '#f0c02e', -6.3, 1.08, -2.36), kiste(.05, .02, .05, '#d9632a', -6.36, 1.075, -2.4)); if (winter) for (const [x, z, r] of [[-7.2, -.6, .5], [7.6, -.7, .5], [5.3, -2.6, .24], [-5.1, -2.2, .24]]) l.push(kugel(r, SCHNEE, x, x < -7 ? .64 : x > 7 ? .33 : .88, z, 1, .16, .8)); yield;
+  // Lampe unterm Vordach (leuchtet nicht, ist ja geheim) und Schildrahmen
+  l.push(rohr(.02, .02, .3, '#222', 0, 2.5, -2.75), rohr(.05, .16, .12, '#2f5f4f', 0, 2.34, -2.75), kiste(4.7, .92, .07, DUNKEL, 0, H + .84, -T / 2 - .8), kiste(.08, .5, .08, DUNKEL, -1.9, H + .5, -T / 2 - .76), kiste(.08, .5, .08, DUNKEL, 1.9, H + .5, -T / 2 - .76)); return fuege(l);
+}
+export const hofSchild = () => leinwand(1024, 200, (g, w, h) => {
+  g.fillStyle = '#d8c79c'; g.fillRect(0, 0, w, h); g.globalAlpha = .16; for (let i = 0; i < 46; i++) { g.fillStyle = i % 3 ? '#7a5a3a' : '#fff'; g.fillRect(0, (i * 37) % h, w, 1 + i % 3); } g.globalAlpha = 1; g.textAlign = 'center'; g.fillStyle = '#1b2f2c'; passt(g, 'RUDIS ROHRLEITUNGEN', w - 70, 104, 40, (n) => `800 ${n}px ${PLAKAT}`); g.fillText('RUDIS ROHRLEITUNGEN', w / 2, 98); g.fillStyle = '#a7432f'; g.font = `700 41px ${PLAKAT}`; g.fillText('An- und Verkauf. Fragen kostet extra.', w / 2, 158); g.fillStyle = '#7a5a3a'; for (const [x, y] of [[16, 16], [w - 16, 16], [16, h - 16], [w - 16, h - 16]]) { g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); }
+});
+/** Schildfläche über dem Vordach */
+export const hofTafel = () => new THREE.PlaneGeometry(4.55, .8).rotateY(PI).translate(0, 2.75 + .84, -2.3 - .845);
+
+// ---------------------------------------------------------------- Buden
+const WARE = {
+  gurke: (l) => { for (let i = 0; i < 3; i++) { l.push(rohr(.2, .17, .3, '#7a5a3a', -.7 + i * .7, 1.13, -.62)); for (let k = 0; k < 6; k++) l.push(kugel(.05, k % 2 ? '#5c8a3a' : '#6f9c45', -.7 + i * .7 + cos(k) * .1, 1.29, -.62 + sin(k) * .1, 1, .7, 2)); } },
+  socke: (l) => { for (let i = 0; i < 9; i++) { const f = ['#b5392b', '#2f7d74', '#d9a441', '#7b4b94', '#e9dfc4'][i % 5], x = -1 + i * .25; l.push(kiste(.09, .26, .05, f, x, 1.78, -.86), kiste(.09, .07, .15, f, x, 1.66, -.9)); } for (let i = 0; i < 12; i++) l.push(kugel(.075, ['#b5392b', '#3f5570', '#d9a441', '#efe6d2'][i % 4], -.9 + (i % 6) * .35, 1.05, -.72 + (i / 6 | 0) * .22)); },
+  los: (l) => { l.push(kugel(.24, '#d9e4e0', .68, 1.32, -.6), rohr(.14, .18, .1, '#c9952f', .68, 1.04, -.6)); for (let i = 0; i < 14; i++) l.push(kiste(.07, .012, .12, ['#e8b4a8', '#f0c75e', '#a8cfc8'][i % 3], -.95 + (i * .53) % 1.9, 1.01 + i % 3 * .012, -.75 + (i * .31) % .4, 0, i)); l.push(kugel(.17, '#e58fa5', -.8, 1.17, -.5), kugel(.1, '#e58fa5', -.8, 1.38, -.54), kugel(.05, '#fff', -.84, 1.39, -.63)); },
+  kartoffel: (l) => { l.push(rohr(.34, .3, .42, '#3a3f42', -.5, 1.18, -.58), rohr(.35, .35, .03, '#6b7376', -.5, 1.4, -.58)); for (let i = 0; i < 16; i++) l.push(kugel(.062, i % 3 ? '#c99a55' : '#b58443', .2 + (i % 5) * .15, 1.03 + (i > 9 ? .08 : 0), -.75 + (i / 5 | 0) * .13, 1.2, .9, 1)); l.push(kiste(.7, .5, .5, '#a58a5c', 1.75, .25, -.2, 0, .3), kiste(.6, .45, .45, '#99805a', 1.8, .7, -.15, 0, -.2)); },
+  kaktus: (l) => { for (let i = 0; i < 7; i++) { const h = .12 + (i * 5 % 4) * .06, x = -1 + i * .33; l.push(rohr(.08, .06, .1, '#b0603c', x, 1.04, -.66), rohr(.055, .06, h, '#3f7d4f', x, 1.09 + h / 2, -.66), kugel(.055, '#3f7d4f', x, 1.09 + h, -.66)); if (i % 3 === 0) l.push(kugel(.025, '#e58fa5', x, 1.15 + h, -.66)); } l.push(rohr(.24, .2, .32, '#b0603c', 1.8, .16, -.3), rohr(.13, .14, 1.35, '#3f7d4f', 1.8, .95, -.3), kugel(.13, '#3f7d4f', 1.8, 1.62, -.3), rohr(.07, .07, .3, '#3f7d4f', 2.02, 1.1, -.3), kugel(.075, '#3f7d4f', 2.02, 1.26, -.3)); },
+};
+export function budeBau(b, winter) {
+  const l = [], B = 2.5, T = 1.5; l.push(kiste(B, .08, T, DUNKEL, 0, .04, 0), kiste(B, .92, .06, b.farbe, 0, .5, -T / 2 + .03), kiste(B, 2.4, .06, b.farbe, 0, 1.2, T / 2), kiste(B + .1, .06, .5, '#c7a673', 0, .97, -T / 2 + .1)); for (const s of [-1, 1]) { l.push(kiste(.06, 1, T, b.farbe, s * B / 2, .5, 0)); for (const z of [-T / 2, T / 2]) l.push(kiste(.08, z > 0 ? 2.5 : 2.3, .08, '#e9dfc4', s * B / 2, z > 0 ? 1.25 : 1.15, z)); }
+  for (let i = 0; i < 5; i++) l.push(kiste(.04, .8, .02, '#e9dfc4', (i - 2) * .5, .5, -T / 2 - .01)); for (let i = 0; i < 10; i++) l.push(kiste((B + .5) / 10, .05, T + .9, i % 2 ? b.dach : b.farbe, (i - 4.5) * (B + .5) / 10, 2.42, -.2, -.16), kiste((B + .5) / 10 - .02, .16, .02, i % 2 ? b.dach : b.farbe, (i - 4.5) * (B + .5) / 10, 2.13, -.2 - (T + .9) / 2 + .02)); if (winter) l.push(kiste(B + .44, .11, T + .82, SCHNEE, 0, 2.5, -.2, -.16));
+  WARE[b.ware]?.(l); const g = new THREE.Group(); g.add(ding(fuege(l))); g.karte = leinwand(512, 128, (c, w, h) => { c.fillStyle = '#f3ead6'; c.fillRect(0, 0, w, h); c.strokeStyle = b.farbe; c.lineWidth = 8; c.strokeRect(8, 8, w - 16, h - 16); c.textAlign = 'center'; c.fillStyle = '#14110f'; passt(c, b.name, w - 60, 62, 24, (n) => `800 ${n}px ${PLAKAT}`); c.fillText(b.name, w / 2, 68); c.fillStyle = b.farbe; c.font = `italic 600 28px ${BUCH}`; c.fillText(b.zeile, w / 2, 104); });
+  const s = new THREE.Mesh(new THREE.PlaneGeometry(2.2, .55).rotateY(PI).translate(0, 2.62, -.2 - (T + .9) / 2 - .02), new THREE.MeshStandardMaterial({ map: g.karte, roughness: .85 })); g.add(ding(kiste(2.28, .62, .04, DUNKEL, 0, 2.62, -.2 - (T + .9) / 2 + .01)), s); g.name = 'bude'; return g;
+}
+/** alter Papierkorb mit einem dicken Umschlag dran */
+export function umschlagBau() { const g = new THREE.Group(); g.add(ding(fuege([rohr(.21, .17, .62, '#2f5f4f', 0, .37, 0), rohr(.225, .225, .04, '#24463b', 0, .69, 0), kiste(.05, .9, .05, DUNKEL, 0, .45, .24), teil(new THREE.BoxGeometry(.3, .21, .035), '#e2c790', 0, .5, -.225, -.12, 0, .12), kiste(.05, .23, .012, '#b5392b', 0, .5, -.246, -.12, 0, .12)]))); g.name = 'umschlag'; return g; }

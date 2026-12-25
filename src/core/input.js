@@ -10,7 +10,7 @@ export const ACTIONS = {
   use: { k: ['KeyF'], p: 3 }, talk: { k: ['KeyE'], p: 2 }, enter: { k: ['Enter'], p: 0, pf: null }, cancel: { k: ['Escape'], p: 1 },
   job: { k: ['KeyT'], p: 12 }, map: { k: ['KeyM'], p: 8, kurz: 1 }, camera: { k: ['KeyC'], p: 11 }, horn: { k: ['KeyH'], p: 1 }, lights: { k: ['KeyL'], p: 13 }, radio: { k: ['KeyR'], p: 14 }, winken: { k: ['KeyJ'], p: 14 },
   handbrake: { k: ['Space'], p: 0 }, up: { k: ['Space', 'KeyR'], p: 5 }, downw: { k: ['ShiftLeft', 'KeyC'], p: 4 }, yawL: { k: ['KeyQ'], p: 4 }, yawR: { k: ['KeyE'], p: 5 },
-  schwalbe: { k: ['KeyB'], p: 15 }, fire: { m: 0, k: ['KeyX'], p: 7, pf: 2 }, aim: { m: 2, p: 6, pf: null }, waffe: { k: ['KeyG'] }, phone: { k: ['Tab'], p: 8, lang: 1 }, photo: { k: ['KeyP'] }, skip: { k: ['KeyN'], p: 13 }, /* Abkürzung in der Geschichte, zurück auf die Strecke */ pause: { k: ['Escape'], p: 9 },
+  schwalbe: { k: ['KeyB'], p: 15 }, fire: { m: 0, k: ['KeyX'], p: 7, pf: 2 }, aim: { m: 2, p: 6, pf: null }, waffe: { k: ['KeyG'] }, schanze: { k: ['KeyK'], p: 4, pf: null }, waffenwahl: { k: ['KeyV'], p: 14, pf: null }, phone: { k: ['Tab'], p: 8, lang: 1 }, photo: { k: ['KeyP'] }, skip: { k: ['KeyN'], p: 13 }, /* Abkürzung in der Geschichte, zurück auf die Strecke */ pause: { k: ['Escape'], p: 9 },
 };
 const NAME = { Space: { de: 'Leertaste', en: 'Space' }, ShiftLeft: 'Shift', ShiftRight: 'Shift rechts', ControlLeft: 'Strg', ControlRight: 'Strg rechts', AltLeft: 'Alt', AltRight: 'AltGr', MetaLeft: 'Cmd', MetaRight: 'Cmd rechts', CapsLock: 'Feststell', Enter: 'Enter', Escape: 'Esc', Tab: 'Tab', Backspace: 'Zurück', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Comma: ',', Period: '.', Minus: '-', IntlBackslash: '<' };
 /** Knöpfe am Gamepad nach Nummer */
