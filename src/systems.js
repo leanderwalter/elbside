@@ -37,6 +37,7 @@ export const SYSTEMS = [
   { id: 'cam', core: true, last: .05, load: () => import('./player/camera.js') },
   { id: 'ui', text: 'Schilder werden gemalt', last: .1, load: () => import('./ui/ui.js') },
   { id: 'map', text: 'Stadtplan wird gedruckt', last: .05, load: () => import('./ui/map.js') },
+  { id: 'messwerte', last: .02, load: () => import('./ui/messwerte.js') },
   { id: 'zusammen', last: .05, load: () => import('./net/zusammen.js') },
   { id: 'touch', last: .05, load: () => import('./ui/touch.js') },
   { id: 'menu', text: 'Der Aushang kommt an die Tür', last: .8, load: () => import('./ui/menu.js') },

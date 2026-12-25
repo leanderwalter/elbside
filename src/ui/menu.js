@@ -181,6 +181,7 @@ const REGLER = {
     { k: 'schrift', n: 'Textgröße', art: 'wahl', opt: Object.keys(SCHRIFT).map((k) => [k, SCHRIFT[k].n]), d: 'normal', h: 'Für Menü, Karten und alles, was beim Spielen im Bild steht.' },
     { k: 'minimap', n: 'Minikarte', art: 'schalter', d: true }, { k: 'subtitles', n: 'Untertitel', art: 'schalter', d: true, h: 'Was die Leute sagen, steht nur hier. Besser an.' },
     { k: 'vollbild', n: 'Vollbild', art: 'schalter', eigen: true },
+    { k: 'messwerte', n: 'Messwerte', art: 'schalter', d: false, h: 'Zeigt oben Bilder je Sekunde, Rechenzeit, Zeichenaufrufe und Texturen. Auch mit F3.' },
   ],
   tasten: [{ k: 'tastenhilfe', n: 'Tastenhilfe im Bild', art: 'schalter', d: true, h: 'Unten im Bild steht dann immer, welche Taste gerade was macht.' }],
   ton: [

@@ -108,7 +108,7 @@ async function start() {
     const dt = ctx.paused ? 0 : Math.min(.05, real) * ctx.time.scale; ctx.time.dt = dt; ctx.time.now += dt; ctx.time.real = real; ctx.time.frame++;
     for (const s of ctx.systems) { if (dt && s.update) call(s, 'update', dt); if (s.frame) call(s, 'frame', real); }
     for (const s of ctx.systems) if (s.late) call(s, 'late', dt); // Kamera, Himmel: nach allen Bewegungen
-    ctx.lichter.bild(); ctx.programme.vor(); zeichne(real); ctx.programme.nach(); bilder++; erstes ??= now; if (rest.length && ctx.booted) nachholen();
+    ctx.lichter.bild(); ctx.programme.vor(); zeichne(real); ctx.programme.nach(); ctx.time.cpu = performance.now() - an; bilder++; erstes ??= now; if (rest.length && ctx.booted) nachholen();
     if (!ctx.booted && tor(now, an)) { ctx.booted = true; timing.bild = Math.round(now - erstes); Lader.fertig(q.has('test')); danach().catch((e) => console.warn('[start] nachladen', e)); warte(1500).then(() => ctx.programme.vorrat()); /* was seitdem dazukam */ }
   }
   // ---- Das Tor: Unter dem Ladebild laufen schon Bilder, bis im Umkreis von NAH m um den Start alles gebaut (nahOffen, startet), übersetzt (gfx/programme.js) und der Stadtplan gemalt ist. Ein System, das dafür noch arbeitet, hält das Tor mit startet = true zu.
