@@ -1,0 +1,14 @@
+/* Wettrennen (net/rennen.js): Anzeige oben, Tafel nach dem Ziel, App im Handy */
+.rn-bild { position: absolute; left: 50%; top: 1em; transform: translateX(-50%); min-width: 13em; padding: .5em 1.1em .55em; text-align: center; pointer-events: none; border-bottom: .25em solid var(--messing); }
+.rn-bild > b { display: block; font-size: 1.75em; } .rn-bild > span { display: block; margin-top: .2em; font-variant-numeric: tabular-nums; }
+.rn-liste { display: flex; justify-content: center; gap: .9em; margin-top: .35em; font-size: .92em; } .rn-liste:empty { display: none; } .rn-liste i { font-style: normal; display: inline-flex; gap: .4em; align-items: center; white-space: nowrap; } .rn-liste i::before { content: ""; width: .7em; height: .7em; border-radius: 50%; background: var(--f); box-shadow: 0 0 0 .1em rgb(243 234 214 / .8); } .rn-liste em { font-style: normal; opacity: .8; font-variant-numeric: tabular-nums; }
+.rn-an .els-ziel { visibility: hidden; }
+.rn-tafel { width: min(30em, 94vw); max-height: 92vh; overflow-y: auto; padding: 1.2em 1.5em 1.1em; pointer-events: auto; } .rn-tafel h3 { margin: 0 0 .4em; font-size: 2.1em; } .rn-tafel p { margin: .6em 0 0; }
+.rn-tafel ol { list-style: none; margin: 0; padding: 0; } .rn-tafel li { display: flex; align-items: center; gap: .7em; padding: .5em .3em; border-bottom: .06em solid rgb(20 17 15 / .3); font-size: 1.15em; } .rn-tafel li b { font: 800 1.3em/1 var(--schrift-plakat); min-width: 1em; } .rn-tafel li i { width: .85em; height: .85em; border-radius: 50%; } .rn-tafel li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; } .rn-tafel li em { font-style: normal; font-variant-numeric: tabular-nums; } .rn-tafel li.ich { background: rgb(217 164 65 / .28); font-weight: 700; }
+.rn-kn { display: flex; flex-wrap: wrap; gap: .5em; margin-top: 1em; }
+.rn-app p { margin: .2em 0 .7em; line-height: 1.36; } .rn-app .knopf.breit { width: 100%; margin-top: .9em; }
+.zs-rennen { display: flex; flex-direction: column; gap: 8px; }
+.em-finger .rn-bild { top: .5em; padding: .3em .8em .35em; font-size: .86em; }
+.rn-tafel h4 { margin: .9em 0 .1em; font-size: 1.05em; } .rn-tafel .rn-best li { padding: .22em .3em; font-size: 1em; } .rn-tafel .rn-best li b { font-size: 1em; }
+.els-app .rn-app .zeile, .rn-app.els-app .zeile, .rn-app .zeile.zeile { grid-template-columns: 1fr auto; } .rn-app .zeile small { white-space: normal; }
+.rn-app .zeile small .rn-rek { display: inline; font: inherit; font-weight: 700; }

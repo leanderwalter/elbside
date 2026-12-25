@@ -11,6 +11,7 @@ const rund = (s, rot) => `<i class="hi-k ${rot ? 'rot' : ''}">${s}</i>`, stick =
 const T = (ctx, a) => ctx.t(ctx.input.name?.(ctx.input.bind[a]?.k?.[0]) ?? a);
 const EXTRAS = [ // [Was, Farbe, Laptop, Handy, Gamepad, kleiner Controller]: was es neu gibt; ausführlich im Blatt „Neu in der Stadt“ (neu.js)
   ['Waffen kaufen', 'd', 'map', 'Karte', 'Bei „Rohr & Riegel“ im Hafen Kleinwittenberg, ab 20 €. Auf der Karte wählen, „Sofort hin“.'],
+  ['Wettrennen', 'd', 'phone', 'Handy', 'App „Rennen“: Strecke wählen, schon stehst du am Start. Freunde lädst du über Pause, „Zusammen spielen“ ein.'],
   ['Geld machen', 'd', 'phone', 'Handy', '„Arbeit“ für Schichten, „Krumme Dinger“ für Autos, Schutzgeld und peinliche Fotos.'],
   ['Leute umfahren', 'b', 'fwd', 'Gas', 'Draufhalten. Danach kommt die Polizei. Blut lässt sich in den Einstellungen abschalten.'],
 ];

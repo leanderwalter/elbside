@@ -11,7 +11,7 @@ import { HALLE } from '../vehicles/car-models.js';
 
 const KNACK = 1.5, DAUER = .85, PLATZ = [0, 3.95], NAH = 75, WEG = 60, NEU = 240, ALARM = 7.5, C = Math.cos(ORT.rot), S = Math.sin(ORT.rot), TYP = 'amg', MARKE = 'amg:garage', RUFER = 'Aus dem Fenster';
 const quer = (x, z) => (x - ORT.x) * C - (z - ORT.z) * S, tief = (x, z) => (x - ORT.x) * S + (z - ORT.z) * C /* Welt -> örtlich x und z */, welt = (x, z) => [ORT.x + x * C + z * S, ORT.z - x * S + z * C];
-const NAME = { de: 'Fremde Garage' }, BLICK = new THREE.Vector3(welt(1.4, 0)[0], F + 1.2, welt(0, -6)[1]);
+const NAME = { de: 'Max’ A.M.G. (zum Klauen)' }, BLICK = new THREE.Vector3(welt(1.4, 0)[0], F + 1.2, welt(0, -6)[1]);
 const RUFE = {
   tag: ['He! Der ist zum Angucken da, nicht zum Anfassen!', 'Die Garage hat eine Klingel! Einbrechen kann ja jeder!', 'Finger weg! Der gehört meinem Untermieter, und der wohnt da mit drin!', 'Hallo?! Wenn du schon klaust, nimm wenigstens den Müll mit runter!'],
   nacht: ['Weißt du, wie spät es ist? Klau gefälligst tagsüber!', 'Ruhe da unten! Ach so, Diebstahl. Dann bitte leise!', 'Ich steh hier im Nachthemd! Wehe, das lohnt sich nicht!', 'Mach wenigstens das Licht aus, wenn du fertig bist!'],
@@ -85,7 +85,7 @@ class Fremd {
   _geschlossen() { this.schief = 0; for (const v of [...this.drin()]) { if (v.type !== TYP || v === this.ctx.player.vehicle) continue; v.repair?.(); v.owned = v.gefahren = false; if (this.innen(this.ctx.player.pos)) continue; const [x, z] = welt(...PLATZ); v.place(x, z, ORT.rot, F); v.sleep?.(); } } // heil, mit der Nase zur Straße und wieder zum Klauen da
   /** Marke auf der kleinen Karte, Zeichen auf dem Stadtplan */
   _marke() {
-    const { ui, map, player } = this.ctx; if (!this.karte && map?.add) this.karte = map.add({ id: MARKE, art: 'leih', x: ORT.x, z: ORT.z, name: NAME, farbe: '#3d5a48', rang: 3.4, ab: 0, nameAb: .25, text: { de: 'Drinnen steht ein „A.M.G.“: Aus Muttis Garage. Gehört Max. Das Schloss weiß das aber nicht so genau.' }, icon: 'auto', da: () => this.frei() });
+    const { ui, map, player } = this.ctx; if (!this.karte && map?.add) this.karte = map.add({ id: MARKE, art: 'leih', x: ORT.x, z: ORT.z, name: NAME, farbe: '#3d5a48', rang: 3.4, ab: 0, nameAb: .25, text: { de: 'Hinter dem grünen Tor steht der „A.M.G.“ von Max. Stell dich davor, knack das Schloss, steig ein und fahr los. Bolle kommt dann allerdings auch.' }, icon: 'auto', da: () => this.frei() });
     const an = this.frei() && player.vehicle?.type !== TYP && !this.ctx.max?.markeAn; /* sonst verdeckt sie die Marke von Max, der hier wohnt (story/max.js) */ if (an === this.markeAn || !ui?.marker || !ui.markers) return; this.markeAn = an; const [x, z] = welt(0, -.4); ui.marker(MARKE, an ? { x, y: F + 3.4, z, label: NAME, icon: 'auto', color: '#3d5a48', edge: false, minor: true, max: 170 } : null);
   }
   /** einmal im freien Spiel, wenn man in der Gegend ist */
@@ -126,7 +126,7 @@ export default {
   *build(ctx) {
     ersetze(ctx, [[-68.6, -985]], true); const m = yield* bauen(ctx, edition.winter); klaenge(ctx.audio ?? {});
     const G = ctx.amg = new Fremd(ctx, m), ding = (x, z, r, wo, label, an, action) => { const [X, Z] = welt(x, z); ctx.interact?.add?.({ x: X, y: F, z: Z, r, key: 'use', label, enabled: () => G.frei() && !G.ziel && G.offen === 0 && !G.knack && !ctx.player.vehicle && G.innen(ctx.player.pos) === wo && an(), action }); };
-    const warte = () => { if (!ctx.interact) return setTimeout(warte, 400); ding(0, -1.1, 2.6, false, { de: 'Garage aufbrechen' }, () => !G.leer, () => G.knacken()); ding(0, -1.1, 2.6, false, { de: 'Zettel lesen' }, () => G.leer, () => ctx.ui.toast?.(zieh(LEER), { icon: 'info', ms: 6000 })); ding(0, 2.6, 3.6, true, { de: 'Garage öffnen' }, () => true, () => G.auf(true)); }; warte();
+    const warte = () => { if (!ctx.interact) return setTimeout(warte, 400); ding(0, -1.1, 2.6, false, { de: 'Max’ A.M.G. klauen' }, () => !G.leer, () => G.knacken()); ding(0, -1.1, 2.6, false, { de: 'Zettel lesen' }, () => G.leer, () => ctx.ui.toast?.(zieh(LEER), { icon: 'info', ms: 6000 })); ding(0, 2.6, 3.6, true, { de: 'Garage öffnen' }, () => true, () => G.auf(true)); }; warte();
     ctx.systems.push({ id: 'amg', update: (dt) => G.update(dt), late: () => G.late() }); ctx.bus.on('player:enter', ({ v }) => { if (v?.type === TYP) { v.owned = true; v.blink = v.lightMode = v.enterable = undefined; v._garage = false; } }); // jetzt gehört er dir, die Karte merkt sich, wo er steht
     { const [x, z] = welt(0, -3.4); (ctx.geraeumt ??= []).push({ x, z }); } // kein Schneehaufen vor der Einfahrt
     // Freie Bahn, sobald Bewuchs und Möbel da sind (wie in garage.js)

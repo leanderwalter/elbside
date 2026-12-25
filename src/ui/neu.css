@@ -13,3 +13,4 @@
 @media (max-height: 480px) { .nw { max-height: 97vh; padding: .6em 1em .4em; } .nw h3 { font-size: 1.5em; } .nw-fuss { display: none; } }
 /* langes Pausenblatt: der Spruch macht Platz, sonst läge er auf den Zeilen */
 .em-pause .em-liste:has(> li:nth-child(10)) ~ .em-spruch { display: none; }
+.nw-breit { grid-column: 1 / -1; }

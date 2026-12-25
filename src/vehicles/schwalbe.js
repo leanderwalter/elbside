@@ -128,7 +128,7 @@ export class Schwalbe extends Zweirad {
     // Lenken: Eingabe -> Schräglage -> Kurve. Im Schritt lenkt der Lenker direkt.
     const soll = klemm(c.steer, -1, 1), rate = (abs(soll) < abs(s.st) || soll * s.st < 0 ? 9 : 5.6) / (1 + av * .02); s.st += klemm(soll - s.st, -rate * h, rate * h);
     const mk = wer === 'player' ? (this.mk ??= new Drift(this)) : (this.mk?.aus(), null), quer = mk ? mk.teil(h, { hb: c.handbrake && !this.sturzT && this.water < .4, lenk: soll, gas: c.throttle, brems: max(0, -c.throttle), V: tempo, boden: unten, ist: tempo > 1.5 ? atan2(u, max(av, .5)) : 0, q: mu * G * 1.25, vor: v > 1.5 }) : false; // langer Drift mit Schub beim Loslassen (drift.js); langsam bleibt es bei „Heck rum“
-    if (mk?.hops) { mk.hops = false; s.vF += .7; s.vR += .7; } const hb = !quer && c.handbrake && av > .3 ? 1 : 0; this.drift += (hb - this.drift) * zu(h, hb ? .07 : .3); const dr = this.drift, nMax = min(D.neig * PI / 180, atan(mu * 1.02)), aL = G * Math.tan(nMax);
+    if (mk?.hops) { mk.hops = false; s.vF += .4; s.vR += .4; } const hb = !quer && c.handbrake && av > .3 ? 1 : 0; this.drift += (hb - this.drift) * zu(h, hb ? .07 : .3); const dr = this.drift, nMax = min(D.neig * PI / 180, atan(mu * 1.02)), aL = G * Math.tan(nMax);
     let wT = -s.st * v / sqrt(D.R * D.R + (v * v / aL) ** 2) * (1 + .7 * dr) * (s.m === 1 ? .5 : 1); const beta = tempo > 1.5 ? atan2(u, max(av, .5)) : 0; this.beta = beta;
     const wob = wer ? D.wob * .05 * klemm(av / .4, 0, 1) * klemm(1 - av / 2.6, 0, 1) : 0; let L = unten ? klemm(atan(v * wT / G), -nMax, nMax) : s.neig * .55 - s.st * .16; if (!wer) L = D.stand * klemm(1 - av * .4, 0, 1); else if (av < .35 && c.throttle < .1) L = this.kickT >= 0 ? -.05 : .085; if (dr > .2 && av > 3) L = L * (1 - dr * .25) - klemm(beta, -.7, .7) * .25 * dr;
     if (quer && mk.dir) L = -mk.dir * min(nMax, .5 + .2 * mk.st * mk.dir);
@@ -138,7 +138,7 @@ export class Schwalbe extends Zweirad {
       if (this.wandS && this.wandF && abs(soll) > .3 && sign(soll) === this.wandS) { if ((this.gegenT = (this.gegenT ?? 0) + h) > .12) { this.wandS *= -1; this.wand = this.gegenT = 0; } } else this.gegenT = 0; // wer gegenlenkt, bestimmt die Seite
       if (this.wand > 0) { this.wand -= h; const e = this.wandH - s.h, m = min(7, 3.4 + av * .45); wz = misch(wz, klemm(e * 11, -m, m), min(1, this.wand * 6)); if (this.wandF && abs(e) < .06) this.wand = min(this.wand, .06); } // an der Mauer entlang oder vom Hindernis weg
       else if (this.blockT > .3) wz = this.blockS * 2.6; wz += wB1; w.y += (wz - w.y) * zu(h, .045); w.y -= klemm(beta - (this.uS ?? 0) - wB, -.9, .9) * (dr > .3 ? 2.6 : 7) * klemm(av / 4, 0, 1) * h;
-      if (quer) { const e = s.h - atan2(-vel.x, -vel.z), ist = atan2(sin(e), cos(e)); w.y += (klemm(mk.om + (mk.beta - ist) * mk.zieh, -4.5, 4.5) - w.y) * (1 - exp(-20 * h)); } // im Drift führt der Drift, nicht die Schräglage
+      if (quer) { const e = s.h - atan2(-vel.x, -vel.z), ist = atan2(sin(e), cos(e)); w.y += (klemm(mk.om + (mk.beta - ist) * mk.zieh, -3.2, 3.2) - w.y) * (1 - exp(-14 * h)); } // im Drift führt der Drift, nicht die Schräglage
     } else w.y += (-s.st * 1.5 - w.y) * h * 2;
     s.h += w.y * h; fx = -sin(s.h); fz = -cos(s.h); rx = -fz; rz = fx; v = vel.x * fx + vel.z * fz; u = vel.x * rx + vel.z * rz;
     // Boden unter beiden Rädern

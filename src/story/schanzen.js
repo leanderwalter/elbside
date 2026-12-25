@@ -43,7 +43,7 @@ export default {
 
   // ---------------------------------------------------------------- Darf man gerade?
   /** laufen Spiel, Geschichte oder Auftrag, sind alle Schanzen weg */
-  _ruhe() { const c = this.ctx; return !!(c.minigames?.active || c.story?.active || c.missionen?.aktiv || c.missionen?.lauf || c.max?.m); },
+  _ruhe() { const c = this.ctx; return !!(c.rennen?.lauf || c.minigames?.active || c.story?.active || c.missionen?.aktiv || c.missionen?.lauf || c.max?.m); },
   /** warum der Baumodus gerade nicht geht, sonst null */
   grund() {
     const c = this.ctx, P = c.player, v = P?.vehicle; if (!c.playing || !P?.pos) return 'Erst mal losspielen.'; if (this._ruhe()) return 'Jetzt nicht. Erst das hier zu Ende bringen.'; if (c.cam?.fn || c.cam?.photo || P.mode === 'free' || c.nurRaum || P.locked || c.traffic?.riding || c.trains?.riding) return 'Hier geht das gerade nicht.';
