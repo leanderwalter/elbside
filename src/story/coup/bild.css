@@ -34,3 +34,5 @@
 /* Szene „wasser“ auf dem Handy: Tacho und Wassertiefe lägen genau auf dem Schwan */
 .co-frei .els.beruehrt .els-tacho { display: none; }
 .co-frei.em-finger .wf.wf .wf-magazin { top: auto; bottom: .9em; transform-origin: 50% 100%; }
+/* zu zweit: vor der nächsten Szene auf die anderen warten (gemeinsam.js), liegt über der Schwarzblende */
+.co-warte { position: fixed; z-index: 9000; left: 50%; bottom: 14%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: .9em; color: #f3ead6; font: 700 clamp(15px, 1.5vw, 22px)/1.2 var(--schrift-text); text-align: center; } .co-warte b { font-weight: 700; } .co-warte button { font-size: .85em; }

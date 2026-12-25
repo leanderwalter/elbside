@@ -13,7 +13,7 @@ import { Ronny, Jaeger } from './ronny.js';
 import { GoldSchwan } from './schwan.js';
 import { Weg } from '../story-jagd.js';
 import { MAX } from '../max-texte.js';
-import { stelleWagen } from '../story-szene.js';
+import { stelleWagen, Stopp } from '../story-szene.js';
 import { t } from '../../core/i18n.js';
 const { sin, cos, min, max, hypot } = Math, klemm = (v, a, b) => v < a ? a : v > b ? b : v, still = () => {}, A = new THREE.Vector3(), B = new THREE.Vector3();
 /** Besetzung; Aussehen wie bei people.make */
@@ -46,7 +46,7 @@ export class Werk {
   }
   heile(n = 100) { this.leben = min(100, this.leben + n); }
   /** Zeitlupe, graues Bild, großes Wort, dann beginnt die Szene neu */
-  scheitern(wort = 'Gescheitert', text = '') { const s = this.s; if (this.scheitert || s.tot || s.stopp) return; this.scheitert = true; this.ctx.time.scale = .22; this.ctx.audio?.play?.('fail', { vol: .7 }); this.anzeige.aus(t(wort).toUpperCase(), text); setTimeout(() => { if (s.tot || !this.scheitert) return; this.ctx.time.scale = 1; s.fail(); }, this.s.auto ? 50 : 2300); }
+  scheitern(wort = 'Gescheitert', text = '') { const s = this.s; if (this.scheitert || s.tot || s.stopp) return; this.scheitert = true; this.ctx.time.scale = .22; this.ctx.audio?.play?.('fail', { vol: .7 }); const mit = this.gemeinsam?.voraus()[0]; this.anzeige.aus(t(wort).toUpperCase(), mit ? `${mit.name} ist schon weiter und zieht dich mit.` : text); setTimeout(() => { if (s.tot || !this.scheitert) return; this.ctx.time.scale = 1; if (mit && this.gemeinsam.voraus().length) s.brich(new Stopp('weiter')); else s.fail(); }, this.s.auto ? 50 : 2300); }
 
   // --- Dinge
   /** meldet ein Ding an: liegt unter K.da[name], bis weg(name), Scheitern oder Abbruch */
@@ -57,8 +57,8 @@ export class Werk {
   /** Spieler sofort ans Steuer, Motor an, rollt mit tempo m/s */
   steige(v, { tempo = 0, motor = true } = {}) { const { player, cam } = this.ctx; if (player.vehicle !== v) { if (player.vehicle) player.exit?.(true); v.schonAn = motor; player.enter(v); v.schonAn = false; } v.starten?.(true); if (tempo) { v.vel?.set?.(-sin(v.heading) * tempo, v.vel.y ?? 0, -cos(v.heading) * tempo); if ('speed' in v) try { v.speed = tempo; } catch { /* nur lesbar */ } } if (cam) { cam.yaw = v.heading; cam.snap?.(true); } return v; }
   setze(v, x, z, h, y) { stelleWagen(v, x, z, h, y); }
-  ronny(o) { const r = new Ronny(this, o); this.leute.add(r); this.s.merke(() => r.weg()); return r; }
-  jaeger(o) { const j = new Jaeger(this, o); this.wagen_.add(j); this.s.merke(() => j.weg()); return j; }
+  ronny(o) { const r = new Ronny(this, o); this.leute.add(r); this.gemeinsam?.teile(this, 'r', r, 'faelle'); this.s.merke(() => r.weg()); return r; }
+  jaeger(o) { const j = new Jaeger(this, o); this.wagen_.add(j); this.gemeinsam?.teile(this, 'j', j, 'knall'); this.s.merke(() => j.weg()); return j; }
   schwan() { return this.da.schwan ?? this.ding('schwan', new GoldSchwan(this.ctx)); }
   /** Figur der Besetzung (LEUTE) in die Szene stellen, wie s.npc */
   figur(id, o = {}) { return this.s.npc(id, { ...LEUTE[id], ...o }); }

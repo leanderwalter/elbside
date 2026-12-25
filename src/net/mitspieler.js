@@ -56,7 +56,12 @@ export class Mitspieler {
       else { P.set(a.x + dx * u, a.y + dy * u, a.z + dz * u); V.set(dx, dy, dz).multiplyScalar(1 / T); }
       this.q.slerpQuaternions(a.q, b.q, u); this.#werte(a, b, u); if (this.weiter) { this.weiter = false; if (this.da) { this.fehler.copy(this.pos).addScaledVector(V, real).sub(P); if (this.fehler.lengthSq() > 64) this.fehler.set(0, 0, 0); } } sprung = this.letzt !== a && a.schnitt; this.letzt = a;
     }
-    if (sprung) { this.fehler.set(0, 0, 0); this.stat.sprung++; } else this.fehler.multiplyScalar(Math.exp(-7 * real)); this.pos.copy(P).add(this.fehler); this.#vorne(ziel + this.verzug + this.laufzeit, real, sprung, !(b.schnitt && t < R[k0].t)); this.#nachstoss(real, sprung); E.setFromQuaternion(this.q, 'YXZ'); S.h = this.heading = E.y; S.n = E.x; S.r = E.z; return sprung;
+    if (sprung) { this.fehler.set(0, 0, 0); this.stat.sprung++; } else this.fehler.multiplyScalar(Math.exp(-7 * real)); this.pos.copy(P).add(this.fehler); this.#vorne(ziel + this.verzug + this.laufzeit, real, sprung, !(b.schnitt && t < R[k0].t)); this.#nachstoss(real, sprung); this.#abstand(real); E.setFromQuaternion(this.q, 'YXZ'); S.h = this.heading = E.y; S.n = E.x; S.r = E.z; return sprung;
+  }
+  /** Coup zu zweit: Beide beginnen auf demselben Fleck und stoßen dort nicht zusammen. Solange er hier drinsteckt, wird er ein Stück daneben gezeigt */
+  #abstand(real) {
+    const P = this.ctx.player, v = P?.vehicle, p = v?.pos ?? P?.pos; let z = 0; if (this.ctx.coup && this.coup && p) { const nah = v?.kind === 'heli' || this.v?.kind === 'heli' ? 13 : v || this.S.art === 1 ? (v?.dims?.w ?? .8) / 2 + (this.v?.dims?.w ?? .8) / 2 + .7 : .95, d = Math.hypot(p.x - this.pos.x, p.y - this.pos.y, p.z - this.pos.z); z = nah * klemm(2 - d / nah, 0, 1) * (this.platz > (this.ctx.zusammen.platz ?? 0) ? 1 : -1); }
+    this.quer = (this.quer ?? 0) + (z - (this.quer ?? 0)) * zu(real, 3); if (Math.abs(this.quer) < .01) return; const h = v?.heading ?? P.heading; this.pos.x += Math.cos(h) * this.quer; this.pos.z -= Math.sin(h) * this.quer;
   }
   /** nah am eigenen Wagen: seine Lage jetzt statt vorhin, aus dem neuesten Paket mit Tempo und Drehung hochgerechnet; this.vor blendet weich zwischen beidem */
   #vorne(jetzt, real, sprung, ok) {

@@ -75,7 +75,7 @@ export default {
   },
   /** Wagen der Mitspieler gegen den eigenen, und nur gegen den: So entscheidet jeder Rechner über seinen Wagen. Wer ineinander auftaucht (Start, Teleport, eingestiegen), fährt erst heraus und ist danach fest. -> Zahl der Paare */
   _gastPaare(pv, P) {
-    const neu = this._gp !== pv || this._gsprung; this._gp = pv; this._gsprung = false; if (neu) for (const g of this.gaeste) g.drin = true; if (!pv || pv.driver !== 'player' || pv.kinematic || pv.solid === false || !this.active.includes(pv) || pv.wheelsOnGround === 0 && (pv.kind === 'plane' || pv.kind === 'heli' && pv.pos.y > 30)) return 0; let n = 0;
+    const neu = this._gp !== pv || this._gsprung; this._gp = pv; this._gsprung = false; if (neu) for (const g of this.gaeste) g.drin = true; if (this.ctx.coup || !pv || pv.driver !== 'player' || pv.kinematic || pv.solid === false || !this.active.includes(pv) || pv.wheelsOnGround === 0 && (pv.kind === 'plane' || pv.kind === 'heli' && pv.pos.y > 30)) return 0; let n = 0;
     for (const g of this.gaeste) { if (!g.core || g.solid === false) continue; const r = pv.rad + g.rad + 4; if (Math.abs(pv.pos.x - g.pos.x) > r || Math.abs(pv.pos.z - g.pos.z) > r) { g.drin = false; continue; } if (g.drin !== false && (g.drin = collidePair(pv, g, true))) continue; P.push(pv, g); n++; } return n;
   },
   _around(v) { const l = this._near ??= []; l.length = 0; for (const o of this.list) if (o !== v && Math.abs(o.pos.x - v.pos.x) < 45 && Math.abs(o.pos.z - v.pos.z) < 45) l.push(o); return l; },

@@ -7,8 +7,8 @@ export default {
   schild: (b) => ({ gold: 'Gold', silber: 'Silber', bronze: 'Bronze' })[b.medaille] + `, ${b.punkte} %`, bestes: (b) => `Beste Wertung ${({ gold: 'Gold', silber: 'Silber', bronze: 'Bronze' })[b.medaille]}, ${b.punkte} % in ${zeit(b.zeit)}.`,
   ruf: (weg) => `Max hat ein Ding für dich: „Der goldene Schwan“. Er wartet am Markt, ${weg} von hier.`,
   szenen: [
-    { id: 'auftakt', name: 'Am Markt', lade: () => import('../coup/auftakt.js') }, { id: 'strasse', name: 'Auf der B 2', lade: () => import('../coup/strasse.js') }, { id: 'zug', name: 'Auf dem Güterzug', lade: () => import('../coup/zug.js') }, { id: 'luft', name: 'Über der Elbe', lade: () => import('../coup/luft.js') },
-    { id: 'sprung', name: 'Am Fallschirm', lade: () => import('../coup/sprung.js') }, { id: 'wasser', name: 'Auf der Elbe', lade: () => import('../coup/wasser.js') }, { id: 'flucht', name: 'Quer durch die Stadt', lade: () => import('../coup/flucht.js') }, { id: 'finale', name: 'Zurück am Markt', lade: () => import('../coup/finale.js') }],
+    { id: 'auftakt', name: 'Am Markt', lade: () => import('../coup/auftakt.js') }, { id: 'strasse', treff: true, name: 'Auf der B 2', lade: () => import('../coup/strasse.js') }, { id: 'zug', name: 'Auf dem Güterzug', lade: () => import('../coup/zug.js') }, { id: 'luft', name: 'Über der Elbe', lade: () => import('../coup/luft.js') },
+    { id: 'sprung', name: 'Am Fallschirm', lade: () => import('../coup/sprung.js') }, { id: 'wasser', name: 'Auf der Elbe', lade: () => import('../coup/wasser.js') }, { id: 'flucht', treff: true, name: 'Quer durch die Stadt', lade: () => import('../coup/flucht.js') }, { id: 'finale', name: 'Zurück am Markt', lade: () => import('../coup/finale.js') }],
   /** Endkarte: fünf Ziele zu je 20 Punkten, knapp daneben zählt anteilig */
   abrechnung(l) {
     const q = l.schuesse ? l.treffer / l.schuesse : 0, teil = (x) => Math.max(0, Math.min(1, x)), Z = [

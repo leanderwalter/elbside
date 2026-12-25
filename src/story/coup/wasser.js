@@ -31,7 +31,7 @@ class Regie {
   }
   #fahre(dt) { const S = this.schiff; if (!S || S.v.removed) return; const u = S.m > 1500 ? 0 : S.u; S.m += u * dt; const p = this.ort(S.m, S.q, this.sp ??= {}), a = this.ort(S.m + 34, S.q, this.sa ??= {}), b = this.ort(S.m - 34, S.q, this.sb ??= {}); S.h = atan2(-(a.x - b.x), -(a.z - b.z)); S.v.drive(p.x, p.z, S.h, u, dt || .016); }
   /** Boot an Bahnmeter m; Bauen kostet, deshalb höchstens eins je Bild */
-  boot(m, quer, o = {}, art = Flitzer) { this.zuender.push(() => { const p = this.ort(m, quer), b = new art(this.K, this, { x: p.x, z: p.z, h: p.heading + (o.dreh ?? 0), ...o }); this.K.wagen_.add(b); this.mein(() => b.weg()); o.da?.(b); }); }
+  boot(m, quer, o = {}, art = Flitzer) { this.zuender.push(() => { const p = this.ort(m, quer), b = new art(this.K, this, { x: p.x, z: p.z, h: p.heading + (o.dreh ?? 0), ...o }); this.K.wagen_.add(b); if (art === Flitzer) this.K.gemeinsam?.teile(this.K, 'j', b, 'knall'); this.mein(() => b.weg()); o.da?.(b); }); }
 
   // --- je Bild ---
   update(dt) {

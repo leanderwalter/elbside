@@ -24,6 +24,7 @@
 import { Szene, Stopp, schlaf, stelleWagen } from './story-szene.js';
 import { obj, zahl } from './shop-stand.js';
 import { spieleCoup } from './coup/coup.js';
+import { Gemeinsam } from './coup/gemeinsam.js';
 import { t } from '../core/i18n.js';
 import { typ } from '../ui/menu.js';
 const dateien = import.meta.glob('./missionen/m*.js'), teile = import.meta.glob(['./mission-*.js', '../ui/mission-anzeige.js']);
@@ -133,7 +134,7 @@ Bot.prototype.launig = function (dt, v, fahrt) {
 export default {
   id: 'missionen', liste: [], aktiv: null, lauf: null, bot: null, sprung: false, bereit: false,
   async init(ctx) {
-    this.ctx = ctx; const S = this, L = (await Promise.all(Object.entries(dateien).map(async ([p, f]) => { try { return (await f()).default; } catch (e) { console.error('[missionen]', p, e); return null; } }))).filter((m) => m?.id && (m.run || m.coup)); this.alle = new Map(L.map((m) => [m.id, m]));
+    this.ctx = ctx; this.gemeinsam = new Gemeinsam(this); const S = this, L = (await Promise.all(Object.entries(dateien).map(async ([p, f]) => { try { return (await f()).default; } catch (e) { console.error('[missionen]', p, e); return null; } }))).filter((m) => m?.id && (m.run || m.coup)); this.alle = new Map(L.map((m) => [m.id, m]));
     this.liste = L.map((m) => ({ id: m.id, m, titel: m.titel, unter: m.unter, kurz: m.kurz, start: m.marke ?? m.start, get mal() { return zahl(S.stand[m.id]?.mal); }, get beste() { const b = obj(S.stand[m.id]?.beste); return Number.isFinite(b.schnitt) || Number.isFinite(b.punkte) ? b : null; } }));
     ctx.bus.on('ready', () => { ctx.ui.phone?.register?.(this.app()); this.menue(); }); ctx.bus.on('play', () => { this.bereit = true; }); this.takt = 0; this.ring = null;
     addEventListener('unhandledrejection', (e) => { if (e.reason instanceof Stopp) e.preventDefault(); });
@@ -285,7 +286,7 @@ export default {
 
   update(dt, ctx) {
     const L = this.lauf; if (L) { if (L.zeit === L.s.zeit) L.s.update(dt); L.zeit = L.s.zeit; this.bot?.update(dt); } // sonst läuft die Szene schon über story.update
-    if ((this.takt -= dt) <= 0) { this.takt = .4; this.marke(); this.ruf(); }
+    this.gemeinsam.taste(); this.gemeinsam.bild(); if ((this.takt -= dt) <= 0) { this.takt = .4; this.marke(); this.ruf(); }
     const p = ctx.player, v = p?.vehicle; let nah = null; if (v && !L && abs(v.speed ?? 0) < 4) for (const l of this.liste) if (hypot(v.pos.x - l.start.x, v.pos.z - l.start.z) < 6 && this.frei()) nah = l; // auch vom Sattel aus
     if (nah !== this.nah) { this.nah = nah; ctx.ui.prompt('mission:marke', nah ? `[${t(ctx.input.label('talk'))}] ${this.schild(nah)}` : null, { key: 'talk', label: nah && this.schild(nah) }); } if (nah && ctx.input.pressed('talk') && !p.locked && !ctx.ui.isOpen?.()) { ctx.input.eat('talk'); this.start(nah.id); }
   },
