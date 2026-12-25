@@ -139,6 +139,16 @@ Ereignisse: `weihnacht:stern {was: 'weg'|'spur'|'da'|'fertig', n}`, `weihnacht:t
 - Fahrzeuge von Mitspielern stehen in `vehicles.gaeste`, nie in `vehicles.list`: kein Klauen, kein Beschuss, kein Speichern. Zusammenstoßen können sie nur mit dem eigenen Wagen (`vehicles._gastPaare`); verschoben wird dabei nur der eigene, siehe Kopf von `net/mitspieler.js`. Wer dem eigenen Zustand etwas Sichtbares hinzufügt, ergänzt `#zustand` in `zusammen.js` und `mitspieler.js`.
 - Prüfungen: `.shots/netz/` (`raumtest.mjs lokal|echt [firefox|webkit]`, `messung.mjs`, `drei.mjs`, `alle.mjs`, `blatt.mjs`, `echt.mjs`).
 
+### rennen (`src/net/rennen*.js`): Wettrennen für bis zu drei Leute, allein gegen die Uhr
+- Neue Strecke = Eintrag in `rennen-strecken.js` (Name, Wagen, Start, Treff, Wegpunkte, Runden, Medaillenzeiten). Karte, Handy und Neu-Blatt nehmen sie von selbst auf. Beide fahren dieselbe Strecke; `raus()` verlässt das Rennen ganz, `ctx.rennen.lauf` ist gesetzt, solange eins läuft.
+- `flug: true` (Düsenring): Ringe statt Straße, `rennen-luft.js`. Verpasster Ring kostet 3 s, nach einem Absturz geht es 260 m weiter hinten in der Luft weiter.
+
+### Totalschaden (`src/vehicles/feuer.js`): `vehicles.feuer`
+- Aufpralle ab 9 m/s Tempoänderung zählen (`v.kracher`), nur wenn der Spieler fährt und weder Rennen, Mission, Auftrag noch Minispiel läuft. Beim zehnten `zuende(v)`: `v.brennt` zählt 6 s herunter, dann Knall und `v.wrack`. Rund um die Schule geht der Wagen nur aus. Das eigene Auto kommt heil an den Straßenrand zurück, fremde Wracks verschwinden. Mitspieler sehen Feuer und Knall, abbekommen können sie nichts.
+
+### Übersicht zu Fuß mit Waffe (`player/camera.js`, `player/waffe.js`)
+- Zweimal kurz zurück dreht den Blick um (`cam.umdrehen`), beim Laufen geht er mit. Anlegen schwenkt auf den, der einem etwas will (`waffe._droht`: Coup-Gegner, Polizei im Einsatz), rundum; Passanten nur vorn und nur ohne Maus. Rote Pfeile zeigen Gegner außerhalb des Bildes. Mit dem Steuerkreuz drehen links und rechts den Blick, wenn beim Zielen kein Ziel da ist (`waffe.dreht`).
+
 ### save: `get(k, voreinstellung), set(k, v), money, addMoney(n, grund)`; interact: `add({x,z,y?,r,label,key:'use'|'talk',enabled?,action}) -> entfernen()`; bus: `on, once, emit`.
 Unlesbares oder Unpassendes im Spielstand zählt als nicht vorhanden (Original unter `elbside.kaputt.<k>`), `set` gibt `true`, wenn es wirklich gespeichert ist, sonst Ereignis `save:voll`. Neuer Aufbau eines Spielstands: `STAND` und `UMZUG` in `core/save.js`. Steht die Figur direkt an einem freien Zweirad, gehört F dem Aufsteigen und das Ding daneben (prio ≤ 1) bekommt E.
 Weitere Ereignisse: `play, pause, ready, minigame:start {id}, minigame:end {id, score, medal, failed}, money, settings, tile:buildings, collect {id}, story:step {id}, job:done {id}, vehicle:crash {v, force}`.
