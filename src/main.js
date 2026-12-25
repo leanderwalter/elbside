@@ -20,9 +20,10 @@ async function start() {
   const bus = new Bus(), save = new Save(bus);
   let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: (q.get('q') ?? save.get('settings', {})?.quality) === 'low' /* nur Niedrig zeichnet die Szene direkt auf die Leinwand; sonst glättet gfx/post.js, und vierfache Punkte in voller Bildschirmauflösung kosten nur Zeit */, powerPreference: 'high-performance', preserveDrawingBuffer: q.has('test') }); } catch (e) { return Lader.ohneGrafik(e.message); }
   renderer.debug.checkShaderErrors = q.has('test'); /* die Fehlersuche fragt den Treiber dreimal je Programm und wartet jedes Mal */ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.1;
-  const SET = { lang: getLang(), quality: 'auto', volume: .8, music: .5, sens: 1, invertY: false, units: 'kmh', fov: 60, blood: false, minimap: true, subtitles: true, sprechen: false };
+  const SET = { lang: getLang(), quality: 'medium', volume: .8, music: .5, sens: 1, invertY: false, units: 'kmh', fov: 60, blood: false, minimap: true, subtitles: true, sprechen: false };
   const settings = { ...SET, ...save.get('settings', {}), set(k, v) { this[k] = v; const { set, ...rest } = this; save.set('settings', rest); if (k === 'lang') setLang(v); bus.emit('settings', { k, v }); } };
   if (q.get('q')) settings.quality = q.get('q');
+  if (!['low', 'medium', 'high'].includes(settings.quality)) settings.quality = 'medium'; // früher gab es noch „Auto“, das war dasselbe
   setLang(settings.lang);
   const ctx = {
     THREE, renderer, canvas, uiRoot: document.getElementById('ui'), scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(settings.fov, 1, .1, 14000),

@@ -175,7 +175,7 @@ const SCHRIFT = { normal: { n: 'Normal', m: 1, i: 1 }, gross: { n: 'Groß', m: 1
 const ruhig = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
 const REGLER = {
   bild: [
-    { k: 'quality', n: 'Grafik', art: 'wahl', opt: [['auto', 'Auto'], ['low', 'Niedrig'], ['medium', 'Mittel'], ['high', 'Hoch']], h: 'Mittel und Hoch achten selbst darauf, dass nichts ruckelt. Hoch zeigt mehr Einzelheiten und zeichnet dafür auf manchem Rechner etwas weicher. Ganz sauber erst nach einem Neustart.' },
+    { k: 'quality', n: 'Grafik', art: 'wahl', opt: [['low', 'Niedrig'], ['medium', 'Mittel'], ['high', 'Hoch']], h: 'Mittel sieht gut aus und lässt den Rechner kühl. Niedrig schont ihn am meisten. Hoch zeigt mehr Einzelheiten und braucht spürbar mehr Strom. Ganz sauber erst nach einem Neustart.' },
     { k: 'renderScale', n: 'Schärfe', art: 'zahl', a: .5, b: 1.5, st: .1, d: 1, f: pct, h: 'Die Obergrenze. Kommt die Grafikkarte nicht mit, zeichnet das Spiel von selbst gröber.' },
     { k: 'fov', n: 'Sichtfeld', art: 'zahl', a: 45, b: 95, st: 5, d: 60, f: (v) => v + '°' },
     { k: 'schrift', n: 'Textgröße', art: 'wahl', opt: Object.keys(SCHRIFT).map((k) => [k, SCHRIFT[k].n]), d: 'normal', h: 'Für Menü, Karten und alles, was beim Spielen im Bild steht.' },
