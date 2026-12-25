@@ -36,7 +36,7 @@ export class Mitspieler {
     if (j - this.minT > 4000) { this.min[1] = this.min[0]; this.min[0] = ab; this.minT = j; } else if (ab < this.min[0]) this.min[0] = ab; this.zitter = Math.max(ab - Math.min(this.min[0], this.min[1]), this.zitter * .985);
     const p = this.n ? this.ring[this.kopf] : null; this.kopf = (this.kopf + 1) % N; const e = this.ring[this.kopf]; this.n = Math.min(N, this.n + 1); for (const k in roh) if (k !== 'e') e[k] = roh[k]; for (let i = 0; i < 8; i++) e.e[i] = roh.e[i]; e.q.setFromEuler(E.set(roh.n, roh.h, roh.r));
     const T = p ? (e.t - p.t) / 1000 : 0; e.schnitt = !p || e.sprung !== p.sprung || e.art !== p.art || e.art === 1 && e.fz !== p.fz || Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) > 12 + 1.6 * T * Math.max(Math.hypot(p.vx, p.vy, p.vz), Math.hypot(e.vx, e.vy, e.vz)); e.wr = e.schnitt || !(T > .005 && T < .3) ? 0 : klemm(wrap(e.h - p.h) / T, -5, 5);
-    if (this.sT > 0) { const l = this.sv.x ** 2 + this.sv.z ** 2; if (l > .01 && !e.schnitt) this.sv.multiplyScalar(1 - klemm(((e.vx - p.vx) * this.sv.x + (e.vz - p.vz) * this.sv.z) / l, 0, 1)); } /* der Stoß ist in seiner echten Bahn angekommen */ this.stat.pakete++; return true;
+    if (p && (this.sv.x || this.sv.z)) { const l = this.sv.x ** 2 + this.sv.z ** 2; if (l > .01 && !e.schnitt) this.sv.multiplyScalar(1 - klemm(((e.vx - p.vx) * this.sv.x + (e.vz - p.vz) * this.sv.z) / l, 0, 1)); } /* der Stoß ist in seiner echten Bahn angekommen */ this.stat.pakete++; return true;
   }
   #leeren() { this.n = 0; this.kopf = -1; this.uhrDa = false; this.min[0] = this.min[1] = Infinity; this.minT = 0; this.zitter = 0; }
   get verzug() { return klemm(105 + this.zitter, 120, 260); }
@@ -67,11 +67,11 @@ export class Mitspieler {
   }
   /** angestoßen: sofort zeigen, was drüben erst gleich passiert, dann in die echte Bahn zurückgleiten */
   #nachstoss(real, sprung) {
-    if (sprung) { this.sT = 0; this.sv.set(0, 0, 0); this.sp.set(0, 0, 0); return; } if (this.sT > 0) { this.sT -= real; this.sp.addScaledVector(this.sv, real); if (this.sT < .3) this.sv.multiplyScalar(Math.exp(-14 * real)); if (this.sT <= 0) this.sv.set(0, 0, 0); } if (this.sp.lengthSq() < 1e-6) { if (this.sT <= 0) return; } else if (this.sT < .3) this.sp.multiplyScalar(Math.exp(-6 * real)); this.pos.add(this.sp); this.vel.add(this.sv);
+    if (sprung) { this.sT = 0; this.sv.set(0, 0, 0); this.sp.set(0, 0, 0); return; } const V = this.sv, P = this.sp; if (V.x || V.z) { P.addScaledVector(V, real); if (this.sT < .3) V.multiplyScalar(Math.exp(-14 * real)); if (V.lengthSq() < 1e-4) V.set(0, 0, 0); } if (this.sT > 0) this.sT -= real; if (this.sT < .3) P.multiplyScalar(Math.exp(-6 * real)); this.pos.add(P); this.vel.add(V);
   }
   /** aus collidePair: der eigene Wagen hat seinem diesen Impuls gegeben (N·s), mb = 1/Masse oder 0 (steht fest), rx/rz = Stelle neben seinem Schwerpunkt */
   #angestossen(ix, iz, mb, rx, rz) {
-    const j = performance.now(), L = this.erlitten; if (j - L.t > 500) L.x = L.z = 0; L.x -= ix; L.z -= iz; L.t = j; if (!mb) return; this.sv.x += ix * mb; this.sv.z += iz * mb; if (this.sv.lengthSq() > 900) this.sv.setLength(30); this.sT = .42; const r = this.raus ??= { x: 0, z: 0, rx, rz, mb, ab: j + 60 }; r.x += ix; r.z += iz;
+    const j = performance.now(), L = this.erlitten; if (j - L.t > 500) L.x = L.z = 0; L.x -= ix; L.z -= iz; L.t = j; if (!mb) return; this.sv.x += ix * mb; this.sv.z += iz * mb; if (this.sv.lengthSq() > 900) this.sv.setLength(30); if (Math.hypot(ix, iz) * mb > .8) this.sT = .42; /* nur ein echter Schlag wird gehalten; drücken beide mit Vollgas gegeneinander, liefe er sonst immer weiter weg */ const r = this.raus ??= { x: 0, z: 0, rx, rz, mb, ab: j + 60 }; r.x += ix; r.z += iz;
   }
   /** Echo da: Die halbe Umlaufzeit ist der Weg einer Nachricht; das schnellste der letzten acht zählt, wie bei der Uhr */
   echo(ms) { if (!(ms >= 0 && ms < 1500)) return; const U = this.umlauf; U.push(ms); if (U.length > 8) U.shift(); this.laufzeit = Math.min(150, Math.min(...U) / 2); }
@@ -81,7 +81,7 @@ export class Mitspieler {
   stossRein(d, nr) {
     const v = this.ctx.player?.vehicle, z = [d.x, d.z, d.rx, d.rz]; if (!z.every(Number.isFinite) || d.nr !== nr || !v?.core || v.driver !== 'player' || v.kinematic || v.solid === false || this.ctx.paused || !this.v || this.v.drin !== false || Math.hypot(this.pos.x - v.pos.x, this.pos.z - v.pos.z) > v.rad + this.v.rad + 8) return;
     const l = Math.hypot(d.x, d.z); if (l < 1) return; const nx = d.x / l, nz = d.z / l, L = this.erlitten, hatte = performance.now() - L.t < 500 ? L.x * nx + L.z * nz : 0, J = Math.min(l, v.mass * 30) - Math.max(0, hatte); if (J < l * .3 || J < v.mass * .8) return; this.stat.nachgeholt = (this.stat.nachgeholt ?? 0) + 1;
-    const x = v.p.x + klemm(d.rx, -v.rad, v.rad), z2 = v.p.z + klemm(d.rz, -v.rad, v.rad); v.wake(); v.impulse(nx * J, 0, nz * J, x, v.p.y - v.com.y * .25, z2); v.bumped = .35; v._crash(J / v.mass, x, v.p.y, z2, null, this.v); L.x = d.x; L.z = d.z; L.t = performance.now();
+    const x = v.p.x + klemm(d.rx, -v.rad, v.rad), z2 = v.p.z + klemm(d.rz, -v.rad, v.rad); v.wake(); v.impulse(nx * J, 0, nz * J, x, v.p.y - v.com.y * .25, z2); v.bumped = .35; v._crash(J / v.mass, x, v.p.y, z2, null, this.v); const r = this.raus; this.#angestossen(-nx * J, -nz * J, 1 / this.v.mass, 0, 0); this.raus = r; /* er hat dabei Schwung verloren: gleich so zeigen, sonst rammt er uns hier ein zweites Mal */
   }
   #werte(a, b, u) { const S = this.S; S.art = a.art; S.f = u > .5 ? b.f : a.f; S.fz = a.fz; S.pose = u > .5 ? b.pose : a.pose; S.lenk = misch(a.lenk, b.lenk, u); S.gas = misch(a.gas, b.gas, u); S.dreh = misch(a.dreh, b.dreh, u); for (let i = 0; i < 8; i++) S.e[i] = misch(a.e[i], b.e[i], u); }
 
