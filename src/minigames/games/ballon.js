@@ -80,7 +80,7 @@ export default {
     s.kam = { kurs: 165, pos: new THREE.Vector3(), blick: new THREE.Vector3(), dreh: 0, ruhe: 9, nah: 0, korb: 0 }; s.an = 0; s.t = 0; s.phase = 'warten'; s.wind = F.SCHICHTEN.map(() => ({}));
     if (ctx.player) { ctx.player.mode = 'free'; s.ich = ctx.player.person; s.ich?.play?.('idle'); } this.kahnSetzen(g, 0); this.zeichnen(g, 1 / 60); ctx.cam.override((c, dt) => this.kamera(g, c, dt), { blend: 0 });
     // solange die Startkarte offen ist, soll sich die Luft schon bewegen
-    s.warte = () => { if (g.running || s.zu) return; const dt = Math.min(.05, ctx.time.real); this.luft(g, dt); this.zeichnen(g, dt); requestAnimationFrame(s.warte); }; requestAnimationFrame(s.warte);
+    let vorhin = performance.now(); s.warte = (j) => { if (g.running || s.zu) return; const dt = Math.min(.05, Math.max(0, j - vorhin) / 1000); vorhin = j; this.luft(g, dt); this.zeichnen(g, dt); requestAnimationFrame(s.warte); }; requestAnimationFrame(s.warte);
   },
 
   start(g) {

@@ -24,21 +24,22 @@ Je Ort 20 bis 28 s warmlaufen lassen, dann 10 bis 12 s gemessen, Güte Mittel, v
 
 | Ort | Watt vorher | Watt nachher | Ersparnis | Szene vorher | Szene nachher | Aufrufe |
 |---|---|---|---|---|---|---|
-| Markt | 8,3 (2,4 / 5,9) | 5,9 (2,4 / 3,5) | 30 % | 1153 × 633 | 1209 × 664 | 377 → 357 |
-| Weihnachtsmarkt, abends | 9,0 (4,1 / 4,9) | 7,4 (3,9 / 3,5) | 18 % | 900 × 494 | 1013 × 556 | 432 → 413 |
-| Park | 8,0 (1,5 / 6,5) | 3,8 (1,4 / 2,4) | 53 % | 1406 × 772 | 1209 × 664 | 186 → 167 |
-| Nacht | 8,7 (1,9 / 6,7) | 5,1 (1,8 / 3,3) | 41 % | 1322 × 726 | 1209 × 664 | 268 → 266 |
-| Fahrt, 60 km/h | 8,4 (2,7 / 5,8) | 6,0 (2,4 / 3,6) | 28 % | 1125 × 618 | 1209 × 664 | 235 → 226 |
-| Pausenmenü | 8,8 | 0,8 | 91 % | | | |
+| Markt | 8,3 (2,4 / 5,9) | 5,8 (2,3 / 3,5) | 30 % | 1153 × 633 | 1209 × 664 | 377 → 379 |
+| Weihnachtsmarkt, abends | 9,1 (4,1 / 5,0) | 7,5 (4,0 / 3,5) | 18 % | 900 × 494 | 1013 × 556 | 424 → 430 |
+| Park | 8,0 (1,5 / 6,5) | 4,1 (1,3 / 2,8) | 48 % | 1406 × 772 | 1209 × 664 | 186 → 190 |
+| Nacht | 8,7 (1,9 / 6,7) | 5,0 (1,7 / 3,3) | 42 % | 1322 × 726 | 1209 × 664 | 268 → 277 |
+| Fahrt, 60 km/h | 8,4 (2,7 / 5,8) | 6,1 (2,5 / 3,6) | 28 % | 1125 × 618 | 1209 × 664 | 235 → 245 |
+| Pausenmenü | 8,8 | 0,9 | 90 % | | | |
 
 Stufen am Markt nachher: Niedrig 4,2 W, Mittel 5,9 W (Standard), Hoch 9,9 W (schärfer als früher, dafür wärmer).
 
 ## Was die Schritte tun
 - **3** Lichter ohne Beitrag überspringen, Innenraum-Abfrage im Nebel ohne Feldkopie (`gfx/welt.js`).
 - **4** Bodentabelle als Textur statt uniform-Feld (`world/terrain.js`); auf Mittel füllt der Bildregler die Karte nicht mehr auf (`GENUG` in `gfx/post.js`).
-- **5** Keine Matrizen unter Unsichtbarem, keine Schattenwürfe, die nicht ins Bild fallen können, Dachliste nur bei Änderung (`gfx/sicht.js`).
+- **5** Keine Matrizen unter Unsichtbarem, Dachliste nur bei Änderung (`gfx/sicht.js`).
 - **6** Stufen Niedrig, Mittel, Hoch; Mittel ist Standard.
 - **7** Teure Orte (`TEUER` in `gfx/post.js`) behalten ungefähr die frühere Auflösung.
+- **8** Nach unabhängiger Durchsicht: Das Weglassen von Schattenwerfern aus Schritt 5 ist wieder draußen (im Rückspiegel und in der fernen Karte hätten Schatten gefehlt, gespart hat es nichts Messbares). Der Bildregler schwingt auf anderen Karten nicht, stimmt auch bei 90 und 144 Hz und kennt Browser ohne Grafikuhr (`BLIND`).
 
 ## Was es schon gab oder nichts bringt
 - Schon vorher da: Instanzen für Wiederholtes, zusammengefasste Häuserblöcke mit Sichtprüfung, Fern-Fassungen, Nebel, ruhende Schattenkarte für Festes, keine neuen Objekte je Bild.
