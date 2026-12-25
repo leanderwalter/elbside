@@ -18,3 +18,29 @@ Gemessen mit `node tools/messung.mjs <ordner> <orte>`: fertige Webfassung, MacBo
 | 0 vorher | Pausenmenü | 8,8 | 6,4 | 60 | 6,8 | 379 | 0,97 | 174 | 1181 × 648 |
 | 2 Pause, 60 Bilder/s, Leinwand 1,5-fach | Markt | 9,7 | 5,8 | 60 | 9,6 | 381 | 0,97 | 176 | 1238 × 679 |
 | 2 | Pausenmenü | 1,2 | 0,4 | 5 | 2,8 | 385 | 0,97 | 159 | 1153 × 633 |
+
+## Ergebnis im Dauerbetrieb
+Je Ort 20 bis 28 s warmlaufen lassen, dann 10 bis 12 s gemessen, Güte Mittel, vorher = Stand `16ce692`. Alle Orte vorher wie nachher mit 60 Bildern/s. Klammern: Prozessor / Grafik.
+
+| Ort | Watt vorher | Watt nachher | Ersparnis | Szene vorher | Szene nachher | Aufrufe |
+|---|---|---|---|---|---|---|
+| Markt | 8,3 (2,4 / 5,9) | 5,9 (2,4 / 3,5) | 30 % | 1153 × 633 | 1209 × 664 | 377 → 357 |
+| Weihnachtsmarkt, abends | 9,0 (4,1 / 4,9) | 7,4 (3,9 / 3,5) | 18 % | 900 × 494 | 1013 × 556 | 432 → 413 |
+| Park | 8,0 (1,5 / 6,5) | 3,8 (1,4 / 2,4) | 53 % | 1406 × 772 | 1209 × 664 | 186 → 167 |
+| Nacht | 8,7 (1,9 / 6,7) | 5,1 (1,8 / 3,3) | 41 % | 1322 × 726 | 1209 × 664 | 268 → 266 |
+| Fahrt, 60 km/h | 8,4 (2,7 / 5,8) | 6,0 (2,4 / 3,6) | 28 % | 1125 × 618 | 1209 × 664 | 235 → 226 |
+| Pausenmenü | 8,8 | 0,8 | 91 % | | | |
+
+Stufen am Markt nachher: Niedrig 4,2 W, Mittel 5,9 W (Standard), Hoch 9,9 W (schärfer als früher, dafür wärmer).
+
+## Was die Schritte tun
+- **3** Lichter ohne Beitrag überspringen, Innenraum-Abfrage im Nebel ohne Feldkopie (`gfx/welt.js`).
+- **4** Bodentabelle als Textur statt uniform-Feld (`world/terrain.js`); auf Mittel füllt der Bildregler die Karte nicht mehr auf (`GENUG` in `gfx/post.js`).
+- **5** Keine Matrizen unter Unsichtbarem, keine Schattenwürfe, die nicht ins Bild fallen können, Dachliste nur bei Änderung (`gfx/sicht.js`).
+- **6** Stufen Niedrig, Mittel, Hoch; Mittel ist Standard.
+- **7** Teure Orte (`TEUER` in `gfx/post.js`) behalten ungefähr die frühere Auflösung.
+
+## Was es schon gab oder nichts bringt
+- Schon vorher da: Instanzen für Wiederholtes, zusammengefasste Häuserblöcke mit Sichtprüfung, Fern-Fassungen, Nebel, ruhende Schattenkarte für Festes, keine neuen Objekte je Bild.
+- **Meshopt / Draco**: Es gibt keine Modelldateien, alles entsteht im Code. Die Geländedaten (2,9 MB) liegen etwa 7 % über der rechnerischen Untergrenze.
+- **KTX2**: Die Luftbilder sind WebP und werden beim Laden schon für die Grafikkarte gepackt; KTX2 wäre größer im Netz. Ladezeit bei 50 Mbit/s vorher 5,6 bis 5,8 s, nachher 5,6 bis 5,7 s.
