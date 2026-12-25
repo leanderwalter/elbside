@@ -23,14 +23,17 @@ export const GLSL_WELT = /* glsl */`
 uniform vec4 welt[ 8 ]; uniform vec4 weltI[ 17 ];
 float weltHash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * .1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
 float weltRausch( vec2 p ) { vec2 i = floor( p ), f = p - i; f = f * f * ( 3. - 2. * f ); return mix( mix( weltHash( i ), weltHash( i + vec2( 1, 0 ) ), f.x ), mix( weltHash( i + vec2( 0, 1 ) ), weltHash( i + vec2( 1, 1 ) ), f.x ), f.y ); }
-/** 1 = unter einem Dach oder in einem Raum (gfx/innen.js), am Rand weich */
+/** ein Kasten (a, b): wie weit steckt P darin */
+float weltKasten( vec3 P, vec4 a, vec4 b ) {
+  if ( P.y < b.z || P.y > b.w ) return 0.;
+  vec2 q = P.xz - a.xy; float weg = abs( b.x ) + b.y + 1.2; if ( dot( q, q ) > weg * weg ) return 0.; /* weit daneben: spart fast immer alles Weitere */ float st = length( a.zw ); a.zw /= st; q = vec2( q.x * a.z - q.y * a.w, q.x * a.w + q.y * a.z ); float k = b.x < 0. ? ( b.y > 0. ? clamp( b.y * .25, .05, .6 ) : .6 ) : .12, d = b.y > 0. ? max( abs( q.x ) - abs( b.x ), abs( q.y ) - b.y ) : length( q ) - abs( b.x );
+  return st - st * smoothstep( - k, k, d );
+}
+/** 1 = unter einem Dach oder in einem Raum (gfx/innen.js), am Rand weich. Ausgeschrieben statt als Schleife: Mit weltI[ i ] kopiert der Treiber das ganze Feld für jeden Bildpunkt, auch wenn die Stelle nie drankommt. Das war ein Drittel der Grafiklast. */
 float weltInnen( vec3 P ) {
-  float r = 0.; int n = int( weltI[ 0 ].x );
-  for ( int i = 0; i < 8; i ++ ) {
-    if ( i >= n ) break; vec4 a = weltI[ i * 2 + 1 ], b = weltI[ i * 2 + 2 ]; if ( P.y < b.z || P.y > b.w ) continue;
-    vec2 q = P.xz - a.xy; float weg = abs( b.x ) + b.y + 1.2; if ( dot( q, q ) > weg * weg ) continue; /* weit daneben: spart fast immer alles Weitere */ float st = length( a.zw ); a.zw /= st; q = vec2( q.x * a.z - q.y * a.w, q.x * a.w + q.y * a.z ); float k = b.x < 0. ? ( b.y > 0. ? clamp( b.y * .25, .05, .6 ) : .6 ) : .12, d = b.y > 0. ? max( abs( q.x ) - abs( b.x ), abs( q.y ) - b.y ) : length( q ) - abs( b.x );
-    r = max( r, st - st * smoothstep( - k, k, d ) );
-  }
+  float r = 0., n = weltI[ 0 ].x; if ( n < .5 ) return r; r = weltKasten( P, weltI[ 1 ], weltI[ 2 ] );
+  if ( n > 1.5 ) { r = max( r, weltKasten( P, weltI[ 3 ], weltI[ 4 ] ) ); if ( n > 2.5 ) r = max( r, weltKasten( P, weltI[ 5 ], weltI[ 6 ] ) ); if ( n > 3.5 ) r = max( r, weltKasten( P, weltI[ 7 ], weltI[ 8 ] ) );
+    if ( n > 4.5 ) { r = max( r, weltKasten( P, weltI[ 9 ], weltI[ 10 ] ) ); if ( n > 5.5 ) r = max( r, weltKasten( P, weltI[ 11 ], weltI[ 12 ] ) ); if ( n > 6.5 ) r = max( r, weltKasten( P, weltI[ 13 ], weltI[ 14 ] ) ); if ( n > 7.5 ) r = max( r, weltKasten( P, weltI[ 15 ], weltI[ 16 ] ) ); } }
   return r;
 }
 /** Himmelsfarbe am Horizont in Richtung d (normiert) */
@@ -163,18 +166,21 @@ float weltSonnenschatten() {
 }
 #endif
 `;
+// Lichter, die an diesem Bildpunkt nichts beitragen (Laternen und Scheinwerfer am Tag, alles außer Reichweite, Sonne im Schatten), kosten nur die Abfrage: Das Glanzlicht dahinter ist das Teure. Das Bild bleibt dasselbe.
 patch('lights_fragment_begin', /(for \( int i = 0; i < NUM_DIR_LIGHTS; i \+\+ \) \{)([\s\S]*?)(\n\t\})/, (_, a, b, c) => {
-  const body = b.replace(/#if defined\( USE_SHADOWMAP \) && \( UNROLLED_LOOP_INDEX < NUM_DIR_LIGHT_SHADOWS \)/, `#if defined( WELT ) && UNROLLED_LOOP_INDEX == 0
-			directLight.color *= weltWolkenschatten( weltP );
-		#endif
-		#if defined( WELT_KASKADE ) && UNROLLED_LOOP_INDEX == 0
+  const body = b.replace(/#if defined\( USE_SHADOWMAP \) && \( UNROLLED_LOOP_INDEX < NUM_DIR_LIGHT_SHADOWS \)/, `#if defined( WELT_KASKADE ) && UNROLLED_LOOP_INDEX == 0
 			#if defined( STANDARD ) && ! defined( USE_CLEARCOAT )
 			if ( dot( geometryNormal, directLight.direction ) <= 0. ) directLight.color = vec3( 0. ); else // von der Sonne abgewandt: dunkel auch ohne die Schattenkarte zu lesen
 			#endif
 			directLight.color *= receiveShadow ? weltSonnenschatten() : 1.0;
-		#elif defined( USE_SHADOWMAP ) && ( UNROLLED_LOOP_INDEX < NUM_DIR_LIGHT_SHADOWS )`);
+		#elif defined( USE_SHADOWMAP ) && ( UNROLLED_LOOP_INDEX < NUM_DIR_LIGHT_SHADOWS )`).replace('RE_Direct( directLight', `#if defined( WELT ) && UNROLLED_LOOP_INDEX == 0
+			if ( directLight.color.g > 0. ) directLight.color *= weltWolkenschatten( weltP );
+		#endif
+		if ( directLight.color.r + directLight.color.g + directLight.color.b > 0. ) RE_Direct( directLight`);
   return `${a}\n\t\t#if ! ( defined( WELT_KASKADE ) && UNROLLED_LOOP_INDEX == 1 )${body}\n\t\t#endif${c}`;
 });
+for (const [L, art] of [['pointLight', 'POINT'], ['spotLight', 'SPOT']]) patch('lights_fragment_begin', new RegExp(`(for \\( int i = 0; i < NUM_${art}_LIGHTS; i \\+\\+ \\) \\{\\s*${L} = ${L}s\\[ i \\];)([\\s\\S]*?RE_Direct\\([^;]*;)`), (_, a, b) => `${a}
+		if ( ${L}.color.r + ${L}.color.g + ${L}.color.b > 0. && ( ${L}.distance <= 0. || distance( ${L}.position, geometryPosition ) < ${L}.distance ) ) {${b.replace('RE_Direct(', 'if ( directLight.visible ) RE_Direct(')} }`);
 
 // --- Tonwertkurve: AgX mit etwas mehr Kontrast und Farbe, warmen Lichtern, kühlen Schatten. renderer.toneMapping = CustomToneMapping ---
 patch('tonemapping_pars_fragment', 'vec3 CustomToneMapping( vec3 color ) { return color; }', /* glsl */`vec3 CustomToneMapping( vec3 color ) {
