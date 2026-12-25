@@ -1,0 +1,15 @@
+/* „Neu in der Stadt“ (ui/neu.js): als Blatt und als App im Handy */
+.nw { width: min(62em, 94vw); max-height: 92vh; display: flex; flex-direction: column; padding: 1.1em 1.5em .8em; pointer-events: auto; }
+.nw header { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding-bottom: .6em; border-bottom: .16em solid var(--tinte); } .nw h3 { margin: 0; font-size: 2.1em; }
+.nw-inhalt { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 0 2em; }
+.nw-fuss { margin: .5em 0 0; font: italic 500 .92em/1.3 var(--schrift-buch); color: var(--tinte-2); }
+.nw section, .nw-app section { display: flex; flex-direction: column; align-items: flex-start; gap: .45em; padding: .8em 0 .9em; border-bottom: .06em solid rgb(20 17 15 / .28); }
+.nw section h4, .nw-app section h4 { margin: 0; font-size: 1.35em; } .nw section p, .nw-app section p { margin: 0; line-height: 1.36; }
+.nw ul, .nw-app ul { margin: 0; padding: 0; list-style: none; display: grid; gap: .28em; } .nw li, .nw-app li { display: flex; align-items: center; gap: .6em; line-height: 1.2; } .nw .k, .nw-app .k { display: inline-flex; gap: .2em; min-width: 4.1em; flex: none; }
+.nw-finger { padding: .3em .6em; border-radius: 1em; background: var(--gruen); color: var(--papier); font: 700 .85em/1 var(--schrift-plakat); }
+.nw dl, .nw-app dl { display: grid; grid-template-columns: auto auto; gap: .05em 1.4em; margin: 0; font-variant-numeric: tabular-nums; } .nw dd, .nw-app dd { margin: 0; text-align: right; font-weight: 700; }
+.nw .knopf, .nw-app .knopf { margin-top: .2em; } .nw-kn { display: flex; flex-wrap: wrap; gap: .5em; }
+@media (max-width: 640px) { .nw { padding: .9em 1em .6em; } .nw-inhalt { grid-template-columns: 1fr; } .nw h3 { font-size: 1.6em; } }
+@media (max-height: 480px) { .nw { max-height: 97vh; padding: .6em 1em .4em; } .nw h3 { font-size: 1.5em; } .nw-fuss { display: none; } }
+/* langes Pausenblatt: der Spruch macht Platz, sonst läge er auf den Zeilen */
+.em-pause .em-liste:has(> li:nth-child(10)) ~ .em-spruch { display: none; }

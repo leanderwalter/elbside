@@ -8,6 +8,12 @@ export const ZAHNRAD = RAD;
 const HANDY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M7 2H17Q18.5 2 18.5 3.5V20.5Q18.5 22 17 22H7Q5.5 22 5.5 20.5V3.5Q5.5 2 7 2ZM7.5 4.5V18H16.5V4.5ZM12 19A1 1 0 1 0 12.1 19Z"/></svg>', PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4H10V20H6ZM14 4H18V20H14Z"/></svg>';
 const rund = (s, rot) => `<i class="hi-k ${rot ? 'rot' : ''}">${s}</i>`, stick = (quer) => `<i class="hi-s ${quer ? '' : 'hoch'}">${quer ? '<b>◂</b><u></u><b>▸</b>' : '<b>▴</b><u></u><b>▾</b>'}</i>`, ecke = (s) => `<i class="hi-e">${s}</i>`, gelb = (s) => `<i class="hi-g">${s}</i>`;
 /** [Überschrift, [Was, Farbe, Laptop [Aktionen, Text], Handy [Bild, Text], Gamepad [Knöpfe oder Aktionen, Text]]] */
+const T = (ctx, a) => ctx.t(ctx.input.name?.(ctx.input.bind[a]?.k?.[0]) ?? a);
+const EXTRAS = [ // [Was, Farbe, Laptop, Handy, Gamepad, kleiner Controller]: was es neu gibt; ausführlich im Blatt „Neu in der Stadt“ (neu.js)
+  ['Waffen kaufen', 'd', 'map', 'Karte', 'Bei „Rohr & Riegel“ im Hafen Kleinwittenberg, ab 20 €. Auf der Karte wählen, „Sofort hin“.'],
+  ['Geld machen', 'd', 'phone', 'Handy', '„Arbeit“ für Schichten, „Krumme Dinger“ für Autos, Schutzgeld und peinliche Fotos.'],
+  ['Leute umfahren', 'b', 'fwd', 'Gas', 'Draufhalten. Danach kommt die Polizei. Blut lässt sich in den Einstellungen abschalten.'],
+];
 const blaetter = (ctx) => [
   ['Fahren', [
     ['Aufsteigen', 'c', [['use'], 'Neben die Schwalbe stellen und drücken.'], [gelb('Aufsteigen'), 'Erscheint, sobald du neben ihr stehst.'], [['use'], 'Neben die Schwalbe stellen und drücken.']],
@@ -24,7 +30,7 @@ const blaetter = (ctx) => [
     ['Schneller', 'b', [['sprint'], 'Beim Laufen dazu halten. Hilft auch auf der Schwalbe.'], [rund('Klein machen'), 'Auf der Schwalbe halten, dann bremst der Wind weniger.'], [['sprint'], 'Beim Laufen dazu. Hilft auch auf der Schwalbe.']],
     ['Springen', 'b', [['jump'], 'Auch zum Klettern.'], [rund('Hüpfen'), 'Auch zum Klettern.'], [['jump'], 'Auch zum Klettern.']],
     ['Reden, mitspielen', 'c', [['talk', 'use'], 'Unten im Bild steht, wann es geht.'], [gelb('Reden'), 'Unten in der Mitte erscheint, was gerade geht.'], [['talk', 'use'], 'Unten im Bild steht, wann es geht.']],
-    ['Schanze bauen', 'b', [['schanze'], 'Hinstellen, drehen, bauen, drüberspringen. Steht auch in der Pause.'], [ecke(PAUSE), 'Pause, dann „Schanze bauen“. Oder im Handy die App.'], [['schanze'], 'Zu Fuß. Im Fahrzeug über die Pause.']],
+    ['Schanze bauen', 'b', [['schanze'], () => `${T(ctx, 'jump')} ändert die Größe, ${T(ctx, 'yawL')} und ${T(ctx, 'yawR')} drehen. Steht auch in der Pause.`], [ecke(PAUSE), 'Pause, dann „Schanze bauen“. Oder im Handy die App.'], [['schanze'], 'Zu Fuß. A Größe, LB und RB drehen, Y baut, B fertig. Im Fahrzeug über die Pause.']],
     ...ctx.waffe?.arsenal?.mehrere ? [['Andere Waffe', 'b', [['waffenwahl'], 'Reihum. Mausrad und Zifferntasten gehen auch.'], [rund('Wech&shy;seln'), 'Erscheint, solange du eine Waffe in der Hand hast.'], [['waffenwahl'], 'Reihum, solange du eine Waffe in der Hand hast.']]] : [],
     ['Pistole', 'b', [['waffe'], 'Zieht sie. Linke Maustaste schießt, rechte zielt.'], [rund('Pis&shy;tole'), 'Zieht sie. Dann kommt der Knopf „Schuss“, der zielt mit.'], [['aim', 'fire'], 'Der erste zieht sie und zielt, der zweite schießt. Sie steckt von allein weg.']],
   ]],
@@ -34,6 +40,7 @@ const blaetter = (ctx) => [
     ['Handy im Spiel', 'd', [['phone'], () => `Hier starten Aufträge, auch „Reife Leistung“${edition.winter ? '. Und der Adventskalender' : ''}.`], [ecke(HANDY), 'Oben rechts. Dort starten Aufträge, auch „Reife Leistung“.'], [['phone'], 'Hier starten Aufträge, auch „Reife Leistung“.']],
     ['Pause, Hilfe', 'd', ['Esc', 'Oder das Zahnrad unten links anklicken.'], [ecke(PAUSE) + ecke(RAD), 'Oben rechts. Das Zahnrad führt immer hierher.'], ['Menu', 'Dort steht auch diese Hilfe.']],
   ]],
+  ['Neu', EXTRAS.map(([w, f, a, h, s]) => [w, f, [[a], s], [h === 'Gas' ? rund(h, 1) : ecke(h === 'Handy' ? HANDY : h), s], [a === 'fwd' ? 'RT' : [a], s]])],
 ];
 export const GERAETE = [['tast', 'Laptop'], ['touch', 'Handy'], ['pad', 'Gamepad']];
 
@@ -44,13 +51,14 @@ const KLEIN = (ctx) => [
     ['Driften', 'b', ['R'], 'Halten und lenken, beim Loslassen gibt es Schub. In der Luft geht es hoch.'], ['Schneller', 'b', ['L'], 'Halten, dann machst du dich klein. In der Luft geht es runter.'], ['Rückwärts', 'a', ['B'], 'Erst bremst es, im Stand geht es rückwärts.'], ['Licht, Radio', 'd', ['Select + ↓', '←'], 'Select festhalten, dazu das Steuerkreuz.'],
   ]],
   ['Zu Fuß', [
-    ['Reden, mitspielen', 'c', ['A'], 'Unten im Bild steht, wann es geht. Sonst springst du damit.'], ['Schneller', 'b', ['B halten'], 'Beim Laufen dazu.'], ['Zuschlagen, werfen', 'b', ['Y'], edition.winter ? 'Treten. Liegt Schnee, fliegt ein Schneeball.' : 'Treten oder werfen, was du in der Hand hast.'],
-    ...ctx.waffe ? [['Pistole', 'b', ['Y halten'], 'Ziehen und wegstecken. Mit L zielst du übers Steuerkreuz, R oder Y schießt.']] : [],
+    ['Reden, mitspielen', 'c', ['A'], 'Unten im Bild steht, wann es geht. Sonst springst du damit.'], ['Schneller', 'b', ['B halten'], 'Beim Laufen dazu.'], ['Schanze bauen', 'b', ['Start'], 'Dann „Schanze bauen“ und A. A Größe, L und R drehen, X baut, Y fertig.'], ['Zuschlagen, werfen', 'b', ['Y'], edition.winter ? 'Treten. Liegt Schnee, fliegt ein Schneeball.' : 'Treten oder werfen, was du in der Hand hast.'],
+    ...ctx.waffe ? [['Pistole', 'b', ['Y halten'], 'Ziehen und wegstecken. Mit L zielst du übers Steuerkreuz, R oder Y schießt.'], ['Andere Waffe', 'b', ['Select + ←'], 'Nächste Waffe, sobald du mehrere hast.']] : [],
   ]],
   ['Immer', [
     ['Umsehen', 'd', ['L', 'R'], 'Zu Fuß. Beim Laufen schwenkt die Kamera von allein mit.'], ['Karte', 'd', ['Select'], 'Ziele, Spiele, Läden. Mit L und R wird sie größer und kleiner.'], ['Handy im Spiel', 'd', ['Select halten'], `Hier starten Aufträge, auch „Reife Leistung“${edition.winter ? '. Und der Adventskalender' : ''}.`], ['Pause, Hilfe', 'd', ['Start'], 'Dort steht auch diese Hilfe.'],
     ['Auftrag', 'd', ['Select + ↑'], 'Select festhalten, dazu das Steuerkreuz nach oben.'], ['Andere Sicht', 'd', ['Select + →'], 'Kamera näher, weiter oder von oben.'], ['Im Menü', 'c', ['Steuerkreuz', 'A', 'B'], 'Wählen, bestätigen, zurück. L und R blättern die Reiter durch.'],
   ]],
+  ['Neu', EXTRAS.map(([w, f, a, , s]) => [w, f, [{ map: 'Select', phone: 'Select halten', fwd: 'A' }[a]], s])],
 ];
 /** Verbinden steht unten, ohne verbundenen Controller gleich unter der Zeichnung */
 const VERBINDEN = `<h3>Ver&shy;binden</h3><div class="hi-an"><div><p><b>So verbindest du ihn mit dem Mac</b></p><ol><li>A und Start zusammen drücken. Die Lampe blinkt dreimal je Runde.</li><li>Select drei Sekunden halten, bis sie schnell blinkt.</li><li>Am Mac unter Systemeinstellungen, Bluetooth „Wireless Controller“ verbinden.</li><li>Zurück ins Spiel und einen Knopf drücken.</li></ol><p>Beim nächsten Mal reicht Start.</p></div><div><p><b>Android:</b> mit B und Start einschalten, Select drei Sekunden halten, dann „8BitDo Zero 2 gamepad“ verbinden.</p><p><b>iPhone:</b> nicht versprochen. 8BitDo nennt es für dieses Modell nicht.</p><p><b>USB:</b> Laden geht damit, spielen nicht.</p><div class="em-reihe"><button class="em-kn grau" data-f data-a="padneu">Belegung stimmt nicht? Neu einrichten</button><button class="em-kn grau" data-f data-a="padtausch">A und B tauschen</button></div></div></div>`;
