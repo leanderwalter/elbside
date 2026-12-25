@@ -4,7 +4,9 @@
 //   taugt() -> 'ok' | 'voll' | 'gesperrt': merkt sich dieser Browser gerade wirklich etwas?
 //   FORM prüft einzelne Einträge Feld für Feld: Ein unbrauchbares Feld fällt weg (dann gilt der Anfangswert), ohne die Pflichtfelder zählt der ganze Eintrag als nicht vorhanden.
 //   STAND = Fassung des Spielstands. Ändert sich der Aufbau, STAND erhöhen und in UMZUG[alte Fassung] = (save) => {…} umbauen.
-export const STAND = 1, UMZUG = {};
+export const STAND = 2, STARTGELD = 250, UMZUG = {
+  1: (s) => { const m = s.get('money', null); if (typeof m === 'number') s.set('money', m + 200); }, // Startgeld stieg von 50 auf 250 €: wer schon spielt, bekommt den Unterschied einmal dazu
+};
 const mem = new Map(), VOR = 'elbside.', BILDER = 'fotos', BLEIBT = new Set(['settings', 'home.lang', 'stand.version']);
 const art = (v) => v === null ? 'null' : Array.isArray(v) ? 'liste' : typeof v === 'number' && !Number.isFinite(v) ? 'keine Zahl' : typeof v;
 const zahl = (a, b) => (v) => typeof v === 'number' && v >= a && v <= b, KARTE = zahl(-6000, 6000), STUNDE = zahl(0, 24), WETTER = new Set(['clear', 'cloudy', 'rain', 'fog', 'storm', 'snow']);
@@ -39,6 +41,6 @@ export class Save {
     this.bus?.emit('save:' + key, val); return r === 'ok';
   }
   reset() { for (const k of [...mem.keys()]) if (!BLEIBT.has(k)) mem.delete(k); try { for (const k of Object.keys(localStorage)) if (k.startsWith(VOR) && !BLEIBT.has(k.slice(VOR.length))) localStorage.removeItem(k); } catch { /* egal */ } this.bus?.emit('save:reset'); }
-  get money() { return this.get('money', 50); }
+  get money() { return this.get('money', STARTGELD); }
   addMoney(n, why) { n = Number(n); if (!Number.isFinite(n)) { console.error('[spielstand] Betrag ist keine Zahl:', why); return; } this.set('money', Math.max(0, Math.round((this.money + n) * 100) / 100)); this.bus?.emit('money', { delta: n, total: this.money, why }); }
 }

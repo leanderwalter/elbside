@@ -17,6 +17,7 @@ import { fuege, kiste, ding, leinwand, passt, PLAKAT } from './collectibles-bau.
 import { obj, liste, zahl } from './shop-stand.js';
 import { rollen } from './shop-rollen.js';
 import { takt } from '../core/takt.js';
+import { STARTGELD } from '../core/save.js';
 import './jobs-shop.css';
 const { hypot, sin, cos, PI, round, random } = Math, esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), wahl = (l) => l[random() * l.length | 0];
 /** Was die Geschichte verleiht oder schenkt: Name und Farbe wie im Kapitel. Moped und Schwalbe gehören ctx.schwalbe */
@@ -32,7 +33,7 @@ export default {
     this.grp = new THREE.Group(); this.grp.name = 'laeden'; ctx.scene.add(this.grp); ctx.bus.on('player:enter', ({ v, vehicle }) => { this.letztes = v ?? vehicle; }); ctx.bus.on('ready', () => { ctx.ui.phone?.register?.(this.zuhause.app()); const T = ctx.vehicles?.types; if (T && Object.keys(T).length > 5) this.garage = this.garage.filter((e) => T[e.type]); for (const typ of liste(ctx.save.get('fahrzeuge', []))) this.unlock(typ); if (this.garage.length) ctx.bus.emit('laden:garage', { n: this.garage.length }); });
   },
   lade() {
-    const { save } = this.ctx, s = obj(save.get('laden', {})); if (!Number.isFinite(save.money)) save.set('money', 50);
+    const { save } = this.ctx, s = obj(save.get('laden', {})); if (!Number.isFinite(save.money)) save.set('money', STARTGELD);
     this.garage = liste(s.garage).filter((e) => typeof e?.type === 'string').map((e, i) => ({ id: typeof e.id === 'string' ? e.id : 'g' + i, type: e.type, name: typeof e.name === 'string' ? e.name : this.titel(e.type), color: e.color ?? null, tuning: Math.max(0, Math.min(3, zahl(e.tuning) | 0)), ...(e.gabe ? { gabe: 1 } : null) })); this.outfits = [...new Set(['held', ...liste(s.outfits).filter((id) => OUTFITS.some((o) => o.id === id))])]; this.zahl = zahl(s.zahl);
   },
   merke() { this.ctx.save.set('laden', { garage: this.garage, outfits: this.outfits, zahl: this.zahl }); },
