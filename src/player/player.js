@@ -121,7 +121,7 @@ export default {
 
   // --- Laufen und Springen ---
   _foot(dt) {
-    const { input, world, cam, audio, bus } = this.ctx, free = this.free, p = this.pos, v = this.vel; let ix = free ? input.axis('x') : 0, iy = free ? input.axis('y') : 0, m = Math.hypot(ix, iy); if (m > 1) { ix /= m; iy /= m; m = 1; }
+    const { input, world, cam, audio, bus } = this.ctx, free = this.free, p = this.pos, v = this.vel; let ix = free ? input.axis('x') : 0, iy = free ? input.axis('y') : 0, m; if (cam?.kehrt && iy < 0) iy = -iy; /* gerade umgedreht: läuft weiter, wohin sie lief */ if (this.ctx.waffe?.dreht) ix *= .15; m = Math.hypot(ix, iy); if (m > 1) { ix /= m; iy /= m; m = 1; }
     const a = cam?.yaw ?? 0, s = Math.sin(a), c = Math.cos(a), dx = ix * c - iy * s, dz = -ix * s - iy * c, pad = input.lastDevice === 'gamepad' && !input.klein; // ohne Stick wie mit Tasten: halten heißt rennen
     if (pad && free && input.pressed('sprint')) this.latch = !this.latch; if (m < .3) this.latch = false; const sprint = this.sprinting = free && m > .5 && (pad ? this.latch : input.down('sprint')) && this.stumble < 0;
     const hv = Math.hypot(v.x, v.z), depth = this.level == null ? 0 : this.level - p.y; let sp = input.down('walk') && free ? WALK : sprint ? SPRINT : pad ? WALK + (RUN - WALK) * clamp((m - .35) / .5, 0, 1) : RUN; if (m < .1) sp = 0;

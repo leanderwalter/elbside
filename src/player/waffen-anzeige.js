@@ -20,5 +20,9 @@ export class Anzeige {
     if (!an) { if (this.glas && !this.glas.hidden) this.glas.hidden = true; return; } if (!this.glas) { this.glas = el('<div class="wf wf-rohr" hidden aria-hidden="true"><i></i><b></b></div>'); document.body.append(this.glas); /* unter Anzeige und Fingerknöpfen, sonst sieht man „Schuss“ nicht */ } if (this.glas.hidden) this.glas.hidden = false; const z = `${Math.round(75 / fov)}×`; if (this.z !== z) this.glas.lastElementChild.textContent = this.z = z;
   }
   update(dt) { if (this.t > 0 && (this.t -= dt) <= .3) { this.reihe.classList.add('raus'); if (this.t <= 0) this.reihe.hidden = true; } }
-  weg() { this.rohr(false); if (this.reihe && this.t > .3) this.t = .3; }
+  /** L: [{ a (rad, links positiv, 0 = geradeaus), n (m) }], höchstens 4 */
+  pfeile(L) {
+    if (!L.length && !this.ring) return; if (!this.ring) { this.ring = el('<div class="wf wf-ring" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'); this.ctx.uiRoot.append(this.ring); } const K = this.ring.children; for (let i = 0; i < 4; i++) { const q = L[i], e = K[i]; e.style.opacity = q ? Math.max(.7, 1 - q.n / 150) : 0; if (q) e.style.transform = `rotate(${(-q.a).toFixed(2)}rad) translateY(-8.5em)`; }
+  }
+  weg() { this.pfeile([]); this.rohr(false); if (this.reihe && this.t > .3) this.t = .3; }
 }

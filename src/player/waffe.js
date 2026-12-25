@@ -87,7 +87,7 @@ export default {
     this._rad(I, g); if (!this.an) return;
     // Der erste Klick ohne gefangene Maus fängt nur die Maus ein
     const taste = I.bind.fire.k?.some((k) => I.keys.has(k)); if (I.pressed('fire')) this.klick = !taste && !pad && !virt && !I.finger && !I.locked; if (!I.down('fire')) this.klick = false; const ab = I.down('fire') && !this.klick && !g; I.eat('fire');
-    if (I.finger && this.art.zoom && I.pressed('aim')) this.rohrAn = !this.rohrAn; /* am Handy schaltet der Knopf um, der Daumen muss ja noch zielen */ if (P.vehicle) this.rohrAn = false; /* im Sattel gibt es den Knopf nicht */ this.zielt = !g && (I.down('aim') && (I.locked || pad || !!I.finger) || this.rohrAn && !!I.finger); this._rohr(this.zielt && !!this.art.zoom && !P.vehicle && !this.laedt); if (this.rohr && cam) { const n = ctx.time.now; cam.yaw += cos(n * 1.3) * .0016 * dt; cam.pitch += cos(n * 2.1) * .0014 * dt; } /* Atem */ this._langsam(this.zielt && !P.vehicle); if (I.klein && cam) this._haftet(dt); if (ab || this.zielt) this.ruheT = 0; else if ((this.ruheT += dt) > 5 && this.vonLT) return this.weg(); // mit LT gezogen: steckt von allein wieder weg
+    if (I.finger && this.art.zoom && I.pressed('aim')) this.rohrAn = !this.rohrAn; /* am Handy schaltet der Knopf um, der Daumen muss ja noch zielen */ if (P.vehicle) this.rohrAn = false; /* im Sattel gibt es den Knopf nicht */ this.zielt = !g && (I.down('aim') && (I.locked || pad || !!I.finger) || this.rohrAn && !!I.finger); this._rohr(this.zielt && !!this.art.zoom && !P.vehicle && !this.laedt); if (this.rohr && cam) { const n = ctx.time.now; cam.yaw += cos(n * 1.3) * .0016 * dt; cam.pitch += cos(n * 2.1) * .0014 * dt; } /* Atem */ this._langsam(this.zielt && !P.vehicle); if (cam) this._haftet(dt); if (ctx.time.frame % 3 === 0) this._pfeile(); if (ab || this.zielt) this.ruheT = 0; else if ((this.ruheT += dt) > 5 && this.vonLT) return this.weg(); // mit LT gezogen: steckt von allein wieder weg
     this.takt -= dt; this.anschlag = max(0, this.anschlag - dt); this.treffT = max(0, this.treffT - dt); this.blueh *= exp(-5 * dt);
     if (this.nach && (this.nach.t -= dt) <= 0) { ctx.audio?.play?.(this.nach.n, { vol: .9, pos: P.pos }); this.nach = null; } this._laden(dt, ab);
     if (this.rueck > 0 && cam) { const q = this.rueck * (1 - exp(-7 * dt)); this.rueck -= q; cam.pitch += q; if (this.rueck < 2e-4) this.rueck = 0; } if (this.heb > 0 && cam) { this.heb -= dt; if (I.look?.y) this.heb = 0; else cam.pitch += (.05 - cam.pitch) * (1 - exp(-9 * dt)); }
@@ -108,13 +108,28 @@ export default {
   _streu() { const P = this.ctx.player, v = P.vehicle, sp = v ? 0 : hypot(P.vel.x, P.vel.z); return (this.zielt ? this.art.streu[0] : this.art.streu[1] + (v ? .001 : 0)) + this.blueh * (this.zielt ? .5 : 1) + min(.014, sp * .002); },
 
   // --- Zielen ---
-  /** Steuerkreuz statt Stick: Beim Anlegen zieht der Blick sanft auf den Nächsten vor einem (Leute zuerst, sonst Autos) und bleibt an ihm, bis man selbst zielt. Lässt man das Kreuz los, rastet er nur noch dicht daneben ein */
+  /** will einem gerade etwas: Gegner im Coup und Polizei im Einsatz */
+  _droht(q) { return q.gast ? !!this.ctx.coup && !q.rund : !!q.leute && !!this.ctx.traffic?.police?.active; },
+  /** Beim Anlegen schwenkt der Blick von selbst auf ein Ziel, damit man sich nicht um die eigene Achse drehen muss: wer einem etwas will, zählt rundum; Passanten nur vor einem und nur ohne Maus. Maus, Stick und Finger haben danach freie Hand.
+   *  Mit dem Steuerkreuz bleibt er am Ziel; fällt es um, kommt das nächste. Ohne Ziel drehen links und rechts den Blick (dreht, siehe camera.js) */
   _haftet(dt) {
-    const { ctx } = this, { input: I, cam, camera: c, player: P } = ctx, G = I.gamepad?.axes ?? []; if (!this.zielt || P.vehicle) { this.haft = null; this.zielT = this.selbstT = 0; return; } this.zielT += dt; if (abs(G[2] ?? 0) + abs(G[3] ?? 0) > .1) { this.haft = null; this.zielT = 1; this.selbstT = .22; return; } if ((this.selbstT -= dt) > 0) return;
+    const { ctx } = this, { input: I, cam, camera: c, player: P } = ctx, G = I.gamepad?.axes ?? [], kl = !!I.klein, maus = !kl && !I.finger && I.lastDevice !== 'gamepad'; this.dreht = false; if (!this.zielt || P.vehicle || this.rohr && !kl) { this.haft = null; this.zielT = this.selbstT = 0; return; } this.zielT += dt;
+    if (abs(G[2] ?? 0) + abs(G[3] ?? 0) > .1 || !kl && abs(I.look?.x ?? 0) + abs(I.look?.y ?? 0) > (maus ? 7 : 1.5)) { this.haft = null; this.zielT = 1; this.selbstT = .22; return; } if ((this.selbstT -= dt) > 0 || !kl && this.zielT > .75) { this.haft = null; return; }
     const hin = (q) => { const y = q.groesse ? q.pos.y + q.groesse * .7 : q.pos.y + q.dims.h * .55, dx = q.pos.x - c.position.x, dz = q.pos.z - c.position.z, n = hypot(dx, dz); return { n, y, a: wk(atan2(-dx, -dz) - cam.yaw), p: atan2(c.position.y - y, n) - cam.pitch }; }, darf = (q) => q.groesse ? this._trifft(q) : !q.removed;
-    if (this.haft) { const h = hin(this.haft); if (!darf(this.haft) || h.n > 48 || abs(h.a) > .7) { this.haft = null; this.zielT = 1; } }
-    if (!this.haft && ctx.time.frame % 4 === 0 && !this._schule(P.pos.x, P.pos.z)) { const weit = this.zielT < .5 ? .6 : .09; let m = weit, A = null; for (const [L, zu] of [[this._ziele(), 0], [ctx.vehicles?.list, .22]]) for (const q of L ?? []) { if (!q.pos || !q.groesse && (!q.dims || q.kind !== 'car' && q.kind !== 'bus' && q.kind !== 'truck' || !q.driver || q.driver === 'player')) continue; const h = hin(q), k = abs(h.a) + h.n * .005 + zu * (weit > .2 ? 1 : 0); if (h.n < 3 || h.n > 42 || abs(h.a) > weit || k >= m || !darf(q)) continue; O.copy(c.position); W.set(q.pos.x, h.y, q.pos.z).sub(O); const l = W.length(); if (this._welt(W.normalize(), l - 1)) continue; m = k; A = q; } this.haft = A; }
-    if (this.haft) { const h = hin(this.haft), k = 1 - exp(-(this.zielT < .6 ? 9 : 6) * dt); cam.yaw = wk(cam.yaw + h.a * k); cam.pitch += klemm(h.p, -.5, .5) * k; cam.quiet = 0; }
+    if (this.haft) { const h = hin(this.haft), um = !darf(this.haft); if (um || h.n > 48 || abs(h.a) > .7 && this.zielT > .6) { this.haft = null; this.zielT = um && kl ? 0 : 1; } }
+    if (!this.haft && ctx.time.frame % 4 === 0 && !this._schule(P.pos.x, P.pos.z)) {
+      const neu = this.zielT < .5; let m = 1e9, A = null; for (const [L, zu] of [[this._ziele(), 0], [maus ? null : ctx.vehicles?.list, .22]]) for (const q of L ?? []) {
+        if (!q.pos || !q.groesse && (!q.dims || q.kind !== 'car' && q.kind !== 'bus' && q.kind !== 'truck' || !q.driver || q.driver === 'player')) continue; const droht = this._droht(q), weit = !neu ? .09 : droht ? 4 : maus ? 0 : zu || !kl ? .6 : 1.5; if (!weit) continue;
+        const h = hin(q), k = abs(h.a) + h.n * .005 + (neu ? zu - (droht ? 4 : 0) /* wer schießt, geht vor */ : 0); if (h.n < 3 || h.n > 42 || abs(h.a) > weit || k >= m || !darf(q)) continue; O.copy(P.pos); O.y += 1.5; W.set(q.pos.x, h.y, q.pos.z).sub(O); const l = W.length(); if (this._welt(W.normalize(), l - 1)) continue; m = k; A = q;
+      }
+      if (A && maus && abs(hin(A).a) < .3) this.zielT = 1; /* steht schon fast im Kreuz: Den Rest macht die Maus */ else this.haft = A;
+    }
+    if (this.haft) { const h = hin(this.haft), k = 1 - exp(-(this.zielT < .6 ? 10 : 6) * dt); cam.yaw = wk(cam.yaw + h.a * k); cam.pitch += klemm(h.p, -.5, .5) * k; cam.quiet = 0; } this.dreht = kl && !this.haft && this.zielT > .12;
+  },
+  /** Pfeile rund ums Fadenkreuz: wer einem etwas will und gerade nicht im Bild ist */
+  _pfeile() {
+    const { ctx } = this, { cam, player: P } = ctx, L = []; if (this.gaeste.size && ctx.coup || ctx.traffic?.police?.active) { const p = P.pos, rein = (q) => { const dx = q.x - p.x, dz = q.z - p.z, n = hypot(dx, dz), a = wk(atan2(-dx, -dz) - cam.yaw); if (n < 60 && abs(a) > .55) L.push({ n, a }); }; for (const q of this._ziele()) if (this._droht(q) && this._trifft(q)) rein(q.pos); for (const c of ctx.traffic?.cars ?? []) if (c.kind === 'polizei' && !c.off && c.v?.driver && ctx.traffic.police.active) rein(c.v.pos); L.sort((x, y) => x.n - y.n); }
+    this.anzeige.pfeile(L.slice(0, 4));
   },
   /** Was liegt in der Bildmitte? setzt O, D, ZI (Punkt), RI (Richtung ab Schulter). streu in rad. -> {art, t, stoff, …, nx, ny, nz} */
   _ziel(streu) {
