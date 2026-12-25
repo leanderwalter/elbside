@@ -1,20 +1,29 @@
 // Rennstrecken für das Wettrennen (rennen.js): Wegpunkte auf echten Straßen, daraus eine Mittellinie. Reine Rechnung, ohne Grafik.
 // Strecke: n Punkte im Abstand ds, x/z/h je Punkt, len Meter je Runde, rund (Rundkurs?), ganz = Meter bis ins Ziel. s = Meter ab Start, bei Rundkursen über alle Runden weitergezählt.
 const { hypot, atan2, sin, cos, round, max, min, PI, floor, ceil, exp } = Math, wrap = (a) => a - 2 * PI * round(a / (2 * PI));
-/** weg: Wegpunkte [x, z]; rund: Rundkurs mit so vielen Runden, sonst von A nach B; wagen: Typ, den alle fahren */
+/** weg: Wegpunkte [x, z]; runden: Rundkurs mit so vielen Runden, sonst von A nach B; wagen: Typ, den alle fahren; klasse: kleinste erlaubte Straße; wo: Name des Treffpunkts; treff: [x, z, Richtung] = Startaufstellung, S.punkt(-9); ziel: Sekunden für Gold, Silber, Bronze */
 export const STRECKEN = {
-  wall: { name: 'Wallring', text: 'Eine Runde um die ganze Altstadt, gut 3,5 Kilometer. Enge Kurven, lange Gerade.', wagen: 'sportwagen', runden: 1, start: [-296, 214], weg: [[-560, -55], [-80, 300], [140, 375], [800, 330], [790, 262], [640, 120], [470, -20], [320, -90], [80, -290], [-85, -300], [-170, -450], [-270, -400], [-500, -205]] },
+  wall: { name: 'Wallring', art: 'Rundkurs', wo: 'Wallstraße am Schloss', text: 'Einmal um die ganze Altstadt. Enge Kurven, eine lange Gerade.', wagen: 'sportwagen', runden: 1, start: [-296, 214], treff: [-305.3, 211.5, -1.905], ziel: [158, 180, 220], weg: [[-560, -55], [-80, 300], [140, 375], [800, 330], [790, 262], [640, 120], [470, -20], [320, -90], [80, -290], [-85, -300], [-170, -450], [-270, -400], [-500, -205]] },
+  elbe: { name: 'Elbsprint', art: 'Sprint', wo: 'B 2 in Pratau', text: 'Von Pratau über die Elbbrücke bis nach Piesteritz. Kaum Kurven, der AMG darf mal alles.', wagen: 'amg', klasse: 3, treff: [-63.1, 2187.0, -0.921], ziel: [110, 125, 155], weg: [[-77, 2197], [315, 1816], [594, 704], [-427, 226], [-804, 91], [-1482, 88], [-2300, 80]] },
+  nord: { name: 'Nordschleife', art: 'Rundkurs', wo: 'Berliner Straße', text: 'Berliner Straße hoch, Spitzkehre, Sternstraße runter und eng durch die Altstadt zurück.', wagen: 'sportwagen', runden: 1, klasse: 3, start: [100, -960], treff: [293.7, -844.5, -0.507], weg: [[620, -1350], [700, -900], [670, -413], [440, -343], [392, -243], [-88, -301], [-170, -454]] },
+  tal: { name: 'Talfahrt', art: 'Sprint', wo: 'Berliner Chaussee im Norden', text: 'Aus dem Wald den Berg runter bis in die Altstadt. Der Wartburg wird schneller, als ihm lieb ist.', wagen: 'wartburg', klasse: 3, treff: [2252.3, -3862.3, 2.543], weg: [[2200, -3800], [1636, -2958], [1168, -2229], [641, -1473], [657, -966], [670, -413], [320, -90]] },
+  wein: { name: 'Weinbergrunde', art: 'Rundkurs', wo: 'Teucheler Weg', text: 'Mit dem Trabi über die Weinberge, erst runter, dann wieder rauf.', wagen: 'trabant', runden: 1, klasse: 4, start: [540, -1880], treff: [537.7, -1888.3, -2.912], weg: [[440, -2303], [530, -1922], [600, -1540], [-108, -1570], [-545, -1403], [-489, -1526], [-245, -2099], [-90, -2261], [159, -2285]] },
+  piest: { name: 'Piesteritzer Runde', art: 'Rundkurs', wo: 'Dessauer Straße in Piesteritz', text: 'Lange Geraden, scharfe Ecken, einmal um die Siedlung. Im Pick-up.', wagen: 'pickup', runden: 1, klasse: 3, start: [-2900, -105], treff: [-2907.3, -119.9, -1.604], weg: [[-2361, -292], [-2545, -608], [-2554, -1162], [-2969, -1277], [-3425, -1326], [-3374, -674], [-3199, -306], [-3170, -128], [-2359, 1]] },
+  schwalbe: { name: 'Schwalben-Cup', art: 'Rundkurs', wo: 'Wichernstraße im Lindenfeld', text: 'Zwei Runden mit der Schwalbe durchs Lindenfeld. Wer stürzt, steigt wieder auf.', wagen: 'schwalbe', runden: 2, klasse: 3, start: [600, -634], treff: [592.4, -634.5, -1.513], weg: [[364, -621], [883, -649], [1001, -521], [1057, -501], [931, -300], [699, -141], [692, -301], [524, -536]] },
+  trecker: { name: 'Treckerrunde', art: 'Rundkurs', wo: 'Dabruner Straße in Pratau', text: 'Zwei Runden durchs Dorf, Höchsttempo 42. Der Traktor ist kein Witz.', wagen: 'traktor', runden: 2, klasse: 3, start: [200, 2492], treff: [191.4, 2493.9, -1.396], weg: [[126, 2508], [452, 2476], [518, 2560], [457, 2818], [309, 2723], [120, 2531]] },
 };
-export const NAMEN = Object.keys(STRECKEN);
+/** Was es im Spiel zu fahren gibt. Mit ?strecken=alle auch die, an denen noch gebaut wird */
+const FERTIG = ['wall', 'elbe'];
+export const NAMEN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('strecken') === 'alle' ? Object.keys(STRECKEN) : FERTIG;
 const DS = 4;
 
 /** kürzester Weg über das Straßennetz durch alle Wegpunkte, ohne Rücksicht auf Einbahnstraßen */
 function linie(R, D) {
-  const ok = (e) => e.c <= (D.klasse ?? 6) && !e.tu, knoten = ([x, z]) => { let b = -1, m = 1e9; for (let i = 0; i < R.adj.length; i++) { if (!R.adj[i].some((q) => ok(q.e))) continue; const n = R.node(i), d = hypot(n.x - x, n.z - z); if (d < m) { m = d; b = i; } } return m < 120 ? b : -1; };
+  const ok = (e) => e.c <= (D.klasse ?? 6) && (!e.tu || e.len < 30 /* Unterführung */), knoten = ([x, z]) => { let b = -1, m = 1e9; for (let i = 0; i < R.adj.length; i++) { if (!R.adj[i].some((q) => ok(q.e))) continue; const n = R.node(i), d = hypot(n.x - x, n.z - z); if (d < m) { m = d; b = i; } } return m < 120 ? b : -1; };
   const N = D.weg.map(knoten), out = []; if (N.includes(-1)) return null;
   for (let i = 0; i < N.length - (D.runden ? 0 : 1); i++) {
     const A = N[i], B = N[(i + 1) % N.length], g = new Map([[A, 0]]), von = new Map(), offen = [[0, A]]; let da = A === B;
-    while (offen.length && !da) { let k = 0; for (let j = 1; j < offen.length; j++) if (offen[j][0] < offen[k][0]) k = j; const [c, u] = offen.splice(k, 1)[0]; if (u === B) { da = true; break; } if (c > g.get(u) || c > 6000) continue; for (const l of R.adj[u]) { if (!ok(l.e)) continue; const n = c + l.e.len * (l.e.c >= 6 ? 2 : 1); if (n < (g.get(l.to) ?? 1e9)) { g.set(l.to, n); von.set(l.to, { l, u }); offen.push([n, l.to]); } } }
+    while (offen.length && !da) { let k = 0; for (let j = 1; j < offen.length; j++) if (offen[j][0] < offen[k][0]) k = j; const [c, u] = offen.splice(k, 1)[0]; if (u === B) { da = true; break; } if (c > g.get(u) || c > 9000) continue; for (const l of R.adj[u]) { if (!ok(l.e)) continue; const n = c + l.e.len * (l.e.c >= 6 ? 2 : 1); if (n < (g.get(l.to) ?? 1e9)) { g.set(l.to, n); von.set(l.to, { l, u }); offen.push([n, l.to]); } } }
     if (!da) return null; const seg = []; for (let k = B; k !== A;) { const { l, u } = von.get(k); seg.unshift(l); k = u; }
     for (const { e, dir } of seg) for (let k = 0; k < e.p.length; k += 2) { const j = dir > 0 ? k : e.p.length - 2 - k, x = e.p[j], z = e.p[j + 1], q = out.at(-1); if (!q || hypot(q[0] - x, q[1] - z) > .3) out.push([x, z]); }
   }

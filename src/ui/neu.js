@@ -5,7 +5,8 @@ import './neu.css';
 import { ARTEN } from '../player/waffen-arten.js';
 import { HOF, hof } from '../story/ganoven-daten.js';
 import { NAMEN, MAX } from '../story/schanzen-mass.js';
-const STAND = 2, LADEN = 'Rohr & Riegel', KAUF = ['senf', 'schrot', 'mp', 'fern', 'boeller'], VOR = { ...hof(0, -5), h: HOF.h - Math.PI }; // vor dem Tresen, Blick auf Rudi
+import { NAMEN as RENNEN, STRECKEN } from '../net/rennen-strecken.js';
+const STAND = 3, LADEN = 'Rohr & Riegel', KAUF = ['senf', 'schrot', 'mp', 'fern', 'boeller'], VOR = { ...hof(0, -5), h: HOF.h - Math.PI }; // vor dem Tresen, Blick auf Rudi
 
 /** Zeilen je Gerät: k = Kappen, sonst Text. Der kleine Controller heißt je Lage anders, darum stehen seine Namen hier fest */
 function knoepfe(ctx) {
@@ -18,7 +19,7 @@ function knoepfe(ctx) {
 const stand = (ctx) => { const I = ctx.input; return `${I.lastDevice}|${!!I.finger}|${!!I.klein}`; };
 function html(ctx) {
   const K = knoepfe(ctx), I = ctx.input, zeile = (z) => z ? `<li><span class="k">${z[0].map((k) => I.finger ? `<b class="nw-finger">${k}</b>` : ctx.ui.taste(k)).join('')}</span><span>${z[1]}</span></li>` : '', A = KAUF.map((id) => ARTEN[id]).filter(Boolean);
-  return `<section class="nw-breit"><h4 class="druck">Wettrennen gegen Freunde</h4><p>Bis zu drei Leute, jeder an seinem Gerät: „Zusammen spielen“ öffnen, Link schicken, Strecke antippen. Auf dem ersten Platz gibt es 100 €. Allein kannst du üben.</p><div class="nw-kn"><button class="knopf rot" data-n="freunde">Freunde einladen</button><button class="knopf" data-n="rennen">Strecken ansehen</button></div></section>
+  return `<section class="nw-breit"><h4 class="druck">Wettrennen gegen Freunde</h4><p>Bis zu drei Leute, jeder an seinem Gerät: „Zusammen spielen“ öffnen, Link schicken, Strecke antippen. Dann fahrt ihr zum Treffpunkt, und sobald alle da sind, geht’s los. Platz eins bringt 100 €.</p><p>Zur Wahl: ${RENNEN.map((n) => STRECKEN[n].name).join(', ')}. Die Treffpunkte stehen auf der Karte, eine Fahne im Kreis. Allein fährst du gegen die Uhr, die Bestenliste merkt sich alle Zeiten.</p><div class="nw-kn"><button class="knopf rot" data-n="freunde">Freunde einladen</button><button class="knopf" data-n="rennen">Strecken ansehen</button></div></section>
 <section><h4 class="druck">Rampe bauen</h4><p>Hinstellen, Anlauf nehmen, drüberfliegen. ${NAMEN.length} Größen, bis zu ${MAX} Stück, kostet nichts.</p><ul>${[K.auf, K.groesse, K.dreh, K.bau, K.fertig].map(zeile).join('')}</ul>${I.finger ? '<p>Die Knöpfe zum Drehen und Bauen erscheinen dann im Bild.</p>' : ''}<button class="knopf rot" data-n="bau">Gleich bauen</button></section>
 <section><h4 class="druck">Waffen kaufen</h4><p>Bei Rudi, „${LADEN}“, im Hafen Kleinwittenberg. Hingehen und ${K.rede} drücken. Munition gibt’s auch dort.</p><dl>${A.map((a) => `<dt>${a.sorte}</dt><dd>${a.preis} €</dd>`).join('')}</dl><ul>${[K.zieh, K.schuss, K.wechsel].map(zeile).join('')}</ul><div class="nw-kn"><button class="knopf rot" data-n="laden">Sofort hin</button><button class="knopf" data-n="weg">Weg zeigen</button></div></section>
 <section><h4 class="druck">Geld machen</h4><p><b>Ehrlich:</b> Schichten im Handy unter „Arbeit“, dazu Medaillen und Fundsachen.</p><p><b>Krumm:</b> Im Handy unter „Krumme Dinger“, sobald du einmal bei Rudi warst. Geklaute Autos an Manni verkaufen, Buden um Schutzgeld bitten, peinliche Fotos machen.</p><p><b>Frech:</b> Aus der Nähe auf Erwachsene zielen, dann rücken sie die Brieftasche raus. Bolle hört mit.</p><button class="knopf" data-n="geld">Krumme Dinger öffnen</button></section>

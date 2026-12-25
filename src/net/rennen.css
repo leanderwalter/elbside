@@ -9,3 +9,6 @@
 .rn-app p { margin: .2em 0 .7em; line-height: 1.36; } .rn-app .knopf.breit { width: 100%; margin-top: .9em; }
 .zs-rennen { display: flex; flex-direction: column; gap: 8px; }
 .em-finger .rn-bild { top: .5em; padding: .3em .8em .35em; font-size: .86em; }
+.rn-tafel h4 { margin: .9em 0 .1em; font-size: 1.05em; } .rn-tafel .rn-best li { padding: .22em .3em; font-size: 1em; } .rn-tafel .rn-best li b { font-size: 1em; }
+.els-app .rn-app .zeile, .rn-app.els-app .zeile, .rn-app .zeile.zeile { grid-template-columns: 1fr auto; } .rn-app .zeile small { white-space: normal; }
+.rn-app .zeile small .rn-rek { display: inline; font: inherit; font-weight: 700; }
