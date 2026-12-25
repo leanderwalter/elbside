@@ -17,7 +17,7 @@ const WAFFE = {
 export class Bolle {
   constructor(v) {
     this.v = v; this.ctx = v.ctx; this.anger = 0; this.active = false; this.c = null; this.grund = null; this.summe = 0; this.ruhe = 0; const B = this.ctx.bus;
-    B.on('vehicle:crash', ({ v: a, other: b, force }) => { const p = this.ctx.player?.vehicle; if (!p || v.riding || a !== p && b !== p || force < 2.4) return; const o = a === p ? b : a; if (!o) return; const c = v.carOf(o); this.report(c?.kind === 'polizei' ? 'polizei' : 'unfall', c?.kind === 'polizei' ? 1.1 : clamp(force * .13, .35, .9)); });
+    B.on('vehicle:crash', ({ v: a, other: b, force }) => { const p = this.ctx.player?.vehicle; if (!p || v.riding || a !== p && b !== p || b?.gast /* Rempler unter Freunden */ || force < 2.4) return; const o = a === p ? b : a; if (!o) return; const c = v.carOf(o); this.report(c?.kind === 'polizei' ? 'polizei' : 'unfall', c?.kind === 'polizei' ? 1.1 : clamp(force * .13, .35, .9)); });
     B.on('waffe:schuss', () => this.geschossen(.35)); B.on('waffe:treffer', (e) => { if (e.art === 'polizist') this.umgefallen(e.ped); else if (e.art === 'ped') this.geschossen(1.1); else if (e.art === 'auto' && v.carOf(e.v)?.kind === 'polizei') { this.geschossen(1.3); this.platt(v.carOf(e.v)); } });
     B.on('ped:hit', (e) => { if (e.player && !v.riding) this.report('fussgaenger', .9); }); B.on('minigame:start', () => { this.anruf = 0; this.stop(); }); B.on('player:teleport', () => { this.anruf = 0; if (this.active && this.phase !== 'gespraech') this.stop(); });
   }

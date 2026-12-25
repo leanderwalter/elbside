@@ -209,18 +209,20 @@ export class Vehicle {
   }
 }
 
-/** Stoß zwischen zwei Fahrzeugen (Rechtecke von oben, Trennachsen). Wird vom Fuhrpark je Teilschritt gerufen. true bei Berührung. */
-export function collidePair(a, b) {
+/** Stoß zwischen zwei Fahrzeugen (Rechtecke von oben, Trennachsen). Wird vom Fuhrpark je Teilschritt gerufen. true bei Berührung. nurPruefen: nichts bewegen.
+ *  b darf der Wagen eines Mitspielers sein (b.gast): Er wiegt, was er wiegt, damit a genau seinen Anteil abbekommt, verschoben wird hier aber nur a. Den anderen Anteil rechnet sein eigener Rechner, b.anstoss zeigt ihn schon einmal an. */
+export function collidePair(a, b, nurPruefen = false) {
   const oa = a.pos0(), ob = b.pos0(); if (Math.abs(oa.y - ob.y) > (oa.y > ob.y ? b.dims.h : a.dims.h)) return false; const dx = ob.x - oa.x, dz = ob.z - oa.z; if (dx * dx + dz * dz > (a.rad + b.rad) ** 2) return false;
   const [ax, az] = a._axis2(), [bx, bz] = b._axis2(), A = [[az, -ax, a.dims.w / 2], [ax, az, a.dims.l / 2]], Bx = [[bz, -bx, b.dims.w / 2], [bx, bz, b.dims.l / 2]]; let best = 1e9, nx = 0, nz = 0;
   for (const S of [A, Bx]) for (const [ux, uz] of S) { let ra = 0, rb = 0; for (const [vx, vz, e] of A) ra += Math.abs(ux * vx + uz * vz) * e; for (const [vx, vz, e] of Bx) rb += Math.abs(ux * vx + uz * vz) * e; const s = dx * ux + dz * uz, o = ra + rb - Math.abs(s); if (o <= 0) return false; if (o < best) { best = o; const g = s > 0 ? 1 : -1; nx = ux * g; nz = uz * g; } } // Normale von a nach b
+  if (nurPruefen) return true;
   let cx = 0, cz = 0, n = 0; const add = (P, S, o, D, q) => { for (const i of [-1, 1]) for (const j of [-1, 1]) { const x = o.x + S[0][0] * S[0][2] * i + S[1][0] * S[1][2] * j, z = o.z + S[0][1] * S[0][2] * i + S[1][1] * S[1][2] * j, ex = x - q.x, ez = z - q.z; if (Math.abs(ex * D[0][0] + ez * D[0][1]) <= D[0][2] + .02 && Math.abs(ex * D[1][0] + ez * D[1][1]) <= D[1][2] + .02) { cx += x; cz += z; n++; } } }; add(a, A, oa, Bx, ob); add(b, Bx, ob, A, oa); if (n) { cx /= n; cz /= n; } else { cx = (oa.x + ob.x) / 2; cz = (oa.z + ob.z) / 2; }
   if (a.asleep) a.wake(); if (b.asleep) b.wake(); const fa = a.kinematic, fb = b.kinematic, va = fa ? a._kv ?? a.vel : a.vel, vb = fb ? b._kv ?? b.vel : b.vel, wa = fa ? 0 : a.w.y, wb = fb ? 0 : b.w.y;
   const rax = cx - a.p.x, raz = cz - a.p.z, rbx = cx - b.p.x, rbz = cz - b.p.z, ka = raz * nx - rax * nz, kb = rbz * nx - rbx * nz, vx = vb.x + wb * rbz - va.x - wa * raz, vz = vb.z - wb * rbx - va.z + wa * rax, vn = vx * nx + vz * nz;
-  if (vn < -2.2) { if (fa) { free(a); return collidePair(a, b); } if (fb) { free(b); return collidePair(a, b); } }
-  const ma = fa ? 0 : 1 / a.mass, mb = fb ? 0 : 1 / b.mass, ia = fa ? 0 : 1 / a.I.y, ib = fb ? 0 : 1 / b.I.y; if (!ma && !mb) return true; const S = ma + mb, c = Math.min(best, .5) * .5 / S; if (ma) { a.p.x -= nx * c * ma; a.p.z -= nz * c * ma; } if (mb) { b.p.x += nx * c * mb; b.p.z += nz * c * mb; }
+  if (vn < -2.2) { if (fa) { free(a); return collidePair(a, b); } if (fb && !b.gast) { free(b); return collidePair(a, b); } }
+  const gast = !!b.gast, lose = gast ? !!b.driver && !b.fest : !fb, ma = fa ? 0 : 1 / a.mass, mb = lose ? 1 / b.mass : 0, ia = fa ? 0 : 1 / a.I.y, ib = lose ? 1 / b.I.y : 0; if (!ma && !mb) return true; const S = ma + mb, c = Math.min(best, .5) * (gast ? .3 / ma : .5 / S); if (ma) { a.p.x -= nx * c * ma; a.p.z -= nz * c * ma; } if (mb && !gast) { b.p.x += nx * c * mb; b.p.z += nz * c * mb; }
   if (vn >= 0) return true; const K = S + ka * ka * ia + kb * kb * ib, j = -(1 + (vn < -1.5 ? .3 : 0)) * vn / K, tx = -nz, tz = nx, vt = vx * tx + vz * tz, jt = clamp(-vt / (S * 1.6), -.3 * j, .3 * j), ix = nx * j + tx * jt, iz = nz * j + tz * jt, y = (a.p.y + b.p.y) / 2;
-  if (ma) { a.impulse(-ix, 0, -iz, cx, a.p.y - a.com.y * .25, cz); a.bumped = .35; a._crash(j * ma, cx, y, cz, null, b); } if (mb) { b.impulse(ix, 0, iz, cx, b.p.y - b.com.y * .25, cz); b.bumped = .35; b._crash(j * mb, cx, y, cz, null, a); } return true;
+  if (ma) { a.impulse(-ix, 0, -iz, cx, a.p.y - a.com.y * .25, cz); a.bumped = .35; a._crash(j * ma, cx, y, cz, null, b); } if (gast) { b.vel.x += ix * mb; b.vel.z += iz * mb; b.anstoss?.(ix, iz, mb, cx - b.p.x, cz - b.p.z); } else if (mb) { b.impulse(ix, 0, iz, cx, b.p.y - b.com.y * .25, cz); b.bumped = .35; b._crash(j * mb, cx, y, cz, null, a); } return true;
 }
 /** ein von außen geführtes Fahrzeug wird durch einen Stoß wieder zum freien Körper */
 function free(v) { v.kinematic = false; v.knocked = 4; if (v._kv) v.vel.copy(v._kv); v._sync(); v.ctx.bus.emit('vehicle:knocked', { v }); }

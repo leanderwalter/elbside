@@ -23,7 +23,7 @@ const FAR = 240, BLAU = 120, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ler
 const DUST = { gravel: '#b9ab90', ballast: '#a59d90', grass: '#a59b72', meadow: '#a1986f', field: '#9a7f5c', forest: '#7d6b50', sand: '#dccb9e', park: '#ada386', garden: '#a59b72', pitch: '#a59b72' };
 
 export default {
-  id: 'vehicles', list: [], gaeste: [] /* Fahrzeuge der Mitspieler (net/mitspieler.js): gezeichnet und zu hören, sonst weiß niemand von ihnen */, types: {}, Vehicle, WheelVehicle, own: null,
+  id: 'vehicles', list: [], gaeste: [] /* Fahrzeuge der Mitspieler (net/mitspieler.js): gezeichnet, zu hören und fest für den eigenen Wagen, sonst weiß niemand von ihnen */, types: {}, Vehicle, WheelVehicle, own: null,
   async vorab(ctx) { await ctx.nach('world'); for (const f of Object.values(files)) f().catch(() => {}); }, // Quelltexte früh holen, init bekommt sie aus dem Modulspeicher
   async init(ctx) {
     this.ctx = ctx; this.acc = 0; this.active = []; this.pairs = []; this.fx = new Effects(ctx); this.render = new CarRenderer(ctx); this.parking = new Parking(ctx, this); this.marke = new Automarke(ctx, this); this.engines = new Map(); this.aus = []; this.focus = new THREE.Vector3(); this.ramps = bridgeRamps(ctx.world); { const m = ctx.roads && !ctx.roads.stub ? rampMesh(ctx.world, this.ramps) : null; if (m) ctx.scene.add(m); }
@@ -31,7 +31,7 @@ export default {
     const s = this.spot = new THREE.SpotLight('#fff0d2', 0, 75, .52, .65, 1.1); s.target.position.set(0, 0, -1); ctx.scene.add(s, s.target);
     await Promise.all(Object.entries(files).map(async ([p, f]) => { try { const d = (await f()).default; if (typeof d === 'function') await d(ctx, this); } catch (e) { console.error('[fahrzeug]', p, e); } }));
     await vorbauen(this.types); // alle Karosserien beim Laden, sonst stockt die Fahrt beim ersten Wagen jeder Sorte
-    ctx.bus.on('vehicle:crash', (e) => this._crash(e)); ctx.bus.on('player:enter', ({ v, vehicle }) => this._entered(v ?? vehicle)); ctx.bus.on('player:exit', ({ v, vehicle }) => this._left(v ?? vehicle));
+    const los = () => { this._gsprung = true; }; ctx.bus.on('player:teleport', los); ctx.bus.on('vehicle:rescue', los); ctx.bus.on('vehicle:crash', (e) => this._crash(e)); ctx.bus.on('player:enter', ({ v, vehicle }) => this._entered(v ?? vehicle)); ctx.bus.on('player:exit', ({ v, vehicle }) => this._left(v ?? vehicle));
     ctx.bus.once('ready', () => { if (!ctx.query.has('nopark')) this._ownCar(); }); ctx.bus.on('save:reset', () => { this.own && this.remove(this.own); this.own = null; this._ownCar(); });
   },
   register(type, def) { def.type = type; this.types[type] = def; def.kind ??= 'other'; def.name ??= { de: type }; return def; },
@@ -68,9 +68,15 @@ export default {
     }
     // Paare für diesen Rahmen, dann alle im Gleichtakt
     const P = this.pairs; P.length = 0; for (let i = 0; i < act.length; i++) { const a = act[i]; if (a.kind === 'plane' || a.kind === 'heli' && a.wheelsOnGround === 0 && a.pos.y > 30 || a.solid === false) continue; for (const b of list) { if (b === a || !b.core || b.solid === false || b.kinematic && b.dist > 300) continue; if (!b.asleep && !b.kinematic && b.id < a.id && act.includes(b)) continue; const r = a.rad + b.rad + 1.5; if (Math.abs(a.pos.x - b.pos.x) < r && Math.abs(a.pos.z - b.pos.z) < r) P.push(a, b); } }
-    this.acc = Math.min(.06, this.acc + dt); let n = 0; while (this.acc >= H) { for (const v of act) v.step(H); for (let i = 0; i < P.length; i += 2) if (!P[i].removed && !P[i + 1].removed) collidePair(P[i], P[i + 1]); this.acc -= H; n++; }
+    const nG = this.gaeste.length && dt ? this._gastPaare(pv, P) : 0, iG = P.length - nG * 2;
+    this.acc = Math.min(.06, this.acc + dt); let n = 0; while (this.acc >= H) { for (const v of act) v.step(H); for (let i = iG; i < P.length; i += 2) P[i + 1].p.addScaledVector(P[i + 1].vel, H); for (let i = 0; i < P.length; i += 2) if (!P[i].removed && !P[i + 1].removed) collidePair(P[i], P[i + 1]); this.acc -= H; n++; }
     const al = this.acc / H; for (const v of act) { v.end(dt, al); if (v.wheeled && dt) this._wheels(v, dt); this._sink(v, dt); if (v.def.tick) v.def.tick(v, dt, this); }
     if (this.own && dt) this._bergen(this.own, dt); this.fx.update(dt); this.parking.update(dt, F); this.marke.update(dt); this._sounds(dt); void n;
+  },
+  /** Wagen der Mitspieler gegen den eigenen, und nur gegen den: So entscheidet jeder Rechner über seinen Wagen. Wer ineinander auftaucht (Start, Teleport, eingestiegen), fährt erst heraus und ist danach fest. -> Zahl der Paare */
+  _gastPaare(pv, P) {
+    const neu = this._gp !== pv || this._gsprung; this._gp = pv; this._gsprung = false; if (neu) for (const g of this.gaeste) g.drin = true; if (!pv || pv.driver !== 'player' || pv.kinematic || pv.solid === false || !this.active.includes(pv) || pv.wheelsOnGround === 0 && (pv.kind === 'plane' || pv.kind === 'heli' && pv.pos.y > 30)) return 0; let n = 0;
+    for (const g of this.gaeste) { if (!g.core || g.solid === false) continue; const r = pv.rad + g.rad + 4; if (Math.abs(pv.pos.x - g.pos.x) > r || Math.abs(pv.pos.z - g.pos.z) > r) { g.drin = false; continue; } if (g.drin !== false && (g.drin = collidePair(pv, g, true))) continue; P.push(pv, g); n++; } return n;
   },
   _around(v) { const l = this._near ??= []; l.length = 0; for (const o of this.list) if (o !== v && Math.abs(o.pos.x - v.pos.x) < 45 && Math.abs(o.pos.z - v.pos.z) < 45) l.push(o); return l; },
   _walkers(v) { const l = this._walk ??= []; l.length = 0; const p = this.ctx.player; if (p?.pos && p.mode !== 'vehicle') l.push(p.pos); for (const q of this.ctx.peds?.list ?? []) { const o = q.pos ?? q.object3d?.position ?? q; if (Math.abs(o.x - v.pos.x) < 30 && Math.abs(o.z - v.pos.z) < 30) l.push(o); } return l; },
