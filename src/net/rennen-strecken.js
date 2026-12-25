@@ -1,7 +1,7 @@
 // Rennstrecken für das Wettrennen (rennen.js): Wegpunkte auf echten Straßen, daraus eine Mittellinie. Reine Rechnung, ohne Grafik.
 // Strecke: n Punkte im Abstand ds, x/z/h je Punkt, len Meter je Runde, rund (Rundkurs?), ganz = Meter bis ins Ziel. s = Meter ab Start, bei Rundkursen über alle Runden weitergezählt.
 const { hypot, atan2, sin, cos, round, max, min, PI, floor, ceil, exp } = Math, wrap = (a) => a - 2 * PI * round(a / (2 * PI));
-/** weg: Wegpunkte [x, z]; runden: Rundkurs mit so vielen Runden, sonst von A nach B; wagen: Typ, den alle fahren; klasse: kleinste erlaubte Straße; wo: Name des Treffpunkts; treff: [x, z, Richtung] = Startaufstellung, S.punkt(-9); ziel: Sekunden für Gold, Silber, Bronze */
+/** weg: Wegpunkte [x, z]; runden: Rundkurs mit so vielen Runden, sonst von A nach B; wagen: Typ, den alle fahren; klasse: kleinste erlaubte Straße; wo: Name des Startplatzes; treff: [x, z, Richtung] = Startaufstellung, S.punkt(-9); ziel: Sekunden für Gold, Silber, Bronze */
 export const STRECKEN = {
   wall: { name: 'Wallring', art: 'Rundkurs', wo: 'Wallstraße am Schloss', text: 'Einmal um die ganze Altstadt. Enge Kurven, eine lange Gerade.', wagen: 'sportwagen', runden: 1, start: [-296, 214], treff: [-305.3, 211.5, -1.905], ziel: [158, 180, 220], weg: [[-560, -55], [-80, 300], [140, 375], [800, 330], [790, 262], [640, 120], [470, -20], [320, -90], [80, -290], [-85, -300], [-170, -450], [-270, -400], [-500, -205]] },
   elbe: { name: 'Elbsprint', art: 'Sprint', wo: 'B 2 in Pratau', text: 'Von Pratau über die Elbbrücke bis nach Piesteritz. Kaum Kurven, der AMG darf mal alles.', wagen: 'amg', klasse: 3, treff: [-63.1, 2187.0, -0.921], ziel: [110, 125, 155], weg: [[-77, 2197], [315, 1816], [594, 704], [-427, 226], [-804, 91], [-1482, 88], [-2300, 80]] },
@@ -17,7 +17,7 @@ const FERTIG = Object.keys(STRECKEN);
 export const NAMEN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('strecken') === 'alle' ? Object.keys(STRECKEN) : FERTIG;
 const DS = 4;
 /** Prüfzahl über alle Strecken: Nur wer dieselbe hat, fährt dieselben Wege (rennen.js) */
-export const FASSUNG = [...JSON.stringify(STRECKEN)].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+export const FASSUNG = [...'2' + JSON.stringify(STRECKEN)].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
 
 /** kürzester Weg über das Straßennetz durch alle Wegpunkte, ohne Rücksicht auf Einbahnstraßen */
 function linie(R, D) {
