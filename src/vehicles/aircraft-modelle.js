@@ -2,6 +2,7 @@
 // der Shader dreht die Ruder. So bleibt jeder Flieger bei höchstens sechs Zeichenaufrufen, Lack teilen sich alle ein Programm.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { f17 } from './jet-modell.js';
 
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z), C = new THREE.Color();
 export const RUDER = { hoehe: 1, seite: 2, querL: 3, querR: 4, klappe: 5, bug: 6 };
@@ -67,7 +68,7 @@ export function fase(w, h, d, b) { const s = new THREE.Shape(), a = w / 2 - b, c
 const cr = (a, b, c, d, t) => { const u = t * t, w = u * t; return .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * u + (3 * b - a - 3 * c + d) * w); };
 /** Rumpf aus Schnitten [z, cy, rx, oben, unten, eckig]; n Ecken, m Ringe. farbe(x,y,z,w,ny) -> Farbe | null (Loch). grow: aufblasen, um Glas darüberzulegen */
 export function loft(sec, o) { return ganz(loftG(sec, o)); }
-function* loftG(sec, { n = 22, m = 22, farbe, grow = 0, cap = true, glatt = true, von = -1e9, bis = 1e9 }) {
+export function* loftG(sec, { n = 22, m = 22, farbe, grow = 0, cap = true, glatt = true, von = -1e9, bis = 1e9 }) {
   const P = [], R = []; const N = sec.length - 1;
   for (let i = 0; i <= m; i++) { const u = i / m * N, k = Math.min(N - 1, u | 0), t = u - k, s = [0, 1, 2, 3, 4, 5].map((q) => { const a = sec[Math.max(0, k - 1)][q] ?? 2.5, b = sec[k][q] ?? 2.5, c = sec[k + 1][q] ?? 2.5, d = sec[Math.min(N, k + 2)][q] ?? 2.5; return glatt && q ? cr(a, b, c, d, t) : b + (c - b) * t; }); R.push(s); for (let j = 0; j < n; j++) { const w = j / n * 2 * PI, c = Math.cos(w), q = Math.sin(w), e = 2 / s[5]; P.push((s[2] + grow) * Math.sign(c) * Math.abs(c) ** e, s[1] + ((q > 0 ? s[3] : s[4]) + grow) * Math.sign(q) * Math.abs(q) ** e, s[0]); } }
   const T = [], at = (i, j) => i * n + (j + n) % n, W = 360 / n, f = farbe ? (x, y, z, w, i) => farbe(x, y, z, w, i) : () => '#fff';
@@ -228,7 +229,7 @@ function huelle(lod) {
 // ---------------------------------------------------------------- Zusammenbau
 const geo = new Map();
 function* geosG(type) {
-  const F = { sportflugzeug: sport, doppeldecker: doppel, gleiter: segel, hubschrauber: heli, ballon: korb }[type], a = yield* F(0), o = { nah: a.K.body() }; yield; o.glas = a.K.glasses(); o.text = a.K.texts(); yield; o.fern = (yield* F(1)).K.body(); yield; shared(); yield;
+  const F = { sportflugzeug: sport, doppeldecker: doppel, gleiter: segel, hubschrauber: heli, ballon: korb, f17 }[type], a = yield* F(0), o = { nah: a.K.body() }; yield; o.glas = a.K.glasses(); o.text = a.schilder ? mergeGeometries(a.schilder) : a.K.texts(); if (a.bogen) o.schrift = a.bogen(); if (a.fahr) o.fahr = a.fahr.body(); yield; o.fern = (yield* F(1)).K.body(); yield; shared(); yield;
   if (a.prop) { o.prop = schraube(a.prop.n, a.prop.r, a.prop.o); o.disc = flirr(a.prop.r, a.prop.n); o.at = a.prop.at; }
   if (type === 'hubschrauber') { o.prop = rotorblatt(3, 5, .3); o.disc = flirr(5, 3, { rand: '#e8b52a', innen: .1, a: .16 }).rotateX(PI / 2); o.at = [0, 3.22, .2]; o.heck = mergeGeometries([rotorblatt(2, .82, .12).rotateZ(PI / 2)]); o.heckAt = [-.2, 2.05, 5.62]; }
   if (type === 'ballon') { yield; o.huelle = huelle(0); yield; o.huelleFern = huelle(1); o.flamme = flamme(); }
@@ -249,7 +250,7 @@ function flamme() { const P = [], K = [], I = [], n = 10, r = [[.05, 0, 1, .85],
 export function modell(type) {
   const g = geos(type), S = shared(), m = lack(), root = new THREE.Group(), mk = (q, mm, sh = true) => { const x = new THREE.Mesh(q, mm); x.castShadow = sh; x.receiveShadow = sh; root.add(x); return x; };
   const M = { root, mat: m, u: m.userData.u, nah: mk(g.nah, m), fern: mk(g.fern, m), ang: 0, far: false }; M.fern.visible = false;
-  if (g.glas) { M.glas = mk(g.glas, S.glas, false); M.glas.renderOrder = 3; } if (g.text) M.text = mk(g.text, S.schrift, false);
+  if (g.glas) { M.glas = mk(g.glas, S.glas, false); M.glas.renderOrder = 3; } if (g.text) M.text = mk(g.text, g.schrift ?? S.schrift, false); if (g.fahr) M.fahr = mk(g.fahr, m);
   if (g.prop) { M.prop = mk(g.prop, m); M.prop.position.set(...g.at); M.disc = mk(g.disc, S.scheibe, false); M.disc.position.set(...g.at); M.disc.visible = false; M.disc.renderOrder = 4; } if (g.heck) { M.heck = mk(g.heck, m); M.heck.position.set(...g.heckAt); }
   if (g.huelle) {
     const hm = M.hm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75, side: THREE.DoubleSide, emissive: '#ffb469', emissiveIntensity: 0 }); g.huelle.computeBoundingBox(); const hb = g.huelle.boundingBox, gl = (q) => q.toFixed(2); // Glut: von unten nach oben schwächer, in der Farbe des Stoffs

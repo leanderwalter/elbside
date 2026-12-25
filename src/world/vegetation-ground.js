@@ -123,7 +123,7 @@ export class GroundPlants {
         const m = w.roads.at(p.e, p.s + d), rx = Math.cos(m.heading) * p.side, rz = -Math.sin(m.heading) * p.side, x = m.x + rx * p.off, z = m.z + rz * p.off;
         const bad = w.classAt(x, z) !== 3 || ein.some(([a, b]) => p.s + d + .75 > a && p.s + d - .75 < b) || !this.free(road, x, z, .9, p.e) || this.masks.length && this.masked(x, z) || w.waterLevel(x, z) != null || halte.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < 64) || this._versperrt(x, z, m.heading + Math.PI / 2, rx, rz, Math.min(p.s + d, p.e.len - p.s - d) < 26); if (bad) { run = null; continue; }
         const g = w.height(x, z), th = m.heading + Math.PI / 2; // lokale x-Achse entlang der Straße
-        out.push(x, g - .05, z, th, 1, p.h, p.t * .9, H2(Math.round(x * 9), Math.round(z * 9))); if (run && run.n < 5) { run.x1 = x; run.z1 = z; run.n++; run.y1 = Math.max(run.y1, g + p.h); } else runs.push(run = { x0: x, z0: z, x1: x, z1: z, n: 1, y0: g - 1, y1: g + p.h, th });
+        out.push(x, g - .05, z, th, 1, p.h, p.t * .9, H2(Math.round(x * 9), Math.round(z * 9))); if (run && run.n < 5) { run.x1 = x; run.z1 = z; run.n++; run.y1 = Math.max(run.y1, g + p.h); } else runs.push(run = { k: out.length / 8 - 1, x0: x, z0: z, x1: x, z1: z, n: 1, y0: g - 1, y1: g + p.h, th });
       }
     }
     return { a: new Float32Array(out), y, runs };
@@ -143,7 +143,20 @@ export class GroundPlants {
   /** Hecken nah am Spieler sind fest */
   _boxes() {
     const c = this.ctx, p = c.player?.vehicle?.pos ?? c.player?.pos; if (!p || Math.abs(p.x - this.pp.x) + Math.abs(p.z - this.pp.z) < 6 && this.hedge.map.size === this.nMap) return; this.pp.x = p.x; this.pp.z = p.z; this.nMap = this.hedge.map.size; const keep = new Set();
-    for (const q of this.hedge.map.values()) { if (!q.runs?.length || Math.abs(q.x - p.x) > 90 || Math.abs(q.z - p.z) > 90) continue; for (const r of q.runs) { if (Math.hypot((r.x0 + r.x1) / 2 - p.x, (r.z0 + r.z1) / 2 - p.z) > 60) continue; keep.add(r); if (this.boxes.has(r)) continue; const L = Math.hypot(r.x1 - r.x0, r.z1 - r.z0); this.boxes.set(r, c.world.addCollider({ type: 'box', x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2, w: L + 1.5, d: .7, rot: L > .1 ? Math.atan2(-(r.z1 - r.z0), r.x1 - r.x0) : r.th, y0: r.y0, y1: r.y1, kind: 'hedge' })); } }
-    for (const [r, k] of this.boxes) if (!keep.has(r)) { c.world.removeCollider(k); this.boxes.delete(r); }
+    for (const q of this.hedge.map.values()) { if (!q.runs?.length || Math.abs(q.x - p.x) > 90 || Math.abs(q.z - p.z) > 90) continue; for (const r of q.runs) { if (Math.hypot((r.x0 + r.x1) / 2 - p.x, (r.z0 + r.z1) / 2 - p.z) > 60) continue; keep.add(r); if (!this.boxes.has(r)) this.boxes.set(r, this._kaesten(r, q.a)); } }
+    for (const [r, k] of this.boxes) if (!keep.has(r)) { for (const b of k) c.world.removeCollider(b); this.boxes.delete(r); }
+  }
+  /** Körper eines Heckenstücks, Lücken durch niedergefahrene Teile bleiben offen */
+  _kaesten(r, a) {
+    const o = []; for (let i = 0; i < r.n; i++) { if (r.platt?.has(i)) continue; let j = i; while (j + 1 < r.n && !r.platt?.has(j + 1)) j++; const A = (r.k + i) * 8, B = (r.k + j) * 8, x0 = a[A], z0 = a[A + 2], x1 = a[B], z1 = a[B + 2], L = Math.hypot(x1 - x0, z1 - z0); o.push(this.ctx.world.addCollider({ type: 'box', x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: L + 1.5, d: .7, rot: L > .1 ? Math.atan2(-(z1 - z0), x1 - x0) : a[A + 3], y0: r.y0, y1: r.y1, kind: 'hedge', bounce: .03, bruch: (v, hart, x, z) => this._durch(r, a, v, hart, x, z) })); i = j; }
+    return o;
+  }
+  /** Fahrzeug v fährt mit hart m/s in die Hecke: Die Stücke vor ihm liegen platt (bis die Zelle weit weg neu wächst), es wird gebremst. Rückgabe: Resttempo in Stoßrichtung, null = hält stand */
+  _durch(r, a, v, hart, x, z) {
+    const { ctx, veg } = this, m = v.mass ?? 1200, zwei = m < 400; if (m < 90 || hart < (zwei ? 4.5 : 2.5)) return null; const V = v.vel, t = Math.hypot(V.x, V.z) || 1, W = (v.dims?.w ?? 1.8) / 2 + .75, L = [];
+    for (let i = 0; i < r.n; i++) { if (r.platt?.has(i)) continue; const o = (r.k + i) * 8, d = Math.hypot(a[o] - x, a[o + 2] - z), quer = Math.abs((a[o] - v.pos.x) * -V.z + (a[o + 2] - v.pos.z) * V.x) / t; L.push([d + (quer > W ? 2 : 0), i]); } L.sort((p, q) => p[0] - q[0]); if (!L.length) return null;
+    r.platt ??= new Set(); let n = 0; for (const [d, i] of L) { if (n && d > 1.9 || n > 3) break; r.platt.add(i); const o = (r.k + i) * 8, h = a[o + 5]; a[o + 5] = h * (.14 + Math.random() * .1); a[o + 4] *= 1.12; a[o + 3] += (Math.random() - .5) * .3; if (n++ < 2) veg.fx.leaves({ x: a[o], y: a[o + 1], z: a[o + 2], h: h * 1.6, crown: 1.1 }, .7, veg.winter ? [.6, .64, .74] : veg.tex.avg[LAYER.hedge], veg.winter); }
+    for (const b of this.boxes.get(r) ?? []) ctx.world.removeCollider(b); this.boxes.set(r, this._kaesten(r, a)); this.hedge.changed = true;
+    const p = { x, y: r.y1 - .4, z }; ctx.audio?.play?.('whoosh', { pos: p, vol: .8, rate: .75 }); ctx.audio?.play?.('wood', { pos: p, vol: .45, rate: 1.4 }); ctx.bus.emit('hedge:durch', { x, z, v }); return hart * (zwei ? .55 : Math.max(.6, .84 - 90 / m));
   }
 }

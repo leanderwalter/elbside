@@ -3,6 +3,7 @@ import { X0, X1, Z0, Z1, TILE, NTX, NTZ, tileOf } from '../core/geo.js';
 import { waterAt } from '../player/water.js';
 import { oderSelbst } from '../core/oder-selbst.js';
 import { takt } from '../core/takt.js';
+import { ebnen } from './planum.js';
 const W = 2561, H = 1921, STEP = 4, CELL = 16, GW = 5120, GH = 3840;
 export const SURFACES = ['grass', 'field', 'forest', 'garden', 'gravel', 'sand', 'paving', 'asphalt', 'water', 'pitch', 'park', 'cobble', 'ballast', 'meadow'];
 const url = (p) => new URL('data/' + p, document.baseURI).href;
@@ -16,6 +17,7 @@ export default {
     const [ter, roads, water, poi, rail, meta, ground] = await Promise.all([get('terrain.bin', 'arrayBuffer'), get('roads.json', 'json'), get('water.json', 'json'), get('poi.json', 'json'), get('rail.json', 'json'), get('meta.json', 'json'), this._classes()]);
     this.h = ter && ter.byteLength >= W * H * 2 ? new Int16Array(ter, 0, W * H) : new Int16Array(W * H).fill(900);
     this.classes = ground; this.meta = meta ?? {}; this.rail = rail ?? { lines: [], platforms: [], main: [] }; this.poi = poi?.poi ?? [];
+    ebnen(this); // Startbahn auf dem Düsenhof: eben, bevor Gelände, Bewuchs und Straßen daraus gerechnet werden
     this._water(water ?? { bodies: [] }); this._roads(roads ?? { names: [], nodes: [], edges: [] });
     for (const p of this.rail.platforms ?? []) this.addCollider({ type: 'poly', pts: p.p, y0: p.y - 1, y1: p.y + (p.h ?? .55), walkable: true, kind: 'platform' });
     await this.loadAround(0, 0, 900);

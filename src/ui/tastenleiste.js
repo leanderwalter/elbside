@@ -10,15 +10,15 @@ import { t } from '../core/i18n.js';
 const TAKT = 8, OFT = 3, FAHRT = 40, STEHT = 6; // jedes wievielte Bild; so oft gedrückt gilt eine Taste als bekannt; Sekunden unterwegs; Sekunden im Stand
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const GAS = [['fwd'], 'Gas'], BREMSE = [['back'], 'Bremse'], LENKEN = [['left', 'right'], 'Lenken'], HOCH = [['jump'], 'Hoch'], RUNTER = [['sprint'], 'Runter'], KURVE = [['left', 'right'], 'Kurve'];
-const AUTO = (v) => [GAS, BREMSE, LENKEN, [['horn'], v.def?.siren ? 'Sirene' : 'Hupe'], ...v.def?.radio === false ? [] : [[['radio'], 'Radio']]];
+const AUTO = (v) => [GAS, BREMSE, LENKEN, ...v.kind === 'car' && !v.def?.freeroll ? [[['handbrake'], 'Drift']] : [], [['horn'], v.def?.siren ? 'Sirene' : 'Hupe'], ...v.def?.radio === false ? [] : [[['radio'], 'Radio']]];
 const RUDER = { ruder: 'Rudern', paddel: 'Paddeln', tret: 'Treten', stake: 'Staken' };
 /** [[Aktionen, Text], …] je Fahrzeugart */
 const KLEIN = {
-  moto: () => [GAS, BREMSE, LENKEN, [['handbrake'], 'Enge Kurve'], [['sprint'], 'Schneller']],
+  moto: (v) => [GAS, BREMSE, LENKEN, [['handbrake'], v.type === 'schwalbe' ? 'Drift' : 'Enge Kurve'], [['sprint'], 'Schneller']],
   bike: (v) => [[['fwd'], 'Treten'], BREMSE, LENKEN, [['handbrake'], v.def?.huepf ? 'Hüpfen' : 'Enge Kurve'], [['sprint'], 'Schneller']],
   car: AUTO, truck: AUTO, bus: AUTO,
   boat: (v) => { const r = RUDER[(v.K ?? v.def?.K)?.drive]; return [[['fwd'], r ?? 'Gas'], [['back'], r ? 'Zurück' : 'Rückwärts'], LENKEN, [['sprint'], 'Schneller']]; },
-  plane: (v) => v.def?.segel ? [HOCH, RUNTER, KURVE] : [[['fwd'], 'Mehr Gas'], [['back'], 'Weniger'], KURVE, HOCH, RUNTER],
+  plane: (v) => v.def?.segel ? [HOCH, RUNTER, KURVE] : [[['fwd'], 'Mehr Gas'], [['back'], 'Weniger'], KURVE, HOCH, RUNTER, ...v.type === 'f17' ? [[['horn'], 'Landehilfe']] : []],
   heli: (v) => v.type === 'ballon' ? [[['jump'], 'Brenner'], [['sprint'], 'Ventil']] : [HOCH, RUNTER, [['fwd'], 'Vor'], [['back'], 'Zurück'], LENKEN],
   other: (v) => v.type === 'draisine' ? [[['fwd', 'back'], 'Abwechselnd pumpen'], [['handbrake'], 'Wenden']] : v.type === 'pferd' ? [[['fwd'], 'Los'], [['back'], 'Brr'], LENKEN, [['jump'], 'Sprung'], [['sprint'], 'Galopp']] : [GAS, BREMSE, LENKEN],
 };
@@ -48,7 +48,7 @@ export class Tastenleiste {
   _klein(p, v) {
     const W = this.ctx.waffe, P = this._pistole(); if (W?.an && W.darf()) return [[['fire'], 'Schießen'], [['aim'], 'Zielen'], ...P ? [[[P], 'Wegstecken']] : []];
     if (v) return (KLEIN[v.kind] ?? KLEIN.car)(v); if (p.mode === 'swim') return [[GEHEN, 'Schwimmen'], [['sprint'], 'Schneller']];
-    const S = this.ctx.schwalbe, m = S?.mine, ruf = S?.besitzt && !this.ctx.missionen?.aktiv && !(m && !m.removed && Math.hypot(m.pos.x - p.pos.x, m.pos.z - p.pos.z) < 9); return [[GEHEN, 'Laufen'], [['sprint'], 'Rennen'], ...ruf ? [[['schwalbe'], 'Schwalbe rufen']] : [], ...W?.darf?.() ? [[[P ?? 'aim'], 'Pistole']] : [], [['map'], 'Karte']];
+    const S = this.ctx.schwalbe, m = S?.mine, ruf = S?.besitzt && !this.ctx.nurRaum && !this.ctx.missionen?.aktiv && !(m && !m.removed && Math.hypot(m.pos.x - p.pos.x, m.pos.z - p.pos.z) < 9); return [[GEHEN, 'Laufen'], [['sprint'], 'Rennen'], ...ruf ? [[['schwalbe'], 'Schwalbe rufen']] : [], ...W?.darf?.() ? [[[P ?? 'aim'], 'Pistole']] : [], [['map'], 'Karte']];
   }
   /** kleine Zeile; was oben schon groß steht (Missionen, Kapitel, Spiele nennen ihre Tasten selbst), fehlt unten */
   _zeile(L) {

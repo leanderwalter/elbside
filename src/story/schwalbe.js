@@ -227,7 +227,7 @@ export default {
 };
 const TIPPS = {
   ducken: (s) => `${s._taste('sprint')} halten: flach machen. Sieht albern aus, ist aber schneller.`,
-  quer: (s) => `${s._taste('handbrake')} in der Kurve: Dann darf das Heck auch mal zuerst.`,
+  quer: (s) => `${s._taste('handbrake')} halten und lenken: Dann driftet sie. Beim Loslassen gibt es Schub.`,
   hupe: (s) => `${s._taste('horn')} hupt, ${s._taste('lights')} schaltet das Licht. Mehr Schalter hat sie nicht.`,
   rad: (s) => `${s._taste('yawL')} halten: Vorderrad hoch. Gas weg, und es kommt wieder runter.`,
   ruf: (s) => `Geh ruhig. ${s._taste('schwalbe')} pfeift sie wieder her, egal, wo du bist.`,

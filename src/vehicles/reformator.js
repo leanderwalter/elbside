@@ -18,11 +18,11 @@ export class Reformator extends WheelVehicle {
   }
 }
 
-/** Wulst über einem Rad: Fläche von der Haube (x innen) bis zur Außenkante, in der Mitte um hoch angehoben */
-function wulst(k, B, zc, lang, innen, hoch) {
+/** Wulst über einem Rad: Fläche von der Haube (x innen) bis zur Außenkante, in der Mitte um hoch angehoben. lack: eigene Farbe (vehicles/amg.js) */
+export function wulst(k, B, zc, lang, innen, hoch, lack) {
   const S = B.S, nz = k.lod ? 4 : 12, nx = k.lod ? 2 : 6, g = []; for (let i = 0; i <= nz; i++) {
     const t = i / nz * 2 - 1, z = zc + t * lang, X = B.hw(z) - .045, r = []; for (let j = 0; j <= nx; j++) { const u = j / nx, x = lerp(innen, X, u), b = Math.cos(t * Math.PI / 2) ** 1.3 * Math.sin(Math.PI * Math.min(1, .06 + u ** 1.5 * .9)); r.push([x, B.top(z) - .012 + S.crown * Math.max(0, 1 - (x / X) ** 2) + hoch * b - (u > .98 ? .02 : 0), z]); } g.push(r); }
-  k.paint(); for (const s of [1, -1]) for (let i = 1; i <= nz; i++) for (let j = 1; j <= nx; j++) k.q(...[g[i - 1][j - 1], g[i][j - 1], g[i][j], g[i - 1][j]].map((p) => [p[0] * s, p[1], p[2]]), [0, 1, 0]);
+  if (lack) k.set(...lack); else k.paint(); for (const s of [1, -1]) for (let i = 1; i <= nz; i++) for (let j = 1; j <= nx; j++) k.q(...[g[i - 1][j - 1], g[i][j - 1], g[i][j], g[i - 1][j]].map((p) => [p[0] * s, p[1], p[2]]), [0, 1, 0]);
 }
 
 const DEF = {

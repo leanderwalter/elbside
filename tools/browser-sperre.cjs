@@ -20,9 +20,12 @@ async function platz({ hoechstens = Infinity } = {}) {
     if (k === 15) console.error(`(wartet auf einen freien Testbrowser, ${vor} davor)`); await sleep(900 + Math.random() * 600);
   }
 }
-exports.platz = async (o) => (meiner = await platz(o));
+// Läuft auf 5180 kein Entwicklungsserver, holt sich der Test einen, der von allein wieder endet (testserver.mjs)
+const antwortet = () => fetch('http://localhost:5180/', { signal: AbortSignal.timeout(20e3) }).then((r) => r.ok, (e) => e.name === 'TimeoutError'); // langsam ist nicht aus
+async function server() { if (await antwortet()) return; const log = fs.openSync(path.join(DIR, 'testserver.log'), 'a'); require('node:child_process').spawn(process.execPath, [path.join(__dirname, 'testserver.mjs')], { detached: true, stdio: ['ignore', log, log] }).unref(); for (let i = 0; i < 60; i++) { await sleep(1000); if (await antwortet()) return; } console.error('(kein Entwicklungsserver auf 5180, siehe .shots/testserver.log)'); }
+exports.platz = async (o) => { meiner = await platz(o); if (meiner) await server(); return meiner; };
 exports.umhuellen = (chromium) => { for (const m of ['launch', 'launchPersistentContext']) { const alt = chromium[m].bind(chromium); chromium[m] = async (...a) => {
   if (meiner) return alt(...a);
-  const f = await platz(), frei = () => { try { if (fs.readFileSync(f, 'utf8') === String(process.pid)) weg(f); } catch { /* weg */ } };
+  const f = await platz(); await server(); const frei = () => { try { if (fs.readFileSync(f, 'utf8') === String(process.pid)) weg(f); } catch { /* weg */ } };
   try { const b = await alt(...a), t = setTimeout(() => { console.error('Testbrowser nach 5 min geschlossen, damit andere drankommen. Lauf bitte kürzer machen.'); b.close().catch(() => {}); }, MAX); t.unref(); b.on(m === 'launch' ? 'disconnected' : 'close', () => { clearTimeout(t); frei(); }); return b; } catch (e) { frei(); throw e; }
 }; } };

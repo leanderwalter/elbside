@@ -258,7 +258,7 @@ export default {
   // ---------------------------------------------------------------- Marke am Start und Telefon
   /** sagt einmal je Sitzung, dass ein Auftrag wartet, sobald der Spieler ein paar Sekunden frei in der Stadt steht. Wer ihn schon gefahren hat, hört nichts mehr */
   ruf() {
-    if (this.gerufen) return; const { ctx } = this, l = this.liste.find((q) => !q.mal); if (!l || /[?&]test\b/.test(globalThis.location?.search ?? '')) { this.gerufen = true; return; } if (!this.frei() || ctx.paused || ctx.player?.locked || ctx.ui.isOpen?.() || ctx.ui.imFilm?.()) { this.seit = null; return; }
+    if (this.gerufen) return; const { ctx } = this, l = this.liste.find((q) => !q.mal); if (!l || /[?&]test\b/.test(globalThis.location?.search ?? '')) { this.gerufen = true; return; } if (!this.frei() || ctx.fluege?.aktiv || ctx.paused || ctx.player?.locked || ctx.ui.isOpen?.() || ctx.ui.imFilm?.()) { this.seit = null; return; }
     this.seit ??= ctx.time.now; if (ctx.time.now - this.seit < 5) return; this.gerufen = true; const p = ctx.player.vehicle?.pos ?? ctx.player.pos, d = hypot(p.x - l.start.x, p.z - l.start.z); ctx.ui.toast(`Neuer Auftrag: „${t(l.titel)}“. Käthe wartet an der Schlosskirche, ${d < 950 ? `${max(10, Math.round(d / 10) * 10)} m` : `${komma(Math.round(d / 100) / 10)} km`} von hier: die goldene Feder. Oder gleich im Telefon (${t(ctx.input.label('phone'))}) unter „Aufträge“.`, { icon: 'feder', ms: 9000 });
   },
   schild(l) { const b = l.beste; return b ? `${t(l.titel)} · Bestes Zeugnis ${komma(b.schnitt)}` : `Auftrag: ${t(l.titel)}`; },

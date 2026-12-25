@@ -1,0 +1,19 @@
+// Blatt „Rundflüge“ im Start- und Pausenmenü (ui/menu.js, BLATT.fluege): links der Stadtplan mit der Strecke, rechts die Auswahl. Aufbau und Aussehen wie „Freie Stadt“, Eigenes in fluege.css.
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const GRUPPE = [['teich', 'Hubschrauber', 'ab Schwanenteich'], ['wiese', 'Flugzeug', 'ab Elbwiese'], ['horst', 'Düsenjet', 'ab Düsenhof']];
+
+/** H: Bausteine aus dem Menü { bogen, knopf } */
+export function html(F, m, H) {
+  const wahl = F.gewaehlt ??= F.touren[0].id, zeile = (q) => { const s = F.stand(q.id); return `<li><button data-f data-a="flug:${q.id}" data-flug="${q.id}" ${q.id === wahl ? 'data-first' : ''}><b>${s.mal ? '✓' : ''}</b><span>${esc(q.frei ? q.name.replace('Frei fliegen: ', 'Frei: ') : q.name)}</span><small>${esc(q.frei ? q.kurz : `${q.min} Minuten`)}</small></button></li>`; };
+  return H.bogen('em-stadtw em-flugw', 'Rundflüge', `<div class="em-plan"><div class="em-planr"><canvas width="1240" height="868"></canvas><svg class="fl-route" viewBox="0 0 1240 868" aria-hidden="true"></svg></div><div class="em-ziel"></div></div><div class="em-orte">${GRUPPE.map(([id, n, ab]) => `<div class="fl-g"><h3>${n}<small>${ab}</small></h3><ol>${F.touren.filter((q) => q.platz === id).map(zeile).join('')}</ol></div>`).join('')}${H.knopf('flug:los', 'Losfliegen', { cls: 'rot gross' })}</div>`, '<span class="em-stand">Keine Uhr, kein Druck</span>');
+}
+export function da(F, m, P, plan) {
+  plan(m.el.querySelector('canvas')); const e = m.el, X = (x) => Math.min(1196, (x - P.x0) / (P.x1 - P.x0) * 1240) /* der Düsenhof liegt rechts außerhalb des Blatts: sein Zeichen steht am Rand */, Y = (z) => (z - P.z0) / (P.z1 - P.z0) * 868, zeige = F.zeige = (id) => {
+    const T = F.touren.find((q) => q.id === id); if (!T || !e.isConnected) return; F.gewaehlt = id; e.querySelectorAll('[data-flug]').forEach((b) => b.classList.toggle('an', b.dataset.flug === id)); const s = F.stand(id), S = F.plaetze[T.platz], pt = [T.start, ...T.tore ?? []].map((q) => [X(q.x), Y(q.z)]), h = [X(S.x), Y(S.z)];
+    // weiche Linie durch alle Halte (Catmull-Rom), zurück zum Startplatz
+    const l = T.frei ? [] : [...pt, h], at = (i) => l[Math.max(0, Math.min(l.length - 1, i))]; let d = l.length ? `M${l[0].map((v) => v.toFixed(1)).join(' ')}` : ''; for (let i = 0; i < l.length - 1; i++) { const a = at(i - 1), b = at(i), c = at(i + 1), z = at(i + 2); d += `C${[b[0] + (c[0] - a[0]) / 7, b[1] + (c[1] - a[1]) / 7, c[0] - (z[0] - b[0]) / 7, c[1] - (z[1] - b[1]) / 7, c[0], c[1]].map((v) => v.toFixed(1)).join(' ')}`; }
+    e.querySelector('.fl-route').innerHTML = `${d ? `<path class="u" d="${d}"/><path class="o" d="${d}"/>` : `<circle class="f" cx="${h[0]}" cy="${h[1]}" r="${S.x > P.x1 ? 0 : 74}"/>`}${pt.slice(1).map(([x, y], i) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="15"/><text y="7">${i + 1}</text></g>`).join('')}<g class="s" transform="translate(${h[0].toFixed(1)} ${h[1].toFixed(1)})"><path d="M0-22L19 11H-19z"/>${S.x > P.x1 ? `<text class="w" x="-28" y="8">${((S.x - P.x1) / 1000).toFixed(1).replace('.', ',')} km weiter</text>` : ''}</g>`;
+    e.querySelector('.em-ziel').innerHTML = `<h3><small>${esc(T.frei ? 'So lange du willst' : s.mal ? `${s.mal} mal geflogen` : `${T.tore.length} Halte`)}</small>${esc(T.name)}</h3><p>${esc(T.text)}${T.frei ? '' : ` <span class="fl-halte">${T.tore.slice(0, -1).map((g) => esc(g.n)).join(', ')}.</span>`}</p>`;
+  };
+  zeige(F.gewaehlt); e.addEventListener('pointerdown', () => { F.vorTipp = F.gewaehlt; }, true); for (const n of ['focusin', 'pointerover']) e.addEventListener(n, (q) => { const b = q.target.closest?.('[data-flug]'); if (b && (n === 'focusin' || q.pointerType === 'mouse') && b.dataset.flug !== F.gewaehlt) zeige(b.dataset.flug); });
+}

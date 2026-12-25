@@ -17,7 +17,7 @@ export function ersteFahrt(ctx) {
   // Der neue Auftrag meldet sich sonst im selben Augenblick und nennt ein zweites Ziel: Er ist gleich danach dran.
   const zurueck = !!Auftraege && !Auftraege.gerufen; if (zurueck) Auftraege.gerufen = true;
   if (S) S.naechst = Math.min(S.naechst, 0); // jetzt gleich darf jemand winken, nicht erst nach 40 s
-  ui.nurMarken = (id) => /^(erste:|kurs:|klau\d|sozius:ziel|schwalbe$|karte:ziel)/.test(id);
+  ui.nurMarken = (id) => /^(erste:|kurs:|klau\d|sozius:ziel|schwalbe$|karte:ziel|freund:)/.test(id);
 
   const ende = () => {
     if (aus) return; aus = true; for (const f of los) f(); ui.nurMarken = null; ui.marker('erste:ziel', null); aufgabe(null);

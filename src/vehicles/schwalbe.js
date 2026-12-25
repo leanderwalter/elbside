@@ -23,6 +23,7 @@ import * as THREE from 'three';
 import { Zweirad, TYPEN, wolke, klemm, misch, glatt, dreh, zuf, aus, PI } from './bikes.js';
 import { baueSchwalbe, farbeVon, MASSE, FARBEN as LACKE } from './schwalbe-modell.js';
 import { G } from './physics.js';
+import { Drift } from './drift.js';
 import { ANIM } from '../life/people-anim.js';
 import { B } from '../life/people-rig.js';
 
@@ -126,32 +127,35 @@ export class Schwalbe extends Zweirad {
     const bg = min(1, this.haft * 1.03), bk = this.schnee ? 1 - (1 - bg) * .35 : this.haft > .9 ? 1 : bg, bv = min(D.bv * bk, mu * G * .94), wA = unten && c.throttle < 0 && v > 1 ? .045 * klemm((1 - bk) * 4, 0, 1) * (this.brT ?? 0) * glatt(4, 9, av) : 0, wB = wA * sin(this.tt * 9), wB1 = wA * 9 * cos(this.tt * 9);
     // Lenken: Eingabe -> Schräglage -> Kurve. Im Schritt lenkt der Lenker direkt.
     const soll = klemm(c.steer, -1, 1), rate = (abs(soll) < abs(s.st) || soll * s.st < 0 ? 9 : 5.6) / (1 + av * .02); s.st += klemm(soll - s.st, -rate * h, rate * h);
-    const hb = c.handbrake && av > .3 ? 1 : 0; this.drift += (hb - this.drift) * zu(h, hb ? .07 : .3); const dr = this.drift, nMax = min(D.neig * PI / 180, atan(mu * 1.02)), aL = G * Math.tan(nMax);
+    const mk = wer === 'player' ? (this.mk ??= new Drift(this)) : (this.mk?.aus(), null), quer = mk ? mk.teil(h, { hb: c.handbrake && !this.sturzT && this.water < .4, lenk: soll, gas: c.throttle, brems: max(0, -c.throttle), V: tempo, boden: unten, ist: tempo > 1.5 ? atan2(u, max(av, .5)) : 0, q: mu * G * 1.25, vor: v > 1.5 }) : false; // langer Drift mit Schub beim Loslassen (drift.js); langsam bleibt es bei „Heck rum“
+    if (mk?.hops) { mk.hops = false; s.vF += .7; s.vR += .7; } const hb = !quer && c.handbrake && av > .3 ? 1 : 0; this.drift += (hb - this.drift) * zu(h, hb ? .07 : .3); const dr = this.drift, nMax = min(D.neig * PI / 180, atan(mu * 1.02)), aL = G * Math.tan(nMax);
     let wT = -s.st * v / sqrt(D.R * D.R + (v * v / aL) ** 2) * (1 + .7 * dr) * (s.m === 1 ? .5 : 1); const beta = tempo > 1.5 ? atan2(u, max(av, .5)) : 0; this.beta = beta;
     const wob = wer ? D.wob * .05 * klemm(av / .4, 0, 1) * klemm(1 - av / 2.6, 0, 1) : 0; let L = unten ? klemm(atan(v * wT / G), -nMax, nMax) : s.neig * .55 - s.st * .16; if (!wer) L = D.stand * klemm(1 - av * .4, 0, 1); else if (av < .35 && c.throttle < .1) L = this.kickT >= 0 ? -.05 : .085; if (dr > .2 && av > 3) L = L * (1 - dr * .25) - klemm(beta, -.7, .7) * .25 * dr;
+    if (quer && mk.dir) L = -mk.dir * min(nMax, .5 + .2 * mk.st * mk.dir);
     L += wob * (sin(this.tt * 7.3) + .5 * sin(this.tt * 11.9)); const lw = (wer ? D.lw : 7) / sqrt(last) * (unten ? 1 : .5); s.nv += ((klemm(L, -1, 1) - s.neig) * lw * lw - s.nv * 2 * .8 * lw) * h; s.neig += s.nv * h;
     if (unten) {
       const kv = glatt(2.5, 6.5, av) * (1 - dr * .75), wL = G * Math.tan(klemm(s.neig, -.9, .9)) / max(av, 2) * sign(v || 1); let wz = misch(wT, wL, kv);
       if (this.wandS && this.wandF && abs(soll) > .3 && sign(soll) === this.wandS) { if ((this.gegenT = (this.gegenT ?? 0) + h) > .12) { this.wandS *= -1; this.wand = this.gegenT = 0; } } else this.gegenT = 0; // wer gegenlenkt, bestimmt die Seite
       if (this.wand > 0) { this.wand -= h; const e = this.wandH - s.h, m = min(7, 3.4 + av * .45); wz = misch(wz, klemm(e * 11, -m, m), min(1, this.wand * 6)); if (this.wandF && abs(e) < .06) this.wand = min(this.wand, .06); } // an der Mauer entlang oder vom Hindernis weg
       else if (this.blockT > .3) wz = this.blockS * 2.6; wz += wB1; w.y += (wz - w.y) * zu(h, .045); w.y -= klemm(beta - (this.uS ?? 0) - wB, -.9, .9) * (dr > .3 ? 2.6 : 7) * klemm(av / 4, 0, 1) * h;
+      if (quer) { const e = s.h - atan2(-vel.x, -vel.z), ist = atan2(sin(e), cos(e)); w.y += (klemm(mk.om + (mk.beta - ist) * mk.zieh, -4.5, 4.5) - w.y) * (1 - exp(-20 * h)); } // im Drift führt der Drift, nicht die Schräglage
     } else w.y += (-s.st * 1.5 - w.y) * h * 2;
     s.h += w.y * h; fx = -sin(s.h); fz = -cos(s.h); rx = -fz; rz = fx; v = vel.x * fx + vel.z * fz; u = vel.x * rx + vel.z * rz;
     // Boden unter beiden Rädern
     const gR = this._huelle(s.x - fx * b, s.z - fz * b, fx, fz, s.yR, .42) + this._rauh(s.x - fx * b, s.z - fz * b, av), gF = this._huelle(s.x + fx * b, s.z + fz * b, fx, fz, s.yF, .42) + this._rauh(s.x + fx * b, s.z + fz * b, av), roh = atan2(gF - gR, W); this.hang += (klemm(roh, -1.1, 1.1) - this.hang) * zu(h, .05); const hang = this.hang;
     let a = 0; const gas = this.water > .5 || this.sturzT > 0 ? 0 : klemm(c.throttle, -1, 1); this._schalten(h, v, gas); if (unten) {
       const griff = klemm((this.lF + this.lR) / (2 * G) || 1, .25, 1.12), halt = mu * G * misch(1.12, this.schnee ? .25 : .33, dr) * griff * (this.wand > 0 && this.wandF ? .4 : 1) * h, wy = w.y - wB1, last_ = klemm(v * wy / (mu * G * .85), -1, 1), uS = v * last_ * abs(last_) * (this.schlupf + (gas > .7 ? this.schlupf * .5 : 0)) * (1 - dr),
-        uw = u - v * wB, zS = uw * uS > 0 ? sign(uS) * min(abs(uw), abs(uS)) * exp(-h * abs(v * wy / uS)) : 0, du = klemm(uw - zS, -halt, halt); // Reifen: Seitenkraft wächst mit dem Schräglauf, bis bei uS die Kurve ganz getragen ist. Das Rutschen entsteht nur, weil sich die Nase eindreht; nie wird sie nach außen gedrückt (sonst führe sie beim Einlenken erst zur falschen Seite)
+        uw = u - v * wB, zS = uw * uS > 0 ? sign(uS) * min(abs(uw), abs(uS)) * exp(-h * abs(v * wy / uS)) : 0, du = quer ? 0 : klemm(uw - zS, -halt, halt); // Reifen: Seitenkraft wächst mit dem Schräglauf, bis bei uS die Kurve ganz getragen ist. Das Rutschen entsteht nur, weil sich die Nase eindreht; nie wird sie nach außen gedrückt (sonst führe sie beim Einlenken erst zur falschen Seite)
       this.uS = av > 1 ? uS / av : 0; this.rutsch = misch(this.rutsch ?? 0, abs(u) > halt * 1.06 ? 1 : 0, zu(h, .07)); u -= du; if (av > 3 && v > 0) v += abs(du) * min(.45, Math.tan(min(.6, abs(beta))) * .6); // Schwung bleibt beim Ausrichten erhalten
       const boost = c.boost && gas > 0 ? 1 : 0, P = T.P * (1 + .03 * boost) * (this.schwach ?? 1) * (this.health < 20 ? .7 : 1) / last, q = v / this.g[this.gang - 1], hinten = mu * G * .72 * klemm((this.lR ?? G) / G, 0, 1.6);
       if (gas > 0) {
         if (v < -.3) a += D.bv; else if (this.motorAn) { let f = min(T.a0 / last, P / max(1, v)) * gas * (1.04 - .16 * glatt(.86, 1.02, q)) * this.zug * (s.m === 1 ? .82 : 1) * (dr > .3 ? .5 : 1); const vm = this.tempo; if (vm) f *= klemm((vm - v) * 1.6, 0, 1); if (f > hinten) { this.durch = min(1, (this.durch ?? 0) + h * 8); f = hinten * .96; } else this.durch = max(0, (this.durch ?? 0) - h * 5); a += f; } else if (v < 1) a += .9 * gas; // anrollen mit den Füßen
       } else { this.durch = 0; if (gas < 0) { if (v > .3) { this.brT = min(1, (this.brT ?? 0) + h * 9); a -= bv * -gas * this.brT; this.rueckT = .22; } else if ((this.rueckT = (this.rueckT ?? 0) - h) <= 0) a -= 2.6 * klemm((1.35 + v) * 3, 0, 1) * -gas; else v *= 1 - h * 20; } else this.brT = 0; }
-      if (c.brake > 0) a -= klemm(v / h, -1, 1) * min(abs(v) / h, bv * c.brake); if (hb) a -= sign(v) * min(av / h, mu * G * (gas > 0 ? .3 : .46));
+      if (c.brake > 0) a -= klemm(v / h, -1, 1) * min(abs(v) / h, bv * c.brake); if (mk?.turbo > 0 && tempo < (this.def.vmax ?? 17) * 1.35) a += mk.schub * .55; if (hb) a -= sign(v) * min(av / h, mu * G * (gas > 0 ? .3 : .46));
       const rol = D.cr + (this.roll_ ?? .12) * .8 + (gas || !wer ? 0 : .32) + (wer ? 0 : 1.6) + this.water * 5; a -= klemm(v / h, -rol, rol); a -= T.cd * (boost ? .8 : 1) * (this.zubehoer?.windschild ? .95 : 1) * v * av;
       let zug = -G * sin(hang) * (s.m ? .6 : 1); if (gas > .3 && v < 3 && hang > .12 && hang < .8) zug = max(zug, .55 - a); a += zug; v += a * h; // steile Stellen: mit den Füßen nachhelfen
       if (!gas && abs(v) < .3 && abs(hang) < .55) { v *= 1 - min(1, h * 12); u *= 1 - min(1, h * 12); if (abs(v) < .02) v = 0; }
-      this._geh(v, u, fx, fz, rx, rz);
+      this._geh(v, u, fx, fz, rx, rz); if (quer) { const p = mk.om * h, q = cos(p), r = sin(p), { x, z } = vel; vel.x = x * q + z * r; vel.z = z * q - x * r; }
     } else { const k = exp(-T.cd * .5 * av * h); vel.x *= k; vel.z *= k; }
     this.a_ = misch(this.a_ ?? 0, a, zu(h, .045)); s.x += vel.x * h; s.z += vel.z * h;
     this._federn(h, v, gR, gF);
@@ -347,7 +351,7 @@ export class Schwalbe extends Zweirad {
 
   // --- Teilchen: Zweitaktwölkchen, Staub, Reifenrauch, Spuren, Spritzwasser, Funken ---
   _partikel(dt, av) {
-    if (this.camD > 70) return; const { s, controls: c, def: D } = this, fx = this.ctx.vehicles.fx, f = -sin(s.h), g = -cos(s.h), b = this.wb / 2, gas = max(0, c.throttle), los = this.lose > .2, boden = this.lR > 0 && !this.liegt, x = s.x - f * b, z = s.z - g * b, y = s.yR - s.cR * 0 + (s.cR ?? 0);
+    if (this.camD > 70) return; const { s, controls: c, def: D } = this, fx = this.ctx.vehicles.fx, f = -sin(s.h), g = -cos(s.h), b = this.wb / 2, gas = max(0, c.throttle), los = this.lose > .2, boden = this.lR > 0 && !this.liegt, x = s.x - f * b, z = s.z - g * b, y = s.yR - s.cR * 0 + (s.cR ?? 0); if (this.mk?.dir || this.mk?.turbo > 0) { const r = this._rad ??= [[0, 0, 0]], k = this._heck ??= [0, 0, 0]; r[0][0] = x; r[0][1] = y; r[0][2] = z; k[0] = s.x - f * b * 1.5; k[1] = s.y + .3; k[2] = s.z - g * b * 1.5; this.mk.bild(dt, r, k); }
     if (this.motorAn) { this.auT = (this.auT ?? 0) - dt * (1.6 + this.dreh * 9 + gas * 5); while (this.puff > 0 || this.auT <= 0) { const stark = this.puff > 0; if (stark) this.puff--; else this.auT += 1; this.local(D.auspuff[0], D.auspuff[1], D.auspuff[2], A); const t = klemm(av / 16, 0, 1), m = misch(.35, .82, t), n = stark ? 2 : 1; // bei Tempo ein feiner Schleier, im Stand dicke Wolken
         for (let q = 0; q < n; q++) fx?.puff?.({ x: A.x + zuf(-.03, .03), y: A.y, z: A.z + zuf(-.03, .03), vx: this.vel.x * m - f * (.7 + gas) + zuf(-.16, .16), vy: zuf(.12, .45), vz: this.vel.z * m - g * (.7 + gas) + zuf(-.16, .16), color: stark ? '#a0a8b4' : '#adb4bd', s0: .06, s1: zuf(.5, .9) * (stark ? 1.6 : 1) * (1 - t * .3), life: zuf(.8, 1.6) * (stark ? 1.3 : 1) * (1 - t * .4), a: ((stark ? .42 : .3) + gas * .08) * (1 - t * .6), drag: 1.9, g: -.12 }); if (this.puff <= 0 && this.auT > 0) break; } }
     const hb = c.handbrake && av > 2 ? 1 : 0, sp = max(hb * .85, (this.rutsch ?? 0) * klemm(av / 6, 0, 1) * .7, (this.durch ?? 0) * .7); const sn = this.schnee && boden; fx?.skid?.(this, x, y, z, boden ? sn ? max(sp, min(.6, av * .2)) : sp : 0, sn ? .1 : .085, sn ? 2 : los); if ((los || sn) && boden && av > 1.5) fx?.skid?.(this.last, s.x + f * b, s.yF + s.cF, s.z + g * b, sn ? .4 : .25, .06, sn ? 2 : true); else fx?.skid?.(this.last, 0, 0, 0, 0); if (sn && av > 1.6) this._gestoeber(dt, av, sp, x, y, z, f, g);

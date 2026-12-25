@@ -13,7 +13,7 @@ export default {
   add(it) { it.r ??= 2; it.key ??= 'use'; this.items.add(it); return () => this.items.delete(it); },
   /** bestes Ding für eine Taste. Wirft eins, fällt nur dieses aus. */
   _best(key, p, oben) {
-    let best = null, m = 1e9; for (const it of this.items) { if (it.key !== key || it.fehler > 300) continue; try {
+    let best = null, m = 1e9; const raum = this.ctx.nurRaum; /* in einem betretenen Haus zählt nur, was dort steht (it.raum), nicht der Spatz hinter der Wand */ for (const it of this.items) { if (it.key !== key || it.fehler > 300 || raum && it.raum !== raum) continue; try {
       const o = it.object3d?.position ?? it, dx = o.x - p.x, dz = o.z - p.z, r = it.r; if (!(dx * dx + dz * dz <= r * r)) continue; const d = Math.sqrt(dx * dx + dz * dz); if ( (it.y != null ? Math.abs(it.y - p.y) > 2.5 : oben && !it.object3d) || it.enabled && !it.enabled(this.ctx)) continue; const s = d - (it.prio ?? 0) * 10; if (s < m) { m = s; best = it; }
     } catch (e) { this._pech(it, e); } } return best;
   },

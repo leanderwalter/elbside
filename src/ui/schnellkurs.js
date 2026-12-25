@@ -14,7 +14,7 @@ export function schnellkurs(ctx) {
   const q = (s) => e.querySelector(s), E = { t: q('.ks-t'), b: q('b'), p: q('p'), punkte: [...e.querySelectorAll('.ks-p i')], x: q('button') }, H = document.documentElement.classList; H.add('kurs-an');
   E.x.addEventListener('pointerdown', (v) => v.preventDefault()); E.x.addEventListener('click', () => { E.x.blur(); ende('weg'); });
   // Der neue Auftrag meldet sich sonst mitten hinein, und fremde Marken lenken ab: beides ist nach dem Kurs wieder dran
-  const zurueck = !!Auftraege && !Auftraege.gerufen; if (zurueck) Auftraege.gerufen = true; const nur = (id) => /^(kurs:|klau\d|schwalbe$|karte:ziel)/.test(id); if (!ui.nurMarken) ui.nurMarken = nur;
+  const zurueck = !!Auftraege && !Auftraege.gerufen; if (zurueck) Auftraege.gerufen = true; const nur = (id) => /^(kurs:|klau\d|schwalbe$|karte:ziel|freund:)/.test(id); if (!ui.nurMarken) ui.nurMarken = nur;
 
   const imBild = (p) => { const c = ctx.camera, k = new ctx.THREE.Vector3(p.x, p.y + 1.5, p.z).project(c); return k.z < 1 && Math.abs(k.x) < .92 && Math.abs(k.y) < .92; };
   const wegweiser = (v) => { if (!v) { ziel = null; ui.marker('kurs:auto', null); if (faden && map?.ziele?.auftrag === faden) map.clearRoute(); faden = null; return; }

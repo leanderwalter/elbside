@@ -1,0 +1,89 @@
+// Max am Steuer: eine offene Linie über das Straßennetz und ein Wagen, der sie abfährt. Geführt wie der Verkehr (v.kinematic), kann also nicht im Graben landen: Wer ihn anrempelt, schiebt ihn kurz weg, dann findet er weich auf die Linie zurück.
+// new Weg(ctx, { vor: [[x, z]…], kanten: [gerichtete Kante…], von, bis, nach: [[x, z]…], vmax })   ort(s, d, o)  tempo(s)  hoehe(s)  nah(x, z, ab) -> {s, d}  steht(s) -> hält man dort niemanden auf?  punkte(): für den Stadtplan
+// new Fahrer(ctx, v)   auf(weg, s)   update(dt, { v: Wunschtempo-Faktor, max m/s, halt: s })   Er bremst für alles auf seiner Bahn, überholt Langsame, fährt um Parker herum und hupt, wenn der Spieler im Weg steht.
+//   s, d Lage auf der Linie   u Tempo   hupt / fest: Sekunden, die er schon festhängt   blockiert: 'spieler' | 'verkehr' | null   frei > 0: gerade weggeschubst   loslassen()
+const { min, max, abs, PI, hypot, sin, cos, atan2, sqrt, floor, round, exp, sign } = Math, wrap = (a) => a - 2 * PI * round(a / (2 * PI)), klemm = (v, a, b) => v < a ? a : v > b ? b : v, Q = { x: 0, z: 0, h: 0 }, A = { x: 0, y: 0, z: 0 };
+
+export class Weg {
+  constructor(ctx, { vor = [], kanten = [], von = 0, bis = null, nach = [], vmax = 14, flott = 1.5, mind = 11, quer = 4.6, y = null }) {
+    this.ctx = ctx; const net = ctx.traffic.net, R = [], W = ctx.world, boden = (x, z) => W.ground(x, z, (y ?? W.height(x, z)) + .4, .6).y;
+    // Straße: Spuren und Abbiegekurven des Verkehrsnetzes. l Tempolimit, k Kreuzung, a so weit darf man nach links, r nach rechts ausweichen
+    const Sp = kanten.map((d) => net.lane(d, 0)), nimm = (L, s0, s1, k) => { const e = L.edge, n = max(1, round((s1 - s0) / 1)), l = min(vmax, max(net.limit(e) * flott, e.w < 5 ? 8.5 : mind)), o = net.offset(L.d, 0); for (let i = 0; i <= n; i++) { net.at(L, s0 + (s1 - s0) * i / n, A); R.push({ x: A.x, z: A.z, y: A.y, l, k, a: max(0, o + e.w / 2 - 1.15), r: max(0, e.w / 2 - o - 1.1), an: k ? L : null }); } };
+    Sp.forEach((L, i) => { nimm(L, i ? 0 : von, i === Sp.length - 1 && bis != null ? bis : L.len, 0); if (Sp[i + 1]) { const T = net.turn(L, Sp[i + 1]); nimm(T, 0, T.len, net.degree(net.to(L.d)) > 2 ? 1 : 0); } });
+    // Einfahrten und Plätze: weiche Kurve durch die Punkte, am Netz tangential angesetzt
+    const bogen = (P) => { const o = []; for (let i = 1; i < P.length - 2; i++) { const [a, b, c, d] = P.slice(i - 1, i + 3), n = max(2, round(hypot(c[0] - b[0], c[1] - b[1]))); for (let k = 0; k < n; k++) { const t = k / n, f = (j) => .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t); o.push({ x: f(0), z: f(1), y: boden(f(0), f(1)), l: min(vmax, 7), k: 2, a: .6, r: .6 }); } } return o; };
+    let l = R; if (vor.length) { const q = R.length ? [[R[0].x, R[0].z], [R[min(4, R.length - 1)].x, R[min(4, R.length - 1)].z]] : [vor.at(-1)], a = vor[0], b = vor[1] ?? q[0]; l = [...bogen([[2 * a[0] - b[0], 2 * a[1] - b[1]], ...vor, ...q]), ...l]; if (!R.length) l.push({ ...l.at(-1), x: vor.at(-1)[0], z: vor.at(-1)[1] }); }
+    if (nach.length) { const e = l.at(-1), f = l.at(-5) ?? l[0], g = nach.at(-1), h = nach.at(-2) ?? [e.x, e.z]; l = [...l.slice(0, -1), ...bogen([[f.x, f.z], [e.x, e.z], ...nach, [2 * g[0] - h[0], 2 * g[1] - h[1]]]), { x: g[0], z: g[1], y: boden(...g), l: min(vmax, 7), k: 2, a: .6, r: .6 }]; }
+    // gleichmäßig je Meter
+    l = l.filter((p, i) => !i || hypot(p.x - l[i - 1].x, p.z - l[i - 1].z) > .02); const S = [0]; for (let i = 1; i < l.length; i++) S.push(S[i - 1] + hypot(l[i].x - l[i - 1].x, l[i].z - l[i - 1].z)); this.len = S.at(-1); const N = this.n = max(3, round(this.len) + 1), F = () => new Float32Array(N), X = this.X = F(), Z = this.Z = F(), Y = this.Y = F(), H = this.H = F(), V = this.V = F(); this.st = this.len / (N - 1); this.K = new Uint8Array(N); this.L = F(); this.Re = F(); this.ampel = new Map();
+    for (let i = 0, k = 0; i < N; i++) { const s = min(this.len, i * this.st); while (k < l.length - 2 && S[k + 1] < s) k++; const a = l[k], b = l[k + 1], u = klemm((s - S[k]) / (S[k + 1] - S[k] || 1), 0, 1); X[i] = a.x + (b.x - a.x) * u; Z[i] = a.z + (b.z - a.z) * u; Y[i] = a.y + (b.y - a.y) * u; V[i] = min(a.l, b.l); this.K[i] = a.k; this.L[i] = a.a; this.Re[i] = a.r; if (a.an && !this.ampel.has(a.an)) this.ampel.set(a.an, s); }
+    for (const [B, it] of [[X, 3], [Z, 3], [Y, 4]]) for (let k = 0; k < it; k++) { let p = B[0]; for (let i = 1; i < N - 1; i++) { const c = B[i]; B[i] = c * .5 + (p + B[i + 1]) * .25; p = c; } }
+    for (let i = 0; i < N; i++) { const a = max(0, i - 1), b = min(N - 1, i + 1); H[i] = atan2(X[a] - X[b], Z[a] - Z[b]); } for (let i = 0; i < N; i++) { const a = max(0, i - 3), b = min(N - 1, i + 3), k = abs(wrap(H[b] - H[a])) / ((b - a) * this.st); V[i] = min(V[i], max(2.4, sqrt(quer / max(k, 1e-3)))); } for (let i = N - 2; i >= 0; i--) V[i] = min(V[i], sqrt(V[i + 1] ** 2 + 2 * 3.6 * this.st)); // vor der Kurve bremsen
+    this.q = { s: 0, d: 0, ab: 0 };
+  }
+  _i(s) { return klemm(s / this.st, 0, this.n - 1.001); }
+  _w(B, s) { const u = this._i(s), i = floor(u); return B[i] + (B[i + 1] - B[i]) * (u - i); }
+  ort(s, d, o) { const u = this._i(s), i = floor(u), f = u - i, h = this.H[i] + wrap(this.H[i + 1] - this.H[i]) * f; o.x = this.X[i] + (this.X[i + 1] - this.X[i]) * f + cos(h) * d; o.z = this.Z[i] + (this.Z[i + 1] - this.Z[i]) * f - sin(h) * d; o.h = h; return o; }
+  tempo(s) { return this._w(this.V, s); }
+  hoehe(s) { return this._w(this.Y, s); }
+  /** nächste Stelle der Linie; ab: Vermutung, dann nur vz davor bis vn dahinter. q.ab = Abstand */
+  nah(x, z, ab = -1, vz = 40, vn = 60) { const { X, Z, n, q } = this; let i0 = 0, i1 = n - 1; if (ab >= 0) { i0 = max(0, floor((ab - vz) / this.st)); i1 = min(n - 1, floor((ab + vn) / this.st)); } let b = 1e12, k = i0; for (let i = i0; i <= i1; i++) { const d = (X[i] - x) ** 2 + (Z[i] - z) ** 2; if (d < b) { b = d; k = i; } } const h = this.H[k], dx = x - X[k], dz = z - Z[k]; q.s = klemm(k * this.st - dx * sin(h) - dz * cos(h), 0, this.len); q.d = dx * cos(h) - dz * sin(h); q.ab = sqrt(b); return q; }
+  /** freie Strecke: keine Kreuzung in der Nähe, in der man im Weg stünde */
+  steht(s) { for (let i = floor(this._i(s - 7)); i < this._i(s + 10); i++) if (this.K[i] === 1) return false; return true; }
+  punkte(ab = 0) { const o = []; for (let s = ab; s < this.len; s += 6) { const q = this.ort(s, 0, {}); o.push({ x: q.x, z: q.z }); } const e = this.ort(this.len, 0, {}); o.push({ x: e.x, z: e.z }); return o; }
+}
+
+export class Fahrer {
+  constructor(ctx, v) { this.ctx = ctx; this.v = v; this.frei = 0; this.los = ctx.bus.on('vehicle:knocked', (e) => { if (e.v === v && this.weg && !this.frei) { this.frei = 1.2; this.stoss?.(); } }); this.weg = null; this.o = []; }
+  auf(weg, s = null) {
+    const v = this.v; this.weg = weg; this.gier = null; const q = weg.nah(v.pos.x, v.pos.z); this.s = s ?? q.s; this.d = s == null ? q.d : 0; this.dh = s == null ? wrap(v.heading - weg.ort(this.s, 0, Q).h) : 0; this.u = s == null ? min(12, hypot(v.vel.x, v.vel.z)) : 0; Object.assign(this, { frei: 0, a: 0, zd: 0, nick: 0, nickV: 0, wank: 0, wankV: 0, fest: 0, mut: 0, t: 0, blockiert: null, vb: 99, D: 1e9, hupT: 2 }); v.wake?.(); v.kinematic = true; v.knocked = 0; v.canSleep = false; if (s != null) { v.pitch = v.roll = 0; } this._setz(0); this._umsicht();
+  }
+  /** Was ist auf der Bahn? Setzt zd (Ausweichen nach links negativ), D und vb (Abstand und Tempo des Vordermanns) */
+  _umsicht() {
+    const { weg: w, v, ctx } = this, { vehicles: V, traffic: T, player: P } = ctx, O = this.o, sicht = 22 + this.u * 2.6, B = v.dims.w / 2, l0 = v.dims.l / 2; let n = 0; const rein = (x, z, vx, vz, hl, hw, ref, art, h) => { if (abs(x - v.pos.x) > sicht || abs(z - v.pos.z) > sicht) return; const q = w.nah(x, z, this.s, 8, sicht), ds = q.s - this.s, d = q.d; if (q.ab > 7 || ds < -l0 && !(art === 'v' && ds > -9)) return; const g = w.ort(q.s, 0, Q).h, c = h == null ? 1 : abs(cos(h - g)), e = h == null ? 0 : abs(sin(h - g)), k = O[n++] ??= {}; k.ds = ds; k.d = d; k.vl = -vx * sin(g) - vz * cos(g); k.vq = vx * cos(g) - vz * sin(g); k.hl = hl * c + hw * e; k.hw = hw * c + hl * e; k.ref = ref; k.art = art; };
+    for (const o of V.list) { if (o === v || !o.dims || o.removed || abs(o.pos.y - v.pos.y) > 3 || ['plane', 'heli', 'boat'].includes(o.kind)) continue; rein(o.pos.x, o.pos.z, o.vel?.x ?? 0, o.vel?.z ?? 0, o.dims.l / 2, o.dims.w / 2, o, o === P.vehicle ? 's' : 'v', o.heading); } if (!P.vehicle) rein(P.pos.x, P.pos.z, P.vel.x, P.vel.z, .3, .3, P, 's'); for (const o of T.sim?.obst ?? []) if (o.kind === 'ped' || o.kind === 'animal') rein(o.x, o.z, o.vx, o.vz, o.r, o.r, o.ref, 'p');
+    const mut = this.mut, wunsch = max(5, w.tempo(this.s + 6)), ab = (k) => k.ds - k.hl - l0, im = (k, d, t = 0) => abs(k.d + klemm(k.vq * t, -3, 3) - d) < B + k.hw + (k.art === 'p' ? abs(k.vq) + abs(k.vl) < .3 ? .2 : .5 : .22);
+    /** erster, der auf der Bahn d im Weg ist. Entgegenkommende zählen, wenn sie die eigene Bahn schneiden */
+    const erster = (d, ohne) => { let b = null; for (let i = 0; i < n; i++) { const k = O[i]; if (k === ohne) continue; if (k.ds < 0 && ab(k) < -l0 * 1.6) continue; if (mut > 1 && k.art === 'v' && k.ref.kinematic && !(k.vl > 1)) continue; const t = klemm(k.ds / max(4, this.u), 0, 2); if (!im(k, d) && !(abs(k.vq) > 1.2 && k.ds > 3 && im(k, d, t))) continue; if (!b || k.ds < b.ds) b = k; } return b; };
+    let zd = 0, k = erster(0); const iL = w._w(w.L, this.s + 4) + mut * 1.6, iR = w._w(w.Re, this.s + 4) + mut * 1.6;
+    if (k && k.vl < wunsch - 1.5 && ab(k) < 10 + this.u * 1.7) { const lang = k.art === 's' && k.vl > 2; /* den Spieler nicht wegdrängeln */ let best = null; const nl = k.d - k.hw - B - .35, nr = k.d + k.hw + B + .3; if (!lang) for (const c of [nl - .3, nl, nr + .25, nr]) { /* erst mit Luft zur Seite, sonst knapp */ const links = c < 0; if (links ? -c > iL : c > iR) continue; const T0 = (max(0, ab(k)) + 2 * k.hl + 9) / max(3, wunsch - max(0, k.vl)); let ok = true; for (let i = 0; i < n && ok; i++) { const q = O[i]; if (q === k || !im(q, c) && !(q.vl < -.5 && q.ds < 26 && abs(q.vq) > .4 && im(q, c, .6))) continue; if (q.vl < -.5 ? q.ds > -2 && q.ds < (wunsch - q.vl) * T0 + 6 && mut < 2 : q.ds > -5 && q.ds < k.ds + k.hl + 9 && !(q.vl > wunsch - 1)) ok = false; } if (ok && mut > 0) ok = this._platz(c, max(4, k.ds)); if (ok && (best == null || abs(c) < abs(best) - .35)) best = c; } if (best != null) { zd = best; k = erster(zd); } else if (k.vl < -.5 && nr > 0) zd = min(iR + .3, nr); /* es kommt etwas Breites: ganz nach rechts, zur Not mit den Reifen an den Bordstein */ else if (abs(this.d) > .8 && this.ueber && ab(k) < 6) { zd = this.d; k = erster(zd); } /* mitten im Überholen nicht wieder einscheren */ }
+    if (!zd && abs(this.d) > .6) for (let i = 0; i < n; i++) { const q = O[i]; if (q.ds > -l0 * 2 - q.hl - 1 && q.ds < l0 + q.hl + 1.5 && im(q, 0)) { zd = this.zd || this.d; k = erster(zd); break; } } // noch neben dem, den er überholt
+    if (k?.art === 'v' && k.vl < 1.5 && ab(k) < .2 && abs(k.d - this.d) > B + k.hw + .03) { const s = sign(this.d - k.d), e = k.d + s * (B + k.hw + .3); if (s * (zd - e) < 0) zd = e; k = erster(zd, k); } // schon daneben: durchziehen statt stehen bleiben
+    this.ueber = !!zd; this.zd = zd || (this.rand ?? 0); this.vb = k ? max(0, k.vl) : 99; this.D = k ? ab(k) : 1e9; this.vorn = k; this.blockiert = k && k.vl < 1.5 && this.D < 9 ? k.art === 's' ? 'spieler' : 'verkehr' : null; if (k?.ref?.kinematic && k.art === 'v' && k.vl < 1) this._raeume(k);
+  }
+  /** An Kreuzungen lässt ihn der Verkehr durch: Wer ihm in den nächsten knapp zwei Sekunden quer in die Bahn geriete, hält kurz an */
+  _vorfahrt() {
+    const { weg: w, v, ctx: { traffic: T, vehicles: V, player: P } } = this, G = this.gier ??= new WeakMap(), u = max(4, this.u); if (!T.carOf || this.fest > 1.5) return;
+    for (const o of V.list) {
+      if (o === v || o === P.vehicle || o.driver !== 'npc' || !o.dims || abs(o.pos.x - v.pos.x) > 34 || abs(o.pos.z - v.pos.z) > 34) continue; const c = T.carOf(o); if (!c || c.off || c.fest || c.siren) continue;
+      let g = G.get(o); const r = g && this.t - g.t < .3 ? klemm(wrap(o.heading - g.h) / max(.05, this.t - g.t), -1, 1) : 0, hielt = g && this.t - g.halt < .5; if (!g) G.set(o, g = { halt: -9 }); g.h = o.heading; g.t = this.t; const uo = hielt ? 3 : hypot(o.vel?.x ?? 0, o.vel?.z ?? 0); if (uo < 1) continue;
+      let x = o.pos.x, z = o.pos.z, h = o.heading; for (let t = .25; t < 1.9; t += .25) { h += r * .25; x -= sin(h) * uo * .25; z -= cos(h) * uo * .25; const q = w.ort(this.s + u * t, this.zd, Q), e = abs(sin(h - q.h)); if (e < .35) continue; /* gleiche Richtung oder Gegenverkehr: siehe _umsicht */ const k = abs(cos(h - q.h)), dx = x - q.x, dz = z - q.z, l = abs(dx * sin(q.h) + dz * cos(q.h)), d = abs(dx * cos(q.h) - dz * sin(q.h)); if (l < v.dims.l / 2 + o.dims.l / 2 * k + o.dims.w / 2 * e + .6 && d < v.dims.w / 2 + o.dims.l / 2 * e + o.dims.w / 2 * k + .3) { c.anhalt = max(c.anhalt, .35); g.halt = this.t; break; } }
+    }
+  }
+  /** Ist neben der Fahrbahn wirklich Platz? */
+  _platz(d, bis) { const { weg: w, ctx } = this; for (let s = 2; s < bis + 6; s += 2.4) { w.ort(this.s + s, d, Q); const y = w.hoehe(this.s + s), h = ctx.world.collideCircle(Q.x, Q.z, .95, y + .25, 1.2); if (h.hit && h.collider?.kind !== 'vehicle') return false; } return true; }
+  /** Wer ihn festhält und nicht zu sehen ist, verschwindet */
+  _raeume(k) { const T = this.ctx.traffic, c = T.carOf?.(k.ref); if (c && !c.fest && this.fest > 1.5 && (this.fest > 9 || T.verdeckt(k.ref.pos.x, k.ref.pos.y + 1, k.ref.pos.z, 25))) T.remove(c); }
+  _setz(dt) {
+    const { weg: w, v } = this, o = w.ort(this.s, this.d, Q), y = w.hoehe(this.s), n = (w.hoehe(this.s + 1.4) - w.hoehe(this.s - 1.4)) / 2.8, h0 = v.heading, h = o.h + this.dh; v.pos.x = o.x; v.pos.z = o.z; v.heading = dt ? h0 + wrap(h - h0) : h;
+    if (dt) { const tn = klemm(this.a * .0058, -.036, .024), dreh = wrap(h - h0) / dt, tw = klemm(-dreh * this.u * .0068, -.05, .05); this.nickV += ((tn - this.nick) * 70 - this.nickV * 9) * dt; this.nick += this.nickV * dt; this.wankV += ((tw - this.wank) * 60 - this.wankV * 9) * dt; this.wank += this.wankV * dt; if (!(abs(this.nick) < .2)) this.nick = this.nickV = 0; if (!(abs(this.wank) < .2)) this.wank = this.wankV = 0; v.controls.steer = klemm(this.u > .4 ? -dreh / max(2, this.u) * 5.5 : v.controls.steer * .96, -1, 1); }
+    const k = dt ? 1 - exp(-dt * 9) : 1; v.pos.y += (y - v.pos.y) * k; v.pitch += (Math.atan(n) + this.nick - v.pitch) * k; v.roll += (this.wank - v.roll) * k;
+  }
+  /** v: Faktor auf das Tempo der Linie, max: Deckel in m/s, halt: dort stehen bleiben, gas: Beschleunigung */
+  update(dt, { v: f = 1, max: deckel = 40, halt = this.weg.len, gas = 4.8 } = {}) {
+    const { weg: w, v } = this; if (!dt || v.removed || !w) return; this.t += dt; this.hupT -= dt;
+    if (this.frei > 0) { if ((this.frei -= dt) > 0) return; this.frei = 0; const q = w.nah(v.pos.x, v.pos.z, this.s, 30, 40); this.s = q.s; this.d = klemm(q.d, -6, 6); this.dh = wrap(v.heading - w.ort(q.s, 0, Q).h); this.u = abs(this.dh) < 1 ? min(8, hypot(v.vel.x, v.vel.z)) : 0; v.kinematic = true; v.knocked = 0; v.pitch = wrap(v.pitch); v.roll = wrap(v.roll); this.nick = this.wank = 0; this.umT = 0; }
+    if ((this.umT = (this.umT ?? 0) - dt) <= 0) { this.umT = .1; this._umsicht(); this._vorfahrt(); }
+    let z = min(w.tempo(this.s + this.u * .12) * f, deckel); for (const [T, s] of w.ampel) if (s > this.s - 6 && s < this.s + 16 && this._rot(T)) z = min(z, 6.5); // Rot ist für Max eher ein Vorschlag, aber er schaut wenigstens
+    if (halt != null) z = min(z, sqrt(2 * 3 * max(0, halt - this.s - .04))); const D = this.D - this.u * .06; if (this.D < 60) z = min(z, sqrt(this.vb ** 2 + 2 * 5 * max(0, D - (this.vorn?.art === 'v' && this.vb < .5 && !this.zd && this.fest < 4 ? 3.6 : 1.6) - this.vb * .45))) /* hinter Stehendem so viel Platz lassen, dass er noch herumkommt */; if (this.D < 1 && this.vb < .5) z = 0;
+    const steht = this.u < .8 && (halt == null || halt - this.s > 1.5) && deckel > 1; this.fest = steht ? this.fest + dt : max(0, this.fest - dt * 3); this.mut = this.fest > 7 ? 2.5 : this.fest > 4 ? 1.8 : this.fest > 2 ? 1 : this.fest > .2 && this.mut ? this.mut : 0;
+    if (this.blockiert === 'spieler' && this.fest > .8 && this.hupT <= 0) { this.hupT = 3.2; this.hupen(); this.hupe?.(); } const a = klemm((z - this.u) * 5, -8.5, gas * max(.35, 1 - this.u / 45)); this.a += (a - this.a) * min(1, dt * 10); this.u = max(0, this.u + a * dt); if (z < .05 && this.u < .12) this.u = 0;
+    // quer: weich zur Bahn hinüber, die Nase zeigt dabei etwas hinaus
+    const q = min(2.8, this.u * .3) * dt, e = klemm((this.zd - this.d) * min(1, dt * 2.6), -q, q); this.d += e; const zh = this.u > .5 ? -atan2(e / dt, max(3, this.u)) : 0; this.dh += (wrap(zh - this.dh)) * min(1, dt * (this.u > .5 ? 5 : 0)); this.s = min(w.len, this.s + this.u * dt); this._setz(dt); v.controls.throttle = this.u > .3 && a > .6 ? min(1, a / gas) : 0; v.controls.brake = 0; v.controls.horn = (this.hup = max(0, (this.hup ?? 0) - dt)) > 0; v.braking = a < -.7 || this.u < .1;
+    const dv = this.u > 1 ? wrap(w.ort(this.s + 7 + this.u * 1.6, 0, Q).h - w.ort(this.s, 0, Q).h) : 0; if (!this.warn) v.blink = abs(dv) > .55 && w.K[min(w.n - 1, floor(w._i(this.s + 4 + this.u * 1.4)))] ? -sign(dv) : this.ueber && this.u > 3 ? sign(this.zd) : abs(dv) < .15 ? 0 : v.blink ?? 0;
+  }
+  /** kurz drücken; den Ton macht der Fuhrpark, solange controls.horn an ist */
+  hupen(sek = .32) { this.hup = sek; }
+  _rot(T) { const s = this.ctx.world.roads?.signal?.(T.node, T.a.d >> 1); return s === 'red'; }
+  loslassen() { this.los?.(); this.los = null; this.weg = null; const v = this.v; if (!v.removed) { v.blink = undefined; v.braking = false; v.controls.horn = false; } }
+}

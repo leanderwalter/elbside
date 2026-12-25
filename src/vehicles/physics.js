@@ -15,6 +15,7 @@
 import * as THREE from 'three';
 import { along, ribbon } from '../world/world.js';
 import { edition } from '../core/edition.js';
+import { Drift } from './drift.js';
 export const H = 1 / 120, G = 9.81;
 /** Haftung je Belag (1 = trockener Asphalt), Rollwiderstand in m/s², Unebenheit in m */
 export const GRIP = { asphalt: 1, bridge: 1, cobble: .87, paving: .95, solid: .95, platform: .95, gravel: .7, ballast: .62, grass: .64, pitch: .68, park: .66, garden: .64, meadow: .58, field: .55, forest: .58, sand: .52, water: .4 };
@@ -98,7 +99,7 @@ export class Vehicle {
   step(h) {
     this.p0.copy(this.p); this.q0.copy(this.q); this._axes(); if (this.def.gravity !== 0) this.vel.y -= G * (this.def.gravity ?? 1) * h;
     if (this.righting > 0) this._right(h); else { this.forces(h); this._ground(h); }
-    const { p, q, w, vel } = this, s = vel.length(), a = w.length(); if (!(s < 200)) vel.multiplyScalar(s > 0 && s < 1e6 ? 200 / s : 0); if (!(a < 12)) w.multiplyScalar(a > 0 && a < 1e6 ? 12 / a : 0);
+    const { p, q, w, vel } = this, s = vel.length(), a = w.length(); const vm = this.def?.vmax ?? 200; if (!(s < vm)) vel.multiplyScalar(s > 0 && s < 1e6 ? vm / s : 0); if (!(a < 12)) w.multiplyScalar(a > 0 && a < 1e6 ? 12 / a : 0);
     p.x += vel.x * h; p.y += vel.y * h; p.z += vel.z * h; const x = w.x * h / 2, y = w.y * h / 2, z = w.z * h / 2, { x: a1, y: b1, z: c1, w: d1 } = q; q.set(a1 + x * d1 + y * c1 - z * b1, b1 + y * d1 + z * a1 - x * c1, c1 + z * d1 + x * b1 - y * a1, d1 - x * a1 - y * b1 - z * c1).normalize();
     if (this.near.length) this._walls(h);
     if (!Number.isFinite(p.x + p.y + p.z + q.x + q.w)) { this.w.set(0, 0, 0); this.vel.set(0, 0, 0); const g = this.good ?? { x: this._pub.x || 0, z: this._pub.z || 0, h: 0 }; this._set(g.x, this.world.height(g.x, g.z), g.z, g.h, 0, 0); }
@@ -198,7 +199,7 @@ export class Vehicle {
   /** meldet einen Aufprall; force = Tempoänderung in m/s */
   _crash(force, x, y, z, collider, other, light) {
     if (force < 1.1 || this.crashT > 0 && force < (this.lastCrash ?? 0) * 1.5) return; this.crashT = .25; this.lastCrash = force; if (!light && !this.def.tough) this.health = Math.max(0, this.health - Math.max(0, force - 2.5) * (this.def.fragile ?? 1.3));
-    this.onCrash?.(force, x, y, z); this.ctx.bus.emit('vehicle:crash', { v: this, force, x, y, z, collider, other });
+    if (force > 3) this.mk?.aus(); this.onCrash?.(force, x, y, z); this.ctx.bus.emit('vehicle:crash', { v: this, force, x, y, z, collider, other });
   }
 
   /** Auto im Wasser: treibt kurz, blubbert, sinkt. */
@@ -224,7 +225,7 @@ export function collidePair(a, b) {
 /** ein von außen geführtes Fahrzeug wird durch einen Stoß wieder zum freien Körper */
 function free(v) { v.kinematic = false; v.knocked = 4; if (v._kv) v.vel.copy(v._kv); v._sync(); v.ctx.bus.emit('vehicle:knocked', { v }); }
 
-const PH = { acc: 5.5, pow: 60, vmax: 160, vrev: 28, brk: 10, mu: 1.12, muR: 1.0, slide: .74, peak: .13, freq: 1.75, damp: .42, travel: .16, arb: .35, rollInf: .8, pitchInf: 1.15, steer: .6, steerRate: 5.5, counter: .55, yawDamp: .9, stab: 3.2, drive: 'f', coast: .7, hb: .42, gears: 5, shift: .18, air: 1 };
+const PH = { acc: 5.5, pow: 60, vmax: 160, vrev: 28, brk: 10, mu: 1.12, muR: 1.0, slide: .74, peak: .13, freq: 1.75, damp: .42, travel: .16, arb: .35, rollInf: .8, pitchInf: 1.15, steer: .6, steerRate: 5.5, counter: .55, yawDamp: .9, stab: 3.2, drive: 'f', coast: .7, hb: .42, gears: 5, shift: .18, air: 1, biss: 1.8 };
 export class WheelVehicle extends Vehicle {
   constructor(ctx, type, def, o) {
     super(ctx, type, def, o); const P = this.P = { ...PH, ...def.phys }, ws = def.wheels; this.wb = 1;
@@ -276,29 +277,34 @@ export class WheelVehicle extends Vehicle {
     let thr = clamp(c.throttle, -1, 1), a = 0; const boost = c.boost ? P.boost ?? 1 : 1; if (dead) thr = 0; if (this.shiftT > 0) this.shiftT -= h;
     const berg = Math.max(0, -B.y) * G * clamp(1.4 - av / 8, 0, 1); // kleiner Gang: am Berg mehr Zugkraft
     if (thr > 0) a = Math.min(P.acc + berg, P.pow / Math.max(1.5, vf)) * thr * (vf < -1 ? 1.4 : 1) * (this.shiftT > 0 ? Math.min(1, .15 + berg * .6) : 1); else if (thr < 0) { const vr = P.vrev / 3.6; a = -Math.min(P.acc * .75, P.pow / Math.max(1.5, av)) * -thr * clamp((vr + vf) / 1.2, 0, 1); } a *= eng * boost; if (this.def.engine === false && thr && !dead) a = Math.sign(thr) * 1.3 * clamp(2.4 - vf * Math.sign(thr), 0, 1); // anschieben
-    this.load = thr; const hb = c.handbrake ? 1 : 0; this.hb += (hb - this.hb) * Math.min(1, h * (hb ? 22 : 1.9)); let brk = clamp(c.brake, 0, 1); const hold = !this.driver || !thr && av < .5 && !this.def.freeroll;
+    this.load = thr; const hb = c.handbrake ? 1 : 0; this.hb += (hb - this.hb) * Math.min(1, h * (hb ? 22 : 1.9)); let brk = clamp(c.brake, 0, 1); const biss = brk && !two && this.driver === 'player' ? P.biss : 1; /* fester Tritt des Spielers: mehr Bremskraft und längs mehr Haftung, Lenken bleibt möglich */ const V0 = Math.hypot(this.vel.x, this.vel.z), mk = this.driver === 'player' && !two && this.kind === 'car' && !this.def.freeroll && !this.kinematic ? (this.mk ??= new Drift(this)) : (this.mk?.aus(), null);
+    const quer = mk ? mk.teil(h, { hb, lenk: clamp(c.steer, -1, 1), gas: thr, brems: brk, V: V0, boden: on >= Math.min(3, ws.length), ist: beta, q: muA * G * 1.32, vor: vf > 2 }) : false; if (quer) { this.hb = 0; if (mk.hops) { mk.hops = false; this.vel.y += .85; } this.steerAngle = clamp(beta * .9 + mk.st * .12, -P.steer, P.steer); } if (mk?.dir && a > 0) a *= clamp(.6 - (V0 - mk.v0) * .09, .08, .6); /* im Drift hält er das Tempo, schnell wird er danach */ if (mk?.turbo > 0 && V0 < this.vm * 1.12) a += mk.schub; const hold = !this.driver || !thr && av < .5 && !this.def.freeroll;
     // --- Reifen ---
     let slide = 0, spinS = 0; const vx0 = this.vel.x, vy0 = this.vel.y, vz0 = this.vel.z;
     for (const w of ws) {
       w.lock = false; if (!w.on || w.Fn <= 0) { w.slip *= .9; w.lat = 0; if (w.drive && thr) w.omega += (thr * 60 - w.omega) * h * 2; else w.omega *= 1 - h * .6; w.jx = w.jy = w.jz = 0; continue; }
       const d = w.steer ? this._acker(w) : 0; w.angle = d; const s = Math.sin(d), k = Math.cos(d); let fx = -B.x * k + R.x * s, fyy = -B.y * k + R.y * s, fz = -B.z * k + R.z * s; const q = fx * N.x + fyy * N.y + fz * N.z; fx -= N.x * q; fyy -= N.y * q; fz -= N.z * q; const l = 1 / (Math.hypot(fx, fyy, fz) || 1); fx *= l; fyy *= l; fz *= l; const sx = fyy * N.z - fz * N.y, sy = fz * N.x - fx * N.z, sz = fx * N.y - fyy * N.x; // rechts
-      const v = this.velAt(w.px, w.py, w.pz), vl = v.x * fx + v.y * fyy + v.z * fz, vs = v.x * sx + v.y * sy + v.z * sz, sg = GRIP[w.surf] ?? .8, ld = w.m * G, Fe = .45 * ld + .55 * Math.min(w.Fn, ld * 2.2); let mu = (w.front ? P.mu : P.mu * P.muR) * sg * this.wx * (this.driver || this.kinematic ? 1 : .55); const lim2 = mu * Fe * h;
+      const v = this.velAt(w.px, w.py, w.pz), vl = v.x * fx + v.y * fyy + v.z * fz, vs = v.x * sx + v.y * sy + v.z * sz, sg = GRIP[w.surf] ?? .8, ld = w.m * G, Fe = .45 * ld + .55 * Math.min(w.Fn, ld * 2.2); let mu = (w.front ? P.mu : P.mu * P.muR) * sg * this.wx * (this.driver || this.kinematic ? 1 : .55); const lim2 = mu * Fe * h, limL = lim2 * biss;
       // längs
       let jl = 0, lock = false; if (w.drive) jl = a * M / this.nd * h; const rr = (ROLL[w.surf] ?? .5) * (P.rollRes ?? 1) + (thr || c.brake ? 0 : P.coast * (this.def.freeroll ? 0 : 1)); jl -= clamp(vl * w.m, -rr * w.m * h, rr * w.m * h);
-      if (brk) jl -= clamp(vl * w.m, -P.brk * brk * w.m * h, P.brk * brk * w.m * h); if (hold) jl -= clamp(vl * w.m, -4 * w.m * h, 4 * w.m * h); let muL = 1; if (hb && w.hb) { lock = av > .8; jl = -clamp(vl * w.m, -lim2 * .62, lim2 * .62); }
-      if (w.hb) muL = 1 - (1 - P.hb) * this.hb; let wsp = 0; if (Math.abs(jl) > lim2) { wsp = Math.min(1, Math.abs(jl) / lim2 - 1 + .25) * (thr ? 1 : .6); jl = Math.sign(jl) * lim2 * .93; }
+      if (brk) { const b = P.brk * biss * brk * w.m * h; jl -= clamp(vl * w.m, -b, b); } if (hold) jl -= clamp(vl * w.m, -4 * w.m * h, 4 * w.m * h); let muL = 1; if (hb && w.hb && !quer) { lock = av > .8; jl = -clamp(vl * w.m, -lim2 * .62, lim2 * .62); }
+      if (w.hb) muL = 1 - (1 - P.hb) * this.hb; let wsp = 0; if (Math.abs(jl) > limL) { wsp = Math.min(1, Math.abs(jl) / limL - 1 + .25) * (thr ? 1 : .6); jl = Math.sign(jl) * limL * .93; }
       // quer: Schräglaufkurve mit Abfall hinter dem Höhepunkt
-      const al = Math.atan2(Math.abs(vs), Math.abs(vl) + .6), xx = al / P.peak, sh0 = xx < 1 ? Math.sin(xx * 1.5708) : 1 - (1 - P.slide) * clamp((xx - 1) / 2.4, 0, 1), lo = clamp((spd - 1.5) / 4, 0, 1), sh = lerp(1, sh0, lo), room = Math.sqrt(Math.max(.2, 1 - (jl / lim2) ** 2 * (lock ? .85 : .62))); let js = Math.min(Math.abs(vs) * w.m * .85, lim2 * sh * muL * room) * -Math.sign(vs);
+      const al = Math.atan2(Math.abs(vs), Math.abs(vl) + .6), xx = al / P.peak, sh0 = xx < 1 ? Math.sin(xx * 1.5708) : 1 - (1 - P.slide) * clamp((xx - 1) / 2.4, 0, 1), lo = clamp((spd - 1.5) / 4, 0, 1), sh = lerp(1, sh0, lo), room = Math.sqrt(Math.max(.2, 1 - (jl / limL) ** 2 * (lock ? .85 : .62))); let js = Math.min(Math.abs(vs) * w.m * .85, lim2 * sh * muL * room) * -Math.sign(vs); if (quer) { js = 0; if (mk.dir && !w.front) wsp = Math.max(wsp, .9); }
       w.jx = fx * jl + sx * js; w.jy = fyy * jl + sy * js; w.jz = fz * jl + sz * js; w.fj = jl; w.sj = js; w.lock = lock;
       const sk = Math.max(xx > 1.25 ? clamp((xx - 1.25) / 2, 0, 1) * clamp(Math.abs(vs) / 3, 0, 1) : 0, lock ? clamp(av / 6, 0, 1) : 0, wsp * (av < 14 ? 1 : .4)); w.slip += (sk - w.slip) * Math.min(1, h * 25); slide = Math.max(slide, sk); spinS = Math.max(spinS, wsp);
       const om = lock ? 0 : vl / w.r * (1 + wsp * (thr ? .8 : -.6)) + (wsp && av < 3 ? Math.sign(a) * wsp * 22 : 0); w.omega += (om - w.omega) * Math.min(1, h * 40);
     }
     const rg = clamp(1.6 - Math.abs(R.x * N.x + R.y * N.y + R.z * N.z) * 7, 0, 1); // je schräger, desto weniger kippt die Reifenkraft: nur Bordsteine und Stöße werfen um
-    for (const w of ws) if (w.jx || w.jz || w.jy) { const hS = com.y * (1 - P.rollInf * rg), hL = com.y * (1 - P.pitchInf), t = Math.abs(w.sj) / (Math.abs(w.sj) + Math.abs(w.fj) + 1e-6), hh = lerp(hL, hS, t); this.impulse(w.jx, w.jy, w.jz, w.px + U.x * hh, w.py + U.y * hh, w.pz + U.z * hh); }
+    for (const w of ws) if (w.jx || w.jz || w.jy) { const hS = com.y * (1 - P.rollInf * rg), hL = com.y * (1 - P.pitchInf * (biss > 1 ? 1.2 / biss : 1)), t = Math.abs(w.sj) / (Math.abs(w.sj) + Math.abs(w.fj) + 1e-6), hh = lerp(hL, hS, t); this.impulse(w.jx, w.jy, w.jz, w.px + U.x * hh, w.py + U.y * hh, w.pz + U.z * hh); }
     this.slide += (slide - this.slide) * Math.min(1, h * 20); this.spinning = spinS;
+    if (quer) { // im Drift führt nicht der Reifen, sondern der Drift: Fahrtrichtung dreht mit om, die Nase steht um beta dazu quer, das Tempo bleibt
+      const ph = mk.om * h, cs = Math.cos(ph), sn = Math.sin(ph), { x, z } = this.vel; this.vel.x = x * cs + z * sn; this.vel.z = z * cs - x * sn; const e = Math.atan2(B.x, B.z) - Math.atan2(-this.vel.x, -this.vel.z), ist = Math.atan2(Math.sin(e), Math.cos(e)), wu = this.w.x * U.x + this.w.y * U.y + this.w.z * U.z, d = (clamp(mk.om + (mk.beta - ist) * mk.zieh, -4.5, 4.5) - wu) * (1 - Math.exp(-20 * h)), wank = mk.dir * 2.6 * h;
+      this.w.x += U.x * d + B.x * wank; this.w.y += U.y * d + B.y * wank; this.w.z += U.z * d + B.z * wank; if (mk.dir) slide = Math.max(slide, .85);
+    }
     // Luftwiderstand, Gierdämpfung, sanfte Stabilisierung
     const df = this.ca * av * h * (boost > 1 ? .7 : 1); this.vel.x -= this.vel.x * df; this.vel.z -= this.vel.z * df; const wy = this.w.x * U.x + this.w.y * U.y + this.w.z * U.z;
-    if (on) { const k = P.yawDamp * h * (this.hb > .3 ? .5 : 1); let yaw = -wy * k; if (av > 4 && vf > 0) yaw += -beta * h * clamp(on / ws.length, 0, 1) * (P.stab * (1 - this.hb * .85) + Math.max(0, Math.abs(beta) - .55) * 9 * (1 - this.hb * .4)); this.w.x += U.x * yaw; this.w.y += U.y * yaw; this.w.z += U.z * yaw; const wr = this.w.x * B.x + this.w.y * B.y + this.w.z * B.z, dr = -wr * h * .8; this.w.x += B.x * dr; this.w.y += B.y * dr; this.w.z += B.z * dr; }
+    if (on && !quer) { const k = P.yawDamp * h * (this.hb > .3 ? .5 : 1); let yaw = -wy * k; if (av > 4 && vf > 0) yaw += -beta * h * clamp(on / ws.length, 0, 1) * (P.stab * (1 - this.hb * .85) + Math.max(0, Math.abs(beta) - .55) * 9 * (1 - this.hb * .4)); this.w.x += U.x * yaw; this.w.y += U.y * yaw; this.w.z += U.z * yaw; const wr = this.w.x * B.x + this.w.y * B.y + this.w.z * B.z, dr = -wr * h * .8; this.w.x += B.x * dr; this.w.y += B.y * dr; this.w.z += B.z * dr; }
     else if (this.airT > .12) { const k = P.air * h; const st = c.steer, th = c.throttle, dy = -st * .9 * k, dp = -th * .7 * k; this.w.x += U.x * dy + R.x * dp; this.w.y += U.y * dy + R.y * dp; this.w.z += U.z * dy + R.z * dp; this.w.multiplyScalar(1 - h * .5); }
     // Zweirad: legt sich in die Kurve
     if (two && U.y > .2) { const al = on && av > .6 ? clamp(Math.atan(-wy * vf / G) * (P.leanK ?? 1), -P.lean, P.lean) : 0, ro = Math.asin(clamp(R.y, -1, 1)), wr = this.w.x * B.x + this.w.y * B.y + this.w.z * B.z, tq = ((-al - ro) * 130 - wr * 20) * h; this.w.x += B.x * tq; this.w.y += B.y * tq; this.w.z += B.z * tq; }

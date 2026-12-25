@@ -1,0 +1,61 @@
+// Alle Sprüche für Max, die Fahrt und das Duell am Einkaufspark. Tasten kommen nie als Text vor, die setzt max.js über input.label() ein.
+import { edition } from '../core/edition.js';
+export const WER = 'Max';
+/** Aussehen: Mitte dreißig, kurze dunkelblonde Haare, Dreitagebart, Pilotenbrille, schwarze Lederjacke über weißem T-Shirt, dunkle Jeans, Stiefel; im Winter ein grauer Schal */
+export const MAX = {
+  seed: 4711, name: 'Max', figur: 'held', outfit: 'held', female: false, age: 35, height: 1.88, skin: '#e2b08c', hair: 'fade', hairColor: '#7a6042', beard: 'stoppel', glasses: 'pilot', winter: false,
+  aussehen: { top: { c: '#1d1610', shirt: '#f4f2ec', collar3: '#141210', futter: '#3b3835' }, hair: { kurz: 7 }, bart: 2.1, legs: { k: 'pants', c: '#121720', wasch: .1, belt: '#1c1613' }, feet: { k: 'boot', c: '#1f1a17', h: .2, sole: '#15120f' }, eye: '#5d7f93', brow: '#6b5236', hat: null, glasses: 'pilot', gloves: null, kette: false, ruecken: false, items: edition.winter ? [{ k: 'schal', c: '#6d7177', c2: '#888c92' }] : [] },
+};
+/** Früher sind sie mitgefahren, heute stehen sie am Rand und wissen alles besser */
+export const PUBLIKUM = [
+  { name: 'Kolben-Kalle', typ: 'trabant', farbe: '#7fb5a6', figur: { seed: 311, female: false, age: 58, outfit: 'arbeiter', fat: .6, beard: 'schnauz' }, sagt: ['Der Trabbi wäre schneller. Bergab. Im Fallen.', 'Zu meiner Zeit gab es da noch Kurven aus Holz!', 'Mehr Öl! Egal wo!'] },
+  { name: 'Turbo-Gerda', typ: 'kombi', farbe: '#c8402c', figur: { seed: 733, female: true, age: 66, outfit: 'alltag', hair: 'locken', hairColor: '#c9c4bb', fat: .3 }, sagt: ['Macht hinne. Um acht muss ich zum Kegeln!', 'Innen! Innen! Ach, macht doch, was ihr wollt!', 'Meine Enkelin parkt schneller!'] },
+  { name: 'Schranken-Detlef', typ: 'transporter', farbe: '#e9c13a', figur: { seed: 902, female: false, age: 49, outfit: 'warnweste', fat: .4 }, sagt: ['Ich habe noch Eier hinten drin. Wer gewinnt, kriegt eins.', 'Früher stand hier eine Schranke. Schöne Zeit.', 'Schneller! Ich habe Halteverbot!'] },
+];
+export const TEXTE = {
+  klopf: ['Pssst. Klopf klopf reicht, ich habe Ohren. Max. Ich wohne hier vorübergehend, zwischen Reifen und Rasenmäher.', 'Bolle sucht mich, ich muss mal raus. Der „A.M.G.“ hier ist meiner, und ich fahre. Du steigst ein.', 'Für dich steht an der Lünette ein Sportwagen. Damit fährst du mir hinterher, und auf dem Parkplatz am Einkaufspark fahren wir das aus. Du gegen mich. Dabei?'],
+  drin: ['Ruhig bleiben. Ich bin Max, und das ist mein „A.M.G.“. Die Garage ist nur geliehen. Weiß bloß noch keiner.', 'Bolle sucht mich, ich muss mal raus. Ich fahre, du steigst ein.', 'Für dich steht an der Lünette ein Sportwagen. Damit fährst du mir hinterher, und auf dem Parkplatz am Einkaufspark fahren wir das aus. Du gegen mich. Dabei?'],
+  wieder: ['Da bist du ja. Ich habe schon mal warmlaufen lassen. Den Motor, nicht mich.', 'Gleiche Runde wie immer: Lünette, Sportwagen, Parkplatz. Revanche?'],
+  wahl: ['Dabei', 'Später vielleicht'],
+  spaeter: ['Kein Stress. Ich werde gesucht, ich habe Zeit.', 'Gut. Ich bin hier. Ist ja der Witz am Verstecken.'],
+  geklaut: ['Äh. Das ist meiner. Na gut, fahr. Aber getankt wird Super Plus.', 'Kein Hallo, kein Danke. Und dann noch im zweiten Gang.', 'Schon klar. Ich laufe dann. Ist ja gesund.'],
+  ohne: ['Rennen? Womit denn? Mein Auto hat vorhin jemand mitgenommen. Sah dir ähnlich.', 'Ohne Wagen wird das nichts. Ich besorge einen neuen. Schau später noch mal rein.'],
+  steigt: 'Rechts ist frei. Links sitze ich.',
+  steigDoch: ['Einsteigen. Rechte Tür. Die andere ist meine.', 'Ich fahre auch ohne dich. Ist nur langweiliger.'],
+  mitfahrt: ['Anschnallen. Der Wagen hat fünfhundert PS und Bremsen von gestern.', 'Wir fahren einmal um den Block. Wenn uns einer folgt, sehe ich das.', 'Also, der Plan. Erstens: An der Lünette steht ein Sportwagen in der Garage. Den nimmst du.', 'Zweitens: Du fährst mir hinterher, raus zum Einkaufspark. Schön dranbleiben.', 'Drittens: Drei Runden auf dem Parkplatz, du gegen mich. Der Schnellere kriegt das Geld.', 'Warum Bolle mich sucht? Falsch geparkt. Auf seinem Parkplatz. Mit seinem Auto.'],
+  gleich: 'Da vorn ist es schon.',
+  halt: 'So. Die rechte Garage am Haus. Tor auf, rein in den Sportwagen. Ich warte hier.',
+  warte: ['Das rechte Tor. Davorstellen und öffnen, mehr ist es nicht.', 'Ich lasse den Motor laufen. Sag es keinem.', 'Der Schlüssel steckt. In Wittenberg vertraut man sich.', 'Lass dir Zeit. Mich suchen ja nur alle.'],
+  falsch: ['Das ist kein Sportwagen. Das ist ein Hilferuf. Rechte Garage!', 'Nett. Aber ich meinte den Flachen aus der Garage.'],
+  wagen: ['Da ist er ja. 1517 PS. Gas streicheln, nicht treten.', 'Steht dir. Und jetzt langsam raus, das Tor ist teurer als wir.'],
+  folge: 'Häng dich an mich dran. Ich fahre so, dass du mitkommst.',
+  fahrt: ['Links wohnt einer, der wäscht samstags zweimal. Den Wagen, nicht sich.', 'Fünfzehnhundert PS, und vor der Ampel sind wir alle gleich.', 'Ich wollte früher Pfarrer werden. Dann habe ich gemerkt, dass man da nur einmal die Woche arbeitet. Das war mir zu stressig.', 'Wenn uns wer fragt: Wir sind ein Lesekreis.', 'Fahr ruhig schön. Wir sind hier nicht in Dessau.', 'Schöne Stadt. Fünfhundert Jahre Thesen, und kein einziger Parkplatz.'],
+  zurueck: ['Wo bleibst du? Ich warte hier vorn.', 'Keine Eile. Ich stehe. Mit Warnblinker, wie ein Anfänger.', 'Du hast 1517 PS. Nutz gern mal zwanzig davon.'],
+  wieder_da: ['Na also. Weiter.', 'Da bist du ja. Nicht träumen, fahren.'],
+  draengelt: ['Du klebst mir am Kofferraum. Gut, dann eben schneller.', 'Ich sehe deine Nasenhaare im Rückspiegel. Gas!'],
+  gerammt: ['He! Das ist Lack, kein Autoscooter!', 'Rempeln kannst du nachher. Dafür gibt es extra einen Parkplatz.', 'Sag mal, zahlt das deine Versicherung oder meine? Ich habe nämlich keine.'],
+  weg_da: ['Du stehst im Weg. Und zwar sehr überzeugend.', 'Ich würde ja fahren. Wenn du mal kurz die Straße freigibst.'],
+  jagd: 'Blaulicht. Das ist Bolle. Bleib an mir dran, wir hängen ihn ab!',
+  jagd2: ['Nicht bremsen! Bremsen sieht schuldig aus.', 'Bolle hat Diesel. Wir haben Zeit und PS.'],
+  weg: ['Abgehängt. Der sucht jetzt eine Stunde seinen dritten Gang.', 'Und weg ist er. Bestimmt Mittagspause.'],
+  gefasst: 'Er hat nur dich aufgeschrieben. Den Zettel übernehme ich. Weiter geht’s.',
+  da: ['Da wären wir. Der Gummi vom letzten Mal liegt sogar noch.', 'So. Der schönste Parkplatz von Wittenberg. Ist auch der einzige.'],
+  regeln: 'Drei Runden um die Hütchen, immer durchs leuchtende Tor. Und nicht weinen, ich fahre das öfter.',
+  gast: 'Kalle, Gerda und Detlef gucken zu. Die haben sonst nichts.',
+  vorn: ['Hübsches Heck hast du. Ich sehe es gerade sehr gut.', 'Genieß die Aussicht. Vorn ist es nur kurz schön.', 'Nicht schlecht. Wer hat dir das beigebracht? Ich nicht.'],
+  hinten: ['Ich sehe dich noch. Winzig, aber ich sehe dich.', 'Soll ich dir die Strecke aufmalen?', 'Das da hinten bist du, oder? Ich dachte, das ist ein Einkaufswagen.'],
+  knapp: ['Da passt kein Bierdeckel mehr zwischen uns.', 'Tür an Tür. Winken wäre jetzt unhöflich, oder?', 'So nah ist mir sonst nur Bolle.'],
+  fehler: ['Upps. Da war Sand. Oder Übermut.', 'Das war Absicht. Fürs Publikum.', 'Kurz aufs Handy geguckt. Bitte nicht nachmachen.'],
+  runde: ['Eine Runde rum. Warm bin ich jetzt.', 'Letzte Runde! Jetzt fahre ich mit beiden Händen.'],
+  rempler: ['He! Ich dachte, das hier ist Rennsport, kein Kegeln!', 'Lackkontakt. Kannst du mir nachher rauspolieren.'],
+  heil: ['Kurz geklebt, läuft wieder. Panzertape. Reimt sich fast auf ganz.', 'Da fehlte nur eine Schraube. Jetzt fehlt keine mehr. Glaube ich.'],
+  nass: 'Ein Boot ist das nicht. Ich habe dich rausgezogen. Frag nicht, womit.',
+  strecke: 'Kurz verfahren. Du stehst wieder auf der Strecke, hat keiner gesehen.',
+  draussen: ['Zu Fuß wird das nichts. Steig wieder ein.', 'Spazieren gehen können wir morgen.'],
+  gewonnen: ['Verloren. Gegen dich. Das bleibt unter uns und dem ganzen Parkplatz.', 'Respekt. Ich hatte die Sonne im Gesicht. Und dich davor.', 'Gut, du hast gewonnen. Ich gucke mir das zu Hause noch mal in Zeitlupe an. In der Garage.'],
+  verloren: ['Zweiter von zwei. Statistisch gesehen fast auf dem Treppchen.', 'War knapp. Also für mich nicht, aber für die Hütchen.', 'Kopf hoch. Trostgeld gibt es trotzdem, und du hast den schöneren Wagen.'],
+  nochmal: ['Nochmal!', 'Reicht für heute'],
+  tschuess: ['Ich muss. Der Sportwagen bleibt bei dir, der steht dir besser. Und wir kennen uns nicht.', 'Mach es gut. Wenn Bolle fragt: Ich bin in Pratau. Da sucht keiner freiwillig.', 'Bis zum nächsten Mal. Du weißt ja, wo ich wohne. Sag es keinem.'],
+  abbruch: 'Schade. Dann eben ein andermal. Ich bin in der Garage, wie immer.',
+  geplatzt: 'Max ist weg. Du findest ihn wieder in seiner Garage.',
+};

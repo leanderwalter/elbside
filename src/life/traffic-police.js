@@ -1,25 +1,28 @@
-// „Bolle ist sauer": Polizeihauptmeister Bolle fährt dem Spieler nach, wenn er sich vor seinen Augen danebenbenimmt. Hält man an, gibt es eine Strafe mit Gespräch. Nie Gewalt, nie Rammen.
+// „Bolle ist sauer": Polizeihauptmeister Bolle fährt dem Spieler nach, wenn er sich vor seinen Augen danebenbenimmt. Hält man an, gibt es eine Strafe mit Gespräch. Bolle selbst rammt und schießt nie.
+// Man kann ihn mit der Pistole umlegen (traffic-leute.js faellt): Die Verfolgung ist aus, sein Wagen bleibt mit Blaulicht stehen, nach einer Weile kommt die nächste Streife. Drei Treffer in den Wagen: Der bleibt liegen, und er kommt zu Fuß.
 import { wrap, clamp } from './traffic-net.js';
 import * as T from './traffic-texte.js';
 import { Wege } from '../story/story-wege.js';
 const { aus } = T, euro = (n) => n.toFixed(2).replace('.', ',').replace(',00', '');
-const STRAFE = { tempo: 20, unfall: 15, rot: 10, fussgaenger: 20, polizei: 25, klau: 30, waffe: 50 };
+const STRAFE = { tempo: 20, unfall: 15, rot: 10, fussgaenger: 20, polizei: 25, klau: 30, einbruch: 20, waffe: 50 };
 /** Wer in der Stadt schießt */
 const WAFFE = {
   start: ['Pistole weg! Hier wird höchstens mit Konfetti geschossen!', 'Hier spricht Bolle! Wer war das? Ach, du warst das!', 'Stehen bleiben! Ich hab vor Schreck den Kaffee auf der Hose!'],
   lauf: ['Steck das Ding weg, ich hab Kartoffelsalat im Auto!', 'Wegrennen macht es nicht leiser!', 'Das ist Wittenberg und nicht der Wilde Westen!'],
   grund: ['Du ballerst in MEINER Stadt? Hier hat der letzte große Knall 1517 stattgefunden, und der war aus Papier!', 'Eine Pistole. In Wittenberg. Mein Dackel liegt seit zehn Minuten unterm Sofa!', 'Schießen ist hier nur zu Silvester erlaubt. Und selbst da guck ich böse.'],
+  liegt: ['Der Polizist liegt. Verstärkung ist schon unterwegs.', 'Bolle liegt flach. Lange hast du nicht, die Nächsten kommen gleich.', 'Umgekippt. Jetzt hat die Wache wirklich schlechte Laune.'],
+  platt: ['Mein Auto! Na warte, dann eben zu Fuß!', 'Der Wagen ist hin. Ich komm rüber!'],
   post: ['Post von Bolle: {n} Euro. Für den Krach. Und für die Hose.', 'Bolle hat die Hülsen aufgesammelt und gezählt. {n} Euro.'],
 };
 export class Bolle {
   constructor(v) {
     this.v = v; this.ctx = v.ctx; this.anger = 0; this.active = false; this.c = null; this.grund = null; this.summe = 0; this.ruhe = 0; const B = this.ctx.bus;
     B.on('vehicle:crash', ({ v: a, other: b, force }) => { const p = this.ctx.player?.vehicle; if (!p || v.riding || a !== p && b !== p || force < 2.4) return; const o = a === p ? b : a; if (!o) return; const c = v.carOf(o); this.report(c?.kind === 'polizei' ? 'polizei' : 'unfall', c?.kind === 'polizei' ? 1.1 : clamp(force * .13, .35, .9)); });
-    B.on('waffe:schuss', () => this.geschossen(.35)); B.on('waffe:treffer', (e) => { if (e.art === 'ped') this.geschossen(1.1); else if (e.art === 'auto' && v.carOf(e.v)?.kind === 'polizei') this.geschossen(1.3); });
+    B.on('waffe:schuss', () => this.geschossen(.35)); B.on('waffe:treffer', (e) => { if (e.art === 'polizist') this.umgefallen(e.ped); else if (e.art === 'ped') this.geschossen(1.1); else if (e.art === 'auto' && v.carOf(e.v)?.kind === 'polizei') { this.geschossen(1.3); this.platt(v.carOf(e.v)); } });
     B.on('ped:hit', (e) => { if (e.player && !v.riding) this.report('fussgaenger', .9); }); B.on('minigame:start', () => { this.anruf = 0; this.stop(); }); B.on('player:teleport', () => { this.anruf = 0; if (this.active && this.phase !== 'gespraech') this.stop(); });
   }
   /** Sieht eine Streife den Spieler? -> Car | null */
-  zeuge() { const p = this.ctx.player.pos; let b = null, m = 140; for (const c of this.v.cars) { if (c.kind !== 'polizei' || c.off) continue; const d = Math.hypot(c.F.x - p.x, c.F.z - p.z); if (d < m && (d < 45 || this.frei(c, p, d))) { m = d; b = c; } } return b; }
+  zeuge() { const p = this.ctx.player.pos; let b = null, m = 140; for (const c of this.v.cars) { if (c.kind !== 'polizei' || c.off || c.leer) continue; const d = Math.hypot(c.F.x - p.x, c.F.z - p.z); if (d < m && (d < 45 || this.frei(c, p, d))) { m = d; b = c; } } return b; }
   frei(c, p, d) { const V = this.v.V.set(c.F.x, c.F.y + 1.4, c.F.z), D = this.v.D.set((p.x - c.F.x) / d, (p.y + 1 - c.F.y - 1.4) / d, (p.z - c.F.z) / d), r = this.ctx.world.raycast(V, D, d - 3, { noTerrain: true }); return !r || r.kind === 'vehicle' || r.dist > d - 5; }
   /** Vergehen melden; zählt nur, wenn Bolle es sieht */
   report(grund, gewicht = .5) { if (this.ruhe > 0 || this.ctx.minigames?.active || this.ctx.story?.active && this.ctx.story.ohnePolizei) return; const z = this.active ? this.c : this.zeuge(); if (!z) return; this.anger = Math.min(1.5, this.anger + gewicht); this.summe += (STRAFE[grund] ?? 25) * (this.summe ? .35 : 1); if (!this.grund || (STRAFE[grund] ?? 0) > (STRAFE[this.grund] ?? 0)) this.grund = grund; if (!this.active) { if (this.anger >= 1) this.start(z); else if (this.anger > .35 && (this.wt ?? 0) < this.ctx.time.now) { this.wt = this.ctx.time.now + 12; this.v.rede(z, 'Na, na! Ich seh dich!', 2.6); this.v.ton(z, .4); } } }
@@ -38,26 +41,37 @@ export class Bolle {
   }
   /** Der Streifenwagen selbst ist weg: Sieht es keine zweite Streife, ruft jemand an wie bei Schüssen */
   geklaut() { this.ruhe = 0; this.report('klau', 1.2); if (!this.active) { this.notruf = 2; this.anruf = 4; this.rufgrund = 'klau'; } }
+  /** Ein Polizist liegt: Verfolgung aus, der Wagen bleibt stehen, Verstärkung braucht eine Weile */
+  umgefallen(f) {
+    const c = this.c, seiner = f === this.mann; if (seiner) { this.mann = null; this.schluss('getroffen'); if (c && !c.off) { c.leer = c.fest = c.stop = c.siren = true; c.v.showDriver = false; (this.leere ??= []).push(c); } }
+    if (this.active) return; const { ui, minigames, story } = this.ctx; if (minigames?.active || story?.active) return; this.ruhe = 0; this.notruf = 2; this.anruf = 14 + Math.random() * 6; this.rufgrund = 'waffe'; this.grund = null; this.summe = 80; this.anger = 1; ui.toast?.({ de: aus(WAFFE.liegt) }, { icon: 'auto', ms: 4500 });
+  }
+  /** Löcher im Streifenwagen: Nach dem dritten fährt er nicht mehr weiter */
+  platt(c) { if (!c || c.leer || c.platt || (c.loch = (c.loch ?? 0) + 1) < 3 || c !== this.c || !this.active || this.phase !== 'jagd') return; c.platt = true; this.phase = 'lauf'; this.ht = this.steh = 0; c.jagd = false; c.stop = true; c.hold = null; this.ctx.ui.subtitle?.('Bolle', aus(WAFFE.platt), 3200); }
+  /** Verlassene Streifenwagen fahren erst wieder, wenn es niemand sieht */
+  leeren() { const p = this.ctx.player.pos; this.leere = this.leere.filter((c) => { if (c.off || c.v.removed) return false; if (Math.hypot(c.v.pos.x - p.x, c.v.pos.z - p.z) < 130 || !this.v.verdeckt(c.v.pos.x, c.v.pos.y + 1, c.v.pos.z, 90)) return true; c.leer = c.platt = c.fest = c.stop = c.siren = c.warn = false; c.loch = 0; c.v.showDriver = true; return false; }); }
+  /** Jemand hat etwas Kleines gemeldet (Garage aufgebrochen): Bolle kommt nach sek Sekunden vorbei, gibt aber früher auf als sonst. true = er hat es gehört */
+  gemeldet(grund, sek = 7) { const { minigames, story } = this.ctx; if (this.active || this.anruf > 0 || this.v.riding || minigames?.active || story?.active) return false; this.ruhe = 0; this.report(grund, .5); if (!this.active) { this.notruf = 2; this.anruf = sek; this.rufgrund = grund; } this.locker = true; return true; }
   start(c) {
-    this.active = true; this.c = c; this.phase = 'jagd'; this.t = this.rt = 0; this.fuss = null; this.fern = 0; this.still = 0; c.fest = true; c.siren = true; c.stop = false; c.hold = null; c.v.showDriver = true; const { ui, audio, bus } = this.ctx; const w = this.grund === 'waffe'; this.anruf = this.notruf = 0; ui.banner?.({ de: 'Bolle ist sauer' }, { de: w ? 'Stehen bleiben und Pistole weg' : 'Rechts ranfahren und anhalten' }, { ms: 3000 }); ui.subtitle?.('Bolle', aus(w ? WAFFE.start : T.BOLLE_START), 3600); this.heulen(true); bus.emit('police:start', { grund: this.grund }); this.wort = 9;
+    this.active = true; this.locker &&= this.grund === 'einbruch'; /* kam etwas Schlimmeres dazu, gilt die Nachsicht nicht */ this.c = c; this.phase = 'jagd'; this.t = this.rt = 0; this.fuss = null; this.fern = 0; this.still = 0; c.fest = true; c.siren = true; c.stop = false; c.hold = null; c.v.showDriver = true; const { ui, audio, bus } = this.ctx; const w = this.grund === 'waffe'; this.anruf = this.notruf = 0; ui.banner?.({ de: 'Bolle ist sauer' }, { de: w ? 'Stehen bleiben und Pistole weg' : 'Rechts ranfahren und anhalten' }, { ms: 3000 }); ui.subtitle?.('Bolle', aus(w ? WAFFE.start : this.grund === 'einbruch' ? T.BOLLE_EINBRUCH : T.BOLLE_START), 3600); this.heulen(true); bus.emit('police:start', { grund: this.grund }); this.wort = 9;
   }
   /** Einzige Sirene des Streifenwagens: an in der Verfolgung, aus beim Anhalten (das Blaulicht läuft über c.siren weiter) */
   heulen(an) { if (an === !!this.sirene) return; if (an) this.sirene = this.ctx.audio.play('siren', { pos: this.c.v.pos, vol: .6, loop: true }); else { this.sirene.stop?.(); this.sirene = null; } }
   /** Der Spieler haut beim Anhalten wieder ab */
-  weiter(c) { this.phase = 'jagd'; this.fuss = null; c.stop = c.warn = false; c.jagd = c.mode === 'phys'; this.still = 0; this.summe += 5; this.heulen(true); }
+  weiter(c) { if (c.platt) return this.entkommen(); this.phase = 'jagd'; this.fuss = null; c.stop = c.warn = false; c.jagd = c.mode === 'phys'; this.still = 0; this.summe += 5; this.heulen(true); }
   /** Verfolgung ohne Strafe beenden */
   stop() { if (this.active) this.schluss('abbruch'); this.anger = 0; }
-  schluss(art, n = 0) { const c = this.c; this.active = false; this.phase = null; this.c = null; this.anger = 0; this.grund = null; this.summe = 0; this.ruhe = 12; this.heulen(false); this.ctx.ui.vignette?.('bolle', null); this.ctx.ui.marker?.('bolle', null); if (c && !c.off) { c.siren = false; c.jagd = false; c.stop = false; c.fest = false; c.route = null; c.warn = false; c.v.showDriver = true; c.limit = 0; } if (this.mann && !this.mann.tot) { this.mann.fest = false; this.mann.weg = this.mann.t + 3; } this.mann = null; this.ctx.bus.emit('police:end', { art, n }); }
+  schluss(art, n = 0) { const c = this.c; this.active = false; this.phase = null; this.c = null; this.anger = 0; this.grund = null; this.summe = 0; this.locker = false; this.ruhe = 12; this.heulen(false); this.ctx.ui.vignette?.('bolle', null); this.ctx.ui.marker?.('bolle', null); if (c && !c.off) { c.siren = false; c.jagd = false; c.stop = false; c.fest = false; c.route = null; c.warn = false; c.v.showDriver = true; c.limit = 0; } if (this.mann && !this.mann.tot) { this.mann.fest = false; this.mann.weg = this.mann.t + 3; } this.mann = null; this.ctx.bus.emit('police:end', { art, n }); }
   verloren(c) { if (c === this.c) { this.c = null; if (this.active) this.schluss('abbruch'); } }
   update(dt) {
-    if (this.ruhe > 0) this.ruhe -= dt; const { player } = this.ctx; if (!player?.pos) return; if (!this.active) { this.anger = Math.max(0, this.anger - dt * .025); if (this.anger === 0) { this.summe = 0; this.grund = null; } this.gerufen(dt); if (this.active) return; if ((this.pt = (this.pt ?? 0) - dt) <= 0) { this.pt = .2; this.beobachten(); } return; }
+    if (this.ruhe > 0) this.ruhe -= dt; const { player } = this.ctx; if (!player?.pos) return; if (this.leere?.length && (this.lt = (this.lt ?? 0) - dt) <= 0) { this.lt = 1; this.leeren(); } if (!this.active) { this.anger = Math.max(0, this.anger - dt * .025); if (this.anger === 0) { this.summe = 0; this.grund = null; } this.gerufen(dt); if (this.active) return; if ((this.pt = (this.pt ?? 0) - dt) <= 0) { this.pt = .2; this.beobachten(); } return; }
     const c = this.c; if (!c || c.off || c.v.removed) return this.schluss('abbruch'); this.t += dt; this.sirene?.setPos?.(c.v.pos); const p = player.vehicle?.pos ?? player.pos, d = Math.hypot(c.v.pos.x - p.x, c.v.pos.z - p.z), sp = Math.hypot(player.vehicle?.vel.x ?? player.vel.x, player.vehicle?.vel.z ?? player.vel.z); this.ctx.ui.vignette?.('bolle', { color: Math.sin(this.t * 9) > 0 ? '#2f6bff' : '#ff3b2f', strength: this.phase === 'jagd' ? .16 * clamp(1 - (d - 20) / 90, .15, 1) : 0 }); if (this.phase !== 'jagd') return this.kontrolle(dt, d);
     if ((this.pt = (this.pt ?? 0) - dt) <= 0) { this.pt = .2; this.beobachten(); this.ctx.ui.marker?.('bolle', { x: c.v.pos.x, y: c.v.pos.y + 2.4, z: c.v.pos.z, label: { de: 'Bolle' }, icon: 'auto', color: '#3f7bff', minor: true }); }
     if ((this.wort -= dt) < 0 && d < 60) { this.wort = 9 + Math.random() * 5; this.ctx.ui.subtitle?.('Bolle (Megafon)', aus(this.grund === 'waffe' ? WAFFE.lauf : T.BOLLE_LAUF), 3200); }
     // Annäherung: weit weg über das Straßennetz, nah mit eigener Lenkung
     if (c.mode === 'rail') { if (d < 42 && Math.abs(c.v.pos.y - p.y) < 3) { this.v.loesen(c); c.jagd = true; } else if ((this.qt = (this.qt ?? 0) - dt) <= 0 && (this.qt = .5, this.absitzen(c, p, d, sp))) return; /* ab hier zu Fuß */ else if ((this.rt = (this.rt ?? 0) - dt) <= 0) { this.rt = 2.2; this.v.goto(c, p.x, p.z); } } else if (d > 85 || this.klemmt > 3) { this.klemmt = 0; c.jagd = false; if (this.v.verdeckt(c.v.pos.x, c.v.pos.y + 1, c.v.pos.z, 30) || d > 110) { const q = this.v.net.nearest(c.v.pos.x, c.v.pos.z, 90); if (q && this.v.sim.free(this.v.net.lane(q.d, 0), q.s, c.l)) { this.v.sim.lift(c); this.v.stellen(c, q.d, 0, Math.min(q.s, this.v.net.lane(q.d, 0).len), 8); this.rt = 0; } } }
     this.still = sp < 1.6 && d < 24 ? this.still + dt : 0; if (this.still > .9) { this.phase = 'halt'; this.ht = 0; c.jagd = false; this.heulen(false); c.stop = true; /* auch in freier Physik, sonst rollt der Wagen ohne Bolle weiter */ return; }
-    this.fern = d > 190 || d > 120 && !this.frei(c, p, d) ? this.fern + dt : Math.max(0, this.fern - dt * .5); if (this.fern > 9 || this.t > 95) this.entkommen();
+    this.fern = d > 190 || d > 120 && !this.frei(c, p, d) ? this.fern + dt : Math.max(0, this.fern - dt * .5); if (this.fern > (this.locker ? 5 : 9) || this.t > (this.locker ? 60 : 95)) this.entkommen();
   }
   /** Tempo, rote Ampel */
   beobachten() {

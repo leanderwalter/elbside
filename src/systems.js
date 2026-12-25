@@ -31,9 +31,13 @@ export const SYSTEMS = [
   { id: 'story', text: 'Käthe kocht Kaffee', last: .1, load: () => import('./story/story.js') },
   { id: 'missionen', text: 'Ein Auftrag liegt bereit', last: .3, load: () => import('./story/missionen.js') },
   { id: 'weihnachten', last: .05, load: () => import('./story/weihnachten.js') },
+  { id: 'fluege', last: .05, load: () => import('./story/fluege.js') },
+  { id: 'max', last: .05, load: () => import('./story/max.js') },
+  { id: 'klassentreffen', last: .05, load: () => import('./story/klassentreffen.js') },
   { id: 'cam', core: true, last: .05, load: () => import('./player/camera.js') },
   { id: 'ui', text: 'Schilder werden gemalt', last: .1, load: () => import('./ui/ui.js') },
   { id: 'map', text: 'Stadtplan wird gedruckt', last: .05, load: () => import('./ui/map.js') },
+  { id: 'zusammen', last: .05, load: () => import('./net/zusammen.js') },
   { id: 'touch', last: .05, load: () => import('./ui/touch.js') },
   { id: 'menu', text: 'Der Aushang kommt an die Tür', last: .8, load: () => import('./ui/menu.js') },
 ];

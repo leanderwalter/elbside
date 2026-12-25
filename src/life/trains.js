@@ -54,7 +54,7 @@ export default {
   haltezeit(z, S) { return this.still ? 26 : this.nahBei(S, 160) ? 30 : 22; },
   /** Zug wartet, wenn die Figur auf ihn zuläuft (höchstens 15 s) oder gerade in der Tür steht */
   aufhalten(z, S) { const p = this.ctx.player; if (!p?.pos || z.t > z.dwell + 1e3 || z.gewartet > 5) return false; const c = z.naechster(p.pos.x, p.pos.z); if (this.fahrt.inTuer(z)) return true; if (this.fahrt.an?.zug === z || p.mode !== 'foot' || c.d > 60 || !S) return false; const o = c.car.object3d.position, dx = o.x - p.pos.x, dz = o.z - p.pos.z, v = p.vel ? (p.vel.x * dx + p.vel.z * dz) / (Math.hypot(dx, dz) || 1) : 0; if (v < 1.5) return false; z.gewartet = (z.gewartet ?? 0) + 1; if (z.gewartet === 1) this.ansage(pick(TEXTE.warten), S, {}); return true; },
-  nahBei(S, r) { const p = this.ctx.player?.pos; return p && Math.hypot(p.x - S.platform.x, p.z - S.platform.z) < r; },
+  nahBei(S, r) { const p = this.ctx.player?.pos; return p && p.y - S.platform.y < 40 /* nicht oben im Flugzeug */ && Math.hypot(p.x - S.platform.x, p.z - S.platform.z) < r; },
 
   // --- Ereignisse eines Zugs ---
   ereignis(was, z, S) {

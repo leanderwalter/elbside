@@ -8,6 +8,7 @@ export const U = {
   uLod: { value: new THREE.Vector4(68, 82, 250, 290) },
   uAuge0: { value: new THREE.Vector4(0, 0, 0, 250) }, uAuge1: { value: new THREE.Vector4(0, 0, 0, 250) }, uAugeM: { value: 0 }, // zwei Augenpunkte (w = Wechselentfernung zum Fernbild), zwischen denen über die Zeit geblendet wird, siehe vegetation.js fernwechsel()
   uShake: { value: [new THREE.Vector4(0, 0, -99, 0), new THREE.Vector4(0, 0, -99, 0), new THREE.Vector4(0, 0, -99, 0)] },
+  uFall: { value: Array.from({ length: 10 }, () => new THREE.Vector4()) }, // umgefahrene Bäume: x, z, Richtung, Winkel (0 = frei), siehe vegetation-umsturz.js
   uWinter: { value: 0 }, // 1: kahle Zweige lassen kein Licht durch und werden nicht grün getönt
   uImpC: { value: null }, uImpN: { value: null }, uImpG: { value: new THREE.Vector4(16, 17, 96, 0) },
 };
@@ -26,6 +27,10 @@ attribute float iFade;
 varying vec3 vLeaf; varying vec4 vVeg; varying vec2 vTint;
 ${HEAD}
 vec2 vegRot(vec2 p, float s, float c){ return vec2(p.x * c + p.y * s, -p.x * s + p.y * c); }
+#ifndef SMALL
+uniform vec4 uFall[10]; vec4 vFall = vec4(0.);
+vec3 vegKipp(vec3 p){ if (vFall.w <= 0.) return p; vec3 d = vec3(cos(vFall.z), 0., sin(vFall.z)); float s = sin(vFall.w), c = cos(vFall.w), a = dot(p, d); return p + d * (a * (c - 1.) + p.y * s) + vec3(0., p.y * (c - 1.) - a * s, 0.); } // um den Fuß kippen
+#endif
 `;
 const PLANT_POS = /* glsl */`
 float vS = sin(iPos.w), vC = cos(iPos.w), vSc = iPar.x; float vT = uTime, vPh = iPar.w * 6.283 + dot(iPos.xz, vec2(.013, .017));
@@ -63,6 +68,8 @@ vec3 transformed = vW + vOf;
   if (vGrow < .05) transformed = iPos.xyz; // noch nicht zu sehen: entartet, kostet keine Pixel
   float vLy = floor(iPar.z + .5), vLay = aDat.x + vLy; // Ebene kann je Instanz verschoben sein
 #else
+  for (int i = 0; i < 10; i++) if (uFall[i].w > 0. && distance(iPos.xz, uFall[i].xy) < .05) vFall = uFall[i];
+  transformed = iPos.xyz + vegKipp(transformed - iPos.xyz);
   float vLay = aDat.x;
 #endif
 vLeaf = vec3(uv, vLay);
@@ -117,7 +124,7 @@ export function plantMaterial(kind, { fade = [55, 72], a2c = true, side = THREE.
   const m = new THREE.MeshLambertMaterial({ side, alphaTest: .42, alphaToCoverage: a2c }); m.defines = { ...m.defines, ['VEG_' + kind.toUpperCase()]: '' }; if (kind === 'small') Object.assign(m.defines, { SMALL: '', FADE0: fade[0].toFixed(1), FADE1: fade[1].toFixed(1), SCHMAL: schmal.toFixed(2) });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U); s.vertexShader = PLANT_PARS + s.vertexShader; let v = s.vertexShader, f = s.fragmentShader;
-    v = rep(v, '#include <beginnormal_vertex>', PLANT_POS + 'vec3 objectNormal = normal; objectNormal.xz = vegRot(objectNormal.xz, vS, vC);'); v = rep(v, '#include <begin_vertex>', PLANT_TINT);
+    v = rep(v, '#include <beginnormal_vertex>', PLANT_POS + 'vec3 objectNormal = normal; objectNormal.xz = vegRot(objectNormal.xz, vS, vC);' + (kind === 'small' ? '' : ' objectNormal = vegKipp(objectNormal);')); v = rep(v, '#include <begin_vertex>', PLANT_TINT);
     // Schattenprobe ein Stück nach außen, sonst rauscht die Krone gegen sich selbst
     v = rep(v, '#include <shadowmap_vertex>', `#ifdef USE_SHADOWMAP\n worldPosition.xyz += objectNormal * vVeg.w * ${kind === 'small' ? '.0' : '.55'};\n#endif\n#include <shadowmap_vertex>`);
     f = 'uniform sampler2DArray uLeaf; varying vec3 vLeaf; varying vec4 vVeg; varying vec2 vTint;\n' + DITHER + TINT + LOD_ALPHA + f;

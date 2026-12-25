@@ -17,7 +17,7 @@ const blaetter = () => [
     ['Gas geben', 'a', [['fwd'], 'Gedrückt halten. Loslassen, dann rollt sie aus.'], [rund('Gas', 1), 'Unten rechts. Gedrückt halten.'], ['RT', 'Durchziehen.']],
     ['Bremsen', 'a', [['back'], 'Gedrückt halten. Im Stand geht es rückwärts.'], [rund('Bremse'), 'Neben dem Gas. Im Stand geht es rückwärts.'], ['LT', 'Durchziehen. Im Stand geht es rückwärts.']],
     ['Lenken', 'a', [['left', 'right'], 'Links und rechts. Kurz tippen reicht oft.'], [stick(1), 'Unten links den Kreis zur Seite ziehen.'], ['Stick links', 'Zur Seite drücken.']],
-    ['Enge Kurven', 'b', [['handbrake'], 'Beim Lenken dazu: Das Heck kommt herum.'], [rund('Heck rum'), 'Beim Lenken dazu, dann dreht sie enger.'], [['handbrake'], 'Beim Lenken dazu: Das Heck kommt herum.']],
+    ['Driften', 'b', [['handbrake'], 'Halten und lenken. Gegenlenken macht den Bogen weiter. Beim Loslassen gibt es Schub.'], [rund('Drift'), 'Halten und lenken. Beim Loslassen gibt es Schub.'], [['handbrake'], 'Halten und lenken. Gegenlenken macht den Bogen weiter. Beim Loslassen gibt es Schub.']],
   ]],
   ['Zu Fuß', [
     ['Laufen', 'a', [['fwd', 'left', 'back', 'right'], 'Vor, zurück und zur Seite.'], [stick(0), 'Unten links den Kreis ziehen. Ganz raus: rennen.'], ['Stick links', 'In die Richtung drücken.']],
@@ -39,7 +39,7 @@ export const GERAETE = [['tast', 'Laptop'], ['touch', 'Handy'], ['pad', 'Gamepad
 const KLEIN = (ctx) => [
   ['Fahren', [
     ['Aufsteigen', 'c', ['X'], 'Neben die Schwalbe stellen und drücken.'], ['Absteigen', 'c', ['X'], 'Derselbe Knopf. Gebremst wird von allein.'], ['Auto klauen', 'c', ['X'], 'Zu irgendeinem Auto gehen und drücken. Auch fahrende halten an.'], ['Schwalbe rufen', 'c', ['X'], 'Zu Fuß, wenn nichts zum Einsteigen in der Nähe ist. Sie kommt, egal wo du bist.'],
-    ['Enge Kurven', 'b', ['R'], 'Beim Lenken dazu: Das Heck kommt herum. In der Luft geht es hoch.'], ['Schneller', 'b', ['L'], 'Halten, dann machst du dich klein. In der Luft geht es runter.'], ['Rückwärts', 'a', ['B'], 'Erst bremst es, im Stand geht es rückwärts.'], ['Licht, Radio', 'd', ['Select + ↓', '←'], 'Select festhalten, dazu das Steuerkreuz.'],
+    ['Driften', 'b', ['R'], 'Halten und lenken, beim Loslassen gibt es Schub. In der Luft geht es hoch.'], ['Schneller', 'b', ['L'], 'Halten, dann machst du dich klein. In der Luft geht es runter.'], ['Rückwärts', 'a', ['B'], 'Erst bremst es, im Stand geht es rückwärts.'], ['Licht, Radio', 'd', ['Select + ↓', '←'], 'Select festhalten, dazu das Steuerkreuz.'],
   ]],
   ['Zu Fuß', [
     ['Reden, mitspielen', 'c', ['A'], 'Unten im Bild steht, wann es geht. Sonst springst du damit.'], ['Schneller', 'b', ['B halten'], 'Beim Laufen dazu.'], ['Zuschlagen, werfen', 'b', ['Y'], edition.winter ? 'Treten. Liegt Schnee, fliegt ein Schneeball.' : 'Treten oder werfen, was du in der Hand hast.'],

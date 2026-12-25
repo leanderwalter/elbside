@@ -8,8 +8,9 @@ export class Weg {
   get art() { const p = this.ctx.player, v = p?.vehicle; return p?.mode !== 'vehicle' || !v ? 'foot' : ['car', 'truck', 'bus', 'moto'].includes(v.kind) ? 'car' : ['boat', 'plane', 'heli'].includes(v.kind) || p.mode === 'chute' ? 'luft' : 'foot'; }
   #suche() {
     const p = this.ctx.player?.pos, z = this.ziel; if (!p || !z) return; this.modus = this.art; this.alt = this.ctx.time.now; let w = null; const R = this.ctx.world?.roads, weit = hyp(p.x - z.x, p.z - z.z);
-    if (this.modus !== 'luft' && weit > 12) try { w = R?.route?.(p.x, p.z, z.x, z.z, this.modus) ?? (this.modus === 'car' ? R?.route?.(p.x, p.z, z.x, z.z, 'foot') : null); } catch (e) { console.warn('[karte] route', e); }
-    this.gerade = !w; w = w ? kuerzen(w, p, z) : [{ x: p.x, z: p.z }, { x: z.x, z: z.z }];
+    const F = z.punkte; if (F && this.modus === 'car') { let k = 0, m = 60; F.forEach((q, i) => { const d = hyp(q.x - p.x, q.z - p.z); if (d < m) { m = d; k = i; } }); if (m < 60) w = [{ x: p.x, z: p.z }, ...F.slice(Math.min(k + 1, F.length - 1))]; } this.fest = !!w;
+    if (!w && this.modus !== 'luft' && weit > 12) try { w = R?.route?.(p.x, p.z, z.x, z.z, this.modus) ?? (this.modus === 'car' ? R?.route?.(p.x, p.z, z.x, z.z, 'foot') : null); } catch (e) { console.warn('[karte] route', e); }
+    this.gerade = !w; w = this.fest ? w : w ? kuerzen(w, p, z) : [{ x: p.x, z: p.z }, { x: z.x, z: z.z }];
     this.pts = w; const s = this.s = new Float32Array(w.length); for (let i = 1; i < w.length; i++) s[i] = s[i - 1] + hyp(w[i].x - w[i - 1].x, w[i].z - w[i - 1].z); this.len = s[w.length - 1]; this.bis = 0; this.i = 0; this.ab = null;
   }
   /** restliche Strecke in m */
@@ -38,7 +39,7 @@ export class Weg {
   #pfeile(an, dt = 0) {
     if (!this.netz) { if (!an) return; this.#bau(); } const u = this.netz.material.uniforms; u.an.value += ((an ? 1 : 0) - u.an.value) * Math.min(1, dt * 4 || 1); this.netz.visible = u.an.value > .02; if (!an || !this.pts) return;
     const auto = this.modus === 'car' || this.ctx.player.mode === 'vehicle', ab = auto ? 8 : 3.4, gr = auto ? 1.9 : .85; u.t.value += dt; u.s.value = this.bis; u.nah.value = auto ? 14 : 3.2; u.fern.value = auto ? 150 : 46; const k0 = Math.floor(this.bis / ab), key = k0 + '/' + ab + '/' + this.alt; if (key === this.ab) return; this.ab = key;
-    let n = 0, y = this.ctx.player.pos.y; const o = {}, A = this.wo.array, B = this.wie.array, W = this.ctx.world; for (let i = 0; i < N; i++) { const t = (k0 + 1 + i) * ab; if (t > this.len - 2) break; this.bei(t, o); let x = o.x, z = o.z; if (auto && this.modus === 'car') { const e = W.roads.nearest(x, z, 6); if (e && !e.edge.ow && e.edge.w > 4.5) { const q = Math.min(2, e.edge.w / 4); x -= o.dz * q; z += o.dx * q; } }
+    let n = 0, y = this.ctx.player.pos.y; const o = {}, A = this.wo.array, B = this.wie.array, W = this.ctx.world; for (let i = 0; i < N; i++) { const t = (k0 + 1 + i) * ab; if (t > this.len - 2) break; this.bei(t, o); let x = o.x, z = o.z; if (auto && this.modus === 'car' && !this.fest) { const e = W.roads.nearest(x, z, 6); if (e && !e.edge.ow && e.edge.w > 4.5) { const q = Math.min(2, e.edge.w / 4); x -= o.dz * q; z += o.dx * q; } }
       const g = W.ground(x, z, y + 1.4), v = W.ground(x + o.dx * .7, z + o.dz * .7, g.y + .8).y, h = W.ground(x - o.dx * .7, z - o.dz * .7, g.y + .8).y; y = g.y; A[n * 4] = x; A[n * 4 + 1] = Math.max(g.y, (v + h) / 2) + .07; A[n * 4 + 2] = z; A[n * 4 + 3] = t; B[n * 3] = Math.atan2(-o.dx, -o.dz); B[n * 3 + 1] = Math.max(-.6, Math.min(.6, (v - h) / 1.4)); B[n * 3 + 2] = gr; n++; }
     this.netz.geometry.instanceCount = n; this.wo.needsUpdate = this.wie.needsUpdate = true;
   }

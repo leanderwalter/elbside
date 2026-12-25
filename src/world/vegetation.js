@@ -10,6 +10,7 @@ import { U, plantMaterial, depthMaterial } from './vegetation-material.js';
 import { bakeAtlas, FarForest } from './vegetation-impostor.js';
 import { GroundPlants } from './vegetation-ground.js';
 import { TreeFx } from './vegetation-fx.js';
+import { Umsturz } from './vegetation-umsturz.js';
 import { winterModell } from './vegetation-winter.js';
 import { edition } from '../core/edition.js';
 import { takt } from '../core/takt.js';
@@ -68,7 +69,7 @@ export default {
     } this.starr();
     this.far = new FarForest(this.root, this.T, models, NEAR_SHADOW); await breathe();
     this.k = 1; this.lod = [...LOD[ctx.quality]]; this.cols = new Map(); this.frustum = new THREE.Frustum(); this.m4 = new THREE.Matrix4(); this.sph = new THREE.Sphere(); this.eye = new THREE.Vector3(1e9, 0, 0); this.dir = new THREE.Vector3(); this.d2 = new THREE.Vector3(); this.wide = new THREE.PerspectiveCamera(); this.last = { x: 1e9, z: 1e9 }; this.shakes = [0, 0, 0]; this.fled = new Map();
-    this.ground = new GroundPlants(ctx, this.root, this); this.fx = new TreeFx(ctx, this.root); ctx.bus.on('edition', () => this.jahreszeit(edition.winter)); if (edition.winter !== this.winter) this.jahreszeit(edition.winter);
+    this.ground = new GroundPlants(ctx, this.root, this); this.fx = new TreeFx(ctx, this.root); this.um = new Umsturz(this); ctx.bus.on('edition', () => this.jahreszeit(edition.winter)); if (edition.winter !== this.winter) this.jahreszeit(edition.winter);
     ctx.bus.on('settings', ({ k }) => { if (k === 'quality') { this.k = 1; this.dirty = true; } }); ctx.bus.on('vehicle:crash', (e) => { const p = e?.v?.pos; if (p && this.nearestTree(p.x, p.z, 4)) this.shake(p.x, p.z, Math.min(1.5, .5 + (e.force ?? 5) * .05)); });
     this.dirty = true; this.initMs = Math.round(performance.now() - t0);
   },
@@ -107,7 +108,7 @@ export default {
     this.fernwechsel(e, real);
     if (this.dirty || moved > 4 || turned < .9988 || ctx.time.frame % 90 === 0) { this.eye.copy(e); this.dir.copy(this.d2); this.lists(cam, q, real); }
     if (ctx.time.frame % 20 === 0) this.far.update(e);
-    if (ctx.time.frame % 10 === 0) this.colliders(); takt.nimm(ctx, performance.now() - t0); this.ground.update(e, q); this.fx.update(real);
+    if (ctx.time.frame % 10 === 0) this.colliders(); takt.nimm(ctx, performance.now() - t0); this.ground.update(e, q); this.fx.update(real); this.um.update(ctx.time.dt);
   },
 
   /** Wechsel zum Fernbild über die Zeit (0,4 s) statt über die Entfernung: im Stand ist jeder Baum ganz da, kein stehendes Rastermuster. Nach Sprüngen (Teleport, Schnitt) sofort */
@@ -128,7 +129,7 @@ export default {
     const T = this.T, L = LOD[q], B = BUDGET[q], k = this.fixK ?? this.k, lod = U.uLod.value.set(L[0] * k, L[1] * k, L[2] * k, L[3] * k), sr = this.shadowArea(cam);
     const e = cam.position, rM = Math.max(U.uAuge0.value.w, U.uAuge1.value.w) + 8, f = this.frustum, s = this.sph, w = this.wide; w.copy(cam, false); w.fov = Math.min(150, cam.fov + 14); w.aspect = cam.aspect * 1.12; w.near = .1; w.far = rM + 60; w.updateProjectionMatrix(); this.m4.multiplyMatrices(w.projectionMatrix, cam.matrixWorldInverse.copy(cam.matrixWorld).invert()); f.setFromProjectionMatrix(this.m4);
     for (const p of this.near) p.n = p.all = 0; for (const p of this.mid) p.n = p.all = 0; const back = this.back ??= []; back.length = 0; let nN = 0, nM = 0, busy = false; const st = this.stamp = (this.stamp ?? 0) + 1, dF = Math.min(.25, real / .45);
-    const one = (i, vis) => { const h = T.h[i]; if (h <= 0) return; const dx = T.x[i] - e.x, dy = T.y[i] - e.y, dz = T.z[i] - e.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d > rM && (vis = false, d > sr)) return; if (vis) { s.center.set(T.x[i], T.y[i] + h * .5, T.z[i]); s.radius = h * .62 + 2; vis = f.intersectsSphere(s); }
+    const one = (i, vis) => { const h = T.h[i]; if (h <= 0) return; const dx = T.x[i] - e.x, dy = T.y[i] - e.y, dz = T.z[i] - e.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d > rM && (vis = false, d > sr)) return; if (vis) { s.center.set(T.x[i], T.y[i] + h * .5, T.z[i]); s.radius = this.um?.hat(i) ? h * 1.3 + 2 : h * .62 + 2; vis = f.intersectsSphere(s); }
       if (!vis) { if (this.casts(i)) back.push(i); return; }
       // Stufenwechsel läuft über die Zeit (0,45 s), so steht nie ein Baum halb durchsichtig da; neu ins Bild kommende springen sofort
       let g = T.f[i]; const on = d < (g > .5 ? lod.y : lod.x) ? 1 : 0; if (T.seen[i] !== st - 1 || this.jump) g = on; else if (g !== on) { g = on ? Math.min(1, g + dF) : Math.max(0, g - dF); busy = true; } T.f[i] = g; T.seen[i] = st;
@@ -151,14 +152,17 @@ export default {
   /** Stämme nur nah am Spieler als Kollision */
   colliders() {
     const c = this.ctx, p = c.player?.vehicle?.pos ?? c.player?.pos; if (!p || Math.abs(p.x - this.last.x) + Math.abs(p.z - this.last.z) < 5 && !this.colDirty) return; this.last.x = p.x; this.last.z = p.z; this.colDirty = false; const T = this.T, keep = new Set();
-    this.each(p.x, p.z, 60, (i) => { const m = this.models[T.v[i]]; if (!m.col) return; keep.add(i); if (!this.cols.has(i)) this.cols.set(i, c.world.addCollider({ type: 'circle', x: T.x[i], z: T.z[i], r: Math.max(.12, Math.min(.65, m.col * T.sx[i])), y0: T.y[i] - 1, y1: T.y[i] + T.h[i] * .85, kind: 'tree', data: { tree: i } })); });
+    this.each(p.x, p.z, 60, (i) => { const m = this.models[T.v[i]]; if (!m.col || this.um.hat(i)) return; keep.add(i); if (!this.cols.has(i)) this.cols.set(i, c.world.addCollider({ type: 'circle', x: T.x[i], z: T.z[i], r: Math.max(.12, Math.min(.65, m.col * T.sx[i])), y0: T.y[i] - 1, y1: T.y[i] + T.h[i] * .85, kind: 'tree', bounce: .05, bruch: (v, hart, x, z) => this.um.bruch(i, v, hart, x, z), data: { tree: i } })); });
     for (const [i, k] of this.cols) if (!keep.has(i)) { c.world.removeCollider(k); this.cols.delete(i); }
   },
+
+  /** mittlere Farbe von Laub oder Schnee */
+  laub(i) { return this.winter ? [.6, .64, .74] : this.tex.avg[this.models[this.T.v[i]].leafLayer]; },
 
   /** Baum an (x,z) rütteln: Krone wackelt, Blätter rieseln, beim ersten Mal fliegen Vögel auf */
   shake(x, z, strength = 1) {
     const t = this.nearestTree(x, z, 6); if (!t) return null; const now = U.uTime.value, s = U.uShake.value; let o = 0; for (let i = 1; i < 3; i++) if (s[i].z < s[o].z) o = i; for (let i = 0; i < 3; i++) if (Math.hypot(s[i].x - t.x, s[i].y - t.z) < .3 && now - s[i].z < 3) o = i; s[o].set(t.x, t.z, now, Math.min(1.6, strength));
-    this.fx.leaves(t, strength, this.winter ? [.6, .64, .74] : this.tex.avg[this.models[this.T.v[t.i]].leafLayer], this.winter || t.kind === 2); const real = performance.now(); if (t.h > 5 && strength > .4 && real - (this.fled.get(t.i) ?? -1e9) > 45e3) { this.fled.set(t.i, real); this.fx.birds(t); this.ctx.audio?.play?.('birds', { pos: { x: t.x, y: t.y + t.h * .7, z: t.z }, vol: .7 }); }
+    this.fx.leaves(t, strength, this.laub(t.i), this.winter || t.kind === 2); const real = performance.now(); if (t.h > 5 && strength > .4 && real - (this.fled.get(t.i) ?? -1e9) > 45e3) { this.fled.set(t.i, real); this.fx.birds(t); this.ctx.audio?.play?.('birds', { pos: { x: t.x, y: t.y + t.h * .7, z: t.z }, vol: .7 }); }
     this.ctx.audio?.play?.('whoosh', { pos: { x: t.x, y: t.y + 3, z: t.z }, vol: .35, rate: .7 }); this.ctx.bus.emit('tree:shake', t); return t;
   },
 

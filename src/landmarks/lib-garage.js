@@ -12,19 +12,19 @@ const UM = [[3.08, 0], [-3.08, 0], [-3.18, 8.46], [.08, 8.18], [-.08, 7.15], [3.
 const RAND = (x) => -4.36 - .0265 * x;
 
 /** Licht im Raum: brennt über uLicht, unabhängig von Sonne und Laternen; die Helligkeit je Ecke steckt in den Farben */
-function raumStoff(licht, rough) {
+export function raumStoff(licht, rough) {
   const m = mat('white', { vertexColors: true, dry: true, roughness: .9 }).clone(); m.roughness = rough; m.defines = { ...m.defines, TROCKEN: '' }; m.name = 'garage';
   m.onBeforeCompile = (s) => { s.uniforms.uLicht = licht; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLicht;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uLicht;'); }; m.customProgramCacheKey = () => 'garage-raum'; return m;
 }
 const ROEHREN = [[-1.45, 3.7], [-1.45, 5.3], [1.45, 3.7], [1.45, 5.3]];
-/** Leuchtröhren in die Eckenfarben rechnen */
-function backen(q, y0 = F) {
-  for (let i = 0; i < q.p.length; i += 3) { const x = q.p[i], y = q.p[i + 1] - y0, z = q.p[i + 2]; let l = .3; for (const [rx, rz] of ROEHREN) { const dx = rx - x, dy = 2.36 - y, dz = rz - z, d2 = dx * dx + dy * dy + dz * dz, d = Math.sqrt(d2) || 1; l += .95 * Math.max(0, (dx * q.n[i] + dy * q.n[i + 1] + dz * q.n[i + 2]) / d * .8 + .2) / (1 + d2 * .42); } l *= .72 + .28 * Math.min(1, Math.max(0, y) / .5 + .15); for (let k = 0; k < 3; k++) q.c[i + k] *= l; }
+/** Leuchtröhren in die Eckenfarben rechnen. y0 Boden, L Röhren [x, z] (die zweite Garage hat eigene, siehe lib-amg.js) */
+export function backen(q, y0 = F, L = ROEHREN) {
+  for (let i = 0; i < q.p.length; i += 3) { const x = q.p[i], y = q.p[i + 1] - y0, z = q.p[i + 2]; let l = .3; for (const [rx, rz] of L) { const dx = rx - x, dy = 2.36 - y, dz = rz - z, d2 = dx * dx + dy * dy + dz * dz, d = Math.sqrt(d2) || 1; l += .95 * Math.max(0, (dx * q.n[i] + dy * q.n[i + 1] + dz * q.n[i + 2]) / d * .8 + .2) / (1 + d2 * .42); } l *= .72 + .28 * Math.min(1, Math.max(0, y) / .5 + .15); for (let k = 0; k < 3; k++) q.c[i + k] *= l; }
 }
 /** Viereck, das nach n schaut, egal wie herum die Ecken kommen */
-function seite(b, k, n, A, B, C, D, col) { const e = [C[0] - A[0], C[1] - A[1], C[2] - A[2]], f = [D[0] - B[0], D[1] - B[1], D[2] - B[2]]; if ((e[1] * f[2] - e[2] * f[1]) * n[0] + (e[2] * f[0] - e[0] * f[2]) * n[1] + (e[0] * f[1] - e[1] * f[0]) * n[2] > 0) b.quad(k, A, B, C, D, col); else b.quad(k, B, A, D, C, col); }
+export function seite(b, k, n, A, B, C, D, col) { const e = [C[0] - A[0], C[1] - A[1], C[2] - A[2]], f = [D[0] - B[0], D[1] - B[1], D[2] - B[2]]; if ((e[1] * f[2] - e[2] * f[1]) * n[0] + (e[2] * f[0] - e[0] * f[2]) * n[1] + (e[0] * f[1] - e[1] * f[0]) * n[2] > 0) b.quad(k, A, B, C, D, col); else b.quad(k, B, A, D, C, col); }
 /** Fläche in nu x nv Felder teilen, damit das Licht darauf verlaufen kann */
-function feld(b, k, n, A, B, C, D, nu, nv, col) { const P = (u, v) => [0, 1, 2].map((i) => (A[i] * (1 - u) + B[i] * u) * (1 - v) + (D[i] * (1 - u) + C[i] * u) * v); for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) seite(b, k, n, P(i / nu, j / nv), P((i + 1) / nu, j / nv), P((i + 1) / nu, (j + 1) / nv), P(i / nu, (j + 1) / nv), typeof col === 'function' ? col(i, j) : col); }
+export function feld(b, k, n, A, B, C, D, nu, nv, col) { const P = (u, v) => [0, 1, 2].map((i) => (A[i] * (1 - u) + B[i] * u) * (1 - v) + (D[i] * (1 - u) + C[i] * u) * v); for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) seite(b, k, n, P(i / nu, j / nv), P((i + 1) / nu, j / nv), P((i + 1) / nu, (j + 1) / nv), P(i / nu, (j + 1) / nv), typeof col === 'function' ? col(i, j) : col); }
 
 const S = '"Helvetica Neue", Arial, sans-serif';
 /** Werkzeugwand: Lochplatte, Umrisse, Werkzeug. Ein Platz ist leer */
@@ -82,7 +82,7 @@ export function* bauen(ctx, winter) {
   yield;
   // --- Körper: Wände, Einrichtung, Boden, Dach, Tor ---
   const K = (pts, y0, y1, o = {}) => b.poly3(pts, y0, y1, { kind: 'wall', ...o });
-  { const [x, z] = b.w((x0 + x1) / 2, (z0 + z1) / 2); ctx.innen?.add({ x, z, w: x1 - x0 + .2, d: z1 - z0 + .3, rot: ORT.rot, y0: F - .9, y1: D - .12 /* so bleibt die Kamera unter dem offenen Tor */, hall: .12, dumpf: .55, hell: 1.12 }); }
+  { const [x, z] = b.w((x0 + x1) / 2, (z0 + z1) / 2); ctx.innen?.add({ x, z, w: x1 - x0 + .2, d: z1 - z0 + .3, rot: ORT.rot, y0: F - .9, y1: D - .12 /* so bleibt die Kamera unter dem offenen Tor */, sturz: F + T, hall: .12, dumpf: .55, hell: 1.12 }); }
   K([-3.08, 0, x0, 0, x0, 6.9, -3.18, 8.46], 9, DACH); K([x0, z1, x1, z1, 3.81, 6.65, -.08, 7.15, .08, 8.18, -3.18, 8.46], 9, DACH); K([x1, 0, 3.08, 0, 3.18, .72, 5.95, .38, 6.49, 4.69, 3.63, 5.02, 3.81, 6.65, x1, z1], 9, DACH); for (const s of [1, -1]) K([s * W, 0, s * 3.05, 0, s * 3.05, z0, s * W, z0], 9, DACH); b.kasten(0, z0 / 2, TOR.w, z0, F + T, DACH, { kind: 'wall' }); K(UM.flat(), D, DACH + .02, { walkable: true, kind: 'roof' });
   b.kasten(.25, zb, 3.5, .52, F, F + .95, { kind: 'wall' }); b.kasten(x0 + .24, 4.2, .46, 1.8, F, F + 2.05, { kind: 'wall' }); b.kreis(x1 - .42, z1 - .42, .36, F, F + 1.1, { kind: 'wall' }); b.kreis(x0 + .42, 2.55, .36, F, F + .55, { kind: 'wall' }); b.kasten(x1 - .3, 4.7, .4, .85, F, F + .3, { kind: 'wall' });
   b.poly3([x0, z1, x1, z1, x1, 0, x0, 0], F - .5, F, { walkable: true, kind: 'platform' }); { const top = (X, Z) => { const [x, z] = b.l(X, Z); return Y(x, Math.min(0, z)); }; b.poly3([-BR, .02, BR, .02, BR, RAND(BR), -BR, RAND(-BR)], 9.5, F + .25, { walkable: true, kind: 'platform', top }); }

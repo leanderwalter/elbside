@@ -9,7 +9,7 @@ const NAH = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 export class Hof {
   constructor(ctx, player) {
     this.ctx = ctx; this.pl = player; this.zu = null; this.such = null; this.t = 5; this.seit = 0; this.x = this.z = 1e9; this.geht = false;
-    const neu = () => { this.zu = this.such = null; this.t = Math.min(this.t, .6); this.x = 1e9; this.seit = 0; }; ctx.bus.on('player:teleport', neu); ctx.bus.on('player:land', (e) => { if (e.chute || e.height > 2) neu(); });
+    const neu = () => { this.zu = this.such = null; this.t = Math.min(this.t, .6); this.x = 1e9; this.seit = 0; }; ctx.bus.on('player:teleport', neu); ctx.bus.on('player:land', (e) => { if (e.chute || e.height > 2) neu(); }); ctx.bus.on('player:enter', () => { neu(); player.prompt('hof', null); }); // im Auto läuft update() nicht, das Schild bliebe sonst beim Fahren stehen
   }
 
   update(dt) {

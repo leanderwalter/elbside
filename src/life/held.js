@@ -35,7 +35,7 @@ const SCHUH = ['sneaker', 'shoe', 'boot'];
 
 /** Eine Textur je Schnitt (Farben stehen in den Eckpunkten, dieselbe Jacke in Rot braucht keine neue). Höchstens VIELE bleiben im Speicher */
 const VIELE = 4, STOFFE = new Map(), BILDER = new Map(); let LEER = null;
-const schluessel = (L) => [L.held === 'held' ? 'held' : '', L.top.k, L.top.sleeve, L.top.hem, L.top.fit, L.top.stepp, L.top.hood, L.top.lapel, L.legs.k, L.legs.len, L.legs.sockH, L.legs.check, L.legs.patch && 1, L.feet.k, L.feet.h, L.feet.gloss, L.gloves && 1, ['alltag', 'student', 'held', 'taucher'].includes(L.held) ? L.held : ''].join('/');
+const schluessel = (L) => [L.held === 'held' ? L.ruecken === false ? 'glatt' : 'held' : '', L.top.k, L.top.sleeve, L.top.hem, L.top.fit, L.top.stepp, L.top.hood, L.top.lapel, L.legs.k, L.legs.len, L.legs.sockH, L.legs.check, L.legs.patch && 1, L.feet.k, L.feet.h, L.feet.gloss, L.gloves && 1, ['alltag', 'student', 'held', 'taucher'].includes(L.held) ? L.held : ''].join('/');
 /** Material: dasselbe wie bei allen Figuren (material aus people.js), dazu die eine Textur, Metall und weicher Hautschatten */
 export function stoffe(material, L) {
   const k = schluessel(L); let e = STOFFE.get(k); if (e) { STOFFE.delete(k); STOFFE.set(k, e); return e.M; } if (!LEER) { LEER = new THREE.DataTexture(new Uint8Array([128, 128, 128, 128]), 1, 1); LEER.needsUpdate = true; }
@@ -68,6 +68,6 @@ function malen(k) {
 
 /** Bauen in Häppchen; lod 0 nah, 1 mittel, 2 fern */
 export function* personTeile(L, D, lod = 0, nur) {
-  const b = new Netz(lod), ja = (k) => !nur || nur.includes(k), O = schnitt(L), ab = !O ? L.top.sleeve === 'short' ? .15 : .43 : O.leder ? .288 : O.bis < .25 ? .15 : .43; if (ja('k')) yield* kopfNetz(b, L, O); yield; if (O && ja('o')) yield* oberteil(b, L, O); yield; if (O && ['pants', 'shorts'].includes(L.legs.k) && ja('h')) yield* hosen(b, L, O); yield; if (ja('a')) yield* arme(b, L, ab); yield; if (SCHUH.includes(L.feet.k) && ja('s')) yield* schuhe(b, L); yield; if (O?.leder && ja('o') && !L.items.some((i) => i.k === 'schal')) kette(b); if (O && ja('o')) eigenes(b, L, O); fremdes(b, L, D, O); yield; const g = b.bauen(); if (!lod) { merke(schluessel(L), b.bilder); if (typeof document === 'undefined') Object.assign(g.userData, { bilder: b.bilder, zahl: b.zahl }); } return g;
+  const b = new Netz(lod), ja = (k) => !nur || nur.includes(k), O = schnitt(L), ab = !O ? L.top.sleeve === 'short' ? .15 : .43 : O.leder ? .288 : O.bis < .25 ? .15 : .43; if (ja('k')) yield* kopfNetz(b, L, O); yield; if (O && ja('o')) yield* oberteil(b, L, O); yield; if (O && ['pants', 'shorts'].includes(L.legs.k) && ja('h')) yield* hosen(b, L, O); yield; if (ja('a')) yield* arme(b, L, ab); yield; if (SCHUH.includes(L.feet.k) && ja('s')) yield* schuhe(b, L); yield; if (O?.leder && ja('o') && L.kette !== false && !L.items.some((i) => i.k === 'schal')) kette(b); if (O && ja('o')) eigenes(b, L, O); fremdes(b, L, D, O); yield; const g = b.bauen(); if (!lod) { merke(schluessel(L), b.bilder); if (typeof document === 'undefined') Object.assign(g.userData, { bilder: b.bilder, zahl: b.zahl }); } return g;
 }
 export function buildPerson(L, D, lod = 0, nur) { const it = personTeile(L, D, lod, nur); let r; while (!(r = it.next()).done); return r.value; }
