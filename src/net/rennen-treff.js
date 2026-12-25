@@ -16,8 +16,8 @@ export const TREFF = {
   },
   _treffWeg() { if (!this.treff) return; const { ui, map } = this.ctx; this.treff = null; ui.marker('rennen:treff', null); map?.clearRoute?.(); this._anzeigeWeg(); ui.prompt('rennen:treff', null); ui.prompt('rennen:hin', null); },
   _treffen(real, j) {
-    const { ctx, treff: T } = this, { ui, input: I } = ctx, Z = this.raum, D = STRECKEN[T.id], d = this._weite(T.id), da = T.da = d < DA; if (!this.chef && (!Z || !Z.leute.has(this.von) || j - (T.ruf ?? T.seit) > 12000)) { ui.toast({ de: 'Das Treffen fällt aus.' }, { icon: 'flagge' }); return this.aus(true); }
-    if ((this.sendT -= real) <= 0) { this.sendT = 1; if (Z) { if (this.chef) this._sende({ w: 'ruf', s: T.id, a: 0 }); this._sende({ w: 'da', b: false, d: round(d) }); } }
+    const { ctx, treff: T } = this, { ui, input: I } = ctx, Z = this.raum, D = STRECKEN[T.id], d = this._weite(T.id), da = T.da = d < DA; if (!this.chef && (!Z || !Z.leute.has(this.von) || j - (T.ruf ?? T.seit) > 30000)) { ui.toast({ de: 'Das Treffen fällt aus.' }, { icon: 'flagge' }); return this.aus(true); }
+    if ((this.sendT -= real) <= 0) { this.sendT = 1; if (Z) { if (this.chef) this._ruft(T.id, 0); this._sende({ w: 'da', b: false, d: round(d) }); } }
     const L = Z ? [...Z.leute].map(([id, m]) => ({ id, name: m.name, platz: m.platz, q: this.andere.get(id) })) : [], fehlt = L.filter((q) => !q.q || !q.q.nein && !(q.q.d < DA)), frei = this.frei() && !ctx.paused && !ui.isOpen?.();
     ui.prompt('rennen:hin', !da && frei && d > 150 ? { de: 'Sofort zum Treffpunkt' } : null, { key: 'skip' }); if (!da && frei && d > 150 && I.pressed('skip')) { I.eat('skip'); const [x, z, h] = D.treff; ctx.map?.sofort?.({ x: x + cos(h) * 5, z: z - sin(h) * 5, h, name: { de: D.wo } }); return; }
     const kann = this.chef && da && frei && fehlt.length > 0; ui.prompt('rennen:treff', kann && !this.ruft ? { de: 'Jetzt starten, alle an den Start' } : null, { key: 'talk' }); if (kann && !this.ruft && I.pressed('talk')) { I.eat('talk'); return void this._auf(T.id); }
