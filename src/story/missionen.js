@@ -150,7 +150,7 @@ export default {
   async start(id, o = {}) {
     id ??= this.liste[0]?.id; const m = this.alle.get(id), { ctx } = this; if (!m || this.beginnt) return null; this.beginnt = true;
     try {
-      if (this.lauf) await this.stop(); if (ctx.story?.active) await ctx.story.stop?.(); if (ctx.minigames?.active) { ctx.minigames.quit?.(); for (let i = 0; i < 40 && ctx.minigames.active; i++) await schlaf(50); }
+      if (this.lauf) await this.stop(); if (ctx.rennen?.lauf) await ctx.rennen.raus(true); if (ctx.story?.active) await ctx.story.stop?.(); if (ctx.minigames?.active) { ctx.minigames.quit?.(); for (let i = 0; i < 40 && ctx.minigames.active; i++) await schlaf(50); }
       if (ctx.traffic?.riding) ctx.traffic.aussteigen?.(); if (ctx.trains?.riding) ctx.trains.leave?.(); // aus Taxi, Bus und Zug erst aussteigen: Das ist nicht unser Fahrzeug
       ctx.jobs?.cancel?.(); ctx.schwalbe?.sozius?.weg?.(true); ctx.ui.phone?.close?.(); if (!ctx.playing) ctx.play();
     } finally { this.beginnt = false; }

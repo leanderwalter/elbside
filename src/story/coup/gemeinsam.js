@@ -5,19 +5,19 @@
 //   voraus(i)     Wer scheitert, während ein anderer schon weiter ist, wird in die nächste Szene mitgezogen statt neu anzufangen
 // Nachrichten (net/zusammen.js, k: 'coup'): { w: 's', m, i, l } Stand, jede Sekunde und bei Änderung, m leer = spielt keinen · { w: 't', m, i, a: 'r' | 'j', n } umgefallen
 import { t } from '../../core/i18n.js';
-const WARTEN = 90, FRISCH = 6000, schlaf = (ms) => new Promise((r) => setTimeout(r, ms)), ganz = (v, b) => Number.isInteger(v) && v >= 0 && v <= b, liste = (l) => l.length > 1 ? `${l[0]} und ${l[1]}` : l[0] ?? '';
+const WARTEN = 90, FRISCH = 6000, VORRANG = 25e3 /* so lange geht eine neue Einladung vor „Ansprechen“ und Ähnlichem, danach umgekehrt */, schlaf = (ms) => new Promise((r) => setTimeout(r, ms)), ganz = (v, b) => Number.isInteger(v) && v >= 0 && v <= b, liste = (l) => l.length > 1 ? `${l[0]} und ${l[1]}` : l[0] ?? '';
 
 export class Gemeinsam {
   constructor(M) { this.M = M; this.ctx = M.ctx; this.i = -1; this.K = null; this.spaet = []; this.bT = 0; }
   get Z() { const Z = this.ctx.zusammen; return Z?.an && Z.raum && Z.leute.size ? Z : null; }
   /** Mitspieler, die gerade denselben Coup spielen (ohne m: irgendeinen) */
-  partner(m = this.m?.id) { const l = [], j = performance.now(); if (this.Z) for (const [id, p] of this.Z.leute) { const q = p.coup; if (q && j - q.t < FRISCH && (!m || q.m === m)) l.push({ id, p, name: p.name, m: q.m, i: q.i, l: q.l }); } return l; }
+  partner(m = this.m?.id) { const l = [], j = performance.now(); if (this.Z) for (const [id, p] of this.Z.leute) { const q = p.coup; if (q && j - q.t < FRISCH && (!m || q.m === m)) l.push({ id, p, name: p.name, m: q.m, i: q.i, l: q.l, frisch: j - q.seit < VORRANG }); } return l; }
 
   // --- Leitung
   post(id, p, d) {
     if (d.w === 's') {
       if (!d.m) { if (p.coup && this.K && p.coup.m === this.m?.id) this.#sag(`${p.name} ist ausgestiegen.`); p.coup = null; return; } const m = typeof d.m === 'string' ? this.M.alle.get(d.m) : null; if (!m?.coup || !ganz(d.i, m.szenen.length - 1) || !Number.isFinite(d.l)) return;
-      const neu = !p.coup || p.coup.m !== d.m || performance.now() - p.coup.t > FRISCH; p.coup = { m: d.m, i: d.i, l: Math.min(100, Math.max(0, d.l)), t: performance.now() }; if (neu && this.K && this.m.id === d.m) { this.#sag(`${p.name} macht mit.`); this.#stand(); } else if (neu && !this.m && d.i < m.szenen.length - 1) this.ctx.ui.toast({ de: `${p.name} startet „${t(m.titel)}“. Du kannst mitmachen: hier oder im Menü unter „Zusammen spielen“.` }, { icon: 'person', ms: 7000 });
+      const neu = !p.coup || p.coup.m !== d.m || performance.now() - p.coup.t > FRISCH; p.coup = { m: d.m, i: d.i, l: Math.min(100, Math.max(0, d.l)), t: performance.now(), seit: neu ? performance.now() : p.coup.seit }; if (neu && this.K && this.m.id === d.m) { this.#sag(`${p.name} macht mit.`); this.#stand(); } else if (neu && !this.m && d.i < m.szenen.length - 1) this.ctx.ui.toast({ de: `${p.name} startet „${t(m.titel)}“. Du kannst mitmachen: hier oder im Menü unter „Zusammen spielen“.` }, { icon: 'person', ms: 7000 });
     } else if (d.w === 't' && this.K && d.m === this.m.id && d.i === this.i && ganz(d.n, 999) && (d.a === 'r' || d.a === 'j')) { if (!this.#faellt(d.a, d.n)) this.spaet.push({ a: d.a, n: d.n, t: performance.now() }); }
   }
   #sag(text) { this.ctx.ui.toast({ de: text }, { icon: 'person', mission: true }); }
@@ -54,9 +54,9 @@ export class Gemeinsam {
   /** wen könnte ich jetzt begleiten? */
   offen() { return this.m || !this.M.frei() ? null : this.partner(null).find((q) => q.i < this.M.alle.get(q.m).szenen.length - 1) ?? null; }
   #einladen() {
-    const { ui, player: P, interact, playing, paused } = this.ctx, q = playing && !paused && !P.locked && !ui.isOpen?.() && !interact.cur?.talk && (P.mode === 'foot' || P.vehicle && Math.abs(P.vehicle.speed ?? 0) < 4) ? this.offen() : null, text = q && `Mit ${q.name} mitmachen: ${t(this.M.alle.get(q.m).titel)}`;
+    const { ui, player: P, interact, playing, paused } = this.ctx, q0 = playing && !paused && !P.locked && !ui.isOpen?.() && (P.mode === 'foot' || P.vehicle && Math.abs(P.vehicle.speed ?? 0) < 4) ? this.offen() : null, q = q0 && (q0.frisch || !interact.cur?.talk) ? q0 : null, text = q && `Mit ${q.name} mitmachen: ${t(this.M.alle.get(q.m).titel)}`;
     if (text !== this.text) { this.text = text; ui.prompt('mission:mit', text ? `[${t(this.ctx.input.label('talk'))}] ${text}` : null, { key: 'talk', label: text }); } this.angebot = q;
   }
-  taste() { const { input, interact, ui, player } = this.ctx; if (this.angebot && !interact.cur?.talk && !player.locked && !ui.isOpen?.() && input.pressed('talk')) { input.eat('talk'); this.mitmachen(this.angebot.id); } }
+  taste() { const { input, interact, ui, player } = this.ctx; if (this.angebot && (this.angebot.frisch || !interact.cur?.talk) && !player.locked && !ui.isOpen?.() && input.pressed('talk')) { input.eat('talk'); this.mitmachen(this.angebot.id); } }
   mitmachen(id) { const q = this.partner(null).find((x) => x.id === id); if (!q || !this.M.frei()) return false; const m = this.M.alle.get(q.m); this.M.start(q.m, { halt: m.szenen[Math.min(q.i, m.szenen.length - 2)].id }); return true; }
 }

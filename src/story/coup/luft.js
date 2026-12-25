@@ -51,7 +51,7 @@ export default { async spiel(K, s) {
       const voll = min(1, q.v / (50 * SCHLEPP)), weit = d > 800 && F.i < 2 ? 1.35 : 1, kurve = kx ? 1 - .5 * klemm((abs(dh) - .4) / .9, 0, 1) : 1; v.schlepp = SCHLEPP * weit; c.throttle = gas > 0 ? gas * (weit > 1 ? 1 : voll) * kurve : gas < 0 ? gas : .62 * voll;
       if (ky) c.up = klemm((q.y - p.y) * .14, -1, 1) * ky; if (abs(c.up) < .05) c.up = 0;
       // Dächer voraus: rechtzeitig höher. Zwischen den Türmen gilt das nicht, wenn man sauber in der Gasse liegt
-      if (q.tor && d < 190 && abs(m.o) < 4.6) return; let hoch = -99; for (const t of [0, .5, 1.1, 1.8]) hoch = max(hoch, world.ground(p.x + v.vel.x * t, p.z + v.vel.z * t, p.y + 45, 0).y, world.waterLevel(p.x + v.vel.x * t, p.z + v.vel.z * t) ?? -9); const u = hoch + (q.dach || q.laster ? 8.4 : 11.5); if (p.y < u) c.up = max(c.up, klemm((u - p.y) * .3, .1, 1)); void V;
+      if (q.tor && d < 190 && abs(m.o) < 4.6) return; let hoch = -99; const s0 = max(0, 9 - V), ux = v.vel.x - sin(v.heading) * s0, uz = v.vel.z - cos(v.heading) * s0; /* wer vor einer Wand steht, schaut trotzdem voraus und kommt drüber */ for (const t of [0, .5, 1.1, 1.8]) hoch = max(hoch, world.ground(p.x + ux * t, p.z + uz * t, p.y + 45, 0).y, world.waterLevel(p.x + ux * t, p.z + uz * t) ?? -9); const u = hoch + (q.dach || q.laster ? 8.4 : 11.5); if (p.y < u) c.up = max(c.up, klemm((u - p.y) * .3, .1, 1));
     }
     // --- Raketen
     const mitte = () => ({ x: v.pos.x, y: v.pos.y + 1.2, z: v.pos.z, vx: v.vel.x, vy: v.vel.y, vz: v.vel.z }); let knapp = 0, gelockt = 0;
