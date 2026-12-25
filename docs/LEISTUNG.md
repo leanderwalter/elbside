@@ -16,3 +16,5 @@ Gemessen mit `node tools/messung.mjs <ordner> <orte>`: fertige Webfassung, MacBo
 | 0 vorher | Nacht | 10,1 | 7,1 | 60 | 7,7 | 267 | 0,62 | 160 | 1350 × 741 |
 | 0 vorher | Fahrt | 8,9 | 5,8 | 60 | 7,9 | 241 | 0,63 | 181 | 1153 × 633 |
 | 0 vorher | Pausenmenü | 8,8 | 6,4 | 60 | 6,8 | 379 | 0,97 | 174 | 1181 × 648 |
+| 2 Pause, 60 Bilder/s, Leinwand 1,5-fach | Markt | 9,7 | 5,8 | 60 | 9,6 | 381 | 0,97 | 176 | 1238 × 679 |
+| 2 | Pausenmenü | 1,2 | 0,4 | 5 | 2,8 | 385 | 0,97 | 159 | 1153 × 633 |

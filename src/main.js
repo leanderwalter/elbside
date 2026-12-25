@@ -39,8 +39,8 @@ async function start() {
 
   // ---- Bildgröße: Fenster, Zoom, anderer Bildschirm. Mehrere Meldungen in einem Bild zählen einmal.
   let gross = '', messen = false;
-  function size() { // Mittel und Hoch: Die Leinwand hat die volle Auflösung des Bildschirms (höchstens doppelt, höchstens 6 Mio. Punkte), wie fein die Szene darin gezeichnet wird, regelt gfx/post.js. Niedrig zeichnet direkt darauf, darum dort nur einfach
-    messen = false; const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), d = devicePixelRatio || 1, p = ctx.quality ? Math.min(d, 2, Math.max(1.25, Math.sqrt(6e6 / w / h))) : Math.min(d, 1) * (settings.renderScale ?? 1), neu = `${w} ${h} ${p}`; if (neu === gross) return; gross = neu;
+  function size() { // Mittel und Hoch: Die Leinwand hat die Auflösung des Bildschirms, höchstens anderthalbfach (mehr sieht man auf Retina kaum, kostet aber bei jedem Bild) und höchstens 6 Mio. Punkte, wie fein die Szene darin gezeichnet wird, regelt gfx/post.js. Niedrig zeichnet direkt darauf, darum dort nur einfach
+    messen = false; const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), d = devicePixelRatio || 1, p = ctx.quality ? Math.min(d, 1.5, Math.max(1.25, Math.sqrt(6e6 / w / h))) : Math.min(d, 1) * (settings.renderScale ?? 1), neu = `${w} ${h} ${p}`; if (neu === gross) return; gross = neu;
     renderer.setPixelRatio(p); renderer.setSize(w, h, false); renderer.bildHoehe = canvas.height; ctx.camera.aspect = w / h; ctx.camera.updateProjectionMatrix(); bus.emit('resize', { w, h });
   }
   const spaeter = () => { messen = true; };
@@ -102,13 +102,21 @@ async function start() {
     if (ctx.render) try { ctx.render(real); if (bildFehler) bildFehler--; return; } catch (e) { if (++bildFehler < 4) console.error('[bild]', e); if (bildFehler > 30) { console.error('[bild] Nachbearbeitung abgeschaltet'); ctx.render = null; } renderer.setRenderTarget(null); }
     try { renderer.render(ctx.scene, ctx.camera); } catch (e) { if (++bildFehler < 8) console.error('[bild]', e); }
   }
+  // Weniger Arbeit, wo man nichts davon sieht: Bildschirme über 60 Hz bekommen 60 Bilder/s (im Mittel genau, dafür die Uhr naechst). Im Pausenmenü steht die Welt still, da reichen SPARSAM je Sekunde, solange niemand die Kamera bewegt.
+  // Der Browser zeigt so lange das letzte Bild weiter. Menü und Tasten laufen in jedem Bild. Ist der Tab verdeckt, ruft er frame gar nicht auf (und das Menü hält das Spiel an).
+  const TAKT = 1000 / 60, SPARSAM = 5; let naechst = 0, hz = TAKT, roh = 0, gemalt = 0, blick = 0, flaeche = '';
+  function zuFrueh(now) { const d = now - roh; roh = now; if (d > 2 && d < 40) hz += (d - hz) * .05; if (hz > 12.5) { naechst = 0; return false; } if (now < naechst - 1) return true; naechst = Math.max(naechst + TAKT, now); return false; }
+  function ruht(now) {
+    const c = ctx.camera, p = c.position, q = c.quaternion, b = p.x + p.y * 3 + p.z * 7 + q.x * 11 + q.y * 13 + q.z * 17 + q.w * 19 + c.fov, f = gross + ctx.quality, gleich = Math.abs(b - blick) < 1e-4 && f === flaeche; blick = b; flaeche = f;
+    if (gleich && ctx.booted && ctx.paused && ctx.menu?.open && now - gemalt < 1000 / SPARSAM) return true; gemalt = now; return false;
+  }
   function frame(now) {
-    requestAnimationFrame(frame); if (weg) { last = now; return; } if (messen) size(); const an = performance.now();
+    requestAnimationFrame(frame); if (weg) { last = now; return; } if (zuFrueh(now)) return; if (messen) size(); const an = performance.now();
     const real = Math.min(.1, Math.max(0, now - last) / 1000); last = now; ctx.programme.anfang(); ctx.input.update(real);
     const dt = ctx.paused ? 0 : Math.min(.05, real) * ctx.time.scale; ctx.time.dt = dt; ctx.time.now += dt; ctx.time.real = real; ctx.time.frame++;
     for (const s of ctx.systems) { if (dt && s.update) call(s, 'update', dt); if (s.frame) call(s, 'frame', real); }
     for (const s of ctx.systems) if (s.late) call(s, 'late', dt); // Kamera, Himmel: nach allen Bewegungen
-    ctx.lichter.bild(); ctx.programme.vor(); zeichne(real); ctx.programme.nach(); ctx.time.cpu = performance.now() - an; bilder++; erstes ??= now; if (rest.length && ctx.booted) nachholen();
+    if (!ruht(now)) { ctx.lichter.bild(); ctx.programme.vor(); zeichne(real); ctx.programme.nach(); } ctx.time.cpu = performance.now() - an; bilder++; erstes ??= now; if (rest.length && ctx.booted) nachholen();
     if (!ctx.booted && tor(now, an)) { ctx.booted = true; timing.bild = Math.round(now - erstes); Lader.fertig(q.has('test')); danach().catch((e) => console.warn('[start] nachladen', e)); warte(1500).then(() => ctx.programme.vorrat()); /* was seitdem dazukam */ }
   }
   // ---- Das Tor: Unter dem Ladebild laufen schon Bilder, bis im Umkreis von NAH m um den Start alles gebaut (nahOffen, startet), übersetzt (gfx/programme.js) und der Stadtplan gemalt ist. Ein System, das dafür noch arbeitet, hält das Tor mit startet = true zu.
