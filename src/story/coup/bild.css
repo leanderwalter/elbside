@@ -33,3 +33,4 @@
 @media (orientation: landscape) { .em-finger:has(.co-rad) .els-tacho { display: none; } .em-finger:not(.st-kino):has(.co-rad) .st-z { bottom: calc(12px * var(--et-z, 1)); } }
 /* Szene „wasser“ auf dem Handy: Tacho und Wassertiefe lägen genau auf dem Schwan */
 .co-frei .els.beruehrt .els-tacho { display: none; }
+.co-frei.em-finger .wf.wf .wf-magazin { top: auto; bottom: .9em; transform-origin: 50% 100%; }
