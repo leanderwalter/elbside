@@ -1,4 +1,4 @@
-// „Neu in der Stadt“: erklärt Wettrennen, Rampen, Waffenladen, Geldverdienen und Umfahren, mit den Knöpfen des Geräts, das gerade benutzt wird, und Knöpfen zum Gleich-Ausprobieren.
+// „Neu in der Stadt“: erklärt die Mission „Der goldene Schwan“, Wettrennen, Rampen, Waffenladen, Geldverdienen und Umfahren, mit den Knöpfen des Geräts, das gerade benutzt wird, und Knöpfen zum Gleich-Ausprobieren.
 // Zu finden in der Pause, als App im Handy und in „So geht’s“. Einmal meldet es sich von selbst, sobald man frei in der Stadt steht (nicht bei Teststarts mit ?test oder ?auto, außer mit &neu).
 // neu(ctx) -> ctx.neu = { zeig(), frame(), offen }. Gemerkt unter 'neu.stand' (Nummer STAND: hochzählen, wenn wieder etwas Großes dazukommt).
 import './neu.css';
@@ -6,7 +6,7 @@ import { ARTEN } from '../player/waffen-arten.js';
 import { HOF, hof } from '../story/ganoven-daten.js';
 import { NAMEN, MAX } from '../story/schanzen-mass.js';
 import { NAMEN as RENNEN, STRECKEN } from '../net/rennen-strecken.js';
-const STAND = 3, LADEN = 'Rohr & Riegel', KAUF = ['senf', 'schrot', 'mp', 'fern', 'boeller'], VOR = { ...hof(0, -5), h: HOF.h - Math.PI }; // vor dem Tresen, Blick auf Rudi
+const STAND = 4, LADEN = 'Rohr & Riegel', KAUF = ['senf', 'schrot', 'mp', 'fern', 'boeller'], VOR = { ...hof(0, -5), h: HOF.h - Math.PI }; // vor dem Tresen, Blick auf Rudi
 
 /** Zeilen je Gerät: k = Kappen, sonst Text. Der kleine Controller heißt je Lage anders, darum stehen seine Namen hier fest */
 function knoepfe(ctx) {
@@ -19,7 +19,8 @@ function knoepfe(ctx) {
 const stand = (ctx) => { const I = ctx.input; return `${I.lastDevice}|${!!I.finger}|${!!I.klein}`; };
 function html(ctx) {
   const K = knoepfe(ctx), I = ctx.input, zeile = (z) => z ? `<li><span class="k">${z[0].map((k) => I.finger ? `<b class="nw-finger">${k}</b>` : ctx.ui.taste(k)).join('')}</span><span>${z[1]}</span></li>` : '', A = KAUF.map((id) => ARTEN[id]).filter(Boolean);
-  return `<section class="nw-breit"><h4 class="druck">Wettrennen gegen Freunde</h4><p>Bis zu drei Leute, jeder an seinem Gerät: „Zusammen spielen“ öffnen, Link schicken, Strecke antippen. Du stehst sofort am Start, wer annimmt, kommt dazu. Platz eins bringt 100 €.</p><p>Zur Wahl: ${RENNEN.map((n) => STRECKEN[n].name).join(', ')}. Die Startplätze stehen auf der Karte, eine Fahne im Kreis. Allein fährst du gegen die Uhr, die Bestenliste merkt sich alle Zeiten.</p><div class="nw-kn"><button class="knopf rot" data-n="freunde">Freunde einladen</button><button class="knopf" data-n="rennen">Strecken ansehen</button></div></section>
+  return `<section class="nw-breit"><h4 class="druck">Große Mission: Der goldene Schwan</h4><p>Jemand hat den goldenen Schwan vom Markt geklaut. Mit Max hinterher: Motorrad, Güterzug, Hubschrauber, Fallschirm, Jetski und A.M.G., gut zehn Minuten, 1500 €. Max wartet am Markt.</p><p>Zu zweit oder zu dritt: Einer startet, die anderen im Raum bekommen eine Einladung. Umgehauene Gegner fallen bei allen um, und an zwei Stellen wartet ihr aufeinander.</p><div class="nw-kn"><button class="knopf rot" data-n="schwan">Mission starten</button></div></section>
+<section class="nw-breit"><h4 class="druck">Wettrennen gegen Freunde</h4><p>Bis zu drei Leute, jeder an seinem Gerät: „Zusammen spielen“ öffnen, Link schicken, Strecke antippen. Du stehst sofort am Start, wer annimmt, kommt dazu. Platz eins bringt 100 €.</p><p>Zur Wahl: ${RENNEN.map((n) => STRECKEN[n].name).join(', ')}. Die Startplätze stehen auf der Karte, eine Fahne im Kreis. Allein fährst du gegen die Uhr, die Bestenliste merkt sich alle Zeiten.</p><div class="nw-kn"><button class="knopf rot" data-n="freunde">Freunde einladen</button><button class="knopf" data-n="rennen">Strecken ansehen</button></div></section>
 <section><h4 class="druck">Rampe bauen</h4><p>Hinstellen, Anlauf nehmen, drüberfliegen. ${NAMEN.length} Größen, bis zu ${MAX} Stück, kostet nichts.</p><ul>${[K.auf, K.groesse, K.dreh, K.bau, K.fertig].map(zeile).join('')}</ul>${I.finger ? '<p>Die Knöpfe zum Drehen und Bauen erscheinen dann im Bild.</p>' : ''}<button class="knopf rot" data-n="bau">Gleich bauen</button></section>
 <section><h4 class="druck">Waffen kaufen</h4><p>Bei Rudi, „${LADEN}“, im Hafen Kleinwittenberg. Hingehen und ${K.rede} drücken. Munition gibt’s auch dort.</p><dl>${A.map((a) => `<dt>${a.sorte}</dt><dd>${a.preis} €</dd>`).join('')}</dl><ul>${[K.zieh, K.schuss, K.wechsel].map(zeile).join('')}</ul><div class="nw-kn"><button class="knopf rot" data-n="laden">Sofort hin</button><button class="knopf" data-n="weg">Weg zeigen</button></div></section>
 <section><h4 class="druck">Geld machen</h4><p><b>Ehrlich:</b> Schichten im Handy unter „Arbeit“, dazu Medaillen und Fundsachen.</p><p><b>Krumm:</b> Im Handy unter „Krumme Dinger“, sobald du einmal bei Rudi warst. Geklaute Autos an Manni verkaufen, Buden um Schutzgeld bitten, peinliche Fotos machen.</p><p><b>Frech:</b> Aus der Nähe auf Erwachsene zielen, dann rücken sie die Brieftasche raus. Bolle hört mit.</p><button class="knopf" data-n="geld">Krumme Dinger öffnen</button></section>
@@ -34,7 +35,7 @@ export function neu(ctx) {
   const tun = (was, zu) => {
     zu(); setTimeout(() => {
       if (was === 'rennen') { ui.phone.open('rennen'); return; } if (was === 'freunde') { ctx.menu.pause(); setTimeout(() => ctx.menu.show('zusammen'), 120); return; } if (was === 'geld') { ui.phone.open('ganoven'); return; } if (!frei()) { ui.toast({ de: 'Erst das andere zu Ende bringen.' }, { icon: 'info' }); return; }
-      if (was === 'bau') ctx.schanzen?.an(); else if (was === 'laden') ctx.map?.sofort?.({ ...VOR, platz: VOR, zuFuss: true, name: LADEN }); else if (was === 'weg') ctx.map?.setRoute?.(HOF.x, HOF.z, { label: { de: LADEN }, eigen: true });
+      if (was === 'schwan') ctx.missionen?.start?.('m2'); else if (was === 'bau') ctx.schanzen?.an(); else if (was === 'laden') ctx.map?.sofort?.({ ...VOR, platz: VOR, zuFuss: true, name: LADEN }); else if (was === 'weg') ctx.map?.setRoute?.(HOF.x, HOF.z, { label: { de: LADEN }, eigen: true });
     }, 200);
   };
   /** füllt el, hält die Knopfnamen aktuell, wenn das Gerät wechselt; gibt das Aufräumen zurück */
