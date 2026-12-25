@@ -11,6 +11,7 @@ import { Schmuck } from './rennen-schmuck.js';
 import { Rekorde, TEILE, MED, zeit } from './rennen-rekorde.js';
 import { TREFF } from './rennen-treff.js';
 import { Ringe, RING, KNAPP, STRAFE } from './rennen-luft.js';
+import { Fahnen } from './rennen-fahne.js';
 const { hypot, abs, max, min, floor, sin, cos, round } = Math, jetzt = () => performance.now(), warte = (ms) => new Promise((r) => setTimeout(r, ms)), FARBE = ['#c8372b', '#2a68c4', '#dfa21b'], PREIS = [100, 50, 25], NEBEN = 21, NACH = 60; // m neben der Strecke; s, die nach dem Ersten noch gefahren wird
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -76,7 +77,13 @@ export default {
   _los(t) { this.start = t; this.phase = 'zaehlt'; this.zahl = 4; this.ctx.ui.prompt('rennen', null); },
 
   // ---------------------------------------------------------------- Je Bild
+  /** Schwalben-Cup: jeder Fahrer trägt die DDR-Fahne als Umhang, bis das Rennen vorbei ist */
+  _fahnen(dt) {
+    const an = this.phase && this.v && this.S?.D.wagen === 'schwalbe'; if (!an && !this.fahnen?.L.size) return; const wer = new Map(); if (an) { wer.set('ich', this.ctx.player.person); for (const [id, q] of this.andere) { const p = !q.nein && this.raum?.leute.get(id)?.fig; if (p) wer.set(id, p); } }
+    (this.fahnen ??= new Fahnen()).takt(wer, this.ctx.paused ? 0 : dt);
+  },
   frame(real) {
+    this._fahnen(real);
     const { ctx } = this, { ui, input: I, player: P } = ctx, j = jetzt(), R = this.ruft;
     if (R && (!this.raum || j - R.t > 4000 || !this.raum.leute.has(R.id))) this.ruft = null;
     if (this.ruft && (!this.phase || this.phase === 'tafel')) { const an = !this.gehtRaus && this.frei() && !ctx.paused && !this.tafel && !ui.isOpen?.(); ui.prompt('rennen', an ? { de: `Rennen gegen ${this.raum.leute.get(R.id).name}: ${STRECKEN[R.s].name}` } : null, { key: 'talk' }); if (an && I.pressed('talk')) { I.eat('talk'); this.mit(); } } else if (!this.phase && this.zeigte) ui.prompt('rennen', null); this.zeigte = !!this.ruft; this._teile(); if (this.gehtRaus) return; this._hier(real); if (!this.phase) return;

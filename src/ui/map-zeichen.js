@@ -5,7 +5,7 @@ const T = '#14110f', P = '#f3ead6', G = '#0f2f2e', R = '#b5392b', M = '#d9a441';
 export const MEDAILLE = ['', '#b0703f', '#aeb4b3', '#d9a441'];
 /** Aussehen je Art: Fläche, Ring, Zeichenfarbe, Größe (CSS-px bei 1280×720) */
 export const ARTEN = {
-  wahr: { f: P, r: T, c: T, g: 38 }, spiel: { f: R, r: P, c: P, g: 30 }, laden: { f: G, r: M, c: P, g: 25 }, leih: { f: M, r: T, c: T, g: 25 }, halt: { f: '#1d5b45', r: M, c: M, g: 21, icon: 'H' },
+  wahr: { f: P, r: T, c: T, g: 38 }, spiel: { f: R, r: P, c: P, g: 30 }, waffen: { f: R, r: P, c: P, g: 58, icon: 'waffe', b: 44 }, laden: { f: G, r: M, c: P, g: 25 }, leih: { f: M, r: T, c: T, g: 25 }, halt: { f: '#1d5b45', r: M, c: M, g: 21, icon: 'H' },
   rennen: { f: '#14110f', r: M, c: P, g: 29, icon: 'flagge' }, freund: { f: R, r: P, c: P, g: 34, icon: 'person' }, fund: { f: P, r: R, c: R, g: 21, icon: 'feder' }, ritt: { f: '#2f5d7c', r: P, c: P, g: 24, icon: 'moped' }, auftrag: { f: M, r: T, c: T, g: 28, icon: 'aufgaben' }, flug: { f: '#2f6e8a', r: P, c: P, g: 32, icon: 'heli' }, notiz: { f: P, r: T, c: T, g: 19, icon: 'feder' }, ziel: { f: R, r: P, c: P, g: 34, icon: 'ziel' }, haus: { f: P, r: '#6d5230', c: '#6d5230', g: 16, icon: 'laden' }, auto: { f: P, r: G, c: G, g: 25, icon: 'auto' }, hinweis: { f: G, r: P, c: P, g: 24, icon: 'ziel' },
 };
 const mittel = (n, c, k) => n === 'H' ? `<path d="M10 7h4v7h4V7h4v18h-4v-7h-4v7h-4z" fill="${c}"/>` : `<g fill="${c}" color="${c}"><style>.r{fill:none;stroke:${k};stroke-linecap:round;stroke-linejoin:round}.l{fill:none;stroke:${c};stroke-linecap:round;stroke-linejoin:round}.k{fill:${k}}</style>${ICONS[iconName(n) ?? 'ziel'] ?? ICONS.ziel}</g>`;
@@ -17,7 +17,7 @@ export function marke(o) {
     const eckig = o.art === 'auftrag', rund = o.art === 'spiel'; let p = ''; if (rund) { const n = 14; for (let i = 0; i < n; i++) { const w = i / n * 6.28319, q = (i + .5) / n * 6.28319, e = (i + 1) / n * 6.28319, k = (r, x) => `${(32 + Math.sin(x) * r).toFixed(1)} ${(32 - Math.cos(x) * r).toFixed(1)}`; p += (i ? '' : 'M' + k(26.500, w)) + `Q${k(31.500, q)} ${k(26.500, e)}`; } p += 'Z'; }
     const form = eckig ? '<path d="M32 3l29 29-29 29L3 32z"' : rund ? `<path d="${p}"` : '<circle cx="32" cy="32" r="27"';
     s = `<g opacity=".3" transform="translate(0 2.500)">${form} fill="#14110f"/></g>${form} fill="${f}" stroke="${T}" stroke-width="${rund ? 1.6 : 2.4}"/>` + (rund ? `<circle cx="32" cy="32" r="21.500" fill="${m ? MEDAILLE[m] : 'none'}" stroke="${m ? T : P}" stroke-width="${m ? 1.4 : 2.2}"/>` : eckig ? `<path d="M32 9.500L54.500 32 32 54.500 9.500 32z" fill="none" stroke="${a.r}" stroke-width="1.600"/>` : `<circle cx="32" cy="32" r="22.800" fill="none" stroke="${a.r}" stroke-width="2.400"/>`);
-    const w = eckig ? 26 : 31, c = m ? T : o.farbe ? P : a.c; s += `<svg x="${32 - w / 2}" y="${32 - w / 2}" width="${w}" height="${w}" viewBox="0 0 32 32">${mittel(o.icon ?? a.icon ?? 'ziel', c, m ? MEDAILLE[m] : f)}</svg>`;
+    const w = a.b ?? (eckig ? 26 : 31), c = m ? T : o.farbe ? P : a.c; s += `<svg x="${32 - w / 2}" y="${32 - w / 2}" width="${w}" height="${w}" viewBox="0 0 32 32">${mittel(o.icon ?? a.icon ?? 'ziel', c, m ? MEDAILLE[m] : f)}</svg>`;
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 66" width="64" height="66">${s}</svg>`;
 }

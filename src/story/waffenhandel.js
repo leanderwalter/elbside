@@ -22,7 +22,7 @@ export default {
   init(ctx) {
     this.ctx = ctx; this.t = 0; this.koerper = []; const lies = () => { this.war = !!ctx.save.get('waffenhandel', null)?.war; }; lies(); ctx.bus.on('save:reset', lies);
     ctx.interact.add({ x: TRESEN.x, z: TRESEN.z, r: 2.7, prio: .06, label: { de: 'Rudis Rohre und Riegel' }, enabled: () => !gestoert(ctx) && !!this.modell, action: () => this.oeffne() });
-    ctx.bus.on('ready', () => ctx.map?.add?.({ id: 'waffenhandel', art: 'laden', x: TRESEN.x, z: TRESEN.z, name: { de: RUDI.laden }, farbe: '#5a4632', rang: 3, icon: 'schloss', text: { de: 'Rudi Rohrbruch, Rohrleitungen. An- und Verkauf. Der Schuppen hinterm Lagerhaus. Manni nimmt nebenan Autos ohne Papiere.' }, platz: { x: hof(0, -7).x, z: hof(0, -7).z, h: HOF.h + PI } }));
+    ctx.bus.on('ready', () => ctx.map?.add?.({ id: 'waffenhandel', art: 'waffen', x: TRESEN.x, z: TRESEN.z, name: { de: RUDI.laden }, kurz: 'Waffen kaufen', rang: -1, ab: 0, icon: 'waffe', text: { de: 'Rudi Rohrbruch, Rohrleitungen. An- und Verkauf. Der Schuppen hinterm Lagerhaus. Manni nimmt nebenan Autos ohne Papiere.' }, platz: { x: hof(0, -7).x, z: hof(0, -7).z, h: HOF.h + PI } }));
   },
 
   // --- Hof ---
