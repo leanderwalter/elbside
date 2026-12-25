@@ -25,7 +25,7 @@ const WIEDER = ['Weiter geht es am letzten Halt. Hartmut hat nichts gesehen.', '
 const HILFE = {
   heli: { titel: 'Hubschrauber', z: [[['fwd'], 'nach vorn'], [['left', 'right'], 'drehen'], [['jump'], 'höher'], [['sprint'], 'tiefer']], satz: 'Loslassen: Er bleibt in der Luft stehen.' },
   plane: { titel: 'Flugzeug', z: [[['left', 'right'], 'Kurve'], [['jump'], 'höher'], [['sprint'], 'tiefer'], [['fwd'], 'mehr Gas'], [['back'], 'weniger']], satz: 'Loslassen: Es fliegt geradeaus weiter.' },
-  f17: { titel: 'F-17', z: [[['left', 'right'], 'Kurve'], [['jump'], 'höher'], [['sprint'], 'tiefer'], [['fwd'], 'Gas, ganz durch: Nachbrenner'], [['back'], 'bremsen'], [['horn'], 'Landehilfe']], satz: 'Loslassen: Sie fliegt geradeaus weiter.' },
+  f17: { titel: 'F-17', z: [[['left', 'right'], 'Kurve, mit Bremse enger'], [['yawL', 'yawR'], 'fein lenken'], [['jump'], 'höher'], [['sprint'], 'tiefer'], [['fwd'], 'Gas, ganz durch: Nachbrenner'], [['back'], 'bremsen'], [['horn'], 'Landehilfe']], satz: 'Loslassen: Sie fliegt geradeaus weiter.' },
 };
 
 /** Ringe und Pfeile: drei Ringe aus einer Form, die Pfeile ein Zeichenaufruf. Entsteht beim ersten Rundflug */
@@ -143,7 +143,7 @@ class Fluege {
   // --- kleine Karte mit den Tasten ---
   _karte(an) { if (!an) { const e = this.zettel; if (e) { this.zettel = null; e.classList.add('weg'); setTimeout(() => e.remove(), 400); } return; } if (this.zettel) return; this.zettel = document.createElement('div'); this.zettel.className = 'fl-hilfe platte'; this.zettelS = ''; this.ctx.ui.root.append(this.zettel); this._karteFrisch(); }
   _karteFrisch() {
-    const e = this.zettel, { input: I, ui } = this.ctx, H = this.f && (HILFE[this.f.v.type] ?? HILFE[this.f.v.kind]); if (!e || !H) return; const finger = !!this.ctx.touch?.on, z = (finger ? H.z.filter(([A]) => !/jump|sprint|back|horn/.test(A[0]) && (A[0] !== 'fwd' || H !== HILFE.plane)) /* die Knöpfe sind beschriftet */ : H.z).map(([A, s]) => { const k = [...new Set(A.map((a) => String(t(I.label(a)))))]; return [k.length > 1 && k.every((x) => x.startsWith('Stick')) ? ['Stick ←→'] : k, s]; }), sig = I.lastDevice + JSON.stringify(z); if (sig === this.zettelS) return; this.zettelS = sig;
+    const e = this.zettel, { input: I, ui } = this.ctx, H = this.f && (HILFE[this.f.v.type] ?? HILFE[this.f.v.kind]); if (!e || !H) return; const finger = !!this.ctx.touch?.on, z = (finger ? H.z.filter(([A]) => !/jump|sprint|back|horn|yaw/.test(A[0]) && (A[0] !== 'fwd' || H !== HILFE.plane)) /* die Knöpfe sind beschriftet */ : H.z).map(([A, s]) => { const k = [...new Set(A.map((a) => String(t(I.label(a)))))]; return [k.length > 1 && k.every((x) => x.startsWith('Stick')) ? ['Stick ←→'] : k, s]; }), sig = I.lastDevice + JSON.stringify(z); if (sig === this.zettelS) return; this.zettelS = sig;
     e.innerHTML = `<b class="kapital">So fliegst du</b><ul>${z.map(([k, s]) => `<li><span>${k.map((x) => ui.taste(x)).join('')}</span>${s}</li>`).join('')}</ul><p>${H.satz}${this.f.T.frei ? '' : ' Die Höhe hält Hartmut.'}</p>`;
   }
 }
