@@ -1,11 +1,11 @@
-// „Neu in der Stadt“: erklärt Rampen, Waffenladen, Geldverdienen und Umfahren, mit den Knöpfen des Geräts, das gerade benutzt wird, und Knöpfen zum Gleich-Ausprobieren.
+// „Neu in der Stadt“: erklärt Wettrennen, Rampen, Waffenladen, Geldverdienen und Umfahren, mit den Knöpfen des Geräts, das gerade benutzt wird, und Knöpfen zum Gleich-Ausprobieren.
 // Zu finden in der Pause, als App im Handy und in „So geht’s“. Einmal meldet es sich von selbst, sobald man frei in der Stadt steht (nicht bei Teststarts mit ?test oder ?auto, außer mit &neu).
 // neu(ctx) -> ctx.neu = { zeig(), frame(), offen }. Gemerkt unter 'neu.stand' (Nummer STAND: hochzählen, wenn wieder etwas Großes dazukommt).
 import './neu.css';
 import { ARTEN } from '../player/waffen-arten.js';
 import { HOF, hof } from '../story/ganoven-daten.js';
 import { NAMEN, MAX } from '../story/schanzen-mass.js';
-const STAND = 1, LADEN = 'Rohr & Riegel', KAUF = ['senf', 'schrot', 'mp', 'fern', 'boeller'], VOR = { ...hof(0, -5), h: HOF.h - Math.PI }; // vor dem Tresen, Blick auf Rudi
+const STAND = 2, LADEN = 'Rohr & Riegel', KAUF = ['senf', 'schrot', 'mp', 'fern', 'boeller'], VOR = { ...hof(0, -5), h: HOF.h - Math.PI }; // vor dem Tresen, Blick auf Rudi
 
 /** Zeilen je Gerät: k = Kappen, sonst Text. Der kleine Controller heißt je Lage anders, darum stehen seine Namen hier fest */
 function knoepfe(ctx) {
@@ -18,7 +18,8 @@ function knoepfe(ctx) {
 const stand = (ctx) => { const I = ctx.input; return `${I.lastDevice}|${!!I.finger}|${!!I.klein}`; };
 function html(ctx) {
   const K = knoepfe(ctx), I = ctx.input, zeile = (z) => z ? `<li><span class="k">${z[0].map((k) => I.finger ? `<b class="nw-finger">${k}</b>` : ctx.ui.taste(k)).join('')}</span><span>${z[1]}</span></li>` : '', A = KAUF.map((id) => ARTEN[id]).filter(Boolean);
-  return `<section><h4 class="druck">Rampe bauen</h4><p>Hinstellen, Anlauf nehmen, drüberfliegen. ${NAMEN.length} Größen, bis zu ${MAX} Stück, kostet nichts.</p><ul>${[K.auf, K.groesse, K.dreh, K.bau, K.fertig].map(zeile).join('')}</ul>${I.finger ? '<p>Die Knöpfe zum Drehen und Bauen erscheinen dann im Bild.</p>' : ''}<button class="knopf rot" data-n="bau">Gleich bauen</button></section>
+  return `<section class="nw-breit"><h4 class="druck">Wettrennen gegen Freunde</h4><p>Bis zu drei Leute, jeder an seinem Gerät: „Zusammen spielen“ öffnen, Link schicken, Strecke antippen. Auf dem ersten Platz gibt es 100 €. Allein kannst du üben.</p><div class="nw-kn"><button class="knopf rot" data-n="freunde">Freunde einladen</button><button class="knopf" data-n="rennen">Strecken ansehen</button></div></section>
+<section><h4 class="druck">Rampe bauen</h4><p>Hinstellen, Anlauf nehmen, drüberfliegen. ${NAMEN.length} Größen, bis zu ${MAX} Stück, kostet nichts.</p><ul>${[K.auf, K.groesse, K.dreh, K.bau, K.fertig].map(zeile).join('')}</ul>${I.finger ? '<p>Die Knöpfe zum Drehen und Bauen erscheinen dann im Bild.</p>' : ''}<button class="knopf rot" data-n="bau">Gleich bauen</button></section>
 <section><h4 class="druck">Waffen kaufen</h4><p>Bei Rudi, „${LADEN}“, im Hafen Kleinwittenberg. Hingehen und ${K.rede} drücken. Munition gibt’s auch dort.</p><dl>${A.map((a) => `<dt>${a.sorte}</dt><dd>${a.preis} €</dd>`).join('')}</dl><ul>${[K.zieh, K.schuss, K.wechsel].map(zeile).join('')}</ul><div class="nw-kn"><button class="knopf rot" data-n="laden">Sofort hin</button><button class="knopf" data-n="weg">Weg zeigen</button></div></section>
 <section><h4 class="druck">Geld machen</h4><p><b>Ehrlich:</b> Schichten im Handy unter „Arbeit“, dazu Medaillen und Fundsachen.</p><p><b>Krumm:</b> Im Handy unter „Krumme Dinger“, sobald du einmal bei Rudi warst. Geklaute Autos an Manni verkaufen, Buden um Schutzgeld bitten, peinliche Fotos machen.</p><p><b>Frech:</b> Aus der Nähe auf Erwachsene zielen, dann rücken sie die Brieftasche raus. Bolle hört mit.</p><button class="knopf" data-n="geld">Krumme Dinger öffnen</button></section>
 <section><h4 class="druck">Leute umfahren</h4><p>Geht mit jedem Fahrzeug. Je schneller, desto weiter fliegen sie. Danach kommt die Polizei.</p><p>Kinder sind immer sicher. Auf dem Weihnachtsmarkt weichen alle deinem Auto aus.</p><p>Zu viel Blut? Einstellungen, „Blut“ aus.</p></section>`;
@@ -26,12 +27,12 @@ function html(ctx) {
 
 export function neu(ctx) {
   const { ui, save } = ctx, N = { offen: false }; let warte = 0;
-  const frei = () => ctx.playing && !ctx.paused && !ctx.nurRaum && !ctx.coup && !ctx.minigames?.active && !ctx.story?.active && !ctx.missionen?.aktiv && !ctx.missionen?.lauf && !ctx.jobs?.active && !ctx.max?.m && !ctx.fluege?.f;
+  const frei = () => ctx.playing && !ctx.paused && !ctx.nurRaum && !ctx.coup && !ctx.rennen?.lauf && !ctx.minigames?.active && !ctx.story?.active && !ctx.missionen?.aktiv && !ctx.missionen?.lauf && !ctx.jobs?.active && !ctx.max?.m && !ctx.fluege?.f;
   const gelesen = () => save.set('neu.stand', STAND);
   /** Knöpfe im Blatt. zu() schließt, was gerade offen ist */
   const tun = (was, zu) => {
     zu(); setTimeout(() => {
-      if (was === 'geld') { ui.phone.open('ganoven'); return; } if (!frei()) { ui.toast({ de: 'Erst das andere zu Ende bringen.' }, { icon: 'info' }); return; }
+      if (was === 'rennen') { ui.phone.open('rennen'); return; } if (was === 'freunde') { ctx.menu.pause(); setTimeout(() => ctx.menu.show('zusammen'), 120); return; } if (was === 'geld') { ui.phone.open('ganoven'); return; } if (!frei()) { ui.toast({ de: 'Erst das andere zu Ende bringen.' }, { icon: 'info' }); return; }
       if (was === 'bau') ctx.schanzen?.an(); else if (was === 'laden') ctx.map?.sofort?.({ ...VOR, platz: VOR, zuFuss: true, name: LADEN }); else if (was === 'weg') ctx.map?.setRoute?.(HOF.x, HOF.z, { label: { de: LADEN }, eigen: true });
     }, 200);
   };
@@ -42,7 +43,7 @@ export function neu(ctx) {
   };
   N.zeig = (selbst) => {
     if (N.offen) return; N.offen = true; gelesen(); const d = document.createElement('div'); d.className = 'nw papier'; d.innerHTML = '<header><h3 class="druck">Neu in der Stadt</h3><button class="knopf klein" data-zu>Los geht’s</button></header><div class="nw-inhalt"></div><p class="nw-fuss">Steht auch in der Pause und im Handy.</p>';
-    const ende = () => { if (!N.offen) return; N.offen = false; weg(); zu(); }, weg = fuelle(d.querySelector('.nw-inhalt'), ende), zu = ui.panel(d, { modal: true, eigen: true, onEsc: ende, fokus: d.querySelector(selbst ? '[data-zu]' : '[data-n=bau]') }); d.querySelector('[data-zu]').onclick = ende;
+    const ende = () => { if (!N.offen) return; N.offen = false; weg(); zu(); }, weg = fuelle(d.querySelector('.nw-inhalt'), ende), zu = ui.panel(d, { modal: true, eigen: true, onEsc: ende, fokus: d.querySelector(selbst ? '[data-zu]' : '[data-n]') }); d.querySelector('[data-zu]').onclick = ende;
   };
   ui.phone.register({ id: 'neu', title: 'Neu', icon: 'info', order: 0, badge: () => save.get('neu.stand') >= STAND ? null : '!', render(el, { phone }) { gelesen(); el.classList.add('nw-app'); return fuelle(el, () => phone.close()); } });
   const Q = new URLSearchParams(location.search), aus = (Q.has('test') || Q.has('auto')) && !Q.has('neu');

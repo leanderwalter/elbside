@@ -12,6 +12,7 @@ export const SYSTEMS = [
   { id: 'furniture', text: 'Laternen werden aufgestellt', last: .8, load: () => import('./world/furniture.js') },
   { id: 'audio', text: 'Glocken werden gestimmt', last: .1, load: () => import('./audio/audio.js') },
   { id: 'people', core: true, text: 'Wittenberg wird geweckt', last: .05, load: () => import('./life/people.js') },
+  { id: 'rennen', last: .05, load: () => import('./net/rennen.js') }, // Wettrennen; vor interact, damit die Taste zum Mitfahren nur einmal zählt
   { id: 'schanzen', last: .05, load: () => import('./story/schanzen.js') }, // vor interact und player: im Baumodus gehören ihr die Tasten
   { id: 'interact', core: true, last: .05, load: () => import('./core/interact.js') },
   { id: 'vehicles', text: 'Motoren laufen warm', last: .8, load: () => import('./vehicles/vehicles.js') },
