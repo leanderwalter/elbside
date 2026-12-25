@@ -114,7 +114,9 @@ function belaege(THREE, renderer, aniso) {
 
 /* ------------------------------------------------------------------ gemeinsamer Bodenfarb-Teil (auch für die Halme) */
 export const BODEN_GLSL = /* glsl */`
-uniform sampler2D uOrtho, uMitte, uBoden, uKlasse; uniform highp sampler2DArray uDetail; uniform vec4 uK[14], uM[14]; uniform vec3 uA[14], uB[14]; uniform vec3 uFoto; uniform vec2 uNah; uniform vec3 uFr[6], uFw[6]; uniform sampler2D uAcker;
+uniform sampler2D uOrtho, uMitte, uBoden, uKlasse; uniform highp sampler2DArray uDetail; uniform vec3 uFoto; uniform vec2 uNah; uniform sampler2D uAcker; uniform highp sampler2D uTab;
+/** Kennwerte aus einer kleinen Tabelle (Spalte = Bodenklasse oder Frucht). Kein uniform-Feld: Bei veränderlichem Index kopiert der Treiber das ganze Feld je Bildpunkt */
+vec4 tab(int i, int z){ return texelFetch(uTab, ivec2(i, z), 0); }
 #define WELT0 vec2(-5120., -4096.)
 #define WELT1 vec2(5120., 3584.)
 vec3 tonung(vec3 c){ float y = dot(c, vec3(.2126, .7152, .0722)); c = max(vec3(0.), mix(vec3(y), c, uFoto.x)); return c*(uFoto.z*pow(max(y, .02)/.28, y < .28 ? uFoto.y : uFoto.y*.2)); }
@@ -133,17 +135,18 @@ vec3 fotoAn(vec2 P, vec2 gx, vec2 gy, float weich, float D){
 float strichF(float x, float w, float aa) { aa = max(aa, .02); return clamp((min(x + aa*.5, w*.5) - max(x - aa*.5, -w*.5))/aa, 0., 1.); }
 const mat2 DREH = mat2(.7986, .6018, -.6018, .7986);
 vec4 feld = vec4(-1.);
+float gewicht(vec3 w, int i) { return i == 0 ? w.x : i == 1 ? w.y : w.z; }
 void lage(int k, vec2 P, vec2 gx, vec2 gy, vec3 foto, vec4 r0, vec4 r1, float fern, out vec3 c, out vec2 n, out float h){
-  vec4 K = uK[k], M = uM[k]; float s = K.y; vec2 q = P*s; vec4 t;
+  vec4 K = tab(k, 0), M = tab(k, 1); float s = K.y; vec2 q = P*s; vec4 t;
   if (k == 1) { q = DREH*P; q.x += (r1.y - .5)*2.2; q *= s; t = textureGrad(uDetail, vec3(q, K.x), DREH*gx*s, DREH*gy*s); t.yz = (transpose(DREH)*(t.yz*2. - 1.))*.5 + .5; }
   else t = textureGrad(uDetail, vec3(q, K.x), gx*s, gy*s);
-  if (k == 1 && feld.x > -.5 && uFw[int(feld.x)].y < .5) { K.x = 0.; q = P*.45; t = textureGrad(uDetail, vec3(q, 0.), gx*.45, gy*.45); M.x *= .8; } else if (k == 1 && feld.x > -.5) M.x *= .6; // bewachsen statt Furchen
+  if (k == 1 && feld.x > -.5 && tab(int(feld.x), 5).y < .5) { K.x = 0.; q = P*.45; t = textureGrad(uDetail, vec3(q, 0.), gx*.45, gy*.45); M.x *= .8; } else if (k == 1 && feld.x > -.5) M.x *= .6; // bewachsen statt Furchen
   vec2 tn = t.yz*2. - 1.;
   if (M.y > .5 && fern < .98) { vec2 q2 = DREH*q*1.17 + .37; vec4 u = textureGrad(uDetail, vec3(q2, K.x), DREH*gx*s*1.17, DREH*gy*s*1.17); float w = smoothstep(.4, .6, r0.w + (u.x - t.x)*.3); t = mix(t, u, w); tn = mix(tn, transpose(DREH)*(u.yz*2. - 1.), w); }
   float grob = textureLod(uDetail, vec3(P*s*.143 + .21, K.x), log2(max(max(length(gx), length(gy)), 1e-4)*s*73.2)).x;
   float v = clamp(.5 + M.w*((r1.x - .5)*1.1 + (r0.z - .5)*.8) + (t.w - .5)*.8, 0., 1.);
-  c = mix(uA[k], uB[k], v); float fa = K.z;
-  if (k == 1 && feld.x > -.5) { c = foto; float rw = uFw[int(feld.x)].z; if (rw > 0.) { float ph = (feld.z + (r1.y - .5)*.6)/rw, st = smoothstep(.55, .92, abs(fract(ph) - .5)*2.), sb = 1. - smoothstep(rw*.2, rw*.7, max(length(gx), length(gy))); c *= mix(1., mix(1.04, .8, st), sb); } }
+  c = mix(tab(k, 2).rgb, tab(k, 3).rgb, v); float fa = K.z;
+  if (k == 1 && feld.x > -.5) { c = foto; float rw = tab(int(feld.x), 5).z; if (rw > 0.) { float ph = (feld.z + (r1.y - .5)*.6)/rw, st = smoothstep(.55, .92, abs(fract(ph) - .5)*2.), sb = 1. - smoothstep(rw*.2, rw*.7, max(length(gx), length(gy))); c *= mix(1., mix(1.04, .8, st), sb); } }
   else if (k == 1) { float gr = smoothstep(-.01, .05, foto.g - max(foto.r, foto.b)*.97); c = mix(c, foto*vec3(1.05, 1.02, .98), mix(fa, .92, gr*t.w)); c = mix(c, c*vec3(.8, .72, .62), gr*(1. - t.w)*.6); }
   else c = mix(c, K.x < .5 ? foto*vec3(.9, 1.03, .84) : foto, fa);
   if (k == 9) c *= 1. + .07*sign(sin(P.x*.5236 + P.y*.11)); // Mähstreifen
@@ -160,20 +163,20 @@ float nah = 1. - smoothstep(uNah.x, uNah.y, D + (r0.x - .5)*40.); bool grund = d
 if (grund) nah = 0.; vec3 foto = grund ? vec3(.06, .055, .035) : fotoAn(P, gx, gy, 9.*(1. - smoothstep(14., 75., D)), D), col = foto; float rau = 1., hart = 0., spitze = 0., fugen = 0., fleck = r0.y; vec2 dn = vec2(0.);
 if (!grund && welt[4].z < .01) { // Ackerschläge: Frucht statt nackter Boden. Nah gilt die genaue Bodenklasse, fern eine weich gemittelte Karte; wo ein Bildpunkt ganze Felder überdeckt, ihr Mittel
   float pix = max(length(gx), length(gy)), na = 1. - smoothstep(90., 220., D), ak = na < .999 ? smoothstep(.2, .6, textureLod(uAcker, (P - WELT0)/vec2(10240., 7680.), clamp(log2(pix/16.), 0., 2.5)).r) : 0.; if (na > .001) ak = mix(ak, klasseBei(ivec2(floor((P - WELT0)*.5 + (r0.xy - .5)*1.3))) == 1 ? 1. : 0., na); if (drin < .5) ak = 1.; // jenseits des Kartenrands nur Felder und Wiesen, keine gespiegelten Höfe und Gleise
-  if (ak > .01) { vec4 fe = schlag(P); int f = int(fe.x); vec3 fc = uFr[f]*(.86 + .28*fe.w)*(.8 + .4*r0.y); float gasse = f == 5 || f == 4 ? 0. : strichF(abs(fract(fe.z/24.) - .5)*24. - .9, .42, pix)*(1. - smoothstep(60., 260., D)); fc *= 1. - .45*gasse; // Fahrgassen alle 24 m
+  if (ak > .01) { vec4 fe = schlag(P); int f = int(fe.x); vec3 fc = tab(f, 4).rgb*(.86 + .28*fe.w)*(.8 + .4*r0.y); float gasse = f == 5 || f == 4 ? 0. : strichF(abs(fract(fe.z/24.) - .5)*24. - .9, .42, pix)*(1. - smoothstep(60., 260., D)); fc *= 1. - .45*gasse; // Fahrgassen alle 24 m
     float rain = 1. - smoothstep(1.2, 2.6, fe.y + (r0.x - .5)*1.6); fc = mix(fc, vec3(.115, .15, .045), rain*(1. - smoothstep(2., 9., pix))); fc = mix(fc, vec3(.2, .185, .072), smoothstep(45., 190., pix));
     float lu = dot(foto, vec3(.2126, .7152, .0722)), gr = smoothstep(-.01, .05, foto.g - max(foto.r, foto.b)*.97); if (na > .001 && rain < .5) feld = fe; foto = mix(foto, fc*clamp(.7 + lu*1.1, .8, 1.15), ak*(1. - .8*gr)); col = foto; }
 }
 if (nah > .003) {
   vec4 rf = textureLod(uDetail, vec3(P*.13, ${RAUSCH}.), lg - 2.94); vec2 cp = (P - WELT0)*.5 + (r0.xy - .5)*1.3 + (rf.xy - .5)*1.1; ivec2 ci = ivec2(floor(cp)); vec2 cf = cp - vec2(ci) - .5;
   // weiche Klassengrenze: 3 x 3 Nachbarn mit quadratischer Gewichtung, dann die zwei stärksten Klassen
-  vec3 wx = vec3(.5*(.5 - cf.x)*(.5 - cf.x), .75 - cf.x*cf.x, .5*(.5 + cf.x)*(.5 + cf.x)), wy = vec3(.5*(.5 - cf.y)*(.5 - cf.y), .75 - cf.y*cf.y, .5*(.5 + cf.y)*(.5 + cf.y)); int kn[9]; float gw[9]; int a = klasseBei(ci), b = a; float wa = 0., wb = 0.;
-  for (int j = 0; j < 9; j++) { ivec2 o = ivec2(j % 3, j / 3); kn[j] = klasseBei(ci + o - 1); gw[j] = wx[o.x]*wy[o.y]; if (kn[j] == a) wa += gw[j]; }
-  if (wa < .985) { for (int j = 0; j < 9; j++) if (kn[j] != a) { float s = 0.; for (int m = j; m < 9; m++) if (kn[m] == kn[j]) s += gw[m]; if (s > wb) { wb = s; b = kn[j]; } } }
+  vec3 wx = vec3(.5*(.5 - cf.x)*(.5 - cf.x), .75 - cf.x*cf.x, .5*(.5 + cf.x)*(.5 + cf.x)), wy = vec3(.5*(.5 - cf.y)*(.5 - cf.y), .75 - cf.y*cf.y, .5*(.5 + cf.y)*(.5 + cf.y)); uint kn = 0u; int a = klasseBei(ci), b = a, k8 = 0; float wa = 0., wb = 0.;
+  for (int j = 0; j < 9; j++) { ivec2 o = ivec2(j % 3, j / 3); int k = klasseBei(ci + o - 1); if (j < 8) kn |= uint(k) << (j*4); else k8 = k; if (k == a) wa += gewicht(wx, o.x)*gewicht(wy, o.y); } // je Nachbar vier Bit: spart ein Feld im Speicher
+  if (wa < .985) { for (int j = 0; j < 9; j++) { int k = j < 8 ? int(kn >> (j*4) & 15u) : k8; if (k == a) continue; float s = 0.; for (int m = j; m < 9; m++) if ((m < 8 ? int(kn >> (m*4) & 15u) : k8) == k) s += gewicht(wx, m % 3)*gewicht(wy, m / 3); if (s > wb) { wb = s; b = k; } } }
   if (drin > .5 && ueber + (rf.x - .5)*.3 + (r0.y - .5)*.3 < -.02) { a = b = 8; wa = 1.; wb = 0.; } // unter Wasser: Schlick statt Wiese
   if (drin < .5 && (a == 3 || a == 4 || a == 6 || a == 7 || a > 10 && a < 13)) { a = b = 1; wa = 1.; wb = 0.; }
-  float fern = smoothstep(20., 90., D); vec3 ca; vec2 na; float ha; lage(a, P, gx, gy, foto, r0, r1, fern, ca, na, ha); rau = uK[a].w; hart = step(.5, float(uK[a].x > 4.5));
-  if (wb > .04) { vec3 cb; vec2 nb; float hb; lage(b, P, gx, gy, foto, r0, r1, fern, cb, nb, hb); float br = .13 + .5*smoothstep(25., 140., D), t = smoothstep(-br, br, (wb - wa) + (hb - ha)*.4); t *= smoothstep(.04, .16, wb); ca = mix(ca, cb, t); na = mix(na, nb, t); rau = mix(rau, uK[b].w, t); hart = mix(hart, step(.5, float(uK[b].x > 4.5)), t); }
+  float fern = smoothstep(20., 90., D); vec3 ca; vec2 na; float ha; lage(a, P, gx, gy, foto, r0, r1, fern, ca, na, ha); rau = tab(a, 0).w; hart = step(.5, float(tab(a, 0).x > 4.5));
+  if (wb > .04) { vec3 cb; vec2 nb; float hb; lage(b, P, gx, gy, foto, r0, r1, fern, cb, nb, hb); float br = .13 + .5*smoothstep(25., 140., D), t = smoothstep(-br, br, (wb - wa) + (hb - ha)*.4); t *= smoothstep(.04, .16, wb); ca = mix(ca, cb, t); na = mix(na, nb, t); rau = mix(rau, tab(b, 0).w, t); hart = mix(hart, step(.5, float(tab(b, 0).x > 4.5)), t); }
   if (welt[4].z > .01) { spitze = smoothstep(.56, .8, ha + (rf.y - .5)*.35)*(1. - fern*.7); fugen = smoothstep(.42, .2, ha); fleck = r0.y*.42 + r0.w*.1 + rf.z*.42 + textureLod(uDetail, vec3(P*.47, 8.), lg - 1.09).x*.1 + (.4 - ha)*.12; } col = mix(foto, ca, nah); dn = na*nah; rau = mix(1., rau, nah); hart *= nah;
 }
 float mw = 1. - smoothstep(350., 1100., D); if (mw > 0. && D > 8.) { float r2 = textureLod(uDetail, vec3(P.yx*.071 + .4, 8.), lg - 3.82).x; col *= 1. + ((r0.y - .5)*.32 + (r0.w - .5)*.16 + (r2 - .5)*.3)*smoothstep(8., 50., D)*mw*(1. - hart*.7); }
@@ -185,6 +188,9 @@ if (welt[4].z > .01 && !grund) { // Winter-Edition: nah gucken Furchen und Halme
 }
 diffuseColor.rgb = col; vec3 Ng = vec3(nn.x, Ny, nn.y), Nw = normalize(vec3(nn.x + dn.x, Ny, nn.y + dn.y));
 `;
+
+/** Zeilen von Kennwerten als Textur aus Gleitkommazahlen, siehe tab() im Shader */
+function tabelle(THREE, zeilen) { const w = Math.max(...zeilen.map((z) => z.length)), d = new Float32Array(w * zeilen.length * 4); zeilen.forEach((z, j) => z.forEach((v, i) => d.set(v, (j * w + i) * 4))); const t = new THREE.DataTexture(d, w, zeilen.length, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; }
 
 /** Anteil Acker je 16 m, mit Verkleinerungsstufen: ferne Felder flimmern sonst an ihren Rändern */
 function ackerKarte(THREE, kl) {
@@ -215,11 +221,10 @@ export default {
     const [uOrtho, uMitte] = await Promise.all([luftbild(ctx, alsTextur(ortho, THREE.MirroredRepeatWrapping)), luftbild(ctx, alsTextur(mitte, THREE.ClampToEdgeWrapping))]);
     const { lv, gross, d } = await oderSelbst(frueh.boden, 400, () => { const p = pegel(world.water?.bodies ?? []); return { ...p, d: boden(world.h, p.lv) }; });
     this.lv = lv; this.gross = gross; { const t = this.boden = new THREE.DataTexture(d, W, H); t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; } this._pyramide();
-    const farbe = (s) => new THREE.Color(s), v4 = (...a) => new THREE.Vector4(...a);
+    const farbe = (s) => new THREE.Color(s);
     this.u = {
       uOrtho, uMitte, uBoden: { value: this.boden }, uKlasse: { value: kt }, uDetail: { value: this.detail },
-      uK: { value: KL.map((k) => v4(k[0], 1 / k[1], k[4], k[5])) }, uM: { value: KL.map((k) => v4(k[6], k[7], k[8], k[9])) }, uA: { value: KL.map((k) => farbe(k[2])) }, uB: { value: KL.map((k) => farbe(k[3])) },
-      uFr: { value: FRUCHT.map((f) => farbe(f[0])) }, uFw: { value: FRUCHT.map((f) => new THREE.Vector3(f[1], f[2], f[3])) }, uAcker: { value: ackerKarte(THREE, kl) },
+      uTab: { value: tabelle(THREE, [KL.map((k) => [k[0], 1 / k[1], k[4], k[5]]), KL.map((k) => [k[6], k[7], k[8], k[9]]), KL.map((k) => farbe(k[2]).toArray()), KL.map((k) => farbe(k[3]).toArray()), FRUCHT.map((f) => farbe(f[0]).toArray()), FRUCHT.map((f) => [f[1], f[2], f[3]])]) }, uAcker: { value: ackerKarte(THREE, kl) },
       uFoto: { value: new THREE.Vector3(1.32, .42, .69) }, uNah: { value: new THREE.Vector2(...g.nah) }, uR: { value: [...g.r, 1e9] },
     };
     this._netz(THREE); if (g.halme) this._halme(THREE); baumreihen(ctx, this._aussen);
@@ -320,11 +325,11 @@ export default {
     mat.onBeforeCompile = (q) => { Object.assign(q.uniforms, this.u, u); const kopf = 'varying vec3 vF;\n';
       q.vertexShader = q.vertexShader.replace('#include <common>', `#include <common>\n${kopf}attribute vec4 aI; uniform vec4 welt[ 8 ]; uniform float uZeit, uHH[14], uWeit; uniform vec2 uWind; uniform vec3 uSpieler;\n${BODEN_GLSL}`)
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0., 1., 0.);')
-        .replace('#include <begin_vertex>', /* glsl */`int kl = int(floor(aI.w)); float zu = fract(aI.w), D = distance(cameraPosition.xz, aI.xz), an = 1. - smoothstep(uWeit*.55, uWeit, D + zu*uWeit*.35); float t = normal.y, fh = 1.; vec4 fe = vec4(-1.); if (kl == 1) { if (welt[4].z > .01) fh = 0.; else { fe = schlag(aI.xz); fh = fe.y < 2. ? .8 : uFw[int(fe.x)].x; } } float hh = uHH[clamp(kl, 0, 13)]*fh*(.55 + .85*fract(zu*37.3))*an; if (welt[4].z > .01) hh *= .62; if (hh > .004) hh *= .45 + 1.25*smoothstep(.3, .75, textureLod(uDetail, vec3(aI.xz*.043, 8.), 0.).z); if (aI.y < -500. || kl > 13) hh = 0.;
+        .replace('#include <begin_vertex>', /* glsl */`int kl = int(floor(aI.w)); float zu = fract(aI.w), D = distance(cameraPosition.xz, aI.xz), an = 1. - smoothstep(uWeit*.55, uWeit, D + zu*uWeit*.35); float t = normal.y, fh = 1.; vec4 fe = vec4(-1.); if (kl == 1) { if (welt[4].z > .01) fh = 0.; else { fe = schlag(aI.xz); fh = fe.y < 2. ? .8 : tab(int(fe.x), 5).x; } } float hh = uHH[clamp(kl, 0, 13)]*fh*(.55 + .85*fract(zu*37.3))*an; if (welt[4].z > .01) hh *= .62; if (hh > .004) hh *= .45 + 1.25*smoothstep(.3, .75, textureLod(uDetail, vec3(aI.xz*.043, 8.), 0.).z); if (aI.y < -500. || kl > 13) hh = 0.;
           float w = zu*6.2832*13., cw = cos(w), sw = sin(w); vec3 p = position; float sp = min(1., hh*7.); p.xz = mat2(cw, sw, -sw, cw)*p.xz*(sp*vec2(.7 + .5*zu)); p.xz *= mix(1., min(1., hh*3.2), t); p.y *= hh; vec3 transformed = p + aI.xyz;
           float bo = sin(dot(aI.xz, uWind)*.35 - uZeit*2.1)*.5 + .5, zi = sin(uZeit*5.3 + zu*40. + aI.x)*.25; transformed.xz += uWind*(bo + zi)*t*t*hh*.42; vec2 v = aI.xz - uSpieler.xz; float dr = max(0., 1. - length(v)/.75)*step(abs(uSpieler.y - aI.y), 1.); transformed.xz += normalize(v + 1e-3)*dr*t*hh*.9; transformed.y -= dr*t*hh*.7;
           if (hh < .004) transformed = vec3(0., -9999., 0.);
-          vF = vec3(0.); if (hh > .004) { const vec2 G = vec2(10240., 7680.); vec3 f = tonung(textureLod(uOrtho, (aI.xz - WELT0)/G, 2.6).rgb); vec4 a = textureLod(uDetail, vec3(aI.xz*.019, ${RAUSCH}.), 0.), b = textureLod(uDetail, vec3(aI.xz*.0041 + .3, ${RAUSCH}.), 0.); int k = kl == 1 ? 0 : clamp(kl, 0, 13); float vv = clamp(.5 + uM[k].w*((b.x - .5)*1.1 + (a.z - .5)*.8) + (fract(zu*91.7) - .5)*.7, 0., 1.); vF = mix(k == 2 ? mix(uA[13], uB[2], vv) : mix(uA[k], uB[k], vv), f*vec3(.9, 1.03, .84), uK[k].z)*(.9 + .2*b.z)*mix(.62, 1.16 + .3*fract(zu*53.1), t); if (kl == 1 && fe.y >= 2.) vF = uFr[int(fe.x)]*(.86 + .28*fe.w)*mix(.6, 1.25 + .35*fract(zu*53.1), t); }`);
+          vF = vec3(0.); if (hh > .004) { const vec2 G = vec2(10240., 7680.); vec3 f = tonung(textureLod(uOrtho, (aI.xz - WELT0)/G, 2.6).rgb); vec4 a = textureLod(uDetail, vec3(aI.xz*.019, ${RAUSCH}.), 0.), b = textureLod(uDetail, vec3(aI.xz*.0041 + .3, ${RAUSCH}.), 0.); int k = kl == 1 ? 0 : clamp(kl, 0, 13); float vv = clamp(.5 + tab(k, 1).w*((b.x - .5)*1.1 + (a.z - .5)*.8) + (fract(zu*91.7) - .5)*.7, 0., 1.); vF = mix(k == 2 ? mix(tab(13, 2).rgb, tab(2, 3).rgb, vv) : mix(tab(k, 2).rgb, tab(k, 3).rgb, vv), f*vec3(.9, 1.03, .84), tab(k, 0).z)*(.9 + .2*b.z)*mix(.62, 1.16 + .3*fract(zu*53.1), t); if (kl == 1 && fe.y >= 2.) vF = tab(int(fe.x), 4).rgb*(.86 + .28*fe.w)*mix(.6, 1.25 + .35*fract(zu*53.1), t); }`);
       q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\n' + kopf).replace('#include <map_fragment>', 'diffuseColor.rgb = vF; if (welt[4].z > .01) { diffuseColor.rgb = vec3(dot(vF, vec3(.4, .5, .1)))*vec3(1.35, 1.12, .78); weltDecke = .5; }').replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;'); };
     const m = this.halme = new THREE.Mesh(g, mat); m.name = 'halme'; m.frustumCulled = false; m.receiveShadow = true; m.raycast = () => {}; this.ctx.scene.add(m);
     this.halmM = M; this.halmR = R; this.halmZ = new Float64Array(R * R).fill(NaN); this.halmV = new Float32Array(n * 4); this.halmN = new Uint16Array(R * R); this.halmO = new Array(R * R * 2).fill(0); // je Platz: Zelle, Vorrat, Zahl, Mitte
