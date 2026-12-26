@@ -135,7 +135,7 @@ export default {
   id: 'missionen', liste: [], aktiv: null, lauf: null, bot: null, sprung: false, bereit: false,
   async init(ctx) {
     this.ctx = ctx; this.gemeinsam = new Gemeinsam(this); const S = this, L = (await Promise.all(Object.entries(dateien).map(async ([p, f]) => { try { return (await f()).default; } catch (e) { console.error('[missionen]', p, e); return null; } }))).filter((m) => m?.id && (m.run || m.coup)); this.alle = new Map(L.map((m) => [m.id, m]));
-    this.liste = L.map((m) => ({ id: m.id, m, titel: m.titel, unter: m.unter, kurz: m.kurz, start: m.marke ?? m.start, get mal() { return zahl(S.stand[m.id]?.mal); }, get beste() { const b = obj(S.stand[m.id]?.beste); return Number.isFinite(b.schnitt) || Number.isFinite(b.punkte) ? b : null; } }));
+    this.liste = L.map((m) => ({ id: m.id, m, titel: m.titel, unter: m.unter, kurz: m.kurz, start: m.marke ?? m.start, get mal() { return zahl(S.stand[m.id]?.mal); }, /** Zwischenhalt der letzten Fahrt { id, name } | null */ get halt() { const h = m.coup && obj(S.stand[m.id]).halt, z = h && m.szenen.find((q) => q.id === h); return z && z !== m.szenen[0] ? z : null; }, get beste() { const b = obj(S.stand[m.id]?.beste); return Number.isFinite(b.schnitt) || Number.isFinite(b.punkte) ? b : null; } }));
     ctx.bus.on('ready', () => { ctx.ui.phone?.register?.(this.app()); this.menue(); }); ctx.bus.on('play', () => { this.bereit = true; }); this.takt = 0; this.ring = null;
     addEventListener('unhandledrejection', (e) => { if (e.reason instanceof Stopp) e.preventDefault(); });
   },
@@ -143,8 +143,8 @@ export default {
   get s() { return this.lauf?.s.W?.fahrt?.s ?? 0; },
   get uhr() { const u = this.lauf?.s.W?.uhr; return u && !u.frei ? u.jetzt : null; },
   log(x) { this.prot?.push(x); },
-  /** wo darf man anfangen: weder Geschichte noch Minispiel noch Arbeit */
-  frei() { const { ctx } = this; return this.bereit && !this.lauf && !this.beginnt && !ctx.story?.active && !ctx.minigames?.active; },
+  /** wo darf man anfangen: weder Geschichte noch Minispiel noch Rennen */
+  frei() { const { ctx } = this; return this.bereit && !this.lauf && !this.beginnt && !ctx.story?.active && !ctx.minigames?.active && !ctx.rennen?.lauf; },
 
   // ---------------------------------------------------------------- Starten und beenden
   async start(id, o = {}) {
@@ -158,8 +158,8 @@ export default {
     for (;;) { r = await (m.coup ? spieleCoup(this, m, halt, runde) : this.spiele(m, halt, runde)); if (!r.neu) { if (!r.zeugnis) { if (himmel[0] != null) sky.setHour?.(himmel[0]); if (himmel[1]) sky.setWeather?.(himmel[1]); } return r.zeugnis; } /* abgebrochen: wieder so spät und so nass wie vorher */ halt = r.neu === 'ganz' ? null : r.neu; if (!halt) runde = frisch(); runde.mal++; }
   },
   /** Coup beim letzten Mal abgebrochen: von dort weiter oder von vorn? -> Kennung | null (von vorn) | 'nein' */
-  async weiterAb(m) { const h = m.coup && obj(this.stand[m.id]).halt, z = h && m.szenen.find((q) => q.id === h); if (!z || z === m.szenen[0] || this.sprung) return null; const n = await this.ctx.ui.dialog({ name: 'Max', voice: false, text: `Wir waren schon weiter. „${t(z.name)}“, weißt du noch? Da machen wir weiter, oder?`, options: ['Von dort weiter', 'Von vorn', 'Später'] }); return n === 0 ? h : n === 1 ? null : 'nein'; },
-  merkeHalt(m, halt) { const st = this.stand; if (!this.sprung) this.ctx.save.set('missionen', { ...st, [m.id]: { ...obj(st[m.id]), halt } }); },
+  async weiterAb(m) { const z = this.liste.find((l) => l.m === m)?.halt; if (!z || this.sprung) return null; const n = await this.ctx.ui.dialog({ name: 'Max', voice: false, text: `Wir waren schon weiter. „${t(z.name)}“, weißt du noch? Da machen wir weiter, oder?`, options: ['Von dort weiter', 'Von vorn', 'Später'] }); return n === 0 ? z.id : n === 1 ? null : 'nein'; },
+  merkeHalt(m, halt) { const st = this.stand; if (!this.sprung) this.ctx.save.set('missionen', { ...st, [m.id]: { ...obj(st[m.id]), halt } }); const o = obj(this.ctx.save.get('stand')); if (!this.sprung && o.x != null) this.ctx.save.set('stand', { ...o, coup: m.id }); /* zuletzt hier gewesen: steht im Startmenü ganz oben, bis man wieder frei herumfährt (menu.merke) */ },
   async stop() { const L = this.lauf; if (!L) return; L.s.brich(new Stopp('ende')); for (let i = 0; i < 80 && this.lauf === L; i++) await schlaf(25); },
   /** ein Anlauf vom Anfang oder von einem Halt bis zum Zeugnis -> { zeugnis, neu: Halt | 'ganz' | null } */
   async spiele(m, halt, runde) {
@@ -239,10 +239,14 @@ export default {
   /** Startmenü: eine Zeile, die gleich losfährt. Pause im Auftrag: ab dem letzten Halt, Stelle überspringen, abbrechen */
   menue() {
     const M = this.ctx.menu, S = this; if (!M?.show || M.mitAuftrag) return; M.mitAuftrag = true; const alt = M.show, zeile = (a, titel, klein) => { const li = document.createElement('li'); li.innerHTML = `<button class="em-th" data-f data-a="${a}"><span class="nr"></span>${typ(titel, { h: titel })}<small>${esc(klein)}</small></button>`; return li; };
-    const tut = { ...Object.fromEntries(S.liste.map((l) => ['mission:los:' + l.id, () => { M.modus = 'frei'; M.begin(() => S.start(l.id), { offen: true }); }])), 'mission:halt': () => { M.resume(); S.lauf?.s.fail().catch(still); }, 'mission:aus': () => { M.resume(); S.stop(); } };
+    const tut = { ...Object.fromEntries(S.liste.map((l) => ['mission:los:' + l.id, () => { M.modus = 'frei'; M.begin(() => S.start(l.id, l.halt ? { halt: l.halt.id } : {}), { offen: true }); }])), 'mission:halt': () => { M.resume(); S.lauf?.s.fail().catch(still); }, 'mission:aus': () => { M.resume(); S.stop(); } };
     const dazu = () => {
       const L = M.el?.querySelector?.('.em-liste'), b = (a) => L?.querySelector(`[data-a="${a}"]`)?.closest('li'); if (!L || L.querySelector('[data-a^="mission:"]')) return; const vorher = L.children.length; L.style.zoom = '';
-      if (M.screen === 'start' && S.liste.length && !S.lauf) (b('schwalbe') ?? b('weiter'))?.after(...S.liste.map((l) => zeile('mission:los:' + l.id, t(l.titel), l.m.coup ? l.beste ? l.m.schild(l.beste) : l.m.menue : l.mal ? `Bestes Zeugnis ${l.beste ? komma(l.beste.schnitt) : 'offen'}` : 'Vom Schloss zur Schule')));
+      if (M.screen === 'start' && S.liste.length && !S.lauf) {
+        (b('schwalbe') ?? b('weiter'))?.after(...S.liste.map((l) => zeile('mission:los:' + l.id, t(l.titel), l.halt ? `weiter: ${t(l.halt.name)}` : l.m.coup ? l.beste ? l.m.schild(l.beste) : l.m.menue : l.mal ? `Bestes Zeugnis ${l.beste ? komma(l.beste.schnitt) : 'offen'}` : 'Vom Schloss zur Schule')));
+        for (const l of S.liste) if (l.halt) b('mission:los:' + l.id)?.querySelector('small').style.setProperty('max-width', '200px'); // sonst wäre der Name der Szene abgeschnitten
+        const war = obj(S.ctx.save.get('stand')).coup, v = S.liste.some((l) => l.id === war && l.halt) && b('mission:los:' + war); if (v && b('weiter')) { b('weiter').before(v); if (document.activeElement?.dataset?.a === 'weiter') { M.leise = true; v.firstElementChild.focus({ preventScroll: true }); M.leise = false; } }
+      }
       if (M.screen === 'pause' && S.lauf) { b('handy')?.remove(); const k = b('skip'); if (k) { const d = document.createElement('div'); d.innerHTML = typ('Überspringen', { h: 'Diese Stelle überspringen' }); k.querySelector('svg').replaceWith(d.firstElementChild); k.querySelector('small').textContent = 'Nur diese Stelle'; } const f = S.lauf.s.W?.unterwegs; (k ?? b('karte'))?.after(...[f && zeile('mission:halt', 'Ab letztem Halt', ''), zeile('mission:aus', 'Abbrechen', 'Auftrag beenden')].filter(Boolean)); }
       if (L.children.length > vorher && getComputedStyle(L).display !== 'grid' /* quer am Handy stehen die Zeilen zu zweit und passen (menu.css) */) { const lg = parseFloat(getComputedStyle(L).rowGap) || 0, n = [...L.children].reduce((a, li) => a + li.offsetHeight + lg, 24), h = L.clientHeight; if (h && n > h) L.style.zoom = max(.62, h / n); } // das Blatt ist schon voll beschrieben: Die Zeilen rücken zusammen
       if (L.children.length !== vorher) [...L.children].forEach((li, i) => { const n = li.querySelector('.nr'); if (n) n.textContent = `${i + 1}.`; });
@@ -263,7 +267,7 @@ export default {
   // ---------------------------------------------------------------- Marke am Start und Telefon
   /** sagt einmal je Sitzung, dass ein Auftrag wartet, sobald der Spieler ein paar Sekunden frei in der Stadt steht. Wer ihn schon gefahren hat, hört nichts mehr */
   ruf() {
-    if (this.gerufen) return; const { ctx } = this, l = this.liste.find((q) => !q.mal); if (!l || /[?&]test\b/.test(globalThis.location?.search ?? '')) { this.gerufen = true; return; } if (!this.frei() || ctx.fluege?.aktiv || ctx.paused || ctx.player?.locked || ctx.ui.isOpen?.() || ctx.ui.imFilm?.()) { this.seit = null; return; }
+    if (this.gerufen) return; const { ctx } = this, l = this.liste.find((q) => !q.mal); if (!l || /[?&]test\b/.test(globalThis.location?.search ?? '')) { this.gerufen = true; return; } if (!this.frei() || ctx.max?.m || ctx.jobs?.active || ctx.schanzen?.modus || ctx.fluege?.aktiv || ctx.paused || ctx.player?.locked || ctx.ui.isOpen?.() || ctx.ui.imFilm?.()) { this.seit = null; return; }
     this.seit ??= ctx.time.now; if (ctx.time.now - this.seit < 5) return; this.gerufen = true; const p = ctx.player.vehicle?.pos ?? ctx.player.pos, d = hypot(p.x - l.start.x, p.z - l.start.z); ctx.ui.toast(l.m.ruf ? l.m.ruf(d < 950 ? `${max(10, Math.round(d / 10) * 10)} m` : `${komma(Math.round(d / 100) / 10)} km`) + ` Oder gleich im Telefon (${t(ctx.input.label('phone'))}) unter „Aufträge“.` : `Neuer Auftrag: „${t(l.titel)}“. Käthe wartet an der Schlosskirche, ${d < 950 ? `${max(10, Math.round(d / 10) * 10)} m` : `${komma(Math.round(d / 100) / 10)} km`} von hier: die goldene Feder. Oder gleich im Telefon (${t(ctx.input.label('phone'))}) unter „Aufträge“.`, { icon: 'feder', ms: 9000 });
   },
   schild(l) { const b = l.beste; return b && l.m.coup ? `${t(l.titel)} · ${l.m.schild(b)}` : b ? `${t(l.titel)} · Bestes Zeugnis ${komma(b.schnitt)}` : `Auftrag: ${t(l.titel)}`; },
