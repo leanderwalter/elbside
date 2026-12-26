@@ -111,6 +111,13 @@ export default {
     if (ctx.time.frame % 10 === 0) this.colliders(); takt.nimm(ctx, performance.now() - t0); this.ground.update(e, q); this.fx.update(real); this.um.update(ctx.time.dt);
   },
 
+  /** Freier Blick: Pflanzen zwischen Kamera und Figur (oder Fahrzeug) blenden im Shader weich aus. Nicht im Fotomodus, bei fremder Kameraführung und in der Ich-Ansicht, dort weicht nur, was direkt an der Linse klebt */
+  late() {
+    const { cam, player: p, camera: c, playing } = this.ctx, U4 = U.uFrei.value, R = U.uFreiR.value; if (!p?.pos || !c) return; const v = p.vehicle, h = v ? Math.min(2.2, v.dims?.h ?? 1.5) * .55 : p.seat || p.tumble ? .6 : .95, q = v?.pos ?? p.pos, d = Math.hypot(q.x - c.position.x, q.y + h - c.position.y, q.z - c.position.z);
+    const an = playing !== false && !cam?.photo && !cam?.fn && cam?.mode !== 'first' && !p.camHidden && d > 1 && d < 34 ? 1 : 0, k = 1 - Math.exp(-7 * Math.min(.05, this.ctx.time.real || 0)), r = v ? Math.min(3.4, Math.max(v.dims?.w ?? 1.8, v.dims?.h ?? 1.5) * .72 + .55) : 1.15, n = cam?.photo || cam?.fn ? .05 : v ? 2.2 : 1.5;
+    U4.x = q.x; U4.y = q.y + h; U4.z = q.z; U4.w += (an - U4.w) * k; R.x += (r - R.x) * k; R.y += (n - R.y) * k;
+  },
+
   /** Wechsel zum Fernbild über die Zeit (0,4 s) statt über die Entfernung: im Stand ist jeder Baum ganz da, kein stehendes Rastermuster. Nach Sprüngen (Teleport, Schnitt) sofort */
   fernwechsel(e, real) {
     const A = U.uAuge0.value, B = U.uAuge1.value, L = U.uLod.value, w = L.z + (L.w - L.z) * .3; if ((B.x - e.x) ** 2 + (B.y - e.y) ** 2 + (B.z - e.z) ** 2 > 900) { B.set(e.x, e.y, e.z, w); A.copy(B); U.uAugeM.value = 0; return; }

@@ -7,6 +7,7 @@ import { mat } from '../gfx/materials.js';
 import { tileOf } from '../core/geo.js';
 import { pip } from '../world/world.js';
 import { abseits } from './lib-fahrbahn.js';
+import { edition } from '../core/edition.js';
 
 export function zufall(seed) { let a = seed >>> 0 || 1; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const cc = new Map(), tc = new THREE.Color();
@@ -60,14 +61,20 @@ export function fahrt(ctx) {
 /** Schrift mittig in ein Feld einpassen */
 export function schrift(g, t, x, y, w, h, c = '#fff', f = '700 {}px "Helvetica Neue", Arial, sans-serif') { let s = h; g.font = f.replace('{}', s); const m = g.measureText(t).width; if (m > w) { s *= w / m; g.font = f.replace('{}', s); } g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = c; g.fillText(t, x, y + s * .04); }
 
-let laubMat = null;
-/** Laub: gemalte Blattballen auf Karten */
+let laubMat = null, laubKahl = edition.winter, laubBus = false;
+/** Laub: gemalte Blattballen auf Karten, im Winter dieselben Karten als kahles, verschneites Reisig (wie die Bäume ringsum) */
+const laubKarte = (n, g, voll) => { const d = g.getImageData(0, 0, n, n), p = d.data; for (let i = 0; i < p.length; i += 4) if (p[i + 3] < 128) { p[i] = voll[0]; p[i + 1] = voll[1]; p[i + 2] = voll[2]; } const t = new THREE.DataTexture(new Uint8Array(p.buffer.slice(0)), n, n, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t; };
+function reisig() {
+  const n = 256, c = new OffscreenCanvas(n, n), g = c.getContext('2d', { willReadFrequently: true }), r = zufall(41); g.lineCap = 'round';
+  const ast = (x, y, a, l, w) => { const X = x + Math.cos(a) * l, Y = y + Math.sin(a) * l; if (Math.hypot(X - n / 2, Y - n / 2) > n * .48) return; g.strokeStyle = `hsl(${352 + r() * 12} ${20 + r() * 8}% ${26 + r() * 12}%)`; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(X, Y); g.stroke(); if (r() < .62) { g.strokeStyle = `hsl(252 34% ${90 + r() * 7}%)`; g.lineWidth = w * .72; g.beginPath(); g.moveTo(x, y - w * .42); g.lineTo(X, Y - w * .42); g.stroke(); } if (w > 2.4) for (const s of [-1, 1]) if (r() < .86) ast(X, Y, a + s * (.25 + r() * .55), l * (.68 + r() * .24), w * .78); };
+  for (let i = 0; i < 7; i++) ast(n / 2 + (r() - .5) * 30, n / 2 + (r() - .5) * 30, i / 7 * 6.283 + r() * .5, 30 + r() * 10, 6.4); return laubKarte(n, g, [112, 104, 100]);
+}
+/** Jahreszeit für alle Laubkarten des Baukastens, sofort beim Wechsel der Ausgabe */
+function laubWechsel(kahl) { laubKahl = kahl; if (!laubMat) return; const u = laubMat.userData; laubMat.map = kahl ? u.kahl ??= reisig() : u.voll; laubMat.alphaTest = kahl ? .22 : .4; }
 function laubMaterial() {
   if (laubMat) return laubMat; const n = 256, c = new OffscreenCanvas(n, n), g = c.getContext('2d', { willReadFrequently: true }), r = zufall(77);
   for (let i = 0; i < 240; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * n * .42, x = n / 2 + Math.cos(a) * d, y = n / 2 + Math.sin(a) * d, l = i / 240, s = 9 + r() * 9; g.save(); g.translate(x, y); g.rotate(r() * 6.283); g.fillStyle = `hsl(${78 + r() * 34} ${38 + r() * 14}% ${25 + l * 21 + r() * 7}%)`; g.beginPath(); g.moveTo(0, -s); g.quadraticCurveTo(s * .62, -s * .1, 0, s); g.quadraticCurveTo(-s * .62, -s * .1, 0, -s); g.fill(); g.strokeStyle = 'rgba(30,50,15,.25)'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, -s); g.lineTo(0, s); g.stroke(); g.restore(); }
-  const d = g.getImageData(0, 0, n, n), p = d.data; for (let i = 0; i < p.length; i += 4) if (p[i + 3] < 128) { p[i] = 84; p[i + 1] = 106; p[i + 2] = 50; }
-  const t = new THREE.DataTexture(new Uint8Array(p.buffer.slice(0)), n, n, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true;
-  return laubMat = new THREE.MeshStandardMaterial({ map: t, alphaTest: .4, vertexColors: true, roughness: .9, side: THREE.DoubleSide, name: 'laubkarten' });
+  laubMat = new THREE.MeshStandardMaterial({ map: laubKarte(n, g, [84, 106, 50]), alphaTest: .4, vertexColors: true, roughness: .9, side: THREE.DoubleSide, name: 'laubkarten' }); laubMat.userData.voll = laubMat.map; laubWechsel(laubKahl); return laubMat;
 }
 
 /** Text oder Zeichnung als Textur: draw(g, w, h) */
@@ -97,7 +104,7 @@ export function welle(pts, d = .6) {
 const flaeche = (p) => { let a = 0; for (let i = 0, n = p.length; i < n; i++) { const q = p[(i + 1) % n]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return a / 2; };
 
 export class Bau {
-  constructor(ctx, { x = 0, z = 0, rot = 0, seed = 1 } = {}) { this.ctx = ctx; this.x = x; this.z = z; this.rot = rot; this.s = Math.sin(rot); this.c = Math.cos(rot); this.T = new Map(); this.r = zufall(seed); this.col = []; this.extra = []; }
+  constructor(ctx, { x = 0, z = 0, rot = 0, seed = 1 } = {}) { if (!laubBus && ctx.bus) { laubBus = true; ctx.bus.on('edition', () => laubWechsel(edition.winter)); } this.ctx = ctx; this.x = x; this.z = z; this.rot = rot; this.s = Math.sin(rot); this.c = Math.cos(rot); this.T = new Map(); this.r = zufall(seed); this.col = []; this.extra = []; }
   /** örtlich -> Welt */
   w(x, z) { return [this.x + x * this.c + z * this.s, this.z - x * this.s + z * this.c]; }
   /** Welt -> örtlich */

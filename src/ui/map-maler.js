@@ -1,6 +1,7 @@
 // Zeichnet die Kacheln des Stadtplans (ohne Schrift, ohne Zeichen). Läuft im Worker (map-worker.js) oder, wo es keinen gibt, in kleinen Häppchen im Hauptfaden.
 // Stil: alter Kupferstich, neu gedruckt. Papier, Tinte, flussgrüne Flächen mit Uferlinien, Schraffuren statt Farben.
 import { X0, X1, Z0, Z1, TILE, NTX, NTZ } from '../core/geo.js';
+import { boeden } from '../world/plaetze.js';
 
 /** Kantenlänge einer Kachel in Gerätepixeln */
 export const KACHEL = 512;
@@ -39,7 +40,7 @@ export class Maler {
     try {
       const im = await createImageBitmap(b, { colorSpaceConversion: 'none' }), n = 240, [, g] = flaeche(GW, n, { willReadFrequently: true }), a = new Uint8Array(GW * GH);
       for (let y = 0; y < GH; y += n) { g.drawImage(im, 0, -y); const d = g.getImageData(0, 0, GW, n).data; for (let i = 0, k = y * GW; i < d.length; i += 4) a[k++] = d[i]; if (this.atem) await this.atem(); }
-      im.close(); const kl = [a]; let W = GW, H = GH, q = a;
+      im.close(); boeden(a); const kl = [a]; let W = GW, H = GH, q = a;
       for (let s = 0; s < 3; s++) { const w = W >> 1, h = H >> 1, o = new Uint8Array(w * h); for (let y = 0, k = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * 2 * W + x * 2, A = q[i], B = q[i + 1], C = q[i + W], D = q[i + W + 1]; o[k++] = A === B || A === C || A === D ? A : B === C || B === D ? B : C === D ? C : x + y & 1 ? A : D; } kl.push(o); q = o; W = w; H = h; if (this.atem) await this.atem(); }
       this.kl = kl;
     } catch (e) { console.warn('[karte] ground.png', e); }

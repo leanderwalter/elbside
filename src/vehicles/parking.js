@@ -1,5 +1,6 @@
 // Geparkte Autos: feste Stellplätze an Wohnstraßen und auf Parkplätzen rund um den Spieler, je Platz immer dasselbe Auto.
 import { takt } from '../core/takt.js';
+import { KAUFLAND, stellplaetze } from '../world/plaetze.js';
 import { rand, ragt, tuerNah, halteNah, stammNah, streckeBox } from '../world/furniture-frei.js';
 const R_IN = 150, R_OUT = 185, WENIG = .6 /* Anteil der Stellplätze, die besetzt sind: die Straßen sollen nicht zugeparkt wirken */, MAX = 38;
 /** Luft zu fremden Fahrbahnen, zu Wegen und zur Fußgängerzone */
@@ -44,7 +45,7 @@ export class Parking {
   }
   /** Parkplatz (POI) mit Reihen auf der Asphaltfläche */
   lot(p) {
-    let l = this.lots.get(p); if (l) return l; this.lots.set(p, l = []); const { world } = this.ctx, q = world.roads.nearest(p.x, p.z, 60, (e) => e.c <= 6), h = q?.heading ?? 0, s = Math.sin(h), c = Math.cos(h), ok = (x, z) => { const k = world.classAt(x, z); return k === 7 || k === 4; }, id = Math.round(p.x) * 131 + Math.round(p.z), da = [];
+    let l = this.lots.get(p); if (l) return l; this.lots.set(p, l = []); if (Math.hypot(p.x - 1494.6, p.z + 1435.5) < 5) { /* Kaufland: auf den gemalten Plätzen */ stellplaetze(this.ctx.world).forEach((s, i) => { if (s.voll) { const [x, z] = KAUFLAND.welt(s.b, s.l + (hash(i, 3) - .5) * .3); l.push({ x, z, heading: KAUFLAND.h + ((s.s > 0) !== hash(i, 5) < .25 ? Math.PI : 0) + (hash(i, 9) - .5) * .05, key: 'k' + i, r: hash(i, 77), seed: i * 17 + 5 }); } }); return l; } const { world } = this.ctx, q = world.roads.nearest(p.x, p.z, 60, (e) => e.c <= 6), h = q?.heading ?? 0, s = Math.sin(h), c = Math.cos(h), ok = (x, z) => { const k = world.classAt(x, z); return k === 7 || k === 4; }, id = Math.round(p.x) * 131 + Math.round(p.z), da = [];
     for (const o of this.orte ??= world.pois('parking')) { if (o === p) break; if (Math.abs(o.x - p.x) < 90 && Math.abs(o.z - p.z) < 90) da.push(...this.lot(o)); } world.roads.nearest(p.x, p.z, 60, (e) => { if (e.c <= 6) da.push(...this.edge(e)); return false; }); // Plätze früherer Parkplätze und am Straßenrand gehen vor
     for (let i = -14; i <= 14; i++) for (let j = -3; j <= 3; j++) { if (hash(id, i, j + 50) > .42 * WENIG) continue; const row = j * 8 + (j & 1 ? -.6 : .6), col = i * 2.65, x = p.x + c * row + s * col, z = p.z - s * row + c * col; if (!ok(x, z)) continue; const hh = h + Math.PI / 2 + (j & 1 ? Math.PI : 0) + (hash(id, i, j + 9) - .5) * .06, f = [-Math.sin(hh) * 2.1, -Math.cos(hh) * 2.1]; if (!ok(x + f[0], z + f[1]) || !ok(x - f[0], z - f[1])) continue; const r = world.roads.nearest(x, z, 8, (e) => e.c <= 6); if (r && r.dist < r.edge.w / 2 + 2.2 || !this.taugt(x, z, hh) || da.some((o) => eng(o, { x, z, heading: hh }))) continue; l.push({ x, z, heading: hh, key: `p${id}:${i}:${j}`, r: hash(id, i, j + 77), seed: id + i * 17 + j }); } return l;
   }

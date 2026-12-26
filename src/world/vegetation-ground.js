@@ -44,8 +44,8 @@ export class GroundPlants {
     this._shore(w); this._plots(w); this.avoid = [...w.pois?.('pier') ?? [], ...w.pois?.('slipway') ?? []];
     const F = [[30, 42], [48, 64], [66, 84]][q], R = [[80, 110], [140, 185], [200, 260]][q];
     this.meadow = new Cells(16, F[1], crossed(3, 1.05, 0, 1), plantMaterial('small', { fade: F, schmal: .25 }), (x, z, s) => this._meadow(x, z, s), root, 'wiesenblumen');
-    this.reed = new Cells(48, R[1], crossed(4, 1.35, LAYER.reed, .5), plantMaterial('small', { fade: R }), (x, z, s) => this._reed(x, z, s), root, 'schilf');
-    const h = hedgePiece(); this.hedge = new Cells(48, R[1], h.geo, plantMaterial('small', { fade: R }), (x, z, s) => this._hedge(x, z, s), root, 'hecken');
+    this.reed = new Cells(48, R[1], crossed(4, 1.35, LAYER.reed, .5), plantMaterial('small', { fade: R, frei: true }), (x, z, s) => this._reed(x, z, s), root, 'schilf');
+    const h = hedgePiece(); this.hedge = new Cells(48, R[1], h.geo, plantMaterial('small', { fade: R, frei: true }), (x, z, s) => this._hedge(x, z, s), root, 'hecken');
     const hm = this.hedge, all = h.geo.index.count; hm.mesh.castShadow = q > 0; hm.mesh.customDepthMaterial = depthMaterial('small', { fade: R }); hm.mesh.onBeforeShadow = () => hm.g.setDrawRange(0, h.box); hm.mesh.onAfterShadow = () => hm.g.setDrawRange(0, all);
     this.list = [this.meadow, this.hedge, this.reed]; this.boxes = new Map(); this.pp = { x: 1e9, z: 1e9 };
     this._ortho();
