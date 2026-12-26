@@ -6,6 +6,7 @@ import { Kit, level } from './dsp.js';
 import { MotorKern } from './engine-core.js';
 import './weihnacht-klang.js'; // Winterklänge tragen sich in FX und INSTR ein
 import './waffen-klang.js'; // gekaufte Waffen, trägt sich in FX ein
+import './waffen-klang-rakete.js'; import './waffen-klang-feuer.js'; import './waffen-klang-strom.js'; import './waffen-klang-luft.js'; // die groben Sachen
 export function render(art, a) {
   if (art === 'fx' || art === 'hold') { const r = renderFx(a[0], a[1], art === 'hold'); return r && { ...r, loop: art === 'hold' || !!FX[a[0]].loop }; }
   if (art === 'note') return renderNote(a[0], a[1]);

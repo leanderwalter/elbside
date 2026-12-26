@@ -7,9 +7,17 @@ const BILD = {
   mp: '<path d="M4 14h20v-3h52v3h26v7H76v3H62l4 20H54l-4-19h-6l-2 4h-6l-6 15H20l5-19H8v14H4z"/><circle cx="26" cy="17" r="8" fill="none" stroke="currentColor" stroke-width="3"/>',
   fern: '<path d="M1 20l26-3h16l75 2v4H84v3H52l-6 6h-6l-4-6-12 3-22 9z"/><path d="M34 4h10v2h22V3h14v11H66v-3h-8v6h-5v-6h-9v2H34z"/>',
   boeller: '<path d="M8 6h84v22H58l-3 5h-7l-2-4-5 17H29l5-19H8z"/><path d="M95 8h9l10 9-10 9h-9z"/>',
+  tacker: '',
+  flammen: '',
+  minigun: '',
+  blitz: '',
+  ofenrohr: '',
+  sauger: '',
+  gans: '',
+  luftschlag: '',
   senf: '<path d="M8 23h16v-4h14V6h34v13h22v3h12v5H94v5H60l-3 5h-7l-2-5-5 14H31l5-17H24v-4H8z"/><path d="M50 2h10v4H50z"/>',
 };
-export const umriss = (id) => `<svg viewBox="0 0 120 48" aria-hidden="true" fill="currentColor">${BILD[id] ?? BILD.pistole}</svg>`;
+export const umriss = (id) => `<svg viewBox="0 0 120 48" aria-hidden="true" fill="currentColor">${BILD[id] || BILD.pistole}</svg>`;
 export class Anzeige {
   constructor(ctx) { this.ctx = ctx; this.t = 0; }
   leiste(L, an, S) {
