@@ -11,6 +11,12 @@ export const RUDI = {
   erst: ['Psst. Komm ran, aber guck normal. Noch normaler. Egal.', 'Rudi Rohrbruch, An- und Verkauf. Das da hinten sind Rohre. Manche haben Griffe.', 'Wenn du mal knapp bist: Mein Schwager Manni hat immer ein krummes Ding offen. Steht jetzt in deinem Handy.'],
   gekauft: ['Schönes Stück. Hat vorher einem Herrn gehört, der nie hier war.', 'Eingewickelt? In die Zeitung von gestern?', 'Nicht auf die Ente zielen. Die Ente gehört Manni.', 'Viel Spaß damit. Und wenn einer fragt: Klempnerbedarf.'],
   munition: ['Nicht alles auf einmal.', 'Das Zeug wird auch nicht billiger. Dafür sorg ich.', 'Bitte sehr. Kühl und trocken lagern, wie Knäckebrot.'], arm: ['Anschreiben? Bei mir? Mit deinem Gesicht?', 'Für das Geld kriegst du einen Dübel.'], voll: ['Mehr passt nicht in deine Jacke. Ich hab nachgemessen.'],
+  alles: ['Einmal alles. Du bist der Grund, warum ich nachts wach liege. Vor Freude.', 'Volle Taschen, leeres Portemonnaie. So gehört sich das.', 'Sag deiner Hose, es tut mir leid.'],
+  hinten: ['Hinterzimmer. Kopf einziehen, Klappe halten, nichts anlecken.', 'Hier hinten gibt’s keine Quittung. Hier hinten gibt’s nicht mal hier hinten.', 'Fass nur an, was du bezahlen kannst. Also erst mal nichts.', 'Das meiste ist gebraucht. Einmal. Danach wollte es keiner mehr zurückhaben.'],
+  dazu: {
+    tacker: 'Aber nicht an die Kirchentür. Da hängt schon was.', flammen: 'Grillen ist am Elbufer verboten. Stand auf dem Schild. Das Schild gibt’s nicht mehr.', minigun: 'Der Bauer sucht den noch. Fahr nicht durch Reinsdorf.', blitz: 'Gummistiefel hab ich keine. Brauchst du aber.',
+    ofenrohr: 'Vorn ist da, wo es rauskommt. Merk dir das.', sauger: 'Beutel wechselt er selbst. Fragen stellt er keine.', gans: 'Nicht in die Augen gucken. Die merkt sich Gesichter.', luftschlag: 'Wenn’s rot raucht, lauf. Wenn du den Rauch nicht siehst, stehst du drin.',
+  },
 };
 export const MANNI = {
   name: 'Manni', auto: ['Oh. Ein Auto. Ganz allein unterwegs, das arme.', 'Hübsch. Warm ist es auch noch. Also der Motor.', 'Hat das einen Besitzer? Halt, sag nichts.'], weg: ['Verkauft. Morgen ist das ein anderes Auto.', 'Den Kindersitz behalt ich. Für den Dackel.', 'Und jetzt lauf weg. Aber langsam, sonst fällt’s auf.'],

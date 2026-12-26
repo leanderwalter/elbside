@@ -8,6 +8,7 @@ import { ARTEN } from './waffen-arten.js';
 import { Arsenal } from './waffen-arsenal.js';
 import { Flug } from './waffen-knall.js';
 import { Anzeige } from './waffen-anzeige.js';
+import { WaffenRad } from './waffen-rad.js';
 const { sin, cos, hypot, atan2, asin, abs, min, max, exp, random, sqrt, PI } = Math, wk = (a) => atan2(sin(a), cos(a)), klemm = (v, a, b) => v < a ? a : v > b ? b : v;
 const SCHULE = { x: 950, z: -1117, r: 130 };
 const O = new THREE.Vector3(), D = new THREE.Vector3(), V = new THREE.Vector3(), W = new THREE.Vector3(), N = new THREE.Vector3(), MU = new THREE.Vector3(), ZI = new THREE.Vector3(), RI = new THREE.Vector3(0, 0, -1);
@@ -31,7 +32,7 @@ function kasten(v, hw, y0, y1, hl, zm = 0) {
 export default {
   id: 'waffe', gaeste: new Set() /* Gegner aus den Coups (story/coup/ronny.js): { gast, pos, groesse, p }; Dinge ohne Figur dazu rund: Halbmesser (Fässer) */, an: false, zielt: false, art: ARTEN.pistole, visier: null, magazin: ARTEN.pistole.magazin, laedt: 0, bild: null,
   async init(ctx) {
-    this.ctx = ctx; Object.assign(this, { takt: 0, anschlag: 0, blueh: 0, rueck: 0, treffT: 0, heb: 0, ruheT: 0, freiT: 0, hierT: 0, warnT: 0, zornT: 0, klick: false, vonLT: false, geht: false, seh: 0, geduckt: [], geister: [], kaputt: 0, ruhig: 0, leerT: 0, rohr: false, rohrAn: false, nach: null }); this.arsenal = new Arsenal(ctx); this.flug = new Flug(ctx, this); this.anzeige = new Anzeige(ctx); this.krass = new Map(); for (const A of this.arsenal.liste()) this._krass(A.id); for (const e of ['minigame:start', 'story:start', 'mission:start']) ctx.bus.on(e, () => { for (const k of this.krass.values()) k.leer?.(); }); ctx.bus.on('waffen:neu', ({ id } = {}) => { if (id) this._krass(id);  if (!this.arsenal.hat(this.art.id)) this.weg(); }); ctx.bus.on('photo:on', () => { this._rohr(false); this.rohrAn = false; }); /* im Fotomodus steht die Zeit, update() läuft nicht */
+    this.ctx = ctx; Object.assign(this, { takt: 0, anschlag: 0, blueh: 0, rueck: 0, treffT: 0, heb: 0, ruheT: 0, freiT: 0, hierT: 0, warnT: 0, zornT: 0, klick: false, vonLT: false, geht: false, seh: 0, geduckt: [], geister: [], kaputt: 0, ruhig: 0, leerT: 0, rohr: false, rohrAn: false, nach: null }); this.arsenal = new Arsenal(ctx); this.flug = new Flug(ctx, this); this.anzeige = new Anzeige(ctx); this.rad = new WaffenRad(ctx, this); this.krass = new Map(); for (const A of this.arsenal.liste()) this._krass(A.id); for (const e of ['minigame:start', 'story:start', 'mission:start']) ctx.bus.on(e, () => { for (const k of this.krass.values()) k.leer?.(); }); ctx.bus.on('waffen:neu', ({ id } = {}) => { if (id) this._krass(id);  if (!this.arsenal.hat(this.art.id)) this.weg(); }); ctx.bus.on('photo:on', () => { this._rohr(false); this.rohrAn = false; }); /* im Fotomodus steht die Zeit, update() läuft nicht */
     /** steht in player.fireHandler, solange die Pistole in der Hand ist: Tritt und Schneeball schweigen */ this.nichts = () => {};
     for (const e of ['minigame:start', 'story:start', 'pause']) ctx.bus.on(e, (v) => v !== false && this.weg()); // in der Pause läuft update() nicht
     try { const m = await BILD?.(); if (m?.WaffenBild) this.bild = new m.WaffenBild(ctx); } catch (e) { console.warn('[waffe] ohne Bild', e); }
@@ -62,10 +63,10 @@ export default {
     this._rohr(false); this.rohrAn = false; this._merke(); this.arsenal.waehle(id); this._nimm(id); this.takt = .38; this.anschlag = this.blueh = this.rueck = 0; this.visier = null; this.ctx.audio?.play?.('pistole_raus', { vol: .7, pos: this.ctx.player.pos }); this.anzeige.leiste(this.arsenal.liste(), id, this.arsenal); return true;
   },
   _merke() { if (!this.art.ohneEnde) this.arsenal.setze(this.art.id, this.magazin); this.arsenal.ruhe(); },
-  /** Ziffern, Mausrad, Knopf: nur wenn man mehr als die Pistole hat */
+  /** Ziffern, Mausrad, Knopf (gehalten: waffen-rad.js): nur wenn man mehr als die Pistole hat */
   _rad(I, g) {
-    if (!this.arsenal.mehrere || g || this._nurPistole()) return; const L = this.arsenal.liste(); for (const c of I.keysTyped ?? []) { const z = /^Digit([1-9])$/.exec(c), A = z && L[z[1] - 1]; if (A) { this.wechsle(A.id); return; } } if (!this.an) return;
-    let d = 0; if (I.wheel && !this.rohr) { d = Math.sign(I.wheel); I.wheel = 0; } if (I.pressed('waffenwahl')) { I.eat('waffenwahl'); I.eat('winken'); d = 1; } if (d && L.length > 1) this.wechsle(L[(L.indexOf(this.art) + d + L.length) % L.length].id);
+    if (!this.arsenal.mehrere || g || this._nurPistole()) return this.rad.zu(); const L = this.arsenal.liste(), R = this.rad.schritt(I, L); if (R === 'offen') return; for (const c of I.keysTyped ?? []) { const z = /^Digit([1-9])$/.exec(c), A = z && L[z[1] - 1]; if (A) { this.wechsle(A.id); return; } } if (!this.an) return;
+    let d = 0; if (I.wheel && !this.rohr) { d = Math.sign(I.wheel); I.wheel = 0; } if (R === 'kurz') d = 1; if (d && L.length > 1) this.wechsle(L[(L.indexOf(this.art) + d + L.length) % L.length].id);
   },
   /** Blick durchs Zielfernrohr: solange die Ich-Ansicht, das Mausrad zoomt. Am Gamepad Steuerkreuz ↑↓ stufenlos, am kleinen Controller B in drei Stufen */
   _rohr(an, dt = 0) {
@@ -80,7 +81,7 @@ export default {
     this._b('zeigen', true); bus.emit('waffe:an', { an: true }); return true;
   },
   weg() {
-    if (!this.an) return; const { player: P, bus } = this.ctx; this._k('weg'); this._rohr(false); this.rohrAn = false; this._merke(); this.anzeige.weg(); this.visier = this.nach = null; this.an = this.zielt = this.vonLT = false; this.laedt = this.anschlag = this.treffT = 0; if (P.fireHandler === this.nichts) P.fireHandler = null; /* der Schneeball meldet sich im nächsten Bild selbst zurück */ this._langsam(false);
+    this.rad.zu(); if (!this.an) return; const { player: P, bus } = this.ctx; this._k('weg'); this._rohr(false); this.rohrAn = false; this._merke(); this.anzeige.weg(); this.visier = this.nach = null; this.an = this.zielt = this.vonLT = false; this.laedt = this.anschlag = this.treffT = 0; if (P.fireHandler === this.nichts) P.fireHandler = null; /* der Schneeball meldet sich im nächsten Bild selbst zurück */ this._langsam(false);
     this._b('zeigen', false); this._b('fadenkreuz', { sichtbar: false, zielt: false, streuung: 0, treffer: false }); bus.emit('waffe:an', { an: false });
   },
   /** beim Zielen geht man Schritt */
@@ -94,15 +95,15 @@ export default {
     if (I.pressed('waffe') && !(P.vehicle && pad && !I.klein && (g === 'hier' || P.vehicle.airborne || P.vehicle.luft > .1)) /* RB: im Flugzeug Ruder, im Sprung Salto */) { I.eat('waffe'); if (this.an) this.weg(); else if (!g) this.zieh(); else if (g === 'hier') this._nicht(); } else if (!this.an && !g && pad && !P.vehicle && I.pressed('aim') && this.zieh()) this.vonLT = true;
     this._rad(I, g); if (!this.an) return;
     // Der erste Klick ohne gefangene Maus fängt nur die Maus ein
-    const taste = I.bind.fire.k?.some((k) => I.keys.has(k)); if (I.pressed('fire')) this.klick = !taste && !pad && !virt && !I.finger && !I.locked; if (!I.down('fire')) this.klick = false; const ab = I.down('fire') && !this.klick && !g; if (I.finger && I.pressed('fire') && !g && !P.vehicle) { this.daumT = .75; this.zielT = this.selbstT = 0; this.vor = this.visier ? 0 : .35; } I.eat('fire'); // Finger: Der Druck auf „Schuss“ schwenkt zum Gegner, der erste Schuss wartet kurz darauf
-    if (I.finger && this.art.zoom && I.pressed('aim')) this.rohrAn = !this.rohrAn; /* am Handy schaltet der Knopf um, der Daumen muss ja noch zielen */ if (P.vehicle) this.rohrAn = false; /* im Sattel gibt es den Knopf nicht */ this.zielt = !g && (I.down('aim') && (I.locked || pad || !!I.finger) || this.rohrAn && !!I.finger); this._rohr(this.zielt && !!this.art.zoom && !P.vehicle && !this.laedt, dt); if (this.rohr && cam) { const n = ctx.time.now; cam.yaw += cos(n * 1.3) * .0016 * dt; cam.pitch += cos(n * 2.1) * .0014 * dt; } /* Atem */ this._langsam(this.zielt && !P.vehicle); if (cam) this._haftet(dt); if (ctx.time.frame % 3 === 0) this._pfeile(); if (ab || this.zielt) this.ruheT = 0; else if ((this.ruheT += dt) > 5 && this.vonLT) return this.weg(); // mit LT gezogen: steckt von allein wieder weg
+    const taste = I.bind.fire.k?.some((k) => I.keys.has(k)); if (I.pressed('fire')) this.klick = !taste && !pad && !virt && !I.finger && !I.locked; if (!I.down('fire')) this.klick = false; const ab = I.down('fire') && !this.klick && !g && !this.rad.still; if (I.finger && I.pressed('fire') && !g && !P.vehicle) { this.daumT = .75; this.zielT = this.selbstT = 0; this.vor = this.visier ? 0 : .35; } I.eat('fire'); // Finger: Der Druck auf „Schuss“ schwenkt zum Gegner, der erste Schuss wartet kurz darauf
+    if (I.finger && this.art.zoom && I.pressed('aim')) this.rohrAn = !this.rohrAn; /* am Handy schaltet der Knopf um, der Daumen muss ja noch zielen */ if (P.vehicle) this.rohrAn = false; /* im Sattel gibt es den Knopf nicht */ this.zielt = !g && !this.rad.still && (I.down('aim') && (I.locked || pad || !!I.finger) || this.rohrAn && !!I.finger); this._rohr(this.zielt && !!this.art.zoom && !P.vehicle && !this.laedt, dt); if (this.rohr && cam) { const n = ctx.time.now; cam.yaw += cos(n * 1.3) * .0016 * dt; cam.pitch += cos(n * 2.1) * .0014 * dt; } /* Atem */ this._langsam(this.zielt && !P.vehicle); if (cam) this._haftet(dt); if (ctx.time.frame % 3 === 0) this._pfeile(); if (ab || this.zielt) this.ruheT = 0; else if ((this.ruheT += dt) > 5 && this.vonLT) return this.weg(); // mit LT gezogen: steckt von allein wieder weg
     this.takt -= dt; this.anschlag = max(0, this.anschlag - dt); this.treffT = max(0, this.treffT - dt); this.blueh *= exp(-5 * dt);
     if (this.nach && (this.nach.t -= dt) <= 0) { ctx.audio?.play?.(this.nach.n, { vol: .9, pos: P.pos }); this.nach = null; } this._laden(dt, ab); const bereit = this.art.art !== 'krass' || this.krass.has(this.art.id) && this._k('vor', dt, ab && !this.laedt && this.magazin > 0) !== false;
     if (this.rueck > 0 && cam) { const q = this.rueck * (1 - exp(-7 * dt)); this.rueck -= q; cam.pitch += q; if (this.rueck < 2e-4) this.rueck = 0; } if (this.heb > 0 && cam) { this.heb -= dt; if (I.look?.y) this.heb = 0; else cam.pitch += (.05 - cam.pitch) * (1 - exp(-9 * dt)); }
     let los = false; if (this.vor > 0) { this.vor -= dt; if (!this.haft || this.vor <= 0 || abs(this.haftA) < .07) { this.vor = 0; los = !g; } }
     if ((los || ab && !(this.vor > 0)) && this.takt <= 0 && !this.laedt && this.magazin > 0 && bereit) this._schuss(); else if (this.zielt || this.anschlag > 0 || ctx.time.frame % 4 === 0) this.visier = this._ziel(0).ped ?? null;
     if (!P.vehicle && !g && (this.zielt || this.anschlag > 0)) P.heading = wk(P.heading + wk(atan2(-RI.x, -RI.z) - P.heading) * (1 - exp(-18 * dt)));
-    this._b('fadenkreuz', { sichtbar: !g, zielt: this.zielt, streuung: this._streu(), treffer: this.treffT > 0 });
+    this._b('fadenkreuz', { sichtbar: !g && !this.rad.offen, zielt: this.zielt, streuung: this._streu(), treffer: this.treffT > 0 });
   },
   _laden(dt, ab) {
     const A = this.art, S = this.arsenal, da = S.vorrat(A.id); if (this.laedt) {
@@ -113,7 +114,7 @@ export default {
     if (!da) { if (ab && this.magazin <= 0 && this.takt <= 0) { this.takt = .4; this.ctx.audio?.play?.('pistole_leer', { vol: .9, pos: this.ctx.player.pos }); if (this.leerT <= 0) { this.leerT = 9; this.ctx.ui?.toast?.({ de: `${A.name} ist leer. Nachschub gibt’s bei Rudi im Hafen.` }); } } return; }
     if (this.magazin <= 0 && this.takt < .08 || this.magazin < A.magazin && this.takt <= 0 && this.ruhig > (A.einzel ? .8 : 3.5) && !this.rohr) this.laedt = .001; // in Ruhe füllt sie sich von allein auf
   },
-  late(dt) { if (!this.bild || !(dt > 0)) return; const P = this.ctx.player; this._b('update', dt, { an: this.an && !P.climb && !P.tumble && !P.entering && !P.seat, zielt: this.zielt || this.anschlag > 0, laedt: this.laedt, richtung: RI, fahrt: !!P.vehicle }); },
+  late(dt) { if (this.rad.offen && this._grund()) this.rad.zu(); /* läuft auch, wenn update() steht */ if (!this.bild || !(dt > 0)) return; const P = this.ctx.player; this._b('update', dt, { an: this.an && !P.climb && !P.tumble && !P.entering && !P.seat, zielt: this.zielt || this.anschlag > 0, laedt: this.laedt, richtung: RI, fahrt: !!P.vehicle }); },
   _streu() { const P = this.ctx.player, v = P.vehicle, sp = v ? 0 : hypot(P.vel.x, P.vel.z); return (this.zielt ? this.art.streu[0] : this.art.streu[1] + (v ? .001 : 0)) + this.blueh * (this.zielt ? .5 : 1) + min(.014, sp * .002); },
 
   // --- Zielen ---
