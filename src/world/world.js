@@ -13,7 +13,7 @@ const key = (i, j) => i * 73856093 ^ j * 19349663, LEER = [], STRASSE = ['asphal
 export default {
   id: 'world',
   async init(ctx) {
-    this.ctx = ctx; this.colliders = new Map(); this.tiles = new Map(); this.stamp = 0;
+    this.ctx = ctx; this.colliders = new Map(); this.tiles = new Map(); this.stamp = 0; this.gruben = []; this.gb = [1e9, 1e9, -1e9, -1e9];
     const [ter, roads, water, poi, rail, meta, ground] = await Promise.all([get('terrain.bin', 'arrayBuffer'), get('roads.json', 'json'), get('water.json', 'json'), get('poi.json', 'json'), get('rail.json', 'json'), get('meta.json', 'json'), this._classes()]);
     this.h = ter && ter.byteLength >= W * H * 2 ? new Int16Array(ter, 0, W * H) : new Int16Array(W * H).fill(900);
     this.classes = ground; this.meta = meta ?? {}; this.rail = rail ?? { lines: [], platforms: [], main: [] }; this.poi = poi?.poi ?? [];
@@ -35,10 +35,28 @@ export default {
   normal(x, z, out) { const e = 2, a = this.height(x - e, z), b = this.height(x + e, z), c = this.height(x, z - e), d = this.height(x, z + e); return (out ?? new this.ctx.THREE.Vector3()).set(a - b, 2 * e, c - d).normalize(); },
   /** Begehbare Oberfläche an (x,z), höchstens yHint + step hoch: Gelände, Brücken, begehbare Körper. -> {y, kind, collider} */
   ground(x, z, yHint = 1e9, step = .55) {
-    let y = this.height(x, z), kind = 'terrain', col = null;
+    let y = this.height(x, z), kind = 'terrain', col = null; const G = this.gb; if (x > G[0] && x < G[2] && z > G[1] && z < G[3]) { const g = this.inGrube(x, z, yHint); if (g) { y = g.y0; kind = 'grube'; } }
     for (const c of this._at(x, z)) if (c.walkable) { const t = c.top ? c.top(x, z) : c.y1; if (t != null && t > y && t <= yHint + step && inside(c, x, z)) { y = t; kind = c.kind ?? 'solid'; col = c; } }
     return { y, kind, collider: col };
   },
+  // --- Gruben ---
+  /** Untergeschoss: Innerhalb des Umrisses pts ([[x, z], ...] oder flach) gibt es unterhalb von y1 (Oberkante, meist der Erdgeschossboden) kein Gelände, der Grund liegt auf y0. height() bleibt überall, wie es ist;
+   *  wer drinnen einen Mindestboden braucht, fragt boden(x, z, y). ground(), raycast(), Geländenetz und Kamera kennen Gruben von selbst. vor: [{x, z, h}, ...] = freie Stellen draußen vor den Türen (dorthin setzen Teleport und Karte). -> entfernen() */
+  grube({ pts, y0, y1, vor = [], name }) {
+    const p = Array.isArray(pts[0]) ? pts.flat() : [...pts], g = { pts: p, y0, y1, vor, name, bb: [1e9, 1e9, -1e9, -1e9] }; for (let i = 0; i < p.length; i += 2) { g.bb[0] = Math.min(g.bb[0], p[i]); g.bb[1] = Math.min(g.bb[1], p[i + 1]); g.bb[2] = Math.max(g.bb[2], p[i]); g.bb[3] = Math.max(g.bb[3], p[i + 1]); }
+    const kasten = () => { this.gb = this.gruben.reduce((b, q) => [Math.min(b[0], q.bb[0]), Math.min(b[1], q.bb[1]), Math.max(b[2], q.bb[2]), Math.max(b[3], q.bb[3])], [1e9, 1e9, -1e9, -1e9]); }; this.gruben.push(g); kasten(); this.ctx?.bus?.emit('world:grube', { g });
+    return () => { const i = this.gruben.indexOf(g); if (i < 0) return; this.gruben.splice(i, 1); kasten(); this.ctx?.bus?.emit('world:grube', { g, weg: true }); };
+  },
+  /** Grube, in der (x, z) liegt und deren Oberkante über y liegt, sonst null. Ohne y zählt nur der Umriss. */
+  inGrube(x, z, y = -1e9) { const G = this.gb; if (!(x > G[0] && x < G[2] && z > G[1] && z < G[3])) return null; for (const g of this.gruben) if (y < g.y1 && x > g.bb[0] && x < g.bb[2] && z > g.bb[1] && z < g.bb[3] && pip(g.pts, x, z)) return g; return null; },
+  /** Schritt von draußen über den Umriss einer Grube? Für alle, die draußen bleiben: Passanten, Bolle */
+  schwelle(x0, z0, x1, z1) { return !!this.gruben.length && !!this.inGrube(x1, z1) && !this.inGrube(x0, z0); },
+  /** freie Stelle draußen vor der nächsten Tür, wenn (x, z) in einem begehbaren Haus mit Grube liegt: {x, z, h (Blick zur Tür)}, sonst null. von {x, z}: die Tür, die von dort aus am nächsten liegt */
+  vorTuer(x, z, von = { x, z }) { let b = null, m = 1e9; for (const v of this.inGrube(x, z)?.vor ?? []) { const d = Math.hypot(v.x - von.x, v.z - von.z); if (d < m) { m = d; b = v; } } return b; },
+  /** tiefster Grund für etwas, das sich auf Höhe y befindet: Gelände, in einem Untergeschoss dessen Sohle */
+  boden(x, z, y) { return this.inGrube(x, z, y)?.y0 ?? this.height(x, z); },
+  /** Unterkante des nächsten Körpers über der Höhe y (Decke, Treppenlauf, Dach), sonst Infinity */
+  decke(x, z, y) { let u = Infinity; for (const c of this._at(x, z)) if (c.y0 > y && c.y0 < u && !c.ghost && c.kind !== 'vehicle' && inside(c, x, z)) u = c.y0; return u; },
   classAt(x, z) { if (!this.classes) return 0; const i = (x - X0) / 2 | 0, j = (z - Z0) / 2 | 0; return i < 0 || j < 0 || i >= GW || j >= GH ? 0 : this.classes[j * GW + i]; },
   /** Belag: Name aus SURFACES, Straßen gehen vor */
   surface(x, z) { const r = this.roads.nearest(x, z, 12); if (r && r.dist < r.edge.w / 2 + .2) return ['asphalt', 'cobble', 'paving', 'gravel'][r.edge.s ?? 0]; return SURFACES[this.classAt(x, z)] ?? 'grass'; },
@@ -76,7 +94,8 @@ export default {
   /** Strahl gegen Gelände und Körper. o, d: Vector3 (d normiert). -> {dist, x,y,z, kind, collider} | null */
   raycast(o, d, max = 200, opt = {}) {
     let best = max, res = null; const L = Math.hypot(d.x, d.z);
-    if (!opt.noTerrain) for (let s = 0, p = 0; s <= max; p = s, s += Math.max(.5, Math.min(8, (o.y + d.y * s - this.height(o.x + d.x * s, o.z + d.z * s)) * .5))) if (o.y + d.y * s < this.height(o.x + d.x * s, o.z + d.z * s)) { let a = p, b = s; for (let i = 0; i < 10; i++) { const m = (a + b) / 2; if (o.y + d.y * m < this.height(o.x + d.x * m, o.z + d.z * m)) b = m; else a = m; } best = b; res = { dist: b, kind: 'terrain' }; break; }
+    const G = this.gb, tief = this.gruben.length && Math.min(o.x, o.x + d.x * max) < G[2] && Math.max(o.x, o.x + d.x * max) > G[0] && Math.min(o.z, o.z + d.z * max) < G[3] && Math.max(o.z, o.z + d.z * max) > G[1], h = tief ? (s) => this.boden(o.x + d.x * s, o.z + d.z * s, o.y + d.y * s) : (s) => this.height(o.x + d.x * s, o.z + d.z * s); // nur Strahlen durch eine Grube fragen nach ihrem Umriss
+    if (!opt.noTerrain) for (let s = 0, p = 0; s <= max; p = s, s += Math.max(.5, Math.min(8, (o.y + d.y * s - h(s)) * .5))) if (o.y + d.y * s < h(s)) { let a = p, b = s; for (let i = 0; i < 10; i++) { const m = (a + b) / 2; if (o.y + d.y * m < h(m)) b = m; else a = m; } best = b; res = { dist: b, kind: 'terrain' }; break; }
     const seen = new Set(), test = (c) => { if (seen.has(c) || c.ghost || opt.skip === c) return; seen.add(c);
       const chk = (s) => { if (s > 0 && s < best) { const y = o.y + d.y * s; if (y >= c.y0 && y <= c.y1) { best = s; res = { dist: s, kind: c.kind ?? 'solid', collider: c }; } } };
       if (c.type === 'circle') { const fx = o.x - c.x, fz = o.z - c.z, A = L * L, B = 2 * (fx * d.x + fz * d.z), D = B * B - 4 * A * (fx * fx + fz * fz - c.r * c.r); if (D >= 0 && A > 0) chk((-B - Math.sqrt(D)) / 2 / A); }
@@ -169,7 +188,7 @@ class Roads {
   }
 }
 export function pip(p, x, z) { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > z) !== (p[j + 1] > z) && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; }
-function inside(c, x, z) { return c.type === 'circle' ? (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r : pip(c.pts, x, z); }
+export function inside(c, x, z) { return c.type === 'circle' ? (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r : pip(c.pts, x, z); }
 function edge(p, x, z) { let b = { d: 1e9 }; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) { const ex = p[i] - p[j], ez = p[i + 1] - p[j + 1], l = ex * ex + ez * ez || 1, t = Math.max(0, Math.min(1, ((x - p[j]) * ex + (z - p[j + 1]) * ez) / l)), X = p[j] + ex * t, Z = p[j + 1] + ez * t, d = Math.hypot(x - X, z - Z); if (d < b.d) { const L = Math.sqrt(l); b = { d, x: X, z: Z, nx: ez / L, nz: -ex / L }; } } return b; }
 export function along(e, x, z) { const p = e.p; let b = { d: 1e9 }, s = 0; for (let k = 2; k < p.length; k += 2) { const ex = p[k] - p[k - 2], ez = p[k + 1] - p[k - 1], l = Math.hypot(ex, ez) || 1e-6, t = Math.max(0, Math.min(1, ((x - p[k - 2]) * ex + (z - p[k - 1]) * ez) / l / l)), X = p[k - 2] + ex * t, Z = p[k - 1] + ez * t, d = Math.hypot(x - X, z - Z); if (d < b.d) b = { d, x: X, z: Z, s: s + l * t, heading: Math.atan2(-ex, -ez), y: e.y ? e.y[k / 2 - 1] + (e.y[k / 2] - e.y[k / 2 - 1]) * t : undefined }; s += l; } return b; }
 /** Band um eine Linie als Polygon [x,z,...] */

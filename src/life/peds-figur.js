@@ -59,6 +59,7 @@ export class Ped {
   /** Lage fortschreiben: Kollision, Boden, Drehung */
   schritt(dt, genau) {
     const w = this.peds.ctx.world, p = this.pos; if (this.luft) { this.vy -= 13 * dt; p.y += this.vy * dt; }
+    if ((this.vx || this.vz) && w.schwelle(p.x, p.z, p.x + this.vx * dt, p.z + this.vz * dt)) { this.vx = this.vz = 0; this.gestossen = true; } /* ins Schulhaus läuft keiner der Passanten */
     if (this.vx || this.vz) { p.x += this.vx * dt; p.z += this.vz * dt; if (genau || this.luft) { const c = w.collideCircle(p.x, p.z, this.r, p.y, 1.6, .45); this.gestossen = c.hit; if (c.hit) { p.x = c.x; p.z = c.z; if (this.luft) { const k = this.vx * c.nx + this.vz * c.nz; if (k < 0) { this.vx -= 1.5 * k * c.nx; this.vz -= 1.5 * k * c.nz; } } } } }
     if (genau && !this.luft && !this.sitz && !this.fest && this.v > .05) { const k = this.peds.kram(p.x, p.z, this.r * .6, p.y); if (k) { const dx = p.x - k.x, dz = p.z - k.z, d = Math.hypot(dx, dz) || .01, o = k.r + this.r * .6; p.x = k.x + dx / d * o; p.z = k.z + dz / d * o; } } // an Stuhl und Tisch vorbei, nicht hindurch
     if (genau || this.luft || this.boden == null) this.boden = this.#grund(p.x, p.z, p.y, .7); if (this.luft) { if (p.y <= this.boden && this.vy < 0) { p.y = this.boden; this.luft = false; this.vy = 0; } } else p.y += (this.boden - p.y) * Math.min(1, dt * 14);

@@ -3,6 +3,8 @@
 //   add(form) -> remove()     form: { x, z, w, d, rot } wie ein Kasten von world.addCollider | { x, z, r } | { pts: [[x, z], ...] } (auch flach [x, z, ...]), dazu y0, y1 (Boden bis Decke)
 //                             offen: true = nur ein Dach (Durchgang, Vordach, Laube): trocken, aber weder dumpf noch dunkler, die Kante läuft weich aus
 //                             hall 0..1 = Nachhall des Raums (Kirche 1, Stube 0), dumpf 0..1 (wie viel vom Draußen fehlt, sonst 1), hell = Belichtung bei Tag (sonst 1.25)
+//                             etage: Nummer = Geschoss eines Hauses mit mehreren Ebenen übereinander (auch ohne Angabe erkannt, wenn die Form über einer world.grube liegt): Kamera, Auswegsuche und Karte richten sich danach. ort = Text statt des Straßennamens, z. B. 'Hundertwasserschule, 1. OG'
+//   stock(x, y, z)            wie raum(), aber nur solche Geschosse, und in der Deckendicke dazwischen das nächste
 //   at(x, y, z) -> bool       unter irgendeinem Dach oder in einem Raum?
 //   raum(x, y, z)             der geschlossene Raum an der Stelle (die Form selbst) oder null
 //   decke(x, z)               höchste eingetragene Decke über (x, z), sonst -1e9: unter ihr fällt nichts
@@ -40,6 +42,8 @@ export const innen = {
   _bei(x, z) { return this.zellen.get(key(Math.floor(x / ZELLE), Math.floor(z / ZELLE))) ?? []; },
   at(x, y, z) { for (const t of this._bei(x, z)) if (y > t.f.y0 && y < t.f.y1 && abstand(t, x, z) < 0) return true; return false; },
   raum(x, y, z) { for (const t of this._bei(x, z)) if (!t.f.offen && y > t.f.y0 && y < t.f.y1 && abstand(t, x, z) < 0) return t.f; return null; },
+  stock(x, y, z) { let b = null; for (const t of this._bei(x, z)) { const f = t.f; if (f.offen || y < f.y0 - .35 || y > f.y1 + .35 || !this._geschoss(t) || abstand(t, x, z) >= 0) continue; if (y > f.y0 && y < f.y1) return f; b ??= f; } return b; },
+  _geschoss(t) { const f = t.f; if (f.etage != null) return true; const W = this.ctx?.world, n = W?.gruben?.length ?? 0; if (f.gn !== n) { f.gn = n; f.gs = !!n && !!W.inGrube(t.x, t.z); } return f.gs; },
   decke(x, z) { let h = -1e9; for (const t of this._bei(x, z)) if (t.f.y1 > h && abstand(t, x, z) < 0) h = t.f.y1; return h; },
 
   /** Durchfahrten, Brücken, Wartehäuschen: selbst eintragen, sobald sie geladen sind */
@@ -75,8 +79,9 @@ export const innen = {
   },
   _liste(k) {
     this.neu = false; const M = new Set(), R = 110; for (let i = Math.floor((k.x - R) / ZELLE); i <= Math.floor((k.x + R) / ZELLE); i++) for (let j = Math.floor((k.z - R) / ZELLE); j <= Math.floor((k.z + R) / ZELLE); j++) for (const t of this.zellen.get(key(i, j)) ?? []) if (!M.has(t)) { const d = Math.max(0, abstand(t, k.x, k.z)); t.rang = d * (t.f.offen ? 1 : d > 8 ? 2.2 : 1) - Math.min(12, t.a * .3) + (t.f.klein ? 7 : 0); if (d < (t.f.klein ? 45 : R)) M.add(t); } // Räume sieht man von draußen kaum, kleine Dächer sind weniger wichtig
+    let G = null; for (const t of M) { t.u = t.f.y0; t.o = t.f.y1; if (t.f.offen || !this._geschoss(t)) continue; const k = [t.x, t.z, t.a, t.b, t.c].map((v) => Math.round(v * 4)).join(), g = (G ??= new Map()).get(k); if (!g) G.set(k, t); else if (t.u < g.o + .6 && t.o > g.u - .6) { g.u = Math.min(g.u, t.u); g.o = Math.max(g.o, t.o); M.delete(t); } } // Geschosse mit gleichem Grundriss sind für die Shader ein Kasten, sonst wären die acht Plätze sofort voll
     const L = [...M].sort((p, q) => p.rang - q.rang); const grenze = Math.min(L[MAX]?.rang ?? 1e9, 50); let n = 0; // offene Dächer am Ende der Liste verblassen (Länge der Achse = Stärke), statt zu springen
-    for (let i = 0; i < Math.min(MAX, L.length); i++) { const t = L[i], o = t.f.offen, e = o ? .3 : 0, g = o && (t.f.klein || L[MAX]) ? klemm((grenze - t.rang) / 3) : 1; if (g < .02) continue; I.set([t.x, t.z, t.c * g, t.s * g, (t.a - e) * (o ? -1 : 1), t.b ? Math.max(.05, t.b - e) : 0, t.f.y0, t.f.y1], 4 + n++ * 8); } this.n = I[0] = n; I[3] = (I[3] + 1) % 4096; // Fassung der Liste, siehe sparen() in gfx/sicht.js
+    for (let i = 0; i < Math.min(MAX, L.length); i++) { const t = L[i], o = t.f.offen, e = o ? .3 : 0, g = o && (t.f.klein || L[MAX]) ? klemm((grenze - t.rang) / 3) : 1; if (g < .02) continue; I.set([t.x, t.z, t.c * g, t.s * g, (t.a - e) * (o ? -1 : 1), t.b ? Math.max(.05, t.b - e) : 0, t.u, t.o], 4 + n++ * 8); } this.n = I[0] = n; I[3] = (I[3] + 1) % 4096; // Fassung der Liste, siehe sparen() in gfx/sicht.js
   },
 };
 /** Abstand zum Rand, innen negativ */

@@ -49,7 +49,7 @@ export class GroundPlants {
     const hm = this.hedge, all = h.geo.index.count; hm.mesh.castShadow = q > 0; hm.mesh.customDepthMaterial = depthMaterial('small', { fade: R }); hm.mesh.onBeforeShadow = () => hm.g.setDrawRange(0, h.box); hm.mesh.onAfterShadow = () => hm.g.setDrawRange(0, all);
     this.list = [this.meadow, this.hedge, this.reed]; this.boxes = new Map(); this.pp = { x: 1e9, z: 1e9 };
     this._ortho();
-    ctx.bus.on('tile:buildings', ({ tx, tz }) => { const x = -5120 + (tx + .5) * 512, z = -4096 + (tz + .5) * 512; for (const c of this.list) c.drop(x, z, 300); this.fern?.clear(); }); ladeTueren().then(() => this.neu());
+    ctx.bus.on('tile:buildings', ({ tx, tz }) => { const x = -5120 + (tx + .5) * 512, z = -4096 + (tz + .5) * 512; for (const c of this.list) c.drop(x, z, 300); this.fern?.clear(); }); ctx.bus.on('world:grube', ({ g: { bb } }) => { for (const c of this.list) c.drop((bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2, Math.hypot(bb[2] - bb[0], bb[3] - bb[1]) / 2); this.fern?.clear(); this.pp.x = 1e9; }); ladeTueren().then(() => this.neu());
   }
   /** Luftbild in 8-m-Auflösung: auf trockenen Wiesen sind auch die Büschel strohig */
   async _ortho() { try { const r = await fetch(new URL('data/ortho.webp', document.baseURI)), b = await createImageBitmap(await r.blob(), { resizeWidth: 1280, resizeHeight: 960, resizeQuality: 'medium' }), c = new OffscreenCanvas(1280, 960), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0); b.close(); const d = g.getImageData(0, 0, 1280, 960).data, o = new Int8Array(1280 * 960); for (let i = 0; i < o.length; i++) o[i] = Math.max(-100, Math.min(100, (d[i * 4] / Math.max(1, d[i * 4 + 1]) - .97) * 520)); this.dry = o; for (const l of this.list) l.map.clear(), l.cx = null; } catch (e) { console.warn('[pflanzen] Luftbild', e.message); } }
@@ -63,7 +63,7 @@ export class GroundPlants {
   neu() { this.fern?.clear(); for (const c of this.list) { c.map.clear(); c.cx = null; c.changed = true; } this.pp.x = 1e9; }
   mask(x, z, r) { this.masks.push([x, z, r]); this.fern?.clear(); for (const c of this.list) c.drop(x, z, r); this.pp.x = 1e9; }
   unmask(x, z, r) { const i = this.masks.findIndex((m) => m[0] === x && m[1] === z && m[2] === r); if (i >= 0) this.masks.splice(i, 1); this.fern?.clear(); for (const c of this.list) c.drop(x, z, r); this.pp.x = 1e9; }
-  masked(x, z) { for (const m of this.masks) if ((x - m[0]) ** 2 + (z - m[1]) ** 2 < m[2] * m[2]) return true; return false; }
+  masked(x, z) { for (const m of this.masks) if ((x - m[0]) ** 2 + (z - m[1]) ** 2 < m[2] * m[2]) return true; return !!this.ctx.world.inGrube?.(x, z); /* im Untergeschoss wächst nichts */ }
   /** Straßenstücke rund um eine Zelle einmal einsammeln: [x0, z0, x1, z1, halbe Breite inkl. Gehweg, Kante] */
   roadsIn(x0, z0, s, pad = 8) { const l = [], h = s / 2; this.ctx.world.roads.nearest(x0 + h, z0 + h, s * .75 + pad + 8, (e) => { const p = e.p, w = e.w / 2 + (e.sw ? 2.2 : 0), m = w + pad; for (let k = 2; k < p.length; k += 2) if (Math.max(p[k - 2], p[k]) > x0 - m && Math.min(p[k - 2], p[k]) < x0 + s + m && Math.max(p[k - 1], p[k + 1]) > z0 - m && Math.min(p[k - 1], p[k + 1]) < z0 + s + m) l.push([p[k - 2], p[k - 1], p[k], p[k + 1], w, e]); return false; }); return l; }
   /** Ist (x,z) mindestens extra Meter vom Rand aller Straßen in der Liste entfernt? */
@@ -82,7 +82,7 @@ export class GroundPlants {
       else if (c === 1) { const edge = cls(x + 5, z) !== 1 || cls(x - 5, z) !== 1 || cls(x, z + 5) !== 1 || cls(x, z - 5) !== 1 || !this.free(road, x, z, 3.5); if (edge && patch > .4 && e < .62) { L = r() < .75 ? LAYER.poppy : LAYER.grass; hgt = .6; } }
       else if (c === 2) { if (patch > .5 && e < (patch - .5) * 2.4) { L = LAYER.fern; hgt = .62; wd = .95; } else if (e > .93) { L = LAYER.grass; hgt = .45; wd = .6; } }
       if (L && this.veg.winter) { if (e > (L === LAYER.grass || L === LAYER.sage ? .3 : .08)) continue; if (L !== LAYER.sage) L = LAYER.grass; hgt *= .82; } // unter dem Schnee: nur Stroh und Verblühtes schaut heraus
-      if (!L || !this.free(road, x, z, .7) || w.buildingAt(x, z) || w.waterDepth(x, z) > .02 || this.masks.length && this.masked(x, z)) continue;
+      if (!L || !this.free(road, x, z, .7) || w.buildingAt(x, z) || w.waterDepth(x, z) > .02 || this.masked(x, z)) continue;
       const k = .75 + r() * .55; out.push(x, w.height(x, z) - .04, z, r() * TAU, wd * k, hgt * k, L + Math.max(-.48, Math.min(.48, (r() - .5) * .3 + this.dryAt(x, z) * .4)), r());
     }
     return { a: new Float32Array(out), y: w.height(x0 + s / 2, z0 + s / 2) };
@@ -105,7 +105,7 @@ export class GroundPlants {
       const land = w.classAt(mx - nx * 2.6, mz - nz * 2.6); if (land === 4 || land === 6 || land === 7 || land === 11 || land === 12 || small && land !== 0 && land !== 1 && land !== 2 && land !== 13) continue; // Kaimauern und die Stadtbäche in der Altstadt bleiben frei
       const thr = b.k === 'river' ? .53 : small ? .56 : .44; y = b.y;
       for (let t = r() * .5; t < L; t += .34 + r() * .4) {
-        const px = ax + dx * t, pz = az + dz * t, n = vn(px / 17, pz / 17) * .7 + vn(px / 5, pz / 5) * .3; if (n < thr || r() > (n - thr) * 9) continue; const o = small ? (r() - .6) * .8 : -.5 + Math.pow(r(), .8) * Math.min(2.6, .9 + (n - thr) * 12), x = px + nx * o, z = pz + nz * o, g = w.height(x, z); if (b.y - g > .95 || g - b.y > .8 || !this.free(road, x, z, 3) || this.masks.length && this.masked(x, z) || this.avoid.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 260)) continue;
+        const px = ax + dx * t, pz = az + dz * t, n = vn(px / 17, pz / 17) * .7 + vn(px / 5, pz / 5) * .3; if (n < thr || r() > (n - thr) * 9) continue; const o = small ? (r() - .6) * .8 : -.5 + Math.pow(r(), .8) * Math.min(2.6, .9 + (n - thr) * 12), x = px + nx * o, z = pz + nz * o, g = w.height(x, z); if (b.y - g > .95 || g - b.y > .8 || !this.free(road, x, z, 3) || this.masked(x, z) || this.avoid.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 260)) continue;
         out.push(x, Math.max(g, b.y - .4) - .06, z, r() * TAU, .8 + r() * .5, (small ? 1.15 : 1.75) + r() * .8 + (n - thr) * 1.6, (r() - .5) * .8, r());
       }
     }
@@ -121,7 +121,7 @@ export class GroundPlants {
     for (const p of plots) {
       const ein = einfahrten(w, p); let run = null; for (let d = .75; d < p.L; d += 1.5) {
         const m = w.roads.at(p.e, p.s + d), rx = Math.cos(m.heading) * p.side, rz = -Math.sin(m.heading) * p.side, x = m.x + rx * p.off, z = m.z + rz * p.off;
-        const bad = w.classAt(x, z) !== 3 || ein.some(([a, b]) => p.s + d + .75 > a && p.s + d - .75 < b) || !this.free(road, x, z, .9, p.e) || this.masks.length && this.masked(x, z) || w.waterLevel(x, z) != null || halte.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < 64) || this._versperrt(x, z, m.heading + Math.PI / 2, rx, rz, Math.min(p.s + d, p.e.len - p.s - d) < 26); if (bad) { run = null; continue; }
+        const bad = w.classAt(x, z) !== 3 || ein.some(([a, b]) => p.s + d + .75 > a && p.s + d - .75 < b) || !this.free(road, x, z, .9, p.e) || this.masked(x, z) || w.waterLevel(x, z) != null || halte.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < 64) || this._versperrt(x, z, m.heading + Math.PI / 2, rx, rz, Math.min(p.s + d, p.e.len - p.s - d) < 26); if (bad) { run = null; continue; }
         const g = w.height(x, z), th = m.heading + Math.PI / 2; // lokale x-Achse entlang der Straße
         out.push(x, g - .05, z, th, 1, p.h, p.t * .9, H2(Math.round(x * 9), Math.round(z * 9))); if (run && run.n < 5) { run.x1 = x; run.z1 = z; run.n++; run.y1 = Math.max(run.y1, g + p.h); } else runs.push(run = { k: out.length / 8 - 1, x0: x, z0: z, x1: x, z1: z, n: 1, y0: g - 1, y1: g + p.h, th });
       }

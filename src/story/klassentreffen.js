@@ -21,7 +21,7 @@ export default {
   /** darf der Hof überhaupt belebt sein? */
   frei() { const { minigames: M, missionen: A, ui } = this.ctx; return !M?.active && !A?.lauf && !ui.imFilm?.(); },
   /** darf gerade gefragt werden? */
-  darf(tempo = 3.5) { const { minigames: M, jobs: J, fluege: F, max: X, traffic: T, ui, player: p, playing, cam } = this.ctx, v = p.vehicle; return playing && !this.redet && !ui.isOpen?.() && !p.locked && !p.entering && !p.tumble && !cam?.photo && !J?.active && !F?.aktiv && !X?.aktiv && !T?.riding && !T?.police?.active && !M.vorrang?.() && abs((v ?? p).pos.y - this.y0) < 3.5 && (v ? abs(v.speed) < tempo : p.mode === 'foot'); },
+  darf(tempo = 3.5) { const { minigames: M, jobs: J, fluege: F, max: X, traffic: T, ui, player: p, playing, cam } = this.ctx, v = p.vehicle; return playing && !this.redet && !ui.isOpen?.() && !p.locked && !p.entering && !p.tumble && !cam?.photo && !J?.active && !F?.aktiv && !X?.aktiv && !T?.riding && !T?.police?.active && !M.vorrang?.() && abs((v ?? p).pos.y - this.y0) < 3.5 && !this.ctx.innen?.raum?.(p.pos.x, p.pos.y + 1, p.pos.z) /* nicht durch die Schulwand */ && (v ? abs(v.speed) < tempo : p.mode === 'foot'); },
 
   // --- Auf- und Abbau ---
   *_bau() {

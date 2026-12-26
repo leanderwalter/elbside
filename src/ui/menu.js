@@ -308,7 +308,8 @@ const menu = {
   merke() {
     const { player: p, save, sky, minigames, vehicles: V, world: W, story } = this.ctx, v = p?.vehicle; if (!this.gespielt || this.fliegt || this.ctx.schlossmuehle?.drin /* in der Kneipe gilt der Platz davor */ || minigames?.active || this.modus === 'arcade' || !p?.pos || !['foot', 'vehicle'].includes(p.mode)) return;
     const q = v?.pos ?? p.pos; if (v?.kind !== 'boat' && W.waterLevel?.(q.x, q.z) != null && q.y < W.height(q.x, q.z) + 1.5 || v && /plane|heli/.test(v.kind) && q.y > W.ground(q.x, q.z, q.y).y + 2.5) return;
-    save.set('stand', { x: +q.x.toFixed(1), z: +q.z.toFixed(1), y: +q.y.toFixed(1), h: +((v ?? p).heading ?? 0).toFixed(2), hour: sky?.hour, wetter: sky?.weather, v: v ? { typ: v.type, eigen: v === V?.own, farbe: v.color ?? v.farbe ?? null, garage: v.garage ?? null } : null, art: story?.active ? 'story' : 'frei' });
+    const t = !v && this.ctx.innen?.stock?.(q.x, q.y + 1, q.z) ? W.vorTuer?.(q.x, q.z) : null; /* im Schulhaus gilt der Platz vor der Tür: Beim Laden steht das Haus noch nicht */
+    save.set('stand', { x: +(t ?? q).x.toFixed(1), z: +(t ?? q).z.toFixed(1), y: +(t ? W.height(t.x, t.z) : q.y).toFixed(1), h: +(t?.h ?? (v ?? p).heading ?? 0).toFixed(2), hour: sky?.hour, wetter: sky?.weather, v: v ? { typ: v.type, eigen: v === V?.own, farbe: v.color ?? v.farbe ?? null, garage: v.garage ?? null } : null, art: story?.active ? 'story' : 'frei' });
   },
   /** Minispiel starten; aus der Arcade kommt man danach dorthin zurück */
   async playGame(id, von = null) { const M = this.ctx.minigames; this.von = von; if (von) this.modus = 'arcade'; this.eigen = true; let r = await this.begin(() => M.start(id), { offen: true }); while (this.neu) { this.neu = false; r = await M.start(id); } this.eigen = false; if (this.von && !this.open) this._zurArcade(id); return r; },
