@@ -5,7 +5,7 @@
 // ctx.schlossmuehle = { drin, biere (heute), hinein(), hinaus(), anstossen() }.  Ereignis: schlossmuehle:prost {n, brause}
 import * as THREE from 'three';
 import { edition } from '../core/edition.js';
-import { DECKE, DEINS, F, FASS, front, GAESTE, HAUS, janik, JANIKS, ORT, PLAETZE, RAUM, RENATE as WIRTIN, stube, THEKE, TUER } from './lib-schlossmuehle.js';
+import { DECKE, DEINS, F, FASS, front, GAESTE, HAUS, janik, JANIKS, ORT, PLAETZE, RAUM, RENATE as WIRTIN, SCHLUCKE, stube, THEKE, TUER } from './lib-schlossmuehle.js';
 import * as T from './lib-schlossmuehle-texte.js';
 
 const C = Math.cos(ORT.rot), S = Math.sin(ORT.rot), NAME = { de: 'Zur Schloßmühle' }, MARKE = 'schlossmuehle', GRUND = 'schlossmuehle', GENUG = 3, VERGISST = 480 /* s nach dem letzten Bier zählt es als neuer Abend */, WANKT = 9, STRASSE = 7.45;
@@ -67,8 +67,8 @@ class Kneipe {
   /** Wer mittendrin geht oder woanders landet: alles zurück an seinen Platz */
   _abbruch() { if (!this.szene) return; this.szene = false; this.lauf = (this.lauf ?? 0) + 1; const { player: P, cam, ui } = this.ctx; ui._gespraech?.ende(-1); cam.override(null, { blend: .5 }); P.unlock(GRUND + ':szene'); P.person?.hold?.(null); P.person?.lookAt?.(null); const j = this.leute?.janik; j?.hold(null); j?.play('idle'); for (const w of this.wart) w.r(); this.wart.length = 0; }
   _kamera() {
-    const { cam, camera } = this.ctx, hoch = camera.aspect < .95, [px, py, pz, tx, ty, tz] = hoch ? [4.5, 1.75, -3.75, 1.74, 1.02, -4.93] : [4.15, 1.62, -4.05, 1.72, 1.28, -4.98], P = welt(px, pz), Z = welt(tx, tz); let t = 0;
-    cam.override((c, dt) => { t += dt; const s = Math.sin(t * .22) * .05; c.position.set(P[0] + s, F + py + Math.sin(t * .31) * .015, P[1] + s); c.lookAt(Z[0], F + ty, Z[1]); const f = hoch ? 60 : 46; if (Math.abs(c.fov - f) > .01) { c.fov = f; c.updateProjectionMatrix(); } }, { blend: .7 });
+    const { cam, camera } = this.ctx, hoch = camera.aspect < .95, [px, py, pz, tx, ty, tz] = hoch ? [4.5, 1.75, -3.75, 1.74, 1.02, -4.93] : [4.15, 1.62, -4.05, 1.72, 1.28, -4.98], P = welt(px, pz), Z = welt(tx, tz), NP = welt(3.72, -3.95), NZ = welt(1.78, -4.72); let t = 0, n = 0; this.nah = false; // nah: beim Trinken rückt die Kamera an die Gesichter
+    cam.override((c, dt) => { t += dt; const s = Math.sin(t * .22) * .05; n += ((this.nah ? 1 : 0) - n) * (1 - Math.exp(-dt * 3.2)); const m = (a, b) => a + (b - a) * n; c.position.set(m(P[0], NP[0]) + s, F + m(py, 1.66) + Math.sin(t * .31) * .015, m(P[1], NP[1]) + s); c.lookAt(m(Z[0], NZ[0]), F + m(ty, 1.5), m(Z[1], NZ[1])); const f = m(hoch ? 60 : 46, hoch ? 58 : 40); if (Math.abs(c.fov - f) > .01) { c.fov = f; c.updateProjectionMatrix(); } }, { blend: .7 });
   }
   async anstossen() {
     const { ctx } = this, { player: P, ui, audio, save } = ctx; if (this.szene || this.geht || !this.drin || P.vehicle) return; this.szene = true; const lauf = this.lauf = (this.lauf ?? 0) + 1, weg = () => this.lauf !== lauf || !this.drin, { janik: j } = this.leute, ich = P.person, wer = janik(this.winter), sagt = (text, options) => { j.play('talk', {}); return ui.dialog({ name: 'Janik', text: (Array.isArray(text) ? text : [text]).map((de) => ({ de })), options: options?.map((de) => ({ de })), portrait: wer, voice: false }); };
@@ -80,7 +80,7 @@ class Kneipe {
       // zwei Flaschen auf den Tisch, Kronkorken ab
       const brause = w === R.brause, meine = brause ? this.brause : this.sterni[0]; audio?.play?.('bottle', { vol: .7 }); j.play('idle'); j.hold(this.sterni[1]); ich?.hold?.(meine); await this.warte(.4); if (weg()) return; audio?.play?.('pop', { vol: .8 }); await this.warte(.22); if (weg()) return; audio?.play?.('pop', { vol: .7, rate: 1.1 }); await this.warte(.45); if (weg()) return;
       const [ruf, rest] = [/^Prost!/.test(R.prost) && ctx.settings.subtitles !== false ? 'Prost!' : R.prost, R.prost.replace(/^Prost! /, '')]; j.say(ruf, 3); if (ruf !== R.prost) ui.subtitle?.('Janik', { de: rest }, 3400, { voice: false }); let ton = false; const kling = () => { if (ton || weg()) return; ton = true; audio?.play?.('clink', { vol: 1 }); }; j.play('prost', { once: true, onMark: kling }); ich?.play?.('prost', { once: true }); j.face('froh', 4); ich?.face?.('froh', 4); await this.warte(1.05); kling(); await this.warte(.75); if (weg()) return;
-      j.play('drink', { once: true }); ich?.play?.('drink', { once: true }); await this.warte(.8); if (weg()) return; audio?.play?.('gulp', { vol: .7 }); await this.warte(.65); if (weg()) return; audio?.play?.('gulp', { vol: .6, rate: .94 }); await this.warte(1.25); if (weg()) return;
+      this.nah = true; j.play('flasche', { once: true, speed: .96 }); ich?.play?.('flasche', { once: true }); let z = 0; for (const [i, s] of SCHLUCKE.entries()) { await this.warte(s - z); if (weg()) return; z = s; audio?.play?.('gulp', { vol: .75 - i * .05, rate: 1 - i * .05 }); } await this.warte(4.5 - z); if (weg()) return; this.nah = false;
       await sagt(R.nach); ctx.bus.emit('schlossmuehle:prost', { n: this.biere + 1, brause }); /* erst jetzt, sonst klebt das Siegel über dem Anstoßen */ if (weg()) return; if (!brause) { this.biere++; this.zuletzt = ctx.time.now; this.wankt = 0; this.voll = Math.min(1, .55 + this.biere * .15); this.gewarnt = false; } ui.toast?.({ de: brause ? eins(T.BRAUSE) : T.DANACH[(this.spruch = (this.spruch ?? -1) + 1) % T.DANACH.length] }, { icon: 'bier', ms: 6000 }); if (this.winter || Math.random() < .5) this._renate(2.2);
     } finally { if (this.lauf === lauf) { this._abbruch(); this.uhr = 0; this.gewinkt = 0; } }
   }

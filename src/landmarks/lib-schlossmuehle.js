@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Bau, bild, schrift, ton, zufall } from './lib-hundert.js';
 import { mat } from '../gfx/materials.js';
 import { ANIM, idle } from '../life/people-anim.js';
+import { B } from '../life/people-rig.js';
 
 export const ORT = { x: -266.95, z: -32.9, rot: .0898 }, F = 7.72, DECKE = 2.86, RAUM = { x0: -5, x1: 5, z0: -9.3, z1: -.5 }, TUER = 2.97, HAUS = [-268, -39];
 /** Fass (Stehtisch), Janiks Platz, dein Platz, Theke von x0 bis x1 */
@@ -172,3 +173,14 @@ export const RENATE = { seed: 1953, outfit: 'oma', color: '#a8402a', age: 61, fe
 const mix = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { v = max(0, min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
 /** Anstoßen: Arm mit der Flasche nach vorn, kurzer Stupser, zurück */
 ANIM.prost ??= { up: 1, dur: 1.7, mark: .46, loop: 1.7, f(R, t, c) { idle(R, t, c); const k = c.k ?? (t / 1.7) % 1, u = ss(.04, .34, k) * (1 - ss(.66, .96, k)), st = ss(.36, .46, k) * (1 - ss(.48, .6, k)); R.arm(1, mix(.17, .05, u), mix(1.08, 1.27, u), mix(-.27, -.37 - st * .045, u), .9, -.8, .1, .1); R.wrist(1, .1 - u * .15); R.hand(1, .75); R.add(4, 0, 0, u * .05); R.face(.9, u * .3, .3, 0, 0); } };
+/** Aus der Flasche trinken: heben, Hals an die Lippen, Kopf in den Nacken und Flasche steil, drei Schlucke, absetzen. Der Flaschenhals (HALS über dem Griff, siehe machFlasche) sitzt dabei genau am Mund, egal wie groß die Figur ist */
+const HALS = .153, dreh = (q, i, x, y, z) => { const a = q[i], b = q[i + 1], c = q[i + 2], w = q[i + 3], u = 2 * (b * z - c * y), v = 2 * (c * x - a * z), t = 2 * (a * y - b * x); return [x + w * u + b * t - c * v, y + w * v + c * u - a * t, z + w * t + a * v - b * u]; };
+const kipp = (p, g, x, y, z) => { const c = cos(p), s = sin(p), Y = y * c - z * s, Z = y * s + z * c, C = cos(g), S = sin(g); return [x * C + Z * S, Y, Z * C - x * S]; };
+export const SCHLUCKE = [1.45, 2.15, 2.85];
+ANIM.flasche ??= { up: 1, dur: 4.4, loop: 4.4, f(R, t, c) {
+  idle(R, t, c); const z = (c.k ?? (t / 4.4) % 1) * 4.4, u = ss(.1, 1, z) * (1 - ss(3.45, 4.2, z)), an = ss(.85, 1.35, z) * (1 - ss(3.2, 3.6, z)), n = ss(1.3, 3.1, z) * an, g = SCHLUCKE.reduce((a, s) => a + ss(s - .16, s, z) * (1 - ss(s, s + .2, z)), 0);
+  R.add(B.head, an * .2 + n * .16 + g * .025); R._chain(); const { mq, mp, bd } = R, h = B.head, v = dreh(mq, h * 4, 0, 0, -1), dy = Math.atan2(-v[0], -v[2]), dp = Math.asin(max(-1, min(1, v[1])));
+  const m = dreh(mq, h * 4, bd[B.mUp * 3] - bd[h * 3], bd[B.mUp * 3 + 1] - bd[h * 3 + 1], bd[B.mUp * 3 + 2] - bd[h * 3 + 2]), p = 1.12 + dp + an * .22 + n * .3 + g * .05, y = dy - .5, hals = kipp(p, y, 0, HALS, 0), griff = kipp(p, y, .024, -.004, .072);
+  const ziel = [0, 1, 2].map((i) => mp[h * 3 + i] + m[i] - hals[i] + griff[i]), ruhe = [.19, 1.17, -.27], w = [0, 1, 2].map((i) => mix(ruhe[i], ziel[i], u)); w[2] -= .07 * sin(PI * u);
+  R.arm(1, w[0], w[1], w[2], .9, -.7, .15, 0, -1); R.zeige(1, mix(.1, y, u), mix(.05, p, ss(.35, 1, u))); R.hand(1, .75); R.P.f[9] = 1 - u; R.face(.35 + .5 * ss(3.5, 4.1, z), an * .16, .1 * g, 0, an * .8);
+} };

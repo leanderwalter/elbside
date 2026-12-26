@@ -1,7 +1,7 @@
 // Max: auf der Flucht vor Bolle, versteckt in der fremden Garage bei seinem „A.M.G.“ (landmarks/amg.js). Er fährt, man fährt mit, holt an der Lünette den Sportwagen und tritt auf dem Parkplatz am Einkaufspark gegen ihn an.
 //   ruhe       Max lehnt in der Garage. Klopfen am Tor, das Tor knacken oder hineingehen: Dialog, einmal je Besuch. Wer nur den Wagen will, nimmt ihn einfach.
 //   ein        Tor auf, Max setzt sich ans Steuer und wartet auf den Beifahrer
-//   mitfahrt   eine Runde um den Block zur Lünette (max-fahrt.js), Max erklärt den Plan. Überspringen geht jederzeit
+//   mitfahrt   auf dem kürzesten Weg zur Lünette: Gustav-Adolf-Straße, einmal rechts ab (max-fahrt.js), Max erklärt den Plan. Überspringen geht jederzeit
 //   garage     Max wartet am Straßenrand, man holt den Reformator aus der rechten Garage (landmarks/garage.js)
 //   folgen     hinter Max her zum Platz: Er passt sein Tempo an, unterwegs kommt einmal Bolle (traffic.police.gemeldet)
 //   start      Aufstellen, 3-2-1     rennen   drei Runden, acht Tore, eins gegen eins (max-gegner.js)     ende   Geld, noch mal oder Abschied; Max fährt winkend davon
@@ -22,8 +22,8 @@ const lage = (O) => { const c = cos(O.rot), s = sin(O.rot); return (x, z) => [O.
 const HIER = { x: 0, z: 0, h: 0 }, ECKE = [1.85, 2.5], AMG = 'amg', SPORT = 'reformator', LOHN = [[25, 9], [14, 6]];
 /** Aufstellung: Meter vor der Startlinie, quer */
 const SEIN = { s: -7, d: -2.6 }, MEIN = { s: -7, d: 2.6 }, STARTPLATZ = { x: 556, z: -1652 };
-/** Kanten im Straßennetz: Gustav-Adolf-Straße nach Osten, um den Block, die Lünette hinauf; dann zum Platz */
-const BLOCK = [4278, 4241, 4239, 4237, 2865, 3098, 2923], ZUFAHRT = 2390, EINFAHRT = [[587, -1637], [577, -1634], [569, -1645]], WARTET = 12;
+/** Kanten im Straßennetz: Gustav-Adolf-Straße nach Osten, rechts in An der Lünette bis hinter die Einfahrt von Nummer 18; dann zum Platz */
+const BLOCK = [4278, 2922], ZUFAHRT = 2390, EINFAHRT = [[587, -1637], [577, -1634], [569, -1645]], WARTET = 12;
 const NUR = (id) => /^(max|karte:ziel)/.test(id), ART = { icon: 'person' }, TITEL = { de: 'Max auf der Flucht' };
 
 class MaxSpiel {
@@ -104,7 +104,7 @@ class MaxSpiel {
 
   // --- Wege ---
   _netz() { return this.ctx.traffic.net; }
-  _haltS() { const N = this._netz(), L = N.lane(2923, 0); return min(L.len - 12, N.project(L, ...weltL(0, -5)).s + WARTET); }
+  _haltS() { const N = this._netz(), L = N.lane(BLOCK.at(-1), 0); return min(L.len - 12, N.project(L, ...weltL(0, -5)).s + WARTET); }
   _block() { const N = this._netz(), L = N.lane(BLOCK[0], 0); return this.wegB ??= new Weg(this.ctx, { vor: [welt(0, 3.95), welt(0, 0), welt(0, -3.5)], kanten: BLOCK, von: N.project(L, ...welt(0, -6)).s + 8, bis: this._haltS(), y: F, vmax: 17, flott: 2.1, mind: 14, quer: 6.4 }); }
   _zumPlatz() { const N = this._netz(); return this.wegP ??= new Weg(this.ctx, { kanten: N.route(BLOCK.at(-1), ZUFAHRT), von: this._haltS(), bis: N.lane(ZUFAHRT, 0).len - 3, nach: EINFAHRT, vmax: 18, flott: 1.7, quer: 5.4 }); }
 
@@ -112,7 +112,7 @@ class MaxSpiel {
   _mitfahrt(dt) {
     const { m, ctx } = this, { ui, input, amg } = ctx, { F: f } = m, w = f.weg; m.t += dt; if (ctx.player.vehicle !== m.a && !m.laedt) return void this._ende('raus'); const los = m.t > .9 && (amg.offen > .97 || !amg.innen(m.a.pos)); f.rand = f.s > w.len - 45 ? .28 : 0; f.update(dt, { v: 1.32, gas: 7.5, halt: los ? w.len : 0, max: los ? 40 : 0 });
     if (m.redeI < T.mitfahrt.length && (m.redeT -= dt) <= 0 && !ui.isOpen?.()) { const de = T.mitfahrt[m.redeI++]; this.sageText(de); m.redeT = max(2.6, de.length * .062) + .5; if (Math.random() < .5) this.p?.lookAt?.(null); }
-    ui.prompt('max:auf', m.t > 1.2 && !m.laedt ? { de: 'Überspringen' } : null, { key: 'skip', label: { de: 'Überspringen' } }); if (m.t > 1.2 && !m.laedt && input.pressed('skip')) { input.eat('skip'); return void this._spring(); } if (!m.gleich && w.len - f.s < 75) { m.gleich = true; if (m.redeI >= T.mitfahrt.length) this.sage('gleich'); }
+    ui.prompt('max:auf', m.t > 1.2 && !m.laedt ? { de: 'Überspringen' } : null, { key: 'skip', label: { de: 'Überspringen' } }); if (m.t > 1.2 && !m.laedt && input.pressed('skip')) { input.eat('skip'); return void this._spring(); } if (!m.gleich && w.len - f.s < 40) { m.gleich = true; if (m.redeI >= T.mitfahrt.length) this.sage('gleich'); }
     if (f.s > w.len - .6 && f.u < .05 && !m.laedt) this._angekommen();
   }
   /** Mitfahrt überspringen: Bild kurz dunkel, der Wagen steht an der Lünette */
@@ -123,7 +123,7 @@ class MaxSpiel {
   /** In der Garage an der Lünette muss ein heiler Sportwagen stehen, egal, wo der letzte geblieben ist */
   _sportwagen() {
     const { ctx } = this, { garage: G, vehicles: V, player } = ctx; if (!G || !V.types?.[SPORT]) return; const L = G.wagen().filter((q) => !q.removed && q !== player.vehicle), [x, z] = weltL(0, 3.12); let v = G.drin().find((q) => q.type === SPORT) ?? L.find((q) => q.owned) ?? L[0];
-    for (const q of [...V.list]) { if (q === v || q === player.vehicle || q === this.m?.a || q.driver || !q.dims || abs(q.pos.y - LF) > 3) continue; const a = tiefL(q.pos); if (a < -5.5 || a > 7.5 || abs(querL(q.pos)) > (a > 0 ? 3 : 1.6 + q.dims.w / 2)) continue; if (q.mine || q.owned || q === V.own) { const N = this._netz(), M = N.lane(2922, 0), s = N.project(M, ...weltL(0, -5)).s + 16, o = N.at(M, s, {}), h = N.angle(M, s); q.place(o.x + cos(h) * .75, o.z - sin(h) * .75, h); } else this._entferne(q); } // Einfahrt frei: Eigenes an den Rand, Fremdes weg
+    for (const q of [...V.list]) { if (q === v || q === player.vehicle || q === this.m?.a || q.driver || !q.dims || abs(q.pos.y - LF) > 3) continue; const a = tiefL(q.pos); if (a < -5.5 || a > 7.5 || abs(querL(q.pos)) > (a > 0 ? 3 : 1.6 + q.dims.w / 2)) continue; if (q.mine || q.owned || q === V.own) { const N = this._netz(), M = N.lane(2923, 0) /* andere Straßenseite, auf dieser hält Max */, s = N.project(M, ...weltL(0, -5)).s + 16, o = N.at(M, s, {}), h = N.angle(M, s); q.place(o.x + cos(h) * .75, o.z - sin(h) * .75, h); } else this._entferne(q); } // Einfahrt frei: Eigenes an den Rand, Fremdes weg
     if (!v) v = V.spawn(SPORT, x, z, LUE.rot, { y: LF, seed: 1517 }); if (!v) return; if (!G.innen(v.pos) || v.health < 60 || (v.U && v.U.y < .6)) { v.repair(); v.kinematic = false; v.place(x, z, LUE.rot, LF); } v.gefahren = true; v.sleep?.(); if (this.m) this.m.neu = v;
   }
   _entferne(v) { const { vehicles: V } = this.ctx, s = v.slot; V.remove(v); if (s) { s.v = null; V.parking?.slots?.delete(s.key); } }
@@ -141,7 +141,7 @@ class MaxSpiel {
     const { m, ctx } = this, { player, ui, garage: G } = ctx, p = player.pos, d = hypot(p.x - LUE.x, p.z - LUE.z), v = player.vehicle; m.t += dt; m.F.update(dt, { halt: m.F.s, max: 0 }); if (d > 170 || m.t > 420) return this._ende('allein');
     if ((m.sucht = (m.sucht ?? 2) - dt) <= 0) { m.sucht = 2; if (!v && !G?.wagen().some((q) => !q.removed && q.health > 25 && !q.sinking && hypot(q.pos.x - LUE.x, q.pos.z - LUE.z) < 60)) this._sportwagen(); }
     if (!v && (m.hinweis -= dt) <= 0 && !ui.isOpen?.()) { m.hinweis = 17; this.sage(d > 45 ? 'draussen' : 'warte'); }
-    if (v && v === m.v) { const a = tiefL(v.pos); if (a < -7.2 || a < -4 && abs(v.speed) > 3 || hypot(v.pos.x - LUE.x, v.pos.z - LUE.z) > 12) this._losfahren(); }
+    if (v && v === m.v) { const a = tiefL(v.pos); if (a < -4.4 /* ganz aus dem Tor; die nahe Spur, auf der Max hält, beginnt schon bei 5 m */ || a < -3.4 && abs(v.speed) > 3 || hypot(v.pos.x - LUE.x, v.pos.z - LUE.z) > 12) this._losfahren(); }
   }
   _losfahren() { const { m, ctx } = this; m.phase = 'folgen'; m.t = 0; m.ps = 0; if (ctx.traffic) ctx.traffic.spiel = .38; /* noch etwas leerer, damit niemand dazwischensteht */ m.warten = m.fern = 0; m.a.lightMode = undefined; const w = this._zumPlatz(); m.F.auf(w); m.F.rand = 0; this.sage('folge', { sofort: true }); this._ziel(); }
 
