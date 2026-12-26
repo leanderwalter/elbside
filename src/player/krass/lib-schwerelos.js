@@ -3,6 +3,7 @@
 //   D: { art, q, m Masse, r halbe Länge, h halbe Höhe, p Mitte, v Tempo, da() lebt es noch }   mess(D) holt p und v
 //   setze(D, x, y, z, dt)  Tempo für dieses Bild, Schwerkraft ist schon herausgerechnet      taumel(D, x, y, z, k)  Drehung (Bogenmaß/s) weich angleichen, k = 0..1
 //   halte(D, dt)  jedes Bild, solange es schwebt: Fahrer tut nichts, nichts richtet sich auf, nichts gilt als gelandet      los(D)  ab jetzt fällt es wieder von selbst
+//   Zweiräder rechnen anders (bikes.js): sie fliegen in der Lage „umgefallen“, die kennt Schwerkraft, Boden und Wände
 //   eigen(v)  Auto des Spielers: darf fliegen, geht aber nicht kaputt
 import * as THREE from 'three';
 const { sin, cos, hypot, min, max, random, PI, sqrt } = Math, V = THREE.Vector3, A = new V(), Y = new V(0, 1, 0), E = new THREE.Euler(0, 0, 0, 'YXZ'), rr = (a, b) => a + random() * (b - a);
@@ -19,7 +20,7 @@ export class Schwerelos {
   nimm(art, q, dx = 0, dz = 1) { const D = art === 'auto' ? this._auto(q) : art === 'ped' ? q.leute ? this._polizist(q, dx, dz) : this._ped(q, dx, dz) : this._ding(art, q); if (D) { D.p = new V(); D.v = new V(); D.t = 0; this.mess(D); } return D; }
 
   _auto(v) {
-    if (!this.w.flug.stoss(v, 0, .4, 0)) return null; const c = this.ctx.traffic?.carOf?.(v), D = { art: 'auto', q: v, c, m: v.mass, r: max(v.dims.l, v.dims.w) / 2, h: v.dims.h / 2, eigen: this.eigen(v), heil: v.health, da: () => !v.removed && !c?.off }; if (c) c.stun = max(c.stun ?? 0, 3); return D;
+    if (!this.w.flug.stoss(v, 0, .4, 0)) return null; const c = this.ctx.traffic?.carOf?.(v), D = { art: 'auto', q: v, c, m: v.mass, r: max(v.dims.l, v.dims.w) / 2, h: v.dims.h / 2, eigen: this.eigen(v), heil: v.health, da: () => !v.removed && !c?.off }; if (v._liegen) { v.liegt ||= .01; v.liegS ||= random() < .5 ? -1 : 1; D.rad = true; } if (c) c.stun = max(c.stun ?? 0, 3); return D;
   }
   _ding(art, q) {
     const U = this.ctx.furniture?.umf; if (!U) return null; const b = art === 'lose' ? q : U.los_(q, 0, 1.5, 0, 1); if (!b) return null; b.ruhig = 0; return { art: 'ding', q: b, m: b.masse ?? 8, r: max(b.r, b.h / 2), h: b.h / 2, da: () => U.los.includes(b) };
@@ -41,7 +42,7 @@ export class Schwerelos {
     if (D.art === 'auto') { D.p.copy(D.q.p); D.v.copy(D.q.vel); } else if (D.art === 'ped') { const F = D.F; D.p.set(F.x, F.y, F.z); D.v.set(F.vx, F.vy, F.vz); } else { D.p.copy(D.q.p); D.v.copy(D.q.v); } return D;
   }
   setze(D, x, y, z, dt) {
-    D.v.set(x, y, z); if (D.art === 'auto') { D.q.wake?.(); D.q.vel.set(x, y + 9.81 * dt * .5, z); } else if (D.art === 'ped') { const F = D.F; F.vx = x; F.vy = y + 13 * dt; F.vz = z; } else D.q.v.set(x, y + 9.8 * dt * .5, z);
+    D.v.set(x, y, z); if (D.art === 'auto') { D.q.wake?.(); D.q.vel.set(x, y + 9.81 * dt * .5, z); if (D.rad && y > 0) { const v = D.q, s = v.s; s.y = max(s.y, v.groundY(s.x, s.z, s.y + .1, .5) + .04); s.nick += v.w.x * dt * 3; } } else if (D.art === 'ped') { const F = D.F; F.vx = x; F.vy = y + 13 * dt; F.vz = z; } else D.q.v.set(x, y + 9.8 * dt * .5, z);
   }
   taumel(D, x, y, z, k) {
     if (D.art === 'ped') { const F = D.F; F.wx += (x - F.wx) * k; F.wy += (y - F.wy) * k; F.wz += (z - F.wz) * k; } else { const w = D.q.w; w.x += (x - w.x) * k; w.y += (y - w.y) * k; w.z += (z - w.z) * k; }
@@ -49,7 +50,7 @@ export class Schwerelos {
   /** wieder waagerecht (Busse: aufrecht passen sie sonst nicht unter die Bäume). -> Drehung in out */
   gerade(D, k, out) { return D.art === 'auto' && D.q.U ? out.crossVectors(D.q.U, Y).multiplyScalar(k) : out.set(0, 0, 0); }
   halte(D) {
-    if (D.art === 'auto') { const v = D.q, c = D.c; v.righting = v.flipT = v.stuckT = v.sinking = 0; v.still = 0; v.knocked = max(v.knocked ?? 0, 2); if (c) { c.stun = max(c.stun ?? 0, 2.5); c.stuckT = 0; } const k = v.controls; if (k) { k.throttle = k.steer = 0; } v.health = max(v.health, D.heil); } else if (D.art === 'ped') { const F = D.F; F.art = 0; F.auf = 0; F.t = 0; F.s = 0; } else { D.q.ruhig = 0; D.q.t = min(D.q.t, 1); }
+    if (D.art === 'auto') { const v = D.q, c = D.c; v.righting = v.flipT = v.stuckT = v.sinking = 0; v.still = 0; v.knocked = max(v.knocked ?? 0, 2); if (c) { c.stun = max(c.stun ?? 0, 2.5); c.stuckT = 0; } const k = v.controls; if (k) { k.throttle = k.steer = 0; } if (D.rad) { v.liegt = min(v.liegt || .01, .3); } v.health = max(v.health, D.heil); } else if (D.art === 'ped') { const F = D.F; F.art = 0; F.auf = 0; F.t = 0; F.s = 0; } else { D.q.ruhig = 0; D.q.t = min(D.q.t, 1); }
   }
   los(D) { this.halte(D); }
   /** Wurf im Bogen: so schnell, dass D von seiner Mitte aus in t Sekunden bei z ankommt */
