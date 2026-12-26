@@ -44,7 +44,7 @@ export default class Sauger {
     for (const q of w._ziele()) { if (q.pos == null || abs(q.pos.x - B.x) > WEIT || abs(q.pos.z - B.z) > WEIT || !w._trifft(q)) continue; if (q.gast) { this._gast(q); continue; } pruef('ped', q, q.pos.x, q.pos.y + 1, q.pos.z, .5); }
     for (const p of ctx.peds?.tote ?? []) if (p.liegen && !p.liegen.flug && p.liegen.t > 1.5 && abs(p.mx - B.x) < WEIT && abs(p.mz - B.z) < WEIT) pruef('ped', p, p.mx, p.pos.y + .3, p.mz, .5, .12);
     for (const v of ctx.vehicles?.list ?? []) { if (abs(v.pos.x - B.x) > 34 || abs(v.pos.z - B.z) > 34 || da.has(v) || !this.S.darfAuto(v)) continue; pruef('auto', v, v.pos.x, v.pos.y + v.dims.h * .5, v.pos.z, min(3.4, v.dims.l * .42), -.04); }
-    const U = ctx.furniture?.umf; if (U) { const nah = (s) => pruef('ding', s, s.x, s.y + .4, s.z, .4, .05); for (const [t, r] of [[4, 2.4], [10, 3.6], [18, 5]]) U._nahe(B.x + Z.x * t, B.z + Z.z * t, r, nah); for (const b of U.los) if (!da.has(b)) pruef('lose', b, b.p.x, b.p.y, b.p.z, .4, .05); }
+    const U = ctx.furniture?.umf; if (U) { const nah = (s) => pruef('ding', s, s.x, s.y + .4, s.z, .4, .2); for (const [t, r] of [[4, 2.4], [10, 3.6], [18, 5]]) U._nahe(B.x + Z.x * t, B.z + Z.z * t, r, nah); for (const b of U.los) if (!da.has(b)) pruef('lose', b, b.p.x, b.p.y, b.p.z, .4, .22); }
     if (best && this._frei(best)) this._greif(best); else if (best) this.nicht.set(best.q, this.zeit + .4);
   }
   /** keine Mauer dazwischen? Autos zählen nicht als Mauer */
