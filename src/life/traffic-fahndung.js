@@ -22,7 +22,7 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Eule
 export class Fahndung {
   constructor(B) {
     this.B = B; this.V = B.v; this.ctx = B.ctx; this.akte = 0; this.stufe = 0; this.hart = this.suche = false; this.E = []; /* Verfolger: { c, rolle, seite, d, sicht, … } */ this.sperren = []; this.reste = []; this.L = { x: 0, y: 0, z: 0 }; // zuletzt gesehen
-    this.X = new Float32Array(M); this.Z = new Float32Array(M); this.n = this.bis = 0; this.takt = this.rT = this.fort = this.sinkt = this.still = this.puste = 0; this.kegel = []; this.schussT = this.wuchtT = 0;
+    this.X = new Float32Array(M); this.Z = new Float32Array(M); this.n = this.bis = 0; this.takt = this.rT = this.fort = this.sinkt = this.still = this.puste = this.rand = 0; this.kegel = []; this.schussT = this.wuchtT = 0;
   }
   /** Freies Spiel? Nur dann wird es schlimmer als Bolle allein */
   frei() { const { ctx } = this; return !!ctx.playing && !(ctx.minigames?.active || ctx.story?.active || ctx.missionen?.aktiv || ctx.missionen?.lauf || ctx.coup || ctx.nurRaum || ctx.jobs?.active || ctx.fluege?.f || ctx.max?.m || ctx.rennen?.lauf || ctx.menu?.kursLaeuft || this.V.riding); }
@@ -74,8 +74,8 @@ export class Fahndung {
   vor(p, m) { const w = this.ctx.player.vehicle, u = w && hypot(w.vel.x, w.vel.z); return u > 5 ? { x: p.x + w.vel.x / u * m, z: p.z + w.vel.z / u * m } : p; }
   /** Aufschrift und Blaulicht für den Transporter: ein gemeinsamer Aufsatz, der mitfährt */
   schildern(v) {
-    if (!this.schild) { const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#16181b'; g.fillRect(0, 0, 512, 256); g.fillStyle = '#eef0ee'; g.textAlign = 'center'; g.font = '900 118px "Arial Narrow", Arial, sans-serif'; g.fillText('SEK', 256, 112); g.font = '700 50px "Arial Narrow", Arial, sans-serif'; g.fillText('DESSAU', 256, 172); g.font = '400 30px Arial, sans-serif'; g.fillText('(noch in Ausbildung)', 256, 224); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-      const w = 1.9, h = .95, a = [new THREE.PlaneGeometry(w, h).rotateY(PI / 2).translate(1.012, 1.42, 1.2), new THREE.PlaneGeometry(w, h).rotateY(-PI / 2).translate(-1.012, 1.42, 1.2)]; const o = this.schild = new THREE.Group(); o.add(new THREE.Mesh(mergeGeometries(a), new THREE.MeshStandardMaterial({ map: t, roughness: .55 }))); this.blau = new THREE.Mesh(new THREE.BoxGeometry(1.1, .14, .24).translate(0, 2.58, -1.1), new THREE.MeshBasicMaterial({ color: '#2f6bff' })); o.add(this.blau); for (const m of o.children) m.castShadow = false; for (const x of a) x.dispose(); } v.object3d.add(this.schild); this.schildV = v;
+    if (!this.schild) { const c = document.createElement('canvas'); c.width = 640; c.height = 248; const g = c.getContext('2d'); g.fillStyle = '#16181b'; g.fillRect(0, 0, 640, 248); g.fillStyle = '#eef0ee'; g.textAlign = 'center'; g.font = '900 112px "Arial Narrow", Arial, sans-serif'; g.fillText('SEK DESSAU', 320, 132, 600); g.font = '400 36px Arial, sans-serif'; g.fillText('(noch in Ausbildung)', 320, 198); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+      const w = 2.5, h = .97, a = [1, -1].map((k) => new THREE.PlaneGeometry(w, h).rotateY(k * PI / 2).translate(k * 1.014, 1.55, .92)); const o = this.schild = new THREE.Group(); o.add(new THREE.Mesh(mergeGeometries(a), new THREE.MeshStandardMaterial({ map: t, roughness: .55 }))); this.blau = new THREE.Mesh(new THREE.BoxGeometry(1.1, .14, .24).translate(0, 2.58, -1.1), new THREE.MeshBasicMaterial({ color: '#2f6bff' })); o.add(this.blau); for (const m of o.children) m.castShadow = false; for (const x of a) x.dispose(); } v.object3d.add(this.schild); this.schildV = v;
   }
   tot(c) { const v = c.v; return c.off || v.removed || v.health <= 0 || v.wrack || v.brennt > 0 || (v.sinking ?? 0) > 2; }
 
@@ -97,7 +97,7 @@ export class Fahndung {
     if (this.suche && (this.sinkt += dt) > this.frist) { this.sinkt = 0; this.frist = NAECHST; if (this.stufe < 2) { this.zeig(); return B.entkommen(); } const n = this.stufe - 1; this.akte = SCHWELLE[n] ?? 0; this.sagt('Leitstelle', aus(T.sinkt), 2800); this.setze(n); while (this.E.length > WAGEN[n]) { const U = this.E.filter((u) => u.c !== B.c).sort((a, b) => (b.c.kind === 'transporter') - (a.c.kind === 'transporter') || b.d - a.d)[0]; if (!U) break; this.lass(U.c); } }
     for (const U of [...this.E]) this.fuehre(U, dt, p); const H = this.E.find((U) => U.c === B.c), nah = this.E.reduce((a, U) => !a || U.d < a.d ? U : a, null); if (B.phase === 'jagd' && H && nah && nah !== H && nah.d < H.d - 25) { this.ersatz(H.c); }
     this.nachschub(dt, p); this.sperrt_(dt, p, sp, w); if (this.stufe > 3 && !this.heli && !this.schule(p) && (this.hT -= dt) < 0) this.ruftHeli(p); this.zeig();
-    if ((this.wT = (this.wT ?? 9) - dt) < 0 && !this.suche && nah && nah.d < 90) { this.wT = 9 + random() * 7; const r = random(); if (this.stufe > 3 && r < .55) this.sagt('SEK Dessau (Funk)', aus(T.sek), 3600); else if (this.heli && r < .75) this.sagt('Libelle (Funk)', aus(T.heli), 3400); else this.sagt('Bolle (Megafon)', aus(T.bolle), 3200); }
+    if ((this.wT = (this.wT ?? 9) - dt) < 0 && !this.suche && nah && nah.d < 90) { this.wT = 9 + random() * 7; const r = random(); if (this.stufe > 3 && r < .55) this.sagt('SEK Dessau (Funk)', aus(T.sek), 3600); else if (this.heli && r < .75) this.sagt('Libelle (Funk)', aus(T.heli), 3400); else this.sagt('Bolle (Megafon)', aus(w ? T.bolle : T.zuFuss), 3200); }
   }
   /** Einen Wagen führen: weit weg über das Straßennetz, in Sicht mit eigener Lenkung, suchend am letzten bekannten Ort */
   fuehre(U, dt, p) {
@@ -129,7 +129,7 @@ export class Fahndung {
     let tx = p.x + zx * .35, tz = p.z + zz * .35, soll = min(vs + clamp((d - 10) * .5, 0, 10), 35); const a = vs > 2 ? atan2(-zx, -zz) : z.heading ?? 0, fx = -sin(a), fz = -cos(a), rx = -fz, rz = fx, q = v.pos, lang = (q.x - p.x) * fx + (q.z - p.z) * fz, quer = (q.x - p.x) * rx + (q.z - p.z) * rz; U.ramm = max(0, U.ramm - dt);
     if (!U.sicht && d > 12) { let i = max(U.ti, this.n - M + 1); const vor = 7 + v.speed * .45; while (i < this.n - 1 && hypot(this.X[i % M] - q.x, this.Z[i % M] - q.z) < vor) i++; U.ti = i; tx = this.X[i % M]; tz = this.Z[i % M]; soll = min(30, vs + 9); }
     else if (!w) soll = d > 11 ? min(13, (d - 9) * .9) : 0;
-    else if (vs < 2.5) soll = d < 7.5 + (U.rolle === 's' ? 1 : 0) ? 0 : min(9, (d - 6) * .8);
+    else if (vs < 2.5) soll = d < (U.rolle === 'v' ? 11 : U.rolle === 's' ? 8.5 : 7.5) ? 0 : min(9, (d - 6) * .8);
     else if (U.rolle === 's') { if (abs(quer) > 1.2 && lang > -9) U.seite = sign(quer); U.drT -= dt; if (U.drT < -2.6) U.drT = 1.5; const druck = U.drT > 0 && lang > -4 && !this.schule(p), o = U.seite * (druck ? .7 : 2.9), l = lang < -8 ? 3 : lang + 7 + vs * .3; tx = p.x + fx * l + rx * o; tz = p.z + fz * l + rz * o; soll = lang < -7 ? min(vs + clamp(-lang * .5, 2, 10), 36) : max(0, vs + clamp(-lang * .7 + .6, -5, 5)); }
     else if (U.rolle === 'v') { const l = lang > 5 ? lang + 9 + vs * .3 : 13 + vs * .3, o = lang > 5 ? 0 : (U.seite = abs(quer) > 1 ? sign(quer) : U.seite) * 3; tx = p.x + fx * l + rx * o; tz = p.z + fz * l + rz * o; soll = lang > 6 ? max(3, vs - 3.5) : min(vs + 9, 36); }
     else if (this.stufe > 2 && !this.schule(p) && (U.ramT -= dt) < 0 && d < 24 && vs > 6) { U.ramm = .4; tx = p.x + zx * .18; tz = p.z + zz * .18; soll = min(vs + 8, 38); if (U.ramT < -4) U.ramT = 3; }
@@ -144,7 +144,7 @@ export class Fahndung {
   // --- gestellt ---
   /** ab Stufe 2 statt der Prüfung in Bolle.update: Wer steht, wird gestellt; wer zu Fuß ist, bekommt einen Läufer */
   fassen(dt, sp) {
-    const { B } = this, w = this.ctx.player.vehicle; let n = null; for (const U of this.E) if (U.sicht && (!n || U.d < n.d)) n = U; if (!n || this.suche) { this.still = 0; return; } if (!w && n.d < 26 && abs(n.c.v.speed) < 7 && !['swim', 'chute', 'fall'].includes(this.ctx.player.mode)) { this.ersatzZu(n.c); B.phase = 'lauf'; B.ht = B.steh = 0; n.c.jagd = false; n.c.stop = true; n.c.hold = null; this.puste = 5; return; }
+    const { B } = this, w = this.ctx.player.vehicle; let n = null; for (const U of this.E) if (U.sicht && (!n || U.d < n.d)) n = U; let zuFuss = !!n && n.d < 26 && abs(n.c.v.speed) < 7; if (!w && !this.suche && !zuFuss) { let b = null; for (const U of this.E) if (!b || U.d < b.d) b = U; this.rand = b && b.d < 140 && b.c.u < 2.5 ? this.rand + dt : 0; if (this.rand > 3) { n = b; zuFuss = true; } /* näher kommt kein Wagen heran: das letzte Stück rennt er */ } else this.rand = 0; if (!n || this.suche) { this.still = 0; return; } if (!w && zuFuss && !['swim', 'chute', 'fall'].includes(this.ctx.player.mode)) { this.ersatzZu(n.c); B.phase = 'lauf'; B.ht = B.steh = 0; n.c.jagd = false; n.c.stop = true; n.c.hold = null; this.puste = 5; this.rand = 0; return; }
     this.still = sp < 1.6 && n.d < 17 ? this.still + dt : 0; if (this.still > 1.1) { this.still = 0; this.ersatzZu(n.c); B.phase = 'halt'; B.ht = 0; n.c.jagd = false; n.c.stop = true; B.heulen(false); }
   }
   ersatzZu(c) { const { B } = this; if (c === B.c) return; B.heulen(false); B.c = c; B.heulen(true); }
@@ -166,8 +166,8 @@ export class Fahndung {
   beschlagnahme(n) { const W = this.ctx.waffe, A = W?.arsenal, id = A?.an; W?.weg?.(); if (n < 3 || !id || id === 'pistole' || !(A.geladen(id) > 0)) return ''; A.setze(id, 0); if (W.art?.id === id) W.magazin = 0; return 'Das Magazin hat er behalten'; }
   /** Platz vor dem Revier und einer für den eigenen Wagen am Straßenrand */
   revier() {
-    const W = this.ctx.world, r = W.roads.nearest(REVIER.x, REVIER.z, 90, (e) => e.c <= 5 && !e.tu && !e.br) ?? { x: REVIER.x, z: REVIER.z, heading: 0, edge: { w: 5 } }, h = atan2(-(REVIER.x - r.x), -(REVIER.z - r.z)), frei = (x, z, b = .5) => !W.buildingAt?.(x, z) && W.waterLevel?.(x, z) == null && !W.collideCircle(x, z, b, W.height(x, z) + .2, 1.6, .4)?.hit; let x = r.x, z = r.z; for (let s = 0; s < 14; s += .5) { const X = r.x - sin(h) * s, Z = r.z - cos(h) * s; if (!frei(X, Z)) { if (s > .6) break; continue; } x = X; z = Z; if (s > (r.edge.w ?? 5) / 2 + 1.6) break; }
-    const a = r.heading ?? 0; for (const s of [9, -9, 14, -14, 20, -20]) { const X = r.x - sin(a) * s + cos(a) * 1.5, Z = r.z - cos(a) * s - sin(a) * 1.5; if (frei(X, Z, 1) && !this.ctx.vehicles.list.some((v) => hypot(v.pos.x - X, v.pos.z - Z) < 5)) return { x, z, h: h + PI, v: { x: X, z: Z, h: a } }; } return { x, z, h: h + PI, v: null };
+    const W = this.ctx.world, r = W.roads.nearest(REVIER.x, REVIER.z, 90, (e) => e.c <= 5 && !e.tu && !e.br) ?? { x: REVIER.x, z: REVIER.z, heading: 0, edge: { w: 5 } }, h = atan2(-(REVIER.x - r.x), -(REVIER.z - r.z)), frei = (x, z, b = .5) => !W.buildingAt?.(x, z) && W.waterLevel?.(x, z) == null && !W.collideCircle(x, z, b, W.height(x, z) + .2, 1.6, .4)?.hit; let x = r.x, z = r.z; for (let s = 0; s < 14; s += .5) { const X = r.x - sin(h) * s, Z = r.z - cos(h) * s; if (!frei(X, Z)) { if (s > .6) break; continue; } x = X; z = Z; if (s > (r.edge.w ?? 5) / 2 + 1.1) break; }
+    const a = r.heading ?? 0; for (const s of [9, -9, 14, -14, 20, -20]) { const X = r.x - sin(a) * s + cos(a) * 1.5, Z = r.z - cos(a) * s - sin(a) * 1.5; if (frei(X, Z, 1) && !this.ctx.vehicles.list.some((v) => hypot(v.pos.x - X, v.pos.z - Z) < 5)) return { x, z, h, v: { x: X, z: Z, h: a } }; } return { x, z, h, v: null };
   }
 
   // --- Straßensperren ---
