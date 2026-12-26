@@ -123,6 +123,7 @@ Ereignisse: `weihnacht:stern {was: 'weg'|'spur'|'da'|'fertig', n}`, `weihnacht:t
 - Marktgäste (`world/weihnachtsmarkt-panik.js`): Solange die Waffe gezogen ist, stehen erwachsene Gäste in `waffe.gaeste`. Getroffene kippen als Instanz um (Haltungen `kipp`, `tot`, `duck` in `people-crowd.js`), andere rennen oder ducken sich, außer Sicht füllt sich der Markt wieder.
 
 ### waffe (`src/player/waffe.js`) und Waffenhandel (`src/story/waffenhandel.js`)
+- Karte: eigene Art `waffen` (großes rotes Zeichen, in jeder Zoomstufe sichtbar), auf der Minikarte zeichnet `ui.js` es selbst.
 - Kennwerte je Art in `player/waffen-arten.js` (`ARTEN`, `FOLGE`): neue Waffe = Eintrag dort, Modell in `waffen-modelle.js`, Umriss in `waffen-anzeige.js`, Klang in `audio/waffen-klang.js`. Besitz, Vorrat, Magazin: `ctx.waffe.arsenal` (`waffen-arsenal.js`, Spielstand `waffen`, fehlt er, gibt es nur die Pistole). Wurf, Knall, Senf: `waffen-knall.js`.
 - `ctx.waffe`: `an, zielt, magazin, laedt, darf(), zieh(id?), weg(), wechsle(id), art, visier` (Ped in der Bildmitte). In Geschichte, Missionen, Coups und Minispielen gibt es nur die Pistole, unverändert (`_nurPistole()`); `gaeste` und `ctx.coup.waffe` wie bisher.
 - Ereignisse dazu: `waffe:knall {x, y, z, r}`, `waffe:senf {…}`, `waffen:neu {id}`. Knall und Kugeln verschonen alles, was `peds.treffbar` ausschließt, und das Schulgelände.
@@ -142,6 +143,13 @@ Ereignisse: `weihnacht:stern {was: 'weg'|'spur'|'da'|'fertig', n}`, `weihnacht:t
 ### rennen (`src/net/rennen*.js`): Wettrennen für bis zu drei Leute, allein gegen die Uhr
 - Neue Strecke = Eintrag in `rennen-strecken.js` (Name, Wagen, Start, Treff, Wegpunkte, Runden, Medaillenzeiten). Karte, Handy und Neu-Blatt nehmen sie von selbst auf. Beide fahren dieselbe Strecke; `raus()` verlässt das Rennen ganz, `ctx.rennen.lauf` ist gesetzt, solange eins läuft.
 - `flug: true` (Düsenring): Ringe statt Straße, `rennen-luft.js`. Verpasster Ring kostet 3 s, nach einem Absturz geht es 260 m weiter hinten in der Luft weiter.
+
+- `rennen-fahne.js`: DDR-Fahne am Rücken der Schwalbenfahrer (Knochen Brust), nur während des Schwalben-Cups.
+
+### Tennis (`src/landmarks/tennisplatz.js`, `src/minigames/games/tennis.js`, `lib/tennis-kern.js`)
+- Anlage des TC Wittenberg in Piesteritz: Plätze, Ballfangzäune, Schilder. `PLATZ` ist Lorenz' Platz, `PLATZ.vorn` (Südzaun mit Tor und Kugel) blendet das Spiel aus, weil die Kamera dahinter steht. Lorenz wartet dort als `peds.akteur`, sobald man näher als 95 m ist.
+- `tennis-kern.js` ist reine Rechnung (Ballflug, Regeln, Gegner in vier Stufen), prüfbar in Node: `.shots/drei/tennis-bot.mjs anfaenger|mittel|gut`. Die Stufe folgt den Siegen, Speicher `tennis.siege`.
+- Der Schlag nutzt `ANIM.tischtennis` mit `reich` und `weit` in `tt`.
 
 ### Totalschaden (`src/vehicles/feuer.js`): `vehicles.feuer`
 - Aufpralle ab 9 m/s Tempoänderung zählen (`v.kracher`), nur wenn der Spieler fährt und weder Rennen, Mission, Auftrag noch Minispiel läuft. Beim zehnten `zuende(v)`: `v.brennt` zählt 6 s herunter, dann Knall und `v.wrack`. Rund um die Schule geht der Wagen nur aus. Das eigene Auto kommt heil an den Straßenrand zurück, fremde Wracks verschwinden. Mitspieler sehen Feuer und Knall, abbekommen können sie nichts.

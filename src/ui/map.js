@@ -148,7 +148,7 @@ class Karte {
   *#sammeln() {
     const { ctx } = this, L = [], G = this.gefunden, sp = ctx.minigames, p = this.wo, put = (o) => { if (o.x == null || !inWorld(o.x, o.z)) return; L.push(o); };
     for (const o of ORTE) { const da = !!G['o:' + o.id]; put({ id: 'o:' + o.id, art: 'wahr', x: o.x, z: o.z, name: o.name, kurz: o.kurz, bild: o.bild, blass: !da, da, rang: 2 + o.rang * .1, ab: [0, 0, .1, .26, .5][o.rang], ort: o, reise: da }); }
-    for (const s of sp?.list ?? []) if (s.place) { const b = sp.best?.(s.id) ?? null; put({ id: 'm:' + s.id, art: 'spiel', x: s.place.x, z: s.place.z, name: t(s.name), text: s.desc, icon: KAT[s.cat] ?? 'spiel', medal: sp.medal?.(s, b) ?? 0, best: b, spiel: s }); }
+    for (const s of sp?.list ?? []) if (s.place) { const b = sp.best?.(s.id) ?? null; put({ id: 'm:' + s.id, art: 'spiel', x: s.place.x, z: s.place.z, name: t(s.name), text: s.desc, icon: s.icon ?? KAT[s.cat] ?? 'spiel', medal: sp.medal?.(s, b) ?? 0, best: b, spiel: s }); }
     for (const h of this.halte) { const da = !!G[h.id]; put({ id: h.id, art: 'halt', x: h.x, z: h.z, name: h.name, da, blass: !da, reise: da, orte: h.orte, farbe: da ? undefined : '#8f8a78' }); }
     for (const q of ctx.shop?.shops ?? []) put({ id: 'laden:' + q.id, art: 'laden', was: q.art === 'heim' ? 'Zuhause' : undefined, x: q.x, z: q.z, name: t(q.name), text: q.desc, icon: q.icon });
     for (const q of ctx.jobs?.list ?? []) put({ id: 'auftrag:' + q.id, art: 'auftrag', x: q.place.x, z: q.place.z, name: t(q.title), text: q.teaser, icon: q.icon });

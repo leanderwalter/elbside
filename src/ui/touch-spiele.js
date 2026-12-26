@@ -45,6 +45,7 @@ export const SPIELE = {
   stunt: { k: [['fwd', 'Gas'], ['jump', 'Sprung, Türen'], ['sprint', 'Zündung']], stick: 'voll', gas: 1, pad: { 'W A D': 'RT, Stick' }, finger: { 'W A D': 'Gas, Stick', 'W S A D': 'Stick' } },
   thesen: { k: [], stick: false, bild: 'maus', finger: { 'Maus / WASD': 'Finger ziehen', 'Maus links / Leertaste': 'Finger halten' } },
   tintenfass: { k: [['sprint', 'Ruhige Hand']], stick: false, bild: 'maus', finger: { 'Maus · WASD': 'Finger ziehen', 'Maus links · Leertaste': 'Finger halten' } },
+  tennis: { k: [['jump', 'Top-spin'], ['talk', 'Slice'], ['use', 'Volles Rohr']], stick: 'voll', pad: { 'W A S D': 'Stick' }, klein: { 'W A S D': 'Steuerkreuz' }, finger: { 'W A S D': 'Stick' }, satz: [['Mit S zusammen', { pad: 'Mit Stick ↓ zusammen', finger: 'Mit Stick ↓ zusammen' }]] },
   tischtennis: { k: [['jump', 'Top-spin'], ['talk', 'Slice'], ['use', 'Schmet-tern']], stick: 'voll' },
   torwand: { k: [], stick: false, bild: 'zeig', pad: { Maus: null, '← ↑ ↓ →': 'Stick, LB, RB' }, finger: { Maus: 'Finger', '← ↑ ↓ →': null, Leertaste: null } },
   turmspringen: { k: [['jump', 'Anlauf, Absprung']], stick: 'voll' },

@@ -58,7 +58,7 @@ const SPIEL = {
   angeln: { X: 2, Y: 11, B: 6 }, apfelernte: { X: 2, Y: 2 }, armbrust: { L: 6, R: 7 }, ballon: { Y: 2, L: 11, R: 1 }, biber: { L: '#kl', R: '#kr' }, boule: { X: 2 }, broetchen: { X: 2, Y: 2 },
   draisine: { L: 6, R: 7, B: 'back', X: 2 }, druckerei: { X: 2, Y: 4 }, feuerwehr: { A: [7, '#ziel'], Y: 2, R: [6, '#ziel'], L: '#ziel', Select: 11 } /* wer spritzt, steht und zielt */, glocken: { B: 1, X: 2, Y: 3, kreuz: 'knopf', tat: [] }, hafenkran: { Y: 11, B: 11 }, helikopter: { A: 3, L: 6, R: 7, Y: 4, X: 5, B: null },
   kaercher: { kreuz: 'ziel', L: '#geh', Y: 5, B: 4 }, laternen: { L: '#kl', R: '#kr' }, minigolf: { X: 2, Y: 11, L: 6, R: 11 }, paketbote: { A: 'fwd', B: 'back', X: 0, L: 10, R: 7, Select: 6 }, parkplatz: { A: [0, 10], B: 1, X: 2, Y: 3, Select: 11 }, rasen: { A: ['fwd', 'enter'], B: 'back', L: 10, R: 0 },
-  sandsaecke: { X: 2 }, schwan: { A: 'fwd', B: 'back', X: null, L: 10, R: 0, Y: 0 }, seifenkiste: { B: 'back' }, skat: { X: 2, Y: 1 }, steine: { X: 2, Y: 0 }, tischtennis: { X: 2, Y: 3 }, wikingerschach: { L: '#kl', R: '#kr' }, zugdach: { X: 'back', Y: 'back' },
+  sandsaecke: { X: 2 }, schwan: { A: 'fwd', B: 'back', X: null, L: 10, R: 0, Y: 0 }, seifenkiste: { B: 'back' }, skat: { X: 2, Y: 1 }, steine: { X: 2, Y: 0 }, tennis: { X: 2, Y: 3 }, tischtennis: { X: 2, Y: 3 }, wikingerschach: { L: '#kl', R: '#kr' }, zugdach: { X: 'back', Y: 'back' },
   bootsrennen: { X: 14 }, luftrennen: { L: 4, R: 5, X: 11, Y: 11 }, strassenrennen: { A: [7, 'enter'], L: [10, 2], runter: 4, beides: 1 }, stunt: { A: [7, 'enter'] }, wichteltour: { Y: 2, nurX: () => true }, ausfahrt: { nurX: () => true },
 };
 const fertig = new Map();
