@@ -12,3 +12,8 @@
 .rn-tafel h4 { margin: .9em 0 .1em; font-size: 1.05em; } .rn-tafel .rn-best li { padding: .22em .3em; font-size: 1em; } .rn-tafel .rn-best li b { font-size: 1em; }
 .els-app .rn-app .zeile, .rn-app.els-app .zeile, .rn-app .zeile.zeile { grid-template-columns: 1fr auto; } .rn-app .zeile small { white-space: normal; }
 .rn-app .zeile small .rn-rek { display: inline; font: inherit; font-weight: 700; }
+/* Am Start: wer kommt, wer nicht und warum; Stand über den Abend hier und auf der Tafel */
+.rn-w { display: grid; gap: .22em; justify-items: start; } .rn-w b { justify-self: center; margin-top: .2em; font-weight: 700; } .rn-w b .ich { color: var(--messing); }
+.els-prompts > .els-prompt.haupt[data-id='rennen:raus'] { order: 2; font-size: .9em; box-shadow: none; } .els-prompts > .els-prompt.haupt[data-id='rennen:raus'] .taste:not(.pad) { background: linear-gradient(#fff8e8, var(--papier-2)); box-shadow: 0 .16em 0 #8f8263, 0 .22em .3em rgb(0 0 0 / .4), inset 0 0 0 .06em rgb(20 17 15 / .22); }
+.rn-tafel p.rn-stand { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .4em; font: 800 1.5em/1.15 var(--schrift-plakat); } .rn-stand small { font: 600 .6em/1 var(--schrift-text); opacity: .75; margin-right: .3em; } .rn-stand .ich { color: var(--rot, #b5392b); }
+.rn-an .els:not(.beruehrt) .els-ort { bottom: 5.1em; max-width: 13em; } .rn-an .els-leiste { max-width: 43em; } .rn-an .els:not(.beruehrt) .els-unten { width: min(50em, 94vw); } .rn-an .els:not(.beruehrt):has(.els-ut:not([hidden])) .els-ort { opacity: 0; } /* unten bleibt die ganze Breite für die Tasten, das Ortsschild steht darüber und macht Platz, wenn jemand spricht */

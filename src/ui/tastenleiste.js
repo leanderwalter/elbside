@@ -28,8 +28,10 @@ export class Tastenleiste {
   constructor(ctx, ui, el) { Object.assign(this, { ctx, ui, el, n: 0, dt: 0, steht: 0, kennt: {}, sig: '', bremst: false, gross: null }); }
   frame(real) {
     this.dt += real; if (++this.n % TAKT) return; const dt = this.dt; this.dt = 0;
-    if (!this._darf()) { this._f(null); this._zeile([]); return; } const { player: p } = this.ctx, v = p.vehicle; this._f(this._was(p, v)); this._zeile(this._klein(p, v)); this._kennt(p, v, dt);
+    if (!this._darf()) { this._f(null); this._zeile([]); return; } const { player: p } = this.ctx, v = p.vehicle; this._f(this._was(p, v)); this._zeile(this._knapp(this._klein(p, v))); this._kennt(p, v, dt);
   }
+  /** im Rennen nur das Nötige: Wer dort sitzt, weiß, wo das Gas ist, und zwei Zeilen lagen über dem Ortsschild. Mit anderen gilt der Neustart für alle, das steht dabei */
+  _knapp(L) { const R = this.ctx.rennen; if (!R?.lauf) return L; return L.filter((q) => q !== GAS && q !== BREMSE && q !== LENKEN && !['horn', 'radio', 'back'].includes(q[0][0])).map((q) => R.zuMehreren && q[0].includes('skip') ? [q[0], q[1].replace(/halten: Neustart$/, 'lange: Neustart für alle')] : q); }
   /** Steuert der Spieler gerade selbst, und liegt nichts darüber? */
   _darf() {
     const { ctx, ui } = this, { player: p } = ctx; return ctx.settings.tastenhilfe !== false && !!ctx.playing && !ctx.paused && !!p && !p.locked && ['foot', 'swim', 'vehicle'].includes(p.mode) && !ctx.touch?.on && !ctx.minigames?.active && !ctx.menu?.open && !ctx.map?.isOpen && !ctx.cam?.photo && !ctx.traffic?.riding && !ui.isOpen() && !ui.imFilm() && !document.documentElement.classList.contains('st-kino');
