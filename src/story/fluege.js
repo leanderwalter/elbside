@@ -76,7 +76,7 @@ class Fluege {
   // --- Los geht es ---
   /** setzt den Spieler in die Maschine. vorhang: das Menü hat das Bild schon verdeckt */
   async starte(id, { vorhang = false } = {}) {
-    const T = tour(id), { ctx } = this, { ui, player: P, world: W, cam } = ctx; if (!T || this.laedt) return false; if (!this.frei()) { ui.toast({ de: 'Erst zu Ende bringen, was du gerade machst. Der Himmel wartet.' }, { icon: 'flugzeug' }); return false; }
+    const T = tour(id), { ctx } = this, { ui, player: P, world: W, cam } = ctx; if (!T || this.laedt) return false; if (!this.frei()) { ui.toast({ de: 'Erst zu Ende bringen, was du gerade machst. Der Himmel wartet.' }, { icon: 'flugzeug' }); return false; } const jagd = !vorhang && ctx.traffic?.police?.f?.sperrt(); if (jagd) { ui.toast({ de: jagd }, { icon: 'flugzeug' }); return false; }
     this._ende('neu'); ctx.menu?.fahrt1?.ende?.(); /* Käthes erste Fahrt schriebe sonst ihren Auftrag über den Ring */ this.laedt = true; P.lock?.('flug'); let f = null; try {
       if (!vorhang) await ui.fade(true, 300); if (P.vehicle) P.exit(true, true); const s = T.start; P.teleport(s.x, s.z, s.h); await Promise.race([W.loadAround?.(s.x, s.z, 700), wait(2500)]); if (!this._ruhig()) return false;
       const v = this._maschine(T.typ); if (!v) return false; v.repair?.(); v.auto = null; v.ohneHilfe = true; v.eject = false; v.place(s.x, s.z, s.h, s.y); v.home = { x: s.x, z: s.z, h: s.h, y: s.y }; P.enter(v); if (cam) { cam.yaw = s.h; cam.pitch = v.def.cam?.[2] ?? .2; cam.snap?.(); }

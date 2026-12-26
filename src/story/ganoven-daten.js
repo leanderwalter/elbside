@@ -21,6 +21,17 @@ export const PREIS = { trabant: 30, wartburg: 35, kleinwagen: 40, kombi: 45, lim
 export const AUTO = { trabant: 'Trabant', wartburg: 'Wartburg', kleinwagen: 'Kleinwagen', kombi: 'Kombi', limousine: 'Limousine', transporter: 'Transporter', pickup: 'Pick-up', taxi: 'Taxi', muellwagen: 'Müllwagen', lkw: 'Laster', traktor: 'Traktor', polizei: 'Streifenwagen', sportwagen: 'Sportwagen', amg: 'dicker Sportkombi' };
 export const SUCHT = ['kleinwagen', 'kombi', 'limousine', 'transporter', 'pickup', 'taxi', 'sportwagen', 'lkw'], STAFFEL = [1, 1, 1, .6, .6, .3];
 
+/** Fluchtwagen (ganoven-flucht.js): Typen nach Schwierigkeit, Farben [männlich, weiblich], was Manni sagt */
+export const FLUCHT = {
+  typen: [['kleinwagen', 'kombi', 'wartburg', 'trabant'], ['kombi', 'limousine', 'taxi', 'transporter', 'pickup'], ['sportwagen', 'limousine', 'pickup', 'lkw', 'sportwagen']], sie: { limousine: 1 },
+  farben: [['#a8261d', ['Roter', 'Rote']], ['#23498f', ['Blauer', 'Blaue']], ['#e9e7e0', ['Weißer', 'Weiße']], ['#1d1f22', ['Schwarzer', 'Schwarze']], ['#2f6b45', ['Grüner', 'Grüne']], ['#e0b13a', ['Gelber', 'Gelbe']], ['#9fc7dd', ['Hellblauer', 'Hellblaue']]],
+  erst: 'Du suchst Arbeit? Richtige? Ich hab da Kunden, die wünschen sich was. Und zwar ein bestimmtes Auto. Heil. Und ohne Blaulicht hintendran.', wieder: ['Da bist du ja. Der Kunde ist König, und der König will ein Auto.', 'Neuer Wunschzettel. Der Weihnachtsmann kann nicht, der hat Bewährung.', 'Pass auf, ich les vor. Den Zettel esse ich dann.'],
+  wartet: ['Na? Wo bleibt er? Du weißt noch, was?', 'Ich steh hier und lese die Zeitung zum dritten Mal.'], los: ['Und wenn einer fragt: Du bist vom Lieferdienst.', 'Fahr vorsichtig hin und schnell zurück. Nicht andersrum.', 'Bring ihn heil. Beulen zieh ich ab, Tempo leg ich drauf.'],
+  ruf: ['HE! Das ist MEINER! Da liegt noch mein Kuchen drin!', 'Hilfe! Der fährt mit meinem Auto weg! Und besser als ich!', 'Polizei! Der klaut mein Auto! … Endlich! Nein! Polizei!', 'Halt! Der zweite Gang klemmt! … Ach, was sag ich ihm das!'],
+  gut: ['Wie aus dem Laden. Also dem, aus dem er nicht ist.', 'Sauber. Der Kunde weint schon. Vor Freude, sagt er.', 'Hier, zähl nicht nach. Ich hab auch nicht gezählt.'], beule: ['Ich hab gesagt HEIL! Der sieht aus wie mein Schwager nach Himmelfahrt!', 'Was ist das? Kunst? Dafür gibt’s Abzug!'],
+  ende: { auf: ['Abgeblasen. Manni sagt, er hat eh nie angerufen.', 'Auftrag weg. Manni fragt jetzt seinen Neffen.'], strafe: ['Fluchtwagen weg. Manni kennt dich nicht. Manni kennt überhaupt niemanden.'], kaputt: ['Der Wagen ist hin. Manni nimmt keine Einzelteile.'], spaet: ['Zu spät. Der Kunde hat sich ein Fahrrad gekauft.'], still: null, fertig: null },
+};
+
 /** Buden fürs Schutzgeld. rate = Einnahme je Tag bei [Handeln fair, Drohen], angst/laune = Erfolg beim Drohen/Handeln, tut = was bei Misserfolg passiert */
 export const BUDEN = [
   { id: 'gurke', name: 'Gurken-Gitte', wer: 'Gitte', x: -2124, z: 270, h: -.16, farbe: '#4f7a3c', dach: '#e9dfc4', outfit: 'magd', female: true, age: 58, seed: 5101, rate: [12, 20], angst: .8, laune: .85, tut: 'lacht', ware: 'gurke', zeile: 'Spreewälder. Fast.',

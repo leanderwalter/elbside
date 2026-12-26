@@ -11,7 +11,7 @@ export class Hehler {
   fremd(v) { const { vehicles, menu, schwalbe } = this.ctx; return !(v.owned || v.mine || v.garage || v.gast || v === vehicles?.own || v === menu?.leih || v === schwalbe?.mine); }
   preis(v) { const g = PREIS[v.type]; if (!g) return 0; const h = max(0, min(1, (v.health ?? 100) / 100)); return max(5, round(g * (.4 + .6 * h) * (this.sucht().includes(v.type) ? 1.5 : 1) * (STAFFEL[this.st.n] ?? .3) / 5) * 5); }
   async gib(v) {
-    const { ctx } = this, { ui, player, vehicles, audio } = ctx, name = MANNI.name; if (this.redet) return; const sag = (de) => { this.manni()?.sage?.(de, 3.4); ui.subtitle?.(name, { de }, 3400); };
+    const { ctx } = this, { ui, player, vehicles, audio } = ctx, name = MANNI.name; if (this.redet) return; if (this.s.flucht.v === v) return this.s.flucht.abgeben(); const sag = (de) => { this.manni()?.sage?.(de, 3.4); ui.subtitle?.(name, { de }, 3400); };
     if (ctx.traffic?.police?.active) return sag('Mit Blaulicht im Schlepptau? Fahr weiter! Ich kenn dich nicht!'); if (MANNI.nein[v.type]) return sag(MANNI.nein[v.type]); if (!this.fremd(v)) return sag(MANNI.dein); if (!PREIS[v.type]) return sag('So was nehm ich nicht. Ich wüsste gar nicht, wo vorne ist.'); if ((v.health ?? 100) < 8) return sag(MANNI.platt);
     this.redet = true; player.lock('hehler'); try {
       const p = this.preis(v), will = this.sucht().includes(v.type), k = await ui.dialog({ name, text: [{ de: `${aus(MANNI.auto)}${will ? ` Genau so einen such ich heute!` : ''}${this.st.n >= 3 ? ' ' + MANNI.satt : ''}` }, { de: `${AUTO[v.type]}${(v.health ?? 100) < 70 ? ', mit Beulen' : ''}. ${geld(p)}, bar, und wir haben uns nie gesehen.` }], options: [{ de: `Abgemacht, ${geld(p)}` }, { de: 'Lieber behalten' }] });
@@ -23,7 +23,7 @@ export class Hehler {
   wunsch() { const [a, b] = this.sucht(); return `Heute such ich: ${AUTO[a]} und ${AUTO[b]}. Dafür zahl ich das Anderthalbfache. Reinfahren, anhalten, nicht reden.`; }
   takt(an) {
     const { ctx } = this, P = ctx.player, v = an && P?.vehicle; let t = null; if (v && ['car', 'truck', 'bus'].includes(v.kind) && Math.abs(v.speed ?? 0) < 1.6 && !this.redet && !ctx.ui.isOpen?.() && !ctx.traffic?.riding && !ctx.jobs?.active && ctx.waffenhandel?.modell && hypot(v.pos.x - PLATZ.x, v.pos.z - PLATZ.z) < 10.5) t = v;
-    if (t !== this.v) { this.v = t; const label = { de: 'Auto an Manni verkaufen' }; ctx.ui.prompt?.('hehler', t ? label : null, { key: 'talk', label }); }
+    if (t !== this.v) { this.v = t; const label = { de: t && this.s.flucht.v === t ? 'Fluchtwagen abliefern' : 'Auto an Manni verkaufen' }; ctx.ui.prompt?.('hehler', t ? label : null, { key: 'talk', label }); }
   }
   update() { if (this.v && this.ctx.input.pressed('talk')) { this.ctx.input.eat('talk'); this.gib(this.v); } }
   ziel() { return { x: PLATZ.x, z: PLATZ.z, h: HOF.h }; }
