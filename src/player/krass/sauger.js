@@ -24,12 +24,12 @@ export default class Sauger {
 
   update(dt) {
     if (!(dt > 0)) return; if (this.frisch-- <= 0) this.ab = false; this.zeit += dt; const an = this.ab, war = this.lief; this.lief = an; this.k += ((an ? 1 : 0) - this.k) * (1 - exp(-dt * (an ? 7 : 4.5))); if (!an && this.k < .004) this.k = 0;
-    this._zielen(dt); this._motor(dt, an); if (an) { this._suchen(dt); this._umwelt(dt); } this._ziehen(dt); if (war && !an) this._spucken(); if (this.flieg.length) this._fluege(dt); this.bild.update(dt, this.k, M, this.ziel, this.l);
+    this._zielen(dt, an && !war); this._motor(dt, an); if (an) { this._suchen(dt); this._umwelt(dt); } this._ziehen(dt); if (war && !an) this._spucken(); if (this.flieg.length) this._fluege(dt); this.bild.update(dt, this.k, M, this.ziel, this.l);
   }
 
-  /** wohin der Trichter zeigt: Blick der Kamera, mit der Trägheit eines vollen Staubsaugers */
-  _zielen(dt) {
-    const { ctx } = this, P = ctx.player, p = P.vehicle?.pos ?? P.pos; ctx.camera.getWorldDirection(D3); O.copy(ctx.camera.position); T.copy(O).addScaledVector(D3, 30); W.set(p.x, p.y + 1.35, p.z); T.sub(W).normalize(); const schwer = this.l.reduce((s, D) => s + D.m, 0); this.ziel.lerp(T, 1 - exp(-dt * (13 - min(8, sqrt(schwer) * .12)))).normalize(); (this.brust ??= new V()).copy(W); if (this.w.bild) this.w.bild.muendung(M); else M.copy(W).addScaledVector(this.ziel, .8);
+  /** wohin der Trichter zeigt: Blick der Kamera, mit der Trägheit eines vollen Staubsaugers. Frisch angeworfen (neu) sofort, sonst zöge er zuerst dort, wohin man beim letzten Mal zielte */
+  _zielen(dt, neu) {
+    const { ctx } = this, P = ctx.player, p = P.vehicle?.pos ?? P.pos; ctx.camera.getWorldDirection(D3); O.copy(ctx.camera.position); T.copy(O).addScaledVector(D3, 30); W.set(p.x, p.y + 1.35, p.z); T.sub(W).normalize(); const schwer = this.l.reduce((s, D) => s + D.m, 0); this.ziel.lerp(T, neu ? 1 : 1 - exp(-dt * (13 - min(8, sqrt(schwer) * .12)))).normalize(); (this.brust ??= new V()).copy(W); if (this.w.bild) this.w.bild.muendung(M); else M.copy(W).addScaledVector(this.ziel, .8);
   }
   _motor(dt, an) {
     const { bild } = this.w, A = this.ctx.audio, last = min(1, this.l.reduce((s, D) => s + (D.fest ? D.m : 0), 0) / 2600); if (an && !this.ton && this.k > .02) this.ton = A?.play?.('sauger_lauf', { pos: this.ctx.player.pos, vol: .2, rate: .5, loop: true, follow: this.ctx.player.object3d }) ?? null;
@@ -62,7 +62,8 @@ export default class Sauger {
     for (let i = 0; i < n; i++) {
       const D = this.l[i]; L.mess(D); L.halte(D); D.t += dt; const lang = D.r > 4, r = min(D.r, 6), vorn = 2.5 + r + (i && gr > 2 && D.r < 2 ? -1 : 0), q = i === 0 ? 0 : (i === 1 ? 1 : -1) * (min(this.l[0].r, 3) * .8 + r * .75 + .35), a = this.zeit * 1.1 + D.a, h = .85 + D.h * .9 + (lang ? .9 : 0);
       S.copy(B).addScaledVector(Z, vorn).addScaledVector(T, q + sin(a) * .16); S.y += h + sin(a * 1.7) * .14 - Z.y * vorn * .12; const g = ctx.world.ground(S.x, S.z, max(S.y, B.y), .5).y; S.y = max(S.y, g + D.h + .55 + (lang ? 0 : min(1.3, D.r) * .5)); S.sub(D.p); const d = S.length(), tr = klemm(900 / max(40, D.m), .05, 4), zug = klemm(15 * tr ** .27, 6.5, 21) * (.35 + .65 * min(1, D.t * 2.2)), v = min(zug, d * (D.fest ? 6.5 : 4.2)); S.multiplyScalar(v / (d || 1)); const k = 1 - exp(-dt * klemm(8 * tr ** .45, 2.2, 13)); if (d > 4) S.y += min(2.2, d * .14);
-      L.setze(D, D.v.x + (S.x - D.v.x) * k, D.v.y + (S.y - D.v.y) * k, D.v.z + (S.z - D.v.z) * k, dt); if (D.fest) { D.vHalt = d; } const w = lang ? .5 : D.art === 'auto' ? 1.15 : 2.3; L.gerade(D, lang ? 1.6 : 0, W); L.taumel(D, W.x + D.wx * w * (lang ? .25 : 1), D.wy * w, W.z + D.wz * w * (lang ? .25 : 1), 1 - exp(-dt * (lang ? 1.4 : 2.4)));
+      S.sub(D.v).multiplyScalar(k).add(D.v); if (D.art === 'auto' && D.p.y - D.h < B.y + .7) { const x = D.p.x - B.x, z = D.p.z - B.z, e = hypot(x, z) || 1, R = D.r + 1.3, w = (S.x * x + S.z * z) / e, soll = min(4, (R - e) * 5); if (e < R + .8 && w < soll) { const u = (soll - w) / e, s = (S.z * x - S.x * z < 0 ? -1 : 1) * min(3, soll - w) / e; S.x += x * u - z * s; S.z += z * u + x * s; } } /* im Bogen um den, der saugt, statt ihn umzufahren */
+      L.setze(D, S.x, S.y, S.z, dt); if (D.fest) { D.vHalt = d; } const w = lang ? .5 : D.art === 'auto' ? 1.15 : 2.3; L.gerade(D, lang ? 1.6 : 0, W); L.taumel(D, W.x + D.wx * w * (lang ? .25 : 1), D.wy * w, W.z + D.wz * w * (lang ? .25 : 1), 1 - exp(-dt * (lang ? 1.4 : 2.4)));
       if (!D.fest && d < 1.3 + r * .35) { D.fest = true; ctx.audio?.play?.('sauger_schlurf', { pos: D.p, vol: min(1, .5 + D.m / 2600), rate: klemm(1.35 - D.m / 5200, .62, 1.3) }); ctx.cam?.shake?.(min(.45, .08 + D.m / 4200)); this._wolke(D, 5); } if (d < D.nah - .35) { D.nah = d; D.zieht = 0; } else if (!D.fest || d > 5 + r) { if ((D.zieht += dt) > (D.fest ? 1.4 : 2.6)) { this.nicht.set(D.q, this.zeit + 1.6); this.l.splice(i, 1); this._faellt(D); break; } }
     }
   }
