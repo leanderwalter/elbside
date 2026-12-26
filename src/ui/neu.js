@@ -1,5 +1,6 @@
 // „Neu in der Stadt“: erklärt Tennis mit Lorenz, die Mission „Der goldene Schwan“, Wettrennen, Rampen, Waffenladen, Geldverdienen und Umfahren, mit den Knöpfen des Geräts, das gerade benutzt wird, und Knöpfen zum Gleich-Ausprobieren.
 // Zu finden in der Pause, als App im Handy und in „So geht’s“. Einmal meldet es sich von selbst, sobald man frei in der Stadt steht (nicht bei Teststarts mit ?test oder ?auto, außer mit &neu).
+// Neulinge (Spielstand 'neuling', gesetzt beim allerersten Laden) bekommen beim ersten Mal nur den jeweils ersten Absatz der drei Abschnitte in KURZ, und erst, wenn Käthes Einstieg durch ist (erste-fahrt.js).
 // neu(ctx) -> ctx.neu = { zeig(), frame(), offen }. Gemerkt unter 'neu.stand' (Nummer STAND: hochzählen, wenn wieder etwas Großes dazukommt).
 import './neu.css';
 import { ARTEN } from '../player/waffen-arten.js';
@@ -7,6 +8,7 @@ import { HOF, hof } from '../story/ganoven-daten.js';
 import { NAMEN, MAX } from '../story/schanzen-mass.js';
 import { NAMEN as RENNEN, STRECKEN } from '../net/rennen-strecken.js';
 const STAND = 6, LADEN = 'Rohr & Riegel', KAUF = ['senf', 'schrot', 'mp', 'fern', 'boeller'], VOR = { ...hof(0, -5), h: HOF.h - Math.PI }; // vor dem Tresen, Blick auf Rudi
+const KURZ = ['schwan', 'rennen', 'bau'];
 
 /** Zeilen je Gerät: k = Kappen, sonst Text. Der kleine Controller heißt je Lage anders, darum stehen seine Namen hier fest */
 function knoepfe(ctx) {
@@ -42,20 +44,21 @@ export function neu(ctx) {
     }, 200);
   };
   /** füllt el, hält die Knopfnamen aktuell, wenn das Gerät wechselt; gibt das Aufräumen zurück */
-  const fuelle = (el, zu) => {
-    let s = null; const mal = () => { const n = stand(ctx); if (n === s) return; s = n; const war = el.contains(document.activeElement) ? document.activeElement.dataset.n : null, oben = el.scrollTop; el.innerHTML = html(ctx); el.scrollTop = oben; if (war) el.querySelector(`[data-n="${war}"]`)?.focus({ preventScroll: true }); }; mal();
+  const fuelle = (el, zu, kurz) => {
+    let s = null; const mal = () => { const n = stand(ctx); if (n === s) return; s = n; const war = el.contains(document.activeElement) ? document.activeElement.dataset.n : null, oben = el.scrollTop; el.innerHTML = html(ctx); if (kurz) for (const a of [...el.children]) if (!KURZ.some((k) => a.querySelector(`[data-n="${k}"]`))) a.remove(); else for (const p of a.querySelectorAll('p ~ p')) p.remove(); el.scrollTop = oben; if (war) el.querySelector(`[data-n="${war}"]`)?.focus({ preventScroll: true }); }; mal();
     const klick = (e) => { const b = e.target.closest('[data-n]'); if (b) tun(b.dataset.n, zu); }, u = setInterval(mal, 300); el.addEventListener('click', klick); return () => { clearInterval(u); el.removeEventListener('click', klick); };
   };
   N.zeig = (selbst) => {
-    if (N.offen) return; N.offen = true; gelesen(); const d = document.createElement('div'); d.className = 'nw papier'; d.innerHTML = '<header><h3 class="druck">Neu in der Stadt</h3><button class="knopf klein" data-zu>Los geht’s</button></header><div class="nw-inhalt"></div><p class="nw-fuss">Steht auch in der Pause und im Handy.</p>';
-    const ende = () => { if (!N.offen) return; N.offen = false; weg(); zu(); }, weg = fuelle(d.querySelector('.nw-inhalt'), ende), zu = ui.panel(d, { modal: true, eigen: true, onEsc: ende, fokus: d.querySelector(selbst ? '[data-zu]' : '[data-n]') }); d.querySelector('[data-zu]').onclick = ende;
+    if (N.offen) return; const kurz = !!selbst && !!save.get('neuling') && save.get('neu.stand') == null; N.offen = true; gelesen(); const d = document.createElement('div'); d.className = 'nw papier'; d.innerHTML = '<header><h3 class="druck">Neu in der Stadt</h3><button class="knopf klein" data-zu>Los geht’s</button></header><div class="nw-inhalt"></div><p class="nw-fuss">' + (kurz ? 'Mehr davon steht in der Pause und im Handy unter „Neu“.' : 'Steht auch in der Pause und im Handy.') + '</p>';
+    const ende = () => { if (!N.offen) return; N.offen = false; weg(); zu(); }, weg = fuelle(d.querySelector('.nw-inhalt'), ende, kurz), zu = ui.panel(d, { modal: true, eigen: true, onEsc: ende, fokus: d.querySelector(selbst ? '[data-zu]' : '[data-n]') }); d.querySelector('[data-zu]').onclick = ende;
   };
   ui.phone.register({ id: 'neu', title: 'Neu', icon: 'info', order: 0, badge: () => save.get('neu.stand') >= STAND ? null : '!', render(el, { phone }) { gelesen(); el.classList.add('nw-app'); return fuelle(el, () => phone.close()); } });
   const Q = new URLSearchParams(location.search), aus = (Q.has('test') || Q.has('auto')) && !Q.has('neu');
+  if (['stand', 'story', 'schnellkurs', 'erstefahrt', 'neu.stand', 'neuling'].every((k) => save.get(k) == null)) save.set('neuling', 1);
   /** von selbst nur, wenn wirklich nichts anderes läuft: keine erste Fahrt, kein Schnellkurs, kein Fenster, Tempo null */
   N.frame = (real) => {
     if (aus || N.offen || save.get('neu.stand') >= STAND) return; const P = ctx.player, v = P?.vehicle, M = ctx.menu;
-    if (!frei() || M?.open || M?.busy || M?.kursLaeuft || M?.erste || !save.get('schnellkurs') || P.locked || ui.isOpen?.() || ui.imFilm?.() || ctx.map?.isOpen || v && Math.hypot(v.vel.x, v.vel.z) > 1.5) { warte = 0; return; } if ((warte += real) > 2.5) N.zeig(true);
+    if (!frei() || M?.open || M?.busy || M?.kursLaeuft || M?.erste || M?._offen() || !save.get('schnellkurs') || P.locked || ui.isOpen?.() || ui.imFilm?.() || ctx.map?.isOpen || v && Math.hypot(v.vel.x, v.vel.z) > 1.5) { warte = 0; return; } if ((warte += real) > 2.5) N.zeig(true);
   };
   return ctx.neu = N;
 }

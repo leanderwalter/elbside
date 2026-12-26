@@ -25,7 +25,7 @@ export function schnellkurs(ctx) {
   }
   const fertig = (id) => { if (aus || da.has(id)) return; da.add(id); haken = HAKEN; lob = LOB[id]; uhr = 0; e.classList.add('ok'); ctx.audio?.play?.('chime', { vol: .4 }); takt = 0; };
   for (const n of ['story:start', 'minigame:start', 'job:start', 'bus:board', 'train:board', 'taxi:start', 'save:reset']) los.push(bus.on(n, () => ende()));
-  los.push(bus.on('player:enter', ({ v }) => { if (ctx.menu?.open || !v) return; if (zweirad(v) || auto(v)) fertig('auf'); if (auto(v)) fertig('klauen'); }));
+  los.push(bus.on('player:enter', ({ v }) => { if (ctx.menu?.open || !v || ctx.rennen?.lauf) return; if (zweirad(v) || auto(v)) fertig('auf'); if (auto(v)) fertig('klauen'); }));
   los.push(bus.on('player:exit', () => { if (!ctx.menu?.open && (nutzt < 7 || input.down('use'))) fertig('ab'); })); // nach F bremst das Fahrzeug erst: der Druck darf ein paar Sekunden her sein
 
   /** nächstes Auto zum Nehmen. Eins, das steht, ist leichter zu finden als eins, das wegfährt */
@@ -68,7 +68,7 @@ export function schnellkurs(ctx) {
 
   if (ctx.player?.vehicle) { da.add('auf'); if (auto(ctx.player.vehicle)) da.add('klauen'); }
   return { ende, get laeuft() { return !aus; }, get ziel() { return ziel; }, get taste() { return aus || haken > 0 ? null : akt; }, get schritt() { return SCHRITTE.find((s) => !da.has(s)) ?? null; }, frame(real) {
-    if (aus) return false; const { player: P } = ctx; if (ctx.missionen?.lauf || ctx.jobs?.active || ctx.story?.active || ctx.minigames?.active) { ende(); return false; }
+    if (aus) return false; const { player: P } = ctx; if (ctx.missionen?.lauf || ctx.rennen?.lauf || ctx.max?.m || ctx.jobs?.active || ctx.story?.active || ctx.minigames?.active) { ende(); return false; }
     const v = P?.vehicle, zu = !ctx.playing || ctx.paused || ctx.menu?.open || ui.isOpen?.() || map?.isOpen || ui.imFilm?.() || ui._weg?.size > 0 || P?.locked || ['boat', 'plane', 'heli'].includes(v?.kind) || ['fall', 'chute', 'swim'].includes(P?.mode); e.classList.toggle('weg', !!zu); if (zu || !P) { H.remove('kurs-f'); return true; }
     nutzt = input.down('use') ? 0 : nutzt + real; uhr += real; zeit += real; const id = SCHRITTE.find((s) => !da.has(s)) ?? null;
     if (id && zeit > .4 && input.pressed('skip')) { input.eat('skip'); ende('weg'); return false; }

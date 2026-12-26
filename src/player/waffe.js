@@ -207,7 +207,7 @@ export default {
   // --- einmal sagen, dass es sie gibt ---
   _hinweis(dt, g) {
     if (this.gesagt) return; const { menu, save, ui, input: I, t } = this.ctx; if (save?.get?.('waffe.hinweis', 0)) { this.gesagt = true; return; } if (this.an) { save?.set?.('waffe.hinweis', 1); this.gesagt = true; return; }
-    if (g || menu?.open || menu?.kursLaeuft || menu?.erste || this.ctx.jobs?.active || I.finger && !I.finger.waffe) { this.freiT = 0; return; } if ((this.freiT += dt) < 14) return; const L = (a) => t(I.label(a)), pad = I.lastDevice === 'gamepad';
+    if (g || menu?.open || menu?.kursLaeuft || menu?.erste || this.ctx.rennen?.lauf || this.ctx.max?.m || this.ctx.jobs?.active || I.finger && !I.finger.waffe) { this.freiT = 0; return; } if ((this.freiT += dt) < 14) return; const L = (a) => t(I.label(a)), pad = I.lastDevice === 'gamepad';
     ui?.toast?.({ de: I.klein ? `${L('waffe')}: Pistole ziehen und wegstecken. Dann ${I.padName(6, 'pistole')} halten zum Zielen, ${I.padName(7, 'pistole')} schießt.` : pad ? `${L('aim')} zieht die Pistole und zielt, ${L('fire')} schießt.` : I.finger ? `Rechts der Knopf ${L('waffe')} zieht deine Pistole. Dann kommt der Knopf „Schuss“.` : `${L('waffe')} zieht die Pistole und steckt sie weg. Schießen mit der linken Maustaste oder ${L('fire')}.` }, { ms: 8000 }); save?.set?.('waffe.hinweis', 1); this.gesagt = true;
   },
 };
