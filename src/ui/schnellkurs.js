@@ -2,6 +2,7 @@
 // Er hält nichts an und sperrt nichts: Er sieht nur zu und hakt ab, auch in anderer Reihenfolge. Fängt der Spieler etwas anderes an (Mission, Spiel, Kapitel, Bus, Zug), verschwindet er still.
 // schnellkurs(ctx) -> { frame(real), ende(art), laeuft, taste }. taste = Aktion des Schritts, der gerade dasteht ('use', 'fwd', …), beim Laufen die Liste der vier Richtungen, sonst null. Gerufen von menu.js beim Losfahren und über menu.kurs(); gemerkt unter 'schnellkurs'.
 import { t } from '../core/i18n.js';
+import { seiten } from './anleitung.js';
 
 const SCHRITTE = ['auf', 'gas', 'bremsen', 'ab', 'klauen', 'rufen'], LOB = { auf: 'Du sitzt.', gas: 'Läuft.', bremsen: 'Steht.', ab: 'Unten.', klauen: 'Deins.', rufen: 'Sie kommt.' };
 const GEDULD = 25, HAKEN = 1.1, SCHLUSS = 6, RUNDE = 6; // Sekunden bis zum deutlicheren Satz, für den Haken, fürs letzte Wort, Fahrzeit im geklauten Auto, bevor es ans Aussteigen geht
@@ -51,7 +52,7 @@ export function schnellkurs(ctx) {
       if (nah) return { k: ['use'], b: zweirad(nah) ? 'Aufsteigen' : 'Einsteigen', p: 'Einmal drücken, schon sitzt du drauf.', klar: `Du stehst richtig. Drück jetzt ${L('use')}.` };
       if (d != null && d < 45) return { k: 'lauf', b: 'Zur Schwalbe', p: `Geh hin. Noch ${m(d)}, dann steigst du auf.`, klar: 'Das gelbe Zeichen mit dem Moped zeigt, wo sie steht.', d };
       return { k: ['schwalbe'], b: 'Schwalbe rufen', p: 'Pfeif sie her. Sie kommt, egal wo du bist.', klar: `Ein Druck auf ${L('schwalbe')} genügt.` }; }
-    if (id === 'gas') return { k: ['fwd'], b: 'Gas geben', p: `Gedrückt halten. Lenken ${F ? 'mit dem Kreis links' : pad ? input.klein ? 'mit dem Steuerkreuz' : 'mit dem linken Stick' : `mit ${L('left')} und ${L('right')}`}.`, klar: `Nicht nur tippen. Halt ${L('fwd')} fest, dann rollst du los.` };
+    if (id === 'gas') return { k: ['fwd'], b: 'Gas geben', p: `Gedrückt halten. Lenken ${F ? seiten('mit dem Kreis links') : pad ? input.klein ? 'mit dem Steuerkreuz' : 'mit dem linken Stick' : `mit ${L('left')} und ${L('right')}`}.`, klar: `Nicht nur tippen. Halt ${L('fwd')} fest, dann rollst du los.` };
     if (id === 'bremsen') return { k: ['back'], b: 'Bremsen', p: 'Gedrückt halten, bis du stehst.', klar: `Fahr ein Stück, dann halt ${L('back')} fest.` };
     return { k: ['use'], b: zweirad(v) ? 'Absteigen' : 'Aussteigen', p: P.bremstAb ? 'Bremst schon. Gleich stehst du.' : F ? 'Einmal tippen. Gebremst wird von allein.' : `${pad ? 'Derselbe Knopf' : 'Dieselbe Taste'} wie beim ${zweirad(v) ? 'Aufsteigen' : 'Einsteigen'}. Gebremst wird von allein.`, klar: `Ein Druck auf ${L('use')} genügt. Das geht überall.` };
   };

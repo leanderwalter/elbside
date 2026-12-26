@@ -5,6 +5,9 @@ import { ACTIONS, PAD } from '../core/input.js';
 import { aufschrift, tatAufschrift } from '../core/klein-pad.js';
 import { SPIELE, knoepfe } from './touch-spiele.js';
 
+/** Texte für den Finger: Linkshänder haben die Seiten getauscht (Einstellungen). Oben bleibt alles, wo es ist */
+export const seiten = (s) => document.documentElement.classList.contains('em-links') ? s.replace(/(oben |neben )?\b(links|rechts)\b/gi, (m, o, w) => o ? m : { l: 'rechts', r: 'links', L: 'Rechts', R: 'Links' }[w[0]]) : s;
+
 const TASTE = { Leertaste: 'jump', Shift: 'sprint', Enter: 'enter', F: 'use', E: 'talk', Q: 'yawL', X: 'fire', C: 'camera', H: 'horn', R: 'radio', T: 'job', Klick: 'fire', 'Maus links': 'fire', 'Linke Maustaste': 'fire', 'Maus rechts': 'aim', 'Rechte Maustaste': 'aim' };
 const WEG = { W: 'o', A: 'l', S: 'u', D: 'r', '↑': 'o', '←': 'l', '↓': 'u', '→': 'r' }, GEHT = { W: 'fwd', A: 'left', S: 'back', D: 'right' }, PFEIL = { o: '↑', l: '←', u: '↓', r: '→' };
 const stick = (R) => 'Stick' + (R.size > 2 ? '' : ' ' + ['l', 'r', 'o', 'u'].filter((x) => R.has(x)).map((x) => PFEIL[x]).join(''));
@@ -55,7 +58,7 @@ export const einzeln = (ctx, s) => kleinWorte(ctx, einzelnRoh(ctx, s));
 function einzelnRoh(ctx, s) {
   if (schon(ctx, s)) return s;
   if (!/[([][A-Z][)\]]|Shift|Leertaste|WASD/.test(s) && s.search(VORN) < 0 || !anders(ctx)) return s; const I = ctx.input, finger = !!ctx.touch?.on, pad = !finger && I.lastDevice === 'gamepad', L = (a) => t(I.label(a));
-  if (finger || pad) s = s.replace(/(?<!\p{L})WASD(?!\p{L})/gu, pad ? 'linker Stick' : 'links wischen').replace(/Umsehen: Maus(?!\p{L})/gu, pad ? 'Umsehen: rechter Stick' : 'Umsehen: rechts wischen'); else s = s.replace(/(?<!\p{L})WASD(?!\p{L})/gu, ['fwd', 'left', 'back', 'right'].map(L).join(' '));
+  if (finger || pad) s = s.replace(/(?<!\p{L})WASD(?!\p{L})/gu, pad ? 'linker Stick' : seiten('links wischen')).replace(/Umsehen: Maus(?!\p{L})/gu, pad ? 'Umsehen: rechter Stick' : seiten('Umsehen: rechts wischen')); else s = s.replace(/(?<!\p{L})WASD(?!\p{L})/gu, ['fwd', 'left', 'back', 'right'].map(L).join(' '));
   return s.replace(/([([])([A-Z])([)\]])/g, (m, a, k, z) => IMSATZ[k] ? a + L(IMSATZ[k]) + z : m).replace(VORN, (k) => L(IMSATZ[k])).replace(/(?<!\p{L})(Shift|Leertaste)(?!\p{L})/gu, (m) => L(IMSATZ[m]));
 }
 /** Satz mit Tastennamen fürs benutzte Gerät. kurz: am Bildschirm null (die Knöpfe sind dort beschriftet) */
