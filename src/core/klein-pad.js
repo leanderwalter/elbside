@@ -48,7 +48,7 @@ const FUSS = {
 const TAFEL = {
   fuss: FUSS, pistole: { ...FUSS, B: (w) => w?.rohr ? 'zoomNah' : 10 /* im Fernrohr rennt keiner */, L: [6, '#ziel'], R: 7 }, steuer: { A: 7, B: 6, R: 0, L: 10, X: 3, Y: '#y', runter: (w) => w?.rad ? 4 : null /* Vorderrad hoch, nur ohne Lenken */, Select: 8, Start: 9, nurX: (w) => !w?.hoch, tat: ['links', 'rechts'], kombi: 1, fest: { 2: 'Y', 1: 'Y' } },
   menue: { A: 0, B: 1, X: 2, Y: 3, L: 4, R: 5, Select: 8, Start: 9, tat: KREUZ /* die Geschichte fragt links, rechts, hoch auch ab, wenn die Figur feststeht */ },
-  rad: { A: 'radOk', B: 'radWeg', L: 'radLinks', R: 'radRechts', hoch: 'radHoch', runter: 'radRunter', links: 'radLinks', rechts: 'radRechts', tat: [], fest: { 14: 'Select + ←' } }, // Waffenrad (player/waffen-rad.js)
+  rad: { A: 'radOk', B: 'radWeg', L: 'radLinks', R: 'radRechts', hoch: 'radHoch', runter: 'radRunter', links: 'radLinks', rechts: 'radRechts', tat: [], fest: { 14: 'Select + ←', 8: 'Select', 9: 'Start' } }, // Waffenrad (player/waffen-rad.js)
   spiel: { A: 0, B: 10, X: 3, Y: 7, L: 4, R: 5, Select: 8, Start: 9, tat: KREUZ }, fahrspiel: { A: 7, B: 6, R: 0, L: 10, X: 3, Y: 1, Select: 11, Start: 9, tat: ['links', 'rechts'] },
 };
 /** Fahrspiele: Gas auf A, Bremse auf B */

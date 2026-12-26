@@ -3,7 +3,7 @@
 // waffe.js ruft je Bild schritt(I, L) -> 'offen' (alles andere schweigt) | 'kurz' (angetippt) | null; zu() räumt ab, darf immer
 import './waffen-rad.css';
 import { umriss } from './waffen-anzeige.js';
-const { sin, cos, hypot, atan2, round, min, max, PI } = Math, HALTEN = 250, TRAEGE = .12, STILL = ['waffenwahl', 'winken', 'radio', 'fire', 'aim', 'waffe', 'map', 'photo', 'camera', 'phone', 'schwalbe', 'job', 'lights', 'skip', 'horn', 'use', 'talk', 'enter', 'cancel', 'schanze'];
+const { sin, cos, hypot, atan2, round, min, max, PI } = Math, HALTEN = 250, KNAPP = 200, TRAEGE = .12, STILL = ['waffenwahl', 'winken', 'radio', 'fire', 'aim', 'waffe', 'map', 'photo', 'camera', 'phone', 'schwalbe', 'job', 'lights', 'skip', 'horn', 'use', 'talk', 'enter', 'cancel', 'schanze'];
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]), INNEN = 47, AUSSEN = 99; // Halbmesser in Hundertsteln des Rads
 const RAD = { radLinks: -1, radRechts: 1, radHoch: 0, radRunter: 0 };
 export class WaffenRad {
@@ -18,10 +18,10 @@ export class WaffenRad {
     }
     this._waehlt(I, jetzt); const k = I.pressed('fire'), weg = I.pressed('cancel') || I.tat?.has('radWeg') || this.weg; let ok = I.tat?.has('radOk') || k && !I.finger; for (const c of I.keysTyped ?? []) { const z = /^Digit([1-9])$/.exec(c); if (z && this.L[z[1] - 1]) { this._an(z[1] - 1); ok = true; } } for (const a of STILL) I.eat(a); if (I.look) I.look.x = I.look.y = 0; I.wheel = 0; if (k) this.sperre = true;
     if (this.w && this.ctx.time.scale !== this.w) this.w = 0; // jemand anders hat an der Uhr gedreht: gehört jetzt ihm
-    if (weg) this.zu(); else if (ok || this.tipp) this._nimm(); else if (!an && !this.fest) { if (I.finger && !this.gezogen) { this.fest = true; this._hinweis(I); } else this._nimm(); } return 'offen';
+    if (weg) this.zu(); else if (ok || this.tipp) this._nimm(); else if (!an && !this.fest) { if (this.sel === this.von && !this.gezogen && jetzt - this.aufT < KNAPP) { this.zu(); return 'kurz'; } /* gemächlich getippt oder ein Ruckler dazwischen: trotzdem die nächste */ if (I.finger && !this.gezogen) { this.fest = true; this._hinweis(I); } else this._nimm(); } return 'offen';
   }
   _auf(I, L) {
-    const { ctx, W } = this, T = ctx.time; this.offen = true; this.L = L; this.fest = this.gezogen = this.tipp = this.weg = false; this.sel = max(0, L.findIndex((A) => A.id === (W.an ? W.art.id : W.arsenal.an))); this.maus = { x: 0, y: 0, ax: I.mouse.x, ay: I.mouse.y, los: false }; this.kreuz = new Map(); this.id = null;
+    const { ctx, W } = this, T = ctx.time; this.offen = true; this.L = L; this.fest = this.gezogen = this.tipp = this.weg = false; this.sel = max(0, L.findIndex((A) => A.id === (W.an ? W.art.id : W.arsenal.an))); this.von = this.sel; this.aufT = performance.now(); this.maus = { x: 0, y: 0, ax: I.mouse.x, ay: I.mouse.y, los: false }; this.kreuz = new Map(); this.id = null;
     if (T.scale === 1 && !ctx.zusammen?.an) T.scale = this.w = TRAEGE; W._merke(); if (W.anzeige.reihe) { W.anzeige.reihe.hidden = true; W.anzeige.t = 0; } this._bau(I); ctx.audio?.play?.('click', { vol: .35 }); navigator.vibrate?.(12);
     if (I.finger) { for (const [id, f] of ctx.touch?.finger ?? []) if (f.akt?.includes('waffenwahl')) this.id = id; this.daum = null; this.hoert = new AbortController(); const o = { signal: this.hoert.signal }; addEventListener('pointermove', (e) => { if (e.pointerId !== this.id) return; this.daum ??= [e.clientX, e.clientY]; if (this.gezogen ||= hypot(e.clientX - this.daum[0], e.clientY - this.daum[1]) > 22) this._punkt(e.clientX, e.clientY); }, o);
       this.el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (this.id != null && !this.fest) return; const i = this._ort(e.clientX, e.clientY); if (i < 0) { this.weg = true; return; } this._an(i); this.tipp = true; }, o); this.el.addEventListener('touchstart', (e) => e.preventDefault(), { ...o, passive: false }); }
@@ -34,7 +34,7 @@ export class WaffenRad {
   }
   _mal() {
     this.teile.forEach((e, i) => e.classList.toggle('an', i === this.sel)); this.felder.forEach((e, i) => e.classList.toggle('an', i === this.sel)); const A = this.L[this.sel], S = this.W.arsenal, g = S.geladen(A.id), v = S.vorrat(A.id);
-    this.mitte.innerHTML = `${umriss(A.id)}<b>${esc(A.name)}</b><small>${esc(A.sorte ?? 'Immer dabei')}</small><u class="${!A.ohneEnde && !(g + v) ? 'leer' : ''}">${A.ohneEnde ? 'Geht nie aus' : g + v ? `${g} drin, ${v} dabei` : 'Leer. Rudi hat Nachschub'}</u><p>${esc(this.satz ?? '')}</p>`;
+    this.mitte.innerHTML = `${umriss(A.id)}<b${A.name.length > 13 && !A.name.includes(' ') ? ' class="lang"' : ''}>${esc(A.name)}</b><small>${esc(A.sorte ?? 'Immer dabei')}</small><u class="${!A.ohneEnde && !(g + v) ? 'leer' : ''}">${A.ohneEnde ? 'Geht nie aus' : g + v ? `${g} drin, ${v} dabei` : 'Leer. Rudi hat Nachschub'}</u><p>${esc(this.satz ?? '')}</p>`;
   }
   _hinweis(I) { this.satz = I.finger ? this.fest ? 'Tipp eine an' : 'Ziehen und loslassen' : I.klein ? 'Steuerkreuz sucht aus, Select loslassen nimmt' : I.lastDevice === 'gamepad' ? 'Rechter Stick, dann loslassen' : `Maus hin, ${I.label('waffenwahl')} loslassen`; this.mitte.lastElementChild.textContent = this.satz; }
   _an(i) { const n = this.L.length; i = (i % n + n) % n; if (i === this.sel) return; this.sel = i; this._mal(); this.ctx.ui?.sound?.('hover', .35); }

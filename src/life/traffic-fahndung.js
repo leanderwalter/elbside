@@ -45,7 +45,7 @@ export class Fahndung {
   knallt(e) {
     const id = this.grob(), t = this.ctx.time.now; if (!id || e.auto || !(this.ctx.peds?.list ?? []).some((q) => hypot(q.pos.x - e.x, q.pos.z - e.z) < 120)) return; if (id !== 'luftschlag') return this.treffer(.7); if (t > this.luftT && this.frei()) { this.luftT = t + 20; this.verlange(4, 'waffe'); }
   }
-  pruefen() { const n = this.akte >= SCHWELLE[4] ? 4 : this.akte >= SCHWELLE[3] ? 3 : this.akte >= SCHWELLE[2] ? 2 : 1; if (n > this.stufe) this.setze(n); }
+  pruefen() { if (this.B.phase === 'gespraech') return; /* gestellt ist gestellt: Was noch in der Luft ist (Rakete, Luftschlag), macht aus dem Gespräch keine Großfahndung */ const n = this.akte >= SCHWELLE[4] ? 4 : this.akte >= SCHWELLE[3] ? 3 : this.akte >= SCHWELLE[2] ? 2 : 1; if (n > this.stufe) this.setze(n); }
   /** Mindestens Stufe n, auch ohne Zeugen: Fährt noch keiner nach, kommt gleich jemand */
   verlange(n, grund = 'klau') { const B = this.B; if (!this.frei()) return false; this.akte = max(this.akte, SCHWELLE[n]); B.locker = false; B.ruhe = 0; if (B.active) { this.pruefen(); return true; } B.grund = B.rufgrund = grund; B.notruf = 2; B.anruf = 2.5; B.grenze = 430; return true; }
   setze(n) {
