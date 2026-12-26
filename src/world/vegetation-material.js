@@ -10,6 +10,7 @@ export const U = {
   uShake: { value: [new THREE.Vector4(0, 0, -99, 0), new THREE.Vector4(0, 0, -99, 0), new THREE.Vector4(0, 0, -99, 0)] },
   uFall: { value: Array.from({ length: 10 }, () => new THREE.Vector4()) }, // umgefahrene Bäume: x, z, Richtung, Winkel (0 = frei), siehe vegetation-umsturz.js
   uWinter: { value: 0 }, // 1: kahle Zweige lassen kein Licht durch und werden nicht grün getönt
+  uFrei: { value: new THREE.Vector4(0, 0, 0, 0) }, uFreiR: { value: new THREE.Vector4(1, .3, 0, 0) }, // Sicht auf die Figur: Weltpunkt + Stärke | Radius dort, Abstand vor der Linse, ab dem Blätter wieder ganz da sind; siehe vegetation.js freiblick()
   uImpC: { value: null }, uImpN: { value: null }, uImpG: { value: new THREE.Vector4(16, 17, 96, 0) },
 };
 const HEAD = /* glsl */`
@@ -17,6 +18,11 @@ uniform float uTime; uniform vec4 uWind; uniform vec4 uLod; uniform vec3 uEye; u
 float vegFern(vec3 p, float z){ float j = (z - .5) * 10.; return mix(step(uAuge0.w, distance(uAuge0.xyz, p) + j), step(uAuge1.w, distance(uAuge1.xyz, p) + j), uAugeM); } // 0 = Baum aus Karten, 1 = Fernbild; im Stand immer genau eins von beiden
 `;
 const DITHER = /* glsl */`float vegIgn(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
+`;
+// Was zwischen Kamera und Figur wächst, rastert weich weg: ein Kegel von der Linse zur Figur, dazu alles, was an der Linse klebt. Der Schatten bleibt, die Pflanze ist ja noch da
+const FREI = /* glsl */`
+uniform vec4 uFrei; uniform vec4 uFreiR;
+float vegFrei(vec3 p){ float l = length(p), k = smoothstep(uFreiR.y * .4, uFreiR.y, l); if (uFrei.w > .004) { vec3 z = (viewMatrix * vec4(uFrei.xyz, 1.)).xyz; float t = dot(p, z) / dot(z, z), r = .22 + uFreiR.x * t; k = min(k, mix(1., max(smoothstep(r * .62, r * 1.2, length(p - z * t)), smoothstep(.84, 1.02, t)), uFrei.w)); } return k; }
 `;
 // Baum- und Kleinpflanzen-Ecken. iPos: xyz + Drehung, iPar: Maßstab xz, y, Tönung -1..1, Zufall 0..1
 const PLANT_PARS = /* glsl */`
@@ -119,8 +125,8 @@ const LOD_ALPHA = /* glsl */`float vegLodA(vec2 px, float a){ float d = max(dot(
 `;
 const rep = (s, a, b) => { if (!s.includes(a)) console.warn('[pflanzen] Shaderbaustein fehlt:', a); return s.replace(a, b); };
 
-/** Material für echte Blattgeometrie. kind: 'near' | 'mid' | 'small'; nur für small: fade [von, bis], schmal = Anteil der Breite, mit dem das Wachsen beginnt */
-export function plantMaterial(kind, { fade = [55, 72], a2c = true, side = THREE.DoubleSide, schmal = .6 } = {}) {
+/** Material für echte Blattgeometrie. kind: 'near' | 'mid' | 'small'; nur für small: fade [von, bis], schmal = Anteil der Breite, mit dem das Wachsen beginnt; frei = gibt den Blick auf die Figur frei */
+export function plantMaterial(kind, { fade = [55, 72], a2c = true, side = THREE.DoubleSide, schmal = .6, frei = kind === 'near' } = {}) {
   const m = new THREE.MeshLambertMaterial({ side, alphaTest: .42, alphaToCoverage: a2c }); m.defines = { ...m.defines, ['VEG_' + kind.toUpperCase()]: '' }; if (kind === 'small') Object.assign(m.defines, { SMALL: '', FADE0: fade[0].toFixed(1), FADE1: fade[1].toFixed(1), SCHMAL: schmal.toFixed(2) });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U); s.vertexShader = PLANT_PARS + s.vertexShader; let v = s.vertexShader, f = s.fragmentShader;
@@ -128,7 +134,7 @@ export function plantMaterial(kind, { fade = [55, 72], a2c = true, side = THREE.
     // Schattenprobe ein Stück nach außen, sonst rauscht die Krone gegen sich selbst
     v = rep(v, '#include <shadowmap_vertex>', `#ifdef USE_SHADOWMAP\n worldPosition.xyz += objectNormal * vVeg.w * ${kind === 'small' ? '.0' : '.55'};\n#endif\n#include <shadowmap_vertex>`);
     f = 'uniform sampler2DArray uLeaf; varying vec3 vLeaf; varying vec4 vVeg; varying vec2 vTint;\n' + DITHER + TINT + LOD_ALPHA + f;
-    f = rep(f, '#include <map_fragment>', /* glsl */`float vIg = vegIgn(gl_FragCoord.xy);
+    f = rep(f, '#include <map_fragment>', /* glsl */`float vIg = vegIgn(gl_FragCoord.xy);${frei ? '\n      if (vIg >= vegFrei(- vViewPosition)) discard;' : ''}
       #ifdef VEG_NEAR
         if (vIg > vVeg.x) discard;
       #endif
@@ -138,9 +144,9 @@ export function plantMaterial(kind, { fade = [55, 72], a2c = true, side = THREE.
       vec4 vTx = texture(uLeaf, vLeaf); vegLeaf = vVeg.w; diffuseColor.a = vegLeaf > .5 ? vegLodA(vLeaf.xy * float(textureSize(uLeaf, 0).x), vTx.a) : 1.; diffuseColor.rgb = vegTint(vTx.rgb, vTint.x, vTint.y, ${kind === 'small' ? 'vegLeaf' : `vLeaf.z > ${LAYER.hedge - .5} ? 1. : vegLeaf`}) * vVeg.z;
       // Schnee auf den Karten ist gemalt; von oben kommt nur ein Hauch dazu, sonst sieht man das Reisig nicht mehr. Stämme, Äste und Hecken: überall, wo es eben ist (gfx/welt.js)
       if (uWinter > .5 && vegLeaf > .5) weltDecke = vLeaf.z > ${LAYER.hedge - .5} && vLeaf.z < ${LAYER.hedge + .5} ? -1. : vLeaf.z > ${LAYER.hedge + .5} ? .12 : vLeaf.z > ${LAYER.needle - .5} && vLeaf.z < ${LAYER.spruce + .5} ? .42 : ${kind === 'mid' ? '.06' : '.14'};`);
-    f = rep(f, '#include <lights_lambert_pars_fragment>', LAMBERT); f = rep(f, '#include <normal_fragment_begin>', NORMAL_F); s.vertexShader = v; s.fragmentShader = f;
+    f = rep(f, '#include <lights_lambert_pars_fragment>', LAMBERT + (frei ? FREI : '')); f = rep(f, '#include <normal_fragment_begin>', NORMAL_F); s.vertexShader = v; s.fragmentShader = f;
   };
-  m.customProgramCacheKey = () => 'veg-' + kind + fade.join() + schmal; return m;
+  m.customProgramCacheKey = () => 'veg-' + kind + fade.join() + schmal + frei; return m;
 }
 /** Tiefenmaterial (Schatten) */
 export function depthMaterial(kind = 'near', { fade = [55, 72] } = {}) {

@@ -2,6 +2,7 @@
 // Lage geprüft (alle Straßen, Gleise, Gewässer, Häuser, Bäume): Acker südlich der Elbe, 3,7 km östlich der Altstadt, von Natur aus nur 2,2 m Höhenunterschied. Startrichtung zeigt auf die Altstadt, dahinter sind es 9 km bis zum Kartenrand.
 // a läuft in Startrichtung (0 = Mitte der Bahn), s nach rechts. Das Vorfeld liegt links der Bahn (s negativ), zur Bahn führen zwei Rollwege.
 import { X0, Z0 } from '../core/geo.js';
+import { planieren, boeden } from './plaetze.js';
 
 const H = 62 * Math.PI / 180, FX = -Math.sin(H), FZ = -Math.cos(H);
 export const HORST = { x: 3425, z: 1500, heading: H, length: 1000, width: 34, y: 3.7, vorfeld: { a0: -95, a1: 95, s0: -142, s1: -66 }, rollweg: [-78, 78] };
@@ -21,4 +22,5 @@ export function ebnen(world) {
   if (world.planiert || !world.h) return; world.planiert = true; const h = world.h, k = world.classes, R = 700, W = 2561, y = HORST.y * 100;
   for (let j = Math.floor((HORST.z - R - Z0) / 4); j <= (HORST.z + R - Z0) / 4; j++) for (let i = Math.floor((HORST.x - R - X0) / 4); i <= (HORST.x + R - X0) / 4; i++) { const p = lage(X0 + i * 4, Z0 + j * 4), d = weg(EBEN, p.a, p.s); if (d >= RAND) continue; const t = d / RAND, u = 1 - t * t * (3 - 2 * t), q = j * W + i; h[q] = Math.round(h[q] + (y - h[q]) * u); }
   if (k) for (let j = Math.floor((HORST.z - R - Z0) / 2); j <= (HORST.z + R - Z0) / 2; j++) for (let i = Math.floor((HORST.x - R - X0) / 2); i <= (HORST.x + R - X0) / 2; i++) { const p = lage(X0 + i * 2 + 1, Z0 + j * 2 + 1); if (weg(EBEN, p.a, p.s) < 12) k[j * 5120 + i] = weg(BETON, p.a, p.s) <= 0 ? 7 : 9; }
+  planieren(h); if (k) boeden(k); // Stadion im Volkspark, Reinsdorf, Kaufland
 }
