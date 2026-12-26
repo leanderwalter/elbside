@@ -77,7 +77,7 @@ function stahl() {
 
 // ---------- Bilder ----------
 const blatt = (b, h, malen) => { const c = document.createElement('canvas'); c.width = b; c.height = h; malen(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
-const WOLKE = 0, STRICH = 1, STERN = 2, ZUNGE = 3, SPLITTER = 4, FLOCKE = 5;
+const WOLKE = 0, STRICH = 1, STERN = 2, ZUNGE = 3, SPLITTER = 4, FLOCKE = 5, FETZEN = 6;
 /** Teilchen: 4 × 2 Felder zu 128 px */
 const teilchenBild = () => blatt(512, 256, (g) => {
   const feld = (i, f) => { g.save(); g.translate(i % 4 * 128 + 64, (i >> 2) * 128 + 64); g.beginPath(); g.rect(-62, -62, 124, 124); g.clip(); f(); g.restore(); }, hof = (x, y, r, a, f = '255,255,255') => { const v = g.createRadialGradient(x, y, 0, x, y, r); v.addColorStop(0, `rgba(${f},${a})`); v.addColorStop(.45, `rgba(${f},${a * .55})`); v.addColorStop(1, `rgba(${f},0)`); g.fillStyle = v; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
@@ -87,6 +87,7 @@ const teilchenBild = () => blatt(512, 256, (g) => {
   feld(ZUNGE, () => { g.shadowColor = '#fff'; g.shadowBlur = 8; g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.moveTo(-58, -5); g.quadraticCurveTo(-30, -26, -4, -15); g.lineTo(12, -21); g.lineTo(18, -8); g.lineTo(54, -2); g.lineTo(20, 7); g.lineTo(9, 19); g.lineTo(-6, 13); g.quadraticCurveTo(-32, 24, -58, 5); g.closePath(); g.fill(); hof(-24, 0, 30, 1); });
   feld(SPLITTER, () => { g.fillStyle = '#fff'; g.beginPath(); for (const [x, y] of [[-30, -12], [-4, -34], [28, -20], [34, 10], [6, 32], [-26, 20]]) g.lineTo(x, y); g.closePath(); g.fill(); g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); for (const [x, y] of [[34, 10], [6, 32], [-26, 20], [4, 4]]) g.lineTo(x, y); g.fill(); });
   feld(FLOCKE, () => { for (const [x, y, r] of [[0, 0, 34], [-20, 12, 22], [18, -14, 24], [16, 18, 20], [-14, -18, 20]]) hof(x, y, r, .95); });
+  feld(FETZEN, () => { g.fillStyle = '#17120e'; g.beginPath(); for (const [x, y] of [[-42, -26], [34, -34], [42, 18], [20, 26], [8, 20], [-10, 32], [-38, 24]]) g.lineTo(x, y); g.closePath(); g.fill(); g.fillStyle = '#fff'; g.beginPath(); for (const [x, y] of [[-35, -20], [28, -27], [35, 14], [19, 19], [7, 13], [-12, 24], [-31, 18]]) g.lineTo(x, y); g.closePath(); g.fill(); g.fillStyle = 'rgba(20,14,10,.8)'; g.fillRect(-24, -12, 44, 7); g.fillRect(-22, 2, 30, 6); }); // Papierfetzen mit Schrift
 });
 /** Einschüsse: 4 × 2 Felder zu 256 px. 0, 1 Putz und Stein · 2 Blech · 3 Holz · 4 Straße · 5 Schnee · 6 Blech, zweite Fassung · 7 Scheibe */
 const lochBild = () => blatt(1024, 512, (g) => {

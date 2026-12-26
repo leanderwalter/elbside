@@ -38,7 +38,7 @@ class Ballen {
     fragmentShader: `varying vec3 vN, vP, vW, vC; varying vec4 vB; uniform vec3 uL, uS; ${RAUSCH}
       void main() { vec3 N = normalize( vN ), V = cameraPosition - vW; float L = length( V ); V /= L; float vorn = max( dot( N, V ), 0. ), n = ns( vP * 3.1 + vB.x * 2.3 ), n2 = ns( vP * 8.3 + vB.x ), nah = smoothstep( 1., 4.6, L ); N = normalize( N + ( vec3( n2, ns( vP * 8.3 + 9. + vB.x ), ns( vP * 8.3 + 21. + vB.x ) ) - .5 ) * .55 );
         if ( vB.z > .001 && n * .5 + n2 * .24 + ( 1. - vorn ) * .28 < vB.z * 1.05 || nah < .999 && n2 * .7 + n * .3 > nah ) discard;
-        float l = dot( N, uS ), ton = smoothstep( - .2, .05, l ) * .46 + smoothstep( .32, .52, l ) * .54; vec3 c = vC * uL * mix( vec3( .34, .36, .42 ), vec3( 1.16, 1.12, 1.04 ), ton ) * mix( .5, 1.12, smoothstep( .02, .5, vB.w ) ) + vC * uL * .22 * smoothstep( .45, .1, vorn ) * ( .5 + .5 * N.y );
+        float l = dot( N, uS ), ton = smoothstep( - .2, .05, l ) * .46 + smoothstep( .32, .52, l ) * .54; vec3 li = max( uL, vec3( .3, .31, .36 ) ), c = vC * li * mix( vec3( .34, .36, .42 ), vec3( 1.16, 1.12, 1.04 ), ton ) * mix( .5, 1.12, smoothstep( .02, .5, vB.w ) ) + vC * li * .22 * smoothstep( .45, .1, vorn ) * ( .5 + .5 * N.y );
         float T = vB.y * 1.85 - vB.w * .95 - n * .42 + ( .35 - .35 * N.y ) * vB.y; vec3 f = mix( vec3( .7, .035, .006 ), vec3( 1.9, .25, .015 ), smoothstep( .1, .4, T ) ); f = mix( f, vec3( 3., .95, .05 ), smoothstep( .42, .78, T ) ); f = mix( f, vec3( 5., 3.1, .75 ), smoothstep( .95, 1.6, T ) );
         gl_FragColor = vec4( mix( c, f, smoothstep( .03, .15, T ) ), 1. );
         #include <tonemapping_fragment>
@@ -70,7 +70,7 @@ class Boden {
       fragmentShader: `varying vec4 vQ; varying vec2 vS; uniform vec3 uL; ${RAUSCH}
       void main() { float t = vS.x; if ( t < 0. || t > ${FLECKT}. ) discard; float r = length( vQ.xy ), R = vS.y; vec2 d = vQ.xy / max( r, .01 ); r /= R; float n = ns( vec3( d * 3.2, R ) ), n2 = ns( vec3( vQ.xy * 1.9, 3. ) );
         float fl = ( 1. - smoothstep( .3, .62, r + ( n - .5 ) * .34 + ( n2 - .5 ) * .16 ) ) * min( 1., t * 9. ) * ( 1. - smoothstep( ${FLECKT - 8}., ${FLECKT}., t ) ) * vQ.w; vec3 c = mix( vec3( .035, .03, .028 ), vec3( .11, .095, .085 ), n2 ) * uL * fl * .9; float a = fl * .9;
-        float gl = smoothstep( .5, .8, n2 + n * .25 ) * fl * exp( - t * .55 ) * ( 1. - smoothstep( .15, .5, r ) ); c += vec3( 3.4, .7, .06 ) * gl;
+        float ad = 1. - abs( 2. * ns( vec3( vQ.xy * .85 + ( n2 - .5 ) * .9, 11. ) ) - 1. ), gl = ( smoothstep( .84, .97, ad ) + .16 * smoothstep( .55, .9, ad ) ) * ( .55 + .45 * n2 ) * fl * exp( - t * .5 ) * ( 1. - smoothstep( .12, .52, r ) ); c += vec3( 3.8, .72, .06 ) * gl; /* Glutadern im verbrannten Boden */
         float q = 1.5 * ( 1. - exp( - t * 4.6 ) ), w = .05 + t * .22, k = ( 1. - smoothstep( 0., .035, r - q ) ) * smoothstep( q - w, q, r ) * ( 1. - smoothstep( .3, .72, t ) ) * step( .001, t ) * vQ.z; float rand = smoothstep( q - .045, q - .01, r ) * ( 1. - smoothstep( 0., .03, r - q ) ) * ( 1. - smoothstep( .22, .5, t ) ) * vQ.z;
         c = c * ( 1. - k * .8 ) + vec3( .95, .86, .72 ) * uL * k * .8; a = a + ( 1. - a ) * k * .8; c = c * ( 1. - rand ) + vec3( 2.6, 2.3, 1.7 ) * rand; a = a + ( 1. - a ) * rand;
         c += vec3( 5., 2.1, .5 ) * exp( - r * r * 5. ) * exp( - t * 7. ) * vQ.w * 1.2; if ( a + c.r < .004 ) discard; gl_FragColor = vec4( c, 1. );

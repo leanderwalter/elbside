@@ -1,5 +1,5 @@
 // Thesenzettel des Tackers: ein Netz für alle, erst im Flug, dann festgenagelt in Wand, Boden, Blech oder Ärmel. Der älteste macht dem neuesten Platz.
-//   wirf(von, nach, sek) -> Zettel    fliegt; danach steck(z, {...}) oder los(z)
+//   wirf(von, nach, sek, gr) -> Zettel    fliegt, Endgröße gr m; danach steck(z, {...}) oder los(z)
 //   steck(z, { x, y, z, nx, ny, nz, g, an?, lebt?, dauer?, oben? })   an = Object3D: fährt mit · lebt() falsch: fällt ab · oben = Richtung der Oberkante am Boden
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -45,8 +45,8 @@ export class Zettel {
   _neu() { let i = this.i; for (let k = 0; k < N && this.l[i].t >= 0; k++) i = (i + 1) % N; if (this.l[i].t >= 0) i = this.i; /* voll: der nächste im Ring weicht */ this.i = (i + 1) % N; const z = this.l[i]; z.nr = (z.nr ?? 0) + 1; z.an = z.lebt = null; z.ab = 0; z.t = 0; this.netz.count = max(this.netz.count, i + 1); this.netz.visible = this.lebt = true; return z; }
   /** freier Platz mit neuem Text, zum gleichen Bild gehört ein steck() */
   _neuText() { const z = this._neu(); z.zelle = this._text(); return z; }
-  wirf(von, nach, sek) { const z = this._neu(); z.art = 0; z.von.copy(von); z.nach.copy(nach); z.T = max(.01, sek); z.dreh = rr(-.6, .6); this.iD.setXYZW(z.i, z.zelle = this._text(), random() * 6, 0, 2.6); this.iD.needsUpdate = true; this._flug(z); return z; }
-  _flug(z) { const k = min(1, z.t / z.T); _a.subVectors(z.von, z.nach); const l = _a.length() || 1; _a.divideScalar(l); _b.lerpVectors(z.von, z.nach, k); this._achsen(_a, 0, 1, 0, z.dreh * (1 - k)); this._leg(z.i, _m.compose(_b, _q, _s.setScalar(.12 + .16 * min(1, z.t * 12)))); }
+  wirf(von, nach, sek, gr = .4) { const z = this._neu(); z.art = 0; z.fg = gr; z.von.copy(von); z.nach.copy(nach); z.T = max(.01, sek); z.dreh = rr(-.6, .6); this.iD.setXYZW(z.i, z.zelle = this._text(), random() * 6, 0, 2.6); this.iD.needsUpdate = true; this._flug(z); return z; }
+  _flug(z) { const k = min(1, z.t / z.T); _a.subVectors(z.von, z.nach); const l = _a.length() || 1; _a.divideScalar(l); _b.lerpVectors(z.von, z.nach, k); this._achsen(_a, 0, 1, 0, z.dreh * (1 - k)); this._leg(z.i, _m.compose(_b, _q, _s.setScalar(.14 + (z.fg - .14) * min(1, z.t * 11)))); }
   /** Drehung nach _q: Vorderseite nach n, Oberkante möglichst nach (ox, oy, oz) */
   _achsen(n, ox, oy, oz, dreh) { _s.set(ox, oy, oz).addScaledVector(n, -(ox * n.x + oy * n.y + oz * n.z)); if (_s.lengthSq() < 1e-4) _s.set(n.y, n.z, n.x).addScaledVector(n, -(n.x * n.y + n.y * n.z + n.z * n.x)); _s.normalize(); _c.crossVectors(_s, n); _q.setFromRotationMatrix(_n.makeBasis(_c, _s, n)).multiply(_r.setFromAxisAngle(VORN, dreh)); }
   _leg(i, m) { this.netz.setMatrixAt(i, m); this.netz.instanceMatrix.needsUpdate = true; }
