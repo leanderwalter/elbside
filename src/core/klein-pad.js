@@ -40,13 +40,13 @@ export function rohliste(pad, ruhe = []) {
 
 // --- Belegung je Lage -----------------------------------------------------------------------------------------------------------
 // Wert: Nummer des Standardknopfs, Name einer Aktion oder Liste davon; Funktion (w) für das, was vom Angebot abhängt. Nummern siehe ACTIONS in input.js.
-//   '#y' tippen/halten (Hupe, Tritt, Schuss; halten: Pistole) · '#kl' '#kr' Kamera drehen · '#ziel' solange gedrückt, bewegt das Kreuz den Blick · '#geh' solange gedrückt, bewegt es die Figur
-//   kreuz: 'ziel' = Kreuz bewegt immer den Blick, 'knopf' = Kreuz sind die Knöpfe 12 bis 15 · beides: Kreuzrichtungen mit eigenem Knopf zählen auch als Richtung · nurX: hoch und runter tun nichts · tat: Richtungen zusätzlich als Aktionen (wie Tasten) · kombi: Select + Kreuz · fest: Aufschrift, wenn gerade nichts angeboten wird
+//   '#y' tippen/halten (Hupe, Tritt; halten: Pistole ziehen, zu Fuß auch wegstecken; mit Pistole im Sattel Schuss und Dauerfeuer) · Select + Y zieht und steckt weg, überall · '#kl' '#kr' Kamera drehen · '#ziel' solange gedrückt, bewegt das Kreuz den Blick · '#geh' solange gedrückt, bewegt es die Figur
+//   kreuz: 'ziel' = Kreuz bewegt immer den Blick, 'knopf' = Kreuz sind die Knöpfe 12 bis 15 · beides: Kreuzrichtungen mit eigenem Knopf zählen auch als Richtung · nurX: hoch und runter tun nichts · tat: Richtungen zusätzlich als Aktionen (wie Tasten) · kombi: Select + Kreuz, 1 = wie KOMBI, sonst eigene Knöpfe je Richtung · fest: Aufschrift, wenn gerade nichts angeboten wird
 const FUSS = {
   A: (w) => w?.redet ? 0 : w?.nutz ? 3 : w?.red ? 2 : 0, X: (w) => w?.auto ? 3 : w?.nutz ? w.red ? 2 : 3 : 15, B: 10, Y: '#y', L: '#kl', R: '#kr', Select: 8, Start: 9, tat: KREUZ, kombi: 1, fest: { 0: 'A', 2: 'A', 3: 'X', 15: 'X' },
 };
 const TAFEL = {
-  fuss: FUSS, pistole: { ...FUSS, L: [6, '#ziel'], R: 7 }, steuer: { A: 7, B: 6, R: 0, L: 10, X: 3, Y: '#y', runter: (w) => w?.rad ? 4 : null /* Vorderrad hoch, nur ohne Lenken */, Select: 8, Start: 9, nurX: (w) => !w?.hoch, tat: ['links', 'rechts'], kombi: 1, fest: { 2: 'Y', 1: 'Y' } },
+  fuss: FUSS, pistole: { ...FUSS, B: (w) => w?.rohr ? 'zoomNah' : 10 /* im Fernrohr rennt keiner */, L: [6, '#ziel'], R: 7 }, steuer: { A: 7, B: 6, R: 0, L: 10, X: 3, Y: '#y', runter: (w) => w?.rad ? 4 : null /* Vorderrad hoch, nur ohne Lenken */, Select: 8, Start: 9, nurX: (w) => !w?.hoch, tat: ['links', 'rechts'], kombi: 1, fest: { 2: 'Y', 1: 'Y' } },
   menue: { A: 0, B: 1, X: 2, Y: 3, L: 4, R: 5, Select: 8, Start: 9, tat: KREUZ /* die Geschichte fragt links, rechts, hoch auch ab, wenn die Figur feststeht */ },
   spiel: { A: 0, B: 10, X: 3, Y: 7, L: 4, R: 5, Select: 8, Start: 9, tat: KREUZ }, fahrspiel: { A: 7, B: 6, R: 0, L: 10, X: 3, Y: 1, Select: 11, Start: 9, tat: ['links', 'rechts'] },
 };
@@ -54,7 +54,7 @@ const TAFEL = {
 const GAS = new Set(['ausfahrt', 'bootsrennen', 'luftrennen', 'simsontrial', 'strassenrennen', 'stunt', 'wichteltour']);
 /** was je Spiel anders liegt als in 'spiel' und 'fahrspiel' */
 const SPIEL = {
-  karte: { L: 6, R: 7 }, /* Stadtplan: L und R zoomen */ foto: { A: 'enter', B: 1, X: 'jump', Y: 10, L: '#ziel', R: null }, zug: { kreuz: 'ziel', kombi: 1 }, /* Sitzplatz am Fenster */
+  karte: { L: 6, R: 7, kombi: { hoch: 12, runter: 13, links: 4, rechts: 5 } }, /* Stadtplan: L und R zoomen, Select + ←→ springt von Ort zu Ort, Select + ↑↓ geht in die Zeichenliste */ foto: { A: 'enter', B: 1, X: 'jump', Y: 10, L: '#ziel', R: null }, zug: { kreuz: 'ziel', kombi: 1 }, /* Sitzplatz am Fenster */
   angeln: { X: 2, Y: 11, B: 6 }, apfelernte: { X: 2, Y: 2 }, armbrust: { L: 6, R: 7 }, ballon: { Y: 2, L: 11, R: 1 }, biber: { L: '#kl', R: '#kr' }, boule: { X: 2 }, broetchen: { X: 2, Y: 2 },
   draisine: { L: 6, R: 7, B: 'back', X: 2 }, druckerei: { X: 2, Y: 4 }, feuerwehr: { A: [7, '#ziel'], Y: 2, R: [6, '#ziel'], L: '#ziel', Select: 11 } /* wer spritzt, steht und zielt */, glocken: { B: 1, X: 2, Y: 3, kreuz: 'knopf', tat: [] }, hafenkran: { Y: 11, B: 11 }, helikopter: { A: 3, L: 6, R: 7, Y: 4, X: 5, B: null },
   kaercher: { kreuz: 'ziel', L: '#geh', Y: 5, B: 4 }, laternen: { L: '#kl', R: '#kr' }, minigolf: { X: 2, Y: 11, L: 6, R: 11 }, paketbote: { A: 'fwd', B: 'back', X: 0, L: 10, R: 7, Select: 6 }, parkplatz: { A: [0, 10], B: 1, X: 2, Y: 3, Select: 11 }, rasen: { A: ['fwd', 'enter'], B: 'back', L: 10, R: 0 },
@@ -63,6 +63,8 @@ const SPIEL = {
 };
 const fertig = new Map();
 export function tafel(L) { if (!L?.spiel) return TAFEL[L?.lage] ?? TAFEL.menue; const k = L.lage + L.spiel; if (!fertig.has(k)) fertig.set(k, { ...TAFEL[L.lage], ...SPIEL[L.spiel] }); return fertig.get(k); }
+/** Knopf für Select + Richtung n */
+const kombi = (T, n) => (T.kombi === 1 ? KOMBI : T.kombi)?.[n];
 /** Ziele eines Knopfs in dieser Lage als Liste */
 const ziele = (T, n, w) => { let z = T[n]; if (typeof z === 'function') z = z(w); return z == null ? [] : [z].flat(); };
 /** Y angetippt: treten, hupen oder reden, schießen */
@@ -73,16 +75,16 @@ const FOLGE = ['A', 'B', 'X', 'R', 'L', 'Y', 'Select', 'Start'];
 /** Welcher Knopf löst gerade den Standardknopf i aus? null = keiner */
 export function aufschrift(i, L) {
   const T = tafel(L), w = L.w; for (const n of FOLGE) { const z = ziele(T, n, w); if (z.includes(i) || z.includes('#y') && tipp(L).includes(i)) return n; }
-  for (const n of KREUZ) { if (ziele(T, n, w).includes(i)) return 'Steuerkreuz ' + PFEIL[n]; if (T.kombi && KOMBI[n] === i) return 'Select + ' + PFEIL[n]; if (!T.kombi && (T.kreuz === 'knopf' || L.lage === 'menue') && 12 + KREUZ.indexOf(n) === i) return 'Steuerkreuz ' + PFEIL[n]; } return T.fest?.[i] ?? null;
+  for (const n of KREUZ) { if (ziele(T, n, w).includes(i)) return 'Steuerkreuz ' + PFEIL[n]; if (kombi(T, n) === i) return 'Select + ' + PFEIL[n]; if (!T.kombi && (T.kreuz === 'knopf' || L.lage === 'menue') && 12 + KREUZ.indexOf(n) === i) return 'Steuerkreuz ' + PFEIL[n]; } return T.fest?.[i] ?? null;
 }
 /** Aufschrift für Aktionen, die keinen Standardknopf haben: Richtungen, Gas, Bremse, Pistole ziehen; null = nichts Eigenes */
 export function tatAufschrift(a, L) {
-  const T = tafel(L), w = L.w; for (const n of FOLGE) if (ziele(T, n, w).includes(a)) return n; if (a === 'waffe') return FOLGE.some((n) => T[n] === '#y') ? 'Y halten' : null;
+  const T = tafel(L), w = L.w; for (const n of FOLGE) if (ziele(T, n, w).includes(a)) return n; if (a === 'waffe') return FOLGE.some((n) => T[n] === '#y') ? L.lage === 'steuer' && w?.an ? 'Select + Y' : 'Y halten' : null;
   if ((a === 'fwd' || a === 'back') && (L.lage === 'steuer' || L.lage === 'fahrspiel')) return aufschrift(a === 'fwd' ? 7 : 6, L); const n = KREUZ.find((k) => TAT[k] === a); return n ? 'Steuerkreuz ' + PFEIL[n] : null;
 }
 
 // --- Übersetzen ----------------------------------------------------------------------------------------------------------------
-const TIPP = 380, WEG = 600 /* ms: so lange Y halten zieht die Pistole, steckt sie weg */, SCHUSS = 130, NACH = 320;
+const TIPP = 380 /* ms: so lange Y halten zieht die Pistole, steckt sie weg */, KURZ = 220 /* kürzer gedrückt ist es ein Schuss, dazwischen gar nichts */, SCHUSS = 130, NACH = 320;
 export class KleinPad {
   constructor() { this.an = new Map(); this.puls = []; this.key = ''; this.dreh = this.blick = 0; this.leise = false; }
   /** alles loslassen (getrennt, angelernt). warten: Was noch gedrückt ist, zählt erst nach dem Loslassen wieder */
@@ -93,10 +95,10 @@ export class KleinPad {
     if (this.leise) { if (roh.size) roh = new Set(); else this.leise = false; }
     // Andere Lage: Was dort etwas anderes hieße, schweigt bis zum Loslassen (Gas halten blättert keinen Text weiter). Richtungen laufen durch, nur nicht in ein Menü hinein
     if (key !== this.key) { const menue = L.lage === 'menue' || this.key.startsWith('menue'); this.key = key; this.puls.length = 0; for (const [n, k] of this.an) if (KREUZ.includes(n)) { if (L.lage === 'menue' || k.z) k.stumm = true; } else if (menue || k.y || String(ziele(T, n, w)) !== String(k.z)) { k.stumm = true; for (const i of k.z ?? []) still.add(i); /* Gas und Bremse, die man beim Losfahren schon hält, greifen gleich danach (Film zu Ende, Pause weg) */ if (L.lage === 'steuer' && (n === 'A' || n === 'B')) k.nach = t + NACH; } }
-    for (const n of roh) if (!this.an.has(n)) { const k = { t }, S = this.an.get('Select'); this.an.set(n, k); // Was ein Knopf bedeutet, steht beim Drücken fest
-      if (KREUZ.includes(n)) { if (T.kombi && S && !S.stumm) { k.z = [KOMBI[n]]; S.stumm = true; S.kombi = true; still.add(8); } else if (T.kombi && S?.kombi) k.z = [KOMBI[n]]; else if (T[n] != null) { const z = ziele(T, n, w); if (z.length) k.z = z; } continue; }
-      k.z = ziele(T, n, w); if (k.z.includes('#y')) { k.tipp = tipp(L); k.y = w?.an ? 'an' : w?.darf ? 'warte' : 'gleich'; if (k.y === 'an') this.puls.push({ z: k.tipp, bis: t + SCHUSS }); } }
-    for (const [n, k] of this.an) { if (!roh.has(n)) { if (k.y === 'warte' && !k.stumm) this.puls.push({ z: k.tipp, bis: t + 110 }); this.an.delete(n); continue; } if (k.stumm && k.nach && t >= k.nach && L.lage === 'steuer') { k.stumm = false; k.z = ziele(T, n, w); } if (k.stumm) continue; if (k.y === 'gleich') drueck(k.tipp); else if (k.y === 'waffe' || k.y && t - k.t >= (k.y === 'an' ? WEG : TIPP)) { k.y = 'waffe'; tat.add('waffe'); } else if (k.z && !(n === 'runter' && L.lage === 'steuer' && (roh.has('links') || roh.has('rechts')))) drueck(k.z); }
+    for (const n of roh) if (!this.an.has(n)) { const k = { t }, S = this.an.get('Select'), dazu = !!T.kombi && !!S && (!S.stumm || !!S.kombi), nimm = () => { S.stumm = S.kombi = true; still.add(8); }; this.an.set(n, k); // Was ein Knopf bedeutet, steht beim Drücken fest
+      if (KREUZ.includes(n)) { if (dazu) { k.z = [kombi(T, n)]; nimm(); } else if (T[n] != null) { const z = ziele(T, n, w); if (z.length) k.z = z; } continue; }
+      k.z = ziele(T, n, w); if (k.z.includes('#y')) { if (dazu && (w?.an || w?.darf)) { k.z = ['waffe']; nimm(); continue; } k.tipp = tipp(L); k.y = w?.an ? L.lage === 'steuer' ? 'gleich' : 'weg' /* zu Fuß schießt R sofort, Y erst beim Loslassen: Wer hält, will wegstecken */ : w?.darf ? 'warte' : 'gleich'; } }
+    for (const [n, k] of this.an) { if (!roh.has(n)) { if ((k.y === 'warte' || k.y === 'weg' && t - k.t < KURZ) && !k.stumm) this.puls.push({ z: k.tipp, bis: t + (k.y === 'weg' ? SCHUSS : 110) }); this.an.delete(n); continue; } if (k.stumm && k.nach && t >= k.nach && L.lage === 'steuer') { k.stumm = false; k.z = ziele(T, n, w); } if (k.stumm) continue; if (k.y === 'gleich') drueck(k.tipp); else if (k.y === 'waffe' || k.y && t - k.t >= TIPP) { k.y = 'waffe'; tat.add('waffe'); } else if (k.z && !(n === 'runter' && L.lage === 'steuer' && (roh.has('links') || roh.has('rechts')))) drueck(k.z); }
     this.puls = this.puls.filter((p) => { drueck(p.z); return t < p.bis; });
     // Steuerkreuz
     const geht = (n) => { const k = this.an.get(n); return !!k && !k.stumm && (!k.z || !!T.beides); }, hat = (z) => { for (const k of this.an.values()) if (!k.stumm && k.z?.includes(z)) return true; return false; }, x = (geht('rechts') ? 1 : 0) - (geht('links') ? 1 : 0), y = (geht('runter') ? 1 : 0) - (geht('hoch') ? 1 : 0), zielt = T.kreuz === 'ziel' ? !hat('#geh') : hat('#ziel');
@@ -109,12 +111,12 @@ export class KleinPad {
 
 // --- Lage aus dem Spiel ablesen ------------------------------------------------------------------------------------------------
 const MENUE = { lage: 'menue' };
-/** w: nutz (etwas auf F), red (etwas auf E), auto (Fahrzeug in Reichweite), redet (Geschichte spricht), an (Pistole in der Hand), darf (Pistole erlaubt), hoch (Luftfahrzeug: hoch und runter zählen), ueber (unten steht eine Abkürzung), rad (Zweirad: Kreuz runter hebt das Vorderrad) */
+/** w: nutz (etwas auf F), red (etwas auf E), auto (Fahrzeug in Reichweite), redet (Geschichte spricht), an (Pistole in der Hand), rohr (Blick durchs Zielfernrohr), darf (Pistole erlaubt), hoch (Luftfahrzeug: hoch und runter zählen), ueber (unten steht eine Abkürzung), rad (Zweirad: Kreuz runter hebt das Vorderrad) */
 export function lageVon(ctx) {
   const { player: p, ui, minigames, cam, waffe, interact } = ctx, g = minigames?.active, H = document.documentElement.classList; if (ctx.map?.isOpen) return { lage: 'menue', spiel: 'karte' }; if (!p || !ctx.playing || ctx.paused || ctx.menu?.open || ui?.isOpen?.()) return MENUE;
   if (g) return { lage: GAS.has(g.spec?.id) ? 'fahrspiel' : 'spiel', spiel: g.spec?.id }; if (cam?.photo) return { lage: 'spiel', spiel: 'foto' }; if (p.locked && p.locks?.size === 1) for (const z of ['fernrohr', 'zug']) if (p.locks.has(z)) return { lage: 'spiel', spiel: z }; /* Figur steht fest, aber man schaut sich um */ if (p.locked || ui?.imFilm?.() || H.contains('st-kino')) return MENUE;
-  const da = ui?.aufforderungen?.() ?? [], v = p.mode === 'vehicle' ? p.vehicle : null, w = { an: !!waffe?.an, get darf() { return !!waffe?.darf?.(); }, red: da.some((h) => h.key === 'talk'), ueber: !!ctx.menu?.kursLaeuft || da.some((h) => h.key === 'skip'), redet: H.contains('st-redet') }; if (v || p.mode === 'vehicle') { w.rad = v?.kind === 'moto' || v?.kind === 'bike'; w.hoch = v?.kind === 'plane' || v?.kind === 'heli' || v?.type === 'draisine'; return { lage: 'steuer', w }; }
+  const da = ui?.aufforderungen?.() ?? [], v = p.mode === 'vehicle' ? p.vehicle : null, w = { an: !!waffe?.an, rohr: !!waffe?.rohr, get darf() { return !!waffe?.darf?.(); }, red: da.some((h) => h.key === 'talk'), ueber: !!ctx.menu?.kursLaeuft || da.some((h) => h.key === 'skip'), redet: H.contains('st-redet') }; if (v || p.mode === 'vehicle') { w.rad = v?.kind === 'moto' || v?.kind === 'bike'; w.hoch = v?.kind === 'plane' || v?.kind === 'heli' || v?.type === 'draisine'; return { lage: 'steuer', w }; }
   w.red ||= !!interact?.cur?.talk; w.nutz = !!interact?.cur?.use || da.some((h) => h.key === 'use' && h.id !== 'leiste' && h.id !== 'player:use'); w.auto = p.mode === 'chute' || p.mode === 'fall' || !!p.angebot?.(); return { lage: w.an ? 'pistole' : 'fuss', w };
 }
 /** ändert sich, sobald ein Knopf anders heißt: Dann zeichnen sich die Hinweise neu */
-export const zeichen = (L) => L.lage + (L.spiel ?? '') + (L.w ? [ziele(tafel(L), 'A', L.w), ziele(tafel(L), 'X', L.w), tipp(L)].join('|') : '');
+export const zeichen = (L) => L.lage + (L.spiel ?? '') + (L.w ? [ziele(tafel(L), 'A', L.w), ziele(tafel(L), 'X', L.w), ziele(tafel(L), 'B', L.w), tipp(L)].join('|') : '');
