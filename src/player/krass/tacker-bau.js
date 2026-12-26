@@ -1,0 +1,28 @@
+// Thesentacker: Druckluftnagler vom Baumarkt mit schrägem Nagelstreifen. Links dreht sich die Thesenrolle, von der die Zettel vor die Nase laufen, rechts die kleine Kirchentür mit der 95.
+import { profil, klotz, rolle, FARBE as F } from '../waffe-bild.js';
+const { PI, cos, sin } = Math, G = { gelb: ['#e8a916', .4], gelbHell: ['#f6cf4e', .36], schwarz: ['#1c1d20', .6], gummi: ['#2a2c30', .85], papier: ['#f3ead2', .9], papierRand: ['#cdbf9c', .9], rot: ['#c23a28', .42], holz: ['#6b3a1c', .6], holzHell: ['#8d5229', .55] };
+/** Ziffern aus Balken, Mitte (v, h), auf der rechten Seite. '9' und '5' reichen */
+const ziffer = (z, v, h, x, f, g = 1) => ({ 9: [[0, 9, 12, 3], [0, 0, 12, 3], [0, -9, 12, 3], [-4.6, 4.5, 3, 10], [4.6, 0, 3, 20]], 5: [[0, 9, 12, 3], [0, 0, 12, 3], [0, -9, 12, 3], [-4.6, 4.5, 3, 10], [4.6, -4.5, 3, 10]] })[z].map(([a, b, l, d]) => klotz(v + a * g, h + b * g, x, l * g, d * g, 1.6, f));
+export default () => {
+  const fest = [
+    profil([[-30, 36], [-26, 8], [-46, -66], [-42, -76], [4, -76], [10, -68], [26, 0], [32, 36]], 30, G.schwarz, { fase: 5 }), // Griff
+    profil([[-20, 24], [-24, 4], [-36, -52], [-4, -52], [12, -2], [18, 24]], 33, G.gummi, { fase: 3 }), profil([[-52, -72], [14, -72], [18, -92], [-54, -92]], 38, G.gelb, { fase: 4 }), rolle(-60, -83, 0, 8, 22, F.messing, 12), rolle(-74, -83, 0, 5.4, 10, F.blank, 10), // Fuß mit Luftanschluss
+    rolle(26, 66, 0, 33, 150, G.gelb, 26), rolle(-58, 66, 0, 35, 20, G.schwarz, 26), rolle(-72, 66, 0, 27, 10, G.gummi, 22), rolle(-78, 66, 0, 9, 4, F.messing, 14), rolle(104, 66, 0, 35.5, 12, G.schwarz, 26), rolle(-44, 66, 0, 34, 5, F.blank, 26), // Zylinder
+    profil([[108, 92], [152, 88], [196, 76], [204, 60], [196, 48], [108, 38]], 34, G.gelb, { fase: 7 }), profil([[188, 74], [240, 72], [248, 66], [248, 58], [240, 52], [188, 50]], 22, F.stahl, { fase: 3 }), rolle(252, 62, 0, 7.5, 12, F.blank, 16), rolle(258.6, 62, 0, 4.4, .8, F.dunkel, 12), // Nase
+    profil([[-60, 38], [-58, 26], [112, 26], [116, 40]], 24, G.schwarz, { fase: 3 }), profil([[28, 28], [29, 4], [36, -3], [70, -3], [80, 5], [86, 28]], 10, G.schwarz, { fase: 1.6, loch: [[34, 25], [35, 8], [40, 3], [67, 3], [74, 9], [79, 25]] }), profil([[56, 27], [50, 16], [48, 6], [53, 6], [59, 16], [66, 27]], 8, G.rot, { fase: 1 }),
+  ];
+  for (let i = 0; i < 4; i++) fest.push(klotz(238 - (i & 1) * 2, 74 - i * 7.6, 0, 26, 3, 20 - (i & 1) * 5, F.blank, i & 1 ? .2 : -.2)); // Zähne
+  for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2; fest.push(klotz(-60, 66 + sin(a) * 34.6, cos(a) * 34.6, 14, 4.4, 4.4, F.dunkel)); } for (let i = 0; i < 5; i++) fest.push(rolle(-10 + i * 20, 66, 0, 33.9, 2.4, i === 2 ? G.rot : G.gelbHell, 26)); // Luftschlitze, Rippen
+  fest.push(rolle(-76.6, 66, 0, 25, 3, F.messing, 24), rolle(-78, 66, 0, 21.5, 2, G.papier, 24)); for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2; fest.push(klotz(-79.2, 66 + sin(a) * 19.3, cos(a) * 19.3, .8, i % 3 ? 2 : 3.6, i % 3 ? 2 : 3.6, i > 9 ? G.rot : F.tinte)); } for (let i = 0; i < 6; i++) { const a = (i + .5) / 6 * PI * 2; fest.push(rolle(-69, 66 + sin(a) * 30.6, cos(a) * 30.6, 2.3, 3, F.blank, 8)); } // hinten: Druckanzeige um den Schlagknopf, Schrauben
+  // schräger Nagelstreifen von der Nase zum Fuß
+  fest.push(profil([[186, 50], [214, 50], [64, -92], [20, -92], [20, -80], [44, -78]], 15, F.stahl, { fase: 2 }), profil([[190, 40], [204, 40], [70, -84], [48, -84]], 18, F.kante, { fase: 1.4 }), klotz(38, -86, 0, 34, 16, 24, G.gelb));
+  for (const s of [1, -1]) for (let i = 0; i < 13; i++) { const t = i / 12; fest.push(klotz(188 - t * 118, 31 - t * 108, s * 9.6, 20, 2.6, 1.4, i % 2 ? F.messing : F.blank, -.82)); }
+  // rechts: die Tür. Bohlen, Beschläge, darüber 95
+  const T = 34.6; fest.push(profil([[4, 40], [4, 76], [8, 86], [17, 93], [27, 96], [37, 93], [46, 86], [50, 76], [50, 40]], 4, F.messing, { fase: 1, x: T }), profil([[8, 42], [8, 75], [12, 84], [20, 90], [27, 92], [34, 90], [42, 84], [46, 75], [46, 42]], 5, G.holz, { fase: .8, x: T + 1 }), klotz(27, 66, T + 3.8, 1.6, 46, 1, F.dunkel));
+  for (const v of [13, 20, 34, 41]) fest.push(klotz(v, 62, T + 3.7, 1, 38, .8, G.holzHell)); for (const h of [50, 74]) fest.push(klotz(17, h, T + 4, 16, 3, 1.4, F.kante), klotz(37, h, T + 4, 16, 3, 1.4, F.kante)); fest.push(klotz(27, 60, T + 5, 13, 17, .8, G.papier), rolle(27, 67, T + 6, 1.6, 1.6, F.blank, 8, 'x'), klotz(27, 62, T + 5.6, 9, 1.2, .4, F.tinte), klotz(27, 59, T + 5.6, 9, 1.2, .4, F.tinte), klotz(27, 56, T + 5.6, 6, 1.2, .4, F.tinte));
+  fest.push(...ziffer(9, 70, 68, T + 1.4, G.schwarz, 1.1), ...ziffer(5, 88, 68, T + 1.4, G.schwarz, 1.1));
+  // links: die Thesenrolle auf ihrem Bügel, der Streifen läuft vor die Nase
+  const X = -62, V = 44, H = 58; fest.push(rolle(V, H, X, 38, 40, G.papier, 30, 'x'), rolle(V, H, X - 20.4, 30, .8, G.papierRand, 28, 'x'), rolle(V, H, X - 20.8, 24, .8, G.papier, 26, 'x'), rolle(V, H, X - 21.2, 17, .8, G.papierRand, 22, 'x'), rolle(V, H, X, 10, 47, G.holz, 16, 'x'), rolle(V, H, X - 24, 14, 3, G.rot, 18, 'x'), rolle(V, H, X - 26, 5, 3, F.blank, 12, 'x'), rolle(V, H, -35, 9, 12, F.stahl, 14, 'x'));
+  for (let i = 0; i < 9; i++) { const t = i / 8, v = V + 6 + t * 176, h = H + 37 - t * 27, x = X + t * t * 44; fest.push(klotz(v, h, x, 24, 1.6, 38 - t * 12, i % 3 ? G.papier : G.papierRand, -.15)); if (i % 3 === 1) fest.push(klotz(v, h + 1.2, x, 3, .8, 22 - t * 6, F.tinte, -.15), klotz(v + 7, h + .4, x, 3, .8, 26 - t * 6, F.tinte, -.15)); }
+  return { fest, zug: [klotz(26, 99, 0, 64, 5, 12, G.schwarz), rolle(-86, 66, 0, 12, 14, F.blank, 16), rolle(-94, 66, 0, 17, 6, G.rot, 18)], mag: [profil([[182, 34], [196, 34], [66, -86], [46, -86]], 11, F.messing, { fase: .8 })], lauf: [0, .062, -.262], auswurf: [.03, .066, .02], hub: .02 };
+};
