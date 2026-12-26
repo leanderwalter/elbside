@@ -36,6 +36,12 @@ export const typen = {
 ## Stoffe (`b.quad('wand', …)`; alle mit Eckenfarben, trocken, ohne Schattenwurf)
 `wand` Rauputz · `glatt` matt gestrichen · `lack` seidenglänzend (Türen, Schränke) · `holz` · `metall` · `boden` Linoleum, leicht glänzend · `platten` Terrazzo 40×40 · `fliese` kleine Wandfliesen · `keramik` Hochglanzglasur · `stoff` Vorhang, Polster · `glas` durchsichtig (sparsam) · `lampe` leuchtet · `tafel` Bild aus dem Atlas · `laub` · `gold` · `papier`
 
+## Möbel (`moebel.js`, vollständige Liste am Dateianfang)
+`moebel.name(b, x, y, z, rot, o)` → `{ plaetze: [{ x, y, z, h, art, seat }], teile }`. `rot` = heading der Vorderseite: Blickrichtung des Schülers bei Tisch und Stuhl, bei Wandmöbeln „in den Raum" (x, z liegt dann auf der Wand). Plätze stehen im System von `b` und gehen unverändert an `H.platz({ raum: R.id, ...p })`. Bilder: `o.bild` = Schlüssel aus dem Atlas, ruft `b.bild(k, x, y, z, ry, w, h)` mit `ry` 0 = schaut nach +z.
+`o.beweglich: true` liefert Drehteile als eigene Gruppen (`teile.kugel`, `teile.deckel`, `teile.arm` …) an `b.extra`; `moebel.drehe(gruppe, winkel)` stellt sie.
+Gebraucht wird vom Raum-Bau: `b.t(k)` → `{ m, p, n, c, u, i }` (gewöhnliche Felder), `b.T.has(k)`, `b.kasten`, `b.kreis`, `b.bild`, `b.extra`.
+Freiwillig: Stoff `schatten` (`b.def('schatten', moebel.schattenStoff(), { noShadow: true })`) legt weiche Flecken unter alle Möbel, ein Aufruf je Raum. `b.ersatz = { papier: 'lack' }` legt Stoffe zusammen, wenn sechs nicht reichen.
+
 ## Last
 Zeichenaufrufe: außen 0 dazu, innen höchstens +60. Je Raum höchstens 8 000 Dreiecke (Klasse eher 4 000) und 6 Stoffe. Kein neues Licht (`PointLight`, `SpotLight`), Helligkeit steckt in Eckenfarben und `lampe`. Kein `ctx.nurRaum`.
 
