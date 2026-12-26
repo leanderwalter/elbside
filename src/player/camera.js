@@ -57,7 +57,7 @@ export default {
     // C wechselt die Ansicht (kurz tippen; im Hubschrauber ist Halten „sinken“)
     if (input.down('camera')) this.holdC += real; else { if (this.holdC > 0 && this.holdC < .3 && !this.fn) { this.mode = MODES[(MODES.indexOf(this.mode) + 1) % 3]; this.quiet = 9; if (this.mode === 'first') { this.yaw = player.heading; this.pitch = 0; } else this.pitch = Math.max(this.pitch, .16); this.hard = this.mode === 'first' || this.was === 'first'; this.was = this.mode; this.ctx.audio.play('click', { vol: .3 }); this.ctx.bus.emit('cam:mode', this.mode); } this.holdC = 0; }
     if (!this.fn && input.wheel) this.zoom = clamp(this.zoom * (1 + Math.sign(input.wheel) * .1), .55, 2.4);
-    if (this.fn || player.locked && minigames?.active) return; let lx = input.look.x, ly = input.look.y; const g = input.gamepad; if (g && !g.klein) { const q = (v) => Math.abs(v ?? 0) < .14 ? 0 : v, s = real * 60 - 1; lx += q(g.axes[2]) * 16 * s; ly += q(g.axes[3]) * 12 * s; }
+    if (this.fn || player.locked && minigames?.active) return; const lx = input.look.x, ly = input.look.y; /* der Stick ist darin schon nach Zeit gerechnet (input.js, update) */
     if (lx || ly) { const s = .0024 * settings.sens * (this.fov / 60) * (this.aim ? .6 : 1); this.yaw = wrap(this.yaw - lx * s); this.pitch = clamp(this.pitch + ly * s * (settings.invertY ? -1 : 1), this.mode === 'first' ? -1.35 : -.75, 1.35); if (Math.abs(lx) + Math.abs(ly) > 1.5) this.quiet = 0; } this.quiet += real;
   },
 
