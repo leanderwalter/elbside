@@ -178,6 +178,7 @@ const REGLER = {
   bild: [
     { k: 'quality', n: 'Grafik', art: 'wahl', opt: [['low', 'Niedrig'], ['medium', 'Mittel'], ['high', 'Hoch']], h: 'Mittel sieht gut aus und lässt den Rechner kühl. Niedrig schont ihn am meisten. Hoch zeigt mehr Einzelheiten und braucht spürbar mehr Strom. Ganz sauber erst nach einem Neustart.' },
     { k: 'renderScale', n: 'Schärfe', art: 'zahl', a: .5, b: 1.5, st: .1, d: 1, f: pct, h: 'Die Obergrenze. Kommt die Grafikkarte nicht mit, zeichnet das Spiel von selbst gröber.' },
+    { k: 'strom', n: 'Strom sparen: 30 Bilder pro Sekunde', art: 'schalter', d: false, h: 'Der Rechner bleibt kühler, der Akku hält länger. Alles fährt genauso schnell, nur nicht ganz so geschmeidig.' },
     { k: 'fov', n: 'Sichtfeld', art: 'zahl', a: 45, b: 95, st: 5, d: 60, f: (v) => v + '°' },
     { k: 'schrift', n: 'Textgröße', art: 'wahl', opt: Object.keys(SCHRIFT).map((k) => [k, SCHRIFT[k].n]), d: 'normal', h: 'Für Menü, Karten und alles, was beim Spielen im Bild steht.' },
     { k: 'minimap', n: 'Minikarte', art: 'schalter', d: true }, { k: 'subtitles', n: 'Untertitel', art: 'schalter', d: true, h: 'Was die Leute sagen, steht nur hier. Besser an.' },

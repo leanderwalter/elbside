@@ -103,13 +103,17 @@ async function start() {
     if (ctx.render) try { ctx.render(real); if (bildFehler) bildFehler--; return; } catch (e) { if (++bildFehler < 4) console.error('[bild]', e); if (bildFehler > 30) { console.error('[bild] Nachbearbeitung abgeschaltet'); ctx.render = null; } renderer.setRenderTarget(null); }
     try { renderer.render(ctx.scene, ctx.camera); } catch (e) { if (++bildFehler < 8) console.error('[bild]', e); }
   }
-  // Weniger Arbeit, wo man nichts davon sieht: Bildschirme über 60 Hz bekommen 60 Bilder/s (im Mittel genau, dafür die Uhr naechst). Im Pausenmenü steht die Welt still, da reichen SPARSAM je Sekunde, solange niemand die Kamera bewegt.
+  // Weniger Arbeit, wo man nichts davon sieht: Bildschirme über 60 Hz bekommen 60 Bilder/s (im Mittel genau, dafür die Uhr naechst). Angehalten (Pausenmenü, Handy oder Aushang am Steuer) steht die Welt still, da reichen SPARSAM je Sekunde, solange niemand die Kamera bewegt.
   // Der Browser zeigt so lange das letzte Bild weiter. Menü und Tasten laufen in jedem Bild. Ist der Tab verdeckt, ruft er frame gar nicht auf (und das Menü hält das Spiel an).
-  const TAKT = 1000 / 60, SPARSAM = 5; let hz = TAKT, roh = 0, gemalt = 0, gezeichnet = true, blick = 0, flaeche = '';
-  function zuFrueh(now) { const d = now - roh; roh = now; if (d > 2 && d < 40) hz += (d - hz) * .05; if (hz > 12.5) { naechst = 0; ctx.time.lang = .0205; return false; } ctx.time.lang = (TAKT + hz + 2) / 1000; /* ab hier gilt ein Bild als verspätet (gfx/post.js): Bei 90 oder 144 Hz wechseln sich kurze und lange Abstände ab */ if (now < naechst - 1) return true; naechst = Math.max(naechst + TAKT, now); return false; }
+  const TAKT = 1000 / 60, HALB = 1000 / 30, SPARSAM = 5; let hz = TAKT, roh = 0, gemalt = 0, gezeichnet = true, blick = 0, flaeche = '';
+  function zuFrueh(now) {
+    const d = now - roh; roh = now; if (d > 2 && d < 40) hz += (d - hz) * .05; ctx.time.soll = ctx.settings.strom && ctx.booted ? 30 : 60;
+    if (ctx.time.soll === 30) { if (now < naechst - hz * .55) return true; naechst = now + HALB; ctx.time.lang = (Math.max(HALB, hz) + hz * .7) / 1000; return false; } // Strom sparen: immer gleich viele Takte des Bildschirms auslassen (jeden zweiten bei 60 Hz, drei von vier bei 120), so bleibt der Abstand gleichmäßig
+    if (hz > 12.5) { naechst = 0; ctx.time.lang = .0205; return false; } ctx.time.lang = (TAKT + hz + 2) / 1000; /* ab hier gilt ein Bild als verspätet (gfx/post.js): Bei 90 oder 144 Hz wechseln sich kurze und lange Abstände ab */ if (now < naechst - 1) return true; naechst = Math.max(naechst + TAKT, now); return false;
+  }
   function ruht(now) {
     const c = ctx.camera, p = c.position, q = c.quaternion, b = p.x + p.y * 3 + p.z * 7 + q.x * 11 + q.y * 13 + q.z * 17 + q.w * 19 + c.fov, f = gross + ctx.quality, gleich = Math.abs(b - blick) < 1e-4 && f === flaeche; blick = b; flaeche = f;
-    if (gleich && ctx.booted && ctx.paused && ctx.menu?.open && now - gemalt < 1000 / SPARSAM) return true; gemalt = now; return false;
+    if (gleich && ctx.booted && ctx.paused && (ctx.menu?.open || !ctx.zusammen?.leute?.size) /* Mitspieler fahren weiter, auch wenn hier das Handy auf ist */ && now - gemalt < 1000 / SPARSAM) return true; gemalt = now; return false;
   }
   function frame(now) {
     requestAnimationFrame(frame); if (weg) { last = now; return; } if (zuFrueh(now)) return; if (messen) size(); const an = performance.now();
@@ -138,7 +142,7 @@ async function start() {
   function nachholen() {
     if (eilt) { const t = performance.now(); do stueck(); while (rest.length && performance.now() - t < 10); if (!rest.length) { eilt(); eilt = null; } return; }
     if (takt.frei(ctx)) { const ms = takt.zeit(ctx, 'spaeter', 4), t = performance.now(); if (ms) { do stueck(); while (rest.length && performance.now() - t < ms); takt.nimm(ctx, performance.now() - t); } return; }
-    if (bilder % (performance.now() - los < 10e3 ? 10 : 5) === 0) faellig = true; if (!faellig || !takt.darf(ctx, 'spaeter', 3)) return; faellig = false; /* wer dran ist, fragt in jedem Bild, sonst verliert er seinen Platz in der Schlange und kommt nie dran */ const t = performance.now(); stueck(); takt.nimm(ctx, performance.now() - t);
+    if (bilder % ((performance.now() - los < 10e3 ? 10 : 5) >> (ctx.time.soll === 30)) === 0) faellig = true; if (!faellig || !takt.darf(ctx, 'spaeter', 3)) return; faellig = false; /* wer dran ist, fragt in jedem Bild, sonst verliert er seinen Platz in der Schlange und kommt nie dran */ const t = performance.now(); stueck(); takt.nimm(ctx, performance.now() - t);
   }
   let erstes = null, faellig = false; // Zeit des ersten Bildes
   document.addEventListener('visibilitychange', () => { last = performance.now(); }); // zurück im Tab: kein Zeitsprung
@@ -151,8 +155,14 @@ async function start() {
     if (w && ctx.menu?.open && ctx.menu.begin) { ctx.menu.modus = 'frei'; await ctx.menu.begin(hin); } else if (w) await hin(); // nach verlorener Grafik an derselben Stelle weiter
     const f = [...new Set(Lader.fehlt)]; if (f.some((n) => /terrain|roads|water\.json/.test(n))) Lader.meldung({ titel: 'Der Stadtplan ist unvollständig', text: 'Ein Teil der Stadt ist unterwegs verloren gegangen, auch beim zweiten Versuch. Neu laden hilft meistens.', klein: f.join(', '), knoepfe: [['Neu laden', () => { location.reload(); return false; }], ['Trotzdem weiter', nix]] });
     else if (f.length) ctx.ui.toast({ de: 'Ein paar Kleinigkeiten sind unterwegs verloren gegangen. Einmal neu laden holt sie zurück.' });
-    if (Lader.plan) { await warte(2500); await schaerfen(); }
+    if (Lader.plan) { await warte(2500); Lader.spaeter?.(); await schaerfen(); }
   }
+  // Nachgeladenes kommt nicht an: Meist ist inzwischen eine neue Fassung erschienen, und die alten Dateinamen gibt es nicht mehr.
+  let gefragt = -1e9; addEventListener('vite:preloadError', async () => {
+    if (!ctx.booted || performance.now() - gefragt < 20e3) return; gefragt = performance.now(); let alt = false;
+    try { const ich = document.querySelector('script[type=module][src]')?.getAttribute('src'), r = await fetch(document.baseURI.split(/[?#]/)[0], { cache: 'no-store' }); alt = r.ok && !!ich && !(await r.text()).includes(ich); } catch { return ctx.ui?.toast({ de: 'Das Internet macht gerade Pause. Dieser Teil der Stadt braucht es, versuch es gleich noch mal.' }); }
+    document.exitPointerLock?.(); Lader.meldung({ titel: alt ? 'Elbside wurde neu gedruckt' : 'Da fehlt eine Seite', text: alt ? 'Seit du hier bist, ist eine neue Fassung erschienen. Dieser Teil passt nicht mehr zu deiner. Einmal neu laden, dein Spielstand bleibt.' : 'Ein Teil des Spiels ist unterwegs verloren gegangen. Neu laden hilft meistens, dein Spielstand bleibt.', knoepfe: [['Neu laden', () => { location.reload(); return false; }], ['Später', nix]] });
+  });
   /** Die gebaute Fassung startet mit halb so feinen Luftbildern (Plan in vite.config.js). Hier kommen die vollen, erst die Altstadt, dann das Umland, in Streifen und nie in den ersten Sekunden nach dem Losfahren. */
   async function schaerfen() {
     const u = ctx.terrain?.u, G = renderer.capabilities.maxTextureSize; if (!u) return;
