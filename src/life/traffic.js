@@ -159,7 +159,7 @@ export default {
   // --- Zusammenstöße ---
   gestossen(v) { const c = this.byV.get(v); if (!c) return; this.loesen(c, .8 + Math.random() * 1.3); },
   gekracht({ v, force, other }) {
-    const c = this.byV.get(v) ?? this.byV.get(other), pv = this.ctx.player?.vehicle, mit = pv && (v === pv || other === pv) && !this.riding; if (!c || force < 1.2) return; if (mit && c.v === pv) return; this.ctx.bus.emit('traffic:crash', { car: c, force, player: !!mit }); if (c.mode === 'phys' && force > 2) { c.stun = Math.max(c.stun, .6 + force * .12); if (!c.jagd) c.panic = 9; }
+    const c = this.byV.get(v) ?? this.byV.get(other), pv = this.ctx.player?.vehicle, mit = pv && (v === pv || other === pv) && !this.riding; if (!c || force < 1.2) return; if (mit && c.v === pv) return; this.ctx.bus.emit('traffic:crash', { car: c, force, player: !!mit }); if (c.mode === 'phys' && force > 2) { c.stun = Math.max(c.stun, (.6 + force * .12) * (c.fe ? .4 : 1)); if (!c.jagd) c.panic = 9; }
     if (mit && (this._ct ?? 0) < this.ctx.time.now) { this._ct = this.ctx.time.now + 2.4; if (c.kind !== 'polizei' && c.kind !== 'bus') this.rede(c, aus(force > 3 ? T.GERAMMT : T.LEICHT), 3.2); setTimeout(() => { if (!c.off) this.ton(c, .7); }, 350); }
   },
   /** Fahrer sagt etwas (Blase über dem Wagen) */

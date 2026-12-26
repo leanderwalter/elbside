@@ -42,5 +42,26 @@ export const BOLLE_AUSREDE = [
   { frage: '„Zu Luthers Zeiten gab’s auch kein Tempolimit.“', gut: 'Ha! Den merk ich mir fürs Revier. Halber Preis.', schlecht: 'Der hatte auch nur EINE Pferdestärke. Und die hat Heu gefressen.' },
   { frage: '„Riechst du auch Bratwurst?“', gut: 'Wo?! … Halber Preis, aber schnell, ich muss los.', schlecht: 'Das bin ich. Das ist meine Dienstjacke.' },
 ];
-/** „Liebe Gemeinde …": Post nach geglückter Flucht */
-export const BOLLE_POST = ['Post von Bolle: {n} Euro. Mit Fettfleck.', 'Im Briefkasten: ein Foto von dir am Steuer. Du hast geblinzelt. {n} Euro.', 'Bolle hat sich dein Kennzeichen gemerkt. Auf einer Serviette. {n} Euro.'];
+/** Fahndung ab Stufe 2 (traffic-fahndung.js) */
+export const FAHNDUNG = {
+  stufe: { 2: ['Zwei Streifen. Bolle hat seinen Schwager mit.', 'Bolle fährt nicht mehr allein.'], 3: ['Straßensperren. Die Kegel sind von der Fahrschule geliehen.', 'Sie rammen jetzt. Mit Formular.'], 4: ['Das SEK aus Dessau kommt. Mit Navi.', 'Dessau schickt sein SEK. Wittenberg hat nicht gefragt.'] },
+  start: { 2: ['Schwager, der meint das ernst! Fahr du links, ich fahr richtig!', 'Zentrale, ich brauch Verstärkung! Und ein neues Brötchen!'], 3: ['Alles absperren! Nein, nicht den Bäcker! Die STRASSE!', 'So! Jetzt wird gerammt! Einer muss die Beule ja anfangen!'], 4: ['Hier SEK Dessau. Wir sind gleich da. Wo ist da?', 'SEK Dessau hier. Alle Mann bereit. Bis auf Uwe, der parkt.'] },
+  bolle: ['Fahr rechts ran! Oder links! Hauptsache ran!', 'Das wird mit jeder Kurve teurer!', 'Mein Schwager hat Rücken! Halt an!', 'Ich hab den Block voll! Ich schreib schon auf den Handrücken!', 'Du fährst wie mein Dackel! Der hat keinen Führerschein!'],
+  zuFuss: ['Stehen bleiben! Ich hab Einlagen drin!', 'Du kannst nicht ewig rennen! Ich auch nicht! Also bleib stehen!', 'Schwager, der läuft! Zu FUSS! Mach die Tür auf!', 'Hier geblieben! Mein Arzt hat gesagt: höchstens spazieren!'],
+  sek: ['Zugriff in fünf Minuten. Nee, in sechs. Uwe muss noch mal.', 'Hier SEK. Ist die Altstadt eine Umweltzone? Dann warten wir draußen.', 'Wir tragen Sturmhauben, damit uns in Dessau keiner fragt, was wir hier machen.', 'SEK an Bolle: Wer von den beiden seid ihr? Hier blinkt alles.', 'Achtung, Zugriff! … Moment, die Schiebetür klemmt.'],
+  heli: ['Hubschrauber an alle: Von oben sieht das ganz ordentlich aus.', 'Hier Libelle. Ich seh dich. Ich seh auch den Bäcker. Hat noch auf.'],
+  tanken: ['Libelle an alle: Muss tanken. Die Rechnung geht an Dessau.', 'Hier Libelle. Der Zeiger ist auf rot. Ich bin gleich wieder da.'],
+  weg: ['Wo ist er hin? Schwager, guck mal hinten!', 'Weg. Eben war er noch da. Ich hatte ihn fast!', 'Alle Einheiten: Er ist … weg. Bitte aus dem Fenster gucken.'],
+  da: ['DA! Da ist er! Ich wusste es! Also jetzt!', 'Gefunden! Schwager, wach auf!', 'Hab ihn! Hinterher!'],
+  sinkt: ['Dessau fährt heim. Die haben um fünf Feierabend.', 'Die Sperre muss zurück. Die Fahrschule braucht ihre Kegel.', 'Der Schwager hat Hunger. Er dreht um.'],
+  entkommen: ['Verloren. Im Bericht steht: Nebel.', 'Fahndung beendet wegen Abendbrot.', 'Er ist weg. Ich hab ihn aber gesehen. Zählt das?'],
+  post: ['Post von Bolle: ein leerer Umschlag. Hinten steht: „Beim nächsten Mal.“', 'Bolle hat dein Kennzeichen notiert. Auf einer Serviette. Dann kam die Suppe.', 'Bolles Bericht: „Täter schnell. Ich auch, aber woanders.“'],
+  band: ['Nagelband. Alle Reifen haben jetzt eine eigene Meinung.', 'Zisch. Fährt sich wie ein Einkaufswagen.'],
+  gewechselt: ['Fremder Reifen, neues Glück: Es rollt wieder.', 'Die Reifen haben sich erholt. Frag nicht.'],
+  gestellt: ['Hab ich dich! Schwager, mach ein Foto!', 'Ende Gelände! Hände aufs Dach. Auf DEIN Dach!', 'So. Und jetzt atmen wir alle mal durch. Vor allem ich.'],
+  puste: ['Moment … Seitenstechen …', 'Puh … gleich … ich hab dich gleich …'],
+  wache: ['Guten Morgen. Den Kakao hab ich mit auf die Rechnung geschrieben.', 'So, raus mit dir. Und nimm die Zeitung mit, da stehst du drin.', 'Zelle eins ist die mit dem guten Kissen. Beschwer dich nicht.', 'Du schnarchst. Steht jetzt auch in der Akte.'],
+  leer: ['Mehr war nicht drin. Bolle hat trotzdem eine Quittung geschrieben.'],
+  mitfahren: ['„Mit dem Blaulicht da hinten? Nee. Ich hab Familie.“', '„Such dir einen anderen. Der da winkt schon mit Handschellen.“'],
+  reise: ['Mit Blaulicht im Nacken hält kein Taxi. Erst abhängen.', 'Teleportieren vor der Polizei? Das gibt Punkte. Erst abhängen.', 'Zack, weg? Nicht solange Bolle guckt.'],
+};

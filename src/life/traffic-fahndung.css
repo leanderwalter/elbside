@@ -1,0 +1,15 @@
+/* Fahndungssterne oben rechts, zwischen Uhr und Meldungen (traffic-fahndung.js). Klassen „fd-“; Farben und Schriften aus ui.css, alles in em. */
+.fd { display: flex; flex-direction: column; align-items: flex-end; gap: .22em; pointer-events: none; } .fd[hidden] { display: none; }
+.fd-reihe { display: flex; align-items: center; gap: .16em; height: 2.3em; padding: 0 .6em 0 .5em; }
+.fd-reihe svg { width: 1.55em; height: 1.55em; flex: none; overflow: visible; fill: rgb(243 234 214 / .16); stroke: rgb(243 234 214 / .42); stroke-width: 1.4; stroke-linejoin: round; }
+.fd-reihe svg.an { fill: #ffd257; stroke: #6b4a10; filter: drop-shadow(0 0 .28em rgb(77 139 255 / .95)); animation: fd-blau .7s steps(2, jump-none) infinite; } .fd-reihe svg.an:nth-child(even) { animation-delay: -.35s; }
+.fd-reihe svg.neu { animation: fd-neu .55s cubic-bezier(.2, .8, .3, 1.2); }
+.fd.sucht .fd-reihe svg.an { animation: fd-blink .8s steps(2, jump-none) infinite; filter: none; animation-delay: 0s; }
+.fd-text { font: 700 .86em/1.15 var(--schrift-plakat); color: var(--papier); text-shadow: 0 .06em .16em #000, 0 0 .4em rgb(0 0 0 / .8); display: flex; align-items: center; gap: .5em; } .fd-text[hidden] { display: none; }
+.fd-text i { width: 5.6em; height: .36em; border-radius: .2em; background: rgb(12 22 22 / .65); overflow: hidden; } .fd-text i::after { content: ""; display: block; height: 100%; width: 100%; background: #ffd257; transform-origin: 0 50%; transform: scaleX(var(--rest, 1)); transition: transform .25s linear; }
+@keyframes fd-blau { from { filter: drop-shadow(0 0 .3em rgb(64 128 255 / 1)); } to { filter: drop-shadow(0 0 .3em rgb(255 74 58 / 1)); } }
+@keyframes fd-blink { from { fill: #ffd257; } to { fill: rgb(255 210 87 / .12); } }
+@keyframes fd-neu { from { transform: scale(2.8) rotate(-30deg); opacity: 0; } 60% { opacity: 1; transform: scale(.86); } }
+@media (max-height: 560px) { .els.beruehrt .fd-reihe { height: 1.9em; } .els.beruehrt .fd-reihe svg { width: 1.3em; height: 1.3em; } }
+.em-spiel .fd, .ma-an .fd { display: none; }
+@media (prefers-reduced-motion: reduce) { .fd-reihe svg.an { animation: none; } }
