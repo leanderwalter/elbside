@@ -37,7 +37,7 @@ export default {
 
   // --- Schüsse ---
   _schuss(e) {
-    if (e.art !== 'ped' && e.art !== 'polizist' && !(e.art === 'gegner' && e.gast?.person)) return; const P = this.ctx.player, p = P.vehicle?.pos ?? P.pos, dx = e.x - p.x, dy = e.y - p.y - 1.4, dz = e.z - p.z, d = hypot(dx, dy, dz) || 1; if (!this.an) return; this.spritz(e.x, e.y, e.z, dx, dy, dz, d < NAH ? 1.7 : 1); if (e.art === 'gegner') return;
+    if (e.feuer /* Flammenwerfer: rußig, nicht blutig */ || e.art !== 'ped' && e.art !== 'polizist' && !(e.art === 'gegner' && e.gast?.person)) return; const P = this.ctx.player, p = P.vehicle?.pos ?? P.pos, dx = e.x - p.x, dy = e.y - p.y - 1.4, dz = e.z - p.z, d = hypot(dx, dy, dz) || 1; if (!this.an) return; this.spritz(e.x, e.y, e.z, dx, dy, dz, d < NAH ? 1.7 : 1); if (e.art === 'gegner') return;
     const q = e.ped, f = q.figur ?? q.p, lebt = q.leute ? () => !q.tot : () => !!q.tot && q.liegen === L, L = q.liegen, wo = q.leute ? () => q.liegt > 1 && { x: q.x + sin(q.h) * .75, y: q.y, z: q.z + cos(q.h) * .75 } : () => q.liegen.faellt > .9 && { x: q.mx, y: q.pos.y, z: q.mz }; this.lache(wo, lebt);
     if (d < NAH && random() < .5) { const h = (e.y - q.pos.y) / (q.groesse ?? 1.75), re = (e.x - q.pos.x) * cos(q.h) - (e.z - q.pos.z) * sin(q.h) > 0 ? 'R' : 'L'; this.ab(f, h > .84 ? 'kopf' : h > .5 ? 'arm' + re : 'bein' + re, A.set(dx, 0, dz).multiplyScalar(4 / d).setY(3.4), lebt); }
   },
