@@ -17,7 +17,7 @@ export class Leute {
     if (!this.treffbar(f)) return false; const n = Math.hypot(fx, fz) || 1; Object.assign(f, { liegt: .001, ziel: null, an: null, fest: false, fx: fx / n * 1.5, fz: fz / n * 1.5, h0: Math.atan2(fx, fz) }); f.p.liegt = true; f.p.say?.(null); f.p.setSpeed?.(0); f.p.play?.('dead', { once: true, speed: 1.15 }); this.ctx.audio?.play?.('peds-uff', { pos: f.pos, vol: .7, rate: .9 }); return true;
   }
   liegen(f, dt) {
-    const w = this.ctx.world, c = this.ctx.player.pos; if (f.liegt < 2.6) { const k = Math.exp(-3.4 * dt), x = f.x + f.fx * dt, z = f.z + f.fz * dt; if (!w.collideCircle(x, z, .3, f.y + .1, 1, .4).hit) { f.x = x; f.z = z; } f.fx *= k; f.fz *= k; f.h += wrap(f.h0 - f.h) * Math.min(1, dt * 9); f.y = w.ground(f.x, f.z, f.y + .4, .45).y; if (f.liegt < .55 && f.liegt + dt >= .55) this.ctx.audio?.play?.('thud', { pos: f.pos, vol: .6 }); this.stellen(f); f.p.update?.(dt); }
+    if (f.schwebt) return f.schwebt(dt); /* fliegt gerade durch die Luft: player/krass/lib-schwerelos.js */ const w = this.ctx.world, c = this.ctx.player.pos; if (f.liegt < 2.6) { const k = Math.exp(-3.4 * dt), x = f.x + f.fx * dt, z = f.z + f.fz * dt; if (!w.collideCircle(x, z, .3, f.y + .1, 1, .4).hit) { f.x = x; f.z = z; } f.fx *= k; f.fz *= k; f.h += wrap(f.h0 - f.h) * Math.min(1, dt * 9); f.y = w.ground(f.x, f.z, f.y + .4, .45).y; if (f.liegt < .55 && f.liegt + dt >= .55) this.ctx.audio?.play?.('thud', { pos: f.pos, vol: .6 }); this.stellen(f); f.p.update?.(dt); }
     if ((f.liegt += dt) > 12 && Math.hypot(f.x - c.x, f.z - c.z) > 70 && this.verdeckt(f.x, f.y + .5, f.z, 60)) this.weg(f);
   }
   update(dt) {
