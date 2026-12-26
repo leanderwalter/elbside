@@ -77,4 +77,4 @@ export default {
   },
 };
 /** Aussehen, auch im Spiel */
-export const LORENZ = { outfit: 'sport', seed: 2207, female: false, age: 24, height: 1.86, color: '#f4f1e8', hat: { k: 'band', c: '#c4502a' }, hair: 'tolle', bag: false };
+export const LORENZ = { outfit: 'sport', seed: 2207, female: false, age: 24, height: 1.86, color: '#f4f1e8', skin: '#efc7a6', hairColor: '#2a1c14', hair: 'seitenscheitel', beard: false, glasses: false, hat: false, bag: false };
