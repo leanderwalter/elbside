@@ -1,11 +1,13 @@
 // „So geht’s“: erklärt Gas, Bremse, Lenken und den Rest für Laptop, Handy und Gamepad. Erster Reiter in den Einstellungen (menu.js).
 // Dazu das Zahnrad dorthin: am Laptop immer unten links in der Ecke, am Handy oben rechts (touch.js). Bei gefangener Maus kommt man mit Esc hin, das steht daneben.
 import { edition } from '../core/edition.js';
+import { seiten } from './anleitung.js';
 import { beschriftet, padKappe } from './pad-karte.js';
 
 const RAD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M10.300 2H13.700L14.300 4.700L16.200 5.500L18.500 4L20.900 6.400L19.400 8.700L20.200 10.600L23 11.200V14.600L20.200 15.200L19.400 17.100L20.900 19.400L18.500 21.800L16.200 20.300L14.300 21.100L13.700 23.800H10.300L9.700 21.100L7.800 20.300L5.500 21.800L3.100 19.400L4.600 17.100L3.800 15.200L1 14.600V11.200L3.800 10.600L4.600 8.700L3.100 6.400L5.500 4L7.800 5.500L9.700 4.700ZM12 9A3.900 3.900 0 1 0 12.100 9Z"/></svg>';
 export const ZAHNRAD = RAD;
 const HANDY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M7 2H17Q18.5 2 18.5 3.5V20.5Q18.5 22 17 22H7Q5.5 22 5.5 20.5V3.5Q5.5 2 7 2ZM7.5 4.5V18H16.5V4.5ZM12 19A1 1 0 1 0 12.1 19Z"/></svg>', PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4H10V20H6ZM14 4H18V20H14Z"/></svg>';
+export const RADIO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M6 7L17 2L18 4L11 7H20Q22 7 22 9V19Q22 21 20 21H4Q2 21 2 19V9Q2 7 4 7ZM8 10A4 4 0 1 0 8.1 10ZM14 10V12H20V10ZM17 14A2 2 0 1 0 17.1 14Z"/></svg>', LICHT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5Q22 5 22 12Q22 19 13 19Q10 12 13 5ZM2 6L10 7.500V9.500L2 8ZM1 11H9.500V13H1ZM2 16L10 14.500V16.500L2 18Z"/></svg>';
 const rund = (s, rot) => `<i class="hi-k ${rot ? 'rot' : ''}">${s}</i>`, stick = (quer) => `<i class="hi-s ${quer ? '' : 'hoch'}">${quer ? '<b>◂</b><u></u><b>▸</b>' : '<b>▴</b><u></u><b>▾</b>'}</i>`, ecke = (s) => `<i class="hi-e">${s}</i>`, gelb = (s) => `<i class="hi-g">${s}</i>`;
 /** [Überschrift, [Was, Farbe, Laptop [Aktionen, Text], Handy [Bild, Text], Gamepad [Knöpfe oder Aktionen, Text]]] */
 const T = (ctx, a) => ctx.t(ctx.input.name?.(ctx.input.bind[a]?.k?.[0]) ?? a);
@@ -33,12 +35,14 @@ const blaetter = (ctx) => [
     ['Reden, mitspielen', 'c', [['talk', 'use'], 'Unten im Bild steht, wann es geht.'], [gelb('Reden'), 'Unten in der Mitte erscheint, was gerade geht.'], [['talk', 'use'], 'Unten im Bild steht, wann es geht.']],
     ['Schanze bauen', 'b', [['schanze'], () => `${T(ctx, 'jump')} ändert die Größe, ${T(ctx, 'yawL')} und ${T(ctx, 'yawR')} drehen. Steht auch in der Pause.`], [ecke(PAUSE), 'Pause, dann „Schanze bauen“. Oder im Handy die App.'], [['schanze'], 'Zu Fuß. A Größe, LB und RB drehen, Y baut, B fertig. Im Fahrzeug über die Pause.']],
     ...ctx.waffe?.arsenal?.mehrere ? [['Andere Waffe', 'b', [['waffenwahl'], 'Reihum. Mausrad und Zifferntasten gehen auch.'], [rund('Wech&shy;seln'), 'Erscheint, solange du eine Waffe in der Hand hast.'], [['waffenwahl'], 'Reihum, solange du eine Waffe in der Hand hast.']]] : [],
-    ['Pistole', 'b', [['waffe'], 'Zieht sie. Linke Maustaste schießt, rechte zielt.'], [rund('Pis&shy;tole'), 'Zieht sie. Dann kommt der Knopf „Schuss“, der zielt mit.'], [['aim', 'fire'], 'Der erste zieht sie und zielt, der zweite schießt. Sie steckt von allein weg.']],
+    ['Pistole', 'b', [['waffe'], 'Zieht sie. Linke Maustaste schießt, rechte zielt.'], [rund('Pis&shy;tole'), 'Zieht sie. „Schuss“ dreht dich zum Gegner. Zieh darauf, dann drehst du selbst.'], [['aim', 'fire'], 'Der erste zieht sie und zielt, der zweite schießt. Sie steckt von allein weg.']],
   ]],
   ['Immer', [
     ['Umsehen', 'd', ['Maus', 'Ins Bild klicken, dann bewegen. Esc lässt die Maus frei.'], ['<i class="hi-w"><b>◂</b><b>▸</b></i>', 'Rechts über das Bild wischen.'], ['Stick rechts', 'In die Richtung drücken.']],
     ['Karte', 'd', [['map'], 'Ort auswählen, dann „Sofort hin“. Schon bist du da.'], [ecke('Karte'), 'Oben links antippen. Ort wählen, „Sofort hin“.'], [['map'], 'Ort auswählen, dann „Sofort hin“. Schon bist du da.']],
     ['Handy im Spiel', 'd', [['phone'], () => `Hier starten Aufträge, auch „Reife Leistung“${edition.winter ? '. Und der Adventskalender' : ''}.`], [ecke(HANDY), 'Oben rechts. Dort starten Aufträge, auch „Reife Leistung“.'], [['phone'], 'Hier starten Aufträge, auch „Reife Leistung“.']],
+    ['Radio, Licht', 'd', null, [ecke(RADIO) + ecke(LICHT), 'Oben rechts, sobald du fährst. Radio: tippen wechselt, halten schaltet aus.'], null], // nur am Handy, sonst steht es bei den Tasten
+    ['Feierabend', 'd', null, [ecke(HANDY), 'Im Handy unter „Arbeit“.'], null],
     ['Pause, Hilfe', 'd', ['Esc', 'Oder das Zahnrad unten links anklicken.'], [ecke(PAUSE) + ecke(RAD), 'Oben rechts. Das Zahnrad führt immer hierher.'], ['Menu', 'Dort steht auch diese Hilfe.']],
   ]],
   ['Neu', EXTRAS.map(([w, f, a, h, s]) => [w, f, [[a], s], [h === 'Gas' ? rund(h, 1) : ecke(h === 'Handy' ? HANDY : h), s], [a === 'fwd' ? 'RT' : [a], s]])],
@@ -69,7 +73,7 @@ const kleinBlatt = (ctx) => `<div class="hi-zwei"><figure data-f tabindex="0"><f
 export function hilfe(ctx, ger, { kappe, PAD, klein = false }) {
   const I = ctx.input, art = GERAETE.findIndex(([k]) => k === ger), taste = (f, s) => `<kbd class="em-k-${f}">${s}</kbd>`;
   const bild = (w, f, faehrt) => ger === 'touch' || typeof w === 'string' ? (ger === 'touch' ? w : taste(f, w)) : w.map((a) => ger === 'pad' ? (I.knopf(a, faehrt) == null ? '' : taste(f, PAD[I.knopf(a, faehrt)] + (I.bind[a].lang ? ' halten' : ''))) : kappe(I.bind[a]?.k?.[0], f)).join('');
-  return `<div class="hi-kopf"><p>Womit spielst du?</p><div class="em-wahl">${GERAETE.map(([k, n]) => `<button data-f data-a="geraet:${k}" class="${k === ger ? 'an' : ''}">${n}</button>`).join('')}</div>${ger === 'pad' ? `<div class="em-wahl hi-wahl2">${[['klein', 'Kleiner ohne Sticks (8BitDo Zero 2)'], ['gross', 'Mit Sticks']].map(([k, n]) => `<button data-f data-a="padart:${k}" class="${(k === 'klein') === klein ? 'an' : ''}">${n}</button>`).join('')}</div>` : ''}</div>${ger === 'pad' && klein ? kleinBlatt(ctx) : `<div class="hi hi-${ger}">${blaetter(ctx).map(([n, l], i) => `<h3>${n}</h3><ul class="${l.length === 5 ? 'fuenf' : ''}">${l.map((z) => { const w = z[2 + art], b = w && bild(w[0], z[1], !i); return b ? `<li><span class="hi-b ${ger === 'tast' && w[0].length === 4 && Array.isArray(w[0]) ? 'kreuz' : ''}">${b}</span><b>${z[0]}</b><p>${typeof w[1] === 'function' ? w[1]() : w[1]}</p></li>` : ''; }).join('')}</ul>`).join('')}</div>`}`;
+  return `<div class="hi-kopf"><p>Womit spielst du?</p><div class="em-wahl">${GERAETE.map(([k, n]) => `<button data-f data-a="geraet:${k}" class="${k === ger ? 'an' : ''}">${n}</button>`).join('')}</div>${ger === 'pad' ? `<div class="em-wahl hi-wahl2">${[['klein', 'Kleiner ohne Sticks (8BitDo Zero 2)'], ['gross', 'Mit Sticks']].map(([k, n]) => `<button data-f data-a="padart:${k}" class="${(k === 'klein') === klein ? 'an' : ''}">${n}</button>`).join('')}</div>` : ''}</div>${ger === 'pad' && klein ? kleinBlatt(ctx) : `<div class="hi hi-${ger}">${blaetter(ctx).map(([n, l], i) => `<h3>${n}</h3><ul class="${l.length === 5 ? 'fuenf' : ''}">${l.map((z) => { const w = z[2 + art], b = w && bild(w[0], z[1], !i); return b ? `<li><span class="hi-b ${ger === 'tast' && w[0].length === 4 && Array.isArray(w[0]) ? 'kreuz' : ''}">${b}</span><b>${z[0]}</b><p>${art === 1 ? seiten(w[1]) : typeof w[1] === 'function' ? w[1]() : w[1]}</p></li>` : ''; }).join('')}</ul>`).join('')}</div>`}`;
 }
 
 /** Zahnrad am Laptop. auf() öffnet die Hilfe */

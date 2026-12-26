@@ -86,12 +86,13 @@ export default {
     if (I.pressed('waffe')) { I.eat('waffe'); if (this.an) this.weg(); else if (!g) this.zieh(); else if (g === 'hier') this._nicht(); } else if (!this.an && !g && pad && !P.vehicle && I.pressed('aim') && this.zieh()) this.vonLT = true;
     this._rad(I, g); if (!this.an) return;
     // Der erste Klick ohne gefangene Maus fängt nur die Maus ein
-    const taste = I.bind.fire.k?.some((k) => I.keys.has(k)); if (I.pressed('fire')) this.klick = !taste && !pad && !virt && !I.finger && !I.locked; if (!I.down('fire')) this.klick = false; const ab = I.down('fire') && !this.klick && !g; I.eat('fire');
+    const taste = I.bind.fire.k?.some((k) => I.keys.has(k)); if (I.pressed('fire')) this.klick = !taste && !pad && !virt && !I.finger && !I.locked; if (!I.down('fire')) this.klick = false; const ab = I.down('fire') && !this.klick && !g; if (I.finger && I.pressed('fire') && !g && !P.vehicle) { this.daumT = .75; this.zielT = this.selbstT = 0; this.vor = this.visier ? 0 : .35; } I.eat('fire'); // Finger: Der Druck auf „Schuss“ schwenkt zum Gegner, der erste Schuss wartet kurz darauf
     if (I.finger && this.art.zoom && I.pressed('aim')) this.rohrAn = !this.rohrAn; /* am Handy schaltet der Knopf um, der Daumen muss ja noch zielen */ if (P.vehicle) this.rohrAn = false; /* im Sattel gibt es den Knopf nicht */ this.zielt = !g && (I.down('aim') && (I.locked || pad || !!I.finger) || this.rohrAn && !!I.finger); this._rohr(this.zielt && !!this.art.zoom && !P.vehicle && !this.laedt); if (this.rohr && cam) { const n = ctx.time.now; cam.yaw += cos(n * 1.3) * .0016 * dt; cam.pitch += cos(n * 2.1) * .0014 * dt; } /* Atem */ this._langsam(this.zielt && !P.vehicle); if (cam) this._haftet(dt); if (ctx.time.frame % 3 === 0) this._pfeile(); if (ab || this.zielt) this.ruheT = 0; else if ((this.ruheT += dt) > 5 && this.vonLT) return this.weg(); // mit LT gezogen: steckt von allein wieder weg
     this.takt -= dt; this.anschlag = max(0, this.anschlag - dt); this.treffT = max(0, this.treffT - dt); this.blueh *= exp(-5 * dt);
     if (this.nach && (this.nach.t -= dt) <= 0) { ctx.audio?.play?.(this.nach.n, { vol: .9, pos: P.pos }); this.nach = null; } this._laden(dt, ab);
     if (this.rueck > 0 && cam) { const q = this.rueck * (1 - exp(-7 * dt)); this.rueck -= q; cam.pitch += q; if (this.rueck < 2e-4) this.rueck = 0; } if (this.heb > 0 && cam) { this.heb -= dt; if (I.look?.y) this.heb = 0; else cam.pitch += (.05 - cam.pitch) * (1 - exp(-9 * dt)); }
-    if (ab && this.takt <= 0 && !this.laedt && this.magazin > 0) this._schuss(); else if (this.zielt || this.anschlag > 0 || ctx.time.frame % 4 === 0) this.visier = this._ziel(0).ped ?? null;
+    let los = false; if (this.vor > 0) { this.vor -= dt; if (!this.haft || this.vor <= 0 || abs(this.haftA) < .07) { this.vor = 0; los = !g; } }
+    if ((los || ab && !(this.vor > 0)) && this.takt <= 0 && !this.laedt && this.magazin > 0) this._schuss(); else if (this.zielt || this.anschlag > 0 || ctx.time.frame % 4 === 0) this.visier = this._ziel(0).ped ?? null;
     if (!P.vehicle && !g && (this.zielt || this.anschlag > 0)) P.heading = wk(P.heading + wk(atan2(-RI.x, -RI.z) - P.heading) * (1 - exp(-18 * dt)));
     this._b('fadenkreuz', { sichtbar: !g, zielt: this.zielt, streuung: this._streu(), treffer: this.treffT > 0 });
   },
@@ -113,18 +114,18 @@ export default {
   /** Beim Anlegen schwenkt der Blick von selbst auf ein Ziel, damit man sich nicht um die eigene Achse drehen muss: wer einem etwas will, zählt rundum; Passanten nur vor einem und nur ohne Maus. Maus, Stick und Finger haben danach freie Hand.
    *  Mit dem Steuerkreuz bleibt er am Ziel; fällt es um, kommt das nächste. Ohne Ziel drehen links und rechts den Blick (dreht, siehe camera.js) */
   _haftet(dt) {
-    const { ctx } = this, { input: I, cam, camera: c, player: P } = ctx, G = I.gamepad?.axes ?? [], kl = !!I.klein, maus = !kl && !I.finger && I.lastDevice !== 'gamepad'; this.dreht = false; if (!this.zielt || P.vehicle || this.rohr && !kl) { this.haft = null; this.zielT = this.selbstT = 0; return; } this.zielT += dt;
+    const { ctx } = this, { input: I, cam, camera: c, player: P } = ctx, G = I.gamepad?.axes ?? [], kl = !!I.klein, maus = !kl && !I.finger && I.lastDevice !== 'gamepad'; const daum = !!I.finger && (this.daumT = I.down('fire') ? .75 : (this.daumT ?? 0) - dt) > 0; /* am Finger zielt schon „Schuss“, für jede Waffe */ this.dreht = false; if (!this.zielt && !daum || P.vehicle || this.rohr && !kl) { this.haft = null; this.zielT = this.selbstT = 0; return; } this.zielT += dt;
     if (abs(G[2] ?? 0) + abs(G[3] ?? 0) > .1 || !kl && abs(I.look?.x ?? 0) + abs(I.look?.y ?? 0) > (maus ? 7 : 1.5)) { this.haft = null; this.zielT = 1; this.selbstT = .22; return; } if ((this.selbstT -= dt) > 0 || !kl && this.zielT > .75) { this.haft = null; return; }
     const hin = (q) => { const y = q.groesse ? q.pos.y + q.groesse * .7 : q.pos.y + q.dims.h * .55, dx = q.pos.x - c.position.x, dz = q.pos.z - c.position.z, n = hypot(dx, dz); return { n, y, a: wk(atan2(-dx, -dz) - cam.yaw), p: atan2(c.position.y - y, n) - cam.pitch }; }, darf = (q) => q.groesse ? this._trifft(q) : !q.removed;
-    if (this.haft) { const h = hin(this.haft), um = !darf(this.haft); if (um || h.n > 48 || abs(h.a) > .7 && this.zielT > .6) { this.haft = null; this.zielT = um && kl ? 0 : 1; } }
-    if (!this.haft && ctx.time.frame % 4 === 0 && !this._schule(P.pos.x, P.pos.z)) {
+    if (this.haft) { const h = hin(this.haft), um = !darf(this.haft); if (um || h.n > 48 || abs(h.a) > .7 && this.zielT > .6) { this.haft = null; this.zielT = um && (kl || daum) ? 0 : 1; } }
+    if (!this.haft && (ctx.time.frame % 4 === 0 || daum && this.zielT <= dt) && !this._schule(P.pos.x, P.pos.z)) {
       const neu = this.zielT < .5; let m = 1e9, A = null; for (const [L, zu] of [[this._ziele(), 0], [maus ? null : ctx.vehicles?.list, .22]]) for (const q of L ?? []) {
-        if (!q.pos || !q.groesse && (!q.dims || q.kind !== 'car' && q.kind !== 'bus' && q.kind !== 'truck' || !q.driver || q.driver === 'player')) continue; const droht = this._droht(q), weit = !neu ? .09 : droht ? 4 : maus ? 0 : zu || !kl ? .6 : 1.5; if (!weit) continue;
+        if (!q.pos || !q.groesse && (!q.dims || q.kind !== 'car' && q.kind !== 'bus' && q.kind !== 'truck' || !q.driver || q.driver === 'player')) continue; const droht = this._droht(q), weit = !neu ? .09 : droht ? 4 : maus ? 0 : daum && !this.zielt ? zu ? 0 : .22 : zu || !kl ? .6 : 1.5; if (!weit) continue;
         const h = hin(q), k = abs(h.a) + h.n * .005 + (neu ? zu - (droht ? 4 : 0) /* wer schießt, geht vor */ : 0); if (h.n < 3 || h.n > 42 || abs(h.a) > weit || k >= m || !darf(q)) continue; O.copy(P.pos); O.y += 1.5; W.set(q.pos.x, h.y, q.pos.z).sub(O); const l = W.length(); if (this._welt(W.normalize(), l - 1)) continue; m = k; A = q;
       }
       if (A && maus && abs(hin(A).a) < .3) this.zielT = 1; /* steht schon fast im Kreuz: Den Rest macht die Maus */ else this.haft = A;
     }
-    if (this.haft) { const h = hin(this.haft), k = 1 - exp(-(this.zielT < .6 ? 10 : 6) * dt); cam.yaw = wk(cam.yaw + h.a * k); cam.pitch += klemm(h.p, -.5, .5) * k; cam.quiet = 0; } this.dreht = kl && !this.haft && this.zielT > .12;
+    if (this.haft) { const h = hin(this.haft); this.haftA = h.a; const k = 1 - exp(-(this.zielT < .6 ? 10 : 6) * dt); cam.yaw = wk(cam.yaw + h.a * k); cam.pitch += klemm(h.p, -.5, .5) * k; cam.quiet = 0; } this.dreht = kl && !this.haft && this.zielT > .12;
   },
   /** Pfeile rund ums Fadenkreuz: wer einem etwas will und gerade nicht im Bild ist */
   _pfeile() {
@@ -208,6 +209,6 @@ export default {
   _hinweis(dt, g) {
     if (this.gesagt) return; const { menu, save, ui, input: I, t } = this.ctx; if (save?.get?.('waffe.hinweis', 0)) { this.gesagt = true; return; } if (this.an) { save?.set?.('waffe.hinweis', 1); this.gesagt = true; return; }
     if (g || menu?.open || menu?.kursLaeuft || menu?.erste || this.ctx.jobs?.active || I.finger && !I.finger.waffe) { this.freiT = 0; return; } if ((this.freiT += dt) < 14) return; const L = (a) => t(I.label(a)), pad = I.lastDevice === 'gamepad';
-    ui?.toast?.({ de: I.klein ? `${L('waffe')}: Pistole ziehen und wegstecken. Dann ${I.padName(6, 'pistole')} halten zum Zielen, ${I.padName(7, 'pistole')} schießt.` : pad ? `${L('aim')} zieht die Pistole und zielt, ${L('fire')} schießt.` : I.finger ? `Rechts der Knopf ${L('waffe')} zieht deine Pistole. Dann kommt der Knopf „Schuss“.` : `${L('waffe')} zieht die Pistole und steckt sie weg. Schießen mit der linken Maustaste oder ${L('fire')}.` }, { ms: 8000 }); save?.set?.('waffe.hinweis', 1); this.gesagt = true;
+    ui?.toast?.({ de: I.klein ? `${L('waffe')}: Pistole ziehen und wegstecken. Dann ${I.padName(6, 'pistole')} halten zum Zielen, ${I.padName(7, 'pistole')} schießt.` : pad ? `${L('aim')} zieht die Pistole und zielt, ${L('fire')} schießt.` : I.finger ? `Der Knopf ${L('waffe')} zieht deine Pistole. „Schuss“ zielt gleich mit. Zieh darauf, dann drehst du dich.` : `${L('waffe')} zieht die Pistole und steckt sie weg. Schießen mit der linken Maustaste oder ${L('fire')}.` }, { ms: 8000 }); save?.set?.('waffe.hinweis', 1); this.gesagt = true;
   },
 };

@@ -18,7 +18,7 @@ export const PAD = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 
 /** Richtungen am Gamepad [zu Fuß, am Steuer] */
 const STICK = { fwd: ['Stick ↑', 'RT'], back: ['Stick ↓', 'LT'], left: ['Stick ←', 'Stick ←'], right: ['Stick →', 'Stick →'] };
 /** am Bildschirm, wenn gerade kein Knopf dafür da ist (Angebote stehen unten in der Mitte) */
-const FINGER = { fwd: 'Stick ↑', back: 'Stick ↓', left: 'Stick ←', right: 'Stick →', sprint: 'Stick ganz raus', use: 'Knopf unten', talk: 'Knopf unten', phone: 'Handy oben rechts', map: 'Karte antippen' };
+const FINGER = { fwd: 'Stick ↑', back: 'Stick ↓', left: 'Stick ←', right: 'Stick →', sprint: 'Stick ganz raus', use: 'Knopf unten', talk: 'Knopf unten', phone: 'Handy oben rechts', map: 'Karte antippen', job: 'Handy, „Arbeit“', radio: 'Radio oben rechts', lights: 'Licht oben rechts', camera: 'Kamera oben rechts' };
 const gross = (s) => s === 'ß' ? s : s?.toUpperCase(), LANG = 380, LANGK = 550; // ms, ab dann gilt ein Knopf als gehalten (am kleinen Controller später: Select + Steuerkreuz braucht Zeit)
 export class Input {
   constructor(el) {

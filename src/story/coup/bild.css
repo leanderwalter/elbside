@@ -21,18 +21,23 @@
 .co-ende .kopf { display: flex; gap: 1.4em; align-items: center; padding: .55em 0; border-block: .08em solid rgb(243 234 214 / .28); font: 800 1.35em/1 var(--schrift-plakat); } .co-ende .medaille { display: flex; gap: .35em; align-items: center; color: var(--mf); } .co-ende .medaille i { width: 1.3em; height: 1.3em; } .co-ende .medaille svg { fill: var(--mf); width: 100%; height: 100%; }
 .co-ende ul { list-style: none; margin: .7em 0; padding: 0; } .co-ende li { display: grid; grid-template-columns: 1.5em 1fr auto 8.5em; gap: .6em; align-items: center; padding: .3em 0; color: var(--papier-2); } .co-ende li i { width: 1.25em; height: 1.25em; border: .1em solid rgb(243 234 214 / .45); } .co-ende li.ok i { background: var(--mf); border-color: var(--mf); } .co-ende li svg { display: block; width: 100%; fill: none; stroke: #14110f; stroke-width: 4; } .co-ende li em { font-style: normal; font-size: .86em; color: var(--papier-3); text-align: right; } .co-ende li b { font-variant-numeric: tabular-nums; }
 .co-ende p { margin: .2em 0 1em; } .co-ende .knoepfe { display: flex; gap: .7em; flex-wrap: wrap; }
-.els.beruehrt .co-saeule { left: 50%; bottom: auto; top: .7em; width: 9.5em; transform: translateX(-50%); flex-direction: column; } .els.beruehrt .co-sterne { top: 3.4em; right: calc(58px * var(--et-z, 1) + .8em); font-size: .8em; } .els.beruehrt .co-akt { right: calc(50% - 12em); bottom: 26%; } .els.beruehrt .co-aus b { font-size: 3.6em; }
+.els.beruehrt .co-saeule { left: 50%; bottom: auto; top: .7em; width: 9.5em; transform: translateX(-50%); flex-direction: column; } .els.beruehrt .co-sterne { top: 3.4em; right: calc(var(--et-rand) + var(--si-r) + .8em); font-size: .8em; } .els.beruehrt .co-akt { right: calc(50% - 12em); bottom: 26%; } .els.beruehrt .co-aus b { font-size: 3.6em; }
 @media (max-width: 560px) { .co-ende li { grid-template-columns: 1.4em 1fr auto; } .co-ende li em { display: none; } .co-ende h2 { font-size: 2.5em; } }
 @media (prefers-reduced-motion: reduce) { .co-sterne .an, .co-balken.eng .ist { animation: none; } }
 
+.em-finger:not(.st-kino):has(.co) .st-z { font-size: calc(var(--fs) * .88); }
 /* Handy quer: Untertitel zwischen Stick und Knöpfen, über dem Angebot in der Mitte */
-@media (orientation: landscape) { .em-finger:not(.st-kino):has(.co) .st-z { left: calc(164px * var(--et-z, 1)); right: calc(204px * var(--et-z, 1)); width: auto; bottom: calc(80px * var(--et-z, 1)); transform: none; } }
-/* Handy quer: Zeigt die Szene oben in der Mitte Entfernung oder Uhr (s.hud), rücken die Balken darunter */
-@media (orientation: landscape) { .els.beruehrt:has(.els-mitte .els-reihe) .co-saeule { top: 5.4em; } }
-/* Handy quer im Sattel (Szene „strasse“): kein Tacho vor dem Motorrad, die Sätze rutschen an den unteren Rand */
-@media (orientation: landscape) { .em-finger:has(.co-rad) .els-tacho { display: none; } .em-finger:not(.st-kino):has(.co-rad) .st-z { bottom: calc(12px * var(--et-z, 1)); } }
+@media (orientation: landscape) { .em-finger:not(.st-kino):has(.co) .st-z { --zk: calc(var(--et-z, 1) * var(--et-k, 1)); --st-s: calc(164px * var(--zk)); --st-k: calc(204px * var(--zk)); left: calc(var(--st-s) + var(--si-l)); right: calc(var(--st-k) + var(--si-r)); width: auto; bottom: calc(12px * var(--et-z, 1) + var(--si-b)); transform: none; } .em-finger:not(.st-kino):has(.et-kn > :nth-child(5)) .st-z { --st-k: calc(284px * var(--zk)); } /* fünf Knöpfe reichen weiter in die Mitte */ .em-links.em-finger:not(.st-kino):has(.co) .st-z { left: calc(var(--st-k) + var(--si-l)); right: calc(var(--st-s) + var(--si-r)); }
+  .em-finger:not(.st-kino):has(.co):has(.et-ruf > *) .st-z { bottom: calc(80px * var(--et-z, 1) + var(--si-b)); } } /* am unteren Rand, nur ein Angebot („Aufsteigen“) schiebt sie hoch */
+/* Handy quer: Die Balken stehen unter Uhr und Geld, dort sind sie der Aufgabe und der Entfernung nicht im Weg; Sterne und Meldungen rutschen nach */
+@media (orientation: landscape) { .els.beruehrt .co-saeule { left: auto; right: calc(var(--et-rand) + var(--si-r) + .7em); top: 3.5em; width: 11em; transform: none; } .els.beruehrt .co-sterne { top: 6.6em; } .els.beruehrt:has(.co-balken:nth-child(2)) .co-sterne { top: 9em; }
+  .els.beruehrt.els:has(.co-balken) .els-toasts { margin-top: 2.7em; } .els.beruehrt.els:has(.co-balken:nth-child(2)) .els-toasts { margin-top: 4.6em; } .els.beruehrt.els:has(.co-sterne:not([hidden])) .els-toasts { margin-top: 5em; } }
+/* Handy quer im Sattel (Szene „strasse“): kein Tacho vor dem Motorrad, unten stehen die Sätze */
+@media (orientation: landscape) { .em-finger:has(.co-rad) .els-tacho { display: none; } }
 /* Szene „wasser“ auf dem Handy: Tacho und Wassertiefe lägen genau auf dem Schwan */
 .co-frei .els.beruehrt .els-tacho { display: none; }
-.co-frei.em-finger .wf.wf .wf-magazin { top: auto; bottom: .9em; transform-origin: 50% 100%; }
+.co-frei.em-finger .wf.wf .wf-magazin { top: auto; bottom: calc(.9em + var(--si-b)); transform-origin: 50% 100%; }
+.em-finger:not(.st-kino):has(.co):has(.st-z.an) .wf .wf-magazin { top: min(50% + 2.3em, 100% - var(--et-satz, 6em) - 3.2em); } .co-frei.em-finger:not(.st-kino):has(.st-z.an) .wf.wf .wf-magazin { top: auto; bottom: calc(var(--et-satz, 6em) + .4em); } /* Munition über dem Satz; --et-satz misst touch.js */
+@media (orientation: portrait) { .co-frei.em-finger:not(:has(.st-z.an)) .wf.wf .wf-magazin { bottom: calc(var(--et-unten, 12em) + .4em); } .els.beruehrt .co-saeule { top: calc(var(--et-oben, 12em) + .5em); } } /* hochkant: unter Karte und Uhr */
 /* zu zweit: vor der nächsten Szene auf die anderen warten (gemeinsam.js), liegt über der Schwarzblende */
 .co-warte { position: fixed; z-index: 9000; left: 50%; bottom: 14%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: .9em; color: #f3ead6; font: 700 clamp(15px, 1.5vw, 22px)/1.2 var(--schrift-text); text-align: center; } .co-warte b { font-weight: 700; } .co-warte button { font-size: .85em; }
