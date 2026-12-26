@@ -7,7 +7,7 @@ import { ARTEN } from '../player/waffen-arten.js';
 import { HOF, hof } from '../story/ganoven-daten.js';
 import { NAMEN, MAX } from '../story/schanzen-mass.js';
 import { NAMEN as RENNEN, STRECKEN } from '../net/rennen-strecken.js';
-const STAND = 7, LADEN = 'Rohr & Riegel', KAUF = ['senf', 'schrot', 'mp', 'fern', 'boeller'], GROB = Object.values(ARTEN).filter((A) => A.art === 'krass'), VOR = { ...hof(0, -5), h: HOF.h - Math.PI }; // vor dem Tresen, Blick auf Rudi
+const STAND = 8, LADEN = 'Rohr & Riegel', KAUF = ['senf', 'schrot', 'mp', 'fern', 'boeller'], GROB = Object.values(ARTEN).filter((A) => A.art === 'krass'), VOR = { ...hof(0, -5), h: HOF.h - Math.PI }; // vor dem Tresen, Blick auf Rudi
 const KURZ = ['schwan', 'rennen', 'bau'];
 
 /** Zeilen je Gerät: k = Kappen, sonst Text. Der kleine Controller heißt je Lage anders, darum stehen seine Namen hier fest */
