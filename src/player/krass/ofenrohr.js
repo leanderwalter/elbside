@@ -12,6 +12,8 @@ export default class {
   }
   get aktiv() { return this.l.length > 0 || !!this.W?.aktiv; }
   weg() {}
+  /** Fotomodus: Die Zeit steht, da pfeift auch nichts. Danach geht es weiter */
+  _still() { for (const b of this.l) { b.ton?.stop?.(.1); b.ton = null; b.stumm = true; } }
   leer() { while (this.l.length) this._ende(this.l.length - 1); this.W?.leer(); }
   _ende(i) { const b = this.l[i]; b.n.visible = false; b.ton?.stop?.(.05); this.l[i] = this.l[this.l.length - 1]; this.l.pop(); }
 
@@ -44,7 +46,7 @@ export default class {
       // Rauchfahne je Meter Weg, nicht je Bild. Direkt hinter der Düse der Feuerstrahl
       for (let q = b.rauch, n = 0; q < b.weg && n < 14; q += .8, n++) { const j = .3 + .7 * min(1, q / 16) /* dicht vor einem dünner, sonst sieht man nichts */, k = g > 0 ? 1 - (b.weg - q) / g : 1, X = x + gx * k - D.x * .3, Y = y + gy * k - D.y * .3, Z = z + gz * k - D.z * .3; b.rauch = q + .8; W.ballen({ x: X, y: Y, z: Z, vx: rr(-.5, .5) - D.x * 3, vy: rr(-.2, .6) - D.y * 3, vz: rr(-.5, .5) - D.z * 3, zug: 2.4, schrumpft: true, t: rr(1.2, 1.9) * j, r0: .3 * j, r1: rr(.75, 1.15) * j, heiss: 1.25, kalt: .16, f: random() < .72 ? HELL : RAUCH, weg: .3, auf: .05 }); }
       for (let n = dt * 90 + random(); n >= 1; n--) W.b.neu({ x: b.x - D.x * .3, y: b.y - D.y * .3, z: b.z - D.z * .3, vx: D.x * b.s * .72 + rr(-.6, .6), vy: D.y * b.s * .72 + rr(-.6, .6), vz: D.z * b.s * .72 + rr(-.6, .6), zug: 5, t: rr(.07, .12), r0: .2, r1: .1, heiss: 1.9, kalt: .5, weg: .5, dehn: 1.8, auf: .01 });
-      fx?.sparks?.(b.x - D.x * .4, b.y - D.y * .4, b.z - D.z * .4, -D.x * .4, -D.z * .4, 2, 4); this._stelle(b); b.ton?.setPos?.(b); if (!ende) continue;
+      if (b.stumm) { b.stumm = false; b.ton = ctx.audio?.play?.('rakete_flug', { pos: b, vol: 1, loop: true }); } fx?.sparks?.(b.x - D.x * .4, b.y - D.y * .4, b.z - D.z * .4, -D.x * .4, -D.z * .4, 2, 4); this._stelle(b); b.ton?.setPos?.(b); if (!ende) continue;
       const p = { x: b.x - D.x * .2, y: b.y + .12, z: b.z - D.z * .2 }, H = ctx.traffic?.police?.f?.heli?.v, dx = D.x, dz = D.z, r = b.r; this._ende(i); if (tr && H && hypot(H.pos.x - p.x, H.pos.y + 1 - p.y, H.pos.z - p.z) < 7) W.absturz(H, dx * b.s, dz * b.s); if (b.weg < 7 && this.sagT <= 0 && !eig) { this.sagT = 8; ctx.ui.toast?.({ de: aus(NAH) }); } W.sprengen(p, r, { wucht: 1.15, brennt: 4, kette: 8 });
     }
     W.update(dt);

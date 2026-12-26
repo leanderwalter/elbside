@@ -16,6 +16,7 @@ export default class {
   }
   get aktiv() { return this.l.length > 0 || !!this.W?.aktiv || this.hand > 0 || !!this.kreis?.visible; }
   weg() { this.ziel = null; this.hand = 0; }
+  _still() { for (const g of this.l) { g.ton?.stop?.(.1); g.ton = null; g.stumm = true; } } // Fotomodus
   leer() { while (this.l.length) this._ende(this.l.length - 1); this.ziel = null; this.hand = 0; if (this.W) { this.W.leer(); this.kreis.visible = false; this._malen(0); } }
   _ende(i) { const g = this.l[i]; g.ton?.stop?.(.06); this.l[i] = this.l[this.l.length - 1]; this.l.pop(); }
 
@@ -58,7 +59,7 @@ export default class {
   update(dt) {
     if (!(dt > 0) || !this.W) return; const { ctx, W, w } = this, eig = ctx.player.vehicle; this.sagT -= dt; this.zt += dt; this.hand -= dt; dt = min(dt, .1);
     for (let i = this.l.length - 1; i >= 0; i--) {
-      const g = this.l[i]; g.t += dt; g.ph += dt * (g.phase === 'kreis' ? 15 : 21); g.key += dt * 9; this._lenke(g, dt); if ((g.ruf -= dt) <= 0) this._ruf(g); g.schnabel = max(0, (g.schnabel ?? 0) - dt);
+      const g = this.l[i]; g.t += dt; g.ph += dt * (g.phase === 'kreis' ? 15 : 21); g.key += dt * 9; this._lenke(g, dt); if (g.stumm) { g.stumm = false; g.ton = ctx.audio?.play?.('gans_flug', { pos: g, vol: 1, loop: true }); } if ((g.ruf -= dt) <= 0) this._ruf(g); g.schnabel = max(0, (g.schnabel ?? 0) - dt);
       const s = g.s * dt, x = g.x, y = g.y, z = g.z; let ende = g.t > 11, h = ctx.world.raycast(O.set(x, y, z), D.set(g.dx, g.dy, g.dz), s + .3); if (h && eig && h.collider?.data === eig) h = null; const bis = h ? max(0, h.dist - .25) : s; if (h && g.t > .06) ende = true; let H = false; const heli = ctx.traffic?.police?.f?.heli?.v;
       for (let u = min(.4, bis), n = 0; n < 20; u = min(bis, u + .4), n++) { g.x = x + g.dx * u; g.y = y + g.dy * u; g.z = z + g.dz * u; if (heli && hypot(heli.pos.x - g.x, heli.pos.y + 1.2 - g.y, heli.pos.z - g.z) < 3.4) { ende = H = true; break; } if (w.flug._beruehrt(g)) { ende = true; break; } if (g.q && g.phase === 'jagd') { this._mitte(g.q, T); if (hypot(T.x - g.x, T.y - g.y, T.z - g.z) < (g.q.lose ? .9 : 1.1)) { ende = true; break; } } if (u >= bis) break; }
       const W0 = ctx.world.waterLevel(g.x, g.z); if (W0 != null && g.y < W0 + .1 && ctx.world.height(g.x, g.z) < W0) ende = true;

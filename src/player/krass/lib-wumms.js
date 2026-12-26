@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U } from '../../gfx/welt.js';
 import { klotz, FARBE } from '../waffe-bild.js';
+import { meins } from './lib-glut.js';
 const { sin, cos, min, max, exp, abs, hypot, random, PI, sqrt, atan2 } = Math, TAU = PI * 2, rr = (a, b) => a + random() * (b - a), aus = (l) => l[random() * l.length | 0], ss = (a, b, v) => { v = min(1, max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
 const NB = 400, NT = 44, NF = 200, FL = 8, RI = [0, .12, .3, .5, .72, .95, 1.25, 1.6], SG = 34, FLECKT = 36;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Color();
@@ -107,8 +108,8 @@ class Wumms {
     this.tn = menge(brocken(), NT, 'truemmer'); this.fn = menge(feder(), NF, 'federn'); const leer = () => ({ t: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, a: 0, b: 0, c: 0, wa: 0, wb: 0, wc: 0, s: 1, b0: 0, liegt: false, rauch: 0 }); this.T = Array.from({ length: NT }, leer); this.F = Array.from({ length: NF }, leer); this.ti = this.fi = 0; this.tl = this.fl = false;
     ctx.programme?.vorrat?.(w, true); ctx.audio?.preload?.(['rakete_knall']); ctx.bus.on('auto:explodiert', (e) => this._weiter(e));
   }
-  get aktiv() { return this.b.n > 0 || this.o.bis >= 0 || this.tl || this.fl || !!this.heli || this.spaeter.length > 0; }
-  leer() { this.b.leer(); this.o.leer(); for (const p of this.T) p.t = 0; for (const p of this.F) p.t = 0; this.tl = this.fl = true; this._dinge(0); this.spaeter.length = 0; this.brand.clear(); if (this.heli) { const v = this.heli.v; this._heliTon(); this.heli = null; if (!v.removed) this.ctx.vehicles.remove(v); } }
+  get aktiv() { return this.b.n > 0 || this.o.bis >= 0 || this.tl || this.fl || !!this.heli || this.spaeter.length > 0 || this.brand.size > 0; }
+  leer() { this.b.leer(); this.o.leer(); for (const p of this.T) p.t = 0; for (const p of this.F) p.t = 0; this.tl = this.fl = true; this._dinge(0); this.spaeter.length = 0; for (const v of this.brand.keys()) if (!v.wrack) this._heil(v); this.brand.clear(); if (this.heli) { const v = this.heli.v; this._heliTon(); this.heli = null; if (!v.removed) this.ctx.vehicles.remove(v); } }
   ballen(o) { return this.b.neu(o); }
   /** Höhe, auf der etwas am Boden liegt: Gelände, Fahrbahn, Dach, Brücke */
   hoehe(x, z, y, nurBoden = false) { const { world: w, roads } = this.ctx, h = w.height(x, z), g = nurBoden ? h : w.ground(x, z, y + .8, .8).y; if (abs(g - h) > .05) return g; const b = roads?.height?.(x, z, h) ?? 0; return g + (b > 0 && b < .5 ? b : 0); }
@@ -146,18 +147,20 @@ class Wumms {
   /** o: { bild(p, r) -> Abstand (statt bumm), wucht Autos hoch, brennt höchstens so viele Autos zünden, kette so viele insgesamt } */
   sprengen(p, r, { bild = null, wucht = 1, brennt = 3, kette = 7 } = {}) {
     const { ctx } = this, w = ctx.waffe, W = ctx.world.waterLevel(p.x, p.z), nass = W != null && p.y < W + .6 && ctx.world.height(p.x, p.z) < W - .3; let da = false; w.flug.knall(p, r, { bild: (q, R) => { da = true; return nass ? this.bumm({ x: p.x, y: W, z: p.z }, R / 9, { wasser: true }) : bild ? bild(q, R) : this.bumm(q, R / 9); } }); if (!da) return false; // rund um die Schule: Blindgänger
-    ctx.zusammen?.raum?.sende?.({ k: 'knall', x: +p.x.toFixed(1), y: +p.y.toFixed(1), z: +p.z.toFixed(1) }); const K = { rest: kette }; let n = brennt; const L = []; for (const v of ctx.vehicles?.list ?? []) { if (v.removed || !v.dims || !v.pos || v.solid === false) continue; const d = hypot(v.pos.x - p.x, v.pos.z - p.z), R = r + v.dims.l * .4; if (d < R && abs(v.pos.y - p.y) < 6) L.push({ v, q: 1 - d / R }); } L.sort((a, b) => b.q - a.q);
-    for (const { v, q } of L) { const m = min(1, 1500 / (v.mass || 1500)), mein = v.owned || v.mine || v === ctx.vehicles.own || v === ctx.player.vehicle; if (mein && v.vel) v.vel.y = min(v.vel.y, 3.5); /* wird geschubst, fliegt aber nicht davon */ else if (v.vel && v.kinematic === false && v.mass > 0) { v.wake?.(); v.vel.y = min(max(v.vel.y, 12), v.vel.y + (2.6 + 6.4 * q) * wucht * m); if (v.w) { v.w.x += rr(-2.6, 2.6) * q * wucht * m; v.w.z += rr(-2.6, 2.6) * q * wucht * m; v.w.y += rr(-2, 2) * q; } } if (n > 0 && q > .12 && !nass && this.zuende(v, rr(.9, 2.4) - q * .5, K)) n--; } return true;
+    /* Mitspieler hören über waffe:knall davon (net/zusammen.js) */ const K = { rest: kette }; let n = brennt; const L = []; for (const v of ctx.vehicles?.list ?? []) { if (v.removed || !v.dims || !v.pos || v.solid === false) continue; const d = hypot(v.pos.x - p.x, v.pos.z - p.z), R = r + v.dims.l * .4; if (d < R && abs(v.pos.y - p.y) < 6) L.push({ v, q: 1 - d / R }); } L.sort((a, b) => b.q - a.q);
+    for (const { v, q } of L) { const m = min(1, 1500 / (v.mass || 1500)), mein = meins(ctx, v) || v === ctx.player.vehicle; if (mein && v.vel) v.vel.y = min(v.vel.y, 3.5); /* wird geschubst, fliegt aber nicht davon */ else if (v.vel && v.kinematic === false && v.mass > 0) { v.wake?.(); v.vel.y = min(max(v.vel.y, 12), v.vel.y + (2.6 + 6.4 * q) * wucht * m); if (v.w) { v.w.x += rr(-2.6, 2.6) * q * wucht * m; v.w.z += rr(-2.6, 2.6) * q * wucht * m; v.w.y += rr(-2, 2) * q; } } if (n > 0 && q > .12 && !nass && this.zuende(v, rr(.9, 2.4) - q * .5, K)) n--; } return true;
   }
   /** Ein Wagen fängt Feuer und geht nach s Sekunden hoch. Das eigene Auto nie */
   zuende(v, s, K) {
-    const { ctx } = this, F = ctx.vehicles.feuer, P = ctx.player; if (!F || v.removed || v.brennt > 0 || v.wrack || v.kind !== 'car' && v.kind !== 'truck' || v.owned || v.mine || v === ctx.vehicles.own || v === P.vehicle || v === ctx.schwalbe?.mine || v.gast || ctx.waffe._schule(v.pos.x, v.pos.z) || K.rest <= 0) return false;
+    const { ctx } = this, F = ctx.vehicles.feuer, P = ctx.player; if (!F || v.removed || v.brennt > 0 || v.wrack || v.kind !== 'car' && v.kind !== 'truck' || meins(ctx, v) || v === P.vehicle || v.gast || F._ruhe?.() /* Auftrag, Rennen: Autos werden noch gebraucht */ || ctx.waffe._schule(v.pos.x, v.pos.z) || K.rest <= 0) return false;
     K.rest--; F.zuende(v); if (!(v.brennt > 0)) return false; v.brennt = max(.35, s); this.brand.set(v, K); const T = ctx.traffic, c = T?.carOf?.(v);
     if (c && !c.off && c.kind !== 'polizei' && !c.fest && v.showDriver !== false) { c.stun = 999; c.warn = true; v.takeable = false; v.showDriver = false; const h = v.heading, k = -(v.dims.w / 2 + 1), x = v.pos.x + cos(h) * k, z = v.pos.z - sin(h) * k, a = atan2(x - P.pos.x, z - P.pos.z); if (!ctx.world.collideCircle(x, z, .3, v.pos.y).hit) T.leute.add({ x, z, y: v.pos.y, h: a + PI, outfit: aus(['alltag', 'anzug', 'opa', 'arbeiter', 'alltag']), text: aus(LEUTE), weg: 9, weicht: true, v: 4.6, ziel: { x: x + sin(a) * 26, z: z + cos(a) * 26 } }); } return true;
   }
+  /** doch nicht hochgegangen (Mission beginnt, ins Wasser gerollt): Der Fahrer sitzt wieder drin, sonst stünde der Wagen für immer im Weg */
+  _heil(v) { const c = this.ctx.traffic?.carOf?.(v); if (!c || c.off || c.stun < 100) return; c.stun = 1; c.warn = false; v.showDriver = undefined; }
   /** Der brennende Wagen ist hochgegangen: ordentlich rummsen und die Nachbarn anstecken */
   _weiter({ v, x, y, z }) {
-    const K = this.brand.get(v); if (!K) return; this.brand.delete(v); if (this.ctx.waffe._schule(x, z)) return; const D = hypot(x - this.ctx.player.pos.x, z - this.ctx.player.pos.z); if (D < 400) this.bumm({ x, y, z }, .62, { pilz: K.rest > 3, klang: null, fleck: .8 }); if (v.vel) { v.wake?.(); v.vel.y = min(max(v.vel.y, 11), v.vel.y + rr(3.5, 5.5) * min(1, 1500 / (v.mass || 1500))); if (v.w) { v.w.x += rr(-2, 2); v.w.z += rr(-2, 2); } }
+    const K = this.brand.get(v); if (!K) return; this.brand.delete(v); const c = this.ctx.traffic?.carOf?.(v); if (c && c.stun > 100) c.stun = 0; /* ab jetzt zählt der Verkehr ihn als Totalschaden und räumt ihn weg */ if (this.ctx.waffe._schule(x, z)) return; const D = hypot(x - this.ctx.player.pos.x, z - this.ctx.player.pos.z); if (D < 400) this.bumm({ x, y, z }, .62, { pilz: K.rest > 3, klang: null, fleck: .8 }); if (v.vel) { v.wake?.(); v.vel.y = min(max(v.vel.y, 11), v.vel.y + rr(3.5, 5.5) * min(1, 1500 / (v.mass || 1500))); if (v.w) { v.w.x += rr(-2, 2); v.w.z += rr(-2, 2); } }
     let n = 2; for (const u of this.ctx.vehicles.list) if (n > 0 && u !== v && u.pos && hypot(u.pos.x - x, u.pos.z - z) < 7.5 && this.zuende(u, rr(.6, 1.8), K)) n--;
   }
 
@@ -173,6 +176,6 @@ class Wumms {
     const y = this.ctx.world.ground(p.x, p.z, p.y + 1, 1).y; if (p.y > y + .4 && H.t < 14) return; const q = { x: p.x, y: y + .6, z: p.z }; this._heliTon(); this.heli = null; this.ctx.vehicles.remove(v); this.sprengen(q, 8, { kette: 3, brennt: 1 });
   }
   update(dt) {
-    const n = this.ctx.time.frame; if (n === this.bildNr || !(dt > 0)) return; this.bildNr = n; dt = min(dt, .1); for (let i = this.spaeter.length - 1; i >= 0; i--) if ((this.spaeter[i].t -= dt) <= 0) this.spaeter.splice(i, 1)[0].f(); if (this.heli) this._heli(dt); this._dinge(dt); this.b.update(dt); this.o.update(dt);
+    const n = this.ctx.time.frame; if (n === this.bildNr || !(dt > 0)) return; this.bildNr = n; dt = min(dt, .1); for (let i = this.spaeter.length - 1; i >= 0; i--) if ((this.spaeter[i].t -= dt) <= 0) this.spaeter.splice(i, 1)[0].f(); if (this.heli) this._heli(dt); for (const v of this.brand.keys()) if (v.removed || !(v.brennt > 0)) { this.brand.delete(v); if (!v.removed && !v.wrack) this._heil(v); } this._dinge(dt); this.b.update(dt); this.o.update(dt);
   }
 }

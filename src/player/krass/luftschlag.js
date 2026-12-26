@@ -37,7 +37,7 @@ export default class Luftschlag {
   }
   _glut(x, y, z, g) { const R = this.w.bild?.teile; if (!R) return; R.neu({ x, y, z, t: .05, gr: g * rr(.8, 1.15), bild: 2, glut: 1, f: [7, 1.3, .5], a: .9 }); R.netz.visible = true; }
   /** kommt nicht: Patrone zurück ins Rohr */
-  _nein(text) { this.k = null; this.netz.visible = false; const W = this.w, S = W.arsenal; if (W.art.id === 'luftschlag' && W.an) { W.magazin = 1; W.laedt = 0; } else S.setze('luftschlag', 1); this._funk(text); }
+  _nein(text) { this.k = null; this.netz.visible = false; const W = this.w, S = W.arsenal; if (W.art.id === 'luftschlag' && W.an) { if (W.magazin > 0) { if (S.da.luftschlag) S.da.luftschlag.vorrat++; } /* schon nachgeladen */ else { W.magazin = 1; W.laedt = 0; } } else S.setze('luftschlag', 1); this._funk(text); }
   _landet(x, y, z) {
     const { ctx } = this, fx = ctx.vehicles?.fx, P = ctx.player.pos; if (hypot(x - SCHULE[0], z - SCHULE[1]) < SCHULE[2]) { for (let i = 0; i < 6; i++) fx?.smoke?.(x, y + .2, z, 0, 0, .7); return this._nein('Da nicht. Da lernen welche.'); }
     if (ctx.nurRaum || ctx.innen?.raum?.(x, y + .6, z) || ctx.innen?.raum?.(P.x, P.y + 1, P.z)) { for (let i = 0; i < 6; i++) fx?.smoke?.(x, y + .2, z, 0, 0, .7); return this._nein(aus(HAUS)); }
