@@ -44,7 +44,7 @@ function entpacken(p, art, w) {
 function bauFehler(man, seit) {
   const S = join(WURZEL, 'src'), alle = dateien(S), pfad = (f) => relative(WURZEL, f).split(sep).join('/'), aus = [];
   const neu = [join(WURZEL, 'index.html'), ...alle].filter((f) => statSync(f).mtimeMs > seit).map(pfad); if (neu.length) aus.push(`Während des Bauens geändert: ${neu.slice(0, 6).join(', ')}${neu.length > 6 ? ` und ${neu.length - 6} weitere` : ''}. Bitte noch einmal bauen.`);
-  for (const f of alle.filter((n) => n.endsWith('.js'))) for (const [, a] of readFileSync(f, 'utf8').matchAll(/import\.meta\.glob\(\s*(\[[^\]]*\]|'[^']*')/g)) {
+  for (const f of alle.filter((n) => n.endsWith('.js'))) for (const [, a] of readFileSync(f, 'utf8').matchAll(/import\.meta\.glob\(\s*(\[[^\]]*\]|'[^']*')(?!\s*,\s*\{[^}]*eager: true)/g)) { // eager steckt fest im Programmteil, einen eigenen gibt es dann nicht
     const m = [...a.matchAll(/'(!?)\.\/([^']+)'/g)].map(([, n, g]) => [n, new RegExp('^' + g.replace(/[.+]/g, '\\$&').replace(/\*/g, '[^/]*') + '$')]), O = dirname(f), rel = (g) => relative(O, g).split(sep).join('/');
     const soll = alle.filter((g) => m.some(([n, r]) => !n && r.test(rel(g))) && !m.some(([n, r]) => n && r.test(rel(g)))), weg = soll.filter((g) => !man[pfad(g)]); if (weg.length) aus.push(`${pfad(f)}: ${weg.length} von ${soll.length} Dateien fehlen im Bau (${weg.slice(0, 4).map(rel).join(', ')} …)`);
   } return aus;
