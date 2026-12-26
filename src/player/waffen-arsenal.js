@@ -6,7 +6,7 @@ export class Arsenal {
   constructor(ctx) { this.ctx = ctx; this.lies(); ctx.bus.on('save:reset', () => { this.lies(); ctx.bus.emit('waffen:neu', {}); }); }
   lies() {
     const s = obj(this.ctx.save.get('waffen', {})), h = Array.isArray(s.hat) ? s.hat : [], v = obj(s.vorrat), m = obj(s.magazin); this.da = {}; for (const id of FOLGE) if (id !== 'pistole' && h.includes(id)) this.da[id] = { vorrat: ganz(v[id], ARTEN[id].hoechstVorrat), magazin: ganz(m[id], ARTEN[id].magazin) };
-    this.an = this.hat(s.an) ? s.an : 'pistole'; this.neu = false;
+    this.an = FOLGE.includes(s.an) && this.hat(s.an) ? s.an : 'pistole'; this.neu = false;
   }
   hat(id) { return id === 'pistole' || !!this.da?.[id]; }
   liste() { return FOLGE.filter((id) => this.hat(id)).map((id) => ARTEN[id]); }

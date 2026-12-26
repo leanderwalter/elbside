@@ -7,9 +7,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { wrap, clamp } from './traffic-net.js';
-import { FAHNDUNG as T, aus } from './traffic-texte.js';
+import { FAHNDUNG as T, GROB, aus } from './traffic-texte.js';
 import './traffic-fahndung.css';
 const { sin, cos, abs, max, min, hypot, atan2, sign, random, PI } = Math;
+const SALVE = 1.7;
 export const SCHWELLE = [0, 0, 1, 2.5, 4.5], GELD = [0, 120, 250, 500, 900];
 const WAGEN = [0, 1, 2, 2, 3], SICHT = [130, 60, 70, 85, 105] /* so weit sehen sie, m */, FRIST = [0, 12, 10, 14, 18], NAECHST = 8; // Verfolger je Stufe; s außer Sicht bis zum ersten Stern, danach je Stern
 const HOECHST = [28, 28, 31, 35, 38] /* m/s auf der Fährte */, A_ = { x: 0, z: 0 }, B_ = { x: 0, z: 0 }, C_ = { x: 0, z: 0 };
@@ -23,6 +24,7 @@ export class Fahndung {
   constructor(B) {
     this.B = B; this.V = B.v; this.ctx = B.ctx; this.akte = 0; this.stufe = 0; this.hart = this.suche = false; this.E = []; /* Verfolger: { c, rolle, seite, d, sicht, … } */ this.sperren = []; this.reste = []; this.L = { x: 0, y: 0, z: 0 }; // zuletzt gesehen
     this.X = new Float32Array(M); this.Z = new Float32Array(M); this.n = this.bis = 0; this.takt = this.rT = this.fort = this.sinkt = this.still = this.puste = this.rand = 0; this.nahst = 1e9; this.kegel = []; this.schussT = this.wuchtT = 0;
+    this.grobId = null; this.grobT = this.salveT = this.luftT = -99; this.salve = 0;
   }
   /** Freies Spiel? Nur dann wird es schlimmer als Bolle allein */
   frei() { const { ctx } = this; return !!ctx.playing && !(ctx.minigames?.active || ctx.story?.active || ctx.missionen?.aktiv || ctx.missionen?.lauf || ctx.coup || ctx.nurRaum || ctx.jobs?.active || ctx.fluege?.f || ctx.max?.m || ctx.rennen?.lauf || ctx.menu?.kursLaeuft || this.V.riding); }
@@ -31,8 +33,19 @@ export class Fahndung {
   // --- Stufe ---
   tat(g) { if (!this.frei()) return; this.akte = min(9, this.akte + g); if (this.B.active) this.pruefen(); }
   /** Schüsse zählen höchstens einmal je Sekunde: Eine Salve ist eine Tat */
-  schuss() { const t = this.ctx.time.now; if (t < this.schussT) return; this.schussT = t + 1; this.tat(.1); }
-  pruefen() { const n = this.akte >= SCHWELLE[4] ? 4 : this.akte >= SCHWELLE[3] ? 3 : this.akte >= SCHWELLE[2] ? 2 : 1; if (n > this.stufe) this.setze(n); }
+  schuss() { const t = this.ctx.time.now, W = this.ctx.waffe; if (W?.an && W.art?.art !== 'krass') this.grobId = null; else this.grobes(); if (t < this.schussT) return; this.schussT = t + 1; this.tat(.1); }
+  grobes() { const W = this.ctx.waffe; if (W?.an && W.art?.art === 'krass') { this.grobId = W.art.id; this.grobT = this.ctx.time.now; } }
+  /** Grobe Waffe (waffen-arten.js, art 'krass'), mit der in den letzten 20 s geschossen wurde, sonst null */
+  grob() { return this.ctx.time.now - this.grobT < 20 ? this.grobId : null; }
+  /** Spruch zur groben Waffe, sonst einer aus L */
+  spruch(L, p = 1) { const G = GROB[this.grob()]; return aus(G && random() < p ? G : L); }
+  /** jemand liegt. Grobes zählt mehr, aber was auf einmal zehn Leute umlegt, bleibt eine Tat: höchstens SALVE Punkte je 2 s */
+  treffer(g) { this.grobes(); if (!this.grob()) return this.tat(g); const t = this.ctx.time.now; if (t > this.salveT) { this.salveT = t + 2; this.salve = 0; } const k = min(g * 1.6, SALVE - this.salve); if (k > 0) { this.salve += k; this.tat(k); } }
+  /** Knall mitten unter Leuten zählt auch ohne Treffer. Der Luftschlag ruft gleich das SEK; draußen auf dem Acker stört keiner */
+  knallt(e) {
+    const id = this.grob(), t = this.ctx.time.now; if (!id || e.auto || !(this.ctx.peds?.list ?? []).some((q) => hypot(q.pos.x - e.x, q.pos.z - e.z) < 120)) return; if (id !== 'luftschlag') return this.treffer(.7); if (t > this.luftT && this.frei()) { this.luftT = t + 20; this.verlange(4, 'waffe'); }
+  }
+  pruefen() { if (this.B.phase === 'gespraech') return; /* gestellt ist gestellt: Was noch in der Luft ist (Rakete, Luftschlag), macht aus dem Gespräch keine Großfahndung */ const n = this.akte >= SCHWELLE[4] ? 4 : this.akte >= SCHWELLE[3] ? 3 : this.akte >= SCHWELLE[2] ? 2 : 1; if (n > this.stufe) this.setze(n); }
   /** Mindestens Stufe n, auch ohne Zeugen: Fährt noch keiner nach, kommt gleich jemand */
   verlange(n, grund = 'klau') { const B = this.B; if (!this.frei()) return false; this.akte = max(this.akte, SCHWELLE[n]); B.locker = false; B.ruhe = 0; if (B.active) { this.pruefen(); return true; } B.grund = B.rufgrund = grund; B.notruf = 2; B.anruf = 2.5; B.grenze = 430; return true; }
   setze(n) {
@@ -97,7 +110,7 @@ export class Fahndung {
     if (this.suche && (this.sinkt += dt) > this.frist) { this.sinkt = 0; this.frist = NAECHST; if (this.stufe < 2) { this.zeig(); return B.entkommen(); } const n = this.stufe - 1; this.akte = SCHWELLE[n] ?? 0; this.sagt('Leitstelle', aus(T.sinkt), 2800); this.setze(n); while (this.E.length > WAGEN[n]) { const U = this.E.filter((u) => u.c !== B.c).sort((a, b) => (b.c.kind === 'transporter') - (a.c.kind === 'transporter') || b.d - a.d)[0]; if (!U) break; this.lass(U.c); } }
     for (const U of [...this.E]) this.fuehre(U, dt, p); const H = this.E.find((U) => U.c === B.c), nah = this.E.reduce((a, U) => !a || U.d < a.d ? U : a, null); if (B.phase === 'jagd' && H && nah && nah !== H && nah.d < H.d - 25) { this.ersatz(H.c); }
     this.nachschub(dt, p); this.sperrt_(dt, p, sp, w); if (this.stufe > 3 && !this.heli && !this.schule(p) && (this.hT -= dt) < 0) this.ruftHeli(p); this.zeig();
-    if ((this.wT = (this.wT ?? 9) - dt) < 0 && !this.suche && nah && nah.d < 90) { this.wT = 9 + random() * 7; const r = random(); if (this.stufe > 3 && r < .55) this.sagt('SEK Dessau (Funk)', aus(T.sek), 3600); else if (this.heli && r < .75) this.sagt('Libelle (Funk)', aus(T.heli), 3400); else this.sagt('Bolle (Megafon)', aus(w ? T.bolle : T.zuFuss), 3200); }
+    if ((this.wT = (this.wT ?? 9) - dt) < 0 && !this.suche && nah && nah.d < 90) { this.wT = 9 + random() * 7; const r = random(); if (this.stufe > 3 && r < .55) this.sagt('SEK Dessau (Funk)', aus(T.sek), 3600); else if (this.heli && r < .75) this.sagt('Libelle (Funk)', aus(T.heli), 3400); else this.sagt('Bolle (Megafon)', this.spruch(w ? T.bolle : T.zuFuss, .6), 3200); }
   }
   /** Einen Wagen führen: weit weg über das Straßennetz, in Sicht mit eigener Lenkung, suchend am letzten bekannten Ort */
   fuehre(U, dt, p) {

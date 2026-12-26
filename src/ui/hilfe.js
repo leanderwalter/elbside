@@ -12,7 +12,7 @@ const rund = (s, rot) => `<i class="hi-k ${rot ? 'rot' : ''}">${s}</i>`, stick =
 /** [Überschrift, [Was, Farbe, Laptop [Aktionen, Text], Handy [Bild, Text], Gamepad [Knöpfe oder Aktionen, Text]]] */
 const T = (ctx, a) => ctx.t(ctx.input.name?.(ctx.input.bind[a]?.k?.[0]) ?? a);
 const EXTRAS = [ // [Was, Farbe, Laptop, Handy, Gamepad, kleiner Controller]: was es neu gibt; ausführlich im Blatt „Neu in der Stadt“ (neu.js)
-  ['Waffen kaufen', 'd', 'map', 'Karte', 'Bei „Rohr & Riegel“ im Hafen Kleinwittenberg, ab 20 €. Auf der Karte wählen, „Sofort hin“.'],
+  ['Waffen kaufen', 'd', 'map', 'Karte', 'Bei „Rohr & Riegel“ im Hafen Kleinwittenberg, ab 20 €. Das Grobe liegt im Hinterzimmer. Auf der Karte wählen, „Sofort hin“.'],
   ['Wettrennen', 'd', 'phone', 'Handy', 'App „Rennen“: Strecke wählen, schon stehst du am Start. Freunde lädst du über Pause, „Zusammen spielen“ ein.'],
   ['Geld machen', 'd', 'phone', 'Handy', '„Arbeit“ für Schichten, „Krumme Dinger“ für Autos, Schutzgeld und peinliche Fotos.'],
   ['Leute umfahren', 'b', 'fwd', 'Gas', 'Draufhalten. Danach kommt die Polizei. Blut lässt sich in den Einstellungen abschalten.'],
@@ -34,7 +34,7 @@ const blaetter = (ctx) => [
     ['Springen', 'b', [['jump'], 'Auch zum Klettern.'], [rund('Hüpfen'), 'Auch zum Klettern.'], [['jump'], 'Auch zum Klettern.']],
     ['Reden, mitspielen', 'c', [['talk', 'use'], 'Unten im Bild steht, wann es geht.'], [gelb('Reden'), 'Unten in der Mitte erscheint, was gerade geht.'], [['talk', 'use'], 'Unten im Bild steht, wann es geht.']],
     ['Schanze bauen', 'b', [['schanze'], () => `${T(ctx, 'jump')} ändert die Größe, ${T(ctx, 'yawL')} und ${T(ctx, 'yawR')} drehen. Steht auch in der Pause.`], [ecke(PAUSE), 'Pause, dann „Schanze bauen“. Oder im Handy die App.'], [['schanze'], 'Zu Fuß. A Größe, LB und RB drehen, Y baut, B fertig. Im Fahrzeug über die Pause.']],
-    ...ctx.waffe?.arsenal?.mehrere ? [['Andere Waffe', 'b', [['waffenwahl'], 'Reihum. Mausrad und Zifferntasten gehen auch.'], [rund('Wech&shy;seln'), 'Erscheint, solange du eine Waffe in der Hand hast.'], [['waffenwahl'], 'Reihum, solange du eine Waffe in der Hand hast.']]] : [],
+    ...ctx.waffe?.arsenal?.mehrere ? [['Andere Waffe', 'b', [['waffenwahl'], 'Tippen: nächste. Halten: Rad mit allen, Maus hin, loslassen. Mausrad und Ziffern gehen auch.'], [rund('Wech&shy;seln'), 'Tippen: nächste. Halten: Rad mit allen. Hinziehen oder antippen.'], [['waffenwahl'], 'Mit Waffe in der Hand. Tippen: nächste. Halten: Rad mit allen, rechter Stick sucht aus.']]] : [],
     ['Pistole', 'b', [['waffe'], 'Zieht sie. Linke Maustaste schießt, rechte zielt.'], [rund('Pis&shy;tole'), 'Zieht sie. „Schuss“ dreht dich zum Gegner. Zieh darauf, dann drehst du selbst.'], [['aim', 'fire'], 'Der erste zieht sie und zielt, der zweite schießt. Sie steckt von allein weg. Auf der Schwalbe: RB zieht, X schießt.']],
   ]],
   ['Immer', [
@@ -57,7 +57,7 @@ const KLEIN = (ctx) => [
   ]],
   ['Zu Fuß', [
     ['Reden, mitspielen', 'c', ['A'], 'Unten im Bild steht, wann es geht. Sonst springst du damit.'], ['Schneller', 'b', ['B halten'], 'Beim Laufen dazu.'], ['Schanze bauen', 'b', ['Start'], 'Dann „Schanze bauen“ und A. A Größe, L und R drehen, X baut, Y oder B fertig.'], ['Zuschlagen, werfen', 'b', ['Y'], edition.winter ? 'Treten. Liegt Schnee, fliegt ein Schneeball.' : 'Treten oder werfen, was du in der Hand hast.'],
-    ...ctx.waffe ? [['Pistole', 'b', ['Y halten'], 'Ziehen und wegstecken. L zielt, dazu das Steuerkreuz, R schießt. Auf der Schwalbe schießt Y.'], ['Wegstecken', 'b', ['Select + Y'], 'Geht immer, auch im Sattel.'], ['Andere Waffe', 'b', ['Select + ←'], 'Nächste Waffe, sobald du mehrere hast.']] : [],
+    ...ctx.waffe ? [['Pistole', 'b', ['Y halten'], 'Ziehen und wegstecken. L zielt, dazu das Steuerkreuz, R schießt. Auf der Schwalbe schießt Y.'], ['Wegstecken', 'b', ['Select + Y'], 'Geht immer, auch im Sattel.'], ['Andere Waffe', 'b', ['Select + ←'], 'Nächste. Beides halten: Rad mit allen. ←→ sucht aus, Select loslassen nimmt sie.']] : [],
   ]],
   ['Immer', [
     ['Umsehen', 'd', ['L', 'R'], 'Zu Fuß. Beim Laufen schwenkt die Kamera von allein mit.'], ['Karte', 'd', ['Select'], 'Ziele, Spiele, Läden. L und R zoomen, Select + ←→ springt von Ort zu Ort, Select + ↑↓ blendet Zeichen aus.'], ['Handy im Spiel', 'd', ['Select halten'], `Hier starten Aufträge, auch „Reife Leistung“${edition.winter ? '. Und der Adventskalender' : ''}.`], ['Pause, Hilfe', 'd', ['Start'], 'Dort steht auch diese Hilfe.'],

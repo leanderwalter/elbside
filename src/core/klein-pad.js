@@ -2,7 +2,7 @@
 // Alles, was sonst input.gamepad liest, merkt davon nichts: Es bekommt 17 Knöpfe und 4 Achsen wie von einem großen. Reine Rechnung ohne DOM (außer lageVon), prüfbar in Node: .shots/pad/pruefe.mjs
 // Namen: A rechts, B unten, X oben, Y links, L, R, Select, Start, dazu das Steuerkreuz hoch, runter, links, rechts.
 // Roheingabe als Text: 'k3' Knopf 3 · 'a0-' Achse 0 nach links/oben · 'h9:4' Kreuz auf Achse 9, Stellung 0 (hoch) im Uhrzeigersinn bis 7
-// Lage: { lage: 'fuss'|'pistole'|'steuer'|'menue'|'spiel'|'fahrspiel', spiel?: Kennung, w?: was gerade geht (siehe lageVon) }
+// Lage: { lage: 'fuss'|'pistole'|'rad'|'steuer'|'menue'|'spiel'|'fahrspiel', spiel?: Kennung, w?: was gerade geht (siehe lageVon) }
 export const KREUZ = ['hoch', 'runter', 'links', 'rechts'], NAMEN = ['A', 'B', 'X', 'Y', 'L', 'R', 'Select', 'Start', ...KREUZ];
 const PFEIL = { hoch: '↑', runter: '↓', links: '←', rechts: '→' }, TAT = { hoch: 'fwd', runter: 'back', links: 'left', rechts: 'right' }, KOMBI = { hoch: 12, runter: 13, links: 14, rechts: 11 };
 
@@ -48,6 +48,7 @@ const FUSS = {
 const TAFEL = {
   fuss: FUSS, pistole: { ...FUSS, B: (w) => w?.rohr ? 'zoomNah' : 10 /* im Fernrohr rennt keiner */, L: [6, '#ziel'], R: 7 }, steuer: { A: 7, B: 6, R: 0, L: 10, X: 3, Y: '#y', runter: (w) => w?.rad ? 4 : null /* Vorderrad hoch, nur ohne Lenken */, Select: 8, Start: 9, nurX: (w) => !w?.hoch, tat: ['links', 'rechts'], kombi: 1, fest: { 2: 'Y', 1: 'Y' } },
   menue: { A: 0, B: 1, X: 2, Y: 3, L: 4, R: 5, Select: 8, Start: 9, tat: KREUZ /* die Geschichte fragt links, rechts, hoch auch ab, wenn die Figur feststeht */ },
+  rad: { A: 'radOk', B: 'radWeg', L: 'radLinks', R: 'radRechts', hoch: 'radHoch', runter: 'radRunter', links: 'radLinks', rechts: 'radRechts', tat: [], fest: { 14: 'Select + ←', 8: 'Select', 9: 'Start' } }, // Waffenrad (player/waffen-rad.js)
   spiel: { A: 0, B: 10, X: 3, Y: 7, L: 4, R: 5, Select: 8, Start: 9, tat: KREUZ }, fahrspiel: { A: 7, B: 6, R: 0, L: 10, X: 3, Y: 1, Select: 11, Start: 9, tat: ['links', 'rechts'] },
 };
 /** Fahrspiele: Gas auf A, Bremse auf B */
@@ -100,6 +101,7 @@ export class KleinPad {
       k.z = ziele(T, n, w); if (k.z.includes('#y')) { if (dazu && (w?.an || w?.darf)) { k.z = ['waffe']; nimm(); continue; } k.tipp = tipp(L); k.y = w?.an ? L.lage === 'steuer' ? 'gleich' : 'weg' /* zu Fuß schießt R sofort, Y erst beim Loslassen: Wer hält, will wegstecken */ : w?.darf ? 'warte' : 'gleich'; } }
     for (const [n, k] of this.an) { if (!roh.has(n)) { if ((k.y === 'warte' || k.y === 'weg' && t - k.t < KURZ) && !k.stumm) this.puls.push({ z: k.tipp, bis: t + (k.y === 'weg' ? SCHUSS : 110) }); this.an.delete(n); continue; } if (k.stumm && k.nach && t >= k.nach && L.lage === 'steuer') { k.stumm = false; k.z = ziele(T, n, w); } if (k.stumm) continue; if (k.y === 'gleich') drueck(k.tipp); else if (k.y === 'waffe' || k.y && t - k.t >= TIPP) { k.y = 'waffe'; tat.add('waffe'); } else if (k.z && !(n === 'runter' && L.lage === 'steuer' && (roh.has('links') || roh.has('rechts')))) drueck(k.z); }
     this.puls = this.puls.filter((p) => { drueck(p.z); return t < p.bis; });
+    if (L.lage === 'rad' && roh.has('Select')) tat.add('waffenwahl'); // das Waffenrad bleibt offen, solange Select gedrückt ist
     // Steuerkreuz
     const geht = (n) => { const k = this.an.get(n); return !!k && !k.stumm && (!k.z || !!T.beides); }, hat = (z) => { for (const k of this.an.values()) if (!k.stumm && k.z?.includes(z)) return true; return false; }, x = (geht('rechts') ? 1 : 0) - (geht('links') ? 1 : 0), y = (geht('runter') ? 1 : 0) - (geht('hoch') ? 1 : 0), zielt = T.kreuz === 'ziel' ? !hat('#geh') : hat('#ziel');
     this.blick = zielt && (x || y) ? Math.min(1, this.blick + dt / .8) : 0; const kd = (hat('#kr') ? 1 : 0) - (hat('#kl') ? 1 : 0); this.dreh = kd ? Math.min(1, this.dreh + dt / .4) : 0;
@@ -114,7 +116,7 @@ const MENUE = { lage: 'menue' };
 /** w: nutz (etwas auf F), red (etwas auf E), auto (Fahrzeug in Reichweite), redet (Geschichte spricht), an (Pistole in der Hand), rohr (Blick durchs Zielfernrohr), darf (Pistole erlaubt), hoch (Luftfahrzeug: hoch und runter zählen), ueber (unten steht eine Abkürzung), rad (Zweirad: Kreuz runter hebt das Vorderrad) */
 export function lageVon(ctx) {
   const { player: p, ui, minigames, cam, waffe, interact } = ctx, g = minigames?.active, H = document.documentElement.classList; if (ctx.map?.isOpen) return { lage: 'menue', spiel: 'karte' }; if (!p || !ctx.playing || ctx.paused || ctx.menu?.open || ui?.isOpen?.()) return MENUE;
-  if (g) return { lage: GAS.has(g.spec?.id) ? 'fahrspiel' : 'spiel', spiel: g.spec?.id }; if (cam?.photo) return { lage: 'spiel', spiel: 'foto' }; if (p.locked && p.locks?.size === 1) for (const z of ['fernrohr', 'zug']) if (p.locks.has(z)) return { lage: 'spiel', spiel: z }; /* Figur steht fest, aber man schaut sich um */ if (p.locked || ui?.imFilm?.() || H.contains('st-kino')) return MENUE;
+  if (waffe?.rad?.offen) return { lage: 'rad' }; if (g) return { lage: GAS.has(g.spec?.id) ? 'fahrspiel' : 'spiel', spiel: g.spec?.id }; if (cam?.photo) return { lage: 'spiel', spiel: 'foto' }; if (p.locked && p.locks?.size === 1) for (const z of ['fernrohr', 'zug']) if (p.locks.has(z)) return { lage: 'spiel', spiel: z }; /* Figur steht fest, aber man schaut sich um */ if (p.locked || ui?.imFilm?.() || H.contains('st-kino')) return MENUE;
   const da = ui?.aufforderungen?.() ?? [], v = p.mode === 'vehicle' ? p.vehicle : null, w = { an: !!waffe?.an, rohr: !!waffe?.rohr, get darf() { return !!waffe?.darf?.(); }, red: da.some((h) => h.key === 'talk'), ueber: !!ctx.menu?.kursLaeuft || da.some((h) => h.key === 'skip'), redet: H.contains('st-redet') }; if (v || p.mode === 'vehicle') { w.rad = v?.kind === 'moto' || v?.kind === 'bike'; w.hoch = v?.kind === 'plane' || v?.kind === 'heli' || v?.type === 'draisine'; return { lage: 'steuer', w }; }
   w.red ||= !!interact?.cur?.talk; w.nutz = !!interact?.cur?.use || da.some((h) => h.key === 'use' && h.id !== 'leiste' && h.id !== 'player:use'); w.auto = p.mode === 'chute' || p.mode === 'fall' || !!p.angebot?.(); return { lage: w.an ? 'pistole' : 'fuss', w };
 }

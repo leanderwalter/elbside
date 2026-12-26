@@ -49,4 +49,6 @@ const BAU = {
     fest.push(rolle(-82, 46, 0, 4, 60, F.blank, 10)); return { fest, zug: [rolle(-114, 46, 0, 15, 12, G.gelb, 18), rolle(-84, 46, 0, 3, 50, F.kante, 8)], lauf: [0, .046, -.29], auswurf: [0, .1, 0], hub: .02 };
   },
 };
-export function baue(id) { const b = BAU[id]?.(); if (!b) return null; return { ...b, fest: fertig(b.fest), zug: b.zug && fertig(b.zug), mag: b.mag && fertig(b.mag) }; }
+/** die groben Sachen bringen ihr Modell selbst mit: krass/<id>-bau.js, export default () => ({ fest, zug?, mag?, lauf, auswurf, hub }) */
+const KRASS = import.meta.glob('./krass/*-bau.js', { eager: true, import: 'default' });
+export function baue(id) { const b = (BAU[id] ?? KRASS[`./krass/${id}-bau.js`])?.(); if (!b) return null; return { ...b, fest: fertig(b.fest), zug: b.zug && fertig(b.zug), mag: b.mag && fertig(b.mag) }; }

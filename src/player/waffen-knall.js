@@ -1,9 +1,9 @@
 // Was fliegt, statt sofort zu treffen: der Böller aus dem Dicken Heinrich und der Senf aus der Mittelscharf. waffe.js ruft wirf() und spritz(), update() läuft weiter, auch wenn die Waffe schon weggesteckt ist.
 //   wirf(von, nach, art)     Böller im Bogen nach nach; zündet am ersten Hindernis, spätestens nach 4 s. Im Wasser zischt er nur
 //   spritz(von, nach, art)   ein Klecks: Der Weg wird gleich ausgerechnet, der Treffer kommt, wenn er da ist
-//   knall(p, r, {auto})      Explosion: Leute, die man treffen darf, fallen um; alle anderen ducken sich; Autos und lose Dinge fliegen; wer selbst zu nah steht, auch
+//   knall(p, r, {auto, bild})  bild(p, r) -> Abstand des Spielers: eigenes Bild statt bumm. Explosion: Leute, die man treffen darf, fallen um; alle anderen ducken sich; Autos und lose Dinge fliegen; wer selbst zu nah steht, auch
 //   stoss(v, dx, dy, dz, x, y, z)   Fahrzeug um dv (m/s) anschubsen, auch eines, das gerade am Verkehrsnetz hängt
-// Ereignisse: waffe:knall {x, y, z, r}, waffe:senf {ped | v, x, y, z}. Rund um die Schule zündet nichts.
+// Ereignisse: waffe:knall {x, y, z, r, auto}, waffe:senf {ped | v, x, y, z}. Rund um die Schule zündet nichts.
 import * as THREE from 'three';
 import { rolle, fertig, FARBE } from './waffe-bild.js';
 const { hypot, min, max, random, sin, cos, PI, sqrt } = Math, rr = (a, b) => a + random() * (b - a), aus = (l) => l[random() * l.length | 0], G = 9.8;
@@ -48,10 +48,10 @@ export class Flug {
     }
     ctx.audio?.play?.(klang, { pos: p, vol: 1 }); const D0 = hypot(P.pos.x - p.x, P.pos.y - p.y, P.pos.z - p.z); if (D0 < 90) ctx.cam?.shake?.(Math.min(1, 1.2 * (1 - D0 / 90))); return D0;
   }
-  knall(p, r, { auto = false } = {}) { // auto: ein Wagen ist explodiert (vehicles/feuer.js), das ist keine Straftat mit der Waffe
+  knall(p, r, { auto = false, bild = null } = {}) { // auto: ein Wagen ist explodiert (vehicles/feuer.js), das ist keine Straftat mit der Waffe
     const { ctx, w } = this, { player: P, bus, peds, traffic, animals } = ctx, fx = ctx.vehicles?.fx, g = r / 6.5, k = (d) => max(0, 1 - d / r);
     if (w._schule(p.x, p.z) || w._schule(p.x + r, p.z) || w._schule(p.x - r, p.z) || w._schule(p.x, p.z + r) || w._schule(p.x, p.z - r)) { for (let i = 0; i < 6; i++) fx?.smoke?.(p.x, p.y, p.z, 0, 0, .7); if (this.schulT <= 0) { this.schulT = 8; ctx.ui.toast?.({ de: 'Blindgänger. Rund um die Schule knallt nichts, und das ist gut so.' }); } return; }
-    const D0 = this.bumm(p, r, auto ? 'boom' : 'boeller'); bus.emit('waffe:knall', { ...p, r });
+    const D0 = bild ? bild(p, r) : this.bumm(p, r, auto ? 'boom' : 'boeller'); bus.emit('waffe:knall', { ...p, r, auto });
     for (const q of [...w._ziele()]) { const dx = q.pos.x - p.x, dz = q.pos.z - p.z, d = hypot(dx, dz) || .01; if (d > r || Math.abs(q.pos.y - p.y) > 5 || !w._trifft(q)) continue; if (q.gast) { if (!ctx.coup) q.gast.getroffen?.({ x: dx / d, y: .4, z: dz / d }, { x: q.pos.x, y: q.pos.y + 1.1, z: q.pos.z }); continue; } /* Gäste des Weihnachtsmarkts */ if ((q.leute ? traffic.leute : peds).faellt(q, dx / d, dz / d)) bus.emit('waffe:treffer', { art: q.leute ? 'polizist' : 'ped', ped: q, x: q.pos.x, y: q.pos.y + 1, z: q.pos.z }); }
     if (!auto) traffic?.police?.geschossen?.(1); peds?.alarm?.(p.x, p.z, 60); w._alle(p, r + 9); animals?.scare?.(p.x, p.z, 80, p.y); for (let i = 0; i < 6; i++) { const a = i * PI / 3; ctx.furniture?.knock?.(p.x + cos(a) * r * .38, p.z + sin(a) * r * .38, r * .36, cos(a) * 7, sin(a) * 7); }
     for (const c of traffic?.cars ?? []) if (!c.off && !c.fest && c.kind !== 'polizei' && c.kind !== 'bus' && hypot(c.F.x - p.x, c.F.z - p.z) < 60) c.panic = max(c.panic, 7);

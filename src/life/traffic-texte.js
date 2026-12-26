@@ -43,6 +43,17 @@ export const BOLLE_AUSREDE = [
   { frage: '„Riechst du auch Bratwurst?“', gut: 'Wo?! … Halber Preis, aber schnell, ich muss los.', schlecht: 'Das bin ich. Das ist meine Dienstjacke.' },
 ];
 /** Fahndung ab Stufe 2 (traffic-fahndung.js) */
+/** Bolle über die groben Waffen (player/waffen-arten.js, art 'krass') */
+export const GROB = {
+  tacker: ['Hör auf zu tackern! Ich hab eine These am Mantel!', 'Das war MEIN Hut! Der hängt jetzt am Baum!'],
+  flammen: ['Mach das aus! Hier ist Grillverbot! Ich hab das Schild selbst gemalt!', 'Meine Augenbrauen! Die waren noch gut!'],
+  minigun: ['Was IST das? Ich hab EINE Pistole und die klemmt!', 'Das ist ein Mähdrescher! Den meldest du sofort beim Bauernverband ab!'],
+  blitz: ['Bei mir zu Hause ist der Strom weg! Die Kühltruhe, du Unmensch!', 'Ich krieg nur noch Funkeln rein im Funk!'],
+  ofenrohr: ['Eine RAKETE? In der Tempo-30-Zone?', 'Alle runter! Er hat ein Ofenrohr! Nein, kein normales!'],
+  sauger: ['Meine Mütze! Der saugt mir die Mütze weg!', 'Mach den Sauger aus, es ist Mittagsruhe!'],
+  gans: ['Die Gans verfolgt mich! Ruf die Gans zurück!', 'Zentrale, hier greift Geflügel an. Nein. Ich hab nichts getrunken.'],
+  luftschlag: ['Wer hat hier FLUGZEUGE bestellt?', 'Dessau! Dessau, seid ihr das da oben? Nicht? Dann kommt her!'],
+};
 export const FAHNDUNG = {
   stufe: { 2: ['Zwei Streifen. Bolle hat seinen Schwager mit.', 'Bolle fährt nicht mehr allein.'], 3: ['Straßensperren. Die Kegel sind von der Fahrschule geliehen.', 'Sie rammen jetzt. Mit Formular.'], 4: ['Das SEK aus Dessau kommt. Mit Navi.', 'Dessau schickt sein SEK. Wittenberg hat nicht gefragt.'] },
   start: { 2: ['Schwager, der meint das ernst! Fahr du links, ich fahr richtig!', 'Zentrale, ich brauch Verstärkung! Und ein neues Brötchen!'], 3: ['Alles absperren! Nein, nicht den Bäcker! Die STRASSE!', 'So! Jetzt wird gerammt! Einer muss die Beule ja anfangen!'], 4: ['Hier SEK Dessau. Wir sind gleich da. Wo ist da?', 'SEK Dessau hier. Alle Mann bereit. Bis auf Uwe, der parkt.'] },

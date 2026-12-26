@@ -77,7 +77,7 @@ function stahl() {
 
 // ---------- Bilder ----------
 const blatt = (b, h, malen) => { const c = document.createElement('canvas'); c.width = b; c.height = h; malen(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
-const WOLKE = 0, STRICH = 1, STERN = 2, ZUNGE = 3, SPLITTER = 4, FLOCKE = 5;
+const WOLKE = 0, STRICH = 1, STERN = 2, ZUNGE = 3, SPLITTER = 4, FLOCKE = 5, FETZEN = 6;
 /** Teilchen: 4 × 2 Felder zu 128 px */
 const teilchenBild = () => blatt(512, 256, (g) => {
   const feld = (i, f) => { g.save(); g.translate(i % 4 * 128 + 64, (i >> 2) * 128 + 64); g.beginPath(); g.rect(-62, -62, 124, 124); g.clip(); f(); g.restore(); }, hof = (x, y, r, a, f = '255,255,255') => { const v = g.createRadialGradient(x, y, 0, x, y, r); v.addColorStop(0, `rgba(${f},${a})`); v.addColorStop(.45, `rgba(${f},${a * .55})`); v.addColorStop(1, `rgba(${f},0)`); g.fillStyle = v; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
@@ -87,6 +87,7 @@ const teilchenBild = () => blatt(512, 256, (g) => {
   feld(ZUNGE, () => { g.shadowColor = '#fff'; g.shadowBlur = 8; g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.moveTo(-58, -5); g.quadraticCurveTo(-30, -26, -4, -15); g.lineTo(12, -21); g.lineTo(18, -8); g.lineTo(54, -2); g.lineTo(20, 7); g.lineTo(9, 19); g.lineTo(-6, 13); g.quadraticCurveTo(-32, 24, -58, 5); g.closePath(); g.fill(); hof(-24, 0, 30, 1); });
   feld(SPLITTER, () => { g.fillStyle = '#fff'; g.beginPath(); for (const [x, y] of [[-30, -12], [-4, -34], [28, -20], [34, 10], [6, 32], [-26, 20]]) g.lineTo(x, y); g.closePath(); g.fill(); g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); for (const [x, y] of [[34, 10], [6, 32], [-26, 20], [4, 4]]) g.lineTo(x, y); g.fill(); });
   feld(FLOCKE, () => { for (const [x, y, r] of [[0, 0, 34], [-20, 12, 22], [18, -14, 24], [16, 18, 20], [-14, -18, 20]]) hof(x, y, r, .95); });
+  feld(FETZEN, () => { g.fillStyle = '#17120e'; g.beginPath(); for (const [x, y] of [[-42, -26], [34, -34], [42, 18], [20, 26], [8, 20], [-10, 32], [-38, 24]]) g.lineTo(x, y); g.closePath(); g.fill(); g.fillStyle = '#fff'; g.beginPath(); for (const [x, y] of [[-35, -20], [28, -27], [35, 14], [19, 19], [7, 13], [-12, 24], [-31, 18]]) g.lineTo(x, y); g.closePath(); g.fill(); g.fillStyle = 'rgba(20,14,10,.8)'; g.fillRect(-24, -12, 44, 7); g.fillRect(-22, 2, 30, 6); }); // Papierfetzen mit Schrift
 });
 /** Einschüsse: 4 × 2 Felder zu 256 px. 0, 1 Putz und Stein · 2 Blech · 3 Holz · 4 Straße · 5 Schnee · 6 Blech, zweite Fassung · 7 Scheibe */
 const lochBild = () => blatt(1024, 512, (g) => {
@@ -166,7 +167,7 @@ export class WaffenBild {
 
   waehle(art) {
     if (art.id === this.A.id) return; const M = this.modelle[art.id] ??= this._modell(art.id); if (!M) return; const alt = this.gun; if (this.A.id === 'pistole') { this.holster.add(alt); alt.position.set(0, 0, 0); alt.rotation.set(0, 0, 0); alt.visible = true; this.schlitten.position.z = 0; this.magazin.visible = true; this.magazin.position.set(0, 0, 0); } else alt.removeFromParent();
-    this.A = art; this.M = M; this.gun = M.gun; this.schlitten = M.schlitten; this.magazin = M.magazin; const s = this.s; s.vor = art.stuetz[0]; s.nah = art.stuetz[1]; s.laden = null; this.laedt = this.leer = this.rohr = false; if (this.an) { s.z = min(s.z, .5); s.hoch *= .3; } this.seit = 9; this._wohin(true); this._magBau(art);
+    this.A = art; this.M = M; this.gun = M.gun; this.schlitten = M.schlitten; this.magazin = M.magazin; const s = this.s; s.vor = art.stuetz[0]; s.nah = art.stuetz[1]; s.tief = art.stuetz[2] ?? 0; s.laden = null; this.laedt = this.leer = this.rohr = false; if (this.an) { s.z = min(s.z, .5); s.hoch *= .3; } this.seit = 9; this._wohin(true); this._magBau(art);
   }
   _modell(id) { const b = baue(id); if (!b) return null; const g = new THREE.Group(), leer = () => new THREE.Object3D(); g.name = 'waffe:' + id; g.scale.setScalar(GROSS); const schlitten = b.zug ? this.netz(b.zug, 'zug') : leer(), magazin = b.mag ? this.netz(b.mag, 'mag') : leer(); g.add(this.netz(b.fest, id), schlitten, magazin); return { gun: g, schlitten, magazin, lauf: b.lauf, auswurf: b.auswurf, hub: b.hub }; }
   fernrohr(an) { this.rohr = !!an; }
@@ -180,7 +181,7 @@ export class WaffenBild {
       const hoch = an && s.laden == null && (zielt || this.seit < (fahrt ? 1.7 : 1.1)) ? 1 : 0; s.hoch += (hoch - s.hoch) * k(hoch ? 17 : 8); s.rueck *= Math.exp(-dt * 13); s.fahrt = !!fahrt;
       if (richtung) { _a.copy(richtung).applyQuaternion(_q.copy(P.object3d.quaternion).invert()); const y = Math.atan2(-_a.x, -_a.z), d = y - s.yaw; s.yaw += (d - TAU * Math.round(d / TAU)) * k(26); s.yaw -= TAU * Math.round(s.yaw / TAU); s.pitch += (Math.asin(clamp(_a.y, -1, 1)) - s.pitch) * k(26); }
       const v = abs(P.auto ?? P.v); s.steh = 1 - ss(.1, .7, v); s.lauf = ss(.6, 3.6, v); s.ph = P.ph; this._wohin();
-      if (this.ich) { const g = this.gun, z = this.zoom = (this.zoom ?? 0) + ((zielt ? 1 : 0) - (this.zoom ?? 0)) * k(14), t = s.laden == null ? 0 : ss(0, .14, s.laden) * (1 - ss(.86, 1, s.laden)); g.position.set(.12 - .105 * z, -.155 + z * .035 - (1 - s.z) * .3 - t * .05, -.37 + z * .05 + s.rueck * .03); g.rotation.set(s.rueck * .16 + t * .5, t * .3, -t * .35); }
+      if (this.ich) { const g = this.gun, z = this.zoom = (this.zoom ?? 0) + ((zielt ? 1 : 0) - (this.zoom ?? 0)) * k(14), t = s.laden == null ? 0 : ss(0, .14, s.laden) * (1 - ss(.86, 1, s.laden)); g.position.set(.12 - .105 * z * (s.tief ? .3 : 1), -.155 + z * .035 - (s.tief ?? 0) * .3 - (1 - s.z) * .3 - t * .05 + (this.A.ich?.[0] ?? 0), -.37 + (this.A.ich?.[1] ?? 0) + z * .05 + s.rueck * .03); g.rotation.set(s.rueck * .16 + t * .5, t * .3, -t * .35); }
       // Schlitten: läuft beim Schuss zurück und wieder vor, bleibt nach dem letzten Schuss offen
       const u = this.seit, L = s.laden; const langsam = this.A.nachklang ? this.A.nachklang[1] : 0, hu = u - langsam; this.schlitten.position.z = this.M.hub * (langsam && L == null ? ss(0, .12, hu) * (1 - ss(.2, .34, hu)) /* Vorderschaft, Riegel: von Hand, nach dem Schuss */ : L != null && this.leer ? 1 - ss(.8, .84, L) : L != null ? ss(.74, .8, L) * (1 - ss(.82, .86, L)) : u < .022 ? 1 : 1 - ss(.022, .085, u)); if (L == null) this.leer = false;
       const M = this.magazin, f = L == null ? 0 : L < .3 ? ((max(.09, L) - .09) / .14) ** 2 * .2 : L < .5 ? 9 : .12 * (1 - ss(.5, .61, L)); M.visible = f < .3; M.position.set(0, f > .3 ? 0 : -f * .966, f > .3 ? 0 : f * .26);
@@ -190,8 +191,8 @@ export class WaffenBild {
 
   muendung(out = new V()) { const g = this.gun; g.updateWorldMatrix(true, false); return out.set(...this.M.lauf).applyMatrix4(g.matrixWorld); }
   schuss(von, nach) {
-    const s = this.s; if (s.z < 1) { s.z = 1; this._wohin(); } s.hoch = 1; s.rueck = min(1.25, s.rueck + 1); this.seit = 0; if (!s.laden) this.leer = (this.ctx.waffe?.magazin ?? 9) <= 0; this.offen.push({ nach: nach ? nach.clone() : null });
-    this.ctx.audio?.play?.(this.A.klang, { pos: this.ctx.player.pos, vol: 1 });
+    const s = this.s; if (s.z < 1) { s.z = 1; this._wohin(); } s.hoch = 1; s.rueck = min(1.25, s.rueck + (this.A.feuer?.tritt ?? 1)); this.seit = 0; if (!s.laden) this.leer = (this.ctx.waffe?.magazin ?? 9) <= 0; this.offen.push({ nach: nach ? nach.clone() : null });
+    if (this.A.klang) this.ctx.audio?.play?.(this.A.klang, { pos: this.ctx.player.pos, vol: 1 });
   }
   spur(nach) { this.offen.push({ nach: nach.clone(), nur: true }); }
   /** letzte Handgriffe vor dem Zeichnen, die Haltung dieses Bildes steht */
@@ -204,7 +205,7 @@ export class WaffenBild {
     if (wucht && !nur) { T.neu({ x: a.x + d.x * .05, y: a.y + d.y * .05, z: a.z + d.z * .05, t: .042, gr: rr(.25, .34) * ich, bild: STERN, glut: 1, f: FEUER, a: .95 }); const l = rr(.3, .42) * ich;
       T.neu({ x: a.x + d.x * l * .46, y: a.y + d.y * l * .46, z: a.z + d.z * l * .46, t: .036, gr: rr(.13, .17) * ich, ax: d.x * l, ay: d.y * l, az: d.z * l, bild: ZUNGE, glut: 1, f: FEUER, a: 1 });
       for (let i = 0; i < 4 * wucht; i++) T.neu({ x: a.x, y: a.y, z: a.z, vx: d.x * rr(5, 10) + rr(-1.4, 1.4), vy: d.y * 7 + rr(-.8, 1.6), vz: d.z * rr(5, 10) + rr(-1.4, 1.4), t: rr(.05, .11), gr: .006, zieh: .02, g: 6, bild: STRICH, glut: 1, f: GLUT }); }
-    if (this.A.art !== 'senf' && !nur) for (let i = 0; i < (wucht > 1 || !wucht ? 5 : 3); i++) T.neu({ x: a.x + d.x * .06 * i, y: a.y + d.y * .06 * i, z: a.z + d.z * .06 * i, vx: mx + d.x * rr(.6, 1.5) + rr(-.15, .15), vy: rr(.15, .5), vz: mz + d.z * rr(.6, 1.5) + rr(-.15, .15), zug: 3, t: rr(.35, .75), gr: .05 * ich, w: .3, a: .2, f: STAUB.rauch, vd: rr(-1, 1) });
+    if (this.A.art !== 'senf' && F.rauch !== false && !nur) for (let i = 0; i < (wucht > 1 || !wucht ? 5 : 3); i++) T.neu({ x: a.x + d.x * .06 * i, y: a.y + d.y * .06 * i, z: a.z + d.z * .06 * i, vx: mx + d.x * rr(.6, 1.5) + rr(-.15, .15), vy: rr(.15, .5), vz: mz + d.z * rr(.6, 1.5) + rr(-.15, .15), zug: 3, t: rr(.35, .75), gr: .05 * ich, w: .3, a: .2, f: STAUB.rauch, vd: rr(-1, 1) });
     // Leuchtspur: ein Strich, der hinausfliegt
     if (nach && F.spur) { const r = _c.copy(nach).sub(a), w = r.length(); if (w > 2.5) { r.divideScalar(w); const l = min(9, w * .45), sp = 300, x0 = .4 + l / 2; T.neu({ x: a.x + r.x * x0, y: a.y + r.y * x0, z: a.z + r.z * x0, vx: r.x * sp, vy: r.y * sp, vz: r.z * sp, t: max(.012, (w - l) / sp), gr: .013, ax: r.x * l, ay: r.y * l, az: r.z * l, bild: STRICH, glut: 1, f: [6, 4.2, 1.9], a: .75 }); } }
     if (nur || !F.huelse) return; // Hülse nach rechts oben
