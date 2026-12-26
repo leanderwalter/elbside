@@ -38,7 +38,7 @@ export default {
 
   // --- Ablauf ---
   start(id) {
-    const j = JOBS.find((q) => q.id === id), { ui, bus } = this.ctx; if (!j) return false; if (this.active) { if (this.active.id === id) return true; this.active.s.ende('wechsel'); setTimeout(() => this.start(id), 40); return true; } if (this.belegt()) { ui.toast({ de: 'Erst das eine, dann das andere. So hält es der Chef auch mit den Pausen.' }, { icon: 'uhr' }); return false; }
+    const j = JOBS.find((q) => q.id === id), { ui, bus } = this.ctx; if (!j) return false; const jagd = this.ctx.traffic?.police?.f?.sperrt(true); if (jagd) { ui.toast({ de: jagd }, { icon: 'auto' }); return false; } if (this.active) { if (this.active.id === id) return true; this.active.s.ende('wechsel'); setTimeout(() => this.start(id), 40); return true; } if (this.belegt()) { ui.toast({ de: 'Erst das eine, dann das andere. So hält es der Chef auch mit den Pausen.' }, { icon: 'uhr' }); return false; }
     const s = new Schicht(this, j), self = this; this.active = { id, s, get runde() { return s.runde; }, get lohn() { return s.lohn; }, get trink() { return s.trink; }, get kombo() { return s.kombo; }, get fehler() { return s.fehler; }, get v() { return s.v; }, cancel: () => self.cancel() }; bus.emit('job:start', { id }); this.ctx.audio?.play?.('stamp', { vol: .5 }); const da = this.stand(); if (!da.kennt?.[id]) { this.ctx.save.set('jobs', { ...da, kennt: { ...da.kennt, [id]: 1 } }); ui.toast({ de: j.regel }, { icon: 'info', ms: 8000 }); } this.ctx.story?.marke?.(false); /* solange gearbeitet wird, zeigt nur der Auftrag den Weg */ s.los(); return true;
   },
   cancel() { this.active?.s.ende('story'); }, feierabend() { this.active?.s.ende('feierabend'); },

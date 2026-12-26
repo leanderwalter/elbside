@@ -14,3 +14,5 @@
 /* langes Pausenblatt: der Spruch macht Platz, sonst läge er auf den Zeilen */
 .em-pause .em-liste:has(> li:nth-child(10)) ~ .em-spruch { display: none; }
 .nw-breit { grid-column: 1 / -1; }
+
+.els.beruehrt .nw { max-width: calc(100vw - var(--si-l) - var(--si-r) - 2em); max-height: calc(100vh - var(--si-t) - var(--si-b) - 2em); } .els.beruehrt .nw header .knopf { min-height: 44px; }

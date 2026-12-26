@@ -45,7 +45,7 @@ export class Flucht {
 
   // --- läuft ---
   takten(dt) {
-    this.pause = max(0, this.pause - dt); if (!this.phase) return; const { ctx, o } = this, { ui, player: P } = ctx, p = P.vehicle?.pos ?? P.pos; if (!this.frei() && !this.redet) return this.ende('still');
+    this.pause = max(0, this.pause - dt); if (!this.phase) return; const { ctx, o } = this, { ui, player: P } = ctx, p = P.vehicle?.pos ?? P.pos; if (!this.frei() && !this.redet) return this.ende(ctx.rennen?.lauf ? 'auf' : 'still');
     if (this.phase === 'holen') {
       const d = weg(o, p); if (!this.v && d < 230) this.stelle(); if (this.v && (this.v.removed || this.v.wrack)) return this.ende('kaputt'); const v = this.v; ui.marker(M, { x: v?.pos.x ?? o.x, y: v ? v.pos.y + 2.2 : undefined, z: v?.pos.z ?? o.z, label: { de: AUTO[o.typ] }, icon: 'auto', color: '#b5392b' }); ui.objective({ de: `Hol für Manni: ${o.F[FLUCHT.sie[o.typ] ?? 0]} ${AUTO[o.typ]}, ${o.wo}` }, { title: { de: 'Fluchtwagen' } }); this.eigen = true; return;
     }

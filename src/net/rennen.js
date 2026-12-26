@@ -33,6 +33,7 @@ export default {
   // ---------------------------------------------------------------- Einladen, annehmen
   ruf(id) {
     if (!Object.hasOwn(STRECKEN, id)) return false; if (this.phase && this.phase !== 'tafel') return false; if (!this.frei()) { this.ctx.ui.toast({ de: 'Erst das andere zu Ende bringen.' }, { icon: 'auto' }); return false; }
+    const jagd = this.ctx.traffic?.police?.f?.sperrt(); if (jagd) { this.ctx.ui.toast({ de: jagd }, { icon: 'auto' }); return false; } /* Einladungen (mit) gehen auch aus der Jagd */
     this._merkHeim(); this._weg(true); this.nr = 1 + Math.random() * 1e9 | 0; this.chef = true; this.von = null; this.ruft = null; this.vorher = 0; this.solo = !this.raum; return this._auf(id);
   },
   /** Noch mal von vorn, für alle: Jeder darf das. Die Einladung nennt die Nummer des laufenden Rennens (v), dann ziehen die anderen ohne Nachfrage mit */
@@ -56,7 +57,7 @@ export default {
   nein() { const R = this.ruft; if (!R) return; this.abgelehnt = R.n; this.ruft = null; for (const q of ['rennen', 'rennen:nein']) this.ctx.ui.prompt(q, null); this.ctx.zusammen.raum?.sende({ k: 'rennen', w: 'nein', n: R.n, g: 'nein' }, R.id); this.ctx.ui.toast({ de: 'Abgesagt. Fahr du ruhig weiter.' }, { icon: 'auto' }); },
   async _auf(id) {
     const { ctx } = this, { ui, player: P, vehicles: V, world: W, traffic: T } = ctx, lauf = this.laufNr = (this.laufNr ?? 0) + 1, da = () => lauf === this.laufNr && this.phase === 'auf'; this.phase = 'auf'; this.steht = false; this.zw = []; this.diff = null; this.fest = this.falsch = this.sinkt = 0; this.id = id; this.bereitS = jetzt(); this.start = this.losT = this.faehrtT = null; this.vonT = jetzt(); this.fertig = 0; this.sendT = 0; this.ersterZiel = null; this.andere.clear();
-    if (ctx.menu?.open) ctx.menu.resume(); ctx.map?.close?.(); ctx.waffe?.an && ctx.waffe.weg?.(); P.lock('rennen');
+    if (ctx.menu?.open) ctx.menu.resume(); ctx.map?.close?.(); ctx.waffe?.an && ctx.waffe.weg?.(); ui.subtitle?.('', ''); P.lock('rennen');
     try {
       await ui.fade(true, 240); if (!da()) return false; const S = this.S = this._strecke(id); const platz = this.raum ? ctx.zusammen.platz ?? 0 : 1; this.platz = this.raum ? platz : 0; const q = S.punkt(-9, (platz - 1) * (S.flug ? 11.5 : 2.7));
       if (P.vehicle) P.exit(true, true); P.teleport(q.x, q.z, q.h); await Promise.race([W.loadAround?.(q.x, q.z, 600), warte(7000)]); if (!da()) return false;
@@ -77,7 +78,7 @@ export default {
     const q = this.andere.get(id) ?? { id, p: -9, f: 0, name: m.name, platz: m.platz }; q.name = m.name; q.platz = m.platz; q.t = j;
     if (d.w === 'da') { q.b = d.b === true; q.nein = null; this.andere.set(id, q); if (this.chef && this.phase === 'fahrt') this._sende({ w: 'los', t: round(this.start - j) }, id); /* kommt zu spät: sagen, wann es losging */ } else if (d.w === 'nein') { q.neinT = j; q.nein = d.g === 'nein' ? 'hat abgelehnt' : ['muss einmal neu laden', 'hat eine andere Jahreszeit'].includes(d.g) ? d.g : 'hat gerade zu tun'; this.andere.set(id, q); }
     else if (d.w === 'los' && id === this.von && Number.isFinite(d.t) && d.t > -36e5 && d.t < 8000) { if (!this.andere.has(id)) this.andere.set(id, q); const t = j + d.t - (m.laufzeit ?? 30); if (this.phase === 'auf') this.losT = min(this.losT ?? t, t); /* los geht es in _warten, sobald der eigene Wagen steht */ else if (this.phase === 'zaehlt') this.start = min(this.start, t); /* die schnellste Nachricht ist die genaueste */ }
-    else if (d.w === 's' && Number.isFinite(d.p) && Number.isFinite(d.f)) { q.nein = q.raus = null; q.weg = false; q.b = true; q.lief = true; if (id === this.von) this.faehrtT ??= j; q.p = max(-50, min(this.S?.ganz + 50 || 0, d.p)); if (!q.f && d.f > 3000 && d.f < 36e5) { q.f = d.f; this.rek.fremde(m.name, this.id, d.f); this.ersterZiel ??= j; if (this.phase === 'fahrt') this.ctx.ui.toast({ de: `${q.name} ist im Ziel: ${zeit(q.f)}` }, { icon: 'ziel' }); this._tafelNeu(); } this.andere.set(id, q); }
+    else if (d.w === 's' && Number.isFinite(d.p) && Number.isFinite(d.f)) { q.nein = q.raus = null; q.weg = false; q.b = true; q.lief = true; if (id === this.von) this.faehrtT ??= j; const p1 = max(-50, min(this.S?.ganz + 50 || 0, d.p)), dt1 = (j - (q.pT ?? j)) / 1000; q.pv = dt1 > .05 && dt1 < 1.5 ? max(0, min(260, (p1 - q.p0) / dt1)) : q.pv ?? 0; q.p0 = q.p = p1; q.pT = j; /* zwischen zwei Nachrichten rechnet frame() die Meter weiter */ if (!q.f && d.f > 3000 && d.f < 36e5) { q.f = d.f; this.rek.fremde(m.name, this.id, d.f); this.ersterZiel ??= j; if (this.phase === 'fahrt') this.ctx.ui.toast({ de: `${q.name} ist im Ziel: ${zeit(q.f)}` }, { icon: 'ziel' }); this._tafelNeu(); } this.andere.set(id, q); }
     else if (d.w === 'aus') {
       if (id === this.von && this.phase === 'auf') { this.andere.delete(id); this.ctx.ui.toast({ de: `${m.name} hat das Rennen abgesagt.` }, { icon: 'auto' }); this.raus(true); return; } if (this.phase === 'auf') { q.b = false; q.nein = 'steigt doch nicht ein'; q.neinT = j; if (this.andere.has(id)) this.ctx.ui.toast({ de: `${m.name} steigt doch nicht ein.` }, { icon: 'auto' }); return; }
       if (this.andere.has(id)) this._fort(id, q, 'ausgestiegen');
@@ -108,6 +109,7 @@ export default {
     if (this.phase === 'auf') { if (seit > 1000) this.vonT += seit; return this._warten(j); } if (this.phase === 'tafel') { if (!this.tafelZu && (this.tT = (this.tT ?? 0) - real) <= 0) { this.tT = .5; this._werte(); this._tafelNeu(); } return; }
     const v = this.v; if (!v || v.removed || P.vehicle !== v) { if (!v || v.removed) return this.aus(); if (ctx.paused) return; /* von der Schwalbe gefallen: das Rennen läuft weiter */ if (v.type !== 'schwalbe' || P.vehicle) return this.aus(); }
     if (this.phase === 'zaehlt') { const z = Math.ceil((this.start - j) / 1000); if (z < this.zahl && z > 0) { this.zahl = z; ui.banner({ de: String(z) }, '', { big: true, ms: 700 }); ctx.audio?.play?.('count'); } if (j < this.start) return this._bild(j); this.phase = 'fahrt'; this.sendT = 0; P.unlock('rennen'); ui.banner({ de: 'Los!' }, '', { big: true, ms: 800 }); ctx.audio?.play?.('go'); }
+    for (const q of this.andere.values()) if (q.pT && !q.f && !q.raus) q.p = min(this.S.ganz, q.p0 + (q.pv ?? 0) * min(.6, (j - q.pT) / 1000));
     this._fahrt(real, j);
   },
   /** Wie steht es um einen Eingeladenen: { t: Text, w: noch auf ihn warten, da: steht am Start } */
