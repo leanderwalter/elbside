@@ -7,6 +7,7 @@ import { Haus, lauschen, KUPPEL, WESTAUS, WENDEL } from './schule/haus.js';
 import { innenleben } from './schule/raeume.js';
 import { Y, EINGANG } from './schule/plan.js';
 import { grabe } from './schule/grube.js';
+import { hofpark } from './schule/hof-park.js';
 import { Bau, M, welle, bild, zufall, ton, rgb } from './lib-hundert.js';
 import { BAUM, AUSSENTUER, DACHTUER } from './schule/plan.js';
 import { baum, oeffnung, blattKarte, blattstoff } from './schule/baum.js';
@@ -160,10 +161,10 @@ export default {
     // Verbinder
     for (const [z0, z1] of [[23.54, 14.5], [-14.67, -23.69]]) for (const s of [0, 1]) { const x = s ? 2.33 : -3.63; b.wand({ a: s ? [x, z0] : [x, z1], b: s ? [x, z1] : [x, z0], y0: Y0, innen: 24.79, col: GRAU, top: welle([[0, 25.6], [2.6, 25.2], [6.2, 25.5], [z0 - z1, 25.25]]), fenster: s && z0 > 0 ? hofwand() : z0 < 0 && s ? [w(2.3, 21.8, 1.9, 1.9, { band: [W, K], bw: [.1, .4], tief: .3 }), w(6.4, 21.8, 2.6, 1.7, { band: B, bw: .4 }), w(2.6, 18.4, 2.6, 1.8, { band: B, bw: .42 }), w(6.6, 18.4, 2.2, 1.8, { band: G, bw: .4 }), w(2.5, 15.2, 2, 1.8, { band: K, bw: .4 }), w(6.3, 15.2, 2, 1.8, { k: 'arch', band: W })] : [w(2.3, 21.7, 1.9, 2, { k: 'seg', band: s ? B : G }), w(6.4, 21.7, 1.9, 2, { k: 'seg', band: s ? W : R }), w(4.4, 18.4, 5.6, 1.7, { m: [8, 2] }), w(2.5, 15.2, 2, 1.8, { k: 'arch' }), w(6.3, 15.2, 2, 1.8, { k: 'arch', band: W })] }); } yield; yield* vorbau(b); yield;
 
-    yield* daecher(b); yield; yield* eingaenge(b); yield; yield* schmuck(b); yield; yield* garten(b); yield; fassade.fertig(); koerper(b); grabe(b); yield;
+    yield* daecher(b); yield; yield* eingaenge(b); yield; yield* schmuck(b); yield; yield* garten(b); yield; fassade.fertig(); koerper(b); grabe(b); yield; const hof = yield* hofpark(b); yield;
     const haus = new Haus(ctx, b, fassade); yield* haus.bauen(); haus.tore.aussen(); yield;
-    const lampen = b.t('lampe').m, g = yield* b.fertigS('hundertwasserschule'); yield; yield* haus.tore.fertig(g); const innen = yield* innenleben(ctx, b, haus, g); yield; g.traverse((m) => { if (m.name.endsWith(':putz') || m.name.endsWith(':mosaik')) m.userData.flood = .16; if (m.name.endsWith(':kachel') || m.name.endsWith(':gold')) m.userData.flood = .5; });
-    let nacht = -1; return { object3d: g, lodDist: 700, update(dt) { innen.update(dt); const n = ctx.sky?.night ?? 0; if (Math.abs(n - nacht) > .02) { nacht = n; lampen.emissiveIntensity = .15 + n * 2.4; } } };
+    const lampen = b.t('lampe').m, g = yield* b.fertigS('hundertwasserschule'); yield; yield* haus.tore.fertig(g); yield* hof.fertig(g); const innen = yield* innenleben(ctx, b, haus, g); yield; g.traverse((m) => { if (m.name.endsWith(':putz') || m.name.endsWith(':mosaik')) m.userData.flood = .16; if (m.name.endsWith(':kachel') || m.name.endsWith(':gold')) m.userData.flood = .5; });
+    let nacht = -1; return { object3d: g, lodDist: 700, update(dt) { innen.update(dt); hof.update(dt); const n = ctx.sky?.night ?? 0; if (Math.abs(n - nacht) > .02) { nacht = n; lampen.emissiveIntensity = .15 + n * 2.4; } } };
   },
 };
 
@@ -326,15 +327,7 @@ function* schmuck(b) {
   // Gegenstück im Südwesten: Ziegelbalken von der Gebäudeecke nach Westen, der Schulweg führt darunter durch
   { const A = [-28.95, 31.75], C = [-33.5, 31.5], h0 = 16, m = 12, g = (p) => b.h(...p); b.saeule(...A, g(A) - .3, fuell([[.42, .55, '#e8ae35', 1], [.27, 1.5, '#1d4a55'], [.3, .15, '#1c1a1b'], [.28, 1.6, '#35a3b5'], [.24, .3, '#1c1a1b']], h0 - g(A) + .3), 11); b.saeule(...C, g(C) - .4, fuell([[.45, .6, '#4a3b38'], [.4, 1.6, '#e8ae35', 1], [.24, .25, '#1c1a1b'], [.22, .25, '#e2e0d6'], [.36, .5, '#c43c34', 1], [.22, .2, '#1c1a1b'], [.24, .25, '#e2e0d6']], h0 - g(C) + .4), 11); for (const p of [A, C]) b.kreis(...p, .42, g(p) - 1, h0);
     const l = Math.hypot(C[0] - A[0], C[1] - A[1]), dx = (C[0] - A[0]) / l, dz = (C[1] - A[1]) / l, P = (t, q, y) => [A[0] + dx * l * t - dz * q * .3, y, A[1] + dz * l * t + dx * q * .3], un = (t) => h0 + (t > 0 && t < 1 ? .55 * Math.sin(PI * t) ** .6 : 0), ob = (t) => h0 + .85 + Math.sin(t * 5) * .07; for (let i = 0; i < m; i++) { const t0 = -.06 + 1.13 * i / m, t1 = -.06 + 1.13 * (i + 1) / m, c = SCH[(i * 5) % 6]; b.quad('scherben', P(t1, 1, un(t1)), P(t0, 1, un(t0)), P(t0, 1, ob(t0)), P(t1, 1, ob(t1)), c); b.quad('scherben', P(t0, -1, un(t0)), P(t1, -1, un(t1)), P(t1, -1, ob(t1)), P(t0, -1, ob(t0)), c); b.quad('scherben', P(t0, 1, ob(t0)), P(t0, -1, ob(t0)), P(t1, -1, ob(t1)), P(t1, 1, ob(t1)), ton(c, .9)); b.quad('scherben', P(t1, 1, un(t1)), P(t1, -1, un(t1)), P(t0, -1, un(t0)), P(t0, 1, un(t0)), ton(c, .7)); }
-    b.quad('scherben', P(1.07, -1, un(1.07)), P(1.07, 1, un(1.07)), P(1.07, 1, ob(1.07)), P(1.07, -1, ob(1.07)), SCH[1]); b.saeule(...A, h0 + .8, [[.2, .15, '#1c1a1b'], [.36, .62, '#e8ae35', 1], [.22, .4, '#c43c34'], [.2, .9, '#35a3b5'], [.24, .2, '#c43c34', 1]], 10); b.zyl('stein', ...C, h0 + .85, h0 + 1.05, .16, '#8f8e88', 8); b.kugel('stein', C[0], h0 + 1.28, C[1], .28, '#8f8e88', 8); } yield;
-  // Brunnen auf dem Vorplatz: drei Keramikpilze
-  const fx = .5, fz = 49.5, g = b.h(fx, fz), pilz = (y, r, c, h) => { b.dreh('mosaik', fx, fz, [[.3, y - h], [r * .55, y - h * .5], [r, y - .06]], 20, '#d9d6cb'); b.dreh('keramik', fx, fz, [[r, y - .08], [r + .06, y + .02], [r * .86, y + .1]], 28, (j, i) => c[i % c.length]); b.dreh('kachel', fx, fz, [[r * .86, y + .1], [.2, y + .16]], 20, '#3b7f94'); };
-  b.dreh('keramik', fx, fz, [[.75, g - .5], [.72, g + .25], [.5, g + .5]], 18, '#1c1a1b'); pilz(g + 1.15, 1.45, ['#4fa7ac', '#3b8a95', '#7cc3c0', '#2f7682', '#4fa7ac', '#9bd0c9'], .55); b.saeule(fx, fz, g + 1.2, [[.42, .12, '#1c1a1b'], [.5, .5, '#d9d6cb', 1], [.36, .12, '#1c1a1b']]); pilz(g + 2.2, .95, ['#2f7682', '#4fa7ac', '#1f2f5c', '#7cc3c0'], .32); yield; b.saeule(fx, fz, g + 2.24, [[.32, .5, '#1c1a1b', 1]]); pilz(g + 2.95, .62, ['#f3f0e7', '#1c1a1b', '#c43c34', '#f3f0e7', '#3b8a95'], .25);
-  b.dreh('platten', fx, fz, [[2.3, g - .6], [2.3, g + .14], [2.05, g + .18], [2, g + .02], [0, g + .02]], 24, (j, i) => ['#a8614c', '#9b8c78', '#b37a5a', '#7f8a86'][(i * 3) % 4]); b.kreis(fx, fz, 1.45, g - 1, g + 3, {});
-  // Drahtspiralen als Fahrradständer im Norden
-  for (const [x, z, a, l] of [[-9, -40.5, .1, 7], [-10, -43.6, .1, 9], [9, -41, -.08, 6]]) { const y = b.h(x, z), p = [], m = Math.round(l / .36) * 3; for (let i = 0; i <= m; i++) { const t = i / m, q = i * PI / 1.5; p.push([x + Math.cos(a) * (t - .5) * l + Math.sin(a) * Math.cos(q) * .3, y + .42 + Math.sin(q) * .3, z - Math.sin(a) * (t - .5) * l + Math.cos(a) * Math.cos(q) * .3]); } b.rohr('metall', p, .028, '#232325', 3); for (let i = 0; i < 4; i++) { const t = (i + .5) / 4 - .5; b.stab('metall', [x + Math.cos(a) * t * l, y - .1, z - Math.sin(a) * t * l], [x + Math.cos(a) * t * l, y + .15, z - Math.sin(a) * t * l], .035, '#232325', 4); } b.kasten(x, z, l, .6, y - .5, y + .72, { rot: a, walkable: true }); yield; } yield;
-  // bunte Pfosten am Schulweg
-  for (let i = 0; i < 7; i++) { const x = -14 + i * 3.4, z = 41 + Math.sin(i * 1.3) * .8, y = b.h(x, z); if (Math.abs(x - fx) < 2) continue; b.saeule(x, z, y - .2, [[.12, .35, '#1f1d1e'], [.13, .4, [R, B, G, '#1f8b7a'][i % 4]], [.18, .28, [G, R, '#e2e0d6', B][i % 4], 1]], 8); b.kreis(x, z, .16, y - .5, y + .9); }
+    b.quad('scherben', P(1.07, -1, un(1.07)), P(1.07, 1, un(1.07)), P(1.07, 1, ob(1.07)), P(1.07, -1, ob(1.07)), SCH[1]); b.saeule(...A, h0 + .8, [[.2, .15, '#1c1a1b'], [.36, .62, '#e8ae35', 1], [.22, .4, '#c43c34'], [.2, .9, '#35a3b5'], [.24, .2, '#c43c34', 1]], 10); b.zyl('stein', ...C, h0 + .85, h0 + 1.05, .16, '#8f8e88', 8); b.kugel('stein', C[0], h0 + 1.28, C[1], .28, '#8f8e88', 8); }
 }
 /** Dachgärten, Baummieter, Geländer, Bänke */
 function* garten(b) {

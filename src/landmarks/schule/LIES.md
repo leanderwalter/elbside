@@ -56,6 +56,11 @@ Freiwillig: Stoff `schatten` (`b.def('schatten', moebel.schattenStoff(), { noSha
 - Gegenüber der ersten Fassung von `plan.js`: Türen von S5A, S6A und N5F sitzen jetzt am Vorplatz (z 25,1 bzw. −25,2), dazu die Dachtüren `nt3_dach` und `west_dach` und die Vorplätze `FS5`, `FS6`, `FN5`.
 - Die Fassade merkt sich `lauschen(b)` beim Bauen. Wer Fenster ändert, muss sonst nichts tun: Innenwand, Laibung, Fensterbank, Heizkörper und `R.fenster` folgen. Eine Türöffnung wählt man mit `tuer: '<id>'` am Fenster selbst.
 
+## Hof und Park: was steht und wächst (`hof-park*.js`)
+- `hof-park-plan.js` ist die einzige Quelle für Lagen (Zaun, Tor, Brunnen, Bänke, Laternen, Gehölze, Autos). `FREI` hält Auftragswege, Minispiele und Türen frei: neue Startplätze dort eintragen, dann wächst nichts darauf. Höhen kommen immer aus `world.height`.
+- `hofpark(b)` liefert `{ *fertig(g), update(dt) }`. Hecken, Brunnen und krumme Treppe liegen in den Netzen des Hauses, Möbel in `hof:sued/nord` (Stoff der Stadtmöbel, sinken in der Ferne ein), Bäume pflanzt `vegetation.plant`, Autos hängen an den festen Plätzen von `parking`.
+- Neues Möbel: Vorlage mit `Kit` bauen, `setz(vorlage, x, z, r, sichtweite)`, Kollider mit `b.kasten`/`b.kreis`. Im Winter blenden Blüten, Laub und Wasser über `material.visible` aus.
+
 ## Last
 Zeichenaufrufe: außen 0 dazu, innen höchstens +60. Je Raum höchstens 8 000 Dreiecke (Klasse eher 4 000) und 6 Stoffe. Kein neues Licht (`PointLight`, `SpotLight`), Helligkeit steckt in Eckenfarben und `lampe`. Kein `ctx.nurRaum`.
 
