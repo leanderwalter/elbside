@@ -1,7 +1,7 @@
 // Keller und Kammern: Archiv (N0A), Fahrradkeller (M0O1), Bewegungsraum (M0O3), Heizungskeller (M0O4), Lager (M2K3 Lehrmittel, N3m2). Hilfen in werk-hilfe.js.
 // Zum Anfassen: Aktenschub, Laufrad im Zentrierständer, Boxsack (pendelt mit Schwung), Korbwurf, Ventil mit Dampf und Zeiger, Skelett, die Kiste, die man nicht öffnen soll.
-import { Raum, M, BUNT, PI, N, S, W, O, HOLZ, lage, ellipse, ton, eimer, kiste, tischplatte, bild, liegend } from './werk-hilfe.js';
-import { gefaess, GLASUR } from './moebel-klasse.js';
+import { Raum, M, BUNT, PI, N, S, W, O, HOLZ, lage, ellipse, ton, eimer, kiste, tischplatte, bild, liegend, GLASUR } from './werk-hilfe.js';
+import { gefaess } from './moebel-klasse.js';
 
 /** Blechregal voller Archivkartons, Rückseite 0, Vorderseite +z (beid: von beiden Seiten) */
 const archivregal = (F, w, h = 2.1, d = .4, beid = false) => { const r = F.r; for (const s of [-1, 1]) for (const e of [.02, d - .02]) F.box('lack', s * (w / 2 - .02), 0, e, .035, h, .035, '#5d6b66', { offen: true }); for (let i = 0; i < 5; i++) { const y = .1 + i * .41; F.box('lack', 0, y, d / 2, w, .022, d, '#7d8a86', { unten: true }); let x = -w / 2 + .06; while (x < w / 2 - .16) { const q = r(), b = q < .2 ? .3 : .12, H = q < .2 ? .22 : .29; if (x + b > w / 2 - .05) break; if (q > .88) { x += .15; continue; } const n = q < .2 ? 1 : 1 + (r() * 3 | 0), L = Math.min(b * n, w / 2 - .05 - x), c = ['#b98d5a', '#a8804f', '#c9b48a', '#6b5a48', '#8c5a3a', '#5d6b7a'][r() * 6 | 0]; F.box('lack', x + L / 2, y + .022, d / 2, L - .01, H, d - .08, c); for (let k = 0; k < Math.round(L / b); k++) for (const s of beid ? [0, 1] : [1]) { const X = x + (k + .5) * b, z = s ? d - .038 : .038; F.fl('lack', [0, 0, s ? 1 : -1], [X - b * .32, y + .1, z], [X + b * .32, y + .1, z], [X + b * .32, y + .2, z], [X - b * .32, y + .2, z], '#efe6cf'); } x += L + .01; } } F.klotz(w, d, h, 0, d / 2); F.schatten(w, d, 0, d / 2, .5); };

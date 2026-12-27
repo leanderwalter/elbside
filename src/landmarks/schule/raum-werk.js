@@ -1,7 +1,7 @@
 // Werkstätten: Keramik (S0A), Druck (S0C), Textil (N0F), Hausmeister (M0W1), Werkraum (M0O2). Hilfen in werk-hilfe.js, Möbel in moebel.js.
 // Zum Anfassen: Töpferscheibe (der Topf wächst wirklich), Brennofen, Druckpresse (Blätter kommen auf die Leine), Nähmaschine (Turnbeutel werden fertig), Schlüsselbrett, Kaffee, Ständerbohrmaschine.
-import { Raum, M, BUNT, PI, N, S, W, O, HOLZ, TON, lage, ellipse, ton, hocker, eimer, dose, kiste, tischplatte, bild } from './werk-hilfe.js';
-import { gefaess, GLASUR } from './moebel-klasse.js';
+import { Raum, M, BUNT, PI, N, S, W, O, HOLZ, TON, lage, ellipse, ton, hocker, eimer, dose, kiste, tischplatte, bild, GLASUR } from './werk-hilfe.js';
+import { gefaess } from './moebel-klasse.js';
 
 /** Topf aus Ringen, dessen Umriss sich zwischen fertigen Formen bewegt. Rückgabe { g, ziel(i), tick(dt) } */
 const UMRISS = [ // Halbmesser je Höhe (0..1), Höhe

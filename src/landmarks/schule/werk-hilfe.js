@@ -15,6 +15,8 @@ export { Form, lage, eck, ellipse, ton, BUNT, F_, M, bild, liegend };
 export const PI = Math.PI, N = 0, S = PI, W = PI / 2, O = -PI / 2; // Blickrichtungen im Haus: Norden, Süden, Westen, Osten
 const DREH = { x0: O, x1: W, z0: S, z1: N }, RY = { x0: PI / 2, x1: -PI / 2, z0: 0, z1: PI };
 export const HOLZ = '#b0906a', TON = '#a8674a';
+/** Glasuren, wie sie aus einem Schulofen kommen: Salbei, Eisenrot, Honig, Rauchblau, Pflaume, Creme, Rost, Moos */
+export const GLASUR = ['#6f8f84', '#8a4a3c', '#b8975a', '#4f6684', '#6b5a70', '#ddd5c3', '#a4694a', '#66775a'];
 
 export class Raum {
   constructor(b, R, H, { ersatz = {} } = {}) { this.b = b; this.R = R; this.H = H; this.y = R.y; this.r = b.r; this.lauf = []; this.los = []; b.def('schatten', schattenStoff(), { noShadow: true }); b.ersatz = { papier: 'lack', fliese: 'lack', gold: 'metall', keramik: 'lack', glas: 'lack', ...ersatz }; }

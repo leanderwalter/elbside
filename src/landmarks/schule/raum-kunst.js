@@ -1,7 +1,7 @@
 // Kunst, Medien und Freizeit: Kunstraum (S0B), Zeichensaal (N3F), Atelier (N4C), Schachraum 0010 (S0D), Medienwerkstatt (S0E), Schülerclub (S0F), Schülerzeitung (N0C).
 // Zum Anfassen: Leinwand (das Bild ändert sich), Schachbrett (spielt eine ganze Partie nach, Figur für Figur, samt Uhr), Klappe im Studio, Kicker mit Ball und drehenden Stangen, Kopierer.
-import { Raum, M, BUNT, PI, N, S, W, O, HOLZ, lage, ellipse, ton, hocker, eimer, dose, tischplatte, pinsel, bild, liegend } from './werk-hilfe.js';
-import { gefaess, GLASUR } from './moebel-klasse.js';
+import { Raum, M, BUNT, PI, N, S, W, O, HOLZ, lage, ellipse, ton, hocker, eimer, dose, tischplatte, pinsel, bild, liegend, GLASUR } from './werk-hilfe.js';
+import { gefaess } from './moebel-klasse.js';
 
 // ---------------------------------------------------------------- Kunst
 const KUNST = ['kunst_spirale', 'kunst_zwiebeltuerme', 'kunst_baumfenster', 'kunst_schwan', 'kunst_elbnacht', 'kunst_katze', 'kunst_regentag', 'kunst_sonne', 'kunst_vonoben', 'kunst_blumen', 'kunst_eule', 'kunst_planeten', 'kunst_hausmitaugen', 'kunst_drache', 'kunst_lebensbaum', 'kunst_bruecke', 'kunst_pferd', 'kunst_fische'];
