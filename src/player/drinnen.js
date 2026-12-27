@@ -12,26 +12,31 @@ const RUHE = .35, SCHWENK = 2.1, NICKEN = .22, MOEBEL = 2.15, WEIT = 5.6; // s o
 const FUEHLER = [0, .16, -.16];
 
 export class Drinnen {
-  constructor(ctx) { this.ctx = ctx; this.waende = []; this.platten = []; this.hoch = []; this.tick = 0; this.sx = 1e9; this.sz = this.sy = 0; this.H = 3; this.V = .8; this.neig = 0; this.blick = 0; this.w = 0; this.w0 = null; this.mit = 0; this.taste = null; this.bezug = null; this.seit = 0; this.phi = null; this.maus = false; this.steht = 0; this.tuer = null; this.ab = 0; this.form = null; this.zuletzt = -9; }
+  constructor(ctx) { this.ctx = ctx; this.waende = []; this.platten = []; this.hoch = []; this.tick = 0; this.sx = 1e9; this.sz = this.sy = 0; this.H = 3; this.V = .8; this.neig = 0; this.blick = 0; this.w = 0; this.w0 = null; this.mit = 0; this.taste = null; this.bezug = this.anker = this.weg = this.still = null; this.vor = this.halt = this.seit = 0; this.phi = null; this.maus = false; this.steht = 0; this.tuer = null; this.ab = 0; this.form = null; this.zuletzt = -9; }
   /** Innenform, in der die Figur steht, sonst null. Zwischen zwei Formen (Flur und Treppenhaus) ist ein Spalt: darüber hilft die letzte hinweg */
   haus(p) { const { innen, time, world } = this.ctx, f = innen?.stock?.(p.x, p.y + 1, p.z) ?? null; if (f) { this.form = f; this.zuletzt = time.now; } else if (this.form && (time.now - this.zuletzt > .3 || !world.inGrube(p.x, p.z))) this.form = null; return this.form; }
 
   // --- Laufrichtung und Mitdrehen ---
   richtung(ix, iy) {
-    const { cam } = this.ctx, a = Math.abs(ix), b = Math.abs(iy); if (a + b < .1) { this.taste = this.bezug = this.phi = null; this.maus = false; return cam.yaw; } this.phi = Math.atan2(-ix, iy);
-    this.tasten = Math.max(a, b) > .99 && Math.min(a, b) < .01 || Math.abs(a - b) < .01 && a > .7; /* Tasten und Steuerkreuz kennen nur acht Richtungen, ein Stick lenkt stufenlos */ if (cam.quiet < RUHE) this.maus = true;
-    if (cam.wende > 0) { this.taste = this.bezug = null; return cam.yaw + cam.wende - (iy < 0 ? Math.PI : 0); } /* der Blick kehrt gerade um: „zurück“ läuft geradeaus weiter, alles andere gilt schon für den neuen Blick */
-    if (cam.mode === 'first' || !cam.follow || cam.quiet < RUHE || cam.kehrt || !this.tasten) { this.taste = this.bezug = null; return cam.yaw; }
+    const { cam, input } = this.ctx, a = Math.abs(ix), b = Math.abs(iy); if (a + b < .1) { this.taste = this.bezug = this.anker = this.phi = null; this.maus = false; return cam.yaw; } this.phi = Math.atan2(-ix, iy);
+const stick = !!input.finger || input.lastDevice === 'gamepad' && !input.klein; /* Tasten und Steuerkreuz kennen nur acht Richtungen */ if (cam.quiet < RUHE) this.maus = true;
+    if (cam.wende > 0) { this.taste = this.bezug = this.anker = null; return cam.yaw + cam.wende - (iy < 0 ? Math.PI : 0); } /* der Blick kehrt gerade um: „zurück“ läuft geradeaus weiter, alles andere gilt schon für den neuen Blick */
+    if (cam.mode === 'first' || !cam.follow || cam.quiet < RUHE || cam.kehrt) { this.taste = this.bezug = this.anker = null; return cam.yaw; } if (stick) return this._stick(this.phi, cam.yaw); this.anker = null;
     const t = Math.round(this.phi / TAU * 8); if (t !== this.taste) { this.taste = t; this.bezug = cam.yaw; this.seit = 0; } return this.bezug;
+  }
+  /** Stick und Finger wie Tasten, nur stufenlos: Zur Seite gedrückt bleibt die Richtung in der Welt stehen. Wandert der Daumen weiter (meist zurück nach vorn), gilt die alte Richtung, bis er zur Ruhe kommt */
+  _stick(phi, yaw) {
+    const jetzt = this.ctx.time.now, vorn = Math.abs(phi) < .35; this.taste = null;
+    if (this.anker != null) { if (Math.abs(wrap(phi - this.anker)) < .35) { this.weg = null; this.halt = phi; return this.bezug; } this.weg ??= jetzt; if (this.still == null || Math.abs(wrap(phi - this.vor)) > .12) { this.vor = phi; this.still = jetzt; } if (jetzt - this.still < .1 && jetzt - this.weg < .5) { this.phi = this.halt; return this.bezug + this.halt - phi; } }
+    this.weg = this.still = null; if (vorn) { this.anker = this.bezug = null; return yaw; } this.anker = this.halt = phi; this.seit = 0; return this.bezug = yaw;
   }
   /** Achse des Flurs oder Treppenhauses, wenn die Richtung h höchstens 20 Grad davon abweicht, sonst null */
   achse(h) { const S = this.ctx.schule, t = S?.raum?.typ; if (t !== 'flur' && t !== 'verbinder' && t !== 'treppe') return null; const r = S.tueren.b.rot, q = r + Math.round((h - r) / (TAU / 4)) * TAU / 4; return Math.abs(wrap(q - h)) < .35 ? q : null; }
   mitdrehen(p, sp, dt) {
-    const { cam } = this.ctx; let soll = 0; this.seit += dt; const phi = this.phi, geht = phi != null && sp > .6 && !p.locked; this.steht = phi != null && sp < .6 ? this.steht + dt : 0; if (this.steht > .3) { this.steht = 0; this.taste = null; } /* steckt vor einer Wand: ab jetzt gilt wieder, was man gerade sieht */
+    const { cam } = this.ctx; let soll = 0; this.seit += dt; const phi = this.phi, geht = phi != null && sp > .6 && !p.locked; this.steht = phi != null && sp < .6 ? this.steht + dt : 0; if (this.steht > .3) { this.steht = 0; this.taste = this.anker = null; } /* steckt vor einer Wand: ab jetzt gilt wieder, was man gerade sieht */
     if (geht && cam.follow && cam.quiet > RUHE && !(cam.wende > 0)) {
-      const zurueck = Math.abs(phi) > 2.9, fest = this.bezug != null, h = fest ? this.bezug + phi : cam.yaw + (Math.abs(phi) < .2 ? 0 : phi), A = zurueck || this.maus && cam.quiet < 1.1 ? null : this.achse(h); // wer mit der Maus schaut, darf auch schräg über den Flur
-      if (zurueck) soll = 0; else if (fest || Math.abs(phi) < .2) { const z = A ?? h; if (fest) { this.bezug = wrap(this.bezug + wrap(z - h) * K(4, dt)); } if (phi === 0 || this.seit > .16 || !fest) soll = clamp(wrap(z - cam.yaw) * 2.8, -SCHWENK, SCHWENK) * (Math.abs(phi) > 2 ? .65 : 1); }
-      else soll = Math.sign(phi) * Math.min(1.8, Math.abs(phi) * 1.5) * Math.min(1, (Math.PI - Math.abs(phi)) / 1.2);
+      const zurueck = Math.abs(phi) > 2.9, fest = this.bezug != null, h = fest ? this.bezug + phi : cam.yaw, A = zurueck || this.maus && cam.quiet < 1.1 ? null : this.achse(h); // wer mit der Maus schaut, darf auch schräg über den Flur
+      if (!zurueck && (fest || Math.abs(phi) < .35)) { const z = A ?? h; if (fest) { this.bezug = wrap(this.bezug + wrap(z - h) * K(4, dt)); } if (phi === 0 || this.seit > .16 || !fest) soll = clamp(wrap(z - cam.yaw) * 2.8, -SCHWENK, SCHWENK) * (Math.abs(phi) > 2 ? .65 : 1); }
       soll *= Math.min(1, sp / 2); cam.pitch += ((p.slide ? .4 : NICKEN) - cam.pitch) * K(.9, dt);
     }
     this.mit += (soll - this.mit) * K(soll ? 7 : 10, dt); if (cam.quiet < RUHE) this.mit = 0; /* die Maus gewinnt sofort */ if (Math.abs(this.mit) > .001) cam.yaw = wrap(cam.yaw + this.mit * dt);
