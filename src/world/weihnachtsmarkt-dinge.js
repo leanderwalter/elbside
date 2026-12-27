@@ -1,6 +1,7 @@
 // Alles auf dem Weihnachtsmarkt außer den Hütten: Baum, Pyramide, Karussell, Bühne, Krippe, Tor, Lichterketten, Stehtische, Feuerkörbe, Schnee. baue() stellt den ganzen Markt zusammen.
 import { huette, laterne, schaf, schwan, stern, zacken } from './weihnachtsmarkt-huetten.js';
-import { BAUM, BUEHNE, HAUFEN, HUETTEN, KAETHE, KARUSSELL, KETTEN, KOERBE, KRIPPE, MASTEN, PYRAMIDE, TANNEN, TISCHE, TOR } from './weihnachtsmarkt-plan.js';
+import { gestell } from './weihnachtsmarkt-rad-bau.js';
+import { BAUM, BUEHNE, HAUFEN, HUETTEN, KAETHE, KARUSSELL, KETTEN, KOERBE, KRIPPE, MASTEN, PYRAMIDE, RAD, TANNEN, TISCHE, TOR } from './weihnachtsmarkt-plan.js';
 const PI = Math.PI, TAU = PI * 2, { sin, cos } = Math;
 /** Achsen in UM.uDreh: 1 Karussell, 2 Pyramide */
 export const ACHSE = { karussell: 1, pyramide: 2 };
@@ -118,7 +119,7 @@ const feld = (b, x) => { b.feld = x < -21 ? 0 : x < 1.5 ? 1 : 2; b.feldF = x < -
 export function* baue(b, H) {
   const setz = (n, x, z, rot, r, fn, y = H(x, z)) => { feld(b, x); b.boden = y; b.gruppe(() => b.at(x, y, z, rot, fn), { n, x, z, r }); b.boden = null; };
   for (const h of HUETTEN) { setz('huette' + h.nr, h.x, h.z, h.rot, 1.8, () => huette(b, h)); yield; }
-  for (const [n, o, r, fn] of [['baum', BAUM, 2.4, baum], ['baumstern', BAUM, .05, baumstern], ['pyramide', PYRAMIDE, 2.3, pyramide], ['karussell', KARUSSELL, 4, karussell], ['buehne', BUEHNE, 3.2, buehne], ['krippe', KRIPPE, 2.4, krippe], ['tor', TOR, 0, tor]]) { setz(n, o.x, o.z, o.rot ?? 0, r, () => fn(b)); yield; }
+  for (const [n, o, r, fn] of [['baum', BAUM, 2.4, baum], ['baumstern', BAUM, .05, baumstern], ['pyramide', PYRAMIDE, 2.3, pyramide], ['karussell', KARUSSELL, 4, karussell], ['buehne', BUEHNE, 3.2, buehne], ['krippe', KRIPPE, 2.4, krippe], ['rad', RAD, 2.6, gestell], ['tor', TOR, 0, tor]]) { setz(n, o.x, o.z, o.rot ?? 0, r, () => fn(b)); yield; }
   for (const [i, [x, z]] of TISCHE.entries()) setz('tisch' + i, x, z, i, .5, () => stehtisch(b, i)); for (const [i, [x, z]] of KOERBE.entries()) setz('korb' + i, x, z, i, .5, () => feuerkorb(b)); yield; for (const [i, [x, z, h]] of TANNEN.entries()) setz('tanne' + i, x, z, i * 1.3, .5, () => tanne(b, h, i)); yield; for (const [i, [x, z]] of MASTEN.entries()) setz('mast' + i, x, z, i * .7, .2, () => mast(b, i)); yield;
   for (const [i, [x, z, r]] of HAUFEN.entries()) setz('schnee' + i, x, z, i, r, () => b.in('grob', () => { b.lump(r * .8, { y: r * .06, sy: .55, c: '#eef3fa', tex: 'schnee', noise: .14, r: .95 }); b.lump(r * .45, { x: r * .5, y: .02, z: r * .3, sy: .5, c: '#e6edf6', tex: 'schnee', noise: .16, r: .95 }); if (i % 3 === 0) { b.box(.05, 1.2, .05, { x: -r * .2, y: .1, rz: .22, c: '#8a5f36' }); b.box(.34, .4, .03, { x: -r * .2 + .03, y: .12, rz: .22, c: '#54708a' }); } })); yield;
   for (const [i, k] of KETTEN.entries()) { const [ax, az] = MASTEN[k[0]], [ex, ez] = MASTEN[k[1]], x = (ax + ex) / 2, z = (az + ez) / 2; feld(b, x); b.gruppe(() => kette(b, [ax, H(ax, az) + 6.35, az], [ex, H(ex, ez) + 6.35, ez]), { n: 'kette' + i, x, z, r: 0 }); } yield;
