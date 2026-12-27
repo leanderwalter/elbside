@@ -148,7 +148,7 @@ export class Nachbearbeitung {
     const e = this.mE.uniforms; e.t.value = this.klar.textures[0]; e.tR.value = this.klar.textures[1]; blit(r, this.mE, null); r.setRenderTarget(null); this.uhr?.aus(); this.rechen = performance.now() - (document.timeline?.currentTime ?? 0); // so lange hat der Prozessor an diesem Bild gerechnet
   }
   /** Spielszene zeichnen, ohne das, was Häuser verdecken (gfx/sicht.js) */
-  _szene(r, scene, c) { const s = this.ctx.sicht; s.offen = true; try { r.render(scene, c); } finally { s.offen = false; } }
+  _szene(r, scene, c) { const s = this.ctx.sicht, weg = s.ruhe(scene); s.offen = true; try { r.render(scene, c); } finally { s.offen = false; for (const o of weg) o.visible = true; } }
   /** Bildmaßstab: der größte, bei dem die Grafikkarte sicher 60 Bilder/s schafft (Zeit je Bild um ZIEL). Zeit = FEST + Anteil mal Bildpunkte, daraus folgt der passende Maßstab in einem Schritt.
    *  Suche (Start hinter dem Ladebild, Losfahren, Ortswechsel, neues Spiel): alle Viertelsekunde ein Schritt, nach 1 bis 3 s steht er. Danach ruhig: hinunter über 14 ms oder wenn Bilder ausfallen, hinauf erst nach 2,5 s klarer Luft.
    *  Über 16 ms misst die Uhr zu viel (Aufträge überlappen), darum hinunter höchstens ein Fünftel je Schritt. Der Bildschirm braucht die Karte auch: Fallen Bilder aus, obwohl der Prozessor früh fertig war, geht es ein Stück hinunter, und der Maßstab davor bleibt

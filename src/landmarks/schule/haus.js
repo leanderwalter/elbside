@@ -4,7 +4,7 @@
 // Ein Raum ist hier ein Vieleck mit Boden und Decke. Jede Kante sucht sich ihre Löcher: Türen und Durchgänge aus der Liste, Fenster aus der Fassade dahinter (auf den Raum beschnitten, läuft eines über eine Trennwand, bekommt jeder Raum sein Stück).
 import * as THREE from 'three';
 import { form, versatz, ton, rgb } from '../lib-hundert.js';
-import { Y, ETAGE, LICHT, EINGANG, AX, SUED, NORD, MX, MZ, VERB, TREPPE, AUSSENTUER, DACHTUER, BAUM, RAUM, FLUR, raum, etage } from './plan.js';
+import { Y, ETAGE, LICHT, EINGANG, AX, SUED, NORD, MX, MZ, VERB, TREPPE, AUSSENTUER, DACHTUER, BAUM, RAUM, FLUR, raum, etage, torlinie } from './plan.js';
 import { InnenBau } from './stoffe.js';
 import { treppenhaus, wendel, treppenmass } from './haus-treppen.js';
 import { Tueren } from './tueren.js';
@@ -199,6 +199,7 @@ export class Haus {
     const { pts, y, h, etage: e } = s, B = this.B(s.trakt + e), K = { box: kasten(pts), y, h: s.decke ? 5.4 : h, fenster: [], lampen: [], grund: [s.art === 'flur' ? .2 : .24, .22] }, [x0, z0, x1, z1] = K.box, w = x1 - x0, d = z1 - z0, R = s.R, flur = s.art !== 'raum'; s.K = K; if (R) { R.K = K; R.fenster = []; R.E = ETAGE[Math.min(e, 5)]; this.raeume.push(R); this.byId.set(R.id, s); }
     const kan = pts.map((p, i) => { const q = pts[(i + 1) % pts.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = [-(q[1] - p[1]) / L, (q[0] - p[0]) / L]; return { p, q, n, ohne: s.ohne === 'z0' && n[1] > .9, ...this.loecher(p, q, n, y, y + h) }; });
     if (s.shed) { const [x, v] = s.shed, p = v > 0 ? [x, z1] : [x, z0], q = v > 0 ? [x, z0] : [x, z1]; kan.push({ p, q, n: [v, 0], hoch: [24.18, 26.6], ...this.loecher(p, q, [v, 0], 24.18, 26.58) }); }
+    s.tor = kan.flatMap((k) => k.H.filter((q) => q.art === 'fenster' || q.art === 'aussen').map((q) => torlinie(k.p, k.r, q.k)));
     const seite = (n) => Math.abs(n[1]) > .8 ? n[1] > 0 ? 'z0' : 'z1' : n[0] > 0 ? 'x0' : 'x1';
     for (const k of kan) for (const q of k.H) if (q.art === 'fenster' || q.art === 'aussen') { const mitte = (q.k[0] + q.k[2]) / 2, my = (q.k[1] + q.k[3]) / 2, A = (q.k[2] - q.k[0]) * (q.k[3] - q.k[1]); if (q.art === 'fenster') { const g = this._gelaende(k, q); K.fenster.push({ p: [k.p[0] + k.r[0] * mitte - k.n[0] * .1, my, k.p[1] + k.r[1] * mitte - k.n[1] * .1], n: k.n, A: Math.max(.2, A * (1 - .7 * g)) }); if (R && !k.hoch) { const u = Math.abs(k.r[0]) > .7 ? 0 : 1, a = k.p[u] + k.r[u] * q.k[0], c = k.p[u] + k.r[u] * q.k[2]; R.fenster.push({ seite: seite(k.n), a0: +Math.min(a, c).toFixed(3), a1: +Math.max(a, c).toFixed(3), y0: +q.k[1].toFixed(3), y1: +q.k[3].toFixed(3) }); } } }
     // Leuchten
