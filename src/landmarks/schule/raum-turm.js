@@ -5,7 +5,7 @@ import { NORD, WEST, SUED, OST, sparen, stellen, haengen, ablauf, reihum, ort, s
 import { wandkleid } from './saal-wand.js';
 import { edition } from '../../core/edition.js';
 
-const SCHWARZ = '#1a1b1d', TON = '#a0634a', TOPF = '#8a8d8b', GRAU = ['#596067', '#6b7177', '#596067', '#636a70', '#596067', '#6b7177', '#636a70'];
+const TULPEN = ['#a83440', '#d9b45a', '#c4704a', '#e9dcc8', '#b5647a', '#e9dcc8', '#c98a8e'], SCHWARZ = '#1a1b1d', TON = '#a0634a', TOPF = '#8a8d8b', GRAU = ['#596067', '#6b7177', '#596067', '#636a70', '#596067', '#6b7177', '#636a70'];
 /** Papierflieger; frei = eigenes Teil 'flieger', Nase nach vorn (+z) */
 const flieger = (g, x, y, z, a, s, c) => { const C0 = Math.cos(a), S0 = Math.sin(a), P = (u, h, v) => [x + (u * C0 + v * S0) * s, y + h * s, z + (-u * S0 + v * C0) * s], N = P(0, .02, .17), H = P(0, -.05, -.13); for (const e of [-1, 1]) { const A = P(e * .1, .035, -.13), B = P(e * .012, .02, -.13); for (const [p, q, r, f] of [[N, A, B, c], [N, B, H, ton(c, .8)]]) { g.tri('lack', p, q, r, f); g.tri('lack', p, r, q, ton(f, .85)); } } };
 const papierflieger = stueck('papierflieger', { farbe: '#f6f4ec', s: 1.15 }, (F, o) => F.teil('flieger', [0, 0, 0], [0, 1, 0], (g) => flieger(g, 0, 0, 0, 0, o.s, o.farbe)));
