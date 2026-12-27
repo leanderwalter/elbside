@@ -172,7 +172,7 @@ export class Haus {
 
   // ---------------------------------------------------------------- Räume
   _liste() {
-    const S = [], KLASSE = { wc: 1, kueche: 1 }, fuss = (e, typ, i) => { const E = ETAGE[Math.min(e, 5)]; return KLASSE[typ] ? ['fliese', '#d9d6cc'] : e < 2 ? ['platten', ton(E.boden, 1.35 + (i % 3 - 1) * .12)] : ['boden', ton(E.boden, [1, .82, 1.12, .93, 1.05][i % 5])]; };
+    const S = [], KLASSE = { wc: 1, kueche: 1 }, fuss = (e, typ, i) => { const E = ETAGE[Math.min(e, 5)]; return KLASSE[typ] ? ['fliese', '#d9d6cc'] : typ === 'aula' ? ['boden', '#7f97a4'] /* belegt: glänzend graublau */ : e < 2 ? ['platten', ton(E.boden, 1.35 + (i % 3 - 1) * .12)] : ['boden', ton(E.boden, [1, .82, 1.12, .93, 1.05][i % 5])]; };
     RAUM.forEach((R, i) => {
       if (R.typ === 'loggia' || R.typ === 'sternwarte') return; const o = { id: R.id, R, pts: R.umriss ?? R4(R.x0, R.z0, R.x1, R.z1), y: R.y, h: R.h, etage: R.etage, trakt: R.trakt, art: R.typ === 'foyer' ? 'foyer' : R.typ === 'galerie' ? 'flur' : 'raum', fuss: fuss(R.etage, R.typ, i) };
       if (R.sheddach) { const q = R.sheddach, w = R.id[2] === 'W', y = 24.18; o.decke = w ? [[R.x0, y], [q.x0, y], [q.x0 + .2, q.y0], [R.x1, q.y0 + (q.y1 - q.y0) * (R.x1 - q.x0) / (q.x1 - q.x0)]] : [[R.x0, q.y0 + (q.y1 - q.y0) * (R.x0 - q.x0) / (q.x1 - q.x0)], [q.x1 - .2, q.y1], [q.x1, y], [R.x1, y]]; o.shed = w ? [q.x0 + .2, 1] : [q.x1 - .2, -1]; }
