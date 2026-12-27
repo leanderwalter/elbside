@@ -7,7 +7,7 @@ Alles im örtlichen System von `hundertwasserschule.js` (x Osten, z Süden, y We
 |---|---|---|
 | `plan.js` | Etagen, Räume, Flure, Treppen, Türen, Bäume (nur Daten) | fest |
 | `haus.js` | Rohbau: Decken, Wände, Innenschale mit Fensterlöchern, Treppen, Flurwände mit Etagenfarben, Kollision, `ctx.innen`-Räume | Rohbau |
-| `tueren.js` | alle Türen: schwingen von selbst auf, wenn man auf 1,5 m herankommt; Kollider nur bei geschlossener Tür | Rohbau |
+| `tueren.js` | alle Türen: schwingen von selbst auf, bevor man da ist; Kollider nur bei geschlossener Tür | Rohbau |
 | `stoffe.js` | die festen Stoffe des Hauses, einmal angelegt und vorgewärmt | Rohbau |
 | `raeume.js` | sammelt `raum-*.js`, baut Räume erst, wenn man in der Nähe ist, schaltet sie an/aus | Rohbau |
 | `moebel.js` | Möbelbaukasten | Möbel |
@@ -51,7 +51,7 @@ Freiwillig: Stoff `schatten` (`b.def('schatten', moebel.schattenStoff(), { noSha
 - **`leben.js`** wird geladen, wenn es da ist: `export function* leben(ctx, b, schule)` (oder gewöhnliche Funktion) läuft einmal, sobald alle Räume im Umkreis stehen; Rückgabe `{ update(dt) }`.
 - **`baum.js`**: `haus.js` ruft `yield* nische(b, B)` je Baumraum selbst auf. `baum(b, B)` ruft der Außenbau.
 - **`bilder.js`**: `raeume.js` hängt `textur()` an den Stoff `tafel` und zeichnet mit `zeichnen(ctx)` als Erstes. Raumschilder neben den Türen: `ctx.schule.tueren.liste` hat je Tür `{ id, R, x, z, y, n (zeigt in den Flur), b, h }`; ein Modul für `flur` kann sie mit `raumschild` aufhängen.
-- **Türen** gehen auf, wenn die Figur auf .8 m heran ist oder ab 1,5 m darauf zugeht, vom Kommenden weg. Für andere Figuren: `ctx.schule.tueren.anstossen(X, y, Z, dauer)` (Welt), kurz vor der Tür aufrufen. `kol` ist nur gesetzt, solange die Tür ganz zu ist.
+- **Türen** gehen auf, wenn die Figur auf .85 m heran ist oder darauf zugeht (ab 1,7 m, im Rennen bis 3,6 m), vom Kommenden weg. Für andere Figuren: `ctx.schule.tueren.anstossen(X, y, Z, dauer)` (Welt), kurz vor der Tür aufrufen. `kol` ist nur gesetzt, solange die Tür ganz zu ist.
 - **Treppen**: `haus.treppen` = `TREPPE` mit `zA` (Kante zum Flur), `zE` (Rückwand), `s`, `tn` (Tiefe Geschosspodest), `run`, `U` (Lauf nach oben, x0..x1) und `V` (Lauf nach unten). Halbpodest auf `Y[e] + 1.65`. Weg nach oben: Flur, `U`, Podest, `V`, Flur. ST1 endet im Dach des Westturms (34,63), NT2 in der Turmstube, von dort `WENDEL` in die Sternwarte.
 - Gegenüber der ersten Fassung von `plan.js`: Türen von S5A, S6A und N5F sitzen jetzt am Vorplatz (z 25,1 bzw. −25,2), dazu die Dachtüren `nt3_dach` und `west_dach` und die Vorplätze `FS5`, `FS6`, `FN5`.
 - Die Fassade merkt sich `lauschen(b)` beim Bauen. Wer Fenster ändert, muss sonst nichts tun: Innenwand, Laibung, Fensterbank, Heizkörper und `R.fenster` folgen. Eine Türöffnung wählt man mit `tuer: '<id>'` am Fenster selbst.
@@ -106,9 +106,11 @@ mieter('S3')             // Eintrag aus BAUM
 
 ## Flure, Treppen, WC
 - `raum-flur.js` (flur, verbinder, treppe, galerie): `stelle()` setzt Stücke aus `DING` in die freien Wandstrecken (`frei()`/`sperre()`), nie vor Türen und Durchgänge. Neues Wandstück = Eintrag in `DING` mit Breite `w` und Ausladung `tief`.
-- `flur-schmuck.js`: Farben je Etage (`THEMA`) und die Themenstücke (Säule, Sonne, Flammen, Fische, Regenbogen, Statuen …).
+- `flur-bilder.js`: eigene Bildtafel der Flure (Stoff `flurtafel`): Wegweiser aus `plan.js`, Etagen- und Treppenschilder, Schriftzüge über Durchgängen, Schülerarbeiten in Schwarz-Weiß, Schautafel. `b.def('flurtafel', yield* flurtafel(), { uv: true })`, dann `haenge(b, name, x, y, z, ry, w, o)`.
+- `flur-teile.js`: Lichtschalter, Steckdosen, Rauchmelder, Kabelkanal, Bilderleiste.
+- `haus.js: _durchgaenge()` baut Pfeilerpaare mit Unterzug und offen stehende Brandschutztüren; `haus.stellen` nennt ihre Plätze, `raum-flur.js` lässt sie frei.
 - `raum-wc.js`: vier Toiletten, Kritzeleien als eigenes kleines Bild.
-- Sockelwelle: `sock.w(p)` gibt je Ecke an, wie stark sie wogt; so läuft sie an Fluren ruhig in die Treppe über. Die Welle hängt an x + z und bricht an Wandecken nicht.
+- Sockel: gerade Kante auf 1,34 m im Shader (`stoffe.js`), samt Streifen, schwarzer Leiste, Kontaktschatten und Abrieb. `b.sock = { z: Etage + 1, y }`, im Treppenhaus `f(p)` statt `y`: dann läuft die Kante gerade die Treppe mit.
 - Fassadenöffnungen für Flure stehen in `GANG` (haus.js). Stoßen dort zwei Fassadenstücke aneinander, braucht jedes seinen eigenen Eintrag, sonst bleibt die Wand zu.
 ## Leben im Haus (`leben.js`, `leben-*.js`)
 `ctx.schule.leben` läuft nur drinnen, ab 26 m Abstand und während Missionen, Minispielen und Filmen ist alles abgebaut. Der Betrieb hängt nur an `ctx.sky.hour`, der Plan steht in `leben-plan.js` (Unterricht mit Pausen 8 bis 14, AGs bis 17, Hausmeister und Reinigung bis 22; ab Heiligabend Ferien in der Winteredition).
