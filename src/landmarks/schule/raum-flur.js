@@ -77,8 +77,8 @@ const DING = {
 const WEIT = new Set(['flucht', 'loescher', 'hinweis', 'papierkorb', 'spinde', 'bank', 'bilder']);
 function* stelle(b, W, liste, r, X, { tiefe = 1, luft = .1 } = {}) { const rest = []; for (const n of liste) { const d = DING[n], pl = []; if (!d) continue; if (d.tief <= tiefe) for (const w of W) for (const [a, c] of frei(w, d.w)) pl.push([w, a, c]); if (!pl.length) { rest.push(n); continue; } let z = pl[r() * pl.length | 0]; const da = (X.da ??= {})[n] ??= []; if (WEIT.has(n) && da.length) { const weit = ([w, a, c]) => { const p = w.P((a + c) / 2, 0); return Math.min(...da.map((q) => Math.hypot(p[0] - q[0], p[2] - q[2]))); }; z = pl.reduce((p, q) => weit(q) > weit(p) ? q : p); } const [w, a, c] = z, o = c - a - d.w, s = a + d.w / 2 + (o < .5 ? o / 2 : r() < .5 ? luft : o - luft); da.push(w.P(s, 0)); d.bau(b, w, s, r, X); sperre(w, s - d.w / 2 - .06, s + d.w / 2 + .06); yield; } return rest; }
 const mische = (l, r) => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = r() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
-// jede vierte Arbeit ist ein farbiges Schülerbild aus der großen Tafel, sonst Schwarz-Weiß
-const bildlager = (id) => { const r = zufall(nr(id)), l = mische(kunstwerke, r), f = mische(namen('kunst_'), r); let i = nr(id) % 4; return () => ++i % 4 ? l[i % l.length] : f[i % f.length]; };
+// jede sechste Arbeit ist ein farbiges Schülerbild aus der großen Tafel, sonst Schwarz-Weiß
+const bildlager = (id) => { const r = zufall(nr(id)), l = mische(kunstwerke, r), f = mische(namen('kunst_'), r); let i = nr(id) % 4; return () => ++i % 6 ? l[i % l.length] : f[i % f.length]; };
 
 // ================================================================ Flur
 function* flur(b, R, H) {
