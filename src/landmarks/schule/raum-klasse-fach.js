@@ -60,7 +60,7 @@ const KRAM = {
     const q = L.suche('hinten', 1.6, .9, 0, .9) ?? L.suche('licht', 1.6, .9, 0, .9); if (q) { const [X, Z] = q.w.P(q.a, .46), s = M.sofa(b, X, R.y, Z, q.rot, { sitze: 2, farbe: wahl(b, ['#5c626a', '#5f6b62']) }); for (const p of s.plaetze) S.H.platz({ raum: R.id, ...p }); } yield; aufhaengen(L, wahl(b, ['hinten', 'flur']), 'ruhe', .24, 1.6); yield; const g = L.suche('hinten', .95, .36, 0, 2) ?? L.suche('flur', .95, .36, 0, 2); if (g) M.regal(b, g.x, R.y, g.z, g.rot, { inhalt: 'buecher', dichte: .7, oben: false }); yield;
   },
   *raute(S) { // Klassenraum ohne festes Fach
-    const { b, L, R } = S; aufhaengen(L, wahl(b, ['licht', 'flur']), wahl(b, ['ag_schach', 'ag_chor', 'fundsachen', 'plakat_band']), .3, 1.6); const q = L.suche('hinten', .95, .36, 0, 2) ?? L.suche('licht', .95, .36, 0, 2); if (q) M.regal(b, q.x, R.y, q.z, q.rot, { inhalt: wahl(b, ['buecher', 'kisten', 'ordner']), oben: false, dichte: L.W < 8 ? .9 : .7 }); yield; const [n, w] = wahl(b, [['karte_europa', 1.2], ['poster_formeln', .75], ['poster_zeitstrahl', 1.5]]); aufhaengen(L, S.raute === 'hinten' ? 'flur' : 'hinten', n, w, 1.68, { kipp: 0 }); yield;
+    const { b, L, R } = S; aufhaengen(L, wahl(b, ['licht', 'flur']), wahl(b, ['ag_schach', 'ag_chor', 'fundsachen', 'plakat_band']), .3, 1.6); const q = L.suche('hinten', .95, .36, 0, 2) ?? L.suche('licht', .95, .36, 0, 2); if (q) M.regal(b, q.x, R.y, q.z, q.rot, { inhalt: wahl(b, ['buecher', 'kisten', 'ordner']), oben: false, dichte: L.W < 8 ? .8 : .5 }); yield; const [n, w] = wahl(b, [['karte_europa', 1.2], ['poster_formeln', .75], ['poster_zeitstrahl', 1.5]]); aufhaengen(L, S.raute === 'hinten' ? 'flur' : 'hinten', n, w, 1.68, { kipp: 0 }); yield;
   },
 };
 const RING = new THREE.RingGeometry(.94, 1, 40);

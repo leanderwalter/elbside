@@ -17,7 +17,7 @@ export const vorbereiten = (b) => { b.ersatz = { papier: 'wand', stoff: 'wand', 
 
 // ---------------------------------------------------------------- Sitzordnungen
 /** Tischreihe an (u, v), Blick h; meldet Plätze und Belegung */
-export function reihe(S, u, v, h, n, o = {}) { const { b, L, R, H } = S, [x, z] = L.p(u, v), w = o.w ?? 1.3, q = M.tischreihe(b, x, R.y, z, h, { n, farbe: S.farbe, stuhl: S.stuhl, w, kram: L.W < 5 || b.r() < .6, ranzen: L.W < 5 || b.r() < .35, jacken: L.W < 5 || b.r() < .6, ...o }); for (const p of q.plaetze) H.platz({ raum: R.id, ...p }); L.nimm(...fuss(L, u, v, h, n, w), .8); L.boden.at(-1).tisch = true; return q; }
+export function reihe(S, u, v, h, n, o = {}) { const { b, L, R, H } = S, [x, z] = L.p(u, v), w = o.w ?? 1.3, q = M.tischreihe(b, x, R.y, z, h, { n, farbe: S.farbe, stuhl: S.stuhl, w, kram: L.W < 5 || b.r() < .4, ranzen: L.W < 5 || b.r() < .2, jacken: L.W < 5 || b.r() < .4, ...o }); for (const p of q.plaetze) H.platz({ raum: R.id, ...p }); L.nimm(...fuss(L, u, v, h, n, w), .8); L.boden.at(-1).tisch = true; return q; }
 /** Grundfläche der Tischreihe im Maß des Raums */
 const fuss = (L, u, v, h, n, w = 1.3) => { const l = n * (w + .02) / 2, c = Math.abs(cos(h - L.h.tafel)), s = Math.abs(sin(h - L.h.tafel)), a = l * c + .28 * s, d = l * s + .28 * c; return [u - a, u + a, v - d, v + d]; };
 /** wie reihe, aber nur, wo der Boden frei ist (Tür, Pult, Baum) */
@@ -26,15 +26,15 @@ const stell = (S, u, v, h, n, o) => S.L.frei(...fuss(S.L, u, v, h, n, o?.w), tru
 const spalten = (W, n, w = 1.3) => { const l = W > 8 ? .55 : .3, r = W > 8 ? .55 : .06, g = (W - l - r - n * w) / (n - 1); return Array.from({ length: n }, (_, i) => l + w / 2 + i * (w + g)); };
 const V0 = 2.6; // erste Reihe
 const SITZ = {
-  *reihen(S, o = {}) { // Doppeltische hintereinander
-    const { L } = S, U = spalten(L.W, L.W < 5 ? 2 : L.W < 8 ? 3 : 4), m = L.W > 5 && L.W < 8 && !o.hoch ? 4 : 3, d = m > 3 ? 1.13 : 1.3; for (let j = 0; j < m; j++) { for (const u of U) stell(S, u + krumm(S, .04), V0 + j * d + krumm(S, .05), L.h.tafel + krumm(S, .02), 1, o); yield; }
+  *reihen(S, o = {}) { // Doppeltische hintereinander; in großen Zimmern bleibt eine Ecke hinten frei
+    const { L } = S, U = spalten(L.W, L.W < 5 ? 2 : L.W < 8 ? 3 : 4), m = L.W > 5 && L.W < 8 && !o.hoch ? 4 : 3, d = m > 3 ? 1.13 : 1.3; for (let j = 0; j < m; j++) { for (const u of U) if (L.W < 5 || o.hoch || j < m - 1 || u !== U[U.length - 1]) stell(S, u + krumm(S, .04), V0 + j * d + krumm(S, .05), L.h.tafel + krumm(S, .02), 1, o); yield; }
   },
   *hoch(S) { yield* SITZ.reihen(S, { hoch: true, kram: false, ranzen: false }); },
   *ustellung(S) { // die Schenkel schauen nach innen
     const { L } = S, W = L.W, g = W < 5 ? 0 : W < 8 ? .85 : 2.1, a0 = 1.05 + g, a1 = W - .95 - g, n = 2, l = n * 1.32, v = V0 + l / 2 - .2; for (const [u, h] of [[a0, L.h.flur], [a1, L.h.licht]]) { stell(S, u, v, h, n); yield; } stell(S, (a0 + a1) / 2, V0 + l + .42, L.h.tafel, max(1, Math.floor((a1 - a0 + .2) / 1.32))); yield;
   },
   *gruppen(S) { // vier Leute um zwei Tische
-    const { L } = S, U = spalten(L.W, L.W < 5 ? 2 : 3); for (const [v, k] of [[3.15, 0], [5.4, 1]]) for (const u of U) { if (L.W > 5 && k && u === U[1] && S.b.r() < .5) continue; const a = krumm(S, .03), v0 = v + krumm(S, .08); if (!L.frei(u - .6, u + .6, v0 - .56, v0 + .56, true)) continue; reihe(S, u, v0 - .28, L.h.hinten + a, 1); reihe(S, u, v0 + .28, L.h.tafel + a, 1); yield; }
+    const { L } = S, U = spalten(L.W, L.W < 5 ? 2 : 3); for (const [v, k] of [[3.15, 0], [5.4, 1]]) for (const u of U) { if (L.W > 5 && k && u === U[1]) continue; /* hinten in der Mitte bleibt Platz zum Durchgehen */ const a = krumm(S, .03), v0 = v + krumm(S, .08); if (!L.frei(u - .6, u + .6, v0 - .56, v0 + .56, true)) continue; reihe(S, u, v0 - .28, L.h.hinten + a, 1); reihe(S, u, v0 + .28, L.h.tafel + a, 1); yield; }
   },
   *klausur(S) { // einzeln, weit auseinander, auf jedem Tisch ein Blatt
     const { L, b, R } = S, U = spalten(L.W, L.W < 5 ? 3 : L.W < 8 ? 4 : 5, .65), m = L.W < 8 ? 4 : 3; for (let j = 0; j < m; j++) { const v = V0 + j * 1.2; if (v > L.D - .9) break; for (const u of U) { if (!stell(S, u, v, L.h.tafel, 1, { w: .65, kram: false, ranzen: false, jacken: false })) continue; const [x, z] = L.p(u, v + .05), [sx, sz] = L.p(u + .14, v + .05); S.blatt(b, 'blatt_klausur', x, R.y + .744, z, L.h.tafel + krumm(S, .3), .2); b.stab('lack', [sx, R.y + .75, sz - .07], [sx + .02, R.y + .75, sz + .07], .005, '#2e3f63', 3); } yield; }
@@ -80,13 +80,15 @@ function technik(S) {
   for (const [n, t] of [['hinten', .3], ['flur', .75]]) { const w = L.wand(n), a = w.lo + (w.hi - w.lo) * t; if (!w.voll && L.wandfrei(w, a - .1, a + .2, R.y + .2, R.y + .4)) auf(w, a, .3, 2); }
   { const [x, z] = L.p(L.W * .5 + .35, L.D * .5 + .3), y = R.y + R.h; b.dreh('lack', x, z, [[0, y - .05], [.035, y - .05], [.052, y - .032], [.055, y]], 12, '#f3f2ed'); }
 }
+/** Dreiecke bisher: volle Zimmer verzichten auf Zugaben */
+const dreiecke = (b) => { let n = 0; for (const q of b.T.values()) n += q.i.length / 3; return n; };
 /** Schränke, Haken, Papierkorb, Aushänge, Bilder: was noch frei ist */
 export function* raender(S) {
   const { b, L, R, tag } = S, y = R.y, r = b.r, [tw, tq] = tuerwand(L), wo = tw ? ((tq.a0 + tq.a1) / 2 - tw.lo) / (tw.hi - tw.lo) : .5, nah = { wo };
   { const s = L.suche('hinten', 1.02, .5, 0, 1.95) ?? L.suche('flur', 1.02, .5, 0, 1.95); if (s) M.schrank(b, s.x, y, s.z, s.rot, { w: 1, k: 'lack', farbe: '#c9ae88', tuer: '#d0b690' }); } yield;
-  if (L.W < 8 && r() < .7) { const g = L.suche('hinten', 1.25, .32, 0, 1.75) ?? L.suche('flur', 1.25, .32, 0, 1.75); if (g) M.garderobe(b, g.x, y, g.z, g.rot, { w: 1.2, haken: 6, voll: L.W < 5 ? .5 : .35, bank: false }); } yield;
-  { const p = L.suche('flur', 1.08, .34, 0, .66, nah) ?? L.suche('hinten', 1.08, .34, 0, .66) ?? L.suche('vorn', 1.08, .34, 0, .66), e = p ?? L.suche('flur', .32, .32, 0, .4) ?? L.suche('hinten', .32, .32, 0, .4) ?? L.suche('vorn', .32, .32, 0, .4); if (e) { const [x, z] = e.w.P(e.a, .19); M.papierkorb(b, x, y, z, e.rot, { art: p ? 'trio' : 'papier' }); } } yield;
-  if (L.W < 8 && r() < .5) { const t = L.suche('hinten', .5, .5, 0, 1.6) ?? L.suche('licht', .5, .5, 0, 1.6); if (t) { const [x, z] = t.w.P(t.a, .27); M.zimmerpflanze(b, x, y, z, t.rot, { art: wahl(b, ['gummibaum', 'palme']), h: 1.1 + r() * .3, topf: '#d9d5ca' }); } } yield;
+  if (r() < .7 && dreiecke(b) < 5300) { const g = L.suche('hinten', 1.25, .32, 0, 1.75) ?? L.suche('flur', 1.25, .32, 0, 1.75); if (g) M.garderobe(b, g.x, y, g.z, g.rot, { w: 1.2, haken: 6, voll: L.W < 5 ? .5 : .35, bank: false }); } yield;
+  { const p = L.suche('flur', 1.08, .34, 0, .66, nah) ?? L.suche('hinten', 1.08, .34, 0, .66) ?? L.suche('vorn', 1.08, .34, 0, .66), e = p ?? L.suche('flur', .32, .32, 0, .4) ?? L.suche('hinten', .32, .32, 0, .4) ?? L.suche('vorn', .32, .32, 0, .4); if (e) { const [x, z] = e.w.P(e.a, .19); M.papierkorb(b, x, y, z, e.rot, { art: p && dreiecke(b) < 7100 ? 'trio' : 'papier' }); } } yield;
+  if (r() < .5 && dreiecke(b) < 5700) { const t = L.suche('hinten', .5, .5, 0, 1.6) ?? L.suche('licht', .5, .5, 0, 1.6); if (t) { const [x, z] = t.w.P(t.a, .27); M.zimmerpflanze(b, x, y, z, t.rot, { art: wahl(b, ['gummibaum', 'palme']), h: 1.1 + r() * .3, topf: '#d9d5ca' }); } } yield;
   // Aushang neben der Tür: Stundenplan, Hausordnung
   if (tw) { if (!tw.voll) { aufhaengen(L, tw, 'stundenplan', .5, 1.6, { ...nah, kipp: 0 }); if (r() < .6) aufhaengen(L, tw, wahl(b, ['hausordnung', 'vertretungsplan', 'flucht_' + min(5, R.etage)]), .34, 1.6, { ...nah, kipp: 0 }); } aufhaengen(L, tw, wahl(b, ['tafeldienst', 'handy', 'nicht_rennen', 'essen_verboten', 'ruhe']), .24, 1.55, nah); } yield;
   if (r() < .8) { const q = L.suche('hinten', 1.25, 0, 1.05, 2) ?? L.suche('flur', 1.25, 0, 1.05, 2); if (q && !q.w.voll) M.pinnwand(b, q.x, y, q.z, q.rot, { w: 1.2, h: .85, y: 1.1, zettel: 8 }); } yield;
