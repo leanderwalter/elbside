@@ -118,7 +118,7 @@ export const RAUM = [];
       if (typ === 'tulpe') { R.tueren = [{ x: AX[10], z: -25.2, n: [-1, 0], b: 1, h: 2.1, art: 'zimmer' }]; }
       if (typ === 'sternwarte') Object.assign(R, { x0: -1.15, x1: 2.85, z0: -29.44, z1: -25.44, y: 30.33, h: 2.4, rund: { x: .85, z: -27.44, r: 1.95 }, tueren: [] });
     }
-    R.nr = `${etage}${String(++zahl[etage]).padStart(3, '0')}`; if (typ === 'schach') R.nr = '0010'; const B = BAUM.find((q) => q.raum === id); if (B) R.baum = B; RAUM.push(R);
+    if (typ !== 'schach' && etage === 0 && zahl[0] === 9) zahl[0]++; R.nr = typ === 'schach' ? '0010' : `${etage}${String(++zahl[etage]).padStart(3, '0')}`; // 0010 ist belegt der Schachraum const B = BAUM.find((q) => q.raum === id); if (B) R.baum = B; RAUM.push(R);
   }
 })();
 export const raum = (id) => RAUM.find((r) => r.id === id);
