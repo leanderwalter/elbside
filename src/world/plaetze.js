@@ -2,6 +2,7 @@
 // ui/map-maler.js ruft boeden() im Worker, landmarks/sportplaetze.js, landmarks/kaufland.js und vehicles/parking.js lesen die Maße.
 // Örtliche Koordinaten je Platz: b quer (rechts), l längs; Welt = Mitte + b·(cos h, -sin h) + l·(sin h, cos h), also genau rotation.y = h.
 import { X0, Z0 } from '../core/geo.js';
+import { hofKlassen } from '../landmarks/schule/hof-boden-form.js';
 
 const platz = (o) => { const C = Math.cos(o.h), S = Math.sin(o.h); return { ...o, welt: (b, l) => [o.x + b * C + l * S, o.z - b * S + l * C], ort: (x, z) => { const X = x - o.x, Z = z - o.z; return [X * C - Z * S, X * S + Z * C]; } }; };
 /** Abstand zum gerundeten Rechteck (halbe Breite B, halbe Länge L, Eckradius R), innen negativ */
@@ -41,6 +42,7 @@ export function planieren(h) {
 export function boeden(k) {
   for (const P of [VOLKSPARK, REINSDORF]) raster(P.x, P.z, 100, 2, (i, j) => { const [b, l] = P.ort(X0 + i * 2 + 1, Z0 + j * 2 + 1), d = oval(b, l, P.B, P.L, P.R), a = P.bahn ?? 0, R = P.rang; if (d < a + 2.6) k[j * KW + i] = a && d > 1.7 && d < 3.5 ? 4 /* nur die Mitte der Bahn, der Rand wäre im 2-m-Raster zackig */ : 9; else if (R && b > R.b && b < R.b + R.t * R.n && l > R.l0 && l < R.l1) k[j * KW + i] = 6; });
   raster(KAUFLAND.x, KAUFLAND.z, 80, 2, (i, j) => { const q = j * KW + i, [b, l] = KAUFLAND.ort(X0 + i * 2 + 1, Z0 + j * 2 + 1); if (k[q] === 4 && b > -52 && b < 40 && l > -52 && l < 57) k[q] = 7; });
+  hofKlassen(k); // Schulhof der Hundertwasserschule
 }
 
 const hash = (a, b) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };

@@ -4,6 +4,7 @@ import { waterAt } from '../player/water.js';
 import { oderSelbst } from '../core/oder-selbst.js';
 import { takt } from '../core/takt.js';
 import { ebnen } from './planum.js';
+import { feinboden } from '../landmarks/schule/hof-boden-form.js';
 const W = 2561, H = 1921, STEP = 4, CELL = 16, GW = 5120, GH = 3840;
 export const SURFACES = ['grass', 'field', 'forest', 'garden', 'gravel', 'sand', 'paving', 'asphalt', 'water', 'pitch', 'park', 'cobble', 'ballast', 'meadow'];
 const url = (p) => new URL('data/' + p, document.baseURI).href;
@@ -19,6 +20,7 @@ export default {
     this.classes = ground; this.meta = meta ?? {}; this.rail = rail ?? { lines: [], platforms: [], main: [] }; this.poi = poi?.poi ?? [];
     ebnen(this); // Startbahn auf dem Düsenhof: eben, bevor Gelände, Bewuchs und Straßen daraus gerechnet werden
     this._water(water ?? { bodies: [] }); this._roads(roads ?? { names: [], nodes: [], edges: [] });
+    this.fein = feinboden(this); // Schulhof: Höhen alle 1 m, Bodenklassen alle 0,5 m
     for (const p of this.rail.platforms ?? []) this.addCollider({ type: 'poly', pts: p.p, y0: p.y - 1, y1: p.y + (p.h ?? .55), walkable: true, kind: 'platform' });
     await this.loadAround(0, 0, 900);
   },
@@ -27,6 +29,7 @@ export default {
   // --- Gelände ---
   /** Geländehöhe (y in m) */
   height(x, z) {
+    const F = this.fein; if (F && x >= F.x0 && x < F.x1 && z >= F.z0 && z < F.z1) { const p = x - F.x0, q = z - F.z0, i = p | 0, j = q | 0, a = p - i, b = q - j, h = F.h, w = F.nx + 1, k = j * w + i; return a + b < 1 ? h[k] + (h[k + 1] - h[k]) * a + (h[k + w] - h[k]) * b : h[k + w + 1] + (h[k + w] - h[k + w + 1]) * (1 - a) + (h[k + 1] - h[k + w + 1]) * (1 - b); }
     let u = (x - X0) / STEP, v = (z - Z0) / STEP; u = u < 0 ? 0 : u > W - 1.001 ? W - 1.001 : u; v = v < 0 ? 0 : v > H - 1.001 ? H - 1.001 : v;
     const i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * W + i, h = this.h;
     // gleiche Dreiecksteilung wie das Geländenetz: Diagonale von (i+1,j) nach (i,j+1)
@@ -57,7 +60,7 @@ export default {
   boden(x, z, y) { return this.inGrube(x, z, y)?.y0 ?? this.height(x, z); },
   /** Unterkante des nächsten Körpers über der Höhe y (Decke, Treppenlauf, Dach), sonst Infinity */
   decke(x, z, y) { let u = Infinity; for (const c of this._at(x, z)) if (c.y0 > y && c.y0 < u && !c.ghost && c.kind !== 'vehicle' && inside(c, x, z)) u = c.y0; return u; },
-  classAt(x, z) { if (!this.classes) return 0; const i = (x - X0) / 2 | 0, j = (z - Z0) / 2 | 0; return i < 0 || j < 0 || i >= GW || j >= GH ? 0 : this.classes[j * GW + i]; },
+  classAt(x, z) { if (!this.classes) return 0; const F = this.fein; if (F && x >= F.x0 && x < F.x1 && z >= F.z0 && z < F.z1) return F.k[((z - F.z0) * 2 | 0) * F.kx + ((x - F.x0) * 2 | 0)]; const i = (x - X0) / 2 | 0, j = (z - Z0) / 2 | 0; return i < 0 || j < 0 || i >= GW || j >= GH ? 0 : this.classes[j * GW + i]; },
   /** Belag: Name aus SURFACES, Straßen gehen vor */
   surface(x, z) { const r = this.roads.nearest(x, z, 12); if (r && r.dist < r.edge.w / 2 + .2) return ['asphalt', 'cobble', 'paving', 'gravel'][r.edge.s ?? 0]; return SURFACES[this.classAt(x, z)] ?? 'grass'; },
   /** Wasserspiegel (y) an der Stelle oder null */

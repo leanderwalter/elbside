@@ -82,6 +82,12 @@ Ein Atlas 2048 × 2048, 270 Bilder, zu 95 % voll. Plätze stehen sofort fest: R�
 
 **Was schon darauf hört:** Teleport und Karte ohne Höhe landen vor der Tür (mit Höhe auf der Etage: `player.teleport(x, z, h, y)`). Spielstand merkt sich den Platz vor der Tür. Auswegsuche (`hof.js`) ruht. Schneebälle, Klassentreffen und die Tafel draußen gehen drinnen nicht. Ziele außerhalb des Hauses werden drinnen nicht angezeigt. Passanten und Bolle gehen nicht hinein: Er wartet vor der Tür und gibt nach etwa 15 s auf, eine Fahndung wird zur Suche und läuft ab. **Figuren aus `leben.js`** drinnen aufstellen (`y` angeben), dann laufen sie auch drinnen; von draußen kommt keine Figur durch die Tür.
 
+## Hofboden (`hof-plan.js`, `hof-boden-form.js`, `hof-boden.js`, `world/terrain-hof.js`)
+
+- **Plan:** Alle Lagen stehen örtlich in `hof-plan.js` (`FLAECHEN`, `BAENDER`, `INSELN`, `BORDE`, `KUPPEN`, `MULDEN`, `RUHE`, `FELDER`, `FLICKEN`, `DECKEL`). Was dort später steht, liegt oben; was nirgends steht, ist Rasen. `stoffBei(x, z)` sagt, worauf man steht.
+- **Form:** `world.fein` hat im Ausschnitt `RAHMEN` alle 1 m eine Höhe und alle 50 cm eine Bodenklasse. `world.height`, `ground`, `classAt` lesen es, also immer mit `b.h(x, z)` stellen und nie feste Höhen nehmen. Neue Tür, Treppe oder Spielfläche: Stelle in `RUHE` eintragen, dann bleibt es dort eben.
+- **Bild:** vier Netze mit dem Geländestoff in der Fassung `HOF`, dazu drei gemalte Masken (10 cm, niedrig 14 cm). `terrain.hofAn` tauscht sie erst gegen die 4-m-Felder, wenn ihr Programm fertig ist, und nimmt ab 70 m Abstand die groben Dreiecke. Bordsteine und Deckel liegen in den Netzen des Hauses. Kosten: höchstens vier Aufrufe und rund 30 000 Dreiecke.
+
 ## Baummieter und Außenbau (`baum-form.js`, `baum.js`, `hundertwasserschule.js`)
 `baum-form.js` rechnet nur (kein three.js), das dürfen auch Mission und Weihnachtsschmuck fragen. `baum.js` baut und reicht alles weiter.
 ```js

@@ -7,6 +7,7 @@ import { Haus, lauschen, KUPPEL, WESTAUS, WENDEL } from './schule/haus.js';
 import { innenleben } from './schule/raeume.js';
 import { Y, EINGANG } from './schule/plan.js';
 import { grabe } from './schule/grube.js';
+import { hofBoden } from './schule/hof-boden.js';
 import { Bau, M, welle, bild, zufall, ton, rgb } from './lib-hundert.js';
 import { BAUM, AUSSENTUER, DACHTUER } from './schule/plan.js';
 import { baum, oeffnung, blattKarte, blattstoff } from './schule/baum.js';
@@ -157,6 +158,7 @@ export default {
     strebe(b, 13.75, -14.1, 11.2, 21.6, 1.25, .55);
     b.wand({ a: [-14.76, -14.67], b: [-14.76, 14.52], y0: Y0, innen: 24.89, col: HELL, top: pr.map(([s, y]) => [29.19 * s / 29.17, y]), fenster: baender() }); yield; strebe(b, -15.1, 13.6, 11.2, 21.4, 1.2, .5); bruchstuecke(b); yield;
     for (const [a0, b0, f] of [[[-14.77, 14.52], [-3.63, 14.52], 1], [[2.32, 14.5], [13.43, 14.5], 0], [[13.41, -14.68], [2.23, -14.68], 1], [[-3.63, -14.67], [-14.75, -14.67], 0]]) { const L = Math.abs(a0[0] - b0[0]), hi = welle([[0, 28.6], [1.4, 27.2], [2.6, 26.4], [4.4, 26.9], [6.6, 27.7], [8.6, 26.9], [L, 25.6]]), t = f ? hi : hi.map(([s, y]) => [L - s, y]).reverse(); b.wand({ a: a0, b: b0, y0: Y0, innen: 24.79, col: HELL, top: t, fenster: reihe(b.r, L - .4, [15.4, 18.5, 21.7], 4) }); yield; } yield;
+    yield* hofBoden(b); yield;
     // Verbinder
     for (const [z0, z1] of [[23.54, 14.5], [-14.67, -23.69]]) for (const s of [0, 1]) { const x = s ? 2.33 : -3.63; b.wand({ a: s ? [x, z0] : [x, z1], b: s ? [x, z1] : [x, z0], y0: Y0, innen: 24.79, col: GRAU, top: welle([[0, 25.6], [2.6, 25.2], [6.2, 25.5], [z0 - z1, 25.25]]), fenster: s && z0 > 0 ? hofwand() : z0 < 0 && s ? [w(2.3, 21.8, 1.9, 1.9, { band: [W, K], bw: [.1, .4], tief: .3 }), w(6.4, 21.8, 2.6, 1.7, { band: B, bw: .4 }), w(2.6, 18.4, 2.6, 1.8, { band: B, bw: .42 }), w(6.6, 18.4, 2.2, 1.8, { band: G, bw: .4 }), w(2.5, 15.2, 2, 1.8, { band: K, bw: .4 }), w(6.3, 15.2, 2, 1.8, { k: 'arch', band: W })] : [w(2.3, 21.7, 1.9, 2, { k: 'seg', band: s ? B : G }), w(6.4, 21.7, 1.9, 2, { k: 'seg', band: s ? W : R }), w(4.4, 18.4, 5.6, 1.7, { m: [8, 2] }), w(2.5, 15.2, 2, 1.8, { k: 'arch' }), w(6.3, 15.2, 2, 1.8, { k: 'arch', band: W })] }); } yield; yield* vorbau(b); yield;
 
