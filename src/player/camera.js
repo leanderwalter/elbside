@@ -118,7 +118,7 @@ export default {
   /** zweimal kurz zurück: Der Blick dreht sich um 180 Grad. Bleibt „zurück“ gedrückt, läuft die Figur in dieser Richtung weiter (kehrt, siehe player.js) */
   umdrehen(darf, dt) {
     const { input, time } = this.ctx, zu = darf && input.axis('y', true) < -.6; if (zu && !this.zuVor) { const t = time.now; if (t - (this.zuT ?? -9) < .34) { this.wende = Math.PI; this.kehrt = false; this.zuT = -9; } else this.zuT = t; } this.zuVor = zu; if (!zu) this.kehrt = false;
-    if (!(this.wende > 0)) return; const q = Math.min(this.wende, Math.max(this.wende * K(11, dt), dt * 1.5)); this.wende -= q; this.yaw = wrap(this.yaw + q); if (zu && this.wende < 1.57) this.kehrt = true; if (!darf || this.wende < .002) this.wende = 0;
+    if (!(this.wende > 0)) return; const q = Math.min(this.wende, this.haus ? clamp(this.wende * 7, 1.2, 5.6) * dt /* drinnen ist alles nah: gemächlicher, damit man sieht, wohin es geht */ : Math.max(this.wende * K(11, dt), dt * 1.5)); this.wende -= q; this.yaw = wrap(this.yaw + q); if (zu && this.wende < 1.57) this.kehrt = true; if (!darf || this.wende < .002) this.wende = 0;
   },
   /** hinter Fahrzeuge schwenken, zu Fuß sanft in Kurven mitgehen */
   auto(p, v, sp, dt, first) {
