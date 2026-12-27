@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Form, lage, ton } from './moebel-form.js';
 import { stoff } from './stoffe.js';
 
-const { sin, cos, PI, max } = Math, MESSING = '#e8b84a', ROT = '#c9803a', SILBER = '#dfe3e6', SCHWARZ = '#1b1c1f', DUNKEL = '#7a5418';
+const { sin, cos, PI, max } = Math, MESSING = '#d9a23c', SILBER = '#dfe3e6', SCHWARZ = '#1b1c1f', DUNKEL = '#7a5418';
 /** weiche Linie durch Stützpunkte, n Punkte; vierte Zahl = Halbmesser */
 const weich = (P, n) => { const m = P.length - 1, o = []; for (let k = 0; k < n; k++) { const u = k / (n - 1) * m, i = Math.min(m - 1, Math.floor(u)), t = u - i, a = P[max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(m, i + 2)]; o.push(b.map((_, j) => .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t))); } return o; };
 const rohr = (F, P, n, col, seiten = 6, k = 'gold') => { const L = weich(P, n); F.schlauch(k, L.map((p) => p.slice(0, 3)), L.map((p) => p[3]), col, seiten); };
@@ -47,10 +47,14 @@ const BAU = {
   triangel(F) { rohr(F, [[.02, -.1, 0, .005], [.09, -.1, 0, .005], [.1, -.093, 0, .005], [.055, -.012, 0, .005], [0, .072, 0, .005], [-.055, -.012, 0, .005], [-.1, -.093, 0, .005], [-.09, -.1, 0, .005], [-.0, -.1, 0, .005]], 25, SILBER, 6); F.stab('stoff', [0, .075, 0], [0, .13, 0], .002, SCHWARZ, 3); },
 };
 
-const lager = new Map();
+const lager = new Map(); let blank = null;
+/** blanker Lack auf Messing: spiegelt stärker als das Beschlagmetall der Möbel, selbes Programm */
+const blech = () => { if (!blank) { const q = stoff('gold'); blank = q.clone(); blank.name = 'schule-blech'; blank.roughness = .17; blank.metalness = .82; blank.vertexColors = true; } return blank; };
+/** Das Raumlicht kommt ohne Richtung. Damit Rohre trotzdem glänzen, steckt eine angedeutete Spiegelung (Fenster oben, Boden unten) in den Eckfarben */
+const glanz = (q) => { for (let i = 0; i < q.p.length; i += 3) { const x = q.n[i], y = q.n[i + 1], z = q.n[i + 2], c = q.c, hell = .5 + .5 * y, f = .5 + .55 * hell + .75 * max(0, sin(y * 5.2 + x * 2.6 + .5)) ** 3 - .22 * max(0, sin(y * 7.5 - z * 2 - 1.2)) ** 2, w = max(0, f - 1.15) * .55; c[i] = Math.min(1.25, c[i] * f + w * .9); c[i + 1] = Math.min(1.25, c[i + 1] * f + w * .8); c[i + 2] = Math.min(1.25, c[i + 2] * f + w * .5); } };
 /** Gruppe aus einem Netz je Stoff; die Geometrie gehört dem Spiel und wird geteilt */
 export function netze(art) {
-  let L = lager.get(art); if (!L) { const F = new Form({ roh: true }); BAU[art](F); L = []; for (const [k, q] of F.T) { if (!q.p.length) continue; const B = new THREE.BufferGeometry(); for (const [n, v, s] of [['position', q.p, 3], ['normal', q.n, 3], ['color', q.c, 3], ['uv', q.u, 2]]) B.setAttribute(n, new THREE.Float32BufferAttribute(v, s)); B.setIndex(q.i); B.computeBoundingSphere(); L.push([B, stoff(k)]); } lager.set(art, L); }
+  let L = lager.get(art); if (!L) { const F = new Form({ roh: true }); BAU[art](F); L = []; if (F.T.has('gold')) glanz(F.T.get('gold')); for (const [k, q] of F.T) { if (!q.p.length) continue; const B = new THREE.BufferGeometry(); for (const [n, v, s] of [['position', q.p, 3], ['normal', q.n, 3], ['color', q.c, 3], ['uv', q.u, 2]]) B.setAttribute(n, new THREE.Float32BufferAttribute(v, s)); B.setIndex(q.i); B.computeBoundingSphere(); L.push([B, k === 'gold' ? blech() : stoff(k)]); } lager.set(art, L); }
   const g = new THREE.Group(); g.name = 'instrument:' + art; for (const [B, m] of L) { const M = new THREE.Mesh(B, m); M.renderOrder = -19; Object.assign(M.userData, { noShadow: true, far: false }); M.castShadow = M.receiveShadow = false; g.add(M); } return g;
 }
 const S = (k, o) => { const { hals, L } = SAX[k], h = hals.at(-1); return { l: [-.014, h[1] - L * .2, h[2] + .014], r: [.016, h[1] - L * .66, h[2] + .016], lp: [.9, -.7, .5], rp: [.7, -.4, 1], ...o }; };
