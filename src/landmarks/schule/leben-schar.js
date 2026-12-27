@@ -11,7 +11,7 @@ const N = 72, RAEUME = 3, { sin, cos, atan2, hypot, random, min } = Math, wahl =
 const KLEID = ['kind', 'kind', 'kind', 'kind', 'alltag', 'alltag', 'alltag', 'student'], SAAT = KLEID.map((_, v) => { const l = []; for (let s = 1; l.length < 24; s++) if (Math.floor(hash(s, 1) * 8) === v) l.push(s); return l; }), GROSS = { 5: 1.42, 6: 1.48, 7: 1.55, 8: 1.61, 9: 1.66, 10: 1.7, 11: 1.74, 12: 1.75 };
 
 export class Schar {
-  constructor(ctx, b, S) { this.ctx = ctx; this.b = b; this.S = S; this.a = new Array(N).fill(null); this.raeume = new Map(); this.flure = new Map(); this.e = -1; this.f = { art: 'leer', nr: -1 }; this.fertig = false; this.jobs = []; this.felder = new Map(); this.nachschub = 0; }
+  constructor(ctx, b, S) { this.ctx = ctx; this.b = b; this.S = S; this.a = new Array(N).fill(null); this.raeume = new Map(); this.flure = new Map(); this.e = -1; this.f = { art: 'leer', nr: -1 }; this.fertig = false; this.jobs = []; this.felder = new Map(); this.nachschub = 0; this.kam = [1e9, 0, 1e9]; }
   *bauen() {
     const c = this.c = this.ctx.people.crowd(N, { outfits: KLEID, variants: 8, shadow: false, seed: 9100, fern: 15, ruhig: true, look: (k) => ({ winter: false, age: k < 4 ? 10 + k % 3 : 16 + k % 3, female: k % 2 === 0, hat: false, beard: false }) }); c.object3d.userData.noShadow = true;
     const it = c.bauen(); for (;;) { while (!takt.darf(this.ctx, 'schule-leute', 5)) yield; const t = performance.now(), r = it.next(); takt.nimm(this.ctx, performance.now() - t); if (r.done) break; yield; }
@@ -85,10 +85,10 @@ export class Schar {
       if (!tat) for (const F of this.flure.values()) if (F.leute.size < this.flurSoll(F) && random() < (this.f.art === 'unterricht' ? .03 : .5)) { const a = this.herein(F, px, pz); if (a) { const st = a.start; a.start = null; const los = () => { if (this.f.art !== 'unterricht' && random() < .5 && this.stell(a, F)) return; if (!this.hinaus(a, F, this.f.art === 'unterricht' ? { lauf: true, v: 3 } : {})) this.frei(a); }; this.geh(a, [st], los); } break; } }
     for (const a of this.a) if (a && !a.pfad && a.gruppe && random() < .03) { a.anim = wahl(['talk', 'talk', 'idle', 'laugh', 'arms', 'clap']); this.zeig(a); }
   }
-  sichtbar(a) { if (a.ort.z) return a.ort.z.sicht; return !!this.S.haus.gruppen.get(a.ort.t + this.e)?.visible; }
+  sichtbar(a) { const [cx, cy, cz] = this.kam; if (cy > a.y && cy < a.y + a.hf * 1.755 + .2 && hypot(cx - a.x, cz - a.z) < (a.da ? .42 : .5)) return false; /* steckt die Kamera in jemandem, sieht man lieber die Klasse als seinen Kopf von innen */ if (a.ort.z) return a.ort.z.sicht; return !!this.S.haus.gruppen.get(a.ort.t + this.e)?.visible; }
   update(dt, px, py, pz) {
     if (!this.fertig) return; if (this.jobs.length) { const j = this.jobs[0]; if (this.raeume.get(j.U.R.id) !== j.U || !j.U.z.an) this.jobs.shift(); else { const r = j.it.next(); if (r.done) { this.jobs.shift(); j.U.feld = r.value; if (r.value) this.felder.set(j.U.R.id, r.value); } } }
-    const { S, b } = this; for (const a of this.a) {
+    const { S, b } = this, k = this.ctx.camera?.position; if (k) { [this.kam[0], this.kam[2]] = b.l(k.x, k.z); this.kam[1] = k.y; } for (const a of this.a) {
       if (!a) continue; const da = this.sichtbar(a); if (da !== a.da) { a.da = da; if (da) this.zeig(a, true); else this.c.hide(a.i); } if (!a.pfad) continue; if (a.warte > 0) { if ((a.warte -= dt) <= 0) { this.los(a); this.zeig(a); } continue; }
       const q = a.pfad[a.k]; if (!q) { const d = a.dann; a.pfad = null; a.dann = null; a.anim = 'idle'; d?.(); if (!a.tot) this.zeig(a); continue; } const dx = q[0] - a.x, dz = q[1] - a.z, d = hypot(dx, dz), sx = px - a.x, sz = pz - a.z, sd = hypot(sx, sz);
       if (sd < .8 && Math.abs(py - a.y) < 1.5 && (sx * dx + sz * dz) / (sd * d || 1) > .35 && a.halt < 2.2) { a.halt += dt; if (a.anim !== 'idle') { a.anim = 'idle'; this.zeig(a); } continue; } if (a.anim === 'idle') a.anim = a.lauf; if (sd > 1.1) a.halt = 0; // höflich warten, aber nicht ewig
