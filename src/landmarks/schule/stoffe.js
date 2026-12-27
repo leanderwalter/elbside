@@ -76,7 +76,7 @@ export const STOFFE = Object.keys(LISTE);
 const c1 = new THREE.Color();
 /** je Bild: Tageslicht folgt dem Himmel, Lampen brennen tags gedimmt */
 export function lichtwerte(ctx) {
-  const s = ctx.sky, n = s?.night ?? 0, h = s?.hemi?.color, L = LICHT; if (h) { L.sTag.value.copy(h).multiplyScalar(.5).add(c1.copy(s.sun?.color ?? c1.setRGB(0, 0, 0)).multiplyScalar(.045)); }
+  const s = ctx.sky, n = s?.night ?? 0, h = s?.hemi?.color, L = LICHT; if (h) { L.sTag.value.copy(h).multiplyScalar(.57).add(c1.copy(s.sun?.color ?? c1.setRGB(0, 0, 0)).multiplyScalar(.052)); }
   const l = .36 + .5 * n; L.sLampe.value.setRGB(l, l * .87, l * .66); L.sGlanz.value = .55 - .25 * n;
 }
 
@@ -86,7 +86,9 @@ export class InnenBau extends Bau {
   constructor(ctx, b, K, seed = 7) { super(ctx, { x: b.x, z: b.z, rot: b.rot, seed }); this.K = K ?? leer; this.sock = null; this.kol = []; this.taten = []; for (const k of STOFFE) this.def(k, stoff(k), k === 'tafel' || k === 'laub' ? { uv: true } : undefined); for (const e of this.T.values()) e.a = []; }
   t(k) { return this.T.get(k) ?? this.T.get('glatt'); }
   def(k, m, d) { super.def(k, m, d); this.T.get(k).a = []; return this; }
-  _v(b, p, n, c, u, v) { const l = this.licht(p, n), s = this.sock; b.a.push(l[0], l[1], s ? s.z : 0, s ? p[1] - (s.f ? s.f(p) : s.y) : 0); return super._v(b, p, n, c, u, v); }
+  /** Ecken nachtragen, die jemand ohne _v angehängt hat (kopierte Möbel): Licht nach Lage und Richtung */
+  _nach(b) { const a = b.a, m = b.p.length / 3; for (let i = a.length / 4; i < m; i++) { const j = i * 3, l = this.licht([b.p[j], b.p[j + 1], b.p[j + 2]], [b.n[j], b.n[j + 1], b.n[j + 2]]); a.push(l[0], l[1], 0, 0); } }
+  _v(b, p, n, c, u, v) { if (b.a.length / 4 < b.p.length / 3) this._nach(b); const l = this.licht(p, n), s = this.sock; b.a.push(l[0], l[1], s ? s.z : 0, s ? p[1] - (s.f ? s.f(p) : s.y) : 0); return super._v(b, p, n, c, u, v); }
   /** Tages- und Lampenlicht an einer Ecke: Fenster als leuchtende Flächen, Leuchten als Punkte, dunklere Ecken */
   licht(p, n) {
     const K = this.K, [x0, z0, x1, z1] = K.box; let t = K.grund[0], l = K.grund[1];
@@ -99,6 +101,7 @@ export class InnenBau extends Bau {
   tu(x, z, y, label, action, o = {}) { const [X, Z] = this.w(x, z), t = { x: X, z: Z, y, r: 1.3, label: typeof label === 'string' ? { de: label } : label, key: 'use', action, ...o }; this.taten.push(t); return t; }
   /** fertige Gruppe im Hausystem (ohne eigene Lage: sie hängt unter dem Wahrzeichen) */
   *fertigS(name) {
+    for (const b of this.T.values()) if (b.a.length / 4 < b.p.length / 3) { this._nach(b); yield; }
     const A = new Map([...this.T].map(([k, b]) => [k, b.a])), g = yield* super.fertigS(name); g.position.set(0, 0, 0); g.rotation.y = 0;
     for (const m of g.children) { const a = A.get(m.name.slice(name.length + 1)); if (!m.isMesh || !a) continue; m.geometry.setAttribute('aL', new THREE.Float32BufferAttribute(a, 4)); Object.assign(m.userData, { noShadow: true, far: false }); m.castShadow = m.receiveShadow = false; }
     return g;

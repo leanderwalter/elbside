@@ -7,6 +7,9 @@ import { form, versatz, ton, rgb } from '../lib-hundert.js';
 import { Y, ETAGE, LICHT, EINGANG, AX, SUED, NORD, MX, MZ, VERB, TREPPE, AUSSENTUER, DACHTUER, BAUM, RAUM, FLUR, raum, etage } from './plan.js';
 import { InnenBau } from './stoffe.js';
 import { treppenhaus, wendel, treppenmass } from './haus-treppen.js';
+import { Tueren } from './tueren.js';
+
+const NISCHEN = Object.values(import.meta.glob('./baum.js', { eager: true }))[0]?.nische; // Baumnische von innen (Außenbau)
 
 const R4 = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], klemm = (v, a, b) => Math.max(a, Math.min(b, v)), WAND = '#efece3', DECKE = '#f4f2ec', SCHWARZ = '#1b1a1a', STUFE = '#3a3c40';
 const teile = (a, b, d, fest = []) => { const l = [a, b, ...fest.filter((v) => v > a + .02 && v < b - .02)].sort((p, q) => p - q), o = [a]; for (let i = 1; i < l.length; i++) { const g = l[i] - l[i - 1]; if (g < .015) continue; const n = Math.max(1, Math.round(g / d)); for (let k = 1; k <= n; k++) o.push(l[i - 1] + g * k / n); } return o; };
@@ -41,6 +44,7 @@ export function lauschen(b) {
       let f = liste.find((q) => q.tuer === D.id) ?? (D.art === 'dach' ? liste.filter((q) => q.voll && !q.tuer && Math.abs(q.s - s) < 3.4 && Math.abs(q.y - D.y) < 1).sort((p, q) => Math.abs(p.s - s) - Math.abs(q.s - s))[0] : null) ?? liste.find((q) => !q.pfad && trifft(q, s, D.b, D.y, D.y + D.h));
       if (!f) { f = { s, y: D.y, w: D.b, h: D.h, k: 'rect' }; liste.push(f); neu.push(f); } if (!D.haupt) Object.assign(f, { s, y: D.y, w: D.b, h: D.h }); delete f.voll; delete f.blende; delete f.loggia; f.leer = 1; f.tuer = D.id; f.tief ??= Math.min(.24, d0); f.D = D;
     }
+    for (const f of liste) if (f.tuer && !f.D) delete f.tuer; // als Tür markiert, aber laut plan.js woanders: bleibt eine gemalte
     for (const G of GANG) { const s = stelle({ ...G, y: Math.max(G.y, o.y0) }); if (s == null) continue; const f = { s, y: G.y, w: G.b, h: G.y1 - G.y, k: 'rect', leer: 1, tief: .012, gang: 1 }; liste.push(f); neu.push(f); }
     for (const f of [...liste]) if (f.tuer || f.gang) for (const q of [...liste]) if (q !== f && !q.tuer && !q.gang && trifft(q, f.s, f.w, f.y, f.y + f.h)) { liste.splice(liste.indexOf(q), 1); weg.add(q); }
     const W = wand.call(this, { ...o, fenster: liste }); if (weg.size) { const T0 = this.T; this.T = new Map(); for (const f of weg) { f.p = umriss(f); this.fenster(f, W.P, W.N, '#fff'); } this.T = T0; } // weggefallene Fenster ins Leere zeichnen: Die Zufallsfolge bleibt, sonst sähe der Rest der Schule anders aus
@@ -111,9 +115,9 @@ export class Haus {
   laibungen(B, P, n, r, H, y0, km = (k) => k) {
     const N = [n[0], 0, n[1]], R = [r[0], 0, r[1]], neg = (v) => v.map((q) => -q), mal = (k, ...x) => { if (km(k)) this.q(B, km(k), ...x); };
     for (const h of H) {
-      const [a, u, c, w] = h.k, t = h.tief; if (h.ganz) continue;
-      if (h.tor && km('lack')) { const k = kasten(h.tor), o = -t + .008; if (k[0] > a + .005 && k[2] < c - .005) B.poly(km('lack'), [[a, u - .04], [c, u - .04], [c, w], [a, w]], [h.tor.map(([s, y]) => [s, Math.max(y, u - .03)])], (s, y) => P(s, y, o), N, SCHWARZ); }
-      if (h.rect) { if (t < .01) continue; const wl = '#e9e6de'; mal('wand', P(a, u), P(a, w), P(a, w, -t), P(a, u, -t), R, wl); mal('wand', P(c, u), P(c, w), P(c, w, -t), P(c, u, -t), neg(R), wl); mal('wand', P(a, w), P(c, w), P(c, w, -t), P(a, w, -t), [0, -1, 0], wl); mal('platten', P(a, u + .004), P(c, u + .004), P(c, u + .004, -t), P(a, u + .004, -t), [0, 1, 0], '#6b6d70'); continue; }
+      const [a, u, c, w] = h.k, t = h.tief; if (h.ganz && t < .01) continue;
+      if (h.tor && km('lack')) { const k = kasten(h.tor), o = -t + .008; if (k[2] - k[0] > .3) B.poly(km('lack'), [[a, u - .04], [c, u - .04], [c, w], [a, w]], [h.tor.map(([s, y]) => [klemm(s, a + .006, c - .006), klemm(y, u - .03, w - .006)])], (s, y) => P(s, y, o), N, SCHWARZ); }
+      if (h.rect) { if (t < .01) continue; const wl = '#e9e6de'; mal('wand', P(a, u), P(a, w), P(a, w, -t), P(a, u, -t), R, wl); mal('wand', P(c, u), P(c, w), P(c, w, -t), P(c, u, -t), neg(R), wl); mal('wand', P(a, w), P(c, w), P(c, w, -t), P(a, w, -t), [0, -1, 0], wl); mal('platten', P(a, u + .004, .012), P(c, u + .004, .012), P(c, u + .004, -t - .012), P(a, u + .004, -t - .012), [0, 1, 0], '#6b6d70'); continue; }
       const p = h.p, m = p.length; let mx = 0, my = 0; for (const q of p) { mx += q[0] / m; my += q[1] / m; } const f = h.f, g = f.leer ? t : t + .01;
       for (let i = 0; i < m; i++) { const q = p[i], s = p[(i + 1) % m], d = [s[0] - q[0], s[1] - q[1]], l = Math.hypot(...d); if (l < 1e-3) continue; const nn = [-d[1] / l, d[0] / l], vz = (mx - q[0]) * nn[0] + (my - q[1]) * nn[1] > 0 ? 1 : -1; mal('wand', P(...q), P(...s), P(...s, -g), P(...q, -g), [R[0] * nn[0] * vz, nn[1] * vz, R[2] * nn[0] * vz], '#f3f1ea'); }
       if (!f.leer) { // Rahmen von innen: schwarz, obere Ecken rund
@@ -168,13 +172,13 @@ export class Haus {
 
   // ---------------------------------------------------------------- Räume
   _liste() {
-    const S = [], KLASSE = { wc: 1, kueche: 1 }, fuss = (e, typ, i) => { const E = ETAGE[Math.min(e, 5)]; return KLASSE[typ] ? ['fliese', '#d9d6cc'] : e < 2 ? ['platten', ton(E.boden, 1 + (i % 3 - 1) * .1)] : ['boden', ton(E.boden, [1, .82, 1.12, .93, 1.05][i % 5])]; };
+    const S = [], KLASSE = { wc: 1, kueche: 1 }, fuss = (e, typ, i) => { const E = ETAGE[Math.min(e, 5)]; return KLASSE[typ] ? ['fliese', '#d9d6cc'] : e < 2 ? ['platten', ton(E.boden, 1.35 + (i % 3 - 1) * .12)] : ['boden', ton(E.boden, [1, .82, 1.12, .93, 1.05][i % 5])]; };
     RAUM.forEach((R, i) => {
       if (R.typ === 'loggia' || R.typ === 'sternwarte') return; const o = { id: R.id, R, pts: R.umriss ?? R4(R.x0, R.z0, R.x1, R.z1), y: R.y, h: R.h, etage: R.etage, trakt: R.trakt, art: R.typ === 'foyer' ? 'foyer' : R.typ === 'galerie' ? 'flur' : 'raum', fuss: fuss(R.etage, R.typ, i) };
       if (R.sheddach) { const q = R.sheddach, w = R.id[2] === 'W', y = 24.18; o.decke = w ? [[R.x0, y], [q.x0, y], [q.x0 + .2, q.y0], [R.x1, q.y0 + (q.y1 - q.y0) * (R.x1 - q.x0) / (q.x1 - q.x0)]] : [[R.x0, q.y0 + (q.y1 - q.y0) * (R.x0 - q.x0) / (q.x1 - q.x0)], [q.x1 - .2, q.y1], [q.x1, y], [R.x1, y]]; o.shed = w ? [q.x0 + .2, 1] : [q.x1 - .2, -1]; }
       S.push(o);
     });
-    for (const f of FLUR) { const E = ETAGE[Math.min(f.etage, 5)], z = f.trakt === 'M' ? [-14.67, 14.5] : [f.z0, f.z1]; S.push({ id: f.id, F: f, pts: R4(f.x0, z[0], f.x1, z[1]), y: f.y, h: f.h, etage: f.etage, trakt: f.trakt === 'V' ? f.id[1] : f.trakt, art: 'flur', fuss: f.etage < 2 ? ['platten', E.boden] : ['boden', E.boden] }); }
+    for (const f of FLUR) { const E = ETAGE[Math.min(f.etage, 5)], z = f.trakt === 'M' ? [-14.67, 14.5] : [f.z0, f.z1]; S.push({ id: f.id, F: f, pts: R4(f.x0, z[0], f.x1, z[1]), y: f.y, h: f.h, etage: f.etage, trakt: f.trakt === 'V' ? f.id[1] : f.trakt, art: 'flur', fuss: f.etage < 2 ? ['platten', ton(E.boden, 1.3)] : ['boden', E.boden] }); }
     for (const e of [2, 3]) S.push({ id: 'LM' + e, pts: R4(-3.54, -1.3, -.74, 1.1), y: Y[e], h: LICHT, etage: e, trakt: 'M', art: 'flur', fuss: ['boden', ETAGE[e].boden] });
     // Türme: Turmstube unter der Sternwarte (NT2 kommt hier heraus), Kuppelraum (ST2), Auslauf des Nordwestturms (NT1)
     const loch = (id) => { const t = this.treppen.find((q) => q.id === id), a = t.zA + t.s * t.tn, c = t.zE; return [t.x0, Math.min(a, c), t.x1, Math.max(a, c)]; };
@@ -185,10 +189,10 @@ export class Haus {
   }
   *bauen() {
     const S = this.spaces = this._liste(), umlauf = (p) => { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return a > 0; }; for (const s of S) if (!umlauf(s.pts)) s.pts = s.pts.slice().reverse();
-    for (const s of S) { this._raum(s); yield; }
+    for (const s of S) { this._raum(s); yield; if (s.R?.baum && NISCHEN) { const B = this.B(s.trakt + s.etage); B.K = s.K; yield* NISCHEN(B, s.R.baum); for (const c of B.kol.splice(0)) this.kol.push(this.ctx.world.addCollider(c)); } }
     for (const t of this.treppen) { yield* treppenhaus(this, t); yield; }
     wendel(this, WENDEL); yield; this._sternwarte(); this._loggia(); yield; this._westausgang(); this._simse(); yield;
-    this._kantenBauen(); yield; this._decken(); yield; this._klima();
+    this._kantenBauen(); yield; this._decken(); yield; this._klima(); this.tore = new Tueren(this.ctx, this.b, this); this.tore.rahmen(); yield;
     for (const [k, B] of this.bau) { const g = yield* B.fertigS('schule-' + k); g.visible = false; this.gruppen.set(k, g); this.gruppe.add(g); yield; } this.bau.clear();
   }
   _raum(s) {
@@ -207,7 +211,7 @@ export class Haus {
     const sockel = flur ? { z: Math.min(e, 5) + 1, y } : { z: -1, y };
     for (const k of kan) { if (k.ohne) continue; const hoch = k.hoch, oben = !hoch && s.decke ? (t) => yd(k.p[0] + k.r[0] * t) : null, y1 = hoch ? hoch[1] : Math.min(y + h, oben ? 24.18 : 99); B.sock = hoch ? null : sockel; const P = this.wandflaeche(B, k.p, k.r, k.n, k.L, hoch ? hoch[0] : y, y1, k.H, { oben, knick: oben ? s.decke.map((q) => (q[0] - k.p[0]) * k.r[0]) : [], col: R ? '#efece3' : WAND }); B.sock = null; for (const q of k.H) if (R?.baum && q.f?.leer && q.f?.baum) q.kahl = true; this.laibungen(B, P, k.n, k.r, k.H, hoch ? 0 : y); if (!hoch) { this._schacht(B, k, P); this.kante(k.p, k.q, k.n, y, this._naechste(s), k.H.filter((q) => q.rect).map((q) => { const u = Math.abs(k.r[0]) > .5 ? 0 : 1, a = k.p[u] + k.r[u] * q.k[0], c = k.p[u] + k.r[u] * q.k[2]; return [Math.min(a, c), Math.max(a, c)]; })); } }
     // Boden, Decke, Unterzüge
-    const loch = s.loch ?? []; this.flaeche(B, s.fuss[0], pts, y, s.fuss[1], { loch }); if (!s.kuppel) { if (s.decke) for (let i = 1; i < s.decke.length; i++) { const a = s.decke[i - 1], b = s.decke[i]; if (b[0] - a[0] < .3) continue; this.flaeche(B, 'wand', R4(a[0], z0, b[0], z1), yd, DECKE, { unten: true }); } else if (s.deckenloch) { const p = s.deckenloch, k = kasten(p); B.poly('wand', pts, [p], (a, c) => [a, y + h, c], [0, -1, 0], DECKE); for (let i = 0; i < 8; i++) { const a = p[i], c = p[(i + 1) % 8]; this.q(B, 'glatt', [a[0], y + h, a[1]], [c[0], y + h, c[1]], [c[0], 30.33, c[1]], [a[0], 30.33, a[1]], [(k[0] + k[2]) / 2 - (a[0] + c[0]) / 2, 0, (k[1] + k[3]) / 2 - (a[1] + c[1]) / 2], '#e7e4dc'); } } else this.flaeche(B, 'wand', pts, y + h, DECKE, { unten: true }); }
+    const loch = s.loch ?? []; this.flaeche(B, s.fuss[0], pts, y, s.fuss[1], { loch }); if (!s.kuppel) { if (s.decke) for (let i = 1; i < s.decke.length; i++) { const a = s.decke[i - 1], b = s.decke[i]; if (b[0] - a[0] < .3) { this.flaeche(B, 'wand', R4(a[0], z0, b[0], z1), 24.18, DECKE, { unten: true }); continue; } this.flaeche(B, 'wand', R4(a[0], z0, b[0], z1), yd, DECKE, { unten: true }); } else if (s.deckenloch) { const p = s.deckenloch, k = kasten(p); B.poly('wand', pts, [p], (a, c) => [a, y + h, c], [0, -1, 0], DECKE); for (let i = 0; i < 8; i++) { const a = p[i], c = p[(i + 1) % 8]; this.q(B, 'glatt', [a[0], y + h, a[1]], [c[0], y + h, c[1]], [c[0], 30.33, c[1]], [a[0], 30.33, a[1]], [(k[0] + k[2]) / 2 - (a[0] + c[0]) / 2, 0, (k[1] + k[3]) / 2 - (a[1] + c[1]) / 2], '#e7e4dc'); } } else this.flaeche(B, 'wand', pts, y + h, DECKE, { unten: true }); }
     if (!s.decke && !s.glatt && !s.kuppel && s.art !== 'foyer') { const quer = w > d, lang = quer ? w : d, n = Math.floor(lang / (flur ? 3.6 : 3)); for (let i = 1; i < n + (flur ? 0 : 0); i++) { const t = i / n, u = quer ? x0 + w * t : z0 + d * t; if (flur ? true : lang > 5) B.box('wand', quer ? u : (x0 + x1) / 2, y + h - .17, quer ? (z0 + z1) / 2 : u, quer ? .22 : w, .17, quer ? d : .22, '#efede6', { unten: true, offen: true }); } }
     if (s.decke) for (const t of [.2, .4, .6, .8]) { const a = s.shed[0], c = s.shed[1] > 0 ? x1 : x0; this._balken(B, [a, yd(a) - .09, z0 + d * t], [c, yd(c) - .09, z0 + d * t], .14, .18); }
     for (const l of L) this.leuchte(B, l[0], l[1], l[2], l[3], l[4]); s.lampen = L;
@@ -262,11 +266,11 @@ export class Haus {
 
   // ---------------------------------------------------------------- Decken als Körper, Klima
   _decken() {
-    const D = .3, tl = (tr, e) => this.treppen.filter((t) => t.trakt === tr && e > t.von && e <= t.bis).map((t) => [t.x0, Math.min(t.zA + t.s * t.tn, t.zE), t.x1, Math.max(t.zA + t.s * t.tn, t.zE)]), ost = (y0, y1) => this.koerper([[22.75, -31.49], [27.88, -31.49], [30.14, -29.2], [30.13, -26], [27.8, -23.7], [22.75, -23.7]], y0, y1, { walkable: true, kind: 'solid' });
+    const D = .3, tl = (tr, e) => this.treppen.filter((t) => t.trakt === tr && e > t.von && e <= t.bis).map((t) => { const e = t.trakt === 'M' ? t.zE : t.s * 31.5; return [t.x0, Math.min(t.zA + t.s * t.tn, e), t.x1, Math.max(t.zA + t.s * t.tn, e)]; }), ost = (y0, y1) => this.koerper([[22.75, -31.49], [27.88, -31.49], [30.14, -29.2], [30.13, -26], [27.8, -23.7], [22.75, -23.7]], y0, y1, { walkable: true, kind: 'solid' });
     for (let e = 0; e < 5; e++) { const y = Y[e], fs = e === 1 ? [[-3.56, 26.49, -.56, 31.01], [2.25, 26.49, 5.25, 31.01]] : [], fn = fs.map(([a, , c]) => [a, -31.15, c, -26.62]); this.platte(-28.42, 23.54, 30.1, 31.35, y - D, y, [...tl('S', e), ...fs]); this.platte(-28.42, -31.49, 22.75, -23.7, y - D, y, [...tl('N', e), ...fn]); ost(y - D, y); if (e < 4) { this.platte(-14.76, -14.68, 13.42, 14.52, y - D, y, tl('M', e)); this.platte(-3.63, 14.52, 2.33, 23.54, y - D, y); this.platte(-3.63, -23.7, 2.33, -14.68, y - D, y); } }
     for (const [z0, z1] of [[26.25, 31.35], [-31.49, -26.38]]) for (const [a, c] of [[-3.66, -.66], [2.35, 5.35]]) this.koerper(R4(a, z0, c, z1), EINGANG - D, EINGANG, { walkable: true, kind: 'solid' }); this.koerper(R4(-.66, 31, 2.35, 31.52), EINGANG - D, EINGANG, { walkable: true, kind: 'solid' }); this.koerper(R4(-.66, -31.68, 2.35, -31.1), EINGANG - D, EINGANG, { walkable: true, kind: 'solid' });
     for (const e of [5, 6]) this.platte(-28.42, 23.54, -17.85, 31.35, Y[e] - D, Y[e], tl('S', e).filter((q) => q[0] < -18)); this.platte(-21.25, -27.21, -17.83, -25.7, Y[5] - D, Y[5]); this.platte(-2.34, -31.49, 4.02, -23.7, Y[5] - D, Y[5], tl('N', 5).filter((q) => q[0] > -1 && q[0] < 3)); this.platte(19.5, -31.49, 22.75, -23.7, Y[5] - D, Y[5], tl('N', 5).filter((q) => q[0] > 19)); ost(Y[5] - D, Y[5]);
-    { const [a, c, d, f] = tl('S', 5).find((q) => q[0] > -1 && q[0] < 3); for (const q of [[[-2.01, 25.62], [3.98, 25.62], [3.98, c], [-2.01, c]], R4(-2.01, c, a, f), R4(d, c, 3.98, f), R4(-2.01, f, 3.98, 31.35)]) this.koerper(q, Y[5] - D, Y[5], { walkable: true, kind: 'solid' }); }
+    { const [a, c, d] = tl('S', 5).find((q) => q[0] > -1 && q[0] < 3), f = 31.01; for (const q of [[[-2.01, 25.62], [3.98, 25.62], [3.98, c], [-2.01, c]], R4(-2.01, c, a, f), R4(d, c, 3.98, f), R4(-2.01, f, 3.98, 31.35)]) this.koerper(q, Y[5] - D, Y[5], { walkable: true, kind: 'solid' }); }
   }
   _klima() {
     const I = this.ctx.innen, b = this.b; if (!I?.add) return; const f = (x0, z0, x1, z1, y0, y1, o) => { const [x, z] = b.w((x0 + x1) / 2, (z0 + z1) / 2); return I.add({ x, z, w: x1 - x0, d: z1 - z0, rot: b.rot, y0, y1, ...o }); }, ort = (e) => 'Hundertwasserschule, ' + ETAGE[Math.min(e, 5)].name;
