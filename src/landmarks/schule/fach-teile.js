@@ -53,7 +53,7 @@ export class Zimmer {
   wolke(u, y, v, o) { const [X, Y, Q] = this.w(u, y, v); this.ctx.player?.fx?.burst?.(X, Y, Q, o); }
   nah(u, v, r) { const p = this.ctx.player?.pos, [X, , Q] = this.w(u, 0, v); return !!p && Math.hypot(p.x - X, p.z - Q) < r && Math.abs(p.y - this.y) < 2; }
   /** Figur auf einen gemeldeten Platz setzen */
-  sitz(p) { this.ctx.player?.sit?.({ x: p.X, y: p.y + (p.seat ?? .45) - .45, z: p.Z, heading: p.heading }); }
+  sitz(p) { if (p.frei === false) return; /* da sitzt schon jemand */ this.ctx.player?.sit?.({ x: p.X, y: p.y + (p.seat ?? .45) - .45, z: p.Z, heading: p.heading }); }
   /** eigener, färbbarer Stoff für ein bewegliches Teil */
   farbig(g) { let m = null; g.traverse((o) => { if (o.isMesh) o.material = m ??= o.material.clone(); }); return m; }
   /** Teil im Raum verschieben (örtlich zum Teil), Ausgangslage bleibt gemerkt */
