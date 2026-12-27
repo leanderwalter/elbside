@@ -33,7 +33,7 @@ export const WAHL = { frage: { sommer: 'Eine Flasche für jeden. Was darf es sei
 export const HOF = {
   fern: ['Hallo! Hier hinten, auf dem Schulhof! Uns fehlt noch einer!', 'Ey! Hinten auf dem Hof! Hast du kurz Zeit?'],
   ruf: { sommer: ['Ey, du da! Komm mal rüber!', 'Hallo! Hast du kurz Zeit? Uns fehlt einer!'], winter: ['Ey, du da! Komm rüber, hier wird man warm!', 'Hallo! Dir ist doch auch kalt! Uns fehlt einer!'] },
-  frage: { sommer: ['Klassentreffen, zehn Jahre Abi. Heute ist schulfrei, der Hausmeister weiß Bescheid. Uns fehlt einer, Kevin hat keinen Babysitter gekriegt. Spielst du eine Runde Flunkyball mit?'], winter: ['Klassentreffen, zehn Jahre Abi, im Schnee. Drinnen wäre warm, aber drinnen ist Schule. Uns fehlt einer, Kevin hat keinen Babysitter gekriegt. Spielst du eine Runde Flunkyball mit?'] },
+  frage: { sommer: ['Klassentreffen, zehn Jahre Abi. Der Hausmeister weiß Bescheid und schaut weg. Uns fehlt einer, Kevin hat keinen Babysitter gekriegt. Spielst du eine Runde Flunkyball mit?'], winter: ['Klassentreffen, zehn Jahre Abi, im Schnee. Drinnen wäre warm, aber drinnen ist Schule. Uns fehlt einer, Kevin hat keinen Babysitter gekriegt. Spielst du eine Runde Flunkyball mit?'] },
   wieder: ['Na, doch noch Durst bekommen? Wir sind immer noch einer zu wenig. Eine Runde Flunkyball?', 'Du schon wieder. Gut. Kevin kommt nämlich wirklich nicht mehr. Spielst du mit?'],
   revanche: ['Nadine redet seit vorhin von Revanche. Tust du ihr den Gefallen?', 'Die Flaschen sind nachgefüllt. Noch eine Runde Flunkyball?'],
   spaeter: ['Kein Stress. Wir stehen hier noch. Wir haben früher auch schon hier rumgestanden.', 'Alles klar. Falls du es dir überlegst: Wir sind die mit dem Kasten.'],

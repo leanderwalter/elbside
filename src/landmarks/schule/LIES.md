@@ -106,3 +106,10 @@ mieter('S3')             // Eintrag aus BAUM
 - `raum-wc.js`: vier Toiletten, Kritzeleien als eigenes kleines Bild.
 - Sockelwelle: `sock.w(p)` gibt je Ecke an, wie stark sie wogt; so läuft sie an Fluren ruhig in die Treppe über. Die Welle hängt an x + z und bricht an Wandecken nicht.
 - Fassadenöffnungen für Flure stehen in `GANG` (haus.js). Stoßen dort zwei Fassadenstücke aneinander, braucht jedes seinen eigenen Eintrag, sonst bleibt die Wand zu.
+## Leben im Haus (`leben.js`, `leben-*.js`)
+`ctx.schule.leben` läuft nur drinnen, ab 26 m Abstand und während Missionen, Minispielen und Filmen ist alles abgebaut. Der Betrieb hängt nur an `ctx.sky.hour`, der Plan steht in `leben-plan.js` (Unterricht mit Pausen 8 bis 14, AGs bis 17, Hausmeister und Reinigung bis 22; ab Heiligabend Ferien in der Winteredition).
+- **Was Räume liefern müssen:** `H.platz` mit `seat` für jeden Stuhl (`schueler`, `sitz`), dazu `lehrer` ohne `seat` vor der Tafel. Klassen füllen nur `schueler`. `p.frei` und `p.wer` gehören dem Leben, „Hinsetzen“ kommt für jeden freien Platz von selbst: kein eigenes `b.tu` dafür.
+- Leute laufen auf einem Raster von 32 cm mit 17 cm Halbmesser um die Körper herum zur ersten Tür des Raums. Ist ein Stuhl so nicht zu erreichen, bleibt man dort sitzen.
+- Auf Fluren stehen Grüppchen an der Hoffensterseite (im Mittelbau Osten), gelaufen wird in der anderen Hälfte: dort 90 cm frei lassen.
+- Ereignisse: `schule:gong {art}`, `schule:rechner {n, von}`, `schule:baum {id}`, `schule:gerutscht {id}`, `schule:mathe {gut}`. Spielstand `schule` = `{ rechner: { raum: 1 } }`; Fundorte in `leben-dinge.js` (`ORTE`), die genaue Stelle sucht sich der Rechner im fertigen Raum selbst.
+- Prüfen: `ctx.schule.leben.zwang = true | false` erzwingt Ferien oder Schulzeit, `ctx.schule.leben.schar.stand` zählt die Leute.
