@@ -69,6 +69,7 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - Verkehr rund um (624, 173), enge Straße: Seit zurückgesetzte Autos wieder anfahren, löst sich der Stau dort schneller (200 s, Saat 21: Durchsatz 6 → 15, längster Stand 151 → 44 s), dafür gab es 3 kurze Berührungen (bis 0,35 m), vorher keine. Messung: `node .shots/gesamt-leben1/mess.mjs 200 21 luther`.
 
 ## Wahrzeichen und Spiele
+- Hundertwasserschule innen: Ein Raumplan lag nicht vor. Welcher Raum wo liegt, die Reihenfolge der Etagenfarben und einige Baumfenster sind angenommen (`src/landmarks/schule/plan.js`, dort leicht zu ändern). Mitschüler und Lehrkräfte haben keine Körper, man läuft durch sie hindurch. Teuerster Ort ist das „Fliegende Klassenzimmer“ (offen, volle Aussicht, rund 400 Zeichenaufrufe).
 - Hauptbahnhof: Bahnsteige 2/3 und 4 sowie Gleis 2 und 4 liegen etwa 0,8 m zu hoch (`rail.json`).
 - Hafenkran-Spiel nutzt eine eigene Kulisse bei (-2352, 381) statt des echten Krans (`landmarks.byId.hafen.result.crane`).
 - Medaillen: neuer Maßstab in `docs/PRUEFUNG.md`. Bei vielen Spielen verfehlt der Anfänger-Bot Bronze (Druckerei, Angeln, Steinhüpfen, Tischtennis, Brötchen, Rudern).
