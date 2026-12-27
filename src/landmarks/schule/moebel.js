@@ -6,15 +6,16 @@
 //   teile    { name: Group } mit userData.achse [x,y,z] (örtlich in der Gruppe). drehe(gruppe, winkel) stellt sie, 0 = wie gebaut. Zuklappen: Flügel + offen (.75) und teile.stuetze.visible = false, Klavier + 1.35; Skelett winkt mit etwa −2.
 //   bild     Schlüssel für b.bild(…); ohne bild zeigt das Möbel einen einfachen Ersatz aus Flächen (Tafel leer, Periodensystem farbig, Pinnwand mit Zetteln).
 // Gerechnet wird jede Fassung nur einmal (Form, moebel-form.js), danach kopiert: acht Tischreihen (16 Tische, 32 Stühle) kosten gemessen 10 bis 13 ms beim ersten Mal, danach etwa 4 ms. Nach jeder Reihe und jedem größeren Möbel yield.
+// Farben: gedeckte Schulmöbelfarben aus moebel-form.js (F_, BUNT, GESTELL); Namen wie 'rot', 'gruen', 'blau' meinen diese Töne. Vorgabe: helle Platte, dunkelrotes Gestell, hellgraue Schale.
 // Freiwillig: b.def('schatten', schattenStoff(), { noShadow: true }) schaltet weiche Flecken unter allen Möbeln ein (ein Aufruf je Raum, wirkt stark). b.ersatz = { papier: 'lack' } legt Stoffe zusammen.
 //
 // KLASSE (moebel-klasse.js)                                                                                         Dreiecke
-//   schultisch       { w: 1.3 | .7, d, h: .74, farbe: 'rot'|'gruen'|'grau'|'schwarz'|'blau'|#, platte, kram }              78
-//   schalenstuhl     { farbe, gestell: 'rot', h: .45, holz: false, art: 'sitz' }                                           90
-//   stuhlAufTisch    { w, stuehle: 2, farbe } hochgestellt                                                                280
-//   tischreihe       { n: 2 Tische, w, farbe | 'bunt', holz, kram, ranzen, hoch: false, zurueck: .5 } Plätze 'schueler'   ~700 je 2 Tische
-//   stuhlreihe       { n: 8, abstand: .54, bogen: 0 } · stuhlstapel { n: 6 }                                              90 je Stuhl
-//   lehrerpult       { w: 1.6, stuhl, kram, farbe: 'gruen' } Platz 'lehrer' sitzend und 'steh' daneben                    600
+//   schultisch       { w: 1.3 | .7, d, h: .74, farbe: 'rot'|'gruen'|'grau'|'schwarz'|'blau'|#, platte, kram }              106
+//   schalenstuhl     { farbe, gestell: 'rot', h: .45, holz: false, art: 'sitz' }                                           100
+//   stuhlAufTisch    { w, stuehle: 2, farbe } hochgestellt                                                                340
+//   tischreihe       { n: 2 Tische, w, farbe | 'bunt', holz, kram, ranzen, jacken, hoch: false, zurueck: .5 } Plätze 'schueler'   ~700 je 2 Tische
+//   stuhlreihe       { n: 8, abstand: .54, bogen: 0 } · stuhlstapel { n: 6 }                                              100 je Stuhl
+//   lehrerpult       { w: 1.6, stuhl, kram, farbe: 'gruen' } Platz 'lehrer' sitzend und 'steh' daneben                    540
 //   klapptafel W     { w: 2, h: 1.1, y: .85, fluegel: .5 (0 = plan), bild, bildL, bildR } ganze Breite 2·w                 230
 //   whiteboard W     { w, h, y, bild } · leinwand W { w, h, hoch: 2.65, bild } · beamer { stange } y = Decke               ~200
 //   pinnwand W       { w, h, y, zettel, bild } · wandkarte W { w, h, y, bild } gerolltes Lehrbild mit Holzleisten          ~100

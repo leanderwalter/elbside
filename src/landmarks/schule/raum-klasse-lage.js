@@ -1,14 +1,13 @@
 // Hilfen für Klassenzimmer: jeder Raum bekommt ein eigenes Maß von der Tafel aus. u = 0 an der Fensterseite, v = 0 an der Tafelwand; damit gilt dieselbe Sitzordnung für 7 × 4,5 m, die Eckzimmer und den Mittelbau.
 //   const L = new Lage(b, R)        L.W, L.D Breite und Tiefe; L.p(u, v) -> [x, z]; L.h.tafel|hinten|licht|flur Blickrichtungen (heading); L.wand('vorn'|'hinten'|'licht'|'flur') Wände mit Fenstern und Türen
 //   L.frei(u0, u1, v0, v1), L.nimm(…, luft)   Belegung am Boden; L.suche(wand, breite, tiefe, y0, y1) sucht eine freie Stelle an der Wand und merkt sie sich
-//   wellenband, kachelwand, rahmenbild, girlande, tafelbild (Kreidebild, das man wechseln kann)
+//   sockel, kachelwand, dose (Schalter, Steckdosen), aufhaengen, bilderreihe, tafelbild (Kreidebild, das man wechseln kann)
 import * as THREE from 'three';
-import { ton } from '../lib-hundert.js';
 import { uv, seite, bild } from './bilder.js';
 import { stoff } from './stoffe.js';
 import { NISCHE } from './plan.js';
 
-const { abs, min, max, sin, cos, atan2, hypot, round } = Math;
+const { abs, min, max, sin, cos, atan2, round } = Math;
 const SEITE = { x0: [1, 0], x1: [-1, 0], z0: [0, 1], z1: [0, -1] }, GEGEN = { x0: 'x1', x1: 'x0', z0: 'z1', z1: 'z0' };
 const drinPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
 
@@ -32,9 +31,10 @@ export class Lage {
   l2(x, z) { return [x * this.U[0] + z * this.U[1], x * this.N[0] + z * this.N[1]]; }
   wand(n) { return this.waende[n]; }
   nimm(u0, u1, v0, v1, luft = 0) { this.boden.push([u0 - luft, u1 + luft, v0 - luft, v1 + luft]); }
-  frei(u0, u1, v0, v1) {
+  /** ohneTische: nur gegen Tür, Pult und Baum prüfen, nicht gegen andere Tischreihen */
+  frei(u0, u1, v0, v1, ohneTische) {
     if (u0 < -.02 || v0 < -.02 || u1 > this.W + .02 || v1 > this.D + .02) return false; if (this.R.umriss) for (const [u, v] of [[u0 + .03, v0 + .03], [u1 - .03, v0 + .03], [u0 + .03, v1 - .03], [u1 - .03, v1 - .03]]) if (!drinPoly(this.R.umriss, ...this.p(u, v))) return false;
-    return !this.boden.some((q) => u0 < q[1] - .01 && u1 > q[0] + .01 && v0 < q[3] - .01 && v1 > q[2] + .01);
+    return !this.boden.some((q) => !(ohneTische && q.tisch) && u0 < q[1] - .01 && u1 > q[0] + .01 && v0 < q[3] - .01 && v1 > q[2] + .01);
   }
   /** Bodenrechteck vor einer Wand */
   vor(w, a, b, d) { const A = this.l(...w.P(a)), C = this.l(...w.P(a + b, d)); return [min(A[0], C[0]), max(A[0], C[0]), min(A[1], C[1]), max(A[1], C[1])]; }
@@ -47,12 +47,18 @@ export class Lage {
   }
 }
 
-// ---------------------------------------------------------------- Wandmalerei
-/** gemalter Streifen mit krummer Oberkante rund um das Zimmer: hoehe(a, i) über dem Boden; an Türen unterbrochen, unter Fenstern niedriger */
-export function* wellenband(b, L, waende, farbe, hoehe, o = {}) {
-  const R = L.R, k = o.k ?? 'wand', ab = o.ab ?? .006; let i = 0; for (const n of waende) { const w = L.wand(n), H = (a) => { let h = hoehe(a, w) + R.y; for (const q of w.zu) if (q.art === 'fenster' && a > q.a0 - .16 && a < q.a1 + .16) h = min(h, q.y0 - .05); return h; }, st = [w.lo + .012, w.hi - .012]; for (const q of w.zu) if (q.art === 'tuer' || q.art === 'baum') st.push(q.a0, q.a1); for (let a = Math.ceil(w.lo / .3) * .3 + .02; a < w.hi; a += .3) st.push(a); st.sort((p, q) => p - q);
-    for (let j = 1; j < st.length; j++) { const a = st[j - 1], c = st[j], m = (a + c) / 2; if (c - a < .01 || w.zu.some((q) => (q.art === 'tuer' || q.art === 'baum') && m > q.a0 && m < q.a1)) continue; const u = (o.unten ? o.unten(a) : .1) + R.y, v = (o.unten ? o.unten(c) : .1) + R.y; if (H(a) - u < .02 || H(c) - v < .02) continue; const P = (s, y) => { const [x, z] = w.P(s, ab); return [x, y, z]; }, re = w.n[0] ? w.n[0] < 0 : w.n[1] > 0; re ? b.quad(k, P(a, u), P(c, v), P(c, H(c)), P(a, H(a)), farbe) : b.quad(k, P(c, v), P(a, u), P(a, H(a)), P(c, H(c)), farbe); if (++i % 40 === 0) yield; } }
+// ---------------------------------------------------------------- Wände
+/** Sockelanstrich mit gerader Kante: matte Farbe bis Höhe h, darüber ein schmaler Streifen, unten Schuhspuren. Türen und Baumnische bleiben frei, unter Fenstern endet er an der Bank */
+export function* sockel(b, L, waende, farbe, streifen, h = 1.2) {
+  const R = L.R, ab = .006, y0 = R.y + .1; let i = 0; for (const n of waende) { const w = L.wand(n), st = [w.lo + .012, w.hi - .012], re = w.n[0] ? w.n[0] < 0 : w.n[1] > 0; for (const q of w.zu) if (q.art !== 'ding') st.push(q.a0, q.a1); st.sort((p, q) => p - q);
+    const P = (a, y, t) => { const [x, z] = w.P(a, t); return [x, y, z]; }, Q = (a, c, u, v, f, t = ab) => re ? b.quad('wand', P(a, u, t), P(c, u, t), P(c, v, t), P(a, v, t), f) : b.quad('wand', P(c, u, t), P(a, u, t), P(a, v, t), P(c, v, t), f);
+    for (let j = 1; j < st.length; j++) { const a = max(st[j - 1], w.lo), c = min(st[j], w.hi), m = (a + c) / 2; if (c - a < .02 || w.zu.some((q) => (q.art === 'tuer' || q.art === 'baum') && m > q.a0 && m < q.a1)) continue; let o = R.y + h; for (const q of w.zu) if (q.art === 'fenster' && m > q.a0 && m < q.a1) o = min(o, q.y0 - .06); if (o - y0 < .1) continue;
+      Q(a, c, y0, o, farbe); if (o > R.y + h - .01) Q(a, c, o, o + .035, streifen, ab + .001); if (b.T.has('schatten')) schmutz(b, P(a, y0, ab + .004), P(c, y0, ab + .004), P(c, y0 + .42, ab + .004), P(a, y0 + .42, ab + .004), re); if (++i % 12 === 0) yield; } }
 }
+/** Abrieb: Verlauf im Stoff der Bodenschatten, unten dunkel, oben nichts */
+function schmutz(b, A, B, C, D, re) { const t = b.t('schatten'), n = t.p.length / 3, u = .74; for (const [q, v] of [[A, u], [B, u], [C, 1], [D, 1]]) { t.p.push(...q); t.n.push(0, 1, 0); t.c.push(v, v * .995, v * .98); t.u.push(0, 0); } t.i.push(...(re ? [n, n + 1, n + 2, n, n + 2, n + 3] : [n, n + 2, n + 1, n, n + 3, n + 2])); }
+/** kleines Gerät flach an der Wand: Mitte (a, h), Breite, Höhe, Tiefe */
+export const dose = (b, L, w, a, h, bw, bh, t, f = '#f1f0eb', k = 'lack') => { const [x, z] = w.P(a, t / 2); b.box(k, x, L.R.y + h - bh / 2, z, w.ax === 'x' ? bw : t, bh, w.ax === 'x' ? t : bw, f, { unten: true }); };
 /** ganze Wand mit einem kachelbaren Bild, Türen und Fenster ausgespart */
 export function* kachelwand(b, L, name, bildname, kw, kh, hell = '#ffffff') {
   const R = L.R, w = L.wand(name), u = uv(bildname), A = w.lo + .004, E = w.hi - .004, Y0 = R.y + .1, Y1 = R.y + R.h - .004, re = w.n[0] ? w.n[0] < 0 : w.n[1] > 0, zu = w.zu.filter((q) => q.art !== 'ding'), as = [A, E], ys = [Y0, Y1]; for (const q of zu) { as.push(q.a0, q.a1); ys.push(q.y0, q.y1); } for (let a = A; a < E; a += kw) as.push(a); for (let y = Y0; y < Y1; y += kh) ys.push(y); const S = (l, a, e) => [...new Set(l.filter((v) => v >= a - 1e-6 && v <= e + 1e-6).map((v) => round(v * 1e4) / 1e4))].sort((p, q) => p - q), X = S(as, A, E), Y = S(ys, Y0, Y1); let n = 0;
@@ -61,12 +67,9 @@ export function* kachelwand(b, L, name, bildname, kw, kh, hell = '#ffffff') {
     re ? b.quad('tafel', P(a0, y0), P(a1, y0), P(a1, y1), P(a0, y1), hell, [U(a0, m), V(y0), U(a1, m), V(y1)]) : b.quad('tafel', P(a1, y0), P(a0, y0), P(a0, y1), P(a1, y1), hell, [U(a1, m), V(y0), U(a0, m), V(y1)]); if (++n % 40 === 0) yield; }
 }
 /** Bild an einer freien Stelle aufhängen; false, wenn kein Platz ist */
-export function aufhaengen(L, wand, name, breite, y, o = {}) { const h = o.h ?? breite / seite(name), R = L.R, q = L.suche(wand, breite + .06, 0, y - h / 2 - .03, y + h / 2 + .03, o); if (!q) return false; bild(L.b, name, q.x, R.y + y, q.z, q.ry, breite, h, { kipp: o.kipp ?? (L.b.r() - .5) * .05, ...(o.rahmen ? { rahmen: o.rahmen } : {}), ab: .022, tief: .02 }); return q; }
-/** Leine mit Wimpeln oder Blättern von A nach B (Punkte im Hausystem), hängt durch */
-export function girlande(b, A, B, stueck, n, durch = .22) {
-  const P = (t) => [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t - durch * 4 * t * (1 - t), A[2] + (B[2] - A[2]) * t], l = hypot(B[0] - A[0], B[2] - A[2]), e = [(B[0] - A[0]) / l, 0, (B[2] - A[2]) / l]; for (let i = 0; i < 6; i++) b.stab('lack', P(i / 6), P((i + 1) / 6), .004, '#e8e2d2', 3); for (let i = 0; i < n; i++) stueck(P((i + .5) / n), e, i);
-}
-export const wimpel = (b, farben, w = .2, h = .26) => (p, e, i) => { const c = farben[i % farben.length], A = [p[0] - e[0] * w / 2, p[1], p[2] - e[2] * w / 2], C = [p[0] + e[0] * w / 2, p[1], p[2] + e[2] * w / 2], S = [p[0], p[1] - h, p[2]]; b.tri('wand', A, S, C, c); b.tri('wand', C, S, A, ton(c, .85)); };
+export function aufhaengen(L, wand, name, breite, y, o = {}) { const h = o.h ?? breite / seite(name), R = L.R, q = L.suche(wand, breite + .06, 0, y - h / 2 - .03, y + h / 2 + .03, o); if (!q) return false; bild(L.b, name, q.x, R.y + y, q.z, q.ry, breite, h, { kipp: o.kipp ?? (L.b.r() - .5) * .025, ...(o.rahmen ? { rahmen: o.rahmen } : {}), ab: .022, tief: .02 }); return q; }
+/** mehrere gleich große Bilder in einer Reihe, alle auf einer Höhe; hängt so viele auf, wie an die Wand passen, und gibt die Anzahl zurück */
+export function bilderreihe(L, wand, namen, breite, y, o = {}) { const lw = .13, h = breite / min(...namen.map(seite)); for (let n = namen.length; n > 0; n--) { const g = n * breite + (n - 1) * lw, q = L.suche(wand, g + .1, 0, y - h / 2 - .04, y + h / 2 + .04, o); if (!q) continue; for (let i = 0; i < n; i++) { const [x, z] = q.w.P(q.a - g / 2 + breite / 2 + i * (breite + lw)), s = seite(namen[i]); bild(L.b, namen[i], x, L.R.y + y, z, q.ry, breite, breite / s, { rahmen: o.rahmen ?? '#1a1b1d', rb: .018, tief: .016 }); } return n; } return 0; }
 
 // ---------------------------------------------------------------- Kreidebild
 /** Bild auf der Tafel als eigenes Netz: weiter() wischt zum nächsten. q = Mitte { x, y, z, ry } der Tafelfläche */

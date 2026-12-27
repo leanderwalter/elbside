@@ -1,4 +1,4 @@
-// Gemeinsame Bildtafel der Hundertwasserschule: ein Atlas 2048 × 2048 mit allen Tafeln, Postern, Schülerbildern, Schildern und Papieren. Die Plätze stehen sofort fest (uv() geht ohne Zeichnung),
+// Gemeinsame Bildtafel der Schule: ein Atlas 2048 × 2048 mit allen Tafeln, Postern, Schülerbildern, Schildern und Papieren. Die Plätze stehen sofort fest (uv() geht ohne Zeichnung),
 // gezeichnet wird erst, wenn jemand die Schule betritt: yield* zeichnen(ctx). Bis dahin zeigt der Stoff 'tafel' ein helles Grau.
 //   stoffe.js:  tafel: map = textur()          raeume.js: b.bild = (...a) => bild(b, ...a)          b.bild('tafel_mathe', x, y, z, ry, 2, 1)
 import * as THREE from 'three';
@@ -42,9 +42,12 @@ export function textur() { if (tex) return tex; const c = document.createElement
 export const bereit = () => fertig;
 /** Bildtafel zeichnen, Pause spätestens alle 3 ms. Mehrfach aufrufen schadet nicht: alle warten auf dieselbe Zeichnung. ctx nur für das Hochladen in einem eigenen Schritt */
 export function* zeichnen(ctx) { const t = textur(); if (fertig) return t; lauf ??= malen(ctx); while (!fertig) { if (lauf.next().done) break; yield; } return t; }
+/** Druckfarben: nimmt dem fertigen Feld einen Teil der Sättigung, damit Poster und Aushänge nach Schuldrucker aussehen und nicht nach Bonbon */
+const MATT = [[/^(ag_|plakat_|zeitung_|zettel_|fundsachen|buecher|ordner)/, .4], [/^(poster_|karte_|buehnenbild|stundenplan|speiseplan)/, .32], [/^(monitor_|aquarium|wegweiser_|erste_hilfe)/, .2]];
+const matt = (g, n, w, h) => { const m = MATT.find(([re]) => re.test(n)); if (!m) return; g.globalCompositeOperation = 'saturation'; g.fillStyle = `rgba(128,128,128,${m[1]})`; g.fillRect(-4, -4, w + 8, h + 8); g.globalCompositeOperation = 'source-over'; };
 function* malen(ctx) {
   const c = document.createElement('canvas'); c.width = c.height = G; const g = c.getContext('2d'); g.fillStyle = '#d8d5cc'; g.fillRect(0, 0, G, G); yield; yield* schriften(g); let t0 = performance.now(), i = 0;
-  for (const n in B) { const [x, y, W, H] = PLATZ[n], [w, h, d, a] = B[n], f = a?.fein ?? 1; i++; g.save(); g.beginPath(); g.rect(x - LUFT / 2, y - LUFT / 2, W + LUFT, H + LUFT); g.clip(); g.translate(x, y); if (f !== 1) g.scale(f, f); { const s = d(g, w, h, zufall(i * 977 + 13)); if (s?.next) while (!s.next().done) { if (performance.now() - t0 > 2.2) { yield; t0 = performance.now(); } } } g.restore(); if (performance.now() - t0 > 2.2) { yield; t0 = performance.now(); } }
+  for (const n in B) { const [x, y, W, H] = PLATZ[n], [w, h, d, a] = B[n], f = a?.fein ?? 1; i++; g.save(); g.beginPath(); g.rect(x - LUFT / 2, y - LUFT / 2, W + LUFT, H + LUFT); g.clip(); g.translate(x, y); if (f !== 1) g.scale(f, f); { const s = d(g, w, h, zufall(i * 977 + 13)); if (s?.next) while (!s.next().done) { if (performance.now() - t0 > 2.2) { yield; t0 = performance.now(); } } } matt(g, n, w, h); g.restore(); if (performance.now() - t0 > 2.2) { yield; t0 = performance.now(); } }
   yield; tex.dispose(); tex.image = c; tex.needsUpdate = true; ctx?.renderer?.initTexture?.(tex); fertig = true;
 }
 

@@ -1,4 +1,4 @@
-// Zeichenwerkzeug der Bildtafel (bilder.js): Schriften, Linien, Flächen, Hundertwasser-Bänder und -Spiralen auf Canvas 2D. Alles in Bildpunkten des jeweiligen Feldes, Ursprung oben links.
+// Zeichenwerkzeug der Bildtafel (bilder.js): Schriften, Linien, Flächen, Fenster und Turmhauben auf Canvas 2D. Alles in Bildpunkten des jeweiligen Feldes, Ursprung oben links.
 export { zufall } from '../lib-hundert.js';
 
 export const PI2 = Math.PI * 2;
@@ -32,26 +32,12 @@ export function pfeil(g, x0, y0, x1, y1, c, b = 1.5, s = 5) { const a = Math.ata
 /** Teilbild verschoben, vergrößert, gedreht zeichnen */
 export function teil(g, x, y, s, r, f) { g.save(); g.translate(x, y); if (r) g.rotate(r); if (typeof s === 'number') g.scale(s, s); else g.scale(...s); f(g); g.restore(); }
 
-/** wellige Farbbänder von y0 bis y1, dunkle Fuge dazwischen; amp Ausschlag, o.fuge Farbe */
-export function baender(g, w, y0, y1, farben, r, amp = 5, o = {}) {
-  const n = farben.length, d = (y1 - y0) / n, ph = r() * 6; const linie = (i, y) => { const p = [], a = i ? amp * (.6 + r() * .6) : 0, f = 1.4 + r() * 1.2, q = ph + i * .8 + r(); for (let x = -4; x <= w + 4; x += 6) p.push(x, y + Math.sin(x / w * f * 3.1 + q) * a); return p; };
-  for (let i = 0; i < n; i++) { const p = linie(i, y0 + i * d); g.fillStyle = farben[i]; g.beginPath(); g.moveTo(-4, h_(y1)); for (let j = 0; j < p.length; j += 2) g.lineTo(p[j], p[j + 1]); g.lineTo(w + 4, h_(y1)); g.fill(); if (o.fuge !== null && i) L(g, p, o.fuge ?? '#1c1a22', o.b ?? 1.6); }
-}
-const h_ = (y) => y + 14;
-/** eigenwillige Spirale: Ringe in wechselnden Farben, darüber die durchlaufende Linie. ey staucht */
-export function spirale(g, x, y, R0, farben, r, o = {}) {
-  const n = o.n ?? 6, ey = o.ey ?? 1, q = r() * 6, eck = o.eck ?? .08, form = (t) => 1 + Math.sin(t * 3 + q) * eck + Math.sin(t * 2 - q) * eck * .7;
-  for (let i = n; i > 0; i--) { const R1 = R0 * i / n; g.beginPath(); for (let k = 0; k <= 26; k++) { const t = k / 26 * PI2, f = R1 * form(t); g.lineTo(x + Math.cos(t) * f, y + Math.sin(t) * f * ey); } g.fillStyle = farben[i % farben.length]; g.fill(); }
-  if (o.linie !== null) { const p = [], m = n * 20; for (let k = 0; k <= m; k++) { const t = k / 20 * PI2, f = R0 * k / m * form(t); p.push(x + Math.cos(t) * f, y + Math.sin(t) * f * ey); } L(g, p, o.linie ?? '#1c1a22', o.b ?? 1.8); }
-}
 /** Zwiebelhaube: Fuß in (x, y), Breite b, Höhe h, Streifen in zwei Farben, goldene Kugel */
 export function zwiebel(g, x, y, b, h, c1, c2, gold = '#e8b93a') {
   const a = b / 2, d = `M${x - a * .62} ${y}C${x - a * 1.5} ${y - h * .3} ${x - a * .7} ${y - h * .62} ${x} ${y - h}C${x + a * .7} ${y - h * .62} ${x + a * 1.5} ${y - h * .3} ${x + a * .62} ${y}Z`, p = new Path2D(d);
   g.save(); g.clip(p); g.fillStyle = c1; g.fillRect(x - b, y - h, b * 2, h); g.fillStyle = c2; for (let i = -2; i <= 2; i += 2) { g.beginPath(); g.ellipse(x, y - h * .3, Math.abs(i + .001) * a * .28 + a * .13, h, 0, 0, PI2); if (i) { g.ellipse(x, y - h * .3, Math.abs(i) * a * .28 - a * .13, h, 0, 0, PI2, true); } g.fill('evenodd'); } g.restore();
   g.strokeStyle = '#1c1a22'; g.lineWidth = 1.6; g.stroke(p); L(g, [x, y - h, x, y - h - b * .22], '#1c1a22', 1.6); K(g, x, y - h - b * .26, b * .11, gold, '#1c1a22', 1.2);
 }
-/** Kugelbaum in Hundertwasser-Manier: Stamm und bunte Ringkrone */
-export function baum(g, x, y, h, R0, farben, r, stamm = '#5a3a26') { L(g, [x, y, x + (r() - .5) * 3, y - h], '#1c1a22', R0 * .3 + 2); L(g, [x, y, x, y - h], stamm, R0 * .3); spirale(g, x, y - h - R0 * .5, R0, farben, r, { n: 4, b: 1.2 }); }
 /** Fenster mit runden Ecken und farbigem Rand */
 export function fenster(g, x, y, w, h, rand, glas = '#1f2a3a', bogen) { const r = bogen ? w / 2 : w * .25; g.beginPath(); g.roundRect(x - 2.5, y - 2.5, w + 5, h + 5, [r + 2, r + 2, 3, 3]); g.fillStyle = rand; g.fill(); g.strokeStyle = '#1c1a22'; g.lineWidth = 1; g.stroke(); g.beginPath(); g.roundRect(x, y, w, h, [r, r, 1, 1]); g.fillStyle = glas; g.fill(); L(g, [x + w / 2, y, x + w / 2, y + h, x + w / 2, y + h * .5, x, y + h * .5, x + w, y + h * .5], rand, 1); }
 /** Reißzwecken in den oberen Ecken */

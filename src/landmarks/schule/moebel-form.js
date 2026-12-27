@@ -7,10 +7,11 @@ export { rgb, ton, zufall };
 
 /** heading in einer Form: V schaut nach vorn (+z), R nach hinten (−z) */
 export const V = Math.PI, R = 0;
-export const F_ = { rot: '#8f1f2b', gruen: '#2c7747', schale: '#c6c6c0', platte: '#ecebe6', buche: '#cfa56d', eiche: '#a9793f', dunkel: '#5a3a24', anthrazit: '#3b3e42', schwarz: '#1a1b1d', weiss: '#efeeea', grau: '#9da1a4', hellgrau: '#c9ccce', chrom: '#c8ccd0', messing: '#c79a3e', blau: '#24458f', orange: '#e8870f', gelb: '#e8b820', tafel: '#1f4d3a', papier: '#f4f1e8' };
-export const BUNT = ['#b5342c', '#2f6db0', '#e0a81e', '#3c8a4e', '#7a4a94', '#d9692a', '#2a8f8f', '#c4487a', '#4b5560', '#e6dfcf'];
+export const F_ = { rot: '#6b2128', gruen: '#355a49', schale: '#b9b5a9', platte: '#e3e1d9', buche: '#c4a077', eiche: '#9a7648', dunkel: '#523a28', anthrazit: '#3b3e42', schwarz: '#1a1b1d', weiss: '#ebeae5', grau: '#9da1a4', hellgrau: '#c9ccce', chrom: '#c8ccd0', messing: '#b0935a', blau: '#3a506f', orange: '#d98a2c', gelb: '#c9a64c', tafel: '#1f4036', papier: '#f1efe7' };
+/** Farben für Hefte, Ordner, Taschen: gedeckt, wie benutzt. Kein Möbel im Haus leuchtet */
+export const BUNT = ['#84403a', '#46617f', '#b4934f', '#56705a', '#5f5669', '#9a694a', '#4d6e6f', '#86626d', '#4b5560', '#d3ccbc'];
 /** gestrichene Gestelle nach Namen */
-export const GESTELL = { rot: F_.rot, gruen: F_.gruen, grau: '#8b9094', schwarz: '#222427', blau: '#28508f' };
+export const GESTELL = { rot: F_.rot, gruen: F_.gruen, grau: '#83888b', schwarz: '#222427', blau: '#41566f' };
 
 /** Rechteck mit runden Ecken [[a,b],…] gegen den Uhrzeigersinn, n Teile je Ecke */
 export function eck(w, d, r, n = 1) { const p = [], a = w / 2 - r, b = d / 2 - r; for (const [x, y, t] of [[a, b, 0], [-a, b, 1], [-a, -b, 2], [a, -b, 3]]) for (let i = 0; i <= n; i++) { const q = (t + i / n) * Math.PI / 2; p.push([x + Math.cos(q) * r, y + Math.sin(q) * r]); } return p; }
