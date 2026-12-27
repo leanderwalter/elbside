@@ -100,23 +100,23 @@ export const RAUM = [];
     const trakt = id[0], etage = +id[1], a = id.slice(2), y = Y[etage], R = { id, name, typ, tag, trakt, etage, y, h: LICHT, tueren: [] };
     if (trakt === 'M') {
       const k = +a[1], [zO, zU] = [MZ[k - 1] - DW / 2, MZ[k] + DW / 2]; R.z0 = zU; R.z1 = zO;
-      if (a[0] === 'W') { R.x0 = MX[0]; R.x1 = MX[1] - DW / 2; R.licht = 'x0'; const tz = k === 1 ? 8.15 : k === 2 ? .6 : k === 3 ? -.8 : -8.35; R.tueren.push({ x: MX[1], z: tz, n: [1, 0], b: 1, h: 2.1, art: 'zimmer' }); }
-      else if (a[0] === 'O') { R.x0 = MX[3] + DW / 2; R.x1 = MX[4]; R.licht = 'x1'; R.tueren.push({ x: MX[3], z: r2((zO + zU) / 2 + (k % 2 ? 2 : -2)), n: [-1, 0], b: 1, h: 2.1, art: 'zimmer' }); }
-      else { R.x0 = MX[1] + DW / 2; R.x1 = MX[2] - DW / 2; R.z0 = k === 2 ? 1.3 : MZ[3] + DW / 2; R.z1 = k === 2 ? MZ[1] - DW / 2 : -1.5; R.tueren.push({ x: MX[2], z: r2((R.z0 + R.z1) / 2), n: [1, 0], b: .9, h: 2.1, art: 'zimmer' }); }
+      if (a[0] === 'W') { R.x0 = MX[0]; R.x1 = MX[1] - DW / 2; R.licht = 'x0'; const tz = k === 1 ? 8.15 : k === 2 ? .6 : k === 3 ? -.8 : -8.35; R.tueren.push({ x: MX[1], z: tz, n: [1, 0], b: 1.12, h: 2.1, art: 'zimmer' }); }
+      else if (a[0] === 'O') { R.x0 = MX[3] + DW / 2; R.x1 = MX[4]; R.licht = 'x1'; R.tueren.push({ x: MX[3], z: r2((zO + zU) / 2 + (k % 2 ? 2 : -2)), n: [-1, 0], b: 1.12, h: 2.1, art: 'zimmer' }); }
+      else { R.x0 = MX[1] + DW / 2; R.x1 = MX[2] - DW / 2; R.z0 = k === 2 ? 1.3 : MZ[3] + DW / 2; R.z1 = k === 2 ? MZ[1] - DW / 2 : -1.5; R.tueren.push({ x: MX[2], z: r2((R.z0 + R.z1) / 2), n: [1, 0], b: 1.05, h: 2.1, art: 'zimmer' }); }
       if (typ === 'aula' || typ === 'mensa') { R.z0 = MZ[3] + DW / 2; R.z1 = MZ[1] - DW / 2; R.x1 = MX[2] - DW / 2; R.tueren = [{ x: MX[2], z: 3.6, n: [1, 0], b: 1.9, h: 2.15, art: 'doppel' }, { x: MX[2], z: -3.8, n: [1, 0], b: 1.9, h: 2.15, art: 'doppel' }]; }
       R.vorn = a[0] === 'W' ? 'z0' : a[0] === 'O' ? 'z1' : 'z0';
       if (etage === 3) R.sheddach = a[0] === 'W' ? { x0: -9.72, x1: -3.62, y0: 26.6, y1: 24.5 } : a[0] === 'O' ? { x0: 2.29, x1: 8.55, y0: 24.5, y1: 26.6 } : null; // Decke steigt zum Oberlichtband (x -9,72 bzw. 8,55), davor flach auf 24,2
     } else {
       const F = trakt === 'S' ? SUED : NORD, i = ACHSE.indexOf(a), voll = a === 'A' || a === 'F'; R.x0 = AX[i] + DW / 2; R.x1 = AX[i + 1] - DW / 2; if (a === 'A') R.x0 = -28.08; if (a === 'F') R.x1 = trakt === 'S' ? 29.72 : 29.8;
       const innen = voll ? F.hof : F.flur + F.s * .12; R.z0 = Math.min(innen, F.aussen); R.z1 = Math.max(innen, F.aussen); R.licht = F.s > 0 ? 'z1' : 'z0'; R.vorn = i < 5 ? 'x0' : 'x1'; if (a === 'A' || a === 'F') R.vorn = a === 'A' ? 'x0' : 'x1';
-      if (voll) R.tueren.push({ x: a === 'A' ? AX[1] : AX[10], z: r2((F.hof + F.flur) / 2), n: [a === 'A' ? 1 : -1, 0], b: 1, h: 2.1, art: 'zimmer' });
-      else { const m = (R.x0 + R.x1) / 2, w = R.x1 - R.x0; R.tueren.push({ x: r2(w > 5 ? (R.vorn === 'x0' ? R.x0 + 1.1 : R.x1 - 1.1) : m), z: F.flur, n: [0, -F.s], b: w > 5 ? 1 : .95, h: 2.1, art: 'zimmer' }); }
+      if (voll) R.tueren.push({ x: a === 'A' ? AX[1] : AX[10], z: r2((F.hof + F.flur) / 2), n: [a === 'A' ? 1 : -1, 0], b: 1.12, h: 2.1, art: 'zimmer' });
+      else { const m = (R.x0 + R.x1) / 2, w = R.x1 - R.x0; R.tueren.push({ x: r2(w > 5 ? (R.vorn === 'x0' ? R.x0 + 1.1 : R.x1 - 1.1) : m), z: F.flur, n: [0, -F.s], b: w > 5 ? 1.12 : 1.02, h: 2.1, art: 'zimmer' }); }
       if (trakt === 'N' && a === 'F') R.umriss = [[R.x0, F.aussen], [27.74, F.aussen], [29.81, -29.04], [29.79, -26.12], [27.67, F.hof], [R.x0, F.hof]]; // Eckschrägen des Nordostturms
       if (typ === 'foyer') { R.y = EINGANG; R.h = Y[2] - DECKE - EINGANG; R.tueren = []; R.offen = true; } // liegt auf Höhe des Eingangspodests, seitlich zum Treppenhaus offen
       if (typ === 'galerie') { R.tueren = []; R.offen = true; } // ohne Flurwand
-      if (typ === 'turmzimmer') { R.tueren = [{ x: AX[1], z: 25.1, n: [1, 0], b: 1, h: 2.1, art: 'zimmer' }]; R.z0 = 23.88; R.h = 2.95; }
-      if (typ === 'loggia') { R.tueren = [{ x: AX[1], z: 25.1, n: [1, 0], b: 1, h: 2.1, art: 'zimmer' }]; R.h = 2.9; }
-      if (typ === 'tulpe') { R.tueren = [{ x: AX[10], z: -25.2, n: [-1, 0], b: 1, h: 2.1, art: 'zimmer' }]; }
+      if (typ === 'turmzimmer') { R.tueren = [{ x: AX[1], z: 25.1, n: [1, 0], b: 1.12, h: 2.1, art: 'zimmer' }]; R.z0 = 23.88; R.h = 2.95; }
+      if (typ === 'loggia') { R.tueren = [{ x: AX[1], z: 25.1, n: [1, 0], b: 1.12, h: 2.1, art: 'zimmer' }]; R.h = 2.9; }
+      if (typ === 'tulpe') { R.tueren = [{ x: AX[10], z: -25.2, n: [-1, 0], b: 1.12, h: 2.1, art: 'zimmer' }]; }
       if (typ === 'sternwarte') Object.assign(R, { x0: -1.15, x1: 2.85, z0: -29.44, z1: -25.44, y: 30.33, h: 2.4, rund: { x: .85, z: -27.44, r: 1.95 }, tueren: [] });
     }
     if (typ !== 'schach' && etage === 0 && zahl[0] === 9) zahl[0]++; R.nr = typ === 'schach' ? '0010' : `${etage}${String(++zahl[etage]).padStart(3, '0')}`; const B = BAUM.find((q) => q.raum === id); if (B) R.baum = B; RAUM.push(R); // 0010 ist belegt der Schachraum
