@@ -1,6 +1,6 @@
 // Kunst, Medien und Freizeit: Kunstraum (S0B), Zeichensaal (N3F), Atelier (N4C), Schachraum 0010 (S0D), Medienwerkstatt (S0E), Schülerclub (S0F), Schülerzeitung (N0C).
 // Zum Anfassen: Leinwand (das Bild ändert sich), Schachbrett (spielt eine ganze Partie nach, Figur für Figur, samt Uhr), Klappe im Studio, Kicker mit Ball und drehenden Stangen, Kopierer.
-import { Raum, M, BUNT, PI, N, S, W, O, HOLZ, lage, ellipse, ton, hocker, eimer, dose, tischplatte, pinsel, bild, liegend, GLASUR } from './werk-hilfe.js';
+import { Raum, M, BUNT, PI, N, S, W, O, HOLZ, lage, ellipse, hocker, eimer, dose, tischplatte, pinsel, bild, liegend, GLASUR } from './werk-hilfe.js';
 import { gefaess } from './moebel-klasse.js';
 
 // ---------------------------------------------------------------- Kunst
@@ -21,7 +21,7 @@ const blattregal = (F, w = .74, n = 11) => { for (const s of [-1, 1]) for (const
 function* kunst(b, R, H) {
   const Z = new Raum(b, R, H, { ersatz: { metall: 'lack', keramik: 'keramik' } }), r = Z.r;
   if (R.id === 'S0B') { // Malraum der Kleinen: Gruppentische, Farbe überall
-    Z.kleid(); yield; for (const x of [-15.0, -12.6]) { Z.form((F) => farbtisch(F, 1.7, 1.1), x, 28.55); yield; for (const s of [-1, 1]) for (const d of [-.45, .45]) Z.st('schalenstuhl', x + d, 28.55 + s * .85, s > 0 ? N : S, { gestell: 'rot', art: 'schueler' }); yield; }
+    Z.kleid(); yield; for (const x of [-15.2, -12.6]) { Z.form((F) => farbtisch(F, 1.5, 1.1), x, 28.55); yield; for (const s of [-1, 1]) for (const d of [-.45, .45]) Z.st('schalenstuhl', x + d, 28.55 + s * .85, s > 0 ? N : S, { gestell: 'rot', art: 'schueler' }); yield; }
     malplatz(Z, -17.15, 29.9, O, ['kunst_sonne', 'kunst_drache', 'kunst_f17', 'kunst_gesichter'], ['Zurück zur Sonne. Mit der fing alles an.', 'Es ist jetzt ein Drache. Es war immer ein Drache.', 'Aus dem Drachen wird ein Flugzeug. Die Flügel waren ja schon da.', 'Lauter Gesichter. Eins guckt wie dein Mathelehrer.']); yield;
     Z.an('waschbecken', 'x1', 27.15); yield; Z.anform((F) => { F.box('holz', 0, 0, .2, 1.5, .8, .4, HOLZ); for (let j = 0; j < 2; j++) for (let i = 0; i < 4; i++) { F.box('lack', -.55 + i * .37, .08 + j * .36, .404, .33, .31, .012, (i + j) % 3 ? '#cfc8b8' : '#c2baa8'); F.box('lack', -.55 + i * .37, .24 + j * .36, .418, .1, .02, .015, '#efeade'); } for (let i = 0; i < 4; i++) gefaess(F, -.55 + i * .36, .8, .2, 1.05, i, GLASUR[i], GLASUR[i + 3]); pinsel(F, .7, .8, .2, 6); F.klotz(1.5, .42, .8, 0, .2); F.schatten(1.5, .4, 0, .2, .45); }, 'x1', 29.1); yield;
     reihe(Z, 'z0', -15.5, -11.6, 1.75, ['kunst_schnecke', 'kunst_kaethe', 'kunst_katze', 'kunst_fahrrad', 'kunst_f17']); Z.bild('x0', 'kunst_spirale', 28.55, 1.85, .5, undefined, { rahmen: '#1b1c1e' }); Z.bild('x1', 'poster_farbkreis', 28.7, 1.8, .7); Z.bild('x1', 'kunst_regentag', 29.6, 1.75, .6, undefined, { rahmen: '#1b1c1e' });

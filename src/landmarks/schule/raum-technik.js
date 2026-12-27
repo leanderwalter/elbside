@@ -21,7 +21,7 @@ function bandgenerator(Z, u, v, tu) {
 }
 function* physik(b, R, H) { if (R.tag === 'praktikum') return yield* praktikum(b, R, H); return yield* (R.id === 'M3W3' ? physik1 : physik2)(b, R, H); }
 function* physik1(b, R, H) {
-  const Z = new Zimmer(b, R, H), { W, D } = Z; for (const v of [2.95, 4.2, 5.45]) { for (const u of [2.5, 6.1]) Z.m('tischreihe', u, v, 0, { n: 2, holz: true, farbe: 'grau', ranzen: v > 4 }); yield; }
+  const Z = new Zimmer(b, R, H), { W, D } = Z; for (const v of [2.95, 4.2, 5.45]) { for (const u of [2.35, 6.1]) Z.m('tischreihe', u, v, 0, { n: 2, holz: true, farbe: 'grau', ranzen: v > 4 }); yield; }
   Z.m('labortisch', 4.3, 1.45, V, { lehrer: true, haehne: 1 }); Z.m('klapptafel', 4.3, 0, V, { w: 2, bild: 'tafel_physik', fluegel: .35 }); Z.bild('poster_formeln', 'v', 7.25, 1.65, .8, undefined, { rahmen: '#1b1c1e' }); Z.bild('poster_optik', 'v', 8.75, 1.7, 1.1, undefined, { rahmen: '#1b1c1e' }); Z.m('uhr', 1.4, 0, V, { y: 2.3 }); Z.m('papierkorb', .5, .35); yield;
   kugelstoss(Z, 3.8, .78, 1.45, [3.8, .8]); yield; bandgenerator(Z, 9.2, 2.2, [9.1, 3.05]); yield; Z.kleid(); yield; Z.m('schrank', 2, D, 0, { w: 1.1, farbe: '#cfccc2' }); Z.m('schrank', 3.15, D, 0, { w: 1.1, farbe: '#cfccc2' }); Z.bild('stundenplan', 'h', 7.2, 1.7, .5); return Z.ende();
 }
@@ -37,7 +37,7 @@ function* physik2(b, R, H) {
   return Z.ende();
 }
 function* praktikum(b, R, H) {
-  const Z = new Zimmer(b, R, H), { W, D } = Z; let i = 0; for (const v of [3.15, 4.75]) { for (const u of [2.25, 5.6, 8.95]) Z.m('labortisch', u, v, 0, { haehne: 0, stuehle: 2, saeule: v < 4, geraete: i++ % 2 ? 'keine' : 'physik' }); yield; }
+  const Z = new Zimmer(b, R, H), { W, D } = Z; let i = 0; for (const v of [3.15, 4.75]) { for (const u of [1.95, 5.45, 8.95]) Z.m('labortisch', u, v, 0, { haehne: 0, stuehle: 2, saeule: v < 4, geraete: i++ % 2 ? 'keine' : 'physik' }); yield; }
   Z.m('labortisch', 4.5, 1.5, V, { lehrer: true, haehne: 1 }); Z.m('whiteboard', 4.5, 0, V, { w: 2.4, bild: 'whiteboard' }); Z.bild('poster_formeln', 'v', 7, 1.65, .85, undefined, { rahmen: '#1b1c1e' }); Z.bild('poster_optik', 'v', 8.5, 1.7, 1.1, undefined, { rahmen: '#1b1c1e' }); yield; Z.kleid(); yield;
   Z.m('schrank', .75, D, 0, { w: 1.1, farbe: '#d9d4c6' }); Z.bild('ag_astro', 'r', 3.4, 1.65, .6, undefined, { rahmen: '#1b1c1e', kipp: -.03 });
   // Aufgaben auf den freien Tischen: Federn mit Gewichten, Stromkreis
@@ -67,7 +67,7 @@ function* informatik(b, R, H) {
     for (const v of [2.6, 4.2, 5.8]) { for (const u of [1.4, 5.72]) pcTisch(Z, S, u, v, 0, 3); yield; } pcTisch(Z, S, 6.15, 1.05, V, 1, { platz: 1.3 }); Z.m('leinwand', 4, 0, V, { w: 2.5, h: 1.65 }); S.push({ u: 4, v: .1, y: 1.85, h: V, w: 2.4, hoch: 1.37 }); Z.m('beamer', 4, 3.4, V, { y: 2.8, stange: .25 }); Z.bild('zettel_party', 'v', 2.25, 1.55, .3); Z.kleid({ kanal: 'lr' }); platz.push([3.56, 2.9], [3.56, 4.5], [3.56, 6.1]); yield;
     Z.m('zimmerpflanze', 6.75, 6.5, 0, { art: 'gummibaum', h: 1.4 }); Z.m('papierkorb', 2.3, .3);
   } else if (id === 'S3F') { // zwei Reihen mit Mittelgang, Tür hinten links; ein Nachzüglertisch am Fenster
-    for (const v of [2.15, 3.75]) { for (const u of [1.4, 5.72]) pcTisch(Z, S, u, v, 0, 3); yield; } pcTisch(Z, S, W - .42, 5.75, RE, 2); yield; Z.m('whiteboard', 3.56, 0, V, { w: 2.2, bild: 'whiteboard' }); Z.kleid({ kanal: 'lr' }); platz.push([3.56, 2.5], [3.56, 4.1], [5.5, 5.6]); yield;
+    for (const v of [2.15, 3.75]) { for (const u of [1.4, 5.72]) pcTisch(Z, S, u, v, 0, 3); yield; } pcTisch(Z, S, W - .42, 5.75, RE, 2); yield; Z.m('whiteboard', 2.95, 0, V, { w: 2, bild: 'whiteboard' }); Z.kleid({ kanal: 'lr' }); platz.push([3.56, 2.5], [3.56, 4.1], [5.5, 5.6]); yield;
     Z.bild('stundenplan', 'v', 5.3, 1.65, .45); Z.bild('schachbrett', 'h', 6.2, 1.8, .45, undefined, { rahmen: '#1b1c1e' }); drucker(Z, 3.8, D - .4); yield;
   } else { // N4B: schmal, Fenster rechts, hinten das Museum
     for (const [v, n] of [[1.7, 3], [4.75, 2]]) { pcTisch(Z, S, W - .42, v, RE, n, {}); yield; } pcTisch(Z, S, .42, 3.65, L, 3, {}); Z.kleid({ kanal: 'l' }); Z.m('whiteboard', 2.7, 0, V, { w: 1.7, bild: 'whiteboard' }); platz.push([2.9, 1.8], [2.9, 4.6], [1.75, 3.6]); yield; automat(Z, S, .55, D - .45); museum(Z, S, 2.6, D); yield;
@@ -122,7 +122,7 @@ function* karten(b, R, H) {
 // ---------------------------------------------------------------- Astronomie
 function* astro(b, R, H) {
   const Z = new Zimmer(b, R, H), { W, D } = Z; 
-  for (const v of [3.35, 4.6, 5.85]) { for (const u of [1.3, 3.45]) Z.m('tischreihe', u, v, 0, { n: 1, farbe: 'grau' }); yield; } Z.vorhaenge('#4a5058', { offen: .5 }); Z.kleid(); yield; Z.bild('poster_sternkarte', 'v', 3.7, 1.75, 1.15); Z.bild('kunst_planeten', 'v', .9, 1.65, .9, undefined, { rahmen: '#1b1c1e' }); Z.bild('ag_astro', 'r', 2.5, 1.65, .55, undefined, { rahmen: '#1b1c1e', kipp: .03 }); Z.bild('kunst_elbnacht', 'r', 4.2, 1.75, 1, undefined, { rahmen: '#1b1c1e' });  yield;
+  for (const v of [3.35, 4.6, 5.85]) { for (const u of [1.05, 3.5]) Z.m('tischreihe', u, v, 0, { n: 1, farbe: 'grau' }); yield; } Z.vorhaenge('#4a5058', { offen: .5 }); Z.kleid(); yield; Z.bild('poster_sternkarte', 'v', 3.7, 1.75, 1.15); Z.bild('kunst_planeten', 'v', .9, 1.65, .9, undefined, { rahmen: '#1b1c1e' }); Z.bild('ag_astro', 'r', 2.5, 1.65, .55, undefined, { rahmen: '#1b1c1e', kipp: .03 }); Z.bild('kunst_elbnacht', 'r', 4.2, 1.75, 1, undefined, { rahmen: '#1b1c1e' });  yield;
   // Planetenmaschine
   const mu = 2.1, mv = 1.75, PL = [['#b9a48a', .025, .2, 4.1], ['#e0b070', .036, .3, 1.6], ['#3f7fd0', .04, .41, 1], ['#c4573a', .03, .51, .53], ['#d9a878', .075, .66, .2], ['#e6cf95', .062, .83, .11]]; const { teile: T } = Z.form((F) => { F.dreh('holz', mu, mv, [[.34, 0], [.34, .05], [.09, .12], [.07, .62], [.4, .7], [.42, .74], [0, .74]], 14, '#7d6142'); F.kreis(mu, mv, .42, -.05, .76, { walkable: false }); F.schatten(.9, .9, mu, mv, .4); F.dreh('lack', mu, mv, [[.03, .74], [.03, .92], [.012, .94], [.012, 1.02]], 8, MS); F.kugel('lampe', mu, 1.12, mv, .1, '#ffd45a', 12);
     PL.forEach(([c, r, a], i) => F.teil('p' + i, [mu, .8 + i * .022, mv], [0, 1, 0], (g) => { g.stab('lack', [0, 0, 0], [a, 0, 0], .006, MS, 4); g.stab('lack', [a, 0, 0], [a, .28 - i * .022, 0], .005, MS, 4); g.kugel('lack', a, .3 - i * .022, 0, r, c, 9); if (i === 5) g.dreh('lack', a, 0, [[.078, .188], [.125, .192], [.078, .196]], 14, '#c9b27a'); if (i === 2) g.kugel('lack', a + .065, .27, 0, .011, '#dcdcdc', 5); })); }, { beweglich: true }); let w = .25; yield;

@@ -1,6 +1,6 @@
 // Keller und Kammern: Archiv (N0A), Fahrradkeller (M0O1), Bewegungsraum (M0O3), Heizungskeller (M0O4), Lager (M2K3 Lehrmittel, N3m2). Hilfen in werk-hilfe.js.
 // Zum Anfassen: Aktenschub, Laufrad im Zentrierständer, Boxsack (pendelt mit Schwung), Korbwurf, Ventil mit Dampf und Zeiger, Skelett, die Kiste, die man nicht öffnen soll.
-import { Raum, M, BUNT, PI, N, S, W, O, HOLZ, lage, ellipse, ton, eimer, kiste, tischplatte, bild, liegend, GLASUR } from './werk-hilfe.js';
+import { Raum, M, BUNT, PI, N, S, W, O, HOLZ, lage, ellipse, eimer, kiste, tischplatte, bild, liegend, GLASUR } from './werk-hilfe.js';
 import { gefaess } from './moebel-klasse.js';
 
 /** Blechregal voller Archivkartons, Rückseite 0, Vorderseite +z (beid: von beiden Seiten) */
@@ -24,7 +24,7 @@ function* archiv(b, R, H) {
 // ---------------------------------------------------------------- Fahrräder
 function* fahrrad(b, R, H) {
   const Z = new Raum(b, R, H, { ersatz: { lampe: 'lack', stoff: 'lack', gold: 'lack' } }); Z.beton(); yield;
-  Z.an('fahrradstaender', 'z1', 10.4, { n: 5, belegt: .45, seed: 1 }); yield; Z.an('fahrradstaender', 'z0', 5.6, { n: 5, belegt: .45, seed: 0 }); yield; Z.an('fahrradstaender', 'z1', 8.0, { n: 2, belegt: 0, seed: 1 }); yield;
+  Z.an('fahrradstaender', 'z1', 10.4, { n: 5, belegt: .45, seed: 1 }); yield; Z.an('fahrradstaender', 'z0', 5.6, { n: 5, belegt: .3, seed: 0 }); yield; Z.an('fahrradstaender', 'z1', 8.0, { n: 2, belegt: 0, seed: 1 }); yield;
   // Spuren auf dem Boden: Reifenlinie und Pfeile
   Z.form((F) => { for (const z of [-.95, 1.15]) F.oben('lack', .2, .003, z, 9, .06, '#b4934f'); for (let i = 0; i < 3; i++) F.poly('lack', [[0, -.2], [.35, 0], [0, .2], [.1, 0]].map(([x, z]) => [x - 3 + i * 3, z + .1]), null, (x, z) => [x, .004, z], [0, 1, 0], '#efeade'); }, 7.8, 10.65); yield;
   // Selbsthilfewerkstatt an der Nordwand
