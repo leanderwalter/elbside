@@ -104,7 +104,12 @@ mieter('S3')             // Eintrag aus BAUM
 ## Flure, Treppen, WC
 - `raum-flur.js` (flur, verbinder, treppe, galerie): `stelle()` setzt Stücke aus `DING` in die freien Wandstrecken (`frei()`/`sperre()`), nie vor Türen und Durchgänge. Neues Wandstück = Eintrag in `DING` mit Breite `w` und Ausladung `tief`.
 - `flur-schmuck.js`: Farben je Etage (`THEMA`) und die Themenstücke (Säule, Sonne, Flammen, Fische, Regenbogen, Statuen …).
-- `raum-wc.js`: vier Toiletten, Kritzeleien als eigenes kleines Bild.
+- `raum-wc.js`: vier Toiletten (weiße Fliesen, graue Kabinen), Kritzeleien als eigenes kleines Bild.
+
+## Säle, Ämter, Bibliothek, Türme
+- `saal-wand.js`: `wandkleid(b, R, { h, c, c2, k: 'fliese', sockel: false, kanal, haus })` streicht oder fliest den Sockel mit gerader Kante und setzt Lichtschalter, Steckdosen, Rauchmelder; Räume mit schrägen Ecken brauchen `haus: H.haus`. `pfeiler()` baut eckige Pfeiler mit Körper.
+- `saalzeug.js` (Aula, Fundus, Mensa, Küche) und `amt-hilfe.js` (Ämter, Bibliothek, Türme) legen Stoffe zusammen, damit ein Raum mit sechs auskommt.
+- Stil: helle Platten auf grauem oder dunkelrotem Stahl, Buche `#b99a72`, schwarze Rahmen, graue Töpfe; Farbe nur in wenigen Schülerarbeiten. Bühne der Aula in der Mitte frei lassen (`leben-rollen.js`). Hauptwege mindestens 1,1 m.
 - Sockelwelle: `sock.w(p)` gibt je Ecke an, wie stark sie wogt; so läuft sie an Fluren ruhig in die Treppe über. Die Welle hängt an x + z und bricht an Wandecken nicht.
 - Fassadenöffnungen für Flure stehen in `GANG` (haus.js). Stoßen dort zwei Fassadenstücke aneinander, braucht jedes seinen eigenen Eintrag, sonst bleibt die Wand zu.
 ## Leben im Haus (`leben.js`, `leben-*.js`)
