@@ -14,9 +14,9 @@ import { bild, liegend } from './bilder.js';
 export { Form, lage, eck, ellipse, ton, BUNT, F_, M, bild, liegend };
 export const PI = Math.PI, N = 0, S = PI, W = PI / 2, O = -PI / 2; // Blickrichtungen im Haus: Norden, Süden, Westen, Osten
 const DREH = { x0: O, x1: W, z0: S, z1: N }, RY = { x0: PI / 2, x1: -PI / 2, z0: 0, z1: PI };
-export const HOLZ = '#b0906a', TON = '#a8674a';
+export const HOLZ = '#b0906a', TON = '#9f6a52';
 /** Glasuren, wie sie aus einem Schulofen kommen: Salbei, Eisenrot, Honig, Rauchblau, Pflaume, Creme, Rost, Moos */
-export const GLASUR = ['#6f8f84', '#8a4a3c', '#b8975a', '#4f6684', '#6b5a70', '#ddd5c3', '#a4694a', '#66775a'];
+export const GLASUR = ['#7c918a', '#83605a', '#ab9a7a', '#667585', '#77747b', '#d9d3c5', '#98796a', '#77806f'];
 
 export class Raum {
   constructor(b, R, H, { ersatz = {} } = {}) { this.b = b; this.R = R; this.H = H; this.y = R.y; this.r = b.r; this.lauf = []; this.los = []; b.def('schatten', schattenStoff(), { noShadow: true }); b.ersatz = { papier: 'lack', fliese: 'lack', gold: 'metall', keramik: 'lack', glas: 'lack', ...ersatz }; }
@@ -62,7 +62,7 @@ export class Raum {
 export const hocker = (F, x, z, c = HOLZ, h = .46, g = '#33373b') => { F.dreh('holz', x, z, [[.15, h - .035], [.16, h - .015], [.15, h], [0, h]], 9, c); for (let i = 0; i < 4; i++) { const a = i * PI / 2 + .78; F.stab('lack', [x + Math.cos(a) * .17, 0, z + Math.sin(a) * .17], [x + Math.cos(a) * .11, h - .03, z + Math.sin(a) * .11], .014, g, 3); } F.kreis(x, z, .16, -.05, h); F.schatten(.32, .32, x, z, .3); };
 export const eimer = (F, x, y, z, c, inhalt, s = 1) => { F.dreh('lack', x, z, [[.1 * s, y], [.135 * s, y + .24 * s], [.125 * s, y + .24 * s], [.118 * s, y + .19 * s], [0, y + .19 * s]], 9, (j) => j > 2 ? inhalt ?? '#2a2c2e' : c); };
 export const dose = (F, x, y, z, r, h, c, d = '#c8ccd0', n = 8) => F.dreh('lack', x, z, [[r, y], [r, y + h * .8], [r, y + h], [0, y + h]], n, (j) => j === 0 ? c : d);
-export const kiste = (F, x, y, z, w, h, d, c = '#b98d5a', rot = 0) => { F.box('lack', x, y, z, w, h, d, c, { rot }); F.box('lack', x, y + h * .42, z, w + .004, h * .12, d + .004, ton(c, 1.25), { rot, offen: true }); };
+export const kiste = (F, x, y, z, w, h, d, c = '#b28e65', rot = 0) => { F.box('lack', x, y, z, w, h, d, c, { rot }); F.box('lack', x, y + h * .42, z, w + .004, h * .12, d + .004, ton(c, 1.25), { rot, offen: true }); };
 /** Tisch mit vier Beinen, Mitte 0,0 */
 export const tischplatte = (F, w, d, h, c = HOLZ, g = '#33373b', k = 'holz', x = 0, z = 0) => { F.box(k, x, h - .05, z, w, .05, d, c, { unten: true }); for (const a of [-1, 1]) for (const e of [-1, 1]) F.box('lack', x + a * (w / 2 - .07), 0, z + e * (d / 2 - .07), .055, h - .05, .055, g, { offen: true }); F.klotz(w, d, h, x, z); F.schatten(w, d, x, z, .42); };
 /** Glas oder Becher mit Pinseln */

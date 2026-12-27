@@ -7,8 +7,8 @@ export const Y = [11.3, 14.6, 17.9, 21.2, 24.5, 27.8, 31.1], GESCHOSS = 3.3, LIC
 // Farben zurückgenommen wie in einer gewöhnlichen Schule: oben weißer Rauputz, unten ein matter Sockel mit gerader Kante, ruhige Türen und Böden
 export const ETAGE = [
   { id: 0, name: 'Untergeschoss', thema: 'Erde', sockel: '#a3a89a', streifen: '#8b917f', tuer: '#4a5a50', boden: '#807e79', nr: 0 },
-  { id: 1, name: 'Erdgeschoss', thema: 'Sonne', sockel: '#cfae74', streifen: '#b8945a', tuer: '#3f6b52', boden: '#7e7b75', nr: 1 },
-  { id: 2, name: '1. Obergeschoss', thema: 'Feuer', sockel: '#c4a08c', streifen: '#a98370', tuer: '#8a7a58', boden: '#bfae88', nr: 2 },
+  { id: 1, name: 'Erdgeschoss', thema: 'Sonne', sockel: '#c6b899', streifen: '#aa9b80', tuer: '#3f6b52', boden: '#7e7b75', nr: 1 },
+  { id: 2, name: '1. Obergeschoss', thema: 'Feuer', sockel: '#bcaaa0', streifen: '#a08f85', tuer: '#8a7a58', boden: '#bfae88', nr: 2 },
   { id: 3, name: '2. Obergeschoss', thema: 'Wasser', sockel: '#9fb0bf', streifen: '#8295a8', tuer: '#465c7d', boden: '#7f8d9c', nr: 3 },
   { id: 4, name: '3. Obergeschoss', thema: 'Regenbogen', sockel: '#aea6b3', streifen: '#958c9c', tuer: '#5c5268', boden: '#c2b495', nr: 4 },
   { id: 5, name: 'Turm', thema: 'Luft', sockel: '#dcdedd', streifen: '#c3c7c8', tuer: '#465c7d', boden: '#a8977a', nr: 5 },
