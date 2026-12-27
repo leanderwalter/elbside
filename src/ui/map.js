@@ -312,7 +312,7 @@ class Karte {
       P.lock?.('reise'); this.#ton('page', .5); await ctx.ui.fade(true, 200); await Promise.race([W.loadAround?.(x, z, 700), new Promise((r) => setTimeout(r, 6000))]); // erst die Häuser, dann der Platz: sonst steht man drin
       const p = !mit && platz?.y == null && W.vorTuer?.(x, z) /* mitten in ein begehbares Haus: vor die Tür */ || (genau && !mit ? { ...platz ?? { x, z }, h: platz?.h ?? h ?? 0 } : mit ? this.#spur(x, z, mit) : ['wahr', 'halt'].includes(ort?.art) ? this.#platz(ort) : this.#fleck(x, z));
       if (mit && p) { mit.place(p.x, p.z, p.h); P.last?.copy(mit.pos); P.safe?.copy(mit.pos); ctx.cam?.snap?.(); ctx.bus.emit('player:teleport', { x: p.x, y: mit.pos.y, z: p.z }); } else { const q = p ?? this.#fleck(x, z); if (P.vehicle) P.exit?.(true); P.teleport(q.x, q.z, q.h, q.y); }
-      await new Promise((r) => setTimeout(r, 350)); await ctx.ui.fade(false, 260); ctx.ui.toast({ de: name ? `Zack, da: ${t(name)}.` : 'Zack, da.' }, { icon: 'karte' }); ctx.bus.emit('map:travel', { id: ort?.id ?? 'sofort', preis: 0 }); return true;
+      await new Promise((r) => setTimeout(r, 350)); await ctx.schule?.steht?.(); /* Einrichtung der Schule erst fertig, dann aufblenden */ await ctx.ui.fade(false, 260); ctx.ui.toast({ de: name ? `Zack, da: ${t(name)}.` : 'Zack, da.' }, { icon: 'karte' }); ctx.bus.emit('map:travel', { id: ort?.id ?? 'sofort', preis: 0 }); return true;
     } catch (e) { console.error('[karte] Teleport', e); ctx.ui.fade(false, 200); return false; } finally { P.unlock?.('reise'); this.faehrt = false; }
   }
   /** zu Fuß: genau dort, wenn frei, sonst der nächste freie Fleck, im Wasser das Ufer bzw. der nächste Weg */

@@ -36,8 +36,9 @@ export class Hof {
       }
     } return null;
   }
-  /** kommt man vom Feld c nach (x, z)? -> {y, w (Felder in einer Mauer)}, true (Wasser: Ausweg), null (nein) */
+  /** kommt man vom Feld c nach (x, z)? -> {y, w (Felder in einer Mauer)}, true (Wasser oder Haustür: Ausweg), null (nein) */
   feld(w, x, z, c) {
+    if (w.gruben?.length && w.inGrube(x, z)) for (const q of w.near(x, z, .35)) if (q.kind === 'tuer' && Math.abs(q.y0 - c.y) < 1) return true; // Tür eines begehbaren Hauses, auch auf Dach und Terrasse: Sie geht von selbst auf
     const g = w.ground(x, z, c.y, STUFE).y; if (w.waterDepth(x, z) > 1.1 && g < c.y + STUFE && w.waterLevel(x, z) > g + 1) return true;
     if (g > c.y - .7) { if (!w.collideCircle(x, z, .3, g + .02, 1.78, .5).hit) return { y: g, w: 0 }; } // gehen
     else if (!w.collideCircle(x, z, .3, c.y, 1.78, MAUER).hit && !w.collideCircle(x, z, .3, g + .02, 1.78, .5).hit) return { y: g, w: 0 }; // fallen
