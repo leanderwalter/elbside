@@ -32,9 +32,9 @@ export function* feld(ctx, b, R) {
 
 /** Stellen für Grüppchen auf einem Flur: an der Wand, weg von Türen und Treppen, nichts im Weg. [{ s, orte: [[x, z, heading]…] }] */
 export function gruppenorte(ctx, b, S, trakt, e) {
-  const A = ACHSE[trakt], y = Y[e], P = [], T = S.tueren.liste.filter((t) => Math.abs(t.y - y) < 1.5 && Math.abs(quer(A, t.x, t.z) - A.q) < 2.2), mitte = A.wand - A.g * .72;
+  const A = ACHSE[trakt], y = Y[e], P = [], T = S.tueren.liste.filter((t) => Math.abs(t.y - y) < 1.5 && Math.abs(quer(A, t.x, t.z) - A.q) < 2.2), mitte = A.wand - A.g * .64;
   for (let s = A.von + 1; s < A.bis - 1; s += .9) { const [cx, cz] = punkt(A, s, mitte); if (T.some((t) => Math.hypot(t.x - cx, t.z - cz) < 1.7)) continue; const orte = [];
-    for (let i = 0; i < 4; i++) { const w = i * Math.PI / 2 + s * 1.7, x = cx + Math.cos(w) * .43, z = cz + Math.sin(w) * .43, [X, Z] = b.w(x, z); if (!ctx.world.collideCircle(X, Z, .2, y + .02, 1.6, .2).hit && Math.abs(ctx.world.ground(X, Z, y + .5, .3).y - y) < .05) orte.push([x, z, Math.atan2(x - cx, z - cz)]); } if (orte.length > 1) P.push({ s, orte }); }
+    for (let i = 0; i < 4; i++) { const w = i * Math.PI / 2 + s * 1.7, x = cx + Math.cos(w) * .4, z = cz + Math.sin(w) * .4, [X, Z] = b.w(x, z); if (!ctx.world.collideCircle(X, Z, .2, y + .02, 1.6, .2).hit && Math.abs(ctx.world.ground(X, Z, y + .5, .3).y - y) < .05) orte.push([x, z, Math.atan2(x - cx, z - cz)]); } if (orte.length > 1) P.push({ s, orte }); }
   return P;
 }
 /** Türen, hinter denen Leute verschwinden dürfen */

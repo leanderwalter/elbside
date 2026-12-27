@@ -2,14 +2,15 @@
 import * as THREE from 'three';
 import { takt } from '../../core/takt.js';
 import { Y } from './plan.js';
-import { lehrkraft } from './leben-plan.js';
+import { lehrkraft as unterrichtet } from './leben-plan.js';
 import { ACHSE, punkt, laengs, quer, hatFlur, vorTuer, hinterTuer, zimmertueren } from './leben-wege.js';
+import { lehrkraft, ROLLE } from './leben-kleider.js';
 import * as T from './leben-texte.js';
 
 const { sin, cos, atan2, hypot, random, min, PI } = Math, wahl = (a) => a[random() * a.length | 0], saat = (id) => { let a = 5; for (const c of id) a = a * 31 + c.charCodeAt(0) | 0; return (a >>> 0) % 9000; }, HOECHST = 7;
 /** der Reihe nach, damit sich niemand sofort wiederholt */
 const reihum = new Map(), naechster = (l) => { const i = reihum.get(l) ?? (random() * l.length | 0); reihum.set(l, (i + 1) % l.length); return l[i]; };
-const AUS = { lehrer: (s) => ({ seed: 4000 + s, outfit: s % 3 ? 'alltag' : 'anzug', age: 32 + s % 29, female: s % 2 === 0, glasses: s % 3 !== 1, hat: false }), hausmeister: () => ({ seed: 6103, outfit: 'arbeiter', age: 58, female: false, hat: 'cap', beard: 'schnauz', fat: .35 }), sekretariat: () => ({ seed: 6220, outfit: 'alltag', color: '#8a3f5c', age: 54, female: true, hair: 'dutt', glasses: true, hat: false }), putz: () => ({ seed: 6311, outfit: 'arbeiter', color: '#3f7f78', age: 47, female: true, hair: 'zopf', hat: false }), aufsicht: () => ({ seed: 6417, outfit: 'alltag', color: '#6b6a52', age: 44, female: false, beard: 'voll', glasses: true, hat: false }), regie: () => ({ seed: 6502, outfit: 'alltag', color: '#b8433a', age: 39, female: true, hair: 'locken', glasses: true, hat: false }) };
+const AUS = { lehrer: lehrkraft, ...ROLLE };
 let BESEN = null; const besen = () => { if (!BESEN) { const a = new THREE.CylinderGeometry(.014, .014, 1.35, 6).translate(0, .1, 0), m = new THREE.MeshStandardMaterial({ color: '#b08a55', roughness: .8 }), g = new THREE.Group(), k = new THREE.Mesh(new THREE.BoxGeometry(.4, .13, .06).translate(0, -.62, 0), new THREE.MeshStandardMaterial({ color: '#b5462f', roughness: .9 })); g.add(new THREE.Mesh(a, m), k); BESEN = g; } return BESEN; };
 
 export class Rollen {
@@ -17,7 +18,7 @@ export class Rollen {
   // ---------------------------------------------------------------- wer soll da sein
   soll(f, ferien, e, px, pz) {
     const { S } = this, L = [], raum = (id) => { const z = S.zelle(id); return z?.an && z.R.etage === e ? z : null; }, t = pz > 14.6 ? 'S' : pz < -14.8 ? 'N' : 'M', trakt = hatFlur(t, e) ? t : null; if (e < 0) return L;
-    if (!ferien) { const U = [...this.schar.raeume.values()].filter((u) => lehrkraft(u.R, f)).slice(0, 2); for (const u of U) { const o = this.pult(u.R); if (o) L.push({ key: 'lehrer:' + u.R.id, art: 'lehrer', z: u.z, R: u.R, ...o }); } }
+    if (!ferien) { const U = [...this.schar.raeume.values()].filter((u) => unterrichtet(u.R, f)).slice(0, 2); for (const u of U) { const o = this.pult(u.R); if (o) L.push({ key: 'lehrer:' + u.R.id, art: 'lehrer', z: u.z, R: u.R, ...o }); } }
     const tag = f.art !== 'abend' && f.art !== 'leer', hm = raum('M0W1'); if (hm && (tag || ferien)) { const o = this.pult(hm.R, true); if (o) L.push({ key: 'hausmeister', art: 'hausmeister', z: hm, R: hm.R, ...o }); } else if (trakt && (ferien && f.art !== 'leer' || f.art === 'abend' || tag && e === 1)) L.push({ key: 'hausmeister', art: 'hausmeister', trakt, streife: 1.05 });
     const sk = raum('S2B'); if (sk && !ferien && tag) { const o = this.pult(sk.R, true); if (o) L.push({ key: 'sekretariat', art: 'sekretariat', z: sk, R: sk.R, ...o }); }
     if (!ferien && f.art === 'abend' && trakt) L.push({ key: 'putz', art: 'putz', trakt, streife: .5 }); if (!ferien && (f.art === 'pause' || f.art === 'mittag') && trakt) L.push({ key: 'aufsicht', art: 'aufsicht', trakt, streife: .7 });
@@ -41,14 +42,14 @@ export class Rollen {
     p.object3d.traverse((m) => { m.castShadow = false; m.userData.noShadow = true; }); this.ctx.scene.add(p.object3d); this.l.set(o.key, r); this.stelle(r); p.update(.01); return r;
   }
   fort(r) { r.p.dispose(); this.l.delete(r.o.key); }
-  stelle(r) { const [X, Z] = this.b.w(r.x, r.z), g = r.p.object3d; g.position.set(X, r.y, Z); g.rotation.y = this.b.a(r.h); }
+  stelle(r) { const [X, Z] = this.b.w(r.x + (r.ox ?? 0), r.z + (r.oz ?? 0)), g = r.p.object3d; g.position.set(X, r.y, Z); g.rotation.y = this.b.a(r.h); }
   sicht(r) { return r.o.R ? r.o.z.sicht : !!this.S.haus.gruppen.get(r.o.trakt + r.e)?.visible; }
   weg() { this.fehlt = null; for (const r of [...this.l.values()]) this.fort(r); this.katze?.k.dispose(); this.katze = null; this.probe?.c?.dispose(); if (this.probe?.krippe) this.krippeWeg(); this.probe = null; }
 
   // ---------------------------------------------------------------- je Bild
   update(dt, px, py, pz) {
     if (this.fehlt && takt.darf(this.ctx, 'schule-rolle', 6)) { const t = performance.now(), o = this.fehlt; this.fehlt = null; this.auf(o, px, pz); takt.nimm(this.ctx, performance.now() - t); } // in jedem Bild fragen, sonst kommt man nie dran; je Runde höchstens einer
-    for (const r of this.l.values()) { const an = this.sicht(r), k = this.ctx.camera.position, g = r.p.object3d.position; r.p.object3d.visible = an && (hypot(k.x - g.x, k.z - g.z) > .6 || Math.abs(k.y - g.y - 1) > 1.3); /* nicht mit der Kamera im Kopf */ if (!an) continue; const d = hypot(r.x - px, r.z - pz); r.rede -= dt; if (r.rede > 0 || d < 1.5) { if (r.v) { r.v = 0; r.p.setSpeed(0); } if (!r.o.sitzt) this.dreh(r, atan2(-(px - r.x), -(pz - r.z)), dt * 5); r.p.lookAt(this.ctx.player.pos); r.sah = true; } else { if (r.sah) { r.p.lookAt(null); r.sah = false; } if (r.A) this.streife(r, dt); else this.spiel(r, dt); } this.stelle(r); r.p.update(dt); }
+    const P = this.schar.platz; for (const r of this.l.values()) { const an = this.sicht(r); r.sitzt = r.o.sitzt; if (an) { const w = P.verdeckt(r, r.sitzt ? 1.3 : 1.75, r.weg); if (w !== !!r.weg) { r.weg = w; r.fr = .12; } } r.fr = (r.fr ?? 0) - dt; if (r.fr <= 0) r.zu = r.weg; r.p.object3d.visible = an && !r.zu; /* freie Sicht auf die Figur */ if (!an) continue; const d = hypot(r.x + (r.ox ?? 0) - px, r.z + (r.oz ?? 0) - pz); r.rede -= dt; if (r.rede > 0 || d < 1.5) { if (r.v) { r.v = 0; r.p.setSpeed(0); } if (!r.o.sitzt) this.dreh(r, atan2(-(px - r.x), -(pz - r.z)), dt * 5); r.p.lookAt(this.ctx.player.pos); r.sah = true; } else { if (r.sah) { r.p.lookAt(null); r.sah = false; } if (r.A) this.streife(r, dt); else this.spiel(r, dt); } if (!r.o.sitzt) { const w = P.weiche(r, dt, r.v ? -sin(r.h) * r.v : 0, r.v ? -cos(r.h) * r.v : 0) > .3; if (!r.v) { if (w) { r.tritt = .15; r.p.setSpeed(1.1); } else if (r.tritt > 0 && (r.tritt -= dt) <= 0) r.p.setSpeed(0); } } this.stelle(r); r.p.update(dt); }
     this.katzeTick(dt, px, py, pz); if (this.probe?.krippe) this.probe.krippe.visible = !!this.S.zelle('M1W2')?.sicht; if (this.probe?.c) this.probe.c.object3d.visible = !!this.S.zelle('M1W2')?.sicht;
   }
   dreh(r, h, k) { r.h += atan2(sin(h - r.h), cos(h - r.h)) * min(1, k); }
@@ -59,14 +60,14 @@ export class Rollen {
   // ---------------------------------------------------------------- Gespräche
   /** nächste Rolle, Katze oder Schüler in Reichweite: { x, z, y, art, … } */
   naechster(px, py, pz) {
-    let n = null, w = 1.75; for (const r of this.l.values()) if (this.sicht(r) && Math.abs(r.y - py) < 1.2) { const d = hypot(r.x - px, r.z - pz); if (d < w) { w = d; n = { art: 'rolle', r, x: r.x, z: r.z }; } }
+    let n = null, w = 1.75; for (const r of this.l.values()) if (this.sicht(r) && Math.abs(r.y - py) < 1.2) { const x = r.x + (r.ox ?? 0), z = r.z + (r.oz ?? 0), d = hypot(x - px, z - pz); if (d < w) { w = d; n = { art: 'rolle', r, x, z }; } }
     const K = this.katze; if (K && K.an && Math.abs(K.y - py) < 1) { const d = hypot(K.x - px, K.z - pz) + .2; if (d < min(w, 1.5)) { w = d; n = { art: 'katze', x: K.x, z: K.z }; } } if (n) return n;
-    const a = this.schar.naechster(px, py, pz, 1.35); if (a) return { art: 'schueler', a, x: a.x, z: a.z }; const P = this.probe; if (P?.c?.object3d.visible) for (const q of P.leute) if (hypot(q.x - px, q.z - pz) < 1.5 && Math.abs(q.y - py) < 1.2) return { art: 'probe', x: q.x, z: q.z }; return null;
+    const a = this.schar.naechster(px, py, pz, 1.35); if (a) return { art: 'schueler', a, x: a.x + a.ox, z: a.z + a.oz }; const P = this.probe; if (P?.c?.object3d.visible) for (const q of P.leute) if (hypot(q.x - px, q.z - pz) < 1.5 && Math.abs(q.y - py) < 1.2) return { art: 'probe', x: q.x, z: q.z }; return null;
   }
   async rede(n) {
     const { ctx } = this, sag = (wer, s, ms = 4200) => ctx.ui.subtitle({ de: wer }, { de: s }, ms, { voice: false });
     if (n.art === 'katze') return this.streicheln(); if (n.art === 'probe') return sag('Hirte', naechster(T.PROBE.spiel));
-    if (n.art === 'schueler') { const a = n.a, p = ctx.player.pos, [x, z] = this.b.l(p.x, p.z); if (!a.sitzt && !a.pfad) { a.h = atan2(-(x - a.x), -(z - a.z)); a.anim = 'talk'; this.schar.zeig(a); } const f = this.lage?.art, R = a.raum?.R; return sag(a.jung ? 'Schulkind' : 'Oberstufe', naechster(R?.typ === 'mensa' ? T.SCHUELER.mensa : f === 'unterricht' && R ? T.SCHUELER.unterricht : f === 'ag' ? T.SCHUELER.ag : T.SCHUELER.pause)); }
+    if (n.art === 'schueler') { const a = n.a, p = ctx.player.pos, [x, z] = this.b.l(p.x, p.z); if (!a.sitzt && !a.pfad) { a.h = atan2(-(x - a.x - a.ox), -(z - a.z - a.oz)); a.anim = 'talk'; this.schar.zeig(a); } const f = this.lage?.art, R = a.raum?.R; return sag(a.jung ? 'Schulkind' : 'Oberstufe', naechster(R?.typ === 'mensa' ? T.SCHUELER.mensa : f === 'unterricht' && R ? T.SCHUELER.unterricht : f === 'ag' ? T.SCHUELER.ag : T.SCHUELER.pause)); }
     const r = n.r, dauer = 4600; r.rede = 4.6; if (!r.o.sitzt) r.p.play('talk', { once: true }); else r.p.speak?.(3);
     if (r.art === 'hausmeister') { const k = this.rechner?.() ?? 0; this.wechsel_ = (this.wechsel_ ?? 0) + 1; return sag('Hausmeister', this.wechsel_ % 2 || k >= 10 && !(this.wechsel_ % 4) ? k >= 10 ? T.HAUSMEISTER.fertig : T.HAUSMEISTER.rechner(k) : naechster(this.ferien ? T.HAUSMEISTER.ferien : this.lage?.art === 'abend' ? T.HAUSMEISTER.abend : T.HAUSMEISTER.tag), dauer + 800); }
     if (r.art === 'sekretariat') return sag('Sekretariat', naechster(T.SEKRETARIAT), dauer); if (r.art === 'putz') return sag('Reinigung', naechster(T.PUTZ), dauer); if (r.art === 'regie') return sag('Theaterlehrerin', naechster(T.PROBE.leitung), dauer); if (r.art === 'aufsicht') return sag('Pausenaufsicht', naechster(T.LEHRER_FREI), dauer);
