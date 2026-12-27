@@ -140,3 +140,9 @@ mieter('S3')             // Eintrag aus BAUM
 - Auf Fluren stehen Grüppchen an der Hoffensterseite (im Mittelbau Osten), gelaufen wird in der anderen Hälfte: dort 90 cm frei lassen.
 - Ereignisse: `schule:gong {art}`, `schule:rechner {n, von}`, `schule:baum {id}`, `schule:gerutscht {id}`, `schule:mathe {gut}`. Spielstand `schule` = `{ rechner: { raum: 1 } }`; Fundorte in `leben-dinge.js` (`ORTE`), die genaue Stelle sucht sich der Rechner im fertigen Raum selbst.
 - Prüfen: `ctx.schule.leben.zwang = true | false` erzwingt Ferien oder Schulzeit, `ctx.schule.leben.schar.stand` zählt die Leute.
+## Big-Band-Probenraum (N5F, `typ: 'bigband'`)
+Unter der blauen Tulpe auf dem Nordostturm, über NT3 und den Vorplatz FN5. Decke mit Achteck und Tulpenfuß gehören dem Rohbau (`haus-tulpe.js`), die Einrichtung samt zwölf Jugendlichen und Frau Quint steht in `raum-bigband.js`.
+- **Ablauf** in `bigband.js`: `ctx.schule.band` = `{ an, art, s (Schlag), pegel, titel, … }`. Probe von 9 bis 20 Uhr, dazwischen Pausen mit Sprüchen; danach liegen nur die Instrumente da, und es ist still. Während Missionen, Minispielen und Filmen schweigt die Band, ab 85 m ist alles freigegeben. `dumpf()` regelt Lautstärke und Tiefpass nach Ort (Raum, Vorplatz, Treppe, Haus, draußen).
+- **Stücke** in `bigband-noten.js` („Linoleum in B“ im Sommer, „Streusalz“ im Winter), `bigband-worker.js` rechnet daraus mit `bigband-klang.js` drei Spuren (Holz, Blech, Rhythmus). Das dauert je nach Rechner 10 Sekunden bis über eine Minute, so lange ist Pause. Die Uhr der Bewegung ist die des Tons, ohne Ton läuft sie stumm weiter.
+- **Haltung** in `bigband-leute.js`, Netze und Griffpunkte in `bigband-instrumente.js`. Ein neues Instrument braucht `l`, `r` (Griffe), `spiel`, `ruhe`, `ab` und `nacht`.
+- **Last:** Mit Leuten rund 62 000 Dreiecke und 39 Netze, das ist die Ausnahme von der Grenze oben. Zu sehen nur, wenn der Raum zu sehen ist.
