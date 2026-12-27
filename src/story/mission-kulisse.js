@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LINIE } from './missionen/strecke-m1.js';
 import { Schwan } from './story-schwan.js';
+import { mieter, sohle } from '../landmarks/schule/baum-form.js';
 
 const { sin, cos, abs, min, max, hypot, atan2, PI, random, sign, exp, floor } = Math, still = () => {}, klemm = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, glatt = (a, b, v) => { v = klemm((v - a) / (b - a)); return v * v * (3 - 2 * v); }, warte = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 const F = '"Avenir Next Condensed","Arial Narrow","Roboto Condensed",Impact,sans-serif', H = '"Bradley Hand","Segoe Print","Chalkboard SE","Comic Sans MS",cursive', S = 'Georgia,"Times New Roman",serif';
@@ -24,7 +25,9 @@ const TINTE = '#14110f', PAPIER = '#f3ead6', SIEGEL = '#b5392b', MESSING = '#d9a
 // ---------------------------------------------------------------- Orte (gemessen im Spiel, Weltmeter)
 const RAMPE = { x: 790.4, z: -1006, h: -1.543, lang: 6, breit: 3.4, hoch: 1.3, s: 2498 }, hoch = (l) => RAMPE.hoch * (klemm(l, 0, 6) / 6) ** 1.3;
 const SAND = { ab: .3, lang: 7.4, halb: 1.72 }, ROHR = [1.5, 2.8, 4.1, 5.4, 6.7]; // hinter der Rampe, m ab Kante: Sandbett mit halb versenkten Rohren quer
-const ZIEL = { x: 957, z: -1059 }, BANK = { x: 972, z: -1066 }, FENSTER = { x: 962.86, y: 21.86, z: -1086.72, h: -.55 }, FALL = { x: 963, z: -1079.6 };
+const ZIEL = { x: 957, z: -1059 }, BANK = { x: 972, z: -1066 }, FALL = { x: 966, z: -1079.9 };
+// Martin steht auf der Sohlbank des großen Baumfensters (S3 am gelben Bogen), rechts neben dem Stamm. Die Stelle rechnet die Schule selbst aus
+const FENSTER = (() => { const [x, y, z] = sohle(mieter('S3'), 1), w = 5.14 * PI / 180, c = cos(w), s = sin(w); return { x: 949.76 + x * c + z * s, y, z: -1117.43 - x * s + z * c, h: -.55 }; })();
 const BLITZER = 1212; // s auf der Lutherstraße
 const TUER = [{ wo: 'sued', a: [29.06, -72.95], b: [34.68, -73.45], decke: 13.2 }, { wo: 'nord', a: [31.95, -231.98], b: [31.3, -237.56], decke: 13.2 }]; // Innenseite der Hausöffnungen
 // Wände der Ladenpassage aus dem Hausmodell: [z, x] von Süd nach Nord

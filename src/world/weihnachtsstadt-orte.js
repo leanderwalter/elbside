@@ -5,6 +5,8 @@
 // Vorbilder: „Markt der schönen Dinge“ im Cranach-Hof und der Herrnhuter Sternenhimmel im Lutherhof ab dem 2. Advent (Seite der Stadt, Dezember 2026). Formen frei gestaltet.
 import { WARM, GOLD, WEISS, ROT, TAU, misch, zufall } from './weihnachtsstadt-bau.js';
 import { Hofleute } from './weihnachtsstadt-hofleute.js';
+import { BAUM } from '../landmarks/schule/plan.js';
+import { geripp, krone, stammpunkt } from '../landmarks/schule/baum-form.js';
 const { sin, cos, abs, min, max, hypot, PI } = Math;
 
 // ---------------------------------------------------------------- Rahmen fremder Bauwerke (dort nachgeschlagen, hier nur gerechnet)
@@ -85,10 +87,16 @@ export const ORTE = [
   } },
 
   { id: 'schule', x: 949.8, z: -1112, r: 50, nah: 560, weit: 190, fern: 1500, schatten: true, weitlauf(w, H) { const [x, z] = H.frei(...SCHULE(-8.5, 43), 2), [X, Z] = SCHULE(.99, 28.49); w.kegelbaum(x, H.boden(x, z) + .6, z, 5.8, 1.95); w.farbe('#b3202a', .95).dreh(X, 0, Z, [[2.72, 33.45], [2.3, 34.7], [1.25, 36.1], [.5, 37.2]], 10).farbe('#f3f1ec', .98).dreh(X, 0, Z, [[2.7, 33.15], [3.1, 33.45], [2.7, 33.8]], 10); }, *bau(w, H) {
-    // Baummieter in den Fenstern: Kugeln so groß wie Köpfe, dazu Lichter. Lage der Bäume aus dem Schulmodell (garten()).
-    const BUNT = ['#c4202a', '#e0a92e', '#2f6fb8', '#2f8f63', '#c4202a', '#b24a9a'], r = zufall(77); for (const [lx, ly, lz, d] of [[4.9, 18.9, -31.5, -1], [-3.55, 18.8, -31.5, -1], [-11.9, 18.55, 31.35, 1], [10.78, 21.8, 31.35, 1]]) {
-      const [X, Z] = SCHULE(lx, lz + d * .72), Y = ly + 2.3; for (let i = 0; i < 9; i++) { const a = i * 2.39996, v = .75 - (i + .5) / 9 * 1.5, q = Math.sqrt(1 - v * v), px = X + cos(a) * q * .98, py = Y + v * .8, pz = Z + sin(a) * q * .85; w.farbe('#5a4632', .9).rohr([[X, py + .5, Z - d * .25], [misch(X, px, .6), py + .52, misch(Z, pz, .6)], [px, py + .34, pz]], .018, 3); w.farbe(BUNT[i % 6], .12, .6).kugel(px, py, pz, .17 + r() * .06, 2); w.farbe('#c9a24a', .3, .7).kugel(px, py + .2, pz, .035, 0); }
-      for (let i = 0; i < 18; i++) { const a = i * 2.39996 + 1, v = 1 - (i + .5) / 18 * 2, q = Math.sqrt(1 - v * v), L = [X + cos(a) * q * .9, Y + v * .95, Z + sin(a) * q * .8]; w.farbe(WARM, .3, 0, 3, r()).birne(...L, .03).licht(...L, [WARM, GOLD][i % 2], .3, r(), .7); } yield; }
+    // Baummieter in den Fenstern: Kugeln so groß wie Köpfe an den wirklichen Zweigspitzen, dazu Lichter. Die Gestalt der Bäume rechnet baum-form.js, hier wird nur gefragt
+    const BUNT = ['#c4202a', '#e0a92e', '#2f6fb8', '#2f8f63', '#c4202a', '#b24a9a'], r = zufall(77); for (const B of BAUM) {
+      const G = geripp(B), K = krone(B), haupt = !!B.haupt, spitzen = G.blatt.map((q) => q.p).filter((p) => p[1] > B.y + B.h * .8 && (p[2] - B.z) * B.n > .35), nimm = [spitzen[0]]; // gleichmäßig verteilt: immer die Spitze, die von allen bisherigen am weitesten weg ist
+      for (const m = haupt ? 13 : K.r > 1.2 ? 9 : 7; nimm.length < m;) { let w1 = -1, best = null; for (const p of spitzen) { let d = 9; for (const q of nimm) d = min(d, hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])); if (d > w1) { w1 = d; best = p; } } nimm.push(best); }
+      nimm.forEach(([lx, y, lz], i) => { const [x, z] = SCHULE(lx, lz), g = .15 + r() * .06; w.farbe('#c9a24a', .3, .7).kugel(x, y - .05, z, .035, 0); w.farbe(BUNT[i % 6], .12, .6).kugel(x, y - .07 - g, z, g, 2); }); yield;
+      const zahl = haupt ? 14 : 18; for (let i = 0; i < zahl; i++) { const [lx, y, lz] = spitzen[(i * 7919 + 3) % spitzen.length], [x, z] = SCHULE(lx, lz); w.farbe(WARM, .3, 0, 3, r()).birne(x, y + .03, z, .03).licht(x, y + .03, z, [WARM, GOLD][i % 2], .3, r(), .7); }
+      if (haupt) { // die große Linde am gelben Bogen trägt eine richtige Lichterkette: aus dem Fenster am Stamm hoch, dann in Schlingen um die Krone
+        const P = []; for (let i = 0; i <= 12; i++) { const t = .22 + i / 12 * .26, [x, y, z] = stammpunkt(B, t), a = i * 1.5; P.push([x + cos(a) * .11, y, z + sin(a) * .11]); }
+        for (let i = 0; i <= 64; i++) { const v = -.82 + i / 64 * 1.74, a = i * .47, q = Math.sqrt(1 - v * v); P.push([K.x + cos(a) * q * K.r * .93, K.y + v * K.h * .95 + sin(i * 1.9) * .04, max(B.z + .2, K.z + sin(a) * q * K.q * .93)]); }
+        const W = P.map(([x, y, z]) => { const [X, Z] = SCHULE(x, z); return [X, y, Z]; }); w.farbe('#1f3a26', .8).rohr(W, .011, 3); W.forEach((p, i) => { if (i % 2) return; const c = [WARM, GOLD, WARM, '#ff7a5a', '#8fd0ff'][(i >> 1) % 5]; w.farbe(c, .3, 0, 3.4, r()).birne(p[0], p[1] - .03, p[2], .034).licht(p[0], p[1] - .03, p[2], c, .42, r(), .9); }); } yield; }
     // Bäume auf den Dachterrassen: Lichter in die Kronen
     for (const [lx, ly, lz, h] of [[-8, 28.05, 25, 2.6], [15.5, 28.05, 25.2, 2.2], [28.6, 24.85, 29.9, 2.4], [25.2, 24.85, 30.1, 1.8], [-16.6, 24.95, 30.2, 2.2], [-12.4, 24.95, 30.4, 1.9]]) { const [X, Z] = SCHULE(lx, lz); for (let i = 0; i < 16; i++) { const a = i * 2.4, v = r(); w.licht(X + cos(a) * h * .34 * (1 - v * .5), ly + h * (.45 + v * .6), Z + sin(a) * h * .34 * (1 - v * .5), [WARM, GOLD][i % 2], .34, r(), .8); } } yield;
     // Die blaue Zwiebel friert auch

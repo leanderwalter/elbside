@@ -38,3 +38,22 @@ export const typen = {
 
 ## Last
 Zeichenaufrufe: außen 0 dazu, innen höchstens +60. Je Raum höchstens 8 000 Dreiecke (Klasse eher 4 000) und 6 Stoffe. Kein neues Licht (`PointLight`, `SpotLight`), Helligkeit steckt in Eckenfarben und `lampe`. Kein `ctx.nurRaum`.
+
+## Baummieter und Außenbau (`baum-form.js`, `baum.js`, `hundertwasserschule.js`)
+`baum-form.js` rechnet nur (kein three.js), das dürfen auch Mission und Weihnachtsschmuck fragen. `baum.js` baut und reicht alles weiter.
+```js
+import { baum, nische, oeffnung, rutsche, krone, stammpunkt, sohle, mieter, FORM } from './baum.js';
+yield* nische(b, B)      // innen, aus raeume.js für jeden Raum mit R.baum (B = R.baum), b = InnenBau dieses Raums. Stoffe: wand, holz, metall, glas; 196 Dreiecke; Kollider R.y - .05 .. R.y + 2.1
+yield* baum(b, B)        // außen, ruft garten() auf: ganzer Baum samt Stamm im Trog, Lavaerde, Rahmen, Gitter
+rutsche(B, boden)        // [[x, y, z]…] örtlich: Trog -> Stamm -> Ast (.sitz = Stelle des Sitzplatzes) -> Boden (sonst 12,5 / 12,6). Für fahrt() mit b.w() nach Welt umrechnen, boden am besten b.h(x, z)
+krone(B)                 // { x, y, z, r, h, q } Mitte, Halbmesser entlang der Wand, halbe Höhe, Halbmesser nach außen
+stammpunkt(B, t)         // [x, y, z], t 0..1 vom Trog zur Spitze
+sohle(B, seite = 1)      // [x, y, z] Standplatz auf der Sohlbank neben dem Stamm (dort steht Martin in der Mission)
+mieter('S3')             // Eintrag aus BAUM
+```
+- **Nische:** 1,15 m tief (`NISCHE`), so breit wie das Fenster + 48 cm, reicht der Platz bis zur Trennwand nicht für ein Stück Wand, geht sie ganz bis dorthin. Davor Brüstung (Oberkante B.y - .12) mit Bord 26 cm tief, darüber drei Felder Glas. Der Flügel auf der dem Stamm abgewandten Seite steht offen und ragt rund 60 cm ins Zimmer, durch ihn hängen Zweige bis 80 cm herein. Möbel und Bilder deshalb erst ab 2,1 m hinter der Fassade. Decke, Boden und Seiten des Raums baut weiter der Rohbau.
+- Trog, Stamm und Laub stehen nur einmal, im Außenbau: Wer die Fassade ausblendet, blendet die Bäume mit aus. Die hintere Scheibe zeigt nur nach außen und ist vom Zimmer aus unsichtbar.
+- **Merker in den Fensterlisten:** `tuer: id` (Tür aus plan.js, Stelle und Maß), `baum: id` (offenes Baumfenster), `blind: 1` (Ziegelfeld, keine Öffnung), `leer: 1` (wirklich offen). Fast alle `tuer` sind im Außenbau noch zugemalt (`voll`), `hof_so` ist offen.
+- **Loggia (S6A):** Öffnungen Süd, West, Nord wirklich offen (`pfad`, `leer`). Außen stehen Boden 31,06, Decke 34,02, Turmwand x -21,1 und die Geländer samt Kollision; der Innenausbau legt sich davor (31,1 / unter 34,0).
+- **Hofeingang (`vorbau`):** Podest 14,6 von x 2,33 bis 5,75, drei Bögen, Stufen (z 18,85) und Rampe (z 21,75 bis 23,05), Dachgarten 17,8. Kollision ist drin. Vor x 2,33 nichts weiter bauen.
+- **Blattkarten:** Stoff `baumlaub`, Tafel 3 × 2 Felder, `blattKarte(b, { p, a, s, n, l, w }, feld, farbe)`: 0 Linde, 1 Rotdorn, 2 Feldahorn, 3 Birke, 4 Ährengras, 5 Drahtgitter. Im Winter tauscht das Ereignis `edition` die Tafel gegen verschneites Reisig.

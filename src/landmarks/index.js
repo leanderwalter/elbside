@@ -165,6 +165,7 @@ const linear = (tex, d) => { const c = new THREE.Color(), n = d.length / 4, r = 
 /** 64 x 64 verkleinerte Fassung einer Textur (linear), null wenn nicht lesbar */
 function klein(tex) {
   if (maps.has(tex)) return maps.get(tex); let r = null; const img = tex.image, N = 64;
+  if (img?.data?.length === img?.width * img?.height * 4) { const d = new Uint8Array(N * N * 4), { data, width: w, height: h } = img, q = 8; for (let i = 0; i < N * N; i++) for (let k = 0; k < 4; k++) { let t = 0; for (let j = 0; j < q; j++) t += data[(Math.floor(((i / N | 0) + (j * .618) % 1) * h / N) * w + Math.floor((i % N + (j + .5) / q) * w / N)) * 4 + k]; d[i * 4 + k] = t / q; } r = linear(tex, d); maps.set(tex, r); return r; } // Datentextur (Blattkarten der Baummieter): je Feld acht Proben
   try { if (img && (img.width || img.videoWidth)) { const k = new OffscreenCanvas(N, N), g = k.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, N, N); r = linear(tex, g.getImageData(0, 0, N, N).data); } } catch { /* fremde oder komprimierte Textur */ }
   maps.set(tex, r); return r;
 }
