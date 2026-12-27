@@ -67,7 +67,7 @@ export function stoff(k) {
   let m = da.get(k); if (m) return m; const [p, o, r, me, art] = LISTE[k] ?? LISTE.glatt; m = new InnenMaterial(); m.name = 'schule-' + k; m.vertexColors = true; m.color.set('#ffffff'); m.roughness = r; m.metalness = me; m.sArt = art;
   if (p) { let v = MUSTER.get(p + JSON.stringify(o)); if (!v) MUSTER.set(p + JSON.stringify(o), v = mat(p, { color: '#ffffff', vertexColors: true, local: true, ...o })); m.wA.copy(v.wA); m.wB.copy(v.wB); m.wC.copy(v.wC); m.wC.x = 1; m.wJ.copy(v.wJ); m.wB.w *= .6; } else { m.wA.set(0, 1, 1, 0); m.wC.x = 1; }
   if (k === 'glas') { m.transparent = true; m.opacity = .16; m.depthWrite = false; }
-  if (k === 'laub') { const l = M.laub(); m.map = l.map; m.alphaTest = l.alphaTest; m.side = THREE.DoubleSide; }
+  if (k === 'laub') { const l = M.laub(); m.map = l.userData.voll ?? l.map; m.alphaTest = .4; m.side = THREE.DoubleSide; }
   if (k === 'tafel') { const c = document.createElement('canvas'); c.width = c.height = 4; const g = c.getContext('2d'); g.fillStyle = '#c9c6bd'; g.fillRect(0, 0, 4, 4); m.map = new THREE.CanvasTexture(c); m.map.colorSpace = THREE.SRGBColorSpace; }
   da.set(k, m); return m;
 }
