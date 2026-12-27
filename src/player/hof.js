@@ -15,7 +15,7 @@ export class Hof {
   update(dt) {
     const { interact, minigames, story, input } = this.ctx, P = this.pl, p = P.pos; if (this.geht) return;
     if (!P.free || P.mode !== 'foot' || !P.grounded || P.platform || P.tumble || P.climb || P.seat || minigames?.active) { P.prompt('hof', null); return; }
-    if (this.ctx.innen?.stock?.(p.x, p.y + 1, p.z)) { this.zu = this.such = null; this.x = 1e9; P.prompt('hof', null); return; } // in einem begehbaren Haus sind Geschosse und geschlossene Räume kein Gefängnis, und die Suche sieht nur eine Höhe je Feld
+    if (this.ctx.innen?.stock?.(p.x, p.y + 1, p.z) || this.ctx.schule?.drinnen) { this.zu = this.such = null; this.x = 1e9; P.prompt('hof', null); return; } // in einem begehbaren Haus (auch in der offenen Loggia) sind Geschosse und geschlossene Räume kein Gefängnis, und die Suche sieht nur eine Höhe je Feld
     if (this.zu) {
       if (!this.zu.felder.has(key(Math.round((p.x - this.zu.x) / Z), Math.round((p.z - this.zu.z) / Z)))) { if ((this.zu.fort = (this.zu.fort ?? 0) + dt) > 1) { this.zu = null; this.t = .5; this.x = 1e9; } } else this.zu.fort = 0;
       this.seit += dt; const k = !interact?.cur?.use && !P.near ? 'use' : !interact?.cur?.talk ? 'talk' : null, an = this.zu && k && this.seit > (story?.active ? 15 : .5); // die Geschichte sperrt manchmal absichtlich ein: dort erst nach einer Weile
@@ -36,8 +36,9 @@ export class Hof {
       }
     } return null;
   }
-  /** kommt man vom Feld c nach (x, z)? -> {y, w (Felder in einer Mauer)}, true (Wasser: Ausweg), null (nein) */
+  /** kommt man vom Feld c nach (x, z)? -> {y, w (Felder in einer Mauer)}, true (Wasser oder Haustür: Ausweg), null (nein) */
   feld(w, x, z, c) {
+    if (w.gruben?.length && w.inGrube(x, z)) for (const q of w.near(x, z, .35)) if (q.kind === 'tuer' && Math.abs(q.y0 - c.y) < 1) return true; // Tür eines begehbaren Hauses, auch auf Dach und Terrasse: Sie geht von selbst auf
     const g = w.ground(x, z, c.y, STUFE).y; if (w.waterDepth(x, z) > 1.1 && g < c.y + STUFE && w.waterLevel(x, z) > g + 1) return true;
     if (g > c.y - .7) { if (!w.collideCircle(x, z, .3, g + .02, 1.78, .5).hit) return { y: g, w: 0 }; } // gehen
     else if (!w.collideCircle(x, z, .3, c.y, 1.78, MAUER).hit && !w.collideCircle(x, z, .3, g + .02, 1.78, .5).hit) return { y: g, w: 0 }; // fallen
