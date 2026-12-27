@@ -69,7 +69,7 @@ export function gefaess(F, x, y, z, s, f, c, c2 = c) { const P = [[[.05, 0], [.0
 export const GLASUR = ['#2f8f7a', '#a02a1c', '#d9a43a', '#28508f', '#7a4a94', '#e6dfcf', '#c9692a', '#3f7f3c'];
 /** offenes Regal; inhalt: buecher | ordner | keramik | kisten | gemischt | leer */
 export const regal = stueck('regal', { w: .95, h: 1.95, d: .34, faecher: 5, inhalt: 'gemischt', farbe: C.buche, k: 'holz', dichte: 1, oben: true, zufall: 6 }, (F, o) => {
-  const { w, h, d } = o, t = .025, r = F.r, n = o.faecher, sp = (h - .08) / n, c = o.farbe, tc = ton(c, .8); for (const s of [-1, 1]) F.box(o.k, s * (w / 2 - t / 2), 0, d / 2, t, h, d, c); F.quad(o.k, [-w / 2 + t, .05, .012], [w / 2 - t, .05, .012], [w / 2 - t, h, .012], [-w / 2 + t, h, .012], tc); F.box(o.k, 0, 0, d - .05, w - t * 2, .06, .02, tc);
+  const { w, h, d } = o, t = .025, r = F.r, n = o.faecher, sp = (h - .08) / n, c = o.farbe, tc = ton(c, .8); for (const s of [-1, 1]) F.box(o.k, s * (w / 2 - t / 2), 0, d / 2, t, h, d, c); F.quad(o.k, [-w / 2 + t, .05, .017], [w / 2 - t, .05, .017], [w / 2 - t, h, .017], [-w / 2 + t, h, .017], tc); F.box(o.k, 0, 0, d - .05, w - t * 2, .06, .02, tc);
   for (let i = 0; i <= n; i++) F.box(o.k, 0, .06 + i * sp - (i === n ? .005 : 0), d / 2, w - t * 2, t, d - .01, c, { unten: i > 1 });
   for (let i = 0; i < n; i++) { const y = .06 + i * sp + t, H = sp - t, a = o.inhalt === 'gemischt' ? ['kisten', 'ordner', 'buecher', 'buecher', 'keramik'][(i + (r() < .3 ? 1 : 0)) % 5] : o.inhalt, x0 = -w / 2 + t + .01, x1 = w / 2 - t - .01; if (r() > o.dichte) continue;
     if (a === 'buecher') buecher(F, x0, x1 - (r() < .35 ? r() * .3 : 0), y, d - .04, Math.min(H, .34), d * .8); else if (a === 'ordner') ordner(F, x0, x1, y, d - .03, d * .8);

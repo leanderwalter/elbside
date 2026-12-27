@@ -10,7 +10,7 @@ const { hypot, min, max, random, PI } = Math, wahl = (a) => a[random() * a.lengt
 export class Baumweg {
   constructor(ctx, b, S, darf) {
     this.ctx = ctx; this.b = b; this.S = S; this.F = fahrt(ctx); this.auf = null; this.wo = null; this.seil = null; this.V = new THREE.Vector3(); this.P = new THREE.Vector3(); this.ab = [];
-    this.baeume = BAUM.map((B) => this.masse(B)); for (const m of this.baeume) { const [X, Z] = b.w(m.steh[0], m.steh[2]); this.ab.push(ctx.interact.add({ x: X, z: Z, y: m.y, r: 1.35, prio: .02, label: { de: T.BAUM.rauf }, enabled: () => darf() && !this.F.an && !this.auf && !ctx.player.seat && Math.abs(ctx.player.pos.y - m.y) < .6, action: () => this.hinauf(m) })); }
+    this.baeume = BAUM.map((B) => this.masse(B)); for (const m of this.baeume) { const [X, Z] = b.w(m.steh[0], m.steh[2]); this.ab.push(ctx.interact.add({ x: X, z: Z, y: m.y, r: 1.15, prio: 0, label: { de: T.BAUM.rauf }, enabled: () => darf() && !this.F.an && !this.auf && !ctx.player.seat && Math.abs(ctx.player.pos.y - m.y) < .6, action: () => this.hinauf(m) })); }
     const oben = { r: 1.2, enabled: () => !!this.auf?.sitzt && !this.F.an }, stelle = (o) => { Object.defineProperties(o, { x: { get: () => this.auf?.X ?? 1e9 }, z: { get: () => this.auf?.Z ?? 1e9 }, y: { get: () => this.auf?.Y ?? 0 } }); return o; };
     this.ab.push(ctx.interact.add(stelle({ ...oben, prio: .5, label: { de: T.BAUM.runter }, action: () => this.runter() })), ctx.interact.add(stelle({ ...oben, key: 'talk', prio: .5, label: { de: T.BAUM.rein }, action: () => this.hinein() })));
   }

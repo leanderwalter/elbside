@@ -84,6 +84,7 @@ export function* raender(S) {
   const tw = Object.values(L.waende).find((w) => w.zu.some((q) => q.art === 'tuer')), tq = tw.zu.find((q) => q.art === 'tuer'), wo = ((tq.a0 + tq.a1) / 2 - tw.lo) / (tw.hi - tw.lo), nah = { wo }; if (!tw.voll) { aufhaengen(L, tw, 'stundenplan', .52, 1.62, { ...nah, kipp: 0 }); if (r() < .6) aufhaengen(L, tw, wahl(b, ['hausordnung', 'vertretungsplan', 'flucht_' + min(5, R.etage)]), .42, 1.65, nah); } aufhaengen(L, tw, wahl(b, ['tafeldienst', 'handy', 'nicht_rennen', 'essen_verboten', 'ruhe']), .3, 1.55, nah); yield;
   if (r() < .7) { const q = L.suche('hinten', 1.25, 0, 1.05, 2) ?? L.suche('flur', 1.25, 0, 1.05, 2); if (q && !q.w.voll) M.pinnwand(b, q.x, y, q.z, q.rot, { w: 1.2, h: .85, y: 1.1, zettel: 9 }); } yield;
   // Schülerbilder: gerahmt, geklebt, schief
+  if (L.W > 8) S.kunst.splice(0, 3).forEach((n, k) => aufhaengen(L, 'vorn', n, [1.05, .8, .95][k], [1.75, 1.6, 1.8][k], { rahmen: ['#1a1b1d', '#c79a3e', '#28508f'][k], luft: .12, kipp: 0, wo: .5 })); // breite Säle: neben der Tafel bleibt sonst eine kahle Wand
   const K = S.kunst; let i = r() * K.length | 0, n = tag === 'kunst' ? 12 : L.W > 8 ? 8 : 6; const satz = r() < .5; for (let v = 0; n > 0 && v < 14; v++) { const name = K[i++ % K.length], wd = wahl(b, ['hinten', 'flur', 'licht', 'hinten']), w = L.wand(wd); if (w.voll) continue; if (aufhaengen(L, w, name, satz ? .46 : .36 + r() * .26, satz ? 1.72 : 1.6 + r() * .4, { rahmen: r() < .6 ? wahl(b, ['#1a1b1d', '#c79a3e', '#b5342c', '#28508f', '#efeeea']) : null, luft: .05 })) n--; if (v % 3 === 2) yield; }
 }
 
