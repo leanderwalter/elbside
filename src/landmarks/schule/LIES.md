@@ -111,8 +111,13 @@ mieter('S3')             // Eintrag aus BAUM
 - `flur-bilder.js`: eigene Bildtafel der Flure (Stoff `flurtafel`): Wegweiser aus `plan.js`, Etagen- und Treppenschilder, Schriftzüge über Durchgängen, Schülerarbeiten in Schwarz-Weiß, Schautafel. `b.def('flurtafel', yield* flurtafel(), { uv: true })`, dann `haenge(b, name, x, y, z, ry, w, o)`.
 - `flur-teile.js`: Lichtschalter, Steckdosen, Rauchmelder, Kabelkanal, Bilderleiste.
 - `haus.js: _durchgaenge()` baut Pfeilerpaare mit Unterzug und offen stehende Brandschutztüren; `haus.stellen` nennt ihre Plätze, `raum-flur.js` lässt sie frei.
-- `raum-wc.js`: vier Toiletten, Kritzeleien als eigenes kleines Bild.
 - Sockel: gerade Kante auf 1,34 m im Shader (`stoffe.js`), samt Streifen, schwarzer Leiste, Kontaktschatten und Abrieb. `b.sock = { z: Etage + 1, y }`, im Treppenhaus `f(p)` statt `y`: dann läuft die Kante gerade die Treppe mit.
+- `raum-wc.js`: vier Toiletten (weiße Fliesen, graue Kabinen), Kritzeleien als eigenes kleines Bild.
+
+## Säle, Ämter, Bibliothek, Türme
+- `saal-wand.js`: `wandkleid(b, R, { h, c, c2, k: 'fliese', sockel: false, kanal, haus })` streicht oder fliest den Sockel mit gerader Kante und setzt Lichtschalter, Steckdosen, Rauchmelder; Räume mit schrägen Ecken brauchen `haus: H.haus`. `pfeiler()` baut eckige Pfeiler mit Körper.
+- `saalzeug.js` (Aula, Fundus, Mensa, Küche) und `amt-hilfe.js` (Ämter, Bibliothek, Türme) legen Stoffe zusammen, damit ein Raum mit sechs auskommt.
+- Stil: helle Platten auf grauem oder dunkelrotem Stahl, Buche `#b99a72`, schwarze Rahmen, graue Töpfe; Farbe nur in wenigen Schülerarbeiten. Bühne der Aula in der Mitte frei lassen (`leben-rollen.js`). Hauptwege mindestens 1,1 m.
 - Fassadenöffnungen für Flure stehen in `GANG` (haus.js). Stoßen dort zwei Fassadenstücke aneinander, braucht jedes seinen eigenen Eintrag, sonst bleibt die Wand zu.
 ## Fachräume, Werkstätten, Keller
 - `fach-teile.js` (Klasse `Zimmer`, Maße ab Tafelwand) für Natur, Technik, Musik; `werk-hilfe.js` (Klasse `Raum`, Hausmaße) für Kunst, Werkstätten, Keller. Gedeckte Farben: `BUNT` (Hefte, Dosen, Kisten) und `GLASUR` (Töpfe) von dort nehmen, nicht aus `moebel-form.js`.
