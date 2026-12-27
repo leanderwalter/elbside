@@ -210,7 +210,7 @@ function* vorbau(b) {
 }
 /** Dachraum der Loggia, wie man ihn von draußen sieht: Decke, Boden, Turmwand, Innenseiten der Fassade. Knapp hinter den Flächen des Innenausbaus (Boden 31,1, Decke 34,0), der sie verdeckt, sobald er gezeigt wird */
 function loggia(b) {
-  const q = RE(-28.38, 23.6, -21.1, 31.3); b.boden('putz', q, 34.02, '#c2c0ba', null, true); b.boden('platten', q, 31.06, '#8d8a84'); b.quad('putz', [-21.1, 31.06, 31.3], [-21.1, 31.06, 23.6], [-21.1, 34.02, 23.6], [-21.1, 34.02, 31.3], '#cfcec8');
+  const q = RE(-28.38, 23.6, -21.1, 31.3); b.boden('putz', q, 34.02, '#c2c0ba', null, true); b.boden('platten', q, 31.06, '#8d8a84'); b.poly('putz', [[23.6, 31.06], [24.54, 31.06], [24.54, 33.26], [25.66, 33.26], [25.66, 31.06], [31.3, 31.06], [31.3, 34.02], [23.6, 34.02]], null, (z, y) => [-21.1, y, z], [-1, 0, 0], '#cfcec8'); b.quad('putz', [-18.13, 31, 24.3], [-18.13, 31, 25.9], [-18.13, 33.4, 25.9], [-18.13, 33.4, 24.3], '#4a4845'); // Turmwand mit Türloch, dahinter eine dunkle Platte für den Blick von draußen
   const st = (x0, z0, x1, z1) => { b.stab('metall', [x0, 32.42, z0], [x1, 32.42, z1], .022, '#1d1e20', 4); const L = Math.hypot(x1 - x0, z1 - z0), n = Math.round(L / .36); for (let i = 1; i < n; i++) { const t = i / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t; b.stab('metall', [x, 31.4, z], [x, 32.42 + .1 * Math.sin(t * PI), z], .011, '#1d1e20', 3); } b.mauer(x0, z0, x1, z1, .2, 31, 32.45); };
   st(-26.25, 31.12, -21.5, 31.12); st(-28.2, 23.9, -28.2, 29.6); st(-22.1, 23.74, -28.1, 23.74); b.mauer(-28.2, 29.6, -28.2, 31.2, .3, 31, 32.6); b.mauer(-28.2, 31.15, -26.25, 31.15, .3, 31, 32.6);
 }
@@ -243,7 +243,8 @@ function treppenturm(b, x0, x1, za, zi, d, h, hT, hR) {
 /** Ziegelkegel als Stütze */
 function strebe(b, x, z, y0, y1, r0, r1) {
   const p = [[r0 * 1.05, y0 - 1.6], [r0, y0], [(r0 + r1) * .5, (y0 + y1) / 2], [r1, y1], [0, y1 + .15]], s = Math.sign(x), ab = Math.abs(x) - (Math.abs(x) > 20 ? 29.95 : 13.3) + (x < -20 ? 1.6 : x < 0 ? -1.3 : 0); // ab: Mitte bis Wandmitte; was dahinter läge, ragte ins Zimmer
-  b.dreh('scherben', x, z, p, 12, (j, i) => -s * Math.cos((i + .5) / 12 * 2 * PI) * Math.min(p[j][0], p[j + 1][0] || .1) * .97 > ab ? null : SCH[(i * 7 + j * 3) % 6], { flach: true }); b.kreis(x + s * .35, z, r0 * .6, y0 - 2, y1);
+const t = b.t('scherben'), n0 = t.p.length; b.dreh('scherben', x, z, p, 12, (j, i) => SCH[(i * 7 + j * 3) % 6], { flach: true }); for (let i = n0; i < t.p.length; i += 3) if ((t.p[i] - x) * s < -ab) t.p[i] = x - s * ab; // genau an der Wandmitte abschneiden
+  b.kreis(x + s * .35, z, r0 * .6, y0 - 2, y1);
 }
 /** Kuppel aus acht ebenen Feldern: hellblaue Schindelreihen, an jeder Kante ein Goldstreifen links und rechts einer dunklen Naht. p: [[Halbmesser an der Kante, Höhe], …] von unten nach oben */
 function zwiebel(b, x, z, p) {

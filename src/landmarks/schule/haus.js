@@ -30,7 +30,7 @@ const NT1Z = -25.7; // Südkante des Nordwest-Treppenturms (verlängert, damit s
 
 // ================================================================ Fassade mitschreiben
 const SONDER = [...AUSSENTUER.map((t) => ({ ...t, art: 'aussen' })), ...DACHTUER.map((t) => ({ ...t, y: t.ziel, art: 'dach' }))];
-const GANG = [{ x: -.65, z: 23.54, n: [0, -1], b: 5.52, y: 10, y1: 24.55 }, { x: -.65, z: -23.69, n: [0, 1], b: 5.52, y: 10, y1: 24.55 }, { x: 19.5, z: -25.2, n: [-1, 0], b: 2.36, y: 24.9002, y1: 27.45 }];
+const GANG = [{ x: -.65, z: 23.54, n: [0, -1], b: 5.52, y: 10, y1: 24.55 }, { x: -2.8755, z: -23.69, n: [0, 1], b: 1.07, y: 10, y1: 24.55, t: .001 }, { x: -.1145, z: -23.69, n: [0, 1], b: 4.45, y: 10, y1: 24.55, t: .001 } /* im Norden stoßen hier bei x = −2,34 zwei Fassadenstücke aneinander: jedes bekommt seinen Teil */, { x: 19.5, z: -25.2, n: [-1, 0], b: 2.36, y: 24.90001, y1: 27.45, t: .0005 }];
 export function lauschen(b) {
   const F = { waende: [], tueren: [] }, wand = b.wand, streu = b.streu, boden = b.boden, umriss = (f) => f.pfad ?? form(f.k ?? 'rect', f.w, f.h, f.sg).map(([x, y]) => [x + f.s, y + f.y]);
   b.wand = function (o) {
@@ -45,7 +45,7 @@ export function lauschen(b) {
       if (!f) { f = { s, y: D.y, w: D.b, h: D.h, k: 'rect' }; liste.push(f); neu.push(f); } if (!D.haupt) Object.assign(f, { s, y: D.y, w: D.b, h: D.h }); delete f.voll; delete f.blende; delete f.loggia; f.leer = 1; f.tuer = D.id; f.tief ??= Math.min(.24, d0); f.D = D;
     }
     for (const f of liste) if (f.tuer && !f.D) delete f.tuer; // als Tür markiert, aber laut plan.js woanders: bleibt eine gemalte
-    for (const G of GANG) { const s = stelle({ ...G, y: Math.max(G.y, o.y0) }); if (s == null) continue; const f = { s, y: G.y, w: G.b, h: G.y1 - G.y, k: 'rect', leer: 1, tief: .012, gang: 1 }; liste.push(f); neu.push(f); }
+    for (const G of GANG) { const s = stelle({ ...G, y: Math.max(G.y, o.y0) }); if (s == null) continue; const f = { s, y: G.y, w: G.b, h: G.y1 - G.y, k: 'rect', leer: 1, tief: G.t ?? .012, gang: 1 }; liste.push(f); neu.push(f); }
     for (const f of [...liste]) if (f.tuer || f.gang) for (const q of [...liste]) if (q !== f && !q.tuer && !q.gang && trifft(q, f.s, f.w, f.y, f.y + f.h)) { liste.splice(liste.indexOf(q), 1); weg.add(q); }
     const W = wand.call(this, { ...o, fenster: liste }); if (weg.size) { const T0 = this.T; this.T = new Map(); for (const f of weg) { f.p = umriss(f); this.fenster(f, W.P, W.N, '#fff'); } this.T = T0; } // weggefallene Fenster ins Leere zeichnen: Die Zufallsfolge bleibt, sonst sähe der Rest der Schule anders aus
     const w = { ...W, a, b: e, y0: o.y0, vor: o.vor ?? 0, fenster: liste, loch: alt, durch: liste.filter((f) => f.tuer).map((f) => kasten(f.p)) }; F.waende.push(w); for (const f of liste) if (f.tuer) F.tueren.push({ D: f.D, f, W: w }); return w;

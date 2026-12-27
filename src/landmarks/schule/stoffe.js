@@ -21,8 +21,8 @@ float sFuge( vec2 p, float w ) { vec2 f = abs( fract( p ) - .5 ), a = fwidth( p 
 	vec3 n = abs( vWN ); vec2 q = n.y > .6 ? vWP.xz : n.x > n.z ? vWP.zy : vWP.xy;
 	if ( abs( vL.z ) > .5 ) {
 		if ( vL.z > 0. ) {
-			float e = floor( vL.z + .001 ), w = clamp( ( vL.z - e ) * 2., 0., 1. ), a = mix( .028, .15, w ), u = q.x;
-			float h = 1.3 + a * ( sin( u * mix( 1.7, 2.6, w ) ) + .55 * sin( u * 4.3 + 1.9 ) ) * .66, b = .055 + .045 * w * ( 1. + sin( u * 3.7 + .8 ) ), g = fwidth( vL.w ) + .003, d = vL.w - h; int i = int( e ) - 1;
+			float e = floor( vL.z + .001 ), w = clamp( ( vL.z - e ) * 2., 0., 1. ), u = vWP.x + vWP.z; // Summe statt einer Achse: so läuft die Welle um jede Wandecke ohne Sprung weiter
+			float o = .55 * sin( u * 4.3 + 1.9 ), h = 1.3 + .66 * mix( .028 * ( sin( u * 1.7 ) + o ), .15 * ( sin( u * 2.6 ) + o ), w ), b = .055 + .045 * w * ( 1. + sin( u * 3.7 + .8 ) ), g = fwidth( vL.w ) + .003, d = vL.w - h; int i = int( e ) - 1;
 			diffuseColor.rgb = mix( mix( diffuseColor.rgb, sStreifen[ i ], 1. - smoothstep( b - g, b + g, d ) ), sSockel[ i ], 1. - smoothstep( - b - g, - b + g, d ) );
 		}
 		diffuseColor.rgb = mix( vec3( .018 ), diffuseColor.rgb, smoothstep( .085, .092 + fwidth( vL.w ), vL.w ) );
@@ -81,14 +81,14 @@ export function lichtwerte(ctx) {
 }
 
 const leer = { box: [-1e3, -1e3, 1e3, 1e3], y: 0, h: 1e3, fenster: [], lampen: [], grund: [.5, .5] };
-/** Baukasten für drinnen: jede Ecke bekommt beim Anlegen ihr Licht aus this.K, ihren Sockel aus this.sock ({ z, y } oder { z, f(p) -> Fußboden }) */
+/** Baukasten für drinnen: jede Ecke bekommt beim Anlegen ihr Licht aus this.K, ihren Sockel aus this.sock ({ z, y } oder { z, f(p) -> Fußboden }, dazu freiwillig w(p) -> Nachkommateil je Ecke) */
 export class InnenBau extends Bau {
   constructor(ctx, b, K, seed = 7) { super(ctx, { x: b.x, z: b.z, rot: b.rot, seed }); this.K = K ?? leer; this.sock = null; this.kol = []; this.taten = []; for (const k of STOFFE) this.def(k, stoff(k), k === 'tafel' || k === 'laub' ? { uv: true } : undefined); for (const e of this.T.values()) e.a = []; }
   t(k) { return this.T.get(k) ?? this.T.get('glatt'); }
   def(k, m, d) { super.def(k, m, d); this.T.get(k).a = []; return this; }
   /** Ecken nachtragen, die jemand ohne _v angehängt hat (kopierte Möbel): Licht nach Lage und Richtung */
   _nach(b) { const a = b.a, m = b.p.length / 3; for (let i = a.length / 4; i < m; i++) { const j = i * 3, l = this.licht([b.p[j], b.p[j + 1], b.p[j + 2]], [b.n[j], b.n[j + 1], b.n[j + 2]]); a.push(l[0], l[1], 0, 0); } }
-  _v(b, p, n, c, u, v) { if (b.a.length / 4 < b.p.length / 3) this._nach(b); const l = this.licht(p, n), s = this.sock; b.a.push(l[0], l[1], s ? s.z : 0, s ? p[1] - (s.f ? s.f(p) : s.y) : 0); return super._v(b, p, n, c, u, v); }
+  _v(b, p, n, c, u, v) { if (b.a.length / 4 < b.p.length / 3) this._nach(b); const l = this.licht(p, n), s = this.sock; b.a.push(l[0], l[1], s ? s.w ? s.z + s.w(p) : s.z : 0, s ? p[1] - (s.f ? s.f(p) : s.y) : 0); return super._v(b, p, n, c, u, v); }
   /** Tages- und Lampenlicht an einer Ecke: Fenster als leuchtende Flächen, Leuchten als Punkte, dunklere Ecken */
   licht(p, n) {
     const K = this.K, [x0, z0, x1, z1] = K.box; let t = K.grund[0], l = K.grund[1];
