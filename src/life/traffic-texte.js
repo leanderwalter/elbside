@@ -62,6 +62,7 @@ export const FAHNDUNG = {
   sek: ['Zugriff in fünf Minuten. Nee, in sechs. Uwe muss noch mal.', 'Hier SEK. Ist die Altstadt eine Umweltzone? Dann warten wir draußen.', 'Wir tragen Sturmhauben, damit uns in Dessau keiner fragt, was wir hier machen.', 'SEK an Bolle: Wer von den beiden seid ihr? Hier blinkt alles.', 'Achtung, Zugriff! … Moment, die Schiebetür klemmt.'],
   heli: ['Hubschrauber an alle: Von oben sieht das ganz ordentlich aus.', 'Hier Libelle. Ich seh dich. Ich seh auch den Bäcker. Hat noch auf.'],
   tanken: ['Libelle an alle: Muss tanken. Die Rechnung geht an Dessau.', 'Hier Libelle. Der Zeiger ist auf rot. Ich bin gleich wieder da.'],
+  haus: ['Der ist in die Schule. Da geh ich nicht rein, ich hab da noch eine Fünf offen.', 'Alle warten draußen! Irgendwann klingelt es, und dann kommt er raus.', 'In die Schule? Freiwillig? Schwager, das glaubt uns keiner.'],
   weg: ['Wo ist er hin? Schwager, guck mal hinten!', 'Weg. Eben war er noch da. Ich hatte ihn fast!', 'Alle Einheiten: Er ist … weg. Bitte aus dem Fenster gucken.'],
   da: ['DA! Da ist er! Ich wusste es! Also jetzt!', 'Gefunden! Schwager, wach auf!', 'Hab ihn! Hinterher!'],
   sinkt: ['Dessau fährt heim. Die haben um fünf Feierabend.', 'Die Sperre muss zurück. Die Fahrschule braucht ihre Kegel.', 'Der Schwager hat Hunger. Er dreht um.'],

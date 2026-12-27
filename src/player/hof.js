@@ -15,6 +15,7 @@ export class Hof {
   update(dt) {
     const { interact, minigames, story, input } = this.ctx, P = this.pl, p = P.pos; if (this.geht) return;
     if (!P.free || P.mode !== 'foot' || !P.grounded || P.platform || P.tumble || P.climb || P.seat || minigames?.active) { P.prompt('hof', null); return; }
+    if (this.ctx.innen?.stock?.(p.x, p.y + 1, p.z)) { this.zu = this.such = null; this.x = 1e9; P.prompt('hof', null); return; } // in einem begehbaren Haus sind Geschosse und geschlossene Räume kein Gefängnis, und die Suche sieht nur eine Höhe je Feld
     if (this.zu) {
       if (!this.zu.felder.has(key(Math.round((p.x - this.zu.x) / Z), Math.round((p.z - this.zu.z) / Z)))) { if ((this.zu.fort = (this.zu.fort ?? 0) + dt) > 1) { this.zu = null; this.t = .5; this.x = 1e9; } } else this.zu.fort = 0;
       this.seit += dt; const k = !interact?.cur?.use && !P.near ? 'use' : !interact?.cur?.talk ? 'talk' : null, an = this.zu && k && this.seit > (story?.active ? 15 : .5); // die Geschichte sperrt manchmal absichtlich ein: dort erst nach einer Weile

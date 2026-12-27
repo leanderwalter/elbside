@@ -7,6 +7,7 @@ import { Bau, M, welle, bild, zufall, ton } from './lib-hundert.js';
 import { Haus, lauschen, KUPPEL, WESTAUS, WENDEL } from './schule/haus.js';
 import { innenleben } from './schule/raeume.js';
 import { Y, EINGANG } from './schule/plan.js';
+import { grabe } from './schule/grube.js';
 
 const W = '#f3f0e7', B = '#4a5fb0', G = '#e8ae35', R = '#c43c34', K = '#8d3140', N = '#2d3277'; // Mosaikfarben: weiß, blau, gelb, rot, weinrot, nachtblau
 const GRAU = '#b9bab7', HELL = '#d2d2cd', WEISS = '#ecebe5', ROT = '#b3402c', ROSA = '#cc8f88', ORANGE = '#c9762c', DUNKEL = '#7d2422';
@@ -143,7 +144,7 @@ export default {
     // Verbinder
     for (const [z0, z1] of [[23.54, 14.5], [-14.67, -23.69]]) for (const s of [0, 1]) { const x = s ? 2.33 : -3.63; b.wand({ a: s ? [x, z0] : [x, z1], b: s ? [x, z1] : [x, z0], y0: Y0, innen: 24.79, col: GRAU, top: welle([[0, 25.6], [2.6, 25.2], [6.2, 25.5], [z0 - z1, 25.25]]), fenster: [w(2.3, 21.5, 1.9, 2, { k: 'seg', band: s ? B : G }), w(6.4, 21.5, 1.9, 2, { k: 'seg', band: s ? W : R }), w(4.4, 18.2, 5.6, 1.7, { m: [8, 2] }), w(2.5, 15, 2, 1.9, { k: 'arch' }), w(6.3, 15, 2, 1.9, { k: 'arch', band: W })] }); } yield;
 
-    yield* daecher(b); yield; yield* eingaenge(b); yield; yield* schmuck(b); yield; yield* garten(b); yield; fassade.fertig(); koerper(b); yield;
+    yield* daecher(b); yield; yield* eingaenge(b); yield; yield* schmuck(b); yield; yield* garten(b); yield; fassade.fertig(); koerper(b); grabe(b); yield;
     const haus = new Haus(ctx, b, fassade); yield* haus.bauen(); haus.tore.aussen(); yield;
     const lampen = b.t('lampe').m, g = yield* b.fertigS('hundertwasserschule'); yield; yield* haus.tore.fertig(g); const innen = yield* innenleben(ctx, b, haus, g); yield; g.traverse((m) => { if (m.name.endsWith(':putz') || m.name.endsWith(':mosaik')) m.userData.flood = .16; if (m.name.endsWith(':kachel') || m.name.endsWith(':gold')) m.userData.flood = .5; });
     let nacht = -1; return { object3d: g, lodDist: 700, update(dt) { innen.update(dt); const n = ctx.sky?.night ?? 0; if (Math.abs(n - nacht) > .02) { nacht = n; lampen.emissiveIntensity = .15 + n * 2.4; } } };

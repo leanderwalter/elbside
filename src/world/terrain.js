@@ -8,6 +8,7 @@ import { bild as luftbild } from './terrain-bild.js';
 import { pegel, boden } from './terrain-werk.js';
 import { oderSelbst } from '../core/oder-selbst.js';
 import { baumreihen } from './terrain-horizont.js';
+import { flicken } from './terrain-grube.js';
 
 const W = 2561, H = 1921, STEP = 4, N0 = 128, STUFEN = 5;
 const RAUSCH = 8, SCHICHTEN = 9; // Schicht 8 des Textur-Feldes = vier Rauschfelder
@@ -246,7 +247,7 @@ export default {
   /* ---- Netz: Stufen 2-4 liegen immer bereit, 0 und 1 in Plätzen, die mit der Kamera wandern */
   _netz(THREE) {
     const vz = (k) => { const n = N0 >> k; return (n + 1) * (n + 1) + 4 * (n + 1); }, iz = (k) => { const n = N0 >> k; return n * n * 6 + 4 * n * 6; }, nT = NTX * NTZ, plaetze = [12, 36];
-    const rand = this._rand(THREE), nv = plaetze[0] * vz(0) + plaetze[1] * vz(1) + nT * (vz(2) + vz(3) + vz(4)) + rand.reduce((s, r) => s + r.attributes.position.count, 0), ni = plaetze[0] * iz(0) + plaetze[1] * iz(1) + nT * (iz(2) + iz(3) + iz(4)) + rand.reduce((s, r) => s + r.index.count, 0);
+    const rand = this._rand(THREE), nv = plaetze[0] * vz(0) + plaetze[1] * vz(1) + nT * (vz(2) + vz(3) + vz(4)) + rand.reduce((s, r) => s + r.attributes.position.count, 0) + 6000 /* Flicken um Gruben */, ni = plaetze[0] * iz(0) + plaetze[1] * iz(1) + nT * (iz(2) + iz(3) + iz(4)) + rand.reduce((s, r) => s + r.index.count, 0) + 8000;
     const mat = this.material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
     mat.onBeforeCompile = (s) => { Object.assign(s.uniforms, this.u);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aM; uniform float uR[5]; varying vec3 vW;')
@@ -259,11 +260,22 @@ export default {
       for (let i = 0; i < n; i++) { const kant = (a, b, A, B, f) => (f ? idx.push(a, b, A, b, B, A) : idx.push(a, A, b, b, A, B)); kant(i, i + 1, e + i, e + i + 1, true); kant(n * z + i, n * z + i + 1, e + z + i, e + z + i + 1, false); kant(i * z, (i + 1) * z, e + 2 * z + i, e + 2 * z + i + 1, false); kant(i * z + n, (i + 1) * z + n, e + 3 * z + i, e + 3 * z + i + 1, true); }
       const g = new THREE.BufferGeometry(), c = vz(k); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(c * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(c * 4), 4, true)); g.setAttribute('aM', new THREE.BufferAttribute(new Float32Array(c * 2), 2)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1)); g.boundingSphere = new THREE.Sphere(); g.boundingBox = new THREE.Box3(); vorl.push(g); }
     this.platz = [[], []]; this.kachel = [];
-    for (let k = 0; k < 2; k++) for (let s = 0; s < plaetze[k]; s++) { const id = m.addGeometry(vorl[k]); this.platz[k].push({ id, t: -1, v: m.getGeometryRangeAt(id).vertexStart }); }
+    for (let k = 0; k < 2; k++) for (let s = 0; s < plaetze[k]; s++) { const id = m.addGeometry(vorl[k]), q = m.getGeometryRangeAt(id); this.platz[k].push({ id, t: -1, v: q.vertexStart, i: q.indexStart }); }
     const M4 = new THREE.Matrix4();
     for (let t = 0; t < nT; t++) { const tx = t % NTX, tz = (t / NTX) | 0, geo = [-1, -1]; for (let k = 2; k < STUFEN; k++) { geo[k] = m.addGeometry(vorl[k]); this._fuelle(k, tx, tz, geo[k], m.getGeometryRangeAt(geo[k]).vertexStart); } const inst = m.addInstance(geo[4]); m.setMatrixAt(inst, M4); this.kachel.push({ geo, inst, ist: 4, x: X0 + tx * TILE, z: Z0 + tz * TILE, y0: this._mm[0], y1: this._mm[1], tx, tz, d: 0 }); }
     for (const r of rand) m.setMatrixAt(m.addInstance(m.addGeometry(r)), M4); m.customSort = this._auswahl(THREE);
-    for (const a of Object.values(m.geometry.attributes)) { a.clearUpdateRanges(); a.setUsage(THREE.DynamicDrawUsage); } m.geometry.index.clearUpdateRanges(); m.updateMatrixWorld(true); this.ctx.scene.add(m);
+    for (const a of Object.values(m.geometry.attributes)) { a.clearUpdateRanges(); a.setUsage(THREE.DynamicDrawUsage); } m.geometry.index.clearUpdateRanges(); m.updateMatrixWorld(true); this.ctx.scene.add(m); const graben = () => this._gruben(); this.ctx.bus.on('world:grube', graben); if (this.ctx.world.gruben?.length) graben();
+  },
+  /* ---- Gruben (world.grube): In der feinsten Stufe fallen die Felder weg, die den Umriss berühren, dafür zeichnet ein Flicken im selben Netz nur, was außerhalb liegt. Kein discard, kein zweiter Aufruf, alle anderen Kacheln bleiben, wie sie sind. */
+  _gruben() {
+    const m = this.mesh, { THREE, world } = this.ctx; for (const p of this.platz[0]) this._loch(p, null); for (const q of this.kachel) if (q.flick) { m.deleteInstance(q.flick.inst); m.deleteGeometry(q.flick.geo); q.flick = null; }
+    for (const f of flicken(THREE, world, this.hk[1])) { const q = this.kachel[f.tz * NTX + f.tx]; if (!q) continue; try { const geo = m.addGeometry(f.g), inst = m.addInstance(geo); m.setMatrixAt(inst, new THREE.Matrix4()); m.setVisibleAt(inst, q.ist === 0); q.flick = { geo, inst, felder: f.felder }; } catch (e) { console.warn('[gelände] kein Platz für die Grube', e); } }
+    for (const p of this.platz[0]) if (p.t >= 0 && this.kachel[p.t].flick) this._loch(p, this.kachel[p.t].flick.felder);
+  },
+  /** Felder (i + j * 128) eines Platzes der feinsten Stufe leeren, vorher geleerte wieder füllen */
+  _loch(p, felder) {
+    if (!p.loch && !felder) return; const I = this.mesh.geometry.index, a = I.array, v = N0 / 4, z = N0 + 1, setze = (f, zu) => { const i = f % N0, j = f / N0 | 0, o = p.i + (((j / v | 0) * 4 + (i / v | 0)) * v * v + (j % v) * v + i % v) * 6, b = p.v + j * z + i; (zu ? [b, b, b, b, b, b] : [b, b + z, b + 1, b + 1, b + z, b + z + 1]).forEach((n, k) => { a[o + k] = n; }); I.addUpdateRange(o, 6); };
+    for (const f of p.loch ?? []) setze(f, false); for (const f of felder ?? []) setze(f, true); p.loch = felder; I.needsUpdate = true;
   },
   _mm: [0, 0],
   /** Reihenfolge und Auswahl je Bild: von vorn nach hinten, ohne das, was Häuser verdecken (gfx/sicht.js); die zwei feinsten Stufen in Stücken von 128 m statt ganzer Kacheln */
@@ -310,8 +322,8 @@ export default {
     const r = this.guete.r, m = this.mesh, fehlt = [];
     for (let t = 0; t < this.kachel.length; t++) { const q = this.kachel[t], dx = Math.max(q.x - c.x, 0, c.x - q.x - TILE), dz = Math.max(q.z - c.z, 0, c.z - q.z - TILE), dy = Math.max(q.y0 - c.y, 0, c.y - q.y1); q.d = Math.sqrt(dx * dx + dz * dz + dy * dy); let k = 0; while (k < 4 && q.d >= r[k]) k++; q.soll = k; if (k < 2 && q.geo[k] < 0) fehlt.push(t); }
     if (fehlt.length) { fehlt.sort((a, b) => this.kachel[a].soll - this.kachel[b].soll || this.kachel[a].d - this.kachel[b].d); const t0 = performance.now(); let n = 0;
-      for (const t of fehlt) { if (n && performance.now() - t0 > ms) break; const q = this.kachel[t], k = q.soll; let best = null, bd = -1; for (const p of this.platz[k]) { if (p.t < 0) { best = p; break; } const o = this.kachel[p.t]; if (o.soll !== k && o.ist !== k && o.d > bd) { bd = o.d; best = p; } } if (!best) { n++; continue; } if (best.t >= 0) this.kachel[best.t].geo[k] = -1; best.t = t; q.geo[k] = best.id; this._fuelle(k, q.tx, q.tz, best.id, best.v); q.frisch = true; n++; } }
-    for (const q of this.kachel) { let k = q.soll; if (q.geo[k] < 0) k = q.geo[q.ist] >= 0 && q.ist < 2 ? q.ist : k === 0 && q.geo[1] >= 0 ? 1 : 2; if (k !== q.ist || q.frisch) { q.ist = k; q.frisch = false; m.setGeometryIdAt(q.inst, q.geo[k]); } }
+      for (const t of fehlt) { if (n && performance.now() - t0 > ms) break; const q = this.kachel[t], k = q.soll; let best = null, bd = -1; for (const p of this.platz[k]) { if (p.t < 0) { best = p; break; } const o = this.kachel[p.t]; if (o.soll !== k && o.ist !== k && o.d > bd) { bd = o.d; best = p; } } if (!best) { n++; continue; } if (best.t >= 0) this.kachel[best.t].geo[k] = -1; best.t = t; q.geo[k] = best.id; this._fuelle(k, q.tx, q.tz, best.id, best.v); if (k === 0 && (best.loch || q.flick)) this._loch(best, q.flick?.felder ?? null); q.frisch = true; n++; } }
+    for (const q of this.kachel) { let k = q.soll; if (q.geo[k] < 0) k = q.geo[q.ist] >= 0 && q.ist < 2 ? q.ist : k === 0 && q.geo[1] >= 0 ? 1 : 2; if (k !== q.ist || q.frisch) { q.ist = k; q.frisch = false; m.setGeometryIdAt(q.inst, q.geo[k]); if (q.flick) m.setVisibleAt(q.flick.inst, k === 0); } }
     return fehlt.length > 0 && this.kachel.some((q) => q.soll < 2 && q.geo[q.soll] < 0);
   },
 

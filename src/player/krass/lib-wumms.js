@@ -112,7 +112,7 @@ class Wumms {
   leer() { this.b.leer(); this.o.leer(); for (const p of this.T) p.t = 0; for (const p of this.F) p.t = 0; this.tl = this.fl = true; this._dinge(0); this.spaeter.length = 0; for (const v of this.brand.keys()) if (!v.wrack) this._heil(v); this.brand.clear(); if (this.heli) { const v = this.heli.v; this._heliTon(); this.heli = null; if (!v.removed) this.ctx.vehicles.remove(v); } }
   ballen(o) { return this.b.neu(o); }
   /** Höhe, auf der etwas am Boden liegt: Gelände, Fahrbahn, Dach, Brücke */
-  hoehe(x, z, y, nurBoden = false) { const { world: w, roads } = this.ctx, h = w.height(x, z), g = nurBoden ? h : w.ground(x, z, y + .8, .8).y; if (abs(g - h) > .05) return g; const b = roads?.height?.(x, z, h) ?? 0; return g + (b > 0 && b < .5 ? b : 0); }
+  hoehe(x, z, y, nurBoden = false) { const { world: w, roads } = this.ctx, h = w.boden(x, z, y), g = nurBoden ? h : w.ground(x, z, y + .8, .8).y; if (abs(g - h) > .05) return g; const b = roads?.height?.(x, z, h) ?? 0; return g + (b > 0 && b < .5 ? b : 0); }
 
   // --- Bild ---
   bumm(p, g = 1, { pilz = true, wasser = false, klang = 'rakete_knall', fleck = 1, qualm = [RUSS, RAUCH] } = {}) {
@@ -122,7 +122,7 @@ class Wumms {
       // Blitz und Feuerball
       for (let i = 0; i < 4; i++) B.neu({ x: p.x + rr(-.5, .5) * g, y: p.y + rr(.4, 1.3) * g, z: p.z + rr(-.5, .5) * g, t: rr(.26, .36), r0: 1.4 * g, r1: rr(3.4, 4.4) * g, heiss: 1.7, kalt: 1.2, weg: .3, auf: .05 });
       for (let i = 0; i < 17; i++) { const a = i / 17 * TAU + rr(-.3, .3), h = luft ? rr(-.9, .9) : rr(.02, .95), q = sqrt(1 - h * h), v = rr(9, 19) * g; B.neu({ x: p.x + cos(a) * q * .6 * g, y: p.y + .4 * g + h * .5, z: p.z + sin(a) * q * .6 * g, vx: cos(a) * q * v, vy: h * v * .95 + 2, vz: sin(a) * q * v, zug: 3.6, g: -1.6, t: rr(1.5, 2.6), r0: .8 * g, r1: rr(2, 3.1) * g, heiss: rr(1, 1.3), kalt: rr(.9, 1.5), f: qualm[i % 3 ? 0 : 1], weg: .5, auf: .07 }); }
-      if (!luft) { this.o.neu({ x: p.x, y: y0, z: p.z }, 9 * g, (x, z) => this.hoehe(x, z, y0, y0 - ctx.world.height(p.x, p.z) < .6), fleck); for (let i = 0; i < 18; i++) { const a = i / 18 * TAU + rr(-.1, .1), v = rr(15, 21) * g; B.neu({ x: p.x + cos(a) * 1.4 * g, y: y0 + .25 * g, z: p.z + sin(a) * 1.4 * g, vx: cos(a) * v, vy: rr(.4, 1.4), vz: sin(a) * v, zug: 2.5, schrumpft: true, t: rr(1.1, 1.8), r0: .4 * g, r1: rr(.9, 1.6) * g, f: winter ? SCHNEE : STAUB, weg: .25, warte: .03 }); } }
+      if (!luft) { this.o.neu({ x: p.x, y: y0, z: p.z }, 9 * g, (x, z) => this.hoehe(x, z, y0, y0 - ctx.world.boden(p.x, p.z, y0) < .6), fleck); for (let i = 0; i < 18; i++) { const a = i / 18 * TAU + rr(-.1, .1), v = rr(15, 21) * g; B.neu({ x: p.x + cos(a) * 1.4 * g, y: y0 + .25 * g, z: p.z + sin(a) * 1.4 * g, vx: cos(a) * v, vy: rr(.4, 1.4), vz: sin(a) * v, zug: 2.5, schrumpft: true, t: rr(1.1, 1.8), r0: .4 * g, r1: rr(.9, 1.6) * g, f: winter ? SCHNEE : STAUB, weg: .25, warte: .03 }); } }
       if (pilz && !luft) this._pilz(p.x, y0, p.z, g);
       this.truemmer(p, luft ? 10 : 18, g); if (fx) for (let i = 0; i < 34; i++) { const a = rr(0, TAU), v = rr(7, 21) * g; fx.puff({ x: p.x, y: p.y + .4, z: p.z, vx: cos(a) * v, vy: rr(4, 18) * g, vz: sin(a) * v, life: rr(.7, 1.8), s0: rr(.1, .24), s1: .04, color: i % 3 ? '#ffb347' : '#fff0b8', a: 1, add: true, glow: 5, g: 11, drag: .7 }); }
     }
