@@ -139,6 +139,8 @@ mieter('S3')             // Eintrag aus BAUM
 - Leute laufen auf einem Raster von 32 cm mit 17 cm Halbmesser um die Körper herum zur ersten Tür des Raums. Ist ein Stuhl so nicht zu erreichen, bleibt man dort sitzen.
 - Auf Fluren stehen Grüppchen an der Hoffensterseite (im Mittelbau Osten), gelaufen wird in der anderen Hälfte: dort 90 cm frei lassen.
 - Ereignisse: `schule:gong {art}`, `schule:rechner {n, von}`, `schule:baum {id}`, `schule:gerutscht {id}`, `schule:mathe {gut}`. Spielstand `schule` = `{ rechner: { raum: 1 } }`; Fundorte in `leben-dinge.js` (`ORTE`), die genaue Stelle sucht sich der Rechner im fertigen Raum selbst.
+- `leben-kleider.js`: Kleidung nur für das Haus, gedeckte Farben (`FARBEN` = Farbtafel der Schar, `schueler(k)` = acht Fassungen, `lehrkraft`, `ROLLE`). Farben wirken im Spiel kräftiger als im Code, deshalb fast grau halten.
+- `leben-platz.js`: Leute haben **keine Körper**, sie treten der Figur aus dem Weg (`ox`, `oz` = Abstand vom eigenen Platz, Abstand 60 cm, im Engen 48) und können sie deshalb nie einsperren; in Türen wartet man, geht es im Flur nicht vorbei, kehren sie um. Wer näher als 1,3 m vor der Kamera oder zwischen ihr und der Figur steht, verblasst (`crowd`-Option `blende`, `set(i, { sicht })`), Lehrkräfte und Hausmeister werden kurz ausgeblendet. Ort einer Person ist immer `x + ox`, `z + oz`.
 - Prüfen: `ctx.schule.leben.zwang = true | false` erzwingt Ferien oder Schulzeit, `ctx.schule.leben.schar.stand` zählt die Leute.
 ## Big-Band-Probenraum (N5F, `typ: 'bigband'`)
 Unter der blauen Tulpe auf dem Nordostturm, über NT3 und den Vorplatz FN5. Decke mit Achteck und Tulpenfuß gehören dem Rohbau (`haus-tulpe.js`), die Einrichtung samt zwölf Jugendlichen und Frau Quint steht in `raum-bigband.js`.
