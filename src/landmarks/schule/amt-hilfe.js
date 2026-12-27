@@ -28,8 +28,8 @@ export function reihum(r, L) { const A = L.slice(); for (let i = A.length - 1; i
 export const ort = (b, x, y, z) => { const [X, Z] = b.w(x, z); return { x: X, y, z: Z }; };
 /** Figur auf einen Platz (aus plaetze) setzen; gibt den Sitz der Figur zurück */
 export function sitzen(ctx, b, p) { const [X, Z] = b.w(p.x, p.z), P = ctx.player; P.sit({ x: X, y: p.y + (p.seat ?? .45) - .45, z: Z, heading: b.a(p.h) }); return P.seat; }
-/** Hinsetzen als Angebot am Platz */
-export const sitzAngebot = (ctx, b, p, text, danach, o) => b.tu(p.x, p.z, p.y, text, () => { const s = sitzen(ctx, b, p); ctx.audio?.play?.('wood', { vol: .2 }); danach?.(s); }, { r: 1.1, enabled: () => !ctx.player.seat, ...o });
+/** Hinsetzen als Angebot am Platz. Sitzt dort schon jemand, kommt es nicht; ist der Platz ein gemeldeter, läuft es über leben-dinge.js (belegt den Platz, stellt beim Aufstehen daneben). prio: geht dem gewöhnlichen „Hinsetzen“ an derselben Stelle vor */
+export const sitzAngebot = (ctx, b, p, text, danach, o) => { let q; const platz = () => q ??= ctx.schule?.plaetze.find((v) => v.seat != null && Math.abs(v.y - p.y) < .3 && Math.hypot(v.x - p.x, v.z - p.z) < .05); return b.tu(p.x, p.z, p.y, text, () => { const v = platz(), L = ctx.schule?.leben?.stuhl; if (v && L) { L.p = v; L.ab.x = v.X; L.ab.z = v.Z; L.ab.y = v.y; L.setzen(); } else sitzen(ctx, b, p); ctx.audio?.play?.('wood', { vol: .2 }); danach?.(ctx.player.seat); }, { r: 1.1, prio: .02, enabled: () => !ctx.player.seat && platz()?.frei !== false, ...o }); };
 
 // ---------------------------------------------------------------- Möbel, die im Baukasten fehlen
 /** großer Tisch mit leicht krummer Kante */
