@@ -24,7 +24,7 @@ export const VERB = { x0: -3.29, x1: 1.99, sued: [14.5, 23.88], nord: [-24.03, -
 
 /** Treppenhäuser. lauf: Achse der Läufe ('z'), Podest am Geschoss auf der Seite `an`, Zwischenpodest gegenüber (1,2 m tief, halbe Höhe). x0..x1, z0..z1 licht. von..bis = Etagen */
 export const TREPPE = [
-  { id: 'ST1', trakt: 'S', achse: 'T1', x0: -20.96, x1: -18.16, z0: 26.49, z1: 31.01, an: 'z0', von: 0, bis: 6 },
+  { id: 'ST1', trakt: 'S', achse: 'T1', x0: -20.96, x1: -18.16, z0: 26.49, z1: 31.01, an: 'z0', von: 0, bis: 6, dach: 'weiter durch den Ziegelturm aufs Dach des Westturms (34,63)' },
   { id: 'ST2', trakt: 'S', achse: 'T2', x0: -.56, x1: 2.25, z0: 26.49, z1: 31.01, an: 'z0', von: 0, bis: 5, eingang: true, dach: 'Kuppel: Tür nach Norden aufs Flügeldach (28,09)' },
   { id: 'ST3', trakt: 'S', achse: 'T3', x0: 19.85, x1: 22.65, z0: 26.49, z1: 31.01, an: 'z0', von: 0, bis: 4 },
   { id: 'NT1', trakt: 'N', achse: 'T1', x0: -20.96, x1: -18.16, z0: -31.15, z1: -26.62, an: 'z1', von: 0, bis: 5, dach: 'Tür nach Osten/Süden aufs Flügeldach' },
@@ -44,13 +44,15 @@ export const AUSSENTUER = [
 /** Türen nach draußen auf Terrassen und Dächer */
 export const DACHTUER = [
   { id: 'terr_sw', etage: 4, x: -16.1, z: 26.6, n: [0, 1], b: 1.1, h: 2.15, ziel: 25 },    // vom Flur 3. OG auf die Südwestterrasse
-  { id: 'terr_so', etage: 4, x: 22.76, z: 24.95, n: [1, 0], b: 1.1, h: 2.15, ziel: 24.9 }, // auf die Südostterrasse
+  { id: 'terr_so', etage: 4, x: 22.76, z: 26.35, n: [1, 0], b: 1, h: 2.15, ziel: 24.9 },  // auf die Südostterrasse, neben der Holztreppe (deren Rampe endet bei z 25,4)
   { id: 'terr_no', etage: 4, x: 17.9, z: -26.5, n: [0, -1], b: 1.1, h: 2.15, ziel: 25 },
-  { id: 'terr_nw', etage: 4, x: -21.23, z: -25.2, n: [-1, 0], b: 1.1, h: 2.15, ziel: 24.98 },
+  { id: 'terr_nw', etage: 4, x: -21.25, z: -26.4, n: [-1, 0], b: 1, h: 2.15, ziel: 24.98 }, // ebenso
   { id: 'hallendach_s', etage: 4, x: -.66, z: 23.54, n: [0, -1], b: 1.1, h: 2.15, ziel: 24.79 }, // Verbinderdach, Dachwiese der Halle
   { id: 'hallendach_n', etage: 4, x: -.74, z: -23.69, n: [0, 1], b: 1.1, h: 2.15, ziel: 24.79 },
   { id: 'kuppel', etage: 5, x: .95, z: 25.63, n: [0, -1], b: 1.05, h: 1.95, ziel: 28.09 },
-  { id: 'nt1_dach', etage: 5, x: -17.83, z: -27.4, n: [1, 0], b: 1, h: 2.05, ziel: 28.09 },
+  { id: 'nt1_dach', etage: 5, x: -19.54, z: -25.7, n: [0, 1], b: 1.05, h: 2.05, ziel: 28.09 }, // Südseite des Treppenturms
+  { id: 'nt3_dach', etage: 5, x: 19.5, z: -25.95, n: [-1, 0], b: .9, h: 2.05, ziel: 28.09 },  // vom Tulpenturm auf das Flügeldach
+  { id: 'west_dach', etage: 5, x: -17.8, z: 25.1, n: [1, 0], b: 1.05, h: 2.1, ziel: 28.09 },   // vom Westturm auf das Flügeldach
 ];
 
 /** Baummieter: Mitte der Öffnung (örtlich), Sohle y, Maße, Form, Rahmenfarbe, Raum dahinter, Baumart. nische = Tiefe des Pflanztrogs mit innerer Glaswand davor */
@@ -111,9 +113,9 @@ export const RAUM = [];
       if (trakt === 'N' && a === 'F') R.umriss = [[R.x0, F.aussen], [27.74, F.aussen], [29.81, -29.04], [29.79, -26.12], [27.67, F.hof], [R.x0, F.hof]]; // Eckschrägen des Nordostturms
       if (typ === 'foyer') { R.y = EINGANG; R.h = Y[2] - DECKE - EINGANG; R.tueren = []; R.offen = true; } // liegt auf Höhe des Eingangspodests, seitlich zum Treppenhaus offen
       if (typ === 'galerie') { R.tueren = []; R.offen = true; } // ohne Flurwand
-      if (typ === 'turmzimmer') { R.tueren = [{ x: AX[1], z: 27.4, n: [1, 0], b: 1, h: 2.1, art: 'zimmer' }]; R.z0 = 23.88; R.h = 2.95; }
-      if (typ === 'loggia') { R.tueren = [{ x: AX[1], z: 27.4, n: [1, 0], b: 1, h: 2.1, art: 'zimmer' }]; R.h = 2.9; }
-      if (typ === 'tulpe') { R.tueren = [{ x: AX[10], z: -27.6, n: [-1, 0], b: 1, h: 2.1, art: 'zimmer' }]; }
+      if (typ === 'turmzimmer') { R.tueren = [{ x: AX[1], z: 25.1, n: [1, 0], b: 1, h: 2.1, art: 'zimmer' }]; R.z0 = 23.88; R.h = 2.95; }
+      if (typ === 'loggia') { R.tueren = [{ x: AX[1], z: 25.1, n: [1, 0], b: 1, h: 2.1, art: 'zimmer' }]; R.h = 2.9; }
+      if (typ === 'tulpe') { R.tueren = [{ x: AX[10], z: -25.2, n: [-1, 0], b: 1, h: 2.1, art: 'zimmer' }]; }
       if (typ === 'sternwarte') Object.assign(R, { x0: -1.15, x1: 2.85, z0: -29.44, z1: -25.44, y: 30.33, h: 2.4, rund: { x: .85, z: -27.44, r: 1.95 }, tueren: [] });
     }
     R.nr = `${etage}${String(++zahl[etage]).padStart(3, '0')}`; if (typ === 'schach') R.nr = '0010'; const B = BAUM.find((q) => q.raum === id); if (B) R.baum = B; RAUM.push(R);
@@ -126,5 +128,7 @@ for (let e = 0; e < 5; e++) {
   FLUR.push({ id: 'FS' + e, trakt: 'S', etage: e, x0: -20.96, x1: 22.65, z0: SUED.hof, z1: SUED.flur - .12, y: Y[e], h: LICHT }, { id: 'FN' + e, trakt: 'N', etage: e, x0: -20.96, x1: 22.65, z0: NORD.flur + .12, z1: NORD.hof, y: Y[e], h: LICHT });
   if (e < 4) FLUR.push({ id: 'FM' + e, trakt: 'M', etage: e, x0: MX[2] + .1, x1: MX[3] - .1, z0: MZ[4], z1: MZ[0], y: Y[e], h: LICHT }, { id: 'VS' + e, trakt: 'V', etage: e, x0: VERB.x0, x1: VERB.x1, z0: VERB.sued[0], z1: VERB.sued[1], y: Y[e], h: LICHT }, { id: 'VN' + e, trakt: 'V', etage: e, x0: VERB.x0, x1: VERB.x1, z0: VERB.nord[0], z1: VERB.nord[1], y: Y[e], h: LICHT });
 }
+for (const e of [5, 6]) FLUR.push({ id: 'FS' + e, trakt: 'S', etage: e, x0: -20.96, x1: -18.16, z0: SUED.hof, z1: SUED.flur - .12, y: Y[e], h: e === 6 ? 2.9 : LICHT }); // Vorplätze im Westturm
+FLUR.push({ id: 'FN5', trakt: 'N', etage: 5, x0: 19.85, x1: 22.65, z0: NORD.flur + .12, z1: NORD.hof, y: Y[5], h: LICHT }); // und im Tulpenturm
 /** Etage zu einer Höhe (Füße oder Kamera), -1 = nicht im Haus */
 export const etage = (y) => { for (let e = 6; e >= 0; e--) if (y > Y[e] - .25) return e; return -1; };

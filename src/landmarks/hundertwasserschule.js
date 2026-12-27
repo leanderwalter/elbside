@@ -4,6 +4,9 @@
 import * as THREE from 'three';
 import { mat } from '../gfx/materials.js';
 import { Bau, M, welle, bild, zufall, ton } from './lib-hundert.js';
+import { Haus, lauschen, KUPPEL, WESTAUS, WENDEL } from './schule/haus.js';
+import { innenleben } from './schule/raeume.js';
+import { Y, EINGANG } from './schule/plan.js';
 
 const W = '#f3f0e7', B = '#4a5fb0', G = '#e8ae35', R = '#c43c34', K = '#8d3140', N = '#2d3277'; // Mosaikfarben: weiß, blau, gelb, rot, weinrot, nachtblau
 const GRAU = '#b9bab7', HELL = '#d2d2cd', WEISS = '#ecebe5', ROT = '#b3402c', ROSA = '#cc8f88', ORANGE = '#c9762c', DUNKEL = '#7d2422';
@@ -17,6 +20,7 @@ export default {
     ctx.innen?.daecher([[953.75, -1084.5, 5.5, 4, 0, 11.6, 15.1], [947.5, -1150.5, 5, 4, 0, 11.4, 15.2]]); // Vordächer an den Eingängen
     const b = new Bau(ctx, { x: 949.76, z: -1117.43, rot: 5.14 * PI / 180, seed: 19 }), glut = mat('glow', { color: '#ffe7b8' }).clone(); glut.name = 'schullampen';
     b.def('metall', M.metall(), { far: false }); b.def('kariert', yield* karo()); yield; b.def('lampe', glut, { noShadow: true, far: false }); b.def('laub', M.laub());
+    const fassade = lauschen(b); // ab hier merkt sich b.wand() jede Fassade samt Fenstern für die Innenschale und öffnet die Türen
 
     // ================= Südflügel, Südseite (z = 31.35) =================
     const S = (x0, x1, o) => b.wand({ a: [x0, 31.35], b: [x1, 31.35], y0: Y0, ...o });
@@ -97,7 +101,8 @@ export default {
     const ob = [bn(0), bn(1), bn(2)], wf = O(-2.2, -17.83, { col: GRAU, innen: 28.09, top: welle([[0, 31.3], [1.4, 30.2], [3.4, 29.2], [6, 28.8], [10, 28.9], [13.6, 29.4], [15.63, 30.2]]), fenster: [...fw.filter((f) => !(f.s > 12.5 && f.y < 20)), ...ob] }); yield;
     { const li = []; for (let y = 9; y <= 21; y += .6) li.push([dn(y), y]); li.push([15.63, 21.4], [15.63, 9]); b.poly('putz', li, wf.loch.slice(-3), (s, y) => wf.P(s, y, .02), wf.N, WEISS); for (let k = 0; k < 3; k++) { const y0 = 14.23 + 3.25 * k, y1 = k === 2 ? 21.2 : 15.47 + 3.25 * k; if (dn(y1) < 15.3) b.poly('putz', [[dn(y0), y0], [15.63, y0], [15.63, y1], [dn(y1), y1]], null, (s, y) => wf.P(s, y, .035), wf.N, DUNKEL); } }
     alt(O(-21.25, -28.41, { col: WEISS, innen: 24.98, top: 25.35, fenster: lang(.55, 6.5, { rahmen: '#eceae4' }) }), .5, 6.6, DUNKEL);
-    treppenturm(b, -21.25, -17.83, -31.49, -28.3, -1, 30.44, 24.98, 28.09); yield;
+    treppenturm(b, -21.25, -17.83, -31.49, -25.7, -1, 30.44, 24.98, 28.09); yield; // bis z -25,7: Dahinter kommt die Treppe wirklich heraus
+    b.wand({ a: [-21.23, -25.7], b: [-21.23, -23.69], y0: 24.9, innen: 28.09, col: WEISS, top: [[0, 28.95], [1, 29.2], [2.01, 29.5]], fenster: [] });
     // Terrasse Nord: Rückwand und Seiten
     b.wand({ a: [19.51, -26.5], b: [13.17, -26.5], y0: 24.9, innen: 28.09, col: HELL, top: welle([[0, 29.4], [3, 28.7], [6.34, 29.1]]), fenster: [w(1.6, 25.2, 1.1, 2.2, { k: 'arch', band: B, voll: '#6b4a2e' }), w(4.4, 25.8, 1.8, 1.5, { k: 'seg', band: W })] });
     b.wand({ a: [13.17, -26.5], b: [13.17, -31.49], y0: 24.9, innen: 28.09, col: HELL, top: welle([[0, 29.1], [2.6, 28.7], [4.99, 29.1]]), fenster: [w(2.4, 25.9, 1, 1, { k: 'round', band: G })] });
@@ -138,9 +143,10 @@ export default {
     // Verbinder
     for (const [z0, z1] of [[23.54, 14.5], [-14.67, -23.69]]) for (const s of [0, 1]) { const x = s ? 2.33 : -3.63; b.wand({ a: s ? [x, z0] : [x, z1], b: s ? [x, z1] : [x, z0], y0: Y0, innen: 24.79, col: GRAU, top: welle([[0, 25.6], [2.6, 25.2], [6.2, 25.5], [z0 - z1, 25.25]]), fenster: [w(2.3, 21.5, 1.9, 2, { k: 'seg', band: s ? B : G }), w(6.4, 21.5, 1.9, 2, { k: 'seg', band: s ? W : R }), w(4.4, 18.2, 5.6, 1.7, { m: [8, 2] }), w(2.5, 15, 2, 1.9, { k: 'arch' }), w(6.3, 15, 2, 1.9, { k: 'arch', band: W })] }); } yield;
 
-    yield* daecher(b); yield; yield* eingaenge(b); yield; yield* schmuck(b); yield; yield* garten(b); yield; koerper(b); yield;
-    const lampen = b.t('lampe').m, g = yield* b.fertigS('hundertwasserschule'); yield; g.traverse((m) => { if (m.name.endsWith(':putz') || m.name.endsWith(':mosaik')) m.userData.flood = .16; if (m.name.endsWith(':kachel') || m.name.endsWith(':gold')) m.userData.flood = .5; });
-    let nacht = -1; return { object3d: g, lodDist: 700, update() { const n = ctx.sky?.night ?? 0; if (Math.abs(n - nacht) > .02) { nacht = n; lampen.emissiveIntensity = .15 + n * 2.4; } } };
+    yield* daecher(b); yield; yield* eingaenge(b); yield; yield* schmuck(b); yield; yield* garten(b); yield; fassade.fertig(); koerper(b); yield;
+    const haus = new Haus(ctx, b, fassade); yield* haus.bauen(); haus.tore.aussen(); yield;
+    const lampen = b.t('lampe').m, g = yield* b.fertigS('hundertwasserschule'); yield; yield* haus.tore.fertig(g); const innen = yield* innenleben(ctx, b, haus, g); yield; g.traverse((m) => { if (m.name.endsWith(':putz') || m.name.endsWith(':mosaik')) m.userData.flood = .16; if (m.name.endsWith(':kachel') || m.name.endsWith(':gold')) m.userData.flood = .5; });
+    let nacht = -1; return { object3d: g, lodDist: 700, update(dt) { innen.update(dt); const n = ctx.sky?.night ?? 0; if (Math.abs(n - nacht) > .02) { nacht = n; lampen.emissiveIntensity = .15 + n * 2.4; } } };
   },
 };
 
@@ -179,7 +185,10 @@ function treppenturm(b, x0, x1, za, zi, d, h, hT, hR) {
   const mx = (x0 + x1) / 2, mz = (za + zi) / 2, y = b.saeule(mx, mz, h, [[.34, .3, '#2a2422'], [.24, 1.3, '#35a3b5'], [.3, .22, '#e98a2b', 1], [.2, .5, '#35a3b5']]); b.kugel('gold', mx, y + .36, mz, .46, '#fff', 14);
 }
 /** Ziegelkegel als Stütze */
-function strebe(b, x, z, y0, y1, r0, r1) { b.dreh('scherben', x, z, [[r0 * 1.05, y0 - 1.6], [r0, y0], [(r0 + r1) * .5, (y0 + y1) / 2], [r1, y1], [0, y1 + .15]], 12, (j, i) => SCH[(i * 7 + j * 3) % 6], { flach: true }); b.kreis(x, z, r0 * .85, y0 - 2, y1); }
+function strebe(b, x, z, y0, y1, r0, r1) {
+  const p = [[r0 * 1.05, y0 - 1.6], [r0, y0], [(r0 + r1) * .5, (y0 + y1) / 2], [r1, y1], [0, y1 + .15]], s = Math.sign(x), ab = Math.abs(x) - (Math.abs(x) > 20 ? 29.95 : 13.3) + (x < -20 ? 1.6 : x < 0 ? -1.3 : 0); // ab: Mitte bis Wandmitte; was dahinter läge, ragte ins Zimmer
+  b.dreh('scherben', x, z, p, 12, (j, i) => -s * Math.cos((i + .5) / 12 * 2 * PI) * Math.min(p[j][0], p[j + 1][0] || .1) * .97 > ab ? null : SCH[(i * 7 + j * 3) % 6], { flach: true }); b.kreis(x + s * .35, z, r0 * .6, y0 - 2, y1);
+}
 /** Kuppel: blaue Kacheln, Goldrippen */
 function zwiebel(b, x, z, p, n) { const T = 2 * PI / n, g = T * .17; for (let i = 0; i < n; i++) { const a = i * T; b.dreh('kachel', x, z, p, 3, (j, k) => ['#5aa6da', '#4b98d2', '#68b2e2'][(j * 5 + k * 2 + i) % 3], { a0: a + g, a1: a + T }); b.dreh('gold', x, z, p, 1, '#ffffff', { a0: a, a1: a + g }); } }
 
@@ -218,16 +227,19 @@ function* daecher(b) {
 }
 function* eingaenge(b) {
   // Süden: geschwungene Stufen, Vordach auf zwei Säulen, Gras obenauf
-  const g = b.h(1, 33.5), y = 13; for (let i = 0; i < 6; i++) { const r = 4.1 - i * .42, yy = g + (y - g) * (i + 1) / 6; b.dreh('platten', 1, 31.4, [[r, 11.2], [r, yy], [0, yy]], 18, i % 2 ? '#a8614c' : '#9d5743', { a0: 0, a1: PI }); }
+  const g = b.h(1, 33.5), y = EINGANG; for (let i = 0; i < 6; i++) { const r = 4.1 - i * .42, yy = g + (y - g) * (i + 1) / 6; b.dreh('platten', 1, 31.4, [[r, 11.2], [r, yy], [0, yy]], 18, i % 2 ? '#a8614c' : '#9d5743', { a0: 0, a1: PI }); }
   b.poly3([[-3.1, 31.3], ...kreis(1, 31.4, 4.1, 18).filter((p) => p[1] >= 31.4), [5.1, 31.3]].sort((p, q) => Math.atan2(p[1] - 31.4, p[0] - 1) - Math.atan2(q[1] - 31.4, q[0] - 1)), 10, y, { walkable: true, kind: 'treppe', top: (X, Z) => { const [x, z] = b.l(X, Z), r = Math.hypot(x - 1, z - 31.4); return Math.min(y, g + (y - g) * Math.max(0, (4.2 - r) / 2.1)); } });
   vordach(b, 1, 31.5, 1, 15.6, 5.2, 3.3); yield; const s1 = [[.2, .4, '#1f1d1e'], [.24, .5, '#2f9ba8', 1], [.2, .5, '#e3d9c4'], [.27, .5, '#1f8b7a', 1], [.19, .5, '#2b56a6']], s2 = [[.22, .3, '#c43c34'], [.24, .35, '#e2e0d6', 1], [.19, 1.0, '#e8ae35'], [.26, .4, '#d8862b', 1], [.18, .35, '#c43c34']];
   b.saeule(-1.1, 34.4, b.h(-1.1, 34.4) - .3, fuell(s1, 15.05 - b.h(-1.1, 34.4) + .3)); b.saeule(3.1, 34.4, b.h(3.1, 34.4) - .3, fuell(s2, 15.05 - b.h(3.1, 34.4) + .3)); b.kreis(-1.1, 34.4, .3, 11, 15.4); b.kreis(3.1, 34.4, .3, 11, 15.4);
   // Norden
-  const gn = b.h(.8, -33.5); b.box('platten', .85, gn - 1.5, -32.9, 3.2, 1.75, 2.8, '#97836e'); b.kasten(.85, -32.9, 3.2, 2.8, gn - 2, gn + .25, { walkable: true }); vordach(b, .85, -31.65, -1, 15.7, 4.9, 3.4, true); yield;
+  const gn = b.h(.8, -33.5); b.box('platten', .85, gn - 1.5, -32.75, 3.2, EINGANG - gn + 1.5, 2.5, '#97836e'); b.kasten(.85, -32.75, 3.2, 2.5, gn - 2, EINGANG, { walkable: true }); b.treppe('platten', .85, -34.96, gn - .02, .85, -34, EINGANG, 3.2, '#8f7b67', { massiv: true, unter: .8 }); // Podest auf Höhe des Eingangs, drei Stufen davor
+  vordach(b, .85, -31.65, -1, 15.7, 4.9, 3.4, true); yield;
   const s3 = [[.2, .5, '#5fb3d6'], [.22, .35, '#1f1d1e'], [.26, .6, '#5fb3d6', 1], [.32, .5, '#d99a24', 1], [.22, .6, '#5fb3d6']], s4 = [[.24, .7, '#7c3425'], [.2, .4, '#1f1d1e'], [.2, .4, '#e2e0d6'], [.34, .6, '#58b7bd', 1], [.18, .4, '#7c3425']]; for (const [x, s] of [[2.75, s3], [-1.05, s4]]) { const h = b.h(x, -34.6); b.saeule(x, -34.6, h - .3, fuell(s, 15.1 - h + .3)); b.kreis(x, -34.6, .33, h - 1, 15.4); }
-  b.gelaender([[2.3, -34.2], [2.3, -32]], gn + .25, { stab: true, sperre: false });
+  b.gelaender([[2.35, -34], [2.35, -32]], EINGANG, { stab: true, sperre: false });
   // Tür mit Ziegelstufen am Nordostturm
-  const gs = b.h(20.6, -20.5), yt = 14.4; b.treppe('platten', 20.6, -19.9, gs, 20.6, -22.5, yt, 2.1, '#a8614c', { massiv: true, unter: 1.5, gelaender: 2 }); b.box('platten', 20.6, gs - 1.5, -23.1, 2.3, yt - gs + 1.5, 1.2, '#a8614c'); b.kasten(20.6, -23.1, 2.3, 1.3, gs - 2, yt, { walkable: true });
+  const gs = b.h(20.6, -20.5), yt = Y[1]; b.treppe('platten', 20.6, -19.9, gs, 20.6, -22.5, yt, 2.1, '#a8614c', { massiv: true, unter: 1.5, gelaender: 2 }); b.box('platten', 20.6, gs - 1.5, -23.1, 2.3, yt - gs + 1.5, 1.2, '#a8614c'); b.kasten(20.6, -23.1, 2.3, 1.3, gs - 2, yt, { walkable: true });
+  // Hofeingang im Südosten: drei Stufen auf ein kleines Podest
+  const go = b.h(4.5, 19.2); b.box('platten', 3.05, go - 1.5, 19.2, 1.5, Y[1] - go + 1.5, 2.6, '#a8614c'); b.kasten(3.05, 19.2, 1.5, 2.6, go - 2, Y[1], { walkable: true }); b.treppe('platten', 4.75, 19.2, go - .02, 3.8, 19.2, Y[1], 2.6, '#a8614c', { massiv: true, unter: .8 });
 }
 /** Säulenglieder auf Höhe strecken */
 function fuell(s, h) { const l = s.reduce((a, q) => a + q[1], 0); return s.map(([r, a, ...q]) => [r, a * h / l, ...q]); }
@@ -286,21 +298,24 @@ function* garten(b) {
 
 /** Kollision: Baukörper mit begehbaren Dächern, Brüstungen, Aufgänge */
 function koerper(b) {
-  const g = 7, k = (p, y, o) => b.poly3(p, g, y, { walkable: true, kind: 'dach', ...o }), rampe = (f) => ({ top: (X, Z) => { const [x, z] = b.l(X, Z); return f(x, z); } });
-  k(RE(-17.86, 23.54, -11.1, 26.6), D); k(RE(-11.1, 23.54, 19.43, 31.35), D); k(RE(19.43, 23.54, 22.76, 28), D); k(RE(-28.42, 23.54, -17.86, 31.35), 34.63); k(RE(-21.39, 28.13, -17.87, 31.35), 36.6); k(RE(-17.87, 26.6, -11.1, 31.35), 25); k(RE(19.43, 28, 22.73, 31.35), 30.95); k(RE(22.73, 23.54, 30.1, 31.35), 24.9);
-  k(RE(-21.25, -31.49, -2.34, -23.69), D); k(RE(-2.34, -31.49, 4.02, -23.69), 30.33); k(RE(4.02, -31.49, 13.17, -23.69), D); k(RE(13.17, -26.5, 19.5, -23.69), D); k(RE(13.17, -31.49, 19.5, -26.5), 25); k(RE(-28.42, -31.49, -21.25, -23.69), 24.98); k(RE(-21.25, -31.49, -17.83, -28.3), 30.8); k([[19.5, -31.49], [27.88, -31.49], [30.14, -29.2], [30.13, -26], [27.8, -23.7], [19.5, -23.7]], 31.29);
-  k(RE(-3.63, -23.69, 2.33, 23.54), 24.79); k(RE(2.33, -14.67, 8.55, 14.5), 26.95, rampe((x) => 24.79 + (x - 2.29) / 6.26 * 2.16)); k(RE(-9.72, -14.67, -3.63, 14.5), 26.95, rampe((x) => 24.79 + (-3.62 - x) / 6.1 * 2.16)); k(RE(8.55, -14.67, 13.42, 14.5), 24.89); k(RE(-14.76, -14.67, -9.72, 14.5), 24.89);
-  b.kreis(.99, 28.49, 3.1, 20, 35.5); b.kreis(26.24, -27.61, 3.9, 20, 38.6); b.kreis(.85, -27.44, 2.25, 20, 32.6);
+  // Seit das Haus hohl ist, sind Dächer Platten: y1 bzw. top wie immer, u = Unterseite. Außenwände, Decken und Treppen trägt schule/haus.js ein.
+  const k = (p, u, y, o) => b.poly3(p, u, y, { walkable: true, kind: 'dach', ...o }), rampe = (f) => ({ top: (X, Z) => { const [x, z] = b.l(X, Z); return f(x, z); } }), w = WENDEL, wr = w.r + .06;
+  /** Platte mit rechteckigem Loch */
+  const mit = (x0, z0, x1, z1, [a, c, d, e], u, y) => { for (const q of [RE(x0, z0, x1, c), RE(x0, c, a, e), RE(d, c, x1, e), RE(x0, e, x1, z1)]) if (q[1][0] - q[0][0] > .02 && q[2][1] - q[1][1] > .02) k(q, u, y); };
+  k(RE(-17.86, 23.54, -11.1, 26.6), 27.5, D); mit(-11.1, 23.54, 19.43, 31.35, [-2.01, 25.62, 3.98, 31.35], 27.5, D); { const q = KUPPEL; for (const p of [[[-2.01, 25.62], q[3], q[4]], [q[2], [3.98, 25.62], q[1]], [q[0], [3.98, 31.35], q[7]], [[-2.01, 31.35], q[5], q[6]]]) k(p, 27.5, D); } // Zwickel ums Achteck der Kuppel
+  k(RE(19.43, 23.54, 22.76, 28), 27.5, D); mit(-28.42, 23.54, -17.86, 28.13, [WESTAUS.x0, WESTAUS.z0, WESTAUS.x1, 28.13], 34, 34.63); k(RE(-28.42, 28.13, -21.39, 31.35), 34, 34.63); k(RE(-21.39, 28.13, -17.87, 31.35), 36.1, 36.6); k(RE(-17.87, 26.6, -11.1, 31.35), 24.2, 25); k(RE(19.43, 28, 22.73, 31.35), 27.5, 30.95); k(RE(22.73, 23.54, 30.1, 31.35), 24.2, 24.9);
+  mit(-21.25, -31.49, -2.34, -23.69, [-21.25, -31.49, -17.83, -25.7], 27.5, D); k(RE(-21.25, -31.49, -17.83, -25.7), 30.15, 30.8); mit(-2.46, -31.49, 4.02, -23.69, [w.x - wr, w.z - wr, w.x + wr, w.z + wr], 29.98, 30.33); for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) k([[w.x + i * wr, w.z + j * wr], [w.x + i * wr * .41, w.z + j * wr], [w.x + i * wr, w.z + j * wr * .41]], 29.98, 30.33);
+  k(RE(4.02, -31.49, 13.17, -23.69), 27.5, D); k(RE(13.17, -26.5, 19.5, -23.69), 27.5, D); k(RE(13.17, -31.49, 19.5, -26.5), 24.2, 25); k(RE(-28.42, -31.49, -21.25, -23.69), 24.2, 24.98); k([[19.5, -31.49], [27.88, -31.49], [30.14, -29.2], [30.13, -26], [27.8, -23.7], [19.5, -23.7]], 30.8, 31.29);
+  k(RE(-3.63, -23.69, 2.33, 23.54), 24.2, 24.79); k(RE(2.33, -14.67, 8.55, 14.5), 24.5, 26.95, rampe((x) => 24.79 + (x - 2.29) / 6.26 * 2.16)); k(RE(-9.72, -14.67, -3.63, 14.5), 24.5, 26.95, rampe((x) => 24.79 + (-3.62 - x) / 6.1 * 2.16)); k(RE(8.55, -14.67, 13.42, 14.5), 24.2, 24.89); k(RE(-14.76, -14.67, -9.72, 14.5), 24.2, 24.89);
+  b.kreis(.99, 28.49, 3.1, 31, 35.5); b.kreis(26.24, -27.61, 3.9, 31.2, 38.6);
   // Brüstungen
   const br = (p, y, h = 1) => { for (let i = 1; i < p.length; i++) b.mauer(p[i - 1][0], p[i - 1][1], p[i][0], p[i][1], .34, y - .2, y + h); };
   br([[-11.1, 26.8], [-11.1, 31.2], [19.43, 31.2]], D, 1.1); br([[-17.7, 26.6], [-12, 26.6]], D); br([[-17.8, 23.7], [-3.6, 23.7]], D); br([[-1.9, 23.7], [22.6, 23.7]], D); br([[22.6, 25.6], [22.6, 28]], D); br([[-28.25, 31.2], [-28.25, 23.7], [-17.95, 23.7], [-17.95, 28]], 34.63); br([[-28.25, 31.2], [-21.4, 31.2]], 34.63);
   br([[-17.75, 31.2], [-11.1, 31.2]], 25, 1.4); br([[22.8, 31.2], [29.95, 31.2], [29.95, 23.7], [22.8, 23.7]], 24.9, 1.4);
-  br([[-17.8, -31.3], [-2.4, -31.3]], D); br([[-21.1, -28.2], [-21.1, -25.7]], D); br([[-21.1, -23.85], [-3.6, -23.85]], D); br([[4.1, -31.3], [13.05, -31.3], [13.05, -26.6], [19.4, -26.6]], D); br([[4.1, -23.85], [19.4, -23.85]], D); br([[-2.2, -31.3], [3.9, -31.3], [3.9, -23.85], [-2.2, -23.85]], 30.33, .8); br([[-2.2, -25.7], [-2.2, -31.3]], 30.33, .8);
+  br([[-17.8, -31.3], [-2.4, -31.3]], D); br([[-21.1, -23.85], [-3.6, -23.85]], D); br([[4.1, -31.3], [13.05, -31.3], [13.05, -26.6], [19.4, -26.6]], D); br([[4.1, -23.85], [19.4, -23.85]], D); br([[-2.2, -31.3], [3.9, -31.3], [3.9, -23.85], [-2.2, -23.85]], 30.33, .8); br([[-2.2, -25.7], [-2.2, -31.3]], 30.33, .8);
   br([[-21.4, -31.3], [-28.25, -31.3], [-28.25, -23.85], [-21.4, -23.85]], 24.98, 1.4); br([[13.3, -31.3], [19.4, -31.3]], 25, 1.5); br([[19.65, -31.3], [27.8, -31.3], [29.95, -29.1], [29.95, -26.1], [27.7, -23.85], [19.65, -23.85]], 31.29, .8); br([[19.65, -31.3], [19.65, -25.5]], 31.29, .8);
   br([[13.25, 14.3], [13.25, -14.5]], 24.89, 1.3); br([[-14.6, -14.5], [-14.6, 14.3]], 24.89, 1.3); br([[2.33, 14.3], [13.25, 14.3]], 24.79, 2.6); br([[-14.6, 14.3], [-3.63, 14.3]], 24.79, 2.6); br([[2.33, -14.5], [13.25, -14.5]], 24.79, 2.6); br([[-14.6, -14.5], [-3.63, -14.5]], 24.79, 2.6); for (const x of [-3.5, 2.2]) { br([[x, 14.5], [x, 23.5]], 24.79, .6); br([[x, -14.6], [x, -23.6]], 24.79, .6); }
   // Aufgänge
   const auf = (x, z, y) => () => b.setze(x, z, 0, y); b.tu(1, 33.2, 13, 'Aufs Dach der Schule', auf(6.5, 27, D)); b.tu(.85, -33.6, b.h(.8, -33.5) + .3, 'Aufs Dach der Schule', () => b.setze(-6.5, -27, PI, D));
-  b.tu(21.1, 27.2, D, 'Treppenhaus: runter zum Haupteingang', () => b.setze(1, 36.5, PI, undefined), { r: 1.6 }); b.tu(-19.5, -27.4, D, 'Treppenhaus: runter zum Nordeingang', () => b.setze(.85, -37, 0, undefined), { r: 1.6 });
-  b.tu(-17.1, 25.2, D, 'Auf den Westturm klettern', auf(-23, 27.5, 34.63), { r: 1.7 }); b.tu(-18.9, 25.2, 34.63, 'Zurück zum Flügeldach', auf(-15.6, 25.2, D), { r: 1.7 });
   b.tu(3.3, -24.6, 30.33, 'Durchs Schulteleskop schauen', () => b.ctx.ui?.subtitle?.('Teleskop', { de: ['Mond: noch da.', 'Man sieht die Schlosskirche. Und jemanden, der beim Bäcker drängelt.', 'Saturn hat Ringe. Die Schule hat Kuppeln. Unentschieden.', 'Alles blau. Ach so, das ist die Kuppel.'][Math.random() * 4 | 0] }, 3800), { r: 1.4 });
 }
