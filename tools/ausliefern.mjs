@@ -40,13 +40,13 @@ function entpacken(p, art, w) {
 }
 
 // ---------------------------------------------------------------- Bauen
-/** Fehler, die nur beim Bauen zu sehen sind: Quelltexte, die währenddessen gespeichert wurden (dann steckt womöglich ein halber Stand drin), und Dateien aus import.meta.glob ohne eigenen Programmteil. */
-function bauFehler(man, seit) {
+/** Fehler, die nur beim Bauen zu sehen sind: Quelltexte, die währenddessen gespeichert wurden (dann steckt womöglich ein halber Stand drin), und Dateien aus import.meta.glob, die in keinem Programmteil stecken (drin = Pfade aller eingebauten Quelltexte). Ein eigener Teil ist nicht nötig: Was mehrere brauchen, legt der Bau in einen gemeinsamen. */
+function bauFehler(man, drin, seit) {
   const S = join(WURZEL, 'src'), alle = dateien(S), pfad = (f) => relative(WURZEL, f).split(sep).join('/'), aus = [];
   const neu = [join(WURZEL, 'index.html'), ...alle].filter((f) => statSync(f).mtimeMs > seit).map(pfad); if (neu.length) aus.push(`Während des Bauens geändert: ${neu.slice(0, 6).join(', ')}${neu.length > 6 ? ` und ${neu.length - 6} weitere` : ''}. Bitte noch einmal bauen.`);
   for (const f of alle.filter((n) => n.endsWith('.js'))) for (const [, a] of readFileSync(f, 'utf8').matchAll(/import\.meta\.glob\(\s*(\[[^\]]*\]|'[^']*')(?!\s*,\s*\{[^}]*eager: true)/g)) { // eager steckt fest im Programmteil, einen eigenen gibt es dann nicht
     const m = [...a.matchAll(/'(!?)\.\/([^']+)'/g)].map(([, n, g]) => [n, new RegExp('^' + g.replace(/[.+]/g, '\\$&').replace(/\*/g, '[^/]*') + '$')]), O = dirname(f), rel = (g) => relative(O, g).split(sep).join('/');
-    const soll = alle.filter((g) => m.some(([n, r]) => !n && r.test(rel(g))) && !m.some(([n, r]) => n && r.test(rel(g)))), weg = soll.filter((g) => !man[pfad(g)]); if (weg.length) aus.push(`${pfad(f)}: ${weg.length} von ${soll.length} Dateien fehlen im Bau (${weg.slice(0, 4).map(rel).join(', ')} …)`);
+    const soll = alle.filter((g) => m.some(([n, r]) => !n && r.test(rel(g))) && !m.some(([n, r]) => n && r.test(rel(g)))), weg = soll.filter((g) => !man[pfad(g)] && !drin.has(pfad(g))); if (weg.length) aus.push(`${pfad(f)}: ${weg.length} von ${soll.length} Dateien fehlen im Bau (${weg.slice(0, 4).map(rel).join(', ')} …)`);
   } return aus;
 }
 /** Die MIT- und die Apache-Lizenz verlangen, dass ihr Text mitkommt; der Bau wirft ihn beim Verkleinern weg. */
@@ -61,9 +61,9 @@ const OHNE_PERSON = [['Anja Geese', 'Nageldesign'], ['Wolfgang Quarg', 'Autolack
 function ohnePerson() { const f = join(DIST, 'data/poi.json'), d = JSON.parse(readFileSync(f, 'utf8')); for (const p of d.poi ?? []) { const q = p.n && OHNE_PERSON.find(([wer]) => p.n.includes(wer)); if (q) p.n = q[1]; } writeFileSync(f, JSON.stringify(d)); }
 async function bauen() {
   const bilder = startbilder(), M = join(DIST, '.vite/manifest.json'), seit = Date.now();
-  await build({ root: WURZEL, logLevel: 'warn', build: { outDir: DIST, emptyOutDir: true, manifest: true, chunkSizeWarningLimit: 5000 } });
+  const bau = await build({ root: WURZEL, logLevel: 'warn', build: { outDir: DIST, emptyOutDir: true, manifest: true, chunkSizeWarningLimit: 5000 } });
   // Welche Programmteile lädt der Start? Einstieg -> Systeme -> was Systeme beim Aufbau holen (Spiele, Kapitel, Wahrzeichen, Fahrzeuge). Tiefer Liegendes und die Ausweichteile kommen erst bei Bedarf.
-  const man = JSON.parse(readFileSync(M, 'utf8')), fehler = bauFehler(man, seit), js = new Set(), tief = new Map(), spaet = new Set(), SPAETER = /rapier|roads-werk\b|map-worker|\/mission-/;
+  const man = JSON.parse(readFileSync(M, 'utf8')), drin = new Set([bau].flat().flatMap((b) => b.output ?? []).flatMap((c) => c.moduleIds ?? Object.keys(c.modules ?? {})).map((f) => relative(WURZEL, f.split('?')[0]).split(sep).join('/'))), fehler = bauFehler(man, drin, seit), js = new Set(), tief = new Map(), spaet = new Set(), SPAETER = /rapier|roads-werk\b|map-worker|\/mission-/;
   const geh = (k, t) => { if (SPAETER.test(k) || (tief.get(k) ?? 99) <= t) return; tief.set(k, t); const c = man[k]; if (!c) return; js.add(c.file); for (const i of c.imports ?? []) geh(i, t); if (t < 2) for (const i of c.dynamicImports ?? []) geh(i, t + 1); }; geh('index.html', 0);
   const rest = (k, da = new Set()) => { const c = man[k]; if (!c || da.has(k)) return; da.add(k); for (const f of [...(js.has(c.file) ? [] : [c.file]), ...(SPAETER.test(k) ? c.css ?? [] : [])]) spaet.add(f); for (const i of [...c.imports ?? [], ...c.dynamicImports ?? []]) rest(i, da); }; rest('index.html'); // alles Übrige lädt der Lader nach dem ersten Bild im Hintergrund, das Größte (Rapier) zuletzt
   rmSync(join(DIST, '.vite'), { recursive: true }); lizenzen(); schlank(); ohnePerson();
