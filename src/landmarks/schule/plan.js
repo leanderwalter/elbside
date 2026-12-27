@@ -4,13 +4,14 @@
 
 /** Fertigfußboden je Etage. 0 Untergeschoss, 1 Erdgeschoss, 2 bis 4 Obergeschosse (4 nur Flügel), 5 Türme, 6 offene Loggia im Westturm */
 export const Y = [11.3, 14.6, 17.9, 21.2, 24.5, 27.8, 31.1], GESCHOSS = 3.3, LICHT = 2.98, DECKE = .3, EINGANG = 12.95; // EINGANG: Zwischenpodest hinter Süd- und Nordtür, halb zwischen 0 und 1
+// Farben zurückgenommen wie in einer gewöhnlichen Schule: oben weißer Rauputz, unten ein matter Sockel mit gerader Kante, ruhige Türen und Böden
 export const ETAGE = [
-  { id: 0, name: 'Untergeschoss', thema: 'Erde', sockel: '#5f9a4e', streifen: '#2f6b3a', tuer: '#1f5a3c', boden: '#7a7c7e', nr: 0 },
-  { id: 1, name: 'Erdgeschoss', thema: 'Sonne', sockel: '#d9942f', streifen: '#c06f28', tuer: '#157a3e', boden: '#74767a', nr: 1 },
-  { id: 2, name: '1. Obergeschoss', thema: 'Feuer', sockel: '#c4473a', streifen: '#8f2720', tuer: '#e0b81e', boden: '#d2ae55', nr: 2 },
-  { id: 3, name: '2. Obergeschoss', thema: 'Wasser', sockel: '#4681b8', streifen: '#1f4a86', tuer: '#2a4f96', boden: '#4a6a96', nr: 3 },
-  { id: 4, name: '3. Obergeschoss', thema: 'Regenbogen', sockel: '#8d63a6', streifen: '#c9a5ae', tuer: '#5b3a7a', boden: '#c9a871', nr: 4 },
-  { id: 5, name: 'Turm', thema: 'Luft', sockel: '#d8dde2', streifen: '#8fb4d6', tuer: '#2a4f96', boden: '#b08a5a', nr: 5 },
+  { id: 0, name: 'Untergeschoss', thema: 'Erde', sockel: '#a3a89a', streifen: '#8b917f', tuer: '#4a5a50', boden: '#7d7f80', nr: 0 },
+  { id: 1, name: 'Erdgeschoss', thema: 'Sonne', sockel: '#cfae74', streifen: '#b8945a', tuer: '#3f6b52', boden: '#77797b', nr: 1 },
+  { id: 2, name: '1. Obergeschoss', thema: 'Feuer', sockel: '#c4a08c', streifen: '#a98370', tuer: '#8a7a58', boden: '#bfae88', nr: 2 },
+  { id: 3, name: '2. Obergeschoss', thema: 'Wasser', sockel: '#9fb0bf', streifen: '#8295a8', tuer: '#465c7d', boden: '#7f8d9c', nr: 3 },
+  { id: 4, name: '3. Obergeschoss', thema: 'Regenbogen', sockel: '#aea6b3', streifen: '#958c9c', tuer: '#5c5268', boden: '#c2b495', nr: 4 },
+  { id: 5, name: 'Turm', thema: 'Luft', sockel: '#dcdedd', streifen: '#c3c7c8', tuer: '#465c7d', boden: '#a8977a', nr: 5 },
 ];
 /** Trennwände (Mitten) der Flügel und Achsnamen dazwischen */
 export const AX = [-28.25, -21.06, -18.06, -10.86, -3.66, -.66, 2.35, 5.35, 12.55, 19.75, 22.75, 29.9], ACHSE = ['A', 'T1', 'B', 'C', 'm1', 'T2', 'm2', 'D', 'E', 'T3', 'F'];
