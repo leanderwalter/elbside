@@ -56,6 +56,9 @@ Freiwillig: Stoff `schatten` (`b.def('schatten', moebel.schattenStoff(), { noSha
 - Gegenüber der ersten Fassung von `plan.js`: Türen von S5A, S6A und N5F sitzen jetzt am Vorplatz (z 25,1 bzw. −25,2), dazu die Dachtüren `nt3_dach` und `west_dach` und die Vorplätze `FS5`, `FS6`, `FN5`.
 - Die Fassade merkt sich `lauschen(b)` beim Bauen. Wer Fenster ändert, muss sonst nichts tun: Innenwand, Laibung, Fensterbank, Heizkörper und `R.fenster` folgen. Eine Türöffnung wählt man mit `tuer: '<id>'` am Fenster selbst.
 
+## Gebäudeplan (`src/ui/schulplan.js`)
+Liest `RAUM`, `FLUR`, `TREPPE`, `AUSSENTUER`, `DACHTUER`, `BAUM`. Neuer Raum oder andere Tür in `plan.js` erscheint von selbst auf kleiner und großer Karte; ein neuer `typ` bekommt seine Tönung in `ART`. Angetippte Räume betritt man 1,05 m hinter der ersten Tür (`stelle(R)`): dort nichts hinstellen.
+
 ## Last
 Zeichenaufrufe: außen 0 dazu, innen höchstens +60. Je Raum höchstens 8 000 Dreiecke (Klasse eher 4 000) und 6 Stoffe. Kein neues Licht (`PointLight`, `SpotLight`), Helligkeit steckt in Eckenfarben und `lampe`. Kein `ctx.nurRaum`.
 
