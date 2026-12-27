@@ -99,10 +99,9 @@ const dq = new THREE.Quaternion(), dv = new THREE.Vector3();
 export function drehe(g, w) { const u = g.userData; u.q0 ??= g.quaternion.clone(); g.quaternion.copy(u.q0).multiply(dq.setFromAxisAngle(dv.set(...u.achse).normalize(), w)); }
 /** Verzeichnis aller Möbel nach Namen */
 export const MOEBEL = {};
-const lager = new Map(); let zahl = 0;
-/** Möbel anmelden: bau(F, o) zeichnet die Form, o0 sind die Vorgaben. zufall: so viele Spielarten, nach Ort verteilt (oder o.seed). Rückgabe: (b, x, y, z, rot, o) => { plaetze, teile } */
+/** Möbel anmelden (jedes merkt sich seine Fassungen selbst: mehrere Räume haben ein eigenes 'mikro' oder 'podest'): bau(F, o) zeichnet die Form, o0 sind die Vorgaben. zufall: so viele Spielarten, nach Ort verteilt (oder o.seed). Rückgabe: (b, x, y, z, rot, o) => { plaetze, teile } */
 export function stueck(name, o0, bau) {
-  const nr = ++zahl; /* zwei Räume dürfen ihr Möbel gleich nennen: ohne die Nummer bekäme das Sekretariat das Mikrofon der Aula */
-  const form = (o = {}) => { const { koll, beweglich, ...r } = o, k = nr + name + JSON.stringify(r); let F = lager.get(k); if (!F) { const q = { ...o0, ...r }; F = new Form({ seed: 7 + (q.seed ?? 0) * 101 + name.length * 13 }); bau(F, q); lager.set(k, F); } return F; };
+  const lager = new Map();
+  const form = (o = {}) => { const { koll, beweglich, ...r } = o, k = JSON.stringify(r); let F = lager.get(k); if (!F) { const q = { ...o0, ...r }; F = new Form({ seed: 7 + (q.seed ?? 0) * 101 + name.length * 13 }); bau(F, q); lager.set(k, F); } return F; };
   const f = (b, x, y, z, rot = 0, o = {}) => { if (o0.zufall && o.seed == null) o = { ...o, seed: Math.abs(Math.round(x * 7.3 + z * 13.7)) % o0.zufall }; return setze(b, form(o), x, y, z, rot, o); }; f.form = form; f.vorgabe = o0; MOEBEL[name] = f; return f;
 }
