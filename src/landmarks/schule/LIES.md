@@ -99,3 +99,11 @@ mieter('S3')             // Eintrag aus BAUM
 - **Loggia (S6A):** Öffnungen Süd, West, Nord wirklich offen (`pfad`, `leer`). Außen stehen Boden 31,06, Decke 34,02, Turmwand x -21,1 und die Geländer samt Kollision; der Innenausbau legt sich davor (31,1 / unter 34,0).
 - **Hofeingang (`vorbau`):** Podest 14,6 von x 2,33 bis 5,75, drei Bögen, Stufen (z 18,85) und Rampe (z 21,75 bis 23,05), Dachgarten 17,8. Kollision ist drin. Vor x 2,33 nichts weiter bauen.
 - **Blattkarten:** Stoff `baumlaub`, Tafel 3 × 2 Felder, `blattKarte(b, { p, a, s, n, l, w }, feld, farbe)`: 0 Linde, 1 Rotdorn, 2 Feldahorn, 3 Birke, 4 Ährengras, 5 Drahtgitter. Im Winter tauscht das Ereignis `edition` die Tafel gegen verschneites Reisig.
+
+## Leben im Haus (`leben.js`, `leben-*.js`)
+`ctx.schule.leben` läuft nur drinnen, ab 26 m Abstand und während Missionen, Minispielen und Filmen ist alles abgebaut. Der Betrieb hängt nur an `ctx.sky.hour`, der Plan steht in `leben-plan.js` (Unterricht mit Pausen 8 bis 14, AGs bis 17, Hausmeister und Reinigung bis 22; ab Heiligabend Ferien in der Winteredition).
+- **Was Räume liefern müssen:** `H.platz` mit `seat` für jeden Stuhl (`schueler`, `sitz`), dazu `lehrer` ohne `seat` vor der Tafel. Klassen füllen nur `schueler`. `p.frei` und `p.wer` gehören dem Leben, „Hinsetzen“ kommt für jeden freien Platz von selbst: kein eigenes `b.tu` dafür.
+- Leute laufen auf einem Raster von 32 cm mit 17 cm Halbmesser um die Körper herum zur ersten Tür des Raums. Ist ein Stuhl so nicht zu erreichen, bleibt man dort sitzen.
+- Auf Fluren stehen Grüppchen an der Hoffensterseite (im Mittelbau Osten), gelaufen wird in der anderen Hälfte: dort 90 cm frei lassen.
+- Ereignisse: `schule:gong {art}`, `schule:rechner {n, von}`, `schule:baum {id}`, `schule:gerutscht {id}`, `schule:mathe {gut}`. Spielstand `schule` = `{ rechner: { raum: 1 } }`; Fundorte in `leben-dinge.js` (`ORTE`), die genaue Stelle sucht sich der Rechner im fertigen Raum selbst.
+- Prüfen: `ctx.schule.leben.zwang = true | false` erzwingt Ferien oder Schulzeit, `ctx.schule.leben.schar.stand` zählt die Leute.
