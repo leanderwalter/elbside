@@ -1,0 +1,30 @@
+// Außenanlagen der Schule: Brunnen am Südrand des Vorplatzes. Rundes Becken aus Bruchsteinen, darüber drei türkise Schalen auf Keramikgliedern, Unterseiten mit weiß-schwarzem Bruchmosaik, Wasser tropft von Rand zu Rand.
+import * as THREE from 'three';
+import { Kit } from '../../world/furniture-kit.js';
+import { bild, zufall, ton } from '../lib-hundert.js';
+import { BRUNNEN } from './hof-park-plan.js';
+
+const PI = Math.PI, TK = ['#1f8f97', '#2aa3a8', '#17808c', '#35b0ae', '#1b7f92'], SW = '#15181a';
+/** Schalen: Höhe des Rands, Halbmesser, Tiefe */
+const SCHALEN = [[1.66, 1.62, .46], [2.52, 1.06, .32], [3.1, .7, .2]];
+export function brunnen(b, setz) {
+  const { x, z, r } = BRUNNEN, g = b.h(x, z), q = b.r, { ctx } = b;
+  // Becken: zwei Lagen Bruchsteine, Boden, Wasserspiegel
+  const k = new Kit(12), n = 27; for (let i = 0; i < n; i++) { const a = i / n * 2 * PI + q() * .06, R = r - .14 + q() * .1, w = .2 + q() * .07; k.lump(w, { x: Math.cos(a) * R, y: .08 + q() * .05, z: Math.sin(a) * R, ry: -a, sx: .9, sy: .85, sz: 1.35, det: 1, noise: .13, c: ['#8b8378', '#9c9284', '#77726c', '#a68f76', '#6d6a68', '#94806c'][q() * 6 | 0], sw: 'stone', r: .95 }); if (i % 3) k.lump(w * .8, { x: Math.cos(a + .1) * (R + .02), y: .3 + q() * .04, z: Math.sin(a + .1) * (R + .02), ry: -a, sy: .7, sz: 1.5, det: 1, noise: .12, c: ['#99907f', '#857d74', '#a3927d', '#7b7772'][q() * 4 | 0], sw: 'stone', r: .95 }); }
+  k.lathe([[r - .12, .28], [r - .3, .04], [0, .02]], 24, { c: '#5b5a4c', sw: 'stone', r: .9 }); k.lathe([[r - .16, .24], [0, .241]], 28, { c: '#2c3a34', r: .07, m: .1 }); k.lathe([[r + .12, -.2], [r + .05, .3], [r - .14, .34]], 28, { c: '#6f675c', sw: 'stone', r: .95 }); setz(k.done(), x, z, 0, 260);
+  // Sockel und Glieder: grauer Block, gelber Ring, dunkle Kugel, heller Bauch, schwarzer Wulst mit rotem Rand
+  b.dreh('stein', x, z, [[.5, g + .1], [.48, g + .56], [.3, g + .57]], 10, '#8f8f8a'); b.dreh('keramik', x, z, [[.44, g + .56], [.56, g + .6], [.56, g + .68], [.4, g + .72]], 20, '#e0a92e'); b.dreh('keramik', x, z, [[.38, g + .7], [.52, g + .78], [.57, g + .92], [.52, g + 1.08], [.36, g + 1.18]], 20, (j) => j === 1 || j === 2 ? '#1d2326' : '#2a2320');
+  b.dreh('keramik', x, z, [[.34, g + 1.5], [.42, g + 1.58], [.38, g + 1.7], [.44, g + 1.86], [.45, g + 2.02], [.36, g + 2.16], [.4, g + 2.22], [.3, g + 2.28]], 20, (j, i) => j < 1 ? SW : j > 4 ? '#22292b' : ton('#b9cdb4', .9 + ((i * 7 + j * 3) % 5) * .05)); b.dreh('keramik', x, z, [[.26, g + 2.44], [.4, g + 2.5], [.46, g + 2.62], [.4, g + 2.76], [.28, g + 2.84]], 18, (j) => j === 3 ? '#8c2f28' : '#20262a');
+  SCHALEN.forEach(([y, R, t], s) => { const m = 52 - s * 10, F = Array.from({ length: m }, (_, i) => (i + s) % 7 === 0 || (i * 5 + s) % 11 === 0 ? SW : TK[(i * 3 + s) % 5]), d = .13 - s * .015;
+    b.dreh('mosaik', x, z, [[.2, g + y - t], [R * .5, g + y - t * .62], [R * .82, g + y - t * .28], [R - .03, g + y - d]], m, (j, i) => (i * 13 + j * 7 + s) % 5 === 0 ? '#2a2b2b' : (i * 11 + j * 5) % 7 === 0 ? '#5b6d63' : '#dfe0d2'); // Bruchmosaik unten
+    b.dreh('keramik', x, z, [[R - .04, g + y - d], [R + .04, g + y - d * .7], [R + .05, g + y - .02], [R - .02, g + y + .03], [R * .8, g + y - .03]], m, (j, i) => F[i]); b.dreh('glasur', x, z, [[R * .81, g + y - .03], [R * .6, g + y - .07], [0, g + y - .07]], 20, '#23423f'); });
+  b.kreis(x, z, r - .05, g - .8, g + .44); b.kreis(x, z, 1.7, g + .3, g + 3.2);
+  // Wasser: tropfende Schleier von jedem Rand, laufende Textur
+  const wt = bild(128, 128, (c, w, h) => { c.clearRect(0, 0, w, h); const e = zufall(8); for (let i = 0; i < 74; i++) { const a = e() * w, l = 3 + e() * 14, p = e() * h; c.fillStyle = `rgba(228,242,246,${.16 + e() * .44})`; for (const o of [0, -h]) c.fillRect(a, p + o, .5 + e() * .9, l); } }); wt.wrapS = wt.wrapT = THREE.RepeatWrapping;
+  const wm = new THREE.MeshStandardMaterial({ map: wt, color: '#e8f4f7', transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: .15, emissive: '#9fc4cf', emissiveIntensity: .12, name: 'brunnenwasser' }), P = [], N = [], U = [], I = [];
+  for (const [r0, y0, r1, y1, w] of [[.75, 3.08, .8, 2.46, 2], [1.11, 2.5, 1.17, 1.6, 3], [1.67, 1.64, 1.76, .25, 4], [1.3, .262, 2, .262, 4]]) { const m = 26, i0 = P.length / 3; for (let i = 0; i <= m; i++) { const a = i / m * 2 * PI, c = Math.cos(a), s = Math.sin(a); P.push(x + c * r0, g + y0, z + s * r0, x + c * r1, g + y1, z + s * r1); N.push(c, .3, s, c, .3, s); U.push(i / m * w, (y0 - y1 || .3) * .8, i / m * w, 0); if (i) { const k0 = i0 + i * 2; I.push(k0 - 2, k0, k0 - 1, k0 - 1, k0, k0 + 1); } } }
+  const q3 = new THREE.BufferGeometry(); q3.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q3.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); q3.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); q3.setIndex(I); const netz = new THREE.Mesh(q3, wm); netz.name = 'hof:wasser'; Object.assign(netz.userData, { far: false, maxDist: 90, noShadow: true }); netz.receiveShadow = false; b.extra.push(netz);
+  let i = 0, spiel = null, ruhe = 0; const [X, Z] = b.w(x, z), T = ['Drei Schalen, kein Eis. Trotzdem schön.', 'Du hältst die Hand rein. Nass. Wie vermutet.', 'Zwei Cent, ein Haargummi und eine Fünf in Mathe. Ganz unten, unter dem Stein.', 'Das Wasser läuft im Kreis. Manche nennen das Lehrplan.'];
+  b.tu(x, z, g, 'Hand in den Brunnen halten', () => { const w = ctx.edition?.winter; ctx.ui?.subtitle?.('Brunnen', { de: w ? 'Abgestellt. Der Hausmeister kennt den Dezember.' : T[i++ % T.length] }, 3400); if (!w) ctx.audio?.play?.('splash', { pos: { x: X, y: g + 1, z: Z }, vol: .18 }); }, { r: r + 1.3 });
+  return (dt) => { const w = !!ctx.edition?.winter; wm.visible = !w; if (!w) wt.offset.y = (wt.offset.y + dt * 1.1) % 1; if ((ruhe -= dt) > 0) return; ruhe = .6; const p = ctx.player?.pos, d = p ? Math.hypot(p.x - X, p.z - Z) : 99; if (!spiel && !w && d < 34) spiel = ctx.audio?.play?.('plaetschern', { pos: { x: X, y: g + 1.2, z: Z }, loop: true, vol: .6 }) ?? null; else if (spiel && (w || d > 42)) { spiel.stop?.(.6); spiel = null; } };
+}

@@ -1,0 +1,37 @@
+// Außenanlagen der Schule: Straßenkante. Wellenzaun aus zwei Edelstahlrohren, Tor mit roten Halbmonden und Goldkugeln, Fahnenmasten, Skulptur an der Ecke, grünes Geländer am Schulweg.
+// Alles folgt dem Boden, darum je Feld ein eigenes Stück: setz.frei(kit, x, z, weit) nimmt Geometrie, die schon an ihrem Platz steht.
+import { Kit } from '../../world/furniture-kit.js';
+import { ZAUN, TOR, SKULPTUR, MASTEN } from './hof-park-plan.js';
+
+const PI = Math.PI, EDEL = { c: '#c3c8ca', r: .3, m: .85 }, GRAU = { c: '#6d7375', r: .5, m: .55 }, GOLD = { c: '#e0ad42', r: .22, m: 1 }, ROT = { c: '#b3382a', r: .5 }, BETON = { c: '#a8a49b', sw: 'stone', r: .95 };
+/** Punkte alle ~d Meter auf einem Zug, mit Weg s */
+export function schritte(p, d) { const o = []; let s = 0; for (let i = 1; i < p.length; i++) { const [a, c] = p[i - 1], [e, f] = p[i], L = Math.hypot(e - a, f - c), n = Math.max(1, Math.round(L / d)); for (let k = i > 1 ? 1 : 0; k <= n; k++) o.push([a + (e - a) * k / n, c + (f - c) * k / n, s + L * k / n]); s += L; } return o; }
+/** Höhe der beiden Rohre am Weg s: unregelmäßige Wellen, nie parallel */
+const oben = (s) => 1.0 + .1 * Math.sin(s * 1.15) + .06 * Math.sin(s * 2.7 + 1), unten = (s) => .4 + .09 * Math.sin(s * 1.35 + 2.2) + .05 * Math.sin(s * 3.1);
+
+export function* strasse(b, setz) {
+  for (const zug of [ZAUN.ost, ZAUN.west]) { // Felder von 2,3 m; an jeder zweiten Stoßstelle stehen zwei Pfosten
+    const P = schritte(zug, 2.3); for (let i = 1; i < P.length; i++) { const [x0, z0, s0] = P[i - 1], [x1, z1, s1] = P[i], k = new Kit(i), at = (t, h) => { const x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t; return [x, b.h(x, z) + h, z]; }, r = Math.atan2(-(z1 - z0), x1 - x0), dop = i % 2, m = 7;
+      for (const [f, w] of [[oben, .022], [unten, .019]]) k.tube(Array.from({ length: m + 1 }, (_, j) => { const t = j / m; return at(.01 + t * .98, f(s0 + (s1 - s0) * t)); }), w, 5, EDEL);
+      for (const t of dop ? [0, .05] : [0]) { const q = at(t, -.2); k.box(.035, 1.38, .06, { x: q[0], y: q[1], z: q[2], ry: r, ...GRAU }); } if (i === P.length - 1) { const q = at(1, -.2); k.box(.035, 1.38, .06, { x: q[0], y: q[1], z: q[2], ry: r, ...GRAU }); }
+      setz.frei(k, (x0 + x1) / 2, (z0 + z1) / 2, 260); } for (let i = 1; i < zug.length; i++) b.mauer(...zug[i - 1], ...zug[i], .1, b.h(...zug[i]) - .8, b.h(...zug[i]) + 1.12, { thin: true, kind: 'fence' }); yield;
+  }
+  // Tor: zwei rote Halbmonde, daneben kleine Pfosten mit Goldkugel, dahinter die hohen Rundpfosten; die Flügel stehen immer offen
+  { const r = Math.atan2(-(TOR.z1 - TOR.z0), TOR.x1 - TOR.x0), c = Math.cos(r), s = Math.sin(r), k = new Kit(2), mitte = [(TOR.x0 + TOR.x1) / 2, (TOR.z0 + TOR.z1) / 2];
+    for (const [x, z, q] of [[TOR.x0, TOR.z0, -1], [TOR.x1, TOR.z1, 1]]) { const y = b.h(x, z) + .06, n = 14, S = [], B = [], pt = (e, d) => [x + e[0] * c + d * s, y + e[1], z - e[0] * s + d * c]; for (let i = 0; i <= n; i++) { const a = -PI / 2 + PI * i / n; S.push([-(Math.max(0, Math.cos(a)) ** .8) * .4, .66 + Math.sin(a) * .66]); } S.push([.02, 1.32], [.02, 0]);
+      for (const d of [-1, 1]) for (let i = 1; i < S.length - 1; i++) { const A = pt(S[0], d * .07), C = pt(S[i], d * .07), D = pt(S[i + 1], d * .07); B.push(...(d > 0 ? [...A, ...D, ...C] : [...A, ...C, ...D])); } k.tris(B, null, ROT); for (let i = 0; i < S.length; i++) { const e = S[i], f = S[(i + 1) % S.length]; k.face(pt(e, .07), pt(e, -.07), pt(f, -.07), pt(f, .07), { ...ROT, c: '#8e2a20' }); }
+      const px = x + c * .14, pz = z - s * .14; k.cyl(.03, .03, 1.62, 8, { x: px, y: y - .2, z: pz, ...EDEL }); k.ball(.085, 14, 10, { x: px, y: y + 1.49, z: pz, ...GOLD }); b.kreis(x, z, .28, y - .5, y + 1.5);
+      const [hx, hz] = q < 0 ? [x - .5, z - 2.3] : [x + .3, z - 2.4], hy = b.h(hx, hz); k.cyl(.085, .085, 2.35, 14, { x: hx, y: hy - .15, z: hz, ...EDEL }); k.cyl(.06, .06, .05, 10, { x: hx, y: hy + 2.2, z: hz, ...EDEL }); k.ball(.17, 18, 12, { x: hx, y: hy + 2.4, z: hz, ...GOLD }); b.kreis(hx, hz, .1, hy - .5, hy + 2.5, { kind: 'mast' });
+      // offener Flügel aus Rundrohr am hohen Pfosten
+      const fl = (u, h) => [px + (hx - px) * u + q * .1 * Math.sin(u * PI), y + h, pz + (hz - pz) * u]; k.tube([fl(.02, .16), fl(.02, 1.06), fl(.5, 1.18), fl(.96, 1.04), fl(.96, .16), fl(.02, .16)], .02, 6, EDEL); k.tube([fl(.04, .7), fl(.3, .52), fl(.6, .82), fl(.95, .6)], .015, 5, EDEL); for (const u of [.24, .48, .72]) k.tube([fl(u, .16), fl(u, 1.08)], .011, 4, EDEL); b.mauer(px, pz, hx, hz, .1, y - .5, y + 1.15, { thin: true, kind: 'fence' }); }
+    setz.frei(k, ...mitte, 320); } yield;
+  for (const [x, z] of MASTEN) { const y = b.h(x, z), k = new Kit(4); k.box(.8, .16, .8, { x, y: y - .1, z, ...BETON }); k.cyl(.055, .035, 9, 10, { x, y: y + .05, z, c: '#d9dcdc', r: .4, m: .5 }); k.ball(.06, 8, 6, { x, y: y + 9.08, z, ...GOLD }); k.tube([[x + .07, y + 1.2, z], [x + .05, y + 8.9, z]], .006, 3, { c: '#efefe8' }); k.box(.05, .12, .05, { x: x + .06, y: y + 1.15, z, ...GRAU }); setz.frei(k, x, z, 420); b.kreis(x, z, .09, y - .5, y + 9, { kind: 'mast' }); }
+  // Skulptur an der Ecke: hellblauer Keil, große Goldkugel, rote Wellenlatte mit kleiner Kugel; drei Rohre laufen in den Zaun
+  { const { x, z } = SKULPTUR, y = b.h(x, z), k = new Kit(6), r = .24; k.at(x, y, z, r, () => {
+      k.box(.3, 2.2, .3, { y: -.15, c: '#4aa6dc', r: .4, taper: 1.62 }); k.box(.5, .03, .5, { y: 2.05, c: '#2f7fb4', r: .4 }); k.cyl(.05, .05, .1, 10, { y: 2.07, ...GOLD }); k.ball(.24, 22, 14, { y: 2.38, ...GOLD }); k.box(.13, 2.75, .13, { x: .34, y: -.1, z: .04, ...ROT, c: '#9c2c22' }); k.cyl(.03, .03, .2, 8, { y: 2.6, ...ROT }); k.ball(.105, 14, 10, { y: 2.98, ...GOLD });
+      const n = 26, W = (t) => [-.75 + 1.75 * t, 2.72 + .055 * Math.sin(t * 17) - .05 * t], b2 = (t) => .1 + .02 * Math.sin(t * 17 + 1); for (let i = 0; i < n; i++) { const [a, c] = W(i / n), [e, f] = W((i + 1) / n), g = b2(i / n), h = b2((i + 1) / n), q = .06; k.face([a, c, q], [e, f, q], [e, f + h, q], [a, c + g, q], ROT); k.face([e, f, -q], [a, c, -q], [a, c + g, -q], [e, f + h, -q], ROT); k.face([a, c + g, q], [e, f + h, q], [e, f + h, -q], [a, c + g, -q], { ...ROT, c: '#c44a38' }); k.face([a, c, -q], [e, f, -q], [e, f, q], [a, c, q], { ...ROT, c: '#7d241b' }); if (!i) k.face([a, c, -q], [a, c, q], [a, c + g, q], [a, c + g, -q], ROT); if (i === n - 1) k.face([e, f, q], [e, f, -q], [e, f + h, -q], [e, f + h, q], ROT); }
+      for (const [h, e, w] of [[1.9, 1.5, .034], [1.45, 1.2, .026], [1.0, .95, .022]]) k.tube(Array.from({ length: 11 }, (_, i) => { const t = i / 10; return [.4 + t * e, h * (1 - t ** 1.7) + (e > 1.4 ? 1.02 : .4) * t ** 1.7 * (1 - .02 * i), .04 - t * .3]; }), w, 7, EDEL); });
+    setz.frei(k, x, z, 380); b.kreis(x, z, .34, y - .5, y + 2.9); b.kreis(x + .34, z, .12, y - .5, y + 2.6); } yield;
+  // niedriges grünes Geländer vor den Blütenbüschen am Schulweg
+  { const G = { c: '#3f6b4f', r: .55, m: .3 }, P = schritte([[-27.4, 69.2], [-29.2, 63], [-30.8, 57]], 2.1); for (let i = 1; i < P.length; i++) { const k = new Kit(i), e = [P[i - 1], P[i]].map(([x, z]) => [x, b.h(x, z), z]); for (const h of [.38, .72]) k.tube(e.map(([x, y, z]) => [x, y + h, z]), .02, 5, G); k.box(.045, .92, .045, { x: e[0][0], y: e[0][1] - .18, z: e[0][2], ...G }); if (i === P.length - 1) k.box(.045, .92, .045, { x: e[1][0], y: e[1][1] - .18, z: e[1][2], ...G }); setz.frei(k, (e[0][0] + e[1][0]) / 2, (e[0][2] + e[1][2]) / 2, 180); b.mauer(e[0][0], e[0][2], e[1][0], e[1][2], .08, e[0][1] - .5, e[0][1] + .75, { thin: true, kind: 'fence' }); } }
+}
