@@ -3,7 +3,6 @@
 // Westseiten und Innenhöfe sind im gleichen Stil frei ergänzt. Dächer begehbar: Aufgang (F) an beiden Eingängen, oben verbinden Treppen alle Ebenen.
 import * as THREE from 'three';
 import { mat } from '../gfx/materials.js';
-import { Bau, M, welle, bild, zufall, ton } from './lib-hundert.js';
 import { Haus, lauschen, KUPPEL, WESTAUS, WENDEL } from './schule/haus.js';
 import { innenleben } from './schule/raeume.js';
 import { Y, EINGANG } from './schule/plan.js';
