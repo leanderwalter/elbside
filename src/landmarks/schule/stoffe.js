@@ -72,6 +72,8 @@ export function stoff(k) {
   da.set(k, m); return m;
 }
 export const STOFFE = Object.keys(LISTE);
+/** Wände und Möbel vor allem anderen zeichnen: Was sie verdecken (halbe Stadt, Wiese, Bäume), muss die Grafikkarte dann nicht mehr ausmalen */
+export const zuerst = (m) => { if (!m.material.transparent && !m.renderOrder) m.renderOrder = -20; };
 
 const c1 = new THREE.Color();
 /** je Bild: Tageslicht folgt dem Himmel, Lampen brennen tags gedimmt */
@@ -103,7 +105,7 @@ export class InnenBau extends Bau {
   *fertigS(name) {
     for (const b of this.T.values()) if (b.a.length / 4 < b.p.length / 3) { this._nach(b); yield; }
     const A = new Map([...this.T].map(([k, b]) => [k, b.a])), g = yield* super.fertigS(name); g.position.set(0, 0, 0); g.rotation.y = 0;
-    for (const m of g.children) { const a = A.get(m.name.slice(name.length + 1)); if (!m.isMesh || !a) continue; m.geometry.setAttribute('aL', new THREE.Float32BufferAttribute(a, 4)); Object.assign(m.userData, { noShadow: true, far: false }); m.castShadow = m.receiveShadow = false; }
+    for (const m of g.children) { const a = A.get(m.name.slice(name.length + 1)); if (!m.isMesh || !a) continue; m.geometry.setAttribute('aL', new THREE.Float32BufferAttribute(a, 4)); Object.assign(m.userData, { noShadow: true, far: false }); m.castShadow = m.receiveShadow = false; zuerst(m); }
     return g;
   }
 }

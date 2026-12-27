@@ -8,11 +8,14 @@
 // 2. Stücke: stueckeln(mesh, stuecke) lässt von einem großen festen Netz nur die Teile zeichnen, die im Blickfeld und nicht hinter Häusern liegen (ein Zeichenaufruf, gfx/stuecke.js ordnet die Dreiecke).
 // 3. Schattenspeicher: fest(mesh) meldet ein Netz, das sich nie bewegt (Häuser, Wahrzeichen, Möbel). Solche Netze werden nur neu in die Schattenkarte gezeichnet, wenn die Karte
 //    weiterrückt, die Sonne wandert oder ctx.sicht.neu() gerufen wird, sonst kommt ihre Tiefe aus der Kopie. Alles andere wird wie bisher in jedem Bild gezeichnet.
+// 4. Von drinnen (haus): Steht die Kamera in einem Haus mit eigenem Innenausbau, sieht man die Stadt nur durch dessen Fenster und offene Türen. haus.tore(kamera) nennt die Öffnungen, die von dort aus zählen; was durch keine davon zu sehen wäre, fällt weg.
+//    Alles, was den Kasten haus.kasten berührt (Fassade, Hof, Leute im Haus), bleibt immer. blind = keine einzige Öffnung im Blickfeld: dann ruhen auch Gelände, Wasser, Himmel und die Schatten.
 import * as THREE from 'three';
 import { I } from './welt.js';
 
 const N = 2048, RINGE = [14, 28, 52, 90, 150], WEIT = 165, K = RINGE.length, PI = Math.PI, ZU = N / (2 * PI);
 const COS = new Float32Array(N), SIN = new Float32Array(N); for (let k = 0; k < N; k++) { const a = (k + .5) / ZU - PI; COS[k] = Math.cos(a); SIN[k] = Math.sin(a); }
+const BLIND = new Set(['gelaende', 'halme', 'wasser', 'horizont', 'pflanzen', 'himmel']);
 export const FEST = 5; // Ebene der festen Schattenwerfer; sie bleiben zusätzlich auf Ebene 0 und sind damit für jede Kamera sichtbar
 /** Netz als fest melden (samt Kindern) */
 export function fest(o) { o.traverse((m) => { if (m.isMesh && !m.isSkinnedMesh) m.layers.enable(FEST); }); return o; }
@@ -34,7 +37,7 @@ THREE.Object3D.prototype.updateMatrixWorld = matrizen;
 export class Sicht {
   constructor(ctx) {
     this.ctx = ctx; ctx.sicht = S = this; this.an = !ctx.query.has('ohnesicht'); this.offen = false; this.h = Array.from({ length: K }, () => new Float32Array(N).fill(-1e3)); this.e = new THREE.Vector3(1e9, 0, 0); this.q = { x: 1e9, z: 1e9, n: 0 };
-    this.kanten = new Float32Array(4096); this.nK = 0; this.stat = { weg: 0, ms: 0 }; this.bildNr = 0; this.lo = 0; this.hi = N - 1; this.alles = true; this.fx = this.fz = 0; this.E = new Float32Array(24); this.sparen(ctx); for (const n of ['tile:buildings', 'player:teleport', 'minigame:start', 'minigame:end']) ctx.bus.on(n, () => { this.q.x = 1e9; });
+    this.kanten = new Float32Array(4096); this.nK = 0; this.stat = { weg: 0, ms: 0 }; this.bildNr = 0; this.lo = 0; this.hi = N - 1; this.alles = true; this.fx = this.fz = 0; this.haus = null; this.tor = null; this.blind = false; this.torU = [N, 0].map(() => new Float32Array(N)); this.torW = [N, 0].map(() => new Float32Array(N)); this.E = new Float32Array(24); this.sparen(ctx); for (const n of ['tile:buildings', 'player:teleport', 'minigame:start', 'minigame:end']) ctx.bus.on(n, () => { this.q.x = 1e9; });
   }
   sparen({ scene, renderer }) {
     scene.updateMatrixWorld = function (force) { spart = true; try { matrizen.call(this, force); } finally { spart = false; } };
@@ -43,13 +46,13 @@ export class Sicht {
   }
   /** vor dem Zeichnen: Horizont für den Standort der Kamera */
   bild(c) {
-    this.bildNr++; this.stat.weg = 0; if (!this.an || !this.ctx.world?.near) { this.bereit = false; return; } const p = c.position, t = performance.now();
+    this.bildNr++; this.stat.weg = 0; this.tor = null; this.blind = false; if (!this.an || !this.ctx.world?.near) { this.bereit = false; return; } const p = c.position, t = performance.now();
     const m = c.matrixWorld.elements, fx = -m[8], fy = -m[9], fz = -m[10]; if (Math.abs(p.x - this.q.x) + Math.abs(p.z - this.q.z) > 12 || this.bildNr - this.q.n > 90) { this._sammeln(p); this.e.x = 1e9; }
     if (Math.abs(p.x - this.e.x) + Math.abs(p.z - this.e.z) > .25 || Math.abs(p.y - this.e.y) > .12 || fx * this.fx + fz * this.fz < .85 * Math.hypot(fx, fz)) this._horizont(p, fx, fz);
     ebenen(PM.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse), this.E);
     // Blickfeld in Fächern: nur dort muss etwas verdeckt sein
     const fl = Math.hypot(fx, fz), ty = 1 / c.projectionMatrix.elements[5], tx = 1 / c.projectionMatrix.elements[0], q = fl - Math.abs(fy) * ty; this.alles = q < .15 || Math.abs(m[1]) > .3;
-    if (!this.alles) { const a = Math.atan2(fz, fx), w = Math.atan(tx * 1.06 / q) + .03; this.lo = (a - w + PI) * ZU; this.hi = (a + w + PI) * ZU; } this.bereit = this.nK > 0; this.stat.ms += (performance.now() - t - this.stat.ms) * .05;
+    if (!this.alles) { const a = Math.atan2(fz, fx), w = Math.atan(tx * 1.06 / q) + .03; this.lo = (a - w + PI) * ZU; this.hi = (a + w + PI) * ZU; } this.bereit = this.nK > 0; this._tor(p); this.stat.ms += (performance.now() - t - this.stat.ms) * .05;
   }
   /** Hauswände im Umkreis: x0, z0, x1, z1, Traufhöhe; die Außenseite liegt links */
   _sammeln(p) {
@@ -69,9 +72,39 @@ export class Sicht {
     }
     for (let r = 1; r < K; r++) { const a = h[r - 1], b = h[r]; for (let k = 0; k < N; k++) if (a[k] > b[k]) b[k] = a[k]; }
   }
+  /** Kamera im Haus? Dann je Richtung den Höhenbereich merken, in dem eine Öffnung liegt */
+  _tor(p) {
+    const T = this.haus?.tore(p); if (!T || !this._oeffnen(T, p, .06, this.torU)) return; this.tor = this.haus.kasten; const [u, o] = this.torU, M = N - 1; let a = 0, b = M; if (!this.alles) { a = Math.floor(this.lo) - 2; b = Math.ceil(this.hi) + 2; } for (let k = a; k <= b; k++) if (o[k & M] > u[k & M]) return; this.blind = true;
+  }
+  /** Öffnungen [x0, z0, x1, z1, y0, y1] (Welt) von p aus, ringsum um d vergrößert, in u (Unterkante) und o (Oberkante) als Steigung je Richtung. false = p steht zu dicht davor, dann gilt alles als offen */
+  _oeffnen(T, p, d, [u, o]) {
+    u.fill(1e6); o.fill(-1e6); const X = p.x, Z = p.z, Y = p.y;
+    for (const t of T) {
+      let ax = t[0] - X, az = t[1] - Z, bx = t[2] - X, bz = t[3] - Z, ex = bx - ax, ez = bz - az; const l = Math.hypot(ex, ez) || 1, w = -(ax * ex + az * ez) / (l * l), q = w < 0 ? 0 : w > 1 ? 1 : w, nah = Math.hypot(ax + ex * q, az + ez * q), h0 = t[4] - Y - d, h1 = t[5] - Y + d; if (nah < .55 + d) { if (h0 < .6 && h1 > -.6) return false; continue; }
+      ex *= d / l; ez *= d / l; ax -= ex; az -= ez; bx += ex; bz += ez; let c = ax * bz - az * bx; if (c > 0) { const x = ax, z = az; ax = bx; az = bz; bx = x; bz = z; c = -c; } ex = bx - ax; ez = bz - az; // wie in _horizont: b liegt im Winkel vor a
+      let k0 = (Math.atan2(bz, bx) + PI) * ZU, k1 = (Math.atan2(az, ax) + PI) * ZU; if (k1 < k0) k1 += N;
+      for (let k = Math.floor(k0) - 1, e = Math.ceil(k1) + 1; k <= e; k++) { const j = k & N - 1, g = COS[j] * ez - SIN[j] * ex; let s = c / g; if (!(s > 0) || s > 90) s = 90; const s0 = Math.max(nah - d, s * .985 - d, .3), s1 = s * 1.015 + d, lo = (h0 < 0 ? h0 / s0 : h0 / s1) - .01, hi = (h1 > 0 ? h1 / s0 : h1 / s1) + .01; if (lo < u[j]) u[j] = lo; if (hi > o[j]) o[j] = hi; }
+    }
+    return true;
+  }
+  /** für Listen, die nicht in jedem Bild neu entstehen (Bäume): wie _tor, aber die Kamera darf sich danach noch d bewegen. true = durch(…) fragen */
+  weit(p, d) { const T = this.an && this.haus?.tore(p); return !!T && this._oeffnen(T, p, d, this.torW); }
+  /** Kugel von p aus durch eine der Öffnungen aus weit() zu sehen? */
+  durch(p, x, y, z, r) { const [u, o] = this.torW, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (d < r + 1) return true; const w = Math.asin(r / d) * ZU + 1, m = (Math.atan2(dz, dx) + PI) * ZU, h0 = y - r - p.y, h1 = y + r - p.y, lo = h0 < 0 ? h0 / (d - r) : h0 / (d + r), hi = h1 > 0 ? h1 / (d - r) : h1 / (d + r); for (let k = Math.floor(m - w), e = Math.ceil(m + w); k <= e; k++) { const j = k & N - 1; if (hi > u[j] && lo < o[j]) return true; } return false; }
+  /** liegt der Kasten draußen und hinter der Wand, in der kein Fenster ihn zeigt? */
+  _hinterWand(x0, y0, z0, x1, y1, z1) {
+    const t = this.tor; if (x1 > t[0] && x0 < t[2] && z1 > t[1] && z0 < t[3]) return false; if (this.blind) return true;
+    const e = this.ctx.camera.position, ax = x0 - e.x, bx = x1 - e.x, az = z0 - e.z, bz = z1 - e.z, dx = ax > 0 ? ax : bx < 0 ? -bx : 0, dz = az > 0 ? az : bz < 0 ? -bz : 0, d = Math.sqrt(dx * dx + dz * dz), D = Math.sqrt(Math.max(ax * ax, bx * bx) + Math.max(az * az, bz * bz)), h0 = y0 - e.y, h1 = y1 - e.y, l = h0 < 0 ? h0 / d : h0 / D, h = h1 > 0 ? h1 / d : h1 / D;
+    const mx = (ax + bx) / 2, mz = (az + bz) / 2, m = Math.atan2(mz, mx); let lo = 0, hi = 0; for (let i = 0; i < 4; i++) { const x = i & 1 ? bx : ax, z = i & 2 ? bz : az, w = Math.atan2(mx * z - mz * x, mx * x + mz * z); if (w < lo) lo = w; else if (w > hi) hi = w; }
+    let a = Math.floor((m + lo + PI) * ZU) - 1, b = Math.ceil((m + hi + PI) * ZU) + 1; if (!this.alles) { let L = this.lo, R = this.hi; while (L > b) { L -= N; R -= N; } while (R < a) { L += N; R += N; } if (L > b) return false; if (L > a) a = Math.floor(L); if (R < b) b = Math.ceil(R); }
+    const [u, o] = this.torU, M = N - 1; for (let k = a; k <= b; k++) if (h > u[k & M] && l < o[k & M]) return false; return true;
+  }
+  /** was ohne Prüfung gezeichnet wird (Gelände, Wasser, Himmel, nahe Bäume), für ein Bild ohne Fenster ausblenden; gibt zurück, was wieder an muss */
+  ruhe(szene) { const l = []; if (!this.blind) return l; for (const o of szene.children) if (o.visible && BLIND.has(o.name)) { o.visible = false; l.push(o); } for (const o of this.haus.fassade) if (o.visible) { o.visible = false; l.push(o); } return l; }
+
   /** Kasten in Weltkoordinaten ganz hinter Hauswänden? */
   verdeckt(x0, y0, z0, x1, y1, z1) {
-    if (!this.bereit) return false; const e = this.e, ax = x0 - e.x, bx = x1 - e.x, az = z0 - e.z, bz = z1 - e.z, dx = ax > 0 ? ax : bx < 0 ? -bx : 0, dz = az > 0 ? az : bz < 0 ? -bz : 0, d = Math.sqrt(dx * dx + dz * dz) - .3; if (d < RINGE[0]) return false;
+    if (this.tor !== null && this._hinterWand(x0, y0, z0, x1, y1, z1)) return true; if (!this.bereit) return false; const e = this.e, ax = x0 - e.x, bx = x1 - e.x, az = z0 - e.z, bz = z1 - e.z, dx = ax > 0 ? ax : bx < 0 ? -bx : 0, dz = az > 0 ? az : bz < 0 ? -bz : 0, d = Math.sqrt(dx * dx + dz * dz) - .3; if (d < RINGE[0]) return false;
     let r = K - 1; while (RINGE[r] > d) r--; const H = y1 - e.y, t = (H > 0 ? H / d : H / Math.sqrt(Math.max(ax * ax, bx * bx) + Math.max(az * az, bz * bz))) + .012, h = this.h[r];
     // Winkelbereich der vier Ecken um die Mitte
     const mx = (ax + bx) / 2, mz = (az + bz) / 2, m = Math.atan2(mz, mx); let lo = 0, hi = 0; for (let i = 0; i < 4; i++) { const x = i & 1 ? bx : ax, z = i & 2 ? bz : az, w = Math.atan2(mx * z - mz * x, mx * x + mz * z); if (w < lo) lo = w; else if (w > hi) hi = w; }
@@ -79,7 +112,7 @@ export class Sicht {
     const M = N - 1, c = (a + b) >> 1; if (h[c & M] < t) return false; for (let k = a; k <= b; k++) if (h[k & M] < t) return false; return true;
   }
   _weg(o) {
-    if (!this.bereit || o.userData.immer === true) return false; const g = o.geometry; let b = null;
+    if (!this.bereit && this.tor === null || o.userData.immer === true) return false; const g = o.geometry; let b = null;
     if (o.boundingSphere === undefined && !g.isInstancedBufferGeometry) { b = g.boundingBox; if (b === null) b = this._messen(g); } else if (g.isInstancedBufferGeometry) b = g.boundingBox;
     if (b) kasten.copy(b).applyMatrix4(o.matrixWorld); else { const s = o.boundingSphere ?? g.boundingSphere; if (!s) return false; kugel.copy(s).applyMatrix4(o.matrixWorld); v.setScalar(kugel.radius); kasten.min.copy(kugel.center).sub(v); kasten.max.copy(kugel.center).add(v); }
     const p = kasten.min, q = kasten.max; if (this.verdeckt(p.x, p.y, p.z, q.x, q.y, q.z)) { this.stat.weg++; return true; } return false;

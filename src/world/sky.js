@@ -124,7 +124,7 @@ export default {
   /** direkt vor dem Zeichnen (Kamera steht jetzt fest) */
   vorBild(ctx) {
     const c = ctx.camera, h = c.position.y - (ctx.world?.height?.(c.position.x, c.position.z) ?? 0), n = ctx.cam?.mode === 'first' ? .1 : h > 220 ? 2.5 : h > 90 ? 1.2 : h > 30 ? .5 : .2; // nahe Ebene so weit weg wie möglich, sonst flimmern ferne Flächen
-    if (c.near !== n) { c.near = n; c.updateProjectionMatrix(); } c.updateMatrixWorld(); this._folgen(ctx); ctx.sicht.bild(c);
+    if (c.near !== n) { c.near = n; c.updateProjectionMatrix(); } c.updateMatrixWorld(); ctx.sicht.bild(c); if (!ctx.sicht.blind) this._folgen(ctx); // ohne Fenster im Bild sieht niemand einen Schatten
   },
 
   // --- Sonnenstand (in kleinen Schritten, damit Schattenkanten nicht flimmern) ---
@@ -180,7 +180,7 @@ export default {
     // nahe Karte: rückt in Schritten weiter, dann wird das Feste neu gezeichnet (nicht im selben Bild wie die ferne Karte); Bewegtes kommt in jedem Bild dazu, auf niedriger Güte in jedem zweiten
     const s = this.sun.shadow, M = this.nahM ??= { x: 1e9, y: 0, z: 0, e: 0, t: 0, L: new THREE.Vector3() }; s.autoUpdate = false; M.t -= ctx.time.real ?? 0;
     if (!this.altNah || !fern && (this.speicher.aus || M.t <= 0 || M.t < 1.2 && ctx.programme?.wartend > 0 || Math.abs(x - M.x) + Math.abs(z - M.z) > e * .1 || Math.abs(y - M.y) > 4 || e !== M.e || M.L.distanceToSquared(this.lightDir) > 1e-9)) { this._karte(this.sun, x, y, z, e, 700); M.x = x; M.y = y; M.z = z; M.e = e; M.t = 1.5; M.L.copy(this.lightDir); this.altNah = this.speicher.noetig = true; }
-    if (this.q || frame % 2 === 0 || this.speicher.noetig) s.needsUpdate = true;
+    if (this.q && !ctx.sicht.tor || frame % 2 === 0 || this.speicher.noetig) s.needsUpdate = true; // auch wer aus dem Fenster schaut, bekommt jedes zweite
   },
 };
 const lum = (c) => c.r * .2126 + c.g * .7152 + c.b * .0722;

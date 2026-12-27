@@ -132,3 +132,5 @@ for (const e of [5, 6]) FLUR.push({ id: 'FS' + e, trakt: 'S', etage: e, x0: -20.
 FLUR.push({ id: 'FN5', trakt: 'N', etage: 5, x0: 19.85, x1: 22.65, z0: NORD.flur + .12, z1: NORD.hof, y: Y[5], h: LICHT }); // und im Tulpenturm
 /** Etage zu einer Höhe (Füße oder Kamera), -1 = nicht im Haus */
 export const etage = (y) => { for (let e = 6; e >= 0; e--) if (y > Y[e] - .25) return e; return -1; };
+/** Öffnung nach draußen in einer Wand (Anfang p, Richtung r, Kasten k = [s0, y0, s1, y1]) als [x0, z0, x1, z1, y0, y1]: Von drinnen sieht man die Stadt nur durch solche (raeume.js: tore, gfx/sicht.js) */
+export const torlinie = (p, r, k) => [p[0] + r[0] * k[0], p[1] + r[1] * k[0], p[0] + r[0] * k[2], p[1] + r[1] * k[2], k[1], k[3]];

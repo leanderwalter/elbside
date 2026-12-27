@@ -70,7 +70,7 @@ export class Tueren {
   *fertig(g) {
     const G = blatt(this.ctx, this.b), m = stoff('lack'); for (const [k, L] of this.netze) {
       const q = new THREE.BufferGeometry(); for (const a of ['position', 'normal', 'color']) q.setAttribute(a, G.getAttribute(a)); q.setIndex(G.index); const l = new Float32Array(L.length * 4), n = new THREE.InstancedMesh(q, m, L.length); L.forEach((F, i) => { l.set([F.licht[0] * 1.05, F.licht[1] * 1.05, 0, 0], i * 4); n.setColorAt(i, new THREE.Color(...rgb(F.farbe))); F.netz = n; this._stelle(F, 0, [0, 0]); }); q.setAttribute('aL', new THREE.InstancedBufferAttribute(l, 4));
-      n.name = 'schule-tueren-' + k; n.castShadow = n.receiveShadow = false; Object.assign(n.userData, { noShadow: true, far: false }); n.instanceMatrix.setUsage(THREE.DynamicDrawUsage); q.computeBoundingSphere(); n.computeBoundingSphere(); n.boundingSphere.radius += 1.2; this.haus.gruppen.get(k)?.add(n); yield;
+      n.name = 'schule-tueren-' + k; n.renderOrder = -20; n.castShadow = n.receiveShadow = false; Object.assign(n.userData, { noShadow: true, far: false }); n.instanceMatrix.setUsage(THREE.DynamicDrawUsage); q.computeBoundingSphere(); n.computeBoundingSphere(); n.boundingSphere.radius += 1.2; this.haus.gruppen.get(k)?.add(n); yield;
     }
     for (const t of this.liste) if (t.aussen) for (const F of t.fluegel) for (const s of F.teile) { s.netz = g.children.find((q) => q.isMesh && q.name.endsWith(':' + s.k) && !q.name.startsWith('schule')); if (!s.netz) continue; const p = s.netz.geometry.attributes.position.array, n = s.netz.geometry.attributes.normal.array; s.p0 = p.slice(s.a * 3, (s.a + s.n) * 3); s.n0 = n.slice(s.a * 3, (s.a + s.n) * 3); } yield;
   }

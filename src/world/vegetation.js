@@ -106,7 +106,7 @@ export default {
     const cam = ctx.camera, sky = ctx.sky, q = ctx.quality, t0 = performance.now(); U.uTime.value = ctx.time.now % 7200; const wx = sky?.wind?.x ?? .8, wz = sky?.wind?.z ?? .35, wl = Math.hypot(wx, wz) || 1, str = Math.min(2.6, sky?.wind ? .35 + wl * .16 : .7), W = U.uWind.value; W.x += (wx / wl - W.x) * .02; W.y += (wz / wl - W.y) * .02; W.z += (str - W.z) * .02;
     cam.getWorldDirection(this.d2); const e = cam.position, moved = this.eye.distanceToSquared(e), turned = this.d2.dot(this.dir); U.uEye.value.copy(e);
     this.fernwechsel(e, real);
-    if (this.dirty || moved > 4 || turned < .9988 || ctx.time.frame % 90 === 0) { this.eye.copy(e); this.dir.copy(this.d2); this.lists(cam, q, real); }
+    const S = ctx.sicht, tor = S?.tor ? S.haus.stand : 0; /* drinnen zählen nur Bäume, die ein Fenster zeigt: dort öfter nachsehen */ if (this.dirty || moved > (tor ? .12 : 4) || tor !== this.torStand || turned < .9988 || ctx.time.frame % 90 === 0) { this.eye.copy(e); this.dir.copy(this.d2); this.torStand = tor; this.lists(cam, q, real); }
     if (ctx.time.frame % 20 === 0) this.far.update(e);
     if (ctx.time.frame % 10 === 0) this.colliders(); takt.nimm(ctx, performance.now() - t0); this.ground.update(e, q); this.fx.update(real); this.um.update(ctx.time.dt);
   },
@@ -135,8 +135,8 @@ export default {
   lists(cam, q, real) {
     const T = this.T, L = LOD[q], B = BUDGET[q], k = this.fixK ?? this.k, lod = U.uLod.value.set(L[0] * k, L[1] * k, L[2] * k, L[3] * k), sr = this.shadowArea(cam);
     const e = cam.position, rM = Math.max(U.uAuge0.value.w, U.uAuge1.value.w) + 8, f = this.frustum, s = this.sph, w = this.wide; w.copy(cam, false); w.fov = Math.min(150, cam.fov + 14); w.aspect = cam.aspect * 1.12; w.near = .1; w.far = rM + 60; w.updateProjectionMatrix(); this.m4.multiplyMatrices(w.projectionMatrix, cam.matrixWorldInverse.copy(cam.matrixWorld).invert()); f.setFromProjectionMatrix(this.m4);
-    for (const p of this.near) p.n = p.all = 0; for (const p of this.mid) p.n = p.all = 0; const back = this.back ??= []; back.length = 0; let nN = 0, nM = 0, busy = false; const st = this.stamp = (this.stamp ?? 0) + 1, dF = Math.min(.25, real / .45);
-    const one = (i, vis) => { const h = T.h[i]; if (h <= 0) return; const dx = T.x[i] - e.x, dy = T.y[i] - e.y, dz = T.z[i] - e.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d > rM && (vis = false, d > sr)) return; if (vis) { s.center.set(T.x[i], T.y[i] + h * .5, T.z[i]); s.radius = this.um?.hat(i) ? h * 1.3 + 2 : h * .62 + 2; vis = f.intersectsSphere(s); }
+    for (const p of this.near) p.n = p.all = 0; for (const p of this.mid) p.n = p.all = 0; const back = this.back ??= []; back.length = 0; let nN = 0, nM = 0, busy = false; const S = this.ctx.sicht, tor = !!S?.tor && S.weit(e, .5), st = this.stamp = (this.stamp ?? 0) + 1, dF = Math.min(.25, real / .45);
+    const one = (i, vis) => { const h = T.h[i]; if (h <= 0) return; const dx = T.x[i] - e.x, dy = T.y[i] - e.y, dz = T.z[i] - e.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d > rM && (vis = false, d > sr)) return; if (vis) { s.center.set(T.x[i], T.y[i] + h * .5, T.z[i]); s.radius = this.um?.hat(i) ? h * 1.3 + 2 : h * .62 + 2; vis = f.intersectsSphere(s) && (!tor || S.durch(e, T.x[i], T.y[i] + h * .5, T.z[i], s.radius + .5)); }
       if (!vis) { if (this.casts(i)) back.push(i); return; }
       // Stufenwechsel läuft über die Zeit (0,45 s), so steht nie ein Baum halb durchsichtig da; neu ins Bild kommende springen sofort
       let g = T.f[i]; const on = d < (g > .5 ? lod.y : lod.x) ? 1 : 0; if (T.seen[i] !== st - 1 || this.jump) g = on; else if (g !== on) { g = on ? Math.min(1, g + dF) : Math.max(0, g - dF); busy = true; } T.f[i] = g; T.seen[i] = st;
