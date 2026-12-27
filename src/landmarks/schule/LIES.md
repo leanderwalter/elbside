@@ -99,3 +99,10 @@ mieter('S3')             // Eintrag aus BAUM
 - **Loggia (S6A):** Öffnungen Süd, West, Nord wirklich offen (`pfad`, `leer`). Außen stehen Boden 31,06, Decke 34,02, Turmwand x -21,1 und die Geländer samt Kollision; der Innenausbau legt sich davor (31,1 / unter 34,0).
 - **Hofeingang (`vorbau`):** Podest 14,6 von x 2,33 bis 5,75, drei Bögen, Stufen (z 18,85) und Rampe (z 21,75 bis 23,05), Dachgarten 17,8. Kollision ist drin. Vor x 2,33 nichts weiter bauen.
 - **Blattkarten:** Stoff `baumlaub`, Tafel 3 × 2 Felder, `blattKarte(b, { p, a, s, n, l, w }, feld, farbe)`: 0 Linde, 1 Rotdorn, 2 Feldahorn, 3 Birke, 4 Ährengras, 5 Drahtgitter. Im Winter tauscht das Ereignis `edition` die Tafel gegen verschneites Reisig.
+
+## Flure, Treppen, WC
+- `raum-flur.js` (flur, verbinder, treppe, galerie): `stelle()` setzt Stücke aus `DING` in die freien Wandstrecken (`frei()`/`sperre()`), nie vor Türen und Durchgänge. Neues Wandstück = Eintrag in `DING` mit Breite `w` und Ausladung `tief`.
+- `flur-schmuck.js`: Farben je Etage (`THEMA`) und die Themenstücke (Säule, Sonne, Flammen, Fische, Regenbogen, Statuen …).
+- `raum-wc.js`: vier Toiletten, Kritzeleien als eigenes kleines Bild.
+- Sockelwelle: `sock.w(p)` gibt je Ecke an, wie stark sie wogt; so läuft sie an Fluren ruhig in die Treppe über. Die Welle hängt an x + z und bricht an Wandecken nicht.
+- Fassadenöffnungen für Flure stehen in `GANG` (haus.js). Stoßen dort zwei Fassadenstücke aneinander, braucht jedes seinen eigenen Eintrag, sonst bleibt die Wand zu.
