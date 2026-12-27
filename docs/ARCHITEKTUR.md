@@ -151,6 +151,11 @@ Ereignisse: `weihnacht:stern {was: 'weg'|'spur'|'da'|'fertig', n}`, `weihnacht:t
 - `tennis-kern.js` ist reine Rechnung (Ballflug, Regeln, Gegner in vier Stufen), prüfbar in Node: `.shots/drei/tennis-bot.mjs anfaenger|mittel|gut`. Die Stufe folgt den Siegen, Speicher `tennis.siege`.
 - Der Schlag nutzt `ANIM.tischtennis` mit `reich` und `weit` in `tt`.
 
+### Hundertwasserschule von innen (`src/landmarks/schule/`): `ctx.schule`
+- Vollständige Schnittstelle in `src/landmarks/schule/LIES.md`. Maße, Räume, Türen und Bäume stehen nur in `plan.js`; `haus.js` baut den Rohbau, `raeume.js` lädt `raum-*.js` und baut jeden Raum erst, wenn man in der Nähe ist.
+- Unter dem Haus ist das Gelände ausgehoben (`world.grube`). Im Haus nie `world.height()` als Boden nehmen, sondern `world.ground(x, z, y + .5, .5)` oder `world.boden(x, z, y)`.
+- Belegt sind Etagenfarben, Aula, Türen, Baumzimmer und einzelne Räume. Welcher Raum wo liegt und die Reihenfolge der Farben sind sonst angenommen, ein Raumplan lag nicht vor.
+
 ### Totalschaden (`src/vehicles/feuer.js`): `vehicles.feuer`
 - Aufpralle ab 9 m/s Tempoänderung zählen (`v.kracher`), nur wenn der Spieler fährt und weder Rennen, Mission, Auftrag noch Minispiel läuft. Beim zehnten `zuende(v)`: `v.brennt` zählt 6 s herunter, dann Knall und `v.wrack`. Rund um die Schule geht der Wagen nur aus. Das eigene Auto kommt heil an den Straßenrand zurück, fremde Wracks verschwinden. Mitspieler sehen Feuer und Knall, abbekommen können sie nichts.
 
