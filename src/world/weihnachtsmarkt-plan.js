@@ -4,7 +4,7 @@
 // Käthes Eck samt Schlange, Startplätze der Minispiele, Rathausportal. Nachrechnen: pruefe() unten.
 const PI = Math.PI, S = -.187, sued = (x) => 13.2 + (x + 23) * .19;
 export const LUTHER = [-5.86, -7.78], MELANCHTHON = [-29.1, -8.42], KAETHE = { x: 21, z: 1.5, rot: 0 };
-export const BAUM = { x: -17.6, z: -7.6, h: 13.2 }, PYRAMIDE = { x: 15.4, z: -7.2 }, KARUSSELL = { x: 7.6, z: 2.9, r: 3.5 }, BUEHNE = { x: 6.2, z: -15.4, rot: PI }, KRIPPE = { x: -22.9, z: -15.6, rot: PI + .35 }, TOR = { x: -2, z: 20.4, rot: S };
+export const BAUM = { x: -17.6, z: -7.6, h: 13.2 }, PYRAMIDE = { x: 12.6, z: -7.4 }, KARUSSELL = { x: 7.6, z: 2.9, r: 3.5 }, BUEHNE = { x: 6.2, z: -15.4, rot: PI }, KRIPPE = { x: -22.9, z: -15.6, rot: PI + .35 }, TOR = { x: -2, z: 20.4, rot: S };
 /** Riesenrad vor der Stadtkirche: Einstieg vorn (lokal -z, zur Pyramide), Radebene lokal x-y, Achse lokal z. r Radius bis zur Aufhängung der Gondeln, nabe Höhe der Achse, n Gondeln, deck Höhe des Podests; b, t, m Grundfläche (Breite, Tiefe, Mitte z).
  *  Es steht zwischen Pyramide und Straße; die Häuser im Osten beginnen erst bei x = 32. Höchster Punkt rund 25 m, die Türme dahinter sind gut doppelt so hoch wie die Dächer. */
 export const RAD = { x: 22.9, z: -7.4, rot: PI / 2, r: 10.9, nabe: 13.45, n: 18, deck: .5, b: 9.2, t: 6, m: -.4 };
