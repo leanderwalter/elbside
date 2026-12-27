@@ -9,7 +9,7 @@ import * as plan from './plan.js';
 import { InnenBau, lichtwerte, LICHT, stoff, zuerst } from './stoffe.js';
 
 const { Y, ETAGE, RAUM, FLUR, TREPPE } = plan, BUDGET = 2, EILE = 25, // ms je Bild: unterwegs und hinter einer Blende
-  MODULE = import.meta.glob('./raum-*.js'), DAZU = import.meta.glob(['./bilder.js', './leben.js']), klemm = (v, a, b) => Math.max(a, Math.min(b, v));
+  MODULE = import.meta.glob('./raum-*.js'), DAZU = import.meta.glob(['./bilder.js', './leben.js', './bigband.js']), klemm = (v, a, b) => Math.max(a, Math.min(b, v));
 const drinPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
 
 /** Ein Raum oder Flur im Betrieb */
@@ -76,7 +76,7 @@ class Innenleben {
   // ---------------------------------------------------------------- einrichten
   async _laden() {
     this.typen = new Map(); const lade = async (o) => { try { return await o[1](); } catch (e) { console.warn('[schule] ' + o[0], e); return null; } };
-    const [m, [bilder], [leben]] = await Promise.all([Promise.all(Object.entries(MODULE).map(lade)), Promise.all(Object.entries(DAZU).filter(([k]) => k.endsWith('bilder.js')).map(lade)), Promise.all(Object.entries(DAZU).filter(([k]) => k.endsWith('leben.js')).map(lade))]);
+    const [m, [bilder], [leben], [band]] = await Promise.all([Promise.all(Object.entries(MODULE).map(lade)), Promise.all(Object.entries(DAZU).filter(([k]) => k.endsWith('bilder.js')).map(lade)), Promise.all(Object.entries(DAZU).filter(([k]) => k.endsWith('leben.js')).map(lade)), Promise.all(Object.entries(DAZU).filter(([k]) => k.endsWith('bigband.js')).map(lade))]); try { this.band = band?.probe?.(this.ctx, this.b, this.schule) ?? null; } catch (e) { console.warn('[schule] Big Band:', e); }
     for (const q of m) for (const [k, f] of Object.entries(q?.typen ?? {})) this.typen.set(k, f); if (bilder?.textur) { this.bilder = bilder; stoff('tafel').map = bilder.textur(); } const vor = []; if (bilder?.zeichnen) vor.push({ name: 'Bildtafel', it: bilder.zeichnen(this.ctx) }); this.nachher = leben?.leben ?? null; this.schlange = { vor, offen: this.raeume.filter((z) => this.typen.has(z.R.typ)) };
   }
   /** Versprechen: alles rings um die Figur ist eingerichtet (höchstens max ms). Solange jemand wartet, ist die Blende zu, und es wird in großen Stücken gebaut. Nicht am Haus: sofort */
@@ -102,6 +102,7 @@ class Innenleben {
 
   update(dt) {
     const { ctx, b, schule: S } = this, P = ctx.player, p = P?.pos, c = ctx.camera?.position; if (!p || !c) return; const [px, pz] = b.l(p.x, p.z), [cx, cz] = b.l(c.x, c.z), weit = Math.hypot(Math.max(-29 - px, 0, px - 31), Math.max(-32 - pz, 0, pz - 32)); S.nah = weit < 26;
+    if (this.band) try { this.band.update(dt); } catch (e) { console.warn('[schule] Big Band:', e); this.band = null; }
     if (weit > 60 && Math.hypot(cx, cz) > 90) { if (this.an) { for (const g of this.haus.gruppen.values()) g.visible = false; this.haus.gruppe.visible = false; this.an = false; } if (S.drinnen) this._wechsel(null); for (const z of this.raeume) z.schalte(false); return; }
     lichtwerte(ctx); const fuss = P.mode !== 'drive' && !P.vehicle, v = P.vel ? Math.hypot(P.vel.x, P.vel.z) : 0; this.tueren.update(dt, px, p.y, pz, (P.heading ?? 0) - b.rot, v, fuss); this._sicht(cx, c.y, cz, px, p.y, pz); this._wechsel(this.fig);
     LICHT.sFuss.value.set(p.x, p.y, p.z, S.drinnen && fuss ? .5 : 0); const rast = Math.abs(P.vehicle?.speed ?? 0) > 6; // wer nur vorbeifährt, baut erst am Haus; zu Fuß geht es schon ab 60 m los, damit das Foyer steht, bevor jemand hineinrennt
