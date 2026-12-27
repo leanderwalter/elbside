@@ -43,7 +43,7 @@ export const bereit = () => fertig;
 /** Bildtafel zeichnen, Pause spätestens alle 3 ms. Mehrfach aufrufen schadet nicht: alle warten auf dieselbe Zeichnung. ctx nur für das Hochladen in einem eigenen Schritt */
 export function* zeichnen(ctx) { const t = textur(); if (fertig) return t; lauf ??= malen(ctx); while (!fertig) { if (lauf.next().done) break; yield; } return t; }
 /** Druckfarben: nimmt dem fertigen Feld einen Teil der Sättigung, damit Poster und Aushänge nach Schuldrucker aussehen und nicht nach Bonbon */
-const MATT = [[/^(ag_|plakat_|zeitung_|zettel_|fundsachen|buecher|ordner)/, .4], [/^(poster_|karte_|buehnenbild|stundenplan|speiseplan)/, .32], [/^(monitor_|aquarium|wegweiser_|erste_hilfe)/, .2]];
+const MATT = [[/^(ag_|plakat_|zeitung_|zettel_|fundsachen|buecher|ordner)/, .52], [/^(poster_|karte_|buehnenbild|stundenplan|speiseplan)/, .46], [/^(monitor_|aquarium|wegweiser_|erste_hilfe)/, .24], [/^(raucher|kopierer|sekretariat|schulleitung|lehrerzimmer|essen_|handy|aula|mensa|garderobe|aufs_dach|schuhe|server|kein_aufzug|tafeldienst|ruhe|nicht_|rechts_)/, .4]];
 const matt = (g, n, w, h) => { const m = MATT.find(([re]) => re.test(n)); if (!m) return; g.globalCompositeOperation = 'saturation'; g.fillStyle = `rgba(128,128,128,${m[1]})`; g.fillRect(-4, -4, w + 8, h + 8); g.globalCompositeOperation = 'source-over'; };
 function* malen(ctx) {
   const c = document.createElement('canvas'); c.width = c.height = G; const g = c.getContext('2d'); g.fillStyle = '#d8d5cc'; g.fillRect(0, 0, G, G); yield; yield* schriften(g); let t0 = performance.now(), i = 0;

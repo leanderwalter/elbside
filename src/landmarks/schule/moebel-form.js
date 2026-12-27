@@ -7,9 +7,9 @@ export { rgb, ton, zufall };
 
 /** heading in einer Form: V schaut nach vorn (+z), R nach hinten (−z) */
 export const V = Math.PI, R = 0;
-export const F_ = { rot: '#6b2128', gruen: '#355a49', schale: '#b9b5a9', platte: '#e3e1d9', buche: '#c4a077', eiche: '#9a7648', dunkel: '#523a28', anthrazit: '#3b3e42', schwarz: '#1a1b1d', weiss: '#ebeae5', grau: '#9da1a4', hellgrau: '#c9ccce', chrom: '#c8ccd0', messing: '#b0935a', blau: '#3a506f', orange: '#d98a2c', gelb: '#c9a64c', tafel: '#1f4036', papier: '#f1efe7' };
+export const F_ = { rot: '#6b2128', gruen: '#355a49', schale: '#b9b5a9', platte: '#e3e1d9', buche: '#c4a077', eiche: '#98764b', dunkel: '#523a28', anthrazit: '#3b3e42', schwarz: '#1a1b1d', weiss: '#ebeae5', grau: '#9da1a4', hellgrau: '#c9ccce', chrom: '#c8ccd0', messing: '#ad9360', blau: '#3a506f', orange: '#b18d65', gelb: '#b3a070', tafel: '#1f4036', papier: '#f1efe7' };
 /** Farben für Hefte, Ordner, Taschen: gedeckt, wie benutzt. Kein Möbel im Haus leuchtet */
-export const BUNT = ['#84403a', '#46617f', '#b4934f', '#56705a', '#5f5669', '#9a694a', '#4d6e6f', '#86626d', '#4b5560', '#d3ccbc'];
+export const BUNT = ['#7b534d', '#5a6a7a', '#a3936f', '#647565', '#66636b', '#8b7263', '#5d7070', '#7c696e', '#555d65', '#cdc7ba'];
 /** gestrichene Gestelle nach Namen */
 export const GESTELL = { rot: F_.rot, gruen: F_.gruen, grau: '#83888b', schwarz: '#222427', blau: '#41566f' };
 

@@ -3,7 +3,7 @@
 //   sichtbeton(b, R, { c })                Schaltafeln mit Fugen und Ankerlöchern vom Boden bis zur Decke, dazu dieselben Kleinteile
 import { ton } from './moebel-form.js';
 /** Farben für Hefte, Dosen, Kisten: gedeckt, wie benutzt */
-export const BUNT = ['#84403a', '#46617f', '#b4934f', '#56705a', '#5f5669', '#9a694a', '#4d6e6f', '#86626d', '#4b5560', '#d3ccbc'];
+export const BUNT = ['#7b534d', '#5a6a7a', '#a3936f', '#647565', '#66636b', '#8b7263', '#5d7070', '#7c696e', '#555d65', '#cdc7ba'];
 
 /** Wände eines Raums mit allem, was darin sitzt: { p, r, n, L, s, fen: [[t0, t1, y0, y1]], tuer: [[t0, t1]], at(t, y, ab) }, t läuft von links nach rechts (von innen gesehen) */
 function waende(R) {

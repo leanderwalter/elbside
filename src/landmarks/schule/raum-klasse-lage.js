@@ -24,6 +24,7 @@ export class Lage {
     const name = { [vorn]: 'vorn', [GEGEN[vorn]]: 'hinten', [licht]: 'licht', [GEGEN[licht]]: 'flur' };
     for (const k of ['x0', 'x1', 'z0', 'z1']) { const n = SEITE[k], ax = langs(k), [lo, hi] = grenzen(k), W = { k, name: name[k], n, rot: hd(...n), ry: atan2(n[0], n[1]), lo, hi, ax, c: R[k], zu: loecher(k), t: (u) => ax === (vorn[0] === 'x' ? 'z' : 'x') ? this.p(u, 0)[ax === 'x' ? 0 : 1] : this.p(0, u)[ax === 'x' ? 0 : 1], P: (a, d = 0) => ax === 'z' ? [R[k] + n[0] * d, a] : [a, R[k] + n[1] * d] }; this.waende[name[k]] = W; }
     this.vorn = g; for (const t of R.tueren) { const [u, v] = this.l(t.x, t.z), n = this.l2(-t.n[0], -t.n[1]), q = t.b / 2 + .2; this.nimm(...(abs(n[0]) > .5 ? [min(u, u + n[0] * 1.3), max(u, u + n[0] * 1.3), v - q, v + q] : [u - q, u + q, min(v, v + n[1] * 1.3), max(v, v + n[1] * 1.3)])); }
+    this.weg = R.tueren.map((t) => { const [u, v] = this.l(t.x, t.z), n = this.l2(-t.n[0], -t.n[1]), q = t.b / 2 + .1, e = 2.35; return abs(n[0]) > .5 ? [min(u, u + n[0] * e), max(u, u + n[0] * e), v - q, v + q] : [u - q, u + q, min(v, v + n[1] * e), max(v, v + n[1] * e)]; }); // Weg von der Tür ins Zimmer: hier steht kein Schülertisch
     if (R.baum) { const B = R.baum, h = B.b / 2 + .5, A = this.l(B.x - h, B.z), C = this.l(B.x + h, B.z - B.n * 3); this.nimm(min(A[0], C[0]), max(A[0], C[0]), min(A[1], C[1]), max(A[1], C[1])); }
   }
   p(u, v) { return [this.o[0] + this.U[0] * u + this.N[0] * v, this.o[1] + this.U[1] * u + this.N[1] * v]; }
@@ -34,6 +35,7 @@ export class Lage {
   /** ohneTische: nur gegen Tür, Pult und Baum prüfen, nicht gegen andere Tischreihen */
   frei(u0, u1, v0, v1, ohneTische) {
     if (u0 < -.02 || v0 < -.02 || u1 > this.W + .02 || v1 > this.D + .02) return false; if (this.R.umriss) for (const [u, v] of [[u0 + .03, v0 + .03], [u1 - .03, v0 + .03], [u0 + .03, v1 - .03], [u1 - .03, v1 - .03]]) if (!drinPoly(this.R.umriss, ...this.p(u, v))) return false;
+    if (ohneTische && this.weg.some((q) => u0 < q[1] - .01 && u1 > q[0] + .01 && v0 < q[3] - .01 && v1 > q[2] + .01)) return false;
     return !this.boden.some((q) => !(ohneTische && q.tisch) && u0 < q[1] - .01 && u1 > q[0] + .01 && v0 < q[3] - .01 && v1 > q[2] + .01);
   }
   /** Bodenrechteck vor einer Wand */
