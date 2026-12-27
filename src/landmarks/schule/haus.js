@@ -182,7 +182,7 @@ export class Haus {
     for (const e of [2, 3]) S.push({ id: 'LM' + e, pts: R4(-3.54, -1.3, -.74, 1.1), y: Y[e], h: LICHT, etage: e, trakt: 'M', art: 'flur', fuss: ['boden', ETAGE[e].boden] });
     // Türme: Turmstube unter der Sternwarte (NT2 kommt hier heraus), Kuppelraum (ST2), Auslauf des Nordwestturms (NT1)
     const loch = (id) => { const t = this.treppen.find((q) => q.id === id), a = t.zA + t.s * t.tn, c = t.zE; return [t.x0, Math.min(a, c), t.x1, Math.max(a, c)]; };
-    S.push({ id: 'NT2o', pts: R4(-2, -31.15, 3.68, -24.03), y: Y[5], h: 2.2, etage: 5, trakt: 'N', art: 'flur', fuss: ['holz', '#a9814f'], loch: [loch('NT2')], deckenloch: achteck(WENDEL.x, WENDEL.z, WENDEL.r + .06), glatt: true });
+    S.push({ id: 'NT2o', pts: R4(-2, -31.12, 3.68, -24.03) /* 3 cm vor der Brüstungsrückseite der Fassade */, y: Y[5], h: 2.2, etage: 5, trakt: 'N', art: 'flur', fuss: ['holz', '#a9814f'], loch: [loch('NT2')], deckenloch: achteck(WENDEL.x, WENDEL.z, WENDEL.r + .06), glatt: true });
     S.push({ id: 'ST2o', pts: [...K8].reverse(), y: Y[5], h: 2.85, etage: 5, trakt: 'S', art: 'flur', fuss: ['holz', '#a9814f'], loch: [loch('ST2')], kuppel: true });
     S.push({ id: 'NT1o', pts: R4(-20.96, -27.21, -18.16, NT1Z - .34), y: Y[5], h: 2.35, etage: 5, trakt: 'N', art: 'flur', fuss: ['platten', '#55575b'], ohne: 'z0' });
     return S;
