@@ -59,7 +59,7 @@ export class Weihnacht {
   /** Spielstellen, Feuerkörbe und Karussell hinstellen oder wegnehmen. auf = Buden offen, da = Lichter an */
   stelle(da, auf) {
     const { A } = this, { world } = A.ctx; if (!da) { if (this.griffe.size) this.raeume(); return; } const setz = (k, n, p, h, o) => { let g = this.griffe.get(k); if (!auf && o.zu) { g?.stop(1); this.griffe.delete(k); return; } for (const q of A.griffe) if (q !== g && q.loop && q.name === n && !this.meine(q) && (o.ueberall || Math.hypot(q.pos?.x - p.x, q.pos?.z - p.z) < 5)) { g?.stop(.3); this.griffe.delete(k); return; } if (!g || g.tot) this.griffe.set(k, A.play(n, { loop: true, amb: true, pos: { x: p.x, y: (world?.height?.(p.x, p.z) ?? 8) + h, z: p.z }, ...o })); };
-    for (const [art, S] of Object.entries(STELLEN)) setz(art, S.name, S.p, S.h, { vol: S.vol, ueberall: true, zu: art === 'orgel' || art === 'chor' }); setz('dreh', 'karussell', STELLEN.orgel.p, .4, { vol: .2, zu: true }); (PLAN.KOERBE ?? []).forEach(([x, z], i) => setz('korb' + i, 'feuerkorb', { x, z }, .7, { vol: .75 }));
+    for (const [art, S] of Object.entries(STELLEN)) setz(art, S.name, S.p, S.h, { vol: S.vol, ueberall: true, zu: art === 'orgel' || art === 'chor' }); setz('dreh', 'karussell', STELLEN.orgel.p, .4, { vol: .2, zu: true }); setz('rad', 'karussell', PLAN.RAD, 1.2, { vol: .12, zu: true }); (PLAN.KOERBE ?? []).forEach(([x, z], i) => setz('korb' + i, 'feuerkorb', { x, z }, .7, { vol: .75 }));
   }
   meine(q) { for (const g of this.griffe.values()) if (g === q) return true; return false; }
 
@@ -73,7 +73,7 @@ export class Weihnacht {
     this.stelle(ctx.playing && this.abend && this.fern < 700, this.markt);
     // leiser, wenn jemand spricht, wenn die Begleitmusik läuft oder die Musik ganz aus ist
     const m = A.musik?.id ? .25 : 1, z = Math.min(1, A.vol.music * 2.5) * (A.now < A.duckBis ? .4 : 1) * m; for (const q of this.stellen) ease(q.tor.gain, z, A.ac, .4);
-    if (this.jetzt && (!this.jetzt.spielt || !this.stellen.has(this.jetzt))) { this.jetzt = null; this.pause = Math.max(this.pause, 5 + R() * 9); } if (ctx.weihnachtsmarkt?.karussell?.fahrt) this.dran('orgel'); /* wer Karussell fährt, bekommt die Orgel */ if (this.jetzt || (this.pause -= d) > 0 || A.mg) return; this.naechster();
+    if (this.jetzt && (!this.jetzt.spielt || !this.stellen.has(this.jetzt))) { this.jetzt = null; this.pause = Math.max(this.pause, 5 + R() * 9); } if (ctx.weihnachtsmarkt?.karussell?.fahrt || ctx.weihnachtsmarkt?.rad?.fahrt && !this.blaest) this.dran('orgel'); /* wer Karussell oder Riesenrad fährt, bekommt die Orgel */ if (this.jetzt || (this.pause -= d) > 0 || A.mg) return; this.naechster();
   }
   /** diese Stelle spielt als Nächste, sofort: 'orgel' | 'chor' | 'spieluhr' | 'turm' */
   dran(art) { if (this.jetzt?.art === art) return; const q = this.finde(art); if (!q) return; this.jetzt?.M.play(null, { fade: .8 }); this.los(q); }
