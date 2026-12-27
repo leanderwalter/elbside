@@ -9,8 +9,8 @@ import { ground } from './weihnachtsmarkt-boden.js';
 import { UM } from './weihnachtsmarkt-bau.js';
 import { saaten, warmeMenge } from './weihnachtsmarkt-leute.js';
 const { sin, cos, PI, abs, min, max, sqrt, hypot } = Math, TAU = PI * 2, STUFE = TAU / RAD.n, wrap = (a) => a - TAU * Math.round(a / TAU), klemm = (x, a, b) => x < a ? a : x > b ? b : x, C = cos(RAD.rot), S = sin(RAD.rot), welt = (x, z) => [RAD.x + x * C + z * S, RAD.z - x * S + z * C], PREIS = 3;
-/** Aufs Podest, vor dem Ausstieg, Blick zum Markt */
-const AUS = [1.3, -2.2], TEMPO = .2, BREMSE = .06, RUNDEN = 2, OBEN = [9, 6];
+/** Aufs Podest, vor dem Ausstieg, Blick zur Treppe: so steht die Kamera über der Rampe und nicht im Rad */
+const AUS = [.5, -2.45], TEMPO = .2, BREMSE = .06, RUNDEN = 2, OBEN = [9, 6];
 const SPRUCH = [[.5, 'Festhalten. Oder winken. Beides gleichzeitig wird eng.'], [1.5, 'Der Markt wird kleiner. Der Glühwein nicht, der kostet von hier oben dasselbe.'], [2.6, 'Links die Stadt, rechts die Stadt, unten die Leute, die auf den Bus warten.'], [3.7, 'Da drüben, der dicke Turm: die Schlosskirche. Thesen sind von hier aus nicht zu lesen.'], [5.2, 'Käthe winkt. Nein. Käthe scheucht eine Taube.'], [7.4, 'Zweite Runde. Du kennst jetzt jedes Dach und zwei Schornsteine beim Vornamen.'], [8.8, 'Das Rathaus sieht von oben aus wie von unten, nur ohne Behörde.'], [10.6, 'Gleich unten. Tu so, als wäre dir die Höhe gar nicht aufgefallen.']];
 const GIPFEL = [['Oben. Fünfundzwanzig Meter. Der Wind riecht nach Mandeln.', 'Hinter dir stehen die Türme der Stadtkirche. Sie sind höher. Sie sagen aber nichts.'], ['Noch mal oben. Die Gondel schaukelt nur, wenn man daran denkt.']];
 
@@ -31,16 +31,16 @@ export class Riesenrad {
     const s = new THREE.ShaderMaterial({ name: 'riesenrad-licht', uniforms: this.u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
       vertexShader: `attribute vec4 aDat; uniform float uW, uT, uAn, uPx, uNebel; varying vec3 vC; void main() { vec3 p = position; float a = aDat.z, r = aDat.y, t = uT; if (aDat.x > .5) { p.x += sin(a + uW) * ${RAD.r.toFixed(2)}; p.y -= cos(a + uW) * ${RAD.r.toFixed(2)}; } else { float c = cos(uW), s = sin(uW); p.xy = vec2(p.x * c - p.y * s, p.x * s + p.y * c); }
         // vier Muster, je 14 Sekunden, weich überblendet: Welle nach außen, Windmühle, Wechsellicht, Funkeln
-        float m = mod(t / 14., 4.), f = smoothstep(.8, 1., fract(m)), nr = floor(m), nn = mod(nr + 1., 4.), arm = floor(a / ${(TAU / RAD.n).toFixed(5)} + .5), b[4]; b[0] = .5 + .5 * sin(r * 8. - t * 1.7); b[1] = .5 + .5 * sin(a * 3. + r * 2.6 - t * 1.1); b[2] = .5 + .5 * sin(mod(arm, 2.) * 3.1416 + r * 1.5 + t * 1.3); float h = fract(sin(dot(position.xy, vec2(12.9, 78.2))) * 43758.5); b[3] = .5 + .5 * sin(t * (1.1 + h) + h * 40.);
-        float k = 0., l = 0.; for (int i = 0; i < 4; i++) { if (abs(float(i) - nr) < .5) k = b[i]; if (abs(float(i) - nn) < .5) l = b[i]; } k = mix(k, l, f); k = .26 + .74 * k * k; vec3 warm = vec3(1., .78, .46), rot = vec3(1., .26, .13), gold = vec3(1., .58, .2); vC = r > .97 ? warm : r > .7 ? gold : aDat.x > .5 ? warm : mod(arm, 3.) < .5 ? rot : mod(arm, 3.) < 1.5 ? gold : warm; if (aDat.x > .5) k = .8;
-        vec4 q = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * q; float d = length(q.xyz), roh = uPx * aDat.w / max(d, .5); gl_PointSize = clamp(roh, 1.8, 46.); vC *= k * uAn * smoothstep(.7, 3.5, d) * min(1., roh / 1.8 * .85 + .1) * exp(-d * mix(.00016, .011, uNebel)); if (uAn < .01) gl_Position = vec4(2., 2., 2., 1.); }`,
-      fragmentShader: `varying vec3 vC; void main() { float r = length(gl_PointCoord - .5) * 2.; if (r > 1.) discard; gl_FragColor = vec4(vC * (pow(1. - r, 2.4) * .5 + exp(-r * r * 22.) * 1.1), 1.); }` });
+        float m = mod(t / 14., 4.), f = smoothstep(.8, 1., fract(m)), nr = floor(m), nn = mod(nr + 1., 4.), arm = floor(a / ${(TAU / RAD.n).toFixed(5)} + .01), b[4]; b[0] = .5 + .5 * sin(r * 8. - t * 1.7); b[1] = .5 + .5 * sin(a * 3. + r * 2.6 - t * 1.1); b[2] = .5 + .5 * sin(mod(arm, 2.) * 3.1416 + r * 1.5 + t * 1.3); float h = fract(sin(dot(position.xy, vec2(12.9, 78.2))) * 43758.5); b[3] = .5 + .5 * sin(t * (1.1 + h) + h * 40.);
+        float k = 0., l = 0.; for (int i = 0; i < 4; i++) { if (abs(float(i) - nr) < .5) k = b[i]; if (abs(float(i) - nn) < .5) l = b[i]; } k = mix(k, l, f); k = .26 + .74 * k * k; vec3 warm = vec3(1., .74, .4), rot = vec3(1., .13, .06), gold = vec3(1., .47, .1); vC = r > .97 ? warm : r > .7 ? gold : aDat.x > .5 ? warm : mod(arm, 3.) < .5 ? rot : mod(arm, 3.) < 1.5 ? gold : warm; if (aDat.x > .5) k = .8;
+        vec4 q = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * q; float d = length(q.xyz), roh = uPx * aDat.w / max(d, .5); gl_PointSize = clamp(roh, 2.6, 60.); vC *= k * uAn * smoothstep(.7, 3.5, d) * min(1., roh / 2. * .85 + .12) * exp(-d * mix(.00016, .011, uNebel)); if (uAn < .01) gl_Position = vec4(2., 2., 2., 1.); }`,
+      fragmentShader: `varying vec3 vC; void main() { float r = length(gl_PointCoord - .5) * 2.; if (r > 1.) discard; gl_FragColor = vec4(vC * (pow(1. - r, 2.4) * .85 + exp(-r * r * 26.) * 1.), 1.); }` });
     const P = this.licht = new THREE.Points(g, s); P.name = 'riesenrad:birnen'; P.frustumCulled = false; P.renderOrder = 20; P.raycast = () => {}; P.visible = false; this.G.add(P);
   }
   /** Fahrgäste (nur aus der Nähe), dazu die Kassiererin und der Mann am Hebel */
   _leute() {
-    if (!this.ctx.people?.crowd) return; const L = []; this.besetzt.forEach((n, i) => { for (let k = 0; k < n; k++) L.push({ g: i, a: k ? -PI / 2 + .5 : PI / 2 + (i % 2) * .6, anim: ['sit', 'sitclap', 'sit'][(i + k) % 3] }); }); this.L = L; const M = this.menge = warmeMenge(this.ctx, this.m.leute?.warm ?? { value: 0 }, L.length + 2, ['winter', 'kind', 'alltag'], 3, { seed: 71 }), s = saaten(M); this.G.parent.add(M.object3d);
-    L.forEach((p, j) => M.set(j, { x: RAD.x, y: this.y0, z: RAD.z, anim: p.anim, seed: s(j + 3) })); const gross = saaten(M, null, 1), [kx, kz] = welt(-5.2, -2.45), [hx, hz] = welt(-1.75, -1.35); M.set(L.length, { x: kx, y: this.y0 + .12, z: kz, heading: RAD.rot, anim: 'idle', seed: gross(90) }); M.set(L.length + 1, { x: hx, y: this.y0 + RAD.deck, z: hz, heading: RAD.rot - .7, anim: 'arms', seed: gross(97) });
+    if (!this.ctx.people?.crowd) return; const L = []; this.besetzt.forEach((n, i) => { for (let k = 0; k < n; k++) L.push({ g: i, kind: k, a: k ? -PI / 2 + .5 : PI / 2 + (i % 2) * .6, anim: ['sit', 'sitclap', 'sit'][(i + k) % 3] }); }); this.L = L; const M = this.menge = warmeMenge(this.ctx, this.m.leute?.warm ?? { value: 0 }, L.length + 2, ['winter', 'kind', 'alltag'], 3, { seed: 71 }), klein = saaten(M, 1), gross = saaten(M, null, 1); this.G.parent.add(M.object3d);
+    L.forEach((p, j) => M.set(j, { x: RAD.x, y: this.y0, z: RAD.z, anim: p.anim, seed: (p.kind ? klein : gross)(j + 3) })); const [kx, kz] = welt(-5.2, -2.45), [hx, hz] = welt(-1.75, -1.35); M.set(L.length, { x: kx, y: this.y0 + .12, z: kz, heading: RAD.rot, anim: 'idle', seed: gross(90) }); M.set(L.length + 1, { x: hx, y: this.y0 + RAD.deck, z: hz, heading: RAD.rot - .7, anim: 'arms', seed: gross(97) });
   }
   /** Punkt in Gondel i: lokal u (Radebene), h über dem Boden der Gondel, t nach vorn (zum Markt, negativ). Die Gondel pendelt um ihre Achse */
   punkt(i, u, h, t, aus = new THREE.Vector3()) { const a = this.w + i * STUFE, s = this.schwung[i].a, y = GONDEL.boden + h, x = u * cos(s) - y * sin(s), yy = u * sin(s) + y * cos(s), X = sin(a) * RAD.r + x; aus.set(RAD.x + X * C + t * S, this.nabe - cos(a) * RAD.r + yy, RAD.z - X * S + t * C); return aus; }
@@ -64,7 +64,7 @@ export class Riesenrad {
   }
   frame() {
     const { m, ctx } = this; if (!this.G.visible) { if (this.menge) this.menge.object3d.visible = false; return; } if (this.fern < 900 || (this.bild = (this.bild ?? 0) + 1) % 4 === 0) this._stelle(); const dunkel = UM.uDunkel.value, u = this.u; u.uT.value = UM.uZeit.value; u.uAn.value = m.licht * dunkel; this.licht.visible = u.uAn.value > .02; const H = ctx.furniture?.licht?.halo?.material?.uniforms; if (H?.uPx) { u.uPx = H.uPx; u.uNebel = H.uNebel ?? u.uNebel; this.licht.material.uniforms.uPx = u.uPx; this.licht.material.uniforms.uNebel = u.uNebel; }
-    this.rotor.castShadow = this.koerbe.castShadow = ctx.quality > 0 && this.fern < 60 && dunkel < .6; const M = this.menge; if (!M) return; const da = this.fern < 95; M.object3d.visible = da; if (!da) return; const p = this.P ??= new THREE.Vector3(); this.L.forEach((q, j) => { const k = GONDEL.kreis; this.punkt(q.g, sin(q.a) * k, GONDEL.sitz - .42, cos(q.a) * k, p); M.set(j, { x: p.x, y: p.y, z: p.z, heading: RAD.rot + q.a }); });
+    this.rotor.castShadow = this.koerbe.castShadow = ctx.quality > 0 && this.fern < 60 && dunkel < .6; const M = this.menge; if (!M) return; const da = this.fern < 95; M.object3d.visible = da; if (!da) return; const p = this.P ??= new THREE.Vector3(); this.L.forEach((q, j) => { const k = GONDEL.kreis; this.punkt(q.g, sin(q.a) * k, GONDEL.sitz - (q.kind ? .22 : .42), cos(q.a) * k, p); M.set(j, { x: p.x, y: p.y, z: p.z, heading: RAD.rot + q.a }); });
   }
 
   // --- Fahrt ---
@@ -82,10 +82,10 @@ export class Riesenrad {
   }
   _sagt(s) { this.ctx.ui.subtitle?.(null, { de: s }, 4000); }
   _kamera(F) {
-    const { cam, player, settings, input } = this.ctx, Z = new THREE.Vector3(), B = new THREE.Vector3(); let yaw = RAD.rot, pitch = .1, weit = 4.4, taste = 0; F.ich = cam.mode === 'first'; const zeig = () => player.setVisible?.(!F.ich); zeig();
-    cam.override((c, dt) => { if (F.aus) return null; const set = settings ?? this.ctx.settings ?? {}, s = .0024 * (set.sens ?? 1) * (c.fov / 60), l = input.look ?? { x: 0, y: 0 }; yaw = wrap(yaw - l.x * s); pitch = klemm(pitch + l.y * s * (set.invertY ? -1 : 1), F.ich ? -1.1 : -.5, 1.25); if (input.wheel) weit = klemm(weit * (1 + Math.sign(input.wheel) * .12), 2.4, 9);
-      const h = input.down?.('camera'); if (h) taste += dt || .016; else { if (taste > 0 && taste < .35) { F.ich = !F.ich; zeig(); } taste = 0; } const cp = cos(pitch), sp = sin(pitch); B.set(-sin(yaw) * cp, -sp, -cos(yaw) * cp);
-      if (F.ich) { this.punkt(F.g, 0, 1.22, .28, Z); c.position.copy(Z); c.lookAt(Z.add(B)); } else { this.punkt(F.g, 0, 1.15, 0, Z); c.position.copy(Z).addScaledVector(B, -weit); const g = ground(this.ctx, c.position.x, c.position.z) + .4; if (c.position.y < g) c.position.y = g; c.lookAt(Z); } }, { blend: 0 });
+    const { cam, player, settings, input } = this.ctx, Z = new THREE.Vector3(), B = new THREE.Vector3(); let yaw = RAD.rot, pitch = .1, weit = 4.4; F.ich = cam.mode === 'first'; const zeig = () => player.setVisible?.(!F.ich); zeig();
+    cam.override((c) => { if (F.aus) return null; const set = settings ?? this.ctx.settings ?? {}, s = .0024 * (set.sens ?? 1) * (c.fov / 60), l = input.look ?? { x: 0, y: 0 }; yaw = wrap(yaw - l.x * s); pitch = klemm(pitch + l.y * s * (set.invertY ? -1 : 1), F.ich ? -1.1 : -.5, 1.25); if (input.wheel) weit = klemm(weit * (1 + Math.sign(input.wheel) * .12), 2.4, 9);
+      if (input.pressed('camera')) { F.ich = !F.ich; zeig(); } const cp = cos(pitch), sp = sin(pitch); B.set(-sin(yaw) * cp, -sp, -cos(yaw) * cp);
+      if (F.ich) { this.punkt(F.g, 0, 1.36, -.12, Z); c.position.copy(Z); c.lookAt(Z.add(B)); } else { this.punkt(F.g, 0, 1.15, 0, Z); c.position.copy(Z).addScaledVector(B, -weit); const g = ground(this.ctx, c.position.x, c.position.z) + .4; if (c.position.y < g) c.position.y = g; c.lookAt(Z); } }, { blend: 0 });
   }
   /** Fahrt beenden: Blende, aufs Podest, Kamera zurück */
   async aussteigen(ganz = false) {
@@ -93,7 +93,7 @@ export class Riesenrad {
   }
   /** Sofort Schluss. stell: aufs Podest setzen, sonst bleibt man, wo man gerade hingestellt wurde */
   abbruch(stell = true) {
-    const F = this.fahrt; if (!F) return; const { ui, player, cam } = this.ctx; F.aus = true; this.fahrt = null; this.takt = this.tasten = null; this.ziel = null; this.ruhe = 3; if (this.w > TAU) this.w %= TAU; cam.override(null, { blend: 0 }); player.setVisible?.(true); player.person?.play?.('idle'); player.unlock('riesenrad'); if (stell && F.sitzt && !player.vehicle) { const [x, z] = welt(...AUS); this.selbst = true; try { player.teleport(x, z, RAD.rot, this.y0 + RAD.deck + .02); } finally { this.selbst = false; } }
+    const F = this.fahrt; if (!F) return; const { ui, player, cam } = this.ctx; F.aus = true; this.fahrt = null; this.takt = this.tasten = null; this.ziel = null; this.ruhe = 3; if (this.w > TAU) this.w %= TAU; cam.override(null, { blend: 0 }); player.setVisible?.(true); player.person?.play?.('idle'); player.unlock('riesenrad'); if (stell && F.sitzt && !player.vehicle) { const [x, z] = welt(...AUS); this.selbst = true; try { player.teleport(x, z, RAD.rot + PI / 2, this.y0 + RAD.deck + .02); } finally { this.selbst = false; } }
     if (this.m.spiel) this.m.spiel.beschaeftigt = false; ui.objective?.(null); ui.subtitle?.(null, null);
   }
 

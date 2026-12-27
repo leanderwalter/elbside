@@ -27,7 +27,7 @@ export class Leute {
     this._bummler(nl, kinder, gross); this.alle = [...g, ...this.l];
     // Verkäufer und Chor stehen erhöht und bleiben, wo sie sind
     const V = this.B = this.menge(HUETTEN.length + CHOR.length, ['winter', 'koch', 'alltag', 'oma'], 4), koch = saaten(V, 1), rest = saaten(V, null, 1), L = [];
-    for (const h of HUETTEN) if (h.ware !== 'santa') { const [x, z] = lokal(h, h.nr % 2 ? .42 : -.35, .12); L.push({ x, z, y: ground(ctx, h.x, h.z) + .13, h: h.rot + (hash(h.nr) - .5) * .4, anim: ['idle', 'talk', 'wave', 'idle', 'arms'][h.nr % 5], seed: (ESSEN.has(h.ware) ? koch : rest)(h.nr), nr: h.nr, laden: 1, hr: h.rot }); }
+    for (const h of HUETTEN) if (h.ware !== 'santa') { const [x, z] = lokal(h, h.ware === 'handbrot' ? .7 : h.nr % 2 ? .42 : -.35, .12); L.push({ x, z, y: ground(ctx, h.x, h.z) + .13, h: h.rot + (hash(h.nr) - .5) * .4, anim: ['idle', 'talk', 'wave', 'idle', 'arms'][h.nr % 5], seed: (ESSEN.has(h.ware) ? koch : rest)(h.nr), nr: h.nr, laden: 1, hr: h.rot }); }
     const yb = ground(ctx, BUEHNE.x, BUEHNE.z); CHOR.forEach(([x, y, z], i) => { const [a, b] = lokal(BUEHNE, x, z); L.push({ x: a, z: b, y: yb + y, h: BUEHNE.rot, anim: 'sing', seed: rest(i + 40), chor: 1 }); }); this.fest = L; L.forEach((p, i) => V.set(i, { x: p.x, y: p.y, z: p.z, heading: p.h, anim: p.anim, seed: p.seed }));
     const R = this.R = this.menge(6, ['kind', 'winter'], 2), rk = saaten(R, 0); this.reiter = [0, 2, 3, 6, 9, 11].map((t, i) => ({ t, i })); for (const r of this.reiter) R.set(r.i, { x: KARUSSELL.x, y: 0, z: KARUSSELL.z, anim: r.i % 3 === 1 ? 'sitclap' : 'sit', seed: rk(r.i) });
     // Schatten: grobe Ersatzkörper, die niemand sieht (im Bild nur ihre Schatten)
