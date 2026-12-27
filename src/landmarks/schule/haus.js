@@ -252,7 +252,7 @@ export class Haus {
     const g = '#2d2b2a', b = this.b; b.gelaender([[E.x1 + .06, 28.0], [E.x1 + .06, E.z0 - .1]], E.dach, { stab: true, col: g }); // außen am Lukenrand
     this.koerper(R4(E.x0, E.z0, E.x1, 27.08), E.y - .25, E.y, { walkable: true, kind: 'solid' });
     // Mauern des Turmaufsatzes, im Norden mit Durchlass über der Treppe
-    for (const q of [R4(-21.39, 28.13, -21.0, 31.35), R4(-18.16, 28.13, -17.87, 31.35), R4(-21.39, 31.01, -17.87, 31.35), R4(E.x1, 28.13, -17.87, 28.47)]) this.koerper(q, 34, 36.6, { kind: 'wand' });
+    for (const q of [R4(-21.39, 28.13, -21.0, 31.35), R4(-18.16, 28.13, -17.87, 31.35), R4(-21.39, 31.01, -17.87, 31.35), R4(E.x1, 28.13, -17.87, 28.47)]) this.koerper(q, q[1][0] - q[0][0] < 2 && q[0][0] > -20 ? 34.2 : 34, 36.6, { kind: 'wand' }); // über der Treppe etwas höher, sonst stößt man abwärts mit dem Kopf an
   }
   /** Stufe vor höher gelegenen Dachtüren, Schwellen, Geländer an den Galerien */
   _simse() {
