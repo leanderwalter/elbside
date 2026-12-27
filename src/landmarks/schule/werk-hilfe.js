@@ -1,19 +1,20 @@
-// Hilfen für raum-werk.js, raum-kunst.js und raum-keller.js: Möbel an die Wand stellen, eigene Stücke bauen, bewegliche Teile, Farbsockel, Dampf. Kein Raummodul (keine typen).
+// Hilfen für raum-werk.js, raum-kunst.js und raum-keller.js: Möbel an die Wand stellen, eigene Stücke bauen, bewegliche Teile, Wände, Dampf. Kein Raummodul (keine typen).
 //   const Z = new Raum(b, R, H, { ersatz })     Stoffe zusammenlegen, Bodenschatten an
 //   Z.an('regal', 'x0', a, o)   Wandmöbel an die Seite, a = z (x0/x1) oder x (z0/z1), o.ab = Abstand · Z.st('sofa', x, z, rot, o, y)   frei · Plätze gehen von selbst an H.platz
 //   Z.form(fn, x, z, { rot = π, y })     eigenes Stück aus einer Form; rot π = örtliche Achsen liegen wie im Haus, fn(F) zeichnet um 0,0
 //   Z.teil(fn, x, y, z, { rot, achse })  dasselbe als bewegliche Gruppe (y über dem Fußboden) · Z.wand(seite, a, ab) → [x, z, rot]
-//   Z.bild(seite, name, a, y, w, h, o) · Z.wechsler(namen, …) → zeige(i) · Z.sockel(farbe, streifen) gemalter Sockel mit Wellenkante um den ganzen Raum
+//   Z.bild(seite, name, a, y, w, h, o) · Z.wechsler(namen, …) → zeige(i) · Z.kleid(o) Sockel in der Etagenfarbe samt Schaltern und Steckdosen · Z.beton(o) Sichtbeton (beide fach-wand.js)
 //   Z.tu(x, z, text, fn, r) · Z.ton(name, x, y, z, o) · Z.sag(text, icon) · Z.jedes(fn(dt)) · Z.dampf(x, y, z) → puffe(n) · Z.fertig() = Rückgabe des Moduls
 import * as THREE from 'three';
 import * as M from './moebel.js';
-import { Form, lage, eck, ellipse, ton, BUNT, F_ } from './moebel-form.js';
+import { Form, lage, eck, ellipse, ton, F_ } from './moebel-form.js';
+import { wandkleid, sichtbeton, BUNT } from './fach-wand.js';
 import { schattenStoff } from './moebel.js';
 import { bild, liegend } from './bilder.js';
 export { Form, lage, eck, ellipse, ton, BUNT, F_, M, bild, liegend };
 export const PI = Math.PI, N = 0, S = PI, W = PI / 2, O = -PI / 2; // Blickrichtungen im Haus: Norden, Süden, Westen, Osten
 const DREH = { x0: O, x1: W, z0: S, z1: N }, RY = { x0: PI / 2, x1: -PI / 2, z0: 0, z1: PI };
-export const HOLZ = '#c08a52', TON = '#a8674a';
+export const HOLZ = '#b0906a', TON = '#a8674a';
 
 export class Raum {
   constructor(b, R, H, { ersatz = {} } = {}) { this.b = b; this.R = R; this.H = H; this.y = R.y; this.r = b.r; this.lauf = []; this.los = []; b.def('schatten', schattenStoff(), { noShadow: true }); b.ersatz = { papier: 'lack', fliese: 'lack', gold: 'metall', keramik: 'lack', glas: 'lack', ...ersatz }; }
@@ -45,18 +46,8 @@ export class Raum {
   tu(x, z, text, fn, r = 1.2) { return this.b.tu(x, z, this.y, text, fn, { r }); }
   /** wo steht die Figur (örtlich) */
   figur() { const p = this.H.ctx.player?.pos; return p ? this.b.l(p.x, p.z) : [this.R.x0, this.R.z0]; }
-  /** gemalter Wandsockel mit Wellenkante; Fenster und Türen bleiben frei */
-  sockel(c, c2, { h = 1.28, k = 'lack', welle = .07 } = {}) {
-    const { b, R } = this, P = R.umriss ?? [[R.x0, R.z0], [R.x1, R.z0], [R.x1, R.z1], [R.x0, R.z1]], mx = (R.x0 + R.x1) / 2, mz = (R.z0 + R.z1) / 2, ph = this.r() * 6, d = .006, e = .002;
-    for (let i = 0; i < P.length; i++) {
-      let p = P[i], q = P[(i + 1) % P.length]; const L = Math.hypot(q[0] - p[0], q[1] - p[1]); let r = [(q[0] - p[0]) / L, (q[1] - p[1]) / L]; if (-r[1] * (mx - p[0]) + r[0] * (mz - p[1]) < 0) { [p, q] = [q, p]; r = [-r[0], -r[1]]; }
-      const n = [-r[1], r[0]], u = Math.abs(r[0]) > .98 ? 0 : Math.abs(r[1]) > .98 ? 1 : -1, s = u < 0 ? 'x1' : u ? (Math.abs(p[0] - mx) > 0 && p[0] < mx ? 'x0' : 'x1') : p[1] < mz ? 'z0' : 'z1', at = (t, y, o) => [p[0] + r[0] * t + n[0] * o, this.y + y, p[1] + r[1] * t + n[1] * o];
-      const fen = (R.fenster ?? []).filter((f) => f.seite === s && (u >= 0 || !R.K?.fenster || R.K.fenster.some((g) => Math.abs((g.p[0] - p[0]) * n[0] + (g.p[2] - p[1]) * n[1]) < .5 && Math.abs(g.p[1] - (f.y0 + f.y1) / 2) < .06))), tu = (R.tueren ?? []).filter((t) => Math.abs((t.x - p[0]) * n[0] + (t.z - p[1]) * n[1]) < .4), m = Math.ceil(L / .32), H = (t) => h + welle * (Math.sin(t * 1.9 + ph + i) + .5 * Math.sin(t * 4.1 + 2 * ph));
-      const deckel = (t0, t1) => { let y = 9; for (const f of fen) for (const w of u < 0 ? [0, 1] : [u]) { const a = [0, 1].map((k) => p[w] + r[w] * (k ? t1 : t0)); if (Math.max(...a) > f.a0 - .1 && Math.min(...a) < f.a1 + .1) y = Math.min(y, f.y0 - this.y - .07); } return y; };
-      const kn = new Set(Array.from({ length: m + 1 }, (_, j) => j / m * L)); for (const t of tu) { const w = (t.x - p[0]) * r[0] + (t.z - p[1]) * r[1]; for (const g of [-1, 1]) { const v = w + g * (t.b / 2 + .11); if (v > 0 && v < L) kn.add(v); } } if (u >= 0) for (const f of fen) for (const a of [f.a0 - .1, f.a1 + .1]) { const v = (a - p[u]) * r[u]; if (v > .01 && v < L - .01) kn.add(v); } const K = [...kn].sort((x, y) => x - y);
-      for (let j = 1; j < K.length; j++) { const a = K[j - 1], z = K[j], t = (a + z) / 2; if (z - a < .004 || tu.some((o) => Math.abs((o.x - p[0]) * r[0] + (o.z - p[1]) * r[1] - t) < o.b / 2 + .1)) continue; const g = deckel(a + .002, z - .002), y0 = Math.min(g, H(a)), y1 = Math.min(g, H(z)); if (g < .2) continue; b.quad(k, at(a, .1, d), at(z, .1, d), at(z, y1, d), at(a, y0, d), c); const v0 = Math.min(g, H(a) + .09), v1 = Math.min(g, H(z) + .09); if (v0 - y0 > .01 || v1 - y1 > .01) b.quad(k, at(a, y0, d - e), at(z, y1, d - e), at(z, v1, d - e), at(a, v0, d - e), c2); }
-    }
-  }
+  kleid(o) { wandkleid(this.b, this.R, o); }
+  beton(o) { sichtbeton(this.b, this.R, o); }
   /** Dampf: ein paar Wölkchen, die aufsteigen und dabei wachsen. puffe(n) schickt n los */
   dampf(x, y, z, { n = 5, s = 1, hoch = 1.1, k = 'glas', c = '#ffffff', schub = [0, 0] } = {}) {
     const alt = this.b.ersatz.glas; this.b.ersatz.glas = 'glas'; const F = new Form({ roh: true }); for (const [a, h, e, r] of [[0, 0, 0, .1], [.07, .05, .02, .075], [-.06, .06, .03, .07], [.01, .1, -.05, .065]]) F.kugel(k, a, h, e, r, c, 8); const L = Array.from({ length: n }, () => { const g = this.gruppe(F, x, y, z); g.visible = false; g.userData.t = 9; return g; }); this.b.ersatz.glas = alt; let warte = 0, takt = 0; const y0 = this.y + y;
