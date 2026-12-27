@@ -17,7 +17,7 @@ export class Winter {
     if (erst) return; for (const q of [...p.pool]) if (!q.aktiv) { q.entsorgen(); p.pool.splice(p.pool.indexOf(q), 1); } else if (!q.fremd && q.T.winter) q.fort = true; p.kandidaten = null; // andere Leute, andere Mitbringsel; umgezogen wird in people.js
   }
   /** Schneedecke an der Stelle (ohne Dächer, Räume, Wasser und geräumte Fahrbahn) */
-  schnee(x, z, y) { const { ctx } = this, w = ctx.world; if (U.snow.value < .3 || w.waterDepth(x, z) > .02) return 0; const h = w.height(x, z); if (y != null && y - h > .6) return 0; const k = TIEF[w.surface(x, z)] ?? 1; return k && ctx.innen?.at?.(x, h + 1, z) ? 0 : k; }
+  schnee(x, z, y) { const { ctx } = this, w = ctx.world; if (U.snow.value < .3 || w.inGrube?.(x, z) /* im Schulhaus, auch im Keller unter dem Gelände */ || w.waterDepth(x, z) > .02) return 0; const h = w.height(x, z); if (y != null && y - h > .6) return 0; const k = TIEF[w.surface(x, z)] ?? 1; return k && ctx.innen?.at?.(x, h + 1, z) ? 0 : k; }
   /** ein Fußabdruck; f = 1 rechts, -1 links */
   tritt(x, y, z, h, f, g = 1, art = 0) {
     const w = this.ctx.world, X = x + cos(h) * f * .1 * g, Z = z - sin(h) * f * .1 * g, a = this.schnee(X, Z, y); if (a < .1) return; const t = w.height(X, Z), b = this.p.belag(X, Z); this.spuren.neu(X, t + b, Z, h - f * .09, art, { l: .165 * g, b: .082 * g, a: a * (.8 + random() * .2), n: w.normal(X, Z, this.nv ??= new this.ctx.THREE.Vector3()) });
