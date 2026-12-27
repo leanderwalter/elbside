@@ -9,6 +9,7 @@ import { pegel, boden } from './terrain-werk.js';
 import { oderSelbst } from '../core/oder-selbst.js';
 import { baumreihen } from './terrain-horizont.js';
 import { flicken } from './terrain-grube.js';
+import { HOF_FS, hofMap } from './terrain-hof.js';
 
 const W = 2561, H = 1921, STEP = 4, N0 = 128, STUFEN = 5;
 const RAUSCH = 8, SCHICHTEN = 9; // Schicht 8 des Textur-Feldes = vier Rauschfelder
@@ -136,6 +137,7 @@ vec3 fotoAn(vec2 P, vec2 gx, vec2 gy, float weich, float D){
 float strichF(float x, float w, float aa) { aa = max(aa, .02); return clamp((min(x + aa*.5, w*.5) - max(x - aa*.5, -w*.5))/aa, 0., 1.); }
 const mat2 DREH = mat2(.7986, .6018, -.6018, .7986);
 vec4 feld = vec4(-1.);
+float hash2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)))*43758.5453); }
 float gewicht(vec3 w, int i) { return i == 0 ? w.x : i == 1 ? w.y : w.z; }
 void lage(int k, vec2 P, vec2 gx, vec2 gy, vec3 foto, vec4 r0, vec4 r1, float fern, out vec3 c, out vec2 n, out float h){
   vec4 K = tab(k, 0), M = tab(k, 1); float s = K.y; vec2 q = P*s; vec4 t;
@@ -156,7 +158,7 @@ void lage(int k, vec2 P, vec2 gx, vec2 gy, vec3 foto, vec4 r0, vec4 r1, float fe
 
 const TERRAIN_MAP = /* glsl */`
 vec2 P = vW.xz; float D = length(vViewPosition); vec2 gx = dFdx(P), gy = dFdy(P); vec2 inn = step(WELT0, P)*step(P, WELT1); float drin = inn.x*inn.y;
-vec4 bd = texture2D(uBoden, ((P - WELT0)*.25 + .5)/vec2(2561., 1921.)); vec2 nn = bd.xy*2. - 1.; nn *= abs(nn); nn *= mix(vec2(-1.), vec2(1.), inn);
+vec4 bd = texture2D(uBoden, ((P - WELT0)*.25 + .5)/vec2(2561., 1921.)); vec2 nn = bd.xy*2. - 1.; nn *= abs(nn); nn *= mix(vec2(-1.), vec2(1.), inn); /*NEIGUNG*/
 float ueber = bd.z*6. - 3., mulde = (bd.w - .5)*2., Ny = sqrt(max(.05, 1. - dot(nn, nn)));
 float lg = log2(max(max(length(gx), length(gy)), 1e-4)*512.); // Rauschen mit einfacher Filterung: spart gegenüber anisotrop den Großteil
 vec4 r0 = textureLod(uDetail, vec3(P*.019, ${RAUSCH}.), lg - 5.72), r1 = textureLod(uDetail, vec3(P*.0041 + .3, ${RAUSCH}.), lg - 7.93);
@@ -169,6 +171,7 @@ if (!grund && welt[4].z < .01) { // Ackerschläge: Frucht statt nackter Boden. N
     float lu = dot(foto, vec3(.2126, .7152, .0722)), gr = smoothstep(-.01, .05, foto.g - max(foto.r, foto.b)*.97); if (na > .001 && rain < .5) feld = fe; foto = mix(foto, fc*clamp(.7 + lu*1.1, .8, 1.15), ak*(1. - .8*gr)); col = foto; }
 }
 if (nah > .003) {
+/*KLASSEN>*/
   vec4 rf = textureLod(uDetail, vec3(P*.13, ${RAUSCH}.), lg - 2.94); vec2 cp = (P - WELT0)*.5 + (r0.xy - .5)*1.3 + (rf.xy - .5)*1.1; ivec2 ci = ivec2(floor(cp)); vec2 cf = cp - vec2(ci) - .5;
   // weiche Klassengrenze: 3 x 3 Nachbarn mit quadratischer Gewichtung, dann die zwei stärksten Klassen
   vec3 wx = vec3(.5*(.5 - cf.x)*(.5 - cf.x), .75 - cf.x*cf.x, .5*(.5 + cf.x)*(.5 + cf.x)), wy = vec3(.5*(.5 - cf.y)*(.5 - cf.y), .75 - cf.y*cf.y, .5*(.5 + cf.y)*(.5 + cf.y)); uint kn = 0u; int a = klasseBei(ci), b = a, k8 = 0; float wa = 0., wb = 0.;
@@ -178,6 +181,7 @@ if (nah > .003) {
   if (drin < .5 && (a == 3 || a == 4 || a == 6 || a == 7 || a > 10 && a < 13)) { a = b = 1; wa = 1.; wb = 0.; }
   float fern = smoothstep(20., 90., D); vec3 ca; vec2 na; float ha; lage(a, P, gx, gy, foto, r0, r1, fern, ca, na, ha); rau = tab(a, 0).w; hart = step(.5, float(tab(a, 0).x > 4.5));
   if (wb > .04) { vec3 cb; vec2 nb; float hb; lage(b, P, gx, gy, foto, r0, r1, fern, cb, nb, hb); float br = .13 + .5*smoothstep(25., 140., D), t = smoothstep(-br, br, (wb - wa) + (hb - ha)*.4); t *= smoothstep(.04, .16, wb); ca = mix(ca, cb, t); na = mix(na, nb, t); rau = mix(rau, tab(b, 0).w, t); hart = mix(hart, step(.5, float(tab(b, 0).x > 4.5)), t); }
+/*<KLASSEN*/
   if (welt[4].z > .01) { spitze = smoothstep(.56, .8, ha + (rf.y - .5)*.35)*(1. - fern*.7); fugen = smoothstep(.42, .2, ha); fleck = r0.y*.42 + r0.w*.1 + rf.z*.42 + textureLod(uDetail, vec3(P*.47, 8.), lg - 1.09).x*.1 + (.4 - ha)*.12; } col = mix(foto, ca, nah); dn = na*nah; rau = mix(1., rau, nah); hart *= nah;
 }
 float mw = 1. - smoothstep(350., 1100., D); if (mw > 0. && D > 8.) { float r2 = textureLod(uDetail, vec3(P.yx*.071 + .4, 8.), lg - 3.82).x; col *= 1. + ((r0.y - .5)*.32 + (r0.w - .5)*.16 + (r2 - .5)*.3)*smoothstep(8., 50., D)*mw*(1. - hart*.7); }
@@ -244,16 +248,34 @@ export default {
       if (k > 1) for (const n of this.gross) { const i = n % W, j = (n / W) | 0, y = this.lv[n] - 60, i1 = Math.min(w - 1, Math.ceil((i + 1) / s)), j1 = Math.min(hh - 1, Math.ceil((j + 1) / s)); for (let J = Math.max(0, Math.floor((j - 1) / s)); J <= j1; J++) for (let I = Math.max(0, Math.floor((i - 1) / s)); I <= i1; I++) if (a[J * w + I] > y) a[J * w + I] = y; } }
   },
 
+  /** Geländematerial; hof = Masken des Schulhofs (Uniforms), dann mit deren Stoffen und den Normalen des Netzes (terrain-hof.js) */
+  _stoff(THREE, hof = null) {
+    const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }); if (hof) { mat.name = 'schulhof'; mat.defines = { ...mat.defines, HOF: 1 }; }
+    mat.onBeforeCompile = (s) => { Object.assign(s.uniforms, this.u, hof);
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec2 aM; uniform float uR[5]; varying vec3 vW;${hof ? ' varying vec3 vNH;' : ''}`)
+        .replace('#include <begin_vertex>', `vec3 transformed = position; { float d = distance(cameraPosition, position), r = uR[int(aM.y + .5)]; transformed.y += aM.x*smoothstep(r*.7, r*.97, d) - max(0., d - 350.)*.0005; } vW = transformed;${hof ? ' vNH = normal;' : ''}`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + TERRAIN_FS + (hof ? HOF_FS : '')).replace('#include <map_fragment>', hof ? hofMap(TERRAIN_MAP) : TERRAIN_MAP).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rau;')
+        .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize((viewMatrix*vec4(Nw, 0.)).xyz), nonPerturbedNormal = normalize((viewMatrix*vec4(Ng, 0.)).xyz);'); };
+    if (hof) mat.customProgramCacheKey = () => 'schulhof'; return mat;
+  },
+  /** Schulhof einhängen (landmarks/schule/hof-boden.js): netze = feine Netze über world.fein, u = Uniforms der Masken. Solange die Kachel in der feinsten Stufe steht, zeichnen sie statt ihrer eigenen Felder; getauscht wird erst, wenn das Programm fertig ist */
+  hofAn(netze, u) {
+    const { THREE, world, scene, programme } = this.ctx, F = world.fein, tx = Math.floor((F.x0 - X0) / TILE), tz = Math.floor((F.z0 - Z0) / TILE), felder = [], g = new THREE.Group(), stoff = this._stoff(THREE, u); g.name = 'schulhof';
+    for (let j = (F.z0 - Z0) / STEP; j < (F.z1 - Z0) / STEP; j++) for (let i = (F.x0 - X0) / STEP; i < (F.x1 - X0) / STEP; i++) felder.push(i - tx * N0 + (j - tz * N0) * N0);
+    for (const n of netze) { const m = new THREE.Mesh(n, stoff); m.name = 'schulhof'; m.receiveShadow = true; m.renderOrder = .5; m.raycast = () => {}; m.matrixAutoUpdate = false; g.add(m); }
+    this.hof = { g, t: tz * NTX + tx, felder, da: false, grob: false }; scene.add(g); programme?.ding(g);
+  },
+  /** je Bild: sichtbar nur mit der feinsten Stufe, ab 70 m Abstand die groben Dreiecke */
+  _hof(c) {
+    const H = this.hof, F = this.ctx.world.fein, pr = this.ctx.programme, d = Math.hypot(Math.max(F.x0 - c.x, 0, c.x - F.x1), Math.max(F.z0 - c.z, 0, c.z - F.z1)), grob = d > (H.grob ? 65 : 70); H.g.visible = this.kachel[H.t].ist === 0;
+    if (grob !== H.grob) { H.grob = grob; for (const { geometry: g } of H.g.children) grob ? g.setDrawRange(g.userData.fein, g.userData.grob) : g.setDrawRange(0, g.userData.fein); }
+    if (!H.da && H.g.visible && (!pr?.kann || pr.steht(H.g))) { H.da = true; this._gruben(); }
+  },
   /* ---- Netz: Stufen 2-4 liegen immer bereit, 0 und 1 in Plätzen, die mit der Kamera wandern */
   _netz(THREE) {
     const vz = (k) => { const n = N0 >> k; return (n + 1) * (n + 1) + 4 * (n + 1); }, iz = (k) => { const n = N0 >> k; return n * n * 6 + 4 * n * 6; }, nT = NTX * NTZ, plaetze = [12, 36];
     const rand = this._rand(THREE), nv = plaetze[0] * vz(0) + plaetze[1] * vz(1) + nT * (vz(2) + vz(3) + vz(4)) + rand.reduce((s, r) => s + r.attributes.position.count, 0) + 6000 /* Flicken um Gruben */, ni = plaetze[0] * iz(0) + plaetze[1] * iz(1) + nT * (iz(2) + iz(3) + iz(4)) + rand.reduce((s, r) => s + r.index.count, 0) + 8000;
-    const mat = this.material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
-    mat.onBeforeCompile = (s) => { Object.assign(s.uniforms, this.u);
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aM; uniform float uR[5]; varying vec3 vW;')
-        .replace('#include <begin_vertex>', `vec3 transformed = position; { float d = distance(cameraPosition, position), r = uR[int(aM.y + .5)]; transformed.y += aM.x*smoothstep(r*.7, r*.97, d) - max(0., d - 350.)*.0005; } vW = transformed;`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + TERRAIN_FS).replace('#include <map_fragment>', TERRAIN_MAP).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rau;')
-        .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize((viewMatrix*vec4(Nw, 0.)).xyz), nonPerturbedNormal = normalize((viewMatrix*vec4(Ng, 0.)).xyz);'); };
+    const mat = this.material = this._stoff(THREE);
     const m = this.mesh = new THREE.BatchedMesh(1024, nv, ni, mat); m.name = 'gelaende'; m.receiveShadow = true; m.castShadow = false; m.frustumCulled = false; m.renderOrder = .5; m.raycast = () => {}; m.matrixAutoUpdate = false; // nach Häusern (spart Füllrate), vor den Straßenbelägen (1, 2)
     // Vorlage je Stufe: Dreiecke gleich, nur die Punkte wechseln
     const vorl = []; for (let k = 0; k < STUFEN; k++) { const n = N0 >> k, z = n + 1, idx = [], e = z * z, v = n / 4; for (let b = 0; b < 16; b++) for (let j = (b >> 2) * v; j < ((b >> 2) + 1) * v; j++) for (let i = (b & 3) * v; i < ((b & 3) + 1) * v; i++) { const a = j * z + i; idx.push(a, a + z, a + 1, a + 1, a + z, a + z + 1); } // in 4 x 4 Stücken hintereinander, siehe _auswahl
@@ -268,8 +290,10 @@ export default {
   },
   /* ---- Gruben (world.grube): In der feinsten Stufe fallen die Felder weg, die den Umriss berühren, dafür zeichnet ein Flicken im selben Netz nur, was außerhalb liegt. Kein discard, kein zweiter Aufruf, alle anderen Kacheln bleiben, wie sie sind. */
   _gruben() {
-    const m = this.mesh, { THREE, world } = this.ctx; for (const p of this.platz[0]) this._loch(p, null); for (const q of this.kachel) if (q.flick) { m.deleteInstance(q.flick.inst); m.deleteGeometry(q.flick.geo); q.flick = null; }
-    for (const f of flicken(THREE, world, this.hk[1])) { const q = this.kachel[f.tz * NTX + f.tx]; if (!q) continue; try { const geo = m.addGeometry(f.g), inst = m.addInstance(geo); m.setMatrixAt(inst, new THREE.Matrix4()); m.setVisibleAt(inst, q.ist === 0); q.flick = { geo, inst, felder: f.felder }; } catch (e) { console.warn('[gelände] kein Platz für die Grube', e); } }
+    const m = this.mesh, { THREE, world } = this.ctx; for (const p of this.platz[0]) this._loch(p, null); for (const q of this.kachel) if (q.flick) { if (q.flick.geo != null) { m.deleteInstance(q.flick.inst); m.deleteGeometry(q.flick.geo); } q.flick = null; }
+    const F = this.hof?.da ? world.fein : null, gruben = F ? world.gruben.filter((g) => !(g.bb[0] > F.x0 && g.bb[2] < F.x1 && g.bb[1] > F.z0 && g.bb[3] < F.z1)) : world.gruben; // im Schulhof schneidet das feine Netz die Grube selbst aus
+    for (const f of flicken(THREE, world, this.hk[1], gruben)) { const q = this.kachel[f.tz * NTX + f.tx]; if (!q) continue; try { const geo = m.addGeometry(f.g), inst = m.addInstance(geo); m.setMatrixAt(inst, new THREE.Matrix4()); m.setVisibleAt(inst, q.ist === 0); q.flick = { geo, inst, felder: f.felder }; } catch (e) { console.warn('[gelände] kein Platz für die Grube', e); } }
+    if (F) { const q = this.kachel[this.hof.t]; if (q.flick) q.flick.felder = [...new Set([...q.flick.felder, ...this.hof.felder])]; else q.flick = { felder: this.hof.felder }; }
     for (const p of this.platz[0]) if (p.t >= 0 && this.kachel[p.t].flick) this._loch(p, this.kachel[p.t].flick.felder);
   },
   /** Felder (i + j * 128) eines Platzes der feinsten Stufe leeren, vorher geleerte wieder füllen */
@@ -323,7 +347,7 @@ export default {
     for (let t = 0; t < this.kachel.length; t++) { const q = this.kachel[t], dx = Math.max(q.x - c.x, 0, c.x - q.x - TILE), dz = Math.max(q.z - c.z, 0, c.z - q.z - TILE), dy = Math.max(q.y0 - c.y, 0, c.y - q.y1); q.d = Math.sqrt(dx * dx + dz * dz + dy * dy); let k = 0; while (k < 4 && q.d >= r[k]) k++; q.soll = k; if (k < 2 && q.geo[k] < 0) fehlt.push(t); }
     if (fehlt.length) { fehlt.sort((a, b) => this.kachel[a].soll - this.kachel[b].soll || this.kachel[a].d - this.kachel[b].d); const t0 = performance.now(); let n = 0;
       for (const t of fehlt) { if (n && performance.now() - t0 > ms) break; const q = this.kachel[t], k = q.soll; let best = null, bd = -1; for (const p of this.platz[k]) { if (p.t < 0) { best = p; break; } const o = this.kachel[p.t]; if (o.soll !== k && o.ist !== k && o.d > bd) { bd = o.d; best = p; } } if (!best) { n++; continue; } if (best.t >= 0) this.kachel[best.t].geo[k] = -1; best.t = t; q.geo[k] = best.id; this._fuelle(k, q.tx, q.tz, best.id, best.v); if (k === 0 && (best.loch || q.flick)) this._loch(best, q.flick?.felder ?? null); q.frisch = true; n++; } }
-    for (const q of this.kachel) { let k = q.soll; if (q.geo[k] < 0) k = q.geo[q.ist] >= 0 && q.ist < 2 ? q.ist : k === 0 && q.geo[1] >= 0 ? 1 : 2; if (k !== q.ist || q.frisch) { q.ist = k; q.frisch = false; m.setGeometryIdAt(q.inst, q.geo[k]); if (q.flick) m.setVisibleAt(q.flick.inst, k === 0); } }
+    for (const q of this.kachel) { let k = q.soll; if (q.geo[k] < 0) k = q.geo[q.ist] >= 0 && q.ist < 2 ? q.ist : k === 0 && q.geo[1] >= 0 ? 1 : 2; if (k !== q.ist || q.frisch) { q.ist = k; q.frisch = false; m.setGeometryIdAt(q.inst, q.geo[k]); if (q.flick?.geo != null) m.setVisibleAt(q.flick.inst, k === 0); } }
     return fehlt.length > 0 && this.kachel.some((q) => q.soll < 2 && q.geo[q.soll] < 0);
   },
 
@@ -378,6 +402,7 @@ export default {
   late(dt, ctx) {
     const c = ctx.camera.position; if (!Number.isFinite(c.x)) return;
     if (this.offen || !this.alt || this.alt.distanceToSquared(c) > 36) { const ms = takt.zeit(ctx, 'gelaende', 3), t0 = performance.now(); if (ms) { (this.alt ??= new ctx.THREE.Vector3()).copy(c); this.offen = this._stufen(c, ms); takt.nimm(ctx, performance.now() - t0); } }
+    if (this.hof) this._hof(c);
     this._wiese(c, ctx);
   },
 };
