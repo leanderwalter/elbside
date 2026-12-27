@@ -16,8 +16,9 @@ import { Chute } from './chute.js';
 import { Hof } from './hof.js';
 import { drueber } from './sicht.js';
 import { waterAt } from './water.js';
+import { HALB } from './drinnen.js';
 
-const R = .3, H = 1.78, STEP = .55, TAU = Math.PI * 2, SIT = .36, WALK = 1.7, RUN = 4.1, SPRINT = 7.8, SWIM_Y = 1.32;
+const R = .3, H = 1.78, STEP = .55, TAU = Math.PI * 2, SIT = .36, WALK = 1.7, RUN = 4.1, FLUR = 3.4 /* gewöhnliches Tempo im Haus */, SPRINT = 7.8, SWIM_Y = 1.32;
 const wrap = (a) => a - TAU * Math.round(a / TAU), clamp = (v, a, b) => v < a ? a : v > b ? b : v, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), pick = (l) => l[Math.random() * l.length | 0], ease = (t) => t * t * (3 - 2 * t);
 const AUA = [{ de: 'Aua.' }, { de: 'Aua! Das Knie!' }, { de: 'Nichts passiert. Fast nichts.' }, { de: 'Uff.' }, { de: 'Das gibt einen blauen Fleck.' }], HIT = [{ de: 'He! Ich geh hier!' }, { de: 'Aua! Zebrastreifen, schon mal gehört?' }, { de: 'Mir geht’s gut. Dem Auto auch?' }, { de: 'Links gucken, rechts gucken. Merk ich mir.' }];
 const EDGE = [{ de: 'Hier endet Wittenberg. Dahinter kommt nur noch Landkarte.' }, { de: 'Weiter geht’s nicht. Käthe wartet mit dem Essen.' }, { de: 'Dort draußen liegt Dessau. Lieber umdrehen.' }];
@@ -31,7 +32,7 @@ const BESETZT = [{ de: 'Besetzt. Und die Tür ist zu.' }, { de: 'Da sitzt schon 
 const DU = { seed: 1, figur: 'held', female: false, age: 29, height: 1.86, fat: -.12, hs: .98, skin: '#d9a178', hair: 'fade', hairColor: '#2a1c14', beard: 'stoppel', outfit: 'held' };
 export default {
   id: 'player', heading: 0, mode: 'foot', locked: false, vehicle: null, platform: null, visible: true, camHidden: false, grounded: true, chuteAllowed: true, canExit: null, fireHandler: null,
-  sprinting: false, tumble: null, climb: null, seat: null, entering: null, near: null, rollt: null, besetzt: null, runter: null, eben: null, ebenT: 0, frueh: 0,
+  sprinting: false, drin: null, tumble: null, climb: null, seat: null, entering: null, near: null, rollt: null, besetzt: null, runter: null, eben: null, ebenT: 0, frueh: 0,
 
   init(ctx) {
     const V = ctx.THREE.Vector3, M = ctx.THREE.Matrix4, Q = ctx.THREE.Quaternion; this.ctx = ctx; this.pos = new V(-40, 0, 20); this.vel = new V(); this.locks = new Set(); this.safe = new V(); this.last = new V(); this.lastO = new V();
@@ -122,15 +123,15 @@ export default {
   // --- Laufen und Springen ---
   _foot(dt) {
     const { input, world, cam, audio, bus } = this.ctx, free = this.free, p = this.pos, v = this.vel; let ix = free ? input.axis('x') : 0, iy = free ? input.axis('y') : 0, m; if (cam?.kehrt && iy < 0) iy = -iy; /* gerade umgedreht: läuft weiter, wohin sie lief */ if (this.ctx.waffe?.dreht) ix *= .15; m = Math.hypot(ix, iy); if (m > 1) { ix /= m; iy /= m; m = 1; }
-    const a = cam?.yaw ?? 0, s = Math.sin(a), c = Math.cos(a), dx = ix * c - iy * s, dz = -ix * s - iy * c, pad = input.lastDevice === 'gamepad' && !input.klein; // ohne Stick wie mit Tasten: halten heißt rennen
+    const drin = this.drin = cam?.drin?.haus(p) ? cam.drin : null; /* im Haus mit Geschossen, siehe drinnen.js */ const a = drin ? drin.richtung(ix, iy) : cam?.yaw ?? 0, s = Math.sin(a), c = Math.cos(a), dx = ix * c - iy * s, dz = -ix * s - iy * c, pad = input.lastDevice === 'gamepad' && !input.klein; // ohne Stick wie mit Tasten: halten heißt rennen
     if (pad && free && input.pressed('sprint')) this.latch = !this.latch; if (m < .3) this.latch = false; const sprint = this.sprinting = free && m > .5 && (pad ? this.latch : input.down('sprint')) && this.stumble < 0;
-    const hv = Math.hypot(v.x, v.z), depth = this.level == null ? 0 : this.level - p.y; let sp = input.down('walk') && free ? WALK : sprint ? SPRINT : pad ? WALK + (RUN - WALK) * clamp((m - .35) / .5, 0, 1) : RUN; if (m < .1) sp = 0;
+    const hv = Math.hypot(v.x, v.z), depth = this.level == null ? 0 : this.level - p.y; let sp = input.down('walk') && free ? WALK : sprint ? SPRINT : pad ? WALK + (RUN - WALK) * clamp((m - .35) / .5, 0, 1) : RUN; if (drin && sp > FLUR && !sprint) sp = FLUR; if (m < .1) sp = 0;
     if (this.stumble > 0) sp *= .3; if (depth > .2) sp *= 1 - Math.min(.6, depth * .55);
     // Neigung: bergauf zäher, zu steil rutscht
     this.slide = false; const nr = this._normal(p.x, p.z, this.g); if (this.grounded && nr.y < .999) { const up = m > .1 ? -(nr.x * dx + nr.z * dz) / m / nr.y : 0; sp *= clamp(1 - up * .55, .4, 1.12); const lim = this.g?.kind === 'terrain' ? .7 : .6; if (nr.y < lim) { this.slide = true; const k = 13 * dt / Math.hypot(nr.x, nr.z); v.x += nr.x * k; v.z += nr.z * k; const q = v.x * nr.x + v.z * nr.z; if (q < 0) { const l = nr.x * nr.x + nr.z * nr.z; v.x -= q * nr.x / l; v.z -= q * nr.z / l; } } }
     const k = m > .1 ? 1 / m : 0, tx = dx * k * sp, tz = dz * k * sp, ex = tx - v.x, ez = tz - v.z, el = Math.hypot(ex, ez), acc = (this.slide ? 5 : this.grounded ? sp ? sprint ? 24 : 30 : 32 : this.ballistic ? 3.5 : sp ? 12 : 1.2) * dt, f = el > acc && el > 1e-6 ? acc / el : 1; v.x += ex * f; v.z += ez * f;
     // Drehen
-    if (this.slide) this.heading += wrap((hv > 2 ? Math.atan2(-v.x, -v.z) : Math.atan2(-nr.x, -nr.z)) - this.heading) * (1 - Math.exp(-9 * dt)); else if (m > .1) { const d = wrap(Math.atan2(-dx, -dz) - this.heading), t = d * (1 - Math.exp(-(this.grounded ? hv > 5.5 ? 10 : 15 : 6) * dt)); this.heading = wrap(this.heading + t); this.lean = damp(this.lean, clamp(t / dt * hv * .004, -.12, .12), 9, dt); if (sprint && this.grounded && hv > 6 && Math.abs(d) > 2.2 && this.since > .35) { this.since = 0; this._dust(9, 1.6); audio.play('step-gravel', { pos: p, vol: .5, rate: .8 }); } } else { this.lean = damp(this.lean, 0, 9, dt); if (cam?.mode === 'first' && free) this.heading += wrap(a - this.heading) * (1 - Math.exp(-14 * dt)); }
+    if (this.slide) this.heading += wrap((hv > 2 ? Math.atan2(-v.x, -v.z) : Math.atan2(-nr.x, -nr.z)) - this.heading) * (1 - Math.exp(-9 * dt)); else if (m > .1) { const d = wrap(Math.atan2(-dx, -dz) - this.heading), t = d * (1 - Math.exp(-(this.grounded ? drin ? 21 : hv > 5.5 ? 10 : 15 : 6) * dt)); this.heading = wrap(this.heading + t); this.lean = damp(this.lean, clamp(t / dt * hv * .004, -.12, .12), 9, dt); if (sprint && this.grounded && hv > 6 && Math.abs(d) > 2.2 && this.since > .35) { this.since = 0; this._dust(9, 1.6); audio.play('step-gravel', { pos: p, vol: .5, rate: .8 }); } } else { this.lean = damp(this.lean, 0, 9, dt); if (cam?.mode === 'first' && free) this.heading += wrap(a - this.heading) * (1 - Math.exp(-14 * dt)); }
     this.pitch = damp(this.pitch, this.grounded ? clamp((sprint ? -.05 : 0) + (sp < hv - 1.5 ? .09 : 0), -.1, .1) : 0, 8, dt);
     // Springen, Hochziehen
     if (free && input.pressed('jump')) this.jumpBuf = .14; else this.jumpBuf -= dt; this.coyote = this.grounded ? .12 : this.coyote - dt; const fx = m > .1 ? dx * k : -Math.sin(this.heading), fz = m > .1 ? dz * k : -Math.cos(this.heading);
@@ -140,6 +141,7 @@ export default {
     } else if (free && this.wall && m > .5 && (this.fxT = (this.fxT ?? 0) + 1) % 3 === 0) { // von selbst: im Sprung an die Kante, im Sprint über Niedriges
       if (!this.grounded && v.y < 3 && v.y > -13) { const L = this._ledge(fx, fz, 1.95, .35); if (L && L.y - (this.jumpY ?? p.y) < 2.9 && L.h > .2) return this._climbUp(L); } else if (sprint) { const L = this._ledge(fx, fz, 1.25, .45); if (L) return this._climbUp(L); }
     }
+    if (drin && sp && this.grounded && !this.slide) drin.fuehre(p, v, dx * k, dz * k, this.wall, dt);
     this._move(dt, STEP);
     // Laufbild
     if (this.climb || this.tumble || this.mode !== 'foot') return; const nv = Math.hypot(v.x, v.z);
@@ -152,12 +154,12 @@ export default {
   _normal(x, z, g) { const n = this.n; if (!g || g.kind === 'terrain') return this.ctx.world.normal(x, z, n); const t = g.collider?.top; if (!t) return n.set(0, 1, 0); const e = .22, y = t(x, z) ?? g.y, q = (X, Z) => { const v = t(X, Z); return v == null || Math.abs(v - y) > 1.2 ? null : v; }, ax = q(x - e, z), bx = q(x + e, z), az = q(x, z - e), bz = q(x, z + e), sx = ax != null && bx != null ? (ax - bx) / 2 / e : ax != null ? (ax - y) / e : bx != null ? (y - bx) / e : 0, sz = az != null && bz != null ? (az - bz) / 2 / e : az != null ? (az - y) / e : bz != null ? (y - bz) / e : 0; return Math.abs(sx) + Math.abs(sz) > 4 ? n.set(0, 1, 0) : n.set(sx, 1, sz).normalize(); },
   /** ein Schritt mit Kollision, Boden, Schwerkraft */
   _move(dt, step) {
-    const { world } = this.ctx, p = this.pos, v = this.vel, moving = this.platform && this.pv && Math.hypot(this.pv.x, this.pv.z) > 1.5; this.wall = null; const vy0 = v.y;
+    const { world } = this.ctx, p = this.pos, v = this.vel, moving = this.platform && this.pv && Math.hypot(this.pv.x, this.pv.z) > 1.5; this.wall = null; const vy0 = v.y, r = this.drin ? HALB : R;
     if (!this.grounded) { this.airT += dt; const g = this.ballistic ? 9.81 : v.y > 0 ? this.ctx.input.down('jump') || this.tumble ? 15 : 27 : v.y > -17 ? 18 : 9.81; v.y = Math.max(-54, v.y - g * dt); this.topY = Math.max(this.topY, p.y); } else this.airT = 0; const vy = this.grounded ? 0 : (vy0 + v.y) / 2; // Mittel aus altem und neuem Tempo: gleiche Sprunghöhe bei jeder Bildrate
     const l = Math.hypot(v.x, v.z) * dt, n = Math.max(1, Math.ceil(l / .22)); for (let i = 0; i < n; i++) {
       const nx = p.x + v.x * dt / n, nz = p.z + v.z * dt / n; if (moving) { p.x = nx; p.z = nz; continue; }
-      const q = world.collideCircle(nx, nz, R, p.y, H, this.grounded ? .5 : .28); if (q.hit) { const D = Math.hypot(q.x - nx, q.z - nz); if (D > .75 && this.fresh-- < 0 && (this.stuck = (this.stuck ?? 0) + 1) < 40) { v.x *= .5; v.z *= .5; break; } this.stuck = 0; const k = v.x * q.nx + v.z * q.nz; if (k < 0) { v.x -= k * q.nx; v.z -= k * q.nz; } this.wall = q; } p.x = q.x; p.z = q.z;
-      this._blocks(R);
+      const q = world.collideCircle(nx, nz, r, p.y, H, this.grounded ? .5 : .28); if (q.hit) { const D = Math.hypot(q.x - nx, q.z - nz); if (D > .75 && this.fresh-- < 0 && (this.stuck = (this.stuck ?? 0) + 1) < 40) { v.x *= .5; v.z *= .5; break; } this.stuck = 0; const k = v.x * q.nx + v.z * q.nz; if (k < 0) { v.x -= k * q.nx; v.z -= k * q.nz; } this.wall = q; } p.x = q.x; p.z = q.z;
+      this._blocks(r);
     }
     const oy = p.y; if (!this.grounded) { if (!(vy > 0 && !moving && this._ceiling(vy * dt))) p.y += vy * dt; }
     const g = this.g = this.ground(p.x, p.z, Math.max(oy, this.grounded ? oy : p.y), this.grounded ? step : .3);
