@@ -24,30 +24,30 @@ float sFuge( vec2 p, float w ) { vec2 f = abs( fract( p ) - .5 ), a = fwidth( p 
 		float h = vL.w, g = fwidth( h ) + .002, d = h - 1.34, f = weltRausch( q * vec2( 1.7, 2.6 ) );
 		if ( vL.z > 0. ) { int i = int( vL.z + .001 ) - 1; diffuseColor.rgb = mix( mix( diffuseColor.rgb, sStreifen[ i ] * diffuseColor.g * 1.18, 1. - smoothstep( .035 - g, .035 + g, d ) ), sSockel[ i ] * diffuseColor.g * 1.18, 1. - smoothstep( - .035 - g, - .035 + g, d ) ); }
 		if ( h < 1.25 ) {
-			float s = weltRausch( q * vec2( 3.1, 27. ) + 5. ) * weltRausch( q * vec2( 1.3, 7. ) );
+			float s = weltRausch( q * vec2( 9., 61. ) + 5. ) * weltRausch( q * vec2( 1.7, 3.1 ) );
 			diffuseColor.rgb *= mix( vec3( 1. ), vec3( .8, .76, .7 ), ( 1. - smoothstep( .08, .35 + .8 * f, h ) ) * .75 );
-			diffuseColor.rgb *= 1. - .3 * smoothstep( .5, .68, s ) * smoothstep( 1.2, .5, h );
+			diffuseColor.rgb *= 1. - .13 * smoothstep( .42, .62, s ) * smoothstep( 1., .3, h );
 		}
 		diffuseColor.rgb *= 1. - .3 * exp( - h * 7. ); diffuseColor.rgb = mix( vec3( .02 ), diffuseColor.rgb, smoothstep( .085, .09 + g, h ) );
 	}
 	if ( sArt > .5 && sArt < 1.5 ) { // Terrazzo: graue Masse, helle und dunkle Körner in zwei Größen, Platten 40 x 40 mit schmaler Fuge, Laufspuren
-		vec2 k = q * 88.; float w = max( fwidth( k.x ), fwidth( k.y ) ), nah = 1. - smoothstep( .35, 1.3, w ), r = weltHash( floor( k + weltHash( floor( k.yx * .5 ) ) * .7 ) + 3. ), m = weltRausch( q * 1.1 ), z = weltRausch( q * 23. );
-		diffuseColor.rgb *= ( .86 + .2 * m ) * ( .94 + .12 * z ); diffuseColor.rgb *= 1. + nah * ( step( .87, r ) * vec3( .62, .58, .5 ) - step( r, .24 ) * vec3( .42, .44, .48 ) );
+		vec2 k = q * 88.; float w = max( fwidth( k.x ), fwidth( k.y ) ), nah = 1. - smoothstep( .35, 1.3, w ), r = weltHash( floor( k ) + 3. ), r2 = weltHash( floor( k ) + 11. ), korn = 1. - smoothstep( .3 + .22 * r2, .42 + .22 * r2, length( ( fract( k ) - .5 + ( r2 - .5 ) * .25 ) * vec2( .75 + .5 * r2, 1.2 - .45 * r2 ) ) ), m = weltRausch( q * 1.1 ), z = weltRausch( q * 23. );
+		diffuseColor.rgb *= ( .86 + .2 * m ) * ( .94 + .12 * z ); diffuseColor.rgb *= 1. + nah * korn * ( step( .8, r ) * vec3( .62, .58, .5 ) - step( r, .3 ) * vec3( .42, .44, .48 ) );
 		if ( vL.z > - 1.5 ) { diffuseColor.rgb *= .95 + .1 * weltHash( floor( q / .4 ) + 7. ); diffuseColor.rgb *= 1. - .42 * sFuge( q / .4, .006 ); } sMatt = .5 + .5 * m;
 	} else if ( sArt > 1.5 && sArt < 2.5 ) { vec2 i = floor( q / .15 ); diffuseColor.rgb *= .95 + .1 * weltHash( i + 1. ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .42, .41, .39 ), sFuge( q / .15, .02 ) ); // Wandfliesen 15 x 15
 	} else if ( sArt > 2.5 && sArt < 3.5 ) { // Linoleum: fein marmoriert, matt, mit stumpfen Laufspuren und ein paar Absatzstrichen
 		float m = weltRausch( q * .9 + 3. ), s = weltRausch( q * vec2( 5., 13. ) + weltRausch( q * 3.1 ) * 1.6 ), t = weltRausch( q * vec2( 37., 61. ) ), a = weltRausch( q * vec2( 2.3, 31. ) + 9. ) * weltRausch( q.yx * vec2( 1.9, 6. ) + 2. );
-		diffuseColor.rgb *= ( .9 + .11 * s + .06 * t ) * ( .93 + .12 * m ); diffuseColor.rgb *= 1. - .2 * smoothstep( .6, .74, a ); sMatt = .22 + .3 * m;
+		diffuseColor.rgb *= ( .9 + .11 * s + .06 * t ) * ( .93 + .12 * m ); diffuseColor.rgb *= 1. - .09 * smoothstep( .6, .8, a ); sMatt = .22 + .3 * m;
 	} else if ( sArt > 3.5 && sArt < 4.5 ) { // Rauputz: feines Korn, ganz schwache Flecken
 		vec2 k = q * 130.; float w = max( fwidth( k.x ), fwidth( k.y ) ), r = weltRausch( k ) * .6 + weltRausch( k * .43 + 7. ) * .4; diffuseColor.rgb *= 1. + ( r - .5 ) * .3 * ( 1. - smoothstep( .5, 1.6, w ) ); diffuseColor.rgb *= .97 + .05 * weltRausch( q * .8 );
 	} else if ( sArt > 8.5 && vL.z < - 2.5 ) { vec2 k = abs( fract( vWP.xz / .11 ) - .5 ); diffuseColor.rgb *= 1. - .34 * smoothstep( .36, .44, max( k.x, k.y ) ); } // Rasterleuchte
 }
 `, LICHTAUS = /* glsl */`
 {
-	vec2 l = vL.xy; if ( l.x + l.y < .001 ) l = vec2( .5, .5 ); vec3 g = l.x * sTag * mix( vec3( .93, .985, 1.05 ), vec3( 1.06, 1., .9 ), smoothstep( .2, .95, l.x ) ) + l.y * sLampe; float rel = 1. + dot( normal - nonPerturbedNormal, vec3( .25, .7, .35 ) ) * .85; // am Fenster warm, hinten kühl
+	vec2 l = vL.xy; if ( l.x + l.y < .001 ) l = vec2( .5, .5 ); vec3 g = l.x * sTag * mix( vec3( .97, .995, 1.02 ), vec3( 1.07, 1., .9 ), smoothstep( .2, .95, l.x ) ) + l.y * sLampe; float rel = 1. + dot( normal - nonPerturbedNormal, vec3( .25, .7, .35 ) ) * .85; // am Fenster warm, hinten kühl
 	if ( sFuss.w > 0. && vWN.y > .6 ) { vec3 P = ( vec4( - vViewPosition, 0. ) * viewMatrix ).xyz + cameraPosition - sFuss.xyz; if ( abs( P.y ) < .35 ) g *= 1. - sFuss.w * ( 1. - smoothstep( .08, .52, length( P.xz ) ) ); }
 	reflectedLight.directDiffuse = reflectedLight.indirectDiffuse = reflectedLight.directSpecular = vec3( 0. ); reflectedLight.indirectSpecular *= sGlanz * ( .25 + .75 * min( 1., l.x + l.y * .5 ) );
-	if ( sMatt > 0. ) { reflectedLight.indirectSpecular *= .3; float F = 1. - clamp( dot( nonPerturbedNormal, geometryViewDir ), 0., 1. ); F *= F; totalEmissiveRadiance += g * sMatt * F * F * .5; } // Böden spiegeln die hellen Wände, nicht den Himmel
+	if ( sMatt > 0. ) { reflectedLight.indirectSpecular *= .1; float F = 1. - clamp( dot( nonPerturbedNormal, geometryViewDir ), 0., 1. ); F *= F; totalEmissiveRadiance += g * sMatt * F * F * .5; } // Böden spiegeln die hellen Wände, nicht den Himmel
 	totalEmissiveRadiance += sArt > 8.5 ? diffuseColor.rgb * ( sLampe * 3.2 + .28 ) : diffuseColor.rgb * g * rel * ( 1. - .45 * metalness );
 }
 `, KURZ = /* glsl */`
@@ -88,7 +88,7 @@ export const zuerst = (m) => { if (!m.material.transparent && !m.renderOrder) m.
 const c1 = new THREE.Color();
 /** je Bild: Tageslicht folgt dem Himmel, Lampen brennen tags gedimmt */
 export function lichtwerte(ctx) {
-  const s = ctx.sky, n = s?.night ?? 0, h = s?.hemi?.color, L = LICHT; if (h) { L.sTag.value.copy(h).multiplyScalar(.57).add(c1.copy(s.sun?.color ?? c1.setRGB(0, 0, 0)).multiplyScalar(.052)); }
+  const s = ctx.sky, n = s?.night ?? 0, h = s?.hemi?.color, L = LICHT; if (h) { L.sTag.value.copy(h).multiplyScalar(.57).add(c1.copy(s.sun?.color ?? c1.setRGB(0, 0, 0)).multiplyScalar(.052)); const T = L.sTag.value, g = T.r * .3 + T.g * .55 + T.b * .15; T.lerp(c1.setRGB(g * 1.03, g, g * .94), .6 - .3 * n); } // Himmelsblau zurücknehmen: helle Wände färben das Licht im Haus um
   const l = .36 + .5 * n; L.sLampe.value.setRGB(l, l * .93, l * .8); L.sGlanz.value = .55 - .25 * n;
 }
 
