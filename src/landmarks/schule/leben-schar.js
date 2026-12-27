@@ -77,7 +77,7 @@ export class Schar {
   /** etwa dreimal je Sekunde: Räume und Flure rund um die Figur abgleichen */
   planen(px, py, pz, e) {
     if (!this.fertig) return; const { S } = this; if (e !== this.e) { this.leere(); this.e = e; } if (e < 0) return;
-    const nah = S.raeume.filter((z) => z.an && z.R.etage === e && z.s.art === 'raum').map((z) => [z, z.weit(px, py, pz) - (z.R === S.raum ? 9 : 0) - (this.raeume.has(z.id) ? .8 : 0)]).sort((p, q) => p[1] - q[1]).slice(0, RAEUME).map((q) => q[0]);
+    const nah = S.raeume.filter((z) => z.an && z.R.etage === e && (z.s.art === 'raum' || z.R.typ === 'loggia')).map((z) => [z, z.weit(px, py, pz) - (z.R === S.raum ? 9 : 0) - (this.raeume.has(z.id) ? .8 : 0)]).sort((p, q) => p[1] - q[1]).slice(0, RAEUME).map((q) => q[0]);
     for (const U of [...this.raeume.values()]) if (!nah.includes(U.z) && (!U.z.sicht || !U.z.an)) this.raumWeg(U); for (const z of nah) if (!this.raeume.has(z.id) && this.raeume.size < RAEUME + 1) this.raumDazu(z);
     for (const t of ['S', 'N', 'M']) if (hatFlur(t, e)) { const F = this.flure.get(t); if (!F) this.flurDazu(t); else { const an = !!S.zelle(F.id)?.an; if (an && !F.an) { F.orte = gruppenorte(this.ctx, this.b, S, t, e); for (const a of [...F.leute]) if (a.gruppe && !a.pfad && !F.orte.some((o) => Math.abs(o.s - a.gruppe.o.s) < .1)) this.frei(a); } F.an = an; } }
     // Nachschub: fehlende Leute kommen zu einer Tür herein, einer nach dem anderen
