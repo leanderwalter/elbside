@@ -13,7 +13,7 @@ const KLEID = ['kind', 'kind', 'kind', 'kind', 'alltag', 'alltag', 'alltag', 'st
 export class Schar {
   constructor(ctx, b, S) { this.ctx = ctx; this.b = b; this.S = S; this.a = new Array(N).fill(null); this.raeume = new Map(); this.flure = new Map(); this.e = -1; this.f = { art: 'leer', nr: -1 }; this.fertig = false; this.jobs = []; this.felder = new Map(); this.nachschub = 0; }
   *bauen() {
-    const c = this.c = this.ctx.people.crowd(N, { outfits: KLEID, variants: 8, shadow: false, seed: 9100, fern: 15, ruhig: true, look: (k) => ({ winter: false, age: k < 4 ? 10 + k % 3 : 16 + k % 3, female: k % 2 === 0, hat: false }) }); c.object3d.userData.noShadow = true;
+    const c = this.c = this.ctx.people.crowd(N, { outfits: KLEID, variants: 8, shadow: false, seed: 9100, fern: 15, ruhig: true, look: (k) => ({ winter: false, age: k < 4 ? 10 + k % 3 : 16 + k % 3, female: k % 2 === 0, hat: false, beard: false }) }); c.object3d.userData.noShadow = true;
     const it = c.bauen(); for (;;) { while (!takt.darf(this.ctx, 'schule-leute', 5)) yield; const t = performance.now(), r = it.next(); takt.nimm(this.ctx, performance.now() - t); if (r.done) break; yield; }
     const d = c.pal.image.data; for (const i of [7, 8, 13]) for (let k = 0; k < 3; k++) d[(16 + i) * 4 + k] *= [.32, .2, .12][k]; c.pal.needsUpdate = true; this.fertig = true; // niemand ist hier grau, auch wenn es sich so anfühlt
   }

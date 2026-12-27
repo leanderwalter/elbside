@@ -10,7 +10,7 @@ const { hypot, min, max, random, PI } = Math, wahl = (a) => a[random() * a.lengt
 export class Baumweg {
   constructor(ctx, b, S, darf) {
     this.ctx = ctx; this.b = b; this.S = S; this.F = fahrt(ctx); this.auf = null; this.wo = null; this.seil = null; this.V = new THREE.Vector3(); this.P = new THREE.Vector3(); this.ab = [];
-    this.baeume = BAUM.map((B) => this.masse(B)); for (const m of this.baeume) { const [X, Z] = b.w(m.steh[0], m.steh[2]); this.ab.push(ctx.interact.add({ x: X, z: Z, y: m.y, r: 1.35, prio: .2, label: { de: T.BAUM.rauf }, enabled: () => darf() && !this.F.an && !this.auf && !ctx.player.seat && Math.abs(ctx.player.pos.y - m.y) < .6, action: () => this.hinauf(m) })); }
+    this.baeume = BAUM.map((B) => this.masse(B)); for (const m of this.baeume) { const [X, Z] = b.w(m.steh[0], m.steh[2]); this.ab.push(ctx.interact.add({ x: X, z: Z, y: m.y, r: 1.15, prio: 0, label: { de: T.BAUM.rauf }, enabled: () => darf() && !this.F.an && !this.auf && !ctx.player.seat && Math.abs(ctx.player.pos.y - m.y) < .6, action: () => this.hinauf(m) })); }
     const oben = { r: 1.2, enabled: () => !!this.auf?.sitzt && !this.F.an }, stelle = (o) => { Object.defineProperties(o, { x: { get: () => this.auf?.X ?? 1e9 }, z: { get: () => this.auf?.Z ?? 1e9 }, y: { get: () => this.auf?.Y ?? 0 } }); return o; };
     this.ab.push(ctx.interact.add(stelle({ ...oben, prio: .5, label: { de: T.BAUM.runter }, action: () => this.runter() })), ctx.interact.add(stelle({ ...oben, key: 'talk', prio: .5, label: { de: T.BAUM.rein }, action: () => this.hinein() })));
   }
@@ -21,7 +21,7 @@ export class Baumweg {
   }
   /** freie Landestelle vor der Fassade, so nah wie möglich am Ende der Kurve und so, dass man unterwegs an keinem Vordach hängen bleibt */
   landung(m) {
-    const { b, ctx } = this, e = m.P.at(-1); L = []; for (let o = 0; o < 4.4; o += .35) for (const q of [0, .6, -.6, 1.3, -1.3, 2, -2]) { const x = e[0] + q, z = e[2] + m.n * o, [X, Z] = b.w(x, z), w = o + Math.abs(q) * .8, h = b.h(x, z), y = ctx.world.ground(X, Z, h + .5, .3).y; if (y - h > .3 || h - y > .3 || ctx.world.collideCircle(X, Z, .42, y + .05, 1.8, .25).hit || ctx.innen?.stock?.(X, y + 1, Z)) continue; let eben = true; for (const [dx, dz] of [[.5, 0], [-.5, 0], [0, .5], [0, -.5]]) if (Math.abs(ctx.world.ground(X + dx, Z + dz, y + .6, .3).y - y) > .35) eben = false; if (eben) L.push({ w, x, y, z }); } L.sort((p, q) => p.w - q.w);
+    const { b, ctx } = this, e = m.P.at(-1), L = []; for (let o = 0; o < 4.4; o += .35) for (const q of [0, .6, -.6, 1.3, -1.3, 2, -2]) { const x = e[0] + q, z = e[2] + m.n * o, [X, Z] = b.w(x, z), w = o + Math.abs(q) * .8, h = b.h(x, z), y = ctx.world.ground(X, Z, h + .5, .3).y; if (y - h > .3 || h - y > .3 || ctx.world.collideCircle(X, Z, .42, y + .05, 1.8, .25).hit || ctx.innen?.stock?.(X, y + 1, Z)) continue; let eben = true; for (const [dx, dz] of [[.5, 0], [-.5, 0], [0, .5], [0, -.5]]) if (Math.abs(ctx.world.ground(X + dx, Z + dz, y + .6, .3).y - y) > .35) eben = false; if (eben) L.push({ w, x, y, z }); } L.sort((p, q) => p.w - q.w);
     const klar = (l) => this.kurve(m, l).every((p, i, K) => i < 3 || i === K.length - 1 || !ctx.world.collideCircle(...b.w(p[0], p[2]), .36, p[1] + .35, 1.2, .1).hit); return L.find(klar) ?? L[0] ?? { x: e[0], y: b.h(e[0], e[2]), z: e[2] };
   }
   welt(p) { const [X, Z] = this.b.w(p[0], p[2]); return [X, p[1], Z]; }
