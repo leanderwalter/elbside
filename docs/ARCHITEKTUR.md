@@ -154,6 +154,7 @@ Ereignisse: `weihnacht:stern {was: 'weg'|'spur'|'da'|'fertig', n}`, `weihnacht:t
 ### Hundertwasserschule von innen (`src/landmarks/schule/`): `ctx.schule`
 - Vollständige Schnittstelle in `src/landmarks/schule/LIES.md`. Maße, Räume, Türen und Bäume stehen nur in `plan.js`; `haus.js` baut den Rohbau, `raeume.js` lädt `raum-*.js` und baut jeden Raum erst, wenn man in der Nähe ist.
 - Unter dem Haus ist das Gelände ausgehoben (`world.grube`). Im Haus nie `world.height()` als Boden nehmen, sondern `world.ground(x, z, y + .5, .5)` oder `world.boden(x, z, y)`.
+- **Gebäudeplan** (`ui/schulplan.js`, `ui/map-schule.js`): Grundriss nur aus `plan.js`, nichts doppelt eintragen. Drinnen zeigt ihn die kleine runde Karte (ein Blatt je Etage auf Vorrat, je Bild nur verschoben), auf der großen Karte heißt er Schulplan: `ctx.map.schulplan(etage?)`. Solange er offen ist (`ctx.map.plan` 0 bis 5), rechnet die Karte im örtlichen System der Schule. `stelle(R)` = Platz hinter der Tür eines Raums. Die Ortszeile zeigt drinnen Etage und Raum, der große Ortsname wartet bis draußen.
 - Belegt sind Etagenfarben, Aula, Türen, Baumzimmer und einzelne Räume. Welcher Raum wo liegt und die Reihenfolge der Farben sind sonst angenommen, ein Raumplan lag nicht vor.
 
 ### Totalschaden (`src/vehicles/feuer.js`): `vehicles.feuer`
