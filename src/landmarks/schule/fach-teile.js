@@ -4,8 +4,9 @@
 //   Z.jede(fn(dt, t)) läuft je Bild, solange der Raum an ist · Z.nach(s, fn) später · Z.aus(fn) beim Abschalten · return Z.ende()
 import * as THREE from 'three';
 import * as moebel from './moebel.js';
-import { Form, setze, lage, eck, ellipse, ton, BUNT } from './moebel-form.js';
+import { Form, setze, lage, eck, ellipse, ton } from './moebel-form.js';
 import { InnenMaterial } from './stoffe.js';
+import { wandkleid, BUNT } from './fach-wand.js';
 import { textur, uv } from './bilder.js';
 export { THREE, moebel, Form, setze, lage, eck, ellipse, ton, BUNT };
 export const PI = Math.PI, L = PI / 2, RE = -PI / 2, sin = Math.sin, cos = Math.cos;
@@ -34,12 +35,8 @@ export class Zimmer {
   fenster() { return (this.R.fenster ?? []).map((f) => { const z = f.seite[0] === 'z', A = z ? this.R[f.seite] : null, P = (a) => this.uv(z ? a : this.R[f.seite], z ? A : a), p = P(f.a0), q = P(f.a1), k = Math.abs(p[0] - q[0]) < .01 ? 1 : 0; return { wand: k ? (p[0] < .1 ? 'l' : 'r') : p[1] < .1 ? 'v' : 'h', a0: Math.min(p[k], q[k]), a1: Math.max(p[k], q[k]), y0: f.y0 - this.y, y1: f.y1 - this.y }; }); }
   /** Haus -> [u, v] */
   uv(x, z) { const R = this.R; return this.vorn === 'z0' ? [x - R.x0, z - R.z0] : this.vorn === 'z1' ? [R.x1 - x, R.z1 - z] : this.vorn === 'x0' ? [R.z1 - z, x - R.x0] : [z - R.z0, R.x1 - x]; }
-  /** Gestrichener Wellensockel an einer Wand, lässt Türen und Fenster frei. h Höhe, w Wellen (Hub) */
-  anstrich(wand, farbe, streifen, h = 1.25, w = .07) {
-    const k = wand === 'v' || wand === 'h' ? 0 : 1, l = k ? this.D : this.W, S = { v: 0, l: 0, h: this.D, r: this.W }[wand], zu = this.fenster().filter((f) => f.wand === wand).map((f) => [f.a0 - .12, f.a1 + .12]); for (const t of this.R.tueren) { const p = this.uv(t.x, t.z); if (Math.abs(p[1 - k] - S) < .3) zu.push([p[k] - t.b / 2 - .1, p[k] + t.b / 2 + .1]); }
-    zu.sort((a, b) => a[0] - b[0]); const frei = []; let a = 0; for (const [p, q] of [...zu, [l, l]]) { if (p - a > .15) frei.push([a, p]); a = Math.max(a, q); } const f0 = this.r() * 6, Y = (s) => h + w * (sin(s * 1.9 + f0) + .5 * sin(s * 4.3 + f0 * 2)) * .66, d = .007, P = (s, y) => { const q = wand === 'v' ? [s, d] : wand === 'h' ? [s, l === this.W ? this.D - d : 0] : wand === 'l' ? [d, s] : [this.W - d, s], [x, z] = this.p(...q); return [x, this.y + y, z]; }, um = wand === 'v' || wand === 'r';
-    for (const [p, q] of frei) { const n = Math.max(1, Math.round((q - p) / .3)); for (let i = 0; i < n; i++) { const s = p + (q - p) * i / n, t = p + (q - p) * (i + 1) / n; for (const [A, B, c] of [[() => .1, Y, farbe], [Y, (v) => Y(v) + .07 + .02 * sin(v * 3.1), streifen]]) { const V4 = [P(s, A(s)), P(t, A(t)), P(t, B(t)), P(s, B(s))]; this.b.quad('lack', ...(um ? V4 : [V4[1], V4[0], V4[3], V4[2]]), c); } } }
-  }
+  /** Sockel in der Etagenfarbe um den ganzen Raum, mit Schaltern, Steckdosen, Rauchmelder; o.kanal wie in fach-wand.js, Seiten aber als v/h/l/r */
+  kleid(o = {}) { const k = { z0: { v: 'z0', h: 'z1', l: 'x0', r: 'x1' }, z1: { v: 'z1', h: 'z0', l: 'x1', r: 'x0' }, x0: { v: 'x0', h: 'x1', l: 'z1', r: 'z0' }, x1: { v: 'x1', h: 'x0', l: 'z0', r: 'z1' } }[this.vorn]; wandkleid(this.b, this.R, { ...o, kanal: o.kanal && [...o.kanal].map((s) => k[s]) }); }
   /** Vorhänge an alle Fenster einer Wand; zu: 0 offen .. 1 zu */
   vorhaenge(farbe, o = {}) { for (const f of this.fenster()) { const s = (f.a0 + f.a1) / 2, a = { v: [s, .02, PI], h: [s, this.D - .02, 0], l: [.02, s, RE], r: [this.W - .02, s, L] }[f.wand]; this.m('vorhang', a[0], a[1], a[2], { w: f.a1 - f.a0 + .3, h: Math.min(2.8, f.y1 + .22), unten: Math.max(.75, f.y0 - .15), farbe, ...o }); } }
   jede(fn) { this.takte.push(fn); } nach(s, fn) { this.spaeter.push({ t: this.t + s, fn }); } aus(fn) { this.weg.push(fn); }
@@ -114,7 +111,7 @@ export function glas(F, x, y, z, r, h, art, c = '#b9c98a') {
   else { F.dreh('lack', x, z, [[r * .62, y + h * .5], [r * .5, y + h * .64], [0, y + h * .72]], 7, '#d9b0c4'); for (let i = 0; i < 4; i++) F.stab('lack', [x + cos(i * 1.6) * r * .4, y + h * .5, z + sin(i * 1.6) * r * .4], [x + cos(i * 1.6 + .4) * r * .5, y + h * .14, z + sin(i * 1.6 + .4) * r * .5], .005, '#d9b0c4', 3); }
 }
 /** Offenes Regal mit Sammlung an der Wand; fuell(F, x, y, z, i, r) stellt ein Ding hin */
-export const sammelregal = (w, h, fach, je, fuell, o = {}) => { const F = new Form({ seed: o.seed ?? 3 }), d = o.d ?? .36, c = o.farbe ?? '#b98c55'; for (const s of [-1, 1]) F.box('holz', s * (w / 2 - .015), 0, d / 2, .03, h, d, c); F.box('holz', 0, 0, .01, w, h, .015, ton(c, .7)); let n = 0; for (let j = 0; j <= fach; j++) { const y = .06 + j * (h - .09) / fach; F.box('holz', 0, y, d / 2, w - .06, .025, d - .01, c, { unten: true }); if (j < fach) for (let i = 0; i < je; i++) fuell(F, -w / 2 + (i + .5) * w / je + (F.r() - .5) * .04, y + .025, d * .52, n++, F.r, (h - .09) / fach - .04); } F.klotz(w, d, h, 0, d / 2, { walkable: false }); F.platz(0, d + .55, 0, 'steh'); F.schatten(w, d, 0, d / 2, .5); return F; };
+export const sammelregal = (w, h, fach, je, fuell, o = {}) => { const F = new Form({ seed: o.seed ?? 3 }), d = o.d ?? .36, c = o.farbe ?? '#d2cec3'; for (const s of [-1, 1]) F.box('lack', s * (w / 2 - .015), 0, d / 2, .03, h, d, c); F.box('lack', 0, 0, .01, w, h, .015, ton(c, .7)); let n = 0; for (let j = 0; j <= fach; j++) { const y = .06 + j * (h - .09) / fach; F.box('lack', 0, y, d / 2, w - .06, .025, d - .01, c, { unten: true }); if (j < fach) for (let i = 0; i < je; i++) fuell(F, -w / 2 + (i + .5) * w / je + (F.r() - .5) * .04, y + .025, d * .52, n++, F.r, (h - .09) / fach - .04); } F.klotz(w, d, h, 0, d / 2, { walkable: false }); F.platz(0, d + .55, 0, 'steh'); F.schatten(w, d, 0, d / 2, .5); return F; };
 /** Flasche mit Etikett */
 export function flasche(F, x, y, z, r, h, c, et = '#f2efe4') { F.dreh('lack', x, z, [[r, y], [r, y + h * .64], [r * .4, y + h * .8], [r * .5, y + h], [0, y + h]], 6, (j) => j > 1 ? '#24282b' : c); F.quad('lack', [x - r * .62, y + h * .16, z + r * .96], [x + r * .62, y + h * .16, z + r * .96], [x + r * .62, y + h * .46, z + r * .96], [x - r * .62, y + h * .46, z + r * .96], et); }
 /** Stromausfall im Schulnetz: Serverraum zieht den Stecker, alle Informatikräume werden dunkel */

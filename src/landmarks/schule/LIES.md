@@ -113,6 +113,10 @@ mieter('S3')             // Eintrag aus BAUM
 - `raum-wc.js`: vier Toiletten, Kritzeleien als eigenes kleines Bild.
 - Sockel: gerade Kante auf 1,34 m im Shader (`stoffe.js`), samt Streifen, schwarzer Leiste, Kontaktschatten und Abrieb. `b.sock = { z: Etage + 1, y }`, im Treppenhaus `f(p)` statt `y`: dann läuft die Kante gerade die Treppe mit.
 - Fassadenöffnungen für Flure stehen in `GANG` (haus.js). Stoßen dort zwei Fassadenstücke aneinander, braucht jedes seinen eigenen Eintrag, sonst bleibt die Wand zu.
+## Fachräume, Werkstätten, Keller
+- `fach-teile.js` (Klasse `Zimmer`, Maße ab Tafelwand) für Natur, Technik, Musik; `werk-hilfe.js` (Klasse `Raum`, Hausmaße) für Kunst, Werkstätten, Keller. Gedeckte Farben: `BUNT` (Hefte, Dosen, Kisten) und `GLASUR` (Töpfe) von dort nehmen, nicht aus `moebel-form.js`.
+- `fach-wand.js`: `Z.kleid({ kanal })` baut den matten Sockel in der Etagenfarbe mit gerader Kante, dazu Lichtschalter, Steckdosen, Rauchmelder, Schleifspuren und auf Wunsch einen Kabelkanal; `Z.beton()` Schaltafeln mit Fugen (Fahrradkeller, Heizung). Fenster, Türen und `R.umriss` spart es selbst aus. Einmal je Raum aufrufen, kostet höchstens einen Zeichenaufruf (Stoff `wand`).
+- Bilder an der Wand: schwarzer Rahmen `#1b1c1e`.
 ## Leben im Haus (`leben.js`, `leben-*.js`)
 `ctx.schule.leben` läuft nur drinnen, ab 26 m Abstand und während Missionen, Minispielen und Filmen ist alles abgebaut. Der Betrieb hängt nur an `ctx.sky.hour`, der Plan steht in `leben-plan.js` (Unterricht mit Pausen 8 bis 14, AGs bis 17, Hausmeister und Reinigung bis 22; ab Heiligabend Ferien in der Winteredition).
 - **Was Räume liefern müssen:** `H.platz` mit `seat` für jeden Stuhl (`schueler`, `sitz`), dazu `lehrer` ohne `seat` vor der Tafel. Klassen füllen nur `schueler`. `p.frei` und `p.wer` gehören dem Leben, „Hinsetzen“ kommt für jeden freien Platz von selbst: kein eigenes `b.tu` dafür.
