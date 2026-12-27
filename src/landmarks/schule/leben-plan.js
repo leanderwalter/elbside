@@ -13,7 +13,7 @@ export const ferien = (ctx) => !!ctx.edition?.winter && ['heiligabend', 'fest', 
 
 /** Räume, in denen nachmittags noch etwas los ist */
 export const AG = { S0D: 'Schach', N0E: 'Band', S0B: 'Kunst', S0A: 'Keramik', N0C: 'Schülerzeitung', M1W2: 'Theater', M0O3: 'Turnen', S3A: 'Informatik', M3O4: 'Chor', N4D: 'Astronomie', N1D: 'Lesen', S0F: 'Club', S1C: 'Hausaufgaben' };
-const FACH = new Set(['kunst', 'keramik', 'druck', 'medien', 'textil', 'band', 'zeitung', 'werken', 'sport', 'informatik', 'bio', 'physik', 'chemie', 'musik', 'astro', 'schach', 'loggia', 'turmzimmer', 'tulpe', 'hundertwasser']), STILL = new Set(['bibliothek', 'ruhe', 'club', 'mensa', 'baumkammer', 'pflanzen', 'galerie']);
+const FACH = new Set(['kunst', 'keramik', 'druck', 'medien', 'textil', 'band', 'zeitung', 'werken', 'sport', 'informatik', 'bio', 'physik', 'chemie', 'musik', 'astro', 'schach', 'loggia', 'turmzimmer', 'hundertwasser']), STILL = new Set(['bibliothek', 'ruhe', 'club', 'mensa', 'baumkammer', 'pflanzen', 'galerie']);
 const wuerfel = (id, n) => { let a = 7 + n * 131; for (const c of id) a = a * 31 + c.charCodeAt(0) | 0; a = Math.imul(a ^ a >>> 15, 0x2c1b3c6d); return ((a ^ a >>> 12) >>> 0) / 4294967296; };
 /** Anteil besetzter Plätze in einem Raum: 0 = niemand da */
 export function quote(R, f) {

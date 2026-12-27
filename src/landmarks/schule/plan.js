@@ -89,7 +89,7 @@ const T = {
 
   S4A: ['Baumzimmer 12a', 'klasse', 'baum'], S4C: ['Klasse 12b', 'klasse', 'deutsch'], S4m1: ['Vorraum', 'galerie'], S4m2: ['Vorraum', 'galerie'], S4D: ['Rautenzimmer', 'klasse', 'raute'], S4E: ['Klasse 12d', 'klasse', 'mathe'],
   N4B: ['Informatik 3', 'informatik'], N4C: ['Atelier', 'kunst'], N4m1: ['Vorraum', 'galerie'], N4m2: ['Vorraum', 'galerie'], N4D: ['Astronomie', 'astro'], N4F: ['Baumzimmer 12c', 'klasse', 'baum'],
-  S5A: ['Turmzimmer', 'turmzimmer'], S6A: ['Fliegendes Klassenzimmer', 'loggia'], N5F: ['Tulpenzimmer', 'tulpe'], N5T2: ['Sternwarte', 'sternwarte'],
+  S5A: ['Turmzimmer', 'turmzimmer'], S6A: ['Fliegendes Klassenzimmer', 'loggia'], N5F: ['Big-Band-Probenraum', 'bigband'], N5T2: ['Sternwarte', 'sternwarte'],
 };
 const r2 = (v) => Math.round(v * 1000) / 1000;
 /** Alle Räume: { id, name, typ, tag, trakt, etage, y, h, x0, z0, x1, z1 (licht), nr, vorn ('x0'|'x1'|'z0'|'z1' = Tafelwand), licht ('z0'|'z1'|'x0'|'x1' = Fensterseite), tueren: [{ x, z, n:[nx,nz] (zeigt in den Flur), b, h, art }], baum? } */
@@ -116,7 +116,7 @@ export const RAUM = [];
       if (typ === 'galerie') { R.tueren = []; R.offen = true; } // ohne Flurwand
       if (typ === 'turmzimmer') { R.tueren = [{ x: AX[1], z: 25.1, n: [1, 0], b: 1, h: 2.1, art: 'zimmer' }]; R.z0 = 23.88; R.h = 2.95; }
       if (typ === 'loggia') { R.tueren = [{ x: AX[1], z: 25.1, n: [1, 0], b: 1, h: 2.1, art: 'zimmer' }]; R.h = 2.9; }
-      if (typ === 'tulpe') { R.tueren = [{ x: AX[10], z: -25.2, n: [-1, 0], b: 1, h: 2.1, art: 'zimmer' }]; }
+      if (typ === 'bigband') { R.tueren = [{ x: 21.85, z: -25.2, n: [-1, 0], b: 1, h: 2.1, art: 'zimmer' }]; R.umriss = [...R.umriss.slice(0, 5), [21.95, F.hof], [21.95, -26.2], [R.x0, -26.2]]; R.innen = R.x0; R.x0 = 21.95; } // Der Probenraum bekommt ein Stück vom Vorplatz (Eingangsnische), oben geht er in den Fuß der blauen Tulpe weiter (haus-tulpe.js)
       if (typ === 'sternwarte') Object.assign(R, { x0: -1.15, x1: 2.85, z0: -29.44, z1: -25.44, y: 30.33, h: 2.4, rund: { x: .85, z: -27.44, r: 1.95 }, tueren: [] });
     }
     if (typ !== 'schach' && etage === 0 && zahl[0] === 9) zahl[0]++; R.nr = typ === 'schach' ? '0010' : `${etage}${String(++zahl[etage]).padStart(3, '0')}`; const B = BAUM.find((q) => q.raum === id); if (B) R.baum = B; RAUM.push(R); // 0010 ist belegt der Schachraum
@@ -130,7 +130,7 @@ for (let e = 0; e < 5; e++) {
   if (e < 4) FLUR.push({ id: 'FM' + e, trakt: 'M', etage: e, x0: MX[2] + .1, x1: MX[3] - .1, z0: MZ[4], z1: MZ[0], y: Y[e], h: LICHT }, { id: 'VS' + e, trakt: 'V', etage: e, x0: VERB.x0, x1: VERB.x1, z0: VERB.sued[0], z1: VERB.sued[1], y: Y[e], h: LICHT }, { id: 'VN' + e, trakt: 'V', etage: e, x0: VERB.x0, x1: VERB.x1, z0: VERB.nord[0], z1: VERB.nord[1], y: Y[e], h: LICHT });
 }
 for (const e of [5, 6]) FLUR.push({ id: 'FS' + e, trakt: 'S', etage: e, x0: -20.96, x1: -18.16, z0: SUED.hof, z1: SUED.flur - .12, y: Y[e], h: e === 6 ? 2.9 : LICHT }); // Vorplätze im Westturm
-FLUR.push({ id: 'FN5', trakt: 'N', etage: 5, x0: 19.85, x1: 22.65, z0: NORD.flur + .12, z1: NORD.hof, y: Y[5], h: LICHT }); // und im Tulpenturm
+FLUR.push({ id: 'FN5', trakt: 'N', etage: 5, x0: 19.85, x1: 21.75, z0: NORD.flur + .12, z1: NORD.hof, y: Y[5], h: LICHT }); // und im Tulpenturm
 /** Etage zu einer Höhe (Füße oder Kamera), -1 = nicht im Haus */
 export const etage = (y) => { for (let e = 6; e >= 0; e--) if (y > Y[e] - .25) return e; return -1; };
 /** Öffnung nach draußen in einer Wand (Anfang p, Richtung r, Kasten k = [s0, y0, s1, y1]) als [x0, z0, x1, z1, y0, y1]: Von drinnen sieht man die Stadt nur durch solche (raeume.js: tore, gfx/sicht.js) */
