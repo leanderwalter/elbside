@@ -10,9 +10,10 @@ import { edition } from '../../core/edition.js';
 import { U } from '../../world/vegetation-material.js';
 import { NISCHE, LICHT, ETAGE, raum } from './plan.js';
 import { FORM, geripp } from './baum-form.js';
+import { InnenMaterial } from './stoffe.js';
 export { rutsche, krone, stammpunkt, sohle, mieter, FORM } from './baum-form.js';
 
-const RAHMEN = '#2f353b', STRICK = '#94633a', TIEF = .34; // Fassadenwand; dahinter beginnt die Nische
+const RAHMEN = '#2f353b', STRICK = '#94633a', SCHEIBE = '#4c6662', TIEF = .34; // Fassadenwand; dahinter beginnt die Nische
 /** halbe Breite der Nische: etwas breiter als das Fenster, aber nie durch eine Trennwand */
 const seiten = (B) => { const R = raum(B.raum), h = B.b / 2 + .24, l = Math.max(R.x0, B.x - h), r = Math.min(R.x1, B.x + h); return [l - R.x0 < .3 ? R.x0 : l, R.x1 - r < .3 ? R.x1 : r]; };
 export const oeffnung = (B, s, band) => ({ s, y: B.y, w: B.b, h: B.h, k: B.k, band, bw: .34, leer: 1, tief: TIEF, baum: B.id });
@@ -20,7 +21,8 @@ export const oeffnung = (B, s, band) => ({ s, y: B.y, w: B.b, h: B.h, k: B.k, ba
 // ---------------------------------------------------------------- Laub: Zweige auf einer Tafel (Linde, Rotdorn, Feldahorn, Birke, dazu Ährengras für die Dachwiese), im Winter dieselben Karten als verschneites Reisig
 let stoff = null;
 const zelle = (i) => [i % 3 / 3, (i / 3 | 0) * .5];
-function tafel(kahl) {
+/** malt Feld für Feld, zwischen zwei Feldern wird abgegeben */
+function* male(kahl) {
   const n = 1536, m = 1024, h = 512, c = new OffscreenCanvas(n, m), g = c.getContext('2d', { willReadFrequently: true }); let a = 5; const r = () => { a = a * 16807 % 2147483647; return a / 2147483647; }; g.lineCap = 'round'; g.lineJoin = 'round';
   const blatt = [
     (s) => { g.moveTo(0, 0); g.bezierCurveTo(-s * .3, -s * .28, -s * .78, s * .02, -s * .56, s * .5); g.quadraticCurveTo(-s * .4, s * .86, 0, s * 1.2); g.quadraticCurveTo(s * .4, s * .86, s * .56, s * .5); g.bezierCurveTo(s * .78, s * .02, s * .3, -s * .28, 0, 0); }, // Linde: Herz mit Spitze
@@ -36,32 +38,35 @@ function tafel(kahl) {
     if (!kahl) {
       for (let i = 0; i < A.n * 1.6; i++) { const [x, y, w] = spitzen[r() * spitzen.length | 0], t = i / (A.n * 1.6), s = A.s * (.72 + r() * .5); g.save(); g.translate(x + (r() - .5) * 34, y + (r() - .5) * 34); g.rotate(w + Math.PI + (r() - .5) * 2.4); g.scale(.72 + r() * .3, 1); g.fillStyle = `hsl(${A.h[0] + r() * (A.h[1] - A.h[0])} ${A.S + r() * 12}% ${A.l[0] + t * (A.l[1] - A.l[0]) + r() * 7}%)`; g.beginPath(); blatt[k](s); g.closePath(); g.fill(); g.strokeStyle = 'rgba(20,40,10,.32)'; g.lineWidth = 1.4; g.stroke(); g.strokeStyle = `rgba(210,230,150,${k === 1 ? .1 : .28})`; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, s * 1.02); g.stroke(); g.restore(); }
       for (let i = 0; i < (A.bluete ?? 0); i++) { const [x, y] = spitzen[r() * spitzen.length | 0]; for (let j = 0; j < 12; j++) { const X = x + (r() - .5) * 46, Y = y + (r() - .5) * 38, s = 6 + r() * 4; g.fillStyle = `hsl(${334 + r() * 10} ${84 + r() * 12}% ${58 + r() * 14}%)`; g.beginPath(); for (let q = 0; q < 5; q++) { const e = q * 1.257; g.moveTo(X, Y); g.arc(X + Math.cos(e) * s * .7, Y + Math.sin(e) * s * .7, s * .62, 0, 7); } g.fill(); g.fillStyle = '#f3c6d2'; g.beginPath(); g.arc(X, Y, s * .25, 0, 7); g.fill(); } }
-    } g.restore();
+    } g.restore(); yield;
   }
   { const [zx, zy] = zelle(4); g.save(); g.translate(zx * n + h / 2, m - zy * m); g.beginPath(); g.rect(-h / 2 + 3, -h + 3, h - 6, h - 6); g.clip(); for (let i = 0; i < 120; i++) { const x = (r() - .5) * h * .84, l = h * (.42 + r() * .5), k = (r() - .5) * 150, t = r(), f = (a) => `hsl(${kahl ? 36 : 30 + r() * 16} ${kahl ? 26 : 48 + r() * 16}% ${a + t * 18}%)`; g.strokeStyle = f(kahl ? 58 : 50); g.lineWidth = 2.6 + r() * 1.6; g.beginPath(); g.moveTo(x, 6); g.quadraticCurveTo(x + k * .2, -l * .6, x + k, -l); g.stroke(); g.strokeStyle = kahl && t > .4 ? '#f2f3f8' : f(kahl ? 62 : 56); g.lineWidth = 6 + r() * 5; g.beginPath(); g.moveTo(x + k * .78, -l * .86); g.quadraticCurveTo(x + k * .92, -l * .94, x + k * 1.06, -l * 1.03); g.stroke(); } g.restore(); } // Gras: Halme mit Ähren
   { const [zx, zy] = zelle(5), x0 = zx * n, y0 = m - zy * m; g.strokeStyle = '#5c6268'; g.lineWidth = 2.2; g.beginPath(); for (let i = 5; i < h - 4; i += 11.5) { g.moveTo(x0 + i, y0 - 4); g.lineTo(x0 + i, y0 - h * .94); if (i < h * .93) { g.moveTo(x0 + 4, y0 - i); g.lineTo(x0 + h - 4, y0 - i); } } g.stroke(); g.strokeStyle = '#8b9094'; g.lineWidth = 2.4; g.beginPath(); for (let i = 6; i < h - 4; i += 8.5) { g.moveTo(x0 + i, y0 - h * .953); g.lineTo(x0 + i + (r() - .5) * 5, y0 - h + 3); } g.stroke(); } // Drahtgitter (Masche 4,5 cm), oben ein Streifen Taubenspieße
-  const d = g.getImageData(0, 0, n, m), p = d.data, voll = kahl ? [120, 112, 108] : [70, 98, 44]; for (let i = 0; i < p.length; i += 4) if (p[i + 3] < 110) { p[i] = voll[0]; p[i + 1] = voll[1]; p[i + 2] = voll[2]; } // sonst zieht die Verkleinerung schwarze Ränder
+  const d = g.getImageData(0, 0, n, m), p = d.data, voll = kahl ? [120, 112, 108] : [70, 98, 44]; for (let i = 0; i < p.length; i += 4) if (p[i + 3] < 110) { p[i] = voll[0]; p[i + 1] = voll[1]; p[i + 2] = voll[2]; } yield; // sonst zieht die Verkleinerung schwarze Ränder
   const out = new Uint8Array(p.length); for (let y = 0; y < m; y++) out.set(p.subarray((m - 1 - y) * n * 4, (m - y) * n * 4), y * n * 4); // Datentexturen beginnen unten
   const t = new THREE.DataTexture(out, n, m, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
+const VOLL = {}, tafel = (kahl) => { const k = +!!kahl; if (VOLL[k]) return VOLL[k]; const l = male(!!kahl); let e = l.next(); while (!e.done) e = l.next(); return VOLL[k] = e.value; };
 /** Stoff aller Blattkarten der Schule, einmal angelegt. Die Kartenspitzen wiegen sich mit dem Wind der Pflanzenwelt (vegetation-material.js), der Schatten bleibt stehen */
 export function blattstoff(ctx) {
-  if (stoff) return stoff; const voll = {}; stoff = new THREE.MeshStandardMaterial({ map: voll[+edition.winter] = tafel(edition.winter), vertexColors: true, roughness: .82, side: THREE.DoubleSide, name: 'baummieter' });
-  const setz = () => { const w = +edition.winter; stoff.map = voll[w] ??= tafel(!!w); stoff.alphaTest = w ? .3 : .42; stoff.color.setScalar(w ? 1.3 : 1); }; setz(); ctx?.bus?.on?.('edition', setz);
+  if (stoff) return stoff; stoff = new THREE.MeshStandardMaterial({ map: tafel(edition.winter), vertexColors: true, roughness: .82, side: THREE.DoubleSide, name: 'baummieter' });
+  const setz = () => { const w = +edition.winter; stoff.map = tafel(!!w); stoff.alphaTest = w ? .3 : .42; stoff.color.setScalar(w ? 1.3 : 1); }; setz(); ctx?.bus?.on?.('edition', setz);
   stoff.onBeforeCompile = (s) => { s.uniforms.uTime = U.uTime; s.uniforms.uWind = U.uWind;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec4 uWind;').replace('#include <begin_vertex>', `#include <begin_vertex>
       float bk = uv.x > .667 && uv.y > .5 ? 0. : fract(uv.y * 2.); bk *= bk; float bw = .35 + uWind.z; transformed += vec3(sin(uTime * 1.3 + position.x * 1.7 + position.y), .5 * sin(uTime * 1.9 + position.x * 2.3), cos(uTime * 1.1 + position.z * 1.9 + position.y * .7)) * bk * bw * .035 + vec3(sin(uTime * 6.1 + position.y * 9.), 0., cos(uTime * 5.3 + position.x * 8.)) * bk * bw * .008;`);
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal); /* beide Blattseiten im selben Licht, sonst ist jede zweite Karte schwarz */'); };
   stoff.customProgramCacheKey = () => 'baummieter'; return stoff;
 }
-export const blattKarte = (b, Q, art, farbe) => { const t = b.t('baumlaub'), [zu, zv] = zelle(art), e = .004, u0 = zu + e, u1 = zu + 1 / 3 - e, v0 = zv + e, v1 = zv + .5 - e, { p, a, s, n, l } = Q, w = Q.w / 2, P = (i, j) => [p[0] + s[0] * w * i + a[0] * l * j, p[1] + s[1] * w * i + a[1] * l * j, p[2] + s[2] * w * i + a[2] * l * j], i = b._v(t, P(-1, 0), n, farbe, u0, v0); b._v(t, P(1, 0), n, farbe, u1, v0); b._v(t, P(1, 1), n, farbe, u1, v1); b._v(t, P(-1, 1), n, farbe, u0, v1); t.i.push(i, i + 1, i + 2, i, i + 2, i + 3); };
+/** dasselbe Laub fürs Zimmer: Licht des Hauses statt Sonne, und immer grün, denn drinnen ist geheizt */
+let drinnen = null; const zimmerlaub = () => { if (drinnen) return drinnen; const m = drinnen = new InnenMaterial(); m.name = 'schule-zweige'; m.vertexColors = true; m.color.set('#ffffff'); m.roughness = .85; m.metalness = 0; m.wA.set(0, 1, 1, 0); m.wC.x = 1; m.alphaTest = .42; m.side = THREE.DoubleSide; m.map = VOLL[0]; return m; };
+export const blattKarte = (b, Q, art, farbe, stoff = 'baumlaub') => { const t = b.t(stoff), [zu, zv] = zelle(art), e = .004, u0 = zu + e, u1 = zu + 1 / 3 - e, v0 = zv + e, v1 = zv + .5 - e, { p, a, s, n, l } = Q, w = Q.w / 2, P = (i, j) => [p[0] + s[0] * w * i + a[0] * l * j, p[1] + s[1] * w * i + a[1] * l * j, p[2] + s[2] * w * i + a[2] * l * j], i = b._v(t, P(-1, 0), n, farbe, u0, v0); b._v(t, P(1, 0), n, farbe, u1, v0); b._v(t, P(1, 1), n, farbe, u1, v1); b._v(t, P(-1, 1), n, farbe, u0, v1); t.i.push(i, i + 1, i + 2, i, i + 2, i + 3); };
 
 // ---------------------------------------------------------------- draußen
 export function* baum(b, B) {
   const F = FORM[B.id], G = geripp(B), n = B.n, X = (u) => B.x + n * u, Z = (o) => B.z + n * o, [xl, xr] = seiten(B); if (!b.T.has('baumlaub')) b.def('baumlaub', blattstoff(b.ctx), { uv: true }); yield;
   // Holz: Stamm rund, Äste kantig; die Rinde wird nach oben heller
-  G.stamm.forEach((q, i) => { if (i) b.stab('holz', G.stamm[i - 1].p, q.p, G.stamm[i - 1].r, ton(F.rinde, .8 + .35 * i / G.stamm.length), i < 7 ? 6 : 4, q.r); }); for (const [A, E, r0, r1] of G.holz) b.stab('holz', A, E, r0, ton(F.rinde, .92), 3, r1); yield;
-  let k = 0; for (const q of G.blatt) { const h = q.hell; blattKarte(b, q, F.art, [F.ton[0] * h, F.ton[1] * h, F.ton[2] * h]); if (++k % 90 === 0) yield; } yield;
+  G.stamm.forEach((q, i) => { if (i) b.stab('holz', G.stamm[i - 1].p, q.p, G.stamm[i - 1].r, ton(F.rinde, .8 + .35 * i / G.stamm.length), i < 7 ? 6 : 4, q.r); }); for (const h of G.holz) if (!h.drin) b.stab('holz', h[0], h[1], h[2], ton(F.rinde, .92), 3, h[3]); yield;
+  let k = 0; for (const q of G.blatt) { if (q.drin) continue; const h = q.hell; blattKarte(b, q, F.art, [F.ton[0] * h, F.ton[1] * h, F.ton[2] * h]); if (++k % 90 === 0) yield; } yield;
   // Kokosstrick am Riegel: Wicklung um den Stamm, je nach Baum mit Halteseilen nach drei Seiten
   const at = (y) => { let i = 1; while (i < G.stamm.length - 1 && G.stamm[i].p[1] < B.y + y) i++; const a = G.stamm[i - 1], c = G.stamm[i], t = Math.max(0, Math.min(1, (B.y + y - a.p[1]) / (c.p[1] - a.p[1]))); return { p: a.p.map((v, j) => v + (c.p[j] - v) * t), d: c.p.map((v, j) => v - a.p[j]), r: a.r + (c.r - a.r) * t }; }, S = at(F.strick), L = Math.hypot(...S.d);
   for (let i = -.6; i < 1; i += 1.2) { const e = (s) => S.p.map((v, j) => v + S.d[j] / L * s); b.stab('holz', e(i * .05 - .032), e(i * .05 + .032), S.r + .018, ton(STRICK, i < 0 ? .85 : 1.1), 5, S.r + .028); }
@@ -91,9 +96,18 @@ export function* nische(b, B) {
   b.box('holz', (xl + xr) / 2, yb - .02, zf - n * .06, xr - xl + .04, .05, .26, '#b08a5a', { unten: true }); // Fensterbord
   const m = xr - xl, f = m / 3, offen = FORM[B.id].stamm[0][0] * n > 0 ? 0 : 2, p = .07, stab = (x0, x1, a, c) => b.box('metall', (x0 + x1) / 2, a, zf + n * .02, x1 - x0, c - a, .07, RAHMEN, { unten: true });
   stab(xl, xr, yb + .03, yb + .1); stab(xl, xr, yo - p, yo); for (let i = 0; i <= 3; i++) stab(Math.max(xl, xl + f * i - p / 2), Math.min(xr, xl + f * i + p / 2), yb + .03, yo); const ym = yb + (yo - yb) * .44;
-  for (let i = 0; i < 3; i++) if (i !== offen) { stab(xl + f * i, xl + f * (i + 1), ym - .03, ym + .03); vorn(xl + f * i + p / 2, xl + f * (i + 1) - p / 2, yb + .1, yo - p, -.02, 'glas', '#ffffff'); } yield;
+  for (let i = 0; i < 3; i++) if (i !== offen) { stab(xl + f * i, xl + f * (i + 1), ym - .03, ym + .03); vorn(xl + f * i + p / 2, xl + f * (i + 1) - p / 2, yb + .1, yo - p, -.02, 'glas', SCHEIBE); } yield;
   // Der offene Flügel steht schräg ins Zimmer, angeschlagen an der Außenseite
-  { const s = offen ? 1 : -1, hx = offen ? xr - p / 2 : xl + p / 2, w = f - p, a = 1.25, dx = -s * Math.cos(a), dz = -n * Math.sin(a), P = (t, y) => [hx + dx * w * t, y, zf + dz * w * t], rot = Math.atan2(-dz, dx), y0 = yb + .1, y1 = yo - p; for (const [t, l] of [[.04, .055], [.96, .055]]) { const c = P(t, y0); b.box('metall', c[0], y0, c[2], l, y1 - y0, .05, RAHMEN, { rot }); } for (const y of [y0, ym - .02, y1 - .055]) { const c = P(.5, y); b.box('metall', c[0], y, c[2], w, .055, .045, RAHMEN, { rot, unten: true }); } b.quad('glas', P(.06, y0), P(.94, y0), P(.94, y1), P(.06, y1), '#ffffff'); b.quad('glas', P(.94, y0), P(.06, y0), P(.06, y1), P(.94, y1), '#ffffff'); { const c = P(.93, ym + .16); b.box('metall', c[0], c[1], c[2], .03, .13, .1, '#c9ccce', { rot, unten: true }); } }
+  { const s = offen ? 1 : -1, hx = offen ? xr - p / 2 : xl + p / 2, w = f - p, a = 1.25, dx = -s * Math.cos(a), dz = -n * Math.sin(a), P = (t, y) => [hx + dx * w * t, y, zf + dz * w * t], rot = Math.atan2(-dz, dx), y0 = yb + .1, y1 = yo - p; for (const [t, l] of [[.04, .055], [.96, .055]]) { const c = P(t, y0); b.box('metall', c[0], y0, c[2], l, y1 - y0, .05, RAHMEN, { rot }); } for (const y of [y0, ym - .02, y1 - .055]) { const c = P(.5, y); b.box('metall', c[0], y, c[2], w, .055, .045, RAHMEN, { rot, unten: true }); } b.quad('glas', P(.06, y0), P(.94, y0), P(.94, y1), P(.06, y1), SCHEIBE); b.quad('glas', P(.94, y0), P(.06, y0), P(.06, y1), P(.94, y1), SCHEIBE); { const c = P(.93, ym + .16); b.box('metall', c[0], c[1], c[2], .03, .13, .1, '#c9ccce', { rot, unten: true }); } }
+  // Pflanzplatz im Licht des Zimmers: Decke, Lavaerde, Wurzelhals, Stamm bis zur Außenwand und die Zweige dahinter. Der Außenbau liegt einen Hauch darunter, bei Nacht wäre er von hier aus schwarz
+  const F = FORM[B.id], G = geripp(B), ye = B.y - .145, yd = Math.min(B.y + B.h + .22, R.y + LICHT - .04) - .012, zM = (zi + zf) / 2, za = Math.max(zi, zf), zb = Math.min(zi, zf), rr = () => b.r();
+  b.quad('wand', [xl, yd, zb], [xr, yd, zb], [xr, yd, za], [xl, yd, za], ton(W, .8)); b.quad('wand', [xl, ye, za], [xr, ye, za], [xr, ye, zb], [xl, ye, zb], '#3d2820');
+  for (let i = 0; i < 46; i++) { const s = .035 + rr() * .075; b.box('wand', xl + .06 + rr() * (xr - xl - .12), ye - .02, zM + (rr() - .5) * (NISCHE - TIEF - .1), s * 1.3, .02 + s * .5, s, ['#6a4030', '#3b2723', '#7c4c38', '#55342a', '#8a5a44'][i % 5], { rot: rr() * 3, keil: .55 }); } yield;
+  const fuss = G.stamm[0].p, r0 = G.stamm[0].r; b.dreh('wand', fuss[0], fuss[2], [[r0 * 3.4, ye - .01], [r0 * 2.2, ye + .035], [r0 * 1.25, ye + .1]], 9, '#4a3026');
+  for (let i = 0; i < 5; i++) { const a = i * 1.26 + F.seed; b.stab('holz', [fuss[0], ye + .13, fuss[2]], [fuss[0] + Math.cos(a) * r0 * 3.2, ye - .01, fuss[2] + Math.sin(a) * r0 * 3.2], r0 * .55, ton(F.rinde, .8), 5, r0 * .16); }
+  for (let i = 1; i < G.stamm.length; i++) { const A = G.stamm[i - 1], E = G.stamm[i], o = (p) => n * (p[2] - B.z), a = o(A.p), e = o(E.p); if (a > -.24) break; const t = e > -.2 ? (-.2 - a) / (e - a) : 1, m = A.p.map((v, j) => v + (E.p[j] - v) * t); b.stab('holz', A.p, m, A.r + .004, ton(F.rinde, .95), 8, A.r + (E.r - A.r) * t + .004); }
+  for (const h of G.holz) if (h.drin) b.stab('holz', h[0], h[1], h[2], F.rinde, 4, h[3]); yield; if (!VOLL[0]) VOLL[0] = yield* male(false);
+  if (!b.T.has('zweige')) b.def('zweige', zimmerlaub(), { uv: true }); let zahl = 0; for (const q of G.blatt) if (q.drin) { const h = .95 + rr() * .4; blattKarte(b, { ...q, n: [0, .5, -n * .87] }, F.art, [F.ton[0] * h, F.ton[1] * h, F.ton[2] * h], 'zweige'); if (++zahl % 20 === 0) yield; } yield;
   // Hier steht der Trog: niemand läuft hinein, das Bord ist zu hoch zum Hinaufsteigen. In den Baum geht es über rutsche()
   b.kasten((xl + xr) / 2, (zi + zf) / 2, m, Math.abs(zi - zf) + .1, R.y - .05, R.y + 2.1); yield;
 }

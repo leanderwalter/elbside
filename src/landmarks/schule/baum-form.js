@@ -2,18 +2,18 @@
 //   FORM[id]            Maße einer Gestalt nach den Fotos      krone(B) -> { x, y, z, r, h } Mitte, Halbmesser, halbe Höhe      stammpunkt(B, t) -> [x, y, z]
 //   geripp(B)           -> { stamm: [{ p, r }], holz: [[A, B, r1, r2]…], blatt: [{ p, a, s, n, l, w, hell }…] }      rutsche(B, boden) -> [[x, y, z]…] mit .sitz = Stelle des Sitzplatzes
 // Eigenes Maß je Fenster: u nach rechts (von außen gesehen), y über der Sohle, o aus der Fassade heraus; 0 = Mitte der Öffnung in der Putzfläche. Örtliches System wie plan.js.
-import { BAUM } from './plan.js';
+import { BAUM, Y } from './plan.js';
 
 const { sin, cos, sqrt, hypot, min, max, PI } = Math, misch = (a, b, t) => a + (b - a) * t;
 const zufall = (seed) => { let a = seed >>> 0 || 1; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
 
 /**
  * stamm: [u, y, o] vom Trog nach oben, r0/r1 Halbmesser unten/oben; mitte/rad: Ellipsoid der Krone; aeste: Zahl der Hauptäste; steil: wie weit unter der Astspitze der Ast ansetzt (je m Auslage); tief: unterste Astrichtung (-1..1)
- * dicht: Karten je Zweig; karte: Länge einer Blattkarte; haengt: Spitzen neigen sich; kegel: unten breit, oben schmal; triebe: Zweige aus dem Stamm [ab t, Ziel u, y, o], auch nach innen ins Zimmer; strick: Höhe der Bindung, stern: Halteseile nach drei Seiten
+ * dicht: Karten je Zweig; karte: Länge einer Blattkarte; haengt: Spitzen neigen sich; kegel: unten breit, oben schmal; triebe: Zweige aus dem Stamm [ab t, Ziel u, y, o], auch nach innen ins Zimmer; drin: Zahl der Zweige, die den Platz hinter dem Fenster füllen; herein: Zahl der Zweige durch den offenen Flügel ins Zimmer; strick: Höhe der Bindung, stern: Halteseile nach drei Seiten
  */
 export const FORM = {
   // Linde am gelben Bogen (Foto 2015): Stamm hinter dem Riegel nach links unten, Krone breit wie ein Stern über dem Bogen, Zweige hängen bis in die Öffnung
-  S3: { seed: 31, art: 0, stamm: [[-.42, -.2, -.68], [-.3, .42, -.44], [-.12, 1.0, -.08], [.06, 1.52, .42], [.1, 2.1, .78], [.04, 2.8, .94], [-.02, 3.5, .98], [.02, 4.15, .98]], r0: .085, r1: .018, mitte: [.02, 2.62, .92], rad: [1.36, 1.46, 1], aeste: 20, steil: .35, tief: -.55, dicht: 4, karte: .5, haengt: .28, rinde: '#6d5f4c', ton: [1, 1, .9],
+  S3: { seed: 31, art: 0, stamm: [[-.42, -.2, -.68], [-.3, .42, -.44], [-.12, 1.0, -.08], [.06, 1.52, .42], [.1, 2.1, .78], [.04, 2.8, .94], [-.02, 3.5, .98], [.02, 4.15, .98]], r0: .11, r1: .018, drin: 9, mitte: [.02, 2.62, .92], rad: [1.36, 1.46, 1], aeste: 20, steil: .35, tief: -.55, dicht: 4, karte: .5, haengt: .28, rinde: '#6d5f4c', ton: [1, 1, .9],
     triebe: [[.42, .3, .95, .12], [.46, -.42, 1.2, .3], [.36, .12, .72, .02], [.14, .5, .8, -1.72], [.2, .62, 1.15, -1.95]], strick: .93 },
   // Rotdorn am kleinen Bogen (Foto um 2016): Stamm knapp über der Sohlbank rechts heraus, weit schräg nach links, runde Krone frei vor der Wand
   S2: { seed: 12, art: 1, stamm: [[.5, -.2, -.66], [.42, .14, -.3], [.24, .6, .36], [.0, 1.12, 1.0], [-.16, 1.62, 1.42], [-.24, 2.1, 1.6], [-.3, 2.75, 1.68], [-.34, 3.35, 1.7]], r0: .078, r1: .016, mitte: [-.28, 2.62, 1.52], rad: [1.14, 1.1, 1.06], aeste: 20, steil: .95, tief: -.42, dicht: 4, karte: .47, haengt: -.12, rinde: '#8a8055', ton: [.72, .82, .62],
@@ -25,7 +25,7 @@ export const FORM = {
   N1: { seed: 47, art: 2, stamm: [[.42, -.2, -.62], [.3, .32, -.34], [.14, .9, .06], [-.02, 1.5, .44], [-.12, 2.1, .72], [-.12, 2.8, .86], [-.05, 3.5, .92], [-.04, 4.1, .92]], r0: .07, r1: .015, mitte: [-.06, 3.18, .9], rad: [1.28, 1.08, 1], aeste: 18, steil: .75, tief: -.45, dicht: 3, karte: .43, haengt: .05, rinde: '#77705a', ton: [1.42, 1.3, 1],
     triebe: [[.4, .5, 1.32, .4], [.44, -.55, 1.1, .3], [.13, -.58, .9, -1.75]], strick: .86, stern: true },
   // Nordseite am blauen Rahmen: der kräftigste, dichter dunkler Kegel, unten breit
-  N2: { seed: 58, art: 2, stamm: [[.38, -.2, -.62], [.28, .3, -.34], [.1, .9, .1], [-.08, 1.55, .56], [-.2, 2.2, .84], [-.22, 3, .96], [-.16, 3.8, 1], [-.14, 4.7, 1]], r0: .088, r1: .015, mitte: [-.18, 3.02, .96], rad: [1.44, 1.64, 1.1], aeste: 24, steil: .32, tief: -.72, dicht: 4, karte: .5, haengt: .12, kegel: .62, rinde: '#6f6a4e', ton: [1.15, 1.14, .86],
+  N2: { seed: 58, art: 2, stamm: [[.38, -.2, -.62], [.28, .3, -.34], [.1, .9, .1], [-.08, 1.55, .56], [-.2, 2.2, .84], [-.22, 3, .96], [-.16, 3.8, 1], [-.14, 4.7, 1]], r0: .1, r1: .015, drin: 9, mitte: [-.18, 3.02, .96], rad: [1.44, 1.64, 1.1], aeste: 24, steil: .32, tief: -.72, dicht: 4, karte: .5, haengt: .12, kegel: .62, rinde: '#6f6a4e', ton: [1.15, 1.14, .86],
     triebe: [[.36, .62, 1.1, .35], [.4, -.6, 1.3, .4], [.12, -.6, .8, -1.72], [.18, -.74, 1.15, -1.9]], strick: .9, stern: true },
   // oben am Nordostturm (Foto der Eröffnung): licht, kleinblättrig, gelbgrün
   N3: { seed: 63, art: 3, stamm: [[.24, -.2, -.64], [.18, .26, -.36], [.04, .8, .1], [-.1, 1.35, .56], [-.16, 1.95, .84], [-.12, 2.6, .96], [-.16, 3.25, 1]], r0: .06, r1: .012, mitte: [-.12, 2.36, .94], rad: [1.06, 1.02, .9], aeste: 13, steil: .7, tief: -.4, dicht: 3, karte: .43, haengt: .16, rinde: '#80775f', ton: [1.5, 1.3, .85],
@@ -57,6 +57,11 @@ export function geripp(B) {
     zweig(at(.86), E, .008, 3); for (const [t, s] of [[.42, 1], [.6, -1], [.76, 1]]) { const p = at(t), d = norm([E[0] - A[0], 0, E[2] - A[2]]), l = min(.62, .3 + weit * .22) * (1.1 - t * .35), z = frei([p[0] + (d[0] * .55 - d[2] * s * .8) * l, p[1] + (r() - .28) * l * .9, p[2] + (d[2] * .55 + d[0] * s * .8) * l], .2); zweig(p, z, rA * .5, F.dicht); }
   }
   for (const [t, ...E] of F.triebe) { const A = K(t); zweig(A, E, .009, E[2] < -.9 ? 6 : 3, F.karte * .72); } // Wassertriebe am Stamm, einer davon ins Zimmer
+  // Hinter dem Fenster: junge Triebe über den ganzen Pflanzplatz verteilt. Alles, was weiter als 36 cm hinter dem Putz liegt, baut nische() mit dem Licht des Zimmers (drin: true)
+  for (let i = 0, m = F.drin ?? 7; i < m; i++) { const s = i % 2 ? 1 : -1, A = K(.05 + .22 * (i + .5) / m); zweig(A, [s * (.12 + (B.b / 2 - .08) * (.35 + .65 * r())), .28 + 1.15 * (i + r()) / m, -.46 - .5 * r()], .008, 3, F.karte * .74); }
+  { const s = -Math.sign(F.stamm[0][0]), uc = s * (B.b / 2 + .24) * .64, hoch = min(Y[B.etage] + 2.5 - B.y, B.h + .3) - .22; for (let i = 0, m = F.herein ?? 4; i < m; i++) { // und zum offenen Flügel herein: im Bogen durch die Mitte des Feldes, ohne Knick
+    const A = K(.05 + .04 * i), T = [uc + (r() - .5) * .2, .3 + (hoch - .3) * (i + .5 + .4 * r()) / m, -1.12], E = [uc - s * (.05 + .55 * r()), min(hoch + .3, T[1] + .1 + .34 * r()), -1.62 - .42 * r()], C = [0, 1, 2].map((k) => T[k] - (E[k] - T[k]) * .75), at = (t) => [0, 1, 2].map((k) => (1 - t) ** 2 * A[k] + 2 * t * (1 - t) * C[k] + t * t * T[k]); for (let j = 0; j < 5; j++) holz.push([W(at(j / 5)), W(at((j + 1) / 5)), .016 - j * .0016, .0144 - j * .0016]); zweig(T, E, .008, 5, F.karte * .8); } }
+  const tief = (p) => B.n * (p[2] - B.z) < -.36; for (const q of blatt) q.drin = tief(q.p); for (const h of holz) h.drin = tief(h[0]) && tief(h[1]);
   void y0; return { stamm, holz, blatt };
 }
 
