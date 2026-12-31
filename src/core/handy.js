@@ -10,15 +10,16 @@ const PUNKTE = 1.5; // Bildpunkte je Seitenpunkt auf „Niedrig“. Handys haben
 export const vorgaben = (alt = {}) => alt.handy ? {} : { quality: 'low', strom: true, handy: 1 };
 
 export class Bildmass {
-  constructor(start = 1) { this.k = Math.min(1, Math.max(.6, +start || 1)); this.fest = false; this.leer(); }
-  leer() { this.t = this.n = this.lahm = 0; }
+  constructor(start = 1) { this.k = Math.min(1, Math.max(.6, +start || 1)); this.ruhe = this.umsonst = 0; this.leer(); }
+  /** Pause, Menü, anderer Takt: Was davor gemessen wurde, taugt nicht mehr zum Vergleich */
+  leer() { this.t = this.n = this.lahm = 0; this.vor = null; }
   /** Bildpunkte je Seitenpunkt */
   punkte(d) { return Math.min(d, PUNKTE) * this.k; }
   /** je gezeichnetem Bild: real = Sekunden seit dem letzten, soll = 30 oder 60. true: Das Maß hat sich geändert */
   bild(real, soll) {
-    this.t += real; this.n++; if (this.t < 4) return false; const fps = this.n / this.t; this.t = this.n = 0;
-    if (this.vor) { const { k, fps: alt } = this.vor; this.vor = null; if (fps < alt * 1.05) { this.k = k; this.fest = true; return true; } } // gröber hat nichts gebracht: Es hängt am Prozessor, dann lieber scharf bleiben
-    if (this.fest || this.k <= .6 || fps > soll * .85) { this.lahm = 0; return false; } if (++this.lahm < 2) return false; // ein einzelner Hänger zählt nicht
+    if (soll !== this.soll) { this.soll = soll; this.leer(); } this.ruhe -= real; this.t += real; this.n++; if (this.t < 4) return false; const fps = this.n / this.t; this.t = this.n = 0;
+    if (this.vor) { const { k, fps: alt } = this.vor; this.vor = null; if (fps < alt * 1.05) { this.k = k; this.ruhe = 60 * ++this.umsonst ** 2; return true; } this.umsonst = 0; } // gröber hat nichts gebracht: Es hängt am Prozessor, dann lieber scharf bleiben und es später noch mal versuchen, jedes Mal nach längerer Pause
+    if (this.ruhe > 0 || this.k <= .6 || fps > soll * .85) { this.lahm = 0; return false; } if (++this.lahm < 2) return false; // ein einzelner Hänger zählt nicht
     this.lahm = 0; this.vor = { k: this.k, fps }; this.k = Math.max(.6, this.k * .85); return true;
   }
 }
@@ -29,8 +30,9 @@ export const ohneVollbild = () => document.documentElement.requestFullscreen ? n
 
 export function einrichten(ctx) {
   const { bus, settings } = ctx; let wach = null, holt = false;
-  const halte = async () => { if (wach || holt || document.hidden || !ctx.playing || !navigator.wakeLock) return; holt = true; try { const w = wach = await navigator.wakeLock.request('screen'); w.addEventListener('release', () => { if (wach === w) wach = null; }); } catch { /* Akku fast leer oder verboten */ } holt = false; };
-  document.addEventListener('visibilitychange', halte);
+  const halte = async () => { if (wach || holt || document.hidden || !ctx.playing || ctx.paused || !navigator.wakeLock) return; holt = true; try { const w = wach = await navigator.wakeLock.request('screen'); w.addEventListener('release', () => { if (wach === w) wach = null; }); } catch { /* Akku fast leer oder verboten */ } holt = false; };
+  const pruefe = () => { if (ctx.playing && !ctx.paused) halte(); else wach?.release().catch(() => {}); }; setInterval(pruefe, 20e3); // in Pause und Startmenü darf der Bildschirm ausgehen
+  document.addEventListener('visibilitychange', pruefe);
   for (const e of ['gesturestart', 'gesturechange']) document.addEventListener(e, (ev) => ev.preventDefault(), { passive: false }); // Safari zoomt sonst die Seite, wenn zwei Daumen gleichzeitig arbeiten
   addEventListener('orientationchange', () => setTimeout(() => dispatchEvent(new Event('resize')), 500)); // iOS meldet die neue Größe manchmal zu früh
   let erst = true; bus.on('play', () => {

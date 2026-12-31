@@ -81,7 +81,7 @@ export function rueckmeldung(ctx) {
   /** frei in der Stadt, nichts läuft, nichts ist offen, niemand ist hinter einem her */
   const frei = () => {
     const M = ctx.menu, P = ctx.player; return ctx.playing && !ctx.paused && !ctx.nurRaum && !ctx.coup && !ctx.rennen?.lauf && !ctx.minigames?.active && !ctx.story?.active && !ctx.missionen?.aktiv && !ctx.missionen?.lauf && !ctx.jobs?.active && !ctx.max?.m && !ctx.fluege?.f && !ctx.ganoven?.flucht?.phase
-      && !ctx.traffic?.police?.active && !ctx.traffic?.riding && !ctx.trains?.riding && !ctx.cam?.photo && !/^(plane|heli)$/.test(P?.vehicle?.kind) /* dort lenken dieselben Tasten */ && !ctx.waffe?.an && !ctx.schanzen?.modus && !ctx.neu?.offen && !M?.open && !M?.busy && !M?.kursLaeuft && !M?.erste && !P?.locked && (P?.mode === 'foot' || P?.mode === 'vehicle') && !ui.isOpen?.() && !ui.imFilm?.() && !ui._sub && !ctx.map?.isOpen;
+      && !ctx.traffic?.police?.active && !ctx.traffic?.riding && !ctx.trains?.riding && !ctx.cam?.photo && !/^(plane|heli)$/.test(P?.vehicle?.kind) /* dort lenken dieselben Tasten */ && !(P?.mode === 'vehicle' && ctx.input.lastDevice === 'gamepad') /* „Jetzt nicht“ läge auf dem Licht */ && !ctx.waffe?.an && !ctx.schanzen?.modus && !ctx.neu?.offen && !M?.open && !M?.busy && !M?.kursLaeuft && !M?.erste && !P?.locked && (P?.mode === 'foot' || P?.mode === 'vehicle') && !ui.isOpen?.() && !ui.imFilm?.() && !ui._sub && !ctx.map?.isOpen;
   };
   R.frame = (real) => {
     if (ctx.playing && !ctx.paused) { S.zeit += real; if ((ungesichert += real) > 30) sichere(); }
@@ -89,7 +89,7 @@ export function rueckmeldung(ctx) {
     if (f) {
       const v = ctx.player?.vehicle?.vel, faehrt = v && Math.hypot(v.x, v.z) > 3; if (!ctx.paused) f.uhr += real; if (faehrt || !frei()) { if (!faehrt && f.uhr > 5 && f.da) { S = nachNein(S, Date.now()); gefragt = 2; } /* kam gleich etwas dazwischen oder fährt man los, zählt es nicht, dann darf es noch genau einmal fragen */ sichere(); ruhig = 0; anlass = null; return frageWeg(); }
       if (f.uhr > DAUER) { gefragt = 2; if (f.da) S = nachNein(S, Date.now()); sichere(); return frageWeg(); }
-      if (f.uhr < .8) return; /* wer gerade ohnehin drückt, meint nicht uns */ const besetzt = ui.aufforderungen().some((q) => (q.key === 'talk' || q.key === 'skip') && !q.id.startsWith('rueck:')); tasten(!besetzt); if (besetzt) return; f.da = true; // auf der Taste liegt gerade etwas Näheres
+      if (f.uhr < .8) return; /* wer gerade ohnehin drückt, meint nicht uns */ const besetzt = ui.aufforderungen().some((q) => (q.key === 'talk' || q.key === 'skip') && !q.id.startsWith('rueck:')) || ctx.player?.mode === 'foot' && !!(ctx.interact?.cur?.use || ctx.player.angebot?.()) /* E steigt hier auf oder benutzt etwas (interact.js, _umweg) */; tasten(!besetzt); if (besetzt) return; f.da = true; // auf der Taste liegt gerade etwas Näheres
       if (I.pressed('talk')) { I.eat('talk'); gefragt = 2; R.zeig(f.anlass); } else if (I.pressed('skip')) { I.eat('skip'); gefragt = 2; S = nachNein(S, Date.now()); sichere(); frageWeg(); } return;
     }
     if (gefragt > 1 || !frageRegeln(S, Date.now(), anlass)) return; const p = ctx.player?.vehicle?.pos ?? ctx.player?.pos; if (!p) return;
