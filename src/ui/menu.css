@@ -79,7 +79,7 @@
 .em-96:not([data-voll]){-webkit-mask:linear-gradient(90deg,#000 24%,#0004 42%,#0000 46%);mask:linear-gradient(90deg,#000 24%,#0003 42%,#0000 46%)}
 .em-spruch{font:italic 400 15.5px/1.38 var(--em-fs);border-top:1.5px solid var(--em-schw);padding:12px 0 0!important;min-height:78px}
 .em-kasse{display:flex;justify-content:space-between;font:700 15px/1 var(--em-fc);padding:12px 0 34px}
-.em-pause .em-liste{justify-content:flex-start;gap:6px;padding-top:20px!important}
+.em-pause .em-liste{justify-content:flex-start;gap:2px;padding-top:10px!important}
 .em-pause .em-kz{white-space:normal;line-height:1.15}
 .em-tag{color:var(--em-schw)!important;position:absolute!important;right:34px;top:30px;width:252px;padding:14px 16px 15px!important;background:var(--em-pap) var(--em-paper)!important;clip-path:polygon(0 1%,98% 0,100% 97%,1.5% 100%);transform:rotate(1deg);transition:transform .15s}
 .em-tag em{display:block;font:700 12.5px/1 var(--em-fc);color:var(--em-rot);margin-bottom:7px}
