@@ -26,7 +26,7 @@ export class Zielen {
   _hin(q) { const K = this.ctx.camera.position, v = this.ctx.player.vel, cx = K.x + v.x * this.vor, cz = K.z + v.z * this.vor, cam = this.ctx.cam, h = q.groesse ? q.pos.y + q.groesse * .7 : q.pos.y + q.dims.h * .55, dx = q.pos.x - cx, dz = q.pos.z - cz, n = hypot(dx, dz) || .1; return { n, h, a: wk(atan2(-dx, -dz) - cam.yaw), p: atan2(K.y - h, n) - cam.pitch }; }
   _gilt(q) { return q.groesse ? this.W._trifft(q) : !q.removed && !!q.driver; }
   /** frei von der Schulter UND von der Kamera aus: So rechnet auch der Schuss (waffe.js, _ziel) */
-  _sieht(q, h) { const P = this.ctx.player.pos, c = this.ctx.camera.position; if (!this._frei(P.x, P.y + 1.42, P.z, q, h)) return false; const dx = q.pos.x - c.x, dz = q.pos.z - c.z, n = hypot(dx, dz) || .1, s = max(0, ((P.x - c.x) * dx + (P.z - c.z) * dz) / n + .35); return this._frei(c.x + dx / n * s, c.y + (h - c.y) * s / n, c.z + dz / n * s, q, h); }
+  _sieht(q, h) { const P = this.ctx.player.pos, c = this.ctx.camera.position; if (!this._frei(P.x, P.y + 1.42, P.z, q, h)) return false; const dx = q.pos.x - c.x, dz = q.pos.z - c.z, n = hypot(dx, dz) || .1; if (abs(wk(atan2(-dx, -dz) - this.ctx.cam.yaw)) > .5) return true; /* bis der Blick dort ist, steht die Kamera woanders */ const s = max(0, ((P.x - c.x) * dx + (P.z - c.z) * dz) / n + .35); return this._frei(c.x + dx / n * s, c.y + (h - c.y) * s / n, c.z + dz / n * s, q, h); }
   _frei(x, y, z, q, h) { O.set(x, y, z); R.set(q.pos.x, h, q.pos.z).sub(O); const l = R.length(); return l < 1.2 || !this.W.imWeg(O, R.divideScalar(l), l - .5); }
   /** bestes Ziel. weit(q, droht) -> halber Kegel in rad, 0 = gar nicht; seite: nur links (1) oder rechts (-1) davon */
   _such(weit, { seite = 0, ohne = null, autos = 0 } = {}) {
@@ -36,7 +36,7 @@ export class Zielen {
     }
     L.sort((a, b) => a.k - b.k); for (let i = 0; i < min(L.length, 5); i++) if (this._gilt(L[i].q) && this._sieht(L[i].q, L[i].h.h)) return L[i].q; return null; // nur die besten fünf kosten einen Strahl
   }
-  _nimm(q) { this.ziel = q; this.blind = 0; this.hand = this.t >= SUCHT; /* beim Umsehen gestreift */ const h = this._hin(q); this.va = this.vp = 0; if (this.t >= SUCHT) { this.va = klemm(-h.a, -.05, .05); this.vp = klemm(-h.p, -max(.05, .5 / h.n), max(.06, 1 / h.n)); } /* von Hand aufs Ziel geführt: kein Ruck, der Rest gleitet */ this._ab(h); }
+  _nimm(q) { this.ziel = q; this.blind = 0; this.peil = null; this.hand = this.t >= SUCHT; /* beim Umsehen gestreift */ const h = this._hin(q); this.va = this.vp = 0; if (this.t >= SUCHT) { this.va = klemm(-h.a, -.05, .05); this.vp = klemm(-h.p, -max(.05, .5 / h.n), max(.06, 1 / h.n)); } /* von Hand aufs Ziel geführt: kein Ruck, der Rest gleitet */ this._ab(h); }
   /** Fehler (Blick minus Soll) neu messen: danach rechnet die Feder nur noch mit ihm, darum hinkt der Blick einem laufenden Ziel nicht nach */
   _ab(h) { this.ea = wk(-(h.a + this.va)); this.ep = -(h.p + this.vp); }
   los(sperre = .3) { this.ziel = null; this.va = this.vp = 0; this.sperre = sperre; }
@@ -52,7 +52,8 @@ export class Zielen {
     if (this.ziel) {
       const q = this.ziel, h = this._hin(q), grenze = max(.085, .62 / h.n) * (maus ? 1 : .8); this.va += da; this.vp += dp; if (ruehrt < 1.2) { const r = maus ? .2 / h.n : 0; if (abs(this.va) > r) this.va = sign(this.va) * (r + (abs(this.va) - r) * exp(-3.5 * dt)); if (!maus) this.vp *= exp(-1.2 * dt); } /* mit der Maus bleibt der Punkt, wo man ihn hinlegt, nur neben dem Körper zieht es zurück */ this.vp = klemm(this.vp, -max(.05, .5 / h.n), max(.06, 1 / h.n));
       const r = kl ? -sign(tot(gx[2]) && gx[2]) : 0, tippt = !!r && (r !== this.tippR || this.wechselT <= dt); if (r && r !== this.tippR) this.wechselT = 0; this.tippR = r;
-      if ((ctx.time.frame & 7) === 0) this.blind = this._sieht(q, h.h) ? 0 : this.blind + 8 * dt; if (h.n > WEIT + 6 || this.blind > .7 || hypot(q.pos.x - P.pos.x, q.pos.z - P.pos.z) < 1.2 /* läuft dicht vorbei: nicht herumreißen */) this.los(.2);
+      const peil = atan2(P.pos.x - q.pos.x, P.pos.z - q.pos.z), flott = this.peil != null && dt > 0 && abs(wk(peil - this.peil)) > 2 * dt; this.peil = peil; // rad/s: Wer dicht vorbeirennt, reißt den Blick nicht mit
+      if ((ctx.time.frame & 7) === 0) this.blind = this._sieht(q, h.h) ? 0 : this.blind + 8 * dt; if (h.n > WEIT + 6 || this.blind > .7 || flott || hypot(q.pos.x - P.pos.x, q.pos.z - P.pos.z) < 1.2) this.los(.3);
       else if (kl && !tippt && abs(this.va) > grenze) this.va = klemm(this.va, -grenze, grenze); else if ((this.wechselT -= dt) > 0) this.va = 0; else if (tippt || !kl && abs(this.va) > grenze) { const s = kl ? r : sign(this.va), n = maus && this.hand ? null : this._such(() => maus ? .5 : .75, { seite: s, ohne: q, autos: !maus }); this.wechselT = maus ? 0 : kl ? .4 : .32; if (n) { this.t = .1; this._nimm(n); ctx.audio?.play?.('hover', { vol: .4 }); } else this.los(.35); }
     } else if (this.sperre <= 0 && (ctx.time.frame % 3 === 0 || this.t <= dt * 1.5)) {
       const frisch = this.t < SUCHT, halb = S > 1 ? 1 : .5, nach = this.nach; const q = this._such((droht) => !frisch ? S > 1 && ruehrt < 40 ? maus ? .035 : .08 : 0 : droht ? S > 1 || !maus ? 4 : .5 : huefte ? maus ? .11 : (nach ? .6 : fg ? .4 : .22) * halb : nach && maus ? ctx.coup || ctx.traffic?.police?.active ? 0 : druck ? .12 : .035 : maus ? S > 1 ? .42 : 0 : (kl ? 1.5 : .6) * halb, { autos: !maus && !huefte && !nach }); if (q) this._nimm(q);
