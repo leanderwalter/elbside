@@ -229,7 +229,7 @@ export class Ereignisse {
     for (let i = this.spaeter.length - 1; i >= 0; i--) { const q = this.spaeter[i]; if (this.p.zeit > q.bis && (q.v.removed || weit(q.v.pos, this.p.spielerPunkt()) > 45)) { this.p.ctx.vehicles.remove(q.v); this.spaeter.splice(i, 1); } }
     for (let i = this.abgang.length - 1; i >= 0; i--) { const q = this.abgang[i]; if (this.p.zeit > q.bis) { this.abgang.splice(i, 1); q.e.raeumen(); } else { q.e.t += dt; q.e.update(dt); } } // Nachspiel: Verbeugung, Jubel, Abflug
     for (let i = this.reste.length - 1; i >= 0; i--) { const q = this.reste[i]; if (weit(q, this.p.spielerPunkt()) > 70 || this.p.zeit > q.bis && this.p.sicht(q.x, q.y + .5, q.z)) this.reste.splice(i, 1); else q.zeichne(this.p.dinge); }
-    const e = this.aktiv; if (e) { if (e.leute.some((p) => !p.aktiv && !e.drin)) return this.abbruch(); if (this.p.ctx.minigames?.active) return this.abbruch(); e.t += dt; try { e.update(dt); } catch (f) { console.error('[ereignis]', e.constructor.id, f); this.abbruch(); } return; }
+    const e = this.aktiv; if (e) { if (e.leute.some((p) => (!p.aktiv || p.figur.flach) && !e.drin)) return this.abbruch(); if (this.p.ctx.minigames?.active) return this.abbruch(); e.t += dt; try { e.update(dt); } catch (f) { console.error('[ereignis]', e.constructor.id, f); this.abbruch(); } return; }
     if (this.p.ctx.playing === false || this.ruhig || this.p.offen) return; if ((this.naechstes -= dt) < 0) { if (this.p.netz.zone(this.p.ctx.player.pos.x, this.p.ctx.player.pos.z) === 'elbe' || !this.start()) this.naechstes = 12; }
   }
 }

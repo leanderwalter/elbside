@@ -2,10 +2,11 @@
 // Für andere Systeme (ctx.waffe): an (in der Hand), zielt, magazin (Pistole 0..12), laedt (0 = nein, sonst Fortschritt bis 1), darf() -> bool, zieh(id?), weg()
 //   art (Eintrag aus waffen-arten.js), arsenal, wechsle(id) -> bool, visier (Ped in der Bildmitte oder null, solange sie in der Hand ist). In Geschichte, Missionen und Coups gibt es nur die Pistole, unverändert
 // Ereignisse: waffe:an {an}, waffe:schuss {x, y, z}, waffe:treffer {art: 'ped'|'polizist'|'auto'|'tier'|'moebel'|'welt', ped|v, x, y, z}
-// Kinder, Eltern mit Kind und alle, die das Spiel braucht, werden nie getroffen: Die einen laufen weg, die anderen ducken sich kurz.
+// Treffen kann man alle Erwachsenen (wer keinen eigenen Umfaller hat: waffe-statisten.js), nie Kinder, wer ein Kleinkind schiebt oder zieht und wer auf dem Schulgelände steht: Die laufen weg oder ducken sich kurz. Wer das Spiel noch braucht, steht später wieder auf.
 import * as THREE from 'three';
 import { ARTEN } from './waffen-arten.js';
 import { Arsenal } from './waffen-arsenal.js';
+import { Statisten } from './waffe-statisten.js';
 import { Flug } from './waffen-knall.js';
 import { Anzeige } from './waffen-anzeige.js';
 import { WaffenRad } from './waffen-rad.js';
@@ -32,7 +33,7 @@ function kasten(v, hw, y0, y1, hl, zm = 0) {
 export default {
   id: 'waffe', gaeste: new Set() /* Gegner aus den Coups (story/coup/ronny.js): { gast, pos, groesse, p }; Dinge ohne Figur dazu rund: Halbmesser (Fässer) */, an: false, zielt: false, art: ARTEN.pistole, visier: null, magazin: ARTEN.pistole.magazin, laedt: 0, bild: null,
   async init(ctx) {
-    this.ctx = ctx; Object.assign(this, { takt: 0, anschlag: 0, blueh: 0, rueck: 0, treffT: 0, heb: 0, ruheT: 0, freiT: 0, hierT: 0, warnT: 0, zornT: 0, klick: false, vonLT: false, geht: false, seh: 0, geduckt: [], geister: [], kaputt: 0, ruhig: 0, leerT: 0, rohr: false, rohrAn: false, nach: null }); this.arsenal = new Arsenal(ctx); this.flug = new Flug(ctx, this); this.anzeige = new Anzeige(ctx); this.rad = new WaffenRad(ctx, this); this.krass = new Map(); for (const A of this.arsenal.liste()) this._krass(A.id); for (const e of ['minigame:start', 'story:start', 'mission:start']) ctx.bus.on(e, () => { for (const k of this.krass.values()) k.leer?.(); }); ctx.bus.on('waffen:neu', ({ id } = {}) => { if (id) this._krass(id);  if (!this.arsenal.hat(this.art.id)) this.weg(); }); ctx.bus.on('photo:on', () => { this._rohr(false); this.rohrAn = false; for (const k of this.krass.values()) k._still?.(); }); /* im Fotomodus steht die Zeit, update() läuft nicht */
+    this.ctx = ctx; Object.assign(this, { takt: 0, anschlag: 0, blueh: 0, rueck: 0, treffT: 0, heb: 0, ruheT: 0, freiT: 0, hierT: 0, warnT: 0, zornT: 0, klick: false, vonLT: false, geht: false, seh: 0, geduckt: [], geister: [], kaputt: 0, ruhig: 0, leerT: 0, rohr: false, rohrAn: false, nach: null }); this.arsenal = new Arsenal(ctx); this.flug = new Flug(ctx, this); this.anzeige = new Anzeige(ctx); this.rad = new WaffenRad(ctx, this); this.statisten = new Statisten(this); this.krass = new Map(); for (const A of this.arsenal.liste()) this._krass(A.id); for (const e of ['minigame:start', 'story:start', 'mission:start']) ctx.bus.on(e, () => { for (const k of this.krass.values()) k.leer?.(); }); ctx.bus.on('waffen:neu', ({ id } = {}) => { if (id) this._krass(id);  if (!this.arsenal.hat(this.art.id)) this.weg(); }); ctx.bus.on('photo:on', () => { this._rohr(false); this.rohrAn = false; for (const k of this.krass.values()) k._still?.(); }); /* im Fotomodus steht die Zeit, update() läuft nicht */
     /** steht in player.fireHandler, solange die Pistole in der Hand ist: Tritt und Schneeball schweigen */ this.nichts = () => {};
     for (const e of ['minigame:start', 'story:start', 'pause']) ctx.bus.on(e, (v) => v !== false && this.weg()); // in der Pause läuft update() nicht
     try { const m = await BILD?.(); if (m?.WaffenBild) this.bild = new m.WaffenBild(ctx); } catch (e) { console.warn('[waffe] ohne Bild', e); }
@@ -47,8 +48,8 @@ export default {
     if (v) { if (v.kind !== 'moto' && coup !== 'alles' || ctx.traffic?.riding) return 'hier'; if (v.liegt || v.sturzT > 0) return 'kurz'; } else if (P.mode !== 'foot') return 'nein'; if (P.locked || ctx.paused || ctx.menu?.open || ctx.ui?.isOpen?.()) return 'nein';
     return ctx.cam?.photo || P.climb || P.tumble || P.entering || P.seat ? 'kurz' : null;
   },
-  /** alle, die man treffen kann: Passanten und Polizisten zu Fuß */
-  _ziele() { const L = this.gaeste.size ? [...this.gaeste, ...this.ctx.peds?.list ?? []] : this.ctx.peds?.list ?? [], P = this.ctx.traffic?.leute?.l; if (!P?.length || !P.some((f) => f.outfit === 'polizei')) return L; return [...L, ...P.filter((f) => f.outfit === 'polizei' && !f.liegt)]; },
+  /** alle, die man treffen kann: Passanten, Leute rund ums Auto und die Gäste. Gäste zuletzt: Sie gelten vor dem Eintrag derselben Figur in peds.list (_strahl) */
+  _ziele() { const { peds, traffic } = this.ctx; return [...peds?.list ?? [], ...(traffic?.leute?.l ?? []).filter((f) => !f.liegt), ...this.gaeste]; },
   _trifft(q) { return q.gast ? q.gast.treffbar() : q.leute ? this.ctx.traffic.leute.treffbar(q) : this.ctx.peds.treffbar(q); },
   _schule(x, z) { return hypot(x - SCHULE.x, z - SCHULE.z) < SCHULE.r; },
   _nicht() { if (this.hierT > 0) return; this.hierT = 4; this.ctx.ui?.toast?.({ de: 'Hier nicht.' }); },
@@ -89,7 +90,7 @@ export default {
 
   // --- Ablauf ---
   update(dt) {
-    const { ctx } = this, { input: I, player: P, cam } = ctx, g = this._grund(), pad = I.lastDevice === 'gamepad', virt = abs(I.virt.get('fire') ?? 0) > .5; this.hierT -= dt; this.warnT -= dt; this.zornT -= dt; this._ducken(dt); this._hinweis(dt, g); if (this.flug.aktiv) this.flug.update(dt); for (const [id, k] of this.krass) if (k.aktiv) try { k.update(dt); } catch (e) { if (this.kaputt++ < 5) console.error('[waffe]', id, e); } this.anzeige.update(dt);
+    const { ctx } = this, { input: I, player: P, cam } = ctx, g = this._grund(), pad = I.lastDevice === 'gamepad', virt = abs(I.virt.get('fire') ?? 0) > .5; this.hierT -= dt; this.warnT -= dt; this.zornT -= dt; this._ducken(dt); this.statisten.update(dt); this._hinweis(dt, g); if (this.flug.aktiv) this.flug.update(dt); for (const [id, k] of this.krass) if (k.aktiv) try { k.update(dt); } catch (e) { if (this.kaputt++ < 5) console.error('[waffe]', id, e); } this.anzeige.update(dt);
     if (this.an && (g === 'nein' || g === 'hier')) { this.weg(); if (g === 'hier' && this._schule(P.pos.x, P.pos.z)) this._nicht(); }
     if (this.an && this.art.id !== 'pistole' && this._nurPistole()) this.weg();
     if (I.pressed('waffe') && !(P.vehicle && pad && !I.klein && (g === 'hier' || P.vehicle.airborne || P.vehicle.luft > .1)) /* RB: im Flugzeug Ruder, im Sprung Salto */) { I.eat('waffe'); if (this.an) this.weg(); else if (!g) this.zieh(); else if (g === 'hier') this._nicht(); } else if (!this.an && !g && pad && !P.vehicle && I.pressed('aim') && this.zieh()) this.vonLT = true;
@@ -114,12 +115,12 @@ export default {
     if (!da) { if (ab && this.magazin <= 0 && this.takt <= 0) { this.takt = .4; this.ctx.audio?.play?.('pistole_leer', { vol: .9, pos: this.ctx.player.pos }); if (this.leerT <= 0) { this.leerT = 9; this.ctx.ui?.toast?.({ de: `${A.name} ist leer. Nachschub gibt’s bei Rudi im Hafen.` }); } } return; }
     if (this.magazin <= 0 && this.takt < .08 || this.magazin < A.magazin && this.takt <= 0 && this.ruhig > (A.einzel ? .8 : 3.5) && !this.rohr) this.laedt = .001; // in Ruhe füllt sie sich von allein auf
   },
-  late(dt) { if (this.rad.offen && this._grund()) this.rad.zu(); /* läuft auch, wenn update() steht */ if (!this.bild || !(dt > 0)) return; const P = this.ctx.player; this._b('update', dt, { an: this.an && !P.climb && !P.tumble && !P.entering && !P.seat, zielt: this.zielt || this.anschlag > 0, laedt: this.laedt, richtung: RI, fahrt: !!P.vehicle }); },
+  late(dt) { this.statisten.late(dt); if (this.rad.offen && this._grund()) this.rad.zu(); /* läuft auch, wenn update() steht */ if (!this.bild || !(dt > 0)) return; const P = this.ctx.player; this._b('update', dt, { an: this.an && !P.climb && !P.tumble && !P.entering && !P.seat, zielt: this.zielt || this.anschlag > 0, laedt: this.laedt, richtung: RI, fahrt: !!P.vehicle }); },
   _streu() { const P = this.ctx.player, v = P.vehicle, sp = v ? 0 : hypot(P.vel.x, P.vel.z); return (this.zielt ? this.art.streu[0] : this.art.streu[1] + (v ? .001 : 0)) + this.blueh * (this.zielt ? .5 : 1) + min(.014, sp * .002); },
 
   // --- Zielen ---
   /** will einem gerade etwas: Gegner im Coup und Polizei im Einsatz */
-  _droht(q) { return q.gast ? !!this.ctx.coup && !q.rund : !!q.leute && !!this.ctx.traffic?.police?.active; },
+  _droht(q) { return q.gast ? !!this.ctx.coup && !q.rund : !!q.polizist && !!this.ctx.traffic?.police?.active; },
   /** Beim Anlegen schwenkt der Blick von selbst auf ein Ziel, damit man sich nicht um die eigene Achse drehen muss: wer einem etwas will, zählt rundum; Passanten nur vor einem und nur ohne Maus. Maus, Stick und Finger haben danach freie Hand.
    *  Mit dem Steuerkreuz bleibt er am Ziel; fällt es um, kommt das nächste. Ohne Ziel drehen links und rechts den Blick (dreht, siehe camera.js) */
   _haftet(dt) {
@@ -155,8 +156,11 @@ export default {
     V.set(p.x, p.y + (v ? 1.35 : 1.42), p.z); RI.copy(ZI).sub(V); const l = RI.length() || 1; RI.divideScalar(l); if (l > 1.5) { O.copy(V); const e = this._welt(RI, l - .7); if (e) { Object.assign(H, { ped: null, v: null, w: null, martin: null, figur: null }, e); D.copy(RI); ZI.copy(O).addScaledVector(D, e.t); if (e.belag) ZI.y += e.belag; } } return H;
   },
   /** Welt ohne Fahrzeuge (die prüft _strahl genauer) entlang d ab O */
+  /** trifft der Strahl die offene Vorderseite (lokal -z) einer Bude? c.offen = [unten, oben] über c.y0 */
+  _offen(r, d) { const c = r.collider, o = c?.offen; if (!o || r.y < c.y0 + o[0] || r.y > c.y0 + o[1]) return false; const s = sin(c.rot ?? 0), k = cos(c.rot ?? 0); return d.x * s + d.z * k > .3 && (r.x - c.x) * s + (r.z - c.z) * k < .1 - c.d / 2; },
   _welt(d, max_) {
-    const { world: w, roads, edition } = this.ctx, G = this.geister; let r = null; for (let i = 0; i < 9; i++) { r = w.raycast(O, d, max_); if (!r?.collider || r.kind !== 'vehicle') break; r.collider.ghost = true; G.push(r.collider); r = null; } while (G.length) G.pop().ghost = false; if (!r) return null;
+    const { world: w, roads, edition } = this.ctx, G = this.geister; let r = null, bude = null; for (let i = 0; i < 9; i++) { r = w.raycast(O, d, max_); const offen = r && this._offen(r, d); if (!r?.collider || r.kind !== 'vehicle' && !offen) break; if (offen) bude ??= { ...r, dist: r.dist + r.collider.d - .3 }; r.collider.ghost = true; G.push(r.collider); r = null; } while (G.length) G.pop().ghost = false;
+    if (bude && bude.dist < (r?.dist ?? max_)) r = bude; /* über den Tresen hinein, an der Rückwand ist Schluss */ if (!r) return null;
     const H = { art: 'welt', t: r.dist, stoff: 'mauer', belag: 0, nx: -d.x, ny: 0, nz: -d.z }, c = r.collider;
     if (!c) { w.normal(r.x, r.z, N); H.nx = N.x; H.ny = N.y; H.nz = N.z; const b = roads?.height?.(r.x, r.z); H.belag = b > 0 && b < .5 ? b : 0; H.stoff = edition?.winter && !H.belag ? 'schnee' : 'boden'; const l = w.waterLevel(r.x, r.z); if (l != null && l > r.y + .05) { H.stoff = 'wasser'; H.belag = 0; H.t = max(.1, H.t - (l - r.y) / max(.02, -d.y)); } return H; }
     H.stoff = c.kind === 'schneemauer' ? 'schnee' : c.kind === 'furniture' && /bank|baum|tisch|stand|huette|kuebel/.test(c.data?.t ?? '') || HOLZ.test(c.kind ?? '') ? 'holz' : BLECH.test(c.kind ?? '') ? 'metall' : 'mauer'; if (r.top) { H.nx = H.nz = 0; H.ny = 1; return H; }
@@ -175,7 +179,7 @@ export default {
     const F = ctx.furniture; if (F?.nahe) { const E = min(H.t, 45); for (let s = .6; s < E; s += 1.4) { const x = O.x + D.x * s, z = O.z + D.z * s; F.nahe(x, z, .9, (a, b, R, h, hoch) => { const t = saeule(a, h, b, max(.16, R * .8), hoch); if (t != null && t < H.t - .05) H = { art: 'moebel', t, stoff: 'holz', belag: 0, nx: -D.x, ny: 0, nz: -D.z }; }); if (H.t < s) break; } } if (fig && fig.t < H.t) H.figur = fig.f; return H;
   },
   _kind(f) { return f.age < 16 || /kind/.test(f.outfit ?? ''); },
-  _braucht(q) { return !!(q.fremd || q.extra || q.bewohner || q.beiTalk); },
+  _braucht(q) { return !!(q.statist || q.leute && !q.polizist || q.fremd || q.extra || q.bewohner || q.beiTalk); },
 
   // --- Schuss ---
   _schuss() {
@@ -198,7 +202,7 @@ export default {
     if (H.stoff === 'wasser') { ctx.player.fx?.splash?.(pos.x, pos.y, pos.z, .12); ctx.audio?.play?.('splash', { pos, vol: .25, rate: 1.5 }); return; }
     if (H.art === 'tier') { this._tier(H, pos); ctx.bus.emit('waffe:treffer', e); return; }
     if (H.art === 'ped' && H.ped.gast) { const { gast } = H.ped; this.treffT = .22; this._b('einschlag', ZI, N, 'stoff', gast.o3); e.gast = gast; e.art = 'gegner'; gast.getroffen(D, ZI); }
-    else if (H.art === 'ped') { const f = H.ped; e.ped = f; if (f.leute) e.art = 'polizist'; if (!(f.leute ? ctx.traffic.leute : ctx.peds).faellt(f, D.x, D.z)) return; this.treffT = .22; this._b('einschlag', ZI, N, 'stoff', f.o3 ?? f.p.object3d); }
+    else if (H.art === 'ped') { const f = H.ped; e.ped = f; if (f.polizist) e.art = 'polizist'; if (!(f.leute ? ctx.traffic.leute : ctx.peds).faellt(f, D.x, D.z)) return; this.treffT = .22; this._b('einschlag', ZI, N, 'stoff', f.o3 ?? f.p.object3d); }
     else if (H.art === 'auto') { e.v = H.v; this.treffT = .12; this._b('einschlag', ZI, N, 'metall', H.v.object3d); this._auto(H.v); }
     else { this._b('einschlag', ZI, N, H.stoff); ctx.furniture?.knock?.(pos.x, pos.z, H.art === 'moebel' ? .7 : .45, D.x * 2.6, D.z * 2.6); }
     ctx.bus.emit('waffe:treffer', e);
@@ -212,7 +216,7 @@ export default {
 
   // --- Wer das Spiel braucht, geht kurz in Deckung und macht danach weiter wie vorher ---
   _alle(p, r = 11) { const wer = this._wer, ich = this.ctx.player.person; for (const f of this.ctx.people?.all ?? []) { if (f === ich || f.gone || !f.object3d.visible || this._kind(f)) continue; const q = wer?.get(f); if (q && !this._braucht(q)) continue; const e = f.object3d.matrixWorld.elements; if (hypot(e[12] - p.x, e[14] - p.z) < r && abs(e[13] - p.y) < 5) this._duck(f); } },
-  _duck(f) { if (!f || f.gone || f.liegt || this.ctx.coup) return; const g = this.geduckt.find((q) => q.f === f); if (g) { g.t = max(g.t, 1.8); return; } if (f.cur?.d.seat != null || f.base || abs(f.v) > .3 || f.cur && FEST.test(f.cur.name)) return void f.face?.('staunen', 2.5); /* sitzt, fährt oder läuft: nur große Augen */ const c = f.cur && !f.cur.once ? { n: f.cur.name, o: f.cur.o } : null; f.play('kneel'); f.face?.('staunen', 2.5); this.geduckt.push({ f, t: 2 + random() * .8, c }); },
+  _duck(f) { if (!f || f.gone || f.liegt || f.flach || this.ctx.coup) return; const g = this.geduckt.find((q) => q.f === f); if (g) { g.t = max(g.t, 1.8); return; } if (f.cur?.d.seat != null || f.base || abs(f.v) > .3 || f.cur && FEST.test(f.cur.name)) return void f.face?.('staunen', 2.5); /* sitzt, fährt oder läuft: nur große Augen */ const c = f.cur && !f.cur.once ? { n: f.cur.name, o: f.cur.o } : null; f.play('kneel'); f.face?.('staunen', 2.5); this.geduckt.push({ f, t: 2 + random() * .8, c }); },
   _ducken(dt) { const L = this.geduckt; for (let i = L.length - 1; i >= 0; i--) { const g = L[i]; if (!g.f.gone && (g.t -= dt) > 0) continue; L[i] = L[L.length - 1]; L.pop(); if (!g.f.gone && g.f.cur?.name === 'kneel') g.f.play(g.c?.n ?? 'idle', g.c?.o ?? {}); } },
 
   // --- einmal sagen, dass es sie gibt ---

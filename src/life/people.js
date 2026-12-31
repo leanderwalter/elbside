@@ -62,7 +62,7 @@ class Person {
   /** Bewegung starten, siehe Kopf der Datei */
   play(name, o = {}) {
     name = ALIAS[name ?? 'idle'] ?? name ?? 'idle'; let d = ANIM[name]; if (!d) { if (!warned.has(name)) { warned.add(name); console.warn('[figur] unbekannte Bewegung:', name); } d = ANIM.idle; name = 'idle'; }
-    const c = this.cur, once = !!o.once || !!d.hold, dur = (d.dur ?? d.loop) / (o.speed ?? 1);
+    const c = this.cur, once = !!o.once || !!d.hold, dur = (d.dur ?? d.loop) / (o.speed ?? 1); if (this.flach) { if (!once) this.flach.danach = { n: name, o }; else if (o.onEnd) setTimeout(() => o.onEnd(this), dur * 1000); return dur; } // liegt: erst nach dem Aufstehen
     if (d.loco) { this.auto = name === 'idle' ? (abs(this.v) > .05 && this.since < 2 ? null : 0) : this.auto === null && abs(this.v) > .05 ? null : d.v * (o.speed ?? 1); if (c) { this.start(null, o.fade ?? .22); } this.back = this.base = null; return 0; }
     if (c && c.name === name && (!o.once || d.hold)) { c.o = o; c.rate = o.speed ?? 1; return dur; }
     const oben = d.up && !d.legs; if (o.once && c && (!c.once || sit(c))) this.back = c; else if (!o.once) this.back = null;
@@ -72,10 +72,13 @@ class Person {
   start(c, fade) { const old = this.cur, low = (x) => x && (!x.d.up || x.d.legs); this.from.copy(this.pose); this.fade = 0; this.fadeDur = max(.001, fade); this.fadeLow = low(old) || low(c) || !!this.base || abs(this.auto ?? this.v) < .3; this.cur = c; }
   get anim() { return this.cur?.name ?? (abs(this.auto ?? this.v) < .1 ? 'idle' : abs(this.auto ?? this.v) > 2.5 ? 'run' : 'walk'); }
   setSpeed(v) { const gap = this.since > 1, c = this.base ?? this.cur; this.since = 0; this.auto = null; this.v = v || 0; if (c && !c.d.up && !(c.once && !c.d.hold)) if (gap || abs(v) > .3 && !DRIVEN.has(c.name)) this.play('idle'); }
-  lookAt(p) { this.target = p ?? null; }
+  /** getroffen: fällt um und bleibt liegen, was auch immer sein Besitzer ihn tun lässt (player/waffe-statisten.js). danach { n, o } = womit es weitergeht, sonst das, was gerade lief */
+  umwerfen(danach) { const c = this.cur?.once ? this.back : this.cur; danach ??= c ? { n: c.name, o: c.o } : { n: 'idle', o: {} }; this.say(null); this.target = null; this.play('dead', { once: true, speed: 1.15 }); this.base = this.back = null; this.flach = { danach }; }
+  aufstehen() { const f = this.flach; if (!f) return; this.flach = null; this.play(f.danach.n, f.danach.o); }
+  lookAt(p) { this.target = this.flach ? null : p ?? null; }
   hand(side = 'right') { return this.hands[side]; }
   hold(obj, side = 'right') { const h = this.hands[side]; if (!h) return; if (this.held[side]) this.held[side].removeFromParent(); this.held[side] = obj ?? null; h.userData.hang = !!obj?.userData?.hang; if (obj) h.add(obj); this.dirty = true; }
-  say(text, sec) { text = tr(text); if (!text) { this.bubble?.free(); this.bubble = null; this.talkT = 0; return; } sec ??= max(1.8, 1.1 + text.length * .055); this.bubble ??= Bubble.get(); this.bubble.set(text, sec); this.bubble.sprite.position.y = 1.9 + (this.look.hat ? .06 : 0) + (this.body.hs - 1) * .25; this.in.add(this.bubble.sprite); this.talkT = min(sec * .8, .3 + text.length * .05); return sec; }
+  say(text, sec) { text = this.flach ? null : tr(text); if (!text) { this.bubble?.free(); this.bubble = null; this.talkT = 0; return; } sec ??= max(1.8, 1.1 + text.length * .055); this.bubble ??= Bubble.get(); this.bubble.set(text, sec); this.bubble.sprite.position.y = 1.9 + (this.look.hat ? .06 : 0) + (this.body.hs - 1) * .25; this.in.add(this.bubble.sprite); this.talkT = min(sec * .8, .3 + text.length * .05); return sec; }
   speak(sec) { this.talkT = sec; }
   face(name, sec = 3) { this.mood = name && FACE[name] ? { f: FACE[name], t: sec, w: this.mood?.w ?? 0 } : null; }
 

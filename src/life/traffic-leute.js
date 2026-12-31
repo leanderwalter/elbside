@@ -5,13 +5,13 @@ export class Leute {
   /** { x, z, h, outfit, seed, text?, ziel?: {x,z}, v?, warten? (s bis zum Losgehen), weg? (s, danach verschwinden, sobald niemand hinsieht), an? (Ziel erreicht), weicht? (geht um Autos und Wände herum statt hindurch) } */
   add(o) {
     let p; try { p = this.ctx.people.make({ seed: o.seed ?? Math.random() * 9999 | 0, outfit: o.outfit ?? 'alltag', ...(o.wie ?? {}) }); } catch { return null; } if (!p) return null;
-    const f = { v: 1.35, warten: 0, weg: 30, ...o, p, leute: true, pos: p.object3d.position, groesse: p.height ?? 1.75, t: 0, ht: o.h ?? 0, h: o.h ?? 0, y: o.y ?? this.ctx.world.ground(o.x, o.z, 1e9, 0).y, yt: 0, g: 0 }; f.y = f.yt = this.ctx.world.ground(o.x, o.z, (o.y ?? this.ctx.world.height(o.x, o.z)) + .6, .6).y; this.ctx.scene.add(p.object3d); this.l.push(f); if (o.text) p.say?.(o.text, 3.6); if (o.text) p.play?.('talk', { once: true }); this.stellen(f); return f;
+    const f = { v: 1.35, warten: 0, weg: 30, ...o, p, leute: true, polizist: o.outfit === 'polizei', pos: p.object3d.position, groesse: p.height ?? 1.75, t: 0, ht: o.h ?? 0, h: o.h ?? 0, y: o.y ?? this.ctx.world.ground(o.x, o.z, 1e9, 0).y, yt: 0, g: 0 }; f.y = f.yt = this.ctx.world.ground(o.x, o.z, (o.y ?? this.ctx.world.height(o.x, o.z)) + .6, .6).y; this.ctx.scene.add(p.object3d); this.l.push(f); if (o.text) p.say?.(o.text, 3.6); if (o.text) p.play?.('talk', { once: true }); this.stellen(f); return f;
   }
   stellen(f) { f.p.object3d.position.set(f.x, f.y, f.z); f.p.object3d.rotation.y = f.h; }
   gehe(f, ziel, an, v) { f.ziel = ziel; f.an = an; f.warten = 0; if (v) f.v = v; f.t0 = 0; }
   weg(f) { const i = this.l.indexOf(f); if (i >= 0) this.l.splice(i, 1); f.p.object3d.removeFromParent(); try { f.p.dispose?.(); } catch { /* egal */ } f.tot = true; }
-  /** Polizisten kann man treffen, alle anderen hier ducken sich nur */
-  treffbar(f) { return f.outfit === 'polizei' && !f.tot && !f.liegt && !this.ctx.peds?.schule?.(f.x, f.z); }
+  /** Erwachsene kann man treffen, auf dem Schulgelände niemanden */
+  treffbar(f) { return f.p.age >= 16 && !/kind/.test(f.outfit ?? '') && !f.tot && !f.liegt && !this.ctx.peds?.schule?.(f.x, f.z); }
   /** getroffen (Schuss in Richtung fx, fz): kippt nach hinten um und bleibt liegen, bis der Spieler weit weg ist und nicht hinsieht */
   faellt(f, fx, fz) {
     if (!this.treffbar(f)) return false; const n = Math.hypot(fx, fz) || 1; Object.assign(f, { liegt: .001, ziel: null, an: null, fest: false, fx: fx / n * 1.5, fz: fz / n * 1.5, h0: Math.atan2(fx, fz) }); f.p.liegt = true; f.p.say?.(null); f.p.setSpeed?.(0); f.p.play?.('dead', { once: true, speed: 1.15 }); this.ctx.audio?.play?.('peds-uff', { pos: f.pos, vol: .7, rate: .9 }); return true;

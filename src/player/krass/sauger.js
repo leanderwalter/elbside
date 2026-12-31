@@ -108,9 +108,9 @@ export default class Sauger {
     }
   }
   /** ein Mensch schlägt auf: erst jetzt zählt er als getroffen */
-  _gelandet(D) { D.gemeldet = true; if (D.lag) return; const q = D.q, p = D.p; this.ctx.bus.emit('waffe:treffer', { art: D.polizist ? 'polizist' : 'ped', ped: q, x: p.x, y: p.y, z: p.z }); }
+  _gelandet(D) { D.gemeldet = true; if (D.lag) return; const q = D.q, p = D.p; this.ctx.bus.emit('waffe:treffer', { art: q.polizist ? 'polizist' : 'ped', ped: q, x: p.x, y: p.y, z: p.z }); }
   _umgerannt(D, q, v) {
-    const { ctx, w } = this, n = hypot(D.v.x, D.v.z) || 1, dx = D.v.x / n, dz = D.v.z / n; if (q.gast) return void q.gast.getroffen?.({ x: dx, y: .4, z: dz }, { x: q.pos.x, y: q.pos.y + 1.1, z: q.pos.z }); const E = this.S.nimm('ped', q, dx, dz); if (!E) return; const k = min(1, sqrt(D.m / 500)) * .75; this.S.setze(E, D.v.x * k + rr(-2, 2), 3.5 + v * .12, D.v.z * k + rr(-2, 2), 0); this.S.taumel(E, dz * 8, rr(-3, 3), -dx * 8, 1); E.gemeldet = true; w.treffT = .22; ctx.audio?.play?.('thud', { pos: q.pos, vol: 1, rate: .8 }); ctx.audio?.play?.('hit', { pos: q.pos, vol: .7, rate: .75 }); ctx.bus.emit('waffe:treffer', { art: q.leute ? 'polizist' : 'ped', ped: q, x: q.pos.x, y: q.pos.y + 1, z: q.pos.z }); if (D.art !== 'auto') this.S.setze(D, D.v.x * .5, max(D.v.y, 1.5), D.v.z * .5, 0);
+    const { ctx, w } = this, n = hypot(D.v.x, D.v.z) || 1, dx = D.v.x / n, dz = D.v.z / n; if (q.gast) return void q.gast.getroffen?.({ x: dx, y: .4, z: dz }, { x: q.pos.x, y: q.pos.y + 1.1, z: q.pos.z }); const E = this.S.nimm('ped', q, dx, dz); if (!E) return; const k = min(1, sqrt(D.m / 500)) * .75; this.S.setze(E, D.v.x * k + rr(-2, 2), 3.5 + v * .12, D.v.z * k + rr(-2, 2), 0); this.S.taumel(E, dz * 8, rr(-3, 3), -dx * 8, 1); E.gemeldet = true; w.treffT = .22; ctx.audio?.play?.('thud', { pos: q.pos, vol: 1, rate: .8 }); ctx.audio?.play?.('hit', { pos: q.pos, vol: .7, rate: .75 }); ctx.bus.emit('waffe:treffer', { art: q.polizist ? 'polizist' : 'ped', ped: q, x: q.pos.x, y: q.pos.y + 1, z: q.pos.z }); if (D.art !== 'auto') this.S.setze(D, D.v.x * .5, max(D.v.y, 1.5), D.v.z * .5, 0);
   }
   /** Blech knallt auf etwas: Scherben, Staub, Schaden. Das eigene Auto bekommt nur einen Schreck */
   _kracht({ v, other, force = 0, x, y, z }) {

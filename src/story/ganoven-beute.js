@@ -1,5 +1,5 @@
 // Brieftasche her: Wer aus der Nähe auf einen Erwachsenen zielt, bekommt „Geld her!“ angeboten. Kleine Beträge, jeder nur einmal, manche rennen, manche schlagen zurück, und es meldet immer jemand.
-// Kinder, Eltern mit Kind, Leute mit Rolle und alle rund um die Schule kommen gar nicht infrage: dafür sorgt peds.treffbar().
+// Kinder, Eltern mit Kind, Leute mit Rolle und alle rund um die Schule kommen gar nicht infrage: dafür sorgen peds.treffbar() und mitKind().
 import { RAUB } from './ganoven-daten.js';
 import { gestoert } from './waffenhandel.js';
 import { ANIM } from '../life/people-anim.js';
@@ -10,7 +10,7 @@ export class Beute {
   constructor(sys) { this.s = sys; this.ctx = sys.ctx; this.p = null; this.t = 0; this.schon = new Set(); this.knopf = false; sys.ctx.bus.on('waffe:schuss', () => this._los()); const ich = this, WEG = { x: 1e6, y: 0, z: 1e6 };
     sys.ctx.interact.add({ object3d: { get position() { return ich.p?.pos ?? WEG; } }, r: 6.6, prio: 1, key: 'talk', label: { de: 'Geld her!' }, enabled: () => this.knopf && !!this.p, action: () => this._nimm(this.p) }); } // über interact: Sonst schnappt sich der Begleiter daneben („Reden“) die Taste
   get st() { const s = this.s.st; if (s.raub?.tag !== s.tag) s.raub = { tag: s.tag, n: 0 }; return s.raub; }
-  _gut(p) { const { ctx } = this, P = ctx.player; return !!p && ctx.peds.list.includes(p) && ctx.peds.treffbar(p) && !this.schon.has(p) && !p.dinge.rad && !p.luft && !['flieht', 'flug', 'liegt', 'sprung'].includes(p.zustand) && hypot(p.pos.x - P.pos.x, p.pos.z - P.pos.z) < 6.5 && Math.abs(p.pos.y - P.pos.y) < 1.8; }
+  _gut(p) { const { ctx } = this, P = ctx.player; return !!p && ctx.peds.list.includes(p) && ctx.peds.treffbar(p) && !ctx.peds.mitKind(p) && !this.schon.has(p) && !p.dinge.rad && !p.luft && !['flieht', 'flug', 'liegt', 'sprung'].includes(p.zustand) && hypot(p.pos.x - P.pos.x, p.pos.z - P.pos.z) < 6.5 && Math.abs(p.pos.y - P.pos.y) < 1.8; }
   /** loslassen: Wer noch mit erhobenen Händen dasteht, rennt weg */
   _los() { this.knopf = false; const p = this.p; this.p = null; this.t = 0; if (!p?.halt) return; p.halt = p.stummAuf = false; /* auch wer umgefahren wurde oder verschwunden ist: Die Figur kommt aus dem Vorrat wieder */ if (p.aktiv && p.zustand === 'fremd' && !p.tot) { this.ctx.peds.verhalten.fliehen(p, this.ctx.player.pos.x, this.ctx.player.pos.z); } }
   update(dt, still) {
