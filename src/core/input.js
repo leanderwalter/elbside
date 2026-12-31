@@ -49,7 +49,7 @@ export class Input {
   /** war die Maus gerade noch gefangen? (dann fängt „Weiter" sie wieder ein) */
   warFest() { return this.locked || performance.now() - this.losUm < 600; }
   /** eigene Belegung eintragen: {aktion: Tastencode}. stand zählt mit, danach zeichnen sich Hinweise neu */
-  belege(keys = {}) { for (const [a, { k }] of Object.entries(ACTIONS)) if (k) this.bind[a].k = keys[a] ? [keys[a], ...k.slice(1).filter((c) => c !== keys[a])] : [...k]; this.stand++; }
+  belege(keys = {}) { for (const [a, { k }] of Object.entries(ACTIONS)) if (k) this.bind[a].k = keys[a] ? [keys[a], ...k.slice(1).filter((c) => c !== keys[a])] : [...k]; if (!keys.zielen && Object.entries(keys).some(([a, c]) => c === 'KeyQ' && !/^(yaw[LR]|up|downw|handbrake|horn|lights|radio)$/.test(a))) this.bind.zielen.k = []; /* Q ist schon vergeben: Maus rechts zielt trotzdem */ this.stand++; }
   /** nach einem Fenster rufen: Knöpfe, die noch gedrückt sind, zählen erst nach dem Loslassen wieder (B schließt die Karte und hupt nicht) */
   frisch() { this.gamepad?.buttons.forEach((b, i) => { if (b.pressed) this.stumm.add(i); }); }
   // --- Kleiner Controller (klein-pad.js) ---

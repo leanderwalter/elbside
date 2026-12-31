@@ -24,8 +24,8 @@ export class Anzeige {
   constructor(ctx) { this.ctx = ctx; this.t = 0; this.wT = 0; this.serie = 0; this.v = null; ctx.bus.on('waffe:treffer', (e) => this.treffer(e)); }
   /** jede Waffe meldet ihre Treffer über den Bus. Trefferzeichen im Kreuz: groß und rot, wer umfällt; klein und weiß, was nur getroffen ist */
   treffer(e) {
-    const W = this.ctx.waffe; if (!W?.an || e.feuer && this.wT > SERIE - .5) return; const g = e.gast, um = e.art === 'gegner' ? g && (g.tot ?? true) : e.art === 'ped' || e.art === 'polizist'; W.bild?.trifft?.(um ? 2 : 1); this.ctx.audio?.play?.('tick', um ? { vol: .9, rate: .62 } : { vol: .5, rate: 1.25 }); if (!um) return;
-    this.serie = this.wT > 0 ? this.serie + 1 : 1; this.wT = SERIE; if (!this.wort) { this.wort = el('<div class="wf wf-wort" aria-hidden="true"><p></p></div>'); this.ctx.uiRoot.append(this.wort); } const p = this.wort.firstElementChild; p.innerHTML = `${WORT[e.art] ?? WORT.ped}${this.serie > 1 ? ` <b>×${this.serie}</b>` : ''}`; this.wort.hidden = false; p.style.animation = 'none'; void p.offsetWidth; p.style.animation = '';
+    const W = this.ctx.waffe; if (!W?.an || e.feuer && this.wT > SERIE - .5 || e.art === 'welt' || e.art === 'moebel') return; const g = e.gast, um = e.art === 'gegner' ? g && (g.tot ?? true) : e.art === 'ped' || e.art === 'polizist'; W.bild?.trifft?.(um ? 2 : 1); this.ctx.audio?.play?.('tick', um ? { vol: .9, rate: .62 } : { vol: .5, rate: 1.25 }); if (!um) return;
+    this.serie = this.wT > 0 ? this.serie + 1 : 1; this.wT = SERIE; if (!this.wort) { this.wort = el('<div class="wf wf-wort" aria-hidden="true"><p></p></div>'); this.ctx.uiRoot.append(this.wort); } const p = this.wort.firstElementChild; p.innerHTML = `${g?.wort ?? WORT[e.art] ?? WORT.ped}${this.serie > 1 ? ` <b>×${this.serie}</b>` : ''}`; this.wort.hidden = false; p.style.animation = 'none'; void p.offsetWidth; p.style.animation = '';
   }
   /** beim Zielen treten Schilder, Blasen und Tastenleiste zurück */
   ruhe(an) { if (an === this.still) return; this.still = an; document.documentElement.classList.toggle('wf-zielt', an); Bubble.zart = an ? .1 : 1; }

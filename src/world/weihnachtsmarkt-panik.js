@@ -11,7 +11,7 @@ export class Panik {
   /** wer zu treffen ist: Eintrag für waffe.gaeste, je Gast einmal gebaut */
   ziel(g) {
     if (g.ziel !== undefined) return g.ziel; const bei = g.kind || this.L.alle.some((k) => k.kind && (k.chef === g || !k.W && !g.W && hypot(k.x - g.x, k.z - g.z) < 1.5)); if (bei) return g.ziel = null; const ich = this;
-    return g.ziel = { pos: { x: 0, y: 0, z: 0 }, groesse: 1.74, rund: .32, gast: { o3: null, treffbar: () => !g.tot && !g.fort && g.da !== false && ich.frei(), getroffen: (d, wo) => ich.treffer(g, d, wo) } };
+    return g.ziel = { pos: { x: 0, y: 0, z: 0 }, groesse: 1.74, rund: .32, gast: { o3: null, wort: 'Erwischt', treffbar: () => !g.tot && !g.fort && g.da !== false && ich.frei(), getroffen: (d, wo) => ich.treffer(g, d, wo) } };
   }
   frei() { const { minigames: m, story: s, missionen: i } = this.ctx; return !m?.active && !s?.active && !i?.aktiv; }
   ort(g) { return { x: g.x + g.ox, y: g.y, z: g.z + g.oz }; }

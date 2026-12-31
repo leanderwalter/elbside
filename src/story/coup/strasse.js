@@ -34,7 +34,7 @@ export default {
     /** Kamera im Sattel: Wer weder Maus noch rechten Stick anfasst, blickt nach vorn, beim Schießen zum nächsten Gegner. Der Rückstoß schöbe sie sonst nach und nach in den Asphalt */
     let blickT = 9; const blick = (dt) => {
       const g = input.gamepad, st = g && !g.klein ? max(abs(g.axes[2] ?? 0), abs(g.axes[3] ?? 0)) : 0; if (abs(input.look.x) + abs(input.look.y) > 1 || st > .16) blickT = 0; else blickT += dt; if (blickT < (input.locked ? 1.6 : .7)) return; let soll = v.heading;
-      if (ctx.waffe?.anschlag > 0) { let best = 1.05; for (const q of ctx.waffe.gaeste) { if (!q.gast.treffbar()) continue; const x = q.pos.x - v.pos.x, z = q.pos.z - v.pos.z, l = hypot(x, z); if (l < 4 || l > 75) continue; const a = wk(atan2(-x, -z) - v.heading), n = abs(a) + l * .004; if (n < best) { best = n; soll = v.heading + klemm(a, -.7, .7); } } }
+      if (ctx.waffe?.imAnschlag) { let best = 1.05; for (const q of ctx.waffe.gaeste) { if (!q.gast.treffbar()) continue; const x = q.pos.x - v.pos.x, z = q.pos.z - v.pos.z, l = hypot(x, z); if (l < 4 || l > 75) continue; const a = wk(atan2(-x, -z) - v.heading), n = abs(a) + l * .004; if (n < best) { best = n; soll = v.heading + klemm(a, -.7, .7); } } }
       cam.yaw = wk(cam.yaw + wk(soll - cam.yaw) * (1 - exp(-3.2 * dt))); cam.pitch += (.1 - cam.pitch) * (1 - exp(-3 * dt));
     };
     const lenken = (dt) => {

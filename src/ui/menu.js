@@ -198,7 +198,7 @@ const REGLER = {
   ],
   maus: [
     { k: 'sens', n: 'Tempo beim Umsehen', art: 'zahl', a: .2, b: 3, st: .1, d: 1, f: (v) => v.toFixed(1).replace('.', ',') + '×' }, { k: 'invertY', n: 'Oben ist unten', art: 'schalter', d: false, h: 'Kehrt hoch und runter um. Für Pilotinnen und Piloten.' },
-    { k: 'zielhilfe', n: 'Zielhilfe', art: 'wahl', opt: [['stark', 'Stark'], ['leicht', 'Leicht'], ['aus', 'Aus']], d: 'stark', h: 'Stark: Der Blick springt aufs nächste Ziel und bleibt dran. Leicht: Er hilft nur ein bisschen. Aus: alles du.' }, { k: 'zielrast', n: 'Zielen einrasten', art: 'schalter', d: true, h: 'Kurz tippen, und du zielst, bis du noch mal tippst. Halten geht immer.' },
+    { k: 'zielhilfe', n: 'Zielhilfe', art: 'wahl', opt: [['stark', 'Stark'], ['leicht', 'Leicht'], ['aus', 'Aus']], d: 'stark', h: 'Stark: Der Blick gleitet aufs nächste Ziel und bleibt dran. Leicht: Er hilft nur ein bisschen. Aus: alles du.' }, { k: 'zielrast', n: 'Zielen einrasten', art: 'schalter', d: true, h: 'Kurz tippen, und du zielst, bis du noch mal tippst. Halten geht immer.' },
     { k: 'shake', n: 'Kamerawackeln', art: 'zahl', a: 0, b: 1, st: .1, get d() { return ruhig() ? .3 : 1; } /* wie camera.js: wer im Betriebssystem weniger Bewegung will, fängt niedrig an */, f: pct, h: 'Bei Kopfsteinpflaster und Rempeleien. Wem schlecht wird: auf null.' },
   ],
 };
@@ -591,7 +591,7 @@ ${d ? `<button class="em-tag" data-f data-a="spiellos:${d.spiel.id}"><em>${d.fer
       if (r === 'tasten') h = `${zeile(m, REGLER.tasten[0])}<p class="em-vor">Zeile wählen, Enter drücken, dann die neue Taste. Ist sie schon vergeben, wird getauscht.</p><div class="em-tasten">${TASTEN.map(([a, n]) => `<button data-f data-a="taste:${a}"><span>${n}</span><span class="em-tk">${kappe(b[a]?.k?.[0])}</span></button>`).join('')}</div>${knopf('tastenneu', 'Wieder wie ab Werk', { cls: 'grau' })}`;
       else if (r === 'stand') { const l = m.spiele(), d = m.daily(), S = m.geschichte(); h = `<dl class="em-bilanz"><div><dt>Kapitel</dt><dd>${S.anteil} von 8</dd></div><div><dt>Medaillen</dt><dd>${l.filter((s) => m.medaille(s)).length} von ${l.length}</dd></div><div><dt>Geld</dt><dd>${euro(m.ctx.save.money)}</dd></div><div><dt>Tagesaufgaben in Folge</dt><dd>${d?.serie ?? 0}</dd></div></dl>${d?.serie > 1 && !d.fertig ? `<p class="em-vor">Heute noch eine, sonst reißt deine Serie von ${d.serie} Tagen.</p>` : ''}<p class="em-vor">Dein Stand liegt nur in diesem Browser. Kein Konto, keine Wolke, kein Newsletter.</p><div class="em-reihe">${knopf('hinweise', 'Hinweise noch mal zeigen', { cls: 'grau' })}${knopf('loeschen', 'Spielstand löschen', { cls: 'rot' })}</div>`; }
       else if (r === 'hilfe') h = hilfe(m.ctx, m.geraet ?? (m.ctx.touch?.on ? 'touch' : m.ctx.input.lastDevice === 'gamepad' ? 'pad' : 'tast'), { kappe, PAD, klein: m._klein() });
-      else h = [...r === 'maus' && m.ctx.touch?.on ? REGLER.finger : [], ...REGLER[r]].map((d) => zeile(m, d)).join('');
+      else h = [...r === 'maus' && m.ctx.touch?.on ? REGLER.finger : [], ...REGLER[r]].filter((d) => !(d.k === 'zielrast' && m.ctx.touch?.on)).map((d) => zeile(m, d)).join('');
       return bogen('em-einst', 'Einstellungen', reiter([['hilfe', 'So geht’s'], ['bild', 'Bild'], ['ton', 'Ton'], ['maus', m.ctx.touch?.on ? 'Finger' : 'Maus'], ['tasten', 'Tasten'], ['stand', 'Spielstand']], r) + `<div class="em-feld">${h}</div>`, r === 'hilfe' ? (m.fliegt || m._ledig() ? knopf('kurs', 'Kurz zeigen lassen', { cls: 'gold' }) : '') + knopf('auf:steuerung', 'Alle Tasten', { cls: 'grau' }) : '');
     },
   },
