@@ -5,6 +5,7 @@ import { takt } from '../core/takt.js';
 import { U, materials, mesh } from './buildings-shader.js';
 import { signJob } from './buildings-signs.js';
 import { fest, stueckeln } from '../gfx/sicht.js';
+import { HANDY } from '../core/handy.js';
 
 const BL = TILE * 2, NBX = Math.ceil(NTX / 2), NBZ = Math.ceil(NTZ / 2), NEAR = [430, 620, 900], DET = [200, 290, 420], SIGN = [120, 170, 230], FAR = [3600, 6000, 9000];
 const bd = (x, z, x0, z0, s) => Math.hypot(Math.max(x0 - x, 0, x - x0 - s), Math.max(z0 - z, 0, z - z0 - s));
@@ -61,7 +62,7 @@ export default {
       if (b.d > R + 520) for (const [tx, tz] of this._tilesOf(b)) this._drop(this._key('n', tx, tz)); }
     this.jobs.sort((a, b) => a.p - b.p); this.px = x; this.pz = z;
   },
-  _ask() { while (this.busy.size < (this.ctx.booted ? 2 : 6) && this.jobs.length) { const j = this.jobs.shift(); if (this.busy.has(j.k)) continue; const H = this._H(j.tx, j.tz, j.t === 'far' ? 2 : 1); this.busy.set(j.k, 1); this.worker.postMessage({ t: j.t, tx: j.tx, tz: j.tz, det: j.det, H }, [H.d.buffer]); } this.stats.queue = this.jobs.length + this.busy.size; },
+  _ask() { while (this.busy.size < (this.ctx.booted || HANDY ? 2 : 6) && this.jobs.length) { const j = this.jobs.shift(); if (this.busy.has(j.k)) continue; const H = this._H(j.tx, j.tz, j.t === 'far' ? 2 : 1); this.busy.set(j.k, 1); this.worker.postMessage({ t: j.t, tx: j.tx, tz: j.tz, det: j.det, H }, [H.d.buffer]); } this.stats.queue = this.jobs.length + this.busy.size; },
   _msg(m) {
     if (m.t === 'near' || m.t === 'far') this.inbox.push(m); else if (m.t === 'err') console.warn('[häuser] Haus', m.i, m.m); else if (m.t === 'fail') { console.warn('[häuser]', m.m); this.busy.delete(m.kind === 'near' ? this._key('n', m.tx, m.tz) : this._key('f', m.tx / 2, m.tz / 2)); }
     else if (m.t === 'dirty') { for (const [tx, tz] of m.tiles) { const k = this._key('n', tx, tz), t = this.tiles.get(k), b = this.blocks[(tz >> 1) * NBX + (tx >> 1)]; this.need.set(k, m.hv).set(this._key('f', b.i, b.j), m.hv); if (t) t.dirty = true; if (b.far) b.far.dirty = true; } this.next = 0; }

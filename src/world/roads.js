@@ -23,6 +23,8 @@ function netz(d, felder, mat, name) {
   const g = new THREE.BufferGeometry(); for (const [k, a, n, norm] of felder) g.setAttribute(k, new THREE.BufferAttribute(a, n, norm)); g.setIndex(new THREE.BufferAttribute(d.ix, 1)); if (d.c) g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...d.c), d.r);
   const m = new THREE.Mesh(g, mat); m.name = name; m.receiveShadow = true; m.raycast = stumm; if (d.o) m.position.fromArray(d.o); m.matrixAutoUpdate = false; m.updateMatrix(); stueckeln(m, d.st); netzEinmal(g); return m;
 }
+/** Handy: Der Worker fragt nur nach den Klassen 6, 7 und 11 (klasse() in roads-bau.js). Mit zwei Bit je Punkt statt acht sind es 5 MB statt 20 */
+export const verdichtet = (k) => { const o = new Uint8Array(k.length >> 2), zu = new Uint8Array(256); zu[6] = 1; zu[7] = 2; zu[11] = 3; for (let i = 0, q = 0; i < o.length; i++, q += 4) o[i] = zu[k[q]] | zu[k[q + 1]] << 2 | zu[k[q + 2]] << 4 | zu[k[q + 3]] << 6; return o; };
 const flach = (d, mat, name) => netz(d, [['position', d.p, 3], ['normal', d.no, 4, true], ['aUv', d.uv, 2], ['aA', d.a, 4], ['aB', d.b, 4]], mat, name);
 const bauteil = (d, mat, name) => { const m = netz(d, [['position', d.p, 3], ['normal', d.no, 4, true], ['color', d.co, 4, true]], mat, name); m.castShadow = true; return fest(m); };
 
@@ -31,7 +33,7 @@ export default {
   /** Der Worker rechnet Kachelbilder, Ampeln und die ersten Kacheln schon, während Himmel und Gelände entstehen; seine Post bleibt liegen, bis init da ist */
   vorab(ctx) { return this.frueh ??= this._frueh(ctx); },
   async _frueh(ctx) {
-    this.ctx = ctx; await ctx.nach?.('world'); const w = ctx.world, d = this.daten = { roads: { names: w.roads.names, nodes: w.roads.nodes, edges: w.roads.edges }, rail: w.rail, hoehen: w.h.slice(), klassen: w.classes?.slice() ?? null, klein: HANDY };
+    this.ctx = ctx; await ctx.nach?.('world'); const w = ctx.world, d = this.daten = { roads: { names: w.roads.names, nodes: w.roads.nodes, edges: w.roads.edges }, rail: w.rail, hoehen: w.h.slice(), klassen: w.classes ? HANDY ? verdichtet(w.classes) : w.classes.slice() : null, klein: HANDY };
     try { this.werker = new Worker(new URL('./roads-worker.js', import.meta.url), { type: 'module', name: 'strassen' }); this.post = []; this.werker.onmessage = ({ data }) => { if (this.post) this.post.push(data); else this._an(data); }; this.werker.onerror = (e) => console.error('[strassen] Worker', e.message); this.werker.postMessage({ art: 'start', d }, [d.hoehen.buffer, ...(d.klassen ? [d.klassen.buffer] : [])]); this.sende = (m) => this.werker.postMessage(m); }
     catch (e) { console.warn('[strassen] ohne Worker', e); this.werker = this.post = null; return; }
     this.kacheln = new Map(); this.offen = new Set(); this._start();
@@ -47,6 +49,7 @@ export default {
     if (!this.werker) this._start(); this.fernDa = false; this.daten = null; const post = this.post; this.post = null; for (const m of post ?? []) this._an(m);
     this.ready = fertig.then(() => new Promise((r) => { this.erste = r; if (!this.offen.size) r(); })); await Promise.race([netzDa, spaetestens()]); // Brücken, Ampeln und Höhen braucht der weitere Aufbau. Kacheln und Bilder dürfen nebenher kommen, das erste Bild wartet darauf (startet, main.js)
     this.startet = true; this.ready.then(() => { this.startet = false; });
+    if (HANDY) await Promise.race([this.ready, spaetestens()]); // eins nach dem anderen: Was der Worker zum Malen der Beläge braucht, ist wieder frei, bevor Häuser und Bäume kommen
     ctx.bus.on('settings', ({ k }) => { if (k === 'quality') this.letzte = null; });
   },
   level() { this.letzte = null; },
