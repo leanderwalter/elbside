@@ -104,7 +104,7 @@ export default {
   _wahl() {
     const { player: p, minigames } = this.ctx, g = minigames?.active, v = p?.vehicle, art = v ? v.type === 'ballon' ? 'heli' : LAGE[v.kind] ? v.kind : 'car' : LAGE[p?.mode] ? p.mode : 'foot'; if (g) return this._wahlSpiel(g.spec, v && art);
     const M = this.ctx.weihnachtsmarkt?.rad?.tasten ?? this.ctx.weihnachtsmarkt?.spiel?.tasten; if (M) return { l: M, bild: 'blick', stick: false, film: true }; // Karussell, Riesenrad und Mitsingen auf dem Weihnachtsmarkt bringen ihre Knöpfe selbst mit
-    if (this.ctx.traffic?.riding?.art === 'max') return { l: [], bild: 'blick', stick: false }; // Beifahrer bei Max (story/max.js): umsehen und überspringen, Gas gibt er
+    if (this.ctx.traffic?.riding?.art === 'max') return { l: [], bild: 'blick', stick: false }; // Beifahrer bei Rocco (story/max.js): umsehen und überspringen, Gas gibt er
     const k = document.documentElement.classList; if (!k.contains('ma-an')) { // Filmszenen und Gespräche der Kapitel: kein Stick im Bild, nur Weiter und, wo es geht, Überspringen. Missionen regeln das selbst (mission-anzeige.css)
       const film = this.ctx.ui?.imFilm?.(), szene = this.ctx.story?.szene; if (szene && document.querySelector('.st-kick')) return { l: [['jump', 'Treten']], bild: 'blick', stick: false, film: true };
       if (film || szene && p?.locked) return { l: [['jump', 'Weiter'], ...film && (!k.contains('st-kino') || k.contains('st-esc')) ? [['cancel', 'Über-springen', 'links']] : []], bild: 'blick', stick: false, film: true };

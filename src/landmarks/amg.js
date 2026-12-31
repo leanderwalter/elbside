@@ -1,8 +1,8 @@
-// Fremde Garage in der Gustav-Adolf-Straße: hinter dem grünen Tor steht der „A.M.G.“ von Max (src/vehicles/amg.js; die Mission dazu: story/max.js), und der ist auch zum Klauen da. Gebaut wird in lib-amg.js, hier steht, was passiert.
+// Fremde Garage in der Gustav-Adolf-Straße: hinter dem grünen Tor steht die Sportlimousine von Rocco (src/vehicles/amg.js; die Mission dazu: story/max.js), und der ist auch zum Klauen da. Gebaut wird in lib-amg.js, hier steht, was passiert.
 //   Knacken   Benutzen vor dem Tor, gut eine Sekunde, dann schwingt es auf. Alarm und Warnblinker laufen ein paar Sekunden, am Haus gehen die Lichter an, aus dem Fenster ruft jemand, und Bolle bekommt eine Meldung (traffic-police.js, gemeldet): eine lockere Verfolgung, die man leicht abhängt.
 //   Danach    Weit weg fällt das Tor zu. Vier Minuten, nachdem der Wagen hinaus ist, steht ein neuer da; bis dahin hängt ein Zettel am Tor. Wer den Wagen zurückbringt, kann ihn noch einmal klauen.
 //   Ruhe      In Minispielen, Kapiteln und Aufträgen gibt es weder Knopf noch Marke. Wer dann drinnen steht, kommt trotzdem hinaus.
-// ctx.amg = { offen 0..1, knacken(), auf(), zu(), drin() -> Fahrzeuge im Raum, wagen() -> alle A.M.G. in der Stadt }
+// ctx.amg = { offen 0..1, knacken(), auf(), zu(), drin() -> Fahrzeuge im Raum, wagen() -> alle Wagen dieser Art in der Stadt }
 import * as THREE from 'three';
 import { bauen, ORT, F, RAUM, TOR } from './lib-amg.js';
 import { ersetze } from './lib-hundert.js';
@@ -11,13 +11,13 @@ import { HALLE } from '../vehicles/car-models.js';
 
 const KNACK = 1.5, DAUER = .85, PLATZ = [0, 3.95], NAH = 75, WEG = 60, NEU = 240, ALARM = 7.5, C = Math.cos(ORT.rot), S = Math.sin(ORT.rot), TYP = 'amg', MARKE = 'amg:garage', RUFER = 'Aus dem Fenster';
 const quer = (x, z) => (x - ORT.x) * C - (z - ORT.z) * S, tief = (x, z) => (x - ORT.x) * S + (z - ORT.z) * C /* Welt -> örtlich x und z */, welt = (x, z) => [ORT.x + x * C + z * S, ORT.z - x * S + z * C];
-const NAME = { de: 'Max’ A.M.G. (zum Klauen)' }, BLICK = new THREE.Vector3(welt(1.4, 0)[0], F + 1.2, welt(0, -6)[1]);
+const NAME = { de: 'Roccos Sportlimousine (zum Klauen)' }, BLICK = new THREE.Vector3(welt(1.4, 0)[0], F + 1.2, welt(0, -6)[1]);
 const RUFE = {
   tag: ['He! Der ist zum Angucken da, nicht zum Anfassen!', 'Die Garage hat eine Klingel! Einbrechen kann ja jeder!', 'Finger weg! Der gehört meinem Untermieter, und der wohnt da mit drin!', 'Hallo?! Wenn du schon klaust, nimm wenigstens den Müll mit runter!'],
   nacht: ['Weißt du, wie spät es ist? Klau gefälligst tagsüber!', 'Ruhe da unten! Ach so, Diebstahl. Dann bitte leise!', 'Ich steh hier im Nachthemd! Wehe, das lohnt sich nicht!', 'Mach wenigstens das Licht aus, wenn du fertig bist!'],
   winter: ['Der hat noch Sommerreifen drauf, du Weihnachtsmann!', 'Der Weihnachtsmann bringt was, der holt nichts ab!'],
 };
-const NACHRUF = ['Und tanken nicht vergessen! Super Plus!', 'Der Sitz war auf Max eingestellt! Der wird traurig!', 'Die Klorolle bleibt drin, hörst du? Die ist von Oma!', 'Um acht ist der wieder da! Max muss zum Chor!'], ZURUECK = ['Na also. Und? Getankt?', 'Zurückgebracht! Das hat hier noch keiner gemacht. Bäcker war auch offen?', 'Geht doch. Schuhe abgetreten, bevor du eingestiegen bist?'];
+const NACHRUF = ['Und tanken nicht vergessen! Super Plus!', 'Der Sitz war auf Rocco eingestellt! Der wird traurig!', 'Die Klorolle bleibt drin, hörst du? Die ist von Oma!', 'Um acht ist der wieder da! Rocco muss zum Chor!'], ZURUECK = ['Na also. Und? Getankt?', 'Zurückgebracht! Das hat hier noch keiner gemacht. Bäcker war auch offen?', 'Geht doch. Schuhe abgetreten, bevor du eingestiegen bist?'];
 const LEER = ['„Leer! Danke auch. Der Neue kommt. Diesmal bitte klingeln.“', '„Leer!“ steht da. Und klein darunter: „Fahrrad ist auch weg. Das war aber ich.“'];
 const stapel = new Map(), zieh = (L) => { let b = stapel.get(L); if (!b?.length) stapel.set(L, b = L.map((_, i) => i).sort(() => Math.random() - .5)); return { de: L[b.pop()] }; };
 
@@ -62,7 +62,7 @@ class Fremd {
     const { ctx, m } = this, { ui } = ctx; this.tat += dt; const t = this.tat, frei = this.frei();
     if (this.schritt === 0 && t > 1.3) { this.schritt = 1; this._leute(true); if (frei) ui.subtitle?.(RUFER, this.ruf, 3800); }
     if (this.schritt === 1 && t > 2.8) { this.schritt = 2; if (frei && ctx.traffic?.police?.gemeldet?.('einbruch', 8)) ui.toast?.({ de: 'Da hat jemand bei Bolle angerufen. Er sucht noch seinen Schlüssel.' }, { icon: 'info', ms: 5000 }); }
-    { const P = ctx.traffic?.police; if (ctx.max?.redet && P?.rufgrund === 'einbruch' && P.anruf > 0) P.anruf = Math.max(P.anruf, 4); } // solange Max redet (story/max.js), kann keiner weglaufen: Bolle sucht weiter
+    { const P = ctx.traffic?.police; if (ctx.max?.redet && P?.rufgrund === 'einbruch' && P.anruf > 0) P.anruf = Math.max(P.anruf, 4); } // solange Rocco redet (story/max.js), kann keiner weglaufen: Bolle sucht weiter
     if (this.schritt === 2 && pv?.type === TYP && !this.innen(pv.pos)) { this.schritt = 3; this.nachT = t; this.wer?.p.play('wave', { once: true }); if (frei) ui.subtitle?.(RUFER, zieh(NACHRUF), 3200); }
     if (this.alarm > 0) { if (pv?.type === TYP) this.alarm = Math.min(this.alarm, .8); if ((this.alarm -= dt) <= 0) this._still(); }
     const an = this.alarm > 0 && t % .62 < .31; m.blinker.emissiveIntensity = an ? 5 : 0; m.hof.visible = an; for (const v of this.alarm > 0 ? this.wagen() : []) if (v !== pv && this.innen(v.pos)) { v.blink = 2; v.lightMode = an ? 'on' : 'off'; }
@@ -85,13 +85,13 @@ class Fremd {
   _geschlossen() { this.schief = 0; for (const v of [...this.drin()]) { if (v.type !== TYP || v === this.ctx.player.vehicle) continue; v.repair?.(); v.owned = v.gefahren = false; if (this.innen(this.ctx.player.pos)) continue; const [x, z] = welt(...PLATZ); v.place(x, z, ORT.rot, F); v.sleep?.(); } } // heil, mit der Nase zur Straße und wieder zum Klauen da
   /** Marke auf der kleinen Karte, Zeichen auf dem Stadtplan */
   _marke() {
-    const { ui, map, player } = this.ctx; if (!this.karte && map?.add) this.karte = map.add({ id: MARKE, art: 'leih', x: ORT.x, z: ORT.z, name: NAME, farbe: '#3d5a48', rang: 3.4, ab: 0, nameAb: .25, text: { de: 'Hinter dem grünen Tor steht der „A.M.G.“ von Max. Stell dich davor, knack das Schloss, steig ein und fahr los. Bolle kommt dann allerdings auch.' }, icon: 'auto', da: () => this.frei() });
-    const an = this.frei() && player.vehicle?.type !== TYP && !this.ctx.max?.markeAn; /* sonst verdeckt sie die Marke von Max, der hier wohnt (story/max.js) */ if (an === this.markeAn || !ui?.marker || !ui.markers) return; this.markeAn = an; const [x, z] = welt(0, -.4); ui.marker(MARKE, an ? { x, y: F + 3.4, z, label: NAME, icon: 'auto', color: '#3d5a48', edge: false, minor: true, max: 170 } : null);
+    const { ui, map, player } = this.ctx; if (!this.karte && map?.add) this.karte = map.add({ id: MARKE, art: 'leih', x: ORT.x, z: ORT.z, name: NAME, farbe: '#3d5a48', rang: 3.4, ab: 0, nameAb: .25, text: { de: 'Hinter dem grünen Tor steht die Sportlimousine von Rocco. Stell dich davor, knack das Schloss, steig ein und fahr los. Bolle kommt dann allerdings auch.' }, icon: 'auto', da: () => this.frei() });
+    const an = this.frei() && player.vehicle?.type !== TYP && !this.ctx.max?.markeAn; /* sonst verdeckt sie die Marke von Rocco, der hier wohnt (story/max.js) */ if (an === this.markeAn || !ui?.marker || !ui.markers) return; this.markeAn = an; const [x, z] = welt(0, -.4); ui.marker(MARKE, an ? { x, y: F + 3.4, z, label: NAME, icon: 'auto', color: '#3d5a48', edge: false, minor: true, max: 170 } : null);
   }
   /** einmal im freien Spiel, wenn man in der Gegend ist */
   _hinweis(dt, d) {
     const { ctx } = this, { save, ui, player } = ctx; if (this.gesagt ??= !!save.get('amg.hinweis')) return; if (d > 150 || !ctx.playing || ctx.paused || player.locked || ui.isOpen?.() || ui.nurMarken || ctx.menu?.kursLaeuft || !this.frei() || !['foot', 'vehicle'].includes(player.mode)) { this.uhr = Math.max(0, this.uhr - dt * .2); return; }
-    if ((this.uhr += dt) < 18) return; this.gesagt = true; save.set('amg.hinweis', 1); ui.toast?.({ de: 'Hier in der Nähe steht ein „A.M.G.“ hinter einem sehr müden Garagenschloss. Nur so als Information.' }, { icon: 'auto', ms: 8000 });
+    if ((this.uhr += dt) < 18) return; this.gesagt = true; save.set('amg.hinweis', 1); ui.toast?.({ de: 'Hier in der Nähe steht eine Sportlimousine hinter einem sehr müden Garagenschloss. Nur so als Information.' }, { icon: 'auto', ms: 8000 });
   }
   /** Bug oder Heck auf der Einfahrt? */
   _einfahrt(v) { const l = v.dims.l / 2, s = Math.sin(v.heading), c = Math.cos(v.heading); for (const k of [0, -l, l]) { const x = v.pos.x + s * k, z = v.pos.z + c * k, t = tief(x, z); if (t > -5.4 && t < 0 && Math.abs(quer(x, z)) < 2.6) return true; } return false; }
@@ -126,7 +126,7 @@ export default {
   *build(ctx) {
     ersetze(ctx, [[-68.6, -985]], true); const m = yield* bauen(ctx, edition.winter); klaenge(ctx.audio ?? {});
     const G = ctx.amg = new Fremd(ctx, m), ding = (x, z, r, wo, label, an, action) => { const [X, Z] = welt(x, z); ctx.interact?.add?.({ x: X, y: F, z: Z, r, key: 'use', label, enabled: () => G.frei() && !G.ziel && G.offen === 0 && !G.knack && !ctx.player.vehicle && G.innen(ctx.player.pos) === wo && an(), action }); };
-    const warte = () => { if (!ctx.interact) return setTimeout(warte, 400); ding(0, -1.1, 2.6, false, { de: 'Max’ A.M.G. klauen' }, () => !G.leer, () => G.knacken()); ding(0, -1.1, 2.6, false, { de: 'Zettel lesen' }, () => G.leer, () => ctx.ui.toast?.(zieh(LEER), { icon: 'info', ms: 6000 })); ding(0, 2.6, 3.6, true, { de: 'Garage öffnen' }, () => true, () => G.auf(true)); }; warte();
+    const warte = () => { if (!ctx.interact) return setTimeout(warte, 400); ding(0, -1.1, 2.6, false, { de: 'Roccos Sportlimousine klauen' }, () => !G.leer, () => G.knacken()); ding(0, -1.1, 2.6, false, { de: 'Zettel lesen' }, () => G.leer, () => ctx.ui.toast?.(zieh(LEER), { icon: 'info', ms: 6000 })); ding(0, 2.6, 3.6, true, { de: 'Garage öffnen' }, () => true, () => G.auf(true)); }; warte();
     ctx.systems.push({ id: 'amg', update: (dt) => G.update(dt), late: () => G.late() }); ctx.bus.on('player:enter', ({ v }) => { if (v?.type === TYP) { v.owned = true; v.blink = v.lightMode = v.enterable = undefined; v._garage = false; } }); // jetzt gehört er dir, die Karte merkt sich, wo er steht
     { const [x, z] = welt(0, -3.4); (ctx.geraeumt ??= []).push({ x, z }); } // kein Schneehaufen vor der Einfahrt
     // Freie Bahn, sobald Bewuchs und Möbel da sind (wie in garage.js)

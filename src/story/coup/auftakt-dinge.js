@@ -1,4 +1,4 @@
-// Kulisse des Auftakts: Transportkisten als Deckung, Raketenkisten auf dem Dach des Transporters, Max' Plan auf der Serviette (HTML-Leinwand, malt sich selbst).
+// Kulisse des Auftakts: Transportkisten als Deckung, Raketenkisten auf dem Dach des Transporters, Roccos Plan auf der Serviette (HTML-Leinwand, malt sich selbst).
 import * as THREE from 'three';
 const { PI, random, sin, cos } = Math;
 const tafel = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
