@@ -5,7 +5,7 @@ export const MOTOREN = {
   car: { n: 4, takt: 2, u0: 820, u1: 5600, rohr: 2.1, refl: .5, dampf: [260, 1500], rau: .22, klack: .05, ansaug: .2, unrund: .1, heul: [[11.3, .012]], laut: .9 },
   sport: { n: 6, takt: 2, u0: 950, u1: 7600, rohr: 1.5, refl: .62, dampf: [420, 3200], rau: .3, klack: .04, ansaug: .42, unrund: .12, heul: [[13.7, .014]], schub: .8, laut: 1 },
   hyper: { scharf: .45, leerHoch: .2, n: 8, takt: 2, u0: 1050, u1: 8600, rohr: 1.2, refl: .68, dampf: [560, 4400], rau: .36, klack: .03, ansaug: .55, unrund: .2, heul: [[13.1, .012], [27.3, .01]], schub: 1.1, turbo: .03, laut: 1.08 },
-  v8: { scharf: .25, leerHoch: .35, n: 8, takt: 2, u0: 640, u1: 7000, rohr: 2.2, refl: .7, dampf: [420, 3300], rau: .34, klack: .04, ansaug: .4, unrund: .46, heul: [[12.4, .01]], schub: 1.2, turbo: .03, laut: 1.08 }, // „A.M.G.“: grummelt im Stand, brüllt oben
+  v8: { scharf: .25, leerHoch: .35, n: 8, takt: 2, u0: 640, u1: 7000, rohr: 2.2, refl: .7, dampf: [420, 3300], rau: .34, klack: .04, ansaug: .4, unrund: .46, heul: [[12.4, .01]], schub: 1.2, turbo: .03, laut: 1.08 }, // Sportlimousine: grummelt im Stand, brüllt oben
   trabant: { n: 2, takt: 1, u0: 780, u1: 4300, rohr: 1.25, refl: .66, dampf: [900, 2600], rau: .42, klack: .16, ansaug: .3, unrund: .34, stotter: .42, heul: [[9.1, .02]], blech: .5, laut: .95 },
   moped: { scharf: 1, leerHoch: .6, hoch: .12, n: 1, takt: 1, u0: 1250, u1: 7400, rohr: .92, refl: .72, dampf: [1200, 4200], rau: .4, klack: .1, ansaug: .34, unrund: .2, stotter: .36, heul: [[7.3, .016]], blech: .35, laut: .85 },
   moto: { n: 2, takt: 2, u0: 1050, u1: 8200, rohr: 1.1, refl: .64, dampf: [600, 3300], rau: .3, klack: .06, ansaug: .36, unrund: .18, heul: [[9.7, .012]], schub: .5, laut: .95 },

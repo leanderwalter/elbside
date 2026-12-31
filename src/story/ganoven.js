@@ -10,7 +10,7 @@ import { Flucht } from './ganoven-flucht.js';
 import { HOF, AUTO, geld } from './ganoven-daten.js';
 import { gestoert } from './waffenhandel.js';
 const obj = (v) => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, zahl = (v) => typeof v === 'number' && Number.isFinite(v) ? v : 0, esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const TAG = 480, beschaeftigt = (ctx) => !!(ctx.jobs?.active || ctx.fluege?.f || ctx.max?.m); // Schicht, Rundflug, Fahrt mit Max: haben ihre eigene Aufgabe im Bild
+const TAG = 480, beschaeftigt = (ctx) => !!(ctx.jobs?.active || ctx.fluege?.f || ctx.max?.m); // Schicht, Rundflug, Fahrt mit Rocco: haben ihre eigene Aufgabe im Bild
 export default {
   id: 'ganoven',
   init(ctx) {

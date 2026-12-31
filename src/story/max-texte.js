@@ -1,9 +1,9 @@
-// Alle Sprüche für Max, die Fahrt und das Duell am Einkaufspark. Tasten kommen nie als Text vor, die setzt max.js über input.label() ein.
+// Alle Sprüche für Rocco, die Fahrt und das Duell am Einkaufspark. Tasten kommen nie als Text vor, die setzt max.js über input.label() ein.
 import { edition } from '../core/edition.js';
-export const WER = 'Max';
+export const WER = 'Rocco';
 /** Aussehen: Mitte dreißig, kurze dunkelblonde Haare, Dreitagebart, Pilotenbrille, schwarze Lederjacke über weißem T-Shirt, dunkle Jeans, Stiefel; im Winter ein grauer Schal */
 export const MAX = {
-  seed: 4711, name: 'Max', figur: 'held', outfit: 'held', female: false, age: 35, height: 1.88, skin: '#e2b08c', hair: 'fade', hairColor: '#7a6042', beard: 'stoppel', glasses: 'pilot', winter: false,
+  seed: 4711, name: 'Rocco', figur: 'held', outfit: 'held', female: false, age: 35, height: 1.88, skin: '#e2b08c', hair: 'fade', hairColor: '#7a6042', beard: 'stoppel', glasses: 'pilot', winter: false,
   aussehen: { top: { c: '#1d1610', shirt: '#f4f2ec', collar3: '#141210', futter: '#3b3835' }, hair: { kurz: 7 }, bart: 2.1, legs: { k: 'pants', c: '#121720', wasch: .1, belt: '#1c1613' }, feet: { k: 'boot', c: '#1f1a17', h: .2, sole: '#15120f' }, eye: '#5d7f93', brow: '#6b5236', hat: null, glasses: 'pilot', gloves: null, kette: false, ruecken: false, items: edition.winter ? [{ k: 'schal', c: '#6d7177', c2: '#888c92' }] : [] },
 };
 /** Früher sind sie mitgefahren, heute stehen sie am Rand und wissen alles besser */
@@ -13,8 +13,8 @@ export const PUBLIKUM = [
   { name: 'Schranken-Detlef', typ: 'transporter', farbe: '#e9c13a', figur: { seed: 902, female: false, age: 49, outfit: 'warnweste', fat: .4 }, sagt: ['Ich habe noch Eier hinten drin. Wer gewinnt, kriegt eins.', 'Früher stand hier eine Schranke. Schöne Zeit.', 'Schneller! Ich habe Halteverbot!'] },
 ];
 export const TEXTE = {
-  klopf: ['Pssst. Klopf klopf reicht, ich habe Ohren. Max. Ich wohne hier vorübergehend, zwischen Reifen und Rasenmäher.', 'Bolle sucht mich, ich muss mal raus. Der „A.M.G.“ hier ist meiner, und ich fahre. Du steigst ein.', 'Für dich steht an der Lünette ein Sportwagen. Damit fährst du mir hinterher, und auf dem Parkplatz am Einkaufspark fahren wir das aus. Du gegen mich. Dabei?'],
-  drin: ['Ruhig bleiben. Ich bin Max, und das ist mein „A.M.G.“. Die Garage ist nur geliehen. Weiß bloß noch keiner.', 'Bolle sucht mich, ich muss mal raus. Ich fahre, du steigst ein.', 'Für dich steht an der Lünette ein Sportwagen. Damit fährst du mir hinterher, und auf dem Parkplatz am Einkaufspark fahren wir das aus. Du gegen mich. Dabei?'],
+  klopf: ['Pssst. Klopf klopf reicht, ich habe Ohren. Rocco. Ich wohne hier vorübergehend, zwischen Reifen und Rasenmäher.', 'Bolle sucht mich, ich muss mal raus. Der Wagen hier ist meiner, und ich fahre. Du steigst ein.', 'Für dich steht an der Lünette ein Sportwagen. Damit fährst du mir hinterher, und auf dem Parkplatz am Einkaufspark fahren wir das aus. Du gegen mich. Dabei?'],
+  drin: ['Ruhig bleiben. Ich bin Rocco, und das ist mein Wagen. Die Garage ist nur geliehen. Weiß bloß noch keiner.', 'Bolle sucht mich, ich muss mal raus. Ich fahre, du steigst ein.', 'Für dich steht an der Lünette ein Sportwagen. Damit fährst du mir hinterher, und auf dem Parkplatz am Einkaufspark fahren wir das aus. Du gegen mich. Dabei?'],
   wieder: ['Da bist du ja. Ich habe schon mal warmlaufen lassen. Den Motor, nicht mich.', 'Gleiche Runde wie immer: Lünette, Sportwagen, Parkplatz. Revanche?'],
   wahl: ['Dabei', 'Später vielleicht'],
   spaeter: ['Kein Stress. Ich werde gesucht, ich habe Zeit.', 'Gut. Ich bin hier. Ist ja der Witz am Verstecken.'],
@@ -57,5 +57,5 @@ export const TEXTE = {
   nochmal: ['Nochmal!', 'Reicht für heute'],
   tschuess: ['Ich muss. Der Sportwagen bleibt bei dir, der steht dir besser. Und wir kennen uns nicht.', 'Mach es gut. Wenn Bolle fragt: Ich bin in Pratau. Da sucht keiner freiwillig.', 'Bis zum nächsten Mal. Du weißt ja, wo ich wohne. Sag es keinem.'],
   abbruch: 'Schade. Dann eben ein andermal. Ich bin in der Garage, wie immer.',
-  geplatzt: 'Max ist weg. Du findest ihn wieder in seiner Garage.',
+  geplatzt: 'Rocco ist weg. Du findest ihn wieder in seiner Garage.',
 };

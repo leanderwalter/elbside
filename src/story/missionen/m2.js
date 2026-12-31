@@ -1,11 +1,11 @@
 // „Der goldene Schwan“: ein Coup mit sieben Szenen und sechs Fortbewegungsmitteln. Drehbuch, Orte und Texte stehen verbindlich in docs/MISSION-2.md, der Ablauf in ../coup/coup.js, die Werkzeuge in ../coup/werk.js.
 const zeit = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 export default {
-  id: 'm2', coup: true, titel: 'Der goldene Schwan', unter: 'Motorrad, Güterzug, Hubschrauber, Fallschirm, Jetski, A.M.G.',
-  kurz: 'Jemand hat den goldenen Schwan vom Markt geklaut. Er fährt gerade mit dem Güterzug weg, und Bolle hält dich für den Dieb. Max hat einen Plan. Er nennt es jedenfalls so.',
+  id: 'm2', coup: true, titel: 'Der goldene Schwan', unter: 'Motorrad, Güterzug, Hubschrauber, Fallschirm, Jetski, Sportlimousine',
+  kurz: 'Jemand hat den goldenen Schwan vom Markt geklaut. Er fährt gerade mit dem Güterzug weg, und Bolle hält dich für den Dieb. Rocco hat einen Plan. Er nennt es jedenfalls so.',
   menue: 'Der große Zugüberfall', ort: 'am Markt', marke: { x: -4.6, z: 7.6 }, zurueck: { x: -5.9, z: 7.4, h: -.45 }, lohn: [1500, 150],
   schild: (b) => ({ gold: 'Gold', silber: 'Silber', bronze: 'Bronze' })[b.medaille] + `, ${b.punkte} %`, bestes: (b) => `Beste Wertung ${({ gold: 'Gold', silber: 'Silber', bronze: 'Bronze' })[b.medaille]}, ${b.punkte} % in ${zeit(b.zeit)}.`,
-  ruf: (weg) => `Max hat ein Ding für dich: „Der goldene Schwan“. Er wartet am Markt, ${weg} von hier.`,
+  ruf: (weg) => `Rocco hat ein Ding für dich: „Der goldene Schwan“. Er wartet am Markt, ${weg} von hier.`,
   szenen: [
     { id: 'auftakt', name: 'Am Markt', lade: () => import('../coup/auftakt.js') }, { id: 'strasse', treff: true, name: 'Auf der B 2', lade: () => import('../coup/strasse.js') }, { id: 'zug', name: 'Auf dem Güterzug', lade: () => import('../coup/zug.js') }, { id: 'luft', name: 'Über der Elbe', lade: () => import('../coup/luft.js') },
     { id: 'sprung', name: 'Am Fallschirm', lade: () => import('../coup/sprung.js') }, { id: 'wasser', name: 'Auf der Elbe', lade: () => import('../coup/wasser.js') }, { id: 'flucht', treff: true, name: 'Quer durch die Stadt', lade: () => import('../coup/flucht.js') }, { id: 'finale', name: 'Zurück am Markt', lade: () => import('../coup/finale.js') }],

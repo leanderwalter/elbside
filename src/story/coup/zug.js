@@ -1,4 +1,4 @@
-// Szene „zug“: auf dem Dach des Güterzugs von Wagen 10 nach vorn zum Schwan. Kisten und Ronnys, Schirm-Ronny (Tritt), Gegenzug auf Armlänge, abgehängte Wagen (Sprung über die wachsende Lücke), Signalbrücken (ducken), Krause mit Feuerwerk, Max mit dem Hubschrauber.
+// Szene „zug“: auf dem Dach des Güterzugs von Wagen 10 nach vorn zum Schwan. Kisten und Ronnys, Schirm-Ronny (Tritt), Gegenzug auf Armlänge, abgehängte Wagen (Sprung über die wachsende Lücke), Signalbrücken (ducken), Krause mit Feuerwerk, Rocco mit dem Hubschrauber.
 // Übernimmt K.da.zug mit dem Spieler auf dem Dach, übergibt K.da.heli (Spieler am Steuer) und K.da.schwan am Haken. Neue Anläufe beginnen am letzten Abschnitt (K.zugAb: 0 ganz hinten, 1 nach dem Sprung auf Wagen 5, 2 vor Krause).
 import * as THREE from 'three';
 import { zugHolen } from './zug-bau.js';
@@ -74,7 +74,7 @@ export default { async spiel(K, s) {
   // --- Krause
   K.musik('tense'); K.ziel('Besieg Krause'); K.hinweis('Rote Kreise: weg da. Tür unten: schießen.'); import('./luft.js').catch(still); /* liegt bereit, wenn der Haken sitzt */ await boss.start();
   await bonk(); // Film: Krause auf der Kiste, hinter ihm die Signalbrücke
-  // --- Max kommt
+  // --- Rocco kommt
   boss.weg(); K.heile(); K.musik('race'); H.ziel = true; H.da = max(H.da, .35); K.sag('max', 'Taxi! Häng ihn an den Haken!'); K.ziel('Häng den Schwan an den Haken'); waffe.zieh();
   await s.pending((ok) => { let p = false; const raus = () => ui.prompt('story:haken', null), a = s.tick(() => { const o = D.ort(), q = zug.oben(1, -6.1); ui.marker('story:schwan', { x: q.x, y: q.y + 3, z: q.z, label: 'Haken', color: '#ffcf4a', icon: 'schwan' }); const n = !!o && !D.duckt && o.i <= 1 && o.L.y > 3 && hypot(o.L.x, o.L.z + 6.1) < 3.1 && H.da >= 1 && H.hub < .5; if (n !== p) { p = n; ui.prompt('story:haken', n ? `[${K.taste('use')}] Schwan einhängen` : null, { key: 'use', label: 'Einhängen' }); } if (n && ctx.input.pressed('use')) { ctx.input.eat('use'); ok(); } }); return [a, raus]; });
   await abflug();

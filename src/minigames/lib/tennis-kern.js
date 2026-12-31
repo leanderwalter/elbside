@@ -1,11 +1,11 @@
 // Spielregeln, Ballflug und Gegner fürs Tennis (games/tennis.js). Reine Logik ohne three.js, läuft auch in Node (Eichung mit einem Bot).
-// Platzraum: x rechts, y über dem Sand, z längs; Spieler bei +z, Lorenz bei -z, Netz bei z = 0. Alle Flüge sind Wurfparabeln in Stücken { t, x, y, z, vx, vy, vz, g }: So lässt sich der Treffpunkt genau vorausrechnen.
+// Platzraum: x rechts, y über dem Sand, z längs; Spieler bei +z, Henrik bei -z, Netz bei z = 0. Alle Flüge sind Wurfparabeln in Stücken { t, x, y, z, vx, vy, vz, g }: So lässt sich der Treffpunkt genau vorausrechnen.
 // update(dt, { x, y, art }): x, y = Richtung -1..1 (y vorwärts), art = eben gedrückter Schlag 'top' | 'slice' | 'hart'. Ereignisse liegen danach in ev.
 export const HL = 11.885, HW = 4.115, DW = 5.485, AL = 6.4, NH = .95, R = .035, SATZ = 2;
 const { abs, min, max, hypot, sign, sqrt } = Math, klemm = (v, a, b) => v < a ? a : v > b ? b : v, G = 9.81;
 /** Sprung: wie viel Tempo längs und nach oben bleibt; Fallbeschleunigung im Flug (Topspin drückt, Slice trägt) */
 const ART = { top: { l: .74, h: .8, g: 13.5 }, slice: { l: .6, h: .5, g: 8.4 }, stopp: { l: .34, h: .5, g: 9.8 }, hart: { l: .8, h: .66, g: 11.5 }, lob: { l: .55, h: .74, g: 9.8 }, auf: { l: .76, h: .7, g: 12 } };
-/** Stärke von Lorenz je Siegen: Lauftempo, Reaktion, Grundfehler, Flugzeit seiner Bälle, Lust auf die Ecken, Flugzeit Aufschlag */
+/** Stärke von Henrik je Siegen: Lauftempo, Reaktion, Grundfehler, Flugzeit seiner Bälle, Lust auf die Ecken, Flugzeit Aufschlag */
 export const STUFEN = [{ v: 4.3, re: .44, f: .1, T: 1.0, eck: .5, auf: .98 }, { v: 4.8, re: .37, f: .08, T: .92, eck: .65, auf: .88 }, { v: 5.3, re: .3, f: .062, T: .84, eck: .8, auf: .8 }, { v: 5.7, re: .24, f: .048, T: .78, eck: .92, auf: .73 }];
 const ZAHL = ['0', '15', '30', '40'];
 export const lage = (s, t) => { const b = s.t; for (const q of s.L) { if (t <= q.d || q === b) { t = min(t, q.d); return { x: q.x + q.vx * t, y: q.y + q.vy * t - .5 * q.g * t * t, z: q.z + q.vz * t }; } t -= q.d; } };
@@ -66,8 +66,8 @@ export class Kern {
   spiel(dt, e) {
     const { me, er, b } = this, v = b.von, alt = b.i; this.rolle(dt);
     if (b.netz) { if (b.i >= 1) return this.fehler('netz'); } else if (alt === 0 && b.i >= 1) { const q = b.L[1]; if (!this.drin(q, v)) return this.fehler('aus'); this.vomAuf2 = this.vomAuf; this.vomAuf = false; } else if (b.i >= 2) { const ass = this.rally === 0; return this.punkt(v, ass ? 'ass' : 'gewinn'); }
-    // Lorenz
-    if (v === me) { er.re -= dt; if (er.re < 0) { const k = this.suche(er); er.plan = k; if (k) { const d = this.zu(er, dt, { x: k.x + .85 * (k.x > er.x ? -1 : 1) * 1, z: k.z - .3 }, this.S.v); void d; if (k.t <= 0 || k.t < dt) this.lorenz(k); } } else this.gehe(er, dt, 0, 0, 0); }
+    // Henrik
+    if (v === me) { er.re -= dt; if (er.re < 0) { const k = this.suche(er); er.plan = k; if (k) { const d = this.zu(er, dt, { x: k.x + .85 * (k.x > er.x ? -1 : 1) * 1, z: k.z - .3 }, this.S.v); void d; if (k.t <= 0 || k.t < dt) this.henrik(k); } } else this.gehe(er, dt, 0, 0, 0); }
     else this.zu(er, dt, { x: -b.x * .12, z: -HL - .9 }, this.S.v * .72);
     // Spieler
     const r = hypot(e.x ?? 0, e.y ?? 0) > .25, V = 6.6; if (v === er) {
@@ -83,7 +83,7 @@ export class Kern {
     let tx = x * 3.35 + this.n([2.4, 1.3, .7, .35][q]) * (x ? .8 : 1), tz = -(9.5 + this.n([2.6, 1.7, 1, .55][q])), T = [1.34, 1.1, .94, .8][q], netz = false; if (art === 'slice') { T *= 1.22; tz = -(8.6 + this.n([2, 1.3, .8, .4][q])); } else if (art === 'stopp') { T = 1.05; tz = -(2.3 + this.n([2, 1, .6, .3][q])); netz = q < 2 && this.rnd() < .4; } else if (schmetter) { T = q > 1 ? .5 : .62; tz = -(7.5 + this.n(1.4)); } else if (hart) { T *= .72; netz = this.rnd() < [.65, .4, .16, .05][q]; if (!netz && this.rnd() < [.5, .3, .12, .03][q]) tz = -HL - .5 - this.rnd(); } if (k.volley && !hart) T *= .72; const pf = this.rnd(); if (!netz && pf < [.26, .1, .035, .01][q]) netz = true; else if (pf < [.46, .19, .065, .02][q]) tz = -HL - .3 - this.rnd();
     if (q === 3) this.perfekt++; this.schlage(me, k, art, { tx: klemm(tx, -5.2, 5.2), tz, T, netz, q, hoch: k.hoch && hart, volley: k.volley }); this.b.streck = streck;
   }
-  lorenz(k) {
+  henrik(k) {
     const { er, me, b, S } = this, weg = hypot(k.x - er.x, (k.z - er.z) * .7); if (weg > 1.75) { er.plan = null; er.re = 9; er.sw = { art: 'top', vh: k.x < er.x, x: er.x + klemm(k.x - er.x, -1.2, 1.2), y: k.y, z: er.z + .4, t: 0, luft: true }; return; }
     const not = klemm((weg - .95) / .8, 0, 1), druck = (b.q === 3 ? .035 : 0) + (b.art === 'hart' ? .07 : 0) + (b.art === 'stopp' ? .05 : 0) + max(0, this.rally - 4) * .022, fehl = this.rnd() < S.f + druck + not * .24, vorn = me.z < 7.5; let art = this.rnd() < .22 ? 'slice' : 'top', tx = this.rnd() < S.eck ? (me.x > 0 ? -1 : 1) * (1.6 + this.rnd() * 1.9) : this.n(2.6), tz = 8.3 + this.rnd() * 2.5, T = S.T * (.94 + this.rnd() * .16) * (1 + not * .22); if (art === 'slice') T *= 1.15; if (vorn && this.rnd() < .6) { art = 'lob'; T = 1.9; tz = 9.6; } else if (vorn) tx = (me.x > 0 ? -1 : 1) * 3.6; else if (k.hoch && !not) { art = 'hart'; T = .74; } let netz = false; if (fehl) { if (this.rnd() < .5) netz = true; else if (this.rnd() < .5) tz = HL + .3 + this.rnd() * .9; else tx = sign(tx || 1) * (HW + .3 + this.rnd() * .7); }
     this.schlage(er, k, art, { tx, tz, T, netz, q: 2, hoch: k.hoch && art === 'hart' });

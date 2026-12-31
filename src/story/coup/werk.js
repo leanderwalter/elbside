@@ -18,7 +18,7 @@ import { t } from '../../core/i18n.js';
 const { sin, cos, min, max, hypot } = Math, klemm = (v, a, b) => v < a ? a : v > b ? b : v, still = () => {}, A = new THREE.Vector3(), B = new THREE.Vector3();
 /** Besetzung; Aussehen wie bei people.make */
 export const LEUTE = {
-  max: { ...MAX, name: 'Max', ton: .8 }, krause: { name: 'Krause', outfit: 'anzug', color: '#7d2f38', seed: 930, age: 61, female: false, fat: .85, hat: 'hut', beard: 'schnauz', glasses: 'pilot', height: 1.74 },
+  max: { ...MAX, name: 'Rocco', ton: .8 }, krause: { name: 'Krause', outfit: 'anzug', color: '#7d2f38', seed: 930, age: 61, female: false, fat: .85, hat: 'hut', beard: 'schnauz', glasses: 'pilot', height: 1.74 },
   ronny: { name: 'Ronny', outfit: 'sport', color: '#7a3fb0', seed: 501, age: 27, female: false, hat: 'cap' }, bolle: { name: 'Bolle' }, du: { name: 'Du' }, martin: { name: 'Martin' }, funk: { name: 'Polizeifunk' }, lok: { name: 'Lokführer' },
 };
 
@@ -42,7 +42,7 @@ export class Werk {
   sicht(a, b) { A.set(a.x, a.y, a.z); B.set(b.x, b.y, b.z).sub(A); const l = B.length(); if (l < 1) return true; const r = this.ctx.world.raycast(A, B.divideScalar(l), l - .7); return !r || r.kind === 'vehicle'; }
   /** Schaden am Spieler; von: Ort des Schützen (roter Pfeil). Bei 0: scheitern('ERLEDIGT') oder das, was K.tod sagt */
   treffer(n, von) {
-    if (this.W.kino.film || this.scheitert || this.sicher > this.s.zeit) return; n *= this.milde; this.leben = max(0, this.leben - n); this.ruhe = 0; this.lauf.schaden += n; const { cam, audio } = this.ctx, k = this.koerper(); let w = 0; if (von) { this.ctx.camera.getWorldDirection(A); const a = Math.atan2(-A.x, -A.z), b = Math.atan2(-(von.x - k.x), -(von.z - k.z)); w = Math.atan2(sin(b - a), cos(b - a)); } this.anzeige.treffer(w, klemm(n / 9, .5, 2)); cam?.shake?.(klemm(n * .03, .12, .6)); audio?.play?.('hit', { vol: .55, rate: .9 + Math.random() * .2 }); if (this.leben <= 0) this.scheitern(...(this.tod ?? ['Erledigt', this.reihum(['Max sagt, das sah besser aus als es war.', 'Kurz hinlegen. Dann noch mal.', 'Einer der Ronnys ruft: „Ich hab wen getroffen!“ Alle sind überrascht.'])]));
+    if (this.W.kino.film || this.scheitert || this.sicher > this.s.zeit) return; n *= this.milde; this.leben = max(0, this.leben - n); this.ruhe = 0; this.lauf.schaden += n; const { cam, audio } = this.ctx, k = this.koerper(); let w = 0; if (von) { this.ctx.camera.getWorldDirection(A); const a = Math.atan2(-A.x, -A.z), b = Math.atan2(-(von.x - k.x), -(von.z - k.z)); w = Math.atan2(sin(b - a), cos(b - a)); } this.anzeige.treffer(w, klemm(n / 9, .5, 2)); cam?.shake?.(klemm(n * .03, .12, .6)); audio?.play?.('hit', { vol: .55, rate: .9 + Math.random() * .2 }); if (this.leben <= 0) this.scheitern(...(this.tod ?? ['Erledigt', this.reihum(['Rocco sagt, das sah besser aus als es war.', 'Kurz hinlegen. Dann noch mal.', 'Einer der Ronnys ruft: „Ich hab wen getroffen!“ Alle sind überrascht.'])]));
   }
   heile(n = 100) { this.leben = min(100, this.leben + n); }
   /** Zeitlupe, graues Bild, großes Wort, dann beginnt die Szene neu */
