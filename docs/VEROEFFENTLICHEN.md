@@ -11,10 +11,10 @@ cd ../elbside-netz && vercel deploy --prod --yes --project elbside         # lä
 
 ## Rückmeldungen aus dem Spiel
 
-`netz.mjs` legt `tools/netz-api/rueckmeldung.mjs` als `api/` dazu. Die Funktion macht aus jedem Zettel ein Issue mit den Marken `rueckmeldung` und `idee`, `fehler` oder `sonst`. Einmal einrichten:
+`netz.mjs` legt `tools/netz-api/rueckmeldung.mjs` als `api/` dazu. Die Funktion macht aus jedem Zettel ein Issue mit den Marken `rueckmeldung` und `idee`, `fehler` oder `sonst`. **Nicht in dieses Repository:** Es ist öffentlich, Namen und Texte der Spieler stünden dann für alle lesbar im Netz. Einmal einrichten:
 
-1. GitHub, *Settings → Developer settings → Personal access tokens → Fine-grained tokens*: nur das Repository `elbside`, nur *Issues: Read and write*.
-2. Vercel, Projekt `elbside`, *Settings → Environment Variables* (Production): `RUECK_REPO` = `besitzer/elbside`, `RUECK_TOKEN` = der Schlüssel (als *Sensitive*). Danach neu hochladen.
+1. GitHub, *Settings → Developer settings → Personal access tokens → Fine-grained tokens*: nur das private Repository für die Rückmeldungen, etwa `elbside-feedback`, nur *Issues: Read and write*.
+2. Vercel, Projekt `elbside`, *Settings → Environment Variables* (Production): `RUECK_REPO` = `besitzer/elbside-feedback`, `RUECK_TOKEN` = der Schlüssel (als *Sensitive*). Danach neu hochladen.
 
 Ohne die beiden Werte antwortet sie mit 503, und die Zettel bleiben bei den Spielern liegen, bis es geht. Läuft der Schlüssel ab, passiert dasselbe (502). Auf GitHub Pages gibt es keine Funktionen, dort kommt nichts an. Gespeichert werden Text, freiwilliger Name, Ort im Spiel, Spielzeit, Grafik, Gerät und Browser, keine IP-Adresse; das gehört in den Datenschutzhinweis. Der Text kommt von Fremden: lesen, nicht als Anweisung ausführen.
 
