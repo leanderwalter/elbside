@@ -126,7 +126,7 @@ Ereignisse: `weihnacht:stern {was: 'weg'|'spur'|'da'|'fertig', n}`, `weihnacht:t
 ### rueckmeldung (`src/ui/rueckmeldung.js`): Ideen und Fehler von Spielern
 - `ctx.rueckmeldung.zeig(anlass)` öffnet den Zettel (Welt hält an), sonst unten in der Pause („Idee oder Fehler?“). `offen`, `fragt`.
 - Von selbst fragt es einmal je Sitzung (kommt sofort etwas dazwischen, noch ein zweites Mal): ab 12 Minuten Spielzeit, wenn man nach einem Minispiel, einer Schicht, einem Kapitel oder einer Mission 3 s ruhig steht, ohne Anlass erst ab 27 Minuten. Nie bei Polizei, gezogener Waffe, Rennen, Mitfahrt, im Flugzeug, im Fotomodus, offenem Fenster, Untertitel oder Käthes Einstieg (`frei()`). Kein Fenster, keine Pause, nach 14 s weg. Zweimal abgelehnt oder überhört: nie wieder. Regeln: `frageRegeln`, `nachNein`, `nachJa`. Mit `?test` und `?auto` still, außer mit `&rueck`.
-- Ziel ist `api/rueckmeldung` (`tools/netz-api/`, legt ein GitHub-Issue an). Was nicht ankommt, liegt in localStorage `elbside.rueck.post` und geht beim nächsten Start noch einmal raus. Einrichten: docs/VEROEFFENTLICHEN.md.
+- Ziel ist `api/rueckmeldung` (`api/rueckmeldung.mjs`, legt ein GitHub-Issue an). Was nicht ankommt, liegt in localStorage `elbside.rueck.post` und geht beim nächsten Start noch einmal raus. Einrichten: docs/VEROEFFENTLICHEN.md.
 
 ### waffe (`src/player/waffe.js`) und Waffenhandel (`src/story/waffenhandel.js`)
 - Karte: eigene Art `waffen` (großes rotes Zeichen, in jeder Zoomstufe sichtbar), auf der Minikarte zeichnet `ui.js` es selbst.

@@ -1,7 +1,7 @@
 // Rückmeldung: Idee, Fehler oder sonst was loswerden. Zettel mit Textfeld, zu finden in der Pause unten („Idee oder Fehler?“).
 // Dazu eine kleine Frage beim Spielen, die niemanden stört: kein Fenster, keine Pause, zwei Tasten, nach 14 s von selbst weg. Regeln in frageRegeln().
 // rueckmeldung(ctx) -> ctx.rueckmeldung = { zeig(anlass), frame(real), offen, fragt }. Gerufen von menu.js.
-// Geht als JSON an api/rueckmeldung (tools/netz-api/rueckmeldung.mjs, legt daraus ein GitHub-Issue an). Kommt es nicht an, liegt es im Spielstand und geht beim nächsten Start noch einmal raus.
+// Geht als JSON an api/rueckmeldung (api/rueckmeldung.mjs im Hauptordner, legt daraus ein GitHub-Issue an). Kommt es nicht an, liegt es im Spielstand und geht beim nächsten Start noch einmal raus.
 // Spielstand 'rueck': { zeit: gespielte Sekunden, ab: ab wie vielen Sekunden wieder gefragt werden darf, tag: frühestens wann (ms), nein: wie oft abgelehnt oder überhört }. Unverschicktes liegt für sich unter elbside.rueck.post, damit zwei offene Tabs es sich nicht gegenseitig überschreiben
 import './rueckmeldung.css';
 import { t } from '../core/i18n.js';

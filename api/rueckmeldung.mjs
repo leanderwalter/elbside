@@ -1,4 +1,4 @@
-// Nimmt Rückmeldungen aus dem Spiel an (src/ui/rueckmeldung.js) und legt je Zettel ein GitHub-Issue an. Läuft bei Vercel als Funktion unter /api/rueckmeldung, tools/netz.mjs kopiert sie dorthin.
+// Nimmt Rückmeldungen aus dem Spiel an (src/ui/rueckmeldung.js) und legt je Zettel ein GitHub-Issue an. Läuft bei Vercel als Funktion unter /api/rueckmeldung.
 // Braucht zwei Umgebungsvariablen im Vercel-Projekt: RUECK_REPO (besitzer/name) und RUECK_TOKEN (fein eingestellter GitHub-Schlüssel, nur dieses Repo, nur „Issues: Read and write“).
 // Fehlen sie, antwortet sie mit 503, und das Spiel hebt den Zettel auf. Adressen werden nur im Arbeitsspeicher gezählt, nie gespeichert.
 const ARTEN = { idee: 'Idee', fehler: 'Fehler', sonst: 'Sonstiges' }, LANG = 1500, GROSS = 8000;

@@ -1,6 +1,16 @@
 # Veröffentlichen
 
-**Online seit 24.12.2026: https://elbside.vercel.app** (Vercel, Projekt `elbside`, ohne Anmeldung spielbar, für Suchmaschinen gesperrt). Von allein geht nichts ins Netz: Eine neue Fassung erscheint erst nach dem Hochladen.
+**Online seit 24.12.2026: https://elbside.vercel.app** (Vercel, Projekt `elbside`, ohne Anmeldung spielbar, für Suchmaschinen gesperrt). 
+
+## Von selbst: main ist live
+
+Sobald das Repository mit dem Vercel-Projekt verbunden ist, baut Vercel jeden Stand von `main` und stellt ihn online. Jeder andere Branch und jeder Pull Request bekommt eine eigene Vorschau-Adresse. Schlägt der Bau oder die Prüfung in `ausliefern.mjs` fehl, bleibt die alte Fassung online. Was Vercel tut, steht in `vercel.json`.
+
+Einmal verbinden: Vercel, Projekt `elbside`, *Settings → Git*, `leanderwalter/elbside` wählen. *Production Branch* ist `main`, *Root Directory* bleibt leer.
+
+**Mitmachen:** Branch anlegen, ändern, `node tools/pruefe-code.mjs` und `npm run build` laufen lassen, Pull Request stellen, Vorschau durchspielen, zusammenführen. Danach ist es live. Zurück: in Vercel unter *Deployments* die vorige Fassung mit *Instant Rollback* holen.
+
+## Von Hand
 
 ```
 node tools/netz.mjs                                                        # baut nach ../elbside-netz
@@ -11,7 +21,7 @@ cd ../elbside-netz && vercel deploy --prod --yes --project elbside         # lä
 
 ## Rückmeldungen aus dem Spiel
 
-`netz.mjs` legt `tools/netz-api/rueckmeldung.mjs` als `api/` dazu. Die Funktion macht aus jedem Zettel ein Issue mit den Marken `rueckmeldung` und `idee`, `fehler` oder `sonst`. **Nicht in dieses Repository:** Es ist öffentlich, Namen und Texte der Spieler stünden dann für alle lesbar im Netz. Einmal einrichten:
+`api/rueckmeldung.mjs` läuft bei Vercel als Funktion. Sie macht aus jedem Zettel ein Issue mit den Marken `rueckmeldung` und `idee`, `fehler` oder `sonst`. **Nicht in dieses Repository:** Es ist öffentlich, Namen und Texte der Spieler stünden dann für alle lesbar im Netz. Einmal einrichten:
 
 1. GitHub, *Settings → Developer settings → Personal access tokens → Fine-grained tokens*: nur das private Repository für die Rückmeldungen, etwa `elbside-feedback`, nur *Issues: Read and write*.
 2. Vercel, Projekt `elbside`, *Settings → Environment Variables* (Production): `RUECK_REPO` = `besitzer/elbside-feedback`, `RUECK_TOKEN` = der Schlüssel (als *Sensitive*). Danach neu hochladen.

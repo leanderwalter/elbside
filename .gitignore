@@ -1,5 +1,7 @@
 node_modules/
 dist/
+netz/
+.vercel/
 tools/geo/cache/
 tools/geo/.venv/
 .shots/
