@@ -42,3 +42,8 @@ export function bauen() {
   { const z = zellen(5, 91, .95), z2 = zellen(13, 92, .95), w = fbm(8, 5, 93), w2 = fbm(8, 5, 97), ab = fbm(24, 4, 95, .7), o = 9 * N * N * 4, sieht = (z0, x, y) => { const i = ((y | 0) + N) % N * N + ((x | 0) + N) % N; return z0.f2[i] - z0.f1[i]; }; for (let y = 0, k = 0; y < N; y++) for (let x = 0; x < N; x++, k++) { const vx = x + (w[k] - .5) * 70, vy = y + (w2[k] - .5) * 70, a = stufe(.05, 0, sieht(z, vx, vy)) * stufe(.42, .55, grob[k]), b = stufe(.075, 0, sieht(z2, vx, vy)) * stufe(.58, .7, w[k]), q = o + k * 4; nor[q] = clamp(Math.max(a, b * .8)) * 255; nor[q + 1] = clamp((grob[k] - .25) * 2) * 255; nor[q + 2] = mitt[k] * 255; nor[q + 3] = clamp((ab[k] - .2) * 1.7) * 255; } }
   return { n: N, ebenen: L, farbe, nor };
 }
+/** Stapel mit halber Kantenlänge, je vier Punkte gemittelt (Handy: ein Viertel des Speichers) */
+export function halb({ n, ebenen, ...bilder }) {
+  const m = n >> 1, eins = (a) => { const o = new Uint8Array(m * m * 4 * ebenen); for (let e = 0, k = 0; e < ebenen; e++) for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) { const q = ((e * n + y * 2) * n + x * 2) * 4; for (let c = q; c < q + 4; c++) o[k++] = a[c] + a[c + 4] + a[c + n * 4] + a[c + n * 4 + 4] + 2 >> 2; } return o; };
+  return { n: m, ebenen, farbe: eins(bilder.farbe), nor: eins(bilder.nor) };
+}

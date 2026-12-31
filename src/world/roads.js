@@ -9,17 +9,19 @@ import { fest, stueckeln } from '../gfx/sicht.js';
 import * as THREE from 'three';
 import { Netz, ebneStege } from './roads-net.js';
 import { hub } from './roads-schiene.js';
-import { EBENEN, N } from './roads-tex.js';
+import { EBENEN } from './roads-tex.js';
 import { uni, belag, bau, tafel, lampen, draht } from './roads-mat.js';
 import { X0, Z0, TILE, NTX, NTZ } from '../core/geo.js';
 import { takt } from '../core/takt.js';
+import { HANDY } from '../core/handy.js';
+import { einmal, klein, netzEinmal } from '../core/sparen.js';
 
 const RADIUS = [230, 380, 560], SCHWELLEN = 2400, stumm = () => {}, v3 = new THREE.Vector3(), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), e3 = new THREE.Euler(), s3 = new THREE.Vector3();
 const key = (i, j) => i * 73856093 ^ j * 19349663;
 
 function netz(d, felder, mat, name) {
   const g = new THREE.BufferGeometry(); for (const [k, a, n, norm] of felder) g.setAttribute(k, new THREE.BufferAttribute(a, n, norm)); g.setIndex(new THREE.BufferAttribute(d.ix, 1)); if (d.c) g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...d.c), d.r);
-  const m = new THREE.Mesh(g, mat); m.name = name; m.receiveShadow = true; m.raycast = stumm; if (d.o) m.position.fromArray(d.o); m.matrixAutoUpdate = false; m.updateMatrix(); return stueckeln(m, d.st);
+  const m = new THREE.Mesh(g, mat); m.name = name; m.receiveShadow = true; m.raycast = stumm; if (d.o) m.position.fromArray(d.o); m.matrixAutoUpdate = false; m.updateMatrix(); stueckeln(m, d.st); netzEinmal(g); return m;
 }
 const flach = (d, mat, name) => netz(d, [['position', d.p, 3], ['normal', d.no, 4, true], ['aUv', d.uv, 2], ['aA', d.a, 4], ['aB', d.b, 4]], mat, name);
 const bauteil = (d, mat, name) => { const m = netz(d, [['position', d.p, 3], ['normal', d.no, 4, true], ['color', d.co, 4, true]], mat, name); m.castShadow = true; return fest(m); };
@@ -29,7 +31,7 @@ export default {
   /** Der Worker rechnet Kachelbilder, Ampeln und die ersten Kacheln schon, während Himmel und Gelände entstehen; seine Post bleibt liegen, bis init da ist */
   vorab(ctx) { return this.frueh ??= this._frueh(ctx); },
   async _frueh(ctx) {
-    this.ctx = ctx; await ctx.nach?.('world'); const w = ctx.world, d = this.daten = { roads: { names: w.roads.names, nodes: w.roads.nodes, edges: w.roads.edges }, rail: w.rail, hoehen: w.h.slice(), klassen: w.classes?.slice() ?? null };
+    this.ctx = ctx; await ctx.nach?.('world'); const w = ctx.world, d = this.daten = { roads: { names: w.roads.names, nodes: w.roads.nodes, edges: w.roads.edges }, rail: w.rail, hoehen: w.h.slice(), klassen: w.classes?.slice() ?? null, klein: HANDY };
     try { this.werker = new Worker(new URL('./roads-worker.js', import.meta.url), { type: 'module', name: 'strassen' }); this.post = []; this.werker.onmessage = ({ data }) => { if (this.post) this.post.push(data); else this._an(data); }; this.werker.onerror = (e) => console.error('[strassen] Worker', e.message); this.werker.postMessage({ art: 'start', d }, [d.hoehen.buffer, ...(d.klassen ? [d.klassen.buffer] : [])]); this.sende = (m) => this.werker.postMessage(m); }
     catch (e) { console.warn('[strassen] ohne Worker', e); this.werker = this.post = null; return; }
     this.kacheln = new Map(); this.offen = new Set(); this._start();
@@ -53,10 +55,10 @@ export default {
   _an({ art, d, nr, text }) {
     if (art === 'fehler') { console.error('[strassen]', text); if (nr != null) this.offen.delete(nr); if (this.erste && !this.offen.size) { this.erste(); this.erste = null; } return; }
     if (art === 'texturen') {
-      const L = EBENEN.length, an = [2, 4, 8][this.ctx.quality], t = (a, srgb) => { const x = new THREE.DataArrayTexture(a, N, N, L); x.format = THREE.RGBAFormat; x.wrapS = x.wrapT = THREE.RepeatWrapping; x.minFilter = THREE.LinearMipmapLinearFilter; x.magFilter = THREE.LinearFilter; x.generateMipmaps = true; x.anisotropy = an; if (srgb) x.colorSpace = THREE.SRGBColorSpace; x.needsUpdate = true; return x; };
+      const L = EBENEN.length, an = [2, 4, 8][this.ctx.quality], t = (a, srgb) => { const x = new THREE.DataArrayTexture(a, d.n, d.n, L); x.format = THREE.RGBAFormat; x.wrapS = x.wrapT = THREE.RepeatWrapping; x.minFilter = THREE.LinearMipmapLinearFilter; x.magFilter = THREE.LinearFilter; x.generateMipmaps = true; x.anisotropy = an; if (srgb) x.colorSpace = THREE.SRGBColorSpace; x.needsUpdate = true; return einmal(x); };
       uni.uFarbe.value = t(d.farbe, true); uni.uNor.value = t(d.nor, false); this.gruppe.visible = true;
     } else if (art === 'bilder') {
-      const t = (b, sch) => { const x = new THREE.Texture(b); x.flipY = false; x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = sch; x.generateMipmaps = true; x.minFilter = THREE.LinearMipmapLinearFilter; x.needsUpdate = true; return x; }; uni.uBild.value = t(d.fahrbahn, 4); this.mat.tafel = tafel(t(d.atlas, 8));
+      const t = (b, sch) => { const x = new THREE.Texture(b); x.flipY = false; x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = sch; x.generateMipmaps = true; x.minFilter = THREE.LinearMipmapLinearFilter; x.needsUpdate = true; return x; }; uni.uBild.value = einmal(t(d.fahrbahn, 4)); this.mat.tafel = tafel(klein(t(d.atlas, 8)));
     } else if (art === 'global') this._global(d);
     else if (art === 'fern') { for (const q of d) { const m = flach(q, this.mat.fern, 'strassen-fern'); m.renderOrder = 1; this.gruppe.add(m); } }
     else if (art === 'kachel') { this.offen.delete(nr); if (d) (this.neu ??= []).push(d); else this.kacheln.set(nr, { T: nr, teile: [], koerper: [] }); if (!this.ctx.booted) this._einbauen(99); }

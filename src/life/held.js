@@ -9,6 +9,7 @@ import { ITEM, hat, headRings, foot, gewand } from './people-build.js';
 import { YE, SH, kx, ky, kz, ss, treffer, TX, textur } from './held-feld.js';
 import { Netz, WR } from './held-netz.js';
 import { kopfNetz } from './held-kopf.js';
+import { einmal } from '../core/sparen.js';
 import { schnitt, oberteil, hosen, arme, schuhe, kette, eigenes, EIGEN } from './held-kleider.js';
 
 export function makeBody(o = {}) {
@@ -58,7 +59,7 @@ export const WEIT = true;
 let W = null, nr = 0, ruhe = 0; const offen = new Map();
 function malen(k) {
   const e = STOFFE.get(k), bilder = BILDER.get(k); if (!e || !bilder || e.malt || typeof document === 'undefined') return; e.malt = true;
-  const an = (d) => { const n = new THREE.DataTexture(d, TX, TX); n.generateMipmaps = true; n.minFilter = THREE.LinearMipmapLinearFilter; n.magFilter = THREE.LinearFilter; n.anisotropy = 8; n.needsUpdate = true; e.M.normalMap = e.T = n; };
+  const an = (d) => { const n = new THREE.DataTexture(d, TX, TX); n.generateMipmaps = true; n.minFilter = THREE.LinearMipmapLinearFilter; n.magFilter = THREE.LinearFilter; n.anisotropy = 8; n.needsUpdate = true; einmal(n); e.M.normalMap = e.T = n; };
   const selbst = () => { const it = textur(bilder), los = () => { const t = performance.now(); let r; do r = it.next(); while (!r.done && performance.now() - t < 6); if (r.done) an(r.value); else setTimeout(los, 0); }; los(); };
   try {
     if (!W) { W = new Worker(new URL('./held-feld.js', import.meta.url), { type: 'module', name: 'held' }); W.onmessage = ({ data: { id, D } }) => { offen.get(id)?.an(D); offen.delete(id); clearTimeout(ruhe); if (!offen.size) ruhe = setTimeout(() => { if (!offen.size) { W?.terminate(); W = null; } }, 20e3); }; W.onerror = (f) => { console.warn('[held] Worker', f.message); W?.terminate(); W = null; for (const o of offen.values()) o.selbst(); offen.clear(); }; }

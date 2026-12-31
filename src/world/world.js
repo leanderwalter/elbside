@@ -3,6 +3,7 @@ import { X0, X1, Z0, Z1, TILE, NTX, NTZ, tileOf } from '../core/geo.js';
 import { waterAt } from '../player/water.js';
 import { oderSelbst } from '../core/oder-selbst.js';
 import { takt } from '../core/takt.js';
+import { HANDY } from '../core/handy.js';
 import { ebnen } from './planum.js';
 import { feinboden } from '../landmarks/schule/hof-boden-form.js';
 const W = 2561, H = 1921, STEP = 4, CELL = 16, GW = 5120, GH = 3840;
@@ -132,7 +133,7 @@ export default {
 
   async _classes() { try { const r = await fetch(url('ground.png')); if (!r.ok || /html/.test(r.headers.get('content-type'))) return null; const blob = await r.blob();
     const selbst = async () => { const b = await createImageBitmap(blob, { colorSpaceConversion: 'none' }), out = new Uint8Array(GW * GH), n = 480, c = new OffscreenCanvas(GW, n), g = c.getContext('2d', { willReadFrequently: true }); for (let y = 0; y < GH; y += n) { g.drawImage(b, 0, -y); const d = g.getImageData(0, 0, GW, n).data; for (let i = 0, k = y * GW; i < d.length; i += 4) out[k++] = d[i]; } b.close(); return out; };
-    return await oderSelbst(new Promise((ok, no) => { const w = new Worker(new URL('./world-worker.js', import.meta.url), { type: 'module', name: 'boden' }); w.onmessage = ({ data }) => { w.terminate(); ok(data); }; w.onerror = (e) => { w.terminate(); no(new Error(e.message ?? 'Worker')); }; w.postMessage({ blob, W: GW, H: GH }); }), 900, selbst); } catch (e) { console.warn('[welt] ground.png', e); return null; } },
+    return await oderSelbst(new Promise((ok, no) => { const w = new Worker(new URL('./world-worker.js', import.meta.url), { type: 'module', name: 'boden' }); w.onmessage = ({ data }) => { w.terminate(); ok(data); }; w.onerror = (e) => { w.terminate(); no(new Error(e.message ?? 'Worker')); }; w.postMessage({ blob, W: GW, H: GH, sparsam: HANDY }); }), 900, selbst); } catch (e) { console.warn('[welt] ground.png', e); return null; } },
   _water(w) { this.water = w; this.wgrid = new Map(); for (const b of w.bodies) { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < b.o.length; i += 2) { x0 = Math.min(x0, b.o[i]); x1 = Math.max(x1, b.o[i]); z0 = Math.min(z0, b.o[i + 1]); z1 = Math.max(z1, b.o[i + 1]); } b.bb = [x0, z0, x1, z1]; for (let i = Math.floor(x0 / 64); i <= Math.floor(x1 / 64); i++) for (let j = Math.floor(z0 / 64); j <= Math.floor(z1 / 64); j++) { const k = key(i, j); if (!this.wgrid.has(k)) this.wgrid.set(k, []); this.wgrid.get(k).push(b); } } },
   _roads(r) { this.roads = new Roads(r); /** führt die gerade Linie über mehr als 16 m Wasser? */ this.roads.nass = (ax, az, bx, bz) => { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 8); let m = 0; for (let k = 1; k < n; k++) { if (this.waterLevel(ax + (bx - ax) * k / n, az + (bz - az) * k / n) == null) m = 0; else if (++m > 2) return true; } return false; }; for (const e of this.roads.edges) if (e.br && e.y) this.addCollider({ type: 'poly', pts: ribbon(e.p, e.w / 2 + 1.2), y0: Math.min(...e.y) - 1.2, y1: Math.max(...e.y), top: (x, z) => { const q = along(e, x, z); return q.d < e.w / 2 + 1.2 ? q.y : null; }, walkable: true, kind: 'bridge', data: e }); },
 };

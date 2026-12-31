@@ -5,18 +5,19 @@ import { Bruecken } from './roads-bruecke.js';
 import { ampeln } from './roads-ampel.js';
 import { Schilder, atlas, fahrbahnbilder, imHaus } from './roads-schild.js';
 import { Dekor, Lampen } from './roads-dekor.js';
-import { bauen as beläge } from './roads-tex.js';
+import { bauen as beläge, halb } from './roads-tex.js';
 import { unterirdisch, ebneStege } from './roads-net.js';
 import { ordnen } from '../gfx/stuecke.js';
 /** Dreiecke eines Netzes nach Feldern ordnen, damit nur Sichtbares gezeichnet wird; lagen: Malschichten, deren Folge bleiben muss */
 const stuecke = (d, feld, lagen) => { if (d) d.st = ordnen(d.p, 3, d.ix, feld, lagen); return d; };
 
 export class Werk {
-  constructor({ roads, rail, hoehen, klassen }) {
+  constructor({ roads, rail, hoehen, klassen, klein = false }) {
+    this.klein = klein;
     const g = this.g = new Gleise(rail ?? { lines: [] }); roads = bahnsteigWege(ebneStege(roads, new Gelaende(hoehen)), g); const b = this.b = new Bauer(roads, hoehen, klassen); this.ueb = uebergaenge(b.net, g); b.hub = b.net.hub = (i, s, y) => hub(b.net, i, s, y);
     this.am = ampeln(b.net); b.ampelKnoten = this.am.knoten; this.br = new Bruecken(b, g); this.at = atlas(b.net.names); this.sch = new Schilder(b, this.at, this.am, g); this.de = new Dekor(b, this.am, this.sch, this.at); this.de.gl = g; g.sperre = (x, z) => this.sch.belag(x, z) || imHaus(x, z); this.de.schranken(this.ueb);
   }
-  texturen() { return beläge(); }
+  texturen() { return this.klein ? halb(beläge()) : beläge(); }
   bilder() { return { atlas: this.at.bild, fahrbahn: fahrbahnbilder() }; }
   /** Dinge, die immer da sind: Ampellampen, große Brücken, Übergangsdaten */
   global() { const L = new Lampen(); this.de.ampeln(-1, null, L); for (let t = 0; t < NTX * NTZ; t++) if (this.b.kach[t].e.size) this._schrankenLampen(t); const nr = new Map(this.am.anlagen.map((A, i) => [A, i])), schalt = [...this.am.an].map(([k, [A, g]]) => { const [n, i] = k.split(':').map(Number); return [n * 65536 + i, nr.get(A), g]; }), bruecken = this.br.grosse(); for (const a of this.br.a) if (!a.gross) this.br.bauen(a, new Bau(64));

@@ -1,6 +1,7 @@
 // Ladenschilder mit echten Namen: je Kachel eine Schrifttafel (Canvas) und ein Netz.
 import * as THREE from 'three';
 import { rnd } from './buildings-build.js';
+import { einmal } from '../core/sparen.js';
 const LOOK = { // Tafel, Schrift, Schriftart
   shop: [['#f3f0e8', '#1f2a33', 'H'], ['#1d2b2a', '#e9dfc4', 'S'], ['#8f2b25', '#fbf4e6', 'H'], ['#24425f', '#f5f2ea', 'H'], ['#e8e3d6', '#7c2a24', 'S'], ['#2c2d2f', '#f1efe9', 'H'], ['#dcd3bd', '#2f3b2d', 'S'], ['#f6f4ee', '#2b5b8a', 'H']],
   food: [['#20382d', '#ead9a8', 'S'], ['#3b231a', '#f0dcb4', 'S'], ['#f1e8d4', '#7b2b1e', 'I'], ['#7c2320', '#f7e9c8', 'S'], ['#1f2326', '#e7c98a', 'I'], ['#efe6cf', '#28402f', 'S']],
@@ -25,7 +26,7 @@ export function signJob(signs, poi, done) {
   return () => { // ein Schritt: bis zu 8 Schilder; true = fertig
     for (let n = 0; n < 8 && k < it.length; n++, k++) { const q = it[k]; g.fillStyle = q.look[0]; g.fillRect(q.x, q.y, q.pw + 3, RH - 2); g.strokeStyle = q.look[1]; g.globalAlpha = .45; g.lineWidth = 1.5; if (q.look[2] !== 'H') g.strokeRect(q.x + 4, q.y + 4, q.pw - 8, 36); g.globalAlpha = 1; g.fillStyle = q.look[1]; g.font = FONT[q.look[2]].replace('{}', q.px); g.fillText(q.t, q.x + q.pw / 2, q.y + 23, q.pw - 14); }
     if (k < it.length) return false;
-    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; const m = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: 0, roughness: .55 }); m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2; m.name = 'schilder';
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; einmal(tex); const m = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: 0, roughness: .55 }); m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2; m.name = 'schilder';
     const P = [], N = [], T = [], I = [], quad = (a, b, d, e, n, t) => { const i = P.length / 3; P.push(...a, ...b, ...d, ...e); for (let j = 0; j < 4; j++) N.push(...n); T.push(...t); I.push(i, i + 1, i + 2, i, i + 2, i + 3); };
     for (const q of it) { const s = q.s, h = .46, w = Math.min(s.w, q.pw / 88), tx = s.nz, tz = -s.nx, D = .07, X = (a, o, v) => [s.x + tx * a * w / 2 + s.nx * o, s.y + v * h / 2, s.z + tz * a * w / 2 + s.nz * o], u0 = (q.x + .5) / W, u1 = (q.x + q.pw - .5) / W, v0 = 1 - (q.y + 43.5) / H, v1 = 1 - (q.y + .5) / H, e = (q.x + 2) / W, f = 1 - (q.y + 2) / H, E = [e, f, e, f, e, f, e, f];
       quad(X(-1, D, -1), X(1, D, -1), X(1, D, 1), X(-1, D, 1), [s.nx, 0, s.nz], [u0, v0, u1, v0, u1, v1, u0, v1]); quad(X(-1, 0, 1), X(-1, D, 1), X(1, D, 1), X(1, 0, 1), [0, 1, 0], E); quad(X(1, 0, -1), X(1, D, -1), X(-1, D, -1), X(-1, 0, -1), [0, -1, 0], E); quad(X(-1, 0, -1), X(-1, D, -1), X(-1, D, 1), X(-1, 0, 1), [-tx, 0, -tz], E); quad(X(1, D, -1), X(1, 0, -1), X(1, 0, 1), X(1, D, 1), [tx, 0, tz], E); }

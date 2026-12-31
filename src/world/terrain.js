@@ -10,6 +10,8 @@ import { oderSelbst } from '../core/oder-selbst.js';
 import { baumreihen } from './terrain-horizont.js';
 import { flicken } from './terrain-grube.js';
 import { HOF_FS, hofMap } from './terrain-hof.js';
+import { HANDY } from '../core/handy.js';
+import { einmal } from '../core/sparen.js';
 
 const W = 2561, H = 1921, STEP = 4, N0 = 128, STUFEN = 5;
 const RAUSCH = 8, SCHICHTEN = 9; // Schicht 8 des Textur-Feldes = vier Rauschfelder
@@ -106,7 +108,7 @@ function KL_KACHEL() { return [2.4, 3.1, 2.8, 1.7, 3.1, 4, 3.4, 2.4].map((v) => 
 
 /** Alle Beläge in ein Textur-Feld zeichnen */
 function belaege(THREE, renderer, aniso) {
-  const rt = new THREE.WebGLArrayRenderTarget(512, 512, SCHICHTEN, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: aniso });
+  const K = HANDY ? 256 : 512, rt = new THREE.WebGLArrayRenderTarget(K, K, SCHICHTEN, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: aniso });
   const m = new THREE.ShaderMaterial({ uniforms: { uL: { value: 0 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: BELAG_FS, depthTest: false, depthWrite: false });
   const s = new THREE.Scene(), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m), c = new THREE.Camera(); q.frustumCulled = false; s.add(q);
   const alt = renderer.getRenderTarget(), ac = renderer.autoClear; renderer.autoClear = false;
@@ -225,7 +227,7 @@ export default {
     this.detail = belaege(THREE, renderer, g.aniso);
     const [uOrtho, uMitte] = await Promise.all([luftbild(ctx, alsTextur(ortho, THREE.MirroredRepeatWrapping)), luftbild(ctx, alsTextur(mitte, THREE.ClampToEdgeWrapping))]);
     const { lv, gross, d } = await oderSelbst(frueh.boden, 400, () => { const p = pegel(world.water?.bodies ?? []); return { ...p, d: boden(world.h, p.lv) }; });
-    this.lv = lv; this.gross = gross; { const t = this.boden = new THREE.DataTexture(d, W, H); t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; } this._pyramide();
+    this.lv = lv; this.gross = gross; { const t = this.boden = new THREE.DataTexture(d, W, H); t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; einmal(t); } this._pyramide();
     const farbe = (s) => new THREE.Color(s);
     this.u = {
       uOrtho, uMitte, uBoden: { value: this.boden }, uKlasse: { value: kt }, uDetail: { value: this.detail },

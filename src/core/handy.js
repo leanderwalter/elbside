@@ -4,7 +4,7 @@
 //   Bildmass: Auf „Niedrig“ zeichnet das Spiel direkt auf die Leinwand, gfx/post.js regelt dort nichts. Hier wird die Leinwand gröber, wenn das Handy nicht mitkommt.
 //   einrichten(ctx): Vollbild, Bildschirm wach halten, Zoomgesten, Hinweis auf den Home-Bildschirm
 export const HANDY = !!globalThis.Lader?.handy;
-const PUNKTE = 1.5; // Bildpunkte je Seitenpunkt auf „Niedrig“. Handys haben 2 bis 3,5, mehr als das sieht man in Bewegung kaum
+const PUNKTE = globalThis.Lader?.knapp ? 1 : 1.5; // Bildpunkte je Seitenpunkt auf „Niedrig“. Handys haben 2 bis 3,5, mehr als das sieht man in Bewegung kaum
 
 /** Marke handy: Wer vor diesen Vorgaben schon am Handy gespielt hat, bekommt sie einmal. Danach zählt, was in den Einstellungen gewählt wird */
 export const vorgaben = (alt = {}) => alt.handy ? {} : { quality: 'low', strom: true, handy: 1 };

@@ -22,6 +22,7 @@ import { pip } from './world.js';
 import { Lichter, bachwasser, kopf } from './furniture-lights.js';
 import { Umfaller } from './furniture-tumble.js';
 import { takt } from '../core/takt.js';
+import { klein } from '../core/sparen.js';
 const NAH = 96, WEIT = 440, BLOCK = ZELLE * 2, RAND = ZELLE * .72, SPRUECHE = ['Du sitzt. Andere nennen das Kultur.', 'Kurz mal nichts tun. Läuft.', 'Von hier sieht alles nach Feierabend aus.', 'Die Bank ist frei. Du jetzt auch.', 'Luther stand. Du sitzt. Beides geht.', 'Sitzen kostet nichts. Noch.'], WARTEN = ['Der Bus kommt. Sagt das Schild.', 'Laut Plan bist du schon da.', 'Du wartest. Der Bus auch.'];
 
 export default {
@@ -29,7 +30,7 @@ export default {
   vorab() { ladeTueren(); }, // holt die Türen schon beim Laden der Seite
   async init(ctx) {
     this.ctx = ctx; const g = this.root = new THREE.Group(); g.name = 'stadtmoebel'; ctx.scene.add(g); await ladeTueren();
-    this.tex = atlas(ctx.renderer); this.mat = materials(this.tex); this.p = new Planer(ctx); this.zellen = new Map(); this.bloecke = new Map(); this.kacheln = new Set(); this.wart = new Set(); this.lampen = []; this.job = null; this.eye = new THREE.Vector3(); this.pp = { x: 1e9, z: 1e9 }; this.tag = U.uDay.value = ctx.edition?.winter ? 0 : 1;
+    this.tex = klein(atlas(ctx.renderer)); this.mat = materials(this.tex); this.p = new Planer(ctx); this.zellen = new Map(); this.bloecke = new Map(); this.kacheln = new Set(); this.wart = new Set(); this.lampen = []; this.job = null; this.eye = new THREE.Vector3(); this.pp = { x: 1e9, z: 1e9 }; this.tag = U.uDay.value = ctx.edition?.winter ? 0 : 1;
     this.licht = new Lichter(ctx, g); this.wasser = bachwasser(U.uTime, BACH_B); this.umf = new Umfaller(this);
     // Betonplatte auf dem Pausenhof: solange dort Tischtennis gespielt wird, steht da die Platte des Spiels
     ctx.bus.on('minigame:start', (d) => { if (d?.id === 'tischtennis') this.platteWeg ??= this.clear(...PLATTE, 1.6); });

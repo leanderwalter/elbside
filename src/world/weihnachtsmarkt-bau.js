@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { Kit, rng } from './furniture-kit.js';
 import { fest } from '../gfx/sicht.js';
+import { klein } from '../core/sparen.js';
 
 /** gemeinsame Uniforms: uAn Licht an 0..1, uBaum Lichter am großen Baum 0..1, uDunkel 0..1, uZu Läden zu 0..1, uDreh je Achse (x, z, Winkel, Zeit), uZeit */
 export const UM = { uAn: { value: 1 }, uBaum: { value: 1 }, uDunkel: { value: 0 }, uZu: { value: 0 }, uZeit: { value: 0 }, uDreh: { value: Array.from({ length: 3 }, () => new THREE.Vector4()) } };
@@ -171,5 +172,5 @@ export function atlas(schilder) {
   tafel('tafel4', 'Vom Blech', [['Langos', '5,50'], ['Flammkuchen', '6,00'], ['Pilzpfanne', '5,50'], ['Knoblauch', 'ja']], 'Küssen auf eigene Gefahr.');
   // --- Riesenrad: Schild in die Lücke unter Herz, Rost und Geschenk ---
   { const x = 512, y = F.herz0[1] + 128, w = 896, h = 120; F.rad = [x, y, w, h]; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); bg('#7a1a20', w, h); g.globalAlpha = .12; for (let i = 0; i < 40; i++) { g.fillStyle = R() < .5 ? '#000' : '#fff'; g.fillRect(0, R() * h, w, 2); } g.globalAlpha = 1; g.strokeStyle = '#f0cf86'; g.lineWidth = 5; g.strokeRect(8, 8, w - 16, h - 16); text('Schöne Aussichten', w / 2, 50, 68, '#fff0cf', SKR, { max: w - 200, schatten: 'rgba(0,0,0,.4)' }); text('Riesenrad · 25 Meter hoch, den Rest macht der Blick', w / 2, 97, 23, '#f0cf86', BLO, { max: w - 170, b: 600 }); for (const u of [62, w - 62]) { stern(u, 60, 32, 12, '#f0cf86', .62); oval(u, 60, 13, 13, '#7a1a20'); } g.restore(); }
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 6; tex.name = 'weihnachtsmarkt'; return { tex, F };
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 6; tex.name = 'weihnachtsmarkt'; return { tex: klein(tex), F };
 }
