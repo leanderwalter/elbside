@@ -11,6 +11,7 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#0f2f2e;color:#fff;font-family:"Helvetica Neue",Arial,sans-serif}
 canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0}
 #ui{position:fixed;inset:0;pointer-events:none;z-index:10}
+html.handy{touch-action:pan-x pan-y;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}html.handy body{overscroll-behavior:none} /* kein Seitenzoom, kein Neuladen durch Ziehen */
 /* Ladebild, erste Sekunden. Gleiche Maße wie das ausführliche in src/ui/menu.js, das es ablöst, sobald es da ist. */
 #boot{position:fixed;inset:0;display:grid;place-items:center;background:#0f2f2e;color:#f3ead6;z-index:50;transition:opacity .6s}
 .lb{width:min(620px,80vw);text-align:center;font-family:"Avenir Next",Seravek,Ubuntu,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
@@ -39,6 +40,11 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block;outline:
   const merk = { get(k) { try { return sessionStorage.getItem('elbside.' + k); } catch { return null; } }, set(k, v) { try { v == null ? sessionStorage.removeItem('elbside.' + k) : sessionStorage.setItem('elbside.' + k, v); } catch { /* gesperrt */ } } };
   const L = window.Lader = { plan: null, posten: new Map(), bau: 0, text: '', lebt: false, bereit: false, aus: false, fehlt: [], zuletzt: performance.now(), merk };
   const lager = new Map(), holeEcht = window.fetch.bind(window), rel = (url) => url.startsWith(basis.replace(/[^/]*$/, '')) ? url.slice(basis.replace(/[^/]*$/, '').length).replace(/[?#].*/, '') : url;
+
+  // ---- Handy oder Tablet? Gezeigt wird mit dem Finger, und es ist kein Windows-Rechner und kein Chromebook mit Tastbildschirm. Alles Weitere in src/core/handy.js
+  const HQ = new URLSearchParams(location.search).get('handy'); L.handy = HQ != null ? HQ !== '0' : navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches && !/Windows NT|CrOS/.test(navigator.userAgent);
+  if (L.handy) { document.documentElement.classList.add('handy'); const an = (n, o) => { const e = document.createElement(n); for (const k in o) e.setAttribute(k, o[k]); document.head.append(e); }; // für „Zum Home-Bildschirm“
+    an('link', { rel: 'manifest', href: 'app/elbside.webmanifest' }); an('link', { rel: 'apple-touch-icon', href: 'app/icon-180.png' }); for (const [name, content] of [['mobile-web-app-capable', 'yes'], ['apple-mobile-web-app-capable', 'yes'], ['apple-mobile-web-app-title', 'Elbside'], ['apple-mobile-web-app-status-bar-style', 'black-translucent']]) an('meta', { name, content }); }
 
   // ---- Fortschritt: 6 Teile Übertragung (gewichtet nach Größe im Netz), 4 Teile Aufbau
   const mb = (b) => (b / 1e6).toFixed(1).replace('.', ',');
@@ -126,7 +132,7 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block;outline:
   const modul = (n) => { if (!VOR) return zweimal(new URL(n, basis).href, { priority: 'low' }, n).catch(() => {}); const l = document.createElement('link'), p = L.posten.get(n); l.rel = 'modulepreload'; l.crossOrigin = ''; l.fetchPriority = 'low'; l.href = new URL(n, basis).href; l.onload = () => { p.da = p.roh; L.zuletzt = performance.now(); L.zeig(); }; l.onerror = () => { if (merk.get('neu')) L.fehlt.push(n); else L.nochmal(n); }; document.head.append(l); };
   /** Nach dem ersten Bild: was sonst erst bei Bedarf käme (Kulissen der Aufträge, Starrkörper, Zusammenspielen), eins nach dem anderen. Dann ruckelt später nichts, und ein offener Tab übersteht eine neue Veröffentlichung, bei der die alten Dateinamen verschwinden. */
   L.spaeter = async () => {
-    if (navigator.connection?.saveData) return; for (const n of L.plan?.spaeter ?? []) { const u = new URL(n, basis).href; await (VOR && n.endsWith('.js') ? new Promise((ok) => { const l = document.createElement('link'); l.rel = 'modulepreload'; l.crossOrigin = ''; l.fetchPriority = 'low'; l.href = u; l.onload = l.onerror = ok; document.head.append(l); }) : window.fetch(u, { priority: 'low' }).then((r) => r.arrayBuffer()).catch(() => {})); }
+    if (navigator.connection?.saveData || L.handy /* spart Datenvolumen, es kommt dann bei Bedarf */) return; for (const n of L.plan?.spaeter ?? []) { const u = new URL(n, basis).href; await (VOR && n.endsWith('.js') ? new Promise((ok) => { const l = document.createElement('link'); l.rel = 'modulepreload'; l.crossOrigin = ''; l.fetchPriority = 'low'; l.href = u; l.onload = l.onerror = ok; document.head.append(l); }) : window.fetch(u, { priority: 'low' }).then((r) => r.arrayBuffer()).catch(() => {})); }
   };
   const vor = () => {
     L.wache = setInterval(() => { const f = $('#ladefuss'), t = performance.now() - L.zuletzt; if (!f || document.hidden) return; if (t > 25e3) { L.lahm = true; f.innerHTML = 'Das dauert länger als sonst. Noch einen Moment warten oder <a href="">neu laden</a>.'; } else if (L.lahm) { L.lahm = false; L.zeig(); } }, 2000);

@@ -104,7 +104,7 @@ function pruefen(fehler = []) {
 }
 
 // ---------------------------------------------------------------- Ansehen: kleiner Server, verhält sich wie GitHub Pages (Unterordner, gzip nur für Texte)
-const TYP = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg' };
+const TYP = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg' };
 export function server(ordner = DIST, port = PORT, { basis = '/elbside/', stoerung = () => 0 } = {}) {
   const log = [], t0 = Date.now(), zip = new Map(), s = createServer(async (q, r) => {
     const u = new URL(q.url, 'http://x'), e = { t: Date.now() - t0, art: q.headers['sec-fetch-dest'], pfad: decodeURIComponent(u.pathname), frage: u.search, roh: 0, netz: 0, status: 200 }; log.push(e); const nein = (c) => { e.status = c; r.writeHead(c, { 'content-type': 'text/html' }).end(String(c)); }, st = stoerung(e.pfad, u.search); if (st) return nein(st);

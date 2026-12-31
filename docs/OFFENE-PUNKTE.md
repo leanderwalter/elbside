@@ -64,7 +64,6 @@ Gesammelt aus den Berichten der Baugruppen (Stand 23.12.2026, 06:00). Wer einen 
 - Schmale Straßen mit geparkten Autos: Beim Ausweichen berühren sich Entgegenkommende auch bei (584, 420) (bis 0,24 m) und (622, 184) (bis 0,51 m), gleiche Ursache wie am Rand der Stadt.
 - Ampelkreuzung bei (2180, −326): Einzelne Autos warten eine Ampelrunde länger als früher (längster Stand 71 statt 45 s, Durchsatz gleich). Preis dafür, dass niemand mehr in eine Kreuzung fährt, aus der er nicht herauskommt.
 - Einbahndreieck Lutherstraße/Collegienstraße bei (810, 265), nur 3 m breit: Autos rollen dort mit einem Rad über den Grünstreifen.
-- `src/core/input.js`, `lock()`: Zentral fehlt `if (this.finger) return`. `ui.js`, `map.js` und mehrere Spiele fangen die Maus auch bei Fingerbedienung, `camera.js` gibt sie zurzeit ein Bild später wieder frei.
 - `src/life/traffic-sim.js`: Steht die Schwalbe schief vor einem Auto auf einer sehr schmalen Straße (z. B. (612, 131), 2,7 m breit) oder schräg verkeilt bei (−2635, −3019), kommt es nicht vorbei und wartet weiter.
 - Verkehr rund um (624, 173), enge Straße: Seit zurückgesetzte Autos wieder anfahren, löst sich der Stau dort schneller (200 s, Saat 21: Durchsatz 6 → 15, längster Stand 151 → 44 s), dafür gab es 3 kurze Berührungen (bis 0,35 m), vorher keine. Messung: `node .shots/gesamt-leben1/mess.mjs 200 21 luther`.
 

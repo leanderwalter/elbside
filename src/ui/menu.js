@@ -5,6 +5,7 @@ import './menu.css';
 import { t } from '../core/i18n.js';
 import { ACTIONS, PAD } from '../core/input.js';
 import { edition } from '../core/edition.js';
+import { HANDY, ohneVollbild } from '../core/handy.js';
 import { anleitung, seiten } from './anleitung.js';
 import { geld as euro } from './ui.js';
 import { ersteFahrt } from './erste-fahrt.js';
@@ -422,7 +423,7 @@ const menu = {
   },
   frage(titel, text, ja, nein) { const v = document.activeElement; this.mod.hidden = false; this.mod.innerHTML = `<div class="em-zettel" role="alertdialog" aria-label="${esc(titel)}"><h3>${esc(titel)}</h3><p>${esc(text)}</p><div class="em-reihe">${knopf('nein', esc(nein), { first: true })}${knopf('ja', esc(ja), { cls: 'rot' })}</div></div>`; this.mod.querySelector('[data-first]').focus(); return new Promise((r) => { this.antwort = (j) => { this.mod.hidden = true; this.mod.innerHTML = ''; v?.focus?.({ preventScroll: true }); r(j); }; }); },
   _frageZu(j) { this.antwort?.(j); this.antwort = null; },
-  _zettel(s) { let e = this.root.querySelector('.em-meld'); if (!e) { e = document.createElement('div'); e.className = 'em-meld'; e.setAttribute('role', 'status'); this.root.append(e); } e.textContent = s; e.classList.add('an'); clearTimeout(this.mt); this.mt = setTimeout(() => e.classList.remove('an'), 3200); },
+  _zettel(s, ms = 3200) { let e = this.root.querySelector('.em-meld'); if (!e) { e = document.createElement('div'); e.className = 'em-meld'; e.setAttribute('role', 'status'); this.root.append(e); } e.textContent = s; e.classList.add('an'); clearTimeout(this.mt); this.mt = setTimeout(() => e.classList.remove('an'), ms); },
   _fuss() { const f = this.el?.querySelector('.em-fuss'); if (!f) return; const p = this.root.dataset.pad === '1', I = this.ctx.input, n = (i) => (I.klein ? I.padName?.(i, 'menue') : null) ?? PAD[i], k = (a, b) => `<kbd>${p ? b : a}</kbd>`; f.innerHTML = this.ctx.touch?.on ? '' : `<span>${k('↑↓←→', '✛')} wählen</span><span>${k('Enter', n(0))} los</span>${this.screen === 'start' ? '' : `<span>${k('Esc', n(1))} zurück</span>`}${this.screen === 'arcade' ? `<span>${k('R', n(3))} würfeln</span>${p ? '' : `<span><kbd>/</kbd> suchen</span>`}` : ''}${this.el.querySelector('.em-reiter') ? `<span>${k('Bild ↑↓', `${n(4)} ${n(5)}`)} Reiter</span>` : ''}`; },
 
   // --- Einstellungen ---
@@ -432,7 +433,7 @@ const menu = {
     if (k === 'zeit' || k === 'wetter') { const l = k === 'zeit' ? zeiten() : wetter(), a = this[k] ?? (k === 'zeit' ? 2 : 0); this[k] = wert != null ? +wert : (a + (dir || 1) + l.length) % l.length; const z = this.el.querySelector(`[data-adj="${k}"]`); z.querySelectorAll('.em-wahl button').forEach((b, i) => b.classList.toggle('an', i === this[k])); return this._ton('hover', .5); }
     const d = Object.values(REGLER).flat().find((r) => r.k === k); if (!d) return; const a = this.wert(d); let v = a;
     if (d.art === 'zahl') v = clamp(Math.round((wert != null ? wert : a + (dir || 0) * d.st) / d.st) * d.st, d.a, d.b); else if (d.art === 'schalter') v = !a; else v = wert ?? d.opt[(d.opt.findIndex((o) => o[0] === a) + (dir || 1) + d.opt.length) % d.opt.length][0]; if (typeof v === 'number') v = +v.toFixed(3); if (v === a) return;
-    if (k === 'vollbild') { (v ? document.documentElement.requestFullscreen?.() : document.exitFullscreen?.())?.catch?.(() => {}); setTimeout(() => this._zeile(d), 300); return; }
+    if (k === 'vollbild') { const s = HANDY && ohneVollbild(); if (s) return this._zettel(s, 9000); if (HANDY) this.ctx.settings.set(k, v); (v ? document.documentElement.requestFullscreen?.() : document.exitFullscreen?.())?.catch?.(() => {}); setTimeout(() => this._zeile(d), 300); return; }
     this.ctx.settings.set(k, v); if (k === 'schrift') { this._mass(); dispatchEvent(new Event('resize')); } if (k === 'fingerGroesse' || k === 'linkshaender') this.ctx.touch?.layout?.(); if (d.kanal) this.ctx.audio?.setVolume?.(d.kanal, v); if (k === 'fov' && !this.fliegt) { this.ctx.camera.fov = v; this.ctx.camera.updateProjectionMatrix(); } this._zeile(d); this._ton(d.kanal ? 'chime' : 'hover', .5);
   },
   _zeile(d) { const z = this.el?.querySelector(`[data-adj="${d.k}"]`); if (z) z.querySelector('.em-st').innerHTML = stellHtml(d, this.wert(d)); },
