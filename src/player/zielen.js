@@ -6,7 +6,7 @@
 //   dreht       kleiner Controller: links und rechts drehen den Blick, weil gerade kein Ziel da ist
 import * as THREE from 'three';
 const { sin, cos, hypot, atan2, abs, min, max, exp, sign, round, PI } = Math, wk = (a) => a - 2 * PI * round(a / (2 * PI)), klemm = (v, a, b) => v < a ? a : v > b ? b : v;
-const TIPP = .28 /* s: kürzer gedrückt rastet ein */, SUCHT = .45 /* s nach dem Anlegen wird weit gesucht, danach nur noch, was fast im Kreuz steht */, WEIT = 62, NAH = 1.6, O = new THREE.Vector3(), R = new THREE.Vector3();
+const TIPP = .3 /* s: kürzer gedrückt rastet ein */, SUCHT = .45 /* s nach dem Anlegen wird weit gesucht, danach nur noch, was fast im Kreuz steht */, WEIT = 62, NAH = 1.6, O = new THREE.Vector3(), R = new THREE.Vector3();
 
 export class Zielen {
   constructor(ctx, W) { this.ctx = ctx; this.W = W; this.fest = this.ab = false; this.haltT = 0; this.leer(); }
