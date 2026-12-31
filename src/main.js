@@ -11,10 +11,11 @@ import { Lichter } from './core/lichter.js';
 import { takt } from './core/takt.js';
 import { HANDY, vorgaben, Bildmass, einrichten } from './core/handy.js';
 import { hoch } from './world/terrain-bild.js';
+import { zaehle } from './core/besuche.js';
 
 const nix = () => {}, Lader = window.Lader ?? { schritt: nix, fertig: () => document.getElementById('boot')?.remove(), zeig: nix, meldung: nix, stopp: nix, ohneGrafik: nix, nochmal: nix, fehlt: [], merk: { get: () => null, set: nix } };
 const q = new URLSearchParams(location.search), canvas = document.getElementById('game'), warte = (ms) => new Promise((r) => setTimeout(r, ms));
-Lader.lebt = true; if (!Lader.aus) start().catch((e) => { console.error('[start]', e); Lader.nochmal(e.message); });
+zaehle(); Lader.lebt = true; if (!Lader.aus) start().catch((e) => { console.error('[start]', e); Lader.nochmal(e.message); });
 
 async function start() {
   await import('./ui/menu.js').catch((e) => console.error('[start] Ladebild', e)); // baut beim Laden das große Ladebild, solange es window.E noch nicht gibt

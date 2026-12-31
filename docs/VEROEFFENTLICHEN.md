@@ -132,3 +132,7 @@ Unter *Actions* den letzten guten Lauf öffnen und *Re-run all jobs* wählen, od
 ## Andere Anbieter
 
 Jeder Dienst für statische Seiten geht: Baubefehl `npm run build`, Ausgabeordner `dist`. Der Server sollte `.js`, `.css` und `.json` komprimiert ausliefern (gzip oder Brotli), sonst lädt der Start rund 8 MB mehr. Besondere Kopfzeilen braucht das Spiel nicht. Setzt der Server eine Content-Security-Policy, braucht sie mindestens `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:` und `worker-src 'self' blob:`.
+
+## Besuche zählen
+
+`src/core/besuche.js` meldet Aufrufe an Vercel Web Analytics (ohne Cookies, Adresse ohne Raumcode). Zahlen: Vercel, Projekt `elbside`, Analytics. Muss dort einmal eingeschaltet sein und zählt ab der nächsten Veröffentlichung. Gehört in den Datenschutzhinweis.

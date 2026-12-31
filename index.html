@@ -75,7 +75,7 @@ html.handy{touch-action:pan-x pan-y;overscroll-behavior:none;-webkit-touch-callo
   if (location.protocol === 'file:') return L.stopp({ titel: 'Bitte über einen Webserver öffnen', text: 'Als Datei von der Festplatte darf der Browser die Stadt nicht laden. Im Projektordner hilft: node tools/ausliefern.mjs --zeigen', knoepfe: [] });
   try { const g = new URLSearchParams(location.search).has('ohnewebgl') ? null : document.createElement('canvas').getContext('webgl2'); if (!g) return L.ohneGrafik(); g.getExtension('WEBGL_lose_context')?.loseContext(); } catch (e) { return L.ohneGrafik(e.message); }
   if (typeof DecompressionStream !== 'function' && !Array.prototype.findLast) return L.stopp({ titel: 'Dieser Browser ist zu alt', text: 'Elbside braucht einen Browser von 2023 oder neuer. Nach einer Aktualisierung klappt es bestimmt.' });
-  addEventListener('error', (e) => { const t = e.target; if (t?.tagName === 'SCRIPT' || t?.tagName === 'LINK' && t.rel === 'stylesheet' && !L.lebt) L.nochmal(t.src ?? t.href); else if (!L.lebt && e.message) L.nochmal(e.message); }, true);
+  addEventListener('error', (e) => { const t = e.target; if (t?.src?.includes?.('/_vercel/')) return; /* das Zählskript fehlt oder ein Werbeblocker hält es fest: egal */ if (t?.tagName === 'SCRIPT' || t?.tagName === 'LINK' && t.rel === 'stylesheet' && !L.lebt) L.nochmal(t.src ?? t.href); else if (!L.lebt && e.message) L.nochmal(e.message); }, true);
 
   // ---- Datendateien: im Ganzen holen, Abbrüche bemerken, einmal wiederholen, beim Start doppelte Anfragen zusammenlegen
   async function einmal(url, o, name, ruhe) {
