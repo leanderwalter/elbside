@@ -6,13 +6,13 @@
 import { waterAt } from './water.js';
 import { drueber, schirme, stand, unterSchirm, unterTuch } from './sicht.js';
 import { Drinnen } from './drinnen.js';
-const TAU = Math.PI * 2, wrap = (a) => a - TAU * Math.round(a / TAU), clamp = (v, a, b) => v < a ? a : v > b ? b : v, K = (k, dt) => 1 - Math.exp(-k * dt), ease = (t) => t * t * (3 - 2 * t);
+const TAU = Math.PI * 2, wrap = (a) => a - TAU * Math.round(a / TAU), clamp = (v, a, b) => v < a ? a : v > b ? b : v, K = (k, dt) => 1 - Math.exp(-k * dt), ease = (t) => t * t * (3 - 2 * t), misch = (a, b, t) => a + (b - a) * t;
 const MODES = ['third', 'far', 'first'];
 const EYE = { drive: .74, bike: 1.6, moped: 1.55, scooter: 1.68, idle: 1.63, row: 1.05, paddle: 1.05, sit: 1.2, ride: 2.05 }; // Augenhöhe über v.seat je Haltung; v.eye {x,y,z} geht vor
 const OFF = [[0, 0], [.26, 0], [-.26, 0], [0, .24], [0, -.2]]; // Fühler um die Kamera
 
 export default {
-  id: 'cam', yaw: 0, pitch: .2, mode: 'third', zoom: 1, follow: true, photo: null, fn: null,
+  id: 'cam', yaw: 0, pitch: .2, mode: 'third', zoom: 1, follow: true, photo: null, fn: null, az: 0,
   init(ctx) {
     // ctx.photo: wahr, solange P dem Fotomodus gehört. Sonst (Minispiel, Filmszene) knipst das Telefon der Oberfläche.
     Object.defineProperty(ctx, 'photo', { configurable: true, enumerable: false, get: () => !!this.photo || !ctx.minigames?.active && !this.fn });
@@ -58,14 +58,14 @@ export default {
     // C wechselt die Ansicht (kurz tippen; im Hubschrauber ist Halten „sinken“)
     if (input.down('camera')) this.holdC += real; else { if (this.holdC > 0 && this.holdC < .3 && !this.fn) { this.mode = MODES[(MODES.indexOf(this.mode) + 1) % 3]; this.quiet = 9; if (this.mode === 'first') { this.yaw = player.heading; this.pitch = 0; } else this.pitch = Math.max(this.pitch, .16); this.hard = this.mode === 'first' || this.was === 'first'; this.was = this.mode; this.ctx.audio.play('click', { vol: .3 }); this.ctx.bus.emit('cam:mode', this.mode); } this.holdC = 0; }
     if (!this.fn && input.wheel) this.zoom = clamp(this.zoom * (1 + Math.sign(input.wheel) * .1), .55, 2.4);
-    if (this.fn || player.locked && minigames?.active) return; const lx = input.look.x, ly = input.look.y; /* der Stick ist darin schon nach Zeit gerechnet (input.js, update) */
-    if (lx || ly) { const s = .0024 * settings.sens * (this.fov / 60) * (this.aim ? .6 : 1); this.yaw = wrap(this.yaw - lx * s); this.pitch = clamp(this.pitch + ly * s * (settings.invertY ? -1 : 1), this.mode === 'first' ? -1.35 : -.75, 1.35); if (Math.abs(lx) + Math.abs(ly) > 1.5) this.quiet = 0; } this.quiet += real;
+    if (this.fn || player.locked && minigames?.active) return; let lx = input.look.x, ly = input.look.y; if (this.ctx.waffe?.an && !player.vehicle && input.lastDevice !== 'gamepad') { /* mit der Waffe: Was Maus und Trackpad in Stößen melden, verteilt sich auf zwei, drei Bilder. Nichts geht verloren */ const g = this.gl ??= { x: 0, y: 0 }, q = K(55, real); g.x += lx; g.y += ly; lx = g.x * q; ly = g.y * q; g.x -= lx; g.y -= ly; if (Math.abs(g.x) + Math.abs(g.y) < .05) g.x = g.y = 0; } else if (this.gl) this.gl.x = this.gl.y = 0; /* der Stick ist darin schon nach Zeit gerechnet (input.js, update) */
+    if (lx || ly) { const s = .0024 * settings.sens * (this.fov / 60) * (this.aim && !this.ctx.waffe?.an ? .6 : 1 - .22 * this.az) * (this.ctx.waffe?.an ? this.ctx.waffe.z?.zaeh ?? 1 : 1); this.yaw = wrap(this.yaw - lx * s); this.pitch = clamp(this.pitch + ly * s * (settings.invertY ? -1 : 1), this.mode === 'first' ? -1.35 : -.75, 1.35); if (Math.abs(lx) + Math.abs(ly) > 1.5) this.quiet = 0; } this.quiet += real;
   },
 
   late(dt) {
     const ctx = this.ctx, { camera: c } = ctx; if (this.photo) return; if (!(dt > 0)) dt = 0; const real = dt ? Math.max(0, Math.min(.05, ctx.time.real)) : 0; if (!Number.isFinite(this.f.x + this.f.y + this.f.z + this.len + this.dist + this.fov)) { this.fov = ctx.settings.fov; this.snap(true); } this.trauma = Math.max(0, this.trauma - real * 1.5);
     if (this.fn) { const r = this.raw; c.position.copy(r.p); c.quaternion.copy(r.q); if (c.fov !== r.fov) { c.fov = r.fov; c.updateProjectionMatrix(); } const n = c.near; if (n !== .15) { c.near = .15; c.updateProjectionMatrix(); } try { this.fn(c, dt); } catch (e) { console.error('[kamera]', e); this.override(null); return; } r.p.copy(c.position); r.q.copy(c.quaternion); r.fov = c.fov; ctx.player.camHidden = false; this.mix(c, real); this.quake(c, .6); return; }
-    this.play(c, real, dt); this.mix(c, real);
+    this.play(c, real, dt); this.mix(c, real); this.ctx.waffe?.nachKamera?.();
   },
   /** weicher Übergang von der letzten Lage */
   mix(c, dt) { if (this.blend <= 0) return; const s = this.from; if (this.cutTest) { this.cutTest = false; if (s.p.distanceTo(c.position) > 70) { this.blend = 0; return; } } this.blend = Math.max(0, this.blend - dt / this.blendT); const k = ease(this.blend); if (k <= 0) return; c.position.lerp(s.p, k); c.quaternion.slerp(s.q, k); const f = c.fov + (s.fov - c.fov) * k; if (Math.abs(f - c.fov) > .01) { c.fov = f; c.updateProjectionMatrix(); this.need = true; } },
@@ -74,21 +74,21 @@ export default {
   // --- Spielkamera ---
   play(c, dt, sim) {
     const { player: p, input, settings, world } = this.ctx, v = p.vehicle, vel = v?.vel ?? p.vel, sp = Math.hypot(vel.x, vel.z), first = this.mode === 'first' && !p.tumble && p.mode !== 'chute' && p.mode !== 'fall', T = this.target(), f = this.f; this.tick++;
-    const pad = p.platform && p.pv ? p.pv : null, foot = !v && p.mode === 'foot'; const waffe = this.ctx.waffe, arm = !!waffe?.an && (foot || v?.kind === 'moto') && !first; /* Pistole in der Hand: Schulterblick, zu Fuß und im Sattel */ this.aim = arm ? waffe.zielt : foot && !first && input.down('aim') && input.locked;
+    const pad = p.platform && p.pv ? p.pv : null, foot = !v && p.mode === 'foot'; const waffe = this.ctx.waffe, arm = !!waffe?.an && (foot || v?.kind === 'moto') && !first; /* Pistole in der Hand: Schulterblick, zu Fuß und im Sattel */ this.aim = arm ? waffe.zielt : foot && !first && input.down('aim') && input.locked; const ziel = !!waffe?.an && waffe.zielt && !waffe.rohr && (foot || arm); this.az += ((ziel ? 1 : arm && !v && waffe.anschlag > 0 ? .4 : 0) - this.az) * K(ziel ? 12 : 7, dt); if (this.az < .002) this.az = 0; const az = this.az; /* wie weit angelegt: Abstand, Schulter und Blickfeld gehen gemeinsam */
     // Nachführen: Geschwindigkeit vorwegnehmen, Rest dämpfen (kein Ruckeln bei Tempo)
     if (this.hard) f.copy(T); else { f.x += (vel.x + (pad?.x ?? 0)) * sim; f.z += (vel.z + (pad?.z ?? 0)) * sim; if (v || !p.grounded) f.y += vel.y * sim; const kx = K(v ? 13 : 22, dt), ky = K(v ? v.kind === 'boat' ? 3.5 : 9 : p.grounded ? 9 : 15, dt); f.x += (T.x - f.x) * kx; f.z += (T.z - f.z) * kx; f.y += (T.y - f.y) * ky; if (f.distanceToSquared(T) > 36 + sp * sp * .05) f.copy(T); } this.off.multiplyScalar(Math.exp(-6 * dt));
     // Haus mit mehreren Geschossen (innen.stock): eigene Kamera (drinnen.js). hs = wie weit das Blickfeld dafür aufgezogen ist. Draußen ist haus null und hs 0, dann rechnet alles wie immer
     const war = this.haus, haus = this.haus = foot ? this.drin.haus(p.pos) : null; if (haus || this.hs) { this.hs = this.hard ? +!!haus : this.hs + (+!!haus - this.hs) * K(haus ? 3 : 2.5, dt); if (!haus && this.hs < .004) this.hs = 0; }
     this.umdrehen(foot && !p.locked, dt); if (haus && !first) this.drin.mitdrehen(p, sp, dt); else this.auto(p, v, sp, dt, first);
     // Blickfeld: Tempo zieht es auf
-    const kick = first ? 0 : v ? clamp((sp - 7) * .42, 0, 15) + (v.controls?.boost ? 4 : 0) : p.mode === 'fall' ? clamp(-vel.y * .24, 0, 14) : p.sprinting && sp > 5 ? 5 : p.mode === 'chute' ? 4 : 0, F = (this.fovSet ?? settings.fov + kick) - (this.aim ? arm ? 9 : 14 : 0) + (first ? 0 : this.hs * clamp((94 - settings.fov) * .4, 0, 9)); this.fov += (F - this.fov) * K(this.fovSet ? 6 : arm ? 10 : 4, dt); if (Math.abs(this.fov - c.fov) > .02 || this.need) { c.fov = this.fov; this.need = false; c.updateProjectionMatrix(); }
+    const kick = first ? 0 : v ? clamp((sp - 7) * .42, 0, 15) + (v.controls?.boost ? 4 : 0) : p.mode === 'fall' ? clamp(-vel.y * .24, 0, 14) : p.sprinting && sp > 5 ? 5 : p.mode === 'chute' ? 4 : 0, F = (this.fovSet ?? settings.fov + kick) - (this.aim && !arm ? 14 : az * (v ? 9 : first ? 14 : 17)) + (first ? 0 : this.hs * clamp((94 - settings.fov) * .4, 0, 9)); this.fov += (F - this.fov) * K(this.fovSet ? 6 : arm || az ? 18 : 4, dt); if (Math.abs(this.fov - c.fov) > .02 || this.need) { c.fov = this.fov; this.need = false; c.updateProjectionMatrix(); }
     if (first) return this.first(c, p, v, dt, sp);
-    const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw); let cp = Math.cos(this.pitch), spi = Math.sin(this.pitch), want = this.wish() * this.zoom * (this.aim ? arm ? v ? .72 : .64 : .62 : arm && !v ? 1.15 /* mit der Waffe in der Hand mehr Überblick */ : 1); if (haus) want = Math.min(want, 5.2); if (spi < 0) want *= 1 + spi * .45; this.dist += (want - this.dist) * K(arm ? 9 : 3.2, dt);
+    const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw); let cp = Math.cos(this.pitch), spi = Math.sin(this.pitch), want = arm && !v ? misch(this.wish() * this.zoom * 1.12 /* mit der Waffe in der Hand mehr Überblick */, 2.2, az) : this.wish() * this.zoom * (arm ? 1 - .28 * az : this.aim ? .62 : 1); if (haus) want = Math.min(want, 5.2); if (spi < 0) want *= 1 + spi * .45; this.dist += (want - this.dist) * K(arm ? 16 : 3.2, dt);
     // Vorausschau in Fahrtrichtung
-    const la = this.la, m = v ? Math.min(3, sp * .055) : p.mode === 'fall' || haus ? 0 : Math.min(.45, sp * .06), u = K(2.2, dt); la.x += ((sp > .5 ? vel.x / sp * m : 0) - la.x) * u; la.z += ((sp > .5 ? vel.z / sp * m : 0) - la.z) * u;
+    const la = this.la, m = v ? Math.min(3, sp * .055) : p.mode === 'fall' || haus ? 0 : Math.min(.45, sp * .06) * (1 - az), u = K(2.2, dt); la.x += ((sp > .5 ? vel.x / sp * m : 0) - la.x) * u; la.z += ((sp > .5 ? vel.z / sp * m : 0) - la.z) * u;
     if (haus) return this.innen(c, p, haus, dt, !war);
     // Drehpunkt mit Schulterversatz, nicht in die Wand
-    const sh = arm ? v ? .8 : this.aim ? .5 : .55 : foot && !p.seat ? this.aim ? .55 : .32 : 0; this.sh += (sh - this.sh) * K(6, dt); this.shY = (this.shY ?? 0) + ((arm ? v ? .5 : .12 : 0) - (this.shY ?? 0)) * K(6, dt); const o = this.o.set(f.x + la.x + this.off.x, f.y + this.off.y + this.shY, f.z + la.z + this.off.z), base = this.r.set(p.pos.x, f.y, p.pos.z);
+    const sh = arm ? v ? .8 : misch(.55, .74, az) : foot && !p.seat ? this.aim ? .55 : .32 : 0; this.sh += (sh - this.sh) * K(arm ? 14 : 6, dt); this.shY = (this.shY ?? 0) + ((arm ? v ? .5 : .12 : 0) - (this.shY ?? 0)) * K(6, dt); const o = this.o.set(f.x + la.x + this.off.x, f.y + this.off.y + this.shY, f.z + la.z + this.off.z), base = this.r.set(p.pos.x, f.y, p.pos.z);
     if (foot || !v && p.mode === 'swim' || v && this.sh > .01) { o.x += cy * this.sh; o.z -= sy * this.sh; const x = o.x - base.x, z = o.z - base.z, l = Math.hypot(x, z); if (l > .02) { const h = this.cast(base, this.d.set(x / l, 0, z / l), l + .28); if (h != null) { const q = Math.max(0, h - .28) / l; o.x = base.x + x * q; o.z = base.z + z * q; } } }
     const land = v && v.kind !== 'plane' && v.kind !== 'heli' && v.kind !== 'boat'; if (land) { // Fahrzeuge: die Vorausschau schrumpft weich, je näher vorn etwas steht, und der Drehpunkt endet spätestens 28 cm davor. Sonst steckt die Kamera bei einem Aufprall im Haus
       const x = o.x - base.x, z = o.z - base.z, l = Math.hypot(x, z), weit = sp * .45 + .6; let z1 = 1, fest = 1; if (l > .05) { const h = this.cast(base, this.d.set(x / l, 0, z / l), l + weit); if (h != null) { z1 = clamp((h - .28) / (l + weit - .28), 0, 1); fest = clamp((h - .28) / l, 0, 1); } }

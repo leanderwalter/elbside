@@ -1,4 +1,5 @@
-// Was man beim Wechseln und Zielen zusätzlich sieht: die Leiste mit den eigenen Waffen (kurz nach jedem Wechsel) und der Blick durchs Zielfernrohr. Beides entsteht erst, wenn man es braucht.
+// Was man beim Wechseln und Zielen zusätzlich sieht: die Leiste mit den eigenen Waffen (kurz nach jedem Wechsel), der Blick durchs Zielfernrohr, die Klammern ums Ziel und das Wort unter dem Kreuz, wenn einer umfällt. Fadenkreuz, Trefferzeichen und Munition: waffe-bild.js. Beides entsteht erst, wenn man es braucht.
+import { Bubble } from '../life/people-bubble.js';
 const el = (h) => { const d = document.createElement('div'); d.innerHTML = h; return d.firstElementChild; }, esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 /** Umriss von der Seite, Lauf nach rechts, 120 × 48. Auch für den Laden */
 const BILD = {
@@ -18,8 +19,22 @@ const BILD = {
   senf: '<path d="M8 23h16v-4h14V6h34v13h22v3h12v5H94v5H60l-3 5h-7l-2-5-5 14H31l5-17H24v-4H8z"/><path d="M50 2h10v4H50z"/>',
 };
 export const umriss = (id) => `<svg viewBox="0 0 120 48" aria-hidden="true" fill="currentColor">${BILD[id] || BILD.pistole}</svg>`;
+const WORT = { ped: 'Erwischt', polizist: 'Polizist erwischt', gegner: 'Erledigt' }, SERIE = 2.6; // s: Wer in dieser Zeit noch einen erwischt, bekommt ×2, ×3 …
 export class Anzeige {
-  constructor(ctx) { this.ctx = ctx; this.t = 0; }
+  constructor(ctx) { this.ctx = ctx; this.t = 0; this.wT = 0; this.serie = 0; this.v = null; ctx.bus.on('waffe:treffer', (e) => this.treffer(e)); }
+  /** jede Waffe meldet ihre Treffer über den Bus. Trefferzeichen im Kreuz: groß und rot, wer umfällt; klein und weiß, was nur getroffen ist */
+  treffer(e) {
+    const W = this.ctx.waffe; if (!W?.an || e.feuer && this.wT > SERIE - .5) return; const g = e.gast, um = e.art === 'gegner' ? g && (g.tot ?? true) : e.art === 'ped' || e.art === 'polizist'; W.bild?.trifft?.(um ? 2 : 1); this.ctx.audio?.play?.('tick', um ? { vol: .9, rate: .62 } : { vol: .5, rate: 1.25 }); if (!um) return;
+    this.serie = this.wT > 0 ? this.serie + 1 : 1; this.wT = SERIE; if (!this.wort) { this.wort = el('<div class="wf wf-wort" aria-hidden="true"><p></p></div>'); this.ctx.uiRoot.append(this.wort); } const p = this.wort.firstElementChild; p.innerHTML = `${WORT[e.art] ?? WORT.ped}${this.serie > 1 ? ` <b>×${this.serie}</b>` : ''}`; this.wort.hidden = false; p.style.animation = 'none'; void p.offsetWidth; p.style.animation = '';
+  }
+  /** beim Zielen treten Schilder, Blasen und Tastenleiste zurück */
+  ruhe(an) { if (an === this.still) return; this.still = an; document.documentElement.classList.toggle('wf-zielt', an); Bubble.zart = an ? .1 : 1; }
+  /** vier Ecken um q (Ped, Polizist, Gegner, Auto), droht: rot. null = keine */
+  klammer(q, droht) {
+    if (!q) { if (this.ecken && !this.ecken.hidden) this.ecken.hidden = true; this.kq = null; return; } if (!this.ecken) { this.ecken = el('<div class="wf wf-klammer" hidden aria-hidden="true"><div><i></i><i></i><i></i><i></i><b></b></div></div>'); this.ctx.uiRoot.append(this.ecken); }
+    const { ctx } = this, c = ctx.camera, v = this.v ??= new ctx.THREE.Vector3(), H = innerHeight, W = innerWidth, h = q.groesse ?? q.dims?.h ?? 1.7, b = q.groesse ? .62 : (q.dims?.w ?? 1.8) * 1.15; c.updateMatrixWorld(); v.set(q.pos.x, q.pos.y + h / 2, q.pos.z).project(c); if (v.z > 1) { this.ecken.hidden = true; return; } const n = Math.max(.5, Math.hypot(q.pos.x - c.position.x, q.pos.y + h / 2 - c.position.y, q.pos.z - c.position.z)), px = H / 2 / Math.tan(c.fov * Math.PI / 360) / n, k = this.ecken.firstElementChild, w = Math.max(26, b * px + 14), g = Math.max(40, h * px + 12), P = ctx.player.pos;
+    k.style.width = w.toFixed(1) + 'px'; k.style.height = g.toFixed(1) + 'px'; k.style.transform = `translate3d(${((v.x + 1) * W / 2 - w / 2).toFixed(1)}px,${((1 - v.y) * H / 2 - g / 2).toFixed(1)}px,0)`; const m = `${Math.round(Math.hypot(q.pos.x - P.x, q.pos.z - P.z))} m`; if (this.km !== m) k.lastElementChild.textContent = this.km = m; if (this.kd !== droht) k.classList.toggle('droht', this.kd = droht); if (this.kq !== q) { this.kq = q; k.classList.remove('neu'); void k.offsetWidth; k.classList.add('neu'); } if (this.ecken.hidden) this.ecken.hidden = false;
+  }
   leiste(L, an, S) {
     if (!this.reihe) { this.reihe = el('<div class="wf wf-wahl" aria-hidden="true"></div>'); this.ctx.uiRoot.append(this.reihe); } this.t = 1.8; this.reihe.hidden = false; this.reihe.classList.remove('raus'); this.reihe.classList.toggle('viel', L.length > 8);
     this.reihe.innerHTML = `<div style="max-width:${(L.length > 8 ? Math.ceil(L.length / 2) : 8) * 6.8}em">${L.map((A, i) => `<span class="${A.id === an ? 'an' : ''}"><b>${i < 9 ? i + 1 : ''}</b>${umriss(A.id)}<i>${A.ohneEnde ? '∞' : S.geladen(A.id) + S.vorrat(A.id)}</i></span>`).join('')}</div><p>${esc(L.find((A) => A.id === an)?.name ?? '')}</p>`;
@@ -27,10 +42,10 @@ export class Anzeige {
   rohr(an, fov) {
     if (!an) { if (this.glas && !this.glas.hidden) this.glas.hidden = true; return; } if (!this.glas) { this.glas = el('<div class="wf wf-rohr" hidden aria-hidden="true"><i></i><b></b></div>'); document.body.append(this.glas); /* unter Anzeige und Fingerknöpfen, sonst sieht man „Schuss“ nicht */ } if (this.glas.hidden) this.glas.hidden = false; const z = `${Math.round(75 / fov)}×`; if (this.z !== z) this.glas.lastElementChild.textContent = this.z = z;
   }
-  update(dt) { if (this.t > 0 && (this.t -= dt) <= .3) { this.reihe.classList.add('raus'); if (this.t <= 0) this.reihe.hidden = true; } }
+  update(dt) { if (this.wT > 0 && (this.wT -= dt) <= SERIE - 1.3 && this.wort && !this.wort.hidden) this.wort.hidden = true; if (this.t > 0 && (this.t -= dt) <= .3) { this.reihe.classList.add('raus'); if (this.t <= 0) this.reihe.hidden = true; } }
   /** L: [{ a (rad, links positiv, 0 = geradeaus), n (m) }], höchstens 4 */
   pfeile(L) {
     if (!L.length && !this.ring) return; if (!this.ring) { this.ring = el('<div class="wf wf-ring" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'); this.ctx.uiRoot.append(this.ring); } const K = this.ring.children; for (let i = 0; i < 4; i++) { const q = L[i], e = K[i]; e.style.opacity = q ? Math.max(.7, 1 - q.n / 150) : 0; if (q) e.style.transform = `rotate(${(-q.a).toFixed(2)}rad) translateY(-8.5em)`; }
   }
-  weg() { this.pfeile([]); this.rohr(false); if (this.reihe && this.t > .3) this.t = .3; }
+  weg() { this.ruhe(false); this.klammer(null); this.pfeile([]); this.rohr(false); if (this.reihe && this.t > .3) this.t = .3; }
 }

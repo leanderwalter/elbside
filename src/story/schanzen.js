@@ -83,7 +83,7 @@ export default {
   },
   _modus(dt, I) {
     const kl = I.klein, v = this.ctx.player.vehicle, nimm = (...l) => { let r = false; for (const a of l) { if (I.pressed(a)) r = true; I.eat(a); } return r; }, pad = I.lastDevice === 'gamepad';
-    const l = I.down('yawL'), r = I.down('yawR'); if (l !== r) this.dreh = wrap(this.dreh + (l ? 1 : -1) * dt * 1.5); if (I.wheel) { this.dreh = wrap(this.dreh - Math.sign(I.wheel) * PI / 24); I.wheel = 0; } I.now.delete('aim'); if (v) for (const a of ['yawL', 'yawR']) I.now.delete(a);
+    const l = I.down('yawL'), r = I.down('yawR'); if (l !== r) this.dreh = wrap(this.dreh + (l ? 1 : -1) * dt * 1.5); if (I.wheel) { this.dreh = wrap(this.dreh - Math.sign(I.wheel) * PI / 24); I.wheel = 0; } I.now.delete('aim'); I.now.delete('zielen'); if (v) for (const a of ['yawL', 'yawR']) I.now.delete(a);
     const raus = nimm('cancel') || kl && nimm('fire', 'horn', 'waffe', ...v ? [] : ['sprint']) /* Y, auch gehalten; zu Fuß auch B wie überall. Im Fahrzeug bremst B */ || !pad && nimm('schanze'), gr = nimm('jump') || kl && nimm('talk'), bau = nimm('use') || kl && nimm('schwalbe') || !v && !kl && nimm('fire') || !pad && nimm('enter'); nimm('pause', 'handbrake', 'enter', 'talk', 'up', 'downw', 'schwalbe', 'waffe', 'waffenwahl', 'winken', 'schanze', ...pad ? ['horn'] : []);
     if (raus) { this.ctx.audio?.play?.('click', { vol: .4 }); this.aus(); return; } if (gr) { this.wahl = NAMEN[(NAMEN.indexOf(this.wahl) + 1) % NAMEN.length]; this.pt = 0; this.ctx.audio?.play?.('wood', { vol: .35, rate: 1.2 }); }
     this._stelle(); if ((this.pt -= dt) <= 0 || bau) { this.pt = .12; this.warum = this.baut ? 'Eins nach dem anderen.' : this.pruefe(this.p); } this._feld(); if (bau) this.baue();
