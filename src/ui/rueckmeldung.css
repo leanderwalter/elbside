@@ -1,0 +1,12 @@
+/* Rückmeldung (ui/rueckmeldung.js): der Zettel und der Knopf dazu unten in der Pause */
+.rm { width: min(34em, 94vw); max-height: 92vh; overflow-y: auto; display: flex; flex-direction: column; gap: .7em; padding: 1.1em 1.4em 1.2em; pointer-events: auto; }
+.rm header { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding-bottom: .55em; border-bottom: .16em solid var(--tinte); } .rm h3 { margin: 0; font-size: 1.9em; }
+.rm-art { display: flex; flex-wrap: wrap; gap: .5em; }
+.rm textarea, .rm input { width: 100%; font: 500 max(16px, 1em)/1.4 var(--schrift-text); color: var(--tinte); background: rgb(255 252 243 / .75); border: .09em solid rgb(20 17 15 / .5); border-radius: .14em; padding: .55em .7em; user-select: text; -webkit-user-select: text; } /* unter 16px zoomt das iPhone hinein */
+.rm textarea { resize: none; min-height: 7em; } .rm ::placeholder { color: var(--tinte-2); opacity: .8; }
+.rm label { display: grid; gap: .25em; font-size: .92em; } .rm-klein { margin: 0; font: italic 500 .88em/1.35 var(--schrift-buch); color: var(--tinte-2); }
+.rm-los { display: flex; justify-content: flex-end; }
+.els.beruehrt .rm { max-width: calc(100vw - var(--si-l) - var(--si-r) - 2em); max-height: calc(100vh - var(--si-t) - var(--si-b) - 2em); } .els.beruehrt .rm .knopf { min-height: 44px; }
+@media (max-height: 480px) { .rm { gap: .45em; padding: .6em 1em .7em; } .rm h3 { font-size: 1.4em; } .rm textarea { min-height: 4.2em; } }
+.em-kasse .em-rueck { appearance: none; border: 0; background: none; padding: 0; margin: 0; font: inherit; color: inherit; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+.em-kasse .em-rueck:focus { background: var(--em-schw); color: var(--em-pap); box-shadow: 0 0 0 4px var(--em-schw); }

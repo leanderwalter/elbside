@@ -123,6 +123,11 @@ Ereignisse: `weihnacht:stern {was: 'weg'|'spur'|'da'|'fertig', n}`, `weihnacht:t
 - **Nie zu treffen**: wer nicht durch `peds.treffbar` kommt (Kinder, Eltern mit Kind, Rollen, Schulgelände). Die springen bei jedem Tempo weg, ebenso alle auf dem Weihnachtsmarkt.
 - Marktgäste (`world/weihnachtsmarkt-panik.js`): Solange die Waffe gezogen ist, stehen erwachsene Gäste in `waffe.gaeste`. Getroffene kippen als Instanz um (Haltungen `kipp`, `tot`, `duck` in `people-crowd.js`), andere rennen oder ducken sich, außer Sicht füllt sich der Markt wieder.
 
+### rueckmeldung (`src/ui/rueckmeldung.js`): Ideen und Fehler von Spielern
+- `ctx.rueckmeldung.zeig(anlass)` öffnet den Zettel (Welt hält an), sonst unten in der Pause („Idee oder Fehler?“). `offen`, `fragt`.
+- Von selbst fragt es einmal je Sitzung (kommt sofort etwas dazwischen, noch ein zweites Mal): ab 12 Minuten Spielzeit, wenn man nach einem Minispiel, einer Schicht, einem Kapitel oder einer Mission 3 s ruhig steht, ohne Anlass erst ab 27 Minuten. Nie bei Polizei, gezogener Waffe, Rennen, Mitfahrt, im Flugzeug, im Fotomodus, offenem Fenster, Untertitel oder Käthes Einstieg (`frei()`). Kein Fenster, keine Pause, nach 14 s weg. Zweimal abgelehnt oder überhört: nie wieder. Regeln: `frageRegeln`, `nachNein`, `nachJa`. Mit `?test` und `?auto` still, außer mit `&rueck`.
+- Ziel ist `api/rueckmeldung` (`tools/netz-api/`, legt ein GitHub-Issue an). Was nicht ankommt, liegt in localStorage `elbside.rueck.post` und geht beim nächsten Start noch einmal raus. Einrichten: docs/VEROEFFENTLICHEN.md.
+
 ### waffe (`src/player/waffe.js`) und Waffenhandel (`src/story/waffenhandel.js`)
 - Karte: eigene Art `waffen` (großes rotes Zeichen, in jeder Zoomstufe sichtbar), auf der Minikarte zeichnet `ui.js` es selbst.
 - Kennwerte je Art in `player/waffen-arten.js` (`ARTEN`, `FOLGE`): neue Waffe = Eintrag dort, Modell in `waffen-modelle.js`, Umriss in `waffen-anzeige.js`, Klang in `audio/waffen-klang.js`. Besitz, Vorrat, Magazin: `ctx.waffe.arsenal` (`waffen-arsenal.js`, Spielstand `waffen`, fehlt er, gibt es nur die Pistole). Wurf, Knall, Senf: `waffen-knall.js`.

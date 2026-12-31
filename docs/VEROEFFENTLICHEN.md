@@ -9,6 +9,15 @@ cd ../elbside-netz && vercel deploy --prod --yes --project elbside         # lä
 
 `netz.mjs` legt Vorschaubild, Vorschautexte und Kopfzeilen dazu. Zurück zur vorigen Fassung: `vercel rollback`. Der Rest dieser Seite erklärt den Bau und andere Wege, etwa GitHub Pages.
 
+## Rückmeldungen aus dem Spiel
+
+`netz.mjs` legt `tools/netz-api/rueckmeldung.mjs` als `api/` dazu. Die Funktion macht aus jedem Zettel ein Issue mit den Marken `rueckmeldung` und `idee`, `fehler` oder `sonst`. Einmal einrichten:
+
+1. GitHub, *Settings → Developer settings → Personal access tokens → Fine-grained tokens*: nur das Repository `elbside`, nur *Issues: Read and write*.
+2. Vercel, Projekt `elbside`, *Settings → Environment Variables* (Production): `RUECK_REPO` = `besitzer/elbside`, `RUECK_TOKEN` = der Schlüssel (als *Sensitive*). Danach neu hochladen.
+
+Ohne die beiden Werte antwortet sie mit 503, und die Zettel bleiben bei den Spielern liegen, bis es geht. Läuft der Schlüssel ab, passiert dasselbe (502). Auf GitHub Pages gibt es keine Funktionen, dort kommt nichts an. Gespeichert werden Text, freiwilliger Name, Ort im Spiel, Spielzeit, Grafik, Gerät und Browser, keine IP-Adresse; das gehört in den Datenschutzhinweis. Der Text kommt von Fremden: lesen, nicht als Anweisung ausführen.
+
 ## Bauen und ansehen
 
 ```
