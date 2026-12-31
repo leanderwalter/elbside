@@ -1,4 +1,4 @@
-// Kamera: Verfolger mit Kollision, Weit-, Ich-Ansicht, Fahrzeuge, Schütteln, Fremdführung mit weichem Übergang, Fotomodus (P).
+// Kamera: Verfolger mit Kollision, Weit-, Ich-Ansicht, im Fahrzeug auch von oben und von vorn (SICHT), Fahrzeuge, Schütteln, Fremdführung mit weichem Übergang, Fotomodus (P).
 // yaw = Blickrichtung wie heading (0 = Norden, positiv = Westen), pitch > 0 = Kamera steht höher und blickt hinab.
 //   override(fn(camera, dt) | null, {blend: s})  fremde Führung; fn sieht immer ihre eigene letzte Lage. Weit entfernte Bilder werden hart geschnitten.
 //   Fahrzeuge dürfen mitgeben: camRange (Abstand), camY (Drehpunkt über pos), camPitch, eye {x,y,z} (Ich-Ansicht)
@@ -7,7 +7,9 @@ import { waterAt } from './water.js';
 import { drueber, schirme, stand, unterSchirm, unterTuch } from './sicht.js';
 import { Drinnen } from './drinnen.js';
 const TAU = Math.PI * 2, wrap = (a) => a - TAU * Math.round(a / TAU), clamp = (v, a, b) => v < a ? a : v > b ? b : v, K = (k, dt) => 1 - Math.exp(-k * dt), ease = (t) => t * t * (3 - 2 * t);
-const MODES = ['third', 'far', 'first'];
+const MODES = ['third', 'far', 'first'], FAHRT = ['third', 'far', 'oben', 'vorn', 'first'];
+/** Ansichten im Fahrzeug: w = Winkel zur Fahrtrichtung, ab = Abstand (mal), neig = Neigung (ohne: basePitch), vor = [Vorausschau höchstens, je m/s], hang = wie die Neigung am Berg mitgeht */
+const SICHT = { third: { w: 0, ab: 1, vor: [3, .055], hang: 1 }, far: { w: 0, ab: 1.75, vor: [3, .055], hang: 1 }, oben: { w: 0, ab: 2.1, neig: 1.16, vor: [8, .3], hang: 0 }, vorn: { w: Math.PI, ab: 1.6, neig: .56, vor: [9, .42], hang: -1 } };
 const EYE = { drive: .74, bike: 1.6, moped: 1.55, scooter: 1.68, idle: 1.63, row: 1.05, paddle: 1.05, sit: 1.2, ride: 2.05 }; // Augenhöhe über v.seat je Haltung; v.eye {x,y,z} geht vor
 const OFF = [[0, 0], [.26, 0], [-.26, 0], [0, .24], [0, -.2]]; // Fühler um die Kamera
 
@@ -22,6 +24,7 @@ export default {
     // Esc beendet zuerst den Fotomodus. Das Menü lauscht selbst auf die Taste, darum vor ihm
     addEventListener('keydown', (e) => { if (!this.photo || !input.bind.pause.k.includes(e.code)) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) this.photoOff(); }, true);
     bus.on('play', () => { if (!query.has('test') && !this.busy()) this.fang(); }); bus.on('player:teleport', () => this.snap());
+    bus.on('player:exit', () => { this.schwenk = null; if (this.mode === 'oben' || this.mode === 'vorn') this.mode = 'third'; });
     for (const n of ['player:enter', 'player:exit']) bus.on(n, () => { if (!this.fn) { this.off.copy(this.f).sub(this.target()); this.f.copy(this.t); if (this.off.lengthSq() > 900) this.off.set(0, 0, 0); this.quiet = Math.max(this.quiet, .6); this.vh = ctx.player.heading; } });
     bus.on('settings', ({ k }) => { if (k === 'fov' && !this.fn) this.need = true; });
   },
@@ -36,9 +39,9 @@ export default {
   shake(s = .3) { s *= this.wackeln(); if (!(s > 0)) return; this.trauma = Math.min(1, Math.max(this.trauma, s * .35) + s * .75); },
   wackeln() { const w = this.ctx.settings.shake; if (w != null) return clamp(+w || 0, 0, 1); return this.ruhig ??= globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? .3 : 1; },
   setFov(f) { this.fovSet = f ?? null; },
-  lookTo(yaw, pitch) { if (yaw != null) this.yaw = wrap(yaw); if (pitch != null) this.pitch = pitch; this.quiet = 0; },
+  lookTo(yaw, pitch) { if (yaw != null) this.yaw = wrap(yaw); if (pitch != null) this.pitch = pitch; this.quiet = 0; this.schwenk = null; },
   /** sofort hinter die Figur; keep = Blickrichtung behalten */
-  snap(keep) { const p = this.ctx.player; if (!p) return; if (!keep) { this.yaw = p.heading; this.pitch = .2; } this.off.set(0, 0, 0); this.f.copy(this.target()); this.la.set(0, 0, 0); this.len = this.dist = this.wish(); this.vh = p.heading; this.turn = 0; this.hard = true; this.alt = null; this.naht.set(0, 0, 0); this.nahtN = 0; },
+  snap(keep) { const p = this.ctx.player; if (!p) return; this.schwenk = null; if (!keep) { const S = this.sicht(); this.yaw = wrap(p.heading + S.w); this.pitch = S.neig ?? .2; } this.off.set(0, 0, 0); this.f.copy(this.target()); this.la.set(0, 0, 0); this.len = this.dist = this.wish(); this.vh = p.heading; this.turn = 0; this.hard = true; this.alt = null; this.naht.set(0, 0, 0); this.nahtN = 0; },
 
   // --- Ziel und Abstand ---
   /** Punkt, um den sich die Kamera dreht */
@@ -46,9 +49,22 @@ export default {
     const { player: p } = this.ctx, v = p.vehicle, t = this.t; if (v) return t.set(v.pos.x, v.pos.y + (v.camY ?? v.dims.h * .72 + .45), v.pos.z);
     const h = p.mode === 'swim' ? 1.62 : p.mode === 'chute' ? 2.6 : p.mode === 'fall' ? 1 : p.tumble ? .8 : p.seat ? 1.15 : 1.52; return t.set(p.pos.x, p.pos.y + h, p.pos.z);
   },
+  /** gültige Ansicht; zu Fuß und mit der Waffe im Sattel nur nah oder weit */
+  sicht() { const v = this.ctx.player.vehicle; return SICHT[v && !(this.ctx.waffe?.an && v.kind === 'moto') || this.mode === 'far' ? this.mode : 'third'] ?? SICHT.third; },
+  /** nächste Ansicht. Im Fahrzeug schwenkt die Kamera in einem Bogen hinüber (auto), nur in die Ich-Ansicht wird geschnitten */
+  wechsle(m) {
+    const { player: p, audio, bus } = this.ctx, v = p.vehicle, hart = m === 'first' || this.mode === 'first'; this.mode = m; this.quiet = 9; this.schwenk = null;
+    if (m === 'first') { this.yaw = p.heading; this.pitch = 0; } else if (v) { const S = this.sicht(), a = hart ? 0 : wrap(this.yaw - v.heading); this.schwenk = { t: 0, a, d: wrap(S.w - a), p: this.pitch, q: S.neig ?? this.basePitch(v) }; } else this.pitch = Math.max(this.pitch, .16);
+    if (hart) this.hard = true; audio.play('click', { vol: .3 }); bus.emit('cam:mode', m);
+  },
+  /** Wer im Fahrzeug den Blick selbst nach vorn herumdreht, behält die Vordersicht, bis er zurückdreht oder die Ansicht wechselt. dreh = eben gedrehter Winkel */
+  herum(dreh) {
+    const v = this.ctx.player.vehicle; if (!v || v.kind === 'plane' || v.kind === 'heli' || this.ctx.waffe?.an || this.mode === 'first') return;
+    const jetzt = Math.abs(wrap(this.yaw - v.heading)), vorher = Math.abs(wrap(this.yaw + dreh - v.heading)); if (vorher <= 2.1 && jetzt > 2.1) this.mode = 'vorn'; else if (this.mode === 'vorn' && vorher >= 1.1 && jetzt < 1.1) this.mode = 'third';
+  },
   wish() {
     const p = this.ctx.player, v = p.vehicle, far = this.mode === 'far', sp = Math.min(60, v ? Math.abs(v.speed ?? 0) : Math.hypot(p.vel?.x ?? 0, p.vel?.z ?? 0)); if (!v) return ({ chute: 9.5, fall: 5.2, swim: 4.6 }[p.mode] ?? (p.tumble ? 4.6 : 3.7 + (p.sprinting ? .5 : 0))) * (far ? 1.9 : 1);
-    const l = v.dims.l, d = v.camRange ?? v.def?.cam?.[0] ?? { bike: 4.4, moto: 4.6, boat: l * (l > 14 ? .85 : .95) + 5, plane: l * .9 + 6.5, heli: l * .8 + 7 }[v.kind] ?? (/ballon/.test(v.type) ? 24 : l * .95 + 2.4); return (d + sp * (v.kind === 'plane' ? .05 : .035)) * (far ? 1.75 : 1);
+    const l = v.dims.l, d = v.camRange ?? v.def?.cam?.[0] ?? { bike: 4.4, moto: 4.6, boat: l * (l > 14 ? .85 : .95) + 5, plane: l * .9 + 6.5, heli: l * .8 + 7 }[v.kind] ?? (/ballon/.test(v.type) ? 24 : l * .95 + 2.4); return (d + sp * (v.kind === 'plane' ? .05 : .035)) * this.sicht().ab;
   },
   basePitch(v) { return this.ctx.waffe?.an && v.kind === 'moto' ? .06 : v.camPitch ?? { plane: .16, heli: .24, boat: v.dims.l > 14 ? .34 : .24, bike: .2, moto: .19, bus: .24, truck: .24 }[v.kind] ?? .2; },
 
@@ -56,10 +72,10 @@ export default {
     const { input, ui, player, minigames, playing, paused, settings } = this.ctx; if (input.locked && (ui.isOpen?.() || paused || input.finger)) input.unlock(); if (this.photo) return this.photoFrame(real); if (!playing || paused || ui.isOpen?.()) return;
     if (input.pressed('photo') && !minigames?.active && !this.fn) return this.photoOn();
     // C wechselt die Ansicht (kurz tippen; im Hubschrauber ist Halten „sinken“)
-    if (input.down('camera')) this.holdC += real; else { if (this.holdC > 0 && this.holdC < .3 && !this.fn) { this.mode = MODES[(MODES.indexOf(this.mode) + 1) % 3]; this.quiet = 9; if (this.mode === 'first') { this.yaw = player.heading; this.pitch = 0; } else this.pitch = Math.max(this.pitch, .16); this.hard = this.mode === 'first' || this.was === 'first'; this.was = this.mode; this.ctx.audio.play('click', { vol: .3 }); this.ctx.bus.emit('cam:mode', this.mode); } this.holdC = 0; }
+    if (input.down('camera')) this.holdC += real; else { if (this.holdC > 0 && this.holdC < .3 && !this.fn) { const M = player.vehicle ? FAHRT : MODES; this.wechsle(M[(M.indexOf(this.mode) + 1) % M.length]); } this.holdC = 0; }
     if (!this.fn && input.wheel) this.zoom = clamp(this.zoom * (1 + Math.sign(input.wheel) * .1), .55, 2.4);
     if (this.fn || player.locked && minigames?.active) return; const lx = input.look.x, ly = input.look.y; /* der Stick ist darin schon nach Zeit gerechnet (input.js, update) */
-    if (lx || ly) { const s = .0024 * settings.sens * (this.fov / 60) * (this.aim ? .6 : 1); this.yaw = wrap(this.yaw - lx * s); this.pitch = clamp(this.pitch + ly * s * (settings.invertY ? -1 : 1), this.mode === 'first' ? -1.35 : -.75, 1.35); if (Math.abs(lx) + Math.abs(ly) > 1.5) this.quiet = 0; } this.quiet += real;
+    if (lx || ly) { const s = .0024 * settings.sens * (this.fov / 60) * (this.arm ? (input.finger || input.lastDevice === 'gamepad' ? 1.5 : 1.25) * (this.aim ? .8 : 1) /* mit der Waffe flott herum */ : this.aim ? .6 : 1); this.yaw = wrap(this.yaw - lx * s); this.pitch = clamp(this.pitch + ly * s * (settings.invertY ? -1 : 1), this.mode === 'first' ? -1.35 : -.75, 1.35); this.herum(lx * s); if (Math.abs(lx) + Math.abs(ly) > 1.5) { this.quiet = 0; this.schwenk = null; } } this.quiet += real;
   },
 
   late(dt) {
@@ -74,18 +90,18 @@ export default {
   // --- Spielkamera ---
   play(c, dt, sim) {
     const { player: p, input, settings, world } = this.ctx, v = p.vehicle, vel = v?.vel ?? p.vel, sp = Math.hypot(vel.x, vel.z), first = this.mode === 'first' && !p.tumble && p.mode !== 'chute' && p.mode !== 'fall', T = this.target(), f = this.f; this.tick++;
-    const pad = p.platform && p.pv ? p.pv : null, foot = !v && p.mode === 'foot'; const waffe = this.ctx.waffe, arm = !!waffe?.an && (foot || v?.kind === 'moto') && !first; /* Pistole in der Hand: Schulterblick, zu Fuß und im Sattel */ this.aim = arm ? waffe.zielt : foot && !first && input.down('aim') && input.locked;
+    const pad = p.platform && p.pv ? p.pv : null, foot = !v && p.mode === 'foot'; const waffe = this.ctx.waffe, arm = !!waffe?.an && (foot || v?.kind === 'moto') && !first; /* Pistole in der Hand: Schulterblick, zu Fuß und im Sattel */ this.arm = arm; this.aim = arm ? waffe.zielt : foot && !first && input.down('aim') && input.locked;
     // Nachführen: Geschwindigkeit vorwegnehmen, Rest dämpfen (kein Ruckeln bei Tempo)
     if (this.hard) f.copy(T); else { f.x += (vel.x + (pad?.x ?? 0)) * sim; f.z += (vel.z + (pad?.z ?? 0)) * sim; if (v || !p.grounded) f.y += vel.y * sim; const kx = K(v ? 13 : 22, dt), ky = K(v ? v.kind === 'boat' ? 3.5 : 9 : p.grounded ? 9 : 15, dt); f.x += (T.x - f.x) * kx; f.z += (T.z - f.z) * kx; f.y += (T.y - f.y) * ky; if (f.distanceToSquared(T) > 36 + sp * sp * .05) f.copy(T); } this.off.multiplyScalar(Math.exp(-6 * dt));
     // Haus mit mehreren Geschossen (innen.stock): eigene Kamera (drinnen.js). hs = wie weit das Blickfeld dafür aufgezogen ist. Draußen ist haus null und hs 0, dann rechnet alles wie immer
     const war = this.haus, haus = this.haus = foot ? this.drin.haus(p.pos) : null; if (haus || this.hs) { this.hs = this.hard ? +!!haus : this.hs + (+!!haus - this.hs) * K(haus ? 3 : 2.5, dt); if (!haus && this.hs < .004) this.hs = 0; }
     this.umdrehen(foot && !p.locked, dt); if (haus && !first) this.drin.mitdrehen(p, sp, dt); else this.auto(p, v, sp, dt, first);
     // Blickfeld: Tempo zieht es auf
-    const kick = first ? 0 : v ? clamp((sp - 7) * .42, 0, 15) + (v.controls?.boost ? 4 : 0) : p.mode === 'fall' ? clamp(-vel.y * .24, 0, 14) : p.sprinting && sp > 5 ? 5 : p.mode === 'chute' ? 4 : 0, F = (this.fovSet ?? settings.fov + kick) - (this.aim ? arm ? 9 : 14 : 0) + (first ? 0 : this.hs * clamp((94 - settings.fov) * .4, 0, 9)); this.fov += (F - this.fov) * K(this.fovSet ? 6 : arm ? 10 : 4, dt); if (Math.abs(this.fov - c.fov) > .02 || this.need) { c.fov = this.fov; this.need = false; c.updateProjectionMatrix(); }
+    const kick = first ? 0 : v ? clamp((sp - 7) * .42, 0, 15) + (v.controls?.boost ? 4 : 0) : p.mode === 'fall' ? clamp(-vel.y * .24, 0, 14) : p.sprinting && sp > 5 ? 5 : p.mode === 'chute' ? 4 : 0, F = (this.fovSet ?? settings.fov + kick) - (this.aim ? arm ? 5 : 14 : 0) + (first ? 0 : this.hs * clamp((94 - settings.fov) * .4, 0, 9)); this.fov += (F - this.fov) * K(this.fovSet ? 6 : arm ? 10 : 4, dt); if (Math.abs(this.fov - c.fov) > .02 || this.need) { c.fov = this.fov; this.need = false; c.updateProjectionMatrix(); }
     if (first) return this.first(c, p, v, dt, sp);
-    const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw); let cp = Math.cos(this.pitch), spi = Math.sin(this.pitch), want = this.wish() * this.zoom * (this.aim ? arm ? v ? .72 : .64 : .62 : arm && !v ? 1.15 /* mit der Waffe in der Hand mehr Überblick */ : 1); if (haus) want = Math.min(want, 5.2); if (spi < 0) want *= 1 + spi * .45; this.dist += (want - this.dist) * K(arm ? 9 : 3.2, dt);
+    const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw); let cp = Math.cos(this.pitch), spi = Math.sin(this.pitch), want = this.wish() * this.zoom * (this.aim ? arm ? v ? .92 : .9 : .62 : arm && !v ? 1.3 /* mit der Waffe in der Hand mehr Überblick */ : 1); if (haus) want = Math.min(want, 5.2); if (spi < 0) want *= 1 + spi * .45; this.dist += (want - this.dist) * K(arm ? 9 : 3.2, dt);
     // Vorausschau in Fahrtrichtung
-    const la = this.la, m = v ? Math.min(3, sp * .055) : p.mode === 'fall' || haus ? 0 : Math.min(.45, sp * .06), u = K(2.2, dt); la.x += ((sp > .5 ? vel.x / sp * m : 0) - la.x) * u; la.z += ((sp > .5 ? vel.z / sp * m : 0) - la.z) * u;
+    const la = this.la, [weitest, je] = this.sicht().vor, m = v ? Math.min(weitest, sp * je) : p.mode === 'fall' || haus ? 0 : Math.min(.45, sp * .06), u = K(2.2, dt); la.x += ((sp > .5 ? vel.x / sp * m : 0) - la.x) * u; la.z += ((sp > .5 ? vel.z / sp * m : 0) - la.z) * u;
     if (haus) return this.innen(c, p, haus, dt, !war);
     // Drehpunkt mit Schulterversatz, nicht in die Wand
     const sh = arm ? v ? .8 : this.aim ? .5 : .55 : foot && !p.seat ? this.aim ? .55 : .32 : 0; this.sh += (sh - this.sh) * K(6, dt); this.shY = (this.shY ?? 0) + ((arm ? v ? .5 : .12 : 0) - (this.shY ?? 0)) * K(6, dt); const o = this.o.set(f.x + la.x + this.off.x, f.y + this.off.y + this.shY, f.z + la.z + this.off.z), base = this.r.set(p.pos.x, f.y, p.pos.z);
@@ -122,11 +138,14 @@ export default {
   },
   /** hinter Fahrzeuge schwenken, zu Fuß sanft in Kurven mitgehen */
   auto(p, v, sp, dt, first) {
-    const { input } = this.ctx; if (first && v) { const h = v.heading; this.yaw = wrap(this.yaw + wrap(h - (this.vh ?? h))); this.vh = h; if (this.quiet > 1 && sp > 2) { this.yaw += wrap(h - this.yaw) * K(2.5, dt); this.pitch += (.04 - this.pitch) * K(1.5, dt); } return; } if (v?.type === 'f17') { this.yaw = wrap(this.yaw + wrap(v.heading - (this.vj ?? v.heading)) * .8); this.vj = v.heading; } else this.vj = null; /* Der Jet dreht schnell: Der Blick geht mit, auch wenn die Maus gerade bewegt wurde */ this.vh = p.heading; if (!this.follow || first) return;
+    const { input } = this.ctx; if (first && v) { const h = v.heading; this.yaw = wrap(this.yaw + wrap(h - (this.vh ?? h))); this.vh = h; if (this.quiet > 1 && sp > 2) { this.yaw += wrap(h - this.yaw) * K(2.5, dt); this.pitch += (.04 - this.pitch) * K(1.5, dt); } return; } if (v?.type === 'f17') { this.yaw = wrap(this.yaw + wrap(v.heading - (this.vj ?? v.heading)) * .8); this.vj = v.heading; } else this.vj = null; /* Der Jet dreht schnell: Der Blick geht mit, auch wenn die Maus gerade bewegt wurde */ this.vh = p.heading;
+    if (v && this.schwenk) { const s = this.schwenk; s.t = Math.min(1, s.t + dt / .9); const e = ease(s.t); this.yaw = wrap(v.heading + s.a + s.d * e); this.pitch = s.p + (s.q - s.p) * e; if (s.t === 1) this.schwenk = null; return; } if (!this.follow || first) return;
     if (v || p.mode === 'chute') {
-      const air = v && (v.kind === 'plane' || v.kind === 'heli'), wait = this.ctx.waffe?.an ? 2.6 : input.locked ? 1.3 : .5; if (this.quiet < wait || sp < 1.2 && !air || v?.liegt || v?.sturzT > 0) return; /* beim Sturz ruhig zusehen */ const rad = v && (v.kind === 'moto' || v.kind === 'bike'), V = v?.vel ?? p.vel, h = v?.heading ?? p.heading, back = v && (v.speed ?? 0) < -1.5, dir = sp > 4 && !back && !air ? Math.atan2(-V.x, -V.z) : h, w = wrap(dir - h), goal = h + clamp(w, -.5, .5) * .5, ein = Math.min(1, (this.quiet - wait) * 1.6), k = (rad ? Math.min(1, (sp + 3) / 7) * (back ? .7 : 4 - Math.min(.9, sp * .06)) : Math.min(1, (sp + 1) / 9) * (back ? .7 : 3.1)) * ein; if (rad && !back) this.yaw = wrap(this.yaw + clamp(v.w?.y ?? 0, -2, 2) * .5 * ein * clamp(1.5 - sp * .07, 0, 1) * dt); // Zweiräder drehen langsam am schnellsten: mitdrehen, damit man sieht, wohin es geht
+      const air = v && (v.kind === 'plane' || v.kind === 'heli'), wait = this.ctx.waffe?.an ? 2.6 : input.locked ? 1.3 : .5; if (this.quiet < wait || sp < 1.2 && !air || v?.liegt || v?.sturzT > 0) return; /* beim Sturz ruhig zusehen */
+      const S = this.sicht();
+      const rad = v && (v.kind === 'moto' || v.kind === 'bike'), V = v?.vel ?? p.vel, h = v?.heading ?? p.heading, back = v && (v.speed ?? 0) < -1.5, dir = sp > 4 && !back && !air ? Math.atan2(-V.x, -V.z) : h, w = wrap(dir - h), goal = h + S.w + clamp(w, -.5, .5) * .5, ein = Math.min(1, (this.quiet - wait) * 1.6), k = (rad ? Math.min(1, (sp + 3) / 7) * (back ? .7 : 4 - Math.min(.9, sp * .06)) : Math.min(1, (sp + 1) / 9) * (back ? .7 : 3.1)) * ein; if (rad && !back) this.yaw = wrap(this.yaw + clamp(v.w?.y ?? 0, -2, 2) * .5 * ein * clamp(1.5 - sp * .07, 0, 1) * dt); // Zweiräder drehen langsam am schnellsten: mitdrehen, damit man sieht, wohin es geht
      
-      this.yaw = wrap(this.yaw + wrap(goal - this.yaw) * K(air ? k * 1.15 : k, dt)); const bp = v ? this.basePitch(v) - (v.kind === 'plane' ? clamp(v.pitch ?? 0, -.7, .7) * .75 : v.kind === 'heli' ? 0 : clamp(v.pitch ?? 0, -.35, .35) * .6) : .42; this.pitch += (bp - this.pitch) * K(k * .6, dt);
+      this.yaw = wrap(this.yaw + wrap(goal - this.yaw) * K(air ? k * 1.15 : k, dt)); const bp = v ? (S.neig ?? this.basePitch(v)) - S.hang * (v.kind === 'plane' ? clamp(v.pitch ?? 0, -.7, .7) * .75 : v.kind === 'heli' ? 0 : clamp(v.pitch ?? 0, -.35, .35) * .6) : .42; this.pitch += (bp - this.pitch) * K(k * .6, dt);
     } else if (p.mode === 'fall') { if (this.quiet > 1.2) this.pitch += (.75 - this.pitch) * K(1, dt); }
     else if (input.klein) { // nur ein Steuerkreuz: Die Kamera schwenkt beim Laufen von selbst hinter die Figur, seitlich am schnellsten, auf sie zu gar nicht
       const W = this.ctx.waffe, frei = this.quiet > .45 && sp > .8 && !p.locked && !(W?.an && (W.zielt || W.anschlag > 0)), x = input.axis('x'), y = input.axis('y'), dreh = W?.dreht && !p.locked && x, soll = dreh ? -Math.sign(x) * 1.9 /* beim Zielen ohne Ziel: links und rechts drehen den Blick, sonst käme man mit dem Steuerkreuz nie herum */ : frei && x ? -Math.sign(x) * (y > .3 ? .8 : y < -.3 ? .45 : 1.3) * Math.min(1, sp / 4) : 0; this.mit = (this.mit ?? 0) + (soll - (this.mit ?? 0)) * K(soll ? 3.2 : 7, dt); if (Math.abs(this.mit) > .002) this.yaw = wrap(this.yaw + this.mit * dt); if (frei) this.pitch += ((p.slide ? .4 : W?.an ? .13 : .2) - this.pitch) * K(.9, dt);

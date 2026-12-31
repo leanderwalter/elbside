@@ -38,7 +38,7 @@ npm run dev
 | Genau hinsehen, zielen | Maus rechts | LT |
 | Hupen | H | B |
 | Licht, Radio | L, R | ↓, ← |
-| Kamera wechseln | C | R3 |
+| Kamera wechseln (im Fahrzeug: nah, weit, von oben, von vorn, innen) | C | R3 |
 | Schwalbe rufen | B | → |
 | Karte | M | View |
 | Handy | Tab | View halten |
