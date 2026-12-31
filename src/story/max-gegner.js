@@ -1,4 +1,4 @@
-// Max im Duell: geführter Wagen auf der Rennlinie (s entlang, d quer). Er kann sich nicht festfahren: Wer ihn wegschubst, lässt ihn kurz frei rollen, dann findet er weich auf die Linie zurück.
+// Rocco im Duell: geführter Wagen auf der Rennlinie (s entlang, d quer). Er kann sich nicht festfahren: Wer ihn wegschubst, lässt ihn kurz frei rollen, dann findet er weich auf die Linie zurück.
 // new Rivale(ctx, kurs, v)   stelle({ s, d })   update(dt, los, spieler)   prog = gefahrene Meter seit der Startlinie   patzt(): Rückruf bei einem Fahrfehler   mild: Faktor auf sein Tempo (max.js, nach Niederlagen des Spielers)   weg()
 // Er driftet durch die Kehren, schneidet innen an, macht je Runde einen kleinen Fehler und lässt sich vom Abstand nur mild beeinflussen: Zurückliegen macht ihn etwas schneller, Führen etwas gemütlicher.
 const { min, max, abs, PI, hypot, sin, cos, atan2, random } = Math, wrap = (a) => a - 2 * PI * Math.round(a / (2 * PI)), klemm = (v, a, b) => v < a ? a : v > b ? b : v, Q = { x: 0, z: 0, h: 0 };

@@ -241,7 +241,7 @@
 .em-imp section{user-select:text;-webkit-user-select:text}.em-imp h3{font:800 22px/1 var(--em-fc);margin:24px 0 8px!important}.em-imp h3:first-child{margin-top:0!important}.em-imp p{font:400 16.5px/1.45 var(--em-fs);margin-bottom:9px!important}
 .em-zettel{width:min(430px,92%);padding:28px 30px 26px;background:var(--em-pap) var(--em-paper);box-shadow:0 16px 40px #000a;transform:rotate(-.6deg)}
 .em-zettel h3{font:800 27px/1.05 var(--em-fc);margin-bottom:10px!important}.em-zettel p{font:400 16.5px/1.42 var(--em-fs);margin-bottom:20px!important}
-.em-meld{position:absolute;left:50%;bottom:26px;z-index:8;padding:12px 20px 13px;background:var(--em-mess);color:var(--em-schw);font:700 16px/1.2 var(--em-fc);transform:translate(-50%,80px);transition:transform .25s cubic-bezier(.2,.9,.3,1)}.em-meld.an{transform:translate(-50%,0)}
+.em-meld{position:absolute;left:50%;bottom:26px;z-index:8;padding:12px 20px 13px;background:var(--em-mess);color:var(--em-schw);font:700 16px/1.2 var(--em-fc);transform:translate(-50%,80px);transition:transform .25s cubic-bezier(.2,.9,.3,1)}.em-meld.an{transform:translate(-50%,0)}html.handy .em-meld{box-sizing:border-box;width:max-content;max-width:88%;text-align:center}html.handy .em-meld:not(.an){transform:translate(-50%,calc(100% + 40px))}
 
 /* Hinweise im Spiel */
 .em-hin{z-index:12;pointer-events:none;overflow:hidden}

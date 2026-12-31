@@ -1,4 +1,4 @@
-// „A.M.G.“ (Aus Muttis Garage): bullige Sportlimousine, steht in der fremden Garage in der Gustav-Adolf-Straße (src/landmarks/amg.js) und nur dort, weder im Verkehr noch am Straßenrand noch im Laden.
+// Bullige Sportlimousine, steht in der fremden Garage in der Gustav-Adolf-Straße (src/landmarks/amg.js) und nur dort, weder im Verkehr noch am Straßenrand noch im Laden.
 // Fahrgefühl: Heckantrieb mit viel Drehmoment. Vollgas in der Kurve oder Handbremse, und das Heck kommt, bleibt aber fangbar. Schneller als alles außer dem Reformator. Eigenes Design, kein Markenzeichen.
 // Wände: von Reformator geerbt (_walls prüft alle 20 cm Weg), sonst ginge er bei 300 km/h durch dünne Mauern.
 import { WheelVehicle } from './physics.js';
@@ -17,7 +17,7 @@ export class Amg extends Reformator {
 }
 
 const DEF = {
-  name: { de: '„A.M.G.“ (Aus Muttis Garage)' }, kind: 'car', low: .07, dims: { l: 4.86, w: 2.02, h: 1.38 }, mass: 1690, com: [.42, .26], seat: [-.39, .42, 0], wheelAt: [-.39, .82, -.5], sound: 'v8', hornRate: .82, colors: ['#4b4a49', '#201f1f'], wheel: 'sport', schneefrei: true, fragile: .5, bumpy: .7, camRange: 7.1,
+  name: { de: 'Sportlimousine' }, kind: 'car', low: .07, dims: { l: 4.86, w: 2.02, h: 1.38 }, mass: 1690, com: [.42, .26], seat: [-.39, .42, 0], wheelAt: [-.39, .82, -.5], sound: 'v8', hornRate: .82, colors: ['#4b4a49', '#201f1f'], wheel: 'sport', schneefrei: true, fragile: .5, bumpy: .7, camRange: 7.1,
   wheels: [[-.81, -1.47], [.81, -1.47], [-.82, 1.46], [.82, 1.46]].map(([x, z]) => ({ x, z, r: z < 0 ? .355 : .365, w: z < 0 ? .27 : .32 })),
   phys: { acc: 13.2, pow: 330, vmax: 302, brk: 14.2, mu: 1.62, muR: .95, steer: .56, steerRate: 5, freq: 2.15, damp: .5, travel: .12, rollInf: .42, pitchInf: 1, arb: .55, stab: 2.3, yawDamp: .9, drive: 'r', gears: 7, shift: .07, peak: .125, slide: .76, counter: .7, hb: .38, coast: .8, vrev: 40 },
   build(k) {

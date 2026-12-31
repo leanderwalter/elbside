@@ -1,4 +1,4 @@
-// Szene 7 „Zurück am Markt“: Vollbremsung, der Schwan fliegt vom Dach auf seinen Sockel (falsch herum), Bolle rechnet nach, Krause geht baden und ab, Martin verliebt sich, Max bekommt seinen Anteil. Reiner Film, jede Einstellung überspringbar.
+// Szene 7 „Zurück am Markt“: Vollbremsung, der Schwan fliegt vom Dach auf seinen Sockel (falsch herum), Bolle rechnet nach, Krause geht baden und ab, Martin verliebt sich, Rocco bekommt seinen Anteil. Reiner Film, jede Einstellung überspringbar.
 import * as THREE from 'three';
 import { SOCKEL, sockel, platz, drehe, punkt, fahrt, feuerwerk } from './sockel.js';
 import { ANZUG, LOOK } from './ronny.js';

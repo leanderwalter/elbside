@@ -5,6 +5,7 @@
 //   hoch(ctx, ImageBitmap, vorlage) -> Promise<Textur>: großes Bild im laufenden Spiel in Streifen auf die Karte legen
 // Die gepackten Blöcke bleiben auf der Karte (readPixels in einen Puffer, von dort in die Textur). Zurück in den Hauptspeicher wartete der Hauptfaden je Stufe 15 bis 90 ms.
 import { takt } from '../core/takt.js';
+import { HANDY } from '../core/handy.js';
 const FS = /* glsl */`
 precision highp float; precision highp int; uniform sampler2D uB; uniform int uL; uniform ivec2 uG; layout(location = 0) out highp uvec4 aus;
 vec3 srgb(vec3 c){ return mix(c*12.92, 1.055*pow(max(c, vec3(1e-5)), vec3(1./2.4)) - .055, step(vec3(.0031308), c)); }
@@ -71,7 +72,7 @@ export async function hoch(ctx, bild, vorlage) {
 
 /** Uniform, die jedes große Bild packt, das man hineinsetzt */
 export async function bild(ctx, tex) {
-  let jetzt = tex; const voll = (t) => ctx.quality < 2 && t?.isTexture && !t.packt && groesse(t)[0] >= 1024;
+  let jetzt = tex; const bleibt = (t) => HANDY && groesse(t)[0] <= 2560 && !ctx.renderer.extensions.has('WEBGL_compressed_texture_s3tc'); /* am Handy bleibt es beim Startbild, noch einmal halbiert wäre der Boden Matsch */ const voll = (t) => ctx.quality < 2 && !bleibt(t) && t?.isTexture && !t.packt && groesse(t)[0] >= 1024;
   const tausch = async (t, ruhig) => { try { const n = await packe(ctx, t, ruhig); if (jetzt !== t) return n.dispose(); jetzt = n; t.dispose(); } catch (e) { console.warn('[gelände] Luftbild bleibt ungepackt:', e.message); } };
   if (voll(tex)) await tausch(tex, false);
   return { get value() { return jetzt; }, set value(t) { jetzt = t; if (voll(t)) tausch(t, true); } };

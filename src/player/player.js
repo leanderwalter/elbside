@@ -361,7 +361,7 @@ export default {
   },
   _rescue() { const s = this.safe; this.teleport(s.x, s.z, this.heading, Number.isFinite(s.y) ? s.y : undefined); this.ctx.ui.toast({ de: 'Hoppla, durch die Welt gefallen. Kommt vor. Weiter.' }); },
 };
-const KLAU = { polizei: 'Streifenwagen klauen', amg: 'A.M.G. klauen', traktor: 'Traktor klauen', truck: 'Laster klauen', bus: 'Bus klauen' };
+const KLAU = { polizei: 'Streifenwagen klauen', amg: 'Sportlimousine klauen', traktor: 'Traktor klauen', truck: 'Laster klauen', bus: 'Bus klauen' };
 /** Beschriftung für F im Fahrzeug */
 function runter(v) { return { de: v.kind === 'moto' || v.kind === 'bike' || v.type === 'pferd' ? 'Absteigen' : v.kind === 'boat' ? 'Von Bord gehen' : 'Aussteigen' }; }
 /** Haltung auf dem Sitz; v.pose geht vor. Bei 'drive' ist v.seat die Hüfte, sonst der Punkt unter den Füßen (Ursprung der Figur). */

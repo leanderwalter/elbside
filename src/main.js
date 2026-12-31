@@ -9,19 +9,21 @@ import { SYSTEMS } from './systems.js';
 import { Programme } from './gfx/programme.js';
 import { Lichter } from './core/lichter.js';
 import { takt } from './core/takt.js';
+import { HANDY, vorgaben, Bildmass, einrichten } from './core/handy.js';
 import { hoch } from './world/terrain-bild.js';
+import { zaehle } from './core/besuche.js';
 
 const nix = () => {}, Lader = window.Lader ?? { schritt: nix, fertig: () => document.getElementById('boot')?.remove(), zeig: nix, meldung: nix, stopp: nix, ohneGrafik: nix, nochmal: nix, fehlt: [], merk: { get: () => null, set: nix } };
 const q = new URLSearchParams(location.search), canvas = document.getElementById('game'), warte = (ms) => new Promise((r) => setTimeout(r, ms));
-Lader.lebt = true; if (!Lader.aus) start().catch((e) => { console.error('[start]', e); Lader.nochmal(e.message); });
+zaehle(); Lader.lebt = true; if (!Lader.aus) start().catch((e) => { console.error('[start]', e); Lader.nochmal(e.message); });
 
 async function start() {
   await import('./ui/menu.js').catch((e) => console.error('[start] Ladebild', e)); // baut beim Laden das große Ladebild, solange es window.E noch nicht gibt
   const bus = new Bus(), save = new Save(bus);
-  let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: (q.get('q') ?? save.get('settings', {})?.quality) === 'low' /* nur Niedrig zeichnet die Szene direkt auf die Leinwand; sonst glättet gfx/post.js, und vierfache Punkte in voller Bildschirmauflösung kosten nur Zeit */, powerPreference: 'high-performance', preserveDrawingBuffer: q.has('test') }); } catch (e) { return Lader.ohneGrafik(e.message); }
+  let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: (q.get('q') ?? { ...save.get('settings', {}), ...HANDY && vorgaben(save.get('settings', {})) }.quality) === 'low' /* nur Niedrig zeichnet die Szene direkt auf die Leinwand; sonst glättet gfx/post.js, und vierfache Punkte in voller Bildschirmauflösung kosten nur Zeit */, powerPreference: 'high-performance', preserveDrawingBuffer: q.has('test') }); } catch (e) { return Lader.ohneGrafik(e.message); }
   renderer.debug.checkShaderErrors = q.has('test'); /* die Fehlersuche fragt den Treiber dreimal je Programm und wartet jedes Mal */ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.1;
   const SET = { lang: getLang(), quality: 'medium', volume: .8, music: .5, sens: 1, invertY: false, units: 'kmh', fov: 60, blood: false, minimap: true, subtitles: true, sprechen: false };
-  const settings = { ...SET, ...save.get('settings', {}), set(k, v) { this[k] = v; const { set, ...rest } = this; save.set('settings', rest); if (k === 'lang') setLang(v); bus.emit('settings', { k, v }); } };
+  const settings = { ...SET, ...save.get('settings', {}), ...HANDY && vorgaben(save.get('settings', {})), set(k, v) { this[k] = v; const { set, ...rest } = this; save.set('settings', rest); if (k === 'lang') setLang(v); bus.emit('settings', { k, v }); } };
   if (q.get('q')) settings.quality = q.get('q');
   if (!['low', 'medium', 'high'].includes(settings.quality)) settings.quality = 'medium'; // früher gab es noch „Auto“, das war dasselbe
   setLang(settings.lang);
@@ -39,9 +41,10 @@ async function start() {
   window.E = ctx; const fallback = defaults(ctx); Object.assign(ctx, fallback); ctx.scene.add(ctx.camera); ctx.camera.position.set(0, 60, 120); ctx.programme = new Programme(ctx); ctx.lichter = new Lichter(ctx);
 
   // ---- Bildgröße: Fenster, Zoom, anderer Bildschirm. Mehrere Meldungen in einem Bild zählen einmal.
+  const mass = HANDY ? new Bildmass(save.get('bildmass.handy', 1) / .85 /* beim nächsten Mal eine Stufe feiner versuchen */) : null; if (HANDY) einrichten(ctx);
   let gross = '', messen = false, naechst = 0; // naechst: siehe zuFrueh
   function size() { // Mittel und Hoch: Die Leinwand hat die Auflösung des Bildschirms, höchstens anderthalbfach (mehr sieht man auf Retina kaum, kostet aber bei jedem Bild) und höchstens 6 Mio. Punkte, wie fein die Szene darin gezeichnet wird, regelt gfx/post.js. Niedrig zeichnet direkt darauf, darum dort nur einfach
-    messen = false; const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), d = devicePixelRatio || 1, p = ctx.quality ? Math.min(d, 1.5, Math.max(1.25, Math.sqrt(6e6 / w / h))) : Math.min(d, 1) * (settings.renderScale ?? 1), neu = `${w} ${h} ${p}`; if (neu === gross) return; gross = neu;
+    messen = false; const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), d = devicePixelRatio || 1, p = ctx.quality ? Math.min(d, 1.5, Math.max(1.25, Math.sqrt(6e6 / w / h))) : (mass ? mass.punkte(d) : Math.min(d, 1)) * (settings.renderScale ?? 1), neu = `${w} ${h} ${p}`; if (neu === gross) return; gross = neu;
     renderer.setPixelRatio(p); renderer.setSize(w, h, false); renderer.bildHoehe = canvas.height; ctx.camera.aspect = w / h; ctx.camera.updateProjectionMatrix(); bus.emit('resize', { w, h });
   }
   const spaeter = () => { messen = true; };
@@ -117,6 +120,7 @@ async function start() {
   }
   function frame(now) {
     requestAnimationFrame(frame); if (weg) { last = now; return; } if (zuFrueh(now)) return; if (messen) size(); const an = performance.now();
+    if (mass) { if (ctx.quality || !ctx.booted || !ctx.playing || ctx.paused || now - los < 10e3 || now - last > 1000) mass.leer(); else if (mass.bild((now - last) / 1000, ctx.time.soll)) { save.set('bildmass.handy', mass.k); size(); } }
     const real = Math.min(.1, Math.max(0, now - last) / 1000); last = now; if (gezeichnet) ctx.programme.anfang(); /* gehört zu vor() und nach() */ ctx.input.update(real);
     const dt = ctx.paused ? 0 : Math.min(.05, real) * ctx.time.scale; ctx.time.dt = dt; ctx.time.now += dt; ctx.time.real = real; ctx.time.frame++;
     for (const s of ctx.systems) { if (dt && s.update) call(s, 'update', dt); if (s.frame) call(s, 'frame', real); }
@@ -165,7 +169,7 @@ async function start() {
   });
   /** Die gebaute Fassung startet mit halb so feinen Luftbildern (Plan in vite.config.js). Hier kommen die vollen, erst die Altstadt, dann das Umland, in Streifen und nie in den ersten Sekunden nach dem Losfahren. */
   async function schaerfen() {
-    const u = ctx.terrain?.u, G = renderer.capabilities.maxTextureSize; if (!u) return;
+    const u = ctx.terrain?.u, G = renderer.capabilities.maxTextureSize; if (!u || HANDY && ctx.quality < 2 /* 10 MB, und ohne BC1 käme davon nur die halbe Größe an, also dasselbe wie das Startbild (terrain-bild.js) */) return;
     for (const [n, k, b] of [['data/ortho_center.webp', 'uMitte', 4096], ['data/ortho.webp', 'uOrtho', 5120]]) {
       if (!Lader.plan.fassung[n] || !u[k]?.value || b > G || ctx.quality === 0 && k === 'uOrtho') continue; const r = await fetch(new URL(n, document.baseURI), { priority: 'low' }); if (!r.ok) continue;
       const pack = await r.blob(), jung = () => ctx.playing && performance.now() - los < 9e3; while (weg || document.hidden || jung()) await warte(500);
