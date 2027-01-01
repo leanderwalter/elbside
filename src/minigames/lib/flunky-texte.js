@@ -37,6 +37,6 @@ export const HOF = {
   wieder: ['Na, doch noch Durst bekommen? Wir sind immer noch einer zu wenig. Eine Runde Flunkyball?', 'Du schon wieder. Gut. Kevin kommt nämlich wirklich nicht mehr. Spielst du mit?'],
   revanche: ['Nadine redet seit vorhin von Revanche. Tust du ihr den Gefallen?', 'Die Flaschen sind nachgefüllt. Noch eine Runde Flunkyball?'],
   spaeter: ['Kein Stress. Wir stehen hier noch. Wir haben früher auch schon hier rumgestanden.', 'Alles klar. Falls du es dir überlegst: Wir sind die mit dem Kasten.'],
-  ja: 'Ja, ich bin dabei.', nein: 'Später.',
+  ja: 'Ja, ich bin dabei.', geld: 'Ja. Aber wir spielen um Geld.', nein: 'Später.',
   plausch: [['nadine', 'Ich unterrichte jetzt hier. Mathe. Ich hatte vier Punkte.'], ['marko', 'Da drüben hab ich nachgesessen. Schöne Aussicht.'], ['steffen', 'Ich komm direkt aus dem Büro. Sieht man das?'], ['rico', 'Der Baum war damals kleiner. Ich auch.'], ['franzi', 'Zehn Jahre. Und keiner hat den Taschenrechner zurückgegeben.'], ['marko', 'Früher hieß das Pausenaufsicht. Heute heißt das Klassentreffen.'], ['nadine', 'Wenn jetzt ein Schüler vorbeikommt, bin ich nicht da.'], ['rico', 'Kevin schreibt, das Baby schläft. Kevin auch.']],
 };

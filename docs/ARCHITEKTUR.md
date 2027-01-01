@@ -137,7 +137,7 @@ Ereignisse: `weihnacht:stern {was: 'weg'|'spur'|'da'|'fertig', n}`, `weihnacht:t
 - Rudis Schuppen steht in `story/ganoven-daten.js` (`HOF`, `hof(u, v)` rechnet Hofmaße in Weltpunkte), Modell in `ganoven-bau.js`. `ctx.waffenhandel.oeffne()` öffnet die Theke. Leute und Modell gibt es nur in der Nähe.
 
 ### ganoven (`src/story/ganoven*.js`): krumme Dinger
-- Vier Wege: `-schutz` (fünf Buden, täglich kassieren), `-foto` (Beweisfoto, Umschlag, manchmal Falle), `-beute` (Brieftasche per Waffe, nur `peds.treffbar`), `-hehler` (fremde Autos auf Rudis Hof). Zahlen und Texte in `ganoven-daten.js`, Handy-App „Krumme Dinger“ in `ganoven.js`. Schutzgeld und Foto erst nach dem ersten Besuch bei Rudi.
+- Zu Fuß: `-schutz` (fünf Buden, täglich kassieren), `-foto` (Beweisfoto, Umschlag, manchmal Falle, danach Nachfordern), `-inkasso` (Schuldner finden, bitten, drohen oder Schweigegeld nehmen; beide erben von `-auftrag`), `-beute` (Brieftasche per Waffe, nur `peds.treffbar`), `-hehler` (fremde Autos auf Rudis Hof). Zahlen und Texte in `ganoven-daten.js`, Handy-App „Krumme Dinger“ in `ganoven.js`. Schutzgeld, Foto und Inkasso erst nach dem ersten Besuch bei Rudi.
 - Ein Tag zählt nur mit mindestens acht gespielten Minuten. Alles ruht, solange `gestoert(ctx)` (Geschichte, Mission, Coup, Minispiel, Haus). Polizei immer über `traffic.police.report/gemeldet('klau')`.
 - Prüfen ohne Browser: `node .shots/waffenhandel/trocken.mjs` (Modelle und Abläufe mit falschem ctx), Orte suchen: `ort-node.mjs` lädt `world.js` in Node.
 
@@ -174,7 +174,7 @@ Ereignisse: `weihnacht:stern {was: 'weg'|'spur'|'da'|'fertig', n}`, `weihnacht:t
 
 ### save: `get(k, voreinstellung), set(k, v), money, addMoney(n, grund)`; interact: `add({x,z,y?,r,label,key:'use'|'talk',enabled?,action}) -> entfernen()`; bus: `on, once, emit`.
 Unlesbares oder Unpassendes im Spielstand zählt als nicht vorhanden (Original unter `elbside.kaputt.<k>`), `set` gibt `true`, wenn es wirklich gespeichert ist, sonst Ereignis `save:voll`. Neuer Aufbau eines Spielstands: `STAND` und `UMZUG` in `core/save.js`. Steht die Figur direkt an einem freien Zweirad, gehört F dem Aufsteigen und das Ding daneben (prio ≤ 1) bekommt E.
-Weitere Ereignisse: `play, pause, ready, minigame:start {id}, minigame:end {id, score, medal, failed}, money, settings, tile:buildings, collect {id}, story:step {id}, job:done {id}, vehicle:crash {v, force}`.
+Weitere Ereignisse: `play, pause, ready, minigame:start {id}, minigame:end {id, score, medal, failed, won?, gewinn?}, money, settings, tile:buildings, collect {id}, story:step {id}, job:done {id}, vehicle:crash {v, force}`.
 ### gfx: `mat(name, {color,…})` aus `src/gfx/materials.js` für alle Alltagsmaterialien (geteilt, nie verändern).
 
 ## Geld (`src/story/jobs-lohn.js`: alle Löhne an einer Stelle)
@@ -191,6 +191,8 @@ Maßstab: rund 6 bis 8,5 Euro je gespielte Minute, egal womit. Wer einen Preis o
 | Zeitung austragen | rund 8 | gerechnet, nicht gemessen: 200 m Weg je Zeitung bei 20 km/h |
 | Pfand (`story/pfand.js`) | rund 6 | gerechnet: höchstens alle 9 s ein Fund, im Schnitt 1,29 €, dazu der Weg zur Annahme |
 | Zettel (`story/zettel.js`) | obendrauf | 4 bis 20 € je Zettel, jeder fünfte 20 € extra; zählen neben allem anderen mit |
+| Wetten (`minigames/runner.js`, `wette: true` im Spiel) | je Runde | 5 bis 50 € auf Sieg, sonst weg; Flunkyball, Boule, Tennis, Wikingerschach |
+| Schulden eintreiben (`story/ganoven-inkasso.js`) | 3 bis 5 min | 20 bis 130 €, danach 2 bis 4 min Pause |
 | Prämien in Aufträgen | obendrauf | 8 € je Eins im Zeugnis, 20 € je geschafftem Ziel beim goldenen Schwan (`PRAEMIE`) |
 
 Dazu 10 € je Erfolg. Beste durch schwächste Tätigkeit: 1,46 (Ziel höchstens 1,5).

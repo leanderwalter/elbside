@@ -62,7 +62,7 @@ function effekte(g, T) {
 }
 
 export default {
-  id: 'tennis', cat: 'sport', icon: 'tennis', name: { de: 'Tennis mit Henrik' }, desc: { de: 'Roter Sand, TC Wittenberg, und Henrik wartet schon hinter der Grundlinie. Wer zuerst zwei Spiele holt, gewinnt. Mit jedem Sieg wird Henrik besser.' },
+  id: 'tennis', cat: 'sport', wette: true, icon: 'tennis', name: { de: 'Tennis mit Henrik' }, desc: { de: 'Roter Sand, TC Wittenberg, und Henrik wartet schon hinter der Grundlinie. Wer zuerst zwei Spiele holt, gewinnt. Mit jedem Sieg wird Henrik besser.' },
   how: [{ keys: 'W A S D', de: 'Laufen. Beim Schlag: in die Ecke zielen' }, { keys: 'Leertaste', de: 'Topspin. Schlag, wenn der Ring den Ball berührt' }, { keys: 'E', de: 'Slice: langsam und flach. Mit S zusammen: Stopp' }, { keys: 'F', de: 'Volles Rohr: schnell, aber riskant. Hohe Bälle schmettern' }],
   place: { x: +PX.toFixed(1), z: +PZ.toFixed(1), heading: PLATZ.h }, radius: 4.2, hour: 15, weather: 'clear', countdown: false, score: { unit: { de: 'Punkte' }, better: 'high', medals: [1200, 1950, 2450] },
 

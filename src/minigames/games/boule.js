@@ -17,7 +17,7 @@ const CSS = `.kb-plan{right:26px;top:86px;width:176px;height:176px;opacity:0;tra
 @media (max-width:760px){.kb-plan{width:116px;height:116px;right:10px}.kb-dr{display:none}}`;
 
 export default {
-  id: 'boule', cat: 'sport', name: { de: 'Boule gegen Opa Herbert' },
+  id: 'boule', cat: 'sport', wette: true, name: { de: 'Boule gegen Opa Herbert' },
   desc: { de: 'Drei Kugeln je Nase, eine kleine Sau. Wer näher liegt, punktet, bis sieben. Opa Herbert ist 81 und seit 1987 ungeschlagen. Sagt er. Der Dackel schweigt dazu.' },
   how: [{ keys: 'Maus / ← →', de: 'Zielen' }, { keys: 'Leertaste / Maus links', de: 'Halten: ausholen. Loslassen: werfen' }, { keys: 'W S', de: 'Bogen: hoch hüpft über Buckel, flach rollt' }, { keys: 'A D', de: 'Rückdrall: weniger oder mehr Bremse' }, { keys: 'Shift', de: 'Halten: schießen statt legen' }, { keys: 'W A S D', de: 'Wenn deine Kugel rollt: zureden. Hilft, ein bisschen' }, { keys: 'E', de: 'Leckerli: Der Dackel trägt die Sau weg. Einmal im Spiel' }],
   touch: [['jump', 'Wurf'], ['sprint', 'Schießen'], ['talk', 'Dackel']],

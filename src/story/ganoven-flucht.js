@@ -15,7 +15,7 @@ export class Flucht {
   }
   get st() { return this.s.st.flucht; }
   manni() { return this.s.hehler.manni(); }
-  frei() { const { ctx } = this; return !gestoert(ctx) && !(ctx.jobs?.active || ctx.fluege?.f || ctx.max?.m || ctx.rennen?.lauf || ctx.missionen?.lauf || ctx.menu?.kursLaeuft || ctx.traffic?.riding || this.s.foto?.phase); }
+  frei() { const { ctx } = this; return !gestoert(ctx) && !(ctx.jobs?.active || ctx.fluege?.f || ctx.max?.m || ctx.rennen?.lauf || ctx.missionen?.lauf || ctx.menu?.kursLaeuft || ctx.traffic?.riding || this.s.foto.phase || this.s.inkasso.phase); }
 
   // --- Auftrag ausdenken ---
   /** Ein Auto in passender Entfernung am Straßenrand; nicht zweimal hintereinander derselbe Typ oder dieselbe Ecke */

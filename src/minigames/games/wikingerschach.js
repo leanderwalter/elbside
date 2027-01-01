@@ -12,7 +12,7 @@ const HILFE = [.08, 1.1, .3], hilft = (s) => s.fin || s.stats.hits > s.stats.thr
 const upY = (q) => 1 - 2 * (q.x * q.x + q.z * q.z);
 
 export default {
-  id: 'wikingerschach', cat: 'sport', name: { de: 'Wikingerschach' },
+  id: 'wikingerschach', cat: 'sport', wette: true, name: { de: 'Wikingerschach' },
   desc: { de: 'Fünf Klötze, fünf Stöcke, zwei Studenten. In der Mitte steht kein König, sondern der Kurfürst. Er fällt zuletzt. Fällt er vorher, rettet dich ein Ablassbrief. Du hast genau einen.' },
   how: [{ keys: 'Maus / ← →', de: 'Zielen' }, { keys: 'Leertaste / Maus links', de: 'Halten: Schwung holen. Loslassen: werfen' }, { keys: 'A D', de: 'An der Linie entlanggehen' }, { keys: 'W S', de: 'Hoher Bogen oder flach' }, { keys: 'Shift', de: 'Beim Loslassen: Überschlag, der Stock kegelt weiter' }, { keys: 'Leertaste', de: 'Dazwischenrufen, wenn die anderen den Arm hochreißen. Zu früh hilft ihnen' }],
   place: { x: C.x, z: C.z + HL + 1.8, heading: 0 }, radius: 3, hour: 18.2, weather: 'clear', countdown: false,
