@@ -171,7 +171,7 @@ class Partie {
   }
   async schluss() {
     const du = this.siege[0] > this.siege[1], H = this.h, null2 = du && !this.siege[1]; if (null2) this.summe += ZUNULL; this.kam('weit'); this.a.e.oben.classList.add('sk-aus'); if (du) { this.ton('applause', { vol: .5 }); this.garten.jubel?.(); for (let i = 0; i < 54; i++) this.warte(i * .02).then(() => this.t.krume((Math.random() - .5) * 1.5, TH + .05, (Math.random() - .5) * .8, 2.6, wahl(['#d9a441', '#b5392b', '#2b7049', '#f3ead6', '#3f7fa0']), .017)); H.miene(.2, { braue: .9, t: 6 }); } else { H.miene(1, { t: 6 }); H.lachen(2); if (H.t.kruege[1].voll > .2) H.trink({ dauer: 1.2, schluck: .5 }); } this.sag(du ? 'du_partie' : 'er_partie', 1, {}, { wichtig: true }); this.ctx.save.set('skat.tipps', this.tippAn && !this.gelernt()); this.ctx.save.set('skat.pech', du ? 0 : this.ctx.save.get('skat.pech', 0) + 1); await this.warte(2.6);
-    const [a, b] = this.siege, s = this.summe, z = `${a}:${b} nach Runden${null2 ? `, dafür ${ZUNULL} Punkte extra` : ''}.`; this.phase = 'aus'; this.kam('karte'); this.a.e.blase.classList.remove('an'); this.g.finish(s, { text: { de: `${z} ${du ? null2 ? 'Wolfgang sucht seine Brille und eine Ausrede.' : 'Wolfgang will Revanche. Und seine Brille.' : b === 2 && a ? 'Knapp. Wolfgang nennt das Erfahrung.' : 'Wolfgang erzählt es schon der Kellnerin.'}` }, siege: [a, b] });
+    const [a, b] = this.siege, s = this.summe, z = `${a}:${b} nach Runden${null2 ? `, dafür ${ZUNULL} Punkte extra` : ''}.`; this.phase = 'aus'; this.kam('karte'); this.a.e.blase.classList.remove('an'); this.g.finish(s, { text: { de: `${z} ${du ? null2 ? 'Wolfgang sucht seine Brille und eine Ausrede.' : 'Wolfgang will Revanche. Und seine Brille.' : b === 2 && a ? 'Knapp. Wolfgang nennt das Erfahrung.' : 'Wolfgang erzählt es schon der Kellnerin.'}` }, siege: [a, b], won: du });
   }
   gelernt() { return this.getippt.size >= 4; }
 
@@ -227,7 +227,7 @@ class Partie {
 }
 
 export default {
-  id: 'skat', cat: 'stadt',
+  id: 'skat', cat: 'stadt', wette: true,
   name: { de: 'Skat mit Opa Wolfgang', en: 'Skat with Grandpa Wolfgang' }, desc: { de: 'Offiziersskat zu zweit im Biergarten. Wolfgang ist seit 1971 ungeschlagen, behauptet er. Zwei Rundensiege reichen. Deine Augen sind deine Punkte, jeder Rundensieg bringt 50 dazu.', en: 'Two-player Skat in the beer garden. Best of three rounds, every card point counts.' },
   how: [{ keys: 'Maus / ← →', de: 'Karte wählen', en: 'Choose a card' }, { keys: 'Klick / Leertaste', de: 'Ausspielen', en: 'Play it' }, { keys: 'E', de: 'Prost! Er trinkt, du spickst. Sonst: Finger weg!', en: 'Cheers! He drinks, you peek' }, { keys: 'H', de: 'Tipps an und aus', en: 'Hints on and off' }],
   place: { x: +(ORT.x + sin(ORT.h) * 2.6).toFixed(1), z: +(ORT.z + cos(ORT.h) * 2.6).toFixed(1), heading: ORT.h }, radius: 3, hour: STUNDE[0], weather: 'clear', countdown: false,

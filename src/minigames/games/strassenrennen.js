@@ -31,7 +31,7 @@ export default {
     await W.loadAround(150, 20, 1050).catch?.(() => {});
     const hoehe = s.hoehe = strassenhoehe(ctx), S = s.S = new Strecke(W, { hindernis: hindernisse(ctx) }); raeumen(g, S);
     s.K = new Kulisse(g, S, hoehe); moebel(g, S); g.off.push(() => s.K.dispose()); s.A = new Anzeige(g, S);
-    const merk = ctx.save.get('strassenrennen', {}); s.merk = merk; s.i = clamp(merk.wagen ?? 0, 0, WAGEN.length - 1); s.wette = 0; s.geistAn = !!merk.geist;
+    const merk = ctx.save.get('strassenrennen', {}); s.merk = merk; s.i = clamp(merk.wagen ?? 0, 0, WAGEN.length - 1); s.geistAn = !!merk.geist;
     s.phase = 'laden'; s.t = 0; s.cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), yaw: 0, fov: 60, art: merk.kamera ?? 0, stoss: 0 }; s.bilder = []; s.farbe = new THREE.Color();
     // Feld: Gegner stehen schon da, dein Wagen kommt mit der Wahl
     s.R = new Rennen(S, { wagen: wagen(g), runden: RUNDEN, zufall: () => g.rnd(), leicht: g.opt.story ? Math.min(.1, (merk.pleiten ?? 0) * .034) : 0 }); // in der Geschichte wird Tetzlaff nach jeder Pleite etwas milder
@@ -65,11 +65,11 @@ export default {
 
 // --- Ablauf ---
 function phase(g, p) { g.s.phase = p; g.s.t = 0; g.s.vn = -1; if (p === 'wahl') zeigeWahl(g); if (p === 'ampel') { const s = g.s; s.lampen = 0; s.rpm = .1; s.heiss = 0; s.gruen = 3.35 + g.rnd(0, .9); s.K.ampel(0); s.A.hud(true); } }
-function zeigeWahl(g) { const s = g.s; s.A.wahl({ i: s.i, wette: s.wette, story: g.opt.story, rekord: g.runner.best(g.spec.id), geist: s.merk.geist ? s.geistAn : null }); }
+function zeigeWahl(g) { const s = g.s; s.A.wahl({ i: s.i, wette: g.einsatz, story: g.opt.story, rekord: g.runner.best(g.spec.id), geist: s.merk.geist ? s.geistAn : null }); }
 /** Gamepad in der Wagenwahl: Steuerkreuz oder linker Stick, je Ausschlag einmal */
 function padrichtung(g) { const s = g.s, G = g.input.gamepad; if (!G) return null; const b = (i) => G.buttons[i]?.pressed, x = G.axes[0] ?? 0, y = G.axes[1] ?? 0, r = b(14) || x < -.55 ? 'left' : b(15) || x > .55 ? 'right' : b(12) || y < -.55 ? 'fwd' : b(13) || y > .55 ? 'back' : null, neu = r !== s.padR ? r : null; s.padR = r; return neu; }
 function waehle(g, i) { const s = g.s; if (i === s.i) return; s.i = i; g.sound('click'); g.sound('shift', { vol: .5 }); eigener(g); zeigeWahl(g); s.t = 0; }
-function wette(g) { const s = g.s, geld = g.ctx.save.money ?? 0, L = [0, 5, 10, 25, 50, 100].filter((n) => n <= geld); s.wette = L[(L.indexOf(s.wette) + 1) % L.length] ?? 0; g.sound('coin', { vol: .5 }); zeigeWahl(g); }
+function wette(g) { const geld = g.ctx.save.money ?? 0, L = [0, 5, 10, 25, 50, 100].filter((n) => n <= geld); g.einsatz = L[(L.indexOf(g.einsatz) + 1) % L.length]; g.sound('coin', { vol: .5 }); zeigeWahl(g); }
 function geist(g) { const s = g.s; if (!s.merk.geist) return; s.geistAn = !s.geistAn; g.sound('click'); zeigeWahl(g); }
 function los(g, still = false) {
   const s = g.s; s.A.wahl(null); if (!still) g.sound('success', { vol: .5 }); s.merk = { ...s.merk, wagen: s.i }; g.ctx.save.set('strassenrennen', s.merk);
@@ -150,8 +150,8 @@ function ankunft(g) {
 }
 function tafel(g) { const s = g.s, R = s.R, L = R.alle.map((c) => ({ name: c.ich ? 'Du' : c.name, ich: c.ich, t: R.schaetz(c), ca: c.fertig == null })).sort((a, b) => a.t - b.t || (a.ich ? -1 : 1)); if (s.zielT > .9) s.A.zielkarte({ titel: PLATZTEXT[s.platz - 1][0], text: PLATZTEXT[s.platz - 1][1], liste: L }); }
 function abschluss(g) {
-  const s = g.s, p = s.R.p, ok = s.geschlagen; let text = PLATZTEXT[s.platz - 1].join('. ').replace('!.', '!'); if (s.wette && !g.opt.story) { g.ctx.save.addMoney(ok ? s.wette : -s.wette, 'wette'); text += ok ? ` Wette gewonnen: +${s.wette} €.` : ` Wette verloren: −${s.wette} €. Tetzlaff zählt laut mit.`; g.sound(ok ? 'cash' : 'fail'); }
-  if (s.dreher > 1) text += ` ${s.dreher} Dreher verursacht. Die Werkstatt dankt.`; const info = { platz: s.platz, tetzlaff: ok, wagen: wagen(g).id, text: { de: text } }; if (g.opt.story) { s.merk = { ...s.merk, pleiten: ok ? 0 : (s.merk.pleiten ?? 0) + 1 }; g.ctx.save.set('strassenrennen', s.merk); } if (g.opt.story && !ok) g.fail({ de: 'Tetzlaff war vor dir im Ziel. Du bittest höflich um Revanche. Er lässt bitten.' }); else g.finish(+p.fertig.toFixed(2), info);
+  const s = g.s, p = s.R.p, ok = s.geschlagen; let text = PLATZTEXT[s.platz - 1].join('. ').replace('!.', '!'); if (g.einsatz && !ok) text += ' Tetzlaff zählt dein Geld laut mit.';
+  if (s.dreher > 1) text += ` ${s.dreher} Dreher verursacht. Die Werkstatt dankt.`; const info = { platz: s.platz, tetzlaff: ok, won: ok, wagen: wagen(g).id, text: { de: text } }; if (g.opt.story) { s.merk = { ...s.merk, pleiten: ok ? 0 : (s.merk.pleiten ?? 0) + 1 }; g.ctx.save.set('strassenrennen', s.merk); } if (g.opt.story && !ok) g.fail({ de: 'Tetzlaff war vor dir im Ziel. Du bittest höflich um Revanche. Er lässt bitten.' }); else g.finish(+p.fertig.toFixed(2), info);
 }
 
 // --- Martin, der Schwan ---

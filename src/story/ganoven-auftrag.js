@@ -12,10 +12,11 @@ export class Auftrag {
       if (d < a * .8 || d > b * 1.25 || W.buildingAt(x, z) || W.waterDepth(x, z) > 0 || peds?.schule?.(x, z) || W.collideCircle(x, z, .8, y + .1)?.hit || abs(W.height(x + 2, z) - y) > .7 || gegen && hypot(x - gegen.x, z - gegen.z) < 90) continue; return { x, z, h: random() * 2 * PI };
     } return null;
   }
-  _aufgabe(de) { this.ctx.ui.objective({ de }, { title: { de: TITEL } }); this.meins = true; }
+  _aufgabe(de) { this.ctx.ui.objective({ de }, { title: { de: TITEL } }); }
   /** nur Eigenes abräumen: Schicht, Mission oder Geschichte haben vielleicht schon ihre Aufgabe und ihren Weg gesetzt */
-  _aufgabeWeg() { const { ui, map } = this.ctx; if (this.meins && ui._ziel?.[1]?.title?.de === TITEL) ui.objective(null); this.meins = false; if (this.ziele.includes(map?.ziele?.auftrag?.label?.de)) map.clearRoute(); }
+  _aufgabeWeg() { const { ui, map } = this.ctx; if (ui._ziel?.[1]?.title?.de === TITEL) ui.objective(null); if (this.ziele.includes(map?.ziele?.auftrag?.label?.de)) map.clearRoute(); }
   _marke(o) { this.ctx.ui.marker(this.marke, o && { color: '#7b4b94', ...o }); }
   /** geht zu Fuß davon und verschwindet erst außer Sicht */
-  _geh(p) { if (!p?.aktiv) return; p.stille?.(); this.ctx.peds.los(p); }
+  _geh(p) { if (p) this.ctx.peds.los(p); }
+  _akteur({ name, outfit, female, age, anim }, seed, { x, z, h }) { const p = this.ctx.peds.akteur({ name, outfit, female, age, anim, seed, x, z, h }); p.stummAuf = true; return p; }
 }

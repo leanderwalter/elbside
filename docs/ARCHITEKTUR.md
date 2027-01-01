@@ -191,7 +191,7 @@ Maßstab: rund 6 bis 8,5 Euro je gespielte Minute, egal womit. Wer einen Preis o
 | Zeitung austragen | rund 8 | gerechnet, nicht gemessen: 200 m Weg je Zeitung bei 20 km/h |
 | Pfand (`story/pfand.js`) | rund 6 | gerechnet: höchstens alle 9 s ein Fund, im Schnitt 1,29 €, dazu der Weg zur Annahme |
 | Zettel (`story/zettel.js`) | obendrauf | 4 bis 20 € je Zettel, jeder fünfte 20 € extra; zählen neben allem anderen mit |
-| Wetten (`minigames/runner.js`, `wette: true` im Spiel) | je Runde | 5 bis 50 € auf Sieg, sonst weg; Flunkyball, Boule, Tennis, Wikingerschach |
+| Wetten (`minigames/runner.js`, `wette: true` im Spiel) | je Runde | 5 bis 50 € auf Sieg, sonst weg; Flunkyball, Skat, Boule, Tennis, Tischtennis, Wikingerschach; Straßenrennen bis 100 € in der eigenen Wahl |
 | Schulden eintreiben (`story/ganoven-inkasso.js`) | 3 bis 5 min | 20 bis 130 €, danach 2 bis 4 min Pause |
 | Prämien in Aufträgen | obendrauf | 8 € je Eins im Zeugnis, 20 € je geschafftem Ziel beim goldenen Schwan (`PRAEMIE`) |
 

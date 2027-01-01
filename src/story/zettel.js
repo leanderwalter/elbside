@@ -28,7 +28,7 @@ const ZETTEL = [
   { id: 'pfand', titel: 'Gib sechsmal Pfand ab', text: 'Sechs Funde, auch auf einen Schlag. Steht überall am Straßenrand.', n: 6, geld: 8, ereignis: 'pfand:abgabe', zaehlt: (e) => e.n },
   { id: 'sitzen', titel: 'Setz dich auf eine Bank', text: 'Ja, wir bezahlen dich fürs Sitzen. Andere nennen das Büro.', n: 1, geld: 4, ereignis: 'furniture:sit' },
   { id: 'bolle', titel: 'Häng die Polizei ab', text: 'Wir kennen uns nicht.', n: 1, geld: 14, ereignis: 'police:end', zaehlt: (e) => e.art === 'entkommen' },
-  { id: 'wette', titel: 'Gewinn eine Wette', text: 'Flunkyball, Boule, Tennis oder Wikingerschach. Einsatz steht auf der Startkarte.', n: 1, geld: 10, ereignis: 'minigame:end', zaehlt: (e) => e.gewinn > 0 },
+  { id: 'wette', titel: 'Gewinn eine Wette', text: 'Flunkyball, Skat, Boule, Tennis und so weiter. Einsatz steht auf der Startkarte.', n: 1, geld: 10, ereignis: 'minigame:end', zaehlt: (e) => e.gewinn > 0 },
   { id: 'inkasso', titel: 'Treib für Manni Schulden ein', text: 'Steht im Handy unter „Krumme Dinger“. Freundlich geht auch.', n: 1, geld: 12, ereignis: 'ganoven:inkasso', frei: (ctx) => !!ctx.ganoven?.st.frei },
   { id: 'umschlag', titel: 'Hol einen Umschlag ab, der keine Falle ist', text: 'Erst Beweisfoto, dann Brief, dann Herzklopfen.', n: 1, geld: 14, ereignis: 'ganoven:foto', zaehlt: (e) => !e.falle, frei: (ctx) => !!ctx.ganoven?.st.frei },
   { id: 'riesenrad', titel: 'Fahr zwei Runden Riesenrad', text: 'Kostet nichts. Aussteigen unterwegs kostet sehr viel.', n: 2, geld: 8, ereignis: 'weihnachtsmarkt:riesenrad', zaehlt: (e) => e.runden, frei: winter },

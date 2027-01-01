@@ -20,7 +20,7 @@ export default {
   async init(ctx) {
     this.ctx = ctx; const one = ctx.query.get('games')?.split(',');
     await Promise.all(Object.entries(files).map(async ([p, f]) => { if (one && !one.some((o) => p.endsWith(`/${o}.js`))) return; try { const d = (await f()).default; for (const s of Array.isArray(d) ? d : [d]) { this.list.push(s); this.byId[s.id] = s; } } catch (e) { console.error('[minispiel]', p, e); } }));
-    this.list.sort((a, b) => a.id < b.id ? -1 : 1); addEventListener('pagehide', () => this.active?.einsatzWeg());
+    this.list.sort((a, b) => a.id < b.id ? -1 : 1); addEventListener('pagehide', () => this.active?.einsatzWeg()); ctx.bus.on('save:reset', () => { if (this.active) this.active.einsatz = 0; }); // „Alles löschen“ lädt neu: Der neue Spielstand schuldet keinem was
     for (const s of this.list) if (s.place) ctx.interact.add({ x: s.place.x, z: s.place.z, r: s.radius ?? 3, prio: 1, label: () => ({ de: s.name.de + ' · Mitspielen', en: 'Play ' + s.name.en }), enabled: () => !this.active && !!s.place && !this.vorrang() && (!s.enabled || s.enabled(ctx)), action: () => this.start(s.id) });
   },
   /** Geschichte geht vor: Startplätze bieten sich nicht an, solange ein Kapitel läuft und die Szene hier etwas will. Das heißt: eine goldene Marke der Geschichte steht näher als 40 m,
@@ -34,7 +34,7 @@ export default {
   fmt(s, v) { if (v == null) return '–'; if (s.score?.fmt) return glatt(s.score.fmt(v)); const u = s.score?.unit ?? ''; if (u === 's') { const w = Math.round(v * 10) / 10; return w >= 60 ? `${Math.floor(w / 60)}:${komma(w % 60, 1).padStart(4, '0')}` : komma(w, 1) + ' s'; } return glatt((Number.isInteger(v) ? v : komma(v, 1)) + ' ' + t(u)); },
   /** startet ein Spiel; opt.story: von der Geschichte gerufen (keine Karten), opt.nochmal: gleich noch einmal (ohne Startkarte), opt.heim: {x, z, y?, h} Rückweg des ersten Versuchs, opt.einsatz: vorgewählte Wette in Euro. Gibt Promise<{score, medal, failed}> */
   async start(id, opt = {}) {
-    const s = this.byId[id], { ctx } = this; if (!s || this.active) return null; const jagd = !opt.story && !opt.nochmal && ctx.traffic?.police?.f?.sperrt(); if (jagd) { ctx.ui.toast?.({ de: jagd }, { icon: 'auto' }); return null; } const L = this.letzt; if (L?.id === id && performance.now() - L.t < 1500) opt = { nochmal: true, ...opt }; this.letzt = null; /* „Neustart“ im Pausenmenü: abbrechen und gleich wieder starten */ const g = new Game(ctx, s, opt, this); this.active = g; ctx.bus.emit('minigame:start', { id }); ctx.input.unlock();
+    const s = this.byId[id], { ctx } = this; if (!s || this.active) return null; const jagd = !opt.story && !opt.nochmal && ctx.traffic?.police?.f?.sperrt(); if (jagd) { ctx.ui.toast?.({ de: jagd }, { icon: 'auto' }); return null; } const L = this.letzt; if (L?.id === id && performance.now() - L.t < 1500) opt = { nochmal: true, ...opt, einsatz: 0 }; this.letzt = null; /* „Neustart“ im Pausenmenü: abbrechen und gleich wieder starten */ const g = new Game(ctx, s, opt, this); this.active = g; ctx.bus.emit('minigame:start', { id }); ctx.input.unlock();
     const back = { x: ctx.player.pos.x, z: ctx.player.pos.z, y: ctx.player.pos.y, h: ctx.player.heading }; g.back = opt.heim ?? back; let res = null;
     const bau = this.bau = new Aufbau(ctx, s.name, !this.gebaut.has(id)), raus = () => { if (g.result) throw 'quit'; }; g.raus = () => bau.nein(); // hinter der Blende wird gebaut; so lange liegt die Startkarte oder ein Zettel darüber (core/aufbau.js)
     try {
@@ -67,7 +67,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Werkzeugkasten eines laufenden Spiels. Alles, was hierüber angelegt wird, verschwindet am Ende von selbst. */
 class Game {
-  constructor(ctx, spec, opt, runner) { Object.assign(this, { ctx, spec, opt, runner, THREE: ctx.THREE, input: ctx.input, world: ctx.world, time: 0, s: {}, ticks: [], errors: 0, running: false, left: null }); this.einsatz = spec.wette && !opt.story ? setzbar(ctx, opt.einsatz ?? 0) : 0; this.root = new ctx.THREE.Group(); this.root.name = 'minispiel:' + spec.id; ctx.scene.add(this.root); this.off = []; this.done = new Promise((r) => { this.resolve = r; }); this.rows = new Map(); let a = 1; for (const c of spec.id) a = a * 31 + c.charCodeAt(0) >>> 0; this.seed = a; }
+  constructor(ctx, spec, opt, runner) { Object.assign(this, { ctx, spec, opt, runner, THREE: ctx.THREE, input: ctx.input, world: ctx.world, time: 0, s: {}, ticks: [], errors: 0, running: false, left: null }); this.einsatz = opt.story ? 0 : setzbar(ctx, opt.einsatz ?? 0); this.root = new ctx.THREE.Group(); this.root.name = 'minispiel:' + spec.id; ctx.scene.add(this.root); this.off = []; this.done = new Promise((r) => { this.resolve = r; }); this.rows = new Map(); let a = 1; for (const c of spec.id) a = a * 31 + c.charCodeAt(0) >>> 0; this.seed = a; }
   /** reproduzierbarer Zufall 0..1 */
   rnd(a = 0, b = 1) { this.seed = this.seed * 1664525 + 1013904223 >>> 0; return a + this.seed / 4294967296 * (b - a); }
   add(o) { this.root.add(o); this.ctx.lichter?.dazu(o); return o; }
@@ -81,8 +81,8 @@ class Game {
   score(n) { this.points = (this.points ?? 0) + n; this.hud('points', this.spec.score?.label ?? { de: 'Punkte', en: 'Points' }, this.points); return this.points; }
   finish(score, info = {}) { if (!this.running) return; this.running = false; this.result = { score, ...info }; this.resolve(this.result); }
   fail(text) { if (!this.running) return; this.running = false; this.result = { score: null, failed: true, text }; this.resolve(this.result); }
-  /** offene Wette (Einsatz von der Startkarte oder, beim Straßenrennen, s.wette): Wer abbricht, neu startet oder die Seite schließt, verliert den Einsatz. Im Ziel rechnet das Spiel selbst ab (strassenrennen.js, abschluss) */
-  einsatzWeg() { const { s, opt, ctx } = this, w = this.running && !opt.story && !['laden', 'wahl'].includes(s.phase) && !(s.phase === 'ziel' && s.geschlagen) ? this.einsatz || s.wette : 0; if (!(w > 0)) return; this.einsatz = s.wette = 0; ctx.save.addMoney(-w, 'wette'); ctx.ui.toast({ de: `Aufgegeben. Der Einsatz bleibt beim Gegner: −${w} €.` }, { icon: 'muenze' }); }
+  /** offene Wette (einsatz: von der Startkarte oder aus der Wahl beim Straßenrennen): Wer abbricht, neu startet oder die Seite schließt, verliert sie. Abgerechnet wird sonst in runner.start. In der Wahl und nach gewonnener Zieleinfahrt (s.geschlagen) kostet Gehen nichts */
+  einsatzWeg() { const { s, ctx, einsatz: w } = this; if (!w || !this.running || s.phase === 'wahl' || s.geschlagen) return; this.einsatz = 0; ctx.save.addMoney(-w, 'wette'); ctx.ui.toast({ de: `Aufgegeben. Der Einsatz bleibt beim Gegner: −${w} €.` }, { icon: 'muenze' }); }
   quit() { this.einsatzWeg(); this.running = false; this.result = { score: null, failed: true, quit: true }; this.resolve(this.result); this.raus?.(); }
   tick(f) { this.ticks.push(f); return () => { this.ticks = this.ticks.filter((x) => x !== f); }; }
   collider(c) { const k = this.world.addCollider(c); this.off.push(() => this.world.removeCollider(k)); return k; }
@@ -132,7 +132,7 @@ class Riegel {
 function show(ctx, html, ergebnis = false, bau = null, setze = null) {
   return new Promise((res) => {
     const R = ctx.minigames, d = document.createElement('div'); d.className = bau ? 'mg-card bau' : 'mg-card'; d.innerHTML = html + (bau?.fuss() ?? ''); const riegel = ergebnis ? R.riegel = new Riegel(d) : null, close = ctx.ui.panel(d, { modal: true });
-    const end = (v) => { if (v === 'ok' && bau && !bau.steht) return bau.merken(() => end('ok')); bau?.karteZu(); removeEventListener('keydown', key); if (riegel) { riegel.weg(); R.riegel = null; } close(); res(v); }, key = (e) => { if (e.target.closest?.('[data-e]') && /^(Enter|Space)$/.test(e.code)) return; if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); if (!e.repeat && !riegel?.rest) end('ok'); } if (e.code === 'Escape') end('no'); if (e.code === 'KeyR' && ergebnis) end('again'); }; addEventListener('keydown', key); bau?.karte(d, end);
+    const end = (v) => { if (v === 'ok' && bau && !bau.steht) return bau.merken(() => end('ok')); bau?.karteZu(); removeEventListener('keydown', key); if (riegel) { riegel.weg(); R.riegel = null; } close(); res(v); }, key = (e) => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); if (!e.repeat && !riegel?.rest) end('ok'); } if (e.code === 'Escape') end('no'); if (e.code === 'KeyR' && ergebnis) end('again'); }; addEventListener('keydown', key); bau?.karte(d, end);
     d.addEventListener('click', (e) => { const w = e.target.closest('[data-e]'); if (w) { setze(+w.dataset.e); for (const x of d.querySelectorAll('[data-e]')) x.ariaPressed = x === w; return; } const b = e.target.closest('[data-v]'); if (b && !(e.detail === 0 && riegel?.rest)) end(b.dataset.v); }); setTimeout(() => d.querySelector('[data-v=ok]')?.focus(), 50); // detail 0: Klick kam von Taste oder Gamepad (ui.js)
   });
 }

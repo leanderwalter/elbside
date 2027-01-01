@@ -8,9 +8,9 @@ export class Foto extends Auftrag {
   constructor(sys) { super(sys, 'ganoven:foto', ['Hier irgendwo', 'Umschlag']); this.knopf = false;
     sys.ctx.interact.add({ object3d: { get position() { return sys.ctx.player.pos; } }, r: 1, prio: 1.2, label: { de: 'Beweisfoto' }, enabled: () => this.knopf && this.phase === 'suchen' && !sys.ctx.cam?.photo, action: () => this._knips() }); } // prio > 1: Neben einem parkenden Auto soll F fotografieren, nicht einsteigen
   start() {
-    const { ctx } = this, P = ctx.player.pos; if (this.phase || this.pause > 0) return false; const o = this._stelle(P.x, P.z, 130, 300); if (!o) { ctx.ui.toast({ de: 'Hier ist gerade niemand peinlich. Versuch’s in der Stadt.' }, { icon: 'foto' }); return false; }
+    const { ctx } = this, P = ctx.player.pos, o = this._stelle(P.x, P.z, 130, 300); if (!o) return void ctx.ui.toast({ de: 'Hier ist gerade niemand peinlich. Versuch’s in der Stadt.' }, { icon: 'foto' });
     this.wer = this._wer(PEINLICH); this.o = o; this.phase = 'suchen'; this.verdacht = 0; this.drehT = 3; this.weit = null; const a = random() * 2 * PI; this.kreis = { x: o.x + cos(a) * 18, z: o.z + sin(a) * 18 };
-    ctx.map?.setRoute?.(this.kreis.x, this.kreis.z, { label: { de: 'Hier irgendwo' } }); ctx.ui.toast({ de: `Gesucht: ${this.wer.name}, ${this.wer.was}. Ein Foto davon wäre was wert.` }, { icon: 'foto', ms: 7000 }); this._ziel(); return true;
+    ctx.map?.setRoute?.(this.kreis.x, this.kreis.z, { label: { de: 'Hier irgendwo' } }); ctx.ui.toast({ de: `Gesucht: ${this.wer.name}, ${this.wer.was}. Ein Foto davon wäre was wert.` }, { icon: 'foto', ms: 7000 }); this._ziel();
   }
   _ziel() { this._aufgabe({ suchen: `Finde ${this.wer?.name} und mach heimlich ein Foto`, umschlag: this.falle && this.falle.p ? 'Hol den Umschlag. Oder warte, bis der Zeitungsleser geht' : 'Hol den Umschlag am Papierkorb' }[this.phase]); }
   ende(pause = 150) { const { ctx } = this; this._geh(this.p); this.p = null; this._umschlagWeg(); this.phase = null; this.pause = pause; this._marke(null); ctx.ui.progress?.('verdacht', null); this.knopf = false; this._aufgabeWeg(); }
@@ -25,7 +25,7 @@ export class Foto extends Auftrag {
   }
   _suchen(dt, P, q) {
     const { ctx } = this, o = this.o, d = hypot(o.x - q.x, o.z - q.z); if (d > 700) { this.ende(20); return void ctx.ui.toast({ de: 'Zu weit weg. Da ist jetzt niemand mehr peinlich.' }, { icon: 'foto' }); }
-    if (d < 95 && !this.p) { const w = this.wer, p = this.p = ctx.peds.akteur({ name: w.name, outfit: w.outfit, female: w.female, age: w.age, seed: 5200 + this.alt, x: o.x, z: o.z, h: o.h, anim: w.anim }); p.stummAuf = true; } const p = this.p; if (!p) { this._fern(true); return; } if (!p.aktiv) return this.ende(60);
+    if (d < 95) this.p ??= this._akteur(this.wer, 5200 + this.alt, o); const p = this.p; if (!p) { this._fern(true); return; } if (!p.aktiv) return this.ende(60);
     const n = hypot(p.pos.x - q.x, p.pos.z - q.z); this._fern(n > 48);
     if ((this.drehT -= dt) <= 0 && this.wer.anim !== 'sleep') { this.drehT = 3.5 + random() * 4; p.hz = random() * 2 * PI; } // guckt sich um
     // Verdacht: Blickfeld, Nähe, Rennen, Waffe, Motor
@@ -52,18 +52,18 @@ export class Foto extends Auftrag {
   }
   _umschlag(dt, P, q) {
     const { ctx } = this, F = this.falle, o = this.u, d = hypot(o.x - q.x, o.z - q.z); if (d > 1500) return this.ende(20); if (!F || F.weg) return;
-    if (!F.p && d < 85) { const a = o.h + 1.2; F.p = ctx.peds.akteur({ name: 'Mann mit Zeitung', outfit: 'regen', female: false, age: 44, seed: 5301, x: o.x + sin(a) * 4.5, z: o.z + cos(a) * 4.5, h: a, anim: 'read' }); F.p.stummAuf = true; this._ziel(); }
+    if (!F.p && d < 85) { const a = o.h + 1.2; F.p = this._akteur({ name: 'Mann mit Zeitung', outfit: 'regen', female: false, age: 44, anim: 'read' }, 5301, { x: o.x + sin(a) * 4.5, z: o.z + cos(a) * 4.5, h: a }); this._ziel(); }
     if (F.p && d < 45 && !F.sagt) { F.sagt = true; ctx.ui.toast({ de: 'Da steht einer und liest Zeitung. Die Zeitung ist von letzter Woche. Und verkehrt herum.' }, { icon: 'warnung', ms: 7000 }); }
     if (F.sagt && d > 14) { F.t += dt; if (F.t > F.geht) { F.weg = true; const p = F.p; F.p = null; p.sage('Kommt ja doch keiner. Mittag.', 2.6); ctx.peds.los(p); this._ziel(); ctx.ui.toast({ de: 'Der Zeitungsleser macht Mittag. Jetzt.' }, { icon: 'haken' }); } }
   }
   _nimm() {
     const { ctx } = this, F = this.falle, n = this.summe, da = F && !F.weg; ctx.audio?.play?.('paper', { vol: .8 }); ctx.player.person?.play?.('bow', { once: true });
     if (da) { const p = F.p; F.p = null; if (p?.aktiv) { p.richte(ctx.player.pos.x, ctx.player.pos.z); p.spiel('point'); p.sage('Zugriff! Äh. Halt! Moment, meine Zeitung!', 3.5); setTimeout(() => { if (p.aktiv) ctx.peds.los(p); }, 5000); } this.ende(200); ctx.traffic?.police?.gemeldet?.('klau', 4); ctx.ui.toast({ de: 'Falle! Im Umschlag: ein Rezept für Kartoffelsalat. Und 3 Euro Porto.' }, { icon: 'warnung', ms: 6000 }); this.s.verdient(3, 'erpressung'); }
-    else { ctx.audio?.play?.('cash', { vol: .6 }); this.s.verdient(n, 'erpressung'); ctx.ui.toast({ de: `${geld(n)}, in kleinen Scheinen, nicht nummeriert. Einer riecht nach Bockwurst.` }, { icon: 'muenze' }); this.s.st.fotos = (this.s.st.fotos ?? 0) + 1; this.s.merke(); } ctx.bus.emit('ganoven:foto', { summe: da ? 3 : n, falle: !!da }); if (!da) this._nachschlag(n);
+    else { ctx.audio?.play?.('cash', { vol: .6 }); this.s.verdient(n, 'erpressung'); ctx.ui.toast({ de: `${geld(n)}, in kleinen Scheinen, nicht nummeriert. Einer riecht nach Bockwurst.` }, { icon: 'muenze' }); this.s.st.fotos = (this.s.st.fotos ?? 0) + 1; this.s.merke(); } ctx.bus.emit('ganoven:foto', { summe: da ? 3 : n, falle: !!da }); if (!da) this.risiko < .7 ? this._nachschlag(n) : this.ende(200);
   }
-  /** Er hat gezahlt. Also zahlt er vielleicht noch mal */
+  /** Er hat gezahlt. Also zahlt er vielleicht noch mal, ein- bis dreimal, je nachdem wie frech es losging */
   async _nachschlag(n) {
     const { ui, player } = this.ctx, mehr = round(n * 1.3 / 5) * 5; this._umschlagWeg(); this._marke(null); this._aufgabeWeg(); this.phase = 'fordern'; player.lock('ganovenfoto'); let k = -1;
-    try { k = await ui.dialog({ name: 'Manni', text: { de: aus(NACHSCHLAG) }, options: [{ de: `Zweiter Brief, ${geld(mehr)}` }, { de: 'Reicht. Man muss auch gönnen können.' }] }); } finally { player.unlock('ganovenfoto'); } if (this.phase !== 'fordern') return; if (k === 0) this._brief(mehr, min(.85, this.risiko + .2)); else this.ende(200);
+    try { k = await ui.dialog({ name: 'Manni', text: { de: aus(NACHSCHLAG) }, options: [{ de: `Zweiter Brief, ${geld(mehr)}` }, { de: 'Reicht. Man muss auch gönnen können.' }] }); } finally { player.unlock('ganovenfoto'); } if (this.phase !== 'fordern') return; if (k === 0) this._brief(mehr, this.risiko + .2); else this.ende(200);
   }
 }
