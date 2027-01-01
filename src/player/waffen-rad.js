@@ -3,7 +3,7 @@
 // waffe.js ruft je Bild schritt(I, L) -> 'offen' (alles andere schweigt) | 'kurz' (angetippt) | null; zu() räumt ab, darf immer
 import './waffen-rad.css';
 import { umriss } from './waffen-anzeige.js';
-const { sin, cos, hypot, atan2, round, min, max, PI } = Math, HALTEN = 250, KNAPP = 200, TRAEGE = .12, STILL = ['waffenwahl', 'winken', 'radio', 'fire', 'aim', 'waffe', 'map', 'photo', 'camera', 'phone', 'schwalbe', 'job', 'lights', 'skip', 'horn', 'use', 'talk', 'enter', 'cancel', 'schanze'];
+const { sin, cos, hypot, atan2, round, min, max, PI } = Math, HALTEN = 250, KNAPP = 200, TRAEGE = .12, STILL = ['waffenwahl', 'winken', 'radio', 'fire', 'aim', 'zielen', 'waffe', 'map', 'photo', 'camera', 'phone', 'schwalbe', 'job', 'lights', 'skip', 'horn', 'use', 'talk', 'enter', 'cancel', 'schanze'];
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]), INNEN = 47, AUSSEN = 99; // Halbmesser in Hundertsteln des Rads
 const RAD = { radLinks: -1, radRechts: 1, radHoch: 0, radRunter: 0 };
 export class WaffenRad {

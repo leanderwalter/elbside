@@ -11,7 +11,7 @@ export class Panik {
   /** wer zu treffen ist: Eintrag für waffe.gaeste, je Gast einmal gebaut */
   ziel(g) {
     if (g.ziel !== undefined) return g.ziel; if (g.kind) return g.ziel = null; const ich = this;
-    return g.ziel = { pos: { x: 0, y: 0, z: 0 }, groesse: 1.74, rund: .32, gast: { o3: null, treffbar: () => !g.tot && !g.fort && g.da !== false && ich.frei(), getroffen: (d, wo) => ich.treffer(g, d, wo) } };
+    return g.ziel = { pos: { x: 0, y: 0, z: 0 }, groesse: 1.74, rund: .32, gast: { o3: null, wort: 'Erwischt', treffbar: () => !g.tot && !g.fort && g.da !== false && ich.frei(), getroffen: (d, wo) => ich.treffer(g, d, wo) } };
   }
   /** alle auf dem Markt; menge(g) = die Instanzen, zu denen er gehört */
   alle() { return [...this.L.alle, ...this.L.fest]; }

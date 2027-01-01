@@ -3,6 +3,7 @@ import * as THREE from 'three';
 const FONT = 30, PAD = 24, MAXW = 460, LH = 38, K = 1.26, pool = []; let folge = 0; const w = new THREE.Vector3(), q = new THREE.Vector3();
 const round = (g, x, y, a, b, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + a, y, x + a, y + b, r); g.arcTo(x + a, y + b, x, y + b, r); g.arcTo(x, y + b, x, y, r); g.arcTo(x, y, x + a, y, r); g.closePath(); };
 export class Bubble {
+  static zart = 1; // Deckkraft aller Blasen: Wer zielt, will die Leute sehen, nicht ihre Sätze (player/waffen-anzeige.js)
   static hell = 1; // Ausgleich für die Tonwertkurve der Nachbearbeitung, sonst wird das Weiß grau
   static offen = new Set(); // Blasen, die gerade etwas sagen: wo = Fußpunkt in der Welt, W·f × H·f = Größe in Bildpunkten, seit = zuletzt gezeichnet (ui.js hält die Zielmarken davon frei)
   static tabu = null; // Kasten der Mission im Bild { left, top, right, bottom }: Was dahinter säße, wird weggelassen statt halb verdeckt
@@ -21,7 +22,7 @@ export class Bubble {
   /** Schrift am Laptop rund 22 px bis 15 m, danach schrumpft sie langsam auf 15; wer weiter als 30 m weg ist, wird ausgeblendet, statt unlesbar klein zu werden. -> false, wenn vorbei */
   update(dt, cam, vh, scale) {
     this.t += dt; const { t, life, sprite } = this; if (t > life + .18) return false; const m = sprite.parent; if (m) { w.setFromMatrixPosition(m.matrixWorld); }
-    const d = Math.max(1.4, w.distanceTo(cam.position)), px = 2 * Math.tan(cam.fov * Math.PI / 360) / vh, near = d < 15 ? d : 15 + (Math.min(d, 36) - 15) * .5, a = t < .2 ? 1 + 2.2 * Math.pow(t / .2 - 1, 3) + 1.2 * Math.pow(t / .2 - 1, 2) : t > life ? 1 - (t - life) / .18 : 1, s = px * near * Math.max(.78, vh / 720) * .52 * K * Math.max(.01, a) / scale; sprite.scale.set(this.W * s, this.H * s, 1); this.mat.color.setScalar(Bubble.hell); this.mat.opacity = Math.min(1, a) * (d > 30 ? Math.max(0, 1 - (d - 30) / 5) : 1); sprite.visible = this.mat.opacity > .02; if (m) { (this.wo ??= new THREE.Vector3()).copy(sprite.position).applyMatrix4(m.matrixWorld); this.gr = s * scale; this.f = this.gr / px / d; this.seit = performance.now(); this.#stapeln(cam, vh, dt); } return true;
+    const d = Math.max(1.4, w.distanceTo(cam.position)), px = 2 * Math.tan(cam.fov * Math.PI / 360) / vh, near = d < 15 ? d : 15 + (Math.min(d, 36) - 15) * .5, a = t < .2 ? 1 + 2.2 * Math.pow(t / .2 - 1, 3) + 1.2 * Math.pow(t / .2 - 1, 2) : t > life ? 1 - (t - life) / .18 : 1, s = px * near * Math.max(.78, vh / 720) * .52 * K * Math.max(.01, a) / scale; sprite.scale.set(this.W * s, this.H * s, 1); this.mat.color.setScalar(Bubble.hell); this.zart = (this.zart ?? 1) + (Bubble.zart - (this.zart ?? 1)) * Math.min(1, dt * 9); this.mat.opacity = Math.min(1, a) * this.zart * (d > 30 ? Math.max(0, 1 - (d - 30) / 5) : 1); sprite.visible = this.mat.opacity > .02; if (m) { (this.wo ??= new THREE.Vector3()).copy(sprite.position).applyMatrix4(m.matrixWorld); this.gr = s * scale; this.f = this.gr / px / d; this.seit = performance.now(); this.#stapeln(cam, vh, dt); } return true;
   }
   /** Reden zwei nebeneinander, rückt die jüngere Blase über die ältere, statt sie zu verdecken */
   #stapeln(cam, vh, dt) {

@@ -49,7 +49,7 @@ export default class Blitzableiter {
   }
   _schlag(z, von, n) {
     const { ctx, w } = this, q = z.q; this._ort(z, P); const x = P.x, y = P.y, zz = P.z, dx = x - von.x, dz = zz - von.z, l = hypot(dx, dz) || 1; this.B.glanz(x, y, zz, z.art === 'auto' ? 1.7 : 1.15, .2); const g = ctx.world.ground(x, zz, y, .5).y; this.B.boden(x, g + .06, zz, z.art === 'auto' ? 5.5 : 3.6, .75); this._funken(x, y, zz, 9); w.treffT = .22;
-    if (z.art === 'auto') return this._strom(q, x, y, zz); if (q.gast) return void q.gast.getroffen?.({ x: dx / l, y: .3, z: dz / l }, { x, y, z: zz });
+    if (z.art === 'auto') return this._strom(q, x, y, zz); if (q.gast) return w.gast(q, { x: dx / l, y: .3, z: dz / l }, { x, y, z: zz }, true);
     const D = this.S.nimm('ped', q, dx / l, dz / l); if (!D) return; z.D = D; const L = q.liegen, gilt = D.polizist ? () => !q.tot : () => !!q.tot && q.liegen === L, fig = D.fig; if (D.polizist) q.p.play?.('fall', { once: false, speed: 3.4 }); else q.figur.play?.('fall', { once: false, speed: 3.4 }); this.opfer.push({ D, t: 0, dx: dx / l, dz: dz / l, y: D.p.y, fig, gilt }); if (this.opfer.length > 8) this.S.los(this.opfer.shift().D);
     if (n < 4) this.B.knochen(fig, HALT, () => D.da() && fig.object3d?.visible !== false); this.F?.setz(fig, gilt); this.qualm.push({ fig, gilt, t: 0, d: rr(4.5, 6), n: 0 }); if (this.qualm.length > 10) this.qualm.shift(); ctx.bus.emit('waffe:treffer', { art: q.polizist ? 'polizist' : 'ped', ped: q, x, y, z: zz, feuer: true });
   }

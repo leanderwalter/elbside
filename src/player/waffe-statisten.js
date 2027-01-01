@@ -24,7 +24,7 @@ export class Statisten {
   }
   _eintrag(f) {
     const e = f.object3d.matrixWorld.elements, pos = { get x() { return e[12]; }, get y() { return e[13]; }, get z() { return e[14]; } };
-    return { statist: true, p: f, pos, groesse: f.height ?? 1.75, gast: { o3: f.object3d, person: f, treffbar: () => !f.gone && !f.flach && this.frei() && !this.w._schule(e[12], e[14]), getroffen: (d) => this._faellt(f, d) } };
+    return { statist: true, p: f, pos, groesse: f.height ?? 1.75, gast: { o3: f.object3d, wort: 'Erwischt', person: f, treffbar: () => !f.gone && !f.flach && this.frei() && !this.w._schule(e[12], e[14]), getroffen: (d) => this._faellt(f, d) } };
   }
   _faellt(f, d) {
     if (f.flach) return; const { ctx } = this, o = f.object3d, e = o.matrixWorld.elements, h = wrap(atan2(d.x, d.z) - atan2(e[8], e[10])), L = { t: 0, eltern: o.parent, ped: this.ped.get(f), p: o.position.clone(), r: o.rotation.y + (SITZT.test(f.anim) || abs(h) > 1.9 ? 0 : h) }, pos = { x: e[12], y: e[13] + 1.2, z: e[14] }; // Gesicht zum Schuss: fällt nach hinten
