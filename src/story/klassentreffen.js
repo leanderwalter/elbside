@@ -1,5 +1,5 @@
 // Klassentreffen auf dem Hof der Hundertwasserschule: Franzi, Rico, Nadine, Marko und Steffen (alle Ende zwanzig, Abi vor zehn Jahren) stehen herum, werfen sich den Ball zu und suchen jemanden für die sechste Flasche.
-// Wer auf den Hof kommt, wird gerufen (RUF m) und gefragt (FRAGE m): Ja startet das Minispiel „flunky“, Später hält PAUSE Sekunden und bis man einmal weg war. Danach fragen sie wieder.
+// Wer auf den Hof kommt, wird gerufen (RUF m) und gefragt (FRAGE m): Ja startet das Minispiel „flunky“ (auf Wunsch um Geld, der Einsatz steht auf der Startkarte), Später hält PAUSE Sekunden und bis man einmal weg war. Danach fragen sie wieder.
 // Vorn an der Schule sieht man den Hof nicht: Wer noch nie gefragt wurde, hört sie von weitem (FERN m) und bekommt eine Marke, bis er da ist.
 // Kein Auftrag und kein Kapitel: Läuft irgendwo ein Spiel, eine Mission oder ein Film, ist der Hof leer. Gebaut wird erst in der Nähe, je Bild ein Stück (core/takt.js).
 import * as THREE from 'three';
@@ -73,8 +73,8 @@ export default {
   },
   async fragen() {
     const { ctx } = this, { ui, player, save } = ctx, e = ctx.edition?.winter ? 'winter' : 'sommer', S = save.get('flunky', {}), F = this.da?.P.franzi; if (this.redet || !F) return false; this.redet = true; this.war = true; this.pause = PAUSE; ui.subtitle('', '');
-    F.p.play('talk'); const x = this.gespielt || S.mal ? zieh(HOF.revanche) : S.gefragt ? zieh(HOF.wieder) : zieh(HOF.frage[e]); save.set('flunky', { ...S, gefragt: true }); let i = -1; try { i = await ui.dialog({ name: WER, portrait: LEUTE.franzi.o, voice: false, text: { de: x }, options: [{ de: HOF.ja }, { de: HOF.nein }] }); } finally { this.redet = false; }
-    if (this.da) F.p.play('idle'); if (i === 0 && this.frei()) { ctx.minigames.start('flunky'); return true; } if (i >= 0 && this.da) { ui.subtitle(WER, { de: zieh(HOF.spaeter) }, 3200, { voice: false }); F.p.play('shrug', { once: true }); } return false;
+    F.p.play('talk'); const x = this.gespielt || S.mal ? zieh(HOF.revanche) : S.gefragt ? zieh(HOF.wieder) : zieh(HOF.frage[e]); save.set('flunky', { ...S, gefragt: true }); let i = -1; try { i = await ui.dialog({ name: WER, portrait: LEUTE.franzi.o, voice: false, text: { de: x }, options: [HOF.ja, HOF.geld, HOF.nein].map((de) => ({ de })) }); } finally { this.redet = false; }
+    if (this.da) F.p.play('idle'); if ((i === 0 || i === 1) && this.frei()) { ctx.minigames.start('flunky', { einsatz: i ? 10 : 0 }); return true; } if (i >= 0 && this.da) { ui.subtitle(WER, { de: zieh(HOF.spaeter) }, 3200, { voice: false }); F.p.play('shrug', { once: true }); } return false;
   },
   update(dt) {
     if (!this.an) return; const { ctx } = this, S = ctx.player.vehicle ?? ctx.player, p = S.pos, d = this.d = hypot(p.x - ORT.x, p.z - ORT.z); if (this.pause > 0) this.pause -= dt; if (d > RAUS) { this.war = this.gerufen = false; }

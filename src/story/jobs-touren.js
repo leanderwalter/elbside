@@ -49,7 +49,7 @@ export const bus = {
       // nach Plan abfahren: vorher losfahren ist frech
       const frueh = plan - s.zeit; let zuFrueh = false; if (frueh > 2) { s.ctx.ui.objective?.({ text: { de: 'Du bist vor dem Plan. Warte mit offenen Türen, bis die Uhr auf null steht.' }, title: { de: s.job.titel } }); await s.bis((dt) => { tafel(); void dt; if (hypot(v.pos.x - D.sx, v.pos.z - D.sz) > 14) { zuFrueh = true; return true; } return s.zeit >= plan; }); }
       const spaet = diff > 18; if (zuFrueh) s.sag('Fahrgast', aus(BUS.frueh)); else s.sag('Fahrgast', aus(spaet ? BUS.spaet : BUS.gut)); s.gut({ titel: h.name, lohn: LOHN.bus.fest + ein * LOHN.bus.ein + an.length * LOHN.bus.an + (zuFrueh || spaet ? 0 : LOHN.bus.plan), trink: s.ruhe > .7 && !zuFrueh && !spaet ? 1 + random() * 1.5 : 0, text: zuFrueh ? 'Zu früh abgefahren, kein Pünktlichkeitsgeld.' : spaet ? 'Zu spät, kein Pünktlichkeitsgeld.' : null }); if (zuFrueh) s.kombo = max(1, s.kombo - .5);
-      k = (k + 1) % H.length; if (s.runde % H.length === 0) { s.gut({ titel: `Runde ${s.runde / H.length} auf Linie ${linie.nr}`, lohn: LOHN.bus.runde }); s.runde--; }
+      k = (k + 1) % H.length; if (s.runde % H.length === 0) s.gut({ titel: `Runde ${s.runde / H.length} auf Linie ${linie.nr}`, lohn: LOHN.bus.runde, extra: true });
     }
   },
   /** Haltepunkt auf der Straße und Platz der Wartenden am Rand */

@@ -52,7 +52,7 @@ const CSS = `<style>
 </style>`;
 
 export default {
-  id: 'tischtennis', cat: 'sport', name: { de: 'Große Pause' }, desc: { de: 'Tischtennis an der Betonplatte: erst das Duell bis 7, dann Rundlauf mit der halben Schule. Die Pause ist kurz, der Ranzenweg ist lang.' },
+  id: 'tischtennis', cat: 'sport', wette: true, name: { de: 'Große Pause' }, desc: { de: 'Tischtennis an der Betonplatte: erst das Duell bis 7, dann Rundlauf mit der halben Schule. Die Pause ist kurz, der Ranzenweg ist lang.' },
   how: [{ keys: 'Leertaste', de: 'Topspin. Schlag, wenn der Ring den Ball berührt' }, { keys: 'E', de: 'Slice: flach und gemein. Drei gleiche Schläge, dann wechseln: Finte!' }, { keys: 'F', de: 'Schmettern, aber nur bei hohen Bällen (goldener Ring)' }, { keys: 'A / D', de: 'Zielen. Im Rundlauf rechts halten: um die Platte rennen' }, { keys: 'Leertaste', de: 'Im Rundlauf unterwegs: über Ranzen springen' }],
   place: { x: +welt(0, 3.4)[0].toFixed(1), z: +welt(0, 3.4)[1].toFixed(1), heading: ORT.h }, radius: 3, hour: 10, weather: 'clear', countdown: true,
   score: { unit: { de: 'Punkte' }, better: 'high', medals: [700, 2850, 3900] },
@@ -86,7 +86,7 @@ export default {
     for (const e of k.ev.splice(0)) this.ereignis(g, e); const rest = k.sub === 'spiel' && k.ball.c && !k.ball.tot ? k.rest : null; for (const q of S.fig) q.update(d, k, q.f === k.ball.to ? rest : null);
     this.zeichen(g, dt, d, rest); this.texte(g, dt); if (k.fertig && !S.aus) { S.aus = true; this.ende(g); }
   },
-  ende(g) { const k = g.s.k, n = k.score, d = `Duell ${n[0]}:${n[1]}`; const t = k.win ? k.duell ? `${d}, Rundlauf gewonnen. Herr Notnagel trägt eine Eins ein, in Geo.` : `${d}, dafür den Rundlauf gewonnen. Frieda will Revanche.` : `${d}, im Rundlauf Platz ${k.rang} von 7. ${k.rang <= 3 ? 'Der Schulhof nickt anerkennend.' : 'Die Milch schmeckt trotzdem.'}`; g.finish(k.points, { text: { de: t } }); },
+  ende(g) { const k = g.s.k, n = k.score, d = `Duell ${n[0]}:${n[1]}`; const t = k.win ? k.duell ? `${d}, Rundlauf gewonnen. Herr Notnagel trägt eine Eins ein, in Geo.` : `${d}, dafür den Rundlauf gewonnen. Frieda will Revanche.` : `${d}, im Rundlauf Platz ${k.rang} von 7. ${k.rang <= 3 ? 'Der Schulhof nickt anerkennend.' : 'Die Milch schmeckt trotzdem.'}`; g.finish(k.points, { text: { de: t }, won: k.win }); },
 
   ereignis(g, e) {
     const S = g.s, k = S.k, F = S.fx, T = S.T, pos = (x, y, z) => { S.v.set(x, y, z); return T.localToWorld(S.v); }, ton = (n, x, y, z, o = {}) => g.sound(n, { pos: pos(x, y, z), ...o }), du = (f) => f === k.me, tp = .9 + k.tempo * .18;

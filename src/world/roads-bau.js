@@ -54,8 +54,8 @@ function teilen(P, a, b, c) { const L = [], R = []; for (let i = 0, n = P.length
 function schneiden(P, a, b, raus) { let lo = 1e9, hi = -1e9; for (const p of P) { const v = a * p[0] + b * p[1]; if (v < lo) lo = v; if (v > hi) hi = v; } for (let c = (Math.floor(lo / 4 + 1e-5) + 1) * 4; c < hi - 1e-4; c += 4) { const [L, R] = teilen(P, a, b, c); if (L.length > 2) raus.push(L); P = R; if (P.length < 3) return; } raus.push(P); }
 
 export class Bauer {
-  constructor(roads, hoehen, klassen) { this.net = new Netz(roads); this.g = new Gelaende(hoehen); this.net.grund = (x, z) => this.g.y(x, z); this.kl = klassen; this.tol = .012; this._kacheln(); }
-  klasse(x, z) { if (!this.kl) return 0; const i = (x - X0) / 2 | 0, j = (z - Z0) / 2 | 0; return i < 0 || j < 0 || i >= 5120 || j >= 3840 ? 0 : this.kl[j * 5120 + i]; }
+  constructor(roads, hoehen, klassen) { this.net = new Netz(roads); this.g = new Gelaende(hoehen); this.net.grund = (x, z) => this.g.y(x, z); this.kl = klassen; this.dicht = klassen?.length === 5120 * 3840 / 4; this.tol = .012; this._kacheln(); }
+  klasse(x, z) { if (!this.kl) return 0; const i = (x - X0) / 2 | 0, j = (z - Z0) / 2 | 0; return i < 0 || j < 0 || i >= 5120 || j >= 3840 ? 0 : this.dicht ? [0, 6, 7, 11][this.kl[(j * 5120 + i) >> 2] >> (i & 3) * 2 & 3] : this.kl[j * 5120 + i]; }
   _kacheln() {
     const T = this.kach = Array.from({ length: NTX * NTZ }, () => ({ e: new Set(), n: [] })), { edges, nodes } = this.net, id = (x, z) => { const i = Math.floor((x - X0) / TILE), j = Math.floor((z - Z0) / TILE); return i < 0 || j < 0 || i >= NTX || j >= NTZ ? -1 : j * NTX + i; };
     this.id = id; edges.forEach((e, i) => { if (unterirdisch(e)) return; for (let k = 2; k < e.p.length; k += 2) { const ax = e.p[k - 2], az = e.p[k - 1], bx = e.p[k], bz = e.p[k + 1], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 60) || 1; for (let q = 0; q <= n; q++) { const t = id(ax + (bx - ax) * q / n, az + (bz - az) * q / n); if (t >= 0) T[t].e.add(i); } } });

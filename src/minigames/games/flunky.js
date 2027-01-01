@@ -19,7 +19,7 @@ const CSS = `
 const UMRISS = 'M44 6h24v14l3 4v44c0 26 33 34 33 74v138q0 14-14 14H22q-14 0-14-14V142c0-40 33-48 33-74V24l3-4z';
 
 export default {
-  id: 'flunky', cat: 'sport', name: { de: 'Flunkyball' },
+  id: 'flunky', cat: 'sport', wette: true, name: { de: 'Flunkyball' },
   desc: { de: 'Klassentreffen auf dem Schulhof, zehn Jahre Abi. Drei gegen drei, in der Mitte steht eine Flasche. Fällt sie, trinkt dein Team, bis die anderen sie wieder hingestellt haben. Wer zuerst leer ist, gewinnt. Geht auch mit Brause.' },
   how: [{ keys: 'Maus / ← →', de: 'Zielen' }, { keys: 'Leertaste / Maus links', de: 'Werfen: halten und im grünen Bereich loslassen' }, { keys: 'Leertaste', de: 'Trinken: halten, und absetzen, bevor es schäumt. Bei „Stopp“ sofort loslassen' }, { keys: 'W A S D', de: 'Rennen, wenn die anderen treffen: Flasche in den Kreis, Ball holen, zurück hinter die Linie' }],
   place: { ...PLATZ }, radius: 3, hour: 17.6, weather: 'clear', countdown: false, touch: null,

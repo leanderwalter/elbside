@@ -4,7 +4,7 @@
 //   await s.dienstwagen(typen, {wo:{x,z,h}, farbe, text})   Fahrzeug holen (sitzt man schon in einem passenden, gilt das; steht 'schwalbe' in typen, kommt die eigene)
 //   await s.hin({x,z,y?,r,label,text,zeit?,halt=true,tempo? (m/s, höchstens so schnell vorbei, sonst zuSchnell()),fuss?,icon,bei?(dt),abbruch?(sek über die Zeit)}) -> {zeit, rest, spaet}
 //   await s.halte(sek, text)   stehen bleiben;  await s.warte(sek);  await s.bis(fn, sek?) -> bool
-//   s.sag(name, text, ms)   s.neu() (Fahrstil und Rempler auf null)   s.gut({lohn, trink, text}) Auftrag fertig   s.patzer(text)   s.zeile(id, {label,value,bar,warn}|null) HUD
+//   s.sag(name, text, ms)   s.neu() (Fahrstil und Rempler auf null)   s.gut({lohn, trink, text, extra?}) Auftrag fertig   s.patzer(text)   s.zeile(id, {label,value,bar,warn}|null) HUD
 //   s.figur({outfit, x, z, h, …}) -> Leute-Figur;  await s.rein(f, platz)  steigt ein und sitzt sichtbar;  s.raus(f, {x,z})   s.weg(f)
 //   s.bord(x, z, min, max, {fuss}) -> {x, z, h, s: {x,z,heading} (Straße), name, weg (m)} | null   s.strecke(a, b) -> m
 //   s.ding(obj) (räumt sich selbst weg), s.merke(fn)
@@ -39,8 +39,9 @@ export class Schicht {
   // --- Lohn, Kombo, Patzer ---
   neu() { this.ruhe = 1; this.rummsN = 0; }
   rumms(f) { if (this.rummsT > 0) return; this.rummsT = 1.1; this.rummsN++; this.ruhe = max(0, this.ruhe - min(.35, f * .035)); if (this.kombo > 1) { if (this.ctx.shop?.schutz?.()) return; this.kombo = 1; this.ctx.ui.toast({ de: 'Rempler. Die Kombo ist wieder bei eins.' }, { icon: 'warnung' }); this.ctx.audio?.play?.('fail', { vol: .25 }); } this.beiRumms?.(f); }
-  gut({ lohn = 0, trink = 0, text, titel }) {
-    const { save, ui, audio, shop, bus } = this.ctx, L = round(lohn * this.kombo * (shop?.lohnfaktor?.() ?? 1) * 10) / 10, T = round(trink * (shop?.trinkgeldfaktor?.() ?? 1) * 10) / 10, k = round(this.kombo * 100) / 100; this.runde++; this.lohn += L; this.trink += T; save.addMoney(L + T, 'job:' + this.job.id); audio?.play?.('cash', { vol: .5 }); if (this.rummsN === 0) this.kombo = min(KOMBO, round((this.kombo + (this.job.schritt ?? .25)) * 100) / 100); this.beste = max(this.beste, this.kombo); bus.emit('job:kombo', { mal: this.kombo }); const g = ui.geld ?? ((n) => n + ' €'); ui.toast({ de: `${titel ?? 'Erledigt'}: ${g(L)}${k > 1 ? ` (Kombo ×${String(k).replace('.', ',')})` : ''}${T ? `, Trinkgeld ${g(T)}` : ''}.${text ? ' ' + text : ''}` }, { icon: 'muenze', ms: 5200 }); this.neu(); bus.emit('job:auftrag', { id: this.job.id, runde: this.runde, lohn: L + T });
+  /** extra: Zugabe für eine ganze Tour, zählt nicht als Auftrag */
+  gut({ lohn = 0, trink = 0, text, titel, extra = false }) {
+    const { save, ui, audio, shop, bus } = this.ctx, L = round(lohn * this.kombo * (shop?.lohnfaktor?.() ?? 1) * 10) / 10, T = round(trink * (shop?.trinkgeldfaktor?.() ?? 1) * 10) / 10, k = round(this.kombo * 100) / 100; if (!extra) this.runde++; this.lohn += L; this.trink += T; save.addMoney(L + T, 'job:' + this.job.id); audio?.play?.('cash', { vol: .5 }); if (this.rummsN === 0) this.kombo = min(KOMBO, round((this.kombo + (this.job.schritt ?? .25)) * 100) / 100); this.beste = max(this.beste, this.kombo); bus.emit('job:kombo', { mal: this.kombo }); const g = ui.geld ?? ((n) => n + ' €'); ui.toast({ de: `${titel ?? 'Erledigt'}: ${g(L)}${k > 1 ? ` (Kombo ×${String(k).replace('.', ',')})` : ''}${T ? `, Trinkgeld ${g(T)}` : ''}.${text ? ' ' + text : ''}` }, { icon: 'muenze', ms: 5200 }); this.neu(); bus.emit('job:auftrag', { id: this.job.id, runde: this.runde, lohn: L + T, extra });
   }
   patzer(text) { this.fehler++; this.kombo = 1; this.ctx.audio?.play?.('fail', { vol: .4 }); this.ctx.ui.toast({ de: `${text} Patzer ${this.fehler} von 3.` }, { icon: 'warnung', ms: 5200 }); this.neu(); if (this.fehler >= 3) { this.ende('patzer'); throw this.schluss; } }
   /** Lohn und Trinkgeld dieser Schicht */

@@ -46,6 +46,13 @@ html.handy{touch-action:pan-x pan-y;overscroll-behavior:none;-webkit-touch-callo
   if (L.handy) { document.documentElement.classList.add('handy'); const an = (n, o) => { const e = document.createElement(n); for (const k in o) e.setAttribute(k, o[k]); document.head.append(e); }; // für „Zum Home-Bildschirm“
     an('link', { rel: 'manifest', href: 'app/elbside.webmanifest' }); an('link', { rel: 'apple-touch-icon', href: 'app/icon-180.png' }); for (const [name, content] of [['mobile-web-app-capable', 'yes'], ['apple-mobile-web-app-capable', 'yes'], ['apple-mobile-web-app-title', 'Elbside'], ['apple-mobile-web-app-status-bar-style', 'black-translucent']]) an('meta', { name, content }); }
 
+  // ---- Abgestürzt? iOS beendet eine Seite, die zu viel Speicher belegt, ohne ein Wort und lädt sie neu, beim zweiten Mal kommt nur noch eine Fehlerseite. Solange das Spiel vorn läuft, steht darum der letzte Schritt in der Merkliste. Steht er beim Start noch da, ging es nicht mit rechten Dingen zu Ende.
+  L.knapp = L.handy && (new URLSearchParams(location.search).has('knapp') || !!merk.get('knapp')); const sturz = L.handy ? merk.get('lauf') : null; let lauf = null;
+  const laufe = (s) => { if (!L.handy || L.aus) return; if (s) lauf = s; if (lauf && !document.hidden) merk.set('lauf', lauf); };
+  /** Wo steht das Spiel gerade? Steht nach einem Absturz klein in der Meldung */
+  L.wo = (s) => laufe(`${s}, ${Math.round(performance.now() / 1000)} s${L.knapp ? ', sparsam' : ''}`);
+  if (L.handy) { merk.set('lauf', null); addEventListener('pagehide', () => merk.set('lauf', null)); addEventListener('pageshow', (e) => { if (e.persisted) laufe(); }); document.addEventListener('visibilitychange', () => document.hidden ? merk.set('lauf', null) /* im Hintergrund räumt das Handy auf, das ist kein Absturz */ : laufe()); }
+
   // ---- Fortschritt: 6 Teile Übertragung (gewichtet nach Größe im Netz), 4 Teile Aufbau
   const mb = (b) => (b / 1e6).toFixed(1).replace('.', ',');
   L.stand = () => { let a = 0, b = 0; for (const p of L.posten.values()) { a += p.netz * Math.min(1, p.da / p.roh); b += p.netz; } return { da: a, soll: b }; };
@@ -55,9 +62,9 @@ html.handy{touch-action:pan-x pan-y;overscroll-behavior:none;-webkit-touch-callo
     if (f && !L.lahm) f.textContent = [L.text, L.plan && da < soll * .995 ? `${mb(da)} von ${mb(soll)} MB` : ''].filter(Boolean).join(' · ');
   };
   /** Aufbau: v 0..1, text = was gerade passiert */
-  L.schritt = (v, text) => { L.bau = v; if (text) L.text = text; L.zuletzt = performance.now(); L.zeig(); };
+  L.schritt = (v, text) => { L.bau = v; if (text) L.text = text; L.wo(`${L.text}, ${Math.round(v * 100)} %`); L.zuletzt = performance.now(); L.zeig(); };
   /** Spiel steht: Ladebild ausblenden */
-  L.fertig = (sofort) => { if (L.bereit) return; L.bau = 1; L.v = .99; const b = $('#boot b'); if (b) b.textContent = 'Elbside … 100 %'; $('.lb-t')?.style.setProperty('--v', '100%'); L.bereit = true; lager.clear(); merk.set('neu', null); clearInterval(L.wache); for (const s of ['#boot', '#ladefuss']) { const e = $(s); if (e && sofort) e.remove(); else if (e) { e.style.opacity = 0; e.style.pointerEvents = 'none'; setTimeout(() => e.remove(), 700); } } };
+  L.fertig = (sofort) => { if (L.bereit) return; L.bau = 1; L.v = .99; L.wo('im Spiel'); const b = $('#boot b'); if (b) b.textContent = 'Elbside … 100 %'; $('.lb-t')?.style.setProperty('--v', '100%'); L.bereit = true; lager.clear(); merk.set('neu', null); clearInterval(L.wache); for (const s of ['#boot', '#ladefuss']) { const e = $(s); if (e && sofort) e.remove(); else if (e) { e.style.opacity = 0; e.style.pointerEvents = 'none'; setTimeout(() => e.remove(), 700); } } };
 
   // ---- Meldungen
   /** Blatt über allem. knoepfe: [[Text, Aktion], …]. Gibt eine Funktion zum Schließen zurück. */
@@ -75,6 +82,7 @@ html.handy{touch-action:pan-x pan-y;overscroll-behavior:none;-webkit-touch-callo
   if (location.protocol === 'file:') return L.stopp({ titel: 'Bitte über einen Webserver öffnen', text: 'Als Datei von der Festplatte darf der Browser die Stadt nicht laden. Im Projektordner hilft: node tools/ausliefern.mjs --zeigen', knoepfe: [] });
   try { const g = new URLSearchParams(location.search).has('ohnewebgl') ? null : document.createElement('canvas').getContext('webgl2'); if (!g) return L.ohneGrafik(); g.getExtension('WEBGL_lose_context')?.loseContext(); } catch (e) { return L.ohneGrafik(e.message); }
   if (typeof DecompressionStream !== 'function' && !Array.prototype.findLast) return L.stopp({ titel: 'Dieser Browser ist zu alt', text: 'Elbside braucht einen Browser von 2023 oder neuer. Nach einer Aktualisierung klappt es bestimmt.' });
+  if (sturz) return L.stopp({ titel: 'Dem Handy ging die Puste aus', text: L.knapp ? 'Auch sparsam war die Stadt zu groß für den freien Speicher. Andere Apps und Tabs schließen hilft manchmal. Am Rechner läuft Elbside auf jeden Fall.' : 'Die Stadt hat wahrscheinlich mehr Speicher gebraucht, als gerade frei war. Sparsam passt mehr hinein: ohne Schatten und Weihnachtsmarkt, mit gröberem Bild.', klein: 'Zuletzt: ' + sturz, knoepfe: [[L.knapp ? 'Noch mal versuchen' : 'Sparsam starten', () => { merk.set('knapp', '1'); location.reload(); return false; }], ['Mit allem starten', () => { merk.set('knapp', null); location.reload(); return false; }]] });
   addEventListener('error', (e) => { const t = e.target; if (t?.src?.includes?.('/_vercel/')) return; /* das Zählskript fehlt oder ein Werbeblocker hält es fest: egal */ if (t?.tagName === 'SCRIPT' || t?.tagName === 'LINK' && t.rel === 'stylesheet' && !L.lebt) L.nochmal(t.src ?? t.href); else if (!L.lebt && e.message) L.nochmal(e.message); }, true);
 
   // ---- Datendateien: im Ganzen holen, Abbrüche bemerken, einmal wiederholen, beim Start doppelte Anfragen zusammenlegen
@@ -105,7 +113,7 @@ html.handy{touch-action:pan-x pan-y;overscroll-behavior:none;-webkit-touch-callo
   }
   window.fetch = (ein, o) => {
     const url = typeof ein === 'string' || ein instanceof URL ? new URL(ein, basis).href : null; if (!url?.startsWith(DATEN) || o?.method && o.method !== 'GET' || o?.signal) return holeEcht(ein, o);
-    let p = lager.get(url); if (!p) { p = daten(url, o); lager.set(url, p); const weg = () => { if (L.bereit && lager.get(url) === p) lager.delete(url); }; p.then(weg, () => lager.delete(url)); }
+    let p = lager.get(url); if (p && L.handy && !/trees/.test(url) /* die holen zwei */) p.then(() => { if (lager.get(url) === p) lager.delete(url); }, () => {}); /* abgeholt: am Handy nicht bis zum Ende des Ladens aufheben */ if (!p) { p = daten(url, o); lager.set(url, p); const weg = () => { if (L.bereit && lager.get(url) === p) lager.delete(url); }; p.then(weg, () => lager.delete(url)); }
     return p.then((r) => { const typ = r.kopf.get('content-type'); return new Response(r.b, { status: r.s, headers: typ ? { 'content-type': typ } : {} }); });
   };
 

@@ -11,7 +11,7 @@ export class Umfahren {
   constructor(peds) { this.p = peds; this.zahl = { tot: 0, weg: 0, glied: 0 }; }
   /** freies Spiel? */
   frei() { const { minigames: m, story: s, missionen: i, traffic: t, playing } = this.p.ctx; return playing && !m?.active && !s?.active && !i?.aktiv && !t?.riding; }
-  darf(p) { return !(this.p.ctx.weihnachtsmarkt?.an && markt(p.pos.x, p.pos.z)) && this.p.treffbar(p); }
+  darf(p) { return !(this.p.ctx.weihnachtsmarkt?.an && markt(p.pos.x, p.pos.z)) && this.p.treffbar(p) && !this.p.mitKind(p); }
   /** Sieht er das Auto kommen? Einmal je Anfahrt gewürfelt: bei 25 km/h fast immer, bei 100 kaum noch */
   pennt(p, a) { if (a.v < AB) return false; const t = this.p.zeit; if (t > (p.wachBis ?? 0)) { p.wachBis = t + 2.4; p.wach = random() < clamp(1.02 - (a.v - AB) * .04, .14, .95) || !this.frei() || !this.darf(p); if (!p.wach) p.figur.face?.('staunen', 1.5); } return !p.wach; }
   /** Fahrzeug a (Eintrag aus peds.autos) berührt p; (qx, qz) = zur nahen Seite weg. -> true: erledigt, false: alte Regeln */
@@ -54,6 +54,6 @@ export class Umfahren {
   /** Polizisten zu Fuß stehen nicht in peds.list: eigener, kurzer Vergleich */
   update() {
     const T = this.p.ctx.traffic, l = T?.leute?.l; if (!l?.length) return; const a = this.p.autos.find((q) => q.spieler); if (!a || a.v < AB || !this.frei()) return;
-    for (const f of l) { if (!T.leute.treffbar(f)) continue; const dx = f.x - a.x, dz = f.z - a.z, v = dx * a.fx + dz * a.fz, q = dz * a.fx - dx * a.fz; if (v < 0 || v > a.l / 2 + .4 || abs(q) > a.w / 2 + .3 || abs(f.y - a.y) > 1.5 || !T.leute.faellt(f, a.fx, a.fz)) continue; f.fx = a.fx * min(a.v, 16) * .9; f.fz = a.fz * min(a.v, 16) * .9; const B = this.p.ctx.blut, X = this.p.ctx; B?.spritz(f.x, f.y + .9, f.z, a.fx, .5, a.fz, 1.8); B?.haube(a.v0, 0); B?.reifen(a.v0, a.l * .6); B?.lache(() => f.liegt > 1.2 && { x: f.x + sin(f.h) * .75, y: f.y, z: f.z + cos(f.h) * .75 }, () => !f.tot); X.audio?.play?.('thud', { pos: f.pos, vol: 1, rate: .82 }); X.cam?.shake?.(.4); a.v0.vel?.multiplyScalar(.94); T.police?.umgefallen(f); }
+    for (const f of l) { if (!f.polizist || !T.leute.treffbar(f)) continue; const dx = f.x - a.x, dz = f.z - a.z, v = dx * a.fx + dz * a.fz, q = dz * a.fx - dx * a.fz; if (v < 0 || v > a.l / 2 + .4 || abs(q) > a.w / 2 + .3 || abs(f.y - a.y) > 1.5 || !T.leute.faellt(f, a.fx, a.fz)) continue; f.fx = a.fx * min(a.v, 16) * .9; f.fz = a.fz * min(a.v, 16) * .9; const B = this.p.ctx.blut, X = this.p.ctx; B?.spritz(f.x, f.y + .9, f.z, a.fx, .5, a.fz, 1.8); B?.haube(a.v0, 0); B?.reifen(a.v0, a.l * .6); B?.lache(() => f.liegt > 1.2 && { x: f.x + sin(f.h) * .75, y: f.y, z: f.z + cos(f.h) * .75 }, () => !f.tot); X.audio?.play?.('thud', { pos: f.pos, vol: 1, rate: .82 }); X.cam?.shake?.(.4); a.v0.vel?.multiplyScalar(.94); T.police?.umgefallen(f); }
   }
 }

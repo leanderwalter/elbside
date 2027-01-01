@@ -120,8 +120,9 @@ Ereignisse: `weihnacht:stern {was: 'weg'|'spur'|'da'|'fertig', n}`, `weihnacht:t
 - Fest begrenzt: 260 Flecken, 190 Tropfen (je ein Aufruf), 8 Körperteile. Ein Körperteil ist die Figur selbst noch einmal, alles andere auf das Gelenk zusammengezogen: Stoff und Farbe stimmen von allein. Weggeräumte Figuren sind danach wieder heil.
 - `settings.blut === false` (Einstellungen, Bild): Alle Aufrufe tun nichts, die Leute fallen nur um.
 - Umfahren (`peds-umfahren.js`, `ctx.peds.umfahren`): ab 25 km/h, nur der Spieler, nur im freien Spiel (`frei()`). `peds.faellt(p, fx, fz, stoss)` mit `stoss` = Flug, Rutschen, Liegen; danach wie nach einem Schuss (`peds.tote`). Ob einer rechtzeitig springt, wird je Anfahrt einmal gewürfelt. Körperteile ab 60 km/h. Ereignis `ped:hit {…, tot: true}`, Bolle kommt mit dem Grund `fussgaenger`.
-- **Nie zu treffen**: wer nicht durch `peds.treffbar` kommt (Kinder, Eltern mit Kind, Rollen, Schulgelände). Die springen bei jedem Tempo weg, ebenso alle auf dem Weihnachtsmarkt.
-- Marktgäste (`world/weihnachtsmarkt-panik.js`): Solange die Waffe gezogen ist, stehen erwachsene Gäste in `waffe.gaeste`. Getroffene kippen als Instanz um (Haltungen `kipp`, `tot`, `duck` in `people-crowd.js`), andere rennen oder ducken sich, außer Sicht füllt sich der Markt wieder.
+- **Nie zu überfahren**: Kinder, Eltern mit Kind (`peds.mitKind`), Rollen, Schulgelände. Die springen bei jedem Tempo weg, ebenso alle auf dem Weihnachtsmarkt.
+- **Nie zu erschießen**: Kinder, wer ein Kleinkind schiebt oder zieht, Schulgelände, Fahrer. Alle anderen fallen: Passanten über `peds.faellt`, Leute rund ums Auto über `traffic.leute.faellt`, jede übrige erwachsene Figur (Rollen, Bewohner, Händler, Sitzende) über `player/waffe-statisten.js`. Die letzten liegen mit `Person.umwerfen()` fest (`person.flach`), ihr Besitzer lenkt sie ahnungslos weiter, und sie stehen auf, sobald der Spieler weit weg ist oder ein Spiel oder eine Geschichte beginnt.
+- Marktgäste (`world/weihnachtsmarkt-panik.js`): Solange die Waffe gezogen ist, stehen erwachsene Gäste, Verkäufer und Chor in `waffe.gaeste` (im Cranach-Hof macht das `weihnachtsstadt-hofleute.js` selbst). Buden sind vorn offen: Körper mit `offen: [unten, oben]` lassen Schüsse von vorn hinein. Getroffene kippen als Instanz um (Haltungen `kipp`, `tot`, `duck` in `people-crowd.js`), andere rennen oder ducken sich, außer Sicht füllt sich der Markt wieder.
 
 ### rueckmeldung (`src/ui/rueckmeldung.js`): Ideen und Fehler von Spielern
 - `ctx.rueckmeldung.zeig(anlass)` öffnet den Zettel (Welt hält an), sonst unten in der Pause („Idee oder Fehler?“). `offen`, `fragt`.
@@ -130,13 +131,13 @@ Ereignisse: `weihnacht:stern {was: 'weg'|'spur'|'da'|'fertig', n}`, `weihnacht:t
 
 ### waffe (`src/player/waffe.js`) und Waffenhandel (`src/story/waffenhandel.js`)
 - Karte: eigene Art `waffen` (großes rotes Zeichen, in jeder Zoomstufe sichtbar), auf der Minikarte zeichnet `ui.js` es selbst.
-- Kennwerte je Art in `player/waffen-arten.js` (`ARTEN`, `FOLGE`): neue Waffe = Eintrag dort, Modell in `waffen-modelle.js`, Umriss in `waffen-anzeige.js`, Klang in `audio/waffen-klang.js`. Besitz, Vorrat, Magazin: `ctx.waffe.arsenal` (`waffen-arsenal.js`, Spielstand `waffen`, fehlt er, gibt es nur die Pistole). Wurf, Knall, Senf: `waffen-knall.js`.
+- Kennwerte je Art in `player/waffen-arten.js` (`ARTEN`, `FOLGE`): neue Waffe = Eintrag dort, Modell in `waffen-modelle.js`, Umriss in `waffen-anzeige.js`, Klang in `audio/waffen-klang.js`. Besitz, Vorrat, Magazin: `ctx.waffe.arsenal` (`waffen-arsenal.js`, Spielstand `waffen`, fehlt er, gibt es nur die Pistole). Wurf, Knall: `waffen-knall.js`.
 - `ctx.waffe`: `an, zielt, magazin, laedt, darf(), zieh(id?), weg(), wechsle(id), art, visier` (Ped in der Bildmitte). In Geschichte, Missionen, Coups und Minispielen gibt es nur die Pistole, unverändert (`_nurPistole()`); `gaeste` und `ctx.coup.waffe` wie bisher.
-- Ereignisse dazu: `waffe:knall {x, y, z, r}`, `waffe:senf {…}`, `waffen:neu {id}`. Knall und Kugeln verschonen alles, was `peds.treffbar` ausschließt, und das Schulgelände.
+- Ereignisse dazu: `waffe:knall {x, y, z, r}`, `waffen:neu {id}`. Knall und Kugeln verschonen Kinder und das Schulgelände.
 - Rudis Schuppen steht in `story/ganoven-daten.js` (`HOF`, `hof(u, v)` rechnet Hofmaße in Weltpunkte), Modell in `ganoven-bau.js`. `ctx.waffenhandel.oeffne()` öffnet die Theke. Leute und Modell gibt es nur in der Nähe.
 
 ### ganoven (`src/story/ganoven*.js`): krumme Dinger
-- Vier Wege: `-schutz` (fünf Buden, täglich kassieren), `-foto` (Beweisfoto, Umschlag, manchmal Falle), `-beute` (Brieftasche per Waffe, nur `peds.treffbar`), `-hehler` (fremde Autos auf Rudis Hof). Zahlen und Texte in `ganoven-daten.js`, Handy-App „Krumme Dinger“ in `ganoven.js`. Schutzgeld und Foto erst nach dem ersten Besuch bei Rudi.
+- Zu Fuß: `-schutz` (fünf Buden, täglich kassieren), `-foto` (Beweisfoto, Umschlag, manchmal Falle, danach Nachfordern), `-inkasso` (Schuldner finden, bitten, drohen oder Schweigegeld nehmen; beide erben von `-auftrag`), `-beute` (Brieftasche per Waffe, nur `peds.treffbar`), `-hehler` (fremde Autos auf Rudis Hof). Zahlen und Texte in `ganoven-daten.js`, Handy-App „Krumme Dinger“ in `ganoven.js`. Schutzgeld, Foto und Inkasso erst nach dem ersten Besuch bei Rudi.
 - Ein Tag zählt nur mit mindestens acht gespielten Minuten. Alles ruht, solange `gestoert(ctx)` (Geschichte, Mission, Coup, Minispiel, Haus). Polizei immer über `traffic.police.report/gemeldet('klau')`.
 - Prüfen ohne Browser: `node .shots/waffenhandel/trocken.mjs` (Modelle und Abläufe mit falschem ctx), Orte suchen: `ort-node.mjs` lädt `world.js` in Node.
 
@@ -166,12 +167,14 @@ Ereignisse: `weihnacht:stern {was: 'weg'|'spur'|'da'|'fertig', n}`, `weihnacht:t
 ### Totalschaden (`src/vehicles/feuer.js`): `vehicles.feuer`
 - Aufpralle ab 9 m/s Tempoänderung zählen (`v.kracher`), nur wenn der Spieler fährt und weder Rennen, Mission, Auftrag noch Minispiel läuft. Beim zehnten `zuende(v)`: `v.brennt` zählt 6 s herunter, dann Knall und `v.wrack`. Rund um die Schule geht der Wagen nur aus. Das eigene Auto kommt heil an den Straßenrand zurück, fremde Wracks verschwinden. Mitspieler sehen Feuer und Knall, abbekommen können sie nichts.
 
+### Ansichten im Fahrzeug (`player/camera.js`)
+- `cam.mode`: zu Fuß `third | far | first`, im Fahrzeug dazu `oben` und `vorn` (Tabelle `SICHT`: Winkel zur Fahrtrichtung, Abstand, Neigung, Vorausschau). `cam.wechsle(modus)` schwenkt in 0,9 s im Bogen hinüber, auch im Stand. Wer den Blick selbst über 120° herumdreht, landet in `vorn` und bleibt dort, bis er zurückdreht. Beim Aussteigen gilt wieder `third`.
 ### Übersicht zu Fuß mit Waffe (`player/camera.js`, `player/waffe.js`)
 - Zweimal kurz zurück dreht den Blick um (`cam.umdrehen`), beim Laufen geht er mit. Anlegen schwenkt auf den, der einem etwas will (`waffe._droht`: Coup-Gegner, Polizei im Einsatz), rundum; Passanten nur vorn und nur ohne Maus. Rote Pfeile zeigen Gegner außerhalb des Bildes. Mit dem Steuerkreuz drehen links und rechts den Blick, wenn beim Zielen kein Ziel da ist (`waffe.dreht`).
 
 ### save: `get(k, voreinstellung), set(k, v), money, addMoney(n, grund)`; interact: `add({x,z,y?,r,label,key:'use'|'talk',enabled?,action}) -> entfernen()`; bus: `on, once, emit`.
 Unlesbares oder Unpassendes im Spielstand zählt als nicht vorhanden (Original unter `elbside.kaputt.<k>`), `set` gibt `true`, wenn es wirklich gespeichert ist, sonst Ereignis `save:voll`. Neuer Aufbau eines Spielstands: `STAND` und `UMZUG` in `core/save.js`. Steht die Figur direkt an einem freien Zweirad, gehört F dem Aufsteigen und das Ding daneben (prio ≤ 1) bekommt E.
-Weitere Ereignisse: `play, pause, ready, minigame:start {id}, minigame:end {id, score, medal, failed}, money, settings, tile:buildings, collect {id}, story:step {id}, job:done {id}, vehicle:crash {v, force}`.
+Weitere Ereignisse: `play, pause, ready, minigame:start {id}, minigame:end {id, score, medal, failed, won?, gewinn?}, money, settings, tile:buildings, collect {id}, story:step {id}, job:done {id}, vehicle:crash {v, force}`.
 ### gfx: `mat(name, {color,…})` aus `src/gfx/materials.js` für alle Alltagsmaterialien (geteilt, nie verändern).
 
 ## Geld (`src/story/jobs-lohn.js`: alle Löhne an einer Stelle)
@@ -185,6 +188,12 @@ Maßstab: rund 6 bis 8,5 Euro je gespielte Minute, egal womit. Wer einen Preis o
 | Minispiel, erstes Mal / noch mal | 6,6 / 6,0 | Medaille 5, 10, 20 € (`runner.js`), Aufschlag 9, 20, 34 € je neue Stufe, Bestleistung 4 € |
 | Funde | 6,2 | Thesen 4 €, Tafeln 5 €, Zwerge und Fernrohre 8 €, Zugaben bei Stufen und vollem Satz |
 | Schwalbe (Mitfahrer und Fahrtwind) | 5,8 | 3 bis 12 € je Fahrgast, 1 € je 220 m, bis 6 € für Stil |
+| Zeitung austragen | rund 8 | gerechnet, nicht gemessen: 200 m Weg je Zeitung bei 20 km/h |
+| Pfand (`story/pfand.js`) | rund 6 | gerechnet: höchstens alle 9 s ein Fund, im Schnitt 1,29 €, dazu der Weg zur Annahme |
+| Zettel (`story/zettel.js`) | obendrauf | 4 bis 20 € je Zettel, jeder fünfte 20 € extra; zählen neben allem anderen mit |
+| Wetten (`minigames/runner.js`, `wette: true` im Spiel) | je Runde | 5 bis 50 € auf Sieg, sonst weg; Flunkyball, Skat, Boule, Tennis, Tischtennis, Wikingerschach; Straßenrennen bis 100 € in der eigenen Wahl |
+| Schulden eintreiben (`story/ganoven-inkasso.js`) | 3 bis 5 min | 20 bis 130 €, danach 2 bis 4 min Pause |
+| Prämien in Aufträgen | obendrauf | 8 € je Eins im Zeugnis, 20 € je geschafftem Ziel beim goldenen Schwan (`PRAEMIE`) |
 
 Dazu 10 € je Erfolg. Beste durch schwächste Tätigkeit: 1,46 (Ziel höchstens 1,5).
 

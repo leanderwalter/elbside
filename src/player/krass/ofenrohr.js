@@ -33,7 +33,7 @@ export default class {
     if (!vor) for (const e of [1.4, 3, 4.6]) if (e < frei) ctx.furniture?.knock?.(p.x + bx * e, p.z + bz * e, .8, bx * 7, bz * 7);
     const P = ctx.player; if (frei < 1.7 && !v && P.mode === 'foot') { P.vel.x += R.x * 4; P.vel.z += R.z * 4; for (let i = 0; i < 6; i++) W.ballen({ x: x + rr(-.5, .5), y: p.y + rr(.4, 1), z: z + rr(-.5, .5), vx: R.x * 2, vy: 1.4, vz: R.z * 2, t: rr(.8, 1.4), r0: .15, r1: .5, heiss: .8, kalt: .3, f: RUSS, schrumpft: true }); if (this.sagT <= 0) { this.sagT = 8; ctx.ui.toast?.({ de: aus(WAND) }); } }
   }
-  _um(q, fx, fz) { const { ctx } = this; if (q.gast) { if (!ctx.coup) q.gast.getroffen?.({ x: fx, y: .3, z: fz }, { x: q.pos.x, y: q.pos.y + 1.1, z: q.pos.z }); return; } if ((q.leute ? ctx.traffic.leute : ctx.peds).faellt(q, fx, fz)) ctx.bus.emit('waffe:treffer', { art: q.leute ? 'polizist' : 'ped', ped: q, x: q.pos.x, y: q.pos.y + 1, z: q.pos.z }); }
+  _um(q, fx, fz) { const { ctx } = this; if (q.gast) { if (!ctx.coup) ctx.waffe.gast(q, { x: fx, y: .3, z: fz }); return; } if ((q.leute ? ctx.traffic.leute : ctx.peds).faellt(q, fx, fz)) ctx.bus.emit('waffe:treffer', { art: q.polizist ? 'polizist' : 'ped', ped: q, x: q.pos.x, y: q.pos.y + 1, z: q.pos.z }); }
   _stelle(b) { b.n.position.set(b.x, b.y, b.z); b.n.rotation.set(asin(max(-1, min(1, b.dy))), atan2(-b.dx, -b.dz), b.dreh, 'YXZ'); }
 
   update(dt) {

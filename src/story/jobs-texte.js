@@ -18,6 +18,7 @@ export const TAXI = {
   gut: ['Das war ja schön. Ich wär fast eingeschlafen. Das ist ein Lob.', 'Bitte sehr, und das hier ist für die Kurven.', 'Sie fahren wie meine Mutter. Die war gut.', 'Nächstes Mal wieder Sie. Ich hab mir die Beule am Heck gemerkt.', 'Stimmt so. Kaufen Sie sich was Vernünftiges. Oder Kuchen.'],
   weg: ['Mir reicht’s, ich lauf. Das sind auch nur vier Kilometer.', 'Lassen Sie mich raus, ich ruf meinen Schwager an.'],
 };
+export const ZEITUNG = ['Genau auf die Matte.', 'Halb im Blumenkasten. Zählt.', 'Der Hund hat sie. Der Hund liest Sport.', 'Gegen die Tür. Jetzt sind alle wach.', 'Sauber. Die Kreuzworträtsel sind gerettet.', 'Trifft den Gartenzwerg. Der beschwert sich nicht.', 'Liegt. Mit der Anzeigenseite nach oben, wie gewünscht.'];
 export const BUS = {
   rein: ['Fährt der nach Piesteritz? Nein? Ich setz mich trotzdem.', 'Einmal Kurzstrecke. Ich hab’s ja nicht weit, ich hab’s nur schwer.', 'Morgen. Oder Tag. Je nachdem, wann Sie losfahren.', 'Ist hier noch frei? Da ist alles frei? Dann muss ich mich ja entscheiden.', 'Neu hier am Steuer? Das merkt man. Sie grüßen noch.', 'Ich steh lieber. Sitzen kann ich auch daheim.', 'Halten Sie auch vor meiner Haustür? Versuchen kann man’s.', 'Zwei Erwachsene und ein Kuchen. Der Kuchen zahlt halb.'],
   frueh: ['Zwanzig Jahre fahr ich Bus. Zu früh war der noch nie. Skandal!', 'He, da rennt noch einer! Jetzt nicht mehr. Jetzt schimpft er.'],

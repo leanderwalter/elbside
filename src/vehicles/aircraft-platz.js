@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { Kit, lack } from './aircraft-modelle.js';
 import { X0, Z0 } from '../core/geo.js';
+import { klein } from '../core/sparen.js';
 
 const PI = Math.PI, clamp = (v, a, b) => v < a ? a : v > b ? b : v, glatt = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const BAHN = { x: -510, z: 1640, heading: -.0672, length: 500, width: 26, name: { de: 'Flugplatz Elbwiese' } };
@@ -63,7 +64,7 @@ export function durch(t, px, py, pz, qx, qy, qz) { const ex = t.b.x - t.a.x, ez 
 function schild(zeilen, w, h, { grund = '#24475e', schrift = '#f3ead6', rand = '#d9a441' } = {}) { const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * h / w); const g = c.getContext('2d'); g.fillStyle = grund; g.fillRect(0, 0, c.width, c.height); g.strokeStyle = rand; g.lineWidth = 10; g.strokeRect(16, 16, c.width - 32, c.height - 32); g.fillStyle = schrift; g.textAlign = 'center'; g.textBaseline = 'middle'; let y = 0; const S = zeilen.reduce((a, z) => a + z[1] * 1.25, 0); y = (c.height - S) / 2; for (const [t, s, f] of zeilen) { g.font = `${f ?? 700} ${s}px Georgia, serif`; g.fillText(t, c.width / 2, y + s * .62, c.width - 80); y += s * 1.25; } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: .7 })); return m; }
 /** Mähstreifen, Kreideziffern, Helikopterkreis: ein Bild je Fläche, liegt dem Gelände auf */
 function auflage(ctx, a0, a1, s0, s1, mal, step = 4) {
-  const W = 512, c = document.createElement('canvas'); c.width = W; c.height = Math.min(4096, Math.round(W * (a1 - a0) / (s1 - s0) / ((a1 - a0) > 200 ? 2.4 : 1))); const g = c.getContext('2d'); mal(g, c.width, c.height); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const nx = Math.max(2, Math.round((s1 - s0) / step)), nz = Math.max(2, Math.round((a1 - a0) / step)), P = [], U = [], I = [];
+  const W = 512, c = document.createElement('canvas'); c.width = W; c.height = Math.min(4096, Math.round(W * (a1 - a0) / (s1 - s0) / ((a1 - a0) > 200 ? 2.4 : 1))); const g = c.getContext('2d'); mal(g, c.width, c.height); const t = klein(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const nx = Math.max(2, Math.round((s1 - s0) / step)), nz = Math.max(2, Math.round((a1 - a0) / step)), P = [], U = [], I = [];
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const p = ort(a0 + (a1 - a0) * j / nz, s0 + (s1 - s0) * i / nx); P.push(p.x, ctx.world.height(p.x, p.z) + .045, p.z); U.push(i / nx, j / nz); } for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i; I.push(a, a + 1, a + nx + 1, a + 1, a + nx + 2, a + nx + 1); }
   const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); q.setIndex(I); q.computeVertexNormals(); const m = new THREE.Mesh(q, new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })); m.receiveShadow = true; m.renderOrder = 1; return m;
 }

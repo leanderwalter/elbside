@@ -24,7 +24,7 @@ export class Zielen {
 
   /** Wohin müsste der Blick, damit q in der Mitte steht? { n Abstand, a, p Fehler in rad, h Höhe des Punkts } */
   _hin(q) { const K = this.ctx.camera.position, v = this.ctx.player.vel, cx = K.x + v.x * this.vor, cz = K.z + v.z * this.vor, cam = this.ctx.cam, h = q.groesse ? q.pos.y + q.groesse * .7 : q.pos.y + q.dims.h * .55, dx = q.pos.x - cx, dz = q.pos.z - cz, n = hypot(dx, dz) || .1; return { n, h, a: wk(atan2(-dx, -dz) - cam.yaw), p: atan2(K.y - h, n) - cam.pitch }; }
-  _gilt(q) { return q.groesse ? this.W._trifft(q) : !q.removed && !!q.driver; }
+  _gilt(q) { return q.groesse ? (!q.gast || this.W.gaeste.has(q)) /* abgemeldet: zu weit weg oder fort */ && this.W._trifft(q) : !q.removed && !!q.driver; }
   /** frei von der Schulter UND von der Kamera aus: So rechnet auch der Schuss (waffe.js, _ziel) */
   _sieht(q, h) { const P = this.ctx.player.pos, c = this.ctx.camera.position; if (!this._frei(P.x, P.y + 1.42, P.z, q, h)) return false; const dx = q.pos.x - c.x, dz = q.pos.z - c.z, n = hypot(dx, dz) || .1; if (abs(wk(atan2(-dx, -dz) - this.ctx.cam.yaw)) > .5) return true; /* bis der Blick dort ist, steht die Kamera woanders */ const s = max(0, ((P.x - c.x) * dx + (P.z - c.z) * dz) / n + .35); return this._frei(c.x + dx / n * s, c.y + (h - c.y) * s / n, c.z + dz / n * s, q, h); }
   _frei(x, y, z, q, h) { O.set(x, y, z); R.set(q.pos.x, h, q.pos.z).sub(O); const l = R.length(); return l < 1.2 || !this.W.imWeg(O, R.divideScalar(l), l - .5); }
@@ -34,7 +34,7 @@ export class Zielen {
       if (q === ohne || !q.pos || !q.groesse && (!q.dims || !/^(car|bus|truck)$/.test(q.kind) || !q.driver || q.driver === 'player')) continue; const dx = q.pos.x - P.x, dz = q.pos.z - P.z; if (dx * dx + dz * dz > reicht * reicht || dx * dx + dz * dz < NAH * NAH) continue;
       const droht = W._droht(q), w = weit(droht); if (!w || !q.groesse && !autos && !droht) continue; const h = this._hin(q); if (abs(h.a) > w || abs(h.p) > .7 || seite && sign(h.a) !== seite || n0(h, q)) continue; L.push({ q, h, k: abs(h.a) + abs(h.p) * .35 + h.n * .012 + zu - (!droht ? 0 : q.gast && (q.gast.aktiv === false || q.gast.o?.waffe === null) ? 2 : 4) /* wer schießt, geht vor */ });
     }
-    L.sort((a, b) => a.k - b.k); for (let i = 0; i < min(L.length, 5); i++) if (this._gilt(L[i].q) && this._sieht(L[i].q, L[i].h.h)) return L[i].q; return null; // nur die besten fünf kosten einen Strahl
+    L.sort((a, b) => a.k - b.k); let n = 0; for (const { q, h } of L) if (this._gilt(q)) { if (this._sieht(q, h.h)) return q; if (++n === 5) break; } return null; // nur die besten fünf kosten einen Strahl. Kinder und wer sonst nicht gilt, zählen nicht mit
   }
   _nimm(q) { this.ziel = q; this.blind = 0; this.peil = null; this.hand = this.t >= SUCHT; /* beim Umsehen gestreift */ const h = this._hin(q); this.va = this.vp = 0; if (this.t >= SUCHT) { this.va = klemm(-h.a, -.05, .05); this.vp = klemm(-h.p, -max(.05, .5 / h.n), max(.06, 1 / h.n)); } /* von Hand aufs Ziel geführt: kein Ruck, der Rest gleitet */ this._ab(h); }
   /** Fehler (Blick minus Soll) neu messen: danach rechnet die Feder nur noch mit ihm, darum hinkt der Blick einem laufenden Ziel nicht nach */

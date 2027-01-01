@@ -15,13 +15,14 @@ import { zaehle } from './core/besuche.js';
 
 const nix = () => {}, Lader = window.Lader ?? { schritt: nix, fertig: () => document.getElementById('boot')?.remove(), zeig: nix, meldung: nix, stopp: nix, ohneGrafik: nix, nochmal: nix, fehlt: [], merk: { get: () => null, set: nix } };
 const q = new URLSearchParams(location.search), canvas = document.getElementById('game'), warte = (ms) => new Promise((r) => setTimeout(r, ms));
+const KNAPP = ['weihnachtsmarkt', 'weihnachtsstadt', 'blut']; // fehlt am Handy, wenn es vorher am Speicher gescheitert ist (Lader.knapp, index.html)
 zaehle(); Lader.lebt = true; if (!Lader.aus) start().catch((e) => { console.error('[start]', e); Lader.nochmal(e.message); });
 
 async function start() {
   await import('./ui/menu.js').catch((e) => console.error('[start] Ladebild', e)); // baut beim Laden das große Ladebild, solange es window.E noch nicht gibt
   const bus = new Bus(), save = new Save(bus);
   let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: (q.get('q') ?? { ...save.get('settings', {}), ...HANDY && vorgaben(save.get('settings', {})) }.quality) === 'low' /* nur Niedrig zeichnet die Szene direkt auf die Leinwand; sonst glättet gfx/post.js, und vierfache Punkte in voller Bildschirmauflösung kosten nur Zeit */, powerPreference: 'high-performance', preserveDrawingBuffer: q.has('test') }); } catch (e) { return Lader.ohneGrafik(e.message); }
-  renderer.debug.checkShaderErrors = q.has('test'); /* die Fehlersuche fragt den Treiber dreimal je Programm und wartet jedes Mal */ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.1;
+  renderer.debug.checkShaderErrors = q.has('test'); /* die Fehlersuche fragt den Treiber dreimal je Programm und wartet jedes Mal */ renderer.shadowMap.enabled = !Lader.knapp; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.1;
   const SET = { lang: getLang(), quality: 'medium', volume: .8, music: .5, sens: 1, invertY: false, units: 'kmh', fov: 60, blood: false, minimap: true, subtitles: true, sprechen: false };
   const settings = { ...SET, ...save.get('settings', {}), ...HANDY && vorgaben(save.get('settings', {})), set(k, v) { this[k] = v; const { set, ...rest } = this; save.set('settings', rest); if (k === 'lang') setLang(v); bus.emit('settings', { k, v }); } };
   if (q.get('q')) settings.quality = q.get('q');
@@ -67,7 +68,7 @@ async function start() {
 
   let bildFehler = 0;
   // ---- Systeme: Quelltexte alle zugleich holen, dann der Reihe nach aufbauen. Fällt eins aus, läuft der Rest mit der Notfall-Fassung weiter.
-  const only = q.get('only')?.split(','), skip = q.get('skip')?.split(',') ?? [], timing = ctx.timing = {}, failed = ctx.failed = [];
+  const only = q.get('only')?.split(','), skip = [...q.get('skip')?.split(',') ?? [], ...Lader.knapp ? KNAPP : []], timing = ctx.timing = {}, failed = ctx.failed = [];
   const dran = SYSTEMS.filter((s) => !(only && !s.core && !only.includes(s.id) || skip.includes(s.id))), ganz = dran.reduce((a, s) => a + (s.last ?? 1), 0);
   const hole = async (s) => { try { return await s.load(); } catch (e) { if (!/fetch|import|load/i.test(e.message) || e instanceof SyntaxError) throw e; await warte(500); console.warn(`[system] ${s.id}, zweiter Versuch:`, e.message); const c = /preload CSS for (\S+)/.exec(e.message)?.[1], u = /https?:\S+/.exec(e.message)?.[0]; if (c) document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: c + '?neu=1' })); return u && !c && s.id !== 'menu' ? import(/* @vite-ignore */ u + (u.includes('?') ? '&' : '?') + 'neu=1').catch(() => s.load()) : s.load(); } };
   // Die Anzeige steht nie still: In langen Schritten kriecht sie ihrem Ende entgegen, ohne es zu erreichen. Der Aufbau füllt sie bis BAU, das Übersetzen vor dem ersten Bild den Rest; das letzte Türchen geht erst auf, wenn das Menü da ist.

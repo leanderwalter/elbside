@@ -1,18 +1,18 @@
-// Schichten in Wittenberg: neun Jobs ohne Ende, mit Kombo, Trinkgeld und Feierabend. Ablauf und Helfer: jobs-kern.js, die Jobs: jobs-touren.js (Menschen) und jobs-waren.js (Ladung), Sprüche: jobs-texte.js.
+// Schichten in Wittenberg: zehn Jobs ohne Ende, mit Kombo, Trinkgeld und Feierabend. Ablauf und Helfer: jobs-kern.js, die Jobs: jobs-touren.js (Menschen) und jobs-waren.js (Ladung), Sprüche: jobs-texte.js.
 //
 // ctx.jobs = {
 //   list: [{id, title, desc, icon, place:{x,z}}],  active: null | {id, runde, lohn, trink, kombo, fehler, v},
 //   start(id) -> bool,  cancel() (ohne Abrechnung, z. B. wenn eine Geschichte beginnt),  feierabend() (mit Lohnzettel),  tafel() (Stellenanzeigen, Taste T),  rekord(id) -> {lohn, runden, kombo} }
-// Ereignisse: job:start {id}, job:auftrag {id, runde, lohn}, job:kombo {mal}, job:done {id, runden, lohn, kombo, why}
+// Ereignisse: job:start {id}, job:auftrag {id, runde, lohn, extra (Zugabe, kein Auftrag)}, job:kombo {mal}, job:done {id, runden, lohn, kombo, why}
 import { taxi, bus, fluss, rettung } from './jobs-touren.js';
-import { paket, essen, abschlepp, kehr, tour } from './jobs-waren.js';
+import { paket, zeitung, essen, abschlepp, kehr, tour } from './jobs-waren.js';
 import { Schicht } from './jobs-kern.js';
 import { jobBild } from './jobs-bilder.js';
 import { obj, zahl } from './shop-stand.js';
 import { rollen } from './shop-rollen.js';
 import { takt } from '../core/takt.js';
 import './jobs-shop.css';
-const { hypot, round, max } = Math, esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), JOBS = [taxi, bus, paket, essen, abschlepp, fluss, kehr, tour, rettung], FARBE = { taxi: '#8a6414', bus: '#b5392b', paket: '#7a5a34', essen: '#b5392b', abschlepp: '#17403d', fluss: '#2f4766', kehr: '#8a5a14', tour: '#17403d', rettung: '#b5392b' };
+const { hypot, round, max } = Math, esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), JOBS = [taxi, bus, paket, zeitung, essen, abschlepp, fluss, kehr, tour, rettung], FARBE = { taxi: '#8a6414', bus: '#b5392b', paket: '#7a5a34', zeitung: '#2f4766', essen: '#b5392b', abschlepp: '#17403d', fluss: '#2f4766', kehr: '#8a5a14', tour: '#17403d', rettung: '#b5392b' };
 const meter = (m) => m < 10 ? 'gleich hier' : m < 950 ? `${round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`;
 
 export default {
@@ -71,7 +71,7 @@ export default {
     let auf = true; const wieder = this.anhalten(), ende = (k) => { if (!auf) return; auf = false; zu(); wieder(); if (k) this.start(s.job.id); }; d.addEventListener('click', (e) => { const b = e.target.closest('[data-w]'); if (b) ende(b.dataset.w === '1'); }); audio?.play?.(neu ? 'success' : 'stamp', { vol: .5 }); const zu = ui.panel(d, { modal: true, eigen: true, onEsc: () => ende(false), fokus: d.querySelector('[data-w="1"]') });
   },
   app() { return { id: 'arbeit', title: { de: 'Arbeit' }, icon: 'hammer', order: 3.5, render: (el) => {
-    const d = document.createElement('div'), { ui, save, phone } = { ui: this.ctx.ui, save: this.ctx.save, phone: this.ctx.ui.phone }, S = this.stand(), a = this.active, krumm = this.ctx.ganoven?.flucht /* nicht gemeldet, aber bezahlt */; void save; void phone; d.className = 'jsh-app jsh-arbeit'; d.innerHTML = `${a ? `<div class="jetzt"><b>${esc(this.list.find((q) => q.id === a.id).job.titel)}</b><p>Aufträge: ${a.runde},${esc(ui.geld?.(a.lohn + a.trink) ?? '')}</p><button class="knopf rot" data-aus>Feierabend machen</button></div>` : `<p class="klein">${S.gesamt ? `Aufträge bisher: ${S.gesamt}. Der Lebenslauf wird länger, die Pausen kürzer.` : 'Neun Stellen frei. In dieser Stadt ist der Lebenslauf egal, Hauptsache, du kannst rückwärts einparken.'}</p>`}${this.list.map((e) => { const r = this.rekord(e.id); return `<button class="zeile" data-j="${e.id}"><span class="bild">${jobBild(e.id)}</span><b>${esc(e.job.titel)}</b><small>${r ? `Rekord ${esc(ui.geld?.(r.lohn) ?? r.lohn)}, Aufträge: ${r.runden}` : esc(e.job.geld)}</small></button>`; }).join('')}${a || !krumm ? '' : `<button class="zeile" data-flucht><span class="bild">${jobBild('taxi')}</span><b>${esc(krumm.zeile()[0])}</b><small>${esc(krumm.zeile()[1])}</small></button>`}`;
+    const d = document.createElement('div'), { ui, save, phone } = { ui: this.ctx.ui, save: this.ctx.save, phone: this.ctx.ui.phone }, S = this.stand(), a = this.active, krumm = this.ctx.ganoven?.flucht /* nicht gemeldet, aber bezahlt */; void save; void phone; d.className = 'jsh-app jsh-arbeit'; d.innerHTML = `${a ? `<div class="jetzt"><b>${esc(this.list.find((q) => q.id === a.id).job.titel)}</b><p>Aufträge: ${a.runde},${esc(ui.geld?.(a.lohn + a.trink) ?? '')}</p><button class="knopf rot" data-aus>Feierabend machen</button></div>` : `<p class="klein">${S.gesamt ? `Aufträge bisher: ${S.gesamt}. Der Lebenslauf wird länger, die Pausen kürzer.` : 'Zehn Stellen frei. In dieser Stadt ist der Lebenslauf egal, Hauptsache, du kannst rückwärts einparken.'}</p>`}${this.list.map((e) => { const r = this.rekord(e.id); return `<button class="zeile" data-j="${e.id}"><span class="bild">${jobBild(e.id)}</span><b>${esc(e.job.titel)}</b><small>${r ? `Rekord ${esc(ui.geld?.(r.lohn) ?? r.lohn)}, Aufträge: ${r.runden}` : esc(e.job.geld)}</small></button>`; }).join('')}${a || !krumm ? '' : `<button class="zeile" data-flucht><span class="bild">${jobBild('taxi')}</span><b>${esc(krumm.zeile()[0])}</b><small>${esc(krumm.zeile()[1])}</small></button>`}`;
     d.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const zu = () => { ui.phone?.close?.(); }; if ('flucht' in b.dataset) { zu(); setTimeout(() => krumm.rede(true), 60); } else if ('aus' in b.dataset) { zu(); setTimeout(() => this.feierabend(), 60); } else { zu(); setTimeout(() => this.start(b.dataset.j), 60); } }); el.append(d);
   } }; },
 

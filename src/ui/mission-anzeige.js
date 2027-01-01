@@ -23,6 +23,7 @@ import './mission-anzeige.css';
 import { t } from '../core/i18n.js';
 import { FIGUREN, figur } from '../story/story-figuren.js';
 import { icon, seal } from './icons.js';
+import { PRAEMIE } from '../story/jobs-lohn.js';
 import { lesezeit, lesezeitKnapp } from './lesezeit.js';
 import { Bubble } from '../life/people-bubble.js';
 
@@ -230,7 +231,7 @@ export function anzeige(s, { rollen = {} } = {}) {
         <div class="wort"><p>Das Kind fährt zügig und hört auf die Polizei, wenn es muss.</p><small>Gezeichnet K. Bornemann, Mitfahrerin.</small>${z.links ? '<p class="lob"><b class="kapital">Sonderlob</b> Einmal falsch abgebogen. Trotzdem angekommen. Kenn ich.</p>' : ''}</div>
         <div class="summe"><span class="kapital">Gesamt</span><b class="warte ziffern">${z.schnitt == null ? '–' : komma(z.schnitt)}</b></div>
         <div class="ma-stempel warte" aria-label="Reife Leistung, ${esc(z.praedikat ?? 'bestanden')}"><b>Reife Leistung</b><span>${esc(z.praedikat ?? 'bestanden')}</span></div>
-        <footer><span class="lohn warte">${z.geld ? `${icon('muenze')}<b class="ziffern">+ ${esc(ui.geld?.(z.geld) ?? z.geld + ' €')}</b>` : ''}</span><button class="knopf leise" data-v="nochmal">Noch mal</button><button class="knopf rot" data-v="stadt">In die Stadt</button></footer></div>
+        <footer><span class="lohn warte">${z.geld ? `${icon('muenze')}<b class="ziffern">+ ${esc(ui.geld?.(z.geld) ?? z.geld + ' €')}</b>${z.einsen ? `<small>${z.einsen === 1 ? 'eine Eins' : `${z.einsen} Einsen`}: ${z.einsen * PRAEMIE.eins} €</small>` : ''}` : ''}</span><button class="knopf leise" data-v="nochmal">Noch mal</button><button class="knopf rot" data-v="stadt">In die Stadt</button></footer></div>
         ${z.post ? `<button class="ma-post warte" aria-label="Post von Bolle, umdrehen"><span class="v"><small class="kapital">Post von Bolle</small><b>Verwarnung</b><i>Fahren in einem Einkaufszentrum.</i><strong class="ziffern">10 €</strong></span><span class="h"><b>Glückwunsch</b></span></button>` : ''}</div>`);
       const W = [...d.querySelectorAll('.note .warte'), d.querySelector('.summe .warte'), d.querySelector('.ma-stempel'), d.querySelector('.lohn'), d.querySelector('.ma-post')].filter(Boolean); let fertig = false;
       const zeig = (w, laut) => { w.classList.remove('warte'); if (!laut) return; ton(w.matches('.ma-stempel') ? 'press' : w.matches('.lohn') ? z.geld ? 'coin' : 'tick' : w.matches('.ma-post') ? 'paper' : 'stamp', .7); if (w.matches('.ma-stempel') && !wenigBewegung()) d.firstElementChild.animate([{ transform: 'translateY(.35em) rotate(.4deg)' }, { transform: 'none' }], 160); };
