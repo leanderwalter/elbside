@@ -1,7 +1,7 @@
 // Kennwerte aller Waffen. waffe.js zielt und schießt danach, waffe-bild.js zeigt sie, story/waffenhandel.js verkauft sie, waffen-arsenal.js merkt sich, was man hat.
 //   magazin Schuss · laden s (einzel: je Patrone) · takt s zwischen zwei Schüssen · weit m · laerm m, ab da rennen Leute · streu [zielt, aus der Hüfte] Radiant · auf Streuung je Schuss, bis hoechst · stoss [zielt, sonst] Rückstoß in Radiant, wackel Schütteln
 //   art 'krass': eigenes Verhalten in krass/<id>.js (Schnittstelle dort in LIES.md), Modell in krass/<id>-bau.js · radius m, tempo m/s je nach Art
-//   art 'strahl' trifft sofort · 'schrot' kugeln auf einmal · 'wurf' fliegt im Bogen und knallt (waffen-knall.js) · 'senf' spritzt
+//   art 'strahl' trifft sofort · 'schrot' kugeln auf einmal · 'wurf' fliegt im Bogen und knallt (waffen-knall.js)
 //   ohneEnde: der Vorrat geht nie aus (nur die Pistole) · zoom: Bildwinkel im Fernrohr [normal, nah, weit] · stuetz [m nach vorn für die linke Hand, m näher an die Schulter, m tiefer: aus der Hüfte]
 //   klang (null: macht krass/<id>.js selbst), ladeklang, nachklang (danach: Vorderschaft, Riegel) · feuer { gr Mündungsfeuer 0 = keins, spur, huelse, rauch false = keiner, tritt Rückstoß je Schuss 0..1 (sonst 1) } · balken 0..1 für die Werte im Laden
 export const ARTEN = {
@@ -14,8 +14,6 @@ export const ARTEN = {
     preis: 120, dabei: 30, hoechstVorrat: 60, schachtel: { n: 10, preis: 5, name: '10 Patronen' }, text: 'Damit siehst du von der Elbbrücke, was am Markt auf der Speisekarte steht. Ohne Fernrohr triffst du nicht mal den Markt.', werte: { Wumms: .7, Tempo: .15, Reichweite: 1 } },
   boeller: { id: 'boeller', name: 'Dicker Heinrich', sorte: 'Böllerwerfer', magazin: 1, laden: 1.5, takt: .3, weit: 120, laerm: 20, streu: [.004, .02], auf: 0, hoechst: 0, stoss: [.03, .04], wackel: .3, art: 'wurf', tempo: 34, radius: 6.5, klang: 'werfer', ladeklang: 'werfer_laden', feuer: { gr: 0, spur: false, huelse: false }, stuetz: [.2, .1],
     preis: 150, dabei: 9, hoechstVorrat: 18, schachtel: { n: 3, preis: 8, name: '3 Böller' }, text: 'Gebaut aus einem Dachrinnenrohr und schlechten Ideen. Fliegt im Bogen, macht Bumm, und das Auto parkt danach woanders. Abstand halten, auch du.', werte: { Wumms: 1, Tempo: .12, Reichweite: .6 } },
-  senf: { id: 'senf', name: 'Mittelscharf', sorte: 'Senfspritze', magazin: 60, laden: 1.5, takt: .07, weit: 16, laerm: 0, streu: [.012, .03], auf: 0, hoechst: 0, stoss: [.0008, .0012], wackel: 0, art: 'senf', leise: true, tempo: 17, klang: 'senf', ladeklang: 'senf_laden', feuer: { gr: 0, spur: false, huelse: false }, stuetz: [.12, .04],
-    preis: 20, dabei: 240, hoechstVorrat: 600, schachtel: { n: 120, preis: 2, name: '1 Eimer Senf' }, text: 'Tut keinem weh und ist trotzdem das Gemeinste im ganzen Laden. Geht aus Wildleder nie wieder raus.', werte: { Wumms: .05, Tempo: .9, Reichweite: .15 } },
   // --- die ganz groben Sachen (krass/) ---
   tacker: { id: 'tacker', ich: [-.07, -.16], name: 'Thesentacker', sorte: 'Nagelpistole', magazin: 95, laden: 1.8, takt: .09, weit: 60, laerm: 24, streu: [.006, .02], auf: .003, hoechst: .04, stoss: [.003, .005], wackel: .06, art: 'krass', klang: 'tacker', ladeklang: 'tacker_laden', feuer: { gr: 0, spur: false, huelse: false }, stuetz: [.17, .07],
     preis: 110, dabei: 190, hoechstVorrat: 380, schachtel: { n: 95, preis: 4, name: '95 Thesen' }, text: '95 Schuss, 95 Thesen. Nagelt alles an, was nicht schnell genug widerspricht. Die Schlosskirche hat Hausverbot erteilt.', werte: { Wumms: .4, Tempo: .9, Reichweite: .4 } },
@@ -35,4 +33,4 @@ export const ARTEN = {
     preis: 350, dabei: 3, hoechstVorrat: 6, schachtel: { n: 1, preis: 15, name: '1 Anruf' }, text: 'Roten Rauch hinschießen, auf vier zählen, Kopf einziehen. Zwei F-17 bringen die Bestellung. Trinkgeld nicht vergessen.', werte: { Wumms: 1, Tempo: .05, Reichweite: .8 } },
 };
 /** Reihenfolge am Rad und auf den Zifferntasten */
-export const FOLGE = ['pistole', 'schrot', 'mp', 'fern', 'boeller', 'senf', 'tacker', 'flammen', 'minigun', 'blitz', 'ofenrohr', 'sauger', 'gans', 'luftschlag'];
+export const FOLGE = ['pistole', 'schrot', 'mp', 'fern', 'boeller', 'tacker', 'flammen', 'minigun', 'blitz', 'ofenrohr', 'sauger', 'gans', 'luftschlag'];

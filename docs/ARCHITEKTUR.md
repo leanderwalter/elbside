@@ -131,9 +131,9 @@ Ereignisse: `weihnacht:stern {was: 'weg'|'spur'|'da'|'fertig', n}`, `weihnacht:t
 
 ### waffe (`src/player/waffe.js`) und Waffenhandel (`src/story/waffenhandel.js`)
 - Karte: eigene Art `waffen` (großes rotes Zeichen, in jeder Zoomstufe sichtbar), auf der Minikarte zeichnet `ui.js` es selbst.
-- Kennwerte je Art in `player/waffen-arten.js` (`ARTEN`, `FOLGE`): neue Waffe = Eintrag dort, Modell in `waffen-modelle.js`, Umriss in `waffen-anzeige.js`, Klang in `audio/waffen-klang.js`. Besitz, Vorrat, Magazin: `ctx.waffe.arsenal` (`waffen-arsenal.js`, Spielstand `waffen`, fehlt er, gibt es nur die Pistole). Wurf, Knall, Senf: `waffen-knall.js`.
+- Kennwerte je Art in `player/waffen-arten.js` (`ARTEN`, `FOLGE`): neue Waffe = Eintrag dort, Modell in `waffen-modelle.js`, Umriss in `waffen-anzeige.js`, Klang in `audio/waffen-klang.js`. Besitz, Vorrat, Magazin: `ctx.waffe.arsenal` (`waffen-arsenal.js`, Spielstand `waffen`, fehlt er, gibt es nur die Pistole). Wurf, Knall: `waffen-knall.js`.
 - `ctx.waffe`: `an, zielt, magazin, laedt, darf(), zieh(id?), weg(), wechsle(id), art, visier` (Ped in der Bildmitte). In Geschichte, Missionen, Coups und Minispielen gibt es nur die Pistole, unverändert (`_nurPistole()`); `gaeste` und `ctx.coup.waffe` wie bisher.
-- Ereignisse dazu: `waffe:knall {x, y, z, r}`, `waffe:senf {…}`, `waffen:neu {id}`. Knall und Kugeln verschonen Kinder und das Schulgelände.
+- Ereignisse dazu: `waffe:knall {x, y, z, r}`, `waffen:neu {id}`. Knall und Kugeln verschonen Kinder und das Schulgelände.
 - Rudis Schuppen steht in `story/ganoven-daten.js` (`HOF`, `hof(u, v)` rechnet Hofmaße in Weltpunkte), Modell in `ganoven-bau.js`. `ctx.waffenhandel.oeffne()` öffnet die Theke. Leute und Modell gibt es nur in der Nähe.
 
 ### ganoven (`src/story/ganoven*.js`): krumme Dinger
@@ -188,6 +188,10 @@ Maßstab: rund 6 bis 8,5 Euro je gespielte Minute, egal womit. Wer einen Preis o
 | Minispiel, erstes Mal / noch mal | 6,6 / 6,0 | Medaille 5, 10, 20 € (`runner.js`), Aufschlag 9, 20, 34 € je neue Stufe, Bestleistung 4 € |
 | Funde | 6,2 | Thesen 4 €, Tafeln 5 €, Zwerge und Fernrohre 8 €, Zugaben bei Stufen und vollem Satz |
 | Schwalbe (Mitfahrer und Fahrtwind) | 5,8 | 3 bis 12 € je Fahrgast, 1 € je 220 m, bis 6 € für Stil |
+| Zeitung austragen | rund 8 | gerechnet, nicht gemessen: 200 m Weg je Zeitung bei 20 km/h |
+| Pfand (`story/pfand.js`) | rund 6 | gerechnet: höchstens alle 9 s ein Fund, im Schnitt 1,29 €, dazu der Weg zur Annahme |
+| Zettel (`story/zettel.js`) | obendrauf | 4 bis 20 € je Zettel, jeder fünfte 20 € extra; zählen neben allem anderen mit |
+| Prämien in Aufträgen | obendrauf | 8 € je Eins im Zeugnis, 20 € je geschafftem Ziel beim goldenen Schwan (`PRAEMIE`) |
 
 Dazu 10 € je Erfolg. Beste durch schwächste Tätigkeit: 1,46 (Ziel höchstens 1,5).
 

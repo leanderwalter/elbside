@@ -3,6 +3,7 @@
 // SZENE     export default { async spiel(K, s) {} }     läuft in s.step: Beim Scheitern beginnt genau diese Szene neu. Sie muss aus dem Stand anfangen können (K.da leer) und übernimmt nahtlos, was in K.da liegt.
 import { Szene, Stopp } from '../story-szene.js';
 import { zahl, obj } from '../shop-stand.js';
+import { PRAEMIE } from '../jobs-lohn.js';
 import { t } from '../../core/i18n.js';
 import { Werk } from './werk.js';
 const still = () => {}, schlaf = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -28,6 +29,6 @@ export async function spieleCoup(S, m, halt, runde) {
 }
 /** Abrechnung, Bestwert, Lohn. Wer Szenen überspringt, bekommt Bronze und das kleine Geld */
 function werte(S, m, K, runde) {
-  const { save } = S.ctx, st = S.stand, a = obj(st[m.id]), b = obj(a.beste), r = m.abrechnung(K.lauf, K), gb = !!runde.geblaettert, punkte = gb ? Math.min(59, r.punkte) : r.punkte, med = medaille(punkte), erst = !zahl(a.mal) || !!a.offen, besser = !gb && punkte > (zahl(b.punkte) || -1), geld = gb ? 25 : erst ? m.lohn[0] : m.lohn[1] + (besser ? 50 : 0);
-  save.set('missionen', { ...st, [m.id]: { mal: zahl(a.mal) + 1, offen: gb && erst, halt: null, beste: besser ? { punkte, medaille: med, zeit: Math.round(K.lauf.zeit) } : a.beste ?? null } }); save.addMoney(geld, t(m.titel)); return { id: m.id, titel: m.titel, punkte, medaille: med, zeit: K.lauf.zeit, neu: besser && !erst, geld, zeilen: r.zeilen, geblaettert: gb };
+  const { save } = S.ctx, st = S.stand, a = obj(st[m.id]), b = obj(a.beste), r = m.abrechnung(K.lauf, K), gb = !!runde.geblaettert, punkte = gb ? Math.min(59, r.punkte) : r.punkte, med = medaille(punkte), erst = !zahl(a.mal) || !!a.offen, besser = !gb && punkte > (zahl(b.punkte) || -1), praemie = gb ? 0 : r.zeilen.filter((z) => z.ok).length * PRAEMIE.ziel, geld = (gb ? 25 : erst ? m.lohn[0] : m.lohn[1] + (besser ? 50 : 0)) + praemie;
+  save.set('missionen', { ...st, [m.id]: { mal: zahl(a.mal) + 1, offen: gb && erst, halt: null, beste: besser ? { punkte, medaille: med, zeit: Math.round(K.lauf.zeit) } : a.beste ?? null } }); save.addMoney(geld, t(m.titel)); return { id: m.id, titel: m.titel, punkte, medaille: med, zeit: K.lauf.zeit, neu: besser && !erst, geld, praemie, zeilen: r.zeilen, geblaettert: gb };
 }

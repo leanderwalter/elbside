@@ -1,6 +1,6 @@
 // Jobs mit Ladung: Pakete, Essen für Käthes Eck, Abschleppen, Straße kehren, Stadtrundfahrt. Aufbau der Jobs siehe jobs-touren.js.
 import * as THREE from 'three';
-import { aus, LEUTE, PAKET, ESSEN, GERICHTE, HAKEN, WERKSTATT, KEHR, TOUR, GUIDE } from './jobs-texte.js';
+import { aus, LEUTE, PAKET, ZEITUNG, ESSEN, GERICHTE, HAKEN, WERKSTATT, KEHR, TOUR, GUIDE } from './jobs-texte.js';
 import { LAEDEN, ARTEN } from './shop-orte.js';
 import { LOHN } from './jobs-lohn.js';
 import { kiste, fuege, ding, stoff } from './collectibles-bau.js';
@@ -15,8 +15,8 @@ let paketGeo = null, paketMat = null; const paketNetz = () => { paketGeo ??= fue
 /** Paket oder Tüte vor der Brust der Spielfigur */
 function trage(s, netz, w = .2) { const f = s.ctx.player.person, o = f?.object3d; if (!o) return () => {}; netz.position.set(0, 1.02, -.36); o.add(netz); f.play?.('carry', { w, h: 1.0 }); let weg = false; const ab = () => { if (weg) return; weg = true; netz.removeFromParent(); f.play?.('idle'); }; s.merke(ab); return ab; }
 
-/** Paket im Bogen vom Gepäckträger in die Arme von f. Wer f nicht mehr hat, wirft halt vor die Tür */
-async function wurf(s, f, ziel) { const v = s.v, a = v.local(0, 1.05, .5), x0 = a.x, y0 = a.y, z0 = a.z, n = s.ding(paketNetz()), y1 = s.ctx.world.height(ziel.x, ziel.z) + 1.05; let t = 0; s.ctx.audio?.play?.('whoosh', { vol: .4 }); f?.p.play?.('cheer', { once: true }); await s.bis((dt) => { t = min(1, t + dt / .5); n.position.set(x0 + (ziel.x - x0) * t, y0 + (y1 - y0) * t + sin(t * PI) * 1.1, z0 + (ziel.z - z0) * t); n.rotation.set(t * 5, t * 3, 0); return t >= 1; }); n.removeFromParent(); s.ctx.audio?.play?.('thud', { vol: .3 }); }
+/** Paket oder Zeitung im Bogen vom Gepäckträger in die Arme von f. Ohne f landet sie vor der Tür */
+async function wurf(s, f, ziel, netz = paketNetz()) { const v = s.v, a = v.local(0, 1.05, .5), x0 = a.x, y0 = a.y, z0 = a.z, n = s.ding(netz), y1 = s.ctx.world.height(ziel.x, ziel.z) + (f ? 1.05 : .1); let t = 0; s.ctx.audio?.play?.('whoosh', { vol: .4 }); f?.p.play?.('cheer', { once: true }); await s.bis((dt) => { t = min(1, t + dt / .5); n.position.set(x0 + (ziel.x - x0) * t, y0 + (y1 - y0) * t + sin(t * PI) * 1.1, z0 + (ziel.z - z0) * t); n.rotation.set(t * 5, t * 3, 0); return t >= 1; }); n.removeFromParent(); s.ctx.audio?.play?.('thud', { vol: .3 }); }
 /** Womit man ausfährt: Entfernungen (m, von Anfang bis geübt), Tempo für die Zeitvorgabe, Lohn je km. wurf = Zustellung im Vorbeifahren */
 const FUHRE = { lastenrad: { weit: [260, 240], v: [4.4, 6.6], fest: LOHN.paket.rad, km: LOHN.paket.radKm, ruhe: 5 }, schwalbe: { weit: [330, 560], v: [6.6, 10.6], fest: LOHN.paket.schwalbe, km: LOHN.paket.schwalbeKm, ruhe: 6, wurf: true }, transporter: { weit: [380, 700], v: [6.8, 11], fest: LOHN.paket.wagen, km: LOHN.paket.wagenKm, ruhe: 5.6 } };
 export const paket = {
@@ -36,7 +36,25 @@ export const paket = {
         if (s.ruhe > .7) heil++; f?.p.play?.('wave', { once: true }); s.sag(name, aus(PAKET)); if (f) { const k = paketNetz(); k.position.set(0, 1.02, -.34); f.p.object3d.add(k); f.p.play?.('carry', { w: .2, h: 1 }); f.fest = false; f.weg = 14; f.t = 0; } s.gut({ titel: `Paket ${i + 1}`, lohn: lohn(g.spaet || r.spaet), trink: g.spaet || r.spaet ? 0 : s.ruhe * LOHN.paket.heil, text: kaputt() }); s.zeile('heil', null); s.zeile('ladung', { label: { de: 'Pakete' }, value: `${n - i - 1} von ${n}`, bar: (n - i - 1) / n });
         if (i < n - 1) await s.steigEin(s.v, 'Zurück zum Wagen, da liegen noch welche.');
       }
-      s.zeile('ladung', null); if (heil === n) { s.gut({ titel: 'Tour ohne Beule', lohn: LOHN.paket.tour + n * LOHN.paket.je }); s.runde--; } void t0; if (F.wurf) await s.warte(1.2); await s.steigEin(s.v, 'Zurück zum Wagen. Es gibt Nachschub.');
+      s.zeile('ladung', null); if (heil === n) s.gut({ titel: 'Tour ohne Beule', lohn: LOHN.paket.tour + n * LOHN.paket.je, extra: true }); void t0; if (F.wurf) await s.warte(1.2); await s.steigEin(s.v, 'Zurück zum Wagen. Es gibt Nachschub.');
+    }
+  },
+};
+
+let zeitungGeo = null; const zeitungNetz = () => ding(zeitungGeo ??= fuege([kiste(.34, .07, .24, '#efe6d2', 0, 0, 0), kiste(.345, .075, .05, '#b5392b', 0, 0, 0)]));
+export const zeitung = {
+  id: 'zeitung', titel: 'Zeitung austragen', icon: 'aufgaben', wo: { x: 228.6, z: 53.6, h: 2.88 }, typen: ['fahrrad', 'lastenrad', 'schwalbe', 'moped'], schritt: .08, geld: '2 bis 6 € je Zeitung',
+  anzeige: 'Der Elbside-Anzeiger sucht Austräger. Früh aufstehen, Hunde kennen, werfen können. Abitur stört nicht.', regel: 'Fahr nah an den Türen vorbei, die Zeitung fliegt von selbst. Über 27 km/h landet sie im Beet. Wer die ganze Runde pünktlich schafft, bekommt extra.',
+  async lauf(s) {
+    await s.dienstwagen(this.typen, { wo: this.wo, text: 'Steig auf. Die Zeitungen klemmen schon hinten drauf.' });
+    for (let runde = 0; ; runde++) {
+      const n = 5 + min(5, runde); let puenktlich = 0; if (runde) { s.ctx.ui.toast({ de: `Nächste Runde: ${n} Zeitungen. Die Nachrichten sind dieselben.` }, { icon: 'aufgaben' }); await s.warte(1.5); }
+      for (let i = 0; i < n; i++) {
+        s.zeile('ladung', { label: { de: 'Zeitungen' }, value: `${n - i} von ${n}`, bar: (n - i) / n }); const a = adresse(s, 50, 130 + 110 * s.schwer); if (!a) { await s.warte(2); i--; continue; } const t = haustuer(s, a, 1.6);
+        const r = await s.hin({ x: t.x, z: t.z, r: 4.5, halt: false, tempo: 7.5, zuSchnell: () => s.ctx.ui.toast({ de: 'Zu schnell. Die Zeitung wäre jetzt im Beet, und das Beet liest nicht.' }, { icon: 'aufgaben' }), label: a.name, text: `Zeitung ${i + 1} von ${n}: ${a.name}. Roll nah an der Tür vorbei.`, zeit: zeit(s, a.weg, 18, 4.2, 6.2), abbruch: 30, icon: 'aufgaben' }); if (r.weg) { s.patzer('Zu spät. Da hat schon jemand im Internet nachgelesen.'); continue; }
+        const rollt = abs(s.v.speed) > 2.6; await wurf(s, null, t, zeitungNetz()); if (!r.spaet) puenktlich++; s.gut({ titel: `Zeitung ${i + 1}`, lohn: (LOHN.zeitung.fest + a.weg / 1000 * LOHN.zeitung.km) * (r.spaet ? .6 : 1), trink: rollt && !r.spaet ? LOHN.zeitung.wurf : 0, text: aus(ZEITUNG) });
+      }
+      s.zeile('ladung', null); if (puenktlich === n) s.gut({ titel: 'Ganze Runde pünktlich', lohn: LOHN.zeitung.tour + n * LOHN.zeitung.je, extra: true });
     }
   },
 };

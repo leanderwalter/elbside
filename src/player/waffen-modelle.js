@@ -41,13 +41,6 @@ const BAU = {
     fest.push(rolle(98, 146, 0, 3, 34, F.stahl, 8, 'h'), klotz(98, 164, 0, 5, 10, 22, F.stahl)); // Visier aus Draht
     return { fest, mag: [rolle(356, 86, 0, 33, 60, G.rot, 22), rolle(392, 86, 0, 26, 16, G.gelbHell, 22), rolle(404, 86, 0, 14, 12, G.gelb, 18), rolle(366, 86, 0, 33.8, 8, G.creme, 22)], lauf: [0, .086, -.4], auswurf: [0, .086, .14], hub: 0 };
   },
-  /** Mittelscharf: Senfeimer auf einer Gartenspritze */
-  senf() {
-    const fest = [profil([[-26, 34], [-24, 8], [-38, -54], [-36, -60], [2, -60], [8, -54], [22, 0], [28, 34]], 28, G.rot, { fase: 4 }), profil([[-60, 30], [-62, 58], [-54, 64], [150, 64], [160, 56], [160, 38], [150, 28], [-50, 26]], 34, G.rot, { fase: 6 }), rolle(200, 46, 0, 12, 90, F.blank, 18), rolle(254, 46, 0, 9, 30, G.gelb, 16), rolle(276, 46, 0, 6, 20, G.gelbHell, 14), rolle(286.6, 46, 0, 3.6, .8, F.dunkel, 10), buegel(), abzug(),
-      rolle(40, 118, 0, 50, 104, G.gelb, 30, 'h'), rolle(40, 172, 0, 53, 8, G.creme, 30, 'h'), rolle(40, 67, 0, 52, 6, G.gelbHell, 30, 'h'), rolle(40, 182, 0, 13, 14, G.rot, 18, 'h'), rolle(40, 146, 0, 50.8, 3, G.gelbHell, 30, 'h')]; // Eimer
-    for (const s of [1, -1]) fest.push(profil([[14, 98], [14, 140], [66, 140], [66, 98]], 2, G.creme, { fase: .4, x: s * 49.4 }), profil([[22, 106], [40, 134], [58, 106]], 1.6, G.rot, { fase: .3, x: s * 50.8 }), klotz(40, 112, s * 51.8, 5, 5, .8, G.creme), klotz(40, 122, s * 51.8, 4, 9, .8, G.creme)); // Warnschild: scharf
-    fest.push(rolle(-82, 46, 0, 4, 60, F.blank, 10)); return { fest, zug: [rolle(-114, 46, 0, 15, 12, G.gelb, 18), rolle(-84, 46, 0, 3, 50, F.kante, 8)], lauf: [0, .046, -.29], auswurf: [0, .1, 0], hub: .02 };
-  },
 };
 /** die groben Sachen bringen ihr Modell selbst mit: krass/<id>-bau.js, export default () => ({ fest, zug?, mag?, lauf, auswurf, hub }) */
 const KRASS = import.meta.glob('./krass/*-bau.js', { eager: true, import: 'default' });

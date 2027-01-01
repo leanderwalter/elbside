@@ -15,7 +15,7 @@ import './jobs-shop.css';
 import './ganoven.css';
 const { hypot, random, PI } = Math, aus = (l) => l[random() * l.length | 0], esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const TRESEN = hof(0, -3.35), WARE = FOLGE.filter((id) => ARTEN[id].preis), REITER = [['Handlich', WARE.filter((id) => ARTEN[id].art !== 'krass')], ['Hinterzimmer', WARE.filter((id) => ARTEN[id].art === 'krass')]];
-const STUECK = { senf: 'Spritzer', tacker: 'Thesen', flammen: 'Stöße', blitz: 'Ladungen', ofenrohr: 'Raketen', sauger: 'Züge', gans: 'Gänse', luftschlag: 'Anrufe' };
+const STUECK = { tacker: 'Thesen', flammen: 'Stöße', blitz: 'Ladungen', ofenrohr: 'Raketen', sauger: 'Züge', gans: 'Gänse', luftschlag: 'Anrufe' };
 /** Geschichte, Mission, Minispiel oder Haus: dann hat der Laden zu */
 export const gestoert = (ctx) => !ctx.playing || !!(ctx.minigames?.active || ctx.story?.active || ctx.missionen?.aktiv || ctx.coup || ctx.nurRaum);
 

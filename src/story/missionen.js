@@ -23,6 +23,7 @@
 //   W.fahndung, W.kulisse, W.kino, W.anzeige   Griffe aus mission-*.js
 import { Szene, Stopp, schlaf, stelleWagen } from './story-szene.js';
 import { obj, zahl } from './shop-stand.js';
+import { PRAEMIE } from './jobs-lohn.js';
 import { spieleCoup } from './coup/coup.js';
 import { Gemeinsam } from './coup/gemeinsam.js';
 import { t } from '../core/i18n.js';
@@ -257,10 +258,10 @@ export default {
   wache(s, W) {
     const { ui, input, player, time } = this.ctx; let an = false, taste = false, klebt = false; s.tick(() => { const F = W.fahrt, wartet = W.stopp && s.weit(W.stopp) < W.stopp.r + 14, frei = !player.locked && !W.kino.film && W.wachsam !== false, eng = !wartet && abs(player.vehicle?.speed ?? 0) < 1.5 && (W.m.eng?.some(([a, b]) => F.s > a && F.s < b) || time.now - (W.wand ?? -99) < 12), soll = frei && (F.stand > (wartet ? 40 : an || eng ? 4 : 14) || F.d > 350 || F.stand > 8 && player.mode === 'swim'), fest = frei && !wartet && !!player.vehicle && F.stand > 2 && time.now - (W.wand ?? -99) < 12 && abs(player.vehicle.speed ?? 0) < 1.5; if (fest !== klebt) { klebt = fest; ui.prompt('mission:rueck', fest ? '[back] Zurücksetzen' : null, { key: 'back', label: 'Zurücksetzen' }); } if (soll !== an) { an = soll; ui.prompt('mission', soll ? '[N] Zurück auf die Strecke' : null, { key: 'skip', label: 'Zurück auf die Strecke' }); } if (an && !taste && input.pressed('skip')) { taste = true; W.wagen.rolle(F.linie.an(F.s), { blende: true, tempo: 6 }).catch(still).finally(() => { taste = false; F.stand = 0; }); } });
   },
-  /** Ergebnis speichern, Lohn auszahlen. Ergänzt das Zeugnis um geld, post, neu */
+  /** Ergebnis speichern, Lohn auszahlen. Ergänzt das Zeugnis um geld (mit Prämie je Eins), einsen, post, neu */
   fertig(m, z, runde = {}) {
     if (z.geblaettert ??= !!runde.geblaettert) { z.id = m.id; z.neu = z.post = false; z.geld = 5; this.ctx.save.addMoney(5, t(m.titel)); return z; } // vorgeblättert: kein Bestwert, der volle Lohn wartet auf die erste richtige Fahrt
-    const { save } = this.ctx, st = this.stand, a = obj(st[m.id]), b = Number.isFinite(obj(a.beste).schnitt) ? a.beste : null, erst = !zahl(a.mal), besser = !b || z.schnitt < b.schnitt - 1e-6; z.id = m.id; z.neu = besser; z.geld = erst ? 96 : 15 + (besser ? 10 : 0); z.post = erst;
+    const { save } = this.ctx, st = this.stand, a = obj(st[m.id]), b = Number.isFinite(obj(a.beste).schnitt) ? a.beste : null, erst = !zahl(a.mal), besser = !b || z.schnitt < b.schnitt - 1e-6; z.id = m.id; z.neu = besser; z.einsen = Object.values(z.noten).filter((n) => n === 1).length; z.geld = (erst ? 96 : 15 + (besser ? 10 : 0)) + z.einsen * PRAEMIE.eins; z.post = erst;
     const schneller = z.frei ? b?.uhr ?? null : min(b?.uhr ?? 1e9, Math.round(z.uhr)); save.set('missionen', { ...st, [m.id]: { mal: zahl(a.mal) + 1, beste: { schnitt: besser ? z.schnitt : b.schnitt, uhr: schneller === 1e9 ? null : schneller, karten: max(b?.karten ?? 0, z.karten.length) } } }); save.addMoney(z.geld, t(m.titel)); if (z.post) save.addMoney(-10, { de: 'Post von Bolle' }); return z;
   },
 

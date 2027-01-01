@@ -16,7 +16,6 @@ const BILD = {
   sauger: '<path d="M3 24c0-7 8-12 17-12 7 0 12 4 15 8h3v8h-3c-3 4-8 8-15 8-9 0-17-5-17-12z"/><path d="M8 17l24 13M8 31l24-13M19 12v24" stroke="#0005" stroke-width="2" fill="none"/><path d="M40 16c3-4 8-5 15-5h11c7 0 11 2 13 6v13c-2 4-6 6-13 6H55c-7 0-12-1-15-5z"/><path d="M48 12V7c0-3 2-4 5-4h12c3 0 5 1 5 4v5h-4V7H52v5z"/><circle cx="60" cy="24" r="6" fill="none" stroke="#0007" stroke-width="2"/><path d="M48 35h8l-3 12h-8zM81 20h5c10-1 18-5 24-14l3 1v34l-3 1c-6-9-14-13-24-14h-5z"/><path d="M114 6h4v36h-4z" opacity=".65"/>',
   gans: '<path d="M10 22h76c-2 11-12 15-24 15h-5l4 10H50l-5-10H34C20 37 12 33 10 22z"/><path d="M4 20h8v4H4zM84 20h8v4h-8zM28 19c4-9 18-11 32-7 8 2 14 0 17-6 3-5 12-7 17-3 2 2 3 4 3 5l15 4-15 3c-3 3-9 2-11 4-3 3-6 5-10 5H28z"/><path d="M40 1h12v6h-4v4h-4V7h-4z"/><circle cx="90" cy="6.5" r="2.4" fill="#000" opacity=".6"/>',
   luftschlag: '<path d="M24 5l6-3 6 5h50V4h13v24H86v-3H56l-4 7h-9l-7 14H15l11-24-6-6z"/><circle cx="66" cy="15" r="6.5" fill="none" stroke="#0006" stroke-width="2.5"/><path d="M103 10l8-7 2 2-6 8zM104 14.500h14v3h-14zM103 21l4-2 6 8-2 2z"/>',
-  senf: '<path d="M8 23h16v-4h14V6h34v13h22v3h12v5H94v5H60l-3 5h-7l-2-5-5 14H31l5-17H24v-4H8z"/><path d="M50 2h10v4H50z"/>',
 };
 export const umriss = (id) => `<svg viewBox="0 0 120 48" aria-hidden="true" fill="currentColor">${BILD[id] || BILD.pistole}</svg>`;
 const WORT = { ped: 'Erwischt', polizist: 'Polizist erwischt', gegner: 'Erledigt' }, SERIE = 2.6; // s: Wer in dieser Zeit noch einen erwischt, bekommt ×2, ×3 …

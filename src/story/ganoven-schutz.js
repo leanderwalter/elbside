@@ -15,7 +15,7 @@ export class Schutz {
   tag() { let n = 0; for (const b of BUDEN) { const s = this.stand(b); if (s.st === 'zahlt') { s.kasse = Math.min(s.rate * 2, s.kasse + s.rate); n += s.kasse; } else if (s.st === 'stur' && this.s.st.tag >= s.bis) s.st = 'neu'; } return n; }
   offen() { return this.buden.map((o) => ({ ...o, s: this.stand(o.b) })); }
   async rede(o) {
-    const { ctx } = this, { ui, player, audio } = ctx, b = o.b, s = this.stand(b), p = o.p; if (this.redet || !p) return; this.redet = true; p.richte?.(player.pos.x, player.pos.z); player.heading = atan2(-(p.pos.x - player.pos.x), -(p.pos.z - player.pos.z)); const waffe = !!ctx.waffe?.an && ctx.waffe.art.id !== 'senf'; ctx.waffe?.weg?.(); player.lock('schutz');
+    const { ctx } = this, { ui, player, audio } = ctx, b = o.b, s = this.stand(b), p = o.p; if (this.redet || !p) return; this.redet = true; p.richte?.(player.pos.x, player.pos.z); player.heading = atan2(-(p.pos.x - player.pos.x), -(p.pos.z - player.pos.z)); const waffe = !!ctx.waffe?.an; ctx.waffe?.weg?.(); player.lock('schutz');
     const frag = (text, options) => ui.dialog({ name: b.wer, text, options });
     try {
       if (!this.s.st.frei) { await frag({ de: aus(b.hallo) }); return; }
